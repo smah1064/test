@@ -12,6 +12,7 @@ const path = require('path');
 const http = require('http');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { sendOut } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const DAY = 24 * 3600e3;
@@ -186,8 +187,8 @@ test('drawing a book again from the dashboard: the failed pages by the work team
   assert.strictEqual((await (await redraw(owner, {})).json()).code, 'redrawRunning', 'not twice at once');
   await until('done');
   assert.strictEqual(calls, 12);
-  // Printing started: never again, for anyone.
-  assert.strictEqual((await s.send('PATCH', `/api/admin/items/${itemId}`, { status: 'printing' }, as(owner))).status, 200);
+  // Sent to a printer (being made, no printing in house #240): never again, for anyone.
+  assert.strictEqual((await sendOut((url, method, body) => s.send(method, url, body, as(owner)), itemId, { formats: ['book-pdf'] })).item.status, 'printing');
   calls = 0;
   for (const [t, body] of [[owner, {}], [owner, { only: 'failed' }], [ops, { only: 'failed' }]]) {
     const late = await redraw(t, body);

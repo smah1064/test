@@ -18,6 +18,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.FIN_SHOTS || '';
 let srv;
@@ -896,7 +897,7 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   // An order's mug done: one mug out of stock (first in, first out: at 32). 0.3 m of film spoiled with none in stock
   // (recorded as waste): below zero, never a block.
   const order = await orderOf('mug');
-  await asOwner(`/api/admin/items/${order.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, order.items[0].id);
   await asOwner('/api/admin/stock/waste', 'POST', { materialId: mat.film, qty: 0.3, note: 'تجربة طباعة' });
   await goTab(page, 'materials');
   await page.waitForFunction(([id, v]) => document.querySelector(`#tab-materials [data-fin-mat="${id}"] [data-fin-stock]`).textContent === v, [mat.id, await qtyIn(page, 54)]);

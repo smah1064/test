@@ -226,8 +226,12 @@ test('#193 a phone: the books tables are cards; every amount, state and button o
     await shot(page, `receipts-360-${lang}`);
     await view(page, 'boxes');
     await page.waitForSelector('#bk-root .bk-boxes');
-    await page.click(`#bk-root .bk-boxes [data-bk-box-open]`);
-    await page.waitForSelector('#bk-root .bk-bexp');
+    const boxId = await page.getAttribute('#bk-root .bk-boxes [data-bk-box-open]', 'data-bk-box-open');
+    await page.click(`#bk-root .bk-boxes [data-bk-box-open="${boxId}"]`);
+    // (The box's own answer first: its button marked open and its spends drawn. A table drawn before the answer came was
+    // drawn again under the scroll, and the run failed once in a while.)
+    await page.waitForSelector(`#bk-root .bk-boxes [data-bk-box-open="${boxId}"].btn-dark`);
+    await page.waitForSelector('#bk-root .bk-bexp tbody tr:has-text("QA شنطة") [data-bk-approve]');
     await page.locator('#bk-root .bk-bexp').scrollIntoViewIfNeeded();
     await cardsOnScreen(page, `${lang} boxes`);
     await noSideways(page, `${lang} boxes`);

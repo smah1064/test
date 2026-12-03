@@ -50,6 +50,7 @@ const printers = require('./printers');
 const marketingRoutes = require('./marketing-routes');
 const acctRoutes = require('./acct-routes'); // acct: «الدفاتر» (#142)
 const warehouseRoutes = require('./warehouse-routes'); // wh: «المخزن» (#202)
+const houseInvoiceRoutes = require('./house-invoice-routes'); // ni: «سجّل فاتورتهم» (#240)
 const warehouse = require('./warehouse'); // wh:
 const whIn = require('./wh-receive'); // wh: stage 2, receiving
 const whHouse = require('./wh-house'); // wh: stage 3, our blanks at printers & workshops
@@ -1708,6 +1709,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // the customer hears nothing until the shop sends the new proof or the change request.
         if (!['queued', 'printing'].includes(item.status)) throw new HttpError(409, 'reopenNotNow');
         if (filmMaking.has(item.id)) throw new HttpError(409, 'filmBeingMade');
+        if (sendingItems.has(item.id)) throw new HttpError(409, 'jobMoved');
         if (!note) throw new HttpError(400, 'noteRequired');
         const warnings = [];
         // One warning per printing house (its latest send): the same house sent the job twice was told twice (QA 26 Nov).
@@ -1803,6 +1805,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const replacingItems = itemLocks('replacing');
   // Jobs being put on a DTF film right now (the film route): not sent back to Review until it's made.
   const filmMaking = itemLocks('film');
+  // Jobs being sent to a printer or workshop right now (its files made, the message out): no corrected file, no new photo
+  // and no «back to Review» meanwhile. (No printing in house, #240: the send is what starts it, so a file swapped while
+  // the send was making its files went out unseen with the old one, and the job was at the printer while it waited for
+  // the customer's OK of the new file.)
+  const sendingItems = itemLocks('sending');
   app.put('/api/admin/items/:itemId/replacement/:side', adminOnly, express.raw({ type: () => true, limit: '60mb' }), async (req, res, next) => {
     let marked = null;
     // (Held until the new file is fully saved, not until the connection closes: a dropped connection let the job
@@ -1814,7 +1821,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const d = store.getDesign(item.designId);
       const sd = d && d.kind !== 'book' && d.kind !== 'gangsheet' && d.kind !== 'photoset' && d.sides.find((x) => x.id === req.params.side);
       if (!sd) throw new HttpError(404, 'notFound');
-      if (['printing', 'printed', 'shipped'].includes(item.status)) throw new HttpError(409, 'alreadyPrinting');
+      if (['printing', 'printed', 'shipped'].includes(item.status) || sendingItems.has(item.id)) throw new HttpError(409, 'alreadyPrinting');
       if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
       // A side with the customer's name list: its files are made per name, so one picture can't replace it.
       if (d.merge && d.merge.sides && d.merge.sides[sd.id]) throw new HttpError(409, 'replaceNames');
@@ -1900,7 +1907,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const { order, item } = found;
       const d = store.getDesign(item.designId);
       if (!d || !['photoset', 'book'].includes(d.kind)) throw new HttpError(404, 'notFound');
-      if (['printing', 'printed', 'shipped'].includes(item.status)) throw new HttpError(409, 'alreadyPrinting');
+      if (['printing', 'printed', 'shipped'].includes(item.status) || sendingItems.has(item.id)) throw new HttpError(409, 'alreadyPrinting');
       if (replacingItems.has(item.id) || filmMaking.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
       const photo = d.kind === 'photoset' ? (d.photos || []).find((p) => String(p.n) === req.params.n) : req.params.n === 'face' ? {} : null;
       if (!photo) throw new HttpError(404, 'notFound');
@@ -6618,6 +6625,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const ok = b.ok === true;
     const why = String(b.reason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
     if (!ok && !why) throw new HttpError(400, 'redoReason');
+    // Who pays for making it again (#240 N-3): the printer or workshop by default; «علينا إحنا» is Management's only.
+    const pays = b.redoPays === 'us' ? 'us' : 'house';
+    if (!ok && pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
     let cur;
     store.mutate(() => {
       cur = store.findItem(req.params.itemId);
@@ -6635,7 +6645,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         job.done = true;
         job.doneAt = at;
       } else {
-        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why }].slice(-10);
+        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays }].slice(-10);
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
@@ -8074,7 +8084,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     maxDiscount: enAr('maximum discount', 'أقصى خصم'), maxUses: enAr('uses in all', 'عدد مرات الاستخدام'), perCustomer: enAr('uses per customer', 'مرات لكل عميل'),
     startsOn: enAr('starts on', 'يبدأ يوم'), endsOn: enAr('ends on', 'ينتهي يوم'), active: enAr('on', 'شغال'), auto: enAr('applies automatically', 'بيتطبق لوحده'), products: enAr('products', 'المنتجات'), categories: enAr('categories', 'الأقسام'),
     note: enAr('note', 'ملاحظة'), amount: enAr('amount', 'المبلغ'), date: enAr('date', 'التاريخ'),
-    costs: enAr('costs', 'التكاليف'), blank: enAr('blank item', 'القطعة السادة'), printFirst: enAr('printing (first side)', 'الطباعة (أول وش)'), printExtra: enAr('printing (each extra side)', 'الطباعة (كل وش زيادة)'), other: enAr('other', 'أخرى'),
+    costs: enAr('costs', 'التكاليف'), blank: enAr('blank item', 'القطعة السادة'), printFirst: enAr('printer or workshop price (first side)', 'سعر المطبعة/الورشة (أول وش)'), printExtra: enAr('printer or workshop price (each extra side)', 'سعر المطبعة/الورشة (كل وش زيادة)'), other: enAr('other', 'أخرى'),
     actualCost: enAr('actual cost', 'التكلفة الفعلية'), actualShipping: enAr('actual shipping cost', 'تكلفة الشحن الفعلية'), shippingCost: enAr('shipping cost', 'تكلفة الشحن'),
     basePrice: enAr('base price', 'السعر الأساسي'), extraSidePrice: enAr('extra side', 'الوش الزيادة'),
     ids: enAr('designs', 'التصميمات'), hidden: enAr('paused', 'متوقف'), deleted: enAr('deleted', 'ممسوح'), share: enAr('share link', 'لينك المشاركة'),
@@ -9571,8 +9581,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const byDue = (a, b) => dueBy(a).localeCompare(dueBy(b)) || byAge(a, b);
     // (A job still in Review is listed too: its customer may have paid and sent the screenshot already. QA #46.)
     const awaitingPayment = all.filter((i) => i.unpaid && i.status !== 'shipped').sort(byAge);
-    const printing = all.filter((i) => i.status === 'printing' && !i.unpaid).sort(byAge);
-    const waiting = all.filter((i) => i.status === 'queued' && !i.unpaid).sort(byDue);
+    // No printing in house (Management, 3 Dec 2026, #240): three groups by where each job is, not by our own press.
+    // «رجعت ومستنية الفحص» (back from a printer or workshop, to check), «عند المطابع والورش» (sent, not back),
+    // «مستني يتبعت» (not sent yet; a plain item: straight to packing). The late and express ones first, as before.
+    const jobsOf = (i) => (i.plan ? i.plan.jobs.map((j) => j.house).filter(Boolean) : i.house ? [i.house] : []);
+    const making = all.filter((i) => ['queued', 'printing'].includes(i.status) && !i.unpaid);
+    const back = making.filter((i) => jobsOf(i).some((h) => h.state === 'back')).sort(byAge);
+    const printing = making.filter((i) => !back.includes(i) && jobsOf(i).length).sort(byDue);
+    const waiting = making.filter((i) => !back.includes(i) && !jobsOf(i).length).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
     // "Gather and ship orders" (owner's design, QA #42): orders, not items. An order with something finished and
@@ -9606,7 +9622,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const emptyShelves = store.listOrders().filter((o) => o.cancelled && o.shelf).map((o) => ({ orderId: o.id, orderNumber: o.number, shelf: o.shelf }));
     const used = store.listOrders().filter((o) => o.shelf).length;
     const shelves = { count: shelfCount(), used, full: used >= shelfCount(), wanting: store.listOrders().filter((o) => o.shelfWanted && !o.cancelled).length };
-    res.json({ printing, waiting, toShip, counts, awaitingPayment, gather, emptyShelves, shelves });
+    res.json({ printing, waiting, back, toShip, counts, awaitingPayment, gather, emptyShelves, shelves });
   });
 
   /** A team member's over-5% payment waiting for Management under Approvals (it counts only once approved). */
@@ -9721,9 +9737,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         fresh: r.counts.received || 0,
         ready: r.counts.ready || 0,
         waitingCustomer: r.counts.customer || 0,
-        // The work queue's own lists: waiting to be made and on the presses (paid, or not paid in advance).
-        toMake: items.filter((x) => x.it.status === 'queued' && !x.unpaid).length,
-        printing: items.filter((x) => x.it.status === 'printing' && !x.unpaid).length,
+        // «الإنتاج»'s groups (no printing in house, #240): not sent yet, and at printers & workshops (not back yet).
+        toMake: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && !tripsOut(x.it).length).length,
+        printing: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && tripsOut(x.it).length && !tripsOut(x.it).some((h) => h.state === 'back')).length,
         houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back').length,
         // («عند المطابع والورش»: past the day agreed with the printing house, and not ready yet.)
         houseLate: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'away' && h.step !== 'ready' && h.due && h.due < finToday()).length,
@@ -9986,6 +10002,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       : enAr(`Drew every page of a book again, order #${order.number}`, `رسم كل صفحات كتاب من جديد، الطلب \u2066#${order.number}\u2069`);
     res.json({ ok: true, redraw: item.redraw });
   });
+  /** Made by nobody (no printing in house, #240): a plain item, or one given a ready-made piece from stock («قطعة جاهزة»). */
+  const madeByNobody = (it) => it.kind === 'blank' || (store.db.stockNotes || []).some((n) => n.type === 'issue' && n.ready && n.itemId === it.id && n.status !== 'undone');
+  /** Sent to a printer or workshop (now, or before it came back): it or a job of its plan has a trip. */
+  // (Its trip now, or the one it came back from when «سليمة ✓» is taken back from the toast; not an earlier trip kept for
+  // the statistics: one made again («فيه مشكلة: يتعاد», or after delivery) goes back to "not sent yet" and is sent again.)
+  const sentOut = (it) => Boolean(it.house || it.houseDone || (it.plan && it.plan.jobs.some((j) => j.house || (j.trips || []).length)));
   app.patch('/api/admin/items/:itemId', requireAdmin, express.json(), (req, res) => {
     const { status, process: method } = req.body || {};
     const found = store.findItem(req.params.itemId);
@@ -10033,6 +10055,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (replacingItems.has(it.id) && status !== it.status) throw new HttpError(409, 'fileBeingReplaced');
       // A planned item is finished when every job of every step is back and checked (Management, 30 Nov).
       if (status === 'printed' && it.status !== 'printed' && it.plan && !plans.allDone(it.plan)) throw new HttpError(409, 'planNotDone');
+      // No printing in house (Management, 3 Dec 2026, #240): every made item is made at a printer or workshop. It is
+      // «at the printer» (printing) from the day it is sent, and done (printed) only once it is back and checked (or every
+      // job of its plan is). A plain item and a ready-made piece from stock are made by nobody: done directly.
+      if (status !== it.status && !madeByNobody(it)) {
+        if (status === 'printed' && it.status !== 'shipped' && !(it.house && it.house.state === 'back') && !(it.plan && plans.allDone(it.plan))) throw new HttpError(409, 'backFirst');
+        if (status === 'printing' && !sentOut(it)) throw new HttpError(409, 'sendFirst');
+      }
       const prevStatus = it.status;
       const houseBefore = it.house;
       if (it.status !== status) {
@@ -10063,7 +10092,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (status === 'queued' && it.house && it.house.state === 'back') {
         const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
         if (!why) throw new HttpError(400, 'redoReason');
-        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why };
+        // Who pays for making it again (Management, 3 Dec 2026, #240 N-3): the printer or workshop by default (it is made
+        // again free); «علينا إحنا» (our mistake, e.g. our file) is Management's choice only, and then the new trip is
+        // charged as usual.
+        const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
+        if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
       }
@@ -10882,6 +10916,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     jobArgsOf: whJobArgs, dataDir, sharp, // wh: (stage 3: a work plan's job; the notes' photos)
     readyOf: whReadyOf }); // wh: (stage 4: an item's ready design, for a ready-made piece)
   Object.assign(APPROVAL_CHECKS, whRoutes.approvalChecks); // wh:
+  // ni: «سجّل فاتورتهم», a printer's or workshop's invoice matched to its open jobs (#240 additions 4 to 6; D-72).
+  const hinvDeps = { store, guard: requireAdmin, HttpError, express, lockCheck: acct.lockCheck, whoName, finSettings, finToday, dateOkFor, enAr, moneyIn, dataDir, sharp, products: () => PRODUCTS.filter((p) => p.status !== 'removed') }; // ni:
+  houseInvoiceRoutes.mount(app, hinvDeps); // ni:
+  Object.assign(APPROVAL_CHECKS, houseInvoiceRoutes.approvalChecks(hinvDeps)); // ni:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
   app.put('/api/admin/finance/settings', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
@@ -11876,6 +11914,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
 
   /** Send one item's files to a printing house by email or WhatsApp. */
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
+    let held = null;
     try {
       const { houseId, channel, formats, note } = req.body || {};
       // («عند المطابع والورش», Management 30 Nov:) the day agreed with the printing house, typed each time, and whether a
@@ -11918,6 +11957,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const step = job ? plan.steps.find((x) => x.id === job.step) : null;
       const resend = Boolean(job && job.house && job.house.state === 'away');
       if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+      // (Held while its files are made and the message goes out: no corrected file meanwhile. #240.)
+      sendingItems.add(item.id);
+      held = item.id;
       // A names list split into parts: this part's names only, in its files and its message (#119, Management 1 Dec).
       const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
       const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
@@ -12007,7 +12049,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const lastRedo = ((job ? job.redos : item.redos) || []).slice(-1)[0] || null;
           const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
           if (!open) {
-            const redoSame = Boolean(lastRedo && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
+            // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
+            const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
             const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
             const size = item.size && (item.size.id || item.size);
             charges.push({
@@ -12036,11 +12079,133 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             item.house = trip;
           }
           houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
+          // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
+          if (item.status === 'queued') {
+            item.status = 'printing';
+            item.history.push({ status: 'printing', at: record.at });
+          }
         }
       });
       res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
     } catch (e) {
       next(e);
+    } finally {
+      if (held) sendingItems.delete(held);
+    }
+  });
+
+  /**
+   * «ابعت الفيلم للمطبعة» (no printing in house, Management 3 Dec 2026, #240, pictures ni-4a / ni-4b, "yes for all"): the
+   * DTF film goes to a DTF printer, nothing is printed or pressed at our place. Each piece on it gets a work plan: the film
+   * at that printer, then the pressing at a workshop («كبس»), then its embroidery if it has some. The film's step is sent
+   * now (its trip with the film's number, its charge on the printer's account at its price list), so the piece is «عند
+   * المطابع والورش · فيلم F12». One message: the film's link (signed, 30 days; attached to an email when it fits), the
+   * agreed day and a note. { itemIds, houseId, channel: 'whatsapp'|'email', due: 'YYYY-MM-DD', note }.
+   */
+  app.post('/api/admin/dtf-film/send', requireAdmin, express.json(), async (req, res, next) => {
+    let held = [];
+    const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+    try {
+      const b = req.body || {};
+      const ids = Array.isArray(b.itemIds) ? b.itemIds.map(String) : [];
+      const chosen = dtfOpen().filter((i) => ids.includes(i.id));
+      if (!chosen.length) throw new HttpError(400, 'itemNotFound');
+      const house = findHouse(b.houseId);
+      if (!house) throw new HttpError(404, 'houseNotFound');
+      const channel = b.channel === 'email' ? 'email' : 'whatsapp';
+      if (channel === 'email' && !house.email) throw new HttpError(400, 'houseNoEmail');
+      const wa = channel === 'whatsapp' ? dispatch.whatsappDigits(house.whatsapp) : '';
+      if (channel === 'whatsapp' && !wa) throw new HttpError(400, 'houseNoWhatsApp');
+      const due = b.due ? houseDueOf(b.due) : null;
+      if (!due) throw new HttpError(400, 'houseDue');
+      if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+      const note = String(b.note || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 500);
+      for (const it of chosen) {
+        if (replacingItems.has(it.id) || filmMaking.has(it.id)) throw new HttpError(409, replacingItems.has(it.id) ? 'fileBeingReplaced' : 'filmBeingMade');
+        const f = store.findItem(it.id);
+        const dz = f && store.getDesign(f.item.designId);
+        if (!f || !dz || !approvedFilesMatch(f.item, dz)) throw new HttpError(409, 'notApproved');
+        if (f.order.cancelled) throw new HttpError(409, 'orderCancelled');
+        if (waitsForPayment(f.order)) throw new HttpError(409, 'notPaidYet');
+      }
+      for (const it of chosen) filmMaking.add(it.id);
+      held = chosen.map((it) => it.id);
+      const film = await buildFilm(chosen);
+      const batchId = store.mutate((db) => `F${(db.nextFilmNumber = (db.nextFilmNumber || 0) + 1)}`);
+      fs.mkdirSync(path.join(dataDir, 'films'), { recursive: true });
+      fs.writeFileSync(path.join(dataDir, 'films', `${batchId}.pdf`), film.pdf);
+      const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
+      const { token, expires } = dispatch.signLink(auth.linkKey, { film: batchId });
+      const link = `${siteUrl}/dl/${token}`;
+      const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
+      const ar = lang === 'ar';
+      const cm = Math.round(film.lengthIn * 2.54);
+      const prints = chosen.length;
+      const lines = [
+        ar ? `أهلًا ${house.name}،` : `Hello ${house.name},`,
+        ar ? `ده فيلم DTF ${batchId} من إبداع: عرضه ٥٦ سم وطوله حوالي ${i18n.arabicDigits(String(cm))} سم، ${i18n.arabicDigits(String(prints))} منتجات، معكوس.` : `This is DTF film ${batchId} from ebda3: 56 cm wide, about ${cm} cm long, ${prints} items, mirrored.`,
+        ar ? `مطلوب جاهز يوم ${dispatch.dayText(due, 'ar')}.` : `Needed ready on ${dispatch.dayText(due, 'en')}.`,
+        ...(note ? [ar ? `ملاحظة: ${note}` : `Note: ${note}`] : []),
+        '',
+        ar ? `الملف (اللينك شغال لحد ${dispatch.dayText(expires.slice(0, 10), 'ar')}):` : `The file (the link works until ${dispatch.dayText(expires.slice(0, 10), 'en')}):`,
+        link,
+      ];
+      const text = lines.join('\n');
+      let result;
+      if (channel === 'email') {
+        const attach = film.pdf.length <= 10 * 1024 * 1024;
+        const html = `<div dir="${ar ? 'rtl' : 'ltr'}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">${lines.map((l) => (l === link ? `<p><a href="${link}">${ar ? 'نزّل الفيلم PDF' : 'Download the film (PDF)'}</a></p>` : `<p>${escHtml(l)}</p>`)).join('')}</div>`;
+        try {
+          await notify.emailTo(house.email, ar ? `فيلم DTF ${batchId} من إبداع` : `DTF film ${batchId} from ebda3`, html, text, attach ? [{ name: `dtf-film-${batchId}.pdf`, data: film.pdf }] : []);
+        } catch (e) {
+          console.warn(`[houses] film ${batchId} to ${house.name} failed: ${e.message}`);
+          throw new HttpError(502, 'houseEmailFailed');
+        }
+        result = { status: 'sent', attached: attach };
+      } else {
+        result = { status: 'opened', whatsappUrl: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` };
+      }
+      const at = new Date().toISOString();
+      const sent = store.mutate((db) => {
+        const out = [];
+        for (const c of chosen) {
+          const f = store.findItem(c.id);
+          if (!f || !['queued', 'printing'].includes(f.item.status) || f.item.plan || tripsOut(f.item).length) continue;
+          const { order, item } = f;
+          const design = store.getDesign(item.designId);
+          const filmSides = (design.sides || []).filter((sd) => (sd.process || item.process) !== 'embroidery').map((sd) => sd.id);
+          const embSides = (design.sides || []).filter((sd) => sd.process === 'embroidery').map((sd) => sd.id);
+          const lines = plans.linesOf(item, copiesOf(item)).map((l) => ({ key: l.key, qty: l.qty }));
+          item.plan = plans.cleanPlan(item, { parts: [{ lines }], steps: [{ process: 'dtf', sides: filmSides }, { process: 'press', sides: filmSides }, ...(embSides.length ? [{ process: 'embroidery', sides: embSides }] : [])] }, copiesOf(item));
+          const job = item.plan.jobs[0];
+          const step = item.plan.steps[0];
+          const trip = { state: 'away', houseId: house.id, houseName: house.name, at, step: 'sent', due, needsSample: false, samples: [], sample: null, log: [], film: batchId };
+          job.house = trip;
+          houseLog(trip, req, { kind: 'sent', channel, files: [`DTF film ${batchId}`], due });
+          const { amount, price } = jobListCost(item, house.id, item.plan, job, step);
+          const size = item.size && (item.size.id || item.size);
+          (db.jobCharges ||= []).push({
+            id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
+            date: finance.dayOf(at), amount, priced: Boolean(price),
+            text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''} · DTF ${batchId}`, productId: item.productId,
+            jobId: job.id, process: 'dtf', part: job.part, film: batchId, createdAt: at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+          });
+          item.sends = [...(item.sends || []), { id: crypto.randomUUID(), houseId: house.id, houseName: house.name, channel, to: channel === 'email' ? house.email : `+${wa}`, files: [`DTF film ${batchId}`], at, status: result.status, jobId: job.id, film: batchId }].slice(-20);
+          item.filmBatch = { id: batchId, at, houseId: house.id, houseName: house.name };
+          if (item.status === 'queued') {
+            item.status = 'printing';
+            item.history.push({ status: 'printing', at });
+          }
+          out.push({ id: item.id, orderNumber: order.number, productName: item.productName });
+        }
+        return out;
+      });
+      res.locals.summary = enAr(`DTF film ${batchId} sent to ${house.name}: ${sent.length} items`, `فيلم DTF ${batchId} اتبعت لـ ${house.name}: ${sent.length} منتجات`);
+      res.json({ ...result, film: batchId, lengthIn: film.lengthIn, house: { id: house.id, name: house.name }, due, items: sent });
+    } catch (e) {
+      next(e);
+    } finally {
+      for (const id of held) filmMaking.delete(id);
     }
   });
 
@@ -12050,6 +12215,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       rateLimit(req, 'downloads');
       const link = dispatch.readLink(auth.linkKey, req.params.token);
       if (!link) throw new HttpError(404, 'linkExpired');
+      // (A DTF film sent to a printer, #240: its saved file.)
+      if (link.film) {
+        const fp = path.join(dataDir, 'films', `${link.film}.pdf`);
+        if (!fs.existsSync(fp)) throw new HttpError(404, 'linkExpired');
+        res.set('Cache-Control', 'private, no-store');
+        res.set('X-Robots-Tag', 'noindex');
+        return res.download(fp, `dtf-film-${link.film}.pdf`);
+      }
       const design = UUID_RE.test(link.designId) && store.getDesign(link.designId);
       if (!design || !design.orderId) throw new HttpError(404, 'linkExpired');
       const f = await makeFile(design, link.side, link.format, { rows: link.rows || null });
@@ -12068,6 +12241,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order.items.forEach((item, i) => {
         const method = item.process || getProduct(item.productId)?.process;
         if (item.kind === 'gangsheet' || !(item.status === 'queued' || item.status === 'printing')) return;
+        // (No printing in house, #240: only what isn't at a printer or workshop yet, nor planned already; the film is sent
+        // to a DTF printer as the first step of each piece's plan.)
+        if (tripsOut(item).length || item.plan) return;
         if (method === 'dtf') return list.push(adminItem(order, item, i));
         // Embroidered chest with a DTF-printed back: on the film with its printed sides only.
         const a = adminItem(order, item, i);
@@ -12077,7 +12253,71 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     return list.sort((a, b) => a.orderedAt.localeCompare(b.orderedAt));
   };
-  app.get('/api/admin/dtf-items', requireAdmin, (req, res) => res.json({ items: dtfOpen(), rollWidthIn: 22 }));
+  /** The film's PDF for the chosen jobs: every transfer of every piece, labelled (one per name-list row, per size line). */
+  async function buildFilm(chosen) {
+    const pieces = [];
+    for (const it of chosen) {
+      // Name lists: one transfer per row, each with that row's name (background + the row's picture).
+      const design = it.merge && store.getDesign(it.designId);
+      if (design && design.merge) {
+        const lays = await merge.layers(design, (n) => fs.readFileSync(store.designFile(design.id, n)), { keepAlpha: true });
+        const list = readMergeList(design);
+        for (const lay of lays) {
+          const sd = lay.side;
+          for (let r = 0; r < design.merge.count; r++) {
+            let png = lay.base;
+            if (lay.overlays && lay.overlays[r]) {
+              // The row's picture goes in its box (print pixels), as in the name-list PDF.
+              const bx = lay.box;
+              const name = await sharp()(lay.overlays[r]).resize(Math.max(1, Math.round(bx.w)), Math.max(1, Math.round(bx.h)), { fit: 'fill' }).png().toBuffer();
+              png = await sharp()(lay.base, { limitInputPixels: 130e6 }).composite([{ input: name, left: Math.round(bx.x), top: Math.round(bx.y) }]).png().toBuffer();
+            }
+            // Film labels use a Latin font: Latin text only, plus the row's size so each name goes on the right garment.
+            const row = (list && list.rows[r]) || [];
+            const vc = design.merge.variantCols || {};
+            const size = vc.size >= 0 ? row[vc.size] : pickEn(it.size.label);
+            const who = [row.filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' / ').replace(/[^\x20-\x7e]+/g, '').trim(), size && `size ${String(size).replace(/[^\x20-\x7e]+/g, '')}`].filter(Boolean).join(' · ');
+            pieces.push({
+              png,
+              widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
+              heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
+              label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${r + 1}/${design.merge.count}${who ? ` ${who}` : ''}`.slice(0, 120),
+            });
+          }
+        }
+        continue;
+      }
+      // One transfer per piece: an item of several sizes / colours gets one per piece, labelled with its size.
+      const lines = Array.isArray(it.quantities) && it.quantities.length ? it.quantities.map((l) => ({ label: [pickEn(l.color && l.color.name), pickEn(l.size.label)].filter(Boolean).join(' '), qty: l.qty })) : [{ label: pickEn(it.size.label), qty: 1 }];
+      for (const sd of it.sides) {
+        if (sd.process === 'embroidery') continue; // stitched, not printed
+        const png = fs.readFileSync(store.designFile(it.designId, `${sd.id}-print.png`));
+        for (const line of lines) {
+          for (let k = 0; k < line.qty; k++) {
+            pieces.push({
+              png,
+              widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
+              heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
+              label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${line.label}`,
+            });
+          }
+        }
+      }
+    }
+    return printfiles.filmPdf(pieces, { title: 'DTF film' });
+  }
+  app.get('/api/admin/dtf-items', requireAdmin, (req, res) => {
+    const items = dtfOpen();
+    // The places the film can go to (#240): each printer or workshop with the products it makes DTF for (from each
+    // product's «المطابع والورش»), and how it can be reached.
+    printersOnce();
+    const lists = store.db.productPrinters || {};
+    const houseList = houses().filter((h) => !h.gone).map((h) => ({
+      id: h.id, name: h.name, whatsapp: Boolean(dispatch.whatsappDigits(h.whatsapp)), email: Boolean(h.email), prefer: h.prefer || null,
+      dtfFor: Object.keys(lists).filter((pid) => (lists[pid] || []).some((x) => x.houseId === h.id && (x.kinds || []).includes('dtf'))),
+    }));
+    res.json({ items, rollWidthIn: 22, houses: houseList });
+  });
   app.post('/api/admin/dtf-film', requireAdmin, express.json(), async (req, res, next) => {
     let filmHeld = [];
     try {
@@ -12095,56 +12335,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (While the film is made, its jobs can't be sent back to Review: one sent back meanwhile stayed on it. QA 25 Nov.)
       for (const it of chosen) filmMaking.add(it.id);
       filmHeld = chosen.map((it) => it.id);
-      const pieces = [];
-      for (const it of chosen) {
-        // Name lists: one transfer per row, each with that row's name (background + the row's picture).
-        const design = it.merge && store.getDesign(it.designId);
-        if (design && design.merge) {
-          const lays = await merge.layers(design, (n) => fs.readFileSync(store.designFile(design.id, n)), { keepAlpha: true });
-          const list = readMergeList(design);
-          for (const lay of lays) {
-            const sd = lay.side;
-            for (let r = 0; r < design.merge.count; r++) {
-              let png = lay.base;
-              if (lay.overlays && lay.overlays[r]) {
-                // The row's picture goes in its box (print pixels), as in the name-list PDF.
-                const bx = lay.box;
-                const name = await sharp()(lay.overlays[r]).resize(Math.max(1, Math.round(bx.w)), Math.max(1, Math.round(bx.h)), { fit: 'fill' }).png().toBuffer();
-                png = await sharp()(lay.base, { limitInputPixels: 130e6 }).composite([{ input: name, left: Math.round(bx.x), top: Math.round(bx.y) }]).png().toBuffer();
-              }
-              // Film labels use a Latin font: Latin text only, plus the row's size so each name goes on the right garment.
-              const row = (list && list.rows[r]) || [];
-              const vc = design.merge.variantCols || {};
-              const size = vc.size >= 0 ? row[vc.size] : pickEn(it.size.label);
-              const who = [row.filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' / ').replace(/[^\x20-\x7e]+/g, '').trim(), size && `size ${String(size).replace(/[^\x20-\x7e]+/g, '')}`].filter(Boolean).join(' · ');
-              pieces.push({
-                png,
-                widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
-                heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
-                label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${r + 1}/${design.merge.count}${who ? ` ${who}` : ''}`.slice(0, 120),
-              });
-            }
-          }
-          continue;
-        }
-        // One transfer per piece: an item of several sizes / colours gets one per piece, labelled with its size.
-        const lines = Array.isArray(it.quantities) && it.quantities.length ? it.quantities.map((l) => ({ label: [pickEn(l.color && l.color.name), pickEn(l.size.label)].filter(Boolean).join(' '), qty: l.qty })) : [{ label: pickEn(it.size.label), qty: 1 }];
-        for (const sd of it.sides) {
-          if (sd.process === 'embroidery') continue; // stitched, not printed
-          const png = fs.readFileSync(store.designFile(it.designId, `${sd.id}-print.png`));
-          for (const line of lines) {
-            for (let k = 0; k < line.qty; k++) {
-              pieces.push({
-                png,
-                widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
-                heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
-                label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${line.label}`,
-              });
-            }
-          }
-        }
+      const film = await buildFilm(chosen);
+      // («شوف الفيلم PDF» before sending, #240: the file only, no number given out and nothing marked.)
+      if (req.body && req.body.preview === true) {
+        res.set('X-Film-Length-In', film.lengthIn.toFixed(2));
+        res.set('Access-Control-Expose-Headers', 'X-Film-Length-In');
+        return res.type('pdf').attachment('dtf-film-preview.pdf').send(film.pdf);
       }
-      const film = await printfiles.filmPdf(pieces, { title: 'DTF film' });
       const at = new Date().toISOString();
       // Number the film under the lock, so two copies never hand out the same number.
       const batchId = store.mutate((db) => {

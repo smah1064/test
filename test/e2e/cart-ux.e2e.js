@@ -224,3 +224,36 @@ test('cart on phones with an item that can\'t be ordered: its buttons stay in th
     await srv.close();
   }
 });
+
+// #242: a product the shop stopped selling (not paused) is badged «مبقاش بيتباع» / "No longer sold", as its note says;
+// a paused one keeps «مش متاح للطلب دلوقتي».
+test('cart: a stopped product\'s badge says «مبقاش بيتباع», a paused one\'s «مش متاح للطلب دلوقتي» (#242)', { timeout: 120000 }, async () => {
+  const { chromium } = loadPlaywright();
+  const srv = await startServer();
+  const browser = await chromium.launch();
+  try {
+    const items = [await mugEntry(srv.base), await mugEntry(srv.base)];
+    for (const [state, want] of [['retired', 'مبقاش بيتباع'], ['paused', 'مش متاح للطلب دلوقتي']]) {
+      const ctx = await phone(browser, 'ar');
+      await ctx.route('**/api/cart/quote', async (route) => {
+        const res = await route.fetch();
+        const body = await res.json();
+        for (const q of body.items || []) if (q.designId === items[1].designId) Object.assign(q, { unavailable: state === 'retired' ? 'productRetired' : 'productUnavailable', unavailableText: 'x' });
+        await route.fulfill({ response: res, json: body });
+      });
+      await ctx.route('**/api/products/mug/name', (route) => route.fulfill({ json: { state, name: { en: 'Ceramic Mug', ar: 'مج سيراميك' }, category: 'drinkware' } }));
+      const page = await ctx.newPage();
+      await page.goto(`${srv.base}/cart`);
+      await page.evaluate((list) => POD.setCart(list), items);
+      await page.goto(`${srv.base}/cart`);
+      const badge = page.locator(`[data-entry-for="${items[1].designId}"] .saved-state.blocked`);
+      await badge.waitFor();
+      await page.waitForFunction(([sel, w]) => (document.querySelector(sel) || {}).textContent === w, [`[data-entry-for="${items[1].designId}"] .saved-state.blocked`, want], { timeout: 5000 }).catch(() => {});
+      assert.strictEqual(await badge.textContent(), want, state);
+      await ctx.close();
+    }
+  } finally {
+    await browser.close();
+    await srv.close();
+  }
+});

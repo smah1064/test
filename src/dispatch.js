@@ -34,8 +34,13 @@ const pick = (v, lang) => {
 
 // ---------- Signed download links ----------
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
-function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS }) {
+function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS, film = null }) {
   const exp = Math.floor(Date.now() / 1000) + days * 86400;
+  // (A DTF film sent to a printer (#240): its own file, `F12`, not a design's.)
+  if (film) {
+    const fb = b64(JSON.stringify({ fl: String(film), e: exp }));
+    return { token: `${fb}.${b64(crypto.createHmac('sha256', key).update(fb).digest()).slice(0, 32)}`, expires: new Date(exp * 1000).toISOString() };
+  }
   // (`rows`: one part's names of a names list split between printers, #119: [from, to].)
   const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp, ...(rows ? { r: [rows.from, rows.to] } : {}) }));
   const sig = b64(crypto.createHmac('sha256', key).update(body).digest()).slice(0, 32);
@@ -54,6 +59,7 @@ function readLink(key, token) {
     return null;
   }
   if (!p || typeof p.e !== 'number' || p.e * 1000 < Date.now()) return null;
+  if (typeof p.fl === 'string' && /^F\d{1,7}$/.test(p.fl)) return { film: p.fl };
   const rows = Array.isArray(p.r) && p.r.length === 2 && p.r.every((n) => Number.isInteger(n) && n >= 0) && p.r[0] < p.r[1] ? { from: p.r[0], to: p.r[1] } : null;
   return { designId: String(p.d), side: String(p.s), format: String(p.f), ...(rows ? { rows } : {}) };
 }
@@ -142,6 +148,8 @@ const METHOD_NAMES = {
   cnc: { en: 'CNC routing', ar: 'حفر وقص CNC' },
   photo: { en: 'Photo prints (photo paper)', ar: 'طباعة صور (ورق فوتوغرافي)' },
   book: { en: 'Printed book', ar: 'كتاب مطبوع' },
+  // (No printing in house, #240: a DTF film printed at one place is pressed on the garment at a workshop, a step of its own.)
+  press: { en: 'Heat pressing (DTF transfer onto the garment)', ar: 'كبس (لزق الـ DTF على القطعة بالمكبس الحراري)' },
 };
 /**
  * How the item is made, as process ids: an embroidered item whose other sides (or the same side, next to

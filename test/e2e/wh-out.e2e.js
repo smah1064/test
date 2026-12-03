@@ -13,6 +13,7 @@ const assert = require('node:assert');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || '';
@@ -82,7 +83,7 @@ test.before(async () => {
   srv.store.mutate((db) => { db.designs[I.dad.designId].readyFrom = 'lib-dad'; }); // (a ready design, added unchanged)
   I.hoodie = await order({ productId: 'hoodie', color: 'black', size: 'L' }, [3150, 3150], 'عمر خالد');
   I.used = await mug('نادية فؤاد');
-  await asOwner(`/api/admin/items/${I.used.id}`, 'PATCH', { status: 'printed' }); // (made with nothing issued)
+  await madeOutside(asOwner, I.used.id); // (made with nothing issued)
   I.keeper = await mug('يوسف علي');
   I.card = await mug('رنا حسين');
   I.late = await mug('مريم طارق');

@@ -2677,9 +2677,10 @@
   function syncBack() {
     if (!MOBILE.matches || !window.POD || !POD.backStep) return;
     const flyOpen = [...document.querySelectorAll('.flyout')].some((f) => !f.hidden && !f.classList.contains('dock-default'));
-    let open = flyOpen;
+    // (The Product sheet, or the check sheet, open with nothing chosen counts too: #244.)
+    let open = flyOpen || Boolean(st.sheet);
     try { open = open || Boolean(canvas.getActiveObject()); } catch (e) { return; } // (before the canvas is made)
-    if (open && !syncBack.step) syncBack.step = POD.backStep(() => { syncBack.step = null; closeFlyouts(); deselectAll(); });
+    if (open && !syncBack.step) syncBack.step = POD.backStep(() => { syncBack.step = null; if (st.sheet) setSheet(null); closeFlyouts(); deselectAll(); });
     else if (!open && syncBack.step) { const done = syncBack.step; syncBack.step = null; done(); }
   }
   function syncDock() {
@@ -2953,6 +2954,7 @@
     if (typeof renderElBar === 'function') renderElBar();
     document.querySelectorAll('[data-sheet]').forEach((b) => b.classList.toggle('open', b.dataset.sheet === mode));
     syncSheetTitle();
+    syncBack();
     // (A lantern's plaque close-up is for the whole screen: the sheet's own view of the design area takes over, QA #99.)
     if (mode && st.closeUp) { if (Math.abs(st.zoom - st.closeUp) < 0.01) st.zoom = 1; st.closeUp = null; }
     requestAnimationFrame(() => {
@@ -5502,7 +5504,7 @@
     if (mod && key === 'y') { e.preventDefault(); serial(() => stepHistory(1))(); return; }
     if (mod && key === 'a') { e.preventDefault(); selectEverything(); return; }
     if (!o) return;
-    if (key === 'escape' && $('pv').hidden && $('size-ask').hidden) { e.preventDefault(); deselectAll(); return; }
+    if (key === 'escape' && $('pv').hidden && $('size-ask').hidden && $('share-dialog').hidden) { e.preventDefault(); deselectAll(); return; }
     if (mod && key === 'd') { e.preventDefault(); duplicateSelected(); return; }
     if (key === 'delete' || key === 'backspace') { e.preventDefault(); removeSelected(); return; }
     const step = e.shiftKey ? 10 : 1;
@@ -7623,7 +7625,7 @@
     renderShareReplies(share);
     $('view-share').hidden = true;
     $('opinion-share').hidden = false;
-    $('share-dialog').hidden = false;
+    showShareBox();
   }
   // ---------- View-only link: flip through the pages / see the sides, no replies (owner's decision, 26 Nov) ----------
   // The link's own key is kept with the design (its draft, its cart item, the account's cart): every save sends the
@@ -7736,8 +7738,38 @@
     $('view-open').href = url;
     $('view-share').hidden = false;
     $('opinion-share').hidden = true;
-    $('share-dialog').hidden = false;
+    showShareBox();
   }
+  /**
+   * The share box (#244): Back on a phone and Escape close it and keep the customer in the editor; the keyboard starts
+   * inside it (its copy button) and goes back to what opened it («Share») when it closes.
+   */
+  let shareStep = null;
+  let shareOpener = null;
+  function showShareBox() {
+    const box = $('share-dialog');
+    const was = !box.hidden;
+    if (!was) {
+      const active = document.activeElement;
+      shareOpener = active && active !== document.body && !box.contains(active) ? active : null;
+    }
+    box.hidden = false;
+    const copy = $('view-share').hidden ? $('share-copy') : $('view-copy');
+    try { copy.focus({ preventScroll: true }); } catch (e) { /* not shown */ }
+    if (was) return; // (one view to the other inside the open box: still one step)
+    if (window.POD && POD.backStep) shareStep = POD.backStep(() => { shareStep = null; hideShareBox(); });
+  }
+  function hideShareBox() {
+    const box = $('share-dialog');
+    if (box.hidden) return;
+    box.hidden = true;
+    if (shareStep) { const done = shareStep; shareStep = null; done(); }
+    // Back to «Share» (or the «⋯» button on a phone, whose sheet closed meanwhile).
+    const to = [shareOpener, $('share-open'), $('ed-more')].find((b) => b && b.isConnected && b.offsetParent);
+    shareOpener = null;
+    if (to) try { to.focus({ preventScroll: true }); } catch (e) { /* gone */ }
+  }
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('share-dialog').hidden) { e.preventDefault(); hideShareBox(); } });
   $('view-copy').addEventListener('click', async () => {
     const input = $('view-url');
     try {
@@ -7818,8 +7850,8 @@
   // (From the view-only window's button: one action at a time, as the others. Inside "Share" itself, called directly:
   // the queue would wait for itself.)
   const makeOpinionShare = serial(opinionShareNow);
-  $('share-close').addEventListener('click', () => { $('share-dialog').hidden = true; });
-  $('share-dialog').addEventListener('click', (e) => { if (e.target === $('share-dialog')) $('share-dialog').hidden = true; });
+  $('share-close').addEventListener('click', hideShareBox);
+  $('share-dialog').addEventListener('click', (e) => { if (e.target === $('share-dialog')) hideShareBox(); });
   $('share-copy').addEventListener('click', async () => {
     const input = $('share-url');
     try {
@@ -8473,6 +8505,10 @@
     }
     if (st.side !== original) await showSide(original);
     canvas.requestRenderAll();
+    // #243: the empty back drawn for the preview showed «ابدأ تصميمك»; with the front (an uploaded picture loads after the
+    // side is back) the hint is worked out again, now and once the picture is drawn, so it never covers the design.
+    positionStartHere();
+    requestAnimationFrame(() => positionStartHere());
     // (A card that opens from the right stands hinged on its right edge in 3D.)
     const shown = rightBound() && st.product.model && st.product.model.type === 'foldcard' ? { ...st.product, model: { ...st.product.model, hinge: 'right' } } : st.product;
     window.POD_PREVIEW.open({ product: shown, color: color(), sides, startSide: hostOf(original), viewScale: POD.sizeView(st.product, st.sizeId), ...(flip ? { flip } : {}) });

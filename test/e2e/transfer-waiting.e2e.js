@@ -2,7 +2,7 @@
 
 // #107 (Management, 30 Nov: fix first): an order paid in advance by transfer and not paid yet. Nothing is made until
 // the payment is confirmed, so the order page says «مستنيين تحويلك. الطباعة هتبدأ أول ما الدفع يتأكد.» and each item
-// «مستني الدفع», not «الطباعة هتبدأ قريب» / «في قائمة الطباعة». Once the team confirms the transfer, the usual words.
+// «مستني الدفع», not «الطباعة هتبدأ قريب» / «هنبدأ فيه قريب». Once the team confirms the transfer, the usual words.
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
@@ -23,7 +23,7 @@ async function transferOrder(base) {
   return o.json();
 }
 
-test('a transfer not paid yet: «مستنيين تحويلك» and «مستني الدفع»; paid: printing soon, in the print queue', { timeout: 120000 }, async () => {
+test('a transfer not paid yet: «مستنيين تحويلك» and «مستني الدفع»; paid: printing soon, starting soon', { timeout: 120000 }, async () => {
   const srv = await startServer({ prepayOnly: true, requireApproval: false });
   const browser = await loadPlaywright().chromium.launch();
   try {
@@ -50,7 +50,7 @@ test('a transfer not paid yet: «مستنيين تحويلك» and «مستني 
     await page.goto(`${srv.base}/order?id=${order.id}&k=${order.key}`);
     await page.waitForSelector('.track-hint');
     assert.match(await page.innerText('.track-hint'), /الطباعة هتبدأ قريب/);
-    assert.strictEqual((await page.innerText('.cart-item .status-label')).trim(), 'في قائمة الطباعة');
+    assert.strictEqual((await page.innerText('.cart-item .status-label')).trim(), 'هنبدأ فيه قريب');
     await ctx.close();
   } finally {
     await browser.close();

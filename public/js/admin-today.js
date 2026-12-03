@@ -106,7 +106,7 @@
   };
   const SETS = {
     // (Management also sees the finance warnings Finance sees: jobs without a price and materials running low.)
-    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
     operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'readyOps', 'houseBack', 'waitingItem', 'lowStock'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
     finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },
@@ -324,10 +324,11 @@
       const more = can('stats') ? `<button type="button" class="tl-linkish tn-more" data-go="stats">${esc(t('tn.more'))}</button>` : '';
       // On a phone (600 px and narrower) the card starts as one line, a button: «الأرقام  ٩ طلب مفتوح، ١٩ قطعة في
       // الشغل، ٨ عند المطابع والورش  ⌄» (issue #129); the line is hidden on wider screens, where the card is as it was.
-      const fold = foldLine('tn', [[n.orders, 'tn.openOrders'], [n.pieces, 'tn.openPieces'], [n.atHouses, 'tn.fold.atHouses']]);
+      // (No printing in house, #240: not sent yet · at printers & workshops · back to check.)
+      const fold = foldLine('tn', [[n.toSend || 0, 'tn.fold.toSend'], [n.atHouses, 'tn.fold.atHouses'], [n.back || 0, 'tn.fold.back']]);
       numbers = `<div class="na-card tn-card tn-foldable${tn.open ? '' : ' tn-shut'}" data-today-numbers>${fold}<div class="tn-body" id="tn-body"><h2 class="na-h2 tn-h${more ? '' : ' tn-h-bare'}"><span>${esc(t('tn.title'))}</span>${more}</h2>
         <p class="tn-sub">${esc(t('tn.now'))}</p>
-        <div class="tn-row">${cell('openOrders', n.orders, 'tn.openOrders')}${cell('openJobs', n.jobs, 'tn.openJobs')}${cell('openPieces', n.pieces, 'tn.openPieces')}${cell('atHouses', n.atHouses, 'tn.atHouses')}</div>
+        <div class="tn-row">${cell('openOrders', n.orders, 'tn.openOrders')}${cell('toSend', n.toSend || 0, 'tn.toSend')}${cell('atHouses', n.atHouses, 'tn.atHouses')}${cell('back', n.back || 0, 'tn.back')}</div>
         <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${rows}</div></div>`;
     } else if (d.catalogue && d.catalogue.now) numbers = catalogueHtml(d.catalogue, can);
     box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>

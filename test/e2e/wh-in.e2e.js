@@ -14,6 +14,7 @@ const assert = require('node:assert');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 const { wholePage } = require('./wh-shot'); // (the docs' pictures)
 
 const SHOTS = process.env.WH_SHOTS || '';
@@ -66,7 +67,7 @@ test.before(async () => {
   await asOwner('/api/admin/bills', 'POST', { partyId: P.amal, no: 'F-0214', date: today(), lines: [{ materialId: M.tee.id, text: 'تيشيرتات قطن', qty: 125, price: 95 }] });
   // A mug order made (its mug used without a note), then cancelled: the mug may come back.
   mugOrder = await mug('ليلى سمير');
-  await asOwner(`/api/admin/items/${mugOrder.itemId}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, mugOrder.itemId);
   await asOwner(`/api/admin/orders/${mugOrder.id}/cancel`, 'POST', { reason: 'the customer refused it' });
 });
 test.after(async () => {

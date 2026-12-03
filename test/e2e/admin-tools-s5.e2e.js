@@ -4,7 +4,8 @@
  * Production tools in the approved dashboard redesign (QA #67, stage 5): DTF film and Printing houses.
  *
  * DTF film: the empty state; rows with a tick; "N of M chosen" with choose all / none; the main button off with
- * nothing chosen; building the film downloads it, says so above the list and marks the rows; the long explanation
+ * nothing chosen; «شوف الفيلم PDF» downloads it to look at, with no number and nothing marked; the card beside the list
+ * sends it to a DTF printer, and what was sent leaves the list (no printing in house, #240); the long explanation
  * folded under the list.
  *
  * Printing houses: the houses first, the form behind «إضافة مطبعة»; refusals said in the form; "who prints each
@@ -136,16 +137,33 @@ test('DTF film: empty, then tick rows, choose all and none, build the film', { t
     assert.strictEqual(await page.innerText('#film-count'), '٣ من ٣ مختارة');
     await shot(page, 'film-desk-ar');
 
-    // Build: the file downloads, the line above the list says so, the rows are marked.
+    // No printing in house (#240): «شوف الفيلم PDF» downloads the film to look at, with no number; nothing is marked.
+    assert.strictEqual(await page.innerText('#film-build-text'), 'شوف الفيلم PDF');
     const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#film-build')]);
-    assert.match(dl.suggestedFilename(), /^dtf-film-.+\.pdf$/);
+    assert.match(dl.suggestedFilename(), /^dtf-film-preview\.pdf$/);
     await page.waitForSelector('#film-msg:not([hidden])');
-    assert.match(await page.innerText('#film-msg'), /^✓ الفيلم .+: بطول .+ سم\. تم التحميل\.$/);
-    await page.waitForSelector('#film-list .film-row .na-tag.green');
-    assert.strictEqual(await page.locator('#film-list .film-row .na-tag.green').count(), 3);
-    assert.match(await page.locator('#film-list .film-row .na-tag.green').first().innerText(), /^على الفيلم /);
-    assert.strictEqual(await page.innerText('#film-count'), '٠ من ٣ مختارة', 'what is on a film is not ticked again by itself');
-    assert.strictEqual(await page.innerText('#film-build-text'), 'إنشاء ملف الفيلم PDF');
+    assert.match(await page.innerText('#film-msg'), /^✓ نزل ملف الفيلم PDF عشان تشوفه \(.+ سم\)\. مفيش حاجة اتبعتت أو اتعلّمت\.$/);
+    assert.strictEqual(await page.locator('#film-list .film-row .na-tag.green').count(), 0, 'not marked');
+    assert.strictEqual(await page.innerText('#film-count'), '٣ من ٣ مختارة', 'still chosen');
+    assert.strictEqual(await page.innerText('#film-build-text'), 'شوف الفيلم PDF');
+    // The card beside the list sends it to a DTF printer: with none yet, it says where to add one.
+    await page.waitForSelector('#film-send:not([hidden])');
+    assert.strictEqual(await page.locator('#film-send-go').count(), 0, 'no printer: nothing to send to');
+    await asOwner('/api/admin/houses', 'POST', { name: 'مطبعة الفيلم', whatsapp: '01112223377' });
+    await page.click('[data-tab="queue"]');
+    await goTab(page, 'film');
+    await page.waitForSelector('#film-send-go');
+    assert.match(await page.innerText('#film-send'), /مطبعة الفيلم/);
+    // Two of the three sent (WhatsApp: the link is opened, kept here); they leave the list, «عند المطابع والورش».
+    await page.uncheck(`[data-film="${ids[2]}"]`);
+    assert.strictEqual(await page.innerText('#film-count'), '٢ من ٣ مختارة');
+    await page.evaluate(() => { window.open = (u) => { window.__opened = u; return null; }; });
+    await page.click('#film-send-go');
+    await page.waitForSelector('#film-sent:not([hidden]) .film-done');
+    assert.match(await page.innerText('#film-sent'), /اتبعت فيلم .+ لـ مطبعة الفيلم، ٢ منتجات/);
+    assert.match(await page.evaluate(() => window.__opened), /^https:\/\/wa\.me\/\d+\?text=/);
+    await page.waitForFunction(() => document.querySelectorAll('#film-list .film-row').length === 1);
+    assert.strictEqual(await page.locator(`[data-film="${ids[2]}"]`).count(), 1, 'the one not sent stays');
     await shot(page, 'film-built-desk-ar');
     clean(page);
   } finally {
@@ -159,10 +177,11 @@ test('DTF film on a phone and in English', { timeout: 120000 }, async () => {
     await goTab(a.page, 'film');
     await a.page.waitForSelector('#film-list .film-row');
     await phoneFit(a.page, '#tab-film button, #tab-film .film-row, #tab-film summary');
-    // The main action is the full width, above the list.
-    const b = await a.page.locator('#film-build').boundingBox();
-    assert.ok(b.width > 300, `the main button is full width (${b.width})`);
-    assert.ok(b.y < (await a.page.locator('#film-list').boundingBox()).y);
+    // The main action, «ابعت الفيلم للمطبعة», is the full width, in its card under the list (one column on a phone).
+    const b = await a.page.locator('#film-send-go').boundingBox();
+    const card = await a.page.locator('#film-send').boundingBox();
+    assert.ok(card.width > 320 && b.width > card.width - 50, `the main button is the card's full width (${b.width} of ${card.width})`);
+    assert.ok(b.y > (await a.page.locator('#film-list').boundingBox()).y);
     await shot(a.page, 'film-m360-ar');
     clean(a.page);
   } finally {
@@ -172,8 +191,8 @@ test('DTF film on a phone and in English', { timeout: 120000 }, async () => {
   try {
     await goTab(e.page, 'film');
     await e.page.waitForSelector('#film-list .film-row');
-    assert.match(await e.page.innerText('#film-lead'), /nested on 56 cm film/);
-    assert.match(await e.page.innerText('#film-count'), /^\d of 3 chosen$/);
+    assert.match(await e.page.innerText('#film-lead'), /send to a DTF printer; we nest them on 56 cm film, and the printer prints it\. Nothing is printed or pressed at our place\./);
+    assert.match(await e.page.innerText('#film-count'), /^\d of 1 chosen$/);
     assert.match(await e.page.innerText('#film-all'), /^Choose (all|none)$/);
     assert.match(await e.page.innerText('#film-how summary'), /How the film is made/);
     clean(e.page);
@@ -183,6 +202,8 @@ test('DTF film on a phone and in English', { timeout: 120000 }, async () => {
 });
 
 test('Printing houses: add behind its button, groups with exceptions, toasts with Undo, delete asked in the page', { timeout: 300000 }, async () => {
+  // (The DTF film's printer goes first: this starts with none. Its account and jobs stay.)
+  for (const h of (await asOwner('/api/admin/houses')).houses) await asOwner(`/api/admin/houses/${h.id}`, 'DELETE');
   const { ctx, page } = await signIn('owner');
   try {
     await goTab(page, 'houses');

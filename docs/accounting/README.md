@@ -114,11 +114,11 @@ differ.
 | 1101… | الخزنة / Cash box, البنك / Bank, فودافون كاش, إنستاباي + each custom place | Asset | One sub-account per cash place (`finance.places`); codes 1101, 1102… in place order |
 | 1150… | صندوق <name> / <name>'s box | Asset | One per sub-box |
 | 1200 | شيكات تحت التحصيل / Cheques to collect | Asset | Received cheques not cleared |
-| 1300 | المخزون (الخامات) / Materials stock | Asset | Value = stock lots left × cost (FIFO, `src/stock.js`) |
+| 1300 | المخزون (القطع السادة والخامات) / Stock (blanks and materials) (D-72) | Asset | Value = stock lots left × cost (FIFO, `src/stock.js`) |
 | 1350 | لينا عند الغير / Owed to us | Asset | Opening balances, other receivables |
 | 1400 | سلف العاملين / Staff advances | Asset | Sub-ledger per employee |
 | 1410 | مبالغ على العاملين / Owed by staff | Asset | Rejected box expenses until taken from salary |
-| 1500 | الماكينات والأجهزة / Machines and equipment | Asset | At cost, per asset |
+| 1500 | الأجهزة والمعدات / Equipment and devices (D-72: kept for equipment we may own, N-8) | Asset | At cost, per asset |
 | 1590 | مجمع الإهلاك / Accumulated depreciation | Asset (minus) | |
 | 2100 | الموردين / Suppliers | Liability | Sub-ledger per supplier (`parties` kind supplier) |
 | 2150 | المطابع والورش / Printers & workshops | Liability | Sub-ledger per house (`h-<houseId>`) |
@@ -136,12 +136,12 @@ differ.
 | 4300 | الخصومات / Discounts | Income (minus) | Coupons |
 | 4400 | مرتجعات ومبالغ اترجعت / Refunds after delivery | Income (minus) | |
 | 4500 | إيرادات تانية / Other income | Income | Cash move reason `income`, a count surplus of cash |
-| 5100 | الخامات المستخدمة / Materials used | Cost of sales | Stock `use` moves, and expenses of category `materials` |
+| 5100 | القطع السادة والخامات المستخدمة / Blanks and materials used (D-72) | Cost of sales | Stock `use` moves, and expenses of category `materials` |
 | 5200 | الطباعة والتنفيذ عند المطابع والورش / Printers & workshops | Cost of sales | `jobCharges`, and expenses of category `printing` |
 | 5300 | تكلفة الشحن / Courier cost | Cost of sales | `order.actualShipping ?? accountSettings.shippingCost` at shipping; expenses of category `shipping` |
 | 5400 | هالك وفروق جرد / Waste and stock differences | Cost of sales | Stock `waste` and count moves |
 | 5500 | تكلفة الهدايا / Gifts | Cost of sales | Stock used for gift extras (note `gift`) and gift copies' charges |
-| 6xxx | المصروفات حسب البند / Expenses by category | Expense | One account per category: إيجار 6100، كهربا ومية ونت 6200، مرتبات وأجور 6300، إعلانات 6400، أجهزة وصيانة 6500، مصاريف بنك ودفع 6600، حكومة 6700، مواصلات 6800، ضيافة 6900، تغليف 6910، أخرى 6950. New categories get the next free 69xx |
+| 6xxx | المصروفات حسب البند / Expenses by category | Expense | One account per category: إيجار 6100، كهربا ومية ونت 6200، مرتبات وأجور 6300، إعلانات 6400، أجهزة ومكتب 6500 (D-72)، مصاريف بنك ودفع 6600، حكومة 6700، مواصلات 6800، ضيافة 6900، تغليف 6910، أخرى 6950. New categories get the next free 69xx |
 | 6990 | الإهلاك / Depreciation | Expense | |
 | 6995 | فروق الخزنة / Cash differences | Expense | Non-start counts (minus = expense, plus = 4500) |
 
@@ -182,7 +182,9 @@ or printer / workshop's sub-ledger.
 | Payment to a supplier or printer / workshop (`db.supPayments`) | Dr party / Cr place |
 | Return or discount from a supplier (`db.supReturns`): goods back | Dr party / Cr 1300 (the lot cost moved) and Dr or Cr 5100 for the difference |
 | Return without goods (a discount) | Dr party / Cr 5100 |
-| Printer / workshop charge (`db.jobCharges`, `priced` or not) | Dr 5200 (5500 if the item is a gift copy) / Cr 2150 party |
+| Printer / workshop charge (`db.jobCharges`, priced; 0 makes nothing until priced) | On the day it is sent: Dr 1320 «شغل تحت التنفيذ» / Cr 2150 party; on the day its order ships or is cancelled: Dr 5200 (5500 if the item is a gift copy) / Cr 1320. Already shipped when typed, or no order item: Dr 5200 / Cr 2150 that day (D-57) |
+| Their invoice matched to the charges («سجّل فاتورتهم», `db.houseInvoices`) | No entry: the charges are already there (D-72). A charge's price fixed on it changes that charge's entries; «مش موافقين على الفرق» makes nothing |
+| An extra charge on their invoice («مصاريف زيادة على الفاتورة») | Dr 5200 / Cr 2150 party, on the invoice's day (D-72) |
 | Stock used for an item (`stockMoves kind 'use'`) | Dr 5100 (5500 when `note: 'gift'`) / Cr 1300 at the FIFO cost; owed pieces at their cost now (`settleOwed` re-prices; the worked-out books follow) |
 | Waste (`kind 'waste'`), count shortage (`kind 'count'` move) | Dr 5400 / Cr 1300 |
 | Count surplus (a `count` lot) | Dr 1300 / Cr 5400 |

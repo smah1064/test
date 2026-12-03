@@ -183,6 +183,9 @@ test('Enter on a computer lands on the results, not on the rows above them (#235
       }, null, { timeout: 5000 }).catch(() => {});
       const top = await page.evaluate(() => Math.round(document.getElementById('products').getBoundingClientRect().top));
       assert.ok(top > -60 && top < 200, `${lang}: «كل المنتجات» is ${top}px from the top of the window`);
+      // (Its heading below the sticky header, not under it: #235 retest.)
+      const header = await page.evaluate(() => Math.round(document.querySelector('.site-header').getBoundingClientRect().bottom));
+      assert.ok(top >= header - 2, `${lang}: «كل المنتجات» at ${top}px, under the header's bottom at ${header}px`);
     } finally {
       await ctx.close();
     }

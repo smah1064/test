@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 let srv;
 let browser;
@@ -32,7 +33,7 @@ async function deliveredMug() {
   const r = await post('/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash: proof.proofHash } } });
   assert.strictEqual(r.status, 201, await r.clone().text());
   const o = await r.json();
-  await asOwner(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, o.items[0].id);
   await asOwner(`/api/admin/orders/${o.id}/payment`, 'PATCH', { status: 'paid' });
   await asOwner(`/api/admin/orders/${o.id}/shipment`, 'PATCH', { courier: 'Bosta', delivered: true });
   return o;
@@ -84,7 +85,8 @@ test('the customer (Arabic, phone): the new piece is being made: a card near the
 });
 
 test('the team (Arabic, computer): the order panel\'s «القطعة الجديدة»: shipped with courier and tracking, then delivered; «مشاكل العملاء» follows it', { timeout: 150000 }, async () => {
-  for (const st of ['printing', 'printed']) await asOwner(`/api/admin/items/${S.order.items[0].id}`, 'PATCH', { status: st });
+  // (Made again at a printer, back and checked: no printing in house, #240.)
+  await madeOutside(asOwner, S.order.items[0].id);
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
   await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
   const page = await ctx.newPage();

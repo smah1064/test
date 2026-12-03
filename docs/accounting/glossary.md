@@ -88,13 +88,13 @@ chart. The screens put the plain word first and the technical one after it when 
 | 1101… | الخزنة، البنك، فودافون كاش، إنستاباي، وأي مكان تاني | Cash box, Bank, Vodafone Cash, InstaPay, and any other place | Asset, one per cash place, in order |
 | 1150… | صندوق <الاسم> | <name>'s box | Asset, one per sub-box (stage 2) |
 | 1200 | شيكات تحت التحصيل | Cheques to collect | Asset |
-| 1300 | المخزون (الخامات) | Materials stock | Asset |
+| 1300 | المخزون (القطع السادة والخامات) | Stock (blanks and materials) | Asset |
 | 1320 | شغل تحت التنفيذ | Work in progress | Asset (a job's printing and materials until its order ships; #184, D-57) |
 | 1350 | لينا عند الغير | Owed to us | Asset |
 | 1400 | سلف العاملين | Staff advances | Asset, per employee |
 | 1410 | مبالغ على العاملين | Owed by staff | Asset, per staff member |
 | 1450 | مصروفات صناديق مستنية المراجعة | Box expenses waiting for review | Asset (stage 2, D-28) |
-| 1500 | الماكينات والأجهزة | Machines and equipment | Asset |
+| 1500 | الأجهزة والمعدات | Equipment and devices | Asset |
 | 1590 | مجمع الإهلاك | Accumulated depreciation | Asset (minus) |
 | 2100 | الموردين | Suppliers | Liability, per supplier |
 | 2120 | بضاعة وصلت ولم تصل فاتورتها | Goods received, bill not entered | Liability, per supplier (wh: «المخزن»: goods counted in before their bill, cleared when it is matched; docs/warehouse/decisions.md W-32) |
@@ -115,7 +115,7 @@ chart. The screens put the plain word first and the technical one after it when 
 | 4300 | الخصومات | Discounts | Income (minus) |
 | 4400 | مرتجعات ومبالغ اترجعت | Refunds after delivery | Income (minus) |
 | 4500 | إيرادات تانية | Other income | Income |
-| 5100 | الخامات المستخدمة | Materials used | Cost of sales |
+| 5100 | القطع السادة والخامات المستخدمة | Blanks and materials used | Cost of sales |
 | 5150 | التغليف المستخدم | Packaging used | Cost (wh: «المخزن»: packaging issued in bulk to the packing table; Management's choice of 3 Dec 2026 on #205, docs/warehouse/decisions.md W-77) |
 | 5200 | الطباعة والتنفيذ عند المطابع والورش | Printers & workshops | Cost of sales |
 | 5300 | تكلفة الشحن | Courier cost | Cost of sales |
@@ -125,7 +125,7 @@ chart. The screens put the plain word first and the technical one after it when 
 | 6200 | كهربا ومية ونت | Electricity, water & internet | Expense |
 | 6300 | مرتبات | Salaries | Expense |
 | 6400 | إعلانات | Ads | Expense |
-| 6500 | أجهزة وصيانة | Equipment & repairs | Expense |
+| 6500 | أجهزة ومكتب | Devices & office | Expense |
 | 6600 | مصاريف بنك ودفع | Bank & payment fees | Expense |
 | 6700 | حكومة | Government | Expense |
 | 6800 | مواصلات | Transport | Expense |

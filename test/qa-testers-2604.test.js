@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { houseFor, sendOut } = require('./made-outside');
 const { Store } = require('../src/store');
 
 const OPEN = { max: 1e6, ms: 1000 };
@@ -125,7 +126,7 @@ test('phone apps: the latest build is never below the oldest one allowed', async
   fs.rmSync(path.join(dir, 'app-config.json'), { force: true });
 });
 
-test('a corrected file being saved on one copy: "start printing" on the other copy waits', async () => {
+test('a corrected file being saved on one copy: "send to printer" on the other copy waits', async () => {
   const d = await tshirt();
   const o = await (await order(A, d.id)).json();
   const it = o.items[0];
@@ -133,12 +134,18 @@ test('a corrected file being saved on one copy: "start printing" on the other co
   const lock = path.join(dir, 'locks', `replacing-${it.id}`);
   fs.mkdirSync(path.dirname(lock), { recursive: true });
   fs.writeFileSync(lock, '99999');
+  // (No printing in house, #240: sending it to a printer or workshop is what starts it.)
+  const onB = (url, method, body) => admin(B, method, url, body);
+  const house = await houseFor(onB);
+  const due = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
   try {
-    const r = await admin(B, 'PATCH', `/api/admin/items/${it.id}`, { status: 'printing' });
+    const r = await admin(B, 'POST', `/api/admin/items/${it.id}/send`, { houseId: house.id, channel: 'whatsapp', formats: ['png'], due });
     assert.strictEqual(r.status, 409);
     assert.strictEqual((await r.json()).code, 'fileBeingReplaced');
+    const p = await admin(B, 'PATCH', `/api/admin/items/${it.id}`, { status: 'printing' });
+    assert.strictEqual(p.status, 409);
   } finally {
     fs.rmSync(lock, { force: true });
   }
-  assert.strictEqual((await admin(B, 'PATCH', `/api/admin/items/${it.id}`, { status: 'printing' })).status, 200);
+  assert.strictEqual((await sendOut(onB, it.id)).item.status, 'printing');
 });

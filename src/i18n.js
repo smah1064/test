@@ -18,7 +18,7 @@ const MESSAGES = {
   filmBeingMade: { en: 'This job is being put on a DTF film right now. Try again in a moment.', ar: 'الشغلانة دي بتتحط على فيلم DTF دلوقتي. جرّب تاني بعد لحظة.' },
   filmItemChanged: { en: 'A job on this film was sent back to Review or changed while the film was being made. Make the film again.', ar: 'شغلانة على الفيلم ده رجعت للمراجعة أو اتغيرت وهو بيتعمل. اعمل الفيلم تاني.' },
   fileBeingReplaced: { en: 'A corrected file for this job is being saved. Try again in a moment.', ar: 'ملف متصلّح للشغلانة دي بيتحفظ دلوقتي. جرّب تاني بعد لحظة.' },
-  reopenNotNow: { en: 'Only an item waiting to print or on the press can be sent back to Review.', ar: 'القطعة ترجع للمراجعة بس وهي مستنية الطباعة أو بتتطبع.' },
+  reopenNotNow: { en: 'Only an item not finished yet (waiting to be sent, or at a printer or workshop) can be sent back to Review.', ar: 'القطعة ترجع للمراجعة بس وهي لسه ما خلصتش (مستنية تتبعت، أو عند المطبعة/الورشة).' },
   bookSaving: { en: 'Your book is still being saved. Please try again in a moment.', ar: 'الكتاب لسه بيتحفظ. جرب تاني بعد لحظة.' },
   designCompleting: { en: 'This design is being saved. Please wait a moment.', ar: 'التصميم ده بيتحفظ دلوقتي. استنى لحظة.' },
   designChanged: { en: 'The design changed while it was being saved. Please try again.', ar: 'التصميم اتغير وهو بيتحفظ. جرب تاني.' },
@@ -45,6 +45,10 @@ const MESSAGES = {
   priceChanged: { en: 'Prices changed since you added these items. Please check the new total and place the order again.', ar: 'الأسعار اتغيرت من وقت ما ضفت المنتجات. راجع الإجمالي الجديد واطلب تاني.' },
   badPrice: { en: 'Enter a valid price (a number; prices cannot go below 1)', ar: 'اكتب سعرًا صحيحًا (رقم، والسعر لا يقل عن 1)' },
   badCost: { en: 'Enter a valid amount (a number, 0 or more)', ar: 'اكتب مبلغًا صحيحًا (رقم، صفر أو أكثر)' },
+  // ni: a printer's or workshop's invoice is matched, never a new bill (#240 addition 4; D-72).
+  billHouse: { en: 'A printer’s or workshop’s invoice is recorded with “Record their invoice” on its account: it is matched to the jobs already there, so nothing counts twice.', ar: 'فاتورة المطبعة/الورشة بتتسجّل من «سجّل فاتورتهم» في حسابها: بتتطابق على الشغل اللي عليها، فمفيش حاجة بتتحسب مرتين.' },
+  // ni: «طباعة» closed as an expense type (Management, 3 Dec 2026, #240; D-72).
+  expensePrintingClosed: { en: '“Printing” is no longer an expense type: a printer’s or workshop’s bill is paid from its own account in “Printers & workshops”.', ar: '«طباعة» مش نوع مصروف خلاص: حساب المطبعة/الورشة بيتدفع من حسابها في «المطابع والورش».' },
   bgBusy: { en: 'Many photos are being processed right now. Please try again in a minute.', ar: 'في صور كتير بتتعالج دلوقتي. حاول تاني بعد دقيقة.' },
   bgLoading: { en: 'Background removal is getting ready. Please try again in a few minutes.', ar: 'إزالة الخلفية بتجهز. حاول تاني بعد كام دقيقة.' },
   bgFailed: { en: 'Could not remove the background of this photo. Please try another photo.', ar: 'ماقدرناش نشيل خلفية الصورة دي. جرّب صورة تانية.' },
@@ -415,6 +419,9 @@ const MESSAGES = {
   planJob: { en: 'Choose which part of which step to send.', ar: 'اختار أنهي دفعة من أنهي مرحلة هتتبعت.' },
   planBefore: { en: 'The step before has to come back to us and be checked first.', ar: 'المرحلة اللي قبلها لازم ترجع عندنا وتتفحص الأول.' },
   planNotDone: { en: 'Not every part of every step is back and checked yet.', ar: 'لسه فيه دفعات أو مراحل ما رجعتش أو ما اتفحصتش.' },
+  // No printing in house (Management, 3 Dec 2026, #240): a made item is done only when it is back and checked.
+  backFirst: { en: 'It\'s made at a printer or workshop: mark it done when it\'s back and checked («Received», then «Good ✓»).', ar: 'ده بيتعمل في مطبعة أو ورشة: يتعلّم خلص لما يرجع ويتفحص («استلمناها» وبعدين «سليمة ✓»).' },
+  sendFirst: { en: 'Send it to a printer or workshop first: it\'s «being made» from the day it\'s sent.', ar: 'ابعته لمطبعة أو ورشة الأول: بيبقى «بيتعمل» من يوم ما يتبعت.' },
   planHouse: { en: 'This job was already sent as a whole: it can be split once it is back.', ar: 'الشغلانة دي اتبعتت كاملة: تتقسم بعد ما ترجع.' },
   planStarted: { en: 'Part of this plan was already sent, so it stays as it is.', ar: 'جزء من الخطة دي اتبعت خلاص، فهتفضل زي ما هي.' },
   planFinished: { en: 'This job is already finished.', ar: 'الشغلانة دي خلصت خلاص.' },

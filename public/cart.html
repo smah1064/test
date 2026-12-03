@@ -1437,7 +1437,7 @@
               <label class="sel-check" for="sel-${i}"><input type="checkbox" id="sel-${i}" data-sel="${esc(item.designId)}"${isOn(item.designId) ? ' checked' : ''}><span class="visually-hidden">${esc(t('cartSel.pick', { product: tr(item.productName) }))}</span></label>
             </div>
             <div>
-              <div class="item-head"><h3>${esc(tr(item.productName))}${blocked.has(item.designId) ? ` <span class="saved-state blocked">${esc(t('cart.blocked'))}</span>` : ''}</h3><div class="price">${itemPrice(item)}</div></div>
+              <div class="item-head"><h3>${esc(tr(item.productName))}${blocked.has(item.designId) ? ` <span class="saved-state blocked">${esc(t((outOfShop.get(item.designId) || {}).retired ? 'cart.blockedRetired' : 'cart.blocked'))}</span>` : ''}</h3><div class="price">${itemPrice(item)}</div></div>
               <div class="meta" data-meta-for="${esc(item.designId)}">${itemMeta(item)}</div>
               ${isOn(item.designId) ? '' : `<p class="sel-off-note">${esc(t('cartSel.off'))}</p>`}
               ${qtyBox(item, i)}
@@ -1700,7 +1700,7 @@
           const shop = await POD.loadCatalog().catch(() => null);
           await Promise.all(out.map(async (it) => {
             const info = await POD.productState(it.productId);
-            if (info.state === 'retired') nowOut.set(it.designId, { similar: POD.similarHref(shop, info) });
+            if (info.state === 'retired') nowOut.set(it.designId, { similar: POD.similarHref(shop, info), retired: true });
             else if (info.backOn) nowOut.set(it.designId, { backOn: info.backOn });
           }));
         }

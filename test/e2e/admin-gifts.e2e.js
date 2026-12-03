@@ -17,6 +17,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.GIFT_SHOTS || '';
 let srv;
@@ -68,7 +69,7 @@ async function mugOrder(n = 1) {
 /** Two mugs in one order, both made (printed): nothing left to make. */
 async function madeOrder() {
   const o = await mugOrder(2);
-  for (const it of o.items) await asOwner(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printed' });
+  for (const it of o.items) await madeOutside(asOwner, it.id);
   return o;
 }
 const S = { a: null, b: null, two: null, sup: null, mugMat: null, stickers: null, ribbon: null, kraft: null };

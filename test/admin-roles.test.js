@@ -10,6 +10,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/app');
+const { sendOut, madeOutside } = require('./made-outside');
 // (The protected Management accounts, src/owners.js: these sign-in names stand for them here.)
 const PROTECTED = ['boss41'];
 
@@ -262,12 +263,20 @@ test('operations works on orders at once, sees no amounts, and every change is l
   assert.strictEqual((await call('/api/admin/orders', 'GET', undefined, fin.token)).json.orders.find((x) => x.id === o.json.id).total, o.json.total);
   // Daily work: at once.
   const itemId = mine.items[0].id;
-  const s = await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printing' }, ops.token);
+  // (No printing in house, #240: «being made» comes from sending it to a printer or workshop, not from a button; it is
+  // done once it is back and checked.)
+  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printing' }, ops.token)).json.code, 'sendFirst');
+  const asOps = (url, method, body) => call(url, method, body, ops.token);
+  const sent = await sendOut(asOps, itemId);
+  assert.strictEqual(sent.item.status, 'printing');
+  assert.strictEqual(sent.item.price, undefined, 'the send\'s answer has no amounts');
+  const s = await madeOutside(asOps, itemId);
   assert.strictEqual(s.status, 200, s.text);
   assert.strictEqual(s.json.price, undefined, 'the answer has no amounts either');
   const log = (await call('/api/admin/activity', 'GET', undefined, owner)).json.entries;
-  const e = log.find((x) => x.whoId === ops.id && x.action === 'PATCH /api/admin/items/:itemId');
-  assert.ok(e && e.status === 200 && e.body.status === 'printing' && e.label.en === 'Job status');
+  const e = log.find((x) => x.whoId === ops.id && x.action === 'PATCH /api/admin/items/:itemId' && x.status === 200);
+  assert.ok(e && e.body.status === 'printed' && e.label.en === 'Job status');
+  assert.ok(log.some((x) => x.whoId === ops.id && x.action === 'POST /api/admin/items/:itemId/send' && x.status === 200), 'the send is logged too');
   // Their own actual cost entry is money: not theirs at all.
   assert.strictEqual((await call(`/api/admin/items/${itemId}/cost`, 'PATCH', { actualCost: 10 }, ops.token)).status, 403);
 });

@@ -12,6 +12,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 const ledger = require('../src/ledger');
 const stock = require('../src/stock');
 
@@ -206,7 +207,7 @@ test('orders: reserved and issued at the production place of the day they were p
   assert.strictEqual(r.status, 201, r.text);
   assert.deepStrictEqual([at('main'), at(nasr)], [10, 3]);
   // The second, done with nothing issued, takes its mug from Nasr City.
-  assert.strictEqual((await call(`/api/admin/items/${itemOf(second)}`, 'PATCH', { status: 'printed' })).status, 200);
+  assert.strictEqual((await madeOutside(call, itemOf(second))).status, 200); // (made at a printer, back and checked: #240)
   assert.deepStrictEqual([at('main'), at(nasr)], [10, 2]);
   const used = (await call('/api/admin/warehouse/out', 'GET', undefined, karim)).json.usedWithoutNote;
   assert.deepStrictEqual(used.map((x) => [x.orderNo, x.placeId]), [[second.number, nasr]]);

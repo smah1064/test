@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { sendOut } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const LIMITS = { designs: [OPEN], orders: [OPEN], reorder: [OPEN], draftSave: [OPEN], accountSignup: [OPEN], accountLogin: [OPEN], accountLoginId: [OPEN] };
@@ -74,8 +75,9 @@ test('tracking, shipping details, delivery, payment and order again', async () =
   const mine = await (await fetch(base + '/api/account/orders', { headers: { Cookie: cookie } })).json();
   assert.strictEqual(mine.orders[0].id, order.id);
 
-  // Production steps.
-  for (const it of order.items) assert.strictEqual((await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'printing' })).status, 200);
+  // Production steps: «being made» from the day it is sent to a printer or workshop (no printing in house, #240).
+  const call = (url, method, body) => admin(method, url, body);
+  for (const it of order.items) assert.strictEqual((await sendOut(call, it.id)).item.status, 'printing');
   got = await (await fetch(`${base}/api/orders/${order.id}?k=${order.key}`)).json();
   assert.strictEqual(got.status, 'in_production');
   assert.ok(got.timeline[1].at);
@@ -98,7 +100,7 @@ test('tracking, shipping details, delivery, payment and order again', async () =
   assert.strictEqual(got.shipment.trackingNumber, 'BX123');
   assert.strictEqual(got.shipment.eta, eta);
   assert.ok(got.shipment.shippedAt && got.timeline[3].at && got.timeline[2].at);
-  // Delivered, and paid on delivery.
+  // Delivered, then the transfer marked received (no cash on delivery: the payment route only records it).
   r = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { delivered: true });
   assert.strictEqual((await r.json()).status, 'delivered');
   assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/payment`, { status: 'paid' })).status, 200);
