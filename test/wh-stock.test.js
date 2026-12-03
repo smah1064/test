@@ -175,7 +175,7 @@ test('the first count (W-17): today\'s stock moves to the sizes × colours count
   ledger._clearCache();
   const b = ledger.build(db);
   const short = b.entries.filter((e) => e.source.type === 'stockMove' && e.source.kind === 'count');
-  assert.deepStrictEqual(short.map((e) => e.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`)), [['3300:100/0', '1300:0/100']]);
+  assert.deepStrictEqual(short.map((e) => e.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`)), [['3300:100/0', '1310:0/100']]);
   assert.match(short[0].memo.ar, /^عجز أول جرد: /);
   assert.strictEqual(bal(db, '5400'), 0, 'not in this month\'s «هالك وفروق جرد»');
   assert.strictEqual(bal(db), Math.round((book - 100) * 100) / 100, '1300 before − the one piece short');
@@ -200,7 +200,7 @@ test('the first count finds more than the system had: the extra comes in at the 
   // W-78: the 8 found (2 settle what was owed) were there before the books: 3300, never this month's profit.
   ledger._clearCache();
   const found = ledger.build(db).entries.filter((e) => e.source.type === 'stockLot');
-  assert.ok(found.length && found.every((e) => e.memo.ar === 'زيادة أول جرد: Tee blank' && e.lines.map((l) => l.account).join() === '1300,3300'), 'each size × colour found: Dr 1300 / Cr 3300');
+  assert.ok(found.length && found.every((e) => e.memo.ar === 'زيادة أول جرد: Tee blank' && e.lines.map((l) => l.account).join() === '1310,3300'), 'each size × colour found: Dr 1310 (a blank, D-73) / Cr 3300');
   assert.strictEqual(found.reduce((n, e) => n + e.lines[1].credit, 0), 800, '8 pieces at 100');
   assert.strictEqual(bal(db, '5400'), 0);
   assert.strictEqual(bal(db, '3300'), -800, '«أرباح محتجزة» +800 (a credit)');

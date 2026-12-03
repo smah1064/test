@@ -50,7 +50,8 @@ test('Accounts CSV: from the Arabic dashboard, Arabic column titles, states, kin
   // Expenses: the kind as the dashboard says it, the description as typed.
   const exp = csv.split('\r\n');
   assert.ok(exp.includes('المصروفات,التاريخ,النوع,الوصف,المبلغ'));
-  assert.ok(exp.includes(',2026-11-22,خامات ومنتجات,خامات 50 تيشيرت,2500'), csv);
+  // (D-73: an old «خامات» expense reads as «خامات سادة», the blanks.)
+  assert.ok(exp.includes(',2026-11-22,خامات سادة,خامات 50 تيشيرت,2500'), csv);
   assert.ok(exp.includes(',2026-11-23,تسويق وإعلانات,Facebook ads,1000'));
   assert.ok(!/,materials,|,marketing,/.test(csv), 'no raw expense ids');
   // Totals, in Arabic, the amounts plain numbers.
@@ -69,7 +70,7 @@ test('Accounts CSV: English (the default and from the English dashboard) uses th
     assert.strictEqual(r[1][3], 'not shipped yet');
     assert.strictEqual(r[1][5], 'Classic T-Shirt + Mug');
     assert.ok(csv.includes(',shipped,'));
-    assert.ok(csv.includes(',2026-11-22,Materials & blanks,'));
+    assert.ok(csv.includes(',2026-11-22,Blanks,'));
     assert.ok(csv.includes('Net profit,'));
     assert.ok(!ARABIC_INDIC.test(csv.replace(/خامات 50 تيشيرت|منى عادل/g, '')));
   }
@@ -113,8 +114,8 @@ test('Accounts CSV: the route follows the dashboard\'s language', async () => {
   const got = await accountsCsv(['ar', 'en']);
   const ar = got.ar.toString('utf8');
   // (Materials are already in each order's costs: listed and totalled, not taken off the profit again. Owner, 29 Nov.)
-  assert.ok(ar.includes(',2026-11-22,خامات ومنتجات (محسوبة في تكلفة الطلبات),ink,120') && ar.includes('صافي الربح,0') && ar.includes('اتدفع على تكاليف محسوبة في الطلبات (ما اتخصمش تاني),120'), ar);
-  assert.ok(got.en.toString('utf8').includes(',2026-11-22,Materials & blanks (already in the orders\' costs),ink,120'));
+  assert.ok(ar.includes(',2026-11-22,خامات سادة (محسوبة في تكلفة الطلبات),ink,120') && ar.includes('صافي الربح,0') && ar.includes('اتدفع على تكاليف محسوبة في الطلبات (ما اتخصمش تاني),120'), ar);
+  assert.ok(got.en.toString('utf8').includes(',2026-11-22,Blanks (already in the orders\' costs),ink,120'));
 });
 
 // ---------- 2. Customers' passwords ----------

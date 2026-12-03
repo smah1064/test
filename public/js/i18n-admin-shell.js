@@ -39,13 +39,14 @@ Object.assign(window.POD_STRINGS, {
   'acc.paidFrom': ['Paid from', 'اتدفع من'],
   'acc.paidFromNone': ['Not from the cash book', 'مش من الخزنة والبنوك'],
   'acc.paidFromShort': ['Paid from {place}', 'اتدفع من {place}'],
-  // Expenses for costs each order already counts (materials, printing, shipping): paid, not taken off the profit again.
-  'acc.partsMat': ['materials {blank} + printing {print} + other {other}', 'خامات {blank} + طباعة {print} + أخرى {other}'],
-  'acc.src.stock': ['materials from stock, at what they cost', 'الخامات من المخزون بتكلفتها'],
+  // Expenses for costs each order already counts (blanks, printing, shipping): paid, not taken off the profit again.
+  // (D-73: «الخامة السادة» is the piece's blank only; production supplies are their own line, never «خامات» for both.)
+  'acc.partsMat': ['blank {blank} + printing {print} + other {other}', 'الخامة السادة {blank} + طباعة {print} + أخرى {other}'],
+  'acc.src.stock': ['the blank from stock, at what it cost', 'الخامة السادة من المخزون بتكلفتها'],
   'acc.src.house': ['what the printer or workshop charged for printing', 'الطباعة باللي المطبعة أو الورشة حاسبتنا عليه'],
-  'acc.src.real': ['materials from stock and the printer or workshop\'s charge', 'الخامات من المخزون وحساب المطبعة/الورشة'],
+  'acc.src.real': ['the blank from stock and the printer or workshop\'s charge', 'الخامة السادة من المخزون وحساب المطبعة/الورشة'],
   'acc.otherCosts': ['Losses and fees', 'خسائر ورسوم'],
-  'acc.oc.stock': ['Materials spoiled or short: {v}', 'خامات هالكة أو ناقصة: {v}'],
+  'acc.oc.stock': ['Stock items spoiled or short: {v}', 'أصناف مخزون هالكة أو ناقصة: {v}'],
   'acc.oc.cancelled': ['Cancelled orders already made: {v}', 'طلبات اتلغت بعد ما اتعملت: {v}'],
   'acc.oc.fees': ['Bank and wallet fees: {v}', 'رسوم بنك ومحافظ: {v}'],
   'acc.oc.cashShort': ['Cash short at counts: {v}', 'عجز في جرد الفلوس: {v}'],

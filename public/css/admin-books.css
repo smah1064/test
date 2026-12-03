@@ -79,6 +79,9 @@
 #bk-root .ac-st td{padding:7px 4px;border-bottom:1px solid #eef0f4}
 #bk-root .ac-st td:last-child{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bk-root .ac-st td.in{padding-inline-start:22px;color:#2b3140}
+#bk-root .ac-st td.bk-grp{font-weight:700}
+#bk-root .ac-st td.bk-sub{padding-inline-start:40px;font-size:13.5px}
+#bk-root .bk-tb tr.bk-sub td:nth-child(2){padding-inline-start:18px}
 #bk-root .ac-st tr.h td{font-weight:800;padding-top:12px;color:#171a21;border-bottom:1px solid #d5d9e1}
 #bk-root .ac-st tr.t td{font-weight:800;background:#f6f7f9}
 #bk-root .ac-st tr.big td{font-weight:800;font-size:17px;border-top:2px solid #171a21;border-bottom:0;background:#f6f7f9}

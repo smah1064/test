@@ -166,7 +166,7 @@ test('Management\'s decision: the workshop pays (2150, off what we owe it on its
   assert.strictEqual(after.b1300, after.value);
   ledger._clearCache();
   const e = ledger.build(db).entries.find((x) => x.source.type === 'stockMove' && x.source.kind === 'charge');
-  assert.deepStrictEqual(e.lines.map((l) => [l.account, l.debit, l.credit, l.party || null]), [['2150', 95, 0, 'h-nour'], ['1300', 0, 95, null]]);
+  assert.deepStrictEqual(e.lines.map((l) => [l.account, l.debit, l.credit, l.party || null]), [['2150', 95, 0, 'h-nour'], ['1310', 0, 95, null]], 'off the blanks\' stock account (D-73)');
   // On the workshop's statement: off what we owe it.
   const lines = finance.entriesOf(db, 'h-nour').filter((x) => x.kind === 'gap');
   assert.deepStrictEqual(lines.map((x) => [x.credit, x.orderNo]), [[95, 'POD-1316'], [95, 'POD-1316']]);

@@ -122,7 +122,7 @@ test('more counted than billed: the extra comes in with no bill, at the listed p
   assert.deepStrictEqual(view.bills, ['b1']);
   assert.deepStrictEqual(whIn.waitingNotes(db).map((x) => x.no), [note.no]);
   const e = ledger.build(db).entries.filter((x) => x.source.type === 'stockNote');
-  assert.deepStrictEqual(e.map((x) => [x.date, x.lines.map((l) => `${l.account}:${l.debit}/${l.credit}${l.party ? `@${l.party}` : ''}`).join(' ')]), [['2026-12-03', '1300:200/0 2120:0/200@s1']]);
+  assert.deepStrictEqual(e.map((x) => [x.date, x.lines.map((l) => `${l.account}:${l.debit}/${l.credit}${l.party ? `@${l.party}` : ''}`).join(' ')]), [['2026-12-03', '1310:200/0 2120:0/200@s1']]);
   same(db, 'with the extra');
 });
 
