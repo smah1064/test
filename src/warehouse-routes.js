@@ -1252,6 +1252,8 @@ function mount(app, deps) {
     if (asked && !live.includes(asked)) throw new HttpError(404, 'whPlaceUnknown');
     const from = asked || (places.worksIn(db, req.adminWho, own) ? own : actAt(req, db, ''));
     const canHand = perms(req).has('wh.workshop') && places.worksIn(db, req.adminWho, from);
+    // (Whoever doesn't see quantities, W-14: the slip starts at what the job needs, so it never tells the shelf.)
+    const blind = !perms(req).has('wh.qty');
     const res0 = reservedNow();
     const reservedBy = new Map(res0.items.map((x) => [x.item.id, x]));
     const heldAt = new Map();
@@ -1268,10 +1270,10 @@ function mount(app, deps) {
         const m = stock.materialOf(db, l.materialId);
         const k = whHouse.keyOf(l.materialId, l.variantId);
         if (!left.has(k)) left.set(k, Math.max(0, freeAt(from, m, l.variantId)));
-        const onSlip = Math.min(l.qty, left.get(k));
-        left.set(k, Math.round((left.get(k) - onSlip) * 1000) / 1000);
+        const onSlip = blind ? l.qty : Math.min(l.qty, left.get(k));
+        left.set(k, Math.round((left.get(k) - Math.min(l.qty, left.get(k))) * 1000) / 1000);
         const rl = r && r.place === from ? r.lines.find((x) => x.materialId === l.materialId && (x.variantId || '') === l.variantId) : null;
-        const short = Math.round((l.qty - onSlip) * 1000) / 1000;
+        const short = blind ? 0 : Math.round((l.qty - onSlip) * 1000) / 1000;
         const elsewhere = short > 1e-9 ? live.filter((p) => p !== from).map((p) => {
           const theirs = reservedLines(p).get(k) || 0;
           return { placeId: p, name: placeLabel(p), free: Math.round((freeAt(p, m, l.variantId) - theirs) * 1000) / 1000 };

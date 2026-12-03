@@ -152,3 +152,19 @@ test('one slip for two orders from «المخزن» (picture ni-w1b): each line 
   assert.deepStrictEqual(r.json.handover.lines.map((l) => [l.itemId, l.good, l.missing, l.left]), [[i1, 1, 0, 0], [i2, 0, 1, 0]]);
   assert.deepStrictEqual(db().stockMoves.filter((x) => x.kind === 'use' && x.workshop && x.noteId === r.json.note.id).map((x) => [x.itemId, x.orderNo]), [[i1, a.number]]);
 });
+
+test('a storekeeper who doesn\'t see quantities (W-14): the slip starts at what the job needs, never telling the shelf', async () => {
+  const o = await mugOrder();
+  const itemId = o.items[0].id;
+  const ticks = (await call('/api/admin/warehouse/ticks')).json;
+  const on = ticks.ticks.filter((t) => t.on).map((t) => t.id);
+  assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on: on.filter((x) => x !== 'wh.qty') })).status, 200);
+  try {
+    const r = await call(`/api/admin/warehouse/send-slip?jobs=${itemId}`, 'GET', undefined, keeper);
+    assert.strictEqual(r.status, 200, r.text);
+    const l = r.json.jobs[0].lines[0];
+    assert.deepStrictEqual([l.onSlip, l.need, l.shelf, l.reserved, l.short, l.elsewhere], [1, undefined, undefined, undefined, undefined, undefined]);
+  } finally {
+    assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on })).status, 200);
+  }
+});

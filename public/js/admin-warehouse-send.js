@@ -119,7 +119,7 @@ window.AdminWarehouseSend = (() => {
     const { over, missing } = lineState(k, s, l);
     const mark = `<span data-whs-mark="${esc(s.key)}|${i}">${markOf(k, { over, missing })}</span>`;
     const at = q ? `${esc(t('wh.sd.onShelf', { n: k.num(l.shelf) }))}${l.reserved > 1e-9 ? `<small>${esc(t('wh.sd.reserved', { n: k.num(l.reserved) }))}</small>` : ''}` : '—';
-    const box = `<input class="ws-in whs-q${over ? ' bad' : ''}" data-whs-q="${esc(s.key)}|${i}" inputmode="numeric" autocomplete="off" dir="auto" value="${esc(typed)}" aria-label="${esc(`${t('wh.sd.col.on')}: ${k.tr(l.name)}`)}" ${s.on ? '' : 'disabled'}>`;
+    const box = `<input class="ws-in whs-q${over ? ' bad' : ''}" data-whs-q="${esc(s.key)}|${i}" inputmode="${!l.unit || l.unit === 'piece' ? 'numeric' : 'decimal'}" autocomplete="off" dir="auto" value="${esc(typed)}" aria-label="${esc(`${t('wh.sd.col.on')}: ${k.tr(l.name)}`)}" ${s.on ? '' : 'disabled'}>`;
     return {
       cls: over ? 'bad' : missing > 1e-9 ? 'flag' : '',
       attrs: `data-whs-row="${esc(s.key)}|${i}"`,
