@@ -226,7 +226,7 @@ test('cartons received before their bill wait in «وصلت ومستنية فا�
   await ctx.close();
 });
 
-test('the storekeeper counts the rest blind: no prices, no match; his name on the note; «مرتجع من عميل»: the cancelled order\'s mug back on the shelf', async () => {
+test('the storekeeper counts the rest blind: no prices, no match; his name on the note; «مرتجع من عميل»: the cancelled order\'s printed mug waits for Management', async () => {
   const { ctx, page } = await open({ who: 'mahmoud' });
   assert.strictEqual((await page.textContent('#na-role')).trim(), 'المخزن', 'his role under his name');
   const all = await text(page);
@@ -254,24 +254,83 @@ test('the storekeeper counts the rest blind: no prices, no match; his name on th
   await page.waitForSelector('#wh-root [data-in-ret-qty]');
   assert.match(await text(page, '#wh-root .in-ret'), new RegExp(mugOrder.no));
   const key = `${M.mug.id}|white|11oz`;
+  // (W-95, picture docs/blanks-supplies/returns.html step 1: a printed mug can't go back to the blanks: it waits for
+  // Management's decision, said in the yellow note.)
+  assert.strictEqual(await page.locator(`#wh-root [data-in-ret-to="${key}"]`).count(), 0, 'no choice for a printed piece');
+  assert.match(await text(page, '#wh-root [data-in-ret-decide]'), /ترجع خامة سادة\s*\(مش متاح: القطعة مطبوعة\)\s*✓ تستنى قرار الإدارة/);
+  assert.match(await text(page, '#wh-root .in-ret .rule.warn'), /القطع المطبوعة عمرها ما بترجع خامة سادة/);
   // More than the item used: refused.
   await page.fill(`#wh-root [data-in-ret-qty="${key}"]`, '٢');
-  await page.selectOption(`#wh-root [data-in-ret-to="${key}"]`, 'stock');
   await page.click('#wh-root [data-in-ret-save]');
   await toast(page, /\S/);
   assert.match(await page.locator(`#wh-root [data-in-ret-qty="${key}"]`).getAttribute('class'), /\bbad\b/);
   await page.fill(`#wh-root [data-in-ret-qty="${key}"]`, '١');
-  await page.selectOption(`#wh-root [data-in-ret-to="${key}"]`, 'stock');
   await page.fill('#wh-root [data-in-ret-why]', 'العميل رفض الطلب');
   await shot(page, 'in-ret-ar-1366.png');
   await page.click('#wh-root [data-in-ret-save]');
   await toast(page, /RT-0001/);
   await page.waitForSelector('#wh-root .in-ret .in-saved');
   const shelf = ((await asOwner(`/api/admin/warehouse/items/${M.mug.id}`)).item.lines.find((l) => l.id === 'white|11oz') || {}).shelf;
-  assert.strictEqual(shelf, 10, 'used 1, back 1');
+  assert.strictEqual(shelf, 9, 'used 1; the printed one is not a blank again');
+  assert.deepStrictEqual((await asOwner('/api/admin/warehouse/approvals')).returns.map((n) => [n.no, n.orderNo]), [['RT-0001', mugOrder.no]]);
   await page.click('#wh-root [data-in-mode="receipt"]');
   await page.waitForSelector('#wh-root .in-note:not(.in-ret)');
   assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('W-95: Management decides the returned printed mug on «المخزن»: kept as a ready-made piece, in «منتجات جاهزة (مرتجعة)» with its chips, made waste later', async () => {
+  for (const lang of ['ar', 'en']) {
+    if (lang === 'en') {
+      // (A second printed mug comes back, for the English screens.)
+      const o = await mug('منى علي');
+      await madeOutside(asOwner, o.itemId);
+      await asOwner(`/api/admin/orders/${o.id}/cancel`, 'POST', { reason: 'the customer refused it' });
+      await asOwner('/api/admin/warehouse/returns', 'POST', { itemId: o.itemId, lines: [{ materialId: M.mug.id, variantId: 'white|11oz', qty: 1 }], reason: 'refused' });
+    }
+    const A = lang === 'ar';
+    const { ctx, page } = await open({ lang });
+    await page.click('#wh-root .parts [data-wh-view="home"]');
+    await page.waitForSelector('#wh-root [data-wh-returns] [data-whd-ret]');
+    const card = await text(page, '#wh-root [data-wh-returns]');
+    assert.match(card, A ? /مرتجعات مستنية قرارك/ : /Returns waiting for your decision/);
+    assert.match(card, A ? /رجعت من POD-\d+/ : /Came back from POD-\d+/);
+    assert.match(card, A ? /تكلفتها .+ = خامة سادة .+ \+ المطبعة / : /It cost .+ = blank .+ \+ printer /);
+    assert.match(card, A ? /هالك: تكلفتها تروح «هالك وفروق جرد»/ : /Waste: its cost goes to “Waste and count differences”/);
+    assert.strictEqual(await page.locator('#wh-root [data-wh-returns] .whd-ret-pic').count(), 1, 'the piece\'s picture');
+    const keep = page.locator('#wh-root [data-wh-returns] [data-whd-ret-keep="1"]');
+    assert.match(await keep.textContent(), A ? /احتفظ بيها كمنتج جاهز/ : /Keep it as a ready-made piece/);
+    if (lang === 'ar') await shot(page, 'ret-decide-ar-1366.png');
+    await keep.click();
+    await page.waitForFunction(() => !document.querySelector('#wh-root [data-whd-ret]'), null, { timeout: 15000 });
+    const kept = (await asOwner('/api/admin/warehouse')).items.filter((m) => m.kind === 'ready');
+    assert.strictEqual(kept.length, A ? 1 : 2);
+    // Step 3: «منتجات جاهزة (مرتجعة)»: «لطلب مطابق», «ينفع هدية», «هالك» for Management.
+    await page.click('#wh-root .parts [data-wh-view="items"]');
+    await page.click('#wh-root [data-wh-chip="ready"]');
+    const row = page.locator(`#wh-root .wh-it-row[data-wh-item="${kept[kept.length - 1].id}"]`);
+    await row.waitFor();
+    const rt = await row.textContent();
+    assert.match(rt, A ? /لطلب مطابق/ : /For a matching order/);
+    assert.match(rt, A ? /ينفع هدية/ : /Can be a gift/);
+    assert.match(rt, /POD-\d+/);
+    if (lang === 'ar') await shot(page, 'ret-ready-ar-1366.png');
+    if (lang === 'en') {
+      await row.locator('[data-wh-ready-waste]').click();
+      await page.waitForSelector('dialog.ask-form[open]');
+      await page.click('dialog.ask-form button[value="ok"]');
+      await toast(page, /Waste recorded: WST-/);
+      assert.strictEqual((await asOwner(`/api/admin/warehouse/items/${kept[kept.length - 1].id}`)).item.shelf, 0);
+    }
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  }
+  // The storekeeper sees neither the decision nor «هالك».
+  const { ctx, page } = await open({ who: 'mahmoud' });
+  await page.click('#wh-root .parts [data-wh-view="items"]');
+  await page.click('#wh-root [data-wh-chip="ready"]');
+  await page.waitForSelector('#wh-root .wh-it-row');
+  assert.strictEqual(await page.locator('#wh-root [data-wh-ready-waste]').count(), 0);
   await ctx.close();
 });
 

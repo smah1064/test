@@ -127,6 +127,10 @@ test('a customer return\'s lines: back to stock, waste or a sample; not a number
   const s = plain(IN.returnLines(can, { 'box|': '2', 'mug|': '0' }, { 'box|': 'sample', 'mug|': 'stock' }));
   assert.deepStrictEqual(s.lines, [{ materialId: 'box', variantId: '', qty: 2, to: 'sample' }], '0 is left out');
   assert.deepStrictEqual(plain(IN.returnLines(can, {}, {})).lines, []);
+  // (W-95: a made (printed) piece never goes back to the blanks: whatever was chosen, it waits for Management.)
+  const m = plain(IN.returnLines(can, { 'mug|': '1', 'tee|black|M': '1' }, { 'mug|': 'stock' }, true));
+  assert.deepStrictEqual([m.lines.map((l) => l.to), m.noTo], [['decide', 'decide'], []]);
+  assert.match(read('admin-warehouse-in.js'), /data-in-ret-decide/);
 });
 
 test('«قائمة الشراء»: the chips (bought for paid orders / running low, short lines too) and empty groups left out', () => {

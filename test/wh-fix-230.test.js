@@ -64,13 +64,16 @@ test('#230 a second blank for the same product is refused (409) on create and on
   assert.strictEqual(r.status, 409, r.text);
   assert.strictEqual(r.json.code, 'whBlankLinked');
   assert.ok(!db().materials.find((m) => m.id === ids.plain).productId, 'not linked');
-  // A ready-made piece may share the product (and a second one, of another design)…
+  // Ready-made pieces saved before the owner's change of 3 Dec 2026 (W-95: no ready-made pieces in stock; that kind is
+  // refused now) may share the product (two, of two designs)…
   r = await call('/api/admin/warehouse/items', 'POST', { name: 'تيشيرت جاهز', unit: 'piece', kind: 'ready', productId: 'tshirt', designId: 'mesh-fady' });
-  assert.strictEqual(r.status, 201, r.text);
-  ids.ready = r.json.item.id;
-  r = await call('/api/admin/warehouse/items', 'POST', { name: 'تيشيرت جاهز ٢', unit: 'piece', kind: 'ready', productId: 'tshirt', designId: 'coffee-first' });
-  assert.strictEqual(r.status, 201, r.text);
-  ids.ready2 = r.json.item.id;
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whItemKind']);
+  const tee = require('../src/products').getProduct('tshirt');
+  app.locals.store.mutate((d) => {
+    for (const [id, name, designId] of [['m-ready', 'تيشيرت جاهز', 'mesh-fady'], ['m-ready2', 'تيشيرت جاهز ٢', 'coffee-first']]) d.materials.push({ id, name, unit: 'piece', lowAt: null, suppliers: [], kind: 'ready', mode: 'stock', productId: 'tshirt', designId, variants: wh.savedVariants(d, tee, []) });
+  });
+  [ids.ready, ids.ready2] = ['m-ready', 'm-ready2'];
+  assert.strictEqual(wh.blankClashes(db()).length, 0, 'not a second blank of the product');
   // …but not be turned into a second blank.
   r = await call(`/api/admin/warehouse/items/${ids.ready}`, 'PUT', { name: 'تيشيرت جاهز', unit: 'piece', kind: 'blank' });
   assert.strictEqual(r.status, 409, r.text);
@@ -143,7 +146,7 @@ test('#230 links made before the rule: a product with two blanks not archived is
   assert.strictEqual((await call('/api/admin/warehouse')).json.todo.blankClash, 0);
   // (Pure: archived blanks and ready-made pieces never count.)
   assert.deepStrictEqual(wh.blankClashes({ materials: [
-    { id: 'a', kind: 'blank', productId: 'mug' }, { id: 'b', kind: 'ready', productId: 'mug' }, { id: 'c', kind: 'blank', productId: 'mug', archived: true },
+    { id: 'a', kind: 'blank', productId: 'mug' }, { id: 'b', kind: 'ready', productId: 'mug' }, { id: 'c', kind: 'blank', productId: 'mug', archived: true }, // (b: saved before W-95)
     { id: 'd', kind: 'blank', productId: 'cap' }, { id: 'e', kind: 'blank', productId: 'cap' },
   ] }), [{ productId: 'cap', ids: ['d', 'e'] }]);
 });
@@ -154,11 +157,12 @@ test('#230 the items screen says it as the server does (public/js/admin-warehous
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../public/js/admin-warehouse-items.js'), 'utf8'), { window: w, Intl, Math, JSON, Number, String, Object, Array, Set, Map });
   const { blankTakenIn, clashOf } = w.AdminWarehouseItems.helpers;
   const items = [
-    { id: 'a', kind: 'blank', productId: 'tshirt' }, { id: 'r', kind: 'ready', productId: 'tshirt' }, { id: 'x', kind: 'blank', productId: 'tshirt', archived: true },
+    // (r: saved as a ready-made piece before W-95, 3 Dec 2026: the server reads it as a blank not sorted yet.)
+    { id: 'a', kind: 'blank', productId: 'tshirt' }, { id: 'r', kind: 'blank', kindGuessed: true, productId: 'tshirt' }, { id: 'x', kind: 'blank', productId: 'tshirt', archived: true },
     { id: 'd', kind: 'blank', productId: 'tshirt' }, { id: 'm', kind: 'blank', productId: 'mug' }, { id: 's', kind: 'supply' },
   ];
   assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'tshirt' }).id, 'a', 'a new blank: the first one named');
-  assert.strictEqual(blankTakenIn(items, { kind: 'ready', productId: 'tshirt' }), null, 'a ready-made piece may share it');
+  assert.strictEqual(blankTakenIn(items, { kind: 'supply', productId: 'tshirt' }), null, 'only a blank is checked');
   assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'tshirt', archived: true }), null, 'saved archived');
   assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: 'cap' }), null);
   assert.strictEqual(blankTakenIn(items, { kind: 'blank', productId: '' }), null);

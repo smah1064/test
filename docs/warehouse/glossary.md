@@ -7,13 +7,16 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 |---|---|---|
 | المخزن | Warehouse | The menu item and the role. Also our first place of stock (`main`, named by Management once there are several). |
 | أمين المخزن | Storekeeper | The person with the «المخزن» role. |
-| صنف | Stock item | Something we keep: a blank, a printing supply, packaging, or a ready-made piece. |
+| صنف | Stock item | Something we keep, of one of three kinds (W-95): a blank, production supplies or packaging. Never a plain «خامة / خامات» for more than one kind. |
 | مقاس ولون | Size × colour (variant) | One line of a blank: one colour in one size, with its product code. |
 | كود | Code | The product code (product-colour-size, e.g. `1001-02-03`) or a stock item's own code. |
-| خامة سادة | Blank | A plain product we print on (T-shirt, mug…). |
-| مستلزمات طباعة | Printing supply | Film, ink, paper, powder: used by the printing room. |
-| تغليف | Packaging | Cartons, bags, tape, tissue: used at the packing table. |
-| جاهز / قطعة جاهزة | Ready-made / a ready piece | A finished printed piece on the shelf that can fill a matching order. |
+| خامة سادة / خامات سادة | Blank / blanks | The piece a product is made on (a blank T-shirt, a blank mug…), counted in pieces; the only kind a product's recipe takes. |
+| مستلزمات إنتاج | Production supplies | What is used up making it (thread, paper rolls, DTF film, ink…). Handed to a printer or workshop by name, spent that day on its work (W-95). |
+| تغليف | Packaging | Cartons, bags, tape, tissue: used for our own packing («صرف تغليف»). |
+| منتج جاهز (مرتجع) | Ready-made (returned) | Only a made piece a customer returned and Management kept (W-95): at its full cost (blank + printer), 1345; for a matching order or a gift; Management may make it waste at any time. Nobody makes or buys one by hand. An item saved as «جاهز» before, not from a return, reads as a blank until it is sorted again. |
+| تستنى قرار الإدارة | Waits for Management's decision | A printed piece back from a customer: never back to the blanks; Management keeps it as a ready-made piece or makes it waste. |
+| مرتجعات مستنية قرارك | Returns waiting for your decision | Management's card (on «المخزن», and on «اليوم» by the main chat) for those pieces. |
+| صنّف الأصناف دي | Sort these items | The one-time list on «الأصناف» of the items saved before every item had its kind (or saved as a ready-made piece): pick each one's kind; the list goes once all are sorted (W-95). |
 | طريقة التوفير | Supply mode | How we get an item: we stock it / bought per order / the workshop brings it. |
 | بنخزّنه | We stock it | Kept on the shelf, reserved for paid orders. |
 | بيتشترى مع الطلب | Bought per order | Never on the shelf: a paid order needing it adds a «to buy» line. |
@@ -31,8 +34,10 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | وصلت ومستنية فاتورة | Received, bill not entered | Goods counted in before Finance entered the bill (in the books: a liability until matched). |
 | إذن صرف (OUT) | Issue note | Pieces taken off the shelf for an order item. |
 | اتصرف بدون إذن | Used without a note | An item marked done before anything was issued: taken anyway, waiting for the storekeeper to confirm. |
-| مستني الخامة | Waiting for stock | A paid item whose blank is not on the shelf (it can still be issued). |
-| صرف للتشغيل (BLK) | Bulk issue | A roll, a box or a bundle of supplies or packaging handed to the printing room or the packing table: used. |
+| مستني الخامة السادة | Waiting for its blank | A paid item whose blank is not on the shelf (it can still be issued). |
+| صرف مستلزمات إنتاج (BLK) | Production supplies out | A roll, a spool, a bundle of production supplies handed to a printer or workshop by name: spent that day on its work, on 5110 «مستلزمات إنتاج مستخدمة» (W-95). |
+| صرف تغليف (BLK) | Packaging out | Packaging for our own packing: used, on 5150 (W-77). |
+| رجوع مستلزمات (BLK) | Supplies given back | Production supplies a printer or workshop gives back: back into stock at the cost they went out at (W-95). |
 | تسليم لورشة (WS) | Workshop hand-over | Our blanks handed to a printer or workshop for a job, with a printed or WhatsApp slip. |
 | استلام من ورشة (WR) | Back from a workshop | What came back: good / spoiled / missing, and (stage 3) unused. |
 | سليم / بايظ / ناقص | Good / spoiled / missing | The counts of a workshop return: good is used for the order's item; spoiled and missing are the gap. |
@@ -56,7 +61,7 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | بطيء الحركة | Slow-moving | Stage 6: on our shelf and not used for the days asked. |
 | كشف الجرد | Count sheet | Stage 6: every line of the month's count to print and fill in, blind. |
 | الصلاحيات | Permissions (ticks) | What a role may do; Management ticks and unticks each one. |
-| غرفة الطباعة | Printing room | Where printing supplies are issued to. |
+| غرفة الطباعة | Printing room | Gone: there is no printing in house (#240). Notes from before may say «الطباعة». |
 | ترابيزة التغليف | Packing table | Where packaging is issued to. |
 | الجرد الأول | The first count (opening stock) | The full count when stage 1 goes live: every size × colour starts from it (W-17). |
 | لسه ماتقسمش | Not split yet | Stock of an item from before it had sizes × colours, until the first count splits it. |
@@ -70,21 +75,21 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | زيادة عن الفاتورة | More than billed | Stage 2: pieces counted beyond the bill; they wait for a bill of their own. |
 | لسه ما اتستلمتش | Not received yet | Stage 2: a bill with nothing counted in yet (on the warehouse's «to receive» list). |
 | للاستلام | To receive | Stage 2: the bills with pieces on the way. |
-| للصرف | To issue | Stage 2: paid items whose materials haven't been issued. |
+| للصرف | To issue | Stage 2: paid items whose blanks haven't been issued. |
 | التغليف المستخدم (5150) | Packaging used (5150) | Stage 2: the books' cost account for packaging issued in bulk (Management's choice, 3 Dec 2026, #205: W-77). |
 | إذن مخزن | Warehouse note | Stage 2: how the books name a line that came from a warehouse note. |
 | ما اتستخدمش | Unused | Stage 3: a spare handed over and given back untouched: back on our shelf. |
 | الورشة تتحمّل | The workshop pays | Stage 3: Management's decision: the gap's cost comes off what we owe the workshop (Dr 2150). |
 | هالك علينا | Our waste | Stage 3: Management's decision: the gap's cost is our waste (5400). |
 | زيادة / عجز أول جرد | First count, surplus / short | The warehouse's first count's differences: what was there before the books, on 3300 «أرباح محتجزة», not the month's «هالك وفروق جرد» (W-79). |
-| خامات على الورشة | Our pieces charged to them | Stage 3: the line on a workshop's statement for a gap it pays. |
+| خامات سادة على الورشة | Our blanks charged to them | Stage 3: the line on a workshop's statement for a gap it pays. |
 | ميعاد الرجوع | Due back | Stage 3: the day a hand-over is due back (the day agreed when the job was sent). |
 | الرئيسية | Home | Screens: the warehouse's first part: the numbers, today's to-dos, what runs low, ours at printers & workshops, the latest notes. |
-| سطر المخزن | The warehouse line | Screens: the line under a piece on the production card: «جاهز للصرف», «مستني الخامة», a ready piece, or «الورشة توفّر الخامة». |
+| سطر المخزن | The warehouse line | Screens: the line under a piece on the production card: «جاهز للصرف», «مستني الخامة السادة», a ready piece (saved before W-95), or «الورشة توفّر الخامة السادة». |
 | جاهز للصرف | Ready to issue | Screens: the piece's blank is on the shelf, reserved for it. |
 | اصرف / اصرف برضه | Issue / Issue anyway | Screens: issue the piece now; «برضه» when the shelf is short (zero stock never stops printing). |
-| استلم | Taken by | Screens: on an issue note, who took the pieces (a production person, or the printing room / packing table). |
-| إيصال تسليم خامات | Materials hand-over slip | Screens: the printed or WhatsApp slip of a hand-over (WS), with the workshop's signature line. |
+| استلم | Taken by | Screens: on an issue note, who took the pieces (a production person, or our packing table; no printing room, W-95). |
+| إيصال تسليم خامات سادة | Blanks hand-over slip | Screens: the printed or WhatsApp slip of a hand-over (WS), with the workshop's signature line. For the blanks going with a job; production supplies go by «صرف مستلزمات إنتاج» (W-95). |
 | مسودة | Draft | Screens: a receipt note not saved yet (kept on the device); its IN number comes when it is saved. |
 | مستني قرارك | Waiting for your decision | Screens: Management's warehouse cards in «الموافقات»: count differences, workshop gaps, waste. |
 | اعتمد الفرق / عدّه تاني / ارفض | Approve / Count again / Reject | Screens: Management's decisions on a count difference. |

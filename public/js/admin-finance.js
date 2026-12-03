@@ -15,7 +15,7 @@
  *  - «الخزنة والبنوك» (#tab-cash): each place's balance (cash box, bank, Vodafone Cash, InstaPay; Management renames or
  *    adds places) and every movement; transfers between places, deposits and withdrawals.
  *
- * - «الخامات والمخزون» (#tab-materials, part 3; owner's decisions of 29 Nov): each material, its stock (below zero is
+ * - «المخزون» (was «الخامات والمخزون»; #tab-materials, part 3; owner's decisions of 29 Nov): each material, its stock (below zero is
  *    allowed: nothing stops printing) and its low level; Finance also sees its listed prices and what its stock is worth.
  *    One material opens beside the list: its suppliers and their prices, what is left of each bill (first in, first
  *    out), its movements. Counts and waste by Operations and Finance; a material's details and prices and each
@@ -126,7 +126,10 @@ window.AdminFinance = (() => {
         if (!(years > 0 && years <= 50)) return { error: 'fin.e.assetYears', n, field: `line-${i}-years` };
         asset = { years };
       }
-      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price, ...(asset ? { asset } : {}) });
+      // (D-73, W-95: a line with no stock item says its kind, so the books put it on that kind's cost (5100 / 5110 /
+      // 5150); left unchosen, the books mark it «من غير نوع».)
+      const kind = !l.materialId && !asset && KINDS.includes(l.kind) ? l.kind : '';
+      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price, ...(asset ? { asset } : {}), ...(kind ? { kind } : {}) });
     }
     if (!lines.length) return { error: 'fin.e.noLines', field: 'line-0-text' };
     const { total } = billSums(lines);
@@ -164,7 +167,9 @@ window.AdminFinance = (() => {
     const lines = ((bill && bill.lines) || []).map((l) => {
       const m = l.materialId ? (materials || []).find((x) => x.id === l.materialId) : null;
       const unit = m ? word(m.unit) : UNITS.includes(l.unit) ? word(l.unit) : String(l.unit || '');
-      return { materialId: m ? m.id : '', text: String(l.text || ''), qty: String(l.qty), unit, price: String(l.price), ...(m ? { unitAuto: true } : {}) };
+      // (A line with no stock item keeps its kind, read off the account it went to: 5100 / 5110 / 5150.)
+      const kind = m ? '' : KINDS.find((k) => ACCOUNT_KIND[k] === String(l.account || '')) || '';
+      return { materialId: m ? m.id : '', text: String(l.text || ''), qty: String(l.qty), unit, price: String(l.price), ...(m ? { unitAuto: true } : {}), ...(kind ? { kind } : {}) };
     });
     return {
       no: String((bill && bill.no) || ''), date: bill && isDay(bill.date) ? bill.date : '', note: String((bill && bill.note) || ''),
@@ -447,9 +452,16 @@ window.AdminFinance = (() => {
    * هدية» (offered in an order's «أضف هدية», public/js/admin-gifts.js): sent as true, else left out (the server's PUT
    * replaces the whole material, so leaving it out clears it, as with `archived`).
    */
-  function checkMaterial(d) {
+  /** W-95 (the owner's rule of 3 Dec 2026): a stock item's three kinds (src/material-kinds.js, without ready-made pieces). */
+  const KINDS = ['blank', 'supply', 'packaging'];
+  /** The cost account a bill line of each kind goes to (src/material-kinds.js USED_ACCOUNT, D-73). */
+  const ACCOUNT_KIND = { blank: '5100', supply: '5110', packaging: '5150' };
+  function checkMaterial(d, { isNew = false } = {}) {
     const name = String(d.name || '').replace(/\s+/g, ' ').trim();
     if (!name) return { error: 'fin.md.e.name', field: 'name' };
+    // (W-95: a new item names its kind; an item saved before the kinds may get one here, or keep none.)
+    const kind = String(d.kind || '');
+    if ((isNew || kind) && !KINDS.includes(kind)) return { error: 'fin.md.e.kind', field: 'kind' };
     if (!UNITS.includes(d.unit)) return { error: 'fin.md.e.unit', field: 'unit' };
     const lowText = String(d.lowAt == null ? '' : d.lowAt).trim();
     const lowAt = lowText === '' ? null : qtyOf(lowText, { min: 0 });
@@ -467,13 +479,21 @@ window.AdminFinance = (() => {
       suppliers.push({ partyId: s.partyId, price: p });
     }
     const note = String(d.note || '').trim();
-    return { body: { name, unit: d.unit, lowAt, suppliers, ...(note ? { note } : {}), ...(d.archived ? { archived: true } : {}), ...(d.gift === true ? { gift: true } : {}) } };
+    return { body: { name, unit: d.unit, ...(kind ? { kind } : {}), lowAt, suppliers, ...(note ? { note } : {}), ...(d.archived ? { archived: true } : {}), ...(d.gift === true ? { gift: true } : {}) } };
   }
   /**
    * A product's recipe checked: { recipe } for the server, or { error, n, field }. Rows: [{ materialId, qty, per }]; a row
    * with no material is dropped; a material no longer used, or a line per printed side, can't be in it (the server
    * refuses both). Every line is per piece.
    */
+  /**
+   * W-95: what a recipe may take: blanks (not archived); an item saved before the kinds only while a recipe takes it
+   * already (it reads as a blank there, until it is sorted).
+   */
+  function recipeChoices(materials, recipes) {
+    const used = new Set(Object.values(recipes || {}).flatMap((r) => (r || []).filter((x) => x && x.per !== 'side').map((x) => x.materialId)));
+    return (materials || []).filter((m) => !m.archived && (m.kind === 'blank' || (!KINDS.includes(m.kind) && used.has(m.id))));
+  }
   function checkRecipe(rows, materials) {
     const recipe = [];
     for (let i = 0; i < (rows || []).length; i++) {
@@ -485,8 +505,9 @@ window.AdminFinance = (() => {
       if (recipe.some((x) => x.materialId === r.materialId)) return { error: 'fin.rc.e.twice', n, field: `mat-${i}` };
       const qty = qtyOf(r.qty, { min: 0.001, max: 1e5 });
       if (qty === undefined) return { error: 'fin.rc.e.qty', n, field: `qty-${i}` };
-      // (Blanks only, one set per piece: printing supplies are in the printing cost. Owner, 29 Nov; the server refuses it.)
+      // (Blanks only, one set per piece. Owner, 29 Nov; W-95, 3 Dec: the server refuses anything else.)
       if (r.per === 'side') return { error: 'fin.rc.e.side', n, field: `mat-${i}` };
+      if (KINDS.includes(m.kind) && m.kind !== 'blank') return { error: 'fin.rc.e.kind', n, field: `mat-${i}` };
       recipe.push({ materialId: r.materialId, qty, per: 'piece' });
     }
     return { recipe };
@@ -645,7 +666,7 @@ window.AdminFinance = (() => {
     }
     return { body, sums: s };
   }
-  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, METHODS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, hinvSums, checkHinv, hiTickedBy, lastMonthOf, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
+  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, METHODS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, hinvSums, checkHinv, hiTickedBy, lastMonthOf, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, KINDS, recipeChoices, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -1411,7 +1432,8 @@ window.AdminFinance = (() => {
         <td class="fin-ldel">${d.lines.length > 1 ? `<button type="button" class="btn btn-sm" data-fin="line-del" data-i="${i}" aria-label="${esc(t('fin.b.del', { n: P().num(i + 1) }))}" title="${esc(t('fin.b.del', { n: P().num(i + 1) }))}">${I('x')}</button>` : ''}</td>
       </tr>${l.materialId ? '' : `<tr class="fin-asset-row" data-asset-row="${i}"><td colspan="${withMat ? 7 : 6}">
         <label class="fin-asset-tick"><input type="checkbox" data-l="isAsset" data-i="${i}" name="line-${i}-asset"${l.isAsset ? ' checked' : ''}> ${esc(t('fin.b.asset'))}</label>
-        ${l.isAsset ? `<label class="fin-asset-years">${esc(t('fin.b.assetYears'))} <input type="text" class="fin-in" inputmode="decimal" data-l="years" data-i="${i}" name="line-${i}-years" value="${esc(l.years || '')}" maxlength="4" dir="ltr" autocomplete="off"></label><span class="muted small fin-asset-hint">${esc(t('fin.b.assetHint'))}</span>` : ''}
+        ${l.isAsset ? `<label class="fin-asset-years">${esc(t('fin.b.assetYears'))} <input type="text" class="fin-in" inputmode="decimal" data-l="years" data-i="${i}" name="line-${i}-years" value="${esc(l.years || '')}" maxlength="4" dir="ltr" autocomplete="off"></label><span class="muted small fin-asset-hint">${esc(t('fin.b.assetHint'))}</span>`
+    : `<label class="fin-line-kind">${esc(t('fin.b.kind'))} <select class="fin-in" data-l="kind" data-i="${i}" name="line-${i}-kind">${['', ...KINDS].map((k) => `<option value="${k}"${(l.kind || '') === k ? ' selected' : ''}>${esc(k ? t(`wh.kind.${k}`) : t('fin.b.kindNone'))}</option>`).join('')}</select></label><span class="muted small fin-asset-hint">${esc(t('fin.b.kindHint'))}</span>`}
       </td></tr>`}`; }).join('');
     return `<div class="fin" data-fin-screen="bill">
       <div class="fin-top">${backBtn('bill-cancel')}</div>
@@ -2990,6 +3012,8 @@ window.AdminFinance = (() => {
     const out = [];
     if (matState(m) === 'neg') out.push(`<span class="na-tag red" data-fin-neg>${esc(t('fin.mt.neg'))}</span>`);
     else if (m.low) out.push(`<span class="na-tag amber" data-fin-low>${esc(t('fin.mt.low'))}</span>`);
+    // (W-95: saved before the kinds: sorted once, here or in the warehouse's «الأصناف».)
+    if (!KINDS.includes(m.kind) && !(m.kind === 'ready' && m.returned)) out.push(tag(t('fin.mt.unsorted'), 'amber'));
     if (m.archived) out.push(tag(t('fin.mt.archived')));
     // (Ticked «ينفع هدية»: offered in an order's «أضف هدية» while it is still used.)
     else if (m.gift === true) out.push(`<span class="na-tag blue" data-fin-gift>${esc(t('fin.mt.gift'))}</span>`);
@@ -3303,11 +3327,18 @@ window.AdminFinance = (() => {
       const del = esc(t('fin.md.delSup', { n: P().num(i + 1) }));
       return `<div class="fin-sup-row" data-row="${i}">${fieldHtml({ key: `sup-${i}`, label: t('fin.md.supplier'), type: 'select', value: s ? s.partyId : '', options: partyOpts(s && s.partyId) })}${fieldHtml({ key: `price-${i}`, label: t('fin.md.price'), type: 'amount', value: s ? String(s.price) : '' })}<button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button></div>`;
     };
+    // (W-95: the kind, chosen when the item is added (a new one starts as a production supply); an item saved before the
+    // kinds picks one here; a sorted item's kind is changed in the warehouse's «الأصناف», said under its name.)
+    const sorted = Boolean(m && (KINDS.includes(m.kind) || (m.kind === 'ready' && m.returned)));
     const read = (v, dlg) => ({
-      name: v.name, unit: v.unit, lowAt: v.lowAt, note: v.note, archived: v.archived === true, gift: v.gift === true,
+      name: v.name, kind: sorted ? '' : v.kind, unit: v.unit, lowAt: v.lowAt, note: v.note, archived: v.archived === true, gift: v.gift === true,
       suppliers: [...dlg.querySelectorAll('.fin-sup-row')].map((row) => ({ partyId: v[`sup-${row.dataset.row}`] || '', price: v[`price-${row.dataset.row}`] || '' })),
     });
+    const kindField = sorted ? `<p class="muted small fin-dlg-hint" data-fin-kind>${esc(t('fin.md.kindSet', { kind: t(`wh.kind.${m.kind}`) }))}</p>`
+      : `${fieldHtml({ key: 'kind', label: t('fin.md.kind'), type: 'select', value: m ? '' : 'supply', options: [...(m ? [{ v: '', label: t('fin.md.kindPick') }] : []), ...KINDS.map((k) => ({ v: k, label: t(`wh.kind.${k}`) }))] })}
+      <p class="muted small fin-dlg-hint">${esc(t('fin.md.kindHint'))}</p>`;
     const body = `${fieldHtml({ key: 'name', label: t('fin.md.name'), value: m ? m.name : '', maxlength: 80, placeholder: t('fin.md.namePh') })}
+      ${kindField}
       ${fieldHtml({ row: [{ key: 'unit', label: t('fin.md.unit'), type: 'select', value: m ? m.unit : 'piece', options: UNITS.map((u) => ({ v: u, label: unitName(u) })) }, { key: 'lowAt', label: t('fin.md.low'), type: 'qty', value: m && m.lowAt != null ? String(m.lowAt) : '' }] })}
       <p class="muted small fin-dlg-hint">${esc(t('fin.md.lowHint'))}</p>
       ${fieldHtml({ key: 'gift', label: t('fin.md.gift'), type: 'check', value: Boolean(m && m.gift) })}
@@ -3343,7 +3374,7 @@ window.AdminFinance = (() => {
         return { html: pr ? `<p class="muted small fin-after" data-fin-range>${esc(t('fin.md.range', { price: perUnit(pr.high, v.unit) }))}</p>` : '' };
       },
       submit: async (v, dlg) => {
-        const c = checkMaterial(read(v, dlg));
+        const c = checkMaterial(read(v, dlg), { isNew: !m });
         if (c.error) return { error: t(c.error, c.n ? { n: P().num(c.n) } : undefined), field: rowField(c.field, [...dlg.querySelectorAll('.fin-sup-row')]) };
         const saved = m ? await send(`/api/admin/materials/${encodeURIComponent(m.id)}`, 'PUT', c.body) : await send('/api/admin/materials', 'POST', c.body);
         return { saved };
@@ -3353,14 +3384,16 @@ window.AdminFinance = (() => {
     if (r && r.saved) { await matChanged(); toast(t('fin.md.saved')); }
   }
   /**
-   * What one piece of a product uses: its blanks only (the mug, the T-shirt), one set per piece; printing supplies are
-   * in the printing cost (owner, 29 Nov: the server refuses a line per printed side). Saving sends the whole recipe.
+   * What one piece of a product uses: its blanks only (the blank mug, the blank T-shirt), one set per piece (owner, 29
+   * Nov; W-95, 3 Dec 2026: production supplies go to a printer or workshop by name from the warehouse). Saving sends the
+   * whole recipe.
    */
   async function recipeDialog(productId) {
     const d = S.mat;
     if (!d || !can('payables')) return;
     const mats = d.materials || [];
-    const live = liveMats();
+    // (W-95: a recipe takes blanks only.)
+    const live = recipeChoices(mats, d.recipes);
     // (ni: an old line per printed side is left out, so saving removes it: it was never used. §3.3 point 2.)
     const cur = productId ? ((d.recipes || {})[productId] || []).filter((x) => x.per !== 'side') : [];
     const matOpts = (own) => {

@@ -232,8 +232,8 @@ test.before(async () => {
   ids.fresh = (await asOwner('/api/admin/parties', 'POST', { name: FRESH, termsDays: 30 })).id;
   await asOwner('/api/admin/houses', 'POST', { name: HOUSE, whatsapp: '01112223344' });
   ids.house = (await asOwner('/api/admin/parties')).parties.find((p) => p.kind === 'house').id;
-  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }, { partyId: ids.nile, price: 44 }] })).id;
-  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
+  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', kind: 'blank', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }, { partyId: ids.nile, price: 44 }] })).id;
+  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', kind: 'supply', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
   fromNile.supplier.matchedId = ids.nile;
   browser = await loadPlaywright().chromium.launch();
 });
@@ -251,7 +251,7 @@ test('the unit question (Management, Arabic, 1366): asked under the line; a wron
   let l = await linesNow(page);
   // 10 cartons of a material kept in pieces: amber, its reason, and the question with the supplier's name.
   assert.deepStrictEqual([l[0].materialId, l[0].qty, l[0].unit, l[0].price], [ids.mug, '10', 'قطعة', '360']);
-  assert.deepStrictEqual([l[0].marks, l[0].why], [{ materialId: 'ok', text: 'ok', qty: 'check', price: 'ok' }, 'الوحدة مختلفة عن وحدة الخامة']);
+  assert.deepStrictEqual([l[0].marks, l[0].why], [{ materialId: 'ok', text: 'ok', qty: 'check', price: 'ok' }, 'الوحدة مختلفة عن وحدة الصنف']);
   assert.strictEqual(l[0].ask, `كام قطعة في الكرتونة عند ${SUP}؟`);
   assert.strictEqual(clean(await page.textContent(rememberBtn(0))), 'افتكرها');
   // (The question is its box's label; a line with no material is never asked, whatever its unit.)
@@ -325,7 +325,7 @@ test('the unit question (Management, Arabic, 1366): asked under the line; a wron
   assert.deepStrictEqual(third.answer.draft.lines[1].notConverted, { unit: 'كرتونة', factor: 36, materialUnit: 'piece' });
   l = await linesNow(page);
   assert.deepStrictEqual(l.map((x) => x.text), ['شريط لاصق', 'مج أبيض ١١ أونص'], 'the read before is replaced');
-  assert.deepStrictEqual([l[1].qty, l[1].price, l[1].ask, l[1].why, l[1].marks.qty], ['10', '125', '', 'الوحدة مختلفة عن وحدة الخامة', 'check']);
+  assert.deepStrictEqual([l[1].qty, l[1].price, l[1].ask, l[1].why, l[1].marks.qty], ['10', '125', '', 'الوحدة مختلفة عن وحدة الصنف', 'check']);
   assert.deepStrictEqual(l[1].notes, { manual: 'الكرتونة = ٣٦ قطعة، بس السعر للقطعة مش بيطلع بالقرش: ظبّط الكمية والسعر بإيدك' });
   assert.strictEqual(await page.locator('tr[data-line="1"] [data-fin-br-info="manual"] svg[aria-hidden="true"]').count(), 1, 'an icon, not a colour alone');
   await shot(page, 'L04-known-factor-no-price.desk.ar', { fullPage: true });
@@ -365,7 +365,7 @@ test('an answer that cannot land on the piastre, and an answer of 1 (Management,
   await page.fill(factorBox(0), '36');
   await page.press(factorBox(0), 'Enter');
   l = await linesNow(page);
-  assert.deepStrictEqual([l[0].qty, l[0].price, l[0].why, l[0].marks.qty], ['10', '125', 'الوحدة مختلفة عن وحدة الخامة', 'check']);
+  assert.deepStrictEqual([l[0].qty, l[0].price, l[0].why, l[0].marks.qty], ['10', '125', 'الوحدة مختلفة عن وحدة الصنف', 'check']);
   assert.deepStrictEqual(l[0].notes, { cant: 'السعر للباكو مش بيطلع بالقرش: ظبّط الكمية والسعر بإيدك' });
   assert.strictEqual(await page.getAttribute('tr[data-line="0"] [data-fin-br-info="cant"]', 'role'), 'alert');
   assert.deepStrictEqual([l[0].ask, await page.inputValue(factorBox(0))], [`كام باكو في الكرتونة عند ${NILE}؟`, '36'], 'still asked, the answer in its box');
@@ -381,7 +381,7 @@ test('an answer that cannot land on the piastre, and an answer of 1 (Management,
   await page.click(rememberBtn(1));
   l = await linesNow(page);
   assert.deepStrictEqual([l[1].qty, l[1].price, l[1].ask, l[1].why, l[1].marks.qty], ['5', '40', '', '', 'ok']);
-  assert.deepStrictEqual(l[1].notes, { conv: '«حتة» هي نفس وحدة الخامة (قطعة)' });
+  assert.deepStrictEqual(l[1].notes, { conv: '«حتة» هي نفس وحدة الصنف (قطعة)' });
   const s = await saveBill(page);
   assert.deepStrictEqual(s.body.lines, [
     { materialId: ids.paper, text: PAPER, qty: 360, unit: 'باكو', price: 3.47, readLine: 0 },
@@ -407,7 +407,7 @@ test('a material picked by hand (Management, Arabic, 1366): its printed unit is 
   // The stock's mug chosen in the menu: kept in pieces, printed in dozens. Asked, amber, said to a screen reader.
   await page.selectOption('tr[data-line="0"] [data-l="materialId"]', ids.mug);
   l = await linesNow(page);
-  assert.deepStrictEqual([l[0].unit, l[0].ask, l[0].why], ['قطعة', `كام قطعة في الدستة عند ${SUP}؟`, 'الوحدة مختلفة عن وحدة الخامة']);
+  assert.deepStrictEqual([l[0].unit, l[0].ask, l[0].why], ['قطعة', `كام قطعة في الدستة عند ${SUP}؟`, 'الوحدة مختلفة عن وحدة الصنف']);
   assert.deepStrictEqual(l[0].marks, { text: 'ok', qty: 'check', price: 'ok' });
   assert.strictEqual(await sayNow(page), `كام قطعة في الدستة عند ${SUP}؟`);
   await shot(page, 'L06-picked-by-hand.desk.ar', { fullPage: true });
@@ -500,7 +500,7 @@ test('the supplier\'s account (Management and Finance, Arabic, 1366): «أسما
   // …and the name: the server is given the name as it keeps it.
   await page.click(`${NAMES} [data-fin-br-aliases] [data-fin-br-forget]`);
   assert.strictEqual(clean(await page.textContent(`${Q} h3`)), 'تشيل الاسم ده؟');
-  assert.strictEqual(clean(await page.textContent(`${Q} .fin-dlg-note`)), `«مج سيراميك فاخر» يعني ${MUG}. لو اتشال، الفاتورة الجاية من المورد ده مش هتختار الخامة دي لوحدها للاسم ده.`);
+  assert.strictEqual(clean(await page.textContent(`${Q} .fin-dlg-note`)), `«مج سيراميك فاخر» يعني ${MUG}. لو اتشال، الفاتورة الجاية من المورد ده مش هتختار الصنف ده لوحده للاسم ده.`);
   await page.click(`${Q} [data-close]`);
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
   assert.strictEqual((await namesNow(page)).aliases.length, 1, '«إلغاء» keeps it');
@@ -516,7 +516,7 @@ test('the supplier\'s account (Management and Finance, Arabic, 1366): «أسما
   await page.click(`${NAMES} summary`);
   await page.waitForSelector(`${NAMES} [data-fin-br-nonames]`);
   n = await namesNow(page);
-  assert.deepStrictEqual([n.empty, n.aliases, n.units], ['لسه مفيش. الأسماء بتتسجل لما تصحّح خامة في فاتورة مقرية من الصورة.', [], []]);
+  assert.deepStrictEqual([n.empty, n.aliases, n.units], ['لسه مفيش. الأسماء بتتسجل لما تصحّح صنف في فاتورة مقرية من الصورة.', [], []]);
   await shot(page, 'L10-supplier-names-empty.desk.ar');
   // Folded again: closed, and read afresh the next time.
   await page.click(`${NAMES} summary`);
@@ -652,7 +652,7 @@ test('a phone (Management, Arabic, 360): the learned line, the «=» line and th
   assert.strictEqual(clean(await page.textContent(`${BR} [data-fin-br-warn="two"]`)), 'في الصورة دي فاتورتين: اتقرت الأولى بس. صوّر كل واحدة لوحدها.');
   let l = await linesNow(page);
   assert.deepStrictEqual(l[0].notes, { conv: '٤ دستة = ٤٨ قطعة (١٢ في الدستة)', learned: 'اتعرفت من فواتير المورد ده قبل كده' });
-  assert.deepStrictEqual([l[1].ask, l[1].why], [`كام قطعة في العلبة عند ${SUP}؟`, 'الوحدة مختلفة عن وحدة الخامة']);
+  assert.deepStrictEqual([l[1].ask, l[1].why], [`كام قطعة في العلبة عند ${SUP}؟`, 'الوحدة مختلفة عن وحدة الصنف']);
   assert.ok(await noSideScroll(page));
   assert.deepStrictEqual(await tapSizes(page, '[data-fin-bill] .fin-br-ask'), []);
   assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('[data-fin-bill] input:not([type=radio]):not([type=hidden]), [data-fin-bill] select')].every((el) => el.getBoundingClientRect().height >= 44)), true);
@@ -706,7 +706,7 @@ test('English (Management, 1366): the question, the "=" line, the learned note, 
   assert.strictEqual(clean(await page.textContent(`${BR} [data-fin-br-warn="two"]`)), 'This photo has two bills: only the first was read. Photograph each one on its own.');
   let l = await linesNow(page);
   assert.deepStrictEqual(l[0].notes, { conv: '4 دستة = 48 pieces (12 per دستة)', learned: 'Known from this supplier\'s earlier bills' });
-  assert.deepStrictEqual([l[1].ask, l[1].why, clean(await page.textContent(rememberBtn(1)))], [`How many pieces are in one carton from ${SUP}?`, 'The unit differs from the material\'s unit', 'Remember it']);
+  assert.deepStrictEqual([l[1].ask, l[1].why, clean(await page.textContent(rememberBtn(1)))], [`How many pieces are in one carton from ${SUP}?`, 'The unit differs from the item\'s unit', 'Remember it']);
   await page.fill(factorBox(1), '0');
   await page.click(rememberBtn(1));
   assert.strictEqual((await linesNow(page))[1].askErr, 'Type a number above zero, like 36 or 0.5 (100,000 at most).');
@@ -734,7 +734,7 @@ test('English (Management, 1366): the question, the "=" line, the learned note, 
   assert.deepStrictEqual(n.drops[0], ['Remove', `Remove: "مج سيراميك فاخر" means ${MUG}`]);
   await page.click(`${NAMES} [data-fin-br-forget] >> nth=0`);
   assert.deepStrictEqual([clean(await page.textContent(`${Q} h3`)), clean(await page.textContent(`${Q} [data-ok]`))], ['Remove this name?', 'Remove']);
-  assert.strictEqual(clean(await page.textContent(`${Q} .fin-dlg-note`)), `"مج سيراميك فاخر" means ${MUG}. Once removed, the next bill from this supplier won't pick that material by itself for this name.`);
+  assert.strictEqual(clean(await page.textContent(`${Q} .fin-dlg-note`)), `"مج سيراميك فاخر" means ${MUG}. Once removed, the next bill from this supplier won't pick that stock item by itself for this name.`);
   await shot(page, 'L18-names.desk.en');
   await page.keyboard.press('Escape');
   assert.deepStrictEqual(page.browserDialogs, []);

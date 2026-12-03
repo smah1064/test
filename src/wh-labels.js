@@ -32,7 +32,7 @@ const fold = (s) => String(s || '').toLowerCase()
   .replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\s+/g, ' ').trim();
 
 /** #230: a ready-made piece's design in words ({ en, ar } from `designOf (id)`), or null. */
-const designName = (db, m, designOf) => (designOf && m.designId && wh.kindOf(db, m) === 'ready' ? designOf(m.designId) || null : null);
+const designName = (db, m, designOf) => (designOf && m.designId && m.kind === 'ready' ? designOf(m.designId) || null : null);
 /**
  * A stock item's line as a label shows it: { materialId, variantId, name, design? (a ready-made piece's: #230), line
  * (colour and size), code, unit, kind, qr }.

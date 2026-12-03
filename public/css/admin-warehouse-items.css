@@ -208,3 +208,13 @@
  .whm .itp-save>.wacts{width:100%}
  .whm .itp-save>.wacts .btn{flex:1}
 }
+/* W-95 «صنّف الأصناف دي»: the items saved before the kinds, each with the four kinds to pick. */
+.whm .wh-sort{border-color:#fcd34d;background:#fffbeb}
+.whm .wh-sort .wrows{border:0}
+.whm .wh-sort-row{background:transparent}
+.whm .wh-sort-row .wchips{margin:0;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:700px){.whm .wh-sort-row .wchips{grid-column:1/-1;justify-content:flex-start}}
+/* W-95: a kept returned ready-made piece in the list: its picture, and «هالك» for Management. */
+.whm .wh-it-pic{width:40px;height:40px;border-radius:10px;object-fit:cover;background:#f3f4f7}
+.whm .wh-it-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+@media (max-width:700px){.whm .wh-it-side{grid-column:1/-1;flex-direction:row;justify-content:space-between;align-items:center}}

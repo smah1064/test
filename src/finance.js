@@ -110,6 +110,8 @@ function cleanBill(body, { materials = [] } = {}) {
     if (!l || typeof l !== 'object') return { error: 'billLines' };
     const mat = l.materialId ? materials.find((m) => m.id === l.materialId) : null;
     if (l.materialId && !mat) return { error: 'badMaterial' };
+    // (wh: W-95, the owner's rule of 3 Dec 2026: a ready-made piece only comes from a customer's return, never bought.)
+    if (mat && mat.kind === 'ready') return { error: 'billReadyItem', params: { name: mat.name } };
     const what = text(l.text, 120) || (mat ? mat.name : '');
     if (!what) return { error: 'billLineText' };
     const qty = amountOf(l.qty, { min: 0.001, max: 1e6, places: 3 });
@@ -458,7 +460,7 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
     if (e.kind === 'payment') return `${ar ? 'دفعة' : 'Payment'} (${placeName(e.placeId)})${e.ref ? ` ${e.ref}` : ''}`;
     if (e.kind === 'cheque') return `${ar ? 'شيك' : 'Cheque'} ${e.no || ''}`; // (acct: stage 3)
     if (e.kind === 'asset') return `${ar ? 'أصل' : 'Machine'}: ${e.text || ''}`; // (acct: stage 5)
-    if (e.kind === 'gap') return `${ar ? 'خامات على الورشة' : 'Our pieces charged to them'}: ${e.text || ''}`; // (wh: stage 3)
+    if (e.kind === 'gap') return `${ar ? 'خامات سادة على الورشة' : 'Our blanks charged to them'}: ${e.text || ''}`; // (wh: stage 3)
     if (e.kind === 'extra') return `${ar ? 'مصاريف زيادة على فاتورة' : 'Extra charge on invoice'} ${e.no || ''}: ${e.text || ''}`; // (ni: D-72)
     return `${ar ? 'مرتجع / خصم' : 'Return / discount'}: ${e.text}`;
   };

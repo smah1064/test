@@ -110,3 +110,8 @@
   .whm .buy-trlink{display:inline-flex;align-items:center;min-height:44px}
   .whm .buy-cov .wrow>.wacts{justify-content:flex-start}
 }
+/* W-95: a printed piece back from a customer: «ترجع خامة سادة» not possible, «تستنى قرار الإدارة» (picture returns.html step 1). */
+.whm .in-to-made{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.whm .in-to-made .off{color:#9aa1ad;text-decoration:line-through}
+.whm .in-to-made .off small{text-decoration:none;display:inline-block}
+.whm .in-to-made .on{color:#0f5c2e}

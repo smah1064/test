@@ -74,7 +74,7 @@ Object.assign(window.POD_STRINGS, {
   'prb.noWa': ['The customer\'s phone isn\'t a WhatsApp number.', 'رقم العميل مش رقم واتساب.'],
   'prb.waText': ['Hello {name}, about the problem you reported with order {n} ({item}): ', 'أهلًا {name}، بخصوص المشكلة اللي بلّغت عنها في طلبك {n} ({item}): '],
   'prb.remakeAsk': ['Make {item} of order {n} again?', 'نعمل {item} من الطلب {n} تاني؟'],
-  'prb.remakeNote': ['It goes back to Production, the spoiled materials are recorded as waste, and the problem is marked solved.', 'هترجع للإنتاج، والخامات اللي باظت هتتسجل هالك، والمشكلة هتتعلّم إنها اتحلت.'],
+  'prb.remakeNote': ['It goes back to Production, the spoiled blanks are recorded as waste, and the problem is marked solved.', 'هترجع للإنتاج، والخامات السادة اللي باظت هتتسجل هالك، والمشكلة هتتعلّم إنها اتحلت.'],
   'prb.remakeOk': ['Make it again', 'اعملها تاني'],
   'prb.itemPrice': ['This item: {amount}', 'سعر القطعة دي: {amount}'],
   'prb.refundNote': ['Customer problem: {kind}', 'مشكلة عميل: {kind}'],

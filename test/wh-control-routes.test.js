@@ -167,11 +167,24 @@ test('waste with its photo waits for Management\'s yes; a customer return once t
   const body = { itemId, lines: [{ materialId: mat, variantId: vid, qty: 1, to: 'stock' }], reason: 'the customer refused it' };
   assert.strictEqual((await call('/api/admin/warehouse/returns', 'POST', body, keeper)).json.code, 'whReturnNotShipped');
   assert.strictEqual((await call(`/api/admin/orders/${order.id}/cancel`, 'POST', { reason: 'the customer refused it' })).status, 200);
+  // (W-95, the owner's correction of 3 Dec 2026: a made (printed) mug never goes back as a blank: it waits for
+  // Management, «احتفظ بيها كمنتج جاهز» or «هالك».)
+  assert.strictEqual((await call(`/api/admin/warehouse/returns?itemId=${itemId}`, 'GET', undefined, keeper)).json.made, true);
   r = await call('/api/admin/warehouse/returns', 'POST', body, keeper);
   assert.strictEqual(r.status, 201, r.text);
-  assert.deepStrictEqual([r.json.note.no, r.json.note.orderNo, r.json.note.lines[0].to, shelf()], ['RT-0001', order.number, 'stock', 9]);
+  assert.deepStrictEqual([r.json.note.no, r.json.note.orderNo, r.json.note.lines[0].to, r.json.note.status, shelf()], ['RT-0001', order.number, 'decide', 'waiting', 8]);
   assert.ok(!keysOf(r.json).has('unitCost'), 'no money for the storekeeper');
   assert.strictEqual((await call('/api/admin/warehouse/returns', 'POST', body, keeper)).json.code, 'whReturnNothing');
+  const waiting = (await call('/api/admin/warehouse/approvals')).json.returns;
+  assert.deepStrictEqual(waiting.map((x) => [x.no, x.orderNo, x.lines[0].blankCost]), [['RT-0001', order.number, 36]]);
+  assert.ok(waiting[0].cost >= 36, 'its full cost: the blank and the printer\'s or workshop\'s part');
+  assert.strictEqual(require('../src/wh-control').returnsWaiting(db()), 1);
+  assert.strictEqual((await call(`/api/admin/warehouse/returns/${r.json.note.id}/decide`, 'POST', { keep: true }, keeper)).status, 403, 'Management only');
+  const kept = await call(`/api/admin/warehouse/returns/${r.json.note.id}/decide`, 'POST', { keep: true });
+  assert.strictEqual(kept.status, 200, kept.text);
+  assert.deepStrictEqual([kept.json.note.lines[0].to, kept.json.item.kind, kept.json.item.returned.orderNo, shelf()], ['kept', 'ready', order.number, 8], 'a ready-made piece, not a blank');
+  assert.strictEqual(stock.stockOf(db(), kept.json.item.id).value, waiting[0].cost, 'at its full cost');
+  assert.strictEqual((await call(`/api/admin/warehouse/returns/${r.json.note.id}/decide`, 'POST', { keep: false })).json.code, 'whReturnDecided');
   const b = books();
   assert.strictEqual(b.b1300, b.value);
   const said = JSON.stringify((await call('/api/admin/activity')).json);

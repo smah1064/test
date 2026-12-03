@@ -229,6 +229,10 @@ function cleanHandover(db, body, { parties = [], productOf, placeId = MAIN }) {
   if (b.due != null && b.due !== '' && !isDay(b.due)) return { error: 'badDate' };
   const r = cleanLines(db, b.lines, { productOf });
   if (r.error) return r;
+  // (W-95, the owner's rule of 3 Dec 2026: a slip is for the blanks that go with a job; production
+  // supplies go to a printer or workshop through «صرف مستلزمات إنتاج», spent that day on its work.)
+  const supply = r.lines.map((l) => stock.materialOf(db, l.materialId)).find((m) => m && m.kind === 'supply');
+  if (supply) return { error: 'whHandoverSupply', params: { name: supply.name } };
   // (Only what our shelf holds: the workshop signs for pieces given, W-43; and not the pieces waste waiting holds, #222.
   // Phase 2, stage 3: the shelf of the place it goes out from, W-89.)
   const held = wasteHeld(db, placeId);

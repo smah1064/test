@@ -350,7 +350,7 @@ test('Management (Arabic, computer): a supplier, a bill paid in part, a payment,
   await page.waitForFunction(() => /All movements/.test(document.querySelector('#tab-cash').textContent));
   await goTab(page, 'parties');
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
-  assert.match(await page.textContent('#tab-parties .fin-lead'), /Everyone we buy materials from/);
+  assert.match(await page.textContent('#tab-parties .fin-lead'), /Everyone we buy blanks and production supplies from/);
   assert.doesNotMatch(await page.textContent('#tab-parties'), /fin\.|undefined|NaN/, 'every label has its words');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
@@ -800,6 +800,9 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   await page.click('#tab-materials [data-fin="m-new"]');
   await page.waitForSelector('dialog.fin-dlg[open]');
   await page.fill(dlg('name'), MAT);
+  // (W-95, the owner's rule of 3 Dec 2026: a new item names its kind; it starts as a production supply.)
+  assert.strictEqual(await page.inputValue(dlg('kind')), 'supply');
+  await page.selectOption(dlg('kind'), 'blank');
   assert.strictEqual(await page.inputValue(dlg('unit')), 'piece');
   await page.fill(dlg('lowAt'), '٥٠');
   await page.selectOption(dlg('sup-0'), mat.s1);
@@ -817,34 +820,36 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   await page.selectOption(dlg('sup-1'), mat.s2);
   await page.click('dialog.fin-dlg [data-ok]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
-  await waitToast(page, /الخامة اتحفظت/);
+  await waitToast(page, /الصنف اتحفظ/);
   await page.waitForSelector('#tab-materials [data-fin-mat]');
   mat.id = await page.getAttribute('#tab-materials [data-fin-mat]', 'data-fin-mat');
   const saved = (await asOwner('/api/admin/materials', 'GET')).materials.find((m) => m.id === mat.id);
-  assert.deepStrictEqual([saved.name, saved.unit, saved.lowAt, saved.suppliers], [MAT, 'piece', 50, [{ partyId: mat.s1, price: 35.6 }, { partyId: mat.s2, price: 32 }]]);
+  assert.deepStrictEqual([saved.name, saved.kind, saved.unit, saved.lowAt, saved.suppliers], [MAT, 'blank', 'piece', 50, [{ partyId: mat.s1, price: 35.6 }, { partyId: mat.s2, price: 32 }]]);
   assert.strictEqual(await matRow(page, mat.id).locator('[data-fin-stock]').textContent(), await qtyIn(page, 0));
   const priceLine = await matRow(page, mat.id).locator('[data-fin-mprice]').textContent();
   assert.ok(priceLine.includes(await money(page, 32)) && priceLine.includes(await money(page, 35.6)), priceLine);
   assert.match(await matRow(page, mat.id).textContent(), /ننبّه عند ٥٠ قطعة/);
   // A second material (through the API): DTF film by the metre.
-  mat.film = (await asOwner('/api/admin/materials', 'POST', { name: FILM, unit: 'meter', suppliers: [{ partyId: mat.s1, price: 42 }] })).id;
+  mat.film = (await asOwner('/api/admin/materials', 'POST', { name: FILM, unit: 'meter', kind: 'supply', suppliers: [{ partyId: mat.s1, price: 42 }] })).id;
 
   // What one mug uses: one blank mug a piece (blanks only: printing supplies are in the printing cost, owner 29 Nov);
   // its cost today (nothing in stock: the highest listed price).
   await goTab(page, 'materials');
   await page.waitForSelector(`#tab-materials [data-fin-mat="${mat.film}"]`);
-  assert.match(await page.textContent('#tab-materials [data-fin-norecipes]'), /لسه مفيش منتج متسجل خاماته/);
+  assert.match(await page.textContent('#tab-materials [data-fin-norecipes]'), /لسه مفيش منتج متسجل خاماته السادة/);
   await page.click('#tab-materials [data-fin="r-new"]');
   await page.waitForSelector('dialog.fin-dlg[open]');
   await page.selectOption(dlg('productId'), 'mug');
-  assert.match(await page.textContent('dialog.fin-dlg .fin-dlg-note'), /القطع السادة بس/);
+  assert.match(await page.textContent('dialog.fin-dlg .fin-dlg-note'), /الخامات السادة بس/);
+  // (W-95: the recipe offers blanks only: the film is not in the list.)
+  assert.deepStrictEqual(await page.$$eval(`${dlg('mat-0')} option`, (os) => os.map((o) => o.value).filter(Boolean)), [mat.id]);
   assert.strictEqual(await page.$('dialog.fin-dlg select[name^="per-"]'), null, 'every line per piece: no per-side choice');
   await page.selectOption(dlg('mat-0'), mat.id);
   assert.strictEqual(await page.inputValue(dlg('qty-0')), '1');
   await page.waitForFunction((v) => (document.querySelector('dialog.fin-dlg [data-fin-rctoday]') || {}).textContent?.includes(v), await money(page, 35.6));
   await page.click('dialog.fin-dlg [data-ok]');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
-  await waitToast(page, /خامات مج سيراميك اتحفظت/);
+  await waitToast(page, /الخامات السادة بتاعة مج سيراميك اتحفظت/);
   const rec = page.locator('#tab-materials [data-fin-recipe="mug"]');
   assert.strictEqual(await rec.locator('[data-fin-rcost]').textContent(), await money(page, 35.6));
   assert.match(await rec.textContent(), /مج سادة أبيض ١١ أونص: ١ قطعة لكل قطعة/);
@@ -870,8 +875,8 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   assert.strictEqual(await page.inputValue('[data-l="text"][data-i="0"]'), MAT);
   assert.strictEqual(await page.inputValue('[data-l="unit"][data-i="0"]'), 'قطعة');
   assert.strictEqual(await page.$eval('[data-l="unit"][data-i="0"]', (u) => u.readOnly), true, 'a material\'s line is in its own unit: not typed');
-  assert.strictEqual(await page.$eval('[data-l="materialId"][data-i="0"]', (s) => s.options[0].textContent), 'مش خامة', '«not a material» first');
-  assert.strictEqual(await page.textContent('[data-fin-stocknote]'), 'السطور اللي فيها خامة بتدخل المخزون، بوحدة الخامة نفسها.');
+  assert.strictEqual(await page.$eval('[data-l="materialId"][data-i="0"]', (s) => s.options[0].textContent), 'مش صنف من المخزن', '«not a stock item» first');
+  assert.strictEqual(await page.textContent('[data-fin-stocknote]'), 'السطور اللي فيها صنف بتدخل المخزون، بوحدة الصنف نفسه.');
   await page.selectOption('[data-b="partyId"]', mat.s2);
   assert.strictEqual(await page.inputValue('[data-l="price"][data-i="0"]'), '32', 'the supplier\'s listed price');
   await page.selectOption('[data-b="partyId"]', mat.s1);
@@ -971,7 +976,7 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   await page.fill(top('price-0'), '36');
   await page.click('dialog.fin-dlg:not(.fin-sheet) [data-ok]');
   await page.waitForSelector('dialog.fin-dlg:not(.fin-sheet)', { state: 'detached' });
-  await waitToast(page, /الخامة اتحفظت/);
+  await waitToast(page, /الصنف اتحفظ/);
   await page.waitForFunction((v) => document.querySelector(`dialog.fin-sheet [data-fin-sups]`).textContent.includes(v), await money(page, 36));
   await page.keyboard.press('Escape');
   await page.waitForSelector('dialog.fin-sheet', { state: 'detached' });
@@ -979,7 +984,7 @@ test('Management (Arabic, computer): a material with two suppliers and their pri
   // English: the same screen in its words.
   await switchLang(page);
   await page.waitForFunction(() => document.documentElement.lang === 'en');
-  await page.waitForFunction(() => /Products and their materials/.test(document.querySelector('#tab-materials').textContent));
+  await page.waitForFunction(() => /Products and their blanks/.test(document.querySelector('#tab-materials').textContent));
   const en = await page.textContent('#tab-materials');
   assert.match(en, /49 pieces/);
   assert.match(en, /−0\.3 metres/);

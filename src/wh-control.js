@@ -35,6 +35,8 @@ const text = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]
 const L = (en, ar) => ({ en, ar });
 const COUNT_KINDS = ['month', 'spot', 'free'];
 const RETURN_TO = ['stock', 'waste', 'sample'];
+/** W-95: a made piece back from a customer waits for Management's decision («احتفظ بيه كمنتج جاهز» or «هالك»). */
+const RETURN_DECIDE = 'decide';
 /** How many lines the weekly spot check picks (plan §3.3.7: about 5). */
 const SPOT_LINES = 5;
 const slotVariant = (m, variantId) => (stock.byVariant(m) ? variantId : undefined);
@@ -395,7 +397,7 @@ function returnable(db, itemId) {
     if (mv.itemId !== itemId || mv.kind !== 'use' || mv.undone || !(mv.qty > 0)) continue;
     const vid = stock.variantOf(mv);
     let l = out.find((x) => x.materialId === mv.materialId && x.variantId === vid);
-    if (!l) out.push(l = { materialId: mv.materialId, variantId: vid, used: 0, cost: 0, back: 0, account: mv.account && ledger.FIXED_CODES.has(mv.account) ? mv.account : mv.note === 'gift' ? '5500' : '5100' });
+    if (!l) out.push(l = { materialId: mv.materialId, variantId: vid, used: 0, cost: 0, back: 0, account: mv.account && ledger.FIXED_CODES.has(mv.account) ? mv.account : mv.note === 'gift' ? '5500' : ledger.usedAccountOf(db, mv.materialId) });
     l.used = round3(l.used + mv.qty);
     l.cost = round2(l.cost + mv.cost);
   }
@@ -406,22 +408,30 @@ function returnable(db, itemId) {
   return out.map((l) => ({ materialId: l.materialId, variantId: l.variantId, qty: round3(l.used - l.back), unitCost: round2(l.cost / l.used), account: l.account })).filter((l) => l.qty > 1e-9);
 }
 /**
- * A customer return as sent: { lines: [{ materialId, variantId, qty, to: 'stock'|'waste'|'sample' }], reason? }, for
- * what the item used, once its order has shipped or was cancelled (its cost is then out of 1320). Returns
- * { lines, reason } or { error, params }.
+ * W-95 (the owner's correction of 3 Dec 2026, evening): was an order's item made (printed, or made at a printer or
+ * workshop)? A plain blank sold unprinted (its design `kind: 'blank'`) was not: it goes back to its blank as before. A
+ * made piece is never put back as a blank: it waits for Management («احتفظ بيه كمنتج جاهز» or «هالك»).
  */
-function cleanReturn(db, order, itemId, body, { productOf = null } = {}) {
+const madeItem = (db, item) => { const d = item && (db.designs || {})[item.designId]; return !(d && d.kind === 'blank'); };
+/**
+ * A customer return as sent: { lines: [{ materialId, variantId, qty, to: 'stock'|'waste'|'sample' }], reason? }, for
+ * what the item used, once its order has shipped or was cancelled (its cost is then out of 1320). A made item (`made`,
+ * by default madeItem): each line waits for Management (`to: 'decide'`, whatever was sent). Returns { lines, reason,
+ * made } or { error, params }.
+ */
+function cleanReturn(db, order, itemId, body, { productOf = null, made = null } = {}) {
   const b = body && typeof body === 'object' ? body : {};
   if (!order.cancelled && !(order.shipment && order.shipment.shippedAt)) return { error: 'whReturnNotShipped' };
   if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 30) return { error: 'whReturnEmpty' };
   const can = returnable(db, itemId);
   if (!can.length) return { error: 'whReturnNothing' };
+  const isMade = made === null ? madeItem(db, (order.items || []).find((x) => x.id === itemId)) : Boolean(made);
   const lines = [];
   for (const x of b.lines) {
     const key = { materialId: String((x && x.materialId) || ''), variantId: x && typeof x.variantId === 'string' ? x.variantId : '' };
     const c = can.find((y) => sameLine(y, key));
     if (!c) return { error: 'whReturnLine' };
-    if (!RETURN_TO.includes(x.to)) return { error: 'whReturnTo' };
+    if (!isMade && !RETURN_TO.includes(x.to)) return { error: 'whReturnTo' };
     const m = stock.materialOf(db, key.materialId);
     const q = whHouse.qtyFor(m, x.qty); // (#216: whole pieces)
     if (q.error) return q;
@@ -431,19 +441,32 @@ function cleanReturn(db, order, itemId, body, { productOf = null } = {}) {
       // (#220: the line named: one return can hold several lines of the same shirt.)
       return { error: 'whReturnTooMany', params: { name: whHouse.lineLabel(db, m, key.variantId, productOf), left: c.qty } };
     }
-    lines.push({ ...key, qty, to: x.to, unitCost: c.unitCost, account: c.account });
+    lines.push({ ...key, qty, to: isMade ? RETURN_DECIDE : x.to, unitCost: c.unitCost, account: c.account });
   }
-  return { lines, reason: text(b.reason, 200) };
+  return { lines, reason: text(b.reason, 200), made: isMade };
 }
 /**
- * A customer return, applied (RT-…). Back to stock: a lot on our shelf (phase 2: at `placeId`, the place it came back
- * to, W-89) at the piece's own cost (`source: 'custReturn'`, Dr 1300 / Cr the account it was used to); waste or a
- * sample: recorded only (printed: its cost stays used).
+ * W-95: what a printer or workshop charged for an item (its job charges), per unit of what the item used (its blanks'
+ * use moves), and the account it went to (5200; 5500 for a gift copy).
  */
-function applyReturn(db, { order, item, lines, reason = '', date, at, by = null, newId, placeId = MAIN }) {
+function houseCostOf(db, item) {
+  const charged = (db.jobCharges || []).filter((j) => j.itemId === item.id && !j.void).reduce((n, j) => n + (Number(j.amount) || 0), 0);
+  const used = (db.stockMoves || []).filter((mv) => mv.itemId === item.id && mv.kind === 'use' && !mv.undone).reduce((n, mv) => n + (Number(mv.qty) || 0), 0);
+  return { perUnit: used > 0 ? round2(charged / used) : 0, account: item.gift ? '5500' : '5200' };
+}
+/**
+ * A customer return, applied (RT-…). A plain item, back to stock: a lot on our shelf (phase 2: at `placeId`, the place
+ * it came back to, W-89) at the piece's own cost (`source: 'custReturn'`, Dr 1300 / Cr the account it was used to);
+ * waste or a sample: recorded only. A made item (W-95): the note waits for Management (`status: 'waiting'`, `made`),
+ * with each line's blank cost and the printer's or workshop's part, and what a kept piece will be (its product, its
+ * design, `readyFrom` the library design a new order matches it by).
+ */
+function applyReturn(db, { order, item, lines, reason = '', made = false, readyFrom = null, date, at, by = null, newId, placeId = MAIN }) {
   const noteId = newId();
+  const house = made ? houseCostOf(db, item) : null;
   const rows = lines.map((l) => {
     const row = { materialId: l.materialId, variantId: l.variantId, qty: l.qty, to: l.to };
+    if (l.to === RETURN_DECIDE) Object.assign(row, { unitCost: l.unitCost, account: l.account, houseCost: house.perUnit, houseAccount: house.account });
     if (l.to === 'stock') {
       const m = stock.materialOf(db, l.materialId);
       const lot = stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.unitCost, date, source: 'custReturn', at, id: newId(), variantId: stock.byVariant(m) ? l.variantId : '', placeId });
@@ -452,8 +475,96 @@ function applyReturn(db, { order, item, lines, reason = '', date, at, by = null,
     }
     return row;
   });
-  return wh.addNote(db, { id: noteId, type: 'return', itemId: item.id, orderNo: order.number, lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(reason ? { reason } : {}), ...atField(placeId) });
+  const waits = rows.some((r) => r.to === RETURN_DECIDE);
+  return wh.addNote(db, { id: noteId, type: 'return', itemId: item.id, orderNo: order.number, lines: rows, date, at, status: waits ? 'waiting' : 'done', ...(waits ? { made: true, productId: item.productId, designId: item.designId, ...(readyFrom ? { readyFrom } : {}) } : {}), ...(by ? { by } : {}), ...(reason ? { reason } : {}), ...atField(placeId) });
 }
+/** W-95: made pieces back from customers, waiting for Management's decision. */
+const waitingReturns = (db) => (db.stockNotes || []).filter((n) => n.type === 'return' && n.status === 'waiting');
+/** A made piece's line: its cost by the account it was booked to (its blank's, the printer's or workshop's), for the books. */
+const costLinesOf = (l) => {
+  const by = new Map();
+  const add = (acc, v) => { if (v > 0) by.set(acc, round2((by.get(acc) || 0) + v)); };
+  add(l.account || '5100', round2((Number(l.unitCost) || 0) * l.qty));
+  add(l.houseAccount || '5200', round2((Number(l.houseCost) || 0) * l.qty));
+  return [...by].map(([account, amount]) => ({ account, amount }));
+};
+/** A made piece's return lines with their full cost per piece (the blank's and the printer's or workshop's) and in all. */
+function returnCost(note) {
+  const lines = (note.lines || []).filter((l) => l.to === RETURN_DECIDE || l.to === 'kept' || (l.to === 'waste' && l.made));
+  const each = lines.map((l) => ({ ...l, fullCost: round2((Number(l.unitCost) || 0) + (Number(l.houseCost) || 0)) }));
+  return { lines: each, total: round2(each.reduce((n, l) => n + l.fullCost * l.qty, 0)) };
+}
+/**
+ * W-95: Management's decision on a made piece back from a customer (`keep`): «احتفظ بيه كمنتج جاهز» puts it in stock as a
+ * ready-made piece (a new stock item of kind 'ready' for this returned piece: its product, its sizes × colours, its
+ * design, the order it came from; offered as a gift and to fill a matching paid order, W-52), at its full cost: the
+ * blank's and the printer's or workshop's charge (`source: 'readyReturn'` lots with `costLines`; the books, src/ledger.js: Dr the ready-made pieces'
+ * stock / Cr the accounts the cost was in). «هالك»: our waste (the books: Dr 5400 / Cr the same accounts). Returns
+ * { note, item? } or { error }.
+ */
+function decideReturn(db, note, { keep, date, at, by = null, newId, productOf = () => null }) {
+  if (!note || note.type !== 'return') return { error: 'whReturnGone' };
+  if (note.status !== 'waiting') return { error: 'whReturnDecided' };
+  const cost = returnCost(note);
+  let item = null;
+  if (keep) {
+    const product = note.productId ? productOf(note.productId) : null;
+    const pname = product && product.name ? (typeof product.name === 'object' ? product.name.ar || product.name.en : product.name) : note.productId || '';
+    item = {
+      id: newId(), name: `${pname} (مرتجع ${note.orderNo})`.slice(0, 80), unit: 'piece', kind: 'ready', mode: 'stock', lowAt: null, suppliers: [], gift: true,
+      ...(product ? { productId: note.productId, variants: wh.savedVariants(db, product, []) } : {}),
+      ...(note.readyFrom ? { designId: note.readyFrom } : {}),
+      returned: { noteId: note.id, noteNo: note.no, orderNo: note.orderNo, itemId: note.itemId, designId: note.designId || null },
+      createdAt: at,
+    };
+    db.materials ||= [];
+    db.materials.push(item);
+    for (const l of cost.lines) {
+      const lot = stock.addLot(db, { materialId: item.id, qty: l.qty, unitCost: l.fullCost, date, source: 'readyReturn', at, id: newId(), variantId: product ? l.variantId : '', placeId: note.placeId || MAIN });
+      Object.assign(lot, { noteId: note.id, itemId: note.itemId, orderNo: note.orderNo, costLines: costLinesOf(l) });
+      l.lotId = lot.id;
+    }
+  }
+  // (Waste: the line `{ to: 'waste', made: true, costLines }` is what the books post, Dr 5400 / Cr those accounts.)
+  note.lines = note.lines.map((l) => {
+    if (l.to !== RETURN_DECIDE) return l;
+    const c = cost.lines.find((x) => sameLine(x, l));
+    return keep ? { ...l, to: 'kept', ...(c && c.lotId ? { lotId: c.lotId } : {}) } : { ...l, to: 'waste', made: true, itemId: note.itemId, costLines: costLinesOf(c || l) };
+  });
+  note.status = 'done';
+  note.decided = { keep: Boolean(keep), at, date, cost: cost.total, ...(item ? { materialId: item.id } : {}), ...(by ? { by } : {}) };
+  return { note, item };
+}
+/** W-95: how many made pieces back from customers wait for Management (the «اليوم» card «مرتجعات مستنية قرارك»). */
+const returnsWaiting = (db) => waitingReturns(db).length;
+/**
+ * W-95 (the owner, 3 Dec 2026): a kept returned ready-made piece made waste later, at any time, by Management: all of it
+ * still in stock, at its cost (a waste note, WST, done at once: the books, Dr 5400 / Cr its stock). Returns { note } or
+ * { error } ('whNotReturned', 'whNothingLeft').
+ */
+function wasteReady(db, m, { date, at, by = null, newId, why = '' }) {
+  if (!wh.isReturned(m)) return { error: 'whNotReturned' };
+  const slots = new Map();
+  for (const l of stock.lotsOf(db, m.id)) {
+    const k = `${stock.variantOf(l)}\u0000${stock.placeOf(l)}`;
+    const cur = slots.get(k) || { variantId: stock.variantOf(l), placeId: stock.placeOf(l), qty: 0 };
+    cur.qty = round3(cur.qty + l.left);
+    slots.set(k, cur);
+  }
+  const list = [...slots.values()].filter((x) => x.qty > 1e-9);
+  if (!list.length) return { error: 'whNothingLeft' };
+  const noteId = newId();
+  const lines = list.map((x) => {
+    const mv = stock.consume(db, { materialId: m.id, qty: x.qty, kind: 'waste', date, at, id: newId(), by, note: 'returnedReady', variantId: x.variantId, placeId: x.placeId });
+    mv.noteId = noteId;
+    return { materialId: m.id, variantId: x.variantId, qty: x.qty, moveId: mv.id, cost: mv.cost, ...(x.placeId !== MAIN ? { placeId: x.placeId } : {}) };
+  });
+  const reason = text(why, 200) || 'منتج جاهز مرتجع: قرار الإدارة';
+  return { note: wh.addNote(db, { id: noteId, type: 'waste', reason, returnedReady: true, lines, date, at, status: 'done', decided: { approve: true, at, date, ...(by ? { by } : {}) }, ...(by ? { by } : {}) }) };
+}
+// The books (W-95): a kept made piece (a `readyReturn` lot) and one decided as waste (a return line `{ to: 'waste', made:
+// true }`) are posted by src/ledger.js postReturnedMade (D-73); a kept one made waste later is a 'waste' move (Dr 5400 /
+// Cr its stock account, 1345).
 // The books: a piece back to stock from a customer: Dr 1300 / Cr the account it was used to (5100), at its own cost.
 ledger.addRule((db, out, ctx) => {
   const notes = new Map((db.stockNotes || []).filter((n) => n.type === 'return').map((n) => [n.id, n]));
@@ -463,9 +574,9 @@ ledger.addRule((db, out, ctx) => {
     if (!(v > 0)) continue;
     const n = notes.get(l.noteId);
     const no = n ? n.no : '';
-    const acc = l.account && ledger.FIXED_CODES.has(l.account) ? l.account : '5100';
+    const acc = l.account && ledger.FIXED_CODES.has(l.account) ? l.account : ledger.usedAccountOf(db, l.materialId);
     out.push(ledger.entry(`wht-${l.id}`, l.date, l.createdAt, { type: 'stockNote', id: l.noteId, no, materialId: l.materialId, orderNo: l.orderNo || '' }, L(`Customer return ${no} ${l.orderNo || ''} to stock: ${ctx.materialName(l.materialId)}`, `مرتجع ${no} ${l.orderNo || ''} للمخزن: ${ctx.materialName(l.materialId)}`),
-      [ledger.dr('1300', v), ledger.cr(acc, v)]));
+      [ledger.dr(ledger.stockAccountOf(db, l.materialId), v), ledger.cr(acc, v)]));
   }
 });
 
@@ -484,7 +595,9 @@ function readyFor(db, item, readyFrom, args, placeId = MAIN) {
   for (const p of [placeId, ...live.filter((x) => x !== placeId)]) {
     const held = whHouse.wasteHeld(db, p);
     for (const m of db.materials || []) {
-      if (m.archived || wh.kindOf(db, m) !== 'ready' || m.productId !== item.productId || m.designId !== readyFrom || !opened.has(m.id)) continue;
+      // (W-95, the owner's correction of 3 Dec 2026: only made pieces customers returned and Management kept (`returned`),
+      // of the same design, product and size × colour; they start from the return itself, no first count needed.)
+      if (m.archived || m.kind !== 'ready' || !m.returned || m.productId !== item.productId || m.designId !== readyFrom) continue;
       const lines = stock.itemLines(m, item, Math.max(1, Number(args && args.pieces) || 1)).map((l) => ({ variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty }));
       // (#222: not a piece waste waiting for Management holds.)
       if (lines.every((l) => whHouse.shelfFree(db, m, l.variantId, held, p).free + 1e-9 >= l.qty)) return { materialId: m.id, lines, ...atField(p) };
@@ -515,6 +628,6 @@ module.exports = {
   COUNT_KINDS, RETURN_TO, SPOT_LINES, weekOf, mondayOf, monthEnd, countableLines, spotPick, monthCount,
   cleanCountLines, startCount, saveCount, decideCount, cancelCount, countView, countStatus, waitingCounts,
   cleanWaste, applyWaste, decideWaste, waitingWaste,
-  returnable, cleanReturn, applyReturn,
+  returnable, cleanReturn, applyReturn, RETURN_DECIDE, madeItem, houseCostOf, waitingReturns, returnsWaiting, returnCost, decideReturn, wasteReady,
   readyFor, useReady, placeOfNote,
 };

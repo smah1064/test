@@ -57,7 +57,7 @@ test('a stock item as the screen shows it: per size × colour on the shelf, at w
   assert.strictEqual(wh.itemRow(db, db.materials[0], TEE).lines.find((l) => l.id === 'white|S').low, false);
 });
 
-test('saving a stock item: kind, mode, a product only for blanks and ready-made pieces, each size × colour\'s own mode and warning level', () => {
+test('saving a stock item: kind, mode, a product only for blanks, each size × colour\'s own mode and warning level', () => {
   const db = shop();
   const ok = (b, o = {}) => wh.cleanItem(db, { name: 'X', unit: 'piece', ...b }, { parties, products, ...o });
   assert.strictEqual(ok({ kind: 'nope' }).error, 'whItemKind');
@@ -76,8 +76,9 @@ test('saving a stock item: kind, mode, a product only for blanks and ready-made 
     { id: 'black|S', colorId: 'black', sizeId: 'S' }, { id: 'black|M', colorId: 'black', sizeId: 'M', lowAt: 3 },
   ], 'the whole grid saved; a mode kept only where it differs from the item\'s');
   assert.ok(!('designId' in item));
-  const ready = ok({ kind: 'ready', productId: 'tee', designId: 'd-42' }).item;
-  assert.deepStrictEqual([ready.kind, ready.designId, ready.variants.length], ['ready', 'd-42', 4]);
+  // (W-95, the owner's change of 3 Dec 2026: three kinds; no ready-made pieces in stock, and a kind is always named.)
+  assert.strictEqual(ok({ kind: 'ready', productId: 'tee', designId: 'd-42' }).error, 'whItemKind');
+  assert.strictEqual(ok({}).error, 'whItemKind', 'a new item names its kind');
   const roll = ok({ kind: 'supply', unit: 'roll' }).item;
   assert.deepStrictEqual([roll.kind, roll.mode, 'variants' in roll, 'productId' in roll], ['supply', 'stock', false, false]);
   // Changing an item: what isn't sent stays (its kind, mode, product and sizes × colours).

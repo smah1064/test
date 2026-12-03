@@ -478,7 +478,9 @@ dialog.fin-dlg.fin-br-big.side { position: fixed; inset-block: 68px 0; inset-inl
 .fin-lines .fin-asset-years { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 14px; flex-wrap: wrap; }
 .fin-lines .fin-asset-years input { width: 84px; }
 .fin-lines .fin-asset-hint { display: block; margin-top: 4px; }
-@media (max-width: 640px) { .fin-lines .fin-asset-years { margin-inline-start: 0; } }
+.fin-lines .fin-line-kind { display: inline-flex; align-items: center; gap: 8px; margin-inline-start: 14px; flex-wrap: wrap; font-weight: 600; }
+.fin-lines .fin-line-kind select { width: auto; max-width: 100%; min-height: 44px; }
+@media (max-width: 640px) { .fin-lines .fin-asset-years, .fin-lines .fin-line-kind { margin-inline-start: 0; } }
 
 /* ni: «سجّل فاتورتهم» a printer's or workshop's invoice matched to its open jobs (#240; pictures ni-7a-*, the layout of
    docs/no-inhouse/mockup/invoice/sheet.js). The sheet is a form laid out as the side sheet's own parts. */
