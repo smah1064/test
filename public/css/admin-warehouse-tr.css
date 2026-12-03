@@ -1,0 +1,94 @@
+/*
+ * Admin → «المخزن» → «التحويلات» (js/admin-warehouse-tr.js; pictures pl-4a … pl-4d approved by Management on 3 Dec
+ * 2026, docs/warehouse/mockup-places/s4-transfer.js) and the transfer-gap card in «الموافقات»
+ * (js/admin-warehouse-decide.js): what the shared styles (css/admin-warehouse.css, -in.css, -ws.css, -count.css) don't
+ * have. Every rule under .whm; «tr-» so nothing meets the places' own «pl-».
+ */
+/* ---- The places: «📍 الرئيسي ← 📍 مدينة نصر» ---- */
+.whm .tr-way{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;vertical-align:middle;font-weight:600}
+.whm .tr-tag{display:inline-block;padding:1px 8px;border-radius:999px;background:#eef1f6;color:#3d4452;font-size:12.5px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.whm .tr-tag.from{background:#fdf0e3;color:#8a4b0f}
+.whm .tr-tag.to{background:#e7f3ec;color:#1d6b3c}
+.whm .tr-arrow{color:#8a909c;font-weight:800}
+/* ---- The list (picture 4b) ---- */
+.whm .wnums.tr-nums{grid-template-columns:repeat(3,minmax(0,1fr))}
+.whm .wnums.tr-nums.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.whm .tr-tool{margin-bottom:12px}
+.whm .tr-tool .wchips{margin:0}
+.whm .tr-ghead{display:flex;align-items:center;gap:6px;padding:7px 14px;background:#f5f6f9;border-top:1px solid var(--line);font-weight:800;font-size:13.5px;color:#3d4452}
+.whm .wrows>.tr-ghead:first-child{border-top:0}
+.whm .wrow[data-tr-row]{cursor:pointer}
+.whm .wrow[data-tr-row]:hover{background:#fbfcff}
+.whm .wrow[data-tr-row]>div>b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.whm .tr-mgv{display:inline-block;font-size:12px;font-weight:700;color:#6b4a00;background:#fff1c2;border-radius:999px;padding:0 8px;margin-top:3px;white-space:nowrap}
+.whm .wrow .wacts .tr-mgv{margin:0}
+.whm .rule.tr-r,.whm [data-wh-part="tr"] .rule,.whm .tr-dcard .rule{flex-wrap:nowrap;align-items:flex-start}
+.whm [data-wh-part="tr"] .rule>span:last-child,.whm .tr-dcard .rule>span:last-child{min-width:0}
+/* (A code never breaks at its hyphen: «1006-» / «01-01».) */
+.whm [data-wh-part="tr"] bdi.l,.whm .tr-dcard bdi.l{white-space:nowrap}
+.whm .tr-mt{margin-top:14px}
+.whm .tr-p{margin:10px 0 0;line-height:1.7}
+/* ---- «تحويل جديد» (picture 4a) ---- */
+.whm .tr-top{margin-bottom:12px}
+.whm .tr-send .fg{grid-template-columns:repeat(3,minmax(0,1fr))}
+.whm .tr-send select.win{width:100%;min-width:0}
+.whm .tr-send .in-by{display:flex;align-items:center;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.whm .tr-send>.rule{margin:0 0 12px}
+.whm table.vg td.inp small.tr-av{display:block;margin-top:4px;font-size:11.5px;color:var(--ink2);white-space:nowrap;font-weight:400}
+.whm table.vg td.inp small.tr-av.res{color:var(--amber);font-weight:700}
+.whm table.vg td.inp small.tr-av.out{color:var(--red);font-weight:700}
+.whm table.vg td.inp input.in-q.bad,.whm .in-one input.in-q.bad{border-color:#e0786b;background:#fff7f6;color:var(--red)}
+.whm .tr-one-av{flex:1 1 auto;text-align:end}
+.whm .tr-legend{margin:4px 0 0;line-height:1.7}
+.whm [data-tr-live]:not(:empty){margin:12px 0}
+.whm .tr-err{margin:12px 0}
+.whm .tr-after{margin:8px 0 0;line-height:1.7}
+.whm .tr-cell{display:inline-block;text-align:end;white-space:nowrap}
+.whm .tr-cell small{display:block;color:var(--ink2);font-size:11.5px}
+.whm .tr-effect h2 small,.whm .tr-value h2 small{display:block}
+.whm .tr-steps{margin-top:14px}
+/* ---- The slip (a QR, never a price) ---- */
+.whm .tr-slip .paper{max-width:none}
+.whm .tr-slip .whead h2 small{margin-top:4px}
+.whm .tr-qr{display:flex;align-items:center;gap:10px;flex:none}
+.whm .tr-qrsvg{width:84px;height:84px;display:block;background:#fff}
+.whm .tr-route{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center;margin:0 0 12px}
+.whm .tr-route>div{border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.whm .tr-route span{display:block}
+.whm .tr-route b{display:block;font-size:14.5px;overflow-wrap:anywhere}
+.whm .tr-route small{display:block;color:var(--ink2);font-size:12px}
+.whm .tr-route .tr-arrow{font-size:18px}
+.whm .tr-pnote{margin:10px 0 0;line-height:1.7}
+.whm .tr-by{margin:6px 0 0}
+.whm .tr-cancel{margin-top:12px}
+/* ---- The count (picture 4c) ---- */
+.whm input.ws-q.tr-auto{background:var(--soft);color:var(--ink2);border-style:dashed}
+.whm .tr-auto-note{margin:8px 0 0}
+.whm [data-tr-rule] .rule{margin:12px 0}
+.whm .tr-recv .btn-block{margin-top:4px}
+.whm .tr-counted .rule{margin-top:12px}
+.whm .tr-decide{margin-top:14px}
+/* ---- The gap card (picture 4d; «الموافقات» and under its transfer) ---- */
+.whm .tr-dcard .whd-what b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.whm .tr-dcard table.wt{margin:8px 0}
+.whm .tr-dcard td small{display:block;color:var(--ink2);font-size:12px}
+.whm .choice.tr-one{grid-template-columns:minmax(0,1fr)}
+.whm .tr-dcard .rule{margin:10px 0 0}
+@media (max-width:700px){
+ .whm .wnums.tr-nums{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .whm .wnums.tr-nums>.wnum:nth-child(3){grid-column:1/-1}
+ .whm .tr-send .fg{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .whm .tr-send .fg>div:nth-child(3){grid-column:1/-1}
+ .whm table.vg td.inp small.tr-av{display:block;font-size:10px;margin-top:2px}
+ .whm .tr-one-av{flex-basis:100%;text-align:start}
+ .whm .tr-send .in-one{flex-wrap:wrap}
+ .whm .tr-paper{padding:16px 14px}
+ .whm .tr-paper .ph{flex-wrap:wrap}
+ .whm .tr-route{grid-template-columns:minmax(0,1fr);gap:6px}
+ .whm .tr-route .tr-arrow{display:none}
+ .whm .tr-top{flex-wrap:wrap}
+ /* (On a phone the count comes first, the slip that came with the goods under it.) */
+ .whm .tr-pair>.tr-recv{order:-1}
+ .whm .tr-ghead{padding:7px 12px}
+ .whm .tr-cell{text-align:start}
+}
