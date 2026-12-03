@@ -58,28 +58,39 @@ async function approvedMug() {
 
 test('a corrected file being saved and "Send to printer" at the same moment: the job never goes out with the old file unseen', async () => {
   // (No printing in house, #240: sending it to a printer or workshop is what starts it; there is no «ابدأ» any more.)
-  const o = await approvedMug();
-  const it = o.items[0];
   const house = (await call('/api/admin/houses', 'POST', { name: 'Race Printer', whatsapp: '01112223355' }, owner)).json;
   const due = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
-  const replace = call(`/api/admin/items/${it.id}/replacement/front`, 'PUT', await art(MUG.w, MUG.h, { r: 10, g: 10, b: 10 }), owner, { 'Content-Type': 'image/png', 'x-review-note': encodeURIComponent('Darker') });
-  const send = call(`/api/admin/items/${it.id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['png'], due }, owner);
-  const [r1, r2] = await Promise.all([replace, send]);
-  const pub = (await call(`/api/orders/${o.id}?k=${o.key}`)).json;
-  // One of the two, never both: either the send came first (then the replacement is refused: it is at the printer) or
-  // the corrected file did (then the send is refused, and it waits for the customer's OK of the new file).
-  if (r1.status === 200) {
-    assert.strictEqual(r2.status, 409, r2.text);
-    assert.ok(['fileBeingReplaced', 'notApproved'].includes(r2.json.code), r2.json.code);
-    assert.strictEqual(pub.items[0].status, 'awaiting_approval', 'waits for the customer\'s OK of the new file');
-  } else {
-    assert.strictEqual(r2.status, 200, r2.text);
-    assert.strictEqual(r1.status, 409, r1.text);
-    assert.strictEqual(r1.json.code, 'alreadyPrinting');
-    assert.strictEqual(pub.items[0].status, 'printing');
+  // Both ways round: the corrected file asked first, then the send; the send asked first (its PDF still being made when
+  // the corrected file arrives), then the corrected file.
+  for (const sendFirst of [false, true]) {
+    const o = await approvedMug();
+    const it = o.items[0];
+    const body = await art(MUG.w, MUG.h, { r: 10, g: 10, b: 10 });
+    const replace = () => call(`/api/admin/items/${it.id}/replacement/front`, 'PUT', body, owner, { 'Content-Type': 'image/png', 'x-review-note': encodeURIComponent('Darker') });
+    const send = () => call(`/api/admin/items/${it.id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['pdf'], due }, owner);
+    let r1;
+    let r2;
+    if (sendFirst) {
+      const sending = send();
+      await new Promise((r) => setTimeout(r, 5));
+      [r1, r2] = await Promise.all([replace(), sending]);
+    } else [r1, r2] = await Promise.all([replace(), send()]);
+    const pub = (await call(`/api/orders/${o.id}?k=${o.key}`)).json;
+    // One of the two, never both: either the send came first (then the replacement is refused: it is at the printer)
+    // or the corrected file did (then the send is refused, and it waits for the customer's OK of the new file).
+    if (r1.status === 200) {
+      assert.strictEqual(r2.status, 409, `${sendFirst}: ${r2.text}`);
+      assert.ok(['fileBeingReplaced', 'notApproved'].includes(r2.json.code), r2.json.code);
+      assert.strictEqual(pub.items[0].status, 'awaiting_approval', 'waits for the customer\'s OK of the new file');
+      // And «ابدأ» by hand is refused.
+      assert.strictEqual((await call(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printing' }, owner)).status, 409);
+    } else {
+      assert.strictEqual(r2.status, 200, r2.text);
+      assert.strictEqual(r1.status, 409, r1.text);
+      assert.strictEqual(r1.json.code, 'alreadyPrinting');
+      assert.strictEqual(pub.items[0].status, 'printing');
+    }
   }
-  // And «ابدأ» by hand is refused either way.
-  assert.strictEqual((await call(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printing' }, owner)).status, 409);
 });
 
 test('refused changes keep nothing: a staff name with a refused owner role, a photo order with a bad main photo', async () => {
