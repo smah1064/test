@@ -169,7 +169,7 @@ test('the quantity changed before sending; WhatsApp to the supplier\'s number; p
   const said = decodeURIComponent(sent[0].split('?text=')[1]);
   assert.match(said, /السلام عليكم/);
   assert.match(said, /تيشيرت قطن سادة أسود L.*: ١٢ قطعة/);
-  assert.match(said, /تيشيرت قطن سادة أسود 2XL.*: ١٠ قطعة/);
+  assert.match(said, /تيشيرت قطن سادة أسود 2XL.*: ١٠ قطع$/m, '3 to 10: «قطع» (#223)');
   assert.doesNotMatch(said, /هودي/, 'only this supplier\'s lines');
   // Print: the list as shown, with the quantity typed.
   await page.click('#wh-root [data-buy-print]');

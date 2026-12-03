@@ -71,6 +71,9 @@
 .whm .win.buy-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
 .whm .buy-group table.wt td small .tg,.whm .buy-group table.wt td>.tg{margin-bottom:2px}
 .whm .buy-rule{margin-top:4px}
+/* #217: a product code (on its labels, typed in the scan box, sent to the supplier) never breaks over two lines
+   («1001-01-» / «01»): the code under an item's name, here and in «مرتجع من عميل». */
+.whm .buy-group td small bdi.l,.whm .in-ret-body td small bdi.l{white-space:nowrap}
 
 /* ---------- Phones ---------- */
 @media (max-width:700px){

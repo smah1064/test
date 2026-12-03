@@ -30,7 +30,11 @@ Object.assign(window.POD_STRINGS, {
   'wh.in.photoRemove': ['Remove the photo', 'شيل الصورة'],
   'wh.in.saveDraft': ['Save draft', 'احفظ مسودة'],
   'wh.in.save': ['Save the receipt', 'سجّل الاستلام'],
-  'wh.in.pieces': ['{n} pieces', '{n} قطعة'],
+  // #223: a count of pieces in the forms the count of lines takes (wh.lines.*): 1, 2, 3–10, 11 or more.
+  'wh.in.pieces.one': ['1 piece', 'قطعة واحدة'],
+  'wh.in.pieces.two': ['2 pieces', 'قطعتين'],
+  'wh.in.pieces.few': ['{n} pieces', '{n} قطع'],
+  'wh.in.pieces.many': ['{n} pieces', '{n} قطعة'],
   'wh.in.total': ['Total', 'المجموع'],
   'wh.in.remove': ['Take “{name}” off the note', 'شيل «{name}» من الإذن'],
   'wh.in.notOpened': ['“{name}” hasn\'t had its first count yet: count it first (“Counts”), then receive it.', '«{name}» لسه ما اتعملوش الجرد الأول: اجرده الأول من «جرد»، وبعدين استلمه.'],
