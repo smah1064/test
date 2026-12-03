@@ -1072,7 +1072,9 @@
     const plainProduct = !item.kind || item.kind === 'product';
     const transfer = plainProduct && !item.merge && procs.length === 1 && ['sublimation', 'dtf', 'dtg'].includes(procs[0]) && offered.includes(RECOMMENDED[procs[0]]) ? RECOMMENDED[procs[0]] : null;
     const underbase = transfer === 'png' && procs[0] === 'dtg' && anyDark(item) && offered.includes('dtg-white') ? ['dtg-white'] : [];
-    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...underbase, ...(item.uvWhite ? ['uv-white'] : [])];
+    // (#204: a kids book is its inside pages AND its cover spread: the book PDF holds no cover since #101, so the cover
+    // must go too, or the printer gets a book without one.)
+    const main = item.kind === 'book' ? ['book-pdf', 'book-cover'] : item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...underbase, ...(item.uvWhite ? ['uv-white'] : [])];
     // (Sent again while it is at the same house: its agreed day and sample choice as they are. Else a sample when the
     // customer asked for one.)
     const trip = job ? job.house : item.house;

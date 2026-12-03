@@ -767,7 +767,7 @@ test('personalised books: create, preview pages, edit, order, print PDF', async 
   const d = await res.json();
   assert.ok(d.editToken && d.pages === 14 && d.price === 850);
   assert.strictEqual(d.answers, undefined, 'answers are not echoed');
-  const page = await fetch(`${base}/api/books/designs/${d.id}/pages/4.jpg`);
+  const page = await fetch(`${base}/api/books/designs/${d.id}/pages/4.jpg`, { headers: { 'x-edit-token': d.editToken } });
   assert.strictEqual(page.status, 200);
   assert.strictEqual((await sharp(Buffer.from(await page.arrayBuffer())).metadata()).width, 720);
   assert.strictEqual((await fetch(base + d.previewUrl)).status, 200);
@@ -783,7 +783,7 @@ test('personalised books: create, preview pages, edit, order, print PDF', async 
 
   // Colouring book makes the line-art face too.
   const cb = await (await post('/api/books/dream-jobs/designs', { answers: { name: 'Laila', gender: 'girl' }, face: dataUrl })).json();
-  assert.strictEqual((await fetch(`${base}/api/books/designs/${cb.id}/pages/3.jpg`)).status, 200);
+  assert.strictEqual((await fetch(`${base}/api/books/designs/${cb.id}/pages/3.jpg`, { headers: { 'x-edit-token': cb.editToken } })).status, 200);
 
   // A girl gets the girl pictures (every page that shows the child has one).
   const fs = require('fs');
@@ -852,7 +852,7 @@ test('AI books: one cartoon face for the preview, every page redrawn after the o
     assert.strictEqual(calls.length, 2, 'the cartoon face and the painted cover for the preview');
     assert.ok(calls.every((c) => /:generateContent$/.test(c.url) && c.key === 'test-key' && c.parts === 3));
     // The preview cover is the painted one (orange from the mock).
-    const cover = await fetch(`${base}/api/books/designs/${d.id}/pages/0.jpg?v=y`);
+    const cover = await fetch(`${base}/api/books/designs/${d.id}/pages/0.jpg?v=y`, { headers: { 'x-edit-token': d.editToken } });
     const cst = await sharp(Buffer.from(await cover.arrayBuffer())).extract({ left: 20, top: 300, width: 60, height: 60 }).stats();
     assert.ok(cst.channels[0].mean > 200 && cst.channels[2].mean < 80, 'cover painted by the AI');
     // Changing an answer (not the photo or boy/girl) does not make another image.
@@ -881,7 +881,7 @@ test('AI books: one cartoon face for the preview, every page redrawn after the o
     assert.strictEqual(plainItem.redraw.status, 'off');
 
     // The redrawn page is used in the book (orange from the mock).
-    const page = await fetch(`${base}/api/books/designs/${d.id}/pages/4.jpg?v=x`);
+    const page = await fetch(`${base}/api/books/designs/${d.id}/pages/4.jpg?v=x`, { headers: { 'x-edit-token': d.editToken } });
     const st = await sharp(Buffer.from(await page.arrayBuffer())).extract({ left: 20, top: 20, width: 60, height: 60 }).stats();
     assert.ok(st.channels[0].mean > 200 && st.channels[2].mean < 80, 'page 4 shows the redrawn picture');
     const pdf = await admin(`/api/admin/files/${d.id}/book?format=book-pdf`);
