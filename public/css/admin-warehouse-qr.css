@@ -61,6 +61,14 @@
 .whm .wh-rep .wh-rep-uq{white-space:nowrap}
 /* #217: a product code never breaks over two lines. */
 .whm .wh-rep td bdi.l{white-space:nowrap}
+/* Phase 2, several places (pictures pl-6a, pl-6b): the place(s) a report covers, its sections, a sheet per place. */
+.whm .wh-rep .wh-rep-scope{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 12px;border-radius:999px;background:#eef1f6;color:#3d4452;font-size:13px;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+.whm .wh-rep h2 small.wh-rep-for{color:var(--ink)}
+.whm .wh-rep .wh-rep-h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;font-size:15.5px;margin:16px 0 8px}
+.whm .wh-rep .wh-rep-h3 small{font-size:12.5px;font-weight:400;color:var(--ink2)}
+.whm .wh-rep .wh-rep-place+.wh-rep-place{margin-top:6px}
+.whm .wh-rep .wh-rep-shelf{white-space:nowrap}
+.whm .wh-rep .wh-rep-note{margin:8px 0 0}
 
 @media (max-width:700px){
  .whm .wh-qr-it{grid-template-columns:44px minmax(0,1fr)}
@@ -85,4 +93,6 @@
  .whm .wh-rep table.wt.stack td>.wh-rep-it{min-width:0;text-align:end}
  .whm .wh-rep table.wt.stack td>.tg{align-self:center}
  .whm .wh-rep table.wt.stack td>.wh-rep-units,.whm .wh-rep table.wt.stack td>.wh-rep-tq{min-width:0;text-align:end}
+ /* Phase 2: the place covered beside «اطبع», on one line while it fits. */
+ .whm .wh-rep .whead>.wacts .wh-rep-scope{flex:0 1 auto;min-width:0}
 }
