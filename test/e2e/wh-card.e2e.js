@@ -1,0 +1,161 @@
+'use strict';
+
+// «المخزن» on the production screen (js/admin.js `// wh:` wiring; pictures wh-4 and wh-5): under each paid piece in
+// «الإنتاج» the warehouse line («جاهز للصرف» with the shelf, «مستني الخامة» when the shelf is short) and its button
+// («اصرف ٢» / «اصرف برضه»): pressed, the piece is issued on an OUT note and its line goes; the job card says the same;
+// in the job's «ابعت للورشة» form, «📦 إيصال تسليم خامات» opens «المخزن» → «الورش» with a slip for that piece and the
+// place picked; Finance (no «wh.issue») sees the line with no button; both languages; a phone with nothing sideways;
+// no page or console errors.
+const test = require('node:test');
+const assert = require('node:assert');
+const sharp = require('sharp');
+const { loadPlaywright, startServer, goTab } = require('./helpers');
+
+let srv;
+let browser;
+let token;
+let houseId;
+const M = {};
+const I = {};
+const post = (url, body) => fetch(srv.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const asOwner = (url, method = 'GET', body) => fetch(srv.base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined })
+  .then(async (r) => { assert.ok(r.ok, `${method} ${url}: ${r.status} ${await r.clone().text()}`); return r.json().catch(() => null); });
+const art = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 1 } } }).png().toBuffer();
+async function addMember(name, username, roles) {
+  const r = await asOwner('/api/admin/staff', 'POST', { name, username, roles });
+  await post('/api/admin/setup', { token: new URL(r.setupLink).searchParams.get('setup'), password: `${username}-long-password` });
+}
+/** A paid order of one T-shirt design; its item made ready to print (approved when it waits for our review). */
+async function tee(color, size, qty, name) {
+  const r = await (await post('/api/designs', { productId: 'tshirt', color, size, quantities: [{ color, size, qty }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi' }] } } } })).json();
+  assert.ok(r.files, JSON.stringify(r));
+  for (const f of r.files) await fetch(`${srv.base}/api/designs/${r.id}/files/${f}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body: f.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : f.includes('print') ? await art(3600, 4800) : await art(60, 72) });
+  await fetch(`${srv.base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } });
+  const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
+  const proof = (await (await fetch(`${srv.base}/api/designs/${r.id}/proof`)).json()).proofHash;
+  const o = await post('/api/orders', { customer: { name, phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [r.id], expectedTotal: q.total, approvals: { [r.id]: { proofHash: proof } } });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  const body = await o.json();
+  const it = body.items[0];
+  if (it.status === 'review') await asOwner(`/api/admin/items/${it.id}/review`, 'POST', { action: 'approve' });
+  return { id: it.id, no: body.number };
+}
+const shelfOf = async (variantId) => ((await asOwner(`/api/admin/warehouse/items/${M.tee}`)).item.lines.find((l) => l.id === variantId) || {}).shelf;
+
+test.before(async () => {
+  srv = await startServer();
+  token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
+  browser = await loadPlaywright().chromium.launch();
+  await addMember('منى سمير', 'mona', ['finance']);
+  houseId = (await asOwner('/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01012345678' })).id;
+  const item = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'تيشيرت قطن سادة', unit: 'piece', kind: 'blank', productId: 'tshirt', lowAt: 2 })).item;
+  M.tee = item.id;
+  // On the shelf: black L 4, white M 1 (short for an order of 3).
+  const counted = { 'black|L': 4, 'white|M': 1 };
+  await asOwner('/api/admin/warehouse/opening', 'POST', { lines: item.lines.map((l) => ({ materialId: M.tee, variantId: l.id, counted: counted[l.id] || 0, unitCost: 10 })) });
+  await asOwner('/api/admin/recipes/tshirt', 'PUT', { recipe: [{ materialId: M.tee, qty: 1 }] });
+  I.blackL = await tee('black', 'L', 2, 'ليلى سمير');
+  I.whiteM = await tee('white', 'M', 3, 'هبة محمود');
+});
+test.after(async () => {
+  if (browser) await browser.close();
+  if (srv) await srv.close();
+});
+
+async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
+  const phone = width < 1000;
+  const ctx = await browser.newContext({ viewport: { width, height: phone ? 780 : 900 }, ...(phone ? { hasTouch: true } : {}) });
+  await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); } catch (e) { /* ignore */ } }, lang);
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) page.errors.push(m.text()); });
+  await page.goto(`${srv.base}/admin`);
+  if (who !== 'owner') await page.fill('#username', who);
+  await page.fill('#password', who === 'owner' ? 'secret' : `${who}-long-password`);
+  await page.click('#login button[type=submit]');
+  await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
+  return { ctx, page };
+}
+const rowOf = (page, id) => page.locator(`[data-job-row="${id}"]`);
+const production = async (page) => {
+  await goTab(page, 'queue');
+  await page.waitForSelector(`[data-job-row="${I.whiteM.id}"] .wh-oline`);
+};
+const toast = (page, re) => page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent)), re.source);
+
+test('Management: the warehouse line and its button on each piece; «اصرف ٢» issues it and the line goes; «اصرف برضه» when the shelf is short', async () => {
+  const { ctx, page } = await open();
+  await production(page);
+  await page.waitForSelector(`[data-job-row="${I.blackL.id}"] .wh-oline`);
+  const ready = rowOf(page, I.blackL.id);
+  assert.match(await ready.locator('.wh-oline').textContent(), /جاهز للصرف/);
+  assert.match(await ready.locator('.wh-oline').textContent(), /٤/, 'the shelf');
+  assert.match(await ready.locator(`[data-wh-out-issue="${I.blackL.id}"]`).textContent(), /اصرف ٢/);
+  const short = rowOf(page, I.whiteM.id);
+  assert.match(await short.locator('.wh-oline').textContent(), /مستني الخامة/);
+  assert.match(await short.locator(`[data-wh-out-issue="${I.whiteM.id}"]`).textContent(), /اصرف برضه/);
+  assert.doesNotMatch(await page.textContent('#tab-queue'), /[٠-٩] ·|· [٠-٩]/, 'no «·» by an Arabic number');
+  // The job card says it too.
+  await ready.locator('[data-toggle-item]').click();
+  await page.waitForSelector('#na-panel .wh-oline');
+  assert.match(await page.textContent('#na-panel .na-job-head'), /جاهز للصرف/);
+  await page.click('#na-panel [data-panel-close], #na-panel .na-x').catch(() => page.keyboard.press('Escape'));
+  // «اصرف ٢»: issued on an OUT note; the line goes, the shelf is 2.
+  await ready.locator(`[data-wh-out-issue="${I.blackL.id}"]`).click();
+  await toast(page, /OUT-0001/);
+  await page.waitForFunction((id) => !document.querySelector(`[data-job-row="${id}"] .wh-oline`), I.blackL.id);
+  assert.strictEqual(await shelfOf('black|L'), 2);
+  // «اصرف برضه»: issued anyway (the shelf goes below zero; W-39).
+  await short.locator(`[data-wh-out-issue="${I.whiteM.id}"]`).click();
+  await toast(page, /OUT-0002/);
+  await page.waitForFunction((id) => !document.querySelector(`[data-job-row="${id}"] .wh-oline`), I.whiteM.id);
+  assert.strictEqual(await shelfOf('white|M'), -2);
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('the job\'s «ابعت للورشة» form: «📦 إيصال تسليم خامات» opens «الورش» with a slip for the piece and the place picked', async () => {
+  const o = await tee('black', 'L', 1, 'كريم عادل');
+  const { ctx, page } = await open();
+  await goTab(page, 'queue');
+  await page.waitForSelector(`[data-job-row="${o.id}"] [data-send-toggle]`);
+  await rowOf(page, o.id).locator('[data-send-toggle]').click();
+  await page.waitForSelector('#na-panel [data-send-panel]');
+  await page.check(`#na-panel [data-send-house][value="${houseId}"]`);
+  await page.waitForSelector('#na-panel [data-wh-slip]');
+  assert.match(await page.textContent('#na-panel [data-wh-slip]'), /إيصال تسليم خامات/);
+  await page.click('#na-panel [data-wh-slip]');
+  await page.waitForSelector('#tab-warehouse:not([hidden]) #wh-root .ws-new [data-ws-give]');
+  assert.strictEqual(await page.inputValue('#wh-root [data-ws-house]'), `h-${houseId}`);
+  assert.match(await page.textContent('#wh-root .ws-new'), /تيشيرت قطن سادة/);
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('Finance (no «wh.issue») sees the line with no button; English; a phone with nothing sideways', async () => {
+  const o = await tee('black', 'L', 1, 'سارة أحمد');
+  {
+    const { ctx, page } = await open({ who: 'mona', lang: 'en' });
+    const can = await page.evaluate(() => [...document.querySelectorAll('[data-tab="queue"]')].some((b) => b.offsetParent));
+    if (can) {
+      await goTab(page, 'queue');
+      await page.waitForSelector(`[data-job-row="${o.id}"] .wh-oline`);
+      assert.match(await rowOf(page, o.id).locator('.wh-oline').textContent(), /Ready to issue/);
+      assert.strictEqual(await rowOf(page, o.id).locator('[data-wh-out-issue]').count(), 0);
+    }
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  }
+  for (const lang of ['ar', 'en']) {
+    const { ctx, page } = await open({ width: 360, lang });
+    await goTab(page, 'queue');
+    await page.waitForSelector(`[data-job-row="${o.id}"] .wh-oline`);
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(wide <= 1, `${lang}: ${wide}px sideways`);
+    const over = await page.$$eval('.wh-oline, .wh-oacts', (els) => els.filter((e) => e.getBoundingClientRect().right > window.innerWidth + 1 || e.getBoundingClientRect().left < -1).length);
+    assert.strictEqual(over, 0, `${lang}: the warehouse line past the edge`);
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  }
+});

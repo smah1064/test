@@ -122,4 +122,6 @@ Object.assign(window.POD_STRINGS, {
   'wh.scan.noCamera': ["The camera didn't open: type the name or the code.", 'الكاميرا مفتحتش: اكتب الاسم أو الكود.'],
   'wh.scan.btn': ['Scan', 'امسح'],
   'wh.oldMaterials': ['The older materials screen (recipes)', 'شاشة الخامات القديمة (الوصفات)'],
+  // On the job's «ابعت للورشة» form in «الإنتاج» (js/admin.js; picture wh-5): the blanks go with it on a slip.
+  'wh.slipBtn': ['📦 Materials hand-over slip', '📦 إيصال تسليم خامات'],
 });
