@@ -20,13 +20,14 @@
     'acct.resetKeep': ['Cancel and go to my account', 'إلغاء والرجوع لحسابي'],
     // Tracking timeline
     'track.title': ['Tracking', 'تتبّع الطلب'],
-    'track.placed': ['Order placed', 'تم الطلب'],
-    'track.production': ['In production', 'قيد التنفيذ'],
-    'track.printed': ['Printed', 'تمت الطباعة'],
-    // (An order with an engraved, laser-cut or CNC piece: the owner's own words, QA #4.)
-    'track.printed.make': ['Done, being packed', 'خلص، وبنغلّفه'],
-    'track.shipped': ['Shipped', 'تم الشحن'],
-    'track.delivered': ['Delivered', 'تم التوصيل'],
+    // (No printing in house, Management 3 Dec 2026: every item is made at a printer or workshop, so an engraved,
+    // laser-cut or CNC order reads the same.)
+    'track.placed': ['Order received', 'استلمنا الطلب'],
+    'track.production': ['Being made', 'بنجهّزه'],
+    'track.printed': ['Ready', 'جاهز'],
+    'track.printed.make': ['Ready', 'جاهز'],
+    'track.shipped': ['Shipped', 'اتشحن'],
+    'track.delivered': ['Delivered', 'وصل'],
     'track.placed.hint': ["We've got your order. Printing starts soon.", 'استلمنا طلبك، والطباعة هتبدأ قريب.'],
     // (Paid in advance and not paid yet: #107.)
     'track.now.payWait': ['Waiting for your transfer. Printing starts once it is confirmed.', 'مستنيين تحويلك. الطباعة هتبدأ أول ما الدفع يتأكد.'],
@@ -43,8 +44,8 @@
     'order.metaPlain.few': ['{status} · placed on {date} · {n} items', '{status}، اتطلب يوم {date}، {n} منتجات'],
     'order.metaPlain.many': ['{status} · placed on {date} · {n} items', '{status}، اتطلب يوم {date}، {n} منتج'],
     'track.preparing.hint': ['We’re getting your items ready to ship.', 'بنجهّز طلبك للشحن.'],
-    'track.production.hint': ['Your items are being printed one by one.', 'منتجاتك بتتطبع واحدة واحدة.'],
-    'track.printed.hint': ["Everything is printed. We're packing it for the courier.", 'كل حاجة اتطبعت، وبنغلّفها للمندوب.'],
+    'track.production.hint': ['Your items are being made just for you.', 'منتجاتك بتتعمل مخصوص ليك.'],
+    'track.printed.hint': ["Everything is ready. We're packing it for the courier.", 'كل حاجة جاهزة، وبنغلّفها للمندوب.'],
     'track.shipped.hint': ['Your order is on its way to you.', 'طلبك في الطريق ليك.'],
     'track.delivered.hint': ['Delivered. Enjoy it!', 'وصلك الطلب. بالهنا!'],
     'track.now': ['Now', 'دلوقتي'],
@@ -133,7 +134,7 @@
   // Shared keys the main strings file may already have: only fill them in when missing.
   const fallback = {
     'order.delivered': ['Delivered', 'تم التوصيل'],
-    'item.delivered': ['Delivered', 'تم التوصيل'],
+    'item.delivered': ['Delivered', 'وصل'],
   };
   for (const k of Object.keys(fallback)) if (!S[k]) S[k] = fallback[k];
 

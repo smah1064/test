@@ -759,7 +759,7 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
         subject: kind === 'proof' ? `Order no. ${custNo(order.number, 'en')}: please approve your proof` : `Order no. ${custNo(order.number, 'en')}: a change is needed before printing`,
         lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so we can print.` : `We checked your ${product} and something needs changing before we print.`,
         button: kind === 'proof' ? 'Check the proof' : 'Open your order',
-        noteLabel: 'Message from the print shop:',
+        noteLabel: 'Message from ebda3:',
         order: 'Your order page:',
         screen: 'This is a screen proof; printed colours can look a little different from your screen.',
       };
