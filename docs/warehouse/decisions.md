@@ -809,6 +809,10 @@ refinements and the rules the plan left to the build, each with its reason. None
   («مطبعة النور معاها …»).
 - **#221, workshops on a phone:** a slip's number and its tags wrap together, the number never broken («WR-» /
   «0001»); nothing sideways at 360 and 390 px.
+- **Found while checking the batch's screens:** the scan sheet's matches (stage 5) kept the browser's button look,
+  narrow and each a different width, the «›» on a line of its own on a phone: now full-width rows like every list.
+  Management's count card wrote «آخر حركة: -WST 0002» in Arabic: a note's number is now kept whole. The receive form's
+  total per unit and its number keypad (#218, #216 above) were found the same way.
 - **Tests:** `test/e2e/wh-fix-phone-tabs.e2e.js` (#229), `test/e2e/wh-decide.e2e.js` (#224),
   `test/e2e/wh-fix-enterbill.e2e.js` (#219), `test/e2e/wh-fix-rep.e2e.js` (#211, #212, #218),
   `test/wh-fix-213.test.js`, `test/e2e/wh-fix-buy.e2e.js` (#217, #223), `test/wh-fix-218.test.js`,
