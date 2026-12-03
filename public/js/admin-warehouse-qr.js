@@ -181,13 +181,13 @@ window.AdminWarehouseQr = (() => {
   // ---------- Drawing ----------
   const labelName = (l) => [l.name, l.line].filter(Boolean).join(' ');
   /**
-   * The third line of a label: its shelf when the server names one (the picture's «رف A1»; a ready-made piece adds
+   * The third line of a label: where it sits when the server names it (`location`, W-68) (the picture's «رف A1»; a ready-made piece adds
    * «جاهز»), else its kind (blank, printing supply…).
    */
   const labelSub = (kit, l) => {
     const kind = l.kind ? kit.t(`wh.kind.${l.kind}`) : '';
-    if (!l.shelf) return kind;
-    const shelf = kit.t('wh.qr.shelf', { s: l.shelf });
+    if (!l.location) return kind;
+    const shelf = kit.t('wh.qr.shelf', { s: l.location });
     return l.kind === 'ready' ? `${shelf}${SEP(kit)}${kind}` : shelf;
   };
   function labHtml(kit, l, cls = 'lab') {
