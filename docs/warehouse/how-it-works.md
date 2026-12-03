@@ -547,6 +547,9 @@ place behaves exactly as before:** every new field, route answer and screen part
 | `src/warehouse.js`, `wh-receive.js`, `wh-issue.js`, `wh-house.js`, `wh-control.js`, `wh-labels.js`, `wh-reports.js` | Stage 3: every flow takes the place it happens at (`placeId`); stage 4: `itemRow` gives each place's numbers (`perPlace`), `toBuy` looks at every place; stage 5: `locationOf(m, placeId)`, the reports and labels per place. |
 | `public/js/admin-warehouse-places.js` | «الأماكن» (Management): add, rename, address, the production place, archive, who works where. |
 | `public/js/admin-warehouse-tr.js` | «التحويلات»: send, on the way, count in, the refill suggestions on top. |
+| `public/js/admin-warehouse-items.js` | An item's page per place (picture pl-3a: a row per place with its shelf, on the way, at printers & workshops, the total) and «حدود الأماكن» (pl-3b: each place's minimum, the company-wide level automatic or by hand); the form's shelf per place. |
+| `public/js/admin-warehouse-buy.js` | «قائمة الشراء» over every place (pl-5b): «لمين», what transfers cover instead. |
+| `public/js/admin-warehouse-rep.js` | «التقارير» per place (pl-6a, pl-6b): the value of each place and the total, a count sheet per place. |
 | `public/js/admin-warehouse.js` | The place switcher, and the kit's `where()`, `withPlace(url)`, `placeBody()`, `atLine()`, `ourName(id)` for every part. |
 
 ### Data
@@ -596,6 +599,8 @@ production place). A place the person doesn't work in: 403 `whPlaceNotYours`.
 
 ### Tests
 `test/wh-places*.test.js`, `test/wh-transfers*.test.js`, `test/wh-minimums*.test.js`, `test/wh-reports-places.test.js`,
-`test/wh-ui-places.test.js`, `test/wh-ui-ticks-places.test.js`, `test/wh-ui-tr.test.js`; in a browser
-`test/e2e/wh-places*.e2e.js`, `test/e2e/wh-ticks-places.e2e.js`, `test/e2e/wh-tr.e2e.js`. Each says what it proves in its
+`test/wh-ui-places.test.js`, `test/wh-ui-ticks-places.test.js`, `test/wh-ui-tr.test.js`, `test/wh-ui-refill.test.js`,
+`test/wh-ui-items-places.test.js`, `test/wh-ui-rep-places.test.js`; in a browser `test/e2e/wh-places*.e2e.js`,
+`test/e2e/wh-ticks-places.e2e.js`, `test/e2e/wh-tr.e2e.js`, `test/e2e/wh-refill.e2e.js`,
+`test/e2e/wh-items-places.e2e.js`, `test/e2e/wh-rep-places.e2e.js`. Each says what it proves in its
 first lines.

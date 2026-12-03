@@ -199,8 +199,8 @@ W-90); built once the QA batch (#234) was live. One place behaves exactly as bef
 | 1 | Places and who works where; the switcher; the ticks | dd7168f, 68c7405, 88f21fc, 35a7ed3, a132a8e; wiring 534c675, 2526350, 176b35a |
 | 2 | Transfers: send, on the way, count in, gaps; «التحويلات» | 4927339, 5054f21, 49fd506, dc72c44; wiring 53fea64, 105b32c |
 | 3 | Every flow at its place (receive, issue, bulk, waste, returns, workshops, counts, ready-made, «مستني الخامة») | 7bb9202, 8f2425e; wiring 87e8af4 |
-| 4 | Minimums per place, refills, «to buy» over all places | a45c99b, 778135a, 37a4633; wiring c0197d6 |
-| 5 | Reports, count sheets and labels per place; the shelf per place | 35267d4 (server); the screens follow |
+| 4 | Minimums per place, refills, «to buy» over all places; the item page per place and «حدود الأماكن» | a45c99b, 778135a, 37a4633, 4b34451, 112b7fe, 0c93d0b, b4e4013, f701e2b, 2d98620; wiring c0197d6 |
+| 5 | Reports, count sheets and labels per place; the shelf per place | 35267d4, cdfccec, 566984d, 259aba6 (and the item form's shelves in f701e2b) |
 
 Tests: `how-it-works.md` §10.
 
