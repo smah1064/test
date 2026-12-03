@@ -80,6 +80,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 - **Test:** stage 2.
 
 ### W-12. Ready-made products: internal only
+- **Changed 3 Dec 2026 (W-94): no ready-made pieces at all.** Management: "Remove ready-made pieces".
 - **Date / who:** 2 Dec 2026, Management (#202, answer 12).
 - **Choice:** customers see nothing different; a ready piece fills a matching paid item.
 - **Test:** stage 4: `test/wh-control.test.js` «a ready-made piece…», `test/wh-control-routes.test.js` (how: W-52).
@@ -435,6 +436,8 @@ refinements and the rules the plan left to the build, each with its reason. None
   ships or is cancelled; nothing left the second time).
 
 ### W-52. A ready-made piece fills a matching paid item
+- **To be removed (W-94, 3 Dec 2026):** no ready-made pieces. Removed by the «Warehouse» chat once the main chat's
+  kinds change is live.
 - **Date / who:** 2 Dec 2026, the Warehouse chat (stage 4), from W-12 and plan §3.5.
 - **Choice:** a ready stock item (`kind: 'ready'`) names its product and its design (`designId`: the library design it
   is printed with). A paid item to be made whose design is that library design added unchanged (`readyFrom`, the
@@ -989,16 +992,12 @@ approved; the "Test" lines are filled in as each stage is built.
   approved"**, all 16 proposals as drawn.
 - **Asked the same day:** (1) a new material not linked to a product: the new kind «خامة» or today's «خامة سادة»
   (picture 7a); (2) a stock job of ready-made pieces: in «المخزن» only, as drawn, or also in «الإنتاج».
-  - **(1) answered, 3 Dec 2026, in the «Warehouse» chat: "B"**, a kind of its own named «خامة». Drawn as picture
-    `ni-w7c-material` with a new proposal: since every material now goes to printers & workshops, «خامة» also replaces
-    «خامات بنبعتها للمطابع والورش» (the DTF film too), so 4 kinds stay (or 5 if he keeps both). Not built until he
-    says yes to 7c.
-  - **(2) still open:** he asked "Explain more with photos"; drawn as `ni-w8a-stockjob-a` («المخزن» only, our
-    proposal) and `ni-w8b-stockjob-b` (also a row in «الإنتاج», which the main chat would build). Not built until he
-    chooses.
+  - **Both answered 3 Dec 2026; see W-94.** (1) The main chat's 4 kinds stand (his "B" here is replaced; picture
+    `ni-w7c-material` withdrawn). (2) No stock job at all (pictures 5, `ni-w8a`, `ni-w8b` and proposal 11 withdrawn),
+    and no ready-made pieces.
 - **Needs the main chat:** its stage 2 events (send / back good) live; the send route taking several jobs of one
   printer or workshop with the slip (proposals 1, 3); one stored field for the redo / gap decision shared by the job
-  card (`ni-2b`) and the warehouse return (proposal 9); the books of a stock job (proposal 11).
+  card (`ni-2b`) and the warehouse return (proposal 9). (The books of a stock job, proposal 11, are not needed: W-94.)
 - **Then:** the code, per the pictures; W-1, W-8, W-11, W-15, W-39, W-40, W-42, W-43, W-50, W-52, W-62, W-63, W-67,
   W-69, W-84 and W-90 point 2 are updated as it is built.
 - **Built (the parts that don't wait for the main chat):** 6a, «مكان التسليم» / "the sending place" instead of «مكان
@@ -1010,6 +1009,30 @@ approved; the "Test" lines are filled in as each stage is built.
   «خليها علينا» and «كل قطعة لوحدها» (W-10, W-46 changed). Not drawn yet: the card's line «قرار واحد مش اتنين» about the
   job card's «فيه مشكلة: يتعاد» (the main chat's `ni-2b`, not built); the decision is stored on the return
   (`decision`, `decision.changes`) for it to share once the main chat agrees the field (point 2 on #202).
+
+### W-94. Blanks vs production supplies, no stock jobs, no ready-made pieces
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after reading the comments on #202 again: his
+  answers in this chat and in the main chat differed on two points, so both were shown to him and he chose (his rule
+  "one answer per decision across chats"). His OK to post them on #202: "Yes, post them".
+- **Kinds of stock items: the main chat's 4 kinds** (his decision on #202, 3 Dec: «خامة سادة» and «مستلزمات إنتاج»
+  never share a word), not his "B" here (a kind «خامة»). A new item not linked to a product (thread, DTF film) is
+  «مستلزمات إنتاج». Picture `ni-w7c-material` is withdrawn. The kinds, recipes and the books' accounts are the main
+  chat's work; the warehouse doesn't change them meanwhile.
+- **Production supplies handed to a printer or workshop are used the day they are handed over** (5110, the main
+  chat's answer), not "ours at the printer until used" (picture 7a's line on the DTF film, withdrawn). What they give
+  back goes back into stock.
+- **No stock job, ever.** His words: "Why an item is produced and not for a customer. It shouldn't." Then: "No, never".
+  Nothing is made unless a customer ordered it. Picture 5 (`ni-w5-ready`), `ni-w8a-stockjob-a`, `ni-w8b-stockjob-b`
+  and proposal 11 are withdrawn; the main chat's books rule for a stock job (#202, its point 3 of 3 Dec) is not needed.
+- **No ready-made pieces: "Remove ready-made pieces".** The kind «قطعة جاهزة» and W-52 (a ready piece on our shelf
+  filling a matching paid order) go; W-12 is changed. So the kinds are 3: «خامة سادة» / «مستلزمات إنتاج» / «تغليف».
+  This changes the 4 kinds he approved in the main chat the same day, so the main chat is told on #202.
+- **Who removes what (proposed on #202):** the main chat drops «قطعة جاهزة» from its kinds work and the stage 2
+  exception "an item given a ready-made piece is done directly"; the «Warehouse» chat removes W-52's flow (`readyFor`,
+  `useReady`, `GET`/`POST /api/admin/warehouse/ready`, the ready line under a piece on the production card and in
+  «صرف») once the main chat's kinds change is live, so the two never edit the same spots at once.
+- **Also fixed the same day:** three lines of «مكان التسليم» and «المطابع والورش» said «خاماتنا» for what goes to
+  printers & workshops; they say «خاماتنا السادة» now (the English already said "our blanks").
 
 ## Questions asked along the way (each says when it was answered)
 

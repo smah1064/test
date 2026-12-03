@@ -66,6 +66,8 @@ Our waste is now only damage in storage or on the way: torn, stained, got wet, b
 
 ### ٥. القطع الجاهزة: شغلانة للمخزون / 5. Ready-made pieces: a stock job
 
+**اتسحبت (٣ ديسمبر، ⁦W-94⁩): مفيش حاجة بتتعمل من غير طلب عميل، ومفيش قطع جاهزة. / Withdrawn (3 Dec, W-94): nothing is made without a customer's order, and no ready-made pieces.**
+
 Files (in `pictures/`): `ni-w5-ready-ar-1366.png` · `ni-w5-ready-ar-360.png` · `ni-w5-ready-en-1366.png` · `ni-w5-ready-en-360.png`  
 Today (under `docs/warehouse/`): none: there is no such screen today (ready-made pieces are only received or counted)
 
@@ -93,6 +95,8 @@ POD-1417 (white T-shirt L × 4, embroidered) is going to Al Fan embroidery. Main
 
 ### ٧أ. أنواع الأصناف وطريقة التوفير / 7a. The kinds of items and the supply modes
 
+**اتغيّر (٣ ديسمبر، ⁦W-94⁩): الأنواع بتاعة الشات الرئيسي (خامة سادة / مستلزمات إنتاج / تغليف، من غير قطع جاهزة)، والمستلزمات اللي بتتسلّم للمطبعة/الورشة بتتحسب مستعملة يوم التسليم. / Changed (3 Dec, W-94): the main chat's kinds (blank / production supplies / packaging, with no ready-made pieces), and supplies handed to a printer or workshop count as used the day they are handed over.**
+
 Files (in `pictures/`): `ni-w7a-kinds-ar-1366.png` · `ni-w7a-kinds-ar-360.png` · `ni-w7a-kinds-en-1366.png` · `ni-w7a-kinds-en-360.png`  
 Today (under `docs/warehouse/`): `screens/items-new-filled-1366-ar.jpg` (today's item form, with «مستلزمات طباعة»)
 
@@ -111,6 +115,8 @@ In "Team & permissions", the "Warehouse" role: "Issue to production" and "Hand o
 
 ### ٧ج. «خامة» نوع لوحده (إجابة سؤال ١) / 7c. «خامة» as a kind of its own (answer to question 1)
 
+**اتسحبت (٣ ديسمبر، ⁦W-94⁩): الأنواع بتاعة الشات الرئيسي هي اللي ماشية. / Withdrawn (3 Dec, W-94): the main chat's kinds stand.**
+
 Files (in `pictures/`): `ni-w7c-material-ar-1366.png` · `ni-w7c-material-ar-360.png` · `ni-w7c-material-en-1366.png` · `ni-w7c-material-en-360.png`
 
 الإدارة جاوبت سؤال ١ (٣ ديسمبر): «B»، نوع لوحده اسمه «خامة». الصنف الجديد اللي مش مربوط بمنتج بيبدأ بـ«خامة». ومفيش طباعة عندنا، فكل خامة بنشتريها بتروح للمطابع والورش، و«خامات بنبعتها للمطابع والورش» (صورة ٧أ) بتقول نفس المعنى. **اقتراح جديد:** نوع واحد «خامة» للاتنين (فيلم DTF كمان)، فالأنواع تفضل ٤: خامة سادة، خامة، تغليف، جاهز. ولو الإدارة عايزة الاتنين، يبقوا ٥.
@@ -118,6 +124,8 @@ Files (in `pictures/`): `ni-w7c-material-ar-1366.png` · `ni-w7c-material-ar-360
 Management answered question 1 (3 Dec): "B", a kind of its own named "Material". A new item not linked to a product starts at "Material". With no printing in house every material we buy goes to printers & workshops, so "Materials we send to printers & workshops" (picture 7a) says the same thing. **New proposal:** one kind, "Material", for both (the DTF film too), so the list keeps 4 kinds: Blank, Material, Packaging, Ready-made. If Management wants both, there are 5.
 
 ### ٨. الشغلانة للمخزون بتتابع فين؟ (سؤال ٢) / 8. Where a stock job is followed (question 2)
+
+**اتسحبت (٣ ديسمبر، ⁦W-94⁩): مفيش شغلانة للمخزون خالص، ومفيش قطع جاهزة. / Withdrawn (3 Dec, W-94): no stock job at all, and no ready-made pieces.**
 
 Files (in `pictures/`): `ni-w8a-stockjob-a-ar-1366.png` · `ni-w8a-stockjob-a-ar-360.png` · `ni-w8a-stockjob-a-en-1366.png` · `ni-w8a-stockjob-a-en-360.png` · `ni-w8b-stockjob-b-ar-1366.png` · `ni-w8b-stockjob-b-ar-360.png` · `ni-w8b-stockjob-b-en-1366.png` · `ni-w8b-stockjob-b-en-360.png`
 
@@ -139,7 +147,7 @@ Each number matches the blue "Proposal n" mark in the pictures.
 8. «صرف» للتغليف بس: «صرف تغليف»، من غير ناس الإنتاج ولا «غرفة الطباعة».
 9. النقص عند المطبعة/الورشة عليها افتراضيًا وعلى طول؛ الإدارة بس تقول «علينا»؛ قرار واحد مع كارت الشغلانة.
 10. الهالك بتاعنا تلف في التخزين أو النقل بس («طباعة غلط» اتشالت).
-11. شغلانة للمخزون: إيصال مش مربوط بطلب، والقطع ترجع بتكلفة الخامة + سعر المطبعة/الورشة.
+11. ~~شغلانة للمخزون: إيصال مش مربوط بطلب، والقطع ترجع بتكلفة الخامة + سعر المطبعة/الورشة.~~ اتسحب (⁦W-94⁩).
 12. «مكان التسليم» بدل «مكان الإنتاج».
 13. القطع الفاضية بتاعتنا عند مطبعة/ورشة بتتحسب الأول لأول شغلانة رايحة لها.
 14. الأنواع: «خامات بنبعتها للمطابع والورش»، و«المطبعة/الورشة بتجيبه»، ومثال الملاحظة.
@@ -156,7 +164,7 @@ Each number matches the blue "Proposal n" mark in the pictures.
 8. "Issue" is for packing only: "Packaging issue", with no production takers and no "printing room".
 9. A gap at a printer or workshop is charged to it by default, at once; only Management can make it "ours"; one decision with the job card.
 10. Our waste is storage and transport damage only ("a misprint" is gone).
-11. A stock job: a slip not tied to an order; the pieces come back at the blank + the printer's or workshop's price.
+11. ~~A stock job: a slip not tied to an order; the pieces come back at the blank + the printer's or workshop's price.~~ Withdrawn (W-94).
 12. "The sending place" instead of "the production place".
 13. Free pieces of ours at a printer or workshop count first for the next job going there.
 14. The kinds: "Materials we send to printers & workshops", "The printer or workshop brings it", and the note's example.

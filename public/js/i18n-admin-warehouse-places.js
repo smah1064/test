@@ -47,7 +47,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.pc.why.last': ['it is our only open place', 'هو المكان الوحيد المفتوح عندنا'],
   // ---- Asked first ----
   'wh.pc.prodAsk': ['Make “{name}” the sending place?', 'تخلّي «{name}» مكان التسليم؟'],
-  'wh.pc.prodAskNote': ['Orders will be reserved from it, and our blanks go to printers & workshops from it. Reservations already made stay where they are and are handed over from there; new ones go to “{name}”.', 'الطلبات هتتحجز منه، وخاماتنا هتروح منه للمطابع والورش. اللي اتحجز قبل كده بيفضل محجوز في مكانه ويتسلّم منه للمطبعة/الورشة، والحجز الجديد بيروح لـ«{name}».'],
+  'wh.pc.prodAskNote': ['Orders will be reserved from it, and our blanks go to printers & workshops from it. Reservations already made stay where they are and are handed over from there; new ones go to “{name}”.', 'الطلبات هتتحجز منه، وخاماتنا السادة هتروح منه للمطابع والورش. اللي اتحجز قبل كده بيفضل محجوز في مكانه ويتسلّم منه للمطبعة/الورشة، والحجز الجديد بيروح لـ«{name}».'],
   'wh.pc.prodOk': ['Make it the sending place', 'خليه مكان التسليم'],
   'wh.pc.prodDone': ['“{name}” is now the sending place.', '«{name}» بقى مكان التسليم.'],
   'wh.pc.archAsk': ['Archive “{name}”?', 'تأرشف «{name}»؟'],
@@ -79,7 +79,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.pc.places.few': ['{n} places', '{n} أماكن'],
   'wh.pc.places.many': ['{n} places', '{n} مكان'],
   // ---- The sending place's rules (was «مكان التسليم»: no printing in house, picture ni-w6a) (W-84; W-90 point 2, approved) ----
-  'wh.pc.ruleProd': ['**The sending place**: orders are reserved from it, and our blanks go to printers & workshops from it. When it is short and another place has the piece, the system suggests a transfer; it never stops the order.', '**مكان التسليم**: الطلبات بتتحجز منه، وخاماتنا بتروح منه للمطابع والورش. لو ناقص فيه حاجة وفيه منها في مكان تاني، النظام بيقترح تحويل، وعمره ما بيوقّف الطلب.'],
+  'wh.pc.ruleProd': ['**The sending place**: orders are reserved from it, and our blanks go to printers & workshops from it. When it is short and another place has the piece, the system suggests a transfer; it never stops the order.', '**مكان التسليم**: الطلبات بتتحجز منه، وخاماتنا السادة بتروح منه للمطابع والورش. لو ناقص فيه حاجة وفيه منها في مكان تاني، النظام بيقترح تحويل، وعمره ما بيوقّف الطلب.'],
   'wh.pc.ruleSwitch': ['If you change the sending place: reservations already made **stay where they are** and are handed over from there; new ones go to the new place.', 'لو غيّرت مكان التسليم: اللي اتحجز قبل كده **بيفضل محجوز في مكانه** ويتسلّم منه للمطبعة/الورشة، والحجز الجديد بيروح للمكان الجديد.'],
   // ---- Who works where (W-83; W-90 points 4–5) ----
   'wh.pc.whoWhere': ['Who works where', 'مين بيشتغل فين'],

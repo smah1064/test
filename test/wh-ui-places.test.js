@@ -114,7 +114,7 @@ test('one place: its card (the production place, nothing to archive), its storek
   assert.match(html, /<form class="pl-pc-form" data-pc-add/);
   assert.doesNotMatch(html, /pl-pc-arch/, 'nothing archived: no folded line');
   // The rules: ⭐ and 🔀 (approved, W-90 point 2: a plain rule, no «اقتراح» and no example orders).
-  assert.match(text(html), /مكان التسليم: الطلبات بتتحجز منه، وخاماتنا بتروح منه للمطابع والورش/);
+  assert.match(text(html), /مكان التسليم: الطلبات بتتحجز منه، وخاماتنا السادة بتروح منه للمطابع والورش/);
   assert.match(html, /<b>بيفضل محجوز في مكانه<\/b>/);
   assert.doesNotMatch(html, /اقتراح|POD-/);
   // Who works where: Mahmoud in «المخزن», Finance and Management everywhere, the link to the team screen.

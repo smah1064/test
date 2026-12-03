@@ -7,7 +7,7 @@
  * with “…”, Arabic with «…»; in Arabic a number or a date is never next to «·».
  */
 Object.assign(window.POD_STRINGS, {
-  'wh.lead.ws': ['Our blanks sent to printers & workshops stay ours and are shown at their place until they come back. What is spoiled or lost with them is charged to them, unless Management decides otherwise. The hand-over is made from the job’s “send to workshop” panel; the slip is printed or sent on WhatsApp.', 'خاماتنا اللي بتروح للمطابع والورش بتفضل بتاعتنا ومتسجلة عندهم لحد ما ترجع. اللي بيبوظ أو ينقص عندهم بيتحسب عليهم، إلا لو الإدارة قررت غير كده. التسليم من لوحة «ابعت للورشة» في الإنتاج، والإيصال بيتطبع أو يتبعت واتساب.'],
+  'wh.lead.ws': ['Our blanks sent to printers & workshops stay ours and are shown at their place until they come back. What is spoiled or lost with them is charged to them, unless Management decides otherwise. The hand-over is made from the job’s “send to workshop” panel; the slip is printed or sent on WhatsApp.', 'خاماتنا السادة اللي بتروح للمطابع والورش بتفضل بتاعتنا ومتسجلة عندهم لحد ما ترجع. اللي بيبوظ أو ينقص عندهم بيتحسب عليهم، إلا لو الإدارة قررت غير كده. التسليم من لوحة «ابعت للورشة» في الإنتاج، والإيصال بيتطبع أو يتبعت واتساب.'],
   // ---------- What of ours is at each printer & workshop ----------
   'wh.ws.howTo': ['A hand-over is made from the job’s “send to workshop” panel in Production: its slip then shows here.', 'التسليم بيتعمل من لوحة «ابعت للورشة» في الإنتاج، وإيصاله بيظهر هنا.'],
   'wh.ws.handedOn': ['handed over {day}', 'اتسلموا يوم {day}'],
