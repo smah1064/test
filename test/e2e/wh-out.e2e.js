@@ -256,6 +256,7 @@ test('the storekeeper (the «المخزن» role) issues in his own name; Financ
     assert.match(await text(page, '#wh-root .wh-o-note'), /صرف\s*محمود حسن/);
     assert.match(await card(page, I.hoodie).textContent(), /الورشة توفّر الخامة\s*مفيش صرف/, 'the workshop\'s blank: from the server, so he sees it too');
     await card(page, I.keeper).locator('[data-wh-out-issue]').click();
+    await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي · غرفة الطباعة' }); // (chosen, never filled in for him: W-74)
     await page.click('#wh-root [data-wh-out-save]');
     await toast(page, /اتسجل الصرف: OUT-/);
     const n = (await asOwner('/api/admin/warehouse/out')).notes.find((x) => x.orderNo === I.keeper.no);
