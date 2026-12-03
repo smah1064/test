@@ -38,6 +38,9 @@ test('loads without a page: the helpers only (nothing registered, no part drawn)
   assert.strictEqual(window.AdminWarehouseDecide.draw, undefined, 'no page: no drawing');
   assert.strictEqual(C.keyOf('m', undefined), C.keyOf('m', ''));
   assert.strictEqual(C.keyOf('m', 'white|L'), D.keyOf('m', 'white|L'), 'the two files name a line the same way');
+  // (A key goes into an HTML attribute: a NUL there would come back as U+FFFD, and the line would not be found.)
+  assert.doesNotMatch(C.keyOf('m', 'white|L'), /[\u0000-\u001f]/);
+  assert.notStrictEqual(C.keyOf('a|b', ''), C.keyOf('a', 'b|'));
 });
 
 // Three counts open: chosen lines, the month's, the week's spot check (one line left), and one done.

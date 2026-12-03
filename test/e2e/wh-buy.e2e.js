@@ -101,7 +101,7 @@ const text = (page, sel = '#wh-root') => page.textContent(sel);
 const group = (page, name) => page.locator('#wh-root .buy-group').filter({ hasText: name });
 const row = (page, name) => page.locator('#wh-root .buy-group tbody tr').filter({ hasText: name });
 const qBox = (page, variantId) => page.locator(`#wh-root [data-buy-q="${M.tee.id}|${variantId}"]`);
-const teeRow = (page, variantId) => page.locator('#wh-root .buy-group tbody tr').filter({ has: qBox(page, variantId) });
+const teeRow = (page, variantId) => page.locator('#wh-root .buy-group tbody tr').filter({ has: page.locator(`[data-buy-q="${M.tee.id}|${variantId}"]`) });
 async function sideways(page, where) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(wide <= 1, `${where}: ${wide}px sideways`);

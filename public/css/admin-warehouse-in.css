@@ -20,6 +20,10 @@
 .whm table.vg td.inp input.in-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
 .whm .in-q.bad,.whm .win.in-in.bad,.whm .buy-q.bad{border-color:#e0786b!important;background:#fff7f6!important}
 .whm table.vg td.in-sum b{font-size:18px}
+.whm table.in-vg caption.in-cap{display:none}
+.whm .in-cols{margin-top:10px}
+.whm .in-cols .wchips{margin:0}
+.whm .in-col .sw{margin-inline-end:0}
 .whm .in-one{display:flex;align-items:center;gap:10px}
 .whm .in-one input.in-q{width:120px;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;font:inherit;font-weight:800;font-size:18px;text-align:center;background:#fff;color:var(--ink)}
 .whm .in-one input.in-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
@@ -62,8 +66,8 @@
 .whm .buy-tool .wchips{margin:0}
 .whm .buy-sp{flex:1}
 .whm .buy-group .whead h2{min-width:0}
-.whm .buy-qcell{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
-.whm .win.buy-q{width:76px;min-height:40px;justify-content:center;text-align:center;font:inherit;font-weight:800;font-size:15px;color:var(--ink);padding:0 6px}
+.whm .buy-qcell{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.whm .win.buy-q{width:100%;max-width:220px;min-width:64px;min-height:40px;justify-content:center;text-align:center;font:inherit;font-weight:800;font-size:15px;color:var(--ink);padding:0 6px}
 .whm .win.buy-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
 .whm .buy-group table.wt td small .tg,.whm .buy-group table.wt td>.tg{margin-bottom:2px}
 .whm .buy-rule{margin-top:4px}
@@ -73,6 +77,10 @@
   .whm .in-x{width:32px;height:32px}
   .whm table.vg td.inp input.in-q{min-height:38px;font-size:15px;border-radius:7px}
   .whm table.vg td.in-sum b{font-size:15px}
+  /* (Six sizes on a phone: the colour's name goes above its grid, so every box keeps its room.) */
+  .whm table.in-vg caption.in-cap{display:table-caption;caption-side:top;text-align:start;font-weight:700;font-size:13px;padding:4px 3px 0;white-space:nowrap}
+  .whm table.in-vg th.c{display:none}
+  .whm table.in-vg th{font-size:10.5px;white-space:nowrap;overflow:visible}
   .whm .in-foot .wacts{width:100%}
   .whm .in-foot .wacts .btn{flex:1}
   .whm .in-ret-body table.wt.stack td{align-items:center}
@@ -83,4 +91,6 @@
   .whm .buy-group .whead .wacts,.whm .buy-group .whead .wacts .btn{width:100%}
   .whm .buy-group table.wt.stack td{align-items:center}
   .whm .buy-group table.wt.stack td:empty{display:none}
+  .whm .buy-group table.wt.stack .buy-qcell{width:auto;justify-content:flex-end}
+  .whm .buy-group table.wt.stack .win.buy-q{width:110px}
 }

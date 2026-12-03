@@ -23,7 +23,8 @@ window.AdminWarehouseDecide = (() => {
   // ==================== Pure helpers (no page) ====================
   const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
   const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
-  const keyOf = (materialId, variantId) => `${materialId}\u0000${typeof variantId === 'string' ? variantId : ''}`;
+  /** A line's key, safe in an HTML attribute (a NUL would come back as U+FFFD). */
+  const keyOf = (materialId, variantId) => JSON.stringify([String(materialId == null ? '' : materialId), typeof variantId === 'string' ? variantId : '']);
   const sameLine = (a, b) => a.materialId === b.materialId && (a.variantId || '') === (b.variantId || '');
   /** A count's lines waiting for Management. */
   const waitingLines = (note) => ((note && note.lines) || []).filter((l) => l.status === 'waiting');
@@ -381,7 +382,9 @@ window.AdminWarehouseDecide = (() => {
     el.addEventListener('input', (e) => {
       const key = e.target.dataset && e.target.dataset.whdKey;
       if (!key) return;
-      const [what, id, k] = key.split('|');
+      // ("<what>|<note id>|<line key>": the line's key may hold a «|» of its own, as «white|M».)
+      const [what, id, ...rest] = key.split('|');
+      const k = rest.join('|');
       if (what === 'why') S.why[id] = e.target.value;
       if (what === 'house') {
         (S.house[id] ||= {})[k] = e.target.value;

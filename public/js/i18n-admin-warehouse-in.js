@@ -21,6 +21,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.in.blindB': ['Count what is in front of you', 'عِد اللي قدامك'],
   'wh.in.addFirst': ['Add what arrived: its name or code below, or scan its label.', 'ضيف اللي وصل: اسمه أو كوده تحت، أو امسح الملصق بتاعه.'],
   'wh.in.addFirstNoBill': ['Choose the supplier\'s bill first, then add what arrived.', 'اختار فاتورة المورد الأول، وبعدين ضيف اللي وصل.'],
+  'wh.in.colPick': ['Pick the colour that arrived', 'اختار اللون اللي وصل'],
+  'wh.in.colMore': ['Another colour arrived', 'وصل لون تاني'],
   'wh.in.find': ['Add another item: name or code', 'ضيف صنف تاني: اسم أو كود'],
   'wh.in.scanTitle': ['Scan what arrived', 'امسح اللي وصل'],
   'wh.in.photo': ['Photo of the supplier\'s delivery note or the goods (optional)', 'صورة إذن المورد أو الشحنة (اختياري)'],

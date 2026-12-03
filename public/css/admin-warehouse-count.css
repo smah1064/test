@@ -25,6 +25,8 @@
 .whm .wcnt-after .wsteps li span{min-width:0;overflow-wrap:anywhere}
 .whm .wh-dec-box>.whd{margin:0}
 .whm table.wt tr[data-wcnt-open]{cursor:pointer}
+.whm [data-wh-part="count"] .rule{flex-wrap:nowrap;align-items:flex-start}
+.whm .wcnt-wnote b .tg{margin-inline-start:6px}
 .whm table.wt tr.flag td{background:#fffbea}
 
 /* ---------- Starting one: the lines chosen ---------- */
@@ -69,6 +71,7 @@
 .whm .whd-card{margin-bottom:14px}
 .whm .whd-line+.whd-line{border-top:1px dashed var(--line);margin-top:14px;padding-top:14px}
 .whm .whd-what{margin:0 0 8px;font-size:15px;overflow-wrap:anywhere}
+.whm .whd-what bdi.l{white-space:nowrap}
 .whm .gap.three{grid-template-columns:repeat(3,minmax(0,1fr))}
 .whm .gap div span{display:block}
 .whm .whd-facts,.whm .whd-said{margin:8px 0 10px;line-height:1.7;overflow-wrap:anywhere}

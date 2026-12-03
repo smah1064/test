@@ -22,7 +22,8 @@
   'use strict';
 
   // ==================== Pure helpers (no page) ====================
-  const keyOf = (materialId, variantId) => `${materialId}\u0000${typeof variantId === 'string' ? variantId : ''}`;
+  /** A line's key, safe in an HTML attribute (a NUL would come back as U+FFFD). */
+  const keyOf = (materialId, variantId) => JSON.stringify([String(materialId == null ? '' : materialId), typeof variantId === 'string' ? variantId : '']);
   /** A line still to count (or to count again, as Management asked). */
   const isOpenLine = (l) => l && (l.status === 'open' || l.status === 'recount');
   const RANK = { spot: 0, month: 1, free: 2 };
@@ -163,7 +164,7 @@
       ${kit.numBox(esc(itemsSaid(kit, (spot.lines || []).length)), t('wh.countKind.spot'), esc(spotDone ? t('wh.cnt.spotDone') : (spot.lines || []).length ? t('wh.cnt.spotPicked', { day: kit.longDay(spot.from) }) : t('wh.cnt.spotNone')), spotDone ? 'good' : 'warn')}
       ${kit.numBox(esc(kit.day(month.due)), t(month.done ? 'wh.cnt.monthDone' : 'wh.cnt.nextFull'), esc(t('wh.cnt.beforeLock', { month: monthName(kit, month.month) })), month.done ? 'good' : '')}
       ${kit.numBox(kit.num(w.lines), t(w.lines > 1 ? 'wh.cnt.waitingDiffs' : 'wh.cnt.waitingDiff'), w.nos.length ? w.nos.map((no) => kit.noteNo(no)).join(' ') : esc(t('wh.cnt.noneWaiting')), w.lines ? 'bad' : '')}
-      ${kit.numBox(esc(first ? kit.day(first.date) : t('wh.cnt.firstNot')), t('wh.cnt.first'), esc(left ? t('wh.cnt.firstLeft', { n: kit.num(left) }) : t('wh.cnt.firstSub')), first && !left ? 'good' : first ? '' : 'warn')}
+      ${kit.numBox(esc(first ? kit.day(first.date) : t('wh.cnt.firstNot')), t('wh.cnt.first'), esc(left ? t('wh.cnt.firstLeft', { items: itemsSaid(kit, left) }) : t('wh.cnt.firstSub')), first && !left ? 'good' : first ? '' : 'warn')}
     </div>`;
   }
 
@@ -320,7 +321,7 @@
       </div>`;
     }
     return `<div class="wcard wcnt-opening">
-      <div class="whead"><h2>${esc(t('wh.countKind.opening'))}<small>${esc(t('wh.todo.opening', { n: kit.num(list.length) }))}</small></h2></div>
+      <div class="whead"><h2>${esc(t('wh.countKind.opening'))}<small>${esc(t('wh.cnt.firstLeft', { items: itemsSaid(kit, list.length) }))}</small></h2></div>
       ${kit.rule('🧮', esc(t('wh.cnt.op.rule')), 'warn')}
       <div class="wrows">${rows}</div>
       ${form}
@@ -354,7 +355,7 @@
       const tagged = n.status === 'waiting' ? kit.tag(t('wh.cnt.st.waiting'), 'amber') : n.status === 'rejected' ? kit.tag(t('wh.cnt.w.st.rejected'), 'red') : kit.tag(t('wh.cnt.w.st.done'), 'green');
       const addPh = can && n.status !== 'rejected' && (n.photos || []).length < 6 ? `<label class="btn btn-sm wcnt-addph">📷 + ${esc(t('wh.cnt.w.photo'))}<input type="file" accept="image/*" hidden data-wcnt-wphoto="${esc(n.id)}" data-wcnt-wno="${esc(n.no)}"></label>` : '';
       const pics = (n.photos || []).map((p) => `<span class="phot sm"><img alt="" data-whd-photo="${esc(n.id)}|${esc(p.n)}"></span>`).join('');
-      return `<div class="wrow wcnt-wnote">${kit.ico('🗑️', 'red')}<div><b>${kit.noteNo(n.no)} ${esc(n.reason || '')}</b><small>${esc(lines)}${esc(sep)}${esc(kit.who(n.by))} ${esc(kit.when(n.at))}</small>${pics ? `<span class="wcnt-pics">${pics}</span>` : ''}</div><div class="wacts">${tagged}${addPh}</div></div>`;
+      return `<div class="wrow wcnt-wnote">${kit.ico('🗑️', 'red')}<div><b>${kit.noteNo(n.no)} ${esc(n.reason || '')}</b> ${tagged}<small>${esc(lines)}${esc(sep)}${esc(kit.who(n.by))} ${esc(kit.when(n.at))}</small>${pics ? `<span class="wcnt-pics">${pics}</span>` : ''}</div>${addPh ? `<div class="wacts">${addPh}</div>` : ''}</div>`;
     }).join('');
     return `<div class="wcard wcnt-waste">
       <div class="whead"><h2>${esc(t('wh.note.waste'))}<small>${esc(t('wh.cnt.w.sub'))}</small></h2>${can && !f ? `<button type="button" class="btn btn-sm" data-wcnt-w-add>${esc(t('wh.cnt.w.add'))}</button>` : ''}</div>
@@ -373,8 +374,9 @@
     return `${numsHtml(kit, d)}
       <div class="g2">
         <div class="stack">${openingHtml(kit)}${shown ? countHtml(kit, d, shown) : startHtml(kit, d, Boolean(st.picking && cur))}</div>
-        <div class="stack">${shown ? afterHtml(kit, shown) : ''}${kit.can('approvals') ? '<div class="wh-dec-box" data-whd-here hidden></div>' : ''}${wasteHtml(kit, d)}${listHtml(kit, d, shown)}</div>
-      </div>`;
+        <div class="stack">${shown ? afterHtml(kit, shown) : ''}${kit.can('approvals') ? '<div class="wh-dec-box" data-whd-here hidden></div>' : ''}${wasteHtml(kit, d)}</div>
+      </div>
+      ${listHtml(kit, d, shown)}`;
   }
   function after(rootEl, kit) {
     const box = rootEl.querySelector('[data-whd-here]');

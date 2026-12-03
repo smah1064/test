@@ -24,7 +24,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.first': ['First full count', 'أول جرد كامل'],
   'wh.cnt.firstSub': ['The real starting numbers', 'أرقام البداية الحقيقية'],
   'wh.cnt.firstNot': ['Not yet', 'لسه'],
-  'wh.cnt.firstLeft': ['{n} items not counted yet', '{n} صنف لسه متجردش'],
+  'wh.cnt.firstLeft': ['{items} not counted yet', '{items} لسه متجردش'],
   // The count card.
   'wh.cnt.startedBy': ['{who} · started {when}', '{who} · بدأ {when}'],
   'wh.cnt.blindB': ['Count only what is on the shelf.', 'عِد اللي على الرف بس.'],

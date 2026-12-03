@@ -184,6 +184,7 @@ window.AdminWarehouseIn = (() => {
     st.order ||= [];
     st.photos ||= [];
     st.found ||= [];
+    st.shown ||= {};
     st.ret ||= { q: '', items: null, itemId: '', values: {}, to: {}, reason: '' };
     return st;
   };
@@ -352,13 +353,21 @@ window.AdminWarehouseIn = (() => {
       const l = (m.lines || []).find((x) => !x.gone && !x.unsplit) || { id: '' };
       return `<div class="in-item" data-in-item="${esc(mid)}">${head}<div class="in-one">${input(l, m.name)}<span class="muted">${esc(k.unit(m.unit))}</span></div></div>`;
     }
-    const grids = rows.map((r) => {
+    // (Many colours: only the ones that arrived get their grid (picked from the chips, scanned, or already typed).)
+    const many = rows.length > 2;
+    const shown = new Set(st.shown[mid] || []);
+    const typed = (r) => r.cells.some((l) => vals[l.id] != null && String(vals[l.id]).trim() !== '');
+    const visible = many ? rows.filter((r) => shown.has(r.colorId) || typed(r)) : rows;
+    const others = many ? rows.filter((r) => !visible.includes(r)) : [];
+    const chips = others.length ? `<div class="in-cols"><span class="f">${esc(t(visible.length ? 'wh.in.colMore' : 'wh.in.colPick'))}</span><div class="wchips">${others.map((r) => `<button type="button" class="wchip in-col" data-in-col="${esc(keyOf(mid, r.colorId))}">${r.hex ? `<span class="sw" style="background:${esc(r.hex)}"></span>` : ''}${esc(r.color ? k.tr(r.color) : '')}</button>`).join('')}</div></div>` : '';
+    const grids = visible.map((r) => {
       const sum = r.cells.reduce((s, l) => s + (qtyOf(vals[l.id]) || 0), 0);
       const cname = r.color ? k.tr(r.color) : '';
-      return `<div class="grid-wrap"><table class="vg in-vg"><tr><th class="c"></th>${r.cells.map((l) => `<th>${esc(l.size ? k.tr(l.size) : '')}</th>`).join('')}<th>${esc(t('wh.in.total'))}</th></tr>
-        <tr><th class="c">${r.hex ? `<span class="sw" style="background:${esc(r.hex)}"></span>` : ''}${esc(cname)}</th>${r.cells.map((l) => `<td class="inp">${input(l, `${m.name} ${cname} ${l.size ? k.tr(l.size) : ''}`.trim())}</td>`).join('')}<td class="in-sum"><b data-in-sum="${esc(keyOf(mid, r.colorId))}">${k.num(sum)}</b></td></tr></table></div>`;
+      const sw = r.hex ? `<span class="sw" style="background:${esc(r.hex)}"></span>` : '';
+      return `<div class="grid-wrap"><table class="vg in-vg"><caption class="in-cap">${sw}${esc(cname)}</caption><tr><th class="c"></th>${r.cells.map((l) => `<th>${esc(l.size ? k.tr(l.size) : '')}</th>`).join('')}<th>${esc(t('wh.in.total'))}</th></tr>
+        <tr><th class="c">${sw}${esc(cname)}</th>${r.cells.map((l) => `<td class="inp">${input(l, `${m.name} ${cname} ${l.size ? k.tr(l.size) : ''}`.trim())}</td>`).join('')}<td class="in-sum"><b data-in-sum="${esc(keyOf(mid, r.colorId))}">${k.num(sum)}</b></td></tr></table></div>`;
     }).join('');
-    return `<div class="in-item" data-in-item="${esc(mid)}">${head}${grids}</div>`;
+    return `<div class="in-item" data-in-item="${esc(mid)}">${head}${grids}${chips}</div>`;
   }
   function foundHtml(k, st) {
     const open = opened(k);
@@ -372,13 +381,13 @@ window.AdminWarehouseIn = (() => {
   }
 
   // ---------- «بعد ما يتسجل» and the cards beside ----------
+  const step1 = (k, total) => (total > 0 && k.seesQty() ? k.t('wh.in.step1', { n: k.num(total) }) : k.t('wh.in.step1Any'));
   function steps(k, st, d) {
     const { t, esc } = k;
     const { total } = formLines(st.values, st.order);
     const bill = (d.toReceive || []).find((b) => b.id === st.billId);
-    const n = total > 0 && k.seesQty() ? k.num(total) : '';
     return `<div class="wcard"><h2>${esc(t('wh.in.once'))}</h2><ol class="wsteps">
-      <li><i class="ok">${k.num(1)}</i><span>${esc(n ? t('wh.in.step1', { n }) : t('wh.in.step1Any'))}</span></li>
+      <li><i class="ok">${k.num(1)}</i><span data-in-step1>${esc(step1(k, total))}</span></li>
       <li><i class="ok">${k.num(2)}</i><span>${esc(bill ? t('wh.in.step2', { bill: bill.no || t('wh.in.billNoNumber') }) : t('wh.in.step2Any'))}</span></li>
       <li><i class="ok">${k.num(3)}</i><span>${esc(t('wh.in.step3'))}</span></li></ol>
       ${st.lastNote && k.has('wh.labels') ? `<div class="in-labels"><p class="muted small in-p">${esc(t('wh.in.labelsStep', { no: st.lastNote.no }))}</p>${labelsBtn(k, st.lastNote)}</div>` : ''}</div>`;
@@ -544,7 +553,7 @@ window.AdminWarehouseIn = (() => {
       ${lines.length ? k.table(cols, rows) : k.rule('ⓘ', esc(t('wh.in.retNothing')))}
       ${earlier ? `<p class="muted small in-p">${esc(t('wh.in.retEarlier'))}<br>${earlier}</p>` : ''}
       ${lines.length ? `<label class="f" for="in-ret-why">${esc(t('wh.in.retWhy'))}</label><input id="in-ret-why" class="win in-in" data-in-ret-why maxlength="200" dir="auto" value="${esc(r.reason || '')}" placeholder="${esc(t('wh.in.retWhyPh'))}">` : ''}
-      <div class="in-foot"><span class="muted" data-in-ret-total>${qty ? `<b>${esc(t('wh.in.pieces', { n: k.num(total) }))}</b>` : ''}</span><div class="wacts"><button type="button" class="btn btn-primary" data-in-ret-save${!it.shipped || !lines.length ? ' disabled' : ''}>${esc(t('wh.in.retSave'))}</button></div></div>
+      ${!lines.length ? '' : `<div class="in-foot"><span class="muted" data-in-ret-total>${qty ? `<b>${esc(t('wh.in.pieces', { n: k.num(total) }))}</b>` : ''}</span><div class="wacts"><button type="button" class="btn btn-primary" data-in-ret-save${!it.shipped || !lines.length ? ' disabled' : ''}>${esc(t('wh.in.retSave'))}</button></div></div>`}
     </div>`;
   }
   /** The order's items: from the warehouse's own notes (issues name the item and its order), and for whoever sees orders, the order itself. */
@@ -577,7 +586,9 @@ window.AdminWarehouseIn = (() => {
   function after(root, k) {
     const st = S(k);
     if (st.focus) {
-      const [mid, vid] = st.focus.split('|');
+      const cut = st.focus.indexOf('|');
+      const mid = st.focus.slice(0, cut);
+      const vid = st.focus.slice(cut + 1);
       const el = [...root.querySelectorAll('[data-in-q]')].find((x) => x.dataset.inQ === mid && x.dataset.v === (vid || ''));
       st.focus = null;
       if (el) { el.focus(); el.select(); el.scrollIntoView({ block: 'center' }); }
@@ -585,6 +596,10 @@ window.AdminWarehouseIn = (() => {
     if (st.focusFind) { st.focusFind = false; const f = root.querySelector('[data-in-find]'); if (f) f.focus(); }
   }
   /** Adds a stock item to the form (a line picked: its box gets the focus). */
+  function showColour(st, mid, colorId) {
+    const list = (st.shown[mid] ||= []);
+    if (!list.includes(colorId)) list.push(colorId);
+  }
   function addItem(k, materialId, variantId = '') {
     const st = S(k);
     const m = k.itemOf(materialId);
@@ -592,7 +607,9 @@ window.AdminWarehouseIn = (() => {
     if (!opened(k).has(materialId)) return void k.toast(k.t('wh.in.notOpened', { name: m.name }), 'error');
     if (!st.order.includes(materialId)) st.order.push(materialId);
     const lines = (m.lines || []).filter((l) => !l.gone && !l.unsplit);
-    st.focus = keyOf(materialId, lines.some((l) => l.id === variantId) ? variantId : (lines[0] || {}).id || '');
+    const picked = lines.find((l) => l.id === variantId);
+    if (picked && picked.colorId) showColour(st, materialId, picked.colorId);
+    st.focus = picked ? keyOf(materialId, picked.id) : (colourRows(lines) || []).length > 2 ? null : keyOf(materialId, (lines[0] || {}).id || '');
     st.found = [];
     st.findQ = '';
     k.render();
@@ -608,6 +625,8 @@ window.AdminWarehouseIn = (() => {
     const { lines, total } = formLines(st.values, st.order);
     const el = root.querySelector('[data-in-total]');
     if (el) el.innerHTML = totalSaid(k, lines.length, total);
+    const s1 = root.querySelector('[data-in-step1]');
+    if (s1) s1.textContent = step1(k, total);
   }
   async function look(k, q) {
     const st = S(k);
@@ -642,7 +661,7 @@ window.AdminWarehouseIn = (() => {
       try { await k.api(`/api/admin/warehouse/notes/${encodeURIComponent(note.id)}/photos`, { method: 'POST', headers: { 'Content-Type': p.file.type || 'image/jpeg' }, body: p.file }); } catch (e) { failed = e; break; }
     }
     for (const p of st.photos) { try { URL.revokeObjectURL(p.url); } catch (e) { /* gone */ } }
-    Object.assign(st, { values: {}, order: [], photos: [], bad: [], found: [], findQ: '', lastNote: note, saving: false, partyId: '', billId: '' });
+    Object.assign(st, { values: {}, order: [], shown: {}, photos: [], bad: [], found: [], findQ: '', lastNote: note, saving: false, partyId: '', billId: '' });
     clearDraft();
     k.toast(k.t('wh.in.saved', { no: note.no }));
     if (failed) k.toast(k.t('wh.in.photosFailed', { why: failed.message }), 'error');
@@ -743,10 +762,19 @@ window.AdminWarehouseIn = (() => {
       if (m) addItem(k, m.materialId, m.variantId);
       return true;
     }
+    if ((b = el('[data-in-col]'))) {
+      const [mid, colorId] = b.dataset.inCol.split('|');
+      showColour(st, mid, colorId);
+      const first = ((k.itemOf(mid) || {}).lines || []).find((l) => !l.gone && !l.unsplit && (l.colorId || '') === colorId);
+      if (first) st.focus = keyOf(mid, first.id);
+      k.render();
+      return true;
+    }
     if ((b = el('[data-in-remove]'))) {
       const mid = b.dataset.inRemove;
       st.order = st.order.filter((x) => x !== mid);
       delete st.values[mid];
+      delete st.shown[mid];
       k.render();
       return true;
     }
