@@ -114,8 +114,8 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 |---|---|---|
 | `GET /api/admin/warehouse` | `wh` | The home: `me` (the person's warehouse permissions), `todo` (stage 2: bills to receive, notes waiting for a bill, items to issue, items used without a note, items waiting for stock, lines to buy), kinds, modes, units, places, every stock item with its lines (with what is reserved), the low lines, the first count's state (`opening`), products (to link), parties (with a supplier's or workshop's WhatsApp number, else its phone: W-70). |
 | `GET /api/admin/warehouse/items/:id` | `wh` | One item: its row, its product's grid, its moves, lots (a lot's bill: with the prices tick only), counts and notes. |
-| `POST /api/admin/warehouse/items` | `wh.items` | A new stock item (the material's fields + kind, product, design, mode, variants, and optionally its own `code` and `location`, W-68; 400 `whItemCode`, `whItemCodeUsed`). Without `wh.prices` its suppliers' prices are not taken (Finance adds them); without `wh.mode` its mode must be «بنخزّنه». Changed (`PUT …/items/:id`) without `wh.qty`: the warning levels are kept as they are (never shown, so never sent). |
-| `PUT /api/admin/warehouse/items/:id` | `wh.items` | Changes an item; what isn't sent stays. Without `wh.prices` the prices stay as they are; without `wh.mode` the modes must not change (403 `whNoMode`); relinking to another product while it holds stock per size × colour: 409 `whHasStock`. |
+| `POST /api/admin/warehouse/items` | `wh.items` | A new stock item (the material's fields + kind, product, design, mode, variants, and optionally its own `code` and `location`, W-68; 400 `whItemCode`, `whItemCodeUsed`). Without `wh.prices` its suppliers' prices are not taken (Finance adds them); without `wh.mode` its mode must be «بنخزّنه». Changed (`PUT …/items/:id`) without `wh.qty`: the warning levels are kept as they are (never shown, so never sent). #230 (W-81): a second blank (not archived) for the same product: 409 `whBlankLinked` (`{ product, name }`, the answer carries the other `itemId`). #214: a blank linked to a product whose recipe has no blank: the recipe takes it, 1 per piece (said in the activity). The row carries `recipeUse: { state: this\|other\|add, from }`. |
+| `PUT /api/admin/warehouse/items/:id` | `wh.items` | Changes an item; what isn't sent stays. Without `wh.prices` the prices stay as they are; without `wh.mode` the modes must not change (403 `whNoMode`); relinking to another product while it holds stock per size × colour: 409 `whHasStock`. #230 and #214 as on a new item (W-81); a blank already linked to the product saves as it is. |
 | `PUT /api/admin/warehouse/items/:id/modes` | `wh.mode` | The supply mode alone: `{ mode?, variants?: [{ id, mode }] }` (each size × colour with its own mode; one left out follows the item's). |
 | `GET /api/admin/warehouse/ticks` | Management | The ticks (on / where they start), the storekeepers, the Operations people for the cover. |
 | `PUT /api/admin/warehouse/ticks` | Management | `{ on: [tick ids] }`. Takes effect on the storekeeper's next request (no new sign-in). The activity line names what was ticked and unticked. |
@@ -144,17 +144,18 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `GET /api/admin/warehouse/counts` | `wh` | Stage 4: the month's count (`month`, `due`, `noteId`, `status`, `done`), the week's spot check (`week`, `from`, its 5 lines, `noteId` once started), the counts open or waiting, the last 30 done, and every line a count may cover (for a count of chosen lines), each named with its code. |
 | `GET /api/admin/warehouse/counts/:id` | `wh` | Stage 4: one count. |
 | `POST /api/admin/warehouse/counts` | `wh.count` | Stage 4: `{ kind: 'month'\|'spot'\|'free', lines? (free): [{ materialId, variantId }] }` → 201 `{ note }` (CNT-…; the month's or the week's open count comes back as it is). 400 `whCountKind`, `whCountEmpty`, `whCountLine`. |
-| `POST /api/admin/warehouse/counts/:id/lines` | `wh.count` | Stage 4: `{ lines: [{ materialId, variantId, counted }] }` → `{ note }`. A difference is put in at once, or waits for Management when the person's «فرق الجرد محتاج موافقة» is ticked (W-49). 404 `whCountGone`; 400 `whCountEmpty`, `whCountLine`, `badQty`; 409 `whCountClosed`, `whCountSaved`. The month lock applies. |
+| `POST /api/admin/warehouse/counts/:id/lines` | `wh.count` | Stage 4: `{ lines: [{ materialId, variantId, counted }] }` → `{ note }`. A difference is put in at once, or waits for Management when the person's «فرق الجرد محتاج موافقة» is ticked (W-49). 404 `whCountGone`; 400 `whCountEmpty`, `whCountLine`, `badQty`; 409 `whCountClosed`, `whCountSaved`. The month lock applies. #222 (W-81): the line expects the shelf less the waste waiting on it (`wasteHeld`, `wasteNos`). #216: pieces whole (`whWhole`). A cancelled count: 409 `whCountCancelled`. |
 | `POST /api/admin/warehouse/counts/:id/decide` | `approvals` (Management) | Stage 4: `{ all: 'approve'\|'again'\|'reject' }` or `{ lines: [{ materialId, variantId, decision }] }` → `{ note }`. 409 `whCountDecided`; 400 `whCountDecision`. |
+| `POST /api/admin/warehouse/counts/:id/cancel` | `wh.count` | #226 (W-81): cancels a count while nothing of it waits for Management (409 `whCountWaits`): the lines still to count become `cancelled` and free; the lines saved stay. A month or week count cancelled can be started again. |
 | `GET /api/admin/warehouse/waste` | `wh` | Stage 4: the waste waiting and the last 100 waste notes. |
-| `POST /api/admin/warehouse/waste` | `wh.waste` | Stage 4: `{ lines: [{ materialId, variantId, qty }], reason, note? }` → 201 `{ note }` (WST-…), done or waiting (the person's «الهالك محتاج موافقة»); its photos next (the photos route). 400 `whWasteReason`, `whWasteEmpty`, `whNotOpened`, `whHouseBrings`, `whVariant`, `badQty`. The month lock applies. |
-| `POST /api/admin/warehouse/waste/:id/decide` | `approvals` (Management) | Stage 4: `{ approve: true\|false, why? }` → `{ note }`. 404 `whWasteGone`; 409 `whWasteDecided`; 400 `badRequest`. |
+| `POST /api/admin/warehouse/waste` | `wh.waste` | Stage 4: `{ lines: [{ materialId, variantId, qty }], reason, note? }` → 201 `{ note }` (WST-…), done or waiting (the person's «الهالك محتاج موافقة»); its photos next (the photos route). 400 `whWasteReason`, `whWasteEmpty`, `whNotOpened`, `whHouseBrings`, `whVariant`, `badQty`. The month lock applies. #222 (W-81): waste that will wait holds its pieces; more than the shelf holds: 409 `whWasteNotOnShelf`; pieces another waste holds: 409 `whWasteHeld` (as for an issue, a bulk issue and a hand-over). |
+| `POST /api/admin/warehouse/waste/:id/decide` | `approvals` (Management) | Stage 4: `{ approve: true\|false, why? }` → `{ note }`. 404 `whWasteGone`; 409 `whWasteDecided`; 400 `badRequest`. #222 (W-81): approving checks the shelf still has the pieces (409 `whWasteShort`); the reason of a rejection is shown to the storekeeper (#225). |
 | `GET /api/admin/warehouse/returns?itemId=` | `wh` | Stage 4: what an order's item used and can still come back (named, with its unit cost), whether the order shipped (or was cancelled), its earlier returns. |
 | `POST /api/admin/warehouse/returns` | `wh.returns` | Stage 4: `{ itemId, lines: [{ materialId, variantId, qty, to: 'stock'\|'waste'\|'sample' }], reason? }` → 201 `{ note }` (RT-…). 409 `whReturnNotShipped`; 400 `whReturnEmpty`, `whReturnNothing`, `whReturnLine`, `whReturnTo`, `whReturnTooMany` (`{ name, left }`), `badQty`. The month lock applies. |
 | `GET /api/admin/warehouse/ready` | `wh` | Stage 4: the paid items to be made whose ready-made piece is on our shelf, each with its lines. |
 | `POST /api/admin/warehouse/ready` | `wh.issue` | Stage 4: `{ itemId }` → 201 `{ note }` (OUT-…, `ready: true`). 409 `whNoReady`, `whIssued`, `whOrderCancelled`, `whNotPaid`; 404 `whItemGone`. |
 | `GET /api/admin/warehouse/labels` | `wh.labels` | Stage 5: `?materialId=…` (one or more) `&variantId=…` (only those lines) `&copies=` (1–50), or `?noteId=` (a receipt note: one per piece; another note: `copies` each), `&lang=en` → `{ labels: [{ materialId, variantId, name, line, code, unit, kind, qr }] }` (500 at most). 400 `whLabelsEmpty`; 404 `materialGone`, `whNoteGone`. |
-| `GET /api/admin/warehouse/scan?q=` | `wh` | Stage 5: a label's QR, a product code, or a name or code in part → `{ matches: [{ materialId, variantId, name, line, code, how: 'qr'\|'code'\|'name' }] }` (20 at most). |
+| `GET /api/admin/warehouse/scan?q=` | `wh` | Stage 5: a label's QR, a product code, or a name or code in part → `{ matches: [{ materialId, variantId, name, line, code, how: 'qr'\|'code'\|'name' }] }` (20 at most). #231 (W-81): every word typed must match (name, code, colour, size, a ready-made piece's `design`, a code's start); `{ matches (20 at most), total, more }`. |
 | `GET /api/admin/warehouse/reports/value` | `wh.prices` | Stage 6: every stock item and line, `main` / `houses` / `way` / `all` each `{ qty, value }`; `byKind` and `total` per place kind `{ value, units: [{ unit, qty }] }`, the quantities per unit, pieces first (#218, W-81; `total.all.value` = account 1300). |
 | `GET /api/admin/warehouse/reports/moves?materialId=&from=&to=` | `wh` | Stage 6: `{ heldBefore, totalIn, totalOut, heldAfter, moves: [{ type: 'in'\|'out'\|'moved', kind, date, qty (signed), pieces, held, noteNo, orderNo, by, placeId, variantId, from?, to?, void?, undone?, cost? / unitCost? }] }`. 400 `badDate`; 404 `materialGone`. |
 | `GET /api/admin/warehouse/reports/workshops?from=&to=` | `wh` | Stage 6: `{ houses: [{ partyId, partyName, handovers, handed, good, unused, spoiled, missing, stillOut, charged, wasted, chargedCost, wastedCost, gapWaiting, gapWaitingCost, lossRate }] }`. |
@@ -307,7 +308,14 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   item's page) drop it, the difference, the value and the tries for everyone but Management (`approvals`).
 - **Waste** (W-50): lines from our shelf, a reason, photos; taken at once (Dr 5400 / Cr 1300, first in first out; owed
   when the shelf has none), or, with the person's «الهالك محتاج موافقة», waiting with its value (the pieces stay) until
-  Management approves or rejects.
+  Management approves or rejects. #222 (W-81): waiting waste holds its pieces (`whHouse.wasteHeld`, `heldCheck`): a
+  line's «متاح» leaves them out, and a new waste, an issue, a bulk issue or a hand-over may not use them; a count
+  expects the shelf less them; approving checks the shelf still has them, a rejection frees them. No photo once
+  decided (#227).
+- **Cancelling a count** (#226, W-81): while nothing of it waits for Management; lines still to count become
+  `cancelled` and free; lines saved stay.
+- **Whole pieces** (#216, W-81; `whHouse.qtyFor`, `wholeOnly`): an item counted in pieces (or with no unit) takes whole
+  numbers in every warehouse quantity; other units keep decimals.
 - **Customer returns** (W-51): what an order's item used (its `use` moves) less what came back already, once the order
   shipped or was cancelled. Back to stock: a lot at the piece's average cost (`custReturn`), Dr 1300 / Cr the account its
   use went to; waste or a sample: recorded only. The item set back afterwards: its returned pieces stay used
@@ -462,6 +470,15 @@ The role and its card (stage 1); the ticks' section under the role cards (pictur
   (`public/js/admin.js` `goTo` with `tab: 'warehouse'`). The accounting chat's screen; the line is only for `payables`.
 - W-79 changes where the warehouse's first count posts in `src/ledger.js` (3300 instead of 5400, only for lots and
   moves marked `opening`); Finance's older count and every later count are as before.
+- W-81 (#230): `src/app.js` `saveMaterial` (the older «الخامات والمخزون») refuses a blank brought back from the
+  archive while another blank is linked to its product. #214: saving a blank linked to a product whose recipe has no
+  blank writes the recipe (`db.recipes`, the older screen's), 1 per piece; a recipe with another blank is left alone.
+  Still open (#214): moving a blank to another product, or archiving it, leaves the old product's recipe pointing at
+  it (the item's page says so); there is no link straight to one product's recipe on the older screen (it would need
+  `public/js/admin.js` `goTo`).
+- W-81 (#222): an item marked done with nothing issued still takes from the shelf in `src/app.js` (`stock.useForItem`)
+  and may use pieces that waiting waste holds; approving that waste then says the shelf is short (`whWasteShort`).
+  A full fix needs the item-done step to call `whHouse.heldCheck` (main chat's file).
 - W-80 lets the dashboard alone use the camera (`Permissions-Policy: camera=(self)`, `src/security.js` and
   `src/app.js` `sendPage`); until then every phone refused it there. Another screen of the dashboard that wants the
   camera later has it too; the shop's pages keep it off. The scan's browser test runs full Chromium

@@ -763,10 +763,61 @@ refinements and the rules the plan left to the build, each with its reason. None
 - **#223, "1 pieces":** a count of pieces takes the forms the count of lines does: "1 piece", «قطعة واحدة»,
   «قطعتين», «٣ قطع», «١١ قطعة» (the receive form, the customer return, the to-buy list sent on WhatsApp); the
   workshops' hand-overs in the reports too.
+- **#230, one blank per product (Management's decision, 3 Dec 2026: "A, one blank per product"):** a blank linked
+  to a product that already has a blank (not archived) is refused (409 `whBlankLinked`, naming the first; the answer
+  carries its `itemId`), on create, edit and the supply-mode save, through the screen and the API, and on the older
+  materials screen bringing one back from the archive (`src/app.js` `saveMaterial`, wiring). An archived blank
+  doesn't block; ready-made pieces may share a product (W-55), and their labels and scan results now name their
+  design. The items form says it as soon as the product is chosen, with a button to the other item. **Choice:** two
+  blanks linked before the rule are not locked: each is marked «مربوط مرتين» with a button to the other, and the
+  home's to-do counts them («منتج واحد مربوط بأكتر من خامة سادة… سيب واحدة وأرشف التانية»).
+- **#214, a linked blank held nothing for its orders:** orders hold and take only what the product's recipe names
+  (the older screen's recipes), and linking a blank never wrote it there. **Choice (both of the issue's options):**
+  saving a blank linked to a product whose recipe has no blank adds it, 1 per piece (the activity line says so:
+  «، واتضاف لوصفة «مج»: ١ لكل قطعة»); a recipe that already takes another blank is never changed (never two blanks a
+  piece), and the item's page and the list say «طلبات «…» بتحجز من «…» (وصفة المنتج)، مش من الصنف ده» with
+  «افتح الوصفات». Blanks linked before the fix that the recipe doesn't take yet say so, with «عدّل»: saved again,
+  the recipe takes them. (`src/warehouse.js` `recipeState`.)
+- **#231, the pick box stopped at 20:** the search now takes every word typed: the name or code (in part), the line's
+  colour (Arabic or English), its size (exact: "xl" is not 2XL), a ready-made piece's design, or the start of a
+  product code («1001-05»). The cap of 20 stays; a list cut says «ظاهر ٢٠ من ٤٢: اكتب اللون أو المقاس أو الكود».
+  `GET /scan` gives `{ matches, total, more }`.
+- **#215, several sizes × colours on «صرف»:** the card showed the first line only. Its title says how many
+  («تيشيرت كلاسيك، ٥ مقاسات وألوان × ١٥»), the shelf and «اصرف N» count every line, «مستني الخامة» names the short
+  lines («أبيض S ناقص ٢، …»), and one tap lists each line with its code and pieces; the production card's warehouse
+  line too.
+- **#222, waste waiting for Management holds its pieces:** two reports of 19 from 27 mugs were both approved (shelf
+  −11). Now waste that waits holds its pieces: the line's «متاح» leaves them out; a new waste, an issue, a bulk issue
+  or a hand-over that would use them is refused (`whWasteHeld`, naming the line, what is free and held, and the WST
+  numbers); a count expects the shelf less the held pieces, and the line to count says «ماتعدّش الهالك المستني موافقة:
+  WST-…» (counting them would make a false surplus); Management's card says «على الرف ٣٥، منهم ٥ هالك مستني موافقة».
+  Approving checks the shelf still has them (`whWasteShort`; the shelf never goes below zero); a rejection frees them.
+  **Choices:** waste that will wait may not be more than the shelf holds (`whWasteNotOnShelf`; waste taken at once
+  behaves as before); approving checks the whole shelf, so two waiting reports never block each other.
+- **#226, a count can be cancelled:** «إلغاء الجرد» (with a confirm), while nothing of the count waits for Management
+  (`whCountWaits` otherwise). Lines still to count are freed; lines saved stay as they were; a cancelled month or
+  week count can be started again. `POST /api/admin/warehouse/counts/:id/cancel` (`wh.count`); the activity says who.
+- **#227, a photo on a decided waste:** refused once Management approved or rejected it (409 `whPhotoDecided`), as
+  on a workshop gap Management decided; waste taken at once still gets its photo.
+- **#225, why Management rejected a waste:** the waste list shows «سبب الإدارة: …» under «اترفض», and the activity
+  line has the reason.
+- **#216, pieces take whole numbers:** an item counted in pieces (or with no unit) takes whole numbers in every
+  warehouse quantity (receipts, issues, hand-overs and what comes back, the gap's split, counts, the first count,
+  waste, customer returns; `whWhole` names the item); metres, litres, rolls keep decimals. Every screen gives pieces
+  the number keypad.
+- **#220, refusals name the size × colour:** «الرف عندنا عليه ١٧ بس من «تيشيرت… · أبيض L»», and the workshop by name
+  («مطبعة النور معاها …»).
+- **#221, workshops on a phone:** a slip's number and its tags wrap together, the number never broken («WR-» /
+  «0001»); nothing sideways at 360 and 390 px.
 - **Tests:** `test/e2e/wh-fix-phone-tabs.e2e.js` (#229), `test/e2e/wh-decide.e2e.js` (#224),
   `test/e2e/wh-fix-enterbill.e2e.js` (#219), `test/e2e/wh-fix-rep.e2e.js` (#211, #212, #218),
   `test/wh-fix-213.test.js`, `test/e2e/wh-fix-buy.e2e.js` (#217, #223), `test/wh-fix-218.test.js`,
-  `test/e2e/wh-fix-in-units.e2e.js` (#218 on «الاستلام»), `test/wh-fix-223.test.js`.
+  `test/e2e/wh-fix-in-units.e2e.js` (#218 and #216 on «الاستلام»), `test/wh-fix-223.test.js`, `test/wh-fix-230.test.js`,
+  `test/wh-fix-214.test.js`, `test/e2e/wh-fix-items.e2e.js` (#230, #214), `test/wh-fix-231.test.js`,
+  `test/e2e/wh-fix-core-wiring.e2e.js` (#231, #230), `test/wh-fix-215.test.js`, `test/e2e/wh-fix-out-lines.e2e.js`,
+  `test/wh-fix-222.test.js`, `test/wh-fix-226.test.js`, `test/wh-control-routes.test.js` (#222, #225, #226, #227,
+  #216), `test/e2e/wh-fix-count.e2e.js` (#222, #225, #226, #227, #216), `test/wh-fix-216.test.js`,
+  `test/wh-fix-220.test.js`, `test/e2e/wh-fix-ws.e2e.js` (#221).
 
 ## Questions asked along the way (each says when it was answered)
 
