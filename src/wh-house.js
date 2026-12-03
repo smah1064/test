@@ -35,6 +35,77 @@ const BACK_KINDS = ['good', 'spoiled', 'missing', 'unused'];
 const keyOf = (materialId, variantId) => `${materialId}\u0000${typeof variantId === 'string' ? variantId : ''}`;
 /** The size × colour to take from: the line's for an item kept that way, any (all it holds) for another. */
 const slotVariant = (m, variantId) => (stock.byVariant(m) ? variantId : undefined);
+const name2 = (v) => (v && typeof v === 'object' ? { en: String(v.en || v.ar || ''), ar: String(v.ar || v.en || '') } : { en: String(v || ''), ar: String(v || '') });
+/**
+ * A line in words for a message, both languages: «Tee blank · White M» / «تيشيرت سادة · أبيض M» (#220: «only 17 of the
+ * T-shirt» didn't say which size and colour); the item alone for an item with one line, or with no catalogue to read.
+ */
+function lineLabel(db, m, variantId, productOf) {
+  const base = name2(m && m.name);
+  if (!m || !variantId || typeof productOf !== 'function' || !m.productId) return base;
+  const g = wh.gridOf(db, productOf(m.productId)).find((x) => x.id === variantId);
+  const part = (l) => (g ? [g.color && g.color[l], g.size && g.size[l]].filter(Boolean).join(' ') : variantId);
+  return { en: `${base.en} · ${part('en')}`, ar: `${base.ar} · ${part('ar')}` };
+}
+
+// ---------- Waste waiting for Management holds its pieces (#222) ----------
+/**
+ * #222 (QA, Management's fix of 3 Dec 2026): what waste waiting for Management holds on our shelf, as an issue would:
+ * Map(line key → { materialId, variantId, qty, nos: ['WST-0004', …] }). Its pieces stay on the shelf until he decides,
+ * but they are no one else's: not available for orders («مستني الخامة»), not for another waste, an issue, a hand-over
+ * or a bulk issue, and not expected by a count. (Two waiting reports of 19 from 27 mugs, both approved, left −11.)
+ */
+function wasteHeld(db) {
+  const out = new Map();
+  for (const n of db.stockNotes || []) {
+    if (n.type !== 'waste' || n.status !== 'waiting') continue;
+    for (const l of n.lines || []) {
+      const k = keyOf(l.materialId, l.variantId);
+      const cur = out.get(k) || { materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: 0, nos: [] };
+      cur.qty = round3(cur.qty + (Number(l.qty) || 0));
+      if (!cur.nos.includes(n.no)) cur.nos.push(n.no);
+      out.set(k, cur);
+    }
+  }
+  return out;
+}
+/** The same per stock item, as the item's lines take it: Map(materialId → { [variantId]: qty }). */
+function wasteByMaterial(held) {
+  const out = new Map();
+  for (const h of held.values()) {
+    if (!out.has(h.materialId)) out.set(h.materialId, {});
+    out.get(h.materialId)[h.variantId] = h.qty;
+  }
+  return out;
+}
+/** #222: a line on our shelf: { shelf, held (by waste waiting), nos, free (shelf − held) }. `held`: wasteHeld(db). */
+function shelfFree(db, m, variantId, held) {
+  const shelf = stock.stockOf(db, m.id, { variantId: slotVariant(m, variantId), placeId: MAIN }).qty;
+  const h = held.get(keyOf(m.id, variantId)) || { qty: 0, nos: [] };
+  return { shelf, held: h.qty, nos: h.nos, free: round3(shelf - h.qty) };
+}
+/** #222: asking for more than is free because waste waits on the line: the refusal, naming the line and the notes. */
+const heldError = (db, m, variantId, f, productOf) => ({ error: 'whWasteHeld', params: { name: lineLabel(db, m, variantId, productOf), free: Math.max(0, f.free), held: f.held, nos: f.nos.join(', ') } });
+/**
+ * #222: lines that would take pieces from our shelf ([{ materialId, variantId, qty }], the same line summed): the first
+ * that would use pieces held by waiting waste, as its refusal; else null. Nothing held on a line: as before (an issue or
+ * a bulk issue never waits for stock, W-21).
+ */
+function heldCheck(db, lines, productOf, held = wasteHeld(db)) {
+  if (!held.size) return null;
+  const want = new Map();
+  for (const l of lines) {
+    const k = keyOf(l.materialId, l.variantId);
+    want.set(k, { ...l, qty: round3(((want.get(k) || {}).qty || 0) + l.qty) });
+  }
+  for (const l of want.values()) {
+    const m = stock.materialOf(db, l.materialId);
+    if (!m) continue;
+    const f = shelfFree(db, m, l.variantId, held);
+    if (f.held > 1e-9 && l.qty > f.free + 1e-9) return heldError(db, m, l.variantId, f, productOf);
+  }
+  return null;
+}
 
 // ---------- Reading ----------
 const noteOf = (db, id, type) => (db.stockNotes || []).find((n) => n.id === id && n.type === type) || null;
@@ -135,10 +206,13 @@ function cleanHandover(db, body, { parties = [], productOf }) {
   if (b.due != null && b.due !== '' && !isDay(b.due)) return { error: 'badDate' };
   const r = cleanLines(db, b.lines, { productOf });
   if (r.error) return r;
-  // (Only what our shelf holds: the workshop signs for pieces given, W-43.)
+  // (Only what our shelf holds: the workshop signs for pieces given, W-43; and not the pieces waste waiting holds, #222.)
+  const held = wasteHeld(db);
   for (const l of r.lines) {
     const m = stock.materialOf(db, l.materialId);
     const have = round3(stock.lotsOf(db, m.id, { variantId: slotVariant(m, l.variantId), placeId: MAIN }).reduce((n, x) => n + x.left, 0));
+    const h = held.get(keyOf(m.id, l.variantId));
+    if (h && h.qty > 1e-9 && round3(have - h.qty) + 1e-9 < l.qty) return heldError(db, m, l.variantId, { free: round3(have - h.qty), held: h.qty, nos: h.nos }, productOf);
     if (have + 1e-9 < l.qty) return { error: 'whNotOnShelf', params: { name: m.name, have: Math.max(0, have) } };
   }
   return { party, lines: r.lines, due: b.due || null, note: text(b.note, 300) };
@@ -327,6 +401,7 @@ function handoverView(db, ho) {
 }
 
 module.exports = {
-  BACK_KINDS, keyOf, noteOf, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt,
+  BACK_KINDS, keyOf, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
+  noteOf, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt,
   cleanLines, cleanHandover, applyHandover, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
 };

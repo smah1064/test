@@ -33,6 +33,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.blindYou': ["The system's number isn't shown to you: only Management sees it.", 'الرقم اللي في السيستم مش هيظهر لك: الإدارة بس اللي بتشوفه.'],
   'wh.cnt.typeCount': ['type the count', 'اكتب العدد'],
   'wh.cnt.byUnit': ['by the {unit}', 'بال{unit}'],
+  // #222: pieces set aside for waste waiting for approval are not counted with the shelf.
+  'wh.cnt.wasteOut': ['Don\'t count the waste waiting for approval:', 'ماتعدّش الهالك المستني موافقة:'],
   'wh.cnt.ofN': ['{n} of {total}', '{n} من {total}'],
   'wh.cnt.save': ['Save the count', 'سجّل الجرد'],
   'wh.cnt.find': ['Find a line: a name or a code', 'دوّر على سطر: الاسم أو الكود'],
@@ -147,6 +149,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.res.waiting': ['a difference, waiting', 'فيه فرق مستني'],
   'wh.dec.res.opening': ['the first count', 'الجرد الأول'],
   'wh.dec.tries': ['counted {n} times before', 'اتعدّ قبل كده {n} مرة'],
+  // #222: the system's number leaves out the waste waiting for approval on the line.
+  'wh.dec.wasteHeld': ['on the shelf {shelf}, of them {n} waste waiting for approval ({nos})', 'على الرف {shelf}، منهم {n} هالك مستني موافقة ({nos})'],
   'wh.dec.approve': ['Approve the difference', 'اعتمد الفرق'],
   'wh.dec.again': ['Count it again', 'عِدّه تاني'],
   'wh.dec.reject': ['Reject', 'ارفض'],

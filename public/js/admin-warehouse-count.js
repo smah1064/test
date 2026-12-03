@@ -176,12 +176,14 @@
     const status = isOpenLine(l) ? (l.status === 'recount' ? kit.tag(t('wh.cnt.st.recount'), 'amber') : '') : kit.tag(t(`wh.cnt.st.${l.status}`), { ok: 'green', waiting: 'amber', applied: 'blue', rejected: '' }[l.status] || '');
     // (Where it sits, «رف A3», when the item says (W-68), then its code and how it is counted.)
     const sub = [m && m.location ? esc(t('wh.cnt.loc', { loc: m.location })) : '', l.code ? kit.code(l.code) : '', esc(t('wh.cnt.byUnit', { unit: unitWord(kit, l.unit || (m && m.unit)) }))].filter(Boolean).join(esc(sepOf(kit)));
+    // (#222: pieces set aside for waste waiting for approval leave the shelf once it is approved: not counted with it.)
+    const waste = isOpenLine(l) && Array.isArray(l.wasteNos) && l.wasteNos.length ? `<small class="wcnt-waste">${esc(t('wh.cnt.wasteOut'))} ${l.wasteNos.map((no) => kit.noteNo(no)).join(' ')}</small>` : '';
     let side;
     if (isOpenLine(l) && canCount && n.status === 'open') {
       side = `<input class="win big wcnt-in" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" data-wcnt-in="${esc(k)}" value="${esc(typed[k] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}" aria-label="${esc(name)}">`;
     } else side = `<span class="win big dim">${l.counted != null ? kit.num(l.counted) : isOpenLine(l) ? '' : '✓'}</span>`;
     const hay = `${name} ${kit.tr(l.name)} ${l.code || ''}`.toLowerCase();
-    return `<div class="wrow wcnt-row${isOpenLine(l) ? '' : ' saved'}" data-wcnt-row="${esc(k)}" data-wcnt-hay="${esc(hay)}">${iconOf(kit, l.materialId)}<div><b>${esc(name)}</b><small>${sub}${status ? ` ${status}` : ''}</small></div><div class="wcnt-q">${side}</div></div>`;
+    return `<div class="wrow wcnt-row${isOpenLine(l) ? '' : ' saved'}" data-wcnt-row="${esc(k)}" data-wcnt-hay="${esc(hay)}">${iconOf(kit, l.materialId)}<div><b>${esc(name)}</b><small>${sub}${status ? ` ${status}` : ''}</small>${waste}</div><div class="wcnt-q">${side}</div></div>`;
   }
   function countHtml(kit, d, n) {
     const st = ST(kit);

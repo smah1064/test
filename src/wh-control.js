@@ -201,8 +201,9 @@ function applyDiff(db, note, l, { date, at, by, newId }) {
 }
 /**
  * Counted lines saved: [{ materialId, variantId, counted }], each a line of the count still to count. The system's
- * number is read now (our shelf); a match is done; a difference is applied, or waits for Management (`needsOk`).
- * Returns { note, saved } or { error }.
+ * number is read now (our shelf, less what waste waiting for Management holds: #222, those pieces are set aside and
+ * leave once he approves; kept on the line as `wasteHeld` and `wasteNos` so his card says so); a match is done; a
+ * difference is applied, or waits for Management (`needsOk`). Returns { note, saved } or { error }.
  */
 function saveCount(db, note, { lines, needsOk = false, date, at, by = null, newId }) {
   if (note.status !== 'open') return { error: 'whCountClosed' };
@@ -218,10 +219,12 @@ function saveCount(db, note, { lines, needsOk = false, date, at, by = null, newI
     if (saved.some((y) => sameLine(y.l, l))) return { error: 'whCountLine' };
     saved.push({ l, counted });
   }
+  const held = whHouse.wasteHeld(db);
   for (const { l, counted } of saved) {
     const m = stock.materialOf(db, l.materialId);
-    const system = stock.stockOf(db, l.materialId, { variantId: slotVariant(m, l.variantId), placeId: MAIN }).qty;
-    Object.assign(l, { counted, system, diff: round3(counted - system), countedAt: at, ...(by ? { countedBy: by } : {}) });
+    const f = whHouse.shelfFree(db, m || { id: l.materialId }, l.variantId, held);
+    const system = f.free;
+    Object.assign(l, { counted, system, diff: round3(counted - system), countedAt: at, ...(by ? { countedBy: by } : {}), ...(f.held > 1e-9 ? { wasteHeld: f.held, wasteNos: f.nos } : {}) });
     if (Math.abs(l.diff) <= 1e-9) l.status = 'ok';
     else if (needsOk) Object.assign(l, { status: 'waiting', value: diffValue(db, l) });
     else {
@@ -265,30 +268,50 @@ function decideCount(db, note, body, { date, at, by = null, newId }) {
     } else if (d === 'reject') Object.assign(l, { status: 'rejected', decided });
     else {
       // (Counted again: this try kept, the line open again.)
-      l.tries = [...(l.tries || []), { counted: l.counted, system: l.system, diff: l.diff, countedAt: l.countedAt, countedBy: l.countedBy, decided }];
-      for (const k of ['counted', 'system', 'diff', 'value', 'countedAt', 'countedBy']) delete l[k];
+      l.tries = [...(l.tries || []), { counted: l.counted, system: l.system, diff: l.diff, countedAt: l.countedAt, countedBy: l.countedBy, ...(l.wasteHeld ? { wasteHeld: l.wasteHeld } : {}), decided }];
+      for (const k of ['counted', 'system', 'diff', 'value', 'countedAt', 'countedBy', 'wasteHeld', 'wasteNos']) delete l[k];
       l.status = 'recount';
     }
   }
   note.status = countStatus(note);
   return { note };
 }
-/** A count as the counter sees it: blind (no system number, no difference) for a line not counted yet. */
-function countView(note) {
-  return { ...note, lines: note.lines.map((l) => (l.status === 'open' || l.status === 'recount' ? { materialId: l.materialId, variantId: l.variantId, status: l.status, ...(l.tries ? { tries: l.tries.length } : {}) } : l)) };
+/**
+ * A count as the counter sees it: blind (no system number, no difference) for a line not counted yet. `held` (#222:
+ * wh-house wasteHeld): a line still to count says which waste waiting for Management holds pieces of it (`wasteNos`,
+ * no number), so the pieces set aside for it aren't counted with the shelf.
+ */
+function countView(note, held = null) {
+  const nos = (l) => { const h = held && held.get(whHouse.keyOf(l.materialId, l.variantId)); return h && h.qty > 1e-9 ? { wasteNos: h.nos } : {}; };
+  return { ...note, lines: note.lines.map((l) => (l.status === 'open' || l.status === 'recount' ? { materialId: l.materialId, variantId: l.variantId, status: l.status, ...(l.tries ? { tries: l.tries.length } : {}), ...nos(l) } : l)) };
 }
 /** Counts with lines waiting for Management. */
 const waitingCounts = (db) => (db.stockNotes || []).filter((n) => n.type === 'count' && !n.opening && n.lines.some((l) => l.status === 'waiting'));
 
 // ---------- Waste ----------
-/** Waste as sent: { lines: [{ materialId, variantId, qty }], reason, note? }. Returns { lines, reason, note } or { error }. */
-function cleanWaste(db, body, { productOf }) {
+/**
+ * Waste as sent: { lines: [{ materialId, variantId, qty }], reason, note? }. Returns { lines, reason, note } or { error }.
+ * #222: never the pieces waste already waiting for Management holds ('whWasteHeld': how many are free, which notes);
+ * and when it will wait for him (`needsOk`) only what our shelf holds ('whWasteNotOnShelf'): pieces that aren't there
+ * can't be set aside. Taken at once with nothing waiting on the line: as before (owed when the shelf has none).
+ */
+function cleanWaste(db, body, { productOf, needsOk = false }) {
   const b = body && typeof body === 'object' ? body : {};
   const reason = text(b.reason, 200);
   if (reason.length < 2) return { error: 'whWasteReason' };
   if (!Array.isArray(b.lines) || !b.lines.length) return { error: 'whWasteEmpty' };
   const r = whHouse.cleanLines(db, b.lines, { productOf });
   if (r.error) return r.error === 'whHandoverEmpty' ? { error: 'whWasteEmpty' } : r;
+  const held = whHouse.wasteHeld(db);
+  const h = whHouse.heldCheck(db, r.lines, productOf, held);
+  if (h) return h;
+  if (needsOk) {
+    for (const l of r.lines) {
+      const m = stock.materialOf(db, l.materialId);
+      const f = whHouse.shelfFree(db, m, l.variantId, held);
+      if (l.qty > f.free + 1e-9) return { error: 'whWasteNotOnShelf', params: { name: whHouse.lineLabel(db, m, l.variantId, productOf), have: Math.max(0, f.free) } };
+    }
+  }
   return { lines: r.lines, reason, note: text(b.note, 300) };
 }
 /** Each line used as waste from our shelf, first in first out (owed when there is none). */
@@ -311,10 +334,18 @@ function applyWaste(db, { lines, reason, note = '', needsOk = false, date, at, b
   } else takeWaste(db, n, { date, at, by, newId });
   return n;
 }
-/** Management's decision on waiting waste: approved (taken now), or rejected (nothing moves). */
-function decideWaste(db, note, { approve, why = '', date, at, by = null, newId }) {
+/**
+ * Management's decision on waiting waste: approved (taken now), or rejected (nothing moves, the pieces free again).
+ * #222: approved only while our shelf still holds its pieces ('whWasteShort', how many are left): never below zero.
+ */
+function decideWaste(db, note, { approve, why = '', date, at, by = null, newId, productOf = null }) {
   if (note.status !== 'waiting') return { error: 'whWasteDecided' };
   if (approve) {
+    for (const l of note.lines) {
+      const m = stock.materialOf(db, l.materialId);
+      const left = stock.stockOf(db, l.materialId, { variantId: m ? slotVariant(m, l.variantId) : l.variantId, placeId: MAIN }).qty;
+      if (left + 1e-9 < l.qty) return { error: 'whWasteShort', params: { name: whHouse.lineLabel(db, m, l.variantId, productOf), left: Math.max(0, left), qty: l.qty } };
+    }
     takeWaste(db, note, { date, at, by, newId });
     note.status = 'done';
   } else note.status = 'rejected';
@@ -412,10 +443,12 @@ function readyFor(db, item, readyFrom, args) {
   // (Not for an item with pieces handed over to a workshop for it, or made there: it is being made. Review, 2 Dec.)
   if (!readyFrom || stock.tookFor(db, item.id) || whHouse.heldFor(db, item.id).size) return null;
   const opened = wh.openedIds(db);
+  const held = whHouse.wasteHeld(db);
   for (const m of db.materials || []) {
     if (m.archived || wh.kindOf(db, m) !== 'ready' || m.productId !== item.productId || m.designId !== readyFrom || !opened.has(m.id)) continue;
     const lines = stock.itemLines(m, item, Math.max(1, Number(args && args.pieces) || 1)).map((l) => ({ variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty }));
-    if (lines.every((l) => stock.stockOf(db, m.id, { variantId: slotVariant(m, l.variantId), placeId: MAIN }).qty + 1e-9 >= l.qty)) return { materialId: m.id, lines };
+    // (#222: not a piece waste waiting for Management holds.)
+    if (lines.every((l) => whHouse.shelfFree(db, m, l.variantId, held).free + 1e-9 >= l.qty)) return { materialId: m.id, lines };
   }
   return null;
 }

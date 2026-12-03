@@ -176,3 +176,39 @@ test('waste with its photo waits for Management\'s yes; a customer return once t
   const said = JSON.stringify((await call('/api/admin/activity')).json);
   for (const no of ['CNT-', 'WST-0001', 'RT-0001']) assert.ok(said.includes(no), no);
 });
+
+// ---------- Fixes of 3 Dec 2026 (QA) ----------
+/** A stock item of its own for a fix's test, first counted: { id, line } (an item with no product: one line, ''). */
+async function ownItem(name, counted, unit = 'piece') {
+  const r = await call('/api/admin/warehouse/items', 'POST', { name, unit, kind: 'packaging', lowAt: null, suppliers: [] });
+  assert.strictEqual(r.status, 201, r.text);
+  const id = r.json.item.id;
+  const open = await call('/api/admin/warehouse/opening', 'POST', { lines: [{ materialId: id, variantId: '', counted }] });
+  assert.strictEqual(open.status, 200, open.text);
+  return { id, line: [{ materialId: id, variantId: '' }] };
+}
+const onShelf = (id) => stock.stockOf(db(), id, { placeId: 'main' }).qty;
+
+test('#222: waiting waste holds its pieces through the app: a second report and a bulk issue are refused saying what is free; not available', async () => {
+  const box = await ownItem('Gift box', 10);
+  const lines = (qty) => box.line.map((l) => ({ ...l, qty }));
+  let r = await call('/api/admin/warehouse/waste', 'POST', { lines: lines(6), reason: 'crushed' }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  const wst = r.json.note;
+  assert.strictEqual(wst.status, 'waiting');
+  // (The second report of 6: only 4 are free.)
+  r = await call('/api/admin/warehouse/waste', 'POST', { lines: lines(6), reason: 'crushed' }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whWasteHeld'], r.text);
+  assert.match(r.json.error, new RegExp(`6 of «Gift box» are held by waste waiting for Management \\(${wst.no}\\): only 4 are free`));
+  r = await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: lines(5) }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whWasteHeld'], r.text);
+  const page = (await call(`/api/admin/warehouse/items/${box.id}`)).json.item;
+  assert.deepStrictEqual([page.shelf, page.wasteHeld, page.available], [10, 6, 4]);
+  assert.strictEqual((await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: lines(4) }, keeper)).status, 201);
+  // (Approved: the 6 leave the shelf once, never below zero.)
+  r = await call(`/api/admin/warehouse/waste/${wst.id}/decide`, 'POST', { approve: true });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual(onShelf(box.id), 0);
+  const b = books();
+  assert.strictEqual(b.b1300, b.value);
+});
