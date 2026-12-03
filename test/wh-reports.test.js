@@ -90,7 +90,8 @@ test('the stock\'s value: on our shelf, at workshops, on the way, by kind; the w
   assert.ok(tee.lines.every((l) => l.code), 'each line with its code');
   const tape = v.items.find((i) => i.materialId === 'm-tape');
   assert.deepStrictEqual([tape.all.qty, tape.all.value], [-2, -40], 'two rolls used before any came in: owed');
-  assert.deepStrictEqual(v.byKind, { blank: { qty: 32, value: 3040 }, ready: { qty: 3, value: 450 }, packaging: { qty: -2, value: -40 } });
+  // (#218: a kind's quantity per unit, never one number across units.)
+  assert.deepStrictEqual(v.byKind, { blank: { value: 3040, units: [{ unit: 'piece', qty: 32 }] }, ready: { value: 450, units: [{ unit: 'piece', qty: 3 }] }, packaging: { value: -40, units: [{ unit: 'roll', qty: -2 }] } });
   assert.deepStrictEqual([v.total.all.value, v.total.houses.value], [3450, 475]);
   assert.strictEqual(v.total.all.value, b1300(db));
   assert.strictEqual(v.items[0].materialId, 'm-tee', 'the most value first');

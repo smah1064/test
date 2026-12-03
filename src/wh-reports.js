@@ -33,18 +33,29 @@ function periodOf(q) {
   return from && to && to < from ? { from: to, to: from } : { from, to };
 }
 const placeKind = (p) => (p === MAIN ? 'main' : p.startsWith('h-') ? 'houses' : wh.isWay(p) ? 'way' : 'other');
+/** A stock item's unit (a piece when none is saved, as the count sheet), and the units' order: pieces first (#218). */
+const unitOf = (m) => (m && m.unit) || 'piece';
+const unitRank = (u) => { const i = stock.UNITS.indexOf(u); return i < 0 ? stock.UNITS.length : i; };
 
 // ---------- The stock's value ----------
 /**
  * Every stock item (archived ones too while they hold something) and its lines: on our shelf (`main`), at printers &
  * workshops (`houses`), on the way (`way`), and all of it (`all`); each { qty, value }. Pieces owed (used before any came
  * in) count against their place. Returns { items, byKind, total } (total.all.value = what account 1300 holds).
+ * #218: the whole and each kind add items of different units (pieces, litres, metres…): their quantities are per unit,
+ * `units: [{ unit, qty }]` (pieces first, then stock.UNITS' order), never one number; their `value` is the money.
  */
 function stockValue(db, productOf) {
   const items = [];
   const zero = () => ({ qty: 0, value: 0 });
   const add = (a, q, v) => { a.qty = round3(a.qty + q); a.value = round2(a.value + v); };
-  const total = { main: zero(), houses: zero(), way: zero(), all: zero() };
+  // (Kept by unit while adding up; `units` once done. The quantity's key stays `qty`: the route takes it out for
+  // whoever doesn't see quantities, as every other.)
+  const zeroU = () => ({ value: 0, by: new Map() });
+  const addU = (a, unit, q, v) => { a.value = round2(a.value + v); a.by.set(unit, round3((a.by.get(unit) || 0) + q)); };
+  const unitsOf = (a) => [...a.by.entries()].filter(([, q]) => Math.abs(q) > 1e-9).sort(([x], [y]) => unitRank(x) - unitRank(y)).map(([unit, qty]) => ({ unit, qty }));
+  const done = (a) => ({ value: a.value, units: unitsOf(a) });
+  const total = { main: zeroU(), houses: zeroU(), way: zeroU(), all: zeroU() };
   const byKind = {};
   for (const m of db.materials || []) {
     const lines = new Map();
@@ -63,17 +74,22 @@ function stockValue(db, productOf) {
     const rows = [...lines.values()].filter((l) => Math.abs(l.all.qty) > 1e-9 || Math.abs(l.all.value) > 0.004);
     if (!rows.length) continue;
     const kind = wh.kindOf(db, m);
+    const unit = unitOf(m);
     const sum = { main: zero(), houses: zero(), way: zero(), all: zero() };
     for (const r of rows) for (const k of Object.keys(sum)) add(sum[k], r[k].qty, r[k].value);
-    for (const k of Object.keys(total)) add(total[k], sum[k].qty, sum[k].value);
-    byKind[kind] ||= zero();
-    add(byKind[kind], sum.all.qty, sum.all.value);
+    for (const k of Object.keys(total)) addU(total[k], unit, sum[k].qty, sum[k].value);
+    byKind[kind] ||= zeroU();
+    addU(byKind[kind], unit, sum.all.qty, sum.all.value);
     const grid = m.productId ? wh.linesOf(db, m, productOf(m.productId)) : [];
     items.push({ materialId: m.id, name: m.name, unit: m.unit, kind, ...(m.archived ? { archived: true } : {}), ...sum,
       lines: rows.map((r) => { const g = grid.find((x) => x.id === r.variantId); return { ...r, code: (g && g.code) || '' }; }) });
   }
   items.sort((a, b) => b.all.value - a.all.value || String(a.name).localeCompare(String(b.name)));
-  return { items, byKind, total };
+  return {
+    items,
+    byKind: Object.fromEntries(Object.entries(byKind).map(([k, a]) => [k, done(a)])),
+    total: Object.fromEntries(Object.entries(total).map(([k, a]) => [k, done(a)])),
+  };
 }
 
 // ---------- Moves per item ----------
@@ -131,38 +147,54 @@ function movesOf(db, materialId, { from = null, to = null } = {}) {
  * Per printer & workshop over a period (by the hand-over's and the return's day): pieces handed over (not cancelled),
  * back good, unused, spoiled, missing, still out now (`stillOut`); the gaps decided (the workshop paid, our waste:
  * pieces and cost) and waiting for Management (`gapWaiting`). `lossRate`: (spoiled + missing) ÷ what came back, in %.
+ * #218: a row per workshop and unit (`unit`): metres of vinyl and pieces handed to the same workshop are never added.
  */
 function houseLosses(db, { from = null, to = null } = {}) {
   const by = new Map();
-  const row = (partyId) => {
-    if (!by.has(partyId)) by.set(partyId, { partyId, handovers: 0, handed: 0, good: 0, unused: 0, spoiled: 0, missing: 0, stillOut: 0, charged: 0, wasted: 0, chargedCost: 0, wastedCost: 0, gapWaiting: 0, gapWaitingCost: 0 });
-    return by.get(partyId);
+  const row = (partyId, unit) => {
+    const key = `${partyId}\u0000${unit}`;
+    if (!by.has(key)) by.set(key, { partyId, unit, handovers: 0, handed: 0, good: 0, unused: 0, spoiled: 0, missing: 0, stillOut: 0, charged: 0, wasted: 0, chargedCost: 0, wastedCost: 0, gapWaiting: 0, gapWaitingCost: 0 });
+    return by.get(key);
   };
+  const units = new Map();
+  const unitAt = (materialId) => { if (!units.has(materialId)) units.set(materialId, unitOf(stock.materialOf(db, materialId))); return units.get(materialId); };
+  /** A note's lines by unit: [[unit, lines]]. */
+  const byUnit = (lines) => { const m = new Map(); for (const l of lines || []) { const u = unitAt(l.materialId); m.set(u, [...(m.get(u) || []), l]); } return [...m]; };
+  const backOf = (l) => (l.good || 0) + (l.spoiled || 0) + (l.missing || 0) + (l.unused || 0);
   const notes = db.stockNotes || [];
   for (const n of notes) {
     if (n.type !== 'handover' || n.status === 'cancelled') continue;
-    const r = row(n.partyId);
-    if (inPeriod(n.date, from, to)) {
-      r.handovers += 1;
-      r.handed = round3(r.handed + n.lines.reduce((s, l) => s + l.qty, 0));
-    }
-    if (n.status === 'out') {
-      const back = notes.filter((b) => b.type === 'back' && b.handoverId === n.id);
-      const came = back.reduce((s, b) => s + b.lines.reduce((t, l) => t + (l.good || 0) + (l.spoiled || 0) + (l.missing || 0) + (l.unused || 0), 0), 0);
-      r.stillOut = round3(r.stillOut + n.lines.reduce((s, l) => s + l.qty, 0) - came);
+    const back = n.status === 'out' ? notes.filter((b) => b.type === 'back' && b.handoverId === n.id).flatMap((b) => b.lines || []) : [];
+    for (const [unit, ls] of byUnit(n.lines)) {
+      const r = row(n.partyId, unit);
+      const given = ls.reduce((s, l) => s + l.qty, 0);
+      if (inPeriod(n.date, from, to)) {
+        r.handovers += 1;
+        r.handed = round3(r.handed + given);
+      }
+      if (n.status === 'out') r.stillOut = round3(r.stillOut + given - back.filter((l) => unitAt(l.materialId) === unit).reduce((s, l) => s + backOf(l), 0));
     }
   }
   for (const b of notes) {
     if (b.type !== 'back' || !inPeriod(b.date, from, to)) continue;
-    const r = row(b.partyId);
-    for (const k of ['good', 'unused', 'spoiled', 'missing']) r[k] = round3(r[k] + b.lines.reduce((s, l) => s + (l[k] || 0), 0));
+    for (const [unit, ls] of byUnit(b.lines)) {
+      const r = row(b.partyId, unit);
+      for (const k of ['good', 'unused', 'spoiled', 'missing']) r[k] = round3(r[k] + ls.reduce((s, l) => s + (l[k] || 0), 0));
+    }
     if (b.decision) {
-      for (const l of b.decision.lines) { r.charged = round3(r.charged + (l.charged || 0)); r.wasted = round3(r.wasted + (l.wasted || 0)); }
-      r.chargedCost = round2(r.chargedCost + (b.decision.chargedCost || 0));
-      r.wastedCost = round2(r.wastedCost + (b.decision.wastedCost || 0));
+      for (const l of b.decision.lines) {
+        const r = row(b.partyId, unitAt(l.materialId));
+        r.charged = round3(r.charged + (l.charged || 0));
+        r.wasted = round3(r.wasted + (l.wasted || 0));
+        r.chargedCost = round2(r.chargedCost + (l.chargedCost || 0));
+        r.wastedCost = round2(r.wastedCost + (l.wastedCost || 0));
+      }
     } else if (b.gap && b.status === 'waiting') {
-      r.gapWaiting = round3(r.gapWaiting + b.gap.pieces);
-      r.gapWaitingCost = round2(r.gapWaitingCost + b.gap.cost);
+      for (const g of b.gap.lines || []) {
+        const r = row(b.partyId, unitAt(g.materialId));
+        r.gapWaiting = round3(r.gapWaiting + (g.spoiled || 0) + (g.missing || 0));
+        r.gapWaitingCost = round2(r.gapWaitingCost + (g.cost || 0));
+      }
     }
   }
   return [...by.values()].map((r) => {
