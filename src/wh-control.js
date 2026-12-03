@@ -115,7 +115,8 @@ function spotPick(db, day, productOf) {
 /** The month's full count: { month, due (its last day), noteId, done }. */
 function monthCount(db, day) {
   const month = day.slice(0, 7);
-  const n = (db.stockNotes || []).filter((x) => x.type === 'count' && x.kind === 'month' && x.month === month).slice(-1)[0] || null;
+  // (#226: a cancelled one is as if never started.)
+  const n = (db.stockNotes || []).filter((x) => x.type === 'count' && x.kind === 'month' && x.month === month && x.status !== 'cancelled').slice(-1)[0] || null;
   return { month, due: monthEnd(month), noteId: n ? n.id : null, status: n ? n.status : null, done: Boolean(n && n.status === 'done') };
 }
 
@@ -141,7 +142,7 @@ function startCount(db, { kind, lines = null, date, at, by = null, newId, produc
   const month = date.slice(0, 7);
   const week = weekOf(date);
   // (The month's count, or the week's spot check, not finished yet: that one, not a second.)
-  const same = (db.stockNotes || []).find((n) => n.type === 'count' && !n.opening && n.kind === kind && n.status !== 'done' && (kind === 'month' ? n.month === month : kind === 'spot' ? n.week === week : false));
+  const same = (db.stockNotes || []).find((n) => n.type === 'count' && !n.opening && n.kind === kind && n.status !== 'done' && n.status !== 'cancelled' && (kind === 'month' ? n.month === month : kind === 'spot' ? n.week === week : false));
   if (same) return { note: same };
   // (A line is in one count at a time: counted in two, both differences would be put in. Review, 2 Dec.)
   const busy = busyLines(db);
@@ -167,7 +168,7 @@ const lineKey = (l) => `${l.materialId}\u0000${typeof l.variantId === 'string' ?
 function busyLines(db) {
   const out = new Map();
   for (const n of db.stockNotes || []) {
-    if (n.type !== 'count' || n.opening || n.status === 'done') continue;
+    if (n.type !== 'count' || n.opening || n.status === 'done' || n.status === 'cancelled') continue;
     for (const l of n.lines || []) if (['open', 'recount', 'waiting'].includes(l.status)) out.set(lineKey(l), n);
   }
   return out;
@@ -206,6 +207,7 @@ function applyDiff(db, note, l, { date, at, by, newId }) {
  * difference is applied, or waits for Management (`needsOk`). Returns { note, saved } or { error }.
  */
 function saveCount(db, note, { lines, needsOk = false, date, at, by = null, newId }) {
+  if (note.status === 'cancelled') return { error: 'whCountCancelled' };
   if (note.status !== 'open') return { error: 'whCountClosed' };
   if (!Array.isArray(lines) || !lines.length || lines.length > 5000) return { error: 'whCountEmpty' };
   const saved = [];
@@ -274,6 +276,20 @@ function decideCount(db, note, body, { date, at, by = null, newId }) {
     }
   }
   note.status = countStatus(note);
+  return { note };
+}
+/**
+ * #226 (QA, 3 Dec 2026): a count in progress cancelled (one started by mistake stayed open for ever, holding its
+ * lines). Only while nothing of it waits for Management ('whCountWaits': his to decide, as before). Its lines still to
+ * count are dropped (`cancelled`, free for other counts); a line already counted stays as it was (matched, or its
+ * difference already put in). Returns { note } or { error }.
+ */
+function cancelCount(db, note, { date, at, by = null }) {
+  if (note.status === 'cancelled') return { error: 'whCountCancelled' };
+  if (note.lines.some((l) => l.status === 'waiting')) return { error: 'whCountWaits' };
+  if (note.status !== 'open') return { error: 'whCountClosed' };
+  for (const l of note.lines) if (l.status === 'open' || l.status === 'recount') l.status = 'cancelled';
+  Object.assign(note, { status: 'cancelled', cancelled: { at, date, ...(by ? { by } : {}) } });
   return { note };
 }
 /**
@@ -467,7 +483,7 @@ function useReady(db, { order, item, readyFrom, args, date, at, by = null, newId
 
 module.exports = {
   COUNT_KINDS, RETURN_TO, SPOT_LINES, weekOf, mondayOf, monthEnd, countableLines, spotPick, monthCount,
-  cleanCountLines, startCount, saveCount, decideCount, countView, countStatus, waitingCounts,
+  cleanCountLines, startCount, saveCount, decideCount, cancelCount, countView, countStatus, waitingCounts,
   cleanWaste, applyWaste, decideWaste, waitingWaste,
   returnable, cleanReturn, applyReturn,
   readyFor, useReady,

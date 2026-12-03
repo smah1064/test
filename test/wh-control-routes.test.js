@@ -212,3 +212,25 @@ test('#222: waiting waste holds its pieces through the app: a second report and 
   const b = books();
   assert.strictEqual(b.b1300, b.value);
 });
+
+test('#226: a count in progress is cancelled from its screen by whoever may count, said in the activity; not once a difference waits', async () => {
+  const bag = await ownItem('Paper bag', 12);
+  let r = await call('/api/admin/warehouse/counts', 'POST', { kind: 'free', lines: bag.line }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  const cnt = r.json.note;
+  const maker = (await addMember('nour', ['catalogue'])).token;
+  assert.strictEqual((await call(`/api/admin/warehouse/counts/${cnt.id}/cancel`, 'POST', {}, maker)).status, 403, 'only whoever may count');
+  r = await call(`/api/admin/warehouse/counts/${cnt.id}/cancel`, 'POST', {}, keeper);
+  assert.strictEqual(r.status, 200, r.text);
+  assert.deepStrictEqual([r.json.note.status, r.json.note.cancelled.by, r.json.note.lines[0].status], ['cancelled', 'MAHMOUD', 'cancelled']);
+  const list = (await call('/api/admin/warehouse/counts', 'GET', undefined, keeper)).json;
+  assert.ok(!list.open.some((x) => x.id === cnt.id) && list.done.some((x) => x.id === cnt.id && x.status === 'cancelled'));
+  assert.strictEqual((await call(`/api/admin/warehouse/counts/${cnt.id}/cancel`, 'POST', {}, keeper)).json.code, 'whCountCancelled');
+  const said = JSON.stringify((await call('/api/admin/activity')).json);
+  assert.ok(said.includes(`لغى الجرد ${cnt.no}`) && said.includes(`Cancelled count ${cnt.no}`), 'in the activity');
+  // (The line is free: counted again, 11 found; the difference waits for Management, so it can't be cancelled.)
+  const again = (await call('/api/admin/warehouse/counts', 'POST', { kind: 'free', lines: bag.line }, keeper)).json.note;
+  assert.strictEqual((await call(`/api/admin/warehouse/counts/${again.id}/lines`, 'POST', { lines: [{ ...bag.line[0], counted: 11 }] }, keeper)).status, 200);
+  r = await call(`/api/admin/warehouse/counts/${again.id}/cancel`, 'POST', {});
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whCountWaits']);
+});

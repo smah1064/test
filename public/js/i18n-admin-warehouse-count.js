@@ -51,6 +51,15 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.st.applied': ['Difference put in', 'الفرق اتسجل'],
   'wh.cnt.st.rejected': ['Management kept the old number', 'الإدارة سابت الرقم القديم'],
   'wh.cnt.st.recount': ['Count it again', 'عِدّه تاني'],
+  // #226: a count in progress cancelled.
+  'wh.cnt.st.cancelled': ['Not counted: cancelled', 'ما اتعدّش: اتلغى'],
+  'wh.cnt.stc.cancelled': ['Cancelled', 'اتلغى'],
+  'wh.cnt.cancel': ['Cancel the count', 'إلغاء الجرد'],
+  'wh.cnt.cancelAsk': ['Cancel count {no}?', 'تلغي الجرد {no}؟'],
+  'wh.cnt.cancelNote': ['What was typed and not saved is dropped, and its lines are free for another count. Lines already saved stay as they are.', 'اللي اتكتب ومتسجلش هيتشال، وسطوره هتبقى فاضية لجرد تاني. السطور اللي اتسجلت هتفضل زي ما هي.'],
+  'wh.cnt.cancelOk': ['Cancel the count', 'الغِ الجرد'],
+  'wh.cnt.cancelDone': ['{no} cancelled.', '{no} اتلغى.'],
+  'wh.cnt.cancelledRule': ['Cancelled by {who} {when}: its lines weren\'t counted.', 'لغاه {who} {when}: سطوره ما اتعدّتش.'],
   // «بعد ما يتسجل».
   'wh.cnt.after': ['After saving', 'بعد ما يتسجل'],
   'wh.cnt.afterMatch1': ['1 item matches: nothing to do.', 'صنف واحد مظبوط: مفيش حاجة تتعمل.'],

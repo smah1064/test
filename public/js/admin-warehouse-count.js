@@ -181,7 +181,7 @@
     let side;
     if (isOpenLine(l) && canCount && n.status === 'open') {
       side = `<input class="win big wcnt-in" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" data-wcnt-in="${esc(k)}" value="${esc(typed[k] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}" aria-label="${esc(name)}">`;
-    } else side = `<span class="win big dim">${l.counted != null ? kit.num(l.counted) : isOpenLine(l) ? '' : '✓'}</span>`;
+    } else side = `<span class="win big dim">${l.counted != null ? kit.num(l.counted) : isOpenLine(l) || l.status === 'cancelled' ? '' : '✓'}</span>`;
     const hay = `${name} ${kit.tr(l.name)} ${l.code || ''}`.toLowerCase();
     return `<div class="wrow wcnt-row${isOpenLine(l) ? '' : ' saved'}" data-wcnt-row="${esc(k)}" data-wcnt-hay="${esc(hay)}">${iconOf(kit, l.materialId)}<div><b>${esc(name)}</b><small>${sub}${status ? ` ${status}` : ''}</small>${waste}</div><div class="wcnt-q">${side}</div></div>`;
   }
@@ -192,13 +192,17 @@
     const open = n.status === 'open' && (n.lines || []).some(isOpenLine);
     const p = progress(n, typed);
     const blindRule = kit.rule('🙈', `<b>${esc(t('wh.cnt.blindB'))}</b> ${esc(t(kit.can('approvals') ? 'wh.cnt.blindMg' : 'wh.cnt.blindYou'))}`);
-    const closed = kit.rule('✓', esc(t((n.lines || []).some((l) => l.status === 'waiting') ? 'wh.cnt.waitingAll' : 'wh.cnt.closed')), 'ok');
+    const closed = n.status === 'cancelled'
+      ? kit.rule('✕', esc(t('wh.cnt.cancelledRule', { who: kit.who(n.cancelled && n.cancelled.by), when: kit.when(n.cancelled && n.cancelled.at) })))
+      : kit.rule('✓', esc(t((n.lines || []).some((l) => l.status === 'waiting') ? 'wh.cnt.waitingAll' : 'wh.cnt.closed')), 'ok');
+    // (#226: a count in progress is cancelled while nothing of it waits for Management: his to decide, as before.)
+    const cancel = n.status === 'open' && canCount && !(n.lines || []).some((l) => l.status === 'waiting') ? `<button type="button" class="btn no-btn" data-wcnt-cancel>${esc(t('wh.cnt.cancel'))}</button>` : '';
     return `<div class="wcard wcnt" data-wcnt="${esc(n.id)}">
       <div class="whead"><h2>${esc(t(`wh.countKind.${n.kind || 'free'}`))} ${kit.noteNo(n.no)}<small>${esc(t('wh.cnt.startedBy', { who: kit.who(n.by), when: kit.when(n.at) }))}</small></h2>${open && canCount ? `<button type="button" class="btn btn-sm" data-wcnt-scan>📷 ${esc(t('wh.scan.btn'))}</button>` : ''}</div>
       ${open ? blindRule : closed}
       ${(n.lines || []).length > 12 ? `<div class="wtool"><input type="search" class="wcnt-find" data-wcnt-filter dir="auto" autocomplete="off" placeholder="${esc(t('wh.cnt.find'))}" aria-label="${esc(t('wh.cnt.find'))}" value="${esc(st.filter || '')}"></div>` : ''}
       <div class="wrows">${(n.lines || []).map((l) => lineRow(kit, n, l, typed, canCount)).join('')}</div>
-      ${open && canCount ? `<div class="wacts wcnt-foot"><span class="muted small" data-wcnt-prog>${esc(t('wh.cnt.ofN', { n: kit.num(p.done), total: kit.num(p.total) }))}</span><button type="button" class="btn btn-primary" data-wcnt-save>${esc(t('wh.cnt.save'))}</button></div>` : ''}
+      ${open && canCount ? `<div class="wacts wcnt-foot"><span class="muted small" data-wcnt-prog>${esc(t('wh.cnt.ofN', { n: kit.num(p.done), total: kit.num(p.total) }))}</span><span class="wacts">${cancel}<button type="button" class="btn btn-primary" data-wcnt-save>${esc(t('wh.cnt.save'))}</button></span></div>` : ''}
     </div>`;
   }
   /** «بعد ما يتسجل»: before anything is saved, what happens then; after, what matched and each difference. */
@@ -283,7 +287,7 @@
     const rows = list.map((n) => {
       const o = outcome(n);
       const p = progress(n);
-      const st = n.status === 'open' ? kit.tag(t('wh.cnt.stc.open'), 'blue') : n.status === 'waiting' ? kit.tag(t('wh.cnt.st.waiting'), 'amber') : kit.tag(t('wh.cnt.stc.done'), 'green');
+      const st = n.status === 'open' ? kit.tag(t('wh.cnt.stc.open'), 'blue') : n.status === 'waiting' ? kit.tag(t('wh.cnt.st.waiting'), 'amber') : n.status === 'cancelled' ? kit.tag(t('wh.cnt.stc.cancelled'), '') : kit.tag(t('wh.cnt.stc.done'), 'green');
       const res = n.status === 'open' ? t('wh.cnt.ofN', { n: kit.num(p.done), total: kit.num(p.total) }) : t('wh.cnt.res', { ok: kit.num(o.ok), off: kit.num(o.off.length) });
       return { cls: cur && cur.id === n.id ? 'flag' : '', attrs: `data-wcnt-open="${esc(n.id)}" tabindex="0" role="button"`, cells: [`${kit.noteNo(n.no)} ${st}`, esc(t(`wh.countKind.${n.kind || 'free'}`)), kit.num((n.lines || []).length), esc(kit.who(n.by)), esc(kit.when(n.at)), esc(res)] };
     });
@@ -377,7 +381,7 @@
     return `${numsHtml(kit, d)}
       <div class="g2">
         <div class="stack">${openingHtml(kit)}${shown ? countHtml(kit, d, shown) : startHtml(kit, d, Boolean(st.picking && cur))}</div>
-        <div class="stack">${shown ? afterHtml(kit, shown) : ''}${kit.can('approvals') ? '<div class="wh-dec-box" data-whd-here hidden></div>' : ''}${wasteHtml(kit, d)}</div>
+        <div class="stack">${shown && shown.status !== 'cancelled' ? afterHtml(kit, shown) : ''}${kit.can('approvals') ? '<div class="wh-dec-box" data-whd-here hidden></div>' : ''}${wasteHtml(kit, d)}</div>
       </div>
       ${listHtml(kit, d, shown)}`;
   }
@@ -411,6 +415,20 @@
     const ok = saved.filter((l) => l.status === 'ok').length;
     const off = saved.length - ok;
     kit.toast(off ? t('wh.cnt.saved', { ok: kit.num(ok), off: kit.num(off) }) : t('wh.cnt.savedAll', { n: kit.num(saved.length) }));
+    await refreshAll(kit);
+  }
+  /** #226: the count in progress cancelled, once asked: what was typed in it is dropped, its lines free for other counts. */
+  async function cancelCount(kit, d) {
+    const st = ST(kit);
+    const n = currentCount(d, st.countId);
+    if (!n) return;
+    const ok = await kit.ask({ title: t('wh.cnt.cancelAsk', { no: n.no }), note: t('wh.cnt.cancelNote'), fields: [], ok: t('wh.cnt.cancelOk'), danger: true });
+    if (!ok) return;
+    const res = await kit.send(`/api/admin/warehouse/counts/${encodeURIComponent(n.id)}/cancel`, {});
+    if (!res || !res.note) return;
+    delete st.typed[n.id];
+    st.countId = null;
+    kit.toast(t('wh.cnt.cancelDone', { no: n.no }));
     await refreshAll(kit);
   }
   async function start(kit, kind, lines = null) {
@@ -496,6 +514,7 @@
       return true;
     }
     if (on('[data-wcnt-save]')) { await saveCount(kit, d); return true; }
+    if (on('[data-wcnt-cancel]')) { await cancelCount(kit, d); return true; }
     if ((x = on('[data-wcnt-start]'))) { await start(kit, x.dataset.wcntStart); return true; }
     if ((x = on('[data-wcnt-open]'))) { Object.assign(st, { countId: x.dataset.wcntOpen, picking: false, filter: '' }); kit.refresh(); return true; }
     if (on('[data-wcnt-new]')) { st.picking = true; kit.render(); return true; }

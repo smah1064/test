@@ -128,6 +128,9 @@ const WORDS = {
   whWasteNotOnShelf: { en: 'Our shelf shows only {have} of «{name}», and waste waiting for Management can only be pieces on the shelf. Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا عليه {have} بس من «{name}»، والهالك اللي مستني موافقة الإدارة لازم يكون من اللي على الرف. استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
   whWasteNotOnShelfBlind: { en: 'Our shelf doesn\'t have that many of «{name}», and waste waiting for Management can only be pieces on the shelf. Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا مفيهوش العدد ده من «{name}»، والهالك اللي مستني موافقة الإدارة لازم يكون من اللي على الرف. استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
   whWasteShort: { en: 'Our shelf has only {left} of «{name}» left and this waste is {qty}: approved, the shelf would go below zero. Have it counted, or reject it and report what is really spoiled.', ar: 'الرف فاضل عليه {left} بس من «{name}» والهالك ده {qty}: لو اتوافق عليه الرف هيبقى بالسالب. اطلب جرده، أو ارفضه وبلّغ عن التالف فعلاً.' },
+  // #226: a count in progress cancelled.
+  whCountCancelled: { en: 'That count was cancelled: start a new one.', ar: 'الجرد ده اتلغى: ابدأ جرد جديد.' },
+  whCountWaits: { en: 'A difference of this count waits for Management: it is his to decide, so the count can\'t be cancelled.', ar: 'فيه فرق في الجرد ده مستني الإدارة: القرار ليها، فالجرد مينفعش يتلغي.' },
   whWasteShortBlind: { en: 'Our shelf doesn\'t have this waste\'s pieces of «{name}» any more: approved, it would go below zero. Have it counted, or reject it and report what is really spoiled.', ar: 'الرف مبقاش عليه قطع الهالك ده من «{name}»: لو اتوافق عليه هيبقى بالسالب. اطلب جرده، أو ارفضه وبلّغ عن التالف فعلاً.' },
   whLabelsEmpty: { en: 'Choose the stock items to print labels for.', ar: 'اختار الأصناف اللي هتطبع لها ملصقات.' },
 };
@@ -782,7 +785,7 @@ function mount(app, deps) {
     return {
       countsOpen: counts.filter((n) => n.status === 'open').length,
       monthCountDue: anyLine && !month.done && Number(month.due.slice(8)) - Number(today.slice(8)) <= 3,
-      spotDue: anyLine && !counts.some((n) => n.kind === 'spot' && n.week === week),
+      spotDue: anyLine && !counts.some((n) => n.kind === 'spot' && n.week === week && n.status !== 'cancelled'),
       countsWaiting: whControl.waitingCounts(db).length,
       wasteWaiting: whControl.waitingWaste(db).length,
     };
@@ -792,13 +795,14 @@ function mount(app, deps) {
     const today = day(new Date().toISOString());
     const spot = whControl.spotPick(db, today, productOf);
     const counts = countNotes(db);
-    const spotNote = counts.find((n) => n.kind === 'spot' && n.week === spot.week);
+    const spotNote = counts.find((n) => n.kind === 'spot' && n.week === spot.week && n.status !== 'cancelled');
     res.json(view(req, {
       me: mine(req),
       month: whControl.monthCount(db, today),
       spot: { week: spot.week, from: spot.from, lines: named(spot.lines), noteId: spotNote ? spotNote.id : null },
-      open: counts.filter((n) => n.status !== 'done').map((n) => countRow(n, req)),
-      done: counts.filter((n) => n.status === 'done').slice(-30).reverse().map((n) => countRow(n, req)),
+      // (#226: a cancelled count is with the finished ones.)
+      open: counts.filter((n) => n.status !== 'done' && n.status !== 'cancelled').map((n) => countRow(n, req)),
+      done: counts.filter((n) => n.status === 'done' || n.status === 'cancelled').slice(-30).reverse().map((n) => countRow(n, req)),
       // (For a count of the storekeeper's choosing: every line the warehouse counts.)
       lines: named(whControl.countableLines(db, productOf)),
     }));
@@ -842,6 +846,21 @@ function mount(app, deps) {
     res.locals.summary = L(`Counted ${saved.length} line${saved.length === 1 ? '' : 's'} of ${note.no}: ${off.length ? `${off.length} with a difference${waiting ? ', waiting for Management' : ', put in'}` : 'all match'}`,
       `جرد ${arNum(saved.length)} سطر من ${note.no}: ${off.length ? `${arNum(off.length)} فيهم فرق${waiting ? '، مستني الإدارة' : '، اتسجل'}` : 'كله مظبوط'}`);
     res.json(view(req, { note: countRow(note, req) }));
+  });
+  // #226: a count in progress cancelled from its screen, by whoever may count (wh.count) or Management, while nothing of
+  // it waits for Management. Its lines still to count are dropped and free for other counts.
+  app.post('/api/admin/warehouse/counts/:id/cancel', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const date = day(at);
+    const n = store.mutate((db) => {
+      const note = countNotes(db).find((x) => x.id === req.params.id);
+      if (!note) throw new HttpError(404, 'whCountGone');
+      const r = whControl.cancelCount(db, note, { date, at, by: whoName(req) });
+      if (r.error) throw new HttpError(409, r.error);
+      return r.note;
+    });
+    res.locals.summary = L(`Cancelled count ${n.no} (${kindSaid[n.kind || 'free'].en})`, `لغى الجرد ${n.no} (${kindSaid[n.kind || 'free'].ar})`);
+    res.json(view(req, { note: countRow(n, req) }));
   });
   // Management's decision on a count's differences: { all: 'approve'|'again'|'reject' } or { lines: [{ materialId,
   // variantId, decision }] }.
