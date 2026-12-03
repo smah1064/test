@@ -87,6 +87,8 @@ function ordersSums({ orders, from, to, dayOf, accounts = [], seenKeys = null, d
       else {
         const rank = isPaid(o) ? 3 : !o.cancelled ? 2 : o.cancelled.auto ? 1 : 0;
         visitors.set(k, Math.max(visitors.has(k) ? visitors.get(k) : -1, rank));
+        // (#206: who bought, per channel, counts visitors too: one who paid twice is one; never more than 100%.)
+        if (rank === 3) { const c = ch(channelOf(o)); (c.paidKeys ||= new Set()).add(k); }
       }
     }
     if (!isPaid(o) || !inDays(paidDay(o), from, to)) continue;
@@ -124,7 +126,7 @@ function ordersSums({ orders, from, to, dayOf, accounts = [], seenKeys = null, d
     else if (r === 2) out.path.waiting += 1;
     else if (r === 1) out.path.expired += 1;
   }
-  for (const c of Object.values(out.channels)) c.sales = round2(c.sales);
+  for (const c of Object.values(out.channels)) { c.sales = round2(c.sales); c.paidVisitors = c.paidKeys ? c.paidKeys.size : 0; delete c.paidKeys; }
   out.campaigns = [...camps.values()].map((r) => ({ ...r, sales: round2(r.sales) })).sort((a, b) => b.sales - a.sales || b.orders - a.orders).slice(0, 20);
   return out;
 }
@@ -140,6 +142,10 @@ const top = (obj, n) => Object.entries(obj || {}).sort((a, b) => b[1] - a[1] || 
  */
 function overview(t, o) {
   const pct = (a, b) => (b ? round1((a / b) * 100) : 0);
+  // (#206: «اشتروا من الزوار» = the counted visitors who placed an order in the period and paid ÷ the unique visitors, as
+  // the path to purchase's «دفعوا» (#170), not paid orders ÷ visitors (225% when orders came from visitors the counter
+  // never saw, or one visitor ordered twice). Those orders stay on the path's line «+ … من زوار ماتعدّوش».)
+  const boughtPct = (a, b) => Math.min(100, pct(a, b));
   const devs = t.devices || {};
   const devAll = (devs.mobile || 0) + (devs.desktop || 0) + (devs.tablet || 0);
   // (Countries only where the address said one: an unknown one ('XX') is left out, and with none known the tile says
@@ -149,7 +155,7 @@ function overview(t, o) {
   const channels = CHANNELS.map((c) => {
     const v = (t.channels || {})[c] || {};
     const s = o.channels[c] || {};
-    return { channel: c, visits: v.visits || 0, uniques: v.uniques || 0, paidVisits: v.paid || 0, paidOrders: s.orders || 0, bought: pct(s.orders || 0, v.uniques || 0), sales: s.sales || 0, newCustomers: s.newCustomers || 0 };
+    return { channel: c, visits: v.visits || 0, uniques: v.uniques || 0, paidVisits: v.paid || 0, paidOrders: s.orders || 0, bought: boughtPct(s.paidVisitors || 0, v.uniques || 0), sales: s.sales || 0, newCustomers: s.newCustomers || 0 };
   }).filter((r) => r.visits || r.paidOrders);
   // (Campaigns: their visits from the counter, their orders and sales from the orders themselves.)
   const camps = new Map(o.campaigns.map((r) => [`${r.channel}|${r.campaign}`, { ...r, visits: 0 }]));
@@ -167,7 +173,7 @@ function overview(t, o) {
       avgDuration: t.visits ? Math.round((t.duration || 0) / t.visits / 1000) : 0,
       mobile: pct(devs.mobile || 0, devAll), desktop: pct(devs.desktop || 0, devAll), tablet: pct(devs.tablet || 0, devAll),
       egypt: cAll ? pct(countries.EG || 0, cAll) : null,
-      paidOrders: o.paidOrders, bought: pct(o.paidOrders, t.uniques || 0), sales: o.sales, avgOrder: o.avgOrder,
+      paidOrders: o.paidOrders, bought: boughtPct(o.path ? o.path.paid : o.paidOrders, t.uniques || 0), sales: o.sales, avgOrder: o.avgOrder,
       newCustomers: o.newCustomers, ordered: o.ordered, expired: o.expired,
       waClicks: t.waUniques || 0, waOrders: o.waOrders || 0,
     },

@@ -352,12 +352,17 @@ function payWays(p) {
 const receivedSum = (p) => Math.round(((p && Array.isArray(p.received) ? p.received : []).reduce((n, r) => n + (Number(r && r.amount) || 0), 0)) * 100) / 100;
 /**
  * The payment reminder's deadline rounded DOWN to the hour (Management, 2 Dec 2026: "8:33 pm, 8:45 pm or 8:05 pm will
- * all be 8 pm"): «٣٠ نوفمبر الساعة ٨ م» / "30 November at 8 pm". Earlier than the real end, never later.
+ * all be 8 pm"): «٣٠ نوفمبر الساعة ٨ م» / "30 November at 8 pm". Earlier than the real end, never later. In the hour
+ * after midnight: 11 pm of the day before (#207), never "12 am".
  */
 const cairoHour = (iso, lang) => {
   const t = Date.parse(iso);
   if (!iso || Number.isNaN(t)) return '';
-  const d = new Date(Math.floor(t / 3600e3) * 3600e3); // (Cairo is a whole number of hours from UTC)
+  let d = new Date(Math.floor(t / 3600e3) * 3600e3); // (Cairo is a whole number of hours from UTC)
+  // (#207: a deadline in the hour after midnight would read «١ ديسمبر الساعة ١٢ ص» / "1 December at 12 am", which many
+  // read as the END of 1 December, nearly a day more than they have. It goes down to 11 pm of the day before: still
+  // earlier than the real end, as Management asked.)
+  if (Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Africa/Cairo' }).format(d)) === 0) d = new Date(d.getTime() - 3600e3);
   if (lang !== 'ar') return d.toLocaleString('en-GB', { hourCycle: 'h12', day: 'numeric', month: 'long', hour: 'numeric', timeZone: 'Africa/Cairo' });
   const day = d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' });
   const hour = d.toLocaleTimeString('ar-EG', { hourCycle: 'h12', hour: 'numeric', timeZone: 'Africa/Cairo' });

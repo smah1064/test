@@ -34,7 +34,7 @@ const KEEP = {
   billAliases: 'learned names on bills', billUnits: 'learned units on bills', cashPlaces: 'cash places',
   employees: 'employees', expenseCategories: 'expense categories', boxes: 'the sub-boxes (closed, empty)',
   accountSettings: 'settings', finSettings: 'settings', paySettings: 'settings', deliveryPrices: 'settings', pricing: 'settings',
-  costs: 'settings', marketing: 'marketing', mkOccasions: 'marketing\'s seasons (occasions)', preview: 'the private preview', takedowns: 'rights requests', shelves: 'the shop\'s shelves',
+  costs: 'settings', marketing: 'marketing', mkOccasions: 'marketing\'s seasons (occasions)', mkOccasionsGone: 'marketing\'s default seasons Management removed', preview: 'the private preview', takedowns: 'rights requests', shelves: 'the shop\'s shelves',
   cartoonCache: 'a cache', usage: 'usage counters', wordsKept: 'the words', version: 'the data version',
   // wh: «المخزن» (docs/warehouse/): the storekeeper's ticks, and the notes' counters (a number is never given twice).
   rolePerms: 'the roles\' ticks (the storekeeper\'s)', stockNoteNos: 'the warehouse notes\' numbers',

@@ -97,7 +97,9 @@ test('«نظرة عامة»: the tiles, the path to purchase, where they come fr
   assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'paidOrders', 'sales', 'avgOrder', 'newCustomers', 'cac', 'roas'], 'stage 3: the cost of a new customer and the return, for Management');
   assert.match(await page.innerText('[data-mk-tile="visits"]'), /^٦\s*زيارة/);
   assert.match(await page.innerText('[data-mk-tile="uniques"]'), /^٦\s*زائر مختلف/);
-  assert.match(await page.innerText('[data-mk-tile="paidOrders"]'), /٢\s*طلب مدفوع\s*اشتروا: ٣٣٫٣٪ من الزوار/);
+  // (#206: «اشتروا من الزوار» counts visitors: of the 6 counted, only the Instagram visitor (2001) paid; 2002 came from a
+  // visitor the counter didn't see. 1 ÷ 6, not 2 orders ÷ 6 visitors.)
+  assert.match(await page.innerText('[data-mk-tile="paidOrders"]'), /٢\s*طلب مدفوع\s*اشتروا: ١٦٫٧٪ من الزوار/);
   assert.match(await page.innerText('[data-mk-tile="sales"]'), /٧٥٠/);
   const steps = await page.$$eval('#tab-marketing .mk-fun-r', (r) => r.map((x) => [x.dataset.mkStep, x.querySelector('b').innerText]));
   // (#170: a path: the visitor who ordered is the one who reached checkout; the two other orders under the box.)
