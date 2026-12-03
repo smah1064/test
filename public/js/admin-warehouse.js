@@ -488,6 +488,25 @@ window.AdminWarehouse = (() => {
   const where = () => (S.home && S.home.where) || null;
   /** One of our places by id (or null), from the home's `where`. */
   const ourPlace = (id) => ((where() && where().list) || []).find((p) => p.id === id) || null;
+  /**
+   * Stage 3: the place a change is made at, when there are several (else null: the server's `main`, as before): the
+   * place shown; with «كل الأماكن», the person's first place, or the production place (the server's default too).
+   */
+  function actPlace() {
+    const w = where();
+    if (!w || !w.several) return null;
+    const p = S.place || w.place;
+    if (p && p !== 'all') return p;
+    return (w.mine && w.mine[0]) || w.production || null;
+  }
+  /** What a change sends: `place` when one is picked (with «كل الأماكن», nothing: the server's default, said by atLine). */
+  const placeBody = () => { const p = S.place || (where() && where().place); return p && p !== 'all' && where() && where().several ? { place: p } : {}; };
+  /** A part's own request for the place shown: the url with `place=` added ('' until one is picked: as before). */
+  const withPlace = (url) => { const q = placeQuery(); return q ? `${url}${url.includes('?') ? '&' : '?'}${q}` : url; };
+  /** Our place's name in the page's language. */
+  const ourName = (id) => { const p = ourPlace(id); return p ? tr(p.name) : ''; };
+  /** Stage 3: «📍 هيتسجل في: مخزن مدينة نصر» on a form, when there are several places (else nothing, as before). */
+  const atLine = () => { const id = actPlace(); return id ? `<p class="pl-at">📍 ${esc(t('wh.pl.at', { place: ourName(id) }))}</p>` : ''; };
   /** The place switcher: «كل الأماكن» (whoever sees every place) and each place this person works in; «مكانك: …» for one
    * place of several; with one place nothing (as before), except Management's «⚙️ الأماكن» to add the next one. */
   function placeBar() {
@@ -588,6 +607,13 @@ window.AdminWarehouse = (() => {
   }
   /** What a note is about, in a few words. */
   function noteSaid(n) {
+    // (Stage 3: with several places shown at once, each note says where it happened; a transfer says it already.)
+    const w = where();
+    const said = noteSaidHere(n);
+    if (!w || !w.several || n.type === 'transfer' || !(w.at && w.at.length > 1)) return said;
+    return dots([t('wh.pl.noteAt', { place: ourName(n.placeId || 'main') }), said]);
+  }
+  function noteSaidHere(n) {
     const lines = linesSaid(n.lines, 2);
     // (One issue note can carry several orders, W-67: the first two, then how many more.)
     const nos = Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n.orderNo ? [n.orderNo] : [];
@@ -622,6 +648,9 @@ window.AdminWarehouse = (() => {
     // (Phase 2: our places. `where()`: { list, production, several, place, at, mine } from the server; `placeQuery()`:
     // 'place=…' for a part's own requests ('' until one is picked); `ourPlace(id)`: a place of ours by id.)
     where, ourPlace, placeQuery, pickPlace,
+    // (Stage 3: every flow at its own place: `actPlace()` the place a change is made at, `placeBody()` what it sends,
+    // `withPlace(url)` a part's list for the place shown, `atLine()` the form's «هيتسجل في …» line, `ourName(id)`.)
+    actPlace, placeBody, withPlace, atLine, ourName,
     /** «سطر واحد» / «سطرين» / «٧ سطور» / «١٢ سطر» (Arabic counts its words by the number; English: lines). */
     lines: (n) => linesN(n),
     /**

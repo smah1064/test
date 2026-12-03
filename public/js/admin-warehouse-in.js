@@ -235,7 +235,8 @@ window.AdminWarehouseIn = (() => {
   // ---------- Loading ----------
   async function load(k) {
     const st = S(k);
-    const d = await k.api('/api/admin/warehouse/receipts');
+    // (Phase 2, stage 3: the notes of the place shown.)
+    const d = await k.api(k.withPlace('/api/admin/warehouse/receipts'));
     d.bills = {};
     d.partyInfo = {};
     // (The bills in full, for the match: Finance's own route, for whoever keeps the bills and sees the prices.)
@@ -320,6 +321,7 @@ window.AdminWarehouseIn = (() => {
     return `<div class="wcard in-note" id="in-note">
       <div class="whead"><h2>${esc(t('wh.in.note'))}<small>${esc(`${k.longDay(k.todayOf())}${sep(k)}${timeNow(k)}`)}</small></h2>${k.tag(t('wh.in.draft'))}</div>
       ${saved}
+      ${k.atLine()}
       <div class="fg">
         <div><label class="f" for="in-party">${esc(t('wh.in.supplier'))}</label><select id="in-party" class="win in-sel" data-in-party>${sups.length ? sups.map((p) => `<option value="${esc(p.id)}"${p.id === st.partyId ? ' selected' : ''}>${esc(k.tr(p.name))}</option>`).join('') : `<option value="">${esc(t('wh.in.noSuppliers'))}</option>`}</select></div>
         <div><label class="f" for="in-bill">${esc(t('wh.in.bill'))}</label><select id="in-bill" class="win in-sel" data-in-bill>${bills.map((b) => `<option value="${esc(b.id)}"${b.id === st.billId ? ' selected' : ''}>${esc(billLabel(k, b))}</option>`).join('')}${early ? `<option value=""${!st.billId ? ' selected' : ''}>${esc(t('wh.in.noBillYet'))}</option>` : ''}${noBillWay ? `<option value="">${esc(t('wh.in.noBills'))}</option>` : ''}</select></div>
@@ -556,6 +558,7 @@ window.AdminWarehouseIn = (() => {
     return `<div class="wcard in-note in-ret" id="in-note">
       <div class="whead"><h2>${esc(t('wh.in.ret'))}<small>${esc(`${k.longDay(k.todayOf())}${sep(k)}${timeNow(k)}`)}</small></h2><div class="wacts">${k.tag(t('wh.in.draft'))}<button type="button" class="btn btn-sm" data-in-mode="receipt">${esc(t('wh.in.retBack'))}</button></div></div>
       ${lr}
+      ${k.atLine()}
       <div class="fg two">
         <div><label class="f" for="in-ret-q">${esc(t('wh.in.retOrder'))}</label><div class="in-ret-find"><input id="in-ret-q" class="win in-in" data-in-ret-q autocomplete="off" dir="ltr" value="${esc(r.q || '')}" placeholder="POD-1324"><button type="button" class="btn" data-in-ret-find>${esc(t('wh.in.retFind'))}</button></div></div>
         <div><span class="f">${esc(t('wh.in.by'))}</span><span class="win dim in-by">${esc(myName(k))}</span></div>
@@ -694,7 +697,7 @@ window.AdminWarehouseIn = (() => {
     if (!lines.length) return void k.toast(k.t('wh.in.empty'), 'error');
     if (!st.partyId) return void k.toast(k.t('wh.in.pickSupplier'), 'error');
     st.saving = true;
-    const r = await k.send('/api/admin/warehouse/receipts', { partyId: st.partyId, ...(st.billId ? { billId: st.billId } : {}), lines });
+    const r = await k.send('/api/admin/warehouse/receipts', { partyId: st.partyId, ...(st.billId ? { billId: st.billId } : {}), lines, ...k.placeBody() });
     if (!r || !r.note) { st.saving = false; return; }
     const note = r.note;
     // (The photos of the delivery note, once the note has its number.)
@@ -898,7 +901,7 @@ window.AdminWarehouseIn = (() => {
     if (out.noTo.length) return void k.toast(k.t('wh.in.retPickTo'), 'error');
     if (!out.lines.length) return void k.toast(k.t('wh.in.retEmpty'), 'error');
     r.saving = true;
-    const res = await k.send('/api/admin/warehouse/returns', { itemId: it.itemId, lines: out.lines, ...(r.reason ? { reason: r.reason } : {}) });
+    const res = await k.send('/api/admin/warehouse/returns', { itemId: it.itemId, lines: out.lines, ...(r.reason ? { reason: r.reason } : {}), ...k.placeBody() });
     r.saving = false;
     if (!res || !res.note) return;
     k.toast(k.t('wh.in.retSaved', { no: res.note.no }));

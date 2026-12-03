@@ -133,6 +133,30 @@ test('on a phone (360) and in English: the chips scroll inside the bar, nothing 
   await ctx.close();
 });
 
+test('stage 3: a form says where it is recorded («📍 هيتسجل في …») and sends that place; «كل الأماكن»: the production place', async () => {
+  const { ctx, page } = await open();
+  const sent = [];
+  page.on('request', (r) => { if (r.method() === 'POST' && r.url().includes('/api/admin/warehouse/counts')) sent.push(JSON.parse(r.postData() || '{}')); });
+  // «كل الأماكن» (Management's first view): the form names the production place (Main); the server's default too.
+  await page.click('#wh-root [data-wh-view="count"]');
+  await page.waitForSelector('#wh-root .wcnt-start .pl-at');
+  assert.match(await page.textContent('#wh-root .wcnt-start .pl-at'), /هيتسجل في: المخزن/);
+  // Nasr City picked: the form says so, and starting the month's count sends it.
+  await page.click(`#wh-root [data-wh-place="${nasr}"]`);
+  await page.waitForFunction(() => /مدينة نصر/.test((document.querySelector('#wh-root .wcnt-start .pl-at') || {}).textContent || ''));
+  await shot(page, 'pl-count-at-ar-1366');
+  await page.click('#wh-root [data-wcnt-start="month"]');
+  await page.waitForFunction(() => !document.querySelector('#wh-root [data-wcnt-start="month"]'));
+  assert.deepStrictEqual(sent.map((b) => b.place), [nasr], JSON.stringify(sent));
+  // The count is Nasr City's on the server; Main's month count is still to start.
+  const main = await asOwner('/api/admin/warehouse/counts?place=main');
+  const there = await asOwner(`/api/admin/warehouse/counts?place=${nasr}`);
+  assert.strictEqual((there.open || []).filter((n) => n.kind === 'month').length, 1, JSON.stringify(there.open));
+  assert.strictEqual((main.open || []).filter((n) => n.kind === 'month').length, 0, JSON.stringify(main.open));
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
 test('an archived place drops out of the switcher; one place left: as before', async () => {
   await asOwner(`/api/admin/warehouse/places/${nasr}/archive`, 'POST');
   const { ctx, page } = await open({ who: 'karim' });

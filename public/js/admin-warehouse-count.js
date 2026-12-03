@@ -143,7 +143,8 @@
 
   async function load(kit) {
     const st = ST(kit);
-    const [data, waste] = await Promise.all([kit.api('/api/admin/warehouse/counts'), kit.api('/api/admin/warehouse/waste').catch(() => null)]);
+    // (Phase 2, stage 3: the counts and waste of the place shown, W-88.)
+    const [data, waste] = await Promise.all([kit.api(kit.withPlace('/api/admin/warehouse/counts')), kit.api(kit.withPlace('/api/admin/warehouse/waste')).catch(() => null)]);
     const d = { ...(data || {}), waste };
     // (A count not among the open and latest done ones: asked for by its id.)
     if (st.countId && !allCounts(d).some((n) => n.id === st.countId)) {
@@ -277,6 +278,7 @@
     }
     return `<div class="wcard wcnt-start">
       <div class="whead"><h2>${esc(t('wh.cnt.start'))}<small>${esc(t('wh.cnt.startSub'))}</small></h2>${back ? `<button type="button" class="btn btn-sm" data-wcnt-back>${esc(t('wh.cnt.back'))}</button>` : ''}</div>
+      ${kit.atLine()}
       ${rows.length && lines.length ? `<div class="wrows">${rows.join('')}</div>` : rows.join('')}
       ${picker}
     </div>`;
@@ -371,6 +373,7 @@
     }).join('');
     return `<div class="wcard wcnt-waste">
       <div class="whead"><h2>${esc(t('wh.note.waste'))}<small>${esc(t('wh.cnt.w.sub'))}</small></h2>${can && !f ? `<button type="button" class="btn btn-sm" data-wcnt-w-add>${esc(t('wh.cnt.w.add'))}</button>` : ''}</div>
+      ${f ? kit.atLine() : ''}
       ${form}
       <h3 class="wcnt-wrecent">${esc(t('wh.cnt.w.recent'))}</h3>
       ${recent ? `<div class="wrows">${recent}</div>` : kit.empty(t('wh.cnt.w.none'))}
@@ -438,7 +441,7 @@
   }
   async function start(kit, kind, lines = null) {
     const st = ST(kit);
-    const res = await kit.send('/api/admin/warehouse/counts', { kind, ...(lines ? { lines } : {}) });
+    const res = await kit.send('/api/admin/warehouse/counts', { kind, ...(lines ? { lines } : {}), ...kit.placeBody() });
     if (!res || !res.note) return;
     Object.assign(st, { countId: res.note.id, picking: false, freeOpen: false, free: [], freeQ: '', filter: '' });
     await refreshAll(kit);
@@ -471,7 +474,7 @@
     if (!f) return;
     const r = wasteBody(f, kit.qtyOf);
     if (r.error) { kit.toast(t(r.error), 'error'); return; }
-    const res = await kit.send('/api/admin/warehouse/waste', r.body);
+    const res = await kit.send('/api/admin/warehouse/waste', { ...r.body, ...kit.placeBody() });
     if (!res || !res.note) return;
     // (The photos next, each as it is: the server keeps a JPEG of it.)
     for (const x of f.files) await kit.send(`/api/admin/warehouse/notes/${encodeURIComponent(res.note.id)}/photos`, x.file, { raw: true, headers: { 'Content-Type': x.file.type || 'application/octet-stream' } });
