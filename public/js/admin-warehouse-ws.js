@@ -296,6 +296,11 @@ window.AdminWarehouseWs = (() => {
     const held = !rows.length && g.lines.length ? `<p class="muted small ws-held">${esc(g.lines.map((l) => `${iso(nameOf(kit, l))}${kit.seesQty() && l.qty != null ? ` ×${kit.num(l.qty)}` : ''}`).join(kit.ar() ? '، ' : ', '))}</p>` : '';
     return `<div class="ws-group" data-ws-group="${esc(g.partyId)}"><div class="whead"><h3>🏭 ${esc(name)}</h3>${qty}</div>${rows.length ? `<div class="wrows">${rows.join('')}</div>` : held}</div>`;
   }
+  /**
+   * #221: a note's number and its tags as one piece: in a phone's stacked table each would be its own flex item, the
+   * number squeezed («WR-» over «0001») and the tags run past the card. Together they wrap, the number whole.
+   */
+  const noteCell = (kit, no, tags) => `<span class="ws-noteid">${kit.noteNo(no)}${tags ? ` ${tags}` : ''}</span>`;
   function notesHtml(kit, d) {
     const { esc, t } = kit;
     const list = ((d && d.notes) || []).slice(0, 12);
@@ -306,7 +311,7 @@ window.AdminWarehouseWs = (() => {
       return {
         cls: 'ws-click',
         attrs: `data-ws-open="${esc(n.type === 'handover' ? n.id : n.handoverId || '')}"`,
-        cells: [`${kit.noteNo(n.no)} ${tags}`, esc(joinSaid(kit, [iso(houseName(kit, n)), n.orderNo || '', linesText(kit, n)])), esc(kit.who(n.by)), esc(kit.when(n.at)), kit.seesQty() ? `<span class="n">${esc(q)}</span>` : ''],
+        cells: [noteCell(kit, n.no, tags), esc(joinSaid(kit, [iso(houseName(kit, n)), n.orderNo || '', linesText(kit, n)])), esc(kit.who(n.by)), esc(kit.when(n.at)), kit.seesQty() ? `<span class="n">${esc(q)}</span>` : ''],
       };
     });
     return kit.table([[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [kit.seesQty() ? t('wh.col.qty') : '', 'n']], rows);
@@ -561,7 +566,7 @@ window.AdminWarehouseWs = (() => {
     if (!backs.length) return '';
     const q = kit.seesQty();
     const rows = backs.map((n) => ({
-      cells: [`${kit.noteNo(n.no)} ${backTag(kit, n)}`, esc(kit.when(n.at)), esc(kit.who(n.by)), ...KINDS.map((k) => (q ? kit.num(sum(n.lines, k)) : '—')),
+      cells: [noteCell(kit, n.no, backTag(kit, n)), esc(kit.when(n.at)), esc(kit.who(n.by)), ...KINDS.map((k) => (q ? kit.num(sum(n.lines, k)) : '—')),
         (n.photos || []).length ? esc(t('wh.ws.photosN', { n: kit.num(n.photos.length) })) : ''],
     }));
     return `<div class="wcard ws-returns"><h2>${esc(t('wh.ws.returns'))}</h2>${kit.table([[t('wh.col.note')], [t('wh.col.when')], [t('wh.col.by')], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n']), ['']], rows)}</div>`;
