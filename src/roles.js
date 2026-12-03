@@ -377,6 +377,8 @@ const ROUTES = {
   'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a workshop', 'لغى تسليم لورشة') },
   'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a workshop', 'استلم قطع من ورشة') },
   'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a workshop\'s gap', 'قرر فرق ورشة') },
+  // wh: no printing in house (picture ni-w4a): a gap is booked to its printer or workshop at once; Management changes it.
+  'POST /api/admin/warehouse/gaps/:id/change': { perm: 'approvals', limit: '8kb', label: L('Changed a printer\'s or workshop\'s gap', 'غيّر فرق مطبعة/ورشة') },
   'GET /api/admin/warehouse/gaps': { perm: 'approvals' },
   'POST /api/admin/warehouse/notes/:id/photos': { perm: 'wh', noBody: true, label: L('Added a photo to a warehouse note', 'حط صورة على إذن مخزن') },
   'GET /api/admin/warehouse/notes/:id/photos/:n': { perm: 'wh' },
