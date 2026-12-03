@@ -2264,7 +2264,7 @@ window.POD_STRINGS = {
   'film.previewDone': ['The film PDF is downloaded to look at ({len} cm). Nothing was sent or marked.', 'نزل ملف الفيلم PDF عشان تشوفه ({len} سم). مفيش حاجة اتبعتت أو اتعلّمت.'],
   'film.sendTitle': ['Send the film', 'ابعت الفيلم'],
   'film.sendWhat': ['{n} items on the film', 'فيلم عليه {n} منتجات'],
-  'film.sendWhatSub': ['{w} cm wide · {prints} prints, mirrored', 'عرض {w} سم · {prints} طبعات، معكوس'],
+  'film.sendWhatSub': ['{w} cm wide · {prints} prints, mirrored', 'عرض {w} سم، {prints} طبعات، معكوس'],
   'film.house': ['The printer', 'المطبعة'],
   'film.houseHelp': ['The printers that make DTF for these products (from each product\'s “Printers & workshops”).', 'المطابع اللي بتعمل DTF للمنتجات دي (من «المطابع والورش» بتاعة كل منتج).'],
   'film.houseNone': ['No printer is set to make DTF for these products yet: every place is shown.', 'مفيش مطبعة متحددة إنها بتعمل DTF للمنتجات دي لسه: كل الأماكن ظاهرة.'],
