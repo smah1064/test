@@ -1442,10 +1442,10 @@ window.AdminFinance = (() => {
       if (r.error) return billError(r);
       // (QA #76: a price or «مدفوع دلوقتي» typed like "1,5" is asked about first; what was answered stays with the bill.)
       d.sure = d.sure || [];
-      // (#102: filled from a photo: the read's id goes with the bill, so the photo stays with it.)
-      if (d.read && d.read.readId) r.body.readId = d.read.readId;
       // wh: a bill started from a warehouse receipt note (#219) is matched to it, while its supplier is still the note's.
       if (d.receiptId && d.partyId === d.receiptParty) r.body.receiptId = d.receiptId;
+      // (#102: filled from a photo: the read's id goes with the bill, so the photo stays with it.)
+      if (d.read && d.read.readId) r.body.readId = d.read.readId;
       // (#103: …and each line says which line of the read it was, and the unit factor answered: the server learns from it.)
       if (reader()) reader().saving(d, r.body);
       await savingFrom(root().querySelector('[data-fin-bill]'), d.sure, () => send('/api/admin/bills', 'POST', r.body));
