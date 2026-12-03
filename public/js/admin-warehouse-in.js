@@ -235,7 +235,8 @@ window.AdminWarehouseIn = (() => {
   // ---------- Loading ----------
   async function load(k) {
     const st = S(k);
-    const d = await k.api('/api/admin/warehouse/receipts');
+    // (Phase 2, stage 3: the notes of the place shown.)
+    const d = await k.api(k.withPlace('/api/admin/warehouse/receipts'));
     d.bills = {};
     d.partyInfo = {};
     // (The bills in full, for the match: Finance's own route, for whoever keeps the bills and sees the prices.)
@@ -320,6 +321,7 @@ window.AdminWarehouseIn = (() => {
     return `<div class="wcard in-note" id="in-note">
       <div class="whead"><h2>${esc(t('wh.in.note'))}<small>${esc(`${k.longDay(k.todayOf())}${sep(k)}${timeNow(k)}`)}</small></h2>${k.tag(t('wh.in.draft'))}</div>
       ${saved}
+      ${k.atLine()}
       <div class="fg">
         <div><label class="f" for="in-party">${esc(t('wh.in.supplier'))}</label><select id="in-party" class="win in-sel" data-in-party>${sups.length ? sups.map((p) => `<option value="${esc(p.id)}"${p.id === st.partyId ? ' selected' : ''}>${esc(k.tr(p.name))}</option>`).join('') : `<option value="">${esc(t('wh.in.noSuppliers'))}</option>`}</select></div>
         <div><label class="f" for="in-bill">${esc(t('wh.in.bill'))}</label><select id="in-bill" class="win in-sel" data-in-bill>${bills.map((b) => `<option value="${esc(b.id)}"${b.id === st.billId ? ' selected' : ''}>${esc(billLabel(k, b))}</option>`).join('')}${early ? `<option value=""${!st.billId ? ' selected' : ''}>${esc(t('wh.in.noBillYet'))}</option>` : ''}${noBillWay ? `<option value="">${esc(t('wh.in.noBills'))}</option>` : ''}</select></div>
@@ -516,7 +518,7 @@ window.AdminWarehouseIn = (() => {
     if (!list.length) return '';
     const rows = list.map((b) => {
       const names = (b.lines || []).map((l) => (k.itemOf(l.materialId) || {}).name || '').filter(Boolean).join(k.ar() ? '، ' : ', ');
-      const sub = [k.day(b.date), names, (b.notes || []).length ? t('wh.in.rPart', { nos: b.notes.map((x) => x.no).join(k.ar() ? '، ' : ', ') }) : ''].filter(Boolean).join(sep(k));
+      const sub = [k.day(b.date), names, (b.notes || []).length ? t('wh.in.rPart', { nos: b.notes.map((x) => k.ltr(x.no)).join(k.ar() ? '، ' : ', ') }) : ''].filter(Boolean).join(sep(k));
       return k.row(k.ico('🧾', (b.notes || []).length ? 'amber' : 'blue'), `<bdi class="l">${esc(b.no || t('wh.in.billNoNumber'))}</bdi>${esc(sep(k))}${esc(partyLabel(k, d, b.partyId))}`, esc(sub),
         k.has('wh.receive') ? `<div class="wacts"><button type="button" class="btn btn-sm${(b.notes || []).length ? '' : ' btn-dark'}" data-in-take="${esc(b.id)}">${esc(t((b.notes || []).length ? 'wh.in.rRest' : 'wh.todo.toReceiveGo'))}</button></div>` : '');
     }).join('');
@@ -556,6 +558,7 @@ window.AdminWarehouseIn = (() => {
     return `<div class="wcard in-note in-ret" id="in-note">
       <div class="whead"><h2>${esc(t('wh.in.ret'))}<small>${esc(`${k.longDay(k.todayOf())}${sep(k)}${timeNow(k)}`)}</small></h2><div class="wacts">${k.tag(t('wh.in.draft'))}<button type="button" class="btn btn-sm" data-in-mode="receipt">${esc(t('wh.in.retBack'))}</button></div></div>
       ${lr}
+      ${k.atLine()}
       <div class="fg two">
         <div><label class="f" for="in-ret-q">${esc(t('wh.in.retOrder'))}</label><div class="in-ret-find"><input id="in-ret-q" class="win in-in" data-in-ret-q autocomplete="off" dir="ltr" value="${esc(r.q || '')}" placeholder="POD-1324"><button type="button" class="btn" data-in-ret-find>${esc(t('wh.in.retFind'))}</button></div></div>
         <div><span class="f">${esc(t('wh.in.by'))}</span><span class="win dim in-by">${esc(myName(k))}</span></div>
@@ -694,7 +697,7 @@ window.AdminWarehouseIn = (() => {
     if (!lines.length) return void k.toast(k.t('wh.in.empty'), 'error');
     if (!st.partyId) return void k.toast(k.t('wh.in.pickSupplier'), 'error');
     st.saving = true;
-    const r = await k.send('/api/admin/warehouse/receipts', { partyId: st.partyId, ...(st.billId ? { billId: st.billId } : {}), lines });
+    const r = await k.send('/api/admin/warehouse/receipts', { partyId: st.partyId, ...(st.billId ? { billId: st.billId } : {}), lines, ...k.placeBody() });
     if (!r || !r.note) { st.saving = false; return; }
     const note = r.note;
     // (The photos of the delivery note, once the note has its number.)
@@ -898,7 +901,7 @@ window.AdminWarehouseIn = (() => {
     if (out.noTo.length) return void k.toast(k.t('wh.in.retPickTo'), 'error');
     if (!out.lines.length) return void k.toast(k.t('wh.in.retEmpty'), 'error');
     r.saving = true;
-    const res = await k.send('/api/admin/warehouse/returns', { itemId: it.itemId, lines: out.lines, ...(r.reason ? { reason: r.reason } : {}) });
+    const res = await k.send('/api/admin/warehouse/returns', { itemId: it.itemId, lines: out.lines, ...(r.reason ? { reason: r.reason } : {}), ...k.placeBody() });
     r.saving = false;
     if (!res || !res.note) return;
     k.toast(k.t('wh.in.retSaved', { no: res.note.no }));
@@ -1002,11 +1005,11 @@ window.AdminWarehouseIn = (() => {
     const k = window.AdminWarehouse.kit();
     const { t, esc } = k;
     const party = k.tr(w.partyName || '');
-    const no = w.no || t('wh.in.billNoNumber');
+    const no = w.no ? k.ltr(w.no) : t('wh.in.billNoNumber'); // (#233: the supplier's own bill number, as typed)
     const v = k.money(w.value);
     const head = w.short > 0 && w.over > 0 ? t('wh.in.bkBoth', { no, party, s: k.num(w.short), o: k.num(w.over), v })
       : w.short > 0 ? t('wh.in.bkShort', { no, party, n: k.num(w.short), v }) : t('wh.in.bkOver', { no, party, n: k.num(w.over), v });
-    const nos = (w.notes || []).join(k.ar() ? '، ' : ', ');
+    const nos = (w.notes || []).map(k.ltr).join(k.ar() ? '، ' : ', ');
     const items = (w.items || []).slice(0, 3).map((x) => t('wh.in.bkItem', { name: k.tr(x.name || ''), b: k.num(x.billed), c: k.num(x.counted) })).join(k.ar() ? '، ' : '; ');
     const sub = [nos ? `${items} ${t('wh.in.bkIn', { nos })}.` : `${items}.`, w.short > 0 ? t('wh.in.bkAskShort') : t('wh.in.bkAskOver')].join(' ');
     const go = JSON.stringify({ tab: 'warehouse', wh: 'in', bill: w.billId, party: w.partyId });

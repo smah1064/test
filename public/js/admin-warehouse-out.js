@@ -227,6 +227,17 @@ window.AdminWarehouseOut = (() => {
     const more = said.length > MAX ? [k.t('wh.andMore', { n: k.num(said.length - MAX) })] : [];
     return [...said.slice(0, MAX), ...more].join(sep(k));
   }
+  /**
+   * Phase 2, stage 3 (W-89): «مستني الخامة» and another of our places has it free: «فيه ٨ في المخزن الرئيسي» (without
+   * quantities, «فيه في …»), a transfer to make, never a block. '' with one place.
+   */
+  function elsewhereSaid(e, k) {
+    const at = new Map();
+    for (const w of e.waiting || []) for (const x of w.elsewhere || []) at.set(x.placeId, round3((at.get(x.placeId) || 0) + (Number(x.free) || 0)));
+    if (!at.size) return '';
+    const said = [...at].map(([id, n]) => (k.seesQty() ? k.t('wh.pl.elsewhere', { place: k.ourName(id) || id, n: k.num(n) }) : k.t('wh.pl.elsewhereAny', { place: k.ourName(id) || id })));
+    return ` <span class="pl-near">🔀 ${k.esc(said.join(sep(k)))}</span>`;
+  }
   /** The warehouse line under a piece: the shelf and its tag («جاهز للصرف» / «مستني الخامة» / …). */
   function lineInner(e, k) {
     const s = stateOf(e);
@@ -244,8 +255,8 @@ window.AdminWarehouseOut = (() => {
       return `${k.tag(k.t('wh.out.readyOn'), 'green')}${k.seesQty() && have != null && rm && (rm.lines || []).some((x) => x.shelf != null) ? ` <span>${k.esc(k.t('wh.out.readySame', { pcs: counted(k, have, 'pcs') }))}</span>` : ''}`;
     }
     // (#215: several sizes × colours: the lines short named, «مستني الخامة: أبيض S ناقص ٢، …».)
-    if (s === 'waiting' && many) return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(shortSaid(e, k))}</span>`;
-    if (s === 'waiting') return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(qtyOk ? k.t('wh.out.waitShelf', { shelf: k.num(l.shelf) }) : k.t('wh.out.waitBuy'))}</span>`;
+    if (s === 'waiting' && many) return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(shortSaid(e, k))}</span>${elsewhereSaid(e, k)}`;
+    if (s === 'waiting') return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(qtyOk ? k.t('wh.out.waitShelf', { shelf: k.num(l.shelf) }) : k.t('wh.out.waitBuy'))}</span>${elsewhereSaid(e, k)}`;
     return `${qtyOk ? `<span>📦 ${k.esc(qty != null ? k.t('wh.out.shelfFor', { shelf: k.num(l.shelf), n: k.num(qty) }) : k.t('wh.out.shelfOnly', { shelf: k.num(l.shelf) }))}</span> ` : '📦 '}${k.tag(k.t('wh.out.ready'), 'green')}`;
   }
   /** The buttons of a card: «اصرف ٢» / «اصرف برضه» / «استخدم الجاهزة»; nothing for the workshop's blank. */
@@ -300,9 +311,10 @@ window.AdminWarehouseOut = (() => {
   }
   async function load(k) {
     const s = st(k);
+    // (Phase 2, stage 3: the orders reserved at the place shown, W-84.)
     const [out, ready] = await Promise.all([
-      k.api('/api/admin/warehouse/out'),
-      k.api('/api/admin/warehouse/ready').catch(() => ({ items: [] })),
+      k.api(k.withPlace('/api/admin/warehouse/out')),
+      k.api(k.withPlace('/api/admin/warehouse/ready')).catch(() => ({ items: [] })),
       myName(k),
     ]);
     const entries = entriesOf(out, ready);
@@ -367,7 +379,7 @@ window.AdminWarehouseOut = (() => {
         <div><label class="f" for="wh-o-taker">${k.esc(k.t('wh.out.taker'))}</label><select id="wh-o-taker" class="wh-o-sel" data-wh-out-taker><option value=""${taker ? '' : ' selected'}>${k.esc(k.t('wh.out.takerPick'))}</option>${takers.map((x) => `<option value="${k.esc(x.value)}"${x.value === taker ? ' selected' : ''}>${k.esc(x.label)}</option>`).join('')}</select></div>
       </div>
       <button type="button" class="btn btn-primary btn-block" data-wh-out-save${n ? '' : ' disabled'}>${k.esc(k.t('wh.out.save'))}</button>
-      ${s.saved && s.saved.length ? `<div class="rule ok wh-o-saved" style="margin:10px 0 0"><span aria-hidden="true">✓</span><span>${k.esc(k.t('wh.out.saved', { nos: s.saved.join(sep(k)) }))}</span></div>` : ''}
+      ${s.saved && s.saved.length ? `<div class="rule ok wh-o-saved" style="margin:10px 0 0"><span aria-hidden="true">✓</span><span>${k.esc(k.t('wh.out.saved', { nos: s.saved.map(k.ltr).join(sep(k)) }))}</span></div>` : ''}
       <p class="muted small" style="margin:8px 0 0">${k.esc(k.t('wh.out.cover'))}</p>
     </div>`;
   }
@@ -409,6 +421,7 @@ window.AdminWarehouseOut = (() => {
     const to = tos.includes(b.to) ? b.to : tos[0];
     return `<div class="wcard wh-o-bulk">
       <div class="whead"><h2>${k.esc(k.t('wh.out.bulk'))} ${k.noteNo(nextNo((d.out && d.out.notes) || [], 'BLK'))}<small>${k.esc(k.t('wh.out.bulkSub'))}</small></h2></div>
+      ${k.atLine ? k.atLine() : ''}
       <div class="fg">
         <div><label class="f" for="wh-o-item">${k.esc(k.t('wh.out.item'))}</label><div class="wh-o-pick"><select id="wh-o-item" class="wh-o-sel" data-wh-out-bulk="key"><option value="">${k.esc(k.t('wh.out.pick'))}</option>${opts}</select><button type="button" class="btn wh-o-cam" data-wh-out-scan aria-label="${k.esc(k.t('wh.out.scan'))}" title="${k.esc(k.t('wh.out.scan'))}">📷</button></div></div>
         <div><label class="f" for="wh-o-qty">${k.esc(k.t('wh.out.qty'))}</label><div class="wh-o-qty"><input id="wh-o-qty" class="wh-o-in" type="text" inputmode="decimal" autocomplete="off" dir="auto" data-wh-out-bulk="qty" value="${k.esc(b.qty)}" placeholder="${k.esc(k.num(0))}"><span class="u">${k.esc(k.unit(m && m.unit))}</span></div></div>
@@ -487,7 +500,7 @@ window.AdminWarehouseOut = (() => {
       s.chosen = s.chosen.filter((x) => !part.includes(x));
     }
     s.saved = nos;
-    if (nos.length && !failed) k.toast(k.t('wh.out.saved', { nos: nos.join(sep(k)) }));
+    if (nos.length && !failed) k.toast(k.t('wh.out.saved', { nos: nos.map(k.ltr).join(sep(k)) }));
     await again(k);
   }
   /** «استخدم الجاهزة»: asked once, then the ready piece is issued for the order (an OUT note marked ready). */
@@ -506,7 +519,7 @@ window.AdminWarehouseOut = (() => {
     if (!k) return null;
     const r = await k.send('/api/admin/warehouse/issue', { itemId });
     if (!r || !r.note) return null;
-    k.toast(k.t('wh.out.saved', { nos: r.note.no }));
+    k.toast(k.t('wh.out.saved', { nos: k.ltr(r.note.no) }));
     try { await k.reloadHome(); } catch (e) { /* named next time */ }
     return r.note;
   }
@@ -525,7 +538,7 @@ window.AdminWarehouseOut = (() => {
     s.bulkErr = '';
     const tos = ['printing', 'packing'];
     const to = tos.includes(b.to) ? b.to : 'printing';
-    const r = await k.send('/api/admin/warehouse/bulk', { to, lines: [{ materialId: pick.materialId, variantId: pick.variantId, qty: q }] });
+    const r = await k.send('/api/admin/warehouse/bulk', { to, lines: [{ materialId: pick.materialId, variantId: pick.variantId, qty: q }], ...(k.placeBody ? k.placeBody() : {}) });
     if (!r || !r.note) return;
     k.toast(k.t('wh.out.bulkDone', { no: r.note.no, what: k.linesSaid(r.note.lines, 2) || k.lineName(pick.materialId, pick.variantId), to: k.t(`wh.to.${to}`) }));
     s.bulk = { key: '', qty: '', to: '', toSet: false };

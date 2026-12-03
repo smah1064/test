@@ -74,6 +74,16 @@
 /* #217: a product code (on its labels, typed in the scan box, sent to the supplier) never breaks over two lines
    («1001-01-» / «01»): the code under an item's name, here and in «مرتجع من عميل». */
 .whm .buy-group td small bdi.l,.whm .in-ret-body td small bdi.l{white-space:nowrap}
+/* ---- «قائمة الشراء» over several places (stage 4, picture pl-5b): the rule on top, «لمين», «مش في القايمة» ---- */
+.whm .rule.buy-all{flex-wrap:nowrap;align-items:flex-start}
+.whm .rule.buy-all>span:last-child{min-width:0}
+.whm .buy-trlink{font:inherit;font-weight:700;color:#ca3d1a;text-underline-offset:3px;white-space:nowrap}
+.whm .buy-why{display:block;min-width:0}
+.whm .buy-why small.buy-tr{color:#5b2ab8;font-weight:600}
+.whm .buy-pl{display:inline-block;padding:1px 8px;border-radius:999px;background:#eef1f6;color:#3d4452;font-size:12.5px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.whm .buy-group table.wt td.buy-for{white-space:nowrap}
+.whm .buy-cov .wrow>div>b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.whm .buy-cov .wrow small{overflow-wrap:anywhere}
 
 /* ---------- Phones ---------- */
 @media (max-width:700px){
@@ -96,4 +106,7 @@
   .whm .buy-group table.wt.stack td:empty{display:none}
   .whm .buy-group table.wt.stack .buy-qcell{width:auto;justify-content:flex-end}
   .whm .buy-group table.wt.stack .win.buy-q{width:110px}
+  .whm .buy-group table.wt.stack td .buy-why{flex:1 1 auto;text-align:start}
+  .whm .buy-trlink{display:inline-flex;align-items:center;min-height:44px}
+  .whm .buy-cov .wrow>.wacts{justify-content:flex-start}
 }

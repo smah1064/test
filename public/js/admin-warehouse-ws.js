@@ -243,7 +243,8 @@ window.AdminWarehouseWs = (() => {
   async function loadPlan(kit, s) {
     try {
       const q = `itemId=${encodeURIComponent(s.itemId)}${s.jobId ? `&jobId=${encodeURIComponent(s.jobId)}` : ''}`;
-      const p = await kit.api(`/api/admin/warehouse/handover/plan?${q}`);
+      // (Phase 2, stage 3: the shelf of the place it goes out from, the one shown.)
+      const p = await kit.api(kit.withPlace(`/api/admin/warehouse/handover/plan?${q}`));
       s.plan = p;
       const parties = (kit.home() && kit.home().parties) || [];
       const planParty = p.houseId ? partyIdOf(p.houseId, parties) : '';
@@ -263,7 +264,7 @@ window.AdminWarehouseWs = (() => {
     const st = kit.state('ws');
     const s = st.slip;
     const [d] = await Promise.all([
-      kit.api('/api/admin/warehouse/workshops'),
+      kit.api(kit.withPlace('/api/admin/warehouse/workshops')),
       s && !s.plan && !s.planErr ? loadPlan(kit, s) : null,
       (st.open || s) && PHONES === null && kit.can('houses.view') ? loadPhones(kit) : null,
     ]);
@@ -414,6 +415,7 @@ window.AdminWarehouseWs = (() => {
     const total = tot.lines ? kit.num(sum(tot.lines, 'qty')) : '—';
     return `<div class="wcard ws-slip ws-new">
         <div class="whead"><h2>${esc(t('wh.ws.newTitle'))}${head}</h2></div>
+        ${kit.atLine()}
         <div class="paper ws-paper-in">
           <div class="ph"><div><b>${esc(t('wh.ws.paperTitle'))}</b><span class="muted small"><span class="note-no">WS-…</span>${esc(sepOf(kit))}${esc(stamp(kit))}</span></div><span class="logo">${esc(t('wh.ws.logo'))}</span></div>
           <label class="f" for="ws-house">${esc(t('wh.ws.toWho'))}</label>${sel}
@@ -496,8 +498,11 @@ window.AdminWarehouseWs = (() => {
     });
     const cols = [[t('wh.col.item')], [t('wh.ws.col.sent'), 'n'], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n ws-k'])];
     const sub = t('wh.ws.backSub', { house: iso(houseName(kit, ho)), day: kit.day(ho.date), no: ho.no });
+    // (Phase 2, stage 3: the unused pieces come back to the place it went out from, W-89.)
+    const backAt = kit.where() && kit.where().several ? `<p class="pl-at">📍 ${esc(t('wh.pl.at', { place: kit.ourName(ho.placeId || 'main') }))}</p>` : '';
     return `<div class="wcard ws-back" data-ws-back="${esc(ho.no)}">
         <div class="whead"><h2>${esc(t('wh.ws.back'))}<small>${esc(sub)}</small></h2></div>
+        ${backAt}
         ${q ? `<div class="gap ws-gap" data-ws-boxes>${boxes(kit, tot, { sentLabel: anyBack ? 'wh.ws.k.out' : 'wh.ws.k.sent', sent: anyBack ? tot.out : tot.sent })}</div>` : ''}
         ${kit.table(cols, rows, null, 'stack ws-bt')}
         <span class="f ws-phlabel">${esc(t('wh.ws.photos'))}</span>
@@ -636,7 +641,7 @@ window.AdminWarehouseWs = (() => {
     s.err = !s.partyId ? t('wh.ws.pickHouse') : r.error ? t(r.error === 'badQty' ? 'wh.ws.badQty' : 'wh.ws.needLine') : '';
     if (s.err) { kit.render(); return; }
     const note = String(s.note || '').trim();
-    const res = await post(kit, s, 'new', '/api/admin/warehouse/handovers', { itemId: s.itemId, ...(s.jobId ? { jobId: s.jobId } : {}), houseId: s.partyId, ...(s.due ? { due: s.due } : {}), lines: r.lines, ...(note ? { note } : {}) });
+    const res = await post(kit, s, 'new', '/api/admin/warehouse/handovers', { itemId: s.itemId, ...(s.jobId ? { jobId: s.jobId } : {}), houseId: s.partyId, ...(s.due ? { due: s.due } : {}), lines: r.lines, ...(note ? { note } : {}), ...kit.placeBody() });
     if (!res || !res.note) { kit.render(); return; }
     const n = res.note;
     if (s.plan.productName) NAMES.set(n.id, s.plan.productName);

@@ -16,6 +16,9 @@
  * /api/admin/warehouse/ticks); the Operations people who may issue when the storekeeper is away (PUT
  * /api/admin/warehouse/cover/:id; a protected Management account shows no switch); who has the role. Words:
  * js/i18n-admin-warehouse-items.js; styles: css/admin-warehouse.css and css/admin-warehouse-items.css (.whm).
+ * wh: with two places of ours or more (phase 2, picture pl-7, W-90 points 4–5): «مين عنده الدور ده، وفين», each
+ * storekeeper's places ticked (PUT /api/admin/warehouse/places-of/:id, saved at once; a storekeeper keeps one at least),
+ * what he then sees in «المخزن»; the cover's own places; who sees every place. With one place: as before.
  */
 window.AdminStaff = (() => {
   'use strict';
@@ -51,6 +54,10 @@ window.AdminStaff = (() => {
     whBusy: false,
     whMsg: '',
     whCoverMsg: '',
+    // wh: phase 2 (several places of ours, picture pl-7): whose places card is open (undefined: the first storekeeper's;
+    // '': none), and what went wrong per person (person id -> the server's words).
+    whOpen: undefined,
+    whPlMsg: {},
   };
 
   const me = () => (cfg && cfg.access()) || {};
@@ -143,11 +150,127 @@ window.AdminStaff = (() => {
   function whSwitch(attrs, on, label, disabled) {
     return `<button type="button" class="wh-sw" role="switch" aria-checked="${on ? 'true' : 'false'}" aria-label="${esc(label)}" ${attrs}${disabled ? ' disabled aria-busy="true"' : ''}><span class="sw2${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
   }
+
+  // ---------- wh: phase 2, several places of ours (picture pl-7; W-83, W-90 points 4–5) ----------
+  /** Our open places (GET /api/admin/warehouse/ticks `places`); none from an older server. */
+  const whPlaces = () => (S.wh && Array.isArray(S.wh.places) ? S.wh.places : []);
+  /** Two places or more: the places' ticks are drawn. With one place the screen stays as it was. */
+  const whSeveral = () => whPlaces().length > 1;
+  const whPlaceName = (p) => (p ? POD.tr(p.name) || p.id : '');
+  const whProduction = () => whPlaces().find((p) => p.id === S.wh.production) || whPlaces().find((p) => p.production) || whPlaces()[0];
+  const whIsKeeper = (id) => (S.wh.storekeepers || []).some((k) => k.id === id);
+  /** Sees every place (Management, Finance): no places to tick. */
+  const whSeesAll = (u) => rolesOf(u).some((r) => r === 'owner' || r === 'finance');
+  /**
+   * The places ticked for someone: { ids, byDefault }. A storekeeper with none ticked works in the production place until
+   * one is (shown ticked, `byDefault`); the cover with none covers there (shown as none, with a line saying so).
+   */
+  function whTicked(x) {
+    const live = whPlaces().map((p) => p.id);
+    const ids = (x.places || []).filter((id) => live.includes(id));
+    if (ids.length || !whIsKeeper(x.id) || !whProduction()) return { ids, byDefault: false };
+    return { ids: [whProduction().id], byDefault: true };
+  }
+  /** Whose card is open: the one picked, else the first storekeeper with places to tick. */
+  function whOpenId() {
+    if (S.whOpen !== undefined) return S.whOpen;
+    const k = (S.wh.storekeepers || []).find((x) => { const u = person(x.id) || {}; return !isLocked(u) && !whSeesAll(u); });
+    return k ? k.id : '';
+  }
+  /** A place as a tick chip (the closed card and the cover): ✔ when ticked. */
+  function whChip(id, p, on) {
+    return `<button type="button" class="pl-tk-chip${on ? ' on' : ''}" role="checkbox" aria-checked="${on}" data-st-wh-pl="${esc(p.id)}" data-st-wh-pl-who="${esc(id)}"${S.whBusy ? ' disabled aria-busy="true"' : ''}><i aria-hidden="true">${on ? '✔' : ''}</i><bdi>${esc(whPlaceName(p))}</bdi>${p.production ? ` <span class="pl-star" title="${esc(t('wh.ticks.plProduction'))}">⭐</span>` : ''}</button>`;
+  }
+  const whChips = (id, ids) => `<div class="pl-tk-chips" role="group" aria-label="${esc(t('wh.ticks.plPlaces'))}"><span class="pl-tk-lbl" aria-hidden="true">📍 ${esc(t('wh.ticks.plPlaces'))}</span>${whPlaces().map((p) => whChip(id, p, ids.includes(p.id))).join('')}</div>`;
+  const whEvery = () => `<span class="tg">🌐 ${esc(t('wh.ticks.plEvery'))}</span>`;
+  const whPlMsgHtml = (id) => (S.whPlMsg[id] ? `<p class="na-note bad wh-tk-msg pl-tk-msg" role="alert">${esc(S.whPlMsg[id])}</p>` : '');
+  /** What a storekeeper then sees in «المخزن»: «مكانك: …» with one place, the place switcher with more (as js/admin-warehouse.js draws it). */
+  function whSeesHtml(name, ids) {
+    const mine = whPlaces().filter((p) => ids.includes(p.id));
+    if (!mine.length) return '';
+    const one = mine.length === 1;
+    const bar = one
+      ? `<p class="pl-one">📍 ${esc(t('wh.pl.yours'))}: <b><bdi>${esc(whPlaceName(mine[0]))}</bdi></b></p>`
+      : `<div class="pl-bar"><span class="pl-lbl">📍 ${esc(t('wh.pl.label'))}</span><div class="pl-chips">${mine.map((p, i) => `<span class="pl-chip${i ? '' : ' on'}"><bdi>${esc(whPlaceName(p))}</bdi>${p.production ? ' <span class="pl-star" aria-hidden="true">⭐</span>' : ''}</span>`).join('')}</div></div>`;
+    return `<div class="pl-tk-see" data-st-wh-sees>
+        <p class="pl-tk-h">👁️ ${esc(t('wh.ticks.plSee', { name: iso(name) }))}</p>
+        <div class="pl-tk-case"><span class="tg${one ? ' green' : ''}">${esc(t(one ? 'wh.ticks.plNowOne' : 'wh.ticks.plNowMany'))}</span>${bar}<small>${esc(one ? t('wh.ticks.plSeeOne', { place: iso(whPlaceName(mine[0])) }) : t('wh.ticks.plSeeMany'))}</small></div>
+      </div>`;
+  }
+  /** One storekeeper in «مين عنده الدور ده، وفين»: open (the places' boxes, what he sees), else his places as chips. */
+  function whKeeperHtml(k) {
+    const u = person(k.id) || {};
+    const since = whDay(u.createdAt);
+    const sub = since ? t('wh.ticks.since', { role: t('role.warehouse'), day: since }) : t('role.warehouse');
+    const face = `<span class="na-avatar" aria-hidden="true">${esc(initial(k.name))}</span><span class="pl-tk-name"><b><bdi>${esc(k.name)}</bdi></b><small>${esc(sub)}</small></span>`;
+    // (A protected Management account is never changed from the dashboard, and Management and Finance see every place.)
+    if (isLocked(u) || whSeesAll(u)) {
+      return `<div class="pl-tk-person" data-st-wh-keeper="${esc(k.id)}"><div class="pl-tk-who">${face}</div><span class="pl-tk-all">${isLocked(u) ? `<small class="wh-prot">${esc(t('wh.ticks.protected'))}</small>` : ''}${whEvery()}</span></div>`;
+    }
+    const { ids, byDefault } = whTicked(k);
+    const open = whOpenId() === k.id;
+    const who = `<button type="button" class="pl-tk-who" data-st-wh-open="${esc(k.id)}" aria-expanded="${open}">${face}<span class="pl-tk-arrow" aria-hidden="true">▾</span></button>`;
+    const dflt = byDefault ? `<p class="pl-tk-dflt">${esc(t('wh.ticks.plDefault', { place: iso(whPlaceName(whProduction())) }))}</p>` : '';
+    if (!open) return `<div class="pl-tk-person" data-st-wh-keeper="${esc(k.id)}">${who}${whChips(k.id, ids)}${dflt}${whPlMsgHtml(k.id)}</div>`;
+    const boxes = whPlaces().map((p) => {
+      const small = [p.address ? `<bdi>${esc(p.address)}</bdi>` : '', p.production ? esc(t('wh.ticks.plProduction')) : ''].filter(Boolean).join(esc(POD.sep ? POD.sep() : ' · '));
+      return `<label class="st-check"><input type="checkbox" data-st-wh-pl="${esc(p.id)}" data-st-wh-pl-who="${esc(k.id)}"${ids.includes(p.id) ? ' checked' : ''}${S.whBusy ? ' disabled' : ''}><span><b><bdi>${esc(whPlaceName(p))}</bdi>${p.production ? ` <span class="pl-star" title="${esc(t('wh.ticks.plProduction'))}">⭐</span>` : ''}</b>${small ? `<small>${small}</small>` : ''}</span></label>`;
+    }).join('');
+    return `<div class="pl-tk-person open" data-st-wh-keeper="${esc(k.id)}">
+        ${who}
+        <fieldset class="st-roles-pick pl-tk-pick"><legend>📍 ${esc(t('wh.ticks.plPlaces'))}<small>${esc(t('wh.ticks.plPlacesSub'))}</small></legend>${boxes}</fieldset>
+        ${dflt}${whPlMsgHtml(k.id)}
+        ${whSeesHtml(k.name, ids)}
+        <p class="pl-tk-must">⚠️ ${esc(t('wh.ticks.plMust'))}</p>
+      </div>`;
+  }
+  /** «مين عنده الدور ده، وفين» (replaces «مين عنده الدور ده» with two places or more). */
+  function whWhereHtml() {
+    const keepers = (S.wh.storekeepers || []).map(whKeeperHtml).join('');
+    return `<div class="wcard pl-tk-card" data-st-wh-where>
+        <div class="whead"><h2>${esc(t('wh.ticks.plWho'))}<small>${esc(t('wh.ticks.plWhoSub'))}</small></h2><span class="mg">${esc(t('wh.ticks.mgOnly'))}</span></div>
+        ${keepers || `<p class="muted small">${esc(t('wh.ticks.whoNone'))}</p>`}
+      </div>`;
+  }
+  /** The cover's own places, under his switch (only while it is on): none ticked = the production place. */
+  function whCoverPlacesHtml(c) {
+    if (!c.issue) return '';
+    const { ids } = whTicked(c);
+    const none = ids.length ? '' : `<small class="pl-tk-dflt">${esc(t('wh.ticks.plCoverNone', { place: iso(whPlaceName(whProduction())) }))}</small>`;
+    return `${whChips(c.id, ids)}${none}${whPlMsgHtml(c.id)}`;
+  }
+  /** Under the cover: each one covers only in his places, and where no one covers. */
+  function whCoverNoteHtml() {
+    const on = (S.wh.cover || []).filter((c) => c.issue && !isLocked(person(c.id) || {}));
+    if (!on.length) return '';
+    const prod = whProduction();
+    const covered = new Set(on.flatMap((c) => { const { ids } = whTicked(c); return ids.length ? ids : prod ? [prod.id] : []; }));
+    const bare = whPlaces().filter((p) => !covered.has(p.id)).map((p) => iso(whPlaceName(p)));
+    return `<p class="muted small pl-tk-note">${esc(t('wh.ticks.plCoverNote'))}${bare.length ? ` ${esc(t('wh.ticks.plNoCover', { places: bare.join(comma()) }))}` : ''}</p>`;
+  }
+  /** «بيشوفوا كل الأماكن»: Finance (by name) and Management. */
+  function whAllHtml() {
+    const fin = (S.staff || []).filter((u) => u.active !== false && rolesOf(u).includes('finance') && !rolesOf(u).includes('owner'));
+    const row = (ico, title, sub, auto) => `<div class="wrow"><span class="ico" aria-hidden="true">${ico}</span><div><b${auto ? ' dir="auto"' : ''}>${esc(title)}</b><small>${esc(sub)}</small></div><div class="q">${whEvery()}</div></div>`;
+    const rows = fin.length ? fin.map((u) => row('👤', u.name || u.username, t('wh.ticks.plFinOf', { role: t('role.finance') }), true)).join('') : row('👤', t('role.finance'), t('wh.ticks.plFin'));
+    return `<div class="wcard" data-st-wh-all>
+        <h2>${esc(t('wh.ticks.plAll'))}<small>${esc(t('wh.ticks.plAllSub'))}</small></h2>
+        <div class="wrows">${rows}${row('🛡️', t('role.owner'), t('wh.ticks.plMgmt'))}</div>
+      </div>`;
+  }
+  /** The role's rule with two places or more: the ticks stay the role's, each uses them in his own places. */
+  function whRuleHtml() {
+    const [a, b] = t('wh.ticks.plRule', { only: '\u0000' }).split('\u0000');
+    return `<div class="rule pl-tk-rule"><span aria-hidden="true">📍</span><span>${esc(a)}<b>${esc(t('wh.ticks.plRuleOnly'))}</b>${esc(b || '')}</span></div>`;
+  }
+
   function whTicksHtml() {
     if (!whMine()) return '';
     if (!S.wh) return `<div class="whm st-wh" id="st-wh">${S.whErr ? `<p class="na-note bad" role="alert">${esc(S.whErr)}</p>` : `<p class="st-hint">${esc(t('wh.ticks.loading'))}</p>`}</div>`;
     const on = whOn();
     const saved = whSaved();
+    // wh: two places of ours or more (phase 2, picture pl-7); with one, everything below is as before.
+    const several = whSeveral();
     const ticks = S.wh.ticks.map((x) => {
       const name = whTickName(x);
       const isOn = on.includes(x.id);
@@ -161,7 +284,9 @@ window.AdminStaff = (() => {
       const sub = rolesOf(u).map((r) => t('role.' + r)).join(POD.sep ? POD.sep() : ' · ');
       // (A protected Management account is never changed from the dashboard: no switch. Management's rule, 30 Nov.)
       const locked = isLocked(u);
-      return `<div class="tick" data-st-wh-person="${esc(c.id)}"><div><b dir="auto">${esc(c.name)}</b><small>${esc(sub)}${locked ? `${sub ? ' · ' : ''}<span class="wh-prot">${esc(t('wh.ticks.protected'))}</span>` : ''}</small></div>${locked ? '' : whSwitch(`data-st-wh-cover="${esc(c.id)}"`, c.issue, c.name, S.whBusy)}</div>`;
+      // wh: with two places or more, the cover's own places under his switch (W-90 point 5).
+      const pl = several && !locked ? whCoverPlacesHtml(c) : '';
+      return `<div class="tick${pl ? ' pl-tk-cov' : ''}" data-st-wh-person="${esc(c.id)}"><div><b dir="auto">${esc(c.name)}</b><small>${esc(sub)}${locked ? `${sub ? ' · ' : ''}<span class="wh-prot">${esc(t('wh.ticks.protected'))}</span>` : ''}</small></div>${locked ? '' : whSwitch(`data-st-wh-cover="${esc(c.id)}"`, c.issue, c.name, S.whBusy)}${pl}</div>`;
     }).join('');
     const keepers = (S.wh.storekeepers || []).map((k) => {
       const u = person(k.id) || {};
@@ -169,30 +294,49 @@ window.AdminStaff = (() => {
       return `<div class="wrow" data-st-wh-keeper="${esc(k.id)}"><span class="ico" aria-hidden="true">👤</span><div><b dir="auto">${esc(k.name)}</b><small>${esc(since ? t('wh.ticks.since', { role: t('role.warehouse'), day: since }) : t('role.warehouse'))}</small></div></div>`;
     }).join('');
     const dirty = !sameSet(on, saved);
-    return `
-        <div class="whm st-wh" id="st-wh">
-          <p class="lead">${esc(t('wh.ticks.lead'))}</p>
-          <div class="g2">
+    const role = `
             <div class="wcard" data-st-wh-ticks>
               <div class="whead"><h2>${esc(t('wh.ticks.title'))}<small>${esc(t('wh.ticks.sub'))}</small></h2><span class="mg">${esc(t('wh.ticks.mgOnly'))}</span></div>
+              ${several ? whRuleHtml() : ''}
               <div class="wrows">${ticks}${gap}</div>
               ${S.whMsg ? `<p class="na-note bad wh-tk-msg" role="alert">${esc(S.whMsg)}</p>` : ''}
               <div class="wacts" style="justify-content:flex-end;margin-top:12px"><button type="button" class="btn" data-st-wh-reset ${S.whBusy ? 'disabled' : ''}>${esc(t('wh.ticks.reset'))}</button><button type="button" class="btn btn-primary" data-st-wh-save ${S.whBusy || !dirty ? 'disabled' : ''}>${esc(t('wh.ticks.save'))}</button></div>
-            </div>
-            <div class="stack">
+            </div>`;
+    const coverCard = `
               <div class="wcard" data-st-wh-cover-card>
                 <h2>${esc(t('wh.ticks.cover'))}<small>${esc(t('wh.ticks.coverSub'))}</small></h2>
                 ${cover ? `<div class="wrows">${cover}</div>` : `<p class="muted small">${esc(t('wh.ticks.coverNone'))}</p>`}
                 ${S.whCoverMsg ? `<p class="na-note bad wh-tk-msg" role="alert">${esc(S.whCoverMsg)}</p>` : ''}
-              </div>
+                ${several ? whCoverNoteHtml() : ''}
+              </div>`;
+    const fin = `
+              <div class="wcard dash">
+                <h3>${esc(t('role.finance'))}</h3>
+                <p class="muted small" style="margin:0">${esc(t('wh.ticks.fin'))}</p>
+              </div>`;
+    // wh: two places or more (picture pl-7): who works where above the role's ticks; who sees every place by the cover.
+    if (several) {
+      return `
+        <div class="whm st-wh pl-tk" id="st-wh">
+          <p class="lead">${esc(t('wh.ticks.lead'))} ${esc(t('wh.ticks.plLead'))}</p>
+          <div class="g2">
+            <div class="stack">${whWhereHtml()}${role}</div>
+            <div class="stack">${coverCard}${whAllHtml()}${fin}</div>
+          </div>
+        </div>`;
+    }
+    return `
+        <div class="whm st-wh" id="st-wh">
+          <p class="lead">${esc(t('wh.ticks.lead'))}</p>
+          <div class="g2">
+            ${role}
+            <div class="stack">
+              ${coverCard}
               <div class="wcard" data-st-wh-who>
                 <h2>${esc(t('wh.ticks.who'))}</h2>
                 ${keepers ? `<div class="wrows">${keepers}</div>` : `<p class="muted small">${esc(t('wh.ticks.whoNone'))}</p>`}
               </div>
-              <div class="wcard dash">
-                <h3>${esc(t('role.finance'))}</h3>
-                <p class="muted small" style="margin:0">${esc(t('wh.ticks.fin'))}</p>
-              </div>
+              ${fin}
             </div>
           </div>
         </div>`;
@@ -247,6 +391,39 @@ window.AdminStaff = (() => {
     S.whBusy = false;
     render();
     focusOn(`[data-st-wh-cover="${CSS.escape(id)}"]`);
+  }
+  // wh: phase 2 (picture pl-7). A storekeeper's card opened or closed (one open at a time).
+  function whOpenCard(id) {
+    if (!S.wh) return;
+    S.whOpen = whOpenId() === id ? '' : id;
+    render();
+    focusOn(`[data-st-wh-open="${CSS.escape(id)}"]`);
+  }
+  // wh: one place ticked or unticked for someone, saved at once (PUT /api/admin/warehouse/places-of/:id). The server
+  // refuses a storekeeper's last place, in the page's words: said under him, and his boxes stay as saved.
+  async function whPlace(id, placeId) {
+    if (!S.wh || S.whBusy || !id || !placeId) return;
+    const x = (S.wh.storekeepers || []).find((y) => y.id === id) || (S.wh.cover || []).find((y) => y.id === id);
+    if (!x || isLocked(person(id) || {})) return;
+    const cur = whTicked(x).ids;
+    const next = cur.includes(placeId) ? cur.filter((p) => p !== placeId) : [...cur, placeId];
+    const places = whPlaces().map((p) => p.id).filter((p) => next.includes(p));
+    S.whBusy = true;
+    delete S.whPlMsg[id];
+    render();
+    try {
+      const r = await cfg.api(`/api/admin/warehouse/places-of/${encodeURIComponent(id)}`, { method: 'PUT', headers: JSON_HEADERS, body: JSON.stringify({ places }) });
+      // (The «الأماكن» answer: each worker's places as saved now.)
+      const w = r && Array.isArray(r.workers) ? r.workers.find((y) => y.id === id) : null;
+      const got = w && Array.isArray(w.places) ? w.places : places;
+      for (const y of [...(S.wh.storekeepers || []), ...(S.wh.cover || [])]) if (y.id === id) y.places = got.slice();
+      POD.toast(t('wh.ticks.plSaved', { name: iso(x.name) }));
+    } catch (e) {
+      if (e.status !== 401) S.whPlMsg[id] = e.message;
+    }
+    S.whBusy = false;
+    render();
+    focusOn(`[data-st-wh-pl-who="${CSS.escape(id)}"][data-st-wh-pl="${CSS.escape(placeId)}"]`);
   }
   /** The line about customers' transfers for a set of roles: part of a role they hold, or the role to give them. */
   function payHint(picked) {
@@ -604,6 +781,11 @@ window.AdminStaff = (() => {
       if (e.target.closest('[data-st-wh-save]')) return void whSave();
       const wc = e.target.closest('[data-st-wh-cover]');
       if (wc) return void whCover(wc.dataset.stWhCover);
+      // wh: the places ticked per person (phase 2, picture pl-7): a card opened, a place ticked (a box or a chip).
+      const wo = e.target.closest('[data-st-wh-open]');
+      if (wo) return void whOpenCard(wo.dataset.stWhOpen);
+      const wp = e.target.closest('[data-st-wh-pl]');
+      if (wp) return void whPlace(wp.dataset.stWhPlWho, wp.dataset.stWhPl);
       if (e.target.closest('[data-st-add-open]')) return void openAdd();
       if (e.target.closest('[data-st-add-cancel]')) {
         S.adding = false;
@@ -680,6 +862,8 @@ window.AdminStaff = (() => {
       S.msg = {};
       S.sig = '';
       Object.assign(S, { wh: null, whErr: '', whDraft: null, whBusy: false, whMsg: '', whCoverMsg: '' });
+      // wh: phase 2, the places' cards (picture pl-7).
+      Object.assign(S, { whOpen: undefined, whPlMsg: {} });
       if (box()) box().innerHTML = '';
     },
   };

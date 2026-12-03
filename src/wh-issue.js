@@ -25,6 +25,7 @@
 const stock = require('./stock');
 const wh = require('./warehouse');
 const whHouse = require('./wh-house');
+const places = require('./wh-places');
 
 const MAIN = stock.MAIN;
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
@@ -42,49 +43,86 @@ const taken = stock.tookFor;
 const keyOf = (x) => (typeof x.variantId === 'string' ? x.variantId : '');
 
 /**
- * What paid items hold: { byMaterial: Map(materialId → { [variantId]: qty }), items: [{ order, item, lines }] } (items
- * oldest order first, each with its plan). Items already issued or done hold nothing (their pieces left the shelf).
+ * What paid items hold: { byMaterial: Map(materialId → { [variantId]: qty }), byPlace: Map(placeId → the same),
+ * items: [{ order, item, lines, place }] } (items oldest order first, each with its plan). Items already issued or done
+ * hold nothing (their pieces left the shelf). Phase 2 (W-84, W-90 point 2): each item is reserved at the production
+ * place of the day its order was paid (src/wh-places.js orderPlace); `byMaterial` adds every place up.
  */
 function reservations(db, open) {
   const byMaterial = new Map();
+  const byPlace = new Map();
   const items = [];
   for (const x of [...open].sort((a, b) => String(a.order.createdAt).localeCompare(String(b.order.createdAt)) || (a.order.items || []).indexOf(a.item) - (b.order.items || []).indexOf(b.item))) {
     if (taken(db, x.item.id)) continue;
     // (Stage 3: less what was handed over to a workshop for it, W-44.)
     const lines = whHouse.planLeft(db, x.item, x.args);
     if (!lines.length) continue;
+    const place = places.orderPlace(db, x.order);
+    if (!byPlace.has(place)) byPlace.set(place, new Map());
     for (const l of lines) {
-      if (!byMaterial.has(l.materialId)) byMaterial.set(l.materialId, {});
-      const r = byMaterial.get(l.materialId);
-      r[keyOf(l)] = round3((r[keyOf(l)] || 0) + l.qty);
+      for (const map of [byMaterial, byPlace.get(place)]) {
+        if (!map.has(l.materialId)) map.set(l.materialId, {});
+        const r = map.get(l.materialId);
+        r[keyOf(l)] = round3((r[keyOf(l)] || 0) + l.qty);
+      }
     }
-    items.push({ order: x.order, item: x.item, lines });
+    items.push({ order: x.order, item: x.item, lines, place });
   }
-  return { byMaterial, items };
+  return { byMaterial, byPlace, items };
+}
+/** What paid items hold at some of our places (a screen showing them): Map(materialId → { [variantId]: qty }). */
+function reservedAt(res, at) {
+  const out = new Map();
+  for (const p of at) {
+    for (const [mid, r] of res.byPlace.get(p) || []) {
+      if (!out.has(mid)) out.set(mid, {});
+      const o = out.get(mid);
+      for (const [vid, q] of Object.entries(r)) o[vid] = round3((o[vid] || 0) + q);
+    }
+  }
+  return out;
 }
 /**
- * «مستني الخامة»: Map(itemId → [{ materialId, variantId, short }]): the items whose share of the shelf isn't there,
- * the shelf going to the oldest orders first. A stock item not kept per size × colour: its whole shelf.
+ * «مستني الخامة»: Map(itemId → [{ materialId, variantId, short, elsewhere? }]): the items whose share of the shelf isn't
+ * there, the shelf going to the oldest orders first. A stock item not kept per size × colour: its whole shelf.
+ * Phase 2 (W-89): the shelf of the place the item is reserved at. When another of our places has the line free (its
+ * shelf less its waiting waste and what its own orders hold), `elsewhere: [{ placeId, free }]` says so: a transfer to
+ * suggest, never a block (W-84).
  */
 function waitingItems(db, res) {
   const left = new Map();
   // (#222: less what waste waiting for Management holds: those pieces are no order's.)
-  const held = whHouse.wasteHeld(db);
-  const shelf = (materialId, variantId) => {
-    const k = `${materialId}\u0000${variantId === undefined ? '*' : variantId}`;
-    if (!left.has(k)) left.set(k, round3(stock.stockOf(db, materialId, { variantId, placeId: MAIN }).qty - ((held.get(whHouse.keyOf(materialId, variantId)) || {}).qty || 0)));
+  const held = new Map();
+  const heldAt = (p) => { if (!held.has(p)) held.set(p, whHouse.wasteHeld(db, p)); return held.get(p); };
+  const shelf = (placeId, materialId, variantId) => {
+    const k = `${placeId}\u0000${materialId}\u0000${variantId === undefined ? '*' : variantId}`;
+    if (!left.has(k)) left.set(k, round3(stock.stockOf(db, materialId, { variantId, placeId }).qty - ((heldAt(placeId).get(whHouse.keyOf(materialId, variantId)) || {}).qty || 0)));
     return k;
   };
   const out = new Map();
+  const asked = [];
   for (const it of res.items) {
+    const place = it.place || MAIN;
     const short = [];
     for (const l of it.lines) {
-      const k = shelf(l.materialId, l.variantId);
+      const k = shelf(place, l.materialId, l.variantId);
       const has = Math.max(0, left.get(k));
-      if (has + 1e-9 < l.qty) short.push({ materialId: l.materialId, variantId: keyOf(l), short: round3(l.qty - has) });
+      if (has + 1e-9 < l.qty) {
+        const row = { materialId: l.materialId, variantId: keyOf(l), short: round3(l.qty - has) };
+        short.push(row);
+        asked.push({ row, place, variantId: l.variantId });
+      }
       left.set(k, round3(left.get(k) - l.qty));
     }
     if (short.length) out.set(it.item.id, short);
+  }
+  // (Every item has taken its share by now: what is left at another place is free there.)
+  const live = places.liveIds(db);
+  if (live.length > 1) {
+    for (const { row, place, variantId } of asked) {
+      const there = live.filter((p) => p !== place).map((p) => ({ placeId: p, free: round3(left.get(shelf(p, row.materialId, variantId))) })).filter((x) => x.free > 1e-9);
+      if (there.length) row.elsewhere = there;
+    }
   }
   return out;
 }
@@ -107,28 +145,31 @@ function issueItem(db, { order, item, args, date, at, by = null, newId, to = '',
  */
 function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null, productOf = null }) {
   const plans = [];
-  const held = whHouse.wasteHeld(db);
+  // (Phase 2, W-84: from the place the orders are reserved at; one note is one place's.)
+  const placeId = entries.length ? places.orderPlace(db, entries[0].order) : MAIN;
+  const held = whHouse.wasteHeld(db, placeId);
   for (const { order, item, args } of entries) {
     const fail = (error) => ({ error, itemId: item.id, orderNo: order.number });
+    if (places.orderPlace(db, order) !== placeId) return fail('whIssueTwoPlaces');
     if (taken(db, item.id)) return fail('whIssued');
     // (Stage 3: what a workshop holds for it, or gave back made, is not issued again: 'whHandedOver', W-44.)
     const plan = whHouse.planLeft(db, item, args);
     if (!plan.length) return fail(stock.planForItem(db, item, args).length ? 'whHandedOver' : 'whNothingToIssue');
     plans.push(plan);
     // (#222: not the pieces waste waiting for Management holds; the first item that would use them is named.)
-    const h = whHouse.heldCheck(db, plans.flat(), productOf, held);
+    const h = whHouse.heldCheck(db, plans.flat(), productOf, held, placeId);
     if (h) return { ...h, itemId: item.id, orderNo: order.number };
   }
   const noteId = newId();
   const moves = [];
   const lines = [];
   entries.forEach(({ order, item, args }, i) => {
-    const mine = stock.useForItem(db, item, { ...args, date, at, newId, orderNo: order.number, by, noteId, plan: plans[i] });
+    const mine = stock.useForItem(db, item, { ...args, date, at, newId, orderNo: order.number, by, noteId, plan: plans[i], placeId });
     moves.push(...mine);
     for (const mv of mine) lines.push({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, ...(mv.owed > 0 ? { owed: mv.owed } : {}), ...(entries.length > 1 ? { itemId: item.id, orderNo: order.number } : {}) });
   });
   const one = entries.length === 1 ? { itemId: entries[0].item.id, orderNo: entries[0].order.number } : { items: entries.map((x) => ({ itemId: x.item.id, orderNo: x.order.number })) };
-  const note = wh.addNote(db, { id: noteId, type: 'issue', ...one, lines, moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}), ...(BULK_TO.includes(to) ? { to } : {}), ...(takenBy ? { takenBy } : {}) });
+  const note = wh.addNote(db, { id: noteId, type: 'issue', ...one, lines, moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}), ...(BULK_TO.includes(to) ? { to } : {}), ...(takenBy ? { takenBy } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
   return { note, moves };
 }
 /**
@@ -172,7 +213,8 @@ function usedWithoutNote(db) {
   for (const mv of db.stockMoves || []) {
     if (mv.kind !== 'use' || mv.undone || !mv.itemId || mv.noteId || !since.has(mv.materialId) || String(mv.createdAt) < since.get(mv.materialId)) continue;
     // (`by`: who marked it done, when known: «علّمها …» in picture wh-4.)
-    if (!out.has(mv.itemId)) out.set(mv.itemId, { itemId: mv.itemId, orderNo: mv.orderNo || '', at: mv.createdAt, ...(mv.by ? { by: mv.by } : {}), ...(mv.note === 'gift' ? { gift: true } : {}), lines: [] });
+    // (Phase 2: `placeId` where it was taken, when not `main`.)
+    if (!out.has(mv.itemId)) out.set(mv.itemId, { itemId: mv.itemId, orderNo: mv.orderNo || '', at: mv.createdAt, ...(mv.by ? { by: mv.by } : {}), ...(mv.note === 'gift' ? { gift: true } : {}), ...(mv.placeId && mv.placeId !== MAIN ? { placeId: mv.placeId } : {}), lines: [] });
     out.get(mv.itemId).lines.push({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, moveId: mv.id });
   }
   return [...out.values()].sort((a, b) => String(a.at).localeCompare(String(b.at)));
@@ -184,7 +226,7 @@ function confirmUsed(db, itemId, { date, at, by = null, newId }) {
   const noteId = newId();
   const ids = new Set(row.lines.map((l) => l.moveId));
   for (const mv of db.stockMoves) if (ids.has(mv.id)) mv.noteId = noteId;
-  return wh.addNote(db, { id: noteId, type: 'issue', afterUse: true, itemId, orderNo: row.orderNo, lines: row.lines.map(({ moveId, ...l }) => l), moveIds: [...ids], usedAt: row.at, ...(row.by ? { usedBy: row.by } : {}), date, at, status: 'done', ...(by ? { by } : {}) });
+  return wh.addNote(db, { id: noteId, type: 'issue', afterUse: true, itemId, orderNo: row.orderNo, lines: row.lines.map(({ moveId, ...l }) => l), moveIds: [...ids], usedAt: row.at, ...(row.by ? { usedBy: row.by } : {}), date, at, status: 'done', ...(by ? { by } : {}), ...(row.placeId ? { placeId: row.placeId } : {}) });
 }
 
 // ---------- Bulk issue (BLK) ----------
@@ -192,7 +234,7 @@ function confirmUsed(db, itemId, { date, at, by = null, newId }) {
  * A bulk issue as sent: { to: 'printing'|'packing', lines: [{ materialId, variantId, qty }], note? }.
  * `productOf(id)`: the catalogue's product. Returns { to, lines, note } or { error }.
  */
-function cleanBulk(db, body, { productOf }) {
+function cleanBulk(db, body, { productOf, placeId = MAIN }) {
   const b = body && typeof body === 'object' ? body : {};
   if (!BULK_TO.includes(b.to)) return { error: 'whBulkTo' };
   if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 100) return { error: 'whBulkEmpty' };
@@ -208,25 +250,28 @@ function cleanBulk(db, body, { productOf }) {
     if (q.error) return q;
     lines.push({ materialId: m.id, variantId: vid, qty: q.qty });
   }
-  // (#222: not the pieces waste waiting for Management holds.)
-  const h = whHouse.heldCheck(db, lines, productOf);
+  // (#222: not the pieces waste waiting for Management holds; phase 2: at the place it is given from, W-89.)
+  const h = whHouse.heldCheck(db, lines, productOf, null, placeId);
   if (h) return h;
   return { to: b.to, lines, note: text(b.note, 300) };
 }
-/** A bulk issue, applied: each line used from our shelf, first in first out (never blocked: what isn't there is owed). */
-function applyBulk(db, { to, lines, note = '', date, at, by = null, newId }) {
+/**
+ * A bulk issue, applied: each line used from our shelf (phase 2: at `placeId`), first in first out (never blocked: what
+ * isn't there is owed).
+ */
+function applyBulk(db, { to, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
   const noteId = newId();
   const rows = lines.map((l) => {
     const m = stock.materialOf(db, l.materialId);
     // (An item kept per size × colour gives from the line named; any other from all it holds.)
-    const mv = stock.consume(db, { materialId: l.materialId, qty: l.qty, kind: 'use', date, at, id: newId(), note: `bulk:${to}`, by, ...(stock.byVariant(m) ? { variantId: l.variantId } : {}) });
+    const mv = stock.consume(db, { materialId: l.materialId, qty: l.qty, kind: 'use', date, at, id: newId(), note: `bulk:${to}`, by, ...(stock.byVariant(m) ? { variantId: l.variantId } : {}), placeId });
     mv.noteId = noteId;
     mv.bulk = to;
     const account = BULK_ACCOUNT[wh.kindOf(db, m)];
     if (account) mv.account = account;
     return { materialId: l.materialId, variantId: l.variantId, qty: l.qty, moveId: mv.id, ...(mv.owed > 0 ? { owed: mv.owed } : {}) };
   });
-  return wh.addNote(db, { id: noteId, type: 'bulk', to, lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}) });
+  return wh.addNote(db, { id: noteId, type: 'bulk', to, lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
 }
 
 // ---------- To buy ----------
@@ -241,8 +286,12 @@ function usualSupplier(db, m) {
  * «قائمة الشراء»: [{ materialId, variantId, why: 'perOrder'|'short'|'low', need, available, lowAt, orders, partyId }].
  * `rows`: the stock items as the screens show them (wh.itemRow, with what is reserved); `res`: reservations().
  * `need`: what paid orders need beyond the shelf (0 for a line that is only low).
+ * Phase 2, stage 4 (W-90 point 6), with several places (`more`: { incoming(materialId, variantId), line(materialId,
+ * variantId) → the refill's { transfers, left } or null, production }): what is on the way between our places counts
+ * as available, a stocked line is low against the company-wide level, and each line adds `short` (where its quantity
+ * starts: what is still short after the transfers), `forPlace` (the place that needs it) and `byTransfer`.
  */
-function toBuy(db, rows, res) {
+function toBuy(db, rows, res, more = null) {
   const orders = new Map();
   for (const it of res.items) {
     for (const l of it.lines) {
@@ -257,13 +306,25 @@ function toBuy(db, rows, res) {
     const m = stock.materialOf(db, r.id);
     for (const l of r.lines) {
       if (l.mode === 'house' || l.gone) continue;
-      const need = round3(Math.max(0, -l.available));
-      const why = l.mode === 'perOrder' ? (need > 0 ? 'perOrder' : null) : need > 0 ? 'short' : l.low ? 'low' : null;
+      const available = more ? round3(l.available + more.incoming(r.id, l.id)) : l.available;
+      const need = round3(Math.max(0, -available));
+      const low = more ? l.mode === 'stock' && l.lowAt != null && available <= l.lowAt : l.low;
+      const why = l.mode === 'perOrder' ? (need > 0 ? 'perOrder' : null) : need > 0 ? 'short' : low ? 'low' : null;
       if (!why) continue;
-      out.push({ materialId: r.id, variantId: l.id, why, need, available: l.available, lowAt: l.lowAt == null ? null : l.lowAt, orders: orders.get(`${r.id}\u0000${l.id}`) || [], partyId: usualSupplier(db, m) });
+      let extra = {};
+      if (more) {
+        const x = more.line(r.id, l.id);
+        const left = x && x.left.length ? x.left : null;
+        extra = {
+          short: round3(Math.max(need, l.mode === 'stock' && l.lowAt != null ? l.lowAt - available : 0)),
+          forPlace: left ? left.slice().sort((a, b) => b.qty - a.qty)[0].placeId : more.production,
+          ...(x && x.transfers.length ? { byTransfer: x.transfers } : {}),
+        };
+      }
+      out.push({ materialId: r.id, variantId: l.id, why, need, available, lowAt: l.lowAt == null ? null : l.lowAt, orders: orders.get(`${r.id}\u0000${l.id}`) || [], partyId: usualSupplier(db, m), ...extra });
     }
   }
   return out;
 }
 
-module.exports = { BULK_TO, BULK_ACCOUNT, taken, reservations, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };
+module.exports = { BULK_TO, BULK_ACCOUNT, taken, reservations, reservedAt, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };

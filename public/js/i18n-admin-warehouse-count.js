@@ -24,7 +24,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.first': ['First full count', 'أول جرد كامل'],
   'wh.cnt.firstSub': ['The real starting numbers', 'أرقام البداية الحقيقية'],
   'wh.cnt.firstNot': ['Not yet', 'لسه'],
-  'wh.cnt.loc': ['Shelf {loc}', 'رف {loc}'],
+  'wh.cnt.loc': ['Shelf {loc}', 'رف \u2066{loc}\u2069'],
   'wh.cnt.firstLeft': ['{items} not counted yet', '{items} لسه متجردش'],
   // The count card.
   'wh.cnt.startedBy': ['{who} · started {when}', '{who} · بدأ {when}'],
@@ -141,7 +141,7 @@ Object.assign(window.POD_STRINGS, {
 
   // ---------- The warehouse's cards in «الموافقات» (js/admin-warehouse-decide.js) ----------
   'wh.dec.title': ['Warehouse: waiting for your decision', 'المخزن: مستني قرارك'],
-  'wh.dec.sub': ['Count differences, waste and workshop gaps: until you decide, the old numbers stand.', 'فروق الجرد والهالك وفرق الورش: لحد ما تقرر، الأرقام القديمة هي اللي ماشية.'],
+  'wh.dec.sub': ['Count differences, waste, workshop gaps and transfer gaps: until you decide, the old numbers stand.', 'فروق الجرد والهالك وفرق الورش والتحويلات: لحد ما تقرر، الأرقام القديمة هي اللي ماشية.'],
   'wh.dec.waiting': ['Waiting', 'مستني'],
   'wh.dec.mgOnly': ['Management only', 'الإدارة بس'],
   'wh.dec.photo': ['Photo {n}: tap to see it bigger', 'صورة {n}: اضغط تشوفها أكبر'],

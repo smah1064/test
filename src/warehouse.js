@@ -19,14 +19,20 @@
  *  - The first count (W-17): every size × colour starts from what is really there; see opening().
  */
 const stock = require('./stock');
+const places = require('./wh-places');
+const mins = require('./wh-minimums');
 const skus = require('./sku');
 
 const KINDS = ['blank', 'supply', 'packaging', 'ready'];
 const MODES = ['stock', 'perOrder', 'house'];
 /** Note types and their number prefixes (plan §3.3). */
-const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', back: 'WR', return: 'RT', waste: 'WST', count: 'CNT' };
+const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', back: 'WR', return: 'RT', waste: 'WST', count: 'CNT', transfer: 'TR' };
 /** The warehouse's own fields on a material: kept when Finance's older screen saves the material (it doesn't send them). */
-const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location'];
+const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location',
+  // (Phase 2, stage 4: each place's minimum, and whether the company-wide level was typed by hand: src/wh-minimums.js.)
+  'minAt', 'lowHand',
+  // (Stage 5: where it sits at each of our places other than `main`, whose shelf stays `location`.)
+  'locationAt'];
 const MAIN = stock.MAIN;
 /** Stage 2: the place a supplier's billed pieces wait at until counted in («في الطريق»): 'w-' + its party id (src/wh-receive.js). */
 const WAY = 'w-';
@@ -78,11 +84,15 @@ function gridOf(db, product) {
  */
 function linesOf(db, m, product) {
   const saved = new Map((Array.isArray(m.variants) ? m.variants : []).map((v) => [v.id, v]));
-  if (!m.productId || !product) return [{ id: '', colorId: '', sizeId: '', code: '', mode: modeOf(m), lowAt: m.lowAt == null ? null : m.lowAt }];
+  // (Phase 2, stage 4: `lowAt` is the company-wide level, the places' minimums added up unless typed by hand; with
+  // several places of ours, `minAt` is each one's minimum and `lowHand` says the level was typed: src/wh-minimums.js.)
+  const live = places.liveIds(db);
+  const levels = (src) => ({ lowAt: mins.levelOf(src, live), ...(live.length > 1 ? { minAt: mins.minsOf(src, live), ...(src.lowHand && mins.hasMins(src) ? { lowHand: true } : {}) } : {}) });
+  if (!m.productId || !product) return [{ id: '', colorId: '', sizeId: '', code: '', mode: modeOf(m), ...levels(m) }];
   const grid = gridOf(db, product);
   const out = grid.map((g) => {
     const v = saved.get(g.id) || {};
-    return { ...g, mode: MODES.includes(v.mode) ? v.mode : modeOf(m), lowAt: v.lowAt != null ? v.lowAt : m.lowAt == null ? null : m.lowAt, ...(v.mode ? { ownMode: true } : {}) };
+    return { ...g, mode: MODES.includes(v.mode) ? v.mode : modeOf(m), ...levels({ lowAt: v.lowAt != null ? v.lowAt : m.lowAt, minAt: v.minAt, lowHand: v.lowHand }), ...(v.mode ? { ownMode: true } : {}) };
   });
   for (const [id, v] of saved) {
     if (out.some((x) => x.id === id)) continue;
@@ -95,9 +105,17 @@ function savedVariants(db, product, overrides) {
   const by = new Map((overrides || []).map((v) => [v.id, v]));
   return gridOf(db, product).map((g) => {
     const o = by.get(g.id) || {};
-    return { id: g.id, colorId: g.colorId, sizeId: g.sizeId, ...(o.mode ? { mode: o.mode } : {}), ...(o.lowAt != null ? { lowAt: o.lowAt } : {}) };
+    return { id: g.id, colorId: g.colorId, sizeId: g.sizeId, ...(o.mode ? { mode: o.mode } : {}), ...(o.lowAt != null ? { lowAt: o.lowAt } : {}),
+      // (Stage 4: each place's minimum and a hand-typed level stay.)
+      ...(o.minAt ? { minAt: o.minAt } : {}), ...(o.lowHand ? { lowHand: true } : {}) };
   });
 }
+
+/**
+ * Phase 2, stage 5: where an item sits at one of our places («رف 2-B»): `main`'s is `location` (as before), each other
+ * place's in `locationAt` (the QR label is the same everywhere; the shelf is per place). '' when not said.
+ */
+const locationOf = (m, placeId = MAIN) => String((placeId === MAIN ? m && m.location : m && m.locationAt && m.locationAt[placeId]) || '');
 
 // ---------- Places ----------
 /** Our warehouse, then every printer & workshop (W-2): [{ id, kind: 'main'|'house', name: { en, ar } }]. */
@@ -118,36 +136,85 @@ function byPlace(db, materialId, variantId) {
 
 // ---------- A stock item as the screens show it ----------
 /**
- * One stock item: its details, its lines (each: on the shelf in our warehouse, at printers & workshops, available,
- * low), and its totals. `reserved` (stage 2): { [variantId]: qty } held for paid orders. `wasteHeld` (#222): { [variantId]:
- * qty } held by waste waiting for Management (wh-house wasteByMaterial): on the shelf, not available. Quantities and
- * money are all here: the routes take out what a person may not see.
+ * Where a line's pieces are, split by kind of place (phase 2): { ours: { [placeId]: qty } (our places, src/wh-places.js),
+ * houses: { [placeId]: qty } (printers & workshops), way (on the way from a supplier), between (on the way between two of
+ * our places, stage 2's `t-…`) }.
  */
-function itemRow(db, m, product, { reserved = {}, wasteHeld = {} } = {}) {
+function whereOf(db, materialId, variantId) {
+  const all = byPlace(db, materialId, variantId);
+  const out = { ours: {}, houses: {}, way: 0, between: 0 };
+  for (const [k, q] of Object.entries(all)) {
+    if (places.isOurs(k)) out.ours[k] = q;
+    else if (isWay(k)) out.way = round3(out.way + q);
+    else if (places.isTransit(k)) out.between = round3(out.between + q);
+    else out.houses[k] = q;
+  }
+  return out;
+}
+/**
+ * One stock item: its details, its lines (each: on the shelf, at printers & workshops, available, low), and its totals.
+ * `reserved` (stage 2): { [variantId]: qty } held for paid orders. `wasteHeld` (#222): { [variantId]: qty } held by waste
+ * waiting for Management (wh-house wasteByMaterial): on the shelf, not available. Quantities and money are all here: the
+ * routes take out what a person may not see.
+ * Phase 2: `at` = the places whose shelves count (src/wh-places.js resolve; today's `main` when not said); the caller
+ * passes `reserved` and `wasteHeld` for those places only. Each line also says what each of our places holds
+ * (`atPlaces`) and what is on the way between them (`between`).
+ */
+function itemRow(db, m, product, { reserved = {}, wasteHeld = {}, at = [MAIN], perPlace = null } = {}) {
+  const inScope = (ours) => round3(at.reduce((n, id) => n + (ours[id] || 0), 0));
+  // (Stage 4, W-86: with several places of ours, a line is held against the minimums of the places shown: each place's
+  // own, or with every place shown, the company-wide level; `perPlace` ({ [placeId]: { reserved, waste } }, each
+  // { [variantId]: qty }) adds each place's shelf, available and minimum to every line, and then a line shown over
+  // several places is low when one of them is under its own minimum, picture pl-3a.)
+  const live = places.liveIds(db);
+  const several = live.length > 1;
+  const allShown = live.every((p) => at.includes(p));
+  const minShown = (v) => {
+    if (!several || allShown) return v.lowAt;
+    let sum = null;
+    for (const p of at) if (v.minAt && v.minAt[p] != null) sum = round3((sum || 0) + v.minAt[p]);
+    return sum;
+  };
+  const placesOfLine = (v, w) => {
+    if (!several || !perPlace) return null;
+    const out = {};
+    for (const p of Object.keys(perPlace)) {
+      const shelf = round3(w.ours[p] || 0);
+      const res = round3((perPlace[p].reserved || {})[v.id] || 0);
+      const waste = round3((perPlace[p].waste || {})[v.id] || 0);
+      const available = round3(shelf - res - waste);
+      const min = v.minAt && v.minAt[p] != null ? v.minAt[p] : null;
+      out[p] = { shelf, reserved: res, wasteHeld: waste, available, min, low: v.mode === 'stock' && min != null && available <= min };
+    }
+    return out;
+  };
+  const allOurs = (ours) => round3(Object.values(ours).reduce((n, q) => n + q, 0));
   const lines = linesOf(db, m, product).map((v) => {
-    const shelf = stock.stockOf(db, m.id, { variantId: v.id, placeId: MAIN });
     const all = stock.stockOf(db, m.id, { variantId: v.id });
-    const places = byPlace(db, m.id, v.id);
-    delete places[MAIN];
+    const w = whereOf(db, m.id, v.id);
+    const shelf = inScope(w.ours);
     // (Stage 2: a bill's pieces not counted in yet wait «في الطريق» at their supplier's place: ours, not on the shelf.)
-    const onTheWay = round3(Object.keys(places).filter(isWay).reduce((n, k) => n + places[k], 0));
-    for (const k of Object.keys(places)) if (isWay(k)) delete places[k];
-    const atWorkshops = round3(all.qty - shelf.qty - onTheWay);
+    const onTheWay = w.way;
+    const atWorkshops = round3(all.qty - allOurs(w.ours) - onTheWay - w.between);
     const held = round3(reserved[v.id] || 0);
     // (#222: the pieces waiting waste holds stay on the shelf till Management decides, but are no one's to use.)
     const waste = round3(wasteHeld[v.id] || 0);
-    const available = round3(shelf.qty - held - waste);
-    return { ...v, shelf: shelf.qty, reserved: held, wasteHeld: waste, available, atWorkshops, onTheWay, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
+    const available = round3(shelf - held - waste);
+    const pp = placesOfLine(v, w);
+    const min = minShown(v);
+    const low = v.mode === 'stock' && (pp && at.length > 1 ? at.some((p) => pp[p] && pp[p].low) : min != null && available <= min);
+    return { ...v, shelf, reserved: held, wasteHeld: waste, available, atWorkshops, onTheWay, between: w.between, atPlaces: w.ours, byPlace: w.houses, value: all.value, low,
+      ...(several ? { minShown: min } : {}), ...(pp ? { perPlace: pp } : {}) };
   });
   // (Linked to a product but counted before it was: what is still unnamed shows as its own line until the first count.)
   if (m.productId && product) {
     const rest = stock.stockOf(db, m.id, { variantId: '' });
-    const restShelf = stock.stockOf(db, m.id, { variantId: '', placeId: MAIN });
     if (Math.abs(rest.qty) > 1e-9 || rest.value > 0) {
-      const way = round3(Object.entries(byPlace(db, m.id, '')).filter(([k]) => isWay(k)).reduce((n, [, q]) => n + q, 0));
+      const w = whereOf(db, m.id, '');
+      const shelf = inScope(w.ours);
       const held = round3(reserved[''] || 0);
       const waste = round3(wasteHeld[''] || 0);
-      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: held, wasteHeld: waste, available: round3(restShelf.qty - held - waste), atWorkshops: round3(rest.qty - restShelf.qty - way), onTheWay: way, byPlace: {}, value: rest.value, low: false });
+      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf, reserved: held, wasteHeld: waste, available: round3(shelf - held - waste), atWorkshops: round3(rest.qty - allOurs(w.ours) - w.way - w.between), onTheWay: w.way, between: w.between, atPlaces: w.ours, byPlace: {}, value: rest.value, low: false });
     }
   }
   const sum = (k) => round3(lines.reduce((n, l) => n + (Number(l[k]) || 0), 0));
@@ -156,9 +223,10 @@ function itemRow(db, m, product, { reserved = {}, wasteHeld = {} } = {}) {
     ...(m.productId ? { productId: m.productId } : {}), ...(m.designId ? { designId: m.designId } : {}),
     ...(product ? { productName: name2(product.name), productCode: (skus.numbersOf(db, product) || {}).n || null } : {}),
     ...(m.code ? { code: m.code } : {}), ...(m.location ? { location: m.location } : {}),
+    ...(several && m.locationAt && Object.keys(m.locationAt).length ? { locationAt: Object.fromEntries(Object.entries(m.locationAt).filter(([p]) => live.includes(p))) } : {}),
     suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
     byVariant: Boolean(m.productId && product), lines,
-    shelf: sum('shelf'), reserved: sum('reserved'), wasteHeld: sum('wasteHeld'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'),
+    shelf: sum('shelf'), reserved: sum('reserved'), wasteHeld: sum('wasteHeld'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'), between: sum('between'),
     stockValue: round2(lines.reduce((n, l) => n + (Number(l.value) || 0), 0)),
     low: lines.some((l) => l.low), lowLines: lines.filter((l) => l.low).length,
     opened: openedIds(db).has(m.id),
@@ -202,6 +270,15 @@ function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
       over.push({ id: v.id, ...(v.mode && v.mode !== mode ? { mode: v.mode } : {}), ...(lowAt != null ? { lowAt } : {}) });
     }
     variants = savedVariants(db, product, over);
+    // (Stage 4: the item form never undoes the minimums sheet: src/wh-minimums.js fromForm.)
+    const was = new Map(((cur && cur.productId === productId && cur.variants) || []).map((v) => [v.id, v]));
+    variants = variants.map((v) => {
+      const c = was.get(v.id);
+      if (!c || !mins.hasMins(c)) return v;
+      const f = mins.fromForm(c, v.lowAt == null ? null : v.lowAt, places.liveIds(db));
+      const { lowAt: _l, minAt: _m, lowHand: _h, ...rest } = v;
+      return { ...rest, ...(f.lowAt != null ? { lowAt: f.lowAt } : {}), ...(f.minAt ? { minAt: f.minAt } : {}), ...(f.lowHand ? { lowHand: true } : {}) };
+    });
   }
   // (W-68: the item's own code, for a roll of film or a carton that has no product code, e.g. «S-DTF-60»; and where it
   // sits, «رف A1»: both on its label, picture wh-9. Optional; a code is the item's alone.)
@@ -209,7 +286,22 @@ function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
   if (code && !/^[A-Z0-9][A-Z0-9._-]{0,23}$/.test(code)) return { error: 'whItemCode' };
   if (code && (db.materials || []).some((m) => m.id !== (cur && cur.id) && !m.archived && String(m.code || '').toUpperCase() === code)) return { error: 'whItemCodeUsed' };
   const location = b.location === undefined ? (cur && cur.location) || '' : text(b.location, 24);
-  const item = { ...base.material, kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}) };
+  // (Stage 5: each other place's shelf, { [placeId]: text }; a place of ours, open, other than `main`.)
+  let locationAt = cur && cur.locationAt && typeof cur.locationAt === 'object' ? { ...cur.locationAt } : {};
+  if (b.locationAt !== undefined) {
+    if (!b.locationAt || typeof b.locationAt !== 'object' || Array.isArray(b.locationAt)) return { error: 'whPlaceUnknown' };
+    const live = places.liveIds(db);
+    for (const [pid, v] of Object.entries(b.locationAt)) {
+      if (pid === MAIN || !live.includes(pid)) return { error: 'whPlaceUnknown' };
+      const t = text(v, 24);
+      if (t) locationAt[pid] = t;
+      else delete locationAt[pid];
+    }
+  }
+  if (!Object.keys(locationAt).length) locationAt = null;
+  // (Stage 4: a one-line item keeps its places' minimums the same way.)
+  const own = cur && !product && mins.hasMins(cur) ? mins.fromForm(cur, base.material.lowAt == null ? null : base.material.lowAt, places.liveIds(db)) : null;
+  const item = { ...base.material, ...(own || {}), kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}), ...(locationAt ? { locationAt } : {}) };
   return { item };
 }
 /** The supply modes of an item (its own and its sizes × colours'), to compare who changed them. */
@@ -365,8 +457,8 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
 }
 
 module.exports = {
-  KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay,
-  keepOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
+  KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay, whereOf,
+  keepOf, locationOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
   blankTaken, blankClashes, recipeState,
   nextNo, addNote, openedIds, cleanOpening, applyOpening,
 };

@@ -215,3 +215,28 @@
 .whm .wh-scan-list .wh-pick>.q{grid-column:auto;text-align:end}
 .whm .wh-scan-list .wh-pick:first-child{border-top:0}
 .whm .wh-scan-list .wh-pick:hover,.whm .wh-scan-list .wh-pick:focus-visible{background:#f7f7f9}
+
+/* Phase 2 (several places of ours; picture pl-1): the place switcher above the parts, «⚙️ الأماكن» (Management). */
+.whm .pl-bar{display:flex;align-items:center;gap:10px;margin:0 0 12px;flex-wrap:wrap}
+.whm .pl-bar.solo{justify-content:flex-end}
+.whm .pl-lbl{font-size:14px;font-weight:700;color:var(--ink2,#5b6170)}
+.whm .pl-chips{display:flex;gap:6px;flex-wrap:wrap}
+.whm .pl-chip{min-height:40px;padding:6px 14px;border-radius:999px;border:1px solid var(--line,#e3e5ea);background:#fff;font:inherit;font-size:14px;font-weight:600;color:inherit;cursor:pointer}
+.whm .pl-chip.on{background:#171a21;color:#fff;border-color:#171a21}
+.whm .pl-manage{min-height:40px;padding:6px 14px;border-radius:999px;border:1px dashed #9aa1ad;background:#fff;font:inherit;font-size:14px;font-weight:700;color:inherit;margin-inline-start:auto;cursor:pointer}
+.whm .pl-manage.on{background:#171a21;color:#fff;border:1px solid #171a21}
+.whm .pl-chip:focus-visible,.whm .pl-manage:focus-visible{outline:2px solid #2f6fed;outline-offset:2px}
+.whm .pl-one{margin:0 0 12px;font-size:14px;color:var(--ink2,#5b6170)}
+.whm .pl-at{margin:4px 0 10px;font-size:13px;color:var(--ink2,#5b6170)}
+.whm .pl-near{display:block;font-size:12px;color:var(--ink2,#5b6170)}
+/* (Stage 4: the place a low line is under its own minimum at, picture pl-1a.) */
+.whm .pl-tag{display:inline-block;margin-inline-start:6px;padding:1px 8px;border-radius:999px;background:#fff4e0;color:#8a5a00;font-size:12px;font-weight:600;white-space:nowrap}
+.whm .pl-star{font-size:13px}
+@media (max-width:700px){
+ .whm .pl-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+ .whm .pl-bar.solo{display:flex}
+ .whm .pl-chips{flex-wrap:nowrap;overflow-x:auto;margin-inline:-16px;padding-inline:16px;scrollbar-width:none}
+ .whm .pl-chip{white-space:nowrap}
+ .whm .pl-lbl{grid-row:1;grid-column:1}.whm .pl-manage{grid-row:1;grid-column:2;margin:0;min-height:34px;padding:4px 12px;font-size:13.5px}
+ .whm .pl-chips{grid-row:2;grid-column:1/-1}
+}

@@ -825,6 +825,22 @@ refinements and the rules the plan left to the build, each with its reason. None
   #216), `test/e2e/wh-fix-count.e2e.js` (#222, #225, #226, #227, #216), `test/wh-fix-216.test.js`,
   `test/wh-fix-220.test.js`, `test/e2e/wh-fix-ws.e2e.js` (#221).
 
+### W-91. Codes inside Arabic sentences are kept left to right (#233)
+- **Date / who:** 3 Dec 2026, the Warehouse chat, for the QA issue #233 (main chat's comment on #202, 12:39: "Check
+  every warehouse text that has a code in an Arabic sentence (hints, toasts, slips)").
+- **What was wrong:** the scan box's hint «مثلًا 1001-02-03 أو تيشيرت» showed «03-02-1001»: in an Arabic line a code
+  made of digits and dashes is laid out right to left. A list of note numbers («IN-0001، IN-0002») ran backwards too,
+  and so could a shelf or a supplier's bill number someone typed («3-A», «2024-17»).
+- **Choice:** the Unicode isolates U+2066 … U+2069 (invisible; a placeholder, a toast or an attribute can't hold
+  `<bdi>`), as #150 did elsewhere:
+  - the examples of codes in the Arabic words (`wh.scan.placeholder`, `wh.items.f.codeHelp`, `wh.items.err.code`);
+  - a typed shelf (`wh.items.loc`, `wh.cnt.loc`, `wh.qr.shelf`);
+  - each note number in a list and the supplier's bill number, through the kit's new `ltr()` («استلام», «صرف», the
+    books' «مستني منك»).
+  English is unchanged.
+- **Test:** `test/wh-fix-233.test.js` (no Arabic warehouse text has a code outside isolates; the call sites use
+  `ltr()`); `test/e2e/wh-out.e2e.js`, `wh-books.e2e.js`, `wh-items.e2e.js` (the numbers and shelves on screen, isolated).
+
 ## Phase 2: several places of ours (Management, 3 Dec 2026)
 
 Management's words in the main chat, 3 Dec 2026 (#202): **"The warehouse can be more than 1 place."** The plan, his 7
@@ -835,44 +851,56 @@ approved; the "Test" lines are filled in as each stage is built.
 - **Date / who:** 3 Dec 2026, Management (main chat, #202; `places-plan.md` §1, answer 1). **Replaces W-2.**
 - **Choice:** another warehouse of ours (a second store room at another address), more later. Management adds and
   names them in the screen; today's `main` keeps its stock and only gets the name he gives it (nothing rewritten, W-26).
-- **Test:** stage 1.
+- **Test:** stage 1 (built, W-92): `test/wh-places.test.js`, `test/wh-places-routes.test.js` (add, rename, address, the
+  production place, archive; one place = today); `test/wh-ui-places.test.js`, `test/e2e/wh-places.e2e.js`,
+  `test/e2e/wh-places-switcher.e2e.js` (the «الأماكن» screen and the switcher, Arabic and English, 1366 and 360).
 
 ### W-83. Who works where
 - **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 2).
 - **Choice:** each storekeeper works in the place(s) Management ticks for him and sees and moves stock only there.
   Management and Finance see every place. The Operations cover (W-15) is per place too.
-- **Test:** stage 1.
+- **Test:** stage 1 (built, W-92): `test/wh-places-routes.test.js` (a storekeeper sees and moves only his places, another
+  place is refused 403); `test/wh-ui-ticks-places.test.js`, `test/e2e/wh-ticks-places.e2e.js` (the places ticked per
+  person in «الفريق والصلاحيات»).
 
 ### W-84. Orders come from one production place
 - **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 3).
 - **Choice:** one place is the production place (Management chooses it; `main` to start). Orders are reserved and
   issued from it. When it is short and another place has the piece, the system suggests a transfer, never a block (W-21).
-- **Test:** stage 3.
+- **Test:** stage 3 (built, W-92): `test/wh-places-flows.test.js`, `test/wh-places-flows-routes.test.js` (reserved and
+  issued at the production place; an order paid before a change stays where it was; «فيه في <مكان تاني>»).
 
 ### W-85. Transfers between our places: sent, then counted on arrival
 - **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 4).
 - **Choice:** two steps. Place A sends (a transfer slip `TR-…`; the pieces show «في الطريق» to B), place B counts them on
   arrival. Any gap (missing, broken) goes to Management, as the workshops' returns do (W-10). Never in the books (W-27);
   on the way it still counts in 1300.
-- **Test:** stage 2.
+- **Test:** stage 2 (built, W-92): `test/wh-transfers.test.js`, `test/wh-transfers-routes.test.js` (send, cancel, receive
+  good / damaged / missing, the gap to Management and our waste 5400, 1300 = the stock value on the way);
+  `test/wh-ui-tr.test.js`, `test/e2e/wh-tr.e2e.js` (the «التحويلات» screen).
 
 ### W-86. Minimums per place, refills, and «to buy» over all places
 - **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 5).
 - **Choice:** both. Each place may have its own minimum per item (or size × colour); a place under it gets a refill
   warning that suggests a transfer from a place with spare. «To buy» looks at all places together, so we never buy what
   another warehouse holds.
-- **Test:** stage 4.
+- **Test:** stage 4 (built, W-92): `test/wh-minimums.test.js`, `test/wh-minimums-routes.test.js` (each place's minimum,
+  the company-wide level automatic or by hand, refills, «to buy» over all places with what is on the way);
+  `test/e2e/wh-places-switcher.e2e.js` (the home's refills and each place's low lines).
 
 ### W-87. Receiving goes to the place that counts it in
 - **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 6).
 - **Choice:** the storekeeper picks his place (default his own); the bill is unchanged.
-- **Test:** stage 3.
+- **Test:** stage 3 (built, W-92): `test/wh-places-flows-routes.test.js` (a receipt counted in at the place picked, the
+  bill unchanged; a place he doesn't work in is refused).
 
 ### W-88. Each place is counted on its own
 - **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 7).
 - **Choice:** today's rules per place (blind; month end + weekly spot checks), by its own storekeeper; differences to
   Management's approval as now (W-16, W-17).
-- **Test:** stage 3.
+- **Test:** stage 3 (built, W-92): `test/wh-places-flows-routes.test.js` (a month count and a spot check per place, its
+  difference to Management); `test/e2e/wh-places-switcher.e2e.js` (the count form says the place); stage 5:
+  `test/wh-reports-places.test.js` (a blind count sheet per place, each with its shelf).
 
 ### W-89. The rest: the same rules as today, per place (settled by the main chat; Management may change any at the pictures)
 - **Date / who:** 3 Dec 2026, the main chat (`places-plan.md` §2), shown to Management with the stage 0 pictures.
@@ -882,6 +910,9 @@ approved; the "Test" lines are filled in as each stage is built.
   (a transfer's gap is our waste, 5400); approvals name their place; a new place starts empty; a place is archived only
   when it holds nothing and nothing is on the way; one place looks exactly as today.
 - **Status:** approved by Management with the pictures, 3 Dec 2026 (W-90).
+- **Test:** stages 3 and 5 (built, W-92): `test/wh-places-flows*.test.js` (waste, returns, bulk issue, workshops'
+  slips, ready-made pieces per place); `test/wh-reports-places.test.js`, `test/wh-reports.test.js` (every report per
+  place, the value of each place and the total = 1300, the shelf per place on the labels and count sheets).
 
 ### W-90. The places pictures (stage 0) and the Warehouse chat's proposals: approved
 - **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after the 14 pictures (`docs/warehouse/pictures/pl-*`,
@@ -911,6 +942,50 @@ approved; the "Test" lines are filled in as each stage is built.
   - And the rules of W-89 (the same as today, per place).
 - **Next:** stage 1 starts once the QA fix batch ([MERGE] #234) is live, as `places-plan.md` asks, so the two never
   collide.
+
+### W-92. How the places were built (stages 1–5, the Warehouse chat's choices inside W-82 … W-90)
+- **Date / who:** 3 Dec 2026, the Warehouse chat, building what Management approved with the pictures (W-90). Nothing
+  here changes a rule of his; these are the details the pictures left open.
+- **Data (`places-plan.md` §3, as proposed):** `db.whPlaces` for the places added (today's `main` gets a record only
+  when named); `staff[].whPlaces` for who works where; a note (receipt, issue, count, waste, return, slip) carries
+  `placeId` (none = `main`, so nothing old is rewritten, W-26); a transfer is a note `TR-…` with `from` and `to`, and its
+  pieces sit at `t-<transfer id>` while on the way. `db.whProductionLog` keeps when each place became the production
+  place, so an order paid before a change is reserved and issued where it was (W-90 point 2).
+- **Who does what:** «الأماكن» and the places ticked per person: Management only. Sending or cancelling a transfer:
+  «يصرف» (`wh.issue`) in the sending place; counting it in: «يستلم» (`wh.receive`) in the receiving place; a transfer's
+  gap: «الموافقات» (Management). An item's minimums per place: «يضيف ويعدّل الأصناف» (`wh.items`), and only someone who
+  sees quantities. Refill suggestions are seen by everyone in «المخزن»; the one-tap transfer is offered to whoever can
+  send from that place.
+- **Minimums (W-86, W-90 points 6–7):** each place's minimum is kept per item or per size × colour (`minAt`). The
+  company-wide level «قائمة الشراء» uses is the places' minimums added up, unless typed by hand («رجوع للتلقائي» undoes
+  that). With one place, the place's minimum is today's warning level, so nothing looks different. An item from before
+  the places keeps its level as `main`'s minimum.
+- **Refills (W-90 point 10):** a place is short when what it has available (on the shelf − reserved − waste held) plus
+  what is already on the way to it is under its minimum. Spare = what a place has available above its own minimum, from
+  what is on its shelf. The production place's need is covered first, then the biggest; one route per from → to. What no
+  place can spare goes to «قائمة الشراء», which starts at what is still short and names the place it is for.
+- **Reports (W-90 point 12):** every report follows the switcher. «قيمة المخزون» shows each of our places, on the way
+  between them, at printers & workshops, on the way from a supplier, and the total (= 1300); filtered to some places,
+  only their shelves. An item's moves: a transfer is out of one place and into the other (all places together it moves
+  nothing). The count sheet: one per place, each with its name, address and the shelf at that place.
+- **Shelf per place (W-89):** `location` stays main's shelf; the other places' are in `locationAt`. A QR label is the same
+  everywhere and carries the shelf of the place it is printed for (the one shown; with «كل الأماكن», the person's first
+  place, else the production place).
+- **Test:** the files listed under W-82 … W-89; the full `npm test` and `npm run test:e2e` before the [MERGE].
+
+### W-93. No printing in house: the warehouse pictures approved (stage 0)
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after the 11 pictures (`docs/warehouse/pictures/ni-w*`,
+  drawn by `docs/warehouse/mockup-noinhouse/`; what each shows and the 16 proposals: `noinhouse-pictures.md`) of his
+  decision «No printing in house» (#240, `docs/no-inhouse/plan.md` §3.2, the main chat's comment on #202): **"Yes,
+  approved"**, all 16 proposals as drawn.
+- **Still open (asked the same day, not answered yet; not built until he answers):** (1) a new material not linked to a
+  product: the new kind «خامة» or today's «خامة سادة» (picture 7a); (2) a stock job of ready-made pieces: in «المخزن»
+  only, as drawn, or also in «الإنتاج».
+- **Needs the main chat:** its stage 2 events (send / back good) live; the send route taking several jobs of one
+  printer or workshop with the slip (proposals 1, 3); one stored field for the redo / gap decision shared by the job
+  card (`ni-2b`) and the warehouse return (proposal 9); the books of a stock job (proposal 11).
+- **Then:** the code, per the pictures; W-1, W-8, W-11, W-15, W-39, W-40, W-42, W-43, W-50, W-52, W-62, W-63, W-67,
+  W-69, W-84 and W-90 point 2 are updated as it is built.
 
 ## Questions asked along the way (each says when it was answered)
 

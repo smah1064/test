@@ -9,13 +9,18 @@
  *  - A workshop gap: what was sent and what came back (good, spoiled, missing), its photos, its value; «الورشة
  *    تتحمّل» (off what we owe it) or «هالك علينا» (5400), the whole gap at once or piece by piece.
  *  - Waste waiting: the lines, the reason, the photos, the value; approve or reject (with his reason if he gives one).
+ *  - A transfer's gap (phase 2, picture pl-4d; W-90 point 9): from which place to which, what was sent and what was
+ *    counted (good, damaged, missing), its photos, its value; one decision, «هالك علينا» (5400): between our places
+ *    there is no third party to charge.
  *
  * Server: GET /api/admin/warehouse/approvals (and /gaps for what each hand-over sent, /items/:id for a line's last
- * move and count), POST /counts/:id/decide, /gaps/:id, /waste/:id/decide (src/warehouse-routes.js; `approvals`).
+ * move and count), POST /counts/:id/decide, /gaps/:id, /waste/:id/decide, /transfers/:id/decide
+ * (src/warehouse-routes.js; `approvals`).
  *
  * It needs no «المخزن» tab: js/admin-approvals.js gives it a box and its own api (draw(box, { api })); «جرد» draws
- * the count differences in its own column (where: 'count'). Words: js/i18n-admin-warehouse-count.js (wh.dec.*);
- * styles: css/admin-warehouse-count.css. The pure helpers at the top need no page (test/wh-ui-count.test.js).
+ * the count differences in its own column (where: 'count'), «التحويلات» a transfer's gap under it (where: 'tr').
+ * Words: js/i18n-admin-warehouse-count.js (wh.dec.*), js/i18n-admin-warehouse-tr.js (wh.tr.dec.*); styles:
+ * css/admin-warehouse-count.css, css/admin-warehouse-tr.css. The pure helpers at the top need no page (test/wh-ui-count.test.js).
  */
 window.AdminWarehouseDecide = (() => {
   'use strict';
@@ -88,7 +93,21 @@ window.AdminWarehouseDecide = (() => {
     if (!line && ((note && note.lines) || []).some((x) => x.decided && x.decided.stale && decision === 'approve')) return 'stale';
     return decision;
   }
-  const helpers = { keyOf, waitingLines, gapNums, splitLines, lineHistory, countDone, round2, round3 };
+  /**
+   * A transfer's gap in numbers, from what the receiving place counted: sent, good, damaged, missing; the gap's pieces
+   * and value (the server's, else the lines').
+   */
+  function trNums(note) {
+    const lines = (note && note.received && note.received.lines) || [];
+    const sum = (k) => round3(lines.reduce((n, l) => n + (Number(l[k]) || 0), 0));
+    const g = (note && note.gap) || {};
+    return {
+      sent: sum('sent'), good: sum('good'), damaged: sum('damaged'), missing: sum('missing'),
+      pieces: round3(g.pieces != null ? g.pieces : sum('damaged') + sum('missing')),
+      cost: round2(g.cost != null ? g.cost : (g.lines || []).reduce((n, x) => n + (Number(x.cost) || 0), 0)),
+    };
+  }
+  const helpers = { keyOf, waitingLines, gapNums, splitLines, lineHistory, countDone, trNums, round2, round3 };
 
   // ==================== The page ====================
   if (typeof document === 'undefined') return { helpers };
@@ -241,15 +260,52 @@ window.AdminWarehouseDecide = (() => {
       ${msgOf(n.id)}
     </div>`;
   }
+  /** A transfer's gap (picture pl-4d): the places, the lines as counted, the photos, the value; «هالك علينا» only. */
+  function trCard(n, where) {
+    const x = trNums(n);
+    const dis = S.busy.has(n.id) ? 'disabled' : '';
+    const iso = (v) => (v ? `\u2068${v}\u2069` : '');
+    const from = tr(n.fromName) || n.from || '';
+    const to = tr(n.toName) || n.to || '';
+    const rec = n.received || {};
+    const pill = (name, cls) => `<span class="tr-tag ${cls}">📍 <bdi>${esc(name)}</bdi></span>`;
+    const pcs = (v) => t(`wh.tr.pc.${v === 1 ? 'one' : v === 2 ? 'two' : Number.isInteger(v) && v >= 3 && v <= 10 ? 'few' : 'many'}`, { n: num(v) });
+    const facts = [t('wh.tr.dec.countedAt', { to: iso(to) }), when(rec.at), rec.by ? who(rec.by) : ''].filter(Boolean).join(sep());
+    const cell = (k, v) => `<td class="n" data-l="${esc(t(`wh.tr.k.${k}`))}">${v == null ? '—' : num(v)}</td>`;
+    const rows = (rec.lines || []).map((l) => {
+      const named = (n.lines || []).find((y) => sameLine(y, l)) || l;
+      const lost = (Number(l.damaged) || 0) + (Number(l.missing) || 0) > 1e-9;
+      return `<tr class="${lost ? 'flag' : ''}"><td data-l="${esc(t('wh.col.item'))}">${esc(lineName(named))}${named.code ? `<small>${code(named.code)}</small>` : ''}</td>${cell('sent', l.sent)}${cell('good', l.good)}${cell('damaged', l.damaged)}${cell('missing', l.missing)}</tr>`;
+    }).join('');
+    const why = (n.photos || []).length ? ` (${t('wh.dec.gap.why')})` : '';
+    const said = `${t('wh.tr.dec.said', { sent: num(x.sent), good: num(x.good), damaged: num(x.damaged), missing: num(x.missing), why })} ${t('wh.tr.dec.cost', { pieces: pcs(x.pieces), money: money(x.cost) })}`;
+    const arrow = ar() ? '←' : '→';
+    return `<div class="wcard whd-card tr-dcard" data-whd-tr="${esc(n.id)}">
+      <div class="whead"><h2>${esc(t(where === 'approvals' ? 'wh.tr.dec.title' : 'wh.tr.dec.inAp'))} <span class="mg">${esc(t('wh.dec.mgOnly'))}</span><small>${esc(t('wh.dec.gap.sub'))}</small></h2></div>
+      <p class="whd-what tr-way"><b>${pill(from, 'from')}<span class="tr-arrow" aria-hidden="true">${arrow}</span>${pill(to, 'to')}${esc(sep())}${noteNo(n.no)}</b></p>
+      <p class="muted small whd-facts">📍 ${esc(facts)}</p>
+      <table class="wt stack tr-dt"><thead><tr><th>${esc(t('wh.col.item'))}</th><th class="n">${esc(t('wh.tr.k.sent'))}</th><th class="n">${esc(t('wh.tr.k.good'))}</th><th class="n">${esc(t('wh.tr.k.damaged'))}</th><th class="n">${esc(t('wh.tr.k.missing'))}</th></tr></thead><tbody>${rows}</tbody></table>
+      <p class="muted small whd-said">${esc(said)}</p>
+      ${photosOf(n)}
+      <div class="choice tr-one"><div class="on"><b>${esc(t('wh.dec.gap.waste'))}</b>${esc(t('wh.tr.dec.wasteSub', { money: money(x.cost) }))}</div></div>
+      <p class="muted small tr-p">${esc(t('wh.tr.dec.noThird'))}</p>
+      <div class="rule warn"><span aria-hidden="true">⚠</span><span>${esc(t('wh.tr.dec.until', { from: iso(from), to: iso(to) }))}</span></div>
+      <div class="wacts whd-go"><button type="button" class="btn btn-dark" data-whd-tr-ok data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.approveWaste'))}</button></div>
+      ${msgOf(n.id)}
+    </div>`;
+  }
   function html(opts) {
-    const kinds = opts.kinds || ['counts', 'gaps', 'waste'];
+    const kinds = opts.kinds || ['counts', 'gaps', 'transfers', 'waste'];
     const where = opts.where || 'approvals';
+    // (Only some cards: «التحويلات» draws the one transfer open.)
+    const only = Array.isArray(opts.ids) ? (n) => opts.ids.includes(n.id) : () => true;
     const d = S.data || {};
     if (S.error) return `<div class="whm whd"><div class="rule bad" role="alert"><span aria-hidden="true">!</span><span>${esc(S.error)}</span></div></div>`;
     const cards = [];
-    if (kinds.includes('counts')) for (const n of d.counts || []) cards.push(countCard(n, where));
-    if (kinds.includes('gaps')) for (const n of d.gaps || []) cards.push(gapCard(n, where));
-    if (kinds.includes('waste')) for (const n of d.waste || []) cards.push(wasteCard(n, where));
+    if (kinds.includes('counts')) for (const n of (d.counts || []).filter(only)) cards.push(countCard(n, where));
+    if (kinds.includes('gaps')) for (const n of (d.gaps || []).filter(only)) cards.push(gapCard(n, where));
+    if (kinds.includes('transfers')) for (const n of (d.transfers || []).filter(only)) cards.push(trCard(n, where));
+    if (kinds.includes('waste')) for (const n of (d.waste || []).filter(only)) cards.push(wasteCard(n, where));
     const flash = S.flash.filter((f) => kinds.includes(f.kind)).map((f) => `<div class="rule ok whd-flash" role="status"><span aria-hidden="true">✓</span><span>${esc(f.text)}</span></div>`).join('');
     const body = cards.join('').trim();
     if (!body && !flash) return '';
@@ -359,6 +415,14 @@ window.AdminWarehouseDecide = (() => {
       return t('wh.dec.gap.doneHouse', { no: n.no, party, money: money(house) });
     });
   }
+  function decideTr(rec, id) {
+    const n = ((S.data && S.data.transfers) || []).find((x) => x.id === id);
+    if (!n) return null;
+    return act(rec, id, 'transfers', `/api/admin/warehouse/transfers/${encodeURIComponent(id)}/decide`, {}, (r) => {
+      const d = (r.note && r.note.decision) || {};
+      return t('wh.dec.gap.doneWaste', { no: n.no, money: money(d.wastedCost != null ? d.wastedCost : trNums(n).cost) });
+    });
+  }
   async function decideWaste(rec, id, approve) {
     const n = ((S.data && S.data.waste) || []).find((x) => x.id === id);
     if (!n) return;
@@ -384,6 +448,7 @@ window.AdminWarehouseDecide = (() => {
       else if (b.dataset.whdGapOk !== undefined) decideGap(rec, id, false);
       else if (b.dataset.whdGapSplit !== undefined) decideGap(rec, id, true);
       else if (b.dataset.whdWasteOk) decideWaste(rec, id, b.dataset.whdWasteOk === '1');
+      else if (b.dataset.whdTrOk !== undefined) decideTr(rec, id);
     });
     el.addEventListener('input', (e) => {
       const key = e.target.dataset && e.target.dataset.whdKey;
@@ -411,8 +476,8 @@ window.AdminWarehouseDecide = (() => {
     helpers,
     /**
      * Draws the warehouse's cards into `box` (from what is known at once; asked again when older than 5 seconds or
-     * `force`). host: { api (the dashboard's), onChange () (a decision was made) }; opts: { where: 'approvals'|'count',
-     * kinds: ['counts', 'gaps', 'waste'] }.
+     * `force`). host: { api (the dashboard's), onChange () (a decision was made) }; opts: { where: 'approvals'|'count'|'tr',
+     * kinds: ['counts', 'gaps', 'transfers', 'waste'], ids (only these notes' cards) }.
      */
     async draw(box, host = {}, opts = {}) {
       if (!box) return;
@@ -430,7 +495,7 @@ window.AdminWarehouseDecide = (() => {
     /** How many cards wait for Management (for «الموافقات»'s badge); null before they were read. */
     waiting() {
       if (!S.data) return null;
-      return (S.data.counts || []).length + (S.data.gaps || []).length + (S.data.waste || []).length;
+      return (S.data.counts || []).length + (S.data.gaps || []).length + (S.data.transfers || []).length + (S.data.waste || []).length;
     },
     /** Signed out: nothing kept. */
     reset() {

@@ -61,6 +61,8 @@ async function booksHome(page) {
   await page.waitForSelector('#bk-root .na-card .na-list');
 }
 const row = (page, billId) => page.locator(`#bk-root [data-bk-bill="${billId}"]`);
+// (#233: the bill's and the notes' numbers sit in invisible isolates, U+2066 … U+2069; the words are read without them.)
+const bare = (x) => String(x).replace(/[\u2066-\u2069]/g, '');
 const shot = async (page, name, loc) => { if (SHOTS) await (loc || page).screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
 async function sideways(page, where) {
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -73,14 +75,16 @@ test('«مستني منك»: the short bill and the bill with more counted; «س
   const { ctx, page } = await open();
   await booksHome(page);
   await row(page, B.short).waitFor();
-  const s = await row(page, B.short).textContent();
+  const raw = await row(page, B.short).textContent();
+  assert.ok(raw.includes('\u2066F-0214\u2069') && /\u2066IN-\d{4}\u2069/.test(raw), '#233: the numbers kept left to right');
+  const s = bare(raw);
   assert.match(s, /فاتورة F-0214 من أمل للملابس: .+ قطعة ناقصين/);
   assert.match(s, /تيشيرت قطن سادة: في الفاتورة .+ واتعدّ .+ في IN-\d{4}\./);
   assert.match(s, /المورد يبعت الباقي، ولا الفاتورة تتعدل؟/);
   assert.match(s, /٢٬٣٧٥|2,375/);
   assert.doesNotMatch(s, /\.\./, 'one full stop after «ج.م.»');
   assert.strictEqual((await row(page, B.short).locator('[data-bk-go]').textContent()).trim(), 'سجّل');
-  const o = await row(page, B.over).textContent();
+  const o = bare(await row(page, B.over).textContent());
   assert.match(o, /فاتورة F-0300 من أمل للملابس: .+ قطعة زيادة عن الفاتورة/);
   assert.match(o, /الزيادة مستنية فاتورة\./);
   assert.strictEqual((await row(page, B.over).locator('[data-bk-go]').textContent()).trim(), 'افتح');
@@ -114,7 +118,7 @@ test('English on a computer; Arabic on a phone with nothing sideways', async () 
     const { ctx, page } = await open({ lang: 'en' });
     await booksHome(page);
     await row(page, B.over).waitFor();
-    const o = await row(page, B.over).textContent();
+    const o = bare(await row(page, B.over).textContent());
     assert.match(o, /Bill F-0300 from .+: 2 pieces more than billed/);
     assert.match(o, /The extra waits for a bill\./);
     assert.strictEqual((await row(page, B.over).locator('[data-bk-go]').textContent()).trim(), 'Open');

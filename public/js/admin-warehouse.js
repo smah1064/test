@@ -7,6 +7,9 @@
  *    «ملصقات QR» · «التقارير», each with the number waiting in it. Parts the person may not open are left out.
  *  - «الرئيسية» (here): the numbers, today's to-dos, what is running low, ours at printers & workshops, the latest
  *    notes. Every other part is in its own file (js/admin-warehouse-*.js) and registers here (`register`).
+ *  - Phase 2 (several places of ours, W-82 … W-90; pictures pl-1 … pl-7): the place switcher on top («كل الأماكن» and
+ *    each place; «مكانك: …» for someone in one place of several; nothing with one place), and «⚙️ الأماكن» next to it for
+ *    Management, which opens the «الأماكن» page (js/admin-warehouse-places.js; not a part of the row).
  *  - The kit (`kit`): what a part may use of this file: the server (`api`), words, numbers, tags, the shared scan
  *    sheet (a label's QR with the phone's camera, or a name or code typed), printing, the home's data.
  *
@@ -23,11 +26,15 @@ window.AdminWarehouse = (() => {
     { id: 'items', perm: 'wh' },
     { id: 'in', perm: 'wh' },
     { id: 'out', perm: 'wh' },
+    // (Phase 2, stage 2: transfers between our places, W-85; in the row only with two places or more.)
+    { id: 'tr', perm: 'wh', several: true },
     { id: 'ws', perm: 'wh' },
     { id: 'count', perm: 'wh' },
     { id: 'buy', perm: 'wh' },
     { id: 'qr', perm: 'wh.labels' },
     { id: 'rep', perm: 'wh' },
+    // (Phase 2: «الأماكن», Management's; opened from «⚙️ الأماكن» next to the place switcher, not from the row.)
+    { id: 'places', perm: 'owner', strip: false },
   ];
   /** The parts this person sees: those whose file is on the page (home always), and the permission. */
   const viewsFor = (can, built) => VIEWS.filter((v) => (v.id === 'home' || built.includes(v.id)) && can(v.perm));
@@ -39,6 +46,7 @@ window.AdminWarehouse = (() => {
       in: n(d.toReceive),
       out: n(d.toIssue) + n(d.usedWithoutNote),
       ws: n(d.workshopsDue),
+      tr: n(d.trToReceive),
       count: n(d.countsOpen) + (d.monthCountDue ? 1 : 0) + (d.spotDue ? 1 : 0),
       buy: n(d.toBuy),
     };
@@ -68,7 +76,7 @@ window.AdminWarehouse = (() => {
 
   // ==================== The page ====================
   let H = null;
-  const S = { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, latest: null };
+  const S = { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, latest: null, place: null };
   const PARTS = {};
   const STATE = {};
   const $ = (id) => document.getElementById(id);
@@ -78,6 +86,10 @@ window.AdminWarehouse = (() => {
   const ar = () => P().lang === 'ar';
   const tr = (v) => (v && typeof v === 'object' ? v[P().lang] || v.en || v.ar || '' : v == null ? '' : String(v));
   const can = (perm) => Boolean(H && H.can(perm));
+  /** A part's permission: 'owner' is Management's alone (the «الأماكن» page). */
+  const allowed = (perm) => (perm === 'owner' ? owner() : can(perm));
+  /** The parts this person sees now: a part for several places («التحويلات») only once there are two places or more. */
+  const shownViews = () => viewsFor(allowed, Object.keys(PARTS)).filter((v) => !v.several || Boolean(S.home && S.home.where && S.home.where.several));
   const owner = () => Boolean(H && H.access() && H.access().owner);
   const phone = () => window.matchMedia('(max-width: 700px)').matches;
   /** A number in the page's digits (Arabic-Indic in Arabic), up to 3 decimals; a minus as «−». */
@@ -113,7 +125,7 @@ window.AdminWarehouse = (() => {
   const MODE_CLS = { stock: 'green', perOrder: 'violet', house: 'blue' };
   const kindTag = (k) => (k ? tag(t(`wh.kind.${k}`), KIND_CLS[k] || '') : '');
   const modeTag = (m) => (m ? tag(t(`wh.mode.${m}`), MODE_CLS[m] || '') : '');
-  const NOTE_CLS = { receipt: 'green', issue: 'amber', bulk: 'violet', handover: 'blue', back: 'blue', return: 'green', waste: 'red', count: '' };
+  const NOTE_CLS = { receipt: 'green', issue: 'amber', bulk: 'violet', handover: 'blue', back: 'blue', return: 'green', waste: 'red', count: '', transfer: 'violet' };
   const noteTag = (type) => tag(t(`wh.note.${type}`), NOTE_CLS[type] || '');
   const unit = (u) => t(`fin.unit.${u || 'piece'}`);
   const ico = (e, cls = '') => `<span class="ico ${cls}" aria-hidden="true">${e}</span>`;
@@ -354,9 +366,24 @@ window.AdminWarehouse = (() => {
   }
 
   // ---------- Loading ----------
+  /** `?place=` for the place shown (phase 2): '' until the person picks one (the server's default is then shown). */
+  const placeQuery = () => (S.place ? `place=${encodeURIComponent(S.place)}` : '');
   async function loadHome() {
-    S.home = await H.api('/api/admin/warehouse');
+    const q = placeQuery();
+    try {
+      S.home = await H.api(`/api/admin/warehouse${q ? `?${q}` : ''}`);
+    } catch (e) {
+      // (A place archived meanwhile, or no longer this person's: back to the server's default.)
+      if (!q || !e || (e.status !== 403 && e.status !== 404)) throw e;
+      S.place = null;
+      remember('pod-wh-place', null);
+      S.home = await H.api('/api/admin/warehouse');
+    }
     S.homeAt = Date.now();
+  }
+  /** sessionStorage, quietly (a private window has none). */
+  function remember(key, v) {
+    try { if (v == null) sessionStorage.removeItem(key); else sessionStorage.setItem(key, v); } catch (e) { /* private mode */ }
   }
   async function load({ auto = false } = {}) {
     // (The home's data (the items, the places, the to-dos) is what every part names its lines by: kept fresh.)
@@ -371,7 +398,7 @@ window.AdminWarehouse = (() => {
   async function show({ auto = false } = {}) {
     const root = $('wh-root');
     if (!root) return;
-    const views = viewsFor(can, Object.keys(PARTS));
+    const views = shownViews();
     if (!S.view || !views.some((v) => v.id === S.view)) S.view = 'home';
     if (auto) {
       const a = document.activeElement;
@@ -389,7 +416,7 @@ window.AdminWarehouse = (() => {
     if (opts && typeof opts === 'object') Object.assign(state(view), opts);
     if (S.view !== view) { S.view = view; S.part = null; S.partView = null; }
     render();
-    try { sessionStorage.setItem('pod-wh-view', view); } catch (e) { /* private mode */ }
+    remember('pod-wh-view', view);
     window.scrollTo({ top: 0 });
     return refresh();
   }
@@ -443,7 +470,7 @@ window.AdminWarehouse = (() => {
     if (cut) stripShow(strip, cut, true);
   }
   function partsRow() {
-    const views = viewsFor(can, Object.keys(PARTS));
+    const views = shownViews().filter((v) => v.strip !== false);
     const b = badges(S.home && S.home.todo);
     return `<div class="wh-strip-wrap"><div class="parts" data-wh-strip role="tablist" aria-label="${esc(t('wh.title'))}">${views.map((v) => `<button type="button" role="tab" class="part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-wh-view="${v.id}">${esc(t(`wh.tab.${v.id}`))}${b[v.id] ? ` <span class="n">${num(b[v.id])}</span>` : ''}</button>`).join('')}</div>${stripArrow('left')}${stripArrow('right')}</div>`;
   }
@@ -453,9 +480,63 @@ window.AdminWarehouse = (() => {
    */
   function leadHtml() {
     const view = S.view || 'home';
-    const lead = t(`wh.lead.${view}`);
+    // (Phase 2: a part may say it differently with several places, `wh.lead.<part>.several`, e.g. «قائمة الشراء» for
+    // all places together; else its one lead.)
+    const pl = where() && where().several ? t(`wh.lead.${view}.several`) : '';
+    const lead = pl && !pl.startsWith('wh.lead.') ? pl : t(`wh.lead.${view}`);
     if (!lead || lead.startsWith('wh.lead.')) return '';
     return `<div class="wh-leadbox${S.leadOpen ? ' open' : ''}"><p class="wh-tabname"><b>${esc(t(`wh.tab.${view}`))}</b><button type="button" class="wh-info" data-wh-info aria-controls="wh-lead" aria-expanded="${Boolean(S.leadOpen)}" aria-label="${esc(t('wh.info'))}">ⓘ</button></p><p class="lead" id="wh-lead">${esc(lead)}</p></div>`;
+  }
+  // ---------- Phase 2: the place switcher (picture pl-1; W-82 … W-90) ----------
+  const where = () => (S.home && S.home.where) || null;
+  /** One of our places by id (or null), from the home's `where`. */
+  const ourPlace = (id) => ((where() && where().list) || []).find((p) => p.id === id) || null;
+  /**
+   * Stage 3: the place a change is made at, when there are several (else null: the server's `main`, as before): the
+   * place shown; with «كل الأماكن», the person's first place, or the production place (the server's default too).
+   */
+  function actPlace() {
+    const w = where();
+    if (!w || !w.several) return null;
+    const p = S.place || w.place;
+    if (p && p !== 'all') return p;
+    return (w.mine && w.mine[0]) || w.production || null;
+  }
+  /** What a change sends: `place` when one is picked (with «كل الأماكن», nothing: the server's default, said by atLine). */
+  const placeBody = () => { const p = S.place || (where() && where().place); return p && p !== 'all' && where() && where().several ? { place: p } : {}; };
+  /** A part's own request for the place shown: the url with `place=` added ('' until one is picked: as before). */
+  const withPlace = (url) => { const q = placeQuery(); return q ? `${url}${url.includes('?') ? '&' : '?'}${q}` : url; };
+  /** Our place's name in the page's language. */
+  const ourName = (id) => { const p = ourPlace(id); return p ? tr(p.name) : ''; };
+  /** Stage 3: «📍 هيتسجل في: مخزن مدينة نصر» on a form, when there are several places (else nothing, as before). */
+  const atLine = () => { const id = actPlace(); return id ? `<p class="pl-at">📍 ${esc(t('wh.pl.at', { place: ourName(id) }))}</p>` : ''; };
+  /** The place switcher: «كل الأماكن» (whoever sees every place) and each place this person works in; «مكانك: …» for one
+   * place of several; with one place nothing (as before), except Management's «⚙️ الأماكن» to add the next one. */
+  function placeBar() {
+    const w = where();
+    if (!w) return '';
+    const onPlaces = S.view === 'places';
+    const manage = owner() && PARTS.places ? `<button type="button" class="pl-manage${onPlaces ? ' on' : ''}" data-wh-view="places" aria-pressed="${onPlaces}">⚙️ ${esc(t('wh.tab.places'))}</button>` : '';
+    if (!w.several) return manage ? `<div class="pl-bar solo">${manage}</div>` : '';
+    const mine = Array.isArray(w.mine) ? w.list.filter((p) => w.mine.includes(p.id)) : w.list;
+    if (mine.length < 2 && !manage) return mine.length ? `<p class="pl-one">📍 ${esc(t('wh.pl.yours'))}: <b>${esc(tr(mine[0].name))}</b></p>` : '';
+    const opts = [...(w.mine === null ? [{ id: 'all', label: t('wh.pl.all') }] : []), ...mine.map((p) => ({ id: p.id, label: tr(p.name), star: p.production }))];
+    const chips = opts.map((o) => {
+      const on = !onPlaces && o.id === w.place;
+      return `<button type="button" class="pl-chip${on ? ' on' : ''}" data-wh-place="${esc(o.id)}" aria-pressed="${on}"${o.star ? ` title="${esc(t('wh.pl.production'))}"` : ''}><bdi>${esc(o.label)}</bdi>${o.star ? ' <span class="pl-star" aria-hidden="true">⭐</span>' : ''}</button>`;
+    }).join('');
+    return `<div class="pl-bar"><span class="pl-lbl" id="wh-pl-lbl">📍 ${esc(t('wh.pl.label'))}</span><div class="pl-chips" role="group" aria-labelledby="wh-pl-lbl">${chips}</div>${manage}</div>`;
+  }
+  /** A place picked in the switcher: every part shows it from now on (kept while the tab is open). */
+  function pickPlace(id) {
+    S.place = id;
+    remember('pod-wh-place', id);
+    S.homeAt = 0;
+    S.part = null;
+    S.partView = null;
+    if (S.view === 'places') { S.view = 'home'; remember('pod-wh-view', 'home'); }
+    render();
+    return refresh();
   }
   function render() {
     const root = $('wh-root');
@@ -465,7 +546,7 @@ window.AdminWarehouse = (() => {
     if (!S.home) body = `<p class="muted">${esc(t('wh.loading'))}</p>`;
     else if (S.view === 'home') body = homeHtml();
     else if (PARTS[S.view]) body = S.partView === S.view || !PARTS[S.view].load ? PARTS[S.view].html(kit, S.part) : `<p class="muted">${esc(t('wh.loading'))}</p>`;
-    root.innerHTML = `<div class="whm">${leadHtml()}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
+    root.innerHTML = `<div class="whm">${leadHtml()}${placeBar()}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
     stripFit(root);
     if (S.home && PARTS[S.view] && PARTS[S.view].after && S.partView === S.view) PARTS[S.view].after(root, kit, S.part);
   }
@@ -477,14 +558,18 @@ window.AdminWarehouse = (() => {
     const live = items().filter((m) => !m.archived);
     const lines = live.reduce((n, m) => n + (m.lines || []).length, 0);
     const perOrder = live.reduce((n, m) => n + (m.lines || []).filter((l) => l.mode === 'perOrder').length, 0);
-    const lowList = (h.low || []).map((x) => ({ m: itemOf(x.materialId), l: lineOf(itemOf(x.materialId), x.variantId) })).filter((x) => x.m && x.l);
+    // (Stage 4, W-86: with several places, a line is low at each place under its own minimum: one row per place, with
+    // that place's numbers, picture pl-1a.)
+    const several = Boolean(where() && where().several);
+    const lowList = (h.low || []).map((x) => ({ m: itemOf(x.materialId), l: lineOf(itemOf(x.materialId), x.variantId), at: x.at })).filter((x) => x.m && x.l)
+      .flatMap((x) => (several && Array.isArray(x.at) && x.l.perPlace ? x.at.filter((p) => x.l.perPlace[p]).map((p) => ({ ...x, p, pp: x.l.perPlace[p] })) : [x]));
     // (Ours at printers & workshops: each place's pieces, from the items' lines.)
     const at = new Map();
     for (const m of live) for (const l of m.lines || []) for (const [pid, q] of Object.entries(l.byPlace || {})) if (q > 1e-9) { const x = at.get(pid) || { pieces: 0, lines: [] }; x.pieces = round3(x.pieces + q); x.lines.push({ m, l, q }); at.set(pid, x); }
     const atPieces = [...at.values()].reduce((n, x) => n + x.pieces, 0);
     const nums = `<div class="wnums${seesPrices() ? '' : ' four'}">
       ${numBox(t('wh.home.items', { n: num(live.length) }), t('wh.home.inWarehouse'), esc(t('wh.home.linesSub', { n: num(lines), p: num(perOrder) })))}
-      ${seesQty() ? numBox(num(lowList.length), t('wh.home.low'), esc(t('wh.home.lowSub')), lowList.length ? 'warn' : '') : ''}
+      ${seesQty() ? numBox(num(lowList.length), t('wh.home.low'), esc(t(several ? 'wh.home.lowSubPl' : 'wh.home.lowSub')), lowList.length ? 'warn' : '') : ''}
       ${numBox(num(d.toBuy || 0), t('wh.home.toBuy'), esc(t('wh.home.toBuySub')), d.toBuy ? 'warn' : '')}
       ${seesQty() ? numBox(t('wh.home.pieces', { n: num(atPieces) }), t('wh.home.atWorkshops'), esc(t('wh.home.atWorkshopsSub', { n: num(at.size), due: num(d.workshopsDue || 0) }))) : ''}
       ${seesPrices() ? `<div class="wnum lock"><b>${esc(money(live.reduce((n, m) => n + (Number(m.stockValue) || 0), 0)))}</b><span>${esc(t('wh.home.value'))}</span><small>${mgTag()}</small></div>` : ''}
@@ -494,19 +579,29 @@ window.AdminWarehouse = (() => {
     const go = (view, label, cls = 'btn-dark', extra = '') => (!PARTS[view] ? '' : `<div class="wacts"><button type="button" class="btn btn-sm ${cls}" data-wh-view="${view}" ${extra}>${esc(label)}</button></div>`);
     if (h.opening && (h.opening.toCount || []).length && has('wh.count')) todo.push(row(ico('🧮', 'amber'), esc(t(`wh.todo.opening.${formOf(h.opening.toCount.length)}`, { n: num(h.opening.toCount.length) })), esc(t('wh.todo.openingSub')), go('count', t('wh.todo.openingGo'))));
     if (d.toReceive) todo.push(row(ico('📦', 'blue'), esc(t('wh.todo.toReceive', { n: num(d.toReceive) })), esc(t('wh.todo.toReceiveSub')), has('wh.receive') ? go('in', t('wh.todo.toReceiveGo')) : ''));
+    // (Phase 2, stage 2: transfers on the way to the place shown, to count when they arrive.)
+    if (d.trToReceive) todo.push(row(ico('🚚', 'violet'), esc(t(`wh.todo.trToReceive.${formOf(d.trToReceive)}`, { n: num(d.trToReceive) })), esc(t('wh.todo.trToReceiveSub')), has('wh.receive') ? go('tr', t('wh.todo.trGo')) : ''));
+    // (Phase 2, stage 4: lines under their place's minimum at the places shown, what can come by transfer, and the
+    // refills this person's place sends: picture pl-1a, W-90 point 10.)
+    if (d.refillLow) todo.push(row(ico('🔁', 'amber'), esc(t(`wh.todo.refillLow.${formOf(d.refillLow)}`, { n: num(d.refillLow) })), esc(d.refillCan ? t('wh.todo.refillCan', { n: num(d.refillCan), p: num(d.refillPieces || 0) }) : t('wh.todo.refillNone')), go('tr', t('wh.todo.refillGo'), '')));
+    if (d.refillSend) todo.push(row(ico('📤', 'green'), esc(t(`wh.todo.refillSend.${formOf(d.refillSend)}`, { n: num(d.refillSend) })), esc(t('wh.todo.refillSendSub')), has('wh.issue') ? go('tr', t('wh.todo.refillGo')) : ''));
     if (d.toIssue) todo.push(row(ico('🧵', 'amber'), esc(t('wh.todo.toIssue', { n: num(d.toIssue) })), esc(d.waitingStock ? t('wh.todo.toIssueShort', { n: num(d.waitingStock) }) : t('wh.todo.toIssueSub')), has('wh.issue') ? go('out', t('wh.todo.toIssueGo')) : ''));
     if (d.usedWithoutNote) todo.push(row(ico('⚠️', 'red'), esc(t('wh.todo.used', { n: num(d.usedWithoutNote) })), esc(t('wh.todo.usedSub')), has('wh.issue') ? go('out', t('wh.todo.usedGo'), '') : ''));
     if (d.workshopsDue) todo.push(row(ico('🏭', 'violet'), esc(t('wh.todo.wsDue', { n: num(d.workshopsDue) })), esc(t('wh.todo.wsDueSub')), go('ws', t('wh.todo.wsDueGo'), '')));
     if (d.monthCountDue) todo.push(row(ico('🗓️', 'amber'), esc(t('wh.todo.month')), esc(t('wh.todo.monthSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
     if (d.spotDue) todo.push(row(ico('🔍', 'green'), esc(t('wh.todo.spot')), esc(t('wh.todo.spotSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
     if (d.countsOpen) todo.push(row(ico('🧮'), esc(t('wh.todo.countsOpen', { n: num(d.countsOpen) })), '', go('count', t('wh.todo.open'), '')));
-    const waits = (d.countsWaiting || 0) + (d.wasteWaiting || 0) + (d.gapsWaiting || 0);
+    const waits = (d.countsWaiting || 0) + (d.wasteWaiting || 0) + (d.gapsWaiting || 0) + (d.trGaps || 0);
     if (waits) todo.push(row(ico('✋', 'amber'), esc(t('wh.todo.waitsMgmt', { n: num(waits) })), esc(t('wh.todo.waitsMgmtSub')), owner() ? `<div class="wacts"><button type="button" class="btn btn-sm" data-wh-approvals>${esc(t('wh.todo.approvalsGo'))}</button></div>` : ''));
     // #230: products linked to two blanks or more (made before the rule): keep one, archive the other.
     if (d.blankClash) todo.push(row(ico('🔗', 'red'), esc(t(`wh.todo.blankClash.${formOf(d.blankClash)}`, { n: num(d.blankClash) })), esc(t('wh.todo.blankClashSub')), has('wh.items') ? go('items', t('wh.todo.blankClashGo'), '') : ''));
     if (d.waitingBill && seesPrices()) todo.push(row(ico('🧾', 'amber'), esc(t('wh.todo.waitingBill', { n: num(d.waitingBill) })), esc(t('wh.todo.waitingBillSub')), go('in', t('wh.todo.open'), '')));
-    const lowHtml = lowList.slice(0, 6).map(({ m, l }) => row(l.hex ? `<span class="sw" style="background:${esc(l.hex)};width:18px;height:18px" aria-hidden="true"></span>` : ico(KIND_ICO[m.kind] || '📦'), esc(lineName(m.id, l.id)),
-      esc(t('wh.home.lowLine', { shelf: num(l.shelf), res: num(l.reserved), at: num(l.lowAt) })), `<div class="q"><b style="color:${l.available < 0 ? '#b42318' : '#8a5a00'}">${num(l.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`)).join('');
+    const lowHtml = lowList.slice(0, 6).map(({ m, l, p, pp }) => {
+      const x = pp || { shelf: l.shelf, reserved: l.reserved, available: l.available, min: l.minShown != null ? l.minShown : l.lowAt };
+      const tag = p ? ` <span class="pl-tag">📍 <bdi>${esc(ourName(p))}</bdi></span>` : '';
+      return row(l.hex ? `<span class="sw" style="background:${esc(l.hex)};width:18px;height:18px" aria-hidden="true"></span>` : ico(KIND_ICO[m.kind] || '📦'), `${esc(lineName(m.id, l.id))}${tag}`,
+        esc(t('wh.home.lowLine', { shelf: num(x.shelf), res: num(x.reserved), at: num(x.min) })), `<div class="q"><b style="color:${x.available < 0 ? '#b42318' : '#8a5a00'}">${num(x.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`);
+    }).join('');
     const atHtml = [...at.entries()].map(([pid, x]) => row(ico('🏭'), esc(placeName(pid) || partyName(pid) || pid), esc(x.lines.slice(0, 3).map((y) => `${lineName(y.m.id, y.l.id)} ×${num(y.q)}`).join(ar() ? '، ' : ', ')), `<div class="q"><b>${num(x.pieces)}</b><small>${esc(t('wh.pieces'))}</small></div>`)).join('');
     const latest = (h.latest || []).map((n) => ({
       cells: [`${noteNo(n.no)} ${noteTag(n.type)}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<span class="n">${esc(noteQty(n))}</span>` : ''],
@@ -527,6 +622,13 @@ window.AdminWarehouse = (() => {
   }
   /** What a note is about, in a few words. */
   function noteSaid(n) {
+    // (Stage 3: with several places shown at once, each note says where it happened; a transfer says it already.)
+    const w = where();
+    const said = noteSaidHere(n);
+    if (!w || !w.several || n.type === 'transfer' || !(w.at && w.at.length > 1)) return said;
+    return dots([t('wh.pl.noteAt', { place: ourName(n.placeId || 'main') }), said]);
+  }
+  function noteSaidHere(n) {
     const lines = linesSaid(n.lines, 2);
     // (One issue note can carry several orders, W-67: the first two, then how many more.)
     const nos = Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n.orderNo ? [n.orderNo] : [];
@@ -534,6 +636,7 @@ window.AdminWarehouse = (() => {
     if (n.type === 'receipt') return dots([n.partyId ? partyName(n.partyId) : '', lines]);
     if (n.type === 'bulk') return `${lines} ← ${t(`wh.to.${n.to || 'printing'}`)}`;
     if (n.type === 'handover' || n.type === 'back') return dots([placeName(n.partyId) || partyName(n.partyId), ord, lines]);
+    if (n.type === 'transfer') return dots([`${tr((ourPlace(n.from) || {}).name) || n.from} ${ar() ? '←' : '→'} ${tr((ourPlace(n.to) || {}).name) || n.to}`, lines]);
     if (n.type === 'count') return `${t(`wh.countKind.${n.opening ? 'opening' : n.kind || 'free'}`)}${ar() ? '، ' : ' · '}${linesN((n.lines || []).length)}`;
     if (n.type === 'waste') return dots([n.reason, lines]);
     return dots([ord, lines]);
@@ -542,6 +645,7 @@ window.AdminWarehouse = (() => {
   function noteQty(n) {
     const sum = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0) + (Number(l.good) || 0) + (Number(l.unused) || 0) + (Number(l.spoiled) || 0) + (Number(l.missing) || 0), 0);
     if (n.type === 'count') return '±';
+    if (n.type === 'transfer') return `⇄${num(sum)}`;
     const sign = ['receipt', 'return', 'back'].includes(n.type) ? '+' : '−';
     return `${sign}${num(sum)}`;
   }
@@ -556,8 +660,20 @@ window.AdminWarehouse = (() => {
     noteNo, code, tag, mgTag, kindTag, modeTag, noteTag, unit, ico, btn, row, numBox, table, rule, empty, KIND_ICO,
     items, itemOf, lineOf, linePart, lineName, linesSaid, dots, placeName, partyName, me, qtyOf, round3, todayOf, isDay, readQr,
     home: () => S.home, state, open, refresh, render, reloadHome: loadHome, scan, print, whatsapp,
+    // (Phase 2: our places. `where()`: { list, production, several, place, at, mine } from the server; `placeQuery()`:
+    // 'place=…' for a part's own requests ('' until one is picked); `ourPlace(id)`: a place of ours by id.)
+    where, ourPlace, placeQuery, pickPlace,
+    // (Stage 3: every flow at its own place: `actPlace()` the place a change is made at, `placeBody()` what it sends,
+    // `withPlace(url)` a part's list for the place shown, `atLine()` the form's «هيتسجل في …» line, `ourName(id)`.)
+    actPlace, placeBody, withPlace, atLine, ourName,
     /** «سطر واحد» / «سطرين» / «٧ سطور» / «١٢ سطر» (Arabic counts its words by the number; English: lines). */
     lines: (n) => linesN(n),
+    /**
+     * #233: a code, a note's number or something typed (a bill number, a shelf) inside a sentence, kept left to right in
+     * Arabic: «1001-02-03» would read «03-02-1001», and a list of note numbers would run backwards. Unicode isolates
+     * (U+2066 … U+2069), since a toast, a hint or an attribute can't hold <bdi>; invisible, and English is unchanged.
+     */
+    ltr: (x) => (x == null || x === '' ? '' : `\u2066${x}\u2069`),
     ask: (o) => H.ask(o), toast: (m, k) => H.toast(m, k), sentForApproval: (e) => Boolean(H.sentForApproval && H.sentForApproval(e)),
     go: (g) => H.go && H.go(g),
     /** A request that changes something: the answer, or null after saying why it failed (or that it waits for Management). */
@@ -579,11 +695,14 @@ window.AdminWarehouse = (() => {
     const tab = $('tab-warehouse');
     if (!tab) return;
     try { const v = sessionStorage.getItem('pod-wh-view'); if (v && VIEWS.some((x) => x.id === v)) S.view = v; } catch (e) { /* private mode */ }
+    try { S.place = sessionStorage.getItem('pod-wh-place') || null; } catch (e) { /* private mode */ }
     tab.addEventListener('click', async (e) => {
       const root = e.target.closest('#wh-root');
       if (!root) return;
       const v = e.target.closest('[data-wh-view]');
       if (v) return void open(v.dataset.whView);
+      const pl = e.target.closest('[data-wh-place]');
+      if (pl) return void (pl.dataset.whPlace !== (where() || {}).place || S.view === 'places' ? pickPlace(pl.dataset.whPlace) : null);
       const arr = e.target.closest('[data-wh-arr]');
       if (arr) return void stripStep(arr);
       const info = e.target.closest('[data-wh-info]');
@@ -611,7 +730,8 @@ window.AdminWarehouse = (() => {
     }
   }
   function reset() {
-    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, stripLeft: 0, leadOpen: false });
+    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, stripLeft: 0, leadOpen: false, place: null });
+    remember('pod-wh-place', null);
     for (const k of Object.keys(STATE)) delete STATE[k];
     for (const p of Object.values(PARTS)) if (p.reset) p.reset();
     if ($('wh-root')) $('wh-root').innerHTML = '';

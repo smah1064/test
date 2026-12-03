@@ -71,3 +71,140 @@
 .whm .wh-it-go{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:6px}
 .whm .wh-it-go .btn{white-space:normal;text-align:start;max-width:100%;min-height:44px;height:auto;padding-top:6px;padding-bottom:6px;line-height:1.35}
 .whm .wh-f-taken .rule{margin:4px 0 14px}
+/* the places ticked per person, with two places of ours or more (phase 2, picture pl-7; js/admin-staff.js) */
+.whm.pl-tk .pl-tk-rule{flex-wrap:nowrap;align-items:flex-start}
+.whm.pl-tk .pl-tk-rule>span:last-child{min-width:0}
+.whm .pl-tk-card .whead{margin-bottom:12px}
+.whm .pl-tk-person{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;min-width:0}
+.whm .pl-tk-person+.pl-tk-person{margin-top:10px}
+.whm .pl-tk-person.open{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;border-color:var(--ink);background:#fbfcff}
+.whm .pl-tk-who{display:flex;align-items:center;gap:10px;min-width:0;text-align:start}
+.whm button.pl-tk-who{min-height:44px;padding:0;margin:0;border:0;background:none;font:inherit;color:inherit;cursor:pointer;border-radius:10px;justify-self:start;max-width:100%}
+.whm button.pl-tk-who:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.whm .pl-tk-name{display:grid;min-width:0}
+.whm .pl-tk-who b{font-size:15.5px;overflow-wrap:anywhere}.whm .pl-tk-who small{display:block;color:var(--ink2);font-size:13px}
+.whm .pl-tk-arrow{font-size:13px;color:var(--ink2);transition:transform .15s}
+.whm .pl-tk-who[aria-expanded="true"] .pl-tk-arrow{transform:rotate(180deg)}
+.whm .pl-tk-all{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+.whm .pl-tk-all .wh-prot{font-size:12px;color:var(--ink2)}
+.whm .pl-tk-pick legend{display:block;width:100%}
+.whm .pl-tk-pick legend small{display:block;font-size:13px;font-weight:400;color:var(--ink2);margin-top:2px}
+.whm .pl-tk-pick .st-check b{overflow-wrap:anywhere}
+.whm .pl-tk-chips{display:flex;flex-wrap:wrap;align-items:center;gap:6px;min-width:0}
+.whm .pl-tk-lbl{font-size:13px;font-weight:700;color:var(--ink2);margin-inline-end:2px}
+.whm .pl-tk-chip{display:inline-flex;align-items:center;gap:6px;min-height:40px;max-width:100%;padding:4px 12px;padding-inline-start:10px;border:1px solid #cfd4dc;border-radius:999px;background:#fff;font:inherit;font-size:13.5px;font-weight:700;color:var(--ink);text-align:start;line-height:1.3;cursor:pointer}
+.whm .pl-tk-chip bdi{min-width:0;overflow-wrap:anywhere}
+.whm .pl-tk-chip i{display:inline-grid;place-items:center;flex:none;width:18px;height:18px;border:1.5px solid #9aa1ad;border-radius:5px;font-style:normal;font-size:12px;line-height:1}
+.whm .pl-tk-chip.on{border-color:var(--ink);background:#f2f4f8}
+.whm .pl-tk-chip.on i{background:var(--ink);border-color:var(--ink);color:#fff}
+.whm .pl-tk-chip:hover{border-color:var(--ink)}
+.whm .pl-tk-chip:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.whm .pl-tk-chip[disabled]{cursor:default;opacity:.6}
+.whm .pl-tk-see{border:1px dashed #c3c8d2;border-radius:12px;padding:10px 12px;background:#fff;display:grid;gap:10px;min-width:0}
+.whm .pl-tk-h{margin:0;font-weight:800;font-size:14px}
+.whm .pl-tk-case{display:grid;gap:6px;justify-items:start;min-width:0}
+.whm .pl-tk-case small{color:var(--ink2);font-size:13px;line-height:1.6}
+.whm .pl-tk-case .pl-bar,.whm .pl-tk-case .pl-one{margin:0;padding:6px 10px;border-radius:10px;background:#f3f4f7;max-width:100%}
+.whm .pl-tk-case .pl-chip{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 12px;font-size:13.5px;cursor:default;max-width:100%}
+.whm .pl-tk-must{margin:0;font-size:13px;color:var(--amber);line-height:1.6}
+.whm .pl-tk-note{margin:10px 0 0;line-height:1.6}
+.whm .pl-tk-dflt{margin:0;font-size:13px;color:var(--ink2);line-height:1.6}
+.whm .pl-tk-person>.pl-tk-dflt,.whm .pl-tk-person>.pl-tk-msg{flex-basis:100%;margin:0}
+.whm .pl-tk-cov>.pl-tk-chips,.whm .pl-tk-cov>.pl-tk-dflt,.whm .pl-tk-cov>.pl-tk-msg{grid-column:1/-1}
+.whm .pl-tk-cov>.pl-tk-chips{margin-top:-4px}
+.whm .pl-tk-cov>.pl-tk-msg{margin:0}
+@media (max-width:700px){
+ .whm .pl-tk-person{padding:10px 12px}
+ .whm .pl-tk-lbl{flex-basis:100%}
+ .whm .pl-tk-chip{min-height:44px}
+ .whm .pl-tk-case .pl-bar{display:flex;flex-wrap:wrap}
+ .whm .pl-tk-case .pl-chips{margin-inline:0;padding-inline:0;flex-wrap:wrap;overflow:visible}
+}
+/* one item with several places of ours (phase 2, pictures pl-3a and pl-3b): each place's row, its value, its moves, and
+   «حدود الأماكن»; prefixed itp- (the core has its own .pl-…). With one place none of this is drawn. */
+.whm .itp-h3{font-size:15.5px;margin:4px 0 8px}
+.whm .itp-rbtn{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center}
+.whm .itp-rbtn>span{min-width:0}
+.whm .wh-it-page .itp-rbtn .btn{margin-inline-start:auto}
+.whm .itp-rule{flex-wrap:nowrap;align-items:flex-start}
+.whm .itp-rule>span:last-child{min-width:0}
+.whm .itp-tag{display:inline-block;padding:1px 8px;border-radius:999px;background:#eef1f6;color:#3d4452;font-size:12.5px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.whm .itp-tag.to{background:#e7f3ec;color:#1d6b3c}
+.whm .itp-tag.from{background:#fdf0e3;color:#8a4b0f}
+.whm .itp-tag.itp-house{background:#e7ecff;color:#2a44b8}
+.whm .itp-way{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;font-weight:700;min-width:0}
+.whm .itp-arrow{color:#8a909c}
+.whm .itp-cell{display:block;min-width:0}
+.whm .itp-cell small{display:block}
+.whm .itp-val bdi.l,.whm .itp-moves bdi.l{white-space:nowrap}
+.whm .itp-foot{margin:-4px 0 14px}
+/* the grid: a row per place (a computer), or a card per place */
+.whm table.vg.itp-pg col.itp-c1{width:186px}
+.whm table.vg.itp-pg col.itp-ct{width:84px}
+.whm table.vg.itp-pg.itp-one col.itp-c1{width:50%}
+.whm table.vg.itp-pg th.itp-ch{font-size:13px;color:var(--ink);border-bottom:2px solid var(--line);padding-bottom:5px}
+.whm table.vg.itp-pg th.itp-tch{color:var(--ink);vertical-align:bottom}
+.whm table.vg th.itp-pl{white-space:normal;text-align:start;font-size:13.5px;color:var(--ink);line-height:1.35;padding:2px 4px}
+.whm table.vg th.itp-pl small{display:block;font-size:12px;font-weight:600;color:var(--ink2);margin-top:2px}
+.whm table.vg td small.itp-res{color:#8a4b0f;font-weight:700}
+.whm table.vg td.itp-nil{background:transparent;border:1px dashed #e3e6ec}
+.whm table.vg td.itp-nil b{font-size:13px;font-weight:400;color:#c3c8d1}
+.whm table.vg tr.itp-move td:not(.itp-nil):not(.wh-na){background:#f7f3ff;border-color:#d9c9fb}
+.whm table.vg tr.itp-out td:not(.itp-nil):not(.wh-na){background:#f3f5ff;border-color:#c9d3ff}
+.whm table.vg tr.itp-sum td:not(.wh-na){background:var(--soft);border-color:#cfd4dc}
+.whm table.vg td.itp-tot{background:var(--soft)}
+.whm table.vg tr.itp-sum td.itp-tot{background:#171a21;border-color:#171a21;color:#fff}
+.whm .itp-pcards{display:grid;gap:10px}
+.whm .itp-pcard{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff;min-width:0}
+.whm .itp-pcard.itp-move{background:#fbf9ff;border-color:#d9c9fb}
+.whm .itp-pcard.itp-out{background:#f8f9ff;border-color:#c9d3ff}
+.whm .itp-pcard.itp-sum{background:var(--soft)}
+.whm .itp-ph{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start;margin-bottom:6px}
+.whm .itp-ph>div{min-width:0}
+.whm .itp-ph b{font-size:14.5px}
+.whm .itp-ph small{display:block;font-size:12.5px;color:var(--ink2);line-height:1.5}
+.whm .itp-ph .q{text-align:end}
+.whm .itp-ph .q b{display:block;font-size:17px}
+.whm .itp-pline{margin:0;font-size:14px;font-weight:700;line-height:1.6}
+.whm table.vg.itp-mini col.itp-cm{width:26px}
+.whm table.vg.itp-mini col.itp-cm.itp-cmw{width:110px}
+.whm table.vg.itp-mini th.c{overflow:hidden;text-overflow:ellipsis}
+/* «حدود الأماكن» */
+.whm table.vg td.inp input.itp-in,.whm input.itp-in{display:block;width:100%;min-width:0;min-height:44px;border:1px solid #cfd4dc;border-radius:8px;font:inherit;font-weight:800;font-size:16px;text-align:center;background:#fff;color:var(--ink);padding:0 2px}
+.whm input.itp-in:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm input.itp-in[aria-invalid="true"]{border:2px solid var(--red);background:#fdf3f2}
+.whm table.vg td.itp-diff input.itp-in{border:2px solid #171a21}
+.whm table.vg td.itp-lvl small{display:block;margin-top:3px;font-size:11px;color:var(--ink2);white-space:nowrap}
+.whm table.vg td.itp-auto input.itp-in{background:#f6f7f9;border:1px dashed #9aa1ad}
+.whm table.vg td.itp-auto input.itp-in::placeholder{color:#3d4452;opacity:1;font-weight:800}
+.whm table.vg td.itp-hand input.itp-in{background:#f4efff;border-color:#b89cf0;color:#5b2ab8}
+.whm table.vg td.itp-hand small{color:#5b2ab8;font-weight:700}
+.whm table.vg tr.itp-co th.itp-pl .tg{font-size:11px;padding:0 7px}
+.whm .itp-qf{display:flex;align-items:center;gap:6px;margin-top:5px;font-size:12px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.whm .itp-qf input.itp-same{width:64px;flex:none;font-size:14px}
+.whm .itp-ph .itp-qf{margin-top:0}
+.whm .itp-back-auto{margin-top:6px}
+.whm .itp-back-auto[hidden]{display:none}
+.whm .itp-sheet .legend{margin-bottom:12px}
+.whm .itp-save{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
+.whm .itp-today .itp-tq small{display:block}
+.whm .itp-today b.itp-bad{color:var(--red)}
+.whm .itp-today b.itp-low{color:var(--amber)}
+/* the item's form: a shelf per place, the levels in «حدود الأماكن» */
+.whm .itp-flocs .fg{margin:8px 0 0}
+.whm .itp-floc bdi{font-weight:700}
+.whm .itp-fmins .wh-f-help{margin-top:8px}
+@media (min-width:701px){
+ .whm .itp-val td:first-child{white-space:nowrap}
+}
+@media (max-width:700px){
+ .whm .itp-rbtn{grid-template-columns:auto minmax(0,1fr);align-items:start}
+ .whm .itp-rbtn .btn,.whm .wh-it-page .itp-rbtn .btn{grid-column:1/-1;margin:2px 0 0;width:100%}
+ .whm table.wt.stack td>.itp-cell,.whm table.wt.stack td>.itp-tq,.whm table.wt.stack td>.itp-way{min-width:0;text-align:end}
+ .whm table.wt.stack td>.itp-way{justify-content:flex-end}
+ .whm .itp-pcard table.vg.itp-few td small{display:block;font-size:10.5px;white-space:normal}
+ .whm .itp-pcard table.vg td.itp-lvl small{display:block;font-size:10px;white-space:normal}
+ .whm table.vg td.inp input.itp-in{font-size:15px;padding:0}
+ .whm .itp-save>.wacts{width:100%}
+ .whm .itp-save>.wacts .btn{flex:1}
+}

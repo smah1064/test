@@ -45,8 +45,8 @@ pieces; customer returns; QR labels and scanning.
 ## 2. Management's decisions (2 Dec 2026)
 
 1. **What is kept:** blank products, printing supplies, packaging, ready-made products.
-2. **Where:** one warehouse of ours for now (a second place with transfers may come later), plus our own blanks and
-   materials handed to printers & workshops.
+2. **Where:** our warehouse, plus our own blanks and materials handed to printers & workshops. Phase 2 (3 Dec 2026,
+   W-82 … W-92, `places-plan.md`): several warehouses of ours, with transfers between them.
 3. **Who:** a new storekeeper role «المخزن» (أمين المخزن).
 4. **Goals:** count everything in (from purchase bills) and out (to orders); never run out; know what we have; stop
    loss and theft; track our blanks at workshops.

@@ -16,6 +16,7 @@
 const stock = require('./stock');
 const wh = require('./warehouse');
 const whControl = require('./wh-control');
+const places = require('./wh-places');
 
 const MAIN = stock.MAIN;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -45,7 +46,13 @@ const unitRank = (u) => { const i = stock.UNITS.indexOf(u); return i < 0 ? stock
  * #218: the whole and each kind add items of different units (pieces, litres, metres…): their quantities are per unit,
  * `units: [{ unit, qty }]` (pieces first, then stock.UNITS' order), never one number; their `value` is the money.
  */
-function stockValue(db, productOf) {
+function stockValue(db, productOf, { at = null } = {}) {
+  // (Phase 2, stage 5, picture pl-6a: each of our places (`ours`) and what is on the way between them (`between`); `at`:
+  // the places shown (every place by default). Shown every place, the report is whole: the total is what 1300 holds.
+  // Shown some places: only those places' shelves (`shown`), items holding nothing there left out.)
+  const live = places.liveIds(db);
+  const shownAt = Array.isArray(at) && at.length ? at : live;
+  const whole = live.every((p) => shownAt.includes(p));
   const items = [];
   const zero = () => ({ qty: 0, value: 0 });
   const add = (a, q, v) => { a.qty = round3(a.qty + q); a.value = round2(a.value + v); };
@@ -55,40 +62,70 @@ function stockValue(db, productOf) {
   const addU = (a, unit, q, v) => { a.value = round2(a.value + v); a.by.set(unit, round3((a.by.get(unit) || 0) + q)); };
   const unitsOf = (a) => [...a.by.entries()].filter(([, q]) => Math.abs(q) > 1e-9).sort(([x], [y]) => unitRank(x) - unitRank(y)).map(([unit, qty]) => ({ unit, qty }));
   const done = (a) => ({ value: a.value, units: unitsOf(a) });
-  const total = { main: zeroU(), houses: zeroU(), way: zeroU(), all: zeroU() };
+  const total = { main: zeroU(), houses: zeroU(), way: zeroU(), between: zeroU(), all: zeroU(), shown: zeroU() };
+  const totalOurs = Object.fromEntries(live.map((p) => [p, zeroU()]));
   const byKind = {};
+  const byKindAt = {};
   for (const m of db.materials || []) {
     const lines = new Map();
     const lineOf = (vid) => {
-      if (!lines.has(vid)) lines.set(vid, { variantId: vid, main: zero(), houses: zero(), way: zero(), all: zero() });
+      if (!lines.has(vid)) lines.set(vid, { variantId: vid, main: zero(), houses: zero(), way: zero(), between: zero(), all: zero(), shown: zero(), ours: {} });
       return lines.get(vid);
     };
     const put = (x, q, v) => {
-      const k = placeKind(stock.placeOf(x));
+      const p = stock.placeOf(x);
+      const k = placeKind(p);
       const l = lineOf(stock.variantOf(x));
       if (k !== 'other') add(l[k], q, v);
+      if (places.isOurs(p)) { l.ours[p] ||= zero(); add(l.ours[p], q, v); if (shownAt.includes(p)) add(l.shown, q, v); }
+      else if (places.isTransit(p)) add(l.between, q, v);
       add(l.all, q, v);
     };
     for (const l of db.stockLots || []) if (l.materialId === m.id && !l.void && !l.voided && l.left > 1e-9) put(l, l.left, l.left * l.unitCost);
     for (const x of db.stockMoves || []) if (x.materialId === m.id && x.owed > 1e-9 && !x.undone) put(x, -x.owed, -x.owed * (x.owedUnit || 0));
-    const rows = [...lines.values()].filter((l) => Math.abs(l.all.qty) > 1e-9 || Math.abs(l.all.value) > 0.004);
+    const key = whole ? 'all' : 'shown';
+    const rows = [...lines.values()].filter((l) => Math.abs(l[key].qty) > 1e-9 || Math.abs(l[key].value) > 0.004);
     if (!rows.length) continue;
     const kind = wh.kindOf(db, m);
     const unit = unitOf(m);
-    const sum = { main: zero(), houses: zero(), way: zero(), all: zero() };
-    for (const r of rows) for (const k of Object.keys(sum)) add(sum[k], r[k].qty, r[k].value);
+    const sum = { main: zero(), houses: zero(), way: zero(), between: zero(), all: zero(), shown: zero() };
+    const ours = {};
+    for (const r of rows) {
+      for (const k of Object.keys(sum)) add(sum[k], r[k].qty, r[k].value);
+      for (const [p, x] of Object.entries(r.ours)) { ours[p] ||= zero(); add(ours[p], x.qty, x.value); }
+    }
     for (const k of Object.keys(total)) addU(total[k], unit, sum[k].qty, sum[k].value);
+    for (const [p, x] of Object.entries(ours)) if (totalOurs[p]) addU(totalOurs[p], unit, x.qty, x.value);
     byKind[kind] ||= zeroU();
-    addU(byKind[kind], unit, sum.all.qty, sum.all.value);
+    addU(byKind[kind], unit, sum[key].qty, sum[key].value);
+    byKindAt[kind] ||= { ours: Object.fromEntries(live.map((p) => [p, zeroU()])), between: zeroU(), houses: zeroU(), way: zeroU(), all: zeroU(), shown: zeroU() };
+    for (const [p, x] of Object.entries(ours)) if (byKindAt[kind].ours[p]) addU(byKindAt[kind].ours[p], unit, x.qty, x.value);
+    for (const k of ['between', 'houses', 'way', 'all', 'shown']) addU(byKindAt[kind][k], unit, sum[k].qty, sum[k].value);
     const grid = m.productId ? wh.linesOf(db, m, productOf(m.productId)) : [];
-    items.push({ materialId: m.id, name: m.name, unit: m.unit, kind, ...(m.archived ? { archived: true } : {}), ...sum,
+    items.push({ materialId: m.id, name: m.name, unit: m.unit, kind, ...(m.archived ? { archived: true } : {}), ...sum, ours,
       lines: rows.map((r) => { const g = grid.find((x) => x.id === r.variantId); return { ...r, code: (g && g.code) || '' }; }) });
   }
-  items.sort((a, b) => b.all.value - a.all.value || String(a.name).localeCompare(String(b.name)));
+  // (Shown some places only: nothing of another place, a workshop or the way. Every place: as before, plus each place.)
+  const keepOurs = (o) => Object.fromEntries(Object.entries(o).filter(([p]) => shownAt.includes(p)));
+  const part = (x) => (whole ? { ...x, ours: keepOurs(x.ours) } : { shown: x.shown, ours: keepOurs(x.ours), ...(shownAt.includes(MAIN) ? { main: x.main } : {}) });
+  for (const it of items) {
+    Object.assign(it, part(it));
+    if (!whole) for (const k of ['houses', 'way', 'between', 'all', ...(shownAt.includes(MAIN) ? [] : ['main'])]) delete it[k];
+    it.lines = it.lines.map((l) => { const o = { variantId: l.variantId, code: l.code, ...part(l) }; return whole ? { ...l, ...o } : o; });
+  }
+  const sortKey = whole ? 'all' : 'shown';
+  items.sort((a, b) => b[sortKey].value - a[sortKey].value || String(a.name).localeCompare(String(b.name)));
+  const doneAll = (o) => Object.fromEntries(Object.entries(o).map(([k, a]) => [k, done(a)]));
+  const totalOut = doneAll(total);
+  totalOut.ours = doneAll(keepOurs(totalOurs));
+  const kindAt = Object.fromEntries(Object.entries(byKindAt).map(([k, x]) => [k, { ours: doneAll(keepOurs(x.ours)), ...(whole ? { between: done(x.between), houses: done(x.houses), way: done(x.way), all: done(x.all) } : {}), shown: done(x.shown) }]));
+  if (!whole) for (const k of ['houses', 'way', 'between', 'all', ...(shownAt.includes(MAIN) ? [] : ['main'])]) delete totalOut[k];
   return {
     items,
     byKind: Object.fromEntries(Object.entries(byKind).map(([k, a]) => [k, done(a)])),
-    total: Object.fromEntries(Object.entries(total).map(([k, a]) => [k, done(a)])),
+    byKindAt: kindAt,
+    total: totalOut,
+    at: shownAt, whole,
   };
 }
 
@@ -100,8 +137,13 @@ function stockValue(db, productOf) {
  * period, `held` after each move, `heldAfter` at its end; `totalIn` and `totalOut` the period's pieces in and out. A cancelled bill's lot and a move taken back are listed,
  * marked, and count for nothing.
  */
-function movesOf(db, materialId, { from = null, to = null } = {}) {
+function movesOf(db, materialId, { from = null, to = null, at = null } = {}) {
   const no = noteNo(db);
+  // (Phase 2, stage 5: shown some of our places only, the moves in and out of those places: a transfer from one is out
+  // of it, to one is in, and what it holds is what those places hold. Every place: as before.)
+  const live = places.liveIds(db);
+  const here = Array.isArray(at) && at.length && !live.every((p) => at.includes(p)) ? new Set(at) : null;
+  const inHere = (p) => !here || here.has(p);
   // (A count's surplus lot and shortage move carry its id (`<count>-in`, `<count>-out`); the count record its note.)
   const counts = new Map((db.stockCounts || []).filter((c) => c.materialId === materialId).map((c) => [c.id, c]));
   const countOf = (id, end) => (String(id).endsWith(end) ? counts.get(String(id).slice(0, -end.length)) || null : null);
@@ -111,7 +153,7 @@ function movesOf(db, materialId, { from = null, to = null } = {}) {
   const whoOf = (noteId, count, billId) => (notes.get(noteId) || {}).by || (count && count.by) || (bills.get(billId) || {}).byName || null;
   const rows = [];
   for (const l of db.stockLots || []) {
-    if (l.materialId !== materialId || l.source === 'transfer') continue;
+    if (l.materialId !== materialId || l.source === 'transfer' || !inHere(stock.placeOf(l))) continue;
     const gone = Boolean(l.void || l.voided);
     const count = l.source === 'count' ? countOf(l.id, '-in') : null;
     const noteId = l.noteId || (l.receipt && l.receipt.noteId) || (count && count.noteId) || null;
@@ -125,8 +167,13 @@ function movesOf(db, materialId, { from = null, to = null } = {}) {
     const noteId = x.noteId || (count && count.noteId) || null;
     const base = { id: x.id, kind: x.kind, date: dayOfRec(x), at: x.createdAt || '', variantId: stock.variantOf(x), placeId: stock.placeOf(x), noteNo: no(noteId), by: x.by || whoOf(noteId, count, null),
       ...(x.orderNo ? { orderNo: x.orderNo } : {}), ...(x.note ? { note: x.note } : {}), ...(x.partyId ? { partyId: x.partyId } : {}), ...(x.undone ? { undone: true } : {}) };
-    if (x.kind === 'transfer') rows.push({ ...base, type: 'moved', qty: 0, pieces: x.qty, value: x.value || 0, from: x.from, to: x.to });
-    else rows.push({ ...base, type: 'out', qty: x.undone ? 0 : -x.qty, pieces: x.qty, cost: x.cost, ...(x.owed > 1e-9 ? { owed: x.owed } : {}) });
+    if (x.kind === 'transfer') {
+      const fromHere = here ? inHere(x.from && x.from.placeId) : false;
+      const toHere = here ? inHere(x.to && x.to.placeId) : false;
+      if (here && !fromHere && !toHere) continue;
+      const q = x.undone || !here ? 0 : (toHere ? x.qty : 0) - (fromHere ? x.qty : 0);
+      rows.push({ ...base, type: q > 1e-9 ? 'in' : q < -1e-9 ? 'out' : 'moved', qty: round3(q), pieces: x.qty, value: x.value || 0, from: x.from, to: x.to });
+    } else if (inHere(stock.placeOf(x))) rows.push({ ...base, type: 'out', qty: x.undone ? 0 : -x.qty, pieces: x.qty, cost: x.cost, ...(x.owed > 1e-9 ? { owed: x.owed } : {}) });
   }
   rows.sort((a, b) => a.date.localeCompare(b.date) || String(a.at).localeCompare(String(b.at)) || a.id.localeCompare(b.id));
   let bal = 0;
@@ -149,8 +196,14 @@ function movesOf(db, materialId, { from = null, to = null } = {}) {
  * pieces and cost) and waiting for Management (`gapWaiting`). `lossRate`: (spoiled + missing) ÷ what came back, in %.
  * #218: a row per workshop and unit (`unit`): metres of vinyl and pieces handed to the same workshop are never added.
  */
-function houseLosses(db, { from = null, to = null } = {}) {
+function houseLosses(db, { from = null, to = null, at = null } = {}) {
   const by = new Map();
+  // (Phase 2, stage 5: shown some of our places, the slips that went out from them and their returns.)
+  const live = places.liveIds(db);
+  const here = Array.isArray(at) && at.length && !live.every((p) => at.includes(p)) ? new Set(at) : null;
+  const outOf = (n) => !here || here.has(n.placeId || MAIN);
+  const slipOf = new Map((db.stockNotes || []).filter((n) => n.type === 'handover').map((n) => [n.id, n]));
+  const backHere = (b) => !here || (slipOf.get(b.handoverId) ? outOf(slipOf.get(b.handoverId)) : here.has(b.placeId || MAIN));
   const row = (partyId, unit) => {
     const key = `${partyId}\u0000${unit}`;
     if (!by.has(key)) by.set(key, { partyId, unit, handovers: 0, handed: 0, good: 0, unused: 0, spoiled: 0, missing: 0, stillOut: 0, charged: 0, wasted: 0, chargedCost: 0, wastedCost: 0, gapWaiting: 0, gapWaitingCost: 0 });
@@ -163,7 +216,7 @@ function houseLosses(db, { from = null, to = null } = {}) {
   const backOf = (l) => (l.good || 0) + (l.spoiled || 0) + (l.missing || 0) + (l.unused || 0);
   const notes = db.stockNotes || [];
   for (const n of notes) {
-    if (n.type !== 'handover' || n.status === 'cancelled') continue;
+    if (n.type !== 'handover' || n.status === 'cancelled' || !outOf(n)) continue;
     const back = n.status === 'out' ? notes.filter((b) => b.type === 'back' && b.handoverId === n.id).flatMap((b) => b.lines || []) : [];
     for (const [unit, ls] of byUnit(n.lines)) {
       const r = row(n.partyId, unit);
@@ -176,7 +229,7 @@ function houseLosses(db, { from = null, to = null } = {}) {
     }
   }
   for (const b of notes) {
-    if (b.type !== 'back' || !inPeriod(b.date, from, to)) continue;
+    if (b.type !== 'back' || !inPeriod(b.date, from, to) || !backHere(b)) continue;
     for (const [unit, ls] of byUnit(b.lines)) {
       const r = row(b.partyId, unit);
       for (const k of ['good', 'unused', 'spoiled', 'missing']) r[k] = round3(r[k] + ls.reduce((s, l) => s + (l[k] || 0), 0));
@@ -209,25 +262,31 @@ function houseLosses(db, { from = null, to = null } = {}) {
  * stock since before then. With the day last used (null: never), what is on the shelf and its value; the most value
  * first.
  */
-function slowLines(db, productOf, { days = 60, today }) {
+function slowLines(db, productOf, { days = 60, today, at = [MAIN] }) {
   const since = addDays(today, -days);
   const out = [];
   const opened = wh.openedIds(db);
-  for (const m of db.materials || []) {
-    if (m.archived) continue;
-    const grid = m.productId ? wh.linesOf(db, m, productOf(m.productId)) : null;
-    const vids = new Set((db.stockLots || []).filter((l) => l.materialId === m.id && !l.void && !l.voided && l.left > 1e-9 && stock.placeOf(l) === MAIN).map((l) => stock.variantOf(l)));
-    for (const vid of vids) {
-      const slot = { variantId: stock.byVariant(m) ? vid : undefined, placeId: MAIN };
-      const on = stock.stockOf(db, m.id, slot);
-      if (!(on.qty > 1e-9)) continue;
-      const mine = (x) => x.materialId === m.id && stock.variantOf(x) === vid;
-      const used = (db.stockMoves || []).filter((x) => mine(x) && !x.undone && (x.kind === 'use' || (x.kind === 'transfer' && x.from && x.from.placeId === MAIN && String(x.to && x.to.placeId).startsWith('h-'))));
-      const last = used.reduce((d, x) => (dayOfRec(x) > d ? dayOfRec(x) : d), '');
-      const firstIn = (db.stockLots || []).filter((l) => mine(l) && !l.void && !l.voided).reduce((d, l) => (!d || dayOfRec(l) < d ? dayOfRec(l) : d), '');
-      if ((last && last >= since) || (!last && firstIn && firstIn >= since)) continue;
-      const g = grid ? grid.find((x) => x.id === vid) : null;
-      out.push({ materialId: m.id, name: m.name, variantId: vid, code: (g && g.code) || '', kind: wh.kindOf(db, m), qty: on.qty, value: on.value, lastUsed: last || null, since: last || firstIn || null, opened: opened.has(m.id) });
+  // (Phase 2, stage 5: each place shown on its own: a line not used there, nor handed to a workshop from there; with one
+  // place, as before.)
+  const several = places.liveIds(db).length > 1;
+  for (const p of at) {
+    for (const m of db.materials || []) {
+      if (m.archived) continue;
+      const grid = m.productId ? wh.linesOf(db, m, productOf(m.productId)) : null;
+      const vids = new Set((db.stockLots || []).filter((l) => l.materialId === m.id && !l.void && !l.voided && l.left > 1e-9 && stock.placeOf(l) === p).map((l) => stock.variantOf(l)));
+      for (const vid of vids) {
+        const slot = { variantId: stock.byVariant(m) ? vid : undefined, placeId: p };
+        const on = stock.stockOf(db, m.id, slot);
+        if (!(on.qty > 1e-9)) continue;
+        const mine = (x) => x.materialId === m.id && stock.variantOf(x) === vid;
+        const usedHere = (x) => !several || stock.placeOf(x) === p;
+        const used = (db.stockMoves || []).filter((x) => mine(x) && !x.undone && ((x.kind === 'use' && usedHere(x)) || (x.kind === 'transfer' && x.from && x.from.placeId === p && String(x.to && x.to.placeId).startsWith('h-'))));
+        const last = used.reduce((d, x) => (dayOfRec(x) > d ? dayOfRec(x) : d), '');
+        const firstIn = (db.stockLots || []).filter((l) => mine(l) && !l.void && !l.voided && (!several || stock.placeOf(l) === p)).reduce((d, l) => (!d || dayOfRec(l) < d ? dayOfRec(l) : d), '');
+        if ((last && last >= since) || (!last && firstIn && firstIn >= since)) continue;
+        const g = grid ? grid.find((x) => x.id === vid) : null;
+        out.push({ materialId: m.id, name: m.name, variantId: vid, code: (g && g.code) || '', kind: wh.kindOf(db, m), qty: on.qty, value: on.value, lastUsed: last || null, since: last || firstIn || null, opened: opened.has(m.id), ...(several ? { placeId: p } : {}) });
+      }
     }
   }
   return out.sort((a, b) => b.value - a.value || String(a.since).localeCompare(String(b.since)));
@@ -235,16 +294,19 @@ function slowLines(db, productOf, { days = 60, today }) {
 
 // ---------- The month-end count sheet ----------
 /** Every line the month's count covers, to print and fill in: name, code, unit, and nothing the system expects (blind). */
-function countSheet(db, productOf, { today }) {
-  const month = whControl.monthCount(db, today);
-  const lines = whControl.countableLines(db, productOf).map((l) => {
+function countSheet(db, productOf, { today, placeId = MAIN }) {
+  // (Phase 2, stage 5, picture pl-6b: a sheet per place: its month's count, every line we stock (0 where it isn't kept
+  // there, so the sheet gives nothing away), each with its shelf at that place.)
+  const month = whControl.monthCount(db, today, placeId);
+  const lines = whControl.countableLines(db, productOf, placeId).map((l) => {
     const m = stock.materialOf(db, l.materialId);
     const g = m.productId ? wh.linesOf(db, m, productOf(m.productId)).find((x) => x.id === l.variantId) : null;
-    return { ...l, kind: wh.kindOf(db, m), name: m.name, unit: m.unit || 'piece', code: (g && g.code) || '' };
+    const location = wh.locationOf(m, placeId);
+    return { ...l, kind: wh.kindOf(db, m), name: m.name, unit: m.unit || 'piece', code: (g && g.code) || '', ...(location ? { location } : {}) };
   });
   const order = { blank: 0, ready: 1, supply: 2, packaging: 3 };
   lines.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || String(a.name).localeCompare(String(b.name)) || String(a.code).localeCompare(String(b.code)));
-  return { month: month.month, due: month.due, noteId: month.noteId, lines };
+  return { month: month.month, due: month.due, noteId: month.noteId, lines, ...(placeId !== MAIN ? { placeId } : {}) };
 }
 
 module.exports = { periodOf, stockValue, movesOf, houseLosses, slowLines, countSheet };

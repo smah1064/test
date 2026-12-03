@@ -5,6 +5,8 @@
  */
 Object.assign(window.POD_STRINGS, {
   'wh.lead.rep': ['Reports from the notes: what the stock is worth, every move of an item, what printers & workshops spoiled or lost, what has not moved, and the month-end count sheet. Each one prints.', 'تقارير من الأذونات: المخزون يسوى كام، كل حركة لصنف، اللي باظ أو نقص عند المطابع والورش، اللي مبيتحركش، وورقة جرد آخر الشهر. كل تقرير بيتطبع.'],
+  // (Phase 2, picture pl-6a: with several places, the lead says each report is for one place or every place.)
+  'wh.lead.rep.several': ['Reports from the notes: what the stock is worth, every move of an item, what printers & workshops spoiled or lost, what has not moved, and the month-end count sheet. Each one is for one place or for every place (“Place” above), and each one prints.', 'تقارير من الأذونات: المخزون يسوى كام، كل حركة لصنف، اللي باظ أو نقص عند المطابع والورش، اللي مبيتحركش، وورقة جرد آخر الشهر. كل تقرير لمكان واحد أو لكل الأماكن (من «المكان» فوق)، وكل تقرير بيتطبع.'],
   // ---------- The chips ----------
   'wh.rep.value': ['Stock value', 'قيمة المخزون'],
   'wh.rep.moves': ['Moves of an item', 'حركة صنف'],
@@ -32,8 +34,27 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.linesBtn': ['Sizes & colours ({n})', 'المقاسات والألوان ({n})'],
   'wh.rep.unsplit': ['Not split by size and colour yet', 'لسه مش متقسم بالمقاس واللون'],
   'wh.rep.noValue': ['Nothing in stock yet.', 'لسه مفيش مخزون.'],
+  // Phase 2, several places (picture pl-6a): each place, on the way between them, at printers & workshops, the whole.
+  'wh.rep.valueSubPl': ['Every stock item at its own cost: in each of our places, on the way between them and at printers & workshops. The whole is what account 1300 holds.', 'كل صنف بتكلفته: في كل مكان من أماكننا، وفي الطريق بينهم، وعند المطابع والورش. الإجمالي هو اللي في حساب ١٣٠٠.'],
+  'wh.rep.valueSubAt': ['Every stock item at its own cost, on the shelf of the place shown.', 'كل صنف بتكلفته، على رف المكان اللي ظاهر.'],
+  'wh.rep.books': ['Matches the books', 'مطابق للدفاتر'],
+  'wh.rep.booksSub': ['account 1300 “Materials stock” holds {money} today, the same as this report’s total.', 'رصيد حساب ١٣٠٠ «المخزون (الخامات)» النهارده {money}، نفس إجمالي التقرير.'],
+  'wh.rep.between': ['On the way between our places', 'في الطريق بين أماكننا'],
+  'wh.rep.betweenRule': ['On the way between our places: {qty} ({money}). A transfer is never in the books: until it arrives it is still ours and inside 1300.', 'في الطريق بين أماكننا: {qty} ({money}). التحويل مش بيتسجل في الدفاتر: لحد ما يوصل لسه بتاعنا وجوه ١٣٠٠.'],
+  'wh.rep.wayFromSupplier': ['On the way from a supplier', 'في الطريق من المورد'],
+  'wh.rep.shownAll': ['The places shown', 'الأماكن اللي ظاهرة'],
+  'wh.rep.onlyHere': ['Only what is on the shelf at {place}: what is on the way and at printers & workshops, and the whole that account 1300 holds, are under “All places”.', 'ده اللي على رف {place} بس: اللي في الطريق وعند المطابع والورش، والإجمالي اللي في حساب ١٣٠٠، في «كل الأماكن».'],
+  'wh.rep.noValueHere': ['Nothing on the shelf here.', 'مفيش حاجة على الرف هنا.'],
+  'wh.rep.byKindAt': ['By kind, in each place', 'حسب النوع، في كل مكان'],
+  'wh.rep.byKind': ['By kind', 'حسب النوع'],
+  'wh.rep.byItem': ['By item', 'حسب الصنف'],
+  'wh.rep.col.kind': ['Kind', 'النوع'],
+  'wh.rep.col.between': ['On the way', 'في الطريق'],
+  'wh.rep.col.betweenOnly': ['Between our places', 'بين أماكننا'],
   // ---------- «حركة صنف» ----------
   'wh.rep.movesSub': ['Every piece in and out of one stock item over a period, with its note, order and who; what we held after each move (every place).', 'كل قطعة دخلت أو خرجت من صنف في مدة، بالإذن والطلب واللي عملها، واللي كان عندنا بعد كل حركة (في كل الأماكن).'],
+  // (Phase 2: one place of several shown: a transfer is out of one place and into the other.)
+  'wh.rep.movesSubAt': ['Every piece in and out of one stock item at the place shown over a period, with its note, order and who; what it held after each move (a transfer is out of one place and into the other).', 'كل قطعة دخلت أو خرجت من صنف في المكان اللي ظاهر في مدة، بالإذن والطلب واللي عملها، واللي كان فيه بعد كل حركة (التحويل بيخرج من مكان ويدخل التاني).'],
   'wh.rep.item': ['Stock item', 'الصنف'],
   'wh.rep.kind': ['Kind of note', 'نوع الإذن'],
   'wh.rep.kindAll': ['All', 'الكل'],
@@ -113,4 +134,10 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.countedBy': ['Counted by', 'اللي جرد'],
   'wh.rep.checkedBy': ['Checked by', 'اللي راجع'],
   'wh.rep.noSheet': ['Nothing to count yet: no stock item has had its first count.', 'لسه مفيش حاجة تتجرد: مفيش صنف اتعمله الجرد الأول.'],
+  // Phase 2, several places (picture pl-6b): a sheet per place, with its shelves.
+  'wh.rep.col.shelf': ['Shelf', 'الرف'],
+  'wh.rep.sheetPlaces': ['A sheet per place', 'ورقة لكل مكان'],
+  'wh.rep.sheetPlaceSub': ['this one is for {place} only, with its shelves. It lists every line we stock, even one that isn’t kept here (write 0), so the sheet gives nothing away. Its differences go to Management under the place’s name.', 'دي ورقة {place} بس، بالرف بتاعه. فيها كل سطر بنخزّنه، حتى اللي مفيش منه هنا (اكتب ٠)، فالورقة مبتقولش حاجة. فروقه بتروح للإدارة باسم المكان.'],
+  'wh.rep.sheetPlacesSub': ['each place has its own, with its shelves, and each prints on its own page with its place’s name. Each lists every line we stock, even one that isn’t kept there (write 0), so a sheet gives nothing away. Each place’s differences go to Management under its name.', 'كل مكان ليه ورقته بالرف بتاعه، وكل ورقة بتتطبع في صفحة لوحدها باسم مكانها. في كل ورقة كل سطر بنخزّنه، حتى اللي مفيش منه في المكان ده (اكتب ٠)، فالورقة مبتقولش حاجة. فروق كل مكان بتروح للإدارة باسمه.'],
+  'wh.rep.sheetAllNote': ['With “All places”: one sheet per place, each on its own page with its place’s name.', 'مع «كل الأماكن»: ورقة لكل مكان، كل واحدة في صفحة لوحدها باسم مكانها.'],
 });

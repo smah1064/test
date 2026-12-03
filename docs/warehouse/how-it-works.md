@@ -517,7 +517,8 @@ screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px), saved by 
   that it waits for Management), words (`t`), numbers in the person's digits (`num`, `money`, `lines`), days in
   Cairo's time, tags and rows in the pictures' style, `scan()` (the shared sheet: a label's QR with the phone's camera,
   read by the browser's own reader or else jsQR (`qrReader`, W-80), or a name or code typed), `print()`, `whatsapp()`,
-  the home's data (`items`, `itemOf`, `lineName`, `partyName`),
+  `ltr()` (a code, a note's number or something typed, kept left to right inside a sentence: the isolates U+2066 …
+  U+2069, W-91), the home's data (`items`, `itemOf`, `lineName`, `partyName`),
   `open(part, opts)` and `refresh()`.
 - **Who sees what.** The server already takes quantities out without `wh.qty` and money without `wh.prices`; the
   screens hide a button the person may not use (`kit.has('wh.receive')` …). A count is blind on its screen for
@@ -531,3 +532,75 @@ screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px), saved by 
   against a real server, per part: Management, the storekeeper with only the «المخزن» role, Finance where it
   matters; both languages; a phone at 360 px; no page or console errors).
 
+
+## 10. Phase 2: several places of ours (W-82 … W-92)
+Management, 3 Dec 2026: "The warehouse can be more than 1 place." The plan is `places-plan.md`; the pictures are
+`pictures/pl-*` (drawn by `mockup-places/`), approved in W-90; what was built and the choices inside it, W-92. **One
+place behaves exactly as before:** every new field, route answer and screen part appears only once there are two.
+
+### Files
+| File | What it holds |
+|---|---|
+| `src/wh-places.js` | Our places: `list`, `liveIds`, `several`, `production` / `setProduction` / `productionAt` / `orderPlace` (the production place, with its log `db.whProductionLog`), `add`, `change`, `archive`, `nameOf`, who works where (`scopeOf`, `resolve`, `worksIn`, `setStaffPlaces`), `isOurs`, `isTransit`, `TRANSIT` (`t-`). |
+| `src/wh-transfers.js` | Stage 2: a transfer `TR-…` sent (`cleanSend`, `applySend`), cancelled, counted in (`cleanReceive`, `applyReceive`: good / damaged / missing) and its gap decided (our waste, 5400). |
+| `src/wh-minimums.js` | Stage 4: each place's minimum (`minAt`), the company-wide level (`levelOf`, by hand: `lowHand`), the minimums sheet (`cleanSheet`, `applySheet`), what is on the way to a place (`incoming`), the refill suggestions (`refills`). |
+| `src/warehouse.js`, `wh-receive.js`, `wh-issue.js`, `wh-house.js`, `wh-control.js`, `wh-labels.js`, `wh-reports.js` | Stage 3: every flow takes the place it happens at (`placeId`); stage 4: `itemRow` gives each place's numbers (`perPlace`), `toBuy` looks at every place; stage 5: `locationOf(m, placeId)`, the reports and labels per place. |
+| `public/js/admin-warehouse-places.js` | «الأماكن» (Management): add, rename, address, the production place, archive, who works where. |
+| `public/js/admin-warehouse-tr.js` | «التحويلات»: send, on the way, count in, the refill suggestions on top. |
+| `public/js/admin-warehouse-items.js` | An item's page per place (picture pl-3a: a row per place with its shelf, on the way, at printers & workshops, the total) and «حدود الأماكن» (pl-3b: each place's minimum, the company-wide level automatic or by hand); the form's shelf per place. |
+| `public/js/admin-warehouse-buy.js` | «قائمة الشراء» over every place (pl-5b): «لمين», what transfers cover instead. |
+| `public/js/admin-warehouse-rep.js` | «التقارير» per place (pl-6a, pl-6b): the value of each place and the total, a count sheet per place. |
+| `public/js/admin-warehouse.js` | The place switcher, and the kit's `where()`, `withPlace(url)`, `placeBody()`, `atLine()`, `ourName(id)` for every part. |
+
+### Data
+- `db.whPlaces = [{ id: 'p-…', name: { en, ar }, address?, production?, archived?, createdAt }]`; `main` gets a record only
+  once named. `staff[].whPlaces = [placeId]`.
+- A note carries `placeId` (none = `main`). A transfer note: `{ type: 'transfer', no: 'TR-…', from, to, status: 'sent' |
+  'waiting' | 'received' | 'cancelled', lines, received? }`; its pieces sit at `t-<id>` while on the way.
+- An item (or a size × colour): `minAt: { [placeId]: n }`, `lowHand: true` when the company-wide level `lowAt` was typed
+  by hand (else `lowAt` is the places' minimums added up, kept as saved). `locationAt: { [placeId]: text }`: the shelf in
+  each place other than `main` (whose shelf stays `location`).
+- `db.whProductionLog = [{ at, placeId, before, by? }]`: when each place became the production place (kept on a reset).
+
+### Routes (`src/warehouse-routes.js`; permissions in `src/roles.js`)
+| Route | Permission | What |
+|---|---|---|
+| `GET/POST /api/admin/warehouse/places`, `PUT …/places/:id`, `POST …/places/:id/production`, `POST …/places/:id/archive`, `PUT …/places-of/:staffId` | Management | «الأماكن» and who works where. |
+| `GET …/transfers`, `GET …/transfers/:id` | `wh` | The transfers of the places shown. |
+| `POST …/transfers`, `POST …/transfers/:id/cancel` | `wh.issue` (in the sending place) | Send, cancel. |
+| `POST …/transfers/:id/receive` | `wh.receive` (in the receiving place) | Count it in. |
+| `POST …/transfers/:id/decide` | `approvals` | A transfer's gap: our waste. |
+| `GET …/refills` | `wh` | The refill suggestions of the places shown (`routes`, with `canSend` and `senders`; `short`). |
+| `PUT …/items/:id/minimums` | `wh.items` (and `wh.qty`) | The minimums sheet. |
+
+Every other warehouse route takes `?place=<id>` (a GET: the places shown; none = the person's places, every place for
+Management and Finance) or `place` in the body (a change: where it happens; none = the person's first place, or the
+production place). A place the person doesn't work in: 403 `whPlaceNotYours`.
+
+### The rules
+- **Who sees what:** Management and Finance see every place; a storekeeper or the Operations cover only the places
+  ticked for them (none ticked: the production place, so nothing changed for anyone from before).
+- **Orders (W-84):** reserved and issued at the production place of the day the order was paid; short there with spare
+  elsewhere: a transfer is suggested, never a block.
+- **A transfer (W-85):** never in the books; on the way it is still in 1300 at its cost. A gap (damaged, missing) waits
+  for Management, then is our waste (Dr 5400 / Cr 1300).
+- **Minimums and refills (W-86):** as W-92 says; «قائمة الشراء» counts every place and what is on the way.
+- **Reports (W-90 point 12):** every report follows the switcher; «قيمة المخزون» shows each place, on the way between
+  them, at printers & workshops, on the way from suppliers and the total (= 1300); the count sheet is one per place with
+  its shelves.
+
+### The wiring in shared files (`// wh:`; for the main chat to review)
+- `src/roles.js`: the routes above (534c675, 53fea64, c0197d6).
+- `src/acct-reset.js`: `whPlaces` and `whProductionLog` kept on a reset (534c675, 87e8af4).
+- `src/stock.js`: `useForItem` takes from the order's production place (in 7bb9202, marked `// wh:`); `lowStock` adds
+  every open place of ours (c0197d6).
+- `public/admin.html`: the places and transfers files (2526350, 105b32c).
+- `public/js/admin-staff.js`: the places ticked per person in «الفريق والصلاحيات» (176b35a).
+
+### Tests
+`test/wh-places*.test.js`, `test/wh-transfers*.test.js`, `test/wh-minimums*.test.js`, `test/wh-reports-places.test.js`,
+`test/wh-ui-places.test.js`, `test/wh-ui-ticks-places.test.js`, `test/wh-ui-tr.test.js`, `test/wh-ui-refill.test.js`,
+`test/wh-ui-items-places.test.js`, `test/wh-ui-rep-places.test.js`; in a browser `test/e2e/wh-places*.e2e.js`,
+`test/e2e/wh-ticks-places.e2e.js`, `test/e2e/wh-tr.e2e.js`, `test/e2e/wh-refill.e2e.js`,
+`test/e2e/wh-items-places.e2e.js`, `test/e2e/wh-rep-places.e2e.js`. Each says what it proves in its
+first lines.

@@ -339,6 +339,25 @@ const ROUTES = {
   'GET /api/admin/warehouse/ticks': { perm: 'owner-only' },
   'PUT /api/admin/warehouse/ticks': { perm: 'owner-only', limit: '2kb', label: L('The storekeeper\'s permissions', 'صلاحيات أمين المخزن') },
   'PUT /api/admin/warehouse/cover/:staffId': { perm: 'owner-only', limit: '1kb', label: L('Issuing when the storekeeper is away', 'الصرف في غياب أمين المخزن') },
+  // (wh: phase 2, several places of ours (W-82 … W-90): «الأماكن» and who works where are Management's alone.)
+  'GET /api/admin/warehouse/places': { perm: 'owner-only' },
+  'POST /api/admin/warehouse/places': { perm: 'owner-only', limit: '2kb', label: L('New warehouse place', 'مكان جديد للمخزن') },
+  'PUT /api/admin/warehouse/places/:id': { perm: 'owner-only', limit: '2kb', label: L('A warehouse place\'s name and address', 'اسم وعنوان مكان من أماكن المخزن') },
+  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The production place', 'مكان الإنتاج') },
+  'POST /api/admin/warehouse/places/:id/archive': { perm: 'owner-only', limit: '1kb', label: L('A warehouse place archived', 'أرشفة مكان من أماكن المخزن') },
+  'PUT /api/admin/warehouse/places-of/:staffId': { perm: 'owner-only', limit: '2kb', label: L('Which places someone works in', 'الأماكن اللي بيشتغل فيها') },
+  // (wh: phase 2, stage 2: transfers between our places (W-85, W-90): sent by whoever issues at the sending place,
+  // counted by whoever receives at the receiving place (src/warehouse-routes.js checks the place); a gap is Management's.)
+  'GET /api/admin/warehouse/transfers': { perm: 'wh' },
+  'GET /api/admin/warehouse/transfers/:id': { perm: 'wh' },
+  'POST /api/admin/warehouse/transfers': { perm: 'wh.issue', limit: '16kb', label: L('Transfer between our places', 'تحويل بين أماكننا') },
+  'POST /api/admin/warehouse/transfers/:id/cancel': { perm: 'wh.issue', limit: '1kb', label: L('Cancelled a transfer', 'لغى تحويل') },
+  'POST /api/admin/warehouse/transfers/:id/receive': { perm: 'wh.receive', limit: '16kb', label: L('Received a transfer', 'استلم تحويل') },
+  'POST /api/admin/warehouse/transfers/:id/decide': { perm: 'approvals', limit: '1kb', label: L('Decided a transfer\'s gap', 'قرر فرق تحويل') },
+  // (wh: phase 2, stage 4: refill suggestions (anyone in «المخزن»; the screen says who sends), and an item's minimums
+  // per place: Management, or whoever may add and edit stock items, W-90 point 7.)
+  'GET /api/admin/warehouse/refills': { perm: 'wh' },
+  'PUT /api/admin/warehouse/items/:id/minimums': { perm: 'wh.items', limit: '32kb', label: L('Place minimums of a stock item', 'الحد الأدنى لكل مكان لصنف') },
   'POST /api/admin/warehouse/opening': { perm: 'wh.count', approve: true, limit: '64kb', label: L('The first count (opening stock)', 'الجرد الأول (رصيد البداية)') },
   // (wh: stage 2: receipt notes and matching a bill to one; issuing to production, «اتصرف بدون إذن» confirmed, bulk
   // issue; the to-buy list. Goods before their bill also need «يستلم قبل ما الفاتورة تتسجل», checked in the route.)

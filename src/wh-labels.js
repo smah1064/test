@@ -37,11 +37,13 @@ const designName = (db, m, designOf) => (designOf && m.designId && wh.kindOf(db,
  * A stock item's line as a label shows it: { materialId, variantId, name, design? (a ready-made piece's: #230), line
  * (colour and size), code, unit, kind, qr }.
  */
-function labelOf(db, m, g, lang = 'ar', designOf = null) {
+function labelOf(db, m, g, lang = 'ar', designOf = null, placeId = stock.MAIN) {
   const part = [g.color && (g.color[lang] || g.color.en), g.size && (g.size[lang] || g.size.en)].filter(Boolean).join(' ');
   const d = designName(db, m, designOf);
-  // (The product's code for a size × colour, else the item's own; where it sits, when said: W-68.)
-  return { materialId: m.id, variantId: g.id, name: m.name, ...(d ? { design: d[lang] || d.en || d.ar } : {}), line: part, code: g.code || m.code || '', ...(m.location ? { location: m.location } : {}), unit: m.unit || 'piece', kind: wh.kindOf(db, m), qr: qrText(m.id, g.id) };
+  // (The product's code for a size × colour, else the item's own; where it sits, when said: W-68. Phase 2, stage 5: the
+  // shelf of the place it is printed for; the rest of the label is the same in every place.)
+  const location = wh.locationOf(m, placeId);
+  return { materialId: m.id, variantId: g.id, name: m.name, ...(d ? { design: d[lang] || d.en || d.ar } : {}), line: part, code: g.code || m.code || '', ...(location ? { location } : {}), unit: m.unit || 'piece', kind: wh.kindOf(db, m), qr: qrText(m.id, g.id) };
 }
 /** The lines of a stock item (not gone from its product, not «الورشة بتوفّره» unless it holds something). */
 function linesFor(db, m, productOf) {
@@ -52,7 +54,7 @@ function linesFor(db, m, productOf) {
  * lines), copies? (each label that many times, 1 to 50; a receipt note's lines: as many as pieces arrived, up to 50) }.
  * Returns { labels } or { error }.
  */
-function labelsFor(db, productOf, { materialIds = [], variantIds = null, noteId = null, copies = 1, lang = 'ar', designOf = null } = {}) {
+function labelsFor(db, productOf, { materialIds = [], variantIds = null, noteId = null, copies = 1, lang = 'ar', designOf = null, placeId = stock.MAIN } = {}) {
   const n = Math.min(50, Math.max(1, Math.floor(Number(copies) || 1)));
   const MAX = 500;
   const out = [];
@@ -65,7 +67,7 @@ function labelsFor(db, productOf, { materialIds = [], variantIds = null, noteId 
   const push = (m, vid, times) => {
     const g = linesOf(m).find((x) => x.id === vid);
     if (!g) return;
-    const l = labelOf(db, m, g, lang, designOf);
+    const l = labelOf(db, m, g, lang, designOf, placeId);
     for (let i = 0; i < times && out.length < MAX; i += 1) out.push(l);
   };
   if (noteId) {
@@ -116,12 +118,12 @@ function wordIn(w, it, g) {
  * 20), total (how many matched: more than 20 when the list was cut, #231) }. Archived stock items are left out unless
  * the label names one. `designOf (id)`: a ready-made piece's design in words ({ en, ar }), shown with it (#230).
  */
-function search(db, productOf, text, lang = 'ar', { designOf = null } = {}) {
+function search(db, productOf, text, lang = 'ar', { designOf = null, placeId = stock.MAIN } = {}) {
   const q = readQr(text);
   if (q) {
     const m = stock.materialOf(db, q.materialId);
     const g = m ? wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).find((x) => x.id === q.variantId) : null;
-    return g ? { matches: [{ ...labelOf(db, m, g, lang, designOf), how: 'qr' }], total: 1 } : { matches: [], total: 0 };
+    return g ? { matches: [{ ...labelOf(db, m, g, lang, designOf, placeId), how: 'qr' }], total: 1 } : { matches: [], total: 0 };
   }
   const s = fold(text);
   if (s.length < 2) return { matches: [], total: 0 };
@@ -145,7 +147,7 @@ function search(db, productOf, text, lang = 'ar', { designOf = null } = {}) {
     }
   }
   const found = byCode.length ? byCode : byWords;
-  return { matches: found.slice(0, MAX_FOUND).map((x) => ({ ...labelOf(db, x.m, x.g, lang, designOf), how: x.how })), total: found.length };
+  return { matches: found.slice(0, MAX_FOUND).map((x) => ({ ...labelOf(db, x.m, x.g, lang, designOf, placeId), how: x.how })), total: found.length };
 }
 /** A scan or a search, its rows alone (up to 20): search (…).matches. */
 function lookup(db, productOf, text, lang = 'ar', opts = {}) {
