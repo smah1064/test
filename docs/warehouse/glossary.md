@@ -5,7 +5,7 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 
 | Arabic | English | Meaning |
 |---|---|---|
-| المخزن | Warehouse | The menu item and the role. Also our one place of stock (`main`). |
+| المخزن | Warehouse | The menu item and the role. Also our first place of stock (`main`, named by Management once there are several). |
 | أمين المخزن | Storekeeper | The person with the «المخزن» role. |
 | صنف | Stock item | Something we keep: a blank, a printing supply, packaging, or a ready-made piece. |
 | مقاس ولون | Size × colour (variant) | One line of a blank: one colour in one size, with its product code. |
@@ -90,4 +90,23 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | اعتمد الفرق / عدّه تاني / ارفض | Approve / Count again / Reject | Screens: Management's decisions on a count difference. |
 | رف | Shelf (where it sits) | Screens: where a stock item sits («رف A1», W-68), on its label and its count line. |
 | صفر للباقي | Zero for the rest | Screens: the first count: every size × colour not typed is counted as none. |
+
+## Phase 2: several places (W-82 … W-92)
+
+| Arabic | English | Meaning |
+|---|---|---|
+| الأماكن | Places | Our warehouses (store rooms at their addresses). Management adds, names and archives them. |
+| مكان | Place | One of our warehouses. Printers & workshops and «في الطريق» are not places of ours to pick from. |
+| كل الأماكن | All places | The switcher's choice that shows every place together (Management's and Finance's default). |
+| مكانك | Your place | What a storekeeper in one place of several sees instead of the switcher. |
+| مكان الإنتاج ⭐ | Production place | Where orders are reserved and issued from. One at a time; `main` to start. |
+| تحويل (TR) | Transfer | Pieces sent from one of our places to another: sent, then counted in on arrival. Never in the books. |
+| في الطريق (بين الأماكن) | On the way (between places) | A transfer's pieces after sending and before counting in: still ours, in 1300. |
+| فرق التحويل | Transfer gap | Damaged or missing pieces on arrival: Management decides, our waste (5400). |
+| الحد الأدنى للمكان | Place minimum | Under it, the place gets a refill warning. |
+| الحد الكلي للشركة | Company-wide level | What «قائمة الشراء» uses: the places' minimums added up, unless typed by hand. |
+| رجوع للتلقائي | Back to automatic | The company-wide level goes back to the places' minimums added up. |
+| اقتراح تحويل / تزويد | Refill suggestion | A place under its minimum and another with spare: a transfer, one tap, before any purchase. |
+| زيادة | Spare | What a place has available above its own minimum. |
+| الرف في المكان | Shelf at the place | Where an item sits in each place; the QR label is the same everywhere. |
 

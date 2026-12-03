@@ -188,3 +188,19 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **W-81** (the main chat's QA batch on #202, Management's "Yes", 3 Dec 2026): #211–#227, #230, #231 and the UI/UX
   review's points 1–2 (#229), each with a test that fails before its fix. Wiring (main chat to review):
   `public/js/admin-approvals.js` (#224), `public/js/admin-finance.js` (#219).
+
+## Phase 2: several places of ours (W-82 … W-92, `places-plan.md`)
+Management, 3 Dec 2026 (#202): "The warehouse can be more than 1 place." Pictures `pl-*` approved ("Looks fine to me",
+W-90); built once the QA batch (#234) was live. One place behaves exactly as before.
+
+| Stage | What | Commits (main ones; wiring in its own) |
+|---|---|---|
+| 0 | 14 pictures (7 screens, Arabic and English, 1366 and 360) | `docs/warehouse/pictures/pl-*`, `mockup-places/` |
+| 1 | Places and who works where; the switcher; the ticks | dd7168f, 68c7405, 88f21fc, 35a7ed3, a132a8e; wiring 534c675, 2526350, 176b35a |
+| 2 | Transfers: send, on the way, count in, gaps; «التحويلات» | 4927339, 5054f21, 49fd506, dc72c44; wiring 53fea64, 105b32c |
+| 3 | Every flow at its place (receive, issue, bulk, waste, returns, workshops, counts, ready-made, «مستني الخامة») | 7bb9202, 8f2425e; wiring 87e8af4 |
+| 4 | Minimums per place, refills, «to buy» over all places | a45c99b, 778135a, 37a4633; wiring c0197d6 |
+| 5 | Reports, count sheets and labels per place; the shelf per place | 35267d4 (server); the screens follow |
+
+Tests: `how-it-works.md` §10.
+
