@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.ORDER_FILTERS_SHOTS || '';
 let srv;
@@ -79,7 +80,7 @@ test.before(async () => {
   const changes = await items(O.customer);
   assert.strictEqual(changes[0].status, 'review', 'a print file too small waits for the shop');
   await asOwner(`/api/admin/items/${changes[0].id}/review`, 'POST', { action: 'changes', note: 'Please send a bigger picture' });
-  for (const it of await items(O.ready)) await asOwner(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printed' });
+  for (const it of await items(O.ready)) await madeOutside(asOwner, it.id);
   await addMember('opsfilter', ['operations']);
   browser = await loadPlaywright().chromium.launch();
 });

@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 let srv;
 let browser;
@@ -57,10 +58,8 @@ async function signIn(lang = 'en') {
 
 test('A1: the queue\'s Ship opens the order\'s shipping box; shipping with no tracking number asks first', { timeout: 120000 }, async () => {
   const o = await placeOrder('Ship Test', '01011112222');
-  for (const it of o.items) {
-    await asOwner(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printing' });
-    await asOwner(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printed' });
-  }
+  // (Made at a printer, back and checked: no printing in house, #240.)
+  for (const it of o.items) await madeOutside(asOwner, it.id);
   const { ctx, page } = await signIn();
   try {
     await goTab(page, 'queue');

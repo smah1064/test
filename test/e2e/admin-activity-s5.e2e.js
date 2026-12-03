@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.S5_SHOTS || '';
 let srv;
@@ -92,7 +93,7 @@ test.before(async () => {
   const waits = await call('/api/admin/coupons', 'POST', { code: 'SUMMER15', type: 'percent', value: 15, active: true }, tokens.finance);
   assert.strictEqual(waits.status, 202, await waits.clone().text());
   ORDER = await placeOrder();
-  await as(tokens.owner)(`/api/admin/items/${ORDER.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(as(tokens.owner), ORDER.items[0].id);
   await as(tokens.owner)(`/api/admin/orders/${ORDER.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'BST-7781' });
   const refused = await call('/api/admin/coupons', 'POST', { code: 'NOPE', type: 'percent', value: 5 }, tokens.operations);
   assert.strictEqual(refused.status, 403);

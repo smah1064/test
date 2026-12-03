@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { sendOut, madeOutside } = require('../made-outside');
 
 let srv;
 let browser;
@@ -71,16 +72,21 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     const row = page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${big.items[0].id}"]`) });
     await row.waitFor();
     assert.match(await row.textContent(), /Order \d+: 0 of 2 finished/);
-    // The kind of job beside its status, now the buttons say "Start" / "Done" (QA #4).
+    // The kind of job beside its one button (QA #4): no printing in house (#240), so it is «Send to printer or workshop»,
+    // no «Start» / «Done».
     assert.strictEqual(await row.locator('.pill.proc-tag.proc-print').textContent(), 'Print');
-    assert.match(await row.locator(`[data-item="${big.items[0].id}"][data-status]`).textContent(), /^Start$/);
+    assert.match(await row.locator(`[data-send-toggle="${big.items[0].id}"]`).textContent(), /Send to printer or workshop/);
+    assert.strictEqual(await row.locator('[data-status="printing"], [data-status="printed"]').count(), 0, 'no «Start» / «Done»');
     assert.match(await page.locator('#up-next .queue-row', { has: page.locator(`[data-item="${one.items[0].id}"]`) }).textContent(), /One item: ships as soon as it is finished/);
-    // Finished from the press: the line names the shelf and how far the order is.
-    await asOwner(`/api/admin/items/${big.items[0].id}`, 'PATCH', { status: 'printing' });
+    // Sent to a printer: at printers & workshops; back, checked fine: the line names the shelf and how far the order is.
+    await sendOut(asOwner, big.items[0].id);
     await page.reload();
     await page.waitForSelector('#dash:not([hidden])');
     await goTab(page, 'queue');
-    const fin = page.locator(`#current [data-item="${big.items[0].id}"][data-status="printed"]`);
+    const cameBack = page.locator(`#current [data-house-back="${big.items[0].id}"]`);
+    await cameBack.waitFor({ timeout: 20000 });
+    await cameBack.click();
+    const fin = page.locator(`#back-list [data-item="${big.items[0].id}"][data-status="printed"]`);
     await fin.waitFor({ timeout: 20000 });
     await fin.click();
     await page.waitForFunction(() => /Put it on Shelf 1\. Order \d+: 1 of 2 finished/.test((document.getElementById('toast-root') || {}).textContent || ''), null, { timeout: 10000 });
@@ -140,7 +146,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
 
 test('a cancelled order on a shelf: "empty Shelf N" until someone says it is empty; Arabic phone has no sideways scroll', { timeout: 120000 }, async () => {
   const o = await placeOrder(2, 'Cancel Shelf');
-  await asOwner(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, o.items[0].id);
   await asOwner(`/api/admin/orders/${o.id}/cancel`, 'POST', { reason: 'customer asked' });
   const { ctx, page } = await signIn('ar', { width: 360, height: 780 });
   try {
@@ -187,7 +193,7 @@ test('a "sample first" job: the instruction in plain sight and "Make ONE sample 
 
 test('as approved (QA #68): a finished one-item order reads "One item: ready"; a job at a printing house has no send button and its days as a tag', { timeout: 120000 }, async () => {
   const one = await placeOrder(1, 'Ready Test');
-  await asOwner(`/api/admin/items/${one.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, one.items[0].id);
   const two = await placeOrder(2, 'House Test');
   const h = await asOwner('/api/admin/houses', 'POST', { name: 'Al-Amal', whatsapp: '01011112222' });
   await asOwner(`/api/admin/items/${two.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] });

@@ -9,6 +9,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 let srv;
 let browser;
@@ -32,7 +33,7 @@ async function deliveredMug() {
   const r = await post('/api/orders', { customer: CUSTOMER, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash: proof.proofHash } } });
   assert.strictEqual(r.status, 201, await r.clone().text());
   const o = await r.json();
-  await asOwner(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, o.items[0].id);
   await asOwner(`/api/admin/orders/${o.id}/payment`, 'PATCH', { status: 'paid' });
   await asOwner(`/api/admin/orders/${o.id}/shipment`, 'PATCH', { courier: 'Bosta', delivered: true });
   return o;

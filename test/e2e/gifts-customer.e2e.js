@@ -10,6 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SIZES = { phone: { width: 360, height: 780 }, computer: { width: 1366, height: 900 } };
 let srv;
@@ -147,7 +148,7 @@ for (const lang of ['ar', 'en']) {
         assert.strictEqual(inv.scroll, 0);
 
         // ---------- Delivered: the surprise is there too ----------
-        for (const id of [o.items[0].id, copy.gift.id]) await asOwner('PATCH', `/api/admin/items/${id}`, { status: 'printed' });
+        for (const id of [o.items[0].id, copy.gift.id]) await madeOutside((u, m, b) => asOwner(m, u, b), id);
         await asOwner('PATCH', `/api/admin/orders/${o.id}/shipment`, { courier: 'Aramex', trackingNumber: '1', delivered: true });
 
         v = await orderView(page, o);

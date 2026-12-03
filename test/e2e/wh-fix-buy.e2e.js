@@ -10,6 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 let srv;
 let browser;
@@ -53,7 +54,7 @@ test.before(async () => {
   // A mug order made (its mug used without a note), then cancelled: the mug may come back.
   await asOwner('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: M.mug.id, qty: 1 }] });
   mugOrder = await mug('ليلى سمير');
-  await asOwner(`/api/admin/items/${mugOrder.itemId}`, 'PATCH', { status: 'printed' });
+  await madeOutside(asOwner, mugOrder.itemId);
   await asOwner(`/api/admin/orders/${mugOrder.id}/cancel`, 'POST', { reason: 'the customer refused it' });
 });
 test.after(async () => {
