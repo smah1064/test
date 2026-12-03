@@ -276,7 +276,8 @@ window.AdminFinance = (() => {
    * The making methods a line can be for (Management's decision, 30 Nov 2026: "prices per step: yes"), as the server
    * takes them (src/finance.js HOUSE_PROCESSES); a line without one is for any method. Named by 'fin.hp.m.<method>'.
    */
-  const METHODS = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
+  // (No printing in house, #240: «كبس», pressing a DTF transfer on at a workshop, is priced like any other kind of work.)
+  const METHODS = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book', 'press'];
   /** One line per product, size (null: every size) and method (none: any method), as the server keeps them. */
   const priceKey = (x) => `${x.productId}|${x.sizeId || '*'}${x.process ? `|${x.process}` : ''}`;
   const housePriceLine = (x) => ({ productId: x.productId, sizeId: x.sizeId || null, ...(x.process ? { process: x.process } : {}), first: x.first, extra: x.extra || 0 });
