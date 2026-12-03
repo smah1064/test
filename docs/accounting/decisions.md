@@ -636,6 +636,8 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Test:** `test/acct-qa-2dec.test.js` (every character of an amount is in the font it is drawn with).
 
 ### D-72. A printer's or workshop's invoice is matched to its jobs; «طباعة» closed as an expense type (#240)
+- **Partly replaced by D-73:** the words of 1300 and 5100 and «خامات stays for small buys» (blanks and production
+  supplies are two things now).
 - **Date / who:** 3 Dec 2026, Management's approval of the N-7 pictures on #240, his words **"yes for all"**, with
   additions 4 to 6 (`docs/no-inhouse/plan.md` §2 "The printer's or workshop's invoice", §3.3 points 2 to 5; pictures
   `docs/no-inhouse/pictures/ni-7a-*`, `ni-7b-*`). Management's earlier decision the same day: **"There is no print in
@@ -674,3 +676,47 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Code:** `src/house-invoice.js` (the rules), `src/house-invoice-routes.js` (the routes, mounted by `src/app.js`, the
   `// ni:` lines), `src/ledger.js`, `src/finance.js`, `public/js/admin-finance.js` («سجّل فاتورتهم»).
 - **Test:** `test/house-invoice.test.js`, `test/e2e/house-invoice.e2e.js`.
+
+### D-73. Blanks and production supplies are two things in the books (#202)
+- **Date / who:** 3 Dec 2026, Management (the owner's rule on #202: "I need to differentiate between 2 things in
+  general: مستلزمات انتاج such as threads, paper rolls, etc, and خامات ساده / blank material such as blank t shirt,
+  blank mug, etc. That's in general, every where, a rule."), the approved picture `docs/blanks-supplies/board.html`
+  (points 5 and 6) and his "Yes for all 3"; the same day, "no ready-made pieces": three stock kinds. Built by a
+  helper of the main chat.
+- **Question:** 1300 «المخزون (القطع السادة والخامات)», 5100 «القطع السادة والخامات المستخدمة» and the expense type
+  «خامات» each held both kinds, and a piece's cost put any stock taken for it in «الخامة».
+- **Choice:**
+  - **Accounts per kind** from `src/material-kinds.js` (never copied): stock 1310 «مخزون خامات سادة», 1330 «مخزون
+    مستلزمات إنتاج», 1340 «مخزون تغليف»; cost 5100 «خامات سادة مستخدمة», 5110 «مستلزمات إنتاج مستخدمة», 5150
+    «التغليف المستخدم» (as it was). A stock item's kind is the warehouse's (`warehouse.kindOf`); an old `ready` item
+    is a blank. Every rule that posted 1300 or 5100 posts the item's kind's account: bills, counts, uses, waste,
+    returns to a supplier, a customer's return, the worked-out opening. Production supplies handed to a printer or
+    workshop are spent that day: Dr 5110 / Cr 1330, named after the house (his answer 1).
+  - **1300 «المخزون» is their group.** Its balance is theirs added up (what the warehouse's report checks). Reports
+    show it as the books screens show any account: the balance sheet has one 1300 row with its kinds under it, a step
+    in; its ledger opens every member's lines; the trial balance and the general ledger list the accounts lines are
+    posted to. It can't be picked for a new manual entry, opening line, receipt or cheque.
+  - **Old lines typed to 1300 by hand** (a «قيد يدوي» from before) stay on 1300, never moved to a kind by guess (the
+    owner: "there is no guessing"). They count in the group, show in the trial balance as «المخزون: قيود قبل التقسيم
+    حسب النوع» and under 1300 on the balance sheet; Management can move them with a new manual entry if he wants.
+    A rule in another file that still names 1300 for a stock item lands on that item's kind's account.
+  - **Expense types:** `blanks` «خامات سادة» → 5100 and `supplies` «مستلزمات إنتاج» → 5110 replace `materials`.
+    An old expense saved as `materials` keeps its id and reads as `blanks` (5100, as before; its old name «خامات
+    ومنتجات» meant the pieces and products). A saved list gets the two in its place. `blanks` is already in each
+    order's cost (not taken off the profit again, as `materials` was); `supplies` is not, so it comes off the profit.
+  - **A bill line with no stock item** may name its kind (`kind`) or account; with neither (every old bill), it is no
+    longer read as blanks: 5110, flagged «من غير نوع». A supplier's discount with no goods the same. No profit figure
+    changes: 5100 and 5110 are both costs of sales.
+  - **A piece's cost:** «الخامة السادة» is its blank only (from stock at its cost, else typed). A production supply
+    or packaging moved on an item (old data; a recipe takes blanks only now) is its own part, still in that item's
+    cost. «الأرباح والطلبات» shows «مستلزمات إنتاج اتصرفت» for the period on its own line (supplies handed to
+    printers & workshops or issued, less what they gave back, `source: 'houseBack'` lots), taken off the net profit.
+- **Reason:** his rule, everywhere, and the picture: each kind is its own line, and nothing old is reclassified by
+  guess or counted twice.
+- **Costs:** an old bill's line with no stock item moves from 5100 to 5110 in the books (flagged), and an old item's
+  supply moves become their own part. The profit report needs `materials` and `recipes` (src/app.js); without them it
+  reads every use as the piece's blank, as before.
+- **Code:** `src/ledger.js` (FIXED, GROUPS, `stockAccountOf`, `usedAccountOf`, the rules, `totals`, the reports,
+  the categories), `src/finance.js` (`cleanBill`'s `kind`), `src/accounting.js`, `src/stats.js`, `src/acct-boxes.js`,
+  `src/acct-receipts.js`, `src/acct-cheques.js`, `public/js/admin-books.js`, `public/js/admin-accounts.js`, the words.
+- **Test:** `test/acct-blanks-supplies.test.js`, `test/acct-ledger.test.js`.
