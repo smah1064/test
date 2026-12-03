@@ -46,7 +46,10 @@ window.AdminWarehouseSend = (() => {
     }
     return { lines: out };
   }
-  /** { need, on, lines }: what the jobs take, what goes on the slip (as typed so far), and how many lines. */
+  /**
+   * { need, on, lines, house }: what the jobs take, what goes on the slip (as typed so far), how many lines, and what is
+   * set aside of ours already at the printer or workshop (stage 3, proposal 13).
+   */
   function totals(data, typed, qtyOf) {
     const lines = allLines(data);
     let on = 0;
@@ -54,12 +57,16 @@ window.AdminWarehouseSend = (() => {
       const v = qtyOf(onSlipOf(l, typed), { min: 0 });
       if (v !== undefined) on += v;
     }
-    return { need: round3(lines.reduce((n, l) => n + (Number(l.need) || 0), 0)), on: round3(on), lines: lines.length };
+    return { need: round3(lines.reduce((n, l) => n + (Number(l.need) || 0), 0)), on: round3(on), lines: lines.length, house: round3(lines.reduce((n, l) => n + (Number(l.fromHouse) || 0), 0)) };
   }
+  /** What a line still takes from our shelf: what it needs less what is set aside for it at the printer or workshop. */
+  const restOf = (l) => round3((Number(l.need) || 0) - (Number(l.fromHouse) || 0));
   /** The lines short at the place (typed less than needed), each with what is missing and where else it is free. */
   function shortLines(data, typed, qtyOf) {
-    return allLines(data).map((l) => ({ ...l, missing: round3((Number(l.need) || 0) - (qtyOf(onSlipOf(l, typed), { min: 0 }) || 0)) })).filter((l) => l.missing > 1e-9);
+    return allLines(data).map((l) => ({ ...l, missing: round3(restOf(l) - (qtyOf(onSlipOf(l, typed), { min: 0 }) || 0)) })).filter((l) => l.missing > 1e-9);
   }
+  /** Stage 3 (proposal 13): whether the send sets free pieces at the printer or workshop aside for its jobs. */
+  const takesHouse = (data) => allLines(data).some((l) => l.takesHouse);
   /**
    * Stage 2 (proposal 4): what our other places can cover of the lines short here: [{ itemId, orderNo, materialId,
    * variantId, name, qty, place, placeName, keepers }], each from the place with the most free (never more than it has).
@@ -80,7 +87,7 @@ window.AdminWarehouseSend = (() => {
   }
   /** The slips the send made (stage 2: the sending place's, then the other places'), from its answer. */
   const madeOf = (answer) => (answer && answer.slip ? [answer.slip, ...(Array.isArray(answer.slipsMore) ? answer.slipsMore : [])] : []);
-  const helpers = { keyOf, allLines, onSlipOf, slipLines, totals, shortLines, coverPlan, coverBody, madeOf };
+  const helpers = { keyOf, allLines, onSlipOf, slipLines, totals, restOf, shortLines, takesHouse, coverPlan, coverBody, madeOf };
 
   if (typeof document === 'undefined') return { helpers };
 
@@ -101,7 +108,7 @@ window.AdminWarehouseSend = (() => {
     if (!k || s.loading) return;
     s.loading = true;
     try {
-      s.data = await k.api(`/api/admin/warehouse/send-slip?jobs=${encodeURIComponent(s.want)}${s.place ? `&place=${encodeURIComponent(s.place)}` : ''}`);
+      s.data = await k.api(`/api/admin/warehouse/send-slip?jobs=${encodeURIComponent(s.want)}${s.place ? `&place=${encodeURIComponent(s.place)}` : ''}${s.house ? `&house=${encodeURIComponent(s.house)}` : ''}`);
       s.err = '';
       if (!s.place) s.place = s.data.place;
     } catch (e) {
@@ -113,21 +120,34 @@ window.AdminWarehouseSend = (() => {
     }
   }
   /** A panel's block state (made the first time it is drawn, its data asked for then). */
-  function stateOf(key, item, job) {
+  function stateOf(key, item, job, house = '') {
     const want = wantOf(item, job);
     let s = S.get(key);
     if (!s || s.want !== want) {
-      s = { want, data: null, err: '', loading: false, on: true, place: '', typed: {}, made: null, failed: '', cover: 'there' };
+      s = { want, data: null, err: '', loading: false, on: true, place: '', typed: {}, made: null, aside: null, failed: '', cover: 'there', house };
       S.set(key, s);
     }
+    // (Stage 3, proposal 13: another printer or workshop picked: what it holds of ours free is asked again.)
+    if (s.house !== house && !(s.made && s.made.length) && !(s.aside && s.aside.length)) Object.assign(s, { house, data: null, err: '', typed: {} });
     if (!s.data && !s.err && !s.loading) load(key, s);
     return s;
   }
 
+  /** Whether the printer or workshop picked holds free pieces of ours for these jobs (stage 3, proposal 13). */
+  const hasHouse = (d) => Boolean(d && d.house) || takesHouse(d);
+  /** «٦ بتوعنا فاضيين / من POD-1398 اللي اتلغى · هيتخصص له ٤» (picture ni-w6b). */
+  function houseCell(k, l) {
+    const { esc, t } = k;
+    if (!l.takesHouse && !(Number(l.houseFree) > 1e-9)) return '—';
+    const from = (l.fromOrders || []).map((x) => t('wh.sd.fromOrder', { order: k.ltr(x.orderNo) })).join(k.ar() ? '، ' : ', ');
+    const free = k.seesQty() && l.houseFree != null ? esc(t('wh.sd.houseFree', { n: k.num(l.houseFree) })) : '';
+    const take = l.takesHouse ? k.tag(k.seesQty() && l.fromHouse != null ? t('wh.sd.takes', { n: k.num(l.fromHouse) }) : t('wh.sd.takesNoQty'), 'green') : '';
+    return `${free}${from ? `<small>${esc(from)}</small>` : ''}${take ? ` ${take}` : ''}`;
+  }
   /** A line's state as typed: { over (more than the shelf), missing (under what it needs) }. */
   function lineState(k, s, l) {
     const v = k.qtyOf(onSlipOf(l, s.typed), { min: 0 });
-    return { over: v !== undefined && l.shelf != null && v > Number(l.shelf) + 1e-9, missing: v === undefined ? 0 : round3((Number(l.need) || 0) - v) };
+    return { over: v !== undefined && l.shelf != null && v > Number(l.shelf) + 1e-9, missing: v === undefined ? 0 : round3(restOf(l) - v) };
   }
   /** The mark beside «على الإيصال»: «أكتر من الرف», «ناقص ٦» or ✓ (only for whoever sees quantities). */
   function markOf(k, x) {
@@ -142,10 +162,12 @@ window.AdminWarehouseSend = (() => {
     const mark = `<span data-whs-mark="${esc(s.key)}|${i}">${markOf(k, { over, missing })}</span>`;
     const at = q ? `${esc(t('wh.sd.onShelf', { n: k.num(l.shelf) }))}${l.reserved > 1e-9 ? `<small>${esc(t('wh.sd.reserved', { n: k.num(l.reserved) }))}</small>` : ''}` : '—';
     const box = `<input class="ws-in whs-q${over ? ' bad' : ''}" data-whs-q="${esc(s.key)}|${i}" inputmode="${!l.unit || l.unit === 'piece' ? 'numeric' : 'decimal'}" autocomplete="off" dir="auto" value="${esc(typed)}" aria-label="${esc(`${t('wh.sd.col.on')}: ${k.tr(l.name)}`)}" ${s.on ? '' : 'disabled'}>`;
+    // (Stage 3, proposal 13, picture ni-w6b: ours free at the printer or workshop, counted first.)
+    const house = hasHouse(s.data) ? [houseCell(k, l)] : [];
     return {
       cls: over ? 'bad' : missing > 1e-9 ? 'flag' : '',
       attrs: `data-whs-row="${esc(s.key)}|${i}"`,
-      cells: [k.code(l.orderNo), `${esc(k.tr(l.name))}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, q ? k.num(l.need) : '—', at, `<span class="whs-on">${box}${mark}</span>`],
+      cells: [k.code(l.orderNo), `${esc(k.tr(l.name))}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, q ? k.num(l.need) : '—', ...house, at, `<span class="whs-on">${box}${mark}</span>`],
     };
   }
   function shortRule(k, s) {
@@ -156,7 +178,7 @@ window.AdminWarehouseSend = (() => {
     const here = k.tr(s.data.placeName) || '';
     const said = list.map((l) => {
       const there = (l.elsewhere || []).map((e) => t('wh.sd.hasThere', { place: iso(k.tr(e.name)), n: k.num(e.free) }));
-      return `${t('wh.sd.shortAt', { name: iso(k.tr(l.name)), n: k.num(l.missing), place: iso(here) })}${there.length ? `${sepOf(k)}${there.join(sepOf(k))}` : ''}`;
+      return `${t('wh.sd.shortAt', { name: iso(k.tr(l.name)), n: k.num(l.missing), place: iso(here) })}${there.length ? `${sepOf(k)}${there.join(sepOf(k))}` : ''}.`;
     });
     const covered = coverPlan(s.data, s.typed, k.qtyOf).length;
     return k.rule('⚠', `${esc(said.join(' '))} ${esc(covered ? t('wh.sd.noStopCover', { place: iso(here) }) : t('wh.sd.noStop'))}`, 'warn');
@@ -188,7 +210,7 @@ window.AdminWarehouseSend = (() => {
     const n = round3(plan.reduce((x, l) => x + l.qty, 0));
     const card = (how, title, sub) => `<label class="whs-card${s.cover === how ? ' on' : ''}"><input type="radio" name="whs-cover-${esc(s.key)}" value="${how}" data-whs-cover="${esc(s.key)}" ${s.cover === how ? 'checked' : ''}><b>${esc(title)}</b><span>${esc(sub)}</span></label>`;
     return `<div class="whs-cover">
-        ${card('there', t('wh.sd.coverThere', { place: thereNames }), t('wh.sd.coverThereSub', { n: k.num(n), who }))}
+        ${card('there', t('wh.sd.coverThere', { place: thereNames }), t('wh.sd.coverThereSub', { pieces: pieces(k, n), who }))}
         ${card('stock', t('wh.sd.coverStock', { here: iso(here) }), t('wh.sd.coverStockSub', { place: thereNames, here: iso(here) }))}
       </div>`;
   }
@@ -196,6 +218,13 @@ window.AdminWarehouseSend = (() => {
   function slipRule(k, s, houseName) {
     const q = k.seesQty();
     const on = totals(s.data, s.typed, k.qtyOf).on;
+    // (Stage 3, proposal 13: everything set aside at the printer or workshop: no slip. Stage 2: nothing from here, the
+    // other place's own slip says itself; else nothing on the slip.)
+    if (!(on > 1e-9)) {
+      if (takesHouse(s.data)) return k.rule('✓', k.esc(k.t('wh.sd.noSlipHouse')), 'ok');
+      if (q && coverPlan(s.data, s.typed, k.qtyOf).length) return '';
+      return k.rule('🧾', k.esc(k.t('wh.sd.noSlip')), '');
+    }
     const said = k.t(!houseName ? 'wh.sd.oneSlipNoHouse' : q ? 'wh.sd.oneSlip' : 'wh.sd.oneSlipNoQty', { house: iso(houseName), pieces: q ? pieces(k, on) : '' });
     // (Stage 2, proposal 15: whoever sends without the tick: the slip waits for the place's storekeeper.)
     const wait = s.data.canHand ? '' : ` ${k.t('wh.sd.waitsFor', { who: keepersSaid(k, s.data.keepers, k.tr(s.data.placeName)) })}`;
@@ -205,10 +234,10 @@ window.AdminWarehouseSend = (() => {
    * The block in a job's send panel: '' for whoever doesn't hand over, or a job already issued or done. `houseName`:
    * the printer or workshop picked ('' before one is).
    */
-  function html(key, { item, job = null, houseName = '' } = {}) {
+  function html(key, { item, job = null, houseName = '', houseId = '' } = {}) {
     const k = K();
     if (!k || !item || !k.can('wh') || ['printed', 'shipped'].includes(item.status)) return '';
-    const s = stateOf(key, item, job);
+    const s = stateOf(key, item, job, houseId || '');
     s.key = key;
     s.houseName = houseName;
     const { esc, t } = k;
@@ -216,8 +245,12 @@ window.AdminWarehouseSend = (() => {
     if (s.err) return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}${k.rule('!', esc(s.err), 'bad')}</div></div>`;
     if (!s.data) return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}<p class="muted small">${esc(t('wh.sd.loading'))}</p></div></div>`;
     const d = s.data;
-    if (s.made && s.made.length) {
-      const rules = s.made.map((n, i) => {
+    if ((s.made && s.made.length) || (s.aside && s.aside.length)) {
+      // (Stage 3, proposal 13: the free pieces set aside at the printer or workshop, nothing moved.)
+      const asides = (s.aside || []).map((a) => k.rule('✓', esc(k.seesQty() && a.qty != null
+        ? t('wh.sd.asideMade', { pieces: pieces(k, a.qty), order: k.ltr(a.orderNo), house: iso(houseName || k.tr(a.partyName)), no: k.ltr(a.hoNo) })
+        : t('wh.sd.asideMadeNoQty', { order: k.ltr(a.orderNo), house: iso(houseName || k.tr(a.partyName)), no: k.ltr(a.hoNo) })), 'ok'));
+      const rules = (s.made || []).map((n, i) => {
         const house = iso(houseName || k.tr(n.partyName));
         const p = pieces(k, round3((n.lines || []).reduce((x, l) => x + (Number(l.qty) || 0), 0)));
         const at = placeNameOf(k, d, n.placeId || 'main');
@@ -227,7 +260,7 @@ window.AdminWarehouseSend = (() => {
           : k.seesQty() ? t('wh.sd.made', { no: k.ltr(n.no), house, pieces: p }) : t('wh.sd.madeNoQty', { no: k.ltr(n.no), house });
         return k.rule(n.status === 'pending' ? '⏳' : '✓', `${esc(said)} ${k.btn(`🖨️ ${t('wh.ws.print')}`, `data-whs-print="${esc(key)}|${i}"`)}`, n.status === 'pending' ? 'warn' : 'ok');
       });
-      return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}${rules.join('')}</div></div>`;
+      return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}${asides.join('')}${rules.join('')}</div></div>`;
     }
     const lines = allLines(d);
     if (!lines.length) {
@@ -239,8 +272,12 @@ window.AdminWarehouseSend = (() => {
     const placePick = d.places && d.places.length > 1
       ? `<select data-whs-place="${esc(key)}" ${s.on ? '' : 'disabled'}>${d.places.map((p) => `<option value="${esc(p.id)}" ${p.id === d.place ? 'selected' : ''}>${esc(k.tr(p.name))}${p.sending ? esc(` · ${t('wh.sd.sending')}`) : ''}</option>`).join('')}</select>`
       : `<span class="whs-ro">${esc(k.tr(d.placeName))}</span>`;
-    const cols = [[t('wh.col.order')], [t('wh.sd.col.blank')], [t('wh.sd.col.need'), 'n'], [t('wh.sd.col.at', { place: k.tr(d.placeName) })], [t('wh.sd.col.on'), 'n']];
-    const foot = [esc(t('wh.ws.total')), '', q ? k.num(tot.need) : '—', '', q ? `<span data-whs-total="${esc(key)}">${k.num(tot.on)}</span>` : '—'];
+    const atHouse = hasHouse(d);
+    const hName = k.tr(d.house && d.house.name) || houseName;
+    const cols = [[t('wh.col.order')], [t('wh.sd.col.blank')], [t('wh.sd.col.need'), 'n'], ...(atHouse ? [[t('wh.sd.col.house', { house: hName })]] : []), [t('wh.sd.col.at', { place: k.tr(d.placeName) })], [t('wh.sd.col.on'), 'n']];
+    const foot = [esc(t('wh.ws.total')), '', q ? k.num(tot.need) : '—', ...(atHouse ? [q && tot.house > 1e-9 ? k.num(tot.house) : ''] : []), '', q ? `<span data-whs-total="${esc(key)}">${k.num(tot.on)}</span>` : '—'];
+    // (Stage 3, proposal 13, picture ni-w6b: «من: ورشة الفن · عندهم ٦ فاضيين», and the moves say it; nothing moves.)
+    const houseRule = atHouse && s.on ? `${k.rule('🏭', esc(q && d.house && d.house.houseFree != null ? t('wh.sd.fromHouse', { house: iso(hName), n: k.num(d.house.houseFree) }) : t('wh.sd.fromHouseNoQty', { house: iso(hName) })), 'ok')}${takesHouse(d) ? k.rule('📝', esc(t('wh.sd.asideNote', { house: iso(hName), order: k.ltr([...new Set(allLines(d).filter((l) => l.takesHouse).map((l) => l.orderNo))].join(k.ar() ? '، ' : ', ')) })), '') : ''}` : '';
     return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">
         ${head}
         <label class="whs-tick"><input type="checkbox" data-whs-on="${esc(key)}" ${s.on ? 'checked' : ''}> ${esc(d.canHand ? t('wh.sd.tick') : t('wh.sd.tickKeeper', { place: iso(k.tr(d.placeName)) }))}</label>
@@ -248,6 +285,7 @@ window.AdminWarehouseSend = (() => {
           <div class="field"><label>${esc(t('wh.sd.from'))}</label>${placePick}</div>
           <div class="field"><label>${esc(t('wh.sd.by'))}</label><span class="whs-ro">${esc(d.canHand ? k.who(d.hander) || '' : keepersSaid(k, d.keepers, k.tr(d.placeName)))}</span></div>
         </div>
+        ${houseRule}
         ${s.on ? k.table(cols, lines.map((l, i) => lineRow(k, s, l, i)), foot, 'stack whs-t') : `<p class="muted small">${esc(t('wh.sd.off'))}</p>`}
         <div data-whs-rule="${esc(key)}">${shortRule(k, s)}</div>
         <div data-whs-cover-box="${esc(key)}">${coverHtml(k, s)}</div>
@@ -262,18 +300,20 @@ window.AdminWarehouseSend = (() => {
   function body(key) {
     const k = K();
     const s = S.get(key);
-    if (!k || !s || !s.data || !s.on || (s.made && s.made.length)) return {};
+    if (!k || !s || !s.data || !s.on || (s.made && s.made.length) || (s.aside && s.aside.length)) return {};
     const r = slipLines(s.data, s.typed, k.qtyOf);
     if (r.error) throw new Error(k.t('wh.sd.badQty', { name: k.tr(r.line.name) }));
     // (Stage 2: what another place covers, as chosen; only for whoever sees quantities, who saw the choice.)
     const cover = k.seesQty() ? coverBody(coverPlan(s.data, s.typed, k.qtyOf), s.cover) : null;
-    return r.lines.length || cover ? { slip: { place: s.data.place, lines: r.lines, ...(cover ? { cover } : {}) } } : {};
+    // (Stage 3, proposal 13: the printer's or workshop's free pieces of ours set aside first.)
+    const house = takesHouse(s.data);
+    return r.lines.length || cover || house ? { slip: { place: s.data.place, lines: r.lines, ...(cover ? { cover } : {}), ...(house ? { fromHouse: true } : {}) } } : {};
   }
   /** The send button's words when the blanks go with it («إرسال وتسليم الخامة (٧ قطع)»), else '' (the button's own). */
   function label(key) {
     const k = K();
     const s = S.get(key);
-    if (!k || !s || !s.data || !s.on || (s.made && s.made.length)) return '';
+    if (!k || !s || !s.data || !s.on || (s.made && s.made.length) || (s.aside && s.aside.length)) return '';
     const r = slipLines(s.data, s.typed, k.qtyOf);
     if (r.error || !r.lines.length) return '';
     // (Stage 2: without the tick the slip goes with the send to the storekeeper: «إرسال مع إيصال الخامة».)
@@ -285,7 +325,7 @@ window.AdminWarehouseSend = (() => {
     const s = S.get(key);
     if (!s || !answer) return;
     const k = K();
-    if (answer.slip) { s.made = madeOf(answer); s.failed = ''; }
+    if (answer.slip || (answer.slipAside && answer.slipAside.length)) { s.made = madeOf(answer); s.aside = answer.slipAside || null; s.failed = ''; }
     else if (answer.slipError) s.failed = k ? k.t('wh.sd.notMade', { why: answer.slipError }) : answer.slipError;
   }
   /** Before sending again (a corrected file), or after a send: the block asks again. */

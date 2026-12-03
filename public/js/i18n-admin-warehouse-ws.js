@@ -77,6 +77,9 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.stale': ['Its job was done or cancelled before it was handed over: cancel it', 'الشغلانة خلصت أو اتلغت قبل ما يتسلّم: الغيه'],
   'wh.ws.hand': ['Hand over', 'سلّم'],
   'wh.ws.handed': ['{no} handed over to {house}.', 'اتسلّم {no} لـ{house}.'],
+  // Stage 3 (proposal 13, picture ni-w6b): a row set aside for another order, a cancelled order's row.
+  'wh.ws.tagAside': ['Set aside', 'اتخصص'],
+  'wh.ws.tagFree': ['Free', 'فاضيين'],
   'wh.ws.askedBy': ['(asked for with the send by {name})', '(اتطلب مع الإرسال من {name})'],
   'wh.ws.st.back': ['All back', 'رجع كله'],
   'wh.ws.wasCancelled': ['This hand-over was cancelled: its pieces went back on our shelf.', 'التسليم ده اتلغى: القطع رجعت الرف.'],

@@ -730,6 +730,45 @@
       ${rows.length ? `<div class="wrows">${rows.join('')}</div>` : kit.empty(t('wh.items.noMoves'))}
     </div>`;
   }
+  /**
+   * No printing in house, stage 3 (proposal 13, picture ni-w6b): «عند المطابع والورش», every piece of ours there by slip
+   * and order; a cancelled order's are free («فاضيين») with «اطلب رجوعهم»; those set aside for an order say when.
+   */
+  function atHouseCard(kit, page) {
+    const { esc, t } = kit;
+    const rows = page.atHouse || [];
+    if (!rows.length) return '';
+    const m = page.item;
+    const q = kit.seesQty();
+    const byId = new Map((m.lines || []).map((l) => [l.id, l]));
+    const body = rows.map((r, i) => {
+      const line = byId.get(r.variantId);
+      const sub = r.free ? t('wh.items.hs.free', { order: kit.ltr(r.orderNo), day: r.free.cancelledAt ? kit.day(new Date(r.free.cancelledAt).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })) : '' }) : r.asideAt ? t('wh.items.hs.aside', { when: kit.when(r.asideAt) }) : '';
+      const tag = r.free ? ` ${kit.tag(t('wh.ws.tagFree'), 'amber')}` : r.asideAt ? ` ${kit.tag(t('wh.ws.tagAside'), 'green')}` : '';
+      const ask = r.free ? `<button type="button" class="btn btn-sm" data-wh-ask-back="${i}">${esc(t('wh.items.hs.ask'))}</button>` : '';
+      return {
+        cls: r.free ? 'flag' : '',
+        cells: [`🏭 ${esc(kit.tr(r.partyName))}`, `${esc(linePart(kit, line) || '')}${line && line.code ? `<small>${kit.code(line.code)}</small>` : ''}`, `${r.free ? '' : kit.code(r.orderNo)}${tag}${sub ? `<small>${esc(sub)}</small>` : ''}`, kit.noteNo(r.hoNo), q && r.left != null ? kit.num(r.left) : '—', ask],
+      };
+    });
+    const total = rows.reduce((n, r) => n + (Number(r.left) || 0), 0);
+    const cols = [[t('wh.items.hs.house')], [t('wh.items.hs.line')], [t('wh.items.hs.for')], [t('wh.col.note')], [t('wh.col.qty'), 'n'], ['']];
+    return `<div class="wcard wh-it-houses" data-wh-houses>
+      <div class="whead"><h2>🏭 ${esc(t('wh.items.pl.atWs'))}<small>${esc(t('wh.items.hs.sub', { name: m.name }))}</small></h2></div>
+      ${kit.table(cols, body, q ? [esc(t('wh.ws.total')), '', '', '', kit.num(Math.round(total * 1000) / 1000), ''] : null, 'stack')}
+    </div>`;
+  }
+  /** «اطلب رجوعهم»: a WhatsApp message to the printer or workshop for our free pieces there. */
+  function askBack(kit, page, i) {
+    const r = (page.atHouse || [])[Number(i)];
+    if (!r) return;
+    const line = (page.item.lines || []).find((l) => l.id === r.variantId);
+    const name = [page.item.name, linePart(kit, line)].filter(Boolean).join(' ');
+    const said = kit.seesQty() && r.left != null
+      ? kit.t('wh.items.hs.askMsg', { house: kit.tr(r.partyName), n: kit.num(r.left), name, order: r.orderNo, no: r.hoNo })
+      : kit.t('wh.items.hs.askMsgNoQty', { house: kit.tr(r.partyName), name, order: r.orderNo, no: r.hoNo });
+    kit.whatsapp(said, r.phone || '');
+  }
   // ---------- Phase 2: several places of ours (pictures pl-3a, pl-3b; W-86, W-90 points 6, 7, 12) ----------
   /** Two places of ours or more (with one, the page is exactly as before). */
   const several = (kit) => Boolean(kit.where && kit.where() && kit.where().several);
@@ -1223,7 +1262,8 @@
         ${nums}
         ${grid}
       </div>
-      ${lower}`;
+      ${lower}
+      ${atHouseCard(kit, page)}`;
   }
 
   // ---------- A new item, or its details ----------
@@ -1545,6 +1585,7 @@
         if (at('[data-wh-min-save]')) { await saveMins(kit, data); return true; }
       }
       if (at('[data-wh-items-allmoves]') && data && data.page) { kit.open('rep', { r: 'moves', mid: data.page.item.id }); return true; }
+      { const x = at('[data-wh-ask-back]'); if (x && data && data.page) { askBack(kit, data.page, x.dataset.whAskBack); return true; } }
       if (at('[data-wh-items-modes]') && data && data.page) {
         const m = data.page.item;
         const own = {};

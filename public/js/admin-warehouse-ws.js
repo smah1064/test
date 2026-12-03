@@ -327,6 +327,8 @@ window.AdminWarehouseWs = (() => {
     });
     return kit.table([[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [kit.seesQty() ? t('wh.col.qty') : '', 'n']], rows);
   }
+  /** A slip row's tag (stage 3, proposal 13): «اتخصص» for pieces set aside for its order, «فاضيين» for a cancelled one's. */
+  const rowTag = (kit, l) => (l.asideIn ? ` ${kit.tag(kit.t('wh.ws.tagAside'), 'green')}` : l.free ? ` ${kit.tag(kit.t('wh.ws.tagFree'), 'amber')}` : '');
   /** Who hands a waiting slip over: «مستني محمود حسن يسلّمهم», or the transfer it waits for; or that it can only be cancelled. */
   function waitSaid(kit, ho) {
     const at = kit.tr(kit.placeName(ho.placeId || 'main')) || '';
@@ -382,7 +384,8 @@ window.AdminWarehouseWs = (() => {
   function slipCard(kit, st, ho) {
     const { esc, t } = kit;
     const acts = `<div class="wacts">${kit.btn(`🖨️ ${t('wh.ws.print')}`, 'data-ws-print')}${kit.btn(`💬 ${t('wh.ws.whatsapp')}`, 'data-ws-wa', 'btn-whatsapp')}</div>`;
-    const canCancel = (ho.status === 'out' || ho.status === 'pending') && !(ho.backs || []).length && kit.has('wh.workshop');
+    // (Stage 3, proposal 13: a slip holding pieces set aside for another order comes back, never cancelled.)
+    const canCancel = (ho.status === 'out' || ho.status === 'pending') && !(ho.backs || []).length && !(ho.lines || []).some((l) => l.asideIn || l.asideOut) && kit.has('wh.workshop');
     const wait = ho.status === 'pending' ? kit.rule('⏳', `${esc(waitSaid(kit, ho))}${ho.canHand && !ho.stale ? ` ${kit.btn(t('wh.ws.hand'), `data-ws-hand="${esc(ho.id)}"`, 'btn-dark')}` : ''}`, ho.stale ? 'bad' : 'warn') : '';
     return `<div class="wcard ws-slip" data-ws-slip="${esc(ho.no)}">
         <div class="whead"><h2>${esc(t('wh.ws.slip'))}<small>${statusTag(kit, ho)}</small></h2>${acts}</div>
@@ -535,7 +538,8 @@ window.AdminWarehouseWs = (() => {
       const lost = ['spoiled', 'missing'].some((k) => kit.qtyOf(row[k], { min: 0 }) > 0);
       const sent = q && l.qty != null ? `${kit.num(l.left != null ? l.left : l.qty)}${l.left != null && Number(l.left) < Number(l.qty) - 1e-9 ? `<small>${esc(t('wh.ws.ofQty', { n: kit.num(l.qty) }))}</small>` : ''}` : '—';
       // (A slip for several orders: each row says its order, picture ni-w1b.)
-      const own = ho.jobs && l.orderNo ? `<small>${kit.code(l.orderNo)}</small>` : '';
+      // (Stage 3, proposal 13: a row set aside for another order says so; a cancelled order's row, «فاضيين».)
+      const own = (ho.jobs || l.asideIn || l.free) && l.orderNo ? `<small>${kit.code(l.orderNo)}${rowTag(kit, l)}</small>` : '';
       return { cls: lost ? 'flag' : '', attrs: `data-ws-line="${i}"`, cells: [`${esc(nameOf(kit, l, short))}${own}`, sent, ...KINDS.map((k) => cell(i, k, l))] };
     });
     const cols = [[t('wh.col.item')], [t('wh.ws.col.sent'), 'n'], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n ws-k'])];

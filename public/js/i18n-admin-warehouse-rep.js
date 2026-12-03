@@ -83,6 +83,9 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.mk.charge': ['Charged to the workshop', 'على حساب الورشة'],
   'wh.rep.mk.transfer': ['Moved', 'اتنقل'],
   'wh.rep.mk.other': ['Other', 'حاجة تانية'],
+  // (No printing in house, stage 3, proposal 13: free pieces at a printer or workshop set aside for another job.)
+  'wh.rep.mk.aside': ['Set aside (nothing moved)', 'اتخصص (مفيش حاجة اتحركت)'],
+  'wh.rep.asideFrom': ['from {order}, cancelled', 'من {order} اللي اتلغى'],
   'wh.rep.ourShelf': ['Our warehouse', 'مخزننا'],
   'wh.rep.wayFrom': ['On the way from {name}', 'في الطريق من {name}'],
   'wh.rep.order': ['Order', 'طلب'],

@@ -41,13 +41,13 @@ test('loads without a page: the helpers only', () => {
 
 test('the slip\'s lines: by default what the shelf has, as typed after; none left out; each with its order', () => {
   assert.deepStrictEqual(plain(S.slipLines(DATA, {}, qtyOf)), { lines: [{ itemId: 'i1', materialId: 'tee', variantId: 'black|M', qty: 5 }, { itemId: 'i2', materialId: 'tee', variantId: 'white|L', qty: 2 }] });
-  assert.deepStrictEqual(plain(S.totals(DATA, {}, qtyOf)), { need: 13, on: 7, lines: 2 }, 'the picture: 13 needed, 7 on the slip');
+  assert.deepStrictEqual(plain(S.totals(DATA, {}, qtyOf)), { need: 13, on: 7, lines: 2, house: 0 }, 'the picture: 13 needed, 7 on the slip');
   const line2 = S.allLines(DATA)[1];
   assert.strictEqual(line2.orderNo, 'POD-1412');
   // Typed in Arabic digits, and a line set to none.
   const typed = { [S.keyOf(S.allLines(DATA)[0])]: '٤', [S.keyOf(line2)]: '0' };
   assert.deepStrictEqual(plain(S.slipLines(DATA, typed, qtyOf)), { lines: [{ itemId: 'i1', materialId: 'tee', variantId: 'black|M', qty: 4 }] });
-  assert.deepStrictEqual(plain(S.totals(DATA, typed, qtyOf)), { need: 13, on: 4, lines: 2 });
+  assert.deepStrictEqual(plain(S.totals(DATA, typed, qtyOf)), { need: 13, on: 4, lines: 2, house: 0 });
   // Emptied: nothing for that line.
   assert.deepStrictEqual(plain(S.slipLines(DATA, { [S.keyOf(line2)]: ' ' }, qtyOf)).lines.map((l) => l.itemId), ['i1']);
   // A number that can't be read: said, with its line.
@@ -131,4 +131,23 @@ test('stage 2\'s words: both languages, the same {names}, printers & workshops n
   assert.deepStrictEqual(plain(WORDS['wh.sd.coverStock']), ['Transfer them to {here} first', 'تحويل لـ{here} الأول']);
   assert.deepStrictEqual(plain(WORDS['wh.sd.coverThere']), ['{place} hands them to the printer or workshop', '{place} تسلّمهم للمطبعة/الورشة']);
   assert.deepStrictEqual(plain(WORDS['wh.ws.hand']), ['Hand over', 'سلّم']);
+});
+
+// Stage 3 (proposal 13, picture ni-w6b): ours free at the printer or workshop count first.
+test('free at the printer: what is set aside there comes off what the line still takes; nothing short; the send says so', () => {
+  const data = {
+    canHand: true, place: 'main', house: { id: 'fan', houseFree: 6 }, jobs: [
+      { itemId: 'i7', orderNo: 'POD-1417', lines: [{ materialId: 'tee', variantId: 'white|L', need: 4, shelf: 0, reserved: 0, onSlip: 0, houseFree: 6, fromHouse: 4, takesHouse: true, fromOrders: [{ orderNo: 'POD-1398', hoNo: 'WS-0021' }] }] },
+    ],
+  };
+  assert.strictEqual(S.restOf(S.allLines(data)[0]), 0);
+  assert.deepStrictEqual(plain(S.shortLines(data, {}, qtyOf)), [], 'not short: the 4 are at Al Fan');
+  assert.deepStrictEqual(plain(S.totals(data, {}, qtyOf)), { need: 4, on: 0, lines: 1, house: 4 });
+  assert.strictEqual(S.takesHouse(data), true);
+  assert.strictEqual(S.takesHouse(DATA), false);
+  // Half there: the rest from the shelf, short only by what neither has.
+  const half = { ...data, jobs: [{ ...data.jobs[0], lines: [{ ...data.jobs[0].lines[0], need: 8, shelf: 1, onSlip: 1, fromHouse: 6, houseFree: 6 }] }] };
+  assert.deepStrictEqual(plain(S.shortLines(half, {}, qtyOf)).map((l) => l.missing), [1]);
+  for (const key of ['wh.sd.col.house', 'wh.sd.houseFree', 'wh.sd.fromOrder', 'wh.sd.takes', 'wh.sd.fromHouse', 'wh.sd.asideNote', 'wh.sd.noSlipHouse', 'wh.sd.asideMade', 'wh.ws.tagAside', 'wh.ws.tagFree']) assert.ok(WORDS[key], key);
+  assert.deepStrictEqual(plain(WORDS['wh.sd.noSlipHouse']), ['No slip: the pieces are already there.', 'مفيش إيصال: القطع عندهم أصلًا.']);
 });

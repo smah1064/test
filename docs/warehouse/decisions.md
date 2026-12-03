@@ -1095,6 +1095,30 @@ approved; the "Test" lines are filled in as each stage is built.
   slip (`// wh:` in `src/app.js`); `src/roles.js` lets everyone with «المخزن» read the block (`GET …/send-slip`) and
   adds `POST /api/admin/warehouse/handovers/:id/hand` for «يسلّم للمطابع والورش ويستلم منهم».
 
+### W-98. The send panel's slip: stage 3, our free pieces at the printer or workshop count first (proposal 13)
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead for both" (picture 6b, `ni-w6b`,
+  approved in W-93). Proposal 7 of the same stage (a job done with no slip) is W-96.
+- **Built:**
+  - Pieces of ours still at a printer or workshop for an order that was cancelled are free there. The send panel
+    asks the printer or workshop picked (`house=`) and counts them first: «من: {house} · عندهم N بتوعنا فاضيين»,
+    a column «عند {house}» («من POD-… اللي اتلغى», «هيتخصص له N»), and only the rest goes on the slip («مفيش إيصال:
+    القطع عندهم أصلًا» when nothing is left).
+  - With the send (`slip.fromHouse: true`) they are set aside for the job: `asides` on the slip they are on, nothing
+    moves, no new slip. The job reserves and takes from our shelf only the rest (they count as at the printer for
+    it, like any hand-over), and they come back against the same slip as its pieces.
+  - The item page lists every piece of ours at printers & workshops by slip and order («عند المطابع والورش»): the
+    free ones marked «فاضيين» with «اطلب رجوعهم» (a WhatsApp message to that printer or workshop), those set aside
+    marked «اتخصص». The item's moves report lists each set-aside («اتخصص (مفيش حاجة اتحركت)»).
+- **Choices inside the picture:**
+  - Free means its order was cancelled. A job done or still open never frees its pieces (a done one's wait for the
+    return count).
+  - Free pieces count only for the next job going to that printer or workshop, never toward a place's minimum or
+    the refills (they are at no place of ours).
+  - A slip holding pieces set aside for another order is never cancelled (`whHandoverAside`): they come back on it.
+  - Whoever sees no quantities is told a job takes from them (`takesHouse`), without the numbers.
+- **Wiring (main chat to review):** `public/js/admin.js` gives the block the printer's or workshop's id; the send
+  route answers `slipAside` (`// wh:` in `src/app.js`).
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

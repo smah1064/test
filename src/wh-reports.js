@@ -175,6 +175,15 @@ function movesOf(db, materialId, { from = null, to = null, at = null } = {}) {
       rows.push({ ...base, type: q > 1e-9 ? 'in' : q < -1e-9 ? 'out' : 'moved', qty: round3(q), pieces: x.qty, value: x.value || 0, from: x.from, to: x.to });
     } else if (inHere(stock.placeOf(x))) rows.push({ ...base, type: 'out', qty: x.undone ? 0 : -x.qty, pieces: x.qty, cost: x.cost, ...(x.owed > 1e-9 ? { owed: x.owed } : {}) });
   }
+  // (No printing in house, stage 3, proposal 13: our free pieces at a printer or workshop set aside for another job:
+  // «اتخصص لـPOD-… عند …», nothing moved; listed at the printer or workshop, every place shown.)
+  for (const ho of db.stockNotes || []) {
+    if (ho.type !== 'handover' || here) continue;
+    for (const a of ho.asides || []) {
+      if (a.materialId !== materialId) continue;
+      rows.push({ id: a.id, kind: 'aside', type: 'moved', date: a.date || dayOfRec(a), at: a.at || '', variantId: a.variantId || '', placeId: ho.partyId, noteNo: ho.no, by: a.by || null, orderNo: a.orderNo, fromOrderNo: a.fromOrderNo, qty: 0, pieces: a.qty, value: 0 });
+    }
+  }
   rows.sort((a, b) => a.date.localeCompare(b.date) || String(a.at).localeCompare(String(b.at)) || a.id.localeCompare(b.id));
   let bal = 0;
   let before = 0;

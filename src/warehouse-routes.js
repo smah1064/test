@@ -90,6 +90,8 @@ const WORDS = {
   whHandoverGone: { en: 'That hand-over isn\'t there.', ar: 'إيصال التسليم ده مش موجود.' },
   whHandoverCancelled: { en: 'That hand-over was cancelled.', ar: 'إيصال التسليم ده اتلغى.' },
   whHandoverBack: { en: 'Pieces already came back against this hand-over, so it can\'t be cancelled.', ar: 'فيه قطع رجعت على إيصال التسليم ده، فمينفعش يتلغى.' },
+  // (No printing in house, stage 3, proposal 13.)
+  whHandoverAside: { en: 'Some of its pieces were set aside at the printer or workshop for another order, so it can\'t be cancelled: they come back against it.', ar: 'فيه قطع عليه اتخصصت لطلب تاني عند المطبعة/الورشة، فمينفعش يتلغى: بترجع عليه.' },
   whBackEmpty: { en: 'Write what came back: good, spoiled, missing or unused, for at least one line.', ar: 'اكتب اللي رجع: سليم ولا بايظ ولا ناقص ولا ما اتستخدمش، لسطر واحد على الأقل.' },
   whBackTooMany: { en: 'More than is still out for «{name}»: {left} at most.', ar: 'أكتر من اللي لسه بره من «{name}»: {left} بالكتير.' },
   whGapGone: { en: 'That return isn\'t there.', ar: 'الاستلام ده مش موجود.' },
@@ -201,7 +203,9 @@ const QTY_KEYS = new Set(['shelf', 'reserved', 'available', 'atWorkshops', 'byPl
   // (Stage 4: each place's minimum and shelf per line, the refills' numbers.)
   'minAt', 'minShown', 'perPlace', 'min', 'spare', 'toAvailable', 'toMin', 'fromAvailable', 'fromShelf', 'fromReserved', 'fromMin', 'byTransfer', 'level',
   'refillLow', 'refillCan', 'refillPieces', 'refillSend',
-  'held', 'heldBefore', 'heldAfter', 'wasteHeld', 'totalIn', 'totalOut', 'handed', 'stillOut', 'gapWaiting', 'lossRate']);
+  'held', 'heldBefore', 'heldAfter', 'wasteHeld', 'totalIn', 'totalOut', 'handed', 'stillOut', 'gapWaiting', 'lossRate',
+  // (No printing in house, stage 3, proposal 13: our free pieces at a printer or workshop, and what is set aside of them.)
+  'houseFree', 'fromHouse', 'asideOut', 'asideIn', 'take']);
 const MONEY_KEYS = new Set(['value', 'valueBefore', 'valueAfter', 'stockValue', 'suppliers', 'unitCost', 'owedUnit', 'cost', 'price', 'parts', 'chargedCost', 'wastedCost',
   'gapWaitingCost']);
 function strip(v, keys, depth = 0) {
@@ -462,6 +466,8 @@ function mount(app, deps) {
       counts: (db.stockCounts || []).filter(mine2).slice(-100).reverse(),
       // (A count's lines blind here too, as on the count screen: review, 2 Dec.)
       notes: (db.stockNotes || []).filter((n) => (n.lines || []).some(mine2)).slice(-100).reverse().map((n) => (n.type === 'count' ? countRow(n, req) : noteRow(n))),
+      // (No printing in house, stage 3, proposal 13, picture ni-w6b: every piece of ours at a printer or workshop.)
+      atHouse: atHouseRows(db, m.id),
     }));
   });
 
@@ -1123,7 +1129,7 @@ function mount(app, deps) {
   // (The job's product, for the slip: «الشغل: تيشيرت…», picture wh-5.)
   const productOfItem = (itemId) => { const f = itemId ? store.findItem(itemId) : null; return f ? itemName(f.order, f.item) : null; };
   // (A slip for several jobs, picture ni-w1a: each job with its product; its lines say whose each is.)
-  const hoRow = (n) => ({ ...noteRow(n), lines: whHouse.linesLeft(store.db, n), backs: whHouse.backsOf(store.db, n.id).map((b) => ({ id: b.id, no: b.no, date: b.date, at: b.at, by: b.by || null, status: b.status })), partyName: partyName(n.partyId), ...(productOfItem(n.itemId) ? { productName: productOfItem(n.itemId) } : {}),
+  const hoRow = (n) => ({ ...noteRow(n), lines: tagFree(n, whHouse.linesLeft(store.db, n)), backs: whHouse.backsOf(store.db, n.id).map((b) => ({ id: b.id, no: b.no, date: b.date, at: b.at, by: b.by || null, status: b.status })), partyName: partyName(n.partyId), ...(productOfItem(n.itemId) ? { productName: productOfItem(n.itemId) } : {}),
     ...(n.jobs ? { jobs: n.jobs.map((j) => ({ ...j, ...(productOfItem(j.itemId) ? { productName: productOfItem(j.itemId) } : {}) })) } : {}),
     // (Stage 2: a slip waiting for «سلّم»: who hands it over there, and whether one of its jobs was done or cancelled
     // meanwhile, so it can only be cancelled.)
@@ -1139,6 +1145,38 @@ function mount(app, deps) {
     const sc = places.scopeOf(db, { id: u.id, roles: rs });
     return !sc || sc.includes(placeId);
   }).map((u) => u.name || u.username);
+  /**
+   * Stage 3, proposal 13 (picture ni-w6b): pieces at a printer or workshop for a job that no longer needs them are free:
+   * its order was cancelled. { cancelledAt } or null.
+   */
+  const freeWhy = (itemId) => {
+    const f = itemId ? store.findItem(itemId) : null;
+    return f && f.order.cancelled ? { cancelledAt: f.order.cancelled.at || null } : null;
+  };
+  /** A slip's rows with the free ones said (`free: { cancelledAt }`, while some are still there). */
+  const tagFree = (ho, rows) => rows.map((l) => {
+    const why = l.left > 1e-9 && liveFree(ho) ? freeWhy(whHouse.ownerOf(ho, l).itemId) : null;
+    return why ? { ...l, free: why } : l;
+  });
+  const liveFree = (ho) => whHouse.liveSlip(ho);
+  /**
+   * An item's pieces of ours at printers & workshops, a row per slip and order (picture ni-w6b): those set aside for an
+   * order say when (`asideAt`); a cancelled order's are free (`free`), with the printer's or workshop's number for «اطلب
+   * رجوعهم».
+   */
+  const atHouseRows = (db, materialId) => {
+    const out = [];
+    for (const ho of db.stockNotes || []) {
+      if (!whHouse.liveSlip(ho) || ho.status !== 'out' || !(ho.lines || []).some((l) => l.materialId === materialId)) continue;
+      const p = parties().find((x) => x.id === ho.partyId);
+      for (const l of tagFree(ho, whHouse.linesLeft(db, ho))) {
+        if (l.materialId !== materialId || !(l.left > 1e-9)) continue;
+        out.push({ partyId: ho.partyId, partyName: partyName(ho.partyId), hoId: ho.id, hoNo: ho.no, orderNo: whHouse.ownerOf(ho, l).orderNo || '', variantId: l.variantId || '', left: l.left,
+          ...(l.asideAt ? { asideAt: l.asideAt } : {}), ...(l.free ? { free: l.free, ...(p && (p.whatsapp || p.phone) ? { phone: p.whatsapp || p.phone } : {}) } : {}) });
+      }
+    }
+    return out;
+  };
   /** Whether a slip's job is still open: its order paid and not cancelled, the item not issued, done or cancelled. */
   const jobOpen = (db, itemId) => {
     const f = store.findItem(itemId);
@@ -1297,28 +1335,42 @@ function mount(app, deps) {
       return Math.round((shelf - ((heldAt.get(p).get(whHouse.keyOf(m.id, vid)) || {}).qty || 0)) * 1000) / 1000;
     };
     const left = new Map();
+    // (Stage 3, proposal 13, picture ni-w6b: the printer or workshop chosen (`house`) holds free pieces of ours: they are
+    // counted first, set aside for the job with the send, and only the rest goes on the slip.)
+    const houseId = typeof req.query.house === 'string' && req.query.house ? req.query.house : '';
+    const free = houseId ? whHouse.freeAtHouse(db, `h-${houseId}`, freeWhy) : [];
+    const freeOf = (k) => Math.round(free.filter((f) => whHouse.keyOf(f.materialId, f.variantId) === k).reduce((n, f) => n + f.left, 0) * 1000) / 1000;
+    const freeShown = new Map();
     const out = jobs.map(({ order, item, job, part }) => {
       const open = slipOpen(db, item);
       const r = reservedBy.get(item.id);
       const lines = (open ? slipNeed(db, { order, item }, job, part.item, part.args) : []).map((l) => {
         const m = stock.materialOf(db, l.materialId);
         const k = whHouse.keyOf(l.materialId, l.variantId);
+        if (!freeShown.has(k)) freeShown.set(k, freeOf(k));
+        const takes = free.length ? whHouse.takeFree(free, [l]) : [];
+        const fromHouse = Math.round(takes.reduce((n, x) => n + x.take, 0) * 1000) / 1000;
+        const rest = Math.round((l.qty - fromHouse) * 1000) / 1000;
         if (!left.has(k)) left.set(k, Math.max(0, freeAt(from, m, l.variantId)));
-        const onSlip = blind ? l.qty : Math.min(l.qty, left.get(k));
-        left.set(k, Math.round((left.get(k) - Math.min(l.qty, left.get(k))) * 1000) / 1000);
+        const onSlip = blind ? rest : Math.min(rest, left.get(k));
+        left.set(k, Math.round((left.get(k) - Math.min(rest, left.get(k))) * 1000) / 1000);
         const rl = r ? r.lines.find((x) => (x.place || r.place) === from && x.materialId === l.materialId && (x.variantId || '') === l.variantId) : null;
-        const short = blind ? 0 : Math.round((l.qty - onSlip) * 1000) / 1000;
+        const short = blind ? 0 : Math.round((rest - onSlip) * 1000) / 1000;
         const elsewhere = short > 1e-9 ? live.filter((p) => p !== from).map((p) => {
           const theirs = reservedLines(p).get(k) || 0;
           return { placeId: p, name: placeLabel(p), free: Math.round((freeAt(p, m, l.variantId) - theirs) * 1000) / 1000, keepers: keepersAt(db, p) };
         }).filter((x) => x.free > 1e-9) : [];
         return { materialId: l.materialId, variantId: l.variantId, ...lineInfo(l.materialId, l.variantId), need: l.qty, shelf: freeAt(from, m, l.variantId), reserved: rl ? Math.min(rl.qty, l.qty) : 0, onSlip,
-          ...(short > 1e-9 ? { short } : {}), ...(elsewhere.length ? { elsewhere } : {}) };
+          ...(short > 1e-9 ? { short } : {}), ...(elsewhere.length ? { elsewhere } : {}),
+          ...(fromHouse > 1e-9 ? { takesHouse: true } : {}),
+          ...(freeShown.get(k) > 1e-9 ? { houseFree: freeShown.get(k), fromHouse, fromOrders: [...new Map(takes.map((x) => [x.orderNo, { orderNo: x.orderNo, hoNo: x.hoNo, cancelledAt: x.cancelledAt }])).values()] } : {}) };
       });
       return { itemId: item.id, jobId: job ? job.id : null, orderNo: order.number, productName: itemName(order, item), ...(open ? {} : { issued: true }), lines };
     });
+    const houseFree = Math.round([...freeShown.values()].reduce((n, x) => n + x, 0) * 1000) / 1000;
     res.json(view(req, {
       canHand, hander: whoName(req), keepers: keepersAt(db, from), place: from, placeName: placeLabel(from),
+      ...(houseFree > 1e-9 ? { house: { id: houseId, name: partyName(`h-${houseId}`), houseFree } } : {}),
       ...(places.several(db) ? { places: live.filter((p) => places.worksIn(db, req.adminWho, p)).map((p) => ({ id: p, name: placeLabel(p), ...(p === own ? { sending: true } : {}) })) } : {}),
       jobs: out,
     }));
@@ -1364,10 +1416,21 @@ function mount(app, deps) {
   const handOverForSend = (req, db, { jobs, houseId, slip, due = null, at = new Date().toISOString(), dry = false }) => {
     const has = (list) => Array.isArray(list) && list.some((l) => l && Number(l.qty) > 0);
     const cover = slip && typeof slip === 'object' && slip.cover && typeof slip.cover === 'object' && has(slip.cover.lines) ? slip.cover : null;
-    if (!slip || typeof slip !== 'object' || (!has(slip.lines) && !cover)) return null;
+    // (Stage 3, proposal 13: `fromHouse: true`, the printer's or workshop's free pieces of ours are set aside first.)
+    const fromHouse = Boolean(slip && typeof slip === 'object' && slip.fromHouse === true);
+    if (!slip || typeof slip !== 'object' || (!has(slip.lines) && !cover && !fromHouse)) return null;
     const date = day(at);
     lockCheck(date);
     for (const j of jobs) if (!slipOpen(db, j.item)) throw new HttpError(409, 'whIssued');
+    const takes = [];
+    if (fromHouse) {
+      const free = whHouse.freeAtHouse(db, `h-${houseId}`, freeWhy);
+      for (const j of jobs) {
+        const part = itemAndArgs({ order: j.order, item: j.item }, j.job ? j.job.id : null);
+        const t = whHouse.takeFree(free, slipNeed(db, { order: j.order, item: j.item }, part.job, part.item, part.args));
+        if (t.length) takes.push({ j, t });
+      }
+    }
     const live = places.liveIds(db);
     // (The place the blanks leave from: as sent, else the place the first order is reserved at.)
     const asked = typeof slip.place === 'string' && slip.place ? slip.place : '';
@@ -1407,15 +1470,17 @@ function mount(app, deps) {
         }
       }
     }
-    if (!made.length) return null;
+    if (!made.length && !takes.length) return null;
     // (A piece two slips of the same place carry is checked together: the sending place's and its own after a transfer
     // are never both checked, the second waits for the transfer.)
     if (dry) return { ok: true };
+    const asides = takes.flatMap(({ j, t }) => whHouse.setAside(db, t, { item: j.item, order: j.order, jobId: j.job ? j.job.id : null, date, at, by: whoName(req), newId: uuid }));
     const notes = made.map(({ r, placeId, waits }) => whHouse.applySlip(db, { ...r, jobs: jobs.map((j) => ({ order: j.order, item: j.item, jobId: j.job ? j.job.id : null })), date, at, by: whoName(req), newId: uuid, placeId, waits }));
     const said = notes.map((n) => (n.status === 'pending'
       ? L(`hand-over slip ${n.no}${atSaid(n, 'en')}, waiting for the storekeeper there to hand it over: ${linesSaid(n.lines, 'en')}`, `إيصال تسليم ${n.no}${atSaid(n, 'ar')} مستني أمين المكان يسلّمه: ${linesSaid(n.lines, 'ar')}`)
       : L(`hand-over slip ${n.no}${atSaid(n, 'en')}: ${linesSaid(n.lines, 'en')}`, `إيصال تسليم ${n.no}${atSaid(n, 'ar')}: ${linesSaid(n.lines, 'ar')}`)));
-    return { note: hoRow(notes[0]), more: notes.slice(1).map(hoRow), said: L(said.map((x) => x.en).join('; '), said.map((x) => x.ar).join('؛ ')) };
+    for (const a of asides) said.push(L(`set aside at ${partyName(a.partyId).en} for ${a.orderNo} (on ${a.hoNo}, from ${a.fromOrderNo}, cancelled): ${linesSaid([a], 'en')}`, `اتخصص عند ${partyName(a.partyId).ar} لـ${a.orderNo} (على ${a.hoNo}، من ${a.fromOrderNo} اللي اتلغى): ${linesSaid([a], 'ar')}`));
+    return { note: notes.length ? hoRow(notes[0]) : null, more: notes.slice(1).map(hoRow), asides: asides.map((a) => ({ ...a, partyName: partyName(a.partyId), ...lineInfo(a.materialId, a.variantId) })), said: L(said.map((x) => x.en).join('; '), said.map((x) => x.ar).join('؛ ')) };
   };
   /**
    * «سلّم» (stage 2, proposals 4 and 15): a slip made with a send and waiting for this place, handed over now by whoever

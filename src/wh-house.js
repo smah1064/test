@@ -12,6 +12,9 @@
  *  - A slip that waits for «سلّم» (stage 2, W-97): made with a send by someone without the tick, or for another place
  *    covering a shortfall (`status: 'pending'`, `waits`): nothing moves until the place's storekeeper hands it over
  *    (`handPending`). It isn't pieces at the printer or workshop (`liveSlip`); its lines stay reserved at its place.
+ *  - Free at the printer or workshop (stage 3, W-98): a cancelled order's pieces still there count first for the next job
+ *    sent there: set aside on the slip they are on (`asides`, `setAside`), nothing moved; a slip's rows (`rowsOf`) say
+ *    whose each piece is now.
  *  - Back from a workshop «استلام من ورشة» (WR-…), against a hand-over, in one go or several: each line good / spoiled /
  *    missing, and unused (spares handed over and not needed, back on our shelf). Good: the order's pieces, made: used
  *    for its item there and then (as an item's materials: through 1320 until the order ships). Spoiled and missing: the
@@ -145,8 +148,8 @@ const noteOf = (db, id, type) => (db.stockNotes || []).find((n) => n.id === id &
  * `orderNo` (and `jobId`); a slip for one job keeps them on the slip, as before. Who a line is for:
  */
 const ownerOf = (ho, l) => (l && l.itemId ? { itemId: l.itemId, orderNo: l.orderNo || '', jobId: l.jobId || null } : { itemId: ho.itemId, orderNo: ho.orderNo, jobId: ho.jobId || null });
-/** Whether a slip carries pieces for an item. */
-const slipFor = (ho, itemId) => ho.itemId === itemId || (ho.lines || []).some((l) => l.itemId === itemId);
+/** Whether a slip carries pieces for an item (stage 3, proposal 13: also pieces set aside on it for the item). */
+const slipFor = (ho, itemId) => ho.itemId === itemId || (ho.lines || []).some((l) => l.itemId === itemId) || (ho.asides || []).some((a) => a.itemId === itemId);
 /** The same line of a slip: the same piece (stock item and size × colour) for the same job. */
 const sameRow = (a, b) => a.materialId === b.materialId && (a.variantId || '') === (b.variantId || '') && (a.itemId || '') === (b.itemId || '');
 /**
@@ -161,17 +164,89 @@ const handoversOf = (db, itemId) => (db.stockNotes || []).filter((n) => liveSlip
 /** What came back against a hand-over (WR-…), oldest first. */
 const backsOf = (db, handoverId) => (db.stockNotes || []).filter((n) => n.type === 'back' && n.handoverId === handoverId);
 /**
+ * A slip's rows now, each for one job: its lines, less the pieces set aside from them for another job going to the same
+ * printer or workshop (stage 3, proposal 13: `asideOut`), and a row per job they were set aside for (`asideIn`, `asideAt`;
+ * added to that job's own line when the slip already has one). Nothing moved: the pieces stay where they are.
+ */
+function rowsOf(ho) {
+  const same = (r, a, itemId) => r.materialId === a.materialId && (r.variantId || '') === (a.variantId || '') && ownerOf(ho, r).itemId === itemId;
+  const rows = (ho.lines || []).map((l) => ({ ...(l.itemId ? { itemId: l.itemId, orderNo: l.orderNo || '', ...(l.jobId ? { jobId: l.jobId } : {}) } : {}), materialId: l.materialId, variantId: l.variantId, qty: l.qty }));
+  for (const a of ho.asides || []) {
+    const src = rows.find((r) => same(r, a, a.fromItemId));
+    if (src) Object.assign(src, { qty: round3(src.qty - a.qty), asideOut: round3((src.asideOut || 0) + a.qty) });
+    const to = rows.find((r) => same(r, a, a.itemId));
+    if (to) Object.assign(to, { qty: round3(to.qty + a.qty), asideIn: round3((to.asideIn || 0) + a.qty), asideAt: a.at });
+    else rows.push({ itemId: a.itemId, orderNo: a.orderNo || '', ...(a.jobId ? { jobId: a.jobId } : {}), materialId: a.materialId, variantId: a.variantId, qty: a.qty, asideIn: a.qty, asideAt: a.at });
+  }
+  return rows;
+}
+/**
  * A hand-over's lines with what came back of each and what is still at the workshop (`left`); a slip for several jobs:
- * each line with its job (`itemId`, `orderNo`, `jobId`), and only one item's lines when `itemId` is given.
+ * each line with its job (`itemId`, `orderNo`, `jobId`), and only one item's lines when `itemId` is given. Stage 3: the
+ * pieces set aside on it for another job are that job's row (`rowsOf`).
  */
 function linesLeft(db, ho, itemId = null) {
   const backs = backsOf(db, ho.id);
-  return (ho.lines || []).filter((l) => !itemId || ownerOf(ho, l).itemId === itemId).map((l) => {
+  return rowsOf(ho).filter((l) => !itemId || ownerOf(ho, l).itemId === itemId).map((l) => {
     const sum = Object.fromEntries(BACK_KINDS.map((k) => [k, 0]));
     for (const b of backs) for (const x of b.lines || []) if (sameRow(x, l)) for (const k of BACK_KINDS) sum[k] = round3(sum[k] + (Number(x[k]) || 0));
     const back = BACK_KINDS.reduce((n, k) => n + sum[k], 0);
-    return { ...(l.itemId ? { itemId: l.itemId, orderNo: l.orderNo || '', ...(l.jobId ? { jobId: l.jobId } : {}) } : {}), materialId: l.materialId, variantId: l.variantId, qty: l.qty, ...sum, left: round3(l.qty - back) };
+    return { ...l, ...sum, left: round3(l.qty - back) };
   });
+}
+/**
+ * Our pieces free at a printer or workshop (stage 3, proposal 13; picture ni-w6b): what is still there on our live slips
+ * for a job that no longer needs it (`isFree(itemId)` says why: { cancelledAt } for an order cancelled, else null), the
+ * oldest slip first: [{ hoId, hoNo, itemId, orderNo, materialId, variantId, left, ...why }].
+ */
+function freeAtHouse(db, partyId, isFree) {
+  const out = [];
+  for (const ho of db.stockNotes || []) {
+    if (!liveSlip(ho) || ho.partyId !== partyId) continue;
+    for (const l of linesLeft(db, ho)) {
+      if (!(l.left > 1e-9)) continue;
+      const own = ownerOf(ho, l);
+      const why = isFree(own.itemId);
+      if (why) out.push({ hoId: ho.id, hoNo: ho.no, itemId: own.itemId, orderNo: own.orderNo, materialId: l.materialId, variantId: l.variantId || '', left: l.left, ...why });
+    }
+  }
+  return out;
+}
+/**
+ * The pieces a job takes from our free ones at its printer or workshop first (stage 3, proposal 13): `need` [{ materialId,
+ * variantId, qty }] against `free` (freeAtHouse; what is taken comes off it): [{ ...free row, take }], nothing moved.
+ */
+function takeFree(free, need) {
+  const out = [];
+  for (const l of need) {
+    let want = round3(l.qty);
+    for (const f of free) {
+      if (!(want > 1e-9)) break;
+      if (f.materialId !== l.materialId || f.variantId !== (l.variantId || '') || !(f.left > 1e-9)) continue;
+      const take = round3(Math.min(want, f.left));
+      f.left = round3(f.left - take);
+      want = round3(want - take);
+      out.push({ ...f, left: round3(f.left + take), take });
+    }
+  }
+  return out;
+}
+/**
+ * The free pieces set aside for a job (stage 3, proposal 13): on each slip that holds them, a row `asides` [{ id, itemId,
+ * orderNo, jobId?, fromItemId, fromOrderNo, materialId, variantId, qty, date, at, by }]. No piece moves: they are that
+ * job's now, at the same printer or workshop, and come back against the same slip. Returns the asides made, each with
+ * its slip's number.
+ */
+function setAside(db, takes, { item, order, jobId = null, date, at, by = null, newId }) {
+  const made = [];
+  for (const t of takes) {
+    const ho = noteOf(db, t.hoId, 'handover');
+    if (!ho || !(t.take > 1e-9)) continue;
+    const a = { id: newId(), itemId: item.id, orderNo: order.number, ...(jobId ? { jobId } : {}), fromItemId: t.itemId, fromOrderNo: t.orderNo, materialId: t.materialId, variantId: t.variantId, qty: t.take, date, at, ...(by ? { by } : {}) };
+    (ho.asides ||= []).push(a);
+    made.push({ ...a, hoId: ho.id, hoNo: ho.no, partyId: ho.partyId });
+  }
+  return made;
 }
 /** Hand-overs still out (something not back yet), oldest first. */
 const openHandovers = (db) => (db.stockNotes || []).filter((n) => n.type === 'handover' && n.status === 'out');
@@ -409,6 +484,8 @@ function cancelHandover(db, ho, { date, at, by = null, newId, productOf = null, 
     return ho;
   }
   if (backsOf(db, ho.id).length) return { error: 'whHandoverBack' };
+  // (Stage 3, proposal 13: some of its pieces are another job's now; they come back against it, never by a cancel.)
+  if ((ho.asides || []).length) return { error: 'whHandoverAside' };
   // (Checked before anything moves: only what the workshop's place holds can come back; a piece on the slip for two jobs,
   // both together.)
   const both = new Map();
@@ -659,7 +736,7 @@ function handoverView(db, ho) {
 
 module.exports = {
   BACK_KINDS, keyOf, ownerOf, slipFor, sameRow, jobsOf, wholeOnly, qtyFor, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
-  noteOf, liveSlip, handoversOf, backsOf, linesLeft, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
+  noteOf, liveSlip, handoversOf, backsOf, rowsOf, linesLeft, freeAtHouse, takeFree, setAside, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
   cleanLines, shelfCheck, cleanHandover, applyHandover, cleanSlip, applySlip, pendingSlips, pendingFor, handPending, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
   chargedByDefault, decidedByMg, cleanChange, applyChange,
 };

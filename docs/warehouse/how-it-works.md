@@ -289,6 +289,12 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   the place's people with the tick) checks the shelf, moves the pieces at that moment and keeps `asked` (who sent it,
   when); its job done or cancelled first, it can only be cancelled (nothing moved). Listed under «مطلوب النهارده»
   (`toHand`) and at the top of «المخزن» → «الورش» (`pending`, with `keepers` and `stale`).
+- **Free at the printer or workshop** (stage 3, W-98): what is still there on a live slip for an order that was
+  cancelled (`freeAtHouse`). The send panel (`house=`) counts it first (`takeFree`: `houseFree`, `fromHouse`,
+  `takesHouse` per line); the send with `slip.fromHouse` records `asides` on that slip (`setAside`): no move. A slip's
+  rows (`rowsOf`, used by `linesLeft`) give the new job its row (`asideIn`) and take it off the cancelled one's
+  (`asideOut`), so what is held for each job, returned and closed follows. Such a slip isn't cancelled
+  (`whHandoverAside`). The item page's `atHouse` rows list them, the free ones with the printer's number.
 - **An item with a hand-over** (W-44): what is still at a workshop for it, and the good pieces a workshop gave back for
   it, count as given (`heldFor`). It reserves, is issued and takes when it is done only the rest (`planLeft`, used by
   `reservations`, `issueItem` and the item-done step; less what it took already, W-62); fully handed over, issuing

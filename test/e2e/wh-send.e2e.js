@@ -24,6 +24,7 @@ let mat;
 let vid;
 let sup;
 const items = [];
+const orders = [];
 const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 const post = (url, body) => fetch(srv.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const asOwner = (url, method = 'GET', body) => fetch(srv.base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined })
@@ -53,7 +54,7 @@ test.before(async () => {
   vid = item.item.lines.find((l) => l.colorId === 'white').id;
   await asOwner('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mat, qty: 1 }] });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines: item.item.lines.map((l) => ({ materialId: mat, variantId: l.id, counted: l.id === vid ? 5 : 0 })) });
-  for (let i = 0; i < 5; i += 1) items.push((await mugOrder()).items[0].id);
+  for (let i = 0; i < 6; i += 1) { const o = await mugOrder(); orders.push(o); items.push(o.items[0].id); }
   const r = await asOwner('/api/admin/staff', 'POST', { name: 'كريم عادل', username: 'karim', roles: ['operations'] });
   assert.strictEqual((await post('/api/admin/setup', { token: new URL(r.setupLink).searchParams.get('setup'), password: 'karim-long-password' })).status, 200);
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -206,7 +207,7 @@ test('Main short, Nasr City has it: the two cards; sent with the first, Nasr Cit
   const B = `#na-panel [data-whs="${items[4]}"]`;
   await page.waitForSelector(`${B} [data-whs-cover]`);
   const said = await text(page, B);
-  for (const re of [/ناقص ١ في/, /فيه ٣ في مخزن مدينة نصر/, /مخزن مدينة نصر تسلّمهم للمطبعة\/الورشة/, /إيصال لوحده للـ١: بيظهر في «مطلوب النهارده» عند أمين مخزن مدينة نصر\./, /تحويل لـ.+ الأول/, /الإيصال ده فيه اللي في .+ بس/]) assert.match(said, re);
+  for (const re of [/ناقص ١ في/, /فيه ٣ في مخزن مدينة نصر/, /مخزن مدينة نصر تسلّمهم للمطبعة\/الورشة/, /إيصال لوحده لـقطعة واحدة: بيظهر في «مطلوب النهارده» عند أمين مخزن مدينة نصر\./, /تحويل لـ.+ الأول/, /الإيصال ده فيه اللي في .+ بس/]) assert.match(said, re);
   assert.strictEqual(await page.locator(`${B} [data-whs-cover][value="there"]:checked`).count(), 1, 'the first card by itself');
   // Choosing the other card and back: in place, the same panel.
   await page.check(`${B} [data-whs-cover][value="stock"]`);
@@ -220,6 +221,38 @@ test('Main short, Nasr City has it: the two cards; sent with the first, Nasr Cit
   assert.match(await text(page, B), /اتعمل إيصال التسليم WS-0005 مع الإرسال: قطعة واحدة لـمطبعة النور من مخزن مدينة نصر، مستني أمين مخزن مدينة نصر يسلّمهم\./);
   const ws = await asOwner('/api/admin/warehouse/workshops');
   assert.deepStrictEqual(ws.pending.map((n) => [n.no, n.placeId, n.waits]), [['WS-0005', nasr, 'there']]);
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+// Stage 3 (proposal 13, picture ni-w6b): POD-…'s order cancelled with its 2 mugs at Al Nour (WS-0001): the next job sent
+// there counts them first: no slip, nothing moves; the item page lists them, the free one with «اطلب رجوعهم».
+test('Free at Al Nour: counted first, set aside with the send, no slip; the item page lists ours there', async () => {
+  await asOwner(`/api/admin/orders/${orders[0].id}/cancel`, 'POST', { reason: 'test' });
+  const before = await atHouse();
+  const { ctx, page } = await open();
+  await sendPanel(page, items[5]);
+  const B = `#na-panel [data-whs="${items[5]}"]`;
+  await page.waitForFunction((sel) => /بتوعنا فاضيين/.test((document.querySelector(sel) || {}).textContent || ''), B);
+  const said = await text(page, B);
+  for (const re of [/من مطبعة النور: عندهم ٢ بتوعنا فاضيين، بيتحسبوا الأول\./, /عند مطبعة النور/, /٢ بتوعنا فاضيين/, /من POD-\d+ اللي اتلغى/, /هيتخصص له ١/, /مفيش إيصال: القطع عندهم أصلًا\./, /بيتسجل في حركات الصنف «اتخصص لـPOD-\d+ عند مطبعة النور»، ومفيش قطعة بتتحرك\./]) assert.match(said, re);
+  await shot(page, 'send-athouse-ar-1366');
+  const popup = ctx.waitForEvent('page');
+  await page.click(`#na-panel [data-send-go="${items[5]}"]`);
+  (await popup).close().catch(() => {});
+  await page.waitForFunction((sel) => /مفيش حاجة اتحركت/.test((document.querySelector(sel) || {}).textContent || ''), B);
+  assert.match(await text(page, B), /اتخصص قطعة واحدة لـPOD-\d+ عند مطبعة النور، على WS-0001: مفيش حاجة اتحركت\./);
+  assert.strictEqual(await atHouse(), before, 'nothing moved');
+  // The item page: «عند المطابع والورش», the free one with «اطلب رجوعهم».
+  await page.click('#na-panel [data-panel-close]');
+  await goTab(page, 'warehouse');
+  await page.click('#wh-root [data-wh-view="items"]');
+  await page.waitForSelector(`#wh-root [data-wh-item="${mat}"]`);
+  await page.click(`#wh-root [data-wh-item="${mat}"]`);
+  await page.waitForSelector('#wh-root [data-wh-houses]');
+  const card = await text(page, '#wh-root [data-wh-houses]');
+  for (const re of [/عند المطابع والورش/, /مطبعة النور/, /WS-0001/, /فاضيين/, /اتخصص/, /اطلب رجوعهم/, /من POD-\d+ اللي اتلغى/]) assert.match(card, re);
+  await shot(page, 'item-athouse-ar-1366', '#wh-root [data-wh-houses]');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
