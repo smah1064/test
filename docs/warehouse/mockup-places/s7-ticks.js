@@ -125,6 +125,6 @@ const CSS = `
 }`;
 
 module.exports = {
-  SCREENS: [{ n: '7', id: 'ticks', html: () => ticks() }],
+  SCREENS: [{ n: '7', id: 'ticks', tab: 'staff', html: () => ticks() }],
   CSS,
 };

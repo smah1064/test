@@ -2,7 +2,8 @@
 // Draws the phase 2 pictures (several places; docs/warehouse/places-plan.md §4) inside the real dashboard, with the real
 // «المخزن» styles, for Management's approval (stage 0).
 // Run: node docs/warehouse/mockup-places/render.js [screenId…]  → docs/warehouse/pictures/pl-<n>-<id>-<lang>-<width>.png
-// Each screen file (s<n>-*.js) exports { SCREENS: [{ n, id, html(lang, phone) }], CSS? }.
+// Each screen file (s<n>-*.js) exports { SCREENS: [{ n, id, tab?, html(lang, phone) }], CSS? } (`tab`: 'warehouse' unless
+// the screen is another tab's, e.g. 'staff' for the team's ticks).
 const path = require('path');
 const fs = require('fs');
 const { loadPlaywright, startServer, goTab } = require('../../../test/e2e/helpers');
@@ -31,19 +32,26 @@ const CSS = [base.CSS, ...FILES.map((m) => m.CSS || '')].join('\n');
         await page.fill('#password', 'secret');
         await page.click('#login button[type=submit]');
         await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
-        await goTab(page, 'warehouse');
-        await page.waitForSelector('#wh-root .parts');
+        let at = '';
         for (const s of SCREENS) {
           if (only.length && !only.includes(s.id)) continue;
+          // (A screen of another tab, e.g. the team's ticks: `tab`; its picture replaces that tab's whole section.)
+          const tab = s.tab || 'warehouse';
+          if (tab !== at) {
+            await goTab(page, tab);
+            if (tab === 'warehouse') await page.waitForSelector('#wh-root .parts');
+            else await page.waitForTimeout(1200); // (the real tab loads its data first; the picture replaces it after)
+            at = tab;
+          }
           base.setLang(lang);
           const html = s.html(lang, phone);
-          await page.evaluate(({ html, css }) => {
+          await page.evaluate(({ html, css, tab }) => {
             let st = document.getElementById('pl-css');
             if (!st) { st = document.createElement('style'); st.id = 'pl-css'; document.head.appendChild(st); }
             st.textContent = css;
-            const root = document.getElementById('wh-root');
+            const root = tab === 'warehouse' ? document.getElementById('wh-root') : document.getElementById(`tab-${tab}`);
             root.innerHTML = html;
-            for (const id of ['emergency-bar', 'weak-pw']) { const x = document.getElementById(id); if (x) x.hidden = true; }
+            for (const id of ['emergency-bar', 'weak-pw', 'na-bottom']) { const x = document.getElementById(id); if (x) x.hidden = true; }
             for (const x of document.querySelectorAll('.weak-pw, [data-weak-pw]')) x.hidden = true;
             // The strip as the real one: the open part in view, an arrow only on a side with more (#229).
             const strip = root.querySelector('[data-wh-strip]');
@@ -56,7 +64,7 @@ const CSS = [base.CSS, ...FILES.map((m) => m.CSS || '')].join('\n');
               root.querySelector('[data-wh-arr="right"]').hidden = !rs.some((r) => r.right > s.right + 1);
             }
             window.scrollTo(0, 0);
-          }, { html, css: CSS });
+          }, { html, css: CSS, tab });
           await page.mouse.move(phone ? 1 : 700, 1);
           await page.waitForTimeout(200);
           const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
