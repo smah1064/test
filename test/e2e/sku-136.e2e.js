@@ -387,3 +387,28 @@ for (const lang of ['ar', 'en']) {
     });
   }
 }
+
+// #229 point 3 (UI/UX review, Management "Yes 1 to 4", 3 Dec): on a phone in English the job card's size chips sat one
+// per line; the colour and count columns now stay narrow, so the chips sit side by side, words whole, as in Arabic.
+for (const lang of ['en', 'ar']) {
+  for (const width of [360, 390]) {
+    test(`#229 3. the job card's size chips sit side by side on a phone (${lang}, ${width} px)`, { timeout: 120000 }, async () => {
+      const { ctx, page } = await signIn('owner', { lang, width });
+      await goTab(page, 'queue');
+      await page.waitForSelector(`[data-toggle-item="${C.teeItem}"]`, { state: 'attached' });
+      await page.evaluate((id) => document.querySelector(`[data-toggle-item="${id}"]`).click(), C.teeItem);
+      await page.waitForSelector('#na-panel .qty-prod .qty-size');
+      const tops = await page.$$eval('#na-panel .qty-prod .qty-size', (els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+      assert.strictEqual(tops.length, 2);
+      const dbg = await page.evaluate(() => { const t = document.querySelector('#na-panel .qty-prod'); return { table: t.getBoundingClientRect().width, cols: [...t.querySelectorAll('tbody tr:first-child td')].map((d) => Math.round(d.getBoundingClientRect().width)), ths: [...t.querySelectorAll('th')].map((d) => Math.round(d.getBoundingClientRect().width)), chips: [...t.querySelectorAll('.qty-size')].map((d) => Math.round(d.getBoundingClientRect().width)), sizes: Math.round(t.querySelector('.qty-sizes').getBoundingClientRect().width) }; });
+      assert.strictEqual(tops[0], tops[1], `M and L on one line: ${tops} ${JSON.stringify(dbg)}`);
+      // Words whole: the colour's name on one line.
+      const colour = await page.$eval('#na-panel .qty-prod .qty-color', (td) => { const r = document.createRange(); r.selectNodeContents(td.lastChild); return r.getClientRects().length; });
+      assert.strictEqual(colour, 1, 'the colour\'s name in one piece');
+      assert.strictEqual(await sideways(page), 0);
+      if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.locator('#na-panel .qty-prod').screenshot({ path: path.join(SHOTS, `229-job-${lang}-${width}.png`) }); }
+      assert.deepStrictEqual(page.errors, []);
+      await ctx.close();
+    });
+  }
+}

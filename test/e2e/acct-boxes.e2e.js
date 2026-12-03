@@ -179,10 +179,14 @@ test('a phone, in Arabic and English: the boxes and the receipts fit, buttons at
     const { ctx, page } = await open({ width: 360, lang });
     await goTab(page, 'accounts');
     await page.waitForSelector('#bk-parts [data-books-view]');
-    // Five tabs: four and «المزيد».
+    // (#229 point 4: three tabs, or two, and «المزيد»: a tab not shown is opened from «المزيد».)
     assert.strictEqual(await page.locator('#bk-parts [data-books-more]').count(), 1);
     for (const v of ['boxes', 'receipts']) {
-      await page.click(`#bk-parts [data-books-view="${v}"]`);
+      if (await page.locator(`#bk-parts [data-books-view="${v}"]`).count()) await page.click(`#bk-parts [data-books-view="${v}"]`);
+      else {
+        await page.click('#bk-parts [data-books-more]');
+        await page.click(`dialog.bk-sheet[open] [data-books-view="${v}"]`);
+      }
       await page.waitForSelector('#bk-root .bk-leadbox'); // (#186: on a phone the lead waits behind «ⓘ»)
       await page.waitForTimeout(400);
       await phoneChecks(page, '#bk-root', `${lang} ${v}`);

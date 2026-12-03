@@ -2876,7 +2876,7 @@
       const r = await POD.api(`/api/assets/search?q=${encodeURIComponent(lib.q)}&type=${engraveOnly() && lib.type === 'all' ? 'icon' : lib.type}&page=${lib.page}`);
       if (my !== lib.token) return;
       lib.items.push(...r.items);
-      $('lib-status').textContent = !lib.items.length ? t('lib.none') : lib.q ? t('lib.count', { n: POD.num(r.total) }) : t('lib.popular');
+      $('lib-status').textContent = !lib.items.length ? t('lib.none') : lib.q ? POD.plural('lib.count', r.total) : t('lib.popular');
       $('lib-grid').innerHTML = lib.items.map(libThumb).join('');
       $('lib-more').hidden = !r.more;
     } catch (e) {

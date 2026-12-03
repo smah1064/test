@@ -156,12 +156,14 @@ test('Finance sees the home and the reports, never the setup; Operations has no 
   await ops.ctx.close();
 });
 
-test('a phone, in Arabic and English: nothing sideways, buttons at least 44 px, four tabs then «المزيد»', async () => {
+test('a phone, in Arabic and English: nothing sideways, buttons at least 44 px, three tabs (or two) then «المزيد»', async () => {
   for (const lang of ['ar', 'en']) {
     const { ctx, page } = await open({ width: 360, lang });
     await goTab(page, 'accounts');
     await page.waitForSelector('#bk-parts [data-books-view]');
-    assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'reports']);
+    // (#229 point 4: three tabs and «المزيد» on one line; two when three don't fit in the language.)
+    const shown = await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView));
+    assert.ok(['home,receipts,reports', 'home,reports'].includes(shown.join()), shown.join());
     assert.strictEqual(await page.locator('#bk-parts [data-books-more]').count(), 1);
     for (const v of ['home', 'reports', 'setup']) {
       if (v === 'setup') {

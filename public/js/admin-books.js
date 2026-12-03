@@ -43,11 +43,15 @@ window.AdminBooks = (() => {
   const PHONE_FIRST = ['home', 'reports', 'receipts', 'boxes'];
   /** The tabs this person sees, in order. */
   const viewsFor = (can) => VIEWS.filter((v) => v.stage <= BUILT && can(v.perm));
-  /** On a phone: the four shown and the rest behind «المزيد» (the chosen one is always shown). */
-  function phoneSplit(views, current) {
+  /**
+   * On a phone: `keep` tabs shown and the rest behind «المزيد» (the chosen one is always shown). #229 point 4: three
+   * and «المزيد» on one line (two when three don't fit in a language); all of them when there are no more than `keep`.
+   */
+  function phoneSplit(views, current, keep = 3) {
     const ids = views.map((v) => v.id);
-    const first = PHONE_FIRST.filter((id) => ids.includes(id));
-    for (const id of ids) if (first.length < 4 && !first.includes(id)) first.push(id);
+    if (ids.length <= keep) return { shown: ids, more: [] };
+    const first = PHONE_FIRST.filter((id) => ids.includes(id)).slice(0, keep);
+    for (const id of ids) if (first.length < keep && !first.includes(id)) first.push(id);
     if (current && ids.includes(current) && !first.includes(current)) first[first.length - 1] = current;
     const shown = ids.filter((id) => first.includes(id));
     return { shown, more: ids.filter((id) => !first.includes(id)) };
@@ -249,10 +253,18 @@ window.AdminBooks = (() => {
     if (!row || !box) return;
     const views = viewsFor(can);
     row.hidden = !views.length;
-    const split = phone() ? phoneSplit(views, S.view) : { shown: views.map((v) => v.id), more: [] };
     const pill = (v) => `<button type="button" role="tab" class="acc-part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-books-view="${v.id}">${esc(t(`bk.tab.${v.id}`))}${v.mgmt && !phone() ? ` ${mgmtTag()}` : ''}</button>`;
-    box.innerHTML = split.shown.map((id) => pill(VIEWS.find((v) => v.id === id))).join('')
-      + (split.more.length ? `<button type="button" class="acc-part bk-more" data-books-more aria-haspopup="dialog">${esc(t('bk.more'))} <span aria-hidden="true">▾</span></button>` : '');
+    const draw = (keep) => {
+      const split = phone() ? phoneSplit(views, S.view, keep) : { shown: views.map((v) => v.id), more: [] };
+      box.innerHTML = split.shown.map((id) => pill(VIEWS.find((v) => v.id === id))).join('')
+        + (split.more.length ? `<button type="button" class="acc-part bk-more" data-books-more aria-haspopup="dialog">${esc(t('bk.more'))} <span aria-hidden="true">▾</span></button>` : '');
+    };
+    draw(3);
+    // (#229: three and «المزيد» on one line; when they wrap in this language and width, two and «المزيد».)
+    if (phone()) {
+      const tops = [...box.children].map((b) => b.offsetTop);
+      if (tops.length && Math.max(...tops) - Math.min(...tops) > 4) draw(2);
+    }
     foldRow1();
   }
   /**

@@ -627,7 +627,11 @@ window.POD_STRINGS = {
   'lib.templates': ['Templates', 'قوالب'],
   'lib.recent': ['Recently used', 'استخدمتها مؤخرًا'],
   'lib.popular': ['Popular', 'الأكثر استخدامًا'],
-  'lib.count': ['{n} results', '{n} نتيجة'],
+  // (#228: one / two / few / many, as every other count: "1 result", «نتيجة واحدة», «نتيجتين», «٣ نتايج», «١١ نتيجة».)
+  'lib.count.one': ['1 result', 'نتيجة واحدة'],
+  'lib.count.two': ['2 results', 'نتيجتين'],
+  'lib.count.few': ['{n} results', '{n} نتايج'],
+  'lib.count.many': ['{n} results', '{n} نتيجة'],
   'lib.none': ['Nothing found. Try another word (Arabic or English).', 'مفيش نتايج. جرّب كلمة تانية (عربي أو إنجليزي).'],
   'lib.more': ['Show more', 'اعرض أكتر'],
   'lib.credits': ['Icons and stickers: Fluent Emoji, Tabler, Phosphor, Lucide and Material Design Icons (open licences, fine to print).', 'الأيقونات والملصقات: Fluent Emoji و Tabler و Phosphor و Lucide و Material Design Icons (رخص مفتوحة، مسموح طباعتها).'],
