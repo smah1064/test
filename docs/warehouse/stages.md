@@ -103,7 +103,7 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
 - **Server (done):** `src/wh-labels.js`: what a label's QR holds (W-54), labels for stock items or a receipt note, one
   lookup for a scan, a code or a name (W-55); the routes `labels` and `scan`.
 - **Tests:** `test/wh-reports.test.js` («QR labels…»), `test/wh-reports-routes.test.js`.
-- **Screens:** done 3 Dec 2026 ("The screens" below).
+- **Screens:** done 3 Dec 2026 ("The screens" below). The camera on every phone: W-80 ("After the hand-over").
 
 ## Stage 6: reports
 - **Started:** 2 Dec 2026, right after stage 5's server.
@@ -177,3 +177,14 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   busy machine and passed twice on its own; none of its files differ from the live branch).
 - With Management's OK ("Yes"), one issue opened for the main chat: `[MERGE] claude/eloquent-gauss-4nkp9k: Warehouse
   «المخزن» (stages 1–6)`, #209.
+
+## After the hand-over (#209)
+- **W-80** (the main chat's request on #202, Management's "Yes", 3 Dec 2026): the camera reads a label's QR on every
+  phone. The dashboard alone may now open the camera (`camera=(self)`; `camera=()` had refused it on every phone);
+  where the browser has no QR reader of its own (iPhones), jsQR 1.4.0 from `public/vendor` reads the frames, loaded
+  only then. The camera policy: the main chat's own change on the live branch (`7cdf0bc`), kept; this chat's copy of it
+  dropped. Tests: `test/wh-scan-camera.test.js`,
+  `test/e2e/wh-scan-camera.e2e.js`.
+- **W-81** (the main chat's QA batch on #202, Management's "Yes", 3 Dec 2026): #211–#227, #230, #231 and the UI/UX
+  review's points 1–2 (#229), each with a test that fails before its fix. Wiring (main chat to review):
+  `public/js/admin-approvals.js` (#224), `public/js/admin-finance.js` (#219).

@@ -56,6 +56,11 @@
 .whm .wh-rep-dec small{display:inline!important}
 .whm .wh-rep-blank{display:inline-block;min-width:80px;height:26px;border-bottom:1px solid #8a90a0}
 .whm .wh-rep-body .btn-link{background:none;border:0;padding:0;min-height:0;font-size:12.5px;cursor:pointer}
+/* #218: quantities per unit («٢٬١٦١ قطعة، ٤ لتر، ٢٧ متر»): one unit's never split, the units may wrap (a number column too). */
+.whm .wh-rep .wh-rep-units{white-space:normal}
+.whm .wh-rep .wh-rep-uq{white-space:nowrap}
+/* #217: a product code never breaks over two lines. */
+.whm .wh-rep td bdi.l{white-space:nowrap}
 
 @media (max-width:700px){
  .whm .wh-qr-it{grid-template-columns:44px minmax(0,1fr)}
@@ -71,4 +76,13 @@
  .whm .wh-rep .whead>.wacts .btn{flex:1}
  .whm table.wt.stack tr.wh-rep-sub{margin-inline-start:14px}
  .whm table.wt.stack td .wh-rep-blank{min-width:60px}
+ /* #211: the total a card like the rows above it (the core lays a foot's cells side by side), each number under its label. */
+ .whm .wh-rep table.wt.stack tfoot tr{display:block;border:2px solid var(--ink);border-radius:12px;margin-bottom:8px;padding:6px 10px;background:var(--soft)}
+ .whm .wh-rep table.wt.stack tfoot td{background:none}
+ .whm .wh-rep table.wt.stack tfoot td:empty{display:none}
+ /* #212: a cell's name, its tags and the rest in one flow beside the label, so a tag stays a small pill (a flex
+    item stretches to the cell's height). */
+ .whm .wh-rep table.wt.stack td>.wh-rep-it{min-width:0;text-align:end}
+ .whm .wh-rep table.wt.stack td>.tg{align-self:center}
+ .whm .wh-rep table.wt.stack td>.wh-rep-units,.whm .wh-rep table.wt.stack td>.wh-rep-tq{min-width:0;text-align:end}
 }

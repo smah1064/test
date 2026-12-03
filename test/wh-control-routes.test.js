@@ -176,3 +176,105 @@ test('waste with its photo waits for Management\'s yes; a customer return once t
   const said = JSON.stringify((await call('/api/admin/activity')).json);
   for (const no of ['CNT-', 'WST-0001', 'RT-0001']) assert.ok(said.includes(no), no);
 });
+
+// ---------- Fixes of 3 Dec 2026 (QA) ----------
+/** A stock item of its own for a fix's test, first counted: { id, line } (an item with no product: one line, ''). */
+async function ownItem(name, counted, unit = 'piece') {
+  const r = await call('/api/admin/warehouse/items', 'POST', { name, unit, kind: 'packaging', lowAt: null, suppliers: [] });
+  assert.strictEqual(r.status, 201, r.text);
+  const id = r.json.item.id;
+  const open = await call('/api/admin/warehouse/opening', 'POST', { lines: [{ materialId: id, variantId: '', counted }] });
+  assert.strictEqual(open.status, 200, open.text);
+  return { id, line: [{ materialId: id, variantId: '' }] };
+}
+const onShelf = (id) => stock.stockOf(db(), id, { placeId: 'main' }).qty;
+
+test('#222: waiting waste holds its pieces through the app: a second report and a bulk issue are refused saying what is free; not available', async () => {
+  const box = await ownItem('Gift box', 10);
+  const lines = (qty) => box.line.map((l) => ({ ...l, qty }));
+  let r = await call('/api/admin/warehouse/waste', 'POST', { lines: lines(6), reason: 'crushed' }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  const wst = r.json.note;
+  assert.strictEqual(wst.status, 'waiting');
+  // (The second report of 6: only 4 are free.)
+  r = await call('/api/admin/warehouse/waste', 'POST', { lines: lines(6), reason: 'crushed' }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whWasteHeld'], r.text);
+  assert.match(r.json.error, new RegExp(`6 of «Gift box» are held by waste waiting for Management \\(${wst.no}\\): only 4 are free`));
+  r = await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: lines(5) }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whWasteHeld'], r.text);
+  const page = (await call(`/api/admin/warehouse/items/${box.id}`)).json.item;
+  assert.deepStrictEqual([page.shelf, page.wasteHeld, page.available], [10, 6, 4]);
+  assert.strictEqual((await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: lines(4) }, keeper)).status, 201);
+  // (Approved: the 6 leave the shelf once, never below zero.)
+  r = await call(`/api/admin/warehouse/waste/${wst.id}/decide`, 'POST', { approve: true });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual(onShelf(box.id), 0);
+  const b = books();
+  assert.strictEqual(b.b1300, b.value);
+});
+
+test('#226: a count in progress is cancelled from its screen by whoever may count, said in the activity; not once a difference waits', async () => {
+  const bag = await ownItem('Paper bag', 12);
+  let r = await call('/api/admin/warehouse/counts', 'POST', { kind: 'free', lines: bag.line }, keeper);
+  assert.strictEqual(r.status, 201, r.text);
+  const cnt = r.json.note;
+  const maker = (await addMember('nour', ['catalogue'])).token;
+  assert.strictEqual((await call(`/api/admin/warehouse/counts/${cnt.id}/cancel`, 'POST', {}, maker)).status, 403, 'only whoever may count');
+  r = await call(`/api/admin/warehouse/counts/${cnt.id}/cancel`, 'POST', {}, keeper);
+  assert.strictEqual(r.status, 200, r.text);
+  assert.deepStrictEqual([r.json.note.status, r.json.note.cancelled.by, r.json.note.lines[0].status], ['cancelled', 'MAHMOUD', 'cancelled']);
+  const list = (await call('/api/admin/warehouse/counts', 'GET', undefined, keeper)).json;
+  assert.ok(!list.open.some((x) => x.id === cnt.id) && list.done.some((x) => x.id === cnt.id && x.status === 'cancelled'));
+  assert.strictEqual((await call(`/api/admin/warehouse/counts/${cnt.id}/cancel`, 'POST', {}, keeper)).json.code, 'whCountCancelled');
+  const said = JSON.stringify((await call('/api/admin/activity')).json);
+  assert.ok(said.includes(`لغى الجرد ${cnt.no}`) && said.includes(`Cancelled count ${cnt.no}`), 'in the activity');
+  // (The line is free: counted again, 11 found; the difference waits for Management, so it can't be cancelled.)
+  const again = (await call('/api/admin/warehouse/counts', 'POST', { kind: 'free', lines: bag.line }, keeper)).json.note;
+  assert.strictEqual((await call(`/api/admin/warehouse/counts/${again.id}/lines`, 'POST', { lines: [{ ...bag.line[0], counted: 11 }] }, keeper)).status, 200);
+  r = await call(`/api/admin/warehouse/counts/${again.id}/cancel`, 'POST', {});
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whCountWaits']);
+});
+
+test('#227: no photo on a waste once Management decided it (approved or rejected); waste taken at once still gets its photo', async () => {
+  const cup = await ownItem('Paper cup', 20);
+  const lines = (qty) => cup.line.map((l) => ({ ...l, qty }));
+  const photoOn = async (id, tk = keeper) => call(`/api/admin/warehouse/notes/${id}/photos`, 'POST', await art(400, 300), tk);
+  for (const approve of [false, true]) {
+    const w = (await call('/api/admin/warehouse/waste', 'POST', { lines: lines(2), reason: 'torn' }, keeper)).json.note;
+    assert.strictEqual((await photoOn(w.id)).status, 201, 'waiting: its photo');
+    assert.strictEqual((await call(`/api/admin/warehouse/waste/${w.id}/decide`, 'POST', { approve, why: 'seen' })).status, 200);
+    const r = await photoOn(w.id);
+    assert.deepStrictEqual([r.status, r.json.code], [409, 'whPhotoDecided'], r.text);
+    assert.match(r.json.error, new RegExp(`${w.no}`));
+    assert.strictEqual((await photoOn(w.id, owner)).status, 409, 'Management too');
+    assert.strictEqual(db().stockNotes.find((x) => x.id === w.id).photos.length, 1, 'nothing added');
+  }
+  // (Taken at once: no decision to wait for; its photo comes right after it is saved.)
+  const now = (await call('/api/admin/warehouse/waste', 'POST', { lines: lines(1), reason: 'torn' })).json.note;
+  assert.strictEqual(now.status, 'done');
+  assert.strictEqual((await photoOn(now.id, owner)).status, 201);
+});
+
+test('#225: Management\'s reason for rejecting waste reaches the storekeeper with it, and the activity says it', async () => {
+  const cap = await ownItem('Bottle cap', 8);
+  const w = (await call('/api/admin/warehouse/waste', 'POST', { lines: cap.line.map((l) => ({ ...l, qty: 3 })), reason: 'bent' }, keeper)).json.note;
+  assert.strictEqual((await call(`/api/admin/warehouse/waste/${w.id}/decide`, 'POST', { approve: false, why: 'they are fine, use them' })).status, 200);
+  const mine = (await call('/api/admin/warehouse/waste', 'GET', undefined, keeper)).json.notes.find((x) => x.id === w.id);
+  assert.deepStrictEqual([mine.status, mine.decided.why], ['rejected', 'they are fine, use them']);
+  const said = JSON.stringify((await call('/api/admin/activity')).json);
+  assert.ok(said.includes(`Waste ${w.no} rejected: they are fine, use them`) && said.includes(`هالك ${w.no} اترفض: they are fine, use them`), 'the reason in the activity');
+});
+
+test('#216: an item counted in pieces refuses fractions through the app, saying so: the first count, a count, waste', async () => {
+  const r0 = await call('/api/admin/warehouse/items', 'POST', { name: 'Gift card', unit: 'piece', kind: 'packaging', lowAt: null, suppliers: [] });
+  const id = r0.json.item.id;
+  let r = await call('/api/admin/warehouse/opening', 'POST', { lines: [{ materialId: id, variantId: '', counted: '٢٫٥' }] });
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whWhole'], r.text);
+  assert.match(r.json.error, /«Gift card» is counted in pieces: write a whole number/);
+  assert.strictEqual((await call('/api/admin/warehouse/opening', 'POST', { lines: [{ materialId: id, variantId: '', counted: 6 }] })).status, 200);
+  const cnt = (await call('/api/admin/warehouse/counts', 'POST', { kind: 'free', lines: [{ materialId: id, variantId: '' }] }, keeper)).json.note;
+  r = await call(`/api/admin/warehouse/counts/${cnt.id}/lines`, 'POST', { lines: [{ materialId: id, variantId: '', counted: 5.5 }] }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whWhole'], r.text);
+  r = await call('/api/admin/warehouse/waste', 'POST', { lines: [{ materialId: id, variantId: '', qty: 0.5 }], reason: 'bent' }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whWhole'], r.text);
+});

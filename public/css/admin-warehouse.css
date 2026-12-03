@@ -151,13 +151,24 @@
 .whm .ok-btn{border-color:#a9dcbc!important;color:#0f5c2e!important;background:#f3fbf6!important}
 .whm .no-btn{border-color:#f0b8b1!important;color:#9b1c12!important;background:#fff7f6!important}
 
+/* #229 (1, 2): on a phone the open part slides into view with «‹» / «›», and the lead waits behind «ⓘ» (the approved
+   picture; as Marketing's tabs, #183, and the books' lead, #186). On a computer nothing changes. */
+.whm .wh-strip-wrap{position:relative;min-width:0}
+.whm .wh-arr{display:none}
+.whm .wh-tabname{display:none}
 @media (max-width:1100px){
  .whm .wnums{grid-template-columns:repeat(2,minmax(0,1fr))}
  .whm .g2,.whm .g2.even,.whm .g3{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:700px){
- .whm .parts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}
+ .whm .wh-strip-wrap{margin-inline:-16px}
+ .whm .parts{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:0;padding-inline:16px;scroll-behavior:auto}
+ .whm .parts::-webkit-scrollbar{display:none}
  .whm .part{flex:none}
+ .whm .wh-arr{position:absolute;top:0;height:44px;width:44px;z-index:1;border:0;padding:0 6px;cursor:pointer;font:inherit;font-size:24px;font-weight:800;line-height:1;color:var(--ink);display:flex;align-items:center}
+ .whm .wh-arr[hidden]{display:none}
+ .whm .wh-arr[data-wh-arr="left"]{left:0;justify-content:flex-start;background:linear-gradient(to right,#f3f4f7 45%,rgba(243,244,247,0))}
+ .whm .wh-arr[data-wh-arr="right"]{right:0;justify-content:flex-end;background:linear-gradient(to left,#f3f4f7 45%,rgba(243,244,247,0))}
  .whm .wnums,.whm .wnums.four{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .whm .wnum{padding:10px 12px}.whm .wnum b{font-size:18px}
  .whm .wcard{padding:12px}
@@ -192,3 +203,15 @@
  .whm .pcard>.wacts{grid-column:1/-1}
  .whm .pcard>.wacts .btn{flex:1}
 }
+@media (max-width:600px){
+ .whm .wh-tabname{display:flex;align-items:center;gap:4px;margin:0 0 4px;font-size:17px}
+ .whm .wh-info{min-width:44px;min-height:44px;border:0;background:none;font:inherit;font-size:20px;color:var(--ink2);cursor:pointer;padding:0}
+ .whm .wh-leadbox:not(.open) .lead{display:none}
+ .whm .wh-leadbox.open .lead{font-size:14px;margin:0 0 8px}
+}
+/* The scan sheet's matches are buttons: a full-width row as every other (the browser's button look off), the «›» kept
+   on its row on a phone too (as «استلام»'s list, .in-found). */
+.whm .wh-scan-list .wh-pick{width:100%;text-align:start;font:inherit;color:inherit;cursor:pointer;border:0;border-top:1px solid var(--line);border-radius:0;grid-template-columns:auto minmax(0,1fr) auto}
+.whm .wh-scan-list .wh-pick>.q{grid-column:auto;text-align:end}
+.whm .wh-scan-list .wh-pick:first-child{border-top:0}
+.whm .wh-scan-list .wh-pick:hover,.whm .wh-scan-list .wh-pick:focus-visible{background:#f7f7f9}

@@ -272,7 +272,22 @@
     return /bag|كيس|شنط/.test(s) ? '🛍️' : '📦';
   }
 
-  const helpers = { KINDS, MODES, UNITS, CHIPS, fold, matches, inChip, chipCounts, listOf, live, totals, allIn, gridOf, groupLines, sayGroups, countForm, noteMove, itemBody, modesBody, paint, setItemMode, emoji };
+  // ---------- #230: one blank per product (Management, 3 Dec 2026) ----------
+  /** A blank linked to a product, not archived: the one its product's orders hold. */
+  const liveBlank = (m) => Boolean(m && m.kind === 'blank' && m.productId && !m.archived);
+  /**
+   * #230: the blank (not archived) already linked to the product the form links to, or null, as the server's blankTaken
+   * (src/warehouse.js): a blank already linked to that product keeps saving as it is; ready-made pieces may share it.
+   */
+  function blankTakenIn(items, v, cur = null) {
+    if (!v || v.kind !== 'blank' || !v.productId || v.archived) return null;
+    if (liveBlank(cur) && cur.productId === v.productId) return null;
+    return (items || []).find((m) => m.id !== (cur && cur.id) && liveBlank(m) && m.productId === v.productId) || null;
+  }
+  /** #230: the other blanks (not archived) linked to the same product as `m` (linked before the rule); [] for none. */
+  const clashOf = (items, m) => (liveBlank(m) ? (items || []).filter((x) => x.id !== m.id && liveBlank(x) && x.productId === m.productId) : []);
+
+  const helpers = { KINDS, MODES, UNITS, CHIPS, fold, matches, inChip, chipCounts, listOf, live, totals, allIn, gridOf, groupLines, sayGroups, countForm, noteMove, itemBody, modesBody, paint, setItemMode, emoji, blankTakenIn, clashOf };
   window.AdminWarehouseItems = { helpers };
   if (!window.AdminWarehouse || !window.AdminWarehouse.register) return;
 
@@ -294,6 +309,23 @@
   const loading = (kit) => `<p class="muted">${kit.esc(kit.t('wh.loading'))}</p>`;
   const backBtn = (kit) => `<div class="wh-it-top"><button type="button" class="btn btn-sm wh-it-back" data-wh-items-back>${kit.ar() ? '→' : '←'} ${kit.esc(kit.t('wh.items.back'))}</button></div>`;
   const can = (kit) => ({ items: kit.has('wh.items'), mode: kit.has('wh.mode'), prices: kit.seesPrices(), qty: kit.seesQty(), labels: kit.has('wh.labels') });
+  /** A name kept in its own direction (an Arabic name in English words, or the other way round, reads right). */
+  const iso = (s) => `\u2068${s}\u2069`;
+  /** A name in quotes, as the page's language writes them. */
+  const quoted = (kit, s) => (kit.ar() ? `«${iso(s)}»` : `“${iso(s)}”`);
+  /** A product's name, from the item (its row) or the shop's list. */
+  const productOf = (kit, id, m = null) => {
+    if (m && m.productName) return kit.tr(m.productName);
+    const p = ((kit.home() || {}).products || []).find((x) => x.id === id);
+    return p ? kit.tr(p.name) : id || '';
+  };
+  /** #230: «المنتج «تيشيرت كلاسيك» مربوط بالفعل بصنف «…»» and what to do. */
+  const takenSaid = (kit, productId, other) => kit.t('wh.items.blankTaken', { product: productOf(kit, productId), name: iso(other.name) });
+  /** #230 / #214: buttons under a warning: open an item, or the recipes («الخامات والمخزون»). */
+  const goBtns = (kit, html) => (html ? `<span class="wacts wh-it-go">${html}</span>` : '');
+  const openBtn = (kit, x) => `<button type="button" class="btn btn-sm" data-wh-item="${kit.esc(x.id)}">${kit.esc(kit.t('wh.items.openNamed', { name: x.name }))}</button>`;
+  /** #214: the blank's product's recipe takes another blank: their names, as one. */
+  const fromNames = (kit, use) => iso((use.from || []).map((x) => x.name).join(kit.ar() ? '، ' : ', '));
 
   // ---------- The list ----------
   function rowHtml(kit, m) {
@@ -323,6 +355,16 @@
       }
     }
     if (m.code) parts.push(`${esc(t('wh.items.codeW'))} ${kit.code(m.code)}`);
+    // #230: a second blank on its product (linked before the rule); #214: its product's orders take from another blank,
+    // or don't hold it yet (said first, so it isn't missed).
+    const others = clashOf(kit.items(), m);
+    if (others.length) {
+      tags.push(kit.tag(t('wh.items.clashTag'), 'red'));
+      parts.unshift(esc(t('wh.items.clashShort', { product: productOf(kit, m.productId, m), names: list(kit, others.map((x) => quoted(kit, x.name))) })));
+    }
+    const use = m.recipeUse;
+    if (use && use.state === 'other') parts.unshift(esc(t('wh.items.recipeOtherShort', { from: fromNames(kit, use) })));
+    else if (use && use.state === 'add') parts.unshift(esc(t('wh.items.recipeAddShort')));
     if (m.location) parts.push(esc(t('wh.items.loc', { loc: m.location })));
     if (m.note) parts.push(esc(m.note));
     else if (m.kind === 'ready' && !whole) parts.push(esc(t('wh.items.readySub')));
@@ -543,6 +585,13 @@
       ${kit.numBox(esc(kit.num(tt.atWorkshops)), t('wh.items.n.at'), esc(places.length ? list(kit, places) : t('wh.items.n.atNone')))}
     </div>` : '';
     const rules = [];
+    // #230: another blank linked to the same product (before the rule): each one opens with a tap.
+    const others = clashOf(kit.items(), m);
+    if (others.length) rules.push(kit.rule('🔗', `${esc(t('wh.items.clash', { product: productOf(kit, m.productId, m), names: list(kit, others.map((x) => quoted(kit, x.name))) }))}${goBtns(kit, others.map((x) => openBtn(kit, x)).join(''))}`, 'bad wh-it-clash'));
+    // #214: what the product's paid orders reserve and issue (its recipe), when it isn't this blank.
+    const use = m.recipeUse;
+    if (use && use.state === 'other') rules.push(kit.rule('🧾', `${esc(t('wh.items.recipeOther', { product: productOf(kit, m.productId, m), from: fromNames(kit, use) }))} ${esc(t('wh.items.recipeOtherHelp'))}${goBtns(kit, kit.can('stock') ? `<button type="button" class="btn btn-sm" data-wh-old>${esc(t('wh.items.recipeGo'))}</button>` : '')}`, 'warn wh-it-recipe'));
+    else if (use && use.state === 'add') rules.push(kit.rule('🧾', `${esc(t('wh.items.recipeAdd', { product: productOf(kit, m.productId, m) }))}${goBtns(kit, c.items ? `<button type="button" class="btn btn-sm" data-wh-items-edit>${esc(t('wh.items.edit'))}</button>` : '')}`, 'warn wh-it-recipe'));
     if (!m.opened && !m.archived) rules.push(kit.rule('🧮', `${esc(t('wh.items.notOpened'))}${kit.has('wh.count') ? ` <button type="button" class="btn btn-sm" data-wh-view="count">${esc(t('wh.todo.openingGo'))}</button>` : ''}`, 'warn'));
     if (c.qty) {
       const unsplit = (m.lines || []).find((l) => l.unsplit);
@@ -629,6 +678,8 @@
     const v = f.v;
     const cur = page && page.item;
     const linked = v.kind === 'blank' || v.kind === 'ready';
+    // #230: one blank per product: the product chosen already has one (said at once, with a way to open it).
+    const taken = blankTakenIn(kit.items(), v, cur);
     const home = kit.home() || {};
     const units = home.units && home.units.length ? home.units : UNITS;
     const products = (home.products || []).slice().sort((a, b) => String(kit.tr(a.name)).localeCompare(String(kit.tr(b.name)), kit.ar() ? 'ar' : 'en'));
@@ -676,6 +727,7 @@
         ${c.qty ? field('wh-f-low', t('wh.items.f.lowAt'), `<input id="wh-f-low" class="wh-in" name="lowAt" inputmode="decimal" dir="ltr" autocomplete="off" value="${esc(v.lowAt == null ? '' : v.lowAt)}">`, esc(t('wh.items.f.lowAtHelp'))) : ''}
         ${linked ? field('wh-f-product', t('wh.items.f.product'), productSel, esc(t('wh.items.f.productHelp'))) : ''}
       </div>
+      ${taken ? `<div class="wh-f-taken" role="status">${kit.rule('🔗', `${esc(takenSaid(kit, v.productId, taken))}${goBtns(kit, openBtn(kit, taken))}`, 'bad')}</div>` : ''}
       <div class="fg two">
         ${field('wh-f-code', t('wh.items.f.code'), `<input id="wh-f-code" class="wh-in" name="code" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(v.code || '')}" placeholder="S-DTF-60">`, esc(t('wh.items.f.codeHelp')))}
         ${field('wh-f-loc', t('wh.items.f.loc'), `<input id="wh-f-loc" class="wh-in" name="location" maxlength="24" dir="auto" autocomplete="off" value="${esc(v.location || '')}" placeholder="A1">`, esc(t('wh.items.f.locHelp')))}
@@ -699,6 +751,9 @@
     const cur = !f.isNew && data && data.page ? data.page.item : null;
     const r = itemBody(f.v, { cur, can: can(kit), lines: cur ? cur.lines : [], qtyOf: kit.qtyOf });
     if (r.error) { f.err = kit.t(r.error); kit.render(); return; }
+    // #230: the server refuses a second blank for the product: said here, nothing sent.
+    const taken = blankTakenIn(kit.items(), f.v, cur);
+    if (taken) { f.err = takenSaid(kit, f.v.productId, taken); kit.render(); return; }
     saving = true;
     const btn = form.querySelector('[type=submit]');
     if (btn) btn.disabled = true;

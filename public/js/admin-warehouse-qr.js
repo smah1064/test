@@ -182,13 +182,15 @@ window.AdminWarehouseQr = (() => {
   const labelName = (l) => [l.name, l.line].filter(Boolean).join(' ');
   /**
    * The third line of a label: where it sits when the server names it (`location`, W-68) (the picture's «رف A1»; a ready-made piece adds
-   * «جاهز»), else its kind (blank, printing supply…).
+   * «جاهز»), else its kind (blank, printing supply…). #230: a ready-made piece adds its design (the server's `design`), so
+   * the pieces of one product are told apart.
    */
   const labelSub = (kit, l) => {
     const kind = l.kind ? kit.t(`wh.kind.${l.kind}`) : '';
-    if (!l.location) return kind;
+    const design = l.design ? kit.t('wh.qr.design', { name: l.design }) : '';
+    if (!l.location) return [kind, design].filter(Boolean).join(SEP(kit));
     const shelf = kit.t('wh.qr.shelf', { s: l.location });
-    return l.kind === 'ready' ? `${shelf}${SEP(kit)}${kind}` : shelf;
+    return l.kind === 'ready' ? [shelf, kind, design].filter(Boolean).join(SEP(kit)) : shelf;
   };
   function labHtml(kit, l, cls = 'lab') {
     return `<div class="${cls}" data-wh-qr-label data-qr="${kit.esc(l.qr)}">${qrSvg(l.qr)}<div><b>${kit.esc(labelName(l))}</b>${l.code ? `<code>${kit.esc(l.code)}</code>` : ''}<small>${kit.esc(labelSub(kit, l))}</small></div></div>`;
@@ -259,7 +261,7 @@ window.AdminWarehouseQr = (() => {
           <div class="res" aria-hidden="true" data-wh-qr-res>
             ${ex ? `<span class="tg green">✓ ${esc(t(ex.how === 'qr' ? 'wh.qr.read' : 'wh.qr.picked'))}</span>
             <p style="margin:8px 0 2px"><b>${esc(name)}</b></p>
-            <p class="muted small" style="margin:0 0 10px">${[ex.code ? kit.code(ex.code) : '', esc(ex.kind ? t(`wh.kind.${ex.kind}`) : '')].filter(Boolean).join(esc(sep))}</p>` : `<p class="muted small" style="margin:0 0 10px">${esc(t('wh.qr.noExample'))}</p>`}
+            <p class="muted small" style="margin:0 0 10px">${[ex.code ? kit.code(ex.code) : '', esc(ex.kind ? t(`wh.kind.${ex.kind}`) : ''), esc(ex.design ? t('wh.qr.design', { name: ex.design }) : '')].filter(Boolean).join(esc(sep))}</p>` : `<p class="muted small" style="margin:0 0 10px">${esc(t('wh.qr.noExample'))}</p>`}
             <span class="f">${esc(t('wh.qr.countOnShelf'))}</span>
             <span class="win big focus" style="margin-bottom:10px">|</span>
             <div class="wacts"><span class="btn" style="flex:1">${esc(t('wh.qr.scanNext'))}</span><span class="btn btn-primary" style="flex:1">${esc(t('wh.qr.ok'))}</span></div>

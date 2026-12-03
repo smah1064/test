@@ -119,10 +119,11 @@ function byPlace(db, materialId, variantId) {
 // ---------- A stock item as the screens show it ----------
 /**
  * One stock item: its details, its lines (each: on the shelf in our warehouse, at printers & workshops, available,
- * low), and its totals. `reserved` (stage 2): { [variantId]: qty } held for paid orders. Quantities and money are all
- * here: the routes take out what a person may not see.
+ * low), and its totals. `reserved` (stage 2): { [variantId]: qty } held for paid orders. `wasteHeld` (#222): { [variantId]:
+ * qty } held by waste waiting for Management (wh-house wasteByMaterial): on the shelf, not available. Quantities and
+ * money are all here: the routes take out what a person may not see.
  */
-function itemRow(db, m, product, { reserved = {} } = {}) {
+function itemRow(db, m, product, { reserved = {}, wasteHeld = {} } = {}) {
   const lines = linesOf(db, m, product).map((v) => {
     const shelf = stock.stockOf(db, m.id, { variantId: v.id, placeId: MAIN });
     const all = stock.stockOf(db, m.id, { variantId: v.id });
@@ -133,8 +134,10 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     for (const k of Object.keys(places)) if (isWay(k)) delete places[k];
     const atWorkshops = round3(all.qty - shelf.qty - onTheWay);
     const held = round3(reserved[v.id] || 0);
-    const available = round3(shelf.qty - held);
-    return { ...v, shelf: shelf.qty, reserved: held, available, atWorkshops, onTheWay, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
+    // (#222: the pieces waiting waste holds stay on the shelf till Management decides, but are no one's to use.)
+    const waste = round3(wasteHeld[v.id] || 0);
+    const available = round3(shelf.qty - held - waste);
+    return { ...v, shelf: shelf.qty, reserved: held, wasteHeld: waste, available, atWorkshops, onTheWay, byPlace: places, value: all.value, low: v.mode === 'stock' && v.lowAt != null && available <= v.lowAt };
   });
   // (Linked to a product but counted before it was: what is still unnamed shows as its own line until the first count.)
   if (m.productId && product) {
@@ -143,7 +146,8 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     if (Math.abs(rest.qty) > 1e-9 || rest.value > 0) {
       const way = round3(Object.entries(byPlace(db, m.id, '')).filter(([k]) => isWay(k)).reduce((n, [, q]) => n + q, 0));
       const held = round3(reserved[''] || 0);
-      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: held, available: round3(restShelf.qty - held), atWorkshops: round3(rest.qty - restShelf.qty - way), onTheWay: way, byPlace: {}, value: rest.value, low: false });
+      const waste = round3(wasteHeld[''] || 0);
+      lines.push({ id: '', colorId: '', sizeId: '', code: '', unsplit: true, mode: modeOf(m), lowAt: null, shelf: restShelf.qty, reserved: held, wasteHeld: waste, available: round3(restShelf.qty - held - waste), atWorkshops: round3(rest.qty - restShelf.qty - way), onTheWay: way, byPlace: {}, value: rest.value, low: false });
     }
   }
   const sum = (k) => round3(lines.reduce((n, l) => n + (Number(l[k]) || 0), 0));
@@ -154,7 +158,7 @@ function itemRow(db, m, product, { reserved = {} } = {}) {
     ...(m.code ? { code: m.code } : {}), ...(m.location ? { location: m.location } : {}),
     suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
     byVariant: Boolean(m.productId && product), lines,
-    shelf: sum('shelf'), reserved: sum('reserved'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'),
+    shelf: sum('shelf'), reserved: sum('reserved'), wasteHeld: sum('wasteHeld'), available: sum('available'), atWorkshops: sum('atWorkshops'), onTheWay: sum('onTheWay'),
     stockValue: round2(lines.reduce((n, l) => n + (Number(l.value) || 0), 0)),
     low: lines.some((l) => l.low), lowLines: lines.filter((l) => l.low).length,
     opened: openedIds(db).has(m.id),
@@ -217,6 +221,41 @@ const modesOf = (m) => JSON.stringify([modeOf(m), (Array.isArray(m && m.variants
 function relinkBlocked(db, cur, item) {
   if (!cur || (cur.productId || '') === (item.productId || '')) return false;
   return (db.stockLots || []).some((l) => l.materialId === cur.id && !l.void && l.left > 1e-9 && stock.variantOf(l));
+}
+
+// ---------- One blank per product, and the product's recipe (#230, #214) ----------
+/** A blank linked to a product, not archived: the one its product's orders should hold. */
+const liveBlank = (db, m) => Boolean(m && m.productId && !m.archived && kindOf(db, m) === 'blank');
+/**
+ * #230 (Management, 3 Dec 2026: "A, one blank per product"): the other blank, not archived, already linked to the
+ * product `item` (cleaned, about to be saved) is linked to, or null. A blank that was already linked to that product
+ * keeps saving as it is (two linked before the rule are flagged by blankClashes, not locked); ready-made pieces may share
+ * a product (their design tells them apart).
+ */
+function blankTaken(db, item, cur = null) {
+  if (!item || item.kind !== 'blank' || !item.productId || item.archived) return null;
+  if (liveBlank(db, cur) && cur.productId === item.productId) return null;
+  return (db.materials || []).find((m) => m.id !== (cur && cur.id) && liveBlank(db, m) && m.productId === item.productId) || null;
+}
+/** #230: products linked to two or more blanks not archived (made before the rule): [{ productId, ids }], in the list's order. */
+function blankClashes(db) {
+  const by = new Map();
+  for (const m of db.materials || []) if (liveBlank(db, m)) by.set(m.productId, [...(by.get(m.productId) || []), m.id]);
+  return [...by].filter(([, ids]) => ids.length > 1).map(([productId, ids]) => ({ productId, ids }));
+}
+/**
+ * #214: a blank linked to a product and its product's recipe (db.recipes, what paid orders reserve, issue and wait for:
+ * src/stock.js planForItem): null when not a blank linked to a product (or archived); else { state, from } where state
+ * is 'this' (the recipe takes it), 'other' (the recipe takes another blank: `from`, [{ id, name }]) or 'add' (no blank in
+ * the recipe: saved, it is added at 1 per piece). A recipe's line per printed side, or of a stock item no longer there,
+ * is not a blank.
+ */
+function recipeState(db, m) {
+  if (!liveBlank(db, m)) return null;
+  const blanks = ((db.recipes || {})[m.productId] || []).filter((r) => r && r.per !== 'side').map((r) => (db.materials || []).find((x) => x.id === r.materialId)).filter((x) => x && kindOf(db, x) === 'blank');
+  const from = blanks.filter((x) => x.id !== m.id).map((x) => ({ id: x.id, name: x.name }));
+  if (blanks.some((x) => x.id === m.id)) return { state: 'this', from };
+  return from.length ? { state: 'other', from } : { state: 'add', from: [] };
 }
 
 // ---------- Notes ----------
@@ -328,5 +367,6 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
 module.exports = {
   KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay,
   keepOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
+  blankTaken, blankClashes, recipeState,
   nextNo, addNote, openedIds, cleanOpening, applyOpening,
 };

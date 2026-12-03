@@ -68,12 +68,24 @@ window.AdminWarehouseOut = (() => {
   }
   /** What a card says: 'ok' («جاهز للصرف»), 'waiting' («مستني الخامة»), 'readyPiece', 'house' (the workshop brings it). */
   const stateOf = (e) => (!e ? null : e.house ? 'house' : e.ready ? 'readyPiece' : e.waiting && e.waiting.length ? 'waiting' : 'ok');
+  /** A card's lines: what it takes, else its ready piece's. */
+  const linesOfEntry = (e) => (!e ? [] : e.lines && e.lines.length ? e.lines : e.ready ? (e.ready.lines || []).map((l) => ({ ...l, materialId: l.materialId || e.ready.materialId })) : []);
   /** The line a card is about: its first blank (or ready piece), else its first line; for a ready piece, the piece's. */
   function mainLine(e, kindOf = () => '') {
     if (!e) return null;
-    const lines = e.lines && e.lines.length ? e.lines : e.ready ? (e.ready.lines || []).map((l) => ({ ...l, materialId: l.materialId || e.ready.materialId })) : [];
+    const lines = linesOfEntry(e);
     return lines.find((l) => ['blank', 'ready'].includes(kindOf(l.materialId))) || lines[0] || null;
   }
+  /**
+   * #215: every line of the stock item a card is about: a piece of several sizes × colours (a team's T-shirts) has one
+   * each, and its card speaks of all of them, not of its first.
+   */
+  function mainLines(e, kindOf = () => '') {
+    const ml = mainLine(e, kindOf);
+    return ml ? linesOfEntry(e).filter((l) => l.materialId === ml.materialId) : [];
+  }
+  /** #215: the pieces of those lines (null when a quantity isn't sent: whoever doesn't see quantities). */
+  const piecesOf = (lines) => ((lines || []).some((l) => l.qty == null) ? null : round3((lines || []).reduce((n, l) => n + Number(l.qty), 0)));
   /**
    * The issue note's rows: each piece chosen, line by line (an item that takes two things has two rows, its order named
    * once), oldest order first. Returns { rows: [{ itemId, orderNo, materialId, variantId, qty, first, waiting }], orders, pieces }.
@@ -148,7 +160,7 @@ window.AdminWarehouseOut = (() => {
   /** A note's orders (W-67: one issue note can carry several): ['POD-1', 'POD-2']. */
   const ordersOf = (n) => (n && Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n && n.orderNo ? [n.orderNo] : []);
 
-  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, houseOf, chunks, ordersOf, MAX_NOTE, noteRows, bulkAfter, bulkChoices, isLight, iconOf, BULK_KINDS };
+  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, mainLines, piecesOf, houseOf, chunks, ordersOf, MAX_NOTE, noteRows, bulkAfter, bulkChoices, isLight, iconOf, BULK_KINDS };
 
   // ==================== The page ====================
   const K = () => (window.AdminWarehouse && window.AdminWarehouse.kit ? window.AdminWarehouse.kit() : null);
@@ -167,34 +179,61 @@ window.AdminWarehouseOut = (() => {
   const counted = (k, n, word) => k.t(`wh.out.${word}.${countForm(n)}`, { n: k.num(n) });
 
   // ---------- A card's parts (also the production card's: lineHtml / actionsHtml) ----------
+  /**
+   * What a card is about: its main line `ml` and stock item `m`, the line's row `l`, and (#215) all that item's lines
+   * `ls` (`many`: more than one), their pieces `qty` and what our shelf has of them `shelf` (null when not sent).
+   */
   function about(e, k) {
     const ml = mainLine(e, kindOf(k));
     const m = ml ? k.itemOf(ml.materialId) : null;
     const l = m ? k.lineOf(m, ml.variantId || '') : null;
-    const qty = ml && ml.qty != null ? ml.qty : null;
-    return { ml, m, l, qty };
+    const ls = mainLines(e, kindOf(k));
+    const many = ls.length > 1;
+    const qty = many ? piecesOf(ls) : ml && ml.qty != null ? ml.qty : null;
+    const rows = many ? ls.map((x) => (m ? k.lineOf(m, x.variantId || '') : null)) : [l];
+    const shelf = rows.every((x) => x && x.shelf != null) ? round3(rows.reduce((n, x) => n + Number(x.shelf), 0)) : null;
+    return { ml, m, l, ls, many, qty, shelf };
   }
-  /** The title: «POD-1321 · تيشيرت كلاسيك · أسود · L × ٢». */
+  /**
+   * The title: «POD-1321 · تيشيرت كلاسيك · أسود · L × ٢»; #215: a piece of several sizes × colours, «POD-1003 · تيشيرت
+   * كلاسيك، ١٠ مقاسات وألوان × ٥٥» (its lines one tap away: linesList).
+   */
   function titleOf(e, k) {
-    const { l, qty } = about(e, k);
+    const { l, qty, ls, many } = about(e, k);
     const color = l ? k.tr(l.color) : '';
     const size = l ? k.tr(l.size) : '';
     // (A size that starts with a number keeps a space, never «·», next to it.)
-    const cs = color && size ? `${color}${/^[0-9٠-٩]/.test(size) ? ' ' : ' · '}${size}` : color || size;
+    const cs = many ? counted(k, ls.length, 'lines') : color && size ? `${color}${/^[0-9٠-٩]/.test(size) ? ' ' : ' · '}${size}` : color || size;
     return `${k.dots([k.esc(e.orderNo || ''), k.esc(k.tr(e.productName)), k.esc(cs)])}${qty != null && k.seesQty() ? ` × ${k.num(qty)}` : ''}`;
   }
   function subOf(e, k) {
-    const { l } = about(e, k);
+    const { l, many } = about(e, k);
     const bits = [];
-    if (l && l.code) bits.push(k.code(l.code));
+    if (l && l.code && !many) bits.push(k.code(l.code));
     bits.push(k.esc(k.t(e.status === 'printing' ? 'wh.out.st.printing' : e.status === 'queued' ? 'wh.out.st.queued' : 'wh.out.paid')));
     return k.dots(bits);
+  }
+  /**
+   * #215: the lines short of a piece of several sizes × colours: «أبيض S ناقص ٢، أسود M ناقص ٢» (its own stock item's
+   * lines by colour and size, any other by name; without quantities, the names alone).
+   */
+  function shortSaid(e, k) {
+    const { m } = about(e, k);
+    const said = (e.waiting || []).map((w) => {
+      const name = m && w.materialId === m.id ? k.linePart(k.lineOf(m, w.variantId || '')) || k.lineName(w.materialId, w.variantId) : k.lineName(w.materialId, w.variantId);
+      return w.short != null && k.seesQty() ? k.t('wh.out.shortBy', { line: name, n: k.num(w.short) }) : name;
+    });
+    const MAX = 6;
+    const more = said.length > MAX ? [k.t('wh.andMore', { n: k.num(said.length - MAX) })] : [];
+    return [...said.slice(0, MAX), ...more].join(sep(k));
   }
   /** The warehouse line under a piece: the shelf and its tag («جاهز للصرف» / «مستني الخامة» / …). */
   function lineInner(e, k) {
     const s = stateOf(e);
     if (!s) return '';
-    const { l, qty } = about(e, k);
+    const { l: l1, qty, many, shelf } = about(e, k);
+    // (#215: a piece of several sizes × colours: the shelf of all its lines.)
+    const l = l1 && many ? { ...l1, shelf } : l1;
     const qtyOk = k.seesQty() && l && l.shelf != null;
     if (s === 'house') return `${k.tag(k.t('wh.out.house'), 'blue')} <span>${k.esc(k.t('wh.out.nothing'))}</span>`;
     if (s === 'readyPiece') {
@@ -204,6 +243,8 @@ window.AdminWarehouseOut = (() => {
       const have = rm ? round3((rm.lines || []).filter((x) => want.has(x.id || '')).reduce((n, x) => n + (Number(x.shelf) || 0), 0)) : null;
       return `${k.tag(k.t('wh.out.readyOn'), 'green')}${k.seesQty() && have != null && rm && (rm.lines || []).some((x) => x.shelf != null) ? ` <span>${k.esc(k.t('wh.out.readySame', { pcs: counted(k, have, 'pcs') }))}</span>` : ''}`;
     }
+    // (#215: several sizes × colours: the lines short named, «مستني الخامة: أبيض S ناقص ٢، …».)
+    if (s === 'waiting' && many) return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(shortSaid(e, k))}</span>`;
     if (s === 'waiting') return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(qtyOk ? k.t('wh.out.waitShelf', { shelf: k.num(l.shelf) }) : k.t('wh.out.waitBuy'))}</span>`;
     return `${qtyOk ? `<span>📦 ${k.esc(qty != null ? k.t('wh.out.shelfFor', { shelf: k.num(l.shelf), n: k.num(qty) }) : k.t('wh.out.shelfOnly', { shelf: k.num(l.shelf) }))}</span> ` : '📦 '}${k.tag(k.t('wh.out.ready'), 'green')}`;
   }
@@ -218,15 +259,34 @@ window.AdminWarehouseOut = (() => {
     const { qty } = about(e, k);
     return k.btn(qty != null && k.seesQty() ? k.t('wh.out.issueN', { n: k.num(qty) }) : k.t('wh.out.issue'), `data-wh-out-issue="${id}"`, 'btn-dark');
   }
+  /**
+   * #215: a piece of several sizes × colours: its lines, one tap away, each with its code, pieces and how many are short.
+   * '' for a piece of one line.
+   */
+  function linesList(e, k) {
+    const { m, ls, many } = about(e, k);
+    if (!many) return '';
+    const short = new Map((e.waiting || []).filter((w) => m && w.materialId === m.id).map((w) => [w.variantId || '', w.short]));
+    const rows = ls.map((x) => {
+      const vid = x.variantId || '';
+      const l = m ? k.lineOf(m, vid) : null;
+      const s = short.has(vid) ? short.get(vid) : undefined;
+      const flag = !short.has(vid) ? '' : k.tag(s != null && k.seesQty() ? k.t('wh.out.shortN', { n: k.num(s) }) : k.t('wh.out.shortTag'), 'amber');
+      return `<li class="wh-o-li"><span class="wh-o-lp">${l && l.hex ? `<span class="sw" style="background:${k.esc(l.hex)}" aria-hidden="true"></span>` : ''}${k.esc((l && k.linePart(l)) || vid)}</span>${l && l.code ? k.code(l.code) : ''}${x.qty != null && k.seesQty() ? `<b class="wh-o-lq">× ${k.esc(k.num(x.qty))}</b>` : ''}${flag}</li>`;
+    });
+    return `<details class="wh-o-lines"><summary>${k.esc(k.t('wh.out.linesShow', { n: k.num(ls.length) }))}</summary><ul>${rows.join('')}</ul></details>`;
+  }
   function thumbOf(e, k) {
-    const { m, l } = about(e, k);
+    const { m, l: l1, ls, many } = about(e, k);
+    // (#215: lines of several colours: a plain light thumbnail, not the first line's colour.)
+    const l = many && new Set(ls.map((x) => String(x.variantId || '').split('|')[0])).size > 1 ? null : l1;
     const light = isLight(l && l.hex);
     const pid = (m && m.productId) || '';
     return `<span class="wthumb${light ? ' white' : ''}"${!light && l && l.hex ? ` style="background:${k.esc(l.hex)}"` : ''} aria-hidden="true">${iconOf(pid, m && m.kind)}</span>`;
   }
   function cardHtml(e, k, chosen) {
     const acts = buttons(e, k, { chosen });
-    return `<div class="pcard${chosen ? ' chosen' : ''}" data-wh-out-card="${k.esc(e.itemId)}">${thumbOf(e, k)}<div><b>${titleOf(e, k)}</b><small class="muted" style="display:block">${subOf(e, k)}</small><div class="wline">${lineInner(e, k)}</div></div><div class="wacts">${acts}</div></div>`;
+    return `<div class="pcard${chosen ? ' chosen' : ''}" data-wh-out-card="${k.esc(e.itemId)}">${thumbOf(e, k)}<div><b>${titleOf(e, k)}</b><small class="muted" style="display:block">${subOf(e, k)}</small><div class="wline">${lineInner(e, k)}</div>${linesList(e, k)}</div><div class="wacts">${acts}</div></div>`;
   }
 
   // ---------- Loading ----------
@@ -569,6 +629,7 @@ window.AdminWarehouseOut = (() => {
   /** The warehouse line under a piece (wrapped in .whm, so its styles apply on any screen); '' for none. */
   function lineHtml(entry, k = K()) {
     if (!entry || !k) return '';
+    // (#215: the line speaks of all the piece's sizes × colours; the production card lists them itself, with their codes.)
     return `<div class="whm wh-oline"><div class="wline">${lineInner(entry, k)}</div></div>`;
   }
   /** The card's buttons (data-wh-out-issue / data-wh-out-ready; `click(e)` does them); '' for none or no «wh.issue». */

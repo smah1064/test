@@ -50,7 +50,9 @@ window.AdminWarehouseBuy = (() => {
     return (groups || []).map((g) => ({ ...g, lines: (g.lines || []).filter((l) => chip === 'all' || chipOf(l.why) === chip) })).filter((g) => g.lines.length);
   }
   const keyOf = (l) => `${l.materialId}|${l.variantId || ''}`;
-  const helpers = { chipOf, counts, suggest, filterGroups, keyOf };
+  /** #223: which form a count of pieces takes, as the lines' (wh.lines.*): 1, 2, 3–10, else (a part of one too). */
+  const formOf = (n) => { const v = Number(n); return v === 1 ? 'one' : v === 2 ? 'two' : Number.isInteger(v) && v >= 3 && v <= 10 ? 'few' : 'many'; };
+  const helpers = { chipOf, counts, suggest, filterGroups, keyOf, formOf };
   if (typeof document === 'undefined' || !window.AdminWarehouse) return { helpers };
 
   // ==================== The page ====================
@@ -72,8 +74,8 @@ window.AdminWarehouseBuy = (() => {
     return { name: m ? `${m.name}${part ? ` ${part}` : ''}` : k.lineName(l.materialId, l.variantId), code: (line && line.code) || '', unit: (m && m.unit) || 'piece' };
   }
   const sep = (k) => (k.ar() ? '، ' : ' · ');
-  /** A quantity in its unit: «١٢ قطعة», «٣ رول», "12 pieces", "3 roll". */
-  const inUnit = (k, n, unit) => (!unit || unit === 'piece' ? k.t('wh.in.pieces', { n: k.num(n) }) : `${k.num(n)} ${k.ar() ? k.unit(unit) : k.unit(unit).toLowerCase()}`);
+  /** A quantity in its unit: «قطعة واحدة», «١٢ قطعة», «٣ رول», "1 piece", "12 pieces", "3 roll" (#223: the pieces' forms). */
+  const inUnit = (k, n, unit) => (!unit || unit === 'piece' ? k.t(`wh.in.pieces.${formOf(n)}`, { n: k.num(n) }) : `${k.num(n)} ${k.ar() ? k.unit(unit) : k.unit(unit).toLowerCase()}`);
   const supplierName = (k, g) => (g.partyId ? k.tr(g.partyName) || k.partyName(g.partyId) : k.t('wh.buy.noSupplier'));
   const qtyText = (k, st, l) => { const v = st.qty[keyOf(l)]; if (v != null) return v; const s = suggest(l); return s == null ? '' : k.num(s); };
   /** Why a line is on the list, and its numbers. */

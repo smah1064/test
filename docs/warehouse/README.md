@@ -148,8 +148,8 @@ bills, prices and the stock value. The protected Management accounts (`src/owner
 
 ### 3.7 QR labels and scanning
 Labels (A4 sticker sheet or a label printer): item, variant, code, QR. The receipt, issue, return and count screens
-open the phone camera (`BarcodeDetector` where the browser has it, else a small reader); a scan picks the item and
-variant. Search by name or code works everywhere.
+open the phone camera (`BarcodeDetector` where the browser has it, else a small reader: jsQR, kept in the site's own
+files, W-80); a scan picks the item and variant. Search by name or code works everywhere.
 
 ### 3.8 The books (the rules stay those of `docs/accounting/`)
 - Receipt before the bill: Dr 1300 / Cr a new liability «بضاعة وصلت ولم تصل فاتورتها» (goods received, bill not yet

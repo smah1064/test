@@ -21,6 +21,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 - **Test:** stage 1: `test/wh-items.test.js` «saving a stock item…» (kinds), «an old material reads as one line…» (a blank when a recipe uses it).
 
 ### W-2. Where
+- **Replaced by W-82** (3 Dec 2026: the warehouse can be more than one place).
 - **Date / who:** 2 Dec 2026, Management (#202, answer 2).
 - **Choice:** one warehouse of ours for now (`main`), plus our own blanks and materials handed to printers &
   workshops, shown per place and still ours (1300). A second place with transfers may come later.
@@ -108,7 +109,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 ### W-18. QR labels, scanned with a phone
 - **Date / who:** 2 Dec 2026, Management (#202, answer 18).
 - **Test:** stage 5: `test/wh-reports.test.js` «QR labels…», `test/wh-reports-routes.test.js` (how: W-54, W-55); the
-  label sheet and the camera with the screens.
+  label sheet and the camera with the screens. The camera on every phone, iPhones too: W-80.
 
 ### W-19. Finance's «الخامات والمخزون» moves into «المخزن»
 - **Date / who:** 2 Dec 2026, Management (#202, answer 19).
@@ -451,7 +452,8 @@ refinements and the rules the plan left to the build, each with its reason. None
   a line). A «الورشة بتوفّره» line holding nothing gets none.
 - **Why:** short, so it reads from a small sticker; read only by the warehouse's own screens, which open the camera
   (plan §3.7), so it needs no web address; the version prefix lets a later label change its form and still read the
-  old ones. Drawing the QR and the camera's reader are the screens' (after Management's reply on the pictures).
+  old ones. Drawing the QR and the camera's reader are the screens' (after Management's reply on the pictures; the
+  reader: W-80).
 - **Test:** `test/wh-reports.test.js` «QR labels…»; `test/wh-reports-routes.test.js`.
 
 ### W-55. A scan, a code or a name: one lookup
@@ -698,6 +700,217 @@ refinements and the rules the plan left to the build, each with its reason. None
   «تغليف» 6910), then found at the first count, is on both: a hand entry moves it (Dr 3300 / Cr 6910). From the first
   count on, stock items are bought with a supplier's bill.
 - **Test:** `test/wh-stock.test.js` «the first count (W-17)…» and «the first count finds more…».
+
+### W-80. The camera reads a label's QR on every phone (iPhones too)
+- **Date / who:** 3 Dec 2026. The main chat, reviewing the hand-over (#209), found on #202 that the camera button
+  showed only where the browser has its own QR reader (`BarcodeDetector`: Chrome on Android), so not on iPhones, and
+  asked for a small free reader kept in the site's own files, the browser's own reader still first. Management: "Yes"
+  (3 Dec 2026, in the «Warehouse» chat).
+- **Found while building it:** the site sends `Permissions-Policy: camera=()` with every page, the dashboard too
+  (`src/security.js`), so the browser refused the camera on every phone, Android included: «الكاميرا مفتحتش» each
+  time. The scan never worked with a camera; typing the name or the code did. A bug fix that restores what picture
+  wh-9 shows, so no new picture.
+- **Choice:**
+  - The dashboard alone is sent `camera=(self)`: the camera for our own address only, no other site and nothing
+    inside a frame from elsewhere. Every other page and file keeps `camera=()`, and the microphone, location, payment
+    and USB stay off everywhere. (First this chat's wiring in `src/security.js` and `src/app.js`; the main chat made
+    the same change on the live branch (`7cdf0bc`, `src/security.js` `permissionsFor`), and that one is kept.)
+  - «📷 افتح الكاميرا» shows wherever the browser can open a camera. Reading: the browser's own reader first where it
+    reads QR codes; else jsQR 1.4.0 (Apache-2.0, `public/vendor/jsQR-1.4.0.js`, unchanged from npm `jsqr@1.4.0`,
+    its licence beside it; not a package to install, nothing from another site). jsQR loads only the first time the
+    camera opens on such a browser (257 KB, kept by the browser after), never with the dashboard. Every 300 ms a frame
+    of at most 800 px a side is read (dark on a white label: no inverted try).
+  - Once a label is read, the camera is turned off and its line picked, as before. A camera refused, or a reader
+    that couldn't load, says «الكاميرا مفتحتش: اكتب الاسم أو الكود.» and the button comes back; typing always works.
+    Closing the sheet turns the camera off.
+- **Test:** `test/wh-scan-camera.test.js` (every label the screens draw, as the sheet's SVG too, read back by jsQR
+  to its exact text, small, grey and noisy; the file pinned; the dashboard's policy and every other page's);
+  `test/e2e/wh-scan-camera.e2e.js` (a real browser without a reader of its own and a stand-in camera showing a
+  printed label: read, picked, the camera off; the browser's own reader first, jsQR never loaded; a camera refused;
+  Arabic at 360 px, English on a computer).
+
+### W-81. The QA fix batch after the hand-over (#202, 3 Dec 2026)
+- **Date / who:** 3 Dec 2026. The main chat's batch on #202 (QA issues #211–#227, #230, #231, and points 1–2 of the
+  UI/UX review #229), approved by Management ("Yes", on #202); Management in the «Warehouse» chat: "Yes, start now"
+  and "Yes, include it" (#231). Each issue has a test that fails before its fix and passes after. Bug fixes that
+  restore what the pictures show; where a fix needed a choice, it is said here.
+- **#229 (1), the parts on a phone:** at 360 px the row of 9 parts shows 4, so the open part could be out of sight.
+  The open part now slides into view, and «‹» / «›» (44 px) show only on a side with more parts, one part a tap (as
+  Marketing's tabs, #183). (`public/js/admin-warehouse.js` `stripFit` / `stripArrows`, `admin-warehouse.css`.)
+  Approved by Management: "Yes 1 to 4" on the UI/UX review of 3 Dec.
+- **#229 (2), the lead on a phone:** a part's 3–4-line lead waits behind «ⓘ» next to the open part's name (as the
+  books', #186): a tap shows it, another hides it; the work starts higher. On a computer nothing changes.
+- **#224, «الموافقات»:** the warehouse's cards (gaps, waste, counts) come above the chips («الكل / مستنية…»), so the
+  chips filter the list under them, not the warehouse's cards (`public/js/admin-approvals.js`, wiring).
+- **#219, «سجّل الفاتورة» on a note waiting for its bill:** it opened only the suppliers' list. Now it opens
+  Finance's «فاتورة شراء جديدة» with the note's supplier chosen and one line per stock item and price (the pieces
+  with no bill yet, at the receipt's price). Saved, the bill is matched to the note (`receiptId`), so the note leaves
+  «وصلت ومستنية فاتورة». **Choice:** if Finance picks another supplier on the form, the bill is saved without the
+  note (the server refuses a note of another supplier anyway) and the note keeps waiting.
+  (`public/js/admin-finance.js` `billForNote`, wiring; `admin-warehouse-in.js`.)
+- **#211, the stock value's total on a phone:** «الإجمالي» is a card like the rows above it, each number under its
+  column's label; nothing sideways at 360 and 390 px.
+- **#212, kind tags on a phone:** an item's name and its kind tag stay together, the tag a small pill by the name
+  (stock value, count sheet, slow items, moves).
+- **#213, who on an item's moves:** incoming lines had no name. Each now takes it from its note (first count,
+  receipt, customer return), its count (a count's surplus) or, for a bill on the way, who entered the bill
+  (`src/wh-reports.js` `movesOf`). A line with no name anywhere stays without one.
+- **#217, codes on one line:** a product code under an item's name no longer breaks over two lines on a phone
+  («1001-01-» / «01») in «قائمة الشراء» and «مرتجع من عميل».
+- **#218, quantities of different units:** the stock value's boxes, kind chips and total added pieces, litres and
+  metres into one number. **Choice:** quantities are per unit, pieces first («٢٬١٦١ قطعة، ٢٧ متر، ٤ لتر»); the money
+  stays one number. The workshops' losses have a row per workshop and unit. `/reports/value` gives `total.*` and
+  `byKind.*` as `{ value, units: [{ unit, qty }] }`; `/reports/houses` rows carry `unit`. The receive form's total
+  and its «1» step too («١٢ قطعة، ٣٫٥ متر، سطرين»; the step gives the number only when every line is in pieces).
+- **#223, "1 pieces":** a count of pieces takes the forms the count of lines does: "1 piece", «قطعة واحدة»,
+  «قطعتين», «٣ قطع», «١١ قطعة» (the receive form, the customer return, the to-buy list sent on WhatsApp); the
+  workshops' hand-overs in the reports too.
+- **#230, one blank per product (Management's decision, 3 Dec 2026: "A, one blank per product"):** a blank linked
+  to a product that already has a blank (not archived) is refused (409 `whBlankLinked`, naming the first; the answer
+  carries its `itemId`), on create, edit and the supply-mode save, through the screen and the API, and on the older
+  materials screen bringing one back from the archive (`src/app.js` `saveMaterial`, wiring). An archived blank
+  doesn't block; ready-made pieces may share a product (W-55), and their labels and scan results now name their
+  design. The items form says it as soon as the product is chosen, with a button to the other item. **Choice:** two
+  blanks linked before the rule are not locked: each is marked «مربوط مرتين» with a button to the other, and the
+  home's to-do counts them («منتج واحد مربوط بأكتر من خامة سادة… سيب واحدة وأرشف التانية»).
+- **#214, a linked blank held nothing for its orders:** orders hold and take only what the product's recipe names
+  (the older screen's recipes), and linking a blank never wrote it there. **Choice (both of the issue's options):**
+  saving a blank linked to a product whose recipe has no blank adds it, 1 per piece (the activity line says so:
+  «، واتضاف لوصفة «مج»: ١ لكل قطعة»); a recipe that already takes another blank is never changed (never two blanks a
+  piece), and the item's page and the list say «طلبات «…» بتحجز من «…» (وصفة المنتج)، مش من الصنف ده» with
+  «افتح الوصفات». Blanks linked before the fix that the recipe doesn't take yet say so, with «عدّل»: saved again,
+  the recipe takes them. (`src/warehouse.js` `recipeState`.)
+- **#231, the pick box stopped at 20:** the search now takes every word typed: the name or code (in part), the line's
+  colour (Arabic or English), its size (exact: "xl" is not 2XL), a ready-made piece's design, or the start of a
+  product code («1001-05»). The cap of 20 stays; a list cut says «ظاهر ٢٠ من ٤٢: اكتب اللون أو المقاس أو الكود».
+  `GET /scan` gives `{ matches, total, more }`.
+- **#215, several sizes × colours on «صرف»:** the card showed the first line only. Its title says how many
+  («تيشيرت كلاسيك، ٥ مقاسات وألوان × ١٥»), the shelf and «اصرف N» count every line, «مستني الخامة» names the short
+  lines («أبيض S ناقص ٢، …»), and one tap lists each line with its code and pieces; the production card's warehouse
+  line too.
+- **#222, waste waiting for Management holds its pieces:** two reports of 19 from 27 mugs were both approved (shelf
+  −11). Now waste that waits holds its pieces: the line's «متاح» leaves them out; a new waste, an issue, a bulk issue
+  or a hand-over that would use them is refused (`whWasteHeld`, naming the line, what is free and held, and the WST
+  numbers); a count expects the shelf less the held pieces, and the line to count says «ماتعدّش الهالك المستني موافقة:
+  WST-…» (counting them would make a false surplus); Management's card says «على الرف ٣٥، منهم ٥ هالك مستني موافقة».
+  Approving checks the shelf still has them (`whWasteShort`; the shelf never goes below zero); a rejection frees them.
+  **Choices:** waste that will wait may not be more than the shelf holds (`whWasteNotOnShelf`; waste taken at once
+  behaves as before); approving checks the whole shelf, so two waiting reports never block each other.
+- **#226, a count can be cancelled:** «إلغاء الجرد» (with a confirm), while nothing of the count waits for Management
+  (`whCountWaits` otherwise). Lines still to count are freed; lines saved stay as they were; a cancelled month or
+  week count can be started again. `POST /api/admin/warehouse/counts/:id/cancel` (`wh.count`); the activity says who.
+- **#227, a photo on a decided waste:** refused once Management approved or rejected it (409 `whPhotoDecided`), as
+  on a workshop gap Management decided; waste taken at once still gets its photo.
+- **#225, why Management rejected a waste:** the waste list shows «سبب الإدارة: …» under «اترفض», and the activity
+  line has the reason.
+- **#216, pieces take whole numbers:** an item counted in pieces (or with no unit) takes whole numbers in every
+  warehouse quantity (receipts, issues, hand-overs and what comes back, the gap's split, counts, the first count,
+  waste, customer returns; `whWhole` names the item); metres, litres, rolls keep decimals. Every screen gives pieces
+  the number keypad.
+- **#220, refusals name the size × colour:** «الرف عندنا عليه ١٧ بس من «تيشيرت… · أبيض L»», and the workshop by name
+  («مطبعة النور معاها …»).
+- **#221, workshops on a phone:** a slip's number and its tags wrap together, the number never broken («WR-» /
+  «0001»); nothing sideways at 360 and 390 px.
+- **Found while checking the batch's screens:** the scan sheet's matches (stage 5) kept the browser's button look,
+  narrow and each a different width, the «›» on a line of its own on a phone: now full-width rows like every list.
+  Management's count card wrote «آخر حركة: -WST 0002» in Arabic: a note's number is now kept whole. The receive form's
+  total per unit and its number keypad (#218, #216 above) were found the same way.
+- **Tests:** `test/e2e/wh-fix-phone-tabs.e2e.js` (#229), `test/e2e/wh-decide.e2e.js` (#224),
+  `test/e2e/wh-fix-enterbill.e2e.js` (#219), `test/e2e/wh-fix-rep.e2e.js` (#211, #212, #218),
+  `test/wh-fix-213.test.js`, `test/e2e/wh-fix-buy.e2e.js` (#217, #223), `test/wh-fix-218.test.js`,
+  `test/e2e/wh-fix-in-units.e2e.js` (#218 and #216 on «الاستلام»), `test/wh-fix-223.test.js`, `test/wh-fix-230.test.js`,
+  `test/wh-fix-214.test.js`, `test/e2e/wh-fix-items.e2e.js` (#230, #214), `test/wh-fix-231.test.js`,
+  `test/e2e/wh-fix-core-wiring.e2e.js` (#231, #230), `test/wh-fix-215.test.js`, `test/e2e/wh-fix-out-lines.e2e.js`,
+  `test/wh-fix-222.test.js`, `test/wh-fix-226.test.js`, `test/wh-control-routes.test.js` (#222, #225, #226, #227,
+  #216), `test/e2e/wh-fix-count.e2e.js` (#222, #225, #226, #227, #216), `test/wh-fix-216.test.js`,
+  `test/wh-fix-220.test.js`, `test/e2e/wh-fix-ws.e2e.js` (#221).
+
+## Phase 2: several places of ours (Management, 3 Dec 2026)
+
+Management's words in the main chat, 3 Dec 2026 (#202): **"The warehouse can be more than 1 place."** The plan, his 7
+answers and the rules the main chat settled are in `places-plan.md`. Built only after the pictures (stage 0) are
+approved; the "Test" lines are filled in as each stage is built.
+
+### W-82. Several warehouses of ours (replaces W-2)
+- **Date / who:** 3 Dec 2026, Management (main chat, #202; `places-plan.md` §1, answer 1). **Replaces W-2.**
+- **Choice:** another warehouse of ours (a second store room at another address), more later. Management adds and
+  names them in the screen; today's `main` keeps its stock and only gets the name he gives it (nothing rewritten, W-26).
+- **Test:** stage 1.
+
+### W-83. Who works where
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 2).
+- **Choice:** each storekeeper works in the place(s) Management ticks for him and sees and moves stock only there.
+  Management and Finance see every place. The Operations cover (W-15) is per place too.
+- **Test:** stage 1.
+
+### W-84. Orders come from one production place
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 3).
+- **Choice:** one place is the production place (Management chooses it; `main` to start). Orders are reserved and
+  issued from it. When it is short and another place has the piece, the system suggests a transfer, never a block (W-21).
+- **Test:** stage 3.
+
+### W-85. Transfers between our places: sent, then counted on arrival
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 4).
+- **Choice:** two steps. Place A sends (a transfer slip `TR-…`; the pieces show «في الطريق» to B), place B counts them on
+  arrival. Any gap (missing, broken) goes to Management, as the workshops' returns do (W-10). Never in the books (W-27);
+  on the way it still counts in 1300.
+- **Test:** stage 2.
+
+### W-86. Minimums per place, refills, and «to buy» over all places
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 5).
+- **Choice:** both. Each place may have its own minimum per item (or size × colour); a place under it gets a refill
+  warning that suggests a transfer from a place with spare. «To buy» looks at all places together, so we never buy what
+  another warehouse holds.
+- **Test:** stage 4.
+
+### W-87. Receiving goes to the place that counts it in
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 6).
+- **Choice:** the storekeeper picks his place (default his own); the bill is unchanged.
+- **Test:** stage 3.
+
+### W-88. Each place is counted on its own
+- **Date / who:** 3 Dec 2026, Management (`places-plan.md` §1, answer 7).
+- **Choice:** today's rules per place (blind; month end + weekly spot checks), by its own storekeeper; differences to
+  Management's approval as now (W-16, W-17).
+- **Test:** stage 3.
+
+### W-89. The rest: the same rules as today, per place (settled by the main chat; Management may change any at the pictures)
+- **Date / who:** 3 Dec 2026, the main chat (`places-plan.md` §2), shown to Management with the stage 0 pictures.
+- **Choice:** waste, customer returns and bulk issue at the place where they happen; workshops' slips out from any place
+  and back to any (default the sender); ready-made pieces in any place; «مستني الخامة» names another place that has it;
+  QR shelf locations per place; reports filterable by place with every place's value and the total; the books unchanged
+  (a transfer's gap is our waste, 5400); approvals name their place; a new place starts empty; a place is archived only
+  when it holds nothing and nothing is on the way; one place looks exactly as today.
+- **Status:** approved by Management with the pictures, 3 Dec 2026 (W-90).
+
+### W-90. The places pictures (stage 0) and the Warehouse chat's proposals: approved
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after the 14 pictures (`docs/warehouse/pictures/pl-*`,
+  drawn by `docs/warehouse/mockup-places/`) and their description: **"Looks fine to me."**
+- **Approved with them** (the proposals listed for his yes; each is built as drawn):
+  1. «التحويلات» is a new part of «المخزن»; «الأماكن» (Management only) opens from a «⚙️ الأماكن» button next to the
+     place switcher.
+  2. Changing the production place: reservations already made stay where they are; new ones go to the new place.
+  3. A place can't be archived while it holds stock or something is on the way; the production place can't be archived
+     until another place takes over.
+  4. Places are ticked per person (`staff[].whPlaces`); the role's ticks stay per role. A storekeeper needs at least one
+     place; "every place" is only Management and Finance.
+  5. The Operations cover (W-15) has his own place ticks.
+  6. «قائمة الشراء» uses the company-wide minimum = the places' minimums added up unless typed by hand; pieces on the way
+     count at the place they are going to; its quantity starts at what is still short after transfers; one list for the
+     whole company.
+  7. Minimums are changed by Management or whoever has «يضيف ويعدّل الأصناف».
+  8. Sending a transfer: under the sender's minimum = a warning only; pieces reserved for a paid order = asked first, not
+     blocked.
+  9. Receiving a transfer: the receiver sees what was sent and counts good / damaged / missing (missing worked out);
+     a gap has one decision, our waste (5400), and stays «في الطريق» until decided.
+  10. Refill suggestions on top of «التحويلات», one transfer per route; the sending place's storekeeper or Management
+      taps; the receiving place sees it as information.
+  11. The transfer slip prints with a QR and no prices; a transfer's value only for Management and Finance.
+  12. Reports follow the place switcher; a place's count sheet lists every line (0 where it doesn't keep it); "all
+      places" prints one page per place.
+  - And the rules of W-89 (the same as today, per place).
+- **Next:** stage 1 starts once the QA fix batch ([MERGE] #234) is live, as `places-plan.md` asks, so the two never
+  collide.
 
 ## Questions asked along the way (each says when it was answered)
 

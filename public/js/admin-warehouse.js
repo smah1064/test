@@ -179,16 +179,67 @@ window.AdminWarehouse = (() => {
   const seesQty = () => has('wh.qty');
   const seesPrices = () => has('wh.prices');
 
+  // ---------- Reading a label's QR from the camera ----------
+  // The browser's own reader (BarcodeDetector: Chrome on Android) where it reads QR codes; everywhere else (Safari on
+  // iPhones, computers) jsQR 1.4.0, kept in the site's own files (public/vendor, Apache-2.0) and loaded only the first
+  // time the camera opens there (W-80; main chat's request on #202, Management's OK of 3 Dec 2026).
+  const JSQR = '/vendor/jsQR-1.4.0.js';
+  const VER = (() => { try { return new URL(document.currentScript.src).searchParams.get('v') || ''; } catch (e) { return ''; } })();
+  let jsQrLoading = null;
+  function loadJsQr() {
+    if (typeof window.jsQR === 'function') return Promise.resolve(window.jsQR);
+    if (!jsQrLoading) {
+      jsQrLoading = new Promise((ok, no) => {
+        const s = document.createElement('script');
+        s.src = VER ? `${JSQR}?v=${encodeURIComponent(VER)}` : JSQR;
+        s.onload = () => (typeof window.jsQR === 'function' ? ok(window.jsQR) : no(new Error('jsQR')));
+        s.onerror = () => no(new Error('jsQR'));
+        document.head.appendChild(s);
+      }).catch((e) => { jsQrLoading = null; throw e; });
+    }
+    return jsQrLoading;
+  }
+  /** The longest side of the frame jsQR reads (a label filling a third of it still has 6 px or more a module). */
+  const FRAME_MAX = 800;
+  /** Resolves with read(video) → the QR's text, or '' (none in this frame). */
+  async function qrReader() {
+    if ('BarcodeDetector' in window) {
+      try {
+        const kinds = typeof window.BarcodeDetector.getSupportedFormats === 'function' ? await window.BarcodeDetector.getSupportedFormats() : ['qr_code'];
+        if (kinds.includes('qr_code')) {
+          const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+          return async (video) => { const codes = await det.detect(video); return (codes && codes[0] && codes[0].rawValue) || ''; };
+        }
+      } catch (e) { /* jsQR, below */ }
+    }
+    const jsQR = await loadJsQr();
+    const canvas = document.createElement('canvas');
+    const g = canvas.getContext('2d', { willReadFrequently: true });
+    return async (video) => {
+      const w = video.videoWidth;
+      const h = video.videoHeight;
+      if (!w || !h) return '';
+      const k = Math.min(1, FRAME_MAX / Math.max(w, h));
+      canvas.width = Math.round(w * k);
+      canvas.height = Math.round(h * k);
+      g.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const img = g.getImageData(0, 0, canvas.width, canvas.height);
+      // (Dark on a white label: no need to try it inverted. Given every time: jsQR keeps the first call's choice.)
+      const r = jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+      return (r && r.data) || '';
+    };
+  }
+
   // ---------- The scan sheet (picture wh-9): the camera, or a name or code typed ----------
   /**
    * Opens the scan sheet; resolves with { materialId, variantId, name, line, code } picked, or null. The camera opens
-   * when the browser can read a QR (BarcodeDetector); else, or always, a name or a code typed finds the line.
+   * wherever the browser has one (its own QR reader, else jsQR: qrReader); a name or a code typed always finds the line.
    */
   function scan({ title = '' } = {}) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'wh-scan whm';
-      const cam = 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia;
+      const cam = Boolean(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
       dlg.innerHTML = `<form method="dialog" class="wh-scan-in">
         <div class="whead"><h2>${esc(title || t('wh.scan.title'))}</h2><button type="button" class="btn btn-sm" data-wh-scan-close aria-label="${esc(t('wh.close'))}">✕</button></div>
         ${cam ? `<div class="wh-cam" hidden><video playsinline muted></video><div class="wh-cam-frame" aria-hidden="true"></div></div><button type="button" class="btn btn-block" data-wh-scan-cam>📷 ${esc(t('wh.scan.camera'))}</button>` : ''}
@@ -208,7 +259,7 @@ window.AdminWarehouse = (() => {
       let found = [];
       const draw = () => {
         list.hidden = !found.length;
-        list.innerHTML = found.map((m, i) => `<button type="button" class="wrow wh-pick" data-wh-pick="${i}"><span class="ico" aria-hidden="true">${KIND_ICO[(itemOf(m.materialId) || {}).kind] || '📦'}</span><div><b>${esc(dots([m.name, m.line]))}</b><small>${code(m.code)}</small></div><span class="q">›</span></button>`).join('');
+        list.innerHTML = found.map((m, i) => `<button type="button" class="wrow wh-pick" data-wh-pick="${i}"><span class="ico" aria-hidden="true">${KIND_ICO[(itemOf(m.materialId) || {}).kind] || '📦'}</span><div><b>${esc(dots([m.name, m.design, m.line]))}</b><small>${code(m.code)}</small></div><span class="q">›</span></button>`).join('');
       };
       const look = async (q) => {
         const my = ++seq;
@@ -217,7 +268,8 @@ window.AdminWarehouse = (() => {
           const r = await H.api(`/api/admin/warehouse/scan?q=${encodeURIComponent(q)}&lang=${P().lang}`);
           if (my !== seq) return;
           found = (r && r.matches) || [];
-          msg.textContent = found.length ? '' : t('wh.scan.none');
+          // #231: more matched than shown: say so, and how to narrow it.
+          msg.textContent = found.length ? (r && r.more ? t('wh.scan.cut', { n: num(found.length), total: num(r.total) }) : '') : t('wh.scan.none');
           // (A label read by the camera names one line: picked at once.)
           if (found.length === 1 && found[0].how === 'qr') return done(found[0]);
           draw();
@@ -233,25 +285,36 @@ window.AdminWarehouse = (() => {
         if (e.target.closest('[data-wh-scan-cam]')) {
           const box = dlg.querySelector('.wh-cam');
           const video = box.querySelector('video');
+          const btn = e.target.closest('[data-wh-scan-cam]');
+          if (stream || btn.disabled) return;
+          btn.disabled = true;
+          // (The reader loads while the phone asks for the camera.)
+          const reading = qrReader();
+          reading.catch(() => {});
+          // (Again after a read that picked nothing, or a camera that didn't open.)
+          const again = () => { box.hidden = true; btn.hidden = false; btn.disabled = false; };
           try {
             stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+            if (!dlg.isConnected) return stop();
             video.srcObject = stream;
-            await video.play();
+            // (Shown before it plays: Safari may not play a video it doesn't show.)
             box.hidden = false;
-            e.target.closest('[data-wh-scan-cam]').hidden = true;
-            const det = new window.BarcodeDetector({ formats: ['qr_code'] });
+            btn.hidden = true;
+            await video.play();
+            const read = await reading;
+            if (!stream) return undefined; // (closed meanwhile)
+            msg.textContent = '';
             let busy = false;
             timer = setInterval(async () => {
               if (busy || !stream) return;
               busy = true;
               try {
-                const codes = await det.detect(video);
-                const raw = codes && codes[0] && codes[0].rawValue;
-                if (raw) { stop(); box.hidden = true; q.value = raw; await look(raw); }
+                const raw = await read(video);
+                if (raw && stream) { stop(); again(); q.value = raw; await look(raw); }
               } catch (err) { /* a frame not ready */ }
               busy = false;
             }, 300);
-          } catch (err) { msg.textContent = t('wh.scan.noCamera'); }
+          } catch (err) { stop(); again(); msg.textContent = t('wh.scan.noCamera'); }
         }
       });
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
@@ -334,10 +397,65 @@ window.AdminWarehouse = (() => {
   const state = (view) => (STATE[view] ||= {});
 
   // ---------- Drawing ----------
+  // #229 (1): on a phone the row of parts scrolls; the open part slides into view, with a soft edge and «‹» / «›» on a
+  // side that has more, as Marketing's inner tabs (#183, admin-marketing.js stripShow / stripArrows). The approved
+  // picture: docs/uiux/review-2026-12-03-0630 on claude/eloquent-franklin-47zp5q. (Left to right, each arrow points to
+  // its own side; tabindex -1: the parts themselves take the keyboard.)
+  const STRIP_EDGE = 48; // (room left for the arrow's soft edge, 44 px)
+  const stripArrow = (side) => `<button type="button" class="wh-arr" data-wh-arr="${side}" dir="ltr" tabindex="-1" aria-hidden="true" hidden>${side === 'left' ? '‹' : '›'}</button>`;
+  const stripParts = (strip) => [...strip.querySelectorAll('.part')];
+  function stripArrows(strip) {
+    const wrap = strip.parentElement;
+    const s = strip.getBoundingClientRect();
+    const rs = stripParts(strip).map((b) => b.getBoundingClientRect());
+    const more = { left: rs.some((r) => r.left < s.left - 1), right: rs.some((r) => r.right > s.right + 1) };
+    for (const side of ['left', 'right']) { const a = wrap.querySelector(`[data-wh-arr="${side}"]`); if (a) a.hidden = !more[side]; }
+  }
+  /** Moves the strip so that `btn` is wholly in view, clear of the soft edges. */
+  function stripShow(strip, btn, smooth) {
+    const s = strip.getBoundingClientRect();
+    const r = btn.getBoundingClientRect();
+    let d = 0;
+    if (r.left < s.left + STRIP_EDGE) d = r.left - s.left - STRIP_EDGE;
+    else if (r.right > s.right - STRIP_EDGE) d = r.right - s.right + STRIP_EDGE;
+    if (d && typeof strip.scrollBy === 'function') strip.scrollBy({ left: d, behavior: smooth ? 'smooth' : 'auto' });
+  }
+  /** Drawn again with every render: the strip starts where it was, then the open part slides into view if it isn't. */
+  function stripFit(root) {
+    const strip = root.querySelector('[data-wh-strip]');
+    if (!strip) return;
+    strip.scrollLeft = S.stripLeft || 0;
+    const on = strip.querySelector('.part.on');
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (on) stripShow(strip, on, !calm);
+    stripArrows(strip);
+    strip.addEventListener('scroll', () => { S.stripLeft = strip.scrollLeft; stripArrows(strip); }, { passive: true });
+  }
+  /** «‹» / «›»: one part more towards that side. */
+  function stripStep(arrow) {
+    const side = arrow.dataset.whArr;
+    const strip = arrow.parentElement.querySelector('[data-wh-strip]');
+    const s = strip.getBoundingClientRect();
+    const btns = stripParts(strip);
+    const cut = side === 'left'
+      ? btns.filter((b) => b.getBoundingClientRect().left < s.left + STRIP_EDGE - 1).sort((a, b) => b.getBoundingClientRect().left - a.getBoundingClientRect().left)[0]
+      : btns.filter((b) => b.getBoundingClientRect().right > s.right - STRIP_EDGE + 1).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0];
+    if (cut) stripShow(strip, cut, true);
+  }
   function partsRow() {
     const views = viewsFor(can, Object.keys(PARTS));
     const b = badges(S.home && S.home.todo);
-    return `<div class="parts" role="tablist" aria-label="${esc(t('wh.title'))}">${views.map((v) => `<button type="button" role="tab" class="part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-wh-view="${v.id}">${esc(t(`wh.tab.${v.id}`))}${b[v.id] ? ` <span class="n">${num(b[v.id])}</span>` : ''}</button>`).join('')}</div>`;
+    return `<div class="wh-strip-wrap"><div class="parts" data-wh-strip role="tablist" aria-label="${esc(t('wh.title'))}">${views.map((v) => `<button type="button" role="tab" class="part${S.view === v.id ? ' on' : ''}" aria-selected="${S.view === v.id}" data-wh-view="${v.id}">${esc(t(`wh.tab.${v.id}`))}${b[v.id] ? ` <span class="n">${num(b[v.id])}</span>` : ''}</button>`).join('')}</div>${stripArrow('left')}${stripArrow('right')}</div>`;
+  }
+  /**
+   * #229 (2): the part's lead. On a phone it waits behind «ⓘ» next to the open part's name (as the books', #186); on a
+   * computer it shows as before (the CSS decides: the name and «ⓘ» only show at 600 px or less).
+   */
+  function leadHtml() {
+    const view = S.view || 'home';
+    const lead = t(`wh.lead.${view}`);
+    if (!lead || lead.startsWith('wh.lead.')) return '';
+    return `<div class="wh-leadbox${S.leadOpen ? ' open' : ''}"><p class="wh-tabname"><b>${esc(t(`wh.tab.${view}`))}</b><button type="button" class="wh-info" data-wh-info aria-controls="wh-lead" aria-expanded="${Boolean(S.leadOpen)}" aria-label="${esc(t('wh.info'))}">ⓘ</button></p><p class="lead" id="wh-lead">${esc(lead)}</p></div>`;
   }
   function render() {
     const root = $('wh-root');
@@ -347,8 +465,8 @@ window.AdminWarehouse = (() => {
     if (!S.home) body = `<p class="muted">${esc(t('wh.loading'))}</p>`;
     else if (S.view === 'home') body = homeHtml();
     else if (PARTS[S.view]) body = S.partView === S.view || !PARTS[S.view].load ? PARTS[S.view].html(kit, S.part) : `<p class="muted">${esc(t('wh.loading'))}</p>`;
-    const lead = t(`wh.lead.${S.view || 'home'}`);
-    root.innerHTML = `<div class="whm">${lead && !lead.startsWith('wh.lead.') ? `<p class="lead">${esc(lead)}</p>` : ''}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
+    root.innerHTML = `<div class="whm">${leadHtml()}${partsRow()}<div class="wh-body" data-wh-part="${esc(S.view || 'home')}">${body}</div></div>`;
+    stripFit(root);
     if (S.home && PARTS[S.view] && PARTS[S.view].after && S.partView === S.view) PARTS[S.view].after(root, kit, S.part);
   }
 
@@ -384,6 +502,8 @@ window.AdminWarehouse = (() => {
     if (d.countsOpen) todo.push(row(ico('🧮'), esc(t('wh.todo.countsOpen', { n: num(d.countsOpen) })), '', go('count', t('wh.todo.open'), '')));
     const waits = (d.countsWaiting || 0) + (d.wasteWaiting || 0) + (d.gapsWaiting || 0);
     if (waits) todo.push(row(ico('✋', 'amber'), esc(t('wh.todo.waitsMgmt', { n: num(waits) })), esc(t('wh.todo.waitsMgmtSub')), owner() ? `<div class="wacts"><button type="button" class="btn btn-sm" data-wh-approvals>${esc(t('wh.todo.approvalsGo'))}</button></div>` : ''));
+    // #230: products linked to two blanks or more (made before the rule): keep one, archive the other.
+    if (d.blankClash) todo.push(row(ico('🔗', 'red'), esc(t(`wh.todo.blankClash.${formOf(d.blankClash)}`, { n: num(d.blankClash) })), esc(t('wh.todo.blankClashSub')), has('wh.items') ? go('items', t('wh.todo.blankClashGo'), '') : ''));
     if (d.waitingBill && seesPrices()) todo.push(row(ico('🧾', 'amber'), esc(t('wh.todo.waitingBill', { n: num(d.waitingBill) })), esc(t('wh.todo.waitingBillSub')), go('in', t('wh.todo.open'), '')));
     const lowHtml = lowList.slice(0, 6).map(({ m, l }) => row(l.hex ? `<span class="sw" style="background:${esc(l.hex)};width:18px;height:18px" aria-hidden="true"></span>` : ico(KIND_ICO[m.kind] || '📦'), esc(lineName(m.id, l.id)),
       esc(t('wh.home.lowLine', { shelf: num(l.shelf), res: num(l.reserved), at: num(l.lowAt) })), `<div class="q"><b style="color:${l.available < 0 ? '#b42318' : '#8a5a00'}">${num(l.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`)).join('');
@@ -464,6 +584,15 @@ window.AdminWarehouse = (() => {
       if (!root) return;
       const v = e.target.closest('[data-wh-view]');
       if (v) return void open(v.dataset.whView);
+      const arr = e.target.closest('[data-wh-arr]');
+      if (arr) return void stripStep(arr);
+      const info = e.target.closest('[data-wh-info]');
+      if (info) {
+        S.leadOpen = !S.leadOpen;
+        info.setAttribute('aria-expanded', String(S.leadOpen));
+        info.closest('.wh-leadbox').classList.toggle('open', S.leadOpen);
+        return;
+      }
       if (e.target.closest('[data-wh-approvals]')) return void kit.go('approvals');
       // (The older «الخامات والمخزون» screen stays for the products' recipes, W-19: its menu item is hidden beside «المخزن».)
       if (e.target.closest('[data-wh-old]')) return void kit.go('materials');
@@ -471,6 +600,8 @@ window.AdminWarehouse = (() => {
       const it = e.target.closest('[data-wh-item]');
       if (it && PARTS.items) return void open('items', { itemId: it.dataset.whItem });
     });
+    // (#229: the arrows follow the screen's width.)
+    window.addEventListener('resize', () => { const strip = document.querySelector('#wh-root [data-wh-strip]'); if (strip) stripArrows(strip); }, { passive: true });
     for (const type of ['input', 'change', 'keydown', 'submit']) {
       tab.addEventListener(type, (e) => {
         if (!e.target.closest('#wh-root')) return;
@@ -480,7 +611,7 @@ window.AdminWarehouse = (() => {
     }
   }
   function reset() {
-    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false });
+    Object.assign(S, { view: null, home: null, homeAt: 0, part: null, partView: null, drawn: '', busy: false, stripLeft: 0, leadOpen: false });
     for (const k of Object.keys(STATE)) delete STATE[k];
     for (const p of Object.values(PARTS)) if (p.reset) p.reset();
     if ($('wh-root')) $('wh-root').innerHTML = '';
@@ -488,7 +619,7 @@ window.AdminWarehouse = (() => {
   return {
     init,
     show,
-    onLang() { S.drawn = ''; if ($('tab-warehouse') && !$('tab-warehouse').hidden) render(); },
+    onLang() { S.drawn = ''; S.stripLeft = 0; if ($('tab-warehouse') && !$('tab-warehouse').hidden) render(); },
     reset,
     open,
     /** A part in its own file (js/admin-warehouse-*.js) registers here: { load, html, after, click, input, change, busy, reset }. */

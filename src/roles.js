@@ -367,6 +367,7 @@ const ROUTES = {
   'GET /api/admin/warehouse/counts/:id': { perm: 'wh' },
   'POST /api/admin/warehouse/counts': { perm: 'wh.count', limit: '64kb', label: L('Started a stock count', 'بدأ جرد') },
   'POST /api/admin/warehouse/counts/:id/lines': { perm: 'wh.count', limit: '256kb', label: L('Counted stock lines', 'جرد سطور') },
+  'POST /api/admin/warehouse/counts/:id/cancel': { perm: 'wh.count', limit: '1kb', label: L('Cancelled a stock count', 'لغى جرد') }, // wh: #226
   'POST /api/admin/warehouse/counts/:id/decide': { perm: 'approvals', limit: '64kb', label: L('Decided a count\'s differences', 'قرر فروق جرد') },
   'GET /api/admin/warehouse/waste': { perm: 'wh' },
   'POST /api/admin/warehouse/waste': { perm: 'wh.waste', limit: '16kb', label: L('Waste (warehouse)', 'هالك (المخزن)') },

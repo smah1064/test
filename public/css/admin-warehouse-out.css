@@ -33,3 +33,10 @@
  .whm .wh-o-note table.wt.stack tfoot td:empty{display:none}
  .whm .wh-o-note table.wt.stack tfoot td.n{justify-content:flex-end}
 }
+/* #215: a piece of several sizes × colours: its lines, one tap away (on «صرف» and the production card) */
+.whm .wh-o-lines{margin-top:6px}
+.whm .wh-o-lines summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;font-size:13.5px;color:var(--ink2);text-decoration:underline dotted;text-underline-offset:3px}
+.whm .wh-o-lines ul{list-style:none;margin:0;padding:0}
+.whm .wh-o-li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13.5px;padding:6px 0;border-top:1px solid var(--line)}
+.whm .wh-o-li .wh-o-lp{display:inline-flex;align-items:center;font-weight:700;min-width:6.5em}
+.whm .wh-o-li .wh-o-lq{font-variant-numeric:tabular-nums}

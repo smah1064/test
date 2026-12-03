@@ -67,3 +67,7 @@
  .whm table.vg td.hs b{font-size:10.5px}
  .whm table.vg td.wh-st b{font-size:10.5px}
 }
+/* #230 / #214: the buttons under a warning (open the other item, the recipes): long names wrap, 44 px to tap */
+.whm .wh-it-go{display:flex;flex-wrap:wrap;gap:8px;width:100%;margin-top:6px}
+.whm .wh-it-go .btn{white-space:normal;text-align:start;max-width:100%;min-height:44px;height:auto;padding-top:6px;padding-bottom:6px;line-height:1.35}
+.whm .wh-f-taken .rule{margin:4px 0 14px}

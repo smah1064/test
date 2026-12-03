@@ -1442,6 +1442,8 @@ window.AdminFinance = (() => {
       if (r.error) return billError(r);
       // (QA #76: a price or «مدفوع دلوقتي» typed like "1,5" is asked about first; what was answered stays with the bill.)
       d.sure = d.sure || [];
+      // wh: a bill started from a warehouse receipt note (#219) is matched to it, while its supplier is still the note's.
+      if (d.receiptId && d.partyId === d.receiptParty) r.body.receiptId = d.receiptId;
       // (#102: filled from a photo: the read's id goes with the bill, so the photo stays with it.)
       if (d.read && d.read.readId) r.body.readId = d.read.readId;
       // (#103: …and each line says which line of the read it was, and the unit factor answered: the server learns from it.)
@@ -3062,6 +3064,31 @@ window.AdminFinance = (() => {
     const q = root() && root().querySelector('[data-fin-bill] [data-l="qty"][data-i="0"]');
     if (q) q.focus();
   }
+  // wh: «سجّل الفاتورة» on a warehouse receipt note waiting for its bill («المخزن» → «استلام», #219): the bill form with
+  // the note's supplier, its stock items (the pieces with no bill yet, at the receipt price; one line per item and
+  // price) and the note itself, so the bill is matched to it when saved (POST /api/admin/bills takes receiptId).
+  async function billForNote(n) {
+    if (!n || !n.id || !n.partyId || !can('payables')) return;
+    if (S.view === 'bill' && billTyped(S.bill) && (await modal({ title: t('fin.b.leave'), note: t('fin.b.leaveNote'), ok: t('fin.b.leaveOk'), danger: true, submit: async () => 'leave' })) !== 'leave') return;
+    await loadList();
+    S.view = 'list';
+    startBill(n.partyId);
+    const lines = [];
+    for (const l of n.lines || []) {
+      const m = billMaterial(l.materialId);
+      const qty = Number(l.qty);
+      if (!m || !(qty > 0)) continue;
+      const price = l.price != null && Number.isFinite(Number(l.price)) ? String(l.price) : '';
+      const same = lines.find((x) => x.materialId === m.id && x.price === price);
+      if (same) { same.qty = String(Math.round((Number(same.qty) + qty) * 1000) / 1000); continue; }
+      lines.push({ ...newLine(), materialId: m.id, text: m.name, qty: String(qty), unit: unitWord(m.unit), unitAuto: true, price, ...(price ? { priceAuto: true } : {}) });
+    }
+    if (lines.length) S.bill.lines = lines;
+    Object.assign(S.bill, { receiptId: n.id, receiptParty: n.partyId });
+    if (o.go) await o.go({ tab: 'parties' });
+    const no = root() && root().querySelector('[data-fin-bill] [data-b="no"]');
+    if (no) no.focus();
+  }
   async function onMatClick(e) {
     const chip = e.target.closest('[data-fin-mchip]');
     if (chip) {
@@ -3352,6 +3379,7 @@ window.AdminFinance = (() => {
       const dash = $('dash');
       if (dash) dash.classList.remove('fin-inner');
     },
+    billForNote, // wh: «سجّل الفاتورة» from «المخزن» (#219)
     helpers,
   };
 })();

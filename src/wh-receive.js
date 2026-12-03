@@ -23,6 +23,7 @@
 const ledger = require('./ledger');
 const stock = require('./stock');
 const wh = require('./warehouse');
+const whHouse = require('./wh-house');
 
 const MAIN = stock.MAIN;
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
@@ -76,9 +77,9 @@ function cleanReceipt(db, body, { parties = [], productOf }) {
     const vid = typeof l.variantId === 'string' ? l.variantId : '';
     const ids = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).filter((x) => !x.gone).map((x) => x.id);
     if (!ids.includes(vid) || lines.some((x) => x.materialId === m.id && x.variantId === vid)) return { error: 'whVariant' };
-    const qty = stock.qtyOf(l.qty);
-    if (qty === undefined) return { error: 'badQty' };
-    lines.push({ materialId: m.id, variantId: vid, qty });
+    const q = whHouse.qtyFor(m, l.qty); // (#216: whole pieces for an item counted in pieces)
+    if (q.error) return q;
+    lines.push({ materialId: m.id, variantId: vid, qty: q.qty });
   }
   return { party, bill, lines, note: text(b.note, 300) };
 }

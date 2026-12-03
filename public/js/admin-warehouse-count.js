@@ -137,6 +137,8 @@
   const nameOf = (kit, l) => kit.lineName(l.materialId, l.variantId) || kit.tr(l.name) || '';
   const iconOf = (kit, materialId) => { const m = kit.itemOf(materialId); return kit.ico(kit.KIND_ICO[m && m.kind] || '📦'); };
   const root = () => document.getElementById('wh-root');
+  /** #216: the keypad: whole numbers for an item counted in pieces (the server refuses fractions), a decimal point for metres, litres… */
+  const keypad = (unit) => (!unit || unit === 'piece' ? 'numeric' : 'decimal');
   const needsOk = (kit, flag) => ((kit.me() && kit.me().perms) || []).includes(flag);
 
   async function load(kit) {
@@ -176,12 +178,14 @@
     const status = isOpenLine(l) ? (l.status === 'recount' ? kit.tag(t('wh.cnt.st.recount'), 'amber') : '') : kit.tag(t(`wh.cnt.st.${l.status}`), { ok: 'green', waiting: 'amber', applied: 'blue', rejected: '' }[l.status] || '');
     // (Where it sits, «رف A3», when the item says (W-68), then its code and how it is counted.)
     const sub = [m && m.location ? esc(t('wh.cnt.loc', { loc: m.location })) : '', l.code ? kit.code(l.code) : '', esc(t('wh.cnt.byUnit', { unit: unitWord(kit, l.unit || (m && m.unit)) }))].filter(Boolean).join(esc(sepOf(kit)));
+    // (#222: pieces set aside for waste waiting for approval leave the shelf once it is approved: not counted with it.)
+    const waste = isOpenLine(l) && Array.isArray(l.wasteNos) && l.wasteNos.length ? `<small class="wcnt-waste">${esc(t('wh.cnt.wasteOut'))} ${l.wasteNos.map((no) => kit.noteNo(no)).join(' ')}</small>` : '';
     let side;
     if (isOpenLine(l) && canCount && n.status === 'open') {
-      side = `<input class="win big wcnt-in" type="text" inputmode="decimal" autocomplete="off" enterkeyhint="next" data-wcnt-in="${esc(k)}" value="${esc(typed[k] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}" aria-label="${esc(name)}">`;
-    } else side = `<span class="win big dim">${l.counted != null ? kit.num(l.counted) : isOpenLine(l) ? '' : '✓'}</span>`;
+      side = `<input class="win big wcnt-in" type="text" inputmode="${keypad(l.unit || (m && m.unit))}" autocomplete="off" enterkeyhint="next" data-wcnt-in="${esc(k)}" value="${esc(typed[k] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}" aria-label="${esc(name)}">`;
+    } else side = `<span class="win big dim">${l.counted != null ? kit.num(l.counted) : isOpenLine(l) || l.status === 'cancelled' ? '' : '✓'}</span>`;
     const hay = `${name} ${kit.tr(l.name)} ${l.code || ''}`.toLowerCase();
-    return `<div class="wrow wcnt-row${isOpenLine(l) ? '' : ' saved'}" data-wcnt-row="${esc(k)}" data-wcnt-hay="${esc(hay)}">${iconOf(kit, l.materialId)}<div><b>${esc(name)}</b><small>${sub}${status ? ` ${status}` : ''}</small></div><div class="wcnt-q">${side}</div></div>`;
+    return `<div class="wrow wcnt-row${isOpenLine(l) ? '' : ' saved'}" data-wcnt-row="${esc(k)}" data-wcnt-hay="${esc(hay)}">${iconOf(kit, l.materialId)}<div><b>${esc(name)}</b><small>${sub}${status ? ` ${status}` : ''}</small>${waste}</div><div class="wcnt-q">${side}</div></div>`;
   }
   function countHtml(kit, d, n) {
     const st = ST(kit);
@@ -190,13 +194,17 @@
     const open = n.status === 'open' && (n.lines || []).some(isOpenLine);
     const p = progress(n, typed);
     const blindRule = kit.rule('🙈', `<b>${esc(t('wh.cnt.blindB'))}</b> ${esc(t(kit.can('approvals') ? 'wh.cnt.blindMg' : 'wh.cnt.blindYou'))}`);
-    const closed = kit.rule('✓', esc(t((n.lines || []).some((l) => l.status === 'waiting') ? 'wh.cnt.waitingAll' : 'wh.cnt.closed')), 'ok');
+    const closed = n.status === 'cancelled'
+      ? kit.rule('✕', esc(t('wh.cnt.cancelledRule', { who: kit.who(n.cancelled && n.cancelled.by), when: kit.when(n.cancelled && n.cancelled.at) })))
+      : kit.rule('✓', esc(t((n.lines || []).some((l) => l.status === 'waiting') ? 'wh.cnt.waitingAll' : 'wh.cnt.closed')), 'ok');
+    // (#226: a count in progress is cancelled while nothing of it waits for Management: his to decide, as before.)
+    const cancel = n.status === 'open' && canCount && !(n.lines || []).some((l) => l.status === 'waiting') ? `<button type="button" class="btn no-btn" data-wcnt-cancel>${esc(t('wh.cnt.cancel'))}</button>` : '';
     return `<div class="wcard wcnt" data-wcnt="${esc(n.id)}">
       <div class="whead"><h2>${esc(t(`wh.countKind.${n.kind || 'free'}`))} ${kit.noteNo(n.no)}<small>${esc(t('wh.cnt.startedBy', { who: kit.who(n.by), when: kit.when(n.at) }))}</small></h2>${open && canCount ? `<button type="button" class="btn btn-sm" data-wcnt-scan>📷 ${esc(t('wh.scan.btn'))}</button>` : ''}</div>
       ${open ? blindRule : closed}
       ${(n.lines || []).length > 12 ? `<div class="wtool"><input type="search" class="wcnt-find" data-wcnt-filter dir="auto" autocomplete="off" placeholder="${esc(t('wh.cnt.find'))}" aria-label="${esc(t('wh.cnt.find'))}" value="${esc(st.filter || '')}"></div>` : ''}
       <div class="wrows">${(n.lines || []).map((l) => lineRow(kit, n, l, typed, canCount)).join('')}</div>
-      ${open && canCount ? `<div class="wacts wcnt-foot"><span class="muted small" data-wcnt-prog>${esc(t('wh.cnt.ofN', { n: kit.num(p.done), total: kit.num(p.total) }))}</span><button type="button" class="btn btn-primary" data-wcnt-save>${esc(t('wh.cnt.save'))}</button></div>` : ''}
+      ${open && canCount ? `<div class="wacts wcnt-foot"><span class="muted small" data-wcnt-prog>${esc(t('wh.cnt.ofN', { n: kit.num(p.done), total: kit.num(p.total) }))}</span><span class="wacts">${cancel}<button type="button" class="btn btn-primary" data-wcnt-save>${esc(t('wh.cnt.save'))}</button></span></div>` : ''}
     </div>`;
   }
   /** «بعد ما يتسجل»: before anything is saved, what happens then; after, what matched and each difference. */
@@ -281,7 +289,7 @@
     const rows = list.map((n) => {
       const o = outcome(n);
       const p = progress(n);
-      const st = n.status === 'open' ? kit.tag(t('wh.cnt.stc.open'), 'blue') : n.status === 'waiting' ? kit.tag(t('wh.cnt.st.waiting'), 'amber') : kit.tag(t('wh.cnt.stc.done'), 'green');
+      const st = n.status === 'open' ? kit.tag(t('wh.cnt.stc.open'), 'blue') : n.status === 'waiting' ? kit.tag(t('wh.cnt.st.waiting'), 'amber') : n.status === 'cancelled' ? kit.tag(t('wh.cnt.stc.cancelled'), '') : kit.tag(t('wh.cnt.stc.done'), 'green');
       const res = n.status === 'open' ? t('wh.cnt.ofN', { n: kit.num(p.done), total: kit.num(p.total) }) : t('wh.cnt.res', { ok: kit.num(o.ok), off: kit.num(o.off.length) });
       return { cls: cur && cur.id === n.id ? 'flag' : '', attrs: `data-wcnt-open="${esc(n.id)}" tabindex="0" role="button"`, cells: [`${kit.noteNo(n.no)} ${st}`, esc(t(`wh.countKind.${n.kind || 'free'}`)), kit.num((n.lines || []).length), esc(kit.who(n.by)), esc(kit.when(n.at)), esc(res)] };
     });
@@ -312,7 +320,7 @@
       const cells = ls.map((l) => {
         const label = kit.linePart(l) || cur.name;
         return `<label class="wcnt-cell" for="wcnt-op-${esc(cur.id)}-${esc(l.id || 'one')}"><span><b>${l.hex ? `<span class="sw" style="background:${esc(l.hex)}" aria-hidden="true"></span>` : ''}${esc(label)}</b>${l.code ? `<small>${kit.code(l.code)}</small>` : ''}</span>
-          <input class="win big wcnt-in" type="text" inputmode="decimal" autocomplete="off" id="wcnt-op-${esc(cur.id)}-${esc(l.id || 'one')}" data-wcnt-opin="${esc(l.id || '')}" value="${esc(typed[l.id || ''] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}"></label>`;
+          <input class="win big wcnt-in" type="text" inputmode="${keypad(cur.unit)}" autocomplete="off" id="wcnt-op-${esc(cur.id)}-${esc(l.id || 'one')}" data-wcnt-opin="${esc(l.id || '')}" value="${esc(typed[l.id || ''] ?? '')}" placeholder="${esc(t('wh.cnt.typeCount'))}"></label>`;
       }).join('');
       const left = ls.filter((l) => String(typed[l.id || ''] ?? '').trim() === '').length;
       form = `<div class="wcnt-op" data-wcnt-opform="${esc(cur.id)}">
@@ -338,7 +346,7 @@
     const sep = sepOf(kit);
     let form = '';
     if (f && can) {
-      const lines = f.lines.map((l, i) => `<div class="wrow wcnt-row">${iconOf(kit, l.materialId)}<div><b>${esc(l.name)}</b>${l.code ? `<small>${kit.code(l.code)}</small>` : ''}</div><div class="wcnt-q wcnt-wq"><input class="win wcnt-in" type="text" inputmode="decimal" autocomplete="off" data-wcnt-wqty="${i}" value="${esc(l.qty ?? '')}" placeholder="${esc(t('wh.cnt.w.howMany'))}" aria-label="${esc(`${t('wh.cnt.w.howMany')}: ${l.name}`)}"><button type="button" class="btn btn-sm" data-wcnt-w-rm="${i}" aria-label="${esc(`${t('wh.cnt.w.remove')}: ${l.name}`)}">✕</button></div></div>`).join('');
+      const lines = f.lines.map((l, i) => `<div class="wrow wcnt-row">${iconOf(kit, l.materialId)}<div><b>${esc(l.name)}</b>${l.code ? `<small>${kit.code(l.code)}</small>` : ''}</div><div class="wcnt-q wcnt-wq"><input class="win wcnt-in" type="text" inputmode="${keypad((kit.itemOf(l.materialId) || {}).unit)}" autocomplete="off" data-wcnt-wqty="${i}" value="${esc(l.qty ?? '')}" placeholder="${esc(t('wh.cnt.w.howMany'))}" aria-label="${esc(`${t('wh.cnt.w.howMany')}: ${l.name}`)}"><button type="button" class="btn btn-sm" data-wcnt-w-rm="${i}" aria-label="${esc(`${t('wh.cnt.w.remove')}: ${l.name}`)}">✕</button></div></div>`).join('');
       const photos = f.files.map((x, i) => `<span class="phot wcnt-ph"><img alt="" src="${esc(x.url)}"><button type="button" class="wcnt-ph-rm" data-wcnt-w-ph-rm="${i}" aria-label="${esc(t('wh.cnt.w.remove'))}">✕</button></span>`).join('');
       form = `<div class="wcnt-wform">
         ${kit.rule(needsOk(kit, 'wh.wasteNeedsOk') ? '✋' : 'ℹ️', esc(t(needsOk(kit, 'wh.wasteNeedsOk') ? 'wh.cnt.w.waits' : 'wh.cnt.w.now')), needsOk(kit, 'wh.wasteNeedsOk') ? 'warn' : '')}
@@ -354,9 +362,12 @@
     const recent = notes.map((n) => {
       const lines = (n.lines || []).map((l) => `${nameOf(kit, l)}${l.qty != null ? ` ×${kit.num(l.qty)}` : ''}`).join(kit.ar() ? '، ' : ', ');
       const tagged = n.status === 'waiting' ? kit.tag(t('wh.cnt.st.waiting'), 'amber') : n.status === 'rejected' ? kit.tag(t('wh.cnt.w.st.rejected'), 'red') : kit.tag(t('wh.cnt.w.st.done'), 'green');
-      const addPh = can && n.status !== 'rejected' && (n.photos || []).length < 6 ? `<label class="btn btn-sm wcnt-addph">📷 + ${esc(t('wh.cnt.w.photo'))}<input type="file" accept="image/*" hidden data-wcnt-wphoto="${esc(n.id)}" data-wcnt-wno="${esc(n.no)}"></label>` : '';
+      // (#227: no photo once Management decided, approved or rejected: the server refuses it too.)
+      const addPh = can && !n.decided && n.status !== 'rejected' && (n.photos || []).length < 6 ? `<label class="btn btn-sm wcnt-addph">📷 + ${esc(t('wh.cnt.w.photo'))}<input type="file" accept="image/*" hidden data-wcnt-wphoto="${esc(n.id)}" data-wcnt-wno="${esc(n.no)}"></label>` : '';
       const pics = (n.photos || []).map((p) => `<span class="phot sm"><img alt="" data-whd-photo="${esc(n.id)}|${esc(p.n)}"></span>`).join('');
-      return `<div class="wrow wcnt-wnote">${kit.ico('🗑️', 'red')}<div><b>${kit.noteNo(n.no)} ${esc(n.reason || '')}</b> ${tagged}<small>${esc(lines)}${esc(sep)}${esc(kit.who(n.by))} ${esc(kit.when(n.at))}</small>${pics ? `<span class="wcnt-pics">${pics}</span>` : ''}</div>${addPh ? `<div class="wacts">${addPh}</div>` : ''}</div>`;
+      // (#225: rejected: Management's reason, where the storekeeper sees «اترفض».)
+      const why = n.status === 'rejected' && n.decided && n.decided.why ? `<small class="wcnt-why"><b>${esc(t('wh.cnt.w.why'))}</b> <bdi>${esc(n.decided.why)}</bdi></small>` : '';
+      return `<div class="wrow wcnt-wnote">${kit.ico('🗑️', 'red')}<div><b>${kit.noteNo(n.no)} ${esc(n.reason || '')}</b> ${tagged}<small>${esc(lines)}${esc(sep)}${esc(kit.who(n.by))} ${esc(kit.when(n.at))}</small>${why}${pics ? `<span class="wcnt-pics">${pics}</span>` : ''}</div>${addPh ? `<div class="wacts">${addPh}</div>` : ''}</div>`;
     }).join('');
     return `<div class="wcard wcnt-waste">
       <div class="whead"><h2>${esc(t('wh.note.waste'))}<small>${esc(t('wh.cnt.w.sub'))}</small></h2>${can && !f ? `<button type="button" class="btn btn-sm" data-wcnt-w-add>${esc(t('wh.cnt.w.add'))}</button>` : ''}</div>
@@ -375,7 +386,7 @@
     return `${numsHtml(kit, d)}
       <div class="g2">
         <div class="stack">${openingHtml(kit)}${shown ? countHtml(kit, d, shown) : startHtml(kit, d, Boolean(st.picking && cur))}</div>
-        <div class="stack">${shown ? afterHtml(kit, shown) : ''}${kit.can('approvals') ? '<div class="wh-dec-box" data-whd-here hidden></div>' : ''}${wasteHtml(kit, d)}</div>
+        <div class="stack">${shown && shown.status !== 'cancelled' ? afterHtml(kit, shown) : ''}${kit.can('approvals') ? '<div class="wh-dec-box" data-whd-here hidden></div>' : ''}${wasteHtml(kit, d)}</div>
       </div>
       ${listHtml(kit, d, shown)}`;
   }
@@ -409,6 +420,20 @@
     const ok = saved.filter((l) => l.status === 'ok').length;
     const off = saved.length - ok;
     kit.toast(off ? t('wh.cnt.saved', { ok: kit.num(ok), off: kit.num(off) }) : t('wh.cnt.savedAll', { n: kit.num(saved.length) }));
+    await refreshAll(kit);
+  }
+  /** #226: the count in progress cancelled, once asked: what was typed in it is dropped, its lines free for other counts. */
+  async function cancelCount(kit, d) {
+    const st = ST(kit);
+    const n = currentCount(d, st.countId);
+    if (!n) return;
+    const ok = await kit.ask({ title: t('wh.cnt.cancelAsk', { no: n.no }), note: t('wh.cnt.cancelNote'), fields: [], ok: t('wh.cnt.cancelOk'), danger: true });
+    if (!ok) return;
+    const res = await kit.send(`/api/admin/warehouse/counts/${encodeURIComponent(n.id)}/cancel`, {});
+    if (!res || !res.note) return;
+    delete st.typed[n.id];
+    st.countId = null;
+    kit.toast(t('wh.cnt.cancelDone', { no: n.no }));
     await refreshAll(kit);
   }
   async function start(kit, kind, lines = null) {
@@ -494,6 +519,7 @@
       return true;
     }
     if (on('[data-wcnt-save]')) { await saveCount(kit, d); return true; }
+    if (on('[data-wcnt-cancel]')) { await cancelCount(kit, d); return true; }
     if ((x = on('[data-wcnt-start]'))) { await start(kit, x.dataset.wcntStart); return true; }
     if ((x = on('[data-wcnt-open]'))) { Object.assign(st, { countId: x.dataset.wcntOpen, picking: false, filter: '' }); kit.refresh(); return true; }
     if (on('[data-wcnt-new]')) { st.picking = true; kit.render(); return true; }

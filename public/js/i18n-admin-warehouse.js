@@ -12,6 +12,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.warehouse': ['Warehouse', 'المخزن'],
   'sh.role.warehouse': ['Warehouse', 'المخزن'], // (the role under the name in the menu, as the other roles')
   'wh.title': ['Warehouse', 'المخزن'],
+  'wh.info': ['What is this screen for?', 'الشاشة دي بتعمل إيه؟'], // #229 (2): «ⓘ» on a phone
   'wh.tab.home': ['Home', 'الرئيسية'],
   'wh.tab.items': ['Items', 'الأصناف'],
   'wh.tab.in': ['Receive', 'استلام'],

@@ -70,6 +70,15 @@ window.AdminWarehouseIn = (() => {
     }
     return { lines, bad, total: round3(lines.reduce((s, l) => s + l.qty, 0)) };
   }
+  /** The form's lines added up per unit (pieces first, then the items' order of units): [{ unit, qty }]; metres and
+   *  pieces are never one number (#218's follow-up). `unitOf(materialId)` gives an item's unit (a piece when none). */
+  const UNIT_ORDER = ['piece', 'sheet', 'meter', 'sqm', 'kg', 'liter', 'roll', 'pack'];
+  function unitTotals(lines, unitOf) {
+    const by = new Map();
+    for (const l of lines || []) { const u = unitOf(l.materialId) || 'piece'; by.set(u, round3((by.get(u) || 0) + l.qty)); }
+    const rank = (u) => { const i = UNIT_ORDER.indexOf(u); return i < 0 ? UNIT_ORDER.length : i; };
+    return [...by].sort(([a], [b]) => rank(a) - rank(b)).map(([unit, qty]) => ({ unit, qty }));
+  }
   /**
    * The bill matched to what was counted (W-34, W-35), per stock item on it. `bill`: Finance's bill (its lines with
    * their price), else null; `view`: the warehouse's view of it (billed and still on the way per item, no money), else
@@ -170,7 +179,7 @@ window.AdminWarehouseIn = (() => {
     }
     return { lines, bad, noTo, over, total: round3(lines.reduce((s, l) => s + l.qty, 0)) };
   }
-  const helpers = { colourRows, formLines, matchRows, orderKey, sameOrder, returnLines };
+  const helpers = { colourRows, formLines, unitTotals, matchRows, orderKey, sameOrder, returnLines };
   if (typeof document === 'undefined' || !window.AdminWarehouse) return { helpers };
 
   // ==================== The page ====================
@@ -323,10 +332,21 @@ window.AdminWarehouseIn = (() => {
       <div class="wrows in-found"${st.found.length ? '' : ' hidden'}>${foundHtml(k, st)}</div>
       <span class="f">${esc(t('wh.in.photo'))}</span>
       <div class="wacts in-photos">${st.photos.map((p, i) => `<span class="phot in-ph" style="background-image:url('${esc(p.url)}')"><button type="button" class="in-ph-x" data-in-photo-x="${i}" aria-label="${esc(t('wh.in.photoRemove'))}">✕</button></span>`).join('')}${st.photos.length < MAX_PHOTOS ? `<label class="phot add">+ ${esc(t('wh.in.photoAdd'))}<input type="file" accept="image/*" multiple data-in-photo hidden></label>` : ''}</div>
-      <div class="in-foot"><span class="muted" data-in-total>${totalSaid(k, lines.length, total)}</span><div class="wacts"><button type="button" class="btn" data-in-draft>${esc(t('wh.in.saveDraft'))}</button><button type="button" class="btn btn-primary" data-in-save${noBillWay || !sups.length ? ' disabled' : ''}>${esc(t('wh.in.save'))}</button></div></div>
+      <div class="in-foot"><span class="muted" data-in-total>${totalSaid(k, lines)}</span><div class="wacts"><button type="button" class="btn" data-in-draft>${esc(t('wh.in.saveDraft'))}</button><button type="button" class="btn btn-primary" data-in-save${noBillWay || !sups.length ? ' disabled' : ''}>${esc(t('wh.in.save'))}</button></div></div>
     </div>`;
   }
-  const totalSaid = (k, n, total) => `<b>${k.esc(k.t('wh.in.pieces', { n: k.num(total) }))}</b>${k.esc(sep(k))}${k.esc(k.lines(n))}`;
+  // #223: «قطعة واحدة / قطعتين / ٣ قطع / ١١ قطعة», as the lines' count (wh.lines.*); a part of one takes the last.
+  const piecesSaid = (k, n) => k.t(`wh.in.pieces.${n === 1 ? 'one' : n === 2 ? 'two' : Number.isInteger(n) && n >= 3 && n <= 10 ? 'few' : 'many'}`, { n: k.num(n) });
+  // Per unit: «١٢ قطعة، ٣٫٥ متر · ٤ سطور»; pieces alone as before; nothing yet: «٠ قطعة».
+  const unitOfItem = (k) => (mid) => { const m = k.itemOf(mid); return (m && m.unit) || 'piece'; };
+  const inUnitSaid = (k, u) => (u.unit === 'piece' ? piecesSaid(k, u.qty) : `${k.num(u.qty)} ${k.ar() ? k.unit(u.unit) : k.unit(u.unit).toLowerCase()}`);
+  const totalSaid = (k, lines) => {
+    const units = unitTotals(lines, unitOfItem(k));
+    const said = units.length ? units.map((u) => inUnitSaid(k, u)).join(k.ar() ? '، ' : ', ') : piecesSaid(k, 0);
+    return `<b>${k.esc(said)}</b>${k.esc(sep(k))}${k.esc(k.lines(lines.length))}`;
+  };
+  /** «الـ ١٢ قطعة بتدخل الرف…» only when every line is in pieces; else the words with no number. */
+  const allPieces = (k, lines) => unitTotals(lines, unitOfItem(k)).every((u) => u.unit === 'piece');
   /** «🏷️ اطبع ملصقات»: the labels part prints one label per piece that arrived on the note (needs «يطبع ملصقات QR»). */
   const labelsBtn = (k, n, { icon = false } = {}) => (k.has('wh.labels') && n && n.id
     ? `<button type="button" class="btn btn-sm" data-in-labels="${k.esc(n.id)}" data-no="${k.esc(n.no || '')}"${icon ? ` aria-label="${k.esc(k.t('wh.in.labelsNo', { no: n.no || '' }))}"` : ''}>🏷️${icon ? '' : ` ${k.esc(k.t('wh.in.labels'))}`}</button>` : '');
@@ -337,6 +357,9 @@ window.AdminWarehouseIn = (() => {
     const said = k.seesQty() ? t('wh.in.savedLine', { no: n.no, n: k.num(pieces) }) : t('wh.in.savedLineNoQty', { no: n.no });
     return `<div class="rule ok in-saved"><span aria-hidden="true">✓</span><span>${esc(said)}${early > 0 && k.seesQty() ? ` ${esc(t('wh.in.savedEarly', { n: k.num(early) }))}` : ''}</span><span class="wacts"><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}">🖨️ ${esc(t('wh.in.print'))}</button>${labelsBtn(k, n)}</span></div>`;
   }
+  /** #216: the keypad: whole numbers for an item counted in pieces (the server refuses a part of one), a decimal point
+   *  for metres, litres… (as «الجرد» and «الورش»). */
+  const keypad = (unit) => (!unit || unit === 'piece' ? 'numeric' : 'decimal');
   /** One stock item in the form: its grid per colour (or one box), each colour's total. */
   function itemBlock(k, st, mid) {
     const { t, esc } = k;
@@ -348,7 +371,7 @@ window.AdminWarehouseIn = (() => {
     const input = (l, label) => {
       const key = keyOf(mid, l.id);
       const v = vals[l.id] == null ? '' : vals[l.id];
-      return `<input class="in-q${bad.has(key) ? ' bad' : ''}" data-in-q="${esc(mid)}" data-v="${esc(l.id)}" inputmode="decimal" autocomplete="off" value="${esc(v)}" placeholder="${esc(k.num(0))}" aria-label="${esc(label)}">`;
+      return `<input class="in-q${bad.has(key) ? ' bad' : ''}" data-in-q="${esc(mid)}" data-v="${esc(l.id)}" inputmode="${keypad(m.unit)}" autocomplete="off" value="${esc(v)}" placeholder="${esc(k.num(0))}" aria-label="${esc(label)}">`;
     };
     const head = `<h3 class="in-ih"><span>${esc(m.name)}${m.productCode ? ` <span class="muted small">${k.code(String(m.productCode))}</span>` : ''}</span><button type="button" class="in-x" data-in-remove="${esc(mid)}" aria-label="${esc(t('wh.in.remove', { name: m.name }))}">✕</button></h3>`;
     if (!rows) {
@@ -383,13 +406,13 @@ window.AdminWarehouseIn = (() => {
   }
 
   // ---------- «بعد ما يتسجل» and the cards beside ----------
-  const step1 = (k, total) => (total > 0 && k.seesQty() ? k.t('wh.in.step1', { n: k.num(total) }) : k.t('wh.in.step1Any'));
+  const step1 = (k, total, lines) => (total > 0 && k.seesQty() && (!lines || allPieces(k, lines)) ? k.t('wh.in.step1', { n: k.num(total) }) : k.t('wh.in.step1Any'));
   function steps(k, st, d) {
     const { t, esc } = k;
-    const { total } = formLines(st.values, st.order);
+    const { total, lines } = formLines(st.values, st.order);
     const bill = (d.toReceive || []).find((b) => b.id === st.billId);
     return `<div class="wcard"><h2>${esc(t('wh.in.once'))}</h2><ol class="wsteps">
-      <li><i class="ok">${k.num(1)}</i><span data-in-step1>${esc(step1(k, total))}</span></li>
+      <li><i class="ok">${k.num(1)}</i><span data-in-step1>${esc(step1(k, total, lines))}</span></li>
       <li><i class="ok">${k.num(2)}</i><span>${esc(bill ? t('wh.in.step2', { bill: bill.no || t('wh.in.billNoNumber') }) : t('wh.in.step2Any'))}</span></li>
       <li><i class="ok">${k.num(3)}</i><span>${esc(t('wh.in.step3'))}</span></li></ol>
       ${st.lastNote && k.has('wh.labels') ? `<div class="in-labels"><p class="muted small in-p">${esc(t('wh.in.labelsStep', { no: st.lastNote.no }))}</p>${labelsBtn(k, st.lastNote)}</div>` : ''}</div>`;
@@ -480,7 +503,7 @@ window.AdminWarehouseIn = (() => {
       const unitPrice = k.seesPrices() && lines.length === 1 && lines[0].price != null ? lines[0].price : null;
       const sub = [t('wh.in.wCounted', { day: k.day(n.date) }), value != null ? (unitPrice != null ? t('wh.in.wAtListed', { v: k.money(unitPrice) }) : t('wh.in.wAtListedAll', { v: k.money(value) })) : '', k.seesPrices() ? t('wh.in.wBooks') : ''].filter(Boolean).join(sep(k));
       const bills = billsOf(d, n.partyId);
-      const acts = `${k.has('wh.receive') && bills.length ? `<button type="button" class="btn btn-sm" data-in-match-note="${esc(n.id)}">${esc(t('wh.in.wMatch'))}</button>` : ''}${k.can('payables') ? `<button type="button" class="btn btn-sm btn-dark" data-in-enterbill>${esc(t('wh.in.wEnter'))}</button>` : ''}`;
+      const acts = `${k.has('wh.receive') && bills.length ? `<button type="button" class="btn btn-sm" data-in-match-note="${esc(n.id)}">${esc(t('wh.in.wMatch'))}</button>` : ''}${k.can('payables') ? `<button type="button" class="btn btn-sm btn-dark" data-in-enterbill="${esc(n.id)}">${esc(t('wh.in.wEnter'))}</button>` : ''}`;
       return k.row(k.ico('📦', 'amber'), `${k.noteNo(n.no)}${esc(sep(k))}${esc(partyLabel(k, d, n.partyId))}${what ? `${esc(sep(k))}${esc(what)}` : ''}`, esc(sub), acts ? `<div class="wacts">${acts}</div>` : '');
     }).join('');
     return `<div class="wcard in-waiting"><div class="whead"><h2>${esc(t('wh.in.wTitle'))} ${k.seesPrices() ? k.mgTag() : ''}</h2></div><div class="wrows">${rows}</div></div>`;
@@ -550,7 +573,7 @@ window.AdminWarehouseIn = (() => {
     const rows = lines.map((l) => {
       const key = keyOf(l.materialId, l.variantId);
       const nm = k.tr(l.name) || k.lineName(l.materialId, l.variantId);
-      return { cells: [`${esc(nm)}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, ...(qty ? [k.num(l.qty)] : []), `<input class="win in-in in-rq${(r.bad || []).includes(key) ? ' bad' : ''}" data-in-ret-qty="${esc(key)}" inputmode="decimal" autocomplete="off" value="${esc(r.values[key] == null ? '' : r.values[key])}" placeholder="${esc(k.num(0))}" aria-label="${esc(t('wh.in.retBackQty', { name: nm }))}">`, sel(key)] };
+      return { cells: [`${esc(nm)}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, ...(qty ? [k.num(l.qty)] : []), `<input class="win in-in in-rq${(r.bad || []).includes(key) ? ' bad' : ''}" data-in-ret-qty="${esc(key)}" inputmode="${keypad((k.itemOf(l.materialId) || {}).unit)}" autocomplete="off" value="${esc(r.values[key] == null ? '' : r.values[key])}" placeholder="${esc(k.num(0))}" aria-label="${esc(t('wh.in.retBackQty', { name: nm }))}">`, sel(key)] };
     });
     const cols = [[t('wh.col.item')], ...(qty ? [[t('wh.in.retUsed'), 'n']] : []), [t('wh.in.retBackCol'), 'n'], [t('wh.in.retTo')]];
     const earlier = (it.notes || []).map((n) => `${k.noteNo(n.no)} ${esc(k.day(n.date))}: ${esc((n.lines || []).map((l) => `${k.tr(l.name)}${l.qty != null && k.seesQty() ? ` ×${k.num(l.qty)}` : ''} ${t(`wh.in.retTo.${l.to}`)}`).join(k.ar() ? '، ' : ', '))}`).join('<br>');
@@ -561,7 +584,7 @@ window.AdminWarehouseIn = (() => {
       ${lines.length ? k.table(cols, rows) : k.rule('ⓘ', esc(t('wh.in.retNothing')))}
       ${earlier ? `<p class="muted small in-p">${esc(t('wh.in.retEarlier'))}<br>${earlier}</p>` : ''}
       ${lines.length ? `<label class="f" for="in-ret-why">${esc(t('wh.in.retWhy'))}</label><input id="in-ret-why" class="win in-in" data-in-ret-why maxlength="200" dir="auto" value="${esc(r.reason || '')}" placeholder="${esc(t('wh.in.retWhyPh'))}">` : ''}
-      ${!lines.length ? '' : `<div class="in-foot"><span class="muted" data-in-ret-total>${qty ? `<b>${esc(t('wh.in.pieces', { n: k.num(total) }))}</b>` : ''}</span><div class="wacts"><button type="button" class="btn btn-primary" data-in-ret-save${!it.shipped || !lines.length ? ' disabled' : ''}>${esc(t('wh.in.retSave'))}</button></div></div>`}
+      ${!lines.length ? '' : `<div class="in-foot"><span class="muted" data-in-ret-total>${qty ? `<b>${esc(piecesSaid(k, total))}</b>` : ''}</span><div class="wacts"><button type="button" class="btn btn-primary" data-in-ret-save${!it.shipped || !lines.length ? ' disabled' : ''}>${esc(t('wh.in.retSave'))}</button></div></div>`}
     </div>`;
   }
   /** The order's items: from the warehouse's own notes (issues name the item and its order), and for whoever sees orders, the order itself. */
@@ -643,9 +666,9 @@ window.AdminWarehouseIn = (() => {
     }
     const { lines, total } = formLines(st.values, st.order);
     const el = root.querySelector('[data-in-total]');
-    if (el) el.innerHTML = totalSaid(k, lines.length, total);
+    if (el) el.innerHTML = totalSaid(k, lines);
     const s1 = root.querySelector('[data-in-step1]');
-    if (s1) s1.textContent = step1(k, total);
+    if (s1) s1.textContent = step1(k, total, lines);
   }
   async function look(k, q) {
     const st = S(k);
@@ -833,6 +856,16 @@ window.AdminWarehouseIn = (() => {
     if (el('[data-in-all]')) { st.allNotes = !st.allNotes; k.render(); return true; }
     if ((b = el('[data-in-decide]'))) { await decide(k, d, b.dataset.inDecide, b.dataset.m); return true; }
     if ((b = el('[data-in-ask]'))) { askSupplier(k, d, b.dataset.inAsk); return true; }
+    if ((b = el('[data-in-enterbill]')) && b.dataset.inEnterbill && window.AdminFinance && typeof window.AdminFinance.billForNote === 'function') {
+      // #219: Finance's bill form with the note's supplier, its items (the pieces with no bill yet, at the receipt price)
+      // and the note, matched to the bill when it is saved; not the suppliers' list to start again from.
+      const n = (d.waitingBill || []).find((x) => x.id === b.dataset.inEnterbill);
+      if (n) {
+        const lines = (n.lines || []).filter((l) => l.noBill == null || l.noBill > 1e-9).map((l) => ({ materialId: l.materialId, qty: l.noBill == null ? l.qty : l.noBill, price: l.price }));
+        await window.AdminFinance.billForNote({ id: n.id, partyId: n.partyId, lines });
+        return true;
+      }
+    }
     if (el('[data-in-editbill]') || el('[data-in-enterbill]')) { k.go('parties'); return true; }
     if ((b = el('[data-in-match-note]'))) { await matchNote(k, d, b.dataset.inMatchNote); return true; }
     if (el('[data-in-ret-find]')) { await retFind(k); return true; }
@@ -907,7 +940,7 @@ window.AdminWarehouseIn = (() => {
       if (it && tot && k.seesQty()) {
         let sum = 0;
         for (const l of it.lines || []) sum += qtyOf(st.ret.values[keyOf(l.materialId, l.variantId)]) || 0;
-        tot.innerHTML = `<b>${k.esc(k.t('wh.in.pieces', { n: k.num(round3(sum)) }))}</b>`;
+        tot.innerHTML = `<b>${k.esc(piecesSaid(k, round3(sum)))}</b>`;
       }
     }
   }
