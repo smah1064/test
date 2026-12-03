@@ -2433,6 +2433,8 @@ window.POD_STRINGS = {
   'dp.noProducts': ['This design can\'t be ordered right now: the products it goes on aren\'t available.', 'التصميم ده مش متاح للطلب دلوقتي: المنتجات اللي بيتطبع عليها مش متاحة.'],
   'dp.allSoldOut': ['Every colour or size of this product is sold out right now.', 'كل ألوان أو مقاسات المنتج ده خلصانة دلوقتي.'],
   'cart.blocked': ['Can\'t be ordered right now', 'مش متاح للطلب دلوقتي'],
+  // #242: a product the shop stopped selling (not paused): its badge says so, as its note does.
+  'cart.blockedRetired': ['No longer sold', 'مبقاش بيتباع'],
   'cart.blockedHint': ['Remove it or save it for later to order the rest.', 'شيله أو احفظه لبعدين عشان تطلب الباقي.'],
   'cart.blockedHintOnly': ['Save it for later, or remove it.', 'احفظه لبعدين أو شيله.'],
   'cart.nothingToShip': ['—', '—'],

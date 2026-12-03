@@ -1401,6 +1401,8 @@ html[dir="ltr"] .hm-tile-link span { display: inline-block; transform: scaleX(-1
 .hm-pack { display: block; color: #5f6368; font-size: 12.5px; line-height: 1.4; }
 /* "Prices include printing on one side": next to "All products", and under it on phones (it was hidden there). */
 #products .section-title { flex-wrap: wrap; gap: 2px 12px; }
+/* #235: on a computer, «كل المنتجات» lands below the sticky header (61 px) too, not under it (phones: scroll-padding). */
+@media (min-width: 601px) { #products { scroll-margin-top: 76px; } }
 .hm-price-note { color: var(--ink-2); font-size: 14px; }
 @media (max-width: 600px) { .hm-price-note { flex-basis: 100%; } }
 .hm-badge { position: absolute; top: 10px; inset-inline-start: 10px; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
