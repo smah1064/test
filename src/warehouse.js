@@ -268,12 +268,21 @@ function cleanOpening(db, body, { productOf }) {
 /**
  * The first count, applied (inside store.mutate). For each stock item: the stock it holds with no size × colour named
  * (all of it, before the warehouse) moves to the sizes × colours counted, oldest first and at its own cost (a transfer:
- * no entry in the books); then each size × colour is counted as any count is (a shortage is waste, a surplus comes in at
- * the zero-stock price); then what is still unnamed is counted as 0. So the books see the item's one difference, and
- * every size × colour starts from what is really on the shelf. Returns the note (CNT-…), its lines with each difference.
+ * no entry in the books); then each size × colour is counted as any count is (a shortage leaves at its cost, a surplus
+ * comes in at the zero-stock price); then what is still unnamed is counted as 0. So the books see the item's one
+ * difference, on 3300 «أرباح محتجزة» (W-78), and every size × colour starts from what is really on the shelf. Returns the note (CNT-…), its lines with each difference.
  */
 function applyOpening(db, lines, { date, at, by = null, newId, productOf, approvedBy = null }) {
   const noteId = newId();
+  // (W-78, Management 3 Dec 2026: the first count's differences are what was there before the books, not this
+  // month's: a surplus lot and a shortage move say so (`opening`: the note's id), and the books post them to 3300
+  // «أرباح محتجزة» instead of 5400 «هالك وفروق جرد».)
+  const firstCount = (args) => {
+    const r = stock.countStock(db, args);
+    if (r.lot) r.lot.opening = noteId;
+    if (r.move) r.move.opening = noteId;
+    return r;
+  };
   const rows = [];
   const byItem = new Map();
   for (const l of lines) {
@@ -290,7 +299,7 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
       // (Pieces used before any came in (owed) are put right first, from what was found: otherwise the first size ×
       // colour counted would settle them and lose its pieces. In the books it is the same surplus as one whole count.)
       if (stock.stockOf(db, materialId, { variantId: '', placeId: MAIN }).qty < -1e-9) {
-        const r = stock.countStock(db, { materialId, counted: 0, date, at, id: newId(), by, note: 'opening', variantId: '', placeId: MAIN, extra: { noteId, opening: true } });
+        const r = firstCount({ materialId, counted: 0, date, at, id: newId(), by, note: 'opening', variantId: '', placeId: MAIN, extra: { noteId, opening: true } });
         rows.push({ materialId, variantId: '', counted: 0, diff: r.diff, unsplit: true });
       }
       for (const l of ls) {
@@ -300,13 +309,13 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
       }
     }
     for (const l of ls) {
-      const r = stock.countStock(db, { materialId, counted: l.counted, date, at, id: newId(), by, note: 'opening', variantId: l.variantId, placeId: MAIN, extra: { noteId, opening: true } });
+      const r = firstCount({ materialId, counted: l.counted, date, at, id: newId(), by, note: 'opening', variantId: l.variantId, placeId: MAIN, extra: { noteId, opening: true } });
       rows.push({ materialId, variantId: l.variantId, counted: l.counted, diff: r.diff });
     }
     if (product) {
       const rest = stock.stockOf(db, materialId, { variantId: '', placeId: MAIN }).qty;
       if (Math.abs(rest) > 1e-9) {
-        const r = stock.countStock(db, { materialId, counted: 0, date, at, id: newId(), by, note: 'opening', variantId: '', placeId: MAIN, extra: { noteId, opening: true } });
+        const r = firstCount({ materialId, counted: 0, date, at, id: newId(), by, note: 'opening', variantId: '', placeId: MAIN, extra: { noteId, opening: true } });
         rows.push({ materialId, variantId: '', counted: 0, diff: r.diff, unsplit: true });
       }
     }

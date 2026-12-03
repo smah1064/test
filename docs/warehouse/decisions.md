@@ -103,7 +103,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 ### W-17. The first count is the opening
 - **Date / who:** 2 Dec 2026, Management (#202, answer 17).
 - **Choice:** a full count on the day stage 1 goes live; every size × colour starts from real numbers.
-- **Test:** stage 1: `test/wh-stock.test.js` «the first count (W-17)…» and «the first count finds more…», `test/wh-routes.test.js` «the first count (W-17): a storekeeper's waits…».
+- **Test:** stage 1: `test/wh-stock.test.js` «the first count (W-17)…» and «the first count finds more…», `test/wh-routes.test.js` «the first count (W-17): a storekeeper's waits…». Its differences in the books: W-79.
 
 ### W-18. QR labels, scanned with a phone
 - **Date / who:** 2 Dec 2026, Management (#202, answer 18).
@@ -683,6 +683,22 @@ refinements and the rules the plan left to the build, each with its reason. None
 - **Why:** Management's choice: what packaging costs a month is seen on its own, apart from the materials used.
 - **Test:** `test/wh-issue.test.js` «bulk issue: … (packaging Dr 5150, W-22) …».
 
+### W-79. The warehouse's first count goes to «أرباح محتجزة», not the month's profit (answers W-78)
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat: "1. ب" (option (2) of W-78, «ب» in its picture),
+  after the picture of the real income statement (a month with no sales showing 1,200 profit split between the
+  partners).
+- **Choice:** the differences found by the warehouse's first count (W-17, W-28) post to 3300 «أرباح محتجزة»: a
+  surplus Dr 1300 / Cr 3300 «زيادة أول جرد», a shortage Dr 3300 / Cr 1300 «عجز أول جرد», on the count's day. The
+  stock's value is the same as before; the month's income statement no longer shows them. Every later count (month
+  end, weekly spot) stays on 5400 «هالك وفروق جرد». A first count dated before the books' start date is in the
+  opening's 1300, as before.
+- **How:** `src/warehouse.js` `applyOpening` marks the lot or move each first-count line makes (`opening`: the note's
+  id); `src/ledger.js` posts those to 3300 (wiring, `// wh:`).
+- **What Finance may still do by hand:** something bought after the books started and entered as an expense (e.g.
+  «تغليف» 6910), then found at the first count, is on both: a hand entry moves it (Dr 3300 / Cr 6910). From the first
+  count on, stock items are bought with a supplier's bill.
+- **Test:** `test/wh-stock.test.js` «the first count (W-17)…» and «the first count finds more…».
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
@@ -711,6 +727,7 @@ refinements and the rules the plan left to the build, each with its reason. None
 
 
 ### W-78. The warehouse's first count shows as this month's profit
+- **Answered 3 Dec 2026 by Management: (2), the first count's differences on «أرباح محتجزة». See W-79.**
 - **Date / who:** raised 3 Dec 2026 by the Warehouse chat while drawing the picture of #205; asked Management in the
   «Warehouse» chat with a picture (`q3-first`: the real income statement and the options) the same day.
 - **What happens:** when the books started before the warehouse's first count (as they will when «المخزن» goes live

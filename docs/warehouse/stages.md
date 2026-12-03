@@ -166,4 +166,8 @@ The plan's §6, built on the Warehouse chat's branch (`claude/eloquent-gauss-4nk
   Tests: `test/wh-receive.test.js` «W-76: …», `test/wh-billgaps.test.js`, `test/e2e/wh-books.e2e.js`.
 - **W-77** (answers W-22, "3. ا"): packaging used in bulk stays on its own cost account 5150, as built; only the
   comments and docs changed.
+- **W-79** (answers W-78, "1. ب", a question found while drawing #205's picture): the first count's differences go
+  to 3300 «أرباح محتجزة», not that month's «هالك وفروق جرد». `src/warehouse.js` `applyOpening` marks them; wiring in
+  `src/ledger.js`. Tests: `test/wh-stock.test.js`.
+- Management's answers were posted on #202 and #205 (closed) with his OK ("2. Yes").
 

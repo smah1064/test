@@ -76,6 +76,7 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | ما اتستخدمش | Unused | Stage 3: a spare handed over and given back untouched: back on our shelf. |
 | الورشة تتحمّل | The workshop pays | Stage 3: Management's decision: the gap's cost comes off what we owe the workshop (Dr 2150). |
 | هالك علينا | Our waste | Stage 3: Management's decision: the gap's cost is our waste (5400). |
+| زيادة / عجز أول جرد | First count, surplus / short | The warehouse's first count's differences: what was there before the books, on 3300 «أرباح محتجزة», not the month's «هالك وفروق جرد» (W-79). |
 | خامات على الورشة | Our pieces charged to them | Stage 3: the line on a workshop's statement for a gap it pays. |
 | ميعاد الرجوع | Due back | Stage 3: the day a hand-over is due back (the day agreed when the job was sent). |
 | الرئيسية | Home | Screens: the warehouse's first part: the numbers, today's to-dos, what runs low, ours at printers & workshops, the latest notes. |

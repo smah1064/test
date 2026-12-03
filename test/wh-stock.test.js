@@ -170,12 +170,14 @@ test('the first count (W-17): today\'s stock moves to the sizes × colours count
   for (const [v, q] of [[W_M, 4], [B_L, 5], [W_L, 0], [B_M, 1]]) assert.strictEqual(stock.stockOf(db, 'm-tee', { variantId: v }).qty, q, v);
   assert.deepStrictEqual(stock.stockOf(db, 'm-tee', { variantId: '' }), { qty: 0, value: 0 });
   assert.strictEqual(stock.stockOf(db, 'm-tee').qty, 10);
-  // In the books: the transfers nothing; the one piece short is waste at its first-in-first-out cost (the 100 lot: the
-  // 90s were moved first).
+  // In the books: the transfers nothing; the one piece short leaves at its first-in-first-out cost (the 100 lot: the
+  // 90s were moved first), on 3300 «أرباح محتجزة» (W-78: what the books had before the first count, not this month's).
   ledger._clearCache();
   const b = ledger.build(db);
   const short = b.entries.filter((e) => e.source.type === 'stockMove' && e.source.kind === 'count');
-  assert.deepStrictEqual(short.map((e) => e.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`)), [['5400:100/0', '1300:0/100']]);
+  assert.deepStrictEqual(short.map((e) => e.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`)), [['3300:100/0', '1300:0/100']]);
+  assert.match(short[0].memo.ar, /^عجز أول جرد: /);
+  assert.strictEqual(bal(db, '5400'), 0, 'not in this month\'s «هالك وفروق جرد»');
   assert.strictEqual(bal(db), Math.round((book - 100) * 100) / 100, '1300 before − the one piece short');
   assert.strictEqual(bal(db), stock.stockOf(db, 'm-tee').value, 'the stock account = the stock value');
   // Every size × colour saved on the item; it is in a first count now (once).
@@ -184,7 +186,7 @@ test('the first count (W-17): today\'s stock moves to the sizes × colours count
   assert.strictEqual(wh.cleanOpening(db, { lines: [{ materialId: 'm-tee', variantId: W_M, counted: 1 }] }, { productOf: () => TEE }).error, 'whOpened');
 });
 
-test('the first count finds more than the system had: the extra comes in at the zero-stock price (Dr 1300 / Cr 5400); pieces owed are put right first', () => {
+test('the first count finds more than the system had: the extra comes in at the zero-stock price (Dr 1300 / Cr 3300, W-78); pieces owed are put right first', () => {
   const db = shop({ materials: [tee({ variants: undefined })] });
   // 2 used with none in stock (owed at the listed 100).
   stock.consume(db, { materialId: 'm-tee', qty: 2, kind: 'use', date: '2026-12-02', at: at('2026-12-02'), id: 'u0' });
@@ -195,6 +197,19 @@ test('the first count finds more than the system had: the extra comes in at the 
   assert.strictEqual(stock.stockOf(db, 'm-tee').qty, 6);
   assert.strictEqual(db.stockMoves.find((m) => m.id === 'u0').owed, 0, 'the 2 owed are settled');
   assert.strictEqual(bal(db), stock.stockOf(db, 'm-tee').value, 'the stock account = the stock value');
+  // W-78: the 8 found (2 settle what was owed) were there before the books: 3300, never this month's profit.
+  ledger._clearCache();
+  const found = ledger.build(db).entries.filter((e) => e.source.type === 'stockLot');
+  assert.ok(found.length && found.every((e) => e.memo.ar === 'زيادة أول جرد: Tee blank' && e.lines.map((l) => l.account).join() === '1300,3300'), 'each size × colour found: Dr 1300 / Cr 3300');
+  assert.strictEqual(found.reduce((n, e) => n + e.lines[1].credit, 0), 800, '8 pieces at 100');
+  assert.strictEqual(bal(db, '5400'), 0);
+  assert.strictEqual(bal(db, '3300'), -800, '«أرباح محتجزة» +800 (a credit)');
+  // A later count (not the first) stays on «هالك وفروق جرد».
+  stock.countStock(db, { materialId: 'm-tee', counted: 5, date: '2026-12-06', at: at('2026-12-06'), id: 'c2', variantId: B_L });
+  stock.countStock(db, { materialId: 'm-tee', counted: 0, date: '2026-12-06', at: at('2026-12-06'), id: 'c3', variantId: W_L });
+  assert.strictEqual(bal(db, '5400'), -100, 'black L 3 → 5 (two found, −200), white L 1 → 0 (one short, +100)');
+  assert.strictEqual(bal(db, '3300'), -800, 'the first count\'s 3300 untouched');
+  assert.strictEqual(bal(db), stock.stockOf(db, 'm-tee').value);
   // A first count must list every size × colour (a full count).
   const db2 = shop({ materials: [tee()] });
   const r = wh.cleanOpening(db2, { lines: [{ materialId: 'm-tee', variantId: W_M, counted: 1 }] }, { productOf: () => TEE });
