@@ -112,14 +112,17 @@ const shot = async (page, name) => { if (SHOTS) { await page.waitForTimeout(250)
 const plain = (s) => String(s == null ? '' : s).replace(/[‎‏⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
 const text = async (page, sel) => plain(await page.textContent(sel));
 const photosIn = (page, sel) => page.waitForFunction((s) => { const imgs = [...document.querySelectorAll(`${s} img[data-whd-photo]`)]; return imgs.length && imgs.every((i) => i.src.startsWith('blob:') && i.naturalWidth > 0); }, sel);
-/** Controls on the tab shorter than 44 px (the Approvals tab's own rule). */
-const small = (page) => page.evaluate(() => [...document.querySelectorAll('#tab-approvals :is(button, a.btn, input:not([type=hidden]), select), dialog[open] :is(button, input:not([type=hidden]))')]
+/** The warehouse's controls on the tab shorter than 44 px (the Approvals tab's own rule for its cards). */
+const small = (page) => page.evaluate(() => [...document.querySelectorAll('#apv-wh :is(button, a.btn, input:not([type=hidden]), select), dialog[open] :is(button, input:not([type=hidden]))')]
   .filter((el) => { const r = el.getBoundingClientRect(); return r.width && r.height && r.height < 44; }).map((el) => `${el.tagName}.${el.className} ${Math.round(el.getBoundingClientRect().height)}`));
 
 test('Management, «المخزن» never opened: the count difference, the workshop gap and the waste wait in «الموافقات», as in the pictures', async () => {
   const { ctx, page } = await open();
   await cards(page, 3);
   assert.match(await text(page, '#apv-wh .whd-head'), /المخزن: مستني قرارك/);
+  // On the tab's badge (nothing else waits), and no «مفيش حاجة مستنية موافقتك» under them.
+  await page.waitForFunction(() => document.querySelector('#ap-count').textContent === '٣');
+  assert.strictEqual(await page.locator('#tab-approvals [data-ap-empty]:visible').count(), 0);
   // The count: per line what the system had, what was counted, the difference and its value; who counted it.
   const cnt = await text(page, '#apv-wh [data-whd-count]');
   assert.match(cnt, /^فرق جرد ?مستني/);

@@ -53,7 +53,16 @@ window.AdminApprovals = (() => {
   const whOn = () => owner() && Boolean(window.AdminWarehouseDecide);
   function whDraw() {
     const b = $('apv-wh');
-    if (b && whOn()) window.AdminWarehouseDecide.draw(b, { api: cfg.api }, { where: 'approvals' }).catch(() => {});
+    if (b && whOn()) window.AdminWarehouseDecide.draw(b, { api: cfg.api, onChange: whAfter }, { where: 'approvals' }).then(whAfter, () => {});
+    whAfter();
+  }
+  // wh: the warehouse's cards count on the tab's badge, and «مفيش حاجة مستنية موافقتك» hides while they show.
+  const whWaiting = () => (whOn() ? window.AdminWarehouseDecide.waiting() || 0 : 0);
+  function whAfter() {
+    const b = $('apv-wh');
+    const empty = box() && box().querySelector('[data-ap-empty]');
+    if (empty) empty.hidden = Boolean(b && !b.hidden && b.innerHTML.trim());
+    if (S.list && cfg.counted && whOn() && window.AdminWarehouseDecide.waiting() != null) cfg.counted(waitingCount());
   }
   /** «٢٩ نوفمبر، ٨:٠٣ ص» / "29 November · 8:04", Cairo time; the year only when it is not this one. */
   function when(at) {
@@ -90,7 +99,7 @@ window.AdminApprovals = (() => {
     if (owner() || view() === 'all') return list;
     return list.filter((a) => S.decided.has(a.id) || (view() === 'pending' ? open(a) : !open(a)));
   }
-  const waitingCount = () => all().filter(open).length;
+  const waitingCount = () => all().filter(open).length + whWaiting(); // wh: + the warehouse's cards
 
   // ---------- Words ----------
   /**

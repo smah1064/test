@@ -113,10 +113,15 @@ test('a blind count by the storekeeper: the difference waits for Management, his
   assert.strictEqual((await call(`/api/admin/warehouse/counts/${cnt.id}/decide`, 'POST', { all: 'approve' }, keeper)).status, 403);
   const ap = (await call('/api/admin/warehouse/approvals')).json;
   assert.deepStrictEqual(ap.counts.map((c) => [c.no, c.lines[0].diff, c.lines[0].value]), [[cnt.no, -1, 36]]);
+  // On «الموافقات»'s badge too (Management's alone): one more waiting.
+  const waitingNow = async (token) => (await call('/api/admin/session', 'GET', undefined, token)).json.pendingApprovals;
+  const badge = await waitingNow(owner);
+  assert.strictEqual(await waitingNow(keeper), 0);
   const before = books();
   r = await call(`/api/admin/warehouse/counts/${cnt.id}/decide`, 'POST', { all: 'approve' });
   assert.strictEqual(r.status, 200, r.text);
   assert.deepStrictEqual([r.json.note.status, r.json.note.lines[0].status, shelf()], ['done', 'applied', 9]);
+  assert.strictEqual(await waitingNow(owner), badge - 1, 'decided: off the badge');
   assert.strictEqual((await call(`/api/admin/warehouse/counts/${cnt.id}/decide`, 'POST', { all: 'approve' })).status, 409);
   let after = books();
   assert.deepStrictEqual([Math.round((after.b5400 - before.b5400) * 100) / 100, after.b1300], [36, after.value]);

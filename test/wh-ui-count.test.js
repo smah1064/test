@@ -249,7 +249,10 @@ test('«الموافقات» shows the warehouse\'s cards (Management only), dra
   const ap = read('js/admin-approvals.js');
   assert.match(ap, /const whOn = \(\) => owner\(\) && Boolean\(window\.AdminWarehouseDecide\);/);
   assert.match(ap, /\$\{whOn\(\) \? '<div id="apv-wh" hidden><\/div>' : ''\}/);
-  assert.match(ap, /window\.AdminWarehouseDecide\.draw\(b, \{ api: cfg\.api \}, \{ where: 'approvals' \}\)/);
+  assert.match(ap, /window\.AdminWarehouseDecide\.draw\(b, \{ api: cfg\.api, onChange: whAfter \}, \{ where: 'approvals' \}\)/);
+  // (Its cards count on the tab's badge; «مفيش حاجة مستنية موافقتك» hides while they show.)
+  assert.match(ap, /const waitingCount = \(\) => all\(\)\.filter\(open\)\.length \+ whWaiting\(\);/);
+  assert.match(ap, /empty\.hidden = Boolean\(b && !b\.hidden && b\.innerHTML\.trim\(\)\)/);
   assert.match(ap, /if \(auto && JSON\.stringify\(S\.list\) === S\.sig\) \{ whDraw\(\); return; \}/);
   assert.match(ap, /if \(window\.AdminWarehouseDecide\) window\.AdminWarehouseDecide\.reset\(\);/);
   // (The decisions go to the warehouse's routes, not to the held requests.)

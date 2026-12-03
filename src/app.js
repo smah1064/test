@@ -7252,7 +7252,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** Changes still to decide (waiting, or failed when approved): the owner's count, and the person's own. */
   const approvalCounts = (w) => {
     const open = (store.db.approvals || []).filter((a) => a.status === 'pending' || a.status === 'failed' || a.status === 'applying');
-    return { pendingApprovals: w.perms.has('approvals') ? open.length : 0, myPending: open.filter((a) => a.by && a.by.id === w.id).length };
+    const whN = w.perms.has('approvals') ? whRoutes.waitingDecisions() : 0; // wh: the warehouse's cards waiting in «الموافقات» too
+    return { pendingApprovals: w.perms.has('approvals') ? open.length + whN : 0, myPending: open.filter((a) => a.by && a.by.id === w.id).length }; // wh: + whN
   };
   const activity = new roles.ActivityLog(path.join(dataDir, 'activity.jsonl'));
   // Changes an owner approved, while they run again (see the approvals below): id -> who made them.
