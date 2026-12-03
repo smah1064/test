@@ -5,6 +5,8 @@
  */
 Object.assign(window.POD_STRINGS, {
   'wh.lead.rep': ['Reports from the notes: what the stock is worth, every move of an item, what printers & workshops spoiled or lost, what has not moved, and the month-end count sheet. Each one prints.', 'تقارير من الأذونات: المخزون يسوى كام، كل حركة لصنف، اللي باظ أو نقص عند المطابع والورش، اللي مبيتحركش، وورقة جرد آخر الشهر. كل تقرير بيتطبع.'],
+  // (Phase 2, picture pl-6a: with several places, the lead says each report is for one place or every place.)
+  'wh.lead.rep.several': ['Reports from the notes: what the stock is worth, every move of an item, what printers & workshops spoiled or lost, what has not moved, and the month-end count sheet. Each one is for one place or for every place (“Place” above), and each one prints.', 'تقارير من الأذونات: المخزون يسوى كام، كل حركة لصنف، اللي باظ أو نقص عند المطابع والورش، اللي مبيتحركش، وورقة جرد آخر الشهر. كل تقرير لمكان واحد أو لكل الأماكن (من «المكان» فوق)، وكل تقرير بيتطبع.'],
   // ---------- The chips ----------
   'wh.rep.value': ['Stock value', 'قيمة المخزون'],
   'wh.rep.moves': ['Moves of an item', 'حركة صنف'],
