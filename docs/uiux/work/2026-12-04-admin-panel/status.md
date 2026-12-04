@@ -24,18 +24,18 @@ The usage gauge is read between batches.
 
 | # | Step | Who | State |
 |---|---|---|---|
-| 1a | Check the order process map, draw it (pages 1 to 4), review the picture | QA, UI, QA | check done 13:25 (`study/verify/process-order.md`: 103 statements, 78 hold, 20 out of date after this morning's releases, 4 wrong; a corrected 16-line flow, 20 exceptions, 4 questions for the owner); drawn 13:33 (seven pictures, `process/process-01.png` to `07`); review round 1 since 13:33 (`wf_a17b0950-1e4`) |
+| 1a | Check the order process map, draw it (pages 1 to 4), review the picture | QA, UI, QA | done and confirmed by the owner (~14:50 Cairo): check `study/verify/process-order.md`; seven pictures `process/process-01.png` to `07`; review passed in round 2. Owed: redraw card M (page 2), step 7 (page 1) and steps 10 to 11 storekeeper first (Q6 = yes) |
 | 1b | Finish the stock map; write the money map | UX | done 12:52 (`study/process-stock.md`, `process-money.md`, each about 400 lines) |
 | 1c | Finish seed 1's paperwork; seed 2 (warehouse, money, bills, marketing); publish the final data | default | done 12:54: final data published (139 states checked, no empty screen); `lab/README.md` |
 | 1d | Attack the decisions ledger; write `study/decisions-digest.md` | QA | done 13:05 (169 rows sampled, 9 wrong, 20 missed; `study/decisions-digest.md` is what every specialist reads) |
-| 2a | Check the stock and money maps (`study/verify/process-stock-money.md`); pages 5 and 6 of the picture | QA, UI | check done 13:31 (107 statements, 89 hold, 12 wrong; two 12-line flows, 4 questions kept, 17 proposals for the study); pages 5 and 6 being drawn since 13:34, then reviewed (`wf_3b58ad49-a89`) |
+| 2a | Check the stock and money maps (`study/verify/process-stock-money.md`); pages 5 and 6 of the picture | QA, UI | done and confirmed by the owner (~15:00 Cairo): `process/process-08.png` to `16`; review passed (`study/verify/process-picture-stock-money.md`). Owed: S11 storekeeper first; six lagging lines of `study/verify/process-stock-money.md` |
 | 2b | Atlas: every screen for every role, measured (`lab/atlas.js`, `atlas/`, `study/atlas.md`) | default | done 13:35: 62 places, 458 pictures (six roles at 360 and 1366; Management also in English), 46 contact sheets, `atlas/metrics.json`, `study/atlas.md` |
-| 2c | Ten audits on the final data | UX | nine done: words (39 findings: 5 high), orders (27: 5), production and printers/workshops (26: 6), a day of Operations and Catalogue (28: 6), a day of Finance / storekeeper / Management / Marketing (25: 3), warehouse (26: 5), daily money and what we owe (28: 4), the books (31: 4), catalogue / marketing / admin (28: 3). Running since 13:37: the menu and «اليوم» (`wf_7dce277a-c05`). All findings in one table: `study/findings-all.md` (made by `lab/collect-findings.py`) |
-| 2d | Cross-check of the audits' high findings and reported faults on a second copy; one visual reading of the atlas | QA, UI | visual reading done 13:46 (`study/visual.md`: 25 findings, 12 patterns, targets for a calm screen). Cross-checks running: the first 27 findings (PR, DO, OR, WD, DF) since 13:38 (`wf_ba86fd39-9a7`), the next 21 (WH, BO, VS, MO, BK) since 13:51 (`wf_09367cbc-e30`); records `study/verify/audits-x1.md` to `x4.md` |
-| 2e | QA of what went live this morning (#251, #254, #256 to #260) against what the owner approved | QA | next window (from 17:20), unless the gauge leaves room |
-| 3 | `study/summary.md`: three readings of all findings (easier, cleaner, more organized), one summary, a gaps review | UX, UI, QA | script ready (`lab/orchestration/summary.js`); starts when the menu audit and the cross-checks are in |
-| 4 | The proposal (`ux.md`), its parts (`ds.md`), QA | UX, DS, QA | after 3 |
-| 5 | Pictures: before and after for each proposal; consistency and QA review; the owner's sheet | UI, DS, QA | after 4 |
+| 2c | Ten audits on the final data | UX | done: ten audits, 313 findings (52 high, 140 medium, 121 low), all in `study/findings-all.md` (made by `lab/collect-findings.py`) |
+| 2d | Cross-check of the audits' high findings and reported faults on a second copy; one visual reading of the atlas | QA, UI | done 15:20: visual reading (`study/visual.md`); 54 findings re-tested on second copies (`study/verify/audits-x1.md` to `x5.md`): all stand, none refuted, about two thirds with a correction |
+| 2e | QA of what went live this morning (#251, #254, #256 to #260) against what the owner approved | QA | not started: when the gauges leave room (after the sheet) |
+| 3 | `study/summary.md`: three readings of all findings (easier, cleaner, more organized), one summary, a gaps review | UX, UI, QA | readings done 15:47 (`study/lens-*.md`, middle model); summary done 15:57 (`study/summary.md`, middle model, saved by the chief of staff from the specialist's return): 12 themes, 310 of 313 findings placed, 31 faults, 6 conflicts between his own decisions, questions Q9 and Q10. Gaps review folded into the final review of the sheet |
+| 4 | The proposal (`ux.md`), its parts (`ds.md`), QA | UX, DS, QA | tonight from 17:20 Cairo (`proposal/brief.md`) |
+| 5 | Pictures: before and after for each proposal; consistency and QA review; the owner's sheet | UI, DS, QA | tonight, after 4; one final review of every card on the strongest model; sheet to the owner about 21:30 to 22:00 Cairo |
 | 6 | Owner: he answers the sheet; then, with his OK, `[DESIGN]` issues | chief of staff | after 5 |
 
 Dropped from the first plan to save usage: a separate check-and-correct stage for every area (one cross-check
@@ -43,6 +43,23 @@ instead; every card of the owner's sheet is still verified before he sees it), t
 design-system specialist does it for the proposals in step 4, using `shots/components/`), a second critic for
 the research (a principle's source is opened again when it is quoted to the owner), four competing design
 directions with judges (one proposal, with the menu offered as two options).
+
+## The owner's answers so far (4 Dec; full text in `owner-answers.md`)
+
+- Pages 1 to 3 (order) and 5 to 6 (stock, money): "looks right" / "looks fine".
+- Q1, Q2, Q3, Q5, Q6, Q8: yes (each means "draw it and show me first"). Q4: no ready message; the customer is
+  shown a newer delivery date with the reason that the order is running late. Q7: yes, and each supplier gives
+  a different time to pay, so it is set per account.
+- "Yes" to sending three confirmed faults to the main chat: issue #279 (covers only those three).
+- "Can the yes/no sheet be pushed tonight by a helper on cheaper model ?" and "Can you start the yes/no little
+  early before 17.20": the readings and the summary ran early on the middle model.
+
+## Tonight (promised to the owner)
+
+Proposals, pictures and assembly on the middle and light models; one final review of every card on the strongest
+model before he sees it; the gauges are read between steps; **stop at 90% on the weekly gauge whatever happens**.
+15:57 Cairo: 5-hour gauge 89% (resets 17:20 Cairo); weekly gauge 77% (resets 5 Dec 15:00 Cairo).
+16:00 Cairo: live branch (`2e234d5`: #266, #270, #271, #272) merged into `uiux/design-work`.
 
 ## Folded into this task
 
@@ -74,7 +91,7 @@ only #255 (partly built, stays open by the main chat's choice). `Live at` since 
   cross-check, one visual reading: about 50%. The summary, the proposal and the owner's sheet go to the next
   window (from 17:20) if the gauge passes 85%.
 
-## Faults found on the way (for the owner; nothing sent to the main chat without his OK)
+## Faults found on the way (superseded by the 31 faults of `study/summary.md` §6; 3 of them sent as #279 with his OK; the rest go to him as one list with the sheet)
 
 1. «فيلم DTF» offers, already ticked, pieces of an unpaid order and of a cancelled one, then refuses the whole
    film without naming the piece (PR, DO-01, the order check A7).
