@@ -13,4 +13,17 @@ except q4 a newer delivery date with because the order is running late (but no m
 | Q3: the courier could not deliver: send again once at our cost after reaching the customer; a second failure comes to Management | Yes | Draw it and show him first. |
 | Q4: an order will miss its promised day | Not as asked | No ready message for the team to send. Instead the customer is shown a newer delivery date, with the reason that the order is running late, and nobody types a message. (The chief of staff's reading, told to him the same day; open points for the picture: who sets the new date, and where the customer sees it.) |
 
-Nothing here is an OK to send anything to the main chat. Pages 5 and 6 and Q5 to Q8 are not answered yet.
+## 4 Dec 2026, about 15:00 Cairo: stock and money (pages 5 and 6)
+
+His words: "Page 5 and 6 looks fine, q5, q6, q8 ,yes. Q7 yes but each supplier give us different time to pay so
+this must be set up."
+
+| Item | Answer | What it means |
+|---|---|---|
+| Pages 5 and 6 (steps S1 to S12, M1 to M12, their cards and hand-offs H17 to H25) | Fine | The description of today's stock and money work is confirmed. It changes nothing on the dashboard. |
+| Q5: Finance orders blanks, production supplies and packaging from the supplier; the storekeeper only says what is short | Yes | Draw it and show him first. Builds on his 2 Dec decision (ordering stays outside the dashboard). |
+| Q6: a parcel back from a printer or workshop goes to the storekeeper first, to count our blanks, before Operations takes the pieces for the check | Yes | Pages 1 and 5 are redrawn with the storekeeper first; the dashboard change is drawn and shown to him first. |
+| Q7: do printers and workshops give time to pay | Yes, and each one gives a different time, so it must be set up | Days to pay are set per account. He said "each supplier": the chief of staff reads it as every account we owe (suppliers, and printers and workshops), told to him the same day. To draw: the days as part of setting up each account, and "late" counted from them. |
+| Q8: money a partner puts in or takes out waits for Management when Finance records it | Yes | Draw it and show him first. |
+
+Nothing here is an OK to send anything to the main chat.
