@@ -10,7 +10,7 @@ Re-checked: Today, Production and a job card (Operations 360 Arabic and English,
 on a phone, the footer and home question in both languages. No errors, nothing sideways. (The customer order page didn't
 open in the test copy: the old test orders have no key; not a fault.)
 
-Top fix (not sent; waiting for the owner):
+Top fix (approved by the owner 4 Dec ~03:00 Cairo; sent as https://github.com/smah1064/test/issues/251):
 1. MEDIUM, small–medium: Production rows carry up to 8 tags each («متأخر», «منتج واحد: يتشحن أول ما يخلص», «طباعة»,
    «سريع…», «عند المطبعة/الورشة», «شغالين عليها», «بره من ٣ أيام», «متأخرة: معادها كان…») and repeat «عند المطابع والورش»
    as a link under the same heading. A row is ~330 px on a 360 phone (1½ a screen). Proposed: only «سريع» and «متأخر» as
