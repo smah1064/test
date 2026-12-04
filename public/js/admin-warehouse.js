@@ -45,7 +45,8 @@ window.AdminWarehouse = (() => {
     return {
       in: n(d.toReceive),
       out: n(d.toIssue) + n(d.usedWithoutNote),
-      ws: n(d.workshopsDue),
+      // (#282 F16: the slips waiting at «المطابع والورش», each once: due back, to hand over, or back to count.)
+      ws: d.wsTab != null ? n(d.wsTab) : n(d.workshopsDue),
       tr: n(d.trToReceive),
       count: n(d.countsOpen) + (d.monthCountDue ? 1 : 0) + (d.spotDue ? 1 : 0),
       buy: n(d.toBuy),
@@ -613,7 +614,7 @@ window.AdminWarehouse = (() => {
     }).join('');
     const atHtml = [...at.entries()].map(([pid, x]) => row(ico('🏭'), esc(placeName(pid) || partyName(pid) || pid), esc(x.lines.slice(0, 3).map((y) => `${lineName(y.m.id, y.l.id)} ×${num(y.q)}`).join(ar() ? '، ' : ', ')), `<div class="q"><b>${num(x.pieces)}</b><small>${esc(t('wh.pieces'))}</small></div>`)).join('');
     const latest = (h.latest || []).map((n) => ({
-      cells: [`${noteNo(n.no)} ${noteTag(n.type)}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<span class="n">${esc(noteQty(n))}</span>` : ''],
+      cells: [`${noteNo(n.no)} ${noteTag(n.type)}${n.type === 'handover' && n.status === 'pending' ? ` ${tag(t('wh.ws.st.pending'), 'amber')}` : ''}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<span class="n">${esc(noteQty(n))}</span>` : ''],
     }));
     return `${nums}
       <div class="g2">
@@ -664,6 +665,8 @@ window.AdminWarehouse = (() => {
     const sum = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0) + (Number(l.good) || 0) + (Number(l.unused) || 0) + (Number(l.spoiled) || 0) + (Number(l.missing) || 0), 0);
     if (n.type === 'count') return '±';
     if (n.type === 'transfer') return `⇄${num(sum)}`;
+    // (#282 F16: a hand-over slip still waiting for «سلّم» moved nothing yet.)
+    if (n.type === 'handover' && n.status === 'pending') return '—';
     const sign = ['receipt', 'return', 'back'].includes(n.type) || (n.type === 'bulk' && n.back) ? '+' : '−';
     return `${sign}${num(sum)}`;
   }

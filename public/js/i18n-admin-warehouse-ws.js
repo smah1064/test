@@ -143,4 +143,18 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.goneHo': ['That hand-over isn’t on the list any more.', 'إيصال التسليم ده مش في القايمة دلوقتي.'],
   // (No printing in house, picture ni-w1b: one slip for several orders.)
   'wh.ws.orders': ['Orders', 'الطلبات'],
+  // ---------- Card 5 (#287, owner's yes of 4 Dec): the slip folded to one line, «كله رجع سليم» ----------
+  // (The fold's line: «إيصال WS-0003، ١ صنف، اتسلّم ٣٠ نوفمبر»: the picture's «·» is «،» here, as no «·» goes by an
+  // Arabic number.)
+  'wh.ws.slipLine': ['Slip {no} · {items} · handed over {date}', 'إيصال {no}، {items}، اتسلّم {date}'],
+  'wh.ws.slipItems.one': ['{n} item', '{n} صنف'],
+  'wh.ws.slipItems.two': ['2 items', 'صنفين'],
+  'wh.ws.slipItems.few': ['{n} items', '{n} أصناف'],
+  'wh.ws.slipItems.many': ['{n} items', '{n} صنف'],
+  'wh.ws.allOk': ['All came back fine', 'كله رجع سليم'],
+  'wh.ws.allOkHint': ['Filled with what was handed over. Change only a line with a problem.', 'اتملت باللي اتسلّم. غيّر بس السطر اللي فيه مشكلة.'],
+  // ---------- Card 25 (#288, owner's yes of 4 Dec): the storekeeper counts first, the job goes on to the check ----------
+  'wh.ws.goesCheck': ['Once you save, the work for {order} goes to Production to be checked.', 'بعد ما تسجّل، شغل {order} بيروح للإنتاج يتفحص.'],
+  'wh.ws.goesWait': ['The work for {order} waits until the rest comes back from {house}.', 'شغل {order} بيفضل مستني لحد ما يرجع الباقي من {house}.'],
+  'wh.ws.toCheck': ['The work for {order} went to Production to be checked.', 'شغل {order} راح للإنتاج يتفحص.'],
 });

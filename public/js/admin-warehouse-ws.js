@@ -159,7 +159,46 @@ window.AdminWarehouseWs = (() => {
   function slipText({ head, stamp, to, job, lines = [], total = '', due = '', by = '' }) {
     return [head, stamp, to, job, ...lines.map((l) => `- ${l.name}${l.code ? ` (${l.code})` : ''}${l.qty !== '' && l.qty != null ? `: ${l.qty}` : ''}`), total, due, by].filter(Boolean).join('\n');
   }
-  const helpers = { KINDS, keyOf, rowKey, partyIdOf, dueState, linesOut, backTotals, cleanBack, cleanSlip, gapValue, piecesKey, groups, slipText };
+  /**
+   * Card 5 (#287): «كله رجع سليم»: «سليم» of every line still out holds what is still out of it (`left`, else what was
+   * handed over), in the page's digits (`digits`); the other boxes as typed. Returns the new typed rows.
+   */
+  function allOk(lines, typed, digits = String) {
+    const out = { ...(typed || {}) };
+    for (const l of lines || []) {
+      const v = l.left != null ? Number(l.left) : Number(l.qty);
+      if (!(v > 1e-9)) continue;
+      out[rowKey(l)] = { ...(out[rowKey(l)] || {}), good: digits(round3(v)) };
+    }
+    return out;
+  }
+  /** Whose a slip's row is: its own job on a slip for several, else the slip's. */
+  const ownerOf = (ho, l) => (l && l.itemId ? { itemId: l.itemId, jobId: l.jobId || null } : { itemId: ho.itemId, jobId: ho.jobId || null });
+  /**
+   * Card 25 (#288, c06b): what saving the return as typed does to each job the server says it can send on (`ho.goes`:
+   * [{ itemId, jobId?, orderNo, moreOut }]): [{ kind: 'check' | 'wait', orderNo }], one per order and kind: 'check' when
+   * nothing of that job's blanks would still be out (on this slip, or another at the same place: `moreOut`), 'wait' when
+   * some of it was typed and some would still be out. Nothing for a job none of whose lines was typed.
+   */
+  function goesSaid(ho, typed, qtyOf) {
+    const out = [];
+    for (const g of (ho && ho.goes) || []) {
+      const rows = linesOut(ho).filter((l) => { const o = ownerOf(ho, l); return o.itemId === g.itemId && (o.jobId || null) === (g.jobId || null); });
+      let any = false;
+      let full = rows.length > 0;
+      for (const l of rows) {
+        const row = (typed || {})[rowKey(l)] || {};
+        const n = KINDS.reduce((x, k) => { const v = blank(row[k]) ? 0 : qtyOf(row[k], { min: 0 }); return x + (v === undefined ? 0 : v); }, 0);
+        if (n > 1e-9) any = true;
+        if (l.left == null || n < Number(l.left) - 1e-9) full = false;
+      }
+      if (!any) continue;
+      const kind = full && !g.moreOut ? 'check' : 'wait';
+      if (!out.some((x) => x.kind === kind && x.orderNo === g.orderNo)) out.push({ kind, orderNo: g.orderNo });
+    }
+    return out;
+  }
+  const helpers = { KINDS, keyOf, rowKey, partyIdOf, dueState, linesOut, backTotals, cleanBack, cleanSlip, gapValue, piecesKey, groups, slipText, allOk, goesSaid };
 
   if (typeof document === 'undefined' || !window.AdminWarehouse) return { helpers, handover() {} };
 
@@ -290,7 +329,8 @@ window.AdminWarehouseWs = (() => {
     const icon = kit.ico(st === 'over' ? '⏰' : '🏭', st === 'over' ? 'red' : st === 'today' ? 'amber' : 'violet');
     const title = `${kit.noteNo(ho.no)}${ho.orderNo ? ` ${kit.code(ho.orderNo)}` : ''} ${dueTag(kit, ho)}`;
     const sub = joinSaid(kit, [linesText(kit, ho, 3), t('wh.ws.handedOn', { day: kit.day(ho.date) }), iso(kit.who(ho.by))]);
-    const side = `<div class="wacts">${kit.has('wh.workshop') ? kit.btn(t('wh.todo.wsDueGo'), `data-ws-open="${esc(ho.id)}"`, 'btn-dark') : ''}${kit.btn(t('wh.ws.slipBtn'), `data-ws-open="${esc(ho.id)}"`)}</div>`;
+    // (Card 5: «استلم منهم» opens the form with the slip folded; «الإيصال», the slip itself.)
+    const side = `<div class="wacts">${kit.has('wh.workshop') ? kit.btn(t('wh.todo.wsDueGo'), `data-ws-open="${esc(ho.id)}" data-ws-fold-to="0"`, 'btn-dark') : ''}${kit.btn(t('wh.ws.slipBtn'), `data-ws-open="${esc(ho.id)}" data-ws-fold-to="1"`)}</div>`;
     return kit.row(icon, title, esc(sub), side, `data-ws-open="${esc(ho.id)}" data-ws-ho="${esc(ho.no)}"`);
   }
   function gapRowHtml(kit, n) {
@@ -319,8 +359,9 @@ window.AdminWarehouseWs = (() => {
     const list = ((d && d.notes) || []).slice(0, 12);
     if (!list.length) return kit.empty(t('wh.ws.noNotes'));
     const rows = list.map((n) => {
-      const q = n.type === 'back' ? `+${kit.num(sum(n.lines.map((l) => ({ q: backCount(l) })), 'q'))}` : `−${kit.num(sum(n.lines, 'qty'))}`;
-      const tags = `${kit.noteTag(n.type)}${n.status === 'cancelled' ? ` ${kit.tag(t('wh.ws.st.cancelled'), 'red')}` : ''}${n.type === 'back' && n.status === 'waiting' ? ` ${kit.tag(t('wh.ws.st.waiting'), 'amber')}` : ''}${n.type === 'back' && chargedByDefault(n) ? ` ${kit.tag(t('wh.ws.st.charged'), 'green')}` : ''}${n.type === 'handover' && n.afterUse ? ` ${kit.tag(t('wh.ws.st.after'), 'green')}` : ''}`;
+      // (#282 F16: a slip still waiting for «سلّم» moved nothing yet: no «−», and it says it waits.)
+      const q = n.type === 'back' ? `+${kit.num(sum(n.lines.map((l) => ({ q: backCount(l) })), 'q'))}` : n.status === 'pending' ? '—' : `−${kit.num(sum(n.lines, 'qty'))}`;
+      const tags = `${kit.noteTag(n.type)}${n.status === 'cancelled' ? ` ${kit.tag(t('wh.ws.st.cancelled'), 'red')}` : ''}${n.type === 'handover' && n.status === 'pending' ? ` ${kit.tag(t('wh.ws.st.pending'), 'amber')}` : ''}${n.type === 'back' && n.status === 'waiting' ? ` ${kit.tag(t('wh.ws.st.waiting'), 'amber')}` : ''}${n.type === 'back' && chargedByDefault(n) ? ` ${kit.tag(t('wh.ws.st.charged'), 'green')}` : ''}${n.type === 'handover' && n.afterUse ? ` ${kit.tag(t('wh.ws.st.after'), 'green')}` : ''}`;
       return {
         cls: 'ws-click',
         attrs: `data-ws-open="${esc(n.type === 'handover' ? n.id : n.handoverId || '')}"`,
@@ -522,6 +563,34 @@ window.AdminWarehouseWs = (() => {
     const files = st.files || [];
     return `${files.map((f, i) => `<span class="phot ws-ph"><img src="${esc(f.url)}" alt=""><button type="button" class="ws-x" data-ws-photo-x="${i}" aria-label="${esc(t('wh.ws.photoDrop'))}">✕</button></span>`).join('')}${files.length < 6 ? `<label class="phot add ws-add-ph">${esc(t('wh.ws.photoAdd'))}<input type="file" accept="image/*" multiple data-ws-file hidden></label>` : `<span class="muted small">${esc(t('wh.ws.photoMax'))}</span>`}`;
   }
+  /**
+   * Card 25 (c06b): above «سجّل الاستلام», what the save does to the job: «بعد ما تسجّل، شغل … بيروح للإنتاج يتفحص.» or
+   * «شغل … بيفضل مستني لحد ما يرجع الباقي من …». Never for a blind count (the server sends no `goes` then).
+   */
+  function goesHtml(kit, ho, typed) {
+    if (!kit.seesQty()) return '';
+    return goesSaid(ho, typed, kit.qtyOf).map((g) => `<p class="muted small ws-rest ws-goes" data-ws-go="${g.kind}">${kit.esc(g.kind === 'check' ? kit.t('wh.ws.goesCheck', { order: g.orderNo }) : kit.t('wh.ws.goesWait', { order: g.orderNo, house: iso(houseName(kit, ho)) }))}</p>`).join('');
+  }
+  /** A number as typed in the page's digits («١٢» on the Arabic page), never grouped, so the boxes read it back. */
+  const digits = (kit) => (v) => {
+    const s = String(round3(v));
+    return kit.ar() ? s.replace(/[0-9]/g, (x) => '٠١٢٣٤٥٦٧٨٩'[Number(x)]).replace('.', '٫') : s;
+  };
+  /** The day a slip was handed over, day and month: «٣٠ نوفمبر» / “30 Nov”. */
+  function shortDay(kit, d) {
+    if (!kit.isDay(d)) return '';
+    return new Date(`${d}T12:00:00Z`).toLocaleDateString(kit.ar() ? 'ar-EG' : 'en-GB', { day: 'numeric', month: kit.ar() ? 'long' : 'short', timeZone: 'UTC' });
+  }
+  /**
+   * Card 5 (#287): beside the return form, the slip folded to one line «إيصال WS-0003، ١ صنف، اتسلّم ٣٠ نوفمبر ▾»;
+   * opened, today's slip as it was (print, WhatsApp, «الغي التسليم ده»).
+   */
+  function foldHtml(kit, st, ho) {
+    const { esc, t } = kit;
+    const n = (ho.lines || []).length;
+    const line = t('wh.ws.slipLine', { no: iso(ho.no), items: t(`wh.ws.slipItems.${piecesKey(n)}`, { n: kit.num(n) }), date: shortDay(kit, ho.date) });
+    return `<details class="na-fold ws-fold" data-ws-fold="${esc(ho.id)}"${(st.fold || {})[ho.id] ? ' open' : ''}><summary>${esc(line)}</summary><div class="in">${slipCard(kit, st, ho)}</div></details>`;
+  }
   function backForm(kit, d, st, ho) {
     const { esc, t } = kit;
     const typed = ((st.back ||= {})[ho.id] ||= {});
@@ -551,12 +620,14 @@ window.AdminWarehouseWs = (() => {
     return `<div class="wcard ws-back" data-ws-back="${esc(ho.no)}">
         <div class="whead"><h2>${esc(t('wh.ws.back'))}<small>${esc(sub)}</small></h2></div>
         ${backAt}
+        ${q ? `<button type="button" class="btn btn-block ws-allok" data-ws-allok>${esc(t('wh.ws.allOk'))}</button>${(st.allOk || {})[ho.id] ? kit.rule('✓', esc(t('wh.ws.allOkHint')), 'ok ws-allok-hint') : ''}` : ''}
         ${q ? `<div class="gap ws-gap" data-ws-boxes>${boxes(kit, tot, { sentLabel: anyBack ? 'wh.ws.k.out' : 'wh.ws.k.sent', sent: anyBack ? tot.out : tot.sent })}</div>` : ''}
         ${kit.table(cols, rows, null, 'stack ws-bt')}
         <span class="f ws-phlabel">${esc(t('wh.ws.photos'))}</span>
         <div class="wacts ws-photos">${photosHtml(kit, st)}</div>
         <div data-ws-rule>${backRule(kit, d, ho, tot, typedLines(kit, lines, typed))}</div>
         <p class="muted small ws-rest">${esc(t('wh.ws.restStays'))}</p>
+        <div data-ws-goes>${goesHtml(kit, ho, typed)}</div>
         ${st.errAt === 'back' ? errRule(kit, st.err) : ''}
         <button type="button" class="btn btn-primary btn-block" data-ws-save>${esc(t('wh.ws.save'))}</button>
       </div>`;
@@ -573,6 +644,8 @@ window.AdminWarehouseWs = (() => {
     if (bx) bx.innerHTML = boxes(kit, tot, { sentLabel: anyBack ? 'wh.ws.k.out' : 'wh.ws.k.sent', sent: anyBack ? tot.out : tot.sent });
     const r = root.querySelector('[data-ws-rule]');
     if (r) r.innerHTML = backRule(kit, d, ho, tot, typedLines(kit, lines, typed));
+    const g = root.querySelector('[data-ws-goes]');
+    if (g) g.innerHTML = goesHtml(kit, ho, typed);
     lines.forEach((l, i) => {
       const row = typed[rowKey(l)] || {};
       const tr = root.querySelector(`[data-ws-line="${i}"]`);
@@ -661,8 +734,10 @@ window.AdminWarehouseWs = (() => {
     // (Stage 2: a slip waiting for «سلّم»: nothing is at the printer or workshop yet, nothing to count back.)
     if (ho.status === 'pending') return `${backBtn(kit)}${slipCard(kit, st, ho)}`;
     const backs = backsOf(d, ho);
-    const right = ho.status === 'out' && kit.has('wh.workshop') ? backForm(kit, d, st, ho) : backSummary(kit, d, ho, backs);
-    return `${backBtn(kit)}<div class="g2 even">${slipCard(kit, st, ho)}${right}</div>${gapCards(kit, ho, backs)}${returnsCard(kit, ho, backs)}`;
+    // (Card 5: with the return form, the slip folds to one line, so the form starts on the first screen.)
+    const form = ho.status === 'out' && kit.has('wh.workshop');
+    const right = form ? backForm(kit, d, st, ho) : backSummary(kit, d, ho, backs);
+    return `${backBtn(kit)}<div class="g2 even">${form ? foldHtml(kit, st, ho) : slipCard(kit, st, ho)}${right}</div>${gapCards(kit, ho, backs)}${returnsCard(kit, ho, backs)}`;
   }
 
   function html(kit, d) {
@@ -713,6 +788,8 @@ window.AdminWarehouseWs = (() => {
     const n = res.note;
     if (s.plan.productName) NAMES.set(n.id, s.plan.productName);
     Object.assign(st, { slip: null, open: n.id, err: '', errAt: '' });
+    // (Just handed over: the slip open, to print or send.)
+    (st.fold ||= {})[n.id] = true;
     dropFiles(st);
     kit.toast(t('wh.ws.given', { no: n.no, house: iso(houseName(kit, n)) }));
     try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
@@ -741,6 +818,7 @@ window.AdminWarehouseWs = (() => {
     const res = await post(kit, st, 'slip', `/api/admin/warehouse/handovers/${encodeURIComponent(ho.id)}/hand`, {});
     if (!res || !res.note) { kit.render(); return; }
     Object.assign(st, { open: res.note.id, slip: null, err: '', errAt: '' });
+    (st.fold ||= {})[res.note.id] = true;
     kit.toast(t('wh.ws.handed', { no: res.note.no, house: iso(houseName(kit, res.note)) }));
     try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
     await kit.refresh();
@@ -766,9 +844,13 @@ window.AdminWarehouseWs = (() => {
     }
     dropFiles(st);
     delete st.back[ho.id];
+    if (st.allOk) delete st.allOk[ho.id];
     Object.assign(st, { err: '', errAt: '' });
+    // (Card 25: the jobs the count sent on to the check, «شغل … راح للإنتاج يتفحص.»; not to a blind count, which it would
+    // tell whether it was short.)
+    const went = kit.seesQty() ? [...new Set((res.moved || []).map((x) => x.orderNo).filter(Boolean))].map((o) => t('wh.ws.toCheck', { order: o })) : [];
     if (failed) kit.toast(t('wh.ws.photoFail', { msg: failed }), 'error');
-    else kit.toast(t(wr.status === 'waiting' ? 'wh.ws.savedGap' : chargedByDefault(wr) ? 'wh.ws.savedCharged' : 'wh.ws.saved', { no: wr.no, house: iso(houseName(kit, ho)) }));
+    else kit.toast([t(wr.status === 'waiting' ? 'wh.ws.savedGap' : chargedByDefault(wr) ? 'wh.ws.savedCharged' : 'wh.ws.saved', { no: wr.no, house: iso(houseName(kit, ho)) }), ...went].join(' '));
     try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
     await kit.refresh();
   }
@@ -788,11 +870,12 @@ window.AdminWarehouseWs = (() => {
     const st = kit.state('ws');
     const at = (sel) => e.target.closest(sel);
     let x;
-    if (at('[data-ws-list]')) { dropFiles(st); Object.assign(st, { open: null, slip: null, err: '', errAt: '' }); kit.render(); toTop(); return true; }
+    if (at('[data-ws-list]')) { dropFiles(st); Object.assign(st, { open: null, slip: null, focus: null, focusSeen: null, err: '', errAt: '' }); kit.render(); toTop(); return true; }
     if ((x = at('[data-ws-open]'))) {
       if (!x.dataset.wsOpen) return true;
       if (st.open !== x.dataset.wsOpen) dropFiles(st);
-      Object.assign(st, { open: x.dataset.wsOpen, slip: null, err: '', errAt: '' });
+      if (x.dataset.wsFoldTo) (st.fold ||= {})[x.dataset.wsOpen] = x.dataset.wsFoldTo === '1';
+      Object.assign(st, { open: x.dataset.wsOpen, slip: null, focus: null, focusSeen: null, err: '', errAt: '' });
       kit.render();
       toTop();
       // (Phones for WhatsApp: asked for once, the first time a slip is open.)
@@ -812,6 +895,16 @@ window.AdminWarehouseWs = (() => {
       return true;
     }
     if (at('[data-ws-save]')) { await saveBack(kit, d); return true; }
+    // (Card 5: the fold remembers whether it is open; the page's own <details> opens it.)
+    if ((x = at('[data-ws-fold] > summary'))) { (st.fold ||= {})[x.parentElement.dataset.wsFold] = !x.parentElement.open; return true; }
+    if (at('[data-ws-allok]')) {
+      const ho = findHo(d, st.open);
+      if (!ho || !kit.seesQty()) return true;
+      (st.back ||= {})[ho.id] = allOk(linesOut(ho), st.back[ho.id], digits(kit));
+      (st.allOk ||= {})[ho.id] = true;
+      kit.render();
+      return true;
+    }
     if ((x = at('[data-ws-photo-x]'))) {
       const f = (st.files || [])[Number(x.dataset.wsPhotoX)];
       if (f) { try { URL.revokeObjectURL(f.url); } catch (err) { /* gone */ } URLS.delete(f.url); st.files = st.files.filter((y) => y !== f); }
@@ -873,7 +966,22 @@ window.AdminWarehouseWs = (() => {
     URLS.clear();
   }
 
-  window.AdminWarehouse.register('ws', { load, html, click, input, change, busy, reset });
+  /**
+   * After drawing: a slip asked for from elsewhere (card 6's «اليوم» card with several slips: `focus`, a slip's id)
+   * marked on the list, and scrolled into view once; until the person opens something.
+   */
+  function after(root, kit) {
+    const st = kit.state('ws');
+    if (!st.focus || st.open || st.slip) return;
+    const row = [...root.querySelectorAll('.wrow[data-ws-open]')].find((x) => x.dataset.wsOpen === st.focus);
+    if (!row) return;
+    row.classList.add('ws-focus');
+    if (st.focusSeen === st.focus) return;
+    st.focusSeen = st.focus;
+    try { row.scrollIntoView({ block: 'center' }); } catch (e) { /* none */ }
+  }
+
+  window.AdminWarehouse.register('ws', { load, html, after, click, input, change, busy, reset });
 
   /**
    * For the job's «إرسال للمطبعة/الورشة» panel (admin.js): opens «المخزن» → «المطابع والورش» with a new slip ready for that piece.
