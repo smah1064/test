@@ -1209,6 +1209,42 @@ approved; the "Test" lines are filled in as each stage is built.
   throws the warehouse's HttpError. The wiring in the send route and the send panel was written by the «Warehouse»
   chat in commits titled "Wiring (main chat to review)", marked `// wh:`.
 
+### W-100. A made piece back from a customer: its cost and where it comes back from (#267, #268)
+- **Date / who:** 4 Dec 2026. #267 is Management's decision of 4 Dec 2026 (on the issue); #268 is a QA fault. Built by
+  the «Warehouse» chat in the batch Management OK'd with "Yes go ahead" (4 Dec 2026).
+- **#267:** a kept piece goes into 1345 «منتجات جاهزة (مرتجعة)» at its blank + the printer's or workshop's charge only.
+  «أخرى» (5150) stays a cost of the first order and never comes back.
+  - When the charge isn't priced yet, the piece takes the estimate the books took at shipping (D-75: the product's
+    typed print and embroidery costs). The return's line is flagged `houseEstimate`.
+  - When the charge is priced (`PUT …/job-charges`, a printer's invoice), `whControl.settleHouseCost(db, itemId)` moves
+    every flagged line to the real charge: a waiting line takes the new number; a kept piece's lot is repriced
+    (1345 ↔ 5200, the same way a bill's price reprices a lot, and pieces already used from it follow); a «هالك» line's
+    waste moves with it (5400 ↔ 5200). The decision's `cost` follows.
+  - Wiring (main chat to review): two lines in `src/app.js` and `src/house-invoice.js` call it after a charge is priced.
+- **#268:** a gift copy's own blank was booked to 5500 «هدايا» (#263), so its return comes back off 5500, kept or made
+  waste, never off 5100. The printer's charge for a gift copy comes back off 5500 too.
+- **Tests:** `test/wh-fix-267-268.test.js` (the issue's table: priced at the estimate, priced at 35, priced before the
+  decision, «هالك» then priced, a gift kept and made waste).
+
+### W-101. #282's warehouse faults (QA, 4 Dec 2026)
+- **F11:** «خليها علينا» is outlined (`btn`), as on the approved picture `ni-w4a`; only «حمّلها لهم» is filled.
+- **W2:** the kept piece's cost line names the printer or workshop: «تكلفتها … = خامة سادة … + المطبعة/الورشة …».
+- **F23 (the reports):** with several places and pieces on the way, the stock value's tables were wider than a 1366
+  screen in English (103 px with three places). A report's column names now break between their words, so the tables
+  fit first; past that a table scrolls inside its card (screens over 700 px; a phone stacks it; print keeps it whole).
+  The stock item's card at 360 in English fits with the same three places (checked in `wh-rep.e2e.js`).
+- **The send panel's blanks block (points 1–8 of #282's first comment) and #265:**
+  - «لـ» plus a no-break space before a name, an order number or a count, never glued to it.
+  - Codes and order numbers never break («POD-» / «1034»); the blank's name and code stack on a phone.
+  - One piece reads «قطعة واحدة منهم محجوزة ليه» (and «قطعتين…», «٣ قطع…», «١١ قطعة…»).
+  - The «على الإيصال» box starts in the page's digits, has its own width (72 px, never under 64) and shows 4 digits.
+  - The shelf is the same number as the item's line in «المخزن» and the job's row in «الإنتاج»: waste waiting for
+    Management (#222) stays on the shelf there, so `GET …/send-slip` now answers `shelf` as the line shows it and
+    `wasteHeld` apart («قطعة واحدة منهم هالك مستني الإدارة»). Only `shelf − wasteHeld` goes on a slip; more is
+    «أكتر من المتاح», and the server still refuses held pieces (`whWasteHeld`).
+  - «🖨️ اطبع» sits on its own row under the slip's sentence.
+  - English: "the storekeeper at {place}", not "{place}'s storekeeper".
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
