@@ -64,12 +64,15 @@
 .pm-miss button { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; min-height: 30px; padding: 3px 12px; border-radius: 999px; background: #fff1c2; color: #6b4a00; display: inline-flex; align-items: center; gap: 6px; }
 .pm-miss button.on { background: var(--ink); color: #fff; }
 .pm-miss button small { font-size: 12.5px; font-weight: 700; opacity: .8; }
-.pm-miss button:focus-visible, .pm-menu-item:focus-visible, .pm-groups .na-chip:focus-visible, .pm-cats .na-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.pm-miss button:focus-visible, .pm-menu-item:focus-visible, .pm-thumb:focus-visible, .pm-groups .na-chip:focus-visible, .pm-cats .na-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pm-miss .ok { color: #0f5c2e; font-weight: 600; }
 /* (The list lets a row's "more" list hang out of it, so its corners are rounded on the rows themselves.) */
 #pm-rows.na-list { display: block; overflow: visible; }
 #pm-rows.is-empty { border: 0; background: transparent; }
-#pm-rows .pm-row { position: relative; grid-template-columns: 52px minmax(0, 1.2fr) 112px minmax(0, 1.1fr) 252px; gap: 14px; padding: 8px 16px; }
+/* A row opens its product on a tap anywhere on it; only «⋯» is a button on it (#295): the last column holds just «⋯»
+   (a product kept on its own page shows its note there instead). */
+#pm-rows .pm-row { position: relative; grid-template-columns: 52px minmax(0, 1.2fr) 112px minmax(0, 1.1fr) minmax(44px, auto); gap: 14px; padding: 8px 16px; }
+#pm-rows .pm-row.is-tap { cursor: pointer; }
 #pm-rows .pm-row:first-child { border-start-start-radius: 13px; border-start-end-radius: 13px; }
 #pm-rows .pm-row:last-child { border-end-start-radius: 13px; border-end-end-radius: 13px; }
 /* Every other row shaded, as on the other screens. */
@@ -90,11 +93,12 @@
 .pm-row-acts { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; justify-content: flex-end; min-width: 0; }
 .pm-row-acts .btn { white-space: nowrap; }
 .pm-dots { min-width: 40px; padding-inline: 8px; font-size: 18px; line-height: 1; letter-spacing: 1px; }
+#pm-rows .pm-dots { width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; justify-content: center; }
 /* The short list behind a row's "more" button. */
 .pm-menu { position: absolute; z-index: 15; inset-inline-end: 12px; top: calc(100% - 8px); min-width: 216px; padding: 6px; display: grid; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 24, 40, .18); }
 .pm-menu[hidden] { display: none; }
 .pm-menu.is-up { top: auto; bottom: calc(100% - 8px); }
-.pm-menu-item { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); text-align: start; text-decoration: none; cursor: pointer; }
+.pm-menu-item { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); text-align: start; text-decoration: none; cursor: pointer; }
 .pm-menu-item:hover { background: #f3f4f7; }
 .pm-menu-danger { color: #b3261e; }
 .pm-empty-btn { margin-top: 12px; }
@@ -475,17 +479,17 @@ body.na:has(#tab-products:not([hidden]) .pm-sec-foot.is-on) #toast-root { bottom
   /* (the row's own words stay put while its chips slide under them) */
   .pm-miss b { position: sticky; inset-inline-start: 0; z-index: 1; align-self: stretch; display: inline-flex; align-items: center; padding-inline-end: 8px; margin-inline-end: -8px; background: #f3f4f7; }
   .pm-miss button { min-height: 44px; padding-inline: 14px; }
-  /* a row: picture, name, price; its tags; then three finger-size buttons */
-  #pm-rows .pm-row { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "pic main price" "pic tags tags" "acts acts acts"; gap: 6px 12px; padding: 12px; }
+  /* a row (#295): picture; name, the price under it, its tags under that; «⋯» at the row's end */
+  #pm-rows .pm-row { grid-template-columns: 52px minmax(0, 1fr) 44px; grid-template-areas: "pic main acts" "pic price acts" "pic tags acts"; grid-template-rows: auto auto auto; gap: 2px 12px; padding: 12px; }
   #pm-rows .pm-thumb { grid-area: pic; align-self: start; }
   #pm-rows .pm-row-main { grid-area: main; }
-  #pm-rows .pm-price { grid-area: price; font-size: 14px; }
+  #pm-rows .pm-price { grid-area: price; font-size: 14px; font-weight: 400; color: var(--ink-2); }
   #pm-rows .pm-pills { grid-area: tags; }
-  #pm-rows .pm-row-acts { grid-area: acts; margin-top: 4px; }
-  #pm-rows .pm-row-acts .btn { flex: 1 1 auto; min-height: 44px; }
-  #pm-rows .pm-row-acts .pm-dots { min-width: 48px; flex: 0 0 48px; }
+  #pm-rows .pm-row-acts { grid-area: acts; align-self: center; }
+  /* a product kept on its own page: its note on a line of its own, under the tags */
+  #pm-rows .pm-row.is-own { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "pic main main" "pic price price" "pic tags tags" "pic acts acts"; }
+  #pm-rows .pm-row.is-own .pm-row-acts { justify-content: flex-start; margin-top: 4px; }
   .pm-line2 { display: none; }
-  .pm-menu-item { min-height: 44px; }
   .pm-more .btn { width: 100%; min-width: 0; }
   .pm-log > summary { min-height: 44px; }
   /* the edit page: header in three lines, chips slide, the Save bar one line above the bottom bar */

@@ -74,7 +74,7 @@ test('a lantern job: the workshop pack first on its card and ticked to send; the
     // (The list draws 50 rows at a time, redesign stage 4 of #67: the lantern is searched for.)
     await page.fill('#pm-q', 'familyfanous');
     await page.waitForSelector('#pm-root [data-pm-act="edit"][data-id="familyfanous"]');
-    await page.click('#pm-root .pm-row-acts [data-pm-act="edit"][data-id="familyfanous"]');
+    await page.click('#pm-root .pm-thumb[data-pm-act="edit"][data-id="familyfanous"]');
     const btn = page.locator('.pm-ehead-btns [data-download$="/lanterns/familyfanous/workshop-pack.zip"]');
     await btn.waitFor();
     assert.match(await btn.textContent(), /ملف الورشة كامل \(ZIP\)/);
