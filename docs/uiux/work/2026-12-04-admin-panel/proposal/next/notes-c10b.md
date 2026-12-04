@@ -17,6 +17,7 @@ Own scratch copy of the golden data (`ui4-data`), server on port 4474, signed in
 ## Forced choices
 - Picture 2: «كشف الحساب» (545 px tall, between the money buttons and the bills) is hidden (`display:none`) so the money line and the bills fit one picture. The page keeps it; it is only left out of the picture. The waiting-money and house-invoice cards were not in card 10's picture either (none in this data).
 - The amber line is a `na-tag amber` (existing component), not plain text like «أيام الآجل: ٣٠ يوم» in card 10; so the "not set" state stands out as the spec asks. The build may use plain amber text instead.
+- Redrawn after the design-system check (`ds-check-2.md`): the days line keeps card 10's shape («أيام الآجل:» plain text, only «مش متحددة» is the amber tag), and the hint and «حددها» sit in one wrapping row, so the ring holds no empty band. This replaces the first choice of an all-amber line and the stacked hint and button (and the matching "airy ring" remark below); picture 2 is now 780 css px high.
 - The fold's ▴ comes from CSS on the summary (the title text is exactly «رجع منهم (١)»).
 - On the bills' tags I added 4 px top margin only so the blue ring does not cross the line above (today the tag's box overlaps the title's box by 2.5 px; nothing visible changes).
 - Picture 3's page behind the window is today's page (dimmed), not card 10's reordered page.
