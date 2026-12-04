@@ -37,3 +37,12 @@ test('W3, W5, W6: no plain «خامة», no cash on delivery, a printer\'s mista
 test('the storekeeper\'s phone bar: only what that role opens (no «الإنتاج»)', () => {
   assert.match(read('public/js/admin.js'), /warehouse: \['today', 'warehouse'\] \}/);
 });
+
+test('F19–F21: the cards open the right place; the approvals count has the waiting transfers', () => {
+  const today = read('public/js/admin-today.js');
+  assert.match(today, /houseLate: \{[^}]*go: \{ tab: 'housejobs', chip: 'late' \}/);
+  assert.match(today, /sampleArrived: \{[^}]*go: \{ tab: 'housejobs', chip: 'sampleIn' \}/);
+  assert.match(today, /house: \{ icon: 'building', label: 'sh\.q\.house', go: \{ tab: 'queue' \} \}/);
+  assert.match(read('public/js/admin.js'), /if \(g\.tab === 'housejobs' && window\.AdminHouseJobs && AdminHouseJobs\.chip\) AdminHouseJobs\.chip\(g\.chip \|\| 'all'\);/);
+  assert.match(read('src/warehouse-routes.js'), /whControl\.returnsWaiting\(db\) \+ trans\.waitingGaps\(db\)\.length;/);
+});

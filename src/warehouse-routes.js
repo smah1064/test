@@ -2272,7 +2272,8 @@ function mount(app, deps) {
   /** What waits for Management's decision in «الموافقات» (count differences, workshop gaps, waste): one each. */
   const waitingDecisions = () => {
     const db = store.db;
-    return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length + whControl.returnsWaiting(db);
+    // (With the transfers waiting too, as «الموافقات» itself counts them: the badge read ٦, then ٧ once opened. #282 F20.)
+    return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length + whControl.returnsWaiting(db) + trans.waitingGaps(db).length;
   };
   return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend, noSlipOf, noSlipAll };
 }

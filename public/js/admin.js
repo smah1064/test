@@ -620,6 +620,8 @@
       else if (g.chip || g.pay) AdminOrderFilters.preset({ chip: g.chip, pay: g.pay });
     }
     if (g.tab === 'customers' && g.q != null) $('cu-q').value = g.q;
+    // («عند المطابع والورش» from a card: on that card's chip, never the one last pressed there. #282 F19.)
+    if (g.tab === 'housejobs' && window.AdminHouseJobs && AdminHouseJobs.chip) AdminHouseJobs.chip(g.chip || 'all');
     scrollTo(0, 0);
     if (!(await openTab(g.tab))) return;
     // (An order: All orders filtered to it, and the order itself open beside the list: QA #67.)

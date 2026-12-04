@@ -41,10 +41,10 @@
     approvals: { key: 'approvals', title: 'sh.n.approvals', hint: 'sh.n.approvalsHint', go: { tab: 'approvals' } },
     transfers: { key: 'transfers', title: 'sh.n.transfers', hint: 'sh.n.transfersHint', go: { tab: 'orders', pay: 'check' }, look: 'urgent' },
     houseBack: { key: 'houseBack', title: 'sh.n.houseBack', hint: 'sh.n.houseBackHint', go: { tab: 'queue' }, look: 'warn' },
-    houseLate: { key: 'houseLate', title: 'sh.n.houseLate', hint: 'sh.n.houseLateHint', go: { tab: 'housejobs' }, look: 'urgent' },
+    houseLate: { key: 'houseLate', title: 'sh.n.houseLate', hint: 'sh.n.houseLateHint', go: { tab: 'housejobs', chip: 'late' }, look: 'urgent' },
     // (#123: a printer's day after the customer's; a sample photo waiting for our check. Shown only when there is one.)
-    houseAfterCustomer: { key: 'houseAfterCustomer', title: 'sh.n.houseAfterCustomer', hint: 'sh.n.houseAfterCustomerHint', go: { tab: 'housejobs' }, look: 'urgent', hideZero: true },
-    sampleArrived: { key: 'sampleArrived', title: 'sh.n.sampleArrived', hint: 'sh.n.sampleArrivedHint', go: { tab: 'housejobs' }, hideZero: true },
+    houseAfterCustomer: { key: 'houseAfterCustomer', title: 'sh.n.houseAfterCustomer', hint: 'sh.n.houseAfterCustomerHint', go: { tab: 'housejobs', chip: 'all' }, look: 'urgent', hideZero: true },
+    sampleArrived: { key: 'sampleArrived', title: 'sh.n.sampleArrived', hint: 'sh.n.sampleArrivedHint', go: { tab: 'housejobs', chip: 'sampleIn' }, hideZero: true },
     waitingItem: { key: 'waitingItem', title: 'sh.n.waitingItem', hint: 'sh.n.waitingItemHint', go: { tab: 'queue', at: 'gather' }, look: 'warn' },
     unpaid: { key: 'unpaidOrders', title: 'sh.n.unpaid', hint: 'sh.n.unpaidHint', go: { tab: 'orders', pay: 'unpaid' }, look: 'warn' },
     noCosts: { key: 'noCosts', title: 'sh.n.noCosts', hint: 'sh.n.noCostsHint', go: { tab: 'accounts' }, look: 'warn' },
@@ -103,7 +103,8 @@
     product: { icon: 'box', label: 'sh.q.product', go: { tab: 'products', at: 'new' } },
     member: { icon: 'team', label: 'sh.q.member', go: { tab: 'staff', at: 'add' } },
     film: { icon: 'film', label: 'sh.q.film', go: { tab: 'film' } },
-    house: { icon: 'building', label: 'sh.q.house', go: { tab: 'houses' } },
+    // («ابعت شغل لمطبعة أو ورشة»: sending is done from «الإنتاج», not from the list of printers and workshops: #282 F21.)
+    house: { icon: 'building', label: 'sh.q.house', go: { tab: 'queue' } },
     find: { icon: 'list', label: 'sh.q.find', go: { tab: 'orders', at: 'search' } },
     expense: { icon: 'plus', label: 'sh.q.expense', go: { tab: 'accounts', at: 'expense' } },
     couponTag: { icon: 'tag', label: 'sh.q.coupon', go: { tab: 'coupons', at: 'new' } },
