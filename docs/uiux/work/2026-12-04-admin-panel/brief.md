@@ -61,11 +61,31 @@ The dashboard only (`/admin`): the 24 menu screens and everything inside them (p
 messages), for the six roles (Management, Finance, Operations, Catalogue, storekeeper, Marketing: `src/roles.js`),
 on a phone (360 × 780) first and a computer (1366 × 800), in Arabic first (right to left) and English second.
 The map of the menu is in `docs/uiux/work/2026-12-04-site-study/ux-admin.md` §1. The code studied is the live
-branch at commit `384824a` (4 Dec); the main chat keeps building, so say the commit you looked at.
+branch at commit `13c7d58` (4 Dec, 09:39 Cairo), merged into `uiux/design-work`. Files written before 12:30 Cairo
+(`study/process-order.md`, the first part of `process-stock.md`, `ledger-history.md`, `research.md`) cite lines at
+the earlier commit `384824a`: use `git show 384824a:<file>` when a cited line does not match. Since then the main
+chat made live #251 (simpler job rows in «الإنتاج»), #254, #256, #257, #258, #259, #260 (this account's requests of
+this morning), part of #255, and the Warehouse chat's #261 (no printing in house: the send panel's slip, hand-over
+to printers and workshops). They are part of today's dashboard: study them as they are now.
 
 Not in scope: the customer site (except where a dashboard screen links to it), new features, a new visual identity.
 **Keep today's look** (colours, fonts, buttons: he prefers it, 28 and 29 Nov). The change is in structure, order,
 amount, consistency and words.
+
+## Work economically (added 12:30 Cairo, 4 Dec)
+
+The account has a usage limit, and this morning it stopped every specialist at once. A specialist that reads
+everything and takes hundreds of small steps stops everyone's work, so:
+
+- Read only what your task names. In a large file (over about 300 lines) find your part with `grep -n` and read
+  that part, not the whole file. Never read `study/ledger-history.md` whole: the short `study/decisions-digest.md`
+  replaces it once it exists.
+- Do browser work in a few larger scripts that save everything they see (pictures, the texts on the screen, a step
+  log) and then read the log, rather than many small runs. Plan the script before you run it.
+- Look only at the pictures you need.
+- Write your report as you go, section by section. If you are stopped, what you wrote is kept and the next
+  specialist continues from it.
+- When your task's output is complete, stop: no extra polish, no second pass that was not asked for.
 
 ## Rules for everyone on this task
 
@@ -81,7 +101,8 @@ amount, consistency and words.
    (`study/ledger-history.md`, `study/ledger-inflight.md`, once written) list them. Because he now asks for an
    easier, cleaner, more organized dashboard, you MAY propose changing an approved thing when it clearly serves
    that, but you must mark it **"changes what he approved (what, date, source)"** so he decides knowingly. Never
-   present it as a mistake. Things already sent to the main chat today (#251, #254 to #260) are not raised again.
+   present it as a mistake. Things already sent to the main chat today are not raised again: #251, #254 and #256 to #260 are live since
+   this morning (study them as built), #255 is partly built.
 3. Evidence: every claim was seen on the running local copy (screenshot path + screen or selector) or read in the
    code (`file:line`). Nothing from memory, nothing assumed. Say plainly what you did not check.
 4. This account designs; it never changes the site. Write only inside `docs/uiux/work/2026-12-04-admin-panel/`, in
