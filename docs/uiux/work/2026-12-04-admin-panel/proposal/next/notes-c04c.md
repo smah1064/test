@@ -67,3 +67,23 @@ Rings drawn afterwards.
   detail to check, not a design matter.
 - «🖨️ اطبع» sits at the end of the slip sentence (today's inline place), so on the phone it lands mid-card, away from
   the buttons below.
+
+## Hand-over pictures (card 23 approved; for the builder)
+
+Same order (POD-1034 on the `ui1/data` scratch copy), same role (Operations), same method: real queue and send panel,
+run-time changes only, the blanks block, button words and slip line from today's module for both jobs at once
+(`html/label/after` with `send-slip?jobs=S,M`), WS-0004 only the counter's next number, nothing sent, no slip made.
+Files in `next/img/handoff/`: `c4c-1-slip-1366-ar`, `c4c-1-slip-360-en`, `c4c-2-sent-1366-ar`, `c4c-2-sent-360-en`.
+Rings as in the originals (block + button; result card).
+
+- Forced choice: at 1366 the send panel is today's side panel (about 480 px) over the dimmed page; the picture keeps the full 1366 width, so the queue behind it shows.
+- Seen, not changed: at 1366 the slip table is today's real table (columns), not the phone's stacked lines; in its narrow «الطلب» column «POD-1034» breaks as «POD-» / «1034». The 360 pictures do not have this; it is today's single-slip table at that panel width.
+- Seen, not changed: at 1366 the item codes (1001-01-01 / 02) stay whole; at 360 English they break «1001-01-» / «01», as in the Arabic 360 picture.
+- Seen, not changed: at 1366 «🖨️ اطبع» lands at the end of the slip sentence's second line; at 360 English «🖨️ Print» lands after "hand them over." on its own last line. Both are today's inline place.
+- Seen, not changed: the long workshop name wraps over two lines in the title of the result card at 360 English and inside the slip lines; at 1366 it fits the title on one line.
+- Seen, not changed: Arabic data inside English lines, kept as data, isolated by today's code or by <bdi>: the workshop name, the storekeeper's first name in «Handed over by» and "waits for … / waiting for …", and the blank's Arabic name «تيشيرت سادة قطن» before "White S/M".
+- Seen, not changed: the place name comes out in English as "Warehouse" (today's place label), so the tick reads "for Warehouse's storekeeper to hand over".
+- Seen, not changed: in the 1366 picture the queue row behind the panel shows piece M «على الرف ٣٠» while the slip says shelf ٢٩ (the data detail already noted).
+- English from today's keys: `wh.sd.*` block and button ("Send, with the blanks’ slip (2 pieces)"), `wh.sd.madeWait`, `wh.ws.print` "Print", `film.sentWa` with today's day format ("Tue 8 Dec"), `houses.sentWhatsApp`, `houses.openWhatsApp`, `film.seeHouses`, close "Close"; from the approved handoff tables (NEW keys): `pq.pick.title.two`, `pq.pick.list`, `pq.pick.whoHelp`, `pq.pick.done` with `wh.ws.pc.two` "2 pieces".
+- Forced choice (as in c4b): the head's sub-line "POD-1034 · 2 of 2 items" and the row's " · 1 piece" have no English key in the spec; I used the same English as the c4b hand-over pictures.
+- No key without English text was met.
