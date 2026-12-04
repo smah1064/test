@@ -83,3 +83,4 @@ Each list then ends as today: who is signed in, «غيّر كلمة السر ب�
   Finance's list «المخزن» sits between «العملاء» and «الفلوس» and could still be taken as the last of «العملاء».
 - **Names in the pictures.** The sheet's own line «<name>، <role>» shows the test people's made-up names; file names
   and these notes use roles only.
+- **Rings redrawn (qa-2 row 26.5).** In every AFTER picture each ring is now drawn inside its entry's own box, starting at least 5 px below the heading above it and clear of the «✕» box; nothing else changed.
