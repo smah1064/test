@@ -54,6 +54,7 @@ chips to the card would be about 2,050 px tall (the limit is about 1,400). Not t
 - **Toast (c12b-2):** «IN-0004» breaks across the two lines as «IN-» / «0004» at 360 (the toast wraps the long
   summary). Drawn as the page's toast draws it; it reads badly. Suggest the code number be kept unbroken (`<bdi>` /
   no-break) in toasts, or a shorter toast.
+- **Toast redrawn:** «IN-0004» is now wrapped in a no-break `<bdi>` inside the page's toast (words unchanged), so it stays whole: the toast reads «اتبعت للإدارة للموافقة: تصحيح إذن استلام:» / «IN-0004، مورد المجات والزجاج (تجريبي)، ٢٧ نوفمبر». The builder should keep codes unbroken in real toasts too.
 - **Form label (c12b-1):** «زمزمية مياه سادة · أبيض 750 مل: اتسجل ١٢، والصح كام؟» wraps, leaving «كام؟» alone on the
   second line. Readable; drawn as specified.
 - **Form note:** «… لحد كده الإذن زي ما هو.» leaves «هو.» alone on its third line. Readable.
