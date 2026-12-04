@@ -11093,7 +11093,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const to = day(q.to) || today;
     const from = day(q.from) || finance.addDays(today, -90);
     const entries = finance.entriesOf(store.db, p.id);
-    return { party: p, summary: finance.partySummary(store.db, p, today), open: finance.openItems(entries, today, p.termsDays || 0), statement: finance.statement(entries, from, to), today };
+    return { party: p, summary: finance.partySummary(store.db, p, today), open: finance.openItemsFor(entries, today, p), statement: finance.statement(entries, from, to), today };
   }
   app.get('/api/admin/parties/:id', requireAdmin, (req, res) => {
     const p = partyFor(req.params.id);
@@ -11102,11 +11102,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     v.bills = (store.db.bills || []).filter((b) => b.partyId === p.id && !b.void).slice(-200).reverse();
     // A printing house: the jobs sent to it, newest first (each with where it is now), and its price list.
     if (p.kind === 'house') {
-      v.jobs = (store.db.jobCharges || []).filter((c) => c.partyId === p.id && !c.void).slice(-300).reverse().map((c) => {
-        const f = store.findItem(c.itemId);
-        return { ...c, itemStatus: f ? f.item.status : null, houseState: f && f.item.house ? f.item.house.state : null };
-      });
+      v.jobs = finance.houseJobs(store.db, p, v.today);
       v.prices = (store.db.housePrices || {})[p.houseId] || [];
+      // (#292: what it makes, set in «المطابع والورش» → «مين يطبع كل منتج».)
+      printersOnce();
+      v.makes = finance.houseMakes(store.db, p.houseId);
     }
     res.json({ ...v, places: finance.placesOf(store.db), payLimit: finSettings().payLimit, pending: pendingForParty(p.id) });
   });
