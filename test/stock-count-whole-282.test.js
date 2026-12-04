@@ -39,3 +39,13 @@ test('the warehouse\'s own counts still count one place', () => {
   const db = shop();
   assert.strictEqual(stock.countStock(db, { materialId: 'mug', counted: 39, date: '2026-12-04', at: '2026-12-04T10:00:00Z', id: 'c2' }).diff, 0);
 });
+
+// #282 F3 (W-79): the warehouse's first count is what was there before the books, not a month's waste or profit.
+// The books put it on 3300; «الحسابات» and «اليوم» (accounting.report) counted it in «أصناف مخزون هالكة أو ناقصة».
+test('the first count (opening) is left out of the report\'s stock losses; a later count is in', () => {
+  const accounting = require('../src/accounting');
+  const rep = (moves, lots) => accounting.report({ orders: [], costs: {}, expenses: [], settings: {}, jobCharges: [], stockMoves: moves, stockLots: lots, materials: [], recipes: {}, cashMoves: [], from: '2026-12-01', to: '2026-12-31' }).totals.stockLosses;
+  const day = '2026-12-03';
+  assert.strictEqual(rep([{ kind: 'count', opening: true, cost: 107194, date: day }], [{ source: 'count', opening: true, qty: 10, unitCost: 300, date: day }]), 0);
+  assert.strictEqual(rep([{ kind: 'count', cost: 50, date: day }], [{ source: 'count', qty: 1, unitCost: 20, date: day }]), 30);
+});

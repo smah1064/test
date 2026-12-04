@@ -516,8 +516,10 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   // at a count (less what a count found over), bank and wallet fees, the cash found short or over at a count, and
   // other income put in the cash book. By the day each was recorded for.
   let stockLosses = 0;
-  for (const m of stockMoves || []) if ((m.kind === 'waste' || m.kind === 'count') && !m.undone && m.date && inDays(m.date)) stockLosses += Number(m.cost) || 0;
-  for (const l of stockLots || []) if (l.source === 'count' && !l.void && l.date && inDays(l.date)) stockLosses -= (Number(l.qty) || 0) * (Number(l.unitCost) || 0);
+  // (The warehouse's first count, `opening`, is what was there before the books, not a month's waste or profit: W-79, as
+  // the books post it on 3300. #282 F3: «الحسابات» and «اليوم» counted it as profit.)
+  for (const m of stockMoves || []) if ((m.kind === 'waste' || m.kind === 'count') && !m.opening && !m.undone && m.date && inDays(m.date)) stockLosses += Number(m.cost) || 0;
+  for (const l of stockLots || []) if (l.source === 'count' && !l.opening && !l.void && l.date && inDays(l.date)) stockLosses -= (Number(l.qty) || 0) * (Number(l.unitCost) || 0);
   // «مستلزمات إنتاج اتصرفت» (D-73, the owner's picture point 5): production supplies used in the period, at their first
   // in, first out cost, each on the day it was used: handed to a printer or workshop (counted spent that day, owner's
   // answer 1 on #202) or issued in bulk; less what a printer or workshop gave back to stock (a lot `source: 'houseBack'`).
