@@ -196,3 +196,62 @@ test('a refund over what is left is refused in the form, before the "sure?" ques
     await ctx.close();
   }
 });
+
+// #285 (approved design, card 3): after a transfer makes an order paid, the box offers the next transfer to check,
+// oldest first, worked out when pressed; none left: «مفيش تحويلات تانية مستنية. ✓» and no button.
+test('after a transfer is confirmed, «Next transfer (n left) →» opens the next one; none left says so', { timeout: 150000 }, async () => {
+  const shot = async (o) => {
+    const up = await fetch(`${srv.base}/api/orders/${o.id}/proof?k=${o.key}`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: await png(300, 500, '#8a8') });
+    assert.strictEqual(up.status, 200);
+  };
+  const a = await placeOrder();
+  const b = await placeOrder();
+  const c = await placeOrder();
+  for (const o of [a, b, c]) await shot(o);
+  const login = await post('/api/admin/login', { password: 'secret' });
+  const { token } = await login.json();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'en'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const payFull = async (o) => {
+    await page.waitForSelector(`#na-panel.na-panel-order [data-dpay="${o.id}"] #dpay-amt-${o.id}`);
+    await page.fill(`#dpay-amt-${o.id}`, String(o.total));
+    await page.click(`[data-dpay-record="${o.id}"]`);
+    await page.click('dialog.ask-form button[type=submit]');
+    await page.waitForSelector(`[data-dpay="${o.id}"].dpay-paid`);
+  };
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#dash:not([hidden])');
+    await goTab(page, 'queue');
+    await page.waitForSelector(`[data-pay-open="${b.id}"]`);
+    await page.click(`[data-pay-open="${b.id}"]`);
+    await payFull(b);
+    // Two still wait (a and c); the oldest (a) comes next. The only filled button in the panel.
+    const next = page.locator(`[data-dpay-next="${b.id}"]`);
+    await next.waitFor();
+    assert.match(await next.textContent(), /Next transfer \(2 left\)\s*→/);
+    assert.strictEqual(await page.locator('#na-panel .btn-primary:visible').count(), 1, 'one filled button in the panel');
+    const h = await next.evaluate((x) => x.getBoundingClientRect().height);
+    assert.ok(h >= 44, `44 px high (${h})`);
+    await next.click();
+    await page.waitForFunction((n) => document.querySelector('#na-panel-h') && document.querySelector('#na-panel-h').textContent === n, a.number, { timeout: 10000 });
+    await payFull(a);
+    await page.waitForSelector(`[data-dpay-next="${a.id}"]`);
+    assert.match(await page.textContent(`[data-dpay-next="${a.id}"]`), /\(1 left\)/);
+    // Someone else confirms the last one meanwhile: pressing says none is left, and no button.
+    const r = await fetch(`${srv.base}/api/admin/orders/${c.id}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ amount: c.total }) });
+    assert.strictEqual(r.status, 200, await r.clone().text());
+    await page.click(`[data-dpay-next="${a.id}"]`);
+    await page.waitForSelector(`[data-dpay="${a.id}"] .dpay-next-none`);
+    assert.match(await page.textContent(`[data-dpay="${a.id}"] .dpay-next-none`), /No other transfers waiting\. ✓/);
+    assert.strictEqual(await page.locator(`[data-dpay-next="${a.id}"]`).count(), 0);
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});

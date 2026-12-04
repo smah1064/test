@@ -2374,6 +2374,9 @@ window.POD_STRINGS = {
   'dpay.approvalWaiting': ['{amount} entered by {who} is waiting for Management\'s approval under "Approvals". The order stays unpaid until then.', '{amount} سجّله {who} ومستني موافقة الإدارة من «الموافقات». الطلب هيفضل مش مدفوع لحد كده.'],
   'dpay.confirmedBy': ['confirmed by {who} · {date}', 'أكّده: {who}، {date}'],
   'dpay.paid': ['Paid {amount} by transfer', 'اتدفع {amount} بالتحويل'],
+  // (#285, approved design card 3: one form for every number, the number stands alone after «فاضل».)
+  'dpay.next': ['Next transfer ({n} left)', 'التحويل اللي بعده (فاضل {n})'],
+  'dpay.nextNone': ['No other transfers waiting. ✓', 'مفيش تحويلات تانية مستنية. ✓'],
   'dpay.paidFrom': ['The order is waiting to be sent. Delivery counts from the payment: {date}.', 'الطلب مستني يتبعت. ميعاد التوصيل بيتحسب من الدفع: {date}.'],
   'dpay.extraSaved': ['The extra {extra} is in the customer\'s wallet.', 'الـ{extra} الزيادة في محفظة العميل.'],
   'dpay.expired': ['The order cancelled itself: no transfer within {h} hours', 'الطلب اتلغى لوحده: ماوصلش تحويل خلال {h} ساعة'],

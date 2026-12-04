@@ -2332,6 +2332,9 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 .dpay p { margin: 4px 0; }
 .dpay-paid { border-color: #9fd8b3; background: #f2fbf5; }
 .dpay-paid > b { color: #15803d; }
+.dpay-next { margin: 10px 0 2px; }
+.dpay .dpay-next .btn { min-height: 44px; }
+.dpay-next-none { margin: 8px 0 2px; }
 .dpay-off { border-color: var(--line); background: #f4f5f7; }
 .dpay-shots { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 .dpay-read { margin: 6px 0; font-size: 13.5px; line-height: 1.6; }

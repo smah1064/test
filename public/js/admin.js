@@ -2659,6 +2659,16 @@
   let emailReady = null; // email sending set up (from the session: the team can't read the notifications card)
   const shipDraft = {}; // order id -> unsaved field values
   const shipMsg = {}; // order id -> { text, ok }
+  // After Finance records a transfer that makes an order paid: the next transfer waiting to be checked, in the same panel
+  // (#285, approved design card 3). order id -> transfers still waiting after it (0: «مفيش تحويلات تانية مستنية»).
+  const payNext = {};
+  /** The transfers waiting to be checked, oldest first: only those whose row reads «تحويل للمراجعة» (not waiting for
+   * Management's approval of an overpayment, not cancelled, not expired: #285 point 1). */
+  async function transfersToCheck(except) {
+    const view = JSON.stringify({ pay: 'check', sort: 'old', limit: 2000 });
+    const r = await adminApi('/api/admin/orders?view=' + encodeURIComponent(view));
+    return (r.orders || []).filter((o) => o.id !== except && !o.cancelled && o.payment && payState(o) === 'check' && prepaid(o));
+  }
   const SHIP_FIELDS = ['courier', 'trackingNumber', 'trackingUrl', 'eta'];
   const COURIERS = () => ['Bosta', 'Aramex', t('ship.courier.egyptPost'), 'Mylerz', 'J&T Express', 'SMSA', 'DHL', t('ship.courier.own')];
   const isDelivered = (o) => o.status === 'delivered' || Boolean(o.shipment && o.shipment.deliveredAt);
@@ -2737,7 +2747,9 @@
       return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(hasAmt ? t('dpay.paid', { amount: money(due) }) : `${t('admin.paidPill')}${SEP()}${way}`)}</b>
         ${o.delivery && o.delivery.by && !isShipped(o) && !o.cancelled ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
         ${got > due + 0.004 ? `<p class="small">${esc(t('dpay.extraSaved', { extra: money(got - due) }))}</p>` : ''}
-        <ul class="small dpay-lines">${lines}</ul>${shots ? `<div class="dpay-shots">${shots}</div>` : ''}</div>`;
+        <ul class="small dpay-lines">${lines}</ul>${may && typeof payNext[o.id] === 'number' ? (payNext[o.id] > 0
+          ? `<p class="dpay-next"><button class="btn btn-primary" type="button" data-dpay-next="${id}">${esc(t('dpay.next', { n: POD.num(payNext[o.id]) }))} <span aria-hidden="true">${POD.lang === 'ar' ? '←' : '→'}</span></button></p>`
+          : `<p class="muted dpay-next-none">${esc(t('dpay.nextNone'))}</p>`) : ''}${shots ? `<div class="dpay-shots">${shots}</div>` : ''}</div>`;
     }
     const field = (reopen) => (may ? `<div class="dpay-amount"><label for="dpay-amt-${id}">${esc(t('dpay.amount'))}</label><span class="row"><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" id="dpay-amt-${id}" data-dpay-amt="${id}" placeholder="${esc(String(Math.max(0, Math.round((due - got) * 100) / 100)))}"> <span class="muted">${esc(t('dpay.egp'))}</span></span>
         <p class="small dpay-hint" data-dpay-hint="${id}" aria-live="polite"></p>
@@ -3284,11 +3296,30 @@
       try {
         const out = await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: n, ...(ok.placeId ? { placeId: ok.placeId } : {}), ...(rec.dataset.reopen ? { reopen: true } : {}) }) });
         shipMsg[id] = { text: t(out.status === 'paid' ? 'dpay.done.paid' : 'dpay.done.partial', { left: money(out.left || 0) }), ok: true };
+        // (Paid now: how many transfers still wait to be checked, for the button to the next one. #285)
+        if (out.status === 'paid') { try { payNext[id] = (await transfersToCheck(id)).length; } catch (e) { delete payNext[id]; } }
       } catch (err) {
         shipMsg[id] = { text: sentForApproval(err) ? t('dpay.done.approval') : err.message, ok: false, wait: sentForApproval(err) };
       }
       await fetchOrders();
       rerenderOrders();
+      return;
+    }
+    // «التحويل اللي بعده»: the next one is worked out now, not when the box was drawn (someone else may have taken it). #285
+    const nextBtn = e.target.closest('[data-dpay-next]');
+    if (nextBtn) {
+      const id = nextBtn.dataset.dpayNext;
+      nextBtn.disabled = true;
+      let list;
+      try { list = await transfersToCheck(id); } catch (err) { nextBtn.disabled = false; return void toast(err.message, 'error'); }
+      if (!list.length) {
+        payNext[id] = 0;
+        rerenderOrders();
+        return;
+      }
+      delete payNext[id];
+      for (const o of list) orderCache.set(o.id, o);
+      openOrderPanel(list[0].id, nextBtn);
       return;
     }
     const unrec = e.target.closest('[data-dpay-unrecord]');
