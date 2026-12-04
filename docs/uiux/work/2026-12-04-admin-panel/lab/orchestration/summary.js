@@ -154,6 +154,7 @@ const QA_SCHEMA = {
   required: ['verdict', 'recordPath', 'issues', 'summary'],
 }
 
+if (args && args.skipGaps) return { lenses: lenses.map(l => ({ id: l.id, causes: l.causes })), summary, review: { verdict: 'not reviewed yet' } }
 phase('Gaps')
 const qa = await agent(`Task 2026-12-04-admin-panel: look for what the study's summary lost, got wrong or asks twice
 
