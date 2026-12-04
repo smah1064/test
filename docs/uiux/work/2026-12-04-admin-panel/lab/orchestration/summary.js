@@ -82,6 +82,7 @@ const lenses = (await parallel(LENSES.map(l => () =>
 ))).filter(Boolean)
 log(`Readings finished: ${lenses.map(l => `${l.id} (${l.causes.length} causes, ${l.findingsUsed} findings placed)`).join('; ')}`)
 if (!lenses.length) return { error: 'no reading finished' }
+if (args && args.only === 'readings') return { lenses }
 
 const SUMMARY_SCHEMA = {
   type: 'object',
@@ -127,7 +128,7 @@ Constraints: write only ${T}/study/summary.md. No edits to the reports, to src/,
 Return: the file's path; the themes, one line each (name, the count of findings, the strongest number); the faults, one line each; the conflicts; the questions kept; what must stay (the ten most important); the ten strongest numbers of today; what was not studied; a short summary.`
 
 phase('Summary')
-let summary = await agent(summaryPrompt, { label: 'summary', phase: 'Summary', schema: SUMMARY_SCHEMA, agentType: 'uiux-ux-designer' })
+let summary = await agent(summaryPrompt, { label: 'summary', phase: 'Summary', schema: SUMMARY_SCHEMA, agentType: 'uiux-ux-designer', ...(args && args.summaryModel ? { model: args.summaryModel } : {}) })
 if (!summary) return { error: 'the summary did not finish', lenses }
 
 const QA_SCHEMA = {
@@ -182,7 +183,7 @@ if (qa) {
     const again = await agent(`${summaryPrompt}
 
 THIS IS A CORRECTION ROUND. ${T}/study/summary.md exists. The reviewer's record is ${T}/study/verify/summary.md. Fix exactly these issues in the file, change nothing else, and add at its end a short section "Corrections after the review" listing what you changed:
-${open.map(i => ` - [${i.severity}] ${i.where}: ${i.what}`).join('\n')}${(qa.highNotCovered || []).length ? `\nHigh findings that are nowhere in the summary: ${qa.highNotCovered.join(', ')}. Place each under a theme, in the faults, or in section 9 with a reason.` : ''}`, { label: 'fix:summary', phase: 'Gaps', schema: SUMMARY_SCHEMA, agentType: 'uiux-ux-designer' })
+${open.map(i => ` - [${i.severity}] ${i.where}: ${i.what}`).join('\n')}${(qa.highNotCovered || []).length ? `\nHigh findings that are nowhere in the summary: ${qa.highNotCovered.join(', ')}. Place each under a theme, in the faults, or in section 9 with a reason.` : ''}`, { label: 'fix:summary', phase: 'Gaps', schema: SUMMARY_SCHEMA, agentType: 'uiux-ux-designer', ...(args && args.summaryModel ? { model: args.summaryModel } : {}) })
     if (again) { summary = again; fixed = true }
   }
 }
