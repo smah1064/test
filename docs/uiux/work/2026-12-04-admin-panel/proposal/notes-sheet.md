@@ -1,0 +1,57 @@
+# Tonight's sheet: how it was built
+
+Scripts (scratch, re-runnable, no network): `/tmp/claude-0/s/648517087483/scratchpad/admin/sheet/build.js`, `render.js`, `check.js`.
+Rebuild: `cd /tmp/claude-0/s/648517087483/scratchpad/admin/sheet && node build.js && node render.js`.
+
+- build.js reads proposal/cards.md (only the text between its first two --- lines, so the faults list and chief-of-staff notes are never read into the sheet) and proposal/img/*.webp at run time, and writes proposal/index.html (one file; pictures and the Cairo font from public/fonts/files/ embedded as data URIs; 2.3 MB).
+- Each Arabic fragment in guillemets is wrapped in bdi dir=rtl lang=ar. BEFORE grey label, AFTER green label as this morning. Smallest text 14 px (labels, small print), body 16 px, lowest contrast 6.2:1.
+- render.js opens index.html at 390 px, scale 2, and writes one PNG per card to proposal/sheets/. A card taller than 3,000 CSS px is cut between blocks (never through a picture or a line), into balanced parts, each repeating the card number and title and "Card N, part X of Y".
+- Checks (check.js, at 360, 390, 1366): 20 cards in order; 41 of 41 pictures embedded and loaded; 0 console errors; 0 network requests; no sideways scroll; nothing from the two excluded sections; no picture names, finding ids or file names in the text.
+
+| PNG | height CSS px | height PNG px |
+|---|---|---|
+| card-00.png | 350 | 700 |
+| card-01.png | 2930 | 5860 |
+| card-02-a.png | 1989 | 3978 |
+| card-02-b.png | 2537 | 5074 |
+| card-02-c.png | 3132 | 6264 |
+| card-03.png | 1913 | 3826 |
+| card-04-a.png | 2200 | 4400 |
+| card-04-b.png | 2881 | 5762 |
+| card-04-c.png | 721 | 1442 |
+| card-05-a.png | 2241 | 4482 |
+| card-05-b.png | 2837 | 5674 |
+| card-05-c.png | 845 | 1690 |
+| card-06.png | 2660 | 5320 |
+| card-07-a.png | 2389 | 4778 |
+| card-07-b.png | 2064 | 4128 |
+| card-08.png | 2534 | 5068 |
+| card-09-a.png | 1520 | 3040 |
+| card-09-b.png | 1859 | 3718 |
+| card-10-a.png | 2587 | 5174 |
+| card-10-b.png | 2809 | 5618 |
+| card-11-a.png | 3208 | 6416 |
+| card-11-b.png | 2179 | 4358 |
+| card-12-a.png | 1733 | 3466 |
+| card-12-b.png | 2303 | 4606 |
+| card-13-a.png | 1889 | 3778 |
+| card-13-b.png | 2142 | 4284 |
+| card-14.png | 776 | 1552 |
+| card-15.png | 658 | 1316 |
+| card-16-a.png | 1751 | 3502 |
+| card-16-b.png | 1601 | 3202 |
+| card-17.png | 748 | 1496 |
+| card-18.png | 658 | 1316 |
+| card-19.png | 630 | 1260 |
+| card-20.png | 770 | 1540 |
+| card-21.png | 562 | 1124 |
+
+## Not placed exactly as written
+- Part headings use the wording of the task ("Part 3: two of your own decisions pull against each other: which stands?"), not cards.md's ("... that pull against each other (16 to 20)"). Counts in the cards.md part headings dropped.
+- The "Pictures" lines: file names are removed; only the BEFORE/AFTER caption is shown. C11 pictures labelled "Option A" / "Option C"; C16 labelled "Your decision of 29 Nov" / "Your decision of 4 Dec".
+- C16 picture b: added one line under its caption, "This one changes your decision of 29 Nov." (note 10 asked for it; same sense as the card's After). Remove if unwanted.
+- Pictures are shown at natural size (CSS px = file width / 2), shrunk only to fit: C11 pictures are 260 CSS px wide (natural, below the 320 asked; not stretched); C3 pictures are 620 CSS px wide and scale down to about 356.
+- Field order: cards.md puts Pictures last; here the pictures follow Today / After, as asked. Text is otherwise exactly as written (first letters stay lowercase after labels, as in cards.md). Small print is shown as "Small print: ...".
+- Card number badge and "Card N" label are added furniture. Issue numbers (#67 etc) and POD-numbers stay as in the card text.
+- C16 and C11, C2, C4, C5, C10, C12 are split into several PNGs; C16 splits between picture a and picture b (each on its own part).
+- Two pictures are being redrawn under the same names; re-run both scripts after they land.
