@@ -18,7 +18,8 @@
  * Stage 1: the warehouse's home and its stock items (GET), adding and changing a stock item and its supply mode,
  * Management's ticks for the storekeeper and the Operations cover, the first count.
  * Stage 2: receipt notes and matching a bill to one (src/wh-receive.js); what paid orders reserve, «مستني الخامة السادة», issue
- * to production and «اتصرف بدون إذن», bulk issue, the «to buy» list (src/wh-issue.js).
+ * to packing (#300: plain items only; a made job's blanks leave on the hand-over slip) and «اتصرف بدون إذن», bulk issue,
+ * the «to buy» list (src/wh-issue.js).
  *
  * Stage 2 deps: orders () (store.listOrders), waitsForPayment (order), useArgsOf (order, item) ({ pieces, sides,
  * atHouse }: what an item takes, as when it is done).
@@ -121,7 +122,6 @@ const WORDS = {
   whItemCode: { en: 'An item\'s code is up to 24 letters, digits, dots or dashes, e.g. S-DTF-60.', ar: 'كود الصنف لحد ٢٤ حرف إنجليزي أو رقم أو نقطة أو شرطة، مثلًا S-DTF-60.' },
   whItemCodeUsed: { en: 'Another stock item has that code.', ar: 'فيه صنف تاني بالكود ده.' },
   whIssueMany: { en: 'Choose the pieces to issue (50 at most on one note).', ar: 'اختار القطع اللي هتتصرف (٥٠ بالكتير في إذن واحد).' },
-  whTaker: { en: 'Choose who takes the pieces from the production people.', ar: 'اختار مين هيستلم القطع من ناس الإنتاج.' },
   whJob: { en: 'That job isn\'t one of this item\'s work plan.', ar: 'الشغلانة دي مش من خطة الشغل بتاعة القطعة دي.' },
   whPhotoNote: { en: 'Photos go with a receipt, a return from a printer or workshop or a waste note.', ar: 'الصور بتتحط على إذن استلام أو استلام من مطبعة أو ورشة أو إذن هالك.' },
   whTooManyPhotos: { en: 'Six photos at most on one note.', ar: 'ست صور بالكتير على الإذن الواحد.' },
@@ -201,12 +201,14 @@ const WORDS = {
   whTrCountSum: { en: '«{name}»: good, damaged and missing add up to what was sent ({sent}).', ar: '«{name}»: السليم والتالف والناقص لازم مجموعهم يساوي اللي اتبعت ({sent}).' },
   whTrGone: { en: 'That transfer isn\'t there any more.', ar: 'التحويل ده مش موجود.' },
   // (Phase 2, stage 3: every flow at its own place.)
+  // (#300: «صرف» is for packing only; a made job's blanks leave on the hand-over slip with the send.)
+  whIssueMade: { en: 'It is made at a printer or workshop: its blanks leave on the hand-over slip with “Send to printer or workshop”, not from “Issue”.', ar: 'دي بتتعمل عند مطبعة أو ورشة: خامتها السادة بتخرج على إيصال التسليم مع «إرسال للمطبعة/الورشة»، مش من «صرف».' },
   whIssueTwoPlaces: { en: 'These orders are issued from two different places. Issue each place\'s orders on their own note.', ar: 'الطلبات دي بتتصرف من مكانين مختلفين. اصرف طلبات كل مكان في إذن لوحده.' },
   whReadyElsewhere: { en: 'The ready-made piece is at {place}. Transfer it here first.', ar: 'القطعة الجاهزة في {place}. حوّلها هنا الأول.' },
   whPlacesRole: { en: 'Places are ticked for the storekeeper and the Operations cover only.', ar: 'الأماكن بتتعلّم لأمين المخزن وبديله من التشغيل بس.' },
 };
 // (Several orders on one issue note: the error names the order, W-67.)
-for (const k of ['whItemGone', 'whOrderCancelled', 'whNotPaid', 'whIssued', 'whNothingToIssue', 'whHandedOver']) WORDS[`${k}Order`] = { en: `Order {no}: ${WORDS[k].en}`, ar: `طلب {no}: ${WORDS[k].ar}` };
+for (const k of ['whItemGone', 'whOrderCancelled', 'whNotPaid', 'whIssued', 'whNothingToIssue', 'whHandedOver', 'whIssueMade']) WORDS[`${k}Order`] = { en: `Order {no}: ${WORDS[k].en}`, ar: `طلب {no}: ${WORDS[k].ar}` };
 const i18n = require('./i18n');
 Object.assign(i18n.MESSAGES, WORDS);
 
@@ -429,13 +431,16 @@ function mount(app, deps) {
     };
     // (Stage 3: the orders reserved at the places shown.)
     // (No printing in house, stage 2: an item whose blanks are on a slip waiting for «سلّم» is not one to issue.)
-    const here = { ...held, items: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length) };
+    // (#300: «صرف» is for packing only: plain items, and the returned ready-made pieces matching an order; a made job's
+    // blanks leave on the hand-over slip, so it is never counted here.)
+    const here = { ...held, items: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length && !whOut.madeJob(db, x.item)) };
+    const readyHere = readyItems(db, scope.at).filter((r) => !here.items.some((x) => x.item.id === r.itemId));
     const opened = wh.openedIds(db);
     res.json(view(req, {
       // (Stage 2: today's to-dos on the home screen.)
       todo: {
         toReceive: whIn.toReceive(db).length, waitingBill: whIn.waitingNotes(db).length,
-        toIssue: here.items.length, usedWithoutNote: whOut.usedWithoutNote(db).filter((x) => scope.at.includes(x.placeId || wh.MAIN)).length,
+        toIssue: here.items.length + readyHere.length, usedWithoutNote: whOut.usedWithoutNote(db).filter((x) => scope.at.includes(x.placeId || wh.MAIN)).length,
         // (No printing in house, picture ni-w2: jobs done with no slip at the places shown, and their pieces.)
         ...noSlipTodo(db, scope.at),
         waitingStock: [...whOut.waitingItems(db, held).keys()].filter((id) => here.items.some((x) => x.item.id === id)).length, toBuy: buy.lines.length,
@@ -989,18 +994,22 @@ function mount(app, deps) {
     // (Phase 2, W-84: the orders reserved at the places shown; each says its place when there are several.)
     const scope = scopeFor(req);
     const several = places.several(db);
+    const row = (x) => ({ itemId: x.item.id, orderNo: x.order.number, orderedAt: x.order.createdAt, status: x.item.status, productName: itemName(x.order, x.item), lines: x.lines.map((l) => ({ materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty })), ...(several ? { placeId: x.place } : {}), ...(waiting.has(x.item.id) ? { waiting: waiting.get(x.item.id) } : {}) });
+    const here = held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length);
     res.json(view(req, {
       me: mine(req),
       where: whereFor(req, scope),
-      // (Paid items not issued yet, oldest order first; «مستني الخامة» when their share isn't on the shelf, with
-      // `elsewhere` when another of our places has it.)
-      toIssue: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length).map((x) => ({ itemId: x.item.id, orderNo: x.order.number, orderedAt: x.order.createdAt, status: x.item.status, productName: itemName(x.order, x.item), lines: x.lines.map((l) => ({ materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty })), ...(several ? { placeId: x.place } : {}), ...(waiting.has(x.item.id) ? { waiting: waiting.get(x.item.id) } : {}) })),
+      // (Paid plain items not issued yet, oldest order first (#300: «صرف» is for packing only); «مستني الخامة» when
+      // their share isn't on the shelf, with `elsewhere` when another of our places has it.)
+      toIssue: here.filter((x) => !whOut.madeJob(db, x.item)).map(row),
+      // (#300: the made jobs holding blanks for their hand-over slip, never issued here: the production card says
+      // «مستني الخامة السادة» when their share isn't on the shelf, with no button.)
+      toSend: here.filter((x) => whOut.madeJob(db, x.item)).map(row),
       usedWithoutNote: whOut.usedWithoutNote(db).filter(inScope(scope.at)),
       noSlip: noSlipRows(db, scope.at), // (picture ni-w2: done with no slip, its own flag)
       // (The workshop brings their blank: nothing to issue for those lines, said on the card; W-67.)
-      house: whOut.houseBrings(db, openItems()).map((x) => { const f = store.findItem(x.itemId); return { ...x, productName: f ? itemName(f.order, f.item) : { en: '', ar: '' } }; }),
-      // (Who may take the pieces «استلم»: the production people; W-67.)
-      takers: takers(db).map((u) => ({ id: u.id, name: u.name || u.username })),
+      // (#300: `made`, a made job's: said on its production card, not on «صرف».)
+      house: whOut.houseBrings(db, openItems()).map((x) => { const f = store.findItem(x.itemId); return { ...x, productName: f ? itemName(f.order, f.item) : { en: '', ar: '' }, ...(f && whOut.madeJob(db, f.item) ? { made: true } : {}) }; }),
       notes: (db.stockNotes || []).filter((n) => n.type === 'issue' || n.type === 'bulk').filter(inScope(scope.at)).slice(-200).reverse().map(noteRow),
       bulkTo: whOut.BULK_TO,
       // (W-95: the printers and workshops production supplies go to, and what each holds from us now, to give back.)
@@ -1008,8 +1017,6 @@ function mount(app, deps) {
       suppliesOut: whOut.suppliesOut(db),
     }));
   });
-  /** Who may take issued pieces: the active staff who work in production (Operations). */
-  const takers = (db) => (db.staff || []).filter((u) => u.active !== false && roles.rolesOf(u).includes('operations'));
   const openItemFor = (itemId) => {
     const f = store.findItem(String(itemId || ''));
     if (!f) throw new HttpError(404, 'whItemGone');
@@ -1017,8 +1024,9 @@ function mount(app, deps) {
     if (waitsForPayment(f.order)) throw new HttpError(409, 'whNotPaid');
     return f;
   };
-  // Issue to production «إذن صرف»: { itemId } (from the production card) or { itemIds: [..] } (several orders on one
-  // note, the warehouse's list; W-67), with { to: 'printing'|'packing', takenBy: staff id } when said.
+  // Issue to packing «إذن صرف» (#300): { itemId } or { itemIds: [..] } (several orders on one note, the warehouse's
+  // list; W-67): plain items only, to our packing table. A made job is refused ('whIssueMade'): its blanks leave on the
+  // hand-over slip with the send. No «استلم» from production people any more (`takenBy` is not read).
   app.post('/api/admin/warehouse/issue', guard, express.json({ limit: '4kb' }), (req, res) => {
     const at = new Date().toISOString();
     const date = day(at);
@@ -1035,19 +1043,16 @@ function mount(app, deps) {
         throw new HttpError(e.status, `${e.key}Order`, { no: f ? f.order.number : id });
       }
     });
-    let takenBy = null;
-    if (b.takenBy) {
-      const u = takers(store.db).find((x) => x.id === String(b.takenBy));
-      if (!u) throw new HttpError(400, 'whTaker');
-      takenBy = u.name || u.username;
-    }
-    const to = whOut.ISSUE_TO.includes(b.to) ? b.to : '';
+    // (#300, F4: a made job's blank is never issued here, whatever was sent.)
+    const made = found.find((f) => whOut.madeJob(store.db, f.item));
+    if (made) throw many ? new HttpError(409, 'whIssueMadeOrder', { no: made.order.number }) : new HttpError(409, 'whIssueMade');
+    const to = 'packing';
     // (Phase 2, W-84: issued from the place the orders are reserved at, by someone who works there; one note, one place.)
     const from = new Set(found.map((f) => places.orderPlace(store.db, f.order)));
     if (from.size > 1) throw new HttpError(409, 'whIssueTwoPlaces');
     const r = store.mutate((db) => {
       worksHere(req, db, places.orderPlace(db, found[0].order));
-      const x = whOut.issueItems(db, { entries: found.map((f) => ({ order: f.order, item: f.item, args: useArgsOf(f.order, f.item) })), date, at, by: whoName(req), newId: () => crypto.randomUUID(), to, takenBy, productOf });
+      const x = whOut.issueItems(db, { entries: found.map((f) => ({ order: f.order, item: f.item, args: useArgsOf(f.order, f.item) })), date, at, by: whoName(req), newId: () => crypto.randomUUID(), to, productOf });
       // (#222: pieces held by waste waiting for Management: the message names the line and the notes.)
       if (x.error === 'whWasteHeld') throw fail(req, 409, x);
       if (x.error) throw many ? new HttpError(409, `${x.error}Order`, { no: x.orderNo }) : new HttpError(409, x.error);

@@ -138,7 +138,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.todo.toReceive': ['{n} bills with goods not received yet', '{n} فاتورة بضاعتها لسه متاستلمتش'],
   'wh.todo.toReceiveSub': ['Finance entered the bill: count what arrived', 'الحسابات سجّلت الفاتورة: عِدّ اللي وصل'],
   'wh.todo.toReceiveGo': ['Receive & count', 'استلم وعِدّ'],
-  'wh.todo.toIssue': ['{n} paid pieces waiting to be issued', '{n} قطعة مدفوعة مستنية صرف للإنتاج'],
+  'wh.todo.toIssue': ['{n} paid pieces waiting to be issued to packing', '{n} قطعة مدفوعة مستنية صرف للتغليف'],
   'wh.todo.toIssueSub': ['Issue them from the production card or from “Issue”', 'اصرفها من كارت الإنتاج أو من «صرف»'],
   'wh.todo.toIssueShort': ['{n} of them are not in stock (issued anyway, and on the “to buy” list)', '{n} منهم مش موجودين (هيتصرفوا برضه ويدخلوا قائمة الشراء)'],
   'wh.todo.toIssueGo': ['Issue', 'اصرف'],

@@ -2,9 +2,10 @@
 
 // «المخزن» stage 2 through the real app (src/warehouse-routes.js stage 2, src/wh-receive.js, src/wh-issue.js and the
 // `// wh:` wiring in src/app.js; docs/warehouse/how-it-works.md §7–8): goods received before their bill and Finance's
-// bill matched to the note; a bill received against; what paid orders reserve; issuing to production (and the item
-// taking nothing more when it is done); «مستني الخامة» on the production list; «اتصرف بدون إذن» confirmed; bulk issue;
-// the «to buy» list; who may do what; the books (1300 = the stock's value, 2120 back to 0).
+// bill matched to the note; a bill received against; what paid orders reserve; issuing to packing (#300: plain items
+// only; a made job issued before #300 taking nothing more when it is done); «مستني الخامة» on the production list;
+// «اتصرف بدون إذن» confirmed; bulk issue; the «to buy» list; who may do what; the books (1300 = the stock's value, 2120
+// back to 0).
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -13,6 +14,7 @@ const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
 const { madeOutside } = require('./made-outside');
+const { issuedBefore300 } = require('./issued-before-300');
 const ledger = require('../src/ledger');
 const stock = require('../src/stock');
 
@@ -29,6 +31,9 @@ let opsId;
 let sup;
 let mat;
 let vid;
+let store;
+let glass;
+let glassMat;
 const call = async (url, method = 'GET', body, token = owner) => {
   const r = await fetch(base + url, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   const text = await r.text();
@@ -59,13 +64,22 @@ async function mugOrder() {
   assert.strictEqual(o.status, 201, await o.clone().text());
   return o.json();
 }
+/** A plain glass sold unprinted (#300: made by nobody, so «صرف» issues it to packing). */
+async function glassOrder() {
+  const made = await (await post('/api/blanks', { productId: glass.id, qty: 1 })).json();
+  const q = await (await post('/api/cart/quote', { designIds: [made.id] })).json();
+  const o = await post('/api/orders', { customer: CUSTOMER, designIds: [made.id], expectedTotal: q.total });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  return o.json();
+}
 const today = () => require('../src/finance').dayOf(new Date().toISOString()); // (Cairo's day, as every money record)
 const shelf = () => stock.stockOf(db(), mat, { variantId: vid, placeId: 'main' }).qty;
 const books = () => { ledger._clearCache(); const d = db(); const t = ledger.totals(ledger.build(d)); const v = (c) => Math.round((((t.get(c) || {}).after) || 0) * 100) / 100; return { b1300: v('1300'), b2120: v('2120'), value: Math.round(d.materials.reduce((s, m) => s + stock.stockOf(d, m.id).value, 0) * 100) / 100, owed: (d.stockMoves || []).filter((x) => x.owed > 0 && !x.undone).reduce((s, x) => s + x.owed * x.owedUnit, 0) }; };
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-wh-out-'));
-  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], mergeParse: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], designsAll: [OPEN], orders: [OPEN], mergeParse: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  store = app.locals.store;
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' }, null)).json.token;
@@ -79,6 +93,13 @@ test.before(async () => {
   mat = item.json.item.id;
   vid = item.json.item.lines.find((l) => l.colorId === 'white').id;
   assert.strictEqual((await call('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mat, qty: 1 }] })).status, 200);
+  // (#300: the plain glass, sold unprinted: what «صرف» issues to packing.)
+  glass = (await (await fetch(`${base}/api/products`)).json()).products.find((p) => p.blank);
+  assert.ok(glass, 'a plain glass product');
+  const gi = await call('/api/admin/warehouse/items', 'POST', { name: 'Plain glass', unit: 'piece', kind: 'blank', productId: glass.id, suppliers: [{ partyId: sup, price: 20 }] });
+  assert.strictEqual(gi.status, 201, gi.text);
+  glassMat = gi.json.item.id;
+  assert.strictEqual((await call(`/api/admin/recipes/${glass.id}`, 'PUT', { recipe: [{ materialId: glassMat, qty: 1 }] })).status, 200);
 });
 test.after(() => {
   server.close();
@@ -132,26 +153,34 @@ test('goods before their bill: counted in by the storekeeper (no prices for them
   assert.strictEqual(b.value, 350);
 });
 
-test('a paid order reserves its mug; the storekeeper issues it (OUT); done, it takes nothing more; set back by mistake, it stays issued', async () => {
+test('a paid order reserves its mug for its slip (#300: never issued from «صرف»); issued before #300, done it takes nothing more; set back by mistake, it stays issued', async () => {
   const order = await mugOrder();
   const itemId = order.items[0].id;
   let out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
-  const row = out.toIssue.find((x) => x.itemId === itemId);
-  assert.ok(row && !row.waiting, 'to issue, and on the shelf');
+  // (#300: a made job holds its blank for its hand-over slip, never on «صرف»'s list.)
+  assert.ok(!out.toIssue.some((x) => x.itemId === itemId), 'not to issue: made at a printer or workshop');
+  const row = out.toSend.find((x) => x.itemId === itemId);
+  assert.ok(row && !row.waiting, 'reserved for its slip, and on the shelf');
   assert.deepStrictEqual(row.lines, [{ materialId: mat, variantId: vid, qty: 1 }]);
   const home = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json;
   const line = home.items.find((i) => i.id === mat).lines.find((l) => l.id === vid);
   assert.deepStrictEqual([line.shelf, line.reserved, line.available], [10, 1, 9]);
-  assert.strictEqual(home.todo.toIssue, 1);
+  assert.strictEqual(home.todo.toIssue, 0, '#300: no made job is counted as waiting for «صرف»');
   assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId }, ops)).status, 403, 'Operations only with Management\'s tick');
   let r = await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper);
-  assert.strictEqual(r.status, 201, r.text);
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whIssueMade']);
+  assert.match(r.json.error, /hand-over slip/, 'its blanks go on the slip');
+  assert.strictEqual(shelf(), 10, 'nothing moved');
+  // (A shop's data from before #300: the mug issued the old way.)
+  r = issuedBefore300(store, itemId);
+  assert.strictEqual(r.status, 201, JSON.stringify(r.json));
   assert.strictEqual(r.json.note.no, 'OUT-0001');
   assert.strictEqual(r.json.note.orderNo, order.number);
-  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper)).json.code, 'whIssued');
+  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper)).json.code, 'whIssueMade');
+  assert.strictEqual(issuedBefore300(store, itemId).json.code, 'whIssued');
   assert.strictEqual(shelf(), 9);
   out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
-  assert.ok(!out.toIssue.some((x) => x.itemId === itemId), 'no longer reserved');
+  assert.ok(!out.toSend.some((x) => x.itemId === itemId), 'no longer reserved');
   assert.strictEqual((await madeOutside(call, itemId)).status, 200); // (made at a printer, back and checked: #240)
   const uses = () => db().stockMoves.filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone);
   assert.strictEqual(uses().length, 1, 'done: nothing more taken');
@@ -179,7 +208,7 @@ test('bulk issue; «مستني الخامة» on the production list; to buy; do
   const order = await mugOrder();
   const itemId = order.items[0].id;
   const out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
-  assert.deepStrictEqual(out.toIssue.find((x) => x.itemId === itemId).waiting, [{ materialId: mat, variantId: vid, short: 1 }]);
+  assert.deepStrictEqual(out.toSend.find((x) => x.itemId === itemId).waiting, [{ materialId: mat, variantId: vid, short: 1 }]);
   const q = (await call('/api/admin/queue')).json;
   const card = q.waiting.find((x) => x.id === itemId);
   assert.deepStrictEqual(card.waitingStock, [{ materialId: mat, variantId: vid, short: 1 }], 'the production card says «مستني الخامة»');
@@ -194,7 +223,9 @@ test('bulk issue; «مستني الخامة» on the production list; to buy; do
   const phone = (await call('/api/admin/warehouse/tobuy', 'GET', undefined, keeper)).json.bySupplier[0].phone;
   assert.match(phone, /1012345678$/);
   assert.strictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json.parties.find((p) => p.id === sup).phone, phone);
-  assert.ok((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.waitingStock >= 1);
+  // (#300: the home's «مستني الخامة» is the part of «صرف»'s count not on the shelf: plain items only. A made job's is said
+  // on its production card and its send.)
+  assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.waitingStock, 0);
   // Never a block: made anyway, with nothing issued. Its mug is owed. It went to a printer with no hand-over slip, so
   // it shows as «اتسلّم للمطبعة/الورشة من غير إيصال» (no printing in house, picture ni-w2, W-96), not as used without a
   // note (which keeps what never went out: test/wh-noslip-routes.test.js), and is confirmed with the slip after the fact.
@@ -241,7 +272,7 @@ test('a bill received against: Finance\'s bill waits on the way; the storekeeper
 });
 
 test('the Operations cover may issue; catalogue may not see receipts; a cancelled order or a missing item can\'t be issued', async () => {
-  const order = await mugOrder();
+  const order = await glassOrder();
   const itemId = order.items[0].id;
   assert.strictEqual((await call(`/api/admin/warehouse/cover/${opsId}`, 'PUT', { issue: true })).status, 200);
   const r = await call('/api/admin/warehouse/issue', 'POST', { itemId }, ops);
@@ -253,10 +284,10 @@ test('the Operations cover may issue; catalogue may not see receipts; a cancelle
   assert.strictEqual((await call('/api/admin/warehouse/bulk', 'POST', { to: 'packing', lines: [] }, fin)).status, 403, 'Finance doesn\'t hand out stock');
 });
 
-test('W-67 several orders on one issue note: checked first, the error names the order; who took them; the takers; the workshop brings the blank', async () => {
-  // (Zero stock never stops an issue: the shelf may go below zero.)
-  const a = await mugOrder();
-  const b = await mugOrder();
+test('W-67 several orders on one issue note: checked first, the error names the order; to packing (#300: no takers, no made job); the workshop brings the blank', async () => {
+  // (Zero stock never stops an issue: the shelf may go below zero. #300: plain glasses, to our packing table.)
+  const a = await glassOrder();
+  const b = await glassOrder();
   const [ia, ib] = [a.items[0].id, b.items[0].id];
   const notesBefore = db().stockNotes.length;
   const movesBefore = db().stockMoves.length;
@@ -274,20 +305,25 @@ test('W-67 several orders on one issue note: checked first, the error names the 
   assert.strictEqual(r.json.code, 'whItemGoneOrder');
   r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [] }, keeper);
   assert.strictEqual(r.json.code, 'whIssueMany');
-  // The takers: the production people (Operations); someone else is refused.
+  // (#300: no takers: no «استلم» from production people.)
   const out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
-  assert.deepStrictEqual(out.takers.map((x) => x.name), ['OMAR']);
+  assert.strictEqual(out.takers, undefined);
   assert.ok(Array.isArray(out.house));
-  r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [ib], takenBy: 'someone' }, keeper);
-  assert.strictEqual(r.json.code, 'whTaker');
-  // Two orders on one note, taken by Omar. (W-95: no printing room: «to the printing room» is no longer kept.)
-  const c = await mugOrder();
+  // (#300: a made job on the note stops it, naming its order; nothing changes.)
+  const m = await mugOrder();
+  const before = [db().stockNotes.length, db().stockMoves.length];
+  r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [ib, m.items[0].id] }, keeper);
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whIssueMadeOrder']);
+  assert.ok(r.json.error.includes(m.number), r.json.error);
+  assert.deepStrictEqual([db().stockNotes.length, db().stockMoves.length], before);
+  // Two orders on one note, to our packing table, whatever else is sent. (W-95: no printing room; #300: no «استلم».)
+  const c = await glassOrder();
   r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [ib, c.items[0].id], takenBy: opsId, to: 'printing' }, keeper);
   assert.strictEqual(r.status, 201, r.text);
   const n = r.json.note;
   assert.deepStrictEqual(n.items.map((x) => x.orderNo), [b.number, c.number]);
   assert.strictEqual(n.itemId, undefined);
-  assert.deepStrictEqual([n.takenBy, n.to, n.lines.length], ['OMAR', undefined, 2]);
+  assert.deepStrictEqual([n.takenBy, n.to, n.lines.length], [undefined, 'packing', 2]);
   assert.deepStrictEqual(n.lines.map((l) => l.orderNo), [b.number, c.number]);
   const moves = db().stockMoves.filter((x) => x.noteId === n.id);
   assert.deepStrictEqual(moves.map((x) => x.itemId).sort(), [ib, c.items[0].id].sort(), 'each order\'s own move, one note');
@@ -296,8 +332,10 @@ test('W-67 several orders on one issue note: checked first, the error names the 
   const d = await mugOrder();
   const o2 = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
   assert.ok(!o2.toIssue.some((x) => x.itemId === d.items[0].id));
+  assert.ok(!o2.toSend.some((x) => x.itemId === d.items[0].id));
   const h = o2.house.find((x) => x.itemId === d.items[0].id);
   assert.ok(h, 'the workshop brings it');
+  assert.strictEqual(h.made, true, '#300: a made job\'s, said on its production card, not on «صرف»');
   assert.deepStrictEqual(h.lines, [{ materialId: mat, variantId: vid, qty: 1 }]);
   assert.strictEqual(h.orderNo, d.number);
   assert.ok(h.productName && h.productName.en !== undefined);

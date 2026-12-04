@@ -16,6 +16,7 @@ const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
 const { madeOutside } = require('../made-outside');
 const { wholePage } = require('./wh-shot'); // (the docs' pictures)
+const { issuedBefore300 } = require('../issued-before-300');
 
 const SHOTS = process.env.WH_SHOTS || '';
 let srv;
@@ -337,7 +338,8 @@ test('W-95: Management decides the returned printed mug on «المخزن»: kep
 test('QA, 3 Dec: «مرتجع من عميل» finds an order that left on a note for several orders (W-67), for the storekeeper too', async () => {
   const a = await mug('سارة أحمد');
   const b = await mug('هبة محمود');
-  const out = await asOwner('/api/admin/warehouse/issue', 'POST', { itemIds: [a.itemId, b.itemId] });
+  // (A note for two made mugs, issued the old way: #300, «صرف» no longer issues a made job.)
+  const out = issuedBefore300(srv.store, [a.itemId, b.itemId]).json;
   assert.ok(out.note && !out.note.itemId && out.note.items.length === 2, JSON.stringify(out.note));
   await asOwner(`/api/admin/orders/${b.id}/cancel`, 'POST', { reason: 'the customer refused it' });
   const { ctx, page } = await open({ who: 'mahmoud' });

@@ -1,11 +1,13 @@
 'use strict';
 
-// «المخزن» on the production screen (js/admin.js `// wh:` wiring; pictures wh-4 and wh-5): under each paid piece in
-// «الإنتاج» the warehouse line («جاهز للصرف» with the shelf, «مستني الخامة» when the shelf is short) and its button
-// («اصرف ٢» / «اصرف برضه»): pressed, the piece is issued on an OUT note and its line goes; the job card says the same;
-// in the job's «إرسال للمطبعة/الورشة» form, «الخامة السادة اللي رايحة معاها» lists that piece's blank (picture ni-w1a; the slip goes
-// with the send, test/e2e/wh-send.e2e.js); Finance (no «wh.issue») sees the line with no button; both languages; a
-// phone with nothing sideways; no page or console errors. WH_SHOTS=<dir> saves a picture of the production screen.
+// «المخزن» on the production screen (js/admin.js `// wh:` wiring; pictures wh-4 and wh-5): under a paid plain piece in
+// «الإنتاج» (#300: «صرف» is for packing only) the warehouse line («جاهز للصرف» with the shelf) and its button («اصرف ٢»):
+// pressed, the piece is issued to packing on an OUT note and its line goes. A job made at a printer or workshop has no
+// «اصرف» (#300, F4): its blank leaves on the hand-over slip; it says only «مستني الخامة السادة» when the shelf is short,
+// and its job card the same. In the job's «إرسال للمطبعة/الورشة» form, «الخامة السادة اللي رايحة معاها» lists that piece's
+// blank (picture ni-w1a; the slip goes with the send, test/e2e/wh-send.e2e.js); Finance (no «wh.issue») sees the line
+// with no button; both languages; a phone with nothing sideways; no page or console errors. WH_SHOTS=<dir> saves a
+// picture of the production screen.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
@@ -19,6 +21,7 @@ let srv;
 let browser;
 let token;
 let houseId;
+let glass; // (#300: the plain glass product «صرف» issues to packing)
 const M = {};
 const I = {};
 const post = (url, body) => fetch(srv.base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -44,7 +47,17 @@ async function tee(color, size, qty, name) {
   if (it.status === 'review') await asOwner(`/api/admin/items/${it.id}/review`, 'POST', { action: 'approve' });
   return { id: it.id, no: body.number };
 }
-const shelfOf = async (variantId) => ((await asOwner(`/api/admin/warehouse/items/${M.tee}`)).item.lines.find((l) => l.id === variantId) || {}).shelf;
+/** A paid order of a plain glass, sold unprinted (#300: what «صرف» issues, to packing). */
+async function plain(qty, name) {
+  const made = await (await post('/api/blanks', { productId: glass.id, qty })).json();
+  assert.ok(made.id, JSON.stringify(made));
+  const q = await (await post('/api/cart/quote', { designIds: [made.id] })).json();
+  const o = await post('/api/orders', { customer: { name, phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [made.id], expectedTotal: q.total });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  const body = await o.json();
+  return { id: body.items[0].id, no: body.number };
+}
+const shelfOf = async (variantId, materialId = M.tee) => ((await asOwner(`/api/admin/warehouse/items/${materialId}`)).item.lines.find((l) => variantId == null || l.id === variantId) || {}).shelf;
 
 test.before(async () => {
   srv = await startServer();
@@ -58,8 +71,16 @@ test.before(async () => {
   const counted = { 'black|L': 4, 'white|M': 1 };
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines: item.lines.map((l) => ({ materialId: M.tee, variantId: l.id, counted: counted[l.id] || 0, unitCost: 10 })) });
   await asOwner('/api/admin/recipes/tshirt', 'PUT', { recipe: [{ materialId: M.tee, qty: 1 }] });
+  // (#300) A plain glass: 5 on the shelf.
+  glass = (await (await fetch(`${srv.base}/api/products`)).json()).products.find((p) => p.blank);
+  assert.ok(glass, 'a plain glass product');
+  const g = (await asOwner('/api/admin/warehouse/items', 'POST', { name: 'كوباية زجاج سادة', unit: 'piece', kind: 'blank', productId: glass.id })).item;
+  M.glass = g.id;
+  await asOwner('/api/admin/warehouse/opening', 'POST', { lines: g.lines.map((l) => ({ materialId: M.glass, variantId: l.id, counted: 5, unitCost: 20 })) });
+  await asOwner(`/api/admin/recipes/${glass.id}`, 'PUT', { recipe: [{ materialId: M.glass, qty: 1 }] });
   I.blackL = await tee('black', 'L', 2, 'ليلى سمير');
   I.whiteM = await tee('white', 'M', 3, 'هبة محمود');
+  I.glass = await plain(2, 'نادية فاروق');
 });
 test.after(async () => {
   if (browser) await browser.close();
@@ -88,34 +109,37 @@ const production = async (page) => {
 };
 const toast = (page, re) => page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent)), re.source);
 
-test('Management: the warehouse line and its button on each piece; «اصرف ٢» issues it and the line goes; «اصرف برضه» when the shelf is short', async () => {
+test('Management: «اصرف ٢» on a plain piece issues it to packing and its line goes; a made job has no «اصرف» (#300, F4)', async () => {
   const { ctx, page } = await open();
   await production(page);
-  await page.waitForSelector(`[data-job-row="${I.blackL.id}"] .wh-oline`);
+  await page.waitForSelector(`[data-job-row="${I.glass.id}"] .wh-oline`);
+  // The plain glass: «جاهز للصرف» with the shelf, and «اصرف ٢».
+  const plainRow = rowOf(page, I.glass.id);
+  assert.match(await plainRow.locator('.wh-oline').textContent(), /جاهز للصرف/);
+  assert.match(await plainRow.locator('.wh-oline').textContent(), /٥/, 'the shelf');
+  assert.match(await plainRow.locator(`[data-wh-out-issue="${I.glass.id}"]`).textContent(), /اصرف ٢/);
+  // (#300, F4) Made at a printer or workshop: no «اصرف» on either; on the shelf, no line at all; short, only its wait.
   const ready = rowOf(page, I.blackL.id);
-  assert.match(await ready.locator('.wh-oline').textContent(), /جاهز للصرف/);
-  assert.match(await ready.locator('.wh-oline').textContent(), /٤/, 'the shelf');
-  assert.match(await ready.locator(`[data-wh-out-issue="${I.blackL.id}"]`).textContent(), /اصرف ٢/);
+  assert.strictEqual(await ready.locator('.wh-oline').count(), 0, 'a made job on the shelf: its blank leaves on the slip');
+  assert.strictEqual(await ready.locator('[data-wh-out-issue]').count(), 0);
   const short = rowOf(page, I.whiteM.id);
-  assert.match(await short.locator('.wh-oline').textContent(), /مستني الخامة/);
-  assert.match(await short.locator(`[data-wh-out-issue="${I.whiteM.id}"]`).textContent(), /اصرف برضه/);
+  assert.match(await short.locator('.wh-oline').textContent(), /مستني الخامة السادة/);
+  assert.strictEqual(await short.locator('[data-wh-out-issue]').count(), 0, 'no «اصرف برضه» on a made job');
   assert.doesNotMatch(await page.textContent('#tab-queue'), /[٠-٩] ·|· [٠-٩]/, 'no «·» by an Arabic number');
   if (SHOTS) await wholePage(page, path.join(SHOTS, 'card-ar-1366.png'));
-  // The job card says it too.
-  await ready.locator('[data-toggle-item]').click();
+  // The job card says the same, with no button.
+  await short.locator('[data-toggle-item]').click();
   await page.waitForSelector('#na-panel .wh-oline');
-  assert.match(await page.textContent('#na-panel .na-job-head'), /جاهز للصرف/);
+  assert.match(await page.textContent('#na-panel .na-job-head'), /مستني الخامة السادة/);
+  assert.strictEqual(await page.locator('#na-panel [data-wh-out-issue]').count(), 0);
   await page.click('#na-panel [data-panel-close], #na-panel .na-x').catch(() => page.keyboard.press('Escape'));
-  // «اصرف ٢»: issued on an OUT note; the line goes, the shelf is 2.
-  await ready.locator(`[data-wh-out-issue="${I.blackL.id}"]`).click();
+  // «اصرف ٢»: issued to packing on an OUT note; the line goes, the shelf is 3.
+  await plainRow.locator(`[data-wh-out-issue="${I.glass.id}"]`).click();
   await toast(page, /OUT-0001/);
-  await page.waitForFunction((id) => !document.querySelector(`[data-job-row="${id}"] .wh-oline`), I.blackL.id);
-  assert.strictEqual(await shelfOf('black|L'), 2);
-  // «اصرف برضه»: issued anyway (the shelf goes below zero; W-39).
-  await short.locator(`[data-wh-out-issue="${I.whiteM.id}"]`).click();
-  await toast(page, /OUT-0002/);
-  await page.waitForFunction((id) => !document.querySelector(`[data-job-row="${id}"] .wh-oline`), I.whiteM.id);
-  assert.strictEqual(await shelfOf('white|M'), -2);
+  await page.waitForFunction((id) => !document.querySelector(`[data-job-row="${id}"] .wh-oline`), I.glass.id);
+  assert.strictEqual(await shelfOf(null, M.glass), 3);
+  assert.strictEqual(await shelfOf('black|L'), 4, 'the made jobs\' blanks are still on the shelf, for their slips');
+  assert.strictEqual(await shelfOf('white|M'), 1);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
@@ -137,7 +161,7 @@ test('the job\'s «إرسال للمطبعة/الورشة» form: «الخامة
   await ctx.close();
 });
 test('Finance (no «wh.issue») sees the line with no button; English; a phone with nothing sideways', async () => {
-  const o = await tee('black', 'L', 1, 'سارة أحمد');
+  const o = await plain(1, 'سارة أحمد');
   {
     const { ctx, page } = await open({ who: 'mona', lang: 'en' });
     const can = await page.evaluate(() => [...document.querySelectorAll('[data-tab="queue"]')].some((b) => b.offsetParent));

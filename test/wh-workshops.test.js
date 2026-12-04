@@ -13,6 +13,7 @@ const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
 const { madeOutside } = require('./made-outside');
+const { issuedBefore300 } = require('./issued-before-300');
 const ledger = require('../src/ledger');
 const stock = require('../src/stock');
 
@@ -26,6 +27,7 @@ let ops;
 let opsId;
 let keeper;
 let houseId;
+let store;
 let mat;
 let vid;
 const call = async (url, method = 'GET', body, token = owner) => {
@@ -66,6 +68,7 @@ const books = () => { ledger._clearCache(); const d = db(); const t = ledger.tot
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-wh-ws-'));
   const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], mergeParse: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  store = app.locals.store;
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' }, null)).json.token;
@@ -112,10 +115,11 @@ test('a hand-over from the job\'s panel (the Operations cover), the return with 
   assert.deepStrictEqual([ho.no, ho.status, ho.orderNo, ho.due, ho.by, ho.partyId], ['WS-0001', 'out', order.number, '2027-01-05', 'OMAR', `h-${houseId}`]);
   assert.deepStrictEqual(ho.partyName, { en: 'Al Nour', ar: 'Al Nour' });
   assert.deepStrictEqual([shelf(), atHouse()], [7, 3]);
-  // Not reserved, nor issued again: the workshop holds it.
+  // Not reserved, nor issued: the workshop holds it. (#300: a made job is never issued from «صرف» at all.)
   const out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
   assert.ok(!out.toIssue.some((x) => x.itemId === itemId));
-  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper)).json.code, 'whHandedOver');
+  assert.ok(!out.toSend.some((x) => x.itemId === itemId), 'nothing left to reserve for its slip');
+  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper)).json.code, 'whIssueMade');
   // The storekeeper's workshops screen: out, and at the workshop, with no money (W-14).
   let ws = (await call('/api/admin/warehouse/workshops', 'GET', undefined, keeper)).json;
   assert.deepStrictEqual(ws.out.map((x) => [x.no, x.lines[0].left]), [['WS-0001', 3]]);
@@ -221,18 +225,20 @@ test('a hand-over made by mistake is cancelled (its pieces back on the shelf); d
   assert.strictEqual(shelf(), s + 1);
   assert.strictEqual((await call(`/api/admin/warehouse/handovers/${ho.id}/cancel`, 'POST', undefined, keeper)).json.code, 'whHandoverCancelled');
   assert.strictEqual((await call('/api/admin/warehouse/handovers/nope/back', 'POST', { lines: [] }, keeper)).status, 404);
-  // Reserved again in full.
+  // Reserved again in full, for its next slip (#300: never on «صرف»).
   const out = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
-  assert.deepStrictEqual(out.toIssue.find((x) => x.itemId === itemId).lines.map((l) => l.qty), [1]);
+  assert.deepStrictEqual(out.toSend.find((x) => x.itemId === itemId).lines.map((l) => l.qty), [1]);
+  assert.ok(!out.toIssue.some((x) => x.itemId === itemId));
 });
 
 test('review, 2 Dec: an issued item is not handed over again; a done item takes what comes back unused, or from a cancelled hand-over', async () => {
-  // (Issued: its mug is with production; a hand-over would count it twice.)
+  // (Issued before #300: its mug is with production; a hand-over would count it twice. «صرف» no longer issues a made
+  // job, so the note is written as the route did then.)
   let order = await mugOrder();
   let itemId = order.items[0].id;
   let s = shelf();
-  let r = await call('/api/admin/warehouse/issue', 'POST', { itemId }, keeper);
-  assert.strictEqual(r.status, 201, r.text);
+  let r = issuedBefore300(store, itemId);
+  assert.strictEqual(r.status, 201, JSON.stringify(r.json));
   assert.strictEqual(shelf(), s - 1);
   r = await call('/api/admin/warehouse/handovers', 'POST', { itemId, houseId, lines: [{ materialId: mat, variantId: vid, qty: 1 }] }, keeper);
   assert.deepStrictEqual([r.status, r.json.code, shelf()], [409, 'whIssued', s - 1]);

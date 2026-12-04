@@ -17,6 +17,7 @@ const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
 const { wholePage } = require('./wh-shot'); // (the docs' pictures)
+const { issuedBefore300 } = require('../issued-before-300');
 
 const SHOTS = process.env.WH_SHOTS || '';
 const CUSTOMER = { name: 'ليلى سمير', phone: '01055556666', governorate: 'cairo', city: 'المعادي', address: '3 شارع 9' };
@@ -203,8 +204,8 @@ test('the server\'s refusals are said in the card: more than the shelf holds, a 
   await page.fill('#wh-root [data-ws-sq="0"]', '0');
   await page.click('#wh-root [data-ws-give]');
   await page.waitForFunction(() => /اكتب العدد لسطر واحد على الأقل/.test(document.querySelector('#wh-root .ws-err').textContent));
-  // Issued to production meanwhile: no hand-over (W-62).
-  await asOwner('/api/admin/warehouse/issue', 'POST', { itemId: items[1] });
+  // Issued meanwhile (the old way: #300, «صرف» no longer issues a made job): no hand-over (W-62).
+  assert.strictEqual(issuedBefore300(srv.store, items[1]).status, 201);
   await page.fill('#wh-root [data-ws-sq="0"]', '1');
   await page.click('#wh-root [data-ws-give]');
   await page.waitForFunction(() => /خاماتها السادة اتصرفت قبل كده/.test(document.querySelector('#wh-root .ws-err').textContent));
