@@ -59,3 +59,12 @@ The chief of staff's reading of "do": approve. If he meant "have them built", hi
 - The faults list went as **#282** (`proposal/faults-for-owner.md`: 25 faults, 6 texts, 7 seen while drawing; the
   local sign-in names replaced by role names).
 - This OK covers those two things only. Cards 1 to 15 have his yes but **not** yet his "send it".
+
+### About 18:35 Cairo: his OK to send cards 1 to 15
+
+Asked: "Shall I send these 15 to the main chat for building? Yes or no" and "Cards 16 to 20: which of your two
+decisions stands?". **Management, his words: "Yes send both to main chat".**
+
+- Cards 1 to 15 go to the main chat as `[DESIGN]` issues (one per card), once each hand-over file is checked.
+- Cards 16 to 20 were already sent (#281). He has still not said which decision stands on any of them, so #281
+  stays "not for building".
