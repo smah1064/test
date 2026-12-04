@@ -2400,7 +2400,7 @@ dialog.revise-sent .revise-sent-no { font-weight: 700; } dialog.revise-sent .btn
 .gather-items { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
 .gather-items li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .gather-items img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #fff; border: 1px solid var(--line); flex: none; }
-.gather-item-name { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+.gather-item-name { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; } /* (#262: a zero basis: the name shrinks beside its picture before the row wraps) */
 /* (An item at a printer or workshop: «عند المطابع والورش» and «<house>، اتبعت …» on its own line under the name, not
    beside it: beside it, the name was squeezed and broke inside words, «مج سيرا ميك», on phones and computers: #248.) */
 .gather-items li { flex-wrap: wrap; }

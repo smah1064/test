@@ -77,3 +77,18 @@ test('a cancelled order: no estimate; an order not shipped yet: none', () => {
   const b2 = ledger.build({ ...db([]), orders: [{ ...o, shipment: null }] });
   assert.ok(!b2.entries.some((e) => e.id.startsWith('est-')));
 });
+
+test('#263: a dashboard gift\'s blank taken from stock is the gift\'s cost (5500), as its print is; 5100 has no gift blank', () => {
+  const moves = [
+    { id: 'sm-g', kind: 'use', itemId: 'gift', materialId: 'mug-blank', cost: 40, date: '2026-12-03', createdAt: at('2026-12-03') },
+    { id: 'sm-m', kind: 'use', itemId: 'mug', materialId: 'mug-blank', cost: 40, date: '2026-12-03', createdAt: at('2026-12-03') },
+  ];
+  const d = { ...db([]), stockMoves: moves, materials: [{ id: 'mug-blank', name: 'Mug blank', unit: 'piece', kind: 'blank' }] };
+  const b = ledger.build(d);
+  const t = ledger.totals(b, { from: '2026-12-01', to: '2026-12-04' });
+  const net = (c) => (t.get(c) ? Math.round((t.get(c).debit - t.get(c).credit) * 100) / 100 : 0);
+  assert.strictEqual(net('5500'), 75, 'the gift mug: its blank 40 + print 30 + «أخرى» 5, as the gifts card says');
+  const r = accounting.report({ orders: d.orders, costs, expenses: [], settings: { shippingCost: 0 }, stockMoves: moves });
+  assert.strictEqual(booksCost(b, '2026-12-04'), r.totals.itemCost, 'the total cost is unchanged and agrees');
+  assert.strictEqual(ledger.itemCostLines(d, 'gift').lines.find((l) => l.account === '5100'), undefined);
+});

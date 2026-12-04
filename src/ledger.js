@@ -490,7 +490,9 @@ function postPayables(db, out, ctx) {
     // (wh: a bulk issue names its account: packaging, W-22. A workshop's gap it pays for, stage 3 (W-46): Dr its account,
     // 2150 with the party, off what we owe it.)
     // (wh: «المخزن» W-78: a shortage at the warehouse's first count, Dr 3300 «أرباح محتجزة»: what the books had before it.)
-    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : ctx.usedAcc(m.materialId)) : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : m.kind === 'count' && m.opening ? '3300' : '5400';
+    // (#263: a gift copy's own blank, taken from stock for its item, is the gift's cost too: 5500, as its job charge is.)
+    const giftItem = Boolean(m.kind === 'use' && m.itemId && ctx.items.get(m.itemId) && ctx.items.get(m.itemId).item.gift);
+    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' || giftItem ? '5500' : ctx.usedAcc(m.materialId)) : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : m.kind === 'count' && m.opening ? '3300' : '5400';
     const stockAcc = ctx.stockAcc(m.materialId);
     const drLine = m.kind === 'charge' && m.partyId ? dr(acc, m.cost, { party: m.partyId }) : dr(acc, m.cost);
     // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
@@ -538,7 +540,7 @@ function itemCostLines(db, itemId) {
   const add = (acc, v) => { if (v > 0) by.set(acc, round2((by.get(acc) || 0) + v)); };
   for (const m of db.stockMoves || []) {
     if (m.itemId !== itemId || m.kind !== 'use' || m.undone || !(Number(m.cost) > 0)) continue;
-    add(m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : usedAccountOf(db, m.materialId), round2(m.cost));
+    add(m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' || gift ? '5500' : usedAccountOf(db, m.materialId), round2(m.cost)); // (#263)
   }
   for (const j of db.jobCharges || []) if (j.itemId === itemId && !j.void && Number(j.amount) > 0) add(gift ? '5500' : '5200', round2(j.amount));
   const lines = [...by.entries()].map(([account, amount]) => ({ account, amount }));
