@@ -59,3 +59,47 @@ chips to the card would be about 2,050 px tall (the limit is about 1,400). Not t
   second line. Readable; drawn as specified.
 - **Form note:** «… لحد كده الإذن زي ما هو.» leaves «هو.» alone on its third line. Readable.
 - Everything else fits; no sideways scroll; tap targets 44 px.
+
+## Hand-over pictures
+
+Made after the owner's yes to card 22, on the same local copy, signed in as the same roles (storekeeper for
+c12b-1 and c12b-2, Management for c12b-3), same data and states as the approved pictures; nothing added.
+Run-time changes only; blue ring as before; «IN-0004» kept whole in every picture.
+
+Files (`img/handoff/`):
+
+- `c12b-1-1366-ar.webp`, `c12b-2-1366-ar.webp`, `c12b-3-1366-ar.webp` (computer, Arabic, 1366 wide).
+  **3-1 and 3-2 are one picture on the computer** (`c12b-3-1366-ar.webp`, 1366 × 1291): the heading, chips and all
+  five team requests fit together, the new request last, ringed.
+- `c12b-1-360-en.webp`, `c12b-2-360-en.webp`, `c12b-3-1-360-en.webp`, `c12b-3-2-360-en.webp` (phone, English, 360).
+
+Choices the computer width forced (following the page as built):
+
+1. **c12b-2:** the receipts list is a table at 1366, so the greyed «الغي الإذن ده», its reason line, the amber tag
+   «التصحيح مستني الإدارة» and «اسحب الطلب» are stacked in the row's last cell, under the print and label buttons.
+   (On the phone they sit in a full-width part at the bottom of the card, as approved.)
+2. **c12b-1:** the page's own form dialog, centred, 460 px wide, over the dimmed receipts table.
+3. **c12b-2 toast:** one line, bottom centre (the page's toast at computer width).
+4. **c12b-3:** team request cards run the full content width (1090 px), as the page lays them out; the chips sit in
+   one row with no scroll. The side menu's «الموافقات» count shows ٧ because the drawn request isn't in the data; the
+   built page would show ٨.
+
+English supplied (new parts from the words table in `c12b-ux.md`; the rest is the page's own English). Words I had
+to derive, not taken word for word from a table:
+
+- Dates and times in the page's English format: "27 November", "Sent 4 December, 5:10 pm".
+- Typed number "10" and the change "12 → 10".
+- Toast summary: "Sent to Management for approval: Correction of a receipt note: IN-0004, <supplier>, 27 November"
+  (the request's label + its "about" line, joined as the page does).
+- Role under the name: "Warehouse"; reply box: "A note for <name> (optional)"; "Withdraw"; "Cancel" (the page's own).
+- Chips "All / Team requests / Returns / Warehouse" (from card 2's English).
+- Test data stays as stored, in Arabic: the supplier, the Arabic part of the item name, the storekeeper's name and
+  the typed reason.
+
+Reads badly in English (for the builder; not changed):
+
+- Arabic test data inside English lines (toast, request summary, form intro) gets mixed right-to-left order, e.g.
+  the toast reads "IN-0004, مورد … (تجريبي), 27 November" with pieces out of place. Real English data won't have
+  this; wrapping each data value in `<bdi>` would fix it either way.
+- "Send to Management" wraps to two lines in the 360 dialog (button still 44 px plus, readable).
+- The Arabic reason wraps under "What went wrong:" in the approvals card, leaving «بس ١٠» on its own line.
