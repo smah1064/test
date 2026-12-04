@@ -475,17 +475,10 @@
   }
   /** The menu's group names only over a group with something this person may open; who is signed in; the phone bar. */
   function applyShell(name) {
-    // «الخامات والمخزون» under «الفلوس» for those who see money, under «أدوات الإنتاج» for those who don't
-    // (Operations counts stock without prices: a «الفلوس» heading over it misled them. Issue #74.)
+    // (One menu order for every role: #293, approved design card 11. «الخامات والمخزون» sits right after «المخزن» and
+    // is hidden wherever «المخزن» shows: W-19.)
     const mat = document.querySelector('#na-nav [data-tab="materials"]');
-    const seesMoney = ['orders.amounts', 'payments', 'accounts.view', 'payables', 'cash'].some((p) => can(p));
-    const after = document.querySelector(`#na-nav [data-tab="${seesMoney ? 'cash' : 'houses'}"]`);
-    if (mat && after && after.nextElementSibling !== mat) after.after(mat);
-    // wh: «المخزن» under the production tools, after the printers & workshops (picture wh-1); «الخامات والمخزون» moves
-    // into it (W-19): its menu item is hidden for whoever opens «المخزن» (the older screen stays a link inside it).
     const whLink = document.querySelector('#na-nav [data-tab="warehouse"]');
-    const houses = document.querySelector('#na-nav [data-tab="houses"]');
-    if (whLink && houses && houses.nextElementSibling !== whLink) houses.after(whLink);
     if (mat && whLink && !whLink.hidden) mat.hidden = true;
     document.querySelectorAll('#na-nav .na-group').forEach((g) => {
       let n = g.nextElementSibling;
@@ -543,7 +536,8 @@
     const parts = [];
     let group = '';
     for (const el of document.querySelectorAll('#na-nav > *')) {
-      if (el.classList.contains('na-group')) { group = el.hidden ? '' : `<div class="na-group">${esc(el.textContent)}</div>`; continue; }
+      // («المخزن»'s group of one has no heading: a 16 px gap instead, so it doesn't read as part of «العملاء». #293)
+      if (el.classList.contains('na-group')) { group = el.hidden ? '' : el.classList.contains('na-gap') ? '<div class="na-gap" aria-hidden="true"></div>' : `<div class="na-group">${esc(el.textContent)}</div>`; continue; }
       if (el.hidden || onBar.has(el.dataset.tab)) continue;
       if (group) { parts.push(group); group = ''; }
       parts.push(`<button type="button" class="na-link${el.dataset.tab === tab ? ' on' : ''}" data-go="${el.dataset.tab}">${navIcon(el.dataset.tab)}<span>${esc(navWords(el.dataset.tab))}</span>${badgeOf(el.dataset.tab)}</button>`);

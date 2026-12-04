@@ -77,6 +77,9 @@ Object.assign(window.POD_STRINGS, {
   'sh.signOut': ['Sign out', 'خروج'],
   'sh.close': ['Close', 'إغلاق'],
   // The menu's groups.
+  // (#293, approved design card 11.)
+  'sh.group.customers': ['Customers', 'العملاء'],
+  'sh.group.reportsSetup': ['Reports and set-up', 'التقارير والإعداد'],
   'sh.group.orders': ['Orders', 'الطلبات'],
   'sh.group.tools': ['Production tools', 'أدوات الإنتاج'],
   'sh.group.catalogue': ['Catalogue', 'الكتالوج'],

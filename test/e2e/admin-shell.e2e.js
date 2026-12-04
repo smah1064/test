@@ -74,7 +74,7 @@ async function addMember(role) {
 // The menu's screens in its order, the phone bar's, Today's cards ([data-need]), numbers ([data-num]), shortcuts.
 const EXPECT = {
   owner: {
-    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'], // wh: «المخزن»; «الخامات والمخزون» inside it (W-19)
+    screens: ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'rights', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'products', 'library', 'marketing', 'coupons', 'stats', 'houses', 'staff', 'activity', 'preview', 'backup'], // (one order for every role: #293, card 11) wh: «المخزن»; «الخامات والمخزون» inside it (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
     needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies'], // (houseBack: Management sees «رجعت ومستنية الفحص» too, #240)
     nums: ['last24', 'paid', 'unpaid', 'printing'],
@@ -82,7 +82,7 @@ const EXPECT = {
     live: ['review', 'fresh', 'toMake', 'ready', 'approvals'],
   },
   operations: {
-    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'approvals', 'activity', 'rights'], // wh: (W-19)
+    screens: ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'customers', 'warehouse', 'stats', 'houses', 'activity'], // (#293; rights requests went to Catalogue: #297) wh: (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
     needs: ['toMake', 'review', 'late', 'houseLate', 'ready', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies'],
     nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'],
@@ -90,7 +90,7 @@ const EXPECT = {
     live: ['toMake', 'review', 'ready'],
   },
   finance: {
-    screens: ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'warehouse', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'activity'], // (customers: decision 6, #67) wh: (W-19)
+    screens: ['today', 'approvals', 'orders', 'housejobs', 'problems', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'coupons', 'stats', 'activity'], // (#293) (customers: decision 6, #67) wh: (W-19)
     bar: ['today', 'orders', 'accounts', 'cash'], // (owner, 29 Nov: «الخزنة والبنوك» instead of Coupons, #75)
     needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],
@@ -98,7 +98,7 @@ const EXPECT = {
     live: ['noCosts'],
   },
   catalogue: {
-    screens: ['today', 'products', 'library', 'approvals', 'activity'],
+    screens: ['today', 'approvals', 'rights', 'products', 'library', 'activity'], // (#293; «طلبات الحقوق» under «العملاء»: #297)
     bar: ['today', 'products', 'library'],
     needs: ['myPending', 'noPhoto', 'pausedDesigns'],
     // (Their «الأرقام» card has the products and designs; «نظرة سريعة» doesn't repeat them: Management, 1 Dec.)
@@ -234,7 +234,7 @@ async function checkMenu(page, role, width) {
     });
     assert.deepStrictEqual(nav.links, E.screens, 'the side menu lists exactly the screens this role may open');
     for (const g of nav.groups) assert.strictEqual(g.shown, g.links > 0, `group "${g.name}": a title only over links`);
-    // «الخامات والمخزون» under «الفلوس» only for those who see money; Operations has it under «أدوات الإنتاج» (#74).
+    // «الفلوس» only over the money screens (one order for every role: #293).
     const money = nav.groups.find((g) => g.name === 'money');
     assert.strictEqual(money.shown, role !== 'operations' && role !== 'catalogue', `«الفلوس» for ${role}`);
     assert.strictEqual(nav.bar, 'none', 'no bottom bar on a computer');
@@ -261,7 +261,10 @@ async function checkMenu(page, role, width) {
     return {
       go: go.map((b) => b.dataset.go),
       titles: titles.map((t) => t.textContent),
-      wantTitles: [...new Set(go.map((b) => groupOf(b.dataset.go)))],
+      // («الموافقات» has no heading; «المخزن» a 16 px gap instead of one: #293.)
+      wantTitles: [...new Set(go.map((b) => groupOf(b.dataset.go)))].filter(Boolean),
+      storeGap: !go.some((b) => b.dataset.go === 'warehouse') || go.find((b) => b.dataset.go === 'warehouse').previousElementSibling.classList.contains('na-gap'),
+      firstTop: go.length ? go[0].getBoundingClientRect().top - r.top : 0,
       followed: titles.every((t) => t.nextElementSibling && t.nextElementSibling.classList.contains('na-link')),
       sheetButtons: kids.filter((k) => k.dataset.sheet && k.dataset.sheet !== 'close').map((b) => b.dataset.sheet),
       inside: r.left >= 0 && r.right <= innerWidth,
@@ -270,6 +273,8 @@ async function checkMenu(page, role, width) {
   assert.deepStrictEqual(sheet.go, E.screens.filter((s) => !E.bar.includes(s)), 'More: every other screen this role may open');
   assert.deepStrictEqual(sheet.titles.slice(0, -1), sheet.wantTitles, 'group titles only over groups with links');
   assert.ok(sheet.followed, 'every title has a link under it');
+  assert.ok(sheet.storeGap, '«المخزن»: a gap above it, no heading');
+  assert.ok(sheet.firstTop >= 46, `the first entry clear of the ✕ (${sheet.firstTop})`);
   assert.deepStrictEqual(sheet.sheetButtons, ['pw', 'lang', 'out']);
   assert.ok(sheet.inside, 'the sheet fits the screen');
   assert.strictEqual(await noSideScroll(page), true, 'no sideways scrolling with the sheet open');
