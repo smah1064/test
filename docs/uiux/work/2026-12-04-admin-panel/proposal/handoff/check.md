@@ -1,0 +1,850 @@
+# Check of the 15 hand-over files (design QA, 4 Dec 2026)
+
+Read: brief.md, cards.md (approved text), qa.md, handoff-to-main.md, all 15 files; listed `img/` and `img/handoff/`; looked at `img/c11-after-a.webp` (matches c11's menu). Quotes: every line of cards 1 to 15 checked by script against the quoted block in its file: all 15 are word for word (Effort and Pictures lines left out, as the brief allows). Every old text below was checked by script: it occurs exactly once in its file. Nothing was edited; the dashboard was not run; no code was read.
+
+## Verdicts
+
+| File | Verdict | Rows |
+|---|---|---|
+| c01 | pass with fixes | 8 |
+| c02 | pass with fixes | 4 |
+| c03 | pass with fixes | 3 |
+| c04 | pass with fixes | 4 |
+| c05 | pass with fixes | 2 |
+| c06 | pass with fixes | 5 |
+| c07 | pass with fixes | 4 |
+| c08 | pass with fixes | 2 |
+| c09 | pass with fixes | 3 |
+| c10 | pass | 0 |
+| c11 | pass with fixes | 5 |
+| c12 | pass with fixes | 11 |
+| c13 | pass with fixes | 7 |
+| c14 | pass with fixes | 1 |
+| c15 | pass with fixes | 1 |
+
+Total rows: 60.
+
+Pictures that exist in `img/handoff/`: c01, c03, c06, c07, c08, c13 (both); c02, c04, c05 (both, per state: `-after-1-`, `-after-2-`, c02 also `-3-`); c09 (`c09-after-1366-ar.webp` only); c11 (`c11-after-a-1366-en.webp` only). **Not there yet:** `c09-after-360-en.webp`; for c10, c12, c14, c15 nothing yet (c14 and c15 are text cards and need none). c10 expects `c10-after-1366-ar.webp` and `c10-after-360-en.webp`, c12 `c12-after-1366-ar.webp` and `c12-after-360-en.webp`: both cards have several after-states, so the new pictures will probably be named `c10-after-1-…`, `c10-after-2-…`, `c12-after-1-…` to `-3-`; I left those two files' lines alone (no row) so you can fix the names once the files exist. c11 still names no phone-English picture (the phone list is not drawn).
+
+## Rows
+
+Format: old text (copied from the file, may span lines as shown) then new text. Blank new text means delete.
+
+### 1. c01.md
+
+Why: Both pictures exist now.
+
+OLD:
+```
+`img/handoff/c01-after-1366-ar.webp` (being drawn) | `img/handoff/c01-after-360-en.webp` (being drawn) |
+```
+NEW:
+```
+`img/handoff/c01-after-1366-ar.webp` | `img/handoff/c01-after-360-en.webp` |
+```
+
+### 2. c01.md
+
+Why: Strict reading (chief's ruling): the card's pictures show only the card press; the menu start is approved as a rule and its state is "not drawn" on the card.
+
+OLD:
+```
+5. «الإنتاج» opened any other way (the menu, the phone bar, a search result) starts on «الكل», never on the last
+```
+NEW:
+```
+5. **Not drawn, rule only: leave as today, do not build from this issue.** (The card's rule: «الإنتاج» opened any other way (the menu, the phone bar, a search result) would start on «الكل», never on the last
+```
+
+### 3. c01.md
+
+Why: Completes the previous row.
+
+OLD:
+```
+   filter someone pressed. (Today the filter is kept for the whole visit: `qFilter`, `public/js/admin.js:2019`.)
+```
+NEW:
+```
+   filter someone pressed.) Today the filter is kept for the whole visit (`qFilter`, `public/js/admin.js:2019`); keep that.
+```
+
+### 4. c01.md
+
+Why: Same: undrawn behaviour change.
+
+OLD:
+```
+| Opened from the menu, the phone bar or search | Not drawn: «الإنتاج» on «الكل», as in the BEFORE picture. |
+```
+NEW:
+```
+| Opened from the menu, the phone bar or search | Not drawn: as the page does today (the filter last pressed is kept). The rule «starts on «الكل»» waits for its own picture. |
+```
+
+### 5. c01.md
+
+Why: Same.
+
+OLD:
+```
+3. **"Starts on «الكل»"** applies to every way into «الإنتاج» except a card that asks for a filter. Please confirm
+```
+NEW:
+```
+3. **Not built from this issue:** «الإنتاج» starting on «الكل» when opened from the menu (rule only). Please confirm
+```
+
+### 6. c01.md
+
+Why: Test for the held behaviour.
+
+OLD:
+```
+menu → «الإنتاج» after a filter was pressed → «الكل»; 
+```
+NEW:
+```
+
+```
+
+### 7. c01.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+on the faults list that goes to the owner; do not change them under this issue):**
+```
+NEW:
+```
+on the faults list, sent to the main chat as #282; do not change them under this issue):**
+```
+
+### 8. c01.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+They are on the faults list that
+   goes to the owner; do not fix them under this issue.
+```
+NEW:
+```
+They are on the faults list (#282);
+   do not fix them under this issue.
+```
+
+### 9. c02.md
+
+Why: Part 3 is #281.
+
+OLD:
+```
+(card 16, his answer pending)
+```
+NEW:
+```
+(card 16, his open decision, sent as #281)
+```
+
+### 10. c02.md
+
+Why: Real names: multi-state card.
+
+OLD:
+```
+`img/handoff/c02-after-1366-ar.webp`, `img/handoff/c02-after-360-en.webp`.
+```
+NEW:
+```
+`img/handoff/c02-after-1-1366-ar.webp`, `c02-after-2-1366-ar.webp`, `c02-after-3-1366-ar.webp` (computer, Arabic); `img/handoff/c02-after-1-360-en.webp`, `c02-after-2-360-en.webp`, `c02-after-3-360-en.webp` (phone, English).
+```
+
+### 11. c02.md
+
+Why: Pictures exist.
+
+OLD:
+```
+| Computer 1366 | Same order, one column as today (picture being drawn). |
+```
+NEW:
+```
+| Computer 1366 | Same order, one column as today (`img/handoff/c02-after-1-1366-ar.webp` to `-3-`). |
+```
+
+### 12. c02.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+faults list (`proposal/faults-for-owner.md`), not yet sent.
+```
+NEW:
+```
+faults list (`proposal/faults-for-owner.md`), sent to the main chat as #282.
+```
+
+### 13. c03.md
+
+Why: Pictures exist.
+
+OLD:
+```
+`img/handoff/c03-after-360-en.webp`
+     (being drawn now; the chief of staff checks they exist before sending).
+```
+NEW:
+```
+`img/handoff/c03-after-360-en.webp`.
+```
+
+### 14. c03.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+a fault on the separate list (F14 / evening note 7 in `faults-for-owner.md`;
+```
+NEW:
+```
+a fault on the faults list, sent as #282 (F14 / evening note 7 in `faults-for-owner.md`;
+```
+
+### 15. c03.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+on the faults list (`faults-for-owner.md`), not yet sent.
+```
+NEW:
+```
+on the faults list (`faults-for-owner.md`), sent as #282.
+```
+
+### 16. c04.md
+
+Why: Real names; they exist.
+
+OLD:
+```
+`img/handoff/c04-after-1366-ar.webp` (being drawn) | `img/handoff/c04-after-360-en.webp` (being drawn) |
+```
+NEW:
+```
+`img/handoff/c04-after-1-1366-ar.webp` | `img/handoff/c04-after-1-360-en.webp` |
+```
+
+### 17. c04.md
+
+Why: Real names; they exist.
+
+OLD:
+```
+| as above, if drawn | as above, if drawn |
+```
+NEW:
+```
+| `img/handoff/c04-after-2-1366-ar.webp` | `img/handoff/c04-after-2-360-en.webp` |
+```
+
+### 18. c04.md
+
+Why: Undrawn thing listed under "Approved (as drawn)".
+
+OLD:
+```
+4. Several pieces of one order were drawn (POD-1010, three pieces, one printer). The rule also lets the team tick
+   pieces of several orders for one printer or workshop.
+```
+NEW:
+```
+4. Only several pieces of one order were drawn (POD-1010, three pieces, one printer). Ticking pieces of several
+   orders for one printer or workshop is the owner's rule under "Your yes also covers": NOT drawn, not to be built
+   until its own picture.
+```
+
+### 19. c04.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+F21 are on the faults list that goes to the owner.
+```
+NEW:
+```
+F21 are on the faults list (#282).
+```
+
+### 20. c05.md
+
+Why: Real names; they exist.
+
+OLD:
+```
+`img/handoff/c05-after-1366-ar.webp` · Phone English: `img/handoff/c05-after-360-en.webp`
+     (being drawn now; the chief of staff checks they exist before sending).
+```
+NEW:
+```
+`img/handoff/c05-after-1-1366-ar.webp` and `c05-after-2-1366-ar.webp` · Phone English: `img/handoff/c05-after-1-360-en.webp` and `c05-after-2-360-en.webp`.
+```
+
+### 21. c05.md
+
+Why: Emptying the other boxes is not on the card or in the pictures.
+
+OLD:
+```
+2. **A tap after something was typed.** Not drawn. We recommend the tap sets every line to "all fine": «سليم» = what
+   was handed over and «بايظ», «ناقص», «ما اتستخدمش» emptied, since that is what the button says; then the person
+   changes the lines with a problem. If you think the tap should leave typed lines alone, ask us before building.
+```
+NEW:
+```
+2. **A tap after something was typed.** Not drawn. The card says only that the tap fills «سليم» on every line with
+   what was handed over: build that and nothing more. Do not empty «بايظ», «ناقص» or «ما اتستخدمش», and do not
+   add a rule for typed lines. If this causes a problem, ask on this issue; the answer comes back as a picture.
+```
+
+### 22. c06.md
+
+Why: Pictures exist.
+
+OLD:
+```
+`img/handoff/c06-after-1366-ar.webp` · Phone English: `img/handoff/c06-after-360-en.webp`
+     (being drawn now; the chief of staff checks they exist before sending).
+```
+NEW:
+```
+`img/handoff/c06-after-1366-ar.webp` · Phone English: `img/handoff/c06-after-360-en.webp`.
+```
+
+### 23. c06.md
+
+Why: No local sign-in names.
+
+OLD:
+```
+(`img/c6-after.webp`, hassan, 360, Arabic)
+```
+NEW:
+```
+(`img/c6-after.webp`, 360, Arabic)
+```
+
+### 24. c06.md
+
+Why: Chief's ruling: no question about drawing them first.
+
+OLD:
+```
+(Words). If you would rather have them
+   drawn first, ask on this issue.
+```
+NEW:
+```
+(Words).
+```
+
+### 25. c06.md
+
+Why: Part 3 is #281.
+
+OLD:
+```
+(`toIssue`: the old way out, fault F4,
+and card 20, not answered);
+```
+NEW:
+```
+(`toIssue`: the old way out, fault F4,
+and card 20, his open decision, sent as #281);
+```
+
+### 26. c06.md
+
+Why: Part 3 is #281, faults #282.
+
+OLD:
+```
+(F4; card 20, not
+   answered) is why
+```
+NEW:
+```
+(F4, on the faults list #282; card 20, his open decision, #281) is why
+```
+
+### 27. c07.md
+
+Why: Part 3 is #281.
+
+OLD:
+```
+(waits for his answer to card 19)
+```
+NEW:
+```
+(waits for his answer to card 19, his open decision, sent as #281)
+```
+
+### 28. c07.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+On the faults list; not fixed under this issue.
+```
+NEW:
+```
+On the faults list (#282); not fixed under this issue.
+```
+
+### 29. c07.md
+
+Why: Picture exists.
+
+OLD:
+```
+| Computer 1366 | Picture being drawn: `img/handoff/c07-after-1366-ar.webp`. |
+```
+NEW:
+```
+| Computer 1366 | `img/handoff/c07-after-1366-ar.webp`. |
+```
+
+### 30. c07.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+(not yet sent). Do not change either count
+```
+NEW:
+```
+(#282). Do not change either count
+```
+
+### 31. c08.md
+
+Why: Pictures exist.
+
+OLD:
+```
+`img/handoff/c08-after-1366-ar.webp` (being drawn) | `img/handoff/c08-after-360-en.webp` (being drawn) |
+```
+NEW:
+```
+`img/handoff/c08-after-1366-ar.webp` | `img/handoff/c08-after-360-en.webp` |
+```
+
+### 32. c08.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+F13 and F22 are on the faults list that goes to the owner.
+```
+NEW:
+```
+F13 and F22 are on the faults list (#282).
+```
+
+### 33. c09.md
+
+Why: Chief's ruling: say whose it is.
+
+OLD:
+```
+Do this: the line's words follow the day it shows.
+```
+NEW:
+```
+This is the UI/UX account's recommendation, told to the owner on 4 Dec; it is not his words and is not on the card, whose After says each order reads «معاد العميل: …». Do this: the line's words follow the day it shows.
+```
+
+### 34. c09.md
+
+Why: Picture exists (`c09-after-360-en.webp` does not yet).
+
+OLD:
+```
+`img/handoff/c09-after-1366-ar.webp` (being drawn)
+```
+NEW:
+```
+`img/handoff/c09-after-1366-ar.webp`
+```
+
+### 35. c09.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+faults list that goes to the owner (notes 2 and 3 of the sheet's list).
+```
+NEW:
+```
+faults list (#282; notes 2 and 3 of the sheet's list).
+```
+
+### 36. c11.md
+
+Why: Names listed do not exist; the real one is c11-after-a-1366-en.
+
+OLD:
+```
+Also `img/handoff/c11-after-1366-ar.webp` and
+  `img/handoff/c11-after-360-en.webp` (being drawn).
+```
+NEW:
+```
+Also `img/handoff/c11-after-a-1366-en.webp` (option A, computer, English). The phone «المزيد» list is not drawn.
+```
+
+### 37. c11.md
+
+Why: Chief's ruling: say plainly they were not drawn.
+
+OLD:
+```
+### Each role's menu on a computer (from `src/roles.js` and `TAB_PERM` in `public/js/admin-roles.js`)
+```
+NEW:
+```
+### Each role's menu on a computer (from `src/roles.js` and `TAB_PERM` in `public/js/admin-roles.js`)
+
+**Not drawn.** Only Management's menu was drawn. The menus below are the same order with the entries a role cannot see left out; the owner has not seen them.
+```
+
+### 38. c11.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+order; the UI/UX account confirms on this issue.
+```
+NEW:
+```
+order. Not drawn: this placement (second, where Management's «الموافقات» is) is confirmed by the UI/UX account's chief of staff, not by the owner.
+```
+
+### 39. c11.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+«العملاء»; the UI/UX account confirms on this issue.
+```
+NEW:
+```
+«العملاء». Not drawn for Catalogue: this placement is confirmed by the UI/UX account's chief of staff, not by the owner.
+```
+
+### 40. c11.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+badge fault F20 (٦ / ٧), on the
+   faults list.
+```
+NEW:
+```
+badge fault F20 (٦ / ٧), on the
+   faults list (#282).
+```
+
+### 41. c12.md
+
+Why: Chief's ruling: title must say it.
+
+OLD:
+```
+[DESIGN] Dashboard: the storekeeper cancels their own receipt note the same day, and asks for a correction after that (owner's yes, 4 Dec)
+```
+NEW:
+```
+[DESIGN] Dashboard: the storekeeper cancels their own receipt note the same day (owner's yes, 4 Dec; «اطلب تصحيح» is not built from this issue: it waits for its own picture)
+```
+
+### 42. c12.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+with its reason and «اطلب تصحيح». The states described on the card in words but not drawn (the matched receipt,
+  the confirmation after cancelling, «التصحيح مستني الإدارة») are approved as described; see States.
+```
+NEW:
+```
+with its reason (not «اطلب تصحيح»: it waits for its own picture, point 2 below). The states described on the card in
+  words but not drawn (the matched receipt, the confirmation after cancelling) are approved as described; see States.
+  «التصحيح مستني الإدارة» belongs to «اطلب تصحيح» and waits with it.
+```
+
+### 43. c12.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+back to what they were. After that day, or once Finance has matched it, they ask Management for a correction instead.
+```
+NEW:
+```
+back to what they were. After that day, or once Finance has matched it, the cancel is greyed with its reason; asking Management for a correction comes with its own picture.
+```
+
+### 44. c12.md
+
+Why: Part of «اطلب تصحيح».
+
+OLD:
+```
+Management answers in «الموافقات» (not designed yet). Finance sees
+```
+NEW:
+```
+Finance sees
+```
+
+### 45. c12.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+(older IN-0004: greyed, reason, «اطلب تصحيح»)
+```
+NEW:
+```
+(older IN-0004: greyed, reason; the «اطلب تصحيح» button in the picture is NOT built from this issue, point 2)
+```
+
+### 46. c12.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+then a plain `.btn` «اطلب تصحيح» (44 px).
+```
+NEW:
+```
+then, in the picture, a plain `.btn` «اطلب تصحيح» (44 px): drawn, but NOT built from this issue (point 2).
+```
+
+### 47. c12.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+| «الغي الإذن» greyed, reason «ده من يوم تاني», then «اطلب تصحيح». |
+```
+NEW:
+```
+| «الغي الإذن» greyed, reason «ده من يوم تاني». No «اطلب تصحيح» from this issue (it waits for its own picture). |
+```
+
+### 48. c12.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+| On the row, an amber tag «التصحيح مستني الإدارة» (`.whm .tg.amber`); no second «اطلب تصحيح» while it waits. |
+```
+NEW:
+```
+| Not built from this issue: it belongs to «اطلب تصحيح», which waits for its own picture. |
+```
+
+### 49. c12.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+| `wh.note.fix` | Ask for a correction | اطلب تصحيح | NEW |
+```
+NEW:
+```
+| `wh.note.fix` | Ask for a correction | اطلب تصحيح | NOT built from this issue (waits with its picture) |
+```
+
+### 50. c12.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+| `wh.note.fixWaiting` | The correction waits for Management | التصحيح مستني الإدارة | NEW (not drawn; the card's words) |
+```
+NEW:
+```
+| `wh.note.fixWaiting` | The correction waits for Management | التصحيح مستني الإدارة | NOT built from this issue (waits with «اطلب تصحيح») |
+```
+
+### 51. c12.md
+
+Why: Faults list is #282.
+
+OLD:
+```
+(`faults-for-owner.md`, evening note 5), not yet sent.
+```
+NEW:
+```
+(`faults-for-owner.md`, evening note 5), sent to the main chat as #282.
+```
+
+### 52. c13.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+The picture does not show today's second line (category · «اتضاف من …»); see question 3.
+```
+NEW:
+```
+The picture does not show today's second line (category · «اتضاف من …»), but that line stays as today: the picture differs from today here and the card's text never told the owner, so it goes only if he confirms (question 3).
+```
+
+### 53. c13.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+**«موقوف» neutral** (today amber «موقوف مؤقتًا، المخزون خلص»; the reason moves into the tag's title, shown on
+   hover and read by screen readers);
+```
+NEW:
+```
+keeps today's tag, words and colour (amber «موقوف مؤقتًا، المخزون خلص»). The picture shows a neutral «موقوف»
+   instead; that differs from today and the card's text never told the owner, so it is NOT built until he confirms;
+```
+
+### 54. c13.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+| `pm.tag.paused` | Paused | موقوف | **NEW** (row tag only; `pm.st.paused` «موقوف مؤقتًا» stays everywhere else) |
+```
+NEW:
+```
+| `pm.tag.paused` | Paused | موقوف | **HELD**: not built until the owner confirms (the row keeps `pm.st.paused` «موقوف مؤقتًا» as today) |
+```
+
+### 55. c13.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+«موقوف». Put the reason in the tag's `title` and in the editor as today.
+```
+NEW:
+```
+«موقوف», which is held for the owner's confirmation: keep today's tag and its words.
+```
+
+### 56. c13.md
+
+Why: It is his to confirm, not the account's.
+
+OLD:
+```
+The UI/UX account confirms
+   on this issue whether it goes; until then keep it
+```
+NEW:
+```
+The owner has to confirm
+   whether it goes; until he does, keep it
+```
+
+### 57. c13.md
+
+Why: No local sign-in names.
+
+OLD:
+```
+| Management | Drawn (mona, 360). |
+```
+NEW:
+```
+| Management | Drawn (360). |
+```
+
+### 58. c13.md
+
+Why: Picture exists.
+
+OLD:
+```
+| Computer 1366 | The same rule; picture being drawn. |
+```
+NEW:
+```
+| Computer 1366 | The same rule; `img/handoff/c13-after-1366-ar.webp`. |
+```
+
+### 59. c14.md
+
+Why: No local sign-in names.
+
+OLD:
+```
+Operations (ahmed in our test data)
+```
+NEW:
+```
+Operations (a test Operations account)
+```
+
+### 60. c15.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+| Finance, Marketing, storekeeper | No access | No access (unchanged) |
+```
+NEW:
+```
+| Finance, Marketing, storekeeper | No access | No access (unchanged) |
+
+The Operations row is the UI/UX account's reading of "the request goes to Catalogue" (the card does not say Operations stops seeing it), told to the owner on 4 Dec; it is not his words.
+```
+
+## Could not decide (chief of staff's call)
+
+1. **Undrawn empty-state wording written as NEW keys** (all marked "not drawn" in the files; I did not make rows because the ruling did not cover them and the page needs something there): c02 `apv.none.team`, `apv.none.returns`, `apv.none.stock` (an empty chip has no "today" to fall back on); c07 `sh.needsNone` and the "both decisions at 0 / everything at 0" states; c10 `fin.page.jobsNone` and `fin.page.termsCash` («أيام الآجل: ٠ (كاش)»); c12 `wh.note.cancelled` (toast «اتلغى {no}.», "not worded on the card"); plural forms of new keys the picture does not show (c04 `pq.pick.*`, c05 `wh.ws.slipItems.*`). Under the strictest reading each should be "as today" or held; if you want that, say so and I give the rows.
+2. **c03 main-chat point 1** tells the builder to count only orders whose row reads «تحويل للمراجعة» until the count fault is repaired, while the card says "the next order the list counts as a transfer to check". It follows the card's own small print and offers the alternative; left as is.
+3. **c04 Screens item 3** says the single piece's picture, files and plan are "not shown in this panel", while the file's later note says the files block below the crop is still the single piece's. Nothing is built from c04 yet, so no row; the second picture must settle it.
+4. **c06 order of the two undrawn cards** («إيصالات مستنية تسليم» first, «جرد الأسبوع مستنيك» before the quiet line) comes from the spec, not the card. Left as is under your ruling.
+5. **c09 point 4** keeps «الاستلام المتوقع» for a shipped order with a courier's day although the card's After says every order reads «معاد العميل: …»; row added to say it is the account's recommendation. Whether the main chat should build it before the owner confirms is your call.
+6. I could not confirm the "about 18:25 Cairo" time (owner-answers.md says it, so it is fine) or the dates of #279/#281/#282 contents; I relied on your list (#279 = F7, F8, F10; #281 = Part 3; #282 = faults list).
