@@ -41,3 +41,11 @@ After seeing cards 4, 5 and 10 on their own, he answered the chief of staff's li
 
 Sending 1, 4 and 5 to the main chat still needs his OK. The hint grey is confirmed by the design-system
 specialist as `#646b7a` (not the `#697081` first drawn): `../2026-12-04-reference-update/ds.md`.
+
+## "Yes for all" (4 Dec 2026)
+
+Asked: the confirmed grey `#646b7a` shown beside the first proposal ("unless you say no, I'll send it"), and
+"May I send questions 1, 4 and 5 to the main chat as well?". His words: **"Yes for all"**.
+
+Sent to the main chat (issues on smah1064/test): #254 (card 11), #255 (card 12), #256 (card 10), #257 (cards 2
+and 8), #258 (card 6, the grey), #259 (cards 4 and 5, the print words), #260 (card 1, sales and profit).
