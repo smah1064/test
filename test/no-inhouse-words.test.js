@@ -67,8 +67,12 @@ test('the paid box: "We\'ve started on your order" once the order is being made,
   assert.deepStrictEqual(both('pay.started'), ["We've started on your order.", 'بدأنا نجهّز طلبك.']);
   assert.deepStrictEqual(both('pay.printingSoon'), ['Printing starts soon.', 'الطباعة هتبدأ قريب.']);
   const src = read('public/order.html');
-  assert.match(src, /const started = \['in_production', 'shipped', 'delivered'\]\.includes\(o\.status\);/);
-  assert.match(src, /t\(started \? 'pay\.started' : 'pay\.printingSoon'\)/);
+  // (Once shipped or delivered: the payment line only, the tracking card says where the order is. #275 option A.)
+  assert.match(src, /const left = \['shipped', 'delivered'\]\.includes\(o\.status\);/);
+  assert.match(src, /const started = o\.status === 'in_production';/);
+  assert.match(src, /\$\{left \? '' : `<p>\$\{esc\(t\(started \? 'pay\.started' : 'pay\.printingSoon'\)\)\}<\/p>`\}/);
+  // The dashboard's «الطلب مستني يتبعت…» line: before shipping only.
+  assert.match(read('public/js/admin.js'), /o\.delivery && o\.delivery\.by && !isShipped\(o\) \? `<p class="small">\$\{esc\(t\('dpay\.paidFrom'/);
 });
 
 test('the home page\'s steps, its lead and the footer', () => {

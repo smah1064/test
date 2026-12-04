@@ -50,3 +50,19 @@ test('customers: "is printed", never "we print"', () => {
   const products = fs.readFileSync(path.join(ROOT, 'src/products.js'), 'utf8');
   assert.doesNotMatch(products, /whose months we print|هنطبع شهورها|we print the month|واحنا بنطبع الشهر/);
 });
+
+// #273: the two customer texts #259's list missed, and a sweep so no other customer text says "we print".
+test('customers (#273): the rights page and the photo proof are neutral; no customer text says "we printed / we will print"', () => {
+  assert.match(S['rights.pageIntro'][0], /made through us or offered here.*we will stop it and remove it\.$/);
+  assert.match(S['rights.pageIntro'][1], /اتعمل من خلالنا أو معروض عندنا.*بلّغنا وهنوقفه ونشيله\.$/);
+  assert.match(S['proof.photoNote'][0], /^These are your photos exactly as they will be printed\./);
+  const customer = ['i18n.js', 'i18n-aftercare.js', 'i18n-proof.js', 'i18n-view.js', 'i18n-photos.js'];
+  const window = {};
+  const ctx = { window, document: { addEventListener() {} }, localStorage: { getItem() { return null; }, setItem() {} } };
+  for (const f of customer) vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'public/js', f), 'utf8'), ctx);
+  for (const [k, v] of Object.entries(window.POD_STRINGS)) {
+    if (/^(admin|tl|wh|dpay|rv|role|houses|job|ship|na)\./.test(k)) continue; // (dashboard texts in the same files)
+    assert.doesNotMatch(String(v[0]), /\bwe printed\b|\bwe will print\b|\bstop printing\b/i, k);
+    assert.doesNotMatch(String(v[1]), /طبعناه|هنوقف طباعت/, k);
+  }
+});

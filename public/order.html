@@ -366,8 +366,11 @@
             : p.credit > 0 ? t('pay.paidMix', { amount: money(p.amount), credit: money(p.credit) }) : t('pay.paidTransfer', { amount: money(p.amount) });
           // Once the order is being made (the first job sent to a printer or workshop) or later: «بدأنا نجهّز طلبك»,
           // not "Printing starts soon" (Management, 3 Dec 2026).
-          const started = ['in_production', 'shipped', 'delivered'].includes(o.status);
-          return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(paidLine)}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}<p>${esc(t(started ? 'pay.started' : 'pay.printingSoon'))}</p></div>`;
+          // Once it has shipped (shipped or delivered): the payment line only; the tracking card says where the order is
+          // (Management, 4 Dec 2026, #275 option A).
+          const left = ['shipped', 'delivered'].includes(o.status);
+          const started = o.status === 'in_production';
+          return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(paidLine)}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}${left ? '' : `<p>${esc(t(started ? 'pay.started' : 'pay.printingSoon'))}</p>`}</div>`;
         }
         if (o.cancelled || p.status === 'expired') {
           if (p.status !== 'expired') return '';
