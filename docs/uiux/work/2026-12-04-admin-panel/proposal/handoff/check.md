@@ -848,3 +848,23 @@ The Operations row is the UI/UX account's reading of "the request goes to Catalo
 4. **c06 order of the two undrawn cards** («إيصالات مستنية تسليم» first, «جرد الأسبوع مستنيك» before the quiet line) comes from the spec, not the card. Left as is under your ruling.
 5. **c09 point 4** keeps «الاستلام المتوقع» for a shipped order with a courier's day although the card's After says every order reads «معاد العميل: …»; row added to say it is the account's recommendation. Whether the main chat should build it before the owner confirms is your call.
 6. I could not confirm the "about 18:25 Cairo" time (owner-answers.md says it, so it is fine) or the dates of #279/#281/#282 contents; I relied on your list (#279 = F7, F8, F10; #281 = Part 3; #282 = faults list).
+
+## c16.md (checked after the owner's decision on Part 3)
+
+Read c16.md, card 16 of cards.md, qa.md (card 16 rows), owner-answers.md (last section), and opened `img/c16-b.webp`. `img/handoff/c16-after-1366-ar.webp` and `c16-after-360-en.webp` exist.
+
+**Verdict: pass. Rows: 0.**
+
+Checked, in order of importance:
+1. **Nothing beyond the card and picture b.** The build part is: the group moves to the top, one name line under each number, the other four groups unchanged and lower. All of it is in picture b. "As today" lists the filter line, the row's «راجع الدفع» only, row order, the empty case and the other filters. Nothing new is added.
+2. **Quote.** Every line of card 16 (question, Today, After, recommend, Effort, small print, Pictures) is in the quoted block word for word (script check).
+3. **Nothing missing.** The replaced decision (29 Nov, #67, "at the end") and what stays (the count in the top row) are stated. The source and wording of his 4 Dec yes are in the quote.
+4. **References.** The decision is posted on #281 and the fault is on the faults list #282 (both said). No "being drawn" and no "not yet sent". Picture names: the two handoff pictures, `c16-a.webp`, `c16-b.webp` and `sheets/card-16-a.png`, `card-16-b.png` all exist.
+5. **Rules.** The file says an unpaid order's row offers only «راجع الدفع» and nothing that starts making it (no send, no job buttons). No local sign-in names, no secrets, no forbidden words.
+
+Your two points:
+- **Name line position.** The file describes it as drawn, not as a guess: item 2 puts the name under the number and then the «تحويل للمراجعة» tag, and the state row says "tag under the name (drawn: POD-1026, POD-1027)". Picture b shows exactly that order (number, name, tag, way of paying, «مستني لحد»). No row.
+- **The count.** The file does not move it. Lines "The filter line at the top" and "What of 29 Nov this replaces" keep it fourth («الكل», «مستني مراجعتك», «متأخر», then it), as a filter, as in the picture. Point 5 only tells the main chat to ask before moving it, and says that would need a new picture. No row.
+
+Could not decide (chief's call, no row):
+- Two states are marked "Not drawn" but the file still gives a behaviour: an order with no customer name shows no name line, and Operations sees the name (Finance too). The card says only "each order with the customer's name". They are the natural reading and low risk; same class as the undrawn wording listed above.
