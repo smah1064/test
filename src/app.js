@@ -8193,7 +8193,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (fin) return fin;
     // (Expense categories by name: looked up when used, the list being defined further down. A product's category
     // by the shop's own name for it.)
-    const words = field === 'category' ? EXPENSE_NAMES : VALUE_WORDS[field];
+    // (An expense type by its name in the books' list: the form's fourteen types, not only the first nine. #282 F15.)
+    if (field === 'category' && typeof v === 'string' && (ledger.categoriesOf(store.db).some((c) => c.id === v) || EXPENSE_NAMES[v])) return expenseName(v);
+    const words = VALUE_WORDS[field];
     if (typeof v === 'string' && words && words[v]) return words[v];
     const cat = field === 'category' && typeof v === 'string' && CATEGORIES.find((c) => c.id === v);
     if (cat) return enAr(cat.name.en, cat.name.ar);
@@ -8430,7 +8432,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const kept = bodyOf(a);
     // (An expense as it will be saved: the amount read as a number, the category one of the list.)
     const body = a.action === 'POST /api/admin/expenses' && kept && typeof kept === 'object'
-      ? { ...(accounting.cleanExpense(kept).expense || kept), ...(typeof kept.placeId === 'string' && kept.placeId ? { placeId: kept.placeId } : {}) } : kept;
+      ? { ...(accounting.cleanExpense(kept, { categories: acct.categoryIds() }).expense || kept), ...(typeof kept.placeId === 'string' && kept.placeId ? { placeId: kept.placeId } : {}) } : kept;
     if (!body || typeof body !== 'object' || Array.isArray(body)) return [];
     // (The shop's edit: its two versions are the pictures on the card, not their ids. QA 25 Nov.)
     // (A held count's expected difference is the server's own check, not something asked for.)
@@ -8452,6 +8454,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     blanks: enAr('Blanks', 'خامات سادة'), supplies: enAr('Production supplies', 'مستلزمات إنتاج'), materials: enAr('Blanks', 'خامات سادة'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
     marketing: enAr('Marketing & ads', 'تسويق وإعلانات'), rent: enAr('Rent & bills', 'إيجار وفواتير'), salaries: enAr('Salaries', 'مرتبات'),
     equipment: enAr('Equipment', 'معدات'), other: enAr('Other', 'أخرى'),
+  };
+  /** An expense type's name: the books' list of types (the form's), else an old type's own name, else «أخرى». #282 F15. */
+  const expenseName = (id) => {
+    const c = ledger.categoriesOf(store.db).find((x) => x.id === id);
+    if (c && c.name) return enAr(c.name.en || c.name.ar, c.name.ar || c.name.en);
+    return EXPENSE_NAMES[id] || EXPENSE_NAMES.other;
   };
   /** An amount as the site shows it ("٣٥٠ ج.م." / "EGP 350"). */
   const moneyIn = (n, lang) => {
@@ -8556,12 +8564,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     // (Each language on its own: its digits, its currency and its words.)
     const expense = (e) => {
-      const cat = EXPENSE_NAMES[e.category] || EXPENSE_NAMES.other;
+      const cat = expenseName(e.category);
       const desc = String(e.description || e.note || '').trim().slice(0, 80);
       return enAr([moneyIn(e.amount, 'en'), cat.en, desc].filter(Boolean).join(' — '), [moneyIn(e.amount, 'ar'), cat.ar, desc ? `\u2068${desc}\u2069` : ''].filter(Boolean).join(' — '));
     };
     // (From the cleaned values, as they will be saved: "0x2710" is 10,000.)
-    if (key === 'POST /api/admin/expenses') return expense(accounting.cleanExpense(b).expense || b);
+    if (key === 'POST /api/admin/expenses') return expense(accounting.cleanExpense(b, { categories: acct.categoryIds() }).expense || b);
     if (key === 'DELETE /api/admin/expenses/:id') {
       const e = (store.db.expenses || []).find((x) => x.id === p.id);
       return e ? expense(e) : enAr('', '');
@@ -8844,7 +8852,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!store.getOrder(req.params.orderId)) throw new HttpError(404, 'notFound');
     },
     'POST /api/admin/expenses': (req) => {
-      const { error } = accounting.cleanExpense(req.body || {});
+      const { error } = accounting.cleanExpense(req.body || {}, { categories: acct.categoryIds() });
       if (error) throw new HttpError(400, error);
     },
     'DELETE /api/admin/expenses/:id': (req) => { if (!(store.db.expenses || []).some((e) => e.id === req.params.id && !e.void /* acct: */)) throw new HttpError(404, 'notFound'); },
