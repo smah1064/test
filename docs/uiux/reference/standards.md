@@ -11,7 +11,7 @@ here what changed (through the chief of staff).
 ## Phones first
 - Design at 360 px first, then grow. Thumb reach: main actions at the bottom on phones; sheets from the bottom.
 - Platform guidance as reference for touch, motion and sheets: Apple Human Interface Guidelines, Material Design 3.
-- Respect safe areas (`env(safe-area-inset-*)`), dark mode (`prefers-color-scheme`), reduced motion.
+- Respect safe areas (`env(safe-area-inset-*)`) and reduced motion. Light only for now (Management, 4 Dec 2026: no dark mode, shop and dashboard; `docs/uiux/work/2026-12-04-owner-questions/owner-decisions.md`, question 3): pages stay light and readable on a phone set to dark.
 
 ## CSS (what modern browsers support well; confirm with Context7 / MDN when unsure)
 - **Logical properties** (`margin-inline-start`, `inset-inline-end`, `padding-block`) so right to left mirrors itself.

@@ -24,3 +24,20 @@ His yes on 2, 6 and 8 approves the change; sending each to the main chat still n
 Earlier the same day (shop study): express "2 working days" stays on every product; an Arabic kids' book is
 planned and the card says "printed in English" meanwhile; guest orders attach on sign-up
 (`../2026-12-04-site-study/owner-decisions.md`).
+
+## Later the same day: "Yes for 1 to 3"
+
+After seeing cards 4, 5 and 10 on their own, he answered the chief of staff's list of three open points
+("Still open with you": 1. question 1; 2. questions 4, 5 and 10; 3. sending 2, 6 and 8). His words, 4 Dec 2026:
+**"Yes for 1 to 3"**. So:
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | Sales and profit: count an order only once it is paid (Statistics, Accounts, Finance's «اليوم», the per-product and order lists; D-4 and #184 not reopened)? | **Yes** |
+| 4 | Dashboard: reword the 14 team texts that speak of printing at our place (`ux.md` §2, as shown on the corrected card)? | **Yes** |
+| 5 | Shop: change the customer "we print" texts to neutral words (the twelve and the six more, as the corrected card says; this changes plan §3.4)? | **Yes** |
+| 10 | Send the main chat the batch of fixes that restore what was approved (incl. the 21 wording rows and the four word pairs of `ux.md` §1)? | **Yes**: OK to send |
+| — | Send 2, 6 and 8 to the main chat (the grey once its value is confirmed)? | **Yes**: OK to send |
+
+Sending 1, 4 and 5 to the main chat still needs his OK. The hint grey is confirmed by the design-system
+specialist as `#646b7a` (not the `#697081` first drawn): `../2026-12-04-reference-update/ds.md`.
