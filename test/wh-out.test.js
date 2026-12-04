@@ -195,17 +195,23 @@ test('bulk issue; «مستني الخامة» on the production list; to buy; do
   assert.match(phone, /1012345678$/);
   assert.strictEqual((await call('/api/admin/warehouse/receipts', 'GET', undefined, keeper)).json.parties.find((p) => p.id === sup).phone, phone);
   assert.ok((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.waitingStock >= 1);
-  // Never a block: made anyway, with nothing issued. Its mug is owed, and shows as used without a note.
+  // Never a block: made anyway, with nothing issued. Its mug is owed. It went to a printer with no hand-over slip, so
+  // it shows as «اتسلّم للمطبعة/الورشة من غير إيصال» (no printing in house, picture ni-w2, W-96), not as used without a
+  // note (which keeps what never went out: test/wh-noslip-routes.test.js), and is confirmed with the slip after the fact.
   assert.strictEqual((await madeOutside(call, itemId)).status, 200); // (made at a printer, back and checked: #240)
-  let used = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json.usedWithoutNote;
-  assert.deepStrictEqual(used.map((x) => [x.itemId, x.orderNo, x.lines.length]), [[itemId, order.number, 1]]);
-  assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo.usedWithoutNote, 1);
-  r = await call('/api/admin/warehouse/issue/confirm', 'POST', { itemId }, keeper);
+  let out2 = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
+  assert.deepStrictEqual(out2.usedWithoutNote, []);
+  assert.deepStrictEqual(out2.noSlip.map((x) => [x.itemId, x.orderNo, x.lines.length]), [[itemId, order.number, 1]]);
+  const todo = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.todo;
+  assert.deepStrictEqual([todo.usedWithoutNote, todo.noSlip, todo.noSlipPieces], [0, 1, 1]);
+  assert.strictEqual((await call('/api/admin/warehouse/issue/confirm', 'POST', { itemId }, keeper)).status, 404, 'not «اتصرف بدون إذن»');
+  r = await call('/api/admin/warehouse/noslip/confirm', 'POST', { itemId }, keeper);
   assert.strictEqual(r.status, 200, r.text);
   assert.ok(r.json.note.afterUse);
-  used = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json.usedWithoutNote;
-  assert.deepStrictEqual(used, []);
-  assert.strictEqual((await call('/api/admin/warehouse/issue/confirm', 'POST', { itemId }, keeper)).status, 404);
+  assert.deepStrictEqual([r.json.note.type, r.json.note.status, r.json.note.orderNo], ['handover', 'done', order.number]);
+  out2 = (await call('/api/admin/warehouse/out', 'GET', undefined, keeper)).json;
+  assert.deepStrictEqual([out2.usedWithoutNote, out2.noSlip], [[], []]);
+  assert.strictEqual((await call('/api/admin/warehouse/noslip/confirm', 'POST', { itemId }, keeper)).status, 404);
 });
 
 test('a bill received against: Finance\'s bill waits on the way; the storekeeper counts in fewer; a return of the rest comes from what is on the way', async () => {

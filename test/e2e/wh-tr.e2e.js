@@ -329,7 +329,7 @@ test('Management: the list\'s value; the gap in «الموافقات» with its 
   await page.waitForSelector('#apv-wh .whd-card[data-whd-tr]');
   const card = await text(page, '#apv-wh [data-whd-tr]');
   for (const re of [/^فرق تحويل ?الإدارة بس ?قرار كل فرق للإدارة دايمًا/, /📍 المخزن ?← ?📍 مدينة نصر، ?TR-0001/, /📍 اتعدّ في مدينة نصر، النهارده/, /اتبعت ١٨، ووصل ١٧ سليم، ١ بايظ \(بالصور\)، ٠ ناقص. الفرق: قطعة واحدة، ٣٦ ج\.م\./,
-    /هالك علينا ?٣٦ ج\.م\. بتتسجل هالك \(٥٤٠٠\)/, /مفيش «الورشة تتحمّل» هنا/, /لحد ما تقرر، الفرق محسوب «في الطريق» من المخزن لـمدينة نصر، ولسه في ١٣٠٠/, /اعتمد: هالك علينا$/]) assert.match(card, re);
+    /هالك علينا ?٣٦ ج\.م\. بتتسجل هالك \(٥٤٠٠\)/, /مفيش «المطبعة\/الورشة تتحمّل» هنا/, /لحد ما تقرر، الفرق محسوب «في الطريق» من المخزن لـمدينة نصر، ولسه في ١٣٠٠/, /اعتمد: هالك علينا$/]) assert.match(card, re);
   await page.waitForFunction(() => { const i = document.querySelector('#apv-wh [data-whd-tr] img[data-whd-photo]'); return i && i.src.startsWith('blob:') && i.naturalWidth > 0; });
   assert.strictEqual(await page.locator('#apv-wh [data-whd-tr] button:not([data-whd-zoom])').count(), 1, 'one decision');
   await shot(page, 'tr-decide-ar-1366');

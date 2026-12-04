@@ -361,7 +361,7 @@ window.AdminWarehouseIn = (() => {
     return `<div class="rule ok in-saved"><span aria-hidden="true">✓</span><span>${esc(said)}${early > 0 && k.seesQty() ? ` ${esc(t('wh.in.savedEarly', { n: k.num(early) }))}` : ''}</span><span class="wacts"><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}">🖨️ ${esc(t('wh.in.print'))}</button>${labelsBtn(k, n)}</span></div>`;
   }
   /** #216: the keypad: whole numbers for an item counted in pieces (the server refuses a part of one), a decimal point
-   *  for metres, litres… (as «الجرد» and «الورش»). */
+   *  for metres, litres… (as «الجرد» and «المطابع والورش»). */
   const keypad = (unit) => (!unit || unit === 'piece' ? 'numeric' : 'decimal');
   /** One stock item in the form: its grid per colour (or one box), each colour's total. */
   function itemBlock(k, st, mid) {
@@ -605,6 +605,8 @@ window.AdminWarehouseIn = (() => {
         for (const x of n.items || []) if (x && x.itemId && sameOrder(x.orderNo, q)) add(x.itemId);
       }
       for (const u of out.usedWithoutNote || []) if (sameOrder(u.orderNo, q)) add(u.itemId);
+      // (Done with no slip, picture ni-w2, W-96: no longer under «اتصرف بدون إذن».)
+      for (const u of out.noSlip || []) if (sameOrder(u.orderNo, q)) add(u.itemId);
     } catch (e) { /* the orders' own list below */ }
     if (k.can('orders.view')) {
       try {

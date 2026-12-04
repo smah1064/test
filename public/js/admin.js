@@ -1270,20 +1270,26 @@
           <div class="field"><label for="send-due-${key}">${esc(t('houses.due'))}</label><input type="date" id="send-due-${key}" data-send-due="${key}" value="${esc(st.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday" data-send-custday>${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
           <div class="field"><label class="check-chip send-sample"><input type="checkbox" data-send-sample="${key}" ${st.needsSample ? 'checked' : ''}> ${esc(t('houses.needsSample'))}</label></div>
         </div>` : ''}
+        ${dueAsked ? whSendBlock(key, item, job, house) : ''}
         <div class="field"><label>${esc(t('houses.note'))}</label><textarea rows="2" maxlength="500" dir="auto" data-send-note="${key}">${esc(st.note)}</textarea></div>
         ${job && item.plan && (item.plan.steps.find((x) => x.id === job.step) || {}).process === 'embroidery' && !sendFormats(item, job).some((f) => f === 'dst' || f === 'stitches') ? `<p class="notice warn small" style="margin:0 0 8px" data-send-nostitch>${esc(t('plan.noStitchFile'))}</p>` : ''}
         ${dueAsked && !st.due ? `<p class="muted small" style="margin:0 0 8px" data-send-due-hint>${esc(t(st.duePast ? 'houses.duePast' : 'houses.dueNeeded'))}</p>` : ''}
         ${tooLate ? `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>` : ''}
         <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
           ${st.sent ? `<span class="pill ok" data-send-done>${esc(t('houses.sentDone'))}</span><button class="btn btn-sm" type="button" data-send-again="${key}">${esc(t('houses.sendAgain'))}</button>`
-            : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || !house || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : house ? 'houses.sendNow' : 'pr.s.pickFirst'))}</button>`}
+            : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || !house || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(st.busy ? t('houses.sending') : house ? whSendLabel(key) || t('houses.sendNow') : t('pr.s.pickFirst'))}</button>`}
           ${whSlipBtn(key, item)}
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
   }
-  // wh: «📦 إيصال تسليم خامات» beside «ابعت»: the blanks from our shelf go with the job on a hand-over slip (picture wh-5).
-  const whSlipBtn = (key, item) => (can('wh.workshop') && window.AdminWarehouseWs && !['printed', 'shipped'].includes(item.status) ? `<button class="btn btn-sm" type="button" data-wh-slip="${esc(key)}">${esc(t('wh.slipBtn'))}</button>` : ''); // wh:
+  // wh: «📦 إيصال تسليم خامات» beside «ابعت»: the blanks from our shelf go with the job on a hand-over slip (picture wh-5);
+  // wh: with the send panel's own block (picture ni-w1a, js/admin-warehouse-send.js) the slip is made with the send.
+  const whSlipBtn = (key, item) => (can('wh.workshop') && window.AdminWarehouseWs && !window.AdminWarehouseSend && !['printed', 'shipped'].includes(item.status) ? `<button class="btn btn-sm" type="button" data-wh-slip="${esc(key)}">${esc(t('wh.slipBtn'))}</button>` : ''); // wh:
+  // wh: «الخامة اللي رايحة معاها» (picture ni-w1a): the blanks go with the send, on one slip; the button says so.
+  const whSendBlock = (key, item, job, house) => (window.AdminWarehouseSend ? AdminWarehouseSend.html(key, { item, job, houseName: house ? house.name : '', houseId: house ? house.id : '' }) : ''); // wh: (houseId: its free pieces of ours count first, stage 3)
+  const whSendLabel = (key) => (window.AdminWarehouseSend ? AdminWarehouseSend.label(key) : ''); // wh:
+  if (window.AdminWarehouseSend) AdminWarehouseSend.onRedraw(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(true); }); // wh:
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);
   const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...(lastQueue.back || []), ...lastQueue.toShip].find((i) => i.id === id);
   /** An item of any order loaded in the dashboard (a past one too), else from the work lists. */
@@ -1331,6 +1337,7 @@
       if (!ok) return;
       ast.sent = false;
       ast.msg = '';
+      if (window.AdminWarehouseSend) AdminWarehouseSend.forget(again.dataset.sendAgain); // wh: asked again: what is left to hand over
       rerenderQueue();
       if (panel.kind === 'job') drawPanel(true);
       return;
@@ -1350,8 +1357,9 @@
       const r = await adminApi(`/api/admin/items/${encodeURIComponent(item.id)}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ houseId: st.houseId, channel: st.channel, formats: [...st.formats].filter((f) => sendFormats(item, job).includes(f)), note: st.note, ...(job ? { jobId: job.id } : {}), ...(!['printed', 'shipped'].includes(item.status) ? { due: st.due, needsSample: st.needsSample } : {}) }),
+        body: JSON.stringify({ houseId: st.houseId, channel: st.channel, formats: [...st.formats].filter((f) => sendFormats(item, job).includes(f)), note: st.note, ...(job ? { jobId: job.id } : {}), ...(!['printed', 'shipped'].includes(item.status) ? { due: st.due, needsSample: st.needsSample, ...(window.AdminWarehouseSend ? AdminWarehouseSend.body(id) : {}) } : {}) }), // wh: the blanks' slip
       });
+      if (window.AdminWarehouseSend) AdminWarehouseSend.after(id, r); // wh: the slip made with the send (or why not)
       item.sends = r.item.sends;
       item.house = r.item.house;
       item.plan = r.item.plan;
@@ -2823,7 +2831,8 @@
     // (#150: an item whose sizes have different codes shows each under its size in the colour lines; the chips here are
     // for one code.)
     const skuChips = (i) => [...new Set(i.skuLines && hasQty(i) ? [] : i.skuLines ? i.skuLines.map((l) => l.sku) : i.sku ? [i.sku] : [])].map((c) => ` <span class="ord-sku" dir="ltr" data-ord-sku>${esc(c)}</span>`).join('');
-    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${skuChips(i)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}${i.gift ? giftCard(o, i.id, i.gift, open) : ''} <button class="link-btn small ord-files" type="button" data-item-files="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('admin.details'))}</button></li>`).join('');
+    const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${skuChips(i)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}${i.gift ? giftCard(o, i.id, i.gift, open) : ''}${i.noSlip ? `<span class="ord-noslip" data-ord-noslip><span class="ord-ns-tag">⚠ ${esc(t('wh.ns.flag'))}</span><small>${esc(t('wh.ns.orderSub'))}</small></span>` : ''} <button class="link-btn small ord-files" type="button" data-item-files="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('admin.details'))}</button></li>`).join('');
+    // wh: (above) «اتسلّم للمطبعة/الورشة من غير إيصال · أمين المخزن هيأكّدها» under an item flagged (picture ni-w2).
     const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}${giftCard(o, x.id, x.gift || {}, open)}</li>`).join('');
     const add = open ? `<div class="gift-add-row"><button class="btn btn-sm" type="button" data-gift-add="${esc(o.id)}">${esc(t('gift.add'))}</button></div>` : '';
     return `<dl class="spec ord-facts">

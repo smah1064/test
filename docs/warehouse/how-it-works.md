@@ -24,7 +24,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
   is reserved, then issued with a note, or shows as «اتصرف بدون إذن» when it was taken without one.
 - **Our blanks at printers & workshops** (stage 3): a hand-over slip (WS) moves them from our shelf to the workshop's
   place, still ours; they come back good (the order's pieces, made: used for its item), unused (back on the shelf),
-  spoiled or missing (the gap). Management alone decides each gap: the workshop pays (off what we owe it) or our waste.
+  spoiled or missing (the gap). The printer or workshop pays the gap (off what we owe it) by default; Management alone can make it our waste (W-93).
 - **The storekeeper** («أمين المخزن», role `warehouse`) has permissions Management ticks and unticks (W-14). Finance
   keeps the prices and the stock value (W-19); Operations sees quantities (W-24).
 - **Zero stock never blocks** (W-21): a warning («مستني الخامة السادة», the «to buy» list), never a refusal.
@@ -40,6 +40,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `src/warehouse.js` | Pure rules: kinds and modes, a product's sizes × colours (`gridOf`), an item's lines (`linesOf`), places (`placesOf`, `byPlace`, `WAY`/`isWay`), the item as the screens show it (`itemRow`: shelf, reserved, available, at workshops, on the way), saving an item (`cleanItem`, `modesOf`, `relinkBlocked`), notes and their numbers (`addNote`, `nextNo`), the first count (`cleanOpening`, `applyOpening`). |
 | `src/wh-receive.js` | Stage 2, receiving: where a bill's pieces wait (`billPlace`), the receipt price, a receipt note (`cleanReceipt`, `applyReceipt`), matching a bill to a note (`matchNote`), a bill cancelled (`unmatchBill`), what the screens show (`receiptView`, `billView`, `toReceive`, `waitingNotes`), a supplier return's place (`returnPlace`), and the books' rule for 2120. W-76: a bill's difference for the books' «مستني منك» (`billGaps`) and «المورد هيبعت الباقي» (`cleanWait`, `applyWait`). |
 | `src/wh-issue.js` | Stage 2, stock out: what paid items reserve (`reservations`), «مستني الخامة السادة» (`waitingItems`), issuing (`issueItem`), «اتصرف بدون إذن» (`usedWithoutNote`, `confirmUsed`), bulk issue (W-95: `cleanBulk`, `applyBulk` to a printer or workshop or our packing; `givenTo`, `suppliesOut`, `cleanBulkBack`, `applyBulkBack` for what a house gives back, and the books' rule for it; `BULK_ACCOUNT`), the «to buy» list (`toBuy`, `usualSupplier`). |
+| `src/wh-noslip.js` | Done with no slip (W-96): the jobs that went to a printer or workshop and took blanks with no slip (`list`), the shelf right after (`shelfAfter`), «أكّد» (`confirm`), «مش من رفنا» (`notOurs`). Tests: `test/wh-noslip*.test.js`, `test/wh-ui-noslip.test.js`, `test/e2e/wh-noslip.e2e.js`. |
 | `src/wh-house.js` | Stage 3, our blanks at printers & workshops: hand-overs (`cleanHandover`, `applyHandover`, `cancelHandover`), what came back (`cleanBack`, `applyBack`, `linesLeft`), Management's decision on a gap (`cleanDecision`, `applyDecision`), what counts as given to an item already (`heldFor`, `planLeft`), the lists (`openHandovers`, `waitingGaps`, `handoverView`), a gap's value (`costAt`). |
 | `src/wh-control.js` | Stage 4, control: counts (`countableLines`, `spotPick`, `monthCount`, `startCount`, `saveCount`, `decideCount`, `countView`, `waitingCounts`, `weekOf`), waste (`cleanWaste`, `applyWaste`, `decideWaste`, `waitingWaste`), customer returns (`returnable`, `cleanReturn`, `applyReturn`, and the books' rule for a return to stock), ready-made pieces (`readyFor`, `useReady`). |
 | `src/wh-labels.js` | Stage 5, QR labels: what a label's QR holds (`qrText`, `readQr`), labels for stock items or a receipt note (`labelsFor`), a scan, a code or a name looked up (`lookup`, with `fold` for Arabic). |
@@ -67,7 +68,8 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `public/js/admin-warehouse-in.js` | «استلام»: the receipt note, the bill match, notes waiting for a bill, the bills still to receive, the latest notes; «مرتجع من عميل» (picture wh-3). |
 | `public/js/admin-warehouse-buy.js` | «قائمة الشراء» (picture wh-7). |
 | `public/js/admin-warehouse-out.js` | «صرف»: the cards, the issue note (several orders), «اتصرف بدون إذن», bulk issue; and the production card's line (`window.AdminWarehouseOut`; picture wh-4). |
-| `public/js/admin-warehouse-ws.js` | «الورش»: ours at each printer & workshop, the hand-over slip, what came back (picture wh-5); `AdminWarehouseWs.handover()` for the job's send form. |
+| `public/js/admin-warehouse-noslip.js` | Done with no slip (picture ni-w2, W-96): the home's to-do row and card with «أكّد» and «مش من رفنا», a stock item's moves «من غير إيصال» (`window.AdminWarehouseNoSlip`); words `js/i18n-admin-warehouse-noslip.js`, styles `css/admin-warehouse-noslip.css`. |
+| `public/js/admin-warehouse-ws.js` | «المطابع والورش»: ours at each printer & workshop, the hand-over slip, what came back (picture wh-5); `AdminWarehouseWs.handover()` for the job's send form. |
 | `public/js/admin-warehouse-count.js` | «جرد»: the counts (blind), the first count, waste (picture wh-6). |
 | `public/js/admin-warehouse-decide.js` | Management's cards (count difference, workshop gap, waste) in «الموافقات» and «جرد». |
 | `public/js/admin-warehouse-qr.js` | «ملصقات QR»: the label sheet (A4 or a label printer), scanning (picture wh-9). |
@@ -142,8 +144,9 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `POST /api/admin/warehouse/handovers` | `wh.workshop` | Stage 3: `{ itemId, jobId?, houseId, due?, lines: [{ materialId, variantId, qty }], note? }` → 201 `{ note }` (WS-…). The item: a paid order's, not cancelled (404 `whItemGone`, 409 `whOrderCancelled`, `whNotPaid`). 400 `whHandoverHouse`, `whHandoverEmpty`, `whNotOpened`, `whHouseBrings`, `whNotOnShelf` (`{ name, have }`), `whVariant`, `badQty`, `badDate`. `due` absent: the day agreed when the job was sent to that workshop. The month lock applies. |
 | `POST /api/admin/warehouse/handovers/:id/cancel` | `wh.workshop` | Stage 3: a hand-over made by mistake, before anything came back: its pieces back on our shelf. 404 `whHandoverGone`; 409 `whHandoverCancelled`, `whHandoverBack`. |
 | `POST /api/admin/warehouse/handovers/:id/back` | `wh.workshop` | Stage 3: `{ lines: [{ materialId, variantId, good, spoiled, missing, unused }], note? }` → 201 `{ note (WR-…), handover }`. 400 `whBackEmpty`, `whBackTooMany` (`{ name, left }`), `whVariant`, `badQty`; 409 `whHandoverCancelled`. |
-| `GET /api/admin/warehouse/gaps` | `approvals` (Management) | Stage 3: the workshops' gaps waiting (each with its hand-over's lines, its value, its photos) and the latest 50 decided: the card in «الموافقات». |
-| `POST /api/admin/warehouse/gaps/:id` | `approvals` (Management) | Stage 3: Management's decision `{ pays: 'house'\|'waste' }` or `{ lines: [{ materialId, variantId, house, waste }] }` (each line's spoiled + missing shared out) → `{ note }`. 404 `whGapGone`; 409 `whGapDecided`; 400 `whGapLines`. |
+| `GET /api/admin/warehouse/gaps` | `approvals` (Management) | Stage 3: the workshops' gaps waiting (saved before 3 Dec; each with its hand-over's lines, its value, its photos), `charged` (W-93: booked to the printer or workshop by default and not changed, their month open, newest first, 30 at most) and the latest 50 decided: the cards in «الموافقات». |
+| `POST /api/admin/warehouse/gaps/:id` | `approvals` (Management) | Stage 3: Management's decision on a gap waiting `{ pays: 'house'\|'waste' }` or `{ lines: [{ materialId, variantId, house, waste }] }` (each line's spoiled + missing shared out) → `{ note }`. 404 `whGapGone`; 409 `whGapDecided` (also for a gap charged by default: change it instead); 400 `whGapLines`. |
+| `POST /api/admin/warehouse/gaps/:id/change` | `approvals` (Management) | W-93 (picture `ni-w4a`): a decided gap changed, the same body (`{ pays: 'waste' }` is «خليها علينا») → `{ note }` with `decision.changes`. The return's month and today's must be open (the books' lock); 409 `whGapNotDecided`, `whGapSame` (nothing changes); 400 `whGapLines`, `whWhole`. |
 | `POST /api/admin/warehouse/notes/:id/photos` | `wh`, and `wh.workshop` for a return (`wh.waste` for a waste note, stage 4; `wh.receive` for a receipt note, W-70) | Stage 3: an image (the request's body, up to 15 MB) → 201 `{ photos }`: kept as a JPEG of at most 1600 px; six at most (429 `whTooManyPhotos`); on another kind of note 400 `whPhotoNote`. |
 | `GET /api/admin/warehouse/notes/:id/photos/:n` | `wh` | Stage 3: the photo. |
 | `GET /api/admin/warehouse/counts` | `wh` | Stage 4: the month's count (`month`, `due`, `noteId`, `status`, `done`), the week's spot check (`week`, `from`, its 5 lines, `noteId` once started), the counts open or waiting, the last 30 done, and every line a count may cover (for a count of chosen lines), each named with its code. |
@@ -166,7 +169,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `GET /api/admin/warehouse/reports/workshops?from=&to=` | `wh` | Stage 6: `{ houses: [{ partyId, partyName, handovers, handed, good, unused, spoiled, missing, stillOut, charged, wasted, chargedCost, wastedCost, gapWaiting, gapWaitingCost, lossRate }] }`. |
 | `GET /api/admin/warehouse/reports/slow?days=` | `wh` | Stage 6: `{ days, lines: [{ materialId, name, variantId, code, kind, qty, value, lastUsed, since }] }` (days 7–365, 60 by default). |
 | `GET /api/admin/warehouse/reports/count-sheet` | `wh.count` | Stage 6: `{ month, due, noteId, lines: [{ materialId, variantId, kind, name, unit, code }] }`, blind. |
-| `GET /api/admin/warehouse/approvals` | `approvals` (Management) | Stage 4: what waits for him (W-53): `gaps`, `counts` (with the system's number, the difference and its value), `waste` (with its value and photos). The home's `todo` adds `countsOpen`, `monthCountDue`, `spotDue`, `countsWaiting`, `wasteWaiting`. |
+| `GET /api/admin/warehouse/approvals` | `approvals` (Management) | Stage 4: what waits for him (W-53): `gaps`, `charged` (W-93: not waiting, not in the badge; he may change them), `counts` (with the system's number, the difference and its value), `waste` (with its value and photos). The home's `todo` adds `countsOpen`, `monthCountDue`, `spotDue`, `countsWaiting`, `wasteWaiting`. |
 
 **What a person sees:** every answer passes through `view()`: without `wh.prices` the money keys (`value`, `stockValue`,
 `suppliers`, `unitCost`, `cost`, `price`, …) are taken out; without `wh.qty` the quantities (`shelf`, `available`,
@@ -263,7 +266,25 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   with a note in their name; the item then takes nothing more when it is done. Set back by mistake: it stays issued;
   remade (with a reason): the first pieces are waste and the item takes again when done.
 - **«اتصرف بدون إذن»**: an item that took its materials when it was done with nothing issued, for an item the
-  warehouse runs, since it started running it. The storekeeper confirms it (an OUT note after the fact).
+  warehouse runs, since it started running it. The storekeeper confirms it (an OUT note after the fact). Since W-96
+  only for an item that never went to a printer or workshop (a plain blank sold unprinted).
+- **«اتسلّم للمطبعة/الورشة من غير إيصال»** (done with no slip; `src/wh-noslip.js`; picture ni-w2, proposal 7, W-96): a
+  job that went to a printer or workshop (`houseDone`, `houseTrips`, or a job of its work plan) and was marked «سليمة ✓»
+  with no hand-over slip still takes its blanks from the sending place's shelf (nothing stops). It is flagged on the
+  home's «مطلوب النهارده» («N قطع اتسلّموا للمطبعة/الورشة من غير إيصال», «راجعهم»), in a card beside it (each job:
+  where it went and when, who marked it, the shelf it was taken from with «قبل ← بعد» for whoever sees quantities), and
+  on the stock item's moves («من غير إيصال»). Two buttons, for whoever has «يسلّم للمطابع والورش ويستلم منها» (wh.workshop) and
+  works where the blanks were taken (Management always):
+  - **«أكّد: اعمل الإيصال بعد كده»** (`POST …/noslip/confirm { itemId }`): a hand-over slip WS-… made after the fact
+    (`afterUse`, `done`, to that printer or workshop, the use moves on its lines and their `noteId`), in the person's
+    name. Nothing moves again; it never counts as pieces still at the printer (`liveSlip`). The moves say «بعد التسليم».
+  - **«مش من رفنا»** (`POST …/noslip/not-ours { itemId, place? }`): the printer or workshop used its own blanks (the
+    use moves undone, the pieces back on the shelf, nothing in the books), or, with several places, they went from
+    another of ours (undone here, taken there and its slip after the fact made from there, in one step; the person
+    works there too). Refused while a month the pieces were taken in is closed (409 `whNsClosed`): «أكّد» still works.
+  - The order's card in «كل الطلبات» says it under the item («⚠ اتسلّم للمطبعة/الورشة من غير إيصال · أمين المخزن
+    هيأكّدها»): the orders list carries `noSlip` `{ houseId, houseName: { en, ar }, at }` (mount's `noSlipAll()`, once
+    per list; `noSlipOf(itemId)` for one item). In «المطابع والورش», a slip made after the fact is tagged «بعد التسليم».
 - **Bulk issue** (BLK, W-95): «صرف مستلزمات إنتاج», production supplies handed to a printer or workshop by name, are
   spent that day on its work, first in first out (owed when there is none), on 5110 «مستلزمات إنتاج مستخدمة» (src/
   material-kinds.js `USED_ACCOUNT.supply`), the move naming the house; «صرف تغليف», packaging for our packing, on 5150
@@ -275,9 +296,32 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
 
 ### Our blanks at printers & workshops (stage 3; `src/wh-house.js`; W-42 to W-47)
 - **Hand-over** (WS): for one paid order's item (and the job of its work plan), from the job's send panel, by the
-  storekeeper (tick «يسلّم للورش ويستلم منها»), Management, or the Operations cover (W-42). Each line is a transfer
+  storekeeper (tick «يسلّم للمطابع والورش ويستلم منها»), Management, or the Operations cover (W-42). Each line is a transfer
   from our shelf to the workshop's place (`h-<houseId>`): at cost, never in the books. Only what our shelf holds
   (W-43). Due back: the day typed, else the day agreed when the job was sent to that workshop.
+- **With the send** (no printing in house, picture `ni-w1a`, W-99): the job's send panel in «الإنتاج» has «الخامة اللي
+  رايحة معاها» (`public/js/admin-warehouse-send.js`, GET `/api/admin/warehouse/send-slip`) for whoever has the tick:
+  what the job still takes, what the sending place's shelf has free and what of it is reserved for it, and «على
+  الإيصال» (by default what the shelf has). The send carries `slip: { place, lines }`; the slip is checked before the
+  files and the message (a refusal stops the send) and made inside the send's save (`handOverForSend`). Short at the
+  place: said, never a stop. **One slip for several jobs** going to the same printer or workshop (`cleanSlip` /
+  `applySlip`, also POST `…/handovers` with `jobs`): the note has `jobs` and each line its `itemId` / `orderNo`;
+  reserved, held, returned, cancelled and taken back per job; printed with an order column.
+- **A slip that waits for «سلّم»** (stage 2, W-97): whoever sends without the tick, or from a place they don't work
+  in, makes the slip with `status: 'pending'` and `waits: 'keeper'`: nothing moves. The sending place short and
+  another of ours has it free (`slip.cover`): `how: 'there'` makes that place's own slip (`waits: 'there'`), `how:
+  'stock'` a slip at the sending place for the rest (`waits: 'stock'`, after a transfer). A waiting slip is left out of
+  everything that counts pieces at a printer or workshop (`liveSlip`), reserves its lines at its own place
+  (`pendingSlips` in `reservations`), and its item isn't issued (`whSlipWaiting`). POST `…/handovers/:id/hand` («سلّم»,
+  the place's people with the tick) checks the shelf, moves the pieces at that moment and keeps `asked` (who sent it,
+  when); its job done or cancelled first, it can only be cancelled (nothing moved). Listed under «مطلوب النهارده»
+  (`toHand`) and at the top of «المخزن» → «المطابع والورش» (`pending`, with `keepers` and `stale`).
+- **Free at the printer or workshop** (stage 3, W-98): what is still there on a live slip for an order that was
+  cancelled (`freeAtHouse`). The send panel (`house=`) counts it first (`takeFree`: `houseFree`, `fromHouse`,
+  `takesHouse` per line); the send with `slip.fromHouse` records `asides` on that slip (`setAside`): no move. A slip's
+  rows (`rowsOf`, used by `linesLeft`) give the new job its row (`asideIn`) and take it off the cancelled one's
+  (`asideOut`), so what is held for each job, returned and closed follows. Such a slip isn't cancelled
+  (`whHandoverAside`). The item page's `atHouse` rows list them, the free ones with the printer's number.
 - **An item with a hand-over** (W-44): what is still at a workshop for it, and the good pieces a workshop gave back for
   it, count as given (`heldFor`). It reserves, is issued and takes when it is done only the rest (`planLeft`, used by
   `reservations`, `issueItem` and the item-done step; less what it took already, W-62); fully handed over, issuing
@@ -286,14 +330,21 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   (unused, or a cancelled hand-over) is taken by it as far as it still takes (`takeBack`, W-63).
 - **Back** (WR, W-45): against a hand-over, in one go or several, never more than is still out. Good: used for its
   item there and then, from the workshop's place (`kind: 'use'`, `workshop`), through 1320 until the order ships, as
-  any item's materials. Unused (spares): back on our shelf. Spoiled and missing: the gap, left at the workshop's place,
-  `status: 'waiting'`, valued at the pieces' cost (first in, first out at that place). The hand-over is `back` once
+  any item's materials. Unused (spares): back on our shelf. Spoiled and missing: the gap, valued at the pieces' cost
+  (first in, first out at that place) and, since 3 Dec 2026, charged to the printer or workshop as the return is saved
+  (below). The hand-over is `back` once
   nothing of it is out. A hand-over made by mistake is cancelled before anything came back. Both are checked against
   what the workshop's place holds before anything moves (`whNotAtHouse`, W-66).
-- **The gap** (W-46): Management's alone (`approvals`; no tick changes it), in «الموافقات» as a card of its own (not a
-  held request: the choice is his to make, not a change to approve as asked). The whole gap at once, or each line's
-  pieces shared between the two: the workshop pays (a `charge` move: Dr 2150 with its party / Cr 1300; a credit line on
-  its statement, off what we owe it) or our waste (Dr 5400 / Cr 1300).
+- **The gap** (W-46, changed by W-93 on 3 Dec 2026, «no printing in house», picture `ni-w4a`): the printer or
+  workshop pays **by default, as the return is saved** (`applyBack` books it as Management's «تتحمّل» would: a `charge`
+  move from its place, Dr 2150 with its party / Cr 1300; a credit line on its statement, off what we owe it; the note is
+  `done` with `decision.byDefault`). Nothing waits. Only Management changes it (`approvals`; no tick does), from his
+  card in «الموافقات» (`charged`, while the return's month is open): «خليها علينا» (our waste, Dr 5400 / Cr 1300) or
+  piece by piece, and back again. A change flips the moves' kind (`charge` ↔ `waste`; a move carved in two with
+  `stock.splitMove` when only some of its pieces change), so each keeps its pieces, its cost and its day; that day's
+  month must be open (`lockCheck`). `decision.changes` keeps who changed what, when; once changed it is his decision
+  (`decidedByMg`): off the list, its photos closed (#227). A gap saved before 3 Dec still waits (`status: 'waiting'`)
+  for his decision on the older card (the whole gap or each line's pieces shared between the two).
 - **Photos** (W-47): on a return (the spoiled pieces), six at most, JPEG; the same route takes a waste note's (stage 4).
 
 ### Control (stage 4; `src/wh-control.js`; W-48 to W-53)
@@ -511,7 +562,7 @@ screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px), saved by 
 | `in-*`, `in-saved-*`, `in-ret-*` | «استلام»: a receipt note, saved, and «مرتجع من عميل» |
 | `buy-*` | «قائمة الشراء» |
 | `out-*`, `card-*` | «صرف», and the warehouse line on the production card |
-| `ws-*` | «الورش»: hand-over slips and returns |
+| `ws-*` | «المطابع والورش»: hand-over slips and returns |
 | `count-*`, `waste-*` | «جرد», and the waste form |
 | `approvals-*` | Management's warehouse cards in «الموافقات» |
 | `qr-*` | «ملصقات QR» |
@@ -545,6 +596,10 @@ screens: `screens/` (Arabic and English at 1366 px, Arabic at 360 px), saved by 
 Management, 3 Dec 2026: "The warehouse can be more than 1 place." The plan is `places-plan.md`; the pictures are
 `pictures/pl-*` (drawn by `mockup-places/`), approved in W-90; what was built and the choices inside it, W-92. **One
 place behaves exactly as before:** every new field, route answer and screen part appears only once there are two.
+
+**«مكان التسليم» (W-93, picture `ni-w6a`):** the place called «مكان الإنتاج» / "the production place" below is shown as
+«مكان التسليم» / "the sending place" since 3 Dec 2026 (nothing is made in house; our blanks go from it to printers &
+workshops). Only the words changed: the code, the routes and the data still say `production`.
 
 ### Files
 | File | What it holds |

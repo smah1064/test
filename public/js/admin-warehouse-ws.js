@@ -1,5 +1,5 @@
 /*
- * Admin → «المخزن» → «الورش»: our blanks at printers & workshops (picture wh-5 approved by Management on 3 Dec 2026,
+ * Admin → «المخزن» → «المطابع والورش»: our blanks at printers & workshops (picture wh-5 approved by Management on 3 Dec 2026,
  * #202; docs/warehouse/how-it-works.md §5 "Our blanks at printers & workshops", decisions W-42 to W-47 and W-61 to W-66).
  *
  *  - The list: what of ours is at each printer & workshop now (GET /api/admin/warehouse/workshops): per workshop its
@@ -11,11 +11,11 @@
  *    and, for whoever sees prices, about what it is worth; photos of the spoiled pieces; «سجّل الاستلام» → WR-…). A gap
  *    waits for Management in «الموافقات» (the decision card is there, js/admin-warehouse-decide.js): said here, with
  *    the way there for Management.
- *  - A new slip WS-… (GET /handover/plan for an order's item, POST /handovers): opened from the job's «ابعت للورشة» panel
+ *  - A new slip WS-… (GET /handover/plan for an order's item, POST /handovers): opened from the job's «إرسال للمطبعة/الورشة» panel
  *    (admin.js) through AdminWarehouseWs.handover({ itemId, partyId }): the lines the item still takes from our shelf,
  *    the workshop, the day due back, «سلّم»; then the slip as above.
  *
- * Who: anyone with «المخزن» sees it; handing over, receiving back and cancelling need «يسلّم للورش ويستلم منها»
+ * Who: anyone with «المخزن» sees it; handing over, receiving back and cancelling need «يسلّم للمطابع والورش ويستلم منها»
  * (wh.workshop; the server checks again). Quantities need wh.qty, money wh.prices (the server leaves them out).
  * Registers into js/admin-warehouse.js; the pure helpers at the top need no page (test/wh-ui-ws.test.js).
  */
@@ -28,6 +28,11 @@ window.AdminWarehouseWs = (() => {
   const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
   /** A line's key: its stock item and its size × colour. */
   const keyOf = (materialId, variantId) => `${materialId || ''}\u0000${variantId || ''}`;
+  /**
+   * A return's row: its line, and its job on a slip for several (picture ni-w1b: the same piece can be on it for two
+   * orders, each its own row).
+   */
+  const rowKey = (l) => `${keyOf(l.materialId, l.variantId)}${l.itemId ? `\u0000${l.itemId}` : ''}`;
   const blank = (v) => v == null || String(v).trim() === '';
   /**
    * A printer & workshop's party id («h-…», the place its pieces are at) from what the caller knows: the party id
@@ -59,7 +64,7 @@ window.AdminWarehouseWs = (() => {
     for (const l of lines || []) {
       t.sent += Number(l.qty) || 0;
       t.out += l.left != null ? Number(l.left) || 0 : Number(l.qty) || 0;
-      const row = (typed || {})[keyOf(l.materialId, l.variantId)] || {};
+      const row = (typed || {})[rowKey(l)] || {};
       for (const k of KINDS) {
         if (blank(row[k])) continue;
         const v = qtyOf(row[k], { min: 0 });
@@ -78,8 +83,8 @@ window.AdminWarehouseWs = (() => {
   function cleanBack(lines, typed, qtyOf) {
     const out = [];
     for (const l of lines || []) {
-      const row = (typed || {})[keyOf(l.materialId, l.variantId)] || {};
-      const x = { materialId: l.materialId, variantId: l.variantId || '' };
+      const row = (typed || {})[rowKey(l)] || {};
+      const x = { ...(l.itemId ? { itemId: l.itemId } : {}), materialId: l.materialId, variantId: l.variantId || '' };
       let n = 0;
       for (const k of KINDS) {
         const v = blank(row[k]) ? 0 : qtyOf(row[k], { min: 0 });
@@ -154,7 +159,7 @@ window.AdminWarehouseWs = (() => {
   function slipText({ head, stamp, to, job, lines = [], total = '', due = '', by = '' }) {
     return [head, stamp, to, job, ...lines.map((l) => `- ${l.name}${l.code ? ` (${l.code})` : ''}${l.qty !== '' && l.qty != null ? `: ${l.qty}` : ''}`), total, due, by].filter(Boolean).join('\n');
   }
-  const helpers = { KINDS, keyOf, partyIdOf, dueState, linesOut, backTotals, cleanBack, cleanSlip, gapValue, piecesKey, groups, slipText };
+  const helpers = { KINDS, keyOf, rowKey, partyIdOf, dueState, linesOut, backTotals, cleanBack, cleanSlip, gapValue, piecesKey, groups, slipText };
 
   if (typeof document === 'undefined' || !window.AdminWarehouse) return { helpers, handover() {} };
 
@@ -221,16 +226,23 @@ window.AdminWarehouseWs = (() => {
   }
   function statusTag(kit, ho) {
     if (ho.status === 'cancelled') return kit.tag(kit.t('wh.ws.st.cancelled'), 'red');
+    // (Stage 2, proposals 4 and 15: made with a send, waiting for the place's «سلّم».)
+    if (ho.status === 'pending') return kit.tag(kit.t('wh.ws.st.pending'), 'amber');
     if (ho.status === 'back') return kit.tag(kit.t('wh.ws.st.back'), 'green');
+    // (Proposal 7: a slip made after the fact for a job done with no slip; nothing is out on it.)
+    if (ho.afterUse) return kit.tag(kit.t('wh.ws.st.after'), 'green');
     return dueTag(kit, ho);
   }
+  /** A gap the printer or workshop pays by default (picture ni-w4a) that Management hasn't changed. */
+  const chargedByDefault = (n) => Boolean(n && n.decision && n.decision.byDefault && !(n.decision.changes || []).length);
   function backTag(kit, n) {
     if (n.status === 'waiting') return kit.tag(kit.t('wh.ws.st.waiting'), 'amber');
+    if (chargedByDefault(n)) return kit.tag(kit.t('wh.ws.st.charged'), 'green');
     if (n.decision) return kit.tag(kit.t('wh.ws.st.decided'), 'green');
     return kit.tag(kit.t('wh.ws.st.done'), 'green');
   }
   const errRule = (kit, msg) => (msg ? `<div class="rule bad ws-err" role="alert"><span aria-hidden="true">⚠</span><span>${kit.esc(msg)}</span></div>` : '');
-  const findHo = (d, id) => (id ? ((d && d.out) || []).find((x) => x.id === id) || ((d && d.notes) || []).find((x) => x.type === 'handover' && x.id === id) || null : null);
+  const findHo = (d, id) => (id ? ((d && d.out) || []).find((x) => x.id === id) || ((d && d.pending) || []).find((x) => x.id === id) || ((d && d.notes) || []).find((x) => x.type === 'handover' && x.id === id) || null : null);
   const backsOf = (d, ho) => ((d && d.notes) || []).filter((n) => n.type === 'back' && n.handoverId === ho.id);
   const placeOf = (d, pid) => ((d && d.places) || []).find((p) => p.partyId === pid) || null;
   const phoneOf = (kit, pid) => {
@@ -308,7 +320,7 @@ window.AdminWarehouseWs = (() => {
     if (!list.length) return kit.empty(t('wh.ws.noNotes'));
     const rows = list.map((n) => {
       const q = n.type === 'back' ? `+${kit.num(sum(n.lines.map((l) => ({ q: backCount(l) })), 'q'))}` : `−${kit.num(sum(n.lines, 'qty'))}`;
-      const tags = `${kit.noteTag(n.type)}${n.status === 'cancelled' ? ` ${kit.tag(t('wh.ws.st.cancelled'), 'red')}` : ''}${n.type === 'back' && n.status === 'waiting' ? ` ${kit.tag(t('wh.ws.st.waiting'), 'amber')}` : ''}`;
+      const tags = `${kit.noteTag(n.type)}${n.status === 'cancelled' ? ` ${kit.tag(t('wh.ws.st.cancelled'), 'red')}` : ''}${n.type === 'back' && n.status === 'waiting' ? ` ${kit.tag(t('wh.ws.st.waiting'), 'amber')}` : ''}${n.type === 'back' && chargedByDefault(n) ? ` ${kit.tag(t('wh.ws.st.charged'), 'green')}` : ''}${n.type === 'handover' && n.afterUse ? ` ${kit.tag(t('wh.ws.st.after'), 'green')}` : ''}`;
       return {
         cls: 'ws-click',
         attrs: `data-ws-open="${esc(n.type === 'handover' ? n.id : n.handoverId || '')}"`,
@@ -317,10 +329,30 @@ window.AdminWarehouseWs = (() => {
     });
     return kit.table([[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [kit.seesQty() ? t('wh.col.qty') : '', 'n']], rows);
   }
+  /** A slip row's tag (stage 3, proposal 13): «اتخصص» for pieces set aside for its order, «فاضيين» for a cancelled one's. */
+  const rowTag = (kit, l) => (l.asideIn ? ` ${kit.tag(kit.t('wh.ws.tagAside'), 'green')}` : l.free ? ` ${kit.tag(kit.t('wh.ws.tagFree'), 'amber')}` : '');
+  /** Who hands a waiting slip over: «مستني محمود حسن يسلّمهم», or the transfer it waits for; or that it can only be cancelled. */
+  function waitSaid(kit, ho) {
+    const at = kit.tr(kit.placeName(ho.placeId || 'main')) || '';
+    if (ho.stale) return kit.t('wh.ws.stale');
+    const names = (ho.keepers || []).map((x) => iso(kit.who(x) || x));
+    const who = names.length ? names.join(kit.ar() ? ' أو ' : ' or ') : kit.t('wh.ws.keeperOf', { place: iso(at) });
+    return ho.waits === 'stock' ? kit.t('wh.ws.waitsStock', { place: iso(at), who }) : kit.t('wh.ws.waitsFor', { who });
+  }
+  /** A slip waiting for «سلّم» (picture 1b's «WS-0025 · مستني كريم عادل يسلّمه»): «سلّم» for whoever may. */
+  function pendingRowHtml(kit, ho) {
+    const { esc, t } = kit;
+    const at = kit.tr(kit.placeName(ho.placeId || 'main')) || '';
+    const title = `${kit.noteNo(ho.no)}${ho.orderNo ? ` ${kit.code(ho.orderNo)}` : ''} ${kit.tag(`📍 ${at}`)}`;
+    const sub = joinSaid(kit, [houseName(kit, ho), linesText(kit, ho, 3), waitSaid(kit, ho)]);
+    const go = ho.canHand && !ho.stale ? kit.btn(t('wh.ws.hand'), `data-ws-hand="${esc(ho.id)}"`, 'btn-dark') : '';
+    return kit.row(kit.ico('⏳', ho.stale ? 'red' : 'amber'), title, esc(sub), `<div class="wacts">${go}${kit.btn(t('wh.ws.slipBtn'), `data-ws-open="${esc(ho.id)}"`)}</div>`, `data-ws-pending="${esc(ho.no)}"`);
+  }
   function listView(kit, d) {
     const { esc, t } = kit;
     const gs = groups(d.out, d.places, d.gaps);
-    return `<div class="wcard ws-list"><div class="whead"><h2>${esc(t('wh.home.atWorkshops'))}</h2><span class="muted small">${esc(t('wh.home.stillOurs'))}</span></div>
+    const waiting = (d.pending || []).length ? `<div class="wcard ws-pending"><div class="whead"><h2>${esc(t('wh.ws.pendingH'))}</h2><span class="muted small">${esc(t('wh.ws.pendingSub'))}</span></div><div class="wrows">${d.pending.map((ho) => pendingRowHtml(kit, ho)).join('')}</div></div>` : '';
+    return `${waiting}<div class="wcard ws-list"><div class="whead"><h2>${esc(t('wh.home.atWorkshops'))}</h2><span class="muted small">${esc(t('wh.home.stillOurs'))}</span></div>
         ${gs.length ? gs.map((g) => groupHtml(kit, g)).join('') : kit.empty(t('wh.home.noneOut'))}
         <p class="muted small ws-how">${esc(t('wh.ws.howTo'))}</p></div>
       <div class="wcard"><div class="whead"><h2>${esc(t('wh.ws.latest'))}</h2><span class="muted small">${esc(t('wh.ws.latestSub'))}</span></div>${notesHtml(kit, d)}</div>`;
@@ -329,40 +361,53 @@ window.AdminWarehouseWs = (() => {
   // ---------- The slip (WS): on paper, printed, on WhatsApp ----------
   /** The slip's «الشغل» (the product, when known) or «الطلب». */
   function jobOf(kit, ho, productName) {
+    // (One slip for several orders, picture ni-w1b: «الطلبات: POD-1409، POD-1412»; each line says its own.)
+    if (ho.jobs && ho.jobs.length > 1) return { label: kit.t('wh.ws.orders'), said: [...new Set(ho.jobs.map((j) => j.orderNo))].join(sepOf(kit)) };
     const name = kit.tr(productName || ho.productName || NAMES.get(ho.id));
     return name ? { label: kit.t('wh.ws.job'), said: `${name}${ho.orderNo ? `${sepOf(kit)}${ho.orderNo}` : ''}` } : { label: kit.t('wh.col.order'), said: ho.orderNo || '' };
   }
   function paperHtml(kit, ho) {
     const { esc, t } = kit;
     const q = kit.seesQty();
-    const rows = (ho.lines || []).map((l) => ({ cells: [esc(nameOf(kit, l)), kit.code(codeOf(kit, l)), q && l.qty != null ? kit.num(l.qty) : '—'] }));
+    // (One slip for several orders, picture ni-w1b: an order column first.)
+    const many = Boolean(ho.jobs && ho.jobs.length > 1);
+    const rows = (ho.lines || []).map((l) => ({ cells: [...(many ? [kit.code(l.orderNo || '')] : []), esc(nameOf(kit, l)), kit.code(codeOf(kit, l)), q && l.qty != null ? kit.num(l.qty) : '—'] }));
     const job = jobOf(kit, ho);
     return `<div class="paper">
         <div class="ph"><div><b>${esc(t('wh.ws.paperTitle'))}</b><span class="muted small">${kit.noteNo(ho.no)}${esc(sepOf(kit))}${esc(stamp(kit, ho.at))}</span></div><span class="logo">${esc(t('wh.ws.logo'))}</span></div>
         <p class="ws-to"><b>${esc(t('wh.ws.to'))}:</b> <bdi>${esc(houseName(kit, ho))}</bdi>${job.said ? `${esc(sepOf(kit))}<b>${esc(job.label)}:</b> <bdi>${esc(job.said)}</bdi>` : ''}</p>
-        ${kit.table([[t('wh.col.item')], [t('wh.col.code')], [t('wh.ws.col.qty'), 'n']], rows, [esc(t('wh.ws.total')), '', q ? kit.num(sum(ho.lines, 'qty')) : '—'], '')}
+        ${kit.table([...(many ? [[t('wh.col.order')]] : []), [t('wh.col.item')], [t('wh.col.code')], [t('wh.ws.col.qty'), 'n']], rows, [esc(t('wh.ws.total')), ...(many ? [''] : []), '', q ? kit.num(sum(ho.lines, 'qty')) : '—'], '')}
         ${ho.note ? `<p class="small ws-pnote"><b>${esc(t('wh.ws.note'))}:</b> ${esc(ho.note)}</p>` : ''}
         <p class="small muted ws-due">${esc(ho.due ? t('wh.ws.dueLine', { day: kit.longDay(ho.due) }) : t('wh.ws.noDueLine'))}</p>
         <div class="sig"><div class="signed">${esc(kit.who(ho.by))}</div><div>${esc(t('wh.ws.signature'))}</div></div>
-        <p class="small muted ws-by">${esc(t('wh.ws.handedBy', { name: kit.who(ho.by) }))}</p>
+        <p class="small muted ws-by">${esc(ho.status === 'pending' ? t('wh.ws.askedBy', { name: kit.who(ho.by) }) : `${t('wh.ws.handedBy', { name: kit.who(ho.by) })}${ho.asked && ho.asked.by ? ` ${t('wh.ws.askedBy', { name: kit.who(ho.asked.by) })}` : ''}`)}</p>
       </div>`;
   }
   function slipCard(kit, st, ho) {
     const { esc, t } = kit;
     const acts = `<div class="wacts">${kit.btn(`🖨️ ${t('wh.ws.print')}`, 'data-ws-print')}${kit.btn(`💬 ${t('wh.ws.whatsapp')}`, 'data-ws-wa', 'btn-whatsapp')}</div>`;
-    const canCancel = ho.status === 'out' && !(ho.backs || []).length && kit.has('wh.workshop');
+    // (Stage 3, proposal 13: a slip holding pieces set aside for another order comes back, never cancelled.)
+    const canCancel = (ho.status === 'out' || ho.status === 'pending') && !(ho.backs || []).length && !(ho.lines || []).some((l) => l.asideIn || l.asideOut) && kit.has('wh.workshop');
+    const wait = ho.status === 'pending' ? kit.rule('⏳', `${esc(waitSaid(kit, ho))}${ho.canHand && !ho.stale ? ` ${kit.btn(t('wh.ws.hand'), `data-ws-hand="${esc(ho.id)}"`, 'btn-dark')}` : ''}`, ho.stale ? 'bad' : 'warn') : '';
     return `<div class="wcard ws-slip" data-ws-slip="${esc(ho.no)}">
         <div class="whead"><h2>${esc(t('wh.ws.slip'))}<small>${statusTag(kit, ho)}</small></h2>${acts}</div>
         ${ho.status === 'cancelled' ? kit.rule('↩', esc(t('wh.ws.wasCancelled')), 'bad') : ''}
+        ${wait}
         ${paperHtml(kit, ho)}
         ${st.errAt === 'slip' ? errRule(kit, st.err) : ''}
         ${canCancel ? `<div class="wacts ws-cancel">${kit.btn(`✕ ${t('wh.ws.cancel')}`, 'data-ws-cancel', 'no-btn')}</div>` : ''}
       </div>`;
   }
+  const PRINT_CSS = '.whm .paper{border:0;box-shadow:none;max-width:none;padding:0}.whm .ws-to{margin:0 0 8px}.whm .ws-due{margin:10px 0 0}.whm .ws-by{margin:6px 0 0}';
   function printSlip(kit, d) {
     const ho = findHo(d, kit.state('ws').open);
     if (!ho) return;
-    kit.print(paperHtml(kit, ho), { title: ho.no, css: '.whm .paper{border:0;box-shadow:none;max-width:none;padding:0}.whm .ws-to{margin:0 0 8px}.whm .ws-due{margin:10px 0 0}.whm .ws-by{margin:6px 0 0}' });
+    kit.print(paperHtml(kit, ho), { title: ho.no, css: PRINT_CSS });
+  }
+  /** Prints a slip as the server gave it (the one made with the send, js/admin-warehouse-send.js). */
+  function printNote(ho) {
+    const kit = W();
+    if (kit && ho) kit.print(paperHtml(kit, ho), { title: ho.no, css: PRINT_CSS });
   }
   function sendWhatsapp(kit, d) {
     const { t } = kit;
@@ -375,7 +420,7 @@ window.AdminWarehouseWs = (() => {
       stamp: stamp(kit, ho.at),
       to: `${t('wh.ws.to')}: ${houseName(kit, ho)}`,
       job: job.said ? `${job.label}: ${job.said}` : '',
-      lines: (ho.lines || []).map((l) => ({ name: nameOf(kit, l), code: codeOf(kit, l), qty: q && l.qty != null ? kit.num(l.qty) : '' })),
+      lines: (ho.lines || []).map((l) => ({ name: `${ho.jobs && l.orderNo ? `${l.orderNo} · ` : ''}${nameOf(kit, l)}`, code: codeOf(kit, l), qty: q && l.qty != null ? kit.num(l.qty) : '' })),
       total: q ? `${t('wh.ws.total')}: ${kit.num(sum(ho.lines, 'qty'))}` : '',
       due: ho.due ? t('wh.ws.dueLine', { day: kit.longDay(ho.due) }) : t('wh.ws.noDueLine'),
       by: t('wh.ws.handedBy', { name: kit.who(ho.by) }),
@@ -453,10 +498,10 @@ window.AdminWarehouseWs = (() => {
     const { esc, t } = kit;
     const parts = [];
     if (tot.gap > 1e-9) {
-      parts.push(t('wh.ws.gapWarn', { pieces: pieces(kit, tot.gap), spoiled: kit.num(tot.spoiled), missing: kit.num(tot.missing) }));
+      // (No printing in house, picture ni-w4a: charged to the printer or workshop as it is saved.)
       const place = placeOf(d, ho.partyId);
       const v = kit.seesPrices() ? gapValue(typedLines, place && place.lines) : null;
-      if (v != null) parts.push(t('wh.ws.gapMoney', { money: kit.money(v) }));
+      parts.push(t('wh.ws.gapWarn', { pieces: pieces(kit, tot.gap), spoiled: kit.num(tot.spoiled), missing: kit.num(tot.missing), house: iso(houseName(kit, ho)), money: v != null ? t('wh.ws.gapWarnMoney', { money: kit.money(v) }) : '' }));
     }
     if (tot.good > 1e-9) parts.push(tot.good === 1 ? t('wh.ws.goodGo1') : t('wh.ws.goodGo', { good: kit.num(tot.good) }));
     if (tot.unused > 1e-9) parts.push(tot.unused === 1 ? t('wh.ws.unusedGo1') : t('wh.ws.unusedGo', { n: kit.num(tot.unused) }));
@@ -466,7 +511,7 @@ window.AdminWarehouseWs = (() => {
   /** What was typed, as lines with numbers (for the gap's worth). */
   function typedLines(kit, lines, typed) {
     return lines.map((l) => {
-      const row = typed[keyOf(l.materialId, l.variantId)] || {};
+      const row = typed[rowKey(l)] || {};
       const x = { materialId: l.materialId, variantId: l.variantId };
       for (const k of KINDS) x[k] = blank(row[k]) ? 0 : kit.qtyOf(row[k], { min: 0 }) || 0;
       return x;
@@ -486,15 +531,18 @@ window.AdminWarehouseWs = (() => {
     const tot = backTotals(lines, typed, kit.qtyOf);
     const anyBack = (ho.backs || []).length > 0;
     const cell = (i, k, l) => {
-      const v = (typed[keyOf(l.materialId, l.variantId)] || {})[k];
+      const v = (typed[rowKey(l)] || {})[k];
       const bad = k === 'missing' && kit.qtyOf(v, { min: 0 }) > 0;
       return `<input class="ws-in ws-q${bad ? ' bad' : ''}" data-ws-q="${i}:${k}" inputmode="${keypad(kit, l)}" autocomplete="off" dir="auto" placeholder="${kit.num(0)}" value="${esc(v == null ? '' : v)}" aria-label="${esc(`${t(`wh.ws.k.${k}`)}: ${nameOf(kit, l)}`)}">`;
     };
     const rows = lines.map((l, i) => {
-      const row = typed[keyOf(l.materialId, l.variantId)] || {};
+      const row = typed[rowKey(l)] || {};
       const lost = ['spoiled', 'missing'].some((k) => kit.qtyOf(row[k], { min: 0 }) > 0);
       const sent = q && l.qty != null ? `${kit.num(l.left != null ? l.left : l.qty)}${l.left != null && Number(l.left) < Number(l.qty) - 1e-9 ? `<small>${esc(t('wh.ws.ofQty', { n: kit.num(l.qty) }))}</small>` : ''}` : '—';
-      return { cls: lost ? 'flag' : '', attrs: `data-ws-line="${i}"`, cells: [esc(nameOf(kit, l, short)), sent, ...KINDS.map((k) => cell(i, k, l))] };
+      // (A slip for several orders: each row says its order, picture ni-w1b.)
+      // (Stage 3, proposal 13: a row set aside for another order says so; a cancelled order's row, «فاضيين».)
+      const own = (ho.jobs || l.asideIn || l.free) && l.orderNo ? `<small>${kit.code(l.orderNo)}${rowTag(kit, l)}</small>` : '';
+      return { cls: lost ? 'flag' : '', attrs: `data-ws-line="${i}"`, cells: [`${esc(nameOf(kit, l, short))}${own}`, sent, ...KINDS.map((k) => cell(i, k, l))] };
     });
     const cols = [[t('wh.col.item')], [t('wh.ws.col.sent'), 'n'], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n ws-k'])];
     const sub = t('wh.ws.backSub', { house: iso(houseName(kit, ho)), day: kit.day(ho.date), no: ho.no });
@@ -526,7 +574,7 @@ window.AdminWarehouseWs = (() => {
     const r = root.querySelector('[data-ws-rule]');
     if (r) r.innerHTML = backRule(kit, d, ho, tot, typedLines(kit, lines, typed));
     lines.forEach((l, i) => {
-      const row = typed[keyOf(l.materialId, l.variantId)] || {};
+      const row = typed[rowKey(l)] || {};
       const tr = root.querySelector(`[data-ws-line="${i}"]`);
       if (tr) tr.classList.toggle('flag', ['spoiled', 'missing'].some((k) => kit.qtyOf(row[k], { min: 0 }) > 0));
       const miss = root.querySelector(`[data-ws-q="${i}:missing"]`);
@@ -554,6 +602,7 @@ window.AdminWarehouseWs = (() => {
     const q = kit.seesQty();
     const short = oneItem(kit, ho.lines);
     if (ho.status === 'cancelled') return `<div class="wcard ws-back"><div class="whead"><h2>${esc(t('wh.ws.back'))}</h2></div>${kit.rule('↩', esc(t('wh.ws.wasCancelled')))}</div>`;
+    if (ho.afterUse) return `<div class="wcard ws-back"><div class="whead"><h2>${esc(t('wh.ws.back'))}</h2></div>${kit.rule('✓', esc(t('wh.ws.afterUse', { when: ho.usedAt ? kit.when(ho.usedAt) : kit.day(ho.date) })), 'ok')}</div>`;
     const tot = { good: sum(ho.lines, 'good'), spoiled: sum(ho.lines, 'spoiled'), missing: sum(ho.lines, 'missing') };
     const rows = (ho.lines || []).map((l) => ({ cls: (Number(l.spoiled) || 0) + (Number(l.missing) || 0) > 0 ? 'flag' : '', cells: [esc(nameOf(kit, l, short)), ...['qty', ...KINDS].map((k) => (q && l[k] != null ? kit.num(l[k]) : '—'))] }));
     const cols = [[t('wh.col.item')], [t('wh.ws.col.sent'), 'n'], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n'])];
@@ -576,10 +625,26 @@ window.AdminWarehouseWs = (() => {
     }));
     return `<div class="wcard ws-returns"><h2>${esc(t('wh.ws.returns'))}</h2>${kit.table([[t('wh.col.note')], [t('wh.col.when')], [t('wh.col.by')], ...KINDS.map((k) => [t(`wh.ws.k.${k}`), 'n']), ['']], rows)}</div>`;
   }
-  /** A gap waiting: Management decides it in «الموافقات» (the card there); said here, with the way there. */
+  /**
+   * A gap waiting (saved before no printing in house): Management decides it in «الموافقات» (the card there); said
+   * here, with the way there. A gap charged to the printer or workshop by default (picture ni-w4a): said so, and that
+   * Management can make it ours there.
+   */
   function gapCards(kit, ho, backs) {
     const { esc, t } = kit;
-    return backs.filter((n) => n.status === 'waiting').map((n) => {
+    const charged = backs.filter(chargedByDefault).map((n) => {
+      const q = kit.seesQty();
+      const said = q ? t('wh.ws.gapSaid', { sent: kit.num(sum(ho.lines, 'qty')), good: kit.num(sum(n.lines, 'good')), spoiled: kit.num(sum(n.lines, 'spoiled')), missing: kit.num(sum(n.lines, 'missing')) }) : '';
+      const money = kit.seesPrices() && n.decision.chargedCost != null ? t('wh.ws.chMoney', { money: kit.money(n.decision.chargedCost) }) : '';
+      return `<div class="wcard ws-gapcard" data-ws-gap="${esc(n.no)}" data-ws-charged>
+          <div class="whead"><h2>${esc(t('wh.ws.chTitle'))} <span class="mg">${esc(t('wh.ws.mgmtOnly'))}</span><small>${esc(t('wh.ws.chSub'))}</small></h2>${kit.tag(t('wh.ws.chTag'), 'green')}</div>
+          <p class="ws-gp"><b><bdi>${esc(houseName(kit, n))}</bdi>${esc(sepOf(kit))}${kit.noteNo(n.no)}${n.orderNo ? `${esc(sepOf(kit))}${kit.code(n.orderNo)}` : ''}</b></p>
+          ${said ? `<p class="muted small ws-gsaid">${esc(said)}</p>` : ''}
+          ${kit.rule('🏭', esc(t('wh.ws.chRule', { house: iso(houseName(kit, n)), money })), 'ok')}
+          ${kit.owner() ? `<div class="wacts ws-gapgo"><button type="button" class="btn" data-wh-approvals>${esc(t('wh.todo.approvalsGo'))}</button></div>` : ''}
+        </div>`;
+    });
+    return charged.join('') + backs.filter((n) => n.status === 'waiting').map((n) => {
       const q = kit.seesQty();
       const said = q ? t('wh.ws.gapSaid', { sent: kit.num(sum(ho.lines, 'qty')), good: kit.num(sum(n.lines, 'good')), spoiled: kit.num(sum(n.lines, 'spoiled')), missing: kit.num(sum(n.lines, 'missing')) }) : '';
       const cost = kit.seesPrices() && n.gap && n.gap.cost != null ? t('wh.ws.gapCost', { pieces: q && n.gap.pieces != null ? pieces(kit, n.gap.pieces) : '', money: kit.money(n.gap.cost) }) : '';
@@ -593,6 +658,8 @@ window.AdminWarehouseWs = (() => {
     }).join('');
   }
   function openView(kit, d, st, ho) {
+    // (Stage 2: a slip waiting for «سلّم»: nothing is at the printer or workshop yet, nothing to count back.)
+    if (ho.status === 'pending') return `${backBtn(kit)}${slipCard(kit, st, ho)}`;
     const backs = backsOf(d, ho);
     const right = ho.status === 'out' && kit.has('wh.workshop') ? backForm(kit, d, st, ho) : backSummary(kit, d, ho, backs);
     return `${backBtn(kit)}<div class="g2 even">${slipCard(kit, st, ho)}${right}</div>${gapCards(kit, ho, backs)}${returnsCard(kit, ho, backs)}`;
@@ -665,6 +732,19 @@ window.AdminWarehouseWs = (() => {
     try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
     await kit.refresh();
   }
+  /** «سلّم» (stage 2): a slip made with a send handed over now; its paper opens. */
+  async function hand(kit, d, id) {
+    const { t } = kit;
+    const st = kit.state('ws');
+    const ho = findHo(d, id);
+    if (!ho) return;
+    const res = await post(kit, st, 'slip', `/api/admin/warehouse/handovers/${encodeURIComponent(ho.id)}/hand`, {});
+    if (!res || !res.note) { kit.render(); return; }
+    Object.assign(st, { open: res.note.id, slip: null, err: '', errAt: '' });
+    kit.toast(t('wh.ws.handed', { no: res.note.no, house: iso(houseName(kit, res.note)) }));
+    try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
+    await kit.refresh();
+  }
   async function saveBack(kit, d) {
     const { t } = kit;
     const st = kit.state('ws');
@@ -688,7 +768,7 @@ window.AdminWarehouseWs = (() => {
     delete st.back[ho.id];
     Object.assign(st, { err: '', errAt: '' });
     if (failed) kit.toast(t('wh.ws.photoFail', { msg: failed }), 'error');
-    else kit.toast(t(wr.status === 'waiting' ? 'wh.ws.savedGap' : 'wh.ws.saved', { no: wr.no }));
+    else kit.toast(t(wr.status === 'waiting' ? 'wh.ws.savedGap' : chargedByDefault(wr) ? 'wh.ws.savedCharged' : 'wh.ws.saved', { no: wr.no, house: iso(houseName(kit, ho)) }));
     try { await kit.reloadHome(); } catch (e) { /* the refresh says it */ }
     await kit.refresh();
   }
@@ -722,6 +802,7 @@ window.AdminWarehouseWs = (() => {
     if (at('[data-ws-print]')) { printSlip(kit, d); return true; }
     if (at('[data-ws-wa]')) { sendWhatsapp(kit, d); return true; }
     if (at('[data-ws-cancel]')) { await cancel(kit, d); return true; }
+    if ((x = at('[data-ws-hand]'))) { await hand(kit, d, x.dataset.wsHand); return true; }
     if (at('[data-ws-give]')) { await give(kit); return true; }
     if (at('[data-ws-add]')) { await addLine(kit); return true; }
     if ((x = at('[data-ws-drop]')) && st.slip) {
@@ -749,7 +830,7 @@ window.AdminWarehouseWs = (() => {
       const l = linesOut(ho)[Number(i)];
       if (!l || !KINDS.includes(k)) return;
       const typed = ((st.back ||= {})[ho.id] ||= {});
-      (typed[keyOf(l.materialId, l.variantId)] ||= {})[k] = el.value;
+      (typed[rowKey(l)] ||= {})[k] = el.value;
       liveBack(kit, d, st, ho);
       return;
     }
@@ -795,7 +876,7 @@ window.AdminWarehouseWs = (() => {
   window.AdminWarehouse.register('ws', { load, html, click, input, change, busy, reset });
 
   /**
-   * For the job's «ابعت للورشة» panel (admin.js): opens «المخزن» → «الورش» with a new slip ready for that piece.
+   * For the job's «إرسال للمطبعة/الورشة» panel (admin.js): opens «المخزن» → «المطابع والورش» with a new slip ready for that piece.
    * `itemId`: the order's item; `partyId`: the printer & workshop (its party id «h-…» or the printing house's id);
    * `jobId`: the work plan's job, when it is one; `due`: the day agreed («YYYY-MM-DD»), when known.
    */
@@ -812,6 +893,6 @@ window.AdminWarehouseWs = (() => {
     return Promise.all([opened, tab && tab.hidden ? kit.go('warehouse') : null]);
   }
 
-  return { helpers, handover };
+  return { helpers, handover, printNote };
 })();
 if (typeof module !== 'undefined') module.exports = window.AdminWarehouseWs;

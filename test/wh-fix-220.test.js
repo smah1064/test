@@ -64,8 +64,8 @@ test('what comes back from a workshop names the line and the workshop; a custome
   assert.match(said(r, 'en'), /^Al Nour holds only 1 of «تيشيرت قطن سادة ١٨٠ جرام · White M» from us now/);
   r = whHouse.cancelHandover(db, ho, { ...ctx(14), productOf, place: NOUR });
   assert.deepStrictEqual(r, { error: 'whNotAtHouse', params: { name: LINE_M, place: NOUR, have: 1 } });
-  // (No workshop named: «الورشة».)
-  assert.match(said(whHouse.cancelHandover(db, ho, ctx(14)), 'ar'), /^الورشة معاها ١ بس من/);
+  // (No printer or workshop named: «المطبعة/الورشة».)
+  assert.match(said(whHouse.cancelHandover(db, ho, ctx(14)), 'ar'), /^المطبعة\/الورشة معاها ١ بس من/);
   // (A customer return of 3 where the item used 2 white M.)
   order.shipment = { shippedAt: at(D, 16) };
   stock.consume(db, { materialId: 'm-tee', qty: 2, kind: 'use', date: D, at: at(D, 16), id: newId(), variantId: W_M, itemId: 'it-9', orderNo: 'POD-9' });

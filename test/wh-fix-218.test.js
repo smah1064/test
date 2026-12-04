@@ -10,6 +10,7 @@ const stock = require('../src/stock');
 const ledger = require('../src/ledger');
 const wh = require('../src/warehouse');
 const whHouse = require('../src/wh-house');
+const { gapAsBefore } = require('./helpers/wh-gap-before');
 const whReports = require('../src/wh-reports');
 const { strip, QTY_KEYS } = require('../src/warehouse-routes');
 const skus = require('../src/sku');
@@ -68,7 +69,13 @@ test('#218 the printers & workshops\' losses: a row per workshop and unit, never
   const ho = whHouse.applyHandover(db, { party: NOUR, order: { number: 'POD-1' }, item: { id: 'it1' }, lines: [{ materialId: 'm-tee', variantId: W_M, qty: 6 }, { materialId: 'm-vinyl', variantId: '', qty: 4 }], date: '2026-12-02', at: at('2026-12-02'), by: 'k', newId });
   const r = whHouse.cleanBack(db, ho, { lines: [{ materialId: 'm-tee', variantId: W_M, good: 4, spoiled: 1, missing: 1 }, { materialId: 'm-vinyl', variantId: '', good: 2.5, spoiled: 0.5 }] });
   assert.ok(!r.error, r.error);
-  whHouse.applyBack(db, ho, { ...r, date: '2026-12-04', at: at('2026-12-04', 15), by: 'k', newId });
+  const wr = whHouse.applyBack(db, ho, { ...r, date: '2026-12-04', at: at('2026-12-04', 15), by: 'k', newId });
+  // Since no printing in house (picture ni-w4a): charged to the workshop at once, by unit.
+  const now = whReports.houseLosses(db);
+  assert.deepStrictEqual(now.map((x) => [x.unit, x.charged, x.gapWaiting]), [['piece', 2, 0], ['meter', 0.5, 0]]);
+  assert.strictEqual(Math.round((now[0].chargedCost + now[1].chargedCost) * 100) / 100, wr.gap.cost, 'the charge split by unit, nothing lost');
+  // A gap saved before then, waiting for Management:
+  gapAsBefore(db, wr);
   const rows = whReports.houseLosses(db);
   const pick = (x) => [x.partyId, x.unit, x.handovers, x.handed, x.good, x.spoiled, x.missing, x.stillOut, x.gapWaiting, x.lossRate];
   assert.deepStrictEqual(rows.map(pick), [

@@ -153,7 +153,7 @@ test('renaming, the production place and archiving: only an empty place that isn
   assert.strictEqual(r.status, 200, r.text);
   assert.strictEqual(r.json.production, ids.nasr);
   r = await call(`/api/admin/warehouse/places/${ids.nasr}/archive`, 'POST', undefined, owner);
-  assert.deepStrictEqual([r.status, r.json.error], [400, 'This is the production place: make another place the production place first.']);
+  assert.deepStrictEqual([r.status, r.json.error], [400, 'This is the sending place: make another place the sending place first.']);
   r = await call('/api/admin/warehouse/places/main/archive', 'POST', undefined, owner);
   assert.deepStrictEqual([r.status, r.json.error], [400, '“Main warehouse” still holds stock: move it by a transfer, or count it out, before archiving.']);
   // Back to Main as the production place; Nasr City (empty) is archived, and Karim's tick comes off with it.
