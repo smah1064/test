@@ -1,5 +1,85 @@
 [
  {
+  "file": "catalogue-1366-ar-1.webp",
+  "key": "catalogue-1366-ar",
+  "from": "01",
+  "to": "06",
+  "kb": 42,
+  "q": 70
+ },
+ {
+  "file": "catalogue-360-ar-1.webp",
+  "key": "catalogue-360-ar",
+  "from": "01",
+  "to": "06",
+  "kb": 64,
+  "q": 70
+ },
+ {
+  "file": "finance-1366-ar-1.webp",
+  "key": "finance-1366-ar",
+  "from": "01",
+  "to": "12",
+  "kb": 98,
+  "q": 70
+ },
+ {
+  "file": "finance-1366-ar-2.webp",
+  "key": "finance-1366-ar",
+  "from": "13",
+  "to": "24",
+  "kb": 108,
+  "q": 70
+ },
+ {
+  "file": "finance-1366-ar-3.webp",
+  "key": "finance-1366-ar",
+  "from": "25",
+  "to": "36",
+  "kb": 109,
+  "q": 70
+ },
+ {
+  "file": "finance-1366-ar-4.webp",
+  "key": "finance-1366-ar",
+  "from": "37",
+  "to": "41",
+  "kb": 39,
+  "q": 70
+ },
+ {
+  "file": "finance-360-ar-1.webp",
+  "key": "finance-360-ar",
+  "from": "01",
+  "to": "12",
+  "kb": 131,
+  "q": 70
+ },
+ {
+  "file": "finance-360-ar-2.webp",
+  "key": "finance-360-ar",
+  "from": "13",
+  "to": "24",
+  "kb": 131,
+  "q": 70
+ },
+ {
+  "file": "finance-360-ar-3.webp",
+  "key": "finance-360-ar",
+  "from": "25",
+  "to": "36",
+  "kb": 140,
+  "q": 70
+ },
+ {
+  "file": "finance-360-ar-4.webp",
+  "key": "finance-360-ar",
+  "from": "37",
+  "to": "41",
+  "kb": 56,
+  "q": 70
+ },
+ {
   "file": "management-1366-ar-1.webp",
   "key": "management-1366-ar",
   "from": "01",
@@ -48,6 +128,54 @@
   "q": 70
  },
  {
+  "file": "management-1366-en-1.webp",
+  "key": "management-1366-en",
+  "from": "01",
+  "to": "12",
+  "kb": 108,
+  "q": 70
+ },
+ {
+  "file": "management-1366-en-2.webp",
+  "key": "management-1366-en",
+  "from": "13",
+  "to": "24",
+  "kb": 126,
+  "q": 70
+ },
+ {
+  "file": "management-1366-en-3.webp",
+  "key": "management-1366-en",
+  "from": "25",
+  "to": "36",
+  "kb": 117,
+  "q": 70
+ },
+ {
+  "file": "management-1366-en-4.webp",
+  "key": "management-1366-en",
+  "from": "37",
+  "to": "48",
+  "kb": 124,
+  "q": 70
+ },
+ {
+  "file": "management-1366-en-5.webp",
+  "key": "management-1366-en",
+  "from": "49",
+  "to": "60",
+  "kb": 116,
+  "q": 70
+ },
+ {
+  "file": "management-1366-en-6.webp",
+  "key": "management-1366-en",
+  "from": "61",
+  "to": "62",
+  "kb": 15,
+  "q": 70
+ },
+ {
   "file": "management-360-ar-1.webp",
   "key": "management-360-ar",
   "from": "01",
@@ -93,6 +221,150 @@
   "from": "61",
   "to": "62",
   "kb": 23,
+  "q": 70
+ },
+ {
+  "file": "management-360-en-1.webp",
+  "key": "management-360-en",
+  "from": "01",
+  "to": "12",
+  "kb": 152,
+  "q": 70
+ },
+ {
+  "file": "management-360-en-2.webp",
+  "key": "management-360-en",
+  "from": "13",
+  "to": "24",
+  "kb": 157,
+  "q": 70
+ },
+ {
+  "file": "management-360-en-3.webp",
+  "key": "management-360-en",
+  "from": "25",
+  "to": "36",
+  "kb": 148,
+  "q": 70
+ },
+ {
+  "file": "management-360-en-4.webp",
+  "key": "management-360-en",
+  "from": "37",
+  "to": "48",
+  "kb": 154,
+  "q": 70
+ },
+ {
+  "file": "management-360-en-5.webp",
+  "key": "management-360-en",
+  "from": "49",
+  "to": "60",
+  "kb": 159,
+  "q": 70
+ },
+ {
+  "file": "management-360-en-6.webp",
+  "key": "management-360-en",
+  "from": "61",
+  "to": "62",
+  "kb": 27,
+  "q": 70
+ },
+ {
+  "file": "marketing-1366-ar-1.webp",
+  "key": "marketing-1366-ar",
+  "from": "01",
+  "to": "11",
+  "kb": 76,
+  "q": 70
+ },
+ {
+  "file": "marketing-360-ar-1.webp",
+  "key": "marketing-360-ar",
+  "from": "01",
+  "to": "11",
+  "kb": 110,
+  "q": 70
+ },
+ {
+  "file": "operations-1366-ar-1.webp",
+  "key": "operations-1366-ar",
+  "from": "01",
+  "to": "12",
+  "kb": 94,
+  "q": 70
+ },
+ {
+  "file": "operations-1366-ar-2.webp",
+  "key": "operations-1366-ar",
+  "from": "13",
+  "to": "24",
+  "kb": 109,
+  "q": 70
+ },
+ {
+  "file": "operations-1366-ar-3.webp",
+  "key": "operations-1366-ar",
+  "from": "25",
+  "to": "30",
+  "kb": 44,
+  "q": 70
+ },
+ {
+  "file": "operations-360-ar-1.webp",
+  "key": "operations-360-ar",
+  "from": "01",
+  "to": "12",
+  "kb": 135,
+  "q": 70
+ },
+ {
+  "file": "operations-360-ar-2.webp",
+  "key": "operations-360-ar",
+  "from": "13",
+  "to": "24",
+  "kb": 132,
+  "q": 70
+ },
+ {
+  "file": "operations-360-ar-3.webp",
+  "key": "operations-360-ar",
+  "from": "25",
+  "to": "30",
+  "kb": 64,
+  "q": 70
+ },
+ {
+  "file": "storekeeper-1366-ar-1.webp",
+  "key": "storekeeper-1366-ar",
+  "from": "01",
+  "to": "12",
+  "kb": 93,
+  "q": 70
+ },
+ {
+  "file": "storekeeper-1366-ar-2.webp",
+  "key": "storekeeper-1366-ar",
+  "from": "13",
+  "to": "17",
+  "kb": 33,
+  "q": 70
+ },
+ {
+  "file": "storekeeper-360-ar-1.webp",
+  "key": "storekeeper-360-ar",
+  "from": "01",
+  "to": "12",
+  "kb": 115,
+  "q": 70
+ },
+ {
+  "file": "storekeeper-360-ar-2.webp",
+  "key": "storekeeper-360-ar",
+  "from": "13",
+  "to": "17",
+  "kb": 51,
   "q": 70
  }
 ]

@@ -809,6 +809,18 @@ function report() {
       out(`English pages that scroll sideways: ${sw.length}${sw.length ? ' (' + sw.map((r) => r.place).join(', ') + ')' : ''}. English pages with cut-off texts: ${co.length}.`); out();
     }
   }
+  out('## 6. Notes and limits');
+  out();
+  const menus = [...new Set(pics.map((r) => r.role))].map((role) => `${role} ${pics.filter((r) => r.role === role && r.width === 360 && r.lang === 'ar' && r.kind === 'screen').length}`).join(', ');
+  out(`- Menu screens reached per role (read from the page, not from a list): ${menus}. These counts can differ from the older map in \`ux-admin.md\` §1 because the menu follows the code as it is today.`);
+  out('- A strip of tabs is a `role=tablist`. Filter chips (`.na-chips`) are not tabs: they are counted and measured (`chipStrips`) but each chip is not opened. Parts inside a part (for example «التقارير» inside «المخزن») are walked one level down; «المخزن» has ten parts on a computer (the nine named in the brief plus «التحويلات»).');
+  out('- The part showing when a screen opens is the screen\'s own picture, so it has no second picture.');
+  out('- Pictures are cut at 3,120 px (phone) and 2,400 px (computer); `trueHeight` and `screens` are the real height. The very tall pages are the count sheet of «المخزن > التقارير» (ورقة الجرد) and «سجل النشاط».');
+  out('- Panels are measured on the panel only (the page behind is dimmed). Their numbers are not comparable with whole pages without that in mind.');
+  out('- `cutOff` counts only elements that hold text themselves and hide their overflow or show «…». Text clipped by a parent, or cut with a line limit, is not counted. `sideways` is the page itself; scrolling strips (tabs, chips, tables inside their own scroll box) are not counted as sideways.');
+  out('- One run takes the pictures once; a place that was still loading was measured again after 3 s. Times (`settleMs`) come from a machine shared with other work: read them as order of size.');
+  out('- Test data only. Private-preview codes and links are covered with a grey box in the pictures and replaced in the dumps. Nothing was changed on the server by the walk (it only opens, searches and reads).');
+  out();
   fs.mkdirSync(STUDY_DIR, { recursive: true });
   fs.writeFileSync(path.join(STUDY_DIR, 'atlas.md'), L.join('\n') + '\n');
   log('report:', path.join(STUDY_DIR, 'atlas.md'), L.length, 'lines');
