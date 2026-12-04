@@ -149,6 +149,7 @@ A table with these columns, ids `<CODE>-<nn>` using your area code:
 | IA | `ia` | The whole menu and naming, across roles | first |
 | RO | `roles-ops` | A working day of Operations and Catalogue, job by job | first |
 | RM | `roles-mgmt` | A working day of Management, Finance, the storekeeper and Marketing, job by job | final |
+| WD | `words` | The dashboard's words: one name for one thing, Arabic and English; the owner's wording rules | first |
 
 "first" = the first golden data (people, printers and workshops, orders at every stage); "final" = the final golden
 data (adds the warehouse, the money screens, marketing).
@@ -157,7 +158,10 @@ data (adds the warehouse, the money screens, marketing).
 
 - `brief.md` (this file), `status.md` (where the task stands)
 - `lab/`: the seed scripts, `README.md`, `accounts.md`, the atlas script
-- `study/`: `ledger-history.md`, `ledger-inflight.md`, `research.md`, `components.md`, `ia.md`, `roles-ops.md`,
-  `roles-mgmt.md`, `area-<id>.md`, `atlas.md`, `visual-phone.md`, `visual-desk.md`, `verify/<id>.md`, `summary.md`
+- `study/`: `process.md` (and the three maps `process-order.md`, `process-stock.md`, `process-money.md`),
+  `ledger-history.md`, `ledger-inflight.md`, `research.md`, `components.md`, `ia.md`, `roles-ops.md`,
+  `roles-mgmt.md`, `words.md`, `area-<id>.md`, `atlas.md`, `visual-phone.md`, `visual-desk.md`, `verify/<id>.md`
+  (and `verify/<id>.json`), `summary.md`
+- `process/`: the picture of the process for the owner to confirm
 - `shots/<id>/`, `atlas/` (every screen, both widths, both languages)
 - later: `design/`, `ux.md`, `ds.md`, `sheet/`, `qa.md`
