@@ -39,7 +39,7 @@ first day.
 
 **Recommended (yes):** for a printer or workshop whose days are **not set**:
 - in «الحساب», instead of «أيام الآجل: {n} يوم», the amber line **«أيام الآجل: مش متحددة»**, the hint **«لحد ما
-  تتحدد، مفيش حاجة هنا بتتحسب متأخرة.»** and the button **«حددها»**;
+  تتحدد، مفيش فاتورة هنا بتتحسب متأخرة.»** and the button **«حددها»**;
 - **nothing is counted late**: the tile «علينا ليها دلوقتي» has no «متأخر من …» and is not red; each open line in
   «فواتير لسه ما اتدفعتش كلها» reads **«لسه ملهاش ميعاد»** (grey), not red «ميعادها عدّى»;
 - the same rule feeds the numbers outside the page (see "What it changes").
@@ -109,7 +109,7 @@ show «متأخر» only because nobody set their days; a red that is usually fa
 | `fin.page.back` | Back from them ({n}) | رجع منهم ({n}) | NEW (fold title) |
 | `fin.page.backUnpriced` | No price ({n}) | من غير سعر ({n}) | NEW (amber tag on the fold title) |
 | `fin.page.termsNone` | Days to pay: not set | أيام الآجل: مش متحددة | NEW |
-| `fin.page.termsHint` | Until they are set, nothing here counts as late. | لحد ما تتحدد، مفيش حاجة هنا بتتحسب متأخرة. | NEW |
+| `fin.page.termsHint` | Until they are set, no bill here counts as late. | لحد ما تتحدد، مفيش فاتورة هنا بتتحسب متأخرة. | NEW |
 | `fin.page.termsSet` | Set them | حددها | NEW (button) |
 | `fin.open.noDue` | No due date yet | لسه ملهاش ميعاد | NEW (open line, days not set) |
 | `fin.page.termsHintCash` | Until they are set, we count it as cash. | لحد ما تتحدد، بنحسبها كاش. | NEW, only if the alternative of question 2 is chosen |
@@ -182,3 +182,7 @@ today). Arabic is «أيام الآجل» in both. Left as is; one English word 
   `src/i18n.js:136, 406`.
 - Not walked in a browser for this card; the approved pictures' walk (`../notes-2.md` C10) is the record of today's
   page and data.
+
+
+---
+Changed after the final review (`qa-2.md`, row 24.8; chief of staff, 4 Dec, about 20:15 Cairo): the hint says «مفيش فاتورة» / "no bill" instead of «مفيش حاجة» / "nothing", because the page above it still shows a job late at the printer or workshop in red.

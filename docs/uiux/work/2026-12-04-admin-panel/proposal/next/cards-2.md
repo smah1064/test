@@ -8,7 +8,7 @@ three, `c10b-*` three, `c11b-*` seven; each one opened). Issues #292 and #293 ha
 
 ---
 
-**Cards that finish cards 6, 10 and 11, which you approved tonight. Each left one part undrawn; here are those parts.**
+**Cards that finish cards 6, 10 and 11, which you approved tonight. Each left part of it undrawn; here are those parts.**
 **Card 24 has two parts you can answer apart. Reply with "yes for 24a, 24b, 25, 26", or a no for any of them.**
 **A yes approves the design only. It goes to the main chat for building only after you also say "send it".**
 **The pictures show only the part of each page the card is about.**
@@ -23,8 +23,8 @@ three, `c10b-*` three, `c11b-*` seven; each one opened). Issues #292 and #293 ha
   Where the jobs already back go (#1021 in the test copy) was not drawn. Today that list is the only place a back
   job's cost can be put right, so the reordered page can be built but cannot go live without this part.
 - **After:** under «شغل عندهم دلوقتي (٢)» and its link «افتحه في «عند المطابع والورش»», a fold «رجع منهم (١)», shown
-  open. Inside: #1021 with the green «رجعت», its product («يافطة اسم للباب 30 × 15 سم، وش واحد»), its day
-  (٢ ديسمبر) and 140 ج.م., then today's note «الشغل اللي اتعاد بسبب غلطة المطبعة أو الورشة ما بيتحسبش مرتين.»
+  open. Inside: #1021 with the green «رجعت», its product («يافطة اسم للباب 30 × 15 سم، وش واحد»), the day
+  it was sent (٢ ديسمبر) and its cost, 140 ج.م., then today's note «الشغل اللي اتعاد بسبب غلطة المطبعة أو الورشة ما بيتحسبش مرتين.»
 - **Your yes also covers:** the fold is closed until tapped, and opens by itself when a job in it has no price, so
   that work is never hidden from Finance. Its rows are today's rows: same tags, newest first, 20 at a time, and a tap
   opens today's job window to put the cost right. No job back: no fold.
@@ -36,27 +36,31 @@ three, `c10b-*` three, `c11b-*` seven; each one opened). Issues #292 and #293 ha
 - **Effort:** small.
 - **Pictures:** `c10b-1-back.webp` AFTER: the fold «رجع منهم (١)», open.
 
-#### 24b. While a printer's or workshop's days to pay are not set, should nothing on its page count as late?
+#### 24b. While a printer's or workshop's days to pay are not set, should none of its bills count as late?
 
 - **Today:** you said each one gives a different time to pay, so it must be set up (Q7). When the days were never
-  set (the box left empty), the dashboard counts it as cash: every bill is late from its first day. In the test copy
+  set (the box left empty), the dashboard counts it as cash: every bill is late from its first day. (Card 10
+  said these days were "at 0"; in fact the box was left empty, which today counts the same as 0.) In the test copy
   5 of the 6 printers and workshops show «متأخر» only because nobody set their days. Card 10 left this open: "we
   will ask with the next picture". This is that picture.
 - **After:** in «الحساب» of the same workshop, its days not set: the tile «علينا ليها دلوقتي» shows 820 ج.م. with no
-  late line and no red. Under the tiles, an amber «أيام الآجل: مش متحددة», the line «لحد ما تتحدد، مفيش حاجة هنا
+  late line and no red. Under the tiles, «أيام الآجل:» with an amber «مش متحددة», the line «لحد ما تتحدد، مفيش فاتورة هنا
   بتتحسب متأخرة.» and «حددها». In «فواتير لسه ما اتدفعتش كلها» each bill reads «لسه ملهاش ميعاد» in grey, not red
   «ميعادها عدّى». «حددها» opens today's window «بيانات ورشة المعادي لليزر والـCNC (تجريبي)» with the box «أيام الآجل»
   ready to type (30 typed) and «احفظ». Once saved, the page is the one you approved in card 10 («أيام الآجل: ٣٠ يوم»,
   late only after 30 days).
-- **Your yes also covers:** for printers and workshops only. Days not set: nothing is late on the page, and the same
-  account stops counting as late in the list «الموردين والمطابع والورش» and in the «اليوم» line about late bills (their
-  words and look stay). 0 typed on purpose still means cash, late from day one. Finance and Management set the days,
-  as today.
+- **Your yes also covers:** for printers and workshops only. Days not set: none of its bills is late (a job late
+  at the workshop still shows «متأخر» with its jobs, as in card 10), and the same account stops counting as late, or
+  as due soon, in the list «الموردين والمطابع والورش» and in the «اليوم» line about late bills. Those two keep their
+  words and look; only their numbers drop, so no new picture comes for them. 0 typed on purpose still means cash,
+  late from day one. Finance and Management set the days, as today.
 - **Not covered:** suppliers (sellers of blanks, production supplies and packaging): their pages and late bills stay as
   today; a supplier's bill gets its due day when it is recorded, so they need their own card. A sign in the list for
-  accounts whose days are not set (not in this card). Making the days a must when a printer or workshop is added.
-- **Changes something you approved?** Yes, one rule under card 10: "not set" was counted as cash, and card 10's build
-  said to keep that and not to add «حددها». Now "not set" counts nothing late, and «حددها» is added. The list and the
+  accounts whose days are not set (not in this card): until it comes, such an account shows nothing late in the list
+  or on «اليوم», and is found only by opening its page. Making the days a must when a printer or workshop is added
+  (you said they "must be set up"; it comes back to you with the suppliers' card).
+- **Changes something you approved?** Card 10 left this open, so nothing you approved there changes. What changes is
+  today's rule: "not set" was counted as cash; now it counts nothing late, and «حددها» is added. The list and the
   «اليوم» line (card 7, tonight) keep their look; only their counts drop.
 - **We recommend:** yes. Today most of the red is false; an amber "not set" shows what to fix instead.
 - **Effort:** medium.
@@ -65,8 +69,8 @@ three, `c10b-*` three, `c11b-*` seven; each one opened). Issues #292 and #293 ha
 **Small print (24a and 24b):** drawn on a test copy as it is: the days were not set and nothing was saved; the 30 in
 the window was typed, not saved. «(تجريبي)» marks the test workshop's name. Picture 2 leaves out «كشف الحساب», which
 stays on the page between the buttons and the bills, and shows the first two bills only. Picture 3 shows today's page
-dimmed behind the window, and no phone keyboard. Its label reads «(:٠ كاش)»: the colon is put in the wrong place by
-today's window; it is not part of this design.
+dimmed behind the window, and no phone keyboard. The box's label shows its colon in the wrong place; that is today's
+window, not part of this design.
 
 ### 25. When a parcel from a printer or workshop holds blanks of ours, should Operations' check wait until the storekeeper has counted them?
 
@@ -116,7 +120,7 @@ today's window; it is not part of this design.
   AFTER: Operations, counted jobs, the gap line and the history line · `c06b-3-waiting.webp` AFTER: Operations took it
   first; it waits; the storekeeper's card.
 
-### 26. On a phone, should each role's «المزيد» list follow the menu order you approved (option A)?
+### 26. On a phone, is this how each role's «المزيد» list should look, in the menu order you approved (option A)?
 
 - **Today:** you approved option A tonight for the menu, and for «المزيد» on phones in the same order, but only the
   computer menu was drawn. On a phone, Management's «المزيد» today starts with «الطلبات» and has «الموافقات ٦» 15th of
@@ -127,9 +131,10 @@ today's window; it is not part of this design.
   Catalogue, Marketing and the storekeeper each get the same order with only their own entries, opening with
   «طلباتي للموافقة». The lists are drawn as after card 15: Operations no longer has «طلبات الحقوق», Catalogue has it
   under «العملاء». A blue ring marks each entry that moved.
-- **Your yes also covers:** a little space above the first entry, so the close button «✕» no longer covers its count.
+- **Your yes also covers:** a little space above the first entry, so the close button «✕» does not cover the count of the entry now first.
   Catalogue's «طلبات الحقوق» shows its count, as Management's does, once card 15 is built (the picture shows none). A
-  person with several roles sees all their entries in this one order. Every name and count stays.
+  person with several roles sees all their entries in this one order. Every name and count stays. It also settles two places you have not seen before: «طلباتي للموافقة» first for
+  every role but yours (today it is in the last group), and Catalogue's «طلبات الحقوق» under «العملاء».
 - **Not covered:** the bottom bars: they do not change. Each is shown under its list only for reference; on a real
   phone the open list covers the bar.
 - **Changes something you approved?** No, it draws what card 11 approved for phones. It adds only the small space at
@@ -137,9 +142,11 @@ today's window; it is not part of this design.
 - **We recommend:** yes. It is the order you approved, on every phone, with approvals at the top.
 - **Effort:** small.
 - **Small print:** drawn on a test copy, signed in as each role; the counts are the test copy's, and the name above
-  «غيّر كلمة السر بتاعتي» is a made-up test person. Only Management has a BEFORE picture. Two things read less well
-  and are left as they are: a heading over a single entry («التقارير والإعداد» over «سجل النشاط» for Marketing and the
-  storekeeper; «العملاء» over «طلبات الحقوق» for Catalogue; «الفلوس» and «التسويق» in Finance's list), and in Finance's
+  «غيّر كلمة السر بتاعتي» is a made-up test person. Only Management has a BEFORE picture. Each picture shows the whole list; on a phone the longer lists scroll, with
+  the first entry at the top. Two things read less well
+  and are left as they are: a heading over a single entry («التقارير والإعداد» over «سجل النشاط» for Marketing, the
+  storekeeper and Catalogue; «العملاء» over «طلبات الحقوق» for Catalogue; «الطلبات», «الفلوس» and «التسويق» in
+  Finance's list), and in Finance's
   list «المخزن» has no heading of its own, so it can be read as part of «العملاء». If either bothers you, say so.
 - **Pictures:** `c11b-1-before.webp` BEFORE: Management, «الموافقات» near the end · `c11b-1-after.webp` AFTER:
   Management, «الموافقات» first · `c11b-2-operations.webp` AFTER: Operations · `c11b-2-finance.webp` AFTER: Finance ·
