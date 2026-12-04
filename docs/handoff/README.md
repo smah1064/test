@@ -9,7 +9,7 @@ The owner runs ebda3.me's work on three Claude accounts (two from 28 Nov 2026; t
 |---|---|---|
 | Main | Main chat (merging, test gate, deploys), Print shop, CNC & laser, Superhero license | `ccr-ca2b0d23-u6zfx5` (main chat only, after the full gate) |
 | Second | QA tester, Security review, Phone apps, Research, Videos (`videos.md`), Marketing (`marketing.md`), Accounting (`accounting.md`), Warehouse (`warehouse.md`), Code check (`code-check.md`) | its own branch only: the `claude/…` branch the session was given (see below) |
-| Third (UI/UX, from 4 Dec 2026) | One chat, the **chief of staff** (`uiux.md`), with four project subagents: `uiux-ux-designer`, `uiux-ui-designer`, `uiux-design-system`, `uiux-qa-reviewer` (`.claude/agents/`). Designs only: every new feature's picture, UX reviews | its own branch only; never the site's files (`src/`, `public/`) |
+| Third (UI/UX, from 4 Dec 2026) | One chat, the **chief of staff** (`uiux.md`), with four project subagents: `uiux-ux-designer`, `uiux-ui-designer`, `uiux-design-system`, `uiux-qa-reviewer` (`.claude/agents/`). Designs only: every new feature's picture, UX reviews | `uiux/design-work` only (`docs/uiux/…`); never the live branch or the site's files (`src/`, `public/`) |
 
 **Which branch.** A cloud session may push only to the branch it was assigned when it started (a name like
 `claude/<words>`). Use that branch for all your work: wherever a brief says `uiux/…`, `apps/…`, `security/…`

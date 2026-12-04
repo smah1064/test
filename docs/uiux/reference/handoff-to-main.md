@@ -3,12 +3,12 @@
 Only after the owner's yes **and** his OK to send it to the main chat (`CLAUDE.md`). The main chat (account 1) builds,
 tests and releases; nobody on the UI/UX account edits `src/` or `public/` or pushes to `ccr-ca2b0d23-u6zfx5`.
 
-1. Push `docs/uiux/work/<task-id>/` to your assigned branch.
+1. Push `docs/uiux/work/<task-id>/` to the branch `uiux/design-work` (never to `ccr-ca2b0d23-u6zfx5`).
 2. Answer the `[DESIGN]` issue it came from, or open one titled `[DESIGN] <title>`, with this body:
 
 ```
 **Approved by the owner:** "<his words>" (<date, Cairo>)
-**Task:** <task-id> · branch <your branch> · folder docs/uiux/work/<task-id>/
+**Task:** <task-id> · branch uiux/design-work · folder docs/uiux/work/<task-id>/
 
 **What changes for whom:** <2-4 lines>
 **Screens:** <list, each with its screenshots (phone and computer, Arabic and English)>

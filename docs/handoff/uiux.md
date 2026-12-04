@@ -71,7 +71,9 @@ Return: a short summary + the file paths; questions as a numbered list with your
 ## 2. Sending to the main chat (account 1)
 The main chat builds the code, tests, releases. Nobody on this account edits the site's files (`src/`,
 `public/`) or pushes to `ccr-ca2b0d23-u6zfx5`. After the owner's yes **and his OK to send it**:
-- Push the task folder (`docs/uiux/work/<task-id>/`) to your assigned branch.
+- Push the task folder (`docs/uiux/work/<task-id>/`) to the branch **`uiux/design-work`** (owner's OK, 4 Dec 2026). The
+  session usually starts on `ccr-ca2b0d23-u6zfx5` (the live branch): never push there. Create `uiux/design-work` from it
+  once, merge the live branch into it before each task, and keep only `docs/uiux/…` changes on it.
 - Open (or answer) the issue: `[DESIGN] <title>` (new) or a comment on the `[DESIGN]` issue it came from, with: the
   owner's approval (his words and the date), the screenshots, the UX spec (states and all wording with keys),
   the components and any proposed tokens, and anything the main chat must decide. Template:
