@@ -7008,7 +7008,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         stockRetake(db, shopNeeds([nd]), req);
         const now = new Date().toISOString();
         const it = JSON.parse(JSON.stringify(src));
-        for (const k of ['house', 'houseDone', 'houseTrips', 'plan', 'again', 'redo', 'redos', 'sends', 'filmBatch', 'actualCost', 'proofToken', 'unitPrice', 'quantities', 'copies', 'costAtOrder', 'sampleWanted']) delete it[k];
+        for (const k of ['house', 'houseDone', 'houseTrips', 'plan', 'again', 'redo', 'redos', 'sends', 'filmBatch', 'actualCost', 'actualCostAt', 'proofToken', 'unitPrice', 'quantities', 'copies', 'costAtOrder', 'sampleWanted']) delete it[k];
         Object.assign(it, { id: crypto.randomUUID(), designId: nd.id, price: 0, status: 'queued', history: [{ status: 'queued', at: now }], review: { needed: false, reasons: [], status: 'done' }, gift, ...shape });
         const costs = db.costs || {};
         if (costs[it.productId]) it.costAtOrder = accounting.itemCostFrom(costs, it);
@@ -10866,8 +10866,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate(() => {
       const found = store.findItem(req.params.itemId);
       if (!found) throw new HttpError(404, 'itemNotFound');
-      if (v === null) delete found.item.actualCost;
-      else found.item.actualCost = v;
+      // (D-76, #266: the books take a typed cost from the day it was typed, so its day is kept with it.)
+      if (v === null) { delete found.item.actualCost; delete found.item.actualCostAt; } else { found.item.actualCost = v; found.item.actualCostAt = finance.dayOf(new Date().toISOString()); }
     });
     res.json({ ok: true });
   });

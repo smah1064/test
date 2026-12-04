@@ -108,3 +108,29 @@ test('#270: a gift extra from stock waits in 1320 until its order ships, then 55
   assert.strictEqual(net(shipped, '1320', '2026-12-06'), 0);
   assert.ok(ledger.trialBalance(shipped).balanced);
 });
+
+test('#266 / D-76: a cost typed by hand after shipping is booked that day; books = «الأرباح والطلبات»; a later real charge keeps them equal', () => {
+  const o = pod1001();
+  o.items = o.items.map((x) => (x.id === 'tote' ? { ...x, actualCost: 150, actualCostAt: '2026-12-05' } : x));
+  const d = { ...db([]), orders: [o] };
+  const b = ledger.build(d);
+  // On the ship day the tote is still its typed estimate (50 + 40 + 5 = 95), as before it was typed.
+  const at4 = booksCost(b, '2026-12-04');
+  assert.strictEqual(at4, 560 - 175 + 95, 'the tote at its estimate on the ship day (no printer charge here)');
+  // The 5th: the typed 150 replaces the 95.
+  assert.strictEqual(booksCost(b, '2026-12-05'), at4 - 95 + 150);
+  const r = accounting.report({ orders: d.orders, costs, expenses: [], settings: { shippingCost: 0 } });
+  assert.strictEqual(booksCost(b, '2026-12-31'), r.totals.itemCost, 'the books and the profit view agree');
+  assert.ok(ledger.trialBalance(b).balanced);
+  // Typing a higher cost never lowers the books' cost for the item.
+  assert.ok(booksCost(b, '2026-12-05') > at4);
+  // A printer's charge arriving later (120 on the 7th): the books still follow the typed 150, as the report does.
+  const charges = [{ id: 'j9', itemId: 'tote', partyId: 'h-cairo', amount: 120, priced: true, date: '2026-12-07', createdAt: at('2026-12-07') }];
+  const b2 = ledger.build({ ...d, jobCharges: charges });
+  const r2 = accounting.report({ orders: d.orders, costs, expenses: [], settings: { shippingCost: 0 }, jobCharges: charges });
+  assert.strictEqual(booksCost(b2, '2026-12-31'), r2.totals.itemCost);
+  assert.ok(ledger.trialBalance(b2).balanced);
+  // Typed before shipping: the ship day takes it at once.
+  const early = { ...d, orders: [{ ...o, items: o.items.map((x) => (x.id === 'tote' ? { ...x, actualCostAt: '2026-12-03' } : x)) }] };
+  assert.strictEqual(booksCost(ledger.build(early), '2026-12-04'), 560 - 175 + 150);
+});

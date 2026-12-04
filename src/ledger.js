@@ -565,7 +565,7 @@ const cleanCostLines = (v) => (Array.isArray(v) ? v.filter((x) => x && /^\d{4}$/
  * / Cr 2160 «تكاليف تقديرية لسه ما اتسجلتش». When the real cost arrives later (the job priced, a stock blank used), that
  * part's estimate comes back off on that day (Dr 2160 / Cr the cost), and the real cost is booked as before. So the books
  * and «الأرباح والطلبات» give the same result. A cancelled order is no sale: nothing is estimated for it. An item whose
- * cost Management typed by hand (`actualCost`) is left as before.
+ * cost Management typed by hand (`actualCost`) takes that cost, from the day it was typed (D-76).
  */
 const EST_ACCOUNT = { blank: '5100', print: '5200', embroidery: '5200', other: '5150' };
 function postEstimates(db, out, ctx) {
@@ -586,7 +586,8 @@ function postEstimates(db, out, ctx) {
       if (e.stock) { mat ||= { blank: 0, supply: 0, packaging: 0, hasBlank: false }; mat[e.stock] = round2(mat[e.stock] + e.cost); if (e.stock === 'blank') mat.hasBlank = true; }
       if (e.house) { house ||= { whole: 0, wholeN: 0, print: 0, printN: 0, emb: 0, embN: 0 }; house[e.house] = round2(house[e.house] + e.cost); house[e.house + 'N'] += 1; }
     }
-    const c = accounting.itemCost(costs, item, house || undefined, mat || undefined);
+    // (The parts as typed for the product: a cost typed by hand for the item is taken on its own, D-76.)
+    const c = accounting.itemCost(costs, { ...item, actualCost: undefined }, house || undefined, mat || undefined);
     const est = {
       blank: mat && mat.hasBlank ? 0 : round2(c.blank || 0),
       print: house && (house.wholeN || house.printN) ? 0 : round2(c.print || 0),
@@ -600,29 +601,41 @@ function postEstimates(db, out, ctx) {
     if (o.cancelled || !o.shipment || !o.shipment.shippedAt) continue;
     const shipDay = dayOf(o.shipment.shippedAt);
     for (const it of o.items || []) {
-      if (it.actualCost != null) continue;
       const evs = events.get(it.id) || [];
       const acc = (part) => (it.gift ? '5500' : EST_ACCOUNT[part]);
       const src = { type: 'estimate', orderId: o.id, itemId: it.id, orderNo: o.number };
-      let prev = estimate(it, evs, shipDay);
-      const first = Object.entries(prev).filter(([, v]) => v > 0);
+      // D-76 (#266): a cost Management typed by hand for the item (`actualCost`) is what «الأرباح والطلبات» counts for
+      // it, whole. From the day it was typed (`actualCostAt`; older ones: from the start), the books take it too: the
+      // typed cost less what is already booked for the item for real (its stock and its printers' charges), on its own
+      // line («تكلفة مكتوبة بإيدك», 5200; 5500 for a gift). It can be negative: then the real costs booked are more than
+      // the typed one, and the books follow the typed one, as the report does.
+      const typedDay = it.actualCost != null ? (isDay(it.actualCostAt) ? it.actualCostAt : '0000-00-00') : null;
+      const realUpTo = (day) => round2(evs.filter((e) => e.day <= day).reduce((n, e) => n + e.cost, 0));
+      const at = (day) => (typedDay && typedDay <= day ? { actual: round2(Number(it.actualCost) - realUpTo(day)) } : estimate(it, evs, day));
+      const accOf = (k) => (k === 'actual' ? (it.gift ? '5500' : '5200') : acc(k));
+      let prev = at(shipDay);
+      const first = Object.entries(prev).filter(([, v]) => v !== 0);
       if (first.length) {
         const total = round2(first.reduce((n, [, v]) => n + v, 0));
-        out.push(entry(`est-${it.id}`, shipDay, `${shipDay}T20:00:01.000Z`, src, L(`Order ${o.number} shipped: typed costs not recorded yet (estimate)`, `الطلب ${o.number} اتشحن: تكاليف مكتوبة لسه ما اتسجلتش (تقديري)`), [...first.map(([k, v]) => dr(acc(k), v)), cr('2160', total)]));
+        const lines = first.map(([k, v]) => (v > 0 ? dr(accOf(k), v) : cr(accOf(k), -v)));
+        if (total > 0) lines.push(cr('2160', total)); else if (total < 0) lines.push(dr('2160', -total));
+        if (total !== 0 || lines.length > 1) out.push(entry(`est-${it.id}`, shipDay, `${shipDay}T20:00:01.000Z`, src, prev.actual != null ? L(`Order ${o.number} shipped: the cost typed by hand`, `الطلب ${o.number} اتشحن: التكلفة المكتوبة بإيدك`) : L(`Order ${o.number} shipped: typed costs not recorded yet (estimate)`, `الطلب ${o.number} اتشحن: تكاليف مكتوبة لسه ما اتسجلتش (تقديري)`), lines));
       }
-      // The real cost arriving later: the estimate of that part comes back off on its day.
-      const later = [...new Set(evs.filter((e) => e.day > shipDay).map((e) => e.day))].sort();
+      // Later: the real cost arriving (that part's estimate comes back off), or a cost typed by hand after shipping.
+      const later = [...new Set([...evs.filter((e) => e.day > shipDay).map((e) => e.day), ...(typedDay && typedDay > shipDay ? [typedDay] : [])])].sort();
       for (const d of later) {
-        const now = estimate(it, evs, d);
+        const now = at(d);
         const lines = [];
         let back = 0;
-        for (const k of Object.keys(now)) {
-          const diff = round2(prev[k] - now[k]);
-          if (diff > 0) { lines.push(cr(acc(k), diff)); back = round2(back + diff); }
-          if (diff < 0) { lines.push(dr(acc(k), -diff)); back = round2(back + diff); }
+        for (const k of new Set([...Object.keys(prev), ...Object.keys(now)])) {
+          const diff = round2((prev[k] || 0) - (now[k] || 0));
+          if (diff > 0) { lines.push(cr(accOf(k), diff)); back = round2(back + diff); }
+          if (diff < 0) { lines.push(dr(accOf(k), -diff)); back = round2(back + diff); }
         }
-        if (lines.length && back !== 0) {
-          out.push(entry(`est-${it.id}-${d}`, d, `${d}T20:00:02.000Z`, src, L(`Order ${o.number}: real cost recorded, estimate taken back`, `الطلب ${o.number}: التكلفة الحقيقية اتسجلت، والتقديري اترجع`), back > 0 ? [dr('2160', back), ...lines] : [...lines, cr('2160', -back)]));
+        if (lines.length) {
+          if (back > 0) lines.unshift(dr('2160', back)); else if (back < 0) lines.push(cr('2160', -back));
+          const typedNow = typedDay === d && now.actual != null;
+          out.push(entry(`est-${it.id}-${d}`, d, `${d}T20:00:02.000Z`, src, typedNow ? L(`Order ${o.number}: cost typed by hand`, `الطلب ${o.number}: تكلفة اتكتبت بإيدك`) : L(`Order ${o.number}: real cost recorded, estimate taken back`, `الطلب ${o.number}: التكلفة الحقيقية اتسجلت، والتقديري اترجع`), lines));
         }
         prev = now;
       }

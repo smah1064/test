@@ -756,3 +756,16 @@ marked "Replaced by D-m". Nothing here is ever erased.
   view 560). Now both say 560, and the same after the real prices come in.
 - **Code:** `src/ledger.js` (`postEstimates`, account 2160). **Test:** `test/acct-estimate-249.test.js` (POD-1001 by
   hand).
+
+### D-76. The books take a cost typed by hand (#266)
+
+- **Decision (Management, 4 Dec 2026, option 1 on #266: "yes").**
+- **Rule:** a cost Management types by hand for an item in «الأرباح والطلبات» (`actualCost`) is what that screen counts
+  for the item, whole. The books now take it too, through the same 2160 as D-75: on the later of the day its order
+  ships and the day it was typed (`actualCostAt`, kept from now on; one typed before this has no day and counts from
+  the start), the item's estimate is replaced by the typed cost less what is already booked for it for real (its stock
+  and its printers' or workshops' charges), on one line Dr 5200 (5500 for a gift) / Cr 2160. A real cost arriving later
+  keeps the books on the typed cost, as the report is. So the two always agree. Typing a higher cost never lowers the
+  books' cost for the item (QA's case: the tote's 95 estimate becomes 150, not 0).
+- **Code:** `src/ledger.js` (`postEstimates`), `src/app.js` (`PATCH /api/admin/items/:itemId/cost` keeps
+  `actualCostAt`). **Test:** `test/acct-estimate-249.test.js`.
