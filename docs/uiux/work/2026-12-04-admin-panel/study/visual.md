@@ -4,11 +4,18 @@ Task 2026-12-04-admin-panel, audit VS. UI designer, 4 Dec 2026. Material: the at
 sheets, the full-size pictures and their text dumps in the scratchpad), commit `13c7d58`, golden test data. No server was
 started and nothing was photographed again. Pictures cited are cropped into `shots/visual/`. All names are test data.
 
-(Written as I go; sections 1 and 3 are filled last.)
-
 ## 1. In ten lines: what "cluttered" is here
 
-_to be written_
+1. Too many things shout at once: on «الإنتاج» 28 filled buttons on one page (orange «إرسال للمطبعة/الورشة» and «استلمناها», dark «اصرف»), up to three buttons on one row; on «المنتجات» 49 dark «تعديل» buttons. The eye cannot find the one next step.
+2. «اليوم» for Management has 18 "needs you now" cards of the same size, in three tints that do not rank them; on a computer the numbers card sits above them.
+3. One state is said several ways at once: a late job is a pink row, a red bar segment, two red tags and two red date lines (five signals).
+4. The normal state gets a coloured tag on every row («على الموقع» 48 times, «مدفوع» 26, «شغال» 8, «خامة سادة» + «بنخزّنه» 10 each), so the tags that matter drown.
+5. The main action has three looks: the accent fill (orders, products, team), a dark fill (all of «المخزن», the books' «+ شيك جديد», «+ صندوق جديد»…), and solid green / red («الموافقات»), and a dark fill also marks a chosen tab or chip.
+6. On a phone, navigation stacks before work: in «المخزن» the title, part name, place line, place chips and ten tabs end at about y 320; the first item is at y 598 to 778 of a 780 px screen.
+7. Tabs, chips and number tiles are each drawn four ways (pills with arrows, a grid of boxes, underlines; four tile kinds with numbers in five colours).
+8. Rows are tall for what they say on phones: an order card is about 325 px (2.4 orders a screen, 13.7 screens for 33 orders); a supplier row 215 px for a name and two buttons.
+9. Text is set in 8 to 14 sizes in one first screen (median 10), with up to 24 texts under 13 px («كل الطلبات»).
+10. Boxes sit inside boxes (card › table › tinted cells; card › option boxes › table), and most screens open with one to three lines of explanation before the first row.
 
 ## 2. The measure table
 
@@ -88,3 +95,253 @@ numbers are partly because they are narrow.
 | 60 | marketing--visitors «التسويق › الزوار والمصادر» | part | 4.4 / 4.0 | 3.2 / 1.63 | 22 / 35 | 0 / 0 | 0 | 11 / 10 | 4 / 6 | 4 / 6 | 1 / 1 | 7 | 0 |
 | 61 | order-shipped «Order panel: shipped (POD-1006)» | panel | 4.5 / 3.8 | 2.13 / 1.55 | 8 / 8 | 1 / 0 | 0 | 8 / 7 | 7 / 8 | 5 / 6 | 4 / 1 | 6 | 1 |
 | 62 | job-panel «A job's panel» | panel | 4.2 / 3.7 | 1.71 / 1.46 | 1 / 2 | 1 / 0 | 0 | 6 / 7 | 6 / 6 | 8 / 8 | 2 / 1 | 5 | 1 |
+
+All 62 places are listed, ranked by the sum of the two scores. The ranking at each width alone is in section 2.3.
+
+### 2.1 What a calm and a heavy screen of this dashboard measure (Management, 360, first screen)
+
+| number | calm (the five calmest working screens: «المراجعة», «مشاكل العملاء», «حسابات العملاء», «الخزنة والبنوك», the prices part folded on a phone) | heavy (the five heaviest: «الإنتاج», «عند المطابع والورش», «المنتجات», «كل الطلبات», «المخزن › الأصناف») | dashboard median | proposed target |
+|---|---|---|---|---|
+| font sizes | 7 to 10 | 8 to 14 | 10 (11 at 1366) | 8 at most (the 7-step scale of design-system §5 #16, plus 16 px fields) |
+| text colours | 4 to 5 (8 on «المراجعة», from its tags) | 6 to 13 | 5 (8 at 1366) | 5 |
+| fills (background colours) | 5 to 6 | 7 to 15 | 6 (8 at 1366) | 6 |
+| pill colour pairs on the page | 2 to 4 | 5 to 12 | 3 | 3 (neutral, amber, red; green and blue only where they carry a decision) |
+| filled buttons (accent + dark) on the page | 0 to 1 | 1 to 54 | 1 | 1 per screen or panel, none repeated on rows |
+| taps in the first screen | 9 to 25 | 21 to 34 | 20 (42 at 1366) | 20 at 360 |
+| text under 13 px in the first screen | 6 to 13 | 21 to 24 | 10 | only tag and caption text (12 px), nothing under 12 |
+| y of the first useful row (360 × 780) | 129 to 280 | 328 to 778 | | 400 (half the screen) |
+| targets under 44 px at 360 | 0 | 0 to 131 | 1 | 0 |
+
+### 2.2 Other roles, where they differ
+
+| role | place | 360: screens / taps / sizes / colours / fills / pills | 1366: screens / taps / sizes | what differs |
+|---|---|---|---|---|
+| Management | «اليوم» | 3.64 / 15 / 10 / 6 / 6 / 7 | 2.14 / 38 / 13 | 18 "needs you now" cards (counted from the dump, numbers of 30 px) |
+| Operations | «اليوم» | 2.95 / 15 / 10 / 6 / 6 / 7 | 1.95 / 37 / 13 | 13 cards |
+| Finance | «اليوم» | 2.82 / 13 / 9 / 5 / 5 / 6 | 1.81 / 34 / 13 | 10 cards; the «الأرقام» line shows production counts (picture `today.finance.360.ar.webp`) |
+| Catalogue | «اليوم» | 1.48 / 9 / 11 / 7 / 5 / 3 | 1.38 / 32 / 13 | 2 cards and a «✓ كل ده تمام» line: calm |
+| storekeeper | «اليوم» | 1 / 6 / 7 / 3 / 2 / 0 | 1 / 12 / 11 | three plain cards, no counts: the calmest home |
+| Marketing | «اليوم» | 1 / 5 / 6 / 6 / 5 / 3 | 1 / 11 / 9 | one card of recent changes: calm |
+| storekeeper | «المخزن» home | first task at y 604 (Management: 763) | | one place, so no place chips: one line shorter (`warehouse.storekeeper.360.ar.webp`) |
+| storekeeper | «المخزن › الأصناف» | first item at y 598 (Management: 658) | | same reason |
+| Operations | the three order panels | status error (HTTP 403 on the payment picture) | | the atlas marks them `error`; not judged here |
+
+Averages per role (atlas §4): font sizes in the first screen 7.5 (Catalogue) to 11.4 (storekeeper) at 360; pill pairs 1.5
+(Marketing) to 3.6 (Operations). The storekeeper's screens are tall and type-heavy (all of «المخزن»), Marketing's and
+Catalogue's are the calmest.
+
+### 2.3 Ranking at each width (Management, Arabic; heaviest first, by the score above)
+
+- 360: «الإنتاج» 14.6, «عند المطابع والورش» 12.0, «المنتجات» 11.9, «كل الطلبات» 11.2, «المخزن › صرف» 10.3, «ورقة الجرد» 9.8,
+  «المخزن › التقارير» 9.7, «الموافقات» 9.3, «المخزن › الأصناف» 8.9, «استلام» 8.7, «ملصقات QR» 8.6, the stock item's card 8.6,
+  «المخزن» 8.5, «التحويلات» 8.1, «الفريق والصلاحيات» 7.8, «الموردين والمطابع والورش» 7.7 … calmest: the job panel 4.2,
+  «مشاكل العملاء» 4.0, «حسابات العملاء» 4.3.
+- 1366: «الإنتاج» 14.9, «ورقة الجرد» 11.9, «المنتجات» 11.2, «عند المطابع والورش» 10.8, «الموافقات» 10.7, «سجل النشاط» 9.8,
+  «كل الطلبات» 9.4, «المخزن › صرف» 9.4, «الشيكات» 8.4, «استلام» 8.2, «المخزن» 8.2, «الأسعار والتكاليف» 8.2 … calmest: the job panel 3.7,
+  the shipped order 3.8, «الزوار والمصادر» 4.0.
+- English pages scroll sideways where Arabic does not: «الإحصائيات» (both widths), the stock item's card (360), «المخزن › التقارير» (1366)
+  (atlas §5). «استلام» scrolls sideways in both languages at 360.
+
+## 3. The patterns: the causes that explain most of what is seen
+
+Counts are from the Management dumps at 360 (script `/tmp/claude-0/s/648517087483/scratchpad/admin/visual/pat.js`) unless
+said otherwise. Pictures are in `shots/visual/`.
+
+**P1. Every row carries its own filled action button.** A filled (accent or dark) button repeated on three rows or more:
+«الإنتاج» 28 («📤 إرسال للمطبعة/الورشة» ×9, «استلمناها» ×9, «راجع الدفع» ×5, «اصرف» ×5), «المنتجات» 49 (dark «تعديل»), «المخزن › صرف»
+5 (dark «اصرف»), «الموافقات» 4 («وافق»). Outlined buttons on every row add to it: «افتح الطلب» ×33, «ضيف أو صحّح الرصيد» and
+«رابط تغيير كلمة المرور» ×13 each, «كشف حساب» and «ادفع» ×10 each, «إيقاف مؤقت» ×48, «تعديل / اعمل رابط حملة / اعمل رسالة عروض»
+×14 each («المواسم»). 9 places. On a phone each button is full width and 44 to 48 px tall, so the buttons, not the names, make
+the rhythm of the list. Picture: `queue.360.ar.webp` (rows with outlined, dark and orange buttons; the orange label wraps on
+three lines), `products.1366.ar.webp`.
+
+**P2. A state is shown several ways at once.** A late job on «عند المطابع والورش» and in its panel: pink row (or pink box),
+red segment in the step bar, tag «متأخر ٤ أيام», tag «فات معاد العميل», red date, red sentence «العميل كان لازم يستلم…»: five or
+six signals for one fact. A shipped order in «كل الطلبات»: «تم الشحن» tag + «مدفوع» tag + the shipping line. A cheque: tag
+«اتودع ٢٩ نوفمبر» + tag «⏰ متأخر ٥ يوم» + an amber banner above the table saying it again. 4 places. Pictures:
+`housejobs.360.ar.webp`, `job-panel.360.ar.webp`, `accounts--cheques.1366.ar.webp`.
+
+**P3. The normal state gets a coloured tag on every row.** «على الموقع» ×48 («المنتجات») and ×51 («تصميمات جاهزة»), «مدفوع» ×26
+(«كل الطلبات»), «شغال» ×8 (team) and ×4 (coupons), «خامة سادة» and «بنخزّنه» ×10 each («الأصناف»; «خامة سادة» ×291 on the count
+sheet), «جاهز للصرف» ×5, «مطبعة/ورشة» ×6 (beside an icon that already says it), «مستني» ×6 on «الموافقات» (every card there is
+waiting), «محتاجة مراجعة» on every card under the title «مستنية مراجعتك». 10 places. The tags that need attention («من غير
+تكاليف», «متأخر») look the same as these. Pictures: `products.360.ar.webp`, `warehouse--items.360.ar.webp`, `staff.360.ar.webp`.
+
+**P4. The main action has three looks, and the dark fill means two things.** Accent fill: «+ منتج جديد», «ضيف حد للفريق»,
+«+ فاتورة شراء», «كوبون». Dark fill as the action: every action in «المخزن» («استلم وعِدّ», «استلم», «اصرف», «🖨️ اطبع», «استلم منهم»,
+«عِدّه») and the books' «+ شيك جديد», «+ صندوق جديد», «+ إيصال بإيدك», «⬇ Excel للمحاسب», «+ أصل جديد», «راجعهم»: 21 of 62 places have a
+dark-filled action (Management, 360), against 1 median accent button. Solid green and solid red: «احتفظ بيها كمنتج جاهز» / «هالك», a green tint «اعتمد الهالك» / red outline «ارفض», and
+the WhatsApp green «اسألهم». The same dark fill is also the chosen tab, the chosen chip, the chosen place. On «الموافقات» five
+different yes / no styles sit on one page. Pictures: `approvals.360.ar.webp`, `warehouse.360.ar.webp`, `accounts--cheques.1366.ar.webp`.
+
+**P5. Navigation is stacked before the work on phones.** «المخزن» (all 15 parts, reports and the item card): title, part name
+with ⓘ, «📍 المكان» line with «⚙️ الأماكن», a row of place chips, then the 10-tab strip; the reports add a third row of chips.
+The first item sits at y 658 («الأصناف»), 739 («التحويلات»), 763 (home task), 778 («استلام»), 1111 (the item card's table), 1232
+(«التقارير»), on a 780 px screen. «الحسابات» stacks two rows of tabs (4 boxes and 4 boxes) and a period chip row: first useful
+amount at y about 400, first product of the prices at 475. «التسويق»: tabs, then period chips, then «Excel». 34 of 62 places carry at least one strip of tabs. Pictures:
+`warehouse.360.ar.webp`, `warehouse--items.360.ar.webp`, `warehouse--rep.360.ar.webp`.
+
+**P6. Tabs and chips are drawn four ways, and look alike.** Parts of «المخزن»: round pills with side arrows, dark when chosen.
+Parts of «الحسابات»: on phones a grid of rectangles; on computers two rows of boxes with «الإدارة بس» and «جديد» tags inside.
+«التسويق»: underlined tabs. Filters: round `.na-chip` (dark when on), the square shop `.chip` in «كل الطلبات», the warehouse `.wchip`
+that wraps on four lines in «الأصناف», and a pink ring on the chosen «الكل» in «الإنتاج». A chosen tab and a chosen filter are the
+same dark pill, so «المخزن» shows two dark pills stacked (place and part). Design-system §5 #8 and #11. Pictures:
+`warehouse.1366.ar.webp`, `accounts.1366.ar.webp`, `orders.1366.ar.webp`, `queue.1366.ar.webp`.
+
+**P7. Number tiles are drawn four ways, with numbers in many colours.** «عند المطابع والورش»: five tiles with numbers in black,
+red, amber, blue and green, one tile pink. «المخزن»: amber numbers on two of five tiles. «الموردين…»: red and amber amounts.
+«الشيكات»: amber and red amounts. «اليوم»: 30 px accent or amber numbers. Four components (`.na-num`, `.st-tile`, `.hj-tile`,
+`.wnum`; design-system §5 #10). 8 places. Pictures: `housejobs.1366.ar.webp`, `parties.360.ar.webp`.
+
+**P8. Equal weight on «اليوم».** 18 cards for Management (13 Operations, 10 Finance), each with a 30 px number, a bold title and
+a two-to-three-line explanation, in three tints (accent-soft, amber, white) that follow the card's kind, not how urgent it is
+today. The «الأرقام» count «١٤ مستني يتبعت» sits above a card «٩ مستني يتبعت» (two numbers for one name on one screen; pieces
+against jobs, for the words specialist). On a computer «الأرقام» (about 300 px) comes before «محتاج منك دلوقتي». Pictures:
+`today.360.ar.webp`, `today.1366.ar.webp`.
+
+**P9. Tall rows on phones.** «كل الطلبات»: a card is about 325 px (number, date, expected date, name, mobile, governorate,
+thumbnail, product name, two tags, delivery line, «افتح الطلب») = 2.4 orders a screen, 13.7 screens for 33 orders. «المنتجات»
+130 px a product (9.84 screens for 50). «الموردين…» 215 px a supplier. «الإنتاج» 170 to 330 px a job. The price on an order card
+floats on its own line, aligned with nothing. Pictures: `orders.360.ar.webp`, `parties.360.ar.webp`.
+
+**P10. Many sizes and small text.** 8 to 14 font sizes in a first screen (median 10 at 360, 11 at 1366), half-pixel sizes
+(11.3, 11.5, 11.7, 12.1, 12.5, 13.3, 13.5, 14.5, 15.5) on every screen; «المخزن» parts carry 13 or 14 sizes. Texts under 13 px in
+the first screen: «كل الطلبات» 24, «المنتجات» 22, «عند المطابع والورش» 21, «الأصناف» 21, «الأسعار» 19. 60 of 62 places have at
+least five such texts in the first screen.
+
+**P11. Boxes inside boxes, and leads before lists.** «عند المطابع والورش»: page › house card › table › pink row › tags. «الموافقات»:
+card › two option boxes › table with amber cells › amber note › dark button. The item card: card › bordered box › 36 × 29 px
+cells, some tinted. «الشيكات»: lead line › grey note box › four tiles › amber banner › green banner › table. Lead texts of 110 to
+184 characters before the first row on «الإنتاج» (group lead), «المطابع والورش», «الموافقات», «الشيكات»; «المخزن» already put its lead
+behind ⓘ (approved #229) and reads calmer for it. Pictures: `approvals.1366.ar.webp`, `accounts--cheques.1366.ar.webp`.
+
+**P12. Small targets inside the warehouse card and on job rows.** The stock item's card: 125 quantity cells are buttons of 38 × 29
+px at 360 (131 targets under 44 px on that place). «الإنتاج»: the order number (66 × 24) and the printer's name (164 to 222 × 24)
+are links 24 px tall on every row (34 targets under 44 px). «المخزن › التقارير» 17, «استلام» 16, «الأصناف» 12.
+
+## 4. Screen by screen (read full size at 360 and, where marked, 1366)
+
+Format: **eye lands first** / competes / repeats / does not line up / density / phone before the first useful thing.
+
+**«اليوم» (Management; 360 and 1366; Finance and storekeeper at 360)** `today.360.ar.webp`, `today.1366.ar.webp`, `today.finance.360.ar.webp`
+- Eye: 360, the red «٢ تصميمات مستنية مراجعتك» card (right) and the red «١ مشاكل من العملاء» (left): fine. 1366: the «الأرقام» card
+  with eight 22 px numbers and four period chips; the cards start at y 525.
+- Competes: 18 cards, all 96 px or taller, numbers 30 px, three tints; 7 of them red-tinted. Then «نظرة سريعة» (five tiles), then
+  «آخر الطلبات». 3.6 screens.
+- Repeats: every card's two-line explanation («ابعتها لمطبعة أو ورشة», «وصلت للحد اللي بننبه عنده…» twice, word for word).
+- Two numbers for «مستني يتبعت» on one screen (14 above, 9 in a card).
+- Finance: the same «الأرقام» line of production counts (14 / 12 / 2) opens Finance's home.
+- Storekeeper and Marketing: one screen, three plain cards: calm.
+
+**«الإنتاج» (360, 1366)** `queue.360.ar.webp`, `queue.1366.ar.webp`
+- Eye: the orange «📤 إرسال للمطبعة/الورشة» on the first row; then the next orange one 170 px down: every row pulls equally.
+- Competes: 9 filter chips (two lines at 1366, one sideways line on a phone), group title, a three-line lead, then rows with two
+  or three buttons (outlined «التفاصيل والملفات», dark «اصرف ٣», orange send). 28 filled buttons on the page, 12 pill colour pairs.
+- Repeats: «التفاصيل والملفات» ×23 (the row could open the job card itself; the approved job card is a side panel).
+- Lines up badly: at 1366 the orange button moves left when a dark «اصرف» joins the row, so the actions do not form a column; at
+  360 the orange label breaks over two or three lines («📤 إرسال / للمطبعة/ / الورشة») while its neighbours are one line.
+- The chosen «الكل» chip has a pink ring (design-system §5 #6), unlike every other chip.
+- Phone: first row at y 328. Good. A late row is about 220 px (noted in the digest, #251).
+
+**«عند المطابع والورش» (360, 1366)** `housejobs.360.ar.webp`, `housejobs.1366.ar.webp`
+- Eye: the pink tile «٤ متأخرة» (good), then the pink rows below.
+- Competes: five tiles in five number colours; 7 filter chips; per house a line with four tags (green «في المعاد ١٠٠٪», grey
+  «متوسط ١٫٢ يوم», red «أعاد ١ من ٢», amber «ليه علينا ٨٢٠ ج.م.») and a green «واتساب» button; per job a green «اسألهم» or
+  «فكّرهم». 13 text colours, 15 fills at 360 (the most of any place).
+- Repeats: late said five ways on one row (P2); the green WhatsApp tint on 10 buttons.
+- At 1366 the table is calm and lined up; the phone version stacks label / value pairs in two columns that read as a table
+  without lines («اتبعت» / «المعاد», «التكلفة» / «الكمية»).
+
+**The job panel (360)** `job-panel.360.ar.webp`
+- Eye: the pink box with red dates. Good for a late job, but the title's tag, the bar and the box say it three times more.
+- Bottom: six stacked actions (green «اسألهم على واتساب», «غيّر المعاد», «اكتب ملاحظة», orange «جاهزة للاستلام», «استلمناها», and
+  «ضيف صورة العينة» higher up). The orange one is the next step; it sits fourth.
+- Calm otherwise: the timeline reads well (keep).
+
+**«كل الطلبات» (360, 1366)** `orders.360.ar.webp`, `orders.1366.ar.webp`
+- Eye: the amber «الدفع:» box with «اعرضهم» (approved, right).
+- Competes: 10 state chips with counts in five colours (amber, grey, blue, red); search; «فلاتر أكتر ▾»; sort.
+- Repeats: «افتح الطلب» ×33; «مدفوع» ×26.
+- Density: 325 px a card on a phone (P9); 137 px a row at 1366 for four short lines; the thumbnail of the product sits alone in a
+  column with its name in grey under it on phones.
+- Different part: these chips are the shop's square `.chip`, not the round `.na-chip` of every other list.
+
+**The order panel (360 waiting for payment; 1366 at a workshop)** `order-waiting-payment.360.ar.webp`
+- Eye: «الدفع: تحويل مستني مراجعتك» and the picture: right.
+- Competes: the faded orange «سجّل تحويل وصل» (until an amount is typed) and, two screens lower, a full orange «سجّل إنه اتشحن» with
+  four open shipping fields, on an order that is not paid and not made (shipping is refused while a piece is not done, #245).
+- The five «مراحل الطلب» boxes sit in a 2 + 2 + 1 grid on a phone; on a computer in one row. Fine at 1366.
+
+**«المراجعة» (360)** `review.360.ar.webp`
+- Calm (7 sizes, 9 taps). Eye: the first card. Each card: violet «محتاجة مراجعة» under the heading «مستنية مراجعتك» (said twice),
+  green «مدفوع», amber note. The sub-lines under the two headings are bold and nearly as dark as the headings.
+
+**«الموافقات» (360, 1366)** `approvals.360.ar.webp`, `approvals.1366.ar.webp`
+- Eye: the first card's bordered option «✓ المطبعة/الورشة تدفع من الأول», then the only filled button «خليها علينا».
+- Competes: five decision styles on one page (dark «خليها علينا» / «اعتمد: هالك علينا»; green tint «اعتمد الهالك» + red outline
+  «ارفض»; solid green «احتفظ بيها كمنتج جاهز» + solid red «هالك»; orange «وافق» + outline «ارفض» for the team's requests).
+- Repeats: «الإدارة بس» on each warehouse card (only Management sees this screen); «مستني» on every request.
+- Boxes inside boxes: card › option boxes › table with amber cells › amber note (P11).
+
+**«المخزن» home (360, 1366; storekeeper 360)** `warehouse.360.ar.webp`, `warehouse.1366.ar.webp`, `warehouse.storekeeper.360.ar.webp`
+- Eye: two stacked dark pills («كل الأماكن», «الرئيسية»), then the tiles. «مطلوب النهارده», the actual to-do list, starts at y 763
+  (360) and at 503 (1366, beside «قرب يخلص»).
+- Competes: 5 tiles (two with amber numbers, one with an amber tag «الإدارة والحسابات بس»); each to-do row has its own full-width
+  dark button («استلم وعِدّ», «استلم», «اصرف») or an outlined one: dark, outlined, dark, outlined in a column.
+- 1366: ten tabs in two lines plus five place chips plus a two-line lead above everything.
+
+**«المخزن › الأصناف» (360)** `warehouse--items.360.ar.webp`
+- Eye: the orange «+ صنف جديد» (good), but under it eight filter chips wrap over four lines (`.wchip`, not the one-line sideways
+  `.na-chip` row used elsewhere): the first item is at y 658.
+- Repeats: «خامة سادة» (blue) and «بنخزّنه» (green) on every blank's row; the big quantity sits alone on its own line at the end.
+
+**The stock item's card (360)**
+- Opens as a part under the full warehouse chrome (title, place chips, tabs), not as a panel; its own table starts at y 1111.
+- The quantity grid: 125 cells of 38 × 29 px, white, amber or red, inside a bordered box (P11, P12).
+
+**«المخزن › استلام» (360)** `warehouse--in.360.ar.webp`
+- The page scrolls sideways at 360 in both languages (atlas `sideways: true`): the title «المخزن» and the left edge are cut; the
+  receipt form is wider than the screen.
+
+**«المخزن › صرف» (360)** `warehouse--out.360.ar.webp`
+- Each piece: a card with a green «جاهز للصرف» tag and a full-width dark «اصرف ١» under it: the tag and the button say the same.
+  This is the approved picture wh-4 (3 Dec).
+
+**«المخزن › التقارير» (360)** `warehouse--rep.360.ar.webp`
+- Three layers of navigation (places, parts, five report chips on two lines) and a dark «🖨️ اطبع» before the first number at
+  y 1232; the report's green «✅ مطابق للدفاتر» box and tiles then follow.
+
+**«الموردين والمطابع والورش» (360, 1366)** `parties.360.ar.webp`
+- 1366 is clean: four tiles, search, chips, the two add buttons, rows with name, kind tag, amount, late tag, two small buttons.
+- 360: the orange «+ فاتورة شراء» comes after four tiles, search and chips (y 520); each row is 215 px with «كشف حساب» and «ادفع»
+  as two full-width buttons; «مطبعة/ورشة» tag next to the building icon that already says it; red and amber amounts in the tiles.
+
+**A printer's or workshop's page (360)**
+- Eye: the orange «سجّل فاتورتهم» (approved as the only main action, #240): right. Then three outlined buttons in a row, four tiles,
+  a price table in grey cells, and the jobs list with tags in four colours («عندها» blue, «رجعت» green, «من غير سعر: حدده» amber).
+
+**«الخزنة والبنوك» (1366)** `cash.1366.ar.webp`
+- Calm and lined up: four balance tiles, one chip row, three outlined actions, then movement rows with the amount at the end in
+  green. «جرد» repeats on each tile and in the toolbar (five times).
+
+**«الحسابات» first part and «الأسعار والتكاليف» (360, 1366)** `accounts.1366.ar.webp`
+- Eye at 1366: the two rows of part tabs (4 + 8 boxes, three with «الإدارة بس» tags, one row labelled «جديد»), then the period chips:
+  the chosen tab and the chosen period are the same dark pill.
+- The money list «المبيعات والربح» itself is clean (label, small grey line, amount at the end). Keep.
+- Prices at 360: folded product rows, one line each: clean. At 1366: 13 category chips on two lines, then the editable table
+  (80 taps, expected for a price sheet), a disabled pale orange «حفظ» in the sticky bar.
+
+**«الشيكات» (1366)** `accounts--cheques.1366.ar.webp`
+- Lead line, grey note box, two chips, «Excel» and a dark «+ شيك جديد», four tiles (amber, black, red, black), an amber banner and a
+  green banner, then the table with a blue state tag, a red late tag, a green «✓ اتصرف» and a red «✗ رجع» (12 text colours, 15 fills).
+
+**«المنتجات» and the editor (360, 1366; editor 360)** `products.360.ar.webp`, `products.1366.ar.webp`
+- Eye: the amber approval note, then the orange «+ منتج جديد». Then 49 dark «تعديل» buttons down the page.
+- Each row: dark «تعديل», outlined «إيقاف مؤقت», «⋯»; green «على الموقع»; amber «من غير تكاليف» on 111 of 121 products.
+- The editor is calm: summary card, three tabs, one form at a time; the code table is long but plain.
+
+**«مشاكل العملاء» (1366)** - calm: one row, an empty panel saying «اختار مشكلة من القائمة عشان تشوفها هنا.»
+
+**«الفريق والصلاحيات» (360)** `staff.360.ar.webp`
+- Clean rows; green «شغال» on every active member and the role in blue; «تعديل» and «وقّفه» as two full-width buttons on every row
+  (the two protected accounts show none, by design).
