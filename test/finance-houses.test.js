@@ -303,3 +303,36 @@ test('#298: «الأرباح والطلبات» knows what a piece has really us
   assert.match(i18n, /'acc\.lowCostSave': \['Save anyway', 'احفظ برضه'\]/);
   assert.match(i18n, /'acc\.lowCostFix': \['Correct it', 'صحّحها'\]/);
 });
+
+test('#296 (Management, 4 Dec): Operations sends a DTF film themselves, as every other job; Finance still can\'t', async () => {
+  const mk = async (username, roles) => {
+    const add = await admin('/api/admin/staff', 'POST', { name: username, username, roles });
+    assert.strictEqual(add.status, 201, add.text);
+    await post('/api/admin/setup', { token: new URL(add.json.setupLink).searchParams.get('setup'), password: `${username}-long-password` });
+    const tk = (await (await post('/api/admin/login', { username, password: `${username}-long-password` })).json()).token;
+    return (url, method, body) => fetch(base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` }, body: JSON.stringify(body) });
+  };
+  const ops = await mk('film296ops', ['operations']);
+  const fin = await mk('film296fin', ['finance']);
+  const h = (await admin('/api/admin/houses', 'POST', { name: 'DTF House 296', whatsapp: '01099996666' })).json;
+  // (A T-shirt: DTF is for clothes.)
+  const r0 = await (await post('/api/designs', { productId: 'tshirt', color: 'black', size: 'M', sides: { front: { editor: { objects: [{ type: 'i-text', text: 'Hi' }] } } } })).json();
+  for (const name of r0.files) {
+    const data = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.endsWith('-print.png') ? await art(3600, 4800) : await art(60, 72);
+    await fetch(`${base}/api/designs/${r0.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r0.uploadToken }, body: data });
+  }
+  await fetch(`${base}/api/designs/${r0.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r0.uploadToken } });
+  const q = await (await post('/api/cart/quote', { designIds: [r0.id] })).json();
+  const order = await (await post('/api/orders', { customer: CUSTOMER, designIds: [r0.id], expectedTotal: q.total })).json();
+  const itemId = order.items[0].id;
+  const pd = await admin(`/api/admin/items/${itemId}`, 'PATCH', { process: 'dtf' });
+  assert.strictEqual(pd.status, 200, pd.text);
+  const body = { itemIds: [itemId], houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }) };
+  assert.ok((await admin('/api/admin/dtf-items')).json.items.some((i) => i.id === itemId), 'on the film list');
+  assert.strictEqual((await fin('/api/admin/dtf-film/send', 'POST', body)).status, 403, 'Finance: no');
+  const r = await ops('/api/admin/dtf-film/send', 'POST', body);
+  const sent = await r.json();
+  assert.strictEqual(r.status, 200, JSON.stringify(sent));
+  assert.match(sent.film, /^F\d+$/);
+  assert.match(sent.whatsappUrl, /^https:\/\/wa\.me\//);
+});

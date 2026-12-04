@@ -216,6 +216,8 @@ const ROUTES = {
   'PUT /api/admin/shelves': { perm: 'owner-only', limit: '1kb', label: L('Number of shelves', 'عدد الرفوف') },
   'GET /api/admin/dtf-items': { perm: 'production' },
   'POST /api/admin/dtf-film': { perm: 'production', label: L('Made a DTF film sheet', 'عمل شيت DTF') },
+  // (Operations sends a film themselves, as every other job: Management, 4 Dec 2026, #296.)
+  'POST /api/admin/dtf-film/send': { perm: 'production', label: L('Sent a DTF film to a printer', 'بعت فيلم DTF لمطبعة') },
   'GET /api/admin/houses': { perm: 'houses.view' },
   'POST /api/admin/houses': { perm: 'houses.edit', label: L('Added a printer or workshop', 'أضاف مطبعة/ورشة') },
   'PUT /api/admin/houses/:id': { perm: 'houses.edit', label: L('Changed a printer or workshop', 'عدّل مطبعة/ورشة') },
