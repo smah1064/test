@@ -89,7 +89,7 @@ His "Yes" (19:25): read as approving cards 21 and 22; their hand-over texts are 
 (`proposal/handoff/c04b.md` for #286, `c12b.md` for #294; 12 fixes applied), waiting only for his "send it".
 Card 23 (the hand-over slip for several pieces: `next/img/c4c-*.webp`, `next/notes-c04c.md`, `next/sheets/card-23-*`;
 review: pass, the card itself needs no fix; the review's two header rows were not applied because he had already
-answered the header's cards) was shown to him about 20:05 Cairo as its own message. Card 4 goes live only after it.
+answered the header's cards) was shown to him about 19:40 Cairo as its own message. Card 4 goes live only after it.
 Cards 16 and 20 were sent with his OK as #299 and #300.
 Earlier note, now done: his OK to send cards 16 (`proposal/handoff/c16.md`, checked, pass) and 20 for building; his decision
 on all five is on #281.
