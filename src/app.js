@@ -9694,13 +9694,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
   }
   /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */
-  const adminOrderRows = () => [...store.listOrders()].reverse().map((o) => ({
+  const adminOrderRows = () => {
+    const whNs = whRoutes.noSlipAll(); // wh: the items handed to a printer or workshop with no slip (picture ni-w2), once
+    return [...store.listOrders()].reverse().map((o) => ({
     ...publicOrder(o, payFor(o)),
     // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
     payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
     delivery: o.delivery || null,
     customer: adminCustomer(o.customer),
-    items: o.items.map((item, i) => adminItem(o, item, i)),
+    items: o.items.map((item, i) => ({ ...adminItem(o, item, i), ...(whNs.has(item.id) ? { noSlip: whNs.get(item.id) } : {}) })), // wh:
     extras: (o.extras || []).map((x) => ({ ...x })),
     notifications: o.notifications || null,
     // (The team's own: why it was cancelled, refunds, notes. QA #9.)
@@ -9708,6 +9710,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     refunds: o.refunds || [],
     teamNotes: o.teamNotes || [],
   }));
+  };
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
     const orders = adminOrderRows();
     // A page for the dashboard's filters (?view=…), or only some orders (?ids=…: a job's order), or all of them.
@@ -12016,6 +12019,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const step = job ? plan.steps.find((x) => x.id === job.step) : null;
       const resend = Boolean(job && job.house && job.house.state === 'away');
       if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+      // wh: the blanks going with it, on one slip (picture ni-w1a, `slip: { place, lines }`): checked before anything is
+      // made or sent (a refusal stops the send), made with the send below.
+      const whSlip = !['printed', 'shipped'].includes(item.status) && req.body && req.body.slip && typeof req.body.slip === 'object' ? req.body.slip : null; // wh:
+      if (whSlip) whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, dry: true }); // wh:
+      let whMade = null; // wh:
       // (Held while its files are made and the message goes out: no corrected file meanwhile. #240.)
       sendingItems.add(item.id);
       held = item.id;
@@ -12099,6 +12107,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         to: channel === 'email' ? house.email : `+${wa}`, files: files.map((f) => f.label), at: new Date().toISOString(), status: result.status,
       };
       store.mutate(() => {
+        // wh: the slip, made now; refused now (the shelf changed while the message went out): the send stands and says
+        // so, and the slip is made from «المخزن» → «الورش».
+        if (whSlip) { // wh:
+          try { whMade = whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, at: record.at }); } catch (e) { whMade = { error: e.key ? i18n.format(e.key, e.params || {}, lang) : String(e.message || e) }; } // wh:
+        } // wh:
         // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
         // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
         if (!['printed', 'shipped'].includes(item.status)) {
@@ -12145,7 +12158,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           }
         }
       });
-      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
+      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)), ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.asides && whMade.asides.length ? { slipAside: whMade.asides } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}) }); // wh: slip / slipsMore (the other places' slips waiting for «سلّم», stage 2) / slipAside (our free pieces at the printer set aside, stage 3) / slipError
     } catch (e) {
       next(e);
     } finally {

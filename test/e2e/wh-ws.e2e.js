@@ -1,10 +1,11 @@
 'use strict';
 
-// «المخزن» → «الورش» in the browser against a real server (public/js/admin-warehouse-ws.js; picture wh-5;
+// «المخزن» → «المطابع والورش» in the browser against a real server (public/js/admin-warehouse-ws.js; picture wh-5;
 // docs/warehouse/how-it-works.md §5, W-42 to W-47, W-62, W-66): Management opens a new slip for a paid mug from the
 // job's panel (AdminWarehouseWs.handover, as admin.js calls it), hands three over to Al Nour, prints the slip and sends
 // it on WhatsApp to the workshop's number; receives them back (1 good, 1 spoiled, 1 missing, with a photo): the gap in
-// pieces and about what it is worth, then waiting for Management in «الموافقات»; the server's refusals shown in the card
+// pieces and about what it is worth, charged to Al Nour as it is saved (no printing in house, picture 4a: off what we
+// owe it, nothing waits), and Management can make it ours in «الموافقات»; the server's refusals shown in the card
 // (more than the shelf holds, a piece already issued, a cancel when the workshop holds less than the slip); a slip made
 // by mistake cancelled; on a phone nothing goes sideways; the storekeeper (no prices) receives back, Operations without
 // the cover only reads. Both languages. Screenshots: WH_SHOTS=<dir>.
@@ -93,7 +94,7 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
   return { ctx, page };
 }
 const shot = async (page, name) => { if (SHOTS) await wholePage(page, path.join(SHOTS, `${name}.png`)); };
-/** The job's «ابعت للورشة» panel's button (admin.js): the printing house's id, as the panel has it. */
+/** The job's «إرسال للمطبعة/الورشة» panel's button (admin.js): the printing house's id, as the panel has it. */
 const handover = (page, itemId) => page.evaluate(([i, h]) => window.AdminWarehouseWs.handover({ itemId: i, partyId: h }), [itemId, houseId]);
 // (Names in another language's sentence are kept apart with Unicode isolates: read without them.)
 const text = (page, sel) => page.textContent(sel).then((s) => s.replace(/[\u2068\u2069]/g, '').replace(/\s+/g, ' '));
@@ -105,10 +106,10 @@ async function noSideways(page, where) {
   assert.deepStrictEqual(small, [], `${where}: too small to tap`);
 }
 
-test('Management: a new slip from the job\'s panel, «سلّم», print and WhatsApp; back: good, spoiled, missing, a photo; the gap waits in «الموافقات»', async () => {
+test('Management: a new slip from the job\'s panel, «سلّم», print and WhatsApp; back: good, spoiled, missing, a photo; the gap charged to the printer as it is saved, Management\'s way to «الموافقات»', async () => {
   const { ctx, page } = await open();
-  assert.match(await text(page, '#wh-root .ws-list'), /مفيش حاجة بتاعتنا عند ورشة دلوقتي/);
-  assert.match(await text(page, '#wh-root .lead'), /ابعت للورشة/);
+  assert.match(await text(page, '#wh-root .ws-list'), /مفيش حاجة بتاعتنا عند مطبعة أو ورشة دلوقتي/);
+  assert.match(await text(page, '#wh-root .lead'), /إرسال للمطبعة\/الورشة/);
   // The job's panel opens the slip: the line the mug still takes, the workshop it was sent to.
   await handover(page, items[0]);
   await page.waitForSelector('#wh-root .ws-new [data-ws-give]');
@@ -123,7 +124,9 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   await page.waitForSelector('#wh-root [data-ws-slip="WS-0001"]');
   await toast(page, /اتسلّم WS-0001 لـ\u2068?مطبعة النور/);
   const slip = await text(page, '#wh-root .ws-slip .paper');
-  for (const re of [/إيصال تسليم خامات/, /WS-0001/, /مطبعة النور/, /الشغل:/, /مج سيراميك أبيض/, /المجموع\s*٣/, /ميعاد الرجوع:/, /توقيع المستلم من المطبعة\/الورشة/, /سلّم: الإدارة/]) assert.match(slip, re);
+  // (What the printer signs for: a spoiled or missing piece is charged to it, unless Management decides otherwise.)
+  const settled = /أي قطعة بايظة أو ناقصة بتتحسب على المطبعة\/الورشة، إلا لو الإدارة قررت غير كده\./;
+  for (const re of [/إيصال تسليم خامات/, /WS-0001/, /مطبعة النور/, /الشغل:/, /مج سيراميك أبيض/, /المجموع\s*٣/, /ميعاد الرجوع:/, settled, /توقيع المستلم من المطبعة\/الورشة/, /سلّم: الإدارة/]) assert.match(slip, re);
   assert.match(await text(page, '#wh-root .ws-slip h2'), /ميعادها النهارده/);
   // Printed: a page of its own with the slip.
   await page.click('#wh-root [data-ws-print]');
@@ -135,16 +138,17 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   const wa = await page.evaluate(() => window.__opened[0]);
   assert.ok(wa.startsWith('https://wa.me/201012345678?text='), wa);
   const said = decodeURIComponent(wa.split('text=')[1]);
-  for (const re of [/WS-0001/, /لـ: مطبعة النور/, /: ٣/, /المجموع: ٣/, /ميعاد الرجوع/]) assert.match(said, re);
-  // Back from the workshop: the picture's form.
-  assert.match(await text(page, '#wh-root .ws-back h2'), /استلام من ورشة/);
+  for (const re of [/WS-0001/, /لـ: مطبعة النور/, /: ٣/, /المجموع: ٣/, /ميعاد الرجوع/, settled]) assert.match(said, re);
+  // Back from the printer: the picture's form (4a).
+  assert.match(await text(page, '#wh-root .ws-back h2'), /استلام من مطبعة أو ورشة/);
   await page.fill('#wh-root [data-ws-q="0:good"]', '1');
   await page.fill('#wh-root [data-ws-q="0:spoiled"]', '١');
   await page.fill('#wh-root [data-ws-q="0:missing"]', '1');
   assert.deepStrictEqual(await page.$$eval('#wh-root [data-ws-boxes] > div', (els) => els.map((e) => e.innerText.replace(/\s+/g, ' ').trim())), ['٣ اتسلموا', '١ سليم', '١ بايظ', '١ ناقص']);
-  const rule = await text(page, '#wh-root [data-ws-rule]');
-  assert.match(rule, /فيه فرق قطعتين \(١ بايظ و١ ناقص\): بيروح للإدارة تقرر\./);
-  assert.match(rule.replace(/\u200f/g, ''), /قيمته حوالي ٧٢ ج\.م\./, `Management sees what the gap is worth (2 × EGP 36): ${rule}`);
+  // (No printing in house, picture 4a: charged to Al Nour as soon as it is saved; Management can make it ours.)
+  const rule = (await text(page, '#wh-root [data-ws-rule]')).replace(/[\u200e\u200f]/g, '');
+  assert.match(rule, /فرق قطعتين \(١ بايظ و١ ناقص\): على مطبعة النور، .*بيتخصم من اللي علينا ليها أول ما تسجّل\. الإدارة تقدر تخليه علينا من «الموافقات»\./);
+  assert.match(rule, /على مطبعة النور، حوالي ٧٢ ج\.م\.، بيتخصم/, `Management sees what the gap is worth (2 × EGP 36): ${rule}`);
   assert.match(rule, /القطعة السليمة بتكمل على الطلب/);
   assert.ok(await page.locator('#wh-root tr.flag').count() === 1);
   assert.ok(await page.locator('#wh-root [data-ws-q="0:missing"].bad').count() === 1);
@@ -152,25 +156,35 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   await page.waitForSelector('#wh-root .ws-ph img');
   await shot(page, 'ws-ar-1366');
   await page.click('#wh-root [data-ws-save]');
-  await toast(page, /اتسجّل WR-0001: الفرق مستني قرار الإدارة/);
-  await page.waitForSelector('#wh-root [data-ws-gap="WR-0001"]');
-  const gap = await text(page, '#wh-root [data-ws-gap="WR-0001"]');
-  for (const re of [/في «الموافقات»: فرق مطبعة\/ورشة/, /الإدارة بس/, /اتسلم ٣، رجع ١ سليم، و١ بايظ، و١ ناقص/, /الفرق: قطعتين بـ\u200f?٧٢ ج\.م\./, /لحد ما الإدارة تقرر/]) assert.match(gap, re);
+  await toast(page, /اتسجّل WR-0001: الفرق على \u2068?مطبعة النور\u2069?\./);
+  await page.waitForSelector('#wh-root [data-ws-gap="WR-0001"][data-ws-charged]');
+  const gap = (await text(page, '#wh-root [data-ws-gap="WR-0001"]')).replace(/[\u200e\u200f]/g, '');
+  for (const re of [/في «الموافقات»: فرق مطبعة\/ورشة/, /الإدارة بس/, /مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره/, /اتسجل: المطبعة\/الورشة تدفع/,
+    /اتسلم ٣، رجع ١ سليم، و١ بايظ، و١ ناقص/, /على مطبعة النور: ٧٢ ج\.م\.، اتخصم من اللي علينا ليها\. الإدارة تقدر تخليه علينا من «الموافقات»\./]) assert.match(gap, re);
+  // (The 2 pieces are no longer counted at Al Nour: they left its place as the gap was charged.)
+  assert.doesNotMatch(gap, /لحد ما الإدارة تقرر|محسوبة عند المطبعة\/الورشة/);
   assert.strictEqual(await page.locator('#wh-root [data-ws-gap="WR-0001"] [data-wh-approvals]').count(), 1, 'Management\'s way to «الموافقات»');
-  assert.match(await text(page, '#wh-root .ws-back'), /استلام من ورشة WR-0001/);
+  assert.match(await text(page, '#wh-root .ws-back'), /استلام من مطبعة أو ورشة WR-0001/);
   assert.match(await text(page, '#wh-root .ws-slip h2'), /رجع كله/);
-  assert.match(await text(page, '#wh-root .ws-returns'), /WR-0001.*مستني الإدارة/);
+  assert.match(await text(page, '#wh-root .ws-returns'), /WR-0001 ?عليهم/);
   const ws = await asOwner('/api/admin/warehouse/workshops');
   const wr = ws.notes.find((n) => n.no === 'WR-0001');
-  assert.deepStrictEqual([wr.status, wr.gap.pieces, (wr.photos || []).length], ['waiting', 2, 1], 'the photo went on the return');
-  // The list: the gap at Al Nour, and the latest slips.
+  assert.deepStrictEqual([wr.status, wr.gap.pieces, (wr.photos || []).length], ['done', 2, 1], 'the photo went on the return');
+  assert.deepStrictEqual([wr.decision.byDefault, wr.decision.chargedCost, wr.decision.wastedCost], [true, 72, 0], 'Al Nour pays 2 × EGP 36');
+  assert.deepStrictEqual(ws.gaps, [], 'nothing waits');
+  assert.strictEqual((await asOwner('/api/admin/warehouse')).todo.gapsWaiting, 0);
+  // The list: nothing of ours at Al Nour any more (the good mug used on the order, the 2 lost charged to it); the
+  // latest slips.
   await page.click('#wh-root [data-ws-list]');
-  await page.waitForSelector('#wh-root .ws-list .ws-group');
-  assert.match(await text(page, '#wh-root .ws-list'), /مطبعة النور.*WR-0001: فرق قطعتين مستني الإدارة/);
+  await page.waitForSelector('#wh-root .ws-list');
+  assert.match(await text(page, '#wh-root .ws-list'), /مفيش حاجة بتاعتنا عند مطبعة أو ورشة دلوقتي/);
+  assert.doesNotMatch(await text(page, '#wh-root .ws-list'), /مستني الإدارة/);
   assert.match(await text(page, '#wh-root table.wt'), /WR-0001.*WS-0001/);
-  // «الموافقات» is one tap away for Management.
-  await page.click('#wh-root .ws-group [data-wh-approvals]');
+  // «الموافقات» is one tap away for Management, from the gap's card on the hand-over; the gap's card is there.
+  await page.click('#wh-root tr.ws-click:has-text("WR-0001")');
+  await page.click('#wh-root [data-ws-gap="WR-0001"] [data-wh-approvals]');
   await page.waitForSelector('#tab-approvals:not([hidden])');
+  await page.waitForSelector(`#apv-wh [data-whd-charged="${wr.id}"]`);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
@@ -224,7 +238,7 @@ test('English: a slip made by mistake is cancelled (its pieces back on our shelf
   await page.fill('#wh-root [data-ws-due]', '2026-12-30');
   await page.click('#wh-root [data-ws-give]');
   await page.waitForSelector('#wh-root [data-ws-slip="WS-0003"]');
-  assert.match(await text(page, '#wh-root .ws-slip .paper'), /Blanks hand-over slip\s*WS-0003.*To: مطبعة النور.*Job:.*Total\s*2.*Due back: Wednesday 30 December\./);
+  assert.match(await text(page, '#wh-root .ws-slip .paper'), /Blanks hand-over slip\s*WS-0003.*To: مطبعة النور.*Job:.*Total\s*2.*Due back: Wednesday 30 December\. Any spoiled or missing piece is charged to the printer or workshop, unless Management decides otherwise\./);
   await page.click('#wh-root [data-ws-list]');
   await page.waitForSelector('#wh-root [data-ws-ho="WS-0003"]');
   assert.match(await text(page, '#wh-root [data-ws-ho="WS-0003"]'), /Due back 30 December/);
@@ -232,7 +246,8 @@ test('English: a slip made by mistake is cancelled (its pieces back on our shelf
   await page.waitForSelector('#wh-root .ws-back [data-ws-save]');
   await page.fill('#wh-root [data-ws-q="0:good"]', '1');
   await page.fill('#wh-root [data-ws-q="0:spoiled"]', '1');
-  assert.match(await text(page, '#wh-root [data-ws-rule]'), /A gap of 1 piece \(1 spoiled, 0 missing\) goes to Management to decide\. Worth about EGP\s?36\./);
+  assert.match(await text(page, '#wh-root .ws-back h2'), /Back from a printer or workshop/);
+  assert.match(await text(page, '#wh-root [data-ws-rule]'), /A gap of 1 piece \(1 spoiled, 0 missing\): charged to مطبعة النور, about EGP\s?36, off what we owe it as soon as you save\. Management can make it ours in “Approvals”\./);
   await shot(page, 'ws-en-1366');
   // Left without saving: the typed numbers are dropped with the list.
   await page.click('#wh-root [data-ws-list]');
@@ -268,8 +283,8 @@ test('the storekeeper (no prices) receives back; Operations without the cover on
   await page.fill('#wh-root [data-ws-q="0:good"]', '1');
   await page.fill('#wh-root [data-ws-q="0:spoiled"]', '1');
   const rule = await text(page, '#wh-root [data-ws-rule]');
-  assert.match(rule, /فيه فرق قطعة واحدة/);
-  assert.doesNotMatch(rule, /ج\.م\./, 'no money without «يشوف الأسعار»');
+  assert.match(rule, /فرق قطعة واحدة \(١ بايظ و٠ ناقص\): على مطبعة النور، بيتخصم من اللي علينا ليها أول ما تسجّل\./);
+  assert.doesNotMatch(rule, /ج\.م\.|حوالي/, 'no money without «يشوف الأسعار»');
   // More than is still out: said before sending.
   await page.fill('#wh-root [data-ws-q="0:unused"]', '5');
   await page.click('#wh-root [data-ws-save]');
@@ -280,11 +295,13 @@ test('the storekeeper (no prices) receives back; Operations without the cover on
   await toast(page, /اتسجّل WR-0002\./);
   await page.waitForFunction(() => /لسه بره/.test(document.querySelector('#wh-root [data-ws-boxes]').textContent));
   assert.strictEqual(await page.locator('#wh-root [data-ws-cancel]').count(), 0, 'something came back: no cancel');
-  // The gap card: no money, no way to decide.
+  // The charged gap's card (WR-0001, opened from the latest slips): who pays, no money, no way to change it.
   await page.click('#wh-root [data-ws-list]');
-  await page.click('#wh-root .ws-group .wrow:has-text("WR-0001")');
-  await page.waitForSelector('#wh-root [data-ws-gap="WR-0001"]');
-  assert.doesNotMatch(await text(page, '#wh-root [data-ws-gap="WR-0001"]'), /ج\.م\./);
+  await page.click('#wh-root tr.ws-click:has-text("WR-0001")');
+  await page.waitForSelector('#wh-root [data-ws-gap="WR-0001"][data-ws-charged]');
+  const gap = await text(page, '#wh-root [data-ws-gap="WR-0001"]');
+  assert.match(gap, /على مطبعة النور، اتخصم من اللي علينا ليها\./);
+  assert.doesNotMatch(gap, /ج\.م\./);
   assert.strictEqual(await page.locator('#wh-root [data-wh-approvals]').count(), 0);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();

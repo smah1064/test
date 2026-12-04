@@ -18,7 +18,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.r.doneKeep': ['{no}: kept as a ready-made piece', '{no}: اتحفظت منتج جاهز'],
   'wh.dec.r.doneWaste': ['{no}: waste', '{no}: هالك'],
   // ---------- «جرد» (picture wh-6) ----------
-  'wh.lead.count': ['Blind counts: whoever counts never sees the expected number. A full count at each month end before the month is locked, and 5 items a week picked by the system (more often those that move a lot or had a difference before).', 'جرد أعمى: اللي بيعِد مش بيشوف الرقم المتوقع. جرد كامل آخر كل شهر قبل قفل الشهر، و٥ أصناف كل أسبوع النظام بيختارهم (أكتر للي بيتحرك كتير أو كان فيه فرق قبل كده).'],
+  'wh.lead.count': ['Blind counts: whoever counts never sees the expected number. A full count at each month end before the month is locked, and 5 items a week picked by the system (more often those that move a lot or had a difference before). Waste here is only what was damaged with us, in storage or on the way.', 'جرد أعمى: اللي بيعِد مش بيشوف الرقم المتوقع. جرد كامل آخر كل شهر قبل قفل الشهر، و٥ أصناف كل أسبوع النظام بيختارهم (أكتر للي بيتحرك كتير أو كان فيه فرق قبل كده). والهالك هنا هو اللي باظ عندنا بس، في التخزين أو النقل.'],
   'wh.cnt.n.one': ['1 item', 'صنف واحد'],
   'wh.cnt.n.two': ['2 items', 'صنفين'],
   'wh.cnt.n.few': ['{n} items', '{n} أصناف'],
@@ -123,13 +123,15 @@ Object.assign(window.POD_STRINGS, {
   'wh.cnt.op.done': ['First count {no} saved: the warehouse runs this item from now on.', 'الجرد الأول {no} اتسجل: المخزن ماشي على الصنف ده من دلوقتي.'],
   'wh.cnt.op.sent': ['Sent to Management', 'اتبعت للإدارة'],
   // Waste «هالك».
-  'wh.cnt.w.sub': ['Torn, stained or misprinted: the lines, the reason and a photo', 'مقطوع أو متبقّع أو طباعته غلط: السطور والسبب وصورة'],
+  // No printing in house (picture ni-w4b, W-93): our waste is damage with us only, in storage or on the way. A piece
+  // spoiled at a printer or workshop is on its return from them, charged to them (picture ni-w4a).
+  'wh.cnt.w.sub': ['Damage with us only: in storage or on the way. The lines, the reason and a photo', 'تلف عندنا بس: في التخزين أو النقل. السطور والسبب وصورة'],
   'wh.cnt.w.add': ['Report waste', 'سجّل هالك'],
   'wh.cnt.w.line': ['+ A line', '+ سطر'],
   'wh.cnt.w.pick': ['Which line is waste?', 'إيه الصنف الهالك؟'],
   'wh.cnt.w.howMany': ['How many', 'كام'],
   'wh.cnt.w.reason': ['Why is it waste?', 'سبب الهالك'],
-  'wh.cnt.w.reasonPh': ['Torn, stained, a misprint…', 'مقطوع، متبقّع، طباعة غلط…'],
+  'wh.cnt.w.reasonPh': ['Torn, stained, got wet, broken on the way…', 'مقطوع، متبقّع، اتبلّ، اتكسر في النقل…'],
   'wh.cnt.w.photos': ['Photos', 'الصور'],
   'wh.cnt.w.photo': ['photo', 'صورة'],
   'wh.cnt.w.waits': ['Your waste goes to Management to approve first: the pieces stay on the shelf until then.', 'الهالك بتاعك بيروح للإدارة توافق عليه الأول: القطع بتفضل على الرف لحد ما توافق.'],
@@ -152,7 +154,7 @@ Object.assign(window.POD_STRINGS, {
 
   // ---------- The warehouse's cards in «الموافقات» (js/admin-warehouse-decide.js) ----------
   'wh.dec.title': ['Warehouse: waiting for your decision', 'المخزن: مستني قرارك'],
-  'wh.dec.sub': ['Count differences, waste, printers\' or workshops\' gaps and transfer gaps: until you decide, the old numbers stand.', 'فروق الجرد والهالك وفروق المطابع والورش والتحويلات: لحد ما تقرر، الأرقام القديمة هي اللي ماشية.'],
+  'wh.dec.sub': ['Count differences, waste, printer & workshop gaps and transfer gaps: until you decide, the old numbers stand.', 'فروق الجرد والهالك وفروق المطابع والورش والتحويلات: لحد ما تقرر، الأرقام القديمة هي اللي ماشية.'],
   'wh.dec.waiting': ['Waiting', 'مستني'],
   'wh.dec.mgOnly': ['Management only', 'الإدارة بس'],
   'wh.dec.photo': ['Photo {n}: tap to see it bigger', 'صورة {n}: اضغط تشوفها أكبر'],
@@ -187,8 +189,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.done.reject': ['{no}: rejected, the old number stands.', '{no}: اترفض، والرقم القديم هو اللي ماشي.'],
   'wh.dec.done.stale': ['{no}: counted again elsewhere meanwhile, so it goes back to be counted.', '{no}: اتعدّ تاني في حتة تانية في الوقت ده، فرجع يتعدّ.'],
   // A workshop gap (picture wh-5).
-  'wh.dec.gap.title': ['A printer\'s or workshop\'s gap', 'فرق مطبعة/ورشة'],
-  'wh.dec.gap.inAp': ['In “Approvals”: a printer\'s or workshop\'s gap', 'في «الموافقات»: فرق مطبعة/ورشة'],
+  'wh.dec.gap.title': ['A printer’s or workshop’s gap', 'فرق مطبعة/ورشة'],
+  'wh.dec.gap.inAp': ['In “Approvals”: a printer’s or workshop’s gap', 'في «الموافقات»: فرق مطبعة/ورشة'],
   'wh.dec.gap.sub': ["Each gap is always Management's decision", 'قرار كل فرق للإدارة دايمًا'],
   'wh.dec.gap.said': ['Sent {sent} pieces; {good} good back, {spoiled} spoiled{why}, {missing} missing.', 'اتسلم {sent} قطعة، رجع {good} سليم، {spoiled} بايظ{why}، {missing} ناقص.'],
   'wh.dec.gap.saidBack': ['Back: {good} good, {spoiled} spoiled{why}, {missing} missing.', 'رجع {good} سليم، {spoiled} بايظ{why}، {missing} ناقص.'],
@@ -210,6 +212,19 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.gap.doneHouse': ['{no}: {party} pays {money}.', '{no}: {party} تتحمّل {money}'],
   'wh.dec.gap.doneWaste': ['{no}: {money} is our waste.', '{no}: {money} هالك علينا.'],
   'wh.dec.gap.doneSplit': ['{no}: {party} pays {house}, and {waste} is our waste.', '{no}: {party} تتحمّل {house}، و{waste} هالك علينا.'],
+  // A gap booked to its printer or workshop by default (no printing in house, picture ni-w4a, W-93): not waiting.
+  'wh.dec.chTitle': ['Warehouse: nothing waits for you', 'المخزن: مفيش حاجة مستنياك'],
+  'wh.dec.chSub': ['Gaps at printers & workshops are charged to them already; you can change any of them here.', 'فروق المطابع والورش اتسجلت عليهم خلاص، وتقدر تغيّر أي واحد منهم من هنا.'],
+  'wh.dec.ch.title': ['A printer’s or workshop’s gap', 'فرق مطبعة/ورشة'],
+  'wh.dec.ch.inAp': ['In “Approvals”: a printer’s or workshop’s gap', 'في «الموافقات»: فرق مطبعة/ورشة'],
+  'wh.dec.ch.sub': ['Not waiting for a decision: charged to the printer or workshop, and Management can change it', 'مش مستني قرار: اتسجل على المطبعة/الورشة، والإدارة تقدر تغيّره'],
+  'wh.dec.ch.tag': ['Booked: the printer or workshop pays', 'اتسجل: المطبعة/الورشة تدفع'],
+  'wh.dec.ch.house': ['The printer or workshop pays', 'المطبعة/الورشة تدفع'],
+  'wh.dec.ch.byDefault': ['By default', 'من الأول'],
+  'wh.dec.ch.houseSub': ['{money} came off what we owe {party}, on its statement in “{screen}”.', '{money} اتخصمت من اللي علينا لـ {party}، في كشف حسابها في «{screen}».'],
+  'wh.dec.ch.ours': ['Ours', 'علينا'],
+  'wh.dec.ch.oursSub': ['When it was not their mistake (e.g. the file we sent was wrong): {money} goes to waste (5400) and back to its account.', 'لو الغلط مش منهم (مثلًا الملف اللي بعتناه كان غلط): {money} بتتسجل هالك (٥٤٠٠)، وبترجع لحسابها.'],
+  'wh.dec.ch.makeOurs': ['Make it ours', 'خليها علينا'],
   // Waste waiting.
   'wh.dec.w.title': ['Waste', 'هالك'],
   'wh.dec.w.inAp': ['In “Approvals”: waste', 'في «الموافقات»: هالك'],

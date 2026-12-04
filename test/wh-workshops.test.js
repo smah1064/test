@@ -61,7 +61,7 @@ async function mugOrder() {
 }
 const shelf = () => stock.stockOf(db(), mat, { variantId: vid, placeId: 'main' }).qty;
 const atHouse = () => stock.stockOf(db(), mat, { variantId: vid, placeId: `h-${houseId}` }).qty;
-const books = () => { ledger._clearCache(); const d = db(); const t = ledger.totals(ledger.build(d)); const v = (c) => Math.round((((t.get(c) || {}).after) || 0) * 100) / 100; return { b1300: v('1300'), b2150: v('2150'), value: Math.round(d.materials.reduce((s, m) => s + stock.stockOf(d, m.id).value, 0) * 100) / 100 }; };
+const books = () => { ledger._clearCache(); const d = db(); const t = ledger.totals(ledger.build(d)); const v = (c) => Math.round((((t.get(c) || {}).after) || 0) * 100) / 100; return { b1300: v('1300'), b2150: v('2150'), b5400: v('5400'), value: Math.round(d.materials.reduce((s, m) => s + stock.stockOf(d, m.id).value, 0) * 100) / 100 }; };
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-wh-ws-'));
@@ -89,7 +89,7 @@ test.after(() => {
   fs.rmSync(dataDir, { recursive: true, force: true });
 });
 
-test('a hand-over from the job\'s panel (the Operations cover), the return with a gap and its photo, Management\'s decision: the workshop pays', async () => {
+test('a hand-over from the job\'s panel (the Operations cover), the return with a gap and its photo, charged to the workshop at once; Management makes it ours and back (picture ni-w4a)', async () => {
   const order = await mugOrder();
   const itemId = order.items[0].id;
   // The slip's suggested lines: what the item still takes from our shelf.
@@ -128,13 +128,18 @@ test('a hand-over from the job\'s panel (the Operations cover), the return with 
   assert.strictEqual(homeP.phone, '201012345678', 'as saved: the international form');
   // Back: 1 good (the order's mug), 1 spoiled, 1 unused.
   assert.strictEqual((await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, good: 4 }] }, keeper)).json.code, 'whBackTooMany');
+  const before = books();
   r = await call(`/api/admin/warehouse/handovers/${ho.id}/back`, 'POST', { lines: [{ materialId: mat, variantId: vid, good: 1, spoiled: 1, unused: 1 }] }, keeper);
   assert.strictEqual(r.status, 201, r.text);
   const wr = r.json.note;
-  assert.deepStrictEqual([wr.no, wr.status, wr.handoverNo, wr.gap.pieces, r.json.handover.status], ['WR-0001', 'waiting', 'WS-0001', 1, 'back']);
-  assert.ok(!keysOf(r.json).has('cost'), 'the storekeeper sees no money');
-  assert.deepStrictEqual([shelf(), atHouse()], [8, 1], 'the unused one on our shelf; the spoiled one waits at the workshop');
-  // A photo of the spoiled mug, on the return (not on the slip).
+  // (No printing in house, picture ni-w4a: the gap is the workshop's as the return is saved, with no decision to wait for.)
+  assert.deepStrictEqual([wr.no, wr.status, wr.handoverNo, wr.gap.pieces, r.json.handover.status, wr.decision.byDefault], ['WR-0001', 'done', 'WS-0001', 1, 'back', true]);
+  assert.ok(!keysOf(r.json).has('cost') && !keysOf(r.json).has('chargedCost'), 'the storekeeper sees no money');
+  assert.deepStrictEqual([shelf(), atHouse()], [8, 0], 'the unused one on our shelf; the spoiled one charged to the workshop');
+  let after = books();
+  assert.strictEqual(Math.round((after.b2150 - before.b2150) * 100) / 100, 36, 'Dr 2150: off what we owe the workshop, at once');
+  assert.strictEqual(after.b1300, after.value);
+  // A photo of the spoiled mug, on the return (not on the slip): the default charge is not Management's decision.
   const png = await art(400, 300);
   assert.strictEqual((await call(`/api/admin/warehouse/notes/${ho.id}/photos`, 'POST', png, keeper)).json.code, 'whPhotoNote');
   r = await call(`/api/admin/warehouse/notes/${wr.id}/photos`, 'POST', png, keeper);
@@ -147,35 +152,56 @@ test('a hand-over from the job\'s panel (the Operations cover), the return with 
   assert.strictEqual((await madeOutside(call, itemId, { houseId })).status, 200); // (made at the workshop, back and checked: #240)
   assert.strictEqual(shelf(), 8);
   assert.deepStrictEqual(db().stockMoves.filter((x) => x.itemId === itemId && x.kind === 'use' && !x.undone).map((x) => [x.qty, x.workshop]), [[1, `h-${houseId}`]]);
-  // The gap: in Management's «الموافقات», his alone (W-10).
-  let home = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json;
-  assert.strictEqual(home.todo.gapsWaiting, 1);
-  assert.strictEqual((await call('/api/admin/warehouse/gaps', 'GET', undefined, keeper)).status, 403);
-  assert.strictEqual((await call(`/api/admin/warehouse/gaps/${wr.id}`, 'POST', { pays: 'house' }, keeper)).status, 403);
-  assert.strictEqual((await call(`/api/admin/warehouse/gaps/${wr.id}`, 'POST', { pays: 'house' }, ops)).status, 403);
-  const gaps = (await call('/api/admin/warehouse/gaps')).json;
-  assert.deepStrictEqual(gaps.waiting.map((g) => [g.no, g.gap.cost, g.handover.no, g.photos.length]), [['WR-0001', 36, 'WS-0001', 1]]);
-  const before = books();
-  assert.strictEqual((await call(`/api/admin/warehouse/gaps/${wr.id}`, 'POST', { lines: [{ materialId: mat, variantId: vid, house: 2 }] })).json.code, 'whGapLines');
-  r = await call(`/api/admin/warehouse/gaps/${wr.id}`, 'POST', { pays: 'house' });
-  assert.strictEqual(r.status, 200, r.text);
-  assert.deepStrictEqual([r.json.note.status, r.json.note.decision.chargedCost, r.json.note.decision.wastedCost], ['done', 36, 0]);
-  assert.strictEqual((await call(`/api/admin/warehouse/gaps/${wr.id}`, 'POST', { pays: 'waste' })).status, 409);
-  assert.strictEqual(atHouse(), 0);
-  const after = books();
-  assert.strictEqual(Math.round((after.b2150 - before.b2150) * 100) / 100, 36, 'Dr 2150: off what we owe the workshop');
-  assert.strictEqual(after.b1300, after.value);
-  // On the workshop's statement in «الموردين والمطابع والورش».
-  const party = (await call(`/api/admin/parties/h-${houseId}`)).json;
+  // On the workshop's statement in «الموردين والمطابع والورش», at once.
+  let party = (await call(`/api/admin/parties/h-${houseId}`)).json;
   assert.deepStrictEqual(party.statement.lines.filter((l) => l.kind === 'gap').map((l) => l.credit), [36]);
   assert.strictEqual(party.summary.balance, -36, 'it owes us for the spoiled mug');
-  home = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json;
+  // The gap: nothing waits; in Management's «الموافقات», his alone to change (W-10).
+  const home = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json;
   assert.strictEqual(home.todo.gapsWaiting, 0);
+  assert.strictEqual((await call('/api/admin/warehouse/gaps', 'GET', undefined, keeper)).status, 403);
+  for (const tk of [keeper, ops]) {
+    assert.strictEqual((await call(`/api/admin/warehouse/gaps/${wr.id}/change`, 'POST', { pays: 'waste' }, tk)).status, 403);
+    assert.strictEqual((await call('/api/admin/warehouse/approvals', 'GET', undefined, tk)).status, 403);
+  }
+  let gaps = (await call('/api/admin/warehouse/gaps')).json;
+  assert.deepStrictEqual(gaps.waiting, []);
+  assert.deepStrictEqual(gaps.charged.map((g) => [g.no, g.gap.cost, g.handover.no, g.photos.length, g.decision.chargedCost]), [['WR-0001', 36, 'WS-0001', 1, 36]]);
+  let ap = (await call('/api/admin/warehouse/approvals')).json;
+  assert.deepStrictEqual([ap.gaps, ap.charged.map((g) => [g.no, g.partyName.en, g.lines.length])], [[], [['WR-0001', 'Al Nour', 1]]]);
+  // The decision route is for a gap waiting (one saved before); a change takes the same body, and not what is booked.
+  assert.deepStrictEqual([(r = await call(`/api/admin/warehouse/gaps/${wr.id}`, 'POST', { pays: 'waste' })).status, r.json.code], [409, 'whGapDecided']);
+  assert.deepStrictEqual([(r = await call(`/api/admin/warehouse/gaps/${wr.id}/change`, 'POST', { pays: 'house' })).status, r.json.code], [409, 'whGapSame']);
+  assert.strictEqual((await call(`/api/admin/warehouse/gaps/${wr.id}/change`, 'POST', { lines: [{ materialId: mat, variantId: vid, house: 2 }] })).json.code, 'whGapLines');
+  assert.strictEqual((await call('/api/admin/warehouse/gaps/nope/change', 'POST', { pays: 'waste' })).status, 404);
+  // «خليها علينا»: our waste (5400), back to what we owe the workshop.
+  r = await call(`/api/admin/warehouse/gaps/${wr.id}/change`, 'POST', { pays: 'waste' });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.deepStrictEqual([r.json.note.decision.chargedCost, r.json.note.decision.wastedCost, r.json.note.decision.changes.length], [0, 36, 1]);
+  after = books();
+  assert.deepStrictEqual([Math.round((after.b2150 - before.b2150) * 100) / 100, Math.round((after.b5400 - before.b5400) * 100) / 100, after.b1300 === after.value], [0, 36, true]);
+  party = (await call(`/api/admin/parties/h-${houseId}`)).json;
+  assert.deepStrictEqual([party.statement.lines.filter((l) => l.kind === 'gap'), party.summary.balance], [[], 0]);
+  // His decision now: off the list, and its photos closed (#227).
+  assert.deepStrictEqual((await call('/api/admin/warehouse/approvals')).json.charged, []);
+  assert.strictEqual((await call(`/api/admin/warehouse/notes/${wr.id}/photos`, 'POST', png, keeper)).json.code, 'whPhotoDecided');
+  // And back to the workshop.
+  r = await call(`/api/admin/warehouse/gaps/${wr.id}/change`, 'POST', { pays: 'house' });
+  assert.deepStrictEqual([r.status, r.json.note.decision.chargedCost, r.json.note.decision.wastedCost], [200, 36, 0]);
+  after = books();
+  assert.deepStrictEqual([Math.round((after.b2150 - before.b2150) * 100) / 100, Math.round((after.b5400 - before.b5400) * 100) / 100, after.b1300 === after.value], [36, 0, true]);
+  assert.strictEqual((await call(`/api/admin/parties/h-${houseId}`)).json.summary.balance, -36);
+  gaps = (await call('/api/admin/warehouse/gaps')).json;
+  assert.deepStrictEqual(gaps.decided.map((g) => [g.no, g.decision.byDefault, g.decision.changes.length]), [['WR-0001', true, 2]]);
+  ap = (await call('/api/admin/warehouse/approvals')).json;
+  assert.deepStrictEqual(ap.charged, []);
   // The activity line says it in words.
   const act = (await call('/api/admin/activity')).json;
   const said = JSON.stringify(act);
   assert.match(said, /WS-0001/);
   assert.match(said, /WR-0001/);
+  assert.match(said, /the gap is charged to Al Nour: EGP 36/);
+  assert.match(said, /Printer’s or workshop’s gap WR-0001 \(Al Nour, order [^)]*\) changed: our waste EGP 36/);
 });
 
 test('a hand-over made by mistake is cancelled (its pieces back on the shelf); due back today is on the home screen', async () => {

@@ -145,11 +145,11 @@ test('Management: adds a place, renames «المخزن», moves the production p
 
   // ⭐ The new place makes the orders (asked first: reservations already made stay), then back.
   await page.click(`${card2} [data-pc-prod="${ids.nasr}"]`);
-  await confirm(page, /تخلّي «.*مخزن مدينة نصر.*» مكان الإنتاج؟.*اللي اتحجز قبل كده بيفضل محجوز في مكانه ويتصرف منه، والحجز الجديد بيروح/);
+  await confirm(page, /تخلّي «.*مخزن مدينة نصر.*» مكان التسليم؟.*اللي اتحجز قبل كده بيفضل محجوز في مكانه ويتسلّم منه للمطبعة\/الورشة، والحجز الجديد بيروح/);
   await page.waitForSelector(`${card2} [data-pc-is-prod]`);
   assert.strictEqual((await placesNow()).production, ids.nasr);
   assert.match(await txt(page, `${main} [data-pc-why]`), /مينفعش يتأرشف: فيه بضاعة\./, 'main: only its stock now');
-  assert.match(await txt(page, `${card2} [data-pc-why]`), /هو مكان الإنتاج \(خلّي مكان تاني مكان الإنتاج الأول\)/);
+  assert.match(await txt(page, `${card2} [data-pc-why]`), /هو مكان التسليم \(خلّي مكان تاني مكان التسليم الأول\)/);
   assert.strictEqual(await page.locator(`#wh-root .pl-chip[data-wh-place="${ids.nasr}"] .pl-star`).count(), 1, 'the switcher\'s ⭐ moved');
   // (Nobody ticked to a place works in the production place, src/wh-places.js scopeOf: Mahmoud follows it.)
   assert.match(await txt(page, card2), /أمين المخزن: محمود حسن/);
@@ -161,7 +161,7 @@ test('Management: adds a place, renames «المخزن», moves the production p
   await page.click('dialog.ask-form [data-ask-close]');
   assert.strictEqual((await placesNow()).production, ids.nasr);
   await page.click(`${main} [data-pc-prod="main"]`);
-  await confirm(page, /تخلّي «.*المخزن الرئيسي.*» مكان الإنتاج؟/);
+  await confirm(page, /تخلّي «.*المخزن الرئيسي.*» مكان التسليم؟/);
   await page.waitForSelector(`${main} [data-pc-is-prod]`);
   assert.strictEqual((await placesNow()).production, 'main');
 
@@ -203,11 +203,11 @@ test('two places on a phone and in English: the picture\'s layout, nothing goes 
     if (lang === 'en') {
       assert.match(text, /The old “Warehouse” is now named “Main warehouse”: only the name changed, no number did\./);
       assert.match(text, /In Arabic: المخزن الرئيسي · Maadi|In Arabic: المخزن الرئيسي/);
-      assert.match(text, /Can’t be archived: it holds stock, and it is the production place \(make another place the production place first\)\./);
+      assert.match(text, /Can’t be archived: it holds stock, and it is the sending place \(make another place the sending place first\)\./);
       assert.match(text, /Archived places \(1\)/);
       assert.doesNotMatch(text, /[«»]/);
     } else {
-      assert.match(text, /مينفعش يتأرشف: فيه بضاعة، وهو مكان الإنتاج/);
+      assert.match(text, /مينفعش يتأرشف: فيه بضاعة، وهو مكان التسليم/);
       assert.doesNotMatch(text, /[٠-٩] ·|· [٠-٩]/);
     }
     // Nothing sideways; every card inside the screen; the buttons big enough to tap.

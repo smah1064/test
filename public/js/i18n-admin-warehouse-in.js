@@ -149,7 +149,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.in.retFind': ['Find', 'دوّر'],
   'wh.in.retRule': ['Only what the order used from our stock comes back, once it shipped or was cancelled. Plain: back to stock at its own cost. A printed piece never goes back as a blank: Management decides it.', 'بيرجع بس اللي الطلب خده من المخزن، بعد ما يتشحن أو يتلغى. السادة: يرجع المخزن بتكلفته. المطبوع عمره ما يرجع خامة سادة: الإدارة بتقرر فيه.'],
   // (W-95, the owner's correction of 3 Dec 2026, picture docs/blanks-supplies/returns.html step 1.)
-  'wh.in.retMade': ['A printed piece never goes back to the blanks. Only a plain piece (not printed) goes back to the blanks.', 'القطع المطبوعة عمرها ما بترجع خامة سادة. القطعة السادة (من غير طباعة) بس هي اللي ترجع للخامات.'],
+  'wh.in.retMade': ['A printed piece never goes back to the blanks. Only a plain piece (not printed) goes back to the blanks.', 'القطع المطبوعة عمرها ما بترجع خامة سادة. القطعة السادة (من غير طباعة) بس هي اللي ترجع للخامات السادة.'],
   'wh.in.retToBlank': ['Back to the blanks', 'ترجع خامة سادة'],
   'wh.in.retToBlankWhy': ['(not possible: the piece is printed)', '(مش متاح: القطعة مطبوعة)'],
   'wh.in.retTo.decide': ['Waits for Management\'s decision', 'تستنى قرار الإدارة'],
