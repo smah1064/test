@@ -12313,6 +12313,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const dtfOpen = () => {
     const list = [];
     for (const order of store.listOrders()) {
+      // Never a piece of a cancelled order, nor of one not paid yet (prepayment only; nothing is made without a
+      // customer's paid order): they are neither listed, nor in «شوف الفيلم PDF», nor sent. QA #279 point 2.
+      if (order.cancelled || waitsForPayment(order)) continue;
       order.items.forEach((item, i) => {
         const method = item.process || getProduct(item.productId)?.process;
         if (item.kind === 'gangsheet' || !(item.status === 'queued' || item.status === 'printing')) return;
