@@ -36,3 +36,20 @@ either card: no new component, no new token, nothing for Management to approve.
 | Pictures: bar added under the sheet, blue rings | picture device only; on the phone the open sheet covers the bar | n/a | none |
 
 **Verdict card 26: consistent with notes for the builder** (the 31 px rule is a plain spacing rule on the first entry; the 16 px gap needs a small class set from `openSheet()`; Catalogue's «طلبات الحقوق» badge to be checked after card 15). No redraw.
+
+## Card 25 (finishes card 6): the hand-back order when a parcel holds blanks of ours
+
+Read also: `handoff/c06.md`, `notes-c06b.md`, `admin-house-jobs.js` (`TONE`, `pill`, `stateOf`), `admin-house-jobs.css`,
+`admin-warehouse-ws.js:559`. No new component, no new token.
+
+| Part | Existing component and tokens | Matches? | Correction |
+|---|---|---|---|
+| Form line «بعد ما تسجّل، شغل … بيروح للإنتاج يتفحص.» (picture 1) | `<p class="muted small ws-rest">` as «اللي مش مكتوب بيفضل…» (`admin-warehouse-ws.js:559`) | yes | none; reuse the same class, placed just above «سجّل الاستلام» |
+| Saved toast (pictures 1 and 3) | `POD.toast` | yes | none |
+| Pill «رجعت، مستنية عدّ الخامات السادة» (picture 3) | `pill(TONE[state])` = `.na-tag.hj-tag` (`admin-house-jobs.js:158, 296`). Today: `sent` and `sample` («مستني تأكيدهم», «مستني العينة») are **amber** = waiting; `back` is **green** = ready for you to act. Long words wrap by the existing `.hj-step .hj-tag` rule (`admin-house-jobs.css:73`) | yes: amber is the right tone. The job waits for someone else (the storekeeper), as the other amber pills do; green would look ready to check (and show the check buttons). Confirmed. | Builder: add a state to `TONE` (`backCount: 'amber'`); the bar stays as for `back`. Keep the board's chip and tile counts as the spec says. |
+| Row line «مستنية حسن يعِدّ خاماتنا السادة» (picture 3) | `.hj-ord` style: 12.5 px, `--ink-2`, in `.hj-what` under the order line (`admin-house-jobs.css:68`) | yes | Where: as drawn (in the job block, under «طلب … ، العميل», above the bar and pill) is an existing place and fine; the pill keeps its place on every other row. Builder: keep the 5 px gap `.hj-step` already gives so the line does not touch the bar. No check buttons on this row (spec). |
+| Row line «في العدّ: … بايظ و… ناقص، على …» (picture 2) | same `.hj-ord` line, same place | yes | Muted, not red: red `.hj-custday` is for the customer's day at risk; the charge is already made and the row keeps «فيها مشكلة» for the person who checks. One line, wraps; the house name in `<bdi>` as elsewhere. |
+| History line «حسن عدّ الخامات السادة (WR-0003): …» (picture 2, the job's «اللي حصل») | existing story list: dot, text, time and name (`hj.log.*`) | yes | none; the three steps removed from the drawer follow the spec |
+| Storekeeper's «اليوم» card (picture 3) | `.na-need.urgent` as card 6 | yes | none |
+
+**Verdict card 25: consistent with notes for the builder** (new `TONE` entry, amber; reuse `.muted.small.ws-rest` for the form line and `.hj-ord` for the two row lines; the 5 px gap above the bar). No redraw.

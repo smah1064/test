@@ -1,14 +1,15 @@
-# Follow-up cards: the text of cards 24 and 26 (25 to come)
+# Follow-up cards: the text of cards 24, 25 and 26
 
-UX designer, 4 Dec 2026, night. Written against `../cards.md` cards 10 and 11, `../../owner-answers.md` (Q7 and the
-evening's answers), `c10b-ux.md`, `notes-c10b.md`, `notes-c11b.md`, `../handoff/c10.md`, `../handoff/c11.md`, and the
-ten pictures in `next/img/` (`c10b-*` three, `c11b-*` seven; each one opened). Issues #292 and #293 had no comments
-(checked 4 Dec, night). Everything between the two lines below is what the owner reads.
+UX designer, 4 Dec 2026, night. Written against `../cards.md` cards 6, 10 and 11, `../../owner-answers.md` (Q6, Q7
+and the evening's answers), `c06b-ux.md`, `notes-c06b.md`, `c10b-ux.md`, `notes-c10b.md`, `notes-c11b.md`,
+`../handoff/c06.md`, `../handoff/c10.md`, `../handoff/c11.md`, and the thirteen pictures in `next/img/` (`c06b-*`
+three, `c10b-*` three, `c11b-*` seven; each one opened). Issues #292 and #293 had no comments (checked 4 Dec, night);
+#288 had none when `c06b-ux.md` was written. Everything between the two lines below is what the owner reads.
 
 ---
 
-**Cards that finish cards 10 and 11, which you approved tonight. Each left one part undrawn; here are those parts.**
-**Card 24 has two parts you can answer apart. Reply with "yes for 24a, 24b, 26", or a no for any of them.**
+**Cards that finish cards 6, 10 and 11, which you approved tonight. Each left one part undrawn; here are those parts.**
+**Card 24 has two parts you can answer apart. Reply with "yes for 24a, 24b, 25, 26", or a no for any of them.**
 **A yes approves the design only. It goes to the main chat for building only after you also say "send it".**
 **The pictures show only the part of each page the card is about.**
 
