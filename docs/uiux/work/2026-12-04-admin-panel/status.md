@@ -178,3 +178,16 @@ All twelve are being checked a second time or were found by the checker; they go
   card 11 #293, card 12 #294, card 15 #297).
 - Still to do for the three: one design-system look at the pictures, the card texts, the final review, the sheet,
   then show him.
+
+Cards 24 (24a, 24b), 25 and 26 shown to him (4 Dec, about 20:22 Cairo): `proposal/next/cards-2.md`, `index-2.html`,
+`sheets-2/` (12 pictures), pictures `next/img/c10b-*`, `c06b-*`, `c11b-*`, notes `notes-c10b.md`, `notes-c06b.md`,
+`notes-c11b.md`, specs `c10b-ux.md`, `c06b-ux.md`, design-system check `ds-check-2.md` (all three consistent, nothing
+new), final review `qa-2.md` on the strongest model (pass with fixes: 14 text rows for 24 and 26, 5 for 25, all
+applied; redraws done: the hint's word in `c10b-2`, the rings in `c11b`). Waiting for his yes or no on each, then his
+"send it". After a yes: build files as follow-up comments on #292 (card 24; it also corrects three lines of
+`handoff/c10.md`: "keep 0 = cash", "«حددها» not built", line 111), #288 (card 25; tell the main chat it changes their
+own setting "done only from «استلمناها ← سليمة ✓»", `docs/no-inhouse/plan.md` §2) and #293 (card 26). Notes for those
+files are in `qa-2.md` (rows marked "note for the build file") and `ds-check-2.md`.
+Not yet sent, needs his OK: two more small faults for #282 (the days label shows its colon in the wrong place,
+«(:٠ كاش)»; the record written when a printer's or workshop's days are saved reads «بيانات مورد», against his wording
+rule) and today's toast after «استلمناها» telling Operations to check a job whose blanks are not counted yet.

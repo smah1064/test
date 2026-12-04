@@ -72,17 +72,17 @@ stays on the page between the buttons and the bills, and shows the first two bil
 dimmed behind the window, and no phone keyboard. The box's label shows its colon in the wrong place; that is today's
 window, not part of this design.
 
-### 25. When a parcel from a printer or workshop holds blanks of ours, should Operations' check wait until the storekeeper has counted them?
+### 25. A parcel from a printer or workshop with blanks of ours: is this how the storekeeper counts first, and Operations' check waits (your Q6)?
 
 - **Today:** in Q6 you said yes to "Should the parcel go to the storekeeper first, to count our blanks, before
   Operations takes the pieces for the check?", and tonight you approved card 6 with our reading of it. How that works
   on the dashboard was never drawn. Today the storekeeper's count and Operations' «استلمناها» are two separate records
-  that never see each other: in the test copy two parcels were counted while their jobs still read «مستني تأكيدهم» on
+  that never see each other: in the test copy two parcels were counted while their jobs still read «مستني تأكيدهم» and «جاهزة للاستلام» on
   Operations' board.
 - **After:** three moments, on the mug job POD-1014 at «مطبعة السلام للمجات والـUV (تجريبي)».
   1. The storekeeper opens the slip's «استلام من مطبعة أو ورشة», counts 1 good mug, and sees one new line above «سجّل
      الاستلام»: «بعد ما تسجّل، شغل POD-1014 بيروح للإنتاج يتفحص.» After saving: «اتسجّل WR-0003. شغل POD-1014 راح
-     للإنتاج يتفحص.» No one else has to press anything.
+     للإنتاج يتفحص.» Nobody has to press «استلمناها»; Operations then checks as today.
   2. On Operations' «عند المطابع والورش», under «رجعت ومستنية الفحص», the counted jobs show «رجعت، مستنية الفحص» with
      «سليمة ✓» and «فيها مشكلة», as today. A job whose count found a gap carries one new line: «في العدّ: ٠ بايظ و١
      ناقص، على مطبعة السلام». The job's history («اللي حصل») gets one line: the storekeeper counted the blanks
@@ -92,17 +92,17 @@ window, not part of this design.
      رجعت عندنا. سلّم الطرد لـ… يعِدّ خاماتنا السادة، وبعدها يجي للفحص.» The storekeeper's «اليوم» shows card 6's
      «رجعت من المطابع والورش: عِدّ خاماتنا السادة ١» with «إيصال WS-0003 · POD-1014 · مطبعة السلام». Once the count is
      saved, the job goes to the check.
-- **Your yes also covers:** a job whose blanks are only partly back waits until all of them are counted; a blank that
-  never comes back is closed as «ناقص» and charged to the printer or workshop, as today. A place with nobody to count
-  does not wait: the job goes to the check as today. A job waiting for the count is listed last in «رجعت ومستنية
-  الفحص» and is left out of its count (and of the counts on the board and Operations' «اليوم»). Jobs that left with
+- **Your yes also covers:** a job whose blanks are only partly back waits, even if most of its pieces are here, until
+  the storekeeper has counted the rest or closed them as «ناقص» (charged to the printer or workshop, as today). Until
+  then it stays shown at the printer or workshop, and the form says so: «شغل … بيفضل مستني لحد ما يرجع الباقي من
+  مطبعة السلام.» A place where no storekeeper works, and nobody covers for one, does not wait: the job goes to the
+  check as today, and the blanks are counted later, as today. A job waiting for the count is listed last in
+  «الإنتاج» under «رجعت ومستنية الفحص» and is left out of its count (and of the counts on the board and Operations' «اليوم»). Jobs that left with
   none of our blanks go on exactly as today (card 6).
 - **Not covered:** not drawn, so each comes back to you as a picture first: the view of a person who may count from
   the waiting row (Management, or someone who covers for the storekeeper); «الإنتاج» with a waiting job in it; a job
   still waiting for its sample; Operations pressing «سليمة ✓» on a screen that is out of date. The made piece of a
-  cancelled order (your Q2, drawn next); blanks that left by «صرف» without a slip (card 20). Today's message after
-  «استلمناها» («…افحصها، وبعدين دوس «سليمة ✓».») is not shown: for a job with our blanks, the new message in picture 3
-  replaces it.
+  cancelled order (your Q2, drawn next); blanks that left by «صرف» without a slip (card 20).
 - **Changes something you approved?** Yes, by adding. The hand-back form (3 Dec, #202; card 5 tonight) gains one line,
   one sentence in its saved message, and its save now sends the job on to the check; the gap rule does not change.
   «عند المطابع والورش» and its step words (30 Nov, #122, #123) gain one step, «رجعت، مستنية عدّ الخامات السادة»,

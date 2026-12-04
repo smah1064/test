@@ -365,3 +365,145 @@ blanked.** The line shows the test people's first names. The card text follows t
   was opened in Playwright. Measurements are from the pictures and the CSS. Not checked: the claim that 5 of 6 printers
   and workshops are late "only because" their days are not set. The golden data copy is in an earlier session's
   scratchpad and was not available. Card 10 made the same claim and it passed `qa.md`.
+
+## Card 25
+
+Reviewed 4 Dec, night, against the current `cards-2.md`. The 14 rows above and 24.8 are applied: each `NEW` above
+now occurs once in the file. Lines 75 to 121 are card 25. Read: `../cards.md` card 6, `../handoff/c06.md` (row C,
+"Not yet designed", "Until then"), `../../owner-answers.md` (Q6), `c06b-ux.md`, `notes-c06b.md`, `ds-check-2.md` card 25,
+the three pictures (all opened at full size, in strips), and the code behind the card's "Today" (`src/app.js:6487-6499`
+«استلمناها» sets `state: 'back'` and reads no slip; `src/warehouse-routes.js:1726` the return saves the count and
+never touches the job). #288 has no comments.
+
+### Verdict: pass with fixes. 5 must-fix rows (25.1 to 25.5, all card text), 4 notes for the build file.
+
+The pictures match the card's quotes letter for letter: the form line, both messages, the gap line, the history line,
+the amber pill, the waiting line, and the storekeeper's card and its hint. Every claim about today holds in the code.
+No rule of his is broken. The wording rules hold: «خاماتنا السادة», never a plain «خامات»; "printer or workshop"; role
+names in the text. The amber pill passes contrast (7.1:1); the two new grey lines are `--ink-2` (above 7:1) on the
+row. The weak points are in "Your yes also covers": two of the four rulings are said too thinly for a quick yes
+(25.4), and one replacement sits under "Not covered" (25.5).
+
+**Header:** it still fits all three cards. "Cards that finish cards 6, 10 and 11 … Each left part of it undrawn" is
+true of card 6 (its part C). The reply line names 24a, 24b, 25, 26. "The pictures show only the part of each page" is
+true; card 25's pictures stack crops of several screens, and its own small print says so. No row.
+
+### The chief of staff's four rulings: said plainly enough, or a picture?
+
+| Ruling | Where on the card | Plain enough for a yes? | Picture instead? |
+|---|---|---|---|
+| Partly back: the job waits until all are counted; a line can be closed as «ناقص», charged to the printer or workshop | "Your yes also covers" | **No.** He is not told that the job waits even when most of its pieces are here, that it stays shown at the printer or workshop meanwhile (`c06b-ux.md` §5: "the job does not move"), or that the storekeeper is the one who ends the wait. The form's new line «شغل … بيفضل مستني لحد ما يرجع الباقي من …» is a new text he never sees. Row 25.4. | Words are enough once 25.4 is applied: the job looks as it does today (still at the printer or workshop), and the only new thing is one line of form text, now quoted. **Judgement A** if you want it drawn. |
+| A place with nobody to count does not wait | "Your yes also covers" | **No.** "Nobody to count" is open. Read as written, he might count himself, or Management. The spec means a place where no storekeeper works and nobody covers for one (Management left out). It is also the one exception to his Q6 yes, so he must be able to see it. Row 25.4. | No: "as today", nothing new to see. |
+| The gap shows to Operations on the row and in the history | "After" 2, drawn (picture 2) | Yes. | Drawn already. Note 25.6 for the build. |
+| A waiting job is listed last and left out of the counts | "Your yes also covers"; its screen «الإنتاج» is under "Not covered" (comes back as a picture) | Nearly. "«رجعت ومستنية الفحص»" names both a board chip and a «الإنتاج» group; the spec means «الإنتاج». Row 25.4 names it. | Already promised as a picture ("«الإنتاج» with a waiting job in it"). Fine: he approves the rule and sees the screen before it is built. |
+
+### Rows
+
+**25.1 · line 75 (title) · must fix before he sees it · card text.** The title asks again what he answered in Q6 ("Should
+the parcel go to the storekeeper first …": yes). What is new is the dashboard picture. Same fix as 26.1.
+
+```OLD
+### 25. When a parcel from a printer or workshop holds blanks of ours, should Operations' check wait until the storekeeper has counted them?
+```
+```NEW
+### 25. A parcel from a printer or workshop with blanks of ours: is this how the storekeeper counts first, and Operations' check waits (your Q6)?
+```
+
+**25.2 · line 80 (Today) · must fix before he sees it · card text.** Half true. Of the two parcels counted in the test
+copy, POD-1019's job reads «مستني تأكيدهم», but POD-1020's reads «جاهزة للاستلام» (`c06b-ux.md` §0).
+
+```OLD
+while their jobs still read «مستني تأكيدهم» on
+```
+```NEW
+while their jobs still read «مستني تأكيدهم» and «جاهزة للاستلام» on
+```
+
+**25.3 · line 85 (After, 1) · must fix before he sees it · card text.** "No one else has to press anything" can be read
+as "the check is skipped". Operations still presses «سليمة ✓» or «فيها مشكلة» (After, 2). What nobody presses is
+«استلمناها».
+
+```OLD
+No one else has to press anything.
+```
+```NEW
+Nobody has to press «استلمناها»; Operations then checks as today.
+```
+
+**25.4 · lines 95 to 98 (Your yes also covers) · must fix before he sees it · card text.** See the rulings table. Three
+changes. (a) The partly-back wait gets its real reach and the new form line. (b) "Nobody to count" is defined. (c) The
+list "listed last" in is named. "Jobs that left with none of our blanks…" stays as it is.
+
+```OLD
+- **Your yes also covers:** a job whose blanks are only partly back waits until all of them are counted; a blank that
+  never comes back is closed as «ناقص» and charged to the printer or workshop, as today. A place with nobody to count
+  does not wait: the job goes to the check as today. A job waiting for the count is listed last in «رجعت ومستنية
+  الفحص» and is left out of its count
+```
+```NEW
+- **Your yes also covers:** a job whose blanks are only partly back waits, even if most of its pieces are here, until
+  the storekeeper has counted the rest or closed them as «ناقص» (charged to the printer or workshop, as today). Until
+  then it stays shown at the printer or workshop, and the form says so: «شغل … بيفضل مستني لحد ما يرجع الباقي من
+  مطبعة السلام.» A place where no storekeeper works, and nobody covers for one, does not wait: the job goes to the
+  check as today, and the blanks are counted later, as today. A job waiting for the count is listed last in
+  «الإنتاج» under «رجعت ومستنية الفحص» and is left out of its count
+```
+
+**25.5 · lines 103 to 105 and 110 · must fix before he sees it · card text.** Today's message after «استلمناها» is
+**replaced** for a job with our blanks. Picture 3 draws the new message, so his yes covers it. Under "Not covered" he
+will read it as "stays as today". Move it to "Changes something you approved?". (Two blocks; apply both.)
+
+```OLD
+ Today's message after
+  «استلمناها» («…افحصها، وبعدين دوس «سليمة ✓».») is not shown: for a job with our blanks, the new message in picture 3
+  replaces it.
+```
+```NEW
+```
+```OLD
+Card 6's «اليوم» card is unchanged.
+```
+```NEW
+Card 6's «اليوم» card is unchanged. For a job with our blanks, today's message after
+  «استلمناها» («…افحصها، وبعدين دوس «سليمة ✓».») gives way to the new one in picture 3.
+```
+
+(Check after applying: the "Not covered" item before it then ends "…(card 20)." with its full stop, as now.)
+
+**25.6 · picture 2, the gap line · note for the build file (UX to add the state to `c06b-ux.md`).** «في العدّ: ٠ بايظ و١
+ناقص، على مطبعة السلام» says who pays. Management can still move the gap to us from «الموافقات» («خليها علينا», W-93,
+which the spec keeps). After that, the row and the history must not still say «على مطبعة السلام». Build: read the
+charge's current state. If Management took it on us, show the count without «على …», or with today's words for that
+case. The spec has no state for it.
+
+**25.7 · picture 3, the waiting row · note for the build file.** The new line «مستنية … يعِدّ خاماتنا السادة» pushes the
+amber pill under the step bar, onto its own line. On every other row the pill sits beside the bar (`notes-c06b.md`,
+"What reads badly"). `ds-check-2.md` says "the pill keeps its place on every other row" but does not settle this row.
+Build: keep the line in the job block and the pill beside the bar, as on the other rows. If it cannot fit at 360, the
+pill wraps under the bar, as drawn. No redraw needed for the owner: what he approves is the words and the amber.
+
+**25.8 · picture 2, the job's «اللي حصل» · note for the build file.** The picture took «يأكدوا الاستلام / شغالين عليها /
+جاهزة للاستلام» out of the drawer's step list, because the job went straight from sent to back (`notes-c06b.md`,
+forced choices). The card does not say so. That is acceptable, as it is a picture device. But the builder must decide
+how skipped steps show. Today «استلمناها» can also jump straight from sent (`src/app.js:6492` checks only `away`), so
+follow today's drawer for a jump rather than this picture.
+
+**25.9 · pictures 2 and 3, the name «حسن» · note (judgement C).** It is the test storekeeper (sign-in `hassan`, per
+`c06b-ux.md` §11). It appears in the toast, the waiting line and the history. The card text uses "the storekeeper" and
+«…». Treat it the same way as 26.7 (the same person shows as «حسن، المخزن» in card 26's storekeeper picture).
+
+**Not a row, for the small print if you like:** picture 1 also shows card 5's «كله رجع سليم» and its folded slip line,
+approved tonight and not built. "Changes something you approved?" already names card 5. Optional words: "Picture 1
+also shows card 5's «كله رجع سليم», approved tonight."
+
+### Judgement calls for the chief of staff (card 25)
+
+- **A. Partly back: words or a picture?** I advise words, with 25.4 applied. The row looks as it does today (the job
+  still at the printer or workshop), and the one new text is quoted. Draw it only if you think he should see a job
+  held while most of its pieces sit with us. It is the ruling with the largest effect on delivery days.
+- **B. "Nobody to count does not wait"** is the one place where his Q6 yes ("storekeeper first") is not followed. 25.4
+  makes it visible and defines it. Keep it under "Your yes also covers" (it is today's behaviour, nothing to draw).
+  Do not move it to "Not covered": then nothing would say what happens there.
+- **C. «حسن» in the pictures:** same call as 26.7.
+- **D. Titles that re-ask an answered question** (25.1, 26.1): I changed both to "is this how…". If you prefer the
+  card-style question, keep "(your Q6)" in the title so he sees it builds on his own yes.
