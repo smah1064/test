@@ -120,9 +120,8 @@ on the left at 1366 in Arabic, 620 px wide).
 `.dpay.dpay-paid` «✓ اتدفع ٣٧٥ ج.م. بالتحويل», «الطلب مستني يتبعت…», «٣٧٥ ج.م.، أكّده: سارة…», the screenshot.
 Nothing about the next transfer; no toast was seen. Ring on the payment box.
 
-**AFTER (run time):** inside the same `.dpay-paid`, under the «أكّده» line, one row: `p > b` «اتسجّل: وصل ٣٧٥ ج.م.»
-and one `.btn.btn-primary` (44 px) «التحويل اللي بعده (١ فاضلين) ←». Nothing else changed. Ring on the payment box
-(same spot, the box is 60 px taller).
+**AFTER (run time, redrawn to match cards.md card 3):** inside the same `.dpay-paid`, under the «أكّده» line, only
+one `.btn.btn-primary` (44 px) «التحويل اللي بعده (فاضل ١) ←»; no added «اتسجّل» line (the page's «✓ اتدفع ٣٧٥ ج.م. بالتحويل» says it). Ring on the payment box.
 
 **Parts:** `.dpay` / `.dpay-paid` (as the page draws it), `.btn.btn-primary`. No other filled button on the panel.
 

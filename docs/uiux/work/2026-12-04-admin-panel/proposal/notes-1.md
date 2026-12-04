@@ -27,20 +27,20 @@ The page is 8,766 px high and lists 23 rows before the filter.
 - The real, existing filter «رجعت ومستنية الفحص ٢» pressed by a click on `#stats [data-q-filter="back"]` (today's
   behaviour: only its group shows). The filter row scrolled sideways so the pressed button is in view (today it is
   off the screen at the end of the line, sixth of nine; the card's change must bring it into view).
-- `.q-showing` (today's line, K2) words changed from «بتشوف **رجعت ومستنية الفحص** (٢ شغل) · اعرض الكل ✕» to the
-  spec's «بتشوف: **رجعت ومستنية الفحص** · اعرض الكل».
+- Redrawn (coordinator, after cards.md card 1): **no text changed**. `.q-showing` shows today's own words when that filter is pressed: «بتعرض: **الشغل اللي رجع ومستني الفحص بس** (شغلانتين)» · «اعرض الكل ✕».
+  With that two-line box, the first row's top is at **y 443** (not 391) and the first «سليمة ✓» at **y 553**, still in the first screen. The spec's "by y 400" is missed by 43 px.
 - Rows unchanged (`.queue-row` in `#back-list`).
 
 **Parts:** `#stats .stat.on` (pressed filter, pink ring kept: K1), `.q-showing` + `.q-all`, `.queue-row`,
 `.queue-actions`. Nothing new.
 
-**Numbers the AFTER shows:** 2 rows listed (instead of 23 across all groups); the first row's top at **y 391**
-(spec: by y 400 ✓); the first «سليمة ✓» at **y 502**, in the first screen. From 7 screens down to 0 (one tap, as
+**Numbers the AFTER shows:** 2 rows listed (instead of 23 across all groups); the first row's top at **y 443**
+(spec: by y 400, missed by 43 px); the first «سليمة ✓» at **y 553**, in the first screen. From 7 screens down to 0 (one tap, as
 today).
 
 **Differences from the spec:**
 1. Today the whole AFTER already exists one tap away: pressing the filter «رجعت ومستنية الفحص» gives exactly this
-   screen (only the line's words differ). The card's change is that the «اليوم» card presses it for you. The card
+   screen (the line too, word for word). The card's change is that the «اليوم» card presses it for you. The card
    should not suggest the filter or the line are new.
 2. On a 360 phone the pressed filter is out of view in the scrolling line unless the line scrolls to it; the AFTER
    shows it scrolled into view. That scroll is part of what the yes covers.
