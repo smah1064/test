@@ -174,7 +174,7 @@
           if (A.showBreakdown(it)) parts.push(A.qtyText(it));
           else parts.push(tr(it.color.name), tr(it.size.label));
           if (A.isNameList(it)) parts.push(namesText(A.pieces(it)));
-          else if (A.pieces(it) > 1) parts.push(A.piecesText(A.pieces(it)));
+          else if (A.pieces(it) > 1 && !(A.showBreakdown(it) && A.countsSaid(it))) parts.push(A.piecesText(A.pieces(it)));
           return `${POD.num(i + 1)}. ${parts.join(SEP())}`;
         }).join('\n');
         const text = t('order.waMessage', { n: POD.orderNo(o.number), items, total: money(o.total), name: o.customer.name });
