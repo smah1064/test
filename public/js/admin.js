@@ -2599,6 +2599,19 @@
   /** Open an order beside the list, wherever the button is (the cursor in "Courier" when asked: «سجّل الشحن»). */
   function openOrderPanel(orderId, from, focusField) {
     openPanel('order', orderId, from);
+    // (Read again as it opens: a piece checked in «الإنتاج» meanwhile unfolds its shipping part at once. #290)
+    const had = orderById(orderId);
+    if (had) {
+      adminApi('/api/admin/orders?ids=' + encodeURIComponent(orderId)).then((r) => {
+        const o = ((r && r.orders) || [])[0];
+        if (!o) return;
+        const changed = JSON.stringify(o.items.map((i) => i.status)) !== JSON.stringify(had.items.map((i) => i.status));
+        orderCache.set(o.id, o);
+        const k = lastOrders ? lastOrders.findIndex((x) => x.id === o.id) : -1;
+        if (k >= 0) lastOrders[k] = o;
+        if (changed && panel.kind === 'order' && panel.id === orderId) drawPanel(false, true);
+      }).catch(() => {});
+    }
     if (!focusField) return;
     let tries = 0;
     const focus = () => {
@@ -2965,6 +2978,10 @@
     const field = (k, type, extra = '') => `<div class="field"><label for="ship-${k}-${id}">${esc(t('ship.' + k))}</label><input type="${type}" id="ship-${k}-${id}" data-ship-field="${k}" data-order="${id}" value="${esc(shipValue(o, k))}" ${extra}${work ? '' : ' disabled'}></div>`;
     const steps = timelineOf(o).map((s) => `<li class="${s.at ? 'done' : ''}"><b>${esc(t('ship.step.' + s.step))}</b><span>${esc(s.at ? POD.date(s.at) : t('ship.notYet'))}</span></li>`).join('');
     const m = shipMsg[o.id];
+    // (#290, approved design card 8: a paid order with pieces not yet checked: its shipping fields, their note and
+    // buttons fold to one grey line until every piece is done (as the server checks before it ships). Not paid,
+    // shipped, delivered and cancelled orders stay as they were.)
+    const waitPieces = isPaid(o) && !o.cancelled && !isShipped(o) ? o.items.filter((i) => i.status !== 'printed' && i.status !== 'shipped').length : 0;
     const email = o.customer && o.customer.email;
     const hint = isShipped(o) ? '' : `<p class="muted small" style="margin:0">${esc(!email ? t('ship.noEmailHint') : (notifySt ? !notifySt.customerEmail : emailReady === false) ? t('ship.emailOffHint', { email }) : t('ship.emailHint', { email }))}</p>`;
     return `<div class="ship-box" data-ship-box="${id}">
@@ -2980,7 +2997,7 @@
       ${orderFacts(o)}
       ${againBox(o)}
       <div><div class="muted small" style="margin-bottom:6px">${esc(t('ship.timeline'))}</div><ol class="ship-steps">${steps}</ol></div>
-      <div class="ship-fields">
+      ${waitPieces ? `<p class="na-note ship-wait" data-ship-wait="${id}">${esc(t('ship.waitPieces', { done: POD.num(o.items.length - waitPieces), n: POD.num(o.items.length) }))}</p>${m ? `<p class="ship-msg ${m.wait ? 'wait' : m.ok ? 'ok' : 'bad'}" aria-live="polite">${esc(m.text)}</p>` : ''}` : `<div class="ship-fields">
         ${field('courier', 'text', `list="ship-couriers" maxlength="60" autocomplete="off" placeholder="${esc(t('ship.courierPh'))}"`)}
         ${field('trackingNumber', 'text', 'maxlength="80" dir="ltr" autocomplete="off"')}
         ${field('trackingUrl', 'url', 'maxlength="500" dir="ltr" placeholder="https://…"')}
@@ -2994,7 +3011,7 @@
           ? `<button class="btn btn-sm" data-ship-delivered="${id}" data-value="">${esc(t('ship.undoDelivered'))}</button>`
           : `<button class="btn btn-sm ${isShipped(o) ? 'btn-primary' : ''}" data-ship-delivered="${id}" data-value="1">${esc(t('ship.markDelivered'))}</button>`}` : ''}
         <span class="ship-msg ${m ? (m.wait ? 'wait' : m.ok ? 'ok' : 'bad') : ''}" aria-live="polite">${m ? esc(m.text) : ''}</span>
-      </div>
+      </div>`}
       ${orderExtras(o)}
     </div>`;
   }

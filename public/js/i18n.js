@@ -2375,6 +2375,8 @@ window.POD_STRINGS = {
   'dpay.confirmedBy': ['confirmed by {who} · {date}', 'أكّده: {who}، {date}'],
   'dpay.paid': ['Paid {amount} by transfer', 'اتدفع {amount} بالتحويل'],
   // (#285, approved design card 3: one form for every number, the number stands alone after «فاضل».)
+  // (#290, approved design card 8.)
+  'ship.waitPieces': ['Shipping opens once every piece is checked ({done} of {n} done)', 'الشحن بيفتح لما كل القطع تتفحص ({done} من {n} خلصوا)'],
   'dpay.next': ['Next transfer ({n} left)', 'التحويل اللي بعده (فاضل {n})'],
   'dpay.nextNone': ['No other transfers waiting. ✓', 'مفيش تحويلات تانية مستنية. ✓'],
   'dpay.paidFrom': ['The order is waiting to be sent. Delivery counts from the payment: {date}.', 'الطلب مستني يتبعت. ميعاد التوصيل بيتحسب من الدفع: {date}.'],
