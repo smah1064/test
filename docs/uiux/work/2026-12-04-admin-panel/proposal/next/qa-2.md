@@ -507,3 +507,17 @@ also shows card 5's «كله رجع سليم», approved tonight."
 - **C. «حسن» in the pictures:** same call as 26.7.
 - **D. Titles that re-ask an answered question** (25.1, 26.1): I changed both to "is this how…". If you prefer the
   card-style question, keep "(your Q6)" in the title so he sees it builds on his own yes.
+
+## Applied (chief of staff, 4 Dec)
+
+- Header, 24a, 24b, 26: all 14 card-text rows and 24.8 applied about 20:15 Cairo; redraws done (the hint's word in
+  `c10b-2`, the rings in `c11b`).
+- Card 25: rows 25.1 to 25.4 applied about 20:18 Cairo. **Row 25.5 was only half applied, by a slip of the script
+  that applies the rows** (its first block has an empty NEW, which the script read wrongly): the sentence about
+  today's message after «استلمناها» was taken out of "Not covered", but the sentence that should have gone into
+  "Changes something you approved?" ("For a job with our blanks, today's message after «استلمناها» … gives way to the
+  new one in picture 3.") was never added. Found at 21:20 Cairo, after he had read the sheet and said "Yes for all".
+  What he did read: the card's "After", point 3, quotes the new message, and picture 3 shows it; so the new message
+  is approved, and what the card did not say in so many words is that it takes the place of today's one for those
+  jobs. `cards-2.md` is left exactly as he read it; he is told in the chat; the build file (`handoff/c06b.md`) rests
+  the new message on "After" point 3 and picture 3.
