@@ -13,11 +13,11 @@ style is read from `css.txt` in the same folder; round 1's script kept as `build
 Checked by the script: no console or loading errors, scroll width 390 (nothing sideways), smallest text 14 px, no
 text cut inside a box. Every picture was opened and read after rendering.
 
-## The pictures (correction round 2)
+## The pictures (correction round 3)
 
 | Picture | Label | What it shows | Height (CSS px) |
 |---|---|---|---|
-| process-08.png | Page 5 · Stock · part 1 of 4 | "How stock runs today … Nothing here is a proposal."; role legend; S1–S2 (Set up), S3–S7 (Buy and receive) | 1970 |
+| process-08.png | Page 5 · Stock · part 1 of 4 | "How stock runs today … Nothing here is a proposal."; role legend; S1–S2 (Set up), S3–S7 (Buy and receive) | 1992 |
 | process-09.png | Page 5 · Stock · part 2 of 4 | S8–S10, S11 (note: "Same order as page 1, steps 10 and 11. Which should come first is Q6."), S12 | 1750 |
 | process-10.png | Page 5 · Stock · part 3 of 4 | When something goes wrong: cards SA–SJ | 2198 |
 | process-11.png | Page 5 · Stock · part 4 of 4 | What rests on memory: H17–H20 (they follow page 3's H1–H16) | 997 |
@@ -25,13 +25,24 @@ text cut inside a box. Every picture was opened and read after rendering.
 | process-13.png | Page 6 · Money · part 2 of 4 | M6–M12 | 1946 |
 | process-14.png | Page 6 · Money · part 3 of 4 | When something goes wrong: cards MA–MI | 2000 |
 | process-15.png | Page 6 · Money · part 4 of 4 | What rests on memory: H21–H25; then the box "Is this how stock and money run today? Reply “pages 5 and 6: yes” …" (not under any question) | 1222 |
-| process-16.png | Pages 5 and 6 · open decisions | "Four more open decisions": the box "A plain yes does not answer them … (Q5 to Q8) …", then Q5, Q6, Q7, Q8 | 1894 |
+| process-16.png | Pages 5 and 6 · open decisions | "Four more open decisions": the box "A plain yes does not answer them … (Q5 to Q8) …", then Q5, Q6, Q7, Q8 | 1941 |
 
 The questions now have a picture of their own, as page 4 (process-16.png is new; there was no process-16 before).
 Its label "Pages 5 and 6 · open decisions" is mine: the chief of staff decides where the four questions sit and what
 the label says.
 
-## What changed in this round (QA record `study/verify/process-picture-stock-money.md`)
+## Round 3 (QA record, two issues for the UI designer; nothing else changed)
+
+- S3 (process-08.png): the condition is back: "If a blank is not on our shelf, the order is still taken and paid as
+  usual and its job waits («مستني الخامة السادة»): card SD."
+- Questions' picture (process-16.png): the line under the title is now "Three things nobody has decided yet, and one
+  thing only you know (Q7). Each is a yes or no."; the box adds, after "…and show you first.": "Q7 is different:
+  nothing is drawn or built for it; your answer is the days." (Words for the chief of staff to confirm.) The title
+  "Four more open decisions" was not named by the record and is unchanged.
+- Not mine, left as they are: page 2 card M and page 1 step 7 (pages 1 to 4, read only for me), the record's six
+  lagging lines (QA reviewer), the part-by-part answer (chief of staff).
+
+## What changed in round 2 (QA record `study/verify/process-picture-stock-money.md`)
 
 1. Two boxes, as pages 1 to 4: the confirmation box at the end of page 6 (its own box, after H25, words as asked,
    with codes "S4", "M7", "card MF", "H21" as the examples of what is wrong); the "A plain yes does not answer them"
