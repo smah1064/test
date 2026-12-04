@@ -86,7 +86,7 @@ const EXPECT = {
     bar: ['today', 'queue', 'review', 'orders'],
     needs: ['toMake', 'review', 'late', 'houseLate', 'ready', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies'],
     nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'],
-    quick: ['film', 'houses', 'orders'],
+    quick: ['film', 'queue', 'orders'], // («ابعت شغل لمطبعة أو ورشة» opens «الإنتاج»: #282 F21),
     live: ['toMake', 'review', 'ready'],
   },
   finance: {

@@ -276,7 +276,7 @@ test('Printing houses: add behind its button, groups with exceptions, toasts wit
     await page.waitForSelector(`${G} [data-pr-chip="tshirt|${nour.id}"]`);
     assert.strictEqual(await page.locator('#house-map [data-pr-need] [data-pr-row="tshirt"]').count(), 0, 'out of «محتاجين…»');
     assert.deepStrictEqual((await asOwner('/api/admin/houses')).printers.tshirt, [{ houseId: nour.id, kinds: ['dtf'] }]);
-    assert.match(await page.locator(`[data-house="${nour.id}"] [data-house-uses]`).innerText(), /بتطبع منتج واحد|بتطبع ١ منتج/);
+    assert.match(await page.locator(`[data-house="${nour.id}"] [data-house-uses]`).innerText(), /بيعمل منتج واحد|بيعمل ١ منتج/);
     // Several at once: Amal added to the hoodie and the cap, then taken off the cap.
     for (const id of ['hoodie', 'cap']) await page.check(`${G} [data-pr-tick="${id}"]`);
     await page.waitForSelector('#house-map [data-pr-bulk]');
