@@ -27,7 +27,7 @@ greeting).
 **AFTER (run time):** a new block inserted before «صندوقي» (`[data-bk-today]`): `.na-h2` «محتاج منك دلوقتي», a
 `.na-needs` grid of three `.na-need` buttons in the order of his day, then one N1 queue line; «صندوقي», «مرتبي»,
 «آخر تعديلاتك» untouched below. Ring on card 1.
-1. «رجعت من المطابع والورش: عِدّ خاماتنا» **١**, `.urgent` (the most waiting one), hint «إيصال WS-0003 · POD-1014 ·
+1. «رجعت من المطابع والورش: عِدّ خاماتنا السادة» **١** (title lengthened after the final review: blanks are never plain «خامات»; the card grew one line, 166 → 188 px, the row-mate grew with it as the page's grid does; picture now y 0 to 886, queue line at y 438), `.urgent` (the most waiting one), hint «إيصال WS-0003 · POD-1014 ·
    مطبعة السلام».
 2. «بضاعة مستنية استلام» **٢**, hint copied from today's «مطلوب النهارده» line «الحسابات سجّلت الفاتورة: عِدّ اللي وصل».
 3. «تحويلات في الطريق» **١** (`.odd`, full width; the data has four places), hint «TR-0002، من المخزن لـغرفة التغليف
