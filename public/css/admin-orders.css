@@ -487,3 +487,15 @@ html[dir=rtl] #house-map .pr-chev { transform: scaleX(-1); }
 .send-panel .sc-t { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: #eceef3; color: #4a5160; }
 .send-panel .sc-t.g { background: #e6f4ea; color: #1e6b34; }
 .send-panel .sc-t.a { background: #fff4d6; color: #8a5a00; }
+
+/* #251 (owner, 4 Dec 2026): a job row's plain lines under its name (two tags at most beside it). */
+.queue-row .job-lines { display: grid; gap: 2px; margin-top: 4px; }
+.queue-row .job-lines .jl { line-height: 1.55; overflow-wrap: anywhere; }
+.queue-row .job-lines .jl-where { color: var(--ink-2); }
+.queue-row .job-lines .jl-late { color: var(--bad, #c62828); font-weight: 700; }
+.queue-row .job-lines .link-btn { display: inline-flex; align-items: center; min-height: 28px; padding: 0; font-weight: 700; }
+.queue-row .job-lines .ord-tag.is-complete { color: var(--ok, #138a4a); font-weight: 700; }
+.queue-row .job-lines .jl-redo { color: var(--warn, #b26b00); font-weight: 700; }
+/* (Plain words in the line, not tags: the gift, the pieces, the sample, imported.) */
+.queue-row .job-lines :is(.gift-tag, .qty-pieces, .sample-pill, .import-pill, .proc-tag, .house-step, .house-days, .house-sample) { display: inline; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; font-weight: inherit; white-space: normal; }
+.queue-row .job-lines .gift-tag { color: #9f2f12; font-weight: 700; }

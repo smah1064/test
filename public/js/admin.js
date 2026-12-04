@@ -1894,6 +1894,67 @@
   const whEntry = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.entryFor(item, whOut) : null); // wh:
   const whLine = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.lineHtml(whEntry(item)) : ''); // wh:
   const whActs = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.actionsHtml(whEntry(item)) : ''); // wh:
+  /*
+   * #251 (owner, 4 Dec 2026: "Yes for the new production rows"): two tags at most beside the name, «⚡ سريع» and
+   * «متأخر»; the rest in plain lines: the order (its number opens it) with colour, size and the order's progress; the
+   * printer or workshop (its name opens «عند المطابع والورش») with the kind of job, its step and the days out; and, only
+   * when late, a red line. The group's own name («مستني يتبعت»، «عند المطبعة/الورشة») is not said again in its rows.
+   */
+  function expressTag(item) {
+    const d = deliveryOf(item);
+    if (!d || d.speed !== 'express') return '';
+    return ` <span class="pill dlv-express-pill"${d.by ? ` title="${esc(t('delivery.by', { date: POD.day(d.by) }))}"` : ''}>${esc(t('delivery.express'))}</span>`;
+  }
+  const customerLate = (item) => { const d = deliveryOf(item); return d && d.by && String(d.by).slice(0, 10) < ymd(new Date()) && item.status !== 'shipped' ? String(d.by).slice(0, 10) : null; };
+  const houseLate = (item) => { const h = item.house; return h && h.state !== 'back' && h.due && h.step !== 'ready' && h.due < ymd(new Date()) ? h.due : null; };
+  const lateTag = (item) => (customerLate(item) || houseLate(item) ? ` <span class="pill late-pill">${esc(t('admin.now.late'))}</span>` : '');
+  function progressText(item) {
+    if (!item.of || item.of === 1) return t(item.status === 'printed' ? 'gather.singleReady' : 'gather.single');
+    const parts = [t('gather.tag', { n: POD.orderNo(item.orderNumber), done: POD.num(item.done || 0), of: POD.num(item.of) })];
+    if (item.shelf) parts.push(t('gather.shelf', { n: POD.num(item.shelf) }));
+    return parts.join(SEP());
+  }
+  function jobLines(item) {
+    const P = (cls, text) => `<span class="${cls}">${esc(text)}</span>`;
+    const p = item.method === 'embroidery' || item.process === 'embroidery' ? 'embroidery' : ['engrave', 'lasercut', 'cnc'].includes(item.process) ? item.process : 'print';
+    // 1. The order: its number opens it.
+    const first = [
+      `<button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}" title="${esc(t('admin.showOrder'))}"><bdi dir="ltr">${esc(item.orderNumber)}</bdi></button>`,
+      esc([...colourSizeText(item), ...(item.kind === 'blank' ? [] : [POD.sidesText(item.sides)])].filter(Boolean).join('، ')),
+      P(`ord-tag${item.status === 'printed' || (item.of > 1 && item.done === item.of) ? ' is-complete' : ''}`, progressText(item)),
+      hasQty(item) ? P('qty-pieces', countText(item)) : item.kind === 'blank' ? P('qty-pieces', piecesText(plainCount(item))) : '',
+      item.gift ? `<span class="gift-tag" data-gift-tag title="${esc(t('gift.jobHint'))}">${esc(t('gift.tag'))}</span>` : '',
+      wantsSample(item) ? `<span class="sample-pill" title="${esc(t('admin.sampleHelp'))}">${esc(t('admin.samplePill'))}</span>` : '',
+      item.imports && item.imports.length ? `<span class="import-pill" title="${esc(t('admin.imported.title'))}">${esc(t('admin.imported'))}</span>` : '',
+    ].filter(Boolean);
+    // 2. Where it is made: the printer or workshop (opens «عند المطابع والورش»), the kind of job, its step, the days out.
+    const h = item.house;
+    const proc = item.kind === 'blank' ? '' : P(`proc-tag proc-${p}`, t('proc.' + p));
+    let second = [];
+    if (h && h.state !== 'back') {
+      const d = daysSince(h.at);
+      second = [
+        `<button type="button" class="link-btn small jl-house" data-go-tab="housejobs" title="${esc(t('house.sentOn', { house: h.houseName || '', date: POD.date(h.at) }))}"><bdi>${esc(h.houseName || t('house.away'))}</bdi></button>`,
+        proc,
+        h.step && h.step !== 'sent' ? P('house-step', t(`house.step.${h.step}`)) : '',
+        P('house-days', d ? POD.plural('house.outFor', d) : t('house.outToday')),
+        h.needsSample && !(h.sample && h.sample.ok) ? P('house-sample', t('house.waitsSample')) : '',
+      ];
+    } else if (!h && item.redo && item.status === 'queued') {
+      second = [P('jl-redo', t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(item.redo.reason || '')}</bdi>`];
+    } else second = [proc];
+    second = second.filter(Boolean);
+    // 3. Only when late, in red: the printer's or workshop's day and / or the customer's.
+    const hl = houseLate(item);
+    const cl = customerLate(item);
+    const third = [hl ? t('house.lateBy', { date: day(hl) }) : '', cl ? t('q.lateBy', { date: day(cl) }) : ''].filter(Boolean);
+    const sep = `<span class="jl-sep">${esc(SEP())}</span>`;
+    return `<div class="job-lines">
+            <div class="jl jl-order muted small">${first.join(sep)}</div>
+            ${second.length ? `<div class="jl jl-where small">${second.join(sep)}</div>` : ''}
+            ${third.length ? `<div class="jl jl-late small">${esc(third.join(SEP()))}</div>` : ''}
+          </div>`;
+  }
   function row(item) {
     if (IN_REVIEW.has(item.status)) return reviewQueueRow(item);
     const making = item.status === 'printing';
@@ -1902,10 +1963,9 @@
       <div class="card queue-row${making ? ' is-making' : ''}${isOpen ? ' is-open' : ''}" data-job-row="${esc(item.id)}">
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
-          <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}
-          ${houseLine(item)}${planLine(item)}${whLine(item)}
+          <strong>${esc(tr(item.productName))}</strong>${expressTag(item)}${lateTag(item)}
+          ${jobLines(item)}${planLine(item)}${whLine(item)}
           ${sampleNote(item)}
-          <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [POD.sidesText(item.sides)])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
           ${item.sends && item.sends.length && !item.house ? sendHistory(item) : ''}
         </div>

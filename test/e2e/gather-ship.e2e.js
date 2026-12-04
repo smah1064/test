@@ -74,7 +74,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     assert.match(await row.textContent(), /Order \d+: 0 of 2 finished/);
     // The kind of job beside its one button (QA #4): no printing in house (#240), so it is «Send to printer or workshop»,
     // no «Start» / «Done».
-    assert.strictEqual(await row.locator('.pill.proc-tag.proc-print').textContent(), 'Print');
+    assert.strictEqual(await row.locator('.proc-tag.proc-print').textContent(), 'Print');
     assert.match(await row.locator(`[data-send-toggle="${big.items[0].id}"]`).textContent(), /Send to printer or workshop/);
     assert.strictEqual(await row.locator('[data-status="printing"], [data-status="printed"]').count(), 0, 'no «Start» / «Done»');
     assert.match(await page.locator('#up-next .queue-row', { has: page.locator(`[data-send-toggle="${one.items[0].id}"]`) }).textContent(), /One item: ships as soon as it is finished/);
@@ -211,8 +211,8 @@ test('as approved (QA #68): a finished one-item order reads "One item: ready"; a
     const row = page.locator('.queue-row', { has: page.locator(`[data-house-back="${two.items[0].id}"]`) });
     await row.waitFor();
     assert.strictEqual(await row.locator('[data-send-toggle]').count(), 0, 'no "send to printing house" while it is there');
-    assert.match(await row.locator('.pill.house-days').textContent(), /out since today/);
-    assert.match(await row.textContent(), /Al-Amal, sent /);
+    assert.match(await row.locator('.house-days').textContent(), /out since today/);
+    assert.match(await row.textContent(), /Al-Amal/);
     assert.doesNotMatch(await row.locator('.pill').allTextContents().then((x) => x.join('|')), /Queued/);
     assert.deepStrictEqual(page.errors, []);
   } finally {
