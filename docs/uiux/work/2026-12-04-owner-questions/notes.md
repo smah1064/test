@@ -18,7 +18,7 @@ UI designer, 4 Dec 2026. Quick decision mock-ups, not final designs.
   `page.addStyleTag` for CSS), then the same area captured again.
 - **Blue ring** (`#1d4ed8`): drawn on the picture afterwards (sharp), not in the page. Same spot in BEFORE and AFTER.
 - **Files:** `img/qNN-before.webp`, `img/qNN-after.webp` (largest 69 KB), embedded in `index.html` as data URIs.
-  `sheet-01.png` … `sheet-12.png`: the finished page at 390 px wide, scale 2, with the two word lists opened.
+  `sheet-01.png` … `sheet-16.png`: the finished page at 390 px wide, scale 2, with the three folds opened; cut only between cards, pairs or list rows, so a BEFORE and its AFTER are always on the same piece.
 - **Checks on `index.html`** (opened offline at 360, 390 and 1366 px): 13 cards, no sideways scroll, smallest text
   16 px, 35 pictures all loaded, no console errors, no network requests.
 
@@ -27,18 +27,18 @@ UI designer, 4 Dec 2026. Quick decision mock-ups, not final designs.
 | # | BEFORE (selector / area) | AFTER: what was changed at run time |
 |---|---|---|
 | 1 | «الحسابات» → «الأرباح»: `#acc-over .acc-kwrap` + `#acc-over .acc-st` | In `.acc-st`: sales 37,535 → 36,325 and «٦ طلبات، ٨ قطع» → «٤ طلبات مدفوعة، ٥ قطع»; a new `.acc-line` «لسه ما اتدفعش … ١٬٢١٠ ج.م.» (existing row component); customers' shipping 375 → 225; gross profit 36,325; net 33,925; the note's «٨ قطع» → «٥ قطع». All numbers worked out from the six test orders (the two unpaid ones are 685 + 525). «حسب المنتج» and the order list below would change too; they are outside the crop |
-| 2 | «المراجعة»: `.rv-part-h[data-rv-part=mine]` + `.rv-item` (3 cards; today's order is oldest first: 1004, 1004, 1006) | The paid card (POD-1006) moved first; one pill added to each card's first line using the dashboard's own pills and words: `.pill.pay-paid` «مدفوع», `.pill.pay-pending` «مستنية الدفع»; the sub-line's «الأقدم الأول.» → «المدفوع الأول، وبعده الأقدم.» (placeholder wording, for the UX designer) |
+| 2 | «المراجعة»: `.rv-part-h[data-rv-part=mine]` + `.rv-item` (3 cards; today's order is oldest first: 1004, 1004, 1006) | The paid card (POD-1006) moved first; one pill added to each card's first line using the dashboard's own pills and words: `.pill.pay-paid` «مدفوع», `.pill.pay-pending` «مستنية الدفع»; the sub-line's «الأقدم الأول.» → «المدفوع الأول، وبعده الأقدم.» (`ux.md` §4, a draft); the second sentence is left as today, because it is question 4's |
 | 3 | Shop home and dashboard «اليوم», first screen (360 × 780), side by side | Rough dark sample: `filter: invert(1) hue-rotate(180deg)` on each piece of the page, pictures turned back, page background `#0e1014`. **Not a design**: no colour was chosen; it only shows the direction |
 | 4 | «كل الطلبات» → «افتح الطلب» on POD-1001: top of `#na-panel` to the end of `.dpay` | `.dpay p.small`: «الطلب دخل قائمة الطباعة.» → «الطلب مستني يتبعت.» (the rest of the sentence unchanged). The 11 texts in the card are the "New" rows of `ux-admin.md` §7 about printing; rows already in the approved plan are left out |
 | 5 | Home: `.hm-trust` and the opened question «هشوف التصميم قبل ما يتطبع؟» (two crops, stacked) | `[data-i18n="hm.trust2.proofS"]`: «قبل ما نطبع» → «قبل ما يتطبع»; in the answer «ومش بنطبع غير…» → «ومش بيتطبع غير…». The other nine new wordings in the list are my drafts, not shown in a picture |
-| 6 | Product page (title, `.pp-hero p`, price line) and the cart item (`.cart-item`), stacked | `:root{--ink-3:#697081}`. Computed colour checked: `rgb(123,131,148)` → `rgb(105,112,129)` on both |
+| 6 | Product page (title, `.pp-hero p`, price line) and the cart item (`.cart-item`), stacked; the ring is on the description and the item details only | `:root{--ink-3:#697081}`. Computed colour checked: `rgb(123,131,148)` → `rgb(105,112,129)` on both |
 | 7 | Home: `.hm-trust` | `[data-trust-days="title"]`: «توصيل خلال يومين» → «توصيل خلال يومين عمل». **Checked first: today's tile says «يومين»** (`hm.days.two`, `i18n.js:89`), so it is not done yet |
 | 8 | Order page of POD-1005 (ready design): the item card with `.item-approved` | `.item-approved span`: «✓ وافقت عليها يوم … (النسخة ١)» → «✓ تصميم جاهز» |
 | 9 | A specimen card put into the real home page (site's own Cairo): one line at 400, 500, 600, 700, 800, 900 | The same lines at 400, 400, 700, 700, 700, 700. The two specimens are pixel-identical. Also measured on real screens: every element's weight forced to 400 or 700 (49 elements on home, 85 on the T-shirt page, 137 on «اليوم»): **0 pixels differ** on all three full-page captures |
 | 10a | Cart: the item's action row and the «الاسم» / «رقم الموبايل» fields, stacked | CSS: fields `min-height:44px; font-size:16px`; `.btn, .btn-sm, .chip` `min-height:44px` (centred). Measured: fields 40.3 → 44 px, 14 → 16 px text; «حذف» 32.8 → 44, share 30 → 44, «⋯» 32.8 → 44. No sideways scroll |
 | 10b | Dashboard top, search box focused (Tab, then focus) | `.na-search input:focus{outline:2px solid var(--accent);outline-offset:2px}` (the ring `admin-shell.css:29` already uses). Before: `2px solid #ffc6b8`, border grey |
 | 10c | «المخزن» home: the two `button.btn-link` (background `#efefef`, 2 px outset border, 21 to 22 px high) | Drawn as plain links: no background, no border, 44 px high |
-| 11a | `/book`: `.bk-panel` from the title to the photo field | One `.pill.queued` under the blurb: «الكتاب مطبوع بالإنجليزي» (the page's own words, `book.englishHint`). Place and final wording are the UX designer's |
+| 11a | `/book`: `.bk-panel` from the title to the photo field | One `.pill.queued` directly under the blurb (`#bk-blurb`), above the first field: «الكتاب مطبوع بالإنجليزي.» (`ux.md` §5; no mention of an Arabic edition). The ring is on the blurb area in both pictures. Drawn as a pill for now: a draft. `ux.md` also shortens the hint further down the form (outside the crop, not drawn) |
 | 11b | `/account` of a customer who ordered as a guest (POD-1005), then signed up with the same mobile: «لسه مفيش طلبات.» | **Not a run-time page edit:** in my scratch data only, POD-1005 was given the account's id (what the fix would do), the server restarted, and the same page captured. The order card is drawn by today's code |
 | 12 | Dashboard «اليوم», first 640 px | The same file twice: a rename of colours changes no pixel |
 | 13 | New captures of today's screens, BEFORE only: (a) order panel of POD-1002; (b) «الإنتاج», top and the last group «مستني الدفع» joined with a "…" gap; (c) «كل الطلبات» with the connection off; (d) cart, «تأكيد الطلب» pressed with an empty form; (e) the «المزيد» sheet | No AFTER: each is a design task of its own |
@@ -84,3 +84,32 @@ working paper in system fonts, not a site screen.
 - Context7 could not be reached from this session (proxy refused the host); no library documentation was needed.
 - Commit `ce8ffac` ("Owner questions sheet (in progress)") appeared on the branch while I worked; it was not made by
   me. The files in this folder have changed since.
+
+## Revision after QA (4 Dec, `qa.md` and the UX designer's `ux.md`)
+
+The 13 numbers are unchanged. Pictures made again: `q06-before/after` (ring on the description only, not the
+price) and `q11a-before/after` (final line with its full stop, same spot ringed). All other pictures are as before.
+
+- **Card 1:** "What changes" names the screens that follow the same rule and are not drawn («الإحصائيات», Finance's
+  «اليوم», the per-product and order lists); a caption explains cost 0 / «هامش ١٠٠٪» and why «لسه ما اتدفعش» shows twice.
+- **Card 2:** the top line and the marks are said to be drafts; the card says the rest of the top line is question 4's.
+- **Card 4:** retitled to "the 14 team texts that speak of printing at our place"; the fold is split as `ux.md` §2
+  (5 print list / queue, 5 other print words, 1 Finance role line, 3 more found) with its corrected drafts; "drafts,
+  final words come back to you" added.
+- **Card 5:** the plan's history is a note above the pictures ("a yes here changes that part of the plan"); twelve
+  texts including the email; six more listed as "also found, same kind"; `ux.md` §3's drafts; the title says
+  "neutral words such as…". The card says a yes covers what is listed in the fold (the twelve and the six), as
+  `ux.md` recommends. The two «…مخصوص ليك» email lines are left to #253 and are not on the sheet.
+- **Card 6:** the value "awaits the design-system specialist's confirmation".
+- **Card 9:** "this one is ours to settle; ignore it if you like".
+- **Card 10:** a fold lists the «الورش» / «خامة» fixes of `ux.md` table 1a (today → new) and the four word pairs of
+  table 1b (37 more lines); for the new-item example the batch shows the words-only fallback, with "the example
+  follows the chosen kind" as an option; "No new look" and "All 44 px" are softened (44 px **high**; share and «⋯»
+  stay about 35 px wide).
+- **Card 11a:** `ux.md` §5's line and place; the caption says draft.
+- **Checked for the UX designer:** the long Finance chip «موردين (خامات سادة ومستلزمات إنتاج وتغليف)» at 360 px is
+  327 px wide (244 today) inside the chip row, which already scrolls sideways; the page itself does not scroll. It
+  fits, but takes almost the whole row; the bare «موردين» fallback of `ux.md` is tidier. Rows 3 to 12 of card 10 and
+  the longer card 4 sentences were not drawn on their screens.
+- **Checks on the revised page** (offline, 360 / 390 / 1366 px, folds open): 13 cards, no sideways scroll, smallest
+  text 16 px, 35 pictures, no console errors, no network requests.
