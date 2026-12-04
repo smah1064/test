@@ -1,6 +1,6 @@
 # Review of the process picture, pages 5 and 6 (stock and money), before the owner sees them (round 1)
 
-Task `2026-12-04-admin-panel`. Design QA reviewer, for the chief of staff, 4 Dec 2026, 13:40 to 14:25 Cairo.
+Task `2026-12-04-admin-panel`. Design QA reviewer, for the chief of staff, 4 Dec 2026, 13:38 to 14:15 Cairo.
 
 Reviewed: the eight pictures `process/process-08.png` to `process-15.png` (page 5, stock, parts 1 to 4; page 6,
 money, parts 1 to 4), their source `process/stock-money.html` and the UI designer's `process/notes-stock-money.md`.
@@ -22,18 +22,18 @@ The two flows are drawn as the record states them: 12 stock steps and 12 money s
 the record's people and screens; 19 exception cards in the record's order; all 124 Arabic names letter for letter.
 No owner rule is broken. Nothing is cut, squeezed or on top of other text.
 
-What stops it is what his answer would mean, and three lines that are not true as drawn. **Seven must-fix items.**
+What stops it is what his answer would mean, and three places that do not state things as they are. **Seven must-fix items.**
 Four are about the answer: a plain "yes" can be read as a yes to questions 5 to 8 (issue 1); "5" and "6" are both
 pages and questions (issue 2); question 8 is the one whose recommended answer is "no", in the green chip
 (issue 3); question 7 puts "we recommend: yes" on a fact and promises that "we type each one's days today"
-(issue 4). Three are about truth: S11 puts the print check before the storekeeper's count, page 1 puts it after
+(issue 4). Three are about the facts: S11 puts the print check before the storekeeper's count, page 1 puts it after
 (issue 5); money card F says we go on owing a difference we refused, and the dashboard says the opposite (issue 6);
 questions 5 and 6 do not say what he already decided on 2 and 3 Dec (issue 7).
 
-All are changes of words and labels, not of the drawing. Four of them (issues 1, 2, 12 and 16) are faults that
-pages 1 to 4 had this morning and lost at 13:51: until pages 5 and 6 follow, the two parts do not read as one
-document. Round 2 can be limited to `process-09` (S11), `-11`,
-`-14` (cards F and I), `-15` and the changed lines.
+All seven are changes of words and labels, not of the drawing. Four issues of the list below (1, 2, 12 and 16)
+are faults that pages 1 to 4 had this morning and lost at 13:51: until pages 5 and 6 follow, the two parts do not
+read as one document. Round 2 can be limited to `process-09` (S11), `-11`, `-14` (cards F and I), `-15` and the
+changed lines.
 
 Counts: 7 must fix, 11 should fix, 4 cosmetic.
 
@@ -150,23 +150,26 @@ they ask for (row 3 of the checks), then each use of "supplier", "printer", "wor
 "made", "pay" and "Management" read in its sentence.
 
 **The three lines I read again in the dashboard's files** (not run): the words for a refused difference
-(`public/js/i18n-admin-finance.js:849`, `:858`, `:875`; issue 6); the words of «الشركاء والأصول»
-(`public/js/i18n-admin-books.js:688` to `:690`; issue 13); the refund form asks «رجّعت كام؟» ("how much was given
-back?", `public/js/i18n.js:1464`), which agrees with M10's "sent back outside the dashboard first".
+(`public/js/i18n-admin-finance.js:848`, `:858`, `:875`; issue 6); the words of «الشركاء والأصول»
+(`public/js/i18n-admin-books.js:688`, `:690`, `:710`; issue 13); the refund form asks «رجّعت كام (ج.م)؟» ("How much
+was given back (EGP)?", `public/js/i18n.js:1464`), which agrees with M10's "sent back outside the dashboard first".
 
 **The four questions, for an earlier answer.** The record says where it looked (`CLAUDE.md`, the digest, the
 plan, the warehouse and accounting decisions, the 4 Dec answers, #202 with its comments). I looked again at
-`CLAUDE.md`, the 4 Dec `owner-decisions.md` (a search for the four subjects: nothing), the 38 issues updated today
-(titles, read only, 13:55 Cairo) and the last 12 comments of #202: the newest, of 13:47 Cairo, is his answer on
-#267 (the cost of a kept return), not on any of the four. None is answered. The three questions of the maps that
+`CLAUDE.md`, the 4 Dec `owner-decisions.md` (a search for the four subjects: nothing), the titles of the issues
+updated today (read only: 38 at the first look; again at 14:09 Cairo, nothing new on the four subjects) and the
+newest comments of #202: the last, of 13:47 Cairo, is his answer on #267 (the cost of a kept return), not on any
+of the four. None is answered. The three questions of the maps that
 the record dropped or moved (refunds up to the limit; expenses up to the limit; one place for the limit) are not
 on the pictures, and M5 and M10 state what he decided ("every expense… waits", a refund "waits for Management").
 
 **Library documentation.** The Playwright calls of the measuring script (an element's picture, the viewport and
-the picture scale) were checked for version 1.63 through the Context7 connector, as `CLAUDE.md` asks.
+the picture scale) were checked for version 1.63 through the Context7 connector, as `CLAUDE.md` asks (the
+repository's own `context7` server does not connect from here; the connector does).
 
 Scripts, results and the cut pictures: `/tmp/claude-0/s/648517087483/scratchpad/admin/qa-stock-money/`
-(`measure.js`, `cmp.js`, `slice.js`, `out/sm-w390.json`, `out/sm-w390-text.txt`, `slices/`).
+(`measure.js`, `cmp.js`, `slice.js`, `out/sm-w390.json`, `out/sm-w390-text.txt`, `slices/`; for the 13:51
+redraw of pages 1 to 4: `measure2.js`, `cmp2.js`, `out/ord2-w390.json`, `out/ord2-w390-text.txt`).
 
 ## Not checked
 
@@ -174,9 +177,11 @@ Scripts, results and the cut pictures: `/tmp/claude-0/s/648517087483/scratchpad/
   These lines of the pictures rest on the code only (the record's "read", "not run"): M7 (their invoice matched),
   M11 (cheques, receipts, petty cash, salaries), M12 (the month's lock), stock cards E (its amber line) and H,
   stock hand-off 4, money cards F and I. The pictures do not say so.
-- "5,000 EGP today" (M1) is the limit seen on the test copy and in his plan of 29 Nov; I did not look at the live
-  site, which this account never opens.
+- "5,000 EGP today" (M1) is the record's figure, from the test copy; the live site's setting was not looked at
+  (this account never opens it).
 - The pictures on a real phone, and inside the app he reads them in (how it shows a picture 5.4 times taller than
   wide, and in which order it lists fifteen of them).
-- Pictures 03 to 07 by eye, and whether the order review's fixes for pages 1 to 4 are in: they were not redrawn
-  when I looked (the files are of 13:29 Cairo).
+- Pictures 03 to 07 by eye (their text was read from the page, which they match pixel for pixel).
+- Whether the 13:51 redraw of pages 1 to 4 answers the order review: that is that review's round 2. I read the
+  new pages only to compare pages 5 and 6 with them. If pages 1 to 4 change again, the comparison lines of this
+  record (issues 5, 9, 10, 11 and 19, and check 8) must be read against the new text.
