@@ -1132,3 +1132,130 @@ NEW:
 Applied by the chief of staff (4 Dec, about 19:50 Cairo): rows 1, 2, 3 and 6 as written. Rows 4 and 5 applied with
 plainer words ("none is on #282 yet", "not yet on #282"): the file must not promise a comment that still needs
 Management's OK to send.
+
+## c10b.md (card 24)
+
+**Verdict: pass with fixes (3 rows).** The card (24, parts 24a and 24b, with its small print) is quoted character for character (checked by script against `next/cards-2.md`). Nothing is asked beyond the card and its three pictures: "Your yes also covers" is built as a rule only and "Not covered" is marked not built (the amber sign on the fold's title, suppliers, the sign in the list, the days as a must). All card-text rows of `next/qa-2.md` (24.1 to 24.8, 24.13) are applied in the card; the four notes for the build file (24.9 to 24.12) are carried (points 3 and "What this replaces", "For the main chat" 1 to 3, the notes' out-of-date description). The three Arabic pictures and the six builder pictures (1366 ar, 360 en) show what the file says: fold open under «شغل عندهم دلوقتي (٢)», days line with value-only amber tag, hint and «حددها» in one row, «لسه ملهاش ميعاد», the window with 30 typed. Code checks hold: `jobRows()` and `jobsHtml()` lines, `supplierDialog()`, `termsOf` (empty box drops `termsDays` for a house), `partySummary`, `openItems(…, p.termsDays || 0)`, the due day set at a supplier's bill (`src/app.js:11134`), the label «بيانات مورد» (`src/roles.js:302`), the «حددها» hidden for a deleted account (`p.gone`), `.na-fold`, `.na-tag.amber`, `.link-btn`. NEW keys do not exist today. The two faults named as "on #282" (colon in the label, «بيانات مورد») are the ones in comment 7421489823; nothing else is claimed there. Rules kept: role names, no secrets, «المطبعة / الورشة», no «مورد» for them, 24b for printers and workshops only.
+
+### Row 1. c10b.md
+`c10.md` lines 41 to 42 ("Nothing changes in how they are stored or counted") and line 165 (point 4: "no change … to how late is counted") now contradict 24b for an account with no days, and the "What this replaces" list does not name them.
+OLD:
+```
+4. Also settled by this file: lines 44 to 47 (where the jobs already back go: now drawn, the page may be released with
+```
+NEW:
+```
+4. **Lines 41 to 42** ("Nothing changes in how they are stored or counted") and **line 165** (point 4 of "For the main
+   chat": "no change … to how late is counted"): still true for how the days are saved, and for counting when the days
+   are above 0 or 0 typed, but no longer for a printer or workshop whose days are not set: that counts nothing late
+   (24b below).
+5. Also settled by this file: lines 44 to 47 (where the jobs already back go: now drawn, the page may be released with
+```
+
+### Row 2. c10b.md
+The card says the fold shows "20 at a time". Today «اعرض» redraws the whole page (`renderParties()`), which would close a fold the person opened, so the button would hide what it just showed. The file says "the page keeps its place" but not that the fold stays open.
+OLD:
+```
+| Fold | More than 20 back | 20 newest, then today's «اعرض {n} كمان» (adds 20, the page keeps its place), the note last. Not drawn. |
+```
+NEW:
+```
+| Fold | More than 20 back | 20 newest, then today's «اعرض {n} كمان» (adds 20; the page is redrawn by `renderParties()` as today, so the fold must stay open after it, or the button would close what it just showed), the note last. Not drawn. |
+```
+
+### Row 3. c10b.md
+The placeholder at the end is unfilled.
+OLD:
+```
+**Checked before sending:** [left for the checker]
+```
+NEW:
+```
+**Checked before sending:** the card text above is copied from `next/cards-2.md` (card 24) character for character; the three Arabic pictures and the six builder pictures exist and show what this file says; the cited code lines, keys and CSS classes were checked; the comment on #282 (7421489823) holds the two faults named (design QA, `handoff/check.md`, section "c10b.md (card 24)").
+```
+
+### Judgement (not rows)
+- 24a: the fold also takes jobs whose place is not known and a redone job's earlier trips (as `jobRows()` sorts them), under a title that says «رجع منهم». The card says "the jobs already back"; the file's placing of the others comes from QA 24.11 and is needed so no job disappears (today's full list goes). Left as written; say if you want it asked.
+- 24a state rows: "open stays open" after saving a cost is not on the card; it follows from the same fix as row 2 and costs nothing extra.
+- 24b: the «اليوم» line and the list tiles drop for accounts with no days: covered by the card's words and said so; the file's "payables totals" are the list's tiles (`totals`), nothing more was found on screen.
+
+## c11b.md (card 26)
+
+**Verdict: pass with fixes (6 rows).** The card (26, with its small print and pictures line) is quoted character for character (checked by script against `next/cards-2.md`). Nothing is asked beyond the card and its seven pictures; "Your yes also covers" is a rule only; the bars are "Do not change"; the other roles' computer menus stay "not drawn, built from the same order" as already ruled. The six lists in the table match `c11.md`'s «المزيد» table and `notes-c11b.md` entry for entry. The two placements of `c11.md` points 3 and 4 are now said to be confirmed by the owner for the phone list only. The notes row 26.6 is carried (31 px space, 16 px class, Catalogue badge after card 15, the storekeeper's `BAR.warehouse`, English list, the test, now at 48 px). Code facts hold: `openSheet()` at `admin.js:540`, `BAR` at `:443`, `#na-nav`, the sheet CSS (padding 8 + grab 4 + 5 + collapsed margin 31 = 48 px; the «✕» ends at 54 px). The storekeeper's bar listing «الإنتاج» is correctly said to be NOT on #282 (only with his OK); F20 is the earlier fault. The English builder pictures match (second place «My requests», «Warehouse» alone, no badge for the storekeeper). Measure: 58 px appears only as "the earlier figure was wrong"; the numbers 48, 54, 6, 72 agree with the pictures. Rows are about wording that is wrong or stale.
+
+### Row 1. c11b.md
+Question 4 is quoted with "you approved"; `owner-answers.md` records it as "the order he approved". A quotation mark should carry the recorded words.
+OLD:
+```
+phone, in the order you approved." Question 5 was "For each yes, shall I send it to the main chat as soon as its build
+```
+NEW:
+```
+phone, in the order he approved." Question 5 was "For each yes, shall I send it to the main chat as soon as its build
+```
+
+### Row 2. c11b.md
+"The first entry's top moves from 27 px to 48 px" is wrong for today: 27 px is where today's first heading starts; today's first entry starts at 46 px (`notes-c11b.md`). A builder reading it would think the entry moves down by 21 px, when it moves down by 2 px.
+OLD:
+```
+- **31 px of space above the first entry when no heading comes before it**, so the «✕» (`.na-sheet-x`, top 10 px,
+  44 × 44) does not sit on that entry's badge. Measured in the pictures: the first entry's top moves from 27 px to
+  **48 px** below the sheet's top (the 31 px margin collapses with the grab bar's 10 px bottom margin); the entry's box
+```
+NEW:
+```
+- **31 px of space above the first entry when no heading comes before it**, so the «✕» (`.na-sheet-x`, top 10 px,
+  44 × 44) does not sit on that entry's badge. Measured in the pictures: today the first entry starts 46 px below the
+  sheet's top (under the first heading, which starts at 27 px); with this rule it starts at
+  **48 px** below the sheet's top (the 31 px margin collapses with the grab bar's 10 px bottom margin); the entry's box
+```
+
+### Row 3. c11b.md
+Same wrong figure in "Components and tokens".
+OLD:
+```
+Result, as drawn and approved: the entry starts 48 px
+   below the sheet's top (it was 27 px) and its badge
+```
+NEW:
+```
+Result, as drawn and approved: the entry starts 48 px
+   below the sheet's top (today the first entry, under its heading, starts 46 px) and its badge
+```
+
+### Row 4. c11b.md
+"As in the Arabic pictures" is not true: the Arabic pictures are the files he saw (put back to commit `ea54784`); in them the ring around the first entry still touches the lower edge of the «✕» box by a few px (seen in `c11b-1-after` and `c11b-2-finance`). Only the English builder pictures carry the later ring correction.
+OLD:
+```
+rings start 3 px under the «✕» box, as in the Arabic pictures, where the «✕» is on the left.
+```
+NEW:
+```
+rings start 3 px under the «✕» box. This ring correction is only in these English pictures: in the Arabic pictures he saw, the ring around the first entry still touches the lower edge of the «✕» box by a few px (a picture device, not part of the design; the «✕» is on the left there).
+```
+
+### Row 5. c11b.md
+The QA verdict says the ring row (26.5) was a redraw that cleared the «✕» box; in the Arabic pictures he approved the ring around the first entry still touches it. The verdict must match what he saw.
+OLD:
+```
+the blue rings crossing the headings and the «✕», a redraw of the rings only, nothing in the design changed).
+```
+NEW:
+```
+the blue rings crossing the headings and the «✕», a redraw of the rings only, nothing in the design changed; in the Arabic pictures he saw, the ring around the first entry still touches the «✕» box's lower edge by a few px, and only the English builder pictures have it clear).
+```
+
+### Row 6. c11b.md
+The placeholder at the end is unfilled.
+OLD:
+```
+**Checked before sending:** [left for the checker]
+```
+NEW:
+```
+**Checked before sending:** the card text above is copied from `next/cards-2.md` (card 26) character for character; the seven Arabic pictures and the six English builder pictures exist and match the lists in the table; the measure (48 px, margin collapse) was recomputed from `public/css/admin-shell.css`; the cited code lines and keys were checked (design QA, `handoff/check.md`, section "c11b.md (card 26)").
+```
+
+### Judgement (not rows)
+- The 48 px top leaves the first entry's box 6 px under the «✕» box (the badge is clear, as the file says). The review (26.6) had said "58 px, no overlap"; the corrected figure means the «✕» covers the top 6 px of that entry's end side. Harmless to the tap (the entry is 48 px high), and approved as drawn; say if you want the rule at 41 px instead of 31 px.
+- The English builder pictures show made-up first names in the signed-in line (Arabic text); the file says so and uses role names only.
