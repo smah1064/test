@@ -72,6 +72,11 @@ Each list then ends as today: who is signed in, «غيّر كلمة السر ب�
      fully visible. Today's first heading takes 19 px (its entry starts at 46 px).
    - **Why not the same top as today's first entry (46 px):** that would still touch the «✕», so the list starts
      below the «✕» row instead. One CSS rule; no other change.
+   - **Correction (measured 4 Dec, while drawing the English pictures):** the 31 px margin collapses with the grab
+     bar's 10 px bottom margin. In the pictures as drawn, the first entry's top is therefore **48 px** below the
+     sheet's top, not 58 px: it starts 6 px above the «✕» box's bottom (54 px). The badge sits lower (its centre is about 72 px down) and is clear of the «✕».
+     A top of 58 px would need `margin-top: 41px`. The rings in the AFTER pictures now start 3 px under the «✕» box
+     (redrawn again, Arabic and English); the list itself is drawn as before (48 px).
 
 ## What reads badly (for the builder and the reviewer)
 
@@ -84,3 +89,31 @@ Each list then ends as today: who is signed in, «غيّر كلمة السر ب�
 - **Names in the pictures.** The sheet's own line «<name>، <role>» shows the test people's made-up names; file names
   and these notes use roles only.
 - **Rings redrawn (qa-2 row 26.5).** In every AFTER picture each ring is now drawn inside its entry's own box, starting at least 5 px below the heading above it and clear of the «✕» box; nothing else changed.
+
+## Hand-over pictures
+
+The six AFTER lists in English at 360 for the builder, in `img/handoff/`: `c11b-1-after-360-en.webp`,
+`c11b-2-operations-360-en.webp`, `c11b-2-finance-360-en.webp`, `c11b-2-catalogue-360-en.webp`,
+`c11b-2-marketing-360-en.webp`, `c11b-2-storekeeper-360-en.webp`. They use the same method, data and rings as the
+Arabic ones. Card 15 is applied, with the same space above the first entry and 16 px above «Warehouse». There is no
+computer picture, because the list exists only on a phone.
+
+- **Forced choice:** the two group headings that have no key today come from `proposal/handoff/c11.md`: «Customers»
+  and «Reports and set-up». Every other heading and entry uses today's English keys. No heading or entry was left
+  without English.
+- **Forced choice:** in English the sheet runs left to right, so the «✕» sits on the right, above the badges. The
+  rings start 3 px under the «✕» box, as in the Arabic pictures, where the «✕» is on the left.
+- **Forced choice:** «Warehouse» has no heading, so it stands alone with 16 px of space above it, as in Arabic.
+- **Seen, not changed:** for every role but Management, the second-place entry reads «My requests»
+  (`sh.myRequests`); Management's reads «Approvals».
+- **Seen, not changed:** the storekeeper's role reads «Warehouse» in the signed-in line, the same word as the
+  warehouse tab on its bar.
+- **Seen, not changed:** the Catalogue bar says «Designs», while «More» says «Ready designs» elsewhere
+  (Management's list). These are today's two keys.
+- **Seen, not changed:** the signed-in line shows the person's Arabic name next to the English role (for example
+  «<name>, Finance»). The test names are made up, and the files use role names only.
+- **Seen, not changed:** the storekeeper's «My requests» has no badge in the test data. Catalogue's «Rights requests»
+  has no badge either, as in the Arabic picture.
+
+
+Note by the chief of staff (4 Dec, about 21:20 Cairo): the six Arabic AFTER pictures in `next/img/` were put back to exactly the files Management saw and approved (commit `ea54784`); the ring correction above stays only in the English builder pictures in `next/img/handoff/`. The list itself is the same in both.
