@@ -8,16 +8,17 @@ what `study/decisions-digest.md` carries. Specialists read the digest, not the l
 ## 1. Verdict: reliable after corrections
 
 - **What holds.** All 144 decision rows and all 25 "two sources disagree" rows were opened at one or more of the
-  sources they name. The quotations are exact (115 were compared with their issue or comment by a script, then by
-  eye), the dates are right, and the ledger is careful about what is his own words and what is a chat's record.
-  I found no invented decision.
-- **Wrong: 8 of the 169.** Four wrong readings: row 111 (and item 9 of its section 5) says the books show four
+  sources they name. The quotations are exact (115 were compared with their issue or comment by a script; the
+  few it could not match were read by eye and were there), the dates are right, and the ledger is careful about
+  what is his own words and what is a chat's record. I found no invented decision.
+- **Wrong: 9 of the 169.** Four wrong readings: row 111 (and item 9 of its section 5) says the books show four
   tabs on a phone, which he replaced on 3 Dec; conflict 8 quotes card 13 with words that are not on the card;
-  row 7 gives a rule of the «marketing» chat as a rule for everyone; conflict 16 is not a conflict. Four small
-  imprecisions: rows 36, 106, 115, 116.
-- **Overtaken since it was written: 12 more rows, 2 conflicts and most of its section 4.** The ledger read the
-  issues at about 06:30. Since then #251, #254, #256, #257, #259, #260 and #261 went live (08:27), #258 at 06:41,
-  #249 was built as D-75, and conflict 25 was answered by him at 06:31.
+  row 7 gives a rule of the «marketing» chat as a rule for everyone; conflict 16 is not a conflict. Five small
+  imprecisions: rows 36, 81, 106, 115, 116.
+- **Overtaken since it was written: 10 more rows** (17, 29, 59, 65, 74, 79, 98, 107, 119, 127), **4 conflict
+  rows** (6, 9, 23, 25) **and nine of the eleven lines of its section 4.** The ledger read the issues at about
+  06:30. Since then #251, #254, #256, #257, #259, #260 and #261 went live (08:27), #258 at 06:41, #249 was built
+  as D-75, and his answer to conflict 25 was recorded at 06:31.
 - **Missed: 20 decisions** (section 6), found by reading every issue comment since 25 Nov, `CLAUDE.md`, and the
   decision files. Most are small and already live; four bite on this task (M5, M6, M13, M18).
 - **The headline conflict** («مستني الدفع» in «الإنتاج») is real but is not what the ledger says it is: section 3.
@@ -40,7 +41,8 @@ what `study/decisions-digest.md` carries. Specialists read the digest, not the l
   lines 199 to 227), `public/js/admin.js` (`BAR` line 443, the filter keys line 2040, `renderAwaitingPay` about
   line 1993), `public/js/admin-books.js:30-50`, `public/js/common.js` (`backStep`), `src/app.js:9970`, the menu's
   names in `public/js/i18n-admin-shell.js`, the warehouse's tab names in `public/js/i18n-admin-warehouse.js`.
-- **Not done:** no browser, no live site, no pictures opened except card 13's.
+- **Not done:** no browser, no live site. Two pictures opened: card 13 (`sheet-15.png`) and the warehouse
+  picture `docs/warehouse/pictures/wh-1-home-ar-1366.png`.
 
 ## 3. The headline conflict: where «مستني الدفع» ("waiting for payment") sits in «الإنتاج» ("Production")
 
@@ -83,7 +85,7 @@ ledger hold as records; item 5 of its section 5 holds too ("any new order must b
 |---|---|---|---|---|
 | 1. The look stays | 1, 2, 3 | holds | "Only the structure changes" is the UI/UX chat's sentence in #67's body, which he approved with "Yes for all". The three bolder options were for the shop: "he does not like them: today's design is better for him for now". | `docs/uiux/review-2026-11-28/README.md`; #67 body; `SCREENS-BRIEF.md` lines 29 to 46 |
 | 2. The 29 Nov frame | 31, 41, 43, 52, 53 | holds | Menu in six groups, phone bar of four with «المزيد», «اليوم» per role, one search, side panels, shared parts: all in "What he approved, 1. The layout". | #67 body |
-| 3. Four menu decisions since | 36, 37, 38, 39 | holds, one name to fix | The older stock entry has been «المخزون» ("Stock") since 3 Dec (D-73), not «الخامات والمخزون». W-19 gives the move into «المخزن»; its place after «المطابع والورش» comes from the wiring commit, with no words of his about the place. | W-19; commit `dc95f8a`; #139 C1; #142 C2, C4; `public/js/i18n-admin-shell.js:29` |
+| 3. Four menu decisions since | 36, 37, 38, 39 | holds, one name to fix | The older stock entry has been «المخزون» ("Stock") since 3 Dec (D-73), not «الخامات والمخزون». W-19 gives the move into «المخزن». Its place after «المطابع والورش» is as in picture wh-1, which I opened: one of the warehouse pictures he approved on 3 Dec. That picture shows the whole menu as it is today, down to «الكوبونات»; the menu was not the question he was asked. | W-19; commit `dc95f8a`; `public/js/admin.js:484`; `docs/warehouse/pictures/wh-1-home-ar-1366.png`; #202 C3; #139 C1; #142 C2, C4; `public/js/i18n-admin-shell.js:29` |
 | 4. No printing in house; nothing without an order | 12, 13, 73, 49 | holds | — | `CLAUDE.md`; #240 body and C2; #202 C19 |
 | 5. «مستني الدفع» last; Review before payment | 70, 79; conflict 8 | row 70 holds; conflict 8 wrong; row 79 now live | Section 3 above. Review before payment and paid first is live since 08:27 (#257). | #67 body; card 13; #257 C1 |
 | 6. Per product, none "main"; the board is its own screen | 84, 86, 87, 32 | holds | Row 84 rests on a commit message ("as Management approved (30 Nov)"); the picture he saw is not in the repository. | commit `37b51b0`; #143 body, C1, C2; #157; #158; #122 |
@@ -102,6 +104,7 @@ ledger hold as records; item 5 of its section 5 holds too ("any new order must b
 | 115 | imprecise | The fold of row 1 is at 600 px or less and only while a books tab is open; the computer and tablets are unchanged. | D-59; #186 |
 | 106 | imprecise | "B" is recorded as his OK to send three more Statistics points. That the default period stays «الشهر ده» is recorded as "Owner's choice, so no change", with no words of his. The same in its 3.2. | #123 C1 |
 | 36 | imprecise (a name) | The hidden older entry is «المخزون» ("Stock") since 3 Dec (D-73). Conflict 19 and row 96 use the old name for the old screen, which is right for their dates. | `i18n-admin-shell.js:29`; commit `02a2d5a` |
+| 81 | imprecise (its last column) | Choice A is: a "sample first" job shows its instruction on the job itself; "No separate sample step or record of the customer's answer (option B was not chosen)". So "the sample step stays visible on the job" should read "the sample instruction stays visible on the job". The sample's check on the board came on 30 Nov. | #35 C1; commit `37b51b0` |
 | 17 | held; now live | `--ink-3` is `#646b7a` everywhere since 06:41. | #258 C1 (live `f5126ba`) |
 | 29 | held; now live | The dashboard's "print queue" texts say «مستني يتبعت» ("waiting to be sent"); Finance's role line is «(إرسال للمطابع والورش، وفحص، وشحن)». | #259 C1 (live `49d110b`) |
 | 74 | held; now live | As approved; a late job's row is about 220 px on a 360 px phone (the picture aimed at 190 to 200). | #251 C1 (live `49d110b`) |
@@ -126,7 +129,7 @@ ledger hold as records; item 5 of its section 5 holds too ("any new order must b
 | 117 | "Agree about d50" is #142 C10. |
 | 125 | "Send main chat later phases as well" is in #103's body only. |
 
-### 4.4 Rows that hold as written (119), by the source opened
+### 4.4 Rows that hold as written (118), by the source opened
 
 | Rows | Source opened |
 |---|---|
@@ -147,7 +150,7 @@ ledger hold as records; item 5 of its section 5 holds too ("any new order must b
 | 42, 121, 123, 124 | #75 body |
 | 21, 137 | #183 body, C1, C5; #201 |
 | 131, 132 | #110; `docs/uiux/decisions-2026-11-30/README.md` |
-| 14, 20, 23, 24, 28, 30, 32, 55, 63, 66, 71, 80, 81, 82, 97, 102, 105, 109, 118 | #64 · #76 C2 · #41 body · #43 C1 · #4 C7, C10 · #246 · #122 and commits `37b51b0`, `fa039da` · #68 C1 · #9 C2 · #74 · #42 · #39 body and commits `1105b5a`, `9ad743e` · #35 C1 · #99 body and #88 C2 · #229 · #230 · #47 C4 · #161 C1, C2 · #184 and D-57 |
+| 14, 20, 23, 24, 28, 30, 32, 55, 63, 66, 71, 80, 82, 97, 102, 105, 109, 118 | #64 · #76 C2 · #41 body · #43 C1 · #4 C7, C10 · #246 · #122 and commits `37b51b0`, `fa039da` · #68 C1 · #9 C2 · #74 · #42 · #39 body and commits `1105b5a`, `9ad743e` · #99 body and #88 C2 · #229 · #230 · #47 C4 · #161 C1, C2 · #184 and D-57 |
 | 19, 108 | #145 body, C2 and commit `7d8c54b`; D-4 |
 | 18 | #67 C3; the comment in `public/css/admin-shell.css` |
 | 34, 35, 40, 45, 48, 61, 72, 77, 84, 88, 120, 122, 129, 140, 144 | **Commit messages only** (`377a704`, `780817d`, `d18adce`, `8a828da`, `7cab218`, `7a7a972`, `397e674`, `e3a5fb4`, `006c02f`, `37b51b0`, `0fb2bcb`, `de9a63c`, `b5c177d`, `4f17168`, `c005c06`). Each says what the ledger says. Where a message says "Management's approved picture", I did not see the picture. |
@@ -179,6 +182,13 @@ ledger hold as records; item 5 of its section 5 holds too ("any new order must b
   points 1, 2, 4, 5 live; point 3 waits for the SMS code.
 - **6, what it could not confirm:** `docs/warehouse/decisions.md` on this branch now has W-94 and W-96 to W-99
   (merged at 12:35). The no-in-house plan's stage 5 (warehouse) is live with #261.
+- **For the words specialist, not a ledger error:** row 87 names the part «مين يطبع كل منتج» ("who prints each
+  product"). That is still its title on the screen (`public/admin.html:346`, `houses.mapTitle`, English "Who
+  prints each product"), while the screen's lead says «مين بيعمل كل منتج» ("who makes each product",
+  `i18n-admin-tools.js:14`). The title is the 29 Nov picture's; the wording rule of 30 Nov is later. Also
+  `public/js/i18n.js:1320-1321` still holds «اعمل عينة واحدة الأول» and "make one piece, check it … then make the
+  rest" for a "sample first" job (choice A of 29 Nov, written when we made things ourselves); I did not check
+  whether the screen still shows them.
 
 ## 5. Brought up to this morning
 
@@ -192,7 +202,7 @@ ledger hold as records; item 5 of its section 5 holds too ("any new order must b
 | #258 | live `f5126ba`, 06:41 | The hint grey `--ink-3` is `#646b7a` on every screen. | 17 |
 | #259 | live `49d110b` | The "print queue" texts say «مستني يتبعت»: payment hints and results, Review's lines, Finance's role line, warehouse lines, the shop-edit save, the printers' help, the activity log's «الإنتاج». No customer text says "we print". Plan §3.4 notes the change. | 28, 29; conflicts 6, 23 |
 | #260 | live `49d110b`, D-74 | An order paid in advance and not marked paid is out of sales, costs, profit and the per-product list, in «الحسابات», «الإحصائيات» and the «الأرقام» card. A new line «لسه ما اتدفعش» under the sales, hidden when everything is paid. Money that did come in still counts in «فلوس دخلت فعلًا». | 107; 1.3 «الحسابات» |
-| #261 | merged, live `49d110b` | «المخزن»: «مكان الإنتاج» is «مكان التسليم»; the waste form is for damage with us only («تلف عندنا بس: في التخزين أو النقل», no «طباعة غلط»); a gap at a printer or workshop is charged to it, and only Management can make it our waste, from «الموافقات»; the tab «المطابع والورش»; about 60 texts say «المطبعة/الورشة». The job's send panel gains «الخامة السادة اللي رايحة معاها» and makes the hand-over slip (waiting for the place's storekeeper to press «سلّم» when the sender lacks the tick; our free pieces already there count first). A job back with no slip is flagged «خلصت من غير إيصال» on «المطابع والورش» and on the order's card. A slip refuses production supplies. | 98; 76, 91, 93, 100, 143 (more behind them); conflict 25 |
+| #261 | merged, live `49d110b` | «المخزن»: «مكان الإنتاج» is «مكان التسليم»; the waste form is for damage with us only («تلف عندنا بس: في التخزين أو النقل», no «طباعة غلط»); a gap at a printer or workshop is charged to it, and only Management can make it our waste, from «الموافقات»; the tab «المطابع والورش»; about 60 texts say «المطبعة/الورشة». The job's send panel gains «الخامة السادة اللي رايحة معاها» and makes the hand-over slip (waiting for the place's storekeeper to press «سلّم» when the sender lacks the tick; our free pieces already there count first). A job back with no slip is flagged on «المطابع والورش» and on the order's card: on the screen «اتسلّم للمطبعة/الورشة من غير إيصال» (`wh.ns.flag`); #261 calls it by its picture's name, «خلصت من غير إيصال». A slip refuses production supplies. | 98; 76, 91, 93, 100, 143 (more behind them); conflict 25 |
 | #249 | closed 08:27, D-75 | The books take the typed cost at shipping for anything with no real cost yet (account 2160), and correct it when the real cost arrives. | 119 |
 | #247, #248, #250, #253 | fixed 06:41 (`f5126ba`) | An embroidery-only job is priced as embroidery; in «جمّع واشحن» a printer's or workshop's line goes under the item's name; a bill line's asset row takes the full width on a phone; four customer texts say «بيتعمل مخصوص ليك». | "open faults"; 127 |
 | #262 to #264, #269 | fixed 09:18 and 10:12 (`4af6e31`, `13c7d58`) | «جمّع واشحن» names stay beside their pictures; a gift's stock blank is booked to 5500; the order emails say «نعمل»; a kept returned piece is given as a gift only once. | — |
@@ -251,8 +261,10 @@ around typed costs, gifts and kept returns), #271 («قائمة التعبئة»
 - **His own messages.** Only the chats' records exist. A quotation is exact as the source quotes him.
 - **Pictures shown to him in other chats' own conversations** (the board «عند المطابع والورش», «الإحصائيات», the
   «الأرقام» card, the finance designs of 29 Nov, the accounting and warehouse pictures). So for rows 34, 35, 45,
-  72, 84, 120 and 122 I confirm the record that he approved, not what the picture showed. Whether any showed the
-  menu with the new entry in place stays unknown.
+  72, 84, 120 and 122 I confirm the record that he approved, not what the picture showed. One picture I did open
+  answers part of the ledger's doubt: the warehouse picture wh-1, approved on 3 Dec, shows the menu with «المخزن»,
+  «عند المطابع والورش», «مشاكل العملاء», «الإحصائيات» and the «التسويق» group in place. He was asked about the
+  warehouse, not the menu.
 - **The phone bars and «اليوم» of Marketing and of the storekeeper:** no record that he saw them. Still true.
 - **The 207 pictures of 29 Nov:** not opened. The ledger opened 23.
 - **Whether each approved thing looks as approved on the screen today:** nothing was run in a browser. Step 2e
