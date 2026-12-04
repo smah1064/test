@@ -8,7 +8,7 @@ folder; a team of seven made through the shop's own API (Management «منى», 
 Catalogue «كريم», storekeeper «حسن», Marketing «ندى», plus the emergency sign-in); two houses (a printer and a
 workshop); ten orders placed through the shop's API (a T-shirt of 75 pieces in 10 size and colour lines, an order of
 8 different items, long Arabic and English names), seven with a transfer screenshot. Then the journeys were walked
-with Playwright at 1366 × 800 and 360 × 780, Arabic and English. Screenshots are in `shots-admin/` (38 files, webp).
+with Playwright at 1366 × 800 and 360 × 780, Arabic and English. Screenshots are in `shots-admin/` (40 files, webp).
 
 **What was really walked, and what was only read.**
 
@@ -23,6 +23,12 @@ with Playwright at 1366 × 800 and 360 × 780, Arabic and English. Screenshots a
 One caution about my own method: two "faults" I first saw (the order panel not refreshing after a payment or after
 «سجّل إنه اتشحن») were caused by my script clicking without moving the focus. With real clicks and taps both work
 (`shots-admin/05-payment-recorded-1366-ar.webp`). They are **not** findings.
+
+**Corrected after the QA cross-check (4 Dec, `qa.md` §8, A1 to A10).** F6 now says what each picture shows and
+names #184; F8 has the list picture; F3 is split in two and names #141; F5, F20 and F27 are toned down; F13 and
+F29 are moved to "noted, not raised" (both were approved before) and their two questions are gone; the dark-mode question (now question 3) is
+corrected; §7 says which words are already in the approved plan. Pictures 39 and 40 were added: both were taken
+on the same local copy during the study (39 before any payment was recorded) and are not new runs.
 
 ---
 
@@ -92,8 +98,8 @@ What each role's menu really shows (signed in as each): Finance 13 entries, no �
    «سجّل إنه اتسلّم».
 
 Ways in: «اليوم» cards, the search box (order number, mobile, name, product, item code), the bottom bar. Way back:
-the ✕, Escape, and the phone's Back close the open job card or order panel (checked). See finding F3 for where Back
-does not behave.
+the ✕, Escape, and the phone's Back close the open job card or order panel (checked). See findings F3a and F3b for where
+Back does not behave.
 
 ### 2.2 Confirming a prepayment (Vodafone Cash / InstaPay)
 
@@ -167,7 +173,7 @@ designs to look at). «المنتجات» → «تعديل» opens the product o
 | Journey / screen | Empty | Loading | Error | Success | No permission | Offline | Biggest case |
 |---|---|---|---|---|---|---|---|
 | «اليوم» | Good: «كل ده تمام دلوقتي (١٠)» lists what was checked. **Storekeeper's is nearly blank (F10)** | Not seen (fast) | Toast | n/a | Each role gets its own cards | Toast only | Fine at 360 |
-| «الإنتاج» | Each group has its own line. **«قائمة الشغل فاضية. الطلبات الجديدة هتظهر هنا لوحدها.» shows while 10 orders wait for payment below (F5)** | Not seen | Toast | Toast with «تراجع» | Operations sees «مستني الدفع» with no button | Toast; the groups stay as they were | 15 rows = 2,657 px at 1366, 4,956 px at 360; the 10-line T-shirt row is 541 px at 360 |
+| «الإنتاج» | Each group has its own line. «قائمة الشغل فاضية. الطلبات الجديدة هتظهر هنا لوحدها.» is the first line while 10 orders wait for payment in the last group; the top filter does show «مستني الدفع ١٠» (F5) | Not seen | Toast | Toast with «تراجع» | Operations sees «مستني الدفع» with no button | Toast; the groups stay as they were | 15 rows = 2,657 px at 1366, 4,956 px at 360; the 10-line T-shirt row is 541 px at 360 |
 | Payment box | «العميل لسه ما رفعش صورة تحويل. لو الفلوس وصلتك من غير صورة، سجّلها من هنا برضه.» | Button off while saving | Wrong text in the amount: toast; **letters typed: no hint at all (F21)** | Inline line + the box turns green | Operations: no field, no buttons | Toast | Fine |
 | «المراجعة» | Good | Not seen | Toast | Toast, the card leaves the list | Finance has no tab | Toast | 12 cards, readable at 360 |
 | Send form | «لسه مفيش مطبعة أو ورشة متحددة بتعمل المنتج ده… دي كلهم: حدّد مين بيعمله» | «جارٍ الإرسال…» on the button (`i18n.js:1756`, read in code) | Button stays off with a line under it («اختار اليوم اللي…») | «اتبعتت ✓» + «ابعت تاني» | n/a | not tried | A long house name wraps well |
@@ -203,6 +209,10 @@ low = polish. Effort is rough: small (words or a few lines), medium (one screen)
   `public/js/i18n-admin-shell.js:202`; `public/js/i18n-admin-roles.js:41, 47, 52`;
   `public/js/i18n-admin-warehouse.js:58`; `public/js/i18n-admin-warehouse-out.js:65`;
   `public/js/i18n-admin-warehouse-count.js:126, 132` (waste reason "a misprint", which plan §3.2.5 says goes).
+- Already in the approved plan and only waiting to be built (not new words for the owner): the Operations role
+  texts (plan §3.5), the waste reason "a misprint" (§3.2.5), the process notes of F25 (§3.1.8). **Not in the
+  plan, so new words for him:** every «قائمة الطباعة» / «طابور الطباعة» line (the payment box, the approval
+  toast), «مش هتتطبع غير لما…», «بيوقّف الطباعة», «عشان الطباعة متقفش». §7 marks each line.
 - Affects: everyone, mostly Operations and Finance. Effort: small (words only). Suggested words in §7.
 
 **F2. Printers are left out: «الورش» alone where printers and workshops are meant.** Owner wording rule (30 Nov):
@@ -216,48 +226,74 @@ never one of the two where both are meant.
   `public/js/i18n-admin-warehouse-items.js:196`; `src/roles.js:46, 48, 381-384` (the last four are activity-log lines).
 - Affects: storekeeper, Operations, Management. Effort: small. (The warehouse *look* is approved; this is wording only.)
 
-**F3. On a phone, Back leaves the dashboard from «المزيد» and from any screen.** The checklist rule (#141, #244):
-Back closes the open sheet, dialog or panel first. It does for the job card and the order panel. It does not for
-the «المزيد» sheet: with the sheet open, Back left `/admin` altogether. Screens also add nothing to the history
-(2 screen changes, history length stayed 3), so Back from «الإنتاج» exits instead of returning to «اليوم». Coming
-back does reopen the last screen, which softens it.
-- Seen: `28-more-sheet-360-ar.webp` (the sheet; Back from here left the page). Code: `public/js/admin.js:537-564`
-  (the sheet); the only `pushState` in the dashboard is the product editor, `public/js/admin-products.js:1121`.
-- Affects: everyone on a phone (Operations and the storekeeper most). Effort: medium.
+**F3a. On a phone, Back with the «المزيد» sheet open leaves the dashboard.** This extends #141 (open on GitHub,
+its fix live at cb2ec3a): the rule there and in the checklist (#141, #244) is that Back closes the open sheet,
+dialog or panel first. #141 made it so for the job card and the order panel (checked: both close). The «المزيد»
+sheet was missed: with it open, Back left `/admin` altogether.
+- Seen on the running copy at 360; `28-more-sheet-360-ar.webp` shows the sheet only (a still cannot show Back).
+- Code: the job card and order panel add their history step through `POD.backStep` (`public/js/admin.js:2069`,
+  `public/js/common.js:1560-1564`); the sheet (`public/js/admin.js:538-564`) never calls it.
+- Affects: everyone on a phone (Operations and the storekeeper most). Effort: small. It restores an approved
+  rule, so it is a fix, not a new feature.
 
 ### Medium
+
+**F3b. Moving between screens adds nothing to the phone's history.** After two screen changes the history length
+stayed 3, so Back from «الإنتاج» leaves the dashboard instead of returning to «اليوم». Coming back does reopen the
+last screen, which softens it. This is not part of #141 and was never approved either way: it is a change in how
+the dashboard works, so it needs a picture and the owner's yes before any code.
+- Code: no screen change adds a history step. The only history calls in `public/js/admin.js` are `replaceState`
+  (`:748-749` for `#rights`, `:5034`) and the panels' `POD.backStep` (`:2069`); the product editor adds its own
+  (`public/js/admin-products.js:1121`).
+- Affects: everyone on a phone. Effort: medium.
 
 **F4. The order panel does not say where each piece is.** Each item shows only «في الانتظار» or «بيتعمل». Not the
 house's name, not the agreed day, not that it is back and waiting for the check: the navy T-shirt of POD-1010 was
 back at our place and still read «بيتعمل». Someone answering a customer has to leave the order and look in
 «الإنتاج» or «عند المطابع والورش».
-- Seen: `16-order-panel-8-items-360-ar.webp`. Code: `public/js/i18n.js:1986-1988`.
+- Seen: `16-order-panel-8-items-360-ar.webp` (only «بيتعمل» and «في الانتظار» on the items; that the T-shirt was
+  already back is from the run, not visible in this picture). Code: `public/js/i18n.js:1986-1988`.
 - Affects: Operations, Management, Finance. Effort: medium.
 
-**F5. On «الإنتاج» the only thing waiting for Management is at the bottom.** With ten unpaid orders (seven with a
-screenshot) the screen opens on «قائمة الشغل فاضية. الطلبات الجديدة هتظهر هنا لوحدها.», then three more empty groups,
-then «مستني الدفع». The rows there carry no customer name, and every row has the same red «راجع الدفع» whether the
-customer sent a screenshot or not. («اليوم» and «كل الطلبات» do lead to them well.)
-- Seen: `02-production-all-empty-payment-last-1366-ar.webp`. Affects: Management, Finance. Effort: small to medium.
+**F5. On «الإنتاج» the payments waiting for Management are the last group.** With ten unpaid orders (seven with a
+screenshot) the first thing in the list is «قائمة الشغل فاضية. الطلبات الجديدة هتظهر هنا لوحدها.», then three more
+empty groups, then «مستني الدفع». The screen is not silent about them: the filter line at the top shows «مستني
+الدفع ١٠», and rows whose customer sent a screenshot carry the tag «تحويل للمراجعة». What is left: the group is
+last, its rows carry no customer name, and the red «راجع الدفع» is the same on every row. («اليوم» and «كل
+الطلبات» do lead to them well.)
+- Seen: `02-production-all-empty-payment-last-1366-ar.webp`. Affects: Management, Finance. Effort: small.
 
-**F6. Money screens count unpaid orders as sales and profit.** With nothing paid yet, «الإحصائيات» showed «المبيعات
-٤٢٬٤١٠ ج.م.», «الحسابات» «المبيعات (شامل الشحن) ١٠ طلبات… صافي الربح تقريبي ٤٢٬٤١٠», and Finance's «اليوم» «صافي
-الربح (تقريبي) ٤٢٬٤١٠», while «التسويق» on the same data said «٠ طلب مدفوع» and «بعد الافتتاح الطلب بيتحسب لما
-يتدفع (الدفع مقدّم)». Under prepayment an unpaid order can simply lapse after its hold. The two top tiles («اتدفع
-الشهر ده» / «لسه ما اتدفعش») are clear; the lines under them are not.
-- Seen: `27-accounts-profit-1366-ar.webp`, `38-accounts-360-en.webp`. Affects: Management, Finance. Effort: medium.
-  Needs a decision (question 1).
+**F6. Sales and profit include orders that are not paid yet.** Two pictures, two states of the same local data:
+- Before any payment was recorded (`39-accounts-nothing-paid-1366-ar.webp`): «اتدفع الشهر ده ٠ ج.م.», «لسه ما
+  اتدفعش ٤٢٬٤١٠ ج.م.», and under them «المبيعات (شامل الشحن) ١٠ طلبات ٤٢٬٤١٠» and «صافي الربح (تقريبي) ٤٢٬٤١٠».
+  «الإحصائيات» and Finance's «اليوم» showed the same 42,410 in that run (read on screen, no picture kept), while
+  «التسويق» said «٠ طلب مدفوع» and «بعد الافتتاح الطلب بيتحسب لما يتدفع (الدفع مقدّم)».
+- After the payments (`27-accounts-profit-1366-ar.webp`, `38-accounts-360-en.webp`): «اتدفع الشهر ده ٤٢٬٠٨٥»,
+  «لسه ما اتدفعش ٣٢٥», sales still 42,410. So the unpaid 325 is inside the sales and the profit.
+
+What is already decided, and stays: «الأرباح والطلبات» counts by order date and the books count a sale on the day
+its order ships (`docs/accounting/decisions.md` D-4, 1 Dec); #184 (Management, 2 Dec, "Yes 1") made a job's cost
+follow its sale so the two views agree (D-57). Neither decision says whether an order with no payment at all is a
+sale in the quick view. Under prepayment such an order can simply lapse after its hold. The two top tiles are
+clear; the lines under them do not say that unpaid orders are inside.
+- Affects: Management, Finance. Effort: medium (small if only a line is added saying how much of the sales is
+  unpaid). Needs a decision, asked on top of D-4 and #184, not as a fresh one (question 1; still open with the owner).
 
 **F7. One send per item.** POD-1010 has 8 items: 8 rows, 8 red buttons, 8 times the send form, even when several go
 to the same printer on the same day. The form also has two buttons with nearly the same words: the bar at the
 bottom «📤 إرسال للمطبعة/الورشة» only opens or closes the form (a second press hides it), and the real one inside is
 «إرسال».
-- Seen: `07-production-operations-1366-ar.webp`, `10-send-panel-1366-ar.webp`. Affects: Operations. Effort: large
-  (sending several together), small (the two buttons).
+- One main send action on every unsent row is what the approved plan and its pictures show (plan §3.1.3, #240):
+  that is not a fault. The finding is the two near-identical buttons. Sending several items together is an idea
+  for later, not a defect.
+- Seen: `07-production-operations-1366-ar.webp`, `10-send-panel-1366-ar.webp`. Affects: Operations. Effort: small
+  (the two buttons); large and a new feature (sending several together).
 
-**F8. A house with unpriced work reads «خالص».** Both houses showed «شغل من غير سعر» and «خالص» ("Settled") on the
-same row, and «علينا ليها دلوقتي ٠ ج.م.» above five jobs with no price. "We owe nothing" is not known yet.
-- Seen: `17-printer-account-1366-ar.webp`. Affects: Finance, Management. Effort: small.
+**F8. A house with unpriced work reads «خالص».** In the list both houses carry the yellow tag «شغل من غير سعر» and
+the green «خالص» ("Settled", `public/js/i18n-admin-finance.js:40`) on the same row; inside a house, «علينا ليها
+دلوقتي ٠ ج.م.» sits above five jobs marked «من غير سعر: حدده». "We owe nothing" is not known yet.
+- Seen: `40-suppliers-list-settled-1366-ar.webp` (the list, both tags), `17-printer-account-1366-ar.webp` (the
+  zero above the unpriced jobs). Affects: Finance, Management. Effort: small.
 
 **F9. The Review list does not say which orders are paid.** POD-1005, 1007 and 1008 were unpaid and sat in
 «مستنية مراجعتك» with nothing to tell them from paid ones, sorted only by age. Operations can spend the morning on
@@ -278,12 +314,6 @@ blank counts and no "try again" (`29-offline-orders-360-ar.webp`). «المخز�
 in the wrong kind: exactly the mix the owner's rule forbids.
 - Seen: `21-warehouse-new-item-1366-ar.webp`. Code: `public/js/i18n-admin-warehouse-items.js:142`.
 - Affects: storekeeper, Finance. Effort: small (no kind chosen until the person picks, or the example follows the kind).
-
-**F13. Menu names that are too close.** «عند المطابع والورش», «المطابع والورش» and «الموردين والمطابع والورش» are
-three different screens in three groups. «الحسابات» is at once a screen, the Finance role's name and half of
-«حسابات العملاء». The group «التسويق» holds a screen «التسويق». «المخزن» sits under «أدوات الإنتاج».
-- Seen: `01-today-management-1366-ar.webp`. Affects: new team members most. Effort: small, but names are the
-  owner's (question 3).
 
 **F14. The role cards still list the old stock screen.** Operations and Finance are shown as seeing «المخزن،
 المخزون» / "Warehouse, Stock". The second is the older screen, gone from the menu but still reached from the
@@ -307,22 +337,33 @@ noted only as still true today.
 | F17 | «فيه مشكلة»: the "who pays" choice is a dropdown cut off at 360 («على حساب المطبعة/الورشة (مطبعة النو…»); for Operations it holds a single choice | `14-problem-who-pays-360-ar.webp` | Operations | small |
 | F18 | The same choice says «والخامة اللي باظت على حسابهم»: plain «الخامة» | `public/js/i18n.js:1974` | Operations | small |
 | F19 | Activity-log and approval lines say «خامة جديدة», «بيانات خامة», «خامات منتج», «جرد خامة» / "New material" | `src/roles.js:316, 326-329` | Management | small |
-| F20 | A cash-on-delivery leftover in the code: «{amount}: مفيش تحصيل عند الاستلام» / "nothing to collect on delivery", and checks for a `'cod'` method. Not seen on any screen I opened | `public/js/i18n.js:2084`, `public/js/admin.js:967, 2576`, `src/notify.js:204, 417, 907` | all | small |
+| F20 | Still true, wording only (noted on 2 Dec in `docs/uiux/review-2026-12-02-0030`; not new). «{amount}: مفيش تحصيل عند الاستلام» / "nothing to collect on delivery" offers nothing, it only names a way to pay that no longer exists. The `'cod'` checks read orders from before 1 Dec (`docs/accounting/decisions.md` D-5) and should stay. Not seen on any screen I opened. One line in a wording batch at most | `public/js/i18n.js:2084`, `public/js/admin.js:967, 2576`, `src/notify.js:204, 417, 907` | all | small |
 | F21 | Amount field: the grey example («525») looks like a filled-in value while the button is off; letters typed give no hint | `03-order-panel-transfer-waiting-1366-ar.webp` | Finance | small |
 | F22 | «المطابع والورش» shows hosting words to the team: «الإعدادات BREVO_API_KEY و MAIL_FROM في Hostinger» | `34-printers-workshops-setup-1366-ar.webp`, `public/js/i18n-admin-tools.js:52` | Operations | small |
 | F23 | «مين يطبع كل منتج» / "Who prints each product" covers workshops too (laser, CNC, embroidery) | `34-…webp`, `public/js/i18n.js:1731`, `public/js/i18n-admin-tools.js:24` | Operations | small |
-| F24 | A purchase bill's tick «ده أصل (ماكينة)» / "(a machine)"; the plan asks for examples that are not our own machines | `19-purchase-bill-1366-ar.webp`, `public/js/i18n-admin-finance.js:252, 259` | Finance | small |
-| F25 | In Review the note «طريقة الطباعة: … اطبع طبقة الأبيض أولًا» reads as an order to our own operator; on the job card the same note is labelled «(للمطبعة/الورشة)» | `06-review-open-360-ar.webp` | Operations | small |
+| F24 | A purchase bill's tick «ده أصل (ماكينة)» / "(a machine)"; already in the approved plan (§3.3.5: examples that are not our own machines), not built yet | `19-purchase-bill-1366-ar.webp`, `public/js/i18n-admin-finance.js:252, 259` | Finance | small |
+| F25 | In Review the note «طريقة الطباعة: … اطبع طبقة الأبيض أولًا» reads as an order to our own operator; on the job card the same note is labelled «(للمطبعة/الورشة)». Already in the approved plan (§3.1.8), not built yet | `06-review-open-360-ar.webp` | Operations | small |
 | F26 | A house's job lines: Latin digits inside Arabic («مج سيراميك 325 مل»), and the 75-piece, 10-size job reads «تيشيرت كلاسيك M» | `17-printer-account-1366-ar.webp` | Finance | small |
-| F27 | The long menu name «الموردين والمطابع والورش» wraps to two lines and spills under its dark pill | `17-printer-account-1366-ar.webp` | Finance | small |
-| F28 | The dashboard stays light on a phone set to dark | `36-production-dark-phone-360-ar.webp` | phone users | large (question 5) |
-| F29 | A job counts as "sent" the moment WhatsApp opens, before anyone presses send there. The card says so and offers «ابعت تاني», so it is a risk, not a fault | `11-send-done-1366-ar.webp` | Operations | question 4 |
+| F27 | The long menu name «الموردين والمطابع والورش» is the only one that wraps to two lines; it stays inside its dark pill, tight against the bottom edge. (Corrected: I first wrote that it spills under the pill; the picture does not show that. A different thing from #116, the person's name at the foot of the menu) | `17-printer-account-1366-ar.webp` | Finance | small |
+| F28 | The dashboard stays light on a phone set to dark | `36-production-dark-phone-360-ar.webp` | phone users | large (question 3; still open with the owner) |
 | F30 | Before a house is chosen the send form shows «الإيميل (مفيش إيميل)» and «واتساب (مفيش رقم)», both greyed, as if something were wrong | `10-send-panel-1366-ar.webp` | Operations | small |
 | F31 | Chip and tag shortened: «موردين (خامات سادة ومستلزمات)» drops «إنتاج» and packaging | `public/js/i18n-admin-finance.js:18, 26` | Finance | small |
 | F33 | Two busy texts are formal Arabic, not the site's Egyptian: «جارٍ الإرسال…», «جاري الحفظ…» (elsewhere «بيحمّل…», «بنحسب…») | `public/js/i18n.js:1756`, `public/js/i18n-admin-shipping.js:33` | all | small |
 | F32 | English tags "Queued" and "Print" on rows under "Waiting to be sent" | `30-production-1366-en.webp` | Operations | small (with #251) |
 
-Counts: **3 high, 12 medium (F4-F15), 17 low (F17-F33)**; F16 is an earlier, already approved item.
+Counts: **3 high (F1, F2, F3a), 12 medium (F3b, F4-F12, F14, F15), 16 low (F17-F28, F30-F33)**. Not counted:
+F16 (below) and the two notes that follow it.
+
+### Noted, not raised (approved before; nothing to ask)
+
+- **F13. Menu names that are close** («عند المطابع والورش», «المطابع والورش», «الموردين والمطابع والورش»;
+  «الحسابات» as a screen and as the Finance role's name). The menu and its names came with the dashboard redesign
+  the owner approved on 29 Nov (#67), and the clock icon was added on 30 Nov to tell the two «…المطابع والورش»
+  screens apart (#122). Kept only as a note for whoever next works on the menu.
+  (`01-today-management-1366-ar.webp`)
+- **F29. A job counts as "sent" the moment WhatsApp opens.** Built and reviewed as approved
+  (`docs/uiux/review-2026-11-30-evening/E/FINDINGS.md:30`); the card says so and offers «ابعت تاني». No change
+  proposed. (`11-send-done-1366-ar.webp`)
 
 ---
 
@@ -330,14 +371,14 @@ Counts: **3 high, 12 medium (F4-F15), 17 low (F17-F33)**; F16 is an earlier, alr
 
 1. **F1** Words that say we print («قائمة الطباعة», «طابور الطباعة», «تنفيذ», "never stops printing"). Small.
 2. **F2** «الورش» alone in the Warehouse, the storekeeper's switches and the activity log. Small.
-3. **F3** Phone Back leaves the dashboard from «المزيد» and from any screen. Medium.
+3. **F3a** Phone Back leaves the dashboard from the «المزيد» sheet (the part #141 missed). Small, a fix. **F3b**, screens adding no history, is a separate medium change that needs a picture first.
 4. **F4** The order panel does not say where each piece is. Medium.
-5. **F6** Unpaid orders counted in sales and profit (needs the owner's answer first). Medium.
-6. **F5** «الإنتاج» opens on "empty" while payments wait at the bottom. Small to medium.
+5. **F6** Unpaid orders are inside sales and profit (asked on top of D-4 and #184; the owner's answer is still open). Medium.
+6. **F5** On «الإنتاج» the payments group is last, with no customer names (the top filter does count them). Small.
 7. **F12** New stock item: example and chosen kind disagree (blanks vs production supplies). Small.
-8. **F8** A house with unpriced jobs reads «خالص». Small.
+8. **F8** A house with unpriced jobs reads «خالص» in the list and «٠ ج.م.» inside. Small.
 9. **F11** No-connection states differ and none offers a retry. Medium.
-10. **F7** One send per item; two near-identical send buttons. Small now (the buttons), large later (send several).
+10. **F7** Two near-identical send buttons in the send form. Small. (Sending several items together is an idea for later, not a fault.)
 
 ---
 
@@ -369,45 +410,72 @@ Counts: **3 high, 12 medium (F4-F15), 17 low (F17-F33)**; F16 is an earlier, alr
 
 ## 7. Wording: suggested replacements for F1, F2, F18, F19
 
-Suggestions only, in the site's own words where they exist. Same keys, no new ones.
+Suggestions only, in the site's own words where they exist. Same keys, no new ones. The last column says whether
+the change is already in the approved plan (`docs/no-inhouse/plan.md`, approved 3 Dec, #240: nothing to ask, only
+to build) or is a new word the owner has not seen (goes to him in one wording batch, with a picture). Also in the
+plan already and not repeated in the table: the waste reason "a misprint" goes (§3.2.5), the process notes become
+notes for the printer or workshop (§3.1.8, F25), the machine example on a purchase bill changes (§3.3.5, F24).
 
-| Key (file:line) | Today | Suggested English | Suggested Arabic |
-|---|---|---|---|
-| `dpay.hint.full` (`i18n.js:2336`) | «…ويدخل قائمة الطباعة.» | “Full amount: the order becomes paid and is ready to be sent to a printer or workshop.” | «المبلغ كامل: الطلب هيبقى مدفوع ويبقى جاهز يتبعت لمطبعة أو ورشة.» |
-| `dpay.hint.less` (`i18n.js:2337`) | «…الطلب مش هيتطبع…» | “Less than due: {amount} is recorded and {left} is left. The order isn't made yet, and the customer gets a fresh {h} hours for the rest.” | «أقل من المطلوب: هيتسجل {amount}، وفاضل {left} على العميل. الطلب مش هيتعمل لسه، والعميل معاه {h} ساعة جديدة يكمّل.» |
-| `dpay.done.paid` (`i18n.js:2348`) | «…ودخل قائمة الطباعة.» | “Recorded: the order is paid and waits to be sent.” | «اتسجل: الطلب اتدفع ومستني يتبعت.» |
-| `dpay.paidFrom` (`i18n.js:2354`) | «الطلب دخل قائمة الطباعة…» | “The order is waiting to be sent. Delivery counts from the payment: {date}.” | «الطلب مستني يتبعت. ميعاد التوصيل بيتحسب من الدفع: {date}.» |
-| `pay.receivedDone` (`i18n.js:2081`) | «…والشغل راح لقايمة الطباعة.» | “Marked paid: the jobs are waiting to be sent.” | «اتعلّم مدفوع، والشغل مستني يتبعت.» |
-| `pay.waitingHelp` (`i18n.js:2055`) | «…مش هتتطبع غير لما…» | “Paid in advance and not paid yet: not sent to be made until you mark the money received.” | «طلبات بالدفع المقدّم لسه ماتدفعتش: مش هتتبعت تتعمل غير لما تعلّم إن الفلوس وصلت.» |
-| `rv.approved` (`i18n-review.js:143`) | «…في طابور الطباعة.» | “Approved: it now waits to be sent to a printer or workshop.” | «اتوافق عليه: دلوقتي مستني يتبعت لمطبعة أو ورشة.» |
-| `rv.mineLine` (`i18n-admin-shell.js:202`) | «…بتتطبع قبل ما توافق عليها.» | “Oldest first. Nothing here is made before you approve it.” | «الأقدم الأول. مفيش حاجة هنا بتتعمل قبل ما توافق عليها.» |
-| `role.operations.help` (`i18n-admin-roles.js:41`) | «مراجعة وتنفيذ وشحن…» | “Review, sending to printers & workshops, checking and shipping; sees no money.” | «مراجعة، وبعت للمطابع والورش، وفحص، وشحن، من غير أي فلوس.» (the plan's own words, §3.5) |
-| `role.operations.does.work` (`:47`) | «…وينفّذ الشغل ويشحن…» | “Reviews designs, sends the work and takes it back, and ships at once. …” | «بيراجع التصميمات، ويبعت الشغل ويستلمه، ويشحن على طول. …» |
-| `role.finance.never.prices` (`:52`) | «…(تنفيذ وشحن).» | “…or works on orders (sending, checking, shipping).” | «…ولا شغل الطلبات (بعت وفحص وشحن).» |
-| `wh.lead.home` (`i18n-admin-warehouse.js:58`) | «صفر مخزون عمره ما بيوقّف الطباعة…» | “Zero stock never stops an order: a warning, and the item goes on the “to buy” list.” | «صفر مخزون عمره ما بيوقّف طلب: بيطلع تنبيه والصنف يدخل قائمة الشراء.» |
-| `wh.out.usedSub` (`…-out.js:65`) | «…عشان الطباعة متقفش» | “…taken by itself so the order isn't held up” | «…اتخصمت لوحدها عشان الطلب ما يقفش» |
-| `wh.tab.ws` (`i18n-admin-warehouse.js:20`) | «الورش» / “Workshops” | “Printers & workshops” | «المطابع والورش» |
-| `wh.home.noneOut` (`:128`) | «…عند ورشة دلوقتي.» | “Nothing of ours is at a printer or workshop now.” | «مفيش حاجة بتاعتنا عند مطبعة أو ورشة دلوقتي.» |
-| `wh.ws.howTo` (`…-ws.js:12`) | «…لوحة «ابعت للورشة»…» | “A hand-over is made from the job's “Send to printer or workshop” form in Production: its slip then shows here.” | «التسليم بيتعمل من «إرسال للمطبعة/الورشة» في الإنتاج، وإيصاله بيظهر هنا.» |
-| `wh.tick.workshop` (`…-items.js:196`, `src/roles.js:48`) | «يسلّم للورش ويستلم منها» | “Hand over to and receive back from printers & workshops” | «يسلّم للمطابع والورش ويستلم منها» |
-| `house.paysHouse` (`i18n.js:1974`) | «…والخامة اللي باظت على حسابهم» | (English is already right) | «على حساب المطبعة/الورشة ({house}): تتعاد ببلاش، والخامة السادة اللي باظت على حسابهم» |
-| `src/roles.js:326-329, 316` | «خامة جديدة», «بيانات خامة», «خامات منتج», «جرد خامة» | “New stock item”, “Stock item details”, “A product's blanks”, “Stock count” | «صنف جديد»، «بيانات صنف»، «خامات منتج السادة»، «جرد صنف» |
+| Key (file:line) | Today | Suggested English | Suggested Arabic | In the approved plan? |
+|---|---|---|---|---|
+| `dpay.hint.full` (`i18n.js:2336`) | «…ويدخل قائمة الطباعة.» | “Full amount: the order becomes paid and is ready to be sent to a printer or workshop.” | «المبلغ كامل: الطلب هيبقى مدفوع ويبقى جاهز يتبعت لمطبعة أو ورشة.» | New |
+| `dpay.hint.less` (`i18n.js:2337`) | «…الطلب مش هيتطبع…» | “Less than due: {amount} is recorded and {left} is left. The order isn't made yet, and the customer gets a fresh {h} hours for the rest.” | «أقل من المطلوب: هيتسجل {amount}، وفاضل {left} على العميل. الطلب مش هيتعمل لسه، والعميل معاه {h} ساعة جديدة يكمّل.» | New (same pattern as §3.3.5 «بيتعمل عادي») |
+| `dpay.done.paid` (`i18n.js:2348`) | «…ودخل قائمة الطباعة.» | “Recorded: the order is paid and waits to be sent.” | «اتسجل: الطلب اتدفع ومستني يتبعت.» | New |
+| `dpay.paidFrom` (`i18n.js:2354`) | «الطلب دخل قائمة الطباعة…» | “The order is waiting to be sent. Delivery counts from the payment: {date}.” | «الطلب مستني يتبعت. ميعاد التوصيل بيتحسب من الدفع: {date}.» | New |
+| `pay.receivedDone` (`i18n.js:2081`) | «…والشغل راح لقايمة الطباعة.» | “Marked paid: the jobs are waiting to be sent.” | «اتعلّم مدفوع، والشغل مستني يتبعت.» | New |
+| `pay.waitingHelp` (`i18n.js:2055`) | «…مش هتتطبع غير لما…» | “Paid in advance and not paid yet: not sent to be made until you mark the money received.” | «طلبات بالدفع المقدّم لسه ماتدفعتش: مش هتتبعت تتعمل غير لما تعلّم إن الفلوس وصلت.» | New |
+| `rv.approved` (`i18n-review.js:143`) | «…في طابور الطباعة.» | “Approved: it now waits to be sent to a printer or workshop.” | «اتوافق عليه: دلوقتي مستني يتبعت لمطبعة أو ورشة.» | New |
+| `rv.mineLine` (`i18n-admin-shell.js:202`) | «…بتتطبع قبل ما توافق عليها.» | “Oldest first. Nothing here is made before you approve it.” | «الأقدم الأول. مفيش حاجة هنا بتتعمل قبل ما توافق عليها.» | New |
+| `role.operations.help` (`i18n-admin-roles.js:41`) | «مراجعة وتنفيذ وشحن…» | “Review, sending to printers & workshops, checking and shipping; sees no money.” | «مراجعة، وبعت للمطابع والورش، وفحص، وشحن، من غير أي فلوس.» (the plan's own words, §3.5) | In the plan (§3.5), its own words |
+| `role.operations.does.work` (`:47`) | «…وينفّذ الشغل ويشحن…» | “Reviews designs, sends the work and takes it back, and ships at once. …” | «بيراجع التصميمات، ويبعت الشغل ويستلمه، ويشحن على طول. …» | In the plan (§3.5), its own words |
+| `role.finance.never.prices` (`:52`) | «…(تنفيذ وشحن).» | “…or works on orders (sending, checking, shipping).” | «…ولا شغل الطلبات (بعت وفحص وشحن).» | New (follows §3.5; the plan does not name this line) |
+| `wh.lead.home` (`i18n-admin-warehouse.js:58`) | «صفر مخزون عمره ما بيوقّف الطباعة…» | “Zero stock never stops an order: a warning, and the item goes on the “to buy” list.” | «صفر مخزون عمره ما بيوقّف طلب: بيطلع تنبيه والصنف يدخل قائمة الشراء.» | New |
+| `wh.out.usedSub` (`…-out.js:65`) | «…عشان الطباعة متقفش» | “…taken by itself so the order isn't held up” | «…اتخصمت لوحدها عشان الطلب ما يقفش» | New |
+| `wh.tab.ws` (`i18n-admin-warehouse.js:20`) | «الورش» / “Workshops” | “Printers & workshops” | «المطابع والورش» | New (owner wording rule, 30 Nov) |
+| `wh.home.noneOut` (`:128`) | «…عند ورشة دلوقتي.» | “Nothing of ours is at a printer or workshop now.” | «مفيش حاجة بتاعتنا عند مطبعة أو ورشة دلوقتي.» | New (same rule) |
+| `wh.ws.howTo` (`…-ws.js:12`) | «…لوحة «ابعت للورشة»…» | “A hand-over is made from the job's “Send to printer or workshop” form in Production: its slip then shows here.” | «التسليم بيتعمل من «إرسال للمطبعة/الورشة» في الإنتاج، وإيصاله بيظهر هنا.» | New (same rule) |
+| `wh.tick.workshop` (`…-items.js:196`, `src/roles.js:48`) | «يسلّم للورش ويستلم منها» | “Hand over to and receive back from printers & workshops” | «يسلّم للمطابع والورش ويستلم منها» | In the plan (§3.5 names the tick «يسلّم للمطابع والورش») |
+| `house.paysHouse` (`i18n.js:1974`) | «…والخامة اللي باظت على حسابهم» | (English is already right) | «على حساب المطبعة/الورشة ({house}): تتعاد ببلاش، والخامة السادة اللي باظت على حسابهم» | New (blanks rule, 3 Dec) |
+| `src/roles.js:326-329, 316` (activity-log labels) | «خامة جديدة», «بيانات خامة», «خامات منتج» / “A product's recipe”, «جرد خامة» | “New stock item”, “Stock item details”, “A product's blanks”, “Stock count” | «صنف جديد»، «بيانات صنف»، «الخامات السادة بتاعة منتج»، «جرد صنف» | New. These are the words the same routes already write in their own summary lines (`src/app.js:11574, 11583`), so label and summary would agree |
+
+---
+
+**On «خامات منتج» (the recipe label), checked before suggesting.** A product's recipe can hold blanks only:
+`stock.cleanRecipe` refuses anything else with `recipeBlanksOnly` (`src/stock.js:283-287`: no per-side lines, no
+returned ready-made piece, no item whose kind is not `blank`), and `src/material-kinds.js:8` says the blank is
+"the only kind a product's recipe takes". Production supplies go to a printer or workshop by name, and packaging
+is its own kind. So "A product's blanks" / «الخامات السادة بتاعة منتج» does not mix the kinds; it is today's
+label («خامات منتج», plain «خامات») that breaks the rule. My first Arabic, «خامات منتج السادة», read badly, so
+it is replaced by the words the route itself writes in the activity log (`src/app.js:11583`). The English label
+"A product's recipe" is fine as it is and may stay.
 
 ---
 
 ## 8. Open questions, with my recommendation
 
-1. **Should sales and profit count an order before it is paid?** (F6) Recommendation: no. Count from the payment,
-   as «التسويق» already does, and show unpaid orders only in «لسه ما اتدفعش». Owner's decision: it changes his numbers.
+All three are still **open with the owner** (`owner-decisions.md`, 4 Dec: "Not decided"). Each is asked once, by
+the chief of staff, with the history named.
+
+1. **Should an order with no payment yet count in sales and profit?** (F6) What is already decided and not
+   reopened: «الأرباح والطلبات» counts by order date, the books count a sale on the shipping day
+   (`docs/accounting/decisions.md` D-4), and a job's cost follows its sale (#184, Management, 2 Dec, D-57). The
+   question is only the part those leave open: an order nobody has paid for. Recommendation: no. Count it from
+   its payment, as «التسويق» already does, and show unpaid orders only in «لسه ما اتدفعش»; or, as the smallest
+   step, keep the numbers and add one line under them saying how much of the sales is not paid yet. Owner's
+   decision: it changes his numbers.
 2. **Should a design be reviewed before its order is paid?** (F9) Recommendation: keep reviewing (the customer may
    pay any minute), but mark unpaid cards and list paid ones first.
-3. **Menu names** (F13): may we propose new names for the three «…المطابع والورش» screens and for «الحسابات»?
-   Recommendation: yes, as a small naming task with a picture, since he reads these every day.
-4. **When is a job "sent"?** (F29) Today: when WhatsApp opens. Recommendation: keep it (asking "did you really send
-   it?" every time would slow Operations), and leave «ابعت تاني» as it is.
-5. **Dark mode for the dashboard on phones** (F28): wanted, or light only? Recommendation: light only for now; it is
-   a large job for little gain, and the checklist's dark-mode line can then say "shop only".
-6. **F16 / #251** is with the main chat already. Nothing to ask; I only confirm it is still true.
+3. **Dark mode for the dashboard on phones** (F28): wanted, or light only? Today neither the shop nor the
+   dashboard has a dark look (no `prefers-color-scheme` anywhere in `public/`), while the checklist asks for
+   "light and dark mode" (`docs/uiux/reference/review-checklist.md:6`) and QA's brief says many of the team use
+   dark mode on their phones (`docs/handoff/qa-security.md:86`). So this is not a small "shop only" edit, as I
+   first wrote: that was wrong. Recommendation: ask it once together with the shop's dark mode (also open); until
+   he answers, the checklist line means "still readable on a phone set to dark", which the dashboard is
+   (`36-production-dark-phone-360-ar.webp`).
+
+Taken out after the QA cross-check, nothing to ask: menu names (F13: approved with the redesign, #67 and #122);
+when a job counts as sent (F29: built as approved, and I proposed no change); F16 / #251 (already approved and
+sent).
 
 ---
 
@@ -425,7 +493,10 @@ Suggestions only, in the site's own words where they exist. Same keys, no new on
   («علينا إحنا» is Management's only, `:6629-6630`).
 - Shipping: `public/js/admin.js:3029-3075` (not shipped while a piece is not back, #245).
 - Houses: `src/app.js:11864-11900`, `src/dispatch.js:90-103`.
-- Phone Back and history: `public/js/admin.js:537-564`; `public/js/admin-products.js:1121, 2969`.
+- Phone Back and history: `public/js/admin.js:538-564` (the sheet), `:2069` and `public/js/common.js:1560-1564`
+  (the panels' Back step, #141), `:748-749, 5034` (`replaceState` only); `public/js/admin-products.js:1121, 2969`.
+- What a recipe may hold: `src/stock.js:273-291`, `src/material-kinds.js:4-11`; the recipe route `src/app.js:11577-11585`.
+- How sales are counted, as decided: `docs/accounting/decisions.md` D-4, D-5, D-57 (#184).
 - Earlier work read so nothing fixed is raised again: `docs/handoff/uiux.md` §6,
   `docs/uiux/review-2026-12-04-0030/README.md`, `docs/uiux/admin-review-2026-11-28/README.md`,
   `docs/no-inhouse/plan.md`, `CLAUDE.md`.
