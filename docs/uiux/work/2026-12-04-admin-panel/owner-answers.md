@@ -116,3 +116,9 @@ and ready." **Management, his words: "Yes for all".**
   (`proposal/handoff/c04b.md`, comment 7419345402) and card 22 on #294 (`proposal/handoff/c12b.md`, comment
   7419345822). Card 4 may be built and tested, but goes live only after card 23 is sent and built (said in the
   comment).
+
+### About 19:50 Cairo: his OK to send card 23
+
+Told that card 23's build file was being prepared and that he would be asked "send card 23 to the main chat?".
+**Management, his words: "When u finish it, send it".** This covers sending card 23 (the second follow-up on #286)
+once its build file is finished and checked; nothing else.
