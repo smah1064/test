@@ -113,3 +113,15 @@ price) and `q11a-before/after` (final line with its full stop, same spot ringed)
   the longer card 4 sentences were not drawn on their screens.
 - **Checks on the revised page** (offline, 360 / 390 / 1366 px, folds open): 13 cards, no sideways scroll, smallest
   text 16 px, 35 pictures, no console errors, no network requests.
+
+## Card 6 after the design-system specialist's confirmation (4 Dec)
+
+The confirmed hint grey is **`#646b7a`** (`docs/uiux/work/2026-12-04-reference-update/ds.md`: 5.35 on white, 4.99 on
+`#f6f7f9`, 4.86 on `#f3f4f7`; it also passes on the tinted rows where `#697081` fell under 4.5). It replaces my
+proposal `#697081` everywhere above. `img/q06-after.webp` was made again with `:root{--ink-3:#646b7a}` (computed
+colour checked: `rgb(100,107,122)` on the product description and the cart item details), same crops and rings;
+`img/q06-before.webp` was captured again and is pixel-identical to the earlier one. Card 6's caption, table and note in
+`index.html` now give the confirmed value. New: `q6-confirmed.png` (390 px wide, scale 2, 1,539 px tall = 3,078
+device pixels): the same two crops with today's `#7b8394`, the first proposal `#697081` and the confirmed `#646b7a`,
+each with its ratio on white. The sheet pictures were not cut again, so `sheet-07.png` and `sheet-08.png` still show
+card 6 with `#697081`.
