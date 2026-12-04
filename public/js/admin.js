@@ -622,6 +622,8 @@
     if (g.tab === 'customers' && g.q != null) $('cu-q').value = g.q;
     // («عند المطابع والورش» from a card: on that card's chip, never the one last pressed there. #282 F19.)
     if (g.tab === 'housejobs' && window.AdminHouseJobs && AdminHouseJobs.chip) AdminHouseJobs.chip(g.chip || 'all');
+    // («الإنتاج» from a card with a filter (#283): pressed before the list is drawn.)
+    if (g.tab === 'queue' && g.qf && Q_PARTS[g.qf] !== undefined) qFilter = g.qf;
     scrollTo(0, 0);
     if (!(await openTab(g.tab))) return;
     // (An order: All orders filtered to it, and the order itself open beside the list: QA #67.)
@@ -640,6 +642,15 @@
         if (row) row.scrollIntoView({ block: 'center' });
       }
     }
+    if (g.tab === 'queue' && g.qf) {
+      // (The pressed filter in view, the filter line slid sideways to it on a phone, and the page at the filters, so
+      // the first item is on the first screen: #283.)
+      if (lastQueue) renderQueue(lastQueue);
+      const on = document.querySelector(`#stats [data-q-filter="${CSS.escape(g.qf)}"]`);
+      if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+      const top = $('stats');
+      if (top) top.scrollIntoView({ block: 'start' });
+    }
     if (at === 'gather') { const h = document.querySelector('#tab-queue .gather-head'); if (h) h.scrollIntoView({ block: 'start' }); }
     else if (at === 'search') focus($('of-q'));
     else if (at === 'new' && g.tab === 'coupons' && can('coupons.edit')) { $('cp-new').click(); focus($('cp-code')); }
@@ -652,7 +663,7 @@
   $('tab-today').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
     if (!b) return;
-    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder, orderId: b.dataset.goId });
+    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder, orderId: b.dataset.goId, qf: b.dataset.goQf });
   });
   // ---------- The one search box ----------
   if (window.AdminSearch) {

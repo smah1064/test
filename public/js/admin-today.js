@@ -40,7 +40,8 @@
     readyOps: { key: 'ready', title: 'sh.n.ready', hint: 'sh.n.readyHintOps', go: { tab: 'queue', at: 'gather' } },
     approvals: { key: 'approvals', title: 'sh.n.approvals', hint: 'sh.n.approvalsHint', go: { tab: 'approvals' } },
     transfers: { key: 'transfers', title: 'sh.n.transfers', hint: 'sh.n.transfersHint', go: { tab: 'orders', pay: 'check' }, look: 'urgent' },
-    houseBack: { key: 'houseBack', title: 'sh.n.houseBack', hint: 'sh.n.houseBackHint', go: { tab: 'queue' }, look: 'warn' },
+    // (Opens «الإنتاج» with its filter «رجعت ومستنية الفحص» pressed and the first item in view: #283, Management 4 Dec.)
+    houseBack: { key: 'houseBack', title: 'sh.n.houseBack', hint: 'sh.n.houseBackHint', go: { tab: 'queue', qf: 'back' }, look: 'warn' },
     houseLate: { key: 'houseLate', title: 'sh.n.houseLate', hint: 'sh.n.houseLateHint', go: { tab: 'housejobs', chip: 'late' }, look: 'urgent' },
     // (#123: a printer's day after the customer's; a sample photo waiting for our check. Shown only when there is one.)
     houseAfterCustomer: { key: 'houseAfterCustomer', title: 'sh.n.houseAfterCustomer', hint: 'sh.n.houseAfterCustomerHint', go: { tab: 'housejobs', chip: 'all' }, look: 'urgent', hideZero: true },
@@ -201,7 +202,7 @@
       window.AdminProducts.preset(kind === 'product' ? { id: value } : kind === 'need' ? { need: value } : { filter: value });
     }, true);
   }
-  const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}`;
+  const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}${go.qf ? ` data-go-qf="${esc(go.qf)}"` : ''}`;
 
   /** The day as people say it, in Cairo: «الأحد، ٢٩ نوفمبر ٢٠٢٦» / "Sunday 29 November 2026". */
   function dayText() {

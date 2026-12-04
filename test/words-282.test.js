@@ -46,3 +46,13 @@ test('F19–F21: the cards open the right place; the approvals count has the wai
   assert.match(read('public/js/admin.js'), /if \(g\.tab === 'housejobs' && window\.AdminHouseJobs && AdminHouseJobs\.chip\) AdminHouseJobs\.chip\(g\.chip \|\| 'all'\);/);
   assert.match(read('src/warehouse-routes.js'), /whControl\.returnsWaiting\(db\) \+ trans\.waitingGaps\(db\)\.length;/);
 });
+
+test('#283: the «رجعت ومستنية الفحص» card opens «الإنتاج» with its filter pressed, in view', () => {
+  const today = read('public/js/admin-today.js');
+  assert.match(today, /houseBack: \{[^}]*go: \{ tab: 'queue', qf: 'back' \}/);
+  assert.match(today, /\$\{go\.qf \? ` data-go-qf="\$\{esc\(go\.qf\)\}"` : ''\}/);
+  const admin = read('public/js/admin.js');
+  assert.match(admin, /qf: b\.dataset\.goQf \}\);/);
+  assert.match(admin, /if \(g\.tab === 'queue' && g\.qf && Q_PARTS\[g\.qf\] !== undefined\) qFilter = g\.qf;/);
+  assert.match(admin, /on\.scrollIntoView\(\{ block: 'nearest', inline: 'center' \}\)/);
+});
