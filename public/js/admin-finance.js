@@ -1305,22 +1305,9 @@ window.AdminFinance = (() => {
     const per = S.period;
     const qs = new URLSearchParams({ from: st.from, to: st.to, lang: P().lang }).toString();
     const facts = factsText(p);
-    return `<div class="fin" data-fin-screen="account" data-party="${esc(p.id)}">
-      <div class="fin-top">${backBtn('back')}</div>
-      <h1 class="fin-h1"><bdi>${esc(p.name)}</bdi></h1>
-      ${S.err ? `<p class="na-note bad">${esc(S.err)}</p>` : ''}
-      <div class="fin-head"><div class="fin-facts">${tag(partyLabel(p), k === 'house' ? 'blue' : '')}${p.gone ? ` ${tag(t('fin.gone'))}` : p.archived ? ` ${tag(t('fin.archived'))}` : ''}${facts ? ` <span class="muted">${esc(facts)}</span>` : ''}</div>
-        ${p.gone && !settleable(p, bal) ? '' : `<div class="fin-actions">${p.gone ? '' : k === 'house' ? `<button type="button" class="btn btn-primary" data-fin="hinv-new" data-id="${esc(p.id)}">${I('file')}${esc(t('fin.hi.title'))}</button>` : `<button type="button" class="btn btn-primary" data-fin="bill-new" data-id="${esc(p.id)}">${I('plus')}${esc(t('fin.newBillBtn'))}</button>`}<button type="button" class="btn" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button><button type="button" class="btn" data-fin="return">${esc(t('fin.returnBtn'))}</button>${p.gone ? '' : `<button type="button" class="btn" data-fin="edit">${esc(t('fin.editBtn'))}</button>`}</div>`}</div>
-      ${k === 'house' ? houseTiles(a) : `<div class="na-nums fin-tiles">
-        ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? `fin.a.ahead.${k}` : `fin.a.owe.${k}`))}
-        ${tile('overdue', money(s.overdue || 0), s.overdue > 0 && s.oldestOverdue ? t('fin.a.late', { date: dayText(s.oldestOverdue) }) : t('fin.a.noLate'), s.overdue > 0 ? 'bad' : '')}
-        ${tile('bought', money(s.boughtYear || 0), t('fin.a.bought.supplier'))}
-        ${tile('paid', money(s.paidYear || 0), t('fin.a.paidYear'))}
-      </div>`}
-      ${accountWaitsHtml(a)}
-      ${k === 'house' ? hinvCardHtml(a) : ''}
-      ${k === 'house' ? `<div class="fin-two${p.gone ? ' one' : ''}">${p.gone ? '' : pricesHtml(a)}${jobsHtml(a)}</div>` : ''}
-      <div class="na-card fin-statement">
+    const tags = `${tag(partyLabel(p), k === 'house' ? 'blue' : '')}${p.gone ? ` ${tag(t('fin.gone'))}` : p.archived ? ` ${tag(t('fin.archived'))}` : ''}`;
+    const actions = p.gone && !settleable(p, bal) ? '' : `<div class="fin-actions">${p.gone ? '' : k === 'house' ? `<button type="button" class="btn btn-primary" data-fin="hinv-new" data-id="${esc(p.id)}">${I('file')}${esc(t('fin.hi.title'))}</button>` : `<button type="button" class="btn btn-primary" data-fin="bill-new" data-id="${esc(p.id)}">${I('plus')}${esc(t('fin.newBillBtn'))}</button>`}<button type="button" class="btn" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button><button type="button" class="btn" data-fin="return">${esc(t('fin.returnBtn'))}</button>${p.gone ? '' : `<button type="button" class="btn" data-fin="edit">${esc(t('fin.editBtn'))}</button>`}</div>`;
+    const statement = `<div class="na-card fin-statement">
         <div class="fin-st-head"><h2 class="na-h2">${esc(t('fin.st.title'))}</h2>
           <div class="na-chips" role="group" aria-label="${esc(t('fin.st.title'))}">${['month', '90', 'year', 'custom'].map((key) => `<button type="button" class="na-chip${(S.custom ? 'custom' : per.key) === key ? ' on' : ''}" data-fin-period="${key}" aria-pressed="${(S.custom ? 'custom' : per.key) === key}">${esc(t(`fin.p.${key}`))}</button>`).join('')}</div>
           <div class="fin-share"><button type="button" class="btn btn-sm" data-fin="print">${I('print')}${esc(t('fin.share.print'))}</button><button type="button" class="btn btn-sm" data-fin="wa">${I('wa')}${esc(t('fin.share.wa'))}</button><button type="button" class="btn btn-sm" data-fin-excel data-download="/api/admin/parties/${encodeURIComponent(p.id)}/statement.csv?${esc(qs)}">${I('file')}${esc(t('fin.share.excel'))}</button></div>
@@ -1329,8 +1316,47 @@ window.AdminFinance = (() => {
         <p class="muted small fin-range">${esc(t('fin.p.range', { from: dayText(st.from, { year: true }), to: dayText(st.to, { year: true }) }))}</p>
         ${statementHtml(a)}
       </div>
-      <div class="na-card fin-open-card"><h2 class="na-h2">${esc(t('fin.open.title'))}</h2>${openBillsHtml(a)}</div>
-      ${reader() && k === 'supplier' ? reader().namesHtml(p) : ''}
+      <div class="na-card fin-open-card"><h2 class="na-h2">${esc(t('fin.open.title'))}</h2>${openBillsHtml(a)}</div>`;
+    const top = `<div class="fin-top">${backBtn('back')}</div>
+      <h1 class="fin-h1"><bdi>${esc(p.name)}</bdi></h1>
+      ${S.err ? `<p class="na-note bad">${esc(S.err)}</p>` : ''}`;
+    if (k === 'house') {
+      // A printer's or workshop's page (#292, card 10 and card 24, Management 4 Dec 2026): who they are and a WhatsApp
+      // button; the jobs with them now (then the ones back, folded); what they make; their prices, folded; then the
+      // money, «الحساب»: the tiles, the days to pay, the money buttons and everything that was there before, in order.
+      // (The kind of work is the account's own note, «ملاحظة»: no field of its own yet.)
+      const head = [p.note ? `<bdi>${esc(p.note)}</bdi>` : '', facts ? esc(facts) : ''].filter(Boolean).join(esc(SEP()));
+      const wa = p.whatsapp ? waDigits(p.whatsapp) : '';
+      return `<div class="fin fin-house" data-fin-screen="account" data-party="${esc(p.id)}">
+      ${top}
+      <div class="fin-head"><div class="fin-facts">${tags}${head ? ` <span class="muted">${head}</span>` : ''}</div>
+        ${wa ? `<a class="btn btn-whatsapp fin-wa" data-fin-wa href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">${esc(t('fin.share.wa'))}</a>` : ''}</div>
+      ${jobsHtml(a)}
+      ${makesHtml(a)}
+      ${p.gone ? '' : foldHtml('prices', t('fin.page.prices', { n: P().num((a.prices || []).length) }), S.folds.prices === true, pricesHtml(a))}
+      <h2 class="na-h2 fin-acct-h" data-fin-acct>${esc(t('fin.page.account'))}</h2>
+      ${houseTiles(a)}
+      ${termsHtml(p)}
+      ${actions}
+      ${accountWaitsHtml(a)}
+      ${hinvCardHtml(a)}
+      ${statement}
+      ${limitLine(a.payLimit)}
+    </div>`;
+    }
+    return `<div class="fin" data-fin-screen="account" data-party="${esc(p.id)}">
+      ${top}
+      <div class="fin-head"><div class="fin-facts">${tags}${facts ? ` <span class="muted">${esc(facts)}</span>` : ''}</div>
+        ${actions}</div>
+      <div class="na-nums fin-tiles">
+        ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? `fin.a.ahead.${k}` : `fin.a.owe.${k}`))}
+        ${tile('overdue', money(s.overdue || 0), s.overdue > 0 && s.oldestOverdue ? t('fin.a.late', { date: dayText(s.oldestOverdue) }) : t('fin.a.noLate'), s.overdue > 0 ? 'bad' : '')}
+        ${tile('bought', money(s.boughtYear || 0), t('fin.a.bought.supplier'))}
+        ${tile('paid', money(s.paidYear || 0), t('fin.a.paidYear'))}
+      </div>
+      ${accountWaitsHtml(a)}
+      ${statement}
+      ${reader() ? reader().namesHtml(p) : ''}
       ${limitLine(a.payLimit)}
     </div>`;
   }
