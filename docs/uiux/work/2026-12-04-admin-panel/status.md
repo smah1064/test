@@ -91,6 +91,10 @@ Card 23 (the hand-over slip for several pieces: `next/img/c4c-*.webp`, `next/not
 review: pass, the card itself needs no fix; the review's two header rows were not applied because he had already
 answered the header's cards) was shown to him about 19:40 Cairo as its own message. Card 4 goes live only after it.
 Cards 16 and 20 were sent with his OK as #299 and #300.
+His "Yes for all" (19:42 Cairo): card 23 approved as a design; cards 21 and 22 sent as follow-ups on #286 and
+#294 (comments 7419345402 and 7419345822). Card 23's build file (`proposal/handoff/c04c.md`, with the pictures at the
+other width and language, then a check) is being prepared; he is asked once "send card 23?" when it is ready.
+Weekly gauge at 19:39 Cairo: 82% (stop at 90%).
 Earlier note, now done: his OK to send cards 16 (`proposal/handoff/c16.md`, checked, pass) and 20 for building; his decision
 on all five is on #281.
 Owed after his answers: `[DESIGN]` issues (with his OK to send); the "drawn next" pictures (Q1, Q2, Q3, Q4, Q5

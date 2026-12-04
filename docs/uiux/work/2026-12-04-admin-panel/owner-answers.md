@@ -103,3 +103,16 @@ cards 16 and 20 to the main chat for building?". **Management, his word: "Yes".*
 - The chief of staff's reading: the same "Yes" also approves the designs of cards 21 and 22 (each was asked "yes or
   no?" in that message, with our recommendation yes). It is **not** read as "send 21 and 22": the cards said a yes
   approves the design only. He is asked once whether to send them (as comments on #286 and #294).
+
+### About 19:42 Cairo: "Yes for all"
+
+Asked, numbered: "1. Card 23: yes or no? 2. Cards 21 and 22: shall I send them to the main chat? Both are checked
+and ready." **Management, his words: "Yes for all".**
+
+- Card 23 (the hand-over slip for several pieces, `proposal/next/`): approved as a design. It is **not** read as
+  "send card 23": the card said a yes approves the design only, and sending it was not asked. He is asked once,
+  when its build file is ready and checked (a second follow-up on #286).
+- Cards 21 and 22 sent at 19:42 Cairo as follow-ups on the issues that were waiting for them: card 21 on #286
+  (`proposal/handoff/c04b.md`, comment 7419345402) and card 22 on #294 (`proposal/handoff/c12b.md`, comment
+  7419345822). Card 4 may be built and tested, but goes live only after card 23 is sent and built (said in the
+  comment).
