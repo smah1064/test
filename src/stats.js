@@ -64,8 +64,10 @@ const within = (dayOf, o, from, to) => { const d = dayOf(o.createdAt); return (!
  * missingCosts: items sold with no costs filled in (the Accounts report's own count: the profit is approximate, as
  * «الحسابات» says); noCostProducts: how many different products they are.
  */
-function totalsOf(report, orders) {
+function totalsOf(report, allOrders) {
   const t = report.totals || {};
+  // (The paid orders only, as the sales beside them count (D-74): «١٦ طلب، ١٠٧ قطعة» had 5 unpaid orders in it. #282 F24.)
+  const orders = (allOrders || []).filter((o) => !(o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid'));
   const pieces = orders.reduce((n, o) => n + o.items.reduce((m, it) => m + piecesOf(it), 0), 0);
   const withProblem = orders.filter((o) => (o.problems || []).length || o.items.some((it) => it.again)).length;
   return {

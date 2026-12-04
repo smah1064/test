@@ -482,6 +482,8 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
     });
     t.orders++;
     t.items += o.items.filter((i) => !i.gift).length; // (gifts aren't items sold)
+    // (The pieces themselves: «١١ قطعة» counted the order lines while the rows below summed 100. #282 F24.)
+    t.pieces = (t.pieces || 0) + o.items.filter((i) => !i.gift).reduce((n, i) => n + (Array.isArray(i.quantities) && i.quantities.length ? i.quantities.reduce((m, l) => m + (Number(l.qty) || 0), 0) : Number(i.copies) || 1), 0);
     t.sales += o.subtotal;
     t.discounts += o.discount || 0;
     t.shippingCharged += o.shipping;
