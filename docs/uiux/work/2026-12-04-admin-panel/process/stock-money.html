@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stock and money · for Management to confirm</title><style>@font-face{font-family:'Cairo';font-weight:400;src:url(../../../../../public/fonts/files/cairo-arabic-400-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFC,U+200C-200E}
+@font-face{font-family:'Cairo';font-weight:700;src:url(../../../../../public/fonts/files/cairo-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFC,U+200C-200E}
+@font-face{font-family:'Cairo';font-weight:400;src:url(../../../../../public/fonts/files/cairo-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2190-2193,U+2212}
+@font-face{font-family:'Cairo';font-weight:700;src:url(../../../../../public/fonts/files/cairo-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2190-2193,U+2212}
+:root{--ink:#171a21;--ink-2:#4a5160;--ink-3:#7b8394;--line:#e3e6ec;--bg:#f6f7f9;--card:#fff;--accent:#ca3d1a;--accent-ink:#fff;--accent-soft:#fff0eb;--ok:#138a4a;--bad:#c62828;--radius:12px;
+--shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06)}
+*{box-sizing:border-box;margin:0}
+html{-webkit-text-size-adjust:100%}
+body{font-family:'Cairo',system-ui,sans-serif;background:#e9ebf0;color:var(--ink);font-size:15px;line-height:1.5}
+bdi[dir=rtl]{font-family:'Cairo',sans-serif;font-weight:700}
+b{font-weight:700}
+.ar.nw{white-space:nowrap}
+.ar.blk{display:block;text-align:right;margin:4px 0;padding:4px 10px;background:var(--bg);border-right:3px solid var(--line);border-radius:8px}
+.sheet{width:390px;margin:0 auto 24px;background:#f3f4f7;padding:0 0 4px}
+.sh-head{background:var(--card);padding:16px 16px 14px;border-bottom:1px solid var(--line)}
+.sh-brand{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.logo{font-weight:700;color:var(--accent);font-size:18px}
+.sh-pg{font-size:14px;color:var(--ink-2);background:#eef1f6;border-radius:999px;padding:1px 10px}
+h1{font-size:24px;line-height:1.25;font-weight:700}
+.sub{font-size:15px;color:var(--ink-2);margin-top:6px}
+.sh-body{padding:12px 12px 4px}
+.sh-foot{margin:8px 12px 8px;padding:12px 14px;background:var(--ink);color:#fff;border-radius:12px;font-size:15px;font-weight:700}
+.sh-foot bdi{color:#fff}
+.lbl{display:inline-block;font-size:14px;font-weight:700;color:var(--ink-2);text-transform:none;margin-right:4px}
+/* chips (tone pairs of design-system §1.2) */
+.chip{display:inline-block;font-size:14px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;margin:0 4px 4px 0;white-space:nowrap}
+.r-cust{background:#eef1f6;color:#2b3140}
+.r-fin{background:#dcf3e4;color:#0f5c2e}
+.r-ops{background:#e7ecff;color:#1f3a8a}
+.r-prn{background:#fff1c2;color:#6b4a00}
+.r-sto{background:#f3e8ff;color:#6b2fb3}
+.r-mgt{background:var(--accent-soft);color:#9b1c12;box-shadow:inset 0 0 0 1px #f0b8b1}
+.r-other{background:var(--card);color:var(--ink-2);box-shadow:inset 0 0 0 1px var(--line)}
+.join{font-size:14px;color:var(--ink-3);margin:0 4px 4px 0;display:inline-block;vertical-align:top;line-height:24px}
+.legend{background:var(--card);border-radius:14px;padding:10px 10px 6px;margin-bottom:12px;box-shadow:var(--shadow)}
+/* page 1 */
+.stage{position:relative;padding-left:16px;margin-bottom:14px}
+.stage::before{content:"";position:absolute;left:3px;top:4px;bottom:4px;width:4px;border-radius:4px;background:var(--tone)}
+.stage-name{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--tone-ink);margin:0 0 6px}
+.stage-note{font-size:14px;color:var(--ink-2);background:var(--card);border:1px dashed var(--line);border-radius:10px;padding:6px 10px;margin-bottom:8px}
+.s-paid{--tone:#0f5c2e;--tone-ink:#0f5c2e}
+.s-rev{--tone:#6b2fb3;--tone-ink:#6b2fb3}
+.s-sent{--tone:#b26b00;--tone-ink:#6b4a00}
+.s-back{--tone:#1f3a8a;--tone-ink:#1f3a8a}
+.s-gath{--tone:#4a5160;--tone-ink:#2b3140}
+.s-ship{--tone:#ca3d1a;--tone-ink:#9b1c12}
+.s-after{--tone:#7b8394;--tone-ink:#4a5160}
+.step{display:flex;gap:10px;background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.num{flex:0 0 32px;height:32px;border-radius:50%;background:var(--ink);color:#fff;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center}
+.body{min-width:0;flex:1}
+.what{font-size:15px;margin-top:2px}
+.scr{font-size:14px;color:var(--ink-2);margin-top:6px;padding-top:6px;border-top:1px solid var(--line)}
+.scr bdi{color:var(--ink)}
+/* page 2 */
+.ex{background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow);border-left:4px solid #f0b8b1}
+.ex-head{display:flex;align-items:center;gap:8px}
+.ex-l{flex:0 0 26px;height:26px;border-radius:8px;background:#fde4e1;color:#9b1c12;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center}
+.ex-at{font-size:14px;font-weight:700;color:var(--ink-2)}
+.ex-title{font-size:16px;font-weight:700;margin-top:4px}
+.ex-text{font-size:15px;margin-top:2px}
+.ex-out{font-size:14px;font-weight:700;color:#0f5c2e;background:#eaf7ef;border-radius:8px;padding:4px 8px;margin-top:6px}
+.ex-out.q{color:#6b4a00;background:#fff8e6}
+/* page 3 */
+.intro-box{background:#fff8e6;border:1px solid #f1d28a;border-radius:14px;padding:10px 12px;margin-bottom:10px;font-size:15px;color:#3d2a00}
+.intro-box p+p{margin-top:6px}
+.ho{background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
+.ho-head{display:flex;gap:8px;align-items:flex-start}
+.ho-n{flex:0 0 26px;height:26px;border-radius:8px;background:#e7ecff;color:#1f3a8a;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.ho-ft{font-size:16px;font-weight:700;line-height:1.35;padding-top:1px}
+.ho-at{font-size:14px;color:var(--ink-2);margin:4px 0 4px}
+.ho-how,.ho-mem{font-size:15px;margin-top:4px}
+.ho-mem{background:var(--bg);border-radius:8px;padding:4px 8px}
+.ho .lbl{display:block;margin:0}
+/* page 4 */
+.qq{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:var(--shadow)}
+.qq-head{display:flex;align-items:center;gap:8px}
+.qq-n{flex:0 0 32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center}
+.qq-at{font-size:14px;font-weight:700;color:var(--ink-2)}
+.qq-situ{font-size:15px;color:var(--ink-2);margin-top:6px}
+.qq-ask{font-size:16px;font-weight:700;margin-top:6px}
+.qq-rec{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.yes{background:#dcf3e4;color:#0f5c2e;font-weight:700;font-size:14px;border-radius:999px;padding:3px 10px}
+.no-yes{background:#eef1f6;color:#2b3140;font-weight:700;font-size:14px;border-radius:999px;padding:3px 10px}
+.qq-why{font-size:14px;color:var(--ink-2);margin-top:6px}
+.final{background:var(--accent-soft);border:1px solid #f0b8b1;border-radius:14px;padding:14px;font-size:17px;margin:4px 0 6px}
+</style></head>
+<body>
+<section class="sheet" data-page="5-1">
+<header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 5 · Stock · part 1 of 4</span></div>
+<h1>Stock: from the supplier, to our shelf, to the printer or workshop, and back</h1><p class="sub">Our blanks, production supplies and packaging: three different things. Steps are S1 to S12, so they never mix with the order’s steps 1 to 16. Nothing is made in house.</p></header>
+<div class="sh-body"><div class="legend"><span class="chip r-cust">Customer</span><span class="chip r-fin">Finance</span><span class="chip r-ops">Operations</span><span class="chip r-prn">Printer or workshop</span><span class="chip r-sto">Storekeeper</span><span class="chip r-mgt">Management</span></div><div class="stage s-rev"><div class="stage-name">Set up</div><div class="step"><div class="num" style="font-size:14px">S1</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span><span class="join">or</span><span class="chip r-mgt">Management</span></div>
+        <p class="what">Adds each supplier, and each stock item with its kind: blank, production supply or packaging. For a blank, says who brings it: we keep it, we buy it per order, or the printer or workshop brings it.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الموردين والمطابع والورش</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مورد جديد</bdi>»</span>; <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">الأصناف</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">صنف جديد</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">S2</div><div class="body">
+        <div class="who"><span class="chip r-sto">Storekeeper</span><span class="join">then</span><span class="chip r-mgt">Management</span></div>
+        <p class="what">The storekeeper counts every size and colour once; Management approves this first count. Before it, the item cannot be received or handed over.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">جرد</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">أول جرد كامل</bdi>»</span>; Management: <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">وافق</bdi>»</span></p></div></div></div><div class="stage s-paid"><div class="stage-name">Buy and receive</div><div class="step"><div class="num" style="font-size:14px">S3</div><div class="body">
+        <div class="who"><span class="chip r-other">The dashboard</span></div>
+        <p class="what">Paid orders hold the blanks they need. What is short or running low goes on the to-buy list. An order is never stopped for a missing blank.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">قائمة الشراء</bdi>»</span>; the job in <span class="ar nw">«<bdi dir="rtl" lang="ar">الإنتاج</bdi>»</span> says <span class="ar nw">«<bdi dir="rtl" lang="ar">مستني الخامة السادة</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">S4</div><div class="body">
+        <div class="who"><span class="chip r-other">Not decided: question 5</span></div>
+        <p class="what">Sends the list to the supplier by WhatsApp, or prints it. The order itself is placed outside the dashboard; nothing records it.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">قائمة الشراء</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">ابعت القايمة واتساب</bdi>»</span> or <span class="ar nw">«<bdi dir="rtl" lang="ar">اطبع</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">S5</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span></div>
+        <p class="what">Enters the supplier’s bill. Over Management’s limit, it waits for Management. The storekeeper’s list then shows the goods to count.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الموردين والمطابع والورش</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">فاتورة شراء</bdi>»</span>; his list: <span class="ar nw">«<bdi dir="rtl" lang="ar">استلم وعِدّ</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">S6</div><div class="body">
+        <div class="who"><span class="chip r-sto">Storekeeper</span></div>
+        <p class="what">Counts what arrived, without seeing the bill’s numbers or any price. Goods may come before their bill. A difference shows to Finance.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">استلام</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">إذن استلام</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">S7</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span></div>
+        <p class="what">Settles a difference: the supplier sends the rest, or the bill is cut to what came. Enters the bill of goods that came without one.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">استلام</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مطابقة الفاتورة على الاستلام</bdi>»</span></p></div></div></div></div>
+<footer class="sh-foot">Continued on the next picture (steps S8 to S12).</footer></section>
+<section class="sheet" data-page="5-2">
+<header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 5 · Stock · part 2 of 4</span></div>
+<h1>Stock: from the supplier, to our shelf, to the printer or workshop, and back</h1></header>
+<div class="sh-body"><div class="stage s-sent"><div class="stage-name">Out to a printer or workshop</div><div class="step"><div class="num" style="font-size:14px">S8</div><div class="body">
+        <div class="who"><span class="chip r-ops">Operations</span></div>
+        <p class="what">Sends a paid job to a printer or workshop. The send makes a hand-over slip for our blanks; nothing leaves the shelf yet.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الإنتاج</bdi>»</span> → the job → <span class="ar nw">«<bdi dir="rtl" lang="ar">إرسال للمطبعة/الورشة</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">الخامة السادة اللي رايحة معاها</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">S9</div><div class="body">
+        <div class="who"><span class="chip r-sto">Storekeeper</span></div>
+        <p class="what">Hands the blanks over and presses <span class="ar nw">«<bdi dir="rtl" lang="ar">سلّم</bdi>»</span>. Only then are they counted as at the printer or workshop. (If Management sends, or an Operations person Management chose as cover, they go at once.)</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">الرئيسية</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مطلوب النهارده</bdi>»</span>, or <span class="ar nw">«<bdi dir="rtl" lang="ar">المطابع والورش</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">إيصالات مستنية تتسلّم</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">سلّم</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">S10</div><div class="body">
+        <div class="who"><span class="chip r-sto">Storekeeper</span></div>
+        <p class="what">Gives production supplies to a named printer or workshop: counted as used that day, and what comes back returns to stock. Gives packaging to our packing table.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">صرف</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">صرف مستلزمات إنتاج وتغليف</bdi>»</span></p></div></div></div><div class="stage s-back"><div class="stage-name">Back and counted</div><div class="stage-note">Same order as page 1, step 10. Which comes first is question 6.</div><div class="step"><div class="num" style="font-size:14px">S11</div><div class="body">
+        <div class="who"><span class="chip r-ops">Operations</span><span class="join">then</span><span class="chip r-sto">Storekeeper</span><span class="join">then</span><span class="chip r-mgt">Management</span></div>
+        <p class="what">Operations takes the piece in and checks the print (page 1, step 11). The storekeeper counts our blanks: good, unused, spoiled, missing. Spoiled or missing is charged to the printer or workshop at once, off what we owe them; only Management can make it our loss. Unused blanks go back on the shelf.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">المطابع والورش</bdi>»</span> → the slip → <span class="ar nw">«<bdi dir="rtl" lang="ar">استلام من مطبعة أو ورشة</bdi>»</span>; Management: <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span></p></div></div></div><div class="stage s-after"><div class="stage-name">Counts and returns</div><div class="step"><div class="num" style="font-size:14px">S12</div><div class="body">
+        <div class="who"><span class="chip r-sto">Storekeeper</span><span class="join">then</span><span class="chip r-mgt">Management</span></div>
+        <p class="what">Counts the stock (weekly and at month end), damage with us, and a customer’s return. Count differences and waste wait for Management. A made piece a customer sends back is a ready-made piece (returned): Management alone keeps it (for a matching paid order or a gift) or wastes it.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">جرد</bdi>»</span>; <span class="ar nw">«<bdi dir="rtl" lang="ar">استلام</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مرتجع من عميل</bdi>»</span>; Management: <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span>, <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مرتجعات مستنية قرارك</bdi>»</span></p></div></div></div></div>
+<footer class="sh-foot">Continued on the next picture: when something goes wrong.</footer></section>
+<section class="sheet" data-page="5-3">
+<header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 5 · Stock · part 3 of 4</span></div>
+<h1>When something goes wrong</h1><p class="sub">Cards for the stock. Step numbers are this page’s S1 to S12.</p></header>
+<div class="sh-body"><div class="ex"><div class="ex-head"><span class="ex-l">A</span><span class="ex-at">At S5 to S7</span></div>
+  <div class="ex-title">The supplier sends less than the bill</div><p class="ex-text">Counted as it is. Finance chooses: the supplier sends the rest (the bill waits), or the bill is cut to what came. Over the limit, Management approves the cut.</p>
+  <p class="ex-out">→ The difference leaves Finance’s list.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">B</span><span class="ex-at">At S6</span></div>
+  <div class="ex-title">Goods come before their bill, or more than the bill</div><p class="ex-text">The storekeeper receives them at the supplier’s listed price. Finance enters the bill later, or the storekeeper ties them to a bill already entered.</p>
+  <p class="ex-out">→ On to S7.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">C</span><span class="ex-at">At S4</span></div>
+  <div class="ex-title">The supplier is late, or never comes</div><p class="ex-text">The dashboard knows nothing: no order was recorded, so nobody is reminded.</p>
+  <p class="ex-out q">→ The line stays on the to-buy list. See question 5.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">D</span><span class="ex-at">At S3 and S8</span></div>
+  <div class="ex-title">No blank for a paid order</div><p class="ex-text">Never a stop: the job says <span class="ar nw">«<bdi dir="rtl" lang="ar">مستني الخامة السادة</bdi>»</span> and the line goes on the to-buy list. But a blank that is not on the shelf cannot go on a slip.</p>
+  <p class="ex-out">→ It must be received (S6) or counted first.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">E</span><span class="ex-at">At S9</span></div>
+  <div class="ex-title">The slip waits and nobody presses <span class="ar nw">«<bdi dir="rtl" lang="ar">سلّم</bdi>»</span></div><p class="ex-text">The job is at the printer or workshop; on the dashboard its blanks are still on our shelf. Only the storekeeper’s list says so.</p>
+  <p class="ex-out q">→ If the job ends or the order is cancelled first, the slip can only be cancelled.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">F</span><span class="ex-at">At S11</span></div>
+  <div class="ex-title">The printer or workshop spoils or loses a blank</div><p class="ex-text">Charged to them when the storekeeper counts the return; only Management can make it our loss.</p>
+  <p class="ex-out">→ The job is made again, free.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">G</span><span class="ex-at">Between S9 and S11</span></div>
+  <div class="ex-title">The printer or workshop is late</div><p class="ex-text">Management and Operations see the late job on <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span>. The storekeeper’s slip shows its day. Nobody is told that our blanks are still out.</p>
+  </div><div class="ex"><div class="ex-head"><span class="ex-l">H</span><span class="ex-at">Between S9 and S11</span></div>
+  <div class="ex-title">The order is cancelled while its blanks are out</div><p class="ex-text">The pieces become free there. The next job at the same printer or workshop uses them first; <span class="ar nw">«<bdi dir="rtl" lang="ar">اطلب رجوعهم</bdi>»</span> asks for them back.</p>
+  </div><div class="ex"><div class="ex-head"><span class="ex-l">I</span><span class="ex-at">Any note</span></div>
+  <div class="ex-title">A note saved wrong</div><p class="ex-text">Only a hand-over, a move between places and a count can be cancelled. A receipt, an issue, a supplies or packaging note, a return from a printer or workshop and a customer’s return cannot be cancelled or changed.</p>
+  <p class="ex-out q">→ What the storekeeper does then is not worked out yet.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">J</span><span class="ex-at">At S5 to S7</span></div>
+  <div class="ex-title">A supplier’s bill cancelled after part of it was counted</div><p class="ex-text">Nobody has traced what happens to the pieces.</p>
+  <p class="ex-out q">→ Not worked out yet.</p></div></div>
+<footer class="sh-foot">Continued on the next picture: what rests on memory, and questions 5 and 6.</footer></section>
+<section class="sheet" data-page="5-4">
+<header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 5 · Stock · part 4 of 4</span></div>
+<h1>What rests on memory</h1></header>
+<div class="sh-body"><div class="intro-box"><p>Nothing here sends a message: every hand-off is a row on a screen. A person who is only a storekeeper gets no tiles on <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span>: his list is <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مطلوب النهارده</bdi>»</span>.</p><p>These are the hand-offs where the dashboard <b>does not tell</b> the next person.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">1</span><span class="ho-ft">The to-buy list → whoever orders</span></div>
+  <div class="ho-at">S4</div><p class="ho-mem">Nobody is named, and nothing records an order: it can be ordered twice, or never.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">2</span><span class="ho-ft">The work comes back → storekeeper</span></div>
+  <div class="ho-at">S11</div><p class="ho-mem">Nothing tells him. Our blanks stay “out” until he counts, and a spoiled one is charged only then.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">3</span><span class="ho-ft">A blank charged to a printer or workshop → Finance</span></div>
+  <div class="ho-at">S11</div><p class="ho-mem">Finance is not told; it shows only as a line <span class="ar nw">«<bdi dir="rtl" lang="ar">مرتجع / خصم</bdi>»</span> on what we owe them. A wrong charge is undone only if Management looks.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">4</span><span class="ho-ft">A returned made piece → Management → Operations</span></div>
+  <div class="ho-at">S12</div><p class="ho-mem">The piece sits undecided until Management looks; meanwhile Operations may still send the matching job out to be made.</p></div><div class="stage-name" style="color:var(--ink-2);margin:14px 2px 8px">Please confirm</div><div class="qq"><div class="qq-head"><span class="qq-n">5</span><span class="qq-at">Step S4, card C</span></div>
+  <p class="qq-situ">Today Finance and the storekeeper can both send the to-buy list, and nobody is named to order.</p><p class="qq-ask">Is it Finance who orders blanks, production supplies and packaging from the supplier? (The storekeeper only says what is short.)</p>
+  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 5 yes / 5 no</span></div>
+  <p class="qq-why">Finance already enters the bill, sees the prices and pays; the storekeeper sees no prices.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">6</span><span class="qq-at">Step S11, and page 1 step 10</span></div>
+  <p class="qq-situ">A parcel comes back from a printer or workshop. Two people act on it, on two screens, and neither is told of the other. Pages 1 and 5 draw: Operations takes the piece in, then the storekeeper counts.</p><p class="qq-ask">Should the storekeeper count our blanks first, before the pieces go to Operations for the check?</p>
+  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 6 yes / 6 no</span></div>
+  <p class="qq-why">His count is what charges a spoiled or missing blank to the printer or workshop. Pages 1 and 5 will then show the same order.</p></div></div>
+<footer class="sh-foot">Money comes next, as page 6.</footer></section>
+<section class="sheet" data-page="6-1">
+<header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 6 · Money · part 1 of 4</span></div>
+<h1>Money: what comes in, what goes out, who approves</h1><p class="sub">Steps are M1 to M12. Payment is in advance only: Vodafone Cash or InstaPay.</p></header>
+<div class="sh-body"><div class="legend"><span class="chip r-cust">Customer</span><span class="chip r-fin">Finance</span><span class="chip r-ops">Operations</span><span class="chip r-prn">Printer or workshop</span><span class="chip r-sto">Storekeeper</span><span class="chip r-mgt">Management</span></div><div class="stage s-rev"><div class="stage-name">Set up</div><div class="step"><div class="num" style="font-size:14px">M1</div><div class="body">
+        <div class="who"><span class="chip r-mgt">Management</span></div>
+        <p class="what">Sets where customers transfer (the Vodafone Cash number, the InstaPay address), the selling prices, the places money is kept, and the approval limit (5,000 EGP today). Finance proposes delivery prices and product costs; they wait for Management.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الحسابات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">الإعدادات</bdi>»</span>, <span class="ar nw">«<bdi dir="rtl" lang="ar">الأسعار والتكاليف</bdi>»</span>; <span class="ar nw">«<bdi dir="rtl" lang="ar">الخزنة والبنوك</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">حدود الموافقة</bdi>»</span></p></div></div></div><div class="stage s-paid"><div class="stage-name">Money in</div><div class="stage-note">Payment is in advance only. Operations appears once (M6) and never sees an amount.</div><div class="step"><div class="num" style="font-size:14px">M2</div><div class="body">
+        <div class="who"><span class="chip r-cust">Customer</span><span class="join">then</span><span class="chip r-fin">Finance</span></div>
+        <p class="what">The customer transfers and sends the screenshot. Finance checks it and records what arrived; more than 5% over what is due waits for Management. The order is paid and can be made.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">تحويلات مستنية مراجعة</bdi>»</span> → the order in <span class="ar nw">«<bdi dir="rtl" lang="ar">كل الطلبات</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">M3</div><div class="body">
+        <div class="who"><span class="chip r-other">The dashboard</span></div>
+        <p class="what">Counts an order in the month’s sales and profit only once it is paid. Unpaid orders are on their own line.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الحسابات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">الأرباح والطلبات</bdi>»</span>; <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">نظرة سريعة</bdi>»</span></p></div></div></div><div class="stage s-sent"><div class="stage-name">What we owe, and paying it</div><div class="step"><div class="num" style="font-size:14px">M4</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span></div>
+        <p class="what">Records the daily money: supplier bills, payments, returns and discounts, moves between places. Up to the limit they count at once. Over it, or dated more than 45 days back, they wait as <span class="ar nw">«<bdi dir="rtl" lang="ar">مستني موافقة الإدارة</bdi>»</span> and count nowhere.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الموردين والمطابع والورش</bdi>»</span>; <span class="ar nw">«<bdi dir="rtl" lang="ar">الخزنة والبنوك</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">M5</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span><span class="join">then</span><span class="chip r-mgt">Management</span></div>
+        <p class="what">Every expense, of any amount, waits for Management. Counted only after <span class="ar nw">«<bdi dir="rtl" lang="ar">وافق</bdi>»</span>; Finance reads the answer in <span class="ar nw">«<bdi dir="rtl" lang="ar">طلباتي للموافقة</bdi>»</span>.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الحسابات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">المصروفات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">سجّل مصروف</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">ابعته للموافقة</bdi>»</span>; Management: <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span></p></div></div></div></div>
+<footer class="sh-foot">Continued on the next picture (steps M6 to M12).</footer></section>
+<section class="sheet" data-page="6-2">
+<header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 6 · Money · part 2 of 4</span></div>
+<h1>Money: what comes in, what goes out, who approves</h1></header>
+<div class="sh-body"><div class="stage s-sent"><div class="stage-name">What we owe, and paying it (continued)</div><div class="step"><div class="num" style="font-size:14px">M6</div><div class="body">
+        <div class="who"><span class="chip r-ops">Operations (no amount shown)</span></div>
+        <p class="what">Sends a job to a printer or workshop. Its cost goes on what we owe them by itself, at their price-list price, that day. A job with no price is flagged for Finance, who sets it.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الإنتاج</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">إرسال للمطبعة/الورشة</bdi>»</span>; Finance: <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">شغل من غير سعر</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">من غير سعر: حدده</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">M7</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span></div>
+        <p class="what">When the printer’s or workshop’s invoice comes, matches it to those jobs: a price put right, an extra charge, or <span class="ar nw">«<bdi dir="rtl" lang="ar">مش موافقين على الفرق</bdi>»</span> (we do not agree). What it adds over the limit waits for Management.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الموردين والمطابع والورش</bdi>»</span> → their page → <span class="ar nw">«<bdi dir="rtl" lang="ar">سجّل فاتورتهم</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">M8</div><div class="body">
+        <div class="who"><span class="chip r-sto">Storekeeper</span><span class="join">then</span><span class="chip r-mgt">Management</span></div>
+        <p class="what">A blank the printer or workshop spoiled or lost comes off what we owe them at once (S11). Only Management can make it our loss. Finance sees a line on their statement.</p>
+        <p class="scr"><span class="lbl">Screen</span> Counted in <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">المطابع والورش</bdi>»</span>; decided in <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">M9</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span></div>
+        <p class="what">Pays suppliers, printers and workshops; the oldest bill or job is paid first. Nothing here stops a place going below zero.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الموردين والمطابع والورش</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">ادفع</bdi>»</span></p></div></div></div><div class="stage s-ship"><div class="stage-name">Money back</div><div class="step"><div class="num" style="font-size:14px">M10</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span><span class="join">then</span><span class="chip r-mgt">Management</span></div>
+        <p class="what">A refund: the money is sent back outside the dashboard first. Then Finance records it on the paid order, and it waits for Management. On <span class="ar nw">«<bdi dir="rtl" lang="ar">وافق</bdi>»</span> it is saved; the customer gets an email, if they gave one.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">كل الطلبات</bdi>»</span> → the order → <span class="ar nw">«<bdi dir="rtl" lang="ar">سجّل استرجاع فلوس</bdi>»</span>; Management: <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span></p></div></div></div><div class="stage s-back"><div class="stage-name">The books and the month</div><div class="step"><div class="num" style="font-size:14px">M11</div><div class="body">
+        <div class="who"><span class="chip r-fin">Finance</span><span class="join">and</span><span class="chip r-mgt">Management</span></div>
+        <p class="what">Finance records cheques and receipts. Only Management opens and checks petty cash boxes, runs salaries (Finance sees one total), the partners’ page and machines. Finance can still record a partner’s money in or out: question 8.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الحسابات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">الشيكات</bdi>»</span>, <span class="ar nw">«<bdi dir="rtl" lang="ar">الإيصالات</bdi>»</span>, <span class="ar nw">«<bdi dir="rtl" lang="ar">الصناديق الفرعية</bdi>»</span>, <span class="ar nw">«<bdi dir="rtl" lang="ar">المرتبات</bdi>»</span>, <span class="ar nw">«<bdi dir="rtl" lang="ar">الشركاء والأصول</bdi>»</span>; <span class="ar nw">«<bdi dir="rtl" lang="ar">الخزنة والبنوك</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">إيداع / سحب</bdi>»</span></p></div></div><div class="step"><div class="num" style="font-size:14px">M12</div><div class="body">
+        <div class="who"><span class="chip r-mgt">Management</span></div>
+        <p class="what">At the month’s end reads the reports, sends the Excel file to the accountant and locks the month; a locked month refuses anything dated in it. No list says what must be done first.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الحسابات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">التقارير</bdi>»</span>; <span class="ar nw">«<bdi dir="rtl" lang="ar">إعداد الدفاتر</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">قفل الشهور</bdi>»</span></p></div></div></div></div>
+<footer class="sh-foot">Continued on the next picture: when something goes wrong.</footer></section>
+<section class="sheet" data-page="6-3">
+<header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 6 · Money · part 3 of 4</span></div>
+<h1>When something goes wrong</h1><p class="sub">Cards for the money. Step numbers are this page’s M1 to M12.</p></header>
+<div class="sh-body"><div class="ex"><div class="ex-head"><span class="ex-l">A</span><span class="ex-at">At M2</span></div>
+  <div class="ex-title">A transfer is less, more, late or missing</div><p class="ex-text">The order’s side is page 2, cards A to F. The money side: more than due stays with us as the customer’s balance; more than 5% over waits for Management; a part payment whose order lapses becomes the customer’s balance.</p>
+  </div><div class="ex"><div class="ex-head"><span class="ex-l">B</span><span class="ex-at">After a cancel</span></div>
+  <div class="ex-title">A paid order is cancelled</div><p class="ex-text">The money is owed back. Nobody is told, and no list shows which orders: Finance learns only by opening the order.</p>
+  <p class="ex-out">→ Closed when the refund is approved (M10).</p></div><div class="ex"><div class="ex-head"><span class="ex-l">C</span><span class="ex-at">At M4 to M10</span></div>
+  <div class="ex-title">A money record typed wrong</div><p class="ex-text">Finance cannot take it back. Only Management removes a payment, a return, a cash move or a refund; deleting an expense waits for Management. A locked month refuses it.</p>
+  </div><div class="ex"><div class="ex-head"><span class="ex-l">D</span><span class="ex-at">At M4</span></div>
+  <div class="ex-title">Over the limit, or dated far back</div><p class="ex-text">It waits as <span class="ar nw">«<bdi dir="rtl" lang="ar">مستني موافقة الإدارة</bdi>»</span> and counts nowhere. No deadline, and no message to Management beyond the count on <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span>.</p>
+  </div><div class="ex"><div class="ex-head"><span class="ex-l">E</span><span class="ex-at">At M6</span></div>
+  <div class="ex-title">A job with no price</div><p class="ex-text">Counted at zero and flagged <span class="ar nw">«<bdi dir="rtl" lang="ar">شغل من غير سعر</bdi>»</span>. The month’s profit is approximate until Finance sets the price.</p>
+  </div><div class="ex"><div class="ex-head"><span class="ex-l">F</span><span class="ex-at">At M7</span></div>
+  <div class="ex-title">The invoice does not match our jobs</div><p class="ex-text">A price is put right, an extra charge is named, or <span class="ar nw">«<bdi dir="rtl" lang="ar">مش موافقين على الفرق</bdi>»</span>.</p>
+  <p class="ex-out">→ The difference stays on what we owe them until a corrected invoice comes.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">G</span><span class="ex-at">At M6 and M9</span></div>
+  <div class="ex-title">We look late paying a printer or workshop the day a job is sent</div><p class="ex-text">Each job is due the day it is sent, unless their days to pay are typed. In the test data 5 of 6 show late before any invoice came. Typing the days moves the due day. Counting from their invoice is not built.</p>
+  <p class="ex-out q">→ See question 7.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">H</span><span class="ex-at">At M9</span></div>
+  <div class="ex-title">The money in a place does not match, or goes below zero</div><p class="ex-text">A count (<span class="ar nw">«<bdi dir="rtl" lang="ar">جرد</bdi>»</span>) saves the difference; over the limit it waits, and Finance’s first count of a place always waits. <span class="ar nw">«<bdi dir="rtl" lang="ar">الخزنة والبنوك</bdi>»</span> does not ask before a place goes below zero; the books’ forms do.</p>
+  </div><div class="ex"><div class="ex-head"><span class="ex-l">I</span><span class="ex-at">At M9</span></div>
+  <div class="ex-title">Paying more than we owe</div><p class="ex-text">A 6,000 EGP payment against 900 owed went in as a normal request; it waited only because of the limit. Nothing refuses or names an over-payment.</p>
+  <p class="ex-out q">→ What should happen is not worked out yet.</p></div></div>
+<footer class="sh-foot">Continued on the next picture: what rests on memory, and questions 7 and 8.</footer></section>
+<section class="sheet" data-page="6-4">
+<header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 6 · Money · part 4 of 4</span></div>
+<h1>What rests on memory</h1></header>
+<div class="sh-body"><div class="intro-box"><p>The only message here goes to Management, when a customer sends a transfer. Everything else is <b>a number on a screen</b>.</p><p>These are the hand-offs where the dashboard <b>does not tell</b> the next person.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">1</span><span class="ho-ft">Operations → Finance</span></div>
+  <div class="ho-at">M6</div><p class="ho-mem">Nothing, unless the job has no price. A wrong price from an old list is seen only when the invoice comes.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">2</span><span class="ho-ft">Printer or workshop → Finance</span></div>
+  <div class="ho-at">M7</div><p class="ho-mem">Their invoice comes outside the dashboard; nothing reminds that an invoice has not come.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">3</span><span class="ho-ft">Storekeeper → Finance</span></div>
+  <div class="ho-at">M8</div><p class="ho-mem">A blank charged to a printer or workshop: Finance is not told. Their statement calls it <span class="ar nw">«<bdi dir="rtl" lang="ar">مرتجع / خصم</bdi>»</span>.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">4</span><span class="ho-ft">A cancel → Finance</span></div>
+  <div class="ho-at">Card B</div><p class="ho-mem">A paid order is cancelled and nothing tells Finance: the refund is forgotten.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">5</span><span class="ho-ft">Management → the accountant</span></div>
+  <div class="ho-at">M12</div><p class="ho-mem">The Excel file from <span class="ar nw">«<bdi dir="rtl" lang="ar">التقارير</bdi>»</span>. There is no “the month is ready” step.</p></div><div class="stage-name" style="color:var(--ink-2);margin:14px 2px 8px">Please confirm</div><div class="qq"><div class="qq-head"><span class="qq-n">7</span><span class="qq-at">Steps M7 and M9, card G</span></div>
+  <p class="qq-situ">With no days typed, every job is due the day it is sent. In the test data 5 of 6 printers and workshops show late, 6,425 EGP, before any invoice came.</p><p class="qq-ask">Do your printers and workshops give you time to pay, for example one invoice a month, paid some days later?</p>
+  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 7 yes / 7 no</span></div>
+  <p class="qq-why">And we type each one’s days today (their page → <span class="ar nw">«<bdi dir="rtl" lang="ar">عدّل البيانات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">أيام الآجل</bdi>»</span>), so <span class="ar nw">«<bdi dir="rtl" lang="ar">متأخر</bdi>»</span> (late) means really late.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">8</span><span class="qq-at">Step M11</span></div>
+  <p class="qq-situ">Today Finance can record a partner’s money in or out by herself, from <span class="ar nw">«<bdi dir="rtl" lang="ar">الخزنة والبنوك</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">إيداع / سحب</bdi>»</span> (<span class="ar nw">«<bdi dir="rtl" lang="ar">الإدارة حطت فلوس: …</bdi>»</span>). Up to the limit it saves at once, while the partners’ page is yours alone.</p><p class="qq-ask">May Finance record, by herself, money a partner puts in or takes out?</p>
+  <div class="qq-rec"><span class="yes">We recommend: NO</span><span class="no-yes">Reply 8 yes / 8 no</span></div>
+  <p class="qq-why">It should wait for you, like an expense. “8 no” means it waits for you.</p></div><div class="final"><p>Reply <b>“yes”</b> if this is how it works, or tell me the step that is wrong (for example S4 or M7).</p></div></div>
+<footer class="sh-foot">Stock and money · as we understand it · 4 Dec 2026</footer></section>
+</body></html>

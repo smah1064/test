@@ -24,15 +24,15 @@ The usage gauge is read between batches.
 
 | # | Step | Who | State |
 |---|---|---|---|
-| 1a | Check the order process map, draw it (pages 1 to 4), review the picture | QA, UI, QA | check done 13:25 (`study/verify/process-order.md`: 103 statements, 78 hold, 20 out of date after this morning's releases, 4 wrong; a corrected 16-line flow, 20 exceptions, 4 questions for the owner); drawing since 13:25; review next (`wf_a17b0950-1e4`) |
+| 1a | Check the order process map, draw it (pages 1 to 4), review the picture | QA, UI, QA | check done 13:25 (`study/verify/process-order.md`: 103 statements, 78 hold, 20 out of date after this morning's releases, 4 wrong; a corrected 16-line flow, 20 exceptions, 4 questions for the owner); drawn 13:33 (seven pictures, `process/process-01.png` to `07`); review round 1 since 13:33 (`wf_a17b0950-1e4`) |
 | 1b | Finish the stock map; write the money map | UX | done 12:52 (`study/process-stock.md`, `process-money.md`, each about 400 lines) |
 | 1c | Finish seed 1's paperwork; seed 2 (warehouse, money, bills, marketing); publish the final data | default | done 12:54: final data published (139 states checked, no empty screen); `lab/README.md` |
 | 1d | Attack the decisions ledger; write `study/decisions-digest.md` | QA | done 13:05 (169 rows sampled, 9 wrong, 20 missed; `study/decisions-digest.md` is what every specialist reads) |
-| 2a | Check the stock and money maps (`study/verify/process-stock-money.md`); pages 5 and 6 of the picture | QA, UI | check running since 12:53 (`wf_ef8796a5-60e`), record at 495 lines; pages 5 and 6 after it |
-| 2b | Atlas: every screen for every role, measured (`lab/atlas.js`, `atlas/`, `study/atlas.md`) | default | 334 places photographed and measured (six roles, 360 and 1366) in `atlas/metrics.json`; contact sheets and `study/atlas.md` being written (`wf_85651412-982`) |
-| 2c | Ten audits on the final data | UX | done: words (39 findings: 5 high), orders (27: 5 high), production and printers/workshops (26: 6 high), a day of Operations and Catalogue (28: 6 high), a day of Finance / storekeeper / Management / Marketing (25: 3 high). Running since 13:33: warehouse, daily money, the books, catalogue / marketing / admin (`wf_1afb3bd3-eb5`, `wf_a6dac67f-ac6`). The menu and «اليوم» (IA) starts when `study/atlas.md` is written |
-| 2d | One cross-check of the audits' main findings on a second copy; one visual reading of the atlas | QA, UI | after 2c |
-| 2e | QA of what went live this morning (#251, #254, #256 to #260) against what the owner approved | QA | with 2d |
+| 2a | Check the stock and money maps (`study/verify/process-stock-money.md`); pages 5 and 6 of the picture | QA, UI | check done 13:31 (107 statements, 89 hold, 12 wrong; two 12-line flows, 4 questions kept, 17 proposals for the study); pages 5 and 6 being drawn since 13:34, then reviewed (`wf_3b58ad49-a89`) |
+| 2b | Atlas: every screen for every role, measured (`lab/atlas.js`, `atlas/`, `study/atlas.md`) | default | done 13:35: 62 places, 458 pictures (six roles at 360 and 1366; Management also in English), 46 contact sheets, `atlas/metrics.json`, `study/atlas.md` |
+| 2c | Ten audits on the final data | UX | done: words (39 findings: 5 high), orders (27: 5 high), production and printers/workshops (26: 6 high), a day of Operations and Catalogue (28: 6 high), a day of Finance / storekeeper / Management / Marketing (25: 3 high). Running since 13:33: warehouse, daily money, the books, catalogue / marketing / admin (`wf_1afb3bd3-eb5`, `wf_a6dac67f-ac6`); since 13:37: the menu and «اليوم» (`wf_7dce277a-c05`) |
+| 2d | Cross-check of the audits' high findings and reported faults on a second copy; one visual reading of the atlas | QA, UI | cross-check of the first 27 (PR, DO, OR, WD, DF) running since 13:38 (`wf_ba86fd39-9a7`, records `study/verify/audits-x1.md`, `audits-x2.md`); the second batch after the last audits. Visual reading running since 13:37 (`wf_086b0e6a-604`, `study/visual.md`) |
+| 2e | QA of what went live this morning (#251, #254, #256 to #260) against what the owner approved | QA | next window (from 17:20), unless the gauge leaves room |
 | 3 | `study/summary.md`: themes, the numbers of today, what must stay | UX | after 2 |
 | 4 | The proposal (`ux.md`), its parts (`ds.md`), QA | UX, DS, QA | after 3 |
 | 5 | Pictures: before and after for each proposal; consistency and QA review; the owner's sheet | UI, DS, QA | after 4 |
@@ -62,8 +62,10 @@ only #255 (partly built, stays open by the main chat's choice). `Live at` since 
 
 ## Usage gauge (5-hour window ends 17:20 Cairo)
 
-- 12:46: 11%. 12:54: 15%. 13:16: 29%. 13:28: 34% (two checks on the strongest model, two audits on the middle
-  one, the atlas on the light one: about 0.4% a minute).
+- 12:46: 11%. 12:54: 15%. 13:16: 29%. 13:28: 34%. 13:32: 37% (two checks on the strongest model, two audits on
+  the middle one, the atlas on the light one: about 0.4% a minute).
+- 13:38: nine specialists running (six on the middle model, three on the strongest): read the gauge at 13:55
+  and hold the next launches if it passes 60%.
 - Measured: a specialist on the strongest model costs about 0.23% of the window a minute; on the middle model
   about 0.1%; on the light model about 0.04%.
 - Plan for the rest of this window: the picture's review, pages 5 and 6, the five remaining audits, one
@@ -81,3 +83,10 @@ only #255 (partly built, stays open by the main chat's choice). `Live at` since 
 5. An expense typed as «كهربا ومية ونت» reaches Management's approval card as «القسم: أخرى» (DF-02).
 6. «اليوم» shows two different numbers for «مستني يتبعت» (14 in the numbers line, 9 on the card: the line counts
    unpaid pieces) (DO-06).
+7. Operations opening an order's panel: the payment screenshot is asked for and refused (403), leaving a broken
+   picture area (the atlas, three orders).
+8. A first stock count shows as profit on «اليوم» and «الأرباح والطلبات» (+3,840 EGP in the check), against his
+   decision W-79 (the stock and money check, Part 3).
+9. A payment to a workshop is tagged «مورد» in «الخزنة والبنوك», against his wording rule (same check).
+
+All nine are being checked a second time or were found by the checker; they go to the owner as one list.
