@@ -5568,6 +5568,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       withinDays: h.open,
       // (A refund needs a paid order: said on the report itself, also when it is about the whole order. QA #104.)
       orderPaid: Boolean(o.payment && o.payment.status === 'paid'),
+      // (Whether a refund's email really goes now: its confirm says so, #278.)
+      emailsCustomer: Boolean(o.customer && String(o.customer.email || '').trim() && notify.emailReady()),
       item: idx >= 0 ? adminItem(o, o.items[idx], idx) : null,
       // (The printer or workshop that made the piece last: named in «اعملها تاني»'s «على حساب مين؟». #277.)
       madeBy: idx >= 0 ? lastMaker(o.items[idx]) : null,
@@ -7203,23 +7205,31 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
-    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
+    // (Its email's sending kept on the refund: removing it later offers the customer a correction. #278.)
+    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).then((sent) => {
+      if (!sent || sent.email !== 'sent') return;
+      store.mutate((db) => { const o = db.orders.find((x) => x.id === order.id); const kept = o && (o.refunds || []).find((x) => x.id === r.id); if (kept) kept.emailedAt = new Date().toISOString(); });
+    }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
   app.delete('/api/admin/orders/:orderId/refunds/:refundId', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     let order = orderFor(req);
     let gone;
+    let correct = false;
     store.mutate(() => {
       const o = store.getOrder(order.id);
       gone = (o.refunds || []).find((r) => r.id === req.params.refundId);
       if (!gone) throw new HttpError(404, 'notFound');
       if (gone.at) acct.lockCheck(finance.dayOf(gone.at)); // (month lock, #181 review)
       o.refunds = o.refunds.filter((r) => r.id !== gone.id);
-      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req) }].slice(-20);
+      // (An emailed refund taken back: the customer is sent a correction when the box's tick is on, #278 option B.)
+      correct = Boolean(gone.emailedAt) && String(req.query.correct || '') === '1';
+      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req), ...(gone.emailedAt ? { correction: correct } : {}) }].slice(-20);
       order = o;
     });
-    res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}`);
+    res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}${correct ? ' (the customer emailed a correction)' : ''}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}${correct ? ' (واتبعت للعميل إيميل تصحيح)' : ''}`);
+    if (correct) notify.refundCorrected(forCustomer(order), gone, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund correction', e.message));
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   app.post('/api/admin/orders/:orderId/notes', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
@@ -9719,6 +9729,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     cancelled: o.cancelled || null,
     refunds: o.refunds || [],
     teamNotes: o.teamNotes || [],
+    // (Whether a customer email really goes now: the refund boxes say so, #278.)
+    emailsCustomer: Boolean(o.customer && String(o.customer.email || '').trim() && notify.emailReady()),
   }));
   };
   app.get('/api/admin/orders', requireAdmin, (req, res) => {

@@ -677,7 +677,7 @@ window.AdminProblems = (() => {
     if (!got) return;
     const amount = exactAmount(got.amount);
     // (The amount said once more before it is saved; "Cancel" at any step saves nothing.)
-    const sure = await o.ask({ title: t('ord.refundSure', { amount: money(amount), n }), fields: [], ok: t('ord.refundOk') });
+    const sure = await o.ask({ title: `${t('ord.refundSure', { amount: money(amount), n })}${p.emailsCustomer ? ` ${t('ord.refundEmailed')}` : ''}`, fields: [], ok: t('ord.refundOk') });
     if (!sure) return;
     await act(async () => {
       // (A team member's refund waits for Management: 202, thrown as "pending"; the report stays open until it's saved.)

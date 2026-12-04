@@ -2845,7 +2845,7 @@
       dlg.className = 'ask-form';
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
+        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"${f.value === true ? ' checked' : ''}> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
           ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
           : f.type === 'textarea'
           ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="${Number(f.maxlength) || 500}" dir="auto">${esc(f.value || '')}</textarea>`
@@ -3315,10 +3315,12 @@
       const o = orderById(unref.dataset.ordUnrefund);
       const r = o && (o.refunds || []).find((x) => x.id === unref.dataset.refund);
       if (!r) return;
-      const sure = await askForm({ title: t('ord.unrefundSure', { amount: money(r.amount), n: POD.orderNo(o.number) }), fields: [], ok: t('ord.unrefund'), danger: true });
+      // (A refund the customer was emailed about: a correction offered, ticked by default. #278 option B.)
+      const emailed = Boolean(r.emailedAt);
+      const sure = await askForm({ title: t('ord.unrefundSure', { amount: money(r.amount), n: POD.orderNo(o.number) }), fields: emailed ? [{ key: 'correct', label: t('ord.unrefundCorrect'), type: 'check', value: true }] : [], ok: t('ord.unrefund'), danger: true });
       if (!sure) return;
       try {
-        await adminApi(`/api/admin/orders/${encodeURIComponent(o.id)}/refunds/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+        await adminApi(`/api/admin/orders/${encodeURIComponent(o.id)}/refunds/${encodeURIComponent(r.id)}${emailed && sure.correct ? '?correct=1' : ''}`, { method: 'DELETE' });
         await fetchOrders();
         rerenderOrders();
       } catch (err) { toast(err.message, 'error'); }
@@ -3438,7 +3440,8 @@
         if (!got) return;
         // The amount said once more before it is saved; "Back" at any step saves nothing (QA #44).
         const amt = exactAmount(got.amount);
-        const sure = await askForm({ title: t('ord.refundSure', { amount: money(amt), n: o ? POD.orderNo(o.number) : '' }), fields: [], ok: t('ord.refundOk') });
+        // (When an email really goes, said here: a typo is caught before the customer reads it. #278 option A.)
+        const sure = await askForm({ title: `${t('ord.refundSure', { amount: money(amt), n: o ? POD.orderNo(o.number) : '' })}${o && o.emailsCustomer ? ` ${t('ord.refundEmailed')}` : ''}`, fields: [], ok: t('ord.refundOk') });
         if (!sure) return;
         url = 'refunds';
         body = { amount: amt, note: got.note || '', ...(got.placeId ? { placeId: got.placeId } : {}) };

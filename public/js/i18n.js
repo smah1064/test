@@ -1452,6 +1452,8 @@ window.POD_STRINGS = {
   'ord.refundMax': ['The most you can give back is {amount}', 'أقصى مبلغ تقدر ترجّعه {amount}'],
   'ord.refundOk': ['Record the refund', 'سجّل الاسترجاع'],
   'ord.refundSure': ['Record a refund of {amount} on order {n}?', 'تسجّل استرجاع {amount} على الطلب {n}؟'],
+  'ord.refundEmailed': ['The customer is emailed this amount now.', 'هيوصل للعميل إيميل بالمبلغ دلوقتي.'],
+  'ord.unrefundCorrect': ['Email the customer a correction', 'ابعت للعميل إيميل تصحيح'],
   'ord.unrefund': ['Remove', 'شيله'],
   'ord.unrefundSure': ['Remove the refund of {amount} on order {n}? (It stays in the Activity log.)', 'تشيل استرجاع {amount} من الطلب {n}؟ (هيفضل في سجل النشاط.)'],
   'ord.commaSure': ['Did you mean {amount}? The comma was read as a decimal point. Press "{ok}" again to save it, or correct the amount.', 'قصدك {amount}؟ الفاصلة اتقرت علامة عشرية. دوس «{ok}» تاني عشان تتسجل، أو عدّل المبلغ.'],
