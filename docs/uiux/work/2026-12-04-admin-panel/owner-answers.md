@@ -69,7 +69,7 @@ decisions stands?". **Management, his words: "Yes send both to main chat".**
 - Cards 16 to 20 were already sent (#281). He has still not said which decision stands on any of them, so #281
   stays "not for building".
 
-Sent about 18:58 Cairo, one `[DESIGN]` issue per card (the text of `proposal/handoff/cNN.md`, checked against the
+Sent about 18:50 Cairo, one `[DESIGN]` issue per card (the text of `proposal/handoff/cNN.md`, checked against the
 card he approved: `proposal/handoff/check.md`):
 card 1 #283 · 2 #284 · 3 #285 · 4 #286 (building waits for a second picture) · 5 #287 · 6 #288 · 7 #289 · 8 #290 ·
 9 #291 · 10 #292 · 11 #293 · 12 #294 («اطلب تصحيح» waits for its own picture) · 13 #295 · 14 #296 · 15 #297.
