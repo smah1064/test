@@ -15,7 +15,9 @@ customer meets today, where it works and where it breaks or confuses. Nothing he
 - Every finding was seen on the running copy, or read in the code (file and line given). Where I only read the code,
   it says "read in code".
 - Checked against `CLAUDE.md`, `docs/handoff/uiux.md` §6, `docs/uiux/review-2026-12-04-0030` and the reference
-  documents. Items already reported as fixed are not repeated; four older open points are marked "still true".
+  documents. Items already reported as fixed are not repeated; older points that are still there are marked "still true" with
+  where they were first written. Corrected after the QA review (`qa.md` §8, S1 to S9) and the owner's answers of
+  4 Dec (`owner-decisions.md`).
 
 **Not walked (say if a second pass is wanted):** the proof approval page (`/proof`), share and view links (`/s/…`,
 `/view`), names lists, the embroidery path, "Order again", reporting a problem, the order page after production,
@@ -57,7 +59,7 @@ Shots: `01-home-360-ar-top`, `02-home-360-ar-full`, `27-home-product-1366-ar`.
 | Offline | The app's own page: «مفيش اتصال بالإنترنت … السلة والتصميمات اللي حفظتها لسه موجودة» in both languages with «جرّب تاني» (`23-…`, last screen). Good. |
 
 Wording: the delivery tile says «توصيل خلال يومين» while the hero line under the buttons says «يومين عمل» (still
-true from handoff §6 C4). The proof tile says «قبل ما نطبع» / "before we print" (see finding 12).
+true from handoff §6 C4). The proof tile says «قبل ما نطبع» / "before we print" (see finding 11).
 
 ### B. Finding a product
 
@@ -127,7 +129,7 @@ Phone, T-shirt:
 | Loading | A bare frame for as long as the catalogue takes: empty product name, an orange button with no words, no "loading" sign (`23-…`, second screen). |
 | Error (catalogue can't load) | The same bare frame for good, plus a red message in raw English, "Failed to fetch", in the Arabic page; no way to retry (`22-…`, last screen; `public/js/editor.js:87-93`). Finding 1. |
 | Offline while working | Not walked beyond the start. The editor has its own Arabic and English message for a dropped connection (`editor.js:3896`, `msg.network`). |
-| Biggest case | Booklet: a different, tighter phone layout (finding 11). Calendar: the "Start your design" words sit on top of the month pad (finding 23). Business cards, name labels, the calligraphy board, the mug: fine. |
+| Biggest case | Booklet: a different, tighter phone layout (finding 9). Calendar: the "Start your design" words sit on top of the month pad (finding 23). Business cards, name labels, the calligraphy board, the mug: fine. |
 
 Computer: tools on one side, the product in the middle, product, colour, size, quantity, method and price on the
 other; «حفظ», «أضف إلى السلة», «نفس التصميم على منتجات تانية». Live preview opens as a dialog with four views. Fine in
@@ -272,19 +274,19 @@ behaviour), large (a rework or new content). Customer = everyone, both languages
 | # | Severity | Finding | Evidence | Who | Effort |
 |---|---|---|---|---|---|
 | 1 | High | **The editor dead-ends when the products list can't load.** A bare frame, an orange button with no words, and a red message in raw English ("Failed to fetch") on the Arabic page. No retry, no way on except the logo. Every other page has «مفيش اتصال … جرّب تاني». | `22-load-failures-360-ar` (last screen); `public/js/editor.js:87-93` (`toast(e.message)` then stop) | Phone customers on a weak connection, at the moment they start designing | Small |
-| 2 | High | **A guest who orders and then makes an account sees "No orders yet".** Signing up or in on `/account` does not pick up the orders made on this phone, and once signed in the «طلبات من الجهاز ده» card is hidden. The page had just promised «تتابع طلباتك من أي موبايل». The order still opens from its link, but a customer who paid in advance sees an empty list. (Only the offer on the order page itself attaches them.) | `16-account-after-signup-360-ar`; `public/js/account.js:468`; `src/app.js:4349-4366` (sign-up claims nothing), `:4506-4509` (list by account only), `:5814-5840` (the order-page offer does attach) | Customers who order first and register after | Medium |
-| 3 | Medium | **Checkout checks the ticks before the fields.** «تأكيد الطلب» with an empty form first says «علّم هنا الأول ✓» at the bottom; after ticking, the next press throws the customer back up to the name. Two round trips for one mistake. | `10-checkout-ticks-first-360-ar`, `11-checkout-field-errors-360-ar` (first screen: scrolled to 498 px, cursor in the name) | Customers who press the button early | Small |
+| 2 | High | **A guest who orders and then makes an account sees "No orders yet".** Signing up or in on `/account` does not pick up the orders made on this phone, and once signed in the «طلبات من الجهاز ده» card is hidden. The page had just promised «تتابع طلباتك من أي موبايل». The order still opens from its link, but a customer who paid in advance sees an empty list. (Only the offer on the order page itself attaches them.) | `16-account-after-signup-360-ar`; `public/js/account.js:468`; `src/app.js:4349-4366` (sign-up claims nothing), `:4506-4510` (list by account only), `:5814-5842` (the order-page offer does attach) | Customers who order first and register after. **Decided by the owner, 4 Dec 2026: yes, attach them** (`owner-decisions.md`, 3); waiting for his OK to send | Medium |
+| 3 | Medium | **Checkout checks the ticks before the fields.** «تأكيد الطلب» with an empty form first says «علّم هنا الأول ✓» at the bottom; after ticking, the next press throws the customer back up to the name. Two round trips for one mistake. Still true since 28 Nov: the whole-site review described the same failed presses (`review-2026-11-28/audit/buy.md:149-153`); not a new point. | `10-checkout-ticks-first-360-ar`, `11-checkout-field-errors-360-ar` (first screen: scrolled to 498 px, cursor in the name) | Customers who press the button early | Small |
 | 4 | Medium | **No loading or failure state on the home page and the lists.** While products load, the home page shows an empty delivery tile and no product rows; the designs page shows the footer under an empty filter; the editor shows a blank frame. If the load fails, the home page stays like that silently. | `23-loading-offline-360-ar` (screens 1-3), `22-load-failures-360-ar` (screen 1) | Phone customers on slow connections | Small to medium |
 | 5 | Medium | **Sign-in and sign-up errors are a passing red message, not at the field.** It lands over the device-orders card; the field is not marked. Checkout already does this well (under the field, with the fix). | `15-account-signin-errors-360-ar`, `16-…` (first screen) | Customers signing in or up | Small |
-| 6 | Medium | **Phone Back does not close the header search.** With the panel open, Back moves the page back in its history (to the top) and leaves the panel open. The rule is "Back closes the open panel first" (checklist; the editor's sheets do it). | `25-back-search-faq-mug-360` (first screen); `review-checklist.md` | Phone customers | Small |
-| 7 | Medium | **Tap targets under 44 px on phones.** Cart row: «تعديل التصميم» 106×33, «حذف» 48×33, share 36×30, «⋯» 36×33, side by side. Language button 58×28. Size-guide link 107×16; «نسيت كلمة المرور؟» 106×15; the editor's guarantee link 18 px high. In English every `.btn` and field is 37 px high and chips 34 px (Arabic 40 and 37). | Measured on the pages (lists in section 6); `09-…`, `21-…`, `32-checkout-360-en` | Phone customers; English more | Small |
+| 6 | Medium | **Phone Back does not close the header search.** With the panel open, Back moves the page back in its history (to the top) and leaves the panel open. The rule is "Back closes the open panel first". #141 (live) made Back close the editor's sheets, the dialogs and the size guide through `POD.backStep`; the header search is a place it missed. | Seen in the walk: before Back the address was `/?q=zzzqqq#products`, after it `/` at the top, panel still open (`25-back-search-faq-mug-360`, first screen, shows the result; a still cannot show the press). Code: `public/js/site-search.js` never calls `POD.backStep` and has no `popstate` or history call (0 matches); the helper is at `public/js/common.js:1541-1608` | Phone customers | Small |
+| 7 | Medium | **Tap targets under 44 px on phones.** The same finding as `ui.md` F2 and F3, measured in `measurements.md` §1 (buttons, small buttons, chips and fields); known since 28 Nov (`review-2026-11-28/audit/visual.md:167`). Extra here only: the quantity box 56×36; the text links (size guide 107×16, «نسيت كلمة المرور؟» 106×15); the editor's guarantee link, 18 px high; the language button 58×28. | `measurements.md` §1; section 6 below for the extras; `09-…`, `21-…` | Phone customers; English more | Small |
 | 8 | Medium | **The cart is one very long page with a full order.** 8 items = 5,488 px at 360; each item 257-277 px with four buttons and a proof link; a photo-prints item with a warning opens its proof by itself (1,030 px). The delivery form starts 3,357 px down and the order button is at 5,071 px. The sticky «كمّل الطلب» helps to jump, but the totals and the ticks are far from the items they refer to. | `21-cart-8-items-360-ar`; measured | Customers with big orders (businesses, events) | Medium |
 | 9 | Medium | **Booklet editor on phones is a different, tighter layout** (still true, handoff §6 C7): nine icon buttons in rows on the page with a lone red delete, a page strip, and the start hint over the page; no floating bar as on other products. | `26-editor-other-products-360-en` (second screen) | Customers making booklets on a phone | Large |
 | 10 | Medium | **Ready designs are hard to narrow down.** «اعرض التصميمات على» is one flat list of about 110 products (no groups); 32 category chips sit in one sideways row; the first screen mixes cards, T-shirts, door signs and shorts. | `18-designs-list-360-ar`; page text | Customers browsing 661 designs | Medium |
-| 11 | Medium | **Wording against the writing guide: "we print".** The guide says never to say that we print it ourselves, yet customers read: «قبل ما نطبع» / "before we print" (home tile), «ومش بنطبع غير اللي وافقت عليه» (home question), «نطبعهالك تاني» (guarantee page), «هنطبعه أول ما توافق» / "We print it as soon as you approve" (order page), «إحنا بنطبع الملف ده بالظبط» / "We print exactly this file" (proof page), «علشان نطبع» (new proof), «واحنا نطبعهولك» (view page), «وإحنا هنطبعه مكانه» (name sheet), «بنطبع الصور بس», «بنطبع بس التصاميم اللي ملكك», «عشان نطبع طلبك» (privacy). The home page's own question already has the neutral form: «هشوف التصميم قبل ما يتطبع؟». See question 1. | `i18n.js:86, 96, 110, 426, 449, 771`; `i18n-aftercare.js:55-56`; `i18n-proof.js:132, 175`; `i18n-view.js:21`; `i18n-photos.js:34`; `01-home-360-ar-top`/`02-…` | Everyone; an owner rule | Small |
-| 12 | Medium | **Three verbs for "made for you" on the same screens.** The design page shows «بيتطبع مخصوص ليك» under the price and «بتنتج مخصوص ليك» two lines lower; the hero says «بتتطبع مخصوص ليك», the size guide «بتتطبع مخصوص ليك», checkout «بتتعمل مخصوص ليك», the footer «بينتج مخصوص ليك». The guide allows two: «بينتج» in the five chosen texts, «بيتعمل» elsewhere. | `i18n.js:36, 739`; `i18n-size-guide.js:32`; design page text; `17-designs-to-cart-360-ar` (fourth screen) | Everyone | Small |
+| 11 | Low | **Noted, not a fault: eleven customer texts say "we print".** «قبل ما نطبع» / "before we print" (home tile), «ومش بنطبع غير اللي وافقت عليه» (home question), «نطبعهالك تاني» (guarantee page), «هنطبعه أول ما توافق» (order page), «إحنا بنطبع الملف ده بالظبط» (proof page), «علشان نطبع» (new proof), «واحنا نطبعهولك» (view page), «وإحنا هنطبعه مكانه» (name sheet), «بنطبع الصور بس», «بنطبع بس التصاميم اللي ملكك», «عشان نطبع طلبك» (privacy). **Management approved keeping these**: the plan's "what stays as is" lists "we print what you approved", the design check before printing and the guarantees (`docs/no-inhouse/plan.md` §3.4, 3 Dec, #240), and #246 limits «بينتج» to five texts. My first version called this a broken rule, following the writing guide's line "never that we print … it ourselves"; that line goes further than the plan and is the thing to correct (after `qa.md` §7 Q4). Nothing to change or send now. | `i18n.js:86, 96, 110, 426, 449, 771`; `i18n-aftercare.js:55-56`; `i18n-proof.js:132, 175`; `i18n-view.js:21`; `i18n-photos.js:34` | Everyone | None now |
+| 12 | Low | **«بيتطبع مخصوص ليك»: already issue #253; one line left over.** The design page's «بيتطبع مخصوص ليك» under the price and the home lead's «بتتطبع مخصوص ليك» are #253 (open, filed at the owner's request on 4 Dec): not raised again. New here only: the size guide's «كل قطعة بتتطبع مخصوص ليك», which #246's last comment lists as «بيتعمل»; it can be added to #253 with his OK. («بينتج» stays in the five texts of #246 only.) | #253; #246; `i18n.js:36, 739`; `i18n-size-guide.js:32`; `17-designs-to-cart-360-ar` (fourth screen) | Everyone | Small |
 | 13 | Medium | **Payment not set up shows only at the end of checkout.** «الدفع لسه مش متاح. جرّب تاني بعد شوية.» appears after the customer has filled in everything, and "try again later" gives no other way (no WhatsApp, no reason). Rare on the live site, costly when it happens. | `09-cart-pay-not-set-360-ar`; `i18n.js:2072`; `src/app.js:4882-4884` (`payWayOff`) | Customers, if the details are ever missing | Small |
-| 14 | Medium | **The kids' book is printed in English only**, and the Arabic page asks the parent to type names in English letters. It is said honestly, but only inside the form, after the parent chose the book. See question 3. | `20-book-360-ar`; `i18n.js:2230` | Arabic-speaking parents | Large (content) or small (say it earlier) |
+| 14 | Medium | **The kids' book is printed in English only**, and the Arabic page asks the parent to type names in English letters. It is said honestly, but only inside the form, after the parent chose the book. **Decided by the owner, 4 Dec 2026: an Arabic edition is planned, and meanwhile the card says "printed in English"** (`owner-decisions.md`, 2); the card line waits for his OK to send. | `20-book-360-ar`; `i18n.js:2230` | Arabic-speaking parents | Large (content) or small (say it earlier) |
 | 15 | Low | Order page says «✓ وافقت عليها … (النسخة ١)» for every item, ready designs too, while the cart says «✓ تصميم جاهز» (still true, handoff §6 C6; read in code for the ready-design case). | `public/order.html:402`; `12-order-new-360-ar` | Customers | Small |
 | 16 | Low | Quotes: Arabic search texts use "…" instead of «…»; English ones use "…" instead of “…”. | `i18n.js:134-142`; `24-home-products-search-360-ar` (screens 3-4) | Everyone | Small |
 | 17 | Low | Formal Arabic left in: «تم استلام الطلب», «تم الشحن», «تم التوصيل», «هيتم تسجيل الخروج من الأجهزة التانية». | `i18n.js:1430, 1433, 727`; `i18n-aftercare.js:136`; `14-…` | Arabic readers | Small |
@@ -292,31 +294,31 @@ behaviour), large (a rework or new content). Customer = everyone, both languages
 | 19 | Low | After choosing or sending the transfer screenshot the customer sees only a file name, never the picture, so can't tell if the right one went. | `13-order-upload-proof-360-ar` | Customers paying | Small |
 | 20 | Low | Home delivery tile «توصيل خلال يومين» against «يومين عمل» everywhere else (still true, handoff §6 C4). | `01-home-360-ar-top`, `02-…`; `i18n.js:89` | Everyone | Small |
 | 21 | Low | The editor's guarantee line is cut with "…" at 360 in both languages; the promise that matters most is the part cut. | `04-editor-text-360-ar`, `31-editor-360-en` | Phone customers | Small |
-| 22 | Low | Header section chips at 360 in Arabic: three fit exactly, so nothing hints that Kids' books, T-shirts and Mugs are further along (English shows a cut chip). | `01-home-360-ar-top` | Arabic phone customers | Small |
+| 22 | Low | Still true since 28 Nov (`review-2026-11-28/audit/discover.md:172-175`): header section chips at 360 in Arabic: three fit exactly, so nothing hints that Kids' books, T-shirts and Mugs are further along (English shows a cut chip). | `01-home-360-ar-top` | Arabic phone customers | Small |
 | 23 | Low | Calendar editor: "Start your design" sits on top of the month pad's coloured header. | `26-…` (third screen) | Customers making calendars | Small |
 | 24 | Low | Dates: two styles on one English order page ("4 December 2026 at 04:25 am", "4 Dec 2026, 4:25 am"); the book's birthday field shows the browser's own "mm/dd/yyyy" on the Arabic page. | `34-order-design-1366-en`; `20-book-360-ar` | Everyone | Small |
 | 25 | Low | Computer: the cart uses about 800 of 1366 px and the delivery form is a 240 px column (governorate and city side by side, tight); the order page is a 540 px column. Nothing broken; room is wasted. | `30-cart-8-items-1366-ar`, `34-…` | Computer customers | Medium |
-| 26 | Low | Product and design cards carry two full-width buttons each («ابدأ التصميم» + «التفاصيل»; «اطلبه كده» + «✏️ عدّل»), so two cards take about 340 px and the lists run long (T-shirt page 5,927 px). | `03-product-tshirt-360-ar`, `02-home-360-ar-full` | Phone customers | Small to medium |
+| 26 | Low | Noted, not a fault: product and design cards carry two full-width buttons each («ابدأ التصميم» + «التفاصيل»; «اطلبه كده» + «✏️ عدّل»), so two cards take about 340 px and the lists run long (T-shirt page 5,927 px). The two buttons on every tile were approved by the owner (#3, before and after, 28 Nov); only the page length is the observation. | `03-product-tshirt-360-ar`, `02-home-360-ar-full` | Phone customers | None now |
 | 27 | Low | The size sheet behaves two ways: in the editor pick a size then press «أضف إلى السلة»; on the design page one tap on a size adds at once. | `08-add-to-cart-360-ar`, `17-…` (fourth screen) | Customers | Small |
 | 28 | Low | The cart's help paragraph is one dense block of four ideas («غيّر العدد بـ − و+. محتاج مقاسات… وعلى منتج تاني…»). | `09-…`; `i18n.js:1283` | Customers | Small |
-| 29 | Low | «اختار طريقة الدفع» / "Choose how to pay" heads a list of one. The sheet for product, colour and size is titled «المنتج والطبقات». «اطلبه تاني» sits beside the invoice on a brand-new unpaid order. | `10-…`, `07-editor-product-sheet-360-ar`, `12-…` | Customers | Small |
+| 29 | Low | «اختار طريقة الدفع» / "Choose how to pay" heads a list of one (still there: shown on 2 Dec, `review-2026-12-02-0030`, point 3, not approved for sending; not new). The sheet for product, colour and size is titled «المنتج والطبقات». «اطلبه تاني» sits beside the invoice on a brand-new unpaid order. | `10-…`, `07-editor-product-sheet-360-ar`, `12-…` | Customers | Small |
 | 30 | Low | Two different searches on the home page (the header's, with suggestions; the "All products" one 3,600 px down), and the hero's main button jumps 3,618 px down to that grid, past all the rows. | `24-…`; measured | Customers | Medium |
 | 31 | Low | The product page says nothing about paying in advance or the guarantee; the customer first meets them on the home page, the design page, the editor or the cart. | `03-product-tshirt-360-ar` | Customers arriving on a product link | Small |
 
-Totals: **2 high, 12 medium, 17 low** (31 findings).
+Totals: **2 high, 10 medium, 19 low** (31 findings; 11 and 26 are notes, not faults).
 
 ### Wording problems, gathered (both languages)
 
 | Where (key) | Today (Arabic / English) | Problem |
 |---|---|---|
-| `hm.trust2.proofS` and the ten others in finding 11 | «قبل ما نطبع» / “before we print” | Says we print; the guide forbids it. The neutral form exists: «قبل ما يتطبع» / “before it is printed”. |
-| `design.priceNote`, `hm.lead`, `sg.noReturn` | «بيتطبع / بتتطبع مخصوص ليك» / “Printed just for you” | A third verb beside «بينتج» and «بيتعمل». |
+| `hm.trust2.proofS` and the ten others in finding 11 | «قبل ما نطبع» / “before we print” | Not a fault: kept by the approved plan (§3.4). Noted only; the neutral form «قبل ما يتطبع» exists if the owner ever asks. |
+| `design.priceNote`, `hm.lead`, `sg.noReturn` | «بيتطبع / بتتطبع مخصوص ليك» / “Printed just for you” | The first two are #253 (open). Only `sg.noReturn` is new (#246 lists it as «بيتعمل»). |
 | `home.found.*`, `home.noMatch`, `home.searchDesigns` | «… لـ "{q}"» / ‘… for "{q}"’ | Straight quotes in both languages. |
 | `order.received`, `order.shipped`, `order.delivered`, `acct.changeNote` | «تم استلام الطلب»، «تم الشحن»، «تم التوصيل»، «هيتم تسجيل الخروج…» | Formal; the tracking steps beside them already say «استلمنا الطلب»، «اتشحن»، «وصل». |
 | `hm.days.two` in the delivery tile | «توصيل خلال يومين» | Elsewhere «يومين عمل». |
 | `item.approvedOn` on a ready design | «✓ وافقت عليها…» | The cart says «✓ تصميم جاهز». |
 | `pay.closed` | «الدفع لسه مش متاح. جرّب تاني بعد شوية.» / “Paying is not open yet…” | No reason and no other way to reach the shop. |
-| `pay.chooseWay` | «اختار طريقة الدفع» / “Choose how to pay” | One choice only. |
+| `pay.chooseWay` | «اختار طريقة الدفع» / “Choose how to pay” | One choice only (still there since 2 Dec, not new). |
 | The editor's start-up error | “Failed to fetch” | The browser's own English, not the shop's `msg.network`. |
 | The cart's help line (`i18n.js:1283`) | one long paragraph | Four ideas in one block. |
 
@@ -329,17 +331,20 @@ Arabic pages; no "one at a time" / «قطعة قطعة».
 ## 3. The top 10, in order
 
 1. **Finding 1** (high, small): give the editor a real "can't load, try again" state in the customer's language.
-2. **Finding 2** (high, medium): orders made on this phone should be there when the customer makes or opens an account.
+2. **Finding 2** (high, medium): orders made on this phone should be there when the customer makes or opens an account
+   (owner, 4 Dec: yes).
 3. **Finding 3** (medium, small): check the fields first, the ticks last; one trip, top to bottom.
 4. **Finding 4** (medium, small to medium): loading and failure states for the home page and the lists.
 5. **Finding 5** (medium, small): account errors at the field, as checkout does.
 6. **Finding 6** (medium, small): Back closes the search panel.
-7. **Finding 7** (medium, small): 44 px targets on phones, the cart row and English first.
-8. **Findings 11 and 12** (medium, small): one wording pass on "we print" and the three verbs (after question 1).
-9. **Finding 8** (medium, medium): a shorter cart for big orders.
-10. **Finding 10** (medium, medium): narrowing 661 ready designs.
+7. **Finding 7** (medium, small): 44 px targets on phones, the cart row and English first (with `ui.md` F2, F3).
+8. **Finding 8** (medium, medium): a shorter cart for big orders.
+9. **Finding 10** (medium, medium): narrowing 661 ready designs.
+10. **Finding 13** (medium, small): say why and offer another way when payment is not set up.
 
-Next after these: finding 9 (booklet editor, large), finding 14 (the book's language, owner's call), finding 13.
+Next after these: finding 9 (booklet editor, large; waiting since handoff §6 C7). Finding 2 is decided by the
+owner (attach the orders) and finding 14 too (an Arabic edition is planned; the card says "printed in English"
+meanwhile). Findings 11 and 12 are not in this list: 11 is approved wording, 12 is already #253.
 
 ---
 
@@ -365,26 +370,27 @@ Next after these: finding 9 (booklet editor, large), finding 14 (the book's lang
 
 ---
 
-## 5. Open questions (with my recommendation)
+## 5. Questions: what is decided, what is left
 
-1. **Does the "never say we print it ourselves" rule cover the eleven customer texts in finding 11?** The writing
-   guide says so. Recommendation: yes, change them to the neutral form already used on the home page («قبل ما يتطبع» /
-   "before it is printed", «يتعمل تاني ببلاش» …); no owner question needed unless you read the rule more narrowly.
-2. **Express "within 2 working days" is offered on every product**, including the layered wood calligraphy board,
-   the roll-up banner and 100 booklets (`src/products.js:4201`, one figure for all). With everything made at printers
-   and workshops, is that promise right for all of them? Recommendation: ask the owner once, together with the open
-   «يومين» / «يومين عمل» point (handoff §6 C4).
-3. **Kids' books in English only**: is an Arabic edition planned? Recommendation: ask the owner; meanwhile say
-   "printed in English" on the book's card, before the form.
-4. **Guest orders and accounts**: should signing up or in on the same phone with the same mobile attach that phone's
-   orders by itself, as the order page's offer already does? Recommendation: yes, by the same rule (same browser,
-   same mobile, `src/app.js:5814-5840`), and keep showing «طلبات من الجهاز ده» when signed in until they are attached.
+1. **"We print" in eleven customer texts (finding 11): withdrawn as a recommendation.** Management approved
+   keeping them (`docs/no-inhouse/plan.md` §3.4, 3 Dec, #240), and #246 limits «بينتج» to five texts. It is one
+   low-priority question at most, asked by the chief of staff with that history (`qa.md` §7 Q4); until then the
+   texts stay and nothing is sent. The writing guide's line that led me to it is to be corrected after that answer.
+2. **Express "within 2 working days" on every product: already decided, never to be asked again.** The owner
+   decided it on #161 (2 Dec: "keep 2 business days for everything and everywhere", then "Please don't ask
+   again"), it is in the plan (N-5, 3 Dec), and he confirmed it again on 4 Dec (`owner-decisions.md`, 1). I should
+   not have raised it: I checked `CLAUDE.md` and `docs/uiux/` but not the issues, as the "one answer per decision"
+   rule requires.
+3. **Kids' books in English only: decided.** Owner, 4 Dec 2026: an Arabic edition is planned, and meanwhile the
+   book's card says "printed in English" (`owner-decisions.md`, 2). Waiting for his OK to send.
+4. **Guest orders and accounts: decided.** Owner, 4 Dec 2026: yes, guest orders attach to the new account when
+   someone signs up on the same phone with the same mobile (`owner-decisions.md`, 3). Waiting for his OK to send.
 5. **A second pass** on the parts not walked (proof page, share links, names lists, embroidery, order again,
    reporting a problem, the order page after shipping)? Recommendation: yes, with a data folder that already holds
    orders at each stage (the dashboard specialist may have one).
-6. **Are the live site's payment details saved?** I could not see the live setting from a local copy.
-   Recommendation: the chief of staff confirms on the live site (view only) that checkout shows the transfer option,
-   not «الدفع لسه مش متاح».
+6. **Live payment details: a check, not a question to the owner.** I could not see the live setting from a local
+   copy. The chief of staff looks at the live checkout, view only, to confirm it shows the transfer option and not
+   «الدفع لسه مش متاح». Never asked of the owner (the payment-company rule of 29 Nov, `docs/uiux/README.md`).
 
 ---
 
