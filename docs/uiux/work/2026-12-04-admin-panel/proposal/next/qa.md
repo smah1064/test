@@ -157,3 +157,31 @@ Card 21: borderline; card 22: no. On the sheet the Arabic quotes sit on their ow
 1. "Menu badge and «موافقات مستنياك» count it" (card 22, Your yes also covers) follows from card 2's rule but is not drawn; I left it because it is text-carried and the main chat can test it. Say if you want it moved to "Not covered".
 2. The shorter text of card 22 names «حسن» only inside the quoted «لو وافقت» line (as drawn). If you would rather not show a team member's name in the sheet, the line needs a redrawn picture (UI designer); I did not make it a row.
 3. The chief's note 8/9/10 items are fine as written; I did not re-check the spec files (`c04b-ux.md`, `c12b-ux.md`) beyond the words they quote.
+
+
+## Card 23 (the hand-over slip for several pieces; review 4 Dec 2026, late evening)
+
+Opened: `c4c-1-slip.webp`, `c4c-2-sent.webp`, sheet pages `card-23-a.png` and `card-23-b.png`, `notes-c04c.md`; compared with the 3 Dec slip as card 21's and card 4's texts describe it. Nothing was edited; the dashboard was not run.
+
+### Verdict: pass with fixes (2 text rows, both on the header the card shares)
+
+The card itself is right and can be sent as it is. The only must-fix is that the sheet's header does not cover it.
+
+| # | Where (old text, unique in cards.md) | New text | Why | Who |
+|---|---|---|---|---|
+| 23.1 | `**Two cards that finish cards 4 and 12, which you approved tonight. Each left one part undrawn, so it cannot be built yet; here are those parts.**` | `**Three cards that finish cards 4 and 12, which you approved tonight. Each left one part undrawn, so it cannot be built yet; here are those parts.**` | The header says two cards and that they "finish cards 4 and 12"; card 23 finishes card 21's missing part, so on the same sheet the header is untrue of the sheet. | I apply; assembly rebuilds `card-00.png` |
+| 23.2 | `**Reply with "yes for 21, 22", or a no for either.**` | `**Reply with "yes for 21, 22, 23", or a no for any.**` | Card 23 has no reply line of its own (its page carries none), so he cannot answer it; and the rule "a yes approves the design only; it goes only after you say send it" is in the header only. (If card 23 goes as a separate message, put the header's three lines above it instead of this row.) | I apply |
+
+### Checked, and true
+
+- **After against the two pictures.** Every statement is visible: two white T-shirts S and M of POD-1034 (the order and sizes show on the lines); the one tick «ابعت إيصال الخامة السادة مع الإرسال، وأمين المخزن يسلّمه»; «من: المخزن»; «بيسلّم: حسن»; one line per blank with the order, the blank «تيشيرت سادة قطن أبيض S / M», «محتاجين ١», the shelf (٢٤, ٢٩), «على الإيصال 1»; the total ٢; the line «إيصال تسليم واحد لـورشة الأمل للطباعة والكبس (تجريبي): قطعتين، من غير أسعار. مستني حسن يسلّمه.»; the button «إرسال مع إيصال الخامة السادة (قطعتين)» (matches the card character for character); the result card with the slip line (WS-0004, «مستني حسن يسلّمهم») and «اطبع». «المخزن» and «اطبع» in the card match the pictures. "Paid" is not visible in a picture; the small print says the order was paid in the dashboard.
+- **"Your yes also covers"** claims only what the pictures and text carry: one slip, one line per blank, one place, to the printer or workshop picked, and the waiting-for-the-storekeeper rule for a sender who cannot hand over (drawn as Operations). Not drawn and named under "Not covered": two places, a piece with no blank or already handed out beside a slip, the slip refused, a sender who may hand over, the waiting slip in «المخزن» (said to be today's page).
+- **"Changes something you approved?"** is right: the 3 Dec slip (#202) is asked once for all pieces (card 21 left the slip out, card 4 listed it as not drawn); the panel gains the slip block, the button naming the slip and the slip line in the result card; the single send does not change.
+- **Standing rules.** The workshop is «ورشة», never a supplier. The block is «الخامة السادة»; the items are «تيشيرت سادة قطن» (blanks); no plain «خامات». The test order is paid, so nothing is made for an unpaid order.
+- **Phone readability.** Nothing is cut; the Arabic in the pictures reads right to left. Three points are today's slip, already in `notes-c04c.md` as faults and not made by this card: the code «1001-01-/01» breaks mid-code at 360, «١ منهم محجوزين ليه», and the Latin «1» in «على الإيصال». They are visible to him; not must-fix because they are today's text on a slip he approved, but I would add one clause to the small print if you want to be safe: "The broken item codes and the wording «١ منهم محجوزين ليه» are today's slip."
+- **After paragraph: readable enough to send.** It is English with only three Arabic fragments («المخزن», the button, «اطبع»); the sheet shows it reads in order, unlike cards 21 and 22. No shorter text needed.
+
+### Could not decide
+
+1. Whether to add the clause about today's slip faults to the small print (offered above, not a row).
+2. Whether card 23 goes on the same sheet as 21 and 22 (rows 23.1 and 23.2 assume it does; see the note in 23.2).
