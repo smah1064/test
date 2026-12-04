@@ -108,6 +108,7 @@ chart. The screens put the plain word first and the technical one after it when 
 | 2100 | الموردين | Suppliers | Liability, per supplier |
 | 2120 | بضاعة وصلت ولم تصل فاتورتها | Goods received, bill not entered | Liability, per supplier (wh: «المخزن»: goods counted in before their bill, cleared when it is matched; docs/warehouse/decisions.md W-32) |
 | 2150 | المطابع والورش | Printers & workshops | Liability, per printer or workshop |
+| 2160 | تكاليف تقديرية لسه ما اتسجلتش | Estimated costs, not recorded yet | Liability: the typed cost of what had no real cost yet when its order shipped (D-75) |
 | 2200 | شيكات تحت الدفع | Cheques to pay | Liability |
 | 2300 | دفعات مقدمة من العملاء | Customers' advance payments | Liability |
 | 2310 | أرصدة العملاء (المحفظة) | Customers' wallet credit | Liability |

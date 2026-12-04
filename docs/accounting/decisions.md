@@ -741,3 +741,18 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Code:** `src/accounting.js` (`report`: `unpaidOrders`, `unpaidItems`, `unpaidSales`), `src/stats.js` (the average
   over paid orders), `public/js/admin-accounts.js`, `public/js/i18n-admin-accounts.js`.
 - **Test:** `test/sales-paid-260.test.js`.
+
+### D-75. The books take the typed estimate at shipping (#249)
+
+- **Decision (Management, 4 Dec 2026, option 1 on #249: "Books take the estimate").**
+- **Rule:** on the day an order ships, each item's cost parts with no real cost yet are booked at the cost typed for the
+  product, as «الأرباح والطلبات» counts them: a blank with no stock item used (5100), a printer's or workshop's job with
+  no charge yet (5200), «أخرى» (5150); a gift copy's at 5500. Dr the cost / Cr **2160 «تكاليف تقديرية لسه ما اتسجلتش»**.
+  When the real cost arrives later (a job's charge, a stock blank used for the item), that part's estimate comes back off
+  on that day (Dr 2160 / Cr the cost) and the real cost is booked as before (D-57). A charge or stock use dated on or
+  before the shipping day replaces the estimate from the start. A cancelled order is no sale: nothing is estimated. An
+  item whose cost Management typed by hand (`actualCost`) is left as before.
+- **Why:** the books and «الأرباح والطلبات» gave different results for the same month (POD-1001: books 120, the profit
+  view 560). Now both say 560, and the same after the real prices come in.
+- **Code:** `src/ledger.js` (`postEstimates`, account 2160). **Test:** `test/acct-estimate-249.test.js` (POD-1001 by
+  hand).
