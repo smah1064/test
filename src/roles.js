@@ -384,10 +384,10 @@ const ROUTES = {
   // tick sees it too, and the slip waits for the place's storekeeper.
   'GET /api/admin/warehouse/send-slip': { perm: 'wh' },
   'POST /api/admin/warehouse/handovers/:id/hand': { perm: 'wh.workshop', limit: '1kb', label: L('Handed over a slip made with a send', 'سلّم إيصال اتعمل مع الإرسال') }, // wh: stage 2
-  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a workshop', 'سلّم قطع لورشة') },
-  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a workshop', 'لغى تسليم لورشة') },
-  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a workshop', 'استلم قطع من ورشة') },
-  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a workshop\'s gap', 'قرر فرق ورشة') },
+  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a printer or workshop', 'سلّم قطع لمطبعة أو ورشة') },
+  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a printer or workshop', 'لغى تسليم لمطبعة أو ورشة') },
+  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a printer or workshop', 'استلم قطع من مطبعة أو ورشة') },
+  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a printer\'s or workshop\'s gap', 'قرر فرق مطبعة/ورشة') },
   // wh: no printing in house (picture ni-w4a): a gap is booked to its printer or workshop at once; Management changes it.
   'POST /api/admin/warehouse/gaps/:id/change': { perm: 'approvals', limit: '8kb', label: L('Changed a printer\'s or workshop\'s gap', 'غيّر فرق مطبعة/ورشة') },
   'GET /api/admin/warehouse/gaps': { perm: 'approvals' },
