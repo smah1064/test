@@ -11080,7 +11080,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       else db.parties.push(next);
       return next;
     });
-    res.locals.summary = enAr(`Supplier details: ${cur.name}`, `بيانات مورد: ${cur.name}`);
+    // (A printer or workshop is never «مورد»: Management's wording rule of 30 Nov. #282.)
+    res.locals.summary = cur.kind === 'house' ? enAr(`Printer / workshop details: ${cur.name}`, `بيانات مطبعة/ورشة: ${cur.name}`) : enAr(`Supplier details: ${cur.name}`, `بيانات مورد: ${cur.name}`);
     res.json(finance.partyOf(store.db, saved.id));
   });
   /** One account: its numbers, its open bills, and the statement for the period asked (from / to, else 3 months). */

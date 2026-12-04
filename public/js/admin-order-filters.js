@@ -214,7 +214,8 @@
     const out = list.slice();
     if (sort === 'old') return out.sort((a, b) => time(a) - time(b));
     if (sort === 'due') {
-      const done = (o) => (ctx.state(o) === 'delivered' ? 1 : 0);
+      // (Delivered and cancelled orders go last: a cancelled one has no customer's day to keep. #282.)
+      const done = (o) => (ctx.state(o) === 'delivered' || o.cancelled ? 1 : 0);
       return out.sort((a, b) => done(a) - done(b) || (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || time(a) - time(b));
     }
     return out.sort((a, b) => time(b) - time(a));

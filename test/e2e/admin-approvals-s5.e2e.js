@@ -202,7 +202,7 @@ test('Management, Arabic, computer: the list, «وافق», «ارفض» asks in
     await page.click(`${card(R.ship)} [data-ap-act="reject"]`);
     await page.waitForSelector('dialog.cc-ask[open]');
     assert.strictEqual(await text(page, 'dialog.cc-ask h3'), 'ترفض الطلب ده؟');
-    assert.match(await text(page, 'dialog.cc-ask .cc-ask-text'), /^«تكلفة الشحن \(الحسابات\): تكلفة الشحن .*» من سارة\. مفيش حاجة هتتغير في الموقع، وهو هيشوف إنه اترفض مع ملاحظتك\.$/);
+    assert.match(await text(page, 'dialog.cc-ask .cc-ask-text'), /^«تكلفة الشحن \(الحسابات\): تكلفة الشحن .*» من سارة\. مفيش حاجة هتتغير، وهيشوف إنه اترفض مع ملاحظتك\.$/);
     assert.deepStrictEqual(await page.$$eval('dialog.cc-ask .ask-form-btns .btn', (els) => els.map((e) => e.textContent.trim())), ['لا، سيبه', 'ارفض الطلب']);
     await shot(page, 'management-1366-ar-refuse', false);
     await page.click('dialog.cc-ask [data-cc-ask="no"]');
@@ -264,7 +264,7 @@ test('Management, Arabic, 360 px phone: the cards, the question, nothing stickin
 
     await page.click(`${card(R.expense)} [data-ap-act="reject"]`);
     await page.waitForSelector('dialog.cc-ask[open]');
-    assert.match(await text(page, 'dialog.cc-ask .cc-ask-text'), /^«مصروف جديد: .*» من سارة\. مفيش حاجة هتتغير في الموقع، وهو هيشوف إنه اترفض\.$/, 'no note typed: none promised');
+    assert.match(await text(page, 'dialog.cc-ask .cc-ask-text'), /^«مصروف جديد: .*» من سارة\. مفيش حاجة هتتغير، وهيشوف إنه اترفض\.$/, 'no note typed: none promised');
     assert.doesNotMatch(await text(page, 'dialog.cc-ask .cc-ask-text'), /[·—]/);
     assert.deepStrictEqual(await small(page), []);
     assert.strictEqual(await overflow(page), 0);
@@ -397,7 +397,7 @@ test('Management, English, the shared password: the same screen in English, the 
     await page.click(`${card(R.cancel)} [data-ap-act="reject"]`);
     await page.waitForSelector('dialog.cc-ask[open]');
     assert.strictEqual(await text(page, 'dialog.cc-ask h3'), 'Reject this request?');
-    assert.match(await text(page, 'dialog.cc-ask .cc-ask-text'), /^“Cancel an order: cancel POD-\d+: .*” from أحمد\. Nothing changes on the site, and they will see it was rejected, with your note\.$/);
+    assert.match(await text(page, 'dialog.cc-ask .cc-ask-text'), /^“Cancel an order: cancel POD-\d+: .*” from أحمد\. Nothing changes, and they will see it was rejected, with your note\.$/);
     assert.deepStrictEqual(await page.$$eval('dialog.cc-ask .ask-form-btns .btn', (els) => els.map((e) => e.textContent.trim())), ['No, leave it', 'Reject the request']);
     await page.click('dialog.cc-ask[open] [data-cc-ask="ok"]');
     await page.waitForSelector(`${card(R.cancel)}[data-ap-st="rejected"]`);

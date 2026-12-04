@@ -48,8 +48,9 @@ Object.assign(window.POD_STRINGS, {
   'apv.approve': ['Approve', 'وافق'],
   'apv.reject': ['Reject', 'ارفض'],
   'apv.rejectAsk': ['Reject this request?', 'ترفض الطلب ده؟'],
-  'apv.rejectText': ['“{summary}” from {name}. Nothing changes on the site, and they will see it was rejected.', '«{summary}» من {name}. مفيش حاجة هتتغير في الموقع، وهو هيشوف إنه اترفض.'],
-  'apv.rejectTextNote': ['“{summary}” from {name}. Nothing changes on the site, and they will see it was rejected, with your note.', '«{summary}» من {name}. مفيش حاجة هتتغير في الموقع، وهو هيشوف إنه اترفض مع ملاحظتك.'],
+  // (Not "on the site": many requests are about stock or the books. #282.)
+  'apv.rejectText': ['“{summary}” from {name}. Nothing changes, and they will see it was rejected.', '«{summary}» من {name}. مفيش حاجة هتتغير، وهيشوف إنه اترفض.'],
+  'apv.rejectTextNote': ['“{summary}” from {name}. Nothing changes, and they will see it was rejected, with your note.', '«{summary}» من {name}. مفيش حاجة هتتغير، وهيشوف إنه اترفض مع ملاحظتك.'],
   'apv.rejectOk': ['Reject the request', 'ارفض الطلب'],
 
   // Taking a request back (the person who sent it)

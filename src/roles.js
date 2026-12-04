@@ -299,7 +299,7 @@ const ROUTES = {
   'GET /api/admin/parties/:id': { perm: 'payables' },
   'GET /api/admin/parties/:id/statement.csv': { perm: 'payables' },
   'POST /api/admin/parties': { perm: 'payables', limit: '4kb', label: L('New supplier', 'مورد جديد') },
-  'PUT /api/admin/parties/:id': { perm: 'payables', limit: '4kb', label: L('Supplier details', 'بيانات مورد') },
+  'PUT /api/admin/parties/:id': { perm: 'payables', limit: '4kb', label: L('Supplier, printer or workshop details', 'بيانات مورد أو مطبعة/ورشة') },
   'POST /api/admin/parties/:id/statement-link': { perm: 'payables', label: L('Shared a statement', 'بعت كشف حساب') },
   'POST /api/admin/bills': { perm: 'payables', approve: true, limit: '64kb', label: L('Purchase bill', 'فاتورة شراء') },
   'POST /api/admin/bills/read': { perm: 'payables', limit: '30mb', label: L('Read a bill from its photo', 'قرا فاتورة بالصورة') },

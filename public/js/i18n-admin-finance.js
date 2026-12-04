@@ -305,7 +305,7 @@ Object.assign(window.POD_STRINGS, {
   'fin.sup.phone': ['Mobile (optional)', 'الموبايل (اختياري)'],
   'fin.sup.whatsapp': ['WhatsApp, for statements (optional)', 'واتساب لكشف الحساب (اختياري)'],
   'fin.sup.email': ['Email (optional)', 'الإيميل (اختياري)'],
-  'fin.sup.terms': ['Days of credit (0: cash)', 'أيام الآجل (٠: كاش)'],
+  'fin.sup.terms': ['Days of credit (0 = cash)', 'أيام الآجل (صفر يعني كاش)'], // (#282: «(٠: كاش)» was drawn «(:٠ كاش)»)
   'fin.sup.note': ['What we buy from them (optional)', 'بنشتري منه إيه (اختياري)'],
   'fin.sup.noteHouse': ['Note (optional)', 'ملاحظة (اختياري)'],
   'fin.sup.notePh': ['e.g. Plain mugs, cups', 'مثلًا: مجات سادة، كوبايات'],

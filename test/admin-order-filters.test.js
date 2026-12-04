@@ -280,6 +280,9 @@ test('sort: newest first (default), oldest first, due date soonest (delivered af
   assert.deepStrictEqual(ids(run(all, { sort: 'old' }).list), [done, d, a, c, b].map((o) => o.number));
   // Same day due: the older order first.
   assert.deepStrictEqual(ids(run(all, { sort: 'due' }).list), [d, b, a, c, done].map((o) => o.number));
+  // #282: a cancelled order (its customer's day past) goes last, with the delivered ones.
+  const gone = order({ createdAt: '2026-11-18T10:00:00Z', cancelled: { at: '2026-11-19T10:00:00Z' }, delivery: { speed: 'standard', by: '2026-11-20' } });
+  assert.strictEqual(ids(run([...all, gone], { sort: 'due' }).list)[0], d.number);
   // Sorting never changes the list it was given.
   assert.deepStrictEqual(ids(all), [b, c, a, d, done].map((o) => o.number));
 });

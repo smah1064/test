@@ -2666,7 +2666,8 @@
     if (p.status === 'checking') return 'check';
     return 'waiting';
   };
-  const payPill = (o) => (prepaid(o)
+  // (A cancelled order waits for no money: no «مستنية الدفع» beside «اتلغى». #282.)
+  const payPill = (o) => (o.cancelled && !isPaid(o) ? '' : prepaid(o)
     ? `<span class="pill ${{ paid: 'pay-paid', check: 'pay-check', approval: 'pay-check', expired: 'pay-off', waiting: 'pay-pending' }[payState(o)]}">${esc(t('dpay.pill.' + payState(o)))}</span>`
     : `<span class="pill ${isPaid(o) ? 'pay-paid' : 'pay-pending'}">${esc(t(isPaid(o) ? 'ship.paid' : 'ship.unpaid'))}</span>`);
   const sumReceived = (p) => Math.round(((p && p.received) || []).reduce((n, r) => n + (Number(r.amount) || 0), 0) * 100) / 100;
