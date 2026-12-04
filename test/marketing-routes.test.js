@@ -212,3 +212,8 @@ test('a guest order and a later signed-in order with the same confirmed mobile a
   assert.strictEqual(ordersSums({ orders: [guest, later], accounts, from: '2026-12-01', to: '2026-12-31', dayOf }).newCustomers, 0, 'not new in December');
   assert.strictEqual(ordersSums({ orders: [guest, later], accounts: [{ ...accounts[0], phoneConfirmedAt: null }], from: '2026-12-01', to: '2026-12-31', dayOf }).newCustomers, 1, 'a mobile not confirmed: two customers, as the customers\' screen');
 });
+
+test('#272: an impossible day in the link is treated as no day, never a 500', () => {
+  const m = require('../src/marketing');
+  assert.deepStrictEqual(['2026-12-01', '2026-13-45', '2026-00-10', '2026-02-31', '2028-02-29', '', null].map(m.validDay), ['2026-12-01', null, null, null, '2028-02-29', null, null]);
+});

@@ -471,6 +471,12 @@ function customersCsv(view, lang = 'ar', govName = (id) => id) {
   return `\ufeff${rows.map((r) => r.map(cell).join(',')).join('\r\n')}\r\n`;
 }
 
-const validDay = (v) => (DAY_RE.test(String(v || '')) ? String(v) : null);
+/** A real calendar day «YYYY-MM-DD», else null (#272: month 13 or 2 Feb 31 is treated as no day, never a 500). */
+const validDay = (v) => {
+  const s = String(v || '');
+  if (!DAY_RE.test(s)) return null;
+  const t = Date.parse(`${s}T00:00:00Z`);
+  return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s ? s : null;
+};
 
 module.exports = { confirmedPhones, AD_CHANNELS, adFields, spendSums, ordersSums, overview, channelsCsv, campaignsCsv, salesOf, isPaid, customerOf, channelOf, validDay, cartsSums, cartsOfDay, customersSums, customersCsv, viewsVsSales, noResults, VIEWS_MIN, LOW_RATE };

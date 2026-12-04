@@ -152,6 +152,10 @@ test('Management (Arabic, computer): the gifts in the order panel; a gift taken 
   const packSaid = await pack.textContent();
   for (const s of ['Keychain ميدالية', 'رسالة الكارت', 'Thank you for your 5th order! شكرًا', 'A little extra هدية صغيرة']) assert.ok(packSaid.includes(s), `the packing list says ${s}`);
   assert.strictEqual(await pack.locator('.pack-items [data-gift-tag]').count(), 2);
+  // (#271: the count says what goes in the box: one per tick, the gift extras too.)
+  const ticks = await pack.locator('.pack-items li').count();
+  const counted = await page.evaluate((n) => POD.plural('gather.pieces', n), ticks);
+  assert.ok((await pack.locator(':scope > p').first().textContent()).includes(counted), `the count is ${counted}`);
   assert.strictEqual(await pack.locator('.gift-card-print').isVisible(), false, 'the card is not on the screen');
   await shot(page, 'owner-ar-1366-pack');
   await pack.locator('[data-gift-card]').click();
