@@ -262,6 +262,10 @@ for (const [lang, width] of [['ar', 360], ['en', 360], ['en', 1366]]) {
       assert.deepStrictEqual(lines.map((l) => l.v), [String(S.pay.total), '01012345678', 'shop@instapay'], JSON.stringify(lines));
       assert.deepStrictEqual(lines.map((l) => l.k), lang === 'ar' ? ['المبلغ', 'فودافون كاش', 'إنستاباي'] : ['Amount', 'Vodafone Cash', 'InstaPay']);
       assert.ok(lines.every((l) => l.h >= 44 && l.btn === (lang === 'ar' ? 'انسخ' : 'Copy')), JSON.stringify(lines));
+      // (#301: the InstaPay address on one line, never cut inside a word; on a phone it has the whole width.)
+      const vh = await page.$$eval('.pay-state .pm-to-v', (vs) => vs.map((v) => { const r = v.getBoundingClientRect(); return { h: r.height, lh: parseFloat(getComputedStyle(v).lineHeight) }; }));
+      assert.ok(vh.every((x) => x.h < x.lh * 1.5), JSON.stringify(vh));
+      assert.strictEqual(await page.$eval('.pay-state .pm-to-line:last-child .pm-to-v', (v) => getComputedStyle(v).overflowWrap), 'break-word');
       assert.ok(/^\d+(\.\d+)?$/.test(amount), amount);
       for (const [k, want] of [[0, String(S.pay.total)], [1, '01012345678'], [2, 'shop@instapay']]) {
         const btn = page.locator('.pay-state [data-pay-copy]').nth(k);
