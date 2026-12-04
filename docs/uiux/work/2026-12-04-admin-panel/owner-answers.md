@@ -160,3 +160,7 @@ numbered questions, each recommended yes:
 - Sent at 21:22 Cairo: card 24 as a follow-up on #292 (`proposal/handoff/c10b.md`, comment 7421786276; check: pass
   with fixes, 3 rows applied) and card 26 as a follow-up on #293 (`proposal/handoff/c11b.md`, comment 7421786788;
   check: pass with fixes, 6 rows applied). Card 25's build file (`proposal/handoff/c06b.md`, for #288) is in its check.
+- Sent at 21:23 Cairo: card 25 as a follow-up on #288 (`proposal/handoff/c06b.md`, comment 7421799013; check: pass
+  with fixes, 8 rows applied). The file tells the main chat plainly that one sentence was missing from the card as he
+  read it, and that one line (`hj.countGapOnly`, the gap line without its last words, used only after Management moves
+  a gap to us) is a wording he has not seen.

@@ -200,3 +200,29 @@ answered by the main chat yet; one `Live at` since the last review: #272 (an imp
 treated as no day; no screen changes; already re-tested as fixed by the QA chat at 15:21 Cairo), so no specialist
 re-check was needed. Management's decisions posted today on #266, #269, #274, #275, #277, #278 (by another chat) are
 not ours to act on. Reported to him in the chat.
+
+## Cards 24, 25, 26 approved and sent (4 Dec, 21:10 to 21:23 Cairo)
+
+His "Yes for all" (about 21:10 Cairo) approved 24a, 24b, 25 and 26 and their sending. Sent: card 24 on #292
+(`handoff/c10b.md`, comment 7421786276), card 26 on #293 (`handoff/c11b.md`, 7421786788), card 25 on #288
+(`handoff/c06b.md`, 7421799013); builder's pictures in `next/img/handoff/` (c10b: 6, c06b: 6, c11b: 6 English); checks in
+`handoff/check.md` (3, 6 and 8 rows, all applied). Three more faults on #282 (comment 7421489823).
+Two slips found and handled the same evening: (1) the script that applies review rows read an empty NEW block
+wrongly, so one sentence was missing from card 25 as he read it (told to him; `next/qa-2.md` "Applied"); the script
+now refuses empty NEW blocks and the checkers are told never to write one. (2) A designer re-made approved Arabic
+pictures while drawing the English ones; the files he saw were put back from commit `ea54784`. Lesson: tell every
+designer never to write into `next/img/` (or `img/`) after a card is shown; builder pictures go to `img/handoff/` only.
+Weekly gauge 84% at 21:10 Cairo (stop at 90%; resets 5 Dec 15:00 Cairo).
+
+Pictures still owed to him (each its own yes/no card, best after the weekly reset):
+- card 21's undrawn states; card 22's undrawn looks; card 23's undrawn cases (and, from `c04c.md`: how the panel
+  says a mix is not covered; the slip refused);
+- card 24: the amber «من غير سعر ({n})» on the fold; the suppliers' card (days to pay a must when an account is
+  added; a sign on the list for accounts whose days are not set);
+- card 25: the view of someone who may count from the waiting row; «الإنتاج» with a waiting job; a job waiting for
+  its sample; «سليمة ✓» on an out-of-date screen; the gap line after Management moves a gap to us;
+- card 26: the other roles' computer menus;
+- the "drawn next" list from the first sheet (Q1, Q2, Q3, Q4 his way, Q5 Finance's side, Q8); Marketing's «اليوم»;
+  his word on card 13 (second line and paused tag).
+Also open: the storekeeper's phone bar lists «الإنتاج», which that role cannot open (a small fault, not yet on #282;
+needs his OK); watch #283 to #300 for the main chat's questions.
