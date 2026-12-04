@@ -1170,8 +1170,10 @@ window.AdminFinance = (() => {
     const s = a.summary || {};
     const bal = round2(s.balance);
     const m = houseMonth(a.jobs, a.today || today());
+    // (Days to pay not set: the amount only, never red. #292 24b.)
+    const late = s.overdue > 0 && !termsUnset(a.party);
     return `<div class="na-nums fin-tiles">
-      ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? 'fin.a.ahead.house' : 'fin.a.owe.house'), s.overdue > 0 ? 'bad' : '', s.overdue > 0 && s.oldestOverdue ? t('fin.a.late', { date: dayText(s.oldestOverdue) }) : '')}
+      ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? 'fin.a.ahead.house' : 'fin.a.owe.house'), late ? 'bad' : '', late && s.oldestOverdue ? t('fin.a.late', { date: dayText(s.oldestOverdue) }) : '')}
       ${tile('jobsMonth', P().num(m.count), t('fin.h.jobsMonth'))}
       ${tile('costMonth', money(m.cost), t('fin.h.costMonth'))}
       ${tile('paidMonth', money(s.paidMonth || 0), t('fin.h.paidMonth'))}
@@ -1243,7 +1245,7 @@ window.AdminFinance = (() => {
     const more = [was, j.note].filter(Boolean).join(SEP());
     return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
         <span class="fin-job-main"><span class="fin-job-head"><b>${esc(orderRef(j.orderNo))}</b> ${state}${tags ? ` ${tags}` : ''}</span>
-          <small>${what}${due ? `${esc(SEP())}${due}` : ''}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
+          <small>${what}${due ? ` · ${due}` : ''}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
         <b class="fin-amt" data-fin-cost>${j.noPrice ? '—' : esc(money(j.amount))}</b>
       </button>`;
   }
@@ -1278,6 +1280,8 @@ window.AdminFinance = (() => {
   function makesHtml(a) {
     if (!Array.isArray(a.makes)) return '';
     const names = a.makes.map(productName).sort((x, y) => x.localeCompare(y));
+    // (A printer or workshop deleted: only what has something in it.)
+    if (a.party.gone && !names.length) return '';
     const open = typeof S.folds.makes === 'boolean' ? S.folds.makes : names.length > 0;
     const inner = `${names.length ? `<p class="fin-makes" data-fin-makes><bdi>${esc(names.join(' · '))}</bdi></p>` : `<p class="muted fin-allpaid" data-fin-nomakes>${esc(t('tl.h.noProducts'))}</p>`}
       ${can('houses.view') ? pageLink('houses', 'fin.page.changeMakes') : ''}`;
@@ -1356,7 +1360,7 @@ window.AdminFinance = (() => {
       </div>
       ${accountWaitsHtml(a)}
       ${statement}
-      ${reader() ? reader().namesHtml(p) : ''}
+      ${reader() && k === 'supplier' ? reader().namesHtml(p) : ''}
       ${limitLine(a.payLimit)}
     </div>`;
   }
@@ -1769,6 +1773,16 @@ window.AdminFinance = (() => {
     if (S.account && S.account.party.id === id) return S.account;
     return o.api(`/api/admin/parties/${encodeURIComponent(id)}`);
   }
+  /** «افتحه في «عند المطابع والورش»» (#292): the board, at this printer's or workshop's jobs (no filter of its own). */
+  async function openBoard(p) {
+    if (!o.go) return;
+    await o.go({ tab: 'housejobs', chip: 'all' });
+    if (!p || !p.houseId) return;
+    const sel = `#tab-housejobs [data-hj-house="${CSS.escape(p.houseId)}"]`;
+    for (let i = 0; i < 40 && !document.querySelector(sel); i += 1) await new Promise((r) => setTimeout(r, 50));
+    const group = document.querySelector(sel);
+    if (group) group.scrollIntoView({ block: 'start' });
+  }
   async function afterChange() {
     await load();
     renderParties();
@@ -1886,7 +1900,7 @@ window.AdminFinance = (() => {
     return Number.isInteger(n) && n >= 0 && n <= 365 ? { ok: true, value: n } : { ok: false };
   }
   /** `seed`: a new supplier's name and mobile to start from (#102: read off a bill's photo). */
-  async function supplierDialog(p, seed = null) {
+  async function supplierDialog(p, seed = null, { focus = '' } = {}) {
     const house = Boolean(p && p.kind === 'house');
     const fields = house ? [
       { key: 'termsDays', label: t('fin.sup.terms'), inputmode: 'numeric', dir: 'ltr', value: p.termsDays != null ? String(p.termsDays) : '', maxlength: 3 },
@@ -1904,6 +1918,7 @@ window.AdminFinance = (() => {
       title: p ? t('fin.sup.titleEdit', { name: p.name }) : t('fin.sup.titleNew'),
       note: house ? t('fin.sup.houseNote') : '',
       fields,
+      focus,
       ok: t('fin.sup.save'),
       submit: async (v) => {
         const terms = termsOf(v.termsDays);
@@ -1929,9 +1944,9 @@ window.AdminFinance = (() => {
       toast(t('fin.sup.saved'));
     }
   }
-  async function editParty() {
+  async function editParty(focus = '') {
     if (!S.account) return;
-    const r = await supplierDialog(S.account.party);
+    const r = await supplierDialog(S.account.party, null, { focus });
     if (r && r.saved) { await afterChange(); toast(t('fin.sup.saved')); }
   }
   /** A bill line's quantity: "2.25 metres" / «٢٫٢٥ متر» for a material (its own unit), else as typed ("200 piece"). */
@@ -3684,12 +3699,19 @@ window.AdminFinance = (() => {
     if (act === 'hinv-corrected') return hinvCorrected(id);
     if (act === 'jobs-more') {
       S.jobsShown += JOBS_PAGE;
+      // (The fold «رجع منهم» stays open: the button would close what it just showed. #292 24a.)
+      S.folds.back = true;
       renderParties();
       // (The first of the jobs just shown, for the keyboard.)
-      const next = root().querySelectorAll('[data-fin-jobs] .fin-jrow')[S.jobsShown - JOBS_PAGE];
+      const next = root().querySelectorAll('[data-fin-fold="back"] .fin-jrow')[S.jobsShown - JOBS_PAGE];
       if (next) next.focus();
       return;
     }
+    // (#292: «حددها», the days to pay not set: today's «عدّل البيانات» window, the cursor in «أيام الآجل».)
+    if (act === 'terms-set') return editParty('termsDays');
+    // (#292: the board «عند المطابع والورش», brought to this printer's or workshop's jobs when it has some there.)
+    if (act === 'board') return openBoard(S.account && S.account.party);
+    if (act === 'houses') { if (o.go) await o.go({ tab: 'houses' }); return; }
     if (act === 'print' || act === 'wa') return share(act);
     if (act === 'period-show') return customPeriod();
     if (act === 'limit') {
@@ -3760,6 +3782,11 @@ window.AdminFinance = (() => {
     const cr = cashRoot();
     if (pr) {
       pr.addEventListener('click', caught(onPartiesClick));
+      // (#292: a printer's or workshop's folds stay as left, opened or closed by hand, when the page is drawn again.)
+      pr.addEventListener('toggle', (e) => {
+        const d = e.target;
+        if (d && d.matches && d.matches('details[data-fin-fold]') && d.isConnected) S.folds[d.dataset.finFold] = d.open;
+      }, true);
       pr.addEventListener('input', (e) => {
         if (e.target.matches('[data-fin-q]')) {
           S.q = e.target.value;

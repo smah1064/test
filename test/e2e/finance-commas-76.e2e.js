@@ -455,6 +455,8 @@ test('the other money boxes (Management, Arabic, 1366): a return, a printing hou
 
   // A printing house's price: the first side "80,5", each extra side "45" (not asked about).
   await openAccount(page, `h-${ids.house}`);
+  // (#292: the price list is in the fold «الأسعار», closed until opened.)
+  await page.click('#tab-parties [data-fin-fold="prices"] > summary');
   await page.click('#tab-parties [data-fin="price-new"]');
   await page.waitForSelector(box('first'));
   await page.selectOption(box('productId'), 'mug');
@@ -476,7 +478,7 @@ test('the other money boxes (Management, Arabic, 1366): a return, a printing hou
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
   await page.click(`#tab-parties [data-fin-party="h-${ids.house}"] .fin-name`);
   await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${ids.house}"] [data-fin-job]`);
-  await page.click('#tab-parties [data-fin-jobs] .fin-jrow');
+  await page.click('#tab-parties [data-fin-now] .fin-jrow');
   await page.waitForSelector(box('amount'));
   assert.strictEqual(await page.inputValue(box('amount')), '80.5', 'the cost from the list, with a point: never asked about by itself');
   await page.fill(box('amount'), '90,5');

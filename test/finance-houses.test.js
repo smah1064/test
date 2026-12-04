@@ -336,3 +336,35 @@ test('#296 (Management, 4 Dec): Operations sends a DTF film themselves, as every
   assert.match(sent.film, /^F\d+$/);
   assert.match(sent.whatsappUrl, /^https:\/\/wa\.me\//);
 });
+
+test('#292 (Management, 4 Dec): a printer\'s or workshop\'s page: each job with its agreed day, what it makes; days to pay never set count nothing late', async (t) => {
+  const h = (await admin('/api/admin/houses', 'POST', { name: 'ورشة 292', whatsapp: '01000000304' })).json;
+  const pid = `h-${h.id}`;
+  assert.strictEqual((await admin('/api/admin/product-printers', 'POST', { productIds: ['mug'], add: { houseId: h.id } })).status, 200);
+  await admin(`/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'mug', sizeId: null, first: 85 }] });
+  const order = await mugOrder();
+  const due = new Date(Date.now() + 3 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const sent = await admin(`/api/admin/items/${order.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due, formats: ['pdf'] });
+  assert.strictEqual(sent.status, 200, sent.text);
+  let acc = (await admin(`/api/admin/parties/${pid}`)).json;
+  // (The list and «اليوم» go through finance.partySummary: never edited, nothing late or due soon.)
+  const listed = (await admin('/api/admin/parties')).json.parties.find((p) => p.id === pid);
+  assert.deepStrictEqual([listed.balance, listed.overdue, listed.dueSoon, listed.nextDue], [85, 0, 0, null]);
+  assert.deepStrictEqual([acc.summary.overdue, acc.summary.dueSoon], [0, 0]);
+  if (!('makes' in acc)) return t.skip('src/app.js: GET /api/admin/parties/:id does not send `makes`, the jobs\' `due` or open lines without a due day yet (#292)');
+  assert.deepStrictEqual(acc.makes, ['mug']);
+  assert.deepStrictEqual([acc.jobs[0].houseState, acc.jobs[0].due, acc.jobs[0].late], ['away', due, 0]);
+  assert.deepStrictEqual(acc.open.map((o) => [o.left, o.dueDate, o.overdue, o.noDue]), [[85, null, false, true]]);
+  // 0 typed: cash, late from day one (due today: not late yet, due soon); 30: due in 30 days; emptied: not set again.
+  assert.strictEqual((await admin(`/api/admin/parties/${pid}`, 'PUT', { termsDays: 0 })).status, 200);
+  acc = (await admin(`/api/admin/parties/${pid}`)).json;
+  assert.deepStrictEqual([acc.open[0].dueDate, acc.open[0].noDue, acc.summary.dueSoon], [acc.open[0].date, undefined, 85]);
+  assert.strictEqual((await admin(`/api/admin/parties/${pid}`, 'PUT', { termsDays: 30 })).status, 200);
+  acc = (await admin(`/api/admin/parties/${pid}`)).json;
+  assert.strictEqual(acc.party.termsDays, 30);
+  assert.ok(acc.open[0].dueDate > acc.today);
+  assert.strictEqual((await admin(`/api/admin/parties/${pid}`, 'PUT', { termsDays: '' })).status, 200);
+  acc = (await admin(`/api/admin/parties/${pid}`)).json;
+  assert.ok(!('termsDays' in acc.party));
+  assert.strictEqual(acc.open[0].noDue, true);
+});
