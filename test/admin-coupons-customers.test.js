@@ -247,3 +247,20 @@ test('the yellow box\'s words (#57): both languages, as in the approved picture'
   assert.match(src, /class="na-note warn cu-same"/, 'the dashboard\'s own yellow note');
   assert.match(src, /creditApart\(c\) \? '' : walletBox\(c\.wallet, c\)/, 'the credit in the yellow box while the number is not confirmed');
 });
+
+// #302 (Management, 4 Dec 2026: "Use ur suggestion"): a coupon that starts on a later day isn't «شغال».
+test('#302: a coupon that starts later: «هيبدأ يوم …», not green, under «متوقفة أو منتهية»; saved, it says when it starts', () => {
+  const today = '2026-12-04';
+  assert.strictEqual(C.state({ active: true, startsOn: '2026-12-06' }, today), 'later');
+  assert.strictEqual(C.state({ active: true, startsOn: '2026-12-04' }, today), 'live', 'its first day: on');
+  assert.strictEqual(C.state({ active: false, startsOn: '2026-12-06' }, today), 'paused', 'paused stays first');
+  assert.strictEqual(C.state({ active: true, startsOn: '2026-12-06', endsOn: '2026-12-01' }, today), 'expired');
+  assert.deepStrictEqual(Object.assign({}, C.counts([{ active: true, startsOn: '2026-12-06' }, { active: true }], today)), { all: 2, live: 1, off: 1 });
+  assert.deepStrictEqual([...S['cp.state.later']], ['Starts on {day}', 'هيبدأ يوم {day}']);
+  assert.deepStrictEqual([...S['cp.savedLater']], ['The coupon is saved. It starts on {day}.', 'الكوبون اتحفظ، وهيبدأ يوم {day}.']);
+  const admin = read('js/admin.js');
+  assert.match(admin, /const cpTag = \(s, c\) => `<span class="na-tag\$\{s === 'live' \? ' green' : ''\}">/);
+  assert.match(admin, /!id && live && later \? t\('cp\.savedLater'/);
+  // «نوع الخصم» on its own row on a phone (its choices were cut at half width).
+  assert.match(read('css/admin-coupons-customers.css'), /@media \(max-width: 599px\) \{\n  \.cp-grid > label\[for="cp-type"\] \{ grid-column: 1 \/ -1; \}/);
+});

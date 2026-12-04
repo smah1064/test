@@ -12,11 +12,13 @@
 window.AdminCoupons = (() => {
   'use strict';
 
-  /** live | paused | expired | usedUp, on the shop's day (YYYY-MM-DD, Cairo). */
+  /** live | paused | expired | usedUp | later, on the shop's day (YYYY-MM-DD, Cairo). `later`: on, but it starts on a
+   *  later day, and customers are refused until then (Management, 4 Dec 2026, #302): never shown as «شغال». */
   function state(c, today) {
     if (!c || !c.active) return 'paused';
     if (c.endsOn && c.endsOn < today) return 'expired';
     if (c.maxUses && Number(c.uses) >= Number(c.maxUses)) return 'usedUp';
+    if (c.startsOn && c.startsOn > today) return 'later';
     return 'live';
   }
   const CHIPS = ['all', 'live', 'off'];

@@ -110,6 +110,12 @@ dialog.cu-credit [data-cu-save]:disabled { opacity: .45; cursor: not-allowed; }
   .cc-lead { font-size: 14.5px; }
   .cp-grid { grid-template-columns: 1fr 1fr; }
   .cp-grid > label:first-child, .cp-btns { grid-column: 1 / -1; }
+}
+/* «نوع الخصم» on its own row on a phone: its choices («مبلغ خصم (ج.م)», "Percentage off (%)") were cut at half width. #302. */
+@media (max-width: 599px) {
+  .cp-grid > label[for="cp-type"] { grid-column: 1 / -1; }
+}
+@media (max-width: 999px) {
   .cp-btns .btn { flex: 1 1 0; }
   .cp-lim { grid-template-columns: 1fr 1fr; }
   .cp-limits > summary { align-items: flex-start; padding-block: 12px; }

@@ -3748,7 +3748,8 @@
     if (Number(c.discountGiven) > 0) parts.push(t('cp.given', { v: money(c.discountGiven) }));
     return parts.join(SEP());
   }
-  const cpTag = (s) => `<span class="na-tag${s === 'live' ? ' green' : ''}">${esc(t('cp.state.' + s))}</span>`;
+  // (A coupon that starts later: «هيبدأ يوم ٦ ديسمبر», not green: customers can't use it yet. #302.)
+  const cpTag = (s, c) => `<span class="na-tag${s === 'live' ? ' green' : ''}">${esc(s === 'later' ? t('cp.state.later', { day: day(c.startsOn, true) }) : t('cp.state.' + s))}</span>`;
   const cpWaitTag = () => `<span class="na-tag amber">${esc(t('cp.waiting'))}</span>`;
   /** The coupons, and this person's waiting requests (a team member: from the approvals list), drawn. */
   async function loadCoupons() {
@@ -3790,7 +3791,7 @@
     const rows = list.map((c) => ({ c, s: AdminCoupons.state(c, today) })).filter((x) => AdminCoupons.inChip(cpChip, x.s)).map(({ c, s }) => `
       <div class="na-row cp-row${s === 'live' ? '' : ' off'}" data-cp-row="${esc(c.id)}">
         <div class="cp-main">
-          <div class="cp-head"><b class="cp-code" dir="ltr">${esc(c.code)}</b> ${cpTag(s)}${(c.waiting || []).length ? ` ${cpWaitTag()}` : ''}</div>
+          <div class="cp-head"><b class="cp-code" dir="ltr">${esc(c.code)}</b> ${cpTag(s, c)}${(c.waiting || []).length ? ` ${cpWaitTag()}` : ''}</div>
           ${(c.waiting || []).map((w) => `<small class="cp-waiting" data-cp-waiting>${esc(tr(w.summary))}${!mgmt && mineIds.has(w.id) ? ` ${withdraw(w.id, c.code)}` : ''}</small>`).join('')}
           <small>${esc(couponSummary(c))}</small>
           <small>${esc(couponUsage(c))}${c.note ? `${SEP()}${line(c.note)}` : ''}</small>
@@ -3885,7 +3886,9 @@
         $('cp-msg').textContent = '';
         await adminApi(id ? `/api/admin/coupons/${encodeURIComponent(id)}` : '/api/admin/coupons', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
         resetCouponForm();
-        toast(t(!id && live ? 'cp.savedLive' : 'cp.saved'));
+        // (Starting on a later day: said so, never «شغال دلوقتي». #302.)
+        const later = Boolean(body.startsOn && body.startsOn > ymd(new Date()));
+        toast(!id && live && later ? t('cp.savedLater', { day: day(body.startsOn, true) }) : t(!id && live ? 'cp.savedLive' : 'cp.saved'));
         await loadCoupons();
       } catch (err) {
         // (Sent for Management's approval: the form keeps what was typed, and the list shows the request waiting.)
