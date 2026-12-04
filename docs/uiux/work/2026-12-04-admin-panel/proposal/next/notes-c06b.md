@@ -58,3 +58,24 @@ Each file is two or three crops stacked with a white strip between them (kept un
 - The waiting line sits above the bar and the pill; on a narrow row it pushes the pill down by one line.
 - Test-data names carry «(تجريبي)» in house names; left as is.
 - No word in the pages broke the rules (no «مورد» for a printer/workshop, no plain «خامات»): checked in all three pictures.
+
+## Hand-over pictures
+
+Six pictures for the builder, in `img/handoff/`: `c06b-{1-count,2-check,3-waiting}-1366-ar.webp` (computer, Arabic) and
+`c06b-{1-count,2-check,3-waiting}-360-en.webp` (phone, English). Same method, records and roles as above (scratch copy, run-time
+changes only, nothing sent). No new write: the one «استلمناها» press was already made on the scratch copy. Script: `scratchpad/admin/ui5/hand.js`.
+Heights: 1,146 / 997 / 850 CSS px at 1366 (picture 1 cut at the top: see below) and 1,542 / 1,744 / 1,434 at 360 English.
+
+- Applied from the final review and design-system check (costs nothing): the waiting line and the gap line are `small.hj-ord` (today's style) under the «طلب …» line in the job block; the pill and bar stay in `.hj-step`. Only a 5 px top margin is added to the two lines so they do not touch the order line. Seen, not changed: without that margin the bare `.hj-ord` line overlapped the order line's descenders in this page.
+- Seen, not changed: at 360 the amber pill (new text, longer than «رجعت، مستنية الفحص») still wraps under the bar in Arabic and English, as the page's `.hj-step` wraps; at 1366 the pill is under the bar on every row, as today.
+- Forced choice (1366, picture 1): the page puts the slip's fold and the form side by side; so the fold is drawn in the page's own right-hand column and the form on the left. Not altered.
+- Forced choice (1366, picture 1): the crop starts 90 px above the form (the page's top bar and menus above it are cut) to stay near 1,100 px; no 1,366-wide screen over 1,800 px.
+- Forced choice (1366, picture 2): the job's «اللي حصل» card is a 620 px panel in the page; its crop is placed at the left of the white strip under the board, as the panel opens on the left in Arabic.
+- Forced choice (1366, pictures 1 to 3): the toast sits at the bottom centre of the window; its crop is the full width, so page bits behind it show above and below.
+- Forced choice (picture 3, 1366): the storekeeper's «اليوم» crop shows the page's own menu column on the right and the three cards in a row, as card 6's computer picture.
+- Forced choice (English): names and house names are data and stay Arabic inside the English lines (e.g. «مطبعة السلام», the storekeeper's name in the history line and the toast), set in `<bdi>`. The spec's English strings give `{house}` and `{who}` as placeholders only.
+- Forced choice (English): strings taken from the spec's words table: `wh.ws.goesCheck`, `wh.ws.toCheck`, `hj.st.backCount`, `hj.waitsCount`, `hj.done.backCount`, `hj.log.counted`, `hj.countGap`, `hj.log.backCount`-family. `wh.ws.saved` is the page's «{no} saved.» and is followed by `wh.ws.toCheck` in one toast. Today's keys: card 5's «All came back fine», «Slip WS-0003 · 1 item · handed over 30 Nov», the card 6 English block, and the page's own English for tiles, chips, buttons («Fine ✓», «Has a problem»), product names and dates.
+- Forced choice (English): the history timestamp is drawn in the page's English style, «Fri 4 December 10:30 am, …» (invented time, as in the Arabic pictures).
+- Seen, not changed: English strings with no English in the spec or today's keys: none needed. «في العدّ …» uses `hj.countGap` English as given.
+- Seen, not changed: at 360 English the fold's line wraps and its arrow drops to the second line (the page's own fold, as in card 5's English picture).
+- Seen, not changed: the English page shows the house's Arabic name in the group head and the English job name «Ceramic Mug · White · 11 oz (325 ml)» for the same job whose Arabic name is «مج سيراميك، أبيض، ٣٢٥ مل»; data, not ours.
