@@ -83,7 +83,9 @@ Object.assign(window.POD_STRINGS, {
   'of.sort': ['Sort', 'الترتيب'],
   'of.sort.new': ['Newest first', 'الأحدث الأول'],
   'of.sort.old': ['Oldest first', 'الأقدم الأول'],
-  'of.sort.due': ['Due date, soonest first', 'ميعاد التسليم، الأقرب الأول'],
+  // (One name for the day promised to the customer, «معاد العميل»: #291, Management 4 Dec 2026.)
+  'of.sort.due': ['Customer\'s day, soonest first', 'معاد العميل، الأقرب الأول'],
+  'ord.custDay': ['Customer\'s day: {date}', 'معاد العميل: {date}'],
   'of.pay': ['Payment', 'الدفع'],
   'of.payCheck': ['Transfer to check', 'تحويل مستني مراجعة'], // (#282 F18: the «تحويلات» card's own list)
   'of.speed': ['Delivery', 'التوصيل'],

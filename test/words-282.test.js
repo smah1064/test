@@ -56,3 +56,12 @@ test('#283: the «رجعت ومستنية الفحص» card opens «الإنتا
   assert.match(admin, /if \(g\.tab === 'queue' && g\.qf && Q_PARTS\[g\.qf\] !== undefined\) qFilter = g\.qf;/);
   assert.match(admin, /on\.scrollIntoView\(\{ block: 'nearest', inline: 'center' \}\)/);
 });
+
+test('#291: one name for the customer\'s day, «معاد العميل»; the courier\'s day keeps «الاستلام المتوقع»', () => {
+  const W = (() => { const window = {}; const ctx = { window, document: { addEventListener() {} }, localStorage: { getItem() { return null; } } }; for (const f of ['i18n.js', 'i18n-admin-shipping.js', 'i18n-admin-shell.js']) vm.runInNewContext(read(`public/js/${f}`), ctx); return window.POD_STRINGS; })();
+  assert.deepStrictEqual([...W['of.sort.due']], ['Customer\'s day, soonest first', 'معاد العميل، الأقرب الأول']);
+  assert.deepStrictEqual([...W['ord.custDay']], ['Customer\'s day: {date}', 'معاد العميل: {date}']);
+  assert.deepStrictEqual([...W['sh.n.lateHint']], ['Past the customer\'s day', 'فات معاد العميل']);
+  assert.deepStrictEqual([...W['delivery.by']], ['Expected by {date}', 'الاستلام المتوقع: {date}'], 'the cart\'s words and the courier\'s day: unchanged');
+  assert.match(read('public/js/admin.js'), /t\(dueIsCourier\(o\) \? 'delivery\.by' : 'ord\.custDay', \{ date: POD\.day\(dueDay\(o\)\) \}\)/);
+});

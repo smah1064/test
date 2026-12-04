@@ -120,7 +120,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.n.review': ['Designs waiting for your review', 'تصميمات مستنية مراجعتك'],
   'sh.n.reviewHint': ['The customer is waiting before work starts', 'العميل مستني ردّك قبل التنفيذ'],
   'sh.n.late': ['Late orders', 'طلبات متأخرة'],
-  'sh.n.lateHint': ['Past their expected day', 'عدّت ميعاد الاستلام المتوقع'],
+  'sh.n.lateHint': ['Past the customer\'s day', 'فات معاد العميل'], // (#291)
   'sh.n.fresh': ['New orders', 'طلبات جديدة'],
   'sh.n.freshHint': ['No work started yet', 'لسه ما بدأش فيها شغل'],
   'sh.n.toMake': ['Waiting to be sent', 'مستني يتبعت'],

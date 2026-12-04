@@ -298,7 +298,7 @@ test('owner: search by phone, number, Arabic letters and digits, coupon; chips; 
   assert.strictEqual(await count(page), `ظاهر ١ من ${String(total).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d])} طلب`);
   assert.strictEqual(await page.textContent('label[for="of-q"]'), 'دوّر في الطلبات');
   assert.strictEqual(await page.textContent('#of-gov option[value=""]'), 'كل المحافظات');
-  assert.strictEqual(await page.textContent('#of-sort option[value="due"]'), 'ميعاد التسليم، الأقرب الأول');
+  assert.strictEqual(await page.textContent('#of-sort option[value="due"]'), 'معاد العميل، الأقرب الأول');
   assert.strictEqual(await page.inputValue('#of-q'), 'pod');
   await switchLang(page);
   await page.waitForFunction(() => document.documentElement.lang === 'en');
