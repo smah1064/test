@@ -25,12 +25,14 @@ const call = async (url, method = 'GET', body, headers = {}) => {
   try { json = JSON.parse(text); } catch (e) { /* not JSON */ }
   return { status: r.status, json, text };
 };
+let shopStore;
 const as = (t) => ({ Authorization: `Bearer ${t}` });
 /** Management's own request, for the made-outside steps. */
 const asOwner = (url, method, body) => call(url, method, body, as(owner));
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-gifts-'));
   const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  shopStore = app.locals.store;
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json.token;
@@ -261,4 +263,26 @@ test('a gift copy of an item still in Review is refused until the item is approv
   assert.strictEqual(H.copyNow(ready), true);
   assert.deepStrictEqual({ ...H.firstChoice({ items: [waiting, ready] }) }, { kind: 'copy', itemId: 'b' });
   assert.strictEqual(H.checkGift({ kind: 'copy', itemId: 'a', qtyCopy: '1', message: '', surprise: true }, { items: [waiting, ready], materials: [] }).error, 'giftDlg.e.review');
+});
+
+test('#269: a kept returned piece is one real piece: given as a gift once, refused the second time; a blank is never blocked', async () => {
+  // (A mug a customer returned and Management kept: one piece at its full cost, as «المخزن» makes it.)
+  shopStore.mutate((db) => {
+    db.materials ||= [];
+    db.materials.push({ id: 'ready-mug', name: 'Mug (returned, POD-0001)', unit: 'piece', kind: 'ready', gift: true, returned: { noteId: 'rt-1', orderNo: 'POD-0001', itemId: 'x1' } });
+    db.stockLots ||= [];
+    db.stockLots.push({ id: 'lot-ready', materialId: 'ready-mug', qty: 1, left: 1, unitCost: 40, date: '2026-12-04', source: 'readyReturn', createdAt: new Date().toISOString() });
+  });
+  const a = await order();
+  const b = await order();
+  const first = await call(`/api/admin/orders/${a.id}/gifts`, 'POST', { kind: 'extra', materialId: 'ready-mug', qty: 1 }, as(owner));
+  assert.strictEqual(first.status, 201, first.text);
+  const second = await call(`/api/admin/orders/${b.id}/gifts`, 'POST', { kind: 'extra', materialId: 'ready-mug', qty: 1 }, as(owner));
+  assert.strictEqual(second.status, 409, second.text);
+  assert.strictEqual(second.json.code, 'readyGone');
+  assert.strictEqual(await stockOf('ready-mug'), 0, 'never below zero');
+  // A blank still goes below zero (owed, put right by the next bill).
+  const key = await material('Sticker sheet');
+  assert.strictEqual((await call(`/api/admin/orders/${b.id}/gifts`, 'POST', { kind: 'extra', materialId: key.id, qty: 1 }, as(owner))).status, 201);
+  assert.strictEqual(await stockOf(key.id), -1);
 });

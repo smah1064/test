@@ -74,7 +74,8 @@ const L = {
     openAdmin: 'افتح لوحة الإنتاج', track: 'تابع طلبك',
     thanksSubject: (n) => `تم استلام طلبك رقم ${n} · إبداع`,
     thanksHi: (name) => `أهلًا ${name}،`,
-    thanksBody: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نطبع كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
+    // (#264: no customer text says we print it: every order reads «نعمل» / "make".)
+    thanksBody: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
     thanksBodyMade: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
     adminSubject: (n, total) => `طلب جديد ${n} · ${total}`,
     sides: ' + ', dir: 'rtl', test: 'رسالة تجريبية من متجرك: الإشعارات شغالة ✅',
@@ -102,7 +103,7 @@ const L = {
     openAdmin: 'Open the production dashboard', track: 'Track your order',
     thanksSubject: (n) => `We received your order no. ${n} · ebda3`,
     thanksHi: (name) => `Hi ${name},`,
-    thanksBody: 'Thank you for your order! We have received it and will print each item just for you. We will contact you before shipping.',
+    thanksBody: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.',
     thanksBodyMade: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.',
     adminSubject: (n, total) => `New order ${n} · ${total}`,
     sides: ' + ', dir: 'ltr', test: 'Test message from your shop: notifications are working ✅',
@@ -846,7 +847,6 @@ function paymentConfirmed(order, { origin } = {}) {
     const due = round2(p.amount != null ? p.amount : order.total);
     const got = receivedSum(p);
     const extra = got > due ? round2(got - due) : 0;
-    const made = madeOrder(order);
     const dlv = order.delivery ? deliveryText(order, lang) : '';
     const ar = lang === 'ar';
     return customerCard(order, lang, {
@@ -855,7 +855,7 @@ function paymentConfirmed(order, { origin } = {}) {
       paras: [
         ar ? `اتأكدنا من تحويلك ووصلنا المبلغ كامل (${money(due, lang)})، وطلبك رقم ${n} اتدفع.` : `We have confirmed your transfer and received the full amount (${money(due, lang)}). Your order no. ${n} is paid.`,
         extra ? (ar ? `حوّلت ${money(got, lang)}، والـ${money(extra, lang)} الزيادة اتحفظت رصيد لطلبك الجاي.` : `You sent ${money(got, lang)}. The extra ${money(extra, lang)} is saved as credit for your next order.`) : '',
-        ar ? (made ? 'هنبدأ نعمل كل قطعة مخصوص ليك.' : 'هنبدأ نطبع كل قطعة مخصوص ليك.') : (made ? 'We will now make each item just for you.' : 'We will now print each item just for you.'),
+        ar ? 'هنبدأ نعمل كل قطعة مخصوص ليك.' : 'We will now make each item just for you.', // (#264: printed or made, the same words)
         dlv ? `🚚 ${dlv}` : '',
       ],
       buttons: [[links.track, W[lang].track], [links.invoice, W[lang].invoice]],

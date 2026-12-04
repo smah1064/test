@@ -7027,6 +7027,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const o = store.getOrder(order.id);
         if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
         const now = new Date().toISOString();
+        // (#269: a returned ready-made piece is one real piece: never given beyond what is left on the shelf. Blanks keep
+        // "never a block": their counts can lag the shelf.)
+        if (warehouse.kindOf(db, m) === 'ready' && qty > stock.lotsOf(db, m.id).reduce((n, l) => n + l.left, 0) + 1e-9) throw new HttpError(409, 'readyGone');
         const ex = { id: crypto.randomUUID(), materialId: m.id, name: m.name, unit: m.unit, qty, gift };
         // (Out of stock it's still given: owed at the highest listed price, put right by the next bill.)
         ex.moveId = stock.consume(db, { materialId: m.id, qty, kind: 'use', date: finance.dayOf(now), at: now, id: crypto.randomUUID(), itemId: ex.id, orderNo: o.number, note: 'gift', by: whoName(req) }).id;
