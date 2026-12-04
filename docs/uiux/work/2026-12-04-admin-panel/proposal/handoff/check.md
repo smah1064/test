@@ -1055,3 +1055,80 @@ The quantity «١٢+» with the plus on the wrong side is on the faults list (#2
 2. c12b, point 6 (the new note's date: old note's date unless the month is locked) and point 8 (keep typed text if sending fails) are recommendations the owner has not seen; left as questions to the main chat.
 3. c12b, state row "The storekeeper's own «الموافقات»": the card without the «لو وافقت» line and without the decision row is not drawn and not on the card; it follows from the line being for Management, but it is a decision. Left; say if you want it held.
 4. c12b, the old/new note after a yes lean on #294's cancelled look, which is itself not drawn (row 9 marks it); if #294's look needs new words they are held in both places.
+
+## c04c.md (card 23)
+
+**Verdict: pass with fixes (6 rows).** The card is quoted word for word (checked by script against `next/cards.md`). Everything drawn is released and no more: case 1 (no slip) stays held as c04b says, every other mix keeps today's single send. Code claims hold (`handOverForSend` takes `jobs`, `whIssued` refusal, default place, `canHand`, `waits: 'keeper'`); the multi-job send route is new and the file asks for it. All reused `wh.sd.*`, `wh.ws.*`, `wh.col.order`, `houses.sentWhatsApp`, `film.sentWa` keys exist. The four builder pictures exist and match the notes. Rules: roles not sign-in names, «المطبعة / الورشة», «الخامة السادة», no cash on delivery, no in-house printing, nothing made without an order. The rows below fix wording that is untrue or stale.
+
+### Row 1. c04c.md
+The owner's later instruction (about 19:50 Cairo, "When u finish it, send it") is missing from the Approved block.
+OLD:
+```
+card as he read it, and its two pictures:
+```
+NEW:
+```
+card as he read it, and its two pictures. At about 19:50 Cairo, told this file was being prepared, he said: "When u finish it, send it" (4 Dec 2026). The yes covers the card; this covers sending the finished file:
+```
+
+### Row 2. c04c.md
+The QA verdict says the two header fixes were applied. `status.md` says they were not (he had already answered the header's cards; card 23 went to him as its own message).
+OLD:
+```
+Pass (`next/qa.md`, card 23: the card itself right as it is; the two fixes were on the sheet's shared header, both
+applied).
+```
+NEW:
+```
+Pass with fixes (`next/qa.md`, card 23: the card itself needed none; the review's two rows were on the sheet's shared
+header and were not applied, because he had already answered the header's cards and card 23 was shown to him as its
+own message).
+```
+
+### Row 3. c04c.md
+"(being drawn)" is stale: the four builder pictures exist.
+OLD:
+```
+in Arabic and on a phone in English (being drawn):
+```
+NEW:
+```
+in Arabic and on a phone in English (`next/img/handoff/c4c-1-slip-1366-ar`, `c4c-1-slip-360-en`, `c4c-2-sent-1366-ar`, `c4c-2-sent-360-en`):
+```
+
+### Row 4. c04c.md
+"go to #282" says the faults are reported there; nothing from tonight's drawing is on #282 yet.
+OLD:
+```
+go to #282): at 1366 the slip
+```
+NEW:
+```
+will be added to #282 as a comment by the UI/UX account, not there yet): at 1366 the slip
+```
+
+### Row 5. c04c.md
+Same untrue claim in point 6.
+OLD:
+```
+(also reported on #282):
+```
+NEW:
+```
+(not yet on #282; the UI/UX account will add them there as a comment):
+```
+
+### Row 6. c04c.md
+The placeholder at the end is unfilled.
+OLD:
+```
+**Checked before sending:** [left for the checker]
+```
+NEW:
+```
+**Checked before sending:** the card text above is copied from `next/cards.md` (card 23) character for character; the four builder pictures exist; the cited code and keys were checked (design QA, `handoff/check.md`, section "c04c.md (card 23)").
+```
+
+Applied by the chief of staff (4 Dec, about 19:50 Cairo): rows 1, 2, 3 and 6 as written. Rows 4 and 5 applied with
+plainer words ("none is on #282 yet", "not yet on #282"): the file must not promise a comment that still needs
+Management's OK to send.
