@@ -95,6 +95,11 @@ His "Yes for all" (19:42 Cairo): card 23 approved as a design; cards 21 and 22 s
 #294 (comments 7419345402 and 7419345822). Card 23's build file (`proposal/handoff/c04c.md`, with the pictures at the
 other width and language, then a check) is being prepared; he is asked once "send card 23?" when it is ready.
 Weekly gauge at 19:39 Cairo: 82% (stop at 90%).
+His "When u finish it, send it" (about 19:46 Cairo): card 23 sent at 19:51 Cairo as the second follow-up on #286
+(comment 7419546591; `proposal/handoff/c04c.md`, four extra pictures in `next/img/handoff/`, check: pass with fixes, 6
+rows applied). Open with it: how the panel tells the team a mix is not covered, and the slip refused (points 1 and
+2 for the main chat; each needs a picture for him if the code forces a choice). Not yet sent: the small faults seen
+while drawing tonight (a comment on #282, with his OK).
 Earlier note, now done: his OK to send cards 16 (`proposal/handoff/c16.md`, checked, pass) and 20 for building; his decision
 on all five is on #281.
 Owed after his answers: `[DESIGN]` issues (with his OK to send); the "drawn next" pictures (Q1, Q2, Q3, Q4, Q5

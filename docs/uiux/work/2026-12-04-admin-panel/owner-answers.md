@@ -122,3 +122,7 @@ and ready." **Management, his words: "Yes for all".**
 Told that card 23's build file was being prepared and that he would be asked "send card 23 to the main chat?".
 **Management, his words: "When u finish it, send it".** This covers sending card 23 (the second follow-up on #286)
 once its build file is finished and checked; nothing else.
+
+Done at 19:51 Cairo: card 23 sent as the second follow-up on #286 (`proposal/handoff/c04c.md`, comment 7419546591;
+check: pass with fixes, 6 rows applied). With it built, sending several pieces together may go live for the two
+drawn cases; every other mix keeps today's single send until its picture is approved.
