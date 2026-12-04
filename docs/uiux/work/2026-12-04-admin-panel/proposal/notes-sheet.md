@@ -10,46 +10,54 @@ Rebuild: `cd /tmp/claude-0/s/648517087483/scratchpad/admin/sheet && node build.j
 
 | PNG | height CSS px | height PNG px |
 |---|---|---|
-| card-00.png | 350 | 700 |
-| card-01.png | 2987 | 5974 |
-| card-02-a.png | 1993 | 3986 |
-| card-02-b.png | 2537 | 5074 |
-| card-02-c.png | 3136 | 6272 |
-| card-03.png | 1999 | 3998 |
-| card-04-a.png | 2257 | 4514 |
+| card-00.png | 762 | 1524 |
+| card-01-a.png | 1451 | 2902 |
+| card-01-b.png | 1741 | 3482 |
+| card-02-a.png | 3361 | 6722 |
+| card-02-b.png | 2252 | 4504 |
+| card-02-c.png | 2292 | 4584 |
+| card-03.png | 2216 | 4432 |
+| card-04-a.png | 2282 | 4564 |
 | card-04-b.png | 2881 | 5762 |
-| card-04-c.png | 721 | 1442 |
-| card-05-a.png | 2303 | 4606 |
+| card-04-c.png | 847 | 1694 |
+| card-05-a.png | 2352 | 4704 |
 | card-05-b.png | 2837 | 5674 |
-| card-05-c.png | 870 | 1740 |
-| card-06.png | 2746 | 5492 |
-| card-07-a.png | 2389 | 4778 |
-| card-07-b.png | 2064 | 4128 |
-| card-08.png | 2587 | 5174 |
-| card-09-a.png | 1578 | 3156 |
-| card-09-b.png | 1888 | 3776 |
-| card-10-a.png | 2616 | 5232 |
-| card-10-b.png | 2809 | 5618 |
-| card-11-a.png | 3323 | 6646 |
-| card-11-b.png | 2179 | 4358 |
-| card-12-a.png | 1789 | 3578 |
-| card-12-b.png | 2355 | 4710 |
+| card-05-c.png | 994 | 1988 |
+| card-06.png | 2966 | 5932 |
+| card-07-a.png | 2413 | 4826 |
+| card-07-b.png | 2113 | 4226 |
+| card-08.png | 2736 | 5472 |
+| card-09-a.png | 1679 | 3358 |
+| card-09-b.png | 1989 | 3978 |
+| card-10-a.png | 2737 | 5474 |
+| card-10-b.png | 2933 | 5866 |
+| card-11-a.png | 3348 | 6696 |
+| card-11-b.png | 2253 | 4506 |
+| card-12-a.png | 2532 | 5064 |
+| card-12-b.png | 1786 | 3572 |
 | card-13-a.png | 1918 | 3836 |
-| card-13-b.png | 2174 | 4348 |
+| card-13-b.png | 2352 | 4704 |
 | card-14.png | 800 | 1600 |
 | card-15.png | 658 | 1316 |
-| card-16-a.png | 1751 | 3502 |
-| card-16-b.png | 1626 | 3252 |
-| card-17.png | 748 | 1496 |
-| card-18.png | 658 | 1316 |
-| card-19.png | 630 | 1260 |
-| card-20.png | 799 | 1598 |
+| card-16-a.png | 1776 | 3552 |
+| card-16-b.png | 1700 | 3400 |
+| card-17.png | 822 | 1644 |
+| card-18.png | 782 | 1564 |
+| card-19.png | 680 | 1360 |
+| card-20.png | 923 | 1846 |
 | card-21.png | 562 | 1124 |
 
 ## Arabic and capitals (second pass)
 - An Arabic fragment in guillemets of more than 24 characters, or a run of several joined by a dot, a comma or an Arabic comma, is set as its own right-aligned right-to-left block line between the English lines (same size; a trailing . , ; : or a wrapping pair of brackets goes inside the block). Shorter fragments stay inline in a bdi that never breaks across lines.
 - Each field text starts with a capital letter, done at build time (cards.md untouched); a field starting with an Arabic fragment or a number is left alone.
 - render.js deletes old card-*.png in sheets/ before writing.
+
+## Third pass (final review)
+- Header: six bold lines (title; reply line in the blue box; "A yes approves…" in the green box; three plain boxes).
+- Decision blocks take whatever labels cards.md carries (First…, Second…, Keep both, Earlier…, Later…). Any other unknown field label stops the build with a message.
+- "Changes something you approved?" is amber only when the text starts with "Yes".
+- Punctuation right after an Arabic block (and a wrapping or closing bracket) is kept inside the block so no line starts with an orphan comma or bracket.
+- compare.js (scratch) checks every sentence and field label of the owner part of cards.md against index.html: 559 checked, 0 missing.
 
 ## Not placed exactly as written
 - Part headings use the wording of the task ("Part 3: two of your own decisions pull against each other: which stands?"), not cards.md's ("... that pull against each other (16 to 20)"). Counts in the cards.md part headings dropped.
