@@ -6,7 +6,8 @@
  */
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
-const { drawSlug } = require('./pdf-slug');
+const { drawSlug, K100 } = require('./pdf-slug');
+const { inWorker, pngHasAlpha, onWorker } = require('./pdf-worker');
 
 sharp.cache(false); // print files are big and used once; don't keep them in memory
 
@@ -44,10 +45,11 @@ async function cmykTiff(buf, dpi) {
 
 /** RGB -> CMYK -> RGB round trip so shoppers can see how bright colours will print. */
 async function cmykProof(buf) {
-  const img = sharp(buf, { limitInputPixels: 8e6 });
-  const meta = await img.metadata();
-  const alpha = meta.hasAlpha ? await sharp(buf).extractChannel('alpha').toBuffer() : null;
-  const cmyk = await sharp(buf).flatten({ background: '#ffffff' }).withIccProfile('cmyk').tiff().toBuffer();
+  // (The limit on every decode of the shopper's picture, not only the first: Code check #210.)
+  const IN = { limitInputPixels: 8e6, failOn: 'truncated' };
+  const meta = await sharp(buf, IN).metadata();
+  const alpha = meta.hasAlpha ? await sharp(buf, IN).extractChannel('alpha').toBuffer() : null;
+  const cmyk = await sharp(buf, IN).flatten({ background: '#ffffff' }).withIccProfile('cmyk').tiff().toBuffer();
   let back = sharp(cmyk).toColourspace('srgb').withIccProfile('srgb');
   if (alpha) back = back.joinChannel(alpha);
   return back.png().toBuffer();
@@ -58,7 +60,12 @@ async function cmykProof(buf) {
  * Page = trim + bleed (+ a margin with crop marks when `marks` is set).
  * TrimBox and BleedBox are set so prepress software knows where to cut.
  */
-function printPdf(pngBuf, spec, { marks = false, title = '', slug = '' } = {}) {
+function printPdf(pngBuf, spec, opts = {}) {
+  // c7 (#210): pdfkit decodes a transparent PNG synchronously; a big one is built on a worker thread.
+  if (!onWorker && pngHasAlpha(pngBuf)) return inWorker(__filename, '_printPdfHere', [pngBuf, spec, opts]);
+  return printPdfHere(pngBuf, spec, opts);
+}
+function printPdfHere(pngBuf, spec, { marks = false, title = '', slug = '' } = {}) {
   const pt = 72;
   const trimW = spec.widthIn * pt;
   const trimH = spec.heightIn * pt;
@@ -87,7 +94,7 @@ function printPdf(pngBuf, spec, { marks = false, title = '', slug = '' } = {}) {
       const y0 = m + b;
       const x1 = W - m - b;
       const y1 = H - m - b;
-      doc.lineWidth(0.25).strokeColor('#000000');
+      doc.lineWidth(0.25).strokeColor(K100);
       for (const [x, sx] of [[x0, -1], [x1, 1]]) {
         for (const [y, sy] of [[y0, -1], [y1, 1]]) {
           doc.moveTo(x + sx * gap, y).lineTo(x + sx * (gap + len), y).stroke(); // horizontal mark
@@ -196,12 +203,26 @@ async function filmPdf(pieces, { rollWidthIn = 22, gapIn = 0.25, mirror = true, 
     // A piece filling its pages from top to bottom: the label goes on the first line of its last page.
     return { y: fits(under) ? under : bottomPage * maxPageIn, page: fits(under) ? pageOf(under) : bottomPage };
   }
+  // c7 (#210): every piece is a transparent PNG, which pdfkit decodes synchronously: the sheet is built on a worker.
+  const job = {
+    prepared: prepared.map(({ pl, piece, png, label }) => ({ pl, piece: { label: piece.label, widthIn: piece.widthIn, heightIn: piece.heightIn }, png, label })),
+    pages, maxPageIn, lengthIn, rollWidthIn, margin, mirror, title, count: layout.placements.length,
+  };
+  return onWorker ? filmDoc(job) : inWorker(__filename, '_filmDoc', [job]);
+}
+
+/** The film sheet's PDF from the prepared pieces (filmPdf's last step). */
+function filmDoc({ prepared, pages, maxPageIn, lengthIn, rollWidthIn, margin, mirror, title, count }) {
+  const pt = 72;
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ autoFirstPage: false, margin: 0, info: { Title: title, Creator: 'ebda3' } });
     const chunks = [];
     doc.on('data', (c) => chunks.push(c));
-    doc.on('end', () => resolve({ pdf: Buffer.concat(chunks), lengthIn, pieces: layout.placements.length }));
+    doc.on('end', () => resolve({ pdf: Buffer.concat(chunks), lengthIn, pieces: count }));
     doc.on('error', reject);
+    // A piece across two pages is opened once and drawn on both (pdfkit stores a Buffer again on every doc.image()).
+    const opened = new Map();
+    const pic = (png) => { if (!opened.has(png)) opened.set(png, doc.openImage(png)); return opened.get(png); };
     for (let pg = 0; pg < pages; pg++) {
       const top = pg * maxPageIn;
       const h = Math.min(maxPageIn, lengthIn - top);
@@ -212,7 +233,7 @@ async function filmPdf(pieces, { rollWidthIn = 22, gapIn = 0.25, mirror = true, 
         const ih = pl.rotated ? piece.widthIn : piece.heightIn;
         // On mirrored film, positions are mirrored too so the whole sheet reads correctly after pressing.
         const x = mirror ? rollWidthIn - margin - pl.x - w : margin + pl.x;
-        if (y + ih > top && y < top + h) doc.image(png, x * pt, (y - top) * pt, { width: w * pt, height: ih * pt });
+        if (y + ih > top && y < top + h) doc.image(pic(png), x * pt, (y - top) * pt, { width: w * pt, height: ih * pt });
         if (label && label.page === pg) {
           doc.font('Helvetica').fontSize(6).fillColor('#9aa0a6').text(piece.label, x * pt, (label.y - top) * pt, { lineBreak: false });
         }
@@ -230,16 +251,19 @@ async function filmPdf(pieces, { rollWidthIn = 22, gapIn = 0.25, mirror = true, 
 async function enhancePhoto(buf, scale) {
   const meta = await sharp(buf, { limitInputPixels: 40e6 }).metadata();
   if (!meta.width || !meta.height) throw new Error('not an image');
-  const long = Math.max(meta.width, meta.height);
+  // The size as the photo is shown, after its EXIF turn (.rotate() below): metadata()'s width and height are as stored,
+  // so a phone's portrait photo was resized into a landscape box and cut (Code check #210, sharp 0.35 docs).
+  const up = meta.autoOrient && meta.autoOrient.width ? meta.autoOrient : (meta.orientation || 1) >= 5 ? { width: meta.height, height: meta.width } : meta;
+  const long = Math.max(up.width, up.height);
   const k = Math.max(1, Math.min(scale, 4, 4000 / long));
-  const w = Math.round(meta.width * k);
-  const h = Math.round(meta.height * k);
+  const w = Math.round(up.width * k);
+  const h = Math.round(up.height * k);
   const alpha = Boolean(meta.hasAlpha);
   let img = sharp(buf, { limitInputPixels: 40e6 }).rotate();
   if (!alpha && meta.format === 'jpeg') img = img.median(3);
   img = img.resize(w, h, { kernel: 'lanczos3' }).sharpen({ sigma: 0.6 + 0.25 * k, m1: 0.6, m2: 2.2 });
   const data = alpha ? await img.png({ compressionLevel: 8 }).toBuffer() : await img.jpeg({ quality: 92, mozjpeg: true }).toBuffer();
-  return { data, format: alpha ? 'png' : 'jpeg', scale: +(w / meta.width).toFixed(3), width: w, height: h };
+  return { data, format: alpha ? 'png' : 'jpeg', scale: +(w / up.width).toFixed(3), width: w, height: h };
 }
 
 
@@ -372,7 +396,7 @@ function bookletPdf(pages, spec, { imposed = false, rtl = false, title = '' } = 
         place(list[left - 1], true);
         place(list[right - 1], false);
         // The fold: a short mark top and bottom, in the bleed.
-        if (b > 2) doc.lineWidth(0.25).strokeColor('#000000').moveTo(b + trimW, 0).lineTo(b + trimW, b * 0.7).stroke().moveTo(b + trimW, H).lineTo(b + trimW, H - b * 0.7).stroke();
+        if (b > 2) doc.lineWidth(0.25).strokeColor(K100).moveTo(b + trimW, 0).lineTo(b + trimW, b * 0.7).stroke().moveTo(b + trimW, H).lineTo(b + trimW, H - b * 0.7).stroke();
       }
     }
     doc.end();
@@ -395,4 +419,4 @@ function imagesPdf(pngs, W, H) {
   });
 }
 
-module.exports = { imagesPdf, bookletPdf, previewPdf, repeatPreview, enhancePhoto, finalizePrintPng, pngInfo, mirroredPng, cmykTiff, cmykProof, printPdf, printPdfMirrored, uvWhite, hardAlpha, dtfFilmPng, dtgUnderbase, filmPdf };
+module.exports = { imagesPdf, bookletPdf, previewPdf, repeatPreview, enhancePhoto, finalizePrintPng, pngInfo, mirroredPng, cmykTiff, cmykProof, printPdf, printPdfMirrored, uvWhite, hardAlpha, dtfFilmPng, dtgUnderbase, filmPdf, _printPdfHere: printPdfHere, _filmDoc: filmDoc };

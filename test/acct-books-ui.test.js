@@ -45,9 +45,12 @@ test('§7 the tabs each person sees: Management all built ones, Finance no setup
 test('#142 on a phone: the four most used, then «المزيد» with the rest; the chosen one always shows', () => {
   const v = (ids) => ids.map((id) => ({ id }));
   const all = v(['home', 'boxes', 'receipts', 'cheques', 'payroll', 'partners', 'reports', 'setup']);
-  assert.deepStrictEqual(plain(H.phoneSplit(all, 'home')), { shown: ['home', 'boxes', 'receipts', 'reports'], more: ['cheques', 'payroll', 'partners', 'setup'] });
+  // (#229 point 4: three and «المزيد» on one line; two when three don't fit in a language.)
+  assert.deepStrictEqual(plain(H.phoneSplit(all, 'home')), { shown: ['home', 'receipts', 'reports'], more: ['boxes', 'cheques', 'payroll', 'partners', 'setup'] });
   const chosen = plain(H.phoneSplit(all, 'setup'));
-  assert.ok(chosen.shown.includes('setup') && chosen.shown.length === 4 && !chosen.more.includes('setup'));
+  assert.ok(chosen.shown.includes('setup') && chosen.shown.length === 3 && !chosen.more.includes('setup'));
+  assert.deepStrictEqual(plain(H.phoneSplit(all, 'home', 2)), { shown: ['home', 'reports'], more: ['boxes', 'receipts', 'cheques', 'payroll', 'partners', 'setup'] });
+  assert.ok(plain(H.phoneSplit(all, 'payroll', 2)).shown.includes('payroll'), 'the chosen one always shows');
   assert.deepStrictEqual(plain(H.phoneSplit(v(['home', 'reports', 'setup']), 'home')), { shown: ['home', 'reports', 'setup'], more: [] }, 'three fit: no «المزيد»');
 });
 
@@ -118,4 +121,69 @@ test('every word key the screen uses has its words', () => {
   for (const s of ['order', 'payment', 'refund', 'wallet', 'bill', 'supPayment', 'supReturn', 'jobCharge', 'stockMove', 'stockLot', 'cashMove', 'expense', 'manual', 'opening', 'salaries', 'boxMove', 'boxExpense', 'manualReceipt', 'cheque']) used.add(`bk.src.${s}`);
   for (const f of ['noAmount', 'cancelledOrder', 'noPartner']) used.add(`bk.flag.${f}`);
   for (const k of used) assert.ok(WORDS[k], `${k} has words`);
+});
+
+// ---------- The testers' fixes of 2 Dec ----------
+test('#188 an amount too large has its own words («المبلغ كبير أوي»); zero, below zero and letters keep «اكتب مبلغ أكبر من صفر»', () => {
+  assert.strictEqual(H.amountProblem('99999999999'), 'big');
+  assert.strictEqual(H.amountProblem('٩٩٩٬٩٩٩٬٩٩٩٬٩٩٩'), 'big', 'in Arabic digits too');
+  for (const v of ['0', '-5', 'abc', '', '12.345']) assert.strictEqual(H.amountProblem(v), 'bad', v);
+  for (const v of ['١٬٠٠٠', '٢٥٠٫٥', '1,234.5', '100000000']) assert.strictEqual(H.amountProblem(v), '', v);
+  assert.strictEqual(H.MAX_AMOUNT, 1e8, 'the server\'s own limit (src/finance.js MAX)');
+  assert.match(WORDS['bk.e.amountBig'][1], /كبير/);
+  // Every books form checks an amount through it: none says «أكبر من صفر» for a number that is too large.
+  assert.ok(!/!\(k\.amountOf\([^)]*\) > 0\) \? t\('bk\.e\.amount'\)/.test(ALL_SRC), 'no form uses the old check');
+  assert.ok(!/amountOf\(x\.amount\) === undefined \|\| !\(amountOf\(x\.amount\) > 0\) \? t\('bk\.e\.amount'\)/.test(ALL_SRC));
+});
+
+test('#187 a place that would go below zero: found from its balance (null before the books start: nothing to ask)', () => {
+  const places = [{ id: 'cash', balance: 15 }, { id: 'bank', balance: -985 }, { id: 'wallet', balance: null }];
+  assert.strictEqual(plain(H.overdraw(places, 'cash', 5000)).id, 'cash');
+  assert.strictEqual(H.overdraw(places, 'cash', 15), null, 'exactly what it holds: fine');
+  assert.strictEqual(plain(H.overdraw(places, 'bank', 1)).id, 'bank', 'already below zero');
+  assert.strictEqual(H.overdraw(places, 'wallet', 1e6), null);
+  assert.strictEqual(H.overdraw(places, 'nowhere', 10), null);
+  // The forms that take money out of a place ask first: drawings, advances, salaries, boxes, cheques cashed, receipts out.
+  for (const f of ['admin-books-partners.js', 'admin-books-payroll.js', 'admin-books-boxes.js', 'admin-books-cheques.js', 'admin-books-receipts.js']) assert.match(read(`js/${f}`), /k\.placeOk\(/, f);
+  assert.match(WORDS['bk.od.note'][1], /\{place\} فيها \{v\} بس، متأكد؟/);
+});
+
+test('#186 phones only: row 1 folds and the lead goes behind «ⓘ» inside @media (max-width: 600px); the toolbar buttons keep their words', () => {
+  const css = read('css/admin-books.css');
+  const phoneBlocks = [...css.matchAll(/@media \(max-width: 600px\) \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+  assert.match(phoneBlocks, /\.ac-prow\.bk-folded:not\(\.bk-unfolded\) > \.acc-parts/);
+  assert.match(phoneBlocks, /\.bk-leadbox:not\(\.open\) \.bk-lead \{ display: none; \}/);
+  const outside = css.replace(/@media[^{]*\{[\s\S]*?\n\}/g, '');
+  assert.match(outside, /\.bk-fold1 \{ display: none; \}/, 'not shown on a computer');
+  assert.ok(!/bk-folded[^{]*\{[^}]*display: none/.test(outside), 'row 1 never folds outside the phone rules');
+  assert.match(outside, /#bk-root \.bk-acts \.btn \{ white-space: nowrap; \}/);
+  assert.match(SRC, /aria-expanded/);
+});
+
+test('#193 the books tables become cards on a phone, each cell with its label', () => {
+  const css = read('css/admin-books.css');
+  for (const [f, cls] of [['admin-books-receipts.js', 'bk-rlist'], ['admin-books-boxes.js', 'bk-bexp'], ['admin-books-boxes.js', 'bk-boxes'], ['admin-books-cheques.js', 'bk-cq'], ['admin-books-payroll.js', 'bk-pr'], ['admin-books-partners.js', 'bk-pa-tab'], ['admin-books.js', 'bk-man-lines']]) {
+    assert.match(read(`js/${f}`), new RegExp(`class="[^"]*${cls} bk-cards`), `${cls} is a card list on a phone`);
+  }
+  assert.match(css, /#bk-root \.bk-cards thead \{ display: none; \}/);
+  assert.match(css, /td\[data-l\]::before \{ content: attr\(data-l\)/);
+});
+
+test('#195 #197 a «+ …» button in a books table keeps its words; the printed box statement hides buttons and choices and writes each state', () => {
+  const css = read('css/admin-books.css');
+  assert.match(css, /#bk-root table \.link-btn \{ white-space: nowrap; \}/);
+  const print = [...css.matchAll(/@media print \{([\s\S]*?)\n\}/g)].map((m) => m[1]).join('\n');
+  for (const sel of ['button', '.btn', '.ac-acts', '.bk-ways', '.bk-req-acts', '.na-toolbar', 'input']) assert.ok(print.includes(`body.bk-print-box #bk-box ${sel}`), `${sel} hidden on paper`);
+  assert.match(print, /body\.bk-print-box #bk-box \.bk-print-only \{ display: inline-flex !important; \}/);
+  const boxes = read('js/admin-books-boxes.js');
+  assert.match(boxes, /bk-print-only">\$\{esc\(t\('bk\.box\.st\.waiting'\)\)\}/, 'a waiting spend says «مستني» on paper');
+  assert.match(boxes, /bk-print-head/);
+});
+
+test('#196 a photo that fails after the spend is saved is said, and «📷 ضيف صورة» is on the holder\'s own waiting spends', () => {
+  const boxes = read('js/admin-books-boxes.js');
+  assert.match(boxes, /if \(failed\) k\.H\.toast\(k\.t\('bk\.my\.savedNoPhoto'\), 'error'\);\s*else k\.H\.toast/);
+  assert.match(boxes, /data-bk-myaddph/);
+  assert.match(boxes, /bk\.box\.noPhoto/);
+  assert.match(WORDS['bk.my.savedNoPhoto'][1], /اتسجل، بس الصورة ماتحفظتش/);
 });

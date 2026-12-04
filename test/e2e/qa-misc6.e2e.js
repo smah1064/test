@@ -60,7 +60,7 @@ test('Products editor (Arabic): ٢٧٠ is 270 and is saved; an emptied price say
 
     // The QA case: typed with an Arabic keyboard.
     await page.fill('#pm-f-basePrice', '');
-    await page.type('#pm-f-basePrice', '٢٧٠');
+    await page.locator('#pm-f-basePrice').pressSequentially('٢٧٠'); // (c7 #210: type() is deprecated; key by key as before)
     assert.strictEqual(await page.inputValue('#pm-f-basePrice'), '٢٧٠', 'the box keeps what was typed (a number box dropped it)');
     assert.match(await page.textContent('[data-final="one"]'), /٢٧٠/);
     await page.click('[data-pm-save="prices"]');

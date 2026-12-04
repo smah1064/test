@@ -114,11 +114,15 @@ differ.
 | 1101… | الخزنة / Cash box, البنك / Bank, فودافون كاش, إنستاباي + each custom place | Asset | One sub-account per cash place (`finance.places`); codes 1101, 1102… in place order |
 | 1150… | صندوق <name> / <name>'s box | Asset | One per sub-box |
 | 1200 | شيكات تحت التحصيل / Cheques to collect | Asset | Received cheques not cleared |
-| 1300 | المخزون (الخامات) / Materials stock | Asset | Value = stock lots left × cost (FIFO, `src/stock.js`) |
+| 1300 | المخزون / Stock (D-73) | Asset (group) | The group of 1310, 1330, 1340, 1345: its balance is theirs added up = stock lots left × cost (FIFO, `src/stock.js`). Not picked for a new entry; an old line typed to it by hand stays on it, inside the group |
+| 1310 | مخزون خامات سادة / Blanks in stock (D-73) | Asset, in 1300 | Stock items of kind `blank` (`src/material-kinds.js`) |
+| 1330 | مخزون مستلزمات إنتاج / Production supplies in stock (D-73) | Asset, in 1300 | Stock items of kind `supply` |
+| 1340 | مخزون تغليف / Packaging in stock (D-73) | Asset, in 1300 | Stock items of kind `packaging` |
+| 1345 | منتجات جاهزة (مرتجعة) / Ready-made (returned) (D-73) | Asset, in 1300 | A made item a customer returned and Management kept (a `readyReturn` lot), at its full cost: Dr 1345 / Cr what its cost was booked to (5100, 5200…) |
 | 1350 | لينا عند الغير / Owed to us | Asset | Opening balances, other receivables |
 | 1400 | سلف العاملين / Staff advances | Asset | Sub-ledger per employee |
 | 1410 | مبالغ على العاملين / Owed by staff | Asset | Rejected box expenses until taken from salary |
-| 1500 | الماكينات والأجهزة / Machines and equipment | Asset | At cost, per asset |
+| 1500 | الأجهزة والمعدات / Equipment and devices (D-72: kept for equipment we may own, N-8) | Asset | At cost, per asset |
 | 1590 | مجمع الإهلاك / Accumulated depreciation | Asset (minus) | |
 | 2100 | الموردين / Suppliers | Liability | Sub-ledger per supplier (`parties` kind supplier) |
 | 2150 | المطابع والورش / Printers & workshops | Liability | Sub-ledger per house (`h-<houseId>`) |
@@ -136,16 +140,17 @@ differ.
 | 4300 | الخصومات / Discounts | Income (minus) | Coupons |
 | 4400 | مرتجعات ومبالغ اترجعت / Refunds after delivery | Income (minus) | |
 | 4500 | إيرادات تانية / Other income | Income | Cash move reason `income`, a count surplus of cash |
-| 5100 | الخامات المستخدمة / Materials used | Cost of sales | Stock `use` moves, and expenses of category `materials` |
+| 5100 | خامات سادة مستخدمة / Blanks used (D-73) | Cost of sales | `use` moves of blanks, and expenses of category `blanks` (the old `materials` reads as it) |
+| 5110 | مستلزمات إنتاج مستخدمة / Production supplies used (D-73) | Cost of sales | `use` moves of production supplies (handed to a printer or workshop: spent that day), expenses of category `supplies`, bill lines with no stock item and no kind (flagged) |
 | 5200 | الطباعة والتنفيذ عند المطابع والورش / Printers & workshops | Cost of sales | `jobCharges`, and expenses of category `printing` |
 | 5300 | تكلفة الشحن / Courier cost | Cost of sales | `order.actualShipping ?? accountSettings.shippingCost` at shipping; expenses of category `shipping` |
 | 5400 | هالك وفروق جرد / Waste and stock differences | Cost of sales | Stock `waste` and count moves |
 | 5500 | تكلفة الهدايا / Gifts | Cost of sales | Stock used for gift extras (note `gift`) and gift copies' charges |
-| 6xxx | المصروفات حسب البند / Expenses by category | Expense | One account per category: إيجار 6100، كهربا ومية ونت 6200، مرتبات وأجور 6300، إعلانات 6400، أجهزة وصيانة 6500، مصاريف بنك ودفع 6600، حكومة 6700، مواصلات 6800، ضيافة 6900، تغليف 6910، أخرى 6950. New categories get the next free 69xx |
+| 6xxx | المصروفات حسب البند / Expenses by category | Expense | One account per category: إيجار 6100، كهربا ومية ونت 6200، مرتبات وأجور 6300، إعلانات 6400، أجهزة ومكتب 6500 (D-72)، مصاريف بنك ودفع 6600، حكومة 6700، مواصلات 6800، ضيافة 6900، تغليف 6910، أخرى 6950. New categories get the next free 69xx |
 | 6990 | الإهلاك / Depreciation | Expense | |
 | 6995 | فروق الخزنة / Cash differences | Expense | Non-start counts (minus = expense, plus = 4500) |
 
-The existing `EXPENSE_CATEGORIES` (`src/accounting.js:536`) map to these accounts (`materials` 5100, `printing`
+The existing `EXPENSE_CATEGORIES` (`src/accounting.js`) map to these accounts (`blanks` 5100 and `supplies` 5110, D-73, in place of `materials`; `printing`
 5200, `shipping` 5300, `marketing` 6400, `rent` 6100, `salaries` 6300, `equipment` 6500, `other` 6950). The
 categories become data: `db.expenseCategories [{ id, code, name {en, ar}, monthly? { amount, day, placeId } }]`,
 seeded from today's list plus the picture's (utilities 6200, bank fees 6600, government 6700, transport 6800,
@@ -176,16 +181,18 @@ or printer / workshop's sub-ledger.
 ### Suppliers, printers & workshops, stock
 | Event | Entry |
 |---|---|
-| Purchase bill (`db.bills`, not void): lines with a material | Dr 1300 / Cr party (2100 or 2150) |
-| Bill lines without a material | Dr the line's account (new optional `account` on a line, default 5100) / Cr party |
+| Purchase bill (`db.bills`, not void): lines with a material | Dr the material's kind's stock account (1310 / 1330 / 1340, D-73) / Cr party (2100 or 2150) |
+| Bill lines without a material | Dr the line's account (optional `account`, or `kind` → 5100 / 5110 / 5150); with neither, 5110 flagged «من غير نوع» (D-73) / Cr party |
 | Bill voided (`void`) | No entry (as if it never was); its lots leave stock (`voidLots`) |
 | Payment to a supplier or printer / workshop (`db.supPayments`) | Dr party / Cr place |
-| Return or discount from a supplier (`db.supReturns`): goods back | Dr party / Cr 1300 (the lot cost moved) and Dr or Cr 5100 for the difference |
-| Return without goods (a discount) | Dr party / Cr 5100 |
-| Printer / workshop charge (`db.jobCharges`, `priced` or not) | Dr 5200 (5500 if the item is a gift copy) / Cr 2150 party |
-| Stock used for an item (`stockMoves kind 'use'`) | Dr 5100 (5500 when `note: 'gift'`) / Cr 1300 at the FIFO cost; owed pieces at their cost now (`settleOwed` re-prices; the worked-out books follow) |
-| Waste (`kind 'waste'`), count shortage (`kind 'count'` move) | Dr 5400 / Cr 1300 |
-| Count surplus (a `count` lot) | Dr 1300 / Cr 5400 |
+| Return or discount from a supplier (`db.supReturns`): goods back | Dr party / Cr the goods' stock account (the lot cost moved) and Dr or Cr their cost account (5100 / 5110 / 5150) for the difference (D-73) |
+| Return without goods (a discount) | Dr party / Cr the named material's cost account, else 5110 flagged «من غير نوع» (D-73) |
+| Printer / workshop charge (`db.jobCharges`, priced; 0 makes nothing until priced) | On the day it is sent: Dr 1320 «شغل تحت التنفيذ» / Cr 2150 party; on the day its order ships or is cancelled: Dr 5200 (5500 if the item is a gift copy) / Cr 1320. Already shipped when typed, or no order item: Dr 5200 / Cr 2150 that day (D-57) |
+| Their invoice matched to the charges («سجّل فاتورتهم», `db.houseInvoices`) | No entry: the charges are already there (D-72). A charge's price fixed on it changes that charge's entries; «مش موافقين على الفرق» makes nothing |
+| An extra charge on their invoice («مصاريف زيادة على الفاتورة») | Dr 5200 / Cr 2150 party, on the invoice's day (D-72) |
+| Stock used (`stockMoves kind 'use'`) | Dr its kind's cost account (5100 blank, 5110 production supply, 5150 packaging; 5500 when `note: 'gift'`) / Cr its kind's stock account at the FIFO cost; owed pieces at their cost now (`settleOwed` re-prices; the worked-out books follow). Supplies handed to a printer or workshop (`houseId`): Dr 5110 / Cr 1330 that day (D-73) |
+| Waste (`kind 'waste'`), count shortage (`kind 'count'` move) | Dr 5400 / Cr its kind's stock account |
+| Count surplus (a `count` lot) | Dr its kind's stock account / Cr 5400 |
 
 ### Cash places, expenses
 | Event | Entry |
@@ -239,7 +246,8 @@ The inventory of today's money records found gaps that would make the books wron
    without a place.
 4. **Capital and drawings name the partner:** `partnerId` (`ezzat` | `sherif`, from `src/owners.js`), required
    for those two reasons.
-5. **Bill lines without a material may name an account** (`account`, default 5100).
+5. **Bill lines without a material may name an account** (`account`) or a kind (`kind`, D-73); with neither, 5110
+   flagged «من غير نوع» (it was 5100 before D-73).
 6. **A cancelled order's printer / workshop charges stay owed** (the house did the work) but are flagged in the
    ledger «طلب ملغي». Nothing else changes there.
 7. **The refund limit checks money received** (`cashPaid`), not the order total (`refundCheck` app.js:6818).

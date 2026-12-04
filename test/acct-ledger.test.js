@@ -127,17 +127,19 @@ test('§4 shipped with money missing: the rest is owed to us (1350, named with t
 // ---------- Suppliers, printers & workshops, stock (§4 table 2) ----------
 const SUP = { id: 's1', kind: 'supplier', name: 'مصنع الأمل' };
 const HOUSE = { id: 'h1', name: 'مطبعة النور' };
-const mats = [{ id: 'm1', name: 'Mug 11oz', unit: 'piece', suppliers: [{ partyId: 's1', price: 20 }] }];
+// (D-73: every stock item has its kind; the mug is a blank, so its stock is 1310 and its use 5100.)
+const mats = [{ id: 'm1', name: 'Mug 11oz', unit: 'piece', kind: 'blank', suppliers: [{ partyId: 's1', price: 20 }] }];
 
-test('§4 a purchase bill: Dr 1300 for the material lines, the line\'s account (default 5100) for the others / Cr the party (2100 supplier, 2150 house)', () => {
+test('§4 a purchase bill: Dr the stock item\'s kind\'s account (1310 a blank) for the material lines, the line\'s account for the others, none named: 5110 flagged «من غير نوع» (D-73) / Cr the party (2100 supplier, 2150 house)', () => {
   const db = shop({ parties: [SUP], printHouses: [HOUSE], materials: mats, bills: [
     { id: 'b1', partyId: 's1', no: 'F-12', date: '2026-12-02', createdAt: at('2026-12-02'), total: 1950, lines: [{ materialId: 'm1', text: 'Mugs', qty: 100, price: 18, total: 1800 }, { text: 'Delivery', qty: 1, price: 50, total: 50 }, { text: 'Repair', qty: 1, price: 100, total: 100, account: '6500' }] },
     { id: 'b2', partyId: 'h-h1', date: '2026-12-02', createdAt: at('2026-12-02'), total: 300, lines: [{ text: 'Banners', qty: 1, price: 300, total: 300 }] },
     { id: 'b3', partyId: 's1', date: '2026-12-02', createdAt: at('2026-12-02'), total: 999, lines: [{ text: 'x', qty: 1, price: 999, total: 999 }], void: { at: at('2026-12-03') } },
   ] });
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'bill-b1'), ['1300:1800/0', '5100:50/0', '6500:100/0', '2100:0/1950#s1']);
-  assert.deepStrictEqual(linesOf(b, 'bill-b2'), ['5100:300/0', '2150:0/300#h-h1']);
+  assert.deepStrictEqual(linesOf(b, 'bill-b1'), ['1310:1800/0', '5110:50/0', '6500:100/0', '2100:0/1950#s1']);
+  assert.deepStrictEqual(b.entries.find((e) => e.id === 'bill-b1').lines.map((l) => l.flag || ''), ['', 'noKind', '', ''], 'no stock item, no kind: said so, never "blanks" by default');
+  assert.deepStrictEqual(linesOf(b, 'bill-b2'), ['5110:300/0', '2150:0/300#h-h1']);
   assert.ok(!b.entries.some((e) => e.id === 'bill-b3'), 'a voided bill makes nothing');
 });
 
@@ -148,34 +150,60 @@ test('§4 a payment to a party: Dr the party / Cr the place; a voided one makes 
   assert.ok(!b.entries.some((e) => e.id === 'sp-p2'));
 });
 
-test('§4 a return with goods: Dr the party / Cr 1300 at what they cost, the difference to 5100; a discount: Dr the party / Cr 5100', () => {
+test('§4 a return with goods: Dr the party / Cr their stock account (1310 a blank) at what they cost, the difference to their cost account (5100); a discount with no goods: Dr the party / Cr 5110 flagged (D-73)', () => {
   const db = shop({ parties: [SUP], materials: mats });
   stock.addLot(db, { materialId: 'm1', qty: 10, unitCost: 18, date: '2026-12-02', source: 'bill', billId: 'bx', at: at('2026-12-02'), id: 'lot1' });
   const mv = stock.consume(db, { materialId: 'm1', qty: 2, kind: 'return', date: '2026-12-03', at: at('2026-12-03'), id: 'mv1' });
   db.supReturns = [{ id: 'r1', partyId: 's1', amount: 40, date: '2026-12-03', moveId: mv.id, materialId: 'm1', qty: 2 }, { id: 'r2', partyId: 's1', amount: 15, date: '2026-12-03', text: 'discount' }];
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'sr-r1'), ['2100:40/0#s1', '1300:0/36', '5100:0/4']);
-  assert.deepStrictEqual(linesOf(b, 'sr-r2'), ['2100:15/0#s1', '5100:0/15']);
+  assert.deepStrictEqual(linesOf(b, 'sr-r1'), ['2100:40/0#s1', '1310:0/36', '5100:0/4']);
+  assert.deepStrictEqual(linesOf(b, 'sr-r2'), ['2100:15/0#s1', '5110:0/15']);
+  assert.strictEqual(b.entries.find((e) => e.id === 'sr-r2').lines[1].flag, 'noKind');
   assert.ok(!b.entries.some((e) => e.id === 'sm-mv1'), 'the return\'s stock move is posted with the return');
 });
 
-test('§4 a job charge: Dr 5200 (5500 for a gift copy) / Cr 2150 the house; a cancelled order\'s charge stays owed, flagged (§5.6)', () => {
-  const o = order({ items: [{ id: 'i1', price: 300 }, { id: 'i2', price: 0, gift: true }] });
+test('§4 + #184 a job charge waits in 1320 until its order ships, then Dr 5200 (5500 a gift copy) on the shipping day; a cancelled order\'s on the cancel day, flagged (§5.6)', () => {
+  // Shipped on the 6th: the charge sent on the 3rd waits in «شغل تحت التنفيذ» until then (Management, #184).
+  const o = order({ items: [{ id: 'i1', price: 300 }, { id: 'i2', price: 0, gift: true }], shipment: { shippedAt: at('2026-12-06') } });
   const c = order({ id: 'o2', number: 'POD-1002', cancelled: { at: at('2026-12-05'), reason: 'x' }, items: [{ id: 'i3', price: 100 }], payment: { method: 'wallet', status: 'awaiting', amount: 100, received: [] } });
-  const db = shop({ orders: [o, c], printHouses: [HOUSE], jobCharges: [
+  // Not shipped yet: stays in 1320.
+  const w = order({ id: 'o3', number: 'POD-1003', items: [{ id: 'i5', price: 200 }] });
+  const db = shop({ orders: [o, c, w], printHouses: [HOUSE], jobCharges: [
     { id: 'j1', partyId: 'h-h1', itemId: 'i1', amount: 80, priced: true, date: '2026-12-03' },
     { id: 'j2', partyId: 'h-h1', itemId: 'i2', amount: 60, priced: true, date: '2026-12-03' },
     { id: 'j3', partyId: 'h-h1', itemId: 'i3', amount: 30, priced: true, date: '2026-12-04' },
     { id: 'j4', partyId: 'h-h1', itemId: 'i1', amount: 0, priced: false, date: '2026-12-04' },
+    // Typed after the order shipped: a cost that day, straight away.
+    { id: 'j5', partyId: 'h-h1', itemId: 'i1', amount: 10, priced: true, date: '2026-12-08' },
+    { id: 'j6', partyId: 'h-h1', itemId: 'i5', amount: 50, priced: true, date: '2026-12-04' },
   ] });
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'job-j1'), ['5200:80/0', '2150:0/80#h-h1']);
-  assert.deepStrictEqual(linesOf(b, 'job-j2'), ['5500:60/0', '2150:0/60#h-h1']);
-  assert.strictEqual(b.entries.find((e) => e.id === 'job-j3').flag, 'cancelledOrder');
+  assert.deepStrictEqual(linesOf(b, 'job-j1'), ['1320:80/0', '2150:0/80#h-h1']);
+  assert.deepStrictEqual(linesOf(b, 'job-j1-done'), ['5200:80/0', '1320:0/80']);
+  assert.strictEqual(b.entries.find((e) => e.id === 'job-j1-done').date, '2026-12-06');
+  assert.deepStrictEqual(linesOf(b, 'job-j2-done'), ['5500:60/0', '1320:0/60']);
+  assert.strictEqual(b.entries.find((e) => e.id === 'job-j3-done').date, '2026-12-05');
+  assert.strictEqual(b.entries.find((e) => e.id === 'job-j3-done').flag, 'cancelledOrder');
   assert.ok(!b.entries.some((e) => e.id === 'job-j4'), 'no price yet: nothing until priced');
+  assert.deepStrictEqual(linesOf(b, 'job-j5'), ['5200:10/0', '2150:0/10#h-h1']);
+  assert.ok(!b.entries.some((e) => e.id === 'job-j5-done'));
+  assert.deepStrictEqual(linesOf(b, 'job-j6'), ['1320:50/0', '2150:0/50#h-h1']);
+  assert.ok(!b.entries.some((e) => e.id === 'job-j6-done'), 'not shipped: still in progress');
+  // #184's example: on the 4th (sent, nothing shipped) the month shows no cost of these jobs, only work in progress.
+  const mid = ledger.incomeStatement(b, { from: '2026-12-01', to: '2026-12-04' });
+  assert.strictEqual(mid.costTotal || 0, 0, JSON.stringify(mid));
+  const bs = ledger.balanceSheet(b, { to: '2026-12-04' });
+  assert.match(JSON.stringify(bs), /"1320"/);
+  // A month boundary: sent on 30 Dec, shipped on 2 Jan: the cost is January's, with its sale.
+  const nyo = order({ id: 'o4', number: 'POD-1004', createdAt: at('2026-12-29'), items: [{ id: 'i6', price: 400 }], shipment: { shippedAt: at('2027-01-02') } });
+  const b2 = ledger.build(shop({ orders: [nyo], printHouses: [HOUSE], jobCharges: [{ id: 'j7', partyId: 'h-h1', itemId: 'i6', amount: 120, priced: true, date: '2026-12-30' }] }));
+  const printing = (from, to) => { const x = ledger.accountLedger(b2, '5200', { from, to }); return Math.round((x.closing - x.opening) * 100) / 100; };
+  assert.strictEqual(printing('2026-12-01', '2026-12-31'), 0, 'nothing in December');
+  assert.strictEqual(printing('2027-01-01', '2027-01-31'), 120, 'January, with its sale');
+  assert.ok(ledger.trialBalance(b2, {}).balanced !== false);
 });
 
-test('§4 stock: use Dr 5100 (a gift extra 5500), waste and a count shortage Dr 5400 / Cr 1300 at FIFO cost; a count surplus Dr 1300 / Cr 5400', () => {
+test('§4 stock: a blank\'s use Dr 5100 (a gift extra 5500), waste and a count shortage Dr 5400 / Cr 1310 at FIFO cost; a count surplus Dr 1310 / Cr 5400 (D-73)', () => {
   const db = shop({ materials: mats });
   stock.addLot(db, { materialId: 'm1', qty: 10, unitCost: 18, date: '2026-12-02', source: 'bill', billId: 'bx', at: at('2026-12-02'), id: 'lot1' });
   stock.consume(db, { materialId: 'm1', qty: 2, kind: 'use', date: '2026-12-03', at: at('2026-12-03'), id: 'u1', itemId: 'i1', orderNo: 'POD-1001' });
@@ -184,11 +212,11 @@ test('§4 stock: use Dr 5100 (a gift extra 5500), waste and a count shortage Dr 
   stock.countStock(db, { materialId: 'm1', counted: 5, date: '2026-12-04', at: at('2026-12-04'), id: 'c1' });
   stock.countStock(db, { materialId: 'm1', counted: 7, date: '2026-12-05', at: at('2026-12-05'), id: 'c2' });
   const b = ledger.build(db);
-  assert.deepStrictEqual(linesOf(b, 'sm-u1'), ['5100:36/0', '1300:0/36']);
-  assert.deepStrictEqual(linesOf(b, 'sm-u2'), ['5500:18/0', '1300:0/18']);
-  assert.deepStrictEqual(linesOf(b, 'sm-w1'), ['5400:18/0', '1300:0/18']);
-  assert.deepStrictEqual(linesOf(b, 'sm-c1-out'), ['5400:18/0', '1300:0/18']);
-  assert.deepStrictEqual(linesOf(b, 'sl-c2-in'), ['1300:40/0', '5400:0/40'], 'two found, at the listed price 20');
+  assert.deepStrictEqual(linesOf(b, 'sm-u1'), ['5100:36/0', '1310:0/36']);
+  assert.deepStrictEqual(linesOf(b, 'sm-u2'), ['5500:18/0', '1310:0/18']);
+  assert.deepStrictEqual(linesOf(b, 'sm-w1'), ['5400:18/0', '1310:0/18']);
+  assert.deepStrictEqual(linesOf(b, 'sm-c1-out'), ['5400:18/0', '1310:0/18']);
+  assert.deepStrictEqual(linesOf(b, 'sl-c2-in'), ['1310:40/0', '5400:0/40'], 'two found, at the listed price 20');
 });
 
 // ---------- The cash book and expenses (§4 table 3) ----------
@@ -267,10 +295,10 @@ test('D-8: records before the start date make no entries; the stock, customers\'
   db.expenses = [{ id: 'e0', date: '2026-12-03', amount: 100, category: 'rent', placeId: 'cash' }];
   const b = ledger.build(db);
   assert.ok(!b.entries.some((e) => ['bill-b1', 'pay-o1-r1', 'exp-e0'].includes(e.id)), 'nothing dated before the start');
-  assert.deepStrictEqual(b.auto, { 1300: 180, 2300: -350 }, 'stock held and the order\'s money held, worked out');
+  assert.deepStrictEqual(b.auto, { 1310: 180, 2300: -350 }, 'stock held (the blanks\' account, D-73) and the order\'s money held, worked out');
   assert.ok(b.entries.some((e) => e.id === 'ship-o1'), 'shipped after the start: a sale of the period');
   assert.strictEqual(b.opening.date, '2026-12-10');
-  assert.deepStrictEqual(b.opening.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`), ['1300:180/0', '2300:0/350']);
+  assert.deepStrictEqual(b.opening.lines.map((l) => `${l.account}:${l.debit}/${l.credit}`), ['1310:180/0', '2300:0/350']);
   assert.ok(b.opening.lines.every((l) => l.auto));
   assert.strictEqual(ledger.totals(b).get('2300').after, 0, 'the shipment takes the money the order held before the start');
 });
@@ -373,6 +401,25 @@ test('D-4: the two profit views differ only by timing, and by how much (a fixed 
   assert.strictEqual(quick.grossProfit, janBooks.gross, 'the same profit, a month apart');
 });
 
+test('the quick view\'s cost of an order = the books\' cost (5100 + 5200), for a T-shirt printed at a DTF printer and embroidered at a workshop (owner, 3 Dec: the embroidery was counted twice)', () => {
+  // Typed costs: print 40, embroidery 60. The two jobs' real charges: 35 at the DTF printer, 70 at the workshop.
+  const o = order({ createdAt: at('2026-12-03'), shipment: { shippedAt: at('2026-12-06') },
+    items: [{ id: 'i1', productId: 'tshirt', price: 300, status: 'shipped', sides: [{ id: 'front', process: 'embroidery' }, { id: 'back', process: 'dtf' }] }] });
+  const jobCharges = [
+    { id: 'j1', partyId: 'h-h1', itemId: 'i1', jobId: 'A1', process: 'dtf', amount: 35, priced: true, date: '2026-12-03' },
+    { id: 'j2', partyId: 'h-h1', itemId: 'i1', jobId: 'B1', process: 'embroidery', amount: 70, priced: true, date: '2026-12-04' },
+  ];
+  const costs = { tshirt: { printFirst: 40, printExtra: 20, embroidery: 60 } };
+  const b = ledger.build(shop({ orders: [o], printHouses: [HOUSE], jobCharges, costs }));
+  const range = { from: '2026-12-01', to: '2026-12-31' };
+  const quick = accounting.report({ orders: [o], costs, expenses: [], settings: { shippingCost: 40 }, jobCharges, ...range });
+  const t = ledger.totals(b, range);
+  const books = ['5100', '5200'].reduce((n, c) => n + (((t.get(c) || {}).debit || 0) - ((t.get(c) || {}).credit || 0)), 0);
+  assert.strictEqual(books, 105, 'the books: the two charges once each');
+  assert.strictEqual(quick.orders[0].itemCost, books, '«الأرباح والطلبات»: the same cost');
+  assert.strictEqual(quick.totals.grossProfit, ledger.incomeStatement(b, range).gross, 'and the same profit');
+});
+
 // ---------- Always balanced: a generated shop, cross-checked with the screens ----------
 const { generated } = require('./acct-fixture');
 
@@ -466,4 +513,15 @@ test('the Excel opens: a real .xlsx whose sheets read back, totals equal to the 
   const enFiles = new Map([...readZip(en)].map(([n, d]) => [n, d.toString('utf8')]));
   assert.ok(enFiles.get('xl/workbook.xml').includes('name="Trial balance"'));
   assert.ok(!/rightToLeft/.test(enFiles.get('xl/worksheets/sheet1.xml')));
+});
+
+test('#184 materials used for an order\'s item follow its sale too: through 1320 until the order ships', () => {
+  const o = order({ items: [{ id: 'i1', price: 300 }], shipment: { shippedAt: at('2026-12-07') } });
+  const db = shop({ orders: [o], materials: mats });
+  stock.addLot(db, { materialId: 'm1', qty: 10, unitCost: 18, date: '2026-12-02', source: 'bill', billId: 'bx', at: at('2026-12-02'), id: 'lot1' });
+  stock.consume(db, { materialId: 'm1', qty: 2, kind: 'use', date: '2026-12-03', at: at('2026-12-03'), id: 'u1', itemId: 'i1', orderNo: 'POD-1001' });
+  const b = ledger.build(db);
+  assert.deepStrictEqual(linesOf(b, 'sm-u1'), ['1320:36/0', '1310:0/36']);
+  assert.deepStrictEqual(linesOf(b, 'sm-u1-done'), ['5100:36/0', '1320:0/36']);
+  assert.strictEqual(b.entries.find((e) => e.id === 'sm-u1-done').date, '2026-12-07');
 });

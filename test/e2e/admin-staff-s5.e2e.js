@@ -135,7 +135,7 @@ async function checkCards(page, lang) {
     heads: [...c.querySelectorAll('dt')].map((d) => d.textContent),
     parts: Object.fromEntries([...c.querySelectorAll('dd')].map((d) => [d.dataset.stPart, d.textContent])),
   })));
-  assert.deepStrictEqual(got.map((c) => c.role), ['owner', 'operations', 'finance', 'catalogue', 'marketing']);
+  assert.deepStrictEqual(got.map((c) => c.role), ['owner', 'operations', 'finance', 'catalogue', 'marketing', 'warehouse']);
   assert.deepStrictEqual(got.map((c) => c.role).sort(), [...ROLES.ROLES].sort(), 'a card per role the server has');
   const facts = await page.evaluate(() => ({
     tabPerm: AdminRoles.TAB_PERM,
@@ -224,7 +224,7 @@ test('Team and roles, Management on a computer: the list first, add with the set
     assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'st-name');
     // The same short line under each tick box as the page's role words.
     const shorts = await page.$$eval('#st-add .st-check', (els) => els.map((l) => [l.querySelector('input').value, l.querySelector('b').textContent, l.querySelector('small').textContent]));
-    assert.deepStrictEqual(shorts.map((s) => s[0]), ['owner', 'operations', 'finance', 'catalogue', 'marketing']);
+    assert.deepStrictEqual(shorts.map((s) => s[0]), ['owner', 'operations', 'finance', 'catalogue', 'marketing', 'warehouse']);
     for (const [r, name, line] of shorts) {
       assert.strictEqual(name, ROLES.ROLE_NAMES[r].ar);
       assert.strictEqual(line, await page.evaluate((k) => POD.t(k), `role.${r}.help`));

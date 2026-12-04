@@ -356,3 +356,29 @@ test('"Late" goes by the expected day the shop set, as the customer sees it', ()
   const late = ids(run([moved, due], { chip: 'late' }).list);
   assert.deepStrictEqual(late, [due.number]);
 });
+
+// #150 (UI/UX review, approved by the owner): «شوف كل الطلبات» for a product code opened an empty list: the orders list's
+// own search now finds an order by any of its items' codes, the whole code or its start; and says which matched.
+test('#150: a product code («1001-02-02» or «1001-02») finds its orders; a bare «1001» is still a number; what matched', () => {
+  const black = { id: 'black', name: { en: 'Black', ar: 'أسود' } };
+  const white = { id: 'white', name: { en: 'White', ar: 'أبيض' } };
+  const size = (s) => ({ id: s, label: s });
+  const tee = order({ items: [{ ...TEE, sku: '1001-02-02', quantities: [{ color: black, size: size('M'), qty: 2 }, { color: black, size: size('L'), qty: 1 }], skuLines: [{ sku: '1001-02-02', qty: 2 }, { sku: '1001-02-03', qty: 1 }] }] });
+  const white1 = order({ items: [{ ...TEE, sku: '1001-01-02', color: white, size: size('M'), quantities: [{ color: white, size: size('M'), qty: 4 }] }] });
+  const mug = order({ items: [{ ...MUG, sku: '1006-01-01' }] });
+  assert.strictEqual(F.parseQuery('1001-02-03').code, '1001-02-03');
+  assert.strictEqual(F.parseQuery('١٠٠١-٠٢').code, '1001-02', 'Arabic digits as typed');
+  assert.strictEqual(F.parseQuery('1001').code, undefined, 'a bare number is an order number');
+  const hits = (q) => [tee, white1, mug].filter((o) => F.matches(o, q)).map((o) => o.number);
+  assert.deepStrictEqual(hits('1001-02-03'), [tee.number], 'a line\'s own code');
+  assert.deepStrictEqual(hits('1001-02'), [tee.number], 'every size of the black T-shirt');
+  assert.deepStrictEqual(hits('1001-01-02'), [white1.number], 'an item with one code');
+  assert.deepStrictEqual(hits('1006-01-01'), [mug.number]);
+  assert.deepStrictEqual(hits('1001-03'), [], 'no such colour: nothing');
+  // What matched: the first matching size, its colour, count and code; how many more.
+  const m = F.codeMatch(tee, '1001-02');
+  assert.deepStrictEqual(plain({ sku: m.sku, qty: m.line.qty, size: m.line.size.label, color: m.line.color.id, more: m.more }), { sku: '1001-02-02', qty: 2, size: 'M', color: 'black', more: 1 });
+  const one = F.codeMatch(white1, '1001-01-02');
+  assert.deepStrictEqual(plain({ sku: one.sku, qty: one.line.qty, size: one.line.size.label, more: one.more }), { sku: '1001-01-02', qty: 4, size: 'M', more: 0 });
+  assert.strictEqual(F.codeMatch(mug, '1001-02'), null);
+});

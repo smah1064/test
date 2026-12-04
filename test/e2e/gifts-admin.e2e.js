@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.GFT_SHOTS || '';
 let srv;
@@ -98,7 +99,7 @@ test.before(async () => {
   ownerToken = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   for (const role of Object.keys(PEOPLE)) await addMember(role);
   S.order = await paidMug();
-  S.key = (await asOwner('/api/admin/materials', 'POST', { name: 'Keychain ميدالية', unit: 'piece', suppliers: [], gift: true }));
+  S.key = (await asOwner('/api/admin/materials', 'POST', { name: 'Keychain ميدالية', unit: 'piece', kind: 'blank', suppliers: [], gift: true }));
   S.copy = (await asOwner(`/api/admin/orders/${S.order.id}/gifts`, 'POST', { kind: 'copy', itemId: S.order.items[0].id, qty: 1, message: 'Thank you for your 5th order! شكرًا' })).gift;
   S.extra = await addExtra();
   browser = await loadPlaywright().chromium.launch();
@@ -138,7 +139,7 @@ test('Management (Arabic, computer): the gifts in the order panel; a gift taken 
   await job.waitFor();
   assert.strictEqual((await job.textContent()).trim(), 'هدية');
   // Both made: gather lists the order with the gift and the extra; the packing list has the message and the card.
-  for (const id of [S.order.items[0].id, S.copy.id]) await asOwner(`/api/admin/items/${id}`, 'PATCH', { status: 'printed' });
+  for (const id of [S.order.items[0].id, S.copy.id]) await madeOutside(asOwner, id);
   await page.reload(); // (the dashboard opens where it was: Production, read again)
   await goTab(page, 'queue');
   const card = page.locator(`#to-ship [data-gather="${S.order.id}"]`);

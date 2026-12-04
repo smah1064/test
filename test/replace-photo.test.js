@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { sendOut } = require('./made-outside');
 const { PRODUCTS } = require('../src/products');
 
 const OPEN = { max: 1e6, ms: 1000 };
@@ -83,8 +84,8 @@ test('photo prints: one photo replaced (cut to its print size), the customer app
   assert.match(view.note, /Sharper photo/);
   const yes = await post(`/api/proofs/${t}`, { decision: 'approve', proofHash: view.proof.proofHash });
   assert.strictEqual(yes.status, 200, await yes.clone().text());
-  // On the press: no more replacing.
-  assert.strictEqual((await admin(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printing' })).status, 200);
+  // Sent to a printer (being made, no printing in house #240): no more replacing.
+  assert.strictEqual((await sendOut((url, method, body) => admin(url, method, body), it.id, { formats: ['photos-zip'] })).item.status, 'printing');
   assert.strictEqual((await replace(it, 2, await jpeg(1000, 1500))).status, 409);
 });
 

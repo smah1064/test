@@ -155,7 +155,8 @@ test('split the quantity, add a step, send a box, check it, the next step opens,
     await page.waitForSelector('#na-panel .plan-alldone');
     await shot('plan-done');
     await page.click('#na-panel .na-actions [data-status="printed"]');
-    await page.waitForFunction((id) => !document.querySelector(`#up-next [data-job-row="${id}"]`), item);
+    // (Sent = being made, #240: it was under «عند المطابع والورش» or «رجعت ومستنية الفحص»; done, it leaves them all.)
+    await page.waitForFunction((id) => !document.querySelector(`#up-next [data-job-row="${id}"], #current [data-job-row="${id}"], #back-list [data-job-row="${id}"]`), item);
     assert.deepStrictEqual(errors, []);
   } finally {
     await ctx.close();

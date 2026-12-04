@@ -65,6 +65,9 @@ const jpeg = (buf, max = 1024) => sharp(buf).resize(max, max, { fit: 'inside', w
  * answer, or its error as thrown. Also used by src/words.js, so both share the key and what was learnt about it.
  */
 async function callGemini(request) {
+  // One call is one paid request with one time limit: the SDK's automatic continuation (on by default) sends the
+  // request again for as long as the model answers CONTINUATION, each one billed and timed on its own (Code check #210).
+  request = { ...request, config: { ...(request.config || {}), automaticContinuation: false } };
   try {
     const res = await ai().models.generateContent(request);
     if (useVertex === null) useVertex = vertexWanted();

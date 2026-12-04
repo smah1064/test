@@ -115,7 +115,8 @@ function workbook(books, { lang = 'ar', from = null, to = null, receipts = null 
 
   const bs = ledger.balanceSheet(books, { to });
   const balance = [[w.on, to || ''], [], { bold: true, cells: [w.assets] }];
-  for (const r of bs.assets) balance.push([r.code, nm(r.name), r.amount]);
+  // (D-73: the stock group 1300 once, bold, its kinds' accounts under it, a step in; the total counts the group.)
+  for (const r of bs.assets) balance.push(r.group ? { bold: true, cells: [r.code, nm(r.name), r.amount] } : [r.code, `${r.parent ? '   ' : ''}${nm(r.name)}`, r.amount]);
   balance.push({ bold: true, cells: ['', w.total, bs.totalAssets] }, [], { bold: true, cells: [w.liabilities] });
   for (const r of bs.liabilities) balance.push([r.code, nm(r.name), r.amount]);
   balance.push({ bold: true, cells: ['', w.total, bs.totalLiabilities] }, [], { bold: true, cells: [w.equity] });
@@ -125,7 +126,7 @@ function workbook(books, { lang = 'ar', from = null, to = null, receipts = null 
   // دفتر الأستاذ: account by account, the opening, each line with its running balance, the closing.
   const gl = [periodRow, []];
   for (const r of tb.rows) {
-    const a = ledger.accountLedger(books, r.code, { ...range, redact: false });
+    const a = ledger.accountLedger(books, r.code, { ...range, redact: false, own: true }); // (D-73: a group's own lines only here)
     gl.push({ bold: true, cells: [r.code, nm(r.name)] });
     gl.push({ bold: true, cells: [w.date, w.memo, w.party, w.debit, w.credit, w.balanceCol] });
     gl.push(['', w.opening, '', '', '', a.opening]);
@@ -137,7 +138,7 @@ function workbook(books, { lang = 'ar', from = null, to = null, receipts = null 
   const extra = [];
   if (receipts) {
     const rr = [periodRow, [], { bold: true, cells: [w.no, w.date, w.kind, w.who, w.memo, w.place, w.amount, w.how, w.state] }];
-    for (const r of receipts) rr.push([r.no, r.date, r.dir === 'in' ? w.in : w.out, r.who || '', nm(r.what), r.placeName ? nm(r.placeName) : '', r.dir === 'in' ? r.amount : -r.amount, r.manual ? w.manual : w.auto, r.void ? w.void : r.waiting ? w.waiting : '']);
+    for (const r of receipts) rr.push([r.no, r.date, r.dir === 'in' ? w.in : w.out, nm(r.who), /* (#185: a partner's name is { en, ar }) */ nm(r.what), r.placeName ? nm(r.placeName) : '', r.dir === 'in' ? r.amount : -r.amount, r.manual ? w.manual : w.auto, r.void ? w.void : r.waiting ? w.waiting : '']);
     extra.push({ name: w.receipts, rows: rr, widths: [12, 12, 10, 26, 40, 22, 14, 10, 14] });
   }
   return xlsx([

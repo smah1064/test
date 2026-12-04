@@ -141,6 +141,8 @@ window.AdminAccounts = (() => {
    * acct: an expense category's name: from the categories' data (Management adds and renames them, #142 §3), else this
    * page's own words for today's ids.
    */
+  /** ni: the expense types closed for new expenses («طباعة», D-72): from the server's list, else the one known. */
+  const closedCats = () => new Set(((acc.report && acc.report.categoryList) || []).filter((c) => c.closed).map((c) => c.id).concat(acc.report && acc.report.categoryList ? [] : ['printing']));
   const catName = (id) => {
     const c = ((acc.report && acc.report.categoryList) || []).find((x) => x.id === id);
     return c && c.name ? tr(c.name) : t('acc.cat.' + id);
@@ -271,6 +273,8 @@ window.AdminAccounts = (() => {
         ${stLine(esc(t('acc.making')), [esc(t('acc.makingSub')), giftSub], money(tt.itemCost))}
         ${stLine(esc(t('acc.shippingCost')), esc(t('acc.shipCharged', { v: money(tt.shippingCharged) })), money(tt.shippingCost))}
         ${stLine(esc(t('acc.grossProfit')) + approx, tt.revenue ? esc(t('acc.marginLine', { v: num(tt.margin) })) : '', money(tt.grossProfit), `t${rough ? ' rough' : ` ${cls(tt.grossProfit)}`}`)}
+        ${tt.suppliesUsed ? stLine(esc(t('acc.suppliesUsed')), esc(t('acc.suppliesUsedSub')), money(tt.suppliesUsed), 'acc-supplies') : ''}
+        ${tt.readyBack ? stLine(esc(t('acc.readyBack')), esc(t('acc.readyBackSub')), money(tt.readyBack), 'acc-ready-back') : ''}
         ${stLine(esc(t('acc.expensesTotal')), tt.expensesInOrders > 0 ? esc(t('acc.expInOrders', { v: money(tt.expensesInOrders) })) : '', money(tt.expenses))}
         ${losses}
         ${stLine(esc(t('acc.netProfit')) + approx, tt.otherIncome ? esc(t('acc.oc.income', { v: money(tt.otherIncome) })) : '', money(tt.netProfit), `t net${rough ? ' rough' : ` ${cls(tt.netProfit)}`}`)}
@@ -287,10 +291,14 @@ window.AdminAccounts = (() => {
     const giftsBox = !gifts.length ? '' : `<div class="na-card acc-gifts" id="acc-gifts-box"><h2 class="na-h2">${esc(t('acc.giftsTitle'))}</h2>${phone()
       ? `<div class="acc-prows" id="acc-gifts">${gifts.map((g) => `<div class="acc-prow"><b><bdi dir="ltr">${esc(g.number)}</bdi> ${line(g.customer)}</b>${giftCost(g, 'b')}<span>${line(tr(g.what))}${giftQty(g)}</span><span>${esc(shortDay(g.createdAt))}</span></div>`).join('')}</div>`
       : `<table class="acc-tbl" id="acc-gifts"><thead><tr>${G4.map((h) => `<th>${h}</th>`).join('')}</tr></thead><tbody>${gifts.map((g) => `<tr><td><b><bdi dir="ltr">${esc(g.number)}</bdi></b><small>${esc(shortDay(g.createdAt))}</small></td><td>${line(g.customer)}</td><td>${line(tr(g.what))}${giftQty(g)}</td><td>${giftCost(g)}</td></tr>`).join('')}</tbody></table>`}</div>`;
-    return `<div class="acc-kwrap">${kpis}${toRefund}</div>${statement}${byProduct}${giftsBox}`;
+    // ni: pieces made with no charge from a printer or workshop (§3.3 point 3): their making is missing from the costs.
+    const noHouse = tt.noHouseCharge > 0 ? `<p class="na-note warn acc-nohouse" id="acc-nohouse">${tag('amber', 'acc.noHouse.tag')} <span>${esc(t('acc.noHouse.note', { n: num(tt.noHouseCharge) }))}</span></p>` : '';
+    return `<div class="acc-kwrap">${kpis}${toRefund}</div>${noHouse}${statement}${byProduct}${giftsBox}`;
   }
   // (Costed from the finance panel too: materials taken from stock, a printing house's charge, or both. QA, 29 Nov.)
   const SRC = { actual: 'acc.src.actual', order: 'acc.src.order', current: 'acc.src.current', stock: 'acc.src.stock', house: 'acc.src.house', real: 'acc.src.real' };
+  /** ni: «اتعمل ومفيش حساب للمطبعة/الورشة» on an order and its item (§3.3 point 3). */
+  const noHouseTag = () => `<span class="na-tag amber acc-nohouse-tag" data-acc-nohouse>${esc(t('acc.noHouse.tag'))}</span>`;
   /** A real cost as typed and sent for an owner's approval (kept in its box until decided), else the saved one. */
   const typedCost = (key, saved) => (key in acc.typed ? acc.typed[key] : saved);
   /** The same product twice in an order reads «مج سيراميك × ٢». */
@@ -306,7 +314,7 @@ window.AdminAccounts = (() => {
     const costsRo = can('costs.edit') ? '' : ' disabled';
     const items = o.items.map((i) => `
       <div class="acc-cost-line" data-line="item:${esc(i.id)}">
-        <span class="acc-cost-what">${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : ''))}` : ''} (${esc(t(SRC[i.costSource] || 'acc.src.current'))})</small></span>
+        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(SRC[i.costSource] || 'acc.src.current'))})</small></span>
         <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(boxNum(typedCost('item:' + i.id, i.costSource === 'actual' ? i.cost : '')))}" placeholder="${esc(boxNum(i.cost))}" data-acc-item-cost="${esc(i.id)}" aria-label="${esc(t('acc.realCost'))}: ${esc(tr(i.productName))}"${costsRo}>
       </div>`).join('');
     return `<div class="acc-costs">${items}
@@ -323,13 +331,13 @@ window.AdminAccounts = (() => {
       // A phone: each order a row that opens to its cost boxes (the table scrolled sideways inside its card: A15).
       return `<div class="na-list acc-olist">${r.orders.map((o) => {
         const open = acc.openOrders.has(o.id);
-        return `<div class="acc-oitem${open ? ' open' : ''}"><button type="button" class="acc-ohead" data-acc-order="${esc(o.id)}" aria-expanded="${open}"><span class="acc-osum" data-acc-sum="${esc(o.id)}"><b><bdi dir="ltr">${esc(o.number)}</bdi> <i>${esc(shortDay(o.createdAt))}${SEP()}${stateOf(o)}</i></b><small>${itemNames(o).join(SEP())}</small><small>${esc(t('acc.valueLine', { v: money(o.total) }))}${SEP()}<b class="${rough ? 'rough' : cls(o.profit)}">${esc(t('acc.profitLine', { v: money(o.profit) }))}</b></small>${refundedOf(o)}</span>${ICON.chev}</button>${open ? `<div class="acc-oform">${costBox(o)}</div>` : ''}</div>`;
+        return `<div class="acc-oitem${open ? ' open' : ''}"><button type="button" class="acc-ohead" data-acc-order="${esc(o.id)}" aria-expanded="${open}"><span class="acc-osum" data-acc-sum="${esc(o.id)}"><b><bdi dir="ltr">${esc(o.number)}</bdi> <i>${esc(shortDay(o.createdAt))}${SEP()}${stateOf(o)}</i></b>${o.noHouseCharge ? noHouseTag() : ''}<small>${itemNames(o).join(SEP())}</small><small>${esc(t('acc.valueLine', { v: money(o.total) }))}${SEP()}<b class="${rough ? 'rough' : cls(o.profit)}">${esc(t('acc.profitLine', { v: money(o.profit) }))}</b></small>${refundedOf(o)}</span>${ICON.chev}</button>${open ? `<div class="acc-oform">${costBox(o)}</div>` : ''}</div>`;
       }).join('')}</div>`;
     }
     const OH = [t('admin.col.order'), t('acc.col.items'), t('acc.col.total'), t('acc.col.cost'), t('acc.col.ship'), t('acc.col.profit')].map(esc);
     return `<div class="na-list acc-olist"><table class="acc-tbl acc-orders-t"><thead><tr>${OH.map((h) => `<th>${h}</th>`).join('')}<th></th></tr></thead><tbody>${r.orders.map((o) => {
       const open = acc.openOrders.has(o.id);
-      return `<tr class="${open ? 'is-open' : ''}" data-acc-sum="${esc(o.id)}"><td><b><bdi dir="ltr">${esc(o.number)}</bdi></b><small>${esc(shortDay(o.createdAt))}${SEP()}${stateOf(o)}</small></td><td>${itemNames(o).join('<br>')}</td><td>${money(o.total)}<small>${esc(t('acc.inclShip', { v: money(o.shipping) }))}</small>${refundedOf(o)}</td><td>${money(o.itemCost)}</td><td>${money(o.shippingCost)}</td><td class="${rough ? 'rough' : cls(o.profit)}"><b>${money(o.profit)}</b></td><td class="end">${btn(o)}</td></tr>${open ? `<tr class="acc-detail"><td colspan="7">${costBox(o)}</td></tr>` : ''}`;
+      return `<tr class="${open ? 'is-open' : ''}" data-acc-sum="${esc(o.id)}"><td><b><bdi dir="ltr">${esc(o.number)}</bdi></b><small>${esc(shortDay(o.createdAt))}${SEP()}${stateOf(o)}</small></td><td>${itemNames(o).join('<br>')}${o.noHouseCharge ? `<br>${noHouseTag()}` : ''}</td><td>${money(o.total)}<small>${esc(t('acc.inclShip', { v: money(o.shipping) }))}</small>${refundedOf(o)}</td><td>${money(o.itemCost)}</td><td>${money(o.shippingCost)}</td><td class="${rough ? 'rough' : cls(o.profit)}"><b>${money(o.profit)}</b></td><td class="end">${btn(o)}</td></tr>${open ? `<tr class="acc-detail"><td colspan="7">${costBox(o)}</td></tr>` : ''}`;
     }).join('')}</tbody></table></div>`;
   }
   /** The period's cancelled orders: not in the figures, listed apart with what happened to their money. */
@@ -741,6 +749,14 @@ window.AdminAccounts = (() => {
       $('exp-cat').dataset.sig = catSig + P().lang;
     }
     expCatNote();
+    // ni: «طباعة» is no longer an expense type (Management, 3 Dec 2026, #240; picture ni-7b, D-72): said at the top of
+    // the form, with the way to the printers' and workshops' accounts.
+    if (!$('acc-exp-closed')) form.querySelector('.na-h2').insertAdjacentHTML('afterend', '<div class="na-note acc-exp-closed" id="acc-exp-closed"></div>');
+    const closedSig = P().lang + (can('payables') ? '1' : '0');
+    if ($('acc-exp-closed').dataset.sig !== closedSig) {
+      $('acc-exp-closed').innerHTML = `<span class="na-tag acc-new">${esc(t('acc.exp.new'))}</span> <span>${esc(t('acc.exp.printingClosed'))}</span>${can('payables') ? `<button type="button" class="btn btn-sm" data-acc-go="parties">${esc(t('acc.exp.openHouses'))}</button>` : ''}`;
+      $('acc-exp-closed').dataset.sig = closedSig;
+    }
     // Paid from (the cash book's places; optional): the choice kept through a redraw.
     if (r.places) {
       const was = $('exp-place').value;
@@ -771,7 +787,9 @@ window.AdminAccounts = (() => {
       const act = del
         ? `${tag('amber', 'acc.delWaiting')}<button class="btn btn-sm" type="button" data-acc-withdraw="${esc(del.id)}" data-what="">${esc(t('acc.wd.btn'))}</button>`
         : can('expenses.edit') ? `<button class="btn btn-sm na-danger" type="button" data-exp-del="${esc(e.id)}">${esc(t('acc.delete'))}</button>` : '';
-      return `<div class="na-row acc-exp" data-exp="${esc(e.id)}"><span class="acc-date">${esc(longDay(e.date))}</span><div><b class="acc-exp-desc">${line(e.description || catName(e.category))}</b><small>${cat(e.category)}${e.inOrders ? `${SEP()}${esc(t('acc.expInOrdersTag'))}` : ''}${place}</small></div><div class="na-acts"><b class="acc-amt">${money(e.amount)}</b>${act}</div></div>`;
+      // (ni: an expense recorded as «طباعة» before it closed keeps it, tagged so. D-72.)
+      const closed = closedCats().has(e.category) ? `<div class="acc-exp-oldtag" data-exp-closed>${tag('', 'acc.exp.closedTag')}</div>` : '';
+      return `<div class="na-row acc-exp" data-exp="${esc(e.id)}"><span class="acc-date">${esc(longDay(e.date))}</span><div><b class="acc-exp-desc">${line(e.description || catName(e.category))}</b><small>${cat(e.category)}${e.inOrders ? `${SEP()}${esc(t('acc.expInOrdersTag'))}` : ''}${place}</small>${closed}</div><div class="na-acts"><b class="acc-amt">${money(e.amount)}</b>${act}</div></div>`;
     });
     const all = waitRows.concat(rows);
     $('acc-exp-list').innerHTML = all.length ? `<div class="na-list">${all.join('')}</div>`
@@ -779,7 +797,7 @@ window.AdminAccounts = (() => {
     $('acc-exp-open').hidden = !(mayAdd && phone() && !acc.expForm);
   }
   // Materials, printing or shipping: already in each order's costs, said under the form (owner, 29 Nov).
-  function expCatNote() { $('exp-cat-note').hidden = !['materials', 'printing', 'shipping'].includes($('exp-cat').value); }
+  function expCatNote() { $('exp-cat-note').hidden = !['blanks', 'materials', 'printing', 'shipping'].includes($('exp-cat').value); }
   async function deleteExpense(id) {
     const e = acc.report.expenses.find((x) => x.id === id);
     if (!e) return;

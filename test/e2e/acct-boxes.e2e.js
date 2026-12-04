@@ -84,7 +84,7 @@ test('«صندوقي» on a phone: the card on «اليوم», an expense with a
       await page.fill('dialog.bk-mysheet [data-bk-my="amount"]', '5800');
       await page.waitForFunction(() => /توافق الأول/.test(document.querySelector('dialog.bk-mysheet [data-bk-myover]').textContent));
       await page.fill('dialog.bk-mysheet [data-bk-my="text"]', 'رول فينيل حراري');
-      await page.click('dialog.bk-mysheet [data-bk-mycat="materials"]');
+      await page.click('dialog.bk-mysheet [data-bk-mycat="supplies"]');
       await page.click('dialog.bk-mysheet .bk-myform [type=submit]');
       await page.waitForFunction(() => /مستني قبل الدفع/.test((document.querySelector('dialog.bk-mysheet .na-list') || {}).textContent || ''));
       // Two small ones to review.
@@ -179,11 +179,15 @@ test('a phone, in Arabic and English: the boxes and the receipts fit, buttons at
     const { ctx, page } = await open({ width: 360, lang });
     await goTab(page, 'accounts');
     await page.waitForSelector('#bk-parts [data-books-view]');
-    // Five tabs: four and «المزيد».
+    // (#229 point 4: three tabs, or two, and «المزيد»: a tab not shown is opened from «المزيد».)
     assert.strictEqual(await page.locator('#bk-parts [data-books-more]').count(), 1);
     for (const v of ['boxes', 'receipts']) {
-      await page.click(`#bk-parts [data-books-view="${v}"]`);
-      await page.waitForSelector('#bk-root .bk-lead');
+      if (await page.locator(`#bk-parts [data-books-view="${v}"]`).count()) await page.click(`#bk-parts [data-books-view="${v}"]`);
+      else {
+        await page.click('#bk-parts [data-books-more]');
+        await page.click(`dialog.bk-sheet[open] [data-books-view="${v}"]`);
+      }
+      await page.waitForSelector('#bk-root .bk-leadbox'); // (#186: on a phone the lead waits behind «ⓘ»)
       await page.waitForTimeout(400);
       await phoneChecks(page, '#bk-root', `${lang} ${v}`);
       await shot(page, `${v}-360-${lang}`);

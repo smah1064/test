@@ -21,6 +21,7 @@
  */
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
+const { MARK_FONT, MARK_FONT_BOLD, K100 } = require('./pdf-slug');
 
 const MM = 72 / 25.4; // points per millimetre
 const round = (v, d = 3) => Math.round(v * 10 ** d) / 10 ** d;
@@ -381,7 +382,7 @@ async function coverSpreadPdf({ front, back, spineColor, spineImage, title = '',
     const text = String(title || '').trim();
     const room = sp.w - 2 * ASSUMPTIONS.spineTextMarginMm;
     if (text && /^[\x20-\x7e -ÿ]+$/.test(text) && sp.w >= ASSUMPTIONS.minSpineForTextMm && room > 0) {
-      doc.font('Helvetica-Bold');
+      doc.font(MARK_FONT_BOLD);
       let size = Math.min(14, room * MM * 0.9);
       const maxLen = (sp.h - 20) * MM;
       doc.fontSize(size);
@@ -389,18 +390,18 @@ async function coverSpreadPdf({ front, back, spineColor, spineImage, title = '',
       const tw = doc.widthOfString(text);
       doc.save();
       doc.translate(X(sp.x + sp.w / 2), Y(sp.y + sp.h / 2)).rotate(90);
-      doc.fillColor(isDark(colour) ? '#ffffff' : '#111111').text(text, -tw / 2, -size * 0.36, { lineBreak: false });
+      doc.fillColor(isDark(colour) ? '#ffffff' : K100).text(text, -tw / 2, -size * 0.36, { lineBreak: false });
       doc.restore();
     }
 
     // Marks: solid crop marks at the flat trim's corners, dashed fold marks; all in the margin.
-    doc.lineWidth(0.25).strokeColor('#000000');
+    doc.lineWidth(0.25).strokeColor(K100);
     for (const m of coverMarks(spec)) {
       if (m.kind === 'fold') doc.dash(1.5, { space: 1 }); else doc.undash();
       doc.moveTo(m.x1, m.y1).lineTo(m.x2, m.y2).stroke();
     }
     doc.undash();
-    doc.font('Helvetica').fontSize(6).fillColor('#000000');
+    doc.font(MARK_FONT).fontSize(6).fillColor(K100);
     const folds = spec.cover === 'hard'
       ? 'Dashed marks: board edges (turn-in), hinges and spine board. Solid marks: cut.'
       : 'Dashed marks: spine folds. Solid marks: cut.';

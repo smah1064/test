@@ -265,16 +265,23 @@ async function fetchImage(url, { maxPx = 4000, thumb = 0 } = {}, get = safeGet, 
   const res = await get(url, { maxBytes: MAX_IMAGE, accept: 'image/avif,image/webp,image/png,image/jpeg,image/*;q=0.8' });
   let meta;
   try {
-    meta = await sharp(res.body, { limitInputPixels: 60e6, failOn: 'none' }).metadata();
+    meta = await sharp(res.body, { limitInputPixels: 60e6, failOn: 'truncated' }).metadata();
   } catch (e) {
     throw new ImportError('importNotImage');
   }
   if (!['jpeg', 'png', 'webp', 'gif', 'avif', 'heif', 'tiff'].includes(meta.format)) throw new ImportError('importNotImage');
   const size = thumb || maxPx;
-  let img = sharp(res.body, { limitInputPixels: 60e6, failOn: 'none', animated: false }).rotate().resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true });
+  let img = sharp(res.body, { limitInputPixels: 60e6, failOn: 'truncated', animated: false }).rotate().resize({ width: size, height: size, fit: 'inside', withoutEnlargement: true });
   const alpha = meta.hasAlpha || meta.format === 'png' || meta.format === 'gif';
   img = alpha ? img.png({ compressionLevel: thumb ? 6 : 8 }) : img.jpeg({ quality: thumb ? 80 : 92, mozjpeg: true });
-  const { data, info } = await img.toBuffer({ resolveWithObject: true });
+  let data;
+  let info;
+  try {
+    ({ data, info } = await img.toBuffer({ resolveWithObject: true }));
+  } catch (e) {
+    // A picture cut off or broken half way (only its header is checked above): not a picture we can use. Code check #210.
+    throw new ImportError('importNotImage');
+  }
   return { body: data, type: alpha ? 'image/png' : 'image/jpeg', width: info.width, height: info.height, source: res.url };
 }
 

@@ -52,7 +52,7 @@ const channelOf = (o) => (o.source && CHANNELS.includes(o.source.channel) ? o.so
  * channels: { ch: { orders, sales, newCustomers } }, campaigns: [{ campaign, channel, orders, sales }] }.
  * `dayOf(iso)`: the Cairo day of a time (as «الحسابات»).
  */
-function ordersSums({ orders, from, to, dayOf, accounts = [] }) {
+function ordersSums({ orders, from, to, dayOf, accounts = [], seenKeys = null, designs = null }) {
   const phones = confirmedPhones(accounts);
   const paidDay = (o) => dayOf((o.payment && o.payment.paidAt) || o.createdAt);
   // Each customer's first paid order (over all time): who is new in the period, and where they came from.
@@ -65,12 +65,31 @@ function ordersSums({ orders, from, to, dayOf, accounts = [] }) {
     if (!f || d < f.day || (d === f.day && String(o.createdAt) < String(f.order.createdAt))) first.set(k, { day: d, order: o });
   }
   const out = { ordered: 0, expired: 0, paidOrders: 0, sales: 0, avgOrder: 0, newCustomers: 0, waOrders: 0, channels: {}, campaigns: [] };
+  // (#170: the path to purchase's last steps count visitors, as the steps above them: the visitors the counter saw (a
+  // design of the order saved under a key of `seenKeys`) who placed an order in the period; of them, who paid, who is
+  // still within the hold, and whose orders were all cancelled for not paying. Orders of visitors the counter didn't
+  // see are counted apart (`unseen`, orders). Without `seenKeys`, each order counts as its own visitor.)
+  out.path = { ordered: 0, paid: 0, waiting: 0, expired: 0, unseen: 0 };
+  const keyOf = (o) => {
+    if (!seenKeys) return `o:${o.id}`;
+    for (const it of o.items || []) { const d = designs && designs[it.designId]; if (d && d.cartKey && seenKeys[d.cartKey]) return d.cartKey; }
+    return null;
+  };
+  const visitors = new Map(); // key → its best state: paid > waiting > expired > other
   const ch = (c) => out.channels[c] || (out.channels[c] = { orders: 0, sales: 0, newCustomers: 0 });
   const camps = new Map();
   for (const o of orders) {
     if (inDays(dayOf(o.createdAt), from, to)) {
       out.ordered += 1;
       if (o.cancelled && o.cancelled.auto) out.expired += 1;
+      const k = keyOf(o);
+      if (!k) out.path.unseen += 1;
+      else {
+        const rank = isPaid(o) ? 3 : !o.cancelled ? 2 : o.cancelled.auto ? 1 : 0;
+        visitors.set(k, Math.max(visitors.has(k) ? visitors.get(k) : -1, rank));
+        // (#206: who bought, per channel, counts visitors too: one who paid twice is one; never more than 100%.)
+        if (rank === 3) { const c = ch(channelOf(o)); (c.paidKeys ||= new Set()).add(k); }
+      }
     }
     if (!isPaid(o) || !inDays(paidDay(o), from, to)) continue;
     const s = salesOf(o);
@@ -101,7 +120,13 @@ function ordersSums({ orders, from, to, dayOf, accounts = [] }) {
   }
   out.sales = round2(out.sales);
   out.avgOrder = out.paidOrders ? round2(out.sales / out.paidOrders) : 0;
-  for (const c of Object.values(out.channels)) c.sales = round2(c.sales);
+  out.path.ordered = visitors.size;
+  for (const r of visitors.values()) {
+    if (r === 3) out.path.paid += 1;
+    else if (r === 2) out.path.waiting += 1;
+    else if (r === 1) out.path.expired += 1;
+  }
+  for (const c of Object.values(out.channels)) { c.sales = round2(c.sales); c.paidVisitors = c.paidKeys ? c.paidKeys.size : 0; delete c.paidKeys; }
   out.campaigns = [...camps.values()].map((r) => ({ ...r, sales: round2(r.sales) })).sort((a, b) => b.sales - a.sales || b.orders - a.orders).slice(0, 20);
   return out;
 }
@@ -117,6 +142,10 @@ const top = (obj, n) => Object.entries(obj || {}).sort((a, b) => b[1] - a[1] || 
  */
 function overview(t, o) {
   const pct = (a, b) => (b ? round1((a / b) * 100) : 0);
+  // (#206: «اشتروا من الزوار» = the counted visitors who placed an order in the period and paid ÷ the unique visitors, as
+  // the path to purchase's «دفعوا» (#170), not paid orders ÷ visitors (225% when orders came from visitors the counter
+  // never saw, or one visitor ordered twice). Those orders stay on the path's line «+ … من زوار ماتعدّوش».)
+  const boughtPct = (a, b) => Math.min(100, pct(a, b));
   const devs = t.devices || {};
   const devAll = (devs.mobile || 0) + (devs.desktop || 0) + (devs.tablet || 0);
   // (Countries only where the address said one: an unknown one ('XX') is left out, and with none known the tile says
@@ -126,7 +155,7 @@ function overview(t, o) {
   const channels = CHANNELS.map((c) => {
     const v = (t.channels || {})[c] || {};
     const s = o.channels[c] || {};
-    return { channel: c, visits: v.visits || 0, uniques: v.uniques || 0, paidVisits: v.paid || 0, paidOrders: s.orders || 0, bought: pct(s.orders || 0, v.uniques || 0), sales: s.sales || 0, newCustomers: s.newCustomers || 0 };
+    return { channel: c, visits: v.visits || 0, uniques: v.uniques || 0, paidVisits: v.paid || 0, paidOrders: s.orders || 0, bought: boughtPct(s.paidVisitors || 0, v.uniques || 0), sales: s.sales || 0, newCustomers: s.newCustomers || 0 };
   }).filter((r) => r.visits || r.paidOrders);
   // (Campaigns: their visits from the counter, their orders and sales from the orders themselves.)
   const camps = new Map(o.campaigns.map((r) => [`${r.channel}|${r.campaign}`, { ...r, visits: 0 }]));
@@ -144,20 +173,34 @@ function overview(t, o) {
       avgDuration: t.visits ? Math.round((t.duration || 0) / t.visits / 1000) : 0,
       mobile: pct(devs.mobile || 0, devAll), desktop: pct(devs.desktop || 0, devAll), tablet: pct(devs.tablet || 0, devAll),
       egypt: cAll ? pct(countries.EG || 0, cAll) : null,
-      paidOrders: o.paidOrders, bought: pct(o.paidOrders, t.uniques || 0), sales: o.sales, avgOrder: o.avgOrder,
+      paidOrders: o.paidOrders, bought: boughtPct(o.path ? o.path.paid : o.paidOrders, t.uniques || 0), sales: o.sales, avgOrder: o.avgOrder,
       newCustomers: o.newCustomers, ordered: o.ordered, expired: o.expired,
       waClicks: t.waUniques || 0, waOrders: o.waOrders || 0,
     },
-    funnel: [
-      ['visited', t.uniques || 0], ['product', (t.funnel || {}).product || 0], ['editor', (t.funnel || {}).editor || 0],
-      ['cart', (t.funnel || {}).cart || 0], ['checkout', (t.funnel || {}).checkout || 0], ['ordered', o.ordered], ['paid', o.paidOrders],
-    ],
+    funnel: funnelOf(t, o),
+    // (#170: under «دفعوا»: the orders still within their hold, and those cancelled for not paying; under the box: the
+    // orders from visitors the counter didn't see.)
+    funnelMore: { waiting: (o.path || {}).waiting || 0, expired: (o.path || {}).expired || 0, unseen: (o.path || {}).unseen || 0 },
     channels,
     campaigns: [...camps.values()].sort((a, b) => b.sales - a.sales || b.visits - a.visits).slice(0, 30),
     pages: top(t.pages, 10).map(([page, views]) => ({ page, views })),
     products: top(t.products, 10).map(([id, views]) => ({ id, views })),
     countries: top(countries, 4).map(([code, n]) => ({ code, share: pct(n, cAll) })),
   };
+}
+
+/**
+ * The path to purchase (#170): [[step, n]], each step the visitors who got this far or further, so a bar is never longer
+ * than the one above it. The counter's steps are already nested per visitor; days counted before that, and an order
+ * whose checkout the counter missed, are evened out here. «عملوا طلب» and «دفعوا» are the orders placed in the period
+ * by visitors the counter saw.
+ */
+function funnelOf(t, o) {
+  const f = t.funnel || {};
+  const p = o.path || { ordered: o.ordered, paid: o.paidOrders };
+  const rows = [['visited', t.uniques || 0], ['product', f.product || 0], ['editor', f.editor || 0], ['cart', f.cart || 0], ['checkout', f.checkout || 0], ['ordered', p.ordered || 0], ['paid', p.paid || 0]];
+  for (let i = rows.length - 2; i >= 0; i--) rows[i][1] = Math.max(rows[i][1], rows[i + 1][1]);
+  return rows;
 }
 
 // ==================== Stage 2: carts, customers, views against sales, searches ====================

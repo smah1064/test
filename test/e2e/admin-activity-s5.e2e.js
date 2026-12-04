@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.S5_SHOTS || '';
 let srv;
@@ -92,7 +93,7 @@ test.before(async () => {
   const waits = await call('/api/admin/coupons', 'POST', { code: 'SUMMER15', type: 'percent', value: 15, active: true }, tokens.finance);
   assert.strictEqual(waits.status, 202, await waits.clone().text());
   ORDER = await placeOrder();
-  await as(tokens.owner)(`/api/admin/items/${ORDER.items[0].id}`, 'PATCH', { status: 'printed' });
+  await madeOutside(as(tokens.owner), ORDER.items[0].id);
   await as(tokens.owner)(`/api/admin/orders/${ORDER.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'BST-7781' });
   const refused = await call('/api/admin/coupons', 'POST', { code: 'NOPE', type: 'percent', value: 5 }, tokens.operations);
   assert.strictEqual(refused.status, 403);
@@ -397,7 +398,7 @@ test('English once: the headings, the tags, the order number, and the switch to 
     assert.deepStrictEqual(await page.$$eval('#act-days .na-chip', (els) => els.map((e) => e.textContent.trim())), ['All', 'Today', 'Last 7 days', 'Choose days']);
     assert.strictEqual(plain(await page.textContent('#act-csv')), 'Download for Excel');
     assert.match(plain(await page.textContent('#act-count')), /^\d+ entries, Cairo time$/);
-    for (const x of await page.$$eval('#act-list .al-time', (els) => els.map((e) => e.textContent.trim()))) assert.match(x, /^\d{1,2}:\d{2}$/, x);
+    for (const x of await page.$$eval('#act-list .al-time', (els) => els.map((e) => e.textContent.trim()))) assert.match(x, /^\d{1,2}:\d{2} (am|pm)$/, x);
     const job = row(page, 'Job status');
     assert.match(plain(await job.locator('.al-what').textContent()), new RegExp(`^Job status: ${ORDER.number} · .+: printed$`));
     assert.strictEqual(plain(await row(page, 'EID20').locator('.al-who').textContent()), 'Sherif شريف · Management');

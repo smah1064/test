@@ -57,11 +57,11 @@ const noDotByDigit = (s) => !/[0-9٠-٩]\s?·|·\s?[0-9٠-٩]/.test(s);
 test('#60: the order email says both ways with their numbers, the order number, the deadline and the screenshot on the order page', async () => {
   const ar = payNow(order(), 'ar', link('ar'));
   assert.match(ar, /^حوّل ٤٢٥ ج\.م\. على فودافون كاش 01012345678 أو إنستاباي ebda3@instapay، واكتب رقم الطلب ١٠٠٣ مع التحويل، لحد ٣٠ نوفمبر/);
-  assert.match(ar, /١٢:٠٠/, 'the deadline in Cairo time (10:00 UTC is 12:00 in Cairo)');
+  assert.match(ar, /لحد ٣٠ نوفمبر الساعة ١٢ م./, 'the deadline in Cairo time, to the hour (10:00 UTC is 12 pm in Cairo)');
   assert.match(ar, /ارفع صورة \(سكرين شوت\) من رسالة التحويل على صفحة طلبك: https:\/\/shop\.example\.test\/order\?id=/);
   assert.doesNotMatch(ar, /transfer/i, 'never the raw word in Arabic');
   const en = payNow(order({ lang: 'en' }), 'en', link('en'));
-  assert.match(en, /^Send EGP\s?425 by Vodafone Cash to 01012345678 or InstaPay to ebda3@instapay, and write your order number 1003 with the transfer, by 30 November at 12:00\./);
+  assert.match(en, /^Send EGP\s?425 by Vodafone Cash to 01012345678 or InstaPay to ebda3@instapay, and write your order number 1003 with the transfer, by 30 November at 12 pm\./);
   assert.match(en, /upload a screenshot of the transfer message on your order page: https:\/\/shop\.example\.test\/order\?id=.*&lang=en$/);
   // Only one way set up: that one. A 'transfer' order without its details: both names, never the raw word.
   assert.match(payNow(order({ payment: transfer({ payToAll: { instapay: 'ebda3@instapay' }, payTo: 'ebda3@instapay' }) }), 'ar'), /على إنستاباي ebda3@instapay، /);
@@ -157,7 +157,7 @@ test('#61 paymentPartial: what arrived, what is left, both ways, the deadline an
   for (const p of both(m)) {
     assert.match(p, /وصلنا ٢٠٠ ج\.م\. من تحويلك لطلبك رقم ١٠٠٣، وفاضل ٢٢٥ ج\.م\. عشان المبلغ يكمل/);
     assert.match(p, /حوّل الباقي \(٢٢٥ ج\.م\.\) على فودافون كاش/);
-    assert.match(p, /لحد ٣٠ نوفمبر.*١٠:٠٠ ص/, 'the deadline in Cairo time');
+    assert.match(p, /لحد ٣٠ نوفمبر الساعة ١٠ ص/, 'the deadline in Cairo time');
     assert.match(p, /من رسالة التحويل التاني على صفحة طلبك/);
     assert.match(p, /ولو الباقي ماوصلش في الميعاد، الطلب هيتلغي واللي وصل هيتحفظ رصيد لطلبك الجاي/);
     assert.doesNotMatch(p, /transfer/i);
@@ -169,7 +169,7 @@ test('#61 paymentPartial: what arrived, what is left, both ways, the deadline an
   m = sent[0];
   assert.strictEqual(m.subject, 'Part of your payment arrived for order no. 1003 · ebda3');
   assert.match(m.text, /We received EGP\s?200 of your transfer for order no\. 1003\. EGP\s?225 is left\./);
-  assert.match(m.text, /Send the rest \(EGP\s?225\) by Vodafone Cash to 01012345678 or InstaPay to ebda3@instapay, and write your order number 1003 with the transfer, by 30 November at 10:00\./);
+  assert.match(m.text, /Send the rest \(EGP\s?225\) by Vodafone Cash to 01012345678 or InstaPay to ebda3@instapay, and write your order number 1003 with the transfer, by 30 November at 10 am\./);
 });
 
 test('#61 orderCancelled: not paid in time, with the part kept as credit and the credit used given back', async () => {
@@ -325,7 +325,7 @@ test('#61: the reminder says the order is held until when (Cairo time), how much
   assert.match(m.subject, /^إبداع: طلبك رقم ١٠٠٣ محجوز لحد ٣٠ نوفمبر/);
   for (const s of both(m)) {
     assert.match(s, /طلبك رقم ١٠٠٣ محجوز لحد ٣٠ نوفمبر/);
-    assert.match(s, /١٢:٠٠/, 'Cairo time');
+    assert.match(s, /الساعة ١٢ م/, 'Cairo time, to the hour');
     assert.match(s, /حوّل ٤٢٥ ج\.م\. على فودافون كاش/);
     assert.match(s, /ارفع صورة \(سكرين شوت\) من رسالة التحويل على صفحة طلبك/);
     assert.match(s, /الطلب هيتلغي لوحده/);
@@ -348,4 +348,40 @@ test('#61: sent in the background (no request) and no SITE_URL: the links use th
   sent = [];
   await notify.orderCancelled(order({ site: 'https://ebda3.me', linkKey: 'k123', status: 'cancelled' }), {});
   assert.match(sent.find((x) => x.to === 'mona@example.test').html, /https:\/\/ebda3\.me\//);
+});
+
+test('#183 + Management 2 Dec: the reminder\'s deadline is rounded down to the hour, with am / pm («الساعة ٨ م»)', async () => {
+  for (const [iso, en, ar] of [
+    ['2026-11-30T18:33:00Z', /held until 30 November at 8 pm\./, /محجوز لحد ٣٠ نوفمبر الساعة ٨ م\./],
+    ['2026-11-30T18:45:00Z', /held until 30 November at 8 pm\./, /الساعة ٨ م/],
+    ['2026-11-30T18:05:00Z', /held until 30 November at 8 pm\./, /الساعة ٨ م/],
+    ['2026-11-30T06:59:00Z', /held until 30 November at 8 am\./, /الساعة ٨ ص/],
+  ]) {
+    for (const [lang, want] of [['en', en], ['ar', ar]]) {
+      sent = [];
+      const o = order({ lang });
+      o.payment.dueAt = iso;
+      await notify.paymentReminder(o, { origin: ORIGIN });
+      assert.match(sent[0].text, want, sent[0].text.slice(0, 300));
+      assert.doesNotMatch(sent[0].subject + sent[0].text, /:33|:45|:05|:59|٣٣|٤٥/, 'no minutes');
+    }
+  }
+});
+
+test('#207: a deadline in the hour after midnight is 11 pm of the day before, never "1 December at 12 am"', async () => {
+  for (const [iso, en, ar] of [
+    ['2026-11-30T22:30:00Z', /held until 30 November at 11 pm\./, /محجوز لحد ٣٠ نوفمبر الساعة ١١ م\./], // 00:30 Cairo, 1 Dec
+    ['2026-11-30T22:00:00Z', /held until 30 November at 11 pm\./, /٣٠ نوفمبر الساعة ١١ م/], // midnight itself
+    ['2026-12-01T10:05:00Z', /held until 1 December at 12 pm\./, /١ ديسمبر الساعة ١٢ م/], // noon stays noon
+    ['2026-12-01T18:59:00Z', /held until 1 December at 8 pm\./, /١ ديسمبر الساعة ٨ م/],
+  ]) {
+    for (const [lang, want] of [['en', en], ['ar', ar]]) {
+      sent = [];
+      const o = order({ lang });
+      o.payment.dueAt = iso;
+      await notify.paymentReminder(o, { origin: ORIGIN });
+      assert.match(sent[0].text, want, sent[0].text.slice(0, 300));
+      assert.doesNotMatch(sent[0].subject + sent[0].text, /12 am|١٢ ص/, 'never 12 am');
+    }
+  }
 });

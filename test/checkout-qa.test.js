@@ -130,7 +130,7 @@ test('invoice: a cancelled order is marked at the top (Cairo time), has nothing 
   // 22:30 UTC on 29 Nov is 00:30 on 30 Nov in Cairo.
   const cancelled = { ...ORDER, status: 'cancelled', cancelled: { at: '2026-11-29T22:30:00Z' }, refunded: 150 };
   const en = await invoiceHtml(cancelled, 'en');
-  assert.match(en, /data-inv-cancelled><strong>Cancelled<\/strong> <span>Cancelled on 30 November 2026[^<]*00:30[^<]*\(Cairo time\)<\/span>/);
+  assert.match(en, /data-inv-cancelled><strong>Cancelled<\/strong> <span>Cancelled on 30 November 2026[^<]*12:30 am[^<]*\(Cairo time\)<\/span>/);
   assert.ok(en.indexOf('data-inv-cancelled') < en.indexOf('inv-head'), 'the mark is at the top');
   assert.match(en, /data-inv-nothing><span>Nothing to pay<\/span>/);
   assert.doesNotMatch(en, /Amount due|Not paid yet/);

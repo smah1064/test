@@ -20,6 +20,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
+const { MARK_FONT, K100 } = require('./pdf-slug');
 
 const ASSETS = path.join(__dirname, 'book-assets');
 const FONTS = path.join(__dirname, 'book-fonts');
@@ -1222,7 +1223,8 @@ async function bookPdf(data, { title = 'Book', marks = false } = {}) {
   const doc = new PDFDocument({ size: [size, size], margin: 0, autoFirstPage: false, info: { Title: title, Creator: 'ebda3' } });
   const chunks = [];
   doc.on('data', (c) => chunks.push(c));
-  const done = new Promise((resolve) => doc.on('end', resolve));
+  // (An error rejects, as in every other PDF maker here, instead of an 'error' event nobody listens to: Code check #210.)
+  const done = new Promise((resolve, reject) => { doc.on('end', resolve); doc.on('error', reject); });
   const pages = printPages(data.book);
   for (let n = 0; n < pages.length; n++) {
     const i = pages[n];
@@ -1240,14 +1242,14 @@ async function bookPdf(data, { title = 'Book', marks = false } = {}) {
       const gap = b + 2;
       const x0 = m + b;
       const x1 = size - m - b;
-      doc.lineWidth(0.25).strokeColor('#000000');
+      doc.lineWidth(0.25).strokeColor(K100);
       for (const [x, sx] of [[x0, -1], [x1, 1]]) {
         for (const [y, sy] of [[x0, -1], [x1, 1]]) {
           doc.moveTo(x + sx * gap, y).lineTo(x + sx * (gap + len), y).stroke();
           doc.moveTo(x, y + sy * gap).lineTo(x, y + sy * (gap + len)).stroke();
         }
       }
-      doc.font('Helvetica').fontSize(6).fillColor('#000000').text(`${title} · page ${n + 1} of ${pages.length}${i === null ? ' (blank)' : ''}`, m + b, size - m / 2 - 3, { lineBreak: false });
+      doc.font(MARK_FONT).fontSize(6).fillColor(K100).text(`${title} · page ${n + 1} of ${pages.length}${i === null ? ' (blank)' : ''}`, m + b, size - m / 2 - 3, { lineBreak: false });
     }
   }
   doc.end();

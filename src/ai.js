@@ -32,10 +32,11 @@ function getClient() {
 }
 
 class AiError extends Error {
-  constructor(key, status = 502) {
+  constructor(key, status = 502, reason = '') {
     super(key);
     this.key = key;
     this.status = status;
+    this.reason = reason; // for the log: 'cut-short' when the answer hit max_tokens (thinking counts toward it)
   }
 }
 
@@ -65,6 +66,12 @@ async function ask({ system, prompt, schema, maxTokens }) {
     throw new AiError('aiFailed', 502);
   }
   if (response.stop_reason === 'refusal') throw new AiError('aiRefused', 422);
+  // Haiku 5.5 thinks before answering and its thinking counts toward max_tokens: a cut-short answer is half a JSON
+  // (Code check #210: told apart from a bad answer, so it shows in the log).
+  if (response.stop_reason === 'max_tokens') {
+    console.warn('[ai] answer cut short at max_tokens', maxTokens);
+    throw new AiError('aiFailed', 502, 'cut-short');
+  }
   const text = response.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
   try {
     return JSON.parse(text);

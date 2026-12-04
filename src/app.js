@@ -49,6 +49,11 @@ const skus = require('./sku');
 const printers = require('./printers');
 const marketingRoutes = require('./marketing-routes');
 const acctRoutes = require('./acct-routes'); // acct: «الدفاتر» (#142)
+const warehouseRoutes = require('./warehouse-routes'); // wh: «المخزن» (#202)
+const houseInvoiceRoutes = require('./house-invoice-routes'); // ni: «سجّل فاتورتهم» (#240)
+const warehouse = require('./warehouse'); // wh:
+const whIn = require('./wh-receive'); // wh: stage 2, receiving
+const whHouse = require('./wh-house'); // wh: stage 3, our blanks at printers & workshops
 const stats = require('./stats');
 // Loaded on first use: the shop keeps working even if the image library cannot load on a server.
 const thumbs = require('./thumbs');
@@ -1478,7 +1483,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       method: d.method || 'print', process: (item && item.process && item.process !== 'embroidery' && d.method !== 'embroidery' ? item.process : null) || d.process || (product && product.process) || null,
       ...(embSideOf(d) ? { embSide: embSideOf(d) } : {}),
       sides: d.kind === 'book' ? [] : d.sides.map(side),
-      ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}`) } : {}),
+      ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}&${pagesQuery(d)}`) } : {}),
       ...(list ? { merge: { count: d.merge.count, columns: list.columns, sample: list.rows.slice(0, 3) } } : {}),
       ...(d.kind === 'photoset' ? { photos: d.photos.map((p) => ({ n: p.n, size: p.size, copies: p.copies, orientation: p.orientation, dpi: p.dpi, url: `/files/designs/${d.id}/photos/${p.n}.jpg?v=${d.version || 1}` })), options: d.options || null } : {}),
       preflight: d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : { status: 'pass', checks: [] },
@@ -1497,6 +1502,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const proof = await proofFor(d);
       // (The first names of a name list only for who may read the list.)
       if (proof.merge && proof.merge.sample && !listOpenFor(req, d)) proof.merge = { ...proof.merge, sample: [] };
+      // (#203: a book's pages only for who may open the book: its edit token, the order's key, a sign-in.)
+      if (proof.pages && !bookOpenFor(req, d)) proof.pages = [];
       res.json(proof);
     } catch (e) {
       next(e);
@@ -1702,6 +1709,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // the customer hears nothing until the shop sends the new proof or the change request.
         if (!['queued', 'printing'].includes(item.status)) throw new HttpError(409, 'reopenNotNow');
         if (filmMaking.has(item.id)) throw new HttpError(409, 'filmBeingMade');
+        if (sendingItems.has(item.id)) throw new HttpError(409, 'jobMoved');
         if (!note) throw new HttpError(400, 'noteRequired');
         const warnings = [];
         // One warning per printing house (its latest send): the same house sent the job twice was told twice (QA 26 Nov).
@@ -1797,6 +1805,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const replacingItems = itemLocks('replacing');
   // Jobs being put on a DTF film right now (the film route): not sent back to Review until it's made.
   const filmMaking = itemLocks('film');
+  // Jobs being sent to a printer or workshop right now (its files made, the message out): no corrected file, no new photo
+  // and no «back to Review» meanwhile. (No printing in house, #240: the send is what starts it, so a file swapped while
+  // the send was making its files went out unseen with the old one, and the job was at the printer while it waited for
+  // the customer's OK of the new file.)
+  const sendingItems = itemLocks('sending');
   app.put('/api/admin/items/:itemId/replacement/:side', adminOnly, express.raw({ type: () => true, limit: '60mb' }), async (req, res, next) => {
     let marked = null;
     // (Held until the new file is fully saved, not until the connection closes: a dropped connection let the job
@@ -1808,7 +1821,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const d = store.getDesign(item.designId);
       const sd = d && d.kind !== 'book' && d.kind !== 'gangsheet' && d.kind !== 'photoset' && d.sides.find((x) => x.id === req.params.side);
       if (!sd) throw new HttpError(404, 'notFound');
-      if (['printing', 'printed', 'shipped'].includes(item.status)) throw new HttpError(409, 'alreadyPrinting');
+      if (['printing', 'printed', 'shipped'].includes(item.status) || sendingItems.has(item.id)) throw new HttpError(409, 'alreadyPrinting');
       if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
       // A side with the customer's name list: its files are made per name, so one picture can't replace it.
       if (d.merge && d.merge.sides && d.merge.sides[sd.id]) throw new HttpError(409, 'replaceNames');
@@ -1894,7 +1907,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const { order, item } = found;
       const d = store.getDesign(item.designId);
       if (!d || !['photoset', 'book'].includes(d.kind)) throw new HttpError(404, 'notFound');
-      if (['printing', 'printed', 'shipped'].includes(item.status)) throw new HttpError(409, 'alreadyPrinting');
+      if (['printing', 'printed', 'shipped'].includes(item.status) || sendingItems.has(item.id)) throw new HttpError(409, 'alreadyPrinting');
       if (replacingItems.has(item.id) || filmMaking.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
       const photo = d.kind === 'photoset' ? (d.photos || []).find((p) => String(p.n) === req.params.n) : req.params.n === 'face' ? {} : null;
       if (!photo) throw new HttpError(404, 'notFound');
@@ -3732,9 +3745,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!c || c.status !== 'failed') return {};
     return { cartoonWhy: ['busy', 'key', 'failed', 'off'].includes(c.reason) ? 'later' : 'photo' };
   };
+  // #203 (SEC): a book's page images show the child (face, name, birthday, parents, city), so they need what the book's
+  // data needs: the edit token, the order's key, the proof link or a sign-in. An <img> can't send a header, so the
+  // links given to those people carry a signature good for this day and the next (`e` = the day, `s` = the signature),
+  // tied to the design's version; a link copied out of the page stops working after that.
+  const pageDay = () => Math.floor(Date.now() / 864e5);
+  const pagesSig = (d, day) => crypto.createHmac('sha256', auth.linkKey).update(`book-pages.${d.id}.${d.version || 0}.${day}`).digest('base64url').slice(0, 22);
+  const pagesQuery = (d) => { const day = pageDay() + 1; return `e=${day}&s=${pagesSig(d, day)}`; };
+  function bookOpenFor(req, d) {
+    if (d.uploadTokenHash && sameSecret(sha(String(req.get('x-edit-token') || '')), d.uploadTokenHash)) return true;
+    const tok = security.bearer(req);
+    if (tok && (auth.verify(tok) || auth.verifyStaff(tok, staffList()))) return true;
+    const order = d.orderId && store.getOrder(d.orderId);
+    if (order && order.linkKey && orderOpenFor(req, order)) return true;
+    const rt = String(req.get('x-revise-token') || '');
+    if (order && rt && order.items.some((it) => it.designId === d.id && it.reviseToken && sameSecret(rt, it.reviseToken))) return true;
+    return false;
+  }
   const bookResponse = (design, token) => {
     const { uploadTokenHash, answers, ...pub } = design; // eslint-disable-line no-unused-vars
-    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
+    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, pagesKey: pagesQuery(design), previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
   };
 
   app.post('/api/books/:id/designs', (req, res, next) => {
@@ -3815,6 +3845,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     try {
       const design = UUID_RE.test(req.params.id) && store.getDesign(req.params.id);
       if (!design || design.kind !== 'book' || design.photoRemoved) throw new HttpError(404, 'notFound');
+      const day = Number(req.query.e);
+      const signed = Number.isInteger(day) && day >= pageDay() && day <= pageDay() + 1 && typeof req.query.s === 'string' && sameSecret(req.query.s, pagesSig(design, day));
+      if (!signed && !bookOpenFor(req, design)) throw new HttpError(404, 'notFound');
       const book = bookFor(design.bookId);
       const n = Number(req.params.n);
       if (!Number.isInteger(n) || n < 0 || n >= book.pages.length) throw new HttpError(404, 'notFound');
@@ -3995,9 +4028,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     runRedraws();
   };
-  if (cleanupEvery) setInterval(scanRedraws, 2 * 60e3).unref();
+  // c7: a save refused while another copy holds the data (src/store.js) waits for the next round, never stops the server.
+  const scanRedrawsSafely = () => { try { scanRedraws(); } catch (e) { console.warn('[redraw] scan', e.message); } };
+  if (cleanupEvery) setInterval(scanRedrawsSafely, 2 * 60e3).unref();
   setTimeout(() => {
-    scanRedraws();
+    scanRedrawsSafely();
   }, 3000).unref();
 
   // ---------- Orders ----------
@@ -6590,6 +6625,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const ok = b.ok === true;
     const why = String(b.reason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
     if (!ok && !why) throw new HttpError(400, 'redoReason');
+    // Who pays for making it again (#240 N-3): the printer or workshop by default; «علينا إحنا» is Management's only.
+    const pays = b.redoPays === 'us' ? 'us' : 'house';
+    if (!ok && pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
     let cur;
     store.mutate(() => {
       cur = store.findItem(req.params.itemId);
@@ -6607,7 +6645,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         job.done = true;
         job.doneAt = at;
       } else {
-        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why }].slice(-10);
+        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays }].slice(-10);
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
@@ -6805,6 +6843,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if ((b.shipped === true || b.delivered === true) && order.items.some((it) => REVIEW_STATUSES.includes(it.status))) throw new HttpError(409, 'notApproved');
     // …nor one whose corrected print file is being saved right now (it goes back to the customer for approval). QA 25 Nov.
     if ((b.shipped === true || b.delivered === true) && order.items.some((it) => replacingItems.has(it.id))) throw new HttpError(409, 'fileBeingReplaced');
+    // …nor an order with a piece not done yet (back from its printer or workshop and checked, or a plain item made
+    // ready): it shipped nothing made, booked the sale and left the blanks in stock (#245, no printing in house).
+    const notMade = (o) => o.items.some((it) => it.status !== 'printed' && it.status !== 'shipped');
+    if ((b.shipped === true || b.delivered === true) && notMade(order)) throw new HttpError(409, 'notMadeYet');
     // Saved under the lock with the latest order (an item marked shipped on another copy meanwhile: told once).
     let first = false;
     store.mutate(() => {
@@ -6816,6 +6858,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if ((b.shipped === true || b.delivered === true) && o.items.some((it) => REVIEW_STATUSES.includes(it.status) || replacingItems.has(it.id))) {
         throw new HttpError(409, o.items.some((it) => REVIEW_STATUSES.includes(it.status)) ? 'notApproved' : 'fileBeingReplaced');
       }
+      if ((b.shipped === true || b.delivered === true) && notMade(o)) throw new HttpError(409, 'notMadeYet');
       o.shipment = { ...(o.shipment || {}), ...s };
       if (b.shipped === true || b.delivered === true) first = markShipped(o, req);
       if (b.delivered === true) o.shipment.deliveredAt = o.shipment.deliveredAt || new Date().toISOString();
@@ -6951,6 +6994,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const m = stock.materialOf(store.db, String(b.materialId || ''));
       if (!m) throw new HttpError(404, 'materialNotFound');
       if (!m.gift || m.archived) throw new HttpError(409, 'notGiftable');
+      // (Blanks and returned ready-made pieces only, never production supplies or packaging: #202, W-95.)
+      if (['supply', 'packaging'].includes(warehouse.kindOf(store.db, m))) throw new HttpError(409, 'notGiftable');
       const qty = giftQty(b, m.unit === 'piece');
       store.mutate((db) => {
         const o = store.getOrder(order.id);
@@ -7242,13 +7287,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const staffList = () => staffAll().filter((u) => u.active !== false && u.hash);
   const whoOf = (u) => {
     const rs = roles.rolesOf(u);
-    return { id: u.id, name: u.username, shown: u.name || u.username, roles: rs, role: roles.mainRole(rs), perms: roles.permsOf(rs) };
+    return { id: u.id, name: u.username, shown: u.name || u.username, roles: rs, role: roles.mainRole(rs), perms: roles.permsOf(rs, roles.permCtx(store.db, u)) }; // wh: the storekeeper's ticks, the Operations cover
   };
   const emergencyWho = () => ({ id: 'owner', name: 'owner', roles: ['owner'], role: 'owner', perms: roles.permsOf(['owner']), emergency: true });
   /** Changes still to decide (waiting, or failed when approved): the owner's count, and the person's own. */
   const approvalCounts = (w) => {
     const open = (store.db.approvals || []).filter((a) => a.status === 'pending' || a.status === 'failed' || a.status === 'applying');
-    return { pendingApprovals: w.perms.has('approvals') ? open.length : 0, myPending: open.filter((a) => a.by && a.by.id === w.id).length };
+    const whN = w.perms.has('approvals') ? whRoutes.waitingDecisions() : 0; // wh: the warehouse's cards waiting in «الموافقات» too
+    return { pendingApprovals: w.perms.has('approvals') ? open.length + whN : 0, myPending: open.filter((a) => a.by && a.by.id === w.id).length }; // wh: + whN
   };
   const activity = new roles.ActivityLog(path.join(dataDir, 'activity.jsonl'));
   // Changes an owner approved, while they run again (see the approvals below): id -> who made them.
@@ -7271,7 +7317,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const [k, id] = String(run).split('.');
       const r = sameText(k, replayKey) && approvalRuns.get(id);
       if (!r) throw new HttpError(401, 'signInAgain');
-      who = { ...r.who, perms: roles.permsOf(r.who.roles), approvalId: id, approvedBy: r.by, approvedByEmergency: r.byEmergency };
+      who = { ...r.who, perms: roles.permsOf(r.who.roles, roles.permCtx(store.db, staffAll().find((u) => u.id === r.who.id))), approvalId: id, approvedBy: r.by, approvedByEmergency: r.byEmergency }; // wh:
     } else {
       const token = security.bearer(req);
       if (auth.verify(token)) who = emergencyWho();
@@ -7822,7 +7868,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // (The team's password check: src/passwords.js, with the list customers' passwords use too.)
   app.get('/api/admin/staff', requireAdmin, (req, res) => res.json({
     staff: staffAll().map(staffRow),
-    roles: roles.ROLES.map((id) => ({ id, name: roles.ROLE_NAMES[id], perms: roles.ROLE_PERMS[id] })),
+    roles: roles.ROLES.map((id) => ({ id, name: roles.ROLE_NAMES[id], perms: roles.rolePermsOf(id, store.db.rolePerms) })), // wh: the storekeeper's ticks as Management saved them
   }));
   // { name, username, roles } -> a set-up link to send them; ({ password } sets it straight away instead).
   // (The team member as they were before the change, for the activity line.)
@@ -7880,7 +7926,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // (Not you: an owner adding a role to their own row stays signed in; they keep the owner role anyway.)
         if (u.id !== req.adminWho.id) u.gen = (u.gen || 0) + 1;
         // Their changes still waiting are cancelled (switched off), or the ones their new roles can't make.
-        const perms = roles.permsOf(roles.rolesOf(u));
+        const perms = roles.permsOf(roles.rolesOf(u), roles.permCtx(db, u)); // wh:
         cancelOpenOf(db, u.id, req.adminWho, (a) => u.active === false || !perms.has((roles.ROUTES[a.action] || {}).perm),
           u.active === false ? 'switched off' : 'role changed');
       }
@@ -8045,7 +8091,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     maxDiscount: enAr('maximum discount', 'أقصى خصم'), maxUses: enAr('uses in all', 'عدد مرات الاستخدام'), perCustomer: enAr('uses per customer', 'مرات لكل عميل'),
     startsOn: enAr('starts on', 'يبدأ يوم'), endsOn: enAr('ends on', 'ينتهي يوم'), active: enAr('on', 'شغال'), auto: enAr('applies automatically', 'بيتطبق لوحده'), products: enAr('products', 'المنتجات'), categories: enAr('categories', 'الأقسام'),
     note: enAr('note', 'ملاحظة'), amount: enAr('amount', 'المبلغ'), date: enAr('date', 'التاريخ'),
-    costs: enAr('costs', 'التكاليف'), blank: enAr('blank item', 'القطعة السادة'), printFirst: enAr('printing (first side)', 'الطباعة (أول وش)'), printExtra: enAr('printing (each extra side)', 'الطباعة (كل وش زيادة)'), other: enAr('other', 'أخرى'),
+    costs: enAr('costs', 'التكاليف'), blank: enAr('blank item', 'القطعة السادة'), printFirst: enAr('printer or workshop price (first side)', 'سعر المطبعة/الورشة (أول وش)'), printExtra: enAr('printer or workshop price (each extra side)', 'سعر المطبعة/الورشة (كل وش زيادة)'), other: enAr('other', 'أخرى'),
     actualCost: enAr('actual cost', 'التكلفة الفعلية'), actualShipping: enAr('actual shipping cost', 'تكلفة الشحن الفعلية'), shippingCost: enAr('shipping cost', 'تكلفة الشحن'),
     basePrice: enAr('base price', 'السعر الأساسي'), extraSidePrice: enAr('extra side', 'الوش الزيادة'),
     ids: enAr('designs', 'التصميمات'), hidden: enAr('paused', 'متوقف'), deleted: enAr('deleted', 'ممسوح'), share: enAr('share link', 'لينك المشاركة'),
@@ -8328,6 +8374,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return out;
   };
   const changesOf = (a) => {
+    if (Array.isArray(a.shownChanges)) return a.shownChanges; // acct: #198 the books' changes, labelled
     if (a.action === 'POST /api/admin/photo-products/from-measurements' || a.action === 'PUT /api/admin/catalog/:id/drinkware') {
       const b = bodyOf(a);
       if (b && typeof b === 'object' && !Array.isArray(b)) return drinkwareChanges(a, b);
@@ -8355,7 +8402,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return list;
   };
   const EXPENSE_NAMES = {
-    materials: enAr('Materials & blanks', 'خامات ومنتجات'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
+    blanks: enAr('Blanks', 'خامات سادة'), supplies: enAr('Production supplies', 'مستلزمات إنتاج'), materials: enAr('Blanks', 'خامات سادة'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
     marketing: enAr('Marketing & ads', 'تسويق وإعلانات'), rent: enAr('Rent & bills', 'إيجار وفواتير'), salaries: enAr('Salaries', 'مرتبات'),
     equipment: enAr('Equipment', 'معدات'), other: enAr('Other', 'أخرى'),
   };
@@ -8800,7 +8847,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return res.status(202).json({ pending: true, already: true, approval: { ...approvalRow(waitingSame), already: true }, ...(checked.extra || {}) });
     }
     const id = crypto.randomBytes(8).toString('hex');
-    const about = approvalAbout(key, req);
+    const about = checked.about || approvalAbout(key, req); // acct: #198 the books' cards in words
     const label = route.label || enAr(key, key);
     const a = {
       id, at: new Date().toISOString(), status: 'pending',
@@ -8810,6 +8857,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       lang: langOf(req), sameHash,
       ...(moneyNow(key, req.originalUrl) !== undefined ? { before: moneyNow(key, req.originalUrl) } : {}),
       ...(raw ? { file: `${id}.bin`, bytes: req.body.length } : { body: req.body === undefined ? null : req.body }),
+      ...(Array.isArray(checked.changes) ? { shownChanges: checked.changes } : {}), // acct: #198
     };
     // (A big change waits in its own file: the shop's data file stays small, so every save stays quick.)
     const text = raw ? '' : JSON.stringify(a.body);
@@ -8893,7 +8941,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const person = staffAll().find((u) => u.id === a.by.id);
     const nowRoles = person ? roles.rolesOf(person) : [];
     const need = (roles.ROUTES[a.action] || {}).perm;
-    if (!person || person.active === false || (need && !roles.permsOf(nowRoles).has(need))) {
+    if (!person || person.active === false || (need && !roles.permsOf(nowRoles, roles.permCtx(store.db, person)).has(need))) { // wh:
       const done = store.mutate((db) => {
         const x = (db.approvals || []).find((y) => y.id === a.id);
         x.status = 'failed';
@@ -9488,13 +9536,49 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     else writeBatch({ ...b, items: left });
     res.json({ published, skipped });
   });
+  /**
+   * wh: what an order item takes from stock when it is made (src/stock.js useForItem; the warehouse reserves and issues
+   * the same, src/wh-issue.js): pieces (a pack of 100 cards is 100 cards), printed sides (none for a plain item), and
+   * whether a printing house printed it (its printing consumables are its own). Moved here unchanged from the item-done
+   * step.
+   */
+  function whUseArgs(o, it) {
+    const lines = it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: copiesOf(it), size: it.size }];
+    // (The pack's size from the product: an item of one size keeps only its id and label.)
+    const prodNow = getProduct(it.productId);
+    const packCopies = (z) => {
+      const def = z && prodNow && (prodNow.sizes || []).find((x) => x.id === z.id);
+      const pk = z && z.pack ? z : def && def.pack ? def : null;
+      return pk && pk.copies ? Number(pk.copies) : 1;
+    };
+    const pieces = lines.reduce((n, l) => n + (Number(l.qty) || 0) * packCopies(l.size), 0);
+    const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
+    return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse };
+  }
+  /** wh: stage 4, the library design an item's ready design was added from, unchanged, for a ready-made piece (W-52). */
+  function whReadyOf(o, it) {
+    const d = it && it.designId ? store.getDesign(it.designId) : null;
+    return d && readyDesign(d) ? d.readyFrom : null;
+  }
+  /**
+   * wh: stage 3, a work plan's job (Management, 30 Nov): its part's pieces, as an item of their own, and what they take
+   * (the warehouse's hand-over slip for that job). Null when the item has no plan or no such job.
+   */
+  function whJobArgs(o, it, jobId) {
+    const job = it.plan ? plans.jobOf(it.plan, String(jobId || '')) : null;
+    if (!job) return null;
+    const lines = plans.partLines(it, it.plan, job.part, copiesOf(it));
+    const part = { ...it, quantities: lines.map((l) => ({ qty: l.qty, size: l.size, color: l.color })) };
+    return { job, item: part, args: whUseArgs(o, part) };
+  }
   app.get('/api/admin/queue', requireAdmin, (req, res) => {
     const all = [];
+    const whWait = whRoutes.waitingMap(); // wh: the items whose share of the shelf isn't there (never a block)
     for (const order of store.listOrders()) {
       if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
       // (Paid in advance and not paid yet: waits apart, never printed. QA #24.)
       const unpaid = waitsForPayment(order);
-      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}) }));
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}), ...(whWait.has(item.id) ? { waitingStock: whWait.get(item.id) } : {}) })); // wh: «مستني الخامة»
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
@@ -9504,8 +9588,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const byDue = (a, b) => dueBy(a).localeCompare(dueBy(b)) || byAge(a, b);
     // (A job still in Review is listed too: its customer may have paid and sent the screenshot already. QA #46.)
     const awaitingPayment = all.filter((i) => i.unpaid && i.status !== 'shipped').sort(byAge);
-    const printing = all.filter((i) => i.status === 'printing' && !i.unpaid).sort(byAge);
-    const waiting = all.filter((i) => i.status === 'queued' && !i.unpaid).sort(byDue);
+    // No printing in house (Management, 3 Dec 2026, #240): three groups by where each job is, not by our own press.
+    // «رجعت ومستنية الفحص» (back from a printer or workshop, to check), «عند المطابع والورش» (sent, not back),
+    // «مستني يتبعت» (not sent yet; a plain item: straight to packing). The late and express ones first, as before.
+    const jobsOf = (i) => (i.plan ? i.plan.jobs.map((j) => j.house).filter(Boolean) : i.house ? [i.house] : []);
+    const making = all.filter((i) => ['queued', 'printing'].includes(i.status) && !i.unpaid);
+    const back = making.filter((i) => jobsOf(i).some((h) => h.state === 'back')).sort(byAge);
+    const printing = making.filter((i) => !back.includes(i) && jobsOf(i).length).sort(byDue);
+    const waiting = making.filter((i) => !back.includes(i) && !jobsOf(i).length).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
     // "Gather and ship orders" (owner's design, QA #42): orders, not items. An order with something finished and
@@ -9539,7 +9629,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const emptyShelves = store.listOrders().filter((o) => o.cancelled && o.shelf).map((o) => ({ orderId: o.id, orderNumber: o.number, shelf: o.shelf }));
     const used = store.listOrders().filter((o) => o.shelf).length;
     const shelves = { count: shelfCount(), used, full: used >= shelfCount(), wanting: store.listOrders().filter((o) => o.shelfWanted && !o.cancelled).length };
-    res.json({ printing, waiting, toShip, counts, awaitingPayment, gather, emptyShelves, shelves });
+    res.json({ printing, waiting, back, toShip, counts, awaitingPayment, gather, emptyShelves, shelves });
   });
 
   /** A team member's over-5% payment waiting for Management under Approvals (it counts only once approved). */
@@ -9654,9 +9744,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         fresh: r.counts.received || 0,
         ready: r.counts.ready || 0,
         waitingCustomer: r.counts.customer || 0,
-        // The work queue's own lists: waiting to be made and on the presses (paid, or not paid in advance).
-        toMake: items.filter((x) => x.it.status === 'queued' && !x.unpaid).length,
-        printing: items.filter((x) => x.it.status === 'printing' && !x.unpaid).length,
+        // «الإنتاج»'s groups (no printing in house, #240): not sent yet, and at printers & workshops (not back yet).
+        toMake: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && !tripsOut(x.it).length).length,
+        printing: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && tripsOut(x.it).length && !tripsOut(x.it).some((h) => h.state === 'back')).length,
         houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back').length,
         // («عند المطابع والورش»: past the day agreed with the printing house, and not ready yet.)
         houseLate: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'away' && h.step !== 'ready' && h.due && h.due < finToday()).length,
@@ -9680,6 +9770,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     const ap = approvalCounts(who);
     if (has('approvals')) counts.approvals = ap.pendingApprovals;
+    // Returned made pieces waiting for Management's decision (kept as ready-made, or waste: owner, 3 Dec, W-95).
+    if (who.role === 'owner') counts.returnsWaiting = require('./wh-control').returnsWaiting(store.db);
     if (who.role !== 'owner') {
       counts.myPending = ap.myPending;
       // A team member's latest changes and where each stands (Catalogue's "Your latest changes").
@@ -9690,7 +9782,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (has('accounts.view')) {
       counts.noCosts = selling.filter((p) => !(store.db.costs && store.db.costs[p.id])).length;
       // This month in Cairo, as Accounts shows it.
-      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
+      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
       // (Expenses: all that was paid this month, those for costs the orders already count too. QA, 29 Nov: a materials
       // expense showed 0 here.)
       out.money = { paid: accounting.round2(t.paid), unpaid: accounting.round2(t.unpaid), expenses: accounting.round2(t.expenses + (t.expensesInOrders || 0)), net: t.netProfit, rough: t.missingCosts > 0 };
@@ -9712,7 +9804,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       counts.jobsUnpriced = (store.db.jobCharges || []).filter((c) => !c.void && c.priced === false).length;
       out.payables = { overdue: finance.round2(overdue), dueSoon: finance.round2(dueSoon) };
     }
-    if (has('stock')) counts.lowStock = stock.lowStock(store.db).length;
+    // Running low, each kind on its own (blanks vs production supplies, owner 3 Dec, #202: never one count for both).
+    if (has('stock')) {
+      const low = stock.lowStock(store.db).map((m) => warehouse.kindOf(store.db, m));
+      counts.lowBlanks = low.filter((k) => k === 'blank').length;
+      counts.lowSupplies = low.filter((k) => k === 'supply').length;
+      counts.lowPackaging = low.filter((k) => k === 'packaging').length;
+    }
     // Customers' problem reports (Get help): new ones, all still open (Today's card and the menu's badge: issue #90), and
     // how many of the open ones have waited more than a working day with no reply from us on the report. A working
     // day is Sunday to Thursday in Cairo (as deliveries count them): sent on one, the same hour of the next one has
@@ -9794,7 +9892,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         list = [...list, ...adminOrderRows().filter((o) => ids.has(o.id) && !have.has(o.id))];
       }
       out.orderCount = list.length;
-      out.orders = list.slice(0, 6).map((o) => shortOrder(o, who, OF));
+      // (#150 point 4: an order found by a product code says which item, colour, size and code matched.)
+      const typed = code && code.includes('-') ? code : '';
+      out.orders = list.slice(0, 6).map((o) => {
+        const m = typed && OF.codeMatch(o, typed);
+        return { ...shortOrder(o, who, OF), ...(m ? { matched: { name: m.item.productName, color: m.line.color ? { name: m.line.color.name } : null, size: m.line.size ? { label: m.line.size.label } : null, qty: m.line.qty, sku: m.sku, more: m.more } } : {}) };
+      });
     }
     if (has('customers.view')) {
       const lower = q.toLowerCase();
@@ -9914,6 +10017,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       : enAr(`Drew every page of a book again, order #${order.number}`, `رسم كل صفحات كتاب من جديد، الطلب \u2066#${order.number}\u2069`);
     res.json({ ok: true, redraw: item.redraw });
   });
+  /** Made by nobody (no printing in house, #240): a plain item, or one filled by a returned ready-made piece («منتج جاهز
+   * (مرتجع)», the only ready-made pieces: owner, 3 Dec evening). */
+  const madeByNobody = (it) => it.kind === 'blank' || (store.db.stockNotes || []).some((n) => n.type === 'issue' && n.ready && n.itemId === it.id && n.status !== 'undone');
+  /** Sent to a printer or workshop (now, or before it came back): it or a job of its plan has a trip. */
+  // (Its trip now, or the one it came back from when «سليمة ✓» is taken back from the toast; not an earlier trip kept for
+  // the statistics: one made again («فيه مشكلة: يتعاد», or after delivery) goes back to "not sent yet" and is sent again.)
+  const sentOut = (it) => Boolean(it.house || it.houseDone || (it.plan && it.plan.jobs.some((j) => j.house || (j.trips || []).length)));
   app.patch('/api/admin/items/:itemId', requireAdmin, express.json(), (req, res) => {
     const { status, process: method } = req.body || {};
     const found = store.findItem(req.params.itemId);
@@ -9961,6 +10071,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (replacingItems.has(it.id) && status !== it.status) throw new HttpError(409, 'fileBeingReplaced');
       // A planned item is finished when every job of every step is back and checked (Management, 30 Nov).
       if (status === 'printed' && it.status !== 'printed' && it.plan && !plans.allDone(it.plan)) throw new HttpError(409, 'planNotDone');
+      // No printing in house (Management, 3 Dec 2026, #240): every made item is made at a printer or workshop. It is
+      // «at the printer» (printing) from the day it is sent, and done (printed) only once it is back and checked (or every
+      // job of its plan is). A plain item and a ready-made piece from stock are made by nobody: done directly.
+      if (status !== it.status && !madeByNobody(it)) {
+        if (status === 'printed' && it.status !== 'shipped' && !(it.house && it.house.state === 'back') && !(it.plan && plans.allDone(it.plan))) throw new HttpError(409, 'backFirst');
+        // (A shipped piece's trip, kept by the shipping box, is over: made again, it is sent again first.)
+        if (status === 'printing' && !sentOut(it.status === 'shipped' ? { ...it, houseDone: null } : it)) throw new HttpError(409, 'sendFirst');
+      }
+      // Shipped only once it is done (back and checked, or ready for a plain item): shipping straight from «at the
+      // printer» skipped the plan's check and the blank taken from stock (#245).
+      if (status === 'shipped' && it.status !== 'shipped' && it.status !== 'printed') throw new HttpError(409, it.plan && !plans.allDone(it.plan) ? 'planNotDone' : 'notMadeYet');
       const prevStatus = it.status;
       const houseBefore = it.house;
       if (it.status !== status) {
@@ -9991,7 +10112,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (status === 'queued' && it.house && it.house.state === 'back') {
         const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
         if (!why) throw new HttpError(400, 'redoReason');
-        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why };
+        // Who pays for making it again (Management, 3 Dec 2026, #240 N-3): the printer or workshop by default (it is made
+        // again free); «علينا إحنا» (our mistake, e.g. our file) is Management's choice only, and then the new trip is
+        // charged as usual.
+        const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
+        if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
       }
@@ -10000,19 +10126,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // stock they are still taken, at the highest listed price, and put right by the next bill.
       if (status === 'printed') {
         const nowAt = new Date().toISOString();
-        // (Pieces: a pack of 100 cards is 100 cards; sides: the printed ones, none for a plain item. Printed at a
-        // printing house: its printing consumables are its own.)
-        const lines = it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: copiesOf(it), size: it.size }];
-        // (The pack's size from the product: an item of one size keeps only its id and label.)
-        const prodNow = getProduct(it.productId);
-        const packCopies = (z) => {
-          const def = z && prodNow && (prodNow.sizes || []).find((x) => x.id === z.id);
-          const pk = z && z.pack ? z : def && def.pack ? def : null;
-          return pk && pk.copies ? Number(pk.copies) : 1;
-        };
-        const pieces = lines.reduce((n, l) => n + (Number(l.qty) || 0) * packCopies(l.size), 0);
-        const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
-        stock.useForItem(store.db, it, { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse, date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) });
+        // (wh: what it takes is worked out by whUseArgs, below: the warehouse reserves and issues the same. Issued
+        // already by the warehouse («إذن صرف»): nothing more is taken.)
+        // (wh: stage 3: less what was handed over to a workshop for it, or came back made: whHouse.planLeft.)
+        const whArgs = whUseArgs(o, it); // wh:
+        stock.useForItem(store.db, it, { ...whArgs, plan: whHouse.planLeft(store.db, it, whArgs), date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req) }); // wh:
       }
       // Finished, or to be made again: no longer at a printing house (QA #42). (The trip kept for the statistics: made
       // again when a reason was given.)
@@ -10026,6 +10144,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         else delete it.houseDone;
       } else if (prevStatus === 'printed' && status !== 'printed') {
         if (status !== 'shipped' && it.houseDone && !String((req.body || {}).redoReason || '').trim()) it.house = it.houseDone;
+        delete it.houseDone;
+      } else if (prevStatus === 'shipped' && (status === 'queued' || status === 'printing')) {
+        // Shipped with the order's shipping box (which keeps where it was made) and now to be made again: that trip is
+        // over (kept in houseTrips), so the new piece is sent to a printer or workshop first (#245: every shipped piece
+        // was made outside, so it always had one).
         delete it.houseDone;
       }
       return now;
@@ -10628,7 +10751,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
+    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
   };
   // ---------- «الإحصائيات» (Management's approved picture, 30 Nov): totals, four lists, every product, one product ----------
   // Money from the Accounts report (the same as «الحسابات»), counts and problems from the orders. Amounts are hidden from
@@ -10638,7 +10761,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const from = d(req.query.from);
     const to = d(req.query.to);
     const live = store.listOrders().filter((o) => !o.cancelled);
-    const reportOf = (f, t) => accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: f, to: t });
+    const reportOf = (f, t) => accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: f, to: t });
     return { from, to, live, report: reportOf(from, to), reportOf, orders: live.filter((o) => stats.within(finance.dayOf, o, from, to)) };
   };
   app.get('/api/admin/stats', requireAdmin, (req, res) => {
@@ -10812,6 +10935,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142): the books' routes, the month lock and their approval checks.
   const acct = acctRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, dataDir, finSettings, whoStamp, enAr, moneyIn, langOf, staff: staffList, timers: Boolean(cleanupEvery), linkKey: auth.statementKey, siteUrl: notify.siteUrl }); // acct:
   Object.assign(APPROVAL_CHECKS, acct.approvalChecks); // acct:
+  // wh: «المخزن» (Management's decisions of 2 Dec 2026, #202; docs/warehouse/how-it-works.md §4).
+  const whRoutes = warehouseRoutes.mount(app, { store, guard: requireAdmin, HttpError, express, products: () => PRODUCTS, getProduct, parties: () => finance.partiesOf(store.db), lockCheck: acct.lockCheck, whoName, isLocked,
+    orders: () => store.listOrders(), waitsForPayment, useArgsOf: whUseArgs, // wh: (stage 2: the paid items to make, and what each takes)
+    jobArgsOf: whJobArgs, dataDir, sharp, // wh: (stage 3: a work plan's job; the notes' photos)
+    readyOf: whReadyOf }); // wh: (stage 4: an item's ready design, for a ready-made piece)
+  Object.assign(APPROVAL_CHECKS, whRoutes.approvalChecks); // wh:
+  // ni: «سجّل فاتورتهم», a printer's or workshop's invoice matched to its open jobs (#240 additions 4 to 6; D-72).
+  const hinvDeps = { store, guard: requireAdmin, HttpError, express, lockCheck: acct.lockCheck, whoName, finSettings, finToday, dateOkFor, enAr, moneyIn, dataDir, sharp, products: () => PRODUCTS.filter((p) => p.status !== 'removed') }; // ni:
+  houseInvoiceRoutes.mount(app, hinvDeps); // ni:
+  Object.assign(APPROVAL_CHECKS, houseInvoiceRoutes.approvalChecks(hinvDeps)); // ni:
 
   app.get('/api/admin/finance/settings', requireAdmin, (req, res) => res.json({ ...finSettings(), startDate: finStart(), places: finance.placesOf(store.db) }));
   app.put('/api/admin/finance/settings', requireAdmin, express.json({ limit: '2kb' }), (req, res) => {
@@ -10968,6 +11101,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (paidNow > 0 && !finance.placesOf(store.db).some((x) => x.id === b.placeId && !x.archived)) throw new HttpError(400, 'badPlace');
     if (paidNow < bill.total && !bill.dueDate) bill.dueDate = finance.addDays(bill.date, p.termsDays || 0);
     const now = new Date().toISOString();
+    // wh: a receipt note Finance matches this bill to (the storekeeper counted the goods in before it was entered).
+    const whNote = b.receiptId ? whIn.noteOf(store.db, String(b.receiptId)) : null; // wh:
+    if (b.receiptId && (!whNote || whNote.partyId !== p.id)) throw new HttpError(400, 'whReceiptGone'); // wh:
     return store.mutate((db) => {
       db.bills ||= [];
       if (db.bills.length >= 50000) throw new HttpError(400, 'tooMany');
@@ -10986,8 +11122,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         }
       }
       db.bills.push(saved);
+      // (D-50: a line ticked «ده أصل (ماكينة)» is a machine in «الشركاء والأصول», bought with this bill: its cost is the
+      // bill's line (the bill posts Dr 1500 / Cr the supplier), spread over its life from the bill's month.)
+      for (const l of saved.lines) {
+        if (!l.asset) continue;
+        db.assets ||= [];
+        const a = { id: crypto.randomUUID(), name: l.text, cost: l.total, scrap: 0, lifeMonths: l.asset.lifeMonths, date: saved.date, from: { billId: saved.id, partyId: p.id }, createdAt: now, ...whoStamp(req) };
+        db.assets.push(a);
+        l.assetId = a.id;
+      }
       // Lines naming a material: into stock at their price (first settling pieces used while there was none).
-      for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID() });
+      // (wh: a stock item the warehouse runs: «في الطريق» until the storekeeper counts it in, src/wh-receive.js.)
+      for (const l of saved.lines) if (l.materialId) stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.price, date: saved.date, source: 'bill', billId: saved.id, partyId: p.id, at: now, id: crypto.randomUUID(), placeId: whIn.billPlace(db, l.materialId, p.id) }); // wh:
+      if (whNote) saved.matched = whIn.matchNote(db, whNote, saved, { date: saved.date > whNote.date ? saved.date : whNote.date, at: now, newId: () => crypto.randomUUID() }); // wh:
       let pay = null;
       if (paidNow > 0) {
         db.supPayments ||= [];
@@ -11020,7 +11167,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       db.supReturns ||= [];
       const saved = { id: crypto.randomUUID(), partyId: p.id, ...ret, createdAt: new Date().toISOString(), ...whoStamp(req) };
       // (Goods sent back leave stock, oldest first, as a 'return': not waste, so not a loss in Accounts.)
-      if (ret.materialId) saved.moveId = stock.consume(db, { materialId: ret.materialId, qty: ret.qty, kind: 'return', date: ret.date, at: saved.createdAt, id: crypto.randomUUID(), note: ret.text, by: whoName(req) }).id;
+      if (ret.materialId) saved.moveId = stock.consume(db, { materialId: ret.materialId, qty: ret.qty, kind: 'return', date: ret.date, at: saved.createdAt, id: crypto.randomUUID(), note: ret.text, by: whoName(req), placeId: whIn.returnPlace(db, ret.materialId, p.id, ret.qty) }).id; // wh: billed, never delivered: from what is on the way
       db.supReturns.push(saved);
       return { ret: saved, party: { id: p.id, name: p.name, ...finance.partySummary(db, p, finToday()) } };
     });
@@ -11151,7 +11298,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!b) throw new HttpError(404, 'billGone');
       b.void = { at: new Date().toISOString(), ...whoStamp(req) };
       // (Its stock: what is still there goes; what was already used stays used, at what it cost.)
+      whIn.unmatchBill(db, b.id, { at: b.void.at }); // wh: what the storekeeper counted in stays on the shelf, with no bill
       stock.voidBillLots(db, b.id, b.void.at);
+      // (A machine bought with it goes with it: D-50.)
+      for (const a of db.assets || []) if (!a.void && a.from && a.from.billId === b.id) a.void = { at: b.void.at, ...whoStamp(req), withBill: b.id };
       // (What was paid with it stays as a payment on the account: it is money that left.)
       return b;
     });
@@ -11387,14 +11537,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
   });
   const saveMaterial = (req, cur) => {
-    const { material, error } = stock.cleanMaterial(req.body, { parties: finance.partiesOf(store.db) });
+    // (Every stock item has a kind: required on a new one, W-95; a change of kind checked against the recipes.)
+    const { material, error } = stock.cleanMaterial(req.body, { parties: finance.partiesOf(store.db), needKind: !cur });
     if (error) throw new HttpError(400, error);
+    if (cur && material.kind !== undefined && material.kind !== cur.kind) {
+      const p = warehouse.kindProblem(store.db, cur, material.kind);
+      if (p) throw new HttpError(400, p.error);
+    }
     return store.mutate((db) => {
       db.materials ||= [];
       if (db.materials.some((m) => m.id !== (cur && cur.id) && !m.archived && m.name.toLowerCase() === material.name.toLowerCase())) throw new HttpError(409, 'materialExists');
       if (cur) {
         const i = db.materials.findIndex((m) => m.id === cur.id);
-        db.materials[i] = { ...material, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() };
+        const saved = { ...warehouse.keepOf(cur), ...material, id: cur.id, createdAt: cur.createdAt, updatedAt: new Date().toISOString() }; // wh: its kind, product, sizes × colours and supply mode stay
+        // wh: #230 (one blank per product): an archived blank brought back here while another is linked to its product is refused.
+        const other = warehouse.blankTaken(db, saved, cur);
+        if (other) throw Object.assign(new HttpError(409, 'whBlankLinked', { product: (getProduct(saved.productId) || {}).name || saved.productId, name: other.name }), { extra: { itemId: other.id } });
+        db.materials[i] = saved;
         return db.materials[i];
       }
       if (db.materials.length >= 2000) throw new HttpError(400, 'tooMany');
@@ -11405,23 +11564,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
   app.post('/api/admin/materials', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const m = saveMaterial(req, null);
-    res.locals.summary = enAr(`New material: ${m.name}`, `خامة جديدة: ${m.name}`);
+    res.locals.summary = enAr(`New stock item: ${m.name}`, `صنف جديد: ${m.name}`);
     res.status(201).json(materialRow(m));
   });
   app.put('/api/admin/materials/:id', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const cur = stock.materialOf(store.db, req.params.id);
     if (!cur) throw new HttpError(404, 'materialGone');
     const m = saveMaterial(req, cur);
-    res.locals.summary = enAr(`Material details: ${m.name}`, `بيانات خامة: ${m.name}`);
+    res.locals.summary = enAr(`Stock item details: ${m.name}`, `بيانات صنف: ${m.name}`);
     res.json(materialRow(m));
   });
   app.put('/api/admin/recipes/:productId', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const p = PRODUCTS.find((x) => x.id === req.params.productId);
     if (!p) throw new HttpError(404, 'unknownProduct');
-    const { recipe, error } = stock.cleanRecipe((req.body || {}).recipe, { materials: store.db.materials || [] });
+    const { recipe, error } = stock.cleanRecipe((req.body || {}).recipe, { materials: store.db.materials || [], recipes: store.db.recipes || {} });
     if (error) throw new HttpError(400, error);
     store.mutate((db) => { db.recipes = { ...(db.recipes || {}), [p.id]: recipe }; });
-    res.locals.summary = enAr(`Materials of ${p.name.en}: ${recipe.length}`, `خامات ${p.name.ar}: ${recipe.length}`);
+    res.locals.summary = enAr(`Blanks for ${p.name.en}: ${recipe.length}`, `الخامات السادة بتاعة ${p.name.ar}: ${recipe.length}`);
     res.json({ productId: p.id, recipe, cost: stock.recipeCost(store.db, p.id).total });
   });
   /** A count (the stock found) or waste (spoiled, used for tests): by Operations or Finance. */
@@ -11785,6 +11944,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
 
   /** Send one item's files to a printing house by email or WhatsApp. */
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
+    let held = null;
     try {
       const { houseId, channel, formats, note } = req.body || {};
       // («عند المطابع والورش», Management 30 Nov:) the day agreed with the printing house, typed each time, and whether a
@@ -11827,6 +11987,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const step = job ? plan.steps.find((x) => x.id === job.step) : null;
       const resend = Boolean(job && job.house && job.house.state === 'away');
       if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+      // (Held while its files are made and the message goes out: no corrected file meanwhile. #240.)
+      sendingItems.add(item.id);
+      held = item.id;
       // A names list split into parts: this part's names only, in its files and its message (#119, Management 1 Dec).
       const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
       const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
@@ -11916,7 +12079,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           const lastRedo = ((job ? job.redos : item.redos) || []).slice(-1)[0] || null;
           const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
           if (!open) {
-            const redoSame = Boolean(lastRedo && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
+            // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
+            const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
             const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
             const size = item.size && (item.size.id || item.size);
             charges.push({
@@ -11945,11 +12109,133 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             item.house = trip;
           }
           houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
+          // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
+          if (item.status === 'queued') {
+            item.status = 'printing';
+            item.history.push({ status: 'printing', at: record.at });
+          }
         }
       });
       res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
     } catch (e) {
       next(e);
+    } finally {
+      if (held) sendingItems.delete(held);
+    }
+  });
+
+  /**
+   * «ابعت الفيلم للمطبعة» (no printing in house, Management 3 Dec 2026, #240, pictures ni-4a / ni-4b, "yes for all"): the
+   * DTF film goes to a DTF printer, nothing is printed or pressed at our place. Each piece on it gets a work plan: the film
+   * at that printer, then the pressing at a workshop («كبس»), then its embroidery if it has some. The film's step is sent
+   * now (its trip with the film's number, its charge on the printer's account at its price list), so the piece is «عند
+   * المطابع والورش · فيلم F12». One message: the film's link (signed, 30 days; attached to an email when it fits), the
+   * agreed day and a note. { itemIds, houseId, channel: 'whatsapp'|'email', due: 'YYYY-MM-DD', note }.
+   */
+  app.post('/api/admin/dtf-film/send', requireAdmin, express.json(), async (req, res, next) => {
+    let held = [];
+    const escHtml = (v) => String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+    try {
+      const b = req.body || {};
+      const ids = Array.isArray(b.itemIds) ? b.itemIds.map(String) : [];
+      const chosen = dtfOpen().filter((i) => ids.includes(i.id));
+      if (!chosen.length) throw new HttpError(400, 'itemNotFound');
+      const house = findHouse(b.houseId);
+      if (!house) throw new HttpError(404, 'houseNotFound');
+      const channel = b.channel === 'email' ? 'email' : 'whatsapp';
+      if (channel === 'email' && !house.email) throw new HttpError(400, 'houseNoEmail');
+      const wa = channel === 'whatsapp' ? dispatch.whatsappDigits(house.whatsapp) : '';
+      if (channel === 'whatsapp' && !wa) throw new HttpError(400, 'houseNoWhatsApp');
+      const due = b.due ? houseDueOf(b.due) : null;
+      if (!due) throw new HttpError(400, 'houseDue');
+      if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+      const note = String(b.note || '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, 500);
+      for (const it of chosen) {
+        if (replacingItems.has(it.id) || filmMaking.has(it.id)) throw new HttpError(409, replacingItems.has(it.id) ? 'fileBeingReplaced' : 'filmBeingMade');
+        const f = store.findItem(it.id);
+        const dz = f && store.getDesign(f.item.designId);
+        if (!f || !dz || !approvedFilesMatch(f.item, dz)) throw new HttpError(409, 'notApproved');
+        if (f.order.cancelled) throw new HttpError(409, 'orderCancelled');
+        if (waitsForPayment(f.order)) throw new HttpError(409, 'notPaidYet');
+      }
+      for (const it of chosen) filmMaking.add(it.id);
+      held = chosen.map((it) => it.id);
+      const film = await buildFilm(chosen);
+      const batchId = store.mutate((db) => `F${(db.nextFilmNumber = (db.nextFilmNumber || 0) + 1)}`);
+      fs.mkdirSync(path.join(dataDir, 'films'), { recursive: true });
+      fs.writeFileSync(path.join(dataDir, 'films', `${batchId}.pdf`), film.pdf);
+      const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
+      const { token, expires } = dispatch.signLink(auth.linkKey, { film: batchId });
+      const link = `${siteUrl}/dl/${token}`;
+      const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
+      const ar = lang === 'ar';
+      const cm = Math.round(film.lengthIn * 2.54);
+      const prints = chosen.length;
+      const lines = [
+        ar ? `أهلًا ${house.name}،` : `Hello ${house.name},`,
+        ar ? `ده فيلم DTF ${batchId} من إبداع: عرضه ٥٦ سم وطوله حوالي ${i18n.arabicDigits(String(cm))} سم، ${i18n.arabicDigits(String(prints))} منتجات، معكوس.` : `This is DTF film ${batchId} from ebda3: 56 cm wide, about ${cm} cm long, ${prints} items, mirrored.`,
+        ar ? `مطلوب جاهز يوم ${dispatch.dayText(due, 'ar')}.` : `Needed ready on ${dispatch.dayText(due, 'en')}.`,
+        ...(note ? [ar ? `ملاحظة: ${note}` : `Note: ${note}`] : []),
+        '',
+        ar ? `الملف (اللينك شغال لحد ${dispatch.dayText(expires.slice(0, 10), 'ar')}):` : `The file (the link works until ${dispatch.dayText(expires.slice(0, 10), 'en')}):`,
+        link,
+      ];
+      const text = lines.join('\n');
+      let result;
+      if (channel === 'email') {
+        const attach = film.pdf.length <= 10 * 1024 * 1024;
+        const html = `<div dir="${ar ? 'rtl' : 'ltr'}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6">${lines.map((l) => (l === link ? `<p><a href="${link}">${ar ? 'نزّل الفيلم PDF' : 'Download the film (PDF)'}</a></p>` : `<p>${escHtml(l)}</p>`)).join('')}</div>`;
+        try {
+          await notify.emailTo(house.email, ar ? `فيلم DTF ${batchId} من إبداع` : `DTF film ${batchId} from ebda3`, html, text, attach ? [{ name: `dtf-film-${batchId}.pdf`, data: film.pdf }] : []);
+        } catch (e) {
+          console.warn(`[houses] film ${batchId} to ${house.name} failed: ${e.message}`);
+          throw new HttpError(502, 'houseEmailFailed');
+        }
+        result = { status: 'sent', attached: attach };
+      } else {
+        result = { status: 'opened', whatsappUrl: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` };
+      }
+      const at = new Date().toISOString();
+      const sent = store.mutate((db) => {
+        const out = [];
+        for (const c of chosen) {
+          const f = store.findItem(c.id);
+          if (!f || !['queued', 'printing'].includes(f.item.status) || f.item.plan || tripsOut(f.item).length) continue;
+          const { order, item } = f;
+          const design = store.getDesign(item.designId);
+          const filmSides = (design.sides || []).filter((sd) => (sd.process || item.process) !== 'embroidery').map((sd) => sd.id);
+          const embSides = (design.sides || []).filter((sd) => sd.process === 'embroidery').map((sd) => sd.id);
+          const lines = plans.linesOf(item, copiesOf(item)).map((l) => ({ key: l.key, qty: l.qty }));
+          item.plan = plans.cleanPlan(item, { parts: [{ lines }], steps: [{ process: 'dtf', sides: filmSides }, { process: 'press', sides: filmSides }, ...(embSides.length ? [{ process: 'embroidery', sides: embSides }] : [])] }, copiesOf(item));
+          const job = item.plan.jobs[0];
+          const step = item.plan.steps[0];
+          const trip = { state: 'away', houseId: house.id, houseName: house.name, at, step: 'sent', due, needsSample: false, samples: [], sample: null, log: [], film: batchId };
+          job.house = trip;
+          houseLog(trip, req, { kind: 'sent', channel, files: [`DTF film ${batchId}`], due });
+          const { amount, price } = jobListCost(item, house.id, item.plan, job, step);
+          const size = item.size && (item.size.id || item.size);
+          (db.jobCharges ||= []).push({
+            id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
+            date: finance.dayOf(at), amount, priced: Boolean(price),
+            text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''} · DTF ${batchId}`, productId: item.productId,
+            jobId: job.id, process: 'dtf', part: job.part, film: batchId, createdAt: at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+          });
+          item.sends = [...(item.sends || []), { id: crypto.randomUUID(), houseId: house.id, houseName: house.name, channel, to: channel === 'email' ? house.email : `+${wa}`, files: [`DTF film ${batchId}`], at, status: result.status, jobId: job.id, film: batchId }].slice(-20);
+          item.filmBatch = { id: batchId, at, houseId: house.id, houseName: house.name };
+          if (item.status === 'queued') {
+            item.status = 'printing';
+            item.history.push({ status: 'printing', at });
+          }
+          out.push({ id: item.id, orderNumber: order.number, productName: item.productName });
+        }
+        return out;
+      });
+      res.locals.summary = enAr(`DTF film ${batchId} sent to ${house.name}: ${sent.length} items`, `فيلم DTF ${batchId} اتبعت لـ ${house.name}: ${sent.length} منتجات`);
+      res.json({ ...result, film: batchId, lengthIn: film.lengthIn, house: { id: house.id, name: house.name }, due, items: sent });
+    } catch (e) {
+      next(e);
+    } finally {
+      for (const id of held) filmMaking.delete(id);
     }
   });
 
@@ -11959,6 +12245,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       rateLimit(req, 'downloads');
       const link = dispatch.readLink(auth.linkKey, req.params.token);
       if (!link) throw new HttpError(404, 'linkExpired');
+      // (A DTF film sent to a printer, #240: its saved file.)
+      if (link.film) {
+        const fp = path.join(dataDir, 'films', `${link.film}.pdf`);
+        if (!fs.existsSync(fp)) throw new HttpError(404, 'linkExpired');
+        res.set('Cache-Control', 'private, no-store');
+        res.set('X-Robots-Tag', 'noindex');
+        return res.download(fp, `dtf-film-${link.film}.pdf`);
+      }
       const design = UUID_RE.test(link.designId) && store.getDesign(link.designId);
       if (!design || !design.orderId) throw new HttpError(404, 'linkExpired');
       const f = await makeFile(design, link.side, link.format, { rows: link.rows || null });
@@ -11977,6 +12271,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order.items.forEach((item, i) => {
         const method = item.process || getProduct(item.productId)?.process;
         if (item.kind === 'gangsheet' || !(item.status === 'queued' || item.status === 'printing')) return;
+        // (No printing in house, #240: only what isn't at a printer or workshop yet, nor planned already; the film is sent
+        // to a DTF printer as the first step of each piece's plan.)
+        if (tripsOut(item).length || item.plan) return;
         if (method === 'dtf') return list.push(adminItem(order, item, i));
         // Embroidered chest with a DTF-printed back: on the film with its printed sides only.
         const a = adminItem(order, item, i);
@@ -11986,7 +12283,71 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     return list.sort((a, b) => a.orderedAt.localeCompare(b.orderedAt));
   };
-  app.get('/api/admin/dtf-items', requireAdmin, (req, res) => res.json({ items: dtfOpen(), rollWidthIn: 22 }));
+  /** The film's PDF for the chosen jobs: every transfer of every piece, labelled (one per name-list row, per size line). */
+  async function buildFilm(chosen) {
+    const pieces = [];
+    for (const it of chosen) {
+      // Name lists: one transfer per row, each with that row's name (background + the row's picture).
+      const design = it.merge && store.getDesign(it.designId);
+      if (design && design.merge) {
+        const lays = await merge.layers(design, (n) => fs.readFileSync(store.designFile(design.id, n)), { keepAlpha: true });
+        const list = readMergeList(design);
+        for (const lay of lays) {
+          const sd = lay.side;
+          for (let r = 0; r < design.merge.count; r++) {
+            let png = lay.base;
+            if (lay.overlays && lay.overlays[r]) {
+              // The row's picture goes in its box (print pixels), as in the name-list PDF.
+              const bx = lay.box;
+              const name = await sharp()(lay.overlays[r]).resize(Math.max(1, Math.round(bx.w)), Math.max(1, Math.round(bx.h)), { fit: 'fill' }).png().toBuffer();
+              png = await sharp()(lay.base, { limitInputPixels: 130e6 }).composite([{ input: name, left: Math.round(bx.x), top: Math.round(bx.y) }]).png().toBuffer();
+            }
+            // Film labels use a Latin font: Latin text only, plus the row's size so each name goes on the right garment.
+            const row = (list && list.rows[r]) || [];
+            const vc = design.merge.variantCols || {};
+            const size = vc.size >= 0 ? row[vc.size] : pickEn(it.size.label);
+            const who = [row.filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' / ').replace(/[^\x20-\x7e]+/g, '').trim(), size && `size ${String(size).replace(/[^\x20-\x7e]+/g, '')}`].filter(Boolean).join(' · ');
+            pieces.push({
+              png,
+              widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
+              heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
+              label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${r + 1}/${design.merge.count}${who ? ` ${who}` : ''}`.slice(0, 120),
+            });
+          }
+        }
+        continue;
+      }
+      // One transfer per piece: an item of several sizes / colours gets one per piece, labelled with its size.
+      const lines = Array.isArray(it.quantities) && it.quantities.length ? it.quantities.map((l) => ({ label: [pickEn(l.color && l.color.name), pickEn(l.size.label)].filter(Boolean).join(' '), qty: l.qty })) : [{ label: pickEn(it.size.label), qty: 1 }];
+      for (const sd of it.sides) {
+        if (sd.process === 'embroidery') continue; // stitched, not printed
+        const png = fs.readFileSync(store.designFile(it.designId, `${sd.id}-print.png`));
+        for (const line of lines) {
+          for (let k = 0; k < line.qty; k++) {
+            pieces.push({
+              png,
+              widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
+              heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
+              label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${line.label}`,
+            });
+          }
+        }
+      }
+    }
+    return printfiles.filmPdf(pieces, { title: 'DTF film' });
+  }
+  app.get('/api/admin/dtf-items', requireAdmin, (req, res) => {
+    const items = dtfOpen();
+    // The places the film can go to (#240): each printer or workshop with the products it makes DTF for (from each
+    // product's «المطابع والورش»), and how it can be reached.
+    printersOnce();
+    const lists = store.db.productPrinters || {};
+    const houseList = houses().filter((h) => !h.gone).map((h) => ({
+      id: h.id, name: h.name, whatsapp: Boolean(dispatch.whatsappDigits(h.whatsapp)), email: Boolean(h.email), prefer: h.prefer || null,
+      dtfFor: Object.keys(lists).filter((pid) => (lists[pid] || []).some((x) => x.houseId === h.id && (x.kinds || []).includes('dtf'))),
+    }));
+    res.json({ items, rollWidthIn: 22, houses: houseList });
+  });
   app.post('/api/admin/dtf-film', requireAdmin, express.json(), async (req, res, next) => {
     let filmHeld = [];
     try {
@@ -12004,56 +12365,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (While the film is made, its jobs can't be sent back to Review: one sent back meanwhile stayed on it. QA 25 Nov.)
       for (const it of chosen) filmMaking.add(it.id);
       filmHeld = chosen.map((it) => it.id);
-      const pieces = [];
-      for (const it of chosen) {
-        // Name lists: one transfer per row, each with that row's name (background + the row's picture).
-        const design = it.merge && store.getDesign(it.designId);
-        if (design && design.merge) {
-          const lays = await merge.layers(design, (n) => fs.readFileSync(store.designFile(design.id, n)), { keepAlpha: true });
-          const list = readMergeList(design);
-          for (const lay of lays) {
-            const sd = lay.side;
-            for (let r = 0; r < design.merge.count; r++) {
-              let png = lay.base;
-              if (lay.overlays && lay.overlays[r]) {
-                // The row's picture goes in its box (print pixels), as in the name-list PDF.
-                const bx = lay.box;
-                const name = await sharp()(lay.overlays[r]).resize(Math.max(1, Math.round(bx.w)), Math.max(1, Math.round(bx.h)), { fit: 'fill' }).png().toBuffer();
-                png = await sharp()(lay.base, { limitInputPixels: 130e6 }).composite([{ input: name, left: Math.round(bx.x), top: Math.round(bx.y) }]).png().toBuffer();
-              }
-              // Film labels use a Latin font: Latin text only, plus the row's size so each name goes on the right garment.
-              const row = (list && list.rows[r]) || [];
-              const vc = design.merge.variantCols || {};
-              const size = vc.size >= 0 ? row[vc.size] : pickEn(it.size.label);
-              const who = [row.filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' / ').replace(/[^\x20-\x7e]+/g, '').trim(), size && `size ${String(size).replace(/[^\x20-\x7e]+/g, '')}`].filter(Boolean).join(' · ');
-              pieces.push({
-                png,
-                widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
-                heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
-                label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${r + 1}/${design.merge.count}${who ? ` ${who}` : ''}`.slice(0, 120),
-              });
-            }
-          }
-          continue;
-        }
-        // One transfer per piece: an item of several sizes / colours gets one per piece, labelled with its size.
-        const lines = Array.isArray(it.quantities) && it.quantities.length ? it.quantities.map((l) => ({ label: [pickEn(l.color && l.color.name), pickEn(l.size.label)].filter(Boolean).join(' '), qty: l.qty })) : [{ label: pickEn(it.size.label), qty: 1 }];
-        for (const sd of it.sides) {
-          if (sd.process === 'embroidery') continue; // stitched, not printed
-          const png = fs.readFileSync(store.designFile(it.designId, `${sd.id}-print.png`));
-          for (const line of lines) {
-            for (let k = 0; k < line.qty; k++) {
-              pieces.push({
-                png,
-                widthIn: sd.widthIn + 2 * (sd.bleedIn || 0),
-                heightIn: sd.heightIn + 2 * (sd.bleedIn || 0),
-                label: `${it.orderNumber} #${it.position} · ${pickEn(it.productName)} · ${pickEn(sd.name)} · ${line.label}`,
-              });
-            }
-          }
-        }
+      const film = await buildFilm(chosen);
+      // («شوف الفيلم PDF» before sending, #240: the file only, no number given out and nothing marked.)
+      if (req.body && req.body.preview === true) {
+        res.set('X-Film-Length-In', film.lengthIn.toFixed(2));
+        res.set('Access-Control-Expose-Headers', 'X-Film-Length-In');
+        return res.type('pdf').attachment('dtf-film-preview.pdf').send(film.pdf);
       }
-      const film = await printfiles.filmPdf(pieces, { title: 'DTF film' });
       const at = new Date().toISOString();
       // Number the film under the lock, so two copies never hand out the same number.
       const batchId = store.mutate((db) => {
@@ -12378,11 +12696,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
 
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
+    // c7: the answer has started (a download, a streamed PDF): Express's own handler closes the connection, as its docs
+    // say a custom handler must leave it to; writing a second answer here threw and left the download hanging.
+    if (res.headersSent) {
+      console.error(err);
+      return next(err);
+    }
     const lang = langOf(req);
     // A field sent as an object where text belongs ({"login": {"toString": 1}}) can't be turned into text: the request
     // is wrong, not the server (QA 26 Nov: a 500 from sign-in, password reset, the cart quote, shares, name lists...).
     if (err instanceof TypeError && /Cannot convert object to primitive value/.test(err.message || '')) err = Object.assign(new HttpError(400, 'badRequest'), { cause: err });
-    const status = err.status || err.statusCode || 500;
+    // c7: only a real HTTP error code (400-599) is answered with; anything else (a library's own "status", a code
+    // outside HTTP) is a server error. Express 5's res.status() throws on a code outside 100-999 (Migrating to Express 5).
+    const given = Number(err.status || err.statusCode);
+    const status = Number.isInteger(given) && given >= 400 && given <= 599 ? given : 500;
     if (status >= 500) console.error(err);
     let key = err.key;
     // Errors without a message of ours (bad JSON, a missing file...): a translated general message,

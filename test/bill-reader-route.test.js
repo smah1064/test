@@ -159,7 +159,7 @@ test('who may read, what is refused, and what is cleaned up', async () => {
 // name is used on the next read of that supplier's bill, and can be removed from the supplier's account.
 test('a material picked for a printed name is learned for that supplier, used on the next read, and can be forgotten', async () => {
   answerNow = null;
-  const m = await send('POST', '/api/admin/materials', { name: 'Blank mug 11oz', unit: 'piece', suppliers: [{ partyId: supplier.id, price: 35 }] }, as(owner));
+  const m = await send('POST', '/api/admin/materials', { name: 'Blank mug 11oz', unit: 'piece', kind: 'blank', suppliers: [{ partyId: supplier.id, price: 35 }] }, as(owner));
   assert.ok(m.status === 200 || m.status === 201, await m.clone().text());
   const mat = await m.json();
   const material = mat.material || mat;

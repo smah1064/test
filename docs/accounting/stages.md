@@ -168,3 +168,26 @@ approved picture in `docs/accounting/pictures/`. Taking them found one bug, fixe
 one books tab to another drew the new tab once with the last tab's data (a page error); a browser test now walks every
 tab both ways.
 
+
+## After the release: the testers' issues of 2 Dec 2026 (#185 to #194)
+
+The day the books went live, the testers filed ten issues; all fixed the same day (decisions D-58 to D-65; how-it-works
+§8b): a partner's receipt named «[object Object]» and signed «owner» (#185); «الحسابات» on a phone (row 1 folded, the lead
+behind «ⓘ», toolbar buttons on one line; Management's approved picture, #186); a place going below zero asked first and
+shown in red on «مستني منك» (#187); an amount too large with its own words (#188); receipt numbers on the ledger's lines
+(#189); the receipts' search in any digits (#190); a box not closed while a spend waits, a stuck one decided from
+«الإيصالات» (#191); the salaries' reminder only for a month with someone to pay (#192); the books' tables as cards on a
+phone (#193); "refill first" with enough in the box (#194).
+
+A second batch came the same afternoon (#195 to #200, D-66 to D-71): «+ أصل» broken in two; «صندوقي»'s failed photo
+hidden and no way to add it; the printed box statement with buttons and empty states; approval cards with raw fields;
+salaries approved out of order or ahead; the Arabic payslip's decimal mark printed as a box. #192's later comment (a
+month before the start date reminded after starting again) was covered by D-62.
+
+**Tests added:** `test/acct-qa-2dec.test.js` (10), six in `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js`
+(10); `test/acct-boxes.test.js` closes its box after deciding the spend left waiting.
+
+**Left for the main chat:** the older cash book forms in «الخزنة والبنوك» don't ask before a place goes below zero (their
+balances don't include the books' opening, D-60); the shared `badAmount` words in `src/i18n.js` name 10,000,000 as the
+most while the money routes take up to 100,000,000 (D-64); the approval gate's three lines that show the books' cards in
+words (how-it-works §8, D-69).

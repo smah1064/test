@@ -276,3 +276,15 @@
 #tab-marketing .mk-occ-card .st-li { align-items: flex-start; gap: 12px; }
 #tab-marketing .mk-occ-card .st-li > span { flex: none; }
 #tab-marketing .mk-occ-card .st-li > b { flex: 1; min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.6; }
+#tab-marketing .mk-fun-unseen { margin: 8px 0 0; color: #4a5160; }
+/* #183: the inner tabs on a phone: a soft edge with «‹» / «›» on a side that has more (the approved picture). */
+#tab-marketing .mk-strip-wrap { position: relative; min-width: 0; }
+#tab-marketing .mk-periods-wrap { flex: 1 1 auto; max-width: 100%; }
+#tab-marketing .mk-tabs { scroll-behavior: auto; }
+#tab-marketing .mk-tabs-arr {
+  position: absolute; top: 50%; transform: translateY(-50%); height: 100%; min-height: 44px; width: 44px; z-index: 1; border: 0; padding: 0 6px; cursor: pointer;
+  font: inherit; font-size: 24px; font-weight: 800; line-height: 1; color: #171a21; display: flex; align-items: center;
+}
+#tab-marketing .mk-tabs-arr[hidden] { display: none; }
+#tab-marketing .mk-tabs-arr[data-mk-arr="left"] { left: 0; justify-content: flex-start; background: linear-gradient(to right, #f3f4f7 45%, rgba(243, 244, 247, 0)); }
+#tab-marketing .mk-tabs-arr[data-mk-arr="right"] { right: 0; justify-content: flex-end; background: linear-gradient(to left, #f3f4f7 45%, rgba(243, 244, 247, 0)); }

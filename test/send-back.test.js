@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const LIMITS = { designs: [OPEN], orders: [OPEN] };
@@ -120,20 +121,22 @@ test('or the customer is asked to change it: their edit link is ready to send', 
   assert.match(rv.reviseLink, /^\/editor\?design=.+&rt=/);
 });
 
-test('only while it waits to print or is on the press; the press and printing houses are warned about', async () => {
+test('only while it is not finished (waiting to be sent, or at a printer or workshop); the printing houses are warned about', async () => {
+  // (No printing in house, #240: there is no press of ours; «being made» is the send itself.)
   const { it } = await approvedMug();
-  // On the press: can be sent back.
-  assert.strictEqual((await setStatus(it.id, 'printing')).status, 200);
-  // Sent to a printing house by WhatsApp first: the answer says so (to stop it there).
+  assert.strictEqual((await (await setStatus(it.id, 'printing')).json()).code, 'sendFirst');
+  // Sent to a printing house by WhatsApp first: being made, still sent back; the answer says so (to stop it there).
   const house = await (await adminJson('/api/admin/houses', { name: 'Cairo Mugs', whatsapp: '01001234567', prefer: 'whatsapp' })).json();
-  assert.strictEqual((await adminJson(`/api/admin/items/${it.id}/send`, { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] })).status, 200);
+  const sent = await adminJson(`/api/admin/items/${it.id}/send`, { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] });
+  assert.strictEqual(sent.status, 200);
+  assert.strictEqual((await sent.json()).item.status, 'printing');
   const r = await (await reopen(it.id, 'Wrong colour profile.')).json();
   assert.strictEqual(r.status, 'review');
   assert.deepStrictEqual(r.warnings.map((w) => [w.kind, w.house]), [['house', 'Cairo Mugs']]);
-  // Printed: too late to send back here.
+  // Made (back from the printer and checked): too late to send back here.
   const other = await approvedMug();
-  assert.strictEqual((await setStatus(other.it.id, 'printing')).status, 200);
-  assert.strictEqual((await setStatus(other.it.id, 'printed')).status, 200);
+  const call = (url, method, body) => admin(url, { method, headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+  assert.strictEqual((await madeOutside(call, other.it.id)).status, 200);
   const late = await reopen(other.it.id, 'Too late?');
   assert.strictEqual(late.status, 409);
   assert.strictEqual((await late.json()).code, 'reopenNotNow');

@@ -127,6 +127,12 @@ test('«هدية عيد ميلاد» / "birthday gift": the mug, the T-shirt and
       await page.click('[data-site-search]');
       await page.keyboard.type(w.gift);
       await page.waitForSelector('.site-search-list .site-search-item');
+      // (Typed a letter at a time, the list can first answer a part of the words: «birth…» → invitations. Wait for the
+      // answer to the whole words; a wrong answer still fails below, with the list in the message.)
+      await page.waitForFunction((want) => {
+        const top = [...document.querySelectorAll('.site-search-list .site-search-item')].slice(0, 3).map((a) => a.getAttribute('href')).sort();
+        return JSON.stringify(top) === JSON.stringify(want);
+      }, ['/product?id=cushion', '/product?id=mug', '/product?id=tshirt'], { timeout: 5000 }).catch(() => {});
       const got = await page.$$eval('.site-search-list .site-search-item', (as) => as.map((a) => a.getAttribute('href')));
       assert.deepStrictEqual(got.slice(0, 3).sort(), ['/product?id=cushion', '/product?id=mug', '/product?id=tshirt'], `${lang} dropdown: ${got}`);
       assert.ok(await page.locator('.site-search-try').isHidden(), `${lang}: found something, so no "try these"`);

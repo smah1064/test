@@ -1,5 +1,6 @@
 'use strict';
 const { amountText, commaAsDecimal } = require('../public/js/amount-text.js');
+const kinds = require('./material-kinds');
 
 /**
  * The finance panel's money rules (owner's plan, 29 Nov 2026: suppliers, printing houses and the cash book).
@@ -98,6 +99,9 @@ const partyOf = (db, id) => partiesOf(db).find((p) => p.id === id) || null;
  */
 function cleanBill(body, { materials = [] } = {}) {
   const b = body && typeof body === 'object' ? body : {};
+  // (ni: a printer's or workshop's invoice is never a new bill: it is matched to the jobs already on its account,
+  // «سجّل فاتورتهم» (Management, 3 Dec 2026, #240 addition 4; D-72). A bill counted that work twice.)
+  if (String(b.partyId || '').startsWith('h-')) return { error: 'billHouse' };
   if (!isDay(b.date)) return { error: 'badDate' };
   if (b.dueDate != null && b.dueDate !== '' && (!isDay(b.dueDate) || b.dueDate < b.date)) return { error: 'badDueDate' };
   if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 60) return { error: 'billLines' };
@@ -106,6 +110,8 @@ function cleanBill(body, { materials = [] } = {}) {
     if (!l || typeof l !== 'object') return { error: 'billLines' };
     const mat = l.materialId ? materials.find((m) => m.id === l.materialId) : null;
     if (l.materialId && !mat) return { error: 'badMaterial' };
+    // (wh: W-95, the owner's rule of 3 Dec 2026: a ready-made piece only comes from a customer's return, never bought.)
+    if (mat && mat.kind === 'ready') return { error: 'billReadyItem', params: { name: mat.name } };
     const what = text(l.text, 120) || (mat ? mat.name : '');
     if (!what) return { error: 'billLineText' };
     const qty = amountOf(l.qty, { min: 0.001, max: 1e6, places: 3 });
@@ -114,11 +120,28 @@ function cleanBill(body, { materials = [] } = {}) {
     if (price === undefined) return { error: 'badAmount' };
     // (A line for a material is in the material's own unit: it comes into stock as typed, so "2 cartons" of a material
     // counted in pieces would be 2 pieces. Review, 29 Nov.)
-    // (acct: a line with no material may name the account it goes to in the books, e.g. 6500 for a repair; the
-    // default is materials used, 5100. Accounting plan §5.5.)
-    const account = !mat && l.account != null && l.account !== '' ? String(l.account) : null;
-    if (account && !/^(1500|5[1-5]00|6\d{3})$/.test(account)) return { error: 'badAccount' };
-    lines.push({ ...(mat ? { materialId: mat.id } : {}), text: what, qty, unit: mat ? mat.unit : text(l.unit, 20), price, total: round2(qty * price), ...(account ? { account } : {}) });
+    // (acct: a line with no material may name the account it goes to in the books, e.g. 6500 for a repair, or its kind
+    // (D-73, Management 3 Dec 2026, #202: 'blank' → 5100, 'supply' → 5110, 'packaging' → 5150, src/material-kinds.js).
+    // With neither, the books put it on 5110 flagged «من غير نوع» (src/ledger.js NO_KIND_ACCOUNT), never "blanks" by
+    // default. Accounting plan §5.5.)
+    let account = !mat && l.account != null && l.account !== '' ? String(l.account) : null;
+    if (account && !/^(1500|5100|5110|5150|5[2-5]00|6\d{3})$/.test(account)) return { error: 'badAccount' };
+    if (!mat && !account && l.kind != null && l.kind !== '') {
+      if (!kinds.isKind(l.kind)) return { error: 'badAccount' };
+      account = kinds.usedAccount(l.kind);
+    }
+    // («ده أصل (ماكينة)», D-50, Management 2 Dec 2026: a machine bought with this bill, spread over its years. Not a
+    // material line. It goes to 1500, and saving the bill makes the machine in «الشركاء والأصول».)
+    let asset = null;
+    if (!mat && l.asset && typeof l.asset === 'object') {
+      const years = Number(String(l.asset.years == null ? '' : l.asset.years).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+      const lifeMonths = Math.round(years * 12);
+      if (!(Number.isFinite(years) && lifeMonths >= 1 && lifeMonths <= 600)) return { error: 'assetLife' };
+      if (!(qty * price > 0)) return { error: 'badAmount' };
+      asset = { lifeMonths };
+      account = '1500';
+    }
+    lines.push({ ...(mat ? { materialId: mat.id } : {}), text: what, qty, unit: mat ? mat.unit : text(l.unit, 20), price, total: round2(qty * price), ...(account ? { account } : {}), ...(asset ? { asset } : {}) });
   }
   const total = round2(lines.reduce((n, l) => n + l.total, 0));
   if (!(total > 0)) return { error: 'badAmount' };
@@ -157,9 +180,18 @@ function entriesOf(db, partyId) {
   const out = [];
   for (const b of db.bills || []) if (b.partyId === partyId && !b.void) out.push({ id: b.id, kind: 'bill', date: b.date, at: b.createdAt, debit: b.total, credit: 0, no: b.no || '', lines: b.lines, dueDate: b.dueDate || null });
   for (const j of db.jobCharges || []) if (j.partyId === partyId && !j.void) out.push({ id: j.id, kind: 'job', date: j.date, at: j.createdAt, debit: j.amount, credit: 0, orderNo: j.orderNo || '', text: j.text || '' });
+  // (ni: an extra charge on a printer's or workshop's invoice, «مصاريف زيادة على الفاتورة», D-72. The invoice itself is
+  // matched to the jobs above, never a line of its own.)
+  for (const v of db.houseInvoices || []) if (v.partyId === partyId && !v.void && v.extra && Number(v.extra.amount) > 0) out.push({ id: v.id, kind: 'extra', date: v.date, at: v.createdAt, debit: v.extra.amount, credit: 0, no: v.no, text: v.extra.reason });
   // (acct: a voided payment or return is kept, never deleted, and counts nowhere: §5.2 of the accounting plan.)
   for (const p of db.supPayments || []) if (p.partyId === partyId && !p.void) out.push({ id: p.id, kind: 'payment', date: p.date, at: p.createdAt, debit: 0, credit: p.amount, placeId: p.placeId, ref: p.ref || '', note: p.note || '' });
   for (const r of db.supReturns || []) if (r.partyId === partyId && !r.void) out.push({ id: r.id, kind: 'return', date: r.date, at: r.createdAt, debit: 0, credit: r.amount, text: r.text });
+  // (wh: our pieces a workshop spoiled or lost and Management charged to it: off what we owe it, «المخزن» stage 3, W-46.)
+  for (const m of db.stockMoves || []) {
+    if (m.kind !== 'charge' || m.partyId !== partyId || m.undone || !(Number(m.cost) > 0)) continue;
+    const mat = (db.materials || []).find((x) => x.id === m.materialId);
+    out.push({ id: m.id, kind: 'gap', date: m.date, at: m.createdAt, debit: 0, credit: m.cost, text: `${m.note || ''} ${mat ? mat.name : ''} × ${m.qty}`.trim(), orderNo: m.orderNo || '' });
+  }
   // (acct: a cheque paid to them settles like a payment, one they gave us (a refund) is the reverse; a bounced or
   // cancelled cheque counts for nothing. Accounting plan §4 cheques, stage 3.)
   for (const c of db.cheques || []) {
@@ -167,9 +199,10 @@ function entriesOf(db, partyId) {
     out.push({ id: c.id, kind: 'cheque', date: c.date, at: c.createdAt, debit: c.dir === 'in' ? c.amount : 0, credit: c.dir === 'out' ? c.amount : 0, no: c.no, ref: c.no, dueDate: c.dueDate });
   }
   // (acct: a machine bought on credit from them is owed like a bill. Accounting stage 5, D-50.)
-  for (const a of db.assets || []) if (!a.void && !a.opening && a.from && a.from.partyId === partyId) out.push({ id: a.id, kind: 'asset', date: a.date, at: a.createdAt, debit: a.cost, credit: 0, text: a.name });
+  // (One bought with a bill is on the statement as that bill already: D-50.)
+  for (const a of db.assets || []) if (!a.void && !a.opening && a.from && !a.from.billId && a.from.partyId === partyId) out.push({ id: a.id, kind: 'asset', date: a.date, at: a.createdAt, debit: a.cost, credit: 0, text: a.name });
   // (The same day: what we owe before what we paid, so the running balance never shows paying before buying.)
-  const order = { bill: 0, asset: 0, job: 1, return: 2, cheque: 3, payment: 3 };
+  const order = { bill: 0, asset: 0, job: 1, extra: 1, return: 2, gap: 2, cheque: 3, payment: 3 };
   return out.sort((a, b) => a.date.localeCompare(b.date) || order[a.kind] - order[b.kind] || String(a.at || '').localeCompare(String(b.at || '')));
 }
 /** The balance of lines: what we owe now (negative: they owe us, e.g. a payment in advance). */
@@ -367,7 +400,7 @@ function cleanCashMove(body, { places = [] } = {}) {
  * The making methods a price line can be for (Management's decision, 30 Nov 2026: "prices per step: yes"): the keys of
  * METHOD_NAMES in src/dispatch.js (a test keeps the two the same). A line without one is for any method.
  */
-const HOUSE_PROCESSES = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
+const HOUSE_PROCESSES = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book', 'press'];
 /**
  * A house's price list as sent: [{ productId, sizeId (null: every size), process? (absent: any method), first, extra }]:
  * what the house charges for one piece with one printed side, and for each extra side. At most one line per product,
@@ -427,6 +460,8 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
     if (e.kind === 'payment') return `${ar ? 'دفعة' : 'Payment'} (${placeName(e.placeId)})${e.ref ? ` ${e.ref}` : ''}`;
     if (e.kind === 'cheque') return `${ar ? 'شيك' : 'Cheque'} ${e.no || ''}`; // (acct: stage 3)
     if (e.kind === 'asset') return `${ar ? 'أصل' : 'Machine'}: ${e.text || ''}`; // (acct: stage 5)
+    if (e.kind === 'gap') return `${ar ? 'خامات سادة على الورشة' : 'Our blanks charged to them'}: ${e.text || ''}`; // (wh: stage 3)
+    if (e.kind === 'extra') return `${ar ? 'مصاريف زيادة على فاتورة' : 'Extra charge on invoice'} ${e.no || ''}: ${e.text || ''}`; // (ni: D-72)
     return `${ar ? 'مرتجع / خصم' : 'Return / discount'}: ${e.text}`;
   };
   // (Owner's decision, #75: «علينا» / «دفعنا» alone; «مدين/دائن» read the other way round in the shop's own books.)

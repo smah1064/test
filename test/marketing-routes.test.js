@@ -95,7 +95,7 @@ test('sales, paid orders and new customers come from paid orders only, on the da
   assert.strictEqual(d.totals.newCustomers, 2, 'the old customer is not new');
   assert.strictEqual(d.totals.ordered, 6, 'every order placed today');
   assert.strictEqual(d.totals.expired, 1);
-  assert.strictEqual(d.totals.bought, 100, '3 paid orders ÷ 3 visitors');
+  assert.strictEqual(d.totals.bought, 0, '#206: none of the 3 paid orders came from a visitor the counter saw (no saved design under a counted key): no visitor bought, not 3 orders ÷ 3 visitors');
   const ig = d.channels.find((c) => c.channel === 'instagram');
   assert.deepStrictEqual([ig.paidOrders, ig.sales, ig.newCustomers], [2, 900, 2]);
   const g = d.channels.find((c) => c.channel === 'google');
@@ -115,7 +115,7 @@ test('Excel: the sources table with its total', async () => {
   const lines = r.text.replace(/^﻿/, '').trim().split('\r\n');
   assert.strictEqual(lines[0], 'Source,Visits,Unique visitors,Paid orders,Bought (% of visitors),Sales (EGP),New customers');
   assert.match(lines[1], /^Instagram,1,1,2,/);
-  assert.match(lines[lines.length - 1], /^Total,3,3,3,100,1300,2$/);
+  assert.match(lines[lines.length - 1], /^Total,3,3,3,0,1300,2$/);
   const ar = await fetch(`${S.base}/api/admin/marketing.csv?from=${today()}&to=${today()}`, { headers: { Authorization: `Bearer ${owner}` } });
   const bytes = Buffer.from(await ar.arrayBuffer());
   assert.deepStrictEqual([...bytes.subarray(0, 3)], [0xef, 0xbb, 0xbf], 'a BOM: Excel reads the Arabic');

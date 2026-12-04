@@ -61,7 +61,10 @@
       phone: PHONE_LIKE.test(w) ? phoneKey(w) : '',
     })).filter((w) => w.text.length || w.phone);
     const whole = PHONE_LIKE.test(raw) && raw.replace(/\D/g, '').length >= 6 ? phoneKey(raw) : '';
-    return { words, phone: whole };
+    // (#150: a product code with its colour or size typed, «1001-02» or «1001-02-02»: the orders with an item of it, as
+    // the top search finds them. A bare «1001» stays an order's number.)
+    const code = /^\d{4}-\d{2}(-\d{2})?$/.test(raw) ? raw : '';
+    return { words, phone: whole, ...(code ? { code } : {}) };
   }
 
   // ---------- An order's facts ----------
@@ -107,9 +110,34 @@
     return ` ${norm(parts.filter((x) => x != null && x !== '').join(' '))} `;
   }
   /** Does the order match what was typed? Every word: in its text, or (a phone-like word) in its phone. */
+  /** #150: an order's items whose product code is `code` or starts with it («1001-02» = every size of that colour). */
+  function codeItems(o, code) {
+    if (!code) return [];
+    return itemsOf(o).filter((i) => [i.sku, ...(Array.isArray(i.skuLines) ? i.skuLines.map((l) => l && l.sku) : [])].some((c) => c && (c === code || String(c).startsWith(`${code}-`))));
+  }
+  /**
+   * #150 point 4: why an order matched a code: its first matching item and size, and how many more lines match.
+   * { item, line: { color, size, qty }, sku, more } or null. (An item whose sizes have different codes: the matching
+   * size; one code for the whole item: the item's own colour and size.)
+   */
+  function codeMatch(o, code) {
+    if (!code) return null;
+    const hit = (c) => Boolean(c && (c === code || String(c).startsWith(`${code}-`)));
+    const found = [];
+    for (const i of itemsOf(o)) {
+      if (Array.isArray(i.skuLines) && Array.isArray(i.quantities) && i.quantities.length) {
+        i.quantities.forEach((l, k) => { const c = i.skuLines[k] && i.skuLines[k].sku; if (hit(c) && Number(l && l.qty) > 0) found.push({ item: i, line: { color: l.color || i.color, size: l.size || i.size, qty: Number(l.qty) }, sku: c }); });
+      } else if (hit(i.sku)) {
+        const qty = Array.isArray(i.quantities) && i.quantities.length ? i.quantities.reduce((n, l) => n + (Number(l && l.qty) || 0), 0) : Math.max(1, Number(i.copies) || 1);
+        found.push({ item: i, line: { color: i.color, size: i.size, qty }, sku: i.sku });
+      }
+    }
+    return found.length ? { ...found[0], more: found.length - 1 } : null;
+  }
   function matches(o, query, withCoupon) {
     const q = typeof query === 'string' ? parseQuery(query) : query;
     if (!q.words.length) return true;
+    if (q.code && codeItems(o, q.code).length) return true;
     const phone = phoneKey((o.customer && o.customer.phone) || '');
     if (q.phone && phone && phone.includes(q.phone)) return true;
     const text = haystack(o, withCoupon);
@@ -529,6 +557,8 @@
     mount, view, emptyHtml, reset, find, unpaidOnly, preset, query, stageOf, STAGES,
     get filters() { return { ...F }; },
     // (For the tests.)
-    PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, isExactNumber, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,
+    PAGE, CHIPS, DEFAULTS, norm, phoneKey, parseQuery, matches, codeItems, codeMatch,
+    /** #150: the code typed in the list's search now, if it is one. */
+    typedCode: () => parseQuery(F.q).code || '', isExactNumber, cairoDay, apply, sortOrders, sanitize, isFiltered, moreCount, choices,
   };
 })();

@@ -15,6 +15,8 @@ const { HOUSE_PROCESSES } = require('./finance');
 function kindsOf(product) {
   if (!product) return [];
   const list = [...(Array.isArray(product.methods) && product.methods.length ? product.methods : [product.process]), ...(product.embroidery ? ['embroidery'] : [])];
+  // (No printing in house, #240: a DTF transfer is pressed on at a workshop: «كبس» is a kind of work for it too.)
+  if (list.map((k) => String(k).toLowerCase()).includes('dtf')) list.push('press');
   return [...new Set(list.filter(Boolean).map((k) => String(k).toLowerCase()))].filter((k) => HOUSE_PROCESSES.includes(k));
 }
 

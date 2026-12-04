@@ -25,12 +25,17 @@ window.AdminMarketing = (() => {
   /** Where a campaign link is posted (src/marketing-links.js PLACES), in the picture's order. */
   const PLACES = ['ig-post', 'ig-ad', 'tiktok', 'fb-ad', 'influencer', 'wa-status', 'flyer'];
   const CHANNELS = ['instagram', 'facebook', 'tiktok', 'google', 'direct', 'influencer', 'print', 'other'];
-  /** The path to purchase's rows: [step, n, width %, drop % or null]. The drop from the step before, when fewer reached it. */
-  function funnelRows(funnel) {
+  /**
+   * The path to purchase's rows: [step, n, width %, drop % or null]. The drop from the step before, when fewer reached
+   * it. «دفعوا» (#170): orders still within their hold haven't stopped, so its drop is only the orders cancelled for not
+   * paying (`more.expired`) of those placed.
+   */
+  function funnelRows(funnel, more) {
     const top = Math.max(1, ...(funnel || []).map(([, n]) => n));
     return (funnel || []).map(([step, n], i) => {
       const prev = i ? funnel[i - 1][1] : null;
-      const drop = prev && n < prev ? Math.round(100 - (n / prev) * 100) : null;
+      let drop = prev && n < prev ? Math.round(100 - (n / prev) * 100) : null;
+      if (step === 'paid' && more) drop = prev && more.expired ? Math.round((Math.min(more.expired, prev) / prev) * 100) : null;
       return [step, n, Math.max(n ? 3 : 0, Math.round((n / top) * 100)), drop];
     });
   }
@@ -177,14 +182,62 @@ window.AdminMarketing = (() => {
 
   // ---------- Parts ----------
   function tabs() {
-    return `<div class="mk-tabs" role="tablist" aria-label="${esc(t('sh.marketing'))}">${SUBS.map((s) => `<button type="button" role="tab" class="${st.sub === s ? 'on' : ''}" aria-selected="${st.sub === s}" data-mk-sub="${s}">${esc(t('mkt.tab.' + s))}</button>`).join('')}</div>`;
+    // (#183: on a phone the strip scrolls; a soft edge with «‹» / «›» shows on a side that has more. The arrows are
+    // for the finger only: the tabs themselves are the keyboard's way.)
+    return `<div class="mk-tabs-wrap mk-strip-wrap"><div class="mk-tabs" data-mk-strip="tabs" role="tablist" aria-label="${esc(t('sh.marketing'))}">${SUBS.map((s) => `<button type="button" role="tab" class="${st.sub === s ? 'on' : ''}" aria-selected="${st.sub === s}" data-mk-sub="${s}">${esc(t('mkt.tab.' + s))}</button>`).join('')}</div>${stripArrow('left')}${stripArrow('right')}</div>`;
+  }
+  // (#208: dir="ltr": «‹» / «›» are mirrored characters, so on an Arabic page «‹» was drawn as «›», pointing away from the
+  // hidden tabs, and flex-start put it on the faded side, over a tab's letters. Left to right, each points to its own side.)
+  const stripArrow = (side) => `<button type="button" class="mk-tabs-arr" data-mk-arr="${side}" dir="ltr" tabindex="-1" aria-hidden="true" hidden>${side === 'left' ? '‹' : '›'}</button>`;
+  // ---------- Strips that scroll on a phone: the inner tabs and the period chips (#183) ----------
+  // Drawn again with the tab: each starts where it was, then its chosen one slides into view if it isn't.
+  const TAB_EDGE = 48; // (room left for the arrow's soft edge, 44 px)
+  const stripLeft = {};
+  const items = (strip) => [...strip.querySelectorAll('button')];
+  function stripArrows(strip) {
+    const wrap = strip.parentElement;
+    const s = strip.getBoundingClientRect();
+    const rs = items(strip).map((b) => b.getBoundingClientRect());
+    const more = { left: rs.some((r) => r.left < s.left - 1), right: rs.some((r) => r.right > s.right + 1) };
+    for (const side of ['left', 'right']) { const a = wrap.querySelector(`[data-mk-arr="${side}"]`); if (a) a.hidden = !more[side]; }
+  }
+  /** Moves the strip so that `btn` is wholly in view, clear of the soft edges. */
+  function stripShow(strip, btn, smooth) {
+    const s = strip.getBoundingClientRect();
+    const r = btn.getBoundingClientRect();
+    let d = 0;
+    if (r.left < s.left + TAB_EDGE) d = r.left - s.left - TAB_EDGE;
+    else if (r.right > s.right - TAB_EDGE) d = r.right - s.right + TAB_EDGE;
+    if (d) strip.scrollBy({ left: d, behavior: smooth ? 'smooth' : 'auto' });
+  }
+  function fitTabs() {
+    if (!section()) return;
+    for (const strip of section().querySelectorAll('[data-mk-strip]')) {
+      const k = strip.dataset.mkStrip;
+      strip.scrollLeft = stripLeft[k] || 0;
+      const on = strip.querySelector('.on');
+      if (on) stripShow(strip, on, typeof strip.scrollBy === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+      stripArrows(strip);
+      strip.addEventListener('scroll', () => { stripLeft[k] = strip.scrollLeft; stripArrows(strip); }, { passive: true });
+    }
+  }
+  /** «‹» / «›»: one item more towards that side, in the strip the arrow belongs to. */
+  function stripStep(arrow) {
+    const side = arrow.dataset.mkArr;
+    const strip = arrow.parentElement.querySelector('[data-mk-strip]');
+    const s = strip.getBoundingClientRect();
+    const btns = items(strip);
+    const cut = side === 'left'
+      ? btns.filter((b) => b.getBoundingClientRect().left < s.left + TAB_EDGE - 1).sort((a, b) => b.getBoundingClientRect().left - a.getBoundingClientRect().left)[0]
+      : btns.filter((b) => b.getBoundingClientRect().right > s.right - TAB_EDGE + 1).sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left)[0];
+    if (cut) stripShow(strip, cut, true);
   }
   function periodBar() {
     const chips = ['today', 'week', 'month', 'quarter', 'year', 'custom'].map((p) => `<button type="button" class="na-chip${st.period === p ? ' on' : ''}" aria-pressed="${st.period === p}" data-mk-period="${p}">${esc(t('st.period.' + p))}</button>`).join('');
     const custom = st.period === 'custom'
       ? `<span class="st-custom"><label>${esc(t('st.from'))} <input type="date" data-mk-day="from" value="${esc(st.from)}"></label><label>${esc(t('st.to'))} <input type="date" data-mk-day="to" value="${esc(st.to)}"></label></span>`
       : '';
-    return `<div class="st-bar"><div class="na-chips st-periods" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${custom}<button type="button" class="btn btn-sm st-excel" data-mk-excel>⬇ ${esc(t('st.excel'))}</button></div>`;
+    return `<div class="st-bar"><div class="mk-strip-wrap mk-periods-wrap"><div class="na-chips st-periods" data-mk-strip="periods" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${stripArrow('left')}${stripArrow('right')}</div>${custom}<button type="button" class="btn btn-sm st-excel" data-mk-excel>⬇ ${esc(t('st.excel'))}</button></div>`;
   }
   /** "↑ 18% vs last month" under a tile (as «الإحصائيات»); `points` for a share (↑ 0.4 points). */
   function moveText(key, first) {
@@ -230,10 +283,14 @@ window.AdminMarketing = (() => {
   const li = (a, b, cls = '') => `<div class="st-li"><span>${a}</span><b class="${cls}">${b}</b></div>`;
   const none = (k) => `<p class="muted small st-none">${esc(t(k))}</p>`;
   function funnel() {
-    const rows = funnelRows(st.data.funnel).map(([step, n, w, drop]) => `<div class="mk-fun-r" data-mk-step="${step}"><span class="mk-fun-l">${esc(t('mkt.fun.' + step))}</span><span class="mk-fun-track"><i style="width:${w}%"></i></span><b>${esc(num(n))}</b><small>${drop == null ? '' : `<span class="${drop >= 50 ? 'st-red' : 'st-amber'}">${esc(t('mkt.fun.drop', { p: pct(drop) }))}</span>`}</small></div>`).join('');
+    const more = st.data.funnelMore || null;
+    // (#170: beside «دفعوا», the orders still within their hold: waiting for the money, not stopped.)
+    const waiting = (step) => (step === 'paid' && more && more.waiting ? `<span class="st-amber" data-mk-waiting>${esc(t('mkt.fun.waiting', { n: num(more.waiting) }))}</span>` : '');
+    const rows = funnelRows(st.data.funnel, more).map(([step, n, w, drop]) => `<div class="mk-fun-r" data-mk-step="${step}"><span class="mk-fun-l">${esc(t('mkt.fun.' + step))}</span><span class="mk-fun-track"><i style="width:${w}%"></i></span><b>${esc(num(n))}</b><small>${drop == null ? '' : `<span class="${drop >= 50 ? 'st-red' : 'st-amber'}">${esc(t('mkt.fun.drop', { p: pct(drop) }))}</span>`}${drop != null && waiting(step) ? SEP() : ''}${waiting(step)}</small></div>`).join('');
     const T = st.data.totals;
+    const unseen = more && more.unseen ? `<p class="small mk-fun-unseen" data-mk-unseen>${esc(P().plural('mkt.fun.unseen', more.unseen))}</p>` : '';
     const foot = `${t('mkt.fun.note')}${T.expired ? ` ${P().plural('mkt.fun.expired', T.expired)}` : ''}`;
-    return box('funnel', t('mkt.fun.title'), t('mkt.fun.sub', { when: t('mkt.when.' + st.period) }), `<div class="mk-fun">${rows}</div><p class="small muted mk-fun-foot">${esc(foot)}</p>`);
+    return box('funnel', t('mkt.fun.title'), t('mkt.fun.sub', { when: t('mkt.when.' + st.period) }), `<div class="mk-fun">${rows}</div>${unseen}<p class="small muted mk-fun-foot">${esc(foot)}</p>`);
   }
   const chName = (c) => t('mkt.ch.' + c);
   const chSub = (r) => t(r.channel === 'google' && r.paidVisits ? 'mkt.chs.googlePaid' : 'mkt.chs.' + r.channel);
@@ -366,7 +423,7 @@ window.AdminMarketing = (() => {
     const d = new Date(iso);
     if (!Number.isFinite(d.getTime())) return '—';
     const loc = ar() ? 'ar-EG' : 'en-GB';
-    return `${d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}${ar() ? '، ' : ', '}${d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}`;
+    return `${d.toLocaleDateString(loc, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Africa/Cairo' })}${ar() ? '، ' : ', '}${d.toLocaleTimeString(loc, { hourCycle: 'h12', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' })}`;
   };
   const govLabel = (g) => (g && g.name ? P().tr(g.name) : t('mkt.u.govNone'));
   /** How many an offer would go to now, with the chips chosen. */
@@ -506,7 +563,8 @@ window.AdminMarketing = (() => {
     const left = o.passed
       ? `<em class="st-tag t-grey">${esc(t('mkt.o.passed'))}</em>`
       : `<em class="st-tag ${o.startIn <= 30 ? 't-red' : 't-amber'}">${esc(P().plural(o.approx ? 'mkt.o.inAbout' : 'mkt.o.in', o.days))}</em>`;
-    const when = o.approx ? t('mkt.o.approx', { day: dayText(o.date, true) }) : dayText(o.date, true);
+    // (#183: «حوالي … (حسب الرؤية)» for one that moves with the moon; «حوالي …» for one only about then.)
+    const when = o.moon ? t('mkt.o.approx', { day: dayText(o.date, true) }) : o.approx ? t('mkt.o.about', { day: dayText(o.date, true) }) : dayText(o.date, true);
     const names = (o.products || []).map((id) => productName(id)).filter(Boolean);
     const count = o.cat ? (st.designCounts && st.designCounts.get(o.cat)) || 0 : null;
     const catName = o.cat ? ((st.designCats || []).find((c) => c.id === o.cat) || {}).name : null;
@@ -528,8 +586,9 @@ window.AdminMarketing = (() => {
       <label for="mk-o-ar">${esc(t('mkt.o.nameAr'))}</label><input id="mk-o-ar" data-mk-of="ar" dir="rtl" maxlength="60" value="${esc(F.ar)}">
       <label for="mk-o-en">${esc(t('mkt.o.nameEn'))}</label><input id="mk-o-en" data-mk-of="en" dir="ltr" maxlength="60" value="${esc(F.en)}">
       <label for="mk-o-date">${esc(t('mkt.o.date'))}</label><input id="mk-o-date" type="date" data-mk-of="date" value="${esc(F.date)}">
-      <label class="mk-switch-row"><input type="checkbox" data-mk-of="approx"${F.approx ? ' checked' : ''}> <span>${esc(t('mkt.o.approxBox'))}</span></label>
-      <label class="mk-switch-row"><input type="checkbox" data-mk-of="yearly"${F.yearly && !F.approx ? ' checked' : ''}${F.approx ? ' disabled' : ''}> <span>${esc(t('mkt.o.yearly'))}</span></label>
+      <label class="mk-switch-row"><input type="checkbox" data-mk-of="moon"${F.moon ? ' checked' : ''}> <span>${esc(t('mkt.o.approxBox'))}</span></label>
+      <label class="mk-switch-row"><input type="checkbox" data-mk-of="approx"${F.approx || F.moon ? ' checked' : ''}${F.moon ? ' disabled' : ''}> <span>${esc(t('mkt.o.aboutBox'))}</span></label>
+      <label class="mk-switch-row"><input type="checkbox" data-mk-of="yearly"${F.yearly && !F.moon ? ' checked' : ''}${F.moon ? ' disabled' : ''}> <span>${esc(t('mkt.o.yearly'))}</span></label>
       <label for="mk-o-lead">${esc(t('mkt.o.lead'))}</label><input id="mk-o-lead" type="number" inputmode="numeric" min="0" max="120" data-mk-of="lead" value="${esc(F.lead)}">
       <label for="mk-o-prod">${esc(t('mkt.o.products'))}</label><div class="mk-chips">${chosen}</div><select id="mk-o-prod" data-mk-occpick><option value="">${esc(t('mkt.o.addProduct'))}</option>${prods.filter(([id]) => !F.products.includes(id)).map(([id, n]) => `<option value="${esc(id)}">${esc(P().tr(n))}</option>`).join('')}</select>
       <label for="mk-o-cat">${esc(t('mkt.o.designs'))}</label><select id="mk-o-cat" data-mk-of="cat"><option value="">${esc(t('mkt.o.noCat'))}</option>${(st.designCats || []).map((c) => `<option value="${esc(c.id)}"${c.id === F.cat ? ' selected' : ''}>${esc(P().tr(c.name))}</option>`).join('')}</select>
@@ -548,8 +607,8 @@ window.AdminMarketing = (() => {
   function editOccasion(id) {
     const o = id ? st.occ.occasions.find((x) => x.id === id) : null;
     st.occEdit = o
-      ? { id: o.id, ar: o.name.ar, en: o.name.en, date: o.date, approx: Boolean(o.approx), yearly: o.yearly !== false, lead: o.lead, products: [...(o.products || [])], cat: o.cat || '' }
-      : { id: '', ar: '', en: '', date: '', approx: false, yearly: true, lead: 14, products: [], cat: '' };
+      ? { id: o.id, ar: o.name.ar, en: o.name.en, date: o.date, approx: Boolean(o.approx), moon: Boolean(o.moon), yearly: o.yearly !== false, lead: o.lead, products: [...(o.products || [])], cat: o.cat || '' }
+      : { id: '', ar: '', en: '', date: '', approx: false, moon: false, yearly: true, lead: 14, products: [], cat: '' };
     render();
     const f = $('mk-o-ar');
     if (f) f.focus();
@@ -559,7 +618,7 @@ window.AdminMarketing = (() => {
     const err = form.querySelector('[data-mk-occerr]');
     st.saving = true;
     try {
-      const body = JSON.stringify({ name: { ar: F.ar, en: F.en }, date: F.date, approx: F.approx, yearly: F.yearly, lead: Number(F.lead), products: F.products, cat: F.cat });
+      const body = JSON.stringify({ name: { ar: F.ar, en: F.en }, date: F.date, approx: F.approx || F.moon, moon: F.moon, yearly: F.yearly && !F.moon, lead: Number(F.lead), products: F.products, cat: F.cat });
       await H.api(F.id ? `/api/admin/marketing/occasions/${encodeURIComponent(F.id)}` : '/api/admin/marketing/occasions', { method: F.id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json' }, body });
       st.occEdit = null;
       if (H.toast) H.toast(t('mkt.o.saved'));
@@ -760,6 +819,7 @@ window.AdminMarketing = (() => {
     const keep = focused ? { id: focused.id, v: focused.value, a: focused.selectionStart, b: focused.selectionEnd } : null;
     el.innerHTML = `<p class="muted st-lead">${esc(lead)}</p>${tabs()}${body}`;
     if (keep) { const f = document.getElementById(keep.id); if (f) { f.value = keep.v; f.focus(); try { f.setSelectionRange(keep.a, keep.b); } catch (e) { /* not text */ } } }
+    fitTabs();
   }
 
   async function show({ auto } = {}) {
@@ -820,6 +880,8 @@ window.AdminMarketing = (() => {
     if (!el || el.dataset.mkReady) return;
     el.dataset.mkReady = '1';
     el.addEventListener('click', async (e) => {
+      const arr = e.target.closest('[data-mk-arr]');
+      if (arr) { stripStep(arr); return; }
       const sub = e.target.closest('[data-mk-sub]');
       if (sub) { st.sub = sub.dataset.mkSub; render(); await show({}); return; }
       const per = e.target.closest('[data-mk-period]');
@@ -928,7 +990,7 @@ window.AdminMarketing = (() => {
       const pick = e.target.closest('[data-mk-occpick]');
       if (pick && pick.value && st.occEdit) { st.occEdit.products.push(pick.value); render(); return; }
       const ofc = e.target.closest('[data-mk-of]');
-      if (ofc && st.occEdit) { st.occEdit[ofc.dataset.mkOf] = ofc.type === 'checkbox' ? ofc.checked : ofc.value; if (ofc.dataset.mkOf === 'approx') render(); return; }
+      if (ofc && st.occEdit) { st.occEdit[ofc.dataset.mkOf] = ofc.type === 'checkbox' ? ofc.checked : ofc.value; if (ofc.dataset.mkOf === 'moon') render(); return; }
       const gov = e.target.closest('[data-mk-gov]');
       if (gov) { st.offer.gov = gov.value; render(); return; }
       const set = e.target.closest('[data-mk-set]');
@@ -956,6 +1018,8 @@ window.AdminMarketing = (() => {
     if (typeof window.matchMedia === 'function') {
       const mq = window.matchMedia(PHONE);
       const redraw = () => { if (st.data && !el.hidden) render(); };
+      // (A phone turned, or a window narrowed: the arrows follow.)
+      window.addEventListener('resize', () => { for (const strip of el.querySelectorAll('[data-mk-strip]')) stripArrows(strip); }, { passive: true });
       if (mq.addEventListener) mq.addEventListener('change', redraw); else if (mq.addListener) mq.addListener(redraw);
     }
   }

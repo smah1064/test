@@ -12,6 +12,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.ORDER_FILTERS_SHOTS || '';
 let srv;
@@ -73,13 +74,15 @@ test.before(async () => {
   O.received = await placeOrder({ name: 'أحمد سعيد', phone: '01244455566', governorate: 'giza', city: 'الهرم' });
   // Move them along as the shop would.
   const items = async (o) => (await asOwner('/api/admin/orders', 'GET')).orders.find((x) => x.id === o.id).items;
+  // (Made at a printer, back and checked before they ship: #240, #245.)
+  for (const o of [O.delivered, O.shipped]) for (const it of await items(o)) await madeOutside(asOwner, it.id);
   await asOwner(`/api/admin/orders/${O.delivered.id}/shipment`, 'PATCH', { courier: 'Aramex', trackingNumber: '5566', delivered: true });
   await asOwner(`/api/admin/orders/${O.delivered.id}/payment`, 'PATCH', { status: 'paid' });
   await asOwner(`/api/admin/orders/${O.shipped.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: '7788-AB', shipped: true });
   const changes = await items(O.customer);
   assert.strictEqual(changes[0].status, 'review', 'a print file too small waits for the shop');
   await asOwner(`/api/admin/items/${changes[0].id}/review`, 'POST', { action: 'changes', note: 'Please send a bigger picture' });
-  for (const it of await items(O.ready)) await asOwner(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printed' });
+  for (const it of await items(O.ready)) await madeOutside(asOwner, it.id);
   await addMember('opsfilter', ['operations']);
   browser = await loadPlaywright().chromium.launch();
 });

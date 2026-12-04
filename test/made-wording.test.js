@@ -34,8 +34,9 @@ test('every made wording has its printed twin, both languages, and never says pr
   assert.strictEqual(S['check.ok.make'][1], 'جاهز للتنفيذ');
   assert.strictEqual(S['check.title.make'][1], 'فحص التصميم');
   assert.strictEqual(S['check.legendTrim.make'][1], 'حافة التصميم');
-  assert.match(S['panel.oneOff.make'][1], /^بيتعمل مخصوص ليك/);
-  assert.deepStrictEqual(['item.queued', 'item.printing', 'item.printed'].map((k) => S[k + '.make'][1]), ['في قائمة التنفيذ', 'بيتعمل دلوقتي', 'خلص، وبنغلّفه']);
+  assert.match(S['panel.oneOff.make'][1], /^بينتج مخصوص ليك/); // (the owner's word, #246)
+  // (No printing in house, Management 3 Dec 2026: the item's steps read the same for every item.)
+  assert.deepStrictEqual(['item.queued', 'item.printing', 'item.printed'].map((k) => S[k + '.make'][1]), ['هنبدأ فيه قريب', 'بنجهّزه', 'جاهز، وبنغلّفه']);
   // Printed products keep theirs.
   assert.strictEqual(S['check.ok'][1], 'جاهز للطباعة');
   assert.strictEqual(S['printArea'][1].split('،')[0], 'منطقة الطباعة');

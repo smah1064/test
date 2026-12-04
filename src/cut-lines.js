@@ -26,6 +26,8 @@
  */
 const sharp = require('sharp');
 const PDFDocument = require('pdfkit');
+const { inWorker, pngHasAlpha, onWorker } = require('./pdf-worker');
+const { K100 } = require('./pdf-slug');
 const laser = require('./laser');
 const fanFiles = require('./fan-files');
 const geom = require('../public/js/drinkware-geom');
@@ -932,7 +934,12 @@ function flattenPath(d, stepMm = 0.1) {
  * printfiles.printPdf sets them. `artwork` (the side's print PNG, bleed included) is drawn under the cut line:
  * one print-and-cut file.
  */
-function cutPdf(cut, { title = cut.title || 'Cut lines', artwork = null } = {}) {
+function cutPdf(cut, opts = {}) {
+  // c7 (#210): pdfkit decodes a transparent artwork PNG synchronously; then the file is built on a worker thread.
+  if (!onWorker && pngHasAlpha(opts.artwork)) return inWorker(__filename, '_cutPdfHere', [cut, opts]);
+  return cutPdfHere(cut, opts);
+}
+function cutPdfHere(cut, { title = cut.title || 'Cut lines', artwork = null } = {}) {
   const [vx, vy, vw, vh] = cut.view || [0, 0, cut.widthMm, cut.heightMm];
   const W = vw * PT_PER_MM;
   const H = vh * PT_PER_MM;
@@ -951,7 +958,7 @@ function cutPdf(cut, { title = cut.title || 'Cut lines', artwork = null } = {}) 
     doc.scale(PT_PER_MM).translate(-vx, -vy);
     if (artwork) doc.image(artwork, t.x - b, t.y - b, { width: t.w + 2 * b, height: t.h + 2 * b });
     if (cut.marks && cut.marks.length) {
-      doc.lineWidth(MARK_STROKE_MM).strokeColor('#000000');
+      doc.lineWidth(MARK_STROKE_MM).strokeColor(K100);
       for (const [x0, y0, x1, y1] of cut.marks) doc.moveTo(x0, y0).lineTo(x1, y1).stroke();
     }
     doc.addSpotColor(CUT_LAYER, 0, 100, 0, 0);
@@ -985,4 +992,5 @@ module.exports = {
   cutSvg,
   cutPdf,
   flattenPath,
+  _cutPdfHere: cutPdfHere,
 };

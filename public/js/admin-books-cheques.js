@@ -54,15 +54,18 @@ window.AdminBooksCheques = (() => {
     const strips = (d.due || []).map((c) => (c.dir === 'in'
       ? `<p class="bk-strip warn">⏰ ${esc(t(c.status === 'held' ? 'bk.cq.remindHeld' : 'bk.cq.remindDep', { name: c.name, v: money(c.amount), d: k.longDay(c.dueDate), when: c.days < 0 ? t('bk.cq.late', { n: num(-c.days) }) : c.days === 0 ? t('bk.cq.today') : t(c.days === 1 ? 'bk.cq.tomorrow' : c.days === 2 ? 'bk.cq.in2' : 'bk.cq.inDays', { n: num(c.days) }) }))}</p>`
       : `<p class="bk-strip ${bank && bank.balance >= c.amount ? 'ok' : 'bad'}">⏰ ${esc(t('bk.cq.remindOut', { name: c.name, v: money(c.amount), d: k.longDay(c.dueDate) }))}${bank ? ` ${esc(t(bank.balance >= c.amount ? 'bk.cq.bankOk' : 'bk.cq.bankShort', { v: money(bank.balance) }))}` : ''}</p>`)).join('');
+    // (#193: on a phone each cheque is a card: number and bank, the amount, who, then the due day, the state and the
+    // photos with their labels, the buttons full width.)
+    const L = (key) => ` data-l="${esc(t(key))}"`;
     const rows = d.list.map((c) => `<tr class="${C.open === c.id ? 'on' : ''}${c.status === 'bounced' ? ' rej' : ''}" data-bk-copen="${esc(c.id)}" tabindex="0">
-      <td><b class="bk-no">${esc(k.boxNum(c.no))}</b><small>${esc(c.bank)}</small></td>
-      <td><b><bdi dir="auto">${esc(c.name)}</bdi></b>${c.note ? `<small><bdi dir="auto">${esc(c.note)}</bdi></small>` : ''}</td>
-      <td class="n">${money(c.amount)}</td>
-      <td>${esc(k.longDay(c.dueDate))}<br>${when(k, c)}${c.status === 'bounced' && c.dir === 'in' ? `<small class="bad">${esc(t('bk.cq.backOnThem', { v: money(c.amount) }))}</small>` : ''}</td>
-      <td>${statusChip(k, c)}</td>
-      <td><span class="ac-th">${c.photos.map((n) => k.photoTag(`c-${c.id}`, n)).join('')}</span></td>
-      <td class="n">${acts(k, c)}</td></tr>`).join('');
-    const table = `<div class="na-card"><div class="bk-scroll"><table class="fin-table bk-cq"><thead><tr><th>${esc(t('bk.cq.no'))}</th><th>${esc(t(C.dir === 'in' ? 'bk.cq.from' : 'bk.cq.to'))}</th><th class="n">${esc(t('bk.cq.amount'))}</th><th>${esc(t('bk.cq.due'))}</th><th>${esc(t('bk.cq.state'))}</th><th>${esc(t('bk.cq.photos'))}</th><th></th></tr></thead>
+      <td class="c-in"><b class="bk-no">${esc(k.boxNum(c.no))}</b><small>${esc(c.bank)}</small></td>
+      <td class="c-full"><b><bdi dir="auto">${esc(c.name)}</bdi></b>${c.note ? `<small><bdi dir="auto">${esc(c.note)}</bdi></small>` : ''}</td>
+      <td class="n c-amt">${money(c.amount)}</td>
+      <td class="c-sm"${L('bk.cq.due')}>${esc(k.longDay(c.dueDate))}<br>${when(k, c)}${c.status === 'bounced' && c.dir === 'in' ? `<small class="bad">${esc(t('bk.cq.backOnThem', { v: money(c.amount) }))}</small>` : ''}</td>
+      <td class="c-sm"${L('bk.cq.state')}>${statusChip(k, c)}</td>
+      <td class="c-sm${c.photos.length ? '' : ' none'}"${L('bk.cq.photos')}><span class="ac-th">${c.photos.map((n) => k.photoTag(`c-${c.id}`, n)).join('')}</span></td>
+      <td class="n c-acts${acts(k, c) ? '' : ' none'}">${acts(k, c)}</td></tr>`).join('');
+    const table = `<div class="na-card"><div class="bk-scroll"><table class="fin-table bk-cq bk-cards"><thead><tr><th>${esc(t('bk.cq.no'))}</th><th>${esc(t(C.dir === 'in' ? 'bk.cq.from' : 'bk.cq.to'))}</th><th class="n">${esc(t('bk.cq.amount'))}</th><th>${esc(t('bk.cq.due'))}</th><th>${esc(t('bk.cq.state'))}</th><th>${esc(t('bk.cq.photos'))}</th><th></th></tr></thead>
       <tbody>${rows || `<tr><td colspan="7" class="muted">${esc(t('bk.cq.none'))}</td></tr>`}</tbody></table></div></div>`;
     return `${who}${tools}${tiles}${strips}${table}${d.one ? oneHtml(k, d.one) : ''}`;
   }
@@ -87,10 +90,10 @@ window.AdminBooksCheques = (() => {
     const details = `<table class="entry bk-cq-details"><tbody>
       ${row(t('bk.cq.amount'), money(c.amount))}
       ${c.note ? row(t('bk.cq.for'), `<bdi dir="auto">${esc(c.note)}</bdi>`) : ''}
-      ${row(t(c.dir === 'in' ? 'bk.cq.received' : 'bk.cq.issuedOn'), esc(`${k.longDay(c.date)}${first.byName ? ` · ${first.byName}` : ''}`))}
+      ${row(t(c.dir === 'in' ? 'bk.cq.received' : 'bk.cq.issuedOn'), esc(`${k.longDay(c.date)}${first.byName ? ` · ${k.whoName(first.byName)}` : ''}`))}
       ${row(t('bk.cq.due'), esc(k.longDay(c.dueDate)))}
       ${row(t('bk.cq.reminder'), esc(c.remindedAt ? t('bk.cq.remindedOn', { d: k.shortDay(c.remindedAt) }) : c.open ? t('bk.cq.remindLater') : '—'))}
-      ${row(t('bk.cq.receipt'), c.receiptNo ? `<button type="button" class="link-btn ac-link" data-bk-creceipt="${esc(c.receiptNo)}">${esc(k.boxNum(c.receiptNo))}</button> <small class="muted">${esc(t('bk.cq.receiptAuto'))}</small>` : '—')}
+      ${row(t('bk.cq.receipt'), c.receiptNo ? `<button type="button" class="link-btn ac-link" data-bk-creceipt="${esc(c.receiptNo)}">${esc(k.shownNo(c.receiptNo))}</button> <small class="muted">${esc(t('bk.cq.receiptAuto'))}</small>` : '—')}
     </tbody></table><p class="muted small">${esc(t(c.dir === 'in' ? 'bk.cq.bounceNote' : 'bk.cq.bounceNoteOut'))}</p>`;
     const actions = `<div class="ac-acts">${k.can('books.edit') && c.next.length ? c.next.filter((s) => s !== 'held').map((s) => `<button class="btn ${s === c.next[0] ? 'btn-dark' : ''}" type="button" data-bk-cmove="${esc(c.id)}|${s}">${esc(t(`bk.cq.do.${s}`))}</button>`).join('') : ''}<button class="btn" type="button" data-bk-cprint>${esc(t('bk.rc.print'))}</button></div>`;
     return `<div class="ac-grid2 bk-cone" id="bk-cone"><div class="na-card"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.cq.title', { no: k.boxNum(c.no), name: c.name }))}</h2>${actions}</div>
@@ -115,6 +118,8 @@ window.AdminBooksCheques = (() => {
       check: (x) => (!k.isDay(x.date) ? t('bk.op.needDay') : ''),
     });
     if (!v) return;
+    // (#187: a cheque we paid, cashed from a bank that holds less: asked first.)
+    if (status === 'cashed' && !(await k.placeOk(d.places, v.placeId, c.amount))) return;
     await k.send(`/api/admin/books/cheques/${encodeURIComponent(id)}/status`, 'POST', { status, date: v.date, ...(v.placeId ? { placeId: v.placeId } : {}) }, t(`bk.cq.done.${status}`));
   }
   async function create(k) {
@@ -137,7 +142,7 @@ window.AdminBooksCheques = (() => {
         { key: 'note', label: t('bk.cq.for') },
       ],
       ok: t('bk.cq.save'),
-      check: (x) => (!x.no ? t('bk.cq.needNo') : !x.bank ? t('bk.cq.needBank') : !(k.amountOf(x.amount) > 0) ? t('bk.e.amount') : !k.isDay(x.date) || !k.isDay(x.dueDate) ? t('bk.op.needDay') : ''),
+      check: (x) => (!x.no ? t('bk.cq.needNo') : !x.bank ? t('bk.cq.needBank') : k.amountErr(x.amount) ? k.amountErr(x.amount) : !k.isDay(x.date) || !k.isDay(x.dueDate) ? t('bk.op.needDay') : ''),
     });
     if (!v) return;
     const [kind, ref] = String(v.against).split(':');

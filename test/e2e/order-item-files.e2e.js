@@ -8,6 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 test('a shipped order: «التفاصيل والملفات» on its item opens the pictures and every file, read only', { timeout: 240000 }, async () => {
   const srv = await startServer();
@@ -28,6 +29,9 @@ test('a shipped order: «التفاصيل والملفات» on its item opens t
     const o = await placed.json();
     const token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
     const H = { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
+    // (Made at a printer, back and checked before it ships: #240, #245.)
+    const asAdmin = (u, method, b) => fetch(srv.base + u, { method, headers: H, body: b === undefined ? undefined : JSON.stringify(b) });
+    for (const it of o.items) assert.strictEqual((await madeOutside(asAdmin, it.id)).status, 200);
     const ship = await fetch(`${srv.base}/api/admin/orders/${o.id}/shipment`, { method: 'PATCH', headers: H, body: JSON.stringify({ courier: 'Bosta', trackingNumber: '7788', shipped: true }) });
     assert.strictEqual(ship.status, 200, await ship.text());
     const itemId = o.items[0].id;

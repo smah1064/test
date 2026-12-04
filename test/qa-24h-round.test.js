@@ -7,6 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { createApp } = require('../src/app');
+const { sendOut } = require('./made-outside');
 const preview = require('../src/preview');
 const sharp = require('sharp');
 
@@ -227,8 +228,9 @@ test('"Approve for printing" on a corrected file waiting for the customer: queue
   // The customer's link wasn't replaced: it says the proof is done, not "not valid any more".
   const token = new URLSearchParams(before.proofLink.split('?')[1]).get('t');
   assert.notStrictEqual((await call(`/api/proofs/${token}`)).status, 404);
-  const start = await call(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printing' }, owner);
-  assert.strictEqual(start.status, 200, start.text);
+  // (It can go to a printer with the corrected file: no printing in house, #240.)
+  const start = await sendOut((url, method, body) => call(url, method, body, owner), it.id);
+  assert.strictEqual(start.item.status, 'printing');
 });
 
 test('a finance cost change approved after the person became an owner changes the costs only, not the prices', async () => {

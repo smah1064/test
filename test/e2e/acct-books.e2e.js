@@ -60,7 +60,7 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
 const books = async (page, view) => {
   await page.click(`#bk-parts [data-books-view="${view}"]`);
-  await page.waitForSelector(`#bk-root:not([hidden]) .bk-lead`);
+  await page.waitForSelector(`#bk-root:not([hidden]) .bk-leadbox`); // (#186: on a phone the lead itself waits behind «ⓘ»)
 };
 /** Nothing sideways, and every button and box in the books at least 44 px tall on a phone. */
 async function phoneChecks(page, where) {
@@ -156,12 +156,14 @@ test('Finance sees the home and the reports, never the setup; Operations has no 
   await ops.ctx.close();
 });
 
-test('a phone, in Arabic and English: nothing sideways, buttons at least 44 px, four tabs then «المزيد»', async () => {
+test('a phone, in Arabic and English: nothing sideways, buttons at least 44 px, three tabs (or two) then «المزيد»', async () => {
   for (const lang of ['ar', 'en']) {
     const { ctx, page } = await open({ width: 360, lang });
     await goTab(page, 'accounts');
     await page.waitForSelector('#bk-parts [data-books-view]');
-    assert.deepStrictEqual(await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView)), ['home', 'boxes', 'receipts', 'reports']);
+    // (#229 point 4: three tabs and «المزيد» on one line; two when three don't fit in the language.)
+    const shown = await page.$$eval('#bk-parts [data-books-view]', (els) => els.map((e) => e.dataset.booksView));
+    assert.ok(['home,receipts,reports', 'home,reports'].includes(shown.join()), shown.join());
     assert.strictEqual(await page.locator('#bk-parts [data-books-more]').count(), 1);
     for (const v of ['home', 'reports', 'setup']) {
       if (v === 'setup') {
@@ -191,7 +193,9 @@ test('every tab one after another, both ways: each draws only with its own data 
   }
   // (Quickly, without waiting for each tab's data: a late answer must not draw over the next tab.)
   for (const v of ['payroll', 'cheques', 'partners', 'boxes', 'payroll', 'receipts']) await page.click(`#bk-parts [data-books-view="${v}"]`);
-  await page.waitForTimeout(1500);
+  // (c7 #210: the last tab drawn, and every answer in, instead of 1.5 s; a late answer would draw over it.)
+  await page.waitForFunction(() => /إيصال/.test((document.querySelector('#bk-root .bk-lead') || {}).textContent || ''));
+  await page.waitForLoadState('networkidle');
   assert.match(await page.textContent('#bk-root .bk-lead'), /إيصال/);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();

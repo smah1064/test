@@ -421,7 +421,8 @@
 
   // ---------- Pages ----------
   function pageUrl(n) {
-    if (state.design) return `/api/books/designs/${state.design.id}/pages/${n}.jpg?v=${state.design.version}`;
+    // (#203: the page images carry the signature the server gave with the book: they show the child.)
+    if (state.design) return `/api/books/designs/${state.design.id}/pages/${n}.jpg?v=${state.design.version}${state.design.pagesKey ? `&${state.design.pagesKey}` : ''}`;
     return `/api/books/${book.id}/sample/${n}.jpg?lang=${state.lang}`;
   }
   function showPage(n) {

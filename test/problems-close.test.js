@@ -14,6 +14,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas St' };
@@ -80,6 +81,8 @@ async function order() {
   const q = await call('/api/cart/quote', 'POST', { designIds: [d.json.id] });
   const o = await call('/api/orders', 'POST', { customer: CUSTOMER, designIds: [d.json.id], expectedTotal: q.json.total });
   assert.strictEqual(o.status, 201, o.text);
+  // Made at a printer, back and checked («سليمة ✓»): ready to ship (an order ships once every piece is done, #245).
+  for (const it of o.json.items) assert.strictEqual((await madeOutside((u, m, body) => call(u, m, body, as(owner)), it.id)).status, 200);
   return o.json;
 }
 const ship = async (o, body) => {
@@ -223,7 +226,8 @@ test('"made again" only once the item went back to Production (QA #89): after de
   assert.strictEqual(ok.status, 200, ok.text);
   assert.deepStrictEqual([ok.json.status, ok.json.resolution, ok.json.again.state], ['solved', 'remade', 'making']);
   // A later report on the same item: the earlier remake doesn't count for it.
-  for (const st of ['printing', 'printed']) assert.strictEqual((await call(`/api/admin/items/${it}`, 'PATCH', { status: st }, as(owner))).status, 200);
+  // (Made again at a printer, back and checked: no printing in house, #240.)
+  assert.strictEqual((await madeOutside((u, m, body) => call(u, m, body, as(owner)), it)).status, 200);
   assert.strictEqual((await call(`/api/admin/items/${it}/again`, 'PATCH', { shipped: true, courier: 'Bosta', trackingNumber: 'B-2' }, as(owner))).status, 200);
   assert.strictEqual((await call(`/api/admin/items/${it}/again`, 'PATCH', { delivered: true }, as(owner))).status, 200);
   await new Promise((r) => setTimeout(r, 5));

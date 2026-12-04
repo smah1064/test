@@ -28,7 +28,7 @@ test('#180: a 3-digit count is read whole in the quantity boxes', { timeout: 240
       await page.waitForSelector('#qty-field .qty-in', { state: 'visible' });
       const box = page.locator('#qty-field .qty-in').first();
       await box.fill('');
-      await box.type('100');
+      await box.pressSequentially('100'); // (c7 #210: type() is deprecated; key by key as before)
       await page.waitForTimeout(200);
       const seen = await box.evaluate((el) => {
         const cs = getComputedStyle(el);

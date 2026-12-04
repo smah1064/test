@@ -47,7 +47,7 @@ const LABELS = {
   y0Mm: L('Handle top', 'بداية اليد من فوق'),
   y1Mm: L('Handle bottom', 'نهاية اليد من تحت'),
   kind: L('Kind', 'النوع'),
-  material: L('Material', 'الخامة'),
+  material: L('Finish', 'النوع'),
   handle: L('Handle', 'اليد'),
   typed: L('Measurements', 'المقاسات'),
   name: L('Name', 'الاسم'),

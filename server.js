@@ -4,6 +4,10 @@ const path = require('path');
 const { createApp } = require('./src/app');
 const { weakPassword } = require('./src/security');
 
+// A background task's error (a save refused while another copy of the app holds the data, src/store.js, Code check #210;
+// a failed e-mail…) is logged, never left to stop the whole shop: Node 22 ends the process on an unhandled rejection.
+process.on('unhandledRejection', (err) => console.error('[unhandled]', err));
+
 const port = Number(process.env.PORT) || 3000;
 const dataDir = process.env.DATA_DIR || path.join(__dirname, 'data');
 let adminPassword = process.env.ADMIN_PASSWORD;

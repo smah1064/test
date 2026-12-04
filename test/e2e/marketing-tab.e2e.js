@@ -43,8 +43,12 @@ test.before(async () => {
   srv.marketing.analytics.flush();
   const now = new Date().toISOString();
   const order = (id, extra) => ({ id, number: `POD-${id}`, createdAt: now, customer: { name: 'X', phone: `0100000${id}` }, items: [], subtotal: 0, shipping: 0, discount: 0, total: 450, payment: { method: 'wallet', status: 'paid', paidAt: now }, ...extra });
+  // (#170: the Instagram visitor who reached checkout placed 2001: its design was saved under their key for the day.
+  // 2002 and 2003 come from visitors the counter didn't see: no design of theirs carries a counted key.)
+  const key = srv.marketing.visitorKey({ ip: '10.1.0.1', get: (h) => (/user-agent/i.test(h) ? PHONE : '') });
   srv.store.mutate((db) => {
-    db.orders.push(order('2001', { source: { channel: 'instagram', campaign: 'December hoodies' } }), order('2002', { source: { channel: 'google' }, total: 300 }),
+    db.designs['d-2001'] = { id: 'd-2001', createdAt: now, cartKey: key, productId: 'hoodie', productName: 'Hoodie', status: 'ready', orderId: '2001' };
+    db.orders.push(order('2001', { source: { channel: 'instagram', campaign: 'December hoodies' }, items: [{ designId: 'd-2001', productId: 'hoodie', productName: { en: 'Hoodie', ar: 'هودي' }, color: { id: 'black', name: { en: 'Black', ar: 'أسود' }, hex: '#111111' }, size: { id: 'M', label: 'M' }, sides: [], price: 450, status: 'new', history: [] }] }), order('2002', { source: { channel: 'google' }, total: 300 }),
       order('2003', { payment: { method: 'wallet', status: 'awaiting' }, cancelled: { at: now, reason: 'notPaid', auto: true } }));
   });
   const made = await (await post('/api/admin/staff', { name: 'Mona منى', username: 'mona', roles: ['marketing'] }, { Authorization: `Bearer ${token}` })).json();
@@ -93,11 +97,16 @@ test('«نظرة عامة»: the tiles, the path to purchase, where they come fr
   assert.deepStrictEqual(await page.$$eval('#tab-marketing .st-tile', (t) => t.map((x) => x.dataset.mkTile)), ['visits', 'uniques', 'paidOrders', 'sales', 'avgOrder', 'newCustomers', 'cac', 'roas'], 'stage 3: the cost of a new customer and the return, for Management');
   assert.match(await page.innerText('[data-mk-tile="visits"]'), /^٦\s*زيارة/);
   assert.match(await page.innerText('[data-mk-tile="uniques"]'), /^٦\s*زائر مختلف/);
-  assert.match(await page.innerText('[data-mk-tile="paidOrders"]'), /٢\s*طلب مدفوع\s*اشتروا: ٣٣٫٣٪ من الزوار/);
+  // (#206: «اشتروا من الزوار» counts visitors: of the 6 counted, only the Instagram visitor (2001) paid; 2002 came from a
+  // visitor the counter didn't see. 1 ÷ 6, not 2 orders ÷ 6 visitors.)
+  assert.match(await page.innerText('[data-mk-tile="paidOrders"]'), /٢\s*طلب مدفوع\s*اشتروا: ١٦٫٧٪ من الزوار/);
   assert.match(await page.innerText('[data-mk-tile="sales"]'), /٧٥٠/);
   const steps = await page.$$eval('#tab-marketing .mk-fun-r', (r) => r.map((x) => [x.dataset.mkStep, x.querySelector('b').innerText]));
-  assert.deepStrictEqual(steps, [['visited', '٦'], ['product', '٥'], ['editor', '٣'], ['cart', '٢'], ['checkout', '١'], ['ordered', '٣'], ['paid', '٢']]);
+  // (#170: a path: the visitor who ordered is the one who reached checkout; the two other orders under the box.)
+  assert.deepStrictEqual(steps, [['visited', '٦'], ['product', '٥'], ['editor', '٣'], ['cart', '٢'], ['checkout', '١'], ['ordered', '١'], ['paid', '١']]);
   assert.match(await page.innerText('[data-mk-step="product"] small'), /↓ ١٧٪ وقفوا هنا/);
+  assert.strictEqual(await page.innerText('[data-mk-step="paid"] small'), '', 'paid: nobody stopped');
+  assert.match(await page.innerText('[data-mk-unseen]'), /^\+ طلبين من زوار ماتعدّوش/);
   assert.match(await page.innerText('[data-mk-box="funnel"]'), /طلب واحد اتلغى لوحده/);
   const src = await page.innerText('[data-mk-box="sources"]');
   assert.match(src, /إنستجرام[\s\S]*٢ زيارة/);

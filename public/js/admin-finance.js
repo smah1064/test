@@ -15,7 +15,7 @@
  *  - «الخزنة والبنوك» (#tab-cash): each place's balance (cash box, bank, Vodafone Cash, InstaPay; Management renames or
  *    adds places) and every movement; transfers between places, deposits and withdrawals.
  *
- * - «الخامات والمخزون» (#tab-materials, part 3; owner's decisions of 29 Nov): each material, its stock (below zero is
+ * - «المخزون» (was «الخامات والمخزون»; #tab-materials, part 3; owner's decisions of 29 Nov): each material, its stock (below zero is
  *    allowed: nothing stops printing) and its low level; Finance also sees its listed prices and what its stock is worth.
  *    One material opens beside the list: its suppliers and their prices, what is left of each bill (first in, first
  *    out), its movements. Counts and waste by Operations and Finance; a material's details and prices and each
@@ -119,7 +119,17 @@ window.AdminFinance = (() => {
       const s = lineSums(l);
       if (s.qty === undefined) return { error: 'fin.e.lineQty', n, field: `line-${i}-qty` };
       if (s.price === undefined) return { error: 'fin.e.linePrice', n, field: `line-${i}-price` };
-      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price });
+      // («ده أصل (ماكينة)», D-50: how many years it lasts, 1 to 50; the books spread its price over them.)
+      let asset = null;
+      if (l.isAsset && !l.materialId) {
+        const years = Number(String(l.years == null ? '' : l.years).replace(/[٠-٩]/g, (x) => '٠١٢٣٤٥٦٧٨٩'.indexOf(x)).replace(/[٫,]/g, '.').trim());
+        if (!(years > 0 && years <= 50)) return { error: 'fin.e.assetYears', n, field: `line-${i}-years` };
+        asset = { years };
+      }
+      // (D-73, W-95: a line with no stock item says its kind, so the books put it on that kind's cost (5100 / 5110 /
+      // 5150); left unchosen, the books mark it «من غير نوع».)
+      const kind = !l.materialId && !asset && KINDS.includes(l.kind) ? l.kind : '';
+      lines.push({ ...(l.materialId ? { materialId: l.materialId } : {}), text: String(l.text || '').replace(/\s+/g, ' ').trim(), qty: s.qty, unit: String(l.unit || '').trim(), price: s.price, ...(asset ? { asset } : {}), ...(kind ? { kind } : {}) });
     }
     if (!lines.length) return { error: 'fin.e.noLines', field: 'line-0-text' };
     const { total } = billSums(lines);
@@ -157,7 +167,9 @@ window.AdminFinance = (() => {
     const lines = ((bill && bill.lines) || []).map((l) => {
       const m = l.materialId ? (materials || []).find((x) => x.id === l.materialId) : null;
       const unit = m ? word(m.unit) : UNITS.includes(l.unit) ? word(l.unit) : String(l.unit || '');
-      return { materialId: m ? m.id : '', text: String(l.text || ''), qty: String(l.qty), unit, price: String(l.price), ...(m ? { unitAuto: true } : {}) };
+      // (A line with no stock item keeps its kind, read off the account it went to: 5100 / 5110 / 5150.)
+      const kind = m ? '' : KINDS.find((k) => ACCOUNT_KIND[k] === String(l.account || '')) || '';
+      return { materialId: m ? m.id : '', text: String(l.text || ''), qty: String(l.qty), unit, price: String(l.price), ...(m ? { unitAuto: true } : {}), ...(kind ? { kind } : {}) };
     });
     return {
       no: String((bill && bill.no) || ''), date: bill && isDay(bill.date) ? bill.date : '', note: String((bill && bill.note) || ''),
@@ -269,7 +281,8 @@ window.AdminFinance = (() => {
    * The making methods a line can be for (Management's decision, 30 Nov 2026: "prices per step: yes"), as the server
    * takes them (src/finance.js HOUSE_PROCESSES); a line without one is for any method. Named by 'fin.hp.m.<method>'.
    */
-  const METHODS = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
+  // (No printing in house, #240: «كبس», pressing a DTF transfer on at a workshop, is priced like any other kind of work.)
+  const METHODS = ['dtg', 'dtf', 'sublimation', 'paper', 'uv', 'canvas', 'textile', 'embroidery', 'engrave', 'lasercut', 'cnc', 'photo', 'book', 'press'];
   /** One line per product, size (null: every size) and method (none: any method), as the server keeps them. */
   const priceKey = (x) => `${x.productId}|${x.sizeId || '*'}${x.process ? `|${x.process}` : ''}`;
   const housePriceLine = (x) => ({ productId: x.productId, sizeId: x.sizeId || null, ...(x.process ? { process: x.process } : {}), first: x.first, extra: x.extra || 0 });
@@ -393,13 +406,14 @@ window.AdminFinance = (() => {
     const first = lotQueue(lots, m.id)[0];
     return first && Number(m.stock) > 1e-9 ? first.unitCost : zeroStockCost(m, lots);
   }
-  /** A product's materials for one piece today (`sides` printed sides), as the server counts it: { total, parts }. */
-  function recipeSums(recipe, materials, lots, { sides = 1 } = {}) {
+  /** A product's materials for one piece today (its blanks, per piece), as the server counts it: { total, parts }. */
+  // (ni: a line saved per printed side before 29 Nov counts for nothing: no printing in house. §3.3 point 2.)
+  function recipeSums(recipe, materials, lots) {
     let total = 0;
-    const parts = (recipe || []).map((r) => {
+    const parts = (recipe || []).filter((r) => r.per !== 'side').map((r) => {
       const m = (materials || []).find((x) => x.id === r.materialId) || { id: r.materialId, stock: 0, suppliers: [] };
       const unitCost = unitCostNow(m, lots);
-      const qty = round3(r.qty * (r.per === 'side' ? Math.max(1, sides) : 1));
+      const qty = round3(r.qty);
       total += qty * unitCost;
       return { materialId: r.materialId, qty, unitCost, cost: round2(qty * unitCost), fromStock: Boolean(lotQueue(lots, m.id)[0] && Number(m.stock) > 1e-9) };
     });
@@ -438,9 +452,16 @@ window.AdminFinance = (() => {
    * هدية» (offered in an order's «أضف هدية», public/js/admin-gifts.js): sent as true, else left out (the server's PUT
    * replaces the whole material, so leaving it out clears it, as with `archived`).
    */
-  function checkMaterial(d) {
+  /** W-95 (the owner's rule of 3 Dec 2026): a stock item's three kinds (src/material-kinds.js, without ready-made pieces). */
+  const KINDS = ['blank', 'supply', 'packaging'];
+  /** The cost account a bill line of each kind goes to (src/material-kinds.js USED_ACCOUNT, D-73). */
+  const ACCOUNT_KIND = { blank: '5100', supply: '5110', packaging: '5150' };
+  function checkMaterial(d, { isNew = false } = {}) {
     const name = String(d.name || '').replace(/\s+/g, ' ').trim();
     if (!name) return { error: 'fin.md.e.name', field: 'name' };
+    // (W-95: a new item names its kind; an item saved before the kinds may get one here, or keep none.)
+    const kind = String(d.kind || '');
+    if ((isNew || kind) && !KINDS.includes(kind)) return { error: 'fin.md.e.kind', field: 'kind' };
     if (!UNITS.includes(d.unit)) return { error: 'fin.md.e.unit', field: 'unit' };
     const lowText = String(d.lowAt == null ? '' : d.lowAt).trim();
     const lowAt = lowText === '' ? null : qtyOf(lowText, { min: 0 });
@@ -458,13 +479,21 @@ window.AdminFinance = (() => {
       suppliers.push({ partyId: s.partyId, price: p });
     }
     const note = String(d.note || '').trim();
-    return { body: { name, unit: d.unit, lowAt, suppliers, ...(note ? { note } : {}), ...(d.archived ? { archived: true } : {}), ...(d.gift === true ? { gift: true } : {}) } };
+    return { body: { name, unit: d.unit, ...(kind ? { kind } : {}), lowAt, suppliers, ...(note ? { note } : {}), ...(d.archived ? { archived: true } : {}), ...(d.gift === true ? { gift: true } : {}) } };
   }
   /**
    * A product's recipe checked: { recipe } for the server, or { error, n, field }. Rows: [{ materialId, qty, per }]; a row
    * with no material is dropped; a material no longer used, or a line per printed side, can't be in it (the server
    * refuses both). Every line is per piece.
    */
+  /**
+   * W-95: what a recipe may take: blanks (not archived); an item saved before the kinds only while a recipe takes it
+   * already (it reads as a blank there, until it is sorted).
+   */
+  function recipeChoices(materials, recipes) {
+    const used = new Set(Object.values(recipes || {}).flatMap((r) => (r || []).filter((x) => x && x.per !== 'side').map((x) => x.materialId)));
+    return (materials || []).filter((m) => !m.archived && (m.kind === 'blank' || (!KINDS.includes(m.kind) && used.has(m.id))));
+  }
   function checkRecipe(rows, materials) {
     const recipe = [];
     for (let i = 0; i < (rows || []).length; i++) {
@@ -476,8 +505,9 @@ window.AdminFinance = (() => {
       if (recipe.some((x) => x.materialId === r.materialId)) return { error: 'fin.rc.e.twice', n, field: `mat-${i}` };
       const qty = qtyOf(r.qty, { min: 0.001, max: 1e5 });
       if (qty === undefined) return { error: 'fin.rc.e.qty', n, field: `qty-${i}` };
-      // (Blanks only, one set per piece: printing supplies are in the printing cost. Owner, 29 Nov; the server refuses it.)
+      // (Blanks only, one set per piece. Owner, 29 Nov; W-95, 3 Dec: the server refuses anything else.)
       if (r.per === 'side') return { error: 'fin.rc.e.side', n, field: `mat-${i}` };
+      if (KINDS.includes(m.kind) && m.kind !== 'blank') return { error: 'fin.rc.e.kind', n, field: `mat-${i}` };
       recipe.push({ materialId: r.materialId, qty, per: 'piece' });
     }
     return { recipe };
@@ -583,7 +613,60 @@ window.AdminFinance = (() => {
   /** «لـ» before a name in Arabic: «للخزنة (كاش)» for a name with «ال», «لـ فودافون كاش» otherwise. */
   const arTo = (s) => { const n = String(s == null ? '' : s).trim(); return n.startsWith('ال') ? `لل${n.slice(2)}` : `لـ ${n}`; };
 
-  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, METHODS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
+  // ---------- «سجّل فاتورتهم» (ni: #240): the sheet's numbers, as src/house-invoice.js works them out ----------
+  /** Last month's first and last day, the period an invoice usually covers (it can be changed). */
+  function lastMonthOf(day) {
+    const first = `${day.slice(0, 8)}01`;
+    const end = addDays(first, -1);
+    return { from: `${end.slice(0, 8)}01`, to: end };
+  }
+  const hiIn = (j, st) => (!st.from || j.date >= st.from) && (!st.to || j.date <= st.to);
+  /** The jobs ticked by the period (never one waiting in another invoice for Management). */
+  const hiTickedBy = (open, st) => new Set((open || []).filter((j) => !j.waiting && hiIn(j, st)).map((j) => j.id));
+  /**
+   * The sheet's numbers, as the server works them out: the ticked jobs and their sum, their invoice's total, the
+   * difference, what is left of it after a job's price is fixed, and what the invoice adds to their account.
+   */
+  function hinvSums(open, st) {
+    const ticked = (open || []).filter((j) => st.ticked.has(j.id));
+    const ours = round2(ticked.reduce((n, j) => n + (Number(j.amount) || 0), 0));
+    const total = String(st.total || '').trim() ? amountOf(st.total, { min: 0, max: 1e8 }) : undefined;
+    const diff = total === undefined ? null : round2(total - ours);
+    const fixJob = ticked.find((j) => j.id === st.fixId) || null;
+    const fixAmount = String(st.fixAmount || '').trim() ? amountOf(st.fixAmount, { min: 0, max: 1e7 }) : undefined;
+    const after = diff === null || !fixJob || fixAmount === undefined ? null : round2(diff - (fixAmount - fixJob.amount));
+    const exact = diff !== null && Math.abs(diff) < 0.005;
+    let added = 0;
+    if (!exact && st.how === 'fix' && fixJob && fixAmount !== undefined) added = round2(Math.max(0, fixAmount - fixJob.amount));
+    if (!exact && st.how === 'extra' && diff > 0) added = diff;
+    return { ticked, ours, total, diff, exact, fixJob, fixAmount, after, added };
+  }
+  /** The sheet checked before sending: { body } or { error: <words key>, field }. */
+  function checkHinv(d, st) {
+    const s = hinvSums(d.open, st);
+    if (!String(st.no || '').trim()) return { error: 'fin.hi.e.no', field: 'no' };
+    if (!isDay(st.date)) return { error: 'fin.e.date', field: 'date' };
+    if ((st.from && !isDay(st.from)) || (st.to && !isDay(st.to)) || (st.from && st.to && st.from > st.to)) return { error: 'fin.hi.e.period', field: 'from' };
+    if (s.total === undefined) return { error: 'fin.hi.e.total', field: 'total' };
+    if (!s.ticked.length) return { error: 'fin.hi.e.jobs', field: '' };
+    const body = { partyId: d.party.id, no: String(st.no).trim(), date: st.date, ...(st.from ? { from: st.from } : {}), ...(st.to ? { to: st.to } : {}), total: s.total, chargeIds: s.ticked.map((j) => j.id) };
+    if (!s.exact) {
+      if (!st.how) return { error: 'fin.hi.e.why', field: '' };
+      body.how = st.how;
+      if (st.how === 'fix') {
+        if (!s.fixJob) return { error: 'fin.hi.e.fixJob', field: 'fixJob' };
+        if (s.fixAmount === undefined) return { error: 'fin.hi.e.fixAmount', field: 'fixAmount' };
+        if (Math.abs(s.after) >= 0.005) return { error: 'fin.hi.e.notZero', field: 'fixAmount' };
+        body.fix = { chargeId: s.fixJob.id, amount: s.fixAmount, ...(st.fixList && s.fixJob.canList ? { priceList: true } : {}) };
+      } else if (st.how === 'extra') {
+        if (s.diff < 0) return { error: 'fin.hi.e.extraLess', field: '' };
+        if (!String(st.reason || '').trim()) return { error: 'fin.hi.e.reason', field: 'reason' };
+        body.extra = { reason: String(st.reason).trim() };
+      }
+    }
+    return { body, sums: s };
+  }
+  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, METHODS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, hinvSums, checkHinv, hiTickedBy, lastMonthOf, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, KINDS, recipeChoices, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -663,7 +746,7 @@ window.AdminFinance = (() => {
   function whenText(m) {
     if (m.at && window.AdminRoles && AdminRoles.cairoDay(m.at) === m.date) {
       try {
-        return new Date(m.at).toLocaleString(P().lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
+        return new Date(m.at).toLocaleString(P().lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' });
       } catch (e) { /* the day below */ }
     }
     return dayText(m.date);
@@ -997,6 +1080,7 @@ window.AdminFinance = (() => {
     // (acct: a cheque paid to them, or one they gave us, recorded in «الشيكات». Accounting stage 3.)
     if (e.kind === 'cheque') return t('fin.l.cheque', { no: ltr(e.no || '') });
     if (e.kind === 'asset') return t('fin.l.asset', { name: e.text || '' }); // (acct: a machine bought on credit. Stage 5.)
+    if (e.kind === 'extra') return t('fin.l.extra', { no: ltr(e.no || ''), why: e.text || '' }); // (ni: on their invoice, D-72)
     return [t('fin.l.return'), e.text].filter(Boolean).join(SEP());
   }
   function statementHtml(a) {
@@ -1102,6 +1186,8 @@ window.AdminFinance = (() => {
     if (j.redo) out.push(j.amount > 0.004 ? tag(t('fin.j.redoCharged')) : tag(t('fin.j.redo'), 'red'));
     if (j.noPrice) out.push(`<span class="na-tag amber" data-fin-noprice>${esc(t('fin.j.noPrice'))}</span>`);
     if (j.state) out.push(tag(t(`fin.j.${j.state}`), j.state === 'away' ? 'blue' : 'green'));
+    // (ni: matched to their invoice, «سجّل فاتورتهم». #240.)
+    if (j.matched) out.push(`<span class="na-tag green" data-fin-matched>${esc(t('fin.hi.matchedTag', { no: j.matched.no }))}</span>`);
     return out.join(' ');
   }
   /** A cost put right: what it was before, when that says something (a job that had no price simply had none). */
@@ -1142,7 +1228,7 @@ window.AdminFinance = (() => {
       <h1 class="fin-h1"><bdi>${esc(p.name)}</bdi></h1>
       ${S.err ? `<p class="na-note bad">${esc(S.err)}</p>` : ''}
       <div class="fin-head"><div class="fin-facts">${tag(partyLabel(p), k === 'house' ? 'blue' : '')}${p.gone ? ` ${tag(t('fin.gone'))}` : p.archived ? ` ${tag(t('fin.archived'))}` : ''}${facts ? ` <span class="muted">${esc(facts)}</span>` : ''}</div>
-        ${p.gone && !settleable(p, bal) ? '' : `<div class="fin-actions">${p.gone ? '' : `<button type="button" class="btn btn-primary" data-fin="bill-new" data-id="${esc(p.id)}">${I('plus')}${esc(t('fin.newBillBtn'))}</button>`}<button type="button" class="btn" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button><button type="button" class="btn" data-fin="return">${esc(t('fin.returnBtn'))}</button>${p.gone ? '' : `<button type="button" class="btn" data-fin="edit">${esc(t('fin.editBtn'))}</button>`}</div>`}</div>
+        ${p.gone && !settleable(p, bal) ? '' : `<div class="fin-actions">${p.gone ? '' : k === 'house' ? `<button type="button" class="btn btn-primary" data-fin="hinv-new" data-id="${esc(p.id)}">${I('file')}${esc(t('fin.hi.title'))}</button>` : `<button type="button" class="btn btn-primary" data-fin="bill-new" data-id="${esc(p.id)}">${I('plus')}${esc(t('fin.newBillBtn'))}</button>`}<button type="button" class="btn" data-fin="pay" data-id="${esc(p.id)}">${esc(t('fin.payBtn'))}</button><button type="button" class="btn" data-fin="return">${esc(t('fin.returnBtn'))}</button>${p.gone ? '' : `<button type="button" class="btn" data-fin="edit">${esc(t('fin.editBtn'))}</button>`}</div>`}</div>
       ${k === 'house' ? houseTiles(a) : `<div class="na-nums fin-tiles">
         ${tile('balance', money(Math.abs(bal)), t(bal < -0.004 ? `fin.a.ahead.${k}` : `fin.a.owe.${k}`))}
         ${tile('overdue', money(s.overdue || 0), s.overdue > 0 && s.oldestOverdue ? t('fin.a.late', { date: dayText(s.oldestOverdue) }) : t('fin.a.noLate'), s.overdue > 0 ? 'bad' : '')}
@@ -1150,6 +1236,7 @@ window.AdminFinance = (() => {
         ${tile('paid', money(s.paidYear || 0), t('fin.a.paidYear'))}
       </div>`}
       ${accountWaitsHtml(a)}
+      ${k === 'house' ? hinvCardHtml(a) : ''}
       ${k === 'house' ? `<div class="fin-two${p.gone ? ' one' : ''}">${p.gone ? '' : pricesHtml(a)}${jobsHtml(a)}</div>` : ''}
       <div class="na-card fin-statement">
         <div class="fin-st-head"><h2 class="na-h2">${esc(t('fin.st.title'))}</h2>
@@ -1299,7 +1386,8 @@ window.AdminFinance = (() => {
   /** A supplier on credit: the bill starts on credit; else (cash, or none chosen yet) paid all now. */
   const modeFor = (p) => (p && p.termsDays > 0 ? 'credit' : 'all');
   function startBill(partyId) {
-    const p = partyById(partyId);
+    // (ni: never a printer or workshop: its invoice is «سجّل فاتورتهم» on its account. #240 addition 4.)
+    const p = [partyById(partyId)].find((x) => x && x.kind !== 'house') || null;
     const date = today();
     // (modeTyped / dueTyped: the way of paying or the due day chosen by hand; until then they follow the supplier chosen.)
     S.bill = {
@@ -1314,7 +1402,8 @@ window.AdminFinance = (() => {
     const d = S.bill;
     const data = S.parties;
     if (!d || !data) return `<p class="na-loading">${esc(t('fin.loading'))}</p>`;
-    const list = data.parties.filter((p) => !p.gone && (!p.archived || p.id === d.partyId));
+    // (ni: suppliers only: a printer's or workshop's invoice is «سجّل فاتورتهم» on its account. #240 addition 4.)
+    const list = data.parties.filter((p) => p.kind !== 'house' && !p.gone && (!p.archived || p.id === d.partyId));
     const group = (kind, key) => {
       const g = list.filter((p) => p.kind === kind).sort((a, b) => String(a.name).localeCompare(String(b.name)));
       return g.length ? `<optgroup label="${esc(t(key))}">${g.map((p) => `<option value="${esc(p.id)}"${p.id === d.partyId ? ' selected' : ''}>${esc(p.name)}</option>`).join('')}</optgroup>` : '';
@@ -1341,7 +1430,11 @@ window.AdminFinance = (() => {
         <td class="fin-lc-price"><label><span class="fin-cl">${col('price')}</span><input type="text" inputmode="decimal" data-fin-money data-l="price" data-i="${i}" name="line-${i}-price" value="${esc(l.price)}" maxlength="14" dir="ltr" autocomplete="off" aria-label="${col('price')} ${n}"></label></td>
         <td class="fin-lt"><span class="fin-cl">${col('total')}</span><b data-lt="${i}"></b></td>
         <td class="fin-ldel">${d.lines.length > 1 ? `<button type="button" class="btn btn-sm" data-fin="line-del" data-i="${i}" aria-label="${esc(t('fin.b.del', { n: P().num(i + 1) }))}" title="${esc(t('fin.b.del', { n: P().num(i + 1) }))}">${I('x')}</button>` : ''}</td>
-      </tr>`; }).join('');
+      </tr>${l.materialId ? '' : `<tr class="fin-asset-row" data-asset-row="${i}"><td colspan="${withMat ? 7 : 6}">
+        <label class="fin-asset-tick"><input type="checkbox" data-l="isAsset" data-i="${i}" name="line-${i}-asset"${l.isAsset ? ' checked' : ''}> ${esc(t('fin.b.asset'))}</label>
+        ${l.isAsset ? `<label class="fin-asset-years">${esc(t('fin.b.assetYears'))} <input type="text" class="fin-in" inputmode="decimal" data-l="years" data-i="${i}" name="line-${i}-years" value="${esc(l.years || '')}" maxlength="4" dir="ltr" autocomplete="off"></label><span class="muted small fin-asset-hint">${esc(t('fin.b.assetHint'))}</span>`
+    : `<label class="fin-line-kind">${esc(t('fin.b.kind'))} <select class="fin-in" data-l="kind" data-i="${i}" name="line-${i}-kind">${['', ...KINDS].map((k) => `<option value="${k}"${(l.kind || '') === k ? ' selected' : ''}>${esc(k ? t(`wh.kind.${k}`) : t('fin.b.kindNone'))}</option>`).join('')}</select></label><span class="muted small fin-asset-hint">${esc(t('fin.b.kindHint'))}</span>`}
+      </td></tr>`}`; }).join('');
     return `<div class="fin" data-fin-screen="bill">
       <div class="fin-top">${backBtn('bill-cancel')}</div>
       <h1 class="fin-h1">${esc(t('fin.b.title'))}</h1>
@@ -1349,7 +1442,7 @@ window.AdminFinance = (() => {
         ${list.length ? '' : `<p class="na-note warn">${esc(t('fin.b.noParties'))}</p>`}
         ${d.copyOf ? `<p class="na-note" data-fin-copynote>${esc(t('fin.b.copyNote'))}${d.copyOf.pending ? ` ${esc(t('fin.b.copyWait'))}` : ''}</p>` : ''}
         <div class="fin-grid3">
-          <label>${esc(t('fin.b.party'))}<select data-b="partyId" name="partyId"><option value="">${esc(t('fin.b.pick'))}</option>${group('supplier', 'fin.b.groupSup')}${group('house', 'fin.b.groupHouse')}</select></label>
+          <label>${esc(t('fin.b.party'))}<select data-b="partyId" name="partyId"><option value="">${esc(t('fin.b.pick'))}</option>${group('supplier', 'fin.b.groupSup')}</select></label>
           <label>${esc(t('fin.b.no'))}<input type="text" data-b="no" value="${esc(d.no)}" maxlength="40" dir="ltr" autocomplete="off"></label>
           <label>${esc(t('fin.b.date'))}<input type="date" data-b="date" name="date" value="${esc(d.date)}" dir="ltr" required></label>
         </div>
@@ -1432,6 +1525,8 @@ window.AdminFinance = (() => {
       if (r.error) return billError(r);
       // (QA #76: a price or «مدفوع دلوقتي» typed like "1,5" is asked about first; what was answered stays with the bill.)
       d.sure = d.sure || [];
+      // wh: a bill started from a warehouse receipt note (#219) is matched to it, while its supplier is still the note's.
+      if (d.receiptId && d.partyId === d.receiptParty) r.body.receiptId = d.receiptId;
       // (#102: filled from a photo: the read's id goes with the bill, so the photo stays with it.)
       if (d.read && d.read.readId) r.body.readId = d.read.readId;
       // (#103: …and each line says which line of the read it was, and the unit factor answered: the server learns from it.)
@@ -1486,7 +1581,7 @@ window.AdminFinance = (() => {
     }
     drawn.parties = sigParties();
   }
-  const sigParties = () => JSON.stringify([P().lang, S.view, S.err, S.view === 'account' ? S.account : S.parties, S.custom, S.period, isMgmt()]);
+  const sigParties = () => JSON.stringify([P().lang, S.view, S.err, S.view === 'account' ? [S.account, S.hinv] : S.parties, S.custom, S.period, isMgmt()]);
   /** Typing in this tab (a box, a list): the 15-second refresh leaves it as it is. */
   const typingIn = (box) => {
     const a = document.activeElement;
@@ -1502,6 +1597,11 @@ window.AdminFinance = (() => {
     S.account = await o.api(`/api/admin/parties/${encodeURIComponent(S.partyId)}${q.toString() ? `?${q}` : ''}`);
     // A printing house's price list names products: their names and sizes, read once (the list comes with the account).
     const p = S.account.party;
+    // (ni: a printer's or workshop's invoices: what waits, a difference not accepted. Nothing when not there yet.)
+    S.hinv = null;
+    if (p.kind === 'house' && !p.gone) {
+      try { S.hinv = await o.api(`/api/admin/house-invoices?partyId=${encodeURIComponent(p.id)}`); } catch (e) { if (e.status === 401) throw e; }
+    }
     if (p.kind === 'house' && !p.gone && p.houseId && !S.products) {
       try {
         S.products = (await o.api(`/api/admin/houses/${encodeURIComponent(p.houseId)}/prices`)).products || [];
@@ -1976,6 +2076,316 @@ window.AdminFinance = (() => {
     return r;
   }
 
+  // ==================== «سجّل فاتورتهم»: a printer's or workshop's invoice matched to its open jobs ====================
+  // (N-7, Management's approval of 3 Dec 2026, #240 additions 4 to 6; pictures docs/no-inhouse/pictures/ni-7a-*; the
+  // server: src/house-invoice-routes.js. In the finance panel's own side sheet, as a material's.)
+  let hsheet = null; // { dlg, d: the server's answer, st: what is typed }
+  const hiJobs = (n) => P().plural('fin.hi.jobs', n);
+  const hiSize = (j) => (j.size == null ? '' : typeof j.size === 'object' ? P().tr(j.size) : String(j.size));
+  const hiWhat = (j) => [Number(j.pieces) > 1 ? P().plural('fin.j.pieces', Number(j.pieces)) : P().plural('fin.j.pieces', 1), Number(j.sides) > 1 ? P().plural('fin.j.sides', Number(j.sides)) : ''].filter(Boolean).join(SEP());
+  function hiTags(j, st) {
+    const out = [];
+    if (j.redo) out.push(j.amount > 0.004 ? tag(t('fin.j.redoCharged')) : tag(t('fin.hi.redo'), 'red'));
+    if (!j.priced) out.push(tag(t('fin.j.noPriceNow'), 'amber'));
+    if (j.waiting) out.push(tag(t('fin.hi.waitingJob'), 'amber'));
+    if (st.how === 'fix' && st.fixId === j.id && amountOf(st.fixAmount, { min: 0, max: 1e7 }) !== undefined) out.push(`<span class="na-tag amber" data-hi-fixtag>${esc(t('fin.hi.fixedTo', { amount: P().num(amountOf(st.fixAmount, { min: 0, max: 1e7 })) }))}</span>`);
+    return out.join(' ');
+  }
+  function hiJobsHtml(d, st, phone) {
+    const open = d.open || [];
+    if (!open.length) return `<p class="muted fin-allpaid" data-hi-nojobs>${esc(t('fin.hi.noJobs'))}</p>`;
+    const inside = open.filter((j) => hiIn(j, st));
+    const before = open.filter((j) => st.from && j.date < st.from);
+    const after = open.filter((j) => st.to && j.date > st.to);
+    const box = (j) => `<input type="checkbox" class="fin-hi-tick" data-hi-tick="${esc(j.id)}"${st.ticked.has(j.id) ? ' checked' : ''}${j.waiting ? ' disabled' : ''} aria-label="${esc(t('fin.hi.onInvoice', { no: orderRef(j.orderNo) || j.text }))}">`;
+    const amt = (j) => (phone ? `<b>${esc(money(j.amount))}</b>` : `<b>${esc(P().num(j.amount))}</b>`);
+    const row = (j) => {
+      const tags = hiTags(j, st);
+      const what = hiWhat(j);
+      const off = st.ticked.has(j.id) ? '' : ' off';
+      if (phone) {
+        return `<label class="fin-hi-jrow${off}" data-hi-row="${esc(j.id)}">${box(j)}
+          <span class="fin-hi-jmain"><span class="fin-hi-jhead"><b>${esc(orderRef(j.orderNo))}</b> <span data-hi-tags>${tags}</span></span>
+            <span class="fin-hi-jwhat"><bdi>${esc(j.text)}</bdi></span>
+            <small>${esc([j.process ? methodName(j.process) : '', what, dayText(j.date)].filter(Boolean).join(SEP()))}</small></span>
+          <span class="fin-hi-amt">${amt(j)}</span></label>`;
+      }
+      return `<tr class="fin-hi-tr${off}" data-hi-row="${esc(j.id)}">
+        <td class="fin-hi-c"><label class="fin-hi-cbox">${box(j)}</label></td>
+        <td><b>${esc(orderRef(j.orderNo))}</b><small class="fin-hi-nw">${esc(dayText(j.date))}</small></td>
+        <td><span class="fin-hi-jwhat"><bdi>${esc(j.text)}</bdi></span> <span data-hi-tags>${tags}</span><small>${esc(what)}</small></td>
+        <td><bdi dir="ltr" class="fin-hi-nw">${esc(hiSize(j) || '—')}</bdi></td>
+        <td>${esc(j.process ? methodName(j.process) : '—')}</td>
+        <td class="fin-hi-num">${amt(j)}</td></tr>`;
+    };
+    const group = (words) => (phone ? `<div class="fin-hi-grp">${esc(words)}</div>` : `<tr class="fin-hi-grp"><td colspan="6">${esc(words)}</td></tr>`);
+    const parts = [];
+    if (inside.length) parts.push(group(t('fin.hi.gIn', { jobs: hiJobs(inside.length) })) + inside.map(row).join(''));
+    if (before.length) parts.push(group(t('fin.hi.gBefore')) + before.map(row).join(''));
+    if (after.length) parts.push(group(t('fin.hi.gAfter')) + after.map(row).join(''));
+    if (phone) return `<div class="na-list fin-hi-jlist">${parts.join('')}</div>`;
+    const c = (k) => esc(t(`fin.hi.c.${k}`));
+    const can2 = open.filter((j) => !j.waiting);
+    const all = can2.length && can2.every((j) => st.ticked.has(j.id));
+    return `<div class="fin-hi-twrap"><table class="fin-table fin-hi-jt"><thead><tr><th class="fin-hi-c"><label class="fin-hi-cbox"><input type="checkbox" class="fin-hi-tick" data-hi-all${all ? ' checked' : ''} aria-label="${esc(t('fin.hi.all'))}"></label></th><th>${c('order')}</th><th>${c('product')}</th><th>${c('size')}</th><th>${c('step')}</th><th class="fin-hi-num">${c('price')}</th></tr></thead><tbody>${parts.join('')}</tbody></table></div>`;
+  }
+  function hiFixOptions(s, st) {
+    const opts = s.ticked.map((j) => `<option value="${esc(j.id)}"${j.id === st.fixId ? ' selected' : ''}>${esc([orderRef(j.orderNo), j.text, money(j.amount)].filter(Boolean).join(' · '))}</option>`).join('');
+    return `<option value="">${esc(t('fin.b.pick'))}</option>${opts}`;
+  }
+  function hinvSheetHtml(d, st) {
+    const phone = window.matchMedia && window.matchMedia('(max-width: 700px)').matches;
+    const field = (name, label, value, { type = 'text', hint = '', money: isMoney = false, cls = '' } = {}) => `<label class="${cls}"><span>${esc(label)}${hint ? ` <span class="hint">${esc(hint)}</span>` : ''}</span>${type === 'date'
+      ? `<input type="date" name="${name}" data-hi="${name}" value="${esc(value)}" dir="ltr">`
+      : `<input type="text" name="${name}" data-hi="${name}" value="${esc(value)}" dir="ltr" autocomplete="off" maxlength="${isMoney ? 20 : 40}"${isMoney ? ' inputmode="decimal" data-fin-money' : ''}>`}</label>`;
+    const last = (d.invoices || []).find((v) => !v.void);
+    const opt = (how, title, sub, more = '') => `<div class="fin-opt fin-hi-opt${st.how === how ? ' on' : ''}" data-hi-opt="${how}"><label><input type="radio" name="hi-how" value="${how}" data-hi="how"${st.how === how ? ' checked' : ''}> <span>${esc(title)}</span></label><small>${esc(sub)}</small>${more}</div>`;
+    const fix = `<div class="na-form fin-hi-fix" data-hi-fixbox${st.how === 'fix' ? '' : ' hidden'}>
+        <label>${esc(t('fin.hi.which'))}<select name="fixJob" data-hi="fixId"></select></label>
+        ${field('fixAmount', t('fin.hi.theirPrice'), st.fixAmount, { money: true, hint: t('fin.hi.egp') })}
+        <label class="fin-hi-chk" data-hi-listbox hidden><input type="checkbox" data-hi="fixList"${st.fixList ? ' checked' : ''}> <span data-hi-listwords></span></label>
+        <p class="na-note fin-hi-zero" data-hi-zero hidden></p>
+      </div>`;
+    const extra = `<div class="na-form fin-hi-fix" data-hi-extrabox${st.how === 'extra' ? '' : ' hidden'}>
+        <label>${esc(t('fin.hi.reason'))}<input type="text" name="reason" data-hi="reason" value="${esc(st.reason)}" dir="auto" maxlength="120" autocomplete="off" placeholder="${esc(t('fin.hi.reasonPh'))}"></label></div>`;
+    return `<form class="fin-hi-form" data-hi-form novalidate>
+      <header class="fin-sheet-head"><div class="fin-sheet-h"><h2 id="fin-sheet-h">${esc(t('fin.hi.title'))}: <bdi>${esc(d.party.name)}</bdi></h2></div>
+        <button type="button" class="btn btn-sm fin-x" data-hi-close aria-label="${esc(t('fin.close'))}" title="${esc(t('fin.close'))}">${I('x')}</button></header>
+      <div class="fin-sheet-body" data-fin-hinv>
+        <p class="na-note fin-hi-lead">${esc(t('fin.hi.lead'))}</p>
+        <section class="na-card na-form fin-hi-inv"><h3>${esc(t('fin.hi.theirs'))}</h3>
+          <div class="two">${field('no', t('fin.hi.no'), st.no)}${field('date', t('fin.hi.date'), st.date, { type: 'date' })}</div>
+          <div class="two">${field('from', t('fin.hi.from'), st.from, { type: 'date' })}${field('to', t('fin.hi.to'), st.to, { type: 'date' })}</div>
+          <p class="hint fin-hi-hint">${esc(t('fin.hi.periodHint'))}</p>
+          <div class="two fin-hi-total">${field('total', t('fin.hi.total'), st.total, { money: true, hint: t('fin.hi.egp') })}
+            <label><span>${esc(t('fin.hi.photo'))} <span class="hint">${esc(t('fin.hi.optional'))}</span></span><button type="button" class="btn fin-hi-photo" data-hi-photo>${I('file')}<span data-hi-photoname>${esc(st.photoName || t('fin.hi.photoPick'))}</span></button><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" data-hi-file hidden></label></div>
+        </section>
+        <section class="na-card fin-hi-jobs"><div class="fin-hi-h3row"><h3>${esc(t('fin.hi.jobsTitle'))}</h3><span class="muted small">${esc(hiJobs((d.open || []).length))}</span></div>
+          <p class="muted small fin-hi-sub">${esc(t('fin.hi.jobsSub'))}</p>
+          <div data-hi-jobs>${hiJobsHtml(d, st, phone)}</div>
+          <p class="fin-hi-ticked" data-hi-ticked></p>
+        </section>
+        <section class="fin-hi-cmp" data-hi-cmp aria-live="polite"></section>
+        <section class="na-card fin-hi-diff" data-hi-diff hidden><h3 data-hi-diffh></h3>
+          ${opt('fix', t('fin.hi.fix'), t('fin.hi.fixSub'), fix)}
+          ${opt('extra', t('fin.hi.extra'), t('fin.hi.extraSub'), extra)}
+          ${opt('dispute', t('fin.hi.dispute'), '', '')}
+          <p class="fin-hi-rule">${esc(t('fin.hi.rule', { amount: money(d.payLimit || 0) }))}</p>
+        </section>
+        <section class="na-card fin-hi-save"><h3>${esc(t('fin.hi.whenSave'))}</h3><ul class="fin-hi-list" data-hi-list></ul>
+          ${last ? `<p class="muted small fin-hi-before">${I('file')}<span>${esc(t('fin.hi.before', { no: last.no, date: dayText(last.date, { year: true }), jobs: hiJobs((last.chargeIds || []).length), total: money(last.total) }))}</span></p>` : ''}
+        </section>
+        <p class="na-note bad" data-hi-err role="alert" hidden></p>
+      </div>
+      <div class="fin-sheet-acts"><button type="button" class="btn" data-hi-close>${esc(t('me.cancel'))}</button><button type="submit" class="btn btn-primary" data-hi-save></button></div>
+    </form>`;
+  }
+  /** Everything worked out from what is typed, drawn in place (the boxes being typed in are never drawn again). */
+  function hinvRefresh() {
+    if (!hsheet) return;
+    const { dlg, d, st } = hsheet;
+    const q = (sel) => dlg.querySelector(sel);
+    const s = hinvSums(d.open, st);
+    q('[data-hi-ticked]').innerHTML = `<span>${esc(t('fin.hi.ticked', { jobs: hiJobs(s.ticked.length) }))}</span> <b>${esc(money(s.ours))}</b>`;
+    q('[data-hi-cmp]').innerHTML = `<div><span>${esc(t('fin.hi.theirs'))}</span><b>${s.total === undefined ? '—' : esc(P().num(s.total))}</b></div><i aria-hidden="true">·</i><div><span>${esc(t('fin.hi.ours'))}</span><b>${esc(P().num(s.ours))}</b></div><i aria-hidden="true">·</i><div class="d${s.exact ? ' ok' : ''}"><span>${esc(t('fin.hi.diff'))}</span><b data-hi-diffv>${s.diff === null ? '—' : esc(P().num(s.diff))}</b></div>`;
+    for (const r of dlg.querySelectorAll('[data-hi-row]')) {
+      r.classList.toggle('off', !st.ticked.has(r.dataset.hiRow));
+      const j = (d.open || []).find((x) => x.id === r.dataset.hiRow);
+      const tg = r.querySelector('[data-hi-tags]');
+      if (j && tg) tg.innerHTML = hiTags(j, st);
+    }
+    const all = q('[data-hi-all]');
+    if (all) { const can2 = (d.open || []).filter((j) => !j.waiting); all.checked = can2.length > 0 && can2.every((j) => st.ticked.has(j.id)); }
+    // The difference and why.
+    const showDiff = s.diff !== null && !s.exact && s.ticked.length > 0;
+    q('[data-hi-diff]').hidden = !showDiff;
+    if (showDiff) {
+      q('[data-hi-diffh]').textContent = t('fin.hi.why', { amount: money(Math.abs(s.diff)) });
+      for (const o2 of dlg.querySelectorAll('[data-hi-opt]')) o2.classList.toggle('on', o2.dataset.hiOpt === st.how);
+      q('[data-hi-fixbox]').hidden = st.how !== 'fix';
+      q('[data-hi-extrabox]').hidden = st.how !== 'extra';
+      const sel = q('[data-hi-fixbox] select');
+      const sig = s.ticked.map((j) => j.id).join(',') + st.fixId;
+      if (sel.dataset.sig !== sig) { sel.innerHTML = hiFixOptions(s, st); sel.dataset.sig = sig; }
+      const lb = q('[data-hi-listbox]');
+      lb.hidden = !(s.fixJob && s.fixJob.canList);
+      if (s.fixJob) q('[data-hi-listwords]').textContent = t('fin.hi.listToo', { what: [s.fixJob.text, s.fixJob.process ? methodName(s.fixJob.process) : ''].filter(Boolean).join(SEP()), amount: money(s.fixAmount === undefined ? s.fixJob.amount : s.fixAmount) });
+      const z = q('[data-hi-zero]');
+      z.hidden = s.after === null;
+      if (s.after !== null) {
+        const zero = Math.abs(s.after) < 0.005;
+        z.className = `na-note fin-hi-zero ${zero ? 'ok' : 'warn'}`;
+        z.innerHTML = zero ? `${I('check')}<span>${esc(t('fin.hi.zero'))}</span>` : `<span>${esc(t('fin.hi.stillDiff', { amount: money(Math.abs(s.after)) }))}</span>`;
+      }
+      const dsub = q('[data-hi-opt="dispute"] small');
+      dsub.textContent = t('fin.hi.disputeSub', { amount: money(s.ours) });
+    }
+    // What saving does.
+    const bal = round2(d.balance || 0);
+    const after2 = round2(bal + s.added);
+    const list = [
+      `<li>${esc(t('fin.hi.s.marked', { jobs: hiJobs(s.ticked.length) }))} ${tag(t('fin.hi.matchedNo', { no: String(st.no || '').trim() || '…' }), 'green')}</li>`,
+      `<li>${esc(t('fin.hi.s.noBill'))}</li>`,
+      `<li>${s.added > 0.004 ? `${esc(t('fin.hi.s.bal'))} <b class="fin-hi-nw">${esc(money(bal))} ${P().lang === 'ar' ? '←' : '→'} ${esc(money(after2))}</b>` : esc(t(!s.exact && st.how === 'dispute' ? 'fin.hi.s.disputed' : 'fin.hi.s.same', { amount: money(Math.abs(s.diff || 0)) }))}</li>`,
+      ...(s.added > 0.004 && s.added > Number(d.payLimit || 0) && !isMgmt() ? [`<li class="fin-hi-waits">${esc(t('fin.hi.s.waits'))}</li>`] : []),
+    ];
+    q('[data-hi-list]').innerHTML = list.join('');
+    q('[data-hi-save]').innerHTML = `${I('check')}<span>${esc(t('fin.hi.save', { jobs: hiJobs(s.ticked.length) }))}</span>`;
+  }
+  const hinvNew = () => onlyOnce('hinv', hinvOpen);
+  async function hinvOpen() {
+    const a = S.account;
+    if (!a || a.party.kind !== 'house') return;
+    let d;
+    try { d = await o.api(`/api/admin/house-invoices?partyId=${encodeURIComponent(a.party.id)}`); } catch (e) { if (e.status === 401) throw e; toast(e.message, 'error'); return; }
+    const per = lastMonthOf(today());
+    const st = { no: '', date: today(), from: per.from, to: per.to, total: '', ticked: new Set(), how: null, fixId: '', fixAmount: '', fixList: true, reason: '', photo: null, photoName: '' };
+    st.ticked = hiTickedBy(d.open, st);
+    hinvClose(false);
+    const dlg = document.createElement('dialog');
+    dlg.className = 'fin-dlg fin-sheet fin-hi-sheet';
+    dlg.setAttribute('aria-labelledby', 'fin-sheet-h');
+    document.body.appendChild(dlg);
+    hsheet = { dlg, d, st, sure: [] };
+    dialogs++;
+    dlg.innerHTML = hinvSheetHtml(d, st);
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); hinvClose(); });
+    dlg.addEventListener('click', caught(hinvClick));
+    dlg.addEventListener('input', hinvInput);
+    dlg.addEventListener('change', (e) => { if (e.target.matches('[data-hi-file]')) caught(() => hinvPhoto(e.target))(); else hinvInput(e); });
+    dlg.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); caught(hinvSave)(); });
+    hinvRefresh();
+    dlg.showModal();
+    const first = dlg.querySelector('[data-hi="no"]');
+    if (first) first.focus();
+  }
+  function hinvClose(refocus = true) {
+    if (!hsheet) return;
+    const { dlg } = hsheet;
+    hsheet = null;
+    dialogs = Math.max(0, dialogs - 1);
+    try { dlg.close(); } catch (e) { /* closed */ }
+    dlg.remove();
+    const back = refocus && root() && root().querySelector('[data-fin="hinv-new"]');
+    if (back) back.focus();
+  }
+  function hinvInput(e) {
+    if (!hsheet) return;
+    const { dlg, d, st } = hsheet;
+    const el = e.target;
+    const tick = el.closest && el.closest('[data-hi-tick]');
+    if (tick) {
+      if (tick.checked) st.ticked.add(tick.dataset.hiTick); else st.ticked.delete(tick.dataset.hiTick);
+      return hinvRefresh();
+    }
+    if (el.matches && el.matches('[data-hi-all]')) {
+      for (const j of d.open || []) if (!j.waiting) { if (el.checked) st.ticked.add(j.id); else st.ticked.delete(j.id); }
+      for (const b of dlg.querySelectorAll('[data-hi-tick]')) if (!b.disabled) b.checked = el.checked;
+      return hinvRefresh();
+    }
+    const k = el.dataset && el.dataset.hi;
+    if (!k) return;
+    if (k === 'fixList') st.fixList = el.checked;
+    else if (k === 'how') { if (el.checked) st.how = el.value; } else st[k] = el.value;
+    // (A new period ticks the jobs in it again.)
+    if ((k === 'from' || k === 'to') && e.type === 'change') {
+      st.ticked = hiTickedBy(d.open, st);
+      dlg.querySelector('[data-hi-jobs]').innerHTML = hiJobsHtml(d, st, window.matchMedia && window.matchMedia('(max-width: 700px)').matches);
+    }
+    // (The job chosen to fix: its price on their invoice starts as what makes the difference zero.)
+    if (k === 'fixId') {
+      const s = hinvSums(d.open, st);
+      if (s.fixJob && s.diff !== null) {
+        st.fixAmount = String(round2(s.fixJob.amount + s.diff));
+        dlg.querySelector('[data-hi="fixAmount"]').value = st.fixAmount;
+      }
+    }
+    hinvRefresh();
+  }
+  async function hinvClick(e) {
+    if (e.target.closest('[data-hi-close]')) return hinvClose();
+    if (e.target.closest('[data-hi-photo]')) { const f = hsheet && hsheet.dlg.querySelector('[data-hi-file]'); if (f) f.click(); }
+  }
+  /** The photo picked: made small here (at most 1600 px, JPEG), as the bill reader does, then kept to send. */
+  async function hinvPhoto(input) {
+    if (!hsheet) return;
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const st = hsheet.st;
+    let bmp;
+    try { bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }); } catch (e) { toast(t('fin.hi.e.photo'), 'error'); return; }
+    const k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k));
+    c.height = Math.max(1, Math.round(bmp.height * k));
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    st.photo = c.toDataURL('image/jpeg', 0.82);
+    st.photoName = file.name || t('fin.hi.photoPicked');
+    if (hsheet) hsheet.dlg.querySelector('[data-hi-photoname]').textContent = `✓ ${st.photoName}`;
+  }
+  async function hinvSave() {
+    if (!hsheet) return;
+    const { dlg, d, st } = hsheet;
+    const err = dlg.querySelector('[data-hi-err]');
+    const show = (msg, field) => {
+      err.textContent = msg || '';
+      err.hidden = !msg;
+      dlg.querySelectorAll('[aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid'));
+      const el = field && dlg.querySelector(`[name="${CSS.escape(field)}"]`);
+      if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); } else if (msg) err.scrollIntoView({ block: 'nearest' });
+    };
+    show('');
+    const c = checkHinv(d, st);
+    if (c.error) return show(t(c.error), c.field);
+    const btn = dlg.querySelector('[data-hi-save]');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const form = dlg.querySelector('form');
+    try {
+      await savingFrom(form, hsheet.sure, () => send('/api/admin/house-invoices', 'POST', { ...c.body, ...(st.photo ? { photo: st.photo } : {}) }));
+    } catch (e) {
+      btn.disabled = false;
+      if (e === CHANGE) return;
+      if (pending(e)) { hinvClose(); await afterChange(); return; }
+      if (e && e.status === 401) { hinvClose(false); return; }
+      return show((e && e.message) || t('fin.loadFailed'));
+    }
+    hinvClose();
+    await afterChange();
+    toast(t('fin.hi.saved', { jobs: hiJobs(c.body.chargeIds.length), no: c.body.no }));
+  }
+  /** Their invoices on their account: a difference we didn't accept (until their corrected invoice), one that waits. */
+  function hinvCardHtml(a) {
+    const h = S.hinv;
+    if (!h || !a || a.party.kind !== 'house' || h.party.id !== a.party.id) return '';
+    const waits = (h.waiting || []).map((w) => waitRow({ id: w.approvalId, kind: 'hinv', icon: 'file', text: t('fin.hi.waitRow', { no: w.no }), small: sentText(w), amount: money(w.total) })).join('');
+    const disputes = (h.disputes || []).map((v) => `<div class="na-row fin-hi-disp" data-hi-dispute="${esc(v.id)}"><span class="fin-ico">${I('file')}</span>
+        <div><b>${esc(t('fin.hi.dispRow', { no: v.no }))}</b> ${tag(t('fin.hi.dispTag'), 'amber')}<small>${esc([dayText(v.date, { year: true }), t('fin.hi.dispSmall', { total: money(v.total), ours: money(v.ours) })].join(SEP()))}</small></div>
+        <div class="na-acts"><b class="fin-amt">${esc(money(Math.abs(v.disputed)))}</b><button type="button" class="btn btn-sm" data-fin="hinv-corrected" data-id="${esc(v.id)}">${esc(t('fin.hi.corrected'))}</button></div></div>`).join('');
+    const recent = (h.invoices || []).filter((v) => !(v.how === 'dispute' && !v.corrected)).slice(0, 3).map((v) => `<div class="na-row fin-hi-past" data-hi-inv="${esc(v.id)}"><span class="fin-ico">${I('file')}</span>
+        <div><b>${esc(t('fin.hi.pastRow', { no: v.no }))}</b>${v.photo ? ` <button type="button" class="fin-link fin-br-saved" data-fin-br-saved="${esc(JSON.stringify([`/api/admin/house-invoices/${encodeURIComponent(v.id)}/photo`]))}">${esc(t('fin.hi.photoLink'))}</button>` : ''}<small>${esc([dayText(v.date, { year: true }), hiJobs((v.chargeIds || []).length), v.extra ? t('fin.hi.pastExtra', { amount: money(v.extra.amount), why: v.extra.reason }) : '', v.corrected ? t('fin.hi.pastCorrected') : ''].filter(Boolean).join(SEP()))}</small></div>
+        <b class="fin-amt">${esc(money(v.total))}</b></div>`).join('');
+    if (!waits && !disputes && !recent) return '';
+    return `<div class="na-card fin-hi-card" data-fin-hinvs><h2 class="na-h2">${esc(t('fin.hi.cardTitle'))}</h2>
+      ${disputes ? `<p class="muted small fin-card-note">${esc(t('fin.hi.dispNote'))}</p><div class="na-list">${disputes}</div>` : ''}
+      ${waits ? `<div class="na-list fin-pends">${waits}</div>` : ''}
+      ${recent ? `<div class="na-list">${recent}</div>` : ''}
+    </div>`;
+  }
+  const hinvCorrected = (id) => onlyOnce('hinv-c', async () => {
+    const v = ((S.hinv && S.hinv.disputes) || []).find((x) => x.id === id);
+    if (!v) return;
+    const r = await modal({
+      title: t('fin.hi.corrTitle', { no: v.no }),
+      note: t('fin.hi.corrNote', { amount: money(Math.abs(v.disputed)), ours: money(v.ours) }),
+      fields: [{ key: 'no', label: t('fin.hi.corrNo'), dir: 'ltr', maxlength: 40 }],
+      ok: t('fin.hi.corrOk'),
+      submit: async (x) => { await send(`/api/admin/house-invoices/${encodeURIComponent(id)}/corrected`, 'POST', { no: String(x.no || '').trim() }); return 'saved'; },
+    });
+    if (r) await afterChange();
+    if (r === 'saved') toast(t('fin.hi.corrDone'));
+  });
+
   // ---------- Statement: the period, print / PDF, WhatsApp ----------
   async function share(kind) {
     const a = S.account;
@@ -2215,6 +2625,15 @@ window.AdminFinance = (() => {
       if (e.type === 'change') {
         pickMaterial(Number(el.dataset.i), el.value);
         hideSug(Number(el.dataset.i));
+      }
+    } else if (el.dataset.l === 'isAsset') {
+      // («ده أصل (ماكينة)», D-50: ticked, the years box shows under the line.)
+      const i = Number(el.dataset.i);
+      if (d.lines[i] && e.type === 'change') {
+        d.lines[i].isAsset = el.checked;
+        renderParties();
+        const y = root().querySelector(`[data-fin-bill] [data-l="years"][data-i="${i}"]`);
+        if (y) y.focus();
       }
     } else if (el.dataset.l) {
       const i = Number(el.dataset.i);
@@ -2593,6 +3012,8 @@ window.AdminFinance = (() => {
     const out = [];
     if (matState(m) === 'neg') out.push(`<span class="na-tag red" data-fin-neg>${esc(t('fin.mt.neg'))}</span>`);
     else if (m.low) out.push(`<span class="na-tag amber" data-fin-low>${esc(t('fin.mt.low'))}</span>`);
+    // (W-95: saved before the kinds: sorted once, here or in the warehouse's «الأصناف».)
+    if (!KINDS.includes(m.kind) && !(m.kind === 'ready' && m.returned)) out.push(tag(t('fin.mt.unsorted'), 'amber'));
     if (m.archived) out.push(tag(t('fin.mt.archived')));
     // (Ticked «ينفع هدية»: offered in an order's «أضف هدية» while it is still used.)
     else if (m.gift === true) out.push(`<span class="na-tag blue" data-fin-gift>${esc(t('fin.mt.gift'))}</span>`);
@@ -2629,16 +3050,17 @@ window.AdminFinance = (() => {
   /** A recipe's line: «مج سادة أبيض: ١ قطعة لكل قطعة». */
   function partText(r) {
     const m = matById(r.materialId);
-    return `${m ? m.name : '?'}: ${qtyText(r.qty, m && m.unit)} ${t(r.per === 'side' ? 'fin.rc.perSide' : 'fin.rc.perPiece')}`;
+    return `${m ? m.name : '?'}: ${qtyText(r.qty, m && m.unit)} ${t('fin.rc.perPiece')}`;
   }
   /** «المنتجات وخاماتها»: each product with a recipe and what one piece's materials cost today (Finance and Management). */
   function recipesHtml() {
     const d = S.mat;
     const costs = d.recipeCosts || {};
-    const rows = Object.entries(d.recipes || {}).filter(([, r]) => r && r.length).map(([pid, r]) => ({ pid, r, name: prodName(pid) })).sort((a, b) => a.name.localeCompare(b.name));
+    // (ni: a line saved per printed side before 29 Nov is not shown: it is never used. §3.3 point 2.)
+    const rows = Object.entries(d.recipes || {}).map(([pid, r]) => [pid, (r || []).filter((y) => y.per !== 'side')]).filter(([, r]) => r.length).map(([pid, r]) => ({ pid, r, name: prodName(pid) })).sort((a, b) => a.name.localeCompare(b.name));
     const list = rows.map((x) => `<button type="button" class="na-row fin-jrow fin-rrow" data-fin="r-edit" data-id="${esc(x.pid)}" data-fin-recipe="${esc(x.pid)}">
         <span class="fin-job-main"><b><bdi>${esc(x.name)}</bdi></b><small>${esc(x.r.map(partText).join(SEP()))}</small></span>
-        <span class="fin-rcost"><b class="fin-amt" data-fin-rcost>${esc(money(costs[x.pid] || 0))}</b><small>${esc(t(x.r.some((y) => y.per === 'side') ? 'fin.rc.costSide' : 'fin.rc.cost'))}</small></span>
+        <span class="fin-rcost"><b class="fin-amt" data-fin-rcost>${esc(money(costs[x.pid] || 0))}</b><small>${esc(t('fin.rc.cost'))}</small></span>
       </button>`).join('');
     const has = liveMats().length > 0;
     return `<div class="na-card fin-recipes" data-fin-recipes>
@@ -2905,11 +3327,18 @@ window.AdminFinance = (() => {
       const del = esc(t('fin.md.delSup', { n: P().num(i + 1) }));
       return `<div class="fin-sup-row" data-row="${i}">${fieldHtml({ key: `sup-${i}`, label: t('fin.md.supplier'), type: 'select', value: s ? s.partyId : '', options: partyOpts(s && s.partyId) })}${fieldHtml({ key: `price-${i}`, label: t('fin.md.price'), type: 'amount', value: s ? String(s.price) : '' })}<button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button></div>`;
     };
+    // (W-95: the kind, chosen when the item is added (a new one starts as a production supply); an item saved before the
+    // kinds picks one here; a sorted item's kind is changed in the warehouse's «الأصناف», said under its name.)
+    const sorted = Boolean(m && (KINDS.includes(m.kind) || (m.kind === 'ready' && m.returned)));
     const read = (v, dlg) => ({
-      name: v.name, unit: v.unit, lowAt: v.lowAt, note: v.note, archived: v.archived === true, gift: v.gift === true,
+      name: v.name, kind: sorted ? '' : v.kind, unit: v.unit, lowAt: v.lowAt, note: v.note, archived: v.archived === true, gift: v.gift === true,
       suppliers: [...dlg.querySelectorAll('.fin-sup-row')].map((row) => ({ partyId: v[`sup-${row.dataset.row}`] || '', price: v[`price-${row.dataset.row}`] || '' })),
     });
+    const kindField = sorted ? `<p class="muted small fin-dlg-hint" data-fin-kind>${esc(t('fin.md.kindSet', { kind: t(`wh.kind.${m.kind}`) }))}</p>`
+      : `${fieldHtml({ key: 'kind', label: t('fin.md.kind'), type: 'select', value: m ? '' : 'supply', options: [...(m ? [{ v: '', label: t('fin.md.kindPick') }] : []), ...KINDS.map((k) => ({ v: k, label: t(`wh.kind.${k}`) }))] })}
+      <p class="muted small fin-dlg-hint">${esc(t('fin.md.kindHint'))}</p>`;
     const body = `${fieldHtml({ key: 'name', label: t('fin.md.name'), value: m ? m.name : '', maxlength: 80, placeholder: t('fin.md.namePh') })}
+      ${kindField}
       ${fieldHtml({ row: [{ key: 'unit', label: t('fin.md.unit'), type: 'select', value: m ? m.unit : 'piece', options: UNITS.map((u) => ({ v: u, label: unitName(u) })) }, { key: 'lowAt', label: t('fin.md.low'), type: 'qty', value: m && m.lowAt != null ? String(m.lowAt) : '' }] })}
       <p class="muted small fin-dlg-hint">${esc(t('fin.md.lowHint'))}</p>
       ${fieldHtml({ key: 'gift', label: t('fin.md.gift'), type: 'check', value: Boolean(m && m.gift) })}
@@ -2945,7 +3374,7 @@ window.AdminFinance = (() => {
         return { html: pr ? `<p class="muted small fin-after" data-fin-range>${esc(t('fin.md.range', { price: perUnit(pr.high, v.unit) }))}</p>` : '' };
       },
       submit: async (v, dlg) => {
-        const c = checkMaterial(read(v, dlg));
+        const c = checkMaterial(read(v, dlg), { isNew: !m });
         if (c.error) return { error: t(c.error, c.n ? { n: P().num(c.n) } : undefined), field: rowField(c.field, [...dlg.querySelectorAll('.fin-sup-row')]) };
         const saved = m ? await send(`/api/admin/materials/${encodeURIComponent(m.id)}`, 'PUT', c.body) : await send('/api/admin/materials', 'POST', c.body);
         return { saved };
@@ -2955,15 +3384,18 @@ window.AdminFinance = (() => {
     if (r && r.saved) { await matChanged(); toast(t('fin.md.saved')); }
   }
   /**
-   * What one piece of a product uses: its blanks only (the mug, the T-shirt), one set per piece; printing supplies are
-   * in the printing cost (owner, 29 Nov: the server refuses a line per printed side). Saving sends the whole recipe.
+   * What one piece of a product uses: its blanks only (the blank mug, the blank T-shirt), one set per piece (owner, 29
+   * Nov; W-95, 3 Dec 2026: production supplies go to a printer or workshop by name from the warehouse). Saving sends the
+   * whole recipe.
    */
   async function recipeDialog(productId) {
     const d = S.mat;
     if (!d || !can('payables')) return;
     const mats = d.materials || [];
-    const live = liveMats();
-    const cur = productId ? (d.recipes || {})[productId] || [] : [];
+    // (W-95: a recipe takes blanks only.)
+    const live = recipeChoices(mats, d.recipes);
+    // (ni: an old line per printed side is left out, so saving removes it: it was never used. §3.3 point 2.)
+    const cur = productId ? ((d.recipes || {})[productId] || []).filter((x) => x.per !== 'side') : [];
     const matOpts = (own) => {
       const opts = matOptions(live, true);
       const m = own && mats.find((x) => x.id === own);
@@ -2974,9 +3406,7 @@ window.AdminFinance = (() => {
     const row = (x) => {
       const i = n++;
       const del = esc(t('fin.rc.del', { n: P().num(i + 1) }));
-      // (A line saved per printed side before 29 Nov keeps its kind until it is removed: never silently made per piece.)
-      const side = Boolean(x && x.per === 'side');
-      return `<div class="fin-rc-row" data-row="${i}">${fieldHtml({ key: `mat-${i}`, label: t('fin.rc.material'), type: 'select', value: x ? x.materialId : '', options: matOpts(x && x.materialId) })}${fieldHtml({ key: `qty-${i}`, label: t('fin.rc.qty'), type: 'qty', value: x ? String(x.qty) : '1' })}<input type="hidden" name="per-${i}" value="${side ? 'side' : 'piece'}"><button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button>${side ? `<p class="na-note warn fin-rc-side" data-fin-rcside>${esc(t('fin.rc.sideOld'))}</p>` : ''}</div>`;
+      return `<div class="fin-rc-row" data-row="${i}">${fieldHtml({ key: `mat-${i}`, label: t('fin.rc.material'), type: 'select', value: x ? x.materialId : '', options: matOpts(x && x.materialId) })}${fieldHtml({ key: `qty-${i}`, label: t('fin.rc.qty'), type: 'qty', value: x ? String(x.qty) : '1' })}<input type="hidden" name="per-${i}" value="piece"><button type="button" class="btn btn-sm fin-row-del" data-fin-delrow aria-label="${del}" title="${del}">${I('x')}</button></div>`;
     };
     const read = (v, dlg) => [...dlg.querySelectorAll('.fin-rc-row')].map((el) => ({ materialId: v[`mat-${el.dataset.row}`] || '', qty: v[`qty-${el.dataset.row}`], per: v[`per-${el.dataset.row}`] }));
     const products = (d.products || []).filter((p) => !((d.recipes || {})[p.id] || []).length).map((p) => ({ v: p.id, label: P().tr(p.name) })).sort((a, b) => a.label.localeCompare(b.label));
@@ -3006,8 +3436,7 @@ window.AdminFinance = (() => {
       live: (v, dlg) => {
         const ok = read(v, dlg).map((x) => ({ materialId: x.materialId, qty: qtyOf(x.qty, { min: 0.001, max: 1e5 }), per: x.per })).filter((x) => x.materialId && x.qty !== undefined);
         if (!ok.length) return { html: productId ? `<p class="muted small fin-after" data-fin-rcempty>${esc(t('fin.rc.empty'))}</p>` : '' };
-        // (A line per printed side, kept from before, is refused on saving: today's cost is the blanks per piece.)
-        const one = recipeSums(ok.filter((x) => x.per !== 'side'), mats, d.lots).total;
+        const one = recipeSums(ok, mats, d.lots).total;
         return { html: `<p class="fin-after" data-fin-rctoday><b>${esc(t('fin.rc.today', { amount: money(one) }))}</b></p>` };
       },
       submit: async (v, dlg) => {
@@ -3042,6 +3471,31 @@ window.AdminFinance = (() => {
     if (o.go) await o.go({ tab: 'parties' });
     const q = root() && root().querySelector('[data-fin-bill] [data-l="qty"][data-i="0"]');
     if (q) q.focus();
+  }
+  // wh: «سجّل الفاتورة» on a warehouse receipt note waiting for its bill («المخزن» → «استلام», #219): the bill form with
+  // the note's supplier, its stock items (the pieces with no bill yet, at the receipt price; one line per item and
+  // price) and the note itself, so the bill is matched to it when saved (POST /api/admin/bills takes receiptId).
+  async function billForNote(n) {
+    if (!n || !n.id || !n.partyId || !can('payables')) return;
+    if (S.view === 'bill' && billTyped(S.bill) && (await modal({ title: t('fin.b.leave'), note: t('fin.b.leaveNote'), ok: t('fin.b.leaveOk'), danger: true, submit: async () => 'leave' })) !== 'leave') return;
+    await loadList();
+    S.view = 'list';
+    startBill(n.partyId);
+    const lines = [];
+    for (const l of n.lines || []) {
+      const m = billMaterial(l.materialId);
+      const qty = Number(l.qty);
+      if (!m || !(qty > 0)) continue;
+      const price = l.price != null && Number.isFinite(Number(l.price)) ? String(l.price) : '';
+      const same = lines.find((x) => x.materialId === m.id && x.price === price);
+      if (same) { same.qty = String(Math.round((Number(same.qty) + qty) * 1000) / 1000); continue; }
+      lines.push({ ...newLine(), materialId: m.id, text: m.name, qty: String(qty), unit: unitWord(m.unit), unitAuto: true, price, ...(price ? { priceAuto: true } : {}) });
+    }
+    if (lines.length) S.bill.lines = lines;
+    Object.assign(S.bill, { receiptId: n.id, receiptParty: n.partyId });
+    if (o.go) await o.go({ tab: 'parties' });
+    const no = root() && root().querySelector('[data-fin-bill] [data-b="no"]');
+    if (no) no.focus();
   }
   async function onMatClick(e) {
     const chip = e.target.closest('[data-fin-mchip]');
@@ -3117,6 +3571,8 @@ window.AdminFinance = (() => {
     if (act === 'price-new') return priceDialog(null);
     if (act === 'price') return priceDialog(b.dataset.key);
     if (act === 'job') return jobDialog(id);
+    if (act === 'hinv-new') return hinvNew();
+    if (act === 'hinv-corrected') return hinvCorrected(id);
     if (act === 'jobs-more') {
       S.jobsShown += JOBS_PAGE;
       renderParties();
@@ -3293,7 +3749,7 @@ window.AdminFinance = (() => {
     }
     if (!can('payables')) return renderParties();
     // (A form being filled in, a dialog open, a box being typed in: the refresh leaves the page as it is.)
-    if (auto && (dialogs || S.view === 'bill' || typingIn(root()))) return;
+    if (auto && (dialogs || hsheet || S.view === 'bill' || typingIn(root()))) return;
     if (S.view === 'bill') {
       if (!S.parties) await load();
       return renderParties();
@@ -3317,7 +3773,8 @@ window.AdminFinance = (() => {
       if (S.parties || S.account || S.err) renderParties();
     },
     reset() {
-      Object.assign(S, { parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null, oneUnpriced: false, limitOpen: false });
+      hsheet = null;
+      Object.assign(S, { hinv: null, parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null, oneUnpriced: false, limitOpen: false });
       drawn.parties = '';
       drawn.cash = '';
       drawn.mat = '';
@@ -3333,6 +3790,7 @@ window.AdminFinance = (() => {
       const dash = $('dash');
       if (dash) dash.classList.remove('fin-inner');
     },
+    billForNote, // wh: «سجّل الفاتورة» from «المخزن» (#219)
     helpers,
   };
 })();

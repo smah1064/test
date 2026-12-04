@@ -79,6 +79,9 @@
 #bk-root .ac-st td{padding:7px 4px;border-bottom:1px solid #eef0f4}
 #bk-root .ac-st td:last-child{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
 #bk-root .ac-st td.in{padding-inline-start:22px;color:#2b3140}
+#bk-root .ac-st td.bk-grp{font-weight:700}
+#bk-root .ac-st td.bk-sub{padding-inline-start:40px;font-size:13.5px}
+#bk-root .bk-tb tr.bk-sub td:nth-child(2){padding-inline-start:18px}
 #bk-root .ac-st tr.h td{font-weight:800;padding-top:12px;color:#171a21;border-bottom:1px solid #d5d9e1}
 #bk-root .ac-st tr.t td{font-weight:800;background:#f6f7f9}
 #bk-root .ac-st tr.big td{font-weight:800;font-size:17px;border-top:2px solid #171a21;border-bottom:0;background:#f6f7f9}
@@ -426,4 +429,91 @@ dialog.bk-mysheet .bk-sheet-head .btn { min-height: 44px; }
   #bk-root .ac-partner .top { flex-wrap: wrap; }
   #bk-root .bk-mach input { min-height: 44px; }
   #bk-root .bk-pa-open { min-height: 44px; }
+}
+
+/* ---------- The testers' fixes of 2 Dec (#186, #187, #193) ---------- */
+/* #187: a place below zero, in red on «خلاصة الفلوس» */
+#bk-root .na-num.bk-neg { border-color: #f0b8b1; background: #fdf3f2; }
+#bk-root .na-num.bk-neg small { color: #9b1c12; }
+/* #186 (2): toolbar buttons keep their words on one line; a row that doesn't fit wraps */
+#bk-root .bk-acts { flex-wrap: wrap; }
+#bk-root .bk-acts .btn { white-space: nowrap; }
+/* #186 (1): row 1 folded and the lead behind «ⓘ»: phones only, so the computer and tablets are unchanged */
+.bk-fold1 { display: none; }
+#bk-root .bk-tabname { display: none; }
+@media (max-width: 600px) {
+  .ac-prow.bk-folded:not(.bk-unfolded) > .ac-plabel, .ac-prow.bk-folded:not(.bk-unfolded) > .acc-parts, .ac-prow.bk-folded > .ac-plabel { display: none; }
+  .ac-prow.bk-folded > .bk-fold1 { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px; border: 1px solid #e3e6ec; border-radius: 12px; background: #fff; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+  .ac-prow.bk-folded > .bk-fold1 > b { font-size: 14.5px; white-space: nowrap; }
+  .ac-prow.bk-folded > .bk-fold1 > span { display: flex; align-items: center; gap: 4px; min-width: 0; color: #4a5160; font-size: 12.5px; }
+  .ac-prow.bk-folded > .bk-fold1 .bk-fold-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ac-prow.bk-folded > .bk-fold1:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* (as the picture: under the folded line, row 2's tabs with no label of their own, and less space before the screen) */
+  .ac-rows:has(> .bk-folded:not(.bk-unfolded)) > #bk-row > .ac-plabel { display: none; }
+  .ac-rows:has(> .bk-folded) { gap: 6px; margin-bottom: 6px; padding-bottom: 8px; }
+  #bk-root .bk-leadbox { margin: 0 0 4px; }
+  #bk-root .bk-tabname { display: flex; align-items: center; gap: 4px; margin: 0; font-size: 17px; }
+  #bk-root .bk-info { min-width: 44px; min-height: 44px; border: 0; background: none; font: inherit; font-size: 20px; color: #4a5160; cursor: pointer; padding: 0; }
+  #bk-root .bk-leadbox:not(.open) .bk-lead { display: none; }
+  #bk-root .bk-leadbox.open .bk-lead { margin: 0 0 6px; font-size: 14px; }
+  #bk-root .bk-acts .btn { flex: 1 0 auto; }
+}
+/* #193: on a phone the books' tables are cards, one per row: no sideways scrolling. Each cell says what it is
+   (data-l). c-in: small things on the first line (number, day, kind); c-head: the row's name; c-amt: the amount,
+   large, at the end of the first line; c-full: who / what for, its own line; c-sm: the other numbers with their
+   labels; c-half: two to a line (a manual entry's debit and credit); c-acts: the buttons, full width; none: empty. */
+@media (max-width: 600px) {
+  #bk-root .bk-scroll:has(> .bk-cards) { overflow-x: visible; }
+  #bk-root table.bk-cards, #bk-root .bk-cards tbody, #bk-root .bk-cards tfoot { display: block; width: 100%; }
+  #bk-root .bk-cards thead { display: none; }
+  #bk-root .bk-cards tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 12px 4px; border-bottom: 1px solid #e3e6ec; }
+  #bk-root .bk-cards tfoot tr { border-top: 2px solid #171a21; border-bottom: 0; background: #f6f7f9; border-radius: 10px; padding-inline: 8px; }
+  #bk-root .bk-cards td { display: block; flex: 1 1 100%; min-width: 0; border: 0; padding: 0 !important; text-align: start; white-space: normal; overflow-wrap: anywhere; background: transparent; }
+  #bk-root table.bk-cards td:empty, #bk-root table.bk-cards td.none { display: none; }
+  #bk-root table.bk-cards td.n { white-space: normal; text-align: start; }
+  /* (the row is the card: its colour on the row, none on each cell; no lines between the cells) */
+  #bk-root table.bk-cards td, #bk-root table.bk-cards tfoot td { background: transparent !important; border: 0 !important; }
+  #bk-root table.bk-cards tbody tr.on { background: #fff8e6; border-radius: 10px; padding-inline: 8px; }
+  #bk-root table.bk-cards tbody tr.rej { background: #fdf3f2; border-radius: 10px; padding-inline: 8px; }
+  #bk-root table.bk-cards tfoot tr { margin-top: 8px; }
+  #bk-root .bk-cards td.c-in { flex: 0 0 auto; order: 0; }
+  #bk-root .bk-cards td.c-head { flex: 1 1 60%; order: 0; }
+  #bk-root .bk-cards td.c-amt, #bk-root table.bk-cards td.n.c-amt { flex: 1 0 auto; order: 1; text-align: end; font-size: 17px; font-weight: 800; white-space: nowrap; }
+  #bk-root .bk-cards td.c-amt .na-tag { font-size: 12px; font-weight: 700; }
+  #bk-root .bk-cards td.c-full { order: 2; }
+  #bk-root .bk-cards td.c-sm { flex: 1 1 40%; order: 3; font-size: 13.5px; }
+  #bk-root .bk-cards td.c-half { flex: 1 1 40%; order: 3; }
+  #bk-root .bk-cards td.c-acts { order: 4; margin-top: 4px; }
+  #bk-root .bk-cards td[data-l]::before { content: attr(data-l); display: block; color: #4a5160; font-size: 12px; font-weight: 400; }
+  #bk-root .bk-cards td.c-amt[data-l]::before { display: none; }
+  #bk-root .bk-cards td.c-acts .ac-row-acts, #bk-root .bk-cards td.c-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+  #bk-root .bk-cards td.c-acts .ac-row-acts { flex: 1 1 100%; }
+  #bk-root .bk-cards td.c-acts .btn, #bk-root .bk-cards td.c-acts .link-btn { flex: 1 1 0; justify-content: center; min-height: 44px; }
+  #bk-root .bk-cards td.c-acts > .na-tag, #bk-root .bk-cards td.c-acts > small { flex: 0 0 auto; align-self: center; }
+  #bk-root .bk-cards td small { display: block; }
+  #bk-root .bk-cards input, #bk-root .bk-cards select { width: 100% !important; min-width: 0 !important; }
+  #bk-root .bk-man-lines select { min-width: 0; }
+}
+
+/* ---------- The second batch of 2 Dec (#195, #196, #197) ---------- */
+/* #195: an «+ …» button inside a books table keeps its words on one line (on a phone, a full-width row of its own) */
+#bk-root table .link-btn { white-space: nowrap; }
+@media (max-width: 600px) {
+  #bk-root .bk-mach [data-bk-mach-add] { width: 100%; justify-content: center; border: 1px dashed #c9ced8; border-radius: 10px; }
+}
+/* #196: «من غير صورة» for Management; «📷 ضيف صورة» on the holder's own waiting spends */
+#bk-root .bk-nophoto { white-space: nowrap; }
+.bk-mine .na-row .warn { color: #8a5a00; font-weight: 700; }
+.bk-mine .na-list .na-row:has(.bk-myaddph) { grid-template-columns: auto minmax(0, 1fr) auto; }
+.bk-myaddph { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 1.5px dashed #171a21; border-radius: 10px; font-weight: 700; cursor: pointer; background: #fff; }
+/* #197: the printed box statement: its head, the states written, no buttons, choices or screen notes */
+.bk-print-head, .bk-print-only { display: none; }
+@media print {
+  body.bk-print-box #bk-box .bk-print-head { display: grid; gap: 2px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid #171a21; }
+  body.bk-print-box #bk-box .bk-print-head b { font-size: 16px; }
+  body.bk-print-box #bk-box .bk-print-only { display: inline-flex !important; }
+  body.bk-print-box #bk-box button, body.bk-print-box #bk-box .btn, body.bk-print-box #bk-box .ac-acts, body.bk-print-box #bk-box .ac-row-acts,
+  body.bk-print-box #bk-box .bk-ways, body.bk-print-box #bk-box .bk-req-acts, body.bk-print-box #bk-box .bk-req .na-note, body.bk-print-box #bk-box .na-toolbar,
+  body.bk-print-box #bk-box .ac-refill, body.bk-print-box #bk-box input, body.bk-print-box #bk-box .ac-th { display: none !important; }
+  body.bk-print-box #bk-box { box-shadow: none; border: 0; }
 }

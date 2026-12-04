@@ -350,11 +350,29 @@ function payWays(p) {
   return p && p.payTo ? [[WAYS[p.method] ? p.method : 'transfer', String(p.payTo)]] : [];
 }
 const receivedSum = (p) => Math.round(((p && Array.isArray(p.received) ? p.received : []).reduce((n, r) => n + (Number(r && r.amount) || 0), 0)) * 100) / 100;
+/**
+ * The payment reminder's deadline rounded DOWN to the hour (Management, 2 Dec 2026: "8:33 pm, 8:45 pm or 8:05 pm will
+ * all be 8 pm"): «٣٠ نوفمبر الساعة ٨ م» / "30 November at 8 pm". Earlier than the real end, never later. In the hour
+ * after midnight: 11 pm of the day before (#207), never "12 am".
+ */
+const cairoHour = (iso, lang) => {
+  const t = Date.parse(iso);
+  if (!iso || Number.isNaN(t)) return '';
+  let d = new Date(Math.floor(t / 3600e3) * 3600e3); // (Cairo is a whole number of hours from UTC)
+  // (#207: a deadline in the hour after midnight would read «١ ديسمبر الساعة ١٢ ص» / "1 December at 12 am", which many
+  // read as the END of 1 December, nearly a day more than they have. It goes down to 11 pm of the day before: still
+  // earlier than the real end, as Management asked.)
+  if (Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hourCycle: 'h23', timeZone: 'Africa/Cairo' }).format(d)) === 0) d = new Date(d.getTime() - 3600e3);
+  if (lang !== 'ar') return d.toLocaleString('en-GB', { hourCycle: 'h12', day: 'numeric', month: 'long', hour: 'numeric', timeZone: 'Africa/Cairo' });
+  const day = d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'long', timeZone: 'Africa/Cairo' });
+  const hour = d.toLocaleTimeString('ar-EG', { hourCycle: 'h12', hour: 'numeric', timeZone: 'Africa/Cairo' });
+  return `${day} الساعة ${hour}`;
+};
 /** A date and time in Cairo, in the message language ("١ ديسمبر، ١٢:٠٠ م", "1 December, 12:00"). */
 const cairoTime = (iso, lang) => {
   const d = new Date(iso);
   if (!iso || Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
+  return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
 };
 /** A day in Cairo ("الأحد، ٦ ديسمبر ٢٠٢٦", "Sunday 6 December 2026"). */
 const cairoDay = (iso, lang) => {
@@ -372,7 +390,7 @@ function sendMoneyLine(order, lang, { amount, dueAt, rest = false, html = false 
   const v = html ? (x) => `<bdi dir="ltr"><b>${esc(x)}</b></bdi>` : (x) => x;
   const ways = payWays(p);
   const n = custNo(order.number, lang);
-  const by = cairoTime(dueAt, lang);
+  const by = cairoHour(dueAt, lang); // (to the hour, the earlier one: Management, 2 Dec 2026)
   if (lang === 'ar') {
     const to = ways.map(([k, x]) => `${e(wayWord(k, 'ar'))} ${v(x)}`).join(' أو ');
     return `${e(rest ? `حوّل الباقي (${money(amount, 'ar')})` : `حوّل ${money(amount, 'ar')}`)} على ${to}${e(`، واكتب رقم الطلب ${n} مع التحويل${by ? `، لحد ${by}` : ''}.`)}`;
@@ -741,7 +759,7 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
         subject: kind === 'proof' ? `Order no. ${custNo(order.number, 'en')}: please approve your proof` : `Order no. ${custNo(order.number, 'en')}: a change is needed before printing`,
         lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so we can print.` : `We checked your ${product} and something needs changing before we print.`,
         button: kind === 'proof' ? 'Check the proof' : 'Open your order',
-        noteLabel: 'Message from the print shop:',
+        noteLabel: 'Message from ebda3:',
         order: 'Your order page:',
         screen: 'This is a screen proof; printed colours can look a little different from your screen.',
       };
@@ -929,7 +947,7 @@ function paymentReminder(order, { origin } = {}) {
     const n = custNo(order.number, lang);
     const ar = lang === 'ar';
     const due = round2(p.amount != null ? p.amount : order.total);
-    const by = cairoTime(p.dueAt, lang);
+    const by = cairoHour(p.dueAt, lang); // (to the hour, the earlier one)
     const send = { text: sendMoneyLine(order, lang, { amount: due }), html: sendMoneyLine(order, lang, { amount: due, html: true }) };
     const shot = { text: screenshotLine(lang, links.track), html: screenshotLine(lang, links.track, { html: true }) };
     return customerCard(order, lang, {

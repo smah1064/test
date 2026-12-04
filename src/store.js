@@ -179,8 +179,10 @@ class Store {
           continue;
         }
         if (Date.now() - start > 5000) {
-          console.warn('[store] lock wait timed out; saving anyway');
-          return false;
+          // Another copy is still saving: this change is refused (the person tries again), never written without the
+          // lock, where two copies could each overwrite the other's change (Code check #210).
+          console.warn('[store] lock wait timed out; change refused');
+          throw Object.assign(new Error('savingBusy'), { status: 503, key: 'savingBusy' });
         }
         Atomics.wait(SLEEP, 0, 0, 15);
       }
@@ -289,8 +291,21 @@ class Store {
 
 function writeAtomic(file, data) {
   const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, data);
-  fs.renameSync(tmp, file);
+  // Written and flushed to the disk before it replaces the file (Node docs, fs.fsync), so a crash never leaves an empty
+  // or half data file; a write that fails leaves no temp file behind (Code check #210).
+  try {
+    const fd = fs.openSync(tmp, 'w');
+    try {
+      fs.writeFileSync(fd, data);
+      fs.fsyncSync(fd);
+    } finally {
+      fs.closeSync(fd);
+    }
+    fs.renameSync(tmp, file);
+  } catch (e) {
+    fs.rmSync(tmp, { force: true });
+    throw e;
+  }
 }
 
 module.exports = { Store };

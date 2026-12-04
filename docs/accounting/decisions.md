@@ -425,10 +425,13 @@ marked "Replaced by D-m". Nothing here is ever erased.
 - **Cost:** a machine bought on credit is typed on the partners page, not in the bills' screen. A bill line on account
   1500 (possible through the server since stage 1) still counts as a machine's cost but has no life: if the bills'
   form gets a «أصل» choice later, it can create the asset from the line.
-- **Management's decision (2 Dec 2026, confirmed in the accounting chat after two answers were recorded differently):**
-  both. Keep «+ أصل جديد» on the partners page as built, **and** after the release the main chat adds a «ده أصل
-  (ماكينة)» choice to the bills' form, so a machine bought with a bill becomes an asset from its line (picture acc-6's
-  note). Management's words: "Agree about d50" (main chat) and "1" (accounting chat, choosing "both"). Posted on #142.
+- **Management's decision (2 Dec 2026, in the main chat, posted on #142):** keep «+ أصل جديد» as built, **and** the
+  main chat adds «ده أصل (ماكينة)» to the bills' form after the release. Done: a line with no material ticked «ده أصل
+  (ماكينة)», with «عمره كام سنة؟» (1 to 50 years), goes to 1500 naming the machine (`party: a-<id>`); saving the bill makes
+  the machine in «الشركاء والأصول» with `from: { billId, partyId }`, its cost the line's total, spread from the bill's
+  month. It has no purchase entry of its own and is not listed again on the supplier's statement (the bill is), so its
+  cost is counted once. Cancelling the bill voids the machine with it; the machine alone can't be taken back
+  (`assetFromBill`). Tests: `test/acct-bill-asset-d50.test.js`, `test/e2e/bill-asset-d50.e2e.js`.
 
 ### D-51. Depreciation worked out, month by month, up to the current month
 - **Date / who:** 2 Dec 2026, the accounting chat, for decision 11 (straight line) and plan §4.
@@ -493,3 +496,234 @@ marked "Replaced by D-m". Nothing here is ever erased.
   voided (its receipt number goes with it; the activity log and `refundsRemoved` keep it); Finance's new money
   records accept any date in an open month (the older money routes limit a team member to the last 45 days); an
   archived expense category is still accepted by `cleanExpense`; the payslip PDF's unit line uses today's rate.
+
+### D-57. A job's cost follows its sale (work in progress, #184)
+- **Date / who:** 2 Dec 2026, Management's decision on #184 ("Yes 1"), built by the main chat.
+- **Question:** the books counted a sale on the day its order ships, but a printer's / workshop's charge on the day the
+  job is sent. Between the two, and across a month's end, the books showed a loss «الأرباح والطلبات» didn't (the
+  tester's example: −6,711 against +35,326 for the same four orders), and the partners' monthly shares moved with it.
+- **Choice:** a new asset account **1320 «شغل تحت التنفيذ» / Work in progress**. A job charge for an order's item posts
+  Dr 1320 / Cr 2150 the house on its day; on the day the order ships (or is cancelled) Dr 5200 (5500 a gift copy) /
+  Cr 1320 (`job-<id>-done`; a cancelled order's flagged «طلب ملغي»). Already shipped or cancelled when the charge is
+  typed: straight to 5200 that day, as before. Materials used for an order's item (stock 'use' with its item) do the
+  same through 1320 to 5100. 1320 before the start date is carried in the opening by itself, like the stock (1300).
+- **Reason:** the cost follows its sale (the usual way), so the books agree with «الأرباح والطلبات» on any day and the
+  partners' shares follow the real result.
+- **Test:** `test/acct-ledger.test.js` (§4 + #184, and the materials case).
+
+### D-58. A partner's receipt names the partner; Management signs as «الإدارة» (#185)
+- **Date / who:** 2 Dec 2026, the testers (#185), fixed by the accounting chat; the wording decided by the main chat.
+- **Question:** a drawing's or capital's receipt printed «صرفنا لـ: [object Object]» (the partner's name is `{ en, ar }`)
+  and was signed «owner» (the shared password's role).
+- **Choice:** `receiptList` keeps the partner's name as `{ en, ar }` and every reader prints it in its language (the
+  list, the receipt and its print / PDF / WhatsApp, the search, the Excel in both languages). A receipt's signer is the
+  person's name, or «الإدارة» / "Management" for the shared password (`byOf`); never the raw role. The same on a
+  cheque's details and the manual entries' list.
+- **Test:** `test/acct-qa-2dec.test.js` (#185).
+
+### D-59. «الحسابات» on a phone: row 1 folds, the lead behind «ⓘ», buttons keep their words (#186)
+- **Date / who:** 2 Dec 2026, Management approved the UI/UX review's picture (panels 1 and 2, "Send 1 and 2"; branch
+  `claude/eloquent-franklin-47zp5q`, `docs/uiux/review-2026-12-02-1230/review-2dec-afternoon.webp`).
+- **Choice:** at 600 px or less, while a books tab is open, row 1 «البيع والمصاريف» is one line
+  («البيع والمصاريف  الأرباح، الأسعار، المصروفات… ▾», a button with `aria-expanded`) that shows its four tabs on a tap;
+  the lead goes behind «ⓘ» next to the open tab's name. The books' toolbar buttons never break their words
+  (`white-space: nowrap`) and wrap to a second row instead. The computer and tablets are unchanged.
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js` (the first card in the top third of the screen).
+
+### D-60. A place below zero: asked first, then shown (#187)
+- **Date / who:** 2 Dec 2026, the testers (#187); both parts decided by the main chat.
+- **Question:** a drawing of 5,000 from a cash box at −985 was saved with no word, and «خلاصة الفلوس» showed −5,985
+  like any balance. The sub-boxes refuse (`boxNotEnough`); the main places did not.
+- **Options:** (a) refuse; (b) ask to confirm, saying what the place holds; (c) show it afterwards.
+- **Choice:** (b) and (c). Before money leaves a place, the books' forms ask «الخزنة (كاش) فيها ١٥ ج.م. بس، متأكد؟»
+  (a confirm, not a refusal: a bank can really be overdrawn); the routes behind them send each place's `balance`. A place
+  below zero is red on «الفلوس فين؟» and first on «مستني منك» («الخزنة (كاش) بالسالب»), opening its lines.
+- **Cost / left:** the older cash book forms in «الخزنة والبنوك» (`public/js/admin-finance.js`) don't ask: their
+  balances count from the cash book's own start, not the books' opening, so they would ask wrongly; the home's red line
+  catches what they let through.
+- **Test:** `test/acct-qa-2dec.test.js` (#187), `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-61. A box is not closed while a spend waits; a stuck one can still be decided (#191)
+- **Date / who:** 2 Dec 2026, the testers (#191); decided by the main chat (both).
+- **Choice:** «اقفل الصندوق» is refused (`409 boxWaitingOne` / `boxWaitingMany`, «فيه ١ مصروف مستني قرارك: اعتمده أو
+  ارفضه الأول») while a spend of the box waits for review or a request over the limit waits for a decision. A spend left
+  waiting in a box closed before this fix stays on «مستني منك» (its box said «اتقفل»), its box opens closed with ✓ / ✗,
+  and its receipt in «الإيصالات» has «اعتمد» / «ارفض» too. A rejection is owed by the person (1410), as always.
+- **Test:** `test/acct-qa-2dec.test.js` (#191), `test/acct-boxes.test.js`, `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-62. The salaries' reminder only for a month with someone to pay (#192)
+- **Date / who:** 2 Dec 2026, the testers (#192), the accounting chat.
+- **Choice:** «مرتبات <الشهر> لـ … موظفين مستنية اعتمادك» lists last month or this month only when it is not before the
+  books' start month and has someone to pay (an employee who had started by then: `payroll.draftLines`), and counts
+  those people.
+- **Test:** `test/acct-qa-2dec.test.js` (#192).
+
+### D-63. "Refill first" when the box already has enough (#194)
+- **Date / who:** 2 Dec 2026, the testers (#194), the accounting chat.
+- **Choice:** when the box holds the amount asked, the second way reads «ادفع من الصندوق: فيه كفاية (٦٬٣٠٠ ج.م.)», asks
+  for no place, and the server makes no refill; the spend is paid from the box and approved (`review.way: 'box'`). When the
+  box lacks some, the words and the refill of exactly what it lacks stay as they were.
+- **Test:** `test/acct-qa-2dec.test.js` (#194), `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-64. Small ones: an amount too large, receipt numbers in the ledger, the search in any digits (#188, #189, #190)
+- **Date / who:** 2 Dec 2026, the testers, the accounting chat.
+- **Choice:** an amount over the most allowed (100,000,000, the server's `MAX`) says «المبلغ كبير أوي: أقصى حاجة …»
+  instead of «اكتب مبلغ أكبر من صفر» (#188). A ledger line that came with a receipt (a drawing, an advance, an expense, a
+  salary…) shows the receipt's number and opens it; an order's line keeps its order and carries the number beside it
+  (#189). The receipts' search turns what is typed into plain digits («١٬٠٠٠» = 1000, «٢٥٠٫٥» = 250.5) and reads
+  «OUT-00002» as «ص-00002» (#190).
+- **Left:** the server's own `badAmount` words (src/i18n.js, shared) say "from 0.01 to 10,000,000" while the limit is
+  100,000,000; for the main chat to correct.
+- **Test:** `test/acct-books-ui.test.js` (#188), `test/acct-qa-2dec.test.js` (#189, #190).
+
+### D-65. The books' tables are cards on a phone (#193)
+- **Date / who:** 2 Dec 2026, the testers (#193); decided by the main chat.
+- **Choice:** at 600 px or less the receipts list, the boxes list, a box's spends, the cheques, the salaries, the
+  machines and the manual entry's (and the opening's machines') lines stack one card per row, each cell with its label,
+  as the other dashboard lists do: the number, day and kind first with the amount large, then who / what for, then the
+  rest small, the buttons («اعتمد / ارفض», «ادفع») full width. Nothing scrolls sideways; the computer is unchanged.
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-66. «+ …» buttons in the books' tables keep their words (#195)
+- **Date / who:** 2 Dec 2026, the testers (#195), the accounting chat.
+- **Choice:** a link button inside a books table never breaks its words (`white-space: nowrap`); on a phone the opening's
+  «+ أصل» is a full-width row under the machines (the table is cards there, D-65).
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js` (360 and 390 px, both languages).
+
+### D-67. «صندوقي»: a photo that didn't go is said, and can be added later (#196)
+- **Date / who:** 2 Dec 2026, the testers (#196), the accounting chat.
+- **Question:** the spend is saved first and its photos sent after it; a failed photo's message was covered at once by
+  «اتسجل», and nothing let the holder add it again.
+- **Choice:** when a photo fails, the holder reads «اتسجل، بس الصورة ماتحفظتش: ضيفها من «آخر مصروفاتي»» (an error, kept);
+  each of their spends still waiting (or waiting before paying) has «📷 ضيف صورة» in «آخر مصروفاتي» and says «لسه من غير
+  صورة الإيصال» while it has none; Management's box table marks a spend with no photo «من غير صورة». The server still
+  takes a spend without a photo (the photo always comes after the spend is saved); Management sees the mark before
+  approving.
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js` (the upload cut, then added from the list).
+
+### D-68. The printed box statement (#197)
+- **Date / who:** 2 Dec 2026, the testers (#197), the accounting chat.
+- **Choice:** «كشف الصندوق (PDF)» prints every spend (whatever chip is on), with a head (whose box, its job, from the
+  day it was opened to today, when it was printed), the five numbers, each spend's state in words (a waiting one
+  «مستني»), the totals; no buttons, no two-way choice, no chips or "tap a photo" note, no photos.
+- **Test:** `test/acct-books-ui.test.js`, `test/e2e/acct-qa-2dec.e2e.js` (print media, both languages).
+
+### D-69. Approval cards in words for the books' changes (#198)
+- **Date / who:** 2 Dec 2026, the testers (#198), the accounting chat.
+- **Choice:** each books change that can wait for Management (a monthly expense confirmed, «اتدفع», a receipt by hand, a
+  cheque we pay) gives its card a sentence and labelled rows (`approvalCard` in `src/acct-routes.js`, returned by its
+  approval check as `about` and `changes`): «أكّد مصروف شهري: إعلانات، ديسمبر ٢٠٢٦، ٦٬٠٠٠ ج.م. من البنك»; «النوع:
+  إيصال صرف», «الحساب: إيجار (6100)»; «رقم الشيك», «البنك», «ميعاد الصرف». Never a raw field or a code alone.
+- **Cost:** the approval gate in `src/app.js` must read them (three lines, how-it-works §8, for the main chat); until
+  then the cards stay as they were.
+- **Test:** `test/acct-qa-2dec.test.js` (#198).
+
+### D-70. Salaries are approved in order, never ahead (#199)
+- **Date / who:** 2 Dec 2026, Management's decision on #199 (option 1), built by the accounting chat.
+- **Question:** a month after the current one could be approved, and February approved before January took an
+  advance's January instalment twice.
+- **Choice:** «اعتمد الشهر» is refused for a month that hasn't come (`409 payrollFuture`, the screen shows «يتعتمد لما
+  الشهر يبدأ» instead of the button) and while an earlier month, from the books' start month, with someone to pay is not
+  approved (`409 payrollEarlier`, «اعتمد <الشهر> الأول»). Reopening and approving again takes nothing twice.
+- **Test:** `test/acct-qa-2dec.test.js` (#199), `test/e2e/acct-qa-2dec.e2e.js`.
+
+### D-71. The Arabic payslip's decimal mark (#200)
+- **Date / who:** 2 Dec 2026, the testers (#200); the way decided by the main chat.
+- **Question:** «٫» printed as a box: the PDF draws everything but Arabic letters and digits with the Latin Cairo
+  (`src/calendar-grid.js`), which has no «٫» (nor «٬»).
+- **Choice:** Arabic digits with a plain point and comma, «١,٠٢٧.٥٠ ج.م.», as the thousands already were. The other
+  PDFs drawn with Cairo (the calendars) print whole numbers only; none writes «٫» or «٬».
+- **Test:** `test/acct-qa-2dec.test.js` (every character of an amount is in the font it is drawn with).
+
+### D-72. A printer's or workshop's invoice is matched to its jobs; «طباعة» closed as an expense type (#240)
+- **Partly replaced by D-73:** the words of 1300 and 5100 and «خامات stays for small buys» (blanks and production
+  supplies are two things now).
+- **Date / who:** 3 Dec 2026, Management's approval of the N-7 pictures on #240, his words **"yes for all"**, with
+  additions 4 to 6 (`docs/no-inhouse/plan.md` §2 "The printer's or workshop's invoice", §3.3 points 2 to 5; pictures
+  `docs/no-inhouse/pictures/ni-7a-*`, `ni-7b-*`). Management's earlier decision the same day: **"There is no print in
+  house. All products are done either at printhouse(s) or workshop(s)."** Built by a helper of the main chat.
+- **Question:** a job sent to a printer or workshop is on its account from the day it is sent (D-57: Dr 1320 / Cr
+  2150). Their monthly invoice typed with «فاتورة جديدة» counted the same work a second time, with no warning. And an
+  expense typed under «طباعة» paid for printing that is now always a printer's or workshop's job.
+- **Choice:**
+  - **«سجّل فاتورتهم»** replaces «فاتورة جديدة» on a printer's or workshop's account (addition 4); a purchase bill for
+    an `h-…` account is refused (`billHouse`), suppliers keep «فاتورة جديدة». Their invoice (number, date, period,
+    total, optional photo) is **matched** to their open job charges (`db.jobCharges` not yet `matched`), ticked by the
+    period. Each ticked charge is marked `matched: { invoiceId, no }` («اتطابقت مع فاتورة رقم …») and leaves the open
+    list. The invoice (`db.houseInvoices`) makes **no entry** of its own: no double count.
+  - A difference is one of three: **«صلّح سعر شغلانة»** (the job's amount set, as `PATCH /api/admin/job-charges/:id`
+    does, optionally the house's price list too; the difference must then be zero); **«مصاريف زيادة على الفاتورة»**
+    (Dr 5200 / Cr 2150 the party on the invoice's day, named: `hinv-<id>`, on their statement as `kind: 'extra'`);
+    **«مش موافقين على الفرق»** (addition 5: only our jobs are matched; the difference is kept on the invoice,
+    `disputed`, shown on their account until their corrected invoice closes it, `corrected`; no entry).
+  - **The limit (addition 6):** what the invoice adds to their account (a price raised, an extra charge; with what their
+    invoices added the same day) over Management's limit (5,000) waits for Management, exactly as a payment does
+    (`POST /api/admin/house-invoices` is `approve: true`; its check saves at once under the limit). While it waits its
+    jobs can't go in another invoice (`hinvJobWaiting`).
+  - **Month lock (D-56):** an extra charge on its own day, a fix on the job's day. Matching alone changes no books.
+  - **«طباعة»** (`printing`, 5200) is closed for new expenses (`expensePrintingClosed`; always archived and `closed` in
+    `ledger.categoriesOf`, whatever «إعداد الدفاتر» saved). What was recorded under it keeps it and is tagged «نوع
+    مقفول». The expense form says why, with «افتح المطابع والورش». «خامات» stays for small buys.
+  - **§3.3 point 2:** a recipe's old per-printed-side lines are never used (no film or ink of ours).
+  - **§3.3 point 3:** «الأرباح والطلبات» flags an item done or shipped with no priced job charge «اتعمل ومفيش حساب
+    للمطبعة/الورشة» (`noHouseCharge`); a plain item (`kind: 'blank'`) and a ready-made piece from our shelf (its moves
+    marked `ready`) are exempt.
+  - **§3.3 point 5, words:** 1500 «الأجهزة والمعدات» (kept for equipment we may own later, N-8); 6500 «أجهزة ومكتب»;
+    1300 «المخزون (القطع السادة والخامات)» and 5100 «القطع السادة والخامات المستخدمة»; the price screen's «سعر
+    المطبعة/الورشة (أول وش)»; «الطلب بيتعمل عادي».
+- **Reason:** the work is counted once, the day it is sent (N-7); the invoice only confirms it. A difference is never
+  silent: it is a price put right, a named extra charge, or a difference kept open on their account.
+- **Code:** `src/house-invoice.js` (the rules), `src/house-invoice-routes.js` (the routes, mounted by `src/app.js`, the
+  `// ni:` lines), `src/ledger.js`, `src/finance.js`, `public/js/admin-finance.js` («سجّل فاتورتهم»).
+- **Test:** `test/house-invoice.test.js`, `test/e2e/house-invoice.e2e.js`.
+
+### D-73. Blanks and production supplies are two things in the books (#202)
+- **Date / who:** 3 Dec 2026, Management (the owner's rule on #202: "I need to differentiate between 2 things in
+  general: مستلزمات انتاج such as threads, paper rolls, etc, and خامات ساده / blank material such as blank t shirt,
+  blank mug, etc. That's in general, every where, a rule."), the approved picture `docs/blanks-supplies/board.html`
+  (points 5 and 6) and his "Yes for all 3"; his correction the same evening: ready-made pieces exist only as made
+  items a customer returned and Management kept. Built by a helper of the main chat.
+- **Question:** 1300 «المخزون (القطع السادة والخامات)», 5100 «القطع السادة والخامات المستخدمة» and the expense type
+  «خامات» each held both kinds, and a piece's cost put any stock taken for it in «الخامة».
+- **Choice:**
+  - **Accounts per kind** from `src/material-kinds.js` (never copied): stock 1310 «مخزون خامات سادة», 1330 «مخزون
+    مستلزمات إنتاج», 1340 «مخزون تغليف», 1345 «منتجات جاهزة (مرتجعة)»; cost 5100 «خامات سادة مستخدمة», 5110 «مستلزمات إنتاج مستخدمة», 5150
+    «التغليف المستخدم» (as it was). A stock item's kind is the warehouse's (`warehouse.kindOf`); a ready-made piece
+    used is booked with the blanks (5100). Every rule that posted 1300 or 5100 posts the item's kind's account: bills, counts, uses, waste,
+    returns to a supplier, a customer's return, the worked-out opening. Production supplies handed to a printer or
+    workshop are spent that day: Dr 5110 / Cr 1330, named after the house (his answer 1).
+  - **A made item returned by a customer** (his correction, 3 Dec evening): kept by Management, it comes into stock
+    at its FULL cost (a lot `source: 'readyReturn'`): Dr 1345 / Cr the accounts that cost was in, mirroring its own
+    postings (`ledger.itemCostLines`: its blank 5100, the printer's or workshop's charge 5200…), or the lot's own
+    `costLines`; by hand, blank 95 + DTG 70 → 1345 at 165. Used later for a matching new order it leaves 1345 like
+    any stock item (Dr 1320, then 5100 when that order ships); given as a gift, Dr 5500. Management's «هالك»
+    instead (a return note's line `{ to: 'waste', made: true }`): Dr 5400 / Cr the same accounts, no 1345. The
+    profit report gives the kept piece's cost back on its day («منتجات مرتجعة دخلت المخزن», `totals.readyBack`).
+  - **1300 «المخزون» is their group.** Its balance is theirs added up (what the warehouse's report checks). Reports
+    show it as the books screens show any account: the balance sheet has one 1300 row with its kinds under it, a step
+    in; its ledger opens every member's lines; the trial balance and the general ledger list the accounts lines are
+    posted to. It can't be picked for a new manual entry, opening line, receipt or cheque.
+  - **Old lines typed to 1300 by hand** (a «قيد يدوي» from before) stay on 1300, never moved to a kind by guess (the
+    owner: "there is no guessing"). They count in the group, show in the trial balance as «المخزون: قيود قبل التقسيم
+    حسب النوع» and under 1300 on the balance sheet; Management can move them with a new manual entry if he wants.
+    A rule in another file that still names 1300 for a stock item lands on that item's kind's account.
+  - **Expense types:** `blanks` «خامات سادة» → 5100 and `supplies` «مستلزمات إنتاج» → 5110 replace `materials`.
+    An old expense saved as `materials` keeps its id and reads as `blanks` (5100, as before; its old name «خامات
+    ومنتجات» meant the pieces and products). A saved list gets the two in its place. `blanks` is already in each
+    order's cost (not taken off the profit again, as `materials` was); `supplies` is not, so it comes off the profit.
+  - **A bill line with no stock item** may name its kind (`kind`) or account; with neither (every old bill), it is no
+    longer read as blanks: 5110, flagged «من غير نوع». A supplier's discount with no goods the same. No profit figure
+    changes: 5100 and 5110 are both costs of sales.
+  - **A piece's cost:** «الخامة السادة» is its blank only (from stock at its cost, else typed). A production supply
+    or packaging moved on an item (old data; a recipe takes blanks only now) is its own part, still in that item's
+    cost. «الأرباح والطلبات» shows «مستلزمات إنتاج اتصرفت» for the period on its own line (supplies handed to
+    printers & workshops or issued, less what they gave back, `source: 'houseBack'` lots), taken off the net profit.
+- **Reason:** his rule, everywhere, and the picture: each kind is its own line, and nothing old is reclassified by
+  guess or counted twice.
+- **Costs:** an old bill's line with no stock item moves from 5100 to 5110 in the books (flagged), and an old item's
+  supply moves become their own part. The profit report needs `materials` and `recipes` (src/app.js); without them it
+  reads every use as the piece's blank, as before.
+- **Code:** `src/ledger.js` (FIXED, GROUPS, `stockAccountOf`, `usedAccountOf`, the rules, `totals`, the reports,
+  the categories), `src/finance.js` (`cleanBill`'s `kind`), `src/accounting.js`, `src/stats.js`, `src/acct-boxes.js`,
+  `src/acct-receipts.js`, `src/acct-cheques.js`, `public/js/admin-books.js`, `public/js/admin-accounts.js`, the words.
+- **Test:** `test/acct-blanks-supplies.test.js`, `test/acct-ledger.test.js`.

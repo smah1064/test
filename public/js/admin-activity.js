@@ -76,7 +76,7 @@ window.AdminActivity = (() => {
     const d = new Date(iso);
     if (!iso || Number.isNaN(d.getTime())) return '';
     try {
-      return d.toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' });
+      return d.toLocaleTimeString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', timeZone: 'Africa/Cairo', hour: 'numeric', minute: '2-digit' });
     } catch (e) {
       return '';
     }

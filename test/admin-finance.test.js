@@ -131,6 +131,28 @@ test('a bill\'s total: each line the quantity times the price of one, as the ser
   assert.deepStrictEqual(server.lines.map((l) => l.total), [7000, 2750, 200]);
 });
 
+test('W-95 / D-73: a bill line with no stock item sends its kind, so the books put it on that kind\'s cost; a copy keeps it', () => {
+  const base = { partyId: 'p1', date: '2026-12-03', mode: 'credit', lines: [
+    { text: 'DTF film', qty: '2', unit: 'm', price: '40', kind: 'supply' },
+    { text: 'Boxes', qty: '10', unit: 'piece', price: '5', kind: 'packaging' },
+    { text: 'Transport', qty: '1', unit: '', price: '50', kind: '' },
+    { materialId: 'mug', text: '', qty: '1', unit: '', price: '30', kind: 'supply' },
+    { text: 'A press', qty: '1', unit: '', price: '9000', kind: 'supply', isAsset: true, years: '5' },
+    { text: 'Odd', qty: '1', unit: '', price: '1', kind: 'ready' },
+  ] };
+  const ok = H.checkBill(base);
+  assert.ok(!ok.error, JSON.stringify(ok));
+  assert.deepStrictEqual(ok.body.lines.map((l) => l.kind), ['supply', 'packaging', undefined, undefined, undefined, undefined], 'only the three kinds, never on a stock item\'s line or an asset');
+  // The server: each to its kind's cost account (src/material-kinds.js USED_ACCOUNT).
+  const server = require('../src/finance').cleanBill(ok.body, { materials: [{ id: 'mug', name: 'Mug', unit: 'piece', kind: 'blank' }] });
+  assert.deepStrictEqual(server.bill.lines.map((l) => l.account), ['5110', '5150', undefined, undefined, '1500', undefined]);
+  // «الغي واعمل نسخة»: the kind comes back from the account.
+  const copy = H.billCopy(server.bill, { materials: [{ id: 'mug', name: 'Mug', unit: 'piece', kind: 'blank' }] });
+  assert.deepStrictEqual(copy.lines.map((l) => l.kind), ['supply', 'packaging', undefined, undefined, undefined, undefined]);
+  // The form: a kind box under a line with no stock item (not under an asset or a stock item's line).
+  assert.match(SRC, /data-l="kind" data-i="\$\{i\}" name="line-\$\{i\}-kind"/);
+});
+
 test('a bill checked before it is sent: the first problem, with its line and box; else the body for the server', () => {
   const base = { partyId: 'p1', no: ' 2451 ', date: '2026-11-29', note: '', mode: 'part', placeId: 'cash', part: '٥٠٠٠', dueDate: '2026-12-29',
     lines: [{ text: 'Plain mugs', qty: '200', unit: 'piece', price: '35' }, { text: ' ', qty: '1', price: '' }] };
@@ -435,6 +457,14 @@ test('a material checked before it is sent: the server\'s own reading; rows left
   assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '30' }, { partyId: 's1', price: '31' }] }), ['fin.md.e.twice', 2, 'sup-1']);
   assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '' }] }), ['fin.md.e.price', 1, 'price-0']);
   assert.deepStrictEqual(bad({ suppliers: [{ partyId: 's1', price: '3.555' }] }), ['fin.md.e.price', 1, 'price-0']);
+  // W-95 (the owner's rule of 3 Dec 2026): a new item names its kind (three kinds, no ready-made pieces); sent, the server keeps it.
+  assert.deepStrictEqual([H.checkMaterial(d, { isNew: true }).error, H.checkMaterial(d, { isNew: true }).field], ['fin.md.e.kind', 'kind']);
+  assert.strictEqual(H.checkMaterial({ ...d, kind: 'ready' }, { isNew: true }).error, 'fin.md.e.kind');
+  const film = H.checkMaterial({ ...d, kind: 'supply' }, { isNew: true }).body;
+  assert.strictEqual(film.kind, 'supply');
+  assert.deepStrictEqual(plain(stock.cleanMaterial(film, { parties, needKind: true }).material), film);
+  assert.ok(!('kind' in H.checkMaterial(d).body), 'a change with no kind picked: kept as it is');
+  assert.deepStrictEqual(plain(H.KINDS), ['blank', 'supply', 'packaging']);
 });
 
 test('a recipe checked before it is sent: the server\'s own reading; a material no longer used or twice is refused', () => {
@@ -448,6 +478,11 @@ test('a recipe checked before it is sent: the server\'s own reading; a material 
   assert.deepStrictEqual(bad([rows[0], { materialId: 'old', qty: '1' }]), ['fin.rc.e.archived', 2, 'mat-1']);
   assert.deepStrictEqual(bad([rows[0], { materialId: 'mug', qty: '2' }]), ['fin.rc.e.twice', 2, 'mat-1']);
   assert.deepStrictEqual(bad([{ materialId: 'film', qty: '0.0001' }]), ['fin.rc.e.qty', 1, 'qty-0']);
+  // W-95: blanks only. The dialog offers blanks (and an item not sorted yet that a recipe takes already); a supply refused.
+  const kinded = [{ id: 'mug', kind: 'blank' }, { id: 'film', kind: 'supply' }, { id: 'box', kind: 'packaging' }, { id: 'old-tee' }, { id: 'old-roll' }, { id: 'gone', kind: 'blank', archived: true }];
+  assert.deepStrictEqual(H.recipeChoices(kinded, { tee: [{ materialId: 'old-tee', qty: 1, per: 'piece' }] }).map((m) => m.id), ['mug', 'old-tee']);
+  assert.deepStrictEqual((({ error, n }) => [error, n])(H.checkRecipe([{ materialId: 'mug', qty: '1' }, { materialId: 'film', qty: '1' }], kinded)), ['fin.rc.e.kind', 2]);
+  assert.strictEqual(H.checkRecipe([{ materialId: 'box', qty: '1' }], kinded).error, 'fin.rc.e.kind');
   assert.strictEqual(stock.cleanRecipe([{ materialId: 'old', qty: 1 }], { materials: mats }).error, 'badRecipe', 'as the server');
   // A line per printed side (saved before 29 Nov) is refused, as the server refuses it: printing supplies are in the
   // printing cost.
@@ -528,8 +563,19 @@ test('a material\'s movements: goods sent back to a supplier are a return (not u
   assert.strictEqual(H.zeroStockCost({ id: 'mug', suppliers: [] }, lots), 33, 'nor its price taken as the last paid');
 });
 
-test('the words: one name per thing (a bill line names a material; a customer\'s refund is «استرجاع»); dead keys gone', () => {
-  assert.deepStrictEqual(plain(WORDS['fin.b.c.mat']), ['Material', 'الخامة']);
+test('the words: one name per thing (a bill line names a stock item; a customer\'s refund is «استرجاع»); dead keys gone', () => {
+  // (W-95, the owner's rule of 3 Dec 2026: a stock item «صنف» of any kind; never a plain «خامات» for blanks and supplies both.)
+  assert.deepStrictEqual(plain(WORDS['fin.b.c.mat']), ['Stock item', 'الصنف']);
+  assert.deepStrictEqual(plain(WORDS['fin.b.matsOther']), ['Other stock items', 'أصناف تانية من المخزن']);
+  assert.deepStrictEqual(plain(WORDS['fin.chip.supplier']), ['Suppliers (blanks & supplies)', 'موردين (خامات سادة ومستلزمات)']);
+  assert.deepStrictEqual(plain(WORDS['fin.rc.title']), ['Products and their blanks', 'المنتجات وخاماتها السادة']);
+  assert.doesNotMatch(WORDS['fin.rc.blanksNote'][1], /تكلفة الطباعة/, 'supplies are not in the printing cost any more');
+  for (const k of ['fin.mt.new', 'fin.md.titleNew']) assert.strictEqual(WORDS[k][1], 'صنف جديد');
+  for (const [k, [en, ar]] of Object.entries(WORDS).filter(([x]) => /^fin\.(mt|mc|md|rc|b\.c|b\.notMat|b\.stockNote|b\.matsOther|b\.sugLabel|b\.isMatNote|br)\b/.test(x))) {
+    assert.doesNotMatch(ar, /مستلزمات طباعة|الخامات والمخزون/, k);
+    assert.doesNotMatch(ar.replace(/خام\S*\s+(ال)?سادة/g, ''), /خام/, `${k}: «خامة» alone`);
+    assert.doesNotMatch(en, /\bmaterials?\b/i, `${k}: “material”`);
+  }
   assert.strictEqual(WORDS['fin.tag.refund'][1], 'استرجاع');
   assert.match(WORDS['fin.mt.neg'][1], /اتسحب/);
   assert.match(WORDS['fin.ret.saved'][1], /المرتجع \/ الخصم/);
@@ -694,12 +740,13 @@ test('every words key the screens ask for is there (the families made from a key
     'fin.r': ['capital', 'income', 'drawings', 'fees'], 'fin.ct': ['short', 'over'],
     'fin.late': ['one', 'two', 'few', 'many'], 'fin.f.terms': ['one', 'two', 'few', 'many'],
     'fin.j.sides': ['one', 'two', 'few', 'many'], 'fin.j.pieces': ['one', 'two', 'few', 'many'], 'fin.j': ['away', 'back'],
+    'fin.hi.jobs': ['one', 'two', 'few', 'many'], // (ni: «سجّل فاتورتهم»)
     // Part 3: the materials' chips and units (a unit's name, a quantity of it in every count form, a price for one).
     'fin.mt.chip': H.MAT_CHIPS, 'fin.unit': H.UNITS, 'fin.per': H.UNITS, 'fin.mc': ['short', 'over', 'match'],
     ...Object.fromEntries(H.UNITS.map((u) => [`fin.u.${u}`, ['one', 'two', 'few', 'many']])),
   };
   for (const [base, ends] of Object.entries(families)) for (const e of ends) used.add(`${base}.${e}`);
-  for (const k of ['fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc']) used.delete(k);
+  for (const k of ['fin.hi.jobs', 'fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc']) used.delete(k);
   const missing = [...used].filter((k) => !WORDS[k]);
   assert.deepStrictEqual(missing, []);
   // (And the shared ones it borrows.)

@@ -14,6 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.ADMIN_SHELL_SHOTS || '';
 let srv;
@@ -73,25 +74,25 @@ async function addMember(role) {
 // The menu's screens in its order, the phone bar's, Today's cards ([data-need]), numbers ([data-num]), shortcuts.
 const EXPECT = {
   owner: {
-    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'materials', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'],
+    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup'], // wh: «المخزن»; «الخامات والمخزون» inside it (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
-    needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'],
+    needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies'], // (houseBack: Management sees «رجعت ومستنية الفحص» too, #240)
     nums: ['last24', 'paid', 'unpaid', 'printing'],
     quick: ['coupons', 'accounts', 'products', 'staff'],
     live: ['review', 'fresh', 'toMake', 'ready', 'approvals'],
   },
   operations: {
-    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'materials', 'approvals', 'activity', 'rights'],
+    screens: ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'approvals', 'activity', 'rights'], // wh: (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
-    needs: ['toMake', 'review', 'late', 'houseLate', 'ready', 'houseBack', 'waitingItem', 'lowStock'],
+    needs: ['toMake', 'review', 'late', 'houseLate', 'ready', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies'],
     nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'],
     quick: ['film', 'houses', 'orders'],
     live: ['toMake', 'review', 'ready'],
   },
   finance: {
-    screens: ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'coupons', 'accounts', 'parties', 'cash', 'materials', 'approvals', 'activity'], // (customers: decision 6, #67)
+    screens: ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'warehouse', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'activity'], // (customers: decision 6, #67) wh: (W-19)
     bar: ['today', 'orders', 'accounts', 'cash'], // (owner, 29 Nov: «الخزنة والبنوك» instead of Coupons, #75)
-    needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'],
+    needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],
     quick: ['accounts', 'coupons', 'orders'],
     live: ['noCosts'],
@@ -125,7 +126,7 @@ test.before(async () => {
   O.review = await placeOrder({ name: 'Sara Hassan', phone: '01299988877' }, [['mug', true]]);
   O.fresh = await placeOrder({ name: 'أحمد سعيد', phone: '01244455566' });
   const items = async (o) => (await asOwner('/api/admin/orders', 'GET')).orders.find((x) => x.id === o.id).items;
-  for (const it of await items(O.ready)) await asOwner(`/api/admin/items/${it.id}`, 'PATCH', { status: 'printed' });
+  for (const it of await items(O.ready)) await madeOutside(asOwner, it.id);
   assert.strictEqual((await items(O.review))[0].status, 'review', 'a print file too small waits for the shop');
   // Catalogue changes a product: it waits for Management ("Your latest changes", "waiting for Management").
   const mona = (await (await post('/api/admin/login', { username: 'mona', password: password('catalogue') })).json()).token;

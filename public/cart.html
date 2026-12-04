@@ -94,6 +94,8 @@
     #items .cart-item > .actions { grid-column: 1 / -1; flex-wrap: nowrap; margin-top: 2px; }
     #items .cart-item > .actions .btn-sm { white-space: nowrap; }
     @media (max-width: 380px) { #items .cart-item > .actions .share-btn span { display: none; } }
+    /* #238: an item that can't be ordered gets a fifth button («احفظه لبعدين»): that row may take a second line on a phone. */
+    #items .cart-item > .actions.has-later { flex-wrap: wrap; row-gap: 8px; }
     /* The proof under its item: one line (owner, 29 Nov). */
     .cart-proof-line { margin: 0; padding: 10px 14px 12px; border-top: 1px solid var(--line); background: none; }
     .proof-line { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 15px; }
@@ -642,6 +644,8 @@
         // (A name list's first names only with its key, kept with the cart item.)
         const item = [...POD.getCart(), ...(POD.getSaved ? POD.getSaved() : [])].find((it) => it && it.designId === id);
         const listKey = item && typeof item.listKey === 'string' ? { 'x-list-key': item.listKey } : {};
+        // (#203: a book's page previews only with its own edit token, kept with the cart item.)
+        if (item && typeof item.editToken === 'string') listKey['x-edit-token'] = item.editToken;
         entry.promise = POD.api('/api/designs/' + encodeURIComponent(id) + '/proof', { headers: listKey }).then((proof) => {
           Object.assign(entry, { state: 'ok', proof });
           const a = approvals.get(id);
@@ -1132,7 +1136,7 @@
         // Share its picture (an item with no picture has nothing to share).
         const share = item.previewUrl ? `<button class="btn btn-sm share-btn" type="button" id="share-${i}" data-share="${esc(item.designId)}" aria-label="${esc(t('cartShare.label', { product: tr(item.productName) }))}">${SHARE_ICON}<span>${esc(t('cartShare.button'))}</span></button>` : '';
         return `
-              <div class="actions">
+              <div class="actions${stuck ? ' has-later' : ''}">
                 ${edit}
                 ${stuck ? later : ''}
                 <button class="btn btn-sm btn-danger" type="button" id="rm-${i}" data-remove="${i}">${esc(t('cart.remove'))}</button>
@@ -1433,7 +1437,7 @@
               <label class="sel-check" for="sel-${i}"><input type="checkbox" id="sel-${i}" data-sel="${esc(item.designId)}"${isOn(item.designId) ? ' checked' : ''}><span class="visually-hidden">${esc(t('cartSel.pick', { product: tr(item.productName) }))}</span></label>
             </div>
             <div>
-              <div class="item-head"><h3>${esc(tr(item.productName))}${blocked.has(item.designId) ? ` <span class="saved-state blocked">${esc(t('cart.blocked'))}</span>` : ''}</h3><div class="price">${itemPrice(item)}</div></div>
+              <div class="item-head"><h3>${esc(tr(item.productName))}${blocked.has(item.designId) ? ` <span class="saved-state blocked">${esc(t((outOfShop.get(item.designId) || {}).retired ? 'cart.blockedRetired' : 'cart.blocked'))}</span>` : ''}</h3><div class="price">${itemPrice(item)}</div></div>
               <div class="meta" data-meta-for="${esc(item.designId)}">${itemMeta(item)}</div>
               ${isOn(item.designId) ? '' : `<p class="sel-off-note">${esc(t('cartSel.off'))}</p>`}
               ${qtyBox(item, i)}
@@ -1498,8 +1502,9 @@
         // The field folds into "Have a discount code?" until it is asked for, a code is in use or there is a word about one.
         showCouponField(couponOpen || Boolean(couponCode) || Boolean(refused) || Boolean(couponNote && couponNote.code));
         document.getElementById('subtotal').textContent = money(subtotal);
-        document.getElementById('sel-count').textContent = t('cartSel.count', { items: itemsWord(picked.length) });
-        document.getElementById('bar-count').textContent = t('cartSel.count', { items: itemsWord(picked.length) });
+        // #239: the count is of what will be ordered, as the amount next to it is (an item that can't be ordered now is in neither).
+        document.getElementById('sel-count').textContent = t('cartSel.count', { items: itemsWord(orderable.length) });
+        document.getElementById('bar-count').textContent = t('cartSel.count', { items: itemsWord(orderable.length) });
         // (Nothing that can be ordered: no "free" shipping to show.)
         document.getElementById('shipping').textContent = !orderable.length ? t('cart.nothingToShip') : baseShipping ? money(baseShipping) : t('free');
         document.getElementById('express-line').hidden = !expressNow;
@@ -1695,7 +1700,7 @@
           const shop = await POD.loadCatalog().catch(() => null);
           await Promise.all(out.map(async (it) => {
             const info = await POD.productState(it.productId);
-            if (info.state === 'retired') nowOut.set(it.designId, { similar: POD.similarHref(shop, info) });
+            if (info.state === 'retired') nowOut.set(it.designId, { similar: POD.similarHref(shop, info), retired: true });
             else if (info.backOn) nowOut.set(it.designId, { backOn: info.backOn });
           }));
         }

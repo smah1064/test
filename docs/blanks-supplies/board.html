@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Cairo; src: url(../../public/fonts/files/cairo-arabic-400-normal.woff2); font-weight: 400; }
+@font-face { font-family: Cairo; src: url(../../public/fonts/files/cairo-arabic-700-normal.woff2); font-weight: 700; }
+@font-face { font-family: Cairo; src: url(../../public/fonts/files/cairo-latin-400-normal.woff2); font-weight: 400; unicode-range: U+0000-00FF; }
+@font-face { font-family: Cairo; src: url(../../public/fonts/files/cairo-latin-700-normal.woff2); font-weight: 700; unicode-range: U+0000-00FF; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f1ec; font-family: Cairo, sans-serif; color: #1f2937; width: 1240px; padding: 28px; }
+h1 { font-size: 28px; margin: 0 0 4px; }
+.sub { color: #6b7280; margin: 0 0 18px; font-size: 15px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 18px; }
+.def { border-radius: 14px; padding: 16px 18px; color: #fff; }
+.def h2 { margin: 0 0 4px; font-size: 24px; }
+.def p { margin: 0; font-size: 15px; opacity: .95; }
+.blank { background: #2563eb; } .supply { background: #b45309; }
+.chip { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 13px; font-weight: 700; margin-inline-end: 4px; }
+.cb { background: #dbeafe; color: #1e40af; } .cs { background: #fef3c7; color: #92400e; } .cp { background: #e5e7eb; color: #374151; } .cr { background: #dcfce7; color: #166534; }
+.row { background: #fff; border-radius: 14px; padding: 14px 16px; margin-bottom: 12px; display: grid; grid-template-columns: 34px 1fr 1fr; gap: 14px; align-items: start; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.n { width: 30px; height: 30px; border-radius: 50%; background: #111827; color: #fff; display: grid; place-items: center; font-weight: 700; }
+.lbl { font-size: 12px; font-weight: 700; color: #6b7280; margin-bottom: 4px; }
+.was { background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+.now { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 8px 10px; font-size: 14px; }
+.was s { color: #b91c1c; }
+.t { font-weight: 700; font-size: 16px; margin-bottom: -6px; grid-column: 2 / 4; grid-row: 1; }
+.n { grid-column: 1; grid-row: 1 / span 2; }
+.row > div:nth-child(3) { grid-column: 2; grid-row: 2; }
+.row > div:nth-child(4) { grid-column: 3; grid-row: 2; }
+.mini { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 6px 10px; font-size: 13px; }
+.card b { font-size: 18px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+td { padding: 3px 6px; border-bottom: 1px solid #e5e7eb; }
+td.c { direction: ltr; text-align: left; color: #6b7280; width: 50px; }
+.q { background: #111827; color: #fff; border-radius: 14px; padding: 14px 18px; margin-top: 16px; }
+.q h3 { margin: 0 0 8px; font-size: 18px; }
+.q ol { margin: 0; padding-inline-start: 22px; font-size: 15px; line-height: 1.8; }
+.q .rec { color: #86efac; font-weight: 700; }
+</style>
+</head>
+<body>
+<h1>خامات سادة ≠ مستلزمات إنتاج: إزاي هتبان في كل حتة</h1>
+<p class="sub">قاعدتك (٣ ديسمبر): حاجتين مختلفين في كل مكان. التغليف والقطع الجاهزة يفضلوا نوعين لوحدهم. ده شكل التغيير قبل أي كود.</p>
+
+<div class="two">
+  <div class="def blank"><h2>خامات سادة · Blanks</h2><p>القطعة اللي المنتج بيتعمل عليها: تيشيرت سادة، مج سادة، شنطة قماش سادة… بتتعدّ بالقطعة، وكل قطعة بتروح لطلب.</p></div>
+  <div class="def supply"><h2>مستلزمات إنتاج · Production supplies</h2><p>اللي بيتصرف وهو بيتعمل: خيط تطريز، رول ورق، فيلم DTF، حبر، فينيل… بتتعدّ بالمتر/الرول/الكيلو، ومش بتروح لطلب واحد.</p></div>
+</div>
+
+<div class="row"><div class="n">1</div>
+  <div class="t">كل صنف في «المخزن» له نوع واضح، من غير تخمين</div>
+  <div><div class="lbl">دلوقتي</div><div class="was">صنف من غير نوع: البرنامج <s>بيخمّن</s> (لو في وصفة يبقى «خامة»، غير كده «<s>مستلزمات طباعة</s>»). تغليف اتعمل من الشاشة القديمة بيتقري «مستلزمات».</div></div>
+  <div><div class="lbl">بعد</div><div class="now">الأنواع: <span class="chip cb">خامة سادة</span><span class="chip cs">مستلزمات إنتاج</span><span class="chip cp">تغليف</span><span class="chip cr">قطعة جاهزة</span><br>الأصناف القديمة اللي من غير نوع تظهر مرة واحدة في قايمة «صنّف الأصناف دي» وانت تختار نوع كل واحد.</div></div>
+</div>
+
+<div class="row"><div class="n">2</div>
+  <div class="t">وصفة المنتج = خاماته السادة بس</div>
+  <div><div class="lbl">دلوقتي</div><div class="was">«<s>المنتجات وخاماتها</s>»: أي صنف ينفع يدخل الوصفة (خيط، رول…) ويتحسب على القطعة.</div></div>
+  <div><div class="lbl">بعد</div><div class="now">«المنتجات وخاماتها السادة»: الاختيار من <span class="chip cb">خامة سادة</span> بس (والسيرفر بيرفض غيرها).<br>مثال: تيشيرت مطبوع ← تيشيرت سادة × ١.</div></div>
+</div>
+
+<div class="row"><div class="n">3</div>
+  <div class="t">المستلزمات بتتصرف لمطبعة أو ورشة باسمها (مفيش غرفة طباعة)</div>
+  <div><div class="lbl">دلوقتي</div><div class="was">«صرف للتشغيل (مستلزمات وتغليف)… <s>لغرفة الطباعة</s>»</div></div>
+  <div><div class="lbl">بعد</div><div class="now">«صرف مستلزمات إنتاج» ← اختار المطبعة/الورشة: «٢ رول ورق ← مطبعة القاهرة». و«صرف تغليف» لوحده لينا.<br>«إيصال تسليم خامات سادة» يفضل للقطع السادة اللي بتروح مع الشغل.</div></div>
+</div>
+
+<div class="row"><div class="n">4</div>
+  <div class="t">«اليوم»: حاجتين قربوا يخلصوا، كل واحدة لوحدها</div>
+  <div><div class="lbl">دلوقتي</div><div class="was"><div class="mini"><div class="card"><s>خامات قربت تخلص</s> <b>٥</b></div></div></div></div>
+  <div><div class="lbl">بعد</div><div class="now"><div class="mini"><div class="card">خامات سادة قربت تخلص <b>٣</b></div><div class="card">مستلزمات إنتاج قربت تخلص <b>٢</b></div></div></div></div>
+</div>
+
+<div class="row"><div class="n">5</div>
+  <div class="t">تكلفة القطعة والأرباح: كل حاجة في سطرها</div>
+  <div><div class="lbl">دلوقتي</div><div class="was">«<s>المنتج السادة والخامات</s>» ١٠٧ ج (رقم واحد فيه القطعة + أي مستلزمات)</div></div>
+  <div><div class="lbl">بعد</div><div class="now">الخامة السادة ٩٥ ج · المطبعة/الورشة ٧٠ ج · الشحن ٤٥ ج<br>والمستلزمات تظهر سطر لوحدها في الأرباح: «مستلزمات إنتاج اتصرفت الشهر ده ١٢٠٠ ج».</div></div>
+</div>
+
+<div class="row"><div class="n">6</div>
+  <div class="t">الدفاتر: حساب لكل نوع (بدل «القطع السادة والخامات» في حساب واحد)</div>
+  <div><div class="lbl">دلوقتي</div><div class="was"><table>
+    <tr><td class="c">1300</td><td><s>المخزون (القطع السادة والخامات)</s></td></tr>
+    <tr><td class="c">5100</td><td><s>القطع السادة والخامات المستخدمة</s></td></tr>
+    <tr><td class="c">5100</td><td>بند مصروف «<s>خامات ومنتجات</s>»</td></tr></table></div></div>
+  <div><div class="lbl">بعد</div><div class="now"><table>
+    <tr><td class="c">1310</td><td>مخزون خامات سادة</td></tr>
+    <tr><td class="c">1330</td><td>مخزون مستلزمات إنتاج</td></tr>
+    <tr><td class="c">1340</td><td>مخزون تغليف · <span style="color:#6b7280">1345 قطع جاهزة</span></td></tr>
+    <tr><td class="c">5100</td><td>خامات سادة مستخدمة</td></tr>
+    <tr><td class="c">5110</td><td>مستلزمات إنتاج مستخدمة</td></tr>
+    <tr><td class="c">5150</td><td>تغليف مستخدم (زي ما هو)</td></tr></table>
+    بنود المصروف: «خامات سادة» و«مستلزمات إنتاج» بدل «خامات ومنتجات».</div></div>
+</div>
+
+<div class="row"><div class="n">7</div>
+  <div class="t">الكلام في كل الشاشات</div>
+  <div><div class="lbl">دلوقتي (أمثلة)</div><div class="was">«<s>الخامات والمخزون</s>» · «<s>خامة جديدة</s>» · «<s>مستني الخامة</s>» · «<s>خامات تانية</s>» في الفواتير · «<s>موردين خامات</s>» · «<s>مستلزمات طباعة</s>»</div></div>
+  <div><div class="lbl">بعد</div><div class="now">«المخزون» · «صنف جديد» · «مستني الخامة السادة» · «أصناف تانية من المخزن» · «موردين (خامات سادة ومستلزمات)» · «مستلزمات إنتاج». مفيش «خامات» لوحدها بمعنى الاتنين.</div></div>
+</div>
+
+<div class="q"><h3>٣ أسئلة محتاج ردك عليها</h3><ol>
+  <li>المستلزمات اللي بنسلّمها لمطبعة أو ورشة (رول ورق، خيط): تتحسب <b>مصروفة</b> يوم ما تتسلّم، على شغل المطبعة دي؟ <span class="rec">(اقتراحي: أيوه، ولو رجّعوا حاجة تدخل المخزن تاني)</span> ولا تفضل مخزون لينا عندهم لحد ما نجرد؟</li>
+  <li>الدفاتر: نقسم الحسابات زي رقم ٦ (حساب لكل نوع)؟ <span class="rec">(اقتراحي: أيوه)</span></li>
+  <li>في المحل الزبون بيشوف «الخامة: قطن ١٠٠٪» / «الخامة: إزاز». ده معناه نوع القماش أو المادة، مش الخامة السادة. نغيّرها لـ«النوع: قطن ١٠٠٪»؟ <span class="rec">(اقتراحي: أيوه، عشان الكلمة ماتلخبطش)</span></li>
+</ol></div>
+</body>
+</html>

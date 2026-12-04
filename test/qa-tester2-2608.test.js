@@ -54,7 +54,7 @@ test('a book dedication keeps < and > ("Love you <3"); the story\'s own marks { 
   assert.match(dedication, /Love you <3 &/);
   assert.doesNotMatch(dedication, /[{}[\]|]/);
   // The dedication page (the second) draws it without trouble.
-  const page = await fetch(`${base}/api/books/designs/${d.id}/pages/1.jpg`);
+  const page = await fetch(`${base}/api/books/designs/${d.id}/pages/1.jpg`, { headers: { 'x-edit-token': d.editToken } });
   assert.strictEqual(page.status, 200);
   assert.ok((await page.arrayBuffer()).byteLength > 5000);
 });

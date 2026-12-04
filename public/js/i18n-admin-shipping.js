@@ -40,8 +40,7 @@ Object.assign(window.POD_STRINGS, {
   'ship.noEmailHint': ['The customer gave no email: send the tracking number by WhatsApp or phone.', 'العميل ما كتبش إيميل: ابعتله رقم التتبع واتساب أو تليفون.'],
   // "Mark shipped" / "Mark delivered" with items not printed yet: which ones, then the question (both mark every item shipped).
   'ship.notPrintedList': ['Not done yet: {list}.', 'لسه ما خلصش: {list}.'],
-  'ship.notPrintedShip': ['Mark the whole order shipped anyway?', 'تسجّل الطلب كله إنه اتشحن برضه؟'],
-  'ship.notPrintedDeliver': ['Mark the whole order shipped and delivered anyway? These items will be marked shipped too.', 'تسجّل الطلب كله إنه اتشحن واتسلّم برضه؟ المنتجات دي هتتسجّل إنها اتشحنت هي كمان.'],
+  'ship.notReadyWhy': ['It ships once each piece is back from its printer or workshop and checked (“Good ✓”).', 'بيتشحن لما كل قطعة ترجع من المطبعة أو الورشة وتتفحص («سليمة ✓»).'],
   'ship.mailToo': ['{email} will get the "on its way" email.', 'وهيوصل لـ {email} إيميل "طلبك في الطريق".'],
   'ship.badUrl': ['The tracking link must start with http:// or https://', 'لينك التتبع لازم يبدأ بـ http:// أو https://'],
   'ship.invoice': ['Invoice', 'الفاتورة'],
@@ -55,6 +54,7 @@ Object.assign(window.POD_STRINGS, {
   'adminQty.title': ['Pieces to make', 'القطع المطلوبة'],
   'adminQty.colour': ['Colour', 'اللون'],
   'adminQty.sizes': ['Size × pieces', 'المقاس × العدد'],
+  'adminQty.sizesCode': ['Size × pieces · code', 'المقاس × العدد · الكود'],
   'adminQty.count': ['Pieces', 'العدد'],
   'adminQty.total': ['Total', 'الإجمالي'],
   'adminQty.n.one': ['1 piece', 'قطعة واحدة'],

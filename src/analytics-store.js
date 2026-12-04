@@ -11,7 +11,10 @@
  *  - While the day is open its page views are appended to `hits-YYYY-MM-DD.jsonl` (key, time, page, the channel of a
  *    landing page, device, country). When the day is over the file is summed into `YYYY-MM-DD.json` (totals only:
  *    visits, unique visitors, page views, per channel / campaign / partner / page / product / device / country, the path
- *    to purchase) and the hits file and the salt are deleted. A month over is summed into `YYYY-MM.json`.
+ *    to purchase) and the hits file and the salt are deleted. A month over is summed into `YYYY-MM.json`. The totals keep
+ *    one thing more (#170): the keys of the visitors who took a step towards buying, so an order whose design was saved
+ *    under one of them (the design's `cartKey`, the same key) counts on the path to purchase; with the salt gone they
+ *    say nothing about who it was.
  *  - Nothing goes through the shop's db.json (rewritten whole on every change): page views never touch it.
  *
  * Files live in DATA_DIR/analytics/ (small; to be included in backups). The pure sums (summarize, merge) are tested in
@@ -43,8 +46,15 @@ function emptyTotals() {
     // (Stage 2: presses of the «كلّمنا واتساب» button, and the visitors who pressed it.)
     wa: 0, waUniques: 0,
     funnel: { product: 0, editor: 0, cart: 0, checkout: 0 },
+    // (#170: the anonymous keys of the day's visitors who took a step (a product, the designer, the cart, checkout):
+    // an order whose design was saved under one of them was placed by a visitor the counter saw.)
+    keys: {},
   };
 }
+/** The path to purchase's steps in order: a visitor counts on every step up to the furthest they reached (#170). */
+const STEPS = ['product', 'editor', 'cart', 'checkout'];
+/** Keys kept for one day (the order matching needs only those who took a step). */
+const MAX_KEYS = 20000;
 const bump = (obj, k, n = 1) => { obj[k] = (obj[k] || 0) + n; };
 
 /**
@@ -114,10 +124,13 @@ function summarize(hits) {
       } else if (h.e === 'cart' || h.e === 'checkout' || h.e === 'editor' || h.e === 'product') seen.add(h.e);
     }
     closeVisit();
-    // (Each later step counts the earlier ones as reached: an order placed straight from a shared link still went
-    // through the cart.)
-    if (seen.has('checkout')) seen.add('cart');
-    for (const s of seen) if (s in T.funnel) T.funnel[s] += 1;
+    // (#170: the steps are a path: a visitor counts on every step up to the furthest one they reached. Someone who
+    // opened a ready design or the designer straight away still "saw a product"; an order placed straight from a
+    // shared link still went through the cart.)
+    let level = -1;
+    STEPS.forEach((s, i) => { if (seen.has(s)) level = i; });
+    for (let i = 0; i <= level; i++) T.funnel[STEPS[i]] += 1;
+    if (level >= 0 && Object.keys(T.keys).length < MAX_KEYS) T.keys[list[0].k] = 1;
   }
   return T;
 }

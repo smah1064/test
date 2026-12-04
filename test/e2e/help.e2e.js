@@ -15,6 +15,7 @@ const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../../src/app');
 const { loadPlaywright, startServer } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SIZES = { phone: { width: 360, height: 780 }, computer: { width: 1366, height: 900 } };
 const OPEN_LIMITS = Object.fromEntries(['designs', 'designsAll', 'orders', 'shares', 'artwork', 'draftSave'].map((k) => [k, [{ max: 1e6, ms: 1000 }]]));
@@ -58,7 +59,11 @@ async function placeOrder({ api = null, n = 2, deliver = true } = {}) {
   for (const id of ids) approvals[id] = { proofHash: (await call(api, 'GET', `/api/designs/${id}/proof`)).json.proofHash };
   const o = await call(api, 'POST', '/api/orders', { customer: { name: 'Mona Adel', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: ids, expectedTotal: q.total, approvals });
   assert.strictEqual(o.status, 201, JSON.stringify(o.json));
-  if (deliver) await asOwner('PATCH', `/api/admin/orders/${o.json.id}/shipment`, { courier: 'Aramex', trackingNumber: '5566', delivered: true });
+  if (deliver) {
+    // (Made at a printer, back and checked before it ships: #240, #245.)
+    for (const it of o.json.items) await madeOutside((u, m, b) => asOwner(m, u, b), it.id);
+    await asOwner('PATCH', `/api/admin/orders/${o.json.id}/shipment`, { courier: 'Aramex', trackingNumber: '5566', delivered: true });
+  }
   return o.json;
 }
 async function newPage(lang, size) {

@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const png = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 1 } } }).png().toBuffer();
 const plain = (s) => String(s || '').replace(/[‎‏⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
@@ -51,7 +52,8 @@ test('My orders, Order again: the gift is tagged, unticked, and says it is charg
         orderId = placed.body.id;
         const item = placed.body.items[0].id;
         const copy = await (await send('POST', `/api/admin/orders/${orderId}/gifts`, { kind: 'copy', itemId: item, qty: 2, message: 'Thank you!', surprise: false }, auth)).json();
-        for (const id of [item, copy.gift.id]) assert.strictEqual((await send('PATCH', `/api/admin/items/${id}`, { status: 'printed' }, auth)).status, 200);
+        // (Made at a printer, back and checked: no printing in house, #240.)
+        for (const id of [item, copy.gift.id]) assert.strictEqual((await madeOutside((u, m, b) => send(m, u, b, auth), id)).status, 200);
         assert.strictEqual((await send('PATCH', `/api/admin/orders/${orderId}/shipment`, { courier: 'Aramex', trackingNumber: '1', delivered: true }, auth)).status, 200);
       }
       await page.goto(`${srv.base}/account`);

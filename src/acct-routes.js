@@ -32,6 +32,8 @@ const payroll = require('./acct-payroll');
 const { payslipPdf } = require('./acct-payslip');
 const assets = require('./acct-assets');
 const reset = require('./acct-reset');
+const whIn = require('./wh-receive'); // wh: «المخزن» W-76, a bill's difference on «مستني منك»
+const stock = require('./stock'); // wh:
 const { Backups } = require('./backup');
 
 /**
@@ -79,7 +81,10 @@ const WORDS = {
   badEmployee: { en: 'Choose an employee.', ar: 'اختار موظف.' },
   badMonths: { en: 'Spread it over 2 to 24 months.', ar: 'قسّطها على من ٢ لـ ٢٤ شهر.' },
   payrollApproved: { en: 'This month is approved: reopen it first.', ar: 'الشهر ده اتعتمد: افتحه الأول.' },
+  assetFromBill: { en: 'This machine came with a supplier\'s bill: cancel the bill (in Suppliers & printers) and it goes with it.', ar: 'الأصل ده جه مع فاتورة مورد: الغي الفاتورة (من «الموردين والمطابع») وهو هيتلغي معاها.' },
   payrollNegative: { en: 'A salary comes out below zero: the deductions are more than the pay. Fix it before approving.', ar: 'في مرتب طالع بالسالب: الخصومات أكتر من المرتب. صلّحه قبل الاعتماد.' },
+  payrollEarlier: { en: 'Approve {month} first: the months are approved in order.', ar: 'اعتمد {month} الأول: الشهور بتتعتمد بالترتيب.' },
+  payrollFuture: { en: 'That month hasn\'t come yet: it can be approved once it starts.', ar: 'الشهر ده لسه مجاش: يتعتمد لما يبدأ.' },
   payrollNotApproved: { en: 'Approve the month first.', ar: 'اعتمد الشهر الأول.' },
   payrollPaid: { en: 'Someone was already paid this month: it can\'t be reopened.', ar: 'في حد اتدفعله الشهر ده: مينفعش يتفتح تاني.' },
   overNet: { en: 'More than what is left to pay ({left}).', ar: 'أكتر من الباقي ({left}).' },
@@ -92,6 +97,8 @@ const WORDS = {
   chequeGone: { en: 'That cheque isn\'t there.', ar: 'الشيك ده مش موجود.' },
   rejectWhy: { en: 'Write why it is rejected (the person sees it).', ar: 'اكتب ليه اترفض (الشخص هيشوفه).' },
   badWay: { en: 'Choose how it is paid.', ar: 'اختار هيتدفع إزاي.' },
+  boxWaitingOne: { en: '1 expense waits for your decision: approve or reject it first.', ar: 'فيه ١ مصروف مستني قرارك: اعتمده أو ارفضه الأول.' },
+  boxWaitingMany: { en: '{n} expenses wait for your decision: approve or reject them first.', ar: 'فيه {n} مصروفات مستنية قرارك: اعتمدهم أو ارفضهم الأول.' },
   nothingToRefill: { en: 'Nothing approved since the last refill.', ar: 'مفيش حاجة اتعتمدت من آخر تزويد.' },
   // Stage 5: machines, the year close, start again.
   assetName: { en: 'Write the machine\'s name.', ar: 'اكتب اسم الأصل.' },
@@ -112,6 +119,25 @@ const WORDS = {
 };
 Object.assign(require('./i18n').MESSAGES, WORDS);
 
+/** A receipt's signer as people read it: the name, or «الإدارة» / "Management" for the shared password (#185). */
+const byOf = (name) => (!name ? '' : name === 'owner' ? { en: 'Management', ar: 'الإدارة' } : name);
+/** Digits of any script as 0-9 («١٠٠٠», «۱۰۰۰» → "1000"), and «٫» as the decimal point. */
+const plainDigits = (v) => String(v == null ? '' : v).replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[\u06f0-\u06f9]/g, (d) => String(d.charCodeAt(0) - 0x6f0)).replace(/\u066b/g, '.');
+/**
+ * Does a receipt match what was typed in «دوّر» (#190)? Its number (as stored, in Arabic digits or as "IN-" / "OUT-"),
+ * the name in either language, what it was for, the order, and the amount typed any way: Arabic or English digits,
+ * with or without the thousands mark («٬» / «,»), «٫» or «.» for the decimal point.
+ */
+function receiptMatches(r, typed) {
+  const find = String(typed || '').trim().toLowerCase();
+  if (!find) return true;
+  const plain = plainDigits(find).replace(/^in-/, 'س-').replace(/^out-/, 'ص-');
+  const texts = [r.no, ...(r.who && typeof r.who === 'object' ? [r.who.ar, r.who.en] : [r.who]), r.what && r.what.ar, r.what && r.what.en, r.source && r.source.no].map((v) => String(v || '').toLowerCase());
+  if (texts.some((v) => v.includes(find) || v.includes(plain))) return true;
+  const amt = plain.replace(/[\u066c,\s]/g, '');
+  if (!/^\d+(\.\d*)?$|^\.\d+$/.test(amt)) return false;
+  return String(r.amount).includes(amt.replace(/\.$/, '')) || Number(amt) === Number(r.amount);
+}
 const MONTHS_BACK = 3;
 /** Receipt rows later stages add (cheques cleared, salaries paid, advances): (db) => [row]. */
 const RECEIPT_ROWS = [];
@@ -135,7 +161,7 @@ function monthlyList(db, today) {
       const m = addMonths(month, k);
       const day = `${m}-${pad2(c.monthly.day)}`;
       if (day < start) continue;
-      const rec = (db.monthlyDue || []).find((x) => x.categoryId === c.id && x.month === m);
+      const rec = (db.monthlyDue || []).find((x) => (ledger.OLD_CATEGORY[x.categoryId] || x.categoryId) === c.id && x.month === m); // (D-73: an old «خامات» month is «خامات سادة»)
       let status = rec ? rec.status : day <= today ? 'due' : finance.addDays(today, 7) >= day ? 'soon' : null;
       if (!status) continue;
       if (rec && rec.status === 'confirmed' && rec.expenseId && ((db.expenses || []).find((e) => e.id === rec.expenseId) || {}).void) status = 'due';
@@ -148,11 +174,22 @@ function monthlyList(db, today) {
 /** A source record named for a person: what it is and where it opens on the dashboard. */
 function sourceInfo(db, s) {
   if (!s) return null;
+  const info = sourceKind(db, s);
+  // (#189: a line that came with a receipt shows its number and opens it, like a box's line: a partner's drawing, an
+  // advance, an expense, a salary paid… The receipt's number rides along with lines that open elsewhere (an order).)
+  if (s.receiptNo && info) {
+    if (!info.label) return { ...info, label: s.receiptNo, receiptNo: s.receiptNo, go: { tab: 'accounts', books: 'receipts', no: s.receiptNo } };
+    if (info.label !== s.receiptNo) return { ...info, receiptNo: s.receiptNo };
+  }
+  return info;
+}
+function sourceKind(db, s) {
   switch (s.type) {
     case 'order': case 'payment': case 'refund': return { kind: s.type, label: s.no || '', go: { tab: 'orders', q: s.no || '' } };
     case 'wallet': return { kind: 'wallet', label: s.orderNo || '', go: s.orderNo ? { tab: 'orders', q: s.orderNo } : { tab: 'customers' } };
-    case 'bill': case 'supPayment': case 'supReturn': case 'jobCharge': return { kind: s.type, label: s.no || s.orderNo || '', go: { tab: 'parties', id: s.partyId } };
+    case 'bill': case 'supPayment': case 'supReturn': case 'jobCharge': case 'houseInvoice': return { kind: s.type, label: s.no || s.orderNo || '', go: { tab: 'parties', id: s.partyId } };
     case 'stockMove': case 'stockLot': return { kind: s.type, label: s.orderNo || '', go: { tab: 'materials', id: s.materialId } };
+    case 'stockNote': return { kind: 'stockNote', label: s.no || '', go: { tab: 'materials', id: s.materialId } }; // wh: a warehouse note (IN-…: goods received before their bill)
     case 'cashMove': return { kind: 'cashMove', label: '', go: { tab: 'cash' } };
     case 'expense': return { kind: 'expense', label: '', go: { tab: 'accounts', view: 'expenses' } };
     case 'manual': return { kind: 'manual', label: '', go: { tab: 'accounts', books: 'setup' } };
@@ -206,8 +243,10 @@ function mount(app, deps) {
     const waiting = [];
     // Sub-boxes (Management, who reviews them): requests over the limit first, then what waits for review per box.
     const openBoxes = (db.boxes || []).filter((x) => !x.closedAt);
-    const states = openBoxes.map((x) => ({ box: x, st: boxes.boxState(db, x) }));
-    const review = { n: states.reduce((n, x) => n + x.st.waitingN, 0), amount: ledger.round2(states.reduce((n, x) => n + x.st.waiting, 0)), requests: states.reduce((n, x) => n + x.st.requests.length, 0), requestsAmount: ledger.round2(states.reduce((n, x) => n + x.st.requests.reduce((m, r) => m + r.amount, 0), 0)), per: states.filter((x) => x.st.waitingN).map((x) => ({ boxId: x.box.id, name: x.box.name, n: x.st.waitingN, amount: x.st.waiting })) };
+    // (#191: a box closed while a spend of it still waited (before that was refused) keeps that spend on «مستني منك»
+    // until Management approves or rejects it.)
+    const states = (db.boxes || []).map((x) => ({ box: x, st: boxes.boxState(db, x) })).filter((x) => !x.box.closedAt || x.st.waitingN);
+    const review = { n: states.reduce((n, x) => n + x.st.waitingN, 0), amount: ledger.round2(states.reduce((n, x) => n + x.st.waiting, 0)), requests: states.reduce((n, x) => n + x.st.requests.length, 0), requestsAmount: ledger.round2(states.reduce((n, x) => n + x.st.requests.reduce((m, r) => m + r.amount, 0), 0)), per: states.filter((x) => x.st.waitingN).map((x) => ({ boxId: x.box.id, name: x.box.name, n: x.st.waitingN, amount: x.st.waiting, ...(x.box.closedAt ? { closed: true } : {}) })) };
     if (can(req, 'boxes.review')) {
       for (const x of states) for (const r of x.st.requests) waiting.push({ kind: 'boxRequest', id: r.id, boxId: x.box.id, name: x.box.name, amount: r.amount, text: r.text, left: x.st.left, limit: limitNow() });
       if (review.n) waiting.push({ kind: 'boxReview', n: review.n, amount: review.amount, per: review.per });
@@ -219,16 +258,32 @@ function mount(app, deps) {
       for (const c of due) waiting.push({ kind: 'cheque', id: c.id, dir: c.dir, no: c.no, name: c.name, amount: c.amount, dueDate: c.dueDate, days: cheques.daysTo(c.dueDate, t), status: c.status, ...(c.dir === 'out' ? { bank: bankNow(c.placeId || (finance.placesOf(db).find((p) => p.kind === 'bank') || {}).id) } : {}) });
     }
     // The salaries (Management only, D-7): this month's or last month's still to approve or pay.
+    // (#192: a month still to approve is listed only when it has someone to pay (an employee who had started by then)
+    // and is not before the books' start month; the count is those people, not every employee.)
     if (can(req, 'payroll') && (db.employees || []).some((e) => e.active !== false)) {
       for (const m of [payroll.addMonths(t.slice(0, 7), -1), t.slice(0, 7)]) {
+        if (m < b.startDate.slice(0, 7)) continue;
         const pm = (db.payrolls || {})[m];
         if (pm && pm.status === 'approved') {
           const tt = payroll.monthTotals(pm);
           if (tt.left > 0.004) waiting.push({ kind: 'payroll', month: m, status: 'approved', people: tt.people, paidFull: tt.paidFull, left: tt.left });
-        } else if (m < t.slice(0, 7) || t.slice(8) >= '25') waiting.push({ kind: 'payroll', month: m, status: 'draft', people: (db.employees || []).filter((e) => e.active !== false).length });
+        } else if (m < t.slice(0, 7) || t.slice(8) >= '25') {
+          const people = payroll.draftLines(db, m, (pm && pm.typed) || {}).length;
+          if (people) waiting.push({ kind: 'payroll', month: m, status: 'draft', people });
+        }
       }
     }
     for (const m of monthlyList(db, t)) if (m.status === 'due' || m.status === 'soon') waiting.push({ kind: 'monthly', ...m });
+    // wh: «المخزن» W-76 (Management, 3 Dec 2026): a bill whose counted pieces differ from it, from the day it is counted
+    // until it is decided, for whoever keeps the bills (docs/warehouse/decisions.md; the row: js/admin-warehouse-in.js).
+    if (can(req, 'payables')) { // wh:
+      const nameOf = (x) => (x && typeof x.name === 'object' ? x.name : { en: (x && x.name) || '', ar: (x && x.name) || '' }); // wh:
+      for (const g of whIn.billGaps(db)) waiting.push({ kind: 'billGap', ...g, partyName: nameOf(finance.partyOf(db, g.partyId)), items: g.items.map((x) => ({ ...x, name: nameOf(stock.materialOf(db, x.materialId)) })) }); // wh:
+    } // wh:
+    // (#187: a place below zero can't be real (a cash box can't hold less than nothing; a bank only with an overdraft):
+    // a payment was recorded from the wrong place, or money that came in wasn't recorded. First on the list.)
+    const below = now.places.filter((p) => p.balance < -0.004).map((p) => ({ kind: 'negative', placeId: p.id, code: p.code, name: p.name, placeKind: p.kind, balance: p.balance }));
+    waiting.unshift(...below);
     out.money = now;
     out.month = { from: month.from, to: month.to, revenue: inc.revenue, sales: (inc.income.find((r) => r.code === '4100') || {}).amount || 0, costTotal: inc.costTotal, gross: inc.gross, expenses: inc.expenses, salaries: (inc.expense.find((r) => r.code === '6300') || {}).amount || 0, net: inc.net, partners: inc.partners };
     out.waiting = waiting;
@@ -478,6 +533,14 @@ function mount(app, deps) {
   }
   const staffOf = () => (deps.staff ? deps.staff() : []).map((u) => ({ id: u.id, name: u.name || u.username, username: u.username, disabled: u.active === false }));
   const limitNow = () => Number((deps.finSettings ? deps.finSettings() : { payLimit: 5000 }).payLimit || 0);
+  /**
+   * The places money can be taken from, with what each holds in the books now (#187: a form that would take one below
+   * zero asks first, «الخزنة فيها ١٥ ج.م. بس، متأكد؟»). `balance` is null before the books start.
+   */
+  const placesWithBalance = (db) => {
+    const bal = (db.books || {}).startDate ? new Map(ledger.moneyNow(db, books()).places.map((p) => [p.id, p.balance])) : new Map();
+    return finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind, balance: bal.has(p.id) ? bal.get(p.id) : null }));
+  };
   const nameOfPlace = (id, lang = 'ar') => { const p = finance.placesOf(store.db).find((x) => x.id === id); return p ? (typeof p.name === 'object' ? p.name[lang] || p.name.en : p.name) : ''; };
 
   /**
@@ -497,27 +560,27 @@ function mount(app, deps) {
     const cat = (id) => ledger.categoryOf(db, id).name;
     for (const e of db.expenses || []) {
       const no = e.receiptNo || (e.paid && e.paid.receiptNo);
-      add(no, { date: e.paid && e.paid.receiptNo ? e.paid.date : e.date, at: e.createdAt, who: e.description || '', what: cat(e.category), category: e.category, placeId: e.placeId || (e.paid && e.paid.placeId), amount: e.amount, void: Boolean(e.void), by: e.byName || '', source: { type: 'expense', id: e.id } });
+      add(no, { date: e.paid && e.paid.receiptNo ? e.paid.date : e.date, at: e.createdAt, who: e.description || '', what: cat(e.category), category: e.category, placeId: e.placeId || (e.paid && e.paid.placeId), amount: e.amount, void: Boolean(e.void), by: byOf(e.byName), source: { type: 'expense', id: e.id } });
     }
-    for (const p of db.supPayments || []) add(p.receiptNo, { date: p.date, at: p.createdAt, who: partyName.get(p.partyId) || '', what: { en: 'Payment on account', ar: 'دفعة من حسابه' }, placeId: p.placeId, amount: p.amount, void: Boolean(p.void), by: p.byName || '', source: { type: 'supPayment', id: p.id, partyId: p.partyId } });
+    for (const p of db.supPayments || []) add(p.receiptNo, { date: p.date, at: p.createdAt, who: partyName.get(p.partyId) || '', what: { en: 'Payment on account', ar: 'دفعة من حسابه' }, placeId: p.placeId, amount: p.amount, void: Boolean(p.void), by: byOf(p.byName), source: { type: 'supPayment', id: p.id, partyId: p.partyId } });
     for (const m of db.cashMoves || []) {
       if (!m.receiptNo) continue;
       const partner = ledger.partnerOf(m.partnerId);
       const what = m.kind === 'transfer' ? { en: `Transfer to ${nameOfPlace(m.to, 'en')}`, ar: `تحويل لـ ${nameOfPlace(m.to)}` } : { en: m.reason || m.kind, ar: { capital: 'رأس مال', drawings: 'سحب شريك', income: 'دخل تاني', fees: 'رسوم بنك أو محفظة', other: m.kind === 'deposit' ? 'فلوس داخلة' : 'سحب' }[m.reason] || '' };
-      add(m.receiptNo, { date: m.date, at: m.createdAt, who: partner ? partner.name : m.note || '', what, placeId: m.kind === 'transfer' ? m.from : m.placeId, amount: Math.abs(m.amount), void: Boolean(m.void), by: m.byName || '', source: { type: 'cashMove', id: m.id } });
+      add(m.receiptNo, { date: m.date, at: m.createdAt, who: partner ? { ...partner.name } : m.note || '', what, placeId: m.kind === 'transfer' ? m.from : m.placeId, amount: Math.abs(m.amount), void: Boolean(m.void), by: byOf(m.byName), source: { type: 'cashMove', id: m.id } });
     }
     const boxName = new Map((db.boxes || []).map((b) => [b.id, b.name]));
-    for (const m of db.boxMoves || []) add(m.receiptNo, { date: m.date, at: m.createdAt, who: boxName.get(m.boxId) || '', what: m.kind === 'close' ? { en: 'Box closed: money back', ar: 'قفل الصندوق: الباقي رجع' } : { en: 'Money for the box', ar: 'تزويد الصندوق' }, placeId: m.placeId, amount: m.amount, by: m.byName || '', source: { type: 'boxMove', id: m.id, boxId: m.boxId } });
+    for (const m of db.boxMoves || []) add(m.receiptNo, { date: m.date, at: m.createdAt, who: boxName.get(m.boxId) || '', what: m.kind === 'close' ? { en: 'Box closed: money back', ar: 'قفل الصندوق: الباقي رجع' } : { en: 'Money for the box', ar: 'تزويد الصندوق' }, placeId: m.placeId, amount: m.amount, by: byOf(m.byName), source: { type: 'boxMove', id: m.id, boxId: m.boxId } });
     for (const x of db.boxExpenses || []) add(x.receiptNo, { date: x.date, at: x.createdAt, who: boxName.get(x.boxId) || '', what: { en: x.text, ar: x.text }, boxId: x.paidFromPlace ? null : x.boxId, fromBox: x.boxId, placeId: x.paidFromPlace || null, amount: x.amount, waiting: x.status === 'waiting', rejected: x.status === 'rejected', category: cat(x.categoryId), source: { type: 'boxExpense', id: x.id, boxId: x.boxId } });
-    for (const r of db.manualReceipts || []) add(r.receiptNo, { date: r.date, at: r.createdAt, who: r.party ? (partyName.get(r.party) || r.party) : '', what: { en: r.text, ar: r.text }, placeId: r.placeId, amount: r.amount, manual: true, void: Boolean(r.void), by: r.byName || '', source: { type: 'manualReceipt', id: r.id } });
+    for (const r of db.manualReceipts || []) add(r.receiptNo, { date: r.date, at: r.createdAt, who: r.party ? (partyName.get(r.party) || r.party) : '', what: { en: r.text, ar: r.text }, placeId: r.placeId, amount: r.amount, manual: true, void: Boolean(r.void), by: byOf(r.byName), source: { type: 'manualReceipt', id: r.id } });
     const empName = new Map((db.employees || []).map((e) => [e.id, e.name]));
-    for (const a of db.advances || []) add(a.receiptNo, { date: a.date, at: a.createdAt, who: empName.get(a.employeeId) || '', what: { en: 'Advance', ar: 'سلفة' }, placeId: a.placeId, amount: a.amount, void: Boolean(a.void), by: a.byName || '', source: { type: 'advance', id: a.id } });
-    for (const [m, p] of Object.entries(db.payrolls || {})) for (const l of p.lines || []) for (const x of l.paid || []) add(x.receiptNo, { date: x.date, at: x.at, who: empName.get(l.employeeId) || '', what: { en: `Salary ${m}`, ar: `مرتب ${m}` }, placeId: x.placeId, amount: x.amount, by: x.byName || '', source: { type: 'salaryPaid', id: x.id, month: m } });
-    for (const c of db.cheques || []) add(c.receiptNo, { date: c.date, at: c.createdAt, who: c.name, what: { en: `Cheque ${c.no} · ${c.bank}`, ar: `شيك ${c.no}، ${c.bank}` }, chequeAccount: c.dir === 'in' ? '1200' : '2200', amount: c.amount, void: Boolean(c.void), by: c.byName || '', chequeId: c.id, source: { type: 'cheque', id: c.id } });
+    for (const a of db.advances || []) add(a.receiptNo, { date: a.date, at: a.createdAt, who: empName.get(a.employeeId) || '', what: { en: 'Advance', ar: 'سلفة' }, placeId: a.placeId, amount: a.amount, void: Boolean(a.void), by: byOf(a.byName), source: { type: 'advance', id: a.id } });
+    for (const [m, p] of Object.entries(db.payrolls || {})) for (const l of p.lines || []) for (const x of l.paid || []) add(x.receiptNo, { date: x.date, at: x.at, who: empName.get(l.employeeId) || '', what: { en: `Salary ${m}`, ar: `مرتب ${m}` }, placeId: x.placeId, amount: x.amount, by: byOf(x.byName), source: { type: 'salaryPaid', id: x.id, month: m } });
+    for (const c of db.cheques || []) add(c.receiptNo, { date: c.date, at: c.createdAt, who: c.name, what: { en: `Cheque ${c.no} · ${c.bank}`, ar: `شيك ${c.no}، ${c.bank}` }, chequeAccount: c.dir === 'in' ? '1200' : '2200', amount: c.amount, void: Boolean(c.void), by: byOf(c.byName), chequeId: c.id, source: { type: 'cheque', id: c.id } });
     for (const a of db.assets || []) {
       if (a.opening) continue;
-      if (a.from && a.from.placeId) add(a.receiptNo, { date: a.date, at: a.createdAt, who: a.name, what: { en: 'Machine bought', ar: 'أصل اتشرى' }, placeId: a.from.placeId, amount: a.cost, void: Boolean(a.void), by: a.byName || '', source: { type: 'asset', id: a.id } });
-      if (a.disposed && a.disposed.price > 0) add(a.disposed.receiptNo, { date: a.disposed.date, at: a.disposed.at, who: a.name, what: { en: 'Machine sold', ar: 'أصل اتباع' }, placeId: a.disposed.placeId, amount: a.disposed.price, by: a.disposed.byName || '', source: { type: 'assetGone', id: a.id } });
+      if (a.from && a.from.placeId) add(a.receiptNo, { date: a.date, at: a.createdAt, who: a.name, what: { en: 'Machine bought', ar: 'أصل اتشرى' }, placeId: a.from.placeId, amount: a.cost, void: Boolean(a.void), by: byOf(a.byName), source: { type: 'asset', id: a.id } });
+      if (a.disposed && a.disposed.price > 0) add(a.disposed.receiptNo, { date: a.disposed.date, at: a.disposed.at, who: a.name, what: { en: 'Machine sold', ar: 'أصل اتباع' }, placeId: a.disposed.placeId, amount: a.disposed.price, by: byOf(a.disposed.byName), source: { type: 'assetGone', id: a.id } });
     }
     for (const fn of RECEIPT_ROWS) out.push(...fn(db));
     return out.sort((a, b) => b.date.localeCompare(a.date) || b.no.localeCompare(a.no));
@@ -557,8 +620,7 @@ function mount(app, deps) {
     if (q.chip === 'in' || q.chip === 'out') list = list.filter((r) => r.dir === q.chip);
     if (q.chip === 'manual') list = list.filter((r) => r.manual);
     if (q.chip === 'waiting') list = list.filter((r) => r.waiting);
-    const find = String(q.q || '').trim().toLowerCase();
-    if (find) list = list.filter((r) => [r.no, r.who, r.what && r.what.ar, r.what && r.what.en, r.source && r.source.no, String(r.amount)].some((v) => String(v || '').toLowerCase().includes(find)));
+    if (String(q.q || '').trim()) list = list.filter((r) => receiptMatches(r, q.q));
     const size = 50;
     const page = Math.max(1, Number(q.page) || 1);
     const placeNames = Object.fromEntries(finance.placesOf(store.db).map((p) => [p.id, typeof p.name === 'object' ? p.name : { ar: p.name, en: p.name }]));
@@ -614,7 +676,7 @@ function mount(app, deps) {
       if (!isImg) throw new HttpError(400, 'photoBad');
       // (Kept as a JPEG at most 1600 px, its hidden details (place, camera) dropped: what is kept is the picture.)
       let jpg;
-      try { jpg = await require('sharp')(buf).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer(); } catch (e) { throw new HttpError(400, 'photoBad'); }
+      try { jpg = await require('sharp')(buf, { limitInputPixels: 60e6, failOn: 'truncated' }).rotate().resize({ width: 1600, height: 1600, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer(); } catch (e) { throw new HttpError(400, 'photoBad'); }
       const key = receipts.keyOf(row.no) || row.no;
       const n = store.mutate((db) => {
         db.receiptPhotos ||= {};
@@ -689,7 +751,7 @@ function mount(app, deps) {
       boxes: list, totals: { given: sum('given'), spent: sum('spent'), left: sum('left'), waiting: sum('waiting'), approvedSinceRefill: sum('approvedSinceRefill') },
       box: one ? boxView(db, one, { full: true }) : null, limit: limitNow(),
       staff: can(req, 'boxes.review') ? staffOf().filter((s) => !s.disabled && !boxes.holderBox(db, s.id)) : [],
-      places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      places: placesWithBalance(db),
       categories: ledger.categoriesOf(db).filter((c) => !c.archived),
       review: can(req, 'boxes.review'),
     });
@@ -730,6 +792,13 @@ function mount(app, deps) {
   app.post('/api/admin/books/boxes/:id/close', guard, express.json({ limit: '1kb' }), (req, res) => {
     const b = boxFor(req.params.id);
     const st = boxes.boxState(store.db, b);
+    // (#191: not while a spend of it waits for review, or a request over the limit for a decision: closed first, it
+    // would wait for good with nobody pointed to it.)
+    const undecided = st.waitingN + st.requests.length;
+    if (undecided) {
+      const lang = deps.langOf ? deps.langOf(req) : 'ar';
+      throw new HttpError(409, undecided === 1 ? 'boxWaitingOne' : 'boxWaitingMany', { n: lang === 'ar' ? undecided.toLocaleString('ar-EG') : String(undecided) });
+    }
     const placeId = (req.body || {}).placeId || b.placeId;
     if (!finance.placesOf(store.db).some((p) => p.id === placeId && !p.archived)) throw new HttpError(400, 'badPlace');
     lockCheck(today());
@@ -772,10 +841,13 @@ function mount(app, deps) {
     const b = boxFor(x.boxId);
     const body = req.body || {};
     if (body.way !== 'main' && body.way !== 'refill') throw new HttpError(400, 'badWay');
-    const placeId = body.placeId || b.placeId;
-    if (!finance.placesOf(store.db).some((p) => p.id === placeId && !p.archived)) throw new HttpError(400, 'badPlace');
-    lockCheck(today());
     const st = boxes.boxState(store.db, b);
+    // (#194: "refill first" when the box already holds enough: nothing moves into it, so no place is asked for; it is
+    // paid from the box. Recorded as way 'box'.)
+    const lackNow = ledger.round2(Math.max(0, x.amount - st.left));
+    const placeId = body.placeId || b.placeId;
+    if ((body.way === 'main' || lackNow > 0) && !finance.placesOf(store.db).some((p) => p.id === placeId && !p.archived)) throw new HttpError(400, 'badPlace');
+    lockCheck(today());
     const now = new Date().toISOString();
     store.mutate((db) => {
       const e = db.boxExpenses.find((y) => y.id === x.id);
@@ -785,10 +857,10 @@ function mount(app, deps) {
         const lack = ledger.round2(Math.max(0, x.amount - st.left));
         if (lack > 0) db.boxMoves.push({ id: crypto.randomUUID(), boxId: b.id, kind: 'refill', amount: lack, placeId, date: today(), createdAt: now, ...who(req), forExpense: x.id });
         // (Paid from the box once it has the money: approved at once, Management having said yes before paying.)
-        Object.assign(e, { status: 'approved', date: today(), createdAt: new Date(Date.parse(now) + 1).toISOString(), review: { at: new Date(Date.parse(now) + 2).toISOString(), ...who(req), way: 'refill' } });
+        Object.assign(e, { status: 'approved', date: today(), createdAt: new Date(Date.parse(now) + 1).toISOString(), review: { at: new Date(Date.parse(now) + 2).toISOString(), ...who(req), way: lack > 0 ? 'refill' : 'box' } });
       }
     });
-    res.locals.summary = say(`Approved before paying: ${x.text} (${money(x.amount, 'en')}, ${body.way === 'main' ? 'from the main cash box' : 'box refilled first'})`, `وافق قبل الدفع: ${x.text} (${money(x.amount, 'ar')}، ${body.way === 'main' ? 'من الخزنة الرئيسية' : 'الصندوق اتزوّد الأول'})`);
+    res.locals.summary = say(`Approved before paying: ${x.text} (${money(x.amount, 'en')}, ${body.way === 'main' ? 'from the main cash box' : lackNow > 0 ? 'box refilled first' : 'paid from the box, it had enough'})`, `وافق قبل الدفع: ${x.text} (${money(x.amount, 'ar')}، ${body.way === 'main' ? 'من الخزنة الرئيسية' : lackNow > 0 ? 'الصندوق اتزوّد الأول' : 'اتدفع من الصندوق، كان فيه كفاية'})`);
     res.json({ ok: true });
   });
 
@@ -837,7 +909,7 @@ function mount(app, deps) {
       dir, list, totals: { in: cheques.totals(db, 'in'), out: cheques.totals(db, 'out') }, counts: { in: (db.cheques || []).filter((c) => c.dir === 'in' && !c.void).length, out: (db.cheques || []).filter((c) => c.dir === 'out' && !c.void).length },
       due: cheques.dueSoon(db, t).map(view), one: one ? view(one) : null, today: t,
       bank: ledger.moneyNow(db, books()).places.filter((p) => p.kind === 'bank'),
-      places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      places: placesWithBalance(db),
       parties: finance.partiesOf(db).filter((p) => !p.archived && !p.gone).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
       accounts: ledger.chart(db).filter((a) => cheques.allowedAccounts(db).includes(a.code) && a.code !== '2100' && a.code !== '2150').map((a) => ({ code: a.code, name: a.name })),
       payLimit: limitNow(),
@@ -933,6 +1005,22 @@ function mount(app, deps) {
     if (!payroll.MONTH_RE.test(String(m || ''))) throw new HttpError(400, 'badMonth');
     return String(m);
   };
+  /**
+   * The first month before `month` that still waits to be approved (#199): from the books' start month (or, before a
+   * start, the first month anyone started), a month with someone to pay that is not approved. null: none.
+   */
+  function payrollEarlier(db, month) {
+    const starts = (db.employees || []).filter((e) => e.active !== false && e.from).map((e) => e.from.slice(0, 7)).sort();
+    const start = ((db.books || {}).startDate || '').slice(0, 7) || starts[0];
+    if (!start) return null;
+    for (let m = start; m < month; m = addMonths(m, 1)) {
+      const p = (db.payrolls || {})[m];
+      if (p && p.status === 'approved') continue;
+      if (payroll.draftLines(db, m, (p && p.typed) || {}).length) return m;
+    }
+    return null;
+  }
+  const monthLabel = (ym, lang) => new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   /** A month as the screen shows it: stored (draft or approved) or proposed, with each person, totals and advances. */
   function monthView(db, month) {
     const stored = (db.payrolls || {})[month];
@@ -957,7 +1045,7 @@ function mount(app, deps) {
       ...monthView(db, month), months,
       employees: (db.employees || []).map((e) => ({ ...e, login: Boolean(e.staffId) })),
       staff: staffOf().filter((s) => !s.disabled),
-      places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, name: p.name, kind: p.kind })),
+      places: placesWithBalance(db),
     });
   });
   app.post('/api/admin/books/employees', guard, express.json({ limit: '2kb' }), (req, res) => {
@@ -1011,6 +1099,12 @@ function mount(app, deps) {
   /** «اعتمد الشهر»: the lines are fixed as proposed; the books count the month's salaries (Dr 6300 / Cr 2400). */
   app.post('/api/admin/books/payroll/:month/approve', guard, express.json({ limit: '1kb' }), (req, res) => {
     const month = monthOf(req.params.month);
+    // (#199, Management's decision: a month that hasn't come is not approved, and the months are approved in order: an
+    // earlier one with someone to pay (from the books' start month) still a draft is approved first. Out of order, an
+    // advance's instalment was taken twice.)
+    if (month > today().slice(0, 7)) throw new HttpError(409, 'payrollFuture');
+    const earlier = payrollEarlier(store.db, month);
+    if (earlier) throw new HttpError(409, 'payrollEarlier', { month: monthLabel(earlier, deps.langOf ? deps.langOf(req) : 'ar') });
     lockCheck(payroll.postDay(month, new Date().toISOString()));
     const out = store.mutate((db) => {
       db.payrolls ||= {};
@@ -1185,7 +1279,7 @@ function mount(app, deps) {
       today: t, startDate: start, yearClosed: closed,
       partners, equity: bs.totalEquity,
       assets: list, assetTotals: { cost: sum((a) => a.cost), monthly: sum((a) => (a.done ? 0 : a.monthly)), spent: sum((a) => a.spent), value: sum((a) => a.value) },
-      places: finance.placesOf(db).filter((p) => !p.archived).map((p) => ({ id: p.id, kind: p.kind, name: p.name })),
+      places: placesWithBalance(db),
       suppliers: finance.partiesOf(db).filter((p) => !p.archived && !p.gone && p.kind !== 'house').map((p) => ({ id: p.id, name: p.name })),
     });
   });
@@ -1217,6 +1311,8 @@ function mount(app, deps) {
   app.delete('/api/admin/books/assets/:id', guard, (req, res) => {
     const a = assetFor(req.params.id);
     if (a.opening) throw new HttpError(409, 'assetGone');
+    // (D-50: one bought with a bill goes when the bill is cancelled, in «الموردين والمطابع», so the two never differ.)
+    if (a.from && a.from.billId) throw new HttpError(409, 'assetFromBill');
     lockCheck(a.date);
     if (assets.stateOn(a, today(), (store.db.books || {}).startDate).months > 0 || a.disposed) throw new HttpError(409, 'assetUsed');
     store.mutate((db) => { db.assets.find((x) => x.id === a.id).void = { at: new Date().toISOString(), ...who(req) }; });
@@ -1287,6 +1383,64 @@ function mount(app, deps) {
     } catch (e) { next(e); }
   });
 
+  // ==================== What Management reads on an approval card (#198) ====================
+  /**
+   * A books change waiting for Management, in words: `about` (after the route's label: «أكّد مصروف شهري: إعلانات،
+   * ديسمبر ٢٠٢٦، ٦٬٠٠٠ ج.م. من البنك») and `changes` ([{ field, value }], each in both languages), so the card never
+   * shows a raw field («dir: out», «account: 6100»). Read by src/app.js's approval gate (`checked.about`,
+   * `checked.changes`; the wiring the main chat adds, how-it-works §8).
+   */
+  const both = (f) => ({ en: f('en'), ar: f('ar') });
+  const dayLabel = (d, lang) => (finance.isDay(d) ? new Date(`${d}T12:00:00Z`).toLocaleDateString(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
+  const accountLabel = (code, lang) => { const a = ledger.chart(store.db).find((x) => x.code === code); return a ? `${(a.name || {})[lang] || (a.name || {}).en || code} (${code})` : String(code || ''); };
+  const cardRow = (en, ar, value) => ({ field: { en, ar }, value: typeof value === 'function' ? both(value) : { en: String(value), ar: String(value) } });
+  const SEP = { en: ', ', ar: '، ' };
+  function approvalCard(key, req) {
+    const b = req.body || {};
+    if (key === 'POST /api/admin/books/monthly/:id/confirm') {
+      const m = monthlyFor(req.params.id);
+      const amount = b.amount == null || b.amount === '' ? m.amount : finance.amountOf(b.amount);
+      const placeId = b.placeId === undefined ? m.placeId : b.placeId || null;
+      const where = (l) => (placeId ? (l === 'ar' ? `من ${nameOfPlace(placeId)}` : `from ${nameOfPlace(placeId, 'en')}`) : (l === 'ar' ? 'لسه ماتدفعش' : 'not paid yet'));
+      return {
+        about: both((l) => [m.name[l] || m.name.en, monthLabel(m.month, l), `${money(amount, l)} ${where(l)}`].join(SEP[l])),
+        changes: [cardRow('Expense', 'المصروف', (l) => m.name[l] || m.name.en), cardRow('Month', 'الشهر', (l) => monthLabel(m.month, l)), cardRow('Amount', 'المبلغ', (l) => money(amount, l)), cardRow('Paid from', 'اتدفع من', (l) => (placeId ? nameOfPlace(placeId, l) : where(l))), ...(finance.isDay(b.date) ? [cardRow('Day', 'اليوم', (l) => dayLabel(b.date, l))] : [])],
+      };
+    }
+    if (key === 'POST /api/admin/books/receipts') {
+      const { receipt: r } = receipts.cleanManual(store.db, b, { accounts: ledger.chart(store.db) });
+      if (!r) return {};
+      const inn = r.dir === 'in';
+      const party = r.party ? ((finance.partiesOf(store.db).find((x) => x.id === r.party) || {}).name || r.party) : '';
+      return {
+        about: both((l) => [`${l === 'ar' ? (inn ? 'استلام' : 'صرف') : (inn ? 'money in' : 'money out')} ${money(r.amount, l)} ${l === 'ar' ? (inn ? 'في' : 'من') : (inn ? 'into' : 'from')} ${nameOfPlace(r.placeId, l)}`, accountLabel(r.account, l), r.text].join(SEP[l])),
+        changes: [cardRow('Kind', 'النوع', (l) => (l === 'ar' ? (inn ? 'إيصال استلام' : 'إيصال صرف') : (inn ? 'Money in' : 'Money out'))), cardRow('Amount', 'المبلغ', (l) => money(r.amount, l)), cardRow('Day', 'اليوم', (l) => dayLabel(r.date, l)), cardRow(inn ? 'Into' : 'Paid from', inn ? 'دخل في' : 'اتدفع من', (l) => nameOfPlace(r.placeId, l)), cardRow('Account', 'الحساب', (l) => accountLabel(r.account, l)), ...(party ? [cardRow('Supplier or printer / workshop', 'المورد أو المطبعة/الورشة', party)] : []), cardRow('What for', 'البيان', r.text)],
+      };
+    }
+    if (key === 'POST /api/admin/books/cheques') {
+      const { cheque: c } = cheques.cleanCheque(store.db, b);
+      if (!c) return {};
+      const out = c.dir === 'out';
+      const against = (l) => (c.partyId ? ((finance.partiesOf(store.db).find((x) => x.id === c.partyId) || {}).name || c.name) : accountLabel(c.account, l));
+      return {
+        about: both((l) => (l === 'ar'
+          ? [`شيك ${out ? 'صادر' : 'وارد'} ${money(c.amount, l)} ${out ? 'لـ' : 'من'} ${c.name}`, `بنك ${c.bank}`, `رقم ${c.no}`, `يستحق ${dayLabel(c.dueDate, l)}`]
+          : [`${out ? 'Cheque out' : 'Cheque in'} ${money(c.amount, l)} ${out ? 'to' : 'from'} ${c.name}`, `bank ${c.bank}`, `no. ${c.no}`, `due ${dayLabel(c.dueDate, l)}`]).join(SEP[l])),
+        changes: [cardRow('Kind', 'النوع', (l) => (l === 'ar' ? (out ? 'شيك صادر (بندفعه)' : 'شيك وارد (استلمناه)') : (out ? 'Cheque we pay' : 'Cheque we received'))), cardRow('Cheque number', 'رقم الشيك', c.no), cardRow('Bank', 'البنك', c.bank), cardRow(out ? 'To' : 'From', out ? 'لـ' : 'من', c.name), cardRow('Against', 'على حساب', against), cardRow('Amount', 'المبلغ', (l) => money(c.amount, l)), cardRow('Written on', 'تاريخه', (l) => dayLabel(c.date, l)), cardRow('Due', 'ميعاد الصرف', (l) => dayLabel(c.dueDate, l)), ...(c.note ? [cardRow('Note', 'ملاحظة', c.note)] : [])],
+      };
+    }
+    if (key === 'POST /api/admin/expenses/:id/paid') {
+      const e = (store.db.expenses || []).find((x) => x.id === req.params.id && !x.void);
+      if (!e) return {};
+      const cat = ledger.categoryOf(store.db, e.category).name;
+      return {
+        about: both((l) => [e.description || cat[l] || cat.en, `${money(e.amount, l)} ${l === 'ar' ? 'من' : 'from'} ${nameOfPlace(b.placeId, l)}`].join(SEP[l])),
+        changes: [cardRow('Expense', 'المصروف', (l) => e.description || cat[l] || cat.en), cardRow('Category', 'البند', (l) => cat[l] || cat.en), cardRow('Amount', 'المبلغ', (l) => money(e.amount, l)), cardRow('Paid from', 'اتدفع من', (l) => nameOfPlace(b.placeId, l)), ...(finance.isDay(b.date) ? [cardRow('Day', 'اليوم', (l) => dayLabel(b.date, l))] : [])],
+      };
+    }
+    return {};
+  }
+
   // ==================== Approval checks (src/app.js APPROVAL_CHECKS) ====================
   // A team member's money change up to the limit Management set goes through at once; more waits (as today).
   const overLimit = (amount) => Number(amount) > Number((deps.finSettings ? deps.finSettings() : { payLimit: 5000 }).payLimit || 0);
@@ -1297,7 +1451,7 @@ function mount(app, deps) {
       const amount = b.amount == null || b.amount === '' ? m.amount : finance.amountOf(b.amount);
       if (amount === undefined) throw new HttpError(400, 'badAmount');
       // (Kept as the server will save it: the amount said, so Management approves the number shown.)
-      if (overLimit(amount)) { req.body = { ...b, amount }; return {}; }
+      if (overLimit(amount)) { req.body = { ...b, amount }; return approvalCard('POST /api/admin/books/monthly/:id/confirm', req); }
       const e = confirmMonthly(req);
       req.res.locals.summary = monthlySaid(e);
       return { answer: e };
@@ -1306,7 +1460,7 @@ function mount(app, deps) {
     'POST /api/admin/books/receipts': (req) => {
       const { receipt, error } = receipts.cleanManual(store.db, req.body, { accounts: ledger.chart(store.db) });
       if (error) throw new HttpError(400, error);
-      if (overLimit(receipt.amount)) return {};
+      if (overLimit(receipt.amount)) return approvalCard('POST /api/admin/books/receipts', req);
       const r = saveManualReceipt(req);
       req.res.locals.summary = manualSaid(r);
       return { answer: r };
@@ -1315,7 +1469,7 @@ function mount(app, deps) {
     'POST /api/admin/books/cheques': (req) => {
       const { cheque, error } = cheques.cleanCheque(store.db, req.body);
       if (error) throw new HttpError(400, error);
-      if (cheque.dir === 'out' && overLimit(cheque.amount)) return {};
+      if (cheque.dir === 'out' && overLimit(cheque.amount)) return approvalCard('POST /api/admin/books/cheques', req);
       const c = saveCheque(req);
       req.res.locals.summary = chequeSaid(c);
       return { answer: c };
@@ -1323,7 +1477,7 @@ function mount(app, deps) {
     'POST /api/admin/expenses/:id/paid': (req) => {
       const e = (store.db.expenses || []).find((x) => x.id === req.params.id && !x.void);
       if (!e) throw new HttpError(404, 'expenseGone');
-      if (overLimit(e.amount)) { req.body = { ...(req.body || {}), amount: e.amount }; return {}; }
+      if (overLimit(e.amount)) { req.body = { ...(req.body || {}), amount: e.amount }; return approvalCard('POST /api/admin/expenses/:id/paid', req); }
       const out = payExpense(req);
       return { answer: out };
     },
@@ -1333,6 +1487,7 @@ function mount(app, deps) {
     receiptList: () => receiptList(store.db),
     morning,
     approvalChecks,
+    approvalCard,
     lockCheck,
     books,
     categoryIds: () => ledger.categoriesOf(store.db).map((c) => c.id),
@@ -1341,4 +1496,4 @@ function mount(app, deps) {
   };
 }
 
-module.exports = { mount, monthlyList, sourceInfo, WORDS, addReceiptRows: (fn) => RECEIPT_ROWS.push(fn) };
+module.exports = { mount, monthlyList, sourceInfo, receiptMatches, byOf, WORDS, addReceiptRows: (fn) => RECEIPT_ROWS.push(fn) };

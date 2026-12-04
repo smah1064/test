@@ -755,7 +755,7 @@
   };
   function imageSvg() {
     const r = this.getBoundingRect(true, true);
-    const mult = Math.min(24, Math.max(2, 300 / (TP.svgUnitsPerInch || 50))); // 300 DPI at the product's real size
+    let mult = Math.min(24, Math.max(2, 300 / (TP.svgUnitsPerInch || 50))); // 300 DPI at the product's real size
     let ex = 0;
     let ey = 0;
     if (this.shadow) {
@@ -788,6 +788,12 @@
       crop = { left: cw / 2 - (r.width / 2 + ex), top: ch / 2 - (r.height / 2 + ey), width: r.width + 2 * ex, height: r.height + 2 * ey };
       fit = ' preserveAspectRatio="none"';
     }
+    // c7 (#210): toDataURL makes a canvas `multiplier` times the picture, with no limit of its own. Capped as the print
+    // PNG is (16 million pixels, 8000 px a side): over iPhone Safari's 16.7 million the canvas comes back blank.
+    // (15.5 million here: toDataURL rounds its canvas up and adds a curved text's own room.)
+    const pw = crop.width || r.width + 2 * ex;
+    const ph = crop.height || r.height + 2 * ey;
+    if (pw > 0 && ph > 0) mult = Math.min(mult, Math.sqrt(15.5e6 / (pw * ph)), 7900 / Math.max(pw, ph));
     const url = this.toDataURL({ multiplier: mult, format: 'png', ...crop });
     const f = (v) => +v.toFixed(3);
     return `<image x="${f(r.left - ex)}" y="${f(r.top - ey)}" width="${f(r.width + 2 * ex)}" height="${f(r.height + 2 * ey)}"${fit} xlink:href="${url}" href="${url}"></image>\n`;

@@ -11,6 +11,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { sendOut, madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas St' };
@@ -54,6 +55,8 @@ async function order() {
   const q = await call('/api/cart/quote', 'POST', { designIds: [d.json.id] });
   const o = await call('/api/orders', 'POST', { customer: CUSTOMER, designIds: [d.json.id], expectedTotal: q.json.total });
   assert.strictEqual(o.status, 201, o.text);
+  // Made at a printer, back and checked («سليمة ✓»): ready to ship (an order ships once every piece is done, #245).
+  for (const it of o.json.items) assert.strictEqual((await madeOutside((url, method, body) => call(url, method, body, as(owner)), it.id)).status, 200);
   return o.json;
 }
 const delivered = async (o) => {
@@ -173,7 +176,13 @@ test('"Make it again" after delivery: the new piece is followed (being made, shi
   const early = await call(`/api/admin/items/${it}/again`, 'PATCH', { shipped: true }, as(owner));
   assert.strictEqual(early.status, 409);
   assert.strictEqual((await call(`/api/admin/items/${it}/again`, 'PATCH', { delivered: true }, as(owner))).status, 409, 'not before it is shipped');
-  for (const st of ['printing', 'printed']) assert.strictEqual((await call(`/api/admin/items/${it}`, 'PATCH', { status: st }, as(owner))).status, 200);
+  // Made again at a printer (no printing in house, #240): sent again first (its earlier trip doesn't count), back, checked.
+  const asOwner = (url, method, body) => call(url, method, body, as(owner));
+  assert.strictEqual((await call(`/api/admin/items/${it}`, 'PATCH', { status: 'printing' }, as(owner))).json.code, 'sendFirst');
+  assert.strictEqual((await sendOut(asOwner, it)).item.status, 'printing');
+  page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
+  assert.strictEqual(page.items[0].again.state, 'making', 'at the printer: still being made');
+  assert.strictEqual((await madeOutside(asOwner, it)).status, 200);
   page = (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
   assert.strictEqual(page.items[0].again.state, 'ready');
   assert.strictEqual(page.status, 'delivered', 'the order itself stays delivered');
