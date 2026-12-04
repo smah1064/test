@@ -195,7 +195,7 @@ reads.
   These are two of its four names. The board and the card «معادها بعد معاد العميل» say «معاد العميل»; the card
   «طلبات متأخرة» says «ميعاد الاستلام المتوقع» in its small line; the payment box says «ميعاد التوصيل».
 - **After:** the same screen: the sort says «معاد العميل، الأقرب الأول» and each order «معاد العميل: …». The board
-  already says it; the small line of «طلبات متأخرة» becomes «فات معاد العميل». The payment box keeps «ميعاد التوصيل»,
+  already says it; the small line of «طلبات متأخرة» becomes «فات معاد العميل» (not drawn). The payment box keeps «ميعاد التوصيل»,
   inside the sentence you approved this morning.
 - **Your yes also covers:** This one name wherever the team's screens show the customer's day, in Arabic and in
   English ("Customer's day"). The customer's pages keep their own words.
@@ -221,7 +221,7 @@ reads.
   prices folded; then «الحساب» with the line «أيام الآجل: ٣٠ يوم», and bills late only after those days.
   «شغل عندهم دلوقتي» lists only the jobs still with them. The job already back (#1021) and the note under the list
   are not in the AFTER; where they go is not drawn.
-- **Your yes also covers:** You said yes to this today (Q7). Each supplier, printer and workshop can already have its
+- **Your yes also covers:** Days to pay: you said yes today (Q7). Each supplier, printer and workshop can already have its
   own days to pay: they are typed in «عدّل البيانات» (all at 0 in the test copy), and «متأخر» already counts from
   them. What this card adds is that the page shows them, as in the picture, so an account left at 0 is seen.
 - **Not covered:** what «متأخر» shows on an account whose days are not set yet (today 0 means cash, so late from day
@@ -382,8 +382,7 @@ reads.
 - **Today:** «المخزن» shows «٦ قطعة مدفوعة مستنية صرف للإنتاج» and the tab «صرف ٦», so a made job's blank can leave
   by «صرف» or on the hand-over slip.
 - **Earlier on 3 Dec (#202):** «صرف» approved as drawn, which lets a made job's blank leave by «صرف». You said it
-  then "for now", and that you might change it later: "Yes to ur recommendations for now ( i might change chanfe
-  decisionn later)". A later note of the Warehouse chat (its words, not yours) keeps that way open. As today, both
+  then "for now", and that you might change it later. A later note of the Warehouse chat (its words, not yours) keeps that way open. As today, both
   ways out.
 - **Later on 3 Dec (#202, no printing in house):** «صرف» is for packing only; a made job's blank leaves only on the
   hand-over slip. «صرف» would list production supplies, packaging and plain or returned pieces, and the «٦» goes.

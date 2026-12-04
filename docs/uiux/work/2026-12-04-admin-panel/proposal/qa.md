@@ -317,3 +317,50 @@ morning's question 13; the wording faults (W1 to W6) are on the faults list.
 - **For the spec, after tonight:** `sh.n.whBack` (row 6.1); the key table of card 9 (row 9.6); what raises the
   storekeeper's card under "storekeeper first" (row 6.3); where the jobs already back go on card 10's page
   (row 10.4).
+
+## Confirmation (after fixes)
+
+4 Dec 2026, later the same evening. Checked: the rebuilt `cards.md` (read in full, lines 9 to 406), the rebuilt
+`index.html` and 23 of the 36 rebuilt pictures (card-00, 01-a/b, 02-a/c, 03, 04-c, 05-c, 06, 07-b, 08, 09-a/b,
+10-a/b, 11-b, 12-b, 13-b, 16-b, 17, 18, 19, 20). What I passed before was not reviewed again.
+
+### Verdict: PASS, with one two-word addition on card 9 (row C1 below)
+
+- **All 47 must-fix rows are applied**, with the words given, and none is wrongly applied. A script search for
+  31 phrases of the replaced sentences finds no untrue one left in the sheet text. The hits that remain are the
+  corrected or untouched uses: "Everything else in the panel stays" on card 8 (now after the e-mail note),
+  "either way" on cards 11 and 14, "First / Second decision" on cards 17 and 19 (true in time there), "about 30
+  transfers" on card 3 (now "we estimate"), and "the same page, reordered" on card 10 (see 10.4 below).
+- **The sheet says what `cards.md` says:** 274 sentences compared with the text of the rebuilt `index.html`: 266
+  found by script and the other 8 (the two part headings and the six "Drawn next" lines) found by hand; no file
+  names or finding ids in what he reads.
+- **Card 6:** the redrawn picture reads «رجعت من المطابع والورش: عِدّ خاماتنا السادة», the same as the After text.
+  The rule on blanks holds.
+- **The amber box** now carries the "yes" of cards 2, 4, 7, 8, 10, 11 and 13.
+- **The header** has the three new lines, and they are true (three faults did go for repair this afternoon).
+- **Rows placed differently:**
+  - 10.4: the three sentences at the end of After say what was meant: only the jobs still with them are listed,
+    job #1021 and the note are not in the AFTER, and where they go is not drawn. "The same page, reordered" stays
+    in front of them and is acceptable now that the sentences follow it.
+  - 12.3: split correctly. "Drawn for a receipt; the same for an issue and a supplies or packaging note" sits
+    under "Your yes also covers", and "a return note, whose piece waits for your decision" under "Not covered".
+  - 3.4: the picture reads "Yes."
+- **Card 20, now that the order is known:** fair to both. The earlier block carries his own "for now" and says
+  the Warehouse chat's note is not his words; the later block says what would change; no side is picked; the
+  effort and the fault are stated for both answers. Comment 3 is 2 Dec 23:25 UTC, which is 3 Dec in Cairo, so
+  "Earlier on 3 Dec" is right for him.
+- **S6 skipped:** agreed. The UX designer is right that "one card for each of the 12 causes" would be untrue.
+- **Rows skipped by decision** (2.3, 2.4, 4.3, 7.5, 9.5, 9.6, 16.4): none was a must-fix. 9.6 still stands for
+  the spec, before any `[DESIGN]` issue.
+
+### What remains
+
+| # | Where | What is wrong | Exact fix | Must fix | Who |
+|---|---|---|---|---|---|
+| C1 | Card 9, After, second sentence | My own replacement of row 9.2 promises a change that card 9's pictures do not show: the small line of the «طلبات متأخرة» card is on «اليوم», and both pictures are «كل الطلبات». The header's new line covers "Your yes also covers", not "After" | "The board already says it; the small line of «طلبات متأخرة» becomes «فات معاد العميل» (not drawn)." Rebuild card-09-a only | yes (two words) | UX, ASM |
+| C2 | Card 10, "Your yes also covers", first sentence | "You said yes to this today (Q7)": "this" has nothing before it to point to | "Days to pay: you said yes today (Q7)." | no | UX |
+| C3 | Card 20, the earlier block | His message is quoted with its typing slips ("chanfe decisionn") right after a sentence that already says the same | Optional: end the sentence at "…and that you might change it later." and drop the quotation | no | UX |
+| C4 | Card 13 part 2, "Not covered" (layout) | «تصميمات جاهزة», «الكوبونات» and («افتح الطلب», «مدفوع») each drop onto a line of their own; readable, a little ragged | Leave, or keep each Arabic name on the line of the English before it | no | ASM |
+
+Nothing new is untrue, unclear to answer or against a decision or rule of his. With C1 applied the sheet can go to
+him; C2 to C4 can wait or be dropped.
