@@ -13,7 +13,7 @@ three, `c10b-*` three, `c11b-*` seven; each one opened). Issues #292 and #293 ha
 **A yes approves the design only. It goes to the main chat for building only after you also say "send it".**
 **The pictures show only the part of each page the card is about.**
 
-## Finishing two cards you approved (24, 26)
+## Finishing three cards you approved (24, 25, 26)
 
 ### 24. The page of a printer or workshop (card 10): two parts left undrawn
 
@@ -68,7 +68,53 @@ stays on the page between the buttons and the bills, and shows the first two bil
 dimmed behind the window, and no phone keyboard. Its label reads «(:٠ كاش)»: the colon is put in the wrong place by
 today's window; it is not part of this design.
 
-### 25. (to come)
+### 25. When a parcel from a printer or workshop holds blanks of ours, should Operations' check wait until the storekeeper has counted them?
+
+- **Today:** in Q6 you said yes to "Should the parcel go to the storekeeper first, to count our blanks, before
+  Operations takes the pieces for the check?", and tonight you approved card 6 with our reading of it. How that works
+  on the dashboard was never drawn. Today the storekeeper's count and Operations' «استلمناها» are two separate records
+  that never see each other: in the test copy two parcels were counted while their jobs still read «مستني تأكيدهم» on
+  Operations' board.
+- **After:** three moments, on the mug job POD-1014 at «مطبعة السلام للمجات والـUV (تجريبي)».
+  1. The storekeeper opens the slip's «استلام من مطبعة أو ورشة», counts 1 good mug, and sees one new line above «سجّل
+     الاستلام»: «بعد ما تسجّل، شغل POD-1014 بيروح للإنتاج يتفحص.» After saving: «اتسجّل WR-0003. شغل POD-1014 راح
+     للإنتاج يتفحص.» No one else has to press anything.
+  2. On Operations' «عند المطابع والورش», under «رجعت ومستنية الفحص», the counted jobs show «رجعت، مستنية الفحص» with
+     «سليمة ✓» and «فيها مشكلة», as today. A job whose count found a gap carries one new line: «في العدّ: ٠ بايظ و١
+     ناقص، على مطبعة السلام». The job's history («اللي حصل») gets one line: the storekeeper counted the blanks
+     (WR-0003): «١ سليم، ٠ بايظ، ٠ ناقص».
+  3. If Operations presses «استلمناها» first, the job reads «رجعت، مستنية عدّ الخامات السادة» (amber) with the line
+     «مستنية … يعِدّ خاماتنا السادة» (the storekeeper's name), and has no check buttons. The message says: «اتسجل:
+     رجعت عندنا. سلّم الطرد لـ… يعِدّ خاماتنا السادة، وبعدها يجي للفحص.» The storekeeper's «اليوم» shows card 6's
+     «رجعت من المطابع والورش: عِدّ خاماتنا السادة ١» with «إيصال WS-0003 · POD-1014 · مطبعة السلام». Once the count is
+     saved, the job goes to the check.
+- **Your yes also covers:** a job whose blanks are only partly back waits until all of them are counted; a blank that
+  never comes back is closed as «ناقص» and charged to the printer or workshop, as today. A place with nobody to count
+  does not wait: the job goes to the check as today. A job waiting for the count is listed last in «رجعت ومستنية
+  الفحص» and is left out of its count (and of the counts on the board and Operations' «اليوم»). Jobs that left with
+  none of our blanks go on exactly as today (card 6).
+- **Not covered:** not drawn, so each comes back to you as a picture first: the view of a person who may count from
+  the waiting row (Management, or someone who covers for the storekeeper); «الإنتاج» with a waiting job in it; a job
+  still waiting for its sample; Operations pressing «سليمة ✓» on a screen that is out of date. The made piece of a
+  cancelled order (your Q2, drawn next); blanks that left by «صرف» without a slip (card 20). Today's message after
+  «استلمناها» («…افحصها، وبعدين دوس «سليمة ✓».») is not shown: for a job with our blanks, the new message in picture 3
+  replaces it.
+- **Changes something you approved?** Yes, by adding. The hand-back form (3 Dec, #202; card 5 tonight) gains one line,
+  one sentence in its saved message, and its save now sends the job on to the check; the gap rule does not change.
+  «عند المطابع والورش» and its step words (30 Nov, #122, #123) gain one step, «رجعت، مستنية عدّ الخامات السادة»,
+  without check buttons, and the gap line on a row. «رجعت ومستنية الفحص» in «الإنتاج» (3 Dec, #240) lists a waiting job
+  last, outside its count. Card 6's «اليوم» card is unchanged.
+- **We recommend:** yes. The count that charges a missing blank to the printer or workshop is done before anyone
+  checks, as you said in Q6, and nobody has to tell the other by hand.
+- **Effort:** medium.
+- **Small print:** drawn on a test copy; the printer and customers are test names. Nothing was saved or sent, except one
+  press of «استلمناها» on the copy for picture 3. The name in the lines and in the history is the test copy's
+  storekeeper; the times in the history are made up. The counts on the tiles and chips were set by hand, and picture 2
+  keeps the page's order (nothing in it is waiting). Picture 1 shows the saved message on its own, under the form. In
+  picture 3 the storekeeper's other «اليوم» cards are copied from card 6's picture.
+- **Pictures:** `c06b-1-count.webp` AFTER: the storekeeper counts; the work goes to the check · `c06b-2-check.webp`
+  AFTER: Operations, counted jobs, the gap line and the history line · `c06b-3-waiting.webp` AFTER: Operations took it
+  first; it waits; the storekeeper's card.
 
 ### 26. On a phone, should each role's «المزيد» list follow the menu order you approved (option A)?
 
@@ -105,8 +151,7 @@ today's window; it is not part of this design.
 ## Notes for the chief of staff
 
 1. **Card 24 is split into 24a and 24b.** He could well want the fold and keep the red (or the reverse): the two
-   parts touch different things and neither needs the other. The header's reply line names "24a, 24b, 26"; update it
-   when card 25 is added.
+   parts touch different things and neither needs the other. The header's reply line names "24a, 24b, 25, 26".
 2. **24a, the amber «من غير سعر ({n})» on the fold's title is not drawn,** so it is under "Not covered". The rule
    "opens by itself when a job in it has no price" is under "Your yes also covers", in words, with no new look: the
    builder can open the fold without the tag until the tag's picture is approved. If you prefer, move the rule to
@@ -145,3 +190,27 @@ today's window; it is not part of this design.
 13. **Seen, not on the card:** the storekeeper's bar in the code lists «الإنتاج», which the role cannot open
     (`notes-c11b.md` 3); the English «المزيد» list is not drawn (same order, headings "Customers", "Reports and
     set-up" from `../handoff/c11.md`).
+14. **Card 25, Q6 quoted from the question as asked** (`c06b-ux.md` §0, `process-16.png`); `owner-answers.md` records
+    his answer ("q5, q6, q8 ,yes") and the same question in a table row. #288 has no comments (checked again, night).
+15. **Card 25, where your four rulings sit.** Partly back waits (with «ناقص» charged to the printer or workshop) and a
+    place with nobody to count not waiting: "Your yes also covers", in words. The gap line on the row and the history
+    line: drawn (picture 2), so in "After". "Listed last and left out of the count": not drawn as an order (picture 2
+    has nothing waiting; picture 3 shows the board under «الكل», not «الإنتاج»), so it is a rule under "Your yes also
+    covers", and the small print says the counts were set by hand. «الإنتاج» with a waiting job is under "Not covered".
+16. **Card 25, the test name «حسن».** It appears in pictures 2 and 3 (history, waiting line, toast). It is the test
+    copy's storekeeper, not a sign-in name, but the card quotes those texts with "…" and says "the storekeeper" so no
+    person's name is in the card's words. If the rule should cover the pictures too, blank the name there.
+17. **Card 25, today's toast** («رجعت من المطبعة أو الورشة: افحصها، وبعدين دوس «سليمة ✓».») is named under "Not
+    covered" as replaced for jobs with our blanks, per your example list. The made-up times went to "Small print"
+    (they are about the picture, not a rule left out).
+18. **Card 25, picture 3's amber pill** («رجعت، مستنية عدّ الخامات السادة») is the designer's choice so it does not look
+    ready to check (`notes-c06b.md` difference 3); the design-system specialist should confirm before the handoff.
+19. **Card 25, picture 3 shows the cover's button missing on purpose** (drawn as Operations, who cannot count). The
+    row's «استلم منهم» for Management or the cover is under "Not covered".
+20. **Card 25, picture 2's gap line reads «على مطبعة السلام»** (short name) while the row's heading has the full test
+    name; fine to show. The «ما أكدوش» tile reads ٣ in picture 2 and ٤ in picture 3 (both set by hand): fine to show,
+    since the small print says the counts were set by hand.
+21. **Card 25, the main chat's own setting** "done only from «استلمناها ← سليمة ✓»" (`docs/no-inhouse/plan.md` §2) is
+    changed by this card; it is not his decision, so it is not on the card. Tell the main chat in the handoff.
+22. **Card 25, «Effort: medium»** is my estimate (the spec gives none): one new job state, the save moving the job,
+    the board and «الإنتاج» counts. Change it if the main chat's view differs.
