@@ -68,7 +68,10 @@ or more per card), `ux.md`, `ds.md`, `rulings.md`, `notes-1.md` to `notes-3.md`,
 `qa.md` (final review on the strongest model: pass with fixes, 47 must-fix rows, all applied; confirmation: pass),
 `faults-for-owner.md` (25 confirmed faults not yet sent, plus 7 seen while drawing). Made on the middle and light
 models; the weekly gauge went from 77% to about 81%.
-Waiting for: his answers by number; his answer on sending the faults list. Nothing has gone to the main chat.
+His answers (18:25 Cairo): "For 1 to 15 do all ur recommendations" (see `owner-answers.md`). About 19:00: "Send part 3
+to main chat and send all faults to main chat": sent as #281 (cards 16 to 20, not for building, still unanswered)
+and #282 (the faults list). Cards 1 to 15: approved, not yet OK'd to send; the hand-over files are being prepared in
+`proposal/handoff/` (brief there).
 Owed after his answers: `[DESIGN]` issues (with his OK to send); the "drawn next" pictures (Q1, Q2, Q3, Q4, Q5
 Finance's side, Q8); the corrections to the process pictures; row 9.6 of `qa.md` for the spec; step 2e.
 

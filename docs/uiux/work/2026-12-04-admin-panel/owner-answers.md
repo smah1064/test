@@ -48,3 +48,14 @@ once). Not answered yet: cards 16 to 20 (which of his two decisions stands) and 
 (`proposal/faults-for-owner.md`) goes to the main chat.
 
 The chief of staff's reading of "do": approve. If he meant "have them built", his answer to "send it?" says so.
+
+### Later the same evening (about 19:00 Cairo)
+
+**Management, his words: "Send part 3 to main chat and send all faults to main chat".**
+
+- Part 3 (cards 16 to 20) went as **#281**, word for word, marked "not for building": he has still not said which
+  of his two decisions stands on any of the five. The issue asks the main chat not to pick and to post his answer
+  there if he gives it to them.
+- The faults list went as **#282** (`proposal/faults-for-owner.md`: 25 faults, 6 texts, 7 seen while drawing; the
+  local sign-in names replaced by role names).
+- This OK covers those two things only. Cards 1 to 15 have his yes but **not** yet his "send it".
