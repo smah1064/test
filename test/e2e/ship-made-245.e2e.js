@@ -2,7 +2,8 @@
 
 // Shipping only once every piece is done (#245; no printing in house, #240). On the order's panel, «Mark shipped» and
 // «Mark delivered» on an order with a piece still at its printer say which piece isn't done and ship nothing (once
-// «ship anyway?»); once the piece is back and checked («Good ✓»), the same button ships the order.
+// «ship anyway?»); once the piece is back and checked («Good ✓»), the same button ships the order, without a reload
+// (#279: the page's copy of the order is read again before saying "not done yet").
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
@@ -105,12 +106,10 @@ for (const [lang, viewport] of [['en', { width: 1366, height: 900 }], ['ar', { w
       assert.ok(!(now.shipment && (now.shipment.shippedAt || now.shipment.deliveredAt)), JSON.stringify(now.shipment));
       assert.deepStrictEqual(now.items.map((i) => i.status), ['printed', 'printing']);
       assert.deepStrictEqual([page.errors, page.boxes], [[], []]);
-      await ctx.close();
 
-      // The T-shirt back and checked: the same button ships the order.
+      // The T-shirt back and checked (as with «سليمة ✓» in «الإنتاج», which doesn't change this page's copy of the
+      // order): the same button, on the same page with no reload, ships the order. QA #279 point 1.
       await madeOutside(asOwner, shirt);
-      ({ ctx, page } = await signIn(lang, viewport));
-      await openOrder(page, o.id);
       await page.fill(`#ship-courier-${o.id}`, 'Bosta');
       await page.fill(`#ship-trackingNumber-${o.id}`, 'BX245');
       const done = await page.evaluate(() => POD.t('ship.shippedDone'));

@@ -1289,7 +1289,7 @@
   // wh: «الخامة اللي رايحة معاها» (picture ni-w1a): the blanks go with the send, on one slip; the button says so.
   const whSendBlock = (key, item, job, house) => (window.AdminWarehouseSend ? AdminWarehouseSend.html(key, { item, job, houseName: house ? house.name : '', houseId: house ? house.id : '' }) : ''); // wh: (houseId: its free pieces of ours count first, stage 3)
   const whSendLabel = (key) => (window.AdminWarehouseSend ? AdminWarehouseSend.label(key) : ''); // wh:
-  if (window.AdminWarehouseSend) AdminWarehouseSend.onRedraw(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(true); }); // wh:
+  if (window.AdminWarehouseSend) AdminWarehouseSend.onRedraw(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(true, true); }); // wh:
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);
   const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...(lastQueue.back || []), ...lastQueue.toShip].find((i) => i.id === id);
   /** An item of any order loaded in the dashboard (a past one too), else from the work lists. */
@@ -1403,8 +1403,9 @@
     else st.formats.delete(el.value);
     st.msg = '';
     rerenderQueue();
-    // (A choice made, a day or a place: drawn at once even with the cursor still in that box, so «إرسال» is ready.)
-    if (panel.kind === 'job') drawPanel(true);
+    // (A choice made, a day or a place: drawn at once even with the cursor still in that box, so «إرسال» is ready;
+    // and where the person is in the card, not back at its top. QA #279 point 3.)
+    if (panel.kind === 'job') drawPanel(true, true);
   });
   document.addEventListener('input', (e) => {
     const id = e.target.dataset && e.target.dataset.sendNote;
@@ -2169,7 +2170,7 @@
     if (to) to.focus({ preventScroll: true });
   }
   /** Draw the panel's job or order again (fresh: just opened, from the top); closed when it is gone. */
-  function drawPanel(fresh = false) {
+  function drawPanel(fresh = false, keepPlace = false) {
     if (!panel.kind) return;
     const html = panel.kind === 'job' ? jobPanelHtml(panel.id) : panel.kind === 'files' ? filesPanelHtml(panel.id) : orderPanelHtml(panel.id);
     if (!html) {
@@ -2196,8 +2197,10 @@
       document.body.append(sc, el);
     }
     const body = el.querySelector('.na-panel-body');
-    const y = body && !fresh ? body.scrollTop : 0;
-    const focusKey = !fresh && a && el.contains(a) ? keyOf(a) : '';
+    // (keepPlace: drawn again at once, typing or not, but where the person is: the send form's blanks block redraws
+    // after each choice, and the card jumped back to its top every time. QA #279 point 3.)
+    const y = body && (!fresh || keepPlace) ? body.scrollTop : 0;
+    const focusKey = (!fresh || keepPlace) && a && el.contains(a) ? keyOf(a) : '';
     el.className = `na-panel na-panel-${panel.kind}`;
     el.innerHTML = html;
     const nb = el.querySelector('.na-panel-body');
@@ -3116,8 +3119,16 @@
    * (#245, no printing in house: each piece comes back from its printer or workshop and is checked before it ships;
    * once «ship anyway?», QA 25 Nov). Items still in review: the server refuses by itself.
    */
-  function shipReady(o) {
+  async function shipReady(o) {
     if (!o || o.items.some((i) => IN_REVIEW.has(i.status))) return true;
+    if (!unprintedList(o)) return true;
+    // (This page's copy of the order can be older than the pieces: «سليمة ✓» in «الإنتاج» changes them, not this copy.
+    // So it is read again before saying "not done yet", and never refused on an old copy. QA #279 point 1.)
+    try {
+      const fresh = ((await adminApi('/api/admin/orders?ids=' + encodeURIComponent(o.id))).orders || []).find((x) => x.id === o.id);
+      if (fresh) { Object.assign(o, fresh); orderCache.set(o.id, o); }
+    } catch (e) { if (e.status === 401) throw e; }
+    if (o.items.some((i) => IN_REVIEW.has(i.status))) return true;
     const list = unprintedList(o);
     if (!list) return true;
     shipMsg[o.id] = { text: `${t('ship.notPrintedList', { list })} ${t('ship.notReadyWhy')}`, ok: false };
@@ -3190,7 +3201,7 @@
     if (save) return saveShipment(save.dataset.shipSave, {}, 'ship.saved', save);
     const shipped = e.target.closest('[data-ship-shipped]');
     if (shipped) {
-      if (!shipReady(orderById(shipped.dataset.shipShipped))) return;
+      if (!(await shipReady(orderById(shipped.dataset.shipShipped)))) return;
       // No tracking number: asked first (the customer is told "on its way" with nothing to follow: A1, QA #43).
       const sid = shipped.dataset.shipShipped;
       const typed = (k) => ((document.getElementById(`ship-${k}-${sid}`) || {}).value || '').trim();
@@ -3201,7 +3212,7 @@
     if (del) {
       const on = Boolean(del.dataset.value);
       // Delivered also marks every item shipped and sends the "on its way" email: asked first like "Mark shipped".
-      if (on && !shipReady(orderById(del.dataset.shipDelivered))) return;
+      if (on && !(await shipReady(orderById(del.dataset.shipDelivered)))) return;
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
     }
     // Cancel, refund, notes (QA #9).
