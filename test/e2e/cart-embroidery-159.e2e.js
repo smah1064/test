@@ -21,7 +21,7 @@ async function toCart(ctx, productId, extra) {
   const page = await openEditor(ctx, srv.base, productId, extra);
   await page.evaluate(() => {
     const ed = window.__editor;
-    const a = ed.st.product.sides[0].printArea;
+    const a = ed.rects(ed.st.side).trim; // (the embroidery area is smaller than the print area)
     const o = new fabric.IText('Ahmed', { left: a.x + a.w / 2, top: a.y + a.h / 2, originX: 'center', originY: 'center', fontSize: 40, fill: '#111111' });
     ed.canvas.add(o);
     ed.canvas.fire('object:modified', { target: o });
@@ -45,8 +45,7 @@ test('an embroidered T-shirt says "Embroidered:" in the cart, a printed mug "Pri
     assert.ok(metas.some((m) => /Printed:/.test(m)), 'the mug is printed');
     assert.ok(metas.some((m) => /Embroidered:/.test(m)), 'the T-shirt stays embroidered');
     // Arabic
-    await page.evaluate(() => localStorage.setItem('pod-lang', 'ar'));
-    await page.reload();
+    await page.click('[data-lang-toggle]');
     await page.waitForFunction(() => [...document.querySelectorAll('.cart-entry .meta')].some((e) => /التطريز:/.test(e.textContent)), null, { timeout: 30000 });
     const ar = await page.$$eval('.cart-entry .meta', (els) => els.map((e) => e.textContent));
     assert.ok(ar.some((m) => /الطباعة:/.test(m) && !/التطريز/.test(m)), 'the mug in Arabic');

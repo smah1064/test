@@ -25,6 +25,8 @@
 .whm .btn.sm{min-height:40px}
 .whm .muted{color:var(--ink2)}.whm .small{font-size:13px}
 .whm .link{color:var(--brand);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+/* #256 fix 7: a link drawn as a button keeps the link look (never the browser's grey button), and a 44 px target. */
+.whm button.btn-link{background:none;border:0;padding:0 4px;font-family:inherit;font-weight:700;color:var(--brand);cursor:pointer;min-height:44px;display:inline-flex;align-items:center}
 .whm .wnums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:14px}
 .whm .wnums.four{grid-template-columns:repeat(4,minmax(0,1fr))}
 .whm .wnum{padding:14px 16px;background:#fff;border:1px solid var(--line);border-radius:14px;min-width:0}

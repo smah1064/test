@@ -88,7 +88,13 @@
   try {
     catalog = await POD.loadCatalog();
   } catch (e) {
-    toast(e.message, 'error');
+    // (#256 fix 1: never a bare frame: what went wrong and a way to try again.)
+    const box = document.createElement('div');
+    box.className = 'ed-loadfail';
+    box.setAttribute('role', 'alert');
+    box.innerHTML = `<div class="card"><p>${POD.esc(e.message || t('msg.loadFailed'))}</p><button type="button" class="btn btn-primary" data-ed-retry>${POD.esc(t('net.retry'))}</button></div>`;
+    box.querySelector('[data-ed-retry]').addEventListener('click', () => location.reload());
+    document.body.appendChild(box);
     return;
   }
   // Books and photo prints have their own pages, not the editor.

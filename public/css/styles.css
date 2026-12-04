@@ -86,7 +86,15 @@ input[type=text], input[type=email], input[type=tel], input[type=number], input[
 /* Phone numbers read left to right in the order typed, in Arabic digits too: for the bidi algorithm
    ٠١٢ are "Arabic numbers", so "٠١٢ ٣٤٥٦ ٧٨٩٠" would show its groups the other way round. */
 input[type=tel] { direction: ltr; unicode-bidi: bidi-override; }
-input:focus, select:focus, textarea:focus { outline: 2px solid #ffc6b8; border-color: var(--accent); }
+/* #256 fix 6: a focus ring that can be seen (the pale #ffc6b8 was 1.4:1), as the dashboard's own ring. */
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+/* #256 fix 4 (WCAG 2.5.8, the design system's P4/P5): on phones the shop's buttons, chips and fields are at least
+   44 px high, and fields' text 16 px (an iPhone zooms in under 16 px). Height only: narrow icon buttons keep their width.
+   (The dashboard does this in its own files; the editor's tool rows have their own touch sizes.) */
+@media (max-width: 820px) {
+  body:not(.editor-page):not([data-title-key^="admin."]) :is(.btn, .btn-sm, .chip) { min-height: 44px; }
+  body:not(.editor-page):not([data-title-key^="admin."]) :is(input[type=text], input[type=email], input[type=tel], input[type=number], input[type=password], input[type=search], input[type=url], input[type=date], select, textarea) { min-height: 44px; font-size: 16px; }
+}
 textarea { resize: vertical; min-height: 64px; }
 /* A box that follows what is typed in it (dir="auto") is left to right while empty, so an Arabic hint sat
    on the left (QA 25 Nov: the book's dedication, the checkout address). While the hint shows, the box
@@ -755,6 +763,10 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
 .bk-blurb { margin: 0 0 14px; line-height: 1.55; }
 /* #254: the book's language, under the blurb. */
 .bk-blurb:has(+ .bk-en-only) { margin-bottom: 8px; }
+/* #256 fix 1: the editor when the products list can't load. */
+.ed-loadfail { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.ed-loadfail .card { max-width: 420px; padding: 24px; text-align: center; }
+.ed-loadfail .btn { min-height: 44px; margin-top: 12px; }
 .bk-en-only { margin: 0 0 14px; color: var(--ink-2); font-weight: 600; }
 .bk-panel textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; }
 .bk-crop canvas { width: 100%; max-width: 320px; aspect-ratio: 1; display: block; margin: 0 auto; border-radius: 12px; touch-action: none; cursor: grab; }

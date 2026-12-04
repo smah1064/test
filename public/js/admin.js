@@ -577,9 +577,15 @@
     });
     const first = sheet.querySelector('.na-link');
     if (first) first.focus();
+    // (#256 fix 5, as #141: the phone's Back closes the sheet, never leaves the dashboard.)
+    sheetBack = window.POD && POD.backStep ? POD.backStep(() => closeSheet(true)) : null;
   }
-  function closeSheet() {
+  let sheetBack = null;
+  function closeSheet(fromBack) {
     document.querySelectorAll('#na-sheet, .na-sheet-scrim').forEach((e) => e.remove());
+    const back = sheetBack;
+    sheetBack = null;
+    if (back && fromBack !== true) back();
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('na-sheet')) { closeSheet(); const m = document.querySelector('#na-bottom [data-more]'); if (m) m.focus(); } });
   // The phone bar's numbers follow the menu's (Review, Approvals, Rights requests are counted by their own screens).

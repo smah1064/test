@@ -473,12 +473,18 @@
     load().catch(() => {});
     fit();
     if (input.value.trim()) suggest();
+    // (#256 fix 5, as #141: the phone's Back closes the search first, never leaves the page.)
+    if (!back && window.POD && POD.backStep) back = POD.backStep(() => { back = null; close(false); });
   }
+  let back = null;
   function close(focusButton) {
     if (!isOpen()) return;
     panel.hidden = true;
     btn.setAttribute('aria-expanded', 'false');
     if (focusButton) btn.focus();
+    const b = back;
+    back = null;
+    if (b) b();
   }
   btn.addEventListener('click', () => (isOpen() ? close(true) : open()));
   panel.querySelector('[data-site-search-close]').addEventListener('click', () => close(true));

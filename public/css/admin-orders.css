@@ -258,6 +258,12 @@ body.na #tab-orders .pay-line .btn { min-height: 40px; }
 body.na #tab-orders .orders-card { border-radius: 14px; box-shadow: none; }
 body.na #tab-orders table.orders td { padding: 12px 14px; vertical-align: middle; }
 body.na #tab-orders table.orders tr.order-row.open { background: var(--accent-soft); }
+/* #256 fix 9: on a computer the order and customer columns are wide enough for a date and a name on one or two lines
+   (they were 144 and 125 px beside a mostly empty products column). */
+@media (min-width: 1000px) {
+  body.na #tab-orders table.orders td.oc-order { min-width: 220px; }
+  body.na #tab-orders table.orders td.oc-customer { min-width: 200px; }
+}
 body.na #tab-orders table.orders td .order-state { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; margin-inline-end: 10px; }
 body.na #tab-orders .ship-toggle { min-height: 40px; }
 body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 8px; cursor: zoom-in; }
