@@ -69,7 +69,9 @@ const state = {}; // everything found by name
 async function money() {
   await step('money: delivery prices (made-up values)', () => put('mona', '/api/admin/delivery-prices', { flat: 60, freeOver: 1200, express: 120 }));
   await step('money: payment details (obviously fake)', () => put('mona', '/api/admin/pay-settings', { wallet: '01000000000', instapay: 'ebda3-demo@instapay', holdHours: 240 }));
-  await step('money: books started, opening balances (5 Oct)', () => put('mona', '/api/admin/books/opening', { startDate: ago(60), places: { cash: 30000, bank: 80000, vodafone: 6000, instapay: 4000 }, capital: { ezzat: 60000, sherif: 60000 } }));
+  // (The money in the four places on the first day is the cash book's first count, made by part cashcount at the end: a count typed in
+  // «الخزنة والبنوك» is itself the starting amount, so the books' opening page holds only what is not in a place.)
+  await step('money: books started, opening balances (5 Oct)', () => put('mona', '/api/admin/books/opening', { startDate: ago(60), places: {}, owedToUs: [{ name: 'عميل شركات (تجريبي)', amount: 12000 }], capital: { ezzat: 6000, sherif: 6000 } }));
   // --- moves between the four places, over two months ---
   const mv = (b) => post('mona', '/api/admin/cash/moves', b);
   await step('money: transfer cash -> bank', () => mv({ kind: 'transfer', from: 'cash', to: 'bank', amount: 8000, date: ago(55), note: 'إيداع الخزنة في البنك' }));
@@ -552,8 +554,17 @@ async function marketing() {
   for (const [ar, en, date, lead, products] of occ) await step(`marketing: occasion ${en}`, () => post('mona', '/api/admin/marketing/occasions', { name: { ar, en }, date, lead, products, yearly: true }));
 }
 
+/** Last, after the dates are moved and the server is started again: the cash book's first count of each place. */
+const OPEN_AMOUNT = { cash: 30000, bank: 80000, vodafone: 6000, instapay: 4000 };
+async function cashcount() {
+  const h = await get('mona', '/api/admin/books/home');
+  for (const p of h.money.places) {
+    await step(`cashcount: first count of ${p.id}`, () => post('mona', '/api/admin/cash/moves', { kind: 'count', placeId: p.id, counted: Math.max(0, Math.round((p.balance + OPEN_AMOUNT[p.id]) * 100) / 100), date: ago(60), note: 'جرد أول مرة: رصيد أول يوم محسوب (تجريبي)' }));
+  }
+}
+
 // ==== MAIN ====
-const RUN = { shop: () => shop(), returns: () => returns(), stock: () => stock(), money, suppliers: () => suppliers(), warehouse: () => warehouse(), owe: () => owe(), marketing: () => marketing() };
+const RUN = { cashcount: () => cashcount(), shop: () => shop(), returns: () => returns(), stock: () => stock(), money, suppliers: () => suppliers(), warehouse: () => warehouse(), owe: () => owe(), marketing: () => marketing() };
 (async () => {
   for (const p of PARTS) {
     if (!RUN[p]) { console.error('unknown part: ' + p); process.exit(2); }

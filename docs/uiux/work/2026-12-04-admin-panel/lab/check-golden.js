@@ -242,6 +242,7 @@ function state(group, name, list, need = 1, note = '') {
   const places = (home.money && home.money.places) || [];
   state(M, 'Cash box, bank, Vodafone Cash, InstaPay with balances', places.map((p) => `${p.name.ar}: ${p.balance}`), 4, 'screen: «الخزنة والبنوك»');
   const cash = await tryGet('sara', '/api/admin/cash');
+  state(M, 'The cash book counted for the first time in every place (starting amounts)', (cash.places || []).filter((p) => p.counted && p.balance > 0).map((p) => `${p.id}: ${p.balance}`), 4, 'screen: «الخزنة والبنوك»');
   state(M, 'Moves between the four places (and deposits, withdrawals)', (cash.moves || []).filter((m) => m.kind === 'transfer' || m.kind === 'deposit' || m.kind === 'withdraw').map((m) => `${m.date} ${m.kind}`), 6, 'screen: «الخزنة والبنوك», first day ' + (cash.startDate || '?'));
   const exps = ((await tryGet('mona', '/api/admin/accounts')).expenses) || [];
   state(M, 'Expenses of several kinds across two months', [...new Set(exps.map((e) => e.category))].map((c) => `${c}`).concat([`months: ${[...new Set(exps.map((e) => String(e.date).slice(0, 7)))].join(', ')}`]), 8, 'screen: «الحسابات» → المصروفات (accounts)');
