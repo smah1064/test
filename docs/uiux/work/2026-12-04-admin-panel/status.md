@@ -162,3 +162,19 @@ only #255 (partly built, stays open by the main chat's choice). `Live at` since 
     shows the slip as handed over while the card above it says it still waits, and the tab shows no count (WH-02).
 
 All twelve are being checked a second time or were found by the checker; they go to the owner as one list.
+
+## Follow-up cards 24, 25, 26 (4 Dec, from about 19:52 Cairo)
+
+- **Card 24 = card 10's follow-up (#292):** spec `proposal/next/c10b-ux.md` (jobs already back: a fold «رجع منهم»
+  under the current jobs; "late" counts nothing until the days to pay are set, with «حددها»). Chief of staff's rulings
+  on its open questions: printers and workshops only (suppliers' pages untouched); no sign on the list page in this
+  card; the window's English label stays; the record that reads «بيانات مورد» for a printer or workshop is a wording
+  fault to report (not yet sent). Pictures being drawn (`next/img/c10b-*`, `next/notes-c10b.md`).
+- **Card 25 = card 6's follow-up (#288):** spec being written (`proposal/next/c06b-ux.md`).
+- **Card 26 = card 11's follow-up (#293):** the phone «المزيد» lists, seven pictures (`next/img/c11b-*`,
+  `next/notes-c11b.md`); being redrawn for two things: the close button covered the first entry's badge, and the lists
+  now show card 15 applied (Operations without «طلبات الحقوق»).
+- Issue numbers, for the record: cards 1 to 15 are #283 to #297 in order (card 4 #286, card 6 #288, card 10 #292,
+  card 11 #293, card 12 #294, card 15 #297).
+- Still to do for the three: one design-system look at the pictures, the card texts, the final review, the sheet,
+  then show him.
