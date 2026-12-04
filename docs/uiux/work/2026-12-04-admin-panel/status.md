@@ -61,6 +61,17 @@ model before he sees it; the gauges are read between steps; **stop at 90% on the
 15:57 Cairo: 5-hour gauge 89% (resets 17:20 Cairo); weekly gauge 77% (resets 5 Dec 15:00 Cairo).
 16:00 Cairo: live branch (`2e234d5`: #266, #270, #271, #272) merged into `uiux/design-work`.
 
+## The sheet went to the owner (4 Dec, 17:55 Cairo)
+
+`proposal/`: `cards.md` (the text of the 20 cards), `img/` (41 pictures), `index.html`, `sheets/` (36 pictures, one
+or more per card), `ux.md`, `ds.md`, `rulings.md`, `notes-1.md` to `notes-3.md`, `notes-sheet.md`, `ds-check.md`,
+`qa.md` (final review on the strongest model: pass with fixes, 47 must-fix rows, all applied; confirmation: pass),
+`faults-for-owner.md` (25 confirmed faults not yet sent, plus 7 seen while drawing). Made on the middle and light
+models; the weekly gauge went from 77% to about 81%.
+Waiting for: his answers by number; his answer on sending the faults list. Nothing has gone to the main chat.
+Owed after his answers: `[DESIGN]` issues (with his OK to send); the "drawn next" pictures (Q1, Q2, Q3, Q4, Q5
+Finance's side, Q8); the corrections to the process pictures; row 9.6 of `qa.md` for the spec; step 2e.
+
 ## Folded into this task
 
 - `2026-12-04-order-panel-pieces` (owner's yes, question 13a): UX spec and component list are done
