@@ -110,8 +110,8 @@ No page errors.
 ---
 ## C3. After you save, the next one is right there (1366)
 
-**Files:** `img/c3-before.webp`, `img/c3-after.webp` (both the order panel only: x 0 to 620, y 0 to 600; the panel is
-on the left at 1366 in Arabic, 620 px wide).
+**Files:** `img/c3-before.webp`, `img/c3-after.webp`, both 360 × 320 CSS px (scale 2): the panel's head line (POD-1027) down to just under the new button, the same region in both.
+**Redrawn for phone reading:** the panel was opened at 1366, then the browser window was narrowed to 360 (no touch), so the panel's own layout fills 360 (payment box 336 px wide); nothing was shrunk. Ring on the payment box.
 
 **BEFORE:** sara (Finance), 1366, Arabic. Side menu «كل الطلبات» → row POD-1027 (سلمى الشناوي, 375 EGP, «تحويل
 للمراجعة») → «افتح الطلب» → panel `aside.na-panel.na-panel-order` → payment box `.dpay` «الدفع: تحويل مستني
