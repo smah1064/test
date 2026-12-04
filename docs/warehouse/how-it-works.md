@@ -24,7 +24,7 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
   is reserved, then issued with a note, or shows as «اتصرف بدون إذن» when it was taken without one.
 - **Our blanks at printers & workshops** (stage 3): a hand-over slip (WS) moves them from our shelf to the workshop's
   place, still ours; they come back good (the order's pieces, made: used for its item), unused (back on the shelf),
-  spoiled or missing (the gap). Management alone decides each gap: the workshop pays (off what we owe it) or our waste.
+  spoiled or missing (the gap). The printer or workshop pays the gap (off what we owe it) by default; Management alone can make it our waste (W-93).
 - **The storekeeper** («أمين المخزن», role `warehouse`) has permissions Management ticks and unticks (W-14). Finance
   keeps the prices and the stock value (W-19); Operations sees quantities (W-24).
 - **Zero stock never blocks** (W-21): a warning («مستني الخامة السادة», the «to buy» list), never a refusal.

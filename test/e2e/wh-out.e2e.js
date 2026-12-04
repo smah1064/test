@@ -165,7 +165,7 @@ test('the look, as the picture: the cards, one note with three orders, «اتص�
     assert.match(await card(page, I.black2xl).locator('[data-wh-out-issue]').textContent(), A ? /اصرف برضه/ : /Issue anyway/);
     assert.match(await card(page, I.dad).textContent(), A ? /فيه قطعة جاهزة مرتجعة مطابقة ✓\s*استخدمها بدل ما تتبعت للمطبعة: ٤ قطع/ : /A matching returned ready-made piece ✓\s*Use it instead of sending it to the printer: 4 pieces/);
     assert.match(await card(page, I.dad).locator('[data-wh-out-ready]').textContent(), A ? /استخدم القطعة الجاهزة/ : /Use the ready-made piece/);
-    assert.match(await card(page, I.hoodie).textContent(), A ? /الورشة توفّر الخامة السادة\s*مفيش صرف/ : /The workshop brings the blank\s*Nothing to issue/);
+    assert.match(await card(page, I.hoodie).textContent(), A ? /المطبعة\/الورشة توفّر الخامة السادة\s*مفيش صرف/ : /The printer or workshop brings the blank\s*Nothing to issue/);
     assert.strictEqual(await card(page, I.hoodie).locator('button').count(), 0, 'nothing to issue: no button');
     assert.strictEqual(await card(page, I.used).count(), 0, 'made already: not a card');
     // «اتصرف بدون إذن» and the bulk issue's next number.
@@ -344,7 +344,7 @@ test('for the production card: window.AdminWarehouseOut names a piece\'s warehou
   assert.match(r.line, /class="whm wh-oline"/);
   assert.match(r.line, /Ready to issue/);
   assert.match(r.acts, new RegExp(`data-wh-out-issue="${I.card.id}"[^>]*>Issue 1<`));
-  assert.match(r.house, /The workshop brings the blank/);
+  assert.match(r.house, /The printer or workshop brings the blank/);
   assert.strictEqual(r.houseActs, '');
   assert.strictEqual(r.none, null);
   assert.match(r.note, /^OUT-\d{4}$/);

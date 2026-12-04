@@ -4,7 +4,7 @@
  * «المخزن» stage 3: our blanks at printers & workshops (Management's decision 10, 2 Dec 2026, #202; plan §3.3.4 and
  * §3.8; docs/warehouse/decisions.md W-42 to W-47; how it works: docs/warehouse/how-it-works.md §5).
  *
- *  - Hand-over to a workshop «تسليم لورشة» (WS-…): made with a job's «ابعت للورشة» panel, for one order item (and the
+ *  - Hand-over to a printer or workshop «تسليم للمطبعة/الورشة» (WS-…): made with a job's «إرسال للمطبعة/الورشة» panel, for one order item (and the
  *    job of its work plan); or with the send itself (picture ni-w1a): one slip for the blanks of one job or of several
  *    going to the same printer or workshop (`cleanSlip` / `applySlip`; such a slip has `jobs`, each line its job). Each line moves from our shelf to the workshop's place: the pieces stay ours (1300), at
  *    cost, never in the books (a transfer, W-27), shown «عند المطابع والورش» until they come back. Only what our shelf
@@ -481,7 +481,7 @@ const atHouse = (db, placeId, materialId, variantId) => {
   return round3(stock.lotsOf(db, materialId, { variantId: m ? slotVariant(m, variantId) : undefined, placeId }).reduce((n, x) => n + x.left, 0));
 };
 /** #220: «{place} holds only …»: the workshop's name when the route gives it ({ en, ar }), else «الورشة». */
-const placeOr = (place) => (place ? name2(place) : { en: 'The workshop', ar: 'الورشة' });
+const placeOr = (place) => (place ? name2(place) : { en: 'The printer or workshop', ar: 'المطبعة/الورشة' });
 /**
  * A hand-over made by mistake, before anything came back: its pieces back on our shelf (phase 2: `to`, the place it went
  * out from unless the route says otherwise). Returns the note, or { error }.

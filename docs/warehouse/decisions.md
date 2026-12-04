@@ -1013,6 +1013,11 @@ approved; the "Test" lines are filled in as each stage is built.
   / "Hand over to and take back from printers & workshops" (src/roles.js, wiring). Proposal 15's «يصرف للتغليف» is the
   main chat's «يصرف مستلزمات إنتاج وتغليف» (W-95). Proposal 8 («صرف تغليف») and 14 (the kinds) are the main chat's
   W-95 too. Also «الخامة» → «الخامة السادة» in the Warehouse chat's texts (the blanks vs supplies rule).
+  The same day (Management's "Yes"): about 60 older warehouse texts that said only «الورشة» / "workshop" where printers
+  are meant too say «المطبعة/الورشة» / "printer or workshop" (plural «المطابع والورش»): the gap («فرق عند
+  المطبعة/الورشة», «المطبعة/الورشة تتحمّل»), the hand-over («تسليم للمطبعة/الورشة»), «لسه عند المطبعة/الورشة», «المطبعة/الورشة
+  بتوفّره», the home's lines, the server's words and four of the warehouse's audit labels (src/roles.js, wiring); the
+  send panel is named as the job shows it, «إرسال للمطبعة/الورشة».
 
 ### W-94. Blanks vs production supplies, no stock jobs, ready-made pieces only from returns
 - **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after reading the comments on #202 again: his

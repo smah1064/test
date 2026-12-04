@@ -38,10 +38,10 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | صرف مستلزمات إنتاج (BLK) | Production supplies out | A roll, a spool, a bundle of production supplies handed to a printer or workshop by name: spent that day on its work, on 5110 «مستلزمات إنتاج مستخدمة» (W-95). |
 | صرف تغليف (BLK) | Packaging out | Packaging for our own packing: used, on 5150 (W-77). |
 | رجوع مستلزمات (BLK) | Supplies given back | Production supplies a printer or workshop gives back: back into stock at the cost they went out at (W-95). |
-| تسليم لورشة (WS) | Workshop hand-over | Our blanks handed to a printer or workshop for a job, with a printed or WhatsApp slip. |
+| تسليم للمطبعة/الورشة (WS) | Hand-over to a printer or workshop | Our blanks handed to a printer or workshop for a job, with a printed or WhatsApp slip. |
 | استلام من ورشة (WR) | Back from a workshop | What came back: good / spoiled / missing, and (stage 3) unused. |
 | سليم / بايظ / ناقص | Good / spoiled / missing | The counts of a workshop return: good is used for the order's item; spoiled and missing are the gap. |
-| فرق ورشة / فرق عند المطبعة/الورشة | Workshop gap / A gap at a printer or workshop | Spoiled + missing pieces. Since 3 Dec 2026 (W-93, picture `ni-w4a`) the printer or workshop pays by default, as the return is saved; Management alone can make it ours. A gap saved before waits for his decision. |
+| فرق عند المطبعة/الورشة | A gap at a printer or workshop | Spoiled + missing pieces. Since 3 Dec 2026 (W-93, picture `ni-w4a`) the printer or workshop pays by default, as the return is saved; Management alone can make it ours. A gap saved before waits for his decision. |
 | اتسجل: المطبعة/الورشة تدفع / عليهم | Booked: the printer or workshop pays / Charged to them | W-93: a gap charged by default and not changed by Management (his card in «الموافقات»; a return's tag). |
 | خليها علينا | Make it ours | W-93: Management turns a gap charged to the printer or workshop into our waste (5400), whole or piece by piece. |
 | مرتجع (RT) | Customer return | A piece a customer sent back: to stock (plain or unused) or waste (printed). Stage 4: only once the order shipped or was cancelled; back to stock at its own cost. |
@@ -81,7 +81,7 @@ dashboard speaks; English is plain. Kept up to date at every stage.
 | التغليف المستخدم (5150) | Packaging used (5150) | Stage 2: the books' cost account for packaging issued in bulk (Management's choice, 3 Dec 2026, #205: W-77). |
 | إذن مخزن | Warehouse note | Stage 2: how the books name a line that came from a warehouse note. |
 | ما اتستخدمش | Unused | Stage 3: a spare handed over and given back untouched: back on our shelf. |
-| الورشة تتحمّل | The workshop pays | Stage 3: Management's decision: the gap's cost comes off what we owe the workshop (Dr 2150). |
+| المطبعة/الورشة تتحمّل | The printer or workshop pays | The gap's cost comes off what we owe the printer or workshop (Dr 2150); since W-93 the default. |
 | هالك علينا | Our waste | Stage 3: Management's decision: the gap's cost is our waste (5400). |
 | زيادة / عجز أول جرد | First count, surplus / short | The warehouse's first count's differences: what was there before the books, on 3300 «أرباح محتجزة», not the month's «هالك وفروق جرد» (W-79). |
 | خامات سادة على الورشة | Our blanks charged to them | Stage 3: the line on a workshop's statement for a gap it pays. |

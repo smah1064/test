@@ -3,7 +3,7 @@
 // «المخزن» on the production screen (js/admin.js `// wh:` wiring; pictures wh-4 and wh-5): under each paid piece in
 // «الإنتاج» the warehouse line («جاهز للصرف» with the shelf, «مستني الخامة» when the shelf is short) and its button
 // («اصرف ٢» / «اصرف برضه»): pressed, the piece is issued on an OUT note and its line goes; the job card says the same;
-// in the job's «ابعت للورشة» form, «الخامة السادة اللي رايحة معاها» lists that piece's blank (picture ni-w1a; the slip goes
+// in the job's «إرسال للمطبعة/الورشة» form, «الخامة السادة اللي رايحة معاها» lists that piece's blank (picture ni-w1a; the slip goes
 // with the send, test/e2e/wh-send.e2e.js); Finance (no «wh.issue») sees the line with no button; both languages; a
 // phone with nothing sideways; no page or console errors. WH_SHOTS=<dir> saves a picture of the production screen.
 const test = require('node:test');
@@ -120,7 +120,7 @@ test('Management: the warehouse line and its button on each piece; «اصرف ٢
   await ctx.close();
 });
 
-test('the job\'s «ابعت للورشة» form: «الخامة السادة اللي رايحة معاها» lists the piece\'s blank (picture ni-w1a), with no second slip button', async () => {
+test('the job\'s «إرسال للمطبعة/الورشة» form: «الخامة السادة اللي رايحة معاها» lists the piece\'s blank (picture ni-w1a), with no second slip button', async () => {
   const o = await tee('black', 'L', 1, 'كريم عادل');
   const { ctx, page } = await open();
   await goTab(page, 'queue');

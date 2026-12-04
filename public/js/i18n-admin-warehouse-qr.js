@@ -36,7 +36,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.qr.noItems': ['No stock items yet: add them from “Items”.', 'لسه مفيش أصناف: ضيفها من «الأصناف».'],
   'wh.qr.noMatch': ['Nothing matches. Try part of the name.', 'مفيش حاجة بالاسم ده. جرّب جزء منه.'],
   'wh.qr.added': ['Added: {name}', 'اتضاف: {name}'],
-  'wh.qr.noLabel': ['That size and colour gets no label (the workshop brings it).', 'المقاس واللون دول ملهمش ملصق (الورشة بتوفّرهم).'],
+  'wh.qr.noLabel': ['That size and colour gets no label (the printer or workshop brings it).', 'المقاس واللون دول ملهمش ملصق (المطبعة/الورشة بتوفّرهم).'],
   // ---------- «المسح من الموبايل» ----------
   'wh.qr.phone': ['Scanning with a phone', 'المسح من الموبايل'],
   'wh.qr.phoneSub': ['From the count screen, for example', 'من شاشة الجرد مثلًا'],

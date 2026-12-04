@@ -94,7 +94,7 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
   return { ctx, page };
 }
 const shot = async (page, name) => { if (SHOTS) await wholePage(page, path.join(SHOTS, `${name}.png`)); };
-/** The job's «ابعت للورشة» panel's button (admin.js): the printing house's id, as the panel has it. */
+/** The job's «إرسال للمطبعة/الورشة» panel's button (admin.js): the printing house's id, as the panel has it. */
 const handover = (page, itemId) => page.evaluate(([i, h]) => window.AdminWarehouseWs.handover({ itemId: i, partyId: h }), [itemId, houseId]);
 // (Names in another language's sentence are kept apart with Unicode isolates: read without them.)
 const text = (page, sel) => page.textContent(sel).then((s) => s.replace(/[\u2068\u2069]/g, '').replace(/\s+/g, ' '));
@@ -108,8 +108,8 @@ async function noSideways(page, where) {
 
 test('Management: a new slip from the job\'s panel, «سلّم», print and WhatsApp; back: good, spoiled, missing, a photo; the gap charged to the printer as it is saved, Management\'s way to «الموافقات»', async () => {
   const { ctx, page } = await open();
-  assert.match(await text(page, '#wh-root .ws-list'), /مفيش حاجة بتاعتنا عند ورشة دلوقتي/);
-  assert.match(await text(page, '#wh-root .lead'), /ابعت للورشة/);
+  assert.match(await text(page, '#wh-root .ws-list'), /مفيش حاجة بتاعتنا عند مطبعة أو ورشة دلوقتي/);
+  assert.match(await text(page, '#wh-root .lead'), /إرسال للمطبعة\/الورشة/);
   // The job's panel opens the slip: the line the mug still takes, the workshop it was sent to.
   await handover(page, items[0]);
   await page.waitForSelector('#wh-root .ws-new [data-ws-give]');
@@ -162,7 +162,7 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   for (const re of [/في «الموافقات»: فرق عند المطبعة\/الورشة/, /الإدارة بس/, /مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره/, /اتسجل: المطبعة\/الورشة تدفع/,
     /اتسلم ٣، رجع ١ سليم، و١ بايظ، و١ ناقص/, /على مطبعة النور: ٧٢ ج\.م\.، اتخصم من اللي علينا ليها\. الإدارة تقدر تخليه علينا من «الموافقات»\./]) assert.match(gap, re);
   // (The 2 pieces are no longer counted at Al Nour: they left its place as the gap was charged.)
-  assert.doesNotMatch(gap, /لحد ما الإدارة تقرر|محسوبة عند الورشة/);
+  assert.doesNotMatch(gap, /لحد ما الإدارة تقرر|محسوبة عند المطبعة\/الورشة/);
   assert.strictEqual(await page.locator('#wh-root [data-ws-gap="WR-0001"] [data-wh-approvals]').count(), 1, 'Management\'s way to «الموافقات»');
   assert.match(await text(page, '#wh-root .ws-back'), /استلام من المطبعة\/الورشة WR-0001/);
   assert.match(await text(page, '#wh-root .ws-slip h2'), /رجع كله/);
@@ -177,7 +177,7 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   // latest slips.
   await page.click('#wh-root [data-ws-list]');
   await page.waitForSelector('#wh-root .ws-list');
-  assert.match(await text(page, '#wh-root .ws-list'), /مفيش حاجة بتاعتنا عند ورشة دلوقتي/);
+  assert.match(await text(page, '#wh-root .ws-list'), /مفيش حاجة بتاعتنا عند مطبعة أو ورشة دلوقتي/);
   assert.doesNotMatch(await text(page, '#wh-root .ws-list'), /مستني الإدارة/);
   assert.match(await text(page, '#wh-root table.wt'), /WR-0001.*WS-0001/);
   // «الموافقات» is one tap away for Management, from the gap's card on the hand-over; the gap's card is there.
@@ -311,7 +311,7 @@ test('the storekeeper (no prices) receives back; Operations without the cover on
   await page.click('#wh-root [data-ws-ho="WS-0003"]');
   await page.waitForSelector('#wh-root .ws-back');
   assert.strictEqual(await page.locator('#wh-root [data-ws-save], #wh-root [data-ws-cancel]').count(), 0);
-  assert.match(await text(page, '#wh-root .ws-back'), /لسه عند الورشة.*يسلّم للمطابع والورش ويستلم منهم/);
+  assert.match(await text(page, '#wh-root .ws-back'), /لسه عند المطبعة\/الورشة.*يسلّم للمطابع والورش ويستلم منهم/);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

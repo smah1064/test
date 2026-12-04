@@ -56,7 +56,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.books.oursSub': ['It counts in 1300: {money} now.', 'محسوب في ١٣٠٠: {money} دلوقتي.'],
   'wh.tr.books.oursAny': ['It counts in 1300 until it is counted where it goes.', 'محسوب في ١٣٠٠ لحد ما يتعدّ في المكان اللي رايح له.'],
   'wh.tr.books.gap': ['A transfer’s gap: our waste', 'فرق التحويل: هالك علينا'],
-  'wh.tr.books.gapSub': ['Decided in “Approvals” as a workshop gap is, and booked as waste (5400). There is no third party to charge.', 'بيتقرر زي فرق الورشة في «الموافقات»، وبيتسجل هالك (٥٤٠٠). مفيش طرف تالت يتحمّل.'],
+  'wh.tr.books.gapSub': ['Decided in “Approvals” as a gap at a printer or workshop is, and booked as waste (5400). There is no third party to charge.', 'بيتقرر زي فرق المطبعة/الورشة في «الموافقات»، وبيتسجل هالك (٥٤٠٠). مفيش طرف تالت يتحمّل.'],
   'wh.tr.books.rule': ['A transfer is never in the books: only where the pieces are changes.', 'التحويل مش قيد في الدفاتر: بيغيّر مكان القطع بس.'],
   'wh.tr.placeRule': ['{b} “All places” shows every transfer. One place shows what leaves it and what comes to it. A storekeeper sees his own places only.', '{b} «كل الأماكن» بيورّي كل التحويلات. مكان واحد بيورّي اللي خارج منه واللي داخل له. أمين المخزن بيشوف أماكنه بس.'],
   'wh.tr.placeRuleB': ['The place at the top:', 'المكان من فوق:'],
@@ -209,6 +209,6 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.dec.said': ['Sent {sent}; {good} arrived good, {damaged} damaged{why}, {missing} missing.', 'اتبعت {sent}، ووصل {good} سليم، {damaged} بايظ{why}، {missing} ناقص.'],
   'wh.tr.dec.cost': ['The gap: {pieces}, {money}.', 'الفرق: {pieces}، {money}.'],
   'wh.tr.dec.wasteSub': ['{money} booked as waste (5400)', '{money} بتتسجل هالك (٥٤٠٠)'],
-  'wh.tr.dec.noThird': ['No “the workshop pays” here: the transfer is between our places, with no third party to charge.', 'مفيش «الورشة تتحمّل» هنا: التحويل بين أماكننا، ومفيش طرف تالت يتحمّل.'],
+  'wh.tr.dec.noThird': ['No “the printer or workshop pays” here: the transfer is between our places, with no third party to charge.', 'مفيش «المطبعة/الورشة تتحمّل» هنا: التحويل بين أماكننا، ومفيش طرف تالت يتحمّل.'],
   'wh.tr.dec.until': ['Until you decide, the gap counts “on the way” from {from} to {to}, and still in 1300.', 'لحد ما تقرر، الفرق محسوب «في الطريق» من {from} لـ{to}، ولسه في ١٣٠٠.'],
 });

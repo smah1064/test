@@ -48,7 +48,7 @@ const WORDS = {
   whItemKind: { en: 'Choose what kind of stock item it is: a blank, a production supply or packaging.', ar: 'اختار نوع الصنف: خامة سادة ولا مستلزمات إنتاج ولا تغليف.' },
   // (W-95, the owner's rule of 3 Dec 2026: a product's recipe takes blanks only.)
   whKindInRecipe: { en: 'A product\'s recipe takes this item, and a recipe takes blanks only: take it out of the recipe first (Products and their blanks), or keep it a blank.', ar: 'الصنف ده في وصفة منتج، والوصفة بتاخد خامات سادة بس: شيله من الوصفة الأول (المنتجات وخاماتها السادة)، أو خليه خامة سادة.' },
-  whItemMode: { en: 'Choose how we get it: we stock it, bought per order, or the workshop brings it.', ar: 'اختار بنوفّره إزاي: بنخزّنه، ولا بيتشترى مع الطلب، ولا الورشة بتوفّره.' },
+  whItemMode: { en: 'Choose how we get it: we stock it, bought per order, or the printer or workshop brings it.', ar: 'اختار بنوفّره إزاي: بنخزّنه، ولا بيتشترى مع الطلب، ولا المطبعة/الورشة بتوفّره.' },
   whItemProduct: { en: 'Only a blank is linked to a product, and the product must be in the catalogue.', ar: 'الخامة السادة بس هي اللي بتتربط بمنتج، والمنتج لازم يكون في الكتالوج.' },
   whVariant: { en: 'That size and colour isn\'t one of this stock item\'s.', ar: 'المقاس واللون دول مش من مقاسات وألوان الصنف ده.' },
   whNoMode: { en: 'Setting the supply mode is for Management, or for whom it ticks.', ar: 'تحديد طريقة التوفير للإدارة، أو للي الإدارة تعلّم له عليها.' },
@@ -72,12 +72,12 @@ const WORDS = {
   whOrderCancelled: { en: 'That order was cancelled: nothing to issue.', ar: 'الطلب ده اتلغى: مفيش حاجة تتصرف.' },
   whNotPaid: { en: 'That order isn\'t paid yet: issue it once it is.', ar: 'الطلب ده لسه ما اتدفعش: اصرفه لما يتدفع.' },
   whIssued: { en: 'Its blanks were already issued (or taken when it was done).', ar: 'خاماتها السادة اتصرفت قبل كده (أو اتاخدت لما خلصت).' },
-  whNothingToIssue: { en: 'Its product has nothing in stock to issue (no recipe, or the workshop brings it).', ar: 'المنتج بتاعها ملوش حاجة تتصرف من المخزن (من غير مكونات، أو الورشة بتوفّرها).' },
+  whNothingToIssue: { en: 'Its product has nothing in stock to issue (no recipe, or the printer or workshop brings it).', ar: 'المنتج بتاعها ملوش حاجة تتصرف من المخزن (من غير مكونات، أو المطبعة/الورشة بتوفّرها).' },
   whNotUsed: { en: 'Nothing was taken for that item without a note.', ar: 'مفيش حاجة اتصرفت للقطعة دي من غير إذن.' },
   whBulkTo: { en: 'Choose where it goes: production supplies to a printer or workshop, packaging to our packing.', ar: 'اختار رايحة فين: مستلزمات الإنتاج لمطبعة أو ورشة، والتغليف للتغليف عندنا.' },
   // (W-95: supplies go to a printer or workshop by name; packaging is ours; blanks and ready-made pieces go with an order.)
   whBulkHouse: { en: 'Choose the printer or workshop.', ar: 'اختار المطبعة أو الورشة.' },
-  whBulkBlank: { en: '«{name}» is a blank or a ready-made piece: it goes with an order (an issue note), or to a workshop on a hand-over slip, not in bulk.', ar: '«{name}» خامة سادة أو منتج جاهز: بيتصرف مع الطلب (إذن صرف)، أو لورشة بإيصال تسليم، مش بالجملة.' },
+  whBulkBlank: { en: '«{name}» is a blank or a ready-made piece: it goes with an order (an issue note), or to a printer or workshop on a hand-over slip, not in bulk.', ar: '«{name}» خامة سادة أو منتج جاهز: بيتصرف مع الطلب (إذن صرف)، أو للمطبعة/الورشة بإيصال تسليم، مش بالجملة.' },
   // (W-95, the owner's correction of 3 Dec 2026: a ready-made piece only comes from a customer's return Management kept.)
   whReceiveReady: { en: '«{name}» is a ready-made piece: it only comes from a customer\'s return, never from a supplier. If it is a blank, sort it as one in Items.', ar: '«{name}» منتج جاهز: بييجي من مرتجع عميل بس، مش من مورد. لو هو خامة سادة، صنّفه كده من «الأصناف».' },
   billReadyItem: { en: 'A ready-made piece only comes from a customer\'s return, never on a bill. If that item is a blank, sort it as one in the warehouse\'s Items.', ar: 'المنتج الجاهز بييجي من مرتجع عميل بس، مش بفاتورة. لو الصنف ده خامة سادة، صنّفه كده من «الأصناف» في المخزن.' },
@@ -100,7 +100,7 @@ const WORDS = {
   whNotPending: { en: 'That slip was handed over already.', ar: 'الإيصال ده اتسلّم خلاص.' },
   whHandoverNotOut: { en: 'Nothing of that slip is at the printer or workshop: it waits to be handed over, or it was made after the job was done.', ar: 'مفيش حاجة من الإيصال ده عند المطبعة/الورشة: لسه مستني يتسلّم، أو اتعمل بعد ما الشغلانة خلصت.' },
   whSlipPlace: { en: 'Choose one of our places for these pieces.', ar: 'اختار مكان من أماكننا للقطع دي.' },
-  whHouseBrings: { en: 'The workshop brings «{name}» itself: nothing of ours to hand over.', ar: 'الورشة بتوفّر «{name}» بنفسها: مفيش حاجة مننا تتسلّم.' },
+  whHouseBrings: { en: 'The printer or workshop brings «{name}» itself: nothing of ours to hand over.', ar: 'المطبعة/الورشة بتوفّر «{name}» بنفسها: مفيش حاجة مننا تتسلّم.' },
   whNotOnShelf: { en: 'Our shelf shows only {have} of «{name}». Receive what arrived first (a receipt note), or count it.', ar: 'الرف عندنا عليه {have} بس من «{name}». استلم اللي وصل الأول (إذن استلام)، أو اجرده.' },
   whHandoverGone: { en: 'That hand-over isn\'t there.', ar: 'إيصال التسليم ده مش موجود.' },
   whHandoverCancelled: { en: 'That hand-over was cancelled.', ar: 'إيصال التسليم ده اتلغى.' },
@@ -115,7 +115,7 @@ const WORDS = {
   // (No printing in house, picture ni-w4a: Management changes a gap booked to the printer or workshop.)
   whGapNotDecided: { en: 'That gap isn\'t booked yet: decide it first.', ar: 'الفرق ده لسه متسجلش: قرره الأول.' },
   whGapSame: { en: 'Nothing changes: the gap is booked that way already.', ar: 'مفيش حاجة هتتغير: الفرق متسجل كده أصلًا.' },
-  whHandedOver: { en: 'What it takes is already with a workshop (a hand-over slip), or came back made.', ar: 'خاماتها السادة متسلّمة لورشة (إيصال تسليم)، أو رجعت متعملة.' },
+  whHandedOver: { en: 'What it takes is already with a printer or workshop (a hand-over slip), or came back made.', ar: 'خاماتها السادة متسلّمة لمطبعة أو ورشة (إيصال تسليم)، أو رجعت متعملة.' },
   // (W-95: a slip is for the blanks going with a job.)
   whHandoverSupply: { en: '«{name}» is a production supply: hand it to the printer or workshop from “Production supplies out” (on the Issue page), not on a hand-over slip.', ar: '«{name}» مستلزمات إنتاج: سلّمها للمطبعة أو الورشة من «صرف مستلزمات إنتاج» (في صفحة الصرف)، مش بإيصال تسليم.' },
   whItemCode: { en: 'An item\'s code is up to 24 letters, digits, dots or dashes, e.g. S-DTF-60.', ar: 'كود الصنف لحد ٢٤ حرف إنجليزي أو رقم أو نقطة أو شرطة، مثلًا S-DTF-60.' },
@@ -123,7 +123,7 @@ const WORDS = {
   whIssueMany: { en: 'Choose the pieces to issue (50 at most on one note).', ar: 'اختار القطع اللي هتتصرف (٥٠ بالكتير في إذن واحد).' },
   whTaker: { en: 'Choose who takes the pieces from the production people.', ar: 'اختار مين هيستلم القطع من ناس الإنتاج.' },
   whJob: { en: 'That job isn\'t one of this item\'s work plan.', ar: 'الشغلانة دي مش من خطة الشغل بتاعة القطعة دي.' },
-  whPhotoNote: { en: 'Photos go with a receipt, a return from a workshop or a waste note.', ar: 'الصور بتتحط على إذن استلام أو استلام من ورشة أو إذن هالك.' },
+  whPhotoNote: { en: 'Photos go with a receipt, a return from a printer or workshop or a waste note.', ar: 'الصور بتتحط على إذن استلام أو استلام من مطبعة أو ورشة أو إذن هالك.' },
   whTooManyPhotos: { en: 'Six photos at most on one note.', ar: 'ست صور بالكتير على الإذن الواحد.' },
   // (Stage 4)
   whCountKind: { en: 'Choose the count: the month\'s full count, the week\'s spot check, or lines you choose.', ar: 'اختار الجرد: جرد آخر الشهر، ولا الجرد المفاجئ بتاع الأسبوع، ولا سطور إنت تختارها.' },
@@ -131,7 +131,7 @@ const WORDS = {
   whCountLine: { en: 'That line isn\'t one of this count\'s (or it was sent twice).', ar: 'السطر ده مش من سطور الجرد ده (أو اتبعت مرتين).' },
   whCountGone: { en: 'That count isn\'t there.', ar: 'الجرد ده مش موجود.' },
   whCountClosed: { en: 'That count is closed: every line was counted.', ar: 'الجرد ده اتقفل: كل سطوره اتجردت.' },
-  whReadyHanded: { en: 'Pieces were handed over to a workshop for it: it is being made there.', ar: 'اتسلم لورشة قطع عشانها: بتتعمل هناك.' },
+  whReadyHanded: { en: 'Pieces were handed over to a printer or workshop for it: it is being made there.', ar: 'اتسلم لمطبعة أو ورشة قطع عشانها: بتتعمل هناك.' },
   whCountBusy: { en: '{name} is being counted already ({no}): it is counted there.', ar: '{name} بيتجرد دلوقتي ({no}): بيتجرد هناك.' },
   // (#220: the workshop named, «{place}», and the line.)
   whNotAtHouse: { en: '{place} holds only {have} of «{name}» from us now: check what it has.', ar: '{place} معاها {have} بس من «{name}» بتوعنا دلوقتي: راجع اللي معاها.' },
@@ -591,7 +591,7 @@ function mount(app, deps) {
   });
   // The supply mode alone (W-5), for whom Management ticks «يحدد طريقة التوفير»: { mode?, variants?: [{ id, mode }] }
   // (`variants`: every size × colour with a mode of its own; one left out follows the item's mode).
-  const modeWord = { stock: L('we stock it', 'بنخزّنه'), perOrder: L('bought per order', 'بيتشترى مع الطلب'), house: L('the workshop brings it', 'الورشة بتوفّره') };
+  const modeWord = { stock: L('we stock it', 'بنخزّنه'), perOrder: L('bought per order', 'بيتشترى مع الطلب'), house: L('the printer or workshop brings it', 'المطبعة/الورشة بتوفّره') };
   app.put('/api/admin/warehouse/items/:id/modes', guard, express.json({ limit: '16kb' }), (req, res) => {
     const cur = itemFor(req.params.id);
     const b = req.body || {};
@@ -1447,7 +1447,7 @@ function mount(app, deps) {
       return whHouse.applyHandover(db, { ...r, due, order: f.order, item: f.item, jobId: job ? job.id : null, date, at, by: whoName(req), newId: uuid, placeId });
     });
     const who = partyName(n.partyId);
-    res.locals.summary = L(`Handed over ${n.no}${atSaid(n, 'en')} to ${who.en} for order ${n.orderNo}: ${linesSaid(n.lines, 'en')}`, `تسليم لورشة ${n.no}${atSaid(n, 'ar')} لـ${who.ar} لطلب ${n.orderNo}: ${linesSaid(n.lines, 'ar')}`);
+    res.locals.summary = L(`Handed over ${n.no}${atSaid(n, 'en')} to ${who.en} for order ${n.orderNo}: ${linesSaid(n.lines, 'en')}`, `تسليم للمطبعة/الورشة ${n.no}${atSaid(n, 'ar')} لـ${who.ar} لطلب ${n.orderNo}: ${linesSaid(n.lines, 'ar')}`);
     res.status(201).json(view(req, { note: hoRow(n) }));
   });
   // ---------- No printing in house (picture ni-w1a): the blanks going with the send, on one slip ----------
@@ -1561,7 +1561,7 @@ function mount(app, deps) {
       return whHouse.applySlip(db, { ...r, due: r.due || (trip ? trip.due : null), jobs: jobs.map((j) => ({ order: j.order, item: j.item, jobId: j.job ? j.job.id : null })), date, at, by: whoName(req), newId: uuid, placeId });
     });
     const who = partyName(n.partyId);
-    res.locals.summary = L(`Handed over ${n.no}${atSaid(n, 'en')} to ${who.en} for ${n.jobs ? 'orders' : 'order'} ${n.orderNo}: ${linesSaid(n.lines, 'en')}`, `تسليم لورشة ${n.no}${atSaid(n, 'ar')} لـ${who.ar} ${n.jobs ? 'للطلبات' : 'لطلب'} ${n.orderNo}: ${linesSaid(n.lines, 'ar')}`);
+    res.locals.summary = L(`Handed over ${n.no}${atSaid(n, 'en')} to ${who.en} for ${n.jobs ? 'orders' : 'order'} ${n.orderNo}: ${linesSaid(n.lines, 'en')}`, `تسليم للمطبعة/الورشة ${n.no}${atSaid(n, 'ar')} لـ${who.ar} ${n.jobs ? 'للطلبات' : 'لطلب'} ${n.orderNo}: ${linesSaid(n.lines, 'ar')}`);
     res.status(201).json(view(req, { note: hoRow(n) }));
   };
   /**
@@ -1760,8 +1760,8 @@ function mount(app, deps) {
     });
     const who = partyName(n.partyId);
     const d = n.decision;
-    res.locals.summary = L(`Workshop gap ${n.no} (${who.en}, order ${n.orderNo}) decided: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
-      `فرق ورشة ${n.no} (${who.ar}، طلب ${n.orderNo}) اتقرر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
+    res.locals.summary = L(`Gap at a printer or workshop ${n.no} (${who.en}, order ${n.orderNo}) decided: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
+      `فرق عند المطبعة/الورشة ${n.no} (${who.ar}، طلب ${n.orderNo}) اتقرر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
     res.json(view(req, { note: backRow(n) }));
   });
   /** A month still open in the books (a gap booked in it can still be changed). */
@@ -1787,7 +1787,7 @@ function mount(app, deps) {
     });
     const who = partyName(n.partyId);
     const d = n.decision;
-    res.locals.summary = L(`Workshop gap ${n.no} (${who.en}, order ${n.orderNo}) changed: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
+    res.locals.summary = L(`Gap at a printer or workshop ${n.no} (${who.en}, order ${n.orderNo}) changed: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
       `فرق ${n.no} (${who.ar}، طلب ${n.orderNo}) اتغيّر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
     res.json(view(req, { note: backRow(n) }));
   });

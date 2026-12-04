@@ -11,7 +11,7 @@
  *    and, for whoever sees prices, about what it is worth; photos of the spoiled pieces; «سجّل الاستلام» → WR-…). A gap
  *    waits for Management in «الموافقات» (the decision card is there, js/admin-warehouse-decide.js): said here, with
  *    the way there for Management.
- *  - A new slip WS-… (GET /handover/plan for an order's item, POST /handovers): opened from the job's «ابعت للورشة» panel
+ *  - A new slip WS-… (GET /handover/plan for an order's item, POST /handovers): opened from the job's «إرسال للمطبعة/الورشة» panel
  *    (admin.js) through AdminWarehouseWs.handover({ itemId, partyId }): the lines the item still takes from our shelf,
  *    the workshop, the day due back, «سلّم»; then the slip as above.
  *
@@ -876,7 +876,7 @@ window.AdminWarehouseWs = (() => {
   window.AdminWarehouse.register('ws', { load, html, click, input, change, busy, reset });
 
   /**
-   * For the job's «ابعت للورشة» panel (admin.js): opens «المخزن» → «المطابع والورش» with a new slip ready for that piece.
+   * For the job's «إرسال للمطبعة/الورشة» panel (admin.js): opens «المخزن» → «المطابع والورش» with a new slip ready for that piece.
    * `itemId`: the order's item; `partyId`: the printer & workshop (its party id «h-…» or the printing house's id);
    * `jobId`: the work plan's job, when it is one; `due`: the day agreed («YYYY-MM-DD»), when known.
    */

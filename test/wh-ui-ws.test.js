@@ -136,7 +136,7 @@ test('its words: both languages, the same {placeholders}, “…” in English a
   assert.strictEqual(own['wh.ws.signature'][1], 'توقيع المستلم من المطبعة/الورشة');
   assert.deepStrictEqual(plain(own['wh.ws.save']), ['Save the return', 'سجّل الاستلام']);
   assert.strictEqual(own['wh.ws.give'][1], 'سلّم');
-  assert.strictEqual(own['wh.ws.gapTitle'][1], 'في «الموافقات»: فرق ورشة');
+  assert.strictEqual(own['wh.ws.gapTitle'][1], 'في «الموافقات»: فرق عند المطبعة/الورشة');
 });
 
 test('the part\'s styles stay inside «المخزن»', () => {

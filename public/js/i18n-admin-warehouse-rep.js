@@ -64,7 +64,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.g.waste': ['Waste', 'هالك'],
   'wh.rep.g.count': ['Counts', 'جرد'],
   'wh.rep.g.return': ['Returns', 'مرتجعات'],
-  'wh.rep.g.charge': ['Charged to a workshop', 'على حساب الورشة'],
+  'wh.rep.g.charge': ['Charged to a printer or workshop', 'على حساب المطبعة/الورشة'],
   'wh.rep.before': ['Held before', 'قبل المدة'],
   'wh.rep.in': ['In', 'دخل'],
   'wh.rep.out': ['Out', 'خرج'],
@@ -80,7 +80,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.mk.use': ['Issued', 'صرف'],
   'wh.rep.mk.waste': ['Waste', 'هالك'],
   'wh.rep.mk.return': ['Returned to the supplier', 'مرتجع للمورد'],
-  'wh.rep.mk.charge': ['Charged to the workshop', 'على حساب الورشة'],
+  'wh.rep.mk.charge': ['Charged to the printer or workshop', 'على حساب المطبعة/الورشة'],
   'wh.rep.mk.transfer': ['Moved', 'اتنقل'],
   'wh.rep.mk.other': ['Other', 'حاجة تانية'],
   // (No printing in house, stage 3, proposal 13: free pieces at a printer or workshop set aside for another job.)
@@ -118,7 +118,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.waits': ['{n} waiting for Management', '{n} مستني الإدارة'],
   'wh.rep.noWs': ['Nothing handed to printers & workshops in this period.', 'مفيش حاجة اتسلّمت للمطابع والورش في المدة دي.'],
   // ---------- «الراكد» ----------
-  'wh.rep.slowSub': ['Lines on our shelf not used for {days} days (for an order, in bulk or handed to a workshop): the most value first.', 'سطور على الرف عندنا ما اتصرفش منها حاجة من {days} يوم (لطلب ولا بالجملة ولا لورشة): الأغلى الأول.'],
+  'wh.rep.slowSub': ['Lines on our shelf not used for {days} days (for an order, in bulk or handed to a printer or workshop): the most value first.', 'سطور على الرف عندنا ما اتصرفش منها حاجة من {days} يوم (لطلب ولا بالجملة ولا لمطبعة أو ورشة): الأغلى الأول.'],
   'wh.rep.days': ['{n} days', '{n} يوم'],
   'wh.rep.col.onShelf': ['On the shelf', 'على الرف'],
   'wh.rep.col.lastUsed': ['Last used', 'آخر صرف'],

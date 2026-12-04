@@ -357,10 +357,10 @@ test('the decide card (picture 4d): the places, the lines as counted, the photos
   assert.match(out, /data-l="بايظ">١</, 'the lines: sent / good / damaged / missing');
   assert.match(out, /data-whd-photo="n6\|1"/, 'its photos');
   assert.match(text, /٣٦/, 'the value');
-  assert.match(text, /مفيش «الورشة تتحمّل» هنا/);
+  assert.match(text, /مفيش «المطبعة\/الورشة تتحمّل» هنا/);
   assert.deepStrictEqual((out.match(/<button[^>]*data-whd-[^>]*>/g) || []).filter((x) => !/whd-zoom/.test(x)).map((x) => (x.match(/data-whd-[a-z-]+/) || [])[0]), ['data-whd-tr-ok'], 'one decision only');
   assert.match(out, /data-whd-tr-ok[^>]*>اعتمد: هالك علينا</);
-  assert.ok(!/data-whd-gap-ch|الورشة تتحمّل<\/b>/.test(out), 'no «الورشة تتحمّل» choice');
+  assert.ok(!/data-whd-gap-ch|الورشة تتحمّل<\/b>/.test(out), 'no «المطبعة/الورشة تتحمّل» choice');
   assert.strictEqual(D.waiting(), 1, '«الموافقات»\'s number counts it');
   // (Only the one transfer, under it on «التحويلات».)
   const box2 = { ...box, innerHTML: '' };

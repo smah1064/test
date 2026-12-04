@@ -65,8 +65,8 @@ pieces; customer returns; QR labels and scanning.
    differences are flagged.
 8. **Out for an order:** the storekeeper issues it; every piece out has a name on it.
 9. **Bought per order:** a «to buy» list.
-10. **Our blanks at a workshop:** counted back on return; good / spoiled / missing; Management decides each gap:
-    the workshop pays (taken off what we owe it) or it is our waste.
+10. **Our blanks at a printer or workshop:** counted back on return; good / spoiled / missing; a gap is charged to
+    the printer or workshop (taken off what we owe it) by default, and Management alone can make it our waste (W-93).
 11. **Printing supplies and packaging:** issued in bulk (a roll, a box, a pack handed to the printing room or the
     packing table is used). (W-95: production supplies to a printer or workshop by name; packaging for our packing; no
     printing room.)
@@ -112,9 +112,9 @@ pieces; customer returns; QR labels and scanning.
 3. **Bulk issue «صرف للتشغيل»:** printing supplies and packaging to the printing room or the packing table = used.
    (W-95: «صرف مستلزمات إنتاج» to a printer or workshop named, «صرف تغليف» for us, «رجوع مستلزمات» back into stock.)
    An order's cost uses the product's recipe as an estimate; the month-end count corrects the total.
-4. **Hand-over to a workshop «تسليم لورشة»** (made with the job's send panel, printable and sent on WhatsApp) and
-   **its return «استلام من ورشة»:** good / spoiled / missing. A gap goes to Management: the workshop pays (its
-   account) or our waste.
+4. **Hand-over to a printer or workshop «تسليم للمطبعة/الورشة»** (made with the job's send panel, printable and sent
+   on WhatsApp) and **its return «استلام من المطبعة/الورشة»:** good / spoiled / missing. A gap is charged to the
+   printer or workshop (its account) by default; Management alone can make it our waste (W-93).
 5. **Customer return «مرتجع»:** to stock (plain or unused) or to waste / kept as a sample (printed).
 6. **Waste «هالك»:** a reason and a photo; waits for approval when the tick says so.
 7. **Counts «جرد»:** blind (the expected number is never shown); full at month end before the month lock, and
