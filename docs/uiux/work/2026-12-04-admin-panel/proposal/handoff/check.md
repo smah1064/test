@@ -868,3 +868,190 @@ Your two points:
 
 Could not decide (chief's call, no row):
 - Two states are marked "Not drawn" but the file still gives a behaviour: an order with no customer name shows no name line, and Operations sees the name (Finance too). The card says only "each order with the customer's name". They are the natural reading and low risk; same class as the undrawn wording listed above.
+
+## c04b.md (card 21, comment on #286) and c12b.md (card 22, comment on #294)
+
+Checked against `next/cards.md` (cards 21 and 22 as the owner answered "Yes", 4 Dec, 19:25), `next/qa.md`, the eight pictures, `handoff/c04.md`, `c12.md`; the quoted card in each file is character for character the card (script check). Grep of the code only for: `wh.close` («اقفل») exists; `apv.withdrawAsk` exists; today's single send disables its button when no file is ticked (`!st.formats.size`, `admin.js:1280`). No local sign-in names. Every old text occurs once in its file.
+
+### Verdicts
+
+| File | Verdict | Rows |
+|---|---|---|
+| c04b.md | pass with fixes | 6 |
+| c12b.md | pass with fixes | 6 |
+
+### Pictures each file expects (to match to what exists; no row)
+
+c04b.md, all in `next/img/handoff/`: `c4b-1a-panel-1366-ar.webp`, `c4b-1a-panel-360-en.webp`, `c4b-1b-panel-1366-ar.webp`, `c4b-1b-panel-360-en.webp`, `c4b-2-message-1366-ar.webp`, `c4b-2-message-360-en.webp`, `c4b-3-sent-1366-ar.webp`, `c4b-3-sent-360-en.webp`.
+
+c12b.md, all in `next/img/handoff/`: `c12b-1-1366-ar.webp`, `c12b-2-1366-ar.webp`, `c12b-3-1366-ar.webp`, `c12b-1-360-en.webp`, `c12b-2-360-en.webp`, `c12b-3-360-en.webp` (the phone Arabic picture 3 is two files, `c12b-3-1` and `c12b-3-2`, so the single `c12b-3` names may become `c12b-3-1-…` and `c12b-3-2-…`).
+
+### Row 1. c04b.md
+
+Why: Chief's ruling: it must be said near the top; today it appears only under "Meanwhile", far down.
+
+OLD:
+```
+a rule; anything not drawn comes back to him as a picture before it is built.
+```
+NEW:
+```
+a rule; anything not drawn comes back to him as a picture before it is built.
+
+**In plain words, first:** you may build and test everything in this comment and in #286's first text now, but none of it goes live (no tick boxes, no bar «ابعتهم مع بعض», no panel for several pieces) until the slip for several pieces has had its own picture, approved by the owner, and is built too. Until then the team keeps sending one piece at a time.
+```
+
+### Row 2. c04b.md
+
+Why: "The ticks stay within one order" is a new rule with a new look that no picture shows.
+
+OLD:
+```
+The ticks stay within one order; how the list stops a second order being ticked is not drawn: see "For the main chat" below. |
+```
+NEW:
+```
+Nothing is built to stop a second order's row being ticked: how the list treats it is not drawn (see "For the main chat" below). |
+```
+
+### Row 3. c04b.md
+
+Why: Same: no restriction is built until its picture.
+
+OLD:
+```
+not used; ticks stay within one order. Still for you: today nothing stops a second order's
+```
+NEW:
+```
+not used: nothing is built for it. Still for you: today nothing stops a second order's
+```
+
+### Row 4. c04b.md
+
+Why: Ruling: e-mail path held, chip as drawn. Without this the file leaves open what the chip does.
+
+OLD:
+```
+The «الإيميل» chip is drawn (`c4b-1a`), so it stays; sending several pieces by e-mail is released only after its picture.
+```
+NEW:
+```
+The «الإيميل» chip is drawn (`c4b-1a`), so it stays as drawn; sending several pieces by e-mail is released only after its picture. Nothing more is built for it until then: tell us on this comment what the chip does today when several pieces are ticked, so we can draw it.
+```
+
+### Row 5. c04b.md
+
+Why: "As today" here would need new words to name the piece; say plainly that today's words are a temporary stand-in.
+
+OLD:
+```
+are **held for their picture**. A cancelled or unpaid order:
+```
+NEW:
+```
+are **held for their picture** (until then the server's words do not name the piece: a temporary stand-in, not the finished design). A cancelled or unpaid order:
+```
+
+### Row 6. c04b.md
+
+Why: Chief's ruling: the sample line stays today's line; the message list did not name it.
+
+OLD:
+```
+(only with a note); `expires`; `thanks`.
+```
+NEW:
+```
+(only with a note); today's sample line, unchanged, when the sample tick is on; `expires`; `thanks`.
+```
+
+### Row 7. c12b.md
+
+Why: Chief's ruling: confirmed, and must be marked as the account's choice.
+
+OLD:
+```
+Until it is worded, recommend no «اطلب تصحيح» for that person.
+```
+NEW:
+```
+Until its label is shown to the owner, that person gets no «اطلب تصحيح» (blind stays blind). This is the UI/UX account's choice, not the owner's words.
+```
+
+### Row 8. c12b.md
+
+Why: Chief's ruling: say plainly it is temporary.
+
+OLD:
+```
+Their words are **held for their picture**: until then,
+```
+NEW:
+```
+Their words are **held for their picture**. This is TEMPORARY and not the finished design (today's generic line does not say what to fix): until then,
+```
+
+### Row 9. c12b.md
+
+Why: The "as today" rests on #294's own undrawn look; it must not smuggle in new words.
+
+OLD:
+```
+which is the cancelled receipt being built in #294 (its point 5). The extra line
+```
+NEW:
+```
+which is the cancelled receipt being built in #294 (its point 5; that look is itself not drawn, so it brings no new words here: if it needs any, they are held too). The extra line
+```
+
+### Row 10. c12b.md
+
+Why: New Arabic the owner has not seen was listed under "to build".
+
+OLD:
+```
+| `wh.fix.yesMeansNone` | If you approve: {no} is cancelled, with no new note. | لو وافقت: {no} هيتلغى، ومفيش إذن جديد. | NEW (the all-0 case of the drawn line, the same look; on the card in words) |
+```
+NEW:
+```
+| `wh.fix.yesMeansNone` | If you approve: {no} is cancelled, with no new note. | لو وافقت: {no} هيتلغى، ومفيش إذن جديد. | HELD: these words are not on the card or in a picture (the card gives the all-0 result without a line). Until they are shown to the owner, when every number is 0 the «لو وافقت» line is not shown. |
+```
+
+### Row 11. c12b.md
+
+Why: Chief's ruling.
+
+OLD:
+```
+Leave it as it is here; we will add it to the faults list.
+```
+NEW:
+```
+Leave it as it is here; we will add it as a comment on the faults issue #282.
+```
+
+### Row 12. c12b.md
+
+Why: "Fault #282" reads as a fault number; #282 is the issue.
+
+OLD:
+```
+The quantity «١٢+» with the plus on the wrong side is fault #282.
+```
+NEW:
+```
+The quantity «١٢+» with the plus on the wrong side is on the faults list (#282).
+```
+
+### Checked and fine
+
+- **c04b:** the card is quoted whole. The panel, one message, result card and «اقفل» are built as drawn. «As today» claims that really are carried by existing parts: one piece ticked, a piece refused (server words in red), sending fails (`houseEmailFailed`, `msg.network`), no file ticked (button off, checked in code), cancelled or unpaid order (`orderCancelled`, `notPaidYet`: nothing is made for an unpaid order). The slip, price, e-mail, same-reason line, several orders and all `pq.pick.*` words not shown are held. References #286, #279, #282 are right. Standing rules: the printer is never a supplier, the block says «الخامة السادة».
+- **c12b:** the card is quoted whole; everything drawn is built (form, waiting note, Management's card); the card's behaviours are listed as the yes covers; the specified-not-shown words are held; «اطلب تصحيح» is not offered on a matched note, a used note, someone else's note, today's note or a cancelled note; references #294, #282 right; «مورد» used only for the seller.
+
+### Could not decide
+
+1. c04b, e-mail: the file holds the e-mail path but the chip stays selectable; what it does with several pieces ticked is not decided (row 4 asks the main chat). Harmless while nothing goes live before the slip picture.
+2. c12b, point 6 (the new note's date: old note's date unless the month is locked) and point 8 (keep typed text if sending fails) are recommendations the owner has not seen; left as questions to the main chat.
+3. c12b, state row "The storekeeper's own «الموافقات»": the card without the «لو وافقت» line and without the decision row is not drawn and not on the card; it follows from the line being for Management, but it is a decision. Left; say if you want it held.
+4. c12b, the old/new note after a yes lean on #294's cancelled look, which is itself not drawn (row 9 marks it); if #294's look needs new words they are held in both places.
