@@ -197,13 +197,19 @@
       </div>
       <section id="tab-today"></section>
 
-      <!-- Production (QA #67, owner's approved redesign): the counts as one line of chips, what is being made and what waits
-           as rows (the job card opens beside them), the review line under the waiting list, gather and ship, and the
-           orders waiting for their money at the end (owner's decision 3: its count at the top jumps to it). -->
+      <!-- Production (QA #67, owner's approved redesign): the counts as one line of chips, the orders waiting for their
+           money first, each with its customer's name (Management, 4 Dec 2026, #299: replaces "at the end" of 29 Nov; its
+           count stays a filter at the top), then what waits and what is being made as rows (the job card opens beside
+           them), the review line under the waiting list, gather and ship. -->
       <section id="tab-queue" hidden>
         <!-- The buttons filter the screen (Management, 30 Nov): the one pressed stays marked, only its work shows. -->
         <div class="stats" id="stats" role="group" data-i18n-aria="q.filters"></div>
         <div class="q-showing" id="q-showing" role="status" hidden></div>
+        <section id="awaiting-pay" hidden>
+          <h2 class="q-h" data-i18n="pay.waitingTitle"></h2>
+          <p class="muted small" data-i18n="pay.waitingHelp"></p>
+          <div class="queue-list" id="awaiting-pay-list"></div>
+        </section>
         <!-- No printing in house (Management, 3 Dec 2026, #240): three groups by where each job is. -->
         <h2 class="q-h" data-i18n="admin.now.print" data-q-part="print"></h2>
         <p class="muted small q-help" data-i18n="q.help.print" data-q-part="print"></p>
@@ -219,11 +225,6 @@
         <div class="gather-head" data-q-part="ship"><h2 class="q-h" data-i18n="gather.title"></h2><span class="muted small" id="shelves-info"></span></div>
         <div id="gather-notes" data-q-part="ship"></div>
         <div class="queue-list" id="to-ship" data-q-part="ship"></div>
-        <section id="awaiting-pay" hidden>
-          <h2 class="q-h" data-i18n="pay.waitingTitle"></h2>
-          <p class="muted small" data-i18n="pay.waitingHelp"></p>
-          <div class="queue-list" id="awaiting-pay-list"></div>
-        </section>
       </section>
 
       <!-- Review (QA #67): «مستنية مراجعتك» first, then «مستنية العميل», each with its heading and its one line (the intro

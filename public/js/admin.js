@@ -2009,7 +2009,7 @@
       const shot = p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
       // (Still in Review: said, so the job is looked at there too. QA #46.)
       const inReview = items.some((x) => x.orderId === it.orderId && ['review', 'awaiting_approval', 'changes_requested'].includes(x.status)) ? ` ${pill('review')}` : '';
-      return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${shot}${inReview}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
+      return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${it.customer && it.customer.name ? `<div class="muted small pay-row-who"><bdi>${esc(it.customer.name)}</bdi></div>` : ''}${shot}${inReview}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
         ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-open="${esc(it.orderId)}" data-number="${esc(it.orderNumber)}">${esc(t('dpay.open'))}</button>` : ''}</div>`;
     }).join('');
   }

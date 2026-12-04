@@ -101,11 +101,12 @@ test('Production: rows, the job card beside the list, the large picture, «سج�
     const tall = (await page.locator(`#current [data-job-row="${mk}"]`).boundingBox()).height;
     const waitRow = (await page.locator(`#up-next [data-job-row="${wt}"]`).boundingBox()).height;
     assert.ok(tall < waitRow + 60, `a short row (${Math.round(tall)} px; a waiting one ${Math.round(waitRow)} px)`);
-    // The screen's order: not sent yet, at printers & workshops, back to check, gather and ship, then the orders waiting
-    // for their money.
-    const order = await page.evaluate(() => ['up-next', 'current', 'back-list', 'to-ship', 'awaiting-pay'].map((id) => document.getElementById(id).getBoundingClientRect().top));
-    assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order, 'payment waits at the end');
+    // The screen's order (#299, Management 4 Dec 2026): the orders waiting for their money first, each with its customer's
+    // name, then not sent yet, at printers & workshops, back to check, gather and ship.
+    const order = await page.evaluate(() => ['awaiting-pay', 'up-next', 'current', 'back-list', 'to-ship'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+    assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order, 'payment waits first');
     assert.strictEqual(await page.isVisible('#awaiting-pay'), true);
+    assert.ok(await page.locator('#awaiting-pay-list .pay-row .pay-row-who bdi').count() > 0, 'each with its customer\'s name');
 
     // The job card: beside the list, the design large, what to make (no payment line), the customer folded.
     await page.click(`[data-toggle-item="${wt}"]`);
