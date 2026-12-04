@@ -433,11 +433,15 @@
           .replace('\u2064', () => place);
         const delivered = o.status === 'delivered' || Boolean(o.shipment && o.shipment.deliveredAt);
         // The promised day (express or standard), shown at the top until the order is delivered.
-        const speedWord = o.delivery ? t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard') : '';
+        // («⚡ توصيل سريع: خلال يومين عمل…», as the cart and the email say it: the ⚡ before the line, the count in its
+        // Arabic form. #303.)
+        const fast = Boolean(o.delivery && o.delivery.speed === 'express');
+        const speedWord = o.delivery ? t(fast ? 'delivery.speed.express' : 'delivery.speed.standard') : '';
+        const icon = fast ? '⚡' : '🚚';
         const arrives = o.delivery && o.delivery.afterPayment && !o.cancelled
-          ? `<p class="dlv-top">🚚 ${esc(t('delivery.afterPayment', { speed: speedWord, n: POD.num(o.delivery.days || 5) }))}</p>`
+          ? `<p class="dlv-top">${icon} ${esc(t('delivery.afterPayment', { speed: speedWord, days: POD.plural('delivery.days', Number(o.delivery.days) || 5) }))}</p>`
           : o.delivery && dueDay(o) && !delivered
-            ? `<p class="dlv-top">🚚 ${esc(t('delivery.line', { speed: speedWord, date: POD.day(dueDay(o)) }))}</p>` : '';
+            ? `<p class="dlv-top">${icon} ${esc(t('delivery.line', { speed: speedWord, date: POD.day(dueDay(o)) }))}</p>` : '';
         // (A cancelled order: no "Thanks! Your order is registered" and no money-back guarantee, whatever link opened it;
         // the cancelled box, «اطلبه تاني» and the invoice stay. #72.)
         const isNew = !team && Boolean(params.get('new')) && !o.cancelled;
@@ -521,7 +525,7 @@
             ${o.discount || o.coupon ? `<div class="line discount-line"><span>${esc(t('coupon.discount'))} <bdi dir="ltr">${esc(o.coupon || '')}</bdi></span><span>${o.discount ? '-' + esc(money(o.discount)) : esc(t('coupon.freeShipping'))}</span></div>` : ''}
             ${shippingLines(o)}
             <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
-            ${o.delivery && dueDay(o) && !delivered && !o.cancelled ? `<p class="dlv-expected">🚚 ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.express' : 'delivery.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
+            ${o.delivery && dueDay(o) && !delivered && !o.cancelled ? `<p class="dlv-expected">${o.delivery.speed === 'express' ? '⚡' : '🚚'} ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.speed.express' : 'delivery.speed.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
             <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
           </div>
           ${!team && !o.cancelled ? guaranteeHtml(o) : ''}

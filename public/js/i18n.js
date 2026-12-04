@@ -868,6 +868,9 @@ window.POD_STRINGS = {
   'ai.tapLogo': ['Tap a logo to add it. Everything stays editable.', 'اضغط على أي لوجو عشان تضيفه. وتقدر تعدّل أي حاجة فيه.'],
   'ai.working': ['Thinking of ideas…', 'بنفكر في أفكار…'],
   'ai.left': ['{n} AI requests left today', 'باقي {n} طلبات اليوم'],
+  // (#303: «باقي طلب واحد», «باقي طلبين», «باقي ٥ طلبات», «باقي ١٤ طلب».)
+  'ai.left.one': ['1 AI request left today', 'باقي طلب واحد النهارده'], 'ai.left.two': ['2 AI requests left today', 'باقي طلبين النهارده'],
+  'ai.left.few': ['{n} AI requests left today', 'باقي {n} طلبات النهارده'], 'ai.left.many': ['{n} AI requests left today', 'باقي {n} طلب النهارده'],
   'ai.off': ['AI help isn\'t available right now.', 'المساعدة بالذكاء الاصطناعي مش متاحة دلوقتي.'],
   'ai.notice': ['Written by AI: check names and spelling before ordering.', 'مكتوب بالذكاء الاصطناعي: راجع الأسماء والإملاء قبل الطلب.'],
   'boost.title': ['Improve photo quality', 'تحسين جودة الصورة'],
@@ -2054,7 +2057,12 @@ window.POD_STRINGS = {
   'pay.expiredCredit': ['The {amount} you sent is saved as credit for your next order.', 'الـ{amount} اللي حوّلتها اتحفظت رصيد لطلبك الجاي.'],
   'pay.orderAgain': ['Order again', 'اطلبه تاني'],
   'pay.tooBig': ['That picture is too big (12 MB at most).', 'الصورة دي كبيرة قوي (أقصى حاجة ١٢ ميجا).'],
-  'delivery.afterPayment': ['{speed} delivery: within {n} business days of confirmed payment', 'توصيل {speed}: خلال {n} أيام عمل من تأكيد الدفع'],
+  'delivery.afterPayment': ['{speed} delivery: within {days} of confirmed payment', 'توصيل {speed}: خلال {days} من تأكيد الدفع'],
+  // (Arabic counts take their own forms: «يومين عمل», never «٢ أيام». #303.)
+  'delivery.days.one': ['1 business day', 'يوم عمل واحد'], 'delivery.days.two': ['2 business days', 'يومين عمل'],
+  'delivery.days.few': ['{n} business days', '{n} أيام عمل'], 'delivery.days.many': ['{n} business days', '{n} يوم عمل'],
+  // (The speed inside «توصيل …»: the word alone; the ⚡ goes before the whole line, as in the order email. #303.)
+  'delivery.speed.express': ['Express', 'سريع'], 'delivery.speed.standard': ['Standard', 'عادي'],
   'pay.checkingText': ['Your order starts as soon as we see the money.', 'طلبك هيبدأ أول ما الفلوس توصل.'],
   'pay.waitingTitle': ['Waiting for payment', 'مستني الدفع'],
   'pay.waitingHelp': ['Paid in advance and not paid yet: not sent to a printer or workshop until you mark the money received.', 'طلبات بالدفع المقدّم لسه ماتدفعتش: مش هتتبعت لمطبعة أو ورشة غير لما تعلّم إن الفلوس وصلت.'],
@@ -2446,6 +2454,10 @@ window.POD_STRINGS = {
   'cart.nothingToShip': ['—', '—'],
   'checkout.blockedOne': ['One item can\'t be ordered right now. Remove it or save it for later.', 'فيه منتج مش متاح للطلب دلوقتي. شيله أو احفظه لبعدين.'],
   'checkout.blockedMany': ['{n} items can\'t be ordered right now. Remove them or save them for later.', '{n} منتجات مش متاحة للطلب دلوقتي. شيلهم أو احفظهم لبعدين.'],
+  // (Counted as Arabic counts are: «منتجين مش متاحين», «١١ منتج مش متاح». #303.)
+  'checkout.blocked.two': ['2 items can\'t be ordered right now. Remove them or save them for later.', 'فيه منتجين مش متاحين للطلب دلوقتي. شيلهم أو احفظهم لبعدين.'],
+  'checkout.blocked.few': ['{n} items can\'t be ordered right now. Remove them or save them for later.', '{n} منتجات مش متاحة للطلب دلوقتي. شيلهم أو احفظهم لبعدين.'],
+  'checkout.blocked.many': ['{n} items can\'t be ordered right now. Remove them or save them for later.', '{n} منتج مش متاح للطلب دلوقتي. شيلهم أو احفظهم لبعدين.'],
   'checkout.blockedGo': ['Show me', 'وريني'],
   'saved.unavailable': ['This product isn\'t available right now. Your design is kept here until it\'s back.', 'المنتج ده مش متاح دلوقتي. تصميمك محفوظ هنا لحد ما يرجع.'],
   'saved.unknownProduct': ['A product not in the shop right now', 'منتج مش موجود على الموقع دلوقتي'],

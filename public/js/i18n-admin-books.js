@@ -153,6 +153,8 @@ Object.assign(window.POD_STRINGS, {
   'bk.src.supPayment': ['Payment to a supplier or printer', 'دفعة لمورد أو مطبعة'],
   'bk.src.supReturn': ['Return or discount', 'مرتجع أو خصم'],
   'bk.src.jobCharge': ['Printer / workshop job', 'شغل عند مطبعة/ورشة'],
+  'bk.src.houseInvoice': ['Printer / workshop invoice', 'فاتورة مطبعة/ورشة'],
+  'bk.src.estimate': ['Estimate / typed cost', 'تقدير / تكلفة مكتوبة'], // (D-75 / D-76: #280)
   'bk.src.stockMove': ['Stock', 'المخزون'],
   'bk.src.stockLot': ['Stock count', 'جرد المخزون'],
   'bk.src.stockNote': ['Warehouse note', 'إذن مخزن'], // wh: «المخزن» (goods received before their bill, and its match)
