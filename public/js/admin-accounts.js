@@ -256,7 +256,7 @@ window.AdminAccounts = (() => {
     const toRefund = tt.refundDue > 0 ? `<p class="na-note warn acc-refund"><b>${esc(t('acc.refundDue'))}: ${money(tt.refundDue)}</b><span>${esc(t('acc.refundDueSub'))}</span></p>` : '';
     const sales = [
       // (#260: sales count paid orders only; the unpaid ones are on their own line under it.)
-      [P().plural(tt.unpaidOrders ? 'acc.nPaidOrders' : 'acc.nOrders', tt.orders), P().plural('acc.nItems', tt.items)].join(SEP()),
+      [tt.unpaidOrders ? P().plural('acc.nPaidOrders', tt.orders) : P().plural('acc.nOrders', tt.orders), P().plural('acc.nItems', tt.items)].join(SEP()),
       // (Refunds taken off it and the orders cancelled in the period, said where the sales are. QA #52.)
       tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '',
       tt.cancelled > 0 ? P().plural('acc.cancelledCount', tt.cancelled) : '',

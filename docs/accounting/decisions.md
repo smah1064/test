@@ -728,10 +728,9 @@ marked "Replaced by D-m". Nothing here is ever erased.
   `src/acct-receipts.js`, `src/acct-cheques.js`, `public/js/admin-books.js`, `public/js/admin-accounts.js`, the words.
 - **Test:** `test/acct-blanks-supplies.test.js`, `test/acct-ledger.test.js`.
 
-### D-75. Sales and profit count paid orders only (#260)
+### D-74. Sales and profit count paid orders only (#260)
 
-- **Decision (Management, 4 Dec 2026):** "Sales and profit: count an order only once it is paid?" → yes. (D-74 is
-  kept for #249, the books' estimate at shipping.)
+- **Decision (Management, 4 Dec 2026):** "Sales and profit: count an order only once it is paid?" → yes.
 - **Rule:** in «الحسابات» («المبيعات والربح»), «الإحصائيات» and the «الأرقام» card on «اليوم», an order paid in advance
   whose payment is not marked paid (nothing came, or only part) is not a sale: it is out of the sales, the costs, the
   profit and the per-product list, and shows on its own line «لسه ما اتدفعش» under the sales ("not counted in sales or
