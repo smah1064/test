@@ -133,3 +133,23 @@ Asked: "while drawing tonight we noticed about seven small faults in today's han
 the faults list for the main chat (#282)? I recommend yes." **Management, his word: "Yes".** Added as a comment on
 #282 (comment 7419605962): ten low faults (eight in the slip block of the send panel, two elsewhere); the count
 grew from "about seven" because the pictures at the other width and language showed three more of the same kind.
+
+### About 21:10 Cairo: "Yes for all" (cards 24a, 24b, 25, 26)
+
+Shown about 20:20 Cairo: `proposal/next/sheets-2/` (cards 24a, 24b, 25, 26; text `proposal/next/cards-2.md`), with six
+numbered questions, each recommended yes:
+1. Card 24a (card 10): the jobs already back sit in a fold «رجع منهم» under the jobs still with them.
+2. Card 24b (card 10): until a printer's or workshop's days to pay are set, none of its bills counts as late; an
+   amber «مش متحددة» with «حددها» (printers and workshops only; suppliers need their own card; card 10's "at 0" was
+   really "never filled").
+3. Card 25 (card 6, his Q6): the storekeeper counts our blanks first and Operations' check waits for that count (a job
+   waits even if only some blanks are still out; a place with no storekeeper and nobody covering does not wait).
+4. Card 26 (card 11): each role's «المزيد» list on a phone, in the order he approved.
+5. "For each yes, shall I send it to the main chat as soon as its build file is written and checked?"
+6. "Three more small faults were seen while drawing. Shall I add them to the main chat's faults list (#282)?"
+
+**Management, his words: "Yes for all".**
+
+- Cards 24a, 24b, 25 and 26 are approved as designs, and each goes to the main chat when its build file is written
+  and checked: card 24 as a follow-up on #292, card 25 on #288, card 26 on #293.
+- The three faults were added to #282 at 21:10 Cairo (comment 7421489823).
