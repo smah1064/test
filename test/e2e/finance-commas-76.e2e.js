@@ -621,3 +621,31 @@ test('English (Management, 1366 and 360): "Did you mean EGP 1.50?", "Yes, save i
     await ctx.close();
   }
 });
+
+test('#250: on a phone, a bill line\'s «نوعها» takes the line\'s whole width and its choices read in full (Arabic and English)', async () => {
+  for (const lang of ['ar', 'en']) {
+    const { ctx, page } = await signIn('finance', { width: 360, lang });
+    await openAccount(page, ids.sup);
+    await page.click('#tab-parties .fin-actions [data-fin="bill-new"]');
+    await page.waitForSelector('[data-fin-bill]');
+    await page.fill('[data-l="text"][data-i="0"]', 'رول فينيل ذهبي للمكبس');
+    await page.waitForSelector('.fin-line-kind select');
+    await page.selectOption('.fin-line-kind select', 'supply');
+    const m = await page.evaluate(() => {
+      const sel = document.querySelector('.fin-line-kind select');
+      const form = document.querySelector('[data-fin-bill]');
+      const row = sel.closest('tr');
+      const s = sel.getBoundingClientRect();
+      // The chosen option's text, measured in the select's own font.
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = getComputedStyle(sel).font;
+      const cell = row.querySelector('td');
+      return { sel: s.width, row: cell.getBoundingClientRect().width, form: row.previousElementSibling.getBoundingClientRect().width, text: c.measureText(sel.options[sel.selectedIndex].text).width };
+    });
+    assert.ok(m.row >= m.form * 0.95, `${lang}: the kind's cell is the line's whole width, not half (${JSON.stringify(m)})`);
+    assert.ok(m.sel >= m.text + 30, `${lang}: «${lang === 'ar' ? 'مستلزمات إنتاج' : 'Production supply'}» reads in full (${JSON.stringify(m)})`);
+    assert.ok(await noSideScroll(page), `${lang}: nothing sideways`);
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  }
+});
