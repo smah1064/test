@@ -635,7 +635,7 @@ async function sheets() {
       const rows = Math.ceil(part.length / cols);
       const SW = cols * (TW + GAP) + GAP, SH = rows * (TH + LAB + GAP) + GAP;
       const comps = [];
-      let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SW}" height="${SH}"><rect width="100%" height="100%" fill="#e8eaee"/>`;
+      let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SW}" height="${SH}">`;
       for (const [i, r] of part.entries()) {
         const x = GAP + (i % cols) * (TW + GAP), y = GAP + Math.floor(i / cols) * (TH + LAB + GAP);
         const img = await sharp(path.join(OUT, r.picture)).extract({ left: 0, top: 0, width: w, height: Math.min(vh, (await sharp(path.join(OUT, r.picture)).metadata()).height) }).resize({ width: TW }).png().toBuffer();
@@ -643,8 +643,8 @@ async function sheets() {
         comps.push({ input: img, left: x, top: y });
         const mark = r.status !== 'ok' ? ` [${r.status}]` : '';
         svg += `<rect x="${x - 1}" y="${y - 1}" width="${TW + 2}" height="${meta.height + 2}" fill="none" stroke="#9aa0a8"/>`;
-        svg += `<text x="${x}" y="${y + TH + 15}" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="bold" fill="#111">${esc(`${r.nn} ${r.place}${mark}`).slice(0, phone ? 34 : 60)}</text>`;
-        svg += `<text x="${x}" y="${y + TH + 31}" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#444">${esc(String(r.name).slice(0, phone ? 34 : 60))}</text>`;
+        svg += `<text x="${x}" y="${y + TH + 15}" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="bold" fill="#111">${esc(`${r.nn} ${r.place}${mark}`).slice(0, phone ? 30 : 56)}</text>`;
+        svg += `<text x="${x}" y="${y + TH + 31}" font-family="DejaVu Sans, sans-serif" font-size="11" fill="#444">${esc(String(r.name).replace(/^(Order panel|A job's panel).*?: ?/, '').slice(0, phone ? 36 : 64))}</text>`;
       }
       svg += '</svg>';
       const base = await sharp({ create: { width: SW, height: SH, channels: 3, background: '#e8eaee' } }).composite(comps).png().toBuffer();

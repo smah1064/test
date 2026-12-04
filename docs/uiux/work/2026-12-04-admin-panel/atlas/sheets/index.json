@@ -1,0 +1,98 @@
+[
+ {
+  "file": "management-1366-ar-1.webp",
+  "key": "management-1366-ar",
+  "from": "01",
+  "to": "12",
+  "kb": 96,
+  "q": 70
+ },
+ {
+  "file": "management-1366-ar-2.webp",
+  "key": "management-1366-ar",
+  "from": "13",
+  "to": "24",
+  "kb": 112,
+  "q": 70
+ },
+ {
+  "file": "management-1366-ar-3.webp",
+  "key": "management-1366-ar",
+  "from": "25",
+  "to": "36",
+  "kb": 103,
+  "q": 70
+ },
+ {
+  "file": "management-1366-ar-4.webp",
+  "key": "management-1366-ar",
+  "from": "37",
+  "to": "48",
+  "kb": 111,
+  "q": 70
+ },
+ {
+  "file": "management-1366-ar-5.webp",
+  "key": "management-1366-ar",
+  "from": "49",
+  "to": "60",
+  "kb": 100,
+  "q": 70
+ },
+ {
+  "file": "management-1366-ar-6.webp",
+  "key": "management-1366-ar",
+  "from": "61",
+  "to": "62",
+  "kb": 14,
+  "q": 70
+ },
+ {
+  "file": "management-360-ar-1.webp",
+  "key": "management-360-ar",
+  "from": "01",
+  "to": "12",
+  "kb": 134,
+  "q": 70
+ },
+ {
+  "file": "management-360-ar-2.webp",
+  "key": "management-360-ar",
+  "from": "13",
+  "to": "24",
+  "kb": 134,
+  "q": 70
+ },
+ {
+  "file": "management-360-ar-3.webp",
+  "key": "management-360-ar",
+  "from": "25",
+  "to": "36",
+  "kb": 132,
+  "q": 70
+ },
+ {
+  "file": "management-360-ar-4.webp",
+  "key": "management-360-ar",
+  "from": "37",
+  "to": "48",
+  "kb": 134,
+  "q": 70
+ },
+ {
+  "file": "management-360-ar-5.webp",
+  "key": "management-360-ar",
+  "from": "49",
+  "to": "60",
+  "kb": 136,
+  "q": 70
+ },
+ {
+  "file": "management-360-ar-6.webp",
+  "key": "management-360-ar",
+  "from": "61",
+  "to": "62",
+  "kb": 23,
+  "q": 70
+ }
+]
