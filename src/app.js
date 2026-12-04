@@ -11702,8 +11702,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const pieces = lines.reduce((n, l) => n + l.qty, 0);
     // (A step at its own price when the list has one for that method: Management, 30 Nov. A job sent whole uses the
     // item's own method when it has one (a booklet is «paper»), then any-method lines: QA #154.)
-    const procs = dispatch.processesOf(item).filter((x) => x !== 'embroidery');
-    const how = step ? step.process : procs.length === 1 ? procs[0] : undefined;
+    // (An embroidery-only item sent whole is priced from the workshop's embroidery line: #247. With print too, the
+    // print's method decides, and the embroidery is its own step or its own charge.)
+    const all = dispatch.processesOf(item);
+    const procs = all.filter((x) => x !== 'embroidery');
+    const how = step ? step.process : procs.length === 1 ? procs[0] : !procs.length && all.includes('embroidery') ? 'embroidery' : undefined;
     const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, houseId, { productId: item.productId, size: l.size }, how) }));
     const price = priced.every((l) => l.price) ? priced[0].price : null;
     const amount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;

@@ -221,3 +221,24 @@ test('a cancelled order\'s job out stays on the board, marked; it can be marked 
   list = (await admin('/api/admin/house-jobs')).json.jobs.filter((j) => j.itemId === itemId);
   assert.strictEqual(list.length, 0);
 });
+
+test('#247: an embroidery-only T-shirt sent whole to a workshop is priced from its embroidery line (not left unpriced)', async () => {
+  const ws = (await admin('/api/admin/houses', 'POST', { name: 'Embroidery Workshop 247', whatsapp: '01112223366' })).json;
+  // Its embroidery line only (as QA's workshop had): 100 a piece.
+  assert.strictEqual((await admin(`/api/admin/houses/${ws.id}/prices`, 'PUT', { prices: [{ productId: 'tshirt', sizeId: null, process: 'embroidery', first: 100 }] })).status, 200);
+  const side = { editor: { objects: [{ type: 'i-text', text: 'hi' }] } };
+  const r = await (await post('/api/designs', { productId: 'tshirt', color: 'white', size: 'M', method: 'embroidery', sides: { front: side } })).json();
+  assert.ok(r.id, JSON.stringify(r));
+  for (const name of r.files) {
+    const body = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.endsWith('.dst') ? Buffer.alloc(600) : name.includes('print') ? await art(3600, 4800) : await art(60, 72);
+    assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body })).status, 204, name);
+  }
+  assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } })).status, 200);
+  const q = await (await post('/api/cart/quote', { designIds: [r.id] })).json();
+  const o = await (await post('/api/orders', { customer: CUSTOMER, designIds: [r.id], expectedTotal: q.total })).json();
+  const sent = await admin(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: ws.id, channel: 'whatsapp', formats: ['dst'], due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }) });
+  assert.strictEqual(sent.status, 200, sent.text || JSON.stringify(sent.json));
+  const job = (await admin(`/api/admin/parties/h-${ws.id}`)).json.jobs.find((j) => j.itemId === o.items[0].id);
+  assert.ok(job, 'a job charge for it');
+  assert.deepStrictEqual([job.amount, job.priced], [100, true], 'one piece at the workshop\'s embroidery price');
+});
