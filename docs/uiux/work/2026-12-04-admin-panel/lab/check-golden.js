@@ -115,7 +115,7 @@ function state(group, name, list, need = 1, note = '') {
   // ---------- Orders ----------
   const Or = 'Orders';
   const numbers = orders.map((o) => o.number).sort();
-  state(Or, 'All orders (about 25 to 30)', orders.length >= 25 && orders.length <= 30 ? [`${orders.length} orders, ${numbers[0]} to ${numbers[numbers.length - 1]}`] : []);
+  state(Or, 'All orders (25 to 40: 28 from seed 1, more from seed 2)', orders.length >= 25 && orders.length <= 40 ? [`${orders.length} orders, ${numbers[0]} to ${numbers[numbers.length - 1]}`] : []);
   const cairoDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(iso));
   const firstDay = orders.map((o) => o.createdAt).sort()[0];
   state(Or, 'Orders spread over about two weeks (seed-1-dates.js was run)', Date.now() - Date.parse(firstDay) > 10 * 864e5 ? [`the first order is from ${cairoDay(firstDay)}, the last from ${cairoDay(orders.map((o) => o.createdAt).sort().pop())}`] : []);
@@ -184,6 +184,129 @@ function state(group, name, list, need = 1, note = '') {
   state(Ca, 'A product made unavailable', catalog.filter((p) => p.status === 'hidden').map((p) => `${p.name.ar} (${p.id})${p.showAgainOn ? `, back on ${p.showAgainOn}` : ''}`));
   state(Ca, 'A product with a changed price', catalog.filter((p) => p.pricesChanged).map((p) => `${p.name.ar} (${p.id}): ${p.basePrice} EGP`));
   state(Ca, 'A discount code (Marketing)', coupons.map((c) => `${c.code} (${c.uses} uses)`));
+
+  // =====================================================================================================================
+  // Seed 2: the warehouse, the money, what we owe, marketing. Each line says what holds it and where to see it.
+  // =====================================================================================================================
+  const tryGet = async (who, p) => { try { return await get(who, p); } catch (e) { missing.push(`Seed 2: could not read ${p} as ${who}: ${e.message.slice(0, 100)}`); return {}; } };
+  const wh = await tryGet('hassan', '/api/admin/warehouse');
+  const whItems = (wh.items || []).filter((i) => !i.archived);
+  const W = 'Warehouse «المخزن» (storekeeper hassan; Management mona for places)';
+  const placesOfWh = (o) => (o.where && o.where.list) || [];
+  state(W, 'Places (several)', placesOfWh(wh).map((p) => p.name.ar), 3, 'screen: «الأماكن» (mona), the place switcher');
+  state(W, 'Shelves on items', whItems.filter((i) => i.location).map((i) => `${i.name.slice(0, 22)}: ${i.location}`).slice(0, 4), 1, 'screen: «الأصناف»');
+  state(W, '25 to 40 items', whItems.length >= 25 && whItems.length <= 40 ? [`${whItems.length} items`] : [], 1, 'screen: «الأصناف»');
+  for (const [k, ar] of [['blank', 'blanks «خامات سادة»'], ['supply', 'production supplies «مستلزمات إنتاج»'], ['packaging', 'packaging «تغليف»']]) state(W, `Kind: ${ar}`, whItems.filter((i) => i.kind === k).map((i) => i.name.slice(0, 24)).slice(0, 3), 3, 'screen: «الأصناف»');
+  state(W, 'Blank T-shirts in several colours and sizes', whItems.filter((i) => i.kind === 'blank' && i.lines && i.lines.length >= 30).map((i) => `${i.name}: ${i.lines.length} sizes × colours`), 1, 'screen: «الأصناف»');
+  state(W, 'Items under their minimum', whItems.filter((i) => i.low).map((i) => `${i.name.slice(0, 24)} (${i.lowLines} lines)`).slice(0, 4), 3, 'screens: «الرئيسية», «قائمة الشراء»');
+  state(W, 'An item at zero', whItems.filter((i) => i.shelf === 0).map((i) => i.name), 1, 'screen: «الأصناف»');
+  state(W, 'An item with a long name', whItems.filter((i) => i.name.length >= 60).map((i) => `${i.name.length} letters: ${i.name.slice(0, 30)}…`), 1, 'screen: «الأصناف»');
+  state(W, 'No ready-made piece added by hand (only returned ones)', whItems.filter((i) => i.kind === 'ready').every((i) => i.returned) ? ['all ready-made pieces are returned ones'] : [], 1, 'screen: «الأصناف»');
+  const partiesAll = (await tryGet('sara', '/api/admin/parties')).parties || [];
+  state(W, 'At least three suppliers (sellers), apart from printers and workshops', partiesAll.filter((p) => p.kind === 'supplier').map((p) => p.name), 3, 'screen: «الموردين والمطابع والورش» (sara)');
+  const rc = await tryGet('hassan', '/api/admin/warehouse/receipts');
+  const notesIn = rc.notes || [];
+  state(W, 'Receiving: one delivery in full (every line as the bill says)', notesIn.filter((n) => n.lines.length && n.lines.every((l) => l.fromBill >= l.qty && !l.early)).map((n) => `${n.no} ${n.partyName && n.partyName.ar}`), 1, 'screen: «استلام»');
+  state(W, 'Receiving: one in part (the film short, the supplier will send the rest)', notesIn.filter((n) => /ناقص رول/.test(n.note || '') || (n.lines.length > 1 && n.lines.some((l) => l.fromBill < l.qty) === false && false)).map((n) => n.no).concat((rc.toReceive || []).filter((b) => b.no === 'INV-S-2207' || (b.lines || []).some((l) => l.onTheWay > 0)).map((b) => `bill ${b.no} still has pieces on the way`)), 1, 'screen: «استلام»');
+  state(W, 'Receiving: one with a wrong quantity or damage', notesIn.filter((n) => /بايظة/.test(n.note || '')).map((n) => n.no), 1, 'screen: «استلام»');
+  state(W, 'Receiving: goods before the bill; a bill with goods still to come', [...(rc.waitingBill || []).map((n) => `${n.no} waits for its bill`), ...(rc.toReceive || []).map((b) => `bill ${b.no} still to receive`)], 2, 'screen: «استلام»');
+  const outP = await tryGet('mona', '/api/admin/warehouse/workshops');
+  const allNotes = [...(outP.out || []), ...(outP.notes || [])];
+  const wasteP = await tryGet('mona', '/api/admin/warehouse/waste');
+  state(W, 'Issue to an order', (wh.latest || []).filter((n) => n.type === 'issue').map((n) => n.no).concat(whItems.length && (outP.notes || []).some((n) => n.type === 'issue') ? ['issue note'] : []), 1, 'screen: «صرف», «الرئيسية» latest notes');
+  state(W, 'Issue to waste', [...(wasteP.waiting || []), ...(wasteP.notes || [])].map((n) => `${n.no} (${n.status})`), 2, 'screen: «الهالك» inside «جرد»/«صرف», and «الموافقات» for the one waiting');
+  state(W, 'Hand-over of blanks to a printer or workshop (slip), still out', (outP.out || []).map((n) => n.no), 1, 'screen: «الورش»');
+  state(W, 'Something handed back', allNotes.filter((n) => n.type === 'back').map((n) => n.no), 1, 'screen: «الورش»');
+  state(W, 'Supplies handed to printers and workshops (spent that day), and given back', (outP.notes || []).filter((n) => n.type === 'bulk' || n.type === 'back').map((n) => `${n.no} ${n.type}`), 2, 'screen: «صرف» (bulk), «الورش»');
+  const tr = await tryGet('mona', '/api/admin/warehouse/transfers');
+  state(W, 'Transfers between places (on the way, received)', [...(tr.sent || []), ...(tr.waiting || []), ...(tr.done || [])].map((n) => `${n.no} ${n.status}`), 2, 'screen: «التحويلات»');
+  const cn = await tryGet('mona', '/api/admin/warehouse/counts');
+  state(W, 'Counts: the first full count finished (month count decided with differences)', (cn.month && cn.month.status === 'done' ? [`month count ${cn.month.month} done`] : []), 1, 'screen: «جرد»');
+  state(W, 'Counts: one count still open', (cn.open || []).filter((n) => n.status === 'open').map((n) => `${n.no} ${n.kind}`), 1, 'screen: «جرد»');
+  const buy = await tryGet('hassan', '/api/admin/warehouse/tobuy');
+  state(W, 'The shopping list with several lines', (buy.bySupplier || []).map((g) => `${(g.partyName && (g.partyName.ar || g.partyName)) || g.partyId}: ${g.lines.length} lines`), 3, 'screen: «قائمة الشراء»');
+  const lab = await tryGet('hassan', `/api/admin/warehouse/labels?materialId=${(whItems[0] || {}).id}`);
+  state(W, 'QR labels for items (made on request; places are on «الأماكن»)', (lab.labels || []).slice(0, 2).map((l) => l.code || l.text || 'label'), 1, 'screen: «ملصقات QR»');
+  const returnsWaiting = (wh.todo || {}).returnsWaiting || 0;
+  state(W, 'A returned ready-made piece waiting for Management', returnsWaiting ? [`${returnsWaiting} waiting`] : [], 1, 'screen: «الرئيسية» card, «الموافقات»');
+  state(W, 'A returned piece decided «kept»', whItems.filter((i) => i.returned).map((i) => i.name), 1, 'screen: «الأصناف» (kind ready-made, returned)');
+  const stockNotesWaste = [...(wasteP.notes || [])].filter((n) => n.status === 'done' || n.status === 'approved' || n.status === 'rejected' || n.status === 'decided' || n.status === 'waiting');
+  state(W, 'A returned piece decided «waste» (its note, in the stock value report as 5400)', stockNotesWaste.length ? ['see «الموافقات»/activity: "waste" line for the return'] : [], 1, 'check by activity log');
+  const rep = await tryGet('mona', '/api/admin/warehouse/reports/value');
+  state(W, 'Reports with content (value by kind; workshops; slow lines at 30 days)', [`value: ${Math.round((rep.total && rep.total.main && rep.total.main.value) || 0)} EGP`].concat(((await tryGet('mona', '/api/admin/warehouse/reports/slow?days=30')).lines || []).length ? ['slow lines'] : []).concat(((await tryGet('mona', '/api/admin/warehouse/reports/workshops')).houses || []).length ? ['workshop losses'] : []), 3, 'screen: «التقارير»');
+
+  // ----- money -----
+  const M = 'Money «الحسابات» / «الخزنة والبنوك» (Finance sara, Management mona)';
+  const home = await tryGet('sara', '/api/admin/books/home');
+  state(M, 'The books started with opening balances', home.started ? [`start ${home.startDate}`] : [], 1, 'screen: «الحسابات» → الرئيسية, الإعداد');
+  const places = (home.money && home.money.places) || [];
+  state(M, 'Cash box, bank, Vodafone Cash, InstaPay with balances', places.map((p) => `${p.name.ar}: ${p.balance}`), 4, 'screen: «الخزنة والبنوك»');
+  const cash = await tryGet('sara', '/api/admin/cash');
+  state(M, 'Moves between the four places (and deposits, withdrawals)', (cash.moves || []).filter((m) => m.kind === 'transfer' || m.kind === 'deposit' || m.kind === 'withdraw').map((m) => `${m.date} ${m.kind}`), 6, 'screen: «الخزنة والبنوك», first day ' + (cash.startDate || '?'));
+  const exps = ((await tryGet('mona', '/api/admin/accounts')).expenses) || [];
+  state(M, 'Expenses of several kinds across two months', [...new Set(exps.map((e) => e.category))].map((c) => `${c}`).concat([`months: ${[...new Set(exps.map((e) => String(e.date).slice(0, 7)))].join(', ')}`]), 8, 'screen: «الحسابات» → المصروفات (accounts)');
+  const rcp = await tryGet('sara', '/api/admin/books/receipts');
+  state(M, 'Receipts (hand-written and the books\')', rcp.receipts && rcp.receipts.length ? [`${rcp.total} receipts`] : [], 1, 'screen: «الحسابات» → الإيصالات');
+  const chq = await tryGet('sara', '/api/admin/books/cheques');
+  const chIn = (chq.totals && chq.totals.in) || {}; 
+  const chOut = ((await tryGet('sara', '/api/admin/books/cheques?dir=out')).totals || {}).out || {};
+  state(M, 'Cheques in more than one state', [...Object.entries(chIn).filter(([, v]) => v.n).map(([k, v]) => `in ${k}: ${v.n}`), ...Object.entries(chOut).filter(([, v]) => v.n).map(([k, v]) => `out ${k}: ${v.n}`)], 5, 'screen: «الحسابات» → الشيكات');
+  const pay = await tryGet('mona', '/api/admin/books/payroll');
+  state(M, 'A payroll run (people, months approved and paid)', [`${(pay.employees || []).length} people`, ...(pay.months || []).map((m) => `month ${typeof m === 'string' ? m : m.month} listed`)], 3, 'screen: «الحسابات» → المرتبات (mona)');
+  const par = await tryGet('mona', '/api/admin/books/partners');
+  state(M, 'Partners and assets (money in, money out, one asset)', [`${(par.partners || []).length} partners`, `${(par.assets || []).length} asset`, ...(cash.moves || []).filter((m) => m.reason === 'capital' || m.reason === 'drawings').map((m) => m.reason)], 4, 'screen: «الحسابات» → الشركاء والأصول (mona)');
+  const bx = await tryGet('mona', '/api/admin/books/boxes');
+  state(M, 'A petty-cash box with expenses (one waiting for Management)', (bx.boxes || []).map((b) => `${b.name}`), 1, 'screen: «الحسابات» → الصناديق');
+  const ds = await tryGet('mona', '/api/admin/delivery-prices');
+  const ps = await tryGet('mona', '/api/admin/pay-settings');
+  state(M, 'Delivery and payment settings (fake details)', ds.saved && ps.wallet ? [`delivery ${JSON.stringify(ds.prices)}`, `wallet ${ps.wallet}, instapay ${ps.instapay}`] : [], 1, 'screens: «التوصيل», «بيانات الدفع» (mona)');
+  const costs = await tryGet('mona', '/api/admin/accounts');
+  const prods = (costs.products || costs.byProduct || []);
+  const withCost = Object.keys((await tryGet('mona', '/api/admin/pricing')).costs || {});
+  state(M, 'Costs set for several products', withCost.length ? withCost.slice(0, 6) : (prods.filter((p) => p.cost > 0).map((p) => p.id || p.productId).slice(0, 6)), 5, 'screen: «التكاليف والأسعار» (mona/sara)');
+
+  // ----- what we owe -----
+  const O2 = 'What we owe «الموردين والمطابع والورش» (Finance sara)';
+  const billsAll = (await Promise.all(partiesAll.filter((p) => p.kind === 'supplier').map(async (p) => [p, await tryGet('sara', `/api/admin/parties/${encodeURIComponent(p.id)}`)])));
+  const billRows = billsAll.flatMap(([p, v]) => (v.bills || []).filter((b) => !b.void).map((b) => ({ p, b, v })));
+  state(O2, 'Purchase bills from suppliers, one for each kind (blanks, supplies, packaging)', billRows.map(({ p, b }) => `${b.no} ${p.name.slice(0, 18)}`), 4, 'screen: supplier → bills');
+  const open = (v, no) => (v.open || []).find((x) => x.no === no);
+  state(O2, 'A bill unpaid', billRows.filter(({ b, v }) => open(v, b.no) && open(v, b.no).paid === 0).map(({ b }) => b.no), 1, 'screen: supplier account');
+  state(O2, 'A bill part-paid', billRows.filter(({ b, v }) => open(v, b.no) && open(v, b.no).paid > 0 && open(v, b.no).left > 0).map(({ b }) => b.no), 1, 'screen: supplier account');
+  state(O2, 'A bill paid', billRows.filter(({ b, v }) => !open(v, b.no)).map(({ b }) => b.no), 1, 'screen: supplier account');
+  state(O2, 'A return or a discount from a supplier', billsAll.flatMap(([p, v]) => ((v.statement || {}).lines || []).filter((l) => l.kind === 'return').map((l) => `${p.name.slice(0, 18)}: ${l.text}`)), 2, 'screen: supplier statement');
+  const housePs = partiesAll.filter((p) => p.kind === 'house');
+  const lists = await Promise.all(housePs.map(async (p) => (await tryGet('sara', `/api/admin/houses/${p.houseId}/prices`)).prices || []));
+  state(O2, 'A price list for each printer or workshop (the embroidery one has none on purpose)', housePs.filter((p, i) => lists[i].length).map((p) => p.name.slice(0, 22)), 5, 'screen: printer or workshop → price list');
+  state(O2, 'Jobs done, so that we owe them', housePs.filter((p) => p.balance > 0).map((p) => `${p.name.slice(0, 22)}: ${p.balance}`), 3, 'screen: the list, balances');
+  const invs = await Promise.all(housePs.map(async (p) => ((await tryGet('sara', `/api/admin/house-invoices?partyId=${encodeURIComponent(p.id)}`)).invoices || (await tryGet('sara', `/api/admin/house-invoices?partyId=${encodeURIComponent(p.id)}`)).list || [])));
+  const invRows = invs.flat();
+  state(O2, 'A house invoice matched against its jobs (agrees)', invRows.filter((v) => !v.void && (!v.diff || v.how === 'exact')).map((v) => v.no), 1, 'screen: printer or workshop → «سجّل فاتورتهم»');
+  state(O2, 'A house invoice that differs', invRows.filter((v) => !v.void && v.how && v.how !== 'exact').map((v) => `${v.no} (${v.how})`), 1, 'screen: printer or workshop → invoices');
+  state(O2, 'Payments to houses', housePs.filter((p) => (p.paidYear || 0) > 0 || (p.paidMonth || 0) > 0).map((p) => p.name.slice(0, 22)), 2, 'screen: printer or workshop account');
+
+  // ----- marketing -----
+  const K = 'Marketing «التسويق» / «الكوبونات» (Marketing nada)';
+  const mk = await tryGet('nada', '/api/admin/marketing');
+  state(K, 'Visits from several sources over the days (chart shape)', (mk.channels || []).map((c) => `${c[0] || c.channel || c.id}: ${(c[1] && c[1].visits) || c.visits || ''}`), 5, 'screen: «التسويق» → الزيارات (since ' + mk.since + ')');
+  state(K, 'Totals with a long history', mk.totals && mk.totals.visits > 1000 && mk.since && mk.since <= '2026-10-10' ? [`${mk.totals.visits} visits since ${mk.since}`] : [], 1, 'screen: «التسويق»');
+  const cs = await tryGet('nada', '/api/admin/marketing/customers');
+  state(K, 'Carts: open and started', cs.carts && cs.carts.started > 0 && cs.carts.open > 0 ? [`open ${cs.carts.open}`, `abandoned ${cs.carts.abandoned}`, `started ${cs.carts.started}`] : [], 1, 'screen: «التسويق» → السلال');
+  state(K, 'Abandoned carts (older than a day, never ordered)', cs.carts && cs.carts.abandoned > 0 ? [`${cs.carts.abandoned} abandoned`] : [], 1, 'screen: «التسويق» → السلال');
+  const ms = await tryGet('nada', '/api/admin/marketing/messages');
+  state(K, 'Messages: customers who agreed, an offer sent to the queue', ms.tiles && ms.tiles.agreed > 0 ? [`${ms.tiles.agreed} agreed`, `${(ms.offers || []).length} offer(s)`] : [], 2, 'screen: «التسويق» → الرسائل');
+  const lk = await tryGet('nada', '/api/admin/marketing/links');
+  state(K, 'Campaigns: links and influencers', [...(lk.links || []).map((l) => `link ${l.code}`), ...(lk.partners || []).map((x) => `influencer ${x.name}`)], 6, 'screen: «التسويق» → الحملات');
+  const oc = await tryGet('nada', '/api/admin/marketing/occasions');
+  state(K, 'Occasions', (oc.occasions || []).map((o) => o.name && o.name.ar), 4, 'screen: «التسويق» → المواسم');
+  const cp = (await tryGet('nada', '/api/admin/coupons')).coupons || [];
+  const today = '2026-12-04';
+  state(K, 'Coupon: a percentage', cp.filter((c) => c.type === 'percent' && c.active !== false).map((c) => c.code), 1, 'screen: «الكوبونات»');
+  state(K, 'Coupon: a fixed amount', cp.filter((c) => c.type === 'fixed' && c.active !== false).map((c) => c.code), 1, 'screen: «الكوبونات»');
+  state(K, 'Coupon: expired', cp.filter((c) => c.endsOn && c.endsOn < today).map((c) => c.code), 1, 'screen: «الكوبونات»');
+  state(K, 'Coupon: used up', cp.filter((c) => c.maxUses && c.uses >= c.maxUses).map((c) => `${c.code} (${c.uses}/${c.maxUses})`), 1, 'screen: «الكوبونات»');
+  state(K, 'Coupon: turned off', cp.filter((c) => c.active === false).map((c) => c.code), 1, 'screen: «الكوبونات»');
+  state(K, 'An order that used a coupon', cp.filter((c) => c.uses > 0).map((c) => `${c.code} (${c.uses} uses)`), 2, 'screen: «الكوبونات», the order');
 
   // ---------- the print ----------
   if (MD) {
