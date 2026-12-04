@@ -460,7 +460,7 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
     if (e.kind === 'payment') return `${ar ? 'دفعة' : 'Payment'} (${placeName(e.placeId)})${e.ref ? ` ${e.ref}` : ''}`;
     if (e.kind === 'cheque') return `${ar ? 'شيك' : 'Cheque'} ${e.no || ''}`; // (acct: stage 3)
     if (e.kind === 'asset') return `${ar ? 'أصل' : 'Machine'}: ${e.text || ''}`; // (acct: stage 5)
-    if (e.kind === 'gap') return `${ar ? 'خامات سادة على الورشة' : 'Our blanks charged to them'}: ${e.text || ''}`; // (wh: stage 3)
+    if (e.kind === 'gap') return `${ar ? 'خامات سادة على المطبعة/الورشة' : 'Our blanks charged to the printer or workshop'}: ${e.text || ''}`; // (wh: stage 3)
     if (e.kind === 'extra') return `${ar ? 'مصاريف زيادة على فاتورة' : 'Extra charge on invoice'} ${e.no || ''}: ${e.text || ''}`; // (ni: D-72)
     return `${ar ? 'مرتجع / خصم' : 'Return / discount'}: ${e.text}`;
   };

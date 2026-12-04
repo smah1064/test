@@ -356,6 +356,7 @@ Object.assign(window.POD_STRINGS, {
   'fin.m.deposit': ['Deposit', 'إيداع'],
   'fin.m.withdraw': ['Withdrawal', 'سحب'],
   'fin.tag.supplier': ['Supplier', 'مورد'],
+  'fin.tag.house': ['Printer / workshop', 'مطبعة/ورشة'],
   'fin.tag.expense': ['Expense', 'مصروف'],
   'fin.tag.transfer': ['Transfer', 'تحويل'],
   'fin.tag.refund': ['Refund', 'استرجاع'],
@@ -467,7 +468,8 @@ Object.assign(window.POD_STRINGS, {
   'fin.mt.wasteOf': ['Waste of {name}', 'هالك {name}'],
   'fin.mt.low': ['Low', 'قليل'],
   'fin.mt.neg': ['Below zero: used with no stock', 'بالسالب: اتسحب من غير مخزون'],
-  'fin.mt.remakeHint': ['A piece spoiled and made again? Record it here as waste.', 'قطعة باظت واتعملت تاني؟ سجّلها هنا هالك.'],
+  // (A printer's or workshop's mistake is charged to them by default (#240 N-3): only our own goes here. #282 W6.)
+  'fin.mt.remakeHint': ['A piece spoiled at our place? Record it here as waste. A printer\'s or workshop\'s mistake is charged to them when it is made again.', 'قطعة باظت عندنا؟ سجّلها هنا هالك. لو الغلط من المطبعة أو الورشة، بيتحسب عليهم لما تتعمل تاني.'],
   'fin.mt.archived': ['Not used any more', 'مبقيناش نستخدمه'],
   'fin.mt.gift': ['Gift', 'هدية'],
   'fin.mt.unit': ['Unit: {unit}', 'الوحدة: {unit}'],

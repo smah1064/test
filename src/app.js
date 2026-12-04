@@ -8144,7 +8144,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     ids: enAr('designs', 'التصميمات'), hidden: enAr('paused', 'متوقف'), deleted: enAr('deleted', 'ممسوح'), share: enAr('share link', 'لينك المشاركة'),
     nameEn: enAr('English name', 'الاسم بالإنجليزي'), nameAr: enAr('Arabic name', 'الاسم بالعربي'), items: enAr('designs', 'التصميمات'),
     // The finance panel's requests (QA, 29 Nov: the card showed "placeId cash").
-    placeId: enAr('place', 'المكان'), partyId: enAr('account', 'الحساب'), materialId: enAr('material', 'الخامة'), qty: enAr('quantity', 'الكمية'),
+    placeId: enAr('place', 'المكان'), partyId: enAr('account', 'الحساب'), materialId: enAr('stock item', 'الصنف'), // (never plain «خامة»: #282 W3) qty: enAr('quantity', 'الكمية'),
     kind: enAr('which', 'النوع'), from: enAr('from', 'من'), to: enAr('to', 'لـ'), fee: enAr('fee on the way', 'رسوم التحويل'), counted: enAr('money found', 'الفلوس اللي اتعدت'),
     paidNow: enAr('paid now', 'اتدفع منها دلوقتي'), lines: enAr('lines', 'البنود'), no: enAr('bill number', 'رقم الفاتورة'), dueDate: enAr('due on', 'ميعاد الدفع'),
     text: enAr('details', 'البيان'), ref: enAr('reference', 'المرجع'), reopen: enAr('open it again', 'يتفتح تاني'),
@@ -11700,7 +11700,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const c = store.mutate((db) => stock.undoCount(db, req.params.id, new Date().toISOString()));
     if (!c) throw new HttpError(404, 'notFound');
     const m = stock.materialOf(store.db, c.materialId);
-    res.locals.summary = enAr(`Took back a stock count: ${m ? m.name : ''} (${dayWords(c.date, 'en')})`, `شال جرد خامة: ${m ? m.name : ''} (${dayWords(c.date, 'ar')})`);
+    res.locals.summary = enAr(`Took back a stock count: ${m ? m.name : ''} (${dayWords(c.date, 'en')})`, `شال جرد صنف: ${m ? m.name : ''} (${dayWords(c.date, 'ar')})`);
     res.json({ ok: true });
   });
 

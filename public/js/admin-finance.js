@@ -2677,7 +2677,7 @@ window.AdminFinance = (() => {
     switch (m.kind) {
       case 'customer': return { text: t('fin.m.customer', { no: orderRef(m.orderNo) }), tag: '' };
       case 'refund': return { text: t('fin.m.refund', { no: orderRef(m.orderNo) }), tag: t('fin.tag.refund') };
-      case 'supplier': return { text: [t('fin.m.supplier', { name: m.party || '' }), m.ref ? ltr(m.ref) : ''].filter(Boolean).join(SEP()), tag: t('fin.tag.supplier') };
+      case 'supplier': return { text: [t('fin.m.supplier', { name: m.party || '' }), m.ref ? ltr(m.ref) : ''].filter(Boolean).join(SEP()), tag: t(/^h-/.test(String(m.partyId || '')) ? 'fin.tag.house' : 'fin.tag.supplier') }; // (a printer or workshop is never «مورد»: #282 W1)
       case 'expense': return { text: [t('fin.m.expense'), m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.expense') };
       case 'transfer': return { text: [t('fin.m.transfer', { from: name(m.from || m.placeId), to: name(m.to || m.placeId) }), m.fee ? t('fin.m.fee', { amount: money(m.fee) }) : '', m.text].filter(Boolean).join(SEP()), tag: t('fin.tag.transfer') };
       case 'deposit': return { text: [t(reasonKey('deposit', m.reason)) + partnerOf(m), m.text].filter(Boolean).join(SEP()), tag: '' };
