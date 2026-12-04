@@ -20,6 +20,8 @@
 const MM_PER_PT = 25.4 / 72;
 const STEEL_G_PER_CM3 = 7.85;
 // (Arabic lines keep numbers apart from Latin codes and symbols, so right-to-left text keeps them in order.)
+// (The sheet the piece is cut from, said as «الصاج» / "Sheet": never a plain «الخامة» / "Material", which could mean a blank
+// or a production supply. Owner's rule, 3 Dec 2026.)
 const MATERIAL = { en: '1.5 mm cold-rolled mild steel (DC01)', ar: 'صاج حديد مدرفل على البارد، سمك 1.5 مم' };
 const SHAPE_NAME = {
   round: { en: 'Round', ar: 'دايرة' },
@@ -155,7 +157,7 @@ function jobSheetPdf(d) {
     const facts = [
       ['Product', 'المنتج', d.product.en, d.product.ar],
       ['Size and shape', 'المقاس والشكل', `${d.sizeCm} cm, ${d.shape ? d.shape.en : 'shape not found'}`, `${d.sizeAr} سم، ${d.shape ? d.shape.ar : 'الشكل مش معروف'}`],
-      ['Material', 'الخامة', MATERIAL.en, MATERIAL.ar],
+      ['Sheet', 'الصاج', MATERIAL.en, MATERIAL.ar],
       ['Finish', 'التشطيب', `Powder coat: ${d.color.en}${d.hex ? ` (${d.hex})` : ''}`, `دهان إلكتروستاتيك ${d.color.ar || d.color.en}`],
       ['Standoffs', 'الفواصل', '4 x 20 mm, included', '4 فواصل طول الواحد 20 مم، مرفقة'],
       ['Text', 'النص', d.names.en, d.names.ar],
@@ -230,13 +232,13 @@ function orderReadme(d) {
   const holesEn = d.holes.map((h, i) => `  ${i + 1}: x ${r1(h.x)}, y ${r1(h.y)} (mm from the top-left), diameter ${r1(2 * h.r)} mm`);
   ar.push(`إبداع · ebda3.me — ملفات ورشة المعدن: ${d.product.ar} — طلب رقم ${d.number}`);
   ar.push(`المقاس: ${d.sizeAr} سم، الشكل: ${d.shape ? d.shape.ar : 'مش معروف'}.`);
-  ar.push(`الخامة: ${MATERIAL.ar}. التشطيب: دهان إلكتروستاتيك ${d.color.ar || d.color.en}${d.hex ? ` (${d.hex})` : ''}، بعد القص.`);
+  ar.push(`الصاج: ${MATERIAL.ar}. التشطيب: دهان إلكتروستاتيك ${d.color.ar || d.color.en}${d.hex ? ` (${d.hex})` : ''}، بعد القص.`);
   if (d.names.ar) ar.push(`النص: ${d.names.ar}`);
   ar.push('', 'الملفات:');
   ar.push(`- ${d.base}-cut.dxf: ملف القص (DXF بالملي، الطبقات: OUTSIDE الحافة الخارجية، INSIDE القطع الداخلية، HOLES فتحات التعليق الأربعة).`);
   ar.push(`- ${d.base}-cut.svg: نفس القص كـ SVG بالملي (خطوط حمرا رفيعة = قص).`);
   ar.push(`- ${d.base}-preview.png: شكل القطعة بلون التشطيب.`);
-  ar.push(`- ${d.base}-job-sheet.pdf: ورقة الشغل (A4): الصورة والمقاس والخامة واللون ومواضع الفتحات وطول القص ووزن الصاج.`);
+  ar.push(`- ${d.base}-job-sheet.pdf: ورقة الشغل (A4): الصورة والمقاس ونوع الصاج واللون ومواضع الفتحات وطول القص ووزن الصاج.`);
   ar.push('', `فتحات التعليق (${d.holes.length}):`, ...holesAr);
   ar.push('', `طول القص ${(d.cutLengthMm / 1000).toFixed(2)} م، ${d.pierces} ثقب بادئ، مساحة المعدن ${Math.round(d.areaMm2 / 100)} سم²، الوزن حوالي ${d.weightKg.toFixed(2)} كجم.`);
   ar.push('الفواصل: 4 × 20 مم، مرفقة مع الطلب.');
@@ -245,13 +247,13 @@ function orderReadme(d) {
 
   en.push(`ebda3.me — metal workshop files: ${d.product.en} — order ${d.number}`);
   en.push(`Size: ${d.sizeCm} cm, shape: ${d.shape ? d.shape.en : 'not found'}.`);
-  en.push(`Material: ${MATERIAL.en}. Finish: powder coat ${d.color.en}${d.hex ? ` (${d.hex})` : ''}, applied after cutting.`);
+  en.push(`Sheet: ${MATERIAL.en}. Finish: powder coat ${d.color.en}${d.hex ? ` (${d.hex})` : ''}, applied after cutting.`);
   if (d.names.all) en.push(`Text: ${d.names.all}`);
   en.push('', 'Files:');
   en.push(`- ${d.base}-cut.dxf: the cutting file (DXF, mm; layers OUTSIDE = the outer edge, INSIDE = inner cut-outs, HOLES = the 4 hanging holes).`);
   en.push(`- ${d.base}-cut.svg: the same cut as SVG in mm (thin red lines = cut).`);
   en.push(`- ${d.base}-preview.png: the piece in its finish colour.`);
-  en.push(`- ${d.base}-job-sheet.pdf: the A4 job sheet: picture, size, material, colour, hole positions, cut length, steel weight.`);
+  en.push(`- ${d.base}-job-sheet.pdf: the A4 job sheet: picture, size, sheet type, colour, hole positions, cut length, steel weight.`);
   en.push('', `Hanging holes (${d.holes.length}):`, ...holesEn);
   en.push('', `Cut length ${(d.cutLengthMm / 1000).toFixed(2)} m, ${d.pierces} pierces, metal area ${Math.round(d.areaMm2 / 100)} cm2, weight about ${d.weightKg.toFixed(2)} kg.`);
   en.push('Standoffs: 4 x 20 mm, included with the order.');
