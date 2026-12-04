@@ -1180,7 +1180,9 @@
   // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)
   const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
   function sendHistory(item) {
-    const list = (item.sends || []).slice(-3).reverse();
+    // (To be made again: the earlier trip's sends aren't shown, or it read as already at the printer. #277.)
+    const since = item.redo && item.status === 'queued' ? String(item.redo.at || '') : '';
+    const list = (item.sends || []).filter((x) => !since || String(x.at) > since).slice(-3).reverse();
     if (!list.length) return '';
     // (The printing house's name in its own direction: "Print Co." keeps its dot on an Arabic page.)
     return `<div class="send-history">${list.map((x) => `<div>📤 ${tIsolated('houses.sentLine', { channel: t(x.channel === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'), date: when(x.at) }, { house: x.houseName })}</div>`).join('')}</div>`;
@@ -4980,7 +4982,7 @@
   if (window.AdminWarehouse) AdminWarehouse.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), sentForApproval }); // wh:
   // «التسويق» (#139, stage 1).
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
-  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
+  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), paysField });
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
   AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? AdminLibrary.goToDesign(id, o) : undefined) });

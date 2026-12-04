@@ -247,3 +247,41 @@ test('who pays for a remake (no printing in house, #240 N-3): the printer or wor
   await send();
   assert.strictEqual(await balance(), 120, 'made again at our cost: charged');
 });
+
+test('#277: «اعملها تاني» on a delivered piece asks who pays: the printer by default (no new charge), «علينا إحنا» charged; the printer\'s redo is counted', async () => {
+  const h = (await admin('/api/admin/houses', 'POST', { name: 'Calendar House', whatsapp: '01099994444' })).json;
+  await admin(`/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'mug', sizeId: null, first: 40 }] });
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  const due = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  const send = async () => assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due, formats: ['pdf'] })).status, 200);
+  const balance = async () => (await admin(`/api/admin/parties/h-${h.id}`)).json.summary.balance;
+  const deliver = async () => {
+    assert.strictEqual((await admin(`/api/admin/items/${itemId}/house-back`, 'POST', {})).status, 200);
+    assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+    const r = await admin(`/api/admin/orders/${order.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'T1', delivered: true });
+    assert.strictEqual(r.status, 200, r.text);
+  };
+  await send();
+  await deliver();
+  assert.strictEqual(await balance(), 40);
+  // The customer reports it; the problems screen's «اعملها تاني»: the printer pays (the default).
+  const r1 = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'Broken or faulty', redoPays: 'house' });
+  assert.strictEqual(r1.status, 200, r1.text);
+  let it = (await admin('/api/admin/queue')).json.waiting.find((i) => i.id === itemId);
+  assert.strictEqual(it.redo.pays, 'house');
+  assert.strictEqual(it.redo.houseId, h.id, 'about the printer that made it');
+  assert.strictEqual(it.redo.reason, 'Broken or faulty');
+  await send();
+  assert.strictEqual(await balance(), 40, 'made again free: no second charge');
+  // Statistics: the printer's «اتعمل تاني» counts it.
+  assert.strictEqual((await admin('/api/admin/house-jobs')).json.houses.find((x) => x.id === h.id).redosMonth, 1);
+  // Made again once more, our mistake: charged.
+  await deliver();
+  const r2 = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'Our file', redoPays: 'us' });
+  assert.strictEqual(r2.status, 200, r2.text);
+  it = (await admin('/api/admin/queue')).json.waiting.find((i) => i.id === itemId);
+  assert.strictEqual(it.redo.pays, 'us');
+  await send();
+  assert.strictEqual(await balance(), 80, '«علينا إحنا»: the new trip is charged');
+});

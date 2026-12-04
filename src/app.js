@@ -5569,7 +5569,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (A refund needs a paid order: said on the report itself, also when it is about the whole order. QA #104.)
       orderPaid: Boolean(o.payment && o.payment.status === 'paid'),
       item: idx >= 0 ? adminItem(o, o.items[idx], idx) : null,
+      // (The printer or workshop that made the piece last: named in «اعملها تاني»'s «على حساب مين؟». #277.)
+      madeBy: idx >= 0 ? lastMaker(o.items[idx]) : null,
     };
+  };
+  /** The printer or workshop that made an item last ({ houseId, houseName }), or null. */
+  const lastMaker = (it) => {
+    const t = (it.house && it.house.houseId && it.house) || (it.houseDone && it.houseDone.houseId && it.houseDone) || (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0];
+    return t ? { houseId: t.houseId, houseName: t.houseName || null } : null;
   };
   app.get('/api/admin/problems', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const list = [];
@@ -10152,6 +10159,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
+      } else if (status === 'queued' && ['printed', 'shipped'].includes(prevStatus) && String((req.body || {}).redoReason || '').trim()) {
+        // Made again after it was finished, shipped or delivered («اعملها تاني» in «مشاكل العملاء»): the same question as
+        // Production's redo, about the printer or workshop that made it last (Management, 4 Dec 2026, #277 option A).
+        // The printer pays by default (sent to it again: no new charge); «علينا إحنا», Management only: the next trip there
+        // is charged as any other, so the remake's cost reaches «الأرباح والطلبات» and the books.
+        const last = houseBefore && houseBefore.houseId ? houseBefore : it.houseDone && it.houseDone.houseId ? it.houseDone : (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0] || null;
+        const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+        const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
+        if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+        if (last) {
+          it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: last.houseName || null, houseId: last.houseId, reason: why, pays, after: prevStatus };
+          it.redos = [...(it.redos || []), it.redo].slice(-10);
+          redone = it.redo;
+        }
       }
       if (status === 'printed') delete it.redo;
       // Done: its product's materials come out of stock, once (the finance panel, part 3). Never blocked: with none in

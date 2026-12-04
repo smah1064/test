@@ -194,6 +194,10 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   await page.click('#tab-problems [data-prb="remake"]');
   await page.waitForSelector('dialog.ask-form[open]');
   assert.match(await page.textContent('dialog.ask-form h3'), /نعمل مج سيراميك من الطلب .*تاني؟/);
+  // «على حساب مين؟» as in Production (#277): the printer or workshop by default; «علينا إحنا» for Management.
+  assert.match(await page.textContent('dialog.ask-form'), /على حساب مين؟/);
+  assert.strictEqual(await page.inputValue('dialog.ask-form select[name="pays"]'), 'house');
+  assert.deepStrictEqual(await page.$$eval('dialog.ask-form select[name="pays"] option', (os) => os.map((x) => x.value)), ['house', 'us']);
   await page.click('dialog.ask-form [value="ok"]');
   await waitToast(page, /رجعت للإنتاج/);
   assert.strictEqual(await itemStatus(), 'queued');
