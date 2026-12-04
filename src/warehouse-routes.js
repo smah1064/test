@@ -1475,7 +1475,8 @@ function mount(app, deps) {
    * (the place the blanks leave from: by default the place the first order is reserved at when the person works there,
    * else their own). Answers whether this person hands over (`canHand`: «wh.workshop» and the place is theirs) and who
    * (`hander`), the places (several only), and each job's lines: what it still takes (`need`), what the place's shelf has
-   * free (`shelf`: less waste waiting), what is reserved for it there (`reserved`), what goes on the slip by default
+   * (`shelf`, as the item's line shows it) and what of it waste waiting for Management holds (`wasteHeld`, #222: never on
+   * a slip; #282 point 6), what is reserved for it there (`reserved`), what goes on the slip by default
    * (`onSlip`: the shelf going to the jobs in the order sent), and when short (`short`), our other places that have it
    * free (`elsewhere`: a transfer or that place's own slip; proposal 4 is stage 2).
    * Stage 2 (proposals 4 and 15): whoever sends without the tick (or not working at that place) sees the block too: the
@@ -1495,11 +1496,14 @@ function mount(app, deps) {
     const res0 = reservedNow();
     const reservedBy = new Map(res0.items.map((x) => [x.item.id, x]));
     const heldAt = new Map();
-    const freeAt = (p, m, vid) => {
+    // (#282 point 6: the place's shelf as «المخزن» and the job's row in «الإنتاج» show it (the item's line: waste waiting
+    // included, #222); what waste waiting holds of it is said apart, and only the rest (`freeAt`) goes on a slip.)
+    const shelfAt = (p, m, vid) => stock.stockOf(db, m.id, { variantId: stock.byVariant(m) ? vid : undefined, placeId: p }).qty;
+    const heldOn = (p, m, vid) => {
       if (!heldAt.has(p)) heldAt.set(p, whHouse.wasteHeld(db, p));
-      const shelf = stock.stockOf(db, m.id, { variantId: stock.byVariant(m) ? vid : undefined, placeId: p }).qty;
-      return Math.round((shelf - ((heldAt.get(p).get(whHouse.keyOf(m.id, vid)) || {}).qty || 0)) * 1000) / 1000;
+      return (heldAt.get(p).get(whHouse.keyOf(m.id, vid)) || {}).qty || 0;
     };
+    const freeAt = (p, m, vid) => Math.round((shelfAt(p, m, vid) - heldOn(p, m, vid)) * 1000) / 1000;
     const left = new Map();
     // (Stage 3, proposal 13, picture ni-w6b: the printer or workshop chosen (`house`) holds free pieces of ours: they are
     // counted first, set aside for the job with the send, and only the rest goes on the slip.)
@@ -1526,7 +1530,8 @@ function mount(app, deps) {
           const theirs = reservedLines(p).get(k) || 0;
           return { placeId: p, name: placeLabel(p), free: Math.round((freeAt(p, m, l.variantId) - theirs) * 1000) / 1000, keepers: keepersAt(db, p) };
         }).filter((x) => x.free > 1e-9) : [];
-        return { materialId: l.materialId, variantId: l.variantId, ...lineInfo(l.materialId, l.variantId), need: l.qty, shelf: freeAt(from, m, l.variantId), reserved: rl ? Math.min(rl.qty, l.qty) : 0, onSlip,
+        const held = heldOn(from, m, l.variantId);
+        return { materialId: l.materialId, variantId: l.variantId, ...lineInfo(l.materialId, l.variantId), need: l.qty, shelf: shelfAt(from, m, l.variantId), ...(held > 1e-9 ? { wasteHeld: held } : {}), reserved: rl ? Math.min(rl.qty, l.qty) : 0, onSlip,
           ...(short > 1e-9 ? { short } : {}), ...(elsewhere.length ? { elsewhere } : {}),
           ...(fromHouse > 1e-9 ? { takesHouse: true } : {}),
           ...(freeShown.get(k) > 1e-9 ? { houseFree: freeShown.get(k), fromHouse, fromOrders: [...new Map(takes.map((x) => [x.orderNo, { orderNo: x.orderNo, hoNo: x.hoNo, cancelledAt: x.cancelledAt }])).values()] } : {}) };

@@ -131,7 +131,7 @@ test('the job\'s «إرسال للمطبعة/الورشة» form: «الخامة
   await page.waitForSelector(`#na-panel [data-whs="${o.id}"] [data-whs-q]`);
   const block = (await page.textContent(`#na-panel [data-whs="${o.id}"]`)).replace(/[\u2066-\u2069]/g, '');
   for (const re of [/الخامة السادة اللي رايحة معاها/, /تيشيرت قطن سادة/, new RegExp(o.no)]) assert.match(block, re);
-  assert.strictEqual(await page.inputValue(`#na-panel [data-whs="${o.id}"] [data-whs-q]`), '1');
+  assert.strictEqual(await page.inputValue(`#na-panel [data-whs="${o.id}"] [data-whs-q]`), '١', 'the page\'s digits (#282 point 5)');
   assert.strictEqual(await page.locator('#na-panel [data-wh-slip]').count(), 0, 'one way: the slip goes with the send');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
