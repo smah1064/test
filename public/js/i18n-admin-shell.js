@@ -199,7 +199,7 @@ Object.assign(window.POD_STRINGS, {
   'dpay.lineLead': ['Payments:', 'الدفع:'],
   // Review.
   'rv.mineH': ['Waiting for your review ({n})', 'مستنية مراجعتك ({n})'],
-  'rv.mineLine': ['Oldest first. Nothing here prints before you approve it.', 'الأقدم الأول. مفيش حاجة هنا بتتطبع قبل ما توافق عليها.'],
+  'rv.mineLine': ['Oldest first. Nothing here is made before you approve it.', 'الأقدم الأول. مفيش حاجة هنا بتتعمل قبل ما توافق عليها.'],
   'rv.mineNone': ['Nothing is waiting for your review. Designs that need your decision show here.', 'مفيش حاجة مستنية مراجعتك. التصميمات اللي محتاجة قرارك هتظهر هنا.'],
   'rv.theirsH': ['Waiting for the customer ({n})', 'مستنية العميل ({n})'],
   'rv.theirsLine': ['Nothing for you to do unless the customer is slow.', 'مفيش حاجة مطلوبة منك غير لو العميل اتأخر.'],

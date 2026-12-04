@@ -55,7 +55,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.pl.elsewhere': ['{place} has {n}', 'فيه {n} في {place}'],
   'wh.pl.elsewhereAny': ['{place} has it', 'فيه في {place}'],
   'wh.pl.noteAt': ['at {place}', 'في {place}'],
-  'wh.lead.home': ['Everything we keep: blanks, production supplies and packaging: what came in, what went out and to whom, and what is at printers & workshops. Zero stock never stops printing: a warning, and the item goes on the “to buy” list.', 'كل اللي عندنا من خامات سادة ومستلزمات إنتاج وتغليف: إيه اللي دخل، إيه اللي خرج ولمين، وإيه اللي عند المطابع والورش. صفر مخزون عمره ما بيوقّف الطباعة: بيطلع تنبيه والصنف يدخل قائمة الشراء.'],
+  'wh.lead.home': ['Everything we keep: blanks, production supplies and packaging: what came in, what went out and to whom, and what is at printers & workshops. Zero stock never stops an order: a warning, and the item goes on the “to buy” list.', 'كل اللي عندنا من خامات سادة ومستلزمات إنتاج وتغليف: إيه اللي دخل، إيه اللي خرج ولمين، وإيه اللي عند المطابع والورش. صفر مخزون عمره ما بيوقّف طلب: بيطلع تنبيه والصنف يدخل قائمة الشراء.'],
   'wh.loading': ['Loading…', 'بيحمّل…'],
   'wh.close': ['Close', 'اقفل'],
   'wh.mgOnly': ['Management & Finance only', 'الإدارة والحسابات بس'],

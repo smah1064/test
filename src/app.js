@@ -655,7 +655,7 @@ const REFUSED_AREAS = {
   files: ['the print files', 'ملفات الطباعة'], houses: ['the printers & workshops', 'المطابع والورش'], library: ['Ready designs', 'التصميمات الجاهزة'],
   notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
   'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
-  queue: ['the print queue', 'قائمة الطباعة'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
+  queue: ['Production', 'الإنتاج'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
 };
 function refusedArea(key) {
   const m = /^\S+ \/api\/admin\/([a-z-]+)/.exec(String(key));

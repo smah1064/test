@@ -366,7 +366,7 @@ const MESSAGES = {
   drinkwareBand: { en: 'The print band must fit inside the cup\'s height (band top + band height up to the full height).', ar: 'منطقة الطباعة لازم تكون جوه ارتفاع الكوباية (بدايتها + ارتفاعها مايزيدوش عن الارتفاع كله).' },
   drinkwareHandle: { en: 'Check the handle: its bottom must be lower than its top and inside the cup\'s height.', ar: 'راجع اليد: نهايتها لازم تكون تحت بدايتها وجوه ارتفاع الكوباية.' },
   drinkwareTemplate: { en: 'This product was made with a different handle setting. Make a new product from measurements instead.', ar: 'المنتج ده اتعمل بإعداد يد مختلف. اعمل منتج جديد من المقاسات بدل كده.' },
-  drinkwareInvalid: { en: 'These measurements don\'t make a cup we can print. Check them and try again.', ar: 'المقاسات دي متطلعش كوباية نقدر نطبع عليها. راجعها وجرّب تاني.' },
+  drinkwareInvalid: { en: 'These measurements don\'t make a cup that can be printed on. Check them and try again.', ar: 'المقاسات دي متطلعش كوباية ينفع يتطبع عليها. راجعها وجرّب تاني.' },
   notDrinkware: { en: 'This product wasn\'t made from measurements.', ar: 'المنتج ده متعملش من المقاسات.' },
   // (src/drinkware.js buildSpec: the builder's own checks, same limits.)
   photoProductBadKind: { en: 'Choose what it is: tumbler, cup, mug or bottle.', ar: 'اختار نوعه: تمبلر أو كوباية أو مج أو زمزمية.' },

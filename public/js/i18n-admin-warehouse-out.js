@@ -62,7 +62,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.readyDone': ['{no}: the ready piece is issued for {order}', '{no}: القطعة الجاهزة اتصرفت لطلب {order}'],
   // ---------- «اتصرف بدون إذن» ----------
   'wh.out.used': ['“Used without a note”', '«اتصرف بدون إذن»'],
-  'wh.out.usedSub': ['Marked done before it was issued: taken by itself so printing never stops', 'القطعة اتعلّم عليها «خلصت» قبل ما تتصرف: اتخصمت لوحدها عشان الطباعة متقفش'],
+  'wh.out.usedSub': ['Marked done before it was issued: taken by itself so the order isn\'t held up', 'القطعة اتعلّم عليها «خلصت» قبل ما تتصرف: اتخصمت لوحدها عشان الطلب ما يقفش'],
   'wh.out.doneAt': ['Done {when}', 'خلصت {when}'],
   'wh.out.markedBy': ['marked by {name}', 'علّمها {name}'],
   'wh.out.gift': ['Gift', 'هدية'],

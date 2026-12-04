@@ -749,7 +749,7 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
     : ar
       ? {
         subject: kind === 'proof' ? `طلبك رقم ${custNo(order.number, 'ar')}: محتاجين موافقتك على البروفة` : `طلبك رقم ${custNo(order.number, 'ar')}: محتاج تعديل قبل الطباعة`,
-        lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان نبدأ الطباعة.` : `راجعنا ${product} ومحتاج تعديل قبل ما نطبعه.`,
+        lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان الطباعة تبدأ.` : `راجعنا ${product} ومحتاج تعديل قبل ما يتطبع.`,
         button: kind === 'proof' ? 'راجع البروفة' : 'افتح الطلب',
         noteLabel: 'رسالة من إبداع:',
         order: 'صفحة طلبك:',
@@ -757,7 +757,7 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
       }
       : {
         subject: kind === 'proof' ? `Order no. ${custNo(order.number, 'en')}: please approve your proof` : `Order no. ${custNo(order.number, 'en')}: a change is needed before printing`,
-        lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so we can print.` : `We checked your ${product} and something needs changing before we print.`,
+        lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so printing can start.` : `We checked your ${product} and something needs changing before it is printed.`,
         button: kind === 'proof' ? 'Check the proof' : 'Open your order',
         noteLabel: 'Message from ebda3:',
         order: 'Your order page:',

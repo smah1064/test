@@ -129,7 +129,7 @@ Object.assign(window.POD_STRINGS, {
   'proofPage.pageTitle': ['Check your proof · ebda3', 'راجع البروفة · إبداع'],
   'proofPage.title': ['Check your proof', 'راجع البروفة'],
   'proofPage.for': ['Order no. {n} · item {pos}: {product}', 'طلب رقم {n}، المنتج {pos}: {product}'],
-  'proofPage.intro': ['Please check everything below. We print exactly this file.', 'من فضلك راجع كل حاجة تحت. إحنا بنطبع الملف ده بالظبط.'],
+  'proofPage.intro': ['Please check everything below. Exactly this file is printed.', 'من فضلك راجع كل حاجة تحت. الملف ده هو اللي هيتطبع بالظبط.'],
   'proofPage.intro.make': ['Please check everything below. We make your piece from exactly this file.', 'من فضلك راجع كل حاجة تحت. إحنا بننفّذ الملف ده بالظبط.'],
   'proofPage.note': ['Message from our team', 'رسالة من فريقنا'],
   'proofPage.decide': ['Your decision', 'قرارك'],
@@ -172,7 +172,7 @@ Object.assign(window.POD_STRINGS, {
   'item.awaiting_approval': ['Waiting for your approval', 'مستني موافقتك'],
   'item.changes_requested': ['Changes needed', 'محتاج تعديلات'],
   'item.reviewHint': ['We check this design before printing and will contact you if anything needs changing.', 'بنراجع التصميم ده قبل الطباعة وهنكلمك لو فيه حاجة محتاجة تتغير.'],
-  'item.awaitingHint': ['We made a new proof for you. Please check it and approve it so we can print.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان نطبع.'],
+  'item.awaitingHint': ['We made a new proof for you. Please check it and approve it so printing can start.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان الطباعة تبدأ.'],
   // (A piece that is made, not printed: an engraved lantern. QA #99, L-4.)
   'item.reviewHint.make': ['We check this design before making it and will contact you if anything needs changing.', 'بنراجع التصميم ده قبل التنفيذ وهنكلمك لو فيه حاجة محتاجة تتغير.'],
   'item.awaitingHint.make': ['We made a new proof for you. Please check it and approve it so we can make it.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان ننفّذ.'],
