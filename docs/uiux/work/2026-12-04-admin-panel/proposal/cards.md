@@ -53,7 +53,7 @@ reads.
 ### 3. After Finance confirms a transfer, should the panel offer the next transfer?
 
 - **Today:** confirming one transfer takes 5 taps, 2 screens and a dialog. After the save the panel shows «✓ اتدفع
-  ٣٧٥ ج.م. بالتحويل» and nothing about the next transfer; she goes back to the list to find it.
+  ٣٧٥ ج.م. بالتحويل» and nothing about the next transfer; Finance goes back to the list to find it.
 - **After:** the same panel after the same save, with one button under the payment result: «التحويل اللي بعده
   (فاضل ١)». It opens, in the same panel, the next order the list counts as a transfer to check, oldest first. When
   none is left: «مفيش تحويلات تانية مستنية. ✓» and no button.
@@ -62,7 +62,7 @@ reads.
   «✓ وافق على الطباعة» in «المراجعة», a shortcut «ابعتها دلوقتي»; «صرف» and «استلام» show «اتسجّل» in view; a phone
   call in the middle of a send no longer loses the chosen printer or workshop and day.
 - **Changes something you approved?** No. The order stays one side panel (29 Nov, #67).
-- **We recommend:** yes. On a busy day (about 30 transfers) she never goes back to the list between them.
+- **We recommend:** yes. On a busy day (about 30 transfers) Finance never goes back to the list between them.
 - **Effort:** small here; medium for the rule everywhere.
 - **Small print:** in the test data the next transfer would be POD-1026, which also waits for Management's approval
   of an overpayment.
@@ -90,11 +90,11 @@ reads.
 ### 5. When work comes back from a printer or workshop, should one tap «كله رجع سليم» fill the count?
 
 - **Today:** the slip fills the first screen; the form starts on the second. Each line has four empty boxes «سليم /
-  بايظ / ناقص / ما اتستخدمش», and he types every one.
+  بايظ / ناقص / ما اتستخدمش», and the storekeeper types every one.
 - **After:** the slip folds to one line at the top («إيصال … · ١ صنف · اتسلّم ٣٠ نوفمبر»), so the form is on the first
   screen. Under it, a plain button «كله رجع سليم». One tap fills «سليم» on every line with what was handed over, with
-  the hint «اتملت باللي اتسلّم. غيّر بس السطر اللي فيه مشكلة.» He changes only a line with a problem, then presses
-  «سجّل الاستلام» as today. Nothing is filled until he taps.
+  the hint «اتملت باللي اتسلّم. غيّر بس السطر اللي فيه مشكلة.» The storekeeper changes only a line with a problem, then presses
+  «سجّل الاستلام» as today. Nothing is filled until they tap.
 - **Your yes also covers:** where the answer is almost always the same, one tap gives it, or the box starts with it
   when nothing is being counted (the amount due in a payment, this month in a period); pick lists show the right
   people first (a cheque received offers customers first, not all 57 accounts). Blind counts stay blind.
@@ -107,25 +107,25 @@ reads.
   This slip has one line, so a line with a problem is not drawn.
 - **Pictures:** `c5-before-1.webp` BEFORE: the slip fills the screen · `c5-before-2.webp` BEFORE: four empty boxes per line · `c5-after-1.webp` AFTER: slip folded, the new button · `c5-after-2.webp` AFTER: after the tap, filled.
 
-### 6. Should the storekeeper's «اليوم» list the work waiting for him?
+### 6. Should the storekeeper's «اليوم» list the work waiting for them?
 
-- **Today:** his «اليوم» shows only «صندوقي», «مرتبي» and «آخر تعديلاتك». Nothing tells him that work came back with
+- **Today:** their «اليوم» shows only «صندوقي», «مرتبي» and «آخر تعديلاتك». Nothing tells them that work came back with
   our blanks to count, or that goods wait to be received.
 - **After:** above those three, «محتاج منك دلوقتي» with three cards: «رجعت من المطابع والورش: عِدّ خاماتنا ١»,
   «بضاعة مستنية استلام ٢», «تحويلات في الطريق ١», and one quiet line «ناقصين: الحسابات هي اللي بتطلبهم ٢٦». All on
   the first screen; each opens the item in «المخزن». A card shows only when something waits (so «إيصالات مستنية
   تسليم» and «جرد الأسبوع مستنيك», at 0 today, are not drawn).
 - **Your yes also covers:** how we read your Q6 yes of today: a parcel back from a printer or workshop with our
-  blanks comes to the storekeeper first, to count them, and his save sends the pieces on to Operations' check; jobs
+  blanks comes to the storekeeper first, to count them, and the storekeeper's save sends the pieces on to Operations' check; jobs
   that left with none of our blanks stay with Operations, as today. And the rule: every hand-off raises a card for
   whoever receives it. Also: Finance's «فلوس لازم ترجع» when a paid order is cancelled; Operations' shipped but not
   yet delivered; the answer to a team member's request.
 - **Changes something you approved?** No. You have not seen the storekeeper's «اليوم» before; no new menu entries
   (1 Dec). It builds on your Q6 yes of today.
-- **We recommend:** yes. His work finds him, instead of him finding it deep in «المخزن».
+- **We recommend:** yes. The storekeeper's work finds them, instead of them finding it deep in «المخزن».
 - **Effort:** medium.
 - **Small print:** one job was marked back on a copy so that card 1 has a count; in the test data it is at 0.
-- **Pictures:** `c6-before.webp` BEFORE: three cards, no work · `c6-after.webp` AFTER: his work on top.
+- **Pictures:** `c6-before.webp` BEFORE: three cards, no work · `c6-after.webp` AFTER: their work on top.
 
 ### 7. Should your «اليوم» show only your decisions first, and the team's queues as short lines?
 
@@ -225,7 +225,7 @@ reads.
   the second entry in A and C.
 - **Pictures:** `c11-before.webp` BEFORE: «الموافقات» in the last group · `c11-after-a.webp` AFTER A: order of the work · `c11-after-c.webp` AFTER C: a few moves.
 
-### 12. Should the storekeeper be able to cancel his own note the same day, and ask for a correction after that?
+### 12. Should the storekeeper be able to cancel their own note the same day, and ask for a correction after that?
 
 - **Today:** receipt IN-0005, recorded today (2 reels of red embroidery thread), has only «اطبع» and «اطبع ملصقات»:
   no cancel, no edit. A receipt, an issue, a supplies or packaging note and a return can never be cancelled.
@@ -327,7 +327,7 @@ reads.
 ### 19. Finance's «اليوم»: only money (29 Nov), or with the production counts (30 Nov)?
 
 - **Today:** Finance's home opens with the «الأرقام» line of production counts (no amounts).
-- **First decision (29 Nov, #67):** Finance's «اليوم» shows only money. Her «الأرقام» would show money only.
+- **First decision (29 Nov, #67):** Finance's «اليوم» shows only money. Finance's «الأرقام» would show money only.
 - **Second decision (30 Nov; one line on phones, 1 Dec):** the «الأرقام» line with production counts for everyone
   who sees orders. As today.
 - **We recommend:** we do not pick: both are your decisions.

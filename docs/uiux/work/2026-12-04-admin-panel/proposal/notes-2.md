@@ -222,6 +222,8 @@ late with 30 days. Page 2,320 px (was 2,386): about the same length, the order c
    note. A kind-of-work field would be new.
 5. Today every house already shows «واتساب» as text with the number; the AFTER makes it the green button.
 
+**Fix (coordinator, 4 Dec):** the ring on `c10-after-1.webp` was redrawn on the same capture (x 180 to 356, y 924 to 1,142 CSS px) so «أيام الآجل: ٣٠ يوم» sits fully inside it with air; nothing else changed.
+
 ---
 
 ## C11. The menu (1366)
