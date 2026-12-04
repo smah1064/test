@@ -127,11 +127,11 @@ test('the home\'s to-do and the card, as the picture (Arabic, with the numbers)'
   assert.match(card, /data-wh-ns-confirm="i1">أكّد: اعمل الإيصال بعد كده</);
   assert.match(card, /data-wh-ns-no="i1">مش من رفنا</);
   assert.match(card, /<b>مفيش حاجة بتقف:<\/b>/);
-  assert.match(card, /<b>«مش من رفنا»<\/b> بيرجّع القطع للرف: مثلًا المطبعة\/الورشة استعملت خامتها\./, 'one place: no «مكان تاني»');
+  assert.match(card, /<b>«مش من رفنا»<\/b> بيرجّع القطع للرف: مثلًا المطبعة\/الورشة استعملت خامتها السادة\./, 'one place: no «مكان تاني»');
   assert.ok(!/⭐/.test(card), 'one place: no star');
 });
 
-test('the card in English, with several places; without the numbers; without «يسلّم للورش» no buttons', () => {
+test('the card in English, with several places; without the numbers; without «يسلّم للمطابع والورش» no buttons', () => {
   let { kit, NS } = draw({ lang: 'en', where: TWO });
   let card = NS.card(kit);
   assert.match(card, /POD-1401<\/bdi> · Classic T-shirt Black S × 2/);

@@ -145,7 +145,7 @@ test('Management (Arabic, 1366): the to-do first, the card, «أكّد», the mo
   const backCard = await text(page, '#wh-root .ws-back');
   assert.match(backCard, /اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة .+، وخامتها السادة اتاخدت من الرف وقتها\./);
   assert.doesNotMatch(backCard, /لسه عند الورشة/);
-  // «مش من رفنا»: one place, so only «المطبعة/الورشة استعملت خامتها»; the mug back on the shelf.
+  // «مش من رفنا»: one place, so only «المطبعة/الورشة استعملت خامتها السادة»; the mug back on the shelf.
   await page.click('#wh-root [data-wh-view="home"]');
   await page.waitForSelector('#wh-root [data-wh-ns-no]');
   await page.click(`#wh-root [data-wh-ns-no="${b.items[0].id}"]`);
