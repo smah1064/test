@@ -272,3 +272,41 @@ During C10 a first attempt was re-run: the data copy was refreshed from the gold
 before the final C10 pictures, so the C10 BEFORE has no days to pay set (the AFTER's 30 days were set once, through
 the API, after the BEFORE was taken). C7, C2 and C13 were taken before any write. C11 was taken after the C10 write (30 days on one workshop),
 which does not touch the menu. Server stopped and browser closed at the end.
+
+---
+
+## Hand-over pictures (4 Dec, after the owner's yes to 2, 7, 10, 13 and 11 option A)
+
+**Files** (`img/handoff/`): `c02-after-1|2|3-1366-ar`, `c02-after-1|2|3-360-en`, `c07-after-1366-ar`,
+`c07-after-360-en`, `c10-after-1|2-1366-ar`, `c10-after-1|2-360-en`, `c11-after-a-1366-en` (the 1366 Arabic one is
+the approved `c11-after-a.webp`; no phone «المزيد»), `c13-after-1366-ar`, `c13-after-360-en` (all `.webp`).
+
+**How made:** the same run-time changes as the approved pictures, put into one script per card that takes the
+width and the language (`scratchpad/admin/ui2/h2.js`, `h7.js`, `h10.js`, `h11.js`, `h13.js`, shared `hlib.js`). The
+English is the dashboard switched to English (`pod-lang` = `en`, locale en-GB), with mona signed in. Page elements
+are found by key or class, not by Arabic text (C7 by `data-need`, C2 by `data-whd-charged` / `.whd-ret`). Fresh
+copy of the golden data. C10 sets 30 days to pay on «ورشة المعادي» as before; it was run last. No rings. The 1366
+crops are full width, page top to the end of the same area. English for new words comes from `handoff/c02.md`,
+`c07.md` and `c10.md`. C11 uses `ux.md` («Customers», «Reports and set-up»). C13 uses the page's own «Paused» /
+«Pause».
+
+**Forced choices (not in the approved pictures):**
+- C07 1366: the two decision cards sit in today's card grid (two cards of a four-column row; the rest of the row
+  is empty). The queue lists run the full width of the content. «الأرقام» shows open, as today on a computer.
+- C02 1366: all four chips fit on one line, so there is no scrolling. The team cards are today's wide layout
+  (note box and buttons in one row).
+- C10 1366: today's two-column «fin-two» (prices beside the jobs) goes away; the jobs, «بيعملوا إيه» and
+  «الأسعار» sections are stacked at full width. The four tiles are in one row. The days-to-pay line sits under the
+  tiles at the start side. The buttons are in one row.
+- C10 both: once days to pay are set, **today's head already shows them** («آجل ٣٠ يوم» / "30 days' credit" after
+  the WhatsApp number). The approved picture did not show that (my first script rewrote the head line), so it is
+  left out here too, to match. The builder must choose: keep today's fact in the head as well, or only the line in
+  «الحساب».
+- C10 EN: the agreed day on a job row is written in full ("Due Monday 30 November", like the Arabic «المعاد الاثنين
+  ٣٠ نوفمبر»), while the bills below say "Due 25 Dec" for a payment date: two meanings of "Due" on one page.
+- C10 EN: the kind of work is the house's own Arabic note («حفر ليزر وقص CNC»), shown as typed (data, not translated).
+- C13 1366: the desktop row keeps today's five columns (picture, name, price, tags, actions); the actions column
+  shrinks from 252 px to 44 px (only «⋯»). The tags column stays empty where no tag is shown. The open «⋯» list
+  hangs at the row's end (left in Arabic), as today.
+- C11 EN: «Warehouse» on its own, with the same 16 px gap above it; the headings use today's English group names
+  plus the two new ones.
