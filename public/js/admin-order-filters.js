@@ -187,7 +187,7 @@
   function passesMore(o, F) {
     // ('unpaid': orders still waiting for their money, never a cancelled one; 'check': a transfer waiting to be checked.
     // #282 F18: both payment cards opened the same 7 orders, 2 of them cancelled.)
-    if (F.pay === 'check') return Boolean(!o.cancelled && o.payment && (o.payment.status === 'checking' || o.payment.approvalWaiting)) && passesRest(o, F);
+    if (F.pay === 'check') return Boolean(!o.cancelled && o.payment && o.payment.status === 'checking' && !o.payment.approvalWaiting) && passesRest(o, F); // (not one waiting for Management: #282 F14)
     if (F.pay && (F.pay === 'paid') !== isPaid(o)) return false;
     if (F.pay === 'unpaid' && o.cancelled) return false;
     return passesRest(o, F);

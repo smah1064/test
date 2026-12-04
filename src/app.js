@@ -9633,7 +9633,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
       // (Paid in advance and not paid yet: waits apart, never printed. QA #24.)
       const unpaid = waitsForPayment(order);
-      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}), ...(whWait.has(item.id) ? { waitingStock: whWait.get(item.id) } : {}) })); // wh: «مستني الخامة»
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null, ...(paymentWaitingFor(order) ? { approval: true } : {}) } } : {}), ...(whWait.has(item.id) ? { waitingStock: whWait.get(item.id) } : {}) })); // wh: «مستني الخامة»
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
@@ -9719,7 +9719,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     delete win.POD;
     // The payments line over the list (QA #30): transfers to check, orders waiting for their money.
     const open = all.filter((o) => o.payment && o.payment.method && o.payment.method !== 'cod' && !o.cancelled && o.payment.status !== 'paid' && o.payment.status !== 'expired');
-    const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
+    // (A transfer recorded and waiting for Management's approval of an overpayment is not one to check: it reads
+    // «مستني موافقة الإدارة» everywhere. #282 F14.)
+    const check = open.filter((o) => o.payment.status === 'checking' && !o.payment.approvalWaiting).length;
     return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
   }
   /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */

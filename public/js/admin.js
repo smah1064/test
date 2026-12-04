@@ -2011,7 +2011,8 @@
     $('awaiting-pay-list').innerHTML = [...byOrder.values()].map((it) => {
       const p = it.payment || {};
       // (The amount is checked in the order's payment box, never one click here: owner, 28 Nov: QA #30.)
-      const shot = p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
+      // (Recorded and waiting for Management's approval of an overpayment: said as «كل الطلبات» says it. #282 F14)
+      const shot = p.approval ? ` <span class="pill pay-check">${esc(t('dpay.pill.approval'))}</span>` : p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
       // (Still in Review: said, so the job is looked at there too. QA #46.)
       const inReview = items.some((x) => x.orderId === it.orderId && ['review', 'awaiting_approval', 'changes_requested'].includes(x.status)) ? ` ${pill('review')}` : '';
       return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${it.customer && it.customer.name ? `<div class="muted small pay-row-who"><bdi>${esc(it.customer.name)}</bdi></div>` : ''}${shot}${inReview}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
@@ -2585,7 +2586,7 @@
     const o = orderById(id);
     if (!o) return '';
     return `<header class="na-panel-head na-order-head">
-        <div class="na-job-h"><h2 id="na-panel-h">${esc(o.number)}</h2> ${statusPill(orderState(o))} ${payPill(o)}${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}</div>
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(o.number)}</h2> ${orderPill(o)} ${payPill(o)}${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}</div>
         ${panelX()}
       </header>
       <div class="na-panel-body">${shipBox(o)}</div>`;
@@ -2682,6 +2683,9 @@
   const isShipped = (o) => isDelivered(o) || o.status === 'shipped' || Boolean(o.shipment && o.shipment.shippedAt);
   const orderState = (o) => (isDelivered(o) ? 'delivered' : o.status);
   // (A cancelled order said "Ship.Status.Cancelled": admin review fault 1, QA #43.)
+  // (Every piece done and not shipped yet: «جاهزة للشحن», the chip's own words, not «قيد التنفيذ». #282 F14)
+  const readyToShip = (o) => !o.cancelled && !isShipped(o) && (o.items || []).length > 0 && o.items.every((i) => i.status === 'printed' || i.status === 'shipped');
+  const orderPill = (o) => (readyToShip(o) ? `<span class="pill delivered">${esc(t('of.chip.ready'))}</span>` : statusPill(orderState(o)));
   const statusPill = (s) => `<span class="pill ${s === 'delivered' ? 'delivered' : s === 'shipped' ? 'shipped' : s === 'received' ? 'queued' : s === 'in_review' ? 'review' : s === 'cancelled' ? 'cancelled' : 'printing'}">${esc(t('ship.status.' + s))}</span>`;
   const isPaid = (o) => Boolean(o.payment && o.payment.status === 'paid');
   // (Paid in advance: the transfer's own states, as the owner approved them, 28 Nov: QA #30.)
@@ -2981,7 +2985,7 @@
     return `<div class="ship-box" data-ship-box="${id}">
       <div class="ship-head">
         <h3>${esc(t('ship.title', { number: o.number }))}</h3>
-        ${statusPill(orderState(o))}
+        ${orderPill(o)}
         <div class="ship-links">
           ${can('orders.amounts') ? `<button class="btn btn-sm" type="button" data-team-view="invoice" data-order="${id}">${esc(t('ship.invoice'))}</button>` : ''}
           <button class="btn btn-sm" type="button" data-team-view="order" data-order="${id}" title="${esc(t('ship.orderPageHint'))}">${esc(t('ship.orderPage'))}</button>
@@ -3068,7 +3072,7 @@
           ? `<span class="rv-mini" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}"><img src="${esc(i.sides[0].previewUrl)}" alt="" ${zoomAttr(i)}><span class="rv-mini-flag" aria-hidden="true">!</span></span>`
           : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${listMatch(o)}${orderReview(o)}${orderQty(o)}</td>
         ${totals ? `<td class="oc-total" data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
-        <td class="oc-state" data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
+        <td class="oc-state" data-label="${col('status')}"><div class="order-state">${orderPill(o)} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" type="button" data-ship-toggle="${esc(o.id)}" aria-haspopup="dialog" aria-expanded="${panel.kind === 'order' && panel.id === o.id}">${esc(t('ord.open'))}</button></td>
       </tr>`).join('') : `<tr><td colspan="${cols}" class="muted">${(lastView ? lastView.allOrders : orders.length) ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
     renderPayLine();
