@@ -18,23 +18,23 @@ the eight pictures in `next/img/` (each one opened), `../handoff/c04.md`, `../ha
 - **Today:** you approved card 4 tonight: tick boxes, a bar «ابعتهم مع بعض», and a send panel listing the 3 pieces
   with one day. It cannot be built yet: which files go, the message the printer or workshop receives, and the blanks
   for several pieces were never drawn, so «ابعتهم مع بعض» could not send anything you had seen.
-- **After:** the same send panel for POD-1010's 3 pieces, with «مطبعة النخبة DTF (تجريبي)» picked. Over the printers
-  the line reads «المطابع والورش اللي بتعمل كل القطع دي». «الملفات المرسلة» has one group per piece (كاب، تيشيرت
-  بولو، تيشيرت كورة), each with its own file choices and today's two ticked. Then one day, the sample tick, the blanks
-  block with one line per piece, the note, and «إرسال». The printer receives one WhatsApp message: the day, «الطلب:
-  POD-1010 · ٣ قطع», then «القطعة ١ من ٣: كاب», «القطعة ٢ من ٣»… «القطعة ٣ من ٣», each with its code, colour and
-  size, print method, places, quantity and its two files. After sending, the panel shows «اتبعتت ٣ قطع لـمطبعة
-  النخبة DTF (تجريبي) ✓», «على الواتساب · هتبقى جاهزة السبت، ٥ ديسمبر», and the buttons «شوف «عند المطابع والورش»»,
-  «افتح واتساب تاني» and «اقفل». No hand-over slip appears: none of these 3 pieces has a blank of ours to hand over
-  (the cap's was already given out; the two shirts' blanks come from the printer).
-- **Your yes also covers:** one send for the ticked pieces gives the printer or workshop one message (WhatsApp, or one
-  e-mail with the same text), the order said once, then each piece with its own files; the team chooses the files
+- **After:** the same send panel for POD-1010's 3 pieces, with the printer «مطبعة النخبة DTF (تجريبي)» picked. Over
+  the printers the line now reads «المطابع والورش اللي بتعمل كل القطع دي». «الملفات المرسلة» has one group per piece
+  (the cap, the polo shirt, the football shirt), each with its own file choices and today's two ticked. Then one day,
+  the sample tick, the blanks block with one line per piece, the note and the send button. The printer receives one
+  WhatsApp message: the day, the order «POD-1010» with «٣ قطع», then «القطعة ١ من ٣» to «القطعة ٣ من ٣», each with
+  its code, colour and size, print method, places, quantity and its two files. After sending, a result card says the
+  3 pieces went to the printer by WhatsApp and will be ready on Saturday 5 December, with three buttons: «شوف «عند
+  المطابع والورش»», «افتح واتساب تاني» and «اقفل». No hand-over slip appears: none of these 3 pieces has a blank of
+  ours to hand over (the cap's was already given out; the two shirts' blanks come from the printer).
+- **Your yes also covers:** one send for the ticked pieces gives the printer or workshop one message (drawn for WhatsApp;
+  the e-mail version is not drawn), the order said once, then each piece with its own files; the team chooses the files
   piece by piece; one day, one note and one sample tick for the whole send. In the blanks block, a piece with nothing
-  on the slip gets its own line saying why; only when every piece has the same reason does today's single line stay.
+  on the slip gets its own line saying why (drawn: three pieces, two different reasons).
 - **Not covered:** the hand-over slip for several pieces: it comes as its own picture, on an order that has blanks to
   hand over. The price of the pieces in the printer's card (this printer has no price list for these products, so
   none is drawn). Not drawn, so each comes back to you as a picture first: no printer or workshop makes all the
-  pieces; a piece refused when sending; sending fails; pieces of several orders in one send (card 4's rule).
+  pieces; a piece refused when sending; sending fails; pieces of several orders in one send (card 4's rule); the e-mail version of the message; the blanks block when every piece has the same reason.
 - **Changes something you approved?** Yes, by adding, in this panel only: the line over the printers and workshops
   reads for all the pieces (#143, 1 Dec); the files block shows one group per piece; the blanks block (3 Dec, #202,
   live today) shows one line per piece; after sending, a result card like the one «فيلم DTF» shows. The message
@@ -53,22 +53,24 @@ the eight pictures in `next/img/` (each one opened), `../handoff/c04.md`, `../ha
 - **Today:** you approved card 12 tonight: on an older receipt, «الغي الإذن» is greyed with «ده من يوم تاني», and
   «اطلب تصحيح» sends a correction to «الموافقات». What the button asks, how the request reaches you and what your yes
   does were never drawn, so the main chat is building the same-day cancel without «اطلب تصحيح».
-- **After:** on IN-0004 (27 Nov, 12 water bottles), «اطلب تصحيح» opens «تصحيح IN-0004»: the supplier and the day,
-  «الإدارة بتوافق الأول: لحد كده الإذن زي ما هو.», one box per line «زمزمية مياه سادة · أبيض 750 مل: اتسجل ١٢، والصح
-  كام؟» with ١٠ typed, «إيه الغلط؟» filled «عدّيت كرتونة مرتين، ووصل ١٠ بس», a hint that an item which never arrived
-  is set to 0 and recorded again in a new note after your yes, then «ابعت للإدارة» and «إلغاء». While it waits, the
-  note keeps «١٢ مستني فاتورة» and the greyed «الغي الإذن»; an amber «التصحيح مستني الإدارة» takes the place of
-  «اطلب تصحيح», with «اسحب الطلب» under it, and a message at the bottom «اتبعت للإدارة للموافقة: …». In your
-  «الموافقات», with «طلبات الفريق ٥» pressed, it is the last of the five team requests: «حسن · المخزن», «تصحيح إذن
-  استلام: IN-0004، مورد المجات والزجاج (تجريبي)، ٢٧ نوفمبر», «١٢ ← ١٠», «الغلط: …», the line «لو وافقت: IN-0004
-  هيتلغى، ويتسجل مكانه إذن جديد باسم حسن بالعدد الصح.», a note box, «وافق» and «ارفض».
+- **After:** on IN-0004 (27 Nov, 12 water bottles), «اطلب تصحيح» opens a form «تصحيح IN-0004». It shows the supplier
+  and the day, and says «الإدارة بتوافق الأول: لحد كده الإذن زي ما هو.» Each line asks for the right number (12 was
+  recorded; 10 is typed), then a box «إيه الغلط؟» (filled: the carton was counted twice and only 10 came) and a hint:
+  an item that never arrived is set to 0 and recorded again in a new note after your yes. The buttons are
+  «ابعت للإدارة» and «إلغاء». While it waits, the note keeps «١٢ مستني فاتورة» and the greyed «الغي الإذن»; an amber
+  «التصحيح مستني الإدارة» takes the place of «اطلب تصحيح», with «اسحب الطلب» under it, and a message at the bottom
+  says the request was sent to Management. In your «الموافقات», with «طلبات الفريق ٥» pressed, it is one of the five
+  team requests (another request is above it). It shows the storekeeper's name and «المخزن», the title «تصحيح إذن
+  استلام: IN-0004» with the supplier and day, the change «١٢ ← ١٠», the mistake as typed, a line saying what your yes
+  does («لو وافقت: IN-0004 هيتلغى، ويتسجل مكانه إذن جديد باسم حسن بالعدد الصح.»), a note box, and the buttons «وافق»
+  and «ارفض».
 - **Your yes also covers:** a correction is a team request: it counts in «طلبات الفريق», «الكل», the menu badge and
   «موافقات مستنياك», and the storekeeper can withdraw it while it waits. Your yes cancels the old note and records a
   new one with the right numbers in the storekeeper's name; if every number is 0, the old note is cancelled and no new
   one is made. Your no leaves the note as it was. Only the person who recorded a note can ask to correct it. The same
   correction for an issue note and a supplies or packaging note follows card 12's rule, each with its own picture.
 - **Not covered:** changing the supplier or the bill, or swapping an item, colour or size inside a correction (done
-  as 0 and a new note). Telling the storekeeper on «اليوم» when you decide. Correcting someone else's note.
+  as 0 and a new note). Telling the storekeeper on «اليوم» when you decide. Correcting someone else's note. How it looks when the storekeeper presses «اسحب الطلب», and the note and the list after your yes or your no (see the small print): each comes back to you as a picture first; the behaviour in "Your yes also covers" is what your yes approves.
 - **Changes something you approved?** Yes, it narrows one line of card 12. Card 12 said "a same-day cancel of one's
   own note, then a correction that waits for Management", with no exception. Here a note Finance has matched to the
   bill and a note whose pieces were already used (issued, moved or put into a job) offer no «اطلب تصحيح»: the first

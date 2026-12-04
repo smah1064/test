@@ -77,6 +77,16 @@ carry several pieces); card 12 («اطلب تصحيح»: what the storekeeper wr
 card 10 (where the jobs already back go; «متأخر» with days not set); card 6 (the hand-back order when the
 storekeeper takes the parcel first); card 11 (each role's «المزيد» on a phone); and his word on card 13 (the row's
 second line and the paused tag). Watch #283 to #297 for the main chat's questions.
+
+## Follow-up cards 21 and 22 (4 Dec, about 19:35 Cairo: shown to the owner)
+
+`proposal/next/`: `c04b-ux.md`, `c12b-ux.md` (specs), `img/` (8 pictures), `notes-c04b.md`, `notes-c12b.md`,
+`cards.md` (the text of cards 21 and 22), `qa.md` (pass with fixes, 6 text rows, all applied), `index.html`,
+`sheets/` (6 pictures). Card 21 finishes card 4 (#286): files per piece, one message, the result card; the slip for
+several pieces is NOT in it (the test order has no blank to hand over): its own picture later. Card 22 finishes
+card 12 (#294): «اطلب تصحيح» as a team request. Waiting for his yes or no, then his "send it".
+Also waiting: his OK to send cards 16 (`proposal/handoff/c16.md`, checked, pass) and 20 for building; his decision
+on all five is on #281.
 Owed after his answers: `[DESIGN]` issues (with his OK to send); the "drawn next" pictures (Q1, Q2, Q3, Q4, Q5
 Finance's side, Q8); the corrections to the process pictures; row 9.6 of `qa.md` for the spec; step 2e.
 
