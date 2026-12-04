@@ -77,3 +77,5 @@ above are drawn read-only (greyed). Crop: from the blanks block to the panel's e
 
 Not drawn (as the spec says): no place makes all, a piece refused, sending fails, two places' slips, one ticked,
 another order ticked, the e-mail.
+
+Redrawn (UX designer's correction): in `img/c4b-3-sent.webp` the plain button now reads «اقفل» (not «إقفل»); nothing else changed. Point 5 above refers to the old spelling.

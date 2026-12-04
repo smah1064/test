@@ -178,7 +178,7 @@ In place of the button row, a result card (the «فيلم DTF» result card's pa
    `houses.openWhatsApp` «افتح واتساب تاني».
 4. The slip lines, from today's block: `wh.sd.made` «اتعمل إيصال التسليم WS-… مع الإرسال: {pieces} لـ{house}.» with
    «🖨️ اطبع» (`wh.ws.print`); a second place's slip: `wh.sd.madeWait` «… من {place}، مستني {who} يسلّمهم.».
-5. Buttons: `film.seeHouses` «شوف «عند المطابع والورش»» (filled) and «إقفل» (today's panel close).
+5. Buttons: `film.seeHouses` «شوف «عند المطابع والورش»» (filled) and «اقفل» (today's panel close).
 
 At the same time: a toast with `pq.pick.done` (e-mail; for WhatsApp the window is the signal, as today); the ticks
 and the bar are cleared; on the list's refresh the three rows leave «مستني يتبعت» and show under «عند المطابع والورش»,

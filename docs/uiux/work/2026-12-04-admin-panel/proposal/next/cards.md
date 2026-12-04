@@ -1,0 +1,113 @@
+# Two follow-up cards: the text of cards 21 and 22
+
+UX designer, 4 Dec 2026, late evening. Written against `c04b-ux.md`, `notes-c04b.md`, `c12b-ux.md`, `notes-c12b.md`,
+the eight pictures in `next/img/` (each one opened), `../handoff/c04.md`, `../handoff/c12.md` and cards 4 and 12 of
+`../cards.md`. Everything between the two lines below is what the owner reads.
+
+---
+
+**Two cards that finish cards 4 and 12, which you approved tonight. Each left one part undrawn, so it cannot be built yet; here are those parts.**
+**Reply with "yes for 21, 22", or a no for either.**
+**A yes approves the design only. It goes to the main chat for building only after you also say "send it".**
+**The pictures show only the part of each page the card is about.**
+
+## Finishing two cards you approved (21, 22)
+
+### 21. When several pieces are sent together, should the printer or workshop get one message listing them, each with its files?
+
+- **Today:** you approved card 4 tonight: tick boxes, a bar «ابعتهم مع بعض», and a send panel listing the 3 pieces
+  with one day. It cannot be built yet: which files go, the message the printer or workshop receives, and the blanks
+  for several pieces were never drawn, so «ابعتهم مع بعض» could not send anything you had seen.
+- **After:** the same send panel for POD-1010's 3 pieces, with «مطبعة النخبة DTF (تجريبي)» picked. Over the printers
+  the line reads «المطابع والورش اللي بتعمل كل القطع دي». «الملفات المرسلة» has one group per piece (كاب، تيشيرت
+  بولو، تيشيرت كورة), each with its own file choices and today's two ticked. Then one day, the sample tick, the blanks
+  block with one line per piece, the note, and «إرسال». The printer receives one WhatsApp message: the day, «الطلب:
+  POD-1010 · ٣ قطع», then «القطعة ١ من ٣: كاب», «القطعة ٢ من ٣»… «القطعة ٣ من ٣», each with its code, colour and
+  size, print method, places, quantity and its two files. After sending, the panel shows «اتبعتت ٣ قطع لـمطبعة
+  النخبة DTF (تجريبي) ✓», «على الواتساب · هتبقى جاهزة السبت، ٥ ديسمبر», and the buttons «شوف «عند المطابع والورش»»,
+  «افتح واتساب تاني» and «اقفل». No hand-over slip appears: none of these 3 pieces has a blank of ours to hand over
+  (the cap's was already given out; the two shirts' blanks come from the printer).
+- **Your yes also covers:** one send for the ticked pieces gives the printer or workshop one message (WhatsApp, or one
+  e-mail with the same text), the order said once, then each piece with its own files; the team chooses the files
+  piece by piece; one day, one note and one sample tick for the whole send. In the blanks block, a piece with nothing
+  on the slip gets its own line saying why; only when every piece has the same reason does today's single line stay.
+- **Not covered:** the hand-over slip for several pieces: it comes as its own picture, on an order that has blanks to
+  hand over. The price of the pieces in the printer's card (this printer has no price list for these products, so
+  none is drawn). Not drawn, so each comes back to you as a picture first: no printer or workshop makes all the
+  pieces; a piece refused when sending; sending fails; pieces of several orders in one send (card 4's rule).
+- **Changes something you approved?** Yes, by adding, in this panel only: the line over the printers and workshops
+  reads for all the pieces (#143, 1 Dec); the files block shows one group per piece; the blanks block (3 Dec, #202,
+  live today) shows one line per piece; after sending, a result card like the one «فيلم DTF» shows. The message
+  printers and workshops receive today gains a form for several pieces. The single send and its message do not
+  change.
+- **We recommend:** yes. One WhatsApp tap can open only one message, so a message per piece would mean three sends
+  again; one list is also easier for the printer to work from.
+- **Effort:** large.
+- **Small print:** the message is drawn as the printer's phone would show it; nothing was sent, and the links are shown
+  as «https://…». «(تجريبي)» marks the test printer's name. The date box shows the phone's own format: 12/05/2026 is
+  5 December. The first picture is long because each piece offers six file choices.
+- **Pictures:** `c4b-1a-panel.webp` AFTER: printer picked, files per piece · `c4b-1b-panel.webp` AFTER: one day, blanks line per piece · `c4b-2-message.webp` AFTER: one message, three pieces · `c4b-3-sent.webp` AFTER: sent, the result card.
+
+### 22. When the storekeeper finds a mistake in a receipt note from another day, should they send the right number to you for approval?
+
+- **Today:** you approved card 12 tonight: on an older receipt, «الغي الإذن» is greyed with «ده من يوم تاني», and
+  «اطلب تصحيح» sends a correction to «الموافقات». What the button asks, how the request reaches you and what your yes
+  does were never drawn, so the main chat is building the same-day cancel without «اطلب تصحيح».
+- **After:** on IN-0004 (27 Nov, 12 water bottles), «اطلب تصحيح» opens «تصحيح IN-0004»: the supplier and the day,
+  «الإدارة بتوافق الأول: لحد كده الإذن زي ما هو.», one box per line «زمزمية مياه سادة · أبيض 750 مل: اتسجل ١٢، والصح
+  كام؟» with ١٠ typed, «إيه الغلط؟» filled «عدّيت كرتونة مرتين، ووصل ١٠ بس», a hint that an item which never arrived
+  is set to 0 and recorded again in a new note after your yes, then «ابعت للإدارة» and «إلغاء». While it waits, the
+  note keeps «١٢ مستني فاتورة» and the greyed «الغي الإذن»; an amber «التصحيح مستني الإدارة» takes the place of
+  «اطلب تصحيح», with «اسحب الطلب» under it, and a message at the bottom «اتبعت للإدارة للموافقة: …». In your
+  «الموافقات», with «طلبات الفريق ٥» pressed, it is the last of the five team requests: «حسن · المخزن», «تصحيح إذن
+  استلام: IN-0004، مورد المجات والزجاج (تجريبي)، ٢٧ نوفمبر», «١٢ ← ١٠», «الغلط: …», the line «لو وافقت: IN-0004
+  هيتلغى، ويتسجل مكانه إذن جديد باسم حسن بالعدد الصح.», a note box, «وافق» and «ارفض».
+- **Your yes also covers:** a correction is a team request: it counts in «طلبات الفريق», «الكل», the menu badge and
+  «موافقات مستنياك», and the storekeeper can withdraw it while it waits. Your yes cancels the old note and records a
+  new one with the right numbers in the storekeeper's name; if every number is 0, the old note is cancelled and no new
+  one is made. Your no leaves the note as it was. Only the person who recorded a note can ask to correct it. The same
+  correction for an issue note and a supplies or packaging note follows card 12's rule, each with its own picture.
+- **Not covered:** changing the supplier or the bill, or swapping an item, colour or size inside a correction (done
+  as 0 and a new note). Telling the storekeeper on «اليوم» when you decide. Correcting someone else's note.
+- **Changes something you approved?** Yes, it narrows one line of card 12. Card 12 said "a same-day cancel of one's
+  own note, then a correction that waits for Management", with no exception. Here a note Finance has matched to the
+  bill and a note whose pieces were already used (issued, moved or put into a job) offer no «اطلب تصحيح»: the first
+  says «لو فيه غلط فيه، كلّم الحسابات.», the second points to a count in «جرد». It also adds one kind of request
+  under «طلبات الفريق» (card 2, tonight), with no change to the chips, and one «لو وافقت» line on the team request
+  card (29 Nov, #67), as a transfer request already has.
+- **We recommend:** yes. It uses the request queue you already decide from, and a supplier's miscount is fixed on the
+  note itself, so Finance's match to the bill stays right.
+- **Effort:** medium.
+- **Small print:** drawn on a copy: no request was sent, and the time «اتبعت ٤ ديسمبر، ٥:١٠ م» is made up. «طلبات
+  الفريق ٥» and «الكل ٨» include this request; the fourth chip is cut at the edge, as on card 2. Not drawn: the note
+  after your yes (IN-0004 «اتلغى» with «اتصحح بموافقة …: مكانه …», and the new note marked «بدل IN-0004»); after a yes
+  with every number 0 («اتلغى بموافقة …»); after your no («رفض التصحيح …» and your reply); a yes that could not be
+  carried out; the matched note and the used note; the refusals. The hint under «إيه الغلط؟» is a new part of this
+  form. The plus sign in «١٢+» is a fault on the separate list.
+- **Pictures:** `c12b-1.webp` AFTER: the correction form · `c12b-2.webp` AFTER: the note while it waits · `c12b-3-1.webp` AFTER: your «الموافقات», team requests · `c12b-3-2.webp` AFTER: the request, «١٢ ← ١٠».
+
+---
+
+## Notes for the chief of staff
+
+1. **c12b-2, the toast: redraw.** «IN-0004» breaks as «IN-» / «0004» across the two lines. It is our own new text
+   under his eyes, and the code number is the one thing he must read whole. Redraw with the code kept unbroken (and
+   tell the builder: `<bdi>` / no-break on codes in toasts).
+2. **c4b-3, «اقفل»: redraw (one word).** The imperative is spelled «اقفل» (like «ابعت», «اطلب»); «اقفل» is a spelling
+   mistake. It is also a new word: today the panel closes with «✕». The card quotes «اقفل» as drawn; change the card's
+   word together with the picture.
+3. **c4b-3, the result card's buttons on two lines: fine to show.** The filled «شوف «عند المطابع والورش»» full width,
+   then the two plain buttons, reads well at 360.
+4. **c4b-3, the done line wrapping: fine to show.** «اتبعتت ٣ قطع لـمطبعة النخبة DTF (تجريبي) ✓» wraps because the
+   test name is long; nothing is cut.
+5. **c12b-1, «كام؟» alone on the label's second line, and «هو.» alone in the note: fine to show.**
+6. **c12b-3-2, the «لو وافقت» line is plain grey, not amber like the transfer warning: fine.** It only says what a yes
+   does.
+7. **The blanks block ruling (card 21):** one line per piece kept, as drawn. When every ticked piece has the same
+   reason (for example all brought by the printer), today's single line `wh.sd.nothing` stays. For the spec.
+8. **Card 21 shows no slip.** POD-1010 has nothing of ours to hand over, so "one hand-over slip" (the spec's question)
+   is left out of this yes and named under "Not covered". A slip picture needs an order with blanks waiting.
+9. **Card 22 narrows card 12.** The narrowing is on the card under "Changes something you approved?", quoting card 12's
+   own line; the handoff `c12.md` did not promise «اطلب تصحيح» on a matched note either, so nothing built is affected.
+10. **c4b-1b, the date box «12/05/2026»** (the phone's own month/day format) could be read as 12 May; the small print
+    explains it. Fine to show.
