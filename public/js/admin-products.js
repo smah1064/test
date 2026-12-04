@@ -181,7 +181,7 @@
       d.querySelector(`[data-pm-ask="${danger ? 'no' : 'ok'}"]`).focus();
     });
   }
-  const when = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '');
+  const when = (iso) => (iso ? new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '');
   const canEdit = (p) => p.kind !== 'book';
   /** A cup or tumbler made from typed measurements: its print area comes from them (public/js/admin-photo-product.js). */
   const DW = () => window.AdminPhotoProduct;

@@ -93,7 +93,7 @@ window.AdminProblems = (() => {
     if (!iso || Number.isNaN(d.getTime())) return '';
     const year = cairoYear(d) !== cairoYear(now);
     try {
-      return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' });
+      return d.toLocaleString(lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', timeZone: 'Africa/Cairo', day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}), hour: 'numeric', minute: '2-digit' });
     } catch (e) { return d.toISOString(); }
   }
   /** The day a moment falls on in Cairo: "29 Nov" / «٢٩ نوفمبر» (with the year when it isn't this year). */

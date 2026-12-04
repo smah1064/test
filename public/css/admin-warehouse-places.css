@@ -1,0 +1,50 @@
+/*
+ * «المخزن» → «الأماكن» (public/js/admin-warehouse-places.js), from the picture Management approved on 3 Dec 2026
+ * (docs/warehouse/mockup-places/s2-places.js, docs/warehouse/pictures/pl-2-*; W-90). Everything is under .whm; the
+ * cards, rows, rules and tags are «المخزن»'s own (css/admin-warehouse.css).
+ */
+.whm .pl-pc .rule{flex-wrap:nowrap;align-items:flex-start}
+.whm .pl-pc .rule>span:last-child{min-width:0}
+.whm .pl-pc bdi.l,.whm .pl-pc .note-no{white-space:nowrap}
+.whm .pl-pc-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:14px;align-items:start}
+.whm .pl-pc-cards>.wcard{margin-bottom:0}
+.whm .pl-pc-card h2{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;min-width:0;overflow-wrap:anywhere}
+.whm .pl-pc-card h2 small{flex-basis:100%}
+.whm .pl-pc-card .whead{align-items:flex-start}
+.whm .pl-pc-card .wrows .q .tg{white-space:nowrap}
+/* a group's head inside a card's rows («مين بيشتغل هنا», «فيه إيه», «في الطريق منه وليه») */
+.whm .pl-pc-ghead{display:flex;align-items:center;gap:6px;padding:7px 14px;background:#f5f6f9;border-top:1px solid var(--line);font-weight:800;font-size:13.5px;color:#3d4452}
+.whm .wrows>.pl-pc-ghead:first-child{border-top:0}
+.whm .pl-pc-none{margin:0;padding:10px 14px;border-top:1px solid var(--line);font-size:13px;color:var(--ink2);background:#fff}
+.whm .wrows>.pl-pc-none:first-child{border-top:0}
+.whm .pl-pc-acts{margin-top:12px}
+.whm .pl-pc-prod{min-height:40px;display:inline-flex;align-items:center;padding:0 12px;font-size:13.5px}
+.whm .pl-pc-acts .btn[disabled]{opacity:.55;cursor:not-allowed}
+.whm .pl-pc-why{margin:8px 0 0;font-size:13px;color:var(--ink2);line-height:1.6}
+.whm .pl-pc-rules{margin-top:14px}
+/* the add and rename forms */
+.whm .pl-pc-form{margin:0}
+.whm .pl-pc-edit{margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)}
+.whm .pl-pc-addr{margin-bottom:12px}
+.whm .pl-pc-in{display:block;width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 12px;background:#fff;font:inherit;font-size:16px;color:var(--ink)}
+.whm .pl-pc-in::placeholder{color:#8a90a0}
+.whm .pl-pc-in:focus{outline:0;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .pl-pc-note{margin:0 0 10px}
+.whm .pl-pc-formacts{justify-content:flex-end}
+.whm .pl-pc-max{margin-bottom:0}
+/* who works where */
+.whm .pl-pc-tag{display:inline-block;padding:1px 8px;border-radius:999px;background:#eef1f6;color:#3d4452;font-size:12.5px;font-weight:600;white-space:nowrap}
+.whm .pl-pc-tags{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;white-space:normal;max-width:240px}
+.whm .pl-pc-go{justify-content:flex-end;margin-top:10px}
+/* the archived places, folded */
+.whm .pl-pc-arch{margin-top:14px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:0 16px}
+.whm .pl-pc-arch>summary{min-height:44px;display:flex;align-items:center;gap:6px;font-weight:700;color:var(--ink2);cursor:pointer}
+.whm .pl-pc-arch[open]{padding-bottom:14px}
+@media (max-width:700px){
+ .whm .pl-pc-acts .btn,.whm .pl-pc-prod{flex:1 1 auto;justify-content:center}
+ .whm .pl-pc-who .wrow>.q{grid-column:2;margin-top:-4px}
+ .whm .pl-pc-tags{justify-content:flex-start;max-width:none}
+ .whm .pl-pc-go{justify-content:flex-start}
+ .whm .pl-pc-formacts .btn{flex:1 1 auto}
+ .whm .pl-pc-arch{padding:0 12px}
+}

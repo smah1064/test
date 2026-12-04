@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { sendOut, madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const LIMITS = { designs: [OPEN], orders: [OPEN], reorder: [OPEN], draftSave: [OPEN], accountSignup: [OPEN], accountLogin: [OPEN], accountLoginId: [OPEN] };
@@ -74,8 +75,9 @@ test('tracking, shipping details, delivery, payment and order again', async () =
   const mine = await (await fetch(base + '/api/account/orders', { headers: { Cookie: cookie } })).json();
   assert.strictEqual(mine.orders[0].id, order.id);
 
-  // Production steps.
-  for (const it of order.items) assert.strictEqual((await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'printing' })).status, 200);
+  // Production steps: «being made» from the day it is sent to a printer or workshop (no printing in house, #240).
+  const call = (url, method, body) => admin(method, url, body);
+  for (const it of order.items) assert.strictEqual((await sendOut(call, it.id)).item.status, 'printing');
   got = await (await fetch(`${base}/api/orders/${order.id}?k=${order.key}`)).json();
   assert.strictEqual(got.status, 'in_production');
   assert.ok(got.timeline[1].at);
@@ -90,15 +92,16 @@ test('tracking, shipping details, delivery, payment and order again', async () =
   const eta = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10); // (a day ahead, whenever the test runs)
   let r = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { courier: 'Bosta', trackingNumber: 'BX123', trackingUrl: 'https://bosta.co/track/BX123', eta });
   assert.strictEqual(r.status, 200);
-  // The last item marked shipped ships the order.
-  for (const it of order.items) await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'shipped' });
+  // Back from the printer and checked («سليمة ✓»), then the last item marked shipped ships the order (#245).
+  for (const it of order.items) assert.strictEqual((await madeOutside(call, it.id)).status, 200);
+  for (const it of order.items) assert.strictEqual((await admin('PATCH', `/api/admin/items/${it.id}`, { status: 'shipped' })).status, 200);
   got = await (await fetch(`${base}/api/orders/${order.id}?k=${order.key}`)).json();
   assert.strictEqual(got.status, 'shipped');
   assert.strictEqual(got.shipment.courier, 'Bosta');
   assert.strictEqual(got.shipment.trackingNumber, 'BX123');
   assert.strictEqual(got.shipment.eta, eta);
   assert.ok(got.shipment.shippedAt && got.timeline[3].at && got.timeline[2].at);
-  // Delivered, and paid on delivery.
+  // Delivered, then the transfer marked received (no cash on delivery: the payment route only records it).
   r = await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { delivered: true });
   assert.strictEqual((await r.json()).status, 'delivered');
   assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/payment`, { status: 'paid' })).status, 200);
@@ -234,12 +237,17 @@ test('admin: review actions only on jobs in review; bad dates, formats and costs
     const { token } = await (await p('/api/admin/login', { password: 'secret' })).json();
     const H = { Authorization: `Bearer ${token}` };
     const json = (method, url, body) => fetch(b + url, { method, headers: { 'Content-Type': 'application/json', ...H }, body: JSON.stringify(body) });
+    // (Made at a printer and checked first: an order ships once every piece is done, #245.)
+    assert.strictEqual((await madeOutside((url, method, body) => json(method, url, body), order.items[0].id)).status, 200);
     assert.strictEqual((await json('PATCH', `/api/admin/orders/${order.id}/shipment`, { shipped: true })).status, 200);
     const rv = await json('POST', `/api/admin/items/${order.items[0].id}/review`, { action: 'approve' });
     assert.strictEqual(rv.status, 409);
     assert.strictEqual((await rv.json()).code, 'notInReview');
     assert.strictEqual((await json('PATCH', `/api/admin/orders/${order.id}/shipment`, { eta: '2026-13-01' })).status, 400);
-    assert.strictEqual((await fetch(`${b}/api/admin/files/${d.id}/front?format[]=png`, { headers: H })).status, 404);
+    // (A list where one format belongs. Express 5 reads queries with the simple parser: "format[]=png" is a key of its
+    // own there and is ignored; a repeated key is still a list. c7 #210.)
+    assert.strictEqual((await fetch(`${b}/api/admin/files/${d.id}/front?format=png&format=svg`, { headers: H })).status, 404);
+    assert.strictEqual((await fetch(`${b}/api/admin/files/${d.id}/front?format[]=png`, { headers: H })).status, 200, 'format[] is not the format: the default file');
     assert.strictEqual((await json('PATCH', `/api/admin/orders/${order.id}/shipping-cost`, { actualShipping: true })).status, 400);
     assert.strictEqual((await json('PATCH', `/api/admin/items/${order.items[0].id}/cost`, { actualCost: [5] })).status, 400);
   } finally {

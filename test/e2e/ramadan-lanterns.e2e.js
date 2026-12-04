@@ -185,12 +185,14 @@ test('Mashrabiya Lantern: opens, a ready name lands on the plaque, a too-long na
     await put2('عائلة محمد عبد الرحمن الكبيرة جدا', 2.5);
     await page.waitForTimeout(500);
     await page.click('#add-to-cart');
-    await page.waitForTimeout(2500);
+    // (Refused with its message: c7 #210, a signal instead of a 2.5 s wait.)
+    await page.locator('#toast-root .toast.error', { hasText: /plaque|اللوحة/ }).waitFor({ timeout: 20000 });
     assert.ok(!/\/cart/.test(page.url()), 'too wide: not added');
     await put2('أحمد\nمنى\nسارة', 0.5);
     await page.waitForTimeout(500);
     await page.click('#add-to-cart');
-    await page.waitForTimeout(2500);
+    // (Refused with its message: c7 #210, a signal instead of a 2.5 s wait.)
+    await page.locator('#toast-root .toast.error', { hasText: /lines|السطور/ }).waitFor({ timeout: 20000 });
     assert.ok(!/\/cart/.test(page.url()), 'too many lines: not added');
     assert.deepStrictEqual(page.errors, []);
   } finally {
@@ -274,12 +276,14 @@ test('Mihrab Lantern: opens, a ready name lands on the plaque, a too-long name i
     await put2('عائلة محمد عبد الرحمن الكبيرة جدا', 2.5);
     await page.waitForTimeout(500);
     await page.click('#add-to-cart');
-    await page.waitForTimeout(2500);
+    // (Refused with its message: c7 #210, a signal instead of a 2.5 s wait.)
+    await page.locator('#toast-root .toast.error', { hasText: /plaque|اللوحة/ }).waitFor({ timeout: 20000 });
     assert.ok(!/\/cart/.test(page.url()), 'too wide: not added');
     await put2('أحمد\nمنى', 0.3);
     await page.waitForTimeout(500);
     await page.click('#add-to-cart');
-    await page.waitForTimeout(2500);
+    // (Refused with its message: c7 #210, a signal instead of a 2.5 s wait.)
+    await page.locator('#toast-root .toast.error', { hasText: /lines|السطور/ }).waitFor({ timeout: 20000 });
     assert.ok(!/\/cart/.test(page.url()), 'too many lines: not added');
     assert.deepStrictEqual(page.errors, []);
   } finally {

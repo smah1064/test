@@ -98,9 +98,9 @@ test.before(async () => {
   // Two suppliers: the white mug is Al-Amal's (EGP 45), the black mug and the photo paper Al-Nil's.
   ids.sup = (await asOwner('/api/admin/parties', 'POST', { name: SUP, whatsapp: '01011112222', termsDays: 30 })).id;
   ids.nile = (await asOwner('/api/admin/parties', 'POST', { name: NILE, termsDays: 30 })).id;
-  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }] })).id;
-  ids.black = (await asOwner('/api/admin/materials', 'POST', { name: BLACK, unit: 'piece', suppliers: [{ partyId: ids.nile, price: 50 }] })).id;
-  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
+  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', kind: 'blank', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }] })).id;
+  ids.black = (await asOwner('/api/admin/materials', 'POST', { name: BLACK, unit: 'piece', kind: 'blank', suppliers: [{ partyId: ids.nile, price: 50 }] })).id;
+  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', kind: 'supply', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
   browser = await loadPlaywright().chromium.launch();
 });
 test.after(async () => {
@@ -122,7 +122,7 @@ test('1 + 5. Management (Arabic, 1366): a bill line linked to its stock material
   await page.selectOption('[data-b="partyId"]', ids.sup);
   const groups = await page.$$eval('select[name="line-0-mat"] optgroup', (gs) => gs.map((g) => [g.label, [...g.children].map((o) => o.textContent)]));
   assert.deepStrictEqual(groups[0], [`من ${SUP}`, [MUG]]);
-  assert.strictEqual(groups[1][0], 'خامات تانية');
+  assert.strictEqual(groups[1][0], 'أصناف تانية من المخزن');
   assert.deepStrictEqual(groups[1][1].slice().sort(), [BLACK, PAPER].sort());
   // Another supplier: its own first instead.
   await page.selectOption('[data-b="partyId"]', ids.nile);
@@ -268,7 +268,7 @@ test('3. a Finance member over the limit (Arabic, 1366): the withdrawal and the 
   // A withdrawal of 7,000: sent for approval; at once a greyed row, the balance as it was.
   await page.click('#tab-cash [data-fin="depwd"]');
   await page.waitForSelector('dialog.fin-dlg[open]');
-  await page.selectOption(dlg('kind'), 'withdraw:drawings');
+  await page.selectOption(dlg('kind'), 'withdraw:drawings:sherif');
   await page.selectOption(dlg('placeId'), 'cash');
   await page.fill(dlg('amount'), '7000');
   await page.fill(dlg('note'), 'سحب للبيت');

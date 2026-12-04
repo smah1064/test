@@ -110,7 +110,7 @@
   $('f-up').addEventListener('submit', (e) => {
     e.preventDefault();
     submit($('f-up'), async (cap) => {
-      await POD.api('/api/account/signup', json('POST', { name: $('up-name').value, phone: $('up-phone').value, email: $('up-email').value, password: $('up-pass').value, ...cap }));
+      await POD.api('/api/account/signup', json('POST', { name: $('up-name').value, phone: $('up-phone').value, email: $('up-email').value, password: $('up-pass').value, ...cap, ...(window.PODMarketing && PODMarketing.offers ? PODMarketing.offers('signup') : {}) }));
       $('up-pass').value = '';
       POD.toast(t('acct.welcome'));
       await afterSignIn();

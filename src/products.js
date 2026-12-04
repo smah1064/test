@@ -1532,7 +1532,7 @@ PRODUCTS.push(
     name: t('Engraved Acrylic Plaque', 'بلاك أكريليك محفور'),
     description: t('Thin crystal-clear acrylic, laser engraved in frosted white, on a wooden stand. For weddings, graduation and thank-you gifts.', 'أكريليك شفاف ورفيع، محفور بالليزر بلون أبيض مطفي، على قاعدة خشب. للأفراح والتخرج والتكريم.'),
     basePrice: 400,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [{ id: 'clear', name: t('Clear acrylic', 'أكريليك شفاف'), hex: '#b5c9cf', ink: '#f7fbfc' }],
     sizes: [
       { id: '13x18', label: t('13 × 18 cm', '13 × 18 سم'), surcharge: 0 },
@@ -1554,7 +1554,7 @@ PRODUCTS.push(
     name: t('Engraved Coasters', 'كوسترز محفورة'),
     description: t('Slate or wooden coasters, 10 × 10 cm, laser engraved with your names, logo or drawing. Sold in sets.', 'كوسترز إردواز أو خشب 10 × 10 سم، محفورة بالليزر بالأسماء أو اللوجو أو الرسمة. بتتباع طقم.'),
     basePrice: 380,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       { id: 'slate', name: t('Slate stone', 'حجر إردواز'), hex: '#3a3e44', ink: '#c9cdd2' },
       WOOD('wood', 'Wood', 'خشب', '#d8b183', '#5a3416'),
@@ -1646,7 +1646,7 @@ PRODUCTS.push(
     name: t('Cake Topper with a Name', 'توبر تورتة بالاسم'),
     description: t('A name or a wish laser cut from mirror acrylic or wood, with a stick to push into the cake.', 'اسم أو جملة مقصوصة بالليزر من أكريليك مراية أو خشب، بعصاية تتغرس في التورتة.'),
     basePrice: 180,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       { id: 'gold', name: t('Gold mirror acrylic', 'أكريليك مراية دهبي'), hex: '#d4af37', ink: '#d4af37' },
       { id: 'silver', name: t('Silver mirror acrylic', 'أكريليك مراية فضي'), hex: '#bfc4ca', ink: '#aeb4bb' },
@@ -1675,7 +1675,7 @@ PRODUCTS.push(
     name: t('Engraved Wedding Welcome Sign', 'لوحة ترحيب للفرح محفورة'),
     description: t('An arch-shaped welcome sign cut and engraved in acrylic or wood, with an easel. For weddings, engagements and katb kitab.', 'لوحة ترحيب على شكل قوس مقصوصة ومحفورة في أكريليك أو خشب، ومعاها حامل. للفرح والخطوبة وكتب الكتاب.'),
     basePrice: 900,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       { id: 'clear', name: t('Clear acrylic', 'أكريليك شفاف'), hex: '#b5c9cf', ink: '#f7fbfc' },
       { id: 'black', name: t('Black acrylic', 'أكريليك أسود'), hex: '#232326', ink: '#e4e4e4' },
@@ -1701,7 +1701,7 @@ PRODUCTS.push(
     name: t('Door Name Sign', 'يافطة اسم للباب'),
     description: t('A family or room name engraved on wood or acrylic, cut with rounded corners and ready to hang.', 'اسم العيلة أو الأوضة محفور على خشب أو أكريليك، مقصوص بحواف مدورة وجاهز للتعليق.'),
     basePrice: 350,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [...LASER_WOODS, { id: 'black', name: t('Black acrylic', 'أكريليك أسود'), hex: '#232326', ink: '#e4e4e4' }],
     sizes: [
       { id: '30x15', label: t('30 × 15 cm', '30 × 15 سم'), surcharge: 0 },
@@ -1723,7 +1723,7 @@ PRODUCTS.push(
     name: t('Ramadan Decoration with a Name', 'زينة رمضان بالاسم'),
     description: t('A crescent, lantern or star with your family name, laser cut from wood or mirror acrylic, ready to hang.', 'هلال أو فانوس أو نجمة باسم العيلة، مقصوصة بالليزر من خشب أو أكريليك مراية، وجاهزة للتعليق.'),
     basePrice: 220,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       { id: 'gold', name: t('Gold mirror acrylic', 'أكريليك مراية دهبي'), hex: '#d4af37', ink: '#d4af37' },
       WOOD('wood', 'Wood', 'خشب', '#d8b183', '#c99a66'),
@@ -2329,7 +2329,7 @@ PRODUCTS.push(
     name: t('Product Labels', 'ليبلز للمنتجات'),
     description: t('Rectangle labels with rounded corners for jars, bottles, boxes and packaging: 5 × 3, 7.5 × 4.5 or 10 × 6 cm. On paper, waterproof vinyl, clear or kraft, on sheets or on a roll.', 'ليبلز مستطيلة بحواف مدورة للبرطمانات والأزايز والعلب والتغليف: 5 × 3 أو 7.5 × 4.5 أو 10 × 6 سم. على ورق أو فينيل ضد المياه أو شفاف أو كرافت، على شيتات أو رول.'),
     basePrice: 180,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       { id: 'paper', name: t('White glossy paper', 'ورق أبيض لامع'), hex: '#ffffff' },
       { id: 'vinyl', name: t('White waterproof vinyl', 'فينيل أبيض ضد المياه'), hex: '#ffffff' },
@@ -2475,7 +2475,7 @@ PRODUCTS.push(
     name: t('Vinyl Banners with Eyelets', 'بانر فليكس بحلقات'),
     description: t('Strong, weatherproof vinyl banners with hemmed edges and metal eyelets for hanging: for shop fronts, events, weddings and sales. Keep text 3 cm in from the edge, clear of the eyelets.', 'بانر فليكس متين ضد الشمس والمطر، بحواف مخيطة وحلقات معدن للتعليق: لواجهات المحلات والإيفنتات والأفراح والأوكازيونات. خلّي الكلام بعيد عن الحرف 3 سم عشان الحلقات.'),
     basePrice: 250,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       { id: 'flex', name: t('Glossy flex', 'فليكس لامع'), hex: '#ffffff' },
       { id: 'matte', name: t('Matte flex', 'فليكس مطفي'), hex: '#fbfbfb' },
@@ -2541,7 +2541,7 @@ PRODUCTS.push(
     name: t('Layered Calligraphy Wall Art', 'لوحة كاليجرافي خشب طبقات'),
     description: t('Arabic calligraphy carved in layers of wood on a round board, the words raised in gold. A name, a verse or a duaa for the living room, Ramadan or a new home.', 'خط عربي محفور طبقات خشب على لوح مدوّر، والكلام بارز بالدهبي. اسم أو آية أو دعاء للصالة أو رمضان أو بيت جديد.'),
     basePrice: 1500,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       WOOD('natural', 'Natural oak wood + gold', 'خشب أرو طبيعي + دهبي', '#d9b88a', '#8f6b12'),
       { id: 'black', name: t('Black wood + gold', 'خشب أسود + دهبي'), hex: '#26231f', ink: '#d4af37' },
@@ -2569,7 +2569,7 @@ PRODUCTS.push(
     name: t('Villa & House Sign', 'يافطة فيلا وبيت'),
     description: t('Your family name and house number carved into a sturdy outdoor board with rounded corners, ready to fix by the gate or the front door.', 'اسم العيلة ورقم البيت محفورين على لوح متين بيستحمل الشمس والمطر، بحواف مدوّرة وجاهز يتركب جنب البوابة أو باب البيت.'),
     basePrice: 1200,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       WOOD('teak', 'Teak wood, dark letters', 'خشب تيك، حروف غامقة', '#a0703f', '#3a2210'),
       { id: 'black', name: t('Black board, white letters', 'لوح أسود، حروف بيضا'), hex: '#232326', ink: '#f1f1f1' },
@@ -2866,7 +2866,7 @@ PRODUCTS.push(
     name: t('Giant Event Letters', 'حروف كبيرة للمناسبات'),
     description: t('Giant letters or numbers, 60 or 90 cm tall, that stand on the floor: initials, a short name or an age for weddings, engagements, birthdays and photo corners. Up to 3 characters.', 'حروف أو أرقام عملاقة طولها 60 أو 90 سم وبتقف على الأرض: حروف الأسامي أو اسم قصير أو السن للفرح والخطوبة وأعياد الميلاد وركن التصوير. لحد 3 حروف.'),
     basePrice: 3000,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       { id: 'white', name: t('White', 'أبيض'), hex: '#f7f7f5', ink: '#ffffff' },
       { id: 'gold', name: t('Gold', 'دهبي'), hex: '#d4af37', ink: '#d4af37' },
@@ -3008,7 +3008,7 @@ PRODUCTS.push(
     name: t('Ramadan Tea-Light Scene with a Name', 'زينة رمضان مضيئة باسم العيلة'),
     description: t('A Ramadan scene (mosque, crescent and lanterns) laser cut in one piece with your family name, standing in a slotted wooden base with an LED tea light behind it, so the light shines through the cut shapes.', 'منظر رمضان (جامع وهلال وفوانيس) مقصوص بالليزر قطعة واحدة باسم العيلة، واقف في قاعدة خشب ووراه شمعة LED، فالنور يعدّي من القص.'),
     basePrice: 350,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       WOOD('wood', 'Natural wood', 'خشب طبيعي', '#d8b183', '#c99a66'),
       WOOD('walnut', 'Walnut', 'خشب جوزي', '#7a5232', '#6b4a2e'),
@@ -3036,7 +3036,7 @@ PRODUCTS.push(
     name: t('Couple Names Stand', 'ستاند أسماء العروسين'),
     description: t('A crescent or heart frame with the two names and the date, laser cut in one piece and standing in a slotted wooden base. For an engagement, a wedding, katb kitab or an anniversary.', 'إطار هلال أو قلب فيه الاسمين والتاريخ، مقصوص بالليزر قطعة واحدة وواقف في قاعدة خشب. للخطوبة أو الفرح أو كتب الكتاب أو عيد الجواز.'),
     basePrice: 450,
-    colorLabel: t('Material', 'الخامة'),
+    colorLabel: t('Type', 'النوع'),
     colors: [
       WOOD('wood', 'Natural wood', 'خشب طبيعي', '#d8b183', '#c99a66'),
       WOOD('walnut', 'Walnut', 'خشب جوزي', '#7a5232', '#6b4a2e'),
@@ -4098,10 +4098,15 @@ for (const [key, zone] of Object.entries(MOVE_ZONES)) {
  * Unknown options or choices are refused (null + error).
  */
 function cleanOptions(product, raw) {
-  if (!product.options || !raw || typeof raw !== 'object') return { options: null };
+  if (!product.options) return { options: null };
+  if (!raw || typeof raw !== 'object') raw = {};
   const out = {};
   for (const opt of product.options) {
-    const want = raw[opt.id];
+    let want = raw[opt.id];
+    // An option always shown (a calendar's year: the months printed depend on it) is kept even when the customer left
+    // it on its first choice: the editor sends only what was tapped (QA #178: the default 2027 never reached the order).
+    // (Not a layer's colour: the editor always sends those, with their start colour.)
+    if ((want == null || want === '') && opt.keepDefault && !opt.layer && opt.choices.length) want = opt.choices[0].id;
     if (want == null || want === '') continue;
     const choice = opt.choices.find((c) => c.id === String(want));
     if (!choice) return { error: true };

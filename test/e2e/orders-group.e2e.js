@@ -2,8 +2,8 @@
 
 // The dashboard's Orders group in the new layout (owner's approved redesign, QA #67 stage 2):
 // - Production: jobs being made are rows like the waiting ones; «التفاصيل والملفات» opens the job card beside the list
-//   (the design large, what to make without the payment line, the customer folded, «ابدأ» turning into «خلص» in the
-//   same place); the send button on a row opens the card with its form; a thumbnail opens the picture large (✕, a
+//   (the design large, what to make without the payment line, the customer folded, «استلمناها» turning into «سليمة ✓»
+//   in the same place: no printing in house, #240); the send button on a row opens the card with its form; a thumbnail opens the picture large (✕, a
 //   second size); «سجّل الشحن» opens the order in place with the cursor in "Courier"; «مستني الدفع» is at the end.
 // - All orders: «افتح الطلب» opens the order beside the list (the list stays); "mark shipped" with no tracking number
 //   asks in the page, never in the browser's own box.
@@ -14,6 +14,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { sendOut, madeOutside } = require('../made-outside');
 
 let srv;
 let browser;
@@ -44,7 +45,6 @@ async function placeOrder(n, name, { low = false, pay = true } = {}) {
   if (pay) await asOwner(`/api/admin/orders/${o.id}/payments`, 'POST', { amount: o.total });
   return (await asOwner(`/api/admin/orders?ids=${o.id}`, 'GET')).orders[0];
 }
-const setItem = (id, status) => asOwner(`/api/admin/items/${id}`, 'PATCH', { status });
 
 let making; // one mug being made
 let waiting; // one mug waiting
@@ -57,10 +57,11 @@ test.before(async () => {
   ownerToken = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
   browser = await loadPlaywright().chromium.launch();
   making = await placeOrder(1, 'Mona Adel');
-  await setItem(making.items[0].id, 'printing');
+  // (At a printer: no printing in house, #240.)
+  await sendOut(asOwner, making.items[0].id);
   waiting = await placeOrder(1, 'Karim Sami');
   complete = await placeOrder(2, 'Sara Mahmoud');
-  for (const it of complete.items) { await setItem(it.id, 'printing'); await setItem(it.id, 'printed'); }
+  for (const it of complete.items) await madeOutside(asOwner, it.id);
   flagged = await placeOrder(1, 'Laila Hassan', { low: true });
   unpaid = await placeOrder(1, 'Omar Khaled', { pay: false });
 });
@@ -93,12 +94,16 @@ test('Production: rows, the job card beside the list, the large picture, «سج�
     const mk = making.items[0].id;
     const wt = waiting.items[0].id;
     await page.waitForSelector(`#current [data-job-row="${mk}"]`);
-    // Being made: a row like the waiting ones (no big card), with «التفاصيل والملفات» and «خلص».
+    // At a printer: a row like the waiting ones (no big card), with «التفاصيل والملفات» and «استلمناها» (no «خلص»).
     assert.strictEqual(await page.locator('#current .now-printing').count(), 0, 'no big cards');
-    assert.deepStrictEqual(await page.locator(`#current [data-job-row="${mk}"] .queue-actions .btn`).allTextContents(), ['Details & files', 'Done']);
-    assert.ok((await page.locator(`#current [data-job-row="${mk}"]`).boundingBox()).height < 140, 'a short row');
-    // The screen's order: what is made, what waits, gather and ship, then the orders waiting for their money.
-    const order = await page.evaluate(() => ['current', 'up-next', 'to-ship', 'awaiting-pay'].map((id) => document.getElementById(id).getBoundingClientRect().top));
+    assert.deepStrictEqual(await page.locator(`#current [data-job-row="${mk}"] .queue-actions .btn`).allTextContents(), ['Details & files', 'It came back']);
+    // (A short row: as tall as a waiting row, plus the line saying where it is and since when.)
+    const tall = (await page.locator(`#current [data-job-row="${mk}"]`).boundingBox()).height;
+    const waitRow = (await page.locator(`#up-next [data-job-row="${wt}"]`).boundingBox()).height;
+    assert.ok(tall < waitRow + 60, `a short row (${Math.round(tall)} px; a waiting one ${Math.round(waitRow)} px)`);
+    // The screen's order: not sent yet, at printers & workshops, back to check, gather and ship, then the orders waiting
+    // for their money.
+    const order = await page.evaluate(() => ['up-next', 'current', 'back-list', 'to-ship', 'awaiting-pay'].map((id) => document.getElementById(id).getBoundingClientRect().top));
     assert.deepStrictEqual(order.slice().sort((a, b) => a - b), order, 'payment waits at the end');
     assert.strictEqual(await page.isVisible('#awaiting-pay'), true);
 
@@ -115,22 +120,32 @@ test('Production: rows, the job card beside the list, the large picture, «سج�
     assert.strictEqual(await page.isVisible('#na-panel .na-job-who .in'), false);
     await page.click('#na-panel .na-job-who summary');
     assert.match(await page.textContent('#na-panel .na-job-who .in'), /3 Street 9/);
-    // «ابدأ» turns into «خلص» in the same place.
+    // Not sent yet: its one main button sends it (no «ابدأ»).
+    assert.match(await page.locator('#na-panel .na-actions .btn').first().textContent(), /Send to printer or workshop/);
+    assert.strictEqual(await page.locator('#na-panel .na-actions [data-status]').count(), 0, 'no «Start» / «Done»');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('#na-panel', { state: 'detached' });
+    // Sent: «استلمناها» turns into «سليمة ✓» in the same place.
+    await sendOut(asOwner, wt);
+    await page.click('[data-tab="queue"]');
+    await page.waitForSelector(`#current [data-job-row="${wt}"]`);
+    await page.click(`[data-toggle-item="${wt}"]`);
+    await page.waitForSelector('#na-panel.na-panel-job');
     const first = page.locator('#na-panel .na-actions .btn').first();
-    assert.strictEqual(await first.textContent(), 'Start');
+    assert.strictEqual(await first.textContent(), 'It came back');
     const at = await first.boundingBox();
     await first.click();
-    await page.waitForFunction(() => /Done/.test((document.querySelector('#na-panel .na-actions .btn') || {}).textContent || ''));
+    await page.waitForFunction(() => /Fine ✓/.test((document.querySelector('#na-panel .na-actions .btn') || {}).textContent || ''));
     const now = await page.locator('#na-panel .na-actions .btn').first().boundingBox();
     assert.ok(Math.abs(now.x - at.x) < 2 && Math.abs(now.y - at.y) < 2, 'same place');
-    assert.strictEqual(await page.locator(`#current [data-job-row="${wt}"]`).count(), 1, 'its row moved to "being made"');
+    assert.strictEqual(await page.locator(`#back-list [data-job-row="${wt}"]`).count(), 1, 'its row moved to «رجعت ومستنية الفحص»');
     // Esc closes it, and the keyboard goes back to the button that opened it.
     await page.keyboard.press('Escape');
     await page.waitForSelector('#na-panel', { state: 'detached' });
     assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.dataset.toggleItem), wt);
 
-    // The send button on a waiting row: the card opens with the form in it.
-    await setItem(wt, 'queued');
+    // The send button on a waiting row: the card opens with the form in it. («فيه مشكلة: يتعاد»: back to be sent again.)
+    await asOwner(`/api/admin/items/${wt}`, 'PATCH', { status: 'queued', redoReason: 'Smudged print' });
     await page.click('[data-tab="queue"]');
     await page.waitForSelector(`#up-next [data-job-row="${wt}"] [data-send-toggle]`);
     await page.click(`#up-next [data-job-row="${wt}"] [data-send-toggle]`);

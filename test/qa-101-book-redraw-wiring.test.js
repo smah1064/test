@@ -126,7 +126,7 @@ test('a colouring book whose pages come back grey: none is used, every page stay
   for (const i of INSIDE) assert.ok(!fs.existsSync(s.file(d.id, `redraw-${i}.jpg`)), `page ${i}: no grey page was kept`);
   // The book that would be printed: its pages are the black-and-white preview pages (they were about 94% grey).
   for (const i of [INSIDE[0], INSIDE[6]]) {
-    const page = Buffer.from(await (await fetch(`${s.base}/api/books/designs/${d.id}/pages/${i}.jpg?v=qa101`)).arrayBuffer());
+    const page = Buffer.from(await (await fetch(`${s.base}/api/books/designs/${d.id}/pages/${i}.jpg?v=qa101`, { headers: { 'x-edit-token': d.editToken } })).arrayBuffer());
     const grey = await greyShare(page);
     assert.ok(grey < 0.06, `page ${i}: ${(grey * 100).toFixed(1)}% grey`);
   }
@@ -161,7 +161,7 @@ test('a colouring book whose cover comes back grey: the preview keeps its own co
   assert.strictEqual(asked.filter((k) => k === 'cover').length, 2, 'once for the preview, once after the order');
   assert.strictEqual(item.redraw.done, INSIDE.length);
   // The cover that is shown and printed is the book's own colour cover.
-  const page = await sharp(Buffer.from(await (await fetch(`${s.base}/api/books/designs/${d.id}/pages/0.jpg?v=qa101`)).arrayBuffer())).stats();
+  const page = await sharp(Buffer.from(await (await fetch(`${s.base}/api/books/designs/${d.id}/pages/0.jpg?v=qa101`, { headers: { 'x-edit-token': d.editToken } })).arrayBuffer())).stats();
   assert.ok(Math.abs(page.channels[0].mean - page.channels[2].mean) > 8, 'a colour cover');
 });
 
@@ -178,7 +178,7 @@ test('the colouring book\'s own cover, when no AI cover was kept, shows the chil
   const PX = 720;
   const [cx, cy, h] = BOOK.pages[0].face;
   const P = (v) => Math.round((v / 100) * PX);
-  const page = Buffer.from(await (await fetch(`${s.base}/api/books/designs/${d.id}/pages/0.jpg?v=qa101`)).arrayBuffer());
+  const page = Buffer.from(await (await fetch(`${s.base}/api/books/designs/${d.id}/pages/0.jpg?v=qa101`, { headers: { 'x-edit-token': d.editToken } })).arrayBuffer());
   const px = await sharp(page).resize(PX, PX).extract({ left: P(cx - 0.4 * h), top: P(cy - 0.45 * h), width: P(0.8 * h), height: P(0.9 * h) }).removeAlpha().raw().toBuffer();
   let white = 0;
   for (let i = 0; i < px.length; i += 3) if (Math.min(px[i], px[i + 1], px[i + 2]) > 225) white++;

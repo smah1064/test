@@ -101,7 +101,7 @@ test('phones: Save keeps the customer in the editor; Add to cart with no size wa
     await page.waitForSelector('#size-ask', { state: 'visible' });
     assert.strictEqual(await page.isDisabled('#size-ask-ok'), true);
     await page.click('#size-ask [data-ask-size="L"]');
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !document.querySelector('#size-ask-ok').disabled); // (the size taken: c7 #210, not 300 ms)
     assert.strictEqual(await page.isVisible('#size-ask'), true, 'a size alone does not add');
     assert.match(page.url(), /\/editor/);
     assert.strictEqual(await page.isDisabled('#size-ask-ok'), false);

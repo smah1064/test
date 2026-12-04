@@ -65,8 +65,9 @@ test('#153: a "for all" save that left products out says it in the same message 
   assert.strictEqual(say(0, 'Flyers'), 'Saved. Left out (not made with that work): Flyers');
 });
 
-test('#155: Today\'s queue tile counts jobs, «شغلانات مستنية التنفيذ», not pieces', () => {
+test('#155: Today\'s queue tile counts jobs, not pieces; no printing in house (#240): «مستني يتبعت», jobs to send to a printer or workshop', () => {
   const S = strings('js/i18n-admin-shell.js');
-  assert.deepStrictEqual(Array.from(S['sh.n.toMake']), ['Items waiting to be made', 'شغلانات مستنية التنفيذ']);
-  assert.doesNotMatch(read('js/i18n-admin-shell.js'), /قطع مستنية التنفيذ/);
+  assert.deepStrictEqual(Array.from(S['sh.n.toMake']), ['Waiting to be sent', 'مستني يتبعت']);
+  assert.deepStrictEqual(Array.from(S['sh.n.toMakeHint']), ['Send each to a printer or workshop', 'ابعتها لمطبعة أو ورشة']);
+  assert.doesNotMatch(read('js/i18n-admin-shell.js'), /قطع مستنية التنفيذ|شغلانات مستنية التنفيذ/);
 });

@@ -109,7 +109,9 @@ test('every layer of the design is a real layer of the product, text sits where 
   }
   const r = cleanOptions(product, design.options);
   assert.ok(!r.error, 'cleanOptions refused the design options');
-  assert.deepStrictEqual(Object.keys(r.options).sort(), ['l2', 'l3', 'l4', 'l5']);
+  // (The frame, always shown, is kept on its first choice «من غير إطار» when the design leaves it out: QA #178.)
+  assert.deepStrictEqual(Object.keys(r.options).sort(), ['frame', 'l2', 'l3', 'l4', 'l5']);
+  assert.strictEqual(r.options.frame.id, design.options.frame || 'none');
   // Every layer that has an option has a start colour.
   for (const l of layers) if (l.from === 'option') assert.ok(design.options[l.option || l.id], `no start colour for ${l.id}`);
 });

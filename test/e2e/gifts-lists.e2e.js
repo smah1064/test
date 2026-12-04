@@ -15,6 +15,7 @@ const fs = require('fs');
 const path = require('path');
 const sharp = require('sharp');
 const { loadPlaywright, startServer } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SHOTS = process.env.GFL_SHOTS || '';
 const VIEWS = [{ lang: 'ar', width: 390, height: 844 }, { lang: 'en', width: 1366, height: 900 }];
@@ -56,7 +57,7 @@ async function giftedOrder() {
   const o = await placeOrder();
   const copy = await asOwner('POST', `/api/admin/orders/${o.id}/gifts`, { kind: 'copy', itemId: o.items[0].id, qty: 2, message: 'Thank you!', surprise: true });
   await asOwner('POST', `/api/admin/orders/${o.id}/gifts`, { kind: 'extra', materialId: sticker.id, qty: 1, message: '', surprise: false });
-  for (const id of [o.items[0].id, copy.gift.id]) await asOwner('PATCH', `/api/admin/items/${id}`, { status: 'printed' });
+  for (const id of [o.items[0].id, copy.gift.id]) await madeOutside((u, m, b) => asOwner(m, u, b), id);
   return { o, gift: copy.gift.id };
 }
 const deliver = (o) => asOwner('PATCH', `/api/admin/orders/${o.id}/shipment`, { courier: 'Aramex', trackingNumber: '1', delivered: true });
@@ -105,7 +106,7 @@ const helpLines = (page) => page.$$eval('dialog.help-sheet[open] .help-pick-item
 test.before(async () => {
   srv = await startServer();
   ownerToken = (await (await fetch(`${srv.base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json()).token;
-  sticker = await asOwner('POST', '/api/admin/materials', { name: 'سلسلة مفاتيح خشب', unit: 'piece', suppliers: [], gift: true });
+  sticker = await asOwner('POST', '/api/admin/materials', { name: 'سلسلة مفاتيح خشب', unit: 'piece', kind: 'blank', suppliers: [], gift: true });
   browser = await loadPlaywright().chromium.launch();
 });
 test.after(async () => {

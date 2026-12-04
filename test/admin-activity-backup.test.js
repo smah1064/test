@@ -42,7 +42,7 @@ test('activity: a day\'s heading and a row\'s time, in Cairo and in the page\'s 
   assert.match(A.dayName('2026-11-29', 'en', '2026-11-30'), /^Sunday,? 29 November$/);
   assert.match(A.dayName('2025-12-31', 'en', '2026-01-02'), /2025/, 'the year when it is not this one');
   // 22:30 UTC on the 28th is 00:30 on the 29th in Cairo.
-  assert.match(A.timeOf('2026-11-28T22:30:00Z', 'en'), /^0?0:30$/);
+  assert.match(A.timeOf('2026-11-28T22:30:00Z', 'en'), /^12:30 am$/);
   assert.doesNotMatch(A.timeOf('2026-11-28T22:30:00Z', 'ar'), /[0-9]/);
   assert.strictEqual(A.timeOf('nonsense', 'ar'), '');
 });

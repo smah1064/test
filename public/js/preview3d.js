@@ -2889,7 +2889,11 @@ export function mount(container, { product, color, textures, spin = true, viewSc
 
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+  // c7 (#210): three.js docs: the PMREM render target belongs to the caller, and the room scene has its own dispose().
+  const room = new RoomEnvironment(renderer);
+  const envRT = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  scene.environment = envRT.texture;
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a94a6, 0.45));
   const sun = new THREE.DirectionalLight(0xffffff, 1.1);
   sun.position.set(4, 7, 9);
@@ -3005,7 +3009,7 @@ export function mount(container, { product, color, textures, spin = true, viewSc
     ready = Promise.resolve();
   }
 
-  container.__pod3d = { camera, controls, ready, scene }; // for tests and debugging
+  container.__pod3d = { camera, controls, ready, scene, envRT }; // for tests and debugging
   let raf = 0;
   const loop = () => {
     raf = requestAnimationFrame(loop);
@@ -3030,10 +3034,15 @@ export function mount(container, { product, color, textures, spin = true, viewSc
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-        mats.forEach((mm) => { if (mm.map) mm.map.dispose(); mm.dispose(); });
+        // c7 (#210): every texture a material holds (the fabric and paper bump maps too, not only the colour map).
+        mats.forEach((mm) => { for (const v of Object.values(mm)) if (v && v.isTexture) v.dispose(); mm.dispose(); });
       });
+      envRT.dispose();
       pmrem.dispose();
       renderer.dispose();
+      // c7 (#210): dispose() keeps the WebGL context until garbage collection; browsers keep about 16 and then drop
+      // the oldest (which can be the editor's). forceContextLoss() gives it back now.
+      renderer.forceContextLoss();
       renderer.domElement.remove();
     },
   };

@@ -56,7 +56,13 @@
     // (AdminFinance reads the chip: «متأخر», the houses with jobs without a price, «قرّبت تخلص»).
     billsOverdue: { key: 'billsOverdue', title: 'sh.n.billsOverdue', hint: 'sh.n.billsOverdueHint', go: { tab: 'parties', chip: 'late' }, look: 'warn' },
     jobsUnpriced: { key: 'jobsUnpriced', title: 'sh.n.jobsUnpriced', hint: 'sh.n.jobsUnpricedHint', go: { tab: 'parties', chip: 'unpriced' }, look: 'warn' },
-    lowStock: { key: 'lowStock', title: 'sh.n.lowStock', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
+    // Running low, one card per kind (blanks vs production supplies, owner 3 Dec, #202); packaging only while some is low.
+    // Returned made pieces waiting for Management's decision: kept as ready-made, or waste (owner, 3 Dec, picture
+    // docs/blanks-supplies/returns.html step 2). The cards themselves are in «الموافقات» (AdminWarehouseDecide).
+    returnsWaiting: { key: 'returnsWaiting', title: 'sh.n.returnsWaiting', hint: 'sh.n.returnsWaitingHint', go: { tab: 'approvals' }, look: 'urgent', hideZero: true },
+    lowBlanks: { key: 'lowBlanks', title: 'sh.n.lowBlanks', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
+    lowSupplies: { key: 'lowSupplies', title: 'sh.n.lowSupplies', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
+    lowPackaging: { key: 'lowPackaging', title: 'sh.n.lowPackaging', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn', hideZero: true },
     // Customers' problem reports about a delivered order (Get help, 29 Nov), for whoever sees the orders: every open one
     // (new and being looked at: issue #90), the line under it saying how many have waited more than a working day with
     // no reply («٢، واحدة فاتها يوم»). Shown only while there are some (`hideZero`); it opens «مشاكل العملاء»
@@ -106,9 +112,9 @@
   };
   const SETS = {
     // (Management also sees the finance warnings Finance sees: jobs without a price and materials running low.)
-    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
-    operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'readyOps', 'houseBack', 'waitingItem', 'lowStock'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
-    finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowStock', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
+    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'returnsWaiting', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'readyOps', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies', 'lowPackaging'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
+    finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },
   };
   const count = (d, k) => (d.counts && Number.isInteger(d.counts[k]) ? num(d.counts[k]) : null);
@@ -324,18 +330,25 @@
       const more = can('stats') ? `<button type="button" class="tl-linkish tn-more" data-go="stats">${esc(t('tn.more'))}</button>` : '';
       // On a phone (600 px and narrower) the card starts as one line, a button: «الأرقام  ٩ طلب مفتوح، ١٩ قطعة في
       // الشغل، ٨ عند المطابع والورش  ⌄» (issue #129); the line is hidden on wider screens, where the card is as it was.
-      const fold = foldLine('tn', [[n.orders, 'tn.openOrders'], [n.pieces, 'tn.openPieces'], [n.atHouses, 'tn.fold.atHouses']]);
+      // (No printing in house, #240: not sent yet · at printers & workshops · back to check.)
+      const fold = foldLine('tn', [[n.toSend || 0, 'tn.fold.toSend'], [n.atHouses, 'tn.fold.atHouses'], [n.back || 0, 'tn.fold.back']]);
       numbers = `<div class="na-card tn-card tn-foldable${tn.open ? '' : ' tn-shut'}" data-today-numbers>${fold}<div class="tn-body" id="tn-body"><h2 class="na-h2 tn-h${more ? '' : ' tn-h-bare'}"><span>${esc(t('tn.title'))}</span>${more}</h2>
         <p class="tn-sub">${esc(t('tn.now'))}</p>
-        <div class="tn-row">${cell('openOrders', n.orders, 'tn.openOrders')}${cell('openJobs', n.jobs, 'tn.openJobs')}${cell('openPieces', n.pieces, 'tn.openPieces')}${cell('atHouses', n.atHouses, 'tn.atHouses')}</div>
+        <div class="tn-row">${cell('openOrders', n.orders, 'tn.openOrders')}${cell('toSend', n.toSend || 0, 'tn.toSend')}${cell('atHouses', n.atHouses, 'tn.atHouses')}${cell('back', n.back || 0, 'tn.back')}</div>
         <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${rows}</div></div>`;
     } else if (d.catalogue && d.catalogue.now) numbers = catalogueHtml(d.catalogue, can);
     box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>
+      <div class="bk-today" data-bk-today><div data-bk-today-box hidden></div><div data-bk-today-slips hidden></div></div>
       ${numbers}
       ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2>${needs}</div>` : ''}
       ${nums ? `<div><h2 class="na-h2">${esc(t('sh.glance'))}</h2><div class="na-nums">${nums}</div></div>` : ''}
       ${left || quick ? `<div class="na-cols">${left || '<div></div>'}${quick ? `<div class="na-card"><h2 class="na-h2">${esc(t('sh.shortcuts'))}</h2><div class="na-quick">${quick}</div></div>` : ''}</div>` : ''}`;
     wire(box);
+    // (acct: «صندوقي» for a staff member who holds a sub-box (Management, #142: a card on «اليوم», no new menu item);
+    // nothing for anyone else. Drawn by js/admin-books-boxes.js, which asks the server for the person's own box.)
+    if (window.AdminBooksBoxes && AdminBooksBoxes.todayCard) AdminBooksBoxes.todayCard(box.querySelector('[data-bk-today-box]'));
+    // (acct: «مرتبي», the person's own payslips when their login is linked to an employee: js/admin-books-payroll.js.)
+    if (window.AdminBooksPayroll && AdminBooksPayroll.todayCard) AdminBooksPayroll.todayCard(box.querySelector('[data-bk-today-slips]'));
   }
 
   window.AdminToday = { render, setFor, SETS, NEED };

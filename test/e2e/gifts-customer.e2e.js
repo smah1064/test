@@ -10,6 +10,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 const SIZES = { phone: { width: 360, height: 780 }, computer: { width: 1366, height: 900 } };
 let srv;
@@ -97,7 +98,7 @@ test.before(async () => {
   srv = await startServer();
   ownerToken = (await (await fetch(`${srv.base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json()).token;
   // A plain extra that can be a gift (Finance → Materials, «ممكن تبقى هدية»).
-  sticker = await asOwner('POST', '/api/admin/materials', { name: 'Sticker pack', unit: 'piece', suppliers: [], gift: true });
+  sticker = await asOwner('POST', '/api/admin/materials', { name: 'Sticker pack', unit: 'piece', kind: 'blank', suppliers: [], gift: true });
   assert.ok(sticker.id, JSON.stringify(sticker));
   browser = await loadPlaywright().chromium.launch();
 });
@@ -147,7 +148,7 @@ for (const lang of ['ar', 'en']) {
         assert.strictEqual(inv.scroll, 0);
 
         // ---------- Delivered: the surprise is there too ----------
-        for (const id of [o.items[0].id, copy.gift.id]) await asOwner('PATCH', `/api/admin/items/${id}`, { status: 'printed' });
+        for (const id of [o.items[0].id, copy.gift.id]) await madeOutside((u, m, b) => asOwner(m, u, b), id);
         await asOwner('PATCH', `/api/admin/orders/${o.id}/shipment`, { courier: 'Aramex', trackingNumber: '1', delivered: true });
 
         v = await orderView(page, o);

@@ -248,3 +248,14 @@ details.acc-gone[open] > summary > svg { transform: rotate(180deg); }
   .acc-rules .btn { width: 100%; }
   .acc-wait-line .btn { min-height: 44px; }
 }
+
+/* ni: «طباعة» closed as an expense type (picture ni-7b); made with no printer's or workshop's charge (§3.3 point 3). */
+.acc-exp-closed { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 14px; background: #e7ecff; border-color: #b9c6f5; color: #1f3a8a; font-size: 14.5px; line-height: 1.6; }
+.acc-exp-closed > span:not(.na-tag) { flex: 1 1 260px; }
+.acc-exp-closed .btn { min-height: 44px; }
+.acc-exp-closed .acc-new { background: #e0522d; color: #fff; }
+.acc-exp-oldtag { margin-top: 6px; }
+.acc-exp-oldtag .na-tag { white-space: normal; }
+.acc-nohouse { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.acc-nohouse > span:not(.na-tag) { flex: 1 1 240px; }
+.acc-nohouse-tag { white-space: normal; }

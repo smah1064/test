@@ -163,7 +163,10 @@ function shipCtx(lang, notifySt) {
   ctx.isDelivered = grab(ADMIN, /const isDelivered = \(o\) => [^\n]+;/, 'isDelivered');
   ctx.isShipped = grab(ADMIN, /const isShipped = \(o\) => [^\n]+;/, 'isShipped', ctx);
   ctx.unprintedList = grab(ADMIN, /function unprintedList\(o\) \{[\s\S]*?\n {2}\}/, 'unprintedList', ctx);
-  ctx.confirmUnprinted = grab(ADMIN, /async function confirmUnprinted\(o, deliver\) \{[\s\S]*?\n {2}\}/, 'confirmUnprinted', ctx);
+  ctx.shipMsg = {};
+  ctx.rerendered = 0;
+  ctx.rerenderOrders = () => { ctx.rerendered += 1; };
+  ctx.shipReady = grab(ADMIN, /function shipReady\(o\) \{[\s\S]*?\n {2}\}/, 'shipReady', ctx);
   return ctx;
 }
 const n2 = (en, ar) => ({ en, ar });
@@ -173,38 +176,32 @@ const ORDER = {
   items: [{ productName: n2('T-shirt', 'تيشيرت'), status: 'queued' }, { productName: n2('Mug', 'مج'), status: 'printing' }],
 };
 
-test('"Mark delivered" asks first, like "Mark shipped", naming the items not printed yet (both languages)', async () => {
-  // (In the page's own box, QA #67: the items as its title, what it will do as its note, the button says the step.)
+test('"Mark shipped" and "Mark delivered" on an order with pieces not done: not shipped, the box names them (#245; both languages)', async () => {
+  // (No printing in house, #240/#245: each piece comes back from its printer or workshop and is checked before it
+  // ships. Once «ship anyway?» (QA 25 Nov); the server refuses too.)
   const en = shipCtx('en', { customerEmail: true });
-  assert.strictEqual(await en.confirmUnprinted(ORDER, true), true);
-  assert.deepStrictEqual(en.asked, [{ title: 'Not done yet: 1. T-shirt (Queued), 2. Mug (In progress).', note: 'Mark the whole order shipped and delivered anyway? These items will be marked shipped too. sara@example.com will get the "on its way" email.', fields: [], ok: 'Mark delivered' }]);
-  en.answer = false;
-  assert.strictEqual(await en.confirmUnprinted(ORDER, false), false, 'cancelled: nothing is saved');
-  assert.strictEqual(en.asked[1].title, 'Not done yet: 1. T-shirt (Queued), 2. Mug (In progress).');
-  assert.match(en.asked[1].note, /^Mark the whole order shipped anyway\?/);
-  assert.strictEqual(en.asked[1].ok, 'Mark shipped');
+  assert.strictEqual(en.shipReady({ ...ORDER, id: 'o1' }), false);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(en.shipMsg.o1)), { text: 'Not done yet: 1. T-shirt (Queued), 2. Mug (In progress). It ships once each piece is back from its printer or workshop and checked (“Good ✓”).', ok: false });
+  assert.strictEqual(en.rerendered, 1);
   const ar = shipCtx('ar', { customerEmail: true });
-  await ar.confirmUnprinted(ORDER, true);
-  assert.strictEqual(ar.asked[0].title, 'لسه ما خلصش: ١. تيشيرت (في الانتظار)، ٢. مج (بيتعمل).');
-  assert.strictEqual(ar.asked[0].note, 'تسجّل الطلب كله إنه اتشحن واتسلّم برضه؟ المنتجات دي هتتسجّل إنها اتشحنت هي كمان. وهيوصل لـ sara@example.com إيميل "طلبك في الطريق".');
-  assert.strictEqual(ar.asked[0].ok, 'سجّل إنه اتسلّم');
-  // Email off (or no email): no word about it. One item: no number before it.
-  const off = shipCtx('en', { customerEmail: false });
-  await off.confirmUnprinted({ ...ORDER, items: [ORDER.items[0]] }, true);
-  assert.strictEqual(off.asked[0].title, 'Not done yet: T-shirt (Queued).');
-  assert.strictEqual(off.asked[0].note, 'Mark the whole order shipped and delivered anyway? These items will be marked shipped too.');
-  // Everything printed, already shipped, or still in review (the server refuses that by itself): not asked.
+  ar.shipReady({ ...ORDER, id: 'o1' });
+  assert.strictEqual(ar.shipMsg.o1.text, 'لسه ما خلصش: ١. تيشيرت (في الانتظار)، ٢. مج (بيتعمل). بيتشحن لما كل قطعة ترجع من المطبعة أو الورشة وتتفحص («سليمة ✓»).');
+  // One item: no number before it.
+  const one = shipCtx('en', { customerEmail: false });
+  one.shipReady({ ...ORDER, id: 'o1', items: [ORDER.items[0]] });
+  assert.match(one.shipMsg.o1.text, /^Not done yet: T-shirt \(Queued\)\./);
+  // Everything done, already shipped, or still in review (the server refuses that by itself): goes ahead.
   const quiet = shipCtx('en', { customerEmail: true });
-  assert.strictEqual(await quiet.confirmUnprinted({ ...ORDER, items: ORDER.items.map((i) => ({ ...i, status: 'printed' })) }, true), true);
-  assert.strictEqual(await quiet.confirmUnprinted({ ...ORDER, status: 'shipped', items: ORDER.items.map((i) => ({ ...i, status: 'shipped' })) }, true), true);
-  assert.strictEqual(await quiet.confirmUnprinted({ ...ORDER, items: [ORDER.items[0], { ...ORDER.items[1], status: 'review' }] }, true), true);
-  assert.deepStrictEqual(quiet.asked, []);
-  // The buttons: both ask before saving (awaited: the page's box answers later); "Not delivered yet" doesn't.
+  assert.strictEqual(quiet.shipReady({ ...ORDER, id: 'o1', items: ORDER.items.map((i) => ({ ...i, status: 'printed' })) }), true);
+  assert.strictEqual(quiet.shipReady({ ...ORDER, id: 'o1', status: 'shipped', items: ORDER.items.map((i) => ({ ...i, status: 'shipped' })) }), true);
+  assert.strictEqual(quiet.shipReady({ ...ORDER, id: 'o1', items: [ORDER.items[0], { ...ORDER.items[1], status: 'review' }] }), true);
+  assert.deepStrictEqual(Object.keys(quiet.shipMsg), []);
+  // The buttons: both check before saving; "Not delivered yet" doesn't.
   const click = ADMIN.slice(ADMIN.indexOf("const shipped = e.target.closest('[data-ship-shipped]');"), ADMIN.indexOf("const pay = e.target.closest('[data-pay]');"));
-  assert.match(click, /if \(!\(await confirmUnprinted\(orderById\(shipped\.dataset\.shipShipped\), false\)\)\) return;[\s\S]{0,500}?ship\.noTrackingAsk[\s\S]{0,80}?return;\s*return saveShipment/);
-  assert.match(click, /if \(on && !\(await confirmUnprinted\(orderById\(del\.dataset\.shipDelivered\), true\)\)\) return;\s*return saveShipment/);
+  assert.match(click, /if \(!shipReady\(orderById\(shipped\.dataset\.shipShipped\)\)\) return;[\s\S]{0,500}?ship\.noTrackingAsk[\s\S]{0,80}?return;\s*return saveShipment/);
+  assert.match(click, /if \(on && !shipReady\(orderById\(del\.dataset\.shipDelivered\)\)\) return;\s*return saveShipment/);
   assert.doesNotMatch(click, /\bconfirm\(/, 'no browser box');
-  for (const k of ['ship.notPrintedList', 'ship.notPrintedShip', 'ship.notPrintedDeliver', 'ship.mailToo']) {
+  for (const k of ['ship.notPrintedList', 'ship.notReadyWhy']) {
     assert.ok(S[k][0] && S[k][1], k);
     assert.doesNotMatch(S[k][1], /محل|سيتم|يمكنك|الآن/, k);
   }
@@ -252,7 +249,8 @@ test('names the owner or a customer typed keep their direction: "Print Co.", "ع
   const line = grab(ADMIN, /const line = \(v\) => [^\n]+;/, 'line', { esc });
   assert.strictEqual(line('=SUM(A1)'), '<bdi dir="auto">=SUM(A1)</bdi>');
   // (Then, when it was paid from a place of the cash book, that place under it.)
-  assert.match(ACC, /<b class="acc-exp-desc">\$\{line\(e\.description \|\| t\('acc\.cat\.' \+ e\.category\)\)\}<\/b><small>\$\{cat\(e\.category\)\}[^\n]*\$\{place\}<\/small>/);
+  // (The category's name from the categories' data since the books, #142 §3: catName.)
+  assert.match(ACC, /<b class="acc-exp-desc">\$\{line\(e\.description \|\| catName\(e\.category\)\)\}<\/b><small>\$\{cat\(e\.category\)\}[^\n]*\$\{place\}<\/small>/);
   assert.match(ACC, /const line = \(v\) => `<bdi dir="auto">\$\{esc\(v\)\}<\/bdi>`;/);
   assert.doesNotMatch(ACC, /\$\{esc\(e\.description\)\}/);
   // (A coupon's note: at the end of its usage line since the redesign, QA #67 stage 3.)
@@ -401,6 +399,11 @@ test('sending an embroidery job ticks the stitch file and the picture of the sti
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#ffffff' }, sides: [{ id: 'front' }] }), ['png', 'preview-pdf']);
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#111111' }, sides: [{ id: 'front' }] }), ['dtg-white', 'png', 'preview-pdf']);
   assert.deepStrictEqual(ticked({ productId: 'tshirt', process: 'dtg', color: { hex: '#ffffff' }, quantities: [{ color: { hex: '#ffffff' }, qty: 2 }, { color: { hex: '#000000' }, qty: 3 }], sides: [{ id: 'front' }] }), ['dtg-white', 'png', 'preview-pdf']);
+  // As the dashboard's data gives it (kind "product", src/app.js adminItem): the same files (QA #156 re-check).
+  assert.deepStrictEqual(ticked({ kind: 'product', productId: 'tshirt', process: 'dtg', color: { hex: '#111111' }, sides: [{ id: 'front' }] }), ['dtg-white', 'png', 'preview-pdf']);
+  assert.deepStrictEqual(ticked({ kind: 'product', productId: 'tshirt', process: 'dtg', color: { hex: '#ffffff' }, sides: [{ id: 'front' }] }), ['png', 'preview-pdf']);
+  // #204: a kids book goes as its inside pages AND its cover spread (the book PDF holds no cover since #101).
+  assert.deepStrictEqual(ticked({ kind: 'book', productId: 'book-space-hero', sides: [] }), ['book-cover', 'book-pdf', 'preview-pdf']);
 });
 
 test('a real embroidery order: the WhatsApp message to the printing house names its thread colours (both languages)', async () => {
@@ -451,7 +454,7 @@ test('a real embroidery order: the WhatsApp message to the printing house names 
 
 // ---------- The new words ----------
 test('the new admin words: both languages, the same placeholders, Egyptian Arabic, never "محل"', () => {
-  const keys = ['ship.notPrintedList', 'ship.notPrintedShip', 'ship.notPrintedDeliver', 'ship.mailToo', 'acc.rangeBackwards', 'acc.swapDates', 'rv.sizeLine', ...Object.keys(S).filter((k) => k.startsWith('thread.'))];
+  const keys = ['ship.notPrintedList', 'ship.notReadyWhy', 'ship.mailToo', 'acc.rangeBackwards', 'acc.swapDates', 'rv.sizeLine', ...Object.keys(S).filter((k) => k.startsWith('thread.'))];
   for (const k of keys) {
     const [en, ar] = S[k];
     assert.ok(en && ar, k);

@@ -34,8 +34,13 @@ const pick = (v, lang) => {
 
 // ---------- Signed download links ----------
 const b64 = (buf) => Buffer.from(buf).toString('base64url');
-function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS }) {
+function signLink(key, { designId, side, format, rows = null, days = LINK_DAYS, film = null }) {
   const exp = Math.floor(Date.now() / 1000) + days * 86400;
+  // (A DTF film sent to a printer (#240): its own file, `F12`, not a design's.)
+  if (film) {
+    const fb = b64(JSON.stringify({ fl: String(film), e: exp }));
+    return { token: `${fb}.${b64(crypto.createHmac('sha256', key).update(fb).digest()).slice(0, 32)}`, expires: new Date(exp * 1000).toISOString() };
+  }
   // (`rows`: one part's names of a names list split between printers, #119: [from, to].)
   const body = b64(JSON.stringify({ d: designId, s: side, f: format, e: exp, ...(rows ? { r: [rows.from, rows.to] } : {}) }));
   const sig = b64(crypto.createHmac('sha256', key).update(body).digest()).slice(0, 32);
@@ -54,6 +59,7 @@ function readLink(key, token) {
     return null;
   }
   if (!p || typeof p.e !== 'number' || p.e * 1000 < Date.now()) return null;
+  if (typeof p.fl === 'string' && /^F\d{1,7}$/.test(p.fl)) return { film: p.fl };
   const rows = Array.isArray(p.r) && p.r.length === 2 && p.r.every((n) => Number.isInteger(n) && n >= 0) && p.r[0] < p.r[1] ? { from: p.r[0], to: p.r[1] } : null;
   return { designId: String(p.d), side: String(p.s), format: String(p.f), ...(rows ? { rows } : {}) };
 }
@@ -142,6 +148,8 @@ const METHOD_NAMES = {
   cnc: { en: 'CNC routing', ar: 'حفر وقص CNC' },
   photo: { en: 'Photo prints (photo paper)', ar: 'طباعة صور (ورق فوتوغرافي)' },
   book: { en: 'Printed book', ar: 'كتاب مطبوع' },
+  // (No printing in house, #240: a DTF film printed at one place is pressed on the garment at a workshop, a step of its own.)
+  press: { en: 'Heat pressing (DTF transfer onto the garment)', ar: 'كبس (لزق الـ DTF على القطعة بالمكبس الحراري)' },
 };
 /**
  * How the item is made, as process ids: an embroidered item whose other sides (or the same side, next to
@@ -181,6 +189,8 @@ const cm = (inches) => Math.round(inches * 2.54 * 10) / 10;
 /** Digits in the message language: Arabic-Indic in Arabic, Latin in English. */
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 const digits = (v, lang) => (lang === 'ar' ? String(v).replace(/\d/g, (d) => ARABIC_DIGITS[d]).replace(/(\S)\.(\S)/g, '$1٫$2') : String(v));
+/** A count with its thousands mark: «١٠٬٠٠٠» / "10,000" (QA #149: the printer read «١٠٠٠٠ نسخة»). */
+const countDigits = (n, lang) => (Number.isInteger(Number(n)) ? digits(Number(n).toLocaleString('en-US').replace(/,/g, lang === 'ar' ? '٬' : ','), lang) : digits(n, lang));
 /** "3 cm lower, 2 cm left" in the message language. */
 function placement(o, lang) {
   const ar = lang === 'ar';
@@ -209,7 +219,7 @@ function countText(n, word, lang) {
   if (lang !== 'ar') return `${Number(n).toLocaleString('en-US')} ${n === 1 ? w[0] : w[1]}`;
   if (n === 1) return w[0];
   if (n === 2) return w[1];
-  return `${digits(n, lang)} ${n % 100 >= 3 && n % 100 <= 10 ? w[2] : w[3]}`;
+  return `${countDigits(n, lang)} ${n % 100 >= 3 && n % 100 <= 10 ? w[2] : w[3]}`;
 }
 function quantityText(item, lang) {
   const given = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : null;
@@ -229,16 +239,16 @@ function quantityText(item, lang) {
   const counted = packs && lines.every((l) => perPack(l) > 0);
   const total = counted ? lines.reduce((n, l) => n + qtyOf(l) * perPack(l), 0) : 0;
   if (new Set(lines.map((l) => l.size && l.size.id)).size > 1 && lines.some(isPack)) {
-    const list = lines.map((l) => `${pick(l.size && l.size.label, lang)} ×${digits(l.qty, lang)}`).join(' + ');
+    const list = lines.map((l) => `${pick(l.size && l.size.label, lang)} ×${countDigits(l.qty, lang)}`).join(' + ');
     // One total only when every pack prints the same thing (the same paper size / page count: "family").
     const oneFamily = new Set(lines.map((l) => (sizeOf(l) || {}).family)).size === 1;
     return counted && oneFamily ? `${countText(total, unit(lines[0]), lang)} (${list})` : list;
   }
   const n = given ? lines.reduce((k, l) => k + qtyOf(l), 0) : item.copies || 1;
-  if (!counted) return digits(n, lang);
+  if (!counted) return countDigits(n, lang);
   const each = perPack(lines[0]);
   const packsText = lang === 'ar'
-    ? (n === 1 ? `${countText(1, 'pack', lang)} فيه ${digits(each, lang)}` : `${countText(n, 'pack', lang)}، كل باكو ${digits(each, lang)}`)
+    ? (n === 1 ? `${countText(1, 'pack', lang)} فيه ${countDigits(each, lang)}` : `${countText(n, 'pack', lang)}، كل باكو ${countDigits(each, lang)}`)
     : `${countText(n, 'pack', lang)} of ${each.toLocaleString('en-US')}`;
   return `${countText(total, unit(lines[0]), lang)} (${packsText})`;
 }
@@ -347,7 +357,9 @@ function jobLines(order, item, design, lang) {
     [t.order, `${order.number} (${digits(item.position, lang)}/${digits(order.items.length, lang)})`],
     [t.product, pick(item.productName, lang)],
     // Its product code (#136): one, or each line's when its colours or sizes differ.
-    [t.sku, item.skuLines ? [...new Set(item.skuLines.map((l) => l.sku))].join(lang === 'ar' ? '، ' : ', ') : item.sku || ''],
+    // (#150: in Arabic each code starts with a left-to-right mark: digits after Arabic letters otherwise count as Arabic
+    // numbers and the hyphens run right to left, so «1001-02-02» showed as «02-02-1001» in WhatsApp, e-mail and text.)
+    [t.sku, (item.skuLines ? [...new Set(item.skuLines.map((l) => l.sku))] : item.sku ? [item.sku] : []).filter(Boolean).map((c) => (lang === 'ar' ? `\u200e${c}` : c)).join(lang === 'ar' ? '، ' : ', ')],
     // Several colours / sizes: every line with its count (S×2, 2XL×1), not the design's first size. In
     // Arabic the comma is already inside each line (أبيض، M ×٣٠), so the lines are kept apart with "؛".
     [t.colour, Array.isArray(item.quantities) && item.quantities.length

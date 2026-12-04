@@ -386,7 +386,7 @@ test('Management, English, the shared password: the same screen in English, the 
     assert.strictEqual(await text(page, '#tab-approvals .apv-lead'), 'The team’s changes to products and money wait here. Nothing changes on the site until Management approves.');
     assert.deepStrictEqual(await chips(page), ['Waiting1', 'All']);
     assert.deepStrictEqual(await cards(page), [`${R.cancel}:pending`]);
-    assert.match(await text(page, card(R.cancel)), /^Waiting أحمد Operations Sent \d+ \w+ · \d+:\d{2} Cancel an order: cancel POD-\d+: العميل طلب الإلغاء بالتليفون reason: ?العميل طلب الإلغاء بالتليفون/);
+    assert.match(await text(page, card(R.cancel)), /^Waiting أحمد Operations Sent \d+ \w+ · \d+:\d{2} (am|pm) Cancel an order: cancel POD-\d+: العميل طلب الإلغاء بالتليفون reason: ?العميل طلب الإلغاء بالتليفون/);
     assert.strictEqual(await page.getAttribute(`#ap-note-${R.cancel}`, 'placeholder'), 'A note for أحمد (optional)');
     assert.deepStrictEqual(await page.$$eval(`${card(R.cancel)} .apv-decide .btn`, (els) => els.map((e) => e.textContent.trim())), ['Approve', 'Reject']);
     assert.strictEqual(await overflow(page), 0);
@@ -402,15 +402,15 @@ test('Management, English, the shared password: the same screen in English, the 
     await page.click('dialog.cc-ask[open] [data-cc-ask="ok"]');
     await page.waitForSelector(`${card(R.cancel)}[data-ap-st="rejected"]`);
     assert.strictEqual(await text(page, `${card(R.cancel)} .apv-msg`), 'Rejected: nothing was changed.');
-    assert.match(await text(page, `${card(R.cancel)} .apv-decided`), /^Rejected by Management · \d+ \w+ · \d+:\d{2}$/, 'the shared password reads "Management"');
+    assert.match(await text(page, `${card(R.cancel)} .apv-decided`), /^Rejected by Management · \d+ \w+ · \d+:\d{2} (am|pm)$/, 'the shared password reads "Management"');
     assert.strictEqual(await text(page, `${card(R.cancel)} .apv-reply`), 'Management’s note: Call the customer first');
     assert.strictEqual(await page.isHidden('#ap-count'), true);
 
     // «الكل» in English: who decided and when.
     await page.click('#tab-approvals [data-ap-view="all"]');
     await page.waitForSelector(card(R.coupon));
-    assert.match(await text(page, card(R.coupon)), /^Approved سارة Finance Sent .*New coupon: SUMMER15.*code: ?SUMMER15.*type: ?percent off.*Approved by شريف · \d+ \w+ · \d+:\d{2}$/);
-    assert.match(await text(page, card(R.expense)), /^Withdrawn سارة Finance Sent .*Withdrawn · \d+ \w+ · \d+:\d{2}$/);
+    assert.match(await text(page, card(R.coupon)), /^Approved سارة Finance Sent .*New coupon: SUMMER15.*code: ?SUMMER15.*type: ?percent off.*Approved by شريف · \d+ \w+ · \d+:\d{2} (am|pm)$/);
+    assert.match(await text(page, card(R.expense)), /^Withdrawn سارة Finance Sent .*Withdrawn · \d+ \w+ · \d+:\d{2} (am|pm)$/);
     await shot(page, 'management-1366-en-all');
 
     // Nothing waiting: the friendly empty state (the chip chosen stays while the dashboard is open); the language

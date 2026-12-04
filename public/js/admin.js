@@ -73,7 +73,14 @@
     return html;
   }
   try { sessionStorage.removeItem('pod-admin-password'); } catch (e) { /* old versions kept the password */ }
-  let token = sessionStorage.getItem(KEY) || '';
+  // c7 (#210): MDN: sessionStorage throws a SecurityError when the browser blocks site data. Every use goes through
+  // these, so the dashboard still loads (the sign-in then lasts until the page is reloaded).
+  const tabStore = {
+    get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* site data blocked */ } },
+    del(k) { try { sessionStorage.removeItem(k); } catch (e) { /* site data blocked */ } },
+  };
+  let token = tabStore.get(KEY) || '';
   const authHeader = () => ({ Authorization: 'Bearer ' + token });
   /*
    * Who is signed in and what they may do (public/js/admin-roles.js): the session's roles and permissions.
@@ -94,6 +101,7 @@
   let tab = 'today';
   let cashPlacesList = null; // (the cash book's places, read once: see cashPlaces)
   let lastQueue = null;
+  let whOut = null; // wh: the warehouse line under each piece in «الإنتاج» (AdminWarehouseOut.data(); picture wh-4)
   let lastOrders = null; // All orders: the page shown (QA #34: the server sends one page for the filters)
   let lastView = null; // …and its numbers: { total, matching, counts, choices, pay }
   const orderCache = new Map(); // id -> order, for jobs whose order is not on the page (their delivery, their box)
@@ -116,6 +124,10 @@
   const filmPicked = new Set();
   const filmSeen = new Set();
   let filmMsg = '';
+  // «فيلم DTF» sent to a DTF printer (#240): the places it can go to, the card's choices, and the last film sent.
+  let filmHouses = [];
+  const filmSend = { houseId: '', channel: '', due: '', note: '' };
+  let filmSent = null;
 
   /** Express orders: the order's delivery (on the item, else from the orders list), and a small pill for job cards. */
   let ordersFetchedAt = 0;
@@ -133,8 +145,6 @@
   function sampleNote(item) {
     return wantsSample(item) && ['queued', 'printing'].includes(item.status) ? `<p class="job-sample-note small">${esc(t('admin.sampleHelp'))}</p>` : '';
   }
-  /** The next step's words: a sample job starts with ONE piece (owner's choice A, 29 Nov: QA #35). */
-  const nextLabel = (item, next) => (wantsSample(item) && item.status === 'queued' ? t('admin.startSample') : t(next.label));
   function samplePill(item) {
     return wantsSample(item) ? ` <span class="pill sample-pill" title="${esc(t('admin.sampleHelp'))}">${esc(t('admin.samplePill'))}</span>` : '';
   }
@@ -181,7 +191,80 @@
     $('film-msg').textContent = filmMsg ? `✓ ${filmMsg}` : '';
     $('film-msg').hidden = !filmMsg;
     filmCount(items.length);
+    renderFilmSend(items);
+    renderFilmSent();
   }
+  /**
+   * The card that sends the film (no printing in house, Management 3 Dec 2026, #240, picture ni-4a): the film, the DTF
+   * printer (the chosen pieces' products' own «المطابع والورش» that do DTF; every place when none is set), the way to send
+   * it, the day agreed, a note, and «ابعت الفيلم للمطبعة».
+   */
+  function renderFilmSend(items) {
+    const card = $('film-send');
+    card.hidden = !items.length;
+    if (!items.length) { card.innerHTML = ''; return; }
+    const picked = items.filter((i) => filmPicked.has(i.id));
+    const products = new Set(picked.map((i) => i.productId));
+    const dtf = filmHouses.filter((h) => (h.dtfFor || []).some((p) => products.has(p)));
+    const list = dtf.length ? dtf : filmHouses;
+    if (!list.some((h) => h.id === filmSend.houseId)) filmSend.houseId = list.length ? list[0].id : '';
+    const house = list.find((h) => h.id === filmSend.houseId) || null;
+    const ways = house ? ['whatsapp', 'email'].filter((w) => house[w]) : [];
+    if (!ways.includes(filmSend.channel)) filmSend.channel = house && house.prefer && ways.includes(house.prefer) ? house.prefer : ways[0] || '';
+    if (!filmSend.due) { const d = new Date(Date.now() + 2 * 864e5); filmSend.due = ymd(d); }
+    const prints = picked.reduce((n, it) => n + (it.sides || []).length, 0);
+    const others = filmHouses.filter((h) => !(h.dtfFor || []).length).map((h) => h.name);
+    card.innerHTML = `<h2>${esc(t('film.sendTitle'))}</h2>
+      <div class="film-what"><span><b>${esc(t('film.sendWhat', { n: POD.num(picked.length) }))}</b><br><small class="muted">${esc(t('film.sendWhatSub', { w: POD.num(FILM_WIDTH_CM), prints: POD.num(prints) }))}</small></span></div>
+      <div><b>${esc(t('film.house'))}</b><p class="muted small" style="margin:2px 0 8px">${esc(t(dtf.length ? 'film.houseHelp' : 'film.houseNone'))}</p>
+        ${list.length ? `<div class="film-houses" role="radiogroup">${list.map((h) => `<label class="film-house"><input type="radio" name="film-house" value="${esc(h.id)}"${h.id === filmSend.houseId ? ' checked' : ''}> <b><bdi>${esc(h.name)}</bdi></b>${(h.dtfFor || []).length ? ' <span class="na-tag green">DTF</span>' : ''}</label>`).join('')}</div>` : `<p class="notice small" style="margin:0">${esc(t('houses.none'))} <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('houses.goSetup'))}</button></p>`}
+        ${dtf.length && others.length ? `<p class="muted small" style="margin:6px 0 0">${esc(t('film.notDtf', { names: others.join('، ') }))}</p>` : ''}</div>
+      ${house ? `<div><b>${esc(t('film.channel'))}</b><div class="film-chan" style="margin-top:6px">${ways.map((w) => `<label><input type="radio" name="film-chan" value="${w}"${w === filmSend.channel ? ' checked' : ''}> ${esc(t(w === 'email' ? 'film.email' : 'film.whatsapp'))}</label>`).join('') || `<span class="muted small">${esc(t('houses.addWhatsApp'))}</span>`}</div></div>
+      <label class="field"><span><b>${esc(t('film.due'))}</b></span><input type="date" id="film-due" value="${esc(filmSend.due)}" min="${esc(ymd(new Date()))}"></label>
+      <label class="field"><span><b>${esc(t('film.note'))}</b></span><textarea id="film-note" rows="2" maxlength="500" dir="auto">${esc(filmSend.note)}</textarea></label>
+      <p class="film-note">${esc(t('film.mark'))}</p>
+      <button type="button" class="btn btn-primary" id="film-send-go"${picked.length && ways.length ? '' : ' disabled'}>${esc(t('film.send'))}</button>` : ''}`;
+  }
+  /** After a film is sent (picture ni-4b): what went where, and the pressing as the next step at a workshop. */
+  function renderFilmSent() {
+    const box = $('film-sent');
+    box.hidden = !filmSent;
+    if (!filmSent) { box.innerHTML = ''; return; }
+    const f = filmSent;
+    box.innerHTML = `<div class="na-card film-done" role="status"><b>✓ ${esc(t('film.sent', { id: f.film, house: f.house.name, n: POD.num(f.items.length) }))}</b>
+        <small class="muted">${esc(t(f.whatsappUrl ? 'film.sentWa' : 'film.sentEmail', { date: day(f.due) }))}</small>
+        <div class="row"><button type="button" class="btn btn-primary" data-go-tab="housejobs">${esc(t('film.seeHouses'))}</button>${f.whatsappUrl ? `<a class="btn" href="${esc(f.whatsappUrl)}" target="_blank" rel="noopener">${esc(t('film.openWa'))}</a>` : ''}</div></div>
+      <div class="na-card film-done film-press"><b>👕 ${esc(t('film.pressTitle'))}</b><span>${esc(t('film.pressText', { house: f.house.name }))}</span>
+        <div class="row"><button type="button" class="btn" data-go-tab="queue">${esc(t('film.pressGo'))}</button></div></div>`;
+  }
+  document.addEventListener('change', (e) => {
+    if (e.target.name === 'film-house') { filmSend.houseId = e.target.value; filmSend.channel = ''; if (lastFilm) renderFilmSend(lastFilm); }
+    else if (e.target.name === 'film-chan') filmSend.channel = e.target.value;
+    else if (e.target.id === 'film-due') filmSend.due = e.target.value;
+  });
+  document.addEventListener('input', (e) => { if (e.target.id === 'film-note') filmSend.note = e.target.value; });
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('#film-send-go');
+    if (!b || b.disabled) return;
+    const ids = [...document.querySelectorAll('[data-film]:checked')].map((c) => c.dataset.film);
+    if (!ids.length) return;
+    b.disabled = true;
+    b.textContent = t('film.sending');
+    try {
+      const r = await adminApi('/api/admin/dtf-film/send', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ itemIds: ids, houseId: filmSend.houseId, channel: filmSend.channel, due: filmSend.due, note: filmSend.note }) });
+      if (r.whatsappUrl) window.open(r.whatsappUrl, '_blank', 'noopener');
+      filmSent = r;
+      filmSend.note = '';
+      filmMsg = '';
+      filmPicked.clear();
+      await refresh();
+      $('film-sent').scrollIntoView({ block: 'start' });
+    } catch (err) {
+      toast(err.message, 'error');
+      b.disabled = false;
+      b.textContent = t('film.send');
+    }
+  });
   /** "2 of 3 chosen", the choose all / none link, and the main button (off with nothing chosen). */
   function filmCount(all = document.querySelectorAll('#film-list [data-film]').length) {
     const c = AdminTools.filmCount(filmPicked.size, all);
@@ -225,14 +308,16 @@
     who = '';
     access = null;
     sessionAt = 0;
-    sessionStorage.removeItem(KEY);
-    try { sessionStorage.removeItem('pod-admin-tab'); } catch (e) { /* private mode */ }
-    sessionStorage.removeItem(ROLE_KEY);
+    tabStore.del(KEY); // c7
+    tabStore.del('pod-admin-tab');
+    tabStore.del(ROLE_KEY); // c7
     if (window.AdminProducts) AdminProducts.reset();
     if (window.AdminUploads) AdminUploads.reset();
     if (window.AdminRights) AdminRights.reset();
     if (window.AdminFinance) AdminFinance.reset();
     if (window.AdminAccounts) AdminAccounts.reset();
+    if (window.AdminBooks) AdminBooks.reset(); // acct: «الدفاتر» (#142)
+    if (window.AdminWarehouse) AdminWarehouse.reset(); // wh: «المخزن» (#202)
     if (window.AdminProblems) AdminProblems.reset();
     if (window.AdminHouseJobs) AdminHouseJobs.reset();
     if (window.AdminStats) AdminStats.reset();
@@ -270,7 +355,7 @@
         body: JSON.stringify(username ? { username, password: $('password').value } : { password: $('password').value }),
       });
       token = res.token;
-      sessionStorage.setItem(KEY, token);
+      tabStore.set(KEY, token); // c7
       // (Whether email is set up: right away, not only after a reload.)
       if (typeof res.emailReady === 'boolean') emailReady = res.emailReady;
       setAccess(res, res.shown || res.name || username);
@@ -295,7 +380,7 @@
     access = AdminRoles.access(session, fallbackName);
     role = access.owner ? 'owner' : 'staff';
     who = access.shown;
-    sessionStorage.setItem(ROLE_KEY, role);
+    tabStore.set(ROLE_KEY, role); // c7
     applyRole();
   }
   const roleNames = (roles) => roles.map((r) => t('role.' + r)).join(POD.lang === 'ar' ? '، ' : ', ');
@@ -355,7 +440,7 @@
   // ---------- The new layout (owner's approved redesign: QA #67, stage 1) ----------
   // A side menu by groups on a computer; on a phone a bottom bar with the role's main screens and «المزيد» for the
   // rest; one search box at the top; Today first. The screens themselves are the ones the old tabs opened.
-  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'] };
+  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'], warehouse: ['today', 'warehouse', 'queue'] }; // wh: the storekeeper's bar
   // (The phone bar's shorter words for two of them.)
   const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
   const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count', housejobs: 'hj-count' };
@@ -385,7 +470,7 @@
   function barTabs() {
     if (!access) return [];
     const roles = access.roles || [];
-    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue', 'marketing'].find((r) => roles.includes(r)) || 'owner';
+    const main = access.owner ? 'owner' : ['operations', 'finance', 'catalogue', 'marketing', 'warehouse'].find((r) => roles.includes(r)) || 'owner'; // wh: + warehouse
     return (BAR[main] || BAR.owner).filter((tb) => AdminRoles.tabAllowed(access, tb));
   }
   /** The menu's group names only over a group with something this person may open; who is signed in; the phone bar. */
@@ -396,6 +481,12 @@
     const seesMoney = ['orders.amounts', 'payments', 'accounts.view', 'payables', 'cash'].some((p) => can(p));
     const after = document.querySelector(`#na-nav [data-tab="${seesMoney ? 'cash' : 'houses'}"]`);
     if (mat && after && after.nextElementSibling !== mat) after.after(mat);
+    // wh: «المخزن» under the production tools, after the printers & workshops (picture wh-1); «الخامات والمخزون» moves
+    // into it (W-19): its menu item is hidden for whoever opens «المخزن» (the older screen stays a link inside it).
+    const whLink = document.querySelector('#na-nav [data-tab="warehouse"]');
+    const houses = document.querySelector('#na-nav [data-tab="houses"]');
+    if (whLink && houses && houses.nextElementSibling !== whLink) houses.after(whLink);
+    if (mat && whLink && !whLink.hidden) mat.hidden = true;
     document.querySelectorAll('#na-nav .na-group').forEach((g) => {
       let n = g.nextElementSibling;
       let any = false;
@@ -527,6 +618,7 @@
     if (!(await openTab(g.tab))) return;
     // (An order: All orders filtered to it, and the order itself open beside the list: QA #67.)
     if (g.tab === 'orders' && g.orderId) openOrderPanel(g.orderId);
+    if (g.tab === 'warehouse' && g.wh && window.AdminWarehouse) await AdminWarehouse.open(g.wh, g.bill ? { focusBill: g.bill, focusParty: g.party || null, mode: 'receipt' } : null); // wh: a view of «المخزن» (W-76: a bill's match)
     const at = g.at;
     const focus = (el) => { if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } };
     if (g.tab === 'products' && g.q != null) {
@@ -639,6 +731,7 @@
     $('tab-parties').hidden = tab !== 'parties';
     $('tab-cash').hidden = tab !== 'cash';
     $('tab-materials').hidden = tab !== 'materials';
+    if ($('tab-warehouse')) $('tab-warehouse').hidden = tab !== 'warehouse'; // wh:
     $('tab-problems').hidden = tab !== 'problems';
     $('tab-housejobs').hidden = tab !== 'housejobs';
     $('tab-stats').hidden = tab !== 'stats';
@@ -663,11 +756,6 @@
   function openShipping(orderId, from) {
     openOrderPanel(orderId, from, 'courier');
   }
-  const NEXT = {
-    queued: { status: 'printing', label: 'admin.start' },
-    printing: { status: 'printed', label: 'admin.markPrinted' },
-    printed: { status: 'shipped', label: 'admin.markShipped' },
-  };
   // Items the shop or the customer still has to approve: never printable.
   const IN_REVIEW = new Set(['review', 'awaiting_approval', 'changes_requested']);
   const pill = (status) => `<span class="pill ${status}">${esc(t('admin.status.' + status))}</span>`;
@@ -709,17 +797,22 @@
   }
   const swatch = (c) => (c && c.hex ? `<span class="qty-dot" style="background:${esc(c.hex)}"></span>` : '');
   const sizeName = (l) => (l.size && tr(l.size.label)) || '';
+  /** #150: a quantity line's own product code, when the item's lines have different codes (else none: one code for all). */
+  const lineSku = (item, l) => { const k = item && item.skuLines && Array.isArray(item.quantities) ? item.quantities.indexOf(l) : -1; return k >= 0 && item.skuLines[k] ? item.skuLines[k].sku || '' : ''; };
+  const skuUnder = (code) => (code ? `<bdi class="qty-sku" dir="ltr" data-line-sku>${esc(code)}</bdi>` : '');
   /** Production table: colour swatch + name, then size × pieces, then pieces per colour and the total. */
   function qtyTable(item) {
     const groups = qtyGroups(item);
     return `
       <div class="qty-prod">
         <table>
-          <thead><tr><th>${esc(t('adminQty.colour'))}</th><th>${esc(t('adminQty.sizes'))}</th><th class="qty-n">${esc(t('adminQty.count'))}</th></tr></thead>
+          <thead><tr><th>${esc(t('adminQty.colour'))}</th><th>${esc(t(item.skuLines ? 'adminQty.sizesCode' : 'adminQty.sizes'))}</th><th class="qty-n">${esc(t('adminQty.count'))}</th></tr></thead>
           <tbody>${groups.map((g) => `
             <tr>
               <td class="qty-color">${swatch(g.color)}${esc(tr(g.color.name) || '—')}</td>
-              <td><div class="qty-sizes">${g.lines.map((l) => `<span class="qty-size">${sizeName(l) ? `<span>${esc(sizeName(l))}</span>` : ''}<b>×${esc(POD.num(Number(l.qty)))}</b></span>`).join('')}</div></td>
+              <td><div class="qty-sizes">${g.lines.map((l) => (lineSku(item, l)
+                ? `<span class="qty-size has-sku"><span class="qty-size-top">${sizeName(l) ? `<span>${esc(sizeName(l))}</span>` : ''}<b>×${esc(POD.num(Number(l.qty)))}</b></span>${skuUnder(lineSku(item, l))}</span>`
+                : `<span class="qty-size">${sizeName(l) ? `<span>${esc(sizeName(l))}</span>` : ''}<b>×${esc(POD.num(Number(l.qty)))}</b></span>`)).join('')}</div></td>
               <td class="qty-n">${esc(POD.num(g.qty))}</td>
             </tr>`).join('')}
           </tbody>
@@ -730,7 +823,7 @@
   }
   /** Short form for lists: ● Black: S×2 M×5 L×3 · ● White: M×2. */
   function qtySummary(item) {
-    return `<div class="qty-sum">${qtyGroups(item).map((g) => `<span class="qty-grp">${swatch(g.color)}<b>${esc(tr(g.color.name))}${tr(g.color.name) ? ':' : ''}</b>${g.lines.map((l) => `<span class="qty-chip">${esc(sizeName(l))}×<b>${esc(POD.num(Number(l.qty)))}</b></span>`).join('')}</span>`).join('')}</div>`;
+    return `<div class="qty-sum">${qtyGroups(item).map((g) => `<span class="qty-grp">${swatch(g.color)}<b>${esc(tr(g.color.name))}${tr(g.color.name) ? ':' : ''}</b>${g.lines.map((l) => (lineSku(item, l) ? `<span class="qty-chip has-sku"><span>${esc(sizeName(l))}×<b>${esc(POD.num(Number(l.qty)))}</b></span>${skuUnder(lineSku(item, l))}</span>` : `<span class="qty-chip">${esc(sizeName(l))}×<b>${esc(POD.num(Number(l.qty)))}</b></span>`)).join('')}</span>`).join('')}</div>`;
   }
   // Plain items (glasses from stock) keep their count in copies: shown big, so the packer sends them all (QA 28 Nov).
   const plainCount = (item) => Math.max(1, Number(item.copies) || 1);
@@ -1061,9 +1154,14 @@
     const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
     // (DTG: the transparent PNG the job card recommends, and the white underbase when any piece is a dark colour, as
     // the card says. QA #156: the plain PDF was ticked and no white layer for black T-shirts.)
-    const transfer = !item.kind && !item.merge && procs.length === 1 && ['sublimation', 'dtf', 'dtg'].includes(procs[0]) && offered.includes(RECOMMENDED[procs[0]]) ? RECOMMENDED[procs[0]] : null;
+    // (A normal product: the dashboard's data says kind "product" (src/app.js adminItem), a test item may have none.
+    // QA #156 again: `!item.kind` never matched in the real dashboard.)
+    const plainProduct = !item.kind || item.kind === 'product';
+    const transfer = plainProduct && !item.merge && procs.length === 1 && ['sublimation', 'dtf', 'dtg'].includes(procs[0]) && offered.includes(RECOMMENDED[procs[0]]) ? RECOMMENDED[procs[0]] : null;
     const underbase = transfer === 'png' && procs[0] === 'dtg' && anyDark(item) && offered.includes('dtg-white') ? ['dtg-white'] : [];
-    const main = item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...underbase, ...(item.uvWhite ? ['uv-white'] : [])];
+    // (#204: a kids book is its inside pages AND its cover spread: the book PDF holds no cover since #101, so the cover
+    // must go too, or the printer gets a book without one.)
+    const main = item.kind === 'book' ? ['book-pdf', 'book-cover'] : item.workshopPack ? ['workshop-zip'] : item.sides.some((sd) => sd.fan) ? ['fan-pdf'] : item.kind === 'blank' ? ['proof'] : item.paged ? ['booklet-pdf'] : [...(stitched ? ['dst', 'stitches'] : []), ...(!stitched || printedToo ? [transfer || (item.mirrored && offered.includes('pdf-mirror') ? 'pdf-mirror' : item.foldSheet && offered.includes('fold-pdf') ? 'fold-pdf' : printPdfKey(item))] : []), ...underbase, ...(item.uvWhite ? ['uv-white'] : [])];
     // (Sent again while it is at the same house: its agreed day and sample choice as they are. Else a sample when the
     // customer asked for one.)
     const trip = job ? job.house : item.house;
@@ -1074,7 +1172,7 @@
     return { houseId: (away && away.houseId) || (redo && findHouse(redo.houseId) ? redo.houseId : houseId), channel: house ? house.prefer : 'email', formats: new Set(ticks), note: '', msg: '', busy: false, due: (away && away.due) || '', needsSample: away ? Boolean(away.needsSample) : Boolean(item.sample) };
   }
   // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)
-  const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
+  const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
   function sendHistory(item) {
     const list = (item.sends || []).slice(-3).reverse();
     if (!list.length) return '';
@@ -1173,12 +1271,15 @@
         <div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
           ${st.sent ? `<span class="pill ok" data-send-done>${esc(t('houses.sentDone'))}</span><button class="btn btn-sm" type="button" data-send-again="${key}">${esc(t('houses.sendAgain'))}</button>`
             : `<button class="btn btn-primary shrink" type="button" data-send-go="${key}" ${st.busy || !house || emailOff || !st.formats.size || (dueAsked && !st.due) ? 'disabled' : ''}>${esc(t(st.busy ? 'houses.sending' : house ? 'houses.sendNow' : 'pr.s.pickFirst'))}</button>`}
+          ${whSlipBtn(key, item)}
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
   }
+  // wh: «📦 إيصال تسليم خامات» beside «ابعت»: the blanks from our shelf go with the job on a hand-over slip (picture wh-5).
+  const whSlipBtn = (key, item) => (can('wh.workshop') && window.AdminWarehouseWs && !['printed', 'shipped'].includes(item.status) ? `<button class="btn btn-sm" type="button" data-wh-slip="${esc(key)}">${esc(t('wh.slipBtn'))}</button>` : ''); // wh:
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);
-  const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...lastQueue.toShip].find((i) => i.id === id);
+  const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...(lastQueue.back || []), ...lastQueue.toShip].find((i) => i.id === id);
   /** An item of any order loaded in the dashboard (a past one too), else from the work lists. */
   const anyItem = (id) => {
     for (const o of [...(lastOrders || []), ...orderCache.values()]) { const it = (o.items || []).find((i) => i.id === id); if (it) return it; }
@@ -1187,6 +1288,22 @@
   document.addEventListener('click', async (e) => {
     const go = e.target.closest('[data-go-tab]');
     if (go) { document.querySelector(`[data-tab="${go.dataset.goTab}"]`).click(); return; }
+    // wh: a production card's warehouse button («اصرف ٢» / «اصرف برضه» / «استخدم الجاهزة»), then the list again.
+    const whb = whOut && window.AdminWarehouseOut && !e.target.closest('#wh-root') ? e.target.closest('[data-wh-out-issue], [data-wh-out-ready]') : null; // wh:
+    if (whb) { // wh:
+      if (whb.disabled) return; // wh:
+      whb.disabled = true; // wh:
+      try { if (await AdminWarehouseOut.click(e, whOut)) await refresh(); } finally { whb.disabled = false; } // wh:
+      return; // wh:
+    } // wh:
+    // wh: the hand-over slip for this job, opened in «المخزن» → «الورش» with the place and the day of the send form.
+    const whs = e.target.closest('[data-wh-slip]'); // wh:
+    if (whs && window.AdminWarehouseWs) { // wh:
+      const wst = sendState[whs.dataset.whSlip] || {}; // wh:
+      const { item: wit, job: wjob } = sendTarget(whs.dataset.whSlip); // wh:
+      if (wit) await AdminWarehouseWs.handover({ itemId: wit.id, partyId: wst.houseId || '', jobId: wjob ? wjob.id : null, due: wst.due || '' }); // wh:
+      return; // wh:
+    } // wh:
     const tog = e.target.closest('[data-send-toggle]');
     if (tog) {
       const id = tog.dataset.sendToggle;
@@ -1544,6 +1661,20 @@
     // (Production filtered to the late work: the day it was due, said on the row.)
     return ` <span class="pill late-pill">${esc(qFilter === 'late' ? t('q.lateBy', { date: day(String(d.by).slice(0, 10)) }) : t('admin.now.late'))}</span>`;
   }
+  /**
+   * A job's one main step (no printing in house, Management 3 Dec 2026, #240): not sent yet → «إرسال للمطبعة/الورشة»
+   * (on the card «خطة شغل» beside it); at a printer or workshop → «استلمناها»; back → «سليمة ✓» / «فيه مشكلة: يتعاد»;
+   * a plan → its own cells, then «خلص» when every job is back. A plain item is made by nobody: «جاهز للتغليف ✓».
+   * There is no «ابدأ» / «خلص» of our own any more.
+   */
+  function mainActions(item, inCard) {
+    const sz = inCard ? '' : 'btn-sm';
+    if (item.plan) return item.plan.done ? `<button class="btn ${sz} btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('plan.finish'))}</button>` : '';
+    if (item.house) return houseButtons(item, false);
+    if (!can('production')) return '';
+    if (item.kind === 'blank') return `<button class="btn ${sz} btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('admin.readyToPack'))}</button>`;
+    return `<button class="btn ${sz} btn-primary" data-send-toggle="${item.id}" type="button">📤 ${esc(t('houses.send'))}</button>${inCard ? `<button type="button" class="btn" data-plan-edit="${esc(item.id)}" data-plan-mode="${planPieces(item) > 1 ? 'split' : 'step'}">✂ ${esc(t('plan.title'))}</button>` : ''}`;
+  }
   /** Its buttons, in place of the usual next step: "It came back", then "Checked: finished" or "Problem: redo it". */
   function houseButtons(item, big) {
     const sz = big ? 'btn-lg' : 'btn-sm';
@@ -1752,9 +1883,13 @@
    * One job, as a row (being made or waiting: QA #67, the owner's approved redesign): its picture (opens large), name and
    * tags, the order line, and its buttons. «التفاصيل والملفات» opens the job card beside the list (jobPanelHtml).
    */
+  // wh: the warehouse's line under a piece and its button (picture wh-4: «جاهز للصرف» / «مستني الخامة» / a ready piece /
+  // «الورشة توفّر الخامة»), from «المخزن»'s issue list; nothing for a piece already issued or one it doesn't stock.
+  const whEntry = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.entryFor(item, whOut) : null); // wh:
+  const whLine = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.lineHtml(whEntry(item)) : ''); // wh:
+  const whActs = (item) => (whOut && window.AdminWarehouseOut ? AdminWarehouseOut.actionsHtml(whEntry(item)) : ''); // wh:
   function row(item) {
     if (IN_REVIEW.has(item.status)) return reviewQueueRow(item);
-    const next = NEXT[item.status];
     const making = item.status === 'printing';
     const isOpen = panel.kind === 'job' && panel.id === item.id;
     return `
@@ -1762,7 +1897,7 @@
         <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
           <strong>${esc(tr(item.productName))}</strong> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}
-          ${houseLine(item)}${planLine(item)}
+          ${houseLine(item)}${planLine(item)}${whLine(item)}
           ${sampleNote(item)}
           <div class="muted small">${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of }), ...colourSizeText(item), ...(item.kind === 'blank' ? [] : [POD.sidesText(item.sides)])].join(SEP()))} <button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
           ${hasQty(item) ? qtySummary(item) : ''}
@@ -1770,8 +1905,8 @@
         </div>
         <div class="queue-actions">
           <button class="btn btn-sm" type="button" data-toggle-item="${item.id}" aria-expanded="${isOpen}" aria-haspopup="dialog">${esc(t('admin.details'))}</button>
-          ${item.house || making || item.plan ? '' : sendButton(item)}
-          ${item.plan ? (item.plan.done ? `<button class="btn btn-sm btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('plan.finish'))}</button>` : '') : item.house ? houseButtons(item, false) : `<button class="btn btn-sm ${item.status === 'queued' || making ? 'btn-primary' : ''}" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>`}
+          ${whActs(item)}
+          ${mainActions(item, false)}
         </div>
       </div>`;
   }
@@ -1806,7 +1941,7 @@
   // first, marked when the screen opens. Kept while the screen draws itself again every 15 seconds.
   let qFilter = 'all';
   /** Which parts of the screen each filter shows (data-q-part in admin.html). */
-  const Q_PARTS = { all: null, late: ['printing', 'print', 'ship'], pay: ['pay'], print: ['print'], printing: ['printing'], ship: ['ship'], waitItem: ['ship'] };
+  const Q_PARTS = { all: null, late: ['printing', 'print', 'back', 'ship'], pay: ['pay'], print: ['print'], printing: ['printing'], back: ['back'], ship: ['ship'], waitItem: ['ship'] };
   // Late: past the customer's day, or (#123 4.1 / #114) out at a printer or workshop past the day agreed with it and not
   // ready yet, as its own row and «عند المطابع والورش» say.
   const lateAtHouse = (i, today) => [i.house, ...((i.plan && i.plan.jobs) || []).map((j) => j.house)].some((h) => h && h.state === 'away' && h.step !== 'ready' && h.due && h.due < today);
@@ -1819,15 +1954,16 @@
     const lateOrders = (q.gather || []).filter((g) => isLateOrder(g, today));
     const counts = {
       review: reviewCount || 0,
-      late: lateItems(q.printing).length + lateItems(q.waiting).length + lateOrders.length,
+      late: lateItems(q.printing).length + lateItems(q.waiting).length + lateItems(q.back).length + lateOrders.length,
       pay: new Set((q.awaitingPayment || []).map((i) => i.orderId)).size,
       // (The owner's four counts, QA #42: waiting, printing, orders ready to ship, orders waiting for an item.)
       print: (q.waiting || []).length,
       printing: (q.printing || []).length,
+      back: (q.back || []).length,
       ship: (q.gather || []).filter((g) => g.complete).length,
       waitItem: (q.gather || []).filter((g) => !g.complete).length,
     };
-    const keys = ['all', 'review', 'late', 'pay', 'print', 'printing', 'ship', 'waitItem'].filter((k) => k !== 'pay' || counts.pay || qFilter === 'pay');
+    const keys = ['all', 'review', 'late', 'pay', 'print', 'printing', 'back', 'ship', 'waitItem'].filter((k) => k !== 'pay' || counts.pay || qFilter === 'pay');
     // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
     const noWay = POD.payment.transfer === false && can('payments');
     $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + keys.map((k) => {
@@ -1842,6 +1978,7 @@
     const shown = {
       printing: f === 'late' ? lateItems(q.printing) : q.printing,
       waiting: f === 'late' ? lateItems(q.waiting) : q.waiting,
+      back: f === 'late' ? lateItems(q.back) : q.back || [],
       gather: f === 'late' ? lateOrders : f === 'ship' ? (q.gather || []).filter((g) => g.complete) : f === 'waitItem' ? (q.gather || []).filter((g) => !g.complete) : q.gather || [],
     };
     renderAwaitingPay(q);
@@ -1861,21 +1998,23 @@
     if (f === 'late') {
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="printing"]')) el.hidden = !shown.printing.length;
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="print"]')) el.hidden = !shown.waiting.length;
+      for (const el of document.querySelectorAll('#tab-queue [data-q-part="back"]')) el.hidden = !shown.back.length;
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="ship"]')) el.hidden = !shown.gather.length;
     }
     // (Not data-q-filter: that marks the buttons, and a click anywhere on the screen would have counted as one, putting
     // the filter back to everything. Management, 30 Nov.)
     $('tab-queue').dataset.qShowing = f;
-    const nothing = !q.printing.length && !q.waiting.length;
-    $('current').innerHTML = shown.printing.length
-      ? shown.printing.map(row).join('')
-      : `<div class="card empty"><h3>${esc(t(nothing ? 'admin.clearTitle' : 'admin.pressIdle'))}</h3><p class="muted">${esc(t(nothing ? 'admin.clearText' : 'admin.pressIdleText'))}</p></div>`;
+    // (Nothing anywhere: one "the work queue is clear" in the first group; a group with nothing says so in a line.)
+    const nothing = !q.printing.length && !q.waiting.length && !(q.back || []).length;
+    $('current').innerHTML = shown.printing.length ? shown.printing.map(row).join('') : `<p class="muted">${esc(t('q.none.printing'))}</p>`;
+    $('back-list').innerHTML = shown.back.length ? shown.back.map(row).join('') : `<p class="muted">${esc(t('q.none.back'))}</p>`;
     // Express jobs waiting: said at the top, with the first day one is due (they come first in the list. QA #22).
     const express = q.waiting.filter((i) => (deliveryOf(i) || {}).speed === 'express');
     const firstDue = express.map((i) => deliveryOf(i).by).filter(Boolean).sort()[0];
     // (The list's first line, not a pill: QA #67.)
     const expressNote = express.length ? `<p class="queue-express" data-express-waiting>⚡ ${esc(t('admin.expressWaiting', { n: POD.num(express.length), date: firstDue ? day(firstDue) : '' }))}</p>` : '';
-    $('up-next').innerHTML = shown.waiting.length ? (f === 'late' ? '' : expressNote) + shown.waiting.map(row).join('') : `<p class="muted">${esc(t('admin.nothingWaiting'))}</p>`;
+    $('up-next').innerHTML = shown.waiting.length ? (f === 'late' ? '' : expressNote) + shown.waiting.map(row).join('')
+      : nothing ? `<div class="card empty"><h3>${esc(t('admin.clearTitle'))}</h3><p class="muted">${esc(t('admin.clearText'))}</p></div>` : `<p class="muted">${esc(t('q.none.print'))}</p>`;
     renderGather(q, shown.gather);
     // (A filter left with nothing, e.g. the last late job finished: said, with the way back.)
     if (f !== 'all' && !counts[f] && line) line.innerHTML = `<span>${esc(t('q.nothingNow'))}</span><button type="button" class="link-btn q-all" data-q-filter="all">${esc(t('q.showAll'))} ✕</button>`;
@@ -2260,9 +2399,10 @@
       else if (clr) r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/plan`, { clear: true });
       else if (ok) r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(ok.dataset.job)}/check`, { ok: true });
       else {
-        const got = await askForm({ title: t('plan.redo'), note: t('plan.redoAsk'), fields: [{ key: 'reason', label: t('plan.redoLabel'), type: 'text' }], ok: t('plan.redo'), check: (v) => (String(v.reason || '').trim() ? '' : t('plan.redoAsk')) });
+        const job = ((item.plan && item.plan.jobs) || []).find((j) => j.id === redo.dataset.job);
+        const got = await askForm({ title: t('plan.redo'), note: t('plan.redoAsk'), fields: [{ key: 'reason', label: t('plan.redoLabel'), type: 'text' }, paysField((job && job.house && job.house.houseName) || '')], ok: t('plan.redo'), check: (v) => (String(v.reason || '').trim() ? '' : t('plan.redoAsk')) });
         if (!got) { b.disabled = false; return; }
-        r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(redo.dataset.job)}/check`, { ok: false, reason: got.reason });
+        r = await call(`/api/admin/items/${encodeURIComponent(item.id)}/jobs/${encodeURIComponent(redo.dataset.job)}/check`, { ok: false, reason: got.reason, redoPays: got.pays === 'us' ? 'us' : 'house' });
       }
       Object.assign(item, { plan: r.plan, planSuggest: r.planSuggest, house: r.house });
       rerenderQueue();
@@ -2274,13 +2414,15 @@
   });
   /** The item's product codes on its job card (#140), as on «عند المطابع والورش»: one, or each line's. */
   function jobSkus(item) {
+    // (#150: an item whose sizes have different codes shows each under its size in the table above; this block is
+    // only for one code.)
+    if (item.skuLines && hasQty(item)) return '';
     const list = [...new Set(item.skuLines ? item.skuLines.map((l) => l.sku) : item.sku ? [item.sku] : [])].filter(Boolean);
     return list.length ? `<p class="na-job-sku" data-job-sku><span class="muted">${esc(t('hj.d.sku'))}:</span> ${list.map((c) => `<bdi class="na-sku" dir="ltr">${esc(c)}</bdi>`).join(' ')}</p>` : '';
   }
   function jobPanelHtml(id) {
     const item = itemById(id);
     if (!item || IN_REVIEW.has(item.status) || item.status === 'printed' || item.status === 'shipped') return '';
-    const next = NEXT[item.status];
     const shots = (item.sides || []).filter((x) => x.previewUrl);
     const urls = shots.map((x) => x.previewUrl);
     const title = tr(item.productName);
@@ -2294,16 +2436,12 @@
     const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
     const c = item.customer || {};
     const sent = item.house || item.plan ? '' : sendHistory(item);
-    const actions = item.plan
-      ? (item.plan.done ? `<button class="btn btn-primary" type="button" data-item="${item.id}" data-status="printed">${esc(t('plan.finish'))}</button>` : '')
-      : item.house
-      ? houseButtons(item, false)
-      : `<button class="btn btn-primary" type="button" data-item="${item.id}" data-status="${next.status}">${esc(nextLabel(item, next))}</button>${sendButton(item)}${item.status === 'printing' ? `<button class="btn" type="button" data-item="${item.id}" data-status="queued" title="${esc(t('admin.backToQueue.title'))}">${esc(t('admin.backToQueue'))}</button>` : ''}`;
+    const actions = mainActions(item, true);
     return `<header class="na-panel-head na-job-head">
         <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
         ${panelX()}
         <div class="na-job-sub"><span>${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of })].join(SEP()))}</span> <button class="link-btn" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
-        ${houseLine(item)}${sampleNote(item)}
+        ${houseLine(item)}${whLine(item)}${whActs(item)}${sampleNote(item)}
       </header>
       <div class="na-panel-body">
         <section class="na-card na-job-top${shots.length === 1 ? ' one' : ''}${many ? ' many' : ''}">${many ? pages : pics}<div class="na-job-spec"><h3>${esc(t('job.spec'))}</h3>${spec(item, true)}${jobSkus(item)}</div></section>
@@ -2610,6 +2748,15 @@
     return (list.find((x) => x.kind === kind) || list[0] || {}).id || '';
   };
   const placeField = (list, key, label, method) => (list.length ? [{ key, label, type: 'select', options: list.map((x) => ({ value: x.id, label: placeLabel(x) })), value: placeGuess(list, method) }] : []);
+  /**
+   * «على حساب مين؟» when a job is made again (no printing in house, Management 3 Dec 2026, #240 N-3): the printer or
+   * workshop by default (made again free, our spoiled blank on its account); «علينا إحنا» for Management only.
+   */
+  function paysField(house) {
+    const options = [{ value: 'house', label: t('house.paysHouse', { house: house || t('house.paysHouseAny') }) }];
+    if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
+    return { key: 'pays', label: t('house.paysWho'), type: 'select', value: 'house', options };
+  }
   function askForm({ title, note = '', fields, ok, danger = false, check = null }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
@@ -2667,7 +2814,9 @@
     const c = o.customer || {};
     const open = giftsOpen(o);
     // (Each item's product code, #136: «1001-02-02», or each line's when its colours or sizes differ.)
-    const skuChips = (i) => [...new Set(i.skuLines ? i.skuLines.map((l) => l.sku) : i.sku ? [i.sku] : [])].map((c) => ` <span class="ord-sku" dir="ltr" data-ord-sku>${esc(c)}</span>`).join('');
+    // (#150: an item whose sizes have different codes shows each under its size in the colour lines; the chips here are
+    // for one code.)
+    const skuChips = (i) => [...new Set(i.skuLines && hasQty(i) ? [] : i.skuLines ? i.skuLines.map((l) => l.sku) : i.sku ? [i.sku] : [])].map((c) => ` <span class="ord-sku" dir="ltr" data-ord-sku>${esc(c)}</span>`).join('');
     const items = (o.items || []).map((i) => `<li${i.gift ? ' class="is-gift"' : ''}><bdi>${esc(tr(i.productName))}</bdi>${colourSizeText(i).length ? ` <span class="muted">${esc(colourSizeText(i).join(SEP()))}</span>` : ''}${hasQty(i) ? ` ${qtySummary(i)}` : ''} ${pill(i.status)}${skuChips(i)}${i.gift ? giftTag(i.gift) : ''}${i.gift && open && ['queued', 'review'].includes(i.status) ? ` ${giftRemove(o, i.id)}` : ''}${i.gift ? giftCard(o, i.id, i.gift, open) : ''} <button class="link-btn small ord-files" type="button" data-item-files="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('admin.details'))}</button></li>`).join('');
     const extras = (o.extras || []).map((x) => `<li class="is-gift" data-gift-extra="${esc(x.id)}"><bdi>${esc(x.name)}</bdi> <span class="muted">${esc(extraQty(x))}</span>${giftTag(x.gift || {})}${open ? ` ${giftRemove(o, x.id)}` : ''}${giftCard(o, x.id, x.gift || {}, open)}</li>`).join('');
     const add = open ? `<div class="gift-add-row"><button class="btn btn-sm" type="button" data-gift-add="${esc(o.id)}">${esc(t('gift.add'))}</button></div>` : '';
@@ -2766,6 +2915,17 @@
     if (!mixed.length) return '';
     return `<div class="qty-orders">${mixed.map(({ it, k }) => `<div class="qty-oi"><strong>${o.items.length > 1 ? esc(POD.num(k + 1)) + '. ' : ''}${esc(tr(it.productName))}</strong>${piecesPill(it)}${qtySummary(it)}</div>`).join('')}</div>`;
   }
+  /**
+   * #150 point 4: «كل الطلبات» searched by a product code: under each order, the item that has it, its colour, size,
+   * count and code (the same line as the top search).
+   */
+  function listMatch(o) {
+    const code = AdminOrderFilters.typedCode ? AdminOrderFilters.typedCode() : '';
+    const m = code && AdminOrderFilters.codeMatch(o, code);
+    if (!m) return '';
+    const what = [tr(m.line.color && m.line.color.name), tr(m.line.size && m.line.size.label)].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ' · ');
+    return `<p class="small muted ord-code-match" data-ord-match><bdi>${esc(tr(m.item.productName))}</bdi>${what ? ` · <bdi>${esc(what)}</bdi>` : ''} ×${esc(POD.num(m.line.qty))} <span class="ord-sku" dir="ltr">${esc(m.sku)}</span>${m.more ? ` ${esc(t('sh.found.more', { n: POD.num(m.more) }))}` : ''}</p>`;
+  }
   function renderOrders(orders) {
     // Search, status chips and filters (admin-order-filters.js): the orders to draw, 50 at a time.
     const shown = AdminOrderFilters.view(orders, lastView);
@@ -2782,7 +2942,7 @@
         <td class="oc-customer" data-label="${col('customer')}">${line(o.customer.name)}<div class="muted small"><bdi dir="ltr">${esc(o.customer.phone || o.customer.email || '')}</bdi></div><div class="muted small">${esc(tr(o.customer.governorateName) || '')}</div></td>
         <td class="oc-items" data-label="${col('items')}"><div class="mini-items">${o.items.map((i) => IN_REVIEW.has(i.status)
           ? `<span class="rv-mini" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}"><img src="${esc(i.sides[0].previewUrl)}" alt="" ${zoomAttr(i)}><span class="rv-mini-flag" aria-hidden="true">!</span></span>`
-          : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${orderReview(o)}${orderQty(o)}</td>
+          : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${listMatch(o)}${orderReview(o)}${orderQty(o)}</td>
         ${totals ? `<td class="oc-total" data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
         <td class="oc-state" data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" type="button" data-ship-toggle="${esc(o.id)}" aria-haspopup="dialog" aria-expanded="${panel.kind === 'order' && panel.id === o.id}">${esc(t('ord.open'))}</button></td>
@@ -2874,18 +3034,17 @@
       .join(POD.lang === 'ar' ? '، ' : ', ');
   }
   /**
-   * "Mark shipped" or "Mark delivered" on an order with items not printed yet: asked first, naming them, and saying
-   * when the customer gets the "on its way" email (QA 25 Nov: "Mark delivered" moved a queued and a printing item
-   * to shipped and delivered without a word). Items still in review: the server refuses by itself.
+   * "Mark shipped" or "Mark delivered" on an order with pieces not done yet: not shipped, and the box says which
+   * (#245, no printing in house: each piece comes back from its printer or workshop and is checked before it ships;
+   * once «ship anyway?», QA 25 Nov). Items still in review: the server refuses by itself.
    */
-  // (Asked in the page, not the browser's own box: QA #67.)
-  async function confirmUnprinted(o, deliver) {
+  function shipReady(o) {
     if (!o || o.items.some((i) => IN_REVIEW.has(i.status))) return true;
     const list = unprintedList(o);
     if (!list) return true;
-    const email = !isShipped(o) && o.customer && o.customer.email;
-    const mail = email && (notifySt ? notifySt.customerEmail : emailReady !== false) ? ` ${t('ship.mailToo', { email })}` : '';
-    return Boolean(await askForm({ title: t('ship.notPrintedList', { list }), note: `${t(deliver ? 'ship.notPrintedDeliver' : 'ship.notPrintedShip')}${mail}`, fields: [], ok: t(deliver ? 'ship.markDelivered' : 'ship.markShipped') }));
+    shipMsg[o.id] = { text: `${t('ship.notPrintedList', { list })} ${t('ship.notReadyWhy')}`, ok: false };
+    rerenderOrders();
+    return false;
   }
   async function saveShipment(id, extra, doneKey, btn) {
     const o = orderById(id);
@@ -2953,7 +3112,7 @@
     if (save) return saveShipment(save.dataset.shipSave, {}, 'ship.saved', save);
     const shipped = e.target.closest('[data-ship-shipped]');
     if (shipped) {
-      if (!(await confirmUnprinted(orderById(shipped.dataset.shipShipped), false))) return;
+      if (!shipReady(orderById(shipped.dataset.shipShipped))) return;
       // No tracking number: asked first (the customer is told "on its way" with nothing to follow: A1, QA #43).
       const sid = shipped.dataset.shipShipped;
       const typed = (k) => ((document.getElementById(`ship-${k}-${sid}`) || {}).value || '').trim();
@@ -2964,7 +3123,7 @@
     if (del) {
       const on = Boolean(del.dataset.value);
       // Delivered also marks every item shipped and sends the "on its way" email: asked first like "Mark shipped".
-      if (on && !(await confirmUnprinted(orderById(del.dataset.shipDelivered), true))) return;
+      if (on && !shipReady(orderById(del.dataset.shipDelivered))) return;
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
     }
     // Cancel, refund, notes (QA #9).
@@ -3285,11 +3444,14 @@
       // Don't redraw while the admin is typing in a send form, or the reason a job goes back to Review (QA 25 Nov).
       if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.send-panel, .back-review') && lastQueue) return;
       if (!housesData) housesData = await adminApi('/api/admin/houses').catch(() => null);
+      const wo = can('wh') && window.AdminWarehouseOut ? AdminWarehouseOut.data().catch(() => null) : null; // wh: the cards' warehouse lines
       const q = await adminApi('/api/admin/queue');
-      await ensureOrders([...q.printing, ...q.waiting, ...q.toShip]);
+      await ensureOrders([...q.printing, ...q.waiting, ...(q.back || []), ...q.toShip]);
+      whOut = await wo; // wh:
       renderQueue((lastQueue = q));
     } else if (tab === 'review') await loadReview();
     else if (tab === 'houses') renderHouses((housesData = await adminApi('/api/admin/houses')));
+    else if (tab === 'accounts' && window.AdminBooks && AdminBooks.active()) await AdminBooks.show({ auto }); // acct: a books tab is open (#142)
     else if (tab === 'accounts' && window.AdminAccounts) await AdminAccounts.show({ auto });
     else if (tab === 'coupons') await loadCoupons();
     else if (tab === 'customers') await loadCustomers({ auto });
@@ -3299,13 +3461,16 @@
       if (tab === 'cash') cashPlacesList = null; // (renamed or new places are offered with the next payment)
       await AdminFinance.show(tab, { auto });
     }
+    else if (tab === 'warehouse' && window.AdminWarehouse) await AdminWarehouse.show({ auto }); // wh: «المخزن»
     else if (tab === 'problems' && window.AdminProblems) await AdminProblems.show({ auto });
     else if (tab === 'housejobs' && window.AdminHouseJobs) await AdminHouseJobs.show({ auto });
     else if (tab === 'stats' && window.AdminStats) await AdminStats.show({ auto });
     else if (tab === 'marketing' && window.AdminMarketing) await AdminMarketing.show({ auto });
     else if (tab === 'rights') await AdminRights.show({ auto });
     else if (tab === 'film') {
-      const items = (await adminApi('/api/admin/dtf-items')).items;
+      const r = await adminApi('/api/admin/dtf-items');
+      const items = r.items;
+      filmHouses = r.houses || [];
       await ensureOrders(items);
       renderFilm((lastFilm = items));
     }
@@ -3351,6 +3516,8 @@
     if (tab === 'library') AdminLibrary.onLang();
     if (tab === 'houses' && housesData) renderHouses(housesData);
     if (tab === 'accounts' && window.AdminAccounts) AdminAccounts.onLang();
+    if (window.AdminBooks) AdminBooks.onLang(); // acct: «الدفاتر» (#142)
+    if (window.AdminWarehouse) AdminWarehouse.onLang(); // wh: «المخزن»
     if (tab === 'coupons' && couponData) renderCoupons(couponData);
     if (tab === 'customers' && customerData) renderCustomers(customerData);
     if (tab === 'staff') AdminStaff.onLang();
@@ -3382,6 +3549,7 @@
     if (e.target.checked) filmPicked.add(id);
     else filmPicked.delete(id);
     filmCount();
+    if (lastFilm) renderFilmSend(lastFilm);
   });
   $('film-all').addEventListener('click', () => {
     const all = $('film-all').dataset.pick !== 'none';
@@ -3391,6 +3559,7 @@
       else filmPicked.delete(c.dataset.film);
     });
     filmCount();
+    if (lastFilm) renderFilmSend(lastFilm);
   });
   $('film-build').addEventListener('click', async () => {
     const ids = [...document.querySelectorAll('[data-film]:checked')].map((c) => c.dataset.film);
@@ -3402,24 +3571,23 @@
       const res = await fetch('/api/admin/dtf-film', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeader(), 'x-lang': POD.lang },
-        body: JSON.stringify({ itemIds: ids }),
+        body: JSON.stringify({ itemIds: ids, preview: true }),
       });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Film failed');
-      const batch = res.headers.get('x-film-batch');
+      // («شوف الفيلم PDF», #240: to look at before sending; no number given out, nothing marked.)
       const len = Number(res.headers.get('x-film-length-in')) * 2.54;
       const url = URL.createObjectURL(await res.blob());
-      const a = Object.assign(document.createElement('a'), { href: url, download: `dtf-film-${batch}.pdf` });
+      const a = Object.assign(document.createElement('a'), { href: url, download: 'dtf-film-preview.pdf' });
       document.body.appendChild(a);
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 10000);
-      filmMsg = t('admin.filmDone', { id: batch, len: POD.num(Math.round(len)) });
-      filmPicked.clear();
-      await refresh();
+      filmMsg = t('film.previewDone', { len: POD.num(Math.round(len)) });
+      if (lastFilm) renderFilm(lastFilm);
     } catch (err) {
       toast(err.message, 'error');
     } finally {
-      $('film-build-text').textContent = t('admin.filmBuild');
+      $('film-build-text').textContent = t('film.preview');
       filmCount();
     }
   });
@@ -4654,12 +4822,14 @@
     }
     // "Problem: redo it": what was wrong, kept with the job and the printing house's name (QA #66).
     let redoReason = '';
+    let redoPays = '';
     if (btn.dataset.redo) {
       const it = itemById(btn.dataset.item);
-      const got = await askForm({ title: t('house.redoAsk', { house: (it && it.house && it.house.houseName) || '' }), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }], ok: t('house.redo'),
+      const got = await askForm({ title: t('house.redoAsk', { house: (it && it.house && it.house.houseName) || '' }), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }, paysField((it && it.house && it.house.houseName) || '')], ok: t('house.redo'),
         check: (v) => (v.reason ? '' : t('house.redoNeed')) });
       if (!got) return;
       redoReason = got.reason;
+      redoPays = got.pays === 'us' ? 'us' : 'house';
     }
     btn.disabled = true;
     try {
@@ -4670,7 +4840,7 @@
       const got = await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason } : {}) }),
+        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason, redoPays } : {}) }),
       });
       // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
       // Finished: where to put it and how far its order is (QA #42).
@@ -4712,6 +4882,10 @@
   // Customers' problem reports (Get help): its own file, the same dialogs and toasts.
   if (window.AdminHouseJobs) AdminHouseJobs.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), refresh: () => refresh() });
   if (window.AdminStats) AdminStats.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
+  // acct: «الدفاتر», the second row of tabs inside «الحسابات» (Management's plan, 1 Dec 2026, #142).
+  if (window.AdminBooks) AdminBooks.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(g), sentForApproval }); // acct:
+  // wh: «المخزن», a menu item of its own (Management's plan and pictures, #202).
+  if (window.AdminWarehouse) AdminWarehouse.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), sentForApproval }); // wh:
   // «التسويق» (#139, stage 1).
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
@@ -4815,7 +4989,7 @@
         // A new password signs out every other browser: this one carries on with the new sign-in it got back.
         if (r && typeof r.token === 'string' && r.token) {
           token = r.token;
-          sessionStorage.setItem(KEY, token);
+          tabStore.set(KEY, token); // c7
         }
         d.close();
         toast(t('me.pwDone'));

@@ -1,7 +1,7 @@
 'use strict';
 
 // ---------- Admin roles, permissions, owner approvals, activity log ----------
-// Four roles (owner, finance, operations, catalogue); a person can hold several. Each admin route needs
+// Six roles (owner, finance, operations, catalogue, marketing, warehouse); a person can hold several. Each admin route needs
 // one permission (ROUTES below; a route not listed is the owner's). Catalogue and money changes made by
 // anyone but an owner wait for an owner's approval: the request is kept as it was sent and run again,
 // unchanged, inside the app when an owner approves it (`replay`). Daily order work happens at once and
@@ -23,20 +23,65 @@ const PERMS = [
   'payables', 'cash', 'stock',
   // «التسويق» (Management's decision 4, 1 Dec 2026, #139): visitors, sources, campaigns and sales per channel.
   'marketing.view',
+  // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142, §7): the books to read; receipts, cheques and photos; reviewing
+  // the sub-boxes; payroll (Management only); the books' setup (Management only).
+  'books.view', 'books.edit', 'boxes.review', 'payroll', 'books.setup',
+  // wh: «المخزن» (Management's decisions 3, 14, 15 and 19; 2 Dec 2026, #202; docs/warehouse/): open it, count, report
+  // waste, and the storekeeper's ticks below (WH_TICKS), each its own permission.
+  'wh', 'wh.count', 'wh.waste', 'wh.qty', 'wh.prices', 'wh.receive', 'wh.receiveEarly', 'wh.issue', 'wh.bulk',
+  'wh.workshop', 'wh.returns', 'wh.items', 'wh.mode', 'wh.labels',
 ];
-const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing'];
+const ROLES = ['owner', 'finance', 'operations', 'catalogue', 'marketing', 'warehouse'];
+/**
+ * wh: the storekeeper's ticks (Management's decision 14, 2 Dec 2026, #202; plan §3.6), in the order «الفريق والصلاحيات»
+ * shows them, with the starting ticks. For the first time a role's permissions are Management's to tick and untick:
+ * saved as data (`db.rolePerms.warehouse`), this list is only where they start. The two `flag`s are not permissions:
+ * when ticked, the storekeeper's count differences and waste wait for Management's approval.
+ */
+const WH_TICKS = [
+  { id: 'wh.qty', start: true, name: { en: 'See quantities', ar: 'يشوف الكميات' } },
+  { id: 'wh.prices', start: false, name: { en: 'See prices and the stock value', ar: 'يشوف الأسعار وقيمة المخزون' } },
+  { id: 'wh.receive', start: true, name: { en: 'Receive goods', ar: 'يستلم بضاعة' } },
+  { id: 'wh.receiveEarly', start: true, name: { en: 'Receive before the bill is entered', ar: 'يستلم قبل ما الفاتورة تتسجل' } },
+  { id: 'wh.issue', start: true, name: { en: 'Issue to production', ar: 'يصرف للإنتاج' } },
+  { id: 'wh.bulk', start: true, name: { en: 'Production supplies and packaging out', ar: 'يصرف مستلزمات إنتاج وتغليف' } },
+  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from workshops', ar: 'يسلّم للورش ويستلم منها' } },
+  { id: 'wh.returns', start: true, name: { en: 'Take customer returns', ar: 'يستلم مرتجعات العملاء' } },
+  { id: 'wh.items', start: false, name: { en: 'Add and edit stock items', ar: 'يضيف ويعدّل الأصناف' } },
+  { id: 'wh.mode', start: false, name: { en: 'Set the supply mode', ar: 'يحدد طريقة التوفير' } },
+  { id: 'wh.labels', start: true, name: { en: 'Print QR labels', ar: 'يطبع ملصقات QR' } },
+  { id: 'wh.countNeedsOk', start: true, flag: true, name: { en: 'Count differences need approval', ar: 'فرق الجرد محتاج موافقة' } },
+  { id: 'wh.wasteNeedsOk', start: true, flag: true, name: { en: 'Waste needs approval', ar: 'الهالك محتاج موافقة' } },
+];
+const WH_TICK_IDS = WH_TICKS.map((t) => t.id);
+/** What every storekeeper has, whatever is ticked: the warehouse screen, counting, reporting waste. */
+const WH_BASE = ['wh', 'wh.count', 'wh.waste'];
+/** wh: what Management may give an Operations person on top of their role (decision 15): issuing, in their own name. */
+const COVER_PERMS = ['wh.issue'];
+/**
+ * wh: what the cover's tick brings with it. Stage 3 (W-42): a hand-over to a workshop is an issue to a workshop, made
+ * from the job's send panel, so whoever covers the storekeeper also hands over and receives back.
+ */
+const COVER_WITH = { 'wh.issue': ['wh.workshop'] };
 const ROLE_PERMS = {
   owner: PERMS,
   // (Customer accounts and their credit, to read: owner's decision 6, 29 Nov 2026, #67. Adding or correcting credit and
   // the password link stay Management's.)
-  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view'],
+  // (acct: and the books, to read and to record receipts and cheques: never payroll, the sub-boxes' review or the setup. #142)
+  // (wh: Finance keeps the bills, the prices and the stock value, decision 19: in «المخزن» the quantities and prices, the
+  // stock items and their supply mode, the labels, and counting and waste as before.)
+  finance: ['orders.view', 'orders.amounts', 'payments', 'accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit',
+    'wh', 'wh.qty', 'wh.prices', 'wh.items', 'wh.mode', 'wh.labels', 'wh.count', 'wh.waste'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
-  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock'],
+  // (wh: «المخزن» to read the quantities, count and report waste, as they did in «الخامات والمخزون»; never the prices.)
+  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
   catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
   // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons (a coupon's change waits for
   // Management, as for everyone outside it); not costs, profit, the books or the settings in «الأدوات».)
   marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
+  // wh: the storekeeper «أمين المخزن» (decision 3): where the ticks start (Management's own ticks, when saved, replace them).
+  warehouse: [...WH_BASE, ...WH_TICKS.filter((t) => t.start).map((t) => t.id)],
 };
 const ROLE_NAMES = {
   owner: { en: 'Management', ar: 'الإدارة' },
@@ -44,6 +89,7 @@ const ROLE_NAMES = {
   operations: { en: 'Operations', ar: 'التشغيل' },
   catalogue: { en: 'Catalogue', ar: 'المنتجات والتصميمات' },
   marketing: { en: 'Marketing', ar: 'التسويق' },
+  warehouse: { en: 'Warehouse', ar: 'المخزن' },
 };
 
 /** A staff record's roles (older records: role 'products' = catalogue). */
@@ -60,7 +106,25 @@ function cleanRoles(v) {
   if (!list.every((r) => ROLES.includes(r))) return null;
   return ROLES.filter((r) => list.includes(r));
 }
-const permsOf = (roles) => new Set(roles.flatMap((r) => ROLE_PERMS[r] || []));
+/** wh: the storekeeper's ticks as Management saved them (`db.rolePerms.warehouse`), else where they start. */
+function warehouseTicks(rolePerms) {
+  const saved = rolePerms && Array.isArray(rolePerms.warehouse) ? rolePerms.warehouse : null;
+  return saved ? WH_TICK_IDS.filter((id) => saved.includes(id)) : WH_TICKS.filter((t) => t.start).map((t) => t.id);
+}
+/** A role's permissions: the code's list; the storekeeper's from Management's ticks (wh:). */
+const rolePermsOf = (role, rolePerms) => (role === 'warehouse' ? [...WH_BASE, ...warehouseTicks(rolePerms)] : ROLE_PERMS[role] || []);
+/**
+ * A person's permissions. `ctx` (wh:): { rolePerms (db.rolePerms: the storekeeper's ticks), extraPerms (the person's
+ * staff[].extraPerms: issuing, for an Operations person Management ticked) }. Without it: the starting ticks, no extras.
+ */
+const permsOf = (roles, ctx = null) => {
+  const set = new Set(roles.flatMap((r) => rolePermsOf(r, ctx && ctx.rolePerms)));
+  const extra = ctx && Array.isArray(ctx.extraPerms) ? ctx.extraPerms : [];
+  if (roles.includes('operations')) for (const p of extra) if (COVER_PERMS.includes(p)) for (const q of [p, ...(COVER_WITH[p] || [])]) set.add(q);
+  return set;
+};
+/** wh: what permsOf needs from the shop's data for one staff record. */
+const permCtx = (db, u) => ({ rolePerms: (db && db.rolePerms) || null, extraPerms: (u && u.extraPerms) || null });
 /** The one role older screens and checks look at: 'owner' when the person is one. */
 const mainRole = (roles) => (roles.includes('owner') ? 'owner' : roles[0] || 'none');
 
@@ -264,8 +328,95 @@ const ROUTES = {
   'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s recipe', 'خامات منتج') },
   'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد خامة') },
   'POST /api/admin/stock/waste': { perm: 'stock', limit: '2kb', label: L('Waste', 'هالك') },
+  // wh: «المخزن» (docs/warehouse/how-it-works.md §4): the screen for everyone with the warehouse (quantities and prices
+  // only with their ticks: src/warehouse-routes.js takes them out); stock items and their supply mode; Management's
+  // ticks and the Operations cover; the first count, which waits for Management when the storekeeper's tick says so.
+  'GET /api/admin/warehouse': { perm: 'wh' },
+  'GET /api/admin/warehouse/items/:id': { perm: 'wh' },
+  'POST /api/admin/warehouse/items': { perm: 'wh.items', limit: '16kb', label: L('New stock item', 'صنف جديد') },
+  'PUT /api/admin/warehouse/items/:id': { perm: 'wh.items', limit: '16kb', label: L('Stock item details', 'بيانات صنف') },
+  'PUT /api/admin/warehouse/items/:id/modes': { perm: 'wh.mode', limit: '16kb', label: L('Supply mode of a stock item', 'طريقة توفير صنف') },
+  'GET /api/admin/warehouse/ticks': { perm: 'owner-only' },
+  'PUT /api/admin/warehouse/ticks': { perm: 'owner-only', limit: '2kb', label: L('The storekeeper\'s permissions', 'صلاحيات أمين المخزن') },
+  'PUT /api/admin/warehouse/cover/:staffId': { perm: 'owner-only', limit: '1kb', label: L('Issuing when the storekeeper is away', 'الصرف في غياب أمين المخزن') },
+  // (wh: phase 2, several places of ours (W-82 … W-90): «الأماكن» and who works where are Management's alone.)
+  'GET /api/admin/warehouse/places': { perm: 'owner-only' },
+  'POST /api/admin/warehouse/places': { perm: 'owner-only', limit: '2kb', label: L('New warehouse place', 'مكان جديد للمخزن') },
+  'PUT /api/admin/warehouse/places/:id': { perm: 'owner-only', limit: '2kb', label: L('A warehouse place\'s name and address', 'اسم وعنوان مكان من أماكن المخزن') },
+  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The production place', 'مكان الإنتاج') },
+  'POST /api/admin/warehouse/places/:id/archive': { perm: 'owner-only', limit: '1kb', label: L('A warehouse place archived', 'أرشفة مكان من أماكن المخزن') },
+  'PUT /api/admin/warehouse/places-of/:staffId': { perm: 'owner-only', limit: '2kb', label: L('Which places someone works in', 'الأماكن اللي بيشتغل فيها') },
+  // (wh: phase 2, stage 2: transfers between our places (W-85, W-90): sent by whoever issues at the sending place,
+  // counted by whoever receives at the receiving place (src/warehouse-routes.js checks the place); a gap is Management's.)
+  'GET /api/admin/warehouse/transfers': { perm: 'wh' },
+  'GET /api/admin/warehouse/transfers/:id': { perm: 'wh' },
+  'POST /api/admin/warehouse/transfers': { perm: 'wh.issue', limit: '16kb', label: L('Transfer between our places', 'تحويل بين أماكننا') },
+  'POST /api/admin/warehouse/transfers/:id/cancel': { perm: 'wh.issue', limit: '1kb', label: L('Cancelled a transfer', 'لغى تحويل') },
+  'POST /api/admin/warehouse/transfers/:id/receive': { perm: 'wh.receive', limit: '16kb', label: L('Received a transfer', 'استلم تحويل') },
+  'POST /api/admin/warehouse/transfers/:id/decide': { perm: 'approvals', limit: '1kb', label: L('Decided a transfer\'s gap', 'قرر فرق تحويل') },
+  // (wh: phase 2, stage 4: refill suggestions (anyone in «المخزن»; the screen says who sends), and an item's minimums
+  // per place: Management, or whoever may add and edit stock items, W-90 point 7.)
+  'GET /api/admin/warehouse/refills': { perm: 'wh' },
+  'PUT /api/admin/warehouse/items/:id/minimums': { perm: 'wh.items', limit: '32kb', label: L('Place minimums of a stock item', 'الحد الأدنى لكل مكان لصنف') },
+  'POST /api/admin/warehouse/opening': { perm: 'wh.count', approve: true, limit: '64kb', label: L('The first count (opening stock)', 'الجرد الأول (رصيد البداية)') },
+  // (wh: stage 2: receipt notes and matching a bill to one; issuing to production, «اتصرف بدون إذن» confirmed, bulk
+  // issue; the to-buy list. Goods before their bill also need «يستلم قبل ما الفاتورة تتسجل», checked in the route.)
+  'GET /api/admin/warehouse/receipts': { perm: 'wh' },
+  'POST /api/admin/warehouse/receipts': { perm: 'wh.receive', limit: '64kb', label: L('Goods received (receipt note)', 'استلام بضاعة (إذن استلام)') },
+  'POST /api/admin/warehouse/receipts/:id/match': { perm: 'wh.receive', limit: '1kb', label: L('A bill matched to a receipt note', 'مطابقة فاتورة مع إذن استلام') },
+  'POST /api/admin/warehouse/bills/:id/wait': { perm: 'payables', limit: '1kb', label: L('A bill\'s shortage: the supplier sends the rest', 'نقص فاتورة: المورد هيبعت الباقي') }, // wh: W-76, whoever keeps the bills
+  'GET /api/admin/warehouse/out': { perm: 'wh' },
+  'POST /api/admin/warehouse/issue': { perm: 'wh.issue', limit: '1kb', label: L('Issue to production', 'إذن صرف للتشغيل') },
+  'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },
+  'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Production supplies and packaging out', 'صرف مستلزمات إنتاج وتغليف') },
+  // W-95 (owner, 3 Dec 2026): blanks vs production supplies, and returned ready-made pieces (Management only decides).
+  'POST /api/admin/warehouse/bulk/back': { perm: 'wh.bulk', limit: '16kb', label: L('Production supplies given back by a printer or workshop', 'مستلزمات إنتاج رجعت من مطبعة أو ورشة') },
+  'PUT /api/admin/warehouse/items/:id/kind': { perm: 'wh.items', limit: '1kb', label: L('Kind of a stock item', 'نوع صنف') },
+  'POST /api/admin/warehouse/returns/:id/decide': { perm: 'owner-only', limit: '1kb', label: L('Decided a returned piece', 'قرار في مرتجع') },
+  'POST /api/admin/warehouse/items/:id/ready-waste': { perm: 'owner-only', limit: '1kb', label: L('A returned ready-made piece made waste', 'منتج جاهز مرتجع اتعمل هالك') },
+  'GET /api/admin/warehouse/tobuy': { perm: 'wh' },
+  // wh: stage 3, our blanks at printers & workshops (the gap is always Management's: W-10).
+  'GET /api/admin/warehouse/workshops': { perm: 'wh' },
+  'GET /api/admin/warehouse/handover/plan': { perm: 'wh' },
+  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a workshop', 'سلّم قطع لورشة') },
+  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a workshop', 'لغى تسليم لورشة') },
+  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a workshop', 'استلم قطع من ورشة') },
+  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a workshop\'s gap', 'قرر فرق ورشة') },
+  'GET /api/admin/warehouse/gaps': { perm: 'approvals' },
+  'POST /api/admin/warehouse/notes/:id/photos': { perm: 'wh', noBody: true, label: L('Added a photo to a warehouse note', 'حط صورة على إذن مخزن') },
+  'GET /api/admin/warehouse/notes/:id/photos/:n': { perm: 'wh' },
+  // wh: stage 4, control: blind counts and waste (every storekeeper's; a difference or waste waits for Management when
+  // the person's flag says so), customer returns, ready-made pieces; Management's decisions (W-48 to W-53).
+  'GET /api/admin/warehouse/counts': { perm: 'wh' },
+  'GET /api/admin/warehouse/counts/:id': { perm: 'wh' },
+  'POST /api/admin/warehouse/counts': { perm: 'wh.count', limit: '64kb', label: L('Started a stock count', 'بدأ جرد') },
+  'POST /api/admin/warehouse/counts/:id/lines': { perm: 'wh.count', limit: '256kb', label: L('Counted stock lines', 'جرد سطور') },
+  'POST /api/admin/warehouse/counts/:id/cancel': { perm: 'wh.count', limit: '1kb', label: L('Cancelled a stock count', 'لغى جرد') }, // wh: #226
+  'POST /api/admin/warehouse/counts/:id/decide': { perm: 'approvals', limit: '64kb', label: L('Decided a count\'s differences', 'قرر فروق جرد') },
+  'GET /api/admin/warehouse/waste': { perm: 'wh' },
+  'POST /api/admin/warehouse/waste': { perm: 'wh.waste', limit: '16kb', label: L('Waste (warehouse)', 'هالك (المخزن)') },
+  'POST /api/admin/warehouse/waste/:id/decide': { perm: 'approvals', limit: '2kb', label: L('Decided waste', 'قرر هالك') },
+  'GET /api/admin/warehouse/returns': { perm: 'wh' },
+  'POST /api/admin/warehouse/returns': { perm: 'wh.returns', limit: '8kb', label: L('Customer return', 'مرتجع عميل') },
+  'GET /api/admin/warehouse/ready': { perm: 'wh' },
+  'POST /api/admin/warehouse/ready': { perm: 'wh.issue', limit: '1kb', label: L('Issued a ready-made piece', 'صرف قطعة جاهزة') },
+  'GET /api/admin/warehouse/approvals': { perm: 'approvals' },
+  // wh: stage 5, QR labels (W-54, W-55); stage 6, reports (W-56 to W-60): the stock's value with the prices tick only.
+  'GET /api/admin/warehouse/labels': { perm: 'wh.labels' },
+  'GET /api/admin/warehouse/scan': { perm: 'wh' },
+  'GET /api/admin/warehouse/reports/value': { perm: 'wh.prices' },
+  'GET /api/admin/warehouse/reports/moves': { perm: 'wh' },
+  'GET /api/admin/warehouse/reports/workshops': { perm: 'wh' },
+  'GET /api/admin/warehouse/reports/slow': { perm: 'wh' },
+  'GET /api/admin/warehouse/reports/count-sheet': { perm: 'wh.count' },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop price list', 'قايمة أسعار مطبعة/ورشة') },
   'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printer or workshop', 'تكلفة شغل في مطبعة/ورشة') },
+  // ni: «سجّل فاتورتهم» (N-7, Management 3 Dec 2026, #240 additions 4 to 6): a printer's or workshop's invoice matched to
+  // its open jobs; what it adds to their account over the limit waits for Management (src/house-invoice-routes.js).
+  'GET /api/admin/house-invoices': { perm: 'payables' },
+  'GET /api/admin/house-invoices/:id/photo': { perm: 'payables' },
+  'POST /api/admin/house-invoices': { perm: 'payables', approve: true, limit: '12mb', label: L('A printer\'s or workshop\'s invoice', 'فاتورة مطبعة/ورشة') },
+  'POST /api/admin/house-invoices/:id/corrected': { perm: 'payables', limit: '1kb', label: L('A corrected invoice from a printer or workshop', 'فاتورة مصحّحة من مطبعة/ورشة') },
   'PUT /api/admin/finance/settings': { perm: 'owner-only', limit: '2kb', label: L('Finance settings', 'إعدادات الحسابات') },
 
   // The owner's own
@@ -305,6 +456,80 @@ const ROUTES = {
   'POST /api/admin/marketing/partners': { perm: 'marketing.view', limit: '2kb', label: L('New influencer', 'مؤثر جديد') },
   'PATCH /api/admin/marketing/partners/:id': { perm: 'marketing.view', limit: '2kb', label: L('Changed an influencer', 'عدّل مؤثر') },
   'PUT /api/admin/marketing/settings': { perm: 'owner-only', limit: '1kb', label: L('Marketing tools (Google Analytics)', 'أدوات التسويق (جوجل أناليتكس)') },
+  // Stage 4, messages (src/marketing-messages.js): the role sends offers and marks a WhatsApp «وقف»; the licence number
+  // and the cart reminder's switches are settings (Management only, above).
+  'GET /api/admin/marketing/messages': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/offers': { perm: 'marketing.view', limit: '8kb', label: L('Offer message sent', 'رسالة عروض اتبعتت') },
+  'POST /api/admin/marketing/offers/test': { perm: 'marketing.view', limit: '8kb', label: L('Offer message: a test to myself', 'رسالة عروض: تجربة لنفسي') },
+  'GET /api/admin/marketing/offers/:id': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/offers/:id/wa': { perm: 'marketing.view', limit: '1kb' },
+  'POST /api/admin/marketing/consent/stop': { perm: 'marketing.view', limit: '1kb', label: L('Messages stopped for a customer', 'وقف الرسائل لعميل') },
+  'POST /api/admin/marketing/carts/wa': { perm: 'marketing.view', limit: '1kb' },
+  // Stage 5, occasions (src/marketing-occasions.js): the role sees them and uses their buttons; Management changes them.
+  'GET /api/admin/marketing/occasions': { perm: 'marketing.view' },
+  'POST /api/admin/marketing/occasions': { perm: 'owner-only', limit: '4kb', label: L('New occasion', 'موسم جديد') },
+  'PUT /api/admin/marketing/occasions/:id': { perm: 'owner-only', limit: '4kb', label: L('Changed an occasion', 'عدّل موسم') },
+  'DELETE /api/admin/marketing/occasions/:id': { perm: 'owner-only', label: L('Removed an occasion', 'شال موسم') },
+  // acct: «الدفاتر» (Management's plan, 1 Dec 2026, #142; src/acct-routes.js). Stage 1: the books, reports, setup.
+  'GET /api/admin/books/home': { perm: 'books.view' },
+  'GET /api/admin/books/report': { perm: 'books.view' },
+  'GET /api/admin/books/lines': { perm: 'books.view' },
+  'GET /api/admin/books/accounts': { perm: 'books.view' },
+  'GET /api/admin/books/excel': { perm: 'books.view' },
+  'GET /api/admin/books/setup': { perm: 'books.setup' },
+  'PUT /api/admin/books/opening': { perm: 'books.setup', limit: '16kb', label: L('Books: start date and opening balances', 'الدفاتر: يوم البداية وأرصدة البداية') },
+  'PUT /api/admin/books/categories': { perm: 'books.setup', limit: '16kb', label: L('Books: expense categories', 'الدفاتر: بنود المصروفات') },
+  'PUT /api/admin/books/lock': { perm: 'books.setup', limit: '1kb', label: L('Books: month lock', 'الدفاتر: قفل الشهور') },
+  'POST /api/admin/books/manual': { perm: 'books.setup', limit: '8kb', label: L('Books: manual entry', 'الدفاتر: قيد يدوي') },
+  'DELETE /api/admin/books/manual/:id': { perm: 'books.setup', label: L('Books: cancelled a manual entry', 'الدفاتر: لغى قيد يدوي') },
+  'POST /api/admin/books/monthly/:id/confirm': { perm: 'expenses.edit', approve: true, limit: '2kb', label: L('Confirmed a monthly expense', 'أكّد مصروف شهري') },
+  'POST /api/admin/books/monthly/:id/skip': { perm: 'books.setup', limit: '1kb', label: L('Skipped a monthly expense', 'فوّت مصروف شهري') },
+  'POST /api/admin/expenses/:id/paid': { perm: 'expenses.edit', approve: true, limit: '1kb', label: L('An expense paid', 'مصروف اتدفع') },
+  // acct: stage 2, receipts (Management and Finance; photos also for a box holder's own box, checked in the route).
+  'GET /api/admin/books/receipts': { perm: 'books.view' },
+  'GET /api/admin/books/receipts/:no': { perm: 'books.view' },
+  'POST /api/admin/books/receipts': { perm: 'books.edit', approve: true, limit: '4kb', label: L('Receipt written by hand', 'إيصال بالإيد') },
+  'DELETE /api/admin/books/receipts/:no': { perm: 'owner-only', label: L('Cancelled a receipt written by hand', 'لغى إيصال بالإيد') },
+  'POST /api/admin/books/receipts/:no/photos': { perm: null, raw: '6mb', label: L('A photo on a receipt', 'صورة على إيصال') },
+  'GET /api/admin/books/receipts/:no/photos/:n': { perm: null },
+  'DELETE /api/admin/books/receipts/:no/photos/:n': { perm: null, label: L('Removed a photo from a receipt', 'شال صورة من إيصال') },
+  // acct: stage 2, sub-boxes: Management reviews (boxes.review); Finance reads; a holder uses only their own («صندوقي»).
+  'GET /api/admin/books/boxes': { perm: 'books.view' },
+  'POST /api/admin/books/boxes': { perm: 'boxes.review', limit: '2kb', label: L('New sub-box', 'صندوق فرعي جديد') },
+  'POST /api/admin/books/boxes/:id/refill': { perm: 'boxes.review', limit: '1kb', label: L('Refilled a sub-box', 'زوّد صندوق فرعي') },
+  'POST /api/admin/books/boxes/:id/close': { perm: 'boxes.review', limit: '1kb', label: L('Closed a sub-box', 'قفل صندوق فرعي') },
+  'POST /api/admin/books/box-expenses/:id/approve': { perm: 'boxes.review', limit: '1kb', label: L('Approved a box expense', 'اعتمد مصروف صندوق') },
+  'POST /api/admin/books/box-expenses/:id/reject': { perm: 'boxes.review', limit: '1kb', label: L('Rejected a box expense', 'رفض مصروف صندوق') },
+  'POST /api/admin/books/box-expenses/:id/decide': { perm: 'boxes.review', limit: '1kb', label: L('Decided a box expense over the limit', 'قرّر مصروف صندوق فوق الحد') },
+  // acct: stage 3, cheques: Finance records them and moves them through their statuses (Management's answer C).
+  'GET /api/admin/books/cheques': { perm: 'books.view' },
+  'POST /api/admin/books/cheques': { perm: 'books.edit', approve: true, limit: '2kb', label: L('Recorded a cheque', 'سجّل شيك') },
+  'POST /api/admin/books/cheques/:id/status': { perm: 'books.edit', limit: '1kb', label: L('A cheque\'s status', 'حالة شيك') },
+  // acct: stage 4, payroll: Management only (salaries are private, D-7); «مرتبي» for the person themselves.
+  'GET /api/admin/books/payroll': { perm: 'payroll' },
+  'POST /api/admin/books/employees': { perm: 'payroll', limit: '2kb', label: L('New employee', 'موظف جديد') },
+  'PUT /api/admin/books/employees/:id': { perm: 'payroll', limit: '2kb', label: L('Employee details', 'بيانات موظف') },
+  'POST /api/admin/books/advances': { perm: 'payroll', limit: '1kb', label: L('An advance', 'سلفة') },
+  'PUT /api/admin/books/payroll/:month': { perm: 'payroll', limit: '32kb', quiet: true, label: L('Salaries draft', 'مسودة المرتبات') },
+  'POST /api/admin/books/payroll/:month/approve': { perm: 'payroll', limit: '1kb', label: L('Approved a month\'s salaries', 'اعتمد مرتبات شهر') },
+  'POST /api/admin/books/payroll/:month/reopen': { perm: 'payroll', limit: '1kb', label: L('Reopened a month\'s salaries', 'فتح مرتبات شهر تاني') },
+  'POST /api/admin/books/payroll/:month/pay': { perm: 'payroll', limit: '1kb', label: L('Paid salaries', 'دفع مرتبات') },
+  'GET /api/admin/books/payroll/:month/slip/:employeeId.pdf': { perm: 'payroll' },
+  'POST /api/admin/books/payroll/:month/slip/:employeeId/link': { perm: 'payroll', limit: '1kb', label: L('Payslip link for WhatsApp', 'لينك قسيمة للواتساب') },
+  'GET /api/admin/books/myslips': { perm: null },
+  // (Public: the payslip a signed WhatsApp link opens, no sign-in; checked by its token in src/acct-routes.js.)
+  'GET /api/admin/payslip': { perm: null },
+  'GET /api/admin/books/myslips/:month.pdf': { perm: null },
+  // (Stage 5: «الشركاء والأصول», the year close and «ابدأ الدفاتر من جديد»: Management only, like the setup.)
+  'GET /api/admin/books/partners': { perm: 'books.setup' },
+  'POST /api/admin/books/assets': { perm: 'books.setup', limit: '2kb', label: L('New machine', 'أصل جديد') },
+  'POST /api/admin/books/assets/:id/dispose': { perm: 'books.setup', limit: '1kb', label: L('Machine sold or thrown away', 'أصل اتباع أو اترمى') },
+  'DELETE /api/admin/books/assets/:id': { perm: 'books.setup', label: L('Took back a machine', 'لغى أصل') },
+  'PUT /api/admin/books/year-close': { perm: 'books.setup', limit: '1kb', label: L('Closed a year', 'قفل سنة') },
+  'DELETE /api/admin/books/year-close/:year': { perm: 'books.setup', label: L('Reopened a year', 'فتح سنة تاني') },
+  'POST /api/admin/books/start-again': { perm: 'books.setup', limit: '1kb', label: L('Started the books again', 'بدأ الدفاتر من جديد') },
+  'GET /api/admin/books/mybox': { perm: null },
+  'POST /api/admin/books/mybox/expenses': { perm: null, limit: '2kb', label: L('Expense from my box', 'مصروف من صندوقي') },
 };
 const routeOf = (method, routePath) => ROUTES[`${method === 'HEAD' ? 'GET' : method} ${routePath}`] || { perm: 'owner-only' };
 
@@ -489,4 +714,6 @@ class ActivityLog {
   }
 }
 
-module.exports = { PERMS, ROLES, ROLE_PERMS, ROLE_NAMES, ROUTES, rolesOf, cleanRoles, permsOf, mainRole, routeOf, withoutAmounts, withoutSecrets, replay, shortBody, ActivityLog };
+module.exports = { PERMS, ROLES, ROLE_PERMS, ROLE_NAMES, ROUTES, rolesOf, cleanRoles, permsOf, mainRole, routeOf, withoutAmounts, withoutSecrets, replay, shortBody, ActivityLog,
+  // wh: «المخزن»
+  WH_TICKS, WH_BASE, COVER_PERMS, warehouseTicks, rolePermsOf, permCtx };

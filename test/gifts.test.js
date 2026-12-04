@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { sendOut, madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas St' };
@@ -25,6 +26,8 @@ const call = async (url, method = 'GET', body, headers = {}) => {
   return { status: r.status, json, text };
 };
 const as = (t) => ({ Authorization: `Bearer ${t}` });
+/** Management's own request, for the made-outside steps. */
+const asOwner = (url, method, body) => call(url, method, body, as(owner));
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-gifts-'));
   const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
@@ -53,7 +56,7 @@ const mine = (o) => ({ 'x-order-key': o.key });
 const page = async (o) => (await call(`/api/orders/${o.id}`, 'GET', undefined, mine(o))).json;
 const deliver = (o) => call(`/api/admin/orders/${o.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'T1', delivered: true }, as(owner));
 const material = async (name, gift = true) => {
-  const m = await call('/api/admin/materials', 'POST', { name, unit: 'piece', suppliers: [], gift }, as(owner));
+  const m = await call('/api/admin/materials', 'POST', { name, unit: 'piece', kind: 'blank', suppliers: [], gift }, as(owner));
   assert.strictEqual(m.status, 201, m.text);
   return m.json;
 };
@@ -80,7 +83,8 @@ test('a copy of an item as a surprise: free, queued to be made, hidden from the 
     assert.strictEqual(f.status, 200, `the gift's ${fmt}: ${f.status}`);
   }
   // Delivered: there it is, with the message.
-  for (const it of [o.items[0].id, r.json.gift.id]) assert.strictEqual((await call(`/api/admin/items/${it}`, 'PATCH', { status: 'printed' }, as(owner))).status, 200);
+  // (Made at a printer, back and checked, the gift as any job: no printing in house, #240.)
+  for (const it of [o.items[0].id, r.json.gift.id]) assert.strictEqual((await madeOutside(asOwner, it)).status, 200);
   assert.strictEqual((await deliver(o)).status, 200);
   p = await page(o);
   assert.strictEqual(p.items.length, 2);
@@ -133,7 +137,8 @@ test('what is refused: not Management, a started copy taken off, a long message,
   assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: o.items[0].id, qty: 1, message: 'x'.repeat(201) }, as(owner))).status, 400);
   const g = (await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: o.items[0].id, qty: 1 }, as(owner))).json.gift;
   assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: g.id, qty: 1 }, as(owner))).status, 409, 'not a copy of a gift');
-  assert.strictEqual((await call(`/api/admin/items/${g.id}`, 'PATCH', { status: 'printing' }, as(owner))).status, 200);
+  // (Sent to a printer: being made, no printing in house #240.)
+  assert.strictEqual((await sendOut(asOwner, g.id)).item.status, 'printing');
   assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts/${g.id}`, 'DELETE', undefined, as(owner))).status, 409, 'being made');
   // An extra, then the order cancelled and brought back.
   const card = await material('Thank-you card');
@@ -188,7 +193,7 @@ test('QA #99: a hidden gift stays out of the customer\'s progress; the card\'s w
   const g = await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'copy', itemId: o.items[0].id, qty: 1, message: 'Thnak you' }, as(owner));
   assert.strictEqual(g.status, 201, g.text);
   // The customer's own piece printed; the gift still waiting.
-  assert.strictEqual((await call(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' }, as(owner))).status, 200);
+  assert.strictEqual((await madeOutside(asOwner, o.items[0].id)).status, 200);
   let p = await page(o);
   assert.strictEqual(p.items.length, 1);
   assert.ok(p.timeline.find((x) => x.step === 'printed').at, 'printed, as far as the customer can see');
@@ -215,7 +220,7 @@ test('QA #99: a hidden gift stays out of the customer\'s progress; the card\'s w
   const line = csv.text.split('\r\n').find((l) => l.startsWith(`${o.number},`));
   assert.match(line, /,1,[^,]* \+ [^,]* \(gift\),/, line);
   // Shipped: the words are as printed.
-  assert.strictEqual((await call(`/api/admin/items/${g.json.gift.id}`, 'PATCH', { status: 'printed' }, as(owner))).status, 200);
+  assert.strictEqual((await madeOutside(asOwner, g.json.gift.id)).status, 200);
   assert.strictEqual((await deliver(o)).status, 200);
   assert.strictEqual((await call(`/api/admin/orders/${o.id}/gifts/${g.json.gift.id}`, 'PATCH', { message: 'late' }, as(owner))).status, 409);
 });

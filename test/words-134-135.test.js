@@ -44,7 +44,8 @@ test('#135: the expense-delete confirm quotes the expense with “…” in Engl
   const src = read('js/admin-accounts.js');
   const fn = src.slice(src.indexOf('async function deleteExpense'), src.indexOf('H.ask', src.indexOf('async function deleteExpense')));
   assert.match(fn, /const \[qa, qb\] = ar\(\) \? \['«', '»'\] : \['“', '”'\];/);
-  assert.match(fn, /const what = `\$\{qa\}\$\{e\.description \|\| t\('acc\.cat\.' \+ e\.category\)\}\$\{qb\}/);
+  // (The category's name from the categories' data since the books, #142 §3: catName.)
+  assert.match(fn, /const what = `\$\{qa\}\$\{e\.description \|\| catName\(e\.category\)\}\$\{qb\}/);
   assert.doesNotMatch(fn, /`«\$\{/);
 });
 

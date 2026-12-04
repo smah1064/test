@@ -217,8 +217,8 @@ test.before(async () => {
   for (const role of Object.keys(PEOPLE)) await addMember(role);
   ids.sup = (await asOwner('/api/admin/parties', 'POST', { name: SUP, phone: '01011112222', whatsapp: '01011112222', termsDays: 30 })).id;
   ids.nile = (await asOwner('/api/admin/parties', 'POST', { name: NILE, termsDays: 0 })).id;
-  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }] })).id;
-  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
+  ids.mug = (await asOwner('/api/admin/materials', 'POST', { name: MUG, unit: 'piece', kind: 'blank', lowAt: 20, suppliers: [{ partyId: ids.sup, price: 45 }] })).id;
+  ids.paper = (await asOwner('/api/admin/materials', 'POST', { name: PAPER, unit: 'pack', kind: 'supply', suppliers: [{ partyId: ids.nile, price: 300 }] })).id;
   browser = await loadPlaywright().chromium.launch();
 });
 test.afterEach(() => {
@@ -449,9 +449,9 @@ test('a phone (Management, Arabic, 360): the camera button, the sheet and the fi
   assert.deepStrictEqual([f.no.value, f.no.mark, f.no.why], ['77', 'check', 'مش واضحة في الصورة: اتأكد']);
   assert.deepStrictEqual([f.date.value, f.date.mark, f.date.why], [TODAY, 'check', 'التاريخ ما اتقراش من الصورة: اتأكد منه']);
   // Counted otherwise than the material; a comma read as a decimal mark; another supplier's material; a number missing.
-  assert.deepStrictEqual([f.lines[0].materialId, f.lines[0].marks.qty, f.lines[0].why], [ids.paper, 'check', 'الوحدة مختلفة عن وحدة الخامة']);
+  assert.deepStrictEqual([f.lines[0].materialId, f.lines[0].marks.qty, f.lines[0].why], [ids.paper, 'check', 'الوحدة مختلفة عن وحدة الصنف']);
   assert.deepStrictEqual([f.lines[1].qty, f.lines[1].marks, f.lines[1].why], ['1.5', { text: 'ok', qty: 'check', unit: 'ok', price: 'check' }, 'الفاصلة اتقرت علامة عشرية']);
-  assert.deepStrictEqual([f.lines[2].materialId, f.lines[2].marks.materialId, f.lines[2].why], [ids.mug, 'check', 'الخامة دي مش من المورد ده']);
+  assert.deepStrictEqual([f.lines[2].materialId, f.lines[2].marks.materialId, f.lines[2].why], [ids.mug, 'check', 'الصنف ده مش من المورد ده']);
   assert.deepStrictEqual([f.lines[3].qty, f.lines[3].price, f.lines[3].marks, f.lines[3].why], ['', '12', { text: 'ok', qty: 'check', price: 'ok' }, 'الرقم مش واضح']);
   // The warnings on the banner; how it was paid, said only: this supplier is paid in cash and the form stays so.
   assert.deepStrictEqual(await page.$$eval(`${BR} [data-fin-br-warn]`, (ps) => ps.map((p) => p.getAttribute('data-fin-br-warn'))), ['blurry', 'cut']);
@@ -463,7 +463,9 @@ test('a phone (Management, Arabic, 360): the camera button, the sheet and the fi
   assert.strictEqual(f.check.state, 'bad');
   assert.ok(await noSideScroll(page));
   assert.deepStrictEqual(await tapSizes(page, BR), []);
-  assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('[data-fin-bill] input:not([type=radio]):not([type=hidden]), [data-fin-bill] select')].every((el) => el.getBoundingClientRect().height >= 44)), true);
+  // (A tick, like the radios, is tapped by its whole label: «ده أصل (ماكينة)», D-50, whose label is 44 px tall.)
+  assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('[data-fin-bill] input:not([type=radio]):not([type=checkbox]):not([type=hidden]), [data-fin-bill] select')].every((el) => el.getBoundingClientRect().height >= 44)), true);
+  assert.strictEqual(await page.evaluate(() => [...document.querySelectorAll('[data-fin-bill] .fin-asset-tick')].every((el) => el.getBoundingClientRect().height >= 44)), true);
   await shot(page, '12-filled.m360.ar', { fullPage: true });
   // The photo: over the page on a phone, closed with its button.
   await page.waitForSelector(`${BR} .fin-br-thumb img[src^="blob:"]`);

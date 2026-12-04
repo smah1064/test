@@ -717,8 +717,11 @@
   let state = null;
   let three = null;
 
+  // Back on a phone closes the preview and keeps the customer on the page (#244): one step in the history while it's open.
+  let backDone = null;
   function close() {
     $('pv').hidden = true;
+    if (backDone) { const done = backDone; backDone = null; done(); }
     if (three) {
       three.dispose();
       three = null;
@@ -1302,6 +1305,7 @@
       if (withDesign) state.sideId = withDesign.side.id;
     }
     $('pv').hidden = false;
+    if (!backDone && window.POD && POD.backStep) backDone = POD.backStep(() => { backDone = null; close(); });
     show();
   }
 

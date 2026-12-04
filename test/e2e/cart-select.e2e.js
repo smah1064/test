@@ -167,7 +167,7 @@ test('cart selection (Arabic, 360px phone): counts in Arabic, saved for later co
     const { page, errors } = await openCart(ctx, srv.base, items);
     await settled(page);
     let s = await sumOf(page);
-    assert.match(s.place, /^أكّد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
+    assert.match(s.place, /^تأكيد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
     assert.strictEqual(s.all, 'شيل الاختيار من الكل');
     assert.strictEqual(await noSideways(page), 0);
     // The tick sits on the picture's start side (right, in Arabic).
@@ -181,7 +181,7 @@ test('cart selection (Arabic, 360px phone): counts in Arabic, saved for later co
     await page.uncheck('#sel-0');
     await settled(page);
     s = await sumOf(page);
-    assert.match(s.place, /^أكّد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
+    assert.match(s.place, /^تأكيد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
     assert.strictEqual(s.sel, 'مختار ١ من ٢');
     assert.strictEqual(await page.textContent('#bar-count'), '(منتج واحد)');
     assert.strictEqual(await noSideways(page), 0);
@@ -375,7 +375,7 @@ test('a plain item (kind \'blank\') in the cart: ticked, with − / +, no editor
       await settled(page);
       s = await sumOf(page);
       assert.strictEqual(s.subtotal, await page.evaluate((x) => POD.money(x), cup.price));
-      assert.match(s.place, lang === 'en' ? /^Place order · EGP\s?[\d,]+$/ : /^أكّد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
+      assert.match(s.place, lang === 'en' ? /^Place order · EGP\s?[\d,]+$/ : /^تأكيد الطلب:[\s\u200e\u200f]*[٠-٩٬]+[\s\u200e\u200f]*ج\.م\.[\u200e\u200f]*$/);
       assert.strictEqual(await noSideways(page), 0);
       assert.deepStrictEqual(errors, []);
       await ctx.close();

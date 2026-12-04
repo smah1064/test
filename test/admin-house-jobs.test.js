@@ -199,7 +199,7 @@ test('Cairo days and times: the day a moment falls on in Cairo, a day in words w
   assert.strictEqual(H.dayText('2026-11-28', 'en'), 'Saturday 28 November');
   assert.strictEqual(H.dayText('', 'ar'), '');
   assert.match(H.timeText('2026-11-22T09:40:00Z', 'ar'), /^١١:٤٠/);
-  assert.strictEqual(H.whenText('2026-11-22T09:40:00Z', 'en'), 'Sunday 22 November 11:40');
+  assert.strictEqual(H.whenText('2026-11-22T09:40:00Z', 'en'), 'Sunday 22 November 11:40 am');
 });
 
 test('the WhatsApp link: wa.me/<digits> with the text typed (encoded), none without a number', () => {

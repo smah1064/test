@@ -181,6 +181,26 @@
         });
       }
 
+      /**
+       * #235: opened at #products (the header search's Enter, «كل المنتجات», a category link) and not by Back: the browser
+       * jumped there before the rows and tiles above were drawn, which then pushed the results ~3,200 px down on a
+       * computer. Once everything is drawn, «كل المنتجات» and its first cards are brought into view.
+       */
+      function toProducts() {
+        if ((back && back.y > 0) || location.hash !== '#products') return;
+        // (Never once the customer has scrolled, tapped or pressed a key.)
+        let moved = false;
+        for (const ev of ['wheel', 'touchmove', 'keydown', 'pointerdown']) window.addEventListener(ev, () => { moved = true; }, { once: true, passive: true });
+        const go = () => {
+          const el = document.getElementById('products');
+          if (el && !moved && Math.abs(el.getBoundingClientRect().top) > 120) el.scrollIntoView({ block: 'start' });
+        };
+        requestAnimationFrame(() => requestAnimationFrame(go));
+        // (Pictures above that load late can still push it: once more when they are in.)
+        if (document.readyState === 'complete') setTimeout(go, 300);
+        else window.addEventListener('load', () => setTimeout(go, 50), { once: true });
+      }
+
       // ---------- No connection ----------
       // What the page needs didn't come (no signal, or the site busy): "No connection" and "Try again" in `box`, in the
       // page's language, until it does. A "not found" from the site is not a connection problem: thrown as it is.
@@ -900,6 +920,7 @@
 
       render();
       backToPlace();
+      toProducts();
       document.addEventListener('pod:langchange', render);
     })();
   </script>

@@ -1,0 +1,45 @@
+/*
+ * «المخزن» → «صرف» (js/admin-warehouse-out.js; picture wh-4, approved 3 Dec 2026, #202): what the core's styles
+ * (css/admin-warehouse.css) don't have: the real inputs drawn like the picture's boxes, a piece chosen for the note,
+ * the bulk form's item picker, and the production card's warehouse line outside «المخزن». Every rule under .whm.
+ */
+.whm .wh-o-sel,.whm .wh-o-in{width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 12px;background:#fff;font:inherit;font-size:14.5px;color:var(--ink);min-width:0}
+.whm .wh-o-sel:focus,.whm .wh-o-in:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .wh-o-pick{display:flex;gap:8px;align-items:stretch}
+.whm .wh-o-pick .wh-o-sel{flex:1}
+.whm .wh-o-cam{min-width:44px;padding:0 10px;flex:none}
+.whm .wh-o-qty{display:flex;gap:8px;align-items:center}
+.whm .wh-o-qty .u{color:var(--ink2);font-size:13px;white-space:nowrap}
+.whm .pcard.chosen{border-color:var(--ink);box-shadow:0 0 0 2px rgba(23,26,33,.08);background:#fbfcff}
+.whm .pcard .wline .tg{white-space:normal}
+.whm .btn.wh-o-on{border-color:#a9dcbc;color:#0f5c2e;background:#f3fbf6}
+.whm .wh-o-ord{display:inline-flex;align-items:center;gap:8px}
+.whm .wh-o-x{min-width:36px;min-height:36px;padding:0;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink2);font-size:13px;line-height:1;cursor:pointer}
+.whm .wh-o-x:hover{border-color:#f0b8b1;color:#9b1c12}
+.whm .wh-o-note .btn-block{margin-top:2px}
+.whm .wh-o-note table.wt td small{white-space:nowrap}
+.whm .wh-o-note .btn[disabled]{opacity:.55;cursor:not-allowed}
+.whm .wh-o-err{color:#9b1c12;font-size:13.5px;font-weight:700;margin:0 0 10px}
+.whm .wh-o-foot{justify-content:space-between;flex-wrap:nowrap}
+.whm .wh-o-bulk .rule{margin-bottom:12px}
+/* the production card's warehouse line and buttons, outside «المخزن» (lineHtml / actionsHtml) */
+.whm.wh-oline{font-size:13px;color:inherit}
+.whm.wh-oline .wline{margin-top:4px}
+.whm.wh-oacts .wacts{justify-content:flex-end}
+@media (max-width:700px){
+ .whm .wh-o-foot{flex-wrap:wrap}
+ .whm .wh-o-foot .btn{flex:1}
+ .whm .wh-o-note table.wt.stack td .wh-o-ord{justify-content:flex-end}
+ .whm .wh-o-note table.wt.stack tfoot td:empty{display:none}
+ .whm .wh-o-note table.wt.stack tfoot td.n{justify-content:flex-end}
+}
+/* #215: a piece of several sizes × colours: its lines, one tap away (on «صرف» and the production card) */
+.whm .wh-o-lines{margin-top:6px}
+.whm .wh-o-lines summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:700;font-size:13.5px;color:var(--ink2);text-decoration:underline dotted;text-underline-offset:3px}
+.whm .wh-o-lines ul{list-style:none;margin:0;padding:0}
+.whm .wh-o-li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;font-size:13.5px;padding:6px 0;border-top:1px solid var(--line)}
+.whm .wh-o-li .wh-o-lp{display:inline-flex;align-items:center;font-weight:700;min-width:6.5em}
+.whm .wh-o-li .wh-o-lq{font-variant-numeric:tabular-nums}
+/* W-95: the bulk card's three choices, and «التغليف عندنا» where a house would be picked. */
+.whm .wh-o-bulk .wchips{margin:0 0 10px}
+.whm .wh-o-fixed{margin:0;min-height:44px;display:flex;align-items:center;font-weight:700}

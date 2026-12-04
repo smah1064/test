@@ -2,8 +2,8 @@
 
 // «الأرقام» on «اليوم» folded into one line on a phone (owner's decision, 1 Dec 2026: issue #129), in the browser
 // against a real server with real orders, one job at a workshop and an Operations member. At 360 px, for Operations and
-// Management, in Arabic and English: the card starts as one line «الأرقام  ٣ طلب مفتوح، ٣ قطعة في الشغل، ١ عند
-// المطابع والورش» (the shared separator, never «·» next to Arabic digits), a button at least 56 px tall with
+// Management, in Arabic and English: the card starts as one line «الأرقام  ٢ مستني يتبعت، ١ عند المطابع والورش، ٠ رجعت
+// ومستنية الفحص» (no printing in house, #240: the three groups of «الإنتاج»; the shared separator, never «·» next to Arabic digits), a button at least 56 px tall with
 // aria-expanded and aria-controls on the card's body, read as "The numbers, collapsed"; the first task card starts
 // on the first screen; a tap opens the card as it was (the now numbers, the period chips, «كل الإحصائيات ←») and
 // turns the arrow up, another folds it; the phone keeps the choice across a reload; Today drawn again with new numbers
@@ -116,12 +116,12 @@ const shot = async (page, name, on) => {
   await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
 };
 
-// (Each phone test adds two orders: the open orders and pieces go up by two each time.)
+// (Each phone test adds two orders: the open orders, and those not sent yet, go up by two each time.)
 let openOrders = 3;
 const digits = (n, lang) => (lang === 'ar' ? String(n).replace(/[0-9]/g, (d) => String.fromCharCode(0x0660 + Number(d))) : String(n));
 const LINE = {
-  ar: (n) => `الأرقام ${digits(n, 'ar')} طلب مفتوح، ${digits(n, 'ar')} قطعة في الشغل، ١ عند المطابع والورش`,
-  en: (n) => `The numbers ${n} open orders · ${n} pieces in the works · 1 at printers & workshops`,
+  ar: (n) => `الأرقام ${digits(n - 1, 'ar')} مستني يتبعت، ١ عند المطابع والورش، ٠ رجعت ومستنية الفحص`,
+  en: (n) => `The numbers ${n - 1} waiting to be sent · 1 at printers & workshops · 0 back, to check`,
 };
 const NAME = { ar: 'الأرقام', en: 'The numbers' };
 
@@ -152,7 +152,7 @@ for (const [who, lang] of [['operations', 'ar'], ['owner', 'en'], ['owner', 'ar'
       s = await state(page);
       assert.deepStrictEqual(s, { expanded: 'true', bodyShown: true, height: s.height, turned: true, sideways: false });
       assert.strictEqual(await page.getByRole('button', { name: NAME[lang], exact: true, expanded: true }).count(), 1);
-      for (const k of ['openOrders', 'openJobs', 'openPieces', 'atHouses']) assert.ok(await page.isVisible(`${BODY} > .tn-row [data-tn="${k}"]`), k);
+      for (const k of ['openOrders', 'toSend', 'atHouses', 'back']) assert.ok(await page.isVisible(`${BODY} > .tn-row [data-tn="${k}"]`), k);
       assert.strictEqual(await page.locator(`${BODY} .tn-chips .na-chip:visible`).count(), 4);
       assert.ok(await page.isVisible(`${BODY} [data-tn-row="month"]`));
       assert.ok(await page.isVisible(`${BODY} .tn-more`), 'the full statistics one tap away');

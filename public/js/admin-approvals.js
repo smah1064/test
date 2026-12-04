@@ -48,6 +48,24 @@ window.AdminApprovals = (() => {
   // in its own words' direction, which dir="auto" would take from the typed value.)
   const dirOf = (text) => POD.textDir(text);
   const iso = (s) => `\u2068${s}\u2069`;
+  // wh: the warehouse's own cards for Management (count differences, workshop gaps, waste waiting: #202), drawn by
+  // js/admin-warehouse-decide.js into a box of this tab; decided on the card itself, not as a request. (#224: the box
+  // sits above the chips, which count and filter only the team's requests, so «مستنية ٠» is never just above
+  // warehouse cards that wait.)
+  const whOn = () => owner() && Boolean(window.AdminWarehouseDecide);
+  function whDraw() {
+    const b = $('apv-wh');
+    if (b && whOn()) window.AdminWarehouseDecide.draw(b, { api: cfg.api, onChange: whAfter }, { where: 'approvals' }).then(whAfter, () => {});
+    whAfter();
+  }
+  // wh: the warehouse's cards count on the tab's badge, and «مفيش حاجة مستنية موافقتك» hides while they show.
+  const whWaiting = () => (whOn() ? window.AdminWarehouseDecide.waiting() || 0 : 0);
+  function whAfter() {
+    const b = $('apv-wh');
+    const empty = box() && box().querySelector('[data-ap-empty]');
+    if (empty) empty.hidden = Boolean(b && !b.hidden && b.innerHTML.trim());
+    if (S.list && cfg.counted && whOn() && window.AdminWarehouseDecide.waiting() != null) cfg.counted(waitingCount());
+  }
   /** «٢٩ نوفمبر، ٨:٠٣ ص» / "29 November · 8:04", Cairo time; the year only when it is not this one. */
   function when(at) {
     const d = new Date(at);
@@ -57,7 +75,7 @@ window.AdminApprovals = (() => {
     try {
       const year = (x) => x.toLocaleDateString('en-GB', { ...zone, year: 'numeric' });
       const day = d.toLocaleDateString(loc, { ...zone, day: 'numeric', month: 'long', ...(year(d) === year(new Date()) ? {} : { year: 'numeric' }) });
-      return `${day}${POD.sep()}${d.toLocaleTimeString(loc, { ...zone, hour: 'numeric', minute: '2-digit' })}`;
+      return `${day}${POD.sep()}${d.toLocaleTimeString(loc, { ...zone, hourCycle: 'h12', hour: 'numeric', minute: '2-digit' })}`;
     } catch (e) {
       return AdminRoles.cairoTime(at);
     }
@@ -83,7 +101,7 @@ window.AdminApprovals = (() => {
     if (owner() || view() === 'all') return list;
     return list.filter((a) => S.decided.has(a.id) || (view() === 'pending' ? open(a) : !open(a)));
   }
-  const waitingCount = () => all().filter(open).length;
+  const waitingCount = () => all().filter(open).length + whWaiting(); // wh: + the warehouse's cards
 
   // ---------- Words ----------
   /**
@@ -211,11 +229,13 @@ window.AdminApprovals = (() => {
     const list = shown();
     el.innerHTML = `
       <p class="apv-lead">${esc(t(owner() ? 'apv.lead' : 'apv.leadMine'))}</p>
+      ${whOn() ? '<div id="apv-wh" hidden></div>' : ''}
       <div class="na-toolbar apv-toolbar"><div class="na-chips" role="group" aria-label="${esc(t('apv.chips'))}">${chipsHtml()}</div></div>
       ${S.error ? `<p class="na-note bad apv-load-error" role="alert">${esc(S.error)}</p>` : ''}
       ${!S.list && !S.error ? `<p class="na-note apv-loading">${esc(t('pm.loading'))}</p>`
         : list.length ? `<div class="apv-list">${list.map(cardHtml).join('')}</div>` : S.list ? emptyHtml() : ''}`;
     S.sig = JSON.stringify(S.list);
+    whDraw();
     const again = keep && $(keep.id);
     if (again) {
       again.focus({ preventScroll: true });
@@ -372,7 +392,7 @@ window.AdminApprovals = (() => {
         S.msg = {};
       }
       await load();
-      if (auto && JSON.stringify(S.list) === S.sig) return;
+      if (auto && JSON.stringify(S.list) === S.sig) { whDraw(); return; }
       render();
     },
     onLang() {
@@ -388,6 +408,7 @@ window.AdminApprovals = (() => {
       S.busy.clear();
       S.asking = false;
       S.sig = '';
+      if (window.AdminWarehouseDecide) window.AdminWarehouseDecide.reset();
       if (box()) box().innerHTML = '';
     },
   };

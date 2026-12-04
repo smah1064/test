@@ -571,7 +571,8 @@ test('archived products leave Accounts → Prices, the coupon and printing-house
   const cp = await admin('/api/admin/coupons', 'POST', { code: 'PENCIL10', type: 'percent', value: 10, products: ['pencilcase'] });
   assert.strictEqual(cp.status, 201, await cp.clone().text());
   const house = await (await admin('/api/admin/houses', 'POST', { name: 'Bag House', email: 'bags@house.example', prefer: 'email' })).json();
-  assert.strictEqual((await admin('/api/admin/product-printers/lunchbag', 'PUT', { printers: [{ houseId: house.id }] })).status, 200);
+  // (Its kind of work named: a DTF product is also «كبس» now, no printing in house #240, so it is no longer one way only.)
+  assert.strictEqual((await admin('/api/admin/product-printers/lunchbag', 'PUT', { printers: [{ houseId: house.id, kinds: ['dtf'] }] })).status, 200);
   for (const id of ['deskmat', 'pencilcase', 'lunchbag']) assert.strictEqual((await put(`/api/admin/catalog/${id}`, { status: 'removed' })).status, 200);
 
   const pricing = await (await admin('/api/admin/pricing')).json();

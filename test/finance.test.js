@@ -352,7 +352,7 @@ test('counts: the first count of a place is its starting amount; later ones reco
 test('deposits and withdrawals say why; a transfer can lose a fee on the way', async () => {
   const bal = async () => Object.fromEntries((await call('/api/admin/cash', 'GET', undefined, owner)).json.places.map((p) => [p.id, p.balance]));
   const before = await bal();
-  const put = await call('/api/admin/cash/moves', 'POST', { kind: 'deposit', placeId: 'cash', date: today, amount: 1000, reason: 'capital', note: 'From Management' }, owner);
+  const put = await call('/api/admin/cash/moves', 'POST', { kind: 'deposit', placeId: 'cash', date: today, amount: 1000, reason: 'capital', partnerId: 'sherif', note: 'From Management' }, owner);
   assert.strictEqual(put.status, 201, put.text);
   assert.strictEqual(put.json.reason, 'capital');
   assert.strictEqual((await call('/api/admin/cash/moves', 'POST', { kind: 'deposit', placeId: 'cash', date: today, amount: 10, reason: 'drawings' }, owner)).status, 400, 'money in is never "taken out"');

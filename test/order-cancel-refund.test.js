@@ -9,6 +9,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 let server;
@@ -68,7 +69,8 @@ test('cancel: only before shipping, with a reason; the jobs leave the queue, the
   assert.strictEqual((await admin('POST', `/api/admin/orders/${order.id}/uncancel`, {})).status, 200);
   const q2 = await (await admin('GET', '/api/admin/queue')).json();
   assert.ok(q2.waiting.some((i) => i.orderId === order.id));
-  // A shipped order can't be cancelled.
+  // A shipped order can't be cancelled. (Made at a printer and checked first: it ships once every piece is done, #245.)
+  for (const it of order.items) assert.strictEqual((await madeOutside((url, method, body) => admin(method, url, body), it.id)).status, 200);
   assert.strictEqual((await admin('PATCH', `/api/admin/orders/${order.id}/shipment`, { shipped: true })).status, 200);
   assert.strictEqual((await admin('POST', `/api/admin/orders/${order.id}/cancel`, { reason: 'late' })).status, 409);
 });
