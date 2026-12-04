@@ -1513,6 +1513,7 @@ window.POD_STRINGS = {
   'cp.chip.all': ['All', 'الكل'],
   'cp.chip.live': ['Active', 'شغالة'],
   'cp.chip.off': ['Paused or ended', 'متوقفة أو منتهية'],
+  'cp.chip.later': ['Not started yet', 'لسه ما بدأتش'], // (Management's name, 5 Dec 2026, #302)
   'cp.new': ['Coupon', 'كوبون'],
   'cp.addTitle': ['New coupon', 'كوبون جديد'],
   'cp.editTitle': ['Edit coupon', 'تعديل الكوبون'],

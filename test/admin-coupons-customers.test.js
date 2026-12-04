@@ -37,8 +37,9 @@ test('a coupon\'s state: paused, ended (on the shop\'s day), used up, active', (
 test('the chips «الكل / شغالة / متوقفة أو منتهية»: counts and which rows each shows', () => {
   const today = '2026-11-29';
   const list = [{ active: true }, { active: false }, { active: true, endsOn: '2026-11-01' }, { active: true, maxUses: 1, uses: 1 }, { active: true }];
-  assert.deepStrictEqual(Object.assign({}, C.counts(list, today)), { all: 5, live: 2, off: 3 });
-  assert.deepStrictEqual(Array.from(C.CHIPS), ['all', 'live', 'off']);
+  assert.deepStrictEqual(Object.assign({}, C.counts(list, today)), { all: 5, live: 2, later: 0, off: 3 });
+  assert.deepStrictEqual(Array.from(C.CHIPS), ['all', 'live', 'later', 'off']);
+  assert.deepStrictEqual(Array.from(C.chipsFor(C.counts(list, today))), ['all', 'live', 'off'], 'no coupon waits to start: three chips');
   for (const s of ['live', 'paused', 'expired', 'usedUp']) assert.strictEqual(C.inChip('all', s), true);
   assert.deepStrictEqual(['live', 'paused', 'expired', 'usedUp'].filter((s) => C.inChip('live', s)), ['live']);
   assert.deepStrictEqual(['live', 'paused', 'expired', 'usedUp'].filter((s) => C.inChip('off', s)), ['paused', 'expired', 'usedUp']);
@@ -249,13 +250,20 @@ test('the yellow box\'s words (#57): both languages, as in the approved picture'
 });
 
 // #302 (Management, 4 Dec 2026: "Use ur suggestion"): a coupon that starts on a later day isn't «شغال».
-test('#302: a coupon that starts later: «هيبدأ يوم …», not green, under «متوقفة أو منتهية»; saved, it says when it starts', () => {
+test('#302: a coupon that starts later: «هيبدأ يوم …», not green, under its own chip «لسه ما بدأتش»; saved, it says when it starts', () => {
   const today = '2026-12-04';
   assert.strictEqual(C.state({ active: true, startsOn: '2026-12-06' }, today), 'later');
   assert.strictEqual(C.state({ active: true, startsOn: '2026-12-04' }, today), 'live', 'its first day: on');
   assert.strictEqual(C.state({ active: false, startsOn: '2026-12-06' }, today), 'paused', 'paused stays first');
   assert.strictEqual(C.state({ active: true, startsOn: '2026-12-06', endsOn: '2026-12-01' }, today), 'expired');
-  assert.deepStrictEqual(Object.assign({}, C.counts([{ active: true, startsOn: '2026-12-06' }, { active: true }], today)), { all: 2, live: 1, off: 1 });
+  // (Its own chip «لسه ما بدأتش», only while one waits to start: Management, 5 Dec 2026.)
+  const n = C.counts([{ active: true, startsOn: '2026-12-06' }, { active: true }, { active: false }], today);
+  assert.deepStrictEqual(Object.assign({}, n), { all: 3, live: 1, later: 1, off: 1 });
+  assert.deepStrictEqual(Array.from(C.chipsFor(n)), ['all', 'live', 'later', 'off']);
+  assert.deepStrictEqual(['live', 'later', 'paused', 'expired', 'usedUp'].filter((x) => C.inChip('later', x)), ['later']);
+  assert.deepStrictEqual(['live', 'later', 'paused', 'expired', 'usedUp'].filter((x) => C.inChip('off', x)), ['paused', 'expired', 'usedUp']);
+  assert.deepStrictEqual([...S['cp.chip.later']], ['Not started yet', 'لسه ما بدأتش']);
+  assert.match(read('js/admin.js'), /if \(cpChip === 'later' && !n\.later\) cpChip = 'all';/);
   assert.deepStrictEqual([...S['cp.state.later']], ['Starts on {day}', 'هيبدأ يوم {day}']);
   assert.deepStrictEqual([...S['cp.savedLater']], ['The coupon is saved. It starts on {day}.', 'الكوبون اتحفظ، وهيبدأ يوم {day}.']);
   const admin = read('js/admin.js');

@@ -3841,7 +3841,9 @@
     const today = ymd(new Date());
     const list = d.coupons.slice().reverse();
     const n = AdminCoupons.counts(list, today);
-    $('cp-chips').innerHTML = AdminCoupons.CHIPS.map((c) => `<button type="button" class="na-chip${cpChip === c ? ' on' : ''}" aria-pressed="${cpChip === c}" data-cp-chip="${c}">${esc(t('cp.chip.' + c))}<small>${esc(POD.num(n[c]))}</small></button>`).join('');
+    // (The chip «لسه ما بدأتش» emptied while chosen (its coupon started today): back to «الكل». #302)
+    if (cpChip === 'later' && !n.later) cpChip = 'all';
+    $('cp-chips').innerHTML = AdminCoupons.chipsFor(n).map((c) => `<button type="button" class="na-chip${cpChip === c ? ' on' : ''}" aria-pressed="${cpChip === c}" data-cp-chip="${c}">${esc(t('cp.chip.' + c))}<small>${esc(POD.num(n[c]))}</small></button>`).join('');
     const mineIds = new Set(cpMine.map((a) => a.id));
     const withdraw = (id, code) => `<button class="btn btn-sm" type="button" data-cp-withdraw="${esc(id)}" data-code="${esc(code || '')}">${esc(t('cp.withdraw'))}</button>`;
     // New coupons waiting for Management: not in the list yet (under «الكل» only).
