@@ -1757,13 +1757,16 @@
     $('gather-notes').innerHTML = notes.join('');
     $('to-ship').innerHTML = list.length ? list.map(gatherCard).join('') : `<p class="muted">${esc(t('admin.nothingToShip'))}</p>`;
   }
-  /** The packing list: the order, its shelf, the customer's name, phone and address, and each item as a tick. */
+  /**
+   * The packing list: the order, its shelf, the customer's name, phone and address, and each item as a tick. (#271: the
+   * count is what goes in the box: the items and the gift extras, one tick each.)
+   */
   function openPackList(g) {
     const c = g.customer || {};
     const dlg = document.createElement('dialog');
     dlg.className = 'pack-list';
     dlg.innerHTML = `<h2>${esc(t('gather.packTitle', { n: g.orderNumber }))}</h2>
-      <p>${esc([g.shelf ? t('gather.shelf', { n: POD.num(g.shelf) }) : '', POD.plural('gather.pieces', g.of)].filter(Boolean).join(SEP()))}</p>
+      <p>${esc([g.shelf ? t('gather.shelf', { n: POD.num(g.shelf) }) : '', POD.plural('gather.pieces', (g.of || 0) + (g.extras || []).length)].filter(Boolean).join(SEP()))}</p>
       <div class="pack-to">${address(c)}${c.phone ? `<br><bdi dir="ltr">${esc(c.phone)}</bdi>` : ''}</div>
       <ul class="pack-items">${g.items.map((x, i) => `<li><label class="check" for="pk-${i}"><input type="checkbox" id="pk-${i}"> <span><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}${x.gift ? ` <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b>` : ''}</span></label></li>`).join('')}${(g.extras || []).map((x, i) => `<li><label class="check" for="pkx-${i}"><input type="checkbox" id="pkx-${i}"> <span><bdi>${esc(x.name)}</bdi> <span class="muted small">${esc(extraQty(x))}</span> <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b></span></label></li>`).join('')}</ul>
       ${(g.giftMessages || []).length ? `<div class="pack-gift" data-pack-gift><b>${esc(t('gift.message'))}:</b>${g.giftMessages.map((m) => `<p><bdi dir="auto">${esc(m)}</bdi></p>`).join('')}</div>` : ''}

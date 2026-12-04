@@ -92,3 +92,19 @@ test('#263: a dashboard gift\'s blank taken from stock is the gift\'s cost (5500
   assert.strictEqual(booksCost(b, '2026-12-04'), r.totals.itemCost, 'the total cost is unchanged and agrees');
   assert.strictEqual(ledger.itemCostLines(d, 'gift').lines.find((l) => l.account === '5100'), undefined);
 });
+
+test('#270: a gift extra from stock waits in 1320 until its order ships, then 5500 (#184\'s rule); cancelled: the cancel day', () => {
+  const o = { ...pod1001(), id: 'o2', number: 'POD-1012', shipment: null, extras: [{ id: 'ex1', materialId: 'ready-mug', name: 'Mug (returned)', unit: 'piece', qty: 1, gift: {} }] };
+  o.items = o.items.slice(0, 1);
+  const move = { id: 'sm-ex', kind: 'use', itemId: 'ex1', materialId: 'ready-mug', cost: 40, note: 'gift', date: '2026-12-03', createdAt: at('2026-12-03') };
+  const base = { ...db([]), orders: [o], stockMoves: [move], materials: [{ id: 'ready-mug', name: 'Mug (returned)', unit: 'piece', kind: 'ready' }] };
+  const net = (b, c, to) => { const t = ledger.totals(b, { from: '2026-12-01', to }); return t.get(c) ? Math.round((t.get(c).debit - t.get(c).credit) * 100) / 100 : 0; };
+  const open = ledger.build(base);
+  assert.strictEqual(net(open, '5500', '2026-12-31'), 0, 'not a cost before the sale');
+  assert.strictEqual(net(open, '1320', '2026-12-31'), 40, 'waits in «شغل تحت التنفيذ»');
+  const shipped = ledger.build({ ...base, orders: [{ ...o, shipment: { shippedAt: at('2026-12-06') } }] });
+  assert.strictEqual(net(shipped, '5500', '2026-12-05'), 0);
+  assert.strictEqual(net(shipped, '5500', '2026-12-06'), 40, 'the gift\'s cost on the ship day');
+  assert.strictEqual(net(shipped, '1320', '2026-12-06'), 0);
+  assert.ok(ledger.trialBalance(shipped).balanced);
+});

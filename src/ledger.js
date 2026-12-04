@@ -755,6 +755,8 @@ function build(db, { stamp = null } = {}) {
   const startDate = isDay(books.startDate) ? books.startDate : null;
   const items = new Map();
   for (const o of db.orders || []) for (const it of o.items || []) items.set(it.id, { item: it, order: o });
+  // (#270: a gift extra from stock follows its order's sale too: its use waits in 1320 until the order ships.)
+  for (const o of db.orders || []) for (const ex of o.extras || []) if (ex && ex.id && !items.has(ex.id)) items.set(ex.id, { item: { id: ex.id, gift: true, extra: true }, order: o });
   const names = new Map(finance.partiesOf(db).map((p) => [p.id, p.name]));
   const mats = new Map((db.materials || []).map((m) => [m.id, m.name]));
   // (D-73: each stock item's kind, read once per build.)
