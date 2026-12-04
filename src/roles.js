@@ -74,9 +74,10 @@ const ROLE_PERMS = {
     'wh', 'wh.qty', 'wh.prices', 'wh.items', 'wh.mode', 'wh.labels', 'wh.count', 'wh.waste'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
   // (wh: «المخزن» to read the quantities, count and report waste, as they did in «الخامات والمخزون»; never the prices.)
-  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
+  // (Rights requests are Catalogue's, who look after the designs; Management still sees every one: #297, 4 Dec 2026.)
+  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
-  catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
+  catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads', 'rights'],
   // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons (a coupon's change waits for
   // Management, as for everyone outside it); not costs, profit, the books or the settings in «الأدوات».)
   marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],

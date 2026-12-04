@@ -74,13 +74,14 @@ test('tabs follow the permissions: each role sees its own, everyone Today, Appro
   // («المخزن», the warehouse: after «المطابع والورش» for those with «wh», Management's pictures of 3 Dec 2026, #202.)
   assert.deepStrictEqual(tabs(sess(['owner'])), ['today', 'queue', 'housejobs', 'review', 'orders', 'film', 'library', 'houses', 'warehouse', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'stats', 'marketing', 'products', 'preview', 'rights', 'staff', 'approvals', 'activity', 'backup']);
   assert.deepStrictEqual(tabs(sess(['finance'])), ['today', 'housejobs', 'orders', 'warehouse', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'stats', 'approvals', 'activity']);
-  assert.deepStrictEqual(tabs(sess(['operations'])), ['today', 'queue', 'housejobs', 'review', 'orders', 'film', 'houses', 'warehouse', 'materials', 'customers', 'problems', 'stats', 'rights', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['operations'])), ['today', 'queue', 'housejobs', 'review', 'orders', 'film', 'houses', 'warehouse', 'materials', 'customers', 'problems', 'stats', 'approvals', 'activity']);
   // (Catalogue has no Review: customers' proofs are Operations' work, as on the server.)
-  assert.deepStrictEqual(tabs(sess(['catalogue'])), ['today', 'library', 'products', 'approvals', 'activity']);
+  // (#297: rights requests are Catalogue's.)
+  assert.deepStrictEqual(tabs(sess(['catalogue'])), ['today', 'library', 'products', 'rights', 'approvals', 'activity']);
   // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons; no orders, costs or accounts.)
   assert.deepStrictEqual(tabs(sess(['marketing'])), ['today', 'coupons', 'marketing', 'approvals', 'activity']);
   // Several roles: everything each of them has.
-  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['today', 'housejobs', 'orders', 'library', 'warehouse', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'stats', 'products', 'approvals', 'activity']);
+  assert.deepStrictEqual(tabs(sess(['finance', 'catalogue'])), ['today', 'housejobs', 'orders', 'library', 'warehouse', 'accounts', 'parties', 'cash', 'materials', 'coupons', 'customers', 'problems', 'stats', 'products', 'rights', 'approvals', 'activity']);
   // Everyone starts on Today (the new layout, QA #67); a tab that isn't theirs sends them there too.
   for (const r of ['owner', 'finance', 'operations', 'catalogue', 'marketing']) assert.strictEqual(R.pickTab(R.access(sess([r])), 'today'), 'today', r);
   assert.strictEqual(R.pickTab(R.access(sess(['finance'])), 'queue'), 'today');
@@ -153,7 +154,7 @@ test('the role cards say only what src/roles.js gives: each line\'s facts hold o
   }
   const card = (role, list) => plain(R.roleCard(role, list));
   assert.deepStrictEqual([card('owner').everyScreen, card('owner').never], [true, []]);
-  assert.deepStrictEqual(card('catalogue').screens, ['library', 'products']);
+  assert.deepStrictEqual(card('catalogue').screens, ['library', 'products', 'rights'], '(#297: rights requests are Catalogue\'s)');
   assert.strictEqual(card('finance').amounts, true);
   assert.strictEqual(card('operations').amounts, false);
   assert.ok(!card('operations').screens.includes('accounts') && !card('operations').screens.includes('coupons'));
