@@ -1259,3 +1259,109 @@ NEW:
 ### Judgement (not rows)
 - The 48 px top leaves the first entry's box 6 px under the «✕» box (the badge is clear, as the file says). The review (26.6) had said "58 px, no overlap"; the corrected figure means the «✕» covers the top 6 px of that entry's end side. Harmless to the tap (the entry is 48 px high), and approved as drawn; say if you want the rule at 41 px instead of 31 px.
 - The English builder pictures show made-up first names in the signed-in line (Arabic text); the file says so and uses role names only.
+
+## c06b.md (card 25)
+
+**Verdict: pass with fixes (8 rows).** The card quoted in the file is the current card 25 of `next/cards-2.md` character for character (checked by script, all 47 lines; the Effort and Pictures lines included). His words, the two questions and the time are as in `owner-answers.md`. The file asks for nothing beyond the card and its three pictures, except the one key named in row 5. Every Arabic string it gives as drawn is in `c06b-1-count`, `c06b-2-check` and `c06b-3-waiting`, letter for letter; the six builder pictures show what the file says about them. QA rows 25.6 to 25.9 are carried. Rules hold: «المطبعة / الورشة», «الخامات السادة» (no plain «خامات»), a role name and `{who}` instead of the test sign-in name, no secrets, no customers' data, prepayment, no printing in house, nothing made without an order. "Not covered" is held back case by case with no new screen or wording, except as noted in rows 2 and 5. #282 is cited correctly (comment 7421489823: the toast; F4 is on the first list). `handoff/c06.md`: row C and "Not yet designed" are released and nothing else; no contradiction left unsaid except the blind-count point (row 6). The rows fix claims that are untrue or too strong.
+
+### Row 1. c06b.md
+The row 25.5 slip is not said truthfully: the card as he read it does not say the new message takes the place of today's; "his yes covers it" claims more than he read.
+OLD:
+```
+yes covers it. Jobs without blanks of ours keep today's messages.
+```
+NEW:
+```
+yes covers the new message itself. The card as he read it does not say that it takes the place of today's message: one
+   sentence saying so was dropped by a slip of the script that applied the QA rows (`next/qa-2.md`, "Applied", row
+   25.5), found after his "Yes for all", and he was told in the chat; `cards-2.md` was left as he read it. So this
+   replacement rests on "After" point 3 and picture 3, which show the new message, and is the design team's reading of
+   them, not his words. Jobs without blanks of ours keep today's messages.
+```
+
+### Row 2. c06b.md
+«الإنتاج» interim: a job that is back shows the back pill and the check buttons there today (`admin.js:1659`, `:1696`); "kept where it was, no new text" would leave them on a waiting job.
+OLD:
+```
+and keeps it where it was before «استلمناها» (in «عند المطابع والورش», as a job still out), with no new text there.
+```
+NEW:
+```
+and keeps it where it was before «استلمناها» (in «عند المطابع والورش», as a job still out), with no new text there and
+no «سليمة ✓» / «فيها مشكلة» on it (`public/js/admin.js:1659` and `:1696` show the back pill and those buttons for any
+job that is back, so the builder must not let them show for a waiting one).
+```
+
+### Row 3. c06b.md
+The refusal cite is wrong: `src/app.js:10110` refuses a plain item that is not back with `backFirst`, not `jobMoved`; only the plan-job route (`:6664`) uses `jobMoved`.
+OLD:
+```
+(as it refuses a job that is not back, `src/app.js:10110`), with today's `jobMoved` words
+```
+NEW:
+```
+(today a plan job that is not back is refused with `jobMoved`, `src/app.js:6664`; a plain item that is not back is
+refused with `backFirst`, `:10110`, whose words tell the person to press «استلمناها» first, so they are not used here),
+with the `jobMoved` words
+```
+
+### Row 4. c06b.md
+Same wrong claim in "For the main chat" point 3: the item route does not say `jobMoved` today.
+OLD:
+```
+`POST …/jobs/:jobId/check`) refuse with today's `jobMoved`;
+```
+NEW:
+```
+`POST …/jobs/:jobId/check`) refuse with the `jobMoved` words (today only the job route uses them for a job that is not
+back; the item route says `backFirst`, which would send the person back to «استلمناها»);
+```
+
+### Row 5. c06b.md
+`hj.countGapOnly` is the one wording Management never saw; the file lists it among the keys as if it came with the approval.
+OLD:
+```
+same (QA 25.6; not drawn: the drawn line without its end)
+```
+NEW:
+```
+same. **Management has not seen this line:** it is not on the card or in the pictures. It is the drawn line without its
+last words, set by design QA (25.6) and the author of this file so the row never says who pays wrongly after Management
+moves the gap to us. Show it only in that case; add nothing else for it
+```
+
+### Row 6. c06b.md
+Blind receiving is missed: card 5 (`handoff/c05.md` point 1, "blind counts stay blind") hides what was handed over from a person without `wh.qty`; the new form lines would tell them whether their typed count is short.
+OLD:
+```
+| Roles | | Storekeeper and anyone with `wh.workshop` at the place: the form.
+```
+NEW:
+```
+| Roles | | Storekeeper and anyone with `wh.workshop` at the place: the form. **Blind receiving** (card 5, `handoff/c05.md`
+point 1; Management: "blind counts stay blind"): for a person without `wh.qty` the form shows neither
+`wh.ws.goesCheck` nor `wh.ws.goesWait`, because each would tell them whether their count is short; the save and the
+job's move are the same. Whether the saved message may still say the job went to the check is the main chat's call.
+```
+
+### Row 7. c06b.md
+`sh.n.whBack` is listed as a reused key with "unchanged words"; it is new in card 6 and not in the code yet.
+OLD:
+```
+| `sh.n.whBack`, `sh.n.whBackHint` | (card 6, `handoff/c06.md`) |
+```
+NEW:
+```
+| `sh.n.whBack`, `sh.n.whBackHint` | (new in card 6, `handoff/c06.md`; not in the code yet) |
+```
+
+### Row 8. c06b.md
+The placeholder at the end is unfilled.
+OLD:
+```
+**Checked before sending:** [left for the checker]
+```
+NEW:
+```
+**Checked before sending:** the card text quoted above is the current card 25 of `next/cards-2.md`, character for character (by script); Management's words and the two questions are as in `owner-answers.md`; the three pictures and the six builder pictures were opened and agree with the strings and the notes; the cited code lines and keys were read (design QA, `handoff/check.md`, section "c06b.md (card 25)").
+```

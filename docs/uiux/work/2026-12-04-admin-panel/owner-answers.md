@@ -157,3 +157,6 @@ numbered questions, each recommended yes:
   from card 25 as he read it ("for a job with our blanks, today's message after «استلمناها» gives way to the new
   one"). The card's "After" point 3 and picture 3 show the new message itself; details in `proposal/next/qa-2.md`,
   last section.
+- Sent at 21:22 Cairo: card 24 as a follow-up on #292 (`proposal/handoff/c10b.md`, comment 7421786276; check: pass
+  with fixes, 3 rows applied) and card 26 as a follow-up on #293 (`proposal/handoff/c11b.md`, comment 7421786788;
+  check: pass with fixes, 6 rows applied). Card 25's build file (`proposal/handoff/c06b.md`, for #288) is in its check.
