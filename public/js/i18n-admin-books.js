@@ -252,6 +252,7 @@ Object.assign(window.POD_STRINGS, {
   'bk.man.voidNote': ['It stays in the list as cancelled and counts nowhere.', 'بيفضل متسجل إنه ملغي، ومش بيتحسب في أي حاجة.'],
   'bk.man.voided': ['The entry is cancelled', 'القيد اتلغى'],
   'bk.e.amount': ['Type an amount above 0', 'اكتب مبلغ أكبر من صفر'],
+  'bk.e.amountComma': ['Did you mean {v}? The comma reads as a decimal point: type it with a point (1.5), or with no comma if it is thousands.', 'قصدك {v}؟ الفاصلة بتتقري علامة عشرية: اكتبها بالنقطة (1.5)، أو من غير فاصلة لو هي آلاف.'],
   'bk.e.day': ['A day from 1 to 28', 'يوم من ١ لـ ٢٨'],
   'bk.e.name': ['Write the name', 'اكتب الاسم'],
   'bk.e.memo': ['Write what it is for', 'اكتب عشان إيه'],
