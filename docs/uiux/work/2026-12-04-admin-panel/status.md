@@ -30,10 +30,10 @@ The usage gauge is read between batches.
 | 1d | Attack the decisions ledger; write `study/decisions-digest.md` | QA | done 13:05 (169 rows sampled, 9 wrong, 20 missed; `study/decisions-digest.md` is what every specialist reads) |
 | 2a | Check the stock and money maps (`study/verify/process-stock-money.md`); pages 5 and 6 of the picture | QA, UI | check done 13:31 (107 statements, 89 hold, 12 wrong; two 12-line flows, 4 questions kept, 17 proposals for the study); pages 5 and 6 being drawn since 13:34, then reviewed (`wf_3b58ad49-a89`) |
 | 2b | Atlas: every screen for every role, measured (`lab/atlas.js`, `atlas/`, `study/atlas.md`) | default | done 13:35: 62 places, 458 pictures (six roles at 360 and 1366; Management also in English), 46 contact sheets, `atlas/metrics.json`, `study/atlas.md` |
-| 2c | Ten audits on the final data | UX | done: words (39 findings: 5 high), orders (27: 5 high), production and printers/workshops (26: 6 high), a day of Operations and Catalogue (28: 6 high), a day of Finance / storekeeper / Management / Marketing (25: 3 high), warehouse (26: 5 high), daily money and what we owe (28: 4 high). Running since 13:33: the books, catalogue / marketing / admin (`wf_a6dac67f-ac6`); since 13:37: the menu and «اليوم» (`wf_7dce277a-c05`) |
-| 2d | Cross-check of the audits' high findings and reported faults on a second copy; one visual reading of the atlas | QA, UI | cross-check of the first 27 (PR, DO, OR, WD, DF) running since 13:38 (`wf_ba86fd39-9a7`, records `study/verify/audits-x1.md`, `audits-x2.md`); the second batch after the last audits. Visual reading running since 13:37 (`wf_086b0e6a-604`, `study/visual.md`) |
+| 2c | Ten audits on the final data | UX | nine done: words (39 findings: 5 high), orders (27: 5), production and printers/workshops (26: 6), a day of Operations and Catalogue (28: 6), a day of Finance / storekeeper / Management / Marketing (25: 3), warehouse (26: 5), daily money and what we owe (28: 4), the books (31: 4), catalogue / marketing / admin (28: 3). Running since 13:37: the menu and «اليوم» (`wf_7dce277a-c05`). All findings in one table: `study/findings-all.md` (made by `lab/collect-findings.py`) |
+| 2d | Cross-check of the audits' high findings and reported faults on a second copy; one visual reading of the atlas | QA, UI | visual reading done 13:46 (`study/visual.md`: 25 findings, 12 patterns, targets for a calm screen). Cross-checks running: the first 27 findings (PR, DO, OR, WD, DF) since 13:38 (`wf_ba86fd39-9a7`), the next 21 (WH, BO, VS, MO, BK) since 13:51 (`wf_09367cbc-e30`); records `study/verify/audits-x1.md` to `x4.md` |
 | 2e | QA of what went live this morning (#251, #254, #256 to #260) against what the owner approved | QA | next window (from 17:20), unless the gauge leaves room |
-| 3 | `study/summary.md`: themes, the numbers of today, what must stay | UX | after 2 |
+| 3 | `study/summary.md`: three readings of all findings (easier, cleaner, more organized), one summary, a gaps review | UX, UI, QA | script ready (`lab/orchestration/summary.js`); starts when the menu audit and the cross-checks are in |
 | 4 | The proposal (`ux.md`), its parts (`ds.md`), QA | UX, DS, QA | after 3 |
 | 5 | Pictures: before and after for each proposal; consistency and QA review; the owner's sheet | UI, DS, QA | after 4 |
 | 6 | Owner: he answers the sheet; then, with his OK, `[DESIGN]` issues | chief of staff | after 5 |
@@ -65,7 +65,7 @@ only #255 (partly built, stays open by the main chat's choice). `Live at` since 
 - 12:46: 11%. 12:54: 15%. 13:16: 29%. 13:28: 34%. 13:32: 37% (two checks on the strongest model, two audits on
   the middle one, the atlas on the light one: about 0.4% a minute).
 - 13:38: nine specialists running (six on the middle model, three on the strongest). 13:44: 48% (11% in 12
-  minutes: the middle model costs about 0.07% a minute, the strongest about 0.14%). Expected about 65% at 14:15
+  minutes: the middle model costs about 0.07% a minute, the strongest about 0.14%). 13:49: 51%. Expected about 66% at 14:20
   when this batch ends; then the second cross-check and the summary (about 10%); the proposal starts in this
   window only if the gauge is under 80%.
 - Measured: a specialist on the strongest model costs about 0.23% of the window a minute; on the middle model

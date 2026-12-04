@@ -5,7 +5,7 @@
 @font-face{font-family:'Cairo';font-weight:700;src:url(../../../../../public/fonts/files/cairo-arabic-700-normal.woff2) format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+08A0-08FF,U+FB50-FDFF,U+FE70-FEFC,U+200C-200E}
 @font-face{font-family:'Cairo';font-weight:400;src:url(../../../../../public/fonts/files/cairo-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2190-2193,U+2212}
 @font-face{font-family:'Cairo';font-weight:700;src:url(../../../../../public/fonts/files/cairo-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2122,U+2190-2193,U+2212}
-:root{--ink:#171a21;--ink-2:#4a5160;--ink-3:#7b8394;--line:#e3e6ec;--bg:#f6f7f9;--card:#fff;--accent:#ca3d1a;--accent-ink:#fff;--accent-soft:#fff0eb;--ok:#138a4a;--bad:#c62828;--radius:12px;
+:root{--ink:#171a21;--ink-2:#4a5160;--ink-3:#646b7a;--line:#e3e6ec;--bg:#f6f7f9;--card:#fff;--accent:#ca3d1a;--accent-ink:#fff;--accent-soft:#fff0eb;--ok:#138a4a;--bad:#c62828;--radius:12px;
 --shadow:0 1px 2px rgba(16,24,40,.06),0 4px 16px rgba(16,24,40,.06)}
 *{box-sizing:border-box;margin:0}
 html{-webkit-text-size-adjust:100%}
@@ -68,7 +68,7 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
 .intro-box p+p{margin-top:6px}
 .ho{background:var(--card);border-radius:14px;padding:10px 12px;margin-bottom:8px;box-shadow:var(--shadow)}
 .ho-head{display:flex;gap:8px;align-items:flex-start}
-.ho-n{flex:0 0 26px;height:26px;border-radius:8px;background:#e7ecff;color:#1f3a8a;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
+.ho-n{flex:0 0 auto;min-width:26px;padding:0 5px;height:26px;border-radius:8px;background:#e7ecff;color:#1f3a8a;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center}
 .ho-ft{font-size:16px;font-weight:700;line-height:1.35;padding-top:1px}
 .ho-at{font-size:14px;color:var(--ink-2);margin:4px 0 4px}
 .ho-how,.ho-mem{font-size:15px;margin-top:4px}
@@ -77,7 +77,7 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
 /* page 4 */
 .qq{background:var(--card);border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:var(--shadow)}
 .qq-head{display:flex;align-items:center;gap:8px}
-.qq-n{flex:0 0 32px;height:32px;border-radius:50%;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center}
+.qq-n{flex:0 0 auto;min-width:32px;padding:0 9px;height:32px;border-radius:999px;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:17px;display:flex;align-items:center;justify-content:center}
 .qq-at{font-size:14px;font-weight:700;color:var(--ink-2)}
 .qq-situ{font-size:15px;color:var(--ink-2);margin-top:6px}
 .qq-ask{font-size:16px;font-weight:700;margin-top:6px}
@@ -85,19 +85,25 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
 .yes{background:#dcf3e4;color:#0f5c2e;font-weight:700;font-size:14px;border-radius:999px;padding:3px 10px}
 .no-yes{background:#eef1f6;color:#2b3140;font-weight:700;font-size:14px;border-radius:999px;padding:3px 10px}
 .qq-why{font-size:14px;color:var(--ink-2);margin-top:6px}
-.final{background:var(--accent-soft);border:1px solid #f0b8b1;border-radius:14px;padding:14px;font-size:17px;margin:4px 0 6px}
+.fault{font-size:14px;font-weight:700;color:#6b4a00;background:#fff8e6;border-radius:8px;padding:4px 8px;margin-top:6px}
+.qq-extra{font-size:15px;margin-top:6px}
+.decide{background:var(--card);border:2px solid var(--accent);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:16px}
+.final p+p{margin-top:8px}
+.final-t{font-size:19px;font-weight:700}
+.final-s{font-size:15px;color:var(--ink-2)}
+.final{background:var(--accent-soft);border:1px solid #f0b8b1;border-radius:14px;padding:12px 14px;font-size:16px;margin:4px 0 6px}
 </style></head>
 <body>
 <section class="sheet" data-page="1-1">
 <header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 1 of 4 · part 1 of 2</span></div>
-<h1>The life of an order</h1><p class="sub">Every order, from payment to the customer’s door. Read top to bottom. Nothing is made in house: every piece is made at a printer or workshop and comes back to us to be checked, packed and shipped.</p></header>
+<h1>The life of an order</h1><p class="sub">How an order runs today, on the dashboard as it is now. Nothing here is a proposal. Read top to bottom. Nothing is made in house: every piece is made at a printer or workshop and comes back to us to be checked, packed and shipped.</p></header>
 <div class="sh-body"><div class="legend"><span class="chip r-cust">Customer</span><span class="chip r-fin">Finance</span><span class="chip r-ops">Operations</span><span class="chip r-prn">Printer or workshop</span><span class="chip r-sto">Storekeeper</span><span class="chip r-mgt">Management</span></div><div class="stage s-paid"><div class="stage-name">Paid</div><div class="step"><div class="num">1</div><div class="body">
         <div class="who"><span class="chip r-cust">Customer</span></div>
-        <p class="what">Orders on the site. Pays <b>in advance only</b>: Vodafone Cash or InstaPay.</p>
+        <p class="what">Orders on the site. Pays <b>in advance only</b>: Vodafone Cash or InstaPay. The order is held 24 hours (unless Management changed it); with no confirmed payment it cancels itself (page 2, cards A to G).</p>
         <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">كل الطلبات</bdi>»</span>, and <span class="ar nw">«<bdi dir="rtl" lang="ar">الإنتاج</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مستني الدفع</bdi>»</span> (Waiting for payment)</p></div></div><div class="step"><div class="num">2</div><div class="body">
         <div class="who"><span class="chip r-cust">Customer</span></div>
         <p class="what">Sends the money outside the site and uploads a screenshot. Management gets one WhatsApp message and one email.</p>
-        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span> (Today) → tile <span class="ar nw">«<bdi dir="rtl" lang="ar">تحويلات مستنية مراجعة</bdi>»</span></p></div></div><div class="step"><div class="num">3</div><div class="body">
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span> (Today) → the tile (a box with a count) <span class="ar nw">«<bdi dir="rtl" lang="ar">تحويلات مستنية مراجعة</bdi>»</span></p></div></div><div class="step"><div class="num">3</div><div class="body">
         <div class="who"><span class="chip r-fin">Finance</span><span class="join">or</span><span class="chip r-mgt">Management</span></div>
         <p class="what">Checks the money on the phone, types what arrived and confirms. The delivery day counts from this payment.</p>
         <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">كل الطلبات</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">افتح الطلب</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">سجّل تحويل وصل</bdi>»</span> or <span class="ar nw">«<bdi dir="rtl" lang="ar">ما وصلش</bdi>»</span></p></div></div></div><div class="stage s-rev"><div class="stage-name">Reviewed</div><div class="stage-note">Steps 2–3 (money) and 4–5 (design) run side by side. A job is sent only when both are done.</div><div class="step"><div class="num">4</div><div class="body">
@@ -113,17 +119,17 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
         <div class="who"><span class="chip r-sto">Storekeeper</span></div>
         <p class="what">Hands the blanks over when the sender could not: one press on the waiting slip.</p>
         <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مطلوب النهارده</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">سلّم</bdi>»</span></p></div></div><div class="step"><div class="num">8</div><div class="body">
-        <div class="who"><span class="chip r-ops">Operations (today: Management only)</span></div>
-        <p class="what">DTF: pieces of several orders go on one film to a DTF printer. When the film is back, each pressing is sent to a workshop as in step 6.</p>
-        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">فيلم DTF</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">ابعت الفيلم للمطبعة</bdi>»</span></p></div></div><div class="step"><div class="num">9</div><div class="body">
-        <div class="who"><span class="chip r-ops">Operations</span></div>
-        <p class="what">Follows the job: asks them on WhatsApp, moves its steps by hand, reminds them when late, looks at the sample photo if a sample was asked.</p>
-        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">عند المطابع والورش</bdi>»</span> (At printers &amp; workshops)</p></div></div></div></div>
-<footer class="sh-foot">Continued on the next picture (steps 10 to 16).</footer></section>
+        <div class="who"><span class="chip r-mgt">Management</span></div>
+        <p class="what">DTF: pieces of several orders go on one film to a DTF printer. When the film is back, each pressing is sent to a workshop as in step 6.</p><p class="fault">Operations sees the button but is refused: a fault, to be reported.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">فيلم DTF</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">ابعت الفيلم للمطبعة</bdi>»</span></p></div></div></div></div>
+<footer class="sh-foot">Continued on the next picture (steps 9 to 16).</footer></section>
 <section class="sheet" data-page="1-2">
 <header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 1 of 4 · part 2 of 2</span></div>
 <h1>The life of an order</h1></header>
-<div class="sh-body"><div class="stage s-back"><div class="stage-name">Back and checked</div><div class="step"><div class="num">10</div><div class="body">
+<div class="sh-body"><div class="stage s-sent"><div class="stage-name">Sent to a printer or workshop (continued)</div><div class="step"><div class="num">9</div><div class="body">
+        <div class="who"><span class="chip r-ops">Operations</span></div>
+        <p class="what">Follows the job: asks them on WhatsApp, moves its steps by hand, reminds them when late, looks at the sample photo if a sample was asked.</p>
+        <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">عند المطابع والورش</bdi>»</span> (At printers &amp; workshops)</p></div></div></div><div class="stage s-back"><div class="stage-name">Back and checked</div><div class="step"><div class="num">10</div><div class="body">
         <div class="who"><span class="chip r-ops">Operations</span><span class="join">then</span><span class="chip r-sto">Storekeeper</span></div>
         <p class="what">Operations takes the piece in. The storekeeper counts our blanks that came back: good, spoiled, missing, unused. Spoiled or missing is charged to the printer or workshop; Management can make it ours.</p>
         <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">استلمناها</bdi>»</span> on the job; <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">المطابع والورش</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">استلام من مطبعة أو ورشة</bdi>»</span></p></div></div><div class="step"><div class="num">11</div><div class="body">
@@ -134,7 +140,7 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
         <p class="what">Puts the finished piece on the order’s shelf; the dashboard names the shelf. A plain item with nothing to make comes straight here.</p>
         <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">الإنتاج</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">تجميع وشحن الطلبات</bdi>»</span> (Gather and ship)</p></div></div></div><div class="stage s-ship"><div class="stage-name">Shipped</div><div class="step"><div class="num">13</div><div class="body">
         <div class="who"><span class="chip r-ops">Operations</span></div>
-        <p class="what">When every piece is there: packs with the packing list (a <span class="ar nw">«<bdi dir="rtl" lang="ar">لزقها لي</bdi>»</span> wrap is stuck on its glass here, by us), books the courier, types the courier and tracking number. The customer gets <span class="ar nw">«<bdi dir="rtl" lang="ar">طلبك في الطريق</bdi>»</span>.</p>
+        <p class="what">When every piece is there: packs with the packing list (a <span class="ar nw">«<bdi dir="rtl" lang="ar">لزقها لي</bdi>»</span> wrap is stuck on its glass here, by us), books the courier, types the courier and tracking number. A customer who gave an email gets the email <span class="ar nw">«<bdi dir="rtl" lang="ar">طلبك في الطريق</bdi>»</span> with the tracking number.</p>
         <p class="scr"><span class="lbl">Screen</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">قائمة التعبئة</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">سجّل الشحن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">سجّل إنه اتشحن</bdi>»</span></p></div></div><div class="step"><div class="num">14</div><div class="body">
         <div class="who"><span class="chip r-ops">Operations</span></div>
         <p class="what">Marks the order delivered by hand, once we hear it arrived. The customer can report a problem until 7 days after.</p>
@@ -151,17 +157,17 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
 <h1>When something goes wrong</h1><p class="sub">Each card: where it happens, who does what, and where the order goes next. Step numbers are page 1’s.</p></header>
 <div class="sh-body"><div class="ex"><div class="ex-head"><span class="ex-l">A</span><span class="ex-at">At step 3</span></div>
   <div class="ex-title">Paid less</div><p class="ex-text">Finance records the amount as it is. The order stays out of production; the customer gets an email and a fresh hold.</p>
-  <p class="ex-out">→ Rest paid: on as paid. Never paid: the order cancels itself and the part paid becomes the customer’s credit.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">B</span><span class="ex-at">At step 3</span></div>
+  <p class="ex-out">→ Rest paid: on as paid. Rest never paid: the order cancels itself and the part paid becomes the customer’s credit.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">B</span><span class="ex-at">At step 3</span></div>
   <div class="ex-title">Paid more</div><p class="ex-text">Up to 5% over: paid, and the extra becomes credit. More than 5% over: it waits for Management in <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span>; the order stays unpaid and its hold keeps running.</p>
   <p class="ex-out">→ It waits for Management’s decision.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">C</span><span class="ex-at">After step 1</span></div>
   <div class="ex-title">The money never arrives</div><p class="ex-text">Nobody acts. One reminder email 6 hours before the hold ends, then the order cancels itself. The customer sees <span class="ar nw">«<bdi dir="rtl" lang="ar">الطلب اتلغى</bdi>»</span> and <span class="ar nw">«<bdi dir="rtl" lang="ar">اطلبه تاني</bdi>»</span> (Order again).</p>
   <p class="ex-out">→ Ends here.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">D</span><span class="ex-at">At step 3</span></div>
   <div class="ex-title">A screenshot, but no money</div><p class="ex-text">Finance presses <span class="ar nw">«<bdi dir="rtl" lang="ar">ما وصلش</bdi>»</span> (Not received). Nothing is sent to the customer; their page says <span class="ar nw">«<bdi dir="rtl" lang="ar">مالقيناش التحويل لسه</bdi>»</span>.</p>
   <p class="ex-out">→ The order waits until the hold ends, then as C.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">E</span><span class="ex-at">At step 3</span></div>
-  <div class="ex-title">Money with no screenshot, or late</div><p class="ex-text">Finance records it from the same box; someone must recognise the sender. If the order already cancelled itself: <span class="ar nw">«<bdi dir="rtl" lang="ar">رجّع الطلب وسجّل التحويل</bdi>»</span> brings it back as paid, or Management alone saves it as credit.</p>
-  <p class="ex-out">→ On as paid.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">F</span><span class="ex-at">Between steps 2 and 3</span></div>
+  <div class="ex-title">Money with no screenshot, or late</div><p class="ex-text">Finance records it in the order’s payment box; someone must recognise the sender. If the order already cancelled itself: <span class="ar nw">«<bdi dir="rtl" lang="ar">رجّع الطلب وسجّل التحويل</bdi>»</span> brings it back as paid, or Management alone saves it as credit.</p>
+  <p class="ex-out">→ On as paid, or kept as the customer’s credit.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">F</span><span class="ex-at">Between steps 2 and 3</span></div>
   <div class="ex-title">The screenshot waits and the hold ends</div><p class="ex-text">The order cancels itself like any unpaid one, and the customer gets the cancel email. Finance must find it and bring it back, as E.</p>
-  <p class="ex-out q">→ See question 1.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">G</span><span class="ex-at">At step 3</span></div>
+  <p class="ex-out q">→ See Q1 on page 4.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">G</span><span class="ex-at">At step 3</span></div>
   <div class="ex-title">An amount typed wrong</div><p class="ex-text">It cannot be corrected. Management alone presses <span class="ar nw">«<bdi dir="rtl" lang="ar">شيل التسجيل</bdi>»</span>.</p>
   <p class="ex-out">→ Back to step 3: the order waits for its money again, with a fresh hold.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">H</span><span class="ex-at">At steps 4–5</span></div>
   <div class="ex-title">Changes to the design</div><p class="ex-text">Operations asks, or the customer refuses the proof; the customer edits and sends again. No reminder goes to a customer who does not answer.</p>
@@ -169,7 +175,7 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
   <div class="ex-title">A sample first</div><p class="ex-text">The printer or workshop sends a photo of the first piece outside the dashboard; Operations adds it and answers. <span class="ar nw">«<bdi dir="rtl" lang="ar">استلمناها</bdi>»</span> stays grey until the sample is fine.</p>
   <p class="ex-out">→ On to step 10.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">J</span><span class="ex-at">At step 9</span></div>
   <div class="ex-title">Late at a printer or workshop</div><p class="ex-text">It shows on <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span> and on the job. Operations reminds them and can change the day. Nobody tells the customer.</p>
-  <p class="ex-out q">→ See question 4.</p></div></div>
+  <p class="ex-out q">→ See Q4 on page 4.</p></div></div>
 <footer class="sh-foot">Continued on the next picture (cards K to T).</footer></section>
 <section class="sheet" data-page="2-2">
 <header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 2 of 4 · part 2 of 2</span></div>
@@ -178,97 +184,99 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
   <div class="ex-title">A problem at our check</div><p class="ex-text"><span class="ar nw">«<bdi dir="rtl" lang="ar">فيه مشكلة: يتعاد</bdi>»</span>: the reason, and who pays: the printer or workshop by default, ours only if Management says so. The second trip is free at the same printer or workshop.</p>
   <p class="ex-out">→ Back to step 6, sent again by hand.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">L</span><span class="ex-at">At step 10</span></div>
   <div class="ex-title">Our blank spoiled or missing there</div><p class="ex-text">The storekeeper records it; it is charged to the printer or workshop at once; Management can make it ours. Operations is not told.</p>
-  <p class="ex-out">→ The job goes on; its row does not change.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">M</span><span class="ex-at">At step 6</span></div>
+  <p class="ex-out">→ The job goes on; the job’s line on the screen shows nothing.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">M</span><span class="ex-at">At step 6</span></div>
   <div class="ex-title">No blank on our shelf</div><p class="ex-text">Never a stop: the blank is issued anyway and goes on the buying list.</p>
   <p class="ex-out">→ Step 6 goes on.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">N</span><span class="ex-at">At step 12</span></div>
   <div class="ex-title">One piece holds the order</div><p class="ex-text">The order waits on its shelf and says since when. No part shipment.</p>
   <p class="ex-out">→ On to step 13 when the last piece is there.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">O</span><span class="ex-at">Any step before 13</span></div>
   <div class="ex-title">The order is cancelled</div><p class="ex-text">Operations or Management, with a reason; a team member’s cancel waits for Management. If it is at a printer or workshop, we phone them to stop; the job stays on <span class="ar nw">«<bdi dir="rtl" lang="ar">عند المطابع والورش</bdi>»</span> until <span class="ar nw">«<bdi dir="rtl" lang="ar">استلمناها</bdi>»</span>. The customer has no cancel button.</p>
-  <p class="ex-out q">→ Paid: Finance must refund, as P. A piece already made: see question 2.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">P</span><span class="ex-at">After a cancel or a problem report</span></div>
+  <p class="ex-out q">→ Paid: Finance must refund, as P. A piece already made: see Q2 on page 4.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">P</span><span class="ex-at">After a cancel or a problem report</span></div>
   <div class="ex-title">Money back</div><p class="ex-text">Finance records it in the order’s panel; a team member’s refund waits for Management. The money is sent outside the dashboard; the customer gets an email. After a cancel nobody is told a refund is due.</p>
   <p class="ex-out">→ Ends here.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">Q</span><span class="ex-at">At step 15</span></div>
-  <div class="ex-title">A customer’s problem after delivery</div><p class="ex-text">Management’s number gets a message. Operations answers, makes it again (today always at our cost), or closes it; Finance or Management gives money back.</p>
+  <div class="ex-title">A customer’s problem after delivery</div><p class="ex-text">Management’s number gets a message. Operations answers, makes it again (today always at our cost, also when the mistake was the printer’s or workshop’s; your rule says they pay, and the fix will be drawn for you), or closes it; Finance or Management gives money back.</p>
   <p class="ex-out">→ Made again: back to step 6.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">R</span><span class="ex-at">At step 16</span></div>
-  <div class="ex-title">A piece comes back</div><p class="ex-text">Recorded in <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span>, only for what the order took from our stock. Plain: to stock. Made: Management decides.</p>
+  <div class="ex-title">A piece comes back</div><p class="ex-text">Recorded in <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span>, but only for a piece whose blank or plain item came off our own shelf. Plain: to stock. Made: Management decides.</p>
   <p class="ex-out">→ A kept piece can fill a matching paid order, which then skips steps 6 to 11.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">S</span><span class="ex-at">After step 13</span></div>
-  <div class="ex-title">The courier could not deliver</div><p class="ex-text">There is no state for it: the order stays “shipped”, then shows late. It can only be recorded as a return, as R.</p>
-  <p class="ex-out q">→ See question 3.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">T</span><span class="ex-at">At steps 6–9</span></div>
+  <div class="ex-title">The courier could not deliver</div><p class="ex-text">The dashboard has nowhere to mark it: the order stays “shipped”, then shows late. It can only be recorded as a return, as R.</p>
+  <p class="ex-out q">→ See Q3 on page 4.</p></div><div class="ex"><div class="ex-head"><span class="ex-l">T</span><span class="ex-at">At steps 6–9</span></div>
   <div class="ex-title">Sent back to Review after the customer approved</div><p class="ex-text">Operations does it from the job’s card, also while the job is out, and must phone the printer or workshop to stop.</p>
   <p class="ex-out">→ Back to step 4.</p></div></div>
-<footer class="sh-foot">Cards F, J, O and S end in a question for you: page 4.</footer></section>
+<footer class="sh-foot">Wrong somewhere? Reply with the card letter, e.g. “card F is wrong”. Cards F, J, O and S lead to Q1 to Q4 on page 4.</footer></section>
 <section class="sheet" data-page="3-1">
 <header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 3 of 4 · part 1 of 2</span></div>
 <h1>Who hands over to whom</h1><p class="sub">How the next person knows, and what still rests on someone’s memory or happens outside the dashboard.</p></header>
-<div class="sh-body"><div class="intro-box"><p>The dashboard sends a message for <b>five things only</b>, always to Management’s one number and one email: a new order, a customer’s new version, a rights request, a transfer to check, a customer’s problem.</p><p>Everything else is <b>a number on a screen</b> (a tile on <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span>). A person who is only a storekeeper gets no tiles: his list is <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مطلوب النهارده</bdi>»</span>.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">1</span><span class="ho-ft">Customer → Finance</span></div>
+<div class="sh-body"><div class="intro-box"><p>The dashboard tells the team about <b>five things only</b>, always to Management’s one number and one email: a new order, a customer’s new version, a rights request, a transfer to check, a customer’s problem.</p><p>Everything else is <b>a number on a screen</b> (most are tiles on <span class="ar nw">«<bdi dir="rtl" lang="ar">اليوم</bdi>»</span>). A person who is only a storekeeper gets no tiles: his list is <span class="ar nw">«<bdi dir="rtl" lang="ar">المخزن</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">مطلوب النهارده</bdi>»</span>.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H1</span><span class="ho-ft">Customer → Finance</span></div>
   <div class="ho-at">Steps 2–3 · The transfer and its screenshot</div>
   <p class="ho-how"><span class="lbl">They learn</span> A message to Management. Finance: tile <span class="ar nw">«<bdi dir="rtl" lang="ar">تحويلات مستنية مراجعة</bdi>»</span>.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> The money is checked on the phone. A transfer with no screenshot must be recognised. Checking before the hold ends.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">2</span><span class="ho-ft">Finance → Operations</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> The money is checked on the phone. A transfer with no screenshot must be recognised. Checking before the hold ends.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H2</span><span class="ho-ft">Finance → Operations</span></div>
   <div class="ho-at">Steps 3–6 · A paid order</div>
   <p class="ho-how"><span class="lbl">They learn</span> No message. The job appears in <span class="ar nw">«<bdi dir="rtl" lang="ar">مستني يتبعت</bdi>»</span>; a design still in Review shows <span class="ar nw">«<bdi dir="rtl" lang="ar">مدفوع</bdi>»</span> and moves up.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Nothing says “just paid”.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">3</span><span class="ho-ft">Operations → customer</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Nothing says “just paid”.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H3</span><span class="ho-ft">Operations → customer</span></div>
   <div class="ho-at">Step 4 · A proof, or changes asked</div>
   <p class="ho-how"><span class="lbl">They learn</span> Email only. With no email, the team copies the link by hand.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Chasing a customer who does not answer.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">4</span><span class="ho-ft">Customer → Operations</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Chasing a customer who does not answer.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H4</span><span class="ho-ft">Customer → Operations</span></div>
   <div class="ho-at">Step 5 · The answer</div>
   <p class="ho-how"><span class="lbl">They learn</span> New version: a message, and back in <span class="ar nw">«<bdi dir="rtl" lang="ar">المراجعة</bdi>»</span>. Approval: no message; the job appears in <span class="ar nw">«<bdi dir="rtl" lang="ar">مستني يتبعت</bdi>»</span> once paid. Refusal: no message.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> A refusal looks like waiting.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">5</span><span class="ho-ft">Operations → printer or workshop</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> A refusal looks like waiting.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H5</span><span class="ho-ft">Operations → printer or workshop</span></div>
   <div class="ho-at">Step 6 · The job: files, count, day</div>
-  <p class="ho-how"><span class="lbl">They learn</span> An email the server sends, or a WhatsApp message the person must send.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Agreeing the day by phone. Pressing send in WhatsApp. Telling them what was wrong, or to stop.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">6</span><span class="ho-ft">Operations → storekeeper</span></div>
+  <p class="ho-how"><span class="lbl">They learn</span> An email the dashboard sends by itself, or a WhatsApp message the person must send.</p>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Agreeing the day by phone. Pressing send in WhatsApp. Telling them what was wrong, or to stop.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H6</span><span class="ho-ft">Operations → storekeeper</span></div>
   <div class="ho-at">Steps 6–7 · Our blanks for the job</div>
   <p class="ho-how"><span class="lbl">They learn</span> The slip made with the send, waiting in <span class="ar nw">«<bdi dir="rtl" lang="ar">مطلوب النهارده</bdi>»</span> → <span class="ar nw">«<bdi dir="rtl" lang="ar">سلّم</bdi>»</span>. It names the order and the printer or workshop.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Operations is not told when the blanks left. The old <span class="ar nw">«<bdi dir="rtl" lang="ar">اصرف</bdi>»</span> is still offered beside it.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">7</span><span class="ho-ft">Printer or workshop → Operations</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Operations is not told when the blanks left. The old <span class="ar nw">«<bdi dir="rtl" lang="ar">اصرف</bdi>»</span> is still offered beside it.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H7</span><span class="ho-ft">Printer or workshop → Operations</span></div>
   <div class="ho-at">Step 9 · Progress, the sample, “ready”</div>
   <p class="ho-how"><span class="lbl">They learn</span> Nothing arrives by itself. Tiles <span class="ar nw">«<bdi dir="rtl" lang="ar">متأخرة عند المطابع والورش</bdi>»</span> and <span class="ar nw">«<bdi dir="rtl" lang="ar">عينات وصلت</bdi>»</span>.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Asking them. Moving the steps.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">8</span><span class="ho-ft">Printer or workshop → us</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Asking them. Moving the steps.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H8</span><span class="ho-ft">Printer or workshop → us</span></div>
   <div class="ho-at">Step 10 · The made piece</div>
   <p class="ho-how"><span class="lbl">They learn</span> Whoever takes it in presses <span class="ar nw">«<bdi dir="rtl" lang="ar">استلمناها</bdi>»</span>; then the tile and the group <span class="ar nw">«<bdi dir="rtl" lang="ar">رجعت ومستنية الفحص</bdi>»</span>.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Who collects it. A film’s pieces, one by one.</p></div></div>
-<footer class="sh-foot">Continued on the next picture (hand-offs 9 to 16).</footer></section>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Who collects it. Each piece of a DTF film is marked back one by one.</p></div></div>
+<footer class="sh-foot">Continued on the next picture (hand-offs H9 to H16).</footer></section>
 <section class="sheet" data-page="3-2">
 <header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 3 of 4 · part 2 of 2</span></div>
 <h1>Who hands over to whom</h1></header>
-<div class="sh-body"><div class="ho"><div class="ho-head"><span class="ho-n">9</span><span class="ho-ft">Storekeeper → the printer’s or workshop’s account</span></div>
-  <div class="ho-at">Step 10 · Blanks back, and the gap</div>
-  <p class="ho-how"><span class="lbl">They learn</span> The return note charges the gap at once. Management sees it in <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span> and can change it.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Operations is not told a blank was spoiled.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">10</span><span class="ho-ft">Check → whoever packs</span></div>
+<div class="sh-body"><div class="ho"><div class="ho-head"><span class="ho-n">H9</span><span class="ho-ft">Storekeeper → the printer’s or workshop’s account</span></div>
+  <div class="ho-at">Step 10 · Blanks back, and the spoiled or missing ones</div>
+  <p class="ho-how"><span class="lbl">They learn</span> The return note charges the spoiled or missing blanks at once. Management sees it in <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span> and can change it.</p>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Operations is not told a blank was spoiled.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H10</span><span class="ho-ft">Check → whoever packs</span></div>
   <div class="ho-at">Steps 11–13 · A finished piece and its shelf</div>
   <p class="ho-how"><span class="lbl">They learn</span> The order’s card in <span class="ar nw">«<bdi dir="rtl" lang="ar">تجميع وشحن الطلبات</bdi>»</span> and the tile <span class="ar nw">«<bdi dir="rtl" lang="ar">طلبات جاهزة للشحن</bdi>»</span>.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> <span class="ar nw">«<bdi dir="rtl" lang="ar">لزقها لي</bdi>»</span> is only words on the wrap’s line. “Packed” has no state.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">11</span><span class="ho-ft">Shipping → courier → customer</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Only a line of text on the <span class="ar nw">«<bdi dir="rtl" lang="ar">لزقها لي</bdi>»</span> wrap reminds the packer to stick it on; nothing records that it was done. Nothing records that an order was packed.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H11</span><span class="ho-ft">Shipping → courier → customer</span></div>
   <div class="ho-at">Steps 13–14 · The parcel</div>
   <p class="ho-how"><span class="lbl">They learn</span> The customer: the email, or nothing with no email. The team: nothing comes back from the courier.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Booking and the label. Learning it arrived, or came back. Pressing <span class="ar nw">«<bdi dir="rtl" lang="ar">سجّل إنه اتسلّم</bdi>»</span>.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">12</span><span class="ho-ft">A cancel: Operations → Management → printer or workshop → storekeeper → Finance</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Booking and the label. Learning it arrived, or came back. Pressing <span class="ar nw">«<bdi dir="rtl" lang="ar">سجّل إنه اتسلّم</bdi>»</span>.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H12</span><span class="ho-ft">A cancel: Operations → Management → printer or workshop → storekeeper → Finance</span></div>
   <div class="ho-at">Card O · An order to stop, then money to give back</div>
   <p class="ho-how"><span class="lbl">They learn</span> The cancel waits in <span class="ar nw">«<bdi dir="rtl" lang="ar">الموافقات</bdi>»</span>. The shelf to empty shows in <span class="ar nw">«<bdi dir="rtl" lang="ar">تجميع وشحن الطلبات</bdi>»</span>. A job still out stays marked on <span class="ar nw">«<bdi dir="rtl" lang="ar">عند المطابع والورش</bdi>»</span>.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Phoning them to stop. Finance is told nothing of the refund due.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">13</span><span class="ho-ft">Customer’s problem → Operations → Finance or Management</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Phoning them to stop. Finance is told nothing of the refund due.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H13</span><span class="ho-ft">Customer’s problem → Operations → Finance or Management</span></div>
   <div class="ho-at">Step 15 · A report with photos</div>
   <p class="ho-how"><span class="lbl">They learn</span> A message to Management. Tile <span class="ar nw">«<bdi dir="rtl" lang="ar">مشاكل من العملاء</bdi>»</span> for Operations, Finance and Management.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> A team member’s refund waits for Management.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">14</span><span class="ho-ft">Returned piece → Management</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> A team member’s refund waits for Management.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H14</span><span class="ho-ft">Returned piece → Management</span></div>
   <div class="ho-at">Step 16 · The piece, and the decision</div>
   <p class="ho-how"><span class="lbl">They learn</span> Tile <span class="ar nw">«<bdi dir="rtl" lang="ar">مرتجعات مستنية قرارك</bdi>»</span>, Management only. A kept piece is offered on a matching job by itself.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> Nobody is told a kept piece exists until a matching order comes.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">15</span><span class="ho-ft">Anyone → Management → back</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> Nobody is told a kept piece exists until a matching order comes.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H15</span><span class="ho-ft">Anyone → Management → back</span></div>
   <div class="ho-at">Any step · An action that needs approval</div>
   <p class="ho-how"><span class="lbl">They learn</span> Management: tile <span class="ar nw">«<bdi dir="rtl" lang="ar">موافقات مستنياك</bdi>»</span> and the menu count. The asker: <span class="ar nw">«<bdi dir="rtl" lang="ar">طلباتي للموافقة</bdi>»</span> (My requests).</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> No message either way.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">16</span><span class="ho-ft">Operations → Finance</span></div>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> No message either way.</p></div><div class="ho"><div class="ho-head"><span class="ho-n">H16</span><span class="ho-ft">Operations → Finance</span></div>
   <div class="ho-at">Step 6 · A job sent with no price</div>
   <p class="ho-how"><span class="lbl">They learn</span> Finance’s tile <span class="ar nw">«<bdi dir="rtl" lang="ar">شغل من غير سعر</bdi>»</span>.</p>
-  <p class="ho-mem"><span class="lbl">On memory / outside</span> The rest is on the money page.</p></div></div>
-<footer class="sh-foot">Questions for you on the next page.</footer></section>
+  <p class="ho-mem"><span class="lbl">On memory / outside</span> The rest is on the money page.</p></div><div class="final"><p class="final-t">Is this how the work runs today?</p>
+<p>Reply <b>“pages 1 to 3: yes”</b>, or tell us what is wrong: “step 7”, “card F”, “H9”.</p>
+<p class="final-s">This yes changes nothing on the dashboard. It means the description is right, not that the weak points are fine: their fixes come to you as pictures.</p></div></div>
+<footer class="sh-foot">Wrong somewhere? Reply with the hand-off, e.g. “H9 is wrong”.</footer></section>
 <section class="sheet" data-page="4">
 <header class="sh-head"><div class="sh-brand"><span class="logo">إبداع</span><span class="sh-pg">Page 4 of 4</span></div>
-<h1>Please confirm</h1><p class="sub">Four things nobody has decided yet. Each is a yes or no.</p></header>
-<div class="sh-body"><div class="qq"><div class="qq-head"><span class="qq-n">1</span><span class="qq-at">Card F, steps 2–3</span></div>
+<h1>Four open decisions</h1><p class="sub">Four things nobody has decided yet. Each is a yes or no.</p></header>
+<div class="sh-body"><div class="decide"><p><b>A plain yes does not answer them:</b> answer each by its own code (Q1 to Q4). A yes means we draw it and show you first. Nothing is built from this page.</p><p class="final-s">Your yes on how the work runs today is asked at the end of page 3.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">Q1</span><span class="qq-at">Card F, steps 2–3</span></div>
   <p class="qq-situ">A customer paid and uploaded the screenshot, but we did not check it before the hold ended. Today the order cancels itself and the customer gets a “cancelled” email.</p><p class="qq-ask">Should the order wait for Finance’s answer instead?</p>
-  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 1 yes / 1 no</span></div>
-  <p class="qq-why">The customer did their part. The clock starts again only if Finance answers <span class="ar nw">«<bdi dir="rtl" lang="ar">ما وصلش</bdi>»</span>.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">2</span><span class="qq-at">Card O</span></div>
-  <p class="qq-situ">An order is cancelled after one of its pieces was already made.</p><p class="qq-ask">Should that piece wait for your decision, like a piece a customer sent back (keep it for a matching order or a gift, or write it off), and should the old tick on the cancel form, <bdi class="ar blk" dir="rtl" lang="ar">القطع اللي اتعملت ترجع الرف كمان (ينفع تتباع تاني)</bdi> (“…can be sold again”), go?</p>
-  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 2 yes / 2 no</span></div>
-  <p class="qq-why">This piece never left us; your 3 Dec decision covers pieces a customer sends back.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">3</span><span class="qq-at">Card S, after step 13</span></div>
-  <p class="qq-situ">The courier could not hand a parcel over (nobody home, a wrong address) and it comes back to us.</p><p class="qq-ask">Should we send it again once, at our cost, after reaching the customer, and bring a second failure to you (give the money back, or try again)?</p>
-  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 3 yes / 3 no</span></div>
-  <p class="qq-why">Already decided: a made piece refused at the door is a returned piece. The second trip and when to stop are not.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">4</span><span class="qq-at">Card J, step 9</span></div>
+  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply Q1 yes / Q1 no</span></div>
+  <p class="qq-why">The customer did their part. The clock starts again only if Finance answers <span class="ar nw">«<bdi dir="rtl" lang="ar">ما وصلش</bdi>»</span>.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">Q2</span><span class="qq-at">Card O</span></div>
+  <p class="qq-situ">An order is cancelled after one of its pieces was already made.</p><p class="qq-ask">Should that piece wait for your decision, like a piece a customer sent back (keep it for a matching order or a gift, or write it off)?</p><p class="qq-extra">If yes, this tick leaves the cancel form: <bdi class="ar blk" dir="rtl" lang="ar">القطع اللي اتعملت ترجع الرف كمان (ينفع تتباع تاني)</bdi> (“…can be sold again”).</p>
+  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply Q2 yes / Q2 no</span></div>
+  <p class="qq-why">This piece never left us; your 3 Dec decision covers pieces a customer sends back.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">Q3</span><span class="qq-at">Card S, after step 13</span></div>
+  <p class="qq-situ">The courier could not hand a parcel over (nobody home, a wrong address) and it comes back to us.</p><p class="qq-ask">Should we send it again once, after reaching the customer, and bring a second failure to you (give the money back, or try again)?</p><p class="qq-extra"><b>Who pays the second delivery: us.</b> This is part of the yes.</p>
+  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply Q3 yes / Q3 no</span></div>
+  <p class="qq-why">Already decided: a made piece refused at the door is a returned piece. The second trip and when to stop are not.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">Q4</span><span class="qq-at">Card J, step 9</span></div>
   <p class="qq-situ">We know an order will miss its promised day. Today the customer finds out alone.</p><p class="qq-ask">Should the dashboard give the team a ready message to tell the customer, as soon as we know?</p>
-  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 4 yes / 4 no</span></div>
-  <p class="qq-why">Not decided yet: today’s rule only sets the promised days.</p></div><div class="final"><p>Reply <b>“yes”</b> if this is how it works, or tell me the step number that is wrong.</p></div></div>
+  <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply Q4 yes / Q4 no</span></div>
+  <p class="qq-why">Not decided yet: today’s rule only sets the promised days.</p></div></div>
 <footer class="sh-foot">Stock and money come next, as pages 5 and 6.</footer></section>
 </body></html>
