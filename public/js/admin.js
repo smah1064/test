@@ -2714,9 +2714,11 @@
     const hasAmt = AdminRoles.isAmount(p.amount);
     const got = sumReceived(p);
     const may = can('payments');
-    const shots = (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
+    // (The screenshots are for people who check payments: for the others (Operations) the server refuses them, and the
+    // box showed a broken picture. #282 F22.)
+    const shots = !may ? '' : (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
     // (Management can take back a transfer recorded by mistake: QA #58.)
-    const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))}${SEP()}${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
+    const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))}${SEP()}${tIsolated('dpay.confirmedBy', { date: POD.date(r.at) }, { who: whoName(r.name) }) /* (the name in its own direction: #282 F28) */}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
     if (st === 'paid') {
       return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(hasAmt ? t('dpay.paid', { amount: money(due) }) : `${t('admin.paidPill')}${SEP()}${way}`)}</b>
         ${o.delivery && o.delivery.by && !isShipped(o) && !o.cancelled ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
@@ -2733,8 +2735,8 @@
         ${field(true)}${role === 'owner' ? `<button class="btn btn-sm" type="button" data-dpay-credit="${id}">${esc(t('dpay.saveCredit'))}</button>` : ''}</div>`;
     }
     return `<div class="dpay" data-dpay="${id}">
-      <p><b>${esc(t(st === 'check' ? 'dpay.checkTitle' : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
-      ${shots ? `<div class="dpay-shots">${shots}</div>${shotReads(o, may)}` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
+      <p><b>${esc(t(st === 'check' ? (may ? 'dpay.checkTitle' : 'dpay.checkOthers') : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
+      ${shots ? `<div class="dpay-shots">${shots}</div>${shotReads(o, may)}` : may ? `<p class="small muted">${esc(t('dpay.noShot'))}</p>` : ''}
       <dl class="spec small">
         <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)}${SEP()}<bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
         ${hasAmt ? `<dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>` : ''}

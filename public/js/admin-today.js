@@ -39,7 +39,7 @@
     ready: { key: 'ready', title: 'sh.n.ready', hint: 'sh.n.readyHint', go: { tab: 'queue', at: 'gather' } },
     readyOps: { key: 'ready', title: 'sh.n.ready', hint: 'sh.n.readyHintOps', go: { tab: 'queue', at: 'gather' } },
     approvals: { key: 'approvals', title: 'sh.n.approvals', hint: 'sh.n.approvalsHint', go: { tab: 'approvals' } },
-    transfers: { key: 'transfers', title: 'sh.n.transfers', hint: 'sh.n.transfersHint', go: { tab: 'orders', pay: 'unpaid' }, look: 'urgent' },
+    transfers: { key: 'transfers', title: 'sh.n.transfers', hint: 'sh.n.transfersHint', go: { tab: 'orders', pay: 'check' }, look: 'urgent' },
     houseBack: { key: 'houseBack', title: 'sh.n.houseBack', hint: 'sh.n.houseBackHint', go: { tab: 'queue' }, look: 'warn' },
     houseLate: { key: 'houseLate', title: 'sh.n.houseLate', hint: 'sh.n.houseLateHint', go: { tab: 'housejobs' }, look: 'urgent' },
     // (#123: a printer's day after the customer's; a sample photo waiting for our check. Shown only when there is one.)
@@ -60,9 +60,10 @@
     // Returned made pieces waiting for Management's decision: kept as ready-made, or waste (owner, 3 Dec, picture
     // docs/blanks-supplies/returns.html step 2). The cards themselves are in «الموافقات» (AdminWarehouseDecide).
     returnsWaiting: { key: 'returnsWaiting', title: 'sh.n.returnsWaiting', hint: 'sh.n.returnsWaitingHint', go: { tab: 'approvals' }, look: 'urgent', hideZero: true },
-    lowBlanks: { key: 'lowBlanks', title: 'sh.n.lowBlanks', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
-    lowSupplies: { key: 'lowSupplies', title: 'sh.n.lowSupplies', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
-    lowPackaging: { key: 'lowPackaging', title: 'sh.n.lowPackaging', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn', hideZero: true },
+    // (Who can open «المخزن» goes there, not to the older «المخزون» with the three kinds mixed: #282 F17.)
+    lowBlanks: { key: 'lowBlanks', title: 'sh.n.lowBlanks', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, whGo: { tab: 'warehouse' }, look: 'warn' },
+    lowSupplies: { key: 'lowSupplies', title: 'sh.n.lowSupplies', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, whGo: { tab: 'warehouse' }, look: 'warn' },
+    lowPackaging: { key: 'lowPackaging', title: 'sh.n.lowPackaging', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, whGo: { tab: 'warehouse' }, look: 'warn', hideZero: true },
     // Customers' problem reports about a delivered order (Get help, 29 Nov), for whoever sees the orders: every open one
     // (new and being looked at: issue #90), the line under it saying how many have waited more than a working day with
     // no reply («٢، واحدة فاتها يوم»). Shown only while there are some (`hideZero`); it opens «مشاكل العملاء»
@@ -282,7 +283,7 @@
     const name = d.name || (ctx.name || '');
     // Needs: the cards with something (in the set's order); the ones at 0 folded into one line under them.
     // (A card that is only for when there is something, e.g. customers' open problems, isn't drawn at 0.)
-    const cards = S.needs.map((k) => NEED[k]).filter((n) => d.counts && Number.isInteger(d.counts[n.key]) && can(n.go.tab) && !(n.hideZero && !(d.counts[n.key] > 0)));
+    const cards = S.needs.map((k) => NEED[k]).map((n) => (n.whGo && can(n.whGo.tab) ? { ...n, go: n.whGo } : n)).filter((n) => d.counts && Number.isInteger(d.counts[n.key]) && can(n.go.tab) && !(n.hideZero && !(d.counts[n.key] > 0)));
     const live = cards.filter((n) => d.counts[n.key] > 0);
     const zero = cards.filter((n) => !(d.counts[n.key] > 0));
     const needHtml = (n, odd) => {

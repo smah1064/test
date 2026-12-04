@@ -232,6 +232,13 @@ test('payment, delivery speed, governorate and product filters', () => {
   assert.deepStrictEqual(with_({ product: 'tshirt' }), [express.number, old.number].sort(), 'any of its items');
   assert.deepStrictEqual(with_({ product: 'mug' }), [paid.number, express.number].sort());
   assert.deepStrictEqual(with_({ product: 'tshirt', pay: 'unpaid', speed: 'express', q: 'mona' }), [express.number], 'all together');
+  // #282 F18: «مستنية الدفع» leaves a cancelled order out; «تحويل مستني مراجعة» lists the transfers to check only.
+  const gone = order({ cancelled: { at: '2026-11-20T10:00:00Z' }, payment: { method: 'instapay', status: 'awaiting' } });
+  const check = order({ payment: { method: 'instapay', status: 'checking' } });
+  const both = [paid, express, old, gone, check];
+  const of2 = (f) => ids(run(both, f).list).sort();
+  assert.ok(!of2({ pay: 'unpaid' }).includes(gone.number), 'no cancelled order waits for its money');
+  assert.deepStrictEqual(of2({ pay: 'check' }), [check.number]);
   // The lists offer what the orders have, by name.
   const c = F.choices(all);
   assert.deepStrictEqual(plain(c.gov), [{ value: 'cairo', label: 'Cairo' }, { value: 'giza', label: 'Giza' }]);

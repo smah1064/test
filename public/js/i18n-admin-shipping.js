@@ -85,6 +85,7 @@ Object.assign(window.POD_STRINGS, {
   'of.sort.old': ['Oldest first', 'الأقدم الأول'],
   'of.sort.due': ['Due date, soonest first', 'ميعاد التسليم، الأقرب الأول'],
   'of.pay': ['Payment', 'الدفع'],
+  'of.payCheck': ['Transfer to check', 'تحويل مستني مراجعة'], // (#282 F18: the «تحويلات» card's own list)
   'of.speed': ['Delivery', 'التوصيل'],
   'of.express': ['Express', 'سريع'],
   'of.any': ['Any', 'الكل'],

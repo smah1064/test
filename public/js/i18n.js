@@ -2332,6 +2332,8 @@ window.POD_STRINGS = {
   'dpay.pill.waiting': ['Waiting for payment', 'مستنية الدفع'],
   'dpay.pill.expired': ['Cancelled: not paid', 'ملغي: ما اتدفعش'],
   'dpay.checkTitle': ['Payment: a transfer is waiting for your check', 'الدفع: تحويل مستني مراجعتك'],
+  // (Said to someone who doesn't check payments (Operations): who checks it. #282 F27.)
+  'dpay.checkOthers': ['Payment: a transfer is waiting for Finance\'s check', 'الدفع: تحويل مستني مراجعة الحسابات'],
   'dpay.waitTitle': ['Payment: no screenshot from the customer yet', 'الدفع: العميل لسه ما رفعش صورة تحويل'],
   'dpay.approvalTitle': ['Payment: an amount is waiting for Management\'s approval', 'الدفع: مبلغ مستني موافقة الإدارة'],
   'dpay.noShot': ['If the money reached you without a screenshot, record it here anyway.', 'لو الفلوس وصلتك من غير صورة، سجّلها من هنا برضه.'],
