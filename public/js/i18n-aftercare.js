@@ -52,8 +52,8 @@
     'track.pending': ['Not yet', 'لسه'],
     'track.expected': ['Expected {date}', 'متوقع {date}'],
     // "Now:" while items wait for a check or an approval (instead of "printing starts soon")
-    'track.now.awaitingOne': ['One item is waiting for you to approve its proof. We print it as soon as you approve.', 'في منتج مستني موافقتك على البروفة بتاعته. هنطبعه أول ما توافق.'],
-    'track.now.awaitingMany': ['{n} items are waiting for you to approve their proofs. We print each one as soon as you approve.', 'عدد المنتجات المستنية موافقتك على البروفة: {n}. هنطبع كل واحد أول ما توافق.'],
+    'track.now.awaitingOne': ['One item is waiting for you to approve its proof. It is printed as soon as you approve.', 'في منتج مستني موافقتك على البروفة بتاعته. هيتطبع أول ما توافق.'],
+    'track.now.awaitingMany': ['{n} items are waiting for you to approve their proofs. Each one is printed as soon as you approve it.', 'عدد المنتجات المستنية موافقتك على البروفة: {n}. كل واحد هيتطبع أول ما توافق عليه.'],
     // (A kids' book: the customer can't edit it; the team gets in touch. QA #101.)
     'track.now.changesBook': ['A change is needed: see the item below. We’ll get in touch and change it.', 'محتاجين تعديل: شوف القطعة تحت. هنتواصل معاك ونعدّلها.'],
     'track.now.changes': ['A change is needed: see the item below. Edit it yourself and send it again, or leave it to us and we’ll send you a new proof.', 'محتاجين تعديل: شوف القطعة تحت. عدّلها بنفسك وابعتها تاني، أو سيبها علينا وهنبعتلك بروفة جديدة.'],

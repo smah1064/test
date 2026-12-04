@@ -75,7 +75,8 @@ function totalsOf(report, orders) {
     pieces,
     revenue: round2(t.revenue || 0),
     profit: round2(t.grossProfit || 0),
-    avgOrder: orders.length ? round2((t.revenue || 0) / orders.length) : 0,
+    // (#260: sales count paid orders only, so the average is over the paid ones: the report's own count.)
+    avgOrder: (t.orders != null ? t.orders : orders.length) ? round2((t.revenue || 0) / (t.orders != null ? t.orders : orders.length)) : 0,
     problemRate: orders.length ? round1((withProblem / orders.length) * 100) : 0,
     missingCosts: t.missingCosts || 0,
     noCostProducts: [...costedOf(report, orders).values()].filter((c) => c.noCost).length,

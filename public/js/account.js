@@ -239,6 +239,8 @@
     if (!orders) {
       $('v-orders').innerHTML = `<div class="pv-loading"><div class="spinner"></div></div>`;
       try {
+        // #254 B: guest orders placed from this phone with this account's mobile join the account first.
+        await POD.api('/api/orders/here/attach', { method: 'POST' }).catch(() => {});
         orders = (await POD.api('/api/account/orders')).orders;
       } catch (e) {
         $('v-orders').innerHTML = `<p class="muted">${esc(e.message)}</p>`;

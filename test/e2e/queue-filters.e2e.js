@@ -148,11 +148,13 @@ test('«متأخر»: only the late work, each with the day it was due, in a red
     await press(page, 'late');
     assert.deepStrictEqual((await rows(page)).sort(), [items.waiting, items.making, items.back].sort());
     assert.strictEqual(await page.locator('#to-ship .card').count(), 1, 'the late order ready to ship too');
-    assert.match(await page.innerText(`[data-job-row="${items.waiting}"] .late-pill`), /^متأخر: كان لازم يوصل /);
+    // (#251: the tag stays «متأخر»; the day it was due is the red line under the name.)
+    assert.strictEqual((await page.innerText(`[data-job-row="${items.waiting}"] .late-pill`)).trim(), 'متأخر');
+    assert.match(await page.innerText(`[data-job-row="${items.waiting}"] .jl-late`), /^متأخر: كان لازم يوصل /);
     const border = await page.$eval(`[data-job-row="${items.waiting}"]`, (e) => getComputedStyle(e).borderTopColor);
     assert.strictEqual(border, 'rgb(201, 42, 42)');
     assert.match(await page.innerText('#q-showing'), /الشغل المتأخر بس \(٤ شغلانات\)/);
-    // Back to everything: the short «متأخر» pill again.
+    // Back to everything: the same «متأخر» tag, the red line still says the day.
     await page.click('#q-showing [data-q-filter="all"]');
     await page.waitForFunction(() => document.querySelector('#tab-queue').dataset.qShowing === 'all');
     assert.strictEqual((await page.innerText(`[data-job-row="${items.waiting}"] .late-pill`)).trim(), 'متأخر');

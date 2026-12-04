@@ -100,13 +100,13 @@ test('one place: its card (the production place, nothing to archive), its storek
   const said = text(c);
   assert.match(said, /📍 المخزن ⭐/);
   assert.match(said, /بالإنجليزي: Warehouse/);
-  assert.match(said, /⭐ مكان الإنتاج/);
+  assert.match(said, /⭐ مكان التسليم/);
   // Nobody has places ticked yet: the storekeeper works in the production place (src/wh-places.js scopeOf).
   assert.match(said, /أمين المخزن: محمود حسن بيستلم ويصرف ويجرد هنا، وبيشوف المكان ده بس/);
   assert.match(said, /بيغطي لما يغيب: محدش تقدر تعلّم حد من التشغيل في «الفريق والصلاحيات»/);
   assert.match(said, /٤ أصناف الكمية كلها: ٢١٥/);
   assert.match(said, /مفيش حاجة في الطريق منه أو ليه\./);
-  assert.match(c, /data-pc-is-prod>⭐ ده مكان الإنتاج/);
+  assert.match(c, /data-pc-is-prod>⭐ ده مكان التسليم/);
   assert.doesNotMatch(c, /data-pc-prod=/);
   assert.match(c, /data-pc-archive="main" disabled aria-describedby="pl-pc-why-main"/);
   assert.match(said, /🔒 مينفعش يتأرشف: فيه بضاعة، وهو المكان الوحيد المفتوح عندنا\./, 'the only place: said once, not as the production place too');
@@ -114,7 +114,7 @@ test('one place: its card (the production place, nothing to archive), its storek
   assert.match(html, /<form class="pl-pc-form" data-pc-add/);
   assert.doesNotMatch(html, /pl-pc-arch/, 'nothing archived: no folded line');
   // The rules: ⭐ and 🔀 (approved, W-90 point 2: a plain rule, no «اقتراح» and no example orders).
-  assert.match(text(html), /مكان الإنتاج: الطلبات بتتحجز وتتصرف منه/);
+  assert.match(text(html), /مكان التسليم: الطلبات بتتحجز منه، وخاماتنا السادة بتروح منه للمطابع والورش/);
   assert.match(html, /<b>بيفضل محجوز في مكانه<\/b>/);
   assert.doesNotMatch(html, /اقتراح|POD-/);
   // Who works where: Mahmoud in «المخزن», Finance and Management everywhere, the link to the team screen.
@@ -136,7 +136,7 @@ test('two places, the production place moved, one archived: the cards, the renam
   const nasr = cardOf(html, 'p-nasr');
   assert.match(text(main), /بالإنجليزي: Main warehouse · المعادي، شارع ٩/, 'as the picture');
   assert.match(main, /<bdi dir="ltr">Main warehouse<\/bdi>/);
-  assert.match(main, /data-pc-prod="main">⭐ خليه مكان الإنتاج/);
+  assert.match(main, /data-pc-prod="main">⭐ خليه مكان التسليم/);
   assert.doesNotMatch(main, /pl-star/);
   assert.match(nasr, /data-pc-is-prod/);
   assert.match(text(nasr), /📍 مخزن مدينة نصر ⭐/);
@@ -149,7 +149,7 @@ test('two places, the production place moved, one archived: the cards, the renam
   assert.match(text(nasr), /فاضي المخزون بيوصله بتحويل/);
   // Archive: main holds stock; Nasr City is the production place.
   assert.match(text(main), /🔒 مينفعش يتأرشف: فيه بضاعة\./);
-  assert.match(text(nasr), /🔒 مينفعش يتأرشف: هو مكان الإنتاج \(خلّي مكان تاني مكان الإنتاج الأول\)\./);
+  assert.match(text(nasr), /🔒 مينفعش يتأرشف: هو مكان التسليم \(خلّي مكان تاني مكان التسليم الأول\)\./);
   // Who works where.
   const who = html.slice(html.indexOf('pl-pc-whocard'));
   assert.match(text(who), /كريم عادل أمين المخزن 📍 مخزن مدينة نصر/);
@@ -179,14 +179,14 @@ test('why «أرشف» is off: stock, transfers on the way, the production place
   assert.deepStrictEqual(plain(H.blockers(a, main)), ['holds', 'way', 'prod']);
   assert.deepStrictEqual(plain(H.blockers(a, nasr)), ['holds', 'way']);
   const html = page(a);
-  assert.match(text(cardOf(html, 'main')), /🔒 مينفعش يتأرشف: فيه بضاعة، وفيه تحويلين في الطريق منه وليه، وهو مكان الإنتاج \(خلّي مكان تاني مكان الإنتاج الأول\)\./);
+  assert.match(text(cardOf(html, 'main')), /🔒 مينفعش يتأرشف: فيه بضاعة، وفيه تحويلين في الطريق منه وليه، وهو مكان التسليم \(خلّي مكان تاني مكان التسليم الأول\)\./);
   assert.match(text(cardOf(html, 'p-nasr')), /🔒 مينفعش يتأرشف: فيه بضاعة، وفيه تحويلين في الطريق منه وليه\./);
   // The transfers listed: going to / coming from, each with its number left to right.
   assert.match(text(cardOf(html, 'main')), /رايح لـ«مخزن مدينة نصر» TR-0007 في الطريق/);
   assert.match(text(cardOf(html, 'main')), /جاي من «مخزن مدينة نصر» TR-0006/);
   assert.match(cardOf(html, 'main'), /<span class="note-no">TR-0007<\/span>/);
   const en = page(a, 'en');
-  assert.match(text(cardOf(en, 'main')), /Can’t be archived: it holds stock, two transfers are on the way to and from it, and it is the production place \(make another place the production place first\)\./);
+  assert.match(text(cardOf(en, 'main')), /Can’t be archived: it holds stock, two transfers are on the way to and from it, and it is the sending place \(make another place the sending place first\)\./);
   assert.match(text(cardOf(en, 'p-nasr')), /Can’t be archived: it holds stock, and two transfers are on the way to and from it\./);
   // One transfer, three, eleven: counted by the number.
   for (const [n, ar] of [[1, 'فيه تحويل في الطريق منه أو ليه'], [3, 'فيه ٣ تحويلات في الطريق منه وليه'], [11, 'فيه ١١ تحويل في الطريق منه وليه']]) {
@@ -320,7 +320,7 @@ test('every word in both languages, the same {placeholders}; Arabic counts by th
   assert.deepStrictEqual(said, ['صنف واحد', 'صنفين', '٣ أصناف', '١١ صنف']);
   assert.deepStrictEqual([1, 2, 3, 10, 11, 20, 0, 1.5].map(H.formOf), ['one', 'two', 'few', 'few', 'many', 'many', 'many', 'many']);
   assert.deepStrictEqual([['a'], ['a', 'b'], ['a', 'b', 'c']].map((x) => H.joinWhy(x, false)), ['a', 'a, and b', 'a, b, and c']);
-  assert.strictEqual(H.joinWhy(['فيه بضاعة', 'هو مكان الإنتاج'], true), 'فيه بضاعة، وهو مكان الإنتاج');
+  assert.strictEqual(H.joinWhy(['فيه بضاعة', 'هو مكان التسليم'], true), 'فيه بضاعة، وهو مكان التسليم');
 });
 
 test('the styles stay inside «المخزن» and keep the picture\'s phone rules', () => {

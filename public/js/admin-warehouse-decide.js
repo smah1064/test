@@ -9,6 +9,10 @@
  *  - A workshop gap: what was sent and what came back (good, spoiled, missing), its photos, its value; «الورشة
  *    تتحمّل» (off what we owe it) or «هالك علينا» (5400), the whole gap at once or piece by piece.
  *  - Waste waiting: the lines, the reason, the photos, the value; approve or reject (with his reason if he gives one).
+ *  - A printer’s or workshop’s gap booked to it by default (no printing in house, picture ni-w4a, W-93): not waiting
+ *    for a decision, shown while its month is open; what it was, what it cost, «المطبعة/الورشة تدفع» on «من الأول»;
+ *    «خليها علينا» (our waste, 5400) or «كل قطعة لوحدها» (POST /gaps/:id/change). Once he changes it, it is his
+ *    decision and leaves. Not counted in the badge: nothing waits for him.
  *  - W-95 (the owner's correction of 3 Dec 2026, picture docs/blanks-supplies/returns.html step 2): a made piece back
  *    from a customer: the order, the piece, the reason, its full cost (the blank's and the printer's or workshop's);
  *    «احتفظ بيها كمنتج جاهز» (a returned ready-made piece in stock) or «هالك» (5400). POST /returns/:id/decide.
@@ -17,7 +21,7 @@
  *    there is no third party to charge.
  *
  * Server: GET /api/admin/warehouse/approvals (and /gaps for what each hand-over sent, /items/:id for a line's last
- * move and count), POST /counts/:id/decide, /gaps/:id, /waste/:id/decide, /transfers/:id/decide
+ * move and count), POST /counts/:id/decide, /gaps/:id, /gaps/:id/change, /waste/:id/decide, /transfers/:id/decide
  * (src/warehouse-routes.js; `approvals`).
  *
  * It needs no «المخزن» tab: js/admin-approvals.js gives it a box and its own api (draw(box, { api })); «جرد» draws
@@ -149,7 +153,7 @@ window.AdminWarehouseDecide = (() => {
       try {
         const [a, g] = await Promise.all([api('/api/admin/warehouse/approvals'), api('/api/admin/warehouse/gaps').catch(() => null)]);
         S.data = a || {};
-        S.handovers = new Map(((g && g.waiting) || []).map((x) => [x.id, x.handover]));
+        S.handovers = new Map([...((g && g.waiting) || []), ...((g && g.charged) || [])].map((x) => [x.id, x.handover]));
         S.error = '';
         // (Each line waiting: its stock item's page, for its last move and last count; ten items at most.)
         const ids = [...new Set((S.data.counts || []).flatMap((c) => waitingLines(c).map((l) => l.materialId)))].filter((id) => !S.pages.has(id)).slice(0, 10);
@@ -209,32 +213,68 @@ window.AdminWarehouseDecide = (() => {
       ${blocks.join('')}${all}${msgOf(n.id)}
     </div>`;
   }
-  function gapCard(n, where) {
+  /** The gap piece by piece: each line's spoiled + missing, what the printer or workshop pays (typed), the rest ours. */
+  function splitTable(n, house, houseKey = 'wh.dec.gap.house') {
     const g = n.gap || { lines: [] };
+    const rows = (g.lines || []).map((gl) => {
+      const k = keyOf(gl.materialId, gl.variantId);
+      const named = (n.lines || []).find((y) => sameLine(y, gl)) || gl;
+      const lost = round3((Number(gl.spoiled) || 0) + (Number(gl.missing) || 0));
+      const h = qtyOf(house[k] == null || house[k] === '' ? '0' : house[k], { min: 0 });
+      const waste = h === undefined || h > lost ? '—' : num(round3(lost - h));
+      return `<tr><td data-l="${esc(t('wh.col.item'))}">${esc(lineName(named))}</td><td class="n" data-l="${esc(t('wh.dec.gap.lost'))}">${num(lost)}</td>
+          <td class="n" data-l="${esc(t(houseKey))}"><input type="text" inputmode="${!named.unit || named.unit === 'piece' ? 'numeric' : 'decimal'}" autocomplete="off" class="whd-in" data-whd-key="house|${esc(n.id)}|${esc(k)}" value="${esc(house[k] || '')}" placeholder="${num(0)}" aria-label="${esc(`${t(houseKey)}: ${lineName(named)}`)}"></td>
+          <td class="n" data-l="${esc(t('wh.dec.gap.waste'))}" data-whd-waste="${esc(k)}">${waste}</td></tr>`;
+    }).join('');
+    return `<table class="wt stack whd-split"><thead><tr><th>${esc(t('wh.col.item'))}</th><th class="n">${esc(t('wh.dec.gap.lost'))}</th><th class="n">${esc(t(houseKey))}</th><th class="n">${esc(t('wh.dec.gap.waste'))}</th></tr></thead><tbody>${rows}</tbody></table>`;
+  }
+  /** What a gap's card says it was: sent, back good / spoiled / missing, unused, and its worth. */
+  function gapSaid(n) {
     const x = gapNums(n, S.handovers.get(n.id));
-    const party = tr(n.partyName) || '';
-    const dis = S.busy.has(n.id) ? 'disabled' : '';
     const why = [n.note || '', (n.photos || []).length ? t('wh.dec.gap.why') : ''].filter(Boolean).join(ar() ? '، ' : ', ');
-    const said = [
+    return [
       t(x.sent != null ? 'wh.dec.gap.said' : 'wh.dec.gap.saidBack', { sent: num(x.sent), good: num(x.good), spoiled: num(x.spoiled), missing: num(x.missing), why: why ? ` (${why})` : '' }),
       x.unused ? t('wh.dec.gap.unused', { n: num(x.unused) }) : '',
       x.unit != null ? t('wh.dec.gap.calc', { pieces: num(x.pieces), unit: money(x.unit), total: money(x.cost) }) : t('wh.dec.gap.total', { pieces: num(x.pieces), total: money(x.cost) }),
     ].filter(Boolean).join(' ');
+  }
+  /**
+   * A gap booked to its printer or workshop by default (picture ni-w4a): not waiting; Management may make it ours, or
+   * share it piece by piece (the table starts from what each line is charged now).
+   */
+  function chargedCard(n, where) {
+    const party = tr(n.partyName) || '';
+    const dis = S.busy.has(n.id) ? 'disabled' : '';
+    const d = n.decision || {};
+    const charged = Number(d.chargedCost) || 0;
+    let body;
+    if (S.per[n.id]) {
+      // (Each line starts from what it is charged now, in the page's digits, as a number is typed there.)
+      if (!S.house[n.id]) S.house[n.id] = Object.fromEntries((d.lines || []).map((l) => [keyOf(l.materialId, l.variantId), l.charged ? num(l.charged).replace(/[,\u066c]/g, '') : '']));
+      body = `${splitTable(n, S.house[n.id], 'wh.dec.ch.house')}
+        <div class="wacts whd-go"><button type="button" class="btn" data-whd-ch-per="0" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.whole'))}</button><button type="button" class="btn btn-dark" data-whd-ch-split data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.approveSplit'))}</button></div>`;
+    } else {
+      body = `<div class="choice whd-ch-now">
+          <div class="on"><b>✓ ${esc(t('wh.dec.ch.house'))} ${tag(t('wh.dec.ch.byDefault'), 'dark')}</b>${esc(t('wh.dec.ch.houseSub', { money: money(charged), party, screen: t('sh.parties') }))}</div>
+          <div><b>${esc(t('wh.dec.ch.ours'))}</b>${esc(t('wh.dec.ch.oursSub', { money: money(charged) }))}</div>
+        </div>
+        <div class="wacts whd-go"><button type="button" class="btn" data-whd-ch-per="1" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.perPiece'))}</button><button type="button" class="btn btn-dark" data-whd-ch-ours data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.ch.makeOurs'))}</button></div>`;
+    }
+    return `<div class="wcard whd-card" data-whd-charged="${esc(n.id)}">
+      <div class="whead"><h2>${esc(t(where === 'approvals' ? 'wh.dec.ch.title' : 'wh.dec.ch.inAp'))} <span class="mg">${esc(t('wh.dec.mgOnly'))}</span><small>${esc(t('wh.dec.ch.sub'))}</small></h2>${tag(t('wh.dec.ch.tag'), 'green')}</div>
+      <p class="whd-what"><b>${esc(party)}${esc(sep())}${noteNo(n.no)}${n.orderNo ? `${esc(sep())}${code(n.orderNo)}` : ''}</b></p>
+      <p class="muted small whd-said">${esc(gapSaid(n))}</p>
+      ${photosOf(n)}${body}${msgOf(n.id)}
+    </div>`;
+  }
+  function gapCard(n, where) {
+    const party = tr(n.partyName) || '';
+    const dis = S.busy.has(n.id) ? 'disabled' : '';
+    const x = gapNums(n, S.handovers.get(n.id));
     const choice = S.choice[n.id] === 'waste' ? 'waste' : 'house';
     let body;
     if (S.per[n.id]) {
-      const house = S.house[n.id] || {};
-      const rows = (g.lines || []).map((gl) => {
-        const k = keyOf(gl.materialId, gl.variantId);
-        const named = (n.lines || []).find((y) => sameLine(y, gl)) || gl;
-        const lost = round3((Number(gl.spoiled) || 0) + (Number(gl.missing) || 0));
-        const h = qtyOf(house[k] == null || house[k] === '' ? '0' : house[k], { min: 0 });
-        const waste = h === undefined || h > lost ? '—' : num(round3(lost - h));
-        return `<tr><td data-l="${esc(t('wh.col.item'))}">${esc(lineName(named))}</td><td class="n" data-l="${esc(t('wh.dec.gap.lost'))}">${num(lost)}</td>
-          <td class="n" data-l="${esc(t('wh.dec.gap.house'))}"><input type="text" inputmode="${!named.unit || named.unit === 'piece' ? 'numeric' : 'decimal'}" autocomplete="off" class="whd-in" data-whd-key="house|${esc(n.id)}|${esc(k)}" value="${esc(house[k] || '')}" placeholder="${num(0)}" aria-label="${esc(`${t('wh.dec.gap.house')}: ${lineName(named)}`)}"></td>
-          <td class="n" data-l="${esc(t('wh.dec.gap.waste'))}" data-whd-waste="${esc(k)}">${waste}</td></tr>`;
-      }).join('');
-      body = `<table class="wt stack whd-split"><thead><tr><th>${esc(t('wh.col.item'))}</th><th class="n">${esc(t('wh.dec.gap.lost'))}</th><th class="n">${esc(t('wh.dec.gap.house'))}</th><th class="n">${esc(t('wh.dec.gap.waste'))}</th></tr></thead><tbody>${rows}</tbody></table>
+      body = `${splitTable(n, S.house[n.id] || {})}
         <div class="wacts whd-go"><button type="button" class="btn" data-whd-gap-per="0" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.whole'))}</button><button type="button" class="btn btn-dark" data-whd-gap-split data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.approveSplit'))}</button></div>`;
     } else {
       const ch = (v, title, sub) => `<button type="button" class="whd-ch${choice === v ? ' on' : ''}" data-whd-gap-ch="${v}" data-whd-id="${esc(n.id)}" aria-pressed="${choice === v}"><b>${esc(t(title))}</b>${esc(sub)}</button>`;
@@ -244,7 +284,7 @@ window.AdminWarehouseDecide = (() => {
     return `<div class="wcard whd-card" data-whd-gap="${esc(n.id)}">
       <div class="whead"><h2>${esc(t(where === 'approvals' ? 'wh.dec.gap.title' : 'wh.dec.gap.inAp'))} <span class="mg">${esc(t('wh.dec.mgOnly'))}</span><small>${esc(t('wh.dec.gap.sub'))}</small></h2></div>
       <p class="whd-what"><b>${esc(party)}${esc(sep())}${noteNo(n.no)}${n.orderNo ? `${esc(sep())}${code(n.orderNo)}` : ''}</b></p>
-      <p class="muted small whd-said">${esc(said)}</p>
+      <p class="muted small whd-said">${esc(gapSaid(n))}</p>
       ${photosOf(n)}${body}${msgOf(n.id)}
     </div>`;
   }
@@ -333,13 +373,17 @@ window.AdminWarehouseDecide = (() => {
     const cards = [];
     if (kinds.includes('counts')) for (const n of (d.counts || []).filter(only)) cards.push(countCard(n, where));
     if (kinds.includes('gaps')) for (const n of (d.gaps || []).filter(only)) cards.push(gapCard(n, where));
+    if (kinds.includes('gaps')) for (const n of (d.charged || []).filter(only)) cards.push(chargedCard(n, where));
     if (kinds.includes('transfers')) for (const n of (d.transfers || []).filter(only)) cards.push(trCard(n, where));
     if (kinds.includes('waste')) for (const n of (d.waste || []).filter(only)) cards.push(wasteCard(n, where));
     if (kinds.includes('returns')) for (const n of (d.returns || []).filter(only)) cards.push(returnCard(n, where));
     const flash = S.flash.filter((f) => kinds.includes(f.kind)).map((f) => `<div class="rule ok whd-flash" role="status"><span aria-hidden="true">✓</span><span>${esc(f.text)}</span></div>`).join('');
     const body = cards.join('').trim();
     if (!body && !flash) return '';
-    const head = where === 'approvals' ? `<div class="whead whd-head"><h2>${esc(t('wh.dec.title'))}<small>${esc(t('wh.dec.sub'))}</small></h2></div>` : '';
+    // (Only gaps booked to their printer or workshop, picture ni-w4a: nothing waits for him; said so.)
+    const waits = ['counts', 'gaps', 'transfers', 'waste'].some((k) => kinds.includes(k) && (d[k] || []).filter(only).length);
+    const [title, sub] = waits ? ['wh.dec.title', 'wh.dec.sub'] : ['wh.dec.chTitle', 'wh.dec.chSub'];
+    const head = where === 'approvals' ? `<div class="whead whd-head"><h2>${esc(t(title))}<small>${esc(t(sub))}</small></h2></div>` : '';
     return `<div class="whm whd" data-whd-where="${esc(where)}">${head}${flash}${body}</div>`;
   }
   function paint(rec) {
@@ -445,6 +489,26 @@ window.AdminWarehouseDecide = (() => {
       return t('wh.dec.gap.doneHouse', { no: n.no, party, money: money(house) });
     });
   }
+  /** Management changes a gap booked to the printer or workshop: the whole gap ours, or piece by piece. */
+  function changeGap(rec, id, split) {
+    const n = ((S.data && S.data.charged) || []).find((x) => x.id === id);
+    if (!n) return null;
+    let body;
+    if (split) {
+      const lines = splitLines(n.gap, S.house[id] || {}, qtyOf);
+      if (!lines) { S.msg[id] = t('wh.dec.gap.splitBad'); paintAll(); return null; }
+      body = { lines };
+    } else body = { pays: 'waste' };
+    const party = tr(n.partyName) || '';
+    return act(rec, id, 'gaps', `/api/admin/warehouse/gaps/${encodeURIComponent(id)}/change`, body, (r) => {
+      const d = (r.note && r.note.decision) || {};
+      const house = Number(d.chargedCost) || 0;
+      const waste = Number(d.wastedCost) || 0;
+      if (house > 0 && waste > 0) return t('wh.dec.gap.doneSplit', { no: n.no, party, house: money(house), waste: money(waste) });
+      if (waste > 0 || body.pays === 'waste') return t('wh.dec.gap.doneWaste', { no: n.no, money: money(waste) });
+      return t('wh.dec.gap.doneHouse', { no: n.no, party, money: money(house) });
+    });
+  }
   function decideTr(rec, id) {
     const n = ((S.data && S.data.transfers) || []).find((x) => x.id === id);
     if (!n) return null;
@@ -477,6 +541,9 @@ window.AdminWarehouseDecide = (() => {
       else if (b.dataset.whdGapPer) { S.per[id] = b.dataset.whdGapPer === '1'; delete S.msg[id]; paintAll(); }
       else if (b.dataset.whdGapOk !== undefined) decideGap(rec, id, false);
       else if (b.dataset.whdGapSplit !== undefined) decideGap(rec, id, true);
+      else if (b.dataset.whdChPer) { S.per[id] = b.dataset.whdChPer === '1'; if (!S.per[id]) delete S.house[id]; delete S.msg[id]; paintAll(); }
+      else if (b.dataset.whdChOurs !== undefined) changeGap(rec, id, false);
+      else if (b.dataset.whdChSplit !== undefined) changeGap(rec, id, true);
       else if (b.dataset.whdWasteOk) decideWaste(rec, id, b.dataset.whdWasteOk === '1');
       else if (b.dataset.whdTrOk !== undefined) decideTr(rec, id);
       else if (b.dataset.whdRetKeep) decideReturn(rec, id, b.dataset.whdRetKeep === '1');
@@ -491,9 +558,9 @@ window.AdminWarehouseDecide = (() => {
       if (what === 'house') {
         (S.house[id] ||= {})[k] = e.target.value;
         // (The rest of the line is our waste: shown as it is typed.)
-        const n = ((S.data && S.data.gaps) || []).find((x) => x.id === id);
+        const n = [...((S.data && S.data.gaps) || []), ...((S.data && S.data.charged) || [])].find((x) => x.id === id);
         const gl = n && ((n.gap && n.gap.lines) || []).find((y) => keyOf(y.materialId, y.variantId) === k);
-        const cell = [...el.querySelectorAll('[data-whd-waste]')].find((c) => c.dataset.whdWaste === k && c.closest(`[data-whd-gap="${CSS.escape(id)}"]`));
+        const cell = [...el.querySelectorAll('[data-whd-waste]')].find((c) => c.dataset.whdWaste === k && c.closest(`[data-whd-gap="${CSS.escape(id)}"], [data-whd-charged="${CSS.escape(id)}"]`));
         if (gl && cell) {
           const lost = round3((Number(gl.spoiled) || 0) + (Number(gl.missing) || 0));
           const h = qtyOf(e.target.value === '' ? '0' : e.target.value, { min: 0 });

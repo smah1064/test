@@ -399,7 +399,7 @@
         // QA #101: a kids' book whose pages are still being drawn (item.redraw, when the site sends it): "approved",
         // then «مستني موافقتك» seconds later, came as a surprise. Said under the approval.
         const drawing = item.kind === 'book' && item.redraw && ['queued', 'running', 'waiting'].includes(item.redraw.status);
-        return `<div class="item-approved"><span>✓ ${esc(t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(POD.tMade('item.sampleFirst', null, item))}</span>` : ''}</div>${drawing ? `<p class="muted small item-book-drawing">${esc(t('book.afterOrder'))}</p>` : ''}`;
+        return `<div class="item-approved"><span>✓ ${esc(a.via === 'ready' ? t('item.readyDesign') : t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(POD.tMade('item.sampleFirst', null, item))}</span>` : ''}</div>${drawing ? `<p class="muted small item-book-drawing">${esc(t('book.afterOrder'))}</p>` : ''}`;
       }
 
       function render() {

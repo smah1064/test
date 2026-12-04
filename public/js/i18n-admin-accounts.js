@@ -30,6 +30,9 @@ Object.assign(window.POD_STRINGS, {
   'acc.noUnpaid': ['No orders are waiting for payment', 'مفيش طلبات مستنية دفع'],
   'acc.stTitle': ['Sales and profit', 'المبيعات والربح'],
   'acc.nOrders.one': ['1 order', 'طلب واحد'], 'acc.nOrders.two': ['2 orders', 'طلبين'], 'acc.nOrders.few': ['{n} orders', '{n} طلبات'], 'acc.nOrders.many': ['{n} orders', '{n} طلب'],
+  // #260: sales count paid orders only.
+  'acc.nPaidOrders.one': ['1 paid order', 'طلب واحد مدفوع'], 'acc.nPaidOrders.two': ['2 paid orders', 'طلبين مدفوعين'], 'acc.nPaidOrders.few': ['{n} paid orders', '{n} طلبات مدفوعة'], 'acc.nPaidOrders.many': ['{n} paid orders', '{n} طلب مدفوع'],
+  'acc.unpaidNotCounted': ['not counted in sales or profit', 'مش محسوبين في المبيعات ولا في الربح'],
   'acc.nItems.one': ['1 item', 'قطعة واحدة'], 'acc.nItems.two': ['2 items', 'قطعتين'], 'acc.nItems.few': ['{n} items', '{n} قطع'], 'acc.nItems.many': ['{n} items', '{n} قطعة'],
   'acc.making': ['Product and making costs', 'تكلفة المنتجات والتنفيذ'],
   'acc.makingSub': ['blank + the printer’s or workshop’s price + packaging', 'الخامة السادة + سعر المطبعة/الورشة + التغليف'],

@@ -99,11 +99,11 @@ test('API: a ready design added as it is is approved without a tick and recorded
   for (const d of [named, unknown, own]) assert.strictEqual((await proof(d.designId)).ready, undefined, 'the customer\'s own words or design');
   // The customer's own: no approval, no order (as before).
   for (const d of [named, unknown, own]) assert.strictEqual((await order([d.designId], {})).status, 400);
-  // The ready one: approved as it is, recorded like a ticked one.
+  // The ready one: approved as it is, recorded as a ready design (#257).
   const r = await order([ready.designId], {});
   assert.strictEqual(r.status, 201, await r.clone().text());
   const it = (await r.json()).items[0];
-  assert.strictEqual(it.approval.via, 'checkout');
+  assert.strictEqual(it.approval.via, 'ready', '#257: no proof the customer looked at: «✓ تصميم جاهز»');
   assert.strictEqual(it.approval.proofHash, 'v1');
   assert.strictEqual(it.approvals[0].action, 'approved');
   // Mixed: the own design's approval is still checked against its proof.
@@ -169,7 +169,7 @@ test('phone, Arabic: a ready design has no tick and is ordered; full delivery pr
     const total = await page.textContent('#total');
     await page.click('#place-order');
     const order = await placedOrder(page);
-    assert.strictEqual(order.items[0].approval.via, 'checkout', 'approved as it is, recorded as a ticked one');
+    assert.strictEqual(order.items[0].approval.via, 'ready', 'approved as it is (#257: «✓ تصميم جاهز» on the order page)');
 
     // #10: the number and the total at the top, in the thank-you box; "Save your orders" under the order, one line.
     const sum = await page.textContent('.placed .placed-sum');

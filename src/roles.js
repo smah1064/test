@@ -45,7 +45,7 @@ const WH_TICKS = [
   { id: 'wh.receiveEarly', start: true, name: { en: 'Receive before the bill is entered', ar: 'يستلم قبل ما الفاتورة تتسجل' } },
   { id: 'wh.issue', start: true, name: { en: 'Issue to production', ar: 'يصرف للإنتاج' } },
   { id: 'wh.bulk', start: true, name: { en: 'Production supplies and packaging out', ar: 'يصرف مستلزمات إنتاج وتغليف' } },
-  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from workshops', ar: 'يسلّم للورش ويستلم منها' } },
+  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from printers & workshops', ar: 'يسلّم للمطابع والورش ويستلم منها' } },
   { id: 'wh.returns', start: true, name: { en: 'Take customer returns', ar: 'يستلم مرتجعات العملاء' } },
   { id: 'wh.items', start: false, name: { en: 'Add and edit stock items', ar: 'يضيف ويعدّل الأصناف' } },
   { id: 'wh.mode', start: false, name: { en: 'Set the supply mode', ar: 'يحدد طريقة التوفير' } },
@@ -313,7 +313,7 @@ const ROUTES = {
   'DELETE /api/admin/supplier-returns/:id': { perm: 'owner-only', label: L('Took back a return or discount', 'شال مرتجع أو خصم') },
   'DELETE /api/admin/cash/moves/:id': { perm: 'owner-only', label: L('Took back a cash book entry', 'شال حركة من الخزنة والبنوك') },
   'DELETE /api/admin/stock/waste/:id': { perm: 'owner-only', label: L('Took back waste', 'شال هالك') },
-  'DELETE /api/admin/stock/counts/:id': { perm: 'owner-only', label: L('Took back a stock count', 'شال جرد خامة') },
+  'DELETE /api/admin/stock/counts/:id': { perm: 'owner-only', label: L('Took back a stock count', 'شال جرد صنف') },
   'POST /api/admin/supplier-returns': { perm: 'payables', approve: true, limit: '4kb', label: L('Return or discount from a supplier', 'مرتجع أو خصم من مورد') },
   'GET /api/admin/cash': { perm: 'cash' },
   'POST /api/admin/cash/moves': { perm: 'cash', approve: true, limit: '4kb', label: L('Cash book', 'الخزنة والبنوك') },
@@ -323,10 +323,10 @@ const ROUTES = {
   'GET /api/admin/houses/:id/prices': { perm: 'payables' },
   // Part 3: materials and stock (counts and waste by Operations and Finance; the prices and recipes by Finance).
   'GET /api/admin/materials': { perm: 'stock' },
-  'POST /api/admin/materials': { perm: 'payables', limit: '8kb', label: L('New material', 'خامة جديدة') },
-  'PUT /api/admin/materials/:id': { perm: 'payables', limit: '8kb', label: L('Material details', 'بيانات خامة') },
-  'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s recipe', 'خامات منتج') },
-  'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد خامة') },
+  'POST /api/admin/materials': { perm: 'payables', limit: '8kb', label: L('New stock item', 'صنف جديد') },
+  'PUT /api/admin/materials/:id': { perm: 'payables', limit: '8kb', label: L('Stock item details', 'بيانات صنف') },
+  'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s blanks', 'الخامات السادة بتاعة منتج') },
+  'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد صنف') },
   'POST /api/admin/stock/waste': { perm: 'stock', limit: '2kb', label: L('Waste', 'هالك') },
   // wh: «المخزن» (docs/warehouse/how-it-works.md §4): the screen for everyone with the warehouse (quantities and prices
   // only with their ticks: src/warehouse-routes.js takes them out); stock items and their supply mode; Management's
@@ -343,7 +343,7 @@ const ROUTES = {
   'GET /api/admin/warehouse/places': { perm: 'owner-only' },
   'POST /api/admin/warehouse/places': { perm: 'owner-only', limit: '2kb', label: L('New warehouse place', 'مكان جديد للمخزن') },
   'PUT /api/admin/warehouse/places/:id': { perm: 'owner-only', limit: '2kb', label: L('A warehouse place\'s name and address', 'اسم وعنوان مكان من أماكن المخزن') },
-  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The production place', 'مكان الإنتاج') },
+  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The sending place', 'مكان التسليم') }, // wh: was «مكان الإنتاج» (no printing in house, picture 6a)
   'POST /api/admin/warehouse/places/:id/archive': { perm: 'owner-only', limit: '1kb', label: L('A warehouse place archived', 'أرشفة مكان من أماكن المخزن') },
   'PUT /api/admin/warehouse/places-of/:staffId': { perm: 'owner-only', limit: '2kb', label: L('Which places someone works in', 'الأماكن اللي بيشتغل فيها') },
   // (wh: phase 2, stage 2: transfers between our places (W-85, W-90): sent by whoever issues at the sending place,
@@ -368,6 +368,8 @@ const ROUTES = {
   'GET /api/admin/warehouse/out': { perm: 'wh' },
   'POST /api/admin/warehouse/issue': { perm: 'wh.issue', limit: '1kb', label: L('Issue to production', 'إذن صرف للتشغيل') },
   'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },
+  'POST /api/admin/warehouse/noslip/confirm': { perm: 'wh.workshop', limit: '1kb', label: L('Done with no slip: the slip made after the fact', 'خلصت من غير إيصال: إيصال بعد التسليم') }, // wh:
+  'POST /api/admin/warehouse/noslip/not-ours': { perm: 'wh.workshop', limit: '1kb', label: L('Done with no slip: not from our shelf', 'خلصت من غير إيصال: مش من رفنا') }, // wh:
   'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Production supplies and packaging out', 'صرف مستلزمات إنتاج وتغليف') },
   // W-95 (owner, 3 Dec 2026): blanks vs production supplies, and returned ready-made pieces (Management only decides).
   'POST /api/admin/warehouse/bulk/back': { perm: 'wh.bulk', limit: '16kb', label: L('Production supplies given back by a printer or workshop', 'مستلزمات إنتاج رجعت من مطبعة أو ورشة') },
@@ -378,10 +380,16 @@ const ROUTES = {
   // wh: stage 3, our blanks at printers & workshops (the gap is always Management's: W-10).
   'GET /api/admin/warehouse/workshops': { perm: 'wh' },
   'GET /api/admin/warehouse/handover/plan': { perm: 'wh' },
-  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a workshop', 'سلّم قطع لورشة') },
-  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a workshop', 'لغى تسليم لورشة') },
-  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a workshop', 'استلم قطع من ورشة') },
-  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a workshop\'s gap', 'قرر فرق ورشة') },
+  // wh: the send panel's «الخامة اللي رايحة معاها» (picture ni-w1a); stage 2 (proposal 15): whoever sends without the
+  // tick sees it too, and the slip waits for the place's storekeeper.
+  'GET /api/admin/warehouse/send-slip': { perm: 'wh' },
+  'POST /api/admin/warehouse/handovers/:id/hand': { perm: 'wh.workshop', limit: '1kb', label: L('Handed over a slip made with a send', 'سلّم إيصال اتعمل مع الإرسال') }, // wh: stage 2
+  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a printer or workshop', 'سلّم قطع لمطبعة أو ورشة') },
+  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a printer or workshop', 'لغى تسليم لمطبعة أو ورشة') },
+  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a printer or workshop', 'استلم قطع من مطبعة أو ورشة') },
+  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a printer\'s or workshop\'s gap', 'قرر فرق مطبعة/ورشة') },
+  // wh: no printing in house (picture ni-w4a): a gap is booked to its printer or workshop at once; Management changes it.
+  'POST /api/admin/warehouse/gaps/:id/change': { perm: 'approvals', limit: '8kb', label: L('Changed a printer\'s or workshop\'s gap', 'غيّر فرق مطبعة/ورشة') },
   'GET /api/admin/warehouse/gaps': { perm: 'approvals' },
   'POST /api/admin/warehouse/notes/:id/photos': { perm: 'wh', noBody: true, label: L('Added a photo to a warehouse note', 'حط صورة على إذن مخزن') },
   'GET /api/admin/warehouse/notes/:id/photos/:n': { perm: 'wh' },

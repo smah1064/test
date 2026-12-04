@@ -395,7 +395,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   const rows = [];
   const cancelledRows = []; // (listed apart in the file: QA #52)
   const byProduct = new Map();
-  const t = { suppliesUsed: 0, readyBack: 0, noHouseCharge: 0, orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, creditUsed: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0, cancelledCosts: 0, gifts: 0, giftCount: 0 };
+  const t = { unpaidOrders: 0, unpaidItems: 0, unpaidSales: 0, suppliesUsed: 0, readyBack: 0, noHouseCharge: 0, orders: 0, items: 0, sales: 0, discounts: 0, shippingCharged: 0, revenue: 0, itemCost: 0, shippingCost: 0, grossProfit: 0, collected: 0, pending: 0, creditUsed: 0, paid: 0, unpaid: 0, refundDue: 0, missingCosts: 0, refunds: 0, cancelled: 0, cancelledCosts: 0, gifts: 0, giftCount: 0 };
   // Gifts from Management (owner's plan, 29 Nov): what each cost, counted once in its order's cost, listed apart.
   const giftList = [];
   for (const o of orders) {
@@ -416,6 +416,22 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
       continue;
     }
     const refunded = round2((o.refunds || []).reduce((n, r) => n + (Number(r.amount) || 0), 0));
+    // #260 (Management, 4 Dec 2026): sales and profit count an order only once it is paid, as «التسويق» does. An order
+    // paid in advance whose payment isn't marked paid yet (nothing came, or only part) is on its own line, out of the
+    // sales, the costs, the profit and the products; what did come in for it still counts as money in.
+    // (Old cash-on-delivery orders read as before.)
+    if (o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid') {
+      t.unpaidOrders += 1;
+      t.unpaidItems += (o.items || []).filter((i) => !i.gift).length;
+      t.unpaidSales += o.total - refunded;
+      const credit = Math.max(0, Number(o.creditUsed || o.payment.credit || 0));
+      const got = Math.max(0, cashPaid(o) - refunded);
+      t.collected += got;
+      t.creditUsed += credit;
+      t.pending += Math.max(0, o.total - refunded - got - credit);
+      t.unpaid += o.total - refunded;
+      continue;
+    }
     let cost = 0;
     const share = discountShares(o);
     const items = o.items.map((it, idx) => {

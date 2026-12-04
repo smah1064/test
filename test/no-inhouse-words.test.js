@@ -94,8 +94,10 @@ test('no customer text says our own press, "one at a time / one by one", "not ba
       assert.doesNotMatch(x, /بنراجعه بنفسنا|we check it ourselves/i, `${k}: ${x}`);
     }
   }
-  // What stays: "printed just for you".
-  assert.match(S['hm.lead'][0], /printed just for you/);
+  // (#253: no customer text says we print it: the home lead, the design page's price note, the size guide, the invoice.)
+  assert.match(S['hm.lead'][0], /Real products, made just for you\.$/);
+  assert.match(S['hm.lead'][1], /منتجات حقيقية، بتتعمل مخصوص ليك\.$/);
+  assert.deepStrictEqual(both('design.priceNote'), ['Made just for you', 'بيتعمل مخصوص ليك']);
   for (const k of ['panel.oneOff', 'panel.oneOff.make']) assert.deepStrictEqual(both(k), ['Produced just for you', 'بينتج مخصوص ليك']); // (#246)
 });
 

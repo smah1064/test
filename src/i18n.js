@@ -252,6 +252,7 @@ const MESSAGES = {
   giftTooLate: { en: 'This order has shipped or was cancelled: a gift can go with their next order.', ar: 'الطلب ده اتشحن أو اتلغى: الهدية ممكن تروح مع طلبهم الجاي.' },
   giftInReview: { en: 'This item is still in Review. Add the gift copy once it is approved, so the copy is made from the approved design.', ar: 'القطعة دي لسه في المراجعة. ضيف نسخة الهدية بعد ما تتوافق، عشان النسخة تتعمل من التصميم المعتمد.' },
   giftNotCopyable: { en: 'This item can\'t be copied as a gift (a name list, a photo set, a book or a gift itself).', ar: 'القطعة دي ماينفعش تتعمل منها نسخة هدية (قايمة أسامي أو مجموعة صور أو كتاب أو هدية أصلًا).' },
+  readyGone: { en: 'This returned piece isn\'t on the shelf any more: it was already given as a gift or used for an order.', ar: 'القطعة المرتجعة دي مبقتش على الرف: اتدّت هدية أو اتعمل بيها طلب قبل كده.' },
   notGiftable: { en: 'This item isn\'t ticked “Can be given as a gift” in Stock.', ar: 'الصنف ده مش متعلّم عليه «ينفع هدية» في «المخزون».' },
   materialNotFound: { en: 'This stock item wasn\'t found.', ar: 'الصنف ده مش موجود.' },
   giftMessage: { en: 'The message can be up to 200 characters.', ar: 'الرسالة لحد ٢٠٠ حرف.' },
@@ -366,7 +367,7 @@ const MESSAGES = {
   drinkwareBand: { en: 'The print band must fit inside the cup\'s height (band top + band height up to the full height).', ar: 'منطقة الطباعة لازم تكون جوه ارتفاع الكوباية (بدايتها + ارتفاعها مايزيدوش عن الارتفاع كله).' },
   drinkwareHandle: { en: 'Check the handle: its bottom must be lower than its top and inside the cup\'s height.', ar: 'راجع اليد: نهايتها لازم تكون تحت بدايتها وجوه ارتفاع الكوباية.' },
   drinkwareTemplate: { en: 'This product was made with a different handle setting. Make a new product from measurements instead.', ar: 'المنتج ده اتعمل بإعداد يد مختلف. اعمل منتج جديد من المقاسات بدل كده.' },
-  drinkwareInvalid: { en: 'These measurements don\'t make a cup we can print. Check them and try again.', ar: 'المقاسات دي متطلعش كوباية نقدر نطبع عليها. راجعها وجرّب تاني.' },
+  drinkwareInvalid: { en: 'These measurements don\'t make a cup that can be printed on. Check them and try again.', ar: 'المقاسات دي متطلعش كوباية ينفع يتطبع عليها. راجعها وجرّب تاني.' },
   notDrinkware: { en: 'This product wasn\'t made from measurements.', ar: 'المنتج ده متعملش من المقاسات.' },
   // (src/drinkware.js buildSpec: the builder's own checks, same limits.)
   photoProductBadKind: { en: 'Choose what it is: tumbler, cup, mug or bottle.', ar: 'اختار نوعه: تمبلر أو كوباية أو مج أو زمزمية.' },

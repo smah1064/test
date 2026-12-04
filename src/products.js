@@ -100,7 +100,7 @@ const YEAR_OPTION = {
   id: 'year',
   keepDefault: true, // always shown: the months printed depend on it
   name: t('Year', 'السنة'),
-  help: t('The year whose months we print.', 'السنة اللي هنطبع شهورها.'),
+  help: t('The year whose months are printed.', 'السنة اللي شهورها هتتطبع.'),
   choices: calendarYears().map((y) => ({ id: String(y), name: t(String(y), String(y)), price: 0 })),
 };
 const BACK = t('Back', 'الخلف');
@@ -2422,7 +2422,7 @@ PRODUCTS.push(
     category: 'home',
     options: [YEAR_OPTION],
     name: t('Desk Calendar (tent)', 'نتيجة مكتب (ستاند)'),
-    description: t('A tent-style desk calendar: 13 A5 sheets (a cover and 12 months) wire-bound on a sturdy stand. Your design is printed on the left half of every sheet, and we print the month (Arabic and English) on the right half.', 'نتيجة مكتب ستاند: 13 ورقة A5 (غلاف و12 شهر) بسلك على قاعدة مقوّاة. تصميمك بيتطبع على النص الشمال من كل ورقة، واحنا بنطبع الشهر (عربي وإنجليزي) على النص اليمين.'),
+    description: t('A tent-style desk calendar: 13 A5 sheets (a cover and 12 months) wire-bound on a sturdy stand. Your design is printed on the left half of every sheet, and the month (Arabic and English) on the right half.', 'نتيجة مكتب ستاند: 13 ورقة A5 (غلاف و12 شهر) بسلك على قاعدة مقوّاة. تصميمك بيتطبع على النص الشمال من كل ورقة، والشهر (عربي وإنجليزي) بيتطبع على النص اليمين.'),
     basePrice: 180,
     colorLabel: t('Paper', 'الورق'),
     colors: [{ id: 'matte', name: t('Matte white', 'أبيض مطفي'), hex: '#ffffff' }, { id: 'gloss', name: t('Glossy white', 'أبيض لامع'), hex: '#ffffff' }],

@@ -308,7 +308,7 @@ for (const [lang, size] of [['ar', 'phone'], ['ar', 'desktop'], ['en', 'phone']]
       // A printed mug's proof page keeps its words.
       const mug = await open(ctx, mugLink, '#content .proof');
       const text = await mug.evaluate(() => document.getElementById('content').innerText.replace(/\s+/g, ' '));
-      assert.match(text, ar ? /إحنا بنطبع الملف ده بالظبط/ : /We print exactly this file/);
+      assert.match(text, ar ? /الملف ده هو اللي هيتطبع بالظبط/ : /Exactly this file is printed/);
       assert.match(text, ar ? /اللي هيتطبع/ : /What will be printed/);
       assert.strictEqual((await mug.textContent('[data-act="approve"]')).trim(), ar ? 'موافق، اطبعوه' : 'Approve for printing');
       assert.deepStrictEqual(mug.errors, []);

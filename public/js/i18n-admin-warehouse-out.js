@@ -22,7 +22,7 @@ Object.assign(window.POD_STRINGS, {
   // (W-95, picture docs/blanks-supplies/returns.html step 3a: a made piece a customer returned and Management kept.)
   'wh.out.readyOn': ['A matching returned ready-made piece ✓', 'فيه قطعة جاهزة مرتجعة مطابقة ✓'],
   'wh.out.readySame': ['Use it instead of sending it to the printer: {pcs}', 'استخدمها بدل ما تتبعت للمطبعة: {pcs}'],
-  'wh.out.house': ['The workshop brings the blank', 'الورشة توفّر الخامة السادة'],
+  'wh.out.house': ['The printer or workshop brings the blank', 'المطبعة/الورشة توفّر الخامة السادة'],
   'wh.out.nothing': ['Nothing to issue', 'مفيش صرف'],
   'wh.out.issue': ['Issue', 'اصرف'],
   'wh.out.issueN': ['Issue {n}', 'اصرف {n}'],
@@ -62,7 +62,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.readyDone': ['{no}: the ready piece is issued for {order}', '{no}: القطعة الجاهزة اتصرفت لطلب {order}'],
   // ---------- «اتصرف بدون إذن» ----------
   'wh.out.used': ['“Used without a note”', '«اتصرف بدون إذن»'],
-  'wh.out.usedSub': ['Marked done before it was issued: taken by itself so printing never stops', 'القطعة اتعلّم عليها «خلصت» قبل ما تتصرف: اتخصمت لوحدها عشان الطباعة متقفش'],
+  'wh.out.usedSub': ['Marked done before it was issued: taken by itself so the order isn\'t held up', 'القطعة اتعلّم عليها «خلصت» قبل ما تتصرف: اتخصمت لوحدها عشان الطلب ما يقفش'],
   'wh.out.doneAt': ['Done {when}', 'خلصت {when}'],
   'wh.out.markedBy': ['marked by {name}', 'علّمها {name}'],
   'wh.out.gift': ['Gift', 'هدية'],

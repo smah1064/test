@@ -29,7 +29,7 @@ Object.assign(window.POD_STRINGS, {
   'sg.checkBoth': ['Check the height and weight: they don’t look right.', 'راجع الطول والوزن: الأرقام مش مظبوطة.'],
   'sg.checkHeight': ['Check the height: it doesn’t look right.', 'راجع الطول: الرقم مش مظبوط.'],
   'sg.needHeight': ['Type the height.', 'اكتب الطول.'],
-  'sg.noReturn': ['Every piece is printed for you, so it can’t be exchanged for another size. Please check before ordering.', 'كل قطعة بتتطبع مخصوص ليك، فمش هينفع تتبدل بمقاس تاني. اتأكد قبل ما تطلب.'],
+  'sg.noReturn': ['Every piece is made for you, so it can’t be exchanged for another size. Please check before ordering.', 'كل قطعة بتتعمل مخصوص ليك، فمش هينفع تتبدل بمقاس تاني. اتأكد قبل ما تطلب.'],
   // The cart: one tick for the clothing's sizes (owner, 28 Nov).
   'sg.cartConfirm': ['I checked the size guide: printed clothing can’t be exchanged for another size.', 'راجعت دليل المقاسات: الهدوم المطبوعة مش هينفع تتبدل بمقاس تاني.'],
   'sg.cartNeed': ['Tick the size check first.', 'علّم على مراجعة المقاسات الأول.'],

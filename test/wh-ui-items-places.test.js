@@ -224,7 +224,7 @@ test('two places: the five numbers, a row per place with its minimum, its reserv
   assert.match(html.split('data-wh-pl-row="total"')[1].split('</tr>')[0], /<td class="itp-tot"><b>٢٢٩<\/b>/, '131 + 72 on the shelves, 6 on the way, 20 at Al Nour');
   // The key, and the lines under their place's minimum with «اقتراحات التحويل» (to «التحويلات»).
   assert.match(text, /الرف لكل مكان لوحده · ملصق الـ QR هو هو في كل مكان/);
-  assert.match(text, /الطلبات بتتحجز وتتصرف من المخزن الرئيسي \(مكان الإنتاج\)/);
+  assert.match(text, /الطلبات بتتحجز من المخزن الرئيسي \(مكان التسليم\)/);
   const rule = html.split('data-wh-refill')[1].split('</div>')[0];
   assert.match(strip(rule), /٣ سطور تحت حد مكانها : المخزن الرئيسي أبيض L وأسود L، ومدينة نصر أسود M\. ٣١ قطعة تيجي بتحويل من مكان فيه زيادة، و٣ قطع بس في قائمة الشراء\./);
   assert.match(rule, /data-wh-view="tr"/);

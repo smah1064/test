@@ -44,7 +44,13 @@ const document = {
   getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], activeElement: null,
   createElement: () => ({ setAttribute() {}, style: {} }), body: { appendChild() {} },
 };
-const ctx = { window, document, Intl, Date, Math, JSON, Number, String, Object, Array, Set, Map, Promise, Error, encodeURIComponent, decodeURIComponent, setTimeout, clearTimeout };
+// The screen's «النهارده» / «امبارح» against the fixtures' day (3 Dec 2026, 2 pm in Cairo), whatever day the test runs.
+const NOW = Date.parse('2026-12-03T12:00:00Z');
+class FixedDate extends Date {
+  constructor(...a) { super(...(a.length ? a : [NOW])); }
+  static now() { return NOW; }
+}
+const ctx = { window, document, Intl, Date: FixedDate, Math, JSON, Number, String, Object, Array, Set, Map, Promise, Error, encodeURIComponent, decodeURIComponent, setTimeout, clearTimeout };
 vm.runInNewContext(read('public/vendor/qrcode-generator-1.4.4.js'), ctx);
 window.qrcode = ctx.qrcode;
 vm.runInNewContext(read('public/js/admin-warehouse.js'), ctx);
@@ -76,11 +82,11 @@ const ITEMS = [
   { id: 'mug', name: 'مج سيراميك', unit: 'piece', kind: 'blank', lines: [{ id: '', code: '2001', mode: 'stock', lowAt: 10, shelf: 60, reserved: 0, wasteHeld: 0, available: 60, atPlaces: { main: 60, nasr: 0 }, onTheWay: 0, between: 0, atWorkshops: 0, value: 2160 }] },
 ];
 const nm = (en, ar) => ({ en, ar });
-const SENT_AT = new Date(Date.now() - 60 * 1000).toISOString();
+const SENT_AT = new Date(NOW - 60 * 1000).toISOString(); // (a minute before the screen's fixed clock, NOW)
 const SENT_DAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(SENT_AT));
 const TR7 = {
   id: 'n7', no: 'TR-0007', type: 'transfer', status: 'sent', from: 'main', to: 'nasr', fromName: PLACES[0].name, toName: PLACES[1].name,
-  // (Sent today, whatever day the tests run on: «اتبعت النهارده». It was fixed to 3 Dec and failed after midnight.)
+  // (Sent «النهارده» by the screen's clock (FixedDate), whatever day the tests run on. It failed after midnight once.)
   at: SENT_AT, date: SENT_DAY, by: 'محمود حسن', pieces: 18, value: 1002,
   lines: [
     { materialId: 'tee', variantId: 'white|S', qty: 6, value: 570, name: nm('Plain cotton T-shirt · White S', 'تيشيرت قطن سادة · أبيض S'), code: '1001-01-01', unit: 'piece' },
@@ -246,7 +252,7 @@ test('the list for Management: the value on the way, each transfer\'s value and 
 test('send (picture 4a): the places, what Main has free under each box, the rule as typed, the value for prices only', async () => {
   const kit = await as({ perms: ['wh', 'wh.qty', 'wh.issue', 'wh.receive'] });
   const { st, html } = part(kit);
-  Object.assign(st, { open: null, filter: 'all', send: { from: 'main', to: 'nasr', order: ['tee', 'mug'], values: { tee: { 'white|S': '6' }, mug: { '': '12' } }, shown: {}, found: [], findQ: '', err: '', bad: [] }, at: { place: 'main', items: noMoney(ITEMS), time: Date.now() } });
+  Object.assign(st, { open: null, filter: 'all', send: { from: 'main', to: 'nasr', order: ['tee', 'mug'], values: { tee: { 'white|S': '6' }, mug: { '': '12' } }, shown: {}, found: [], findQ: '', err: '', bad: [] }, at: { place: 'main', items: noMoney(ITEMS), time: NOW } });
   let out = html(noMoney(LIST));
   let text = strip(out);
   assert.match(out, /<select id="tr-from"[^>]*>[^]*?value="main" selected/, 'from: the place picked');
@@ -272,7 +278,7 @@ test('send (picture 4a): the places, what Main has free under each box, the rule
   // Management: the value (pieces × about what one is worth).
   const kitM = await as({ perms: ['wh', 'wh.qty', 'wh.prices', 'wh.issue', 'wh.receive', 'approvals'], owner: true, mine: null });
   const pm = part(kitM);
-  Object.assign(pm.st, { send: { from: 'main', to: 'nasr', order: ['tee'], values: { tee: { 'white|S': '6' } }, shown: {}, found: [], findQ: '', err: '', bad: [] }, at: { place: 'main', items: ITEMS, time: Date.now() } });
+  Object.assign(pm.st, { send: { from: 'main', to: 'nasr', order: ['tee'], values: { tee: { 'white|S': '6' } }, shown: {}, found: [], findQ: '', err: '', bad: [] }, at: { place: 'main', items: ITEMS, time: NOW } });
   text = strip(pm.html(LIST));
   assert.match(text, /قيمة التحويل/);
   assert.match(text, /٦ × ١٠٠(٫٠٠)? ج\.م\. = ٦٠٠(٫٠٠)? ج\.م\./, '6 × 100 = 600');
@@ -351,10 +357,10 @@ test('the decide card (picture 4d): the places, the lines as counted, the photos
   assert.match(out, /data-l="بايظ">١</, 'the lines: sent / good / damaged / missing');
   assert.match(out, /data-whd-photo="n6\|1"/, 'its photos');
   assert.match(text, /٣٦/, 'the value');
-  assert.match(text, /مفيش «الورشة تتحمّل» هنا/);
+  assert.match(text, /مفيش «المطبعة\/الورشة تتحمّل» هنا/);
   assert.deepStrictEqual((out.match(/<button[^>]*data-whd-[^>]*>/g) || []).filter((x) => !/whd-zoom/.test(x)).map((x) => (x.match(/data-whd-[a-z-]+/) || [])[0]), ['data-whd-tr-ok'], 'one decision only');
   assert.match(out, /data-whd-tr-ok[^>]*>اعتمد: هالك علينا</);
-  assert.ok(!/data-whd-gap-ch|الورشة تتحمّل<\/b>/.test(out), 'no «الورشة تتحمّل» choice');
+  assert.ok(!/data-whd-gap-ch|الورشة تتحمّل<\/b>/.test(out), 'no «المطبعة/الورشة تتحمّل» choice');
   assert.strictEqual(D.waiting(), 1, '«الموافقات»\'s number counts it');
   // (Only the one transfer, under it on «التحويلات».)
   const box2 = { ...box, innerHTML: '' };

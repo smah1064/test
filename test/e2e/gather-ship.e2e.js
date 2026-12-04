@@ -74,7 +74,7 @@ test('rows say the order\'s progress; "finished" names the shelf; gather lists o
     assert.match(await row.textContent(), /Order \d+: 0 of 2 finished/);
     // The kind of job beside its one button (QA #4): no printing in house (#240), so it is «Send to printer or workshop»,
     // no «Start» / «Done».
-    assert.strictEqual(await row.locator('.pill.proc-tag.proc-print').textContent(), 'Print');
+    assert.strictEqual(await row.locator('.proc-tag.proc-print').textContent(), 'Print');
     assert.match(await row.locator(`[data-send-toggle="${big.items[0].id}"]`).textContent(), /Send to printer or workshop/);
     assert.strictEqual(await row.locator('[data-status="printing"], [data-status="printed"]').count(), 0, 'no «Start» / «Done»');
     assert.match(await page.locator('#up-next .queue-row', { has: page.locator(`[data-send-toggle="${one.items[0].id}"]`) }).textContent(), /One item: ships as soon as it is finished/);
@@ -211,11 +211,44 @@ test('as approved (QA #68): a finished one-item order reads "One item: ready"; a
     const row = page.locator('.queue-row', { has: page.locator(`[data-house-back="${two.items[0].id}"]`) });
     await row.waitFor();
     assert.strictEqual(await row.locator('[data-send-toggle]').count(), 0, 'no "send to printing house" while it is there');
-    assert.match(await row.locator('.pill.house-days').textContent(), /out since today/);
-    assert.match(await row.textContent(), /Al-Amal, sent /);
+    assert.match(await row.locator('.house-days').textContent(), /out since today/);
+    assert.match(await row.textContent(), /Al-Amal/);
     assert.doesNotMatch(await row.locator('.pill').allTextContents().then((x) => x.join('|')), /Queued/);
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await ctx.close();
+  }
+});
+
+test('#248: an item at a printer: its house line under the name, the name keeps its words whole (ar 360, en 360, ar 1366)', { timeout: 180000 }, async () => {
+  const o = await placeOrder(2, 'Squeeze Test');
+  await madeOutside(asOwner, o.items[1].id); // (one piece on the shelf: the order is in «جمّع واشحن», waiting for the other)
+  const h = await asOwner('/api/admin/houses', 'POST', { name: 'Cairo Print House', whatsapp: '01011113333' });
+  await asOwner(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['png'] });
+  for (const [lang, viewport] of [['ar', { width: 360, height: 780 }], ['en', { width: 360, height: 780 }], ['ar', { width: 1366, height: 900 }]]) {
+    const { ctx, page } = await signIn(lang, viewport);
+    try {
+      const card = page.locator(`[data-gather="${o.id}"]`);
+      await card.waitFor();
+      const m = await card.evaluate((el) => {
+        const li = [...el.querySelectorAll('.gather-items li')].find((x) => x.querySelector('.gather-house'));
+        const name = li.querySelector('.gather-item-name bdi');
+        const house = li.querySelector('.gather-house');
+        // Every word of the name on one line: the width of its longest word fits the name's box.
+        const r = document.createRange();
+        const words = name.textContent.split(/\s+/).filter(Boolean);
+        const c = document.createElement('canvas').getContext('2d');
+        c.font = getComputedStyle(name).font;
+        const longest = Math.max(...words.map((w) => c.measureText(w).width));
+        r.selectNodeContents(name);
+        return { nameW: name.getBoundingClientRect().width, longest, houseTop: house.getBoundingClientRect().top, nameBottom: li.querySelector('.gather-item-name').getBoundingClientRect().bottom, side: document.documentElement.scrollWidth <= innerWidth };
+      });
+      assert.ok(m.nameW + 1 >= m.longest, `${lang} ${viewport.width}: the name's longest word fits (${JSON.stringify(m)})`);
+      assert.ok(m.houseTop >= m.nameBottom - 1, `${lang} ${viewport.width}: the house line is under the name (${JSON.stringify(m)})`);
+      assert.ok(m.side, `${lang} ${viewport.width}: nothing sideways`);
+      assert.deepStrictEqual(page.errors, []);
+    } finally {
+      await ctx.close();
+    }
   }
 });

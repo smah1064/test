@@ -567,7 +567,7 @@ test('the words: one name per thing (a bill line names a stock item; a customer\
   // (W-95, the owner's rule of 3 Dec 2026: a stock item «صنف» of any kind; never a plain «خامات» for blanks and supplies both.)
   assert.deepStrictEqual(plain(WORDS['fin.b.c.mat']), ['Stock item', 'الصنف']);
   assert.deepStrictEqual(plain(WORDS['fin.b.matsOther']), ['Other stock items', 'أصناف تانية من المخزن']);
-  assert.deepStrictEqual(plain(WORDS['fin.chip.supplier']), ['Suppliers (blanks & supplies)', 'موردين (خامات سادة ومستلزمات)']);
+  assert.deepStrictEqual(plain(WORDS['fin.chip.supplier']), ['Suppliers (blanks, production supplies & packaging)', 'موردين (خامات سادة ومستلزمات إنتاج وتغليف)']);
   assert.deepStrictEqual(plain(WORDS['fin.rc.title']), ['Products and their blanks', 'المنتجات وخاماتها السادة']);
   assert.doesNotMatch(WORDS['fin.rc.blanksNote'][1], /تكلفة الطباعة/, 'supplies are not in the printing cost any more');
   for (const k of ['fin.mt.new', 'fin.md.titleNew']) assert.strictEqual(WORDS[k][1], 'صنف جديد');

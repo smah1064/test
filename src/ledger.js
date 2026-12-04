@@ -73,6 +73,8 @@ const FIXED = [
   // listed price; cleared when the bill is matched to the receipt note.)
   { code: '2120', kind: 'liability', name: L('Goods received, bill not entered', 'بضاعة وصلت ولم تصل فاتورتها'), sub: 'party' },
   { code: '2150', kind: 'liability', name: L('Printers & workshops', 'المطابع والورش'), sub: 'party' },
+  // D-75 (#249): the typed cost of what has no real cost yet when its order ships, until the real one arrives.
+  { code: '2160', kind: 'liability', name: L('Estimated costs, not recorded yet', 'تكاليف تقديرية لسه ما اتسجلتش') },
   { code: '2200', kind: 'liability', name: L('Cheques to pay', 'شيكات تحت الدفع') },
   { code: '2300', kind: 'liability', name: L("Customers' advance payments", 'دفعات مقدمة من العملاء') },
   { code: '2310', kind: 'liability', name: L("Customers' wallet credit", 'أرصدة العملاء (المحفظة)') },
@@ -488,7 +490,9 @@ function postPayables(db, out, ctx) {
     // (wh: a bulk issue names its account: packaging, W-22. A workshop's gap it pays for, stage 3 (W-46): Dr its account,
     // 2150 with the party, off what we owe it.)
     // (wh: «المخزن» W-78: a shortage at the warehouse's first count, Dr 3300 «أرباح محتجزة»: what the books had before it.)
-    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : ctx.usedAcc(m.materialId)) : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : m.kind === 'count' && m.opening ? '3300' : '5400';
+    // (#263: a gift copy's own blank, taken from stock for its item, is the gift's cost too: 5500, as its job charge is.)
+    const giftItem = Boolean(m.kind === 'use' && m.itemId && ctx.items.get(m.itemId) && ctx.items.get(m.itemId).item.gift);
+    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' || giftItem ? '5500' : ctx.usedAcc(m.materialId)) : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : m.kind === 'count' && m.opening ? '3300' : '5400';
     const stockAcc = ctx.stockAcc(m.materialId);
     const drLine = m.kind === 'charge' && m.partyId ? dr(acc, m.cost, { party: m.partyId }) : dr(acc, m.cost);
     // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
@@ -519,6 +523,7 @@ function postPayables(db, out, ctx) {
     out.push(entry(`sl-${l.id}`, l.date, l.createdAt, { type: 'stockLot', id: l.id, materialId: l.materialId }, memo, [dr(ctx.stockAcc(l.materialId), v), cr(l.opening ? '3300' : '5400', v)])); // wh: W-78
   }
   postReturnedMade(db, out, ctx);
+  postEstimates(db, out, ctx);
 }
 
 /**
@@ -535,7 +540,7 @@ function itemCostLines(db, itemId) {
   const add = (acc, v) => { if (v > 0) by.set(acc, round2((by.get(acc) || 0) + v)); };
   for (const m of db.stockMoves || []) {
     if (m.itemId !== itemId || m.kind !== 'use' || m.undone || !(Number(m.cost) > 0)) continue;
-    add(m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : usedAccountOf(db, m.materialId), round2(m.cost));
+    add(m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' || gift ? '5500' : usedAccountOf(db, m.materialId), round2(m.cost)); // (#263)
   }
   for (const j of db.jobCharges || []) if (j.itemId === itemId && !j.void && Number(j.amount) > 0) add(gift ? '5500' : '5200', round2(j.amount));
   const lines = [...by.entries()].map(([account, amount]) => ({ account, amount }));
@@ -553,6 +558,78 @@ const cleanCostLines = (v) => (Array.isArray(v) ? v.filter((x) => x && /^\d{4}$/
  *  - Management's decision «هالك» instead: a return note's line `{ to: 'waste', made: true, itemId?, costLines? }`
  *    moves its cost to 5400: Dr 5400 / Cr the same accounts, on the note's day. No 1345.
  */
+/**
+ * D-75 (Management, 4 Dec 2026, #249: "Books take the estimate"): on the day an order ships, its items' cost parts with
+ * no real cost yet are booked at the cost typed for the product, as «الأرباح والطلبات» counts them: a blank with no stock
+ * item used (5100), a printer's or workshop's job not priced yet (5200), «أخرى» (5150); a gift copy's at 5500. Dr the cost
+ * / Cr 2160 «تكاليف تقديرية لسه ما اتسجلتش». When the real cost arrives later (the job priced, a stock blank used), that
+ * part's estimate comes back off on that day (Dr 2160 / Cr the cost), and the real cost is booked as before. So the books
+ * and «الأرباح والطلبات» give the same result. A cancelled order is no sale: nothing is estimated for it. An item whose
+ * cost Management typed by hand (`actualCost`) is left as before.
+ */
+const EST_ACCOUNT = { blank: '5100', print: '5200', embroidery: '5200', other: '5150' };
+function postEstimates(db, out, ctx) {
+  const accounting = require('./accounting');
+  const costs = db.costs || {};
+  const PART = { blank: 'blank', ready: 'blank', supply: 'supply', packaging: 'packaging' };
+  // Each item's real costs with their days: stock used for it, and its printers' or workshops' priced charges.
+  const events = new Map();
+  const add = (id, e) => { if (!events.has(id)) events.set(id, []); events.get(id).push(e); };
+  for (const m of db.stockMoves || []) if (m.kind === 'use' && m.itemId && !m.undone && Number(m.cost) > 0) add(m.itemId, { day: m.date || dayOf(m.createdAt || m.at), stock: PART[ctx.kindOf(m.materialId)] || 'blank', cost: Number(m.cost) || 0 });
+  for (const c of db.jobCharges || []) if (!c.void && Number(c.amount) > 0) add(c.itemId, { day: c.date || dayOf(c.createdAt), house: !c.jobId ? 'whole' : c.process === 'embroidery' ? 'emb' : 'print', cost: Number(c.amount) || 0 });
+  /** The estimated parts with what was real up to `day`. */
+  const estimate = (item, evs, day) => {
+    let mat = null;
+    let house = null;
+    for (const e of evs) {
+      if (e.day > day) continue;
+      if (e.stock) { mat ||= { blank: 0, supply: 0, packaging: 0, hasBlank: false }; mat[e.stock] = round2(mat[e.stock] + e.cost); if (e.stock === 'blank') mat.hasBlank = true; }
+      if (e.house) { house ||= { whole: 0, wholeN: 0, print: 0, printN: 0, emb: 0, embN: 0 }; house[e.house] = round2(house[e.house] + e.cost); house[e.house + 'N'] += 1; }
+    }
+    const c = accounting.itemCost(costs, item, house || undefined, mat || undefined);
+    const est = {
+      blank: mat && mat.hasBlank ? 0 : round2(c.blank || 0),
+      print: house && (house.wholeN || house.printN) ? 0 : round2(c.print || 0),
+      embroidery: house && (house.wholeN || house.embN) ? 0 : round2(c.embroidery || 0),
+      other: round2(c.other || 0),
+    };
+    for (const k of Object.keys(est)) if (!(est[k] > 0)) est[k] = 0;
+    return est;
+  };
+  for (const o of db.orders || []) {
+    if (o.cancelled || !o.shipment || !o.shipment.shippedAt) continue;
+    const shipDay = dayOf(o.shipment.shippedAt);
+    for (const it of o.items || []) {
+      if (it.actualCost != null) continue;
+      const evs = events.get(it.id) || [];
+      const acc = (part) => (it.gift ? '5500' : EST_ACCOUNT[part]);
+      const src = { type: 'estimate', orderId: o.id, itemId: it.id, orderNo: o.number };
+      let prev = estimate(it, evs, shipDay);
+      const first = Object.entries(prev).filter(([, v]) => v > 0);
+      if (first.length) {
+        const total = round2(first.reduce((n, [, v]) => n + v, 0));
+        out.push(entry(`est-${it.id}`, shipDay, `${shipDay}T20:00:01.000Z`, src, L(`Order ${o.number} shipped: typed costs not recorded yet (estimate)`, `الطلب ${o.number} اتشحن: تكاليف مكتوبة لسه ما اتسجلتش (تقديري)`), [...first.map(([k, v]) => dr(acc(k), v)), cr('2160', total)]));
+      }
+      // The real cost arriving later: the estimate of that part comes back off on its day.
+      const later = [...new Set(evs.filter((e) => e.day > shipDay).map((e) => e.day))].sort();
+      for (const d of later) {
+        const now = estimate(it, evs, d);
+        const lines = [];
+        let back = 0;
+        for (const k of Object.keys(now)) {
+          const diff = round2(prev[k] - now[k]);
+          if (diff > 0) { lines.push(cr(acc(k), diff)); back = round2(back + diff); }
+          if (diff < 0) { lines.push(dr(acc(k), -diff)); back = round2(back + diff); }
+        }
+        if (lines.length && back !== 0) {
+          out.push(entry(`est-${it.id}-${d}`, d, `${d}T20:00:02.000Z`, src, L(`Order ${o.number}: real cost recorded, estimate taken back`, `الطلب ${o.number}: التكلفة الحقيقية اتسجلت، والتقديري اترجع`), back > 0 ? [dr('2160', back), ...lines] : [...lines, cr('2160', -back)]));
+        }
+        prev = now;
+      }
+    }
+  }
+}
+
 function postReturnedMade(db, out, ctx) {
   for (const l of db.stockLots || []) {
     if (l.source !== 'readyReturn' || l.void || l.voided) continue;

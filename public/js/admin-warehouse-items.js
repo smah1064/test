@@ -765,19 +765,61 @@
   function movesCard(kit, page) {
     const { esc, t } = kit;
     const m = page.item;
-    const notes = (page.notes || []).slice(0, 5);
+    // (No printing in house, picture ni-w2: its moves taken with no slip, «من غير إيصال»; js/admin-warehouse-noslip.js.)
+    const NS = window.AdminWarehouseNoSlip && window.AdminWarehouseNoSlip.cardRow ? window.AdminWarehouseNoSlip : null;
+    const notes = (NS ? NS.merge(page.notes, page.noSlip) : page.notes || []).slice(0, 5);
     const rows = notes.map((n) => {
+      if (NS && n.noSlip) return NS.cardRow(kit, n, { lines: noteLines(kit, n, m) || m.name });
       const mv = noteMove(n, m.id);
       const tg = mv.qty != null ? `<span class="tg ${mv.cls}" dir="ltr">${esc(mv.sign)}${esc(kit.num(mv.qty))}</span>` : n.type === 'count' ? '<span class="tg" dir="ltr">±</span>' : kit.noteTag(n.type);
       const what = noteWhat(kit, n);
       const sub = [noteLines(kit, n, m), n.reason, n.note, n.opening ? t('wh.items.realStart') : '', kit.who(n.by), kit.when(n.at) || kit.day(n.date)].filter(Boolean);
-      const state = n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : '';
+      const state = `${n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : ''}${NS && NS.isAfter(n) ? ` ${NS.afterTag(kit)}` : ''}`;
       return kit.row(tg, `${kit.noteNo(n.no)}${what ? `${esc(sep(kit))}<bdi>${esc(what)}</bdi>` : ''}${state}`, esc(sub.join(sep(kit))));
     });
     return `<div class="wcard wh-it-moves" data-wh-moves>
       <div class="whead"><h2>${esc(t('wh.items.moves'))}</h2><button type="button" class="link small btn-link wh-it-all" data-wh-items-allmoves>${esc(t('wh.items.movesAll', { n: kit.num(5) }))}</button></div>
       ${rows.length ? `<div class="wrows">${rows.join('')}</div>` : kit.empty(t('wh.items.noMoves'))}
     </div>`;
+  }
+  /**
+   * No printing in house, stage 3 (proposal 13, picture ni-w6b): «عند المطابع والورش», every piece of ours there by slip
+   * and order; a cancelled order's are free («فاضيين») with «اطلب رجوعهم»; those set aside for an order say when.
+   */
+  function atHouseCard(kit, page) {
+    const { esc, t } = kit;
+    const rows = page.atHouse || [];
+    if (!rows.length) return '';
+    const m = page.item;
+    const q = kit.seesQty();
+    const byId = new Map((m.lines || []).map((l) => [l.id, l]));
+    const body = rows.map((r, i) => {
+      const line = byId.get(r.variantId);
+      const sub = r.free ? t('wh.items.hs.free', { order: kit.ltr(r.orderNo), day: r.free.cancelledAt ? kit.day(new Date(r.free.cancelledAt).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' })) : '' }) : r.asideAt ? t('wh.items.hs.aside', { when: kit.when(r.asideAt) }) : '';
+      const tag = r.free ? ` ${kit.tag(t('wh.ws.tagFree'), 'amber')}` : r.asideAt ? ` ${kit.tag(t('wh.ws.tagAside'), 'green')}` : '';
+      const ask = r.free ? `<button type="button" class="btn btn-sm" data-wh-ask-back="${i}">${esc(t('wh.items.hs.ask'))}</button>` : '';
+      return {
+        cls: r.free ? 'flag' : '',
+        cells: [`🏭 ${esc(kit.tr(r.partyName))}`, `${esc(linePart(kit, line) || '')}${line && line.code ? `<small>${kit.code(line.code)}</small>` : ''}`, `${r.free ? '' : kit.code(r.orderNo)}${tag}${sub ? `<small>${esc(sub)}</small>` : ''}`, kit.noteNo(r.hoNo), q && r.left != null ? kit.num(r.left) : '—', ask],
+      };
+    });
+    const total = rows.reduce((n, r) => n + (Number(r.left) || 0), 0);
+    const cols = [[t('wh.items.hs.house')], [t('wh.items.hs.line')], [t('wh.items.hs.for')], [t('wh.col.note')], [t('wh.col.qty'), 'n'], ['']];
+    return `<div class="wcard wh-it-houses" data-wh-houses>
+      <div class="whead"><h2>🏭 ${esc(t('wh.items.pl.atWs'))}<small>${esc(t('wh.items.hs.sub', { name: m.name }))}</small></h2></div>
+      ${kit.table(cols, body, q ? [esc(t('wh.ws.total')), '', '', '', kit.num(Math.round(total * 1000) / 1000), ''] : null, 'stack')}
+    </div>`;
+  }
+  /** «اطلب رجوعهم»: a WhatsApp message to the printer or workshop for our free pieces there. */
+  function askBack(kit, page, i) {
+    const r = (page.atHouse || [])[Number(i)];
+    if (!r) return;
+    const line = (page.item.lines || []).find((l) => l.id === r.variantId);
+    const name = [page.item.name, linePart(kit, line)].filter(Boolean).join(' ');
+    const said = kit.seesQty() && r.left != null
+      ? kit.t('wh.items.hs.askMsg', { house: kit.tr(r.partyName), n: kit.num(r.left), name, order: r.orderNo, no: r.hoNo })
+      : kit.t('wh.items.hs.askMsgNoQty', { house: kit.tr(r.partyName), name, order: r.orderNo, no: r.hoNo });
+    kit.whatsapp(said, r.phone || '');
   }
   // ---------- Phase 2: several places of ours (pictures pl-3a, pl-3b; W-86, W-90 points 6, 7, 12) ----------
   /** Two places of ours or more (with one, the page is exactly as before). */
@@ -997,12 +1039,15 @@
   function movesTable(kit, page) {
     const { esc, t } = kit;
     const m = page.item;
-    const notes = (page.notes || []).slice(0, 5);
+    // (No printing in house, picture ni-w2: its moves taken with no slip, «من غير إيصال»; js/admin-warehouse-noslip.js.)
+    const NS = window.AdminWarehouseNoSlip && window.AdminWarehouseNoSlip.tableRow ? window.AdminWarehouseNoSlip : null;
+    const notes = (NS ? NS.merge(page.notes, page.noSlip) : page.notes || []).slice(0, 5);
     const qty = kit.seesQty();
     let moved = false;
     const rows = notes.map((n) => {
+      if (NS && n.noSlip) return NS.tableRow(kit, n, { lines: noteLines(kit, n, m) || m.name, place: plTag(kit, n.placeId || 'main'), qty });
       const mine = (n.lines || []).filter((l) => l.materialId === m.id);
-      const state = n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : '';
+      const state = `${n.status === 'waiting' ? ` ${kit.tag(t('wh.items.waits'), 'amber')}` : n.status === 'cancelled' || n.cancelled ? ` ${kit.tag(t('wh.items.cancelled'))}` : ''}${NS && NS.isAfter(n) ? ` ${NS.afterTag(kit)}` : ''}`;
       const lines = noteLines(kit, n, m);
       const what = n.type === 'transfer' ? '' : noteWhat(kit, n);
       const trState = n.type === 'transfer' ? (n.status === 'sent' ? t('wh.items.pl.trOnWay') : n.status === 'received' ? t('wh.items.pl.trArrived') : '') : '';
@@ -1014,7 +1059,8 @@
           : n.type === 'back' ? way(kit, houseTag(kit, n.partyId), plTag(kit, here, 'to')) : plTag(kit, here);
       let q = '';
       if (qty) {
-        const isMove = ['transfer', 'handover', 'back'].includes(n.type);
+        // (A slip made after the fact, picture ni-w2: its pieces were used, not held at the printer or workshop.)
+        const isMove = ['transfer', 'handover', 'back'].includes(n.type) && !n.afterUse;
         const has = mine.some((l) => QTY_FIELDS.some((k) => typeof l[k] === 'number'));
         const sum = r3(mine.reduce((x, l) => x + QTY_FIELDS.reduce((y, k) => y + (Number(l[k]) || 0), 0), 0));
         if (isMove && has) { moved = true; q = `<bdi class="l">⇄ ${esc(kit.num(sum))}</bdi>`; } else {
@@ -1274,7 +1320,8 @@
         ${nums}
         ${grid}
       </div>
-      ${lower}`;
+      ${lower}
+      ${atHouseCard(kit, page)}`;
   }
 
   // ---------- A new item, or its details ----------
@@ -1607,6 +1654,7 @@
         if (at('[data-wh-min-save]')) { await saveMins(kit, data); return true; }
       }
       if (at('[data-wh-items-allmoves]') && data && data.page) { kit.open('rep', { r: 'moves', mid: data.page.item.id }); return true; }
+      { const x = at('[data-wh-ask-back]'); if (x && data && data.page) { askBack(kit, data.page, x.dataset.whAskBack); return true; } }
       if (at('[data-wh-items-modes]') && data && data.page) {
         const m = data.page.item;
         const own = {};

@@ -519,7 +519,13 @@
         // (How it is printed joins the line once the proof is here: it was the proof box's only new fact. Owner, 29 Nov.)
         const pr = proofs.get(item.designId);
         const how = pr && pr.state === 'ok' ? procNames(pr.proof) : '';
-        const printed = esc(POD.tMade('cart.printed', { sides: POD.sidesText(item.sides) }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))) + (how ? SEP() + how : ''));
+        // (Embroidery is not printing: an embroidered side says so, «التطريز:», and print with embroidery «الطباعة والتطريز:».
+        // From the proof's sides when it is here, else the side itself: #159.)
+        const embSide = (s) => Boolean(s && (s.process === 'embroidery' || /embroider|تطريز/i.test(typeof s === 'object' ? JSON.stringify(s.name || '') : String(s))));
+        const sideList = (pr && pr.state === 'ok' && pr.proof && Array.isArray(pr.proof.sides) && pr.proof.sides.length ? pr.proof.sides.map((s) => ({ ...s, process: pr.proof.method === 'embroidery' && !s.process ? 'embroidery' : s.process })) : item.sides || []).filter(Boolean);
+        const embN = sideList.filter(embSide).length;
+        const lineKey = embN && embN === sideList.length ? 'cart.embroidered' : embN ? 'cart.printedEmb' : 'cart.printed';
+        const printed = esc(POD.tMade(lineKey, { sides: POD.sidesText(item.sides) }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))) + (how ? SEP() + how : ''));
         // Packs (100 cards × 2 + 1000 cards): the copies, never "3 pieces" (QA 25 Nov).
         const copies = !isNames && pieces > 1 ? POD.packCopies(lines) : null;
         const badge = names > 1 ? `<span class="cart-copies">${esc(t(names % 100 >= 3 && names % 100 <= 10 ? 'cart.copies.few' : 'cart.copies', { n: POD.num(names) }))}</span>`

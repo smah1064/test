@@ -272,6 +272,8 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
   .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
   .fin-lines td.fin-lc-text, .fin-lines td.fin-lc-mat { grid-column: 1 / -1; }
+  /* (The asset tick and «نوعها» under a line: the line's whole width, not half of it: #250.) */
+  .fin-lines tr.fin-asset-row > td { grid-column: 1 / -1; }
   .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
   .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
   .fin-lines .fin-lt b { font-size: 15.5px; }
@@ -460,6 +462,7 @@ dialog.fin-dlg.fin-br-big.side { position: fixed; inset-block: 68px 0; inset-inl
 .fin-br-docked .fin-lines tr { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .fin-br-docked .fin-lines td { border: 0; padding: 0 !important; width: auto !important; }
 .fin-br-docked .fin-lines td.fin-lc-text, .fin-br-docked .fin-lines td.fin-lc-mat { grid-column: 1 / -1; }
+.fin-br-docked .fin-lines tr.fin-asset-row > td { grid-column: 1 / -1; }
 .fin-br-docked .fin-lines .fin-cl { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 4px; }
 .fin-br-docked .fin-lines .fin-lt { text-align: start; padding-top: 0 !important; align-self: center; }
 .fin-br-docked .fin-lines .fin-ldel { justify-self: end; align-self: center; }

@@ -255,7 +255,8 @@ window.AdminAccounts = (() => {
     // Only when there is something to give back (today's own words, QA #45).
     const toRefund = tt.refundDue > 0 ? `<p class="na-note warn acc-refund"><b>${esc(t('acc.refundDue'))}: ${money(tt.refundDue)}</b><span>${esc(t('acc.refundDueSub'))}</span></p>` : '';
     const sales = [
-      [P().plural('acc.nOrders', tt.orders), P().plural('acc.nItems', tt.items)].join(SEP()),
+      // (#260: sales count paid orders only; the unpaid ones are on their own line under it.)
+      [tt.unpaidOrders ? P().plural('acc.nPaidOrders', tt.orders) : P().plural('acc.nOrders', tt.orders), P().plural('acc.nItems', tt.items)].join(SEP()),
       // (Refunds taken off it and the orders cancelled in the period, said where the sales are. QA #52.)
       tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '',
       tt.cancelled > 0 ? P().plural('acc.cancelledCount', tt.cancelled) : '',
@@ -270,6 +271,7 @@ window.AdminAccounts = (() => {
     ].map((s) => (s ? esc(s) : '')), money(tt.otherCosts)) : '';
     const statement = `<div class="na-card acc-st"><h2 class="na-h2">${esc(t('acc.stTitle'))}</h2><div class="acc-sum">
         ${stLine(esc(t('acc.revenue')), sales, money(tt.revenue))}
+        ${tt.unpaidOrders ? stLine(esc(t('acc.unpaidLead')), esc([P().plural('acc.nOrders', tt.unpaidOrders), P().plural('acc.nItems', tt.unpaidItems), t('acc.unpaidNotCounted')].join(SEP())), money(tt.unpaidSales), 'acc-unpaid-line') : ''}
         ${stLine(esc(t('acc.making')), [esc(t('acc.makingSub')), giftSub], money(tt.itemCost))}
         ${stLine(esc(t('acc.shippingCost')), esc(t('acc.shipCharged', { v: money(tt.shippingCharged) })), money(tt.shippingCost))}
         ${stLine(esc(t('acc.grossProfit')) + approx, tt.revenue ? esc(t('acc.marginLine', { v: num(tt.margin) })) : '', money(tt.grossProfit), `t${rough ? ' rough' : ` ${cls(tt.grossProfit)}`}`)}

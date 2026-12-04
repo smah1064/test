@@ -655,7 +655,7 @@ const REFUSED_AREAS = {
   files: ['the print files', 'ملفات الطباعة'], houses: ['the printers & workshops', 'المطابع والورش'], library: ['Ready designs', 'التصميمات الجاهزة'],
   notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
   'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
-  queue: ['the print queue', 'قائمة الطباعة'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
+  queue: ['Production', 'الإنتاج'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
 };
 function refusedArea(key) {
   const m = /^\S+ \/api\/admin\/([a-z-]+)/.exec(String(key));
@@ -1613,6 +1613,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       })(),
       reviseLink: reviseLinkOf(order, item),
       filesMatchApproval: d ? approvedFilesMatch(item, d) : false,
+      // #257: paid or waiting for payment (a state, not an amount: Operations see it on order rows too).
+      paid: !order.payment || order.payment.status === 'paid',
     };
   }
 
@@ -4754,6 +4756,29 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ordersHere = (req) => cookieOf(req, ORDERS_COOKIE).split('|').slice(0, 8)
     .map((x) => x.split('~')).filter(([id, key]) => UUID_RE.test(id || '') && LINK_KEY_RE.test(key || ''))
     .map(([id, key, mark]) => [id, key, sameSecret(mark || '', placedMark(id, key))]);
+  /**
+   * #254 B (owner, 4 Dec 2026: guest orders join the account): a signed-in customer's guest orders placed from THIS
+   * browser (the signed "placed here" mark, never the link alone) and with the account's own mobile go on the account.
+   * Never by mobile alone (#57: anyone can sign up with someone else's number). The account page calls it; the
+   * cookie only travels to /api/orders, so sign-up and sign-in can't do it themselves.
+   */
+  app.post('/api/orders/here/attach', (req, res) => {
+    const me = currentCustomer(req);
+    if (!me) throw new HttpError(401, 'acctSignIn');
+    const here = new Map(ordersHere(req).filter(([, , placed]) => placed).map(([id, key]) => [id, key]));
+    if (!me.phone || !here.size) return res.json({ attached: 0 });
+    const attached = store.mutate((db) => {
+      let n = 0;
+      for (const x of db.orders || []) {
+        if (x.customerId || !here.has(x.id) || !x.linkKey || !sameSecret(here.get(x.id), x.linkKey)) continue;
+        if (!x.customer || x.customer.phone !== me.phone) continue;
+        x.customerId = me.id;
+        n += 1;
+      }
+      return n;
+    });
+    res.json({ attached });
+  });
   function rememberOrderHere(req, res, order) {
     if (!order || !order.linkKey || order.customerId) return;
     const list = [[order.id, order.linkKey, true], ...ordersHere(req).filter(([id]) => id !== order.id)].slice(0, 8);
@@ -5010,7 +5035,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     items.forEach((it, i) => {
       const d = designs[i];
       const a = approvals[d.id];
-      if (a) recordApproval(it, d, { via: 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
+      // (#257: a ready design added as it is has no proof the customer looked at: `via: 'ready'`, «✓ تصميم جاهز».)
+      if (a) recordApproval(it, d, { via: readyDesign(d) ? 'ready' : 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
       it.preflight = d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : null;
       // Without approvals (switched off for older setups) the job goes straight to the queue.
       const reasons = requireApproval || a ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
@@ -7001,6 +7027,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const o = store.getOrder(order.id);
         if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
         const now = new Date().toISOString();
+        // (#269: a returned ready-made piece is one real piece: never given beyond what is left on the shelf. Blanks keep
+        // "never a block": their counts can lag the shelf.)
+        if (warehouse.kindOf(db, m) === 'ready' && qty > stock.lotsOf(db, m.id).reduce((n, l) => n + l.left, 0) + 1e-9) throw new HttpError(409, 'readyGone');
         const ex = { id: crypto.randomUUID(), materialId: m.id, name: m.name, unit: m.unit, qty, gift };
         // (Out of stock it's still given: owed at the highest listed price, put right by the next bill.)
         ex.moveId = stock.consume(db, { materialId: m.id, qty, kind: 'use', date: finance.dayOf(now), at: now, id: crypto.randomUUID(), itemId: ex.id, orderNo: o.number, note: 'gift', by: whoName(req) }).id;
@@ -9668,13 +9697,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
   }
   /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */
-  const adminOrderRows = () => [...store.listOrders()].reverse().map((o) => ({
+  const adminOrderRows = () => {
+    const whNs = whRoutes.noSlipAll(); // wh: the items handed to a printer or workshop with no slip (picture ni-w2), once
+    return [...store.listOrders()].reverse().map((o) => ({
     ...publicOrder(o, payFor(o)),
     // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
     payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
     delivery: o.delivery || null,
     customer: adminCustomer(o.customer),
-    items: o.items.map((item, i) => adminItem(o, item, i)),
+    items: o.items.map((item, i) => ({ ...adminItem(o, item, i), ...(whNs.has(item.id) ? { noSlip: whNs.get(item.id) } : {}) })), // wh:
     extras: (o.extras || []).map((x) => ({ ...x })),
     notifications: o.notifications || null,
     // (The team's own: why it was cancelled, refunds, notes. QA #9.)
@@ -9682,6 +9713,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     refunds: o.refunds || [],
     teamNotes: o.teamNotes || [],
   }));
+  };
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
     const orders = adminOrderRows();
     // A page for the dashboard's filters (?view=…), or only some orders (?ids=…: a job's order), or all of them.
@@ -11702,8 +11734,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const pieces = lines.reduce((n, l) => n + l.qty, 0);
     // (A step at its own price when the list has one for that method: Management, 30 Nov. A job sent whole uses the
     // item's own method when it has one (a booklet is «paper»), then any-method lines: QA #154.)
-    const procs = dispatch.processesOf(item).filter((x) => x !== 'embroidery');
-    const how = step ? step.process : procs.length === 1 ? procs[0] : undefined;
+    // (An embroidery-only item sent whole is priced from the workshop's embroidery line: #247. With print too, the
+    // print's method decides, and the embroidery is its own step or its own charge.)
+    const all = dispatch.processesOf(item);
+    const procs = all.filter((x) => x !== 'embroidery');
+    const how = step ? step.process : procs.length === 1 ? procs[0] : !procs.length && all.includes('embroidery') ? 'embroidery' : undefined;
     const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, houseId, { productId: item.productId, size: l.size }, how) }));
     const price = priced.every((l) => l.price) ? priced[0].price : null;
     const amount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;
@@ -11987,6 +12022,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const step = job ? plan.steps.find((x) => x.id === job.step) : null;
       const resend = Boolean(job && job.house && job.house.state === 'away');
       if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+      // wh: the blanks going with it, on one slip (picture ni-w1a, `slip: { place, lines }`): checked before anything is
+      // made or sent (a refusal stops the send), made with the send below.
+      const whSlip = !['printed', 'shipped'].includes(item.status) && req.body && req.body.slip && typeof req.body.slip === 'object' ? req.body.slip : null; // wh:
+      if (whSlip) whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, dry: true }); // wh:
+      let whMade = null; // wh:
       // (Held while its files are made and the message goes out: no corrected file meanwhile. #240.)
       sendingItems.add(item.id);
       held = item.id;
@@ -12070,6 +12110,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         to: channel === 'email' ? house.email : `+${wa}`, files: files.map((f) => f.label), at: new Date().toISOString(), status: result.status,
       };
       store.mutate(() => {
+        // wh: the slip, made now; refused now (the shelf changed while the message went out): the send stands and says
+        // so, and the slip is made from «المخزن» → «الورش».
+        if (whSlip) { // wh:
+          try { whMade = whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, at: record.at }); } catch (e) { whMade = { error: e.key ? i18n.format(e.key, e.params || {}, lang) : String(e.message || e) }; } // wh:
+        } // wh:
         // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
         // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
         if (!['printed', 'shipped'].includes(item.status)) {
@@ -12116,7 +12161,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           }
         }
       });
-      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
+      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)), ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.asides && whMade.asides.length ? { slipAside: whMade.asides } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}) }); // wh: slip / slipsMore (the other places' slips waiting for «سلّم», stage 2) / slipAside (our free pieces at the printer set aside, stage 3) / slipError
     } catch (e) {
       next(e);
     } finally {

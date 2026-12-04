@@ -3,9 +3,9 @@
 // «المخزن» on the production screen (js/admin.js `// wh:` wiring; pictures wh-4 and wh-5): under each paid piece in
 // «الإنتاج» the warehouse line («جاهز للصرف» with the shelf, «مستني الخامة» when the shelf is short) and its button
 // («اصرف ٢» / «اصرف برضه»): pressed, the piece is issued on an OUT note and its line goes; the job card says the same;
-// in the job's «ابعت للورشة» form, «📦 إيصال تسليم خامات» opens «المخزن» → «الورش» with a slip for that piece and the
-// place picked; Finance (no «wh.issue») sees the line with no button; both languages; a phone with nothing sideways;
-// no page or console errors. WH_SHOTS=<dir> saves a picture of the production screen.
+// in the job's «إرسال للمطبعة/الورشة» form, «الخامة السادة اللي رايحة معاها» lists that piece's blank (picture ni-w1a; the slip goes
+// with the send, test/e2e/wh-send.e2e.js); Finance (no «wh.issue») sees the line with no button; both languages; a
+// phone with nothing sideways; no page or console errors. WH_SHOTS=<dir> saves a picture of the production screen.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
@@ -120,7 +120,7 @@ test('Management: the warehouse line and its button on each piece; «اصرف ٢
   await ctx.close();
 });
 
-test('the job\'s «ابعت للورشة» form: «📦 إيصال تسليم خامات» opens «الورش» with a slip for the piece and the place picked', async () => {
+test('the job\'s «إرسال للمطبعة/الورشة» form: «الخامة السادة اللي رايحة معاها» lists the piece\'s blank (picture ni-w1a), with no second slip button', async () => {
   const o = await tee('black', 'L', 1, 'كريم عادل');
   const { ctx, page } = await open();
   await goTab(page, 'queue');
@@ -128,16 +128,14 @@ test('the job\'s «ابعت للورشة» form: «📦 إيصال تسليم خ
   await rowOf(page, o.id).locator('[data-send-toggle]').click();
   await page.waitForSelector('#na-panel [data-send-panel]');
   await page.check(`#na-panel [data-send-house][value="${houseId}"]`);
-  await page.waitForSelector('#na-panel [data-wh-slip]');
-  assert.match(await page.textContent('#na-panel [data-wh-slip]'), /إيصال تسليم خامات/);
-  await page.click('#na-panel [data-wh-slip]');
-  await page.waitForSelector('#tab-warehouse:not([hidden]) #wh-root .ws-new [data-ws-give]');
-  assert.strictEqual(await page.inputValue('#wh-root [data-ws-house]'), `h-${houseId}`);
-  assert.match(await page.textContent('#wh-root .ws-new'), /تيشيرت قطن سادة/);
+  await page.waitForSelector(`#na-panel [data-whs="${o.id}"] [data-whs-q]`);
+  const block = (await page.textContent(`#na-panel [data-whs="${o.id}"]`)).replace(/[\u2066-\u2069]/g, '');
+  for (const re of [/الخامة السادة اللي رايحة معاها/, /تيشيرت قطن سادة/, new RegExp(o.no)]) assert.match(block, re);
+  assert.strictEqual(await page.inputValue(`#na-panel [data-whs="${o.id}"] [data-whs-q]`), '1');
+  assert.strictEqual(await page.locator('#na-panel [data-wh-slip]').count(), 0, 'one way: the slip goes with the send');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
-
 test('Finance (no «wh.issue») sees the line with no button; English; a phone with nothing sideways', async () => {
   const o = await tee('black', 'L', 1, 'سارة أحمد');
   {
