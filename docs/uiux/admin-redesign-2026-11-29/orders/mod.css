@@ -1,0 +1,42 @@
+/* All orders inside the new layout (mock-up): one toolbar, calmer rows, "open the order" opens the one-place panel. */
+body.na #order-filters .of-card { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; }
+body.na .of-search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+body.na .of-search input { width: 100%; min-height: 44px; border-radius: 12px; background: #fff; font-size: 15px; }
+body.na .of-bar { grid-column: 2; grid-row: 1; display: flex; gap: 8px; align-items: center; margin: 0; }
+body.na .of-bar .btn, body.na .of-bar select { min-height: 44px; }
+body.na .of-chips { grid-column: 1 / -1; margin: 0; }
+body.na #of-more { grid-column: 1 / -1; }
+body.na #tab-orders .orders-card { border-radius: 14px; }
+body.na #tab-orders table.orders td { padding: 12px 14px; vertical-align: middle; }
+body.na #tab-orders table.orders td:nth-child(5) .order-state { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; margin-inline-end: 10px; }
+body.na #tab-orders table.orders td:nth-child(5) { text-align: end; white-space: nowrap; }
+body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 8px; }
+.na-payline { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid #e2b93b; background: #fff8e1; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 15px; }
+.na-payline .btn { min-height: 40px; }
+/* the page's own order box inside the one-place panel */
+body.na #tab-orders tr.ship-row { display: none; }
+.na-order.na-real header .pill { margin: 0; }
+.na-order.na-real .ship-box { border: 0; background: transparent; padding: 0; margin: 0; display: grid; gap: 12px; box-shadow: none; }
+.na-order.na-real .ship-head { display: flex; gap: 8px; justify-content: flex-end; } .na-order.na-real .ship-head h3, .na-order.na-real .ship-head > .pill { display: none; }
+.na-order.na-real .ship-box > div, .na-order.na-real .ship-box > dl, .na-order.na-real .ship-box > p, .na-order.na-real .ship-box > form { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0; }
+.na-order.na-real .ship-box > .ship-head { background: transparent; border: 0; padding: 0; }
+.na-order.na-real .ship-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; } .na-order.na-real .ship-steps li { padding: 8px 6px; font-size: 12.5px; }
+.na-order.na-real .ship-fields { grid-template-columns: 1fr 1fr; }
+.na-order.na-real .btn { min-height: 44px; }
+@media (max-width: 999px) {
+  body.na #order-filters .of-card { grid-template-columns: 1fr; }
+  body.na .of-bar { grid-column: 1; grid-row: auto; flex-wrap: nowrap; } body.na .of-bar > * { flex: 1 1 0; min-width: 0; } body.na .of-bar label { display: none; }
+  .na-payline .btn { min-height: 44px; flex: 1 1 100%; }
+  .na-order.na-real .ship-steps { grid-template-columns: 1fr 1fr; } .na-order.na-real .ship-fields { grid-template-columns: 1fr; }
+  /* an order as a short card: number and date; customer; pictures and total; state and "open" */
+  body.na #tab-orders table.orders tr.order-row { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px; }
+  body.na #tab-orders table.orders tr.order-row > td:nth-child(1) { grid-area: 1 / 1 / auto / span 2; }
+  body.na #tab-orders table.orders tr.order-row > td:nth-child(2) { grid-area: 2 / 1 / auto / span 2; }
+  body.na #tab-orders table.orders tr.order-row > td:nth-child(3) { grid-area: 3 / 1; }
+  body.na #tab-orders table.orders tr.order-row > td:nth-child(4) { grid-area: 3 / 2; align-self: center; font-weight: 800; font-size: 16px; }
+  body.na #tab-orders table.orders tr.order-row > td:nth-child(5) { grid-area: 4 / 1 / auto / span 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: normal; text-align: start; }
+  body.na #tab-orders table.orders td:nth-child(5) .order-state { margin: 0; }
+  body.na #tab-orders table.orders tr.order-row > td:nth-child(1) strong { font-size: 16px; }
+  body.na #tab-orders table.orders tr.order-row > td:nth-child(1) .muted { display: inline; margin-inline-start: 8px; }
+  body.na #tab-orders table.orders tr.order-row > td:nth-child(1) .muted:last-child { display: none; }
+}

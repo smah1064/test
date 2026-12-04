@@ -1,0 +1,296 @@
+<title>Same Design, More Products</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* One decision on one page: today's way, the five new steps with their pictures, the rules, then the questions.
+   Quiet paper; the screenshots carry the colour. Same binder look as the dashboard redesign the owner approved. */
+:root {
+  --paper: #f4f4f1; --card: #ffffff; --ink: #1b1c20; --ink-2: #4a4d57; --ink-3: #686c78; --line: #d9d9d3;
+  --mark: #ca3d1a; --mark-ink: #a5300f; --good: #116b43; --warn: #8a5a00; --stage: #e6e6e1; --tint: #ecece7;
+  --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #15161a; --card: #1e2026; --ink: #ecedf0; --ink-2: #c0c3cc; --ink-3: #9a9eaa; --line: #353842;
+  --mark: #ff7a52; --mark-ink: #ff9a7a; --good: #5fd19a; --warn: #e8b84e; --stage: #101114; --tint: #262830; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #15161a; --card: #1e2026; --ink: #ecedf0; --ink-2: #c0c3cc; --ink-3: #9a9eaa; --line: #353842;
+  --mark: #ff7a52; --mark-ink: #ff9a7a; --good: #5fd19a; --warn: #e8b84e; --stage: #101114; --tint: #262830; color-scheme: dark }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 1200px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3, p, ul, ol, figure { margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: clamp(21px, 3.2vw, 27px); line-height: 1.2; font-weight: 700; text-wrap: balance; }
+h3 { font-size: 17px; line-height: 1.35; font-weight: 600; }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 70ch; }
+.eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.top { display: flex; flex-direction: column; gap: 14px; }
+.sec { display: flex; flex-direction: column; gap: 16px; }
+.sec-head { position: relative; padding: 10px 0 0 14px; display: flex; flex-direction: column; gap: 6px; }
+.sec-head::before, .sec-head::after { content: ""; position: absolute; background: var(--mark); }
+.sec-head::before { left: 0; top: 0; width: 22px; height: 2px; } .sec-head::after { left: 0; top: 0; width: 2px; height: 22px; }
+.sec-head p { color: var(--ink-2); max-width: 74ch; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; min-width: 0; }
+.box ul, .box ol { padding-left: 20px; display: grid; gap: 7px; color: var(--ink-2); }
+.box li b, .box p b { color: var(--ink); font-weight: 600; }
+.box p + p, .box p + ul, .box h3 + ul, .box h3 + ol, .box h3 + p { margin-top: 8px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.steps { counter-reset: s; display: grid; gap: 8px; padding-left: 0 !important; list-style: none; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+.steps li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-family: var(--mono); font-size: 13px; margin-top: 1px; }
+.step { display: grid; gap: 14px; padding-top: 6px; }
+.step-head { display: grid; gap: 4px; }
+.step-head .n { font-family: var(--mono); font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--mark-ink); }
+.step-head p { color: var(--ink-2); max-width: 78ch; }
+.shots { display: grid; gap: 14px; align-items: start; }
+.shots.phones { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 300px)); }
+.shots.desk { grid-template-columns: 1fr; }
+@media (min-width: 1000px) { .shots.desk.two { grid-template-columns: 1fr 1fr; } }
+.shot { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.shot figcaption { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14.5px; font-weight: 600; }
+.k { font-family: var(--mono); font-size: 11.5px; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; font-weight: 500; }
+.k.before { color: var(--ink-3); } .k.after { color: var(--good); } .k.problem { color: var(--warn); }
+.shot button { all: unset; display: block; cursor: zoom-in; background: var(--stage); }
+.shot button:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.shot img { display: block; width: 100%; height: auto; }
+.hint { font-size: 13.5px; color: var(--ink-3); }
+.ar { font-family: "IBM Plex Sans Arabic", var(--sans); }
+.taps { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.taps th, .taps td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.taps th { font-size: 13px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 500; }
+.taps td:nth-child(2), .taps td:nth-child(3) { white-space: nowrap; font-weight: 600; }
+.scroll { overflow-x: auto; }
+.words td { font-size: 14.5px; } .words td.ar { direction: rtl; text-align: right; }
+.decide { counter-reset: d; list-style: none; padding-left: 0 !important; display: grid; gap: 12px !important; }
+.decide li { counter-increment: d; display: grid; grid-template-columns: 34px 1fr; gap: 10px; color: var(--ink) !important; }
+.decide li::before { content: counter(d); width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--mark); color: var(--mark-ink); display: grid; place-items: center; font-family: var(--mono); font-weight: 600; font-size: 14px; }
+.decide li span { color: var(--ink-2); }
+.effort { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 0 7px; border-radius: 4px; background: var(--tint); color: var(--ink-2); margin-left: 4px; }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+.lb { position: fixed; inset: 0; z-index: 50; background: #0c0c0e; overflow: auto; display: none; }
+.lb.on { display: block; }
+.lb img { display: block; margin: 60px auto 24px; max-width: min(100%, 1400px); height: auto; }
+.lb .x { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #555; background: #1e2026; color: #fff; font: inherit; font-size: 18px; cursor: pointer; }
+.lb .cap { position: fixed; top: calc(20px + env(safe-area-inset-top, 0px)); left: max(14px, env(safe-area-inset-left, 0px)); right: 74px; color: #ddd; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">ebda3.me · customer site · for your approval · 29 Nov 2026</div>
+    <h1>Same design, more products</h1>
+    <p class="lede">A customer makes one design, say a birthday design with their child's name, and wants it on a T-shirt, a mug, a cushion and a bag. Today that is hidden and slow, and the design shrinks as they move it. Below: what happens today, the new way in five pictures, the rules behind it, and four questions for you.</p>
+  </header>
+
+  <section class="sec" aria-labelledby="short">
+    <div class="sec-head"><h2 id="short">In short</h2></div>
+    <div class="grid2">
+      <div class="box">
+        <h3>The new way</h3>
+        <ol class="steps">
+          <li><span>In the design screen, a new button under "Add to cart": <b class="ar">نفس التصميم على منتجات تانية</b>.</span></li>
+          <li><span>A page of products, each already showing <b>their own design</b> on it, with the price. They tick the ones they want.</span></li>
+          <li><span>One check screen: each product as it will print, colour and size where needed.</span></li>
+          <li><span>One tap adds them all to the cart, side by side, each one its own item.</span></li>
+          <li><span>In the cart, right after adding one item: "Put your design on…" with four suggestions.</span></li>
+        </ol>
+      </div>
+      <div class="box">
+        <h3>Why it matters</h3>
+        <ul>
+          <li><b>More items per order</b> from a customer who has already designed: the work is done, adding a mug is two taps.</li>
+          <li><b>Free delivery comes sooner.</b> The cart's free-delivery bar moves as they add.</li>
+          <li><b>Fixes a real fault today:</b> moving a design from product to product makes it smaller each time, until it is gone (picture below).</li>
+          <li><b>Party and gift sets</b> (birthday, wedding, and the superhero party products once published) are exactly this: one design on many things.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="today">
+    <div class="sec-head"><h2 id="today">Today</h2><p>There is one way, and it is hidden: in the cart, the "⋯" menu on an item, then <span class="ar">«نسخة أخرى»</span>. That opens the design screen, where the customer picks another product from a drop-down list of 112 products, checks it, and adds it. Then back to the cart, and again for each product.</p></div>
+    <div class="shots phones">
+      <figure class="shot"><figcaption><span class="k before">today</span> The hidden menu in the cart</figcaption><button type="button" data-cap="Today: the hidden menu in the cart"><img src="img/cart-before-menu.m360.ar.webp" alt="Cart on a phone with the ⋯ menu open showing «نسخة أخرى»" width="720" height="1480" loading="lazy"></button></figure>
+      <figure class="shot"><figcaption><span class="k before">today</span> The design screen on a phone</figcaption><button type="button" data-cap="Today: the design screen on a phone"><img src="img/editor-before.m360.ar.webp" alt="Design screen on a phone, today" width="720" height="1480" loading="lazy"></button></figure>
+    </div>
+    <div class="shots desk">
+      <figure class="shot"><figcaption><span class="k problem">fault</span> Switching product shrinks the design a little each time</figcaption><button type="button" data-cap="Today: the design after each switch of product"><img src="img/0-today-shrinks.webp" alt="The same design after switching product 2, 4, 5, 6, 8, 10 and 16 times: it gets smaller until it nearly disappears" width="1236" height="688" loading="lazy"></button></figure>
+    </div>
+    <p class="hint">Taken on a copy of today's site: the same design, switched through 16 products one after another. Each switch fits it from the product before, not from the original, so a tall product (the phone case) shrinks it and it never grows back. By the 16th product it is a dot. Switching back to the kids' T-shirt left it empty. The browser's own "Are you sure?" box also appears when a back design has no room on the new product.</p>
+  </section>
+
+  <section class="sec" aria-labelledby="new">
+    <div class="sec-head"><h2 id="new">The new way, step by step</h2><p>Drawn over the real pages of a copy of today's site, in today's look: the same buttons, colours and fonts. The product pictures are the shop's own renders of this design. Tap any picture to see it full size.</p></div>
+
+    <div class="step">
+      <div class="step-head"><span class="n">Step 1 · design screen</span><h3>A second button under "Add to cart"</h3><p>"Add to cart" stays the main button. Under it, <span class="ar">«نفس التصميم على منتجات تانية»</span> opens the product page in step 2. The same page also opens from the cart (step 5 and the "⋯" menu, renamed <span class="ar">«على منتج تاني»</span>).</p></div>
+      <div class="shots phones">
+        <figure class="shot"><figcaption><span class="k after">new</span> Phone</figcaption><button type="button" data-cap="Step 1: phone"><img src="img/1-editor-entry.m360.ar.webp" alt="Design screen on a phone with the new button under Add to cart" width="720" height="1480" loading="lazy"></button></figure>
+      </div>
+      <div class="shots desk two">
+        <figure class="shot"><figcaption><span class="k after">new</span> Computer</figcaption><button type="button" data-cap="Step 1: computer"><img src="img/1-editor-entry.desk.ar.webp" alt="Design screen on a computer with the new button" width="1800" height="1054" loading="lazy"></button></figure>
+        <figure class="shot"><figcaption><span class="k after">new</span> Computer, English</figcaption><button type="button" data-cap="Step 1: computer, English"><img src="img/1-editor-entry.desk.en.webp" alt="Design screen in English with the new button" width="1800" height="1054" loading="lazy"></button></figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="n">Step 2 · choose products</span><h3>Their design, already on each product</h3><p>"Suggested" first, then the shop's own categories. Each card shows the design fitted to that product, the name and the price. Tick as many as wanted; the bottom bar counts them and adds up the price. A product that can't take the design as it is says why and offers "Adjust in the editor" instead of a tick: here, the cake topper's cut would come out in 7 pieces. Engraved products say "Engraved in one tone".</p></div>
+      <div class="shots phones">
+        <figure class="shot"><figcaption><span class="k after">new</span> Phone: four ticked</figcaption><button type="button" data-cap="Step 2: phone"><img src="img/2-pick.m360.ar.webp" alt="Product picker on a phone: mug, T-shirt, cushion and tote bag ticked" width="720" height="1480" loading="lazy"></button></figure>
+        <figure class="shot"><figcaption><span class="k after">new</span> Phone: further down</figcaption><button type="button" data-cap="Step 2: phone, further down"><img src="img/2-pick-more.m360.ar.webp" alt="Further down: the cake topper needs a change, the engraved frame is engraved in one tone" width="720" height="1480" loading="lazy"></button></figure>
+      </div>
+      <div class="shots desk two">
+        <figure class="shot"><figcaption><span class="k after">new</span> Computer</figcaption><button type="button" data-cap="Step 2: computer"><img src="img/2-pick.desk.ar.webp" alt="Product picker on a computer" width="1800" height="1054" loading="lazy"></button></figure>
+        <figure class="shot"><figcaption><span class="k after">new</span> Computer, English</figcaption><button type="button" data-cap="Step 2: computer, English"><img src="img/2-pick.desk.en.webp" alt="Product picker in English" width="1800" height="1054" loading="lazy"></button></figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="n">Step 3 · check</span><h3>Each one as it will print, with colour and size</h3><p>A bigger picture of each product, its colours, and sizes for clothes (a size must be chosen, as today). "Remove" takes one out. Three lines at the end say what to expect: each product is its own copy (editing one leaves the others alone), they all arrive together in the same order, and the team checks each piece before printing.</p></div>
+      <div class="shots phones">
+        <figure class="shot"><figcaption><span class="k after">new</span> Phone</figcaption><button type="button" data-cap="Step 3: phone"><img src="img/3-review.m360.ar.webp" alt="Check step on a phone: T-shirt with colours and sizes, mug, cushion" width="720" height="1480" loading="lazy"></button></figure>
+        <figure class="shot"><figcaption><span class="k after">new</span> Phone: the end</figcaption><button type="button" data-cap="Step 3: phone, the end"><img src="img/3-review-end.m360.ar.webp" alt="End of the check step: the three notes and the Add 4 to cart button" width="720" height="1480" loading="lazy"></button></figure>
+      </div>
+      <div class="shots desk two">
+        <figure class="shot"><figcaption><span class="k after">new</span> Computer</figcaption><button type="button" data-cap="Step 3: computer"><img src="img/3-review.desk.ar.webp" alt="Check step on a computer" width="1800" height="1054" loading="lazy"></button></figure>
+        <figure class="shot"><figcaption><span class="k after">new</span> Computer, English</figcaption><button type="button" data-cap="Step 3: computer, English"><img src="img/3-review.desk.en.webp" alt="Check step in English" width="1800" height="1054" loading="lazy"></button></figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="n">Step 4 · cart</span><h3>Added together, kept together, each its own item</h3><p>The cart shows them under one line, <span class="ar">«نفس التصميم على ٥ منتجات»</span>. Each is a normal cart item: its own picture, quantity, "Edit design", "Remove" and "Ready to print" check, exactly as today. A message says <span class="ar">«اتضافوا ٤ منتجات للسلة»</span> with Undo.</p></div>
+      <div class="shots phones">
+        <figure class="shot"><figcaption><span class="k after">new</span> Phone</figcaption><button type="button" data-cap="Step 4: phone"><img src="img/4-cart-after.m360.ar.webp" alt="Cart on a phone with the same-design group and the Undo message" width="720" height="1480" loading="lazy"></button></figure>
+      </div>
+      <div class="shots desk">
+        <figure class="shot"><figcaption><span class="k after">new</span> Computer</figcaption><button type="button" data-cap="Step 4: computer"><img src="img/4-cart-after.desk.ar.webp" alt="Cart on a computer with the same-design group" width="1800" height="1054" loading="lazy"></button></figure>
+      </div>
+    </div>
+
+    <div class="step">
+      <div class="step-head"><span class="n">Step 5 · cart, after adding one item</span><h3>"Put your design on…" with four suggestions</h3><p>For the customer who added just one product and went to the cart. Four products with their design on them and the price; "+ Add" opens step 3 with that product, so it is two taps. "All products" opens step 2. It shows only under the item just added, right after adding it.</p></div>
+      <div class="shots phones">
+        <figure class="shot"><figcaption><span class="k after">new</span> Phone</figcaption><button type="button" data-cap="Step 5: phone"><img src="img/5-cart-suggest.m360.ar.webp" alt="Cart on a phone with the suggestions under the T-shirt" width="720" height="1480" loading="lazy"></button></figure>
+      </div>
+      <div class="shots desk">
+        <figure class="shot"><figcaption><span class="k after">new</span> Computer</figcaption><button type="button" data-cap="Step 5: computer"><img src="img/5-cart-suggest.desk.ar.webp" alt="Cart on a computer with the four suggestions" width="1800" height="1054" loading="lazy"></button></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="taps">
+    <div class="sec-head"><h2 id="taps">Taps, before and after</h2><p>The customer has designed a kids' T-shirt and wants the same on a mug, a cushion and a tote bag.</p></div>
+    <div class="box scroll">
+      <table class="taps">
+        <thead><tr><th>Job</th><th>Today</th><th>New</th></tr></thead>
+        <tbody>
+          <tr><td>Mug, cushion and tote bag as well</td><td>15 taps</td><td>6 taps</td></tr>
+          <tr><td>Just a mug as well, from the cart</td><td>5 taps</td><td>2 taps</td></tr>
+          <tr><td>Finding the way at all</td><td>a "⋯" menu and a help line</td><td>a button in sight</td></tr>
+        </tbody>
+      </table>
+      <p class="hint" style="margin-top:10px">Today, per product: "⋯", «نسخة أخرى», open the list, pick, Add to cart. New: the button, three ticks, Next, Add. Clothes add one tap each for the size, both ways.</p>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="rules">
+    <div class="sec-head"><h2 id="rules">The rules behind it</h2><p>The whole cycle, from choosing to delivery, so nothing surprises the customer or the team.</p></div>
+    <div class="grid2">
+      <div class="box">
+        <h3>Fitting the design</h3>
+        <ul>
+          <li><b>Always from the original.</b> Each product is fitted fresh from the design as made, never from the previous product. That is the fix for today's shrinking.</li>
+          <li><b>Fit, never stretch.</b> The design keeps its shape. Licensed superhero art stays as supplied, with its © lines, and is offered only on the products the license covers.</li>
+          <li><b>Front and back.</b> A two-sided design going to a one-sided product (a mug) takes the front; the card says "Front only".</li>
+          <li><b>Colour that shows.</b> Each product starts on a colour the design shows up on, so dark writing never starts on a black hoodie. The customer can change it in step 3.</li>
+          <li><b>Photo quality.</b> If a photo would print blurry at a bigger size (a poster), the card says so, using the design screen's own print check.</li>
+          <li><b>Engraving and cutting</b> show the design in the engraved tone. A cut piece runs the design screen's own check; if it fails (7 separate pieces), the card offers "Adjust in the editor" instead of a tick.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Which products, and after adding</h3>
+        <ul>
+          <li><b>Only products that can take it.</b> Not books, photo prints, fabric by the metre or booklets, and not products that are paused or no longer sold. An embroidery design appears only on products with embroidery.</li>
+          <li><b>Each one is its own cart item</b>, with its own proof, "Ready to print" check, quantity, Edit design and Remove, as today. Editing one leaves the others as they are.</li>
+          <li><b>One order, shipped together:</b> they go through checkout as one order, so they are gathered and sent together, as you approved for orders with several items.</li>
+          <li><b>Prices</b> are each product's own; nothing new is charged or discounted.</li>
+          <li><b>Undo</b> on the "added" message takes all of them out again.</li>
+          <li><b>Payment:</b> nothing here depends on how they pay; it works the same with paying in advance.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="build">
+    <div class="sec-head"><h2 id="build">What building it takes</h2></div>
+    <div class="box">
+      <ul>
+        <li><b>Fix the shrinking when switching product</b> in the design screen. It can go live on its own, before the rest. <span class="effort">small</span></li>
+        <li><b>The product page and check step</b> (steps 1 to 3): the design screen draws the design on each product the way it already does, and adds several items in one go, each saved the way "Add to cart" saves one today. <span class="effort">medium–large</span></li>
+        <li><b>The cart parts</b> (steps 4 and 5): the group line, Undo, the suggestions, and «نسخة أخرى» renamed «على منتج تاني». <span class="effort">small–medium</span></li>
+        <li>The team's side does not change: each product arrives as a normal item in the order.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="words">
+    <div class="sec-head"><h2 id="words">New words on the site</h2></div>
+    <div class="box scroll">
+      <table class="taps words">
+        <thead><tr><th>Where</th><th>English</th><th>Arabic</th></tr></thead>
+        <tbody>
+          <tr><td>Design screen button</td><td>Same design on more products</td><td class="ar">نفس التصميم على منتجات تانية</td></tr>
+          <tr><td>Step 2 heading</td><td>Your design on more products</td><td class="ar">نفس التصميم على منتجات تانية</td></tr>
+          <tr><td>Step 2 line</td><td>Pick the products. We place your design on each one to fit.</td><td class="ar">اختار المنتجات، وإحنا هنحط التصميم على كل واحد بالمقاس المناسب.</td></tr>
+          <tr><td>Card notes</td><td>Engraved in one tone · Needs a change: … · Adjust in the editor · Front only</td><td class="ar">حفر بلون واحد · محتاج تظبيط: … · ظبّطه في المحرر · الوش بس</td></tr>
+          <tr><td>Step 3 heading</td><td>Check before adding</td><td class="ar">راجعهم قبل ما تضيفهم</td></tr>
+          <tr><td>Step 3 button</td><td>Add 4 to cart · EGP 1,450</td><td class="ar">ضيف ٤ للسلة · ١٬٤٥٠ ج.م.</td></tr>
+          <tr><td>Cart group</td><td>Same design on 5 products · Each one can be edited on its own</td><td class="ar">نفس التصميم على ٥ منتجات · كل واحد تقدر تعدّله لوحده</td></tr>
+          <tr><td>Cart message</td><td>4 products added to your cart · Undo</td><td class="ar">اتضافوا ٤ منتجات للسلة · تراجع</td></tr>
+          <tr><td>Cart suggestions</td><td>Also put it on · All products · Add</td><td class="ar">حطّ تصميمك كمان على · كل المنتجات · ضيف</td></tr>
+          <tr><td>Cart "⋯" menu</td><td>On another product (was "Duplicate")</td><td class="ar">على منتج تاني (كانت «نسخة أخرى»)</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="decide">
+    <div class="sec-head"><h2 id="decide">Your decisions</h2></div>
+    <div class="box">
+      <ol class="decide">
+        <li><div><b>The new way, steps 1 to 4:</b> <span>approve it as drawn?</span></div></li>
+        <li><div><b>The cart suggestions after adding one item (step 5):</b> <span>yes or no?</span></div></li>
+        <li><div><b>Fix today's shrinking now, on its own</b>, <span>before the rest is built? I recommend yes: it is a fault customers can hit today.</span></div></li>
+        <li><div><b>What comes first under "Suggested":</b> <span>I propose a short fixed list per kind of design that you approve (for birthday: mug, cushion, tote bag, poster, T-shirt, notebook, water bottle, keychain), and later the products customers actually order together. OK?</span></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="pretend">
+    <div class="sec-head"><h2 id="pretend">What is real in the pictures</h2></div>
+    <div class="box">
+      <ul>
+        <li><b>Real:</b> the pages behind the drawings (a copy of today's site); every product picture (the shop's own render of this design on that product); the prices, colours and sizes; the cart items, added through the design screen; the cake topper's "7 pieces" check; the shrinking pictures.</li>
+        <li><b>Drawn:</b> the new button, the product page, the check step, the cart group line, the "added" message with Undo, and the suggestions.</li>
+        <li><b>Sample design:</b> the ready design «عيد ميلاد سعيد يا سارة» with the name changed to ليلى. A customer's own design (their photo, their text) works the same way.</li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Picture, full size"><span class="cap" id="lb-cap"></span><button class="x" type="button" id="lb-x" aria-label="Close">✕</button><img id="lb-img" alt=""></div>
+<script>
+(() => {
+  const lb = document.getElementById('lb'); const img = document.getElementById('lb-img'); const cap = document.getElementById('lb-cap');
+  let back = null;
+  const close = () => { lb.classList.remove('on'); img.removeAttribute('src'); if (back) back.focus(); };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('.shot button'); if (!b) return;
+    const i = b.querySelector('img'); back = b; img.src = i.getAttribute('src'); img.alt = i.alt; cap.textContent = b.dataset.cap || '';
+    lb.classList.add('on'); lb.scrollTop = 0; document.getElementById('lb-x').focus();
+  });
+  document.getElementById('lb-x').addEventListener('click', close);
+  lb.addEventListener('click', (e) => { if (e.target === lb || e.target === img) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb.classList.contains('on')) close(); });
+})();
+</script>

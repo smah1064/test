@@ -1,0 +1,254 @@
+/* Catalogue module (mock-up): Products, the product editor, Ready designs. Added after shell.css.
+   New parts (not in shell.css), all with a na- name:
+   .na-select   a select that sits in a toolbar or a filter row (44 px)
+   .na-note.na-cat   the shell's note with an icon and, sometimes, one button at its far end
+   .na-filters  a row of selects under the chips
+   .na-miss     "missing something" line: small tag-buttons that filter the list
+   .na-count    "showing 50 of 119" line, with what belongs beside it
+   .na-more     "show 50 more" under a list
+   .na-menu     the short list behind a row's "more" button
+   .na-secnav   section chips that stay on screen in the product editor (+ .na-dot: unsaved, .na-lockico: locked)
+   .na-gallery / .na-tile   picture cards for ready designs
+   .na-bulk     the bar for ticked designs
+   .na-code     the quiet "product code" line */
+
+/* ---------- shared by my screens ---------- */
+/* (what touches the shell's own parts is kept to my two tabs, so other modules' screens stay as they drew them) */
+.na-select { min-height: 44px; padding-block: 8px; border: 1px solid var(--line); border-radius: 12px; background-color: #fff; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); max-width: 100%; }
+:is(#tab-products, #tab-library) .na-toolbar .na-select { flex: 0 1 230px; }
+:is(#tab-products, #tab-library) .na-toolbar .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+:is(#tab-products, #tab-library) .na-toolbar .btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.na-narrow { display: none; }
+:is(#tab-products, #tab-library) .na-toolbar .na-second { margin-inline-start: auto; }
+:is(#tab-products, #tab-library) .na-toolbar .na-second + .na-main { margin-inline-start: 0; }
+:is(#tab-products, #tab-library) .na-find input::-webkit-search-cancel-button { display: none; }
+body.na :is(#tab-products, #tab-library) .na-find input { margin: 0; box-shadow: none; }
+:is(#tab-products, #tab-library) .na-chips { margin: 0 0 12px; }
+:is(#tab-products, #tab-library) .na-chip small { font-size: 12.5px; }
+.na-chip.na-apart { border-style: dashed; margin-inline-start: auto; }
+.na-chip.na-apart.on { border-style: solid; }
+.na-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+.na-filters .na-select { flex: 0 1 220px; min-width: 0; }
+.na-miss { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; margin-inline-start: auto; font-size: 14px; color: var(--ink-2); }
+.na-miss b { color: var(--ink); font-weight: 700; }
+.na-miss button { border: 0; cursor: pointer; font: inherit; font-size: 13px; font-weight: 700; min-height: 30px; padding: 3px 12px; border-radius: 999px; background: #fff1c2; color: #6b4a00; display: inline-flex; align-items: center; gap: 6px; }
+.na-miss button.on { background: var(--ink); color: #fff; }
+.na-miss button small { font-size: 12.5px; font-weight: 700; opacity: .8; }
+.na-miss .ok { color: #0f5c2e; font-weight: 600; }
+.na-count { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 30px; margin: 0 2px 10px; font-size: 14px; color: var(--ink-2); }
+.na-count .end { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.na-more { display: grid; place-items: center; padding: 14px 0 4px; }
+.na-more .btn { min-height: 44px; min-width: 240px; }
+/* my notes carry an icon and, sometimes, one button at the far end (.na-cat on the shell's .na-note) */
+.na-note.na-cat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.na-note.na-cat .btn-sm { margin-inline-start: auto; background: #fff; }
+.na-note.na-cat svg { width: 17px; height: 17px; flex: 0 0 auto; }
+/* (mod.js says every message of the page in the shell's .na-toast, so the page's own toast is not shown twice) */
+body.na #toast-root { display: none !important; }
+/* (above the bars that stay at the bottom of my screens: a section's Save, the ticked designs) */
+body.na:has(.pm-sec-foot .pm-dirty:not([hidden])) .na-toast, body.na:has(#tab-library:not([hidden]) #lib-bar:not([hidden])) .na-toast { bottom: 84px; }
+.na-dialog.na-cat .acts .btn { min-width: 96px; }
+.na-dialog.na-cat .na-note { font-size: 13.5px; }
+.na-danger-solid { background: #b3261e; border-color: #b3261e; color: #fff; }
+body.na dialog.pm-dlg { border-radius: 16px; }
+body.na dialog.pm-dlg .pm-dlg-btns .btn { min-height: 44px; min-width: 96px; }
+
+/* the "more" list of a row or a tile */
+.na-has-menu { position: relative; }
+.na-menu { position: absolute; z-index: 15; inset-inline-end: 12px; top: calc(100% - 8px); min-width: 216px; padding: 6px; display: none; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(16, 24, 40, .18); }
+.na-has-menu.na-open .na-menu { display: grid; }
+.na-has-menu.na-open { z-index: 16; }
+body.na .na-menu .btn, body.na .na-menu a.btn { display: flex; align-items: center; justify-content: flex-start; width: 100%; min-height: 40px; padding: 6px 10px; border: 0; background: transparent; box-shadow: none; font-size: 14px; font-weight: 600; text-align: start; border-radius: 8px; flex: 0 0 auto; }
+body.na .na-menu .btn:hover { background: #f3f4f7; }
+body.na .na-menu .na-danger { color: #b3261e; }
+.na-dots { min-width: 40px; padding-inline: 8px; font-size: 18px; line-height: 1; letter-spacing: 1px; }
+
+/* ---------- Products: the list ---------- */
+body.na #tab-products .pm-top, body.na #tab-products #pm-count, body.na #tab-products .pm-jump { display: none !important; }
+body.na #pm-rows.na-list { display: block; overflow: visible; }
+body.na #pm-rows .pm-row.na-row { grid-template-columns: 52px minmax(0, 1.2fr) 112px minmax(0, 1.1fr) 252px; gap: 14px; margin: 0; padding: 8px 16px; background: transparent; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; }
+body.na #pm-rows .pm-row.na-row.na-first { border-top: 0; }
+body.na #pm-rows .pm-row.na-row[hidden] { display: none; }
+body.na #pm-rows .pm-thumb { width: 52px; height: 52px; padding: 0; border: 0; border-radius: 8px; overflow: hidden; background: #f1f3f6; cursor: pointer; }
+body.na #pm-rows .pm-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+body.na #pm-rows .pm-row-main { min-width: 0; }
+body.na #pm-rows .pm-row-title strong { font-size: 15.5px; }
+body.na #pm-rows .pm-id, body.na #pm-rows .pm-row-main > .muted, body.na #pm-rows .pm-row-main > .pm-note { display: none; }
+body.na #pm-rows .na-line2 { display: block; color: var(--ink-2); font-size: 13.5px; }
+body.na #pm-rows .na-price { font-size: 14.5px; font-weight: 700; white-space: nowrap; }
+body.na #pm-rows .pm-pills { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; align-items: center; }
+body.na .pm-pill.na-tag, body.na .rd-pill.na-tag { font-size: 13px; font-weight: 700; padding: 2px 9px; line-height: 1.5; }
+body.na .pm-pill.na-tag:not(.amber):not(.green):not(.blue):not(.red), body.na .rd-pill.na-tag:not(.amber):not(.green):not(.blue):not(.red) { background: #eef1f6; color: #2b3140; }
+body.na .pm-pill.na-tag.green, body.na .rd-pill.na-tag.green { background: #dcf3e4; color: #0f5c2e; }
+body.na .pm-pill.na-tag.amber, body.na .rd-pill.na-tag.amber { background: #fff1c2; color: #6b4a00; }
+body.na .pm-pill.na-tag.red, body.na .rd-pill.na-tag.red { background: #fde4e1; color: #9b1c12; }
+body.na .pm-pill.na-tag.blue, body.na .rd-pill.na-tag.blue { background: #e7ecff; color: #1f3a8a; }
+body.na #pm-rows .pm-row-acts { max-width: none; flex-wrap: nowrap; gap: 8px; align-items: center; justify-content: flex-end; }
+body.na #pm-rows .na-quiet { display: none; }
+body.na #pm-rows.na-none { border: 0; background: transparent; }
+body.na #pm-rows .pm-row-acts .btn { white-space: nowrap; }
+body.na #pm-rows .pm-row.is-off .pm-thumb img { opacity: .6; filter: grayscale(.4); }
+body.na #tab-products #pm-log-box { margin-top: 16px; box-shadow: none; border-radius: 14px; padding: 0; }
+body.na #tab-products #pm-log-box > summary { padding: 12px 16px; font-weight: 700; min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+body.na #tab-products #pm-log-box > #pm-log { padding: 0 16px 16px; }
+
+/* ---------- Products: the editor ---------- */
+body.na #tab-products .pm-edit { gap: 14px; }
+body.na #tab-products .card { box-shadow: none; border-radius: 14px; }
+body.na #pm-ehead { padding: 14px 16px; }
+body.na #pm-ehead .pm-back { border: 0; background: transparent; box-shadow: none; padding-inline: 0; color: var(--ink-2); font-weight: 700; min-height: 36px; }
+.na-secnav { position: sticky; top: 68px; z-index: 6; display: flex; gap: 8px; overflow-x: auto; margin: 0; padding: 8px 0; background: #f3f4f7; scrollbar-width: none; }
+.na-secnav::-webkit-scrollbar { display: none; }
+.na-secnav .na-chip { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding-inline: 14px; }
+.na-secnav .na-chip svg { width: 15px; height: 15px; }
+.na-dot { width: 8px; height: 8px; border-radius: 50%; background: #e0a100; flex: 0 0 auto; }
+.na-dot.wait { background: #1f3a8a; }
+.pm-edit[data-na-grp="basics"] > .pm-sec:not([data-sec="basics"]):not([data-sec="photos"]),
+.pm-edit[data-na-grp="prices"] > .pm-sec:not([data-sec="prices"]),
+.pm-edit[data-na-grp="options"] > .pm-sec:not([data-sec="colors"]):not([data-sec="sizes"]),
+.pm-edit[data-na-grp="avail"] > .pm-sec:not([data-sec="avail"]),
+.pm-edit[data-na-grp="print"] > .pm-sec:not([data-sec="print"]):not([data-sec="tech"]):not([data-sec="measure"]),
+.pm-edit[data-na-grp="more"] > .pm-sec:not([data-sec="danger"]):not(#pm-sec-log) { display: none; }
+.pm-edit[data-na-grp="more"] > #pm-sec-log { order: 1; }
+.pm-edit[data-na-grp="more"] > .pm-sec[data-sec="danger"] { order: 2; }
+body.na .pm-edit > #pm-banner-slot:empty, body.na .pm-edit > #na-pm-edit-note:empty { display: none; }
+/* photos: wide enough for their four buttons on one line */
+body.na .pm-photos { grid-template-columns: repeat(auto-fill, minmax(220px, 240px)); gap: 12px; }
+body.na .pm-ph-btns { flex-wrap: nowrap; gap: 6px; padding: 8px; justify-content: space-between; }
+body.na .pm-ph-btns .btn { min-height: 36px; min-width: 36px; white-space: nowrap; }
+body.na .pm-ph-btns [data-ph="del"] { position: absolute; top: 6px; inset-inline-end: 6px; width: 36px; height: 36px; margin: 0; padding: 0; border-radius: 10px; background: #fff; box-shadow: 0 1px 4px rgba(16, 24, 40, .25); }
+body.na .pm-drop .btn { min-height: 44px; }
+body.na .pm-sec { padding: 18px; scroll-margin-top: 140px; }
+body.na .pm-sec-head h3 { font-size: 18px; }
+/* Save sits at the end of its section; while something there is unsaved (or waiting) it stays in view */
+body.na .pm-sec-foot { margin: 14px -18px -18px; padding: 10px 18px; background: #fff; border-radius: 0 0 14px 14px; }
+body.na .pm-sec-foot:has(.pm-dirty:not([hidden])) { position: sticky; bottom: 0; z-index: 4; box-shadow: 0 -8px 16px -10px rgba(16, 24, 40, .22); }
+body.na .pm-sec-foot .btn { min-height: 44px; min-width: 96px; }
+body.na .pm-sec-foot .na-hint { font-size: 13.5px; color: var(--ink-2); margin-inline-end: auto; }
+body.na .pm-sec-foot .pm-dirty:not([hidden]) ~ .na-hint { display: none; }
+body.na .pm-dirty.pm-waiting { color: #1f3a8a; }
+body.na .pm-dirty.pm-waiting::before { background: #1f3a8a; }
+body.na #pm-sec-prices .pm-pt-row .pm-id { display: none; }
+.na-code { margin: 14px 0 0; font-size: 13.5px; color: var(--ink-2); }
+.na-code bdi { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; color: var(--ink); }
+/* prices that only Management changes: plain values, not grey boxes */
+body.na .pm-sec.na-locked input:disabled { border-color: transparent; background: #f3f4f7; color: var(--ink); opacity: 1; -webkit-text-fill-color: var(--ink); font-weight: 700; }
+body.na .pm-sec.na-locked .pm-sec-head p, body.na .pm-sec.na-locked .pm-sec-body > fieldset > p.muted:last-of-type, body.na .pm-sec.na-locked .pm-sec-body > p.muted, body.na .pm-sec.na-locked .pm-lbl .muted { display: none; }
+
+/* ---------- Ready designs ---------- */
+body.na #tab-library #lib-adds, body.na #tab-library .rd-top, body.na #tab-library #lib-count, body.na #tab-library #lib-all [data-rd-bulk] { display: none !important; }
+body.na #tab-library details.na-fold.na-by-btn:not([open]) { display: none; }
+body.na #tab-library details.na-fold { margin: 0 0 14px; }
+body.na #tab-library details.na-fold > summary { justify-content: space-between; gap: 10px; }
+body.na #tab-library details.na-fold.na-by-btn > summary::after { content: '✕'; font-weight: 400; color: var(--ink-2); }
+body.na #tab-library details.na-fold.na-by-btn > summary { list-style: none; }
+body.na #tab-library details.na-fold.na-by-btn > summary::-webkit-details-marker { display: none; }
+body.na #tab-library details.na-fold .card { border: 0; box-shadow: none; padding: 0; margin: 0; background: transparent; }
+body.na #tab-library details.na-fold .up-card > h2, body.na #tab-library details.na-fold #lib-add > h2 { display: none; }
+body.na #tab-library details.na-fold .btn { min-height: 44px; }
+body.na #tab-library .rd-shown { display: none; }
+body.na #tab-library .na-count .rd-pickall { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
+body.na #tab-library .na-count .rd-pickall input { width: 20px; height: 20px; accent-color: var(--ink); margin: 0; }
+body.na #lib-list.na-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 12px; }
+body.na #lib-list .rd-row.na-tile { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; gap: 0; align-items: start; padding: 0; margin: 0; border-radius: 14px; box-shadow: none; content-visibility: visible; contain-intrinsic-size: auto; }
+body.na #lib-list .rd-row.na-tile.is-picked { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+body.na #lib-list .rd-thumb { width: 100%; height: auto; aspect-ratio: 1 / 1; border-radius: 13px 13px 0 0; background: #f1f3f6; }
+body.na #lib-list .rd-pick { appearance: none; -webkit-appearance: none; position: absolute; top: 0; inset-inline-start: 0; z-index: 2; width: 44px; height: 44px; margin: 0; background: none; border: 0; cursor: pointer; }
+body.na #lib-list .rd-pick:focus { outline: none; }
+body.na #lib-list .rd-pick:focus-visible::before { outline: 2px solid #ffc6b8; outline-offset: 2px; }
+body.na #lib-list .rd-pick::before { content: ''; position: absolute; top: 10px; inset-inline-start: 10px; width: 24px; height: 24px; border-radius: 7px; background: #fff; border: 1.5px solid #aeb5c2; box-shadow: 0 1px 3px rgba(16, 24, 40, .18); }
+body.na #lib-list .rd-pick:checked::before { border-color: var(--ink); background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center / 16px no-repeat; }
+body.na #lib-list span.rd-pick { display: none; }
+body.na #lib-list .rd-main { padding: 10px 12px 10px; display: grid; gap: 6px; align-content: start; }
+body.na #lib-list .rd-title strong { font-size: 14.5px; line-height: 1.45; }
+body.na #lib-list .rd-id, body.na #lib-list .rd-main > .muted, body.na #lib-list .rd-note-live, body.na #lib-list .rd-note-deleted, body.na #lib-list .rd-pill-art, body.na #lib-list .rd-pill-text { display: none; }
+body.na #lib-list .na-line2 { display: block; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+body.na #lib-list .rd-pills { margin: 0; }
+body.na #lib-list .rd-note { font-size: 13px; }
+body.na #lib-list .rd-acts { max-width: none; padding: 0 12px 12px; display: flex; flex-wrap: nowrap; gap: 8px; }
+body.na #lib-list .rd-acts > .btn:not(.na-dots) { flex: 1 1 auto; white-space: nowrap; }
+body.na #lib-list .rd-acts .btn { min-height: 38px; }
+body.na #lib-list .na-menu { inset-inline-end: 8px; top: calc(100% - 10px); min-width: 190px; }
+body.na #lib-list .lib-more { grid-column: 1 / -1; display: grid; place-items: center; padding: 6px 0 0; }
+body.na #lib-list .lib-more .btn { min-height: 44px; min-width: 240px; }
+body.na #lib-list .rd-empty { grid-column: 1 / -1; text-align: center; padding: 36px 16px; color: var(--ink-2); background: #fff; border: 1px dashed #c9ced8; border-radius: 14px; box-shadow: none; }
+body.na #lib-list .rd-empty p { font-size: 17px; font-weight: 700; color: var(--ink); }
+body.na #lib-list .rd-empty .btn { min-height: 44px; }
+body.na #lib-bar.rd-bar { bottom: 14px; margin-top: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 10px 30px rgba(16, 24, 40, .2); }
+body.na #lib-bar .rd-bar-what { font-size: 14.5px; }
+body.na #lib-bar .btn { min-height: 40px; }
+body.na #tab-library details.na-fold.na-set .rd-rule { padding: 0; }
+.na-filters .na-setbtn { margin-inline-start: auto; min-height: 44px; border: 0; background: transparent; box-shadow: none; color: var(--ink-2); font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+.na-filters .na-setbtn[hidden] { display: none; }
+body.na dialog.rd-viewer .btn { min-height: 40px; }
+
+/* ---------- phones ---------- */
+@media (max-width: 999px) {
+  /* (for the lead: today's page makes the title row sticky on phones; under the shell it then covers the top bar) */
+  body.na #dash > .page-head { position: static; background: transparent; }
+  .na-note.na-cat { flex-wrap: nowrap; align-items: center; }
+  .na-note.na-cat > span { flex: 1 1 auto; min-width: 0; }
+  .na-note.na-cat .btn-sm { flex: 0 0 auto; white-space: nowrap; margin-inline-start: 0; min-height: 44px; }
+  body.na:has(.pm-sec-foot .pm-dirty:not([hidden])) .na-toast, body.na:has(#tab-library:not([hidden]) #lib-bar:not([hidden])) .na-toast { bottom: 196px; }
+  .na-filters .na-setbtn { flex: 0 0 auto; margin-inline-start: 0; white-space: nowrap; }
+  body.na #tab-products .na-toolbar .na-select { flex: 1 1 0; min-width: 0; }
+  body.na #tab-products .na-toolbar .na-main { flex: 0 0 auto; }
+  body.na #pm-rows .na-line2 { display: none; }
+  .na-secnav { top: 64px; }
+  .na-secnav .na-chip { min-height: 44px; }
+  :is(#tab-products, #tab-library) .na-toolbar .na-second, :is(#tab-products, #tab-library) .na-toolbar .na-second + .na-main { flex: 1 1 auto; margin-inline-start: 0; padding-inline: 10px; font-size: 14px; white-space: nowrap; }
+  .na-filters { flex-wrap: nowrap; overflow-x: auto; gap: 8px; scrollbar-width: none; }
+  .na-filters::-webkit-scrollbar { display: none; }
+  .na-filters .na-select { flex: 0 0 auto; width: auto; font-size: 14px; }
+  .na-wide { display: none; }
+  .na-narrow { display: inline; }
+  body.na #lib-list .na-tile:nth-child(odd) .na-menu { inset-inline: 6px auto; min-width: 210px; }
+  body.na #lib-list .na-tile:nth-child(even) .na-menu { inset-inline: auto 6px; min-width: 210px; }
+  body.na #lib-bar .rd-bar-acts { display: contents; }
+  body.na #lib-bar .rd-bar-what { order: 1; flex: 1 1 auto; }
+  body.na #lib-bar [data-rd-bulk="unpick"] { order: 2; flex: 0 0 auto; border: 0; background: transparent; box-shadow: none; text-decoration: underline; padding-inline: 4px; }
+  body.na #lib-bar [data-rd-bulk]:not([data-rd-bulk="unpick"]) { order: 3; flex: 1 1 40%; }
+  .na-chip.na-apart { margin-inline-start: 0; }
+  .na-miss { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .na-miss::-webkit-scrollbar, :is(#tab-products, #tab-library) .na-chips::-webkit-scrollbar { display: none; }
+  :is(#tab-products, #tab-library) .na-chips { scrollbar-width: none; }
+  .na-miss > * { flex: 0 0 auto; }
+  /* (the row's own words stay put while its chips slide under them) */
+  .na-miss b { position: sticky; inset-inline-start: 0; z-index: 1; align-self: stretch; display: inline-flex; align-items: center; padding-inline-end: 8px; margin-inline-end: -8px; background: #f3f4f7; }
+  .na-miss button { min-height: 44px; padding-inline: 14px; }
+  .na-dots { min-width: 48px; flex: 0 0 48px !important; }
+  body.na .na-menu .btn, body.na .na-menu a.btn { min-height: 44px; }
+  body.na #pm-rows .pm-row.na-row { grid-template-columns: 52px minmax(0, 1fr) auto; grid-template-areas: "pic main price" "pic tags tags" "acts acts acts"; gap: 6px 12px; padding: 12px; }
+  body.na #pm-rows .pm-thumb { grid-area: pic; align-self: start; }
+  body.na #pm-rows .pm-row-main { grid-area: main; }
+  body.na #pm-rows .na-price { grid-area: price; font-size: 14px; }
+  body.na #pm-rows .pm-pills { grid-area: tags; }
+  body.na #pm-rows .pm-row-acts { grid-area: acts; margin-top: 4px; }
+  body.na #pm-rows .pm-row-acts .btn { flex: 1 1 auto; min-height: 44px; }
+  body.na .pm-sec { padding: 14px; }
+  body.na .pm-sec-foot { margin: 12px -14px -14px; padding: 10px 14px; gap: 8px; }
+  body.na .pm-sec-foot:has(.pm-dirty:not([hidden])) { bottom: calc(60px + env(safe-area-inset-bottom, 0px)); }
+  body.na .pm-sec-foot .btn { min-width: 0; padding-inline: 14px; }
+  body.na .pm-sec-foot .btn-primary { flex: 1 1 auto; }
+  body.na .pm-sec-foot .pm-dirty { font-size: 13px; white-space: nowrap; }
+  body.na #pm-ehead { padding: 8px 12px 12px; }
+  body.na #pm-ehead .pm-ehead-btns .btn, body.na #pm-ehead .pm-back { min-height: 44px; }
+  body.na #pm-ehead .pm-ehead-main { flex-wrap: wrap; gap: 10px 12px; align-items: flex-start; }
+  body.na #pm-ehead .pm-ehead-text { flex: 1 1 0; min-width: 0; }
+  body.na .pm-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  body.na .pm-ph-btns { flex-wrap: wrap; justify-content: center; }
+  body.na .pm-ph-btns .btn { min-height: 44px; min-width: 44px; }
+  body.na .pm-ph-btns [data-ph="main"] { flex: 1 1 100%; order: 3; }
+  body.na .pm-ph-btns [data-ph="del"] { width: 44px; height: 44px; top: 4px; inset-inline-end: 4px; }
+  body.na .pm-sw-btn { width: 44px; height: 44px; }
+  body.na .pm-chg .link-btn, body.na #pm-log .link-btn, body.na .pm-add > summary { min-height: 44px; display: inline-flex; align-items: center; }
+  body.na #lib-list.na-gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  body.na #lib-list .rd-main { padding: 8px 10px; }
+  body.na #lib-list .rd-acts { padding: 0 10px 10px; gap: 6px; }
+  body.na #lib-list .rd-acts .btn { min-height: 44px; padding-inline: 6px; }
+  body.na #lib-list .na-dots { min-width: 44px; flex: 0 0 44px !important; }
+  body.na #lib-bar.rd-bar { bottom: calc(68px + env(safe-area-inset-bottom, 0px)); padding: 8px 10px 10px; gap: 6px 8px; }
+  body.na #lib-bar .btn { min-height: 44px; }
+  body.na #tab-library .na-count .rd-pickall { min-height: 44px; }
+  body.na #tab-library .na-count .end { margin-inline-start: 0; }
+}

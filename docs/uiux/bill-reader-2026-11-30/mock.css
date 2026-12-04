@@ -1,0 +1,26 @@
+.bs-entry{display:grid;gap:8px;margin:0 0 14px;padding:14px;border:1px dashed var(--line,#e3e6ec);border-radius:14px;background:#fff}
+.bs-entry .btn{min-height:48px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.bs-entry small{color:var(--ink-3,#7b8394);font-size:13px;text-align:center}
+.bs-row{display:flex;gap:8px}.bs-row .btn{flex:1}
+.bs-banner{display:flex;align-items:center;gap:12px;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#eef7f1;border:1px solid #cfe8d8;color:#14532d;font-size:14.5px}
+.bs-banner b{font-weight:700}.bs-banner .bs-sp{flex:1}
+.bs-banner button{min-height:40px;border:1px solid #b6dcc4;background:#fff;border-radius:10px;padding:0 12px;font:inherit;font-weight:600;color:#14532d}
+.bs-ai{background:#f3fbf6 !important;border-color:#9fd3b2 !important}
+.bs-check{background:#fff8eb !important;border-color:#e8b04a !important;box-shadow:0 0 0 2px rgba(232,176,74,.18) !important}
+.bs-note{display:block;font-size:12.5px;color:#8a5a00;margin-top:4px}
+.bs-total{display:flex;align-items:center;gap:6px;color:#14532d;font-size:14px;font-weight:600;margin:6px 0 0}
+.bs-photo{position:absolute;top:0;inset-inline-end:0;width:380px;background:#fff;border:1px solid var(--line,#e3e6ec);border-radius:14px;padding:12px;box-shadow:0 4px 16px rgba(16,24,40,.06)}
+.bs-photo h4{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.bs-photo h4 span{font-weight:500;font-size:13px;color:var(--ink-3,#7b8394)}
+.bs-photo img{width:100%;border-radius:10px;display:block}
+.bs-photo .bs-tools{display:flex;gap:8px;margin-top:10px}.bs-photo .bs-tools .btn{flex:1;min-height:40px}
+.bs-photo dl{margin:10px 0 0;display:grid;grid-template-columns:auto 1fr;gap:4px 10px;font-size:13px;color:var(--ink-2,#4a5160)}
+.bs-photo dt{color:var(--ink-3,#7b8394)}
+.bs-sheet{position:fixed;inset:0;z-index:9000;background:rgba(20,22,28,.55);display:flex;align-items:flex-end}
+.bs-sheet .in{background:#fff;width:100%;border-radius:16px 16px 0 0;padding:14px 16px 16px;display:grid;gap:10px}
+.bs-sheet h3{margin:0;font-size:17px;display:flex;justify-content:space-between;align-items:center}
+.bs-sheet h3 button{width:44px;height:44px;border:1px solid var(--line,#e3e6ec);background:#fff;border-radius:10px;font-size:17px}
+.bs-sheet img{width:100%;border-radius:10px;max-height:330px;object-fit:contain;background:#6b6358}
+.bs-sheet .bs-row .btn{min-height:44px}
+.bs-sheet .btn-primary{min-height:52px;font-size:16px}
+.bs-sheet small{color:var(--ink-3,#7b8394);font-size:13px;text-align:center}

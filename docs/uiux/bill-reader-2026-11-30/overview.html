@@ -1,0 +1,317 @@
+<title>Purchase Bill Reader</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* A plan on one page: the answer, the pictures, the choice of engine, the system, cost, safety, phases, decisions.
+   Same quiet binder look as the earlier approval pages; the screenshots carry the colour. */
+:root {
+  --paper: #f4f4f1; --card: #ffffff; --ink: #1b1c20; --ink-2: #4a4d57; --ink-3: #686c78; --line: #d9d9d3;
+  --mark: #ca3d1a; --mark-ink: #a5300f; --good: #116b43; --warn: #8a5a00; --bad: #a12a2a; --stage: #e6e6e1; --tint: #ecece7;
+  --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #15161a; --card: #1e2026; --ink: #ecedf0; --ink-2: #c0c3cc; --ink-3: #9a9eaa; --line: #353842;
+  --mark: #ff7a52; --mark-ink: #ff9a7a; --good: #5fd19a; --warn: #e8b84e; --bad: #ff8a8a; --stage: #101114; --tint: #262830; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #15161a; --card: #1e2026; --ink: #ecedf0; --ink-2: #c0c3cc; --ink-3: #9a9eaa; --line: #353842;
+  --mark: #ff7a52; --mark-ink: #ff9a7a; --good: #5fd19a; --warn: #e8b84e; --bad: #ff8a8a; --stage: #101114; --tint: #262830; color-scheme: dark }
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 40px; }
+h1, h2, h3, p, ul, ol, figure, dl { margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: clamp(21px, 3.2vw, 27px); line-height: 1.2; font-weight: 700; text-wrap: balance; }
+h3 { font-size: 17px; line-height: 1.35; font-weight: 600; }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 70ch; }
+.eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.top { display: flex; flex-direction: column; gap: 14px; }
+.answer { font-size: 19px; font-weight: 600; max-width: 70ch; }
+.answer b { color: var(--good); }
+.sec { display: flex; flex-direction: column; gap: 16px; }
+.sec-head { position: relative; padding: 10px 0 0 14px; display: flex; flex-direction: column; gap: 6px; }
+.sec-head::before, .sec-head::after { content: ""; position: absolute; background: var(--mark); }
+.sec-head::before { left: 0; top: 0; width: 22px; height: 2px; } .sec-head::after { left: 0; top: 0; width: 2px; height: 22px; }
+.sec-head p { color: var(--ink-2); max-width: 76ch; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; min-width: 0; }
+.box ul, .box ol { padding-left: 20px; display: grid; gap: 7px; color: var(--ink-2); }
+.box li b, .box p b { color: var(--ink); font-weight: 600; }
+.box p + p, .box p + ul, .box h3 + ul, .box h3 + ol, .box h3 + p, .box ul + p { margin-top: 8px; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 14px; }
+.steps { counter-reset: s; display: grid; gap: 8px; padding-left: 0 !important; list-style: none; }
+.steps li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; gap: 10px; align-items: start; }
+.steps li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; background: var(--ink); color: var(--paper); display: grid; place-items: center; font-family: var(--mono); font-size: 13px; margin-top: 1px; }
+.shots { display: grid; gap: 14px; align-items: start; }
+.shots.phones { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 300px)); }
+.shot { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+.shot figcaption { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14.5px; font-weight: 600; }
+.k { font-family: var(--mono); font-size: 11.5px; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; font-weight: 500; color: var(--good); }
+.k.s { color: var(--ink-3); }
+.shot button { all: unset; display: block; cursor: zoom-in; background: var(--stage); }
+.shot button:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.shot img { display: block; width: 100%; height: auto; }
+.hint { font-size: 13.5px; color: var(--ink-3); }
+.ar { font-family: "IBM Plex Sans Arabic", var(--sans); }
+.scroll { overflow-x: auto; }
+table.t { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 15px; }
+table.t th, table.t td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+table.t th { font-size: 12.5px; font-family: var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--ink-3); font-weight: 500; }
+table.t td.ar { direction: rtl; text-align: right; }
+.yes { color: var(--good); font-weight: 600; } .no { color: var(--bad); font-weight: 600; } .maybe { color: var(--warn); font-weight: 600; }
+.pick { background: var(--tint); }
+pre.mermaid { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin: 0; overflow-x: auto; font-size: 14px; }
+code { font-family: var(--mono); font-size: 13.5px; background: var(--tint); padding: 1px 5px; border-radius: 4px; }
+.decide { counter-reset: d; list-style: none; padding-left: 0 !important; display: grid; gap: 12px !important; }
+.decide li { counter-increment: d; display: grid; grid-template-columns: 34px 1fr; gap: 10px; color: var(--ink) !important; }
+.decide li::before { content: counter(d); width: 28px; height: 28px; border-radius: 8px; border: 2px solid var(--mark); color: var(--mark-ink); display: grid; place-items: center; font-family: var(--mono); font-weight: 600; font-size: 14px; }
+.decide li span { color: var(--ink-2); }
+.effort { display: inline-block; font-family: var(--mono); font-size: 12px; padding: 0 7px; border-radius: 4px; background: var(--tint); color: var(--ink-2); margin-left: 4px; }
+.src { font-size: 14px; color: var(--ink-2); display: grid; gap: 4px; padding-left: 20px; }
+.src a { color: var(--mark-ink); }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+.lb { position: fixed; inset: 0; z-index: 50; background: #0c0c0e; overflow: auto; display: none; }
+.lb.on { display: block; }
+.lb img { display: block; margin: 60px auto 24px; max-width: min(100%, 1400px); height: auto; }
+.lb .x { position: fixed; top: calc(10px + env(safe-area-inset-top, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #555; background: #1e2026; color: #fff; font: inherit; font-size: 18px; cursor: pointer; }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="eyebrow">ebda3.me · dashboard · strategy and system design · 30 Nov 2026</div>
+    <h1>Photograph a bill, the form fills itself</h1>
+    <p class="answer"><b>Yes, it can be done</b>, and the shop already has the main piece: it calls Claude, with the key kept on the server.</p>
+    <p class="lede">In «فاتورة شراء جديدة» the team taps «صوّر الفاتورة» and takes a photo, or uploads a picture or PDF. Claude reads the supplier, the bill number, the date, every line and the total. The form fills itself and marks anything to check, and a person checks it and saves. The photo stays attached to the bill.</p>
+  </header>
+
+  <section class="sec" aria-labelledby="how">
+    <div class="sec-head"><h2 id="how">How it works for the team</h2><p>Drawn over the real purchase-bill page of a copy of today's site. The bill in the pictures is a sample I made: a printed supplier bill with two lines written by hand.</p></div>
+    <div class="grid2">
+      <div class="box">
+        <ol class="steps">
+          <li><span><b>Tap «صوّر الفاتورة».</b> The phone opens the back camera. On a computer: «ارفع صورة أو PDF», for a bill that came by WhatsApp or email.</span></li>
+          <li><span><b>Check the photo:</b> «لفّ», «صوّرها تاني», «+ صفحة تانية» for a long bill. Then «اقرا الفاتورة». It takes a few seconds.</span></li>
+          <li><span><b>The form fills itself.</b> Supplier, number, date, each line (linked to its stock material where there is one), quantities, prices, and «آجل» if the bill says so. Green means read from the photo. <b>Amber means check it</b>, for example handwriting or a number that's hard to read.</span></li>
+          <li><span><b>The total is checked:</b> «✓ مطابق لإجمالي الصورة», or a warning if the lines don't add up to the bill's total.</span></li>
+          <li><span><b>A person saves</b> with «احفظ الفاتورة». The approval limit, stock and statement work exactly as they do today.</span></li>
+        </ol>
+      </div>
+      <div class="box">
+        <h3>What it never does</h3>
+        <ul>
+          <li>It never saves a bill by itself and never pays anyone. It only fills a draft.</li>
+          <li>It never adds a new supplier or material without asking. An unknown supplier shows «المورد ده مش عندنا: ضيفه؟», with the form already filled from the bill.</li>
+          <li>It never changes the rules. The EGP 5,000 limit, who may record bills, stock first-in-first-out, and Operations seeing no money all stay as they are.</li>
+          <li>If the photo can't be read, it says so («صوّرها تاني في نور أحسن ومن غير ميل»), and the normal form is always there.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="shots phones">
+      <figure class="shot"><figcaption><span class="k">1</span> The bill page, phone</figcaption><button type="button"><img src="img/1-entry.m360.ar.webp" alt="Purchase bill page on a phone with «صوّر الفاتورة» and «ارفع صورة أو PDF»" width="720" height="1480" loading="lazy"></button></figure>
+      <figure class="shot"><figcaption><span class="k">2</span> Check the photo</figcaption><button type="button"><img src="img/2-photo.m360.ar.webp" alt="The photo with rotate, retake, add page and «اقرا الفاتورة»" width="720" height="1480" loading="lazy"></button></figure>
+      <figure class="shot"><figcaption><span class="k">3</span> Filled, to check</figcaption><button type="button"><img src="img/3-filled.m360.ar.webp" alt="The form filled from the photo, with the banner and a thumbnail" width="720" height="1480" loading="lazy"></button></figure>
+    </div>
+    <div class="grid2">
+      <figure class="shot"><figcaption><span class="k">3</span> Filled, computer: green read, amber to check, total matched</figcaption><button type="button"><img src="img/3-filled.desk.ar.webp" alt="The bill form on a computer filled from the photo; the handwritten line is amber" width="1600" height="1611" loading="lazy"></button></figure>
+      <figure class="shot"><figcaption><span class="k s">sample</span> The bill photographed in the pictures</figcaption><button type="button"><img src="img/sample-bill.webp" alt="Sample supplier bill: مصنع الأمل للمجات, number ١٢٨٧, two lines, total ٤٦٢٠" width="900" height="711" loading="lazy"></button></figure>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="engine">
+    <div class="sec-head"><h2 id="engine">Which engine reads the bill</h2><p>Egyptian bills are in Arabic, often partly handwritten, photographed at an angle, with Arabic digits. And the reading has to match <b>our</b> suppliers and materials. That rules out most invoice services.</p></div>
+    <div class="box scroll">
+      <table class="t">
+        <thead><tr><th>Option</th><th>Arabic bills</th><th>Handwriting</th><th>Matches our suppliers and materials</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr class="pick"><td><b>Claude (reads images)</b>: recommended</td><td class="yes">Yes</td><td class="yes">Yes, flagged when unsure</td><td class="yes">Yes, in the same step: we give it our lists</td><td>Already in the shop: the <code>@anthropic-ai/sdk</code> package, the key on the server, and answers in a fixed format (<code>src/ai.js</code>). Reads photos and PDFs.</td></tr>
+          <tr><td>Google Document AI, invoice reader</td><td class="maybe">Not documented for Arabic invoices</td><td class="maybe">Its OCR reads handwriting</td><td class="no">No, needs our own matching code</td><td>Its general OCR lists Arabic; the invoice reader has no Arabic list.</td></tr>
+          <tr><td>Microsoft Azure Document Intelligence, invoice model</td><td class="maybe">Not confirmed for invoices</td><td class="maybe">Partly</td><td class="no">No</td><td>Arabic was added for some models in 2024; invoices aren't named.</td></tr>
+          <tr><td>Amazon Textract, AnalyzeExpense</td><td class="no">No: English only</td><td class="no">English only</td><td class="no">No</td><td>Out.</td></tr>
+          <tr><td>Free OCR (Tesseract, PaddleOCR) + our own rules</td><td class="maybe">Printed only, weak</td><td class="no">Poor</td><td class="no">No</td><td>Weeks of custom work for worse results.</td></tr>
+        </tbody>
+      </table>
+      <p class="hint" style="margin-top:10px">Why Claude wins here: it reads the whole bill like a person, so it handles Arabic, handwriting, odd layouts, stamps and phone-photo angles in one step. Given our supplier and material lists, it also says which supplier and material each line is. It answers in a fixed format we define, so the server can check every field.</p>
+    </div>
+    <div class="box">
+      <h3>A bonus for Egyptian e-receipts and e-invoices</h3>
+      <p>Bills from suppliers on the Tax Authority's e-receipt system carry a <b>QR code</b> and a <b>unique ID (UUID)</b>. Per the Tax Authority's FAQ, the e-receipt QR is a link to the receipt's page on the portal, built from the UUID and the issue time, with the seller's registration number and the receipt total. The page can read the QR on the phone. Then (a) the total is double-checked against the Tax Authority's own figure, and (b) the same bill can never be entered twice. This is phase 2. First we check how many of your suppliers' bills actually carry it.</p>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="arch">
+    <div class="sec-head"><h2 id="arch">System design</h2><p>For the main chat to build. Everything stays inside the shop's own server: no new service except the Claude call it already makes.</p></div>
+    <pre class="mermaid">
+flowchart LR
+  subgraph Phone["Phone or computer (dashboard page)"]
+    A["«صوّر الفاتورة»\ncamera / upload / PDF"] --> B["Prepare the photo\nturn upright, shrink to 2,576 px,\nJPEG; read a QR if any"]
+  end
+  B -->|"POST /api/admin/bills/read\n(Finance + Management only)"| C
+  subgraph Server["Shop server (Hostinger)"]
+    C["Keep the photo privately\n+ fingerprint for duplicates"] --> D["Build the context:\nour suppliers, their materials\nand last prices, learned names"]
+    D --> E["Ask Claude: photo + context,\nanswer in a fixed format"]
+    E --> F["Check the answer:\nnumbers, sums, dates, IDs,\nduplicates, how sure"]
+    F --> G["Draft (nothing saved)"]
+  end
+  E <-->|"HTTPS, key on server"| CL[("Claude API")]
+  G --> H["Form filled:\ngreen = read, amber = check"]
+  H --> I["A person corrects and saves\n(existing bill save: limits, stock)"]
+  I --> J["Bill + its photo\non the statement"]
+  I --> K["Learn: «كرتونة مج» at this supplier\n= this material (next time)"]
+  K -. used next time .-> D
+    </pre>
+    <div class="grid2">
+      <div class="box">
+        <h3>1. On the phone (page)</h3>
+        <ul>
+          <li><b>Camera:</b> a normal file box with <code>accept="image/*" capture="environment"</code>, which opens the back camera on Android and iPhone with no app. On a computer: pick a file, or drop an image or PDF.</li>
+          <li><b>Before sending:</b> turn the photo upright using its EXIF data, shrink it to at most 2,576 px on the long side (the most Claude uses on current models), and send it as JPEG. That keeps uploads small on mobile data.</li>
+          <li><b>Up to 4 pages</b> per bill. A PDF is sent as it is.</li>
+          <li><b>QR (phase 2):</b> the browser reads it where it can, and the shop's own reader does it otherwise.</li>
+          <li>All words in friendly Egyptian Arabic and in English, and in-page questions only.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>2. On the server</h3>
+        <ul>
+          <li><b>New route</b> <code>POST /api/admin/bills/read</code>, open to anyone allowed to record bills (<code>payables</code>). Size limits, and a rate limit per person (e.g. 30 an hour).</li>
+          <li><b>The photo</b> is kept privately with the data (not public), fingerprinted (SHA-256) to catch the same photo sent twice, and linked to the bill when it's saved.</li>
+          <li><b>Context sent with the photo:</b> our suppliers (name, phones), each supplier's materials with units and last prices, and names the team corrected before. This part rarely changes, so it is cached and costs about a tenth after the first read.</li>
+          <li><b>The Claude call:</b> the same package and key as <code>src/ai.js</code>, model <code>claude-opus-5-5</code> (see cost below), the photo as an image block or a PDF as a document block, and the answer forced into a fixed JSON format (<code>output_config.format</code>). A 45-second timeout, and a fallback model if Claude declines.</li>
+          <li><b>The check:</b>
+            <ul>
+              <li>Numbers are read with the shop's own money rule (<code>amount-text.js</code>, Arabic digits and commas).</li>
+              <li>Each line is quantity × price, and the lines add up to the total.</li>
+              <li>The date is not in the future and not over a year old.</li>
+              <li>Every supplier or material ID Claude names must really exist.</li>
+              <li>Same supplier and bill number already saved: duplicate.</li>
+            </ul>
+          </li>
+          <li><b>Save:</b> the existing bill save, unchanged. The draft only fills the form.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="box scroll">
+      <h3>What Claude must answer (fixed format)</h3>
+      <table class="t">
+        <thead><tr><th>Field</th><th>What</th><th>Goes to</th></tr></thead>
+        <tbody>
+          <tr><td>supplier</td><td>name as printed, phone, tax number, our supplier's ID or none, how sure</td><td>«المورد أو المطبعة», or «ضيفه؟»</td></tr>
+          <tr><td>bill number, date</td><td>as printed; the date as a calendar date</td><td>«رقم الفاتورة», «التاريخ»</td></tr>
+          <tr><td>lines[]</td><td>text as printed, quantity, unit, unit price, line total, our material's ID or none, handwritten yes/no, how sure</td><td>the bill lines; «الخامة» suggestion</td></tr>
+          <tr><td>discount, delivery, tax shown</td><td>amounts if printed</td><td>extra lines (tax: see decision 3)</td></tr>
+          <tr><td>total</td><td>the bill's printed total</td><td>the ✓ check</td></tr>
+          <tr><td>payment hint</td><td>«نقدي» / «آجل ٣٠ يوم» / «مدفوع ١٥٠٠»</td><td>«هتدفعها إزاي؟» suggested, never chosen alone</td></tr>
+          <tr><td>e-receipt ID</td><td>UUID if printed</td><td>duplicate check (phase 2)</td></tr>
+          <tr><td>problems</td><td>blurry, cut off, two bills in one photo, a return note</td><td>the amber notes</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="cost">
+    <div class="sec-head"><h2 id="cost">Cost and speed</h2><p>Estimates from Claude's published prices and image rules. Phase 0 measures them on your real bills.</p></div>
+    <div class="box scroll">
+      <table class="t">
+        <thead><tr><th>Per bill (one photo)</th><th>Claude Opus 5.5 (recommended)</th><th>Claude Haiku 5.5 (cheaper)</th></tr></thead>
+        <tbody>
+          <tr><td>The photo</td><td colspan="2">up to about 4,800 image tokens (a phone photo shrunk to 2,576 px)</td></tr>
+          <tr><td>Our lists + instructions</td><td colspan="2">about 3,000 tokens (mostly cached after the first bill)</td></tr>
+          <tr><td>The answer</td><td colspan="2">about 1,500 tokens</td></tr>
+          <tr><td>Price per million tokens (in / out)</td><td>$4 / $20</td><td>$0.10 / $0.50</td></tr>
+          <tr><td><b>About per bill</b></td><td><b>$0.06</b></td><td><b>under $0.01</b> (about $0.002)</td></tr>
+          <tr><td><b>100 bills a month</b></td><td><b>about $6</b></td><td><b>about $0.20</b></td></tr>
+          <tr><td>Waiting time</td><td>about 5 to 15 seconds</td><td>a few seconds</td></tr>
+        </tbody>
+      </table>
+      <p class="hint" style="margin-top:10px">Start with Opus 5.5, the more careful reader, for handwriting and amounts. Phase 0 runs your real bills through both. If Haiku 5.5 reads them as well, the choice is yours: it costs almost nothing. Money is the place where a wrong digit costs most, so accuracy comes first.</p>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="safe">
+    <div class="sec-head"><h2 id="safe">Safety, privacy and the whole cycle</h2></div>
+    <div class="grid2">
+      <div class="box">
+        <h3>Safety and privacy</h3>
+        <ul>
+          <li><b>A person always decides.</b> Claude fills a draft. Nothing is saved, paid or added to stock until someone presses «احفظ الفاتورة», under today's approval limit.</li>
+          <li><b>Text on a bill is only data.</b> A bill can't "instruct" the system: the answer must fit the fixed format, every ID is checked by the server, and it only fills the form.</li>
+          <li><b>Who:</b> only people allowed to record bills (Management and Finance), signed in. Every read is in the activity log.</li>
+          <li><b>Photos</b> stay private on the shop's server, attached to their bill. They are sent to Anthropic (Claude) only to be read. That is the one outside party (decision 4).</li>
+          <li><b>The key</b> stays on the server, never in the page. It's the same key the editor's AI already uses.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Cases it must handle</h3>
+        <ul>
+          <li><b>Handwriting and odd digits</b> (٤ / ٦, «١٥٠٠» written as «١٫٥٠٠»): read, but marked amber when unsure.</li>
+          <li><b>Lines that don't add up</b> to the printed total: a red line, «مجموع السطور ٤٬٣٠٠ ≠ إجمالي الفاتورة ٤٬٥٠٠».</li>
+          <li><b>Units</b>: «كرتونة ٣٦ مج» against a material counted in pieces asks «الكرتونة فيها كام قطعة؟» once and remembers the answer per supplier.</li>
+          <li><b>A return or discount note</b> (مرتجع) is recognised and offered as a return, not a bill.</li>
+          <li><b>The same bill twice</b> (same photo, or same supplier and number) gives «الفاتورة دي اتسجلت قبل كده: افتحها» / «دي فاتورة تانية».</li>
+          <li><b>A long bill on two pages</b> is read as one bill. <b>Two bills in one photo</b> asks for one at a time.</li>
+          <li><b>No internet or Claude switched off:</b> the button says it isn't available, and the normal form works.</li>
+          <li><b>Learning without training:</b> when someone corrects «كرتونة تغليف مج» to a material, that supplier's name for it is remembered and used next time.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="phases">
+    <div class="sec-head"><h2 id="phases">Plan in phases</h2></div>
+    <div class="box">
+      <ol class="steps">
+        <li><span><b>Phase 0, test on your real bills</b> <span class="effort">small · about $5 of Claude credit</span>
+          <ul>
+            <li>You send 30–50 photos of real supplier bills: printed, handwritten, from WhatsApp, PDFs, a return note.</li>
+            <li>I run them through Opus 5.5 and Haiku 5.5 outside the shop and report, field by field, how often each is right.</li>
+            <li>We pick the model and polish the instructions.</li>
+            <li>Nothing is built yet. The credit needs your OK first.</li>
+          </ul></span></li>
+        <li><span><b>Phase 1, the feature</b> <span class="effort">medium</span>: camera or upload, read, fill, check, save with the photo, duplicates, the photo on the bill and statement, Arabic and English, phones.</span></li>
+        <li><span><b>Phase 2, smarter</b> <span class="effort">small–medium</span>: remembering suppliers' names for materials, unit questions, several pages, sharing a photo straight from WhatsApp into «فاتورة شراء جديدة», and the e-receipt QR check.</span></li>
+        <li><span><b>Phase 3, the same reader elsewhere</b> <span class="effort">small each</span>:
+          <ul>
+            <li>expense receipts in «المصروفات»;</li>
+            <li>supplier payment slips;</li>
+            <li>customers' transfer screenshots (amount and reference read for the team, who still confirm, as today).</li>
+          </ul></span></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="decide">
+    <div class="sec-head"><h2 id="decide">Your decisions</h2></div>
+    <div class="box">
+      <ol class="decide">
+        <li><div><b>Go ahead with phase 0?</b> <span>You send 30–50 real bill photos, and I spend about $5 of Claude credit testing them. Your OK is needed before any credit is spent.</span></div></li>
+        <li><div><b>Who uses it:</b> <span>Management and Finance only, the same people who record bills today?</span></div></li>
+        <li><div><b>Tax on a bill:</b> <span>you decided "nothing about VAT for now". When a bill shows VAT, should the bill's full total, tax included, be the cost? My recommendation: yes, with the tax amount kept in the bill's note for later.</span></div></li>
+        <li><div><b>Sending bill photos to Claude (Anthropic) to be read:</b> <span>OK? It's the only outside party, the same one the editor's AI already uses.</span></div></li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="sec" aria-labelledby="sources">
+    <div class="sec-head"><h2 id="sources">Sources</h2></div>
+    <div class="box">
+      <ul class="src">
+        <li><a href="https://platform.claude.com/docs/en/build-with-claude/vision" target="_blank" rel="noopener">Claude: vision (image limits, 2,576 px, visual tokens)</a></li>
+        <li><a href="https://eta.gov.eg/sites/default/files/2023-09/ERECEIPT-FAQ-V22-7-9-2023.pdf" target="_blank" rel="noopener">Egyptian Tax Authority: e-receipt FAQ (QR and UUID)</a> and <a href="https://sdk.invoicing.eta.gov.eg/receiptissuancefaq/" target="_blank" rel="noopener">receipt issuance FAQ</a></li>
+        <li><a href="https://docs.aws.amazon.com/textract/latest/dg/supported-languages.md" target="_blank" rel="noopener">Amazon Textract: supported languages (AnalyzeExpense English only)</a></li>
+        <li><a href="https://learn.microsoft.com/en-au/azure/ai-services/document-intelligence/concept-invoice" target="_blank" rel="noopener">Azure Document Intelligence: invoice model</a> and <a href="https://learn.microsoft.com/en-au/azure/ai-services/document-intelligence/whats-new?view=doc-intel-4.0.0" target="_blank" rel="noopener">what's new (Arabic locales)</a></li>
+        <li><a href="https://docs.cloud.google.com/document-ai/docs/processors-list?hl=cs" target="_blank" rel="noopener">Google Document AI: processor list (OCR languages)</a></li>
+        <li><a href="https://www.wafeq.com/en-eg/tax-and-reporting/e-receipt-system" target="_blank" rel="noopener">Wafeq: Egypt's e-receipt system (overview)</a></li>
+      </ul>
+    </div>
+  </section>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Picture, full size"><button class="x" type="button" id="lb-x" aria-label="Close">✕</button><img id="lb-img" alt=""></div>
+<script>
+(() => {
+  const lb = document.getElementById('lb'); const img = document.getElementById('lb-img'); let back = null;
+  const close = () => { lb.classList.remove('on'); img.removeAttribute('src'); if (back) back.focus(); };
+  document.addEventListener('click', (e) => { const b = e.target.closest('.shot button'); if (!b) return; const i = b.querySelector('img'); back = b; img.src = i.getAttribute('src'); img.alt = i.alt; lb.classList.add('on'); lb.scrollTop = 0; document.getElementById('lb-x').focus(); });
+  document.getElementById('lb-x').addEventListener('click', close);
+  lb.addEventListener('click', (e) => { if (e.target === lb || e.target === img) close(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb.classList.contains('on')) close(); });
+})();
+</script>

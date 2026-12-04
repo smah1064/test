@@ -57,3 +57,5 @@ correcting the credit.
 ## Still open with the owner
 
 Which payment company.
+
+- **Who confirms payments (owner, 29 Nov):** "Finance role is enough". Management and whoever has the Finance role; no separate per-person permission. Sent to the main chat on issue 68.

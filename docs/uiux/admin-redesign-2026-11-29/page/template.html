@@ -1,0 +1,212 @@
+<title>ebda3 Dashboard Redesign</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@500;700&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* A working binder for one decision: pick a screen, see it today and redesigned, read what changed. Quiet page,
+   the screenshots carry the colour. */
+:root {
+  --paper: #f4f4f1; --card: #ffffff; --ink: #1b1c20; --ink-2: #4a4d57; --ink-3: #686c78; --line: #d9d9d3;
+  --mark: #d6007e; --mark-ink: #a8005f; --pick: #1b1c20; --pick-ink: #ffffff; --good: #116b43; --warn: #8a5a00;
+  --tint: #ecece7; --stage: #e6e6e1;
+  --sans: "IBM Plex Sans", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --paper: #15161a; --card: #1e2026; --ink: #ecedf0; --ink-2: #c0c3cc; --ink-3: #9a9eaa; --line: #353842;
+  --mark: #ff4fb0; --mark-ink: #ff86c8; --pick: #ecedf0; --pick-ink: #15161a; --good: #5fd19a; --warn: #e8b84e;
+  --tint: #262830; --stage: #101114; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --paper: #15161a; --card: #1e2026; --ink: #ecedf0; --ink-2: #c0c3cc; --ink-3: #9a9eaa; --line: #353842;
+  --mark: #ff4fb0; --mark-ink: #ff86c8; --pick: #ecedf0; --pick-ink: #15161a; --good: #5fd19a; --warn: #e8b84e;
+  --tint: #262830; --stage: #101114; color-scheme: dark }
+
+body { background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.55; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-block: 28px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 52px; }
+h1, h2, h3, p, ul, ol { margin: 0; }
+h1 { font-size: clamp(28px, 5vw, 42px); line-height: 1.1; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+h2 { font-size: clamp(21px, 3.2vw, 27px); line-height: 1.2; font-weight: 700; text-wrap: balance; }
+h3 { font-size: 17px; line-height: 1.3; font-weight: 600; }
+.lede { font-size: 18px; color: var(--ink-2); max-width: 68ch; }
+.small { font-size: 14px; color: var(--ink-3); }
+.ar { font-family: "IBM Plex Sans Arabic", var(--sans); }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+.top { display: flex; flex-direction: column; gap: 14px; }
+.eyebrow { font-family: var(--mono); font-size: 12.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
+.sec { display: flex; flex-direction: column; gap: 16px; }
+.sec-head { position: relative; padding: 10px 0 0 14px; display: flex; flex-direction: column; gap: 6px; }
+.sec-head::before, .sec-head::after { content: ""; position: absolute; background: var(--mark); }
+.sec-head::before { left: 0; top: 0; width: 22px; height: 2px; } .sec-head::after { left: 0; top: 0; width: 2px; height: 22px; }
+.sec-head p { color: var(--ink-2); max-width: 72ch; }
+.box { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.box ul, .box ol { padding-left: 20px; display: grid; gap: 7px; color: var(--ink-2); }
+.box li b { color: var(--ink); font-weight: 600; }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 14px; }
+.two h3 { margin-bottom: 8px; }
+
+/* ---- viewer ---- */
+.viewer { display: grid; gap: 14px; }
+.bar { position: sticky; top: 0; z-index: 5; background: var(--paper); padding: 10px 0; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; border-bottom: 1px solid var(--line); }
+.bar select { flex: 1 1 240px; max-width: 420px; min-height: 44px; padding: 8px 12px; font: inherit; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+.step, .seg button { min-height: 44px; padding: 8px 14px; font: inherit; font-weight: 600; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.step:disabled { opacity: .4; cursor: default; }
+.seg { display: inline-flex; margin-left: auto; } .seg button { border-radius: 0; margin-left: -1px; } .seg button:first-child { border-radius: 10px 0 0 10px; margin-left: 0; } .seg button:last-child { border-radius: 0 10px 10px 0; }
+.seg button[aria-pressed="true"] { background: var(--pick); color: var(--pick-ink); border-color: var(--pick); }
+.count { font-family: var(--mono); font-size: 12.5px; color: var(--ink-3); }
+.scr-head { display: grid; gap: 4px; } .scr-head .group { font-family: var(--mono); font-size: 12.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--mark-ink); }
+.scr-head p { color: var(--ink-2); max-width: 75ch; }
+.pair { display: grid; gap: 14px; align-items: start; }
+.pair[data-pf="m360"] { grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 360px)); justify-content: center; }
+.pair[data-pf="desk"] { grid-template-columns: 1fr; }
+@media (min-width: 1100px) { .pair[data-pf="desk"].wide2 { grid-template-columns: 1fr 1fr; } }
+.shot { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.shot figcaption { display: flex; gap: 8px; align-items: baseline; padding: 9px 12px; border-bottom: 1px solid var(--line); font-size: 14.5px; font-weight: 600; }
+.shot figcaption .k { font-family: var(--mono); font-size: 11.5px; padding: 1px 7px; border-radius: 4px; border: 1px solid currentColor; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.shot.before figcaption .k { color: var(--ink-3); } .shot.after figcaption .k { color: var(--good); } .shot.state figcaption .k { color: var(--mark-ink); }
+.shot button { all: unset; display: block; cursor: zoom-in; background: var(--stage); }
+.shot button:focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.shot img { display: block; width: 100%; height: auto; }
+.changes { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.more-h { font-size: 15px; font-weight: 600; color: var(--ink-2); margin-top: 6px; }
+.none { padding: 28px 16px; text-align: center; color: var(--ink-3); border: 1px dashed var(--line); border-radius: 12px; }
+.hint { font-size: 13.5px; color: var(--ink-3); }
+.swipe { display: none; font-size: 13.5px; color: var(--ink-3); margin: -6px 0 0; }
+
+/* lightbox */
+.lb { position: fixed; inset: 0; z-index: 50; background: #0c0c0e; overflow: auto; display: none; }
+.lb.on { display: block; }
+.lb img { display: block; margin: 56px auto 24px; max-width: none; height: auto; }
+.lb .x { position: fixed; top: 10px; right: max(12px, env(safe-area-inset-right, 0px)); min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid #555; background: #1e2026; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+.lb .cap { position: fixed; top: 18px; left: max(14px, env(safe-area-inset-left, 0px)); right: 70px; color: #ddd; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* tables */
+.scroller { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
+table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { font-size: 12.5px; font-weight: 600; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+tbody tr:last-child td, tbody tr:last-child th { border-bottom: 0; }
+tbody th { font-weight: 600; min-width: 170px; } td.after { color: var(--ink); font-weight: 600; } td.before { color: var(--ink-2); }
+.decisions ol { padding-left: 24px; display: grid; gap: 12px; } .decisions li::marker { font-weight: 700; color: var(--ink); }
+.decisions li b { color: var(--ink); } .decisions li span { display: block; color: var(--ink-2); font-size: 15px; }
+.notes ul { padding-left: 20px; display: grid; gap: 6px; color: var(--ink-2); font-size: 15px; }
+/* narrow screens: before and after sit side by side in a row you swipe, so the page stays short */
+@media (max-width: 720px) {
+  .pair, .pair[data-pf] { display: flex; grid-template-columns: none; justify-content: flex-start; overflow-x: auto; scroll-snap-type: x mandatory; gap: 10px; padding-bottom: 8px; align-items: flex-start; }
+  .pair .shot { flex: 0 0 86%; scroll-snap-align: center; } .pair .shot:only-child { flex-basis: 100%; }
+  .swipe { display: block; }
+}
+@media (max-width: 640px) { .seg { margin-left: 0; flex: 1 1 100%; } .seg button { flex: 1 1 0; } .bar select { max-width: none; flex-basis: 100%; } .step { flex: 1 1 0; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <span class="eyebrow" id="eyebrow"></span>
+    <h1>The dashboard, redesigned</h1>
+    <p class="lede" id="lede"></p>
+  </header>
+
+  <section class="sec">
+    <div class="sec-head"><h2>The short version</h2></div>
+    <div class="two">
+      <div class="box"><h3>What changes</h3><ul id="short-changes"></ul></div>
+      <div class="box"><h3>What stays</h3><ul id="short-stays"></ul></div>
+    </div>
+  </section>
+
+  <section class="sec" id="screens">
+    <div class="sec-head"><h2>Every screen, before and after</h2><p>Pick a screen, then Computer or Phone. Tap any picture to see it full size. "Before" is the dashboard as it is live today; "after" is the same screen redesigned, drawn on the real dashboard.</p></div>
+    <div class="viewer">
+      <div class="bar">
+        <select id="pick" aria-label="Screen"></select>
+        <button type="button" class="step" id="prev">Previous</button>
+        <button type="button" class="step" id="next">Next</button>
+        <span class="count" id="count"></span>
+        <span class="seg" role="group" aria-label="Device"><button type="button" data-pf="desk">Computer</button><button type="button" data-pf="m360">Phone</button></span>
+      </div>
+      <div class="scr-head"><span class="group" id="scr-group"></span><h3 id="scr-name"></h3><p id="scr-about"></p></div>
+      <div class="pair" id="pair"></div>
+      <p class="swipe" id="swipe">Swipe sideways to go from before to after. Tap a picture for full size.</p>
+      <div class="changes"><div class="box"><h3>What changed on this screen</h3><ul id="scr-changes"></ul></div><div class="box" id="scr-pretend-box"><h3>Not real in these pictures</h3><ul id="scr-pretend"></ul></div></div>
+      <p class="more-h" id="more-h">More states of this screen</p>
+      <div class="pair" id="more"></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>The daily jobs, before and after</h2><p>Measured on the same test copy, with the same data. "Down" means how far below the top of the screen something sits; a phone screen is 740 px tall.</p></div>
+    <div class="scroller"><table><thead><tr><th>Job</th><th>Today</th><th>Redesign</th></tr></thead><tbody id="jobs"></tbody></table></div>
+  </section>
+
+  <section class="sec decisions">
+    <div class="sec-head"><h2>Decisions needed</h2><p>Answer by number in the chat.</p></div>
+    <div class="box"><ol id="decisions"></ol></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>Choices I made for you</h2><p>Small calls made along the way. Tell me the letter of any you want the other way.</p></div>
+    <div class="box"><ol type="A" id="choices"></ol></div>
+  </section>
+
+  <section class="sec">
+    <div class="sec-head"><h2>Found on the way</h2><p id="found-intro"></p></div>
+    <div class="box"><ul id="found"></ul></div>
+  </section>
+
+  <section class="sec notes">
+    <div class="sec-head"><h2>How to read the pictures</h2></div>
+    <ul id="notes"></ul>
+  </section>
+</div>
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-label="Picture, full size"><span class="cap" id="lb-cap"></span><button type="button" class="x" id="lb-x" aria-label="Close">✕</button><img id="lb-img" alt=""></div>
+
+<script id="data" type="application/json">__DATA__</script>
+<script>
+(function () {
+  var D = JSON.parse(document.getElementById('data').textContent);
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (tag, attrs, kids) { var n = document.createElement(tag); Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') n.textContent = attrs[k]; else if (k === 'html') n.innerHTML = attrs[k]; else n.setAttribute(k, attrs[k]); }); (kids || []).forEach(function (c) { if (c) n.appendChild(c); }); return n; };
+  var list = function (id, items) { items.forEach(function (t) { $(id).appendChild(el('li', { html: t })); }); };
+  $('eyebrow').textContent = D.eyebrow; $('lede').textContent = D.lede;
+  list('short-changes', D.shortChanges); list('short-stays', D.shortStays);
+  D.jobs.forEach(function (j) { $('jobs').appendChild(el('tr', {}, [el('th', { text: j[0] }), el('td', { class: 'before', text: j[1] }), el('td', { class: 'after', text: j[2] })])); });
+  D.decisions.forEach(function (d) { $('decisions').appendChild(el('li', { html: '<b>' + d[0] + '</b><span>' + d[1] + '</span>' })); });
+  list('choices', D.choices); $('found-intro').textContent = D.foundIntro; list('found', D.found); list('notes', D.notes);
+
+  var state = { i: 0, pf: 'desk' };
+  try { var s = JSON.parse(localStorage.getItem('ebda3-dash') || 'null'); if (s && typeof s.i === 'number' && s.i < D.pages.length) state = s; } catch (e) {}
+  var groups = {}; D.pages.forEach(function (p, i) { (groups[p.group] = groups[p.group] || []).push([p, i]); });
+  Object.keys(groups).forEach(function (g) { var og = el('optgroup', { label: g }); groups[g].forEach(function (x) { og.appendChild(el('option', { value: String(x[1]), text: x[0].name })); }); $('pick').appendChild(og); });
+  var KIND = { before: 'Before', after: 'After', state: 'State' };
+  function fig(s) {
+    var b = el('button', { type: 'button', 'aria-label': 'Open full size: ' + s.label }, [el('img', { src: s.src, alt: s.label, width: s.w, height: s.h, loading: 'lazy' })]);
+    b.addEventListener('click', function () { $('lb-img').src = s.src; $('lb-img').style.width = (s.pf === 'm360' ? Math.min(s.w / 2, innerWidth - 16) : s.w) + 'px'; $('lb-cap').textContent = s.label; $('lb').classList.add('on'); $('lb').scrollTop = 0; $('lb-x').focus(); });
+    return el('figure', { class: 'shot ' + s.kind }, [el('figcaption', {}, [el('span', { class: 'k', text: KIND[s.kind] }), el('span', { text: s.label })]), b]);
+  }
+  function draw() {
+    var p = D.pages[state.i]; var has = function (pf) { return p.shots.some(function (s) { return s.pf === pf; }); };
+    if (!has(state.pf)) state.pf = has('desk') ? 'desk' : 'm360';
+    $('pick').value = String(state.i); $('prev').disabled = state.i === 0; $('next').disabled = state.i === D.pages.length - 1;
+    $('count').textContent = (state.i + 1) + ' / ' + D.pages.length;
+    [].forEach.call(document.querySelectorAll('.seg button'), function (b) { b.setAttribute('aria-pressed', String(b.dataset.pf === state.pf)); b.disabled = !has(b.dataset.pf); });
+    $('scr-group').textContent = p.group; $('scr-name').textContent = p.name; $('scr-about').textContent = p.about || '';
+    var shots = p.shots.filter(function (s) { return s.pf === state.pf; });
+    var main = shots.filter(function (s) { return s.kind !== 'state'; }); var more = shots.filter(function (s) { return s.kind === 'state'; });
+    $('pair').textContent = ''; $('more').textContent = ''; $('pair').dataset.pf = state.pf; $('more').dataset.pf = state.pf;
+    $('pair').className = 'pair' + (state.pf === 'desk' && main.length === 2 ? ' wide2' : ''); $('more').className = 'pair' + (state.pf === 'desk' && more.length > 1 ? ' wide2' : '');
+    if (!main.length && !more.length) $('pair').appendChild(el('div', { class: 'none', text: 'No picture for this view.' }));
+    main.forEach(function (s) { $('pair').appendChild(fig(s)); }); more.forEach(function (s) { $('more').appendChild(fig(s)); });
+    $('more-h').hidden = !more.length;
+    $('swipe').hidden = main.length < 2; $('pair').scrollLeft = 0; $('more').scrollLeft = 0;
+    $('scr-changes').textContent = ''; (p.changes || []).forEach(function (t) { $('scr-changes').appendChild(el('li', { html: t })); });
+    $('scr-pretend').textContent = ''; (p.pretend || []).forEach(function (t) { $('scr-pretend').appendChild(el('li', { html: t })); }); $('scr-pretend-box').hidden = !(p.pretend || []).length;
+    try { localStorage.setItem('ebda3-dash', JSON.stringify(state)); } catch (e) {}
+  }
+  $('pick').addEventListener('change', function () { state.i = Number($('pick').value); draw(); });
+  $('prev').addEventListener('click', function () { if (state.i > 0) { state.i--; draw(); } });
+  $('next').addEventListener('click', function () { if (state.i < D.pages.length - 1) { state.i++; draw(); } });
+  [].forEach.call(document.querySelectorAll('.seg button'), function (b) { b.addEventListener('click', function () { state.pf = b.dataset.pf; draw(); }); });
+  var close = function () { $('lb').classList.remove('on'); $('lb-img').removeAttribute('src'); };
+  $('lb-x').addEventListener('click', close); $('lb').addEventListener('click', function (e) { if (e.target === $('lb')) close(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  draw();
+})();
+</script>
