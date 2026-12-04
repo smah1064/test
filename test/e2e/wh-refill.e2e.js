@@ -219,7 +219,7 @@ test('Main\'s storekeeper taps «حوّل ١٠ من المخزن» (Arabic, 1366
   await shot(page, 'refill-form-ar-1366');
   await noSideways(page, 'filled form, 1366');
   await page.click('#wh-root [data-tr-send]');
-  await toast(page, /TR-0002 اتبعت لـمدينة نصر/);
+  await toast(page, /TR-0002 اتبعت لـ\s?مدينة نصر/);
   await page.waitForSelector('#wh-root [data-tr-slip="TR-0002"]');
   const sent = (await asOwner('/api/admin/warehouse/transfers')).sent.find((n) => n.no === 'TR-0002');
   assert.ok(sent, 'TR-0002 is on the way');
