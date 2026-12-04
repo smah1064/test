@@ -191,3 +191,12 @@ files are in `qa-2.md` (rows marked "note for the build file") and `ds-check-2.m
 Not yet sent, needs his OK: two more small faults for #282 (the days label shows its colon in the wrong place,
 «(:٠ كاش)»; the record written when a printer's or workshop's days are saved reads «بيانات مورد», against his wording
 rule) and today's toast after «استلمناها» telling Operations to check a job whose blanks are not counted yet.
+
+## The 6-hourly review of 20:31 Cairo (4 Dec)
+
+Done by the chief of staff, kept light (weekly gauge 83%): the live branch is still `2e234d5` (nothing to merge);
+#252 unchanged (hand-over done); open `[DESIGN]` issues: #255 and ours of today (#281, #283 to #297, #299, #300), none
+answered by the main chat yet; one `Live at` since the last review: #272 (an impossible day in a marketing link is
+treated as no day; no screen changes; already re-tested as fixed by the QA chat at 15:21 Cairo), so no specialist
+re-check was needed. Management's decisions posted today on #266, #269, #274, #275, #277, #278 (by another chat) are
+not ours to act on. Reported to him in the chat.
