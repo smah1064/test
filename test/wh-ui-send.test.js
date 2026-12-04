@@ -1,6 +1,6 @@
 'use strict';
 
-// The send panel's «الخامة اللي رايحة معاها» (public/js/admin-warehouse-send.js; picture ni-w1a, proposal 1) and the
+// The send panel's «الخامة السادة اللي رايحة معاها» (public/js/admin-warehouse-send.js; picture ni-w1a, proposal 1) and the
 // slip for several orders in «المخزن» → «الورش» (public/js/admin-warehouse-ws.js; picture ni-w1b): the pure helpers.
 // What goes on the slip (typed, else what the shelf has; lines with none left out; a number that can't be read), the
 // totals, the lines short at the place; a return's row per order; and the block's words.
@@ -85,8 +85,8 @@ test('the block\'s words: both languages, the same {names}, the picture\'s words
     assert.ok(!/مورد/.test(ar) && !/supplier/i.test(en), `${key}: a printer or workshop is never a supplier`);
     assert.ok(!/"/.test(en), `${key}: English quotes with “…”`);
   }
-  assert.deepStrictEqual(plain(WORDS['wh.sd.title']), ['The blanks going with it', 'الخامة اللي رايحة معاها']);
-  assert.deepStrictEqual(plain(WORDS['wh.sd.tick']), ['Hand the blanks over with the send, on one slip', 'سلّم الخامة مع الإرسال، على إيصال واحد']);
+  assert.deepStrictEqual(plain(WORDS['wh.sd.title']), ['The blanks going with it', 'الخامة السادة اللي رايحة معاها']);
+  assert.deepStrictEqual(plain(WORDS['wh.sd.tick']), ['Hand the blanks over with the send, on one slip', 'سلّم الخامة السادة مع الإرسال، على إيصال واحد']);
   assert.deepStrictEqual(plain(WORDS['wh.sd.col.on']), ['On the slip', 'على الإيصال']);
 });
 

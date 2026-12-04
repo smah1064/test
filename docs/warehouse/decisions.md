@@ -1119,7 +1119,7 @@ approved; the "Test" lines are filled in as each stage is built.
   plan; pictures 1a / 1b and proposals 4 and 15 approved in W-93).
 - **Built:**
   - Proposal 15: whoever sends without «يسلّم للمطابع والورش ويستلم منهم» (Operations), or from a place they don't
-    work in, sees the block too, with «ابعت إيصال الخامة مع الإرسال، وأمين {place} يسلّمه». The send makes the slip
+    work in, sees the block too, with «ابعت إيصال الخامة السادة مع الإرسال، وأمين {place} يسلّمه». The send makes the slip
     with status `pending` («مستني يتسلّم»): nothing leaves the shelf. It shows under «مطلوب النهارده» and at the top
     of «المخزن» → «الورش» for that place, where its people with the tick (and Management) press «سلّم». Only then do
     the pieces leave the shelf, dated that moment, with who asked for it on the paper («اتطلب مع الإرسال من …»).
@@ -1172,7 +1172,7 @@ approved; the "Test" lines are filled in as each stage is built.
   stage 1; stage 2 is the place storekeeper's «سلّم» when the sender has no tick or another place covers a shortfall,
   proposals 4 and 15; stage 3 is our free pieces already at the printer counting first and a job done with no slip
   flagged, proposals 13 and 7).
-- **Built:** the block «الخامة اللي رايحة معاها» in the send panel, as picture 1a draws it, for whoever has «يسلّم
+- **Built:** the block «الخامة السادة اللي رايحة معاها» in the send panel, as picture 1a draws it, for whoever has «يسلّم
   للورش ويستلم منها»; the slip made with the send; the printed slip with an order column for a slip of several
   orders (picture 1b); the return form per order. Without the tick there is no block and the send goes as before.
 - **Choices inside the picture:**
@@ -1183,7 +1183,7 @@ approved; the "Test" lines are filled in as each stage is built.
   - Short at the place: a warning with our other places that have it free, never a stop. The slip carries what the
     place has; the rest is transferred from «المخزن» (that place's own slip is stage 2).
   - The «📦 إيصال تسليم خامات» button beside «إرسال» is gone where the block is (one way, not two).
-  - The button says what it does: «إرسال وتسليم الخامة (قطعتين)».
+  - The button says what it does: «إرسال وتسليم الخامة السادة (قطعتين)».
 - **Not in stage 1:** several jobs in one send (proposal 3's "Send with it" list) needs the main chat's
   `POST /api/admin/send-batch`. The warehouse side is ready: a slip carries several jobs, `handOverForSend` takes
   `jobs`, and «المخزن» can already make one slip for several orders (POST `…/handovers` with `jobs`). The slip's QR and

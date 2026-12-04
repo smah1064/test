@@ -195,7 +195,7 @@ test('the words: both languages, the same {names}, the picture\'s own, a printer
   assert.deepStrictEqual(W('wh.ns.review'), ['Review them', 'راجعهم']);
   assert.deepStrictEqual(W('wh.ns.confirm'), ['Confirm: make the slip after the fact', 'أكّد: اعمل الإيصال بعد كده']);
   assert.deepStrictEqual(W('wh.ns.no'), ['Not from our shelf', 'مش من رفنا']);
-  assert.deepStrictEqual(W('wh.ns.whyHouse')[1], 'المطبعة/الورشة استعملت خامتها');
+  assert.deepStrictEqual(W('wh.ns.whyHouse')[1], 'المطبعة/الورشة استعملت خامتها السادة');
   assert.deepStrictEqual(W('wh.ns.tag'), ['No slip', 'من غير إيصال']);
   assert.deepStrictEqual(W('wh.ns.after'), ['After the hand-over', 'بعد التسليم']);
 });

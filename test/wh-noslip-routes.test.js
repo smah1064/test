@@ -202,7 +202,7 @@ test('«مش من رفنا»: the printer used its own blank (back on the shelf)
   assert.deepStrictEqual([mv.notOurs.house, mv.notOurs.by], [true, 'MAHMOUD']);
   const said = (await log()).find((e) => e.summary && /^Not from our shelf/.test(e.summary.en));
   assert.match(said.summary.en, new RegExp(`^Not from our shelf, order ${order.number}: مطبعة التجربة used its own blanks; back on the shelf: Blank mug`));
-  assert.match(said.summary.ar, /استعملت خامتها، والقطع رجعت الرف/);
+  assert.match(said.summary.ar, /استعملت خامتها السادة، والقطع رجعت الرف/);
   assert.deepStrictEqual((await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.noSlip, []);
   assert.strictEqual((await call('/api/admin/warehouse/noslip/not-ours', 'POST', { itemId }, keeper)).status, 404, 'once');
   balanced();

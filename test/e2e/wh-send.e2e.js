@@ -1,6 +1,6 @@
 'use strict';
 
-// The send panel's «الخامة اللي رايحة معاها» in the browser against a real server (public/js/admin-warehouse-send.js and
+// The send panel's «الخامة السادة اللي رايحة معاها» in the browser against a real server (public/js/admin-warehouse-send.js and
 // the `// wh:` wiring in public/js/admin.js and the send route; picture ni-w1a, proposal 1): Management opens a paid
 // mug's send panel in «الإنتاج», picks Al Nour: the block lists what the job takes, what the shelf has and what goes
 // on the slip; typed up to 2, the button says it hands them over; sent: the slip WS-… made with the send, printed from
@@ -100,14 +100,14 @@ test('Management: the blanks go with the send, on one slip; typed, sent, printed
   const B = `#na-panel [data-whs="${items[0]}"]`;
   await page.waitForSelector(`${B} [data-whs-q]`);
   const block = await text(page, B);
-  for (const re of [/الخامة اللي رايحة معاها/, /سلّم الخامة مع الإرسال، على إيصال واحد/, /بيسلّم/, /الإدارة/, /على الإيصال/, /مج سيراميك أبيض/, /على الرف ٥/, /إيصال تسليم واحد لـمطبعة النور: قطعة واحدة، من غير أسعار\./]) assert.match(block, re);
+  for (const re of [/الخامة السادة اللي رايحة معاها/, /سلّم الخامة السادة مع الإرسال، على إيصال واحد/, /بيسلّم/, /الإدارة/, /على الإيصال/, /مج سيراميك أبيض/, /على الرف ٥/, /إيصال تسليم واحد لـمطبعة النور: قطعة واحدة، من غير أسعار\./]) assert.match(block, re);
   assert.strictEqual(await page.locator(`${B} [data-whs-on]:checked`).count(), 1, 'ticked by itself');
   assert.strictEqual(await page.inputValue(`${B} [data-whs-q]`), '1');
   assert.strictEqual(await page.locator('#na-panel [data-wh-slip]').count(), 0, 'no second way beside «إرسال»');
   // Typed 2 (one spare): the total and the button say so.
   await page.fill(`${B} [data-whs-q]`, '٢');
   assert.strictEqual(await text(page, `${B} [data-whs-total]`), '٢');
-  assert.match(await text(page, `#na-panel [data-send-go="${items[0]}"]`), /إرسال وتسليم الخامة \(قطعتين\)/);
+  assert.match(await text(page, `#na-panel [data-send-go="${items[0]}"]`), /إرسال وتسليم الخامة السادة \(قطعتين\)/);
   assert.match(await text(page, `${B} [data-whs-slip]`), /إيصال تسليم واحد لـمطبعة النور: قطعتين، من غير أسعار\./);
   await shot(page, 'send-block-ar-1366');
   // Sent: the slip made with it, printed from the panel.
@@ -149,8 +149,8 @@ test('Operations (no tick): the slip waits for the storekeeper, handed over from
   const K = `#na-panel [data-whs="${items[2]}"]`;
   await page.waitForSelector(`${K} [data-whs-on]`);
   const said = await text(page, K);
-  for (const re of [/الخامة اللي رايحة معاها/, /ابعت إيصال الخامة مع الإرسال، وأمين .+ يسلّمه/, /مستني أمين .+ يسلّمه\./]) assert.match(said, re);
-  assert.match(await text(page, `#na-panel [data-send-go="${items[2]}"]`), /إرسال مع إيصال الخامة/);
+  for (const re of [/الخامة السادة اللي رايحة معاها/, /ابعت إيصال الخامة السادة مع الإرسال، وأمين .+ يسلّمه/, /مستني أمين .+ يسلّمه\./]) assert.match(said, re);
+  assert.match(await text(page, `#na-panel [data-send-go="${items[2]}"]`), /إرسال مع إيصال الخامة السادة/);
   await shot(page, 'send-ask-ar-1366', K);
   const popup = ctx.waitForEvent('page');
   await page.click(`#na-panel [data-send-go="${items[2]}"]`);

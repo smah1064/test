@@ -70,7 +70,7 @@ Object.assign(window.POD_STRINGS, {
   // Stage 2 (proposals 4 and 15): slips made with a send, waiting for the place's «سلّم».
   'wh.ws.st.pending': ['Waiting to be handed over', 'مستني يتسلّم'],
   'wh.ws.pendingH': ['Slips waiting to be handed over', 'إيصالات مستنية تتسلّم'],
-  'wh.ws.pendingSub': ['Made with a send: the job went, the blanks haven’t yet. “Hand over” once they leave our shelf.', 'اتعملت مع الإرسال: الشغلانة اتبعتت، والخامة لسه. «سلّم» لما تطلع من رفنا.'],
+  'wh.ws.pendingSub': ['Made with a send: the job went, the blanks haven’t yet. “Hand over” once they leave our shelf.', 'اتعملت مع الإرسال: الشغلانة اتبعتت، والخامة السادة لسه. «سلّم» لما تطلع من رفنا.'],
   'wh.ws.keeperOf': ['{place}’s storekeeper', 'أمين {place}'],
   'wh.ws.waitsFor': ['Waiting for {who} to hand it over', 'مستني {who} يسلّمه'],
   'wh.ws.waitsStock': ['Waiting for the transfer to {place}; then {who} hands it over', 'مستني التحويل يوصل {place}؛ وبعدها {who} يسلّمه'],
@@ -119,7 +119,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.noPerm': ['Handing over and receiving back need the tick “Hand over to and receive back from workshops”.', 'التسليم والاستلام محتاجين علامة «يسلّم للورش ويستلم منها».'],
   'wh.ws.stillThere': ['Still at the workshop', 'لسه عند الورشة'],
   'wh.ws.allBack': ['Everything of this hand-over came back.', 'كل اللي في التسليم ده رجع.'],
-  'wh.ws.afterUse': ['Made after the job was done with no slip: it came back good {when}, and its blanks were taken from the shelf then.', 'اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة {when}، وخامتها اتاخدت من الرف وقتها.'],
+  'wh.ws.afterUse': ['Made after the job was done with no slip: it came back good {when}, and its blanks were taken from the shelf then.', 'اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة {when}، وخامتها السادة اتاخدت من الرف وقتها.'],
   'wh.ws.returns': ['What came back against this hand-over', 'اللي رجع على التسليم ده'],
   'wh.ws.st.waiting': ['Waits for Management', 'مستني الإدارة'],
   'wh.ws.st.decided': ['Decided', 'اتقرر'],

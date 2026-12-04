@@ -1165,7 +1165,7 @@ function mount(app, deps) {
       ? L(`Not from our shelf, order ${row.orderNo}: the pieces went from ${places.nameOf(store.db, note.placeId || wh.MAIN, 'en')}, back on ${from('en')}’s shelf; slip after the fact ${note.no} to ${who.en}: ${linesSaid(back, 'en')}`,
         `مش من رفنا، طلب ${row.orderNo}: القطع راحت من ${places.nameOf(store.db, note.placeId || wh.MAIN, 'ar')} ورجعت رف ${from('ar')}؛ إيصال بعد التسليم ${note.no} لـ${who.ar}: ${linesSaid(back, 'ar')}`)
       : L(`Not from our shelf, order ${row.orderNo}: ${who.en} used its own blanks; back on the shelf${atSaid(row, 'en')}: ${linesSaid(back, 'en')}`,
-        `مش من رفنا، طلب ${row.orderNo}: ${who.ar} استعملت خامتها، والقطع رجعت الرف${atSaid(row, 'ar')}: ${linesSaid(back, 'ar')}`);
+        `مش من رفنا، طلب ${row.orderNo}: ${who.ar} استعملت خامتها السادة، والقطع رجعت الرف${atSaid(row, 'ar')}: ${linesSaid(back, 'ar')}`);
     res.json(view(req, { itemId: row.itemId, orderNo: row.orderNo, back: back.map(({ moveId, ...l }) => l), ...(note ? { note: { ...noteRow(note), partyName: partyName(note.partyId) } } : {}) }));
   });
   // W-95: «صرف مستلزمات إنتاج» { to: 'house', houseId, lines: [{ materialId, variantId, qty }], note? } (to a printer or
@@ -1471,7 +1471,7 @@ function mount(app, deps) {
   /** Whether an item's blanks can still go on a slip: not issued, not done (Review, 2 Dec). */
   const slipOpen = (db, item) => !stock.tookFor(db, item.id) && item.status !== 'printed' && item.status !== 'shipped';
   /**
-   * The send panel's block «الخامة اللي رايحة معاها» (picture ni-w1a): GET …/send-slip?jobs=itemId~jobId,…&place=
+   * The send panel's block «الخامة السادة اللي رايحة معاها» (picture ni-w1a): GET …/send-slip?jobs=itemId~jobId,…&place=
    * (the place the blanks leave from: by default the place the first order is reserved at when the person works there,
    * else their own). Answers whether this person hands over (`canHand`: «wh.workshop» and the place is theirs) and who
    * (`hander`), the places (several only), and each job's lines: what it still takes (`need`), what the place's shelf has

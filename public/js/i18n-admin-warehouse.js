@@ -152,7 +152,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.todo.toHand.two': ['2 slips made with a send, waiting to be handed over', 'إيصالين اتعملوا مع الإرسال، مستنيين يتسلّموا'],
   'wh.todo.toHand.few': ['{n} slips made with a send, waiting to be handed over', '{n} إيصالات اتعملت مع الإرسال، مستنية تتسلّم'],
   'wh.todo.toHand.many': ['{n} slips made with a send, waiting to be handed over', '{n} إيصال اتعمل مع الإرسال، مستني يتسلّم'],
-  'wh.todo.toHandSub': ['The job went to the printer or workshop: hand its blanks over from our shelf', 'الشغلانة اتبعتت للمطبعة/الورشة: سلّم خامتها من رفنا'],
+  'wh.todo.toHandSub': ['The job went to the printer or workshop: hand its blanks over from our shelf', 'الشغلانة اتبعتت للمطبعة/الورشة: سلّم خامتها السادة من رفنا'],
   'wh.todo.toHandGo': ['Hand over', 'سلّم'],
   'wh.todo.month': ["The month's full count", 'الجرد الكامل لآخر الشهر'],
   'wh.todo.monthSub': ['Before the month is locked · blind: no expected numbers', 'قبل قفل الشهر · جرد أعمى: مفيش أرقام متوقعة'],

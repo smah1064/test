@@ -143,7 +143,7 @@ test('Management (Arabic, 1366): the to-do first, the card, «أكّد», the mo
   await page.waitForSelector('#wh-root .ws-back');
   assert.match(await text(page, '#wh-root .whead h2 small'), /بعد التسليم/);
   const backCard = await text(page, '#wh-root .ws-back');
-  assert.match(backCard, /اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة .+، وخامتها اتاخدت من الرف وقتها\./);
+  assert.match(backCard, /اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة .+، وخامتها السادة اتاخدت من الرف وقتها\./);
   assert.doesNotMatch(backCard, /لسه عند الورشة/);
   // «مش من رفنا»: one place, so only «المطبعة/الورشة استعملت خامتها»; the mug back on the shelf.
   await page.click('#wh-root [data-wh-view="home"]');
@@ -151,7 +151,7 @@ test('Management (Arabic, 1366): the to-do first, the card, «أكّد», the mo
   await page.click(`#wh-root [data-wh-ns-no="${b.items[0].id}"]`);
   await page.waitForSelector('#wh-root .ns-no');
   const choice = await text(page, '#wh-root .ns-no');
-  assert.match(choice, /الخامة جات منين؟.*المطبعة\/الورشة استعملت خامتها.*القطع ترجع رف المخزن\./);
+  assert.match(choice, /الخامة السادة جات منين؟.*المطبعة\/الورشة استعملت خامتها السادة.*القطع ترجع رف المخزن\./);
   assert.doesNotMatch(choice, /مكان تاني/);
   assert.strictEqual(await page.locator('#wh-root .ns-no [data-wh-ns-why]:checked').count(), 1);
   await shot(page, 'noslip-choice-ar-1366', '#wh-root #wh-ns-card');
