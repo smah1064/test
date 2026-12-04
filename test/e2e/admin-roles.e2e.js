@@ -378,7 +378,7 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
     await openTab(page, 'approvals', '.apv-card');
-    assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
+    assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap1', 'ap2', 'ap5'], 'waiting, oldest first (#284)');
     assert.match(await page.textContent('#ap-ap1'), lang === 'en' ? /Hala هالة.*Finance.*Mug: price 250 → 270 EGP.*Base price: 250 → 270/s : /Hala هالة.*الحسابات.*المج: السعر ٢٥٠ ← ٢٧٠/s);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: approvals`);
     await shot(page, `owner-approvals-${lang}-${width}`);
@@ -404,9 +404,9 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
       assert.strictEqual(await page.locator('#ap-ap2 [data-ap-act="approve"]').count(), 1);
       assert.deepStrictEqual(log.filter((r) => /approve|reject/.test(r.p)).map((r) => [r.p, r.body]), [['/api/admin/approvals/ap1/approve', {}], ['/api/admin/approvals/ap2/approve', {}], ['/api/admin/approvals/ap5/reject', { note: 'Keep it for next Eid' }]]);
       await shot(page, 'owner-approvals-decided-en-1366');
-      // All: the decided ones with who decided, the note and the reason.
-      await page.click('[data-ap-view="all"]');
-      await page.waitForSelector('#ap-ap4');
+      // «اللي اتقرر» (#284): the decided ones with who decided, the note and the reason.
+      await page.click('[data-apv-fold="done"] > summary');
+      await page.waitForSelector('[data-apv-fold="done"] #ap-ap4');
       assert.match(await page.textContent('#ap-ap4'), /Why: \u2068?The product changed meanwhile/);
       assert.match(await page.textContent('#ap-ap3'), /Approved by \u2068Nour نور\u2069 · .*Management’s note: \u2068?OK for Eid/s);
     }

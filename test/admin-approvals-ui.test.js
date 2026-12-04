@@ -40,7 +40,7 @@ test('every text the screen asks for is there in both languages', () => {
   // (Keys made from a state, a chip or an empty state.)
   const made = [
     ...['pending', 'approved', 'rejected', 'cancelled', 'failed'].map((s) => `apv.st.${s}`),
-    ...['pending', 'done', 'all'].map((v) => `apv.f.${v}`),
+    ...['pending', 'done', 'all', 'team', 'returns', 'stock'].map((v) => `apv.f.${v}`),
     ...['pending', 'all', 'mine', 'filter'].flatMap((k) => [`apv.none.${k}`, `apv.none.${k}Sub`]),
     'apv.rejectText', 'apv.rejectTextNote', 'apv.lead', 'apv.leadMine',
   ];
@@ -73,6 +73,16 @@ test('the wording keeps the house rules', () => {
   assert.deepStrictEqual(S['apv.f.pending'], ['Waiting', 'مستنية']);
   assert.deepStrictEqual(S['apv.f.done'], ['Answered', 'اتردّ عليها']);
   assert.deepStrictEqual(S['apv.f.all'], ['All', 'الكل']);
+  // (#284: Management's four chips and the page's parts, word for word as approved; no «({n})» on a chip.)
+  assert.deepStrictEqual(S['apv.f.team'], ['Team requests', 'طلبات الفريق']);
+  assert.deepStrictEqual(S['apv.f.returns'], ['Returns', 'مرتجعات']);
+  assert.deepStrictEqual(S['apv.f.stock'], ['Warehouse', 'المخزن']);
+  assert.deepStrictEqual(S['apv.h.team'], ['Team requests', 'طلبات الفريق']);
+  assert.deepStrictEqual(S['apv.fyi'], ['For the record only ({n})', 'للعلم بس ({n})']);
+  assert.deepStrictEqual(S['apv.decided'], ['Decided', 'اللي اتقرر']);
+  assert.deepStrictEqual(S['apv.none.team'], ['No team requests waiting. Requests the team sends show here.', 'مفيش طلبات من الفريق مستنية. أي طلب من الفريق هيظهر هنا.']);
+  assert.deepStrictEqual(S['apv.none.returns'], ['No returns waiting for your decision.', 'مفيش مرتجعات مستنية قرارك.']);
+  assert.deepStrictEqual(S['apv.none.stock'], ['Nothing from the warehouse is waiting for you.', 'مفيش حاجة من المخزن مستنياك.']);
   assert.deepStrictEqual([S['apv.st.pending'][1], S['apv.st.approved'][1], S['apv.st.rejected'][1]], ['مستني', 'اتوافق عليه', 'اترفض']);
   assert.deepStrictEqual([S['apv.approve'][1], S['apv.reject'][1], S['apv.withdraw'][1]], ['وافق', 'ارفض', 'اسحب الطلب']);
   assert.deepStrictEqual(S['apv.withdraw'], ['Withdraw', 'اسحب الطلب'], '«الغي الطلب» read like cancelling an order');
@@ -99,6 +109,42 @@ test('the screen asks in the page, never in a browser box, and keeps what admin.
   assert.match(admin, /AdminApprovals\.init\(\{/);
   assert.match(admin, /AdminApprovals\.show\(\{ auto \}\)/);
   assert.match(admin, /AdminApprovals\.onLang\(\)/);
+});
+
+test('Management’s page (#284): one chip row on top, the team’s requests oldest first, then returns, the warehouse, two folds', () => {
+  const code = JS.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+  // The four chips, «الكل» first and pressed on opening; they show and hide the page's parts, nothing is asked again.
+  assert.match(code, /const GROUPS = \['all', 'team', 'returns', 'stock'\];/);
+  assert.match(code, /group: 'all',/);
+  assert.match(code, /data-ap-group="\$\{g\}"/);
+  // The order on the page: chips, the team's requests, «مفيش حاجة مستنية موافقتك», then the warehouse's three boxes
+  // (returns, the warehouse block, «للعلم بس» folded), and «اللي اتقرر» folded at the very bottom.
+  const owner = code.slice(code.indexOf('function ownerHtml()'), code.indexOf('function sync()'));
+  const inOrder = (part, list) => {
+    const at = list.map((s) => { const i = part.indexOf(s); assert.ok(i >= 0, s); return i; });
+    assert.deepStrictEqual(at, [...at].sort((a, b) => a - b), list.join(' < '));
+  };
+  const page = owner.slice(owner.indexOf('return `'));
+  inOrder(page, ['apv.lead', 'groupChipsHtml()', 'data-apv-sec="team"', 'data-ap-empty="pending"', '${wh}', 'data-apv-fold="done"']);
+  inOrder(owner.slice(owner.indexOf('const wh ='), owner.indexOf('return `')), ['id="apv-wh"', 'id="apv-wh-r"', 'id="apv-wh-s"', 'data-apv-fold="fyi"', 'id="apv-wh-c"']);
+  // The warehouse's cards are drawn apart: returns, the ones waiting, the ones booked to their printer or workshop.
+  assert.match(code, /\['apv-wh-r', \{ kinds: \['returns'\], head: false \}\]/);
+  assert.match(code, /\['apv-wh-s', \{ kinds: \['counts', 'gaps', 'transfers', 'waste'\] \}\]/);
+  assert.match(code, /\['apv-wh-c', \{ kinds: \['charged'\], head: false \}\]/);
+  assert.match(code, /draw\(b, host, \{ where: 'approvals', \.\.\.opts \}\)/);
+  // Oldest first on Management's page; the others' list keeps waiting first, newest first.
+  assert.match(code, /return list\.sort\(owner\(\) \? oldest : order\);/);
+  // Management asks for what waits; the decided ones only when «اللي اتقرر» is opened.
+  assert.match(code, /S\.list = await fetchList\(owner\(\) \? 'pending' : 'all'\);/);
+  assert.match(code, /S\.done = await fetchList\('all'\);/);
+  // No «مستني» on Management's cards; other states keep their tag.
+  assert.match(code, /const tag = owner\(\) && st === 'pending' \? '' :/);
+  // «الكل» is the badge: the team's open requests + the warehouse's cards that wait.
+  assert.match(code, /all: team == null \? null : team \+ \(wh \|\| 0\)/);
+  assert.match(code, /const waitingCount = \(\) => all\(\)\.filter\(open\)\.length \+ whWaiting\(\);/);
+  // The folds: the shell's, closed unless opened, with the arrow after the title.
+  assert.match(CSS, /\.apv-fold > summary::after \{ content: "▾";/);
+  assert.match(CSS, /\.apv-fold\[open\] > summary::after \{ content: "▴"; \}/);
 });
 
 test('the styles are the screen’s own and leave the old Team styles alone', () => {

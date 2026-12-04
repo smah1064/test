@@ -131,13 +131,14 @@ test('Management, «المخزن» never opened: the count difference and the wa
   // (picture 4a), so it is not counted. No «مفيش حاجة مستنية موافقتك» under the cards.
   await page.waitForFunction(() => document.querySelector('#ap-count').textContent === '٢');
   assert.strictEqual(await page.locator('#tab-approvals [data-ap-empty]:visible').count(), 0);
-  // #224: «مستنية ٠» counts only the team's requests, so its chips sit under the warehouse's cards, right above the
-  // list they filter: never «مستنية ٠» just above three cards that wait.
+  // #284 (replaces #224's chips under the warehouse's cards): one chip row on top for the whole page, counting the
+  // warehouse's cards too: «الكل ٢ · طلبات الفريق ٠ · مرتجعات ٠ · المخزن ٢» (the charged gap counts nowhere).
+  await page.waitForFunction(() => document.querySelectorAll('#tab-approvals [data-ap-group] small:not([hidden])').length === 4);
   assert.deepStrictEqual(await page.evaluate(() => {
     const wh = document.querySelector('#apv-wh').getBoundingClientRect();
     const chips = document.querySelector('#tab-approvals .apv-toolbar').getBoundingClientRect();
-    return { chipsBelow: chips.top >= wh.bottom - 1, chip: document.querySelector('#tab-approvals [data-ap-view="pending"]').textContent.trim() };
-  }), { chipsBelow: true, chip: 'مستنية٠' });
+    return { chipsAbove: chips.bottom <= wh.top + 1, chips: [...document.querySelectorAll('#tab-approvals [data-ap-group]')].map((c) => c.textContent.trim()) };
+  }), { chipsAbove: true, chips: ['الكل٢', 'طلبات الفريق٠', 'مرتجعات٠', 'المخزن٢'] });
   // The count: per line what the system had, what was counted, the difference and its value; who counted it.
   const cnt = await text(page, '#apv-wh [data-whd-count]');
   assert.match(cnt, /^فرق جرد ?مستني/);
