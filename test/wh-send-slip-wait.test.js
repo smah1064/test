@@ -2,7 +2,7 @@
 
 // No printing in house, stage 2 of pictures 1a / 1b (proposals 4 and 15; docs/warehouse/decisions.md W-97): a slip made
 // with the send that waits for a place's storekeeper to hand it over («سلّم»).
-//  - Whoever sends without «يسلّم للمطابع والورش ويستلم منهم» (Operations): the slip waits for the sending place's
+//  - Whoever sends without «يسلّم للمطابع والورش ويستلم منها» (Operations): the slip waits for the sending place's
 //    storekeeper; nothing leaves the shelf until he hands it over; its pieces stay reserved there for the order.
 //  - The sending place short: another place hands its pieces over itself, on its own slip, waiting for its storekeeper
 //    ('there'); or they come by a transfer first and the sending place hands them over then ('stock').

@@ -273,7 +273,7 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   with no hand-over slip still takes its blanks from the sending place's shelf (nothing stops). It is flagged on the
   home's «مطلوب النهارده» («N قطع اتسلّموا للمطبعة/الورشة من غير إيصال», «راجعهم»), in a card beside it (each job:
   where it went and when, who marked it, the shelf it was taken from with «قبل ← بعد» for whoever sees quantities), and
-  on the stock item's moves («من غير إيصال»). Two buttons, for whoever has «يسلّم للمطابع والورش ويستلم منهم» (wh.workshop) and
+  on the stock item's moves («من غير إيصال»). Two buttons, for whoever has «يسلّم للمطابع والورش ويستلم منها» (wh.workshop) and
   works where the blanks were taken (Management always):
   - **«أكّد: اعمل الإيصال بعد كده»** (`POST …/noslip/confirm { itemId }`): a hand-over slip WS-… made after the fact
     (`afterUse`, `done`, to that printer or workshop, the use moves on its lines and their `noteId`), in the person's
@@ -296,7 +296,7 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
 
 ### Our blanks at printers & workshops (stage 3; `src/wh-house.js`; W-42 to W-47)
 - **Hand-over** (WS): for one paid order's item (and the job of its work plan), from the job's send panel, by the
-  storekeeper (tick «يسلّم للمطابع والورش ويستلم منهم»), Management, or the Operations cover (W-42). Each line is a transfer
+  storekeeper (tick «يسلّم للمطابع والورش ويستلم منها»), Management, or the Operations cover (W-42). Each line is a transfer
   from our shelf to the workshop's place (`h-<houseId>`): at cost, never in the books. Only what our shelf holds
   (W-43). Due back: the day typed, else the day agreed when the job was sent to that workshop.
 - **With the send** (no printing in house, picture `ni-w1a`, W-99): the job's send panel in «الإنتاج» has «الخامة اللي

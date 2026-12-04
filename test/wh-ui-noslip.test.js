@@ -52,7 +52,7 @@ test('the to-do\'s words: by the pieces (the orders\' own count) and the shelf t
   assert.strictEqual(H.todoKeys(ROWS, 2).title, 'wh.ns.todo.two', 'the server\'s count when it says one');
 });
 
-test('who may press the two buttons: Management; else «يسلّم للمطابع والورش ويستلم منهم» where its blanks were taken', () => {
+test('who may press the two buttons: Management; else «يسلّم للمطابع والورش ويستلم منها» where its blanks were taken', () => {
   const nasr = { ...ROWS[0], placeId: 'p-nasr', lines: [{ ...ROWS[0].lines[0], placeId: 'p-nasr' }] };
   const has = (...p) => (x) => p.includes(x);
   assert.ok(H.canAct(ROWS[0], { owner: true }));

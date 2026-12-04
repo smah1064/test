@@ -94,7 +94,7 @@ const WORDS = {
   whHandoverEmpty: { en: 'Write at least one line: what you hand over and how many.', ar: 'اكتب سطر واحد على الأقل: هتسلّم إيه وكام.' },
   // (No printing in house, picture ni-w1a: the blanks going with the send.)
   whSlipJob: { en: 'That job isn\'t one of those being sent, or it\'s there twice.', ar: 'الشغلانة دي مش من اللي بتتبعت، أو متكررة.' },
-  whSlipNoTick: { en: 'Handing the blanks over needs the «Hand over to and take back from printers & workshops» tick. Send without the slip, and the storekeeper hands them over from «Warehouse».', ar: 'تسليم الخامة السادة محتاج علامة «يسلّم للمطابع والورش ويستلم منهم». ابعت من غير الإيصال، وأمين المخزن يسلّمها من «المخزن».' },
+  whSlipNoTick: { en: 'Handing the blanks over needs the «Hand over to and receive back from printers & workshops» tick. Send without the slip, and the storekeeper hands them over from «Warehouse».', ar: 'تسليم الخامة السادة محتاج علامة «يسلّم للمطابع والورش ويستلم منها». ابعت من غير الإيصال، وأمين المخزن يسلّمها من «المخزن».' },
   // (Stage 2, proposals 4 and 15: a slip waiting for the place's «سلّم».)
   whSlipWaiting: { en: 'Its blanks are on a slip waiting to be handed over to the printer or workshop: hand it over or cancel it in «Warehouse» → «Printers & workshops».', ar: 'خامتها السادة على إيصال مستني يتسلّم للمطبعة/الورشة: سلّمه أو الغيه من «المخزن» ← «المطابع والورش».' },
   whNotPending: { en: 'That slip was handed over already.', ar: 'الإيصال ده اتسلّم خلاص.' },
@@ -1074,7 +1074,7 @@ function mount(app, deps) {
   });
   // ---------- No printing in house, picture ni-w2 (proposal 7, W-96): a job done with no slip (src/wh-noslip.js) ----------
   // (The home and «صرف» send `noSlip` beside «اتصرف بدون إذن»; a stock item's page sends its moves with the flag; the
-  // order screen asks `noSlipOf` (mount's answer). Who: «يسلّم للمطابع والورش ويستلم منهم» (wh.workshop, src/roles.js) and
+  // order screen asks `noSlipOf` (mount's answer). Who: «يسلّم للمطابع والورش ويستلم منها» (wh.workshop, src/roles.js) and
   // works in the place the blanks were taken from; Management always.)
   const whNoSlip = require('./wh-noslip');
   Object.assign(i18n.MESSAGES, whNoSlip.WORDS);
@@ -1302,7 +1302,7 @@ function mount(app, deps) {
     ...(n.status === 'pending' ? { keepers: keepersAt(store.db, whHouse.fromOf(n)), ...(whHouse.jobsOf(n).some((j) => !jobOpen(store.db, j.itemId)) ? { stale: true } : {}) } : {}) });
   /**
    * Who hands slips over at one of our places (stage 2, proposal 15): the storekeepers and the Operations cover with
-   * «يسلّم للمطابع والورش ويستلم منهم» who work there (not Management): their names.
+   * «يسلّم للمطابع والورش ويستلم منها» who work there (not Management): their names.
    */
   const keepersAt = (db, placeId) => (db.staff || []).filter((u) => {
     if (u.active === false) return false;
@@ -1760,8 +1760,8 @@ function mount(app, deps) {
     });
     const who = partyName(n.partyId);
     const d = n.decision;
-    res.locals.summary = L(`Gap at a printer or workshop ${n.no} (${who.en}, order ${n.orderNo}) decided: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
-      `فرق عند المطبعة/الورشة ${n.no} (${who.ar}، طلب ${n.orderNo}) اتقرر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
+    res.locals.summary = L(`Printer’s or workshop’s gap ${n.no} (${who.en}, order ${n.orderNo}) decided: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
+      `فرق مطبعة/ورشة ${n.no} (${who.ar}، طلب ${n.orderNo}) اتقرر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
     res.json(view(req, { note: backRow(n) }));
   });
   /** A month still open in the books (a gap booked in it can still be changed). */
@@ -1787,7 +1787,7 @@ function mount(app, deps) {
     });
     const who = partyName(n.partyId);
     const d = n.decision;
-    res.locals.summary = L(`Gap at a printer or workshop ${n.no} (${who.en}, order ${n.orderNo}) changed: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
+    res.locals.summary = L(`Printer’s or workshop’s gap ${n.no} (${who.en}, order ${n.orderNo}) changed: ${[d.chargedCost > 0 ? `${who.en} pays EGP ${d.chargedCost}` : '', d.wastedCost > 0 ? `our waste EGP ${d.wastedCost}` : ''].filter(Boolean).join('; ') || 'nothing to pay'}`,
       `فرق ${n.no} (${who.ar}، طلب ${n.orderNo}) اتغيّر: ${[d.chargedCost > 0 ? `${who.ar} تتحمّل ${arNum(d.chargedCost)} ج.م.` : '', d.wastedCost > 0 ? `هالك علينا ${arNum(d.wastedCost)} ج.م.` : ''].filter(Boolean).join('؛ ') || 'مفيش مبلغ'}`);
     res.json(view(req, { note: backRow(n) }));
   });

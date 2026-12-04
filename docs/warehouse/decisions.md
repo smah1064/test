@@ -1018,6 +1018,12 @@ approved; the "Test" lines are filled in as each stage is built.
   المطبعة/الورشة», «المطبعة/الورشة تتحمّل»), the hand-over («تسليم للمطبعة/الورشة»), «لسه عند المطبعة/الورشة», «المطبعة/الورشة
   بتوفّره», the home's lines, the server's words and four of the warehouse's audit labels (src/roles.js, wiring); the
   send panel is named as the job shows it, «إرسال للمطبعة/الورشة».
+  Then (4 Dec 2026, Management: "Keep the ui/ux wording", asked because #256's drafts differed): the words follow the UI/UX
+  account's list (#256 row 2, `docs/uiux/work/2026-12-04-owner-questions/ux.md` §1): the tick «يسلّم للمطابع والورش
+  ويستلم منها» / "Hand over to and receive back from printers & workshops"; the gap «فرق مطبعة/ورشة» / "A printer’s or
+  workshop’s gap" (plural «فروق المطابع والورش»); any one of them «مطبعة أو ورشة» («استلام من مطبعة أو ورشة», «تسليم
+  لمطبعة أو ورشة», «إيصال تسليم لمطبعة أو ورشة», «لسه مفيش تسليم لمطابع أو ورش.»); the panel «إرسال للمطبعة/الورشة»
+  without «لوحة» / “… form”. The pictures and the notes above keep the words they had.
 
 ### W-94. Blanks vs production supplies, no stock jobs, ready-made pieces only from returns
 - **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after reading the comments on #202 again: his

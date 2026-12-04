@@ -201,7 +201,7 @@ test('a hand-over from the job\'s panel (the Operations cover), the return with 
   assert.match(said, /WS-0001/);
   assert.match(said, /WR-0001/);
   assert.match(said, /the gap is charged to Al Nour: EGP 36/);
-  assert.match(said, /Gap at a printer or workshop WR-0001 \(Al Nour, order [^)]*\) changed: our waste EGP 36/);
+  assert.match(said, /Printer’s or workshop’s gap WR-0001 \(Al Nour, order [^)]*\) changed: our waste EGP 36/);
 });
 
 test('a hand-over made by mistake is cancelled (its pieces back on the shelf); due back today is on the home screen', async () => {

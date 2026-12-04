@@ -1,7 +1,7 @@
 /*
  * The send panel's «الخامة اللي رايحة معاها» / "The blanks going with it" (no printing in house: picture ni-w1a, approved
  * by Management on 3 Dec 2026, #202, proposal 1; docs/warehouse/noinhouse-pictures.md §1a, decisions W-93 and W-94).
- * js/admin.js (wh: wiring) draws it in a job's send panel, for whoever hands over («يسلّم للمطابع والورش ويستلم منهم»,
+ * js/admin.js (wh: wiring) draws it in a job's send panel, for whoever hands over («يسلّم للمطابع والورش ويستلم منها»,
  * wh.workshop; the server checks again), and (stage 2, proposal 15) for whoever sends without that tick: the slip then
  * waits for the place's storekeeper, named, to hand it over («سلّم» in «المخزن» → «المطابع والورش»):
  *

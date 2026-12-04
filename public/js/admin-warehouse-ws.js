@@ -15,7 +15,7 @@
  *    (admin.js) through AdminWarehouseWs.handover({ itemId, partyId }): the lines the item still takes from our shelf,
  *    the workshop, the day due back, «سلّم»; then the slip as above.
  *
- * Who: anyone with «المخزن» sees it; handing over, receiving back and cancelling need «يسلّم للمطابع والورش ويستلم منهم»
+ * Who: anyone with «المخزن» sees it; handing over, receiving back and cancelling need «يسلّم للمطابع والورش ويستلم منها»
  * (wh.workshop; the server checks again). Quantities need wh.qty, money wh.prices (the server leaves them out).
  * Registers into js/admin-warehouse.js; the pure helpers at the top need no page (test/wh-ui-ws.test.js).
  */

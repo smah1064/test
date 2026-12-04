@@ -9,7 +9,7 @@
  *  - A workshop gap: what was sent and what came back (good, spoiled, missing), its photos, its value; «الورشة
  *    تتحمّل» (off what we owe it) or «هالك علينا» (5400), the whole gap at once or piece by piece.
  *  - Waste waiting: the lines, the reason, the photos, the value; approve or reject (with his reason if he gives one).
- *  - A gap at a printer or workshop booked to it by default (no printing in house, picture ni-w4a, W-93): not waiting
+ *  - A printer’s or workshop’s gap booked to it by default (no printing in house, picture ni-w4a, W-93): not waiting
  *    for a decision, shown while its month is open; what it was, what it cost, «المطبعة/الورشة تدفع» on «من الأول»;
  *    «خليها علينا» (our waste, 5400) or «كل قطعة لوحدها» (POST /gaps/:id/change). Once he changes it, it is his
  *    decision and leaves. Not counted in the badge: nothing waits for him.

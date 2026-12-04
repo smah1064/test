@@ -150,7 +150,7 @@ test('Management, «المخزن» never opened: the count difference and the wa
   // (No card of a gap waiting for a decision: a running server books every new gap to its printer or workshop.)
   assert.strictEqual(await page.locator('#apv-wh [data-whd-gap]').count(), 0);
   const gap = await text(page, `#apv-wh [data-whd-charged="${ids.back.id}"]`);
-  for (const re of [/^فرق عند المطبعة\/الورشة ?الإدارة بس ?مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره ?اتسجل: المطبعة\/الورشة تدفع/,
+  for (const re of [/^فرق مطبعة\/ورشة ?الإدارة بس ?مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره ?اتسجل: المطبعة\/الورشة تدفع/,
     new RegExp(`مطبعة النور، ${ids.back.no}`), /اتسلم ٣ قطعة، رجع ١ سليم، ١ بايظ \(الحرف مكسور، بالصور\)، ١ ناقص\./, /٢ × ٣٦ ج\.م\. = ٧٢ ج\.م\./,
     /✓ المطبعة\/الورشة تدفع ?من الأول ?٧٢ ج\.م\. اتخصمت من اللي علينا لـ مطبعة النور، في كشف حسابها في «الموردين والمطابع والورش»\./,
     /علينا ?لو الغلط مش منهم \(مثلًا الملف اللي بعتناه كان غلط\): ٧٢ ج\.م\. بتتسجل هالك \(٥٤٠٠\)، وبترجع لحسابها\./, /كل قطعة لوحدها ?خليها علينا$/]) assert.match(gap, re);
@@ -172,7 +172,7 @@ test('Management, «المخزن» never opened: the count difference and the wa
     const en = await open({ lang: 'en' });
     await cards(en.page, 3);
     const all = await text(en.page, '#apv-wh');
-    for (const re of [/Warehouse: waiting for your decision/, /A count difference/, /35 ?System ?30 ?Counted ?−5 ?EGP 20/, /A gap at a printer or workshop ?Management only ?Not waiting for a decision/,
+    for (const re of [/Warehouse: waiting for your decision/, /A count difference/, /35 ?System ?30 ?Counted ?−5 ?EGP 20/, /A printer’s or workshop’s gap ?Management only ?Not waiting for a decision/,
       /Booked: the printer or workshop pays/, /Sent 3 pieces; 1 good back, 1 spoiled \(.*with photos\), 1 missing\./, /✓ The printer or workshop pays ?By default ?EGP 72 came off what we owe مطبعة النور, on its statement in “Suppliers, printers & workshops”\./,
       /Ours ?When it was not their mistake/, /Decide per piece ?Make it ours/, /Approve the waste/]) assert.match(all, re);
     assert.doesNotMatch(all, /[«»]/);

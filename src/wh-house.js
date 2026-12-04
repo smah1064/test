@@ -444,7 +444,7 @@ function applySlip(db, { party, jobs, due = null, lines, note = '', date, at, by
 /**
  * Stage 2 (pictures 1a / 1b, proposals 4 and 15): a slip made with the send that waits for the place's storekeeper to
  * hand it over («سلّم»): `status: 'pending'`, nothing moved, and `waits` says why:
- *  - 'keeper': whoever sent has no «يسلّم للمطابع والورش ويستلم منهم» there, so the slip goes to that place's storekeeper;
+ *  - 'keeper': whoever sent has no «يسلّم للمطابع والورش ويستلم منها» there, so the slip goes to that place's storekeeper;
  *  - 'there': the sending place was short, and another of our places hands its pieces over itself, on its own slip;
  *  - 'stock': the sending place was short, and the pieces come to it by a transfer first; then it hands them over.
  * Its pieces are reserved for its jobs at its place (src/wh-issue.js reservations) until it is handed over or cancelled.

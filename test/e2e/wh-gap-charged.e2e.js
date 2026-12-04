@@ -4,7 +4,7 @@
 // gap (spoiled + missing pieces) on a return from a printer or workshop (WR-…) is charged to that printer or workshop
 // as the return is saved, off what we owe it; nothing waits for Management. In the browser against a real server:
 //  1. The storekeeper (no prices) types a return with a gap: the rule under the form says it is charged to the printer
-//     as soon as it is saved (no money); the toast; the hand-over's card «في «الموافقات»: فرق عند المطبعة/الورشة»; the
+//     as soon as it is saved (no money); the toast; the hand-over's card «في «الموافقات»: فرق مطبعة/ورشة»; the
 //     return tagged «عليهم». Arabic on a phone (360 px, nothing sideways), English on a computer. The books: Dr 2150 its
 //     account, its statement shows it.
 //  2. Management types one (English): the same rule with what it is worth, the toast, the card with the way there.
@@ -181,7 +181,7 @@ test('1. the storekeeper types a return with a gap (Arabic, 360 px): charged to 
   let { ctx, page } = await open({ who: 'mahmoud', width: 360 });
   await page.click('#wh-root [data-ws-ho="WS-0001"]');
   await page.waitForSelector('#wh-root .ws-back [data-ws-save]');
-  assert.match(await text(page, '#wh-root .ws-back h2'), /^استلام من المطبعة\/الورشة/);
+  assert.match(await text(page, '#wh-root .ws-back h2'), /^استلام من مطبعة أو ورشة/);
   // The slip says it to the printer too.
   assert.match(await text(page, '#wh-root .ws-slip .paper'), /أي قطعة بايظة أو ناقصة بتتحسب على المطبعة\/الورشة، إلا لو الإدارة قررت غير كده\./);
   await page.fill('#wh-root [data-ws-q="0:good"]', '١');
@@ -200,7 +200,7 @@ test('1. the storekeeper types a return with a gap (Arabic, 360 px): charged to 
   // The hand-over's page: the gap's card (charged, not waiting; no money, no way to change it), the return «عليهم».
   await page.waitForSelector('#wh-root [data-ws-gap="WR-0001"][data-ws-charged]');
   const card = await text(page, '#wh-root [data-ws-gap="WR-0001"]');
-  for (const re of [/^في «الموافقات»: فرق عند المطبعة\/الورشة ?الإدارة بس ?مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره ?اتسجل: المطبعة\/الورشة تدفع/,
+  for (const re of [/^في «الموافقات»: فرق مطبعة\/ورشة ?الإدارة بس ?مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره ?اتسجل: المطبعة\/الورشة تدفع/,
     new RegExp(`${NOUR}، WR-0001، POD-`), /اتسلم ٣، رجع ١ سليم، و١ بايظ، و١ ناقص\./, new RegExp(`على ${NOUR}، اتخصم من اللي علينا ليها\\. الإدارة تقدر تخليه علينا من «الموافقات»\\.$`)]) assert.match(card, re);
   assert.doesNotMatch(card, /ج\.م\./);
   assert.strictEqual(await page.locator('#wh-root [data-wh-approvals]').count(), 0, 'no way to «الموافقات» for him');
@@ -228,7 +228,7 @@ test('1. the storekeeper types a return with a gap (Arabic, 360 px): charged to 
   await page.click('#wh-root tr.ws-click:has-text("WR-0001")');
   await page.waitForSelector('#wh-root [data-ws-gap="WR-0001"][data-ws-charged]');
   const en = await text(page, '#wh-root [data-ws-gap="WR-0001"]');
-  for (const re of [/^In “Approvals”: a gap at a printer or workshop ?Management only ?Not waiting for a decision: charged to the printer or workshop, and Management can change it ?Booked: the printer or workshop pays/,
+  for (const re of [/^In “Approvals”: a printer’s or workshop’s gap ?Management only ?Not waiting for a decision: charged to the printer or workshop, and Management can change it ?Booked: the printer or workshop pays/,
     /Sent 3; 1 good back, 1 spoiled, 1 missing\./, new RegExp(`Charged to ${NOUR}, off what we owe it\\. Management can make it ours in “Approvals”\\.$`)]) assert.match(en, re);
   assert.doesNotMatch(en, /EGP|[«»]/);
   assert.match(await text(page, '#wh-root .ws-returns'), /WR-0001 ?Charged to them/);
@@ -241,7 +241,7 @@ test('2. Management types a return with a gap (English): what it is worth, charg
   const { ctx, page } = await open({ lang: 'en' });
   await page.click('#wh-root [data-ws-ho="WS-0002"] .btn-dark');
   await page.waitForSelector('#wh-root .ws-back [data-ws-save]');
-  assert.match(await text(page, '#wh-root .ws-back h2'), /^Back from the printer or workshop/);
+  assert.match(await text(page, '#wh-root .ws-back h2'), /^Back from a printer or workshop/);
   // The mugs: 2 good, 1 spoiled, 1 missing; the cartons: 3 good, 2 spoiled, 1 missing. The gap: 5 pieces, about
   // 2 × EGP 36 + 3 × EGP 4 = EGP 84.
   await page.fill('#wh-root [data-ws-q="0:good"]', '2');
@@ -283,7 +283,7 @@ test('3. Management in «الموافقات»: the charged cards in Arabic and E
   assert.match(await text(page, '#apv-wh .whd-head'), /^المخزن: مفيش حاجة مستنياك ?فروق المطابع والورش اتسجلت عليهم خلاص، وتقدر تغيّر أي واحد منهم من هنا\.$/);
   await badge(page, '');
   const c1 = await text(page, `#apv-wh [data-whd-charged="${ids.wr1.id}"]`);
-  for (const re of [/^فرق عند المطبعة\/الورشة ?الإدارة بس ?مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره ?اتسجل: المطبعة\/الورشة تدفع/,
+  for (const re of [/^فرق مطبعة\/ورشة ?الإدارة بس ?مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره ?اتسجل: المطبعة\/الورشة تدفع/,
     new RegExp(`${NOUR}، WR-0001، POD-`), /اتسلم ٣ قطعة، رجع ١ سليم، ١ بايظ \(بالصور\)، ١ ناقص\. ٢ × ٣٦ ج\.م\. = ٧٢ ج\.م\./,
     new RegExp(`✓ المطبعة/الورشة تدفع ?من الأول ?٧٢ ج\\.م\\. اتخصمت من اللي علينا لـ ${NOUR}، في كشف حسابها في «الموردين والمطابع والورش»\\.`),
     /علينا ?لو الغلط مش منهم \(مثلًا الملف اللي بعتناه كان غلط\): ٧٢ ج\.م\. بتتسجل هالك \(٥٤٠٠\)، وبترجع لحسابها\./, /كل قطعة لوحدها ?خليها علينا$/]) assert.match(c1, re);
@@ -322,7 +322,7 @@ test('3. Management in «الموافقات»: the charged cards in Arabic and E
     await cards(page, 2);
     const all = await text(page, '#apv-wh');
     for (const re of [/^Warehouse: nothing waits for you ?Gaps at printers & workshops are charged to them already; you can change any of them here\./,
-      /A gap at a printer or workshop ?Management only ?Not waiting for a decision: charged to the printer or workshop, and Management can change it ?Booked: the printer or workshop pays/,
+      /A printer’s or workshop’s gap ?Management only ?Not waiting for a decision: charged to the printer or workshop, and Management can change it ?Booked: the printer or workshop pays/,
       new RegExp(`${NOUR} · WR-0001 · POD-|${NOUR}, WR-0001, POD-`), /Sent 3 pieces; 1 good back, 1 spoiled \(with photos\), 1 missing\./,
       new RegExp(`✓ The printer or workshop pays ?By default ?EGP\\s?72 came off what we owe ${NOUR}, on its statement in “Suppliers, printers & workshops”\\.`),
       /Ours ?When it was not their mistake \(e\.g\. the file we sent was wrong\): EGP\s?72 goes to waste \(5400\) and back to its account\./, /Decide per piece ?Make it ours/]) assert.match(all, re);

@@ -7,9 +7,9 @@
  * with “…”, Arabic with «…»; in Arabic a number or a date is never next to «·».
  */
 Object.assign(window.POD_STRINGS, {
-  'wh.lead.ws': ['Our blanks sent to printers & workshops stay ours and are shown at their place until they come back. What is spoiled or lost with them is charged to them, unless Management decides otherwise. The hand-over is made from the job’s “Send to printer or workshop” panel in Production; the slip is printed or sent on WhatsApp. Production supplies go from “Issue”: “Production supplies out”.', 'خاماتنا السادة اللي بتروح للمطابع والورش بتفضل بتاعتنا ومتسجلة عندهم لحد ما ترجع. اللي بيبوظ أو ينقص عندهم بيتحسب عليهم، إلا لو الإدارة قررت غير كده. التسليم من لوحة «إرسال للمطبعة/الورشة» في الإنتاج، والإيصال بيتطبع أو يتبعت واتساب. مستلزمات الإنتاج بتتسلّم من «صرف»: «صرف مستلزمات إنتاج».'],
+  'wh.lead.ws': ['Our blanks sent to printers & workshops stay ours and are shown at their place until they come back. What is spoiled or lost with them is charged to them, unless Management decides otherwise. The hand-over is made from the job’s “Send to printer or workshop” form in Production; the slip is printed or sent on WhatsApp. Production supplies go from “Issue”: “Production supplies out”.', 'خاماتنا السادة اللي بتروح للمطابع والورش بتفضل بتاعتنا ومتسجلة عندهم لحد ما ترجع. اللي بيبوظ أو ينقص عندهم بيتحسب عليهم، إلا لو الإدارة قررت غير كده. التسليم من «إرسال للمطبعة/الورشة» في الإنتاج، والإيصال بيتطبع أو يتبعت واتساب. مستلزمات الإنتاج بتتسلّم من «صرف»: «صرف مستلزمات إنتاج».'],
   // ---------- What of ours is at each printer & workshop ----------
-  'wh.ws.howTo': ['A hand-over is made from the job’s “Send to printer or workshop” panel in Production: its slip then shows here.', 'التسليم بيتعمل من لوحة «إرسال للمطبعة/الورشة» في الإنتاج، وإيصاله بيظهر هنا.'],
+  'wh.ws.howTo': ['A hand-over is made from the job’s “Send to printer or workshop” form in Production: its slip then shows here.', 'التسليم بيتعمل من «إرسال للمطبعة/الورشة» في الإنتاج، وإيصاله بيظهر هنا.'],
   'wh.ws.handedOn': ['handed over {day}', 'اتسلموا يوم {day}'],
   'wh.ws.due.over': ['Overdue: was due {day}', 'متأخرة: كان ميعادها {day}'],
   'wh.ws.due.today': ['Due back today', 'ميعادها النهارده'],
@@ -20,7 +20,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.gapRowNoQty': ['{no}: a gap waits for Management', '{no}: فيه فرق مستني الإدارة'],
   'wh.ws.latest': ['Latest slips', 'آخر الإيصالات'],
   'wh.ws.latestSub': ['Hand-overs (WS) and what came back (WR)', 'التسليم (WS) والاستلام (WR)'],
-  'wh.ws.noNotes': ['No hand-overs yet.', 'لسه مفيش تسليم للمطابع والورش.'],
+  'wh.ws.noNotes': ['No hand-overs yet.', 'لسه مفيش تسليم لمطابع أو ورش.'],
   'wh.ws.all': ['All printers & workshops', 'كل المطابع والورش'],
   'wh.ws.atHouseNow': ['At {house} now', 'عند {house} دلوقتي'],
   'wh.ws.nothingThere': ['Nothing of ours is there now.', 'مفيش حاجة بتاعتنا عندها دلوقتي.'],
@@ -30,7 +30,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.pc.many': ['{n} pieces', '{n} قطعة'],
   // ---------- The hand-over slip (WS) ----------
   // (Printers & workshops, never one for both: the owner's wording rule; the pictures ni-w1a, ni-w1b.)
-  'wh.ws.slip': ['Hand-over slip to the printer or workshop', 'إيصال تسليم للمطبعة/الورشة'],
+  'wh.ws.slip': ['Hand-over slip to a printer or workshop', 'إيصال تسليم لمطبعة أو ورشة'],
   'wh.ws.newTitle': ['New hand-over slip', 'إيصال تسليم جديد'],
   'wh.ws.forPiece': ['For {product}, order {order}', 'لـ{product}، طلب {order}'],
   'wh.ws.print': ['Print', 'اطبع'],
@@ -85,7 +85,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.st.after': ['After the hand-over', 'بعد التسليم'],
   'wh.ws.wasCancelled': ['This hand-over was cancelled: its pieces went back on our shelf.', 'التسليم ده اتلغى: القطع رجعت الرف.'],
   // ---------- Back from a workshop (WR) ----------
-  'wh.ws.back': ['Back from the printer or workshop', 'استلام من المطبعة/الورشة'],
+  'wh.ws.back': ['Back from a printer or workshop', 'استلام من مطبعة أو ورشة'],
   'wh.ws.backSub': ['{house}: handed over {day} ({no})', '{house}: اتسلموا يوم {day} ({no})'],
   'wh.ws.backDone': ['{house}: back {when}', '{house}: رجّعت {when}'],
   'wh.ws.k.sent': ['Sent', 'اتسلموا'],
@@ -116,7 +116,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.savedGap': ['{no} saved: the gap waits for Management.', 'اتسجّل {no}: الفرق مستني قرار الإدارة.'],
   'wh.ws.savedCharged': ['{no} saved: the gap is charged to {house}.', 'اتسجّل {no}: الفرق على {house}.'],
   'wh.ws.tooMany': ['More than is still out for {name}: {left} at most.', 'أكتر من اللي لسه بره من {name}: {left} بالكتير.'],
-  'wh.ws.noPerm': ['Handing over and receiving back need the tick “Hand over to and take back from printers & workshops”.', 'التسليم والاستلام محتاجين علامة «يسلّم للمطابع والورش ويستلم منهم».'],
+  'wh.ws.noPerm': ['Handing over and receiving back need the tick “Hand over to and receive back from printers & workshops”.', 'التسليم والاستلام محتاجين علامة «يسلّم للمطابع والورش ويستلم منها».'],
   'wh.ws.stillThere': ['Still at the printer or workshop', 'لسه عند المطبعة/الورشة'],
   'wh.ws.allBack': ['Everything of this hand-over came back.', 'كل اللي في التسليم ده رجع.'],
   'wh.ws.afterUse': ['Made after the job was done with no slip: it came back good {when}, and its blanks were taken from the shelf then.', 'اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة {when}، وخامتها السادة اتاخدت من الرف وقتها.'],
@@ -127,14 +127,14 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.st.done': ['Done', 'خلص'],
   'wh.ws.photosN': ['Photos: {n}', 'الصور: {n}'],
   // ---------- The gap: Management's, in «الموافقات» (the card itself is there) ----------
-  'wh.ws.gapTitle': ['In “Approvals”: a gap at a printer or workshop', 'في «الموافقات»: فرق عند المطبعة/الورشة'],
+  'wh.ws.gapTitle': ['In “Approvals”: a printer’s or workshop’s gap', 'في «الموافقات»: فرق مطبعة/ورشة'],
   'wh.ws.mgmtOnly': ['Management only', 'الإدارة بس'],
   'wh.ws.gapAlways': ['Each gap is always Management’s decision', 'قرار كل فرق للإدارة دايمًا'],
   'wh.ws.gapSaid': ['Sent {sent}; {good} good back, {spoiled} spoiled, {missing} missing.', 'اتسلم {sent}، رجع {good} سليم، و{spoiled} بايظ، و{missing} ناقص.'],
   'wh.ws.gapCost': ['The gap: {pieces}, {money}.', 'الفرق: {pieces} بـ{money}.'],
   'wh.ws.waitsMgmt': ['Until Management decides, these pieces are counted at the printer or workshop.', 'لحد ما الإدارة تقرر، القطع دي محسوبة عند المطبعة/الورشة.'],
   // A gap charged by default (picture ni-w4a): said on the hand-over, with the way to «الموافقات» for Management.
-  'wh.ws.chTitle': ['In “Approvals”: a gap at a printer or workshop', 'في «الموافقات»: فرق عند المطبعة/الورشة'],
+  'wh.ws.chTitle': ['In “Approvals”: a printer’s or workshop’s gap', 'في «الموافقات»: فرق مطبعة/ورشة'],
   'wh.ws.chSub': ['Not waiting for a decision: charged to the printer or workshop, and Management can change it', 'مش مستني قرار: اتسجل على المطبعة/الورشة، والإدارة تقدر تغيّره'],
   'wh.ws.chTag': ['Booked: the printer or workshop pays', 'اتسجل: المطبعة/الورشة تدفع'],
   'wh.ws.chRule': ['Charged to {house}{money}, off what we owe it. Management can make it ours in “Approvals”.', 'على {house}{money}، اتخصم من اللي علينا ليها. الإدارة تقدر تخليه علينا من «الموافقات».'],

@@ -6,7 +6,7 @@
 // and on the slip opened from it: nothing sideways, every tag inside its card, every note number on one line.
 // (No printing in house, picture 4a: the return's gap is charged to the printer as it is saved, so nothing waits for
 // Management: the list's row has its kind's tag only; the slip has the return tagged «عليهم» / "Charged to them" and
-// the card «في «الموافقات»: فرق عند المطبعة/الورشة» with the longest tag, «اتسجل: المطبعة/الورشة تدفع».)
+// the card «في «الموافقات»: فرق مطبعة/ورشة» with the longest tag, «اتسجل: المطبعة/الورشة تدفع».)
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
@@ -94,7 +94,7 @@ test('#221: «آخر الإيصالات» and the slip on a phone, 360 and 390 p
       await row.waitFor();
       // (Its kind's tag and «عليهم» beside the number, as on its hand-over; nothing waits for Management any more.)
       assert.strictEqual(await row.locator('.ws-noteid .tg').count(), 2);
-      assert.match((await row.textContent()).replace(/\s+/g, ' '), lang === 'en' ? /WR-0001.*From the printer or workshop.*Charged to them/ : /WR-0001.*استلام من المطبعة\/الورشة.*عليهم/);
+      assert.match((await row.textContent()).replace(/\s+/g, ' '), lang === 'en' ? /WR-0001.*From a printer or workshop.*Charged to them/ : /WR-0001.*استلام من مطبعة أو ورشة.*عليهم/);
       assert.doesNotMatch((await row.textContent()).replace(/\s+/g, ' '), /Waits for Management|مستني الإدارة/);
       await fits(page, `the list, ${lang} ${width}`);
       // (Opened: the hand-over with what came back: the return tagged as charged to them, and the charged gap's card.)
