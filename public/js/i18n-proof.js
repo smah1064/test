@@ -189,6 +189,8 @@ Object.assign(window.POD_STRINGS, {
   'item.yourNote': ['You asked: {note}', 'طلبك: {note}'],
   'proofPage.team': ['This is the customer’s own proof link: you can look, but the customer decides here. To approve for them, use “Approve for printing” in Review with a note of how they confirmed.', 'ده لينك البروفة بتاع العميل: تقدر تشوف بس، والعميل هو اللي يقرر من هنا. عشان توافق بالنيابة عنه، استخدم “وافق على الطباعة” في المراجعة مع ملاحظة إزاي أكّد.'],
   'item.approvedOn': ['Approved on {date} (version {v})', 'وافقت عليها يوم {date} (النسخة {v})'],
+  // #257 (owner, 4 Dec): a ready design was never a proof the customer approved.
+  'item.readyDesign': ['Ready design', 'تصميم جاهز'],
   'item.approvedByShop': ['Adjusted and approved by the shop on {date} (version {v})', 'إبداع ظبطتها ووافقت عليها يوم {date} (النسخة {v})'],
   'item.sampleFirst': ['A sample is printed first', 'هتتطبع عينة الأول'],
   'item.sampleFirst.make': ['A sample is made first', 'هتتنفذ عينة الأول'],

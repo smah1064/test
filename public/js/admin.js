@@ -4004,7 +4004,8 @@
     }
     const items = reviewData.items;
     // Two parts (QA #67, admin review A5): what waits for the shop's check first, then what waits for the customer.
-    const mine = items.filter((i) => i.status === 'review');
+    // (#257, owner 4 Dec: paid first, then the rest; each group oldest first, as the server sends them.)
+    const mine = items.filter((i) => i.status === 'review').sort((a, b) => (b.paid === false ? 0 : 1) - (a.paid === false ? 0 : 1));
     const theirs = items.filter((i) => i.status !== 'review');
     const head = (k, n) => `<h2 class="rv-part-h" data-rv-part="${k}">${esc(t(k === 'mine' ? 'rv.mineH' : 'rv.theirsH', { n: POD.num(n) }))} <small>${esc(t(k === 'mine' ? 'rv.mineLine' : 'rv.theirsLine'))}</small></h2>`;
     el.innerHTML = (reviewError ? `<p class="notice small">${esc(reviewError)}</p>` : '')
@@ -4019,6 +4020,8 @@
       rvScrollTo = null;
     }
   }
+  /** #257: «مدفوع» or «مستنية الدفع» on each review card (two pills only: «تحويل للمراجعة» would read as a design review). */
+  const rvPayPill = (item) => (typeof item.paid === 'boolean' ? ` <span class="pill ${item.paid ? 'pay-paid' : 'pay-pending'}" data-rv-pay="${item.paid ? 'paid' : 'waiting'}">${esc(t(item.paid ? 'dpay.pill.paid' : 'dpay.pill.waiting'))}</span>` : '');
   function rvRow(item) {
     const isOpen = rvOpen.has(item.id);
     const c = item.customer || {};
@@ -4029,7 +4032,7 @@
         <div class="rv-head">
           ${thumb ? `<img class="rv-thumb" src="${esc(thumb)}" alt="" ${item.sides ? zoomAttr(item) : ''}>` : '<span class="rv-thumb"></span>'}
           <div class="rv-sum">
-            <div class="rv-line"><strong>${esc(item.orderNumber || '')}</strong> <span class="muted small">${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</span> ${pill(item.status)}${expressPill(item)}${samplePill(item)}</div>
+            <div class="rv-line"><strong>${esc(item.orderNumber || '')}</strong> <span class="muted small">${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</span> ${pill(item.status)}${rvPayPill(item)}${expressPill(item)}${samplePill(item)}</div>
             <div class="rv-line"><b>${esc(tr(item.productName))}</b>${SEP()}${esc(m && m.count ? t('rv.copies', { n: POD.num(m.count) }) : countText(item))}</div>
             <div class="rv-line small">${c.name ? line(c.name) : ''} ${c.phone || c.email ? `<bdi dir="ltr" class="muted">${esc(c.phone || c.email)}</bdi>` : ''}</div>
             <ul class="rv-reasons">${rvReasons(item).map((r) => `<li class="rv-reason rv-r-${esc(r)}">${esc(reasonText(item, r))}</li>`).join('')}</ul>

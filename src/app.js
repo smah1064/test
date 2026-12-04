@@ -1613,6 +1613,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       })(),
       reviseLink: reviseLinkOf(order, item),
       filesMatchApproval: d ? approvedFilesMatch(item, d) : false,
+      // #257: paid or waiting for payment (a state, not an amount: Operations see it on order rows too).
+      paid: !order.payment || order.payment.status === 'paid',
     };
   }
 
@@ -5033,7 +5035,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     items.forEach((it, i) => {
       const d = designs[i];
       const a = approvals[d.id];
-      if (a) recordApproval(it, d, { via: 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
+      // (#257: a ready design added as it is has no proof the customer looked at: `via: 'ready'`, «✓ تصميم جاهز».)
+      if (a) recordApproval(it, d, { via: readyDesign(d) ? 'ready' : 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
       it.preflight = d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : null;
       // Without approvals (switched off for older setups) the job goes straight to the queue.
       const reasons = requireApproval || a ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
