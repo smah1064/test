@@ -172,7 +172,7 @@ async function checkToday(page, role, lang) {
       hello: box.querySelector('.na-hello h1').textContent,
       titleShown: document.getElementById('dash-title').getClientRects().length > 0,
       header: getComputedStyle(document.querySelector('.site-header')).display,
-      needs: [...box.querySelectorAll('.na-need')].map((n) => ({ key: n.dataset.need, button: n.tagName === 'BUTTON', go: n.dataset.go || '', zero: n.classList.contains('zero') })),
+      needs: [...box.querySelectorAll('.na-need[data-need], .na-qline')].map((n) => ({ key: n.dataset.need, button: n.tagName === 'BUTTON', go: n.dataset.go || '', zero: n.classList.contains('zero') })),
       nums: [...box.querySelectorAll('.na-num[data-num]')].map((n) => n.dataset.num),
       quick: [...box.querySelectorAll('.na-quick .btn[data-go]')].map((b) => b.dataset.go),
       latest: [...box.querySelectorAll('.na-latest .row[data-go-order]')].map((r) => ({ n: r.dataset.goOrder, amt: r.querySelector('.amt').textContent })),

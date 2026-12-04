@@ -259,3 +259,15 @@ body.na #tab-materials .na-list > .na-row:nth-child(even of .na-row):not(.is-ope
 .na-res-match { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-2, #555); white-space: normal; line-height: 1.5; }
 .na-res-match .na-sku { margin-inline-start: 2px; }
 .na-res-more { color: var(--ink-2, #555); font-weight: 700; }
+/* Management's «اليوم» (#289, approved design card 7): the team's queues and the stock and money as one line each. */
+.na-qblock { margin-top: 4px; }
+.na-qlines { display: block; }
+.na-qline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 10px 12px; background: #fff; border: 0; border-top: 1px solid var(--line); font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.na-qline:first-child { border-top: 0; }
+.na-qline b { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.na-qline .na-tag { min-width: 26px; text-align: center; }
+.na-qline .chev { font-size: 22px; line-height: 1; color: var(--ink-3); }
+.na-qline:hover { background: #f7f8fa; }
+.na-qlines:hover { border-color: var(--ink-3); }
+.na-qline:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+@media (min-width: 600px) { .na-qline { padding: 10px 16px; } }

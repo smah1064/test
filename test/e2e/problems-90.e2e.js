@@ -135,6 +135,7 @@ const readToday = (page) => page.evaluate(() => {
   const line = t.querySelector('.na-allgood');
   const small = line && line.querySelector('small');
   return {
+    lines: [...t.querySelectorAll('.na-qline')].map((n) => ({ key: n.dataset.need, button: n.tagName === 'BUTTON', shown: shown(n), count: n.querySelector('.na-tag').textContent })),
     live: [...t.querySelectorAll('.na-needs:not(.na-quiet) .na-need')].map((n) => ({ key: n.dataset.need, button: n.tagName === 'BUTTON', zero: n.classList.contains('zero'), shown: shown(n) })),
     quiet: [...t.querySelectorAll('.na-quiet .na-need')].map((n) => ({ key: n.dataset.need, title: n.querySelector('b').textContent, zero: n.classList.contains('zero'), button: n.tagName === 'BUTTON', shown: shown(n), h: n.getBoundingClientRect().height, border: getComputedStyle(n).borderTopStyle })),
     line: line ? {
@@ -201,15 +202,17 @@ test.after(async () => {
   if (srv) await srv.close();
 });
 
-test('Management (Arabic, computer): Today shows the cards with something and one line for the quiet ones; the card and the menu count every open report; closing a report asks why', { timeout: 180000 }, async () => {
+test('Management (Arabic, computer): Today shows the queues with something (one line each, #289) and one line for the quiet ones; the queue and the menu count every open report; closing a report asks why', { timeout: 180000 }, async () => {
   const counts = await todayCounts();
   assert.deepStrictEqual([counts.problemsOpen, counts.problemsNew, counts.problemsLate], [2, 1, 1], 'one new, one being looked at and five days old');
   const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
 
   // ---- Today: only the cards with something; the quiet ones in one line ----
   let t = await readToday(page);
-  assert.ok(t.live.length >= 2 && t.live.every((n) => n.button && !n.zero && n.shown), `the cards with something are buttons: ${JSON.stringify(t.live)}`);
-  assert.ok(t.live.some((n) => n.key === 'fresh') && t.live.some((n) => n.key === 'problemsOpen'));
+  // (Management's «اليوم», #289: his decisions are cards; the team's queues are one line each, buttons.)
+  assert.ok(t.live.every((n) => (n.button ? !n.zero : n.zero) && n.shown && (!n.key || ['approvals', 'returnsWaiting'].includes(n.key))), `only his decisions are cards: ${JSON.stringify(t.live)}`);
+  assert.ok(t.lines.length >= 2 && t.lines.every((n) => n.button && n.shown), `the queues with something are lines: ${JSON.stringify(t.lines)}`);
+  assert.ok(t.lines.some((n) => n.key === 'fresh') && t.lines.some((n) => n.key === 'problemsOpen'));
   assert.ok(t.quiet.length >= 4 && t.quiet.every((n) => n.zero && !n.button && !n.shown), `the quiet ones are folded: ${JSON.stringify(t.quiet)}`);
   assert.ok(t.quiet.some((n) => n.key === 'ready'), 'nothing ready to ship yet');
   assert.strictEqual(t.line.tag, 'BUTTON');
@@ -219,11 +222,11 @@ test('Management (Arabic, computer): Today shows the cards with something and on
   assert.match(t.line.names, /طلبات جاهزة للشحن/);
   assert.ok(t.line.h >= 44 && Math.abs(t.line.w - t.line.gridW) < 2, `one line as wide as the cards: ${JSON.stringify(t.line)}`);
   assert.match(t.line.after, /na-needs/, 'under the cards');
-  // The card: every open report (one is only being looked at), and how many waited more than a working day.
+  // The line: every open report (one is only being looked at), its count red.
   const card = page.locator('#tab-today [data-need="problemsOpen"]');
-  assert.strictEqual((await card.locator('.n').textContent()).trim(), '٢');
+  assert.strictEqual((await card.locator('.na-tag.red').textContent()).trim(), '٢');
   assert.strictEqual(await card.locator('b').textContent(), 'مشاكل من العملاء');
-  assert.strictEqual(await card.locator('small').textContent(), '٢، واحدة فاتها يوم');
+  assert.strictEqual(await card.getAttribute('aria-label'), 'مشاكل من العملاء، ٢');
   // The menu's «مشاكل العملاء»: the same number.
   await page.waitForSelector('#na-nav [data-tab="problems"] #prb-count:not([hidden])');
   assert.strictEqual((await page.textContent('#na-nav [data-tab="problems"] .na-badge')).trim(), '٢');
@@ -245,12 +248,12 @@ test('Management (Arabic, computer): Today shows the cards with something and on
   await madeOutside(asOwner, S.fresh.items[0].id);
   await goTab(page, 'orders');
   await goTab(page, 'today');
-  await page.waitForSelector('#tab-today .na-needs:not(.na-quiet) button.na-need[data-need="ready"]');
+  await page.waitForSelector('#tab-today button.na-qline[data-need="ready"]');
   const t2 = await readToday(page);
-  assert.ok(t2.live.some((n) => n.key === 'ready' && n.button && n.shown));
+  assert.ok(t2.lines.some((n) => n.key === 'ready' && n.button && n.shown));
   assert.ok(!t2.quiet.some((n) => n.key === 'ready') && !/طلبات جاهزة للشحن/.test(t2.line.names));
   // (And the other way: nothing is waiting to be sent to a printer any more, so that card went quiet: #240.)
-  assert.ok(t.live.some((n) => n.key === 'toMake') && t2.quiet.some((n) => n.key === 'toMake') && /مستني يتبعت/.test(t2.line.names));
+  assert.ok(t.lines.some((n) => n.key === 'toMake') && t2.quiet.some((n) => n.key === 'toMake') && /مستني يتبعت/.test(t2.line.names));
   assert.strictEqual(t2.line.names, t2.quiet.map((n) => n.title).join(' · '));
   assert.strictEqual(t2.line.title, `كل ده تمام دلوقتي (${arNum(t2.quiet.length)})`);
   assert.strictEqual(t2.line.expanded, 'true', 'still open');
@@ -346,8 +349,7 @@ test('Management (Arabic, computer): Today shows the cards with something and on
   assert.strictEqual((await page.textContent('#tab-problems [data-prb-chip="open"] small')).trim(), '١');
   assert.strictEqual((await page.textContent('#prb-count')).trim(), '١');
   await goTab(page, 'today');
-  await page.waitForFunction(() => { const c = document.querySelector('#tab-today [data-need="problemsOpen"] .n'); return c && c.textContent.trim() === '١'; });
-  assert.strictEqual(await page.textContent('#tab-today [data-need="problemsOpen"] small'), 'بلاغات مفتوحة من عملاء عن طلبات وصلتهم');
+  await page.waitForFunction(() => { const c = document.querySelector('#tab-today [data-need="problemsOpen"] .na-tag'); return c && c.textContent.trim() === '١'; });
   assert.strictEqual((await page.textContent('#prb-count')).trim(), '١');
   await fits(page, '#dash');
   assert.deepStrictEqual(page.errors, []);
@@ -359,7 +361,7 @@ test('Management (English, computer): the same in English, from the left; a reas
   const t = await readToday(page);
   assert.strictEqual(t.line.title, `All clear right now (${t.quiet.length})`);
   assert.strictEqual(t.line.names, t.quiet.map((n) => n.title).join(' · '));
-  assert.ok(t.quiet.every((n) => !n.shown) && t.live.every((n) => n.button && n.shown));
+  assert.ok(t.quiet.every((n) => !n.shown) && t.live.every((n) => (n.button || n.zero) && n.shown) && t.lines.every((n) => n.button && n.shown));
   // (The new report opened once: it is only being looked at, and still on Today and in the badge.)
   await asOwner(`/api/admin/orders/${S.b.id}/problems/${S.looking}`, 'PATCH', { status: 'looking' });
   // A second one, old and unanswered: "2, 1 waiting over a day".

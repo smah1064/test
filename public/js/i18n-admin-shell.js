@@ -112,6 +112,10 @@ Object.assign(window.POD_STRINGS, {
   'sh.shortcuts': ['Shortcuts', 'اختصارات'],
   'sh.nothingNow': ['Nothing right now', 'مفيش حاجة دلوقتي'],
   // (The cards with nothing right now, folded into one line under the others: issue #90.)
+  // (#289, approved design card 7: Management's «اليوم».)
+  'sh.blk.team': ["The team's work", 'شغل الفريق'],
+  'sh.blk.stockMoney': ['Stock and money', 'المخزن والفلوس'],
+  'sh.needsNone': ['Nothing waits for your decision. ✓', 'مفيش حاجة مستنية قرارك. ✓'],
   'sh.allClear': ['All clear right now ({n})', 'كل ده تمام دلوقتي ({n})'],
   'sh.noOrdersYet': ['No orders yet.', 'لسه مفيش طلبات.'],
   'sh.myLatest': ['Your latest changes', 'آخر تعديلاتك'],
