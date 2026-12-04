@@ -295,7 +295,7 @@ test('W-95: Management decides the returned printed mug on «المخزن»: kep
     const card = await text(page, '#wh-root [data-wh-returns]');
     assert.match(card, A ? /مرتجعات مستنية قرارك/ : /Returns waiting for your decision/);
     assert.match(card, A ? /رجعت من POD-\d+/ : /Came back from POD-\d+/);
-    assert.match(card, A ? /تكلفتها .+ = خامة سادة .+ \+ المطبعة / : /It cost .+ = blank .+ \+ printer /);
+    assert.match(card, A ? /تكلفتها .+ = خامة سادة .+ \+ المطبعة\/الورشة / : /It cost .+ = blank .+ \+ printer or workshop /);
     assert.match(card, A ? /هالك: تكلفتها تروح «هالك وفروق جرد»/ : /Waste: its cost goes to “Waste and count differences”/);
     assert.strictEqual(await page.locator('#wh-root [data-wh-returns] .whd-ret-pic').count(), 1, 'the piece\'s picture');
     const keep = page.locator('#wh-root [data-wh-returns] [data-whd-ret-keep="1"]');

@@ -11,7 +11,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.dec.r.title': ['Returns waiting for your decision', 'مرتجعات مستنية قرارك'],
   'wh.dec.r.from': ['Came back from {no}', 'رجعت من {no}'],
   'wh.dec.r.reason': ['Why: {why}', 'السبب: {why}'],
-  'wh.dec.r.cost': ['It cost {money} = blank {blank} + printer {house}', 'تكلفتها {money} = خامة سادة {blank} + المطبعة {house}'],
+  'wh.dec.r.cost': ['It cost {money} = blank {blank} + printer or workshop {house}', 'تكلفتها {money} = خامة سادة {blank} + المطبعة/الورشة {house}'],
   'wh.dec.r.wasteMeans': ['Waste: its cost goes to “Waste and count differences”. For pieces with a name or a photo nobody else can use.', 'هالك: تكلفتها تروح «هالك وفروق جرد». ينفع للقطع اللي عليها اسم أو صورة محدش يقدر يستخدمها.'],
   'wh.dec.r.keep': ['Keep it as a ready-made piece', 'احتفظ بيها كمنتج جاهز'],
   'wh.dec.r.waste': ['Waste', 'هالك'],
