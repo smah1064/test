@@ -516,7 +516,7 @@ also shows card 5's «كله رجع سليم», approved tonight."
   that applies the rows** (its first block has an empty NEW, which the script read wrongly): the sentence about
   today's message after «استلمناها» was taken out of "Not covered", but the sentence that should have gone into
   "Changes something you approved?" ("For a job with our blanks, today's message after «استلمناها» … gives way to the
-  new one in picture 3.") was never added. Found at 21:20 Cairo, after he had read the sheet and said "Yes for all".
+  new one in picture 3.") was never added. Found at 21:14 Cairo, after he had read the sheet and said "Yes for all".
   What he did read: the card's "After", point 3, quotes the new message, and picture 3 shows it; so the new message
   is approved, and what the card did not say in so many words is that it takes the place of today's one for those
   jobs. `cards-2.md` is left exactly as he read it; he is told in the chat; the build file (`handoff/c06b.md`) rests

@@ -153,7 +153,7 @@ numbered questions, each recommended yes:
 - Cards 24a, 24b, 25 and 26 are approved as designs, and each goes to the main chat when its build file is written
   and checked: card 24 as a follow-up on #292, card 25 on #288, card 26 on #293.
 - The three faults were added to #282 at 21:10 Cairo (comment 7421489823).
-- A slip found afterwards (21:20 Cairo), told to him in the chat: one sentence the final review asked for was missing
+- A slip found afterwards (21:14 Cairo), told to him in the chat: one sentence the final review asked for was missing
   from card 25 as he read it ("for a job with our blanks, today's message after «استلمناها» gives way to the new
   one"). The card's "After" point 3 and picture 3 show the new message itself; details in `proposal/next/qa-2.md`,
   last section.
