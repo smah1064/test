@@ -88,6 +88,41 @@ the eight pictures in `next/img/` (each one opened), `../handoff/c04.md`, `../ha
   form. The plus sign in «١٢+» is a fault on the separate list.
 - **Pictures:** `c12b-1.webp` AFTER: the correction form · `c12b-2.webp` AFTER: the note while it waits · `c12b-3-1.webp` AFTER: your «الموافقات», team requests · `c12b-3-2.webp` AFTER: the request, «١٢ ← ١٠».
 
+## The last part of sending several pieces together (23)
+
+### 23. When pieces with our blanks are sent together, should one hand-over slip carry all their blanks?
+
+- **Today:** cards 4 and 21 approved sending several pieces in one go, but card 21 left out the hand-over slip for
+  pieces whose blanks go from our stock. Without it, sending several pieces together cannot go live: the main chat
+  may build and test it, and the team keeps sending one piece at a time.
+- **After:** two ticked pieces of one paid order, both white T-shirts (sizes S and M), going to one workshop. The
+  blanks block is asked once for both: one tick to send the slip with the message, the place they leave from
+  («المخزن»), who hands them over, and one line per blank (the order, the blank, 1 needed, its shelf, 1 on the slip),
+  with a total of 2. Under it one line: one hand-over slip for both pieces, without prices, waiting for the storekeeper
+  to hand it over. The button reads «إرسال مع إيصال الخامة السادة (قطعتين)». After sending, the result card adds one
+  line: the slip was made with the send and waits for the storekeeper, with «اطبع». It was drawn as Operations, who
+  cannot hand blanks over themselves, so the slip waits for the storekeeper.
+- **Your yes also covers:** one send of several pieces makes one hand-over slip for all their blanks from our stock,
+  one line per blank, from one place, to the printer or workshop picked. When the sender cannot hand blanks over, the
+  slip waits for the storekeeper of that place, as a single send's slip does today.
+- **Not covered:** not drawn, so each comes back to you as a picture first: blanks spread over two of our places; a
+  piece with no blank of ours, or one already handed out, beside pieces that go on the slip; the slip refused; a
+  sender who may hand blanks over themselves. How the waiting slip shows in «المخزن» is today's page, unchanged, and
+  not shown here.
+- **Changes something you approved?** It adds to two things you approved. The slip you approved on 3 Dec (#202,
+  live today) is asked once in the send panel for all the ticked pieces, with one line per blank, as the slip already
+  does for several pieces when made from «المخزن». Cards 4 and 21's panel gains the slip block for pieces with blanks,
+  the button that names the slip, and the slip line in the result card. Nothing approved is removed; the single send
+  does not change.
+- **We recommend:** yes. One trip, one message and one slip; the storekeeper hands over both blanks at once and the
+  slip lists exactly what left.
+- **Effort:** medium.
+- **Small print:** the order is a test order, placed on the test copy through the shop's own checkout and paid in
+  the dashboard; the customer and the workshop are test names. Nothing was sent and no slip was made: the slip number
+  in the second picture is only the next number on the test copy. One detail on the copy is being reported, not part
+  of this design: the list row of the M piece says shelf ٣٠ while the slip says ٢٩.
+- **Pictures:** `c4c-1-slip.webp` AFTER: one slip, both blanks · `c4c-2-sent.webp` AFTER: sent, slip waits, print.
+
 ---
 
 ## Notes for the chief of staff
@@ -113,3 +148,19 @@ the eight pictures in `next/img/` (each one opened), `../handoff/c04.md`, `../ha
    own line; the handoff `c12.md` did not promise «اطلب تصحيح» on a matched note either, so nothing built is affected.
 10. **c4b-1b, the date box «12/05/2026»** (the phone's own month/day format) could be read as 12 May; the small print
     explains it. Fine to show.
+11. **c4c (card 23), «لـورشة…» joined to the long name: fine to show; for the builder.** Today's text joins «لـ» to
+    the name, so a long name reads as one word and wraps over two or three lines (title, slip line, result line). It is
+    today's behaviour (the single send does the same); the long test name makes it worse. Report as a small wording
+    fault: a space after «لـ», or «لـ» moved off the name.
+12. **c4c-1, item codes broken mid-code («1001-01-» / «01»): fine to show; today's behaviour,** the same in today's
+    single slip at 360. Report as a fault (keep codes unbroken).
+13. **c4c-2, «اطبع» in the middle of the result card: fine to show; today's behaviour** (the print button sits at the
+    end of today's slip sentence). It reads oddly beside the buttons below; a later tidy-up, not a redraw tonight.
+14. **c4c-1, two more reading points, both today's text: fine to show.** «١ منهم محجوزين ليه» mixes one with a plural,
+    and the box «على الإيصال» shows a Latin «1» while the rest uses Arabic digits. Both are today's slip; add to the
+    faults list.
+15. **The shelf ٣٠ against ٢٩ (piece M)** is in the card's small print as being reported; it needs a check on the test
+    copy by whoever owns the faults list.
+16. **No picture of «المخزن» with the waiting slip.** It needs a real send; the card says it is today's page and not
+    shown.
+
