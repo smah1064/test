@@ -45,7 +45,7 @@ const WH_TICKS = [
   { id: 'wh.receiveEarly', start: true, name: { en: 'Receive before the bill is entered', ar: 'يستلم قبل ما الفاتورة تتسجل' } },
   { id: 'wh.issue', start: true, name: { en: 'Issue to production', ar: 'يصرف للإنتاج' } },
   { id: 'wh.bulk', start: true, name: { en: 'Production supplies and packaging out', ar: 'يصرف مستلزمات إنتاج وتغليف' } },
-  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and take back from printers & workshops', ar: 'يسلّم للمطابع والورش ويستلم منهم' } },
+  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from printers & workshops', ar: 'يسلّم للمطابع والورش ويستلم منها' } },
   { id: 'wh.returns', start: true, name: { en: 'Take customer returns', ar: 'يستلم مرتجعات العملاء' } },
   { id: 'wh.items', start: false, name: { en: 'Add and edit stock items', ar: 'يضيف ويعدّل الأصناف' } },
   { id: 'wh.mode', start: false, name: { en: 'Set the supply mode', ar: 'يحدد طريقة التوفير' } },
