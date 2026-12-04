@@ -35,9 +35,9 @@ owner, finance, operations, catalogue, marketing, warehouse).
 | Role | Bar (as today) | «المزيد» before | «المزيد» after |
 |---|---|---|---|
 | Management | اليوم · الإنتاج · المراجعة · الطلبات | [الطلبات] عند المطابع والورش ٤ · مشاكل العملاء ١ · حسابات العملاء · الإحصائيات · [أدوات الإنتاج] فيلم DTF · المطابع والورش · المخزن · [الكتالوج] المنتجات · تصميمات جاهزة · [التسويق] التسويق · الكوبونات · [الفلوس] الحسابات · الموردين والمطابع والورش · الخزنة والبنوك · [الإدارة والإعدادات] الموافقات ٦ · الفريق والصلاحيات · سجل النشاط · طلبات الحقوق ١ · الافتتاح الخاص · النسخ الاحتياطي | الموافقات ٦ · [الطلبات] عند المطابع والورش ٤ · فيلم DTF · [العملاء] مشاكل العملاء ١ · طلبات الحقوق ١ · حسابات العملاء · المخزن · [الفلوس] الحسابات · الخزنة والبنوك · الموردين والمطابع والورش · [الكتالوج] المنتجات · تصميمات جاهزة · [التسويق] التسويق · الكوبونات · [التقارير والإعداد] الإحصائيات · المطابع والورش · الفريق والصلاحيات · سجل النشاط · الافتتاح الخاص · النسخ الاحتياطي |
-| Operations | اليوم · الإنتاج · المراجعة · الطلبات | [الطلبات] عند المطابع والورش ٤ · مشاكل العملاء ١ · حسابات العملاء · الإحصائيات · [أدوات الإنتاج] فيلم DTF · المطابع والورش · المخزن · [الإدارة والإعدادات] طلباتي للموافقة ١ · سجل النشاط · طلبات الحقوق ١ | طلباتي للموافقة ١ · [الطلبات] عند المطابع والورش ٤ · فيلم DTF · [العملاء] مشاكل العملاء ١ · طلبات الحقوق ١ · حسابات العملاء · المخزن · [التقارير والإعداد] الإحصائيات · المطابع والورش · سجل النشاط |
+| Operations | اليوم · الإنتاج · المراجعة · الطلبات | [الطلبات] عند المطابع والورش ٤ · مشاكل العملاء ١ · حسابات العملاء · الإحصائيات · [أدوات الإنتاج] فيلم DTF · المطابع والورش · المخزن · [الإدارة والإعدادات] طلباتي للموافقة ١ · سجل النشاط · طلبات الحقوق ١ | طلباتي للموافقة ١ · [الطلبات] عند المطابع والورش ٤ · فيلم DTF · [العملاء] مشاكل العملاء ١ · حسابات العملاء · المخزن · [التقارير والإعداد] الإحصائيات · المطابع والورش · سجل النشاط (card 15 applied) |
 | Finance | اليوم · الطلبات · الحسابات · الخزنة والبنوك | [الطلبات] عند المطابع والورش ٤ · مشاكل العملاء ١ · حسابات العملاء · الإحصائيات · [أدوات الإنتاج] المخزن · [التسويق] الكوبونات · [الفلوس] الموردين والمطابع والورش · [الإدارة والإعدادات] طلباتي للموافقة ١ · سجل النشاط | طلباتي للموافقة ١ · [الطلبات] عند المطابع والورش ٤ · [العملاء] مشاكل العملاء ١ · حسابات العملاء · المخزن · [الفلوس] الموردين والمطابع والورش · [التسويق] الكوبونات · [التقارير والإعداد] الإحصائيات · سجل النشاط |
-| Catalogue | اليوم · المنتجات · التصميمات | [الإدارة والإعدادات] طلباتي للموافقة ١ · سجل النشاط | طلباتي للموافقة ١ · [التقارير والإعداد] سجل النشاط |
+| Catalogue | اليوم · المنتجات · التصميمات | [الإدارة والإعدادات] طلباتي للموافقة ١ · سجل النشاط | طلباتي للموافقة ١ · [العملاء] طلبات الحقوق · [التقارير والإعداد] سجل النشاط (card 15 applied; no badge, see below) |
 | Marketing | اليوم · التسويق · الكوبونات | [الإدارة والإعدادات] طلباتي للموافقة ١ · سجل النشاط | طلباتي للموافقة ١ · [التقارير والإعداد] سجل النشاط |
 | Storekeeper | اليوم · المخزن (the code's bar also lists «الإنتاج», which this role cannot open) | [الإدارة والإعدادات] طلباتي للموافقة · سجل النشاط | طلباتي للموافقة · [التقارير والإعداد] سجل النشاط |
 
@@ -49,29 +49,35 @@ Each list then ends as today: who is signed in, «غيّر كلمة السر ب�
    covers the bottom bar (z-index 30), so on a real phone the bar is not visible while «المزيد» is open. To show
    the bar as asked, each picture adds the role's bar, captured with the sheet closed, below a 24 px grey gap. It
    is not where it would be on the phone.
-2. **Forced choice: «طلبات الحقوق» drawn as today's code allows (card 15 is not built).**
-   - **Operations:** today the code lets Operations open it, so its after-list has «طلبات الحقوق ١» under
-     «العملاء». c11.md's «المزيد» table leaves it out for Operations, the after-card-15 reading.
-   - **Catalogue:** today the code does not let Catalogue open it, so Catalogue's list has no «العملاء» group.
-     c11.md's table shows «[العملاء] طلبات الحقوق» for Catalogue.
-   - **After card 15:** Operations loses that entry, and Catalogue gets «العملاء» with that one entry, a heading
-     over a single entry.
+2. **«طلبات الحقوق» drawn with card 15 applied (approved 4 Dec, #297), as c11.md's table shows.** In the AFTER
+   pictures Operations no longer has it, and Catalogue has «[العملاء] طلبات الحقوق». The BEFORE stays today's code.
+   **Today's code differs until card 15 is built:** Operations can still open it and Catalogue cannot. For the
+   pictures the entry was hidden for Operations and shown for Catalogue at run time.
+   - **Catalogue's «طلبات الحقوق» has no badge:** today the count (`tk-count`) is kept hidden for anyone without
+     the rights permission, so it stays empty in the picture. After card 15 it should carry the same count as
+     Management's («١» in this data); the builder should check this.
+   - **A heading over one entry:** Catalogue's «العملاء» heading now covers this one entry only.
 3. **Seen, not changed: the storekeeper's bar.** `BAR.warehouse` in `admin.js` lists «الإنتاج», but the storekeeper
    cannot open it, so the bar shows «اليوم · المخزن» only, as c11.md says.
 4. **Seen, not changed: «المخزون» (`materials`)** stays hidden for every role, since everyone who could see it sees
    «المخزن». So it never appears in any list.
-5. **Short lists:** Catalogue, Marketing and the storekeeper have **two entries only**: «طلباتي للموافقة» on its
+5. **Short lists:** Marketing and the storekeeper have **two entries only** (Catalogue three, with card 15): «طلباتي للموافقة» on its
    own at the top, then «سجل النشاط» under the heading «التقارير والإعداد». Drawn.
+
+6. **Forced choice: space above the first entry (for the builder).**
+   - **Why:** in every AFTER the list starts with an entry, not a heading, so the sheet's «✕» (top 10 px,
+     44 × 44, ending 54 px below the sheet's top) sat on that entry's badge.
+   - **Change drawn:** the first entry gets **`margin-top: 31px`** when no group heading comes before it. Its top
+     moves from 27 px to **58 px** below the sheet's top, 4 px under the «✕» row, so the entry and its badge are
+     fully visible. Today's first heading takes 19 px (its entry starts at 46 px).
+   - **Why not the same top as today's first entry (46 px):** that would still touch the «✕», so the list starts
+     below the «✕» row instead. One CSS rule; no other change.
 
 ## What reads badly (for the builder and the reviewer)
 
-- **The close button covers the first entry's badge.** In every AFTER the list now starts with an entry
-  («الموافقات» / «طلباتي للموافقة»), not a heading. The sheet's «✕» (absolute, top 10 px, at the start of the line
-  in Arabic, that is the left) sits on that entry's start: Management's badge «٦» and the others' «١» are almost
-  hidden under it. Before, a heading came first, so nothing was covered. The build needs room for it, for example
-  starting the list below the «✕» row. **Not decided here; drawn as the code would make it.**
-- **A heading over a single entry.** The two-entry lists show a heading «التقارير والإعداد» over «سجل النشاط»
-  alone: a heading that reads like more is coming. Same for Finance's «[الفلوس] الموردين والمطابع والورش» and
+- **The close button:** fixed in the pictures by forced choice 6.
+- **A heading over a single entry.** The two-entry lists (Marketing, storekeeper) and Catalogue's three-entry list show a heading over one entry
+  («التقارير والإعداد» over «سجل النشاط», Catalogue's «العملاء» over «طلبات الحقوق»): a heading that reads like more is coming. Same for Finance's «[الفلوس] الموردين والمطابع والورش» and
   «[التسويق] الكوبونات» (one entry each, as before).
 - **The «المخزن» gap.** The 16 px gap with no heading reads well enough in Management's and Operations' lists. In
   Finance's list «المخزن» sits between «العملاء» and «الفلوس» and could still be taken as the last of «العملاء».
