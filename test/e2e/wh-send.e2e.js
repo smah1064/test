@@ -137,15 +137,14 @@ test('Management: the blanks go with the send, on one slip; typed, sent, printed
   assert.strictEqual(w.note.status, 'waiting');
   await asOwner(`/api/admin/staff/${(await asOwner('/api/admin/staff')).staff.find((u) => u.username === 'hassan').id}`, 'PATCH', { active: false });
   const { ctx, page } = await open();
-  await goTab(page, 'queue');
-  await page.waitForFunction((id) => /على الرف/.test((document.querySelector(`[data-job-row="${id}"]`) || {}).textContent || ''), items[0]);
-  const rowShelf = (await text(page, `[data-job-row="${items[0]}"]`)).match(/على الرف (\S+?)[،\s]/)[1];
+  // (The item's line in «المخزن»: a made job's card in «الإنتاج» has no shelf line since #300.)
+  const lineShelf = ((await asOwner('/api/admin/warehouse')).items.find((x) => x.id === mat).lines.find((l) => l.id === vid) || {}).shelf;
   await sendPanel(page, items[0]);
   const B = `#na-panel [data-whs="${items[0]}"]`;
   await page.waitForSelector(`${B} [data-whs-q]`);
   const block = await text(page, B);
   for (const re of [/الخامة السادة اللي رايحة معاها/, /سلّم الخامة السادة مع الإرسال، على إيصال واحد/, /بيسلّم/, /الإدارة/, /على الإيصال/, /مج سيراميك أبيض/, /على الرف ٥/, /قطعة واحدة منهم محجوزة ليه/, /قطعة واحدة منهم هالك مستني الإدارة/, /إيصال تسليم واحد لـ مطبعة النور: قطعة واحدة، من غير أسعار\./]) assert.match(block, re);
-  assert.strictEqual(rowShelf, '٥', '#282 point 6: the job\'s row says the same shelf');
+  assert.strictEqual(lineShelf, 5, '#282 point 6: the item\'s line in «المخزن» says the same shelf');
   assert.doesNotMatch(block, /١ منهم|لـمطبعة/, '#282 points 1 and 4');
   assert.strictEqual(await page.locator(`${B} [data-whs-on]:checked`).count(), 1, 'ticked by itself');
   assert.strictEqual(await page.inputValue(`${B} [data-whs-q]`), '١', '#282 point 5: the page\'s digits');
