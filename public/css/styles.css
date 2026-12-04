@@ -753,6 +753,9 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
 .bk-panel { padding: 18px; }
 .bk-panel h1 { font-size: 24px; margin: 0 0 6px; overflow-wrap: anywhere; }
 .bk-blurb { margin: 0 0 14px; line-height: 1.55; }
+/* #254: the book's language, under the blurb. */
+.bk-blurb:has(+ .bk-en-only) { margin-bottom: 8px; }
+.bk-en-only { margin: 0 0 14px; color: var(--ink-2); font-weight: 600; }
 .bk-panel textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; }
 .bk-crop canvas { width: 100%; max-width: 320px; aspect-ratio: 1; display: block; margin: 0 auto; border-radius: 12px; touch-action: none; cursor: grab; }
 .bk-crop-tools { display: flex; align-items: center; gap: 10px; margin-top: 8px; }

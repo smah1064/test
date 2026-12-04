@@ -4754,6 +4754,29 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ordersHere = (req) => cookieOf(req, ORDERS_COOKIE).split('|').slice(0, 8)
     .map((x) => x.split('~')).filter(([id, key]) => UUID_RE.test(id || '') && LINK_KEY_RE.test(key || ''))
     .map(([id, key, mark]) => [id, key, sameSecret(mark || '', placedMark(id, key))]);
+  /**
+   * #254 B (owner, 4 Dec 2026: guest orders join the account): a signed-in customer's guest orders placed from THIS
+   * browser (the signed "placed here" mark, never the link alone) and with the account's own mobile go on the account.
+   * Never by mobile alone (#57: anyone can sign up with someone else's number). The account page calls it; the
+   * cookie only travels to /api/orders, so sign-up and sign-in can't do it themselves.
+   */
+  app.post('/api/orders/here/attach', (req, res) => {
+    const me = currentCustomer(req);
+    if (!me) throw new HttpError(401, 'acctSignIn');
+    const here = new Map(ordersHere(req).filter(([, , placed]) => placed).map(([id, key]) => [id, key]));
+    if (!me.phone || !here.size) return res.json({ attached: 0 });
+    const attached = store.mutate((db) => {
+      let n = 0;
+      for (const x of db.orders || []) {
+        if (x.customerId || !here.has(x.id) || !x.linkKey || !sameSecret(here.get(x.id), x.linkKey)) continue;
+        if (!x.customer || x.customer.phone !== me.phone) continue;
+        x.customerId = me.id;
+        n += 1;
+      }
+      return n;
+    });
+    res.json({ attached });
+  });
   function rememberOrderHere(req, res, order) {
     if (!order || !order.linkKey || order.customerId) return;
     const list = [[order.id, order.linkKey, true], ...ordersHere(req).filter(([id]) => id !== order.id)].slice(0, 8);
