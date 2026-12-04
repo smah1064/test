@@ -14,8 +14,7 @@ expenses and a return recorded): it is not the final data any more.
 Verdicts: 15 checked. Confirmed 5 (OR-20, WD-01, WD-05, DF-02, DF-03). Confirmed with a correction 10 (OR-01, OR-02, OR-03,
 OR-04, OR-05, OR-27, WD-02, WD-03, WD-04, DF-01). Not reproduced 0, wrong 0, not a fault 0, already built 0. I could refute
 none of the fifteen on the screen; what I corrected is what they claim around the fact: an approval mark (OR-01, WD-02,
-DF-01), a count (WD-03), the reach (WD-04, OR-02), a measure (OR-27), a "nowhere" (OR-04, OR-05). Severity is mine: 8 high,
-6 medium, 1 low.
+DF-01), a count (WD-03), the reach (WD-04, OR-02), a measure (OR-27), a "nowhere" (OR-04, OR-05), one more case (OR-03). Severity is mine: 9 high, 5 medium, 1 low (the reports: 13 high, 2 low).
 
 ## 1. The findings, one by one
 
@@ -39,8 +38,46 @@ DF-01), a count (WD-03), the reach (WD-04, OR-02), a measure (OR-27), a "nowhere
 
 ## 2. The real faults I confirmed (broken behaviour, not design)
 
-(written at the end)
+Each with the shortest way to see it on the final data.
+
+1. **WD-01 (with OR-01).** The paid box says «الطلب مستني يتبعت» on shipped, delivered and cancelled orders. «كل الطلبات» › chip
+   «اتسلّمت» › open POD-1001 › the green payment box.
+2. **OR-03 (the order's part of WD-02).** One order is named two ways on one screen. «كل الطلبات» › chip «جاهزة للشحن»: both
+   rows say «قيد التنفيذ»; chip «مستنية العميل»: the row says «محتاجة مراجعة».
+3. **DF-01.** A blank issued from «صرف» then goes to the printer or workshop with no hand-over slip. As the storekeeper:
+   «المخزن» › «صرف» › «اصرف» on POD-1013 › pick who takes it › «سجّل الصرف». Then «الإنتاج» › POD-1013 › «إرسال للمطبعة/الورشة»:
+   the panel says «خامتها السادة اتصرفت قبل كده» and the button is a plain «إرسال».
+4. **DF-03.** Cards on «اليوم» open a wider list than they count. As Finance: «اليوم» › «تحويلات مستنية مراجعة (٢)»: 7 rows.
+5. **DF-02.** An expense's type reads «أخرى» on Management's card, in the sender's own toast and in «سجل النشاط». As Finance:
+   «الحسابات» › «المصروفات» › «سجّل مصروف» › type «مواصلات» › «ابعته للموافقة»: the toast already says «أخرى».
+6. **OR-27.** On a phone the header search's answer is wider than its box. At 360 wide, type 1021 in the header search: the
+   stage is off the screen and the mobile number has lost its first digit.
+7. **OR-20.** English: the day jumps in front of an Arabic name in the confirmation line. In English, open POD-1001 and read
+   the line under the payment box.
+
+Wrong words, not behaviour (texts that break a written rule of his): **WD-03** (open «المطابع والورش»: every workshop's
+card says «بتطبع»), **WD-04** (Management's card of a supplier's return over 5,000 EGP that names goods; «سجل النشاط»
+after a count is taken back on «المخزون»), **WD-05** (as the storekeeper, «المخزن» › «صرف»: each order's line).
+
+Confirmed, but a state or a design nobody drew, not broken behaviour: **OR-04** (no sign on an order that a cancel or a
+refund waits; its job can be sent meanwhile), **OR-05** (no card and no list for money owed back), **OR-02** (the ship
+button is live where it cannot work; it touches #67 small call A), **WD-02** (one table of states).
 
 ## 3. What I could not check, and why
 
-(written at the end)
+- **WD-03, two of the eight texts.** «استخدمها بدل ما تتبعت للمطبعة» needs a kept returned piece that fits a waiting order;
+  I did not build that state. «خامات سادة على الورشة» is only in the Excel file of a statement that has a gap line; I did
+  not download a file. Both read in the code only.
+- **DF-01, the end of the story.** I did not bring the job back to see the count and the gap. "No count back, no gap
+  charged" rests on the missing slip and on the code, not on a screen.
+- **DF-02.** Three of the six types that read «أخرى» («مصاريف بنك ودفع», «حكومة», «ضيافة») and two of the three older names
+  are from the code; I sent three expenses, not fourteen.
+- **OR-01.** I opened 17 paid orders, not all of them.
+- **OR-20.** One confirming person, with an Arabic name. That a Latin name reads right is reasoning, not a test.
+- **WD-02's approval mark.** I did not open the 207 pictures of 29 Nov to read the chips' words in them; "the chips are
+  #67's" is the digest's line 42.
+- **The reports' own logs and pictures.** Not opened (the brief: work economically); I checked the statements in their
+  tables against my own copy.
+- **Other things.** English only where a finding is about English (OR-20, WD-02, WD-03, WD-05). No dark mode, no width
+  other than 360 and 1366. The live site: never, by the rule. Context7 was not needed (no library question came up); its
+  connector did not connect in this session.
