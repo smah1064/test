@@ -27,3 +27,24 @@ this must be set up."
 | Q8: money a partner puts in or takes out waits for Management when Finance records it | Yes | Draw it and show him first. |
 
 Nothing here is an OK to send anything to the main chat.
+
+## The yes/no sheet of 4 Dec evening (`proposal/cards.md`, 20 cards; sent 17:55 Cairo)
+
+**Management, 4 Dec 2026, about 18:25 Cairo, his words: "For 1 to 15 do all ur recommendations".**
+
+So, as each card's "We recommend" line says:
+
+| Card | His answer (our recommendation) |
+|---|---|
+| 1 to 10, 12, 13 | yes, as drawn and as each card's text limits it |
+| 11 | option A (the menu in the order of the work) |
+| 14 | yes: Operations may send a DTF film themselves |
+| 15 | Catalogue handles a rights request, with every request visible to Management; pausing a design still waits for Management |
+
+What this yes covers, as the sheet's first picture told him: the design of each card's example and the rule named
+under "Your yes also covers"; every other screen a rule reaches is still shown to him as a picture before it is
+built. The yes approves the design; it is **not** an OK to send to the main chat (the sheet said so; he is asked
+once). Not answered yet: cards 16 to 20 (which of his two decisions stands) and whether the faults list
+(`proposal/faults-for-owner.md`) goes to the main chat.
+
+The chief of staff's reading of "do": approve. If he meant "have them built", his answer to "send it?" says so.
