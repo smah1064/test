@@ -123,7 +123,7 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   await page.waitForSelector('#wh-root [data-ws-slip="WS-0001"]');
   await toast(page, /اتسلّم WS-0001 لـ\u2068?مطبعة النور/);
   const slip = await text(page, '#wh-root .ws-slip .paper');
-  for (const re of [/إيصال تسليم خامات/, /WS-0001/, /مطبعة النور/, /الشغل:/, /مج سيراميك أبيض/, /المجموع\s*٣/, /ميعاد الرجوع:/, /توقيع المستلم من الورشة/, /سلّم: الإدارة/]) assert.match(slip, re);
+  for (const re of [/إيصال تسليم خامات/, /WS-0001/, /مطبعة النور/, /الشغل:/, /مج سيراميك أبيض/, /المجموع\s*٣/, /ميعاد الرجوع:/, /توقيع المستلم من المطبعة\/الورشة/, /سلّم: الإدارة/]) assert.match(slip, re);
   assert.match(await text(page, '#wh-root .ws-slip h2'), /ميعادها النهارده/);
   // Printed: a page of its own with the slip.
   await page.click('#wh-root [data-ws-print]');
@@ -155,7 +155,7 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   await toast(page, /اتسجّل WR-0001: الفرق مستني قرار الإدارة/);
   await page.waitForSelector('#wh-root [data-ws-gap="WR-0001"]');
   const gap = await text(page, '#wh-root [data-ws-gap="WR-0001"]');
-  for (const re of [/في «الموافقات»: فرق ورشة/, /الإدارة بس/, /اتسلم ٣، رجع ١ سليم، و١ بايظ، و١ ناقص/, /الفرق: قطعتين بـ\u200f?٧٢ ج\.م\./, /لحد ما الإدارة تقرر/]) assert.match(gap, re);
+  for (const re of [/في «الموافقات»: فرق مطبعة\/ورشة/, /الإدارة بس/, /اتسلم ٣، رجع ١ سليم، و١ بايظ، و١ ناقص/, /الفرق: قطعتين بـ\u200f?٧٢ ج\.م\./, /لحد ما الإدارة تقرر/]) assert.match(gap, re);
   assert.strictEqual(await page.locator('#wh-root [data-ws-gap="WR-0001"] [data-wh-approvals]').count(), 1, 'Management\'s way to «الموافقات»');
   assert.match(await text(page, '#wh-root .ws-back'), /استلام من ورشة WR-0001/);
   assert.match(await text(page, '#wh-root .ws-slip h2'), /رجع كله/);
@@ -294,7 +294,7 @@ test('the storekeeper (no prices) receives back; Operations without the cover on
   await page.click('#wh-root [data-ws-ho="WS-0003"]');
   await page.waitForSelector('#wh-root .ws-back');
   assert.strictEqual(await page.locator('#wh-root [data-ws-save], #wh-root [data-ws-cancel]').count(), 0);
-  assert.match(await text(page, '#wh-root .ws-back'), /لسه عند الورشة.*يسلّم للورش ويستلم منها/);
+  assert.match(await text(page, '#wh-root .ws-back'), /لسه عند المطبعة\/الورشة.*يسلّم للمطابع والورش ويستلم منها/);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

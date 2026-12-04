@@ -141,7 +141,7 @@ test('Management, «المخزن» never opened: the count difference, the works
   assert.match(cnt, /السطور الـ٢ كلها: ?اعتمد الكل ?عِدّهم كلهم تاني ?ارفض الكل/);
   // The gap: sent, back, its value, the photo; «الورشة تتحمّل» chosen until he picks.
   const gap = await text(page, '#apv-wh [data-whd-gap]');
-  for (const re of [/فرق ورشة ?الإدارة بس/, new RegExp(`مطبعة النور، ${ids.back.no}`), /اتسلم ٣ قطعة، رجع ١ سليم، ١ بايظ \(الحرف مكسور، بالصور\)، ١ ناقص\./, /٢ × ٣٦ ج\.م\. = ٧٢ ج\.م\./,
+  for (const re of [/فرق مطبعة\/ورشة ?الإدارة بس/, new RegExp(`مطبعة النور، ${ids.back.no}`), /اتسلم ٣ قطعة، رجع ١ سليم، ١ بايظ \(الحرف مكسور، بالصور\)، ١ ناقص\./, /٢ × ٣٦ ج\.م\. = ٧٢ ج\.م\./,
     /الورشة تتحمّل ?٧٢ ج\.م\. بتتخصم من اللي علينا لـ مطبعة النور في «الموردين والمطابع والورش»/, /هالك علينا ?٧٢ ج\.م\. بتتسجل هالك \(٥٤٠٠\)/, /اعتمد: الورشة تتحمّل/]) assert.match(gap, re);
   assert.strictEqual(await page.getAttribute('#apv-wh [data-whd-gap-ch="house"]', 'aria-pressed'), 'true');
   // The waste: the lines, the reason, the value, the photo, who reported it.

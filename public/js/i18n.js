@@ -1974,7 +1974,7 @@ window.POD_STRINGS = {
   'house.redoWhy': ['What was wrong (kept with the job)', 'المشكلة (بتتسجّل مع الشغلانة)'],
   // Who pays for making it again (no printing in house, #240 N-3).
   'house.paysWho': ['Who pays?', 'على حساب مين؟'],
-  'house.paysHouse': ['The printer or workshop ({house}): made again free, our spoiled blank on its account', 'على حساب المطبعة/الورشة ({house}): تتعاد ببلاش، والخامة اللي باظت على حسابهم'],
+  'house.paysHouse': ['The printer or workshop ({house}): made again free, our spoiled blank on its account', 'على حساب المطبعة/الورشة ({house}): تتعاد ببلاش، والخامة السادة اللي باظت على حسابهم'],
   'house.paysHouseAny': ['the one that made it', 'اللي عملتها'],
   'house.paysUs': ['Us (our mistake, e.g. our file): Management only', 'علينا إحنا (غلطتنا، زي الملف): للإدارة بس'],
   'house.redoNeed': ['Say what was wrong with it', 'اكتب إيه المشكلة فيه'],
