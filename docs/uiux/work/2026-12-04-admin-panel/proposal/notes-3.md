@@ -201,3 +201,39 @@ No page errors.
 C6 and C5 were taken on the first copy (after the one house-back write). A first C3 run saved POD-1027 on that copy
 without pictures, so the copy was refreshed from the golden data, the same house-back write redone, and C3 and then
 C12 were taken on it. For C12's second round, receipt IN-0005 was recorded on that same copy (see C12). Server stopped and browser closed at the end.
+
+---
+
+## Hand-over pictures (cards 3, 5, 6, 12; after the owner's yes)
+
+**Files** (`img/handoff/`): `c03-after-1366-ar`, `c03-after-360-en`; `c05-after-1-1366-ar`, `c05-after-1-360-en`,
+`c05-after-2-1366-ar`, `c05-after-2-360-en`; `c06-after-1366-ar`, `c06-after-360-en`; `c12-after-1-1366-ar`,
+`c12-after-1-360-en`, `c12-after-2-1366-ar`, `c12-after-2-360-en`, `c12-after-3-1366-ar`, `c12-after-3-360-en`
+(all `.webp`, scale 2, each under 80 KB).
+
+**How made:** the same data copy and the same run-time changes as the approved pictures (scripts `h3.js`, `h5.js`,
+`h6.js`, `h12.js`, helper `lib2.js` in `scratchpad/admin/ui3/`). 1366 = desktop window, no touch, Arabic; 360 = phone
+with touch, English set through the page's own `pod-lang` switch. Existing words are the page's own English; new words
+from the Words tables of `handoff/c03.md`, `c05.md`, `c06.md`; card 12 from `ux.md` C12 (no `handoff/c12.md` yet).
+Data in hints stays as stored (house name «مطبعة السلام», customer and supplier names are Arabic-only test data).
+C3 at 360 English: opened at 1366, then the window narrowed to 360, as for the approved picture. No page errors.
+
+**Forced choices at 1366 (not seen by the owner):**
+- C3: the panel stays the page's 620 px side panel over the list; the button sits at the start side at its own width
+  (as on the phone), not full width. The list's banner behind now reads «تحويل واحد للمراجعة» (POD-1027 is paid on
+  this copy).
+- C5: at 1366 the page sets the slip and the form side by side; the folded slip line takes the slip's own column
+  (right), the form stays in the left column; «كله رجع سليم» is full width of the form, like its own «سجّل الاستلام».
+- C6: the three cards sit in one row of three (the page's own `.na-needs` grid, cards 264 px; number beside the
+  title as `.na-need` does on a computer); no `.odd` full-width card; the quiet line spans the full content width.
+- C12: the receipts are a real table; «الغي الإذن» goes in the actions cell under the print and labels buttons
+  (not a new row); for the older receipt the greyed button, the reason «ده من يوم تاني» and «اطلب تصحيح» stack in
+  that same cell; the question is `POD.ask` centred on the screen.
+
+**English supplied:** card 12 has no hand-over Words table: used `ux.md` keys `wh.note.cancel` "Cancel this note",
+`cancelAsk` "Cancel IN-0005? The quantities go back to what they were.", `cancelYes` "Cancel it", `cancelNo` "No,
+keep it", `oldDay` "This is from another day", `fix` "Ask for a correction". C3's arrow is "→" in English. C5's
+date "30 Nov" (as `wh.ws.slipLine` says).
+
+**Seen, not ours:** C3 English, the page's own line reads "EGP 375 · confirmed by 4 · سارة Dec 2026, 4:38 pm" (the
+Arabic name breaks the date's order: a bidi fault of today's page).
