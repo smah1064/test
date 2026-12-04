@@ -436,6 +436,11 @@ function mount(app, deps) {
     const here = { ...held, items: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length && !whOut.madeJob(db, x.item)) };
     const readyHere = readyItems(db, scope.at).filter((r) => !here.items.some((x) => x.item.id === r.itemId));
     const opened = wh.openedIds(db);
+    // (#282 F16: the number on «المطابع والورش»: the slips waiting there, each once: due back by today, waiting for
+    // «سلّم», or holding blanks of a job that came back (card 6, to count: F5).)
+    const today = day(new Date().toISOString());
+    const wsBack = backSlips(db, scope.at).map((x) => x.ho.id);
+    const wsTab = new Set([...whHouse.openHandovers(db).filter(inScope(scope.at)).filter((n) => n.due && n.due <= today).map((n) => n.id), ...whHouse.pendingSlips(db).filter(inScope(scope.at)).map((n) => n.id), ...wsBack]).size;
     res.json(view(req, {
       // (Stage 2: today's to-dos on the home screen.)
       todo: {
@@ -451,6 +456,7 @@ function mount(app, deps) {
         workshopsDue: whHouse.openHandovers(db).filter(inScope(scope.at)).filter((n) => n.due && n.due <= day(new Date().toISOString())).length, gapsWaiting: whHouse.waitingGaps(db).length,
         // (No printing in house, stage 2, proposals 4 and 15: slips made with a send, waiting for this place's «سلّم».)
         toHand: whHouse.pendingSlips(db).filter(inScope(scope.at)).length,
+        wsBack: wsBack.length, wsTab,
         // (Stage 4: the counts open, what waits for Management, and the month's full count from 3 days before its end.
         // Phase 2: of the places shown.)
         ...countsTodo(db, scope.at),
@@ -1378,11 +1384,18 @@ function mount(app, deps) {
     // (Phase 2: the slips that went out from the places shown, and what came back to them.)
     const scope = scopeFor(req);
     const shown = inScope(scope.at);
+    // (Card 25, c06b: the jobs a slip's count can send on to the check, for the form's two lines; never for a blind
+    // count, which they would tell whether it is short.)
+    const goes = (n) => {
+      if (!perms(req).has('wh.qty')) return {};
+      const g = goesOf(db, n);
+      return g.length ? { goes: g } : {};
+    };
     res.json(view(req, {
       me: mine(req),
       where: whereFor(req, scope),
       // (Out now, the one due first first; «متأخر» once its day has passed.)
-      out: whHouse.openHandovers(db).filter(shown).map((n) => ({ ...hoRow(n), ...(n.due && n.due < today ? { overdue: true } : {}), ...(n.due === today ? { dueToday: true } : {}) }))
+      out: whHouse.openHandovers(db).filter(shown).map((n) => ({ ...hoRow(n), ...goes(n), ...(n.due && n.due < today ? { overdue: true } : {}), ...(n.due === today ? { dueToday: true } : {}) }))
         .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.at).localeCompare(String(b.at))),
       gaps: whHouse.waitingGaps(db).map(backRow),
       // (Stage 2, proposals 4 and 15: slips made with a send, waiting for «سلّم» at the places shown; `canHand` when this
@@ -1709,6 +1722,188 @@ function mount(app, deps) {
     worksHere(req, db, to);
     return to;
   };
+  // ---------- Count first (card 25, #288, handoff c06b, owner's yes of 4 Dec) ----------
+  // A parcel with our blanks comes to the storekeeper first: their «سجّل الاستلام» sends the job on to Operations'
+  // check once nothing of that job's blanks is still out at that printer or workshop; a job Operations marked back
+  // first («استلمناها», src/app.js) waits for that count (`countFirst` on its trip, set by the main chat).
+  /** A job's trip at a printer or workshop now (the item's own, or its work plan's job's), and its trips kept. */
+  const tripsOf = (item, jobId) => {
+    if (item && item.plan) {
+      const job = (item.plan.jobs || []).find((j) => j.id === jobId) || null;
+      return { now: (job && job.house) || null, past: (job && job.trips) || [] };
+    }
+    return { now: (item && item.house) || null, past: (item && item.houseTrips) || [] };
+  };
+  /** Marked «محتاج عينة» and its sample photo not yet checked as fine (as src/app.js sampleWaits). */
+  const sampleWaits = (h) => Boolean(h && h.needsSample && !(h.sample && h.sample.ok));
+  /**
+   * A job the storekeeper's count sends on to the check: its trip is at the slip's printer or workshop and out (not
+   * waiting for its sample, unless its order was cancelled: as «استلمناها»), or back and waiting for the count.
+   */
+  const movable = (f, t, ho) => Boolean(f && t && `h-${t.houseId}` === ho.partyId && ((t.state === 'away' && !(sampleWaits(t) && !f.order.cancelled)) || (t.state === 'back' && t.countFirst)));
+  /** One line of the job's story («اللي حصل»), as src/app.js houseLog writes them. */
+  const tripLog = (t, req, at, entry) => { t.log = [...(t.log || []), { at, by: whoName(req), ...entry }].slice(-80); };
+  /**
+   * After a return (WR) is saved on a slip: for each job it counted whose trip is at that printer or workshop, a line
+   * in its story (`counted`: the note and its good, spoiled, missing, unused); a job with nothing of its blanks still
+   * out there goes on to the check (`back`, as «استلمناها» does) with today's «رجعت عندنا، مستنية الفحص» line. In the
+   * return's own save. Returns the jobs sent on: [{ itemId, jobId?, orderNo }].
+   */
+  const countedOn = (req, db, ho, n, at) => {
+    const moved = [];
+    for (const own of whHouse.slipOwners(ho)) {
+      const lines = (n.lines || []).filter((l) => whHouse.sameJob(whHouse.ownerOf(ho, l), own.itemId, own.jobId));
+      if (!lines.length) continue;
+      const f = store.findItem(own.itemId);
+      const t = f ? tripsOf(f.item, own.jobId).now : null;
+      if (!t || `h-${t.houseId}` !== ho.partyId || !(t.state === 'away' || t.state === 'back')) continue;
+      const sum = (k) => Math.round(lines.reduce((x, l) => x + (Number(l[k]) || 0), 0) * 1000) / 1000;
+      tripLog(t, req, at, { kind: 'counted', no: n.no, noteId: n.id, good: sum('good'), spoiled: sum('spoiled'), missing: sum('missing'), unused: sum('unused') });
+      if (!movable(f, t, ho) || whHouse.jobOut(db, { itemId: own.itemId, jobId: own.jobId, partyId: ho.partyId }).length) continue;
+      if (t.state === 'away') Object.assign(t, { state: 'back', step: 'back', backAt: at });
+      delete t.countFirst;
+      tripLog(t, req, at, { kind: 'step', step: 'back' });
+      moved.push({ itemId: own.itemId, ...(own.jobId ? { jobId: own.jobId } : {}), orderNo: f.order.number });
+    }
+    return moved;
+  };
+  /**
+   * For the return form (c06b's two lines): the jobs of an open slip its count can send on to the check, each with
+   * whether more of its blanks are out on another slip at the same printer or workshop: [{ itemId, jobId?, orderNo,
+   * moreOut }].
+   */
+  const goesOf = (db, ho) => whHouse.slipOwners(ho).map((own) => {
+    const f = store.findItem(own.itemId);
+    if (!f || !movable(f, tripsOf(f.item, own.jobId).now, ho)) return null;
+    return { itemId: own.itemId, ...(own.jobId ? { jobId: own.jobId } : {}), orderNo: f.order.number, moreOut: whHouse.jobOut(db, { itemId: own.itemId, jobId: own.jobId, partyId: ho.partyId, except: ho.id }).length > 0 };
+  }).filter(Boolean);
+  /**
+   * Open slips at the places `at` with blanks still out for a job that came back (card 6's «رجعت من المطابع والورش:
+   * عِدّ خاماتنا السادة», #282 F5): its trip back with us, or over (checked) since the slip went. [{ ho, own }], the
+   * oldest first; `own`: the first such job of the slip.
+   */
+  const backSlips = (db, at) => {
+    const out = [];
+    for (const ho of whHouse.openHandovers(db).filter(inScope(at))) {
+      const left = whHouse.linesLeft(db, ho).filter((r) => r.left > 1e-9);
+      const own = whHouse.slipOwners(ho).find((o) => {
+        if (!left.some((r) => whHouse.sameJob(whHouse.ownerOf(ho, r), o.itemId, o.jobId))) return false;
+        const f = store.findItem(o.itemId);
+        return Boolean(f && whHouse.cameBack(ho, tripsOf(f.item, o.jobId)));
+      });
+      if (own) out.push({ ho, own });
+    }
+    return out;
+  };
+  /** A job's key in the maps below: `${itemId}|${jobId or ''}`. */
+  const jobKey = (itemId, jobId) => `${itemId}|${jobId || ''}`;
+  /**
+   * For «استلمناها» (src/app.js, POST /api/admin/items/:itemId/house-back, in its save): whether the job waits for the
+   * storekeeper's count. Null when it goes to the check as today: none of our blanks out for it at the trip's printer
+   * or workshop on a slip handed over, or nobody to count them (nobody but Management works at the slip's place with
+   * «يسلّم للمطابع والورش ويستلم منها»). Else { who: { en, ar } (their names, for hj.done.backCount / hj.waitsCount),
+   * keepers: [names], slips: [{ id, no }] }.
+   */
+  const countFirst = (db, itemId, jobId = null) => {
+    const f = store.findItem(String(itemId || ''));
+    const t = f ? tripsOf(f.item, jobId || null).now : null;
+    if (!t || !t.houseId) return null;
+    const out = whHouse.jobOut(db, { itemId: f.item.id, jobId: jobId || null, partyId: `h-${t.houseId}` });
+    if (!out.length) return null;
+    const keepers = [...new Set(out.flatMap((x) => keepersAt(db, whHouse.fromOf(x.ho))))];
+    if (!keepers.length) return null;
+    return { who: { en: keepers.join(' or '), ar: keepers.join(' أو ') }, keepers, slips: out.map((x) => ({ id: x.ho.id, no: x.ho.no })) };
+  };
+  /** A job back with us waiting for the storekeeper's count: { who, keepers, slips } (as countFirst), or null. */
+  const countWait = (db, itemId, jobId = null) => {
+    const f = store.findItem(String(itemId || ''));
+    const t = f ? tripsOf(f.item, jobId || null).now : null;
+    if (!t || t.state !== 'back' || !t.countFirst) return null;
+    const out = whHouse.jobOut(db, { itemId: f.item.id, jobId: jobId || null, partyId: `h-${t.houseId}` });
+    if (!out.length) return null;
+    const keepers = [...new Set(out.flatMap((x) => keepersAt(db, whHouse.fromOf(x.ho))))];
+    const at = places.nameOf(db, whHouse.fromOf(out[0].ho), 'en');
+    const atAr = places.nameOf(db, whHouse.fromOf(out[0].ho), 'ar');
+    // (Nobody there any more: still waiting, said as «أمين {place}», wh.ws.keeperOf.)
+    return { who: keepers.length ? { en: keepers.join(' or '), ar: keepers.join(' أو ') } : { en: `${at}’s storekeeper`, ar: `أمين ${atAr}` }, keepers, slips: out.map((x) => ({ id: x.ho.id, no: x.ho.no })) };
+  };
+  /** Every job waiting for the count now: Map(jobKey → as countWait). For the lists and counts of jobs to check. */
+  const countWaits = (db) => {
+    const out = new Map();
+    for (const o of orders()) {
+      for (const it of o.items || []) {
+        const jobs = it.plan ? (it.plan.jobs || []).map((j) => j.id) : [null];
+        for (const jobId of jobs) {
+          const t = tripsOf(it, jobId).now;
+          if (!t || t.state !== 'back' || !t.countFirst) continue;
+          const w = countWait(db, it.id, jobId);
+          if (w) out.set(jobKey(it.id, jobId), w);
+        }
+      }
+    }
+    return out;
+  };
+  /**
+   * The count's gap of each job back with us now (c06b's «في العدّ: …» line): Map(jobKey → { spoiled, missing, house:
+   * { en, ar }, charged }) for the jobs whose returns at their trip's printer or workshop, since it was sent, found
+   * pieces spoiled or missing. `charged`: the printer or workshop still pays the whole gap (hj.countGap); else
+   * Management moved some or all of it to us, or it waits for Management (hj.countGapOnly).
+   */
+  const countGaps = (db) => {
+    const out = new Map();
+    const backs = (db.stockNotes || []).filter((n) => n.type === 'back');
+    for (const o of orders()) {
+      for (const it of o.items || []) {
+        const jobs = it.plan ? (it.plan.jobs || []).map((j) => j.id) : [null];
+        for (const jobId of jobs) {
+          const t = tripsOf(it, jobId).now;
+          if (!t || t.state !== 'back' || !t.houseId) continue;
+          const g = { spoiled: 0, missing: 0, house: partyName(`h-${t.houseId}`), charged: true };
+          for (const n of backs) {
+            if (n.partyId !== `h-${t.houseId}` || String(n.at || '') < String(t.at || '')) continue;
+            const ho = whHouse.noteOf(db, n.handoverId, 'handover');
+            if (!ho) continue;
+            const mine = (n.lines || []).filter((l) => whHouse.sameJob(whHouse.ownerOf(ho, l), it.id, jobId));
+            const lost = mine.reduce((x, l) => x + (Number(l.spoiled) || 0) + (Number(l.missing) || 0), 0);
+            if (!(lost > 1e-9)) continue;
+            g.spoiled += mine.reduce((x, l) => x + (Number(l.spoiled) || 0), 0);
+            g.missing += mine.reduce((x, l) => x + (Number(l.missing) || 0), 0);
+            if (n.status !== 'done' || !n.decision || (n.decision.lines || []).some((l) => Number(l.wasted) > 1e-9)) g.charged = false;
+          }
+          if (g.spoiled + g.missing > 1e-9) out.set(jobKey(it.id, jobId), { ...g, spoiled: Math.round(g.spoiled * 1000) / 1000, missing: Math.round(g.missing * 1000) / 1000 });
+        }
+      }
+    }
+    return out;
+  };
+  /**
+   * The storekeeper's «اليوم» (card 6, handoff c06; the main chat's /api/admin/today and its cards): what waits for this
+   * person in «المخزن», at every place they work in, each count with its oldest one (for the hint and to open it). A
+   * count the person's ticks don't allow is 0. Null without «المخزن».
+   */
+  const todayCounts = (db, who) => {
+    const p = (who && who.perms) || new Set();
+    if (!p.has('wh')) return null;
+    const r = places.resolve(db, who, 'all');
+    const at = r.error ? [] : r.at;
+    const shown = inScope(at);
+    const ws = p.has('wh.workshop');
+    const slipSaid = (ho, orderNo) => ({ id: ho.id, no: ho.no, orderNo: orderNo || ho.orderNo || '', house: partyName(ho.partyId) });
+    const pending = ws ? whHouse.pendingSlips(db).filter(shown) : [];
+    const back = ws ? backSlips(db, at) : [];
+    const bills = p.has('wh.receive') ? whIn.toReceive(db) : [];
+    const trs = p.has('wh.receive') && places.several(db) ? trans.onTheWay(db).filter((n) => at.includes(n.to)) : [];
+    const spot = p.has('wh.count') ? at.filter((pl) => countsTodo(db, [pl]).spotDue) : [];
+    const place = (id) => ({ en: places.nameOf(db, id, 'en'), ar: places.nameOf(db, id, 'ar') });
+    return {
+      whSlips: { n: pending.length, ...(pending.length ? { oldest: slipSaid(pending[0]) } : {}) },
+      whBack: { n: back.length, ...(back.length ? { oldest: slipSaid(back[0].ho, back[0].own.orderNo) } : {}) },
+      whReceive: { n: bills.length, ...(bills.length ? { oldest: { id: bills[0].id } } : {}) },
+      whTransfers: { n: trs.length, ...(trs.length ? { oldest: { id: trs[0].id, no: trs[0].no, from: place(trs[0].from), to: place(trs[0].to) } } : {}) },
+      whCount: { n: spot.length, ...(spot.length ? { place: place(spot[0]) } : {}) },
+      whShort: { n: buyNow(db, reservedNow()).lines.length },
+    };
+  };
   // A hand-over made by mistake (nothing came back yet): its pieces back on our shelf.
   app.post('/api/admin/warehouse/handovers/:id/cancel', guard, (req, res) => {
     const at = new Date().toISOString();
@@ -1745,15 +1940,17 @@ function mount(app, deps) {
       if (r.error) throw fail(req, r.error === 'whHandoverCancelled' || r.error === 'whNotAtHouse' ? 409 : 400, r);
       const n = whHouse.applyBack(db, ho, { ...r, date, at, by: whoName(req), newId: uuid, to });
       takeBackFor(db, ho, r.lines.filter((l) => l.unused > 0).map((l) => ({ ...(l.itemId ? { itemId: l.itemId } : {}), materialId: l.materialId, variantId: l.variantId, qty: l.unused })), { date, at, by: whoName(req), placeId: to });
-      return { ho, n };
+      // (Card 25, c06b: the count and the job's move to the check are one save.)
+      return { ho, n, moved: countedOn(req, db, ho, n, at) };
     });
-    const { ho, n } = out;
+    const { ho, n, moved } = out;
     const who = partyName(n.partyId);
     const sum = (k) => n.lines.reduce((x, l) => x + (l[k] || 0), 0);
     const gap = n.gap ? n.gap.pieces : 0;
-    res.locals.summary = L(`Back from ${who.en} ${n.no} (${ho.no})${atSaid(n, 'en')}: ${sum('good')} good, ${sum('spoiled')} spoiled, ${sum('missing')} missing${sum('unused') ? `, ${sum('unused')} unused` : ''}${gap ? `; the gap is charged to ${who.en}: EGP ${n.decision ? n.decision.chargedCost : 0}` : ''}`,
-      `استلام من ${who.ar} ${n.no} (${ho.no})${atSaid(n, 'ar')}: ${arNum(sum('good'))} سليم، ${arNum(sum('spoiled'))} بايظ، ${arNum(sum('missing'))} ناقص${sum('unused') ? `، ${arNum(sum('unused'))} ما اتستخدمش` : ''}${gap ? `؛ الفرق على ${who.ar}: ${arNum(n.decision ? n.decision.chargedCost : 0)} ج.م.` : ''}`);
-    res.status(201).json(view(req, { note: backRow(n), handover: hoRow(ho) }));
+    const went = [...new Set(moved.map((x) => x.orderNo))];
+    res.locals.summary = L(`Back from ${who.en} ${n.no} (${ho.no})${atSaid(n, 'en')}: ${sum('good')} good, ${sum('spoiled')} spoiled, ${sum('missing')} missing${sum('unused') ? `, ${sum('unused')} unused` : ''}${gap ? `; the gap is charged to ${who.en}: EGP ${n.decision ? n.decision.chargedCost : 0}` : ''}${went.map((o) => `; the work for ${o} went to Production to be checked`).join('')}`,
+      `استلام من ${who.ar} ${n.no} (${ho.no})${atSaid(n, 'ar')}: ${arNum(sum('good'))} سليم، ${arNum(sum('spoiled'))} بايظ، ${arNum(sum('missing'))} ناقص${sum('unused') ? `، ${arNum(sum('unused'))} ما اتستخدمش` : ''}${gap ? `؛ الفرق على ${who.ar}: ${arNum(n.decision ? n.decision.chargedCost : 0)} ج.م.` : ''}${went.map((o) => `؛ شغل ${o} راح للإنتاج يتفحص`).join('')}`);
+    res.status(201).json(view(req, { note: backRow(n), handover: hoRow(ho), moved }));
   });
   // Management's decision on a workshop's gap (always Management's, W-10): { pays: 'house'|'waste' } or { lines: [{
   // materialId, variantId, house, waste }] }.
@@ -2284,7 +2481,8 @@ function mount(app, deps) {
     const db = store.db;
     return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length + whControl.returnsWaiting(db);
   };
-  return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend, noSlipOf, noSlipAll };
+  // (Card 25 and card 6, #288: for the main chat's «استلمناها», checks, lists, counts and «اليوم»; see each above.)
+  return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend, noSlipOf, noSlipAll, todayCounts, countFirst, countWait, countWaits, countGaps };
 }
 
 module.exports = { mount, WORDS, QTY_KEYS, MONEY_KEYS, strip };

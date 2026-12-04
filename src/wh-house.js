@@ -741,6 +741,43 @@ function applyChange(db, note, { lines, date, at, by = null }) {
   return note;
 }
 
+// ---------- Count first (card 25, #288: a parcel with our blanks is counted by the storekeeper first) ----------
+/** The same job: an item's own trip (no `jobId`), or one job of its work plan (a row names its own `jobId`). */
+const sameJob = (own, itemId, jobId) => own.itemId === itemId && (own.jobId || null) === (jobId || null);
+/** The jobs a slip's rows are for, each once: [{ itemId, orderNo, jobId }] (a slip for one job: that job). */
+function slipOwners(ho) {
+  const out = [];
+  for (const r of rowsOf(ho)) {
+    const own = ownerOf(ho, r);
+    if (!out.some((x) => sameJob(x, own.itemId, own.jobId))) out.push(own);
+  }
+  return out;
+}
+/**
+ * A job's blanks still out on slips handed over (`status: 'out'`; never one still waiting for «سلّم», nor one made
+ * after the fact), at one printer or workshop when `partyId` is given ('h-…'), less the slip `except`: [{ ho, left }],
+ * `left` the pieces of the job still there on it.
+ */
+function jobOut(db, { itemId, jobId = null, partyId = null, except = null }) {
+  const out = [];
+  for (const ho of openHandovers(db)) {
+    if (!liveSlip(ho) || (partyId && ho.partyId !== partyId) || (except && ho.id === except)) continue;
+    const left = round3(linesLeft(db, ho).filter((r) => sameJob(ownerOf(ho, r), itemId, jobId)).reduce((n, r) => n + Math.max(0, r.left), 0));
+    if (left > 1e-9) out.push({ ho, left });
+  }
+  return out;
+}
+/**
+ * Whether a job came back from the printer or workshop a slip went to, after the slip was handed over: its trip there
+ * is back with us («استلمناها», or the storekeeper's count), or that trip is over (checked fine, or sent to be made
+ * again). `trips`: { now (the trip at a printer or workshop now, or null), past ([] of trips kept) }.
+ */
+function cameBack(ho, { now = null, past = [] } = {}) {
+  const there = (t) => t && `h-${t.houseId}` === ho.partyId;
+  if (there(now)) return now.state === 'back';
+  return (past || []).some((t) => there(t) && (t.state === 'done' || t.state === 'redo') && String(t.backAt || t.checkedAt || '') >= String(ho.at || ''));
+}
+
 /** A hand-over as the screens show it: its lines with what came back and what is left, and its returns. */
 function handoverView(db, ho) {
   return { ...ho, lines: linesLeft(db, ho), backs: backsOf(db, ho.id).map((b) => ({ id: b.id, no: b.no, date: b.date, at: b.at, by: b.by || null, status: b.status })) };
@@ -750,5 +787,5 @@ module.exports = {
   BACK_KINDS, keyOf, ownerOf, slipFor, sameRow, jobsOf, wholeOnly, qtyFor, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
   noteOf, liveSlip, handoversOf, backsOf, rowsOf, linesLeft, freeAtHouse, takeFree, setAside, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
   cleanLines, supplyIn, shelfCheck, cleanHandover, applyHandover, cleanSlip, applySlip, pendingSlips, pendingFor, handPending, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
-  chargedByDefault, decidedByMg, cleanChange, applyChange,
+  chargedByDefault, decidedByMg, cleanChange, applyChange, sameJob, slipOwners, jobOut, cameBack,
 };
