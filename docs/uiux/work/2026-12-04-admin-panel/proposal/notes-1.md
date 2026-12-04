@@ -30,6 +30,7 @@ The page is 8,766 px high and lists 23 rows before the filter.
 - Redrawn (coordinator, after cards.md card 1): **no text changed**. `.q-showing` shows today's own words when that filter is pressed: «بتعرض: **الشغل اللي رجع ومستني الفحص بس** (شغلانتين)» · «اعرض الكل ✕».
   With that two-line box, the first row's top is at **y 443** (not 391) and the first «سليمة ✓» at **y 553**, still in the first screen. The spec's "by y 400" is missed by 43 px.
 - Rows unchanged (`.queue-row` in `#back-list`).
+- Ring lengthened in both pictures (coordinator): now y 116 to 612 (was 562), so in the AFTER it closes under the first row's «سليمة ✓» buttons; same rectangle in the BEFORE.
 
 **Parts:** `#stats .stat.on` (pressed filter, pink ring kept: K1), `.q-showing` + `.q-all`, `.queue-row`,
 `.queue-actions`. Nothing new.

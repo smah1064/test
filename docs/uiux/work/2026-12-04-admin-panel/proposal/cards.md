@@ -17,9 +17,9 @@ reads.
 - **Today:** the card «رجعت ومستنية الفحص» opens the top of «الإنتاج» with «الكل» pressed. No item that came back is
   in view; the first «سليمة ✓» is about 7 phone screens down.
 - **After:** the same card opens «الإنتاج» with the filter «رجعت ومستنية الفحص ٢» already pressed and scrolled into
-  view, under it the line «بتشوف: … · اعرض الكل». Only the 2 items that came back are listed; the first «سليمة ✓» is
-  on the first screen. The filter and the «بتشوف» line exist today; what is new is that the card presses the filter
-  for you.
+  view, under it the line «بتعرض: الشغل اللي رجع ومستني الفحص بس (شغلانتين)» · «اعرض الكل ✕». Only the 2 items that
+  came back are listed; the first «سليمة ✓» is on the first screen. The filter and the «بتعرض» line exist today; what
+  is new is that the card presses the filter for you.
 - **Your yes also covers:** every card, badge and shortcut opens its own filter with the first item in view, and a
   list opened from the menu starts on «الكل». Also: «مستني يتبعت», the late cards, «عينات وصلت», «مرتجعات مستنية
   قرارك», Finance's two payment cards, the running-low cards (to «المخزن»); filters that are missing today are added
@@ -28,8 +28,7 @@ reads.
 - **Changes something you approved?** No. It does what you asked on 29 Nov (#67): cards that open the filtered list.
 - **We recommend:** yes. It saves about 7 screens of scrolling each time someone checks work that came back.
 - **Effort:** medium.
-- **Small print:** in the AFTER the «بتشوف» line is a little shorter than today's (without «(٢ شغل)» and «✕»). The
-  empty list and the "opened from the menu" state are not drawn.
+- **Small print:** the empty list and the "opened from the menu" state are not drawn.
 - **Pictures:** `c1-before.webp` BEFORE: lands on «الكل», nothing in view · `c1-after.webp` AFTER: filter pressed, first item shown.
 
 ### 2. Should «الموافقات» open on the team's requests, with one row of chips for the whole page?
@@ -65,9 +64,8 @@ reads.
 - **Changes something you approved?** No. The order stays one side panel (29 Nov, #67).
 - **We recommend:** yes. On a busy day (about 30 transfers) she never goes back to the list between them.
 - **Effort:** small here; medium for the rule everywhere.
-- **Small print:** the AFTER picture shows one line more than this card promises («اتسجّل: وصل ٣٧٥ ج.م.», which only
-  repeats the result above it) and writes the count «(١ فاضلين)»; the button will read «(فاضل ١)». In the test data
-  the next transfer would be POD-1026, which also waits for Management's approval of an overpayment.
+- **Small print:** in the test data the next transfer would be POD-1026, which also waits for Management's approval
+  of an overpayment.
 - **Pictures:** `c3-before.webp` BEFORE: paid, nothing about the next · `c3-after.webp` AFTER: the "next transfer" button.
 
 ### 4. Should Operations tick several pieces of one order and send them together?
@@ -229,11 +227,11 @@ reads.
 
 ### 12. Should the storekeeper be able to cancel his own note the same day, and ask for a correction after that?
 
-- **Today:** a receipt he recorded today has only «اطبع» and «اطبع ملصقات»: no cancel, no edit. A receipt, an issue,
-  a supplies or packaging note and a return can never be cancelled.
-- **After:** on today's receipt, a plain «الغي الإذن». It asks once: «تلغي …؟ الكميات هترجع زي ما كانت.» with «الغيه»
-  and «لا، سيبه». On a receipt from an earlier day, «الغي الإذن» is greyed with «ده من يوم تاني», and «اطلب تصحيح»
-  sends a correction to «الموافقات».
+- **Today:** receipt IN-0005, recorded today (2 reels of red embroidery thread), has only «اطبع» and «اطبع ملصقات»:
+  no cancel, no edit. A receipt, an issue, a supplies or packaging note and a return can never be cancelled.
+- **After:** on today's receipt IN-0005, a plain «الغي الإذن». It asks once: «تلغي IN-0005؟ الكميات هترجع زي ما
+  كانت.» with «الغيه» and «لا، سيبه». On the older receipt IN-0004 (27 Nov), «الغي الإذن» is greyed with «ده من يوم
+  تاني», and «اطلب تصحيح» sends a correction to «الموافقات».
 - **Your yes also covers:** one question before anything final or unusual; a same-day cancel of one's own note, then
   a correction that waits for Management. Also: locking a month in the books; «اعتمد الكل» on a count with a large
   difference; a money move that would take a place below zero; «هالك» on a returned piece.
@@ -241,10 +239,11 @@ reads.
   yours. The approval limit (EGP 5,000) stays.
 - **We recommend:** yes. A mistake typed today is fixed today, by the person who made it.
 - **Effort:** medium.
-- **Small print:** today's receipt was recorded on a copy for the picture. Not drawn: a note Finance already
+- **Small print:** receipt IN-0005 was recorded today on a copy for the picture. Not drawn: a note Finance already
   matched to the bill (also greyed, with «الحسابات طابقته مع الفاتورة»), the confirmation after cancelling, and the
-  line «التصحيح مستني الإدارة». These pictures also show a fault (the plus sign in «١٢+»); it is on the separate list.
-- **Pictures:** `c12-before.webp` BEFORE: today's receipt, no cancel · `c12-after-1.webp` AFTER: «الغي الإذن» on today's · `c12-after-2.webp` AFTER: the one question · `c12-after-3.webp` AFTER: older receipt, ask a correction.
+  line «التصحيح مستني الإدارة». These pictures also show a fault (the plus sign in «٢+» and «١٢+»); it is on the
+  separate list.
+- **Pictures:** `c12-before.webp` BEFORE: IN-0005 today, no cancel · `c12-after-1.webp` AFTER: «الغي الإذن» on IN-0005 · `c12-after-2.webp` AFTER: the one question · `c12-after-3.webp` AFTER: older IN-0004, ask a correction.
 
 ### 13. In «المنتجات», should the row open the product, with the rare buttons behind «⋯»?
 
