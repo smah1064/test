@@ -208,3 +208,41 @@ and «مستني يتبعت» moves down by about 950 px (from y 176 to about y 
 No page errors on any page used. The one console error is fault F22 (C8's order panel, a 403 for the payment
 picture, outside the crop). No invitation code or link in any picture; all names, phones and e-mails are the golden
 data's made-up ones. Server on port 4471 stopped at the end.
+
+---
+
+## Hand-over pictures (after the owner's yes for cards 1, 4, 8, 9)
+
+Same data copy, same roles and states as the approved phone Arabic pictures; computer = 1366 × 900, Arabic; phone
+English = 360 wide, the dashboard in English (`pod-lang` = `en`). Each picture is the whole window (one screen), ring
+drawn afterwards as before. Scripts: `scratchpad/admin/ui1/lib2.js`, `h1.js`, `h4.js`, `h8.js`, `h9.js`. Files in
+`img/handoff/`:
+
+| Card | Files | How |
+|---|---|---|
+| 1 | `c01-after-1366-ar.webp`, `c01-after-360-en.webp` | the real filter pressed (from the «اليوم» card), no text changed. English line: "Showing: **work back and waiting to be checked only** (2 jobs)" · "Show all ✕" |
+| 4 | `c04-after-1-1366-ar.webp`, `c04-after-1-360-en.webp`, `c04-after-2-1366-ar.webp`, `c04-after-2-360-en.webp` | as `c4.js`; English from `handoff/c04.md` |
+| 8 | `c08-after-1366-ar.webp`, `c08-after-360-en.webp` | as `c8.js`; panel scrolled to «مراحل الطلب»; English `ship.waitPieces` from `handoff/c08.md` |
+| 9 | `c09-after-1366-ar.webp`, `c09-after-360-en.webp` (980 high, like the approved crop) | as `c9.js`, but the line of an order showing a courier's day (POD-1006, 1031, 1032, 1033) keeps «الاستلام المتوقع» / "Expected by" (QA 9.6, `handoff/c09.md` point 4); 29 lines changed |
+
+**Choices the computer width forced (the owner has not seen these):**
+1. C1: at 1366 the nine filters wrap onto two lines, so the pressed filter is in view without any scrolling.
+2. C4 list: at 1366 each row is one line (tick, picture, text, then the two buttons at the end); the tick is a
+   fourth column at the start.
+3. C4 list: at 1366 the bar «٣ متعلّمين · شيل العلامات · ابعتهم مع بعض» sits under the list in the content column,
+   sticky at the window's foot (`.na-savebar`'s desktop place), not across the side menu; on the phone it sits above
+   the bottom bar.
+4. C4 panel: at 1366 the panel is today's side panel (620 px, on the left in Arabic) over the dimmed «الإنتاج»;
+   behind it only the cap's row is marked open (today's single-row marking), not all three.
+5. C4 panel: the panel's foot «📤 إرسال للمطبعة/الورشة» · «✂ خطة الشغل» shows in both new pictures (a one-screen
+   window); the approved phone crop stopped above it.
+6. C8: at 1366 the order panel is the same 620 px side panel; «مراحل الطلب» shows its five steps in one row.
+7. C9: at 1366 «كل الطلبات» is a table; the sort sits beside «فلاتر أكتر» with a «الترتيب» label; the changed line is
+   in the «الطلب» column. A shipped order with a courier's day (POD-1006) is in view and keeps «الاستلام المتوقع».
+
+**English I had to supply (not in the word tables):** C4 panel sub-line "POD-1010 · 3 of 3 items" (Arabic
+«٣ من ٣ منتجات», drawn on the approved picture but not in `handoff/c04.md`), and the row's "· 1 piece" (Arabic
+«١ قطعة»). Tick label (aria only): "Tick".
+
+Note: the approved Arabic phone picture of C9 changed every line, including the four courier-day lines; none of
+those is inside its crop, so the picture is unaffected, but the build should follow point 4 of `handoff/c09.md`.
