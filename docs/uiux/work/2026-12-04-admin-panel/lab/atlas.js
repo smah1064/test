@@ -468,46 +468,72 @@ async function runOne(browser, role, view, lang) {
     const moreWord = await page.evaluate(() => (document.querySelector('#na-bottom [data-more] span, #na-bottom [data-more]') || {}).textContent || '').catch(() => '');
     const strip0 = (s) => String(s).replace(/\s+/g, ' ').trim();
     const visited = new Set();
+    const listStrips = () => page.evaluate(() => {
+      const good = (b) => b.checkVisibility() && !/arrow/.test(b.className) && !b.hasAttribute('aria-haspopup') && b.innerText.trim() && !/^[‹›]$/.test(b.innerText.trim());
+      return [...document.querySelectorAll('[role=tablist]')].filter((e) => e.checkVisibility && e.checkVisibility() && e.getBoundingClientRect().width > 20).map((e) => {
+        const bs = [...e.querySelectorAll('[role=tab], button')].filter(good);
+        return { labels: bs.map((b) => b.innerText.replace(/\s+/g, ' ').trim()), sel: bs.map((b) => b.getAttribute('aria-selected') === 'true' || /(^|\s)(on|active)(\s|$)/.test(b.className)) };
+      });
+    });
+    const findInfo = (labels, j) => page.evaluate(({ labels, j }) => {
+      const good = (b) => b.checkVisibility() && !/arrow/.test(b.className) && !b.hasAttribute('aria-haspopup') && b.innerText.trim() && !/^[‹›]$/.test(b.innerText.trim());
+      const lists = [...document.querySelectorAll('[role=tablist]')].filter((e) => e.checkVisibility && e.checkVisibility());
+      for (const [si, e] of lists.entries()) {
+        const bs = [...e.querySelectorAll('[role=tab], button')].filter(good);
+        const jj = bs.map((x) => x.innerText.replace(/\s+/g, ' ').trim()).indexOf(labels[j]);
+        if (jj >= 0) {
+          const b = bs[jj];
+          const attr = [...b.attributes].find((a) => /^data-/.test(a.name) && a.name !== 'data-icon' && a.value);
+          return { si, j: jj, attr: attr ? attr.value : '', dis: b.disabled || b.getAttribute('aria-disabled') === 'true' };
+        }
+      }
+      return null;
+    }, { labels, j });
+    const clickInfo = async (info) => {
+      const btn = page.locator('[role=tablist]:visible').nth(info.si).locator('[role=tab], button').filter({ hasNotText: /^[‹›]$/ }).nth(info.j);
+      await btn.click({ timeout: 20000 });
+    };
+    /** Every part of every strip showing now. Parts that bring up strips of their own are visited after the rest. */
     async function visitStrips(basePlace, depth) {
       if (depth > 2) return;
-      const strips = await page.evaluate(() => [...document.querySelectorAll('[role=tablist]')].filter((e) => e.checkVisibility && e.checkVisibility() && e.getBoundingClientRect().width > 20).map((e, i) => ({ i, labels: [...e.querySelectorAll('[role=tab], button')].filter((b) => b.checkVisibility() && !/arrow/.test(b.className) && !b.hasAttribute('aria-haspopup') && b.innerText.trim() && !/^[‹›]$/.test(b.innerText.trim())).map((b) => b.innerText.replace(/\s+/g, ' ').trim()), sel: [...e.querySelectorAll('[role=tab], button')].filter((b) => b.checkVisibility() && !/arrow/.test(b.className) && !b.hasAttribute('aria-haspopup') && b.innerText.trim() && !/^[‹›]$/.test(b.innerText.trim())).map((b) => b.getAttribute('aria-selected') === 'true' || /(^|\s)(on|active)(\s|$)/.test(b.className)) })));
+      const strips = await listStrips();
+      const queue = [];
+      const todo = [];
       for (const s of strips) {
         const sig = basePlace.tab + '|' + s.labels.join('|');
         if (visited.has(sig) || s.labels.length < 2) continue;
         visited.add(sig);
+        todo.push(s);
+      }
+      for (const s of todo) {
         for (let j = 0; j < s.labels.length; j++) {
           if (s.sel[j]) continue; // the part already showing is the screen's own picture
-          // the strip may have been drawn again: find it by its first labels, then the button by position
-          const findInfo = () => page.evaluate(({ labels, j }) => {
-            const lists = [...document.querySelectorAll('[role=tablist]')].filter((e) => e.checkVisibility && e.checkVisibility());
-            for (const [si, e] of lists.entries()) {
-              const bs = [...e.querySelectorAll('[role=tab], button')].filter((b) => b.checkVisibility() && !/arrow/.test(b.className) && !b.hasAttribute('aria-haspopup') && b.innerText.trim() && !/^[‹›]$/.test(b.innerText.trim()));
-              const txt = bs.map((x) => x.innerText.replace(/\s+/g, ' ').trim());
-              const jj = txt.indexOf(labels[j]);
-              if (jj >= 0) {
-                const b = bs[jj]; if (!b) return null; j = jj;
-                const attr = [...b.attributes].find((a) => /^data-/.test(a.name) && a.name !== 'data-icon' && a.value);
-                return { si, j, attr: attr ? attr.value : '', dis: b.disabled || b.getAttribute('aria-disabled') === 'true' };
-              }
-            }
-            return null;
-          }, { labels: s.labels, j });
-          let info = await findInfo();
-          if (!info && depth === 1) { await resetUi(page); await gotoTab(page, basePlace.tab, phone); await settle(page); info = await findInfo(); }
+          let info = await findInfo(s.labels, j);
+          if (!info && depth === 1) { await resetUi(page); await gotoTab(page, basePlace.tab, phone); await settle(page); info = await findInfo(s.labels, j); }
           const label = s.labels[j].replace(/\s*[٠-٩0-9]+\s*$/, '').replace(/الإدارة بس|Management only/, '').trim();
-          const slug = `${basePlace.slug}--${slugify(info && info.attr) || 'p' + (j + 1)}`;
-          const place = { slug, tab: basePlace.tab, name: `${basePlace.name} › ${label}`, kind: 'part', path: basePlace.path.concat([label]), scope: 'page' };
+          const place = { slug: `${basePlace.slug}--${slugify(info && info.attr) || 'p' + (j + 1)}`, tab: basePlace.tab, name: `${basePlace.name} › ${label}`, kind: 'part', path: basePlace.path.concat([label]), scope: 'page' };
           if (!info) { failure(run, place, 'strip changed, button not found'); continue; }
           if (info.dis) { failure(run, place, 'tab is disabled'); continue; }
           try {
             const t0 = await mark(page);
-            const btn = page.locator('[role=tablist]:visible').nth(info.si).locator('[role=tab], button').filter({ hasNotText: /^[‹›]$/ }).nth(info.j);
-            await btn.click({ timeout: 20000 });
+            await clickInfo(info);
             place.t0 = t0;
             await capture(ctx, page, place, run);
-          } catch (e) { failure(run, place, String(e.message).split('\n')[0].slice(0, 120)); }
-          if (depth < 2) await visitStrips(place, depth + 1);
+            if (depth < 2) {
+              const fresh = (await listStrips()).filter((x) => x.labels.length >= 2 && !visited.has(basePlace.tab + '|' + x.labels.join('|')));
+              if (fresh.length) queue.push({ s, j, place });
+            }
+          } catch (e) { failure(run, place, String(e.message).split('\n')[0].slice(0, 120)); await resetUi(page); }
         }
+      }
+      // parts that hold strips of their own: back to each, then its strips
+      for (const q of queue) {
+        try {
+          await resetUi(page); await gotoTab(page, basePlace.tab, phone); await settle(page);
+          const info = await findInfo(q.s.labels, q.j);
+          if (info) { await clickInfo(info); await settle(page); }
+          await visitStrips(q.place, depth + 1);
+        } catch (e) { failure(run, q.place, 'nested parts: ' + String(e.message).split('\n')[0].slice(0, 100)); await resetUi(page); }
       }
       // a «المزيد ▾» button inside a strip (phones): the other parts are in a small window
       const expSel = '[role=tablist] button[aria-haspopup="dialog"]';
@@ -634,7 +660,159 @@ async function sheets() {
   return made;
 }
 
-function report() { throw new Error('report: not written yet'); }
+function report() {
+  const all = JSON.parse(fs.readFileSync(path.join(ATLAS_DIR, 'metrics.json'), 'utf8'));
+  const pics = all.filter((r) => r.picture);
+  const failed = all.filter((r) => r.status === 'failed');
+  const K = (r) => `${r.role}/${r.width}/${r.lang}`;
+  const pic = (r) => `${r.role}/${r.width}/${r.lang}/${r.nn}-${r.place}`;
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  const avg = (a) => (a.length ? Math.round((sum(a) / a.length) * 10) / 10 : 0);
+  const L = [];
+  const out = (s = '') => L.push(s);
+  const table = (head, rows) => { out('| ' + head.join(' | ') + ' |'); out('|' + head.map(() => '---').join('|') + '|'); for (const r of rows) out('| ' + r.join(' | ') + ' |'); out(); };
+  const cut = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + '…' : String(s));
+  const league = (title, list, n, cols, sortKey) => {
+    out(`#### ${title}`); out();
+    const rows = list.slice().sort((a, b) => sortKey(b) - sortKey(a) || a.nn - b.nn).slice(0, n);
+    table(['#', 'role', 'place', ...cols.map((c) => c[0]), 'picture'], rows.map((r, i) => [i + 1, r.role, `${r.place}`, ...cols.map((c) => c[1](r)), `\`${pic(r)}\``]));
+  };
+  const widthsPresent = [360, 1366].filter((w) => pics.some((r) => r.width === w));
+
+  out('# The atlas: every dashboard screen, for every role, photographed and measured');
+  out();
+  out('Task 2026-12-04-admin-panel. Made by `lab/atlas.js` on the local copy of the golden test data (commit `13c7d58` and the code in the working folder on 4 Dec 2026). Nothing here is from the live site. All names and numbers are test data.');
+  out();
+  out('## 1. How to run it');
+  out();
+  out('```');
+  out('cp -r <golden> <data copy>');
+  out('PREVIEW_LOCK=off PORT=4433 DATA_DIR=<data copy> ADMIN_PASSWORD=pw node server.js      # from the repository root');
+  out('node lab/atlas.js --port 4433 --out <raw folder>                          # the whole plan');
+  out('node lab/atlas.js --port 4433 --out <raw folder> --role finance --width 360 --lang ar    # one run');
+  out('node lab/atlas.js --out <raw folder> --collect    # rebuild atlas/metrics.json from the run folders');
+  out('node lab/atlas.js --out <raw folder> --sheets     # contact sheets into atlas/sheets/');
+  out('node lab/atlas.js --out <raw folder> --report     # this file');
+  out('```');
+  out();
+  out('Roles: management, finance, operations, catalogue, storekeeper, marketing (`--role` also takes mgmt, ops, store). Widths 360 (360 x 780) and 1366 (1366 x 800). Languages ar, en. The plan: every role in Arabic at both widths, then Management in English at both widths. Each run is a fresh browser context signed in through the sign-in screen with the role\'s own name (`lab/accounts.md`). The menu is read from the page (`#na-nav`, entries not hidden for that role); on a phone each screen is opened from the bottom bar or from «المزيد», as a person does. Every strip of tabs (`role=tablist`) on a screen is walked, one level inside the other (the nine-plus parts of «المخزن», «الحسابات», «التسويق»), and the «المزيد ▾» window of the books strip on a phone. The part that is already showing when a screen opens is the screen\'s own picture and is not taken twice. Panels: three orders (waiting for payment POD-1027, at a workshop and late POD-1007, shipped POD-1006), a job\'s panel, the product editor, a stock item\'s card, a supplier\'s page and a house\'s page. Before each picture, `code` boxes and invitation links are covered with a grey box (private-preview invitations).');
+  out();
+  out('Where things are:');
+  out();
+  out('- Raw pictures and dumps (not in the repository): `/tmp/claude-0/s/648517087483/scratchpad/admin/atlas/out/<role>/<width>/<lang>/<nn>-<place>.webp` and `.json`. WebP, scale 1, quality 60, cut at 3,120 px tall on a phone and 2,400 px on a computer (the true height is in the numbers). Panels are taken with the window made as tall as the panel\'s own scroll.');
+  out('- In the repository: `atlas/metrics.json` (one record per place per run), `atlas/sheets/` (contact sheets), this file.');
+  out('- The dump `<nn>-<place>.json` holds `meta` (the same record as metrics.json), `texts` (every visible text in reading order, with its y position, size and weight) and `controls` (label, kind button / link / tab / field / select / toggle, width, height, `primary`, `dark`, `first` = in the first screenful, y).');
+  out();
+  out('How a specialist finds one place for one role (example: Finance, phone, «الحسابات» books part «الشيكات»):');
+  out();
+  out('```');
+  out('R=/tmp/claude-0/s/648517087483/scratchpad/admin/atlas/out');
+  out('ls $R/finance/360/ar | grep cheques                       # the picture (.webp) and the dump (.json)');
+  out('node -e "const m=require(\'./atlas/metrics.json\').find(r=>r.role==\'finance\'&&r.width==360&&r.lang==\'ar\'&&r.place.includes(\'cheques\'));console.log(m)"   # the numbers');
+  out('node -e "const d=require(process.argv[1]);console.log(d.texts.map(t=>t.text).join(\'\\n\'))" $R/finance/360/ar/<nn>-accounts--cheques.json   # the texts');
+  out('```');
+  out();
+  out('What the numbers mean (all taken from the page): `screens` = true height / window height; `tapFirst` / `tapAll` = visible things that can be tapped in the first screenful / on the whole page (links, buttons, tabs, fields, selects, toggles, rows that act as buttons); `primary` = buttons styled as the main action (`btn-primary` or the accent fill); `fontSizesFirst`, `fontWeightsFirst`, `textColorsFirst`, `bgColorsFirst` = different values showing in the first screenful; `pills` / `pillPairs` = pills or tags and their different text-on-fill colour pairs (filter chips are not counted); `minTap` and `under44` = smallest tap target (the smaller side) and how many are under 44 px (read it at the phone width); `fields`; `wordsFirst`; `sideways` = the page scrolls sideways; `cutOff` = texts cut off (hidden overflow and scrollWidth greater than clientWidth, only elements that hold text themselves); `tabStrips`, `tabsMax`, `tabsOverflow`; `settleMs` = time from the tap to the last change on the page or the last request (the page then stayed still for half a second). `status`: ok, empty (almost no words), loading (still showing a loading text after waiting), error (a request failed or the page raised an error), failed (the place could not be opened).');
+  out();
+
+  // coverage
+  out('## 2. Coverage');
+  out();
+  const keys = [...new Set(all.map(K))];
+  const covRows = keys.map((k) => { const rs = all.filter((r) => K(r) === k); const ps = rs.filter((r) => r.picture); return [k.split('/')[0], k.split('/')[1], k.split('/')[2], ps.length, rs.filter((r) => r.status === 'failed').length, ps.filter((r) => r.status !== 'ok').length, ps.filter((r) => r.kind === 'screen').length, ps.filter((r) => r.kind === 'part').length, ps.filter((r) => r.kind === 'panel').length]; });
+  table(['role', 'width', 'lang', 'pictures', 'failed', 'not ok', 'menu screens', 'parts', 'panels'], covRows);
+  out(`Total: ${pics.length} pictures in ${keys.length} runs; ${new Set(pics.map((r) => r.place)).size} different places (a place is counted once however many roles reach it); ${failed.length} places failed to open.`);
+  out();
+  out('Places per role (Arabic, phone): ' + keys.filter((k) => k.endsWith('/360/ar')).map((k) => `${k.split('/')[0]} ${all.filter((r) => K(r) === k && r.picture).length}`).join(', ') + '.');
+  out();
+  const bad = all.filter((r) => r.picture && r.status !== 'ok');
+  out('### Places that failed to load, were empty or raised errors');
+  out();
+  if (!failed.length && !bad.length) out('None.'); else {
+    table(['role', 'width', 'lang', 'place', 'status', 'why / errors', 'picture'], failed.map((r) => [r.role, r.width, r.lang, `${r.place}`, 'failed', cut(r.why, 100), '-']).concat(bad.map((r) => [r.role, r.width, r.lang, r.place, r.status, cut((r.errors || []).join('; ') || `words in main: ${r.mainWords}`, 100), `\`${pic(r)}\``])));
+  }
+
+  // leagues
+  out('## 3. League tables');
+  out();
+  out('Rows are one place as seen by one role. Source: `atlas/metrics.json`, Arabic pages only (English is listed in section 5). Ties are in menu order.');
+  out();
+  for (const [w, n] of [[360, 15], [1366, 10]]) {
+    if (!widthsPresent.includes(w)) continue;
+    const P = pics.filter((r) => r.width === w && r.lang === 'ar');
+    out(`### 3.${w === 360 ? 1 : 2} ${w === 360 ? 'Phone width (360 px): top 15' : 'Computer width (1366 px): top 10'}`);
+    out();
+    league('Tallest pages', P, n, [['height px', (r) => r.trueHeight], ['screens', (r) => r.screens]], (r) => r.trueHeight);
+    league('Most things to tap in the first screenful', P, n, [['tap first', (r) => r.tapFirst], ['tap all', (r) => r.tapAll], ['main buttons', (r) => r.primary]], (r) => r.tapFirst);
+    league('Most different text sizes and colours in the first screenful (sizes + text colours)', P, n, [['sizes', (r) => r.fontSizesFirst], ['weights', (r) => r.fontWeightsFirst], ['text colours', (r) => r.textColorsFirst], ['fill colours', (r) => r.bgColorsFirst]], (r) => r.fontSizesFirst + r.textColorsFirst);
+    league('Most buttons styled as the main action', P, n, [['main buttons', (r) => r.primary], ['in first screen', (r) => r.primaryFirst]], (r) => r.primary);
+    league('Most pills and tags, and most colour pairs among them', P, n, [['pills', (r) => r.pills], ['colour pairs', (r) => r.pillPairs]], (r) => r.pillPairs * 1000 + r.pills);
+    league('Most words in the first screenful', P, n, [['words first', (r) => r.wordsFirst], ['fields', (r) => r.fields]], (r) => r.wordsFirst);
+    if (w === 360) league('Most tap targets under 44 px', P, n, [['under 44', (r) => r.under44], ['in first screen', (r) => r.under44First], ['smallest px', (r) => r.minTap]], (r) => r.under44);
+    else league('Most tap targets under 44 px (for reference; the 44 px rule is read on the phone)', P, 5, [['under 44', (r) => r.under44], ['smallest px', (r) => r.minTap]], (r) => r.under44);
+    league('Slowest to settle', P, n, [['ms', (r) => r.settleMs]], (r) => r.settleMs);
+    if (w === 360) {
+      const sw = P.filter((r) => r.sideways);
+      out(`#### Pages that scroll sideways (${sw.length} of ${P.length})`); out();
+      table(['role', 'place', 'what sticks out', 'picture'], sw.map((r) => [r.role, r.place, cut((r.sticks || []).join('; ') || '(inner container)', 90), `\`${pic(r)}\``]));
+      const co = P.filter((r) => r.cutOff > 0).sort((a, b) => b.cutOff - a.cutOff);
+      out(`#### Pages with cut-off texts (${co.length} of ${P.length})`); out();
+      table(['role', 'place', 'cut texts', 'first examples', 'picture'], co.map((r) => [r.role, r.place, r.cutOff, cut((r.cutSamples || []).slice(0, 2).join(' | '), 90), `\`${pic(r)}\``]));
+    } else {
+      const sw = P.filter((r) => r.sideways);
+      out(`#### Pages that scroll sideways (${sw.length} of ${P.length})`); out();
+      table(['role', 'place', 'what sticks out', 'picture'], sw.slice(0, 10).map((r) => [r.role, r.place, cut((r.sticks || []).join('; ') || '(inner container)', 90), `\`${pic(r)}\``]));
+      const co = P.filter((r) => r.cutOff > 0).sort((a, b) => b.cutOff - a.cutOff);
+      out(`#### Pages with cut-off texts (${co.length} of ${P.length}), top 10`); out();
+      table(['role', 'place', 'cut texts', 'first examples', 'picture'], co.slice(0, 10).map((r) => [r.role, r.place, r.cutOff, cut((r.cutSamples || []).slice(0, 2).join(' | '), 90), `\`${pic(r)}\``]));
+    }
+    // strips
+    const strips = [];
+    for (const r of P) for (const s of r.strips || []) strips.push({ r, s, kind: 'tabs' }); 
+    for (const r of P) for (const s of r.chipStrips || []) strips.push({ r, s, kind: 'filter chips' });
+    out(`#### Longest strips of tabs (and of filter chips)`); out();
+    const seen = new Set();
+    const rows = strips.sort((a, b) => b.s.tabs - a.s.tabs).filter((x) => { const k = x.r.role + x.r.place + x.s.tabs + x.s.labels[0]; if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, n);
+    table(['#', 'role', 'place', 'kind', 'tabs', 'overflows', 'first labels'], rows.map((x, i) => [i + 1, x.r.role, x.r.place, x.kind, x.s.tabs, x.s.overflow ? 'yes' : 'no', cut(x.s.labels.slice(0, 4).join(' / '), 70)]));
+  }
+
+  // role averages
+  out('## 4. Each role: average and worst of each number');
+  out();
+  out('Format: average / worst (the place that is worst). Arabic only. Counts over every place the role reaches.');
+  out();
+  const metrics = [['screens', 'screens'], ['tapFirst', 'tap first'], ['primary', 'main btns'], ['fontSizesFirst', 'sizes'], ['textColorsFirst', 'text colours'], ['bgColorsFirst', 'fills'], ['pills', 'pills'], ['pillPairs', 'pill pairs'], ['under44', 'under 44'], ['fields', 'fields'], ['wordsFirst', 'words first'], ['cutOff', 'cut texts'], ['settleMs', 'settle ms']];
+  for (const w of widthsPresent) {
+    out(`### ${w === 360 ? 'Phone (360)' : 'Computer (1366)'}`); out();
+    const roles = [...new Set(pics.filter((r) => r.width === w && r.lang === 'ar').map((r) => r.role))];
+    table(['role', 'places', ...metrics.map((m) => m[1])], roles.map((role) => {
+      const P = pics.filter((r) => r.role === role && r.width === w && r.lang === 'ar');
+      return [role, P.length, ...metrics.map(([k]) => { const vals = P.map((r) => r[k]).filter((v) => typeof v === 'number'); if (!vals.length) return '-'; const mx = Math.max(...vals); const wr = P.find((r) => r[k] === mx); return `${avg(vals)} / ${mx} (${cut(wr.place, 22)})`; })];
+    }));
+  }
+
+  // English
+  const en = pics.filter((r) => r.lang === 'en');
+  if (en.length) {
+    out('## 5. Management in English');
+    out();
+    out('Same places, English interface (left to right). What changes most from Arabic, by width: the pages that grow or shrink, and the pages that scroll sideways or cut texts only in English.');
+    out();
+    for (const w of widthsPresent) {
+      const E = en.filter((r) => r.width === w);
+      if (!E.length) continue;
+      out(`### ${w === 360 ? 'Phone (360)' : 'Computer (1366)'}: ${E.length} pictures`); out();
+      const A = new Map(pics.filter((r) => r.lang === 'ar' && r.role === 'management' && r.width === w).map((r) => [r.place, r]));
+      const rows = E.filter((r) => A.has(r.place)).map((r) => { const a = A.get(r.place); return { r, a, dh: r.trueHeight - a.trueHeight, newCut: r.cutOff - a.cutOff, newSide: r.sideways && !a.sideways }; });
+      table(['place', 'height ar', 'height en', 'cut ar', 'cut en', 'sideways en only', 'tap first ar / en', 'picture'], rows.sort((x, y) => Math.abs(y.dh) - Math.abs(x.dh)).slice(0, 10).map((x) => [x.r.place, x.a.trueHeight, x.r.trueHeight, x.a.cutOff, x.r.cutOff, x.newSide ? 'yes' : '', `${x.a.tapFirst} / ${x.r.tapFirst}`, `\`${pic(x.r)}\``]));
+      const sw = E.filter((r) => r.sideways); const co = E.filter((r) => r.cutOff > 0);
+      out(`English pages that scroll sideways: ${sw.length}${sw.length ? ' (' + sw.map((r) => r.place).join(', ') + ')' : ''}. English pages with cut-off texts: ${co.length}.`); out();
+    }
+  }
+  fs.mkdirSync(STUDY_DIR, { recursive: true });
+  fs.writeFileSync(path.join(STUDY_DIR, 'atlas.md'), L.join('\n') + '\n');
+  log('report:', path.join(STUDY_DIR, 'atlas.md'), L.length, 'lines');
+}
 
 // ---------------------------------------------------------------- main
 (async () => {
