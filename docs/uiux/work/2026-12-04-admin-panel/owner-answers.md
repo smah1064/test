@@ -164,3 +164,9 @@ numbered questions, each recommended yes:
   with fixes, 8 rows applied). The file tells the main chat plainly that one sentence was missing from the card as he
   read it, and that one line (`hj.countGapOnly`, the gap line without its last words, used only after Management moves
   a gap to us) is a wording he has not seen.
+
+### About 21:36 Cairo: "1. Yes" (the storekeeper's phone bar)
+
+Asked: "the storekeeper's bottom bar on a phone is set up with «الإنتاج», which that role cannot open (it does not
+show, so nothing is broken). Shall I add it to the faults list? … I recommend yes." **Management, his words: "1. Yes".**
+Added to #282 at 21:36 Cairo as its own comment (low).

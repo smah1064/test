@@ -224,5 +224,5 @@ Pictures still owed to him (each its own yes/no card, best after the weekly rese
 - card 26: the other roles' computer menus;
 - the "drawn next" list from the first sheet (Q1, Q2, Q3, Q4 his way, Q5 Finance's side, Q8); Marketing's «اليوم»;
   his word on card 13 (second line and paused tag).
-Also open: the storekeeper's phone bar lists «الإنتاج», which that role cannot open (a small fault, not yet on #282;
-needs his OK); watch #283 to #300 for the main chat's questions.
+Sent with his yes at 21:36 Cairo: the storekeeper's phone bar lists «الإنتاج», which that role cannot open (#282;
+a comment of its own). Still to watch: #283 to #300 for the main chat's questions.
