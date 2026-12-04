@@ -393,6 +393,8 @@ window.AdminAccounts = (() => {
     acc.redrawOrders = false;
     $('acc-orders').innerHTML = ordersHtml();
   }
+  /** What an item has really used so far (from the report: `realUsed`), or 0. */
+  const realUsedOf = (id) => { for (const o of (acc.report && acc.report.orders) || []) { const i = (o.items || []).find((x) => x.id === id); if (i) return Number(i.realUsed) || 0; } return 0; };
   /** A real cost or the real shipping of an order, saved when its box is left (empty: the estimate again). */
   async function saveRealCost(el) {
     const itemId = el.dataset.accItemCost;
@@ -407,6 +409,13 @@ window.AdminAccounts = (() => {
     const typed = H.numValue(el);
     const value = typed === '' ? null : Number(typed);
     const typedKey = itemId ? 'item:' + itemId : 'ship:' + orderId;
+    // Below what the piece has really used already (its stock and its printers' charges, as the books take them off,
+    // D-76): asked first; «صحّحها» saves nothing and keeps the typed number (Management, 4 Dec 2026, #298).
+    const used = itemId ? realUsedOf(itemId) : 0;
+    if (itemId && value != null && used > value + 0.004) {
+      const go = await H.ask({ title: t('acc.lowCost', { used: money(used), typed: money(value) }), fields: [], ok: t('acc.lowCostSave'), cancel: t('acc.lowCostFix') });
+      if (!go) { el.focus(); return; }
+    }
     costSaving++;
     let saved = false;
     let reset = false;

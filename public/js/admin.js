@@ -2839,7 +2839,7 @@
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
     return { key: 'pays', label: t('house.paysWho'), type: 'select', value: 'house', options };
   }
-  function askForm({ title, note = '', fields, ok, danger = false, check = null }) {
+  function askForm({ title, note = '', fields, ok, danger = false, check = null, cancel = '' }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'ask-form';
@@ -2851,7 +2851,7 @@
           ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="${Number(f.maxlength) || 500}" dir="auto">${esc(f.value || '')}</textarea>`
           : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}"${f.value ? ` value="${esc(f.value)}"` : ''}>`}</label>`)).join('')}
         <p class="ask-form-msg small" role="alert" hidden></p>
-        <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(t('me.cancel'))}</button></div>
+        <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(cancel || t('me.cancel'))}</button></div>
       </form>`;
       document.body.appendChild(dlg);
       const done = (v) => { dlg.close(); dlg.remove(); resolve(v); };

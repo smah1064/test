@@ -285,3 +285,21 @@ test('#277: «اعملها تاني» on a delivered piece asks who pays: the pr
   await send();
   assert.strictEqual(await balance(), 80, '«علينا إحنا»: the new trip is charged');
 });
+
+test('#298: «الأرباح والطلبات» knows what a piece has really used (its printers\' charges, its stock): a typed cost below it is asked first', async () => {
+  const h = (await admin('/api/admin/houses', 'POST', { name: 'Used House', whatsapp: '01099995555' })).json;
+  await admin(`/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'mug', sizeId: null, first: 40 }] });
+  const order = await mugOrder();
+  const itemId = order.items[0].id;
+  const itemOf = async () => (await admin('/api/admin/accounts')).json.orders.flatMap((o) => o.items).find((i) => i.id === itemId);
+  assert.strictEqual((await itemOf()).realUsed, 0, 'nothing used yet');
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] })).status, 200);
+  assert.strictEqual((await itemOf()).realUsed, 40, 'the printer\'s charge');
+  // The screen: below it, asked with «احفظ برضه» / «صحّحها»; «صحّحها» saves nothing.
+  const src = fs.readFileSync(path.join(__dirname, '../public/js/admin-accounts.js'), 'utf8');
+  assert.match(src, /if \(itemId && value != null && used > value \+ 0\.004\) \{/);
+  assert.match(src, /ok: t\('acc\.lowCostSave'\), cancel: t\('acc\.lowCostFix'\) \}\);\n      if \(!go\) \{ el\.focus\(\); return; \}/);
+  const i18n = fs.readFileSync(path.join(__dirname, '../public/js/i18n.js'), 'utf8');
+  assert.match(i18n, /'acc\.lowCostSave': \['Save anyway', 'احفظ برضه'\]/);
+  assert.match(i18n, /'acc\.lowCostFix': \['Correct it', 'صحّحها'\]/);
+});

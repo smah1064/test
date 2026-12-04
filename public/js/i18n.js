@@ -1686,6 +1686,10 @@ window.POD_STRINGS = {
   'acc.src.current': ['today’s costs', 'تكاليف النهارده'],
   'acc.src.default': ['usual shipping cost', 'تكلفة الشحن المعتادة'],
   'acc.realCost': ['Real cost', 'التكلفة الحقيقية'],
+  // (#298, Management 4 Dec 2026: a typed cost below what the piece really used, asked first.)
+  'acc.lowCost': ['This piece has really used {used} already (from stock or at printers and workshops). The cost you typed ({typed}) is lower.', 'القطعة دي استهلكت فعلًا بـ{used} (من المخزن أو عند المطابع والورش)، والتكلفة المكتوبة ({typed}) أقل من كده.'],
+  'acc.lowCostSave': ['Save anyway', 'احفظ برضه'],
+  'acc.lowCostFix': ['Correct it', 'صحّحها'],
   'acc.realShip': ['Real shipping cost', 'تكلفة الشحن الحقيقية'],
   'acc.realHelp': ['Leave empty to use the costs from "Prices & costs". Saved when you leave the box.', 'سيبها فاضية عشان تتحسب من «الأسعار والتكاليف». بتتحفظ أول ما تخرج من الخانة.'],
   'acc.pricesHelpTeam': ['Selling prices are set by Management (shown here, locked). Costs are what each piece costs you: the blank, the printing (first side and each extra side) and packaging; a change to them waits for Management\'s approval. Each new order keeps the costs of its day.', 'أسعار البيع بتحددها الإدارة (ظاهرة هنا ومقفولة). التكاليف هي اللي القطعة بتكلفهولك: الخامة السادة، والطباعة (أول وش وكل وش زيادة) والتغليف؛ وأي تغيير فيها بيستنى موافقة الإدارة. كل طلب جديد بيحتفظ بتكاليف يومه.'],

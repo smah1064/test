@@ -573,10 +573,7 @@ function postEstimates(db, out, ctx) {
   const costs = db.costs || {};
   const PART = { blank: 'blank', ready: 'blank', supply: 'supply', packaging: 'packaging' };
   // Each item's real costs with their days: stock used for it, and its printers' or workshops' priced charges.
-  const events = new Map();
-  const add = (id, e) => { if (!events.has(id)) events.set(id, []); events.get(id).push(e); };
-  for (const m of db.stockMoves || []) if (m.kind === 'use' && m.itemId && !m.undone && Number(m.cost) > 0) add(m.itemId, { day: m.date || dayOf(m.createdAt || m.at), stock: PART[ctx.kindOf(m.materialId)] || 'blank', cost: Number(m.cost) || 0 });
-  for (const c of db.jobCharges || []) if (!c.void && Number(c.amount) > 0) add(c.itemId, { day: c.date || dayOf(c.createdAt), house: !c.jobId ? 'whole' : c.process === 'embroidery' ? 'emb' : 'print', cost: Number(c.amount) || 0 });
+  const events = realEvents(db, (id) => PART[ctx.kindOf(id)] || 'blank');
   /** The estimated parts with what was real up to `day`. */
   const estimate = (item, evs, day) => {
     let mat = null;
@@ -1181,7 +1178,23 @@ function voidRecord(db, kind, id, who = {}, why = '') {
  */
 const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue', 'manualReceipts', 'receiptPhotos', 'boxes', 'boxMoves', 'boxExpenses', 'cheques', 'employees', 'advances', 'payrolls', 'assets'];
 
+/**
+ * What each item has really used, as the books take it (D-76): its stock taken out for it, and its printers' and
+ * workshops' charges. Map itemId → [{ day, stock | house, cost }]. `partOf(materialId)`: the stock part it is.
+ */
+function realEvents(db, partOf = () => 'blank') {
+  const events = new Map();
+  const add = (id, e) => { if (!events.has(id)) events.set(id, []); events.get(id).push(e); };
+  for (const m of db.stockMoves || []) if (m.kind === 'use' && m.itemId && !m.undone && Number(m.cost) > 0) add(m.itemId, { day: m.date || dayOf(m.createdAt || m.at), stock: partOf(m.materialId), cost: Number(m.cost) || 0 });
+  for (const c of db.jobCharges || []) if (!c.void && Number(c.amount) > 0) add(c.itemId, { day: c.date || dayOf(c.createdAt), house: !c.jobId ? 'whole' : c.process === 'embroidery' ? 'emb' : 'print', cost: Number(c.amount) || 0 });
+  return events;
+}
+/** What an item has really used so far (the figure the books take off a typed cost, D-76; #298's warning). */
+const realBooked = (db, itemId) => round2((realEvents(db).get(itemId) || []).reduce((n, e) => n + e.cost, 0));
+
 module.exports = {
+  realEvents,
+  realBooked,
   COLLECTIONS, PARTNERS, partnerOf, KINDS, FIXED, DEFAULT_CATEGORIES, AUTO_OPENING, PAYROLL_ACCOUNTS, VOIDABLE,
   GROUPS, isGroup, NO_KIND_ACCOUNT, OLD_CATEGORY, stockAccountOf, usedAccountOf, kindOfMaterial, itemCostLines, // (D-73)
   round2, categoriesOf, categoryOf, cleanCategories, nextCategoryCode, chart, placeCode, boxCode, partyCode, expenseAccount,

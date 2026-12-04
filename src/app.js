@@ -90,6 +90,7 @@ const { Backups } = require('./backup');
 let designUploadMod = null;
 const designUpload = new Proxy({}, { get: (t, k) => (designUploadMod ||= require('./design-upload'))[k] });
 const security = require('./security');
+const ledger = require('./ledger'); // (#298: what an item has really used)
 const books = require('./books');
 const cartoon = require('./cartoon');
 const billReader = require('./bill-reader');
@@ -10881,7 +10882,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json(stats.productDetail({ productId: req.params.productId, report: p.report, orders: p.orders, allOrders: p.live, dayOf: finance.dayOf, today: finToday(), houseNames }));
   });
   // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
-  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: acct.categoryList().filter((c) => !c.archived).map((c) => c.id), categoryList: acct.categoryList() /* acct: categories as data (§3) */, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
+  // (Each item with what it has really used so far: a typed cost below it is asked about first, #298.)
+  const withReal = (r) => { const ev = ledger.realEvents(store.db); for (const o of r.orders || []) for (const i of o.items || []) i.realUsed = Math.round((ev.get(i.id) || []).reduce((n, e) => n + e.cost, 0) * 100) / 100; return r; };
+  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...withReal(reportFor(req)), categories: acct.categoryList().filter((c) => !c.archived).map((c) => c.id), categoryList: acct.categoryList() /* acct: categories as data (§3) */, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
   app.get('/api/admin/accounts.csv', requireAdmin, (req, res) => {
     const r = reportFor(req);
     res.set('Content-Disposition', `attachment; filename="accounts-${r.from || 'start'}-to-${r.to || 'today'}.csv"`);
