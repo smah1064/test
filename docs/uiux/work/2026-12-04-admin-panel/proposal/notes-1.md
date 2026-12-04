@@ -130,9 +130,9 @@ y 1,016 to y 465 (the single piece's picture and files are not shown). The study
 three WhatsApp messages" is not shown by these pictures.
 
 **Differences from the spec / things the card must not claim:**
-1. «مطبعة النخبة DTF (تجريبي)» has **no e-mail and no WhatsApp number** in the test data: both «الإرسال عبر»
-   choices are greyed («مفيش إيميل», «مفيش رقم»). The picture cannot show "one WhatsApp message"; the card should
-   not say the picture shows it.
+1. CORRECTED (card 4b, later): «مطبعة النخبة DTF (تجريبي)» **has** a test e-mail and a WhatsApp number. Both «الإرسال عبر»
+   choices are greyed in the approved picture only because no printer or workshop is picked yet (today's behaviour);
+   once it is picked, both open and WhatsApp is chosen (see `next/img/c4b-1a-panel.webp`).
 2. The comparison's words stay singular («المطابع والورش اللي بتعمل المنتج ده»): today's text, not reworded.
 3. The files to send («الملفات المرسلة») are still those of the one piece (the cap); per-piece files for several
    pieces are not designed by the spec. The blanks slip block («الخامة السادة اللي رايحة معاها») below the crop
