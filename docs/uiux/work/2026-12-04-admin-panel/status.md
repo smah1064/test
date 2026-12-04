@@ -24,13 +24,13 @@ The usage gauge is read between batches.
 
 | # | Step | Who | State |
 |---|---|---|---|
-| 1a | Check the order process map, draw it (pages 1 to 4), review the picture | QA, UI, QA | running since 12:42 Cairo (`wf_a17b0950-1e4`) |
-| 1b | Finish the stock map; write the money map | UX | running since 12:42 (`wf_f9f27677-27a`) |
-| 1c | Finish seed 1's paperwork; seed 2 (warehouse, money, bills, marketing); publish the final data | default | running since 12:42 (`wf_32e79a35-715`) |
-| 1d | Attack the decisions ledger; write `study/decisions-digest.md` | QA | running since 12:42 (`wf_3d7d39d0-1f8`) |
-| 2a | Check and merge the stock and money maps into `study/process.md`; pages 5 and 6 of the picture | QA, UX, UI | after 1b |
-| 2b | Atlas: every screen for every role, measured (`lab/atlas.js`, `atlas/`, `study/atlas.md`) | UI | after 1c |
-| 2c | Audits on the final data, about eight: orders; production and houses; warehouse; money daily and what we owe; the books; catalogue, marketing and admin; menu, names and words; the roles' days | UX | after 1c and 1d |
+| 1a | Check the order process map, draw it (pages 1 to 4), review the picture | QA, UI, QA | running since 12:31 Cairo (`wf_a17b0950-1e4`) |
+| 1b | Finish the stock map; write the money map | UX | done 12:52 (`study/process-stock.md`, `process-money.md`, each about 400 lines) |
+| 1c | Finish seed 1's paperwork; seed 2 (warehouse, money, bills, marketing); publish the final data | default | done 12:54: final data published (139 states checked, no empty screen); `lab/README.md` |
+| 1d | Attack the decisions ledger; write `study/decisions-digest.md` | QA | running since 12:31 (`wf_3d7d39d0-1f8`) |
+| 2a | Check the stock and money maps (`study/verify/process-stock-money.md`); pages 5 and 6 of the picture | QA, UI | check running since 12:53 (`wf_ef8796a5-60e`) |
+| 2b | Atlas: every screen for every role, measured (`lab/atlas.js`, `atlas/`, `study/atlas.md`) | default | running since 12:57 (`wf_85651412-982`) |
+| 2c | Ten audits on the final data. First five running since 12:57: orders, production and houses, a day of Operations and Catalogue, a day of Finance / storekeeper / Management / Marketing, the words. Next five when the atlas is ready: the menu and «اليوم», warehouse, daily money and what we owe, the books, catalogue / marketing / admin | UX | first five running |
 | 2d | One cross-check of the audits' main findings on a second copy; one visual reading of the atlas | QA, UI | after 2c |
 | 2e | QA of what went live this morning (#251, #254, #256 to #260) against what the owner approved | QA | with 2d |
 | 3 | `study/summary.md`: themes, the numbers of today, what must stay | UX | after 2 |
@@ -59,3 +59,9 @@ directions with judges (one proposal, with the menu offered as two options).
 Done by the chief of staff: live branch merged; #252 read (hand-over done, nothing new); open `[DESIGN]` issues:
 only #255 (partly built, stays open by the main chat's choice). `Live at` since the last review: #251, #254,
 #256, #257, #258, #259, #260: their re-check is step 2e.
+
+## Usage gauge (5-hour window ends 17:20 Cairo)
+
+- 12:46: 11%. 12:54: 15% (two specialists on the strongest model, one on each lighter one).
+- Measured: a specialist on the strongest model costs about 0.23% of the window a minute; on the middle model
+  about 0.1%; on the light model about 0.04%.

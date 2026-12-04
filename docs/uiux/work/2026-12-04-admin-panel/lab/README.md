@@ -1,3 +1,57 @@
+Final golden data: /tmp/claude-0/s/648517087483/scratchpad/admin/golden (copy it; never run on it)
+
+# Golden test data, final (seed 1 + seed 2) for task 2026-12-04-admin-panel
+
+Seed 2 adds the warehouse, the money books, suppliers and bills, marketing and coupons on top of seed 1 (people,
+printers and workshops, 28 orders). All names and numbers are made up; the licence string is `TEST-LIC-0000`. Sign-ins
+are in `accounts.md` (nobody was added). Start a server on a copy exactly as in the seed 1 section below (use port 4401
+or any free one). Check: `node check-golden.js <port>` must end with "All 139 states are there."
+
+## What the data holds, where to see it, as which role
+
+| What | Where to see it | Role |
+|---|---|---|
+| 31 blank / supply / packaging items with shelves, full opening count, stock by item | «المخزن» > الأصناف, الرئيسية | hassan (storekeeper) |
+| 4 places (main + 2 extra + packing), staff per place, transfers (one received with a gap, one on the way) | «المخزن» > الأماكن, التحويلات | mona, hassan |
+| Receipts (full, part, wrong quantity, before the bill), issues to orders, waste | «المخزن» > استلام, صرف | hassan |
+| Items with the printers and workshops, handovers and returns incl. one with a missing piece | «المخزن» > المطابع والورش | hassan |
+| Month count decided by Management, a spot count left open, movement and waste reports | «المخزن» > جرد, التقارير | hassan, mona |
+| Reorder list (shopping list) and transfer suggestions | «المخزن» > قائمة الشراء, التحويلات | hassan |
+| Returned made pieces: one waiting for Management, one kept, one waste | «المخزن» > الأصناف > منتجات جاهزة (مرتجع) | hassan, mona |
+| QR labels sheet, mobile scan | «المخزن» > ملصقات QR | hassan |
+| 4 sellers (blanks, supplies), 4 bills, payments, supplier return and discount, overdue and unpriced lines | «الموردين والمطابع والورش» | sara |
+| Printer and workshop price lists, 2 invoices (one agrees, one differs and is disputed), payments to houses | same screen, per house | sara |
+| Cash book: 81 moves, start date 2026-10-05, 4 places counted (cash, bank, Vodafone Cash, InstaPay), transfers with fees | «الخزنة والبنوك» | sara |
+| Expenses Oct to Dec, hand receipts, 7 cheques in several states, petty-cash box, an asset | «الحسابات» | sara |
+| Employees, one advance, payroll Oct paid in full, Nov approved and part paid | «الحسابات» > الرواتب | mona, sara |
+| Partners (capital, drawings), books setup, product costs for 10 products | «الحسابات» > الشركاء, الإعداد | mona |
+| 6 coupons: active, paused, expired, used up, free shipping, one waiting for approval | «الكوبونات» | nada, mona |
+| About 45 visitors over 60 days from several sources, 6 abandoned carts, 5 offer sign-ups, 2 influencers with 6 links, 4 occasions | «التسويق» | nada |
+
+## What could not be made, and why
+
+- The bill reader (photo of a bill read by a service): needs a key and an outside service. Skipped.
+- A warehouse gap left "waiting" for a decision: the site charges it on its own, so none stays waiting.
+- The embroidery workshop has no price list, on purpose.
+- Slow-moving lines show only with `?days=30` on the report.
+- New orders made by seed 2 are dated today (the API stamps "now").
+- No printed QR labels for places (made on request only).
+
+## What was edited directly
+
+`seed-2-dates.js`, run with the server stopped, only dates: `finSettings.startDate` (1), 22 stock notes with their 125 lots
+and 26 moves, `createdAt` of 4 designs, and 59 past-day analytics `hits-DAY.jsonl` files. Never a status, an amount or a name.
+
+## Rebuild from nothing
+
+`sh run-all.sh <golden-1> <new work folder> <port>` (about 22 s; refuses if the folder exists). It copies golden-1, starts
+a server, runs `seed-2.js`, stops, runs `seed-2-dates.js`, restarts, runs `seed-2.js <port> cashcount` (the cash counts
+must come after the dates) and stops. Then check with `check-golden.js`.
+
+---
+
+# Seed 1 (kept as written)
+
 # Golden test data, seed 1 (task 2026-12-04-admin-panel)
 
 First seeded test data for the dashboard study: people for the six roles, six printers and workshops, 28 orders at

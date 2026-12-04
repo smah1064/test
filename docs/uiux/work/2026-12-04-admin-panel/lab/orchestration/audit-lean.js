@@ -114,7 +114,7 @@ const PARTS = {
 
 const READ = p => `Read first, and only this (the section "Work economically" of the brief binds you):
  1. ${T}/brief.md: the owner's request, what easier / cleaner / more organized mean here, the rules, the findings format.
- 2. ${T}/study/decisions-digest.md: what the owner already approved, declined, or has in flight; what went live this morning. It replaces the long ledger: do not open ledger-history.md.
+ 2. ${T}/study/decisions-digest.md: what the owner already approved, declined, or has in flight; what went live this morning. It replaces the long ledger: do not open ledger-history.md. If the digest is not there yet, it is being written this very minute: read the other items first and look again; do not write your findings table before you have read it.
  3. ${T}/lab/README.md and accounts.md: the test data and the local sign-in for each role.
  4. The process your screens serve: in ${T}/study/${p.process} read the section "The flow in … lines" and grep for the steps of your screens; ${T}/study/process.md if it exists.
  5. The atlas, if it exists (${T}/study/atlas.md says how to read it): every screen already photographed and measured for every role (${T}/atlas/metrics.json, the contact sheets in ${T}/atlas/sheets/, and for each place its texts and controls in ${SCRATCH}/atlas/). Take the inventory and the measurements from it rather than measuring again.
