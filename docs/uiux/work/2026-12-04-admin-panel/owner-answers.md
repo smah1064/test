@@ -92,3 +92,14 @@ same order minus what they cannot open; card 10, the days in the head line stay 
 | 20 | later on 3 Dec: «صرف» for packing only; a made job's blank leaves only on the hand-over slip (picture ni-w3, #202) |
 
 Cards 16 and 20 need building; they go to the main chat only with his OK to send (asked once).
+
+### About 19:25 Cairo: "Yes"
+
+Shown: cards 21 and 22 (`proposal/next/`, yes or no each, both recommended yes) and asked once more "shall I send
+cards 16 and 20 to the main chat for building?". **Management, his word: "Yes".**
+
+- Cards 16 and 20 sent: #299 (card 16, `proposal/handoff/c16.md`) and #300 (card 20, against his approved picture
+  `ni-w3` of 3 Dec, #202). Noted on #281.
+- The chief of staff's reading: the same "Yes" also approves the designs of cards 21 and 22 (each was asked "yes or
+  no?" in that message, with our recommendation yes). It is **not** read as "send 21 and 22": the cards said a yes
+  approves the design only. He is asked once whether to send them (as comments on #286 and #294).
