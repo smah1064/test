@@ -268,7 +268,7 @@ Format: **eye lands first** / competes / repeats / does not line up / density / 
 
 **The order panel (360 waiting for payment; 1366 at a workshop)** `order-waiting-payment.360.ar.webp`
 - Eye: «الدفع: تحويل مستني مراجعتك» and the picture: right.
-- Competes: the faded orange «سجّل تحويل وصل» (until an amount is typed) and, two screens lower, a full orange «سجّل إنه اتشحن» with
+- Competes: the pale orange «سجّل تحويل وصل» (it looks disabled) and, two screens lower, a full orange «سجّل إنه اتشحن» with
   four open shipping fields, on an order that is not paid and not made (shipping is refused while a piece is not done, #245).
 - The five «مراحل الطلب» boxes sit in a 2 + 2 + 1 grid on a phone; on a computer in one row. Fine at 1366.
 
@@ -357,7 +357,7 @@ Pictures are in `shots/visual/` (named `<place>.<width>.<lang>.webp`); numbers a
 | VS-02 | «اليوم» (Management, Operations, Finance) | reorder | 18 "needs you now" cards of equal size and weight (13 Operations, 10 Finance) in three tints that follow the card's kind, not today's urgency; at 1366 the «الأرقام» card (about 300 px) comes first; «مستني يتبعت» shows 14 above and 9 in a card. | `today.360.ar.webp`, `today.1366.ar.webp`; 18 numbers of 30 px in the dump; 3.64 screens | Management, Operations, Finance | high | medium | Yes, the place of «الأرقام» at 1366 (`8a828da`, 30 Nov) and the cards' look (#67, 29 Nov). | Keep the cards (`.na-need`) but: red tint (`.urgent`) only for late or a customer waiting, every other card white; urgent first; one-line explanation; at 1366 «محتاج منك دلوقتي» first and «الأرقام» folded to one line as on phones (#129). The 14 / 9 wording goes to the words specialist. |
 | VS-03 | «المخزن › استلام» (and English pages) | fault | The page scrolls sideways at 360 in Arabic and English (the receipt form is wider than the screen; the title is cut). English also: «الإحصائيات» (360, 1366), the stock item's card (360), «المخزن › التقارير» (1366). | `warehouse--in.360.ar.webp` (page shifted, «المخزن» cut); metrics `sideways: true` for Management and Finance | Management, Finance, storekeeper | high | small | No: it breaks the approved phone rule "no sideways scroll" (`SCREENS-BRIEF.md`, 29 Nov). | Stack the receipt form's fields in one column at ≤ 999 px as `.na-form` does elsewhere; same check on the three English pages. |
 | VS-04 | «الموافقات», card «فرق مطبعة/ورشة» | other | The default (the printer or workshop pays, already recorded «✓ من الأول») is a bordered box, and the only filled button on the card is the dark «خليها علينا», the override, so the loudest thing on the card is the choice his rule makes the exception. | `approvals.360.ar.webp` (left column, bottom: dark «خليها علينا»), `approvals.1366.ar.webp`; dump: «خليها علينا» `btn btn-dark` at y 691 | Management | high | small | No: it serves his rule N-3 (3 Dec, a house's mistake is charged to the house by default). | «خليها علينا» as an outlined `.btn` (or `.btn` + `.na-danger`); no filled button when the default is already applied. |
-| VS-05 | The order panel, waiting for payment | disclose | On an order that is not paid and not made, the panel ends with a full orange «سجّل إنه اتشحن» and four open shipping fields, while the payment's own «سجّل تحويل وصل» is the pale (disabled) orange: two main actions, and the stronger one cannot succeed (ship is refused while a piece is not done, #245). | `order-waiting-payment.360.ar.webp` (left: payment box; right: shipping form and orange button) | Management, Finance, Operations | high | small | Partly: «سجّل الشحن» opens the panel in place (#67 small call A, 29 Nov); keep that, fold the form only while it cannot be used. | Fold the shipping block (`details.na-fold`) until every piece is done; one `.btn-primary` in the panel: the payment's while payment waits, the shipping one after. |
+| VS-05 | The order panel, waiting for payment | disclose | On an order that is not paid and not made, the panel ends with a full orange «سجّل إنه اتشحن» and four open shipping fields, while the payment's own «سجّل تحويل وصل» is a pale orange that looks disabled: two main actions, and the stronger one cannot succeed (ship is refused while a piece is not done, #245). | `order-waiting-payment.360.ar.webp` (left: payment box; right: shipping form and orange button) | Management, Finance, Operations | high | small | Partly: «سجّل الشحن» opens the panel in place (#67 small call A, 29 Nov); keep that, fold the form only while it cannot be used. | Fold the shipping block (`details.na-fold`) until every piece is done; one `.btn-primary` in the panel: the payment's while payment waits, the shipping one after. |
 | VS-06 | «عند المطابع والورش» and the job panel | standardize | A late job is said five or six ways: pink row or box, red bar segment, «متأخر ٤ أيام», «فات معاد العميل», red date, red sentence; 13 text colours and 15 fills at 360, the most of any place. | `housejobs.360.ar.webp`, `housejobs.1366.ar.webp`, `job-panel.360.ar.webp` | Management, Operations, Finance | medium | small | Possibly the board's 30 Nov picture (`37b51b0`) if it drew the pink rows; the step bar and the tags stay. | One late signal: `.na-tag.red` «متأخر ٤ أيام» plus the date in red; no row fill; the customer's date as a plain line under it; the bar in neutral and green only (the approved production rule «⚡ سريع» and «متأخر» only, #251, applied here too). |
 | VS-07 | Lists: «المنتجات», «تصميمات جاهزة», «كل الطلبات», «الأصناف», team, coupons, «الموردين…», «الموافقات», «المراجعة», «صرف» | remove | The normal state carries a coloured tag on every row («على الموقع» ×48 and ×51, «مدفوع» ×26, «شغال» ×8, «خامة سادة» + «بنخزّنه» ×10, «مطبعة/ورشة» ×6, «مستني» ×6, «جاهز للصرف» ×5), so the exceptions do not stand out. | `products.360.ar.webp`, `warehouse--items.360.ar.webp`, `staff.360.ar.webp`; counts from `pat.js` | all | medium | small | Yes for «كل الطلبات» (state tags, #30 C2, 28 Nov; rows ending with the state, #67) and «جاهز للصرف» (wh-4, 3 Dec). | Tag only what is not normal («موقوف», «متوقف», «من غير تكاليف», «مستني الدفع», «مستني الخامة السادة»); the normal state has no tag. Where the kind matters, say it once in the chip or the section title. |
 | VS-08 | Main actions across screens | standardize | The main action has three looks: accent (`.btn-primary`), dark (`.btn-dark`, in all of «المخزن» and in the books: «+ شيك جديد», «+ صندوق جديد», «+ إيصال بإيدك», «+ أصل جديد»), solid green / red («الموافقات»); and the dark fill is also the chosen tab and chip. | 21 of 62 places have a dark action; `warehouse.360.ar.webp`, `accounts--cheques.1366.ar.webp`, `approvals.360.ar.webp` | all | medium | medium | Yes: the warehouse look (#202 C3, 3 Dec, wh-1 to wh-5) and the books' screens (#142, 1–2 Dec). | One rule: the screen's one main action `.btn-primary`; other actions `.btn`; `.btn-dark` only for a chosen state. No solid green or red buttons (they are raw colours, design-system §1.2). |
@@ -378,3 +378,39 @@ Pictures are in `shots/visual/` (named `<place>.<width>.<lang>.webp`); numbers a
 | VS-23 | «الشيكات» | remove | An amber and a green banner above the table repeat what the rows' tags say (late, enough in the bank). | `accounts--cheques.1366.ar.webp` | Management, Finance | low | small | No. | Keep the row tags («⏰ متأخر ٥ يوم»); the banners go, or become one `.na-note` line only when something is late. |
 | VS-24 | «الخزنة والبنوك» | remove | «جرد» five times (on each of four tiles and in the toolbar). | `cash.1366.ar.webp` | Management, Finance | low | small | No. | One «جرد» in the toolbar that asks which place. |
 | VS-25 | The order panel, «مراحل الطلب», phone | other | Five stage boxes in a 2 + 2 + 1 grid read out of order on a phone. | `order-waiting-payment.360.ar.webp` (right column, top) | Management, Finance, Operations | low | small | No. | One column of five lines, or the step bar the job uses (`.na-pages` / the house board's bar). |
+
+## 6. What is already clean and must stay
+
+- **«الخزنة والبنوك»** (`cash.1366.ar.webp`): balance tiles, one chip row, outlined actions, movement rows with the amount at the
+  end. The model for every money list.
+- **The money list of «الحسابات › الأرباح والطلبات»** and the folded product rows of «الأسعار والتكاليف» on a phone (one line each, the
+  amount at the end, grey sub-line).
+- **«المراجعة»** (`review.360.ar.webp`): one card per job, picture first, one «افتح ▾» per card, paid first (#257). Only the
+  repeated «محتاجة مراجعة» tag would go (VS-07).
+- **«مشاكل العملاء»**: one list, one open report, the empty panel says what to do.
+- **The job panel's timeline «اللي حصل»** (dots, short lines, who and when) and the order panel's payment box (approved #30).
+- **The product editor**: summary card, three tabs, one form at a time, Save in view.
+- **The storekeeper's, Marketing's and Catalogue's «اليوم»**: one screen, a few plain cards, a «✓ كل ده تمام» line.
+- **«الموردين والمطابع والورش» at 1366** and a printer's or workshop's page with one orange «سجّل فاتورتهم» (#240).
+- **The bottom bar, the side menu, the header search, the side panel (`.na-panel`)**: the same on every screen.
+- **The approved look**: colours, Cairo, radii, the accent for the one main action, list rows in two shades (#67 C3). None of the
+  proposals above needs a new colour; VS-15 and VS-16 need the design system specialist for a part and a scale.
+- **The warehouse's ⓘ for its lead text and the tab strip that slides the open tab into view** (#229): the calmer way to say
+  "what is this screen", proposed for the others in VS-19.
+
+## 7. What I did not read
+
+- Full size not read (judged only from the contact sheets and the numbers): «سجل النشاط», every part of «التسويق», «الكوبونات»,
+  «حسابات العملاء», «الإحصائيات», «فيلم DTF», «المطابع والورش», «تصميمات جاهزة», «طلبات الحقوق», «الافتتاح الخاص», «النسخ الاحتياطي»,
+  «المخزن» parts «التحويلات», «المطابع والورش», «جرد», «قائمة الشراء», «ملصقات QR» and three of the reports, the books' parts other
+  than «الشيكات» («خلاصة الفلوس», «الصناديق الفرعية», «الإيصالات», «المرتبات», «الشركاء والأصول», «التقارير», «إعداد الدفاتر»), the
+  supplier's page, «طلباتي للموافقة» (Catalogue, Marketing).
+- At 1366 not read full size: «المخزن» parts, the item card, «المراجعة» (rendered, not looked at), the job panel, the editor, the
+  team page, Operations' «اليوم» (rendered, not looked at).
+- English: only two contact sheets (Management 360, sheets 1 and 2) and the atlas's sideways list; no English page full size.
+- Operations' three order panels: the atlas marks them `error` (HTTP 403 on the payment picture); not judged.
+- States the atlas does not hold (an empty list, loading, a failed load, a dialog open, the «المزيد» sheet, a filter applied): not
+  photographed; no server was started.
+- Colour contrast was not measured here (the components specialist's task); "too pale" is not claimed beyond the counts.
+- The approved pictures checked: only `docs/warehouse/pictures/wh-4-issue-ar-360.png` and `wh-1-home-ar-360.png`. The #251 rows'
+  picture and the 30 Nov board picture were not opened (VS-01, VS-06 say "check").
