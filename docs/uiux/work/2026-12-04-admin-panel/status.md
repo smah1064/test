@@ -70,8 +70,13 @@ or more per card), `ux.md`, `ds.md`, `rulings.md`, `notes-1.md` to `notes-3.md`,
 models; the weekly gauge went from 77% to about 81%.
 His answers (18:25 Cairo): "For 1 to 15 do all ur recommendations" (see `owner-answers.md`). About 19:00: "Send part 3
 to main chat and send all faults to main chat": sent as #281 (cards 16 to 20, not for building, still unanswered)
-and #282 (the faults list). Cards 1 to 15: approved, not yet OK'd to send; the hand-over files are being prepared in
-`proposal/handoff/` (brief there).
+and #282 (the faults list). Cards 1 to 15: his OK to send at 18:35 ("Yes send both to main chat"); sent about 19:40 as #283 to #297
+(`proposal/handoff/c01.md` to `c15.md`, `check.md`, 39 extra pictures in `img/handoff/`).
+Pictures now owed to him before the main chat can finish: card 4 (how the files, the message and the blanks slip
+carry several pieces); card 12 («اطلب تصحيح»: what the storekeeper writes, Management's card, what a yes does);
+card 10 (where the jobs already back go; «متأخر» with days not set); card 6 (the hand-back order when the
+storekeeper takes the parcel first); card 11 (each role's «المزيد» on a phone); and his word on card 13 (the row's
+second line and the paused tag). Watch #283 to #297 for the main chat's questions.
 Owed after his answers: `[DESIGN]` issues (with his OK to send); the "drawn next" pictures (Q1, Q2, Q3, Q4, Q5
 Finance's side, Q8); the corrections to the process pictures; row 9.6 of `qa.md` for the spec; step 2e.
 

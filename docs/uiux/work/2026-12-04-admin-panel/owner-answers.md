@@ -68,3 +68,13 @@ decisions stands?". **Management, his words: "Yes send both to main chat".**
 - Cards 1 to 15 go to the main chat as `[DESIGN]` issues (one per card), once each hand-over file is checked.
 - Cards 16 to 20 were already sent (#281). He has still not said which decision stands on any of them, so #281
   stays "not for building".
+
+Sent about 19:40 Cairo, one `[DESIGN]` issue per card (the text of `proposal/handoff/cNN.md`, checked against the
+card he approved: `proposal/handoff/check.md`):
+card 1 #283 · 2 #284 · 3 #285 · 4 #286 (building waits for a second picture) · 5 #287 · 6 #288 · 7 #289 · 8 #290 ·
+9 #291 · 10 #292 · 11 #293 · 12 #294 («اطلب تصحيح» waits for its own picture) · 13 #295 · 14 #296 · 15 #297.
+
+Told to him the same evening, settled the careful way unless he says otherwise: card 9, a shipped order's courier
+day keeps «الاستلام المتوقع»; card 13, the row's second line and the paused tag stay as today (the picture differed,
+the card's text never said so); card 15, Operations no longer sees «طلبات الحقوق»; card 11, the other roles get the
+same order minus what they cannot open; card 10, the days in the head line stay as today.
