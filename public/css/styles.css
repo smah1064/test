@@ -1,7 +1,7 @@
 :root {
   --ink: #171a21;
   --ink-2: #4a5160;
-  --ink-3: #7b8394;
+  --ink-3: #646b7a; /* (#258, owner 4 Dec: readable small hint text, 4.5:1+ on every surface; was #7b8394) */
   --line: #e3e6ec;
   --bg: #f6f7f9;
   --card: #ffffff;

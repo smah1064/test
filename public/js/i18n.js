@@ -33,7 +33,7 @@ window.POD_STRINGS = {
   'pp.viewPlain': ['The product in this colour', 'المنتج باللون ده'],
   'hm.kicker': ['Print on demand · Egypt', 'طباعة حسب الطلب · مصر'],
   'hm.title': ['Design it. Print it. <em>Love it.</em>', 'صمّمها. اطبعها. <em>وفرّح بيها.</em>'],
-  'hm.lead': ['T-shirts, mugs, cards, stickers, signs and gifts with your own design, from one piece to thousands. Real products, printed just for you.', 'تيشيرتات ومجات وكروت وستيكرات ولوحات وهدايا بتصميمك أنت، من قطعة واحدة لآلاف. منتجات حقيقية، بتتطبع مخصوص ليك.'],
+  'hm.lead': ['T-shirts, mugs, cards, stickers, signs and gifts with your own design, from one piece to thousands. Real products, made just for you.', 'تيشيرتات ومجات وكروت وستيكرات ولوحات وهدايا بتصميمك أنت، من قطعة واحدة لآلاف. منتجات حقيقية، بتتعمل مخصوص ليك.'],
   'hm.shopAll': ['Shop all products', 'تسوّق كل المنتجات'],
   'hm.readyDesigns': ['Ready-made designs', 'تصميمات جاهزة'],
   'hm.tilesLabel': ['Ideas to start with', 'أفكار تبدأ بيها'],
@@ -736,7 +736,7 @@ window.POD_STRINGS = {
   'design.size': ['Size', 'المقاس'],
   // Clothes on the ready-design page: no size marked until the customer picks one.
   'design.pickSize': ['Pick your size', 'اختار مقاسك'],
-  'design.priceNote': ['Printed just for you', 'بيتطبع مخصوص ليك'],
+  'design.priceNote': ['Made just for you', 'بيتعمل مخصوص ليك'], // (#253; the owner's answer: «بينتج» only in #246's five texts)
   'design.add': ['Add to cart', 'أضف إلى السلة'],
   'design.customize': ['✏️ Change the words in the editor', '✏️ غيّر الكلام في المحرر'],
   'pp.moreDesigns': ['Show more designs ({n} more)', 'اعرض تصميمات أكتر (فاضل {n})'],

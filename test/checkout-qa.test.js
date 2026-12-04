@@ -145,7 +145,7 @@ test('invoice: a cancelled order is marked at the top (Cairo time), has nothing 
   // Not cancelled: as before.
   const open = await invoiceHtml(ORDER, 'en');
   assert.doesNotMatch(open, /data-inv-cancelled|Nothing to pay/);
-  assert.match(open, /printed just for you/);
+  assert.match(open, /Every piece was made just for you/); // (#253: made, not printed, as its Arabic)
 });
 
 test('new texts exist in English and Egyptian Arabic', () => {
