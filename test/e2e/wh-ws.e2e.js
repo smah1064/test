@@ -1,6 +1,6 @@
 'use strict';
 
-// «المخزن» → «الورش» in the browser against a real server (public/js/admin-warehouse-ws.js; picture wh-5;
+// «المخزن» → «المطابع والورش» in the browser against a real server (public/js/admin-warehouse-ws.js; picture wh-5;
 // docs/warehouse/how-it-works.md §5, W-42 to W-47, W-62, W-66): Management opens a new slip for a paid mug from the
 // job's panel (AdminWarehouseWs.handover, as admin.js calls it), hands three over to Al Nour, prints the slip and sends
 // it on WhatsApp to the workshop's number; receives them back (1 good, 1 spoiled, 1 missing, with a photo): the gap in
@@ -311,7 +311,7 @@ test('the storekeeper (no prices) receives back; Operations without the cover on
   await page.click('#wh-root [data-ws-ho="WS-0003"]');
   await page.waitForSelector('#wh-root .ws-back');
   assert.strictEqual(await page.locator('#wh-root [data-ws-save], #wh-root [data-ws-cancel]').count(), 0);
-  assert.match(await text(page, '#wh-root .ws-back'), /لسه عند الورشة.*يسلّم للورش ويستلم منها/);
+  assert.match(await text(page, '#wh-root .ws-back'), /لسه عند الورشة.*يسلّم للمطابع والورش ويستلم منهم/);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

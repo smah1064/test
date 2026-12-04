@@ -1,5 +1,5 @@
 /*
- * Admin → «المخزن» → «الورش» (our blanks at printers & workshops; picture wh-5 approved by Management on 3 Dec 2026,
+ * Admin → «المخزن» → «المطابع والورش» (our blanks at printers & workshops; picture wh-5 approved by Management on 3 Dec 2026,
  * #202): the words of js/admin-warehouse-ws.js. [en, ar]. The words every part shares are in
  * js/i18n-admin-warehouse.js (reused there: the columns, «بتوعنا عند المطابع والورش», «استلم منهم», «الموافقات»…).
  *
@@ -116,7 +116,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.savedGap': ['{no} saved: the gap waits for Management.', 'اتسجّل {no}: الفرق مستني قرار الإدارة.'],
   'wh.ws.savedCharged': ['{no} saved: the gap is charged to {house}.', 'اتسجّل {no}: الفرق على {house}.'],
   'wh.ws.tooMany': ['More than is still out for {name}: {left} at most.', 'أكتر من اللي لسه بره من {name}: {left} بالكتير.'],
-  'wh.ws.noPerm': ['Handing over and receiving back need the tick “Hand over to and receive back from workshops”.', 'التسليم والاستلام محتاجين علامة «يسلّم للورش ويستلم منها».'],
+  'wh.ws.noPerm': ['Handing over and receiving back need the tick “Hand over to and take back from printers & workshops”.', 'التسليم والاستلام محتاجين علامة «يسلّم للمطابع والورش ويستلم منهم».'],
   'wh.ws.stillThere': ['Still at the workshop', 'لسه عند الورشة'],
   'wh.ws.allBack': ['Everything of this hand-over came back.', 'كل اللي في التسليم ده رجع.'],
   'wh.ws.afterUse': ['Made after the job was done with no slip: it came back good {when}, and its blanks were taken from the shelf then.', 'اتعمل بعد ما الشغلانة خلصت من غير إيصال: رجعت سليمة {when}، وخامتها السادة اتاخدت من الرف وقتها.'],

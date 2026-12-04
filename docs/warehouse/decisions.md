@@ -1008,6 +1008,11 @@ approved; the "Test" lines are filled in as each stage is built.
   «خليها علينا» and «كل قطعة لوحدها» (W-10, W-46 changed). Not drawn yet: the card's line «قرار واحد مش اتنين» about the
   job card's «فيه مشكلة: يتعاد» (the main chat's `ni-2b`, not built); the decision is stored on the return
   (`decision`, `decision.changes`) for it to share once the main chat agrees the field (point 2 on #202).
+  16 and 15 (4 Dec 2026, Management's "Go ahead"): the part «الورش» / "Workshops" is «المطابع والورش» / "Printers &
+  workshops" (its tab, the words that send people there, the docs), and the tick is «يسلّم للمطابع والورش ويستلم منهم»
+  / "Hand over to and take back from printers & workshops" (src/roles.js, wiring). Proposal 15's «يصرف للتغليف» is the
+  main chat's «يصرف مستلزمات إنتاج وتغليف» (W-95). Proposal 8 («صرف تغليف») and 14 (the kinds) are the main chat's
+  W-95 too. Also «الخامة» → «الخامة السادة» in the Warehouse chat's texts (the blanks vs supplies rule).
 
 ### W-94. Blanks vs production supplies, no stock jobs, ready-made pieces only from returns
 - **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after reading the comments on #202 again: his

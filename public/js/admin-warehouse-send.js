@@ -1,7 +1,7 @@
 /*
  * The send panel's «الخامة اللي رايحة معاها» / "The blanks going with it" (no printing in house: picture ni-w1a, approved
  * by Management on 3 Dec 2026, #202, proposal 1; docs/warehouse/noinhouse-pictures.md §1a, decisions W-93 and W-94).
- * js/admin.js (wh: wiring) draws it in a job's send panel, for whoever hands over («يسلّم للورش ويستلم منها»,
+ * js/admin.js (wh: wiring) draws it in a job's send panel, for whoever hands over («يسلّم للمطابع والورش ويستلم منهم»,
  * wh.workshop; the server checks again), and (stage 2, proposal 15) for whoever sends without that tick: the slip then
  * waits for the place's storekeeper, named, to hand it over («سلّم» in «المخزن» → «المطابع والورش»):
  *
@@ -330,7 +330,7 @@ window.AdminWarehouseSend = (() => {
   }
   /** Before sending again (a corrected file), or after a send: the block asks again. */
   function forget(key) { S.delete(key); }
-  /** Prints the slip made with the send (as «المخزن» → «الورش» prints it). */
+  /** Prints the slip made with the send (as «المخزن» → «المطابع والورش» prints it). */
   function print(key, i = 0) {
     const s = S.get(key);
     const n = s && s.made ? s.made[Number(i) || 0] : null;

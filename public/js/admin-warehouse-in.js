@@ -361,7 +361,7 @@ window.AdminWarehouseIn = (() => {
     return `<div class="rule ok in-saved"><span aria-hidden="true">✓</span><span>${esc(said)}${early > 0 && k.seesQty() ? ` ${esc(t('wh.in.savedEarly', { n: k.num(early) }))}` : ''}</span><span class="wacts"><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}">🖨️ ${esc(t('wh.in.print'))}</button>${labelsBtn(k, n)}</span></div>`;
   }
   /** #216: the keypad: whole numbers for an item counted in pieces (the server refuses a part of one), a decimal point
-   *  for metres, litres… (as «الجرد» and «الورش»). */
+   *  for metres, litres… (as «الجرد» and «المطابع والورش»). */
   const keypad = (unit) => (!unit || unit === 'piece' ? 'numeric' : 'decimal');
   /** One stock item in the form: its grid per colour (or one box), each colour's total. */
   function itemBlock(k, st, mid) {

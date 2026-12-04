@@ -108,7 +108,7 @@ test.after(async () => {
   if (photoFile) fs.rmSync(photoFile, { force: true });
 });
 
-/** Signed in as `who` ('owner', or a member's username), in `lang`, at `width`; on «المخزن» → «الورش» or «الموافقات». */
+/** Signed in as `who` ('owner', or a member's username), in `lang`, at `width`; on «المخزن» → «المطابع والورش» or «الموافقات». */
 async function open({ who = 'owner', width = 1366, lang = 'ar', tab = 'ws' } = {}) {
   const phone = width < 1000;
   const ctx = await browser.newContext({ viewport: { width, height: phone ? 780 : 900 }, deviceScaleFactor: 1, ...(phone ? { hasTouch: true } : {}) });
@@ -138,7 +138,7 @@ const plain = (s) => String(s == null ? '' : s).replace(/[‎‏⁦-⁩]/g, '').
 const text = async (page, sel) => plain(await page.textContent(sel));
 const toast = (page, re) => page.waitForFunction((src) => [...document.querySelectorAll('#toast-root .toast')].some((x) => new RegExp(src).test(x.textContent.replace(/[‎‏⁦-⁩]/g, ''))), re.source);
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-/** «الورش»: nothing sideways, every control big enough to tap (as test/e2e/wh-ws.e2e.js). */
+/** «المطابع والورش»: nothing sideways, every control big enough to tap (as test/e2e/wh-ws.e2e.js). */
 async function wsFits(page, where) {
   const wide = await sideways(page);
   assert.ok(wide <= 1, `${where}: ${wide}px sideways`);

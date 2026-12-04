@@ -1,6 +1,6 @@
 'use strict';
 
-// «المخزن» → «الورش» on a phone (#221, QA medium): in «آخر الإيصالات» the row «Note» held the number and two tags
+// «المخزن» → «المطابع والورش» on a phone (#221, QA medium): in «آخر الإيصالات» the row «Note» held the number and two tags
 // («From workshop», «Waits for Management»); the tags didn't wrap, the second ran past the card and the screen (405 px
 // wide at 390), and «WR-0001» broke into «WR-» and «0001». Now, at 360 and 390 px, in English and Arabic, on the list
 // and on the slip opened from it: nothing sideways, every tag inside its card, every note number on one line.

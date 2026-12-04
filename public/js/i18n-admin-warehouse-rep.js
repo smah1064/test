@@ -60,7 +60,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.kindAll': ['All', 'الكل'],
   'wh.rep.g.receipt': ['Bills & receipts', 'فواتير واستلام'],
   'wh.rep.g.issue': ['Issued', 'صرف'],
-  'wh.rep.g.moved': ['To & from workshops, moved', 'تسليم واستلام من الورش ونقل'],
+  'wh.rep.g.moved': ['To & from printers & workshops, moved', 'تسليم واستلام من المطابع والورش ونقل'],
   'wh.rep.g.waste': ['Waste', 'هالك'],
   'wh.rep.g.count': ['Counts', 'جرد'],
   'wh.rep.g.return': ['Returns', 'مرتجعات'],

@@ -6,7 +6,7 @@
 // on the slip; typed up to 2, the button says it hands them over; sent: the slip WS-… made with the send, printed from
 // the panel, the pieces at the printer. More than the shelf: the send stops with the warehouse's words. Operations
 // (no tick; stage 2, proposal 15): the slip goes with the send and waits for the storekeeper, who hands it over from
-// «المخزن» → «الورش». On a phone nothing goes sideways. Both languages. Screenshots: WH_SHOTS=<dir>.
+// «المخزن» → «المطابع والورش». On a phone nothing goes sideways. Both languages. Screenshots: WH_SHOTS=<dir>.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -142,8 +142,8 @@ test('Management: the blanks go with the send, on one slip; typed, sent, printed
 });
 
 // Stage 2 (proposal 15, picture 1b): whoever sends without the tick: the slip goes with the send and waits for the
-// place's storekeeper; nothing leaves the shelf until «سلّم» in «المخزن» → «الورش».
-test('Operations (no tick): the slip waits for the storekeeper, handed over from “Workshops”; English; a phone: nothing sideways', async () => {
+// place's storekeeper; nothing leaves the shelf until «سلّم» in «المخزن» → «المطابع والورش».
+test('Operations (no tick): the slip waits for the storekeeper, handed over from “Printers & workshops”; English; a phone: nothing sideways', async () => {
   let { ctx, page } = await open({ who: 'karim' });
   await sendPanel(page, items[2]);
   const K = `#na-panel [data-whs="${items[2]}"]`;
@@ -160,7 +160,7 @@ test('Operations (no tick): the slip waits for the storekeeper, handed over from
   assert.strictEqual(await atHouse(), 2, 'nothing left the shelf yet');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
-  // Management: «مطلوب النهارده», then «الورش»: the slip waiting, «سلّم».
+  // Management: «مطلوب النهارده», then «المطابع والورش»: the slip waiting, «سلّم».
   ({ ctx, page } = await open());
   await goTab(page, 'warehouse');
   await page.waitForFunction(() => /إيصال اتعمل مع الإرسال، مستني يتسلّم/.test(document.querySelector('#wh-root').textContent));

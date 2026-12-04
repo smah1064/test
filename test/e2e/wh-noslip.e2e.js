@@ -134,7 +134,7 @@ test('Management (Arabic, 1366): the to-do first, the card, «أكّد», the mo
   assert.match(moves, /عند مطبعة النور/);
   assert.match(moves, /WS-\d{4}.*بعد التسليم/);
   await shot(page, 'noslip-moves-ar-1366', '#wh-root [data-wh-moves]');
-  // «الورش»: the slip after the fact is tagged «بعد التسليم», and its card says the job is done (not «لسه عند الورشة»).
+  // «المطابع والورش»: the slip after the fact is tagged «بعد التسليم», and its card says the job is done (not «لسه عند الورشة»).
   await page.click('#wh-root [data-wh-view="ws"]');
   await page.waitForSelector('#wh-root table.wt tr.ws-click');
   const slipRow = page.locator('#wh-root tr.ws-click', { hasText: 'بعد التسليم' });

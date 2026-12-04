@@ -10,7 +10,7 @@
  *  - on the home's «مطلوب النهارده» (`todoRow`): «٣ قطع اتسلّموا للمطبعة/الورشة من غير إيصال» with «راجعهم», first;
  *  - in its own card beside it (`card`): each job, where it went and when, who marked it, the shelf it was taken from
  *    (the numbers for whoever sees quantities), and the two buttons for whoever hands over to printers & workshops
- *    («يسلّم للورش ويستلم منها», wh.workshop) at that place (Management always): «أكّد: اعمل الإيصال بعد كده» (a
+ *    («يسلّم للمطابع والورش ويستلم منهم», wh.workshop) at that place (Management always): «أكّد: اعمل الإيصال بعد كده» (a
  *    hand-over slip after the fact, nothing moves) and «مش من رفنا» (a small choice: the printer or workshop used its
  *    own blanks, or, with several places, they went from another of ours);
  *  - on the stock item's moves (`cardRow`, `tableRow`, `merge`): a «من غير إيصال» tag; a slip made after the fact says

@@ -154,7 +154,7 @@ Object.assign(window.POD_STRINGS, {
 
   // ---------- The warehouse's cards in «الموافقات» (js/admin-warehouse-decide.js) ----------
   'wh.dec.title': ['Warehouse: waiting for your decision', 'المخزن: مستني قرارك'],
-  'wh.dec.sub': ['Count differences, waste, workshop gaps and transfer gaps: until you decide, the old numbers stand.', 'فروق الجرد والهالك وفرق الورش والتحويلات: لحد ما تقرر، الأرقام القديمة هي اللي ماشية.'],
+  'wh.dec.sub': ['Count differences, waste, printer & workshop gaps and transfer gaps: until you decide, the old numbers stand.', 'فروق الجرد والهالك وفرق المطابع والورش والتحويلات: لحد ما تقرر، الأرقام القديمة هي اللي ماشية.'],
   'wh.dec.waiting': ['Waiting', 'مستني'],
   'wh.dec.mgOnly': ['Management only', 'الإدارة بس'],
   'wh.dec.photo': ['Photo {n}: tap to see it bigger', 'صورة {n}: اضغط تشوفها أكبر'],

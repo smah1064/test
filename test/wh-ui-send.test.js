@@ -1,7 +1,7 @@
 'use strict';
 
 // The send panel's «الخامة السادة اللي رايحة معاها» (public/js/admin-warehouse-send.js; picture ni-w1a, proposal 1) and the
-// slip for several orders in «المخزن» → «الورش» (public/js/admin-warehouse-ws.js; picture ni-w1b): the pure helpers.
+// slip for several orders in «المخزن» → «المطابع والورش» (public/js/admin-warehouse-ws.js; picture ni-w1b): the pure helpers.
 // What goes on the slip (typed, else what the shelf has; lines with none left out; a number that can't be read), the
 // totals, the lines short at the place; a return's row per order; and the block's words.
 const test = require('node:test');

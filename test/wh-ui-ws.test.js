@@ -1,6 +1,6 @@
 'use strict';
 
-// «المخزن» → «الورش» (public/js/admin-warehouse-ws.js; picture wh-5; docs/warehouse/how-it-works.md §5 "Our blanks at
+// «المخزن» → «المطابع والورش» (public/js/admin-warehouse-ws.js; picture wh-5; docs/warehouse/how-it-works.md §5 "Our blanks at
 // printers & workshops", W-42 to W-47): the pure helpers. The workshop named from the send panel's printing house,
 // when a hand-over is due back, a return as typed (good / spoiled / missing / unused, never more than is still out, the
 // gap) and as sent, a slip's lines as sent, about what a gap is worth, the word for a number of pieces, the workshops on

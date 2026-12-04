@@ -3,7 +3,7 @@
  * issue #202; docs/warehouse/README.md §5, pictures docs/warehouse/pictures/wh-1 … wh-9). Guide:
  * docs/warehouse/how-it-works.md, "The screens".
  *
- *  - The row of parts (picture wh-1): «الرئيسية» · «الأصناف» · «استلام» · «صرف» · «الورش» · «جرد» · «قائمة الشراء» ·
+ *  - The row of parts (picture wh-1): «الرئيسية» · «الأصناف» · «استلام» · «صرف» · «المطابع والورش» · «جرد» · «قائمة الشراء» ·
  *    «ملصقات QR» · «التقارير», each with the number waiting in it. Parts the person may not open are left out.
  *  - «الرئيسية» (here): the numbers, today's to-dos, what is running low, ours at printers & workshops, the latest
  *    notes. Every other part is in its own file (js/admin-warehouse-*.js) and registers here (`register`).

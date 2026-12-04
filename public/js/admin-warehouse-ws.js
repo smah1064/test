@@ -1,5 +1,5 @@
 /*
- * Admin → «المخزن» → «الورش»: our blanks at printers & workshops (picture wh-5 approved by Management on 3 Dec 2026,
+ * Admin → «المخزن» → «المطابع والورش»: our blanks at printers & workshops (picture wh-5 approved by Management on 3 Dec 2026,
  * #202; docs/warehouse/how-it-works.md §5 "Our blanks at printers & workshops", decisions W-42 to W-47 and W-61 to W-66).
  *
  *  - The list: what of ours is at each printer & workshop now (GET /api/admin/warehouse/workshops): per workshop its
@@ -15,7 +15,7 @@
  *    (admin.js) through AdminWarehouseWs.handover({ itemId, partyId }): the lines the item still takes from our shelf,
  *    the workshop, the day due back, «سلّم»; then the slip as above.
  *
- * Who: anyone with «المخزن» sees it; handing over, receiving back and cancelling need «يسلّم للورش ويستلم منها»
+ * Who: anyone with «المخزن» sees it; handing over, receiving back and cancelling need «يسلّم للمطابع والورش ويستلم منهم»
  * (wh.workshop; the server checks again). Quantities need wh.qty, money wh.prices (the server leaves them out).
  * Registers into js/admin-warehouse.js; the pure helpers at the top need no page (test/wh-ui-ws.test.js).
  */
@@ -876,7 +876,7 @@ window.AdminWarehouseWs = (() => {
   window.AdminWarehouse.register('ws', { load, html, click, input, change, busy, reset });
 
   /**
-   * For the job's «ابعت للورشة» panel (admin.js): opens «المخزن» → «الورش» with a new slip ready for that piece.
+   * For the job's «ابعت للورشة» panel (admin.js): opens «المخزن» → «المطابع والورش» with a new slip ready for that piece.
    * `itemId`: the order's item; `partyId`: the printer & workshop (its party id «h-…» or the printing house's id);
    * `jobId`: the work plan's job, when it is one; `due`: the day agreed («YYYY-MM-DD»), when known.
    */

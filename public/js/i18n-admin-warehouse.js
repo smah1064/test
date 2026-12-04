@@ -17,7 +17,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tab.items': ['Items', 'الأصناف'],
   'wh.tab.in': ['Receive', 'استلام'],
   'wh.tab.out': ['Issue', 'صرف'],
-  'wh.tab.ws': ['Workshops', 'الورش'],
+  'wh.tab.ws': ['Printers & workshops', 'المطابع والورش'],
   'wh.tab.count': ['Counts', 'جرد'],
   'wh.tab.buy': ['To buy', 'قائمة الشراء'],
   'wh.tab.qr': ['QR labels', 'ملصقات QR'],
