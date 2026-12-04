@@ -246,3 +246,14 @@ drawn afterwards as before. Scripts: `scratchpad/admin/ui1/lib2.js`, `h1.js`, `h
 
 Note: the approved Arabic phone picture of C9 changed every line, including the four courier-day lines; none of
 those is inside its crop, so the picture is unaffected, but the build should follow point 4 of `handoff/c09.md`.
+
+**Card 16, picture b (the owner's later decision stands):** `c16-after-1366-ar.webp` (1366 × 900) and
+`c16-after-360-en.webp` (360 × 1140, the approved crop's height; the phone bar shows at its foot). Script `h16.js`:
+as `c16.js` (b), `#awaiting-pay` moved under `#q-showing`, customer's name under each order number (made-up test
+names, taken from «كل الطلبات»). No words supplied: the group, the rows and the buttons are the page's own English
+("Waiting for payment", "Check the payment", "Transfer to check"); the names are Arabic test names in both languages,
+as the page shows them. Ring: the group's first two rows, as in `c16-b.webp` (on the phone it ends across the second
+row, as in the approved picture).
+Forced choices at 1366: (1) the filters wrap onto two lines, so «مستني الدفع ٥» is in view above the group; (2) each
+order is one wide row with «راجع الدفع» at the row's end, as `.pay-row` is laid out on the computer today; (3) the
+whole group (5 orders) fits on the first screen and «مستني يتبعت» starts just below it.
