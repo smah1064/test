@@ -223,10 +223,23 @@ function openItems(entries, today, termsDays = 0) {
   return owed.map((o) => ({ ...o, left: round2(o.total - o.paid), overdue: o.total - o.paid > 0.004 && o.dueDate < today })).filter((o) => o.left > 0.004);
 }
 
+/**
+ * A printer's or workshop's days to pay never set (the box «أيام الآجل» left empty, or the account never edited): none
+ * of its bills or charges counts as late or due soon, anywhere (#292, card 24b, Management 4 Dec 2026). 0 typed on
+ * purpose still means cash, late from day one. Suppliers are not touched: `termsDays || 0`, as before.
+ */
+const termsUnset = (party) => Boolean(party && party.kind === 'house' && (party.termsDays === undefined || party.termsDays === null || party.termsDays === ''));
+/** An account's open lines (`openItems`) by its own rule: with its days to pay, or with no due day at all (`noDue`). */
+function openItemsFor(entries, today, party) {
+  const open = openItems(entries, today, (party && party.termsDays) || 0);
+  return termsUnset(party) ? open.map((o) => ({ ...o, dueDate: null, overdue: false, noDue: true })) : open;
+}
+
 /** One account for the list: what we owe, overdue, due in the next 7 days, paid this month, the last movement. */
 function partySummary(db, party, today) {
   const entries = entriesOf(db, party.id);
-  const open = openItems(entries, today, party.termsDays || 0);
+  // (A printer's or workshop's days not set: no line has a due day, so nothing late, nothing due soon. #292 24b.)
+  const open = openItemsFor(entries, today, party);
   const month = today.slice(0, 8);
   const year = today.slice(0, 5);
   const last = entries[entries.length - 1] || null;
@@ -234,13 +247,43 @@ function partySummary(db, party, today) {
     balance: balanceOf(entries),
     overdue: round2(open.filter((o) => o.overdue).reduce((n, o) => n + o.left, 0)),
     oldestOverdue: (open.find((o) => o.overdue) || {}).dueDate || null,
-    dueSoon: round2(open.filter((o) => !o.overdue && o.dueDate <= addDays(today, 7)).reduce((n, o) => n + o.left, 0)),
-    nextDue: (open.find((o) => !o.overdue) || {}).dueDate || null,
+    dueSoon: round2(open.filter((o) => !o.overdue && o.dueDate && o.dueDate <= addDays(today, 7)).reduce((n, o) => n + o.left, 0)),
+    nextDue: (open.find((o) => !o.overdue && o.dueDate) || {}).dueDate || null,
     paidMonth: round2(entries.filter((e) => e.kind === 'payment' && e.date.startsWith(month)).reduce((n, e) => n + e.credit, 0)),
     boughtYear: round2(entries.filter((e) => e.debit > 0 && e.date.startsWith(year)).reduce((n, e) => n + e.debit, 0)),
     paidYear: round2(entries.filter((e) => e.kind === 'payment' && e.date.startsWith(year)).reduce((n, e) => n + e.credit, 0)),
     last: last ? { kind: last.kind, date: last.date } : null,
   };
+}
+
+// ---------- A printer's or workshop's page (#292, card 10, Management 4 Dec 2026) ----------
+/** Whole days from one calendar day to another (YYYY-MM-DD), as «عند المطابع والورش» counts them. */
+const daysFromTo = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
+/**
+ * The jobs charged to a printer's or workshop's account, newest first (the last 300), each with where it is now: the
+ * item's state, its trip's state at this house (`houseState`), and, while it is there, the day agreed with the house
+ * (`due`) and how many days it is past it (`late`, 0 when not late), counted as the board «عند المطابع والورش» counts
+ * them (past the agreed day, Cairo's `today`, and not ready yet). A plan's job is found by its own trip; a trip now at
+ * another house is not this house's (no state).
+ */
+function houseJobs(db, party, today) {
+  const items = new Map();
+  for (const order of db.orders || []) for (const item of order.items || []) items.set(item.id, item);
+  return (db.jobCharges || []).filter((c) => c.partyId === party.id && !c.void).slice(-300).reverse().map((c) => {
+    const item = items.get(c.itemId) || null;
+    const job = item && c.jobId && item.plan ? (item.plan.jobs || []).find((j) => j.id === c.jobId) || null : null;
+    const raw = item ? (c.jobId ? job && job.house : item.house) : null;
+    const trip = raw && (!raw.houseId || !c.houseId || raw.houseId === c.houseId) ? raw : null;
+    const away = Boolean(trip && trip.state === 'away');
+    const due = away && trip.due ? trip.due : null;
+    const late = due && trip.step !== 'ready' && due < today ? daysFromTo(due, today) : 0;
+    return { ...c, itemStatus: item ? item.status : null, houseState: trip ? trip.state || null : null, due, late };
+  });
+}
+/** The products set for a printer or workshop in «المطابع والورش» («مين يطبع كل منتج», #143): their ids. */
+function houseMakes(db, houseId) {
+  const lists = (db && db.productPrinters) || {};
+  return Object.keys(lists).filter((id) => (lists[id] || []).some((x) => x && x.houseId === houseId));
 }
 
 /** A statement for a period: the balance before it, each line with the running balance, the balance after it. */
@@ -476,6 +519,7 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
 module.exports = {
   round2, dayOf, isDay, addDays, amountOf, PLACE_KINDS, DEFAULT_PLACES, PARTY_FIELDS, MOVE_REASONS, PARTNER_IDS,
   cleanParty, partiesOf, partyOf, cleanBill, cleanPayment, cleanReturn, entriesOf, balanceOf, openItems, partySummary,
+  termsUnset, openItemsFor, houseJobs, houseMakes,
   statement, placesOf, placeForMethod, cashMoves, placeBalances, cleanCashMove, statementCsv,
   HOUSE_PROCESSES, cleanHousePrices, housePriceFor, jobAmount,
 };

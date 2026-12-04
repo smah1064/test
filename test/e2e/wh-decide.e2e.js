@@ -141,7 +141,7 @@ test('Management, «المخزن» never opened: the count difference and the wa
   }), { chipsAbove: true, chips: ['الكل٢', 'طلبات الفريق٠', 'مرتجعات٠', 'المخزن٢'] });
   // The count: per line what the system had, what was counted, the difference and its value; who counted it.
   const cnt = await text(page, '#apv-wh [data-whd-count]');
-  assert.match(cnt, /^فرق جرد ?مستني/);
+  assert.match(cnt, /^فرق جرد/); // (no «مستني» in «الموافقات»: everything there waits, #284)
   assert.match(cnt, new RegExp(`${ids.count.no}، كرتونة صغيرة 20×20.*?٣٥ ?السيستم ?٣٠ ?اتعدّ ?−٥ ?٢٠ ج\\.م\\.`));
   assert.match(cnt, new RegExp(`${ids.count.no}، مج سيراميك أبيض.*?440 مل.*?٠ ?السيستم ?٢ ?اتعدّ ?\\+٢ ?٧٢ ج\\.م\\.`));
   assert.match(cnt, /عدّه محمود حسن النهارده/);
@@ -158,7 +158,7 @@ test('Management, «المخزن» never opened: the count difference and the wa
   assert.match(await text(page, '#apv-wh [data-whd-charged] .whd-ch-now .on'), /^✓ المطبعة\/الورشة تدفع/, 'what is booked now is the one marked');
   // The waste: the lines, the reason, the value, the photo, who reported it.
   const w = await text(page, '#apv-wh [data-whd-waste]');
-  for (const re of [new RegExp(`^هالك ?مستني ?${ids.waste.no}، اتكسر وهو بيتشال`), /مج سيراميك أبيض.*?325 مل ×١، قيمته ٣٦ ج\.م\./, /سجّله محمود حسن النهارده/]) assert.match(w, re);
+  for (const re of [new RegExp(`^هالك ?${ids.waste.no}، اتكسر وهو بيتشال`), /مج سيراميك أبيض.*?325 مل ×١، قيمته ٣٦ ج\.م\./, /سجّله محمود حسن النهارده/]) assert.match(w, re);
   await photosIn(page, '#apv-wh [data-whd-charged]');
   await photosIn(page, '#apv-wh [data-whd-waste]');
   // A photo: tap for the big one, tap again.
@@ -191,6 +191,7 @@ test('Management, «المخزن» never opened: the count difference and the wa
     assert.deepStrictEqual(await small(ph.page), []);
     await shot(ph.page, 'approvals-ar-360');
     // Piece by piece fits too (it starts from what is charged now: the 2, in the page's digits).
+    await ph.page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
     await ph.page.click('#apv-wh [data-whd-ch-per="1"]');
     await ph.page.waitForSelector('#apv-wh .whd-split');
     assert.strictEqual(await ph.page.inputValue('#apv-wh .whd-split [data-whd-key]'), '٢');
@@ -221,6 +222,7 @@ test('Management acts on each card: count again, approve, the charged gap shared
   assert.strictEqual(await shelfOf(ids.carton), 30);
   // The gap, charged to Al Nour as it was saved (2 pieces, EGP 72), shared piece by piece: the table starts from what
   // is charged now (2, none ours); more than was lost is refused on the card; one piece Al Nour's, one our waste.
+  await page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
   await page.click('#apv-wh [data-whd-ch-per="1"]');
   await page.waitForSelector('#apv-wh .whd-split [data-whd-key]');
   assert.match(await text(page, '#apv-wh .whd-split'), /بايظ \+ ناقص ?المطبعة\/الورشة تدفع ?هالك علينا.*٢ ?٠$/);

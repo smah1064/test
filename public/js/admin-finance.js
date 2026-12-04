@@ -323,13 +323,34 @@ window.AdminFinance = (() => {
   function jobRows(jobs) {
     const seen = new Set();
     return (jobs || []).map((j) => {
-      const later = j.itemId && seen.has(j.itemId);
-      if (j.itemId) seen.add(j.itemId);
+      // (A plan's jobs are each their own: one item can have several, each with its own trip. #292.)
+      const key = j.itemId ? `${j.itemId}|${j.jobId || ''}` : '';
+      const later = Boolean(key) && seen.has(key);
+      if (key) seen.add(key);
       const done = j.itemStatus === 'printed' || j.itemStatus === 'shipped';
       const state = later ? 'back' : j.houseState === 'away' ? 'away' : j.houseState === 'back' || done ? 'back' : null;
       return { ...j, state, noPrice: j.priced === false };
     });
   }
+  /**
+   * A printer's or workshop's page (#292, card 10 and card 24, Management 4 Dec 2026): the jobs still with them («شغل
+   * عندهم دلوقتي») and every other job («رجع منهم»: back, not known, a redone job's earlier trips), each in jobRows' order.
+   */
+  function splitJobs(jobs) {
+    const rows = jobRows(jobs);
+    return { now: rows.filter((j) => j.state === 'away'), back: rows.filter((j) => j.state !== 'away') };
+  }
+  /** The fold «رجع منهم»: as left (opened or closed by hand), else open by itself while a job in it has no price. */
+  const backOpen = (back, was) => (typeof was === 'boolean' ? was : (back || []).some((j) => j.noPrice));
+  /**
+   * A printer's or workshop's days to pay never set (the box left empty): nothing of it counts late (card 24b), as the
+   * server's finance.termsUnset. 0 typed is cash. A supplier is never "not set".
+   */
+  const termsUnset = (p) => Boolean(p && p.kind === 'house' && (p.termsDays === undefined || p.termsDays === null || p.termsDays === ''));
+  /** The days line of «الحساب»: 'none' (not set), 'cash' (0 typed) or 'days'. */
+  const termsState = (p) => (termsUnset(p) ? 'none' : Number(p && p.termsDays) > 0 ? 'days' : 'cash');
+  /** A WhatsApp number as wa.me takes it: digits only, an Egyptian mobile «01…» as «201…» (as the server makes it). */
+  const waDigits = (s) => latin(s).replace(/[^\d]/g, '').replace(/^0(?=1)/, '20');
   /** This month's jobs: how many were sent and what they cost. */
   function houseMonth(jobs, today) {
     const month = String(today || '').slice(0, 8);
@@ -666,7 +687,7 @@ window.AdminFinance = (() => {
     }
     return { body, sums: s };
   }
-  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, METHODS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, hinvSums, checkHinv, hiTickedBy, lastMonthOf, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, KINDS, recipeChoices, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
+  const helpers = { round2, latin, amountOf, qtyOf, commaDoubts, commaKey, isDay, addDays, daysBetween, lineSums, blankLine, billTyped, lotVoid, billCopy, billSums, checkBill, allocate, periodOf, partyState, norm, chipMatch, filterParties, chipCounts, moveRows, digitsOnly, countView, everCounted, paidThatDay, takenThatDay, REASONS, METHODS, priceKey, putPrice, dropPrice, jobAmount, listPriceFor, jobRows, splitJobs, backOpen, termsUnset, termsState, waDigits, houseMonth, needsPrice, round3, UNITS, qtyOf, matState, MAT_CHIPS, matChipMatch, filterMaterials, matChipCounts, priceRange, listedPrice, lotQueue, zeroStockCost, unitCostNow, recipeSums, hinvSums, checkHinv, hiTickedBy, lastMonthOf, stockDiff, owedOf, matHistory, checkMaterial, checkRecipe, KINDS, recipeChoices, itemWords, wordFits, itemFit, matchMaterials, bestMaterial, waitingRows, andList, arTo };
 
   // ==================== The page ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -690,6 +711,7 @@ window.AdminFinance = (() => {
     cashLimit: 300,
     products: null, // the products a house's price list can name (GET /api/admin/houses/:id/prices), read once
     jobsShown: 20, // a house's jobs shown, "show more" adds 20
+    folds: {}, // a printer's or workshop's page: its folds opened or closed by hand ('back', 'makes', 'prices'), #292
     mat: null, // GET /api/admin/materials
     matErr: '',
     matQ: '',
@@ -735,10 +757,12 @@ window.AdminFinance = (() => {
   }
 
   /** A day as "24 Nov" / «٢٤ نوفمبر» (with the year when it isn't this year's). */
-  function dayText(ymd, { year = false } = {}) {
+  function dayText(ymd, { year = false, weekday = false } = {}) {
     if (!isDay(ymd)) return '';
     const withYear = year || ymd.slice(0, 4) !== today().slice(0, 4);
     try {
+      // (`weekday`: «الاتنين ٣٠ نوفمبر» / "Monday 30 November", as «عند المطابع والورش» names an agreed day. #292.)
+      if (weekday) return new Date(`${ymd}T12:00:00Z`).toLocaleDateString(P().lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' }).replace('،', '');
       return new Date(`${ymd}T12:00:00Z`).toLocaleDateString(P().lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}), timeZone: 'UTC' });
     } catch (e) { return ymd; }
   }
@@ -1118,8 +1142,10 @@ window.AdminFinance = (() => {
     // ("Every bill is paid" only when there was a bill to pay.)
     if (!open.length) return `<p class="muted fin-allpaid">${esc(t((a.bills || []).length || (a.jobs || []).length ? 'fin.open.none' : 'fin.open.noBills'))}</p>`;
     const pay = settleable(a.party, (a.summary || {}).balance);
+    // (A printer's or workshop's days to pay not set: no line has a due day, «لسه ملهاش ميعاد», never late. #292 24b.)
+    const noDue = termsUnset(a.party);
     return `<div class="na-list fin-bills">${open.map((b) => {
-      const st = b.overdue ? tag(t('fin.open.late', { date: dayText(b.dueDate) }), 'red') : b.paid > 0 ? tag(t('fin.open.part'), 'amber') : tag(t('fin.open.due', { date: dayText(b.dueDate) }), b.dueDate <= addDays(day, 7) ? 'amber' : '');
+      const st = b.noDue || noDue ? (b.paid > 0 ? tag(t('fin.open.part'), 'amber') : `<span class="na-tag" data-fin-nodue>${esc(t('fin.open.noDue'))}</span>`) : b.overdue ? tag(t('fin.open.late', { date: dayText(b.dueDate) }), 'red') : b.paid > 0 ? tag(t('fin.open.part'), 'amber') : tag(t('fin.open.due', { date: dayText(b.dueDate) }), b.dueDate <= addDays(day, 7) ? 'amber' : '');
       const name = b.kind === 'job' ? t('fin.l.job', { no: orderRef(b.no) }) : b.no ? t('fin.l.bill', { no: ref(b.no) }) : t('fin.l.billNoNo');
       return `<div class="na-row" data-fin-open="${esc(b.id)}"><span class="fin-ico">${I('file')}</span>
         <div><b>${esc(name)}</b> ${st}<small>${esc([dayText(b.date), t('fin.open.total', { amount: money(b.total) })].join(SEP()))}</small></div>
@@ -1192,24 +1218,80 @@ window.AdminFinance = (() => {
   }
   /** A cost put right: what it was before, when that says something (a job that had no price simply had none). */
   const wasChanged = (j) => j.was != null && Math.abs(round2(j.was) - round2(j.amount)) > 0.004 && (j.was > 0.004 || Boolean(j.redo));
-  function jobsHtml(a) {
-    const rows = jobRows(a.jobs);
-    const shown = rows.slice(0, S.jobsShown);
-    const left = rows.length - shown.length;
-    const list = shown.map((j) => {
-      const was = wasChanged(j) ? t('fin.j.was', { amount: money(j.was) }) : '';
-      const more = [was, j.note].filter(Boolean).join(SEP());
-      return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
+  /** A job as today's list shows it: its number and tags, what it was and the day it was sent, the cost at the end. */
+  function jobRowHtml(j) {
+    const was = wasChanged(j) ? t('fin.j.was', { amount: money(j.was) }) : '';
+    const more = [was, j.note].filter(Boolean).join(SEP());
+    return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
         <span class="fin-job-main"><span class="fin-job-head"><b>${esc(orderRef(j.orderNo))}</b> ${jobTags(j)}</span>
           <small>${esc([jobWhat(j), dayText(j.date)].filter(Boolean).join(SEP()))}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
         <b class="fin-amt" data-fin-cost>${j.noPrice ? '—' : esc(money(j.amount))}</b>
       </button>`;
-    }).join('');
-    return `<div class="na-card fin-jobs-card" data-fin-jobs>
-      <h2 class="na-h2">${esc(t('fin.j.title'))}</h2>
-      ${rows.length ? `<div class="na-list fin-jobs">${list}</div>` : `<p class="muted fin-allpaid">${esc(t('fin.j.none'))}</p>`}
+  }
+  /**
+   * A job still with them (#292, card 10): its number, «متأخر {n} أيام» in red when past the day agreed with them (else
+   * today's «عندها»), the product and «المعاد {day}» (the day in red when late; none when no day was agreed), the cost.
+   */
+  function nowRowHtml(j) {
+    const late = Number(j.late) > 0;
+    const tags = jobTags({ ...j, state: null });
+    const state = late ? `<span class="na-tag red" data-fin-joblate>${esc(P().plural('hj.late', Number(j.late)))}</span>` : tag(t('fin.j.away'), 'blue');
+    const day = isDay(j.due) ? dayText(j.due, { weekday: true }) : '';
+    const due = day ? esc(t('fin.page.due', { day: '\u0001' })).replace('\u0001', `<span class="fin-due-day${late ? ' late' : ''}" data-fin-due>${esc(day)}</span>`) : '';
+    const what = esc(j.text || productName(j.productId));
+    const was = wasChanged(j) ? t('fin.j.was', { amount: money(j.was) }) : '';
+    const more = [was, j.note].filter(Boolean).join(SEP());
+    return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
+        <span class="fin-job-main"><span class="fin-job-head"><b>${esc(orderRef(j.orderNo))}</b> ${state}${tags ? ` ${tags}` : ''}</span>
+          <small>${what}${due ? `${esc(SEP())}${due}` : ''}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
+        <b class="fin-amt" data-fin-cost>${j.noPrice ? '—' : esc(money(j.amount))}</b>
+      </button>`;
+  }
+  /** A link of the page: «… ‹» (mirrored «›» in English), 44 px high. */
+  const pageLink = (act, key, extra = '') => `<p class="fin-page-link"><button type="button" class="link-btn" data-fin="${act}"${extra}>${esc(t(key))} <span aria-hidden="true">${P().lang === 'ar' ? '‹' : '›'}</span></button></p>`;
+  /** A fold of the page: its title as a heading with the count, the arrow right after it (`details.na-fold`). */
+  const foldHtml = (key, title, open, inner) => `<details class="na-fold fin-fold" data-fin-fold="${key}"${open ? ' open' : ''}><summary><h2 class="na-h2">${esc(title)}</h2></summary><div class="in">${inner}</div></details>`;
+  /**
+   * The jobs part (#292): «شغل عندهم دلوقتي ({n})» with only the jobs still with them and the link to the board, then
+   * (card 24a) the fold «رجع منهم ({n})» with every other job as today's rows, 20 at a time, and today's note last; no
+   * job back, no fold. The fold is closed until tapped, and opens by itself while a job in it has no price.
+   */
+  function jobsHtml(a) {
+    const { now, back } = splitJobs(a.jobs);
+    const shown = back.slice(0, S.jobsShown);
+    const left = back.length - shown.length;
+    const board = can('orders.view') ? pageLink('board', 'fin.page.openBoard') : '';
+    const nowCard = `<div class="na-card fin-jobs-card" data-fin-now>
+      <h2 class="na-h2">${esc(t('fin.page.jobsNow', { n: P().num(now.length) }))}</h2>
+      ${now.length ? `<div class="na-list fin-jobs">${now.map(nowRowHtml).join('')}</div>` : `<p class="muted fin-allpaid" data-fin-nojobs>${esc(t('fin.page.jobsNone'))}</p>`}
+      ${board}
+    </div>`;
+    const fold = back.length ? foldHtml('back', t('fin.page.back', { n: P().num(back.length) }), backOpen(back, S.folds.back), `<div class="na-list fin-jobs">${shown.map(jobRowHtml).join('')}</div>
       ${left > 0 ? `<p class="fin-more"><button type="button" class="btn" data-fin="jobs-more">${esc(t('fin.j.more', { n: P().num(Math.min(left, JOBS_PAGE)) }))}</button></p>` : ''}
-      <p class="na-note fin-card-note">${esc(t('fin.j.note'))}</p>
+      <p class="na-note fin-card-note">${esc(t('fin.j.note'))}</p>`) : '';
+    return `<div class="fin-jobs-part" data-fin-jobs>${nowCard}${fold}</div>`;
+  }
+  /**
+   * «بيعملوا إيه ({n})» (#292): the products set for this printer or workshop in «المطابع والورش» (#143), by name, and
+   * the link there (only for those who can open it: Finance cannot). Open when it has some; none: closed.
+   */
+  function makesHtml(a) {
+    if (!Array.isArray(a.makes)) return '';
+    const names = a.makes.map(productName).sort((x, y) => x.localeCompare(y));
+    const open = typeof S.folds.makes === 'boolean' ? S.folds.makes : names.length > 0;
+    const inner = `${names.length ? `<p class="fin-makes" data-fin-makes><bdi>${esc(names.join(' · '))}</bdi></p>` : `<p class="muted fin-allpaid" data-fin-nomakes>${esc(t('tl.h.noProducts'))}</p>`}
+      ${can('houses.view') ? pageLink('houses', 'fin.page.changeMakes') : ''}`;
+    return foldHtml('makes', t('fin.page.makes', { n: P().num(names.length) }), open, inner);
+  }
+  /** «أيام الآجل» in «الحساب» (#292): its days, «٠ (كاش)», or (card 24b) «مش متحددة» with the hint and «حددها». */
+  function termsHtml(p) {
+    const st = termsState(p);
+    const bold = (text) => { const i = text.indexOf(':'); return i < 0 ? esc(text) : `${esc(text.slice(0, i + 1))} <b>${esc(text.slice(i + 1).trim())}</b>`; };
+    if (st === 'days') return `<p class="fin-terms" data-fin-terms="days">${bold(P().plural('fin.page.terms', Number(p.termsDays)))}</p>`;
+    if (st === 'cash') return `<p class="fin-terms" data-fin-terms="cash">${bold(t('fin.page.termsCash'))}</p>`;
+    return `<div class="fin-terms" data-fin-terms="none">
+      <p>${esc(t('fin.page.termsLabel'))} <span class="na-tag amber">${esc(t('fin.page.termsNone'))}</span></p>
+      <div class="fin-terms-hint"><small>${esc(t('fin.page.termsHint'))}</small>${p.gone ? '' : `<button type="button" class="link-btn fin-terms-set" data-fin="terms-set">${esc(t('fin.page.termsSet'))}</button>`}</div>
     </div>`;
   }
   function accountHtml() {
@@ -1632,6 +1714,7 @@ window.AdminFinance = (() => {
       S.custom = false;
       S.period = { key: '90', ...periodOf('90', today()) };
       S.jobsShown = JOBS_PAGE;
+      S.folds = {};
     }
     S.partyId = id;
     // (Never the old numbers for a moment: "Loading…" until the account's answer is in.)
@@ -3774,7 +3857,7 @@ window.AdminFinance = (() => {
     },
     reset() {
       hsheet = null;
-      Object.assign(S, { hinv: null, parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null, oneUnpriced: false, limitOpen: false });
+      Object.assign(S, { hinv: null, parties: null, err: '', view: 'list', partyId: null, account: null, period: { key: '90', from: '', to: '' }, custom: false, q: '', chip: 'all', bill: null, billBack: 'list', billErr: null, saving: false, cash: null, cashErr: '', cashChip: 'all', cashLimit: 300, products: null, jobsShown: JOBS_PAGE, folds: {}, mat: null, matErr: '', matQ: '', matChip: 'all', matOpen: null, oneUnpriced: false, limitOpen: false });
       drawn.parties = '';
       drawn.cash = '';
       drawn.mat = '';
