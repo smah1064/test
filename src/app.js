@@ -11662,7 +11662,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (kind === 'count') {
       const counted = stock.qtyOf(b.counted, { min: 0 });
       if (counted === undefined) throw new HttpError(400, 'badQty');
-      const out = store.mutate((db) => stock.countStock(db, { materialId: m.id, counted, date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note }));
+      // (The count of the whole material, as this screen shows it: every place. #282 F2.)
+      const out = store.mutate((db) => stock.countStock(db, { materialId: m.id, counted, date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note, whole: true }));
       res.locals.summary = enAr(`Count of ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`, `جرد ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`);
       return res.status(201).json({ diff: out.diff, material: materialRow(stock.materialOf(store.db, m.id)) });
     }
