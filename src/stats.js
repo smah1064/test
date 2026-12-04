@@ -498,7 +498,11 @@ function numbersOf({ live, dayOf, today }) {
   const current = (it) => (it.plan && Array.isArray(it.plan.jobs) ? it.plan.jobs.map((j) => j.house).filter(Boolean) : it.house ? [it.house] : []);
   const back = working.filter((it) => current(it).some((h) => h.state === 'back')).length;
   const atHouses = working.filter((it) => current(it).length && !current(it).some((h) => h.state === 'back')).length;
-  const toSend = working.filter((it) => !current(it).length && !['review', 'awaiting_approval', 'changes_requested'].includes(it.status)).length;
+  // (Only paid orders' pieces wait to be sent: prepayment only, nothing is made before the money. #282 F12: the line
+  // counted the unpaid ones too, ١٤ beside the card's ٩.)
+  const unpaid = (o) => Boolean(o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid');
+  const toSend = open.filter((o) => !unpaid(o)).flatMap((o) => o.items.filter((it) => !['printed', 'shipped'].includes(it.status)))
+    .filter((it) => !current(it).length && !['review', 'awaiting_approval', 'changes_requested'].includes(it.status)).length;
   return { now: { orders: open.length, jobs: working.length, pieces: working.reduce((n, it) => n + piecesOf(it), 0), atHouses, toSend, back, atHouseJobs: out.length }, periods };
 }
 

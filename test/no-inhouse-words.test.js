@@ -72,7 +72,7 @@ test('the paid box: "We\'ve started on your order" once the order is being made,
   assert.match(src, /const started = o\.status === 'in_production';/);
   assert.match(src, /\$\{left \? '' : `<p>\$\{esc\(t\(started \? 'pay\.started' : 'pay\.printingSoon'\)\)\}<\/p>`\}/);
   // The dashboard's «الطلب مستني يتبعت…» line: before shipping only.
-  assert.match(read('public/js/admin.js'), /o\.delivery && o\.delivery\.by && !isShipped\(o\) \? `<p class="small">\$\{esc\(t\('dpay\.paidFrom'/);
+  assert.match(read('public/js/admin.js'), /o\.delivery && o\.delivery\.by && !isShipped\(o\) && !o\.cancelled \? `<p class="small">\$\{esc\(t\('dpay\.paidFrom'/);
 });
 
 test('the home page\'s steps, its lead and the footer', () => {
