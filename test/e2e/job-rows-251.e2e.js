@@ -62,12 +62,17 @@ async function signIn(lang = 'en', viewport = { width: 1366, height: 900 }) {
   return { ctx, page };
 }
 
-const yesterday = () => new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+const day = (ms = 0) => new Date(Date.now() + ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+/** Sent today (the server refuses an agreed day in the past), then its agreed day moved to yesterday: late. */
+async function sendLate(itemId, houseId) {
+  await asOwner(`/api/admin/items/${itemId}/send`, 'POST', { houseId, channel: 'whatsapp', due: day(), formats: ['png'] });
+  srv.store.mutate((db) => { for (const o of db.orders) for (const it of o.items) if (it.id === itemId) it.house.due = day(-864e5); });
+}
 
 test('a late job at a printer on a 360 px phone: two tags at most, plain lines, links that work, a short row', { timeout: 180000 }, async () => {
   const o = await placeOrder(2, 'منى علي');
   const h = await asOwner('/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01011112222' });
-  await asOwner(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: yesterday(), formats: ['png'] });
+  await sendLate(o.items[0].id, h.id);
   const { ctx, page } = await signIn('ar', { width: 360, height: 780 });
   try {
     const row = page.locator(`[data-job-row="${o.items[0].id}"]`);
@@ -102,7 +107,7 @@ test('a late job at a printer on a 360 px phone: two tags at most, plain lines, 
 test('on a computer: one line of tags at most, and the printer\'s name opens «عند المطابع والورش»', { timeout: 120000 }, async () => {
   const o = await placeOrder(1, 'Sara Adel');
   const h = await asOwner('/api/admin/houses', 'POST', { name: 'Al-Amal', whatsapp: '01011112223' });
-  await asOwner(`/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', due: yesterday(), formats: ['png'] });
+  await sendLate(o.items[0].id, h.id);
   const { ctx, page } = await signIn('en');
   try {
     const row = page.locator(`[data-job-row="${o.items[0].id}"]`);
