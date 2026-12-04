@@ -2382,7 +2382,11 @@ dialog.revise-sent .revise-sent-no { font-weight: 700; } dialog.revise-sent .btn
 .gather-items { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
 .gather-items li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .gather-items img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #fff; border: 1px solid var(--line); flex: none; }
-.gather-item-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.gather-item-name { flex: 1 1 auto; min-width: 0; overflow-wrap: break-word; }
+/* (An item at a printer or workshop: «عند المطابع والورش» and «<house>، اتبعت …» on its own line under the name, not
+   beside it: beside it, the name was squeezed and broke inside words, «مج سيرا ميك», on phones and computers: #248.) */
+.gather-items li { flex-wrap: wrap; }
+.gather-items .gather-house { flex: 1 1 100%; padding-inline-start: 54px; }
 .gather-ok-mark { color: #15803d; font-weight: 700; white-space: nowrap; }
 .gather-btns { gap: 8px; flex-wrap: wrap; } .gather-btns .btn { min-height: 44px; }
 .gather-wait-line { margin: 2px 0 0; color: #8a5300; line-height: 1.6; }
