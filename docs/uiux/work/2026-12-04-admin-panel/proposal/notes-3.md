@@ -104,7 +104,7 @@ slip the tap saving is one box; no count of taps is quoted (as the spec says).
 4. The slip in this data has **one line**, so "change only the lines with a problem" is not shown with a second line;
    the problem-line state (step 3 of the AFTER, `.rule.warn`) is not drawn.
 5. The data needed the one write at the top (the job marked back), else the work was still out.
-6. The fold's arrow is «◂» (closed, pointing to the reading direction in RTL) where the spec wrote «▸».
+6. The fold's arrow: redrawn after the design-system check (ds-check.md) as «▾» right after the title, nothing at the far end, as cards 2 and 10 draw `details.na-fold` (ds.md §1 rule 9); the spec wrote «▸».
 No page errors.
 
 ---
