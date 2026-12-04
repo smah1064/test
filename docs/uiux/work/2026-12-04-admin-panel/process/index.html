@@ -13,6 +13,7 @@ body{font-family:'Cairo',system-ui,sans-serif;background:#e9ebf0;color:var(--ink
 bdi[dir=rtl]{font-family:'Cairo',sans-serif;font-weight:700}
 b{font-weight:700}
 .ar.nw{white-space:nowrap}
+.ar.blk{display:block;text-align:right;margin:4px 0;padding:4px 10px;background:var(--bg);border-right:3px solid var(--line);border-radius:8px}
 .sheet{width:390px;margin:0 auto 24px;background:#f3f4f7;padding:0 0 4px}
 .sh-head{background:var(--card);padding:16px 16px 14px;border-bottom:1px solid var(--line)}
 .sh-brand{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
@@ -260,7 +261,7 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
   <p class="qq-situ">A customer paid and uploaded the screenshot, but we did not check it before the hold ended. Today the order cancels itself and the customer gets a “cancelled” email.</p><p class="qq-ask">Should the order wait for Finance’s answer instead?</p>
   <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 1 yes / 1 no</span></div>
   <p class="qq-why">The customer did their part. The clock starts again only if Finance answers <span class="ar nw">«<bdi dir="rtl" lang="ar">ما وصلش</bdi>»</span>.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">2</span><span class="qq-at">Card O</span></div>
-  <p class="qq-situ">An order is cancelled after one of its pieces was already made.</p><p class="qq-ask">Should that piece wait for your decision, like a piece a customer sent back (keep it for a matching order or a gift, or write it off), and should the old tick on the cancel form, <span class="ar">«<bdi dir="rtl" lang="ar">القطع اللي اتعملت ترجع الرف كمان (ينفع تتباع تاني)</bdi>»</span> (“…can be sold again”), go?</p>
+  <p class="qq-situ">An order is cancelled after one of its pieces was already made.</p><p class="qq-ask">Should that piece wait for your decision, like a piece a customer sent back (keep it for a matching order or a gift, or write it off), and should the old tick on the cancel form, <bdi class="ar blk" dir="rtl" lang="ar">القطع اللي اتعملت ترجع الرف كمان (ينفع تتباع تاني)</bdi> (“…can be sold again”), go?</p>
   <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 2 yes / 2 no</span></div>
   <p class="qq-why">This piece never left us; your 3 Dec decision covers pieces a customer sends back.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">3</span><span class="qq-at">Card S, after step 13</span></div>
   <p class="qq-situ">The courier could not hand a parcel over (nobody home, a wrong address) and it comes back to us.</p><p class="qq-ask">Should we send it again once, at our cost, after reaching the customer, and bring a second failure to you (give the money back, or try again)?</p>
@@ -268,6 +269,6 @@ h1{font-size:24px;line-height:1.25;font-weight:700}
   <p class="qq-why">Already decided: a made piece refused at the door is a returned piece. The second trip and when to stop are not.</p></div><div class="qq"><div class="qq-head"><span class="qq-n">4</span><span class="qq-at">Card J, step 9</span></div>
   <p class="qq-situ">We know an order will miss its promised day. Today the customer finds out alone.</p><p class="qq-ask">Should the dashboard give the team a ready message to tell the customer, as soon as we know?</p>
   <div class="qq-rec"><span class="yes">We recommend: YES</span><span class="no-yes">Reply 4 yes / 4 no</span></div>
-  <p class="qq-why">The promised days stay as they are.</p></div><div class="final"><p>Reply <b>“yes”</b> if this is how it works, or tell me the step number that is wrong.</p></div></div>
+  <p class="qq-why">Not decided yet: today’s rule only sets the promised days.</p></div><div class="final"><p>Reply <b>“yes”</b> if this is how it works, or tell me the step number that is wrong.</p></div></div>
 <footer class="sh-foot">Stock and money come next, as pages 5 and 6.</footer></section>
 </body></html>

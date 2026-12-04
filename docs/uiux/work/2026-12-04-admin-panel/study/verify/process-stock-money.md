@@ -163,7 +163,7 @@ Twelve lines. Lines 8 and 9 are one hand-off drawn as two steps on purpose: it i
    list. But blanks that are not on the shelf cannot go on a slip: the goods must be received or counted first.
 5. **The slip waits and nobody presses «سلّم».** The job is at the printer or workshop; on the dashboard its
    blanks are still on our shelf. Only the storekeeper's list says so. If the job ends or the order is cancelled
-   first, the slip can only be cancelled.
+   first, the slip can only be cancelled (the map's X7; read by the map, not run here).
 6. **The printer or workshop spoils or loses a blank.** Charged to it when the storekeeper counts the return;
    Management alone can make it our loss. The job is made again free.
 7. **The printer or workshop is late.** Management and Operations see the late job on «اليوم». The storekeeper's
@@ -347,7 +347,7 @@ drawn:
 | H6 | holds (read) | | |
 | H8 | holds | The label as M25. | L2 M3; L3 |
 | H9 | holds (read) | | as X2 |
-| Section 6: "None is answered there" | wrong | Question 3 is answered: "A team member's cancel or refund waits for Management" (28 Nov 2026, #9 comment 2). Question 4 touches what he approved (#75, 29 Nov: the limit sits behind «حدود الموافقة») and does not say so. | digest, OR and BK |
+| Section 6: "None is answered there" | wrong | Question 3 is already decided: a team member's cancel or refund waits for Management (28 Nov 2026, #9 comment 2, recorded there as "as the owner decided"). Question 4 touches what he approved (#75, 29 Nov: the limit sits behind «حدود الموافقة») and does not say so. | digest, OR and BK; `study/ledger-history.md` row 63 |
 
 **Not checked:** cheques, receipts, monthly expenses, petty cash, payroll and the month's lock (the books are not
 started in the test data); the bill reader; a printer's invoice matched; the morning message; paying more than we
@@ -430,9 +430,10 @@ screen.
 
 ### Dropped: one
 
-- **The map's question 3, Finance's refunds up to the limit saved at once.** Already answered: "A team member's
-  cancel or refund waits for Management" (28 Nov 2026, #9 comment 2; digest, OR). Keep the wait. If the study still
-  wants it, it is a proposal that changes what he decided, and must say so.
+- **The map's question 3, Finance's refunds up to the limit saved at once.** Already decided: a team member's
+  cancel or refund waits for Management (28 Nov 2026, #9 comment 2, recorded there as "as the owner decided";
+  digest, OR; ledger row 63: "Keep the wait"). If the study still wants it, it is a proposal that changes what he
+  decided, and must say so.
 
 ### Moved to the study: four
 
@@ -443,7 +444,7 @@ The rule in the map's question 1, and its questions 2, 4 and 5: proposals M1, M2
 | # | Proposal | The map's evidence | His approvals |
 |---|---|---|---|
 | M1 | A printer's or workshop's job is due from its matched invoice, plus that account's days of credit. | X17, B1; seen (2C, 7). | None found on when a job is due. Depends on question 1. |
-| M2 | Finance's expenses up to the limit saved at once. | B2. By run: an expense of 50 waited while a payment of 100 saved at once. | **Changes what he approved** (#67 money design, 29 Nov; "a team member's money change waits in «الموافقات»", 25 to 28 Nov). |
+| M2 | Finance's expenses up to the limit saved at once. | B2. By run: an expense of 50 waited while a payment of 100 saved at once. | **Changes what he approved** (#67 money design, 29 Nov; and the rule in the digest that a team member's money change waits in «الموافقات», 25 to 28 Nov). |
 | M3 | Finance's refunds up to the limit saved at once. | M10, B2. | **Changes what he decided** (28 Nov, #9 comment 2). Listed so that it is not raised as new. |
 | M4 | One place to set the limit, shown elsewhere as words. | M5, B5: one number, changed in four places. | **Touches what he approved** (#75, 29 Nov: the limit sits behind «حدود الموافقة» on «الخزنة والبنوك»). |
 | M5 | A short month-end list on «خلاصة الفلوس». | M29, B6, H12. | None found. |
@@ -481,8 +482,9 @@ Not faults of the maps. For the chief of staff to route; nothing was sent anywhe
    show on the day the real first count is made (his answer 17 on #202). It reads as a fault in the code against
    W-79, for the main chat to judge (his rule: ask him before anything is sent there).
 2. **A payment to a workshop is tagged «مورد» ("supplier")** in the list of «الخزنة والبنوك»: «دفعة لـ ورشة الأمل
-   للطباعة والكبس (تجريبي)» · «مورد» (L2 F3; `public/js/i18n-admin-finance.js:358`). It breaks his wording rule of
-   30 Nov. For the words audit: `study/words.md` does not have it.
+   للطباعة والكبس (تجريبي)» · «مورد» (L2 F3). Every payment to an account gets that one tag, supplier or not
+   (`public/js/admin-finance.js:2680`; `public/js/i18n-admin-finance.js:358`). It breaks his wording rule of 30 Nov.
+   For the words audit: `study/words.md` says no «مورد» for a printer or workshop is left (its lines 58, 110, 254).
 3. **The digest repeats the map's mistake:** it gives the storekeeper's bar as «اليوم», «المخزن», «الإنتاج»
    (`study/decisions-digest.md:31`). On the screen it is «اليوم», «المخزن», «المزيد».
 4. **A stale line in a source both maps cite:** `docs/no-inhouse/plan.md:42` still says ready-made pieces are made

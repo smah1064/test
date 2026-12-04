@@ -24,13 +24,13 @@ The usage gauge is read between batches.
 
 | # | Step | Who | State |
 |---|---|---|---|
-| 1a | Check the order process map, draw it (pages 1 to 4), review the picture | QA, UI, QA | running since 12:31 Cairo (`wf_a17b0950-1e4`) |
+| 1a | Check the order process map, draw it (pages 1 to 4), review the picture | QA, UI, QA | check done 13:25 (`study/verify/process-order.md`: 103 statements, 78 hold, 20 out of date after this morning's releases, 4 wrong; a corrected 16-line flow, 20 exceptions, 4 questions for the owner); drawing since 13:25; review next (`wf_a17b0950-1e4`) |
 | 1b | Finish the stock map; write the money map | UX | done 12:52 (`study/process-stock.md`, `process-money.md`, each about 400 lines) |
 | 1c | Finish seed 1's paperwork; seed 2 (warehouse, money, bills, marketing); publish the final data | default | done 12:54: final data published (139 states checked, no empty screen); `lab/README.md` |
-| 1d | Attack the decisions ledger; write `study/decisions-digest.md` | QA | running since 12:31 (`wf_3d7d39d0-1f8`) |
-| 2a | Check the stock and money maps (`study/verify/process-stock-money.md`); pages 5 and 6 of the picture | QA, UI | check running since 12:53 (`wf_ef8796a5-60e`) |
-| 2b | Atlas: every screen for every role, measured (`lab/atlas.js`, `atlas/`, `study/atlas.md`) | default | running since 12:57 (`wf_85651412-982`) |
-| 2c | Ten audits on the final data. First five running since 12:57: orders, production and houses, a day of Operations and Catalogue, a day of Finance / storekeeper / Management / Marketing, the words. Next five when the atlas is ready: the menu and «اليوم», warehouse, daily money and what we owe, the books, catalogue / marketing / admin | UX | first five running |
+| 1d | Attack the decisions ledger; write `study/decisions-digest.md` | QA | done 13:05 (169 rows sampled, 9 wrong, 20 missed; `study/decisions-digest.md` is what every specialist reads) |
+| 2a | Check the stock and money maps (`study/verify/process-stock-money.md`); pages 5 and 6 of the picture | QA, UI | check running since 12:53 (`wf_ef8796a5-60e`), record at 495 lines; pages 5 and 6 after it |
+| 2b | Atlas: every screen for every role, measured (`lab/atlas.js`, `atlas/`, `study/atlas.md`) | default | 334 places photographed and measured (six roles, 360 and 1366) in `atlas/metrics.json`; contact sheets and `study/atlas.md` being written (`wf_85651412-982`) |
+| 2c | Ten audits on the final data | UX | done: words (39 findings: 5 high), orders (27: 5 high), production and printers/workshops (26: 6 high), a day of Operations and Catalogue (28: 6 high), a day of Finance / storekeeper / Management / Marketing (25: 3 high). Running since 13:33: warehouse, daily money, the books, catalogue / marketing / admin (`wf_1afb3bd3-eb5`, `wf_a6dac67f-ac6`). The menu and «اليوم» (IA) starts when `study/atlas.md` is written |
 | 2d | One cross-check of the audits' main findings on a second copy; one visual reading of the atlas | QA, UI | after 2c |
 | 2e | QA of what went live this morning (#251, #254, #256 to #260) against what the owner approved | QA | with 2d |
 | 3 | `study/summary.md`: themes, the numbers of today, what must stay | UX | after 2 |
@@ -62,6 +62,22 @@ only #255 (partly built, stays open by the main chat's choice). `Live at` since 
 
 ## Usage gauge (5-hour window ends 17:20 Cairo)
 
-- 12:46: 11%. 12:54: 15% (two specialists on the strongest model, one on each lighter one).
+- 12:46: 11%. 12:54: 15%. 13:16: 29%. 13:28: 34% (two checks on the strongest model, two audits on the middle
+  one, the atlas on the light one: about 0.4% a minute).
 - Measured: a specialist on the strongest model costs about 0.23% of the window a minute; on the middle model
   about 0.1%; on the light model about 0.04%.
+- Plan for the rest of this window: the picture's review, pages 5 and 6, the five remaining audits, one
+  cross-check, one visual reading: about 50%. The summary, the proposal and the owner's sheet go to the next
+  window (from 17:20) if the gauge passes 85%.
+
+## Faults found on the way (for the owner; nothing sent to the main chat without his OK)
+
+1. «فيلم DTF» offers, already ticked, pieces of an unpaid order and of a cancelled one, then refuses the whole
+   film without naming the piece (PR, DO-01, the order check A7).
+2. Operations gets the «جهّز فيلم DTF» shortcut and the send button, then is refused at the last step (DO-02).
+3. After the last piece is checked, «سجّل إنه اتشحن» is refused until the page is loaded again (PR).
+4. «صرف» still offers the blanks of jobs that are to be sent with a slip; issued that way, the send makes no
+   slip and what the printer or workshop holds of ours is not tracked (DF-01).
+5. An expense typed as «كهربا ومية ونت» reaches Management's approval card as «القسم: أخرى» (DF-02).
+6. «اليوم» shows two different numbers for «مستني يتبعت» (14 in the numbers line, 9 on the card: the line counts
+   unpaid pieces) (DO-06).
