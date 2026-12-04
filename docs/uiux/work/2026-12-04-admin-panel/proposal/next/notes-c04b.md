@@ -79,3 +79,38 @@ Not drawn (as the spec says): no place makes all, a piece refused, sending fails
 another order ticked, the e-mail.
 
 Redrawn (UX designer's correction): in `img/c4b-3-sent.webp` the plain button now reads «اقفل» (not «إقفل»); nothing else changed. Point 5 above refers to the old spelling.
+
+## Hand-over pictures (after the owner's yes to card 21)
+
+Same data copy, role (ahmed), state and run-time changes as the approved pictures. Scripts
+`scratchpad/admin/ui1/h4b.js` (panel and after-send, both sizes) and `h4b2.js` (English message). Window 3,000 px
+tall; crops as the approved ones. Files in `next/img/handoff/`:
+
+| Approved | Computer, Arabic, 1366 | Phone, English, 360 |
+|---|---|---|
+| `c4b-1a-panel`, `c4b-1b-panel` | `c4b-1-panel-1366-ar.webp` (**one picture**: 1a and 1b fit in 1,434 CSS px at the panel's width) | `c4b-1a-panel-360-en.webp`, `c4b-1b-panel-360-en.webp` (same split) |
+| `c4b-2-message` | none (see below) | `c4b-2-message-360-en.webp` |
+| `c4b-3-sent` | `c4b-3-sent-1366-ar.webp` | `c4b-3-sent-360-en.webp` |
+
+**The message:** today's builder has an English form: the message follows the language of the dashboard that sends
+(`x-lang` header, `src/app.js:12035`; words `T.en` in `src/dispatch.js`). The English picture uses today's English
+lines for each piece (from `whatsappText(…, lang: 'en')` run read-only on the data copy) plus the spec's new lines
+`msg.orderPieces` "*Order:* POD-1010 · 3 pieces" and `msg.pieceOf` "*Piece 1 of 3: Baseball Cap*". No 1366 message
+picture: the message is read on the printer's or workshop's phone; the dashboard's width does not change it (the
+Arabic phone picture stands). The chat's top bar keeps «إبداع» (the contact's name on their phone) and the
+printer's Arabic name is set apart from the English text (as the dashboard does), so it reads in its own direction.
+
+**Choices the computer width forced (not seen by the owner), following the page as built today:**
+1. The panel is today's 620 px side panel on the left (Arabic), over the dimmed «الإنتاج»; the picture shows the
+   whole window width, scrolled with the panel.
+2. «الإرسال عبر»: the two chips side by side; file chips several on a line (two or three), so each piece's group is
+   three lines instead of five.
+3. The day and the sample tick sit side by side (today's two-column `.send-grid` on the computer).
+4. The comparison card's facts wrap inside the card as today («الأربعاء، ٢ ديسمبر» on two lines).
+5. After the send, the result card's three buttons fit on one line.
+
+**English I supplied (not in the spec's table nor on today's page):** "3 of 3 items" (the sub-line, as for card 4),
+"· 1 piece" (each row, as for card 4), "Close" for the spec's «اقفل» (today's panel close is labelled "Close",
+`sh.close`), "By WhatsApp · ready on Sat 5 Dec" (`film.sentWa` with the page's own date form). From the spec's table:
+`pq.pick.title`, `pq.pick.list`, `pq.pick.whoHelp`, `wh.sd.issuedFor`, `wh.sd.nothingFor`, `pq.pick.done` ("3 pieces
+sent to … ✓", {pieces} = `wh.ws.pc.few`), `msg.orderPieces`, `msg.pieceOf`. Everything else is the page's own English.
