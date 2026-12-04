@@ -126,3 +126,10 @@ once its build file is finished and checked; nothing else.
 Done at 19:51 Cairo: card 23 sent as the second follow-up on #286 (`proposal/handoff/c04c.md`, comment 7419546591;
 check: pass with fixes, 6 rows applied). With it built, sending several pieces together may go live for the two
 drawn cases; every other mix keeps today's single send until its picture is approved.
+
+### About 19:53 Cairo: "Yes" (the small faults)
+
+Asked: "while drawing tonight we noticed about seven small faults in today's hand-over slip… Shall I add them to
+the faults list for the main chat (#282)? I recommend yes." **Management, his word: "Yes".** Added as a comment on
+#282 (comment 7419605962): ten low faults (eight in the slip block of the send panel, two elsewhere); the count
+grew from "about seven" because the pictures at the other width and language showed three more of the same kind.
