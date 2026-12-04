@@ -499,3 +499,7 @@ html[dir=rtl] #house-map .pr-chev { transform: scaleX(-1); }
 /* (Plain words in the line, not tags: the gift, the pieces, the sample, imported.) */
 .queue-row .job-lines :is(.gift-tag, .qty-pieces, .sample-pill, .import-pill, .proc-tag, .house-step, .house-days, .house-sample) { display: inline; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; font-weight: inherit; white-space: normal; }
 .queue-row .job-lines .gift-tag { color: #9f2f12; font-weight: 700; }
+/* (A link inside a sentence of the line, the order number or the printer's name: 24 px, the inline exception of WCAG
+   2.5.8, so the line keeps its own height; the buttons below stay 44.) */
+body.na #tab-queue .queue-row .job-lines .link-btn { min-height: 24px; }
+@media (max-width: 999px) { body.na #tab-queue .queue-row .job-lines .jl { line-height: 1.45; } body.na #tab-queue .queue-row .job-lines .jl-late { font-weight: 600; } }

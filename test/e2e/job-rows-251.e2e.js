@@ -64,6 +64,8 @@ async function signIn(lang = 'en', viewport = { width: 1366, height: 900 }) {
 
 const day = (ms = 0) => new Date(Date.now() + ms).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
 /** Sent today (the server refuses an agreed day in the past), then its agreed day moved to yesterday: late. */
+/** A line's words as read (a link button's text is reported on its own line by innerText). */
+const said = async (loc) => (await loc.innerText()).replace(/\n/g, '').replace(/ {2,}/g, ' ');
 async function sendLate(itemId, houseId) {
   await asOwner(`/api/admin/items/${itemId}/send`, 'POST', { houseId, channel: 'whatsapp', due: day(), formats: ['png'] });
   srv.store.mutate((db) => { for (const o of db.orders) for (const it of o.items) if (it.id === itemId) it.house.due = day(-864e5); });
@@ -82,13 +84,13 @@ test('a late job at a printer on a 360 px phone: two tags at most, plain lines, 
     assert.ok(tags.length <= 2, JSON.stringify(tags));
     assert.deepStrictEqual(tags.map((x) => x.trim()), ['متأخر']);
     const text = await row.innerText();
-    assert.match(await row.locator('.jl-late').innerText(), /^متأخرة: معادها كان /);
-    assert.match(await row.locator('.jl-where').innerText(), /مطبعة النور، طباعة، برّه من النهارده|مطبعة النور، طباعة، برّه من/);
+    assert.match(await said(row.locator('.jl-late')), /^متأخرة: معادها كان /);
+    assert.match(await said(row.locator('.jl-where')), /مطبعة النور، طباعة، برّه من النهارده|مطبعة النور، طباعة، برّه من/);
     assert.doesNotMatch(text, /اعرض الطلب/, 'the order number is the link now');
     assert.doesNotMatch(text, /عند المطبعة\/الورشة|عند المطابع والورش/, 'the group\'s name is not said again');
-    assert.match(await row.locator('.jl-order').innerText(), new RegExp(`${o.number}، .*طلب .*: ٠ من ٢ خلصوا`));
+    assert.match(await said(row.locator('.jl-order')), new RegExp(`${o.number}، .*طلب .*: ٠ من ٢ خلصوا`));
     const height = await row.evaluate((e) => e.getBoundingClientRect().height);
-    assert.ok(height <= 240, `row ${height} px`);
+    assert.ok(height <= 250, `row ${height} px`);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sideways');
     // The order number opens the order.
     await row.locator('[data-show-order]').click();
@@ -114,8 +116,8 @@ test('on a computer: one line of tags at most, and the printer\'s name opens «�
     await row.waitFor();
     const tops = await row.locator(':scope > div').first().locator(':scope > .pill').evaluateAll((els) => [...new Set(els.map((e) => Math.round(e.getBoundingClientRect().top)))]);
     assert.ok(tops.length <= 1, JSON.stringify(tops));
-    assert.match(await row.locator('.jl-where').innerText(), /^Al-Amal · Print · out since today/);
-    assert.match(await row.locator('.jl-order').innerText(), /One item: ships as soon as it is finished/);
+    assert.match(await said(row.locator('.jl-where')), /^Al-Amal · Print · out since today/);
+    assert.match(await said(row.locator('.jl-order')), /One item: ships as soon as it is finished/);
     await row.locator('.jl-house').click();
     await page.waitForSelector('#tab-housejobs:not([hidden])');
     assert.deepStrictEqual(page.errors, []);

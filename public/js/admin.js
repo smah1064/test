@@ -1928,7 +1928,7 @@
     // 1. The order: its number opens it.
     const first = [
       `<button class="link-btn small" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}" title="${esc(t('admin.showOrder'))}"><bdi dir="ltr">${esc(item.orderNumber)}</bdi></button>`,
-      esc([...colourSizeText(item), ...(item.kind === 'blank' ? [] : [POD.sidesText(item.sides)])].filter(Boolean).join('، ')),
+      esc(colourSizeText(item).filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', ')), // (the sides are in «التفاصيل والملفات»: #251's picture)
       P(`ord-tag${item.status === 'printed' || (item.of > 1 && item.done === item.of) ? ' is-complete' : ''}`, progressText(item)),
       hasQty(item) ? P('qty-pieces', countText(item)) : item.kind === 'blank' ? P('qty-pieces', piecesText(plainCount(item))) : '',
       item.gift ? `<span class="gift-tag" data-gift-tag title="${esc(t('gift.jobHint'))}">${esc(t('gift.tag'))}</span>` : '',
