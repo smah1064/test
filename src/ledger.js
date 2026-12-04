@@ -29,6 +29,7 @@
  */
 
 const finance = require('./finance');
+const mk = require('./material-kinds');
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const EPS = 0.004;
@@ -49,8 +50,14 @@ const KINDS = ['asset', 'liability', 'equity', 'income', 'cost', 'expense'];
 const DEBIT_KINDS = new Set(['asset', 'cost', 'expense']);
 const FIXED = [
   { code: '1200', kind: 'asset', name: L('Cheques to collect', 'شيكات تحت التحصيل') },
-  // (ni: blanks and materials, no printing in house: Management, 3 Dec 2026, #240, §3.3 point 5.)
-  { code: '1300', kind: 'asset', name: L('Stock (blanks and materials)', 'المخزون (القطع السادة والخامات)') },
+  // (Blanks vs production supplies, Management 3 Dec 2026, #202 and D-73: 1300 «المخزون» is the GROUP of the four stock
+  // kinds' accounts (src/material-kinds.js STOCK_ACCOUNT: 1310 blanks, 1330 production supplies, 1340 packaging, 1345 returned ready-made pieces);
+  // its balance is theirs added up, plus any old line typed to 1300 by hand before the split (kept where it was typed).
+  // Nothing new posts to it, and it can't be picked for a new entry.)
+  { code: '1300', kind: 'asset', group: true, name: L('Stock', 'المخزون') },
+  // (Owner's correction, 3 Dec 2026 evening: ready-made pieces exist only as RETURNED made items Management keeps,
+  // 1345 «منتجات جاهزة (مرتجعة)», at their full cost; see postReturnedMade.)
+  ...mk.KINDS.map((k) => ({ code: mk.STOCK_ACCOUNT[k], kind: 'asset', parent: '1300', stockKind: k, name: k === 'ready' ? L('Ready-made (returned)', 'منتجات جاهزة (مرتجعة)') : L(`${mk.WORDS[k].enPlural} in stock`, `مخزون ${mk.WORDS[k].arPlural}`) })),
   // (#184, Management 2 Dec 2026: a job's cost waits here until its order ships, then goes to the cost of sales.)
   { code: '1320', kind: 'asset', name: L('Work in progress', 'شغل تحت التنفيذ') },
   { code: '1350', kind: 'asset', name: L('Owed to us', 'لينا عند الغير'), sub: 'name' },
@@ -82,7 +89,10 @@ const FIXED = [
   { code: '4300', kind: 'income', minus: true, name: L('Discounts', 'الخصومات') },
   { code: '4400', kind: 'income', minus: true, name: L('Refunds after delivery', 'مرتجعات ومبالغ اترجعت') },
   { code: '4500', kind: 'income', name: L('Other income', 'إيرادات تانية') },
-  { code: '5100', kind: 'cost', name: L('Blanks and materials used', 'القطع السادة والخامات المستخدمة') },
+  // (D-73: blanks used, and production supplies used apart:
+  // src/material-kinds.js USED_ACCOUNT.)
+  { code: mk.USED_ACCOUNT.blank, kind: 'cost', name: L('Blanks used', 'خامات سادة مستخدمة') },
+  { code: mk.USED_ACCOUNT.supply, kind: 'cost', name: L('Production supplies used', 'مستلزمات إنتاج مستخدمة') },
   // (wh: «المخزن» W-77, issue #205: packaging issued in bulk to the packing table, on its own account (Management, 3 Dec
   // 2026); src/wh-issue.js BULK_ACCOUNT is the one setting.)
   { code: '5150', kind: 'cost', name: L('Packaging used', 'التغليف المستخدم') },
@@ -94,6 +104,31 @@ const FIXED = [
   { code: '6995', kind: 'expense', name: L('Cash differences', 'فروق الخزنة') },
 ];
 const FIXED_CODES = new Set(FIXED.map((a) => a.code));
+/** Group accounts and their members (D-73): { '1300': ['1310', '1330', '1340', '1345'] }. */
+const GROUPS = Object.fromEntries(FIXED.filter((a) => a.group).map((g) => [g.code, FIXED.filter((a) => a.parent === g.code).map((a) => a.code)]));
+const PARENT = new Map(FIXED.filter((a) => a.parent).map((a) => [a.code, a.parent]));
+const isGroup = (code) => Object.prototype.hasOwnProperty.call(GROUPS, code);
+/** The order accounts are listed in: a group's members right under it (1300, 1310, 1330, 1340, 1345, then 1320). */
+const sortKey = (code) => (PARENT.has(code) ? `${PARENT.get(code)}.${code}` : String(code));
+const byCode = (a, b) => sortKey(a.code).localeCompare(sortKey(b.code));
+/**
+ * D-73: a bill line with no stock item and no account or kind named, and a supplier's discount with no goods, used to go
+ * to 5100. It is no longer read as "blanks": it goes to 5110 «مستلزمات إنتاج مستخدمة» (something bought and used up at
+ * once, which is what a production supply is), flagged `noKind` so the ledger shows «من غير نوع». No profit figure
+ * changes: both are costs of sales.
+ */
+const NO_KIND_ACCOUNT = mk.USED_ACCOUNT.supply;
+
+// ---------- A stock item's kind and its accounts (D-73) ----------
+/** A stock item's kind, as the warehouse reads it (src/warehouse.js kindOf: saved, else worked out). */
+const kindOfMaterial = (db, materialId) => {
+  const m = (db.materials || []).find((x) => x.id === materialId);
+  return require('./warehouse').kindOf(db, m || { id: materialId });
+};
+/** The stock account of a stock item's kind (1310 / 1330 / 1340 / 1345), for the rules in other files. */
+const stockAccountOf = (db, materialId) => mk.stockAccount(kindOfMaterial(db, materialId));
+/** The cost account when a stock item is used (5100 / 5110 / 5150), for the rules in other files. */
+const usedAccountOf = (db, materialId) => mk.usedAccount(kindOfMaterial(db, materialId));
 
 // ---------- Expense categories as data (§3: an id never changes; Management adds and renames) ----------
 /** Today's list (src/accounting.js EXPENSE_CATEGORIES, ids kept) and the picture's, with their accounts. */
@@ -109,7 +144,9 @@ const DEFAULT_CATEGORIES = [
   { id: 'government', code: '6700', name: L('Government', 'حكومة') },
   { id: 'transport', code: '6800', name: L('Transport', 'مواصلات') },
   { id: 'hospitality', code: '6900', name: L('Hospitality', 'ضيافة') },
-  { id: 'materials', code: '5100', name: L('Materials', 'خامات') },
+  // (D-73, Management 3 Dec 2026, #202: «خامات سادة» and «مستلزمات إنتاج» replace «خامات» / «خامات ومنتجات».)
+  { id: 'blanks', code: mk.USED_ACCOUNT.blank, name: L('Blanks', 'خامات سادة') },
+  { id: 'supplies', code: mk.USED_ACCOUNT.supply, name: L('Production supplies', 'مستلزمات إنتاج') },
   { id: 'printing', code: '5200', name: L('Printing', 'طباعة') },
   { id: 'other', code: '6950', name: L('Other', 'أخرى') },
 ];
@@ -118,17 +155,35 @@ const DEFAULT_CATEGORIES = [
  * from its own account. Always archived (whatever «إعداد الدفاتر» saved), marked `closed`; old expenses keep it.
  */
 const CLOSED_CATEGORIES = new Set(['printing']);
+/**
+ * D-73: the old id 'materials' («خامات» / «خامات ومنتجات») is read as 'blanks' («خامات سادة»), the piece a product is made
+ * on, as the old name «خامات ومنتجات» meant: an old expense keeps its saved id and goes to 5100 as before, shown as
+ * «خامات سادة». A saved list that still has it gets «خامات سادة» in its place and «مستلزمات إنتاج» right after it.
+ */
+const OLD_CATEGORY = { materials: 'blanks' };
+const catId = (id) => OLD_CATEGORY[id] || id;
+const DEFAULT_OF = (id) => DEFAULT_CATEGORIES.find((c) => c.id === id);
+function splitOld(list) {
+  if (!list.some((c) => c.id === 'materials')) return list;
+  const out = [];
+  for (const c of list) {
+    if (c.id !== 'materials') { out.push(c); continue; }
+    if (!list.some((x) => x.id === 'blanks')) out.push({ ...DEFAULT_OF('blanks'), ...(c.archived ? { archived: true } : {}), ...(c.monthly ? { monthly: c.monthly } : {}) });
+    if (!list.some((x) => x.id === 'supplies')) out.push({ ...DEFAULT_OF('supplies'), ...(c.archived ? { archived: true } : {}) });
+  }
+  return out;
+}
 /** The categories: saved ones, else today's. Archived ones stay (old expenses keep their account). */
 const closedSeen = new WeakMap(); // (the list as it is → the same list with the closed ones marked: built once)
 const categoriesOf = (db) => {
   const list = Array.isArray(db.expenseCategories) && db.expenseCategories.length ? db.expenseCategories : DEFAULT_CATEGORIES;
   const seen = closedSeen.get(list);
   if (seen && seen.n === list.length) return seen.out;
-  const out = list.map((c) => (CLOSED_CATEGORIES.has(c.id) ? { ...c, archived: true, closed: true } : c));
+  const out = splitOld(list).map((c) => (CLOSED_CATEGORIES.has(c.id) ? { ...c, archived: true, closed: true } : c));
   closedSeen.set(list, { n: list.length, out });
   return out;
 };
-const categoryOf = (db, id) => categoriesOf(db).find((c) => c.id === id) || categoriesOf(db).find((c) => c.id === 'other') || DEFAULT_CATEGORIES[DEFAULT_CATEGORIES.length - 1];
+const categoryOf = (db, id) => categoriesOf(db).find((c) => c.id === catId(id)) || categoriesOf(db).find((c) => c.id === 'other') || DEFAULT_CATEGORIES[DEFAULT_CATEGORIES.length - 1];
 /** The next free 69xx code for a new category (6901…6989, past the ones in use). */
 function nextCategoryCode(db) {
   const used = new Set([...categoriesOf(db).map((c) => c.code), ...FIXED_CODES]);
@@ -148,7 +203,7 @@ function cleanCategories(db, list) {
   const work = { ...db, expenseCategories: cur.map((c) => ({ ...c })) };
   for (const x of list) {
     if (!x || typeof x !== 'object') return { error: 'badCategories' };
-    const old = x.id ? cur.find((c) => c.id === x.id) : null;
+    const old = x.id ? cur.find((c) => c.id === catId(x.id)) : null; // (D-73: an old screen's 'materials' is 'blanks')
     if (x.id && !old) return { error: 'badCategories' };
     const name = x.name && typeof x.name === 'object' ? { en: text(x.name.en, 40), ar: text(x.name.ar, 40) } : null;
     if (!name || (!name.en && !name.ar)) return { error: 'categoryName' };
@@ -185,7 +240,7 @@ function chart(db) {
     if (FIXED_CODES.has(c.code) || out.some((a) => a.code === c.code)) continue;
     out.push({ code: c.code, kind: 'expense', name: c.name, category: c.id, ...(c.archived ? { archived: true } : {}) });
   }
-  return out.sort((a, b) => a.code.localeCompare(b.code));
+  return out.sort(byCode);
 }
 /** A place's account: 1101, 1102… in the places' order; a box's: 1150, 1151… (D-14: archived, never removed). */
 const placeCode = (db, placeId) => {
@@ -351,14 +406,21 @@ const walletByOrderList = (db, o) => {
 
 /** Suppliers, printers & workshops, stock (§4 table 2). */
 function postPayables(db, out, ctx) {
-  // §4 purchase bill: Dr 1300 (lines with a material) or the line's account (default 5100) / Cr the party (2100 a
-  // supplier, 2150 a printer or workshop). A voided bill makes nothing (its lots left stock: stock.voidLots).
+  // §4 purchase bill: Dr the stock item's kind's stock account (D-73: 1310 blanks, 1330 production supplies, 1340
+  // packaging, 1345 a returned ready-made piece) for a line with a stock item, or the line's account / Cr the party (2100 a supplier,
+  // 2150 a printer or workshop). A line with neither: 5110, flagged «من غير نوع» (D-73, NO_KIND_ACCOUNT). A voided bill
+  // makes nothing (its lots left stock: stock.voidLots).
   for (const b of db.bills || []) {
     if (b.void) continue;
     const party = b.partyId;
     const pc = partyCode(party);
     const lines = [];
-    for (const l of b.lines || []) lines.push(l.assetId ? dr('1500', l.total, { party: `a-${l.assetId}`, name: l.text }) : dr(l.materialId ? '1300' : (l.account && /^\d{4}$/.test(l.account) ? l.account : '5100'), l.total)); // (D-50: a machine's line names it)
+    for (const l of b.lines || []) {
+      if (l.assetId) lines.push(dr('1500', l.total, { party: `a-${l.assetId}`, name: l.text })); // (D-50: a machine's line names it)
+      else if (l.materialId) lines.push(dr(ctx.stockAcc(l.materialId), l.total));
+      else if (l.account && /^\d{4}$/.test(l.account)) lines.push(dr(l.account, l.total));
+      else lines.push(dr(NO_KIND_ACCOUNT, l.total, { flag: 'noKind' }));
+    }
     lines.push(cr(pc, round2((b.lines || []).reduce((n, l) => n + (Number(l.total) || 0), 0)), { party }));
     out.push(entry(`bill-${b.id}`, b.date, b.createdAt, { type: 'bill', id: b.id, partyId: party, no: b.no || '' }, L(`Bill ${b.no || ''} from ${ctx.partyName(party)}`, `فاتورة ${b.no || ''} من ${ctx.partyName(party)}`), lines));
   }
@@ -368,18 +430,21 @@ function postPayables(db, out, ctx) {
     out.push(entry(`sp-${s.id}`, s.date, s.createdAt, { type: 'supPayment', id: s.id, partyId: s.partyId, receiptNo: s.receiptNo }, L(`Paid ${ctx.partyName(s.partyId)}`, `دفعة لـ ${ctx.partyName(s.partyId)}`), [dr(partyCode(s.partyId), s.amount, { party: s.partyId }), cr(placeCode(db, s.placeId) || '1101', s.amount)]));
   }
   const movesById = new Map((db.stockMoves || []).map((m) => [m.id, m]));
-  // §4 return with goods back: Dr the party / Cr 1300 at what the goods cost, the difference to 5100. Without goods
-  // (a discount): Dr the party / Cr 5100. (The 'return' stock move itself is posted here, not with the moves.)
+  // §4 return with goods back: Dr the party / Cr the goods' stock account at what they cost, the difference to their
+  // kind's cost account (D-73: 5100 blanks, 5110 supplies, 5150 packaging). Without goods (a discount): Dr the party /
+  // Cr the named item's cost account, else 5110 flagged «من غير نوع». (The 'return' stock move is posted here.)
   for (const r of db.supReturns || []) {
     if (r.void) continue;
     const mv = r.moveId ? movesById.get(r.moveId) : null;
     const lines = [dr(partyCode(r.partyId), r.amount, { party: r.partyId })];
     if (mv && !mv.undone) {
       const cost = round2(mv.cost);
-      lines.push(cr('1300', cost));
+      lines.push(cr(ctx.stockAcc(mv.materialId), cost));
       const diff = round2(r.amount - cost);
-      lines.push(...(diff >= 0 ? [cr('5100', diff)] : [dr('5100', -diff)]));
-    } else lines.push(cr('5100', r.amount));
+      const used = ctx.usedAcc(mv.materialId);
+      lines.push(...(diff >= 0 ? [cr(used, diff)] : [dr(used, -diff)]));
+    } else if (r.materialId) lines.push(cr(ctx.usedAcc(r.materialId), r.amount));
+    else lines.push(cr(NO_KIND_ACCOUNT, r.amount, { flag: 'noKind' }));
     out.push(entry(`sr-${r.id}`, r.date, r.createdAt, { type: 'supReturn', id: r.id, partyId: r.partyId }, L(`Return or discount from ${ctx.partyName(r.partyId)}`, `مرتجع أو خصم من ${ctx.partyName(r.partyId)}`), lines));
   }
   // §4 job charge, with Management's decision on #184 (2 Dec 2026): the cost follows its sale. On the day the job is
@@ -412,15 +477,19 @@ function postPayables(db, out, ctx) {
     if (v.void || !v.extra || !(Number(v.extra.amount) > 0)) continue;
     out.push(entry(`hinv-${v.id}`, v.date, v.createdAt, { type: 'houseInvoice', id: v.id, partyId: v.partyId, no: v.no }, L(`Extra charge on invoice ${v.no} from ${ctx.partyName(v.partyId)}: ${v.extra.reason}`, `مصاريف زيادة على فاتورة ${v.no} من ${ctx.partyName(v.partyId)}: ${v.extra.reason}`), [dr('5200', v.extra.amount), cr('2150', v.extra.amount, { party: v.partyId })]));
   }
-  // §4 stock out at its FIFO cost as it is now (owed pieces re-priced by stock.settleOwed): use Dr 5100 (5500 for a
-  // gift extra), waste or a count shortage Dr 5400; Cr 1300. A move taken back (undone) makes nothing.
+  // §4 stock out at its FIFO cost as it is now (owed pieces re-priced by stock.settleOwed): use Dr its kind's cost
+  // account (D-73: 5100 a blank or a returned ready-made piece, 5110 a production supply, 5150 packaging; 5500 a gift extra),
+  // waste or a count shortage Dr 5400; Cr its kind's stock account (1310 / 1330 / 1340 / 1345). Production supplies
+  // handed to a printer or workshop (a 'use' with `houseId`, owner's answer 1 on #202): Dr 5110 / Cr 1330 that day,
+  // named after the house. A move taken back (undone) makes nothing.
   for (const m of db.stockMoves || []) {
-    // (wh: a transfer between sizes × colours or places is not posted: the pieces stay ours, in 1300.)
+    // (wh: a transfer between sizes × colours or places is not posted: the pieces stay ours, in their stock account.)
     if (m.undone || m.kind === 'return' || m.kind === 'transfer' || !(Number(m.cost) > 0)) continue;
     // (wh: a bulk issue names its account: packaging, W-22. A workshop's gap it pays for, stage 3 (W-46): Dr its account,
     // 2150 with the party, off what we owe it.)
     // (wh: «المخزن» W-78: a shortage at the warehouse's first count, Dr 3300 «أرباح محتجزة»: what the books had before it.)
-    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : '5100') : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : m.kind === 'count' && m.opening ? '3300' : '5400';
+    const acc = m.kind === 'use' ? (m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : ctx.usedAcc(m.materialId)) : m.kind === 'charge' && m.partyId ? partyCode(m.partyId) : m.kind === 'count' && m.opening ? '3300' : '5400';
+    const stockAcc = ctx.stockAcc(m.materialId);
     const drLine = m.kind === 'charge' && m.partyId ? dr(acc, m.cost, { party: m.partyId }) : dr(acc, m.cost);
     // (#184: materials used for an order's item follow its sale too: through 1320 until the order ships or is
     // cancelled, as a printer's charge does.)
@@ -429,23 +498,81 @@ function postPayables(db, out, ctx) {
     const mDone = it ? settleDay(it.order, mDay) : mDay;
     if (it && mDone !== mDay) {
       const src = { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '' };
-      out.push(entry(`sm-${m.id}`, mDay, m.createdAt, src, L(`Stock use ${m.orderNo || ''}: ${ctx.materialName(m.materialId)} (in progress)`, `اتستخدم ${m.orderNo || ''}: ${ctx.materialName(m.materialId)} (تحت التنفيذ)`), [dr('1320', m.cost), cr('1300', m.cost)]));
+      out.push(entry(`sm-${m.id}`, mDay, m.createdAt, src, L(`Stock use ${m.orderNo || ''}: ${ctx.materialName(m.materialId)} (in progress)`, `اتستخدم ${m.orderNo || ''}: ${ctx.materialName(m.materialId)} (تحت التنفيذ)`), [dr('1320', m.cost), cr(stockAcc, m.cost)]));
       if (mDone) out.push(entry(`sm-${m.id}-done`, mDone, `${mDone}T20:00:00.000Z`, { ...src, wip: true }, L(`Stock use ${m.orderNo || ''}: its order ${it.order.cancelled ? 'cancelled' : 'shipped'}`, `اتستخدم ${m.orderNo || ''}: الطلب ${it.order.cancelled ? 'اتلغى' : 'اتشحن'}`), [dr(acc, m.cost), cr('1320', m.cost)]));
       continue;
     }
-    const said = m.kind === 'charge' ? L(`Charged to ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `على ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`)
+    const house = m.kind === 'use' && m.houseId ? ctx.partyName(`h-${m.houseId}`) : '';
+    const said = house ? L(`Production supplies to ${house}: ${ctx.materialName(m.materialId)}`, `مستلزمات إنتاج اتصرفت لـ${house}: ${ctx.materialName(m.materialId)}`)
+      : m.kind === 'charge' ? L(`Charged to ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `على ${ctx.partyName(m.partyId)}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`)
       : m.kind === 'count' && m.opening ? L(`First count, short: ${ctx.materialName(m.materialId)}`, `عجز أول جرد: ${ctx.materialName(m.materialId)}`) // wh: W-78
       : L(`Stock ${m.kind}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`, `${m.kind === 'use' ? 'اتستخدم' : m.kind === 'waste' ? 'هالك' : 'عجز جرد'}${m.orderNo ? ` ${m.orderNo}` : ''}: ${ctx.materialName(m.materialId)}`);
-    out.push(entry(`sm-${m.id}`, m.date || dayOf(m.createdAt), m.createdAt, { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '', ...(m.partyId ? { partyId: m.partyId } : {}) }, said, [drLine, cr('1300', m.cost)]));
+    out.push(entry(`sm-${m.id}`, m.date || dayOf(m.createdAt), m.createdAt, { type: 'stockMove', id: m.id, materialId: m.materialId, kind: m.kind, orderNo: m.orderNo || '', ...(m.partyId ? { partyId: m.partyId } : {}), ...(m.houseId ? { houseId: m.houseId } : {}) }, said, [drLine, cr(stockAcc, m.cost)]));
   }
-  // §4 count surplus (a 'count' lot): Dr 1300 / Cr 5400. Lots from bills are posted with their bill.
+  // §4 count surplus (a 'count' lot): Dr its kind's stock account / Cr 5400. Lots from bills are posted with their bill.
   // (wh: «المخزن» W-78, Management 3 Dec 2026: a surplus at the warehouse's first count (`opening`) is what was there
   // before the books: Cr 3300 «أرباح محتجزة», not this month's profit.)
   for (const l of db.stockLots || []) {
     if (l.source !== 'count' || l.void || l.voided) continue;
     const v = round2(l.qty * l.unitCost);
     const memo = l.opening ? L(`First count, surplus: ${ctx.materialName(l.materialId)}`, `زيادة أول جرد: ${ctx.materialName(l.materialId)}`) : L(`Count surplus: ${ctx.materialName(l.materialId)}`, `زيادة جرد: ${ctx.materialName(l.materialId)}`); // wh:
-    out.push(entry(`sl-${l.id}`, l.date, l.createdAt, { type: 'stockLot', id: l.id, materialId: l.materialId }, memo, [dr('1300', v), cr(l.opening ? '3300' : '5400', v)])); // wh: W-78
+    out.push(entry(`sl-${l.id}`, l.date, l.createdAt, { type: 'stockLot', id: l.id, materialId: l.materialId }, memo, [dr(ctx.stockAcc(l.materialId), v), cr(l.opening ? '3300' : '5400', v)])); // wh: W-78
+  }
+  postReturnedMade(db, out, ctx);
+}
+
+/**
+ * D-73 (owner's correction, 3 Dec 2026 evening): what a made order item cost in the books, by the account it was booked
+ * to, mirroring its own postings: the stock taken for it (its kind's cost account, or the move's own account, 5500 for
+ * a gift extra) and its printers' or workshops' charges (5200; 5500 for a gift copy). { total, lines: [{ account,
+ * amount }] }. Example: a T-shirt's blank 95 (5100) and its DTG print 70 (5200) → { total: 165, lines: [5100 95,
+ * 5200 70] }.
+ */
+function itemCostLines(db, itemId) {
+  let gift = false;
+  for (const o of db.orders || []) for (const it of o.items || []) if (it.id === itemId) gift = Boolean(it.gift);
+  const by = new Map();
+  const add = (acc, v) => { if (v > 0) by.set(acc, round2((by.get(acc) || 0) + v)); };
+  for (const m of db.stockMoves || []) {
+    if (m.itemId !== itemId || m.kind !== 'use' || m.undone || !(Number(m.cost) > 0)) continue;
+    add(m.account && FIXED_CODES.has(m.account) ? m.account : m.note === 'gift' ? '5500' : usedAccountOf(db, m.materialId), round2(m.cost));
+  }
+  for (const j of db.jobCharges || []) if (j.itemId === itemId && !j.void && Number(j.amount) > 0) add(gift ? '5500' : '5200', round2(j.amount));
+  const lines = [...by.entries()].map(([account, amount]) => ({ account, amount }));
+  return { total: round2(lines.reduce((n, l) => n + l.amount, 0)), lines };
+}
+const cleanCostLines = (v) => (Array.isArray(v) ? v.filter((x) => x && /^\d{4}$/.test(String(x.account)) && Number(x.amount) > 0).map((x) => ({ account: String(x.account), amount: round2(x.amount) })) : null);
+
+/**
+ * D-73 (owner's correction, 3 Dec 2026 evening): a made item a customer sent back. Ready-made pieces exist only this way.
+ *  - Kept by Management: it comes into stock as a ready-made piece (a lot `source: 'readyReturn'` of a stock item of kind
+ *    'ready', with `itemId`, `orderNo` and optionally `costLines`) at its FULL cost: Dr 1345 «منتجات جاهزة (مرتجعة)» /
+ *    Cr the accounts that cost was in (`costLines`, else itemCostLines: 5100 its blank, 5200 the house's charge…), on
+ *    the lot's day. A rounding gap between the lot's value and those lines goes to 5100. Used later for a matching new
+ *    order it leaves 1345 like any stock item (Dr 1320, then 5100 when that order ships); given as a gift, Dr 5500.
+ *  - Management's decision «هالك» instead: a return note's line `{ to: 'waste', made: true, itemId?, costLines? }`
+ *    moves its cost to 5400: Dr 5400 / Cr the same accounts, on the note's day. No 1345.
+ */
+function postReturnedMade(db, out, ctx) {
+  for (const l of db.stockLots || []) {
+    if (l.source !== 'readyReturn' || l.void || l.voided) continue;
+    const v = round2((Number(l.qty) || 0) * (Number(l.unitCost) || 0));
+    if (!(v > 0)) continue;
+    const parts = cleanCostLines(l.costLines) || itemCostLines(db, l.itemId).lines;
+    const lines = [dr(ctx.stockAcc(l.materialId), v), ...parts.map((p) => cr(p.account, p.amount))];
+    const gap = round2(v - parts.reduce((n, p) => n + p.amount, 0));
+    if (Math.abs(gap) >= EPS) lines.push(gap > 0 ? cr(mk.USED_ACCOUNT.blank, gap) : dr(mk.USED_ACCOUNT.blank, -gap));
+    out.push(entry(`rr-${l.id}`, l.date, l.createdAt || l.at, { type: 'stockLot', id: l.id, materialId: l.materialId, itemId: l.itemId || null, orderNo: l.orderNo || '' }, L(`Returned made item kept ${l.orderNo || ''}: ${ctx.materialName(l.materialId)}`, `منتج مرتجع دخل المخزن ${l.orderNo || ''}: ${ctx.materialName(l.materialId)}`), lines));
+  }
+  for (const n of db.stockNotes || []) {
+    if (n.type !== 'return' || n.status === 'cancelled' || n.void) continue;
+    (n.lines || []).forEach((x, i) => {
+      if (!x || x.to !== 'waste' || !x.made) return;
+      const parts = cleanCostLines(x.costLines) || itemCostLines(db, x.itemId || n.itemId).lines;
+      const v = round2(parts.reduce((s, p) => s + p.amount, 0));
+      if (!(v > 0)) return;
+      out.push(entry(`rw-${n.id}-${i}`, n.date, n.at || n.createdAt, { type: 'stockNote', id: n.id, no: n.no || '', orderNo: n.orderNo || '', itemId: x.itemId || n.itemId || null }, L(`Returned made item to waste ${n.orderNo || ''}`, `منتج مرتجع اتحسب هالك ${n.orderNo || ''}`), [dr('5400', v), ...parts.map((p) => cr(p.account, p.amount))]));
+    });
   }
 }
 
@@ -523,7 +650,8 @@ const addRule = (fn) => { EXTRA_RULES.push(fn); };
 
 /** The accounts the system keeps by itself: their opening is worked out from the records before the start date. */
 // (wh: 2120 «بضاعة وصلت ولم تصل فاتورتها» too: the system keeps it, from the warehouse's receipt notes. W-32.)
-const AUTO_OPENING = ['1300', '1320', '2300', '2310', '2320', '2120'];
+// (D-73: each stock kind's account, and 1300 itself for an old line typed to it before the split.)
+const AUTO_OPENING = ['1300', ...GROUPS['1300'], '1320', '2300', '2310', '2320', '2120'];
 
 /**
  * The books of a shop: { startDate, entries (dated ≥ start, oldest first), opening (the entry dated start), auto
@@ -552,7 +680,10 @@ function build(db, { stamp = null } = {}) {
   for (const o of db.orders || []) for (const it of o.items || []) items.set(it.id, { item: it, order: o });
   const names = new Map(finance.partiesOf(db).map((p) => [p.id, p.name]));
   const mats = new Map((db.materials || []).map((m) => [m.id, m.name]));
-  const ctx = { items, orderBal: new Map(), partyName: (id) => names.get(id) || id || '', materialName: (id) => mats.get(id) || id || '' };
+  // (D-73: each stock item's kind, read once per build.)
+  const kinds = new Map();
+  const kindOf = (id) => { if (!kinds.has(id)) kinds.set(id, kindOfMaterial(db, id)); return kinds.get(id); };
+  const ctx = { items, orderBal: new Map(), partyName: (id) => names.get(id) || id || '', materialName: (id) => mats.get(id) || id || '', kindOf, stockAcc: (id) => mk.stockAccount(kindOf(id)), usedAcc: (id) => mk.usedAccount(kindOf(id)) };
   let all = [];
   postOrders(db, all, ctx);
   postPayables(db, all, ctx);
@@ -560,6 +691,13 @@ function build(db, { stamp = null } = {}) {
   postManual(db, all);
   for (const rule of EXTRA_RULES) rule(db, all, ctx);
   all = all.filter(Boolean);
+  // (D-73: a rule that still names the group 1300 for a stock item's stock lands on that item's kind's account. Only an
+  // old line typed by hand to 1300 (a manual entry) stays on 1300 itself.)
+  for (const e of all) {
+    const mid = e.source && e.source.materialId;
+    if (!mid || e.source.type === 'manual') continue;
+    if (e.lines.some((l) => l.account === '1300')) e.lines = e.lines.map((l) => (l.account === '1300' ? { ...l, account: ctx.stockAcc(mid) } : l));
+  }
   // Before the start date: only the worked-out opening of the accounts the system keeps (D-8).
   const auto = {};
   const entries = [];
@@ -672,7 +810,7 @@ function cleanOpening(db, body) {
   const codes = new Set(chart(db).map((a) => a.code));
   for (const x of Array.isArray(b.other) ? b.other.slice(0, 50) : []) {
     const a = amt(x && x.amount);
-    if (!x || !codes.has(String(x.account)) || AUTO_OPENING.includes(String(x.account)) || a === undefined || !['debit', 'credit'].includes(x.side)) return { error: 'badOpening' };
+    if (!x || !codes.has(String(x.account)) || AUTO_OPENING.includes(String(x.account)) || isGroup(String(x.account)) || a === undefined || !['debit', 'credit'].includes(x.side)) return { error: 'badOpening' };
     if (a > 0) lines.push({ account: String(x.account), amount: a, side: x.side, ...(x.party ? { party: String(x.party) } : {}), ...(x.name ? { name: text(x.name, 80) } : {}) });
   }
   return { lines };
@@ -688,7 +826,8 @@ function cleanManual(db, body) {
   const codes = new Set(chart(db).map((a) => a.code));
   const lines = [];
   for (const l of b.lines) {
-    if (!l || !codes.has(String(l.account))) return { error: 'badAccount' };
+    // (D-73: a group (1300 «المخزون») is not picked for a new entry: one of its kinds' accounts is.)
+    if (!l || !codes.has(String(l.account)) || isGroup(String(l.account))) return { error: 'badAccount' };
     const d = l.debit === '' || l.debit == null ? 0 : finance.amountOf(l.debit, { min: 0 });
     const c = l.credit === '' || l.credit == null ? 0 : finance.amountOf(l.credit, { min: 0 });
     if (d === undefined || c === undefined || (d > 0) === (c > 0)) return { error: 'manualLine' };
@@ -733,6 +872,15 @@ function totals(books, { from = null, to = null } = {}) {
     }
   }
   for (const x of t.values()) x.after = round2(x.before + x.debit - x.credit);
+  // (D-73: a group's row is its members' and its own lines added up, marked `group`; `own` keeps its own lines alone, so
+  // the trial balance counts each line once. `t.get('1300').after` is the whole stock, as the warehouse's report reads.)
+  for (const [g, members] of Object.entries(GROUPS)) {
+    const rows = [t.get(g), ...members.map((c) => t.get(c))].filter(Boolean);
+    if (!rows.length) continue;
+    const own = t.get(g) || { before: 0, debit: 0, credit: 0, after: 0 };
+    const sum = (k) => round2(rows.reduce((n, x) => n + x[k], 0));
+    t.set(g, { before: sum('before'), debit: sum('debit'), credit: sum('credit'), after: sum('after'), group: true, own: { before: own.before, debit: own.debit, credit: own.credit, after: own.after } });
+  }
   return t;
 }
 
@@ -740,11 +888,12 @@ function totals(books, { from = null, to = null } = {}) {
 function trialBalance(books, range = {}) {
   const t = totals(books, range);
   const am = accountMap(books);
-  const rows = [...t.entries()].filter(([, x]) => x.before || x.debit || x.credit).map(([code, x]) => {
+  // (D-73: the accounts lines are posted to; a group shows only the old lines typed to it by hand, named so.)
+  const rows = [...t.entries()].map(([code, x]) => [code, x.group ? x.own : x, Boolean(x.group)]).filter(([, x]) => x.before || x.debit || x.credit).map(([code, x, group]) => {
     const a = am.get(code) || { code, name: L(code, code), kind: kindOf(books, code) };
     const close = x.after;
-    return { code, name: a.name, kind: a.kind, opening: x.before, debit: x.debit, credit: x.credit, closingDebit: close > 0 ? close : 0, closingCredit: close < 0 ? -close : 0 };
-  }).sort((a, b) => a.code.localeCompare(b.code));
+    return { code, name: group ? L(`${a.name.en}: typed before the split by kind`, `${a.name.ar}: قيود قبل التقسيم حسب النوع`) : a.name, kind: a.kind, opening: x.before, debit: x.debit, credit: x.credit, closingDebit: close > 0 ? close : 0, closingCredit: close < 0 ? -close : 0, ...(PARENT.has(code) ? { parent: PARENT.get(code) } : {}) };
+  }).sort(byCode);
   const sum = (k) => round2(rows.reduce((n, r) => n + r[k], 0));
   return { rows, debit: sum('debit'), credit: sum('credit'), closingDebit: sum('closingDebit'), closingCredit: sum('closingCredit'), balanced: Math.abs(sum('debit') - sum('credit')) < 0.01 && Math.abs(sum('closingDebit') - sum('closingCredit')) < 0.01 };
 }
@@ -778,10 +927,15 @@ function incomeStatement(books, range = {}) {
 function balanceSheet(books, { to = null } = {}) {
   const t = totals(books, { to });
   const am = accountMap(books);
-  const rowsOf = (kind) => [...t.entries()].filter(([c]) => kindOf(books, c) === kind).map(([code, x]) => {
+  // (D-73: a group (1300 «المخزون») shows with its total, its members under it (`parent`); the totals count the group
+  // row, never its members again. An old line typed to the group itself is one more row under it, `own`.)
+  const rowsOf = (kind) => [...t.entries()].filter(([c]) => kindOf(books, c) === kind).flatMap(([code, x]) => {
     const a = am.get(code) || { name: L(code, code) };
-    return { code, name: a.name, amount: signed(books, code, x.after > 0 ? x.after : 0, x.after < 0 ? -x.after : 0), minus: Boolean(a.minus) };
-  }).filter((r) => Math.abs(r.amount) > EPS).sort((a, b) => a.code.localeCompare(b.code));
+    const amt = (v) => signed(books, code, v > 0 ? v : 0, v < 0 ? -v : 0);
+    const row = { code, name: a.name, amount: amt(x.after), minus: Boolean(a.minus), ...(x.group ? { group: true } : {}), ...(PARENT.has(code) ? { parent: PARENT.get(code) } : {}) };
+    if (!x.group || Math.abs(x.own.after) < EPS) return [row];
+    return [row, { code, name: L(`${a.name.en}: typed before the split by kind`, `${a.name.ar}: قيود قبل التقسيم حسب النوع`), amount: amt(x.own.after), minus: false, parent: code, own: true }];
+  }).filter((r, _, all) => Math.abs(r.amount) > EPS || (r.group && all.some((m) => m.parent === r.code && Math.abs(m.amount) > EPS))).sort((a, b) => byCode(a, b) || (a.own ? 1 : 0) - (b.own ? 1 : 0));
   const assets = rowsOf('asset');
   const liabilities = rowsOf('liability');
   const equity = rowsOf('equity');
@@ -793,7 +947,7 @@ function balanceSheet(books, { to = null } = {}) {
     else if (k === 'cost' || k === 'expense') profit -= x.after;
   }
   profit = round2(profit);
-  const sum = (rows) => round2(rows.reduce((n, r) => n + r.amount, 0));
+  const sum = (rows) => round2(rows.filter((r) => !r.parent).reduce((n, r) => n + r.amount, 0));
   const totalAssets = sum(assets);
   const totalLiabilities = sum(liabilities);
   const totalEquity = round2(sum(equity) + profit);
@@ -804,16 +958,19 @@ function balanceSheet(books, { to = null } = {}) {
  * «دفتر الأستاذ» One account's lines in a period with the running balance (normal side), each with its source.
  * `party` narrows a sub-ledger. `redact` (anyone without `payroll`): salaries' lines become one line per month.
  */
-function accountLedger(books, code, { from = null, to = null, party = null, redact = false } = {}) {
+function accountLedger(books, code, { from = null, to = null, party = null, redact = false, own = false } = {}) {
   let opening = 0;
   const lines = [];
+  // (D-73: a group's ledger is every line of its members and its own, each saying its account.)
+  // (`own`: only the lines posted to the group itself, as the trial balance lists it.)
+  const inside = isGroup(code) && !own ? new Set([code, ...GROUPS[code]]) : null;
   for (const e of books.entries) {
     if (to && e.date > to) continue;
     for (const [i, l] of e.lines.entries()) {
-      if (l.account !== code || (party && l.party !== party)) continue;
+      if ((inside ? !inside.has(l.account) : l.account !== code) || (party && l.party !== party)) continue;
       const v = signed(books, code, l.debit, l.credit);
       if (from && e.date < from) { opening = round2(opening + v); continue; }
-      lines.push({ entryId: e.id, line: i, date: e.date, at: e.at, memo: e.memo, source: e.source, debit: l.debit, credit: l.credit, ...(l.party ? { party: l.party } : {}), ...(l.name ? { name: l.name } : {}), ...(l.flag || e.flag ? { flag: l.flag || e.flag } : {}), ...(l.auto ? { auto: true } : {}) });
+      lines.push({ entryId: e.id, line: i, date: e.date, at: e.at, memo: e.memo, source: e.source, debit: l.debit, credit: l.credit, ...(inside ? { account: l.account } : {}), ...(l.party ? { party: l.party } : {}), ...(l.name ? { name: l.name } : {}), ...(l.flag || e.flag ? { flag: l.flag || e.flag } : {}), ...(l.auto ? { auto: true } : {}) });
     }
   }
   let out = lines;
@@ -821,7 +978,7 @@ function accountLedger(books, code, { from = null, to = null, party = null, reda
   let bal = opening;
   out = out.map((l) => { bal = round2(bal + signed(books, code, l.debit, l.credit)); return { ...l, balance: bal }; });
   const a = accountMap(books).get(code) || { code, name: L(code, code), kind: kindOf(books, code) };
-  return { account: { code, name: a.name, kind: a.kind, minus: Boolean(a.minus) }, from, to, opening, lines: out, closing: bal, debit: round2(out.reduce((n, l) => n + l.debit, 0)), credit: round2(out.reduce((n, l) => n + l.credit, 0)) };
+  return { account: { code, name: a.name, kind: a.kind, minus: Boolean(a.minus), ...(inside ? { group: true, members: GROUPS[code] } : {}) }, from, to, opening, lines: out, closing: bal, debit: round2(out.reduce((n, l) => n + l.debit, 0)), credit: round2(out.reduce((n, l) => n + l.credit, 0)) };
 }
 /** The accounts whose lines may name a person's pay: shown to Finance as «مرتبات <الشهر>», one line per month (§7). */
 const PAYROLL_ACCOUNTS = new Set(['6300', '2400']);
@@ -934,6 +1091,7 @@ const COLLECTIONS = ['books', 'expenseCategories', 'monthlyDue', 'manualReceipts
 
 module.exports = {
   COLLECTIONS, PARTNERS, partnerOf, KINDS, FIXED, DEFAULT_CATEGORIES, AUTO_OPENING, PAYROLL_ACCOUNTS, VOIDABLE,
+  GROUPS, isGroup, NO_KIND_ACCOUNT, OLD_CATEGORY, stockAccountOf, usedAccountOf, kindOfMaterial, itemCostLines, // (D-73)
   round2, categoriesOf, categoryOf, cleanCategories, nextCategoryCode, chart, placeCode, boxCode, partyCode, expenseAccount,
   entry, dr, cr, move, build, addRule, openingLines, openingCheck, autoOpeningFor, cleanOpening, cleanManual, locked,
   totals, trialBalance, incomeStatement, balanceSheet, accountLedger, redactBooks, periodRange, moneyNow, voidRecord, signed, kindOf,

@@ -7,7 +7,7 @@
  * with “…”, Arabic with «…»; in Arabic a number or a date is never next to «·».
  */
 Object.assign(window.POD_STRINGS, {
-  'wh.lead.ws': ['Our blanks sent to printers & workshops stay ours and are shown at their place until they come back. What is spoiled or lost with them is charged to them, unless Management decides otherwise. The hand-over is made from the job’s “send to workshop” panel; the slip is printed or sent on WhatsApp.', 'خاماتنا السادة اللي بتروح للمطابع والورش بتفضل بتاعتنا ومتسجلة عندهم لحد ما ترجع. اللي بيبوظ أو ينقص عندهم بيتحسب عليهم، إلا لو الإدارة قررت غير كده. التسليم من لوحة «ابعت للورشة» في الإنتاج، والإيصال بيتطبع أو يتبعت واتساب.'],
+  'wh.lead.ws': ['Our blanks sent to printers & workshops stay ours and are shown at their place until they come back. What is spoiled or lost with them is charged to them, unless Management decides otherwise. The hand-over is made from the job’s “send to workshop” panel; the slip is printed or sent on WhatsApp. Production supplies go from “Issue”: “Production supplies out”.', 'خاماتنا السادة اللي بتروح للمطابع والورش بتفضل بتاعتنا ومتسجلة عندهم لحد ما ترجع. اللي بيبوظ أو ينقص عندهم بيتحسب عليهم، إلا لو الإدارة قررت غير كده. التسليم من لوحة «ابعت للورشة» في الإنتاج، والإيصال بيتطبع أو يتبعت واتساب. مستلزمات الإنتاج بتتسلّم من «صرف»: «صرف مستلزمات إنتاج».'],
   // ---------- What of ours is at each printer & workshop ----------
   'wh.ws.howTo': ['A hand-over is made from the job’s “send to workshop” panel in Production: its slip then shows here.', 'التسليم بيتعمل من لوحة «ابعت للورشة» في الإنتاج، وإيصاله بيظهر هنا.'],
   'wh.ws.handedOn': ['handed over {day}', 'اتسلموا يوم {day}'],
@@ -35,7 +35,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.ws.forPiece': ['For {product}, order {order}', 'لـ{product}، طلب {order}'],
   'wh.ws.print': ['Print', 'اطبع'],
   'wh.ws.whatsapp': ['WhatsApp', 'واتساب'],
-  'wh.ws.paperTitle': ['Materials hand-over slip', 'إيصال تسليم خامات'],
+  'wh.ws.paperTitle': ['Blanks hand-over slip', 'إيصال تسليم خامات سادة'],
   'wh.ws.logo': ['ebda3', 'إبداع'],
   'wh.ws.to': ['To', 'لـ'],
   'wh.ws.toWho': ['Going to', 'رايحة لمين'],

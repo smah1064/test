@@ -3043,18 +3043,17 @@
       .join(POD.lang === 'ar' ? '، ' : ', ');
   }
   /**
-   * "Mark shipped" or "Mark delivered" on an order with items not printed yet: asked first, naming them, and saying
-   * when the customer gets the "on its way" email (QA 25 Nov: "Mark delivered" moved a queued and a printing item
-   * to shipped and delivered without a word). Items still in review: the server refuses by itself.
+   * "Mark shipped" or "Mark delivered" on an order with pieces not done yet: not shipped, and the box says which
+   * (#245, no printing in house: each piece comes back from its printer or workshop and is checked before it ships;
+   * once «ship anyway?», QA 25 Nov). Items still in review: the server refuses by itself.
    */
-  // (Asked in the page, not the browser's own box: QA #67.)
-  async function confirmUnprinted(o, deliver) {
+  function shipReady(o) {
     if (!o || o.items.some((i) => IN_REVIEW.has(i.status))) return true;
     const list = unprintedList(o);
     if (!list) return true;
-    const email = !isShipped(o) && o.customer && o.customer.email;
-    const mail = email && (notifySt ? notifySt.customerEmail : emailReady !== false) ? ` ${t('ship.mailToo', { email })}` : '';
-    return Boolean(await askForm({ title: t('ship.notPrintedList', { list }), note: `${t(deliver ? 'ship.notPrintedDeliver' : 'ship.notPrintedShip')}${mail}`, fields: [], ok: t(deliver ? 'ship.markDelivered' : 'ship.markShipped') }));
+    shipMsg[o.id] = { text: `${t('ship.notPrintedList', { list })} ${t('ship.notReadyWhy')}`, ok: false };
+    rerenderOrders();
+    return false;
   }
   async function saveShipment(id, extra, doneKey, btn) {
     const o = orderById(id);
@@ -3122,7 +3121,7 @@
     if (save) return saveShipment(save.dataset.shipSave, {}, 'ship.saved', save);
     const shipped = e.target.closest('[data-ship-shipped]');
     if (shipped) {
-      if (!(await confirmUnprinted(orderById(shipped.dataset.shipShipped), false))) return;
+      if (!shipReady(orderById(shipped.dataset.shipShipped))) return;
       // No tracking number: asked first (the customer is told "on its way" with nothing to follow: A1, QA #43).
       const sid = shipped.dataset.shipShipped;
       const typed = (k) => ((document.getElementById(`ship-${k}-${sid}`) || {}).value || '').trim();
@@ -3133,7 +3132,7 @@
     if (del) {
       const on = Boolean(del.dataset.value);
       // Delivered also marks every item shipped and sends the "on its way" email: asked first like "Mark shipped".
-      if (on && !(await confirmUnprinted(orderById(del.dataset.shipDelivered), true))) return;
+      if (on && !shipReady(orderById(del.dataset.shipDelivered))) return;
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
     }
     // Cancel, refund, notes (QA #9).

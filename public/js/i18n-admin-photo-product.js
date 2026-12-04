@@ -30,7 +30,7 @@ Object.assign(window.POD_STRINGS, {
   'dw.band': ['Print area', 'مساحة الطباعة'],
   'dw.bandTop': ['Starts below the rim (mm)', 'بتبدأ تحت الحافة بـ (مم)'],
   'dw.bandH': ['Height of the print area (mm)', 'ارتفاع مساحة الطباعة (مم)'],
-  'dw.material': ['Material', 'الخامة'],
+  'dw.material': ['Finish', 'النوع'],
   'dw.m.gloss': ['Glossy (ceramic, glass)', 'لامع (سيراميك، زجاج)'],
   'dw.m.matte': ['Matte', 'مطفي'],
   'dw.m.metal': ['Metal (stainless steel)', 'معدن (ستانلس ستيل)'],
@@ -118,7 +118,7 @@ Object.assign(window.POD_STRINGS, {
   'dw.v.bandVal': ['{h} mm tall, from {top} mm below the rim', 'ارتفاعها {h} مم، بتبدأ تحت الحافة بـ {top} مم'],
   'dw.v.handle': ['Handle', 'الإيد'],
   'dw.v.handleVal': ['{w} mm wide, {y0}–{y1} mm from the rim', 'عرضها {w} مم، من {y0} لـ {y1} مم تحت الحافة'],
-  'dw.v.material': ['Material', 'الخامة'],
+  'dw.v.material': ['Finish', 'النوع'],
   'dw.v.gap': ['Seam gap · safe margin', 'الفراغ · مسافة الأمان'],
   'dw.v.gapVal': ['{gap} mm · {safe} mm', '{gap} مم، {safe} مم'],
 

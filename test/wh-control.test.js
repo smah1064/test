@@ -15,6 +15,7 @@ const skus = require('../src/sku');
 const at = (day, h = 10) => `${day}T${String(h).padStart(2, '0')}:00:00.000Z`;
 const TEE = { id: 'tee', name: { en: 'Tee', ar: 'تيشيرت' }, colors: [{ id: 'white', name: { en: 'White', ar: 'أبيض' } }, { id: 'black', name: { en: 'Black', ar: 'أسود' } }], sizes: [{ id: 'M', label: { en: 'M', ar: 'M' } }, { id: 'L', label: { en: 'L', ar: 'L' } }] };
 const productOf = (id) => (id === 'tee' ? TEE : null);
+const round = (n) => Math.round(n * 100) / 100;
 const W_M = stock.variantKey('white', 'M');
 const W_L = stock.variantKey('white', 'L');
 const B_M = stock.variantKey('black', 'M');
@@ -26,7 +27,7 @@ const newId = () => `x${++n}`;
 function shop() {
   const db = { orders: [], printHouses: [], books: { startDate: '2026-12-01' }, accountSettings: {}, recipes: { tee: [{ materialId: 'm-tee', qty: 1, per: 'piece' }] }, materials: [
     { id: 'm-tee', name: 'Tee blank', unit: 'piece', lowAt: null, suppliers: [{ partyId: 's1', price: 95 }], kind: 'blank', mode: 'stock', productId: 'tee' },
-    { id: 'm-ready', name: 'Ready tee lib-1', unit: 'piece', lowAt: null, suppliers: [{ partyId: 's1', price: 150 }], kind: 'ready', mode: 'stock', productId: 'tee', designId: 'lib-1' },
+    { id: 'm-ready', name: 'Ready tee lib-1', unit: 'piece', lowAt: null, suppliers: [{ partyId: 's1', price: 150 }], kind: 'ready', mode: 'stock', productId: 'tee', designId: 'lib-1', returned: { noteId: 'rt-0', orderNo: 'POD-1000', itemId: 'it-0' } }, // (W-95: a returned piece Management kept)
     { id: 'm-new', name: 'Not counted yet', unit: 'piece', lowAt: null, suppliers: [], kind: 'supply' },
   ] };
   skus.ensure(db, [TEE]);
@@ -166,6 +167,9 @@ test('a customer return: only once shipped, only what the item used; to stock at
   db.orders.push(o);
   stock.useForItem(db, o.items[0], { pieces: 2, sides: 1, date: D, at: at(D), newId, orderNo: o.number });
   assert.strictEqual(qty(db, W_M), 18);
+  // (A plain blank sold unprinted (its design `kind: 'blank'`): back to its blank. W-95: a made piece waits for Management.)
+  db.designs = { d1: { id: 'd1', kind: 'blank' } };
+  o.items[0].designId = 'd1';
   const clean = (b) => whControl.cleanReturn(db, o, 'it1', b);
   const back = (lines) => ({ lines, reason: 'wrong size' });
   assert.strictEqual(clean(back([{ materialId: 'm-tee', variantId: W_M, qty: 1, to: 'stock' }])).error, 'whReturnNotShipped');
@@ -189,6 +193,57 @@ test('a customer return: only once shipped, only what the item used; to stock at
   assert.deepStrictEqual(books(db).b5100, 95);
   assert.deepStrictEqual(whControl.returnable(db, 'it1'), []);
   assert.strictEqual(clean(back([{ materialId: 'm-tee', variantId: W_M, qty: 1, to: 'stock' }])).error, 'whReturnNothing');
+});
+
+test('W-95: a made piece back from a customer waits for Management: kept as a ready-made piece at its full cost (Dr ready stock / Cr 5100, 5200), or waste (5400); a kept one can be made waste later', () => {
+  for (const keep of [true, false]) {
+    const db = shop();
+    db.designs = { d9: { id: 'd9', readyFrom: 'lib-9' } };
+    const o = { id: 'o9', number: 'POD-1409', createdAt: at(D), items: [{ id: 'it9', productId: 'tee', designId: 'd9', color: { id: 'white' }, size: { id: 'L' }, quantities: [{ qty: 2, size: { id: 'L' }, color: { id: 'white' } }], status: 'done' }] };
+    db.orders.push(o);
+    stock.useForItem(db, o.items[0], { pieces: 2, sides: 1, date: D, at: at(D), newId, orderNo: o.number });
+    db.jobCharges = [{ id: 'j9', itemId: 'it9', partyId: 'h-1', amount: 60, date: D, createdAt: at(D) }];
+    o.shipment = { shippedAt: at('2026-12-05') };
+    assert.strictEqual(whControl.madeItem(db, o.items[0]), true);
+    const r = whControl.cleanReturn(db, o, 'it9', { lines: [{ materialId: 'm-tee', variantId: W_L, qty: 1, to: 'stock' }], reason: 'wrong size' });
+    assert.deepStrictEqual([r.made, r.lines[0].to], [true, 'decide'], 'never back as a blank');
+    const n = whControl.applyReturn(db, { order: o, item: o.items[0], ...r, readyFrom: 'lib-9', date: '2026-12-08', at: at('2026-12-08'), newId });
+    assert.deepStrictEqual([n.status, n.made, n.lines[0].unitCost, n.lines[0].houseCost, qty(db, W_L)], ['waiting', true, 95, 30, 10], 'the blank 95, the printer\'s 60 / 2');
+    assert.strictEqual(whControl.returnsWaiting(db), 1);
+    assert.strictEqual(whControl.returnCost(n).total, 125);
+    const before = books(db);
+    const d = whControl.decideReturn(db, n, { keep, date: '2026-12-09', at: at('2026-12-09'), by: 'ezzat', newId, productOf });
+    assert.deepStrictEqual([d.note.status, d.note.decided.keep, d.note.decided.cost, whControl.returnsWaiting(db)], ['done', keep, 125, 0]);
+    assert.strictEqual(whControl.decideReturn(db, n, { keep, date: '2026-12-09', at: at('2026-12-09'), newId, productOf }).error, 'whReturnDecided');
+    const b = books(db);
+    assert.strictEqual(b.b1300, b.value, 'the stock account = the stock\'s value');
+    if (!keep) {
+      assert.deepStrictEqual([d.item, round(b.b5400 - before.b5400), round(before.b5100 - b.b5100)], [null, 125, 95], 'waste: 5400, off 5100 and 5200');
+      continue;
+    }
+    const m = d.item;
+    assert.deepStrictEqual([m.kind, m.productId, m.designId, m.returned.orderNo, m.gift, wh.kindGuessed(m), wh.kindOf(db, m)], ['ready', 'tee', 'lib-9', 'POD-1409', true, false, 'ready']);
+    assert.deepStrictEqual([qty(db, W_L, m.id), stock.stockOf(db, m.id).value, round(before.b5100 - b.b5100)], [1, 125, 95]);
+    assert.ok(wh.openedIds(db).has(m.id), 'no first count needed');
+    // (It fills a matching paid order: the same library design, product and size × colour; never another.)
+    const o2 = { id: 'o10', number: 'POD-1410', createdAt: at(D), items: [{ id: 'it10', productId: 'tee', color: { id: 'white' }, size: { id: 'L' }, quantities: [{ qty: 1, size: { id: 'L' }, color: { id: 'white' } }], status: 'queued' }] };
+    db.orders.push(o2);
+    assert.deepStrictEqual(whControl.readyFor(db, o2.items[0], 'lib-9', { pieces: 1 }), { materialId: m.id, lines: [{ variantId: W_L, qty: 1 }] });
+    assert.strictEqual(whControl.readyFor(db, o2.items[0], 'lib-8', { pieces: 1 }), null);
+    // (Never in a recipe, a bulk issue, a bill or a receipt; nobody makes one by hand.)
+    assert.strictEqual(stock.cleanRecipe([{ materialId: m.id, qty: 1 }], { materials: db.materials }).error, 'recipeBlanksOnly');
+    assert.strictEqual(require('../src/finance').cleanBill({ partyId: 's1', date: D, lines: [{ materialId: m.id, qty: 1, price: 1 }] }, { materials: db.materials }).error, 'billReadyItem');
+    assert.strictEqual(wh.cleanItem(db, { name: 'X', unit: 'piece', kind: 'ready' }).error, 'whItemKind');
+    assert.strictEqual(wh.cleanItem(db, { name: m.name, unit: 'piece', note: 'x' }, { products: [TEE], cur: m }).item.returned.orderNo, 'POD-1409', 'saved again: still a returned piece');
+    // (Made waste later by Management: all of it left, at its cost, 5400.)
+    const w = whControl.wasteReady(db, m, { date: '2026-12-10', at: at('2026-12-10'), by: 'ezzat', newId });
+    assert.deepStrictEqual([w.note.type, w.note.status, w.note.returnedReady, qty(db, W_L, m.id)], ['waste', 'done', true, 0]);
+    assert.strictEqual(round(books(db).b5400 - b.b5400), 125);
+    assert.strictEqual(whControl.wasteReady(db, m, { date: '2026-12-10', at: at('2026-12-10'), newId }).error, 'whNothingLeft');
+    assert.strictEqual(whControl.wasteReady(db, db.materials[0], { date: '2026-12-10', at: at('2026-12-10'), newId }).error, 'whNotReturned');
+    const e = books(db);
+    assert.strictEqual(e.b1300, e.value);
+  }
 });
 
 test('a ready-made piece: of the item\'s product and ready design, every size on the shelf; issued, the item takes nothing more', () => {

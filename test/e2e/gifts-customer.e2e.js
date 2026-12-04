@@ -98,7 +98,7 @@ test.before(async () => {
   srv = await startServer();
   ownerToken = (await (await fetch(`${srv.base}/api/admin/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json()).token;
   // A plain extra that can be a gift (Finance → Materials, «ممكن تبقى هدية»).
-  sticker = await asOwner('POST', '/api/admin/materials', { name: 'Sticker pack', unit: 'piece', suppliers: [], gift: true });
+  sticker = await asOwner('POST', '/api/admin/materials', { name: 'Sticker pack', unit: 'piece', kind: 'blank', suppliers: [], gift: true });
   assert.ok(sticker.id, JSON.stringify(sticker));
   browser = await loadPlaywright().chromium.launch();
 });

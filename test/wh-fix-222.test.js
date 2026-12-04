@@ -83,11 +83,17 @@ test('(a) the pieces of waiting waste are no one else\'s: not another waste, an 
   const o = order(db, 1, 2);
   const iss = whOut.issueItem(db, { order: o, item: o.items[0], args: { pieces: 2, sides: 1 }, ...ctx(), productOf });
   assert.deepStrictEqual([iss.error, iss.params.free, iss.params.held, iss.params.nos], ['whWasteHeld', 0, 27, 'WST-0001, WST-0002']);
-  assert.strictEqual(whOut.cleanBulk(db, { to: 'printing', lines: WM(1) }, { productOf }).error, 'whWasteHeld');
+  // (W-95: a blank is never issued in bulk at all: it goes with an order.)
+  assert.strictEqual(whOut.cleanBulk(db, { to: 'house', houseId: '1', lines: WM(1) }, { productOf, parties: [HOUSE] }).error, 'whBulkBlank');
   assert.strictEqual(whHouse.cleanHandover(db, { houseId: '1', lines: WM(1) }, { parties: [HOUSE], productOf }).error, 'whWasteHeld');
   assert.strictEqual(qty(db, W_M), 27, 'nothing moved');
-  // (Another line, or another stock item, is not held: the film is bulk-issued as before.)
-  assert.ok(!whOut.cleanBulk(db, { to: 'printing', lines: [{ materialId: 'm-film', variantId: '', qty: 2.5 }] }, { productOf }).error);
+  // (Another line, or another stock item, is not held: the film is issued to a printer as before.)
+  const film = (q) => whOut.cleanBulk(db, { to: 'house', houseId: '1', lines: [{ materialId: 'm-film', variantId: '', qty: q }] }, { productOf, parties: [HOUSE] });
+  assert.ok(!film(2.5).error);
+  // (Film held by its own waiting waste: a bulk issue of more than is free is refused.)
+  assert.strictEqual(waste(db, [{ materialId: 'm-film', variantId: '', qty: 9 }]).status, 'waiting');
+  assert.strictEqual(film(2).error, 'whWasteHeld');
+  assert.ok(!film(1).error);
   // (Rejected: the pieces are free again.)
   whControl.decideWaste(db, first, { approve: false, why: 'they are fine', ...ctx(14), by: 'ezzat', productOf });
   const ok = whOut.issueItem(db, { order: o, item: o.items[0], args: { pieces: 2, sides: 1 }, ...ctx(15), productOf });

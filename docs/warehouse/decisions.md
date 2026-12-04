@@ -1042,31 +1042,45 @@ approved; the "Test" lines are filled in as each stage is built.
 - **Also fixed the same day:** three lines of «مكان التسليم» and «المطابع والورش» said «خاماتنا» for what goes to
   printers & workshops; they say «خاماتنا السادة» now (the English already said "our blanks").
 
-### W-95. The send panel's slip: stage 1 of pictures 1a / 1b (how it was built)
-- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead" on the plan in three stages (this is
-  stage 1; stage 2 is the place storekeeper's «سلّم» when the sender has no tick or another place covers a shortfall,
-  proposals 4 and 15; stage 3 is our free pieces already at the printer counting first and a job done with no slip
-  flagged, proposals 13 and 7).
-- **Built:** the block «الخامة اللي رايحة معاها» in the send panel, as picture 1a draws it, for whoever has «يسلّم
-  للورش ويستلم منها»; the slip made with the send; the printed slip with an order column for a slip of several
-  orders (picture 1b); the return form per order. Without the tick there is no block and the send goes as before.
-- **Choices inside the picture:**
-  - A refusal (more than the shelf, a piece already issued, a closed month, a place the person doesn't work in) is
-    checked before the files and the message, and stops the send with the warehouse's words: nothing goes out.
-  - If the shelf changes while the message goes out, the send stands and says the slip wasn't made (`slipError`); it
-    is made from «المخزن» → «الورش».
-  - Short at the place: a warning with our other places that have it free, never a stop. The slip carries what the
-    place has; the rest is transferred from «المخزن» (that place's own slip is stage 2).
-  - The «📦 إيصال تسليم خامات» button beside «إرسال» is gone where the block is (one way, not two).
-  - The button says what it does: «إرسال وتسليم الخامة (قطعتين)».
-- **Not in stage 1:** several jobs in one send (proposal 3's "Send with it" list) needs the main chat's
-  `POST /api/admin/send-batch`. The warehouse side is ready: a slip carries several jobs, `handOverForSend` takes
-  `jobs`, and «المخزن» can already make one slip for several orders (POST `…/handovers` with `jobs`). The slip's QR and
-  its picture going with the WhatsApp message (proposal 5) come later.
-- **The hook's shape** differs from the main chat's ask (#202, 3 Dec, 17:46): `whRoutes.handOverForSend(req, db, {
-  jobs: [{ order, item, job }], houseId, slip, due, at, dry })`. It needs `req` for who hands over and from where, and
-  throws the warehouse's HttpError. The wiring in the send route and the send panel was written by the «Warehouse»
-  chat in commits titled "Wiring (main chat to review)", marked `// wh:`.
+### W-95. Blanks and production supplies are two things; every item's kind saved, never guessed; ready-made pieces only from returns (the owner's rule of 3 Dec 2026)
+- **Date / who:** 3 Dec 2026, Management (the owner), #202. His words: "I need to differentiate between 2 things in
+  general: مستلزمات انتاج such as threads, paper rolls, etc, and خامات ساده / blank material such as blank t shirt, blank
+  mug, etc. That's in general, every where, a rule." The picture `docs/blanks-supplies/board.html`
+  (`blanks-vs-supplies-ar.png`) approved, and "Yes for all 3": production supplies handed to a printer or workshop
+  count as spent the day they're handed over, on that house's work (5110), anything given back goes back into stock;
+  the books get an account per kind; the shop's «الخامة: قطن» becomes «النوع: قطن». The same day: **no stock jobs ever** (nothing made without a customer's
+  order), and (his correction that evening, picture `docs/blanks-supplies/returns.html`, approved) **ready-made pieces
+  exist only as returned items** («منتج جاهز (مرتجع)», 1345).
+- **What changes in the warehouse** (replacing W-1's four kinds, W-40's "a bulk issue takes any stock item", and the
+  printing room of W-11 / W-67; answering W-93's open questions: an unlinked item is «مستلزمات إنتاج», and no stock
+  job):
+  1. Every stock item anyone adds is saved with one of three kinds: «خامة سادة» / blank, «مستلزمات إنتاج» / production supplies,
+     «تغليف» / packaging (`src/material-kinds.js`), on both screens (required on a new item; a new item not linked to a
+     product starts as production supplies). No guessing: an item saved before with no kind (or as a ready-made piece)
+     is still read (a ready-made piece as a blank; else a blank when a recipe takes it, else production supplies),
+     flagged, and listed once in «صنّف الأصناف دي» on «الأصناف» to be sorted by whoever may edit items; the list goes
+     once all are sorted.
+  2. A product's recipe takes blanks only (the server refuses anything else); an item a recipe takes stays a blank.
+  3. «صرف مستلزمات إنتاج»: production supplies to a printer or workshop by name (the houses as the hand-over slips pick
+     them), spent that day on 5110, the move naming the house. «صرف تغليف»: packaging for our packing (5150). Blanks are
+     never issued in bulk. «رجوع مستلزمات»: what a house gives back of what it holds from us comes into stock at the cost
+     it went out at. A hand-over slip is for the blanks going with a job: production supplies are refused there.
+  4. No printing room: an issue note is taken by a production person or for our packing table.
+  5. The words: «مستلزمات إنتاج» (never «مستلزمات طباعة»); a plain «خامة» becomes «خامة سادة», «صنف» or «مستلزمات
+     إنتاج» by its meaning; «المخزون» for the screen; «صنف جديد»; «مستني الخامة السادة»; «أصناف تانية من المخزن»;
+     «موردين (خامات سادة ومستلزمات)»; «إيصال تسليم خامات سادة»; «المنتجات وخاماتها السادة». The gift picker offers
+     blanks only.
+  6. **Returned ready-made pieces** (the evening's correction): nobody makes or buys one by hand (the item form,
+     Finance's screen, bills and receipts refuse the kind). A made (printed) piece back from a customer never goes back as
+     a blank: it waits for Management, who keeps it («احتفظ بيها كمنتج جاهز»: a stock item of its own, at its full cost,
+     the blank's and the printer's or workshop's, Dr 1345 / Cr 5100, 5200) or makes it waste («هالك», 5400), and can make
+     a kept one waste later, at any time. A kept piece fills a matching paid order (same design, product, colour and
+     size: the W-52 flow, now for returned pieces only) or is given as a gift; never sold at a discount. A plain item
+     (a blank sold unprinted) goes back to its blank as before. An item saved as 'ready' before, not from a return,
+     reads as a blank and is sorted again in «صنّف الأصناف دي».
+- **How:** `how-it-works.md` §11. **Tests:** `test/wh-kinds-w95.test.js`; `test/wh-ui-items.test.js`,
+  `test/wh-ui-out.test.js`, `test/admin-finance.test.js`, `test/admin-gifts.test.js`; `test/e2e/wh-out.e2e.js`,
+  `test/e2e/finance.e2e.js`.
 
 ### W-96. Done with no slip (stage 3 of pictures 1a/1b: proposal 7)
 - **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead" on stages 2 and 3 of the plan
@@ -1101,7 +1115,7 @@ approved; the "Test" lines are filled in as each stage is built.
     التسليم» and its pieces as used (−), not ⇄.
 
 ### W-97. The send panel's slip: stage 2, a slip that waits for the place's «سلّم» (proposals 4 and 15)
-- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead for both" (stages 2 and 3 of W-95's
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead for both" (stages 2 and 3 of W-99's
   plan; pictures 1a / 1b and proposals 4 and 15 approved in W-93).
 - **Built:**
   - Proposal 15: whoever sends without «يسلّم للمطابع والورش ويستلم منهم» (Operations), or from a place they don't
@@ -1150,6 +1164,34 @@ approved; the "Test" lines are filled in as each stage is built.
   - Whoever sees no quantities is told a job takes from them (`takesHouse`), without the numbers.
 - **Wiring (main chat to review):** `public/js/admin.js` gives the block the printer's or workshop's id; the send
   route answers `slipAside` (`// wh:` in `src/app.js`).
+
+### W-99. The send panel's slip: stage 1 of pictures 1a / 1b (how it was built)
+- **Number:** first written as W-95 on the Warehouse branch (and so in its note on #202 of 3 Dec); W-95 is the main
+  chat's blanks vs production supplies rule, live on 3 Dec, so this one is W-99.
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead" on the plan in three stages (this is
+  stage 1; stage 2 is the place storekeeper's «سلّم» when the sender has no tick or another place covers a shortfall,
+  proposals 4 and 15; stage 3 is our free pieces already at the printer counting first and a job done with no slip
+  flagged, proposals 13 and 7).
+- **Built:** the block «الخامة اللي رايحة معاها» in the send panel, as picture 1a draws it, for whoever has «يسلّم
+  للورش ويستلم منها»; the slip made with the send; the printed slip with an order column for a slip of several
+  orders (picture 1b); the return form per order. Without the tick there is no block and the send goes as before.
+- **Choices inside the picture:**
+  - A refusal (more than the shelf, a piece already issued, a closed month, a place the person doesn't work in) is
+    checked before the files and the message, and stops the send with the warehouse's words: nothing goes out.
+  - If the shelf changes while the message goes out, the send stands and says the slip wasn't made (`slipError`); it
+    is made from «المخزن» → «الورش».
+  - Short at the place: a warning with our other places that have it free, never a stop. The slip carries what the
+    place has; the rest is transferred from «المخزن» (that place's own slip is stage 2).
+  - The «📦 إيصال تسليم خامات» button beside «إرسال» is gone where the block is (one way, not two).
+  - The button says what it does: «إرسال وتسليم الخامة (قطعتين)».
+- **Not in stage 1:** several jobs in one send (proposal 3's "Send with it" list) needs the main chat's
+  `POST /api/admin/send-batch`. The warehouse side is ready: a slip carries several jobs, `handOverForSend` takes
+  `jobs`, and «المخزن» can already make one slip for several orders (POST `…/handovers` with `jobs`). The slip's QR and
+  its picture going with the WhatsApp message (proposal 5) come later.
+- **The hook's shape** differs from the main chat's ask (#202, 3 Dec, 17:46): `whRoutes.handOverForSend(req, db, {
+  jobs: [{ order, item, job }], houseId, slip, due, at, dry })`. It needs `req` for who hands over and from where, and
+  throws the warehouse's HttpError. The wiring in the send route and the send panel was written by the «Warehouse»
+  chat in commits titled "Wiring (main chat to review)", marked `// wh:`.
 
 ## Questions asked along the way (each says when it was answered)
 

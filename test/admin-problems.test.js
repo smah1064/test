@@ -389,25 +389,25 @@ test('Today: the card\'s line says how many waited more than a working day with 
 });
 
 test('Today: only the cards with something are shown; the quiet ones fold into one line with their names, and come back when they have something', () => {
-  const counts = { review: 2, late: 0, fresh: 4, toMake: 7, ready: 1, approvals: 3, transfers: 0, billsOverdue: 0, jobsUnpriced: 0, lowStock: 0, problemsOpen: 0 };
+  const counts = { review: 2, late: 0, fresh: 4, toMake: 7, ready: 1, approvals: 3, transfers: 0, billsOverdue: 0, jobsUnpriced: 0, lowBlanks: 0, lowSupplies: 0, lowPackaging: 0, problemsOpen: 0 };
   const html = today({ counts }, ['owner']);
   const grid = html.slice(html.indexOf('<div class="na-needs">'), html.indexOf('<button type="button" class="na-allgood"'));
   assert.deepStrictEqual([...grid.matchAll(/data-need="(\w+)"/g)].map((m) => m[1]), ['review', 'fresh', 'toMake', 'ready', 'approvals'], 'the cards with something, in the set\'s order');
   assert.doesNotMatch(grid, /na-need zero/);
   // The line: a button, folded, with how many and their names.
   const line = html.match(/<button type="button" class="na-allgood" data-quiet-toggle aria-expanded="false" aria-controls="na-quiet">[\s\S]*?<\/button>/)[0];
-  assert.match(line, /<span class="ok" aria-hidden="true">✓<\/span><span class="txt"><b>كل ده تمام دلوقتي \(٥\)<\/b><small>طلبات متأخرة · تحويلات مستنية مراجعة · موردين ومطابع وورش ليهم فواتير فات ميعادها · شغل من غير سعر · خامات قربت تخلص<\/small><\/span>/);
+  assert.match(line, /<span class="ok" aria-hidden="true">✓<\/span><span class="txt"><b>كل ده تمام دلوقتي \(٦\)<\/b><small>طلبات متأخرة · تحويلات مستنية مراجعة · موردين ومطابع وورش ليهم فواتير فات ميعادها · شغل من غير سعر · خامات سادة قربت تخلص · مستلزمات إنتاج قربت تخلص<\/small><\/span>/);
   // Under it, folded: the same cards as the zero cards were (not buttons, «مفيش حاجة دلوقتي»).
   const quiet = html.slice(html.indexOf('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
   assert.ok(html.includes('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
-  assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['late', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowStock']);
+  assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['late', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies'], '(packaging only while some is low)');
   // English, Operations.
-  const ops = today({ counts: { toMake: 7, review: 2, late: 1, ready: 1, houseBack: 0, waitingItem: 0, lowStock: 0 } }, ['operations'], undefined, 'en');
-  assert.match(ops, /<b>All clear right now \(3\)<\/b><small>Back, to check · Orders waiting for an item · Materials running low<\/small>/);
+  const ops = today({ counts: { toMake: 7, review: 2, late: 1, ready: 1, houseBack: 0, waitingItem: 0, lowBlanks: 0, lowSupplies: 0, lowPackaging: 0 } }, ['operations'], undefined, 'en');
+  assert.match(ops, /<b>All clear right now \(4\)<\/b><small>Back, to check · Orders waiting for an item · Blanks running low · Production supplies running low<\/small>/);
   // A quiet card with something again: back among the others, out of the line.
   const back = today({ counts: { ...counts, transfers: 2 } }, ['owner']);
   assert.match(back.slice(0, back.indexOf('class="na-allgood"')), /<button type="button" class="na-need urgent[^"]*" data-need="transfers"/);
-  assert.match(back, /كل ده تمام دلوقتي \(٤\)/);
+  assert.match(back, /كل ده تمام دلوقتي \(٥\)/);
   assert.doesNotMatch(back.slice(back.indexOf('class="na-allgood"')), /data-need="transfers"/);
   // Nothing quiet: no line. Everything quiet: the line alone, under the heading.
   const busy = today({ counts: { review: 1, late: 1 } }, ['owner']);

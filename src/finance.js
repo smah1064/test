@@ -1,5 +1,6 @@
 'use strict';
 const { amountText, commaAsDecimal } = require('../public/js/amount-text.js');
+const kinds = require('./material-kinds');
 
 /**
  * The finance panel's money rules (owner's plan, 29 Nov 2026: suppliers, printing houses and the cash book).
@@ -109,6 +110,8 @@ function cleanBill(body, { materials = [] } = {}) {
     if (!l || typeof l !== 'object') return { error: 'billLines' };
     const mat = l.materialId ? materials.find((m) => m.id === l.materialId) : null;
     if (l.materialId && !mat) return { error: 'badMaterial' };
+    // (wh: W-95, the owner's rule of 3 Dec 2026: a ready-made piece only comes from a customer's return, never bought.)
+    if (mat && mat.kind === 'ready') return { error: 'billReadyItem', params: { name: mat.name } };
     const what = text(l.text, 120) || (mat ? mat.name : '');
     if (!what) return { error: 'billLineText' };
     const qty = amountOf(l.qty, { min: 0.001, max: 1e6, places: 3 });
@@ -117,10 +120,16 @@ function cleanBill(body, { materials = [] } = {}) {
     if (price === undefined) return { error: 'badAmount' };
     // (A line for a material is in the material's own unit: it comes into stock as typed, so "2 cartons" of a material
     // counted in pieces would be 2 pieces. Review, 29 Nov.)
-    // (acct: a line with no material may name the account it goes to in the books, e.g. 6500 for a repair; the
-    // default is materials used, 5100. Accounting plan §5.5.)
+    // (acct: a line with no material may name the account it goes to in the books, e.g. 6500 for a repair, or its kind
+    // (D-73, Management 3 Dec 2026, #202: 'blank' → 5100, 'supply' → 5110, 'packaging' → 5150, src/material-kinds.js).
+    // With neither, the books put it on 5110 flagged «من غير نوع» (src/ledger.js NO_KIND_ACCOUNT), never "blanks" by
+    // default. Accounting plan §5.5.)
     let account = !mat && l.account != null && l.account !== '' ? String(l.account) : null;
-    if (account && !/^(1500|5[1-5]00|6\d{3})$/.test(account)) return { error: 'badAccount' };
+    if (account && !/^(1500|5100|5110|5150|5[2-5]00|6\d{3})$/.test(account)) return { error: 'badAccount' };
+    if (!mat && !account && l.kind != null && l.kind !== '') {
+      if (!kinds.isKind(l.kind)) return { error: 'badAccount' };
+      account = kinds.usedAccount(l.kind);
+    }
     // («ده أصل (ماكينة)», D-50, Management 2 Dec 2026: a machine bought with this bill, spread over its years. Not a
     // material line. It goes to 1500, and saving the bill makes the machine in «الشركاء والأصول».)
     let asset = null;
@@ -451,7 +460,7 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
     if (e.kind === 'payment') return `${ar ? 'دفعة' : 'Payment'} (${placeName(e.placeId)})${e.ref ? ` ${e.ref}` : ''}`;
     if (e.kind === 'cheque') return `${ar ? 'شيك' : 'Cheque'} ${e.no || ''}`; // (acct: stage 3)
     if (e.kind === 'asset') return `${ar ? 'أصل' : 'Machine'}: ${e.text || ''}`; // (acct: stage 5)
-    if (e.kind === 'gap') return `${ar ? 'خامات على الورشة' : 'Our pieces charged to them'}: ${e.text || ''}`; // (wh: stage 3)
+    if (e.kind === 'gap') return `${ar ? 'خامات سادة على الورشة' : 'Our blanks charged to them'}: ${e.text || ''}`; // (wh: stage 3)
     if (e.kind === 'extra') return `${ar ? 'مصاريف زيادة على فاتورة' : 'Extra charge on invoice'} ${e.no || ''}: ${e.text || ''}`; // (ni: D-72)
     return `${ar ? 'مرتجع / خصم' : 'Return / discount'}: ${e.text}`;
   };

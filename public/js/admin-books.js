@@ -407,7 +407,8 @@ window.AdminBooks = (() => {
     </tbody></table></div>`;
   }
   function balanceHtml(x, r) {
-    const sec = (title, rows, total) => `<tr class="h"><td>${esc(title)}</td><td></td></tr>${rows.map((l) => accRow(l.code, l.name, l.amount)).join('') || `<tr><td class="in muted">${esc(t('bk.st.none'))}</td><td></td></tr>`}<tr class="t"><td>${esc(t('bk.st.total'))}</td><td>${num(total)}</td></tr>`;
+    // (D-73: a group (1300 «المخزون») with its total, its kinds' accounts under it, a step further in.)
+    const sec = (title, rows, total) => `<tr class="h"><td>${esc(title)}</td><td></td></tr>${rows.map((l) => accRow(l.code, l.name, l.amount, { cls: l.group ? 'in bk-grp' : l.parent ? 'in bk-sub' : 'in' })).join('') || `<tr><td class="in muted">${esc(t('bk.st.none'))}</td><td></td></tr>`}<tr class="t"><td>${esc(t('bk.st.total'))}</td><td>${num(total)}</td></tr>`;
     return `<div class="na-card"><h2 class="na-h2">${esc(t('bk.rep.balance'))}<small>${esc(t('bk.rep.onDay', { d: longDay(r.to) }))} · ${esc(t('bk.rep.egp'))}</small></h2><table class="ac-st"><tbody>
       ${sec(t('bk.bs.have'), x.assets, x.totalAssets)}
       ${sec(t('bk.bs.owe'), x.liabilities, x.totalLiabilities)}
@@ -420,7 +421,7 @@ window.AdminBooks = (() => {
   }
   /** The trial balance, or the general ledger's list of accounts (each opens to its lines). */
   function trialHtml(x, r, asLedger) {
-    const rows = x.rows.map((l) => `<tr class="${S.account === l.code ? 'on' : ''}"><td class="bk-code">${esc(boxNum(l.code))}</td><td><button type="button" class="bk-lnk" data-bk-acc="${esc(l.code)}">${esc(tr(l.name))}</button></td>${asLedger ? `<td class="n">${num(l.opening)}</td>` : ''}<td class="n">${num(l.debit)}</td><td class="n">${num(l.credit)}</td><td class="n">${l.closingDebit ? num(l.closingDebit) : ''}</td><td class="n">${l.closingCredit ? num(l.closingCredit) : ''}</td></tr>`).join('');
+    const rows = x.rows.map((l) => `<tr class="${S.account === l.code ? 'on' : ''}${l.parent ? ' bk-sub' : ''}"><td class="bk-code">${esc(boxNum(l.code))}</td><td><button type="button" class="bk-lnk" data-bk-acc="${esc(l.code)}">${esc(tr(l.name))}</button></td>${asLedger ? `<td class="n">${num(l.opening)}</td>` : ''}<td class="n">${num(l.debit)}</td><td class="n">${num(l.credit)}</td><td class="n">${l.closingDebit ? num(l.closingDebit) : ''}</td><td class="n">${l.closingCredit ? num(l.closingCredit) : ''}</td></tr>`).join('');
     const head = `<tr><th>${esc(t('bk.tb.code'))}</th><th>${esc(t('bk.tb.account'))}</th>${asLedger ? `<th class="n">${esc(t('bk.tb.opening'))}</th>` : ''}<th class="n">${esc(t('bk.tb.debit'))}</th><th class="n">${esc(t('bk.tb.credit'))}</th><th class="n">${esc(t('bk.tb.closeDebit'))}</th><th class="n">${esc(t('bk.tb.closeCredit'))}</th></tr>`;
     const foot = `<tr><td></td><td>${esc(t('bk.st.total'))}</td>${asLedger ? '<td></td>' : ''}<td class="n">${num(x.debit)}</td><td class="n">${num(x.credit)}</td><td class="n">${num(x.closingDebit)}</td><td class="n">${num(x.closingCredit)}</td></tr>`;
     return `<div class="na-card"><h2 class="na-h2">${esc(t(asLedger ? 'bk.rep.ledger' : 'bk.rep.trial'))}<small>${esc(rangeWords(r))} · ${esc(t('bk.rep.egp'))}</small></h2>${asLedger ? `<p class="muted small">${esc(t('bk.rep.ledgerHint'))}</p>` : ''}
@@ -436,7 +437,7 @@ window.AdminBooks = (() => {
       const label = [kindWord(src), /^[سص]-\d+$/.test(src.label || '') ? shownNo(src.label) : src.label, src.receiptNo && src.label !== src.receiptNo ? `· ${shownNo(src.receiptNo)}` : ''].filter(Boolean).join(' ');
       const open = src.go ? `<button type="button" class="ac-link bk-src" data-bk-go='${esc(JSON.stringify(src.go))}'>${esc(label || t('bk.src.open'))}</button>` : esc(label);
       const flag = l.flag ? ` <span class="na-tag amber">${esc(t(`bk.flag.${l.flag}`))}</span>` : '';
-      return `<tr><td>${esc(shortDay(l.date))} · <bdi dir="auto">${esc(tr(l.memo))}</bdi>${l.party || l.name ? ` <small class="muted">${esc(l.name || '')}</small>` : ''}${flag}</td><td>${open}</td><td class="n">${l.debit ? num(l.debit) : `(${num(l.credit)})`}</td><td class="n muted">${num(l.balance)}</td></tr>`;
+      return `<tr><td>${esc(shortDay(l.date))} · <bdi dir="auto">${esc(tr(l.memo))}</bdi>${l.party || l.name ? ` <small class="muted">${esc(l.name || '')}</small>` : ''}${l.account ? ` <small class="muted">${esc(boxNum(l.account))}</small>` : ''}${flag}</td><td>${open}</td><td class="n">${l.debit ? num(l.debit) : `(${num(l.credit)})`}</td><td class="n muted">${num(l.balance)}</td></tr>`;
     }).join('');
     const rep = t(`bk.rep.${S.report}`);
     return `<div class="na-card bk-drill"><div class="ac-head"><h2 class="na-h2">${esc(tr(g.account.name))} <small>${esc(boxNum(g.account.code))}</small></h2><button class="btn btn-sm" type="button" data-bk-acc-close>${esc(t('bk.drill.close'))}</button></div>
@@ -507,7 +508,7 @@ window.AdminBooks = (() => {
     if (!s || !f) return '';
     const autoRows = Object.entries(s.auto || {}).map(([code, v]) => {
       const a = (s.accounts || []).find((x) => x.code === code);
-      return amountBox(`auto-${code}`, String(Math.abs(v)), tr(a ? a.name : code), t(code === '1300' ? 'bk.op.autoStock' : 'bk.op.autoCustomers'), { ro: true });
+      return amountBox(`auto-${code}`, String(Math.abs(v)), tr(a ? a.name : code), t(code.startsWith('13') && code !== '1320' ? 'bk.op.autoStock' : 'bk.op.autoCustomers'), { ro: true });
     }).join('');
     const partiesShown = s.parties.filter((p) => f.parties[p.id] !== '' || S.showAllParties);
     const opening = `<div class="na-card bk-opening"><div class="ac-head"><h2 class="na-h2">${esc(t('bk.op.title'))}<small>${esc(t('bk.op.sub'))}</small></h2>
@@ -548,7 +549,7 @@ window.AdminBooks = (() => {
   }
   function manualHtml(s) {
     const m = S.manual || (S.manual = { date: s.today, memo: '', lines: [{ account: '', debit: '', credit: '' }, { account: '', debit: '', credit: '' }] });
-    const opts = (sel) => `<option value="">${esc(t('bk.man.pick'))}</option>${s.accounts.filter((a) => !a.archived).map((a) => `<option value="${esc(a.code)}"${a.code === sel ? ' selected' : ''}>${esc(boxNum(a.code))} · ${esc(tr(a.name))}</option>`).join('')}`;
+    const opts = (sel) => `<option value="">${esc(t('bk.man.pick'))}</option>${s.accounts.filter((a) => !a.archived && !a.group).map((a) => `<option value="${esc(a.code)}"${a.code === sel ? ' selected' : ''}>${esc(boxNum(a.code))} · ${esc(tr(a.name))}</option>`).join('')}`;
     const sums = manualSums(m.lines);
     const list = (s.manual || []).map((x) => `<tr><td>${esc(shortDay(x.date))}</td><td><bdi dir="auto">${esc(x.memo)}</bdi><br><small class="muted">${esc(whoName(x.byName))}</small></td><td class="n">${num(x.lines.reduce((n, l) => n + (l.debit || 0), 0))}</td><td class="n"><button class="btn btn-sm" type="button" data-bk-man-void="${esc(x.id)}">${esc(t('bk.man.void'))}</button></td></tr>`).join('');
     return `<div class="na-card bk-manual"><h2 class="na-h2">${esc(t('bk.man.title'))} ${mgmtTag()}<small>${esc(t('bk.man.sub'))}</small></h2>

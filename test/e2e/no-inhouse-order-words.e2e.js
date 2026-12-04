@@ -3,7 +3,7 @@
 // No printing in house (Management, 3 Dec 2026: the approved pictures ni-5 and ni-6, #240 "yes for all"). Every item
 // is made at a printer or workshop, so the customer reads "made just for you": on the order page each item «هنبدأ فيه
 // قريب» / «بنجهّزه» / «جاهز، وبنغلّفه», the steps «استلمنا الطلب · بنجهّزه · جاهز · اتشحن · وصل», «في التنفيذ … منتجين،
-// وكل واحد بيتعمل مخصوص ليك», and the paid box says «بدأنا نجهّز طلبك.» once the order is being made («الطباعة هتبدأ
+// بينتجوا مخصوص ليك» (the owner's word, #246), and the paid box says «بدأنا نجهّز طلبك.» once the order is being made («الطباعة هتبدأ
 // قريب.» before anything is sent). The home page's steps 2 and 3, and the footer, in their new words.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -19,11 +19,11 @@ const WORDS = {
     steps: ['استلمنا الطلب', 'بنجهّزه', 'جاهز', 'اتشحن', 'وصل'],
     item: { queued: 'هنبدأ فيه قريب', printing: 'بنجهّزه', printed: 'جاهز، وبنغلّفه' },
     bar: ['هنبدأ فيه قريب', 'بنجهّزه', 'جاهز، وبنغلّفه', 'اتشحن', 'وصل'],
-    meta: /^في التنفيذ، اتطلب يوم .+، منتجين، وكل واحد بيتعمل مخصوص ليك$/,
+    meta: /^في التنفيذ، اتطلب يوم .+، منتجين، بينتجوا مخصوص ليك$/,
     soon: 'الطباعة هتبدأ قريب.',
     started: 'بدأنا نجهّز طلبك.',
     now: 'دلوقتي: منتجاتك بتتعمل مخصوص ليك.',
-    footer: 'إبداع: طباعة حسب الطلب، معمولة مخصوص ليك.',
+    footer: 'إبداع: بينتج مخصوص ليك حسب طلبك.',
     step2: ['يتعمل مخصوص ليك', 'كل قطعة ليها ملف طباعة خاص بيها، وبتتعمل على تصميمك أنت.'],
     step3: 'بنوصّل لأي مكان في مصر، وتابع كل قطعة لحد ما توصلك.',
   },
@@ -31,11 +31,11 @@ const WORDS = {
     steps: ['Order received', 'Being made', 'Ready', 'Shipped', 'Delivered'],
     item: { queued: 'Starting soon', printing: 'Being made', printed: 'Ready, packing' },
     bar: ['Starting soon', 'Being made', 'Ready, packing', 'Shipped', 'Delivered'],
-    meta: /^In production · placed on .+ · 2 items, each made just for you$/,
+    meta: /^In production · placed on .+ · 2 items, produced for you$/,
     soon: 'Printing starts soon.',
     started: "We've started on your order.",
     now: 'Now: Your items are being made just for you.',
-    footer: 'ebda3: print on demand, made just for you.',
+    footer: 'ebda3: produced for you, to order.',
     step2: ['Made just for you', 'Your item gets its own print-ready file and is made to your design.'],
     step3: 'Delivered anywhere in Egypt. Follow each item until it reaches your door.',
   },

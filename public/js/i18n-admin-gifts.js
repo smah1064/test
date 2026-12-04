@@ -2,7 +2,7 @@
  * Admin → «أضف هدية» / "Add a gift" (Gifts, release 1; owner's design of 29 Nov 2026, screen "1b. Adding a gift"):
  * the dialog Management opens from an order to add a free gift before it ships (public/js/admin-gifts.js). English and
  * Egyptian Arabic; the people who run the shop are «الإدارة» / "Management"; the site is never «محل»; in Arabic the list
- * separator is «، » (never "·" next to digits). A material's units and quantities are the materials screen's own words
+ * separator is «، » (never "·" next to digits). A stock item's units and quantities are the stock screen's own words
  * (fin.unit.*, fin.u.* in i18n-admin-finance.js).
  */
 Object.assign(window.POD_STRINGS, {
@@ -37,10 +37,11 @@ Object.assign(window.POD_STRINGS, {
   'giftDlg.leftNeg': ['Below zero: {qty}', 'بالسالب: {qty}'],
   'giftDlg.qtyExtra': ['How many?', 'الكمية'],
   'giftDlg.qtyHintDec': ['A number like 1 or 0.5', 'رقم زي ١ أو ٠٫٥'],
-  'giftDlg.noMats': ['Nothing can be given from stock yet. In Materials and stock, tick “Can be given as a gift” on what you give.', 'لسه مفيش حاجة من المخزون تنفع هدية. من «الخامات والمخزون» علّم على «ينفع هدية» في الحاجات اللي بتديها.'],
-  'giftDlg.goMats': ['Open Materials and stock', 'افتح «الخامات والمخزون»'],
-  'giftDlg.matsLoading': ['Getting the materials…', 'بنجيب الخامات…'],
-  'giftDlg.matsFailed': ['The materials didn\'t load.', 'الخامات ماتحمّلتش.'],
+  // (W-95, the owner's rule of 3 Dec 2026: a gift from stock is a blank, never production supplies or packaging.)
+  'giftDlg.noMats': ['Nothing can be given from stock yet. In Stock, tick “Can be given as a gift” on the blanks you give.', 'لسه مفيش حاجة من المخزون تنفع هدية. من «المخزون» علّم على «ينفع هدية» في الخامات السادة اللي بتديها.'],
+  'giftDlg.goMats': ['Open Stock', 'افتح «المخزون»'],
+  'giftDlg.matsLoading': ['Getting the blanks…', 'بنجيب الخامات السادة…'],
+  'giftDlg.matsFailed': ['The blanks didn\'t load.', 'الخامات السادة ماتحمّلتش.'],
   'giftDlg.retry': ['Try again', 'جرّب تاني'],
   // The message and the surprise
   'giftDlg.message': ['A message for the customer (optional)', 'رسالة للعميل (اختياري)'],

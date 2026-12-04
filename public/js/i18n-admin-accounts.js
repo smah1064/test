@@ -32,7 +32,17 @@ Object.assign(window.POD_STRINGS, {
   'acc.nOrders.one': ['1 order', 'طلب واحد'], 'acc.nOrders.two': ['2 orders', 'طلبين'], 'acc.nOrders.few': ['{n} orders', '{n} طلبات'], 'acc.nOrders.many': ['{n} orders', '{n} طلب'],
   'acc.nItems.one': ['1 item', 'قطعة واحدة'], 'acc.nItems.two': ['2 items', 'قطعتين'], 'acc.nItems.few': ['{n} items', '{n} قطع'], 'acc.nItems.many': ['{n} items', '{n} قطعة'],
   'acc.making': ['Product and making costs', 'تكلفة المنتجات والتنفيذ'],
-  'acc.makingSub': ['blank + the printer’s or workshop’s price + packaging', 'القطعة السادة + سعر المطبعة/الورشة + التغليف'],
+  'acc.makingSub': ['blank + the printer’s or workshop’s price + packaging', 'الخامة السادة + سعر المطبعة/الورشة + التغليف'],
+  // «مستلزمات إنتاج اتصرفت» (D-73, the owner's picture point 5, #202): production supplies used in the period, on their own line.
+  'acc.suppliesUsed': ['Production supplies used', 'مستلزمات إنتاج اتصرفت'],
+  'acc.suppliesUsedSub': ['thread, paper rolls, film, ink… handed to printers & workshops or used, at what they cost', 'خيط، رول ورق، فيلم، حبر… اتسلّمت للمطابع والورش أو اتصرفت، بتكلفتها'],
+  // (D-73, 3 Dec evening: a made item a customer returned and Management kept: its full cost back into stock, 1345.)
+  'acc.readyBack': ['Returned made items kept in stock', 'منتجات مرتجعة دخلت المخزن'],
+  'acc.readyBackSub': ['their full cost (blank + the printer’s or workshop’s price) comes back off the costs', 'تكلفتها كاملة (الخامة السادة + سعر المطبعة/الورشة) رجعت من التكاليف'],
+  'acc.partsSupply': [' + production supplies {v}', ' + مستلزمات إنتاج {v}'],
+  'acc.partsPack': [' + packaging {v}', ' + تغليف {v}'],
+  'acc.cat.blanks': ['Blanks', 'خامات سادة'],
+  'acc.cat.supplies': ['Production supplies', 'مستلزمات إنتاج'],
   'acc.marginLine': ['margin {v}%', 'هامش {v}٪'],
   'acc.approx': ['approximate', 'تقريبي'],
   // «الهدايا اللي اتبعتت»: a gift copy with nothing recorded for its cost (never «٠ ج.م.»: QA #99, G-6).
@@ -71,7 +81,7 @@ Object.assign(window.POD_STRINGS, {
   'acc.th.costs': ['Costs per piece (EGP)', 'التكاليف على القطعة (ج.م)'],
   'acc.mgmtOnly': ['Management only', 'للإدارة بس'],
   'acc.th.price': ['Price', 'السعر'],
-  'acc.th.blank': ['Blank product', 'المنتج الخام'],
+  'acc.th.blank': ['Blank', 'الخامة السادة'],
   'acc.th.make1': ['Printer’s or workshop’s price (1st side)', 'سعر المطبعة/الورشة (أول وش)'],
   'acc.th.makeN': ['Printer’s or workshop’s price (extra side)', 'سعر المطبعة/الورشة (وش زيادة)'],
   'acc.th.emb': ['Embroidery', 'تطريز'],

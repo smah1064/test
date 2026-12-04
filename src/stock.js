@@ -25,6 +25,8 @@
  */
 
 const { amountText, commaAsDecimal } = require('../public/js/amount-text.js');
+// (W-95: three kinds; 'ready', on items saved before the owner's change of 3 Dec 2026, is none any more.)
+const KINDS = require('./material-kinds').KINDS.filter((k) => k !== 'ready');
 
 const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
@@ -51,12 +53,18 @@ function priceOf(v, { min = 0, max = 1e7 } = {}) {
 }
 
 // ---------- Materials ----------
-/** A material as sent: { name, unit, lowAt?, suppliers: [{ partyId, price }], note? }. */
-function cleanMaterial(body, { parties = [] } = {}) {
+/**
+ * A material (a stock item) as sent: { name, unit, kind?, lowAt?, suppliers: [{ partyId, price }], note? }.
+ * `kind` (W-95, the owner's rule of 3 Dec 2026, #202: blanks «خامات سادة» and production supplies «مستلزمات إنتاج» are two
+ * things, no guessing): one of src/material-kinds.js KINDS; `needKind` (a new item, on either screen): it must be sent.
+ * Not sent on a change: left out, so the item keeps its own (src/warehouse.js keepOf).
+ */
+function cleanMaterial(body, { parties = [], needKind = false } = {}) {
   const b = body && typeof body === 'object' ? body : {};
   const name = text(b.name, 80);
   if (!name) return { error: 'materialName' };
   if (!UNITS.includes(b.unit)) return { error: 'materialUnit' };
+  if ((b.kind !== undefined || needKind) && !KINDS.includes(b.kind)) return { error: 'whItemKind' };
   const lowAt = b.lowAt === undefined || b.lowAt === null || b.lowAt === '' ? null : qtyOf(b.lowAt, { min: 0 });
   if (lowAt === undefined) return { error: 'badQty' };
   const list = Array.isArray(b.suppliers) ? b.suppliers : [];
@@ -70,7 +78,7 @@ function cleanMaterial(body, { parties = [] } = {}) {
     suppliers.push({ partyId: x.partyId, price });
   }
   // (Ticked "can be a gift": offered in an order's «أضف هدية». Owner, 29 Nov.)
-  return { material: { name, unit: b.unit, lowAt, suppliers, ...(text(b.note, 200) ? { note: text(b.note, 200) } : {}), ...(b.archived === true ? { archived: true } : {}), ...(b.gift === true ? { gift: true } : {}) } };
+  return { material: { name, unit: b.unit, ...(b.kind !== undefined ? { kind: b.kind } : {}), lowAt, suppliers, ...(text(b.note, 200) ? { note: text(b.note, 200) } : {}), ...(b.archived === true ? { archived: true } : {}), ...(b.gift === true ? { gift: true } : {}) } };
 }
 const materialOf = (db, id) => (db.materials || []).find((m) => m.id === id) || null;
 /** The highest price on the suppliers' lists, or null. */
@@ -256,17 +264,27 @@ function transfer(db, { materialId, qty, from = {}, to = {}, date, at, id, by = 
 }
 
 // ---------- Recipes ----------
-/** A product's recipe as sent: [{ materialId, qty, per: 'piece'|'side' }] (what one piece uses). */
-function cleanRecipe(list, { materials = [] } = {}) {
+/**
+ * A product's recipe as sent: [{ materialId, qty, per: 'piece'|'side' }] (what one piece uses). W-95 (the owner's rule,
+ * 3 Dec 2026, #202): blanks only («خامة سادة»: the mug, the T-shirt), per piece; a production supply, packaging or a
+ * ready-made piece is refused ('recipeBlanksOnly'). An item saved before the kinds (none saved) is taken only when a
+ * recipe already takes it (`recipes`: db.recipes; it reads as a blank there), until it is sorted.
+ */
+function cleanRecipe(list, { materials = [], recipes = null } = {}) {
   if (!Array.isArray(list) || list.length > 30) return { error: 'badRecipe' };
   const out = [];
+  const used = recipes ? new Set(Object.values(recipes).flatMap((r) => (Array.isArray(r) ? r.filter((y) => y && y.per !== 'side').map((y) => y.materialId) : []))) : null;
   for (const x of list) {
-    if (!x || !materials.some((m) => m.id === x.materialId && !m.archived)) return { error: 'badRecipe' };
+    const m = x ? materials.find((y) => y.id === x.materialId && !y.archived) : null;
+    if (!m) return { error: 'badRecipe' };
     if (out.some((y) => y.materialId === x.materialId)) return { error: 'badRecipe' };
     const qty = qtyOf(x.qty, { min: 0.001, max: 1e5 });
     if (qty === undefined) return { error: 'badQty' };
-    // (Blanks only: the mug, the T-shirt, per piece. Printing supplies are in the printing cost. Owner, 29 Nov.)
+    // (Blanks only, per piece. Owner, 29 Nov; and W-95, 3 Dec: production supplies go to a printer or workshop by name.)
     if (x.per === 'side') return { error: 'recipeBlanksOnly' };
+    // (A returned ready-made piece (W-95) is never in a recipe; an item saved as 'ready' before reads as unsorted.)
+    if (m.kind === 'ready' && m.returned) return { error: 'recipeBlanksOnly' };
+    if (KINDS.includes(m.kind) ? m.kind !== 'blank' : used && !used.has(m.id)) return { error: 'recipeBlanksOnly' };
     out.push({ materialId: x.materialId, qty, per: 'piece' });
   }
   return { recipe: out };

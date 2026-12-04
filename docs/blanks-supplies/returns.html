@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Cairo; src: url(../../public/fonts/files/cairo-arabic-400-normal.woff2); font-weight: 400; }
+@font-face { font-family: Cairo; src: url(../../public/fonts/files/cairo-arabic-700-normal.woff2); font-weight: 700; }
+@font-face { font-family: Cairo; src: url(../../public/fonts/files/cairo-latin-400-normal.woff2); font-weight: 400; unicode-range: U+0000-00FF; }
+@font-face { font-family: Cairo; src: url(../../public/fonts/files/cairo-latin-700-normal.woff2); font-weight: 700; unicode-range: U+0000-00FF; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #f4f1ec; font-family: Cairo, sans-serif; color: #1f2937; width: 1240px; padding: 28px; }
+h1 { font-size: 26px; margin: 0 0 4px; }
+.sub { color: #6b7280; margin: 0 0 18px; font-size: 15px; }
+.flow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+.step { background: #fff; border-radius: 14px; padding: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+.step h2 { font-size: 17px; margin: 0 0 2px; display: flex; gap: 8px; align-items: center; }
+.n { width: 26px; height: 26px; border-radius: 50%; background: #111827; color: #fff; display: inline-grid; place-items: center; font-size: 14px; flex: none; }
+.who { font-size: 12px; color: #6b7280; margin: 0 0 10px; }
+.box { border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px; margin-bottom: 10px; }
+.row { display: flex; gap: 10px; align-items: center; }
+.pic { width: 58px; height: 58px; border-radius: 10px; background: linear-gradient(135deg,#e0e7ff,#fde68a); display: grid; place-items: center; font-size: 26px; flex: none; }
+.t { font-weight: 700; font-size: 14px; }
+.m { font-size: 12px; color: #6b7280; }
+.opt { border: 2px solid #e5e7eb; border-radius: 10px; padding: 7px 10px; margin-top: 7px; font-size: 13px; }
+.opt.on { border-color: #2563eb; background: #eff6ff; }
+.opt.off { color: #9ca3af; background: #f9fafb; }
+.btn { display: inline-block; border-radius: 9px; padding: 6px 12px; font-size: 13px; font-weight: 700; margin-top: 8px; margin-inline-end: 6px; }
+.b1 { background: #16a34a; color: #fff; } .b2 { background: #fff; color: #b91c1c; border: 1px solid #fecaca; } .b3 { background: #2563eb; color: #fff; } .b4 { background: #fff; border: 1px solid #d1d5db; }
+.card { display: inline-block; border: 1px solid #fde68a; background: #fffbeb; border-radius: 10px; padding: 6px 10px; font-size: 13px; margin-bottom: 10px; }
+.card b { font-size: 18px; }
+.cost { font-size: 12px; background: #f3f4f6; border-radius: 8px; padding: 4px 8px; margin-top: 6px; display: inline-block; }
+.chip { display: inline-block; border-radius: 999px; padding: 0 9px; font-size: 12px; font-weight: 700; background: #dcfce7; color: #166534; margin-inline-end: 4px; }
+.note { font-size: 12px; color: #92400e; background: #fef3c7; border-radius: 8px; padding: 6px 8px; margin-top: 6px; }
+.rules { margin-top: 16px; background: #111827; color: #fff; border-radius: 14px; padding: 12px 18px; font-size: 14px; line-height: 1.9; }
+.rules b { color: #86efac; }
+</style>
+</head>
+<body>
+<h1>القطعة المرتجعة: من وصولها لحد ما تتستخدم</h1>
+<p class="sub">قرارك (٣ ديسمبر بالليل): المنتج الجاهز = قطعة اتعملت لعميل ورجعت بس. الإدارة لوحدها تقرر، وتنفع لطلب مطابق أو هدية.</p>
+
+<div class="flow">
+  <div class="step">
+    <h2><span class="n">1</span>القطعة رجعت للمخزن</h2>
+    <p class="who">«المخزن» ← «مرتجع من عميل» · أي حد بيستلم في المخزن</p>
+    <div class="box">
+      <div class="row"><div class="pic">👕</div><div><div class="t">تيشيرت أبيض · M</div><div class="m">طلب POD-1042 · تصميم «فريق الكورة»</div></div></div>
+      <div class="opt off">ترجع خامة سادة <span class="m">(مش متاح: القطعة مطبوعة)</span></div>
+      <div class="opt on">✓ تستنى قرار الإدارة</div>
+      <div class="note">القطع المطبوعة عمرها ما بترجع خامة سادة. القطعة السادة (من غير طباعة) بس هي اللي ترجع للخامات.</div>
+      <span class="btn b3">سجّل المرتجع</span>
+    </div>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">2</span>الإدارة تقرر</h2>
+    <p class="who">«اليوم» للإدارة بس · كارت جديد</p>
+    <div class="card">مرتجعات مستنية قرارك <b>١</b></div>
+    <div class="box">
+      <div class="row"><div class="pic">👕</div><div><div class="t">تيشيرت أبيض · M · «فريق الكورة»</div><div class="m">رجعت من POD-1042 · السبب: العميل رفض الاستلام</div></div></div>
+      <div class="cost">تكلفتها ١٦٥ ج = خامة سادة ٩٥ + المطبعة ٧٠</div><br>
+      <span class="btn b1">احتفظ بيها كمنتج جاهز</span><span class="btn b2">هالك</span>
+      <div class="m" style="margin-top:6px">هالك: تكلفتها تروح «هالك وفروق جرد». ينفع للقطع اللي عليها اسم أو صورة محدش يقدر يستخدمها.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <h2><span class="n">3</span>تتستخدم في إيه</h2>
+    <p class="who">«المخزن» ← «منتجات جاهزة (مرتجعة)»</p>
+    <div class="box">
+      <div class="row"><div class="pic">👕</div><div><div class="t">تيشيرت أبيض · M · «فريق الكورة»</div><div class="m">١٦٥ ج · من POD-1042</div><div><span class="chip">لطلب مطابق</span><span class="chip">ينفع هدية</span></div></div></div>
+      <span class="btn b2">هالك</span> <span class="m">(الإدارة بس، في أي وقت)</span>
+    </div>
+    <div class="box">
+      <div class="t">أ) طلب جديد مطابق</div>
+      <div class="m">نفس التصميم والمنتج واللون والمقاس، في «الإنتاج»:</div>
+      <div class="note" style="background:#ecfdf5;color:#065f46">فيه قطعة جاهزة مرتجعة مطابقة ✓ استخدمها بدل ما تتبعت للمطبعة</div>
+      <span class="btn b3">استخدم القطعة الجاهزة</span>
+    </div>
+    <div class="box">
+      <div class="t">ب) هدية</div>
+      <div class="m">تظهر في اختيار الهدايا جنب الخامات السادة.</div>
+    </div>
+  </div>
+</div>
+
+<div class="rules">
+محدش يقدر يضيف أو يشتري «منتج جاهز» بإيده: بييجي من المرتجعات بس. · الإدارة تقدر تخليه هالك وقت ما يوصل أو بعدين. · تكلفته الكاملة (الخامة + المطبعة/الورشة) في حساب <b>1345</b>. · مش بيتباع بخصم. · مفيش حاجة بتتعمل من غير طلب عميل.
+</div>
+</body>
+</html>

@@ -44,7 +44,7 @@ const WH_TICKS = [
   { id: 'wh.receive', start: true, name: { en: 'Receive goods', ar: 'يستلم بضاعة' } },
   { id: 'wh.receiveEarly', start: true, name: { en: 'Receive before the bill is entered', ar: 'يستلم قبل ما الفاتورة تتسجل' } },
   { id: 'wh.issue', start: true, name: { en: 'Issue to production', ar: 'يصرف للإنتاج' } },
-  { id: 'wh.bulk', start: true, name: { en: 'Bulk issue (supplies and packaging)', ar: 'يصرف للتشغيل (مستلزمات وتغليف)' } },
+  { id: 'wh.bulk', start: true, name: { en: 'Production supplies and packaging out', ar: 'يصرف مستلزمات إنتاج وتغليف' } },
   { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from workshops', ar: 'يسلّم للورش ويستلم منها' } },
   { id: 'wh.returns', start: true, name: { en: 'Take customer returns', ar: 'يستلم مرتجعات العملاء' } },
   { id: 'wh.items', start: false, name: { en: 'Add and edit stock items', ar: 'يضيف ويعدّل الأصناف' } },
@@ -370,7 +370,12 @@ const ROUTES = {
   'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },
   'POST /api/admin/warehouse/noslip/confirm': { perm: 'wh.workshop', limit: '1kb', label: L('Done with no slip: the slip made after the fact', 'خلصت من غير إيصال: إيصال بعد التسليم') }, // wh:
   'POST /api/admin/warehouse/noslip/not-ours': { perm: 'wh.workshop', limit: '1kb', label: L('Done with no slip: not from our shelf', 'خلصت من غير إيصال: مش من رفنا') }, // wh:
-  'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Bulk issue (supplies and packaging)', 'صرف للتشغيل (مستلزمات وتغليف)') },
+  'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Production supplies and packaging out', 'صرف مستلزمات إنتاج وتغليف') },
+  // W-95 (owner, 3 Dec 2026): blanks vs production supplies, and returned ready-made pieces (Management only decides).
+  'POST /api/admin/warehouse/bulk/back': { perm: 'wh.bulk', limit: '16kb', label: L('Production supplies given back by a printer or workshop', 'مستلزمات إنتاج رجعت من مطبعة أو ورشة') },
+  'PUT /api/admin/warehouse/items/:id/kind': { perm: 'wh.items', limit: '1kb', label: L('Kind of a stock item', 'نوع صنف') },
+  'POST /api/admin/warehouse/returns/:id/decide': { perm: 'owner-only', limit: '1kb', label: L('Decided a returned piece', 'قرار في مرتجع') },
+  'POST /api/admin/warehouse/items/:id/ready-waste': { perm: 'owner-only', limit: '1kb', label: L('A returned ready-made piece made waste', 'منتج جاهز مرتجع اتعمل هالك') },
   'GET /api/admin/warehouse/tobuy': { perm: 'wh' },
   // wh: stage 3, our blanks at printers & workshops (the gap is always Management's: W-10).
   'GET /api/admin/warehouse/workshops': { perm: 'wh' },

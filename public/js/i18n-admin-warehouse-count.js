@@ -6,6 +6,17 @@
  * English quotes with “…”, Arabic with «…»; in Arabic no «·» next to a number (the Arabic zero is a dot too).
  */
 Object.assign(window.POD_STRINGS, {
+  // (W-95, the owner's correction of 3 Dec 2026, picture docs/blanks-supplies/returns.html step 2: a made piece back
+  // from a customer waits for Management.)
+  'wh.dec.r.title': ['Returns waiting for your decision', 'مرتجعات مستنية قرارك'],
+  'wh.dec.r.from': ['Came back from {no}', 'رجعت من {no}'],
+  'wh.dec.r.reason': ['Why: {why}', 'السبب: {why}'],
+  'wh.dec.r.cost': ['It cost {money} = blank {blank} + printer {house}', 'تكلفتها {money} = خامة سادة {blank} + المطبعة {house}'],
+  'wh.dec.r.wasteMeans': ['Waste: its cost goes to “Waste and count differences”. For pieces with a name or a photo nobody else can use.', 'هالك: تكلفتها تروح «هالك وفروق جرد». ينفع للقطع اللي عليها اسم أو صورة محدش يقدر يستخدمها.'],
+  'wh.dec.r.keep': ['Keep it as a ready-made piece', 'احتفظ بيها كمنتج جاهز'],
+  'wh.dec.r.waste': ['Waste', 'هالك'],
+  'wh.dec.r.doneKeep': ['{no}: kept as a ready-made piece', '{no}: اتحفظت منتج جاهز'],
+  'wh.dec.r.doneWaste': ['{no}: waste', '{no}: هالك'],
   // ---------- «جرد» (picture wh-6) ----------
   'wh.lead.count': ['Blind counts: whoever counts never sees the expected number. A full count at each month end before the month is locked, and 5 items a week picked by the system (more often those that move a lot or had a difference before). Waste here is only what was damaged with us, in storage or on the way.', 'جرد أعمى: اللي بيعِد مش بيشوف الرقم المتوقع. جرد كامل آخر كل شهر قبل قفل الشهر، و٥ أصناف كل أسبوع النظام بيختارهم (أكتر للي بيتحرك كتير أو كان فيه فرق قبل كده). والهالك هنا هو اللي باظ عندنا بس، في التخزين أو النقل.'],
   'wh.cnt.n.one': ['1 item', 'صنف واحد'],

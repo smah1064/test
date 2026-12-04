@@ -217,7 +217,7 @@ function mount(app, { store, dataDir, guard, HttpError, analytics = null, ownHos
   /** The Accounts report's profit per order (Management only): orderId → profit. */
   function profits() {
     const db = store.db;
-    const r = accounting.report({ orders: store.listOrders(), costs: db.costs, expenses: db.expenses, settings: db.accountSettings, jobCharges: db.jobCharges, stockMoves: db.stockMoves, stockLots: db.stockLots, cashMoves: db.cashMoves, from: null, to: null });
+    const r = accounting.report({ orders: store.listOrders(), costs: db.costs, expenses: db.expenses, settings: db.accountSettings, jobCharges: db.jobCharges, stockMoves: db.stockMoves, stockLots: db.stockLots, materials: db.materials, recipes: db.recipes, cashMoves: db.cashMoves, from: null, to: null });
     const m = new Map((r.orders || []).map((o) => [o.id, o.profit]));
     return (id) => m.get(id) || 0;
   }

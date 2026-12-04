@@ -2,7 +2,7 @@
 
 // «المخزن» → «صرف» and the production card, QA #215: a piece of several sizes × colours (a team's T-shirts) was shown as
 // its first line only («أبيض · S × ٤», the shelf of white S alone) while its state came from all of them. Now its card
-// says «POD-… · تيشيرت كلاسيك · ٥ مقاسات وألوان × ١٥», «مستني الخامة» names the lines short («أبيض S ناقص ٢، …»), the
+// says «POD-… · تيشيرت كلاسيك · ٥ مقاسات وألوان × ١٥», «مستني الخامة السادة» names the lines short («أبيض S ناقص ٢، …»), the
 // shelf and «اصرف ١٥» count every line, and the lines open with one tap with their quantities and codes; a piece of one
 // line stays as it was. The production card's warehouse line says the same (the card lists the lines itself). Arabic and English, computer and phone
 // (360 px: nothing sideways, 44 px to tap), no page errors.
@@ -90,8 +90,8 @@ for (const [lang, width] of [['ar', 1366], ['ar', 360], ['en', 360]]) {
       // The title counts its lines and all its pieces, not the first line's.
       assert.match(said, A ? new RegExp(`${I.team.no} · تيشيرت كلاسيك، ٥ مقاسات وألوان × ١٥`) : new RegExp(`${I.team.no} · Classic T-Shirt · 5 sizes & colours × 15`));
       assert.doesNotMatch(said, A ? /أبيض · S × ٤/ : /White · S × 4/);
-      // «مستني الخامة» names the lines short, each by how many.
-      assert.match(said, A ? /مستني الخامة\s*أبيض S ناقص ٢، أسود M ناقص ٢، أحمر XL ناقص ٥/ : /Waiting for stock\s*White S 2 short, Black M 2 short, Red XL 5 short/);
+      // «مستني الخامة السادة» names the lines short, each by how many.
+      assert.match(said, A ? /مستني الخامة السادة\s*أبيض S ناقص ٢، أسود M ناقص ٢، أحمر XL ناقص ٥/ : /Waiting for its blank\s*White S 2 short, Black M 2 short, Red XL 5 short/);
       assert.match(await team.locator('[data-wh-out-issue]').textContent(), A ? /اصرف برضه/ : /Issue anyway/);
       // The lines, one tap away, with their quantities and codes.
       const box = team.locator('.wh-o-lines');
@@ -120,7 +120,7 @@ for (const [lang, width] of [['ar', 1366], ['ar', 360], ['en', 360]]) {
       await goTab(page, 'queue');
       await page.waitForSelector(`[data-job-row="${I.team.id}"] .wh-oline`);
       const line = page.locator(`[data-job-row="${I.team.id}"] .wh-oline`);
-      assert.match(await line.textContent(), A ? /مستني الخامة\s*أبيض S ناقص ٢، أسود M ناقص ٢، أحمر XL ناقص ٥/ : /Waiting for stock\s*White S 2 short, Black M 2 short, Red XL 5 short/);
+      assert.match(await line.textContent(), A ? /مستني الخامة السادة\s*أبيض S ناقص ٢، أسود M ناقص ٢، أحمر XL ناقص ٥/ : /Waiting for its blank\s*White S 2 short, Black M 2 short, Red XL 5 short/);
       assert.strictEqual(await line.locator('.wh-o-lines').count(), 0, 'the production card lists the sizes × colours itself');
       assert.match(await page.locator(`[data-job-row="${I.one.id}"] .wh-oline`).textContent(), A ? /على الرف ٩، محجوزين ليه ٢/ : /Shelf 9 · 2 reserved for it/);
       assert.ok(await sideways(page) <= 1, 'the production card: nothing sideways');

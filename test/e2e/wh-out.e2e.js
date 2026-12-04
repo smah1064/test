@@ -50,6 +50,14 @@ const tee = (color, size, qty, name) => order({ productId: 'tshirt', color, size
 const mug = (name) => order({ productId: 'mug', color: 'white', size: '11oz' }, MUG, name);
 const shelfOf = async (materialId, variantId) => ((await asOwner(`/api/admin/warehouse/items/${materialId}`)).item.lines.find((l) => l.id === variantId) || {}).shelf;
 
+// (W-95, the owner's correction of 3 Dec 2026: a ready-made piece only comes from a customer's return Management kept;
+// nobody adds one by hand. Here 4 returned «best dad» mugs kept, as Management's decision leaves them.)
+const returnedReady = (srv, { id, name, productId, designId, variantId, qty }) => srv.store.mutate((db) => {
+  const at = new Date().toISOString();
+  db.materials.push({ id, name, unit: 'piece', lowAt: null, suppliers: [], kind: 'ready', mode: 'stock', productId, designId, gift: true, returned: { noteId: 'rt-0', orderNo: 'POD-0999', itemId: 'it-0' }, variants: require('../../src/warehouse').savedVariants(db, require('../../src/products').getProduct(productId), []), createdAt: at });
+  require('../../src/stock').addLot(db, { materialId: id, qty, unitCost: 10, date: at.slice(0, 10), source: 'readyReturn', at, id: `${id}-lot`, variantId });
+});
+
 test.before(async () => {
   srv = await startServer();
   token = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
@@ -58,12 +66,14 @@ test.before(async () => {
   await addMember('منى سمير', 'mona', ['finance']);
   // (The production people: who may take the pieces «استلم», W-67.)
   await addMember('أحمد فوزي', 'ahmed', ['operations']);
+  // (W-95: a printer the production supplies go to.)
+  await asOwner('/api/admin/houses', 'POST', { name: 'مطبعة القاهرة', whatsapp: '01012345678' });
   const item = async (b) => (await asOwner('/api/admin/warehouse/items', 'POST', { unit: 'piece', ...b })).item;
   const glassProduct = (await (await fetch(`${srv.base}/api/products`)).json()).products.find((p) => p.blank);
   const items = {
     tee: await item({ name: 'تيشيرت قطن سادة', kind: 'blank', productId: 'tshirt', lowAt: 5 }),
     mug: await item({ name: 'مج سيراميك أبيض', kind: 'blank', productId: 'mug', lowAt: 3 }),
-    dad: await item({ name: 'مج مطبوع «أحسن أب في الدنيا»', kind: 'ready', productId: 'mug', designId: 'lib-dad' }),
+    dad: await (async () => { returnedReady(srv, { id: 'm-dad', name: 'مج مطبوع «أحسن أب في الدنيا»', productId: 'mug', designId: 'lib-dad', variantId: 'white|11oz', qty: 4 }); return (await asOwner('/api/admin/warehouse/items/m-dad')).item; })(),
     hood: await item({ name: 'هودي سادة', kind: 'blank', productId: 'hoodie', mode: 'house' }),
     carton: await item({ name: 'كرتونة صغيرة 20×20', kind: 'packaging', lowAt: 50 }),
     film: await item({ name: 'فيلم DTF رول 60 سم', unit: 'roll', kind: 'supply', lowAt: 4 }),
@@ -73,7 +83,7 @@ test.before(async () => {
   };
   for (const [k, v] of Object.entries(items)) M[k] = v.id;
   // The first count: black L 4, black 2XL none, white M 30; 10 blank mugs; 4 ready «best dad» mugs; 35 cartons; 3 rolls.
-  const counted = { tee: { 'black|L': 4, 'white|M': 30 }, mug: { 'white|11oz': 10, 'white|15oz': 0 }, dad: { 'white|11oz': 4 }, carton: { '': 35 }, film: { '': 3 }, glass: Object.fromEntries(items.glass.lines.map((l) => [l.id, 5])) };
+  const counted = { tee: { 'black|L': 4, 'white|M': 30 }, mug: { 'white|11oz': 10, 'white|15oz': 0 }, carton: { '': 35 }, film: { '': 3 }, glass: Object.fromEntries(items.glass.lines.map((l) => [l.id, 5])) }; // (the returned «best dad» mugs need no first count)
   const lines = [];
   for (const k of Object.keys(counted)) for (const l of items[k].lines) lines.push({ materialId: M[k], variantId: l.id, counted: counted[k][l.id] || 0, unitCost: 10 });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines });
@@ -134,6 +144,9 @@ async function sideways(page, where) {
 async function asInPicture(page, lang) {
   for (const x of [I.blackL, I.whiteM, I.black2xl]) await card(page, x).locator('[data-wh-out-issue]').click();
   await page.waitForSelector('#wh-root .wh-o-note table.wt');
+  // (W-95: packaging is issued from its own choice, «صرف تغليف».)
+  await page.click('#wh-root [data-wh-out-bulkmode="packing"]');
+  await page.waitForSelector('#wh-root [data-wh-out-bulkmode="packing"][aria-pressed="true"]');
   await page.selectOption('#wh-root [data-wh-out-bulk="key"]', { label: 'كرتونة صغيرة 20×20' });
   await page.fill('#wh-root [data-wh-out-bulk="qty"]', lang === 'ar' ? '٥٠' : '50');
   await page.waitForSelector('#wh-root [data-wh-out-bulkmsg] .rule.warn');
@@ -148,11 +161,11 @@ test('the look, as the picture: the cards, one note with three orders, «اتص�
     assert.match(await card(page, I.blackL).textContent(), A ? /تيشيرت كلاسيك · أسود · L × ٢/ : /Classic T-Shirt · Black · L × 2/);
     assert.match(await card(page, I.blackL).textContent(), A ? /على الرف ٤، محجوزين ليه ٢\s*جاهز للصرف/ : /Shelf 4 · 2 reserved for it\s*Ready to issue/);
     assert.match(await card(page, I.blackL).locator('[data-wh-out-issue]').textContent(), A ? /اصرف ٢/ : /Issue 2/);
-    assert.match(await card(page, I.black2xl).textContent(), A ? /مستني الخامة\s*على الرف ٠، في قائمة الشراء/ : /Waiting for stock\s*Shelf 0 · on the “to buy” list/);
+    assert.match(await card(page, I.black2xl).textContent(), A ? /مستني الخامة السادة\s*على الرف ٠، في قائمة الشراء/ : /Waiting for its blank\s*Shelf 0 · on the “to buy” list/);
     assert.match(await card(page, I.black2xl).locator('[data-wh-out-issue]').textContent(), A ? /اصرف برضه/ : /Issue anyway/);
-    assert.match(await card(page, I.dad).textContent(), A ? /فيه قطعة جاهزة على الرف\s*نفس التصميم والمقاس: ٤ قطع/ : /A ready piece is on the shelf\s*Same design and size: 4 pieces/);
-    assert.match(await card(page, I.dad).locator('[data-wh-out-ready]').textContent(), A ? /استخدم الجاهزة/ : /Use the ready one/);
-    assert.match(await card(page, I.hoodie).textContent(), A ? /الورشة توفّر الخامة\s*مفيش صرف/ : /The workshop brings the blank\s*Nothing to issue/);
+    assert.match(await card(page, I.dad).textContent(), A ? /فيه قطعة جاهزة مرتجعة مطابقة ✓\s*استخدمها بدل ما تتبعت للمطبعة: ٤ قطع/ : /A matching returned ready-made piece ✓\s*Use it instead of sending it to the printer: 4 pieces/);
+    assert.match(await card(page, I.dad).locator('[data-wh-out-ready]').textContent(), A ? /استخدم القطعة الجاهزة/ : /Use the ready-made piece/);
+    assert.match(await card(page, I.hoodie).textContent(), A ? /الورشة توفّر الخامة السادة\s*مفيش صرف/ : /The workshop brings the blank\s*Nothing to issue/);
     assert.strictEqual(await card(page, I.hoodie).locator('button').count(), 0, 'nothing to issue: no button');
     assert.strictEqual(await card(page, I.used).count(), 0, 'made already: not a card');
     // «اتصرف بدون إذن» and the bulk issue's next number.
@@ -167,11 +180,13 @@ test('the look, as the picture: the cards, one note with three orders, «اتص�
     assert.doesNotMatch(note, /OUT-0002|–/, 'one note for the three orders');
     // (Nobody picked for you, QA of 3 Dec: «اختار…», then the production people as the picture.)
     assert.strictEqual((await page.locator('#wh-root [data-wh-out-taker] option:checked').textContent()).trim(), A ? 'اختار…' : 'Choose…');
-    assert.strictEqual((await page.locator('#wh-root [data-wh-out-taker] option').nth(1).textContent()).trim(), `أحمد فوزي · ${A ? 'غرفة الطباعة' : 'Printing room'}`, 'the production people, as the picture');
+    // (W-95: no printing room: the production person by name, then our packing table.)
+    assert.strictEqual((await page.locator('#wh-root [data-wh-out-taker] option').nth(1).textContent()).trim(), 'أحمد فوزي', 'the production people');
+    assert.doesNotMatch(await text(page), /غرفة الطباعة|Printing room|printing room/);
     assert.match(note, A ? /المجموع\s*٧/ : /Total\s*7/, '2 + 3 + 2 pieces');
     assert.match(note, A ? /صرف\s*الإدارة/ : /Issued by\s*Management/, 'in the name of whoever is signed in');
     assert.match(await text(page, '#wh-root [data-wh-out-bulkmsg]'), A ? /على الرف ٣٥ بس: هتتصرف برضه، والرصيد هيبقى −١٥/ : /Only 35 on the shelf: it is issued anyway, and the balance shows −15/);
-    assert.strictEqual(await page.inputValue('#wh-root [data-wh-out-bulk="to"]'), 'packing', 'packaging goes to the packing table');
+    assert.match(await text(page, '#wh-root .wh-o-bulk'), A ? /التغليف عندنا/ : /our packing/i, 'packaging goes to our packing');
     if (width < 1000) await sideways(page, `${lang} ${width}`);
     if (SHOTS) {
       await wholePage(page, path.join(SHOTS, `out-${lang}-${width}.png`));
@@ -199,7 +214,7 @@ test('Management issues three orders on one note, taken by a production person (
   await toast(page, /اختار مين استلم القطع الأول/);
   assert.ok(!(await asOwner('/api/admin/warehouse/out')).notes.some((n) => n.type === 'issue'), 'nothing saved');
   await page.selectOption('#wh-root [data-wh-out-taker]', 'to:packing');
-  await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي · غرفة الطباعة' });
+  await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي' });
   await page.click('#wh-root [data-wh-out-save]');
   await toast(page, /اتسجل الصرف: OUT-0001(?![،0-9–-])/);
   assert.ok(await page.evaluate(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => x.textContent.includes('\u2066OUT-0001\u2069'))), '#233: the number kept left to right');
@@ -213,7 +228,7 @@ test('Management issues three orders on one note, taken by a production person (
   const notes = (await asOwner('/api/admin/warehouse/out')).notes;
   const one = notes.filter((n) => n.type === 'issue');
   assert.strictEqual(one.length, 1, 'one note');
-  assert.deepStrictEqual([one[0].no, one[0].by, one[0].takenBy, one[0].to], ['OUT-0001', 'owner', 'أحمد فوزي', 'printing']);
+  assert.deepStrictEqual([one[0].no, one[0].by, one[0].takenBy, one[0].to], ['OUT-0001', 'owner', 'أحمد فوزي', undefined]);
   assert.deepStrictEqual(one[0].items.map((x) => x.orderNo), [I.blackL.no, I.whiteM.no, I.black2xl.no], 'the oldest order first, as the note showed them');
   // The ready piece: asked first, then issued (an OUT note marked ready).
   await card(page, I.dad).locator('[data-wh-out-ready]').click();
@@ -227,7 +242,31 @@ test('Management issues three orders on one note, taken by a production person (
   await page.click(`#wh-root [data-wh-out-confirm="${I.used.id}"]`);
   await toast(page, /اتأكد: OUT-0003/);
   await page.waitForFunction(() => /مفيش حاجة اتصرفت من غير إذن/.test(document.querySelector('#wh-root .wh-o-used').textContent));
-  // Bulk issue: nothing chosen is said; then more cartons than the shelf has: issued anyway.
+  // W-95: production supplies to a printer or workshop by name: nobody chosen is said; the film to مطبعة القاهرة.
+  await page.click('#wh-root [data-wh-out-bulk-go]');
+  await page.waitForSelector('#wh-root [data-wh-out-err]:not([hidden])');
+  assert.match(await text(page, '#wh-root [data-wh-out-err]'), /اختار المطبعة أو الورشة الأول/);
+  assert.deepStrictEqual(await page.$$eval('#wh-root [data-wh-out-bulk="key"] option', (os) => os.map((o) => o.textContent).filter((x) => !/اختار/.test(x))), ['فيلم DTF رول 60 سم'], 'production supplies only: never a blank');
+  await page.selectOption('#wh-root [data-wh-out-bulk="house"]', { label: 'مطبعة القاهرة' });
+  await page.selectOption('#wh-root [data-wh-out-bulk="key"]', { label: 'فيلم DTF رول 60 سم' });
+  await page.fill('#wh-root [data-wh-out-bulk="qty"]', '١');
+  await page.click('#wh-root [data-wh-out-bulk-go]');
+  await toast(page, /BLK-0001: .*لـمطبعة القاهرة/);
+  await page.waitForFunction(() => /BLK-0002/.test(document.querySelector('#wh-root .wh-o-bulk h2').textContent));
+  assert.strictEqual(await shelfOf(M.film, ''), 2);
+  assert.match(await text(page, '#wh-root .wh-o-latest'), /BLK-0001[\s\S]*مطبعة القاهرة/);
+  // What it gives back: from what it holds of ours, back on the shelf.
+  await page.click('#wh-root [data-wh-out-bulkmode="back"]');
+  await page.selectOption('#wh-root [data-wh-out-bulk="house"]', { label: 'مطبعة القاهرة' });
+  await page.selectOption('#wh-root [data-wh-out-bulk="key"]', { label: 'فيلم DTF رول 60 سم' });
+  await page.waitForFunction(() => /معاهم ١ منه من عندنا/.test(document.querySelector('#wh-root [data-wh-out-bulkmsg]').textContent));
+  await page.fill('#wh-root [data-wh-out-bulk="qty"]', '٠٫٥');
+  await page.click('#wh-root [data-wh-out-bulk-go]');
+  await toast(page, /BLK-0002: .*رجعت من مطبعة القاهرة/);
+  assert.strictEqual(await shelfOf(M.film, ''), 2.5);
+  // «صرف تغليف»: nothing chosen is said; then more cartons than the shelf has: issued anyway.
+  await page.click('#wh-root [data-wh-out-bulkmode="packing"]');
+  await page.waitForSelector('#wh-root [data-wh-out-bulkmode="packing"][aria-pressed="true"]');
   await page.click('#wh-root [data-wh-out-bulk-go]');
   await page.waitForSelector('#wh-root [data-wh-out-err]:not([hidden])');
   assert.match(await text(page, '#wh-root [data-wh-out-err]'), /اختار الصنف الأول/);
@@ -237,10 +276,10 @@ test('Management issues three orders on one note, taken by a production person (
   await page.fill('#wh-root [data-wh-out-bulk="qty"]', '٥٠');
   assert.match(await text(page, '#wh-root [data-wh-out-bulkmsg]'), /−١٥/);
   await page.press('#wh-root [data-wh-out-bulk="qty"]', 'Enter');
-  await toast(page, /BLK-0001/);
-  await page.waitForFunction(() => /BLK-0002/.test(document.querySelector('#wh-root .wh-o-bulk h2').textContent));
+  await toast(page, /BLK-0003/);
+  await page.waitForFunction(() => /BLK-0004/.test(document.querySelector('#wh-root .wh-o-bulk h2').textContent));
   assert.strictEqual(await shelfOf(M.carton, ''), -15);
-  const blk = (await asOwner('/api/admin/warehouse/out')).notes.find((n) => n.no === 'BLK-0001');
+  const blk = (await asOwner('/api/admin/warehouse/out')).notes.find((n) => n.no === 'BLK-0003');
   assert.deepStrictEqual([blk.to, blk.lines[0].qty], ['packing', 50]);
   const buy = (await asOwner('/api/admin/warehouse/tobuy')).lines;
   assert.ok(buy.some((l) => l.materialId === M.carton), 'the cartons on the «to buy» list');
@@ -250,7 +289,7 @@ test('Management issues three orders on one note, taken by a production person (
   await asOwner('/api/admin/warehouse/issue', 'POST', { itemId: I.late.id });
   const before = (await asOwner('/api/admin/warehouse/out')).notes.length;
   await page.click('#wh-root [data-wh-out-save]');
-  await toast(page, new RegExp(`طلب ${I.late.no}: خاماتها اتصرفت قبل كده`));
+  await toast(page, new RegExp(`طلب ${I.late.no}: خاماتها السادة اتصرفت قبل كده`));
   await page.waitForFunction((id) => !document.querySelector(`#wh-root [data-wh-out-card="${id}"]`), I.late.id);
   assert.strictEqual((await asOwner('/api/admin/warehouse/out')).notes.length, before, 'checked before anything changed');
   assert.match(await card(page, I.card).locator('[data-wh-out-issue]').textContent(), /في الإذن ✓/, 'still on the note');
@@ -262,9 +301,9 @@ test('the storekeeper (the «المخزن» role) issues in his own name; Financ
   {
     const { ctx, page } = await open({ who: 'mahmoud' });
     assert.match(await text(page, '#wh-root .wh-o-note'), /صرف\s*محمود حسن/);
-    assert.match(await card(page, I.hoodie).textContent(), /الورشة توفّر الخامة\s*مفيش صرف/, 'the workshop\'s blank: from the server, so he sees it too');
+    assert.match(await card(page, I.hoodie).textContent(), /الورشة توفّر الخامة السادة\s*مفيش صرف/, 'the workshop\'s blank: from the server, so he sees it too');
     await card(page, I.keeper).locator('[data-wh-out-issue]').click();
-    await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي · غرفة الطباعة' }); // (chosen, never filled in for him: W-74)
+    await page.selectOption('#wh-root [data-wh-out-taker]', { label: 'أحمد فوزي' }); // (chosen, never filled in for him: W-74)
     await page.click('#wh-root [data-wh-out-save]');
     await toast(page, /اتسجل الصرف: OUT-/);
     const n = (await asOwner('/api/admin/warehouse/out')).notes.find((x) => x.orderNo === I.keeper.no);

@@ -145,7 +145,7 @@ for (const lang of ['ar', 'en']) {
           await page.waitForSelector('#acc-exp-form:not([hidden])');
         }
         const cats = await page.locator('#exp-cat option').evaluateAll((els) => els.map((e) => e.value));
-        assert.ok(!cats.includes('printing') && cats.includes('materials'), cats.join());
+        assert.ok(!cats.includes('printing') && cats.includes('blanks') && cats.includes('supplies') && !cats.includes('materials'), cats.join()); // (W-95 / D-73: «خامات» became «خامات سادة» and «مستلزمات إنتاج»)
         const note = page.locator('#acc-exp-closed');
         assert.match(await note.innerText(), lang === 'ar' ? /«طباعة» مش نوع مصروف خلاص/ : /“Printing” is no longer an expense type/);
         await page.waitForSelector('#acc-exp-list [data-exp="x1"] [data-exp-closed]');

@@ -10,6 +10,7 @@ const os = require('os');
 const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
+const { madeOutside } = require('./made-outside');
 
 const OPEN = { max: 1e6, ms: 1000 };
 const CUSTOMER = { name: 'Mona Ali', phone: '01012345678', governorate: 'cairo', city: 'Nasr City', address: '12 Abbas St' };
@@ -53,6 +54,8 @@ test('a report with 4 photos, a fifth refused with its number, then notes, then 
   assert.strictEqual(placed.status, 201, placed.text);
   const o = placed.json;
   const mine = { 'x-order-key': o.key };
+  // Made at a printer, back and checked: an order ships once every piece is done (#245).
+  for (const it of o.items) assert.strictEqual((await madeOutside((url, method, body) => call(url, method, body, { Authorization: `Bearer ${owner}` }), it.id)).status, 200);
   const d = await call(`/api/admin/orders/${o.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'T1', delivered: true }, { Authorization: `Bearer ${owner}` });
   assert.strictEqual(d.status, 200, d.text);
   const r = await call(`/api/orders/${o.id}/problems`, 'POST', { itemId: o.items[0].id, kind: 'print', note: 'Darker than on the screen' }, mine);

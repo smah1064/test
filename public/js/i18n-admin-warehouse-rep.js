@@ -38,7 +38,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.rep.valueSubPl': ['Every stock item at its own cost: in each of our places, on the way between them and at printers & workshops. The whole is what account 1300 holds.', 'كل صنف بتكلفته: في كل مكان من أماكننا، وفي الطريق بينهم، وعند المطابع والورش. الإجمالي هو اللي في حساب ١٣٠٠.'],
   'wh.rep.valueSubAt': ['Every stock item at its own cost, on the shelf of the place shown.', 'كل صنف بتكلفته، على رف المكان اللي ظاهر.'],
   'wh.rep.books': ['Matches the books', 'مطابق للدفاتر'],
-  'wh.rep.booksSub': ['account 1300 “Materials stock” holds {money} today, the same as this report’s total.', 'رصيد حساب ١٣٠٠ «المخزون (الخامات)» النهارده {money}، نفس إجمالي التقرير.'],
+  'wh.rep.booksSub': ['account 1300 “Stock” (blanks, production supplies and packaging) holds {money} today, the same as this report’s total.', 'رصيد حساب ١٣٠٠ «المخزون» (خامات سادة ومستلزمات إنتاج وتغليف) النهارده {money}، نفس إجمالي التقرير.'],
   'wh.rep.between': ['On the way between our places', 'في الطريق بين أماكننا'],
   'wh.rep.betweenRule': ['On the way between our places: {qty} ({money}). A transfer is never in the books: until it arrives it is still ours and inside 1300.', 'في الطريق بين أماكننا: {qty} ({money}). التحويل مش بيتسجل في الدفاتر: لحد ما يوصل لسه بتاعنا وجوه ١٣٠٠.'],
   'wh.rep.wayFromSupplier': ['On the way from a supplier', 'في الطريق من المورد'],

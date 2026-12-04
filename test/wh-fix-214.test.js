@@ -86,7 +86,7 @@ test('#214 (a) a blank linked to a product whose recipe has no blank: the recipe
 });
 
 test('#214 (b) a recipe that takes another blank (an older material) is left as it is; the item and the list say its orders take from that one', async () => {
-  let r = await call('/api/admin/materials', 'POST', { name: 'هودي قديم', unit: 'piece' });
+  let r = await call('/api/admin/materials', 'POST', { name: 'هودي قديم', unit: 'piece', kind: 'blank' });
   assert.strictEqual(r.status, 201, r.text);
   ids.old = r.json.id;
   assert.strictEqual((await call('/api/admin/recipes/hoodie', 'PUT', { recipe: [{ materialId: ids.old, qty: 1 }] })).status, 200);
@@ -102,8 +102,11 @@ test('#214 (b) a recipe that takes another blank (an older material) is left as 
   // Saved again: still nothing changed.
   assert.strictEqual((await call(`/api/admin/warehouse/items/${ids.hood}`, 'PUT', { name: 'هودي قطن سادة', unit: 'piece', kind: 'blank', note: 'x' })).status, 200);
   assert.deepStrictEqual(db().recipes.hoodie.map((x) => x.materialId), [ids.old]);
-  // Not a blank, not linked, archived, a ready-made piece: nothing said and nothing added.
+  // Not a blank, not linked, archived: nothing said and nothing added. (W-95, the owner's change of 3 Dec 2026: no
+  // ready-made pieces in stock any more: that kind is refused.)
   r = await call('/api/admin/warehouse/items', 'POST', { name: 'كاب جاهز', unit: 'piece', kind: 'ready', productId: 'cap', designId: 'mesh-fady' });
+  assert.deepStrictEqual([r.status, r.json.code], [400, 'whItemKind']);
+  r = await call('/api/admin/warehouse/items', 'POST', { name: 'فيلم DTF', unit: 'meter', kind: 'supply' });
   assert.strictEqual(r.status, 201, r.text);
   assert.strictEqual(r.json.item.recipeUse, undefined);
   assert.strictEqual((db().recipes || {}).cap, undefined);

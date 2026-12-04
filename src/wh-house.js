@@ -331,9 +331,19 @@ function cleanHandover(db, body, { parties = [], productOf, placeId = MAIN }) {
   if (b.due != null && b.due !== '' && !isDay(b.due)) return { error: 'badDate' };
   const r = cleanLines(db, b.lines, { productOf });
   if (r.error) return r;
+  const supply = supplyIn(db, r.lines);
+  if (supply) return supply;
   const short = shelfCheck(db, r.lines, { productOf, placeId });
   if (short) return short;
   return { party, lines: r.lines, due: b.due || null, note: text(b.note, 300) };
+}
+/**
+ * W-95, the owner's rule of 3 Dec 2026: a slip is for the blanks that go with a job; production supplies go to a printer
+ * or workshop through «صرف مستلزمات إنتاج», spent that day on its work. Null, or the refusal naming the first one.
+ */
+function supplyIn(db, lines) {
+  const supply = lines.map((l) => stock.materialOf(db, l.materialId)).find((m) => m && m.kind === 'supply');
+  return supply ? { error: 'whHandoverSupply', params: { name: supply.name } } : null;
 }
 /**
  * Only what our shelf holds: the workshop signs for pieces given, W-43; and not the pieces waste waiting holds, #222.
@@ -386,6 +396,8 @@ function cleanSlip(db, body, { jobs = [], parties = [], productOf, placeId = MAI
     for (const l of r.lines) lines.push({ itemId, ...l });
   }
   if (!lines.length) return { party, lines: [], due: b.due || null, note: text(b.note, 300) };
+  const supply = supplyIn(db, lines);
+  if (supply) return supply;
   // (Stage 2: `noShelf`, a slip that waits for «سلّم» and isn't checked now: the storekeeper's «سلّم» is.)
   if (noShelf) return { party, lines, due: b.due || null, note: text(b.note, 300) };
   const short = shelfCheck(db, lines, { productOf, placeId });
@@ -737,6 +749,6 @@ function handoverView(db, ho) {
 module.exports = {
   BACK_KINDS, keyOf, ownerOf, slipFor, sameRow, jobsOf, wholeOnly, qtyFor, lineLabel, wasteHeld, wasteByMaterial, shelfFree, heldCheck,
   noteOf, liveSlip, handoversOf, backsOf, rowsOf, linesLeft, freeAtHouse, takeFree, setAside, openHandovers, waitingGaps, heldFor, planLeft, costAt, fromOf,
-  cleanLines, shelfCheck, cleanHandover, applyHandover, cleanSlip, applySlip, pendingSlips, pendingFor, handPending, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
+  cleanLines, supplyIn, shelfCheck, cleanHandover, applyHandover, cleanSlip, applySlip, pendingSlips, pendingFor, handPending, cancelHandover, takeBack, cleanBack, applyBack, cleanDecision, applyDecision, handoverView,
   chargedByDefault, decidedByMg, cleanChange, applyChange,
 };

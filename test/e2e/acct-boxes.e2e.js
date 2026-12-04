@@ -84,7 +84,7 @@ test('«صندوقي» on a phone: the card on «اليوم», an expense with a
       await page.fill('dialog.bk-mysheet [data-bk-my="amount"]', '5800');
       await page.waitForFunction(() => /توافق الأول/.test(document.querySelector('dialog.bk-mysheet [data-bk-myover]').textContent));
       await page.fill('dialog.bk-mysheet [data-bk-my="text"]', 'رول فينيل حراري');
-      await page.click('dialog.bk-mysheet [data-bk-mycat="materials"]');
+      await page.click('dialog.bk-mysheet [data-bk-mycat="supplies"]');
       await page.click('dialog.bk-mysheet .bk-myform [type=submit]');
       await page.waitForFunction(() => /مستني قبل الدفع/.test((document.querySelector('dialog.bk-mysheet .na-list') || {}).textContent || ''));
       // Two small ones to review.

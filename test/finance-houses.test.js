@@ -123,11 +123,11 @@ test('a house with no price for the product: the job is on its account at 0, mar
 
 test('materials and stock through the routes: a bill brings mugs in, an item done takes its recipe, Accounts counts the real cost; Operations counts without seeing money', async () => {
   const sup = (await admin('/api/admin/parties', 'POST', { name: 'Mugs Co' })).json;
-  const mat = await admin('/api/admin/materials', 'POST', { name: 'Blank mug 11oz', unit: 'piece', lowAt: 5, suppliers: [{ partyId: sup.id, price: 36 }] });
+  const mat = await admin('/api/admin/materials', 'POST', { name: 'Blank mug 11oz', unit: 'piece', kind: 'blank', lowAt: 5, suppliers: [{ partyId: sup.id, price: 36 }] });
   assert.strictEqual(mat.status, 201, mat.text);
   const m = mat.json;
   assert.strictEqual(m.stock, 0);
-  assert.strictEqual((await admin('/api/admin/materials', 'POST', { name: 'blank mug 11oz', unit: 'piece' })).status, 409);
+  assert.strictEqual((await admin('/api/admin/materials', 'POST', { name: 'blank mug 11oz', unit: 'piece', kind: 'blank' })).status, 409);
   const rec = await admin('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: m.id, qty: 1 }] });
   assert.strictEqual(rec.status, 200, rec.text);
   assert.strictEqual(rec.json.cost, 36, 'nothing in stock yet: the highest listed price');

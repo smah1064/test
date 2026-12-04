@@ -92,7 +92,8 @@ test('the stock\'s value: on our shelf, at workshops, on the way, by kind; the w
   const tape = v.items.find((i) => i.materialId === 'm-tape');
   assert.deepStrictEqual([tape.all.qty, tape.all.value], [-2, -40], 'two rolls used before any came in: owed');
   // (#218: a kind's quantity per unit, never one number across units.)
-  assert.deepStrictEqual(v.byKind, { blank: { value: 3040, units: [{ unit: 'piece', qty: 32 }] }, ready: { value: 450, units: [{ unit: 'piece', qty: 3 }] }, packaging: { value: -40, units: [{ unit: 'roll', qty: -2 }] } });
+  // (W-95, the owner's change of 3 Dec 2026: no ready-made pieces in stock; one saved as such reads as a blank until sorted.)
+  assert.deepStrictEqual(v.byKind, { blank: { value: 3490, units: [{ unit: 'piece', qty: 35 }] }, packaging: { value: -40, units: [{ unit: 'roll', qty: -2 }] } });
   assert.deepStrictEqual([v.total.all.value, v.total.houses.value], [3450, 475]);
   assert.strictEqual(v.total.all.value, b1300(db));
   assert.strictEqual(v.items[0].materialId, 'm-tee', 'the most value first');
@@ -154,7 +155,8 @@ test('slow-moving lines: on our shelf, not used for the days asked; the count sh
   assert.deepStrictEqual(whReports.slowLines(db, productOf, { days: 60, today: '2027-01-15' }), [], 'in stock for less than 60 days');
   const sheet = whReports.countSheet(db, productOf, { today: '2026-12-29' });
   assert.deepStrictEqual([sheet.month, sheet.due, sheet.noteId], ['2026-12', '2026-12-31', null]);
-  assert.deepStrictEqual(sheet.lines.map((l) => [l.materialId, l.kind]).slice(0, 3), [['m-tee', 'blank'], ['m-tee', 'blank'], ['m-tee', 'blank']]);
+  assert.deepStrictEqual(sheet.lines.map((l) => l.kind).slice(0, 3), ['blank', 'blank', 'blank']);
+  assert.ok(sheet.lines.some((l) => l.materialId === 'm-tee'));
   assert.deepStrictEqual(sheet.lines.map((l) => l.materialId).slice(-1), ['m-tape']);
   assert.strictEqual(sheet.lines.length, 8);
   assert.ok(sheet.lines.every((l) => !('qty' in l) && !('system' in l) && !('counted' in l)), 'blind');

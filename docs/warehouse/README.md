@@ -12,6 +12,12 @@ why). The four screens not in the pictures were approved on 3 Dec 2026 (W-75), a
 questions the same day: packaging used in bulk on its own account 5150 (W-77, #205) and a bill's difference as a line
 in the books' «مستني منك» (W-76). Handed over to the main chat on 3 Dec 2026, with Management's OK ("Yes"): `[MERGE]` issue #209.
 
+**Changed by the owner's rule of 3 Dec 2026 (W-95, #202):** blanks «خامات سادة» and production supplies «مستلزمات إنتاج»
+are two different things everywhere; packaging «تغليف» is its own kind; a ready-made piece is only a customer's return
+Management kept (no stock jobs). So the stock items have three kinds, saved, never guessed; a recipe takes blanks only; production supplies
+go to a printer or workshop by name (spent that day, on its work) and what it gives back comes into stock; there is no
+printing room. Where the decisions below say otherwise, W-95 stands (`how-it-works.md` §11).
+
 ## 1. What exists today (build on it, do not start again)
 
 Finance's «الخامات والمخزون» (`#tab-materials` in `public/js/admin-finance.js`, server `src/stock.js`, routes
@@ -44,7 +50,8 @@ pieces; customer returns; QR labels and scanning.
 
 ## 2. Management's decisions (2 Dec 2026)
 
-1. **What is kept:** blank products, printing supplies, packaging, ready-made products.
+1. **What is kept:** blank products, printing supplies, packaging, ready-made products. (W-95: blanks, production
+   supplies and packaging; ready-made pieces only as returns Management kept.)
 2. **Where:** our warehouse, plus our own blanks and materials handed to printers & workshops. Phase 2 (3 Dec 2026,
    W-82 … W-92, `places-plan.md`): several warehouses of ours, with transfers between them.
 3. **Who:** a new storekeeper role «المخزن» (أمين المخزن).
@@ -61,7 +68,8 @@ pieces; customer returns; QR labels and scanning.
 10. **Our blanks at a workshop:** counted back on return; good / spoiled / missing; Management decides each gap:
     the workshop pays (taken off what we owe it) or it is our waste.
 11. **Printing supplies and packaging:** issued in bulk (a roll, a box, a pack handed to the printing room or the
-    packing table is used).
+    packing table is used). (W-95: production supplies to a printer or workshop by name; packaging for our packing; no
+    printing room.)
 12. **Ready-made products: internal only.** Customers see nothing different; the warehouse uses a ready piece to
     fill an order when one fits.
 13. **Reordering:** a warning only; ordering happens outside the system.
@@ -102,6 +110,7 @@ pieces; customer returns; QR labels and scanning.
    come from the order item. It replaces today's automatic use when the item is done. An item done with nothing
    issued is still taken (printing never stops) and shows as «اتصرف بدون إذن» until the storekeeper confirms.
 3. **Bulk issue «صرف للتشغيل»:** printing supplies and packaging to the printing room or the packing table = used.
+   (W-95: «صرف مستلزمات إنتاج» to a printer or workshop named, «صرف تغليف» for us, «رجوع مستلزمات» back into stock.)
    An order's cost uses the product's recipe as an estimate; the month-end count corrects the total.
 4. **Hand-over to a workshop «تسليم لورشة»** (made with the job's send panel, printable and sent on WhatsApp) and
    **its return «استلام من ورشة»:** good / spoiled / missing. A gap goes to Management: the workshop pays (its

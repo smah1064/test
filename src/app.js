@@ -6843,6 +6843,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if ((b.shipped === true || b.delivered === true) && order.items.some((it) => REVIEW_STATUSES.includes(it.status))) throw new HttpError(409, 'notApproved');
     // …nor one whose corrected print file is being saved right now (it goes back to the customer for approval). QA 25 Nov.
     if ((b.shipped === true || b.delivered === true) && order.items.some((it) => replacingItems.has(it.id))) throw new HttpError(409, 'fileBeingReplaced');
+    // …nor an order with a piece not done yet (back from its printer or workshop and checked, or a plain item made
+    // ready): it shipped nothing made, booked the sale and left the blanks in stock (#245, no printing in house).
+    const notMade = (o) => o.items.some((it) => it.status !== 'printed' && it.status !== 'shipped');
+    if ((b.shipped === true || b.delivered === true) && notMade(order)) throw new HttpError(409, 'notMadeYet');
     // Saved under the lock with the latest order (an item marked shipped on another copy meanwhile: told once).
     let first = false;
     store.mutate(() => {
@@ -6854,6 +6858,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if ((b.shipped === true || b.delivered === true) && o.items.some((it) => REVIEW_STATUSES.includes(it.status) || replacingItems.has(it.id))) {
         throw new HttpError(409, o.items.some((it) => REVIEW_STATUSES.includes(it.status)) ? 'notApproved' : 'fileBeingReplaced');
       }
+      if ((b.shipped === true || b.delivered === true) && notMade(o)) throw new HttpError(409, 'notMadeYet');
       o.shipment = { ...(o.shipment || {}), ...s };
       if (b.shipped === true || b.delivered === true) first = markShipped(o, req);
       if (b.delivered === true) o.shipment.deliveredAt = o.shipment.deliveredAt || new Date().toISOString();
@@ -6989,6 +6994,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const m = stock.materialOf(store.db, String(b.materialId || ''));
       if (!m) throw new HttpError(404, 'materialNotFound');
       if (!m.gift || m.archived) throw new HttpError(409, 'notGiftable');
+      // (Blanks and returned ready-made pieces only, never production supplies or packaging: #202, W-95.)
+      if (['supply', 'packaging'].includes(warehouse.kindOf(store.db, m))) throw new HttpError(409, 'notGiftable');
       const qty = giftQty(b, m.unit === 'piece');
       store.mutate((db) => {
         const o = store.getOrder(order.id);
@@ -8395,7 +8402,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return list;
   };
   const EXPENSE_NAMES = {
-    materials: enAr('Materials & blanks', 'خامات ومنتجات'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
+    blanks: enAr('Blanks', 'خامات سادة'), supplies: enAr('Production supplies', 'مستلزمات إنتاج'), materials: enAr('Blanks', 'خامات سادة'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
     marketing: enAr('Marketing & ads', 'تسويق وإعلانات'), rent: enAr('Rent & bills', 'إيجار وفواتير'), salaries: enAr('Salaries', 'مرتبات'),
     equipment: enAr('Equipment', 'معدات'), other: enAr('Other', 'أخرى'),
   };
@@ -9766,6 +9773,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     const ap = approvalCounts(who);
     if (has('approvals')) counts.approvals = ap.pendingApprovals;
+    // Returned made pieces waiting for Management's decision (kept as ready-made, or waste: owner, 3 Dec, W-95).
+    if (who.role === 'owner') counts.returnsWaiting = require('./wh-control').returnsWaiting(store.db);
     if (who.role !== 'owner') {
       counts.myPending = ap.myPending;
       // A team member's latest changes and where each stands (Catalogue's "Your latest changes").
@@ -9776,7 +9785,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (has('accounts.view')) {
       counts.noCosts = selling.filter((p) => !(store.db.costs && store.db.costs[p.id])).length;
       // This month in Cairo, as Accounts shows it.
-      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
+      const t = accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: `${out.date.slice(0, 8)}01`, to: out.date }).totals;
       // (Expenses: all that was paid this month, those for costs the orders already count too. QA, 29 Nov: a materials
       // expense showed 0 here.)
       out.money = { paid: accounting.round2(t.paid), unpaid: accounting.round2(t.unpaid), expenses: accounting.round2(t.expenses + (t.expensesInOrders || 0)), net: t.netProfit, rough: t.missingCosts > 0 };
@@ -9798,7 +9807,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       counts.jobsUnpriced = (store.db.jobCharges || []).filter((c) => !c.void && c.priced === false).length;
       out.payables = { overdue: finance.round2(overdue), dueSoon: finance.round2(dueSoon) };
     }
-    if (has('stock')) counts.lowStock = stock.lowStock(store.db).length;
+    // Running low, each kind on its own (blanks vs production supplies, owner 3 Dec, #202: never one count for both).
+    if (has('stock')) {
+      const low = stock.lowStock(store.db).map((m) => warehouse.kindOf(store.db, m));
+      counts.lowBlanks = low.filter((k) => k === 'blank').length;
+      counts.lowSupplies = low.filter((k) => k === 'supply').length;
+      counts.lowPackaging = low.filter((k) => k === 'packaging').length;
+    }
     // Customers' problem reports (Get help): new ones, all still open (Today's card and the menu's badge: issue #90), and
     // how many of the open ones have waited more than a working day with no reply from us on the report. A working
     // day is Sunday to Thursday in Cairo (as deliveries count them): sent on one, the same hour of the next one has
@@ -10005,7 +10020,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       : enAr(`Drew every page of a book again, order #${order.number}`, `رسم كل صفحات كتاب من جديد، الطلب \u2066#${order.number}\u2069`);
     res.json({ ok: true, redraw: item.redraw });
   });
-  /** Made by nobody (no printing in house, #240): a plain item, or one given a ready-made piece from stock («قطعة جاهزة»). */
+  /** Made by nobody (no printing in house, #240): a plain item, or one filled by a returned ready-made piece («منتج جاهز
+   * (مرتجع)», the only ready-made pieces: owner, 3 Dec evening). */
   const madeByNobody = (it) => it.kind === 'blank' || (store.db.stockNotes || []).some((n) => n.type === 'issue' && n.ready && n.itemId === it.id && n.status !== 'undone');
   /** Sent to a printer or workshop (now, or before it came back): it or a job of its plan has a trip. */
   // (Its trip now, or the one it came back from when «سليمة ✓» is taken back from the toast; not an earlier trip kept for
@@ -10063,8 +10079,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // job of its plan is). A plain item and a ready-made piece from stock are made by nobody: done directly.
       if (status !== it.status && !madeByNobody(it)) {
         if (status === 'printed' && it.status !== 'shipped' && !(it.house && it.house.state === 'back') && !(it.plan && plans.allDone(it.plan))) throw new HttpError(409, 'backFirst');
-        if (status === 'printing' && !sentOut(it)) throw new HttpError(409, 'sendFirst');
+        // (A shipped piece's trip, kept by the shipping box, is over: made again, it is sent again first.)
+        if (status === 'printing' && !sentOut(it.status === 'shipped' ? { ...it, houseDone: null } : it)) throw new HttpError(409, 'sendFirst');
       }
+      // Shipped only once it is done (back and checked, or ready for a plain item): shipping straight from «at the
+      // printer» skipped the plan's check and the blank taken from stock (#245).
+      if (status === 'shipped' && it.status !== 'shipped' && it.status !== 'printed') throw new HttpError(409, it.plan && !plans.allDone(it.plan) ? 'planNotDone' : 'notMadeYet');
       const prevStatus = it.status;
       const houseBefore = it.house;
       if (it.status !== status) {
@@ -10127,6 +10147,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         else delete it.houseDone;
       } else if (prevStatus === 'printed' && status !== 'printed') {
         if (status !== 'shipped' && it.houseDone && !String((req.body || {}).redoReason || '').trim()) it.house = it.houseDone;
+        delete it.houseDone;
+      } else if (prevStatus === 'shipped' && (status === 'queued' || status === 'printing')) {
+        // Shipped with the order's shipping box (which keeps where it was made) and now to be made again: that trip is
+        // over (kept in houseTrips), so the new piece is sent to a printer or workshop first (#245: every shipped piece
+        // was made outside, so it always had one).
         delete it.houseDone;
       }
       return now;
@@ -10729,7 +10754,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
+    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
   };
   // ---------- «الإحصائيات» (Management's approved picture, 30 Nov): totals, four lists, every product, one product ----------
   // Money from the Accounts report (the same as «الحسابات»), counts and problems from the orders. Amounts are hidden from
@@ -10739,7 +10764,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const from = d(req.query.from);
     const to = d(req.query.to);
     const live = store.listOrders().filter((o) => !o.cancelled);
-    const reportOf = (f, t) => accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, cashMoves: store.db.cashMoves, from: f, to: t });
+    const reportOf = (f, t) => accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: f, to: t });
     return { from, to, live, report: reportOf(from, to), reportOf, orders: live.filter((o) => stats.within(finance.dayOf, o, from, to)) };
   };
   app.get('/api/admin/stats', requireAdmin, (req, res) => {
@@ -11515,8 +11540,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
   });
   const saveMaterial = (req, cur) => {
-    const { material, error } = stock.cleanMaterial(req.body, { parties: finance.partiesOf(store.db) });
+    // (Every stock item has a kind: required on a new one, W-95; a change of kind checked against the recipes.)
+    const { material, error } = stock.cleanMaterial(req.body, { parties: finance.partiesOf(store.db), needKind: !cur });
     if (error) throw new HttpError(400, error);
+    if (cur && material.kind !== undefined && material.kind !== cur.kind) {
+      const p = warehouse.kindProblem(store.db, cur, material.kind);
+      if (p) throw new HttpError(400, p.error);
+    }
     return store.mutate((db) => {
       db.materials ||= [];
       if (db.materials.some((m) => m.id !== (cur && cur.id) && !m.archived && m.name.toLowerCase() === material.name.toLowerCase())) throw new HttpError(409, 'materialExists');
@@ -11537,23 +11567,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
   app.post('/api/admin/materials', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const m = saveMaterial(req, null);
-    res.locals.summary = enAr(`New material: ${m.name}`, `خامة جديدة: ${m.name}`);
+    res.locals.summary = enAr(`New stock item: ${m.name}`, `صنف جديد: ${m.name}`);
     res.status(201).json(materialRow(m));
   });
   app.put('/api/admin/materials/:id', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const cur = stock.materialOf(store.db, req.params.id);
     if (!cur) throw new HttpError(404, 'materialGone');
     const m = saveMaterial(req, cur);
-    res.locals.summary = enAr(`Material details: ${m.name}`, `بيانات خامة: ${m.name}`);
+    res.locals.summary = enAr(`Stock item details: ${m.name}`, `بيانات صنف: ${m.name}`);
     res.json(materialRow(m));
   });
   app.put('/api/admin/recipes/:productId', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
     const p = PRODUCTS.find((x) => x.id === req.params.productId);
     if (!p) throw new HttpError(404, 'unknownProduct');
-    const { recipe, error } = stock.cleanRecipe((req.body || {}).recipe, { materials: store.db.materials || [] });
+    const { recipe, error } = stock.cleanRecipe((req.body || {}).recipe, { materials: store.db.materials || [], recipes: store.db.recipes || {} });
     if (error) throw new HttpError(400, error);
     store.mutate((db) => { db.recipes = { ...(db.recipes || {}), [p.id]: recipe }; });
-    res.locals.summary = enAr(`Materials of ${p.name.en}: ${recipe.length}`, `خامات ${p.name.ar}: ${recipe.length}`);
+    res.locals.summary = enAr(`Blanks for ${p.name.en}: ${recipe.length}`, `الخامات السادة بتاعة ${p.name.ar}: ${recipe.length}`);
     res.json({ productId: p.id, recipe, cost: stock.recipeCost(store.db, p.id).total });
   });
   /** A count (the stock found) or waste (spoiled, used for tests): by Operations or Finance. */

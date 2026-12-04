@@ -8,8 +8,9 @@
  * (lots, first in first out, owed pieces, counts, transfers) stays in src/stock.js; this file adds what the warehouse
  * knows about it:
  *
- *  - A stock item («صنف») is a material (db.materials[]) with a `kind` (blank / printing supply / packaging / ready-made,
- *    W-1), a `mode` (we stock it / bought per order / the workshop brings it, W-5), and, for a blank linked to a product
+ *  - A stock item («صنف») is a material (db.materials[]) with a `kind` (blank «خامة سادة» / production supply
+ *    «مستلزمات إنتاج» / packaging «تغليف», W-1; src/material-kinds.js; the owner's rule of 3 Dec 2026, W-95: no ready-made
+ *    pieces kept in stock, an item saved as one reads as a blank until it is sorted again), a `mode` (we stock it / bought per order / the workshop brings it, W-5), and, for a blank linked to a product
  *    (`productId`), its sizes × colours (`variants`, W-6): the product's colours × sizes, each with its product code
  *    (src/sku.js) and, when Management set them, its own mode and warning level. Old materials read as one line ('')
  *    in our warehouse with the mode 'stock': nothing about them changes until they are linked and counted.
@@ -22,13 +23,19 @@ const stock = require('./stock');
 const places = require('./wh-places');
 const mins = require('./wh-minimums');
 const skus = require('./sku');
+// (W-95, the owner's rule and correction of 3 Dec 2026: the kinds anyone adds or sorts an item into: blank, production
+// supplies, packaging. 'ready' («منتج جاهز (مرتجع)») only comes from a customer's return Management kept (`returned`):
+// nobody makes or buys one by hand; an item saved as 'ready' before that reads as a blank until it is sorted again.)
+const READY = 'ready';
+const KINDS = require('./material-kinds').KINDS.filter((k) => k !== READY);
+/** A ready-made piece a customer returned and Management kept (W-95). */
+const isReturned = (m) => Boolean(m && m.kind === READY && m.returned);
 
-const KINDS = ['blank', 'supply', 'packaging', 'ready'];
 const MODES = ['stock', 'perOrder', 'house'];
 /** Note types and their number prefixes (plan §3.3). */
 const NOTE_PREFIX = { receipt: 'IN', issue: 'OUT', bulk: 'BLK', handover: 'WS', back: 'WR', return: 'RT', waste: 'WST', count: 'CNT', transfer: 'TR' };
 /** The warehouse's own fields on a material: kept when Finance's older screen saves the material (it doesn't send them). */
-const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location',
+const KEEP_FIELDS = ['kind', 'productId', 'designId', 'mode', 'variants', 'code', 'location', 'returned',
   // (Phase 2, stage 4: each place's minimum, and whether the company-wide level was typed by hand: src/wh-minimums.js.)
   'minAt', 'lowHand',
   // (Stage 5: where it sits at each of our places other than `main`, whose shelf stays `location`.)
@@ -46,12 +53,37 @@ const name2 = (v) => (v && typeof v === 'object' ? { en: String(v.en || v.ar || 
 /** The warehouse fields of a material (to keep them across a save that doesn't send them). */
 const keepOf = (m) => Object.fromEntries(KEEP_FIELDS.filter((k) => m && m[k] !== undefined).map((k) => [k, m[k]]));
 
-/** A stock item's kind: saved, else a blank when a product's recipe uses it, else a printing supply. */
+/**
+ * A stock item's kind. W-95 (the owner's rule, 3 Dec 2026, #202: blanks and production supplies are two things, no
+ * guessing): every item is saved with its kind. An item saved before that has none: it reads as a blank when a product's
+ * recipe uses it, else a production supply, so nothing breaks, but the guess is never saved and the item is flagged
+ * (`kindGuessed`) and listed once on the items screen to be sorted by a person («صنّف الأصناف دي», unsorted()).
+ */
+const kindGuessed = (m) => !(m && (KINDS.includes(m.kind) || isReturned(m)));
+/** Is a stock item a line of a product's recipe (per piece; a line per printed side is never used, #240)? */
+const inRecipe = (db, id) => Object.values(db.recipes || {}).some((r) => Array.isArray(r) && r.some((x) => x && x.materialId === id && x.per !== 'side'));
 function kindOf(db, m) {
-  if (m && KINDS.includes(m.kind)) return m.kind;
-  const used = Object.values(db.recipes || {}).some((r) => Array.isArray(r) && r.some((x) => x && x.materialId === (m && m.id)));
-  return used ? 'blank' : 'supply';
+  if (!kindGuessed(m)) return m.kind;
+  // (A ready-made piece saved before, not from a return: a piece, so a blank, until it is sorted again.)
+  if (m && m.kind === READY) return 'blank';
+  return inRecipe(db, m && m.id) ? 'blank' : 'supply';
 }
+/** W-95: the products whose recipe takes a stock item (to refuse making it anything but a blank): [productId]. */
+const recipesUsing = (db, id) => Object.entries(db.recipes || {}).filter(([, r]) => Array.isArray(r) && r.some((x) => x && x.materialId === id && x.per !== 'side')).map(([pid]) => pid);
+/**
+ * W-95: what is wrong with a stock item being saved as `kind` (null when nothing): only a blank or a ready-made piece is
+ * a product's sizes × colours ('whItemProduct'), and a product's recipe takes blanks only, so an item a recipe takes
+ * stays a blank until it is taken out of the recipe ('whKindInRecipe', { products: [productId] }).
+ */
+function kindProblem(db, m, kind) {
+  if (!KINDS.includes(kind) || isReturned(m)) return { error: 'whItemKind' };
+  if (m && m.productId && kind !== 'blank') return { error: 'whItemProduct' };
+  const used = m && m.id && kind !== 'blank' ? recipesUsing(db, m.id) : [];
+  if (used.length) return { error: 'whKindInRecipe', products: used };
+  return null;
+}
+/** W-95: the stock items with no kind saved, to be sorted once: [{ id, name, guess, archived? }], in the list's order. */
+const unsorted = (db) => (db.materials || []).filter(kindGuessed).map((m) => ({ id: m.id, name: m.name, guess: kindOf(db, m), ...(m.archived ? { archived: true } : {}) }));
 const modeOf = (m) => (m && MODES.includes(m.mode) ? m.mode : 'stock');
 
 // ---------- Sizes × colours ----------
@@ -219,10 +251,11 @@ function itemRow(db, m, product, { reserved = {}, wasteHeld = {}, at = [MAIN], p
   }
   const sum = (k) => round3(lines.reduce((n, l) => n + (Number(l[k]) || 0), 0));
   return {
-    id: m.id, name: m.name, unit: m.unit, kind: kindOf(db, m), mode: modeOf(m), lowAt: m.lowAt == null ? null : m.lowAt,
+    id: m.id, name: m.name, unit: m.unit, kind: kindOf(db, m), ...(kindGuessed(m) ? { kindGuessed: true } : {}), mode: modeOf(m), lowAt: m.lowAt == null ? null : m.lowAt,
     ...(m.productId ? { productId: m.productId } : {}), ...(m.designId ? { designId: m.designId } : {}),
     ...(product ? { productName: name2(product.name), productCode: (skus.numbersOf(db, product) || {}).n || null } : {}),
     ...(m.code ? { code: m.code } : {}), ...(m.location ? { location: m.location } : {}),
+    ...(isReturned(m) ? { returned: m.returned } : {}),
     ...(several && m.locationAt && Object.keys(m.locationAt).length ? { locationAt: Object.fromEntries(Object.entries(m.locationAt).filter(([p]) => live.includes(p))) } : {}),
     suppliers: m.suppliers || [], ...(m.note ? { note: m.note } : {}), ...(m.archived ? { archived: true } : {}), ...(m.gift ? { gift: true } : {}),
     byVariant: Boolean(m.productId && product), lines,
@@ -243,18 +276,27 @@ function itemRow(db, m, product, { reserved = {}, wasteHeld = {}, at = [MAIN], p
  */
 function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
   const b = body && typeof body === 'object' ? body : {};
-  const base = stock.cleanMaterial(b, { parties });
+  // (W-95: a new item names its kind; a change that doesn't send one keeps the item's, and an item never sorted stays
+  // unsorted: its guess is only read, never saved.)
+  const base = stock.cleanMaterial(b, { parties, needKind: !cur });
   if (base.error) return base;
-  const kind = b.kind === undefined && cur ? kindOf(db, cur) : b.kind;
-  if (!KINDS.includes(kind)) return { error: 'whItemKind' };
+  const keep = b.kind === undefined && cur;
+  // (An item saved as a ready-made piece before the kinds' change keeps that until it is sorted again.)
+  const saveKind = keep ? (!kindGuessed(cur) || cur.kind === 'ready' ? cur.kind : null) : b.kind;
+  const kind = keep ? kindOf(db, cur) : b.kind;
+  // (A returned ready-made piece keeps its kind; nobody makes one by hand.)
+  if (!KINDS.includes(kind) && !(keep && isReturned(cur))) return { error: 'whItemKind' };
   const mode = b.mode === undefined ? modeOf(cur) : b.mode;
   if (!MODES.includes(mode)) return { error: 'whItemMode' };
   const productId = b.productId === undefined ? (cur && cur.productId) || '' : String(b.productId || '');
   const product = productId ? products.find((p) => p && p.id === productId && p.status !== 'removed') : null;
   if (productId && !product) return { error: 'whItemProduct' };
-  // (Only blanks and ready-made pieces are a product's sizes × colours; a roll of film or a carton is one line.)
-  if (product && !['blank', 'ready'].includes(kind)) return { error: 'whItemProduct' };
-  const designId = kind === 'ready' ? text(b.designId === undefined ? cur && cur.designId : b.designId, 80) : '';
+  // (Only a blank is a product's sizes × colours; a roll of film or a carton is one line.)
+  if (product && kind !== 'blank' && kind !== READY) return { error: 'whItemProduct' };
+  // (W-95: a product's recipe takes blanks only: an item a recipe takes is not made anything else.)
+  if (KINDS.includes(saveKind) && cur && saveKind !== 'blank' && recipesUsing(db, cur.id).length) return { error: 'whKindInRecipe', products: recipesUsing(db, cur.id) };
+  // (A ready-made piece's design (the library's, a new order is matched by) is its own: kept as it is.)
+  const designId = saveKind === READY ? text(cur.designId, 80) : '';
   let variants = null;
   if (product) {
     const grid = new Set(gridOf(db, product).map((g) => g.id));
@@ -301,7 +343,10 @@ function cleanItem(db, body, { parties = [], products = [], cur = null } = {}) {
   if (!Object.keys(locationAt).length) locationAt = null;
   // (Stage 4: a one-line item keeps its places' minimums the same way.)
   const own = cur && !product && mins.hasMins(cur) ? mins.fromForm(cur, base.material.lowAt == null ? null : base.material.lowAt, places.liveIds(db)) : null;
-  const item = { ...base.material, ...(own || {}), kind, mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}), ...(locationAt ? { locationAt } : {}) };
+  const { kind: _k, ...mat } = base.material;
+  const item = { ...mat, ...(own || {}), ...(saveKind ? { kind: saveKind } : {}), mode, ...(product ? { productId, variants } : {}), ...(designId ? { designId } : {}), ...(code ? { code } : {}), ...(location ? { location } : {}), ...(locationAt ? { locationAt } : {}),
+    // (W-95: a returned ready-made piece keeps where it came from.)
+    ...(saveKind === READY && cur && cur.returned ? { returned: cur.returned } : {}) };
   return { item };
 }
 /** The supply modes of an item (its own and its sizes × colours'), to compare who changed them. */
@@ -317,7 +362,9 @@ function relinkBlocked(db, cur, item) {
 
 // ---------- One blank per product, and the product's recipe (#230, #214) ----------
 /** A blank linked to a product, not archived: the one its product's orders should hold. */
-const liveBlank = (db, m) => Boolean(m && m.productId && !m.archived && kindOf(db, m) === 'blank');
+// (A ready-made piece saved before the kinds' change reads as a blank, but is not its product's blank: it shared the
+// product with its blank.)
+const liveBlank = (db, m) => Boolean(m && m.productId && !m.archived && m.kind !== 'ready' && kindOf(db, m) === 'blank');
 /**
  * #230 (Management, 3 Dec 2026: "A, one blank per product"): the other blank, not archived, already linked to the
  * product `item` (cleaned, about to be saved) is linked to, or null. A blank that was already linked to that product
@@ -325,7 +372,10 @@ const liveBlank = (db, m) => Boolean(m && m.productId && !m.archived && kindOf(d
  * a product (their design tells them apart).
  */
 function blankTaken(db, item, cur = null) {
-  if (!item || item.kind !== 'blank' || !item.productId || item.archived) return null;
+  // (W-95: an item never sorted, saved without a kind sent, is what it reads as.)
+  if (item && item.kind === 'ready') return null;
+  const kind = item && KINDS.includes(item.kind) ? item.kind : cur ? kindOf(db, cur) : null;
+  if (!item || kind !== 'blank' || !item.productId || item.archived) return null;
   if (liveBlank(db, cur) && cur.productId === item.productId) return null;
   return (db.materials || []).find((m) => m.id !== (cur && cur.id) && liveBlank(db, m) && m.productId === item.productId) || null;
 }
@@ -365,7 +415,9 @@ function addNote(db, note) {
   return n;
 }
 /** The stock items already in a first count (W-17: each starts from real numbers once). */
-const openedIds = (db) => new Set((db.stockNotes || []).filter((n) => n.type === 'count' && n.opening && n.status !== 'cancelled').flatMap((n) => (n.lines || []).map((l) => l.materialId)));
+// (W-95: a returned ready-made piece starts from the return itself: it needs no first count.)
+const openedIds = (db) => new Set([...(db.stockNotes || []).filter((n) => n.type === 'count' && n.opening && n.status !== 'cancelled').flatMap((n) => (n.lines || []).map((l) => l.materialId)),
+  ...(db.materials || []).filter(isReturned).map((m) => m.id)]);
 
 // ---------- The first count (W-17) ----------
 /**
@@ -457,8 +509,8 @@ function applyOpening(db, lines, { date, at, by = null, newId, productOf, approv
 }
 
 module.exports = {
-  KINDS, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay, whereOf,
-  keepOf, locationOf, kindOf, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
+  KINDS, READY, isReturned, MODES, NOTE_PREFIX, KEEP_FIELDS, MAIN, WAY, isWay, whereOf,
+  keepOf, locationOf, kindOf, kindGuessed, kindProblem, recipesUsing, unsorted, modeOf, gridOf, linesOf, savedVariants, placesOf, byPlace, itemRow, cleanItem, modesOf, relinkBlocked,
   blankTaken, blankClashes, recipeState,
   nextNo, addNote, openedIds, cleanOpening, applyOpening,
 };

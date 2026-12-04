@@ -114,7 +114,7 @@ test('a cash place with money in it is not archived; once it is empty it can be'
 
 test('a bill cancelled: what is left of its stock leaves; pieces already used from it are owed again', async () => {
   const s = (await call('/api/admin/parties', 'POST', { name: 'Paper Co' }, owner)).json;
-  const m = await call('/api/admin/materials', 'POST', { name: 'Card stock', unit: 'piece', suppliers: [] }, owner);
+  const m = await call('/api/admin/materials', 'POST', { name: 'Card stock', unit: 'piece', kind: 'supply', suppliers: [] }, owner);
   assert.strictEqual(m.status, 201, m.text);
   const good = await call('/api/admin/bills', 'POST', { partyId: s.id, date: today, lines: [{ materialId: m.json.id, qty: 10, price: 30 }] }, owner);
   assert.strictEqual(good.status, 201, good.text);
@@ -165,7 +165,7 @@ test('Accounts profit takes off losses (spoiled or short materials, cancelled or
 });
 
 test('a pack takes its recipe for every piece in it: 100 business cards take 100 cards', async () => {
-  const m = await call('/api/admin/materials', 'POST', { name: 'Blank card', unit: 'piece', suppliers: [] }, owner);
+  const m = await call('/api/admin/materials', 'POST', { name: 'Blank card', unit: 'piece', kind: 'blank', suppliers: [] }, owner);
   assert.strictEqual(m.status, 201, m.text);
   assert.strictEqual((await call('/api/admin/recipes/bizcards', 'PUT', { recipe: [{ materialId: m.json.id, qty: 1 }] }, owner)).status, 200);
   const o = await prepaidOrder();
@@ -179,7 +179,7 @@ test('a pack takes its recipe for every piece in it: 100 business cards take 100
 
 test('a return to a supplier can send goods back: they leave stock as a return, not as waste', async () => {
   const s = (await call('/api/admin/parties', 'POST', { name: 'Return Co' }, owner)).json;
-  const m = (await call('/api/admin/materials', 'POST', { name: 'Mug box', unit: 'piece', suppliers: [] }, owner)).json;
+  const m = (await call('/api/admin/materials', 'POST', { name: 'Mug box', unit: 'piece', kind: 'packaging', suppliers: [] }, owner)).json;
   assert.strictEqual((await call('/api/admin/bills', 'POST', { partyId: s.id, date: today, lines: [{ materialId: m.id, qty: 50, price: 4 }] }, owner)).status, 201);
   const r = await call('/api/admin/supplier-returns', 'POST', { partyId: s.id, date: today, amount: 40, materialId: m.id, qty: 10 }, owner);
   assert.strictEqual(r.status, 201, r.text);
@@ -192,7 +192,7 @@ test('a return to a supplier can send goods back: they leave stock as a return, 
 });
 
 test('done, then undone from the toast: its materials go back to stock; remade with a reason: the first ones are waste', async () => {
-  const m = (await call('/api/admin/materials', 'POST', { name: 'Card for undo', unit: 'piece', suppliers: [] }, owner)).json;
+  const m = (await call('/api/admin/materials', 'POST', { name: 'Card for undo', unit: 'piece', kind: 'blank', suppliers: [] }, owner)).json;
   assert.strictEqual((await call('/api/admin/recipes/bizcards', 'PUT', { recipe: [{ materialId: m.id, qty: 1 }] }, owner)).status, 200);
   const level = async () => (await call('/api/admin/materials', 'GET', undefined, owner)).json.materials.find((x) => x.id === m.id).stock;
   const o = await prepaidOrder();
@@ -232,7 +232,7 @@ test('approval cards for finance requests read in words: the place, the account,
 test('Management takes back a return (its goods back in stock), a cash entry, a waste entry and a count; a team member may not', async () => {
   const fin = await addMember('fadia', ['finance']);
   const s = (await call('/api/admin/parties', 'POST', { name: 'Undo Co' }, owner)).json;
-  const m = (await call('/api/admin/materials', 'POST', { name: 'Undo box', unit: 'piece', suppliers: [] }, owner)).json;
+  const m = (await call('/api/admin/materials', 'POST', { name: 'Undo box', unit: 'piece', kind: 'packaging', suppliers: [] }, owner)).json;
   const level = async () => (await call('/api/admin/materials', 'GET', undefined, owner)).json.materials.find((x) => x.id === m.id).stock;
   assert.strictEqual((await call('/api/admin/bills', 'POST', { partyId: s.id, date: today, lines: [{ materialId: m.id, qty: 20, price: 5 }] }, owner)).status, 201);
   const ret = (await call('/api/admin/supplier-returns', 'POST', { partyId: s.id, date: today, amount: 25, materialId: m.id, qty: 5 }, owner)).json.ret;

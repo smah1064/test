@@ -4,7 +4,7 @@
  *
  *  - «على كارت الإنتاج»: the paid pieces waiting to be issued (GET /api/admin/warehouse/out, oldest order first), each a
  *    card: the order, item, colour, size × qty, its code, and the warehouse line: on the shelf and reserved for it with
- *    «جاهز للصرف», or «مستني الخامة» (on the «to buy» list: zero stock never stops printing, «اصرف برضه»), or «فيه قطعة
+ *    «جاهز للصرف», or «مستني الخامة السادة» (on the «to buy» list: zero stock never stops printing, «اصرف برضه»), or «فيه قطعة
  *    جاهزة على الرف» (GET …/ready: «استخدم الجاهزة», POST …/ready), or «الورشة توفّر الخامة» (nothing to issue: the
  *    server's `house` list, W-67).
  *  - «إذن صرف» OUT-…: the pieces chosen from the cards (one or several orders), «صرف» by the signed-in person, «استلم»
@@ -12,9 +12,13 @@
  *    `itemIds`: one note for all of them, in the person's name; W-67); the cover note (the Operations people
  *    Management ticked may issue when the storekeeper is away).
  *  - «اتصرف بدون إذن»: pieces marked done with nothing issued, «أكّد» (POST …/issue/confirm: an OUT note after the fact).
- *  - «صرف للتشغيل» BLK-…: one stock item (picked, or its label scanned) and how many, to the printing room or the
- *    packing table (POST …/bulk). Less on the shelf: a warning, issued anyway (the balance goes below zero; the line
- *    goes on the «to buy» list).
+ *  - Bulk issue BLK-… (W-95, the owner's rule and answers of 3 Dec 2026, #202; no printing in house, so no printing
+ *    room), three choices: «صرف مستلزمات إنتاج», a production supply (picked, or its label scanned) and how many, to a
+ *    printer or workshop by name (POST …/bulk { to: 'house', houseId }: spent that day on its work); «صرف تغليف»,
+ *    packaging for our packing (POST …/bulk { to: 'packing' }); «رجوع مستلزمات», what a printer or workshop gives back
+ *    of what it holds from us (the server's `suppliesOut`; POST …/bulk/back: back into stock at its cost). Blanks and
+ *    ready-made pieces are never issued in bulk. Less on the shelf: a warning, issued anyway (the balance goes below
+ *    zero; the line goes on the «to buy» list).
  *  - The latest issue and bulk notes (the server sends them; not in the picture, shown plainly under it).
  *
  * Who sees what: the buttons that issue need «wh.issue», the bulk issue «wh.bulk»; quantities only with «wh.qty» (the
@@ -66,7 +70,7 @@ window.AdminWarehouseOut = (() => {
     }
     return list;
   }
-  /** What a card says: 'ok' («جاهز للصرف»), 'waiting' («مستني الخامة»), 'readyPiece', 'house' (the workshop brings it). */
+  /** What a card says: 'ok' («جاهز للصرف»), 'waiting' («مستني الخامة السادة»), 'readyPiece', 'house' (the workshop brings it). */
   const stateOf = (e) => (!e ? null : e.house ? 'house' : e.ready ? 'readyPiece' : e.waiting && e.waiting.length ? 'waiting' : 'ok');
   /** A card's lines: what it takes, else its ready piece's. */
   const linesOfEntry = (e) => (!e ? [] : e.lines && e.lines.length ? e.lines : e.ready ? (e.ready.lines || []).map((l) => ({ ...l, materialId: l.materialId || e.ready.materialId })) : []);
@@ -113,16 +117,45 @@ window.AdminWarehouseOut = (() => {
     const q = Number(qty) || 0;
     return { after: round3(s - q), short: q > 0 && q > s + 1e-9 };
   }
-  /** The lines a bulk issue may take (W-40: any stock item; supplies and packaging first), grouped by kind. */
-  const BULK_KINDS = ['supply', 'packaging', 'blank', 'ready'];
-  function bulkChoices(items) {
-    const groups = BULK_KINDS.map((kind) => ({ kind, lines: [] }));
+  /**
+   * The lines a bulk issue may take, grouped by kind (W-95: production supplies and packaging only; blanks and ready-made
+   * pieces go with an order). `kind`: one kind only ('supply' to a printer or workshop, 'packaging' to our packing).
+   */
+  const BULK_KINDS = ['supply', 'packaging'];
+  function bulkChoices(items, kind = null) {
+    const groups = BULK_KINDS.filter((x) => !kind || x === kind).map((x) => ({ kind: x, lines: [] }));
     for (const m of items || []) {
       if (m.archived) continue;
-      const g = groups.find((x) => x.kind === (m.kind || 'supply')) || groups[0];
+      const g = groups.find((x) => x.kind === (m.kind || 'supply'));
+      if (!g) continue;
       for (const l of m.lines || []) if (!l.gone && l.mode !== 'house') g.lines.push({ materialId: m.id, variantId: l.id || '', key: keyOf(m.id, l.id || '') });
     }
     return groups.filter((g) => g.lines.length);
+  }
+  /** W-95: the bulk form's three choices: supplies to a printer or workshop, packaging for us, supplies given back. */
+  const BULK_MODES = ['house', 'packing', 'back'];
+  /**
+   * W-95: what a printer or workshop holds of our production supplies (the server's `suppliesOut`), for «رجوع
+   * مستلزمات»: [{ materialId, variantId, qty, key }]; `houseId` null: the houses holding anything ([partyId]).
+   */
+  function heldBy(out, houseId) {
+    const list = ((out && out.suppliesOut) || []).filter((x) => x && x.qty > 1e-9);
+    return list.filter((x) => x.partyId === houseId).map((x) => ({ materialId: x.materialId, variantId: x.variantId || '', qty: x.qty, key: keyOf(x.materialId, x.variantId || '') }));
+  }
+  const housesHolding = (out) => [...new Set(((out && out.suppliesOut) || []).filter((x) => x && x.qty > 1e-9).map((x) => x.partyId))];
+  /**
+   * W-95: the bulk form as a request: { url, body } or { error } (a words key). `f`: { mode, houseId, key, qty } (qty
+   * read already: a number, or undefined).
+   */
+  function bulkRequest(f) {
+    const mode = BULK_MODES.includes(f.mode) ? f.mode : 'house';
+    const pick = fromKey(f.key);
+    if (mode !== 'packing' && !f.houseId) return { error: 'wh.out.bulkNoHouse' };
+    if (!pick) return { error: 'wh.out.bulkNoItem' };
+    if (f.qty === undefined || f.qty === null) return { error: 'wh.out.bulkNoQty' };
+    const lines = [{ materialId: pick.materialId, variantId: pick.variantId, qty: f.qty }];
+    if (mode === 'back') return { url: '/api/admin/warehouse/bulk/back', body: { houseId: f.houseId, lines } };
+    return { url: '/api/admin/warehouse/bulk', body: mode === 'house' ? { to: 'house', houseId: f.houseId, lines } : { to: 'packing', lines } };
   }
   /** Is a colour light (a light thumbnail behind its icon)? */
   function isLight(hex) {
@@ -160,17 +193,18 @@ window.AdminWarehouseOut = (() => {
   /** A note's orders (W-67: one issue note can carry several): ['POD-1', 'POD-2']. */
   const ordersOf = (n) => (n && Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n && n.orderNo ? [n.orderNo] : []);
 
-  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, mainLines, piecesOf, houseOf, chunks, ordersOf, MAX_NOTE, noteRows, bulkAfter, bulkChoices, isLight, iconOf, BULK_KINDS };
+  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, mainLines, piecesOf, houseOf, chunks, ordersOf, MAX_NOTE, noteRows, bulkAfter, bulkChoices, heldBy, housesHolding, bulkRequest, isLight, iconOf, BULK_KINDS, BULK_MODES };
 
   // ==================== The page ====================
   const K = () => (window.AdminWarehouse && window.AdminWarehouse.kit ? window.AdminWarehouse.kit() : null);
   const PER = 12; // (cards shown before «اعرض … كمان»)
   let ME = null; // the signed-in person's name (GET /api/admin/session), once
+  let OUT_DATA = null; // the page's data as last drawn (W-95: what each printer or workshop holds, for the bulk form's line)
   /** The part's own state (kept while the page is open): the pieces chosen, who took them, the bulk form. */
   function st(k) {
     const s = k.state('out');
     if (!Array.isArray(s.chosen)) s.chosen = [];
-    if (!s.bulk) s.bulk = { key: '', qty: '', to: '', toSet: false };
+    if (!s.bulk) s.bulk = { mode: 'house', houseId: '', key: '', qty: '' };
     return s;
   }
   const kindOf = (k) => (id) => ((k.itemOf(id) || {}).kind || '');
@@ -228,7 +262,7 @@ window.AdminWarehouseOut = (() => {
     return [...said.slice(0, MAX), ...more].join(sep(k));
   }
   /**
-   * Phase 2, stage 3 (W-89): «مستني الخامة» and another of our places has it free: «فيه ٨ في المخزن الرئيسي» (without
+   * Phase 2, stage 3 (W-89): «مستني الخامة السادة» and another of our places has it free: «فيه ٨ في المخزن الرئيسي» (without
    * quantities, «فيه في …»), a transfer to make, never a block. '' with one place.
    */
   function elsewhereSaid(e, k) {
@@ -238,7 +272,7 @@ window.AdminWarehouseOut = (() => {
     const said = [...at].map(([id, n]) => (k.seesQty() ? k.t('wh.pl.elsewhere', { place: k.ourName(id) || id, n: k.num(n) }) : k.t('wh.pl.elsewhereAny', { place: k.ourName(id) || id })));
     return ` <span class="pl-near">🔀 ${k.esc(said.join(sep(k)))}</span>`;
   }
-  /** The warehouse line under a piece: the shelf and its tag («جاهز للصرف» / «مستني الخامة» / …). */
+  /** The warehouse line under a piece: the shelf and its tag («جاهز للصرف» / «مستني الخامة السادة» / …). */
   function lineInner(e, k) {
     const s = stateOf(e);
     if (!s) return '';
@@ -329,6 +363,7 @@ window.AdminWarehouseOut = (() => {
   // ---------- Drawing ----------
   function html(k, d) {
     if (!d) return '';
+    OUT_DATA = d;
     const s = st(k);
     const all = [...d.entries, ...d.house];
     const shown = s.more ? all : all.slice(0, PER);
@@ -384,13 +419,13 @@ window.AdminWarehouseOut = (() => {
     </div>`;
   }
   /**
-   * Who takes the pieces «استلم»: the production people (the server's `takers`, W-67), each to the printing room
-   * («أحمد فوزي · الطباعة», as the picture), then the places alone. `send`: what goes with the note.
+   * Who takes the pieces «استلم»: the production people (the server's `takers`, W-67), then our packing table. (W-95: no
+   * printing in house, so no printing room: the pieces go with a production person to the printer or workshop.)
+   * `send`: what goes with the note.
    */
   function takerChoices(k, d) {
-    const people = (d.out && Array.isArray(d.out.takers) ? d.out.takers : []).filter((p) => p && p.id).map((p) => ({ value: `p:${p.id}`, label: k.t('wh.out.takerAt', { name: k.tr(p.name) || p.id, to: k.t('wh.out.to.printing') }), send: { takenBy: p.id, to: 'printing' } }));
-    const places = ((d.out && d.out.bulkTo) || ['printing', 'packing']).map((to) => ({ value: `to:${to}`, label: k.t(`wh.out.to.${to}`), send: { to } }));
-    return [...people, ...places];
+    const people = (d.out && Array.isArray(d.out.takers) ? d.out.takers : []).filter((p) => p && p.id).map((p) => ({ value: `p:${p.id}`, label: k.tr(p.name) || p.id, send: { takenBy: p.id } }));
+    return [...people, { value: 'to:packing', label: k.t('wh.out.to.packing'), send: { to: 'packing' } }];
   }
   /** «اتصرف بدون إذن»: marked done with nothing issued; «أكّد». */
   function usedHtml(k, d) {
@@ -409,33 +444,58 @@ window.AdminWarehouseOut = (() => {
     return `<div class="wcard wh-o-used"><h2>${k.esc(k.t('wh.out.used'))}<small>${k.esc(k.t('wh.out.usedSub'))}</small></h2>
       ${rows ? `<div class="wrows">${rows}</div>` : k.empty(k.t('wh.out.usedNone'))}</div>`;
   }
-  /** «صرف للتشغيل BLK-…»: the item (picked or scanned), how many, to where; the warning when the shelf has less. */
+  /**
+   * W-95: the bulk card BLK-…: «صرف مستلزمات إنتاج» (a production supply to a printer or workshop by name), «صرف تغليف»
+   * (packaging for us), «رجوع مستلزمات» (what a printer or workshop gives back); the item (picked or scanned), how many;
+   * the warning when the shelf has less.
+   */
   function bulkHtml(k, d) {
     const s = st(k);
     const b = s.bulk;
+    const mode = BULK_MODES.includes(b.mode) ? b.mode : 'house';
     const pick = fromKey(b.key);
     const m = pick ? k.itemOf(pick.materialId) : null;
-    const groups = bulkChoices(k.items());
-    const opts = groups.map((g) => `<optgroup label="${k.esc(k.t(`wh.kind.${g.kind}`))}">${g.lines.map((x) => `<option value="${k.esc(x.key)}"${x.key === b.key ? ' selected' : ''}>${k.esc(k.lineName(x.materialId, x.variantId))}</option>`).join('')}</optgroup>`).join('');
-    const tos = (d.out && d.out.bulkTo) || ['printing', 'packing'];
-    const to = tos.includes(b.to) ? b.to : tos[0];
+    const esc = k.esc;
+    const houses = (d.out && d.out.houses) || [];
+    const holding = housesHolding(d.out);
+    const houseList = mode === 'back' ? houses.filter((h) => holding.includes(h.id)) : houses;
+    const houseOpts = houseList.map((h) => `<option value="${esc(h.id)}"${h.id === b.houseId ? ' selected' : ''}>${esc(k.tr(h.name) || h.id)}</option>`).join('');
+    let opts;
+    if (mode === 'back') {
+      opts = heldBy(d.out, b.houseId).map((x) => `<option value="${esc(x.key)}"${x.key === b.key ? ' selected' : ''}>${esc(k.lineName(x.materialId, x.variantId))}</option>`).join('');
+    } else {
+      opts = bulkChoices(k.items(), mode === 'house' ? 'supply' : 'packaging').map((g) => g.lines.map((x) => `<option value="${esc(x.key)}"${x.key === b.key ? ' selected' : ''}>${esc(k.lineName(x.materialId, x.variantId))}</option>`).join('')).join('');
+    }
+    const tabs = BULK_MODES.map((x) => `<button type="button" class="wchip${x === mode ? ' on' : ''}" data-wh-out-bulkmode="${x}" aria-pressed="${x === mode}">${esc(k.t(`wh.out.mode.${x}`))}</button>`).join('');
+    const houseField = mode === 'packing'
+      ? `<div><span class="f">${esc(k.t('wh.out.to'))}</span><p class="wh-o-fixed">${esc(k.t('wh.out.to.packing'))}</p></div>`
+      : `<div><label class="f" for="wh-o-house">${esc(k.t(mode === 'back' ? 'wh.out.from' : 'wh.out.toHouse'))}</label><select id="wh-o-house" class="wh-o-sel" data-wh-out-bulk="house"><option value="">${esc(k.t('wh.out.pickHouse'))}</option>${houseOpts}</select></div>`;
+    const none = mode === 'back' && !holding.length ? k.rule('ⓘ', esc(k.t('wh.out.backNone'))) : '';
     return `<div class="wcard wh-o-bulk">
-      <div class="whead"><h2>${k.esc(k.t('wh.out.bulk'))} ${k.noteNo(nextNo((d.out && d.out.notes) || [], 'BLK'))}<small>${k.esc(k.t('wh.out.bulkSub'))}</small></h2></div>
+      <div class="whead"><h2>${esc(k.t(`wh.out.bulk.${mode}`))} ${k.noteNo(nextNo((d.out && d.out.notes) || [], 'BLK'))}<small>${esc(k.t(`wh.out.bulkSub.${mode}`))}</small></h2></div>
+      <div class="wchips" role="group" aria-label="${esc(k.t('wh.out.bulk'))}">${tabs}</div>
       ${k.atLine ? k.atLine() : ''}
+      ${none}
       <div class="fg">
-        <div><label class="f" for="wh-o-item">${k.esc(k.t('wh.out.item'))}</label><div class="wh-o-pick"><select id="wh-o-item" class="wh-o-sel" data-wh-out-bulk="key"><option value="">${k.esc(k.t('wh.out.pick'))}</option>${opts}</select><button type="button" class="btn wh-o-cam" data-wh-out-scan aria-label="${k.esc(k.t('wh.out.scan'))}" title="${k.esc(k.t('wh.out.scan'))}">📷</button></div></div>
-        <div><label class="f" for="wh-o-qty">${k.esc(k.t('wh.out.qty'))}</label><div class="wh-o-qty"><input id="wh-o-qty" class="wh-o-in" type="text" inputmode="decimal" autocomplete="off" dir="auto" data-wh-out-bulk="qty" value="${k.esc(b.qty)}" placeholder="${k.esc(k.num(0))}"><span class="u">${k.esc(k.unit(m && m.unit))}</span></div></div>
-        <div><label class="f" for="wh-o-to">${k.esc(k.t('wh.out.to'))}</label><select id="wh-o-to" class="wh-o-sel" data-wh-out-bulk="to">${tos.map((x) => `<option value="${k.esc(x)}"${x === to ? ' selected' : ''}>${k.esc(k.t(`wh.out.to.${x}`))}</option>`).join('')}</select></div>
+        ${houseField}
+        <div><label class="f" for="wh-o-item">${esc(k.t('wh.out.item'))}</label><div class="wh-o-pick"><select id="wh-o-item" class="wh-o-sel" data-wh-out-bulk="key"><option value="">${esc(k.t('wh.out.pick'))}</option>${opts}</select>${mode === 'back' ? '' : `<button type="button" class="btn wh-o-cam" data-wh-out-scan aria-label="${esc(k.t('wh.out.scan'))}" title="${esc(k.t('wh.out.scan'))}">📷</button>`}</div></div>
+        <div><label class="f" for="wh-o-qty">${esc(k.t('wh.out.qty'))}</label><div class="wh-o-qty"><input id="wh-o-qty" class="wh-o-in" type="text" inputmode="decimal" autocomplete="off" dir="auto" data-wh-out-bulk="qty" value="${esc(b.qty)}" placeholder="${esc(k.num(0))}"><span class="u">${esc(k.unit(m && m.unit))}</span></div></div>
       </div>
       <div data-wh-out-bulkmsg>${bulkMsg(k)}</div>
-      <p class="wh-o-err" role="alert" data-wh-out-err${s.bulkErr ? '' : ' hidden'}>${k.esc(s.bulkErr || '')}</p>
-      <div class="wacts wh-o-foot"><span class="muted small">${k.esc(k.t('wh.out.bulkFoot'))}</span><button type="button" class="btn btn-primary" data-wh-out-bulk-go>${k.esc(k.t('wh.out.bulkGo'))}</button></div>
+      <p class="wh-o-err" role="alert" data-wh-out-err${s.bulkErr ? '' : ' hidden'}>${esc(s.bulkErr || '')}</p>
+      <div class="wacts wh-o-foot"><span class="muted small">${esc(k.t(`wh.out.bulkFoot.${mode}`))}</span><button type="button" class="btn btn-primary" data-wh-out-bulk-go>${esc(k.t(mode === 'back' ? 'wh.out.backGo' : 'wh.out.bulkGo'))}</button></div>
     </div>`;
   }
   /** The line under the bulk form: the shelf and what is left after it, or the warning (issued anyway). */
   function bulkMsg(k) {
     const b = st(k).bulk;
     const pick = fromKey(b.key);
+    // (W-95, given back: what the printer or workshop holds of it from us, not our shelf.)
+    if (b.mode === 'back') {
+      const d = OUT_DATA;
+      const x = pick && d ? heldBy(d.out, b.houseId).find((y) => y.key === b.key) : null;
+      return x && k.seesQty() ? k.rule('↩', k.esc(k.t('wh.out.backHeld', { n: k.num(x.qty) }))) : '';
+    }
     const l = pick ? k.lineOf(k.itemOf(pick.materialId), pick.variantId) : null;
     if (!l || !k.seesQty() || l.shelf == null) return '';
     const q = k.qtyOf(b.qty);
@@ -452,11 +512,11 @@ window.AdminWarehouseOut = (() => {
       const tg = n.ready ? k.tag(k.t('wh.out.readyNote'), 'green') : n.afterUse ? k.tag(k.t('wh.out.afterUse'), 'red') : k.noteTag(n.type);
       const nos = ordersOf(n);
       const ords = nos.length ? `${nos.slice(0, 2).join(sep(k))}${nos.length > 2 ? ` ${k.t('wh.andMore', { n: k.num(nos.length - 2) })}` : ''}` : '';
-      const what = n.type === 'bulk' ? `${k.linesSaid(n.lines, 2)} ← ${k.t(`wh.to.${n.to || 'printing'}`)}` : k.dots([ords, k.linesSaid(n.lines, 2)]);
+      const what = n.type === 'bulk' ? k.bulkSaid(n, k.linesSaid(n.lines, 2)) : k.dots([ords, k.linesSaid(n.lines, 2)]);
       const sum = (n.lines || []).reduce((x, l) => x + (Number(l.qty) || 0), 0);
       // (Who took the pieces, under who issued them.)
       const took = n.takenBy ? `<small>${k.esc(k.t('wh.out.tookIt', { name: k.who(n.takenBy) }))}</small>` : '';
-      return { cells: [`${k.noteNo(n.no)} ${tg}`, k.esc(what), `${k.esc(k.who(n.by))}${took}`, k.esc(k.when(n.at)), ...(qty ? [`<span class="n">−${k.num(sum)}</span>`] : [])] };
+      return { cells: [`${k.noteNo(n.no)} ${tg}`, k.esc(what), `${k.esc(k.who(n.by))}${took}`, k.esc(k.when(n.at)), ...(qty ? [`<span class="n">${n.back ? '+' : '−'}${k.num(sum)}</span>`] : [])] };
     });
     return `<div class="wcard wh-o-latest"><div class="whead"><h2>${k.esc(k.t('wh.out.latest'))}</h2><span class="muted small">${k.esc(k.t('wh.out.latestSub'))}</span></div>
       ${k.table([[k.t('wh.col.note')], [k.t('wh.col.what')], [k.t('wh.col.by')], [k.t('wh.col.when')], ...(qty ? [[k.t('wh.col.qty'), 'n']] : [])], rows)}</div>`;
@@ -526,30 +586,31 @@ window.AdminWarehouseOut = (() => {
   async function bulkGo(k) {
     const s = st(k);
     const b = s.bulk;
+    const mode = BULK_MODES.includes(b.mode) ? b.mode : 'house';
     const pick = fromKey(b.key);
-    const q = k.qtyOf(b.qty, { min: 0.001 });
-    const err = !pick ? k.t('wh.out.bulkNoItem') : q === undefined ? k.t('wh.out.bulkNoQty') : '';
-    if (err) {
-      s.bulkErr = err;
+    const r = bulkRequest({ mode, houseId: b.houseId, key: b.key, qty: k.qtyOf(b.qty, { min: 0.001 }) });
+    if (r.error) {
+      s.bulkErr = k.t(r.error);
       const el = document.querySelector('#wh-root [data-wh-out-err]');
-      if (el) { el.textContent = err; el.hidden = false; }
+      if (el) { el.textContent = s.bulkErr; el.hidden = false; }
       return;
     }
     s.bulkErr = '';
-    const tos = ['printing', 'packing'];
-    const to = tos.includes(b.to) ? b.to : 'printing';
-    const r = await k.send('/api/admin/warehouse/bulk', { to, lines: [{ materialId: pick.materialId, variantId: pick.variantId, qty: q }], ...(k.placeBody ? k.placeBody() : {}) });
-    if (!r || !r.note) return;
-    k.toast(k.t('wh.out.bulkDone', { no: r.note.no, what: k.linesSaid(r.note.lines, 2) || k.lineName(pick.materialId, pick.variantId), to: k.t(`wh.to.${to}`) }));
-    s.bulk = { key: '', qty: '', to: '', toSet: false };
+    const ans = await k.send(r.url, { ...r.body, ...(k.placeBody ? k.placeBody() : {}) });
+    if (!ans || !ans.note) return;
+    const what = k.linesSaid(ans.note.lines, 2) || k.lineName(pick.materialId, pick.variantId);
+    const house = b.houseId ? k.placeName(b.houseId) || k.partyName(b.houseId) || '' : '';
+    k.toast(k.t(`wh.out.bulkDone.${mode}`, { no: ans.note.no, what, name: house }));
+    s.bulk = { mode, houseId: mode === 'packing' ? '' : b.houseId, key: '', qty: '' };
     await again(k);
   }
-  /** The bulk form's item picked (from the list or a label): where it goes follows its kind until someone chooses. */
+  /** The bulk form's item picked (from the list or a label): a packaging item turns the form to «صرف تغليف». */
   function pickBulk(k, key) {
     const b = st(k).bulk;
     b.key = key || '';
     const p = fromKey(b.key);
-    if (p && !b.toSet) b.to = ((k.itemOf(p.materialId) || {}).kind === 'packaging') ? 'packing' : 'printing';
+    const kind = p ? (k.itemOf(p.materialId) || {}).kind : '';
+    if (p && b.mode !== 'back') b.mode = kind === 'packaging' ? 'packing' : 'house';
     st(k).bulkErr = '';
   }
 
@@ -592,6 +653,14 @@ window.AdminWarehouseOut = (() => {
       return true;
     }
     if (by('[data-wh-out-bulk-go]')) { await bulkGo(k); return true; }
+    x = by('[data-wh-out-bulkmode]');
+    if (x) {
+      const mode = x.dataset.whOutBulkmode;
+      if (BULK_MODES.includes(mode) && mode !== s.bulk.mode) s.bulk = { mode, houseId: mode === 'packing' ? '' : s.bulk.houseId, key: '', qty: '' };
+      s.bulkErr = '';
+      k.render();
+      return true;
+    }
     return false;
   }
   function change(e, k) {
@@ -600,7 +669,7 @@ window.AdminWarehouseOut = (() => {
     if (t.matches('[data-wh-out-taker]')) { s.taker = t.value; return; }
     const f = t.dataset && t.dataset.whOutBulk;
     if (f === 'key') { pickBulk(k, t.value); k.render(); }
-    else if (f === 'to') { s.bulk.to = t.value; s.bulk.toSet = true; }
+    else if (f === 'house') { s.bulk.houseId = t.value; if (s.bulk.mode === 'back') s.bulk.key = ''; k.render(); }
   }
   function input(e, k) {
     if (!(e.target.dataset && e.target.dataset.whOutBulk === 'qty')) return;

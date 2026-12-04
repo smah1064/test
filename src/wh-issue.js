@@ -12,9 +12,14 @@
  *  - Issue to production «إذن صرف» (OUT-…): the storekeeper (or the Operations cover) gives an item its materials before
  *    it is made, in their name. When it is done nothing more is taken. An item done with nothing issued is still taken
  *    (printing never stops) and shows as «اتصرف بدون إذن» until the storekeeper confirms it (an OUT note after the fact).
- *  - Bulk issue «صرف للتشغيل» (BLK-…): printing supplies and packaging handed to the printing room or the packing table
- *    are used: Dr 5100 / Cr 1300 at their first in, first out cost; packaging Dr 5150 «التغليف المستخدم» (W-77,
- *    Management's choice on #205).
+ *  - Bulk issue (BLK-…), W-95 (the owner's rule and answers of 3 Dec 2026, #202; there is no printing in house, so no
+ *    printing room): «صرف مستلزمات إنتاج», production supplies (thread, paper rolls, film, ink…) handed to a printer or
+ *    workshop by name, count as spent that day on that house's work, at their first in, first out cost, on the used
+ *    account of their kind (src/material-kinds.js USED_ACCOUNT.supply, 5110), the move naming the house (`partyId`,
+ *    `houseId`); «صرف تغليف», packaging for our own packing, on 5150 (W-77). Blanks are never issued in bulk: they go
+ *    with an order (an OUT note, or a hand-over slip to a workshop). What a house gives back
+ *    («رجوع مستلزمات», a BLK note marked `back`) goes back into stock at the cost it went out at: Dr stock / Cr the
+ *    used account, on the day it came back.
  *  - «قائمة الشراء» (to buy): every size × colour bought per order that paid orders need, and every stocked one at or
  *    under its warning level or short for paid orders; with the orders and the usual supplier. Ordering happens
  *    outside the system (decision 13).
@@ -26,16 +31,28 @@ const stock = require('./stock');
 const wh = require('./warehouse');
 const whHouse = require('./wh-house');
 const places = require('./wh-places');
+const ledger = require('./ledger');
+const kinds = require('./material-kinds');
 
 const MAIN = stock.MAIN;
 const round3 = (n) => Math.round((Number(n) || 0) * 1000) / 1000;
 const text = (v, n) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const BULK_TO = ['printing', 'packing'];
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+const L = (en, ar) => ({ en, ar });
 /**
- * W-77 (Management, 3 Dec 2026, issue #205): where a bulk issue's cost goes, per kind of stock item. Packaging: its own
- * cost account 5150 «التغليف المستخدم»; everything else: 5100 (the books' rule).
+ * W-95: where a bulk issue goes: production supplies to a printer or workshop named (`house`), packaging to our packing
+ * table (`packing`). Notes before 3 Dec 2026 may say `printing` (the printing room there no longer is): read only.
  */
-const BULK_ACCOUNT = { packaging: '5150' };
+const BULK_TO = ['house', 'packing'];
+/** The kind each bulk destination takes. */
+const BULK_KIND = { house: 'supply', packing: 'packaging' };
+/** Where an issue note's pieces went, when said (W-67): the packing table (no printing room, W-95). */
+const ISSUE_TO = ['packing'];
+/**
+ * W-77, W-95: where a bulk issue's cost goes, per kind of stock item: the one table, src/material-kinds.js USED_ACCOUNT
+ * (production supplies 5110, packaging 5150).
+ */
+const BULK_ACCOUNT = { supply: kinds.usedAccount('supply'), packaging: kinds.usedAccount('packaging') }; // (for reading only: the books pick it by kind)
 
 /** Has an item taken its materials (issued, or done)? (Not the good pieces a workshop gave back: src/stock.js tookFor.) */
 const taken = stock.tookFor;
@@ -180,8 +197,8 @@ function issueItem(db, { order, item, args, date, at, by = null, newId, to = '',
 /**
  * Several items on one note «إذن صرف» (the picture's OUT note for three orders; W-67): every item checked before
  * anything changes (store.mutate keeps no copy to undo), then each takes its share, all under one note. Returns
- * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: the printing room or
- * the packing table; `takenBy`: who took the pieces (their name, as `by`). `productOf`: the catalogue's product (to
+ * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: our packing table (W-95:
+ * no printing room); `takenBy`: who took the pieces (their name, as `by`). `productOf`: the catalogue's product (to
  * name a size × colour in a refusal).
  */
 function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null, productOf = null }) {
@@ -212,7 +229,7 @@ function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy 
     for (const mv of mine) lines.push({ materialId: mv.materialId, variantId: stock.variantOf(mv), qty: mv.qty, ...(mv.owed > 0 ? { owed: mv.owed } : {}), ...(entries.length > 1 ? { itemId: item.id, orderNo: order.number } : {}) });
   });
   const one = entries.length === 1 ? { itemId: entries[0].item.id, orderNo: entries[0].order.number } : { items: entries.map((x) => ({ itemId: x.item.id, orderNo: x.order.number })) };
-  const note = wh.addNote(db, { id: noteId, type: 'issue', ...one, lines, moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}), ...(BULK_TO.includes(to) ? { to } : {}), ...(takenBy ? { takenBy } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
+  const note = wh.addNote(db, { id: noteId, type: 'issue', ...one, lines, moveIds: moves.map((mv) => mv.id), date, at, status: 'done', ...(by ? { by } : {}), ...(ISSUE_TO.includes(to) ? { to } : {}), ...(takenBy ? { takenBy } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
   return { note, moves };
 }
 /**
@@ -277,19 +294,23 @@ function confirmUsed(db, itemId, { date, at, by = null, newId }) {
 }
 
 // ---------- Bulk issue (BLK) ----------
+/** A printer or workshop as the hand-over slips pick it: by its party id ('h-…') or its printing house's id. */
+const houseParty = (parties, id) => (id ? (parties || []).find((p) => p.kind === 'house' && !p.gone && (p.id === id || (p.houseId && p.houseId === id))) || null : null);
 /**
- * A bulk issue as sent: { to: 'printing'|'packing', lines: [{ materialId, variantId, qty }], note? }.
- * `productOf(id)`: the catalogue's product. Returns { to, lines, note } or { error }.
+ * Lines as sent ([{ materialId, variantId, qty }]), each of the kind `want` (W-95). Returns { lines } or { error, params }:
+ * 'whBulkBlank' (a blank: it goes with an order), 'whBulkSupplyOnly' / 'whBulkPackOnly' (the
+ * other kind: its own form).
  */
-function cleanBulk(db, body, { productOf, placeId = MAIN }) {
-  const b = body && typeof body === 'object' ? body : {};
-  if (!BULK_TO.includes(b.to)) return { error: 'whBulkTo' };
-  if (!Array.isArray(b.lines) || !b.lines.length || b.lines.length > 100) return { error: 'whBulkEmpty' };
+function bulkLines(db, list, { productOf, want }) {
+  if (!Array.isArray(list) || !list.length || list.length > 100) return { error: 'whBulkEmpty' };
   const lines = [];
-  for (const l of b.lines) {
+  for (const l of list) {
     if (!l || typeof l !== 'object') return { error: 'whVariant' };
     const m = stock.materialOf(db, String(l.materialId || ''));
     if (!m || m.archived) return { error: 'materialGone' };
+    const kind = wh.kindOf(db, m);
+    if (kind === 'blank' || kind === 'ready') return { error: 'whBulkBlank', params: { name: m.name } };
+    if (kind !== want) return { error: want === 'supply' ? 'whBulkSupplyOnly' : 'whBulkPackOnly', params: { name: m.name } };
     const vid = typeof l.variantId === 'string' ? l.variantId : '';
     const ids = wh.linesOf(db, m, m.productId ? productOf(m.productId) : null).filter((x) => !x.gone).map((x) => x.id);
     if (!ids.includes(vid) || lines.some((x) => x.materialId === m.id && x.variantId === vid)) return { error: 'whVariant' };
@@ -297,29 +318,135 @@ function cleanBulk(db, body, { productOf, placeId = MAIN }) {
     if (q.error) return q;
     lines.push({ materialId: m.id, variantId: vid, qty: q.qty });
   }
-  // (#222: not the pieces waste waiting for Management holds; phase 2: at the place it is given from, W-89.)
-  const h = whHouse.heldCheck(db, lines, productOf, null, placeId);
-  if (h) return h;
-  return { to: b.to, lines, note: text(b.note, 300) };
+  return { lines };
 }
 /**
- * A bulk issue, applied: each line used from our shelf (phase 2: at `placeId`), first in first out (never blocked: what
- * isn't there is owed).
+ * A bulk issue as sent (W-95): { to: 'house', houseId, lines, note? } (production supplies to that printer or
+ * workshop) or { to: 'packing', lines, note? } (packaging, for us); lines: [{ materialId, variantId, qty }].
+ * `productOf(id)`: the catalogue's product; `parties`: finance.partiesOf. Returns { to, party, lines, note } or { error }.
  */
-function applyBulk(db, { to, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
+function cleanBulk(db, body, { productOf, placeId = MAIN, parties = [] }) {
+  const b = body && typeof body === 'object' ? body : {};
+  if (!BULK_TO.includes(b.to)) return { error: 'whBulkTo' };
+  const party = b.to === 'house' ? houseParty(parties, String(b.houseId || '')) : null;
+  if (b.to === 'house' && !party) return { error: 'whBulkHouse' };
+  const r = bulkLines(db, b.lines, { productOf, want: BULK_KIND[b.to] });
+  if (r.error) return r;
+  // (#222: not the pieces waste waiting for Management holds; phase 2: at the place it is given from, W-89.)
+  const h = whHouse.heldCheck(db, r.lines, productOf, null, placeId);
+  if (h) return h;
+  return { to: b.to, party, lines: r.lines, note: text(b.note, 300) };
+}
+/** The fields that name a printer or workshop on a move and a note. */
+const houseFields = (party) => (party ? { partyId: party.id, ...(party.houseId ? { houseId: party.houseId } : {}) } : {});
+/**
+ * A bulk issue, applied: each line used from our shelf (phase 2: at `placeId`), first in first out (never blocked: what
+ * isn't there is owed), on the used account of its kind (W-95: supplies 5110, packaging 5150), naming the house.
+ */
+function applyBulk(db, { to, party = null, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
   const noteId = newId();
   const rows = lines.map((l) => {
     const m = stock.materialOf(db, l.materialId);
     // (An item kept per size × colour gives from the line named; any other from all it holds.)
     const mv = stock.consume(db, { materialId: l.materialId, qty: l.qty, kind: 'use', date, at, id: newId(), note: `bulk:${to}`, by, ...(stock.byVariant(m) ? { variantId: l.variantId } : {}), placeId });
-    mv.noteId = noteId;
-    mv.bulk = to;
-    const account = BULK_ACCOUNT[wh.kindOf(db, m)];
-    if (account) mv.account = account;
+    // (The books post it on its kind's accounts, src/ledger.js D-73: supplies to a house Dr 5110 / Cr 1330, named after it.)
+    Object.assign(mv, { noteId, bulk: to, ...houseFields(party) });
     return { materialId: l.materialId, variantId: l.variantId, qty: l.qty, moveId: mv.id, ...(mv.owed > 0 ? { owed: mv.owed } : {}) };
   });
-  return wh.addNote(db, { id: noteId, type: 'bulk', to, lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
+  return wh.addNote(db, { id: noteId, type: 'bulk', to, ...houseFields(party), lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
 }
+
+// ---------- What a printer or workshop gives back (W-95) ----------
+/**
+ * The production supplies given to a printer or workshop (`partyId`) and not given back yet, per move, newest first:
+ * [{ move, left }], for one stock item (`materialId`; `variantId` undefined: any of its lines) or every one (null).
+ */
+function givenTo(db, partyId, materialId = null, variantId = undefined) {
+  const back = new Map();
+  for (const l of db.stockLots || []) if (l.source === 'houseBack' && !l.void && l.fromMove) back.set(l.fromMove, round3((back.get(l.fromMove) || 0) + l.qty));
+  return (db.stockMoves || [])
+    .filter((mv) => mv.kind === 'use' && !mv.undone && mv.bulk === 'house' && mv.partyId === partyId && (!materialId || mv.materialId === materialId) && (variantId === undefined || stock.variantOf(mv) === variantId))
+    .map((move) => ({ move, left: round3(move.qty - (back.get(move.id) || 0)) }))
+    .filter((x) => x.left > 1e-9)
+    .sort((a, b) => String(b.move.createdAt).localeCompare(String(a.move.createdAt)));
+}
+/** What each printer or workshop holds of our production supplies (given, not back): [{ partyId, materialId, variantId, qty }]. */
+function suppliesOut(db) {
+  const by = new Map();
+  const ids = new Set((db.stockMoves || []).filter((mv) => mv.bulk === 'house' && mv.partyId && !mv.undone).map((mv) => mv.partyId));
+  for (const pid of ids) {
+    for (const { move, left } of givenTo(db, pid)) {
+      const vid = stock.variantOf(move);
+      const k = [pid, move.materialId, vid].join('\u0000');
+      const cur = by.get(k) || { partyId: pid, materialId: move.materialId, variantId: vid, qty: 0 };
+      cur.qty = round3(cur.qty + left);
+      by.set(k, cur);
+    }
+  }
+  return [...by.values()];
+}
+/**
+ * Production supplies given back by a printer or workshop, as sent: { houseId, lines: [{ materialId, variantId, qty }],
+ * note? }: production supplies only, never more than the house holds from us of a line ('whBulkBackTooMany').
+ * Returns { party, lines, note } or { error, params }.
+ */
+function cleanBulkBack(db, body, { productOf, parties = [] }) {
+  const b = body && typeof body === 'object' ? body : {};
+  const party = houseParty(parties, String(b.houseId || ''));
+  if (!party) return { error: 'whBulkHouse' };
+  const r = bulkLines(db, b.lines, { productOf, want: 'supply' });
+  if (r.error) return r;
+  for (const l of r.lines) {
+    const m = stock.materialOf(db, l.materialId);
+    const left = round3(givenTo(db, party.id, l.materialId, stock.byVariant(m) ? l.variantId : undefined).reduce((n, x) => n + x.left, 0));
+    if (l.qty > left + 1e-9) return { error: 'whBulkBackTooMany', params: { name: whHouse.lineLabel(db, m, l.variantId, productOf), left } };
+  }
+  return { party, lines: r.lines, note: text(b.note, 300) };
+}
+/**
+ * Given back, applied (inside store.mutate): each line back on our shelf (at `placeId`) at the cost it went out at, the
+ * newest hand-out first: a lot per move it came from (`source: 'houseBack'`, `fromMove`), on its day. Returns the note
+ * (BLK-…, marked `back`).
+ */
+function applyBulkBack(db, { party, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
+  const noteId = newId();
+  const rows = lines.map((l) => {
+    const m = stock.materialOf(db, l.materialId);
+    const vid = stock.byVariant(m) ? l.variantId : '';
+    let need = l.qty;
+    const lotIds = [];
+    for (const { move, left } of givenTo(db, party.id, l.materialId, stock.byVariant(m) ? l.variantId : undefined)) {
+      if (need <= 1e-9) break;
+      const take = round3(Math.min(left, need));
+      const unitCost = move.qty > 0 ? round2((Number(move.cost) || 0) / move.qty) : 0;
+      const lot = stock.addLot(db, { materialId: l.materialId, qty: take, unitCost, date, source: 'houseBack', at, id: newId(), variantId: vid, placeId });
+      Object.assign(lot, { noteId, fromMove: move.id, account: move.account || kinds.usedAccount('supply'), ...houseFields(party) });
+      lotIds.push(lot.id);
+      need = round3(need - take);
+    }
+    return { materialId: l.materialId, variantId: l.variantId, qty: l.qty, lotIds };
+  });
+  return wh.addNote(db, { id: noteId, type: 'bulk', to: 'house', back: true, ...houseFields(party), lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
+}
+// The books (W-95): supplies a printer or workshop gave back: Dr stock / Cr the used account they went out on, at their
+// cost, on the day they came back (the stock account of their kind once the books have it, else 1300; likewise 5110).
+ledger.addRule((db, out, ctx) => {
+  const has = (code) => ledger.FIXED_CODES.has(code);
+  const notes = new Map((db.stockNotes || []).filter((n) => n.type === 'bulk' && n.back).map((n) => [n.id, n]));
+  for (const l of db.stockLots || []) {
+    if (l.source !== 'houseBack' || l.void || l.voided) continue;
+    const v = round2(l.qty * l.unitCost);
+    if (!(v > 0)) continue;
+    const n = notes.get(l.noteId);
+    const no = n ? n.no : '';
+    const acc = l.account && has(l.account) ? l.account : ledger.usedAccountOf(db, l.materialId);
+    const stockAcc = ledger.stockAccountOf(db, l.materialId);
+    const who = l.partyId ? ctx.partyName(l.partyId) : '';
+    out.push(ledger.entry(`whb-${l.id}`, l.date, l.createdAt, { type: 'stockNote', id: l.noteId, no, materialId: l.materialId, ...(l.partyId ? { partyId: l.partyId } : {}) },
+      L(`Production supplies back ${no} from ${who}: ${ctx.materialName(l.materialId)}`, `مستلزمات إنتاج رجعت ${no} من ${who}: ${ctx.materialName(l.materialId)}`),
+      [ledger.dr(stockAcc, v), ledger.cr(acc, v)]));
+  }
+});
 
 // ---------- To buy ----------
 /** A stock item's usual supplier: the newest bill's, else the cheapest listed, else none. */
@@ -374,4 +501,4 @@ function toBuy(db, rows, res, more = null) {
   return out;
 }
 
-module.exports = { BULK_TO, BULK_ACCOUNT, taken, reservations, reservedAt, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };
+module.exports = { BULK_TO, BULK_KIND, ISSUE_TO, BULK_ACCOUNT, houseParty, givenTo, suppliesOut, cleanBulkBack, applyBulkBack, taken, reservations, reservedAt, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };
