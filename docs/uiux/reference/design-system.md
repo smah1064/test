@@ -4,24 +4,60 @@
 Every entry was read in the code and carries its file and line. Nothing here is a wish: proposals are marked
 "proposed". Line numbers are those of 4 Dec 2026; when a file has moved, search for the selector.
 
+**Updated 4 Dec 2026 (task `2026-12-04-reference-update`):** the owner's decisions of 4 Dec (below), the sizes and
+contrast ratios the site study measured, and the proposals of §1.10. A value marked **MEASURED** comes from
+`docs/uiux/work/2026-12-04-site-study/measurements.md` (Playwright, Chromium, phone 360 × 780, Arabic and English);
+every other value is the declared one, read in the CSS. Contrast ratios are by the WCAG 2.x formula.
+
 How it was checked: all 45 stylesheets in `public/css/`, `public/fonts/fonts.css`, the 22 pages in `public/*.html`
 and the parts drawn by `public/js/` were read and counted with `grep`. The site could not be started in this session
-(no `node_modules`), so sizes are the declared values, not measured ones; the two computed sizes below say so.
+(no `node_modules`), so sizes are the declared values unless marked MEASURED (added later the same day from the
+site study's measurements).
 
 **Read this first (five facts that change how you design):**
 1. **One real token set, 15 tokens** (`styles.css:1-16`). Everything else is a raw value: 521 different colour codes
    in the CSS. Use the tokens and the semantic pairs in §1.2; do not add a new colour code.
 2. **There is no dark mode.** No stylesheet has `prefers-color-scheme`; the only hook is an unused
-   `:root[data-theme="dark"]` for two dialogs (`admin-photo-product.css:14`, `:102`), and nothing sets it. A design
-   may not assume dark values exist (see Q1 in §6).
+   `:root[data-theme="dark"]` for two dialogs (`admin-photo-product.css:14`, `:102`), and nothing sets it. **Decided:
+   light only for now** (Decisions, below): design in light only and list no dark values.
 3. **Two parallel families of dashboard parts:** the shell's `na-*` (`admin-shell.css`) and the warehouse's own
    `.whm …` (`admin-warehouse.css`), which redraw the same card, chip, tag, row and note. New dashboard work uses
    `na-*`; inside «المخزن» use the `.whm` parts so the screen stays one look.
 4. **Arabic has two font weights only.** Cairo is loaded at 400 and 700 (`fonts/fonts.css:74-106`), while the CSS asks
    for 500, 600, 700, 800 and 900. In Arabic, 600 to 900 all draw as 700 and 500 draws as 400; in English (the
-   system font) every weight is real. Never build an Arabic hierarchy on 600 against 700 against 800.
+   system font) every weight is real. **Decided: design Arabic with 400 and 700 only** (Decisions, below).
 5. **Breakpoints are not one pair.** The shop's editor: phone ≤ 820 px, desk ≥ 1200 px. The dashboard: phone ≤ 999 px,
    computer ≥ 1000 px. Details in §1.6.
+
+---
+
+## Decisions (Management, 4 Dec 2026)
+
+Source: `docs/uiux/work/2026-12-04-owner-questions/owner-decisions.md` (questions 3, 6 and 9, each answered "Yes").
+
+**D1. Light only for now: no dark mode, in the shop and in the dashboard.**
+- Design and review in light only. No dark values, no `prefers-color-scheme` rule, no dark pictures in a design.
+- A page must still be readable on a phone set to dark: it stays light. MEASURED: with the browser set to dark,
+  `body` keeps `#f6f7f9` with `#171a21` text. A design must not use `color-scheme: dark`, system colours
+  (`Canvas`, `CanvasText`) or a transparent surface that would let a phone's dark setting change part of a page.
+- The unused dark sets in `admin-photo-product.css:14`, `:102` stay as they are; do not copy them.
+
+**D2. Arabic text is designed with two weights only: regular 400 and bold 700.** Cairo ships only those two
+(`fonts/fonts.css:74-106`). In a design (HTML mock-up or spec), write 400 or 700 and nothing else:
+
+| Instead of | Use | Why |
+|---|---|---|
+| 500 | **400** | in Arabic 500 already draws as 400; if the text needs to stand out, raise the size one step or use `--ink` instead of `--ink-2` |
+| 600 | **700** | in Arabic 600 already draws as 700 (buttons, chips and labels are 600 in the CSS and look bold today) |
+| 800, 900 | **700** | they already draw as 700; for a level above bold use size (§1.3: 15.5 → 18 → 22 → 26) or colour (`--ink`, `--accent` for one number), never a heavier weight |
+| three levels by weight (600 / 700 / 800) | two weights × size × colour | bold 700 `--ink` title, regular 400 `--ink-2` text, regular 400 `--ink-3` hint at one size step smaller |
+
+English uses the system font, where every weight is real: a design that writes 600 would look different in the two
+languages, so the same two weights apply to English. The 296 declarations of 500, 600, 800 and 900 already in the
+CSS (§1.3) are not a fault to report: they stay until those files are next touched.
+
+**D3. A darker grey for small hint text is approved.** The value is in §1.10 (proposed, not yet in the code).
+Sending it to the main chat still needs his OK.
 
 ---
 
@@ -33,15 +69,15 @@ and the parts drawn by `public/js/` were read and counted with `grep`. The site 
 |---|---|---|---|---|
 | `--ink` | `#171a21` | 2 | main text; the dark "chosen" fill (`.chip.active`, `.na-chip.on`, `.btn-dark`) | 290 |
 | `--ink-2` | `#4a5160` | 3 | secondary text, labels | 322 |
-| `--ink-3` | `#7b8394` | 4 | hints, muted text, placeholder icons (3.8:1 on white: under the 4.5:1 needed for body text) | 127 |
+| `--ink-3` | `#7b8394` | 4 | hints, muted text, placeholder icons. MEASURED: 3.81:1 on white, 3.55 on `--bg`, 3.46 on the dashboard page `#f3f4f7`: under the 4.5:1 needed for text. A darker value is approved by the owner and proposed in §1.10 | 127 (+12 in the pages' own `<style>` blocks) |
 | `--line` | `#e3e6ec` | 5 | every border and divider | 389 |
 | `--bg` | `#f6f7f9` | 6 | the shop's page background; hover fill; segmented-control track | 37 |
 | `--card` | `#ffffff` | 7 | card surface (most code writes `#fff` instead: 413 times) | 13 |
 | `--accent` | `#ca3d1a` | 9 | the one main action, links, focus ring, the chosen bottom-bar item | 189 |
 | `--accent-ink` | `#ffffff` | 10 | text on the accent | 1 |
 | `--accent-soft` | `#fff0eb` | 11 | accent tint: hover of pickers, the open row, `.notice`, urgent card | 50 |
-| `--ok` | `#138a4a` | 12 | success text and fills | 36 |
-| `--warn` | `#b26b00` | 13 | warning text (rarely used: most warnings use raw ambers, §1.2) | 8 |
+| `--ok` | `#138a4a` | 12 | success text and fills. MEASURED: 4.41:1 on white, 3.89 on the pill tint `#e3f5ea`: just under 4.5:1 (proposal in §1.10) | 36 |
+| `--warn` | `#b26b00` | 13 | warning text (rarely used: most warnings use raw ambers, §1.2). MEASURED: 4.20:1 on white: under 4.5:1 (proposal in §1.10) | 8 (+1 in `invoice.html:54`) |
 | `--bad` | `#c62828` | 14 | error text, the error toast | 62 |
 | `--radius` | `12px` | 15 | `.card` only (10 uses). Buttons and inputs are 10 px, dashboard cards 14 px (§1.4) | 10 |
 | `--shadow` | `0 1px 2px rgba(16,24,40,.06), 0 4px 16px rgba(16,24,40,.06)` | 16 | resting cards, toast, small pop-overs | 12 |
@@ -116,10 +152,16 @@ height, `styles.css:413`), `--ph-bar-h` (`photos.css`), `--pm-under`, `--acc-und
 
 Half-pixel sizes (12.5, 13.5, 14.5, 15.5, 11.5, 10.5) make up 418 declarations: see §5.
 
-**Weights declared:** 700 (334), 600 (198), 800 (85), 400 (68), 500 (10), 900 (3). In Arabic only 400 and 700 exist.
+**Weights declared:** 700 (334), 600 (198), 800 (85), 400 (68), 500 (10), 900 (3). In Arabic only 400 and 700 exist,
+and a design uses only those two (Decisions, D2).
 
 **Line height:** headings 1.15 (`styles.css:28`); Arabic body 1.45; running text 1.5 to 1.7 (1.6 most common, 114
 uses). Arabic paragraphs in notes and dialogs use 1.6 to 1.7.
+
+**MEASURED at 360 px** (`measurements.md` §3): `body` 16 px, Arabic line 23.2 px (1.45); running text 14 and 16 px in
+the shop, 14 to 14.5 px in the dashboard; shop `h1` 32 px / 700. Smallest text in the shop: 10 px (`.fx-chip small`),
+10.5 px (`.tool span`), 11 px; in the dashboard: 10.5 px (`.qty-sku`), 11 px. Up to 13 different sizes sit on one
+phone screen («اليوم»). A new design does not go under 12 px.
 
 **Letter-spacing and capitals:** 13 rules use `text-transform: uppercase` with `letter-spacing` for small English
 labels (`.flyout h4` `styles.css:176`, `table.orders th` `:273`, `.stat span` `:258`). Capitals do not exist in Arabic;
@@ -148,10 +190,27 @@ never rely on them for hierarchy. The dashboard turns them off case by case (`te
 - Shop container: max-width 1200 px, side padding 20 px, 16 px at ≤ 640 px (`styles.css:47`, `:298`).
 - Dashboard container: max-width 1240 px (`admin-shell.css:10`); side menu 236 px.
 - Card padding: `.na-card` 16; `.na-row` 12 × 16 (12 on phones); `.na-need` 14 × 16; dialogs 20; panel body 14 × 16.
+  MEASURED at 360 px: `.na-card` 16; `.na-row` 12 × 12 (10 × 12 in the activity log); `.na-need` 12.
 - Field rhythm: `.field` margin-bottom 14 (`styles.css:98`); `.na-form` gap 12 (`admin-shell.css:171`).
 - **Touch height:** `min-height: 44px` or 48 px is declared 366 times; 34 to 40 px 99 times (mostly computer-only
-  rows). A plain `.btn` has no min-height: padding 9 × 14 at 14 px gives about 36 to 40 px (computed from the
-  declaration, not measured), so every phone context adds `min-height: 44px` itself (§4, rule 4).
+  rows). A plain `.btn` has no min-height (padding 9 × 14 at 14 px), so every phone context adds `min-height: 44px`
+  itself (§4, rule 4).
+- **MEASURED heights at 360 px** (Arabic / English; `measurements.md` §1):
+
+  | Control | Shop | Dashboard |
+  |---|---|---|
+  | `.btn`, `.btn-primary` | **40.3 / 37 px** (under 44) | 44 / 44 (48 where the label wraps) |
+  | `.btn-lg` | 51.2 / 48 | |
+  | `.btn-sm` | **32.8 / 30 px**; header language button 57.5 × 28.1 / 55.6 × 33 | 44 / 44 |
+  | `.btn-icon` (editor undo and redo) | 48 × 44 (40 × 40 at 1366 px) | |
+  | `.chip`, round category filter | **36.8 / 34 px** | |
+  | `.chip`, size choice | 44 / 44 | «كل الطلبات» filters 44 / 44 |
+  | `.na-chip` | | 44 / 44 (36 at 1366 px) |
+  | field (`input`, `select`) | **40.3 / 37 px, 14 px text**; `select#governorate` 48 / 39; designs search 44, 16 px text | 44 / 44, 15 px text |
+  | `.swatch` | 40 × 40 (30 × 30 at 1366 px) | |
+
+  English is about 3 px shorter than Arabic wherever no min-height is set (Cairo's taller line). The dashboard holds
+  44 px everywhere; the shop does not (proposal in §1.10).
 - Safe areas: `env(safe-area-inset-bottom)` in 25 rules (toast, bottom bar, panel actions, sheets).
 
 ### 1.6 Breakpoints
@@ -216,6 +275,98 @@ Dialog shadows come in seven near-identical spellings (§5).
   `:109`, `admin-backup.css:24`, `help.css:148`) and in `preview.js:905`, `view-page.js:12`. The toast, the spinner
   and the hover lift of `.product-card` do not check it. Any new motion must.
 
+### 1.10 Proposed values (not in the code)
+
+Everything in this section is a **proposal**. The code still has the values of §1.1. Nothing here is built until the
+owner has approved its picture where one is needed and has said to send it to the main chat.
+
+**P1. `--ink-3` (hint grey): `#7b8394` → `#646b7a`. Proposed (2026-12-04-site-study); a darker grey was approved
+by the owner on 4 Dec (question 6), with the value left to this specialist.**
+
+| On | `#7b8394` today | `#697081` (the UI designer's) | **`#646b7a` (confirmed)** | Where hint text sits on it |
+|---|---|---|---|---|
+| `#ffffff` card | 3.81 | 4.96 | **5.35** | most uses |
+| `#f6f7f9` `--bg`, shop page, panel | 3.55 | 4.63 | **4.99** | shop pages; `admin-products.css:267`, `admin-gifts.css:44` |
+| `#f3f4f7` dashboard page | 3.46 | 4.51 | **4.86** | hint lines straight on the dashboard page (MEASURED pair, `measurements.md` §4) |
+| `#fafbfc` | 3.67 | 4.79 | **5.16** | column headings `admin-house-jobs.css:53` |
+| `#f5f6f8` shaded row | 3.52 | 4.59 | **4.95** | even rows `admin-shell.css:216-227` |
+| `#eceff4` row under the pointer | 3.30 | 4.30 | **4.64** | `admin-shell.css:222` |
+| `#eef1f6` neutral tint | 3.36 | 4.38 | **4.73** | cancelled pill `admin-roles.css:133` |
+| `#fff0eb` `--accent-soft` | 3.43 | 4.47 | **4.82** | any hint inside an open row or an urgent card (§1.1) |
+| `#e4e7ec` | 3.07 | 4.00 | 4.32 | one rule only: `.fin-dir.wait` `admin-finance.css:44` (see below) |
+
+Why not `#697081`: it passes on the three plain backgrounds, but by 0.008 on the dashboard page, and it falls under
+4.5:1 on the tinted surfaces where hint text really sits (shaded rows under the pointer, the neutral pill, the open
+row). `#646b7a` passes on all of them, keeps the same blue-grey hue, stays clearly lighter than `--ink-2`
+(`#4a5160`, 7.96:1 on white), and is the value of the 28 Nov review's specimen
+(`docs/uiux/review-2026-11-28/audit/visual.md:117-118`).
+
+The 127 uses in the CSS, checked one by one (plus 12 in the `<style>` blocks of `admin.html`, `cart.html` and
+`invoice.html`): 113 are text or icon colour, 14 are borders or lines. **No use was found where darker is wrong.**
+- Placeholder text: one rule, `admin-accounts.css:13`. It becomes 5.35:1, still far from typed text (17.41:1). Fine.
+- Off, sold-out and waiting states (`styles.css:1506`, `:1510`, `:2155`; `admin-roles.css:84-85`;
+  `admin-gifts.css:44-46`; `admin-shell.css:73`; `admin-finance.css:25`; `aftercare.css:22-26`; `help.css:68`;
+  `admin-house-jobs.css:127`): each also has a second sign (a line through, a dashed border, an empty dot), so the
+  state still reads. The UI designer's before / after should include one of them (a sold-out size).
+- Borders and chevrons (`admin-shell.css:74`, `:78`; `help.css:26`; `styles.css:392` and 9 more): one step darker,
+  no meaning changes.
+- **Excluded, its own small fix:** `.fin-dir.wait` (`admin-finance.css:44`) stays under 4.5:1 with any hint grey
+  (4.32); its text should be `var(--ink-2)` (6.42:1 on `#e4e7ec`).
+- **Will not follow the token** (the same grey written raw: 13 text rules and two variable sets): `admin-books.css:94`, `:129`, `:141`,
+  `:163`, `:215`, `:284`, `:331`, `:372`; `admin-stats.css:90`, `:118`, `:143`, `:151`, `:152`; and `--st-soft` in
+  `admin-stats.css:2`, `admin-marketing.css:6`. They should become `var(--ink-3)` in the same change. Leave as they
+  are: the chevron border `styles.css:2094` and the drawing guide `admin-products.css:292` (not text).
+
+**P2. `--ok`: `#138a4a` → `#0e7d42`. Proposed (2026-12-04-site-study).** The smallest step that passes everywhere
+the token is used as text.
+
+| On | `#138a4a` today | **`#0e7d42`** | Used at |
+|---|---|---|---|
+| `#ffffff` | 4.41 | **5.21** | 27 text uses; white text on the fill `.btn-ok` `proof.css:115` (same ratio) |
+| `#f6f7f9` | 4.11 | **4.86** | |
+| `#f3f4f7` | 4.01 | **4.74** | |
+| `#e3f5ea` pill tint | 3.89 | **4.59** | `.pill.shipped` `styles.css:251`; `admin-roles.css:131`, `:147`; `review.css:93`; `proof.css:98` |
+
+The same `#138a4a` is written raw in the local sets `--rd-live`, `--pm-live`, `--up-ok`, `--pp-ok` (§1.2) and in
+`admin-photo-product.css:73`: they should follow. For a new tag or pill, use the pair of §1.2 (`#0f5c2e` on
+`#dcf3e4`, 6.94:1), not `--ok` on a tint.
+
+**P3. `--warn`: `#b26b00` → `#8a5300`. Proposed (2026-12-04-site-study).** `#8a5300` is already in the code as
+`--rd-warn`, `--pm-warn` and `--up-warn` (`admin-library.css:11`, `admin-products.css:8`, `admin-uploads.css:4`), so
+this adds no new colour and removes one amber from §5 row 5.
+
+| On | `#b26b00` today | **`#8a5300`** | Used at |
+|---|---|---|---|
+| `#ffffff` | 4.20 | **6.33** | `more-products.css:71`, `photos.css:96`, `proof.css:133`, `invoice.html:54` |
+| `#f6f7f9` | 3.92 | **5.90** | |
+| `#f3f4f7` | 3.82 | **5.76** | |
+| `#fff4e0` amber tint | 3.86 | **5.81** | `styles.css:206`, `:484`, `:1512`, `:1584` |
+
+P2 and P3 each change a look slightly (a deeper green, a browner amber): picture first, then the owner's yes.
+
+**P4. 44 px minimum height for the shop's controls on phones. Proposed (2026-12-04-site-study).**
+- What: at `max-width: 820px` (the shop's phone breakpoint, §1.6), `.btn`, `.btn-sm`, `.chip`, `input` (text kinds),
+  `select` and `textarea` get `min-height: 44px`, declared once in `styles.css`; a control narrower than 44 px
+  (the header's language button, the cart's "⋯" and share buttons) also gets `min-width: 44px`.
+- Why: MEASURED under 44 px today: `.btn` 40.3 / 37, `.btn-sm` 32.8 / 30, round `.chip` 36.8 / 34, fields
+  40.3 / 37, language button 28.1 high (§1.5). The dashboard already holds 44 px; the shop re-declares it case by case.
+- States: no change to hover, pressed, disabled or focus; only the height. Text stays centred
+  (`display: inline-flex; align-items: center` where the control is not already a flex box).
+- Both directions: nothing to mirror; Arabic and English come out the same height (today English is 3 px shorter).
+- Not covered (each needs its own design): the editor's sliders (16 px), tick lines (22 px) and guarantee link
+  (18 px) (`measurements.md` §1); tick boxes and radios, which get their 44 px from the line around them.
+- Check before building: rows that hold several `.btn-sm` (cart item actions) grow taller; the UI designer
+  shows the cart at 360 px with the largest case.
+
+**P5. 16 px field text on phones. Proposed (2026-12-04-site-study).**
+- What: at `max-width: 820px`, `input`, `select` and `textarea` in the shop are `font-size: 16px`, declared once.
+- Why: under 16 px an iPhone zooms the page when the field is tapped. MEASURED: shop fields are 14 px
+  (checkout `#name`, `#phone`, sign-in). The code already fixes it case by case (`styles.css:712`, `:1654`,
+  `help.css:134`).
+- States and directions: no change; phone numbers stay left to right (`styles.css:90`).
+- Note: the dashboard's fields are 15 px (`admin-shell.css:41`, `:148`, `:172`; MEASURED 15 px), so the same zoom
+  happens there on an iPhone. Not part of this proposal; worth the same rule at `max-width: 999px` if the owner agrees.
+
 ---
 
 ## 2. Components
@@ -228,23 +379,23 @@ mirrors by itself. The CSS has 544 logical declarations against about 20 physica
 
 | # | Component | Selector | Defined | Real use | Variants and states | RTL / LTR |
 |---|---|---|---|---|---|---|
-| 1 | Button | `.btn` | `styles.css:60-67` | `more-products.js:547` | hover `:66`; pressed `:67`; disabled opacity .5 `:68`; **no focus style of its own** (browser default) | logical |
+| 1 | Button | `.btn` | `styles.css:60-67` | `more-products.js:547` | hover `:66`; pressed `:67`; disabled opacity .5 `:68`; **no focus style of its own** (browser default). MEASURED at 360 px: 40.3 px Arabic, 37 px English in the shop; 44 px in the dashboard | logical |
 | 2 | Main action | `.btn-primary` | `styles.css:69-70` | `common.js:714` | hover `#b23314` | |
 | 3 | Dark action | `.btn-dark` | `:71-72` | `admin-books-payroll.js:55` | used for a dangerous "yes" in the shop's question (`common.js:714`) | |
-| 4 | Sizes | `.btn-lg` 16 px / radius 12; `.btn-sm` 13 px / radius 8; `.btn-block`; `.btn-icon` 36 × 36 | `:73-76` | `editor.js:3277` | `.btn-icon` is 36 px: under the 44 px rule on phones | |
+| 4 | Sizes | `.btn-lg` 16 px / radius 12; `.btn-sm` 13 px / radius 8; `.btn-block`; `.btn-icon` 36 × 36 | `:73-76` | `editor.js:3277` | `.btn-icon` is declared 36 × 36. MEASURED where it is used on phones (editor undo and redo): 48 × 44; 40 × 40 at 1366 px. Alone, without a phone rule, it would be under 44 px | |
 | 5 | Toggle on | `.btn.active` | `:77` | editor format buttons | dark fill | |
 | 6 | Danger | `.btn-danger` (red text only) `:78`; `.btn.ask-danger` (red fill, in a dialog) `:2288`; `.na-danger` (red text and border, dashboard) `admin-shell.css:177` | | `admin-finance.js:835`; `admin-backup.js:94` | three spellings, §5 | |
 | 7 | WhatsApp button | `.btn-whatsapp`, and any `.btn[href*="wa.me/"]` gets the mark | `styles.css:626-630` | `admin-house-jobs.js:495` | hover `#1ebe5b` | mark sits before the word in both directions |
 | 8 | Text link button | `.link-btn` | `styles.css:861` | `admin-books-payroll.js:63` | accent, underlined; no hover or focus rule | |
 | 9 | Button group | `.btn-group` | `:201-204` | `editor.js:3395` | joined corners with logical radii | logical (`border-start-start-radius`) |
-| 10 | Field | `label` + `input, select, textarea`; wrapper `.field`; side by side `.row` | `:85-101` | `admin-order-filters.css:4` | focus: 2 px `#ffc6b8` outline + accent border `:91`; disabled `:95`; **no error style on the field itself** | `input[type=tel]` always left to right `:90`; an empty `dir="auto"` box follows the page `:94` |
+| 10 | Field | `label` + `input, select, textarea`; wrapper `.field`; side by side `.row` | `:85-101` | `admin-order-filters.css:4` | focus: 2 px `#ffc6b8` outline + accent border `:91`; disabled `:95`; **no error style on the field itself**. MEASURED at 360 px in the shop: 40.3 px Arabic, 37 px English, 14 px text; ring `#ffc6b8` 1.50:1 on white | `input[type=tel]` always left to right `:90`; an empty `dir="auto"` box follows the page `:94` |
 | 11 | Tick line | `.check` | `:337-338` | `admin.js:2765` | native box, `accent-color` | |
 | 12 | Card | `.card` | `:105` | `.step`, `.summary`, `.product-card` | radius 12, shadow level 1 | |
 | 13 | Toast | `#toast-root` > `.toast`; `.toast.error`; action `.toast-action` | `styles.css:108-115`; drawn by `POD.toast(message, type, action)` `common.js:740` | called from 50 files, e.g. `designs.js:43` | normal 2.8 s; error or with an action 6 s; longer text up to 10 s (`common.js:782`); a new toast removes old errors; `role="status"`; sits above a bottom bar marked `data-toast-above`; in the dashboard on phones 76 px up (`admin-shell.css:139`) | centred; text `dir="auto"` |
 | 14 | Question (yes / no) | `dialog.pod-ask` | `styles.css:2446-2450`; `POD.ask({title, text, yes, no, danger})` `common.js:706` | every confirm in the shop | Escape and a tap outside answer "no"; focus starts on "no" and returns to where it was | native dialog, follows the page |
 | 15 | Question with fields | `dialog.ask-form`, `.ask-form-btns`, `.ask-form-msg`, `.ask-check` | `styles.css:2277-2288`, `:2363`; dashboard look `admin-orders.css:209-213`; `askForm()` `admin.js:2760` | `admin.js:1324`; reused as a class by 10 files | error line `.ask-form-msg` with `role="alert"`; danger submit `.btn-danger.ask-danger` | buttons wrap; inputs `dir="auto"` |
 | 16 | Status pill | `.pill` + state class | `styles.css:247-251` | `admin-search.js:17` | 30+ state classes: order stage (`.queued`, `.printing`, `.printed`, `.shipped`; `.na-stage.*` `admin-shell.css:195-201`), review (`review.css:4-9`), payment (`styles.css:2330`), order tag, gift tag, process kind (`:2427-2429`), printer / workshop days and late (`:2436-2440`) | |
-| 17 | Chip (choice) | `.chips` > `.chip`, on = `.active` | `styles.css:198-200` | `designs.js:450`; dashboard order filters `admin-order-filters.css:8` | radius 8; `.cat-chips .chip` round `:308`; `.small-chips` `:399` | |
+| 17 | Chip (choice) | `.chips` > `.chip`, on = `.active` | `styles.css:198-200` | `designs.js:450`; dashboard order filters `admin-order-filters.css:8` | radius 8; `.cat-chips .chip` round `:308`; `.small-chips` `:399`. MEASURED at 360 px: the round ones 36.8 px Arabic, 34 px English; the square ones 44 px | |
 | 18 | Colour swatch | `.swatches` > `.swatch`, chosen `.active` (ring) | `:195-197` | product colours, `layers.css` | small dots `.dot` `:146`, `.pal` `:384`, `.qty-dot` `quantities.css:3` | |
 | 19 | Spinner and busy overlay | `.spinner`; `.overlay-busy` | `:222-224` | `designs.js:48`; `book.html:144` | | |
 | 20 | Notice | `.notice` | `:238` | `account.js:206` | accent tint, text `#8a2b12`; restyled grey or amber in Production (`admin-orders.css:175-177`) | |
@@ -299,7 +450,7 @@ mirrors by itself. The CSS has 544 logical declarations against about 20 physica
 |---|---|---|---|---|---|---|
 | 60 | Side menu (computers ≥ 1000 px) | `.na-side`, `.na-brand`, `.na-nav`, `.na-group`, `.na-link`, `.na-badge`, `.na-me`, `.na-avatar` | `admin-shell.css:17-36` | `admin.html:118-150` | link hover `#f3f4f7`; current `.active` / `.on` dark; focus 2 px accent `:29`; badge inverts on the current link | `inset-inline-start`, `border-inline-end` |
 | 61 | Top bar | `.na-top`, `.na-search`, `.na-results`, `.na-res` (`-no`, `-who`, `-match`, `-all`), `.na-none` | `:39-58`, `:254-258` | `js/admin-search.js` | sticky; result hover / keyboard `.on`; nothing found line | names in the other script cut at their own end (`:101`) |
-| 62 | Bottom bar (phones ≤ 999 px) | `#na-bottom.na-bottom` (5 buttons), `.na-badge` | `:120-123`; drawn by `admin.js:511-530` | all dashboard screens | current `.on` = accent text; 60 px tall + safe area | `inset-inline` |
+| 62 | Bottom bar (phones ≤ 999 px) | `#na-bottom.na-bottom` (5 buttons), `.na-badge` | `:120-123`; drawn by `admin.js:511-530` | all dashboard screens | current `.on` = accent text; 60 px tall + safe area. MEASURED: 61 px with its 1 px top border; 5 buttons of 72 × 60 px; label 12 px / 700; icon 22 × 22; chosen label 5.01:1, others 7.96:1 on white; focus 2 px accent | `inset-inline` |
 | 63 | «المزيد» sheet | `.na-sheet`, `.grab`, `.na-scrim.na-sheet-scrim` | `:113`, `:124-126`; `admin.js:558-584` | bottom bar's last button | Escape closes and focus returns to the button | |
 | 64 | Account menu | `details.na-me-menu`, `.me-pop` | `:204-209`; `admin-roles.css:11` | under the side menu | | |
 | 65 | «اليوم» cards | `.na-hello`, `.na-h2`, `.na-needs` > `.na-need` (`.n`, `b`, `small`) | `:63-74`; drawn by `admin-today.js:290` | «اليوم» | `.urgent` accent tint; `.warn` amber; `.zero` dashed and not clickable; `.odd` full width on phones; hover border | text `start` |
@@ -308,8 +459,8 @@ mirrors by itself. The CSS has 544 logical declarations against about 20 physica
 | 68 | Card | `.na-card` | `:92` | 17 files, e.g. `admin-books-payroll.js:43` | flat, radius 14, padding 16 | |
 | 69 | Two columns | `.na-cols` | `:91` | `admin-today.js:345` | one column on phones `:136` | |
 | 70 | Toolbar | `.na-toolbar`, search `.na-find`, main button `.na-main` | `:146-151` | `admin-activity.js:220`; `admin-house-jobs.js:620` | on phones the search and the main button take a full line each `:185-186` | main button pushed to the end with `margin-inline-start: auto` |
-| 71 | Filter chips | `.na-chips` > `.na-chip`, on = `.on`, count in `small` | `:152-155` | `admin-activity.js:219` (21 files) | 36 px on computers; on phones 44 px in one sideways-scrolling line `:187` | |
-| 72 | List and row | `.na-list` > `.na-row` (`img`, `b`, `small`, `.na-acts`) | `:156-161` | `admin-activity.js:156` (13 files) | open `.is-open`; even rows shaded in the money screens `:217-219`; on phones the actions drop under and stretch `:188` | |
+| 71 | Filter chips | `.na-chips` > `.na-chip`, on = `.on`, count in `small` | `:152-155` | `admin-activity.js:219` (21 files) | 36 px on computers; on phones 44 px in one sideways-scrolling line `:187` (MEASURED: 36.0 and 44.0; 14 px / 600, radius 999) | |
+| 72 | List and row | `.na-list` > `.na-row` (`img`, `b`, `small`, `.na-acts`) | `:156-161` | `admin-activity.js:156` (13 files) | open `.is-open`; even rows shaded in the money screens `:217-219`; on phones the actions drop under and stretch `:188`. MEASURED at 360 px: padding 12 × 12, text 14.5 px, title `b` 15.5 px / 700, `small` 13.5 px | |
 | 73 | Tag | `.na-tag` + `.amber`, `.green`, `.blue`, `.red` | `:162-163` | `admin-activity.js:125` (22 files) | 13 px, 700 | |
 | 74 | Note | `.na-note` + `.warn`, `.ok`, `.bad` | `:164-165` | `admin-activity.js:183` (23 files) | errors use `.bad` with `role="alert"` | |
 | 75 | Form | `.na-form`, `.two`, `.hint`; tick and radio lines | `:171-175` | `admin-finance.js:830` | fields 44 px, 15 px text; two columns become one on phones | |
@@ -433,17 +584,17 @@ tint say the state (amber waits, green complete), a short fact list, and at most
 | # | Do | Don't | Example in the code |
 |---|---|---|---|
 | 1 | Take colours from §1.1 and the pairs in §1.2 | add a new hex code or a new `--xx-*` set for one screen | `more-products.css` uses core tokens only (header comment, line 1-3) |
-| 2 | One `.btn-primary` per screen or dialog; the rest plain `.btn` | two accent buttons side by side | `admin-orders.css:23` (the primary grows, the others stay plain) |
+| 2 | One `.btn-primary` **per decision**: one in a dialog, a panel's foot or a form; in a list, at most one per card or row (the same action repeated down the list); the rest plain `.btn`. Approved examples: one "send" on each unsent «الإنتاج» row (`docs/no-inhouse/plan.md` §3.1.3, #240, 3 Dec); each ready-design tile's two buttons, one of them accent (#3, 28 Nov) | two accent buttons side by side for two different actions in the same card, row, dialog or bar; reporting an approved list as "too many primaries" | `admin-orders.css:23` (the primary grows, the others stay plain) |
 | 3 | Dashboard parts from `na-*`; warehouse parts from `.whm` | redraw a card, chip, tag or note under a new prefix | `admin-activity.css:1-4` ("only what this screen adds") |
-| 4 | Every control a thumb touches is ≥ 44 px on phones: add `min-height: 44px` | rely on `.btn`'s own height, or use `.btn-icon` (36 px) alone on a phone | `admin-shell.css:187-188` |
+| 4 | Every control a thumb touches is ≥ 44 px on phones: add `min-height: 44px` | rely on `.btn`'s own height (MEASURED 40.3 / 37 px in the shop), or use `.btn-icon` (declared 36 px) with no phone rule | `admin-shell.css:187-188` |
 | 5 | Logical properties only (`margin-inline-start`, `inset-inline-end`, `text-align: start`) | `left`, `right`, `margin-left`, a separate `[dir="rtl"]` rule | `layers.css:1-2`; counter-example `styles.css:152` |
 | 6 | Mirror arrows and chevrons that point "forward"; keep ticks, clocks and logos as they are | flip the canvas or a product picture | `styles.css:1797` (`.more-chev`), `:171` (canvas stays left to right) |
 | 7 | Codes, phones, links, amounts in Latin digits: left to right and isolated | let an order number or SKU reorder inside Arabic | `admin-shell.css:253`; `styles.css:90` |
-| 8 | Weight contrast in Arabic = 400 against 700, helped by size and colour | 600 against 700 against 800 as three levels | `fonts/fonts.css:74-106` |
+| 8 | Two weights only, 400 and 700, in both languages (Decisions, D2); levels come from size and colour | 500, 600, 800 or 900 in a design; 600 against 700 against 800 as three levels | `fonts/fonts.css:74-106` |
 | 9 | No meaning by colour alone: a tag or pill always carries its word | a red row with no label | `.na-tag` `admin-shell.css:162` |
 | 10 | Questions through `POD.ask` / `askForm`; errors inside the open dialog | `confirm()`; a toast fired behind a modal dialog | `common.js:703-706` |
 | 11 | Tables turn into cards on phones | a table that scrolls sideways | `admin-shell.css:233-245` |
-| 12 | Focus ring: `outline: 2px solid var(--accent); outline-offset: 2px` | `#ffc6b8` rings on white (too faint), or none | `admin-shell.css:29` |
+| 12 | Focus ring: `outline: 2px solid var(--accent); outline-offset: 2px` | `#ffc6b8` rings on white (too faint: MEASURED 1.50:1 on white, 1.36 on the dashboard page; 3:1 needed), or none | `admin-shell.css:29` |
 | 13 | Fixed bars add `env(safe-area-inset-bottom)` and never cover the bottom bar | a sticky bar at `bottom: 0` in the dashboard on phones | `admin-shell.css:191` |
 | 14 | New motion ≤ .2 s and inside `prefers-reduced-motion` | an entrance that always animates | `help.css:148` |
 | 15 | Words follow the owner's rules: «المطبعة / الورشة» for who makes the work, «مورد» only for who sells; «خامات سادة», «مستلزمات إنتاج», «تغليف» never under one word; prepayment only | a "supplier" tag on a printer; one "materials" chip for blanks and supplies; a cash-on-delivery option | `i18n-admin-shell.js:19-29` |
@@ -455,7 +606,7 @@ tint say the state (amber waits, green complete), a short fact list, and at most
 
 | # | What | Where | Recommendation |
 |---|---|---|---|
-| 1 | **No dark mode**, while `review-checklist.md` and `standards.md` ask for it on phones | no `prefers-color-scheme` in any CSS; unused hook `admin-photo-product.css:14`, `:102`; `offline.html:12` declares light only | decide (Q1). Until then reviews check light only |
+| 1 | **No dark mode**, while `review-checklist.md` and `standards.md` ask for it on phones | no `prefers-color-scheme` in any CSS; unused hook `admin-photo-product.css:14`, `:102`; `offline.html:12` declares light only | **decided 4 Dec: light only for now** (Decisions, D1). `review-checklist.md` now says so; `standards.md:14` still says "dark mode (`prefers-color-scheme`)" (not this specialist's file: for the chief of staff) |
 | 2 | **521 different colour codes**, 15 tokens. The core values are also written raw: `#4a5160` 66 times, `#171a21` 65, `#e3e6ec` 37, `#f6f7f9` 54, `#ca3d1a` 22 | all dashboard files; worst: `admin-warehouse*.css`, `admin-books.css` | add the tone tokens of §1.2; replace raw core values with `var()` file by file |
 | 3 | Five local variable sets repeat the core under other names (`--ink2`, `--st-line`, `--rd-live`, `--pm-live`, `--up-ok`) | §1.2 table | point them at the core tokens, then retire them |
 | 4 | Variables used but never defined: `--muted` **with no fallback** (the colour is dropped and the text inherits), also `--danger`, `--ok-soft`, `--bg-2`, `--bg-soft` with fallbacks of five different colours | `styles.css:561`, `:571`, `:646-648`, `:731`; `:833`, `:961`, `:1971` | `--muted` → `--ink-3`; `--danger` → `--bad` (three different reds are used as its fallback: `#c0392b`, `#b42318`, `#b3261e`) |
@@ -469,19 +620,19 @@ tint say the state (amber waits, green complete), a short fact list, and at most
 | 12 | Dialog looks differ: radius 14 (shop `.ask-form`) against 16; widths 420, 440, 460, 520, 540, 680, 720; backdrops `rgba(16,24,40,.38)`, `rgba(20,22,28,.5)`, `rgba(15,20,30,.45)`, `.5`, `rgba(15,17,22,.55)`, `rgba(16,24,40,.45)`; seven spellings of the dialog shadow; the shop's `.ask-form` uses the small card shadow | `styles.css:2277-2278`, `:2366`, `:2447`; `admin-orders.css:209`; `admin-finance.css:238`; `admin-products.css:135`; `help.css:83` | one dialog: radius 16, shadow level 3, one scrim token, three widths (460 / 540 / 680) |
 | 13 | Overlays built three ways: native `<dialog>`, `div` overlays with their own z-index (`.share-dialog` 70, `.pv-modal` 60, `.mp-veil` 9000), and the `.na-panel` + scrim | `styles.css:507`, `:618`; `more-products.css:27` | new overlays: native `<dialog>` (or the panel); note z-index 9000 and 1000 as outliers |
 | 14 | Dead styles: `.na-dialog` and `.na-toast` are defined but no page or script uses them | `admin-shell.css:179-183` | remove, or adopt as the one dashboard dialog and toast |
-| 15 | Focus rings: `.btn`, `.chip`, `.na-chip`, `.link-btn` have none of their own; elsewhere 2 px accent (most), 2 px or 3 px `#ffc6b8` (about 1.5:1 on white), 3 px accent, `--ink`, `#2f6fed`, white | `styles.css:60-78`; `admin-library.css:41-149`; `photos.css:57`; `admin-warehouse-items.css:11` | one global `:focus-visible` rule: 2 px accent, offset 2 px |
+| 15 | Focus rings: `.btn`, `.chip`, `.na-chip`, `.link-btn` have none of their own; elsewhere 2 px accent (most), 2 px or 3 px `#ffc6b8` (about 1.5:1 on white), 3 px accent, `--ink`, `#2f6fed`, white | `styles.css:60-78`; `admin-library.css:41-149`; `photos.css:57`; `admin-warehouse-items.css:11` | one global `:focus-visible` rule: 2 px accent, offset 2 px. MEASURED: `#ffc6b8` 1.50 on white, 1.40 on `--bg`, 1.36 on the dashboard page (fails 3:1); the accent ring 5.01 / 4.67 / 4.55 (passes); three focus looks are on screen today |
 | 16 | Type sizes: 418 declarations at half pixels and more than 25 different sizes; body text is 14 in the shop, 14.5 in the dashboard | §1.3 | a 7-step scale: 12, 13, 14, 15, 17, 20, 26 (+16 for phone fields) |
-| 17 | Weights 500, 600, 800 and 900 are requested (296 declarations) but Cairo ships 400 and 700 | `fonts/fonts.css:74-106` | either design with two weights, or load Cairo 600 and 800 (a download cost: Q2) |
+| 17 | Weights 500, 600, 800 and 900 are requested (296 declarations) but Cairo ships 400 and 700 | `fonts/fonts.css:74-106` | **decided 4 Dec: design with 400 and 700 only** (Decisions, D2); the declarations stay until the files are next touched |
 | 18 | Radius: 10 px (214 uses) and 14 px (68) are the real button and card radii, but the only token is 12 px | §1.4 | tokens `--radius-sm 8`, `--radius 10`, `--radius-lg 14`, `--radius-xl 16`, `--radius-pill 999` |
 | 19 | Breakpoints: about 58 different conditions; pairs one pixel apart (600 / 601, 640 / 641, 700 / 701, 820 / 821, 999 / 1000); dashboard screens cut to "phone" at 600, 640, 700 or 999 | §1.6 | dashboard: 999 only; shop: 820 and 640 |
-| 20 | Button height: `.btn` is about 36 to 40 px; 44 px is re-declared 366 times, context by context | `styles.css:60` | proposed `.btn` min-height 44 px on phones in one place |
+| 20 | Button height: MEASURED `.btn` 40.3 / 37 px, `.btn-sm` 32.8 / 30 px, round `.chip` 36.8 / 34 px in the shop at 360 px; 44 px is re-declared 366 times, context by context | `styles.css:60`, `:75`, `:308` | §1.10, P4: proposed (2026-12-04-site-study) one 44 px minimum for shop controls on phones |
 | 21 | Danger button spelled three ways (`.btn-danger` text only, `.ask-danger` filled, `.na-danger` outlined) and the shop's question uses `.btn-dark` for danger | §2.1 row 6 | one outlined and one filled danger |
 | 22 | Physical properties left in the shop: the editor's `.tools` has `border-right` and `.panel` `border-left`, so in Arabic the line falls on the outer edge; `text-align: left` + an RTL override; paired RTL / LTR rules | `styles.css:152`, `:186`, `:1896-1897`; `aftercare.css:101-102`; `admin-marketing.css:147` | `border-inline-end` / `-start`, `text-align: start`, `padding-inline-start` |
 | 23 | Two screen-reader helper classes with different rules | `.visually-hidden` `styles.css:1590`; `.sr-only` `admin-books.css:396`, `admin-orders.css:361` | keep `.visually-hidden` |
 | 24 | Class prefixes reused for different things: `st-` (statistics, staff, statement page), `pv-` (shop preview window, private preview screen), `pp-` (product page, product photos), `bk-` (kids' books, the accounts' books, backups in `admin-roles.css`), `ph-` (photo prints, books' phone rows) | file headers | new work: check the prefix is free (`grep -rn "\.xx-" public/css`) |
 | 25 | Reduced motion is checked in 6 stylesheets only; the toast, spinner and card lift ignore it | §1.9 | one global reduced-motion rule |
 | 26 | Loading: no shared skeleton; four ways to say "loading" | §3.8 | propose `.na-skel` rows for lists |
-| 27 | Forms: no error state on the field (no red border, no `aria-invalid` style); the label pattern differs (label above in the shop, label wrapping in the dashboard); field font 14 px in the shop makes an iPhone zoom unless a page overrides it | `styles.css:85-95`; `admin-shell.css:172` | propose `[aria-invalid="true"]` field style + one message line; 16 px fields on phones globally |
+| 27 | Forms: no error state on the field (no red border, no `aria-invalid` style); the label pattern differs (label above in the shop, label wrapping in the dashboard); field font 14 px in the shop makes an iPhone zoom unless a page overrides it | `styles.css:85-95`; `admin-shell.css:172` | propose `[aria-invalid="true"]` field style + one message line; §1.10, P5: proposed (2026-12-04-site-study) 16 px field text on phones (MEASURED today: 14 px in the shop, 15 px in the dashboard) |
 | 28 | Uppercase and letter-spacing on small labels (13 rules) have no meaning in Arabic and the dashboard undoes them one by one | `styles.css:176`, `:258`, `:273` | drop them from shared parts |
 | 29 | The browser's `theme-color` `#FAFAF7` matches no token (`--bg` is `#f6f7f9`) | `index.html:15`; `admin.html:16` | set it to `--bg` (shop) and `#f3f4f7` (dashboard) |
 | 30 | Inline `style=""` in pages (22 in `editor.html`, 18 in `privacy.html`, 17 in `account.html`, 16 in `guarantee.html`) and `<style>` blocks in 7 pages | `public/*.html` | move to the stylesheets when those pages are next touched |
@@ -508,16 +659,16 @@ breakpoints; the dashboard side menu from 1000 px; `.na-panel` in `admin-orders.
 6. Added: the screen-local variable sets, the unused `.na-dialog` / `.na-toast`, the undefined variables.
 
 **Questions for the chief of staff (each with a recommendation):**
-1. Dark mode: the checklist asks reviewers to test it, the site has none. **Recommend:** take "dark mode" out of the
+1. **Answered 4 Dec: light only for now (Decisions, D1).** Dark mode: the checklist asks reviewers to test it, the site has none. **Recommend:** take "dark mode" out of the
    review checklist for now and ask the owner once whether he wants it; it is a large piece of work (521 raw colours
    first need tokens), not a small fix.
-2. Arabic weights: load Cairo 600 and 800, or design with 400 and 700 only? **Recommend:** design with two weights
+2. **Answered 4 Dec: 400 and 700 only (Decisions, D2).** Arabic weights: load Cairo 600 and 800, or design with 400 and 700 only? **Recommend:** design with two weights
    now (no cost, no change to the site); raise the extra weights only if a design truly needs a third level.
-3. May the proposed tokens of §1.2 and §5 row 18 (tones, radii, scrim) be sent to the main chat as one `[DESIGN]`
+3. **Answered 4 Dec: yes, OK to send as a low-priority clean-up (owner's question 12).** May the proposed tokens of §1.2 and §5 row 18 (tones, radii, scrim) be sent to the main chat as one `[DESIGN]`
    clean-up request? It changes no look, only names. **Recommend:** yes, after the owner's OK to send, as a
    low-priority item, file by file, starting with the shared `admin-shell.css`.
 4. The warehouse family (`.whm`) against `na-*`: **recommend** leaving «المخزن» as approved on 3 Dec, and requiring
    `na-*` for every new dashboard screen outside it.
-5. Sizes here are from the source; the local site could not be started in this session. **Recommend:** the UI designer's
+5. **Done 4 Dec: the measured values are in this file, marked MEASURED.** Sizes here are from the source; the local site could not be started in this session. **Recommend:** the UI designer's
    first Playwright run measures `.btn`, `.na-chip`, `.na-row` and the bottom bar at 360 px in both languages and
    reports any difference, so this file can note measured values.

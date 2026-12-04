@@ -3,8 +3,12 @@
 Used by every specialist while working and by the QA reviewer for the verdict. "Squeezed counts as broken."
 
 ## Sizes and devices
-- Phone **360 px** (and 390, 412), computer **1366 px**; Arabic (right to left) and English; light and **dark mode** on
-  the phone. Breakpoints: phone ≤ 820 px, desk ≥ 1200 px.
+- Phone **360 px** (and 390, 412), computer **1366 px**; Arabic (right to left) and English. Breakpoints: phone
+  ≤ 820 px, desk ≥ 1200 px.
+- **Light only for now** (Management's decision, 4 Dec 2026: no dark mode, shop and dashboard;
+  `docs/uiux/work/2026-12-04-owner-questions/owner-decisions.md`, question 3). Don't ask for dark values or dark
+  pictures. Do check that the page **stays readable on a phone set to dark**: it must stay light, with no part
+  turning dark or losing its text.
 - **Nothing sideways** at 360 px: no horizontal scroll on the page or inside a card, dialog or table. (A dropdown's
   long option once made the page wider and the phone zoomed out: #250.)
 - **Tap targets ≥ 44 × 44 px**, with space between them.
@@ -30,4 +34,5 @@ Empty, loading, error (each server refusal), success, no permission, offline, pa
 
 ## After every release
 Start each review with the `Live at <commit>` comments since the last one; re-check every screen they changed,
-the whole card around each fix, at 1366 and 360 px, Arabic and English, light and dark.
+the whole card around each fix, at 1366 and 360 px, Arabic and English, in light (and once with the phone set
+to dark, to see the page stays light and readable: decision of 4 Dec 2026, above).
