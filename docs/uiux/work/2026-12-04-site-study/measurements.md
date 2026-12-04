@@ -11,6 +11,11 @@ All values are **MEASURED** on a local copy of the site (branch `uiux/design-wor
 - **Focus rings:** one `Tab` press (keyboard mode), then `element.focus()`; outline read from `getComputedStyle()`;
   ring colour compared with the background around the element.
 - Dashboard signed in as a Management team member (not the emergency sign-in).
+- All sizes are CSS pixels. The pictures in `shots-ui/` are at mixed scales (eight overview pictures at twice the
+  size: 720 px wide for phones, 2732 px for computers; the rest 360 and 1366 px), so do not measure from a picture.
+- Not measured: the checklist's biggest case (booklet × 100, calendar, names list of 100) and the dialogs.
+- Not new: the hint-text contrast (§4) and the cart's button heights (§1) were already in the 28 Nov review
+  (`docs/uiux/review-2026-11-28/audit/visual.md:47, 112, 167`) and are still true.
 
 ## 1. Components at 360 px
 
@@ -23,6 +28,7 @@ All values are **MEASURED** on a local copy of the site (branch `uiux/design-wor
 | `.btn-sm.lang-toggle` | shop header | **57.5 × 28.1 px**, 12.5 px | 55.6 × 33 px | smallest button on the site |
 | `.btn` / `.btn-sm`, dashboard | every dashboard screen measured (19) | 44 px (48 where the label wraps) | 44 px | `.btn` 14 px / 600, radius 10; `.btn-sm` 13 px / 600, radius 8 |
 | `.btn-icon` | editor undo / redo (phone) | 48 × 44 | 48 × 44 | 40 × 40 at 1366 |
+| Editor: controls under 44 px on phones | text sheet and buy bar | sliders 16 px high, tick lines 22 px, guarantee link 336 × 18, size line `#buy-sum` 103 × 21 | sliders 16, tick lines 22, guarantee link 336 × 18, `#buy-sum` 121 × 19 | the tools and buttons are 44 px or more; these are not |
 | `.chip` (category filter) | `/designs`, product page "ready designs" filter | **36.8 px** high, 13 px / 600, padding 8 × 14, radius 999 | **34 px** | under 44 px |
 | `.chip` (size) | ready-design page | 44 px, padding 6 × 12, radius 8 | 44 px | |
 | `.chip` in the dashboard | «كل الطلبات» filters | 44 px, 13 px / 600, padding 6 × 10, **radius 8** | 44 px | the shop's chip, square-ish |
@@ -85,7 +91,7 @@ All values are **MEASURED** on a local copy of the site (branch `uiux/design-wor
 | **"Paid" pill** | `#138a4a` on `#e3f5ea` | **3.89** | **fail** (12 px) |
 | **Warning text (`--warn`) on white** (job panel note) | `#b26b00` on `#ffffff` | **4.20** | **fail** (13.5 px) |
 | Error / remove text (`--bad`) | `#c62828` on `#ffffff` | 5.62 | pass |
-| Tag green / amber / blue (`.na-tag`) | `#0f5c2e` on `#dcf3e4`; `#6b4a00` on `#fff1c2`; `#1f3a8a` on `#e7ecff` | 6.94 / 7.15 / 8.79 | pass |
+| Tag green / amber / blue (`.na-tag`; these pass, the "paid" pill above does not) | `#0f5c2e` on `#dcf3e4`; `#6b4a00` on `#fff1c2`; `#1f3a8a` on `#e7ecff` | 6.94 / 7.15 / 8.79 | pass |
 | Review pill | `#6b2fb3` on `#f3e8ff` | 6.63 | pass |
 | Neutral pill | `#4a5160` on `#eef1f6` | 7.03 | pass |
 | Guarantee green | `#0f6b3a` on `#eef8f1` | 6.07 | pass |
