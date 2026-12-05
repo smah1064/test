@@ -108,7 +108,11 @@ const pics={
        const w=document.getElementById('swatches');w.insertAdjacentHTML('afterend','<p class="gl-why" role="status">'+t+'</p>');document.querySelector('.panel-scroll').scrollTop=0;},{t:W.whyPaper});
      await p.waitForTimeout(300);return;}
    await sheetScroll(p);
-   await p.evaluate(()=>{document.querySelector('.panel-scroll').scrollTop+=34;});await p.waitForTimeout(200);
+   await p.evaluate(()=>{const sc=document.querySelector('.panel-scroll');document.querySelectorAll('#prod-options .gl-why').forEach(e=>e.style.display='none');
+     const lam=[...document.querySelectorAll('#prod-options .chip')].pop();sc.style.maxHeight='none';
+     const need=lam.getBoundingClientRect().bottom-document.querySelector('.gl-field').getBoundingClientRect().top+10;
+     sc.style.maxHeight=Math.ceil(need)+'px';sc.scrollTop=0;
+     const f=document.querySelector('.gl-field');sc.scrollTop+=f.getBoundingClientRect().top-sc.getBoundingClientRect().top;});await p.waitForTimeout(300);
    const ch=W.changed(W.whatLam);
    await p.evaluate(({ch,un})=>{POD.toast(ch,null,{label:un,run(){}});},{ch,un:W.undo});
    await p.evaluate(()=>{const sh=document.querySelector('.panel').getBoundingClientRect();const r=document.getElementById('toast-root');r.style.bottom=(innerHeight-sh.top+6)+'px';});
