@@ -30,13 +30,15 @@ function enabled(appOptions) {
 }
 
 /**
- * The product as customers' pages get it. Switch off: a copy without the `gloss` option and without the `raisedGloss`
- * marker, so no page can show any word of it; on: the product unchanged. (#306, Management 5 Dec: hidden everywhere while off.)
+ * The product as customers' pages get it. Switch off: a copy without the `gloss` option, the `raisedGloss` marker and the
+ * team's gloss fee (`glossTeamFee`, and the `glossTeamFeeDefault` src/app.js keeps beside it: #306 second sheet, F3), so no
+ * page can show any word or price of it; on: the product unchanged. (#306, Management 5 Dec: hidden everywhere while off;
+ * the fee is part of gloss, the main chat asked on #306 that it hide with the option.)
  */
 function forShop(product, on) {
   if (on || !product) return product;
-  if (!product.raisedGloss && !(product.options || []).some((o) => o.id === 'gloss')) return product;
-  const { raisedGloss, ...rest } = product; // eslint-disable-line no-unused-vars
+  if (!product.raisedGloss && !(product.options || []).some((o) => o.id === 'gloss') && !('glossTeamFee' in product)) return product;
+  const { raisedGloss, glossTeamFee, glossTeamFeeDefault, ...rest } = product; // eslint-disable-line no-unused-vars
   if (rest.options) rest.options = rest.options.filter((o) => o.id !== 'gloss');
   return rest;
 }

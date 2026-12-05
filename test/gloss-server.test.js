@@ -71,6 +71,8 @@ test('switched off: no gloss option is served and a gloss choice is refused', { 
       assert.ok(p, id);
       assert.ok(!(p.options || []).some((o) => o.id === 'gloss'), `${id} shows no gloss option`);
       assert.ok(!('raisedGloss' in p), `${id} has no gloss marker`);
+      // The team's gloss fee (#306 second sheet, F3) is part of gloss: hidden with it (asked by the main chat on #306).
+      assert.ok(!('glossTeamFee' in p) && !('glossTeamFeeDefault' in p), `${id} has no team gloss fee`);
       assert.ok(!/raised gloss|لمعة بارزة|spot/i.test(JSON.stringify(p)), `${id} has no word of gloss`);
     }
     // The other options stay: lamination on business cards, the fold on folded cards.
@@ -98,6 +100,7 @@ test('switched on: the option is served, both sides priced base + 230, layers st
     assert.strictEqual(g.choices[0].price, 0);
     assert.strictEqual(g.choices[2].price['100'], 230);
     assert.strictEqual(biz.raisedGloss, true);
+    assert.strictEqual(biz.glossTeamFee, 50, 'the team\'s fee is served with gloss on (#306 second sheet, F3)');
     const fold = list.products.find((x) => x.id === 'foldedcards');
     assert.deepStrictEqual(fold.options.map((o) => o.id), ['fold', 'gloss']);
     assert.deepStrictEqual(fold.options[1].choices.map((c) => c.id), ['none', 'cover']);
@@ -157,6 +160,13 @@ test('switched on: papers, laminations and sides gloss does not allow are refuse
     await refused(await s.create(foldBody({ color: 'pearl', options: { gloss: 'cover' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } })), 'pearl');
     const ok = await s.create(foldBody({ color: 'matte', options: { gloss: 'cover' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } }));
     assert.strictEqual(ok.status, 201, await ok.clone().text());
+    // The matte black card («أسود مطفي», #306 second sheet, B1-B4): black printed on the matte white card, so gloss works on it
+    // ("Gloss works on black (it is matte)"). It is built switched off: Management turns it on in «المنتجات» first.
+    const owner = (await (await s.post('/api/admin/login', { password: 'secret' })).json()).token;
+    const on = await fetch(`${s.base}/api/admin/catalog/bizcards`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${owner}` }, body: JSON.stringify({ colors: {} }) });
+    assert.strictEqual(on.status, 200, await on.clone().text());
+    const black = await s.make(bizBody({ color: 'black', options: { gloss: 'front', lamination: 'matte' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } }));
+    assert.strictEqual(black.price, 150 + 180 + 40, 'gloss on black: the card, the gloss and the black paper\'s price (a SAMPLE)');
     // Gloss on a product that has none.
     const tee = await s.create({ productId: 'tshirt', color: 'white', size: 'L', options: { gloss: 'front' }, sides: { front: s.SIDE } });
     assert.strictEqual(tee.status, 400);
