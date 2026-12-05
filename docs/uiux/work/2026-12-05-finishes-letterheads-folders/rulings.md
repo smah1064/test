@@ -29,3 +29,17 @@
     recommended.
 12. **Management's sheet stays short:** only the frames the checks mark for the sheet; the rest are for the build
     files. All prices and packs above 1,000 are marked as samples in every picture.
+
+## Management's answers (5 Dec 2026, 19:02 Cairo time)
+
+His words: "B. 1. Yes. 2.yes. 3.yes. 4.yes", to the four questions put to him in the chat:
+
+13. **Words on a black folder may take any of the four finishes**, hot foil preselected (UX question 7): **yes.**
+14. **Folders: finishes on the outside only, front and back alike at one price, never on the spine, nothing inside
+    or on the pocket for now** (UX question 3): **yes.**
+15. **No "switch it on" step: a finish or a foil colour joins the price when first used on a part and leaves when
+    the last one is removed, its price shown before she taps** (UX question 2): **yes.**
+16. **A white design moved onto black: every word, shape and logo becomes hot foil in one colour she picks (gold
+    preselected); photos hidden, not deleted, back if she returns to another paper** (UX question 6): **yes.**
+
+These four are decided: they leave the questions list and are shown on the sheet as "you decided, drawn".
