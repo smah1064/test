@@ -210,7 +210,7 @@ const pics={
  },
  async g06(R,lang,variant){const {p}=R;const W=TX[lang];await inject(p);
    const photo=variant==='photo';
-   await p.evaluate((photo)=>{const c=__editor.canvas;c.setActiveObject(c.getObjects().find(o=>o.__id===(photo?'photo':'logo')));c.requestRenderAll();},photo);
+   await p.evaluate((photo)=>{const c=__editor.canvas;const o=c.getObjects().find(o=>o.__id===(photo?'photo':'logo'));c.setActiveObject(o);o.type='image-sel';c.requestRenderAll();},photo); // type renamed only so the editor's small DPI badge is not drawn over the border (QA 47)
    await p.waitForTimeout(600);
    await pill(p,W,'gloss');await strip(p,W,!photo,photo?W.photo:W.logo);
    await meter(p,'stage');await p.waitForTimeout(800);

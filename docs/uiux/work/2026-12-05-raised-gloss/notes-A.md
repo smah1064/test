@@ -126,3 +126,10 @@ The percentage is no longer typed. `GL.coverage()` rasterises the drawn gloss sh
 - The old numbers in the earlier sections of this file (+120, +160, 360, ghost 35%) are superseded by this round.
 
 - g02 redrawn again (chief of staff): the sheet now starts at the row title «لمعة بارزة 3D» / "3D raised gloss" and ends right under the lamination chips (sheet height fitted to the content, no half line); the lamination why-line is left to g02b. This replaces the "scrolled 34 px" note above.
+
+## Last fixes of 5 Dec
+- 42 (g02c-2): at 0% the meter has no tag, only the text and the empty bar.
+- 43 (g05, g05b): the gloss-only rectangle now sits at least 2.5 mm below the subtitle tint and above the phone tint (computed from the measured ink); width solved from the real count. Meter now 35% AR / 40% EN, matching what is drawn.
+- 47 (g06a, g06b): the editor's small green DPI badge is not drawn on these pictures (only the selected object's type name is changed for the screenshot), so it no longer reads as a blob under the border. The real editor still draws it; the build needs the badge kept clear of gloss borders or nothing to do if it is accepted.
+- 48 (g03, g06a, g06b): the «حافة» / "Edge" label is shown only where nothing is selected (g02c-2, g05, g05b).
+- Paper why-line (spec change): business cards now «أبيض لامع وكرافت مش مع اللمعة: …» (g02b AR); English unchanged.
