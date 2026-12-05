@@ -4,6 +4,16 @@
 
 **How hard:** medium, not hard. The hardest part is already built. About 100 of ebda3's 121 products already have a true-size 3D model, drawn in code, with the customer's own design on it. What is missing is the hand-off: turning that 3D view into a file the phone's AR viewer can open, plus an AR button and messages for phones that cannot do AR. All of this can be done with free tools, mainly Google's `<model-viewer>` (version 4.4.0, 9 Oct 2026). **How long:** about 1 week for the UI/UX picture and your yes, then 1–2 weeks for the main chat to build a pilot and test it on real phones. **A pilot can be live about 3–4 weeks after you say go.** After 4–6 weeks of measuring, the other wall and table products take another 2–4 weeks, so **the whole programme takes about 2–3 months**. These times are our estimates, because no published benchmark exists. The software costs about **EGP 0**. Zakeke would cost **EGP 71,544–165,852 a year plus 1.5–1.7% of every customised sale**. Zakeke's ideas fit ebda3, but its product would duplicate the shop's own editor. Start with **wall pieces** (framed posters, canvas prints, calligraphy panels), where size on the wall is the customer's biggest doubt, and leave T-shirts for last. There are two honest limits. First, only **roughly a third to a half of Egyptian phone visitors** have a phone that can open AR; everyone else keeps the 3D view. Second, independent studies find that AR lifts sales **modestly**, mainly for big, pricey or unfamiliar items. It does not deliver the "94%" lift in vendor marketing.
 
+**Your decisions (5 Dec 2026):** you chose to build in house (Route A), "best quality and rich". You kept the six pilot products for now, with more to come later. You also said yes to the design request, which is now open as [smah1064/test#323](https://github.com/smah1064/test/issues/323) for the UI/UX account. "Rich" adds these proposals to the picture:
+
+- size lines on the 3D view;
+- a quick way to change size or frame and look again;
+- a sample-room view for phones that cannot do AR;
+- the QR code for computer visitors, moved into the pilot;
+- possibly the button on the product page.
+
+They make the pilot build about **2–3 weeks instead of 1–2** (estimate). You approve or cut each one on the picture.
+
 ## About 100 products already have true-size 3D, so AR is the missing last step
 
 ebda3 starts further ahead than most shops that add AR. The editor's live-preview window has a 3D tab. It is built on three.js (version r160, stored on the site) and **draws each product in code at its real size, in inches, with the customer's design laid on it** ([GH preview3d.js](https://github.com/smah1064/test/blob/a8485530/public/js/preview3d.js#L1-L11)). Of the **121 products** in the catalogue:
