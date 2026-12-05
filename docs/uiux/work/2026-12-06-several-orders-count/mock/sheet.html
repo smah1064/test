@@ -10,7 +10,7 @@ body{margin:0;background:#fff;color:#1b1b1f;font-family:'Cairo','Noto Sans Arabi
 .msgs{display:flex;gap:20px}
 .msgs div{width:360px}
 .msgs h2{margin:0 0 6px;font-size:18px;text-align:center}
-pre{margin:0;white-space:pre-wrap;font:14px/1.7 'Cairo','Noto Sans Arabic',sans-serif;border:1px solid #d6d6dc;border-radius:8px;padding:10px;background:#fafafb;direction:rtl}
+pre{margin:0;white-space:normal;font:14px/1.7 'Cairo','Noto Sans Arabic',sans-serif;border:1px solid #d6d6dc;border-radius:8px;padding:10px;background:#fafafb;direction:rtl}
 </style></head><body>
 <div class="pair"><div class="col"><h2>قبل</h2><img src="IMG/before-panel.png"></div><div class="col"><h2>بعد</h2><img src="IMG/after-panel.png"></div></div>
 <p class="cap">رأس شاشة الإرسال: العنوان والقائمة وعنوانا الطلبين يقولون «شغلانة»، وصفوف الأصناف تفضل «٣ قطع» و«قطعة واحدة».</p>
@@ -45,5 +45,6 @@ const B=`أهلًا ورشة الأمل…،
 روابط التحميل شغالة لحد …
 شكرًا!`;
 const A=B.replace('قطعتين من طلبين','شغلانتين من طلبين').replace(/(POD-10\d\d)، قطعة واحدة/g,'$1، شغلانة واحدة').replace(/\*القطعة ([١٢]) من ٢/g,'*الشغلانة $1 من ٢');
-document.getElementById('b').textContent=B;document.getElementById('a').textContent=A;
+const show=(id,t)=>{document.getElementById(id).innerHTML=t.split('\n').map(l=>'<div dir="rtl">'+(l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\*([^*]+)\*/g,'<b>$1</b>')||'&nbsp;')+'</div>').join('');};
+show('b',B);show('a',A);
 </script></body></html>

@@ -426,12 +426,14 @@ count is the customer's-side `finish.count.*` (تشطيب واحد، تشطيب�
 | `job.order.cut` | Cutting | القص |
 | `job.order.cutFold` | Cutting and folding | التقطيع والتطبيق |
 | `job.finFiles` | Finish files: {side} | ملفات التشطيب: {side} |
-| `job.finFiles.help` | One file for each finish and each foil colour. Black = where the finish goes. The PDF is the recommended one. | ملف لكل تشطيب ولكل لون فويل. الأسود = مكان التشطيب. ملف الـ PDF هو الموصى به. |
+| `job.finFiles.help` | One file for each finish and each foil colour. Black = where the finish goes. | ملف لكل تشطيب ولكل لون فويل. الأسود = مكان التشطيب. |
 | `process.withFinish` | The finishes go as mask PDFs, one for each finish and foil colour. | والتشطيبات بتتبعت ملفات ماسك PDF، ملف لكل تشطيب ولكل لون فويل. |
 | `process.finishOnly` | Finishes only, no printing. Use the mask PDFs; the flat file is the cutting and folding guide. | تشطيبات بس، من غير طباعة. استخدم ملفات الماسك PDF؛ وملف القطعة المفرودة دليل التقطيع والتطبيق. |
 | `job.finFile.cover` | covers {pct}% of the {side} | بيغطي {pct}٪ من {side} |
-| `job.finFile.cover2` | {a} {pa}% · {b} {pb}% | {a} {pa}٪ · {b} {pb}٪ |
-| `job.order.lam` | Lamination: {kind} | السلوفان: {kind} |
+| `job.finFile.cover2` | {a} {pa}% · {b} {pb}% | {a} {pa}٪، {b} {pb}٪ |
+| `job.order.lam` | (no key: the line is the lamination's own name from the item, e.g. “Matte lamination” / «السلوفان المط») | |
+| `job.size.noInk` | Size of the piece laid flat | مقاس القطعة مفرودة |
+| `job.method.fin` | How to make it (for the printer or workshop) | طريقة الشغل (للمطبعة/الورشة) |
 | `job.finFile.zoom` | See “{pass}” large | كبّر «{pass}» |
 | `job.finFile.making` | Making the file… | بنجهّز الملف… |
 | `job.finFile.failed` | This file wasn't made. | الملف ده ما اتعملش. |
@@ -449,6 +451,9 @@ count is the customer's-side `finish.count.*` (تشطيب واحد، تشطيب�
 | `send.count.few` | {n} files will go: {split} | {n} ملفات هتتبعت: {split} |
 | `send.count.many` | {n} files will go: {split} | {n} ملف هيتبعت: {split} |
 | `send.count.split` | {p} print + {f} finish | {p} طباعة + {f} تشطيب |
+| `send.count.splitBlack` | {f} finish + the guide and the preview | {f} تشطيب + الدليل والمعاينة |
+| `send.count.splitBlackNoPrev` | {f} finish + the guide | {f} تشطيب + الدليل |
+| `send.grp.ref` | The customer's design (for reference) | تصميم العميل (للمرجع) |
 | `send.otherStep` | Goes with step {n} | بيتبعت مع المرحلة {n} |
 | `send.doneStep` | Done in step {n} | اتعمل في المرحلة {n} |
 | `send.finDays.one` | Their list adds 1 working day for the finishes | قايمة أسعارها بتزوّد يوم شغل واحد للتشطيبات |
@@ -461,7 +466,7 @@ count is the customer's-side `finish.count.*` (تشطيب واحد، تشطيب�
 | `pr.s.noneAll` | No printer or workshop does all of it. Split it into steps in the work plan. | مفيش مطبعة أو ورشة بتعمل الشغل ده كله. قسّمه مراحل في خطة الشغل. |
 | `pr.s.priceSplit` | printing {print} + finishes {fin} | طباعة {print} + تشطيبات {fin} |
 | `pr.s.priceFin` | finishes only | تشطيبات بس |
-| `pr.s.noPricePass` | No price in their list for: {list} | مفيش سعر في قايمتها لـ: {list} |
+| `pr.s.noPricePass` | No price in their list for: {list} (names in the list are separated by “; ” in English, «،» in Arabic) | مفيش سعر في قايمتها لـ: {list} |
 
 Server words (`src/i18n.js`, new):
 
@@ -483,7 +488,7 @@ Message words (`src/dispatch.js`, the `T` table, new; the blocks in 4.3 are buil
 | the files' rule, no print | Finish files: each is one page, black K100, the size of the piece laid flat. Black = where the finish goes. | ملفات التشطيب: كل ملف صفحة واحدة، أسود K100، بمقاس القطعة مفرودة. الأسود = مكان التشطيب. |
 | the edge band | No finish within {mm} mm of the edges. | من غير تشطيب في آخر {mm} مم من الحواف. |
 | the foil | The foil is yours: {list}. | الفويل من عندكم: {list}. |
-| foil kinds in that list | raised {colour} · hot {colour} | بارز {colour} · بصمة {colour} |
+| foil kinds in that list | raised {colour}, hot {colour} | بارز {colour}، بصمة {colour} |
 | black card | Paper: real black card (not black printed on white). No printing and no ink. | الورق: كارت أسود حقيقي (مش أسود مطبوع على أبيض). من غير طباعة ومن غير حبر. |
 | black card, ours | The black card: ours, {n} go with this job. | الكارت الأسود: من عندنا، {n} رايحين مع الشغلانة. |
 | black card, theirs | The black card: yours. | الكارت الأسود: من عندكم. |
@@ -626,7 +631,7 @@ maker by default; «علينا إحنا» for Management only).
 | `plan.wholeFinBlack` | Sent as a whole to one printer or workshop: all the finishes, then cutting and folding. If a finish is done somewhere else, add a step. | هتتبعت كاملة لمطبعة أو ورشة واحدة: كل التشطيبات وبعدها التقطيع والتطبيق. لو فيه تشطيب بيتعمل في مكان تاني، ضيف مرحلة. |
 | `plan.passes` | Finishes in this step: | التشطيبات في المرحلة دي: |
 | `plan.passElsewhere` | In other steps: {list} | في مراحل تانية: {list} |
-| `plan.e.passLeft` | {list} isn't in any step. Put it in a step. | {list} مش في أي مرحلة. حطّه في مرحلة. |
+| `plan.e.passLeft` | {list} isn't in any step. Put it in a step. (same separators as `pr.s.noPricePass`) | {list} مش في أي مرحلة. حطّه في مرحلة. |
 | `plan.e.printFirst` | Printing is the first step. | الطباعة لازم تبقى أول مرحلة. |
 | `plan.e.passOrder` | A step can't take a finish that comes before the last step's finishes. | المرحلة ماينفعش تاخد تشطيب ترتيبه قبل تشطيبات المرحلة اللي قبلها. |
 | `plan.e.finEmpty` | Choose at least one finish for this step. | اختار تشطيب واحد على الأقل للمرحلة دي. |
@@ -822,7 +827,7 @@ pictures every amount is marked «عينة» / “sample” beside the frame.
 | `fin.fp.noKinds` | They aren't set to do any finish yet. | لسه مش متحدد إنهم بيعملوا أي تشطيب. |
 | `fin.fp.setKinds` (the link, `houses.edit` only) | Set what they do | حدد بيعملوا إيه |
 | `fin.fp.groups.aria` | Product and pack | المنتج والكمية |
-| `fin.fp.group` (a chip) | {product} · {pack} | {product} · {pack} |
+| `fin.fp.group` (a chip) | {product} · {pack} | {product}، {pack} |
 | `fin.fp.c.finish` | Finish | التشطيب |
 | `fin.fp.c.price` | Price for the pack | السعر للكمية كلها |
 | `fin.fp.c.days` | Extra working days | أيام شغل زيادة |
@@ -1044,6 +1049,7 @@ folders (times the cards one folder needs: a sample of 1 here, the maker's sheet
 | `wh.unit.card.two` | 2 cards | كارتين |
 | `wh.unit.card.few` | {n} cards | {n} كروت |
 | `wh.unit.card.many` | {n} cards | {n} كارت |
+| `wh.items.short` | Short {n} for the paid orders | ناقص {n} للطلبات المدفوعة |
 
 Reused: `wh.tab.items`, `wh.items.new`, `wh.items.chip.blank`, `wh.items.chip.low`, `wh.items.lowTag`,
 `wh.items.lines.stock`, `wh.items.lines.perOrder`, `wh.items.lines.house`, `wh.items.f.*` (name, kind, unit,
