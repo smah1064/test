@@ -581,7 +581,11 @@ class Library {
     if (!d) return null;
     if (d.kind === 'objects') {
       try {
-        return { ...d, objects: JSON.parse(fs.readFileSync(path.join(this.dir, `${d.id}.json`), 'utf8')) };
+        const objects = JSON.parse(fs.readFileSync(path.join(this.dir, `${d.id}.json`), 'utf8'));
+        // #351: a two-sided design (a PSD's front and back, or two paired files) keeps its back in a file of its own.
+        const backFile = path.join(this.dir, `${d.id}.back.json`);
+        const back = d.back && fs.existsSync(backFile) ? JSON.parse(fs.readFileSync(backFile, 'utf8')) : null;
+        return { ...d, objects, ...(back ? { back: { ...d.back, objects: back } } : {}) };
       } catch (e) {
         return null;
       }
@@ -617,6 +621,26 @@ class Library {
     this.index.custom.push(meta);
     this.save();
     return meta;
+  }
+  /**
+   * #351: a ready design made of separate pieces from an uploaded PSD (or a front / back pair): every picture layer its
+   * own piece (its file in artDir(id)), every text layer editable words. `objects` and `area` are the front's (in the
+   * PSD's pixels; the editor fits the area to the product's), `back` the back side's ({ objects, area }) or null.
+   * Offered on the products picked in the review (`products`).
+   */
+  addLayered({ id, name, category, product, color, products, objects, area, back = null, preview = null, by = null, from = 'psd', fonts = [] }) {
+    return this.withLock(() => {
+      fs.writeFileSync(path.join(this.dir, `${id}.json`), JSON.stringify(objects));
+      if (back) fs.writeFileSync(path.join(this.dir, `${id}.back.json`), JSON.stringify(back.objects));
+      if (preview) fs.writeFileSync(this.previewPath(id), preview);
+      const meta = {
+        id, category, name, kind: 'objects', product, color, area, products, layered: from, artwork: objectsHavePicture(objects) || Boolean(back && objectsHavePicture(back.objects)),
+        ...(back ? { back: { area: back.area } } : {}), ...(fonts.length ? { fonts } : {}), createdAt: new Date().toISOString(), ...(by ? { by } : {}),
+      };
+      this.index.custom.push(meta);
+      this.save();
+      return meta;
+    });
   }
   setHidden(id, hidden) {
     return this.withLock(() => this.setHiddenNow(id, hidden));

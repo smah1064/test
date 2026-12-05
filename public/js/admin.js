@@ -1162,6 +1162,18 @@
       // (An engraving with no cut line, a lantern's plaque: no cut-lines file to send, as on its job card. QA #99, L-4.)
       .filter((f) => !(item.noCutLines && f === 'cut-svg'));
   }
+  // #352 (Management, 5 Dec 2026): a laser / CNC piece sent to a printer or workshop that says which files it takes gets
+  // those ticked (SVG → the LightBurn file, DXF, AI / PDF), in place of the usual ones. Nothing said: as before.
+  const TAKES_FORMAT = { svg: 'laser-svg', dxf: 'laser-dxf', pdf: 'laser-pdf' };
+  const LASER_PROCS = ['engrave', 'lasercut', 'cnc'];
+  function takesTicks(item, job, h) {
+    if (!h || !(h.takes || []).length) return null;
+    const procs = [item.process, ...(item.sides || []).map((sd) => sd.process)].filter(Boolean);
+    if (!procs.some((p) => LASER_PROCS.includes(p))) return null;
+    const offered = sendFormats(item, job);
+    const want = h.takes.map((k) => TAKES_FORMAT[k]).filter((f) => offered.includes(f));
+    return want.length ? new Set([...want, ...(offered.includes('preview-pdf') ? ['preview-pdf'] : [])]) : null;
+  }
   function sendDefaults(item, job = null) {
     // (None picked by itself: the team chooses from the comparison, #143. Sent again: the same place, below.)
     const houseId = '';
@@ -1530,6 +1542,7 @@
       ps.houseId = el.value;
       const h = findHouse(el.value);
       if (h) ps.channel = 'whatsapp'; // (#329 R3b: several pieces go by WhatsApp, whatever the place prefers)
+      for (const i of ps.items) { const tk = takesTicks(i, null, h); if (tk) ps.formats[i.id] = tk; } // (#352: the files it takes)
     } else if (el.dataset.pickChannel !== undefined) ps.channel = el.value === 'email' ? 'whatsapp' : el.value;
     else if (el.dataset.pickFormat !== undefined) {
       const set = ps.formats[el.dataset.pickFormat];
@@ -1726,6 +1739,9 @@
       st.houseId = el.value;
       const h = findHouse(el.value);
       if (h) st.channel = h.prefer;
+      const tg = sendTarget(id);
+      const tk = tg && tg.item ? takesTicks(tg.item, tg.job || null, h) : null;
+      if (tk) st.formats = tk;
     } else if (el.dataset.sendChannel) st.channel = el.value;
     else if (el.checked) st.formats.add(el.value);
     else st.formats.delete(el.value);
@@ -1806,6 +1822,7 @@
     $('house-wa').value = h && h.whatsapp ? (waSavedBad(h.whatsapp) ? '' : '+') + h.whatsapp : '';
     $('house-prefer').value = h ? h.prefer : 'whatsapp';
     $('house-notes').value = (h && h.notes) || '';
+    document.querySelectorAll('[data-house-takes]').forEach((b) => { b.checked = Boolean(h && (h.takes || []).includes(b.value)); });
     $('house-form-title').textContent = t(h ? 'houses.editTitle' : 'houses.addTitle');
     houseMsg('');
     $('house-form').hidden = false;
@@ -1829,7 +1846,7 @@
   $('house-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = $('house-id').value;
-    const body = { name: $('house-name').value, email: $('house-email').value, whatsapp: $('house-wa').value, prefer: $('house-prefer').value, notes: $('house-notes').value };
+    const body = { name: $('house-name').value, email: $('house-email').value, whatsapp: $('house-wa').value, prefer: $('house-prefer').value, notes: $('house-notes').value, takes: [...document.querySelectorAll('[data-house-takes]:checked')].map((b) => b.value) };
     if (!body.name.trim()) {
       houseMsg(t('tl.h.nameFirst'));
       $('house-name').focus();

@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const os = require('os');
 const express = require('express');
 const { pipeline: streamPipeline } = require('stream/promises');
 const { Transform } = require('stream');
@@ -9419,6 +9420,72 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ takedown: out });
   });
 
+  // ---------- Fonts added by the team (#351, Management 5 Dec 2026; src/custom-fonts.js) ----------
+  // Management uploads a font file (TTF / OTF / WOFF2) and ticks «عندنا حق استخدام الخط ده»; a Catalogue member's upload
+  // waits in «الموافقات» and is added when approved. Added fonts join the editor's list for every customer
+  // (/fonts/custom.css, /api/fonts/custom) and keep a PSD's words in their own font.
+  const { CustomFonts } = require('./custom-fonts');
+  const psdDesign = require('./psd-design');
+  const customFonts = new CustomFonts(path.join(dataDir, 'fonts'));
+  /** The font's details from the upload's address (the file itself is the body). */
+  const fontAsk = (req) => ({
+    nameEn: String(req.query.nameEn || '').trim().slice(0, 60), nameAr: String(req.query.nameAr || '').trim().slice(0, 60),
+    scripts: String(req.query.scripts || '').split(',').map((x) => x.trim()).filter(Boolean).slice(0, 2),
+    licence: req.query.licence === '1', filename: String(req.query.file || '').slice(0, 200),
+  });
+  const fontError = (e) => (e && e.code && /^font/.test(e.code) ? new HttpError(400, e.code) : e);
+  APPROVAL_CHECKS['POST /api/admin/fonts'] = (req) => {
+    // (Checked now on a throwaway copy, so a font that can't be added never waits in «الموافقات».)
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'font-check-'));
+    try {
+      const f = new CustomFonts(tmp);
+      const rec = f.add({ buffer: req.body, ...fontAsk(req), by: req.adminWho.name, approved: true });
+      if (customFonts.list().some((x) => x.family.toLowerCase() === rec.family.toLowerCase() && x.weight === rec.weight && x.italic === rec.italic)) throw new HttpError(400, 'fontExists');
+      return { about: { en: `${rec.family} ${rec.weight}`, ar: `${rec.family} ${rec.weight}` } };
+    } catch (e) {
+      throw fontError(e);
+    } finally {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+  };
+  app.get('/api/admin/fonts', requireCatalog, (req, res) => {
+    const waiting = approvalsAll().filter((a) => a.status === 'pending' && a.action === 'POST /api/admin/fonts').map((a) => {
+      let q = {};
+      try { q = Object.fromEntries(new URL(a.path, 'http://x').searchParams); } catch (e) { q = {}; }
+      return { id: a.id, at: a.at, by: a.by && a.by.name, nameEn: String(q.nameEn || '').slice(0, 60), nameAr: String(q.nameAr || '').slice(0, 60) };
+    });
+    res.json({ fonts: customFonts.list().map((f) => ({ id: f.id, family: f.family, nameAr: f.nameAr, weight: f.weight, italic: f.italic, scripts: f.scripts, by: f.by, createdAt: f.createdAt, url: `/fonts/custom/${f.file}` })), waiting, siteFamilies: siteFontFamilies().length });
+  });
+  app.post('/api/admin/fonts', requireCatalog, express.raw({ type: () => true, limit: '10mb' }), (req, res) => {
+    if (!Buffer.isBuffer(req.body)) throw new HttpError(400, 'fontBadType');
+    let rec;
+    try { rec = customFonts.add({ buffer: req.body, ...fontAsk(req), by: req.adminWho.shown || req.adminWho.name, approved: true }); } catch (e) { throw fontError(e); }
+    res.locals.summary = { en: `${rec.family} ${rec.weight}`, ar: `${rec.family} ${rec.weight}` };
+    res.status(201).json({ font: rec });
+  });
+  app.delete('/api/admin/fonts/:id', requireCatalog, (req, res) => {
+    if (!customFonts.remove(String(req.params.id))) throw new HttpError(404, 'notFound');
+    res.json({ ok: true });
+  });
+  // (Public: the editor's list and the files themselves. Only approved fonts are ever listed.)
+  app.get('/fonts/custom.css', (req, res) => { res.type('text/css').set('Cache-Control', 'no-cache').send(customFonts.cssText('/fonts/custom/')); });
+  app.get('/api/fonts/custom', (req, res) => { res.set('Cache-Control', 'no-cache').json({ fonts: customFonts.siteFontEntries() }); });
+  app.get('/fonts/custom/:file', (req, res) => {
+    const f = customFonts.approved().find((x) => x.file === String(req.params.file));
+    if (!f) throw new HttpError(404, 'notFound');
+    res.set('Cache-Control', 'public, max-age=31536000, immutable').sendFile(customFonts.filePath(f.id));
+  });
+  /** The site's own font families (public/fonts/fonts.css), read once. */
+  let siteFamiliesCache = null;
+  function siteFontFamilies() {
+    if (!siteFamiliesCache) {
+      try { siteFamiliesCache = require('./font-match').siteFonts(fs.readFileSync(path.join(__dirname, '..', 'public', 'fonts', 'fonts.css'), 'utf8')); } catch (e) { siteFamiliesCache = []; }
+    }
+    return siteFamiliesCache;
+  }
+  /** Every font a PSD's words can keep: the site's and the team's approved ones. */
+  const allFonts = () => [...siteFontFamilies(), ...customFonts.siteFontEntries()];
+
   // ---------- Upload designs (zip): Admin → Ready designs (src/design-upload.js) ----------
   // The owner or a product manager uploads a zip of design pictures; each picture is checked, given
   // product suggestions and kept in a batch to review; published ones become ready designs (artwork) on
@@ -9437,7 +9504,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     fs.renameSync(tmp, path.join(batchDir(b.id), 'batch.json'));
   };
   /** A batch as the admin sees it (the pictures' web addresses filled in). */
-  const batchView = (b) => ({ ...b, items: b.items.map((it) => ({ ...it, web: `/library-upload/${b.id}/${it.id}.png` })) });
+  const batchView = (b) => ({ ...b, items: b.items.map((it) => ({
+    ...it, web: `/library-upload/${b.id}/${it.id}.png`,
+    // (#351: each PSD side's picture and its picture layers' addresses.)
+    ...(it.psd ? { psd: { ...it.psd, sides: it.psd.sides.map((sd, si) => ({ ...sd, web: `/library-upload/${b.id}/${it.id}/s${si}.png`, layers: sd.layers.map((l) => (l.kind === 'image' ? { ...l, web: `/library-upload/${b.id}/${it.id}/s${si}.L${l.file}.png` } : l)) })) } } : {}),
+  })) });
   const liveProducts = () => PRODUCTS.filter((p) => catalog.visible(p));
   // Zips up to 5 GB (the owner's choice: 600 MB on 25 Nov, 5 GB on 5 Dec). The zip goes straight to disk as it arrives and its
   // pictures are read one at a time in the background, so memory stays low whatever the size. A small zip
@@ -9446,13 +9517,36 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ZIP_MAX_MB = LIMITS.zipMaxMB || 5 * 1024;
   const ZIP_MAX = ZIP_MAX_MB * 2 ** 20;
   const WAIT_READING = LIMITS.zipWaitMs ?? 20000;
-  const SKIP_REASONS = new Set(['notPicture', 'tooSmall', 'tooBig', 'badPicture', 'blankPicture']);
+  const SKIP_REASONS = new Set(['notPicture', 'tooSmall', 'tooBig', 'badPicture', 'blankPicture', 'psdUnreadable', 'psdUnsupported']);
   // (From a folder or file name like "ramadan/…"; otherwise "Painted art": these are pictures, not phrases.)
   const uploadCategory = (p) => {
     const c = designUpload.guessCategory(p);
     if (DESIGN_CATEGORIES.some((x) => x.id === c)) return c;
     return DESIGN_CATEGORIES.some((x) => x.id === 'artsy') ? 'artsy' : DESIGN_CATEGORIES[0].id;
   };
+  // #351: a PSD's sides and layers, kept beside the batch: each side's picture (as the PSD looks) and each picture layer
+  // as its own file (<item>.s<side>.png, <item>.s<side>.L<n>.png); the batch keeps the layers' details only.
+  function keepPsd(batchId, itemId, psd) {
+    const dir = batchDir(batchId);
+    const sides = psd.sides.map((s, si) => {
+      fs.writeFileSync(path.join(dir, `${itemId}.s${si}.png`), s.composite);
+      s.files.forEach((png, n) => fs.writeFileSync(path.join(dir, `${itemId}.s${si}.L${n}.png`), png));
+      return { key: s.key, name: s.name, w: s.w, h: s.h, layers: s.layers };
+    });
+    return { sides, fonts: psd.fonts, effects: psd.effects, warnings: psd.warnings.slice(0, 20) };
+  }
+  /**
+   * #351: front and back files of one design, paired by their names (src/design-upload.js pairByName): the front item
+   * keeps `pair` (the back item's id), the back one `pairOf`. A PSD that already has two sides is never paired again.
+   */
+  function pairItems(b) {
+    const free = b.items.filter((x) => !(x.psd && x.psd.sides.length > 1));
+    for (const { front, back } of designUpload.pairByName(free.map((x) => ({ id: x.id, path: x.path }))).pairs) {
+      const f = b.items.find((x) => x.id === front);
+      const k = b.items.find((x) => x.id === back);
+      if (f && k) { f.pair = k.id; k.pairOf = f.id; }
+    }
+  }
   let zipQueue = Promise.resolve(); // one zip read at a time (pictures are big)
   const zipJobs = new Map(); // batch id -> its reading, in this process
   const readUploadedZip = (id) => {
@@ -9483,8 +9577,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if (!here()) return;
         const ent = zip.entries[i];
         let a;
+        // #351: a PSD is read with its layers; its front, as the PSD looks, is checked and suggested like any picture.
+        let psd = null;
         try {
-          a = await designUpload.analyze(ent.load(), ent.path);
+          if (/\.psd$/i.test(ent.path)) {
+            try {
+              psd = await psdDesign.readPsdItem(ent.load(), { fonts: allFonts() });
+            } catch (e) {
+              psd = null;
+              a = { ok: false, reason: e.code === 'psdTooBig' ? 'tooBig' : e.code === 'psdUnsupported' ? 'psdUnsupported' : 'psdUnreadable' };
+            }
+            if (psd) a = await designUpload.analyze(psd.sides[0].composite, ent.path.replace(/\.psd$/i, '.png'));
+          } else a = await designUpload.analyze(ent.load(), ent.path);
         } catch (e) {
           a = { ok: false, reason: e instanceof designUpload.UploadError && SKIP_REASONS.has(e.code) ? e.code : 'badPicture' };
         }
@@ -9506,6 +9610,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             textLike: Boolean(a.textLike), background: a.background || null, suggestions, picked: designUpload.pickProducts(suggestions, 8), color,
             dpiFor: Object.fromEntries(suggestions.map((x) => [x.productId, x.dpi])),
             category: uploadCategory(ent.path),
+            ...(psd ? { psd: keepPsd(id, itemId, psd) } : {}),
           });
         }
         b.done = i + 1;
@@ -9515,6 +9620,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       zip.close();
     }
     if (!here()) return;
+    pairItems(b);
     Object.assign(b, { done: b.total, status: b.items.length ? 'ready' : 'failed', ...(b.items.length ? {} : { code: 'zipEmpty' }) });
     save();
     fs.rmSync(zipFile, { force: true });
@@ -9638,7 +9744,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.get('/api/admin/library/uploads/:batch', requireCatalog, (req, res) => {
     const b = readBatch(req.params.batch);
     if (!b) throw new HttpError(404, 'uploadGone');
-    res.json({ batch: batchView(b) });
+    // (#351: the fonts a PSD's words can take, for the review's font choices: the site's and the team's.)
+    res.json({ batch: batchView(b), fonts: allFonts().map((f) => ({ family: f.family, arabic: Boolean(f.arabic), latin: Boolean(f.latin), weights: f.weights || [400] })) });
   });
   app.delete('/api/admin/library/uploads/:batch', requireCatalog, (req, res) => {
     if (!readBatch(req.params.batch)) throw new HttpError(404, 'uploadGone');
@@ -9653,11 +9760,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set('Cache-Control', 'private, max-age=3600, no-transform');
     res.type('png').send(fs.readFileSync(path.join(batchDir(b.id), `${it.id}.png`)));
   });
+  // #351: a PSD's side as it looks (s0) and its picture layers (s0.L3), for the review.
+  app.get('/library-upload/:batch/:item/:file', (req, res) => {
+    const b = readBatch(req.params.batch);
+    const it = b && ITEM_RE.test(req.params.item) && b.items.find((x) => x.id === req.params.item);
+    const m = /^s(\d)(?:\.L(\d{1,3}))?\.png$/.exec(String(req.params.file));
+    if (!it || !it.psd || !m || !it.psd.sides[Number(m[1])]) throw new HttpError(404, 'notFound');
+    const f = path.join(batchDir(b.id), `${it.id}.s${m[1]}${m[2] !== undefined ? `.L${m[2]}` : ''}.png`);
+    if (!fs.existsSync(f)) throw new HttpError(404, 'notFound');
+    res.set('Cache-Control', 'private, max-age=3600, no-transform');
+    res.type('png').send(fs.readFileSync(f));
+  });
   // Published ones: the screen copy and the full-size original (print files use it).
   app.get('/library-art/:id/:file', (req, res) => {
     const id = String(req.params.id);
     const file = String(req.params.file);
-    if (!/^u-[0-9a-f]{12}$/.test(id) || !['web.png', 'print.png', 'print.jpg', 'nowords-web.png', 'nowords-print.png', 'nowords-print.jpg'].includes(file)) throw new HttpError(404, 'notFound');
+    // (#351: a PSD design's picture layers, one file each: L-f-3.png is the front's fourth layer, L-b-0.png the back's first.)
+    const layerFile = /^c-[0-9a-f]{12}$/.test(id) && /^L-[fb]-\d{1,3}\.png$/.test(file);
+    if (!layerFile && (!/^u-[0-9a-f]{12}$/.test(id) || !['web.png', 'print.png', 'print.jpg', 'nowords-web.png', 'nowords-print.png', 'nowords-print.jpg'].includes(file))) throw new HttpError(404, 'notFound');
     const d = library.get(id);
     const f = path.join(library.artDir(id), file);
     // A deleted design (taken down, e.g. after a rights complaint) is no longer public, its full-size original
@@ -9692,20 +9812,90 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const wantColor = a.color && typeof a.color === 'object' ? a.color[first.id] : typeof a.color === 'string' ? a.color : it.color[first.id];
       const color = (first.colors.find((c) => c.id === wantColor) || first.colors.find((c) => c.id === it.color[first.id]) || first.colors[0]).id;
       seen.add(it.id);
-      plan.push({ it, products, first, en, ar, category, color });
+      plan.push({ it, products, first, en, ar, category, color, ask: a });
     }
     return { plan, skipped };
   }
   // Editable words in the designs published from a zip (src/words.js): made in the background after publishing.
   const wordsJobs = wordsRoutes.mount(app, { library, guard: requireCatalog, HttpError });
-  app.post('/api/admin/library/uploads/:batch/publish', requireCatalog, express.json({ limit: '256kb' }), (req, res) => {
+  /**
+   * #351: one design of separate pieces from a PSD (its own two sides, or one side) and / or a front / back pair of files.
+   * Front and back can be swapped (ask.swap); a text layer's site font can be changed (ask.fonts { '<item id>:<side>:<layer>':
+   * { family, weight } }). Two-sided designs go only on products with a back. Gives { designId, backId } or { skip }.
+   */
+  async function publishLayered(req, b, { it, back, products, en, ar, category, color, ask }) {
+    const dir0 = batchDir(b.id);
+    const two = (it.psd && it.psd.sides.length > 1) || Boolean(back);
+    const live = new Map(liveProducts().map((p) => [p.id, p]));
+    const prods = two ? products.filter((pid) => (live.get(pid).sides || []).some((sd) => sd.id === 'back')) : products;
+    if (!prods.length) return { skip: 'pickTwoSided' };
+    // The sides in order: [front, back?], each { item, side (a PSD side's index) | null for a plain picture }.
+    let sides = [{ item: it, side: it.psd ? 0 : null }];
+    if (it.psd && it.psd.sides.length > 1) sides.push({ item: it, side: 1 });
+    else if (back) sides.push({ item: back, side: back.psd ? 0 : null });
+    if (ask && ask.swap === true && sides.length === 2) sides = [sides[1], sides[0]];
+    const fontsAsked = ask && ask.fonts && typeof ask.fonts === 'object' ? ask.fonts : {};
+    const known = new Set(allFonts().map((f) => f.family));
+    const designId = `c-${crypto.randomBytes(6).toString('hex')}`;
+    const dir = library.artDir(designId);
+    fs.mkdirSync(dir, { recursive: true });
+    const built = [];
+    for (const [n, sd] of sides.entries()) {
+      const fb = n === 0 ? 'f' : 'b';
+      const src = (k) => `/library-art/${designId}/L-${fb}-${k}.png`;
+      if (sd.side === null) {
+        // A plain picture: its full-size file as the side's one piece (a JPG kept as PNG: every layer is a PNG).
+        const from = path.join(dir0, `${sd.item.id}.print.${sd.item.printExt}`);
+        const png = sd.item.printExt === 'png' ? fs.readFileSync(from) : await sharp()(from).png().toBuffer();
+        fs.writeFileSync(path.join(dir, `L-${fb}-0.png`), png);
+        const m = await sharp()(png).metadata();
+        built.push({ objects: psdDesign.pictureSide({ w: m.width, h: m.height }, src(0)), area: { x: 0, y: 0, w: m.width, h: m.height } });
+        continue;
+      }
+      const side = sd.item.psd.sides[sd.side];
+      for (const l of side.layers) if (l.kind === 'image') fs.copyFileSync(path.join(dir0, `${sd.item.id}.s${sd.side}.L${l.file}.png`), path.join(dir, `L-${fb}-${l.file}.png`));
+      const fontFor = (i) => {
+        const f = fontsAsked[`${sd.item.id}:${sd.side}:${i}`];
+        return f && known.has(String(f.family)) ? { family: String(f.family), weight: Number(f.weight) >= 600 ? 700 : 400 } : null;
+      };
+      built.push({ objects: psdDesign.sideObjects(side, { srcFor: src, fontFor }), area: { x: 0, y: 0, w: side.w, h: side.h } });
+    }
+    const preview = fs.readFileSync(path.join(dir0, `${it.id}.png`));
+    const fonts = [...new Set(built.flatMap((x) => x.objects.filter((o) => o.type === 'i-text').map((o) => o.fontFamily)))];
+    library.addLayered({
+      id: designId, name: { en, ar }, category, product: prods[0], color: prods[0] === products[0] ? color : (live.get(prods[0]).colors[0] || {}).id,
+      products: prods, objects: built[0].objects, area: built[0].area, back: built[1] || null, preview, by: req.adminWho.shown || req.adminWho.name,
+      from: it.psd ? 'psd' : 'pair', fonts,
+    });
+    return { designId, backId: back ? back.id : null };
+  }
+  app.post('/api/admin/library/uploads/:batch/publish', requireCatalog, express.json({ limit: '256kb' }), async (req, res) => {
     const b = readBatch(req.params.batch);
     if (!b) throw new HttpError(404, 'uploadGone');
     if (b.status && b.status !== 'ready') throw new HttpError(409, 'uploadNotReady');
     const { plan, skipped } = publishPlan(b, (req.body || {}).items);
     const published = [];
     const done = new Set();
-    for (const { it, products, first, en, ar, category, color } of plan) {
+    // #351: the back each design takes (the pair found by name, or the admin's own choice: `back` an item id, or null to
+    // keep it one-sided); an item used as another's back isn't published on its own.
+    const backOf = new Map();
+    for (const { it, ask } of plan) {
+      if (it.psd && it.psd.sides.length > 1) continue;
+      const want = ask && Object.prototype.hasOwnProperty.call(ask, 'back') ? ask.back : it.pair || null;
+      const k = want && want !== it.id ? b.items.find((x) => x.id === String(want)) : null;
+      if (k && !(k.psd && k.psd.sides.length > 1) && ![...backOf.values()].includes(k)) backOf.set(it.id, k);
+    }
+    const usedAsBack = new Set([...backOf.values()].map((k) => k.id));
+    for (const { it, products, first, en, ar, category, color, ask } of plan) {
+      if (usedAsBack.has(it.id)) continue;
+      if (it.psd || backOf.has(it.id)) {
+        const r = await publishLayered(req, b, { it, back: backOf.get(it.id) || null, products, en, ar, category, color, ask });
+        if (r.skip) { skipped.push({ itemId: it.id, code: r.skip }); continue; }
+        published.push({ itemId: it.id, designId: r.designId, ...(r.backId ? { backItemId: r.backId } : {}) });
+        done.add(it.id);
+        if (r.backId) done.add(r.backId);
+        continue;
+      }
       const designId = `u-${crypto.randomBytes(6).toString('hex')}`;
       const dir = library.artDir(designId);
       fs.mkdirSync(dir, { recursive: true });
@@ -9723,8 +9913,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // What's published leaves the batch; an empty batch goes.
     const left = b.items.filter((x) => !done.has(x.id));
     for (const x of b.items.filter((y) => done.has(y.id))) {
-      for (const f of [`${x.id}.png`, `${x.id}.print.${x.printExt}`]) fs.rmSync(path.join(batchDir(b.id), f), { force: true });
+      // (Its PSD sides and layers too: every file of the item starts with its id.)
+      for (const f of fs.readdirSync(batchDir(b.id)).filter((n) => n.startsWith(`${x.id}.`))) fs.rmSync(path.join(batchDir(b.id), f), { force: true });
     }
+    // (An item paired with one published now is paired no more.)
+    for (const x of left) { if (x.pair && done.has(x.pair)) delete x.pair; if (x.pairOf && done.has(x.pairOf)) delete x.pairOf; }
     if (!left.length) fs.rmSync(batchDir(b.id), { recursive: true, force: true });
     else writeBatch({ ...b, items: left });
     res.json({ published, skipped });

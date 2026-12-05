@@ -546,3 +546,8 @@ body.na #tab-queue .queue-row .btn:focus-visible { outline: 2px solid var(--acce
 /* #329 (Management's yes, 5 Dec 2026). R2: the single panel says why it opened alone. (R3a's held button went with
    #286 S1: pieces of several orders are sent together.) */
 .na-job-head .na-pick-alone { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; }
+
+/* #352: the files a printer / workshop takes (laser and CNC), on its form. */
+.house-takes { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0; padding: 0; border: 0; min-width: 0; }
+.house-takes legend { width: 100%; padding: 0; margin-bottom: 4px; font-weight: 600; font-size: 13px; }
+.house-takes .check-chip { min-height: 40px; padding-inline: 12px; }

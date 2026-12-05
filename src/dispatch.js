@@ -87,6 +87,9 @@ function whatsappDigits(input) {
   return d;
 }
 
+/** The laser / CNC file kinds a printer or workshop can say it takes (#352). */
+const HOUSE_TAKES = ['svg', 'dxf', 'pdf'];
+
 /** Checks and cleans a printing house from the admin form; returns { house } or { error }. */
 function cleanHouse(input) {
   const name = String((input && input.name) || '').trim().slice(0, 80);
@@ -100,7 +103,9 @@ function cleanHouse(input) {
   let prefer = input && input.prefer === 'whatsapp' ? 'whatsapp' : 'email';
   if (prefer === 'email' && !email) prefer = 'whatsapp';
   if (prefer === 'whatsapp' && !whatsapp) prefer = 'email';
-  return { house: { name, email, whatsapp, prefer, notes } };
+  // #352 (Management, 5 Dec 2026): the laser / CNC files this printer or workshop takes; ticked by themselves when sending to it.
+  const takes = [...new Set(Array.isArray(input && input.takes) ? input.takes.map(String) : [])].filter((f) => HOUSE_TAKES.includes(f));
+  return { house: { name, email, whatsapp, prefer, notes, takes } };
 }
 
 // ---------- The message ----------
@@ -507,4 +512,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { packCount, METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, whatsappTextMany, emailBody };
+module.exports = { packCount, METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, HOUSE_TAKES, processesOf, methodName, whatsappText, whatsappTextMany, emailBody };

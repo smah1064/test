@@ -1150,7 +1150,49 @@ function guessCategory(path) {
   return 'other';
 }
 
+// ---------- Front and back pairs (#351, Management 5 Dec 2026: "names + manual") ----------
+// Two files whose names differ only by a front / back word become the two sides of one design:
+// card-front.psd + card-back.psd, card_f.png + card_b.png, «كارت وش» + «كارت ضهر», or front.png + back.png in one
+// folder. The admin can pair, unpair and swap any two by hand in the review; this only makes the first guess.
+const SIDE_WORDS = { front: 'front', face: 'front', f: 'front', 'وش': 'front', 'الوش': 'front', 'وجه': 'front', 'الوجه': 'front', 'امامي': 'front', 'أمامي': 'front',
+  back: 'back', b: 'back', rear: 'back', 'ضهر': 'back', 'الضهر': 'back', 'ظهر': 'back', 'الظهر': 'back', 'خلفي': 'back' };
+/** A file's side word and the rest of its name: { stem, side } (side null when its name has none). */
+function sideOf(filePath) {
+  const p = String(filePath || '');
+  const slash = p.lastIndexOf('/');
+  const folder = slash >= 0 ? p.slice(0, slash + 1).toLowerCase() : '';
+  const base = p.slice(slash + 1).replace(/\.[a-z0-9]{2,5}$/i, '');
+  const m = base.match(/^(.*?)[\s._-]+([^\s._-]+)$/u);
+  const lone = SIDE_WORDS[base.trim().toLowerCase()];
+  if (lone) return { stem: folder, side: lone };
+  if (m && SIDE_WORDS[m[2].toLowerCase()]) return { stem: folder + m[1].trim().toLowerCase(), side: SIDE_WORDS[m[2].toLowerCase()] };
+  return { stem: folder + base.toLowerCase(), side: null };
+}
+/**
+ * Pairs a list of { id, path } by their names: { pairs: [{ front, back }], single: [id…] } (ids). A stem with more
+ * than one front or back stays unpaired (the admin pairs them by hand).
+ */
+function pairByName(files) {
+  const groups = new Map();
+  for (const f of files || []) {
+    const { stem, side } = sideOf(f.path);
+    if (!side) continue;
+    if (!groups.has(stem)) groups.set(stem, { front: [], back: [] });
+    groups.get(stem)[side].push(f.id);
+  }
+  const pairs = [];
+  const used = new Set();
+  for (const g of groups.values()) {
+    if (g.front.length !== 1 || g.back.length !== 1) continue;
+    pairs.push({ front: g.front[0], back: g.back[0] });
+    used.add(g.front[0]).add(g.back[0]);
+  }
+  return { pairs, single: (files || []).map((f) => f.id).filter((id) => !used.has(id)) };
+}
+
 module.exports = {
+  sideOf,
+  pairByName,
   UploadError,
   readZip,
   openZip,
