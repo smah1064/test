@@ -729,17 +729,127 @@
     state = null;
   }
 
-  async function realisticFor(sideId) {
-    if (!state.real[sideId]) {
-      const entry = state.sides.find((s) => s.side.id === sideId);
+  /**
+   * The realistic picture of a side, cached. Takes the side id and `plain` (true = without the raised-gloss shine, #306 D2).
+   * Returns a promise of the canvas. Why: a glossed side's Realistic shows the shine (rim, shadow and band baked into its design
+   * layer: build file point 11); the «ألوان الطباعة» proof and the gloss tab's «التصميم» view want the plain picture, so they ask
+   * for `plain`. A side without gloss data is drawn exactly as before (same entry, same cache).
+   */
+  async function realisticFor(sideId, plain = false) {
+    const entry = state.sides.find((s) => s.side.id === sideId);
+    if (plain && !glossHas(entry)) return realisticFor(sideId);
+    const cache = plain ? (state.realPlain = state.realPlain || {}) : state.real;
+    if (!cache[sideId]) {
       const cfg = photoFor(state.product, sideId);
+      const shown = !plain && glossHas(entry) ? withDesign(entry, glossDesign(entry, 'shine', shownK(entry))) : plain ? withDesign(entry, entry.design) : entry;
       // Real photo when there is one; the drawn mockup otherwise (or if the photo fails to load).
-      state.real[sideId] = cfg
-        ? renderPhoto(state.product, entry, cfg, state.color.hex).catch(() => renderRealistic(state.product, entry))
-        : renderRealistic(state.product, entry, { colorId: state.color.id, sizeId: state.sizeId, options: state.options });
+      cache[sideId] = cfg
+        ? renderPhoto(state.product, shown, cfg, state.color.hex).catch(() => renderRealistic(state.product, shown))
+        : renderRealistic(state.product, shown, { colorId: state.color.id, sizeId: state.sizeId, options: state.options });
     }
-    return state.real[sideId];
+    return cache[sideId];
   }
+
+  // ---------- Raised gloss (#306 stage D2): the «اللمعة» tab and the shine (build file points 6 and 11) ----------
+  // A side entry with `gloss: { mask }` (public/js/editor.js glossPreviewData) is "glossy". Everything below does nothing for an
+  // entry without it, so admin.html, design.html, coming-soon.html and every product without a gloss option behave as before.
+  const GLOSS_VIEWS = ['art', 'only', 'over']; // «التصميم» · «اللمعة بس» · «اللمعة فوق التصميم»
+
+  /** A copy of a side entry with another design layer. Takes the entry and the layer. Returns the entry. Why: a view is the same card drawn from a different layer. */
+  const withDesign = (entry, design) => ({ ...entry, design });
+
+  /** Does this side carry gloss data the drawing module can use? Takes an entry. Returns true or false. Why: the one test every gloss path starts with (#306). */
+  const glossy = (entry) => Boolean(entry && entry.gloss && entry.gloss.mask && window.POD_GLOSS_DRAW);
+
+  /**
+   * The card's box in the layer's pixels (the trim). Takes a glossy entry. Returns { x, y, w, h } whole pixels.
+   * Why: the mask is empty outside the trim and the band is a share of the card's width, so every drawing works inside it.
+   */
+  function glossBox(entry) {
+    const r = entry.rects.trim;
+    const sc = entry.designScale || 3;
+    return window.POD_GLOSS_DRAW.boxOf({ x: r.x * sc, y: r.y * sc, w: r.w * sc, h: r.h * sc }, entry.gloss.mask);
+  }
+
+  /**
+   * Is anything glossed on this side? Takes an entry. Returns true when the entry is glossy AND some shape exists (worked out
+   * once, kept on the entry). Why: "gloss on, nothing glossed" shows the views without gloss and `gloss.pv.none` (build file
+   * "States and edge cases"), and Realistic / 3D then add nothing.
+   */
+  function glossHas(entry) {
+    if (!glossy(entry)) return false;
+    if (entry.gloss.has === undefined) entry.gloss.has = window.POD_GLOSS_DRAW.inked(entry.gloss.mask, glossBox(entry));
+    return entry.gloss.has;
+  }
+
+  /**
+   * Layer pixels per pixel on screen for the Realistic / gloss pictures. Takes an entry. Returns a number (3 or more on a phone).
+   * Why: LOOK's numbers (1.5 px lines, 1 px rim) are pixels at the size the card is SHOWN (ds-check addendum section 3);
+   * the picture fills the preview's body (object-fit: contain, 500 x 600 units), so a unit is min(width/500, height/600) screen px.
+   */
+  function shownK(entry) {
+    const body = $('pv-body');
+    const bw = body ? body.clientWidth : 0;
+    const bh = body ? body.clientHeight : 0;
+    const perUnit = bw > 50 && bh > 50 ? Math.min(bw / W, bh / H) : 1;
+    return (entry.designScale || 3) / perUnit;
+  }
+
+  /**
+   * The design layer for one look of a glossed side. Takes the entry, the look ('shine' | 'art' | 'only' | 'over') and k.
+   * Returns a canvas (the entry's own layer for 'art', and for everything when nothing is glossed; a blank layer for 'only'
+   * then). Why: build file point 11. 'shine' is the Realistic look (rim, shadow and the band at 58% of the card's width, no
+   * violet); 'only' and 'over' are the «اللمعة» tab's violet views.
+   */
+  function glossDesign(entry, look, k) {
+    const D = window.POD_GLOSS_DRAW;
+    if (!glossHas(entry)) {
+      if (look !== 'only') return entry.design;
+      const blank = document.createElement('canvas');
+      blank.width = entry.design.width;
+      blank.height = entry.design.height;
+      return blank;
+    }
+    const box = glossBox(entry);
+    if (look === 'only') return D.onlyView(entry.gloss.mask, box, k);
+    if (look === 'over') return D.overView(entry.design, entry.gloss.mask, box, k);
+    if (look === 'shine') return D.shine(entry.design, entry.gloss.mask, box, k, D.SHINE.bandAt);
+    return entry.design;
+  }
+
+  /**
+   * The picture the gloss tab shows. Takes the side id and the view ('art' | 'only' | 'over'). Returns a promise of the
+   * realistic canvas made from that view's layer, cached per side, view and size like state.real. Why: point 11 («التصميم» is
+   * the design as it is, so it is the plain Realistic picture).
+   */
+  async function glossViewFor(sideId, view) {
+    if (view === 'art') return realisticFor(sideId, true);
+    const entry = state.sides.find((s) => s.side.id === sideId);
+    const k = shownK(entry);
+    const key = `${sideId}:${view}:${Math.round(k * 10)}`;
+    const cache = (state.glossPics = state.glossPics || {});
+    if (!cache[key]) {
+      const shown = withDesign(entry, glossDesign(entry, view, k));
+      const cfg = photoFor(state.product, sideId);
+      cache[key] = cfg
+        ? renderPhoto(state.product, shown, cfg, state.color.hex).catch(() => renderRealistic(state.product, shown))
+        : renderRealistic(state.product, shown, { colorId: state.color.id, sizeId: state.sizeId, options: state.options });
+    }
+    return cache[key];
+  }
+
+  /**
+   * Roughly how wide the card is on screen in the 3D view, in pixels. Takes nothing. Returns a number.
+   * Why: the 3D face bakes a 1 px rim and shadow, which means 1 px at the size the card is shown (ds-check addendum section 3);
+   * the camera fits the product to about three quarters of the view's width (or of its height times the card's shape).
+   */
+  function cardShown3d() {
+    const body = $('pv-body');
+    const w = (body && body.clientWidth) || 400;
+    const h = (body && body.clientHeight) || 400;
+    return Math.max(60, Math.min(w, h * 1.1) * 0.75);
+  }
+
   async function plainFor(sideId) {
     const entry = state.sides.find((s) => s.side.id === sideId);
     const cfg = photoFor(state.product, sideId);
@@ -936,10 +1046,10 @@
     const { tab } = state;
     document.querySelectorAll('[data-pv-tab]').forEach((b) => b.classList.toggle('active', b.dataset.pvTab === tab));
     // On a model: only the sides that have model photos.
-    const sides = tab === 'model' ? state.sides.filter((s) => modelsFor(state.product, s.side.id).length) : state.sides;
+    const sides = tab === 'model' ? state.sides.filter((s) => modelsFor(state.product, s.side.id).length) : tab === 'gloss' ? state.sides.filter(glossy) : state.sides; // (#306: the gloss tab lists the glossed sides only)
     if (!sides.find((s) => s.side.id === state.sideId)) state.sideId = (sides.find((s) => s.hasDesign) || sides[0]).side.id;
     const { sideId } = state;
-    const multi = sides.length > 1 && tab !== '3d' && tab !== 'flip';
+    const multi = (sides.length > 1 || (tab === 'gloss' && state.sides.length > 1)) && tab !== '3d' && tab !== 'flip'; // (#306: the gloss tab names its one side when the product has more, so a glossed front alone is not mistaken for the whole card)
     $('pv-sides').hidden = !multi;
     $('pv-sides').innerHTML = sides.map((s) => `<button class="side-tab ${s.side.id === sideId ? 'active' : ''}" data-pv-side="${s.side.id}">${esc(tr(s.side.name))}</button>`).join('');
     const models = tab === 'model' ? modelsFor(state.product, sideId) : [];
@@ -947,6 +1057,11 @@
     if ($('pv-models')) {
       $('pv-models').hidden = models.length < 2;
       $('pv-models').innerHTML = models.map((m, i) => `<button class="side-tab ${i === state.model ? 'active' : ''}" data-pv-model="${i}">${esc(t('pv.who.' + m.who))}</button>`).join('');
+    }
+    // Raised gloss (#306 D2): under the side tabs, the three views; only in the «اللمعة» tab.
+    if ($('pv-gviews')) {
+      $('pv-gviews').hidden = tab !== 'gloss';
+      $('pv-gviews').innerHTML = tab === 'gloss' ? GLOSS_VIEWS.map((v) => `<button class="side-tab ${v === state.glossView ? 'active' : ''}" data-pv-gview="${v}">${esc(t('gloss.view.' + v))}</button>`).join('') : '';
     }
     $('pv-spin-wrap').hidden = tab !== '3d';
     // A model that turns: the turn controls replace the front/back tabs.
@@ -965,7 +1080,7 @@
       state.turnFrames = null;
     }
     const zoomHint = t(window.matchMedia('(hover: hover)').matches ? 'pv.zoomHover' : 'pv.zoomTap');
-    $('pv-hint').textContent = tab === 'flip' ? t('pv.flipNote') : tab === '3d' ? t('pv.drag') : tab === 'proof' ? t('pv.proofNote') : tab === 'model' ? (turning ? t('pv.turnNote') : `${t('pv.modelNote')} · ${zoomHint}`) : zoomHint;
+    $('pv-hint').textContent = tab === 'flip' ? t('pv.flipNote') : tab === '3d' ? (state.sides.some(glossHas) ? t('gloss.pv.turn') : t('pv.drag')) : tab === 'gloss' ? t(glossHas(state.sides.find((s) => s.side.id === sideId)) ? 'gloss.pv.note' : 'gloss.pv.none') : tab === 'proof' ? t('pv.proofNote') : tab === 'model' ? (turning ? t('pv.turnNote') : `${t('pv.modelNote')} · ${zoomHint}`) : zoomHint;
     if (three && tab !== '3d') {
       three.dispose();
       three = null;
@@ -986,6 +1101,15 @@
         shown.className = 'pv-canvas';
         $('pv-body').appendChild(shown);
         zoomable(shown);
+      } else if (tab === 'gloss') {
+        // Raised gloss (#306 D2): the side's realistic picture made from the chosen view's layer.
+        const cv = await glossViewFor(sideId, state.glossView);
+        if (token !== state.token) return;
+        setBody('');
+        const shown = sizedPicture(cv, state.viewScale, { whole: !state.product.photoChestCm });
+        shown.className = 'pv-canvas';
+        $('pv-body').appendChild(shown);
+        zoomable(shown);
       } else if (tab === 'model' && turning) {
         setBody('');
         await drawTurn();
@@ -997,7 +1121,7 @@
         $('pv-body').appendChild(cv);
         zoomable(cv);
       } else if (tab === 'proof') {
-        const cv = await realisticFor(sideId);
+        const cv = await realisticFor(sideId, true); // (the print-colours proof is the picture without the shine: #306)
         const small = document.createElement('canvas');
         const sc = Math.min(1, 700 / cv.width);
         small.width = Math.round(cv.width * sc);
@@ -1018,6 +1142,7 @@
           textures[s.side.id] = {
             design: s.design, wrap: s.wrap || null, pattern: s.pattern || null, designScale: s.designScale, rects: s.rects, hasDesign: s.hasDesign,
             real: await realisticFor(s.side.id), plain: await plainFor(s.side.id), baseImg: await loadImg(s.base), layers: s.layers || null,
+            gloss: glossHas(s) ? { mask: s.gloss.mask, shown: cardShown3d(), has: true } : null, // (#306 D2: the 3D shine; null = nothing to add)
           };
         }
         if (token !== state.token) return;
@@ -1037,7 +1162,7 @@
   }
 
   function download() {
-    const name = `${state.product.id}-${state.tab}.png`;
+    const name = `${state.product.id}-${state.tab}${state.tab === 'gloss' ? '-' + state.glossView : ''}.png`;
     const save = (blob) => {
       const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: name });
       document.body.appendChild(a);
@@ -1047,6 +1172,7 @@
     if (state.tab === '3d' && three) three.snapshot().then(save);
     else if (state.tab === 'model' && state.turnFrames) turnPicture(state.turnIdx).then((cv) => cv.toBlob(save, 'image/png'));
     else if (state.tab === 'model') modelPicture(state.sideId, state.model).then((cv) => cv.toBlob(save, 'image/png'));
+    else if (state.tab === 'gloss') glossViewFor(state.sideId, state.glossView).then((cv) => cv.toBlob(save, 'image/png')); // (#306: the picture shown)
     else realisticFor(state.sideId).then((cv) => cv.toBlob(save, 'image/png'));
   }
 
@@ -1293,11 +1419,13 @@
 
   function open(data) {
     // Booklets open on their pages, to flip through.
-    state = { ...data, options: data.options || null, sizeId: data.sizeId || null, tab: data.flip ? 'flip' : 'real', sideId: data.startSide, real: {}, models: {}, model: 0 };
+    state = { ...data, options: data.options || null, sizeId: data.sizeId || null, tab: data.flip ? 'flip' : 'real', sideId: data.startSide, real: {}, models: {}, model: 0, glossView: 'over' };
     document.querySelectorAll('[data-pv-tab="flip"]').forEach((b) => { b.hidden = !data.flip; });
     // The "On a model" tab only for clothing that has model photos.
     const withModels = data.sides.some((s) => modelsFor(data.product, s.side.id).length);
     document.querySelectorAll('[data-pv-tab="model"]').forEach((b) => { b.hidden = !withModels; });
+    // Raised gloss (#306 D2): the «اللمعة» tab only when some side has gloss data.
+    document.querySelectorAll('[data-pv-tab="gloss"]').forEach((b) => { b.hidden = !data.sides.some(glossy); });
     // No 3D for a product whose 3D would mislead (a lantern shown as its name plaque only: QA 28 Nov).
     document.querySelectorAll('[data-pv-tab="3d"]').forEach((b) => { b.hidden = Boolean(data.product.model && data.product.model.no3d); });
     if (!data.sides.find((s) => s.side.id === state.sideId && s.hasDesign)) {
@@ -1353,6 +1481,14 @@
       state.sideId = b.dataset.pvSide;
       show();
     });
+    if ($('pv-gviews')) {
+      $('pv-gviews').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pv-gview]');
+        if (!b || !state) return;
+        state.glossView = b.dataset.pvGview;
+        show();
+      });
+    }
     if ($('pv-models')) {
       $('pv-models').addEventListener('click', (e) => {
         const b = e.target.closest('[data-pv-model]');

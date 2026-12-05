@@ -51,8 +51,9 @@ So:
   `bidi-caret.js`, `photo-mockups.js`, `logo-check.js`, `preview.js`, `preview3d.js`, `preview3d-cap.js`,
   `preview3d-lathe.js`, `size-guide.js` (client), `i18n-more-products.js`, `i18n-size-guide.js`, and
   `public/css/more-products.css`. New with raised gloss (#306): `gloss-rules.js` (shared with the server: its numbers
-  are the printer's rules), `i18n-gloss.js` and `gloss-proof.js` (the gloss on the proof, loaded by `proof.html` and
-  `cart.html`).
+  are the printer's rules), `i18n-gloss.js`, `gloss-proof.js` (the gloss on the proof, loaded by `proof.html` and
+  `cart.html`) and `gloss-draw.js` (the gloss drawing shared by the proof and the preview, loaded by `editor.html`,
+  `proof.html` and `cart.html`).
 - The editor's parts of `public/css/styles.css` (roughly lines 159–1049, 1580, 1610–1982, 2156, 2473: the editor,
   editor v3, share, movable area, import, patterns, library, booklets, redesign stages 1–7). Keep your changes there
   inside the editor's own selectors.
@@ -162,7 +163,14 @@ sheet, `GLOSS_METER_ROOM` in `pillRoom`; computer: pinned at the top of `#sec-pr
 `checkIssues`; a stop is `level: 'error'` plus `stop: true`), "Add to cart" `glossCollect` / `glossJump` (stops block, the
 accepted warnings go in `clientChecks` as `glossText`, `glossGap`, `glossBig`, `glossCover`: `src/preflight.js` keeps
 them, `pf.gloss*` words them), the mask `exportGlossMask` / `glossAddSide`, and loading skips the `gloss-*` sides.
-*(Being built: the preview tab and the 3D sheen (D2).)*
+Stage D2, the preview: `glossPreviewData` (editor.js, next to `glossAddSide`) gives each glossed side `gloss: { mask }`
+at the preview's `POD_PREVIEW.open` call; `public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds every gloss drawing
+(the tint's `LOOK`, the shine's `SHINE`, the canvas helpers the proof used to keep, `overView` / `onlyView` / `shine`);
+`preview.js` section "Raised gloss (#306 stage D2)" draws the «اللمعة» tab (`#pv-gviews`, the three views) and bakes the
+shine into Realistic (`realisticFor(side, plain)`; the print-colours tab asks for `plain`); `preview3d.js` section
+"Raised gloss" bakes rim and shadow into a face (`glossParts`) and adds the moving band (`glossOverlay`, a shader mesh
+in front of the face; `mount` sets its opening view; `dispose` frees shader textures). A side with gloss and no print is
+not a proof side: the server lists it in `proof.gloss.bare` (`src/gloss.js` `bareSides`).
 
 **Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,

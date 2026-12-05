@@ -164,12 +164,59 @@ the "Stage B2 (#306)" part of the CSS block. Pictures: g02c-2, g03, g04, g04b, g
 - **The mark** moves to the bottom-left corner of a selected picture, so the "297 DPI" badge does not hide it
   (`glossMarkPoint`; found in g06b).
 
-### The preview and the proof *(stage D, being built)*
+### The preview *(stage D2, built; pictures g11a and g11b)*
+
+- **Where the data comes from**: when the editor opens the preview, each side where gloss is on gets
+  `gloss: { mask }` (`glossPreviewData` in `editor.js`): a canvas in the same box and scale as the side's design layer,
+  drawn through `withGlossOnly` (the print export gate: no guides, no tint, clipped to the trim), so it is the very shape
+  the printer's mask is made of. A side without gloss gets no `gloss` key, and a product without the option sends
+  exactly what it sent before. Everything below starts with "does this side carry gloss data?" and does nothing when it
+  does not, so `design.html`, `coming-soon.html` and every other product are untouched.
+- **The «اللمعة» tab** (g11a): one more tab after «ألوان الطباعة», shown only when some side carries gloss data. Its side
+  tabs list the glossed sides only (a side without gloss has nothing to show there; it still names its one side when the
+  product has more, so a glossed front alone is not mistaken for the whole card). Under them a second strip with the
+  three views «التصميم» · «اللمعة بس» · «اللمعة فوق التصميم», «اللمعة فوق التصميم» chosen when it opens (as g11a). Each
+  view is the side's realistic picture made from a different design layer: the design as it is; white paper with the
+  gloss in solid violet `#6b2fb3`; the design with the editor's tint (the `LOOK` numbers, which are screen pixels at the
+  size the card is shown, so they are scaled to the layer by `shownK`). The hint says `gloss.pv.note`; with gloss on but
+  nothing glossed, the views carry no violet and the hint says `gloss.pv.none`. «حفظ الصورة» saves the view shown
+  (`<product>-gloss-<view>.png`). On a phone the tab and the view tabs are at least 44 px high, and the header puts the
+  title and ✕ on one row and the five tabs on a row of their own (`:has()` in `styles.css`; without it the ✕ dropped
+  under the tabs).
+- **The shine, with no violet** (ds-check addendum section 3, `gloss-draw.js` `SHINE`): the glossed parts keep 100 % of
+  their colours; a 1 px light rim `rgba(255,255,255,.9)` at (−1, −1) and a 1 px soft shadow `rgba(0,0,0,.15)` at (+1, +1),
+  blur 0.5 px, just outside each glossed shape (1 px at the size the card is shown); gloss-only shapes show only by rim,
+  shadow and the band; the band is white, 30° from vertical leaning right in both languages, 8 % of the card's width
+  across, soft (transparent, 70 % white at its core, transparent), painted only inside the shapes.
+  - **Realistic**: rim, shadow and the band baked into the design layer before the realistic picture is made, the band's
+    centre at 58 % of the card's width (as g11b). «ألوان الطباعة» and the gloss tab's «التصميم» use the plain picture
+    (`realisticFor(side, true)`): they show the colours, not the shine.
+  - **3D** (business cards front and back, the folded card's cover): rim and shadow baked into the face; the band is a
+    transparent mesh just in front of the glossed face (`glossOverlay` in `preview3d.js`: a small shader with the mask as
+    its alpha; it writes no depth and has a polygon offset, so no flicker; nothing is drawn where the mask is empty). The
+    band opens at 58 % of the card's width, as g11b (mount tells each face the opening view, `glossOpen`), and follows the
+    angle between the face and the camera: turning the card 55° either way carries it past the card's edge, so every
+    glossed part lights at some angle (QA 59). How far it travels is worked out from the card's shape, so a tall folded
+    cover's corners light too. With gloss the hint says `gloss.pv.turn` («لفّ الكارت عشان تشوف اللمعة.»). Closing the
+    preview frees the band's mask texture with everything else (a shader keeps its textures in `uniforms`).
+  - The picture g11b draws the name and the disc shining together; one slanted band cannot cross both at once, so in the
+    real preview they light one after the other as the card turns. The band uses the addendum's numbers; the picture
+    draws it a little stronger (noted for the owner in the [MERGE]).
+- **Our readings** (the build file did not settle them; listed for the owner in the [MERGE]): the gloss tab's side tabs
+  show glossed sides only; «ألوان الطباعة» stays the plain picture; with gloss on and nothing glossed the tab still shows
+  (with `gloss.pv.none`); in 3D the band moves with the camera rather than with a light.
+
+### The proof *(stage D1, built)*
 
 - **The proof's data** (built): a gloss layer is no side of the proof (as one it would show a black picture and a broken
   mock-up). Each printed side with gloss carries `gloss: { maskUrl, coveragePct }` (`maskUrl` is the mask's proof
-  picture, the same box as the side's `artworkUrl`), and the proof carries `gloss: { choice, lamination }` for its
+  picture, the same box as the side's `artworkUrl`), and the proof carries `gloss: { choice, lamination, bare }` for its
   summary rows (`src/gloss.js` `proofSides`, `proofSide`, `proofSummary`, called by `proofFor` in `src/app.js`).
+- **A side with gloss and no print** (a back with only a gloss-only border): it has no print file, so it is not one of
+  `proof.sides`; it is listed in `proof.gloss.bare` as `{ id, name, widthIn, heightIn, bleedIn, gloss: { maskUrl,
+  coveragePct } }` (`bareSides`, with the product's own side name), so the proof can show its gloss and the dashboard
+  can name it in an item's check lines («الخلف: …», `admin.js` `rvChecks`). The printer's job text names it «الخلف (الوش ده
+  من غير طباعة: لمعة بس)» / "Back (no print on this side: gloss only)", so nobody looks for a missing print page.
 - **The proof's three views** (built, stage D1, picture g12): under each glossed side's two pictures, a group
   «بروفة اللمعة» with three views of the same trim area, so they line up: «التصميم» (the artwork alone), «اللمعة بس»
   (solid violet `#6b2fb3` shapes on white; a photo never shows here, it is not in the mask) and «اللمعة فوق التصميم» (the
@@ -265,19 +312,22 @@ view-only share link shows the design as printed, without the tint, until it has
 | File | What it holds |
 |---|---|
 | `public/js/gloss-rules.js` | Every number (`SETTINGS`), the per-product data (`PRODUCTS`), and the pure rules shared by the editor and the server: `config`, `sidesFor`, `edgeMm`, `foldEdge`, `zones`, `textPt`, `coverageLevel`, `checkElements`, `group` |
-| `public/js/editor.js` (section "Raised gloss (#306)") | The option row, the lamination and paper greying, the switch, the Gloss layer, the tap and tick row, the tint and its render override, the layers tags (B1); the meter, the zones and labels, the checks, the stops and warnings on "Add to cart", the mask file, reopening (B2). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss`, `glossCoverage`, `glossZones`, `glossIssues`, `exportGlossMask`, `renderGlossMeter`, `glossMarkPoint`, `sideDef` |
+| `public/js/editor.js` (section "Raised gloss (#306)") | The option row, the lamination and paper greying, the switch, the Gloss layer, the tap and tick row, the tint and its render override, the layers tags (B1); the meter, the zones and labels, the checks, the stops and warnings on "Add to cart", the mask file, reopening (B2); the preview's gloss data `glossPreviewData` (D2). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss`, `glossCoverage`, `glossZones`, `glossIssues`, `exportGlossMask`, `renderGlossMeter`, `glossMarkPoint`, `sideDef` |
 | `public/js/i18n-gloss.js` | Every gloss word (Arabic and English): the editor's, loaded by `public/editor.html` after `i18n-more-products.js`, and the preview's and proof's (`gloss.pv.*`, `gloss.view.*`, `gloss.proof.*`), also loaded by `public/proof.html` and `public/cart.html`; the accepted warnings' words (`pf.gloss*`), also loaded by `public/admin.html` |
 | `src/preflight.js` | Keeps the gloss warnings the editor sends with a design (`CLIENT_IDS`: `glossText`, `glossGap`, `glossBig`, `glossCover`) |
-| `public/js/gloss-proof.js` | The proof (stage D1): `window.PODGlossProof` with `groupHtml` (a side's group, three canvases), `nameHtml` (the side's name above it), `summaryRows` (the two rows), `paint` (draws every group under a root; also kept up by a MutationObserver and a ResizeObserver), `needsSecondTick` and `tickHtml` (the /proof page's second box). Called by `proof-ui.js` and `proof-page.js` |
-| `public/js/proof-ui.js`, `public/js/proof-page.js`, `public/css/proof.css` (end block), `public/proof.html`, `public/cart.html` | Calls into `gloss-proof.js`: the rows, the name and the group in each side, the second tick and the approve check, the layout, the scripts (`// ed:` wiring) |
-| `public/editor.html`, `public/css/styles.css` (block `/* Raised gloss (#306) */`) | The note lines (`#gloss-note`, `#gloss-inside-note`, `#gloss-paper-why`), the meter's node (`#gloss-meter`), the scripts, the look (B2: the meter, the legend swatches, the check list lines) |
-| `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`), the masks a send carries (`sendSides`), the proof's view (`proofSides`, `proofSide`, `proofSummary`) |
+| `public/js/gloss-draw.js` | The gloss drawing, in one place (`window.POD_GLOSS_DRAW`, stage D2): `LOOK` (the editor's tint numbers) and `SHINE` (the shine's), the canvas helpers moved out of `gloss-proof.js` (`scratch`, `trimmed`, `filled`, `grown`, `shape`, `tint`), and the preview's (`boxOf`, `part`, `copy`, `inked`, `overView`, `onlyView`, `shine`). Used by `gloss-proof.js`, `preview.js` and `preview3d.js`; loaded by `editor.html`, `proof.html`, `cart.html` |
+| `public/js/preview.js` (section "Raised gloss (#306 stage D2)") | The «اللمعة» tab and its views (`glossy`, `glossHas`, `glossBox`, `shownK`, `glossDesign`, `glossViewFor`), the shine in Realistic (`realisticFor(side, plain)`), the 3D data (`cardShown3d`), the hint, the download |
+| `public/js/preview3d.js` (section "Raised gloss (#306 stage D2)") | The 3D shine: `glossParts` (rim and shadow baked into a face), `glossOverlay` (the moving band), used by `buildBlock` (front and back) and `buildFoldCard` (the cover); `mount` sets each band's opening view; `dispose` frees shader textures |
+| `public/js/gloss-proof.js` | The proof (stage D1): `window.PODGlossProof` with `groupHtml` (a side's group, three canvases), `nameHtml` (the side's name above it), `summaryRows` (the two rows), `paint` (draws every group under a root; also kept up by a MutationObserver and a ResizeObserver), `needsSecondTick` and `tickHtml` (the /proof page's second box). Called by `proof-ui.js` and `proof-page.js`. Draws with `gloss-draw.js` |
+| `public/js/proof-ui.js`, `public/js/proof-page.js`, `public/css/proof.css` (end block), `public/proof.html`, `public/cart.html` | Calls into `gloss-proof.js`: the rows, the name and the group in each side, the second tick and the approve check, the layout, the scripts (`gloss-draw.js` before `gloss-proof.js`) (`// ed:` wiring) |
+| `public/editor.html`, `public/css/styles.css` (block `/* Raised gloss (#306) */`) | The note lines (`#gloss-note`, `#gloss-inside-note`, `#gloss-paper-why`), the meter's node (`#gloss-meter`), the scripts, the look (B2: the meter, the legend swatches, the check list lines); the preview's «اللمعة» tab button, the view strip `#pv-gviews` and the phone header (D2) |
+| `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`, which names a side with no print), the masks a send carries (`sendSides`), the proof's view (`proofSides`, `proofSide`, `proofSummary`, `bareSides`) |
 | `src/products.js` | The option and its sample prices; `raisedGloss: true`; lamination not added while gloss is on (`// ed:` wiring) |
 | `src/app.js` | The switch in `createApp`; the product list; the design, complete and share routes; the mask downloads (`makeFile`); the masks in every send (`sendFiles`); the side counts (`// ed:` wiring) |
 | `src/printfiles.js` | The printer's mask page (`glossMaskPdf`), the coverage (`glossCoverage`), their shared pixel rule (`glossBits`) |
 | `src/dispatch.js` | Calls `gloss.jobText` for the printer's gloss line; "Print areas" without the masks (`// ed:` wiring) |
 | `src/accounting.js`, `src/notify.js` | Printed-side count and the order e-mails' sides without the masks (`// ed:` wiring) |
-| `public/js/admin.js`, `public/js/i18n.js` | The dashboard's mask buttons, no mask tick in the send panel (`sendFormatsAll`), the return-check lines (`glossCheckLines`) (`// ed:` wiring) |
+| `public/js/admin.js`, `public/js/i18n.js` | The dashboard's mask buttons, no mask tick in the send panel (`sendFormatsAll`), the return-check lines (`glossCheckLines`), the name of a side with gloss and no print in an item's check lines (`rvChecks`) (`// ed:` wiring) |
 
 ## How it is tested
 
@@ -285,8 +335,9 @@ view-only share link shows the design as printed, without the tint, until it has
 |---|---|
 | `test/gloss-rules.test.js` | Every rule and number of `gloss-rules.js` (16 tests) |
 | `test/gloss-server.test.js` | Switched off: nothing served, everything refused; on: the stored layers (and `folds`), the prices, the refusals, a mask of the wrong shape, the order e-mails' sides, the accepted gloss warnings kept with their words (6 tests) |
-| `test/gloss-printer.test.js` | The mask PDF (size, boxes, one K100 stencil, nothing in the bleed, Ghostscript: black ink only and not flipped), the coverage, the page order, the downloads and their names, the job text (Arabic and English, with and without a fold), every send carrying each mask PDF once (single and together, #286), the proof's data (gloss on its printed side, the summary; nothing when off), no dashboard picture for a mask, the counts, the return-check lines and the send panel's ticks (14 tests) |
+| `test/gloss-printer.test.js` | The mask PDF (size, boxes, one K100 stencil, nothing in the bleed, Ghostscript: black ink only and not flipped), the coverage, the page order, the downloads and their names, the job text (Arabic and English, with and without a fold), every send carrying each mask PDF once (single and together, #286), the proof's data (gloss on its printed side, the summary, a side with gloss and no print in `bare` with its name and a mask that is served; nothing when off), the job text naming a side with no print, no dashboard picture for a mask, the counts, the return-check lines and the send panel's ticks (14 tests) |
 | `test/e2e/gloss-editor.e2e.js` | In the browser (Arabic phone 360, English computer 1366): switched off nothing shows and nothing is saved; turning on (matte, toast and Undo, price, greyed choices); the «لمعة» half only where gloss goes (the folded Inside says why); the Gloss layer (tap, photo refused, print locked, gloss-only shape, Undo); the cart (flags saved, accepted by the server) (7 tests) |
-| `test/e2e/gloss-checks.e2e.js` | In the browser: the meter and its union count, the zones and the text size in points, the stop on "Add to cart" and the mask's pixels (black or clear only, nothing in the bleed, the bleed box, about 600 ppi), switched off, the folded cover, the empty chip, the mark's place (7 tests) |
+| `test/e2e/gloss-checks.e2e.js` | In the browser: the meter and its union count, the zones and the text size in points, the stop on "Add to cart" and the mask's pixels (black or clear only, nothing in the bleed, the bleed box, about 600 ppi), switched off, the folded cover, the empty chip, the mark's place; warnings only (Arabic phone and English computer: the sheet names each side, «ارجع أصلّح» keeps the design, «أضف للسلة برضه» sends the checks with numbers, the stored design, the cart's proof and the dashboard show them in words); the count when zoomed in (a shape off screen still counts, its stop still blocks); a saved design reopens (option, flags, meter, no gloss side, the same layers and masks sent again); an old design without gloss reopens with the switch on as before (13 tests) |
+| `test/e2e/gloss-preview.e2e.js` | In the browser (Arabic phone 360, English computer 1366): switched off and a product without gloss (no tab, the preview as before); the «اللمعة» tab (glossed sides only, three views, «اللمعة فوق التصميم» chosen, the pixels of each view, the hint, saving, 44 px rows, no sideways scroll); front only; gloss on with nothing glossed; Realistic (no violet, differs from the same design without gloss only in and round the glossed shapes, the print-colours tab plain); 3D (an overlay on glossed faces only, opens at 58 %, follows the turn and sweeps the card, nothing where the mask is empty, freed on close; the folded cover; an unglossed back gets none) (10 tests) |
 | `test/e2e/gloss-proof.e2e.js` | In the browser (Arabic phone 360, English computer 1366): /proof with gloss on both sides (two groups, three canvases each, «اللمعة بس» violet only where the mask is and «التصميم» with no violet read from the pixels, the rows, two ticks, approving with one tick refused and focused, with both recorded); front only (one group, the back as today; a mask that 404s leaves an empty box and no error); no gloss (switch off, and a mug: no gloss class, one tick, approval as before); the cart (three views, one tick, ordering works) (6 tests) |
 | `test/options.test.js` | Lamination's own prices are unchanged (it now finds lamination by id) |

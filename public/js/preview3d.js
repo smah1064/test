@@ -77,6 +77,117 @@ function slab(w, h, r, depth, frontTex, sideMat, kind) {
   return new THREE.Mesh(geo, [mat(kind, { map: frontTex }), sideMat]);
 }
 
+// ---------- Raised gloss (#306 stage D2): the shine in 3D (build file points 6 and 11; ds-check addendum section 3) ----------
+// A side's texture entry may carry `gloss: { mask, shown, has }` (public/js/preview.js): `mask` is a canvas in the same box and scale as
+// `design` (alpha = where the gloss goes), `shown` roughly how wide the card is on screen in pixels. Without it every function
+// below is never called and nothing changes.
+// The band's look (slant, width, strength, where it sits at the opening view) is gloss-draw.js SHINE, read when a face is built,
+// so Realistic and 3D share one set of numbers. `turn` is how far (degrees) the card turns from the opening view to carry the
+// band from where it opens to past the card's edge.
+const GLOSS_BAND = { turn: 55 };
+
+/**
+ * The glossed parts of one side, ready for a face. Takes the side's texture entry. Returns null when the side has no gloss (or
+ * nothing is glossed, or gloss-draw.js is missing), else { crop, mask }: `crop` is the design's trim part with the light rim and
+ * soft shadow baked in outside each glossed shape (the ink inside keeps 100% of its colours), `mask` the mask's trim part.
+ * Why: point 11 / ds-check section 3: rim and shadow are part of the face; the moving band is an overlay (glossOverlay).
+ */
+function glossParts(t) {
+  const D = typeof window !== 'undefined' ? window.POD_GLOSS_DRAW : null;
+  if (!D || !t || !t.gloss || !t.gloss.mask || t.gloss.has === false || !t.hasDesign) return null;
+  const r = t.rects.trim;
+  const sc = t.designScale || S;
+  const mask = canvas(r.w * sc, r.h * sc);
+  mask.getContext('2d', { willReadFrequently: true }).drawImage(t.gloss.mask, r.x * sc, r.y * sc, r.w * sc, r.h * sc, 0, 0, mask.width, mask.height);
+  const box = { x: 0, y: 0, w: mask.width, h: mask.height };
+  if (!D.inked(mask, box)) return null;
+  const k = mask.width / Math.max(60, t.gloss.shown || mask.width); // (mask pixels per pixel on screen, so 1 px is 1 px as shown)
+  return { crop: D.shine(designCrop(t), mask, box, k, null), mask };
+}
+
+/**
+ * The moving highlight over a glossed face: a transparent mesh just in front of the face whose fragment shader paints a soft
+ * white band (30 degrees from vertical, leaning right in both languages; 8% of the card's width across; 70% white at its core)
+ * ONLY where the mask has gloss, and whose centre follows the angle between the face and the camera, so turning the card (auto
+ * spin or drag) sweeps it across the WHOLE card and every glossed part lights at some angle (QA 59). Takes the card's size in
+ * inches (w, h), the corner radius r (0 = a plain plane), the mask canvas (the card's trim part), the renderer, `mirror` (true
+ * for a back face, whose u runs the other way) and `lift` (inches in front of the face). Returns the Mesh (the caller adds it as
+ * a child of the face, so it turns with it). No z-fighting: it is lifted off the face, writes no depth, and has a polygon
+ * offset; nothing is drawn where the mask is empty (discard). Its mask texture is reached by dispose() through the material's
+ * uniforms (see mount). `mesh.userData.glossBand` = the uniform holding the centre (0..1 of the width), for tests.
+ */
+function glossOverlay(w, h, r, mask, renderer, mirror, lift) {
+  const SH = window.POD_GLOSS_DRAW.SHINE; // (glossParts made sure the module is there)
+  const tx = new THREE.CanvasTexture(mask);
+  tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const centre = { value: SH.bandAt };
+  const slant = THREE.MathUtils.degToRad(SH.bandDeg);
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uMask: { value: tx }, uCentre: centre, uSize: { value: new THREE.Vector2(w, h) }, uBand: { value: new THREE.Vector3(Math.cos(slant), Math.sin(slant), SH.bandWidth) }, uAlpha: { value: SH.bandAlpha } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: [
+      'uniform sampler2D uMask; uniform float uCentre; uniform vec2 uSize; uniform vec3 uBand; uniform float uAlpha; varying vec2 vUv;',
+      'void main() {',
+      '  float m = texture2D(uMask, vUv).a;',
+      '  if (m < 0.02) discard;', // nothing where the mask is empty
+      '  vec2 p = vec2(vUv.x * uSize.x, (1.0 - vUv.y) * uSize.y);', // inches, y down (as the canvas)
+      '  float d = dot(p - vec2(uCentre * uSize.x, 0.5 * uSize.y), uBand.xy);', // distance across the band
+      '  float a = uAlpha * clamp(1.0 - abs(d) / (0.5 * uBand.z * uSize.x), 0.0, 1.0) * m;',
+      '  if (a <= 0.001) discard;',
+      '  gl_FragColor = vec4(1.0, 1.0, 1.0, a);',
+      '}',
+    ].join('\n'),
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2,
+    side: THREE.FrontSide,
+  });
+  let geo;
+  if (r > 0) {
+    geo = new THREE.ShapeGeometry(roundedRect(w, h, r), 24);
+    const uv = geo.attributes.uv;
+    const pos = geo.attributes.position;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, mirror ? 1 - (pos.getX(i) / w + 0.5) : pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
+  } else geo = new THREE.PlaneGeometry(w, h);
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.position.z = lift;
+  mesh.renderOrder = 3;
+  mesh.userData.glossBand = centre;
+  const local = new THREE.Vector3();
+  // How far the centre (0..1 of the width, at mid-height) must travel so the band leaves the card at both ends: the band is
+  // slanted, so at the top and bottom edges it sits (h / 2) * tan(slant) / w to either side of its mid-height centre, plus its
+  // own half-width. The far end from SHINE.bandAt (0.58) is the left edge, so reach = bandAt + that. A tall card (a folded A6
+  // cover) needs more than a business card; with less, its top-left and bottom-right corners would never light (QA 59).
+  const reach = SH.bandAt + ((h / 2) * Math.tan(slant)) / w + SH.bandWidth / 2 / Math.cos(slant);
+  let open = null; // the camera's angle at the opening view (set by mount once the camera is placed; else at the first draw)
+  /** The camera's angle round the face, as described below. Takes the camera. Returns radians. */
+  const angleOf = (camera) => {
+    mesh.worldToLocal(local.copy(camera.position));
+    return Math.atan2(mirror ? -local.x : local.x, local.z);
+  };
+  // mount() calls this right after it places the camera (the card's world position is final then), so the opening view is
+  // exact even when auto-spin has turned the card a little before the face's first draw.
+  mesh.userData.glossOpen = (camera) => {
+    const theta = angleOf(camera);
+    open = Math.abs(theta) < THREE.MathUtils.degToRad(80) ? theta : 0;
+  };
+  // Before each draw: the camera's angle, seen from the face (0 = straight on; positive = the viewer is to the right of it as
+  // they look at it), turned into the band's centre. The opening view puts it at SHINE.bandAt, 58% of the card's width, as the
+  // approved picture g11b (the 3D tab as it opens; ds-check addendum section 3); turning the card +-55 degrees from there
+  // carries it past both edges, so every glossed part lights at some angle (QA 59). A face that does not face the camera when
+  // first drawn (the card's back) counts from straight on instead. A back face reads its u the other way round, so its angle flips.
+  mesh.onBeforeRender = (rend, scene, camera) => {
+    if (open === null) mesh.userData.glossOpen(camera);
+    const theta = angleOf(camera);
+    const turn = THREE.MathUtils.clamp((theta - open) / THREE.MathUtils.degToRad(GLOSS_BAND.turn), -1, 1);
+    centre.value = SH.bandAt + reach * turn;
+    material.uniformsNeedUpdate = true;
+  };
+  return mesh;
+}
+
 function buildMug(m, color, tex, renderer, product, side = product.sides[0]) {
   const g = new THREE.Group();
   const r = m.diameterIn / 2;
@@ -246,11 +357,14 @@ function buildBlock(color, tex, renderer, product) {
   const h = side.printHeightIn;
   const r = Math.min(m.radiusIn != null ? m.radiusIn : 0.1, w / 2 - 0.001, h / 2 - 0.001);
   if (m.clear) return clearBlock(w, h, r, m, tex[side.id], renderer);
-  const face = texture(faceCanvas(m.clear ? '#f7f9fb' : color, designCrop(tex[side.id]), 1600, (1600 * h) / w), renderer);
+  const gl = glossParts(tex[side.id]); // (raised gloss, #306 D2: null unless this side is glossed)
+  const face = texture(faceCanvas(m.clear ? '#f7f9fb' : color, gl ? gl.crop : designCrop(tex[side.id]), 1600, (1600 * h) / w), renderer);
   const edge = m.clear
     ? new THREE.MeshPhysicalMaterial({ color: '#dfeaf0', roughness: 0.05, metalness: 0, transmission: 0.6, transparent: true, opacity: 0.55, thickness: 0.5 })
     : mat('paper', { color: m.edge || '#f4f4f2' });
   const mesh = slab(w, h, r, m.depthIn || 0.5, face, edge, m.material || 'plastic');
+  // The shine's band over the front face: on the face's plane (depth/2 + the bevel), lifted a hair so it never z-fights.
+  if (gl) mesh.add(glossOverlay(w, h, r, gl.mask, renderer, false, (m.depthIn || 0.5) / 2 + Math.min(0.06, (m.depthIn || 0.5) / 4) + 0.004));
   const back = product.sides[1];
   if (!back && (m.plainBack || m.stand)) {
     // Paper items printed on one side (envelopes, books, banners): a plain back,
@@ -280,7 +394,8 @@ function buildBlock(color, tex, renderer, product) {
   }
   // Two-sided items (business cards, ID cards, flyers): the back design on the reverse face.
   const g = new THREE.Group();
-  const bf = texture(faceCanvas(color, designCrop(tex[back.id]), 1600, (1600 * h) / w), renderer);
+  const bgl = glossParts(tex[back.id]); // (#306 D2: the back's own gloss; the back without gloss is built exactly as before)
+  const bf = texture(faceCanvas(color, bgl ? bgl.crop : designCrop(tex[back.id]), 1600, (1600 * h) / w), renderer);
   const backFace = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(w, h, r), 24), mat(m.material || 'plastic', { map: bf }));
   const uv = backFace.geometry.attributes.uv;
   const pos = backFace.geometry.attributes.position;
@@ -288,6 +403,7 @@ function buildBlock(color, tex, renderer, product) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - (pos.getX(i) / w + 0.5), pos.getY(i) / h + 0.5);
   backFace.rotation.y = Math.PI;
   backFace.position.z = -(m.depthIn || 0.5) / 2 - Math.min(0.06, (m.depthIn || 0.5) / 4) - 0.002;
+  if (bgl) backFace.add(glossOverlay(w, h, r, bgl.mask, renderer, true, 0.004)); // (a child of the back face: its local +z faces out, and its u is mirrored the same way)
   g.add(mesh, backFace);
   g.rotation.y = -0.3;
   return g;
@@ -638,9 +754,15 @@ function buildFoldCard(color, tex, renderer, product) {
     p.add(f, b);
     return p;
   };
-  const face = texture(faceCanvas(color, designCrop(tex[side.id]), 1600, Math.round((1600 * h) / w)), renderer);
+  const gl = glossParts(tex[side.id]); // (raised gloss, #306 D2: the cover's gloss, if any)
+  const face = texture(faceCanvas(color, gl ? gl.crop : designCrop(tex[side.id]), 1600, Math.round((1600 * h) / w)), renderer);
   const plain = (shade) => paper({ color: shade, emissive: '#2a2a28' });
   const cover = panel(paper({ map: face, emissive: '#141412' }), plain('#f7f7f4'));
+  if (gl) {
+    // The band over the cover's front plane (the panel's first child), lifted a hair; the cover's plane is unmirrored, even when the card opens from the right.
+    const band = glossOverlay(w, h, 0, gl.mask, renderer, false, 0.004);
+    cover.children[0].add(band);
+  }
   const backPanel = panel(plain('#f4f4f1'), plain('#f1f1ee'));
   backPanel.position.z = -t * 1.5;
   backPanel.rotation.y = d * 1.05; // opened behind the cover, around the fold
@@ -2997,6 +3119,10 @@ export function mount(container, { product, color, textures, spin = true, viewSc
     if (o.userData.viewDir) viewDir = o.userData.viewDir;
     fitted = 0;
     resize();
+    // Raised gloss (#306 D2): each glossed face's band opens at 58% of the card from this view (glossOverlay). Nothing for a
+    // product without gloss (no face carries glossOpen).
+    o.updateMatrixWorld(true);
+    o.traverse((c) => { if (c.userData.glossOpen) c.userData.glossOpen(camera); });
   };
   const ro = new ResizeObserver(resize);
   ro.observe(container);
@@ -3035,7 +3161,12 @@ export function mount(container, { product, color, textures, spin = true, viewSc
         if (o.geometry) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
         // c7 (#210): every texture a material holds (the fabric and paper bump maps too, not only the colour map).
-        mats.forEach((mm) => { for (const v of Object.values(mm)) if (v && v.isTexture) v.dispose(); mm.dispose(); });
+        mats.forEach((mm) => {
+          for (const v of Object.values(mm)) if (v && v.isTexture) v.dispose();
+          // #306 D2: a ShaderMaterial keeps its textures in `uniforms` (the gloss band's mask), not as properties.
+          if (mm.uniforms) for (const u of Object.values(mm.uniforms)) if (u && u.value && u.value.isTexture) u.value.dispose();
+          mm.dispose();
+        });
       });
       envRT.dispose();
       pmrem.dispose();

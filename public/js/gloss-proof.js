@@ -11,7 +11,7 @@
  *    wash, a 1.5 px outline hugging the shapes, a white halo outside it). They show the TRIM area, so they line up;
  *  - the two summary rows (the choice, the lamination), and the second tick of the /proof page.
  * Same origin pictures only; a picture that fails to load leaves its view as an empty box, never a broken-image icon, and
- * nothing throws. Needs common.js (POD) and i18n-gloss.js. Loaded before proof-ui.js.
+ * nothing throws. Needs common.js (POD), i18n-gloss.js and gloss-draw.js (window.POD_GLOSS_DRAW, the shared canvas helpers). Loaded before proof-ui.js.
  *
  * Browser APIs used (checked against MDN, Dec 2026): canvas 2D drawImage with a source rectangle, getImageData, ResizeObserver
  * (its callback only schedules the redraw with requestAnimationFrame, which MDN recommends so it cannot loop), MutationObserver.
@@ -20,8 +20,9 @@
   'use strict';
   const { esc, t, tr } = POD;
 
-  // The editor's look (public/js/editor.js GLOSS_LOOK; build file point 6): the same numbers, so the proof and the editor agree.
-  const LOOK = { violet: '#6b2fb3', tint: 'rgba(107,47,179,.16)', hatchStep: 5.5, hatchLine: 1.5, outline: 1.5, halo: 2.5, haloAlpha: 0.95 };
+  // The canvas helpers (scratch, trimmed, filled, grown, shape, tint) and LOOK live in public/js/gloss-draw.js since stage D2, shared with the
+  // preview (no copies). Loaded before this file.
+  const { LOOK, trimmed, filled, shape, tint } = window.POD_GLOSS_DRAW;
   const VIEWS = ['art', 'only', 'over']; // the order the picture draws them (the first is on the start side)
 
   /**
@@ -110,97 +111,6 @@
       }));
     }
     return pictures.get(url);
-  }
-
-  /** A scratch canvas of a css size, drawn at k pixels per css pixel. Returns { cv, cx }. Why: the tint is built in layers, as the editor does. */
-  function scratch(w, h, k) {
-    const cv = document.createElement('canvas');
-    cv.width = Math.max(1, Math.ceil(w * k));
-    cv.height = Math.max(1, Math.ceil(h * k));
-    const cx = cv.getContext('2d', { willReadFrequently: true });
-    cx.scale(k, k);
-    cx.imageSmoothingQuality = 'high';
-    return { cv, cx };
-  }
-
-  /**
-   * The trim part of a picture drawn into a css-size scratch canvas. Takes the image, the geometry { w, h, b } (inches),
-   * the size and k. Returns the canvas. Why: the proof pictures include the bleed; the three views show the trim so they
-   * line up with each other (#306, point 12). The same fractions crop the print file's picture and the mask (same box).
-   */
-  function trimmed(img, geo, w, h, k) {
-    const full = { w: geo.w + 2 * geo.b, h: geo.h + 2 * geo.b };
-    const ok = geo.w > 0 && geo.h > 0;
-    const sx = ok ? (img.naturalWidth * geo.b) / full.w : 0;
-    const sy = ok ? (img.naturalHeight * geo.b) / full.h : 0;
-    const sw = ok ? (img.naturalWidth * geo.w) / full.w : img.naturalWidth;
-    const sh = ok ? (img.naturalHeight * geo.h) / full.h : img.naturalHeight;
-    const { cv, cx } = scratch(w, h, k);
-    cx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h);
-    return cv;
-  }
-
-  /** `ink` (all-or-nothing alpha) filled with one colour. Returns a canvas. Why: the halo and the outline are the shape in a colour (editor glossFilled). */
-  function filled(ink, w, h, k, color) {
-    const { cv, cx } = scratch(w, h, k);
-    cx.fillStyle = color;
-    cx.fillRect(0, 0, w, h);
-    cx.globalCompositeOperation = 'destination-in';
-    cx.drawImage(ink, 0, 0, w, h);
-    return cv;
-  }
-
-  /** `src` grown by r css pixels in every direction (drawn 16 times round a circle and once in place). Returns a canvas. Why: the outline and halo hug the shape (editor glossGrown). */
-  function grown(src, w, h, k, r) {
-    const { cv, cx } = scratch(w, h, k);
-    for (let i = 0; i < 16; i++) cx.drawImage(src, r * Math.cos((i * Math.PI) / 8), r * Math.sin((i * Math.PI) / 8), w, h);
-    cx.drawImage(src, 0, 0, w, h);
-    return cv;
-  }
-
-  /**
-   * The mask as shape: the trimmed mask with every pixel either fully there or not at all. Takes the mask image, geometry,
-   * size, k. Returns a canvas. Why: the mask's anti-aliased edges would give a soft, uneven outline; the editor makes its
-   * silhouette all-or-nothing too (alpha above 24), so the proof's shapes look like the editor's (#306, point 6).
-   */
-  function shape(mask, geo, w, h, k) {
-    const cv = trimmed(mask, geo, w, h, k);
-    const cx = cv.getContext('2d', { willReadFrequently: true });
-    const data = cx.getImageData(0, 0, cv.width, cv.height);
-    for (let i = 0; i < data.data.length; i += 4) {
-      data.data[i] = data.data[i + 1] = data.data[i + 2] = 0;
-      data.data[i + 3] = data.data[i + 3] > 24 ? 255 : 0;
-    }
-    cx.putImageData(data, 0, 0);
-    return cv;
-  }
-
-  /**
-   * The editor's tint of the shape: halo and outline outside it, violet hatch over the wash inside it. Takes the shape
-   * canvas, size, k. Returns a canvas to lay over the artwork. Why: view «اللمعة فوق التصميم» (#306, point 6 "How gloss
-   * shows"; same drawing as editor.js glossSilhouette, minus the zoom handling).
-   */
-  function tint(ink, w, h, k) {
-    const hatch = scratch(w, h, k);
-    hatch.cx.fillStyle = LOOK.tint;
-    hatch.cx.fillRect(0, 0, w, h);
-    hatch.cx.strokeStyle = LOOK.violet;
-    hatch.cx.lineWidth = LOOK.hatchLine;
-    hatch.cx.beginPath();
-    for (let c = -h; c < w; c += LOOK.hatchStep * Math.SQRT2) { hatch.cx.moveTo(c, 0); hatch.cx.lineTo(c + h, h); } // 45 degrees, top-left to bottom-right
-    hatch.cx.stroke();
-    hatch.cx.globalCompositeOperation = 'destination-in';
-    hatch.cx.drawImage(ink, 0, 0, w, h);
-    const out = scratch(w, h, k);
-    out.cx.globalAlpha = LOOK.haloAlpha;
-    out.cx.drawImage(grown(filled(ink, w, h, k, '#ffffff'), w, h, k, LOOK.halo), 0, 0, w, h);
-    out.cx.globalAlpha = 1;
-    out.cx.drawImage(grown(filled(ink, w, h, k, LOOK.violet), w, h, k, LOOK.outline), 0, 0, w, h);
-    out.cx.globalCompositeOperation = 'destination-out';
-    out.cx.drawImage(ink, 0, 0, w, h);
-    out.cx.globalCompositeOperation = 'source-over';
-    out.cx.drawImage(hatch.cv, 0, 0, w, h);
-    return out.cv;
   }
 
   /**

@@ -5828,6 +5828,20 @@
     return canvasBlob(out);
   }
   /**
+   * The gloss data the preview needs for one side (#306 stage D2, build file point 11): `{ mask }`, a canvas in the SAME box and
+   * scale as the preview's design layer (the whole mockup box at 3x, from exportDesignLayer), whose alpha is where the gloss goes
+   * (glossed text, shapes and logos, and gloss-only shapes; never a photo: the one rule glossCounts), clipped to the trim. It is
+   * built through withGlossOnly (the print export gate: no guides, no tint), so it is exactly what the printer's mask is made of.
+   * The side must be the one shown (the preview loop shows each side before it calls this). Takes the side definition. Returns
+   * null for a side where gloss is not on (the caller then adds no `gloss` key: a side without gloss, or a product without a
+   * gloss option, reaches the preview exactly as before). preview.js draws the «اللمعة» tab and the shine from it; preview3d.js the band.
+   */
+  function glossPreviewData(sd) {
+    if (!glossCfg() || !glossHere(sd.id)) return null;
+    const mask = withGlossOnly(() => canvas.toCanvasElement(3, { left: 0, top: 0, width: W, height: H }), rects(sd.id).trim);
+    return { mask };
+  }
+  /**
    * Adds a glossed side to what "Add to cart" sends (#306): `sides['gloss-<side>']` with the glossed and gloss-only objects
    * (pictures inlined like a printed side's) and its mask file `files['gloss-<side>-print.png']`. Nothing for a side where gloss is off
    * or where nothing shines (the server accepts that; the check list already shows the empty layer). The side must be the one shown.
@@ -9761,9 +9775,11 @@
         });
         continue;
       }
+      const glossData = glossPreviewData(sd); // (raised gloss, #306 D2: null unless gloss is on for this side)
       sides.push({
         side: sd,
         rects: rects(sd.id),
+        ...(glossData ? { gloss: glossData } : {}),
         // With the embroidery on this side drawn over the print.
         design: withGhost(exportDesignLayer(3), 3),
         // Canvas prints: the artwork that wraps round the frame, for the 3D sides.
