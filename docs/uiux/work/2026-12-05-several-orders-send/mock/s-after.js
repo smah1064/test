@@ -32,8 +32,8 @@ const [,, which, langArg] = process.argv; const langs = langArg ? [langArg] : ['
     if (which === 's4b' || which === 's4c') { // diff: 1030 on 7 Dec
       const p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
       const warn = which === 's4c';
-      await run(p, { sub: 'list', orders: O2({ day: '2026-12-10' }, { day: '2026-12-07' }) }, lang);
       if (warn) await setDue(p, '2026-12-09');
+      await run(p, { sub: 'list', orders: O2({ day: '2026-12-10' }, { day: '2026-12-07' }) }, lang);
       await p.evaluate(({ e }) => { document.querySelector('.send-custday').innerHTML = e; }, { e: N.earliest(await p.evaluate(() => POD.day('2026-12-07')), 'POD-1030') });
       if (warn) await p.evaluate(({ m }) => { const n = document.querySelector('.send-panel .notice.warn'); if (n) n.innerHTML = m; else console.log('no warn'); }, { m: N.afterOrder('POD-1030', await p.evaluate(() => POD.day('2026-12-07'))) });
       const kw = await p.evaluate(() => !!document.querySelector('.send-panel .notice.warn'));
@@ -52,8 +52,8 @@ const [,, which, langArg] = process.argv; const langs = langArg ? [langArg] : ['
       await run(p, { sub: 'list', orders: O2({ express: '2026-12-08' }, { day: '2026-12-03' }) }, lang); await panelTop(p); await p.waitForTimeout(300);
       await S.shot(p, 's8-express-late', lang, w);
       p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
-      await run(p, { sub: 'list', orders: O2({ express: '2026-12-08' }, { day: '2026-12-03' }) }, lang);
       await setDue(p, '2026-12-08');
+      await run(p, { sub: 'list', orders: O2({ express: '2026-12-08' }, { day: '2026-12-03' }) }, lang);
       const d3 = await p.evaluate(() => POD.day('2026-12-03'));
       await p.evaluate(({ e }) => { document.querySelector('.send-custday').innerHTML = e; }, { e: N.earliest(d3, 'POD-1030') });
       await p.evaluate(({ m }) => { const n = document.querySelector('.send-panel .notice.warn'); if (n) n.innerHTML = m; }, { m: N.afterOrder('POD-1030', d3) });

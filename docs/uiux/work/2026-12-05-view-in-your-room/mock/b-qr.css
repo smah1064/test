@@ -1,0 +1,12 @@
+/* «شوفه في مكانك» (#323): QR panel (ds-check item 11), designer B. A .card beside the room, computers only.
+   The code: ink on white, 4-module quiet zone inside the white, the drawn code 224 px (never under 192), error level M,
+   no logo, no tint; fixed size (it does not follow the room's zoom). Logical properties only. */
+.ar-qr { width: 312px; flex: none; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; box-sizing: border-box; }
+.ar-qr h4 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.45; color: var(--ink); text-wrap: balance; }
+.ar-qr .ar-qr-code { background: #fff; line-height: 0; }
+.ar-qr .ar-qr-code svg { display: block; shape-rendering: crispEdges; }
+.ar-qr .ar-qr-empty { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: #fff; color: var(--ink-3); }
+.ar-qr p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+.ar-qr .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.ar-qr .btn[aria-busy="true"] { opacity: .75; cursor: progress; }
+.ar-qr .notice { width: 100%; box-sizing: border-box; text-align: start; }

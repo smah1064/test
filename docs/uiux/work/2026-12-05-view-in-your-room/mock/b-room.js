@@ -29,8 +29,9 @@
   };
   const FRAME = { black: '#1d1d1f', white: '#f6f6f4', oak: '#b9895a', walnut: '#5b3b26' }; // poster frame hex, src/products.js
   const PRODUCT = {
-    poster: ['Framed poster', 'بوستر بإطار'], canvas: ['Canvas print', 'لوحة كانفاس'], canvaswide: ['Canvas print', 'لوحة كانفاس'],
-    calligraphypanel: ['Calligraphy panel', 'لوحة كاليجرافي'], prayermat: ['Prayer mat', 'سجادة صلاة'], mug: ['Mug', 'مج'],
+    // the products' own names (src/products.js), as {product} of ar.roomCaption
+    poster: ['Framed Poster', 'بوستر بإطار'], canvas: ['Canvas Print (portrait)', 'لوحة كانفاس (طولية)'], canvaswide: ['Canvas Print (landscape)', 'لوحة كانفاس (عرضية)'],
+    calligraphypanel: ['Tall Calligraphy Wall Panel', 'لوحة كاليجرافي طولية خشب'], prayermat: ['Personalised Prayer Mat', 'سجادة صلاة باسمك'], mug: ['Ceramic Mug', 'مج سيراميك'],
   };
   // Labels of the known-size things (new words: see notes-B.md, for the UX designer to confirm).
   const L = {
@@ -103,10 +104,13 @@
     };
     const line = (x0, y0, x1, y1, attrs) => `<line x1="${r1(X(x0))}" y1="${r1(Y(y0))}" x2="${r1(X(x1))}" y2="${r1(Y(y1))}" ${attrs}/>`;
     /** N2 pill centred on (x cm, y cm), kept inside the drawing (est = estimated px width). */
-    const pill = (x, y, html, { own = false, est } = {}) => {
+    let ZONE = 4; // px kept free on the inline-start side (the ruler and its numbers)
+    const pill = (x, y, html, { own = false, est, free = false } = {}) => {
       const estW = est || Math.max(36, html.replace(/<[^>]+>/g, '').length * 6.9 + 22);
       let cx = X(x);
-      cx = Math.min(Math.max(cx, estW / 2 + 4), W - estW / 2 - 4);
+      const zs = free ? 4 : ZONE;
+      const lo = (s > 0 ? zs : 4) + estW / 2, hi = W - (s > 0 ? 4 : zs) - estW / 2;
+      cx = Math.min(Math.max(cx, lo), hi);
       const cy = Y(y);
       const fw = estW + 40;
       F.push(`<foreignObject x="${r1(cx - fw / 2)}" y="${r1(cy - 14)}" width="${r1(fw)}" height="28"><div xmlns="http://www.w3.org/1999/xhtml" class="b-room-lbl" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><span class="ar-pill${own ? ' is-own' : ''}">${html}</span></div></foreignObject>`);
@@ -122,6 +126,8 @@
     };
     const [pw, ph] = SIZES[product][sizeId];
     const cmText = (n) => label(lang, 'cm', { n });
+    /** a ruler number: plain 12 px 700 --ink-2 text on the wall, just to the inline-end of the tick. */
+    const rnum = (xcm, y, n) => `<text x="${r1(X(xcm) + s * 12)}" y="${r1(Y(y))}" dy="0.35em" text-anchor="start" direction="${lang === 'ar' ? 'rtl' : 'ltr'}" font-size="12" font-weight="700" fill="var(--ink-2)">${num(lang, n)}</text>`;
 
     /** the piece itself: its own picture, --shadow, 1 px edge; size lines on it. */
     function piece(x0, yBottom, { frame } = {}) {
@@ -137,12 +143,14 @@
       P.push(g.join(''));
       if (lines) {
         const gap = (fx + 8 / k); // 8 px beyond the piece (and its frame)
-        P.push(dim(x0, y1 + gap, x1, y1 + gap)); // width, above
-        pill(x0 + pw / 2, y1 + gap, cmText(pw));
+        const gapT = (fx + 13 / k); // the width line sits under the bottom edge (as designer A's 3D size lines), its pill clear of the piece
+        P.push(dim(x0, yBottom - gapT, x1, yBottom - gapT));
+        pill(x0 + pw / 2, yBottom - gapT, cmText(pw), { free: true });
         const xe = s > 0 ? x1 + gap : x0 - gap; // height line on the inline-end side
         // x grows to the inline-end in our cm space (X mirrors), so the inline-end edge is x1
         P.push(dim(x1 + gap, yBottom, x1 + gap, y1));
-        pill(x1 + gap, yBottom + ph / 2, cmText(ph));
+        const ht = cmText(ph), he = ht.replace(/<[^>]+>/g, '').length * 6.9 + 22;
+        pill(x1 + gap + (4 + he / 2) / k, yBottom + ph / 2, ht, { est: he, free: true }); // outside the line
         void xe;
       }
     }
@@ -167,11 +175,10 @@
         tk.push(`M${r1(X(rx))},${r1(Y(y))} h${r1(s * (long ? 8 : 4))}`);
       }
       P.push(`<path data-ruler="270" d="M${r1(X(rx))},${r1(Y(0))} V${r1(Y(270))} ${tk.join(' ')}" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" fill="none"/>`);
-      const lblX = (est) => rx + s * 0 + (12 + est / 2) / k; // pill just to the inline-end of the ruler
-      for (let y = 50; y <= 250; y += 50) pill(lblX(30), y, `<bdi>${num(lang, y)}</bdi>`, { est: 30 });
-      const ceilTxt = label(lang, 'ceiling', { n: 270 });
-      const ceilEst = ceilTxt.replace(/<[^>]+>/g, '').length * 6.9 + 22;
-      pill(lblX(ceilEst), 270 - 9 / k - 4, ceilTxt, { est: ceilEst });
+      for (let y = 50; y <= 250; y += 50) P.push(rnum(rx, y, y));
+      P.push(rnum(rx, 270 - 7 / k, 270).replace('</text>', lang === 'ar' ? ' سم</text>' : ' cm</text>')); // the ceiling
+      ZONE = 10 + 12 + 30; // ruler + its numbers
+
 
       let topOf;
       if (room === 'living') {
@@ -199,9 +206,7 @@
         pill(0, 64, label(lang, 'back', { n: 85 }));
         pill(0, 37, label(lang, 'seat', { n: 45 }));
         pill((t0 + t1) / 2, -25, label(lang, 'sideTable', { n: 50 }));
-        const swTxt = label(lang, 'switch', { n: 120 });
-        const swEst = swTxt.replace(/<[^>]+>/g, '').length * 6.9 + 22;
-        pill(sx + 4 + (6 + swEst / 2) / k, 120, swTxt, { est: swEst });
+        pill(sx, Math.max(85 + 12 / k, 116 - 14 / k), label(lang, 'switch', { n: 120 })); // under the switch, above the sofa
       } else {
         topOf = 110;
         const bw = 80;
@@ -225,9 +230,7 @@
         pill(0, 90, label(lang, 'headboard', { n: 110 }));
         pill(0, 39, label(lang, 'mattress', { n: 55 }));
         pill(tc, -25, label(lang, 'bedside', { n: 55 }));
-        const lt = label(lang, 'lamp', { n: 40 });
-        const le = lt.replace(/<[^>]+>/g, '').length * 6.9 + 22;
-        pill(tc - 13 - (6 + le / 2) / k, 86, lt, { est: le });
+        pill(tc, 95 + 14 / k, label(lang, 'lamp', { n: 40 }));
       }
       // the piece: centred, bottom 25 cm above the furniture, centre never below 150 cm
       const bottom = Math.max(topOf + 25, 150 - ph / 2);
@@ -277,31 +280,29 @@
       void half;
     } else if (room === 'desk') {
       const ABOVE = 32, BELOW = 14;
-      k = Math.min(H / (ABOVE + BELOW), W / 62);
+      k = Math.min(H / (ABOVE + BELOW), W / 58);
       const Htot = (ABOVE + BELOW) * k;
       const oy = (H - Htot) / 2;
       X = (x) => W / 2 + s * x * k;
       Y = (y) => oy + (ABOVE - y) * k;
       const half = W / k / 2;
       P.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--bg)"/>`);
-      P.push(`<rect x="0" y="${r1(Y(-3))}" width="${W}" height="${r1(H - Y(-3))}" fill="var(--line)"/>`);
+      P.push(R(-half - 2, half + 2, -(H / k), -3, FURN, 0)); // the desk's front, to the bottom of the drawing
       P.push(R(-half - 2, half + 2, -3, 0, FURN, 0)); // desk top, 3 cm
-      P.push(R(-half - 2, half + 2, -12, -3, FURN, 0));
       // ruler 0..25 cm, every 1 cm, numbers every 5
       const rx = -half + 8 / k;
       const tk = [];
       for (let y = 0; y <= 25; y += 1) tk.push(`M${r1(X(rx))},${r1(Y(y))} h${r1(s * (y % 5 === 0 ? 8 : 4))}`);
       P.push(`<path data-ruler="25" d="M${r1(X(rx))},${r1(Y(0))} V${r1(Y(25))} ${tk.join(' ')}" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" fill="none"/>`);
-      for (let y = 5; y <= 25; y += 5) {
-        const tx = y === 25 ? label(lang, 'cm', { n: 25 }) : `<bdi>${num(lang, y)}</bdi>`;
-        const e = y === 25 ? 54 : 28;
-        pill(rx + (12 + e / 2) / k, y, tx, { est: e });
-      }
+      for (let y = 5; y <= 20; y += 5) P.push(rnum(rx, y, y));
+      const t25 = label(lang, 'cm', { n: 25 });
+      pill(rx + (12 + 27) / k, 25, t25, { est: 54, free: true });
+      ZONE = 8 + 12 + 22;
       // can 6.6 × 11.5, inline-start side
-      const c0 = -21, c1 = c0 + 6.6;
+      const c0 = -18.5, c1 = c0 + 6.6;
       P.push(`<g id="b-can" data-cm="6.6×11.5">` + R(c0 + 0.4, c1 - 0.4, 0, 0.6, FURN, 0.3) + R(c0, c1, 0.5, 10.9, FURN, 0.4) + R(c0 + 0.6, c1 - 0.6, 10.8, 11.5, FURN, 0.3) + line(c0 + 0.3, 3, c1 - 0.3, 3, SEAM) + line(c0 + 0.3, 8.4, c1 - 0.3, 8.4, SEAM) + '</g>');
       // pencil 17.5 cm lying, inline-end side
-      const p0 = 9.5, p1 = p0 + 17.5, ph2 = 0.8;
+      const p0 = 8.6, p1 = p0 + 17.5, ph2 = 0.8;
       P.push(`<g id="b-pencil" data-cm="17.5×0.8">` + R(p0, p0 + 1.4, 0, ph2, `fill="var(--card)" ${SEAM}`, 0.3) + R(p0 + 1.4, p1 - 2.2, 0, ph2, FURN, 0) + `<path d="M${r1(X(p1 - 2.2))},${r1(Y(0))} L${r1(X(p1))},${r1(Y(ph2 / 2))} L${r1(X(p1 - 2.2))},${r1(Y(ph2))} Z" fill="var(--card)" ${SEAM}/>` + '</g>');
       // the mug: its own picture on a white body, the handle on the inline-end side
       const mw = pw, mh = ph, m0 = -mw / 2, m1 = mw / 2;
@@ -323,10 +324,11 @@
         P.push(dim(m0, mh + g, m1, mh + g));
         pill(0, mh + g, cmText(8.3));
         P.push(dim(m0 - g, 0, m0 - g, mh));
-        pill(m0 - g, mh / 2, cmText(9.7));
+        pill(m0 - g, mh / 2, cmText(9.7), { free: true });
       }
-      pill((c0 + c1) / 2, 11.5 + 6, label(lang, 'can', { a: 6.6, b: 11.5 }));
-      pill((p0 + p1) / 2, 3.2, label(lang, 'pencil', { n: 17.5 }));
+      // the can's and the pencil's labels sit on the desk's front, under each
+      pill((c0 + c1) / 2, -3 - 16 / k, label(lang, 'can', { a: 6.6, b: 11.5 }), { free: true });
+      pill((p0 + p1) / 2, -3 - 16 / k, label(lang, 'pencil', { n: 17.5 }), { free: true });
     }
 
     const defs = `<defs><filter id="b-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="rgb(16,24,40)" flood-opacity=".06"/><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="rgb(16,24,40)" flood-opacity=".06"/><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgb(16,24,40)" flood-opacity=".10"/></filter></defs>`;

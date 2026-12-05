@@ -11,7 +11,7 @@ const jobs0 = [
   { p: 'canvaswide', size: '40x60', colour: 'wrap', views: { dir: [0.16, 0.05, 1], turn: 0, shadow: false } },
   { p: 'calligraphypanel', size: '60x120', colour: 'walnut', views: { dir: [0.1, 0.04, 1], turn: 0, shadow: false } },
   { p: 'prayermat', size: '65x115', colour: 'white', views: { dir: [0, 1.25, 1], turn: 0, shadow: false } },
-  { p: 'mug', size: '11oz', colour: 'white', views: { dir: [0.15, 0.22, 1], turn: 0.85, shadow: true } },
+  { p: 'mug', size: '11oz', colour: 'white', views: { dir: [-0.12, 0.22, 1], turn: 0.85, shadow: true } },
 ];
 const jobs = ONLY ? jobs0.filter((j) => j.p === ONLY) : jobs0;
 (async () => {
