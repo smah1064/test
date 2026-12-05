@@ -89,7 +89,7 @@ The approved pictures are kept as he saw them. Build these two points, not the p
 - the "nothing" lines in `s6b-blanks-nothing` show «POD-1029 · تيشيرت كلاسيك: …»; build «POD-1029، تيشيرت كلاسيك: …»;
 - the per-order lines of the new several-orders message in `s5-message` show «*الطلب:* POD-1010 · ٣ قطع»; build «*الطلب:* POD-1010، ٣ قطع».
 
-English keeps “ · ” in all four. The message for one order is not touched by this note.
+English keeps “ · ” in all four. The message for one order is not touched by this note. The same fault in today's one-order line «*الطلب:* POD-1010 · ٣ قطع» is already with the main chat as issue #345, so this note does not ask for it again.
 
 **(b) The real limit today is 20 pieces in one send, not 50.** The card says "the server's own limit of 50 pieces stays". That is the send route's limit (`src/app.js:12547`). Before the panel opens, the page asks the warehouse about the ticked pieces, and that question refuses more than 20 (`src/warehouse-routes.js:1614`). The page takes the refusal as "can't go together" (`admin.js:1372`), so for anyone with the `wh` right (Operations and Management both, `src/roles.js:78`) 21 ticked pieces open the first piece alone. With several orders, more than 20 ticks is an ordinary case. Nothing new is shown for it; see point 1 under "For the main chat to decide".
 
@@ -179,8 +179,8 @@ Build the server first (section "Server" below), then steps 1 to 6. Step 7 is a 
 |---|---|---|---|
 | `pq.pick.orders.two` (new, `i18n-admin-tools.js` beside :123-131) | 2 orders: {list} | طلبين: {list} | sub line, 2 orders |
 | `pq.pick.orders.few` (new) | {n} orders: {list} | {n} طلبات: {list} | sub line, 3 orders only |
-| `q.orders.few`, `q.orders.many` (kept, `i18n.js:1921-1922`) | {n} orders | {n} طلبات · {n} طلب | sub line, 4 to 10 orders · 11 and more: the count only, no colon, no list |
-| `wh.ws.pc.*` (kept) | 1 piece · 2 pieces · {n} pieces | قطعة واحدة · قطعتين · {n} قطع · {n} قطعة | the heading's count |
+| `q.orders.few`, `q.orders.many` (kept, `i18n.js:1921-1922`) | {n} orders | {n} طلبات / {n} طلب | sub line, 4 to 10 orders · 11 and more: the count only, no colon, no list |
+| `wh.ws.pc.*` (kept) | 1 piece · 2 pieces · {n} pieces | قطعة واحدة / قطعتين / {n} قطع / {n} قطعة | the heading's count |
 | `admin.expressBy` (kept, `i18n.js:1325`; shown through `listed()`) | ⚡ Express · deliver by {date} | ⚡ سريع، يوصل لحد {date} | the heading of an express order |
 | `houses.custDay` (kept, `i18n.js:1759`) | The customer gets it by {date} | العميل لازم يستلم {date} | the heading of any other order |
 
@@ -303,7 +303,7 @@ Examples: «*المجموع:* قطعتين من طلبين», «*المجموع:
 - **Any other case: as today,** the single send of the first ticked piece opens with the approved R2 line (`pq.pick.alone`) and the rest stay ticked. Nothing new is built. The card names two of these cases (blanks at two places, a blank that is short); the full list is today's code, ours to state (`admin.js:1372-1380`):
   1. the sending place is short of a blank (this is also how blanks at two places show up; point 5);
   2. the printer or workshop holds free pieces of ours that would be used first;
-  3. the sender may hand the blanks over (Management, or a storekeeper at that place);
+  3. the sender may hand the blanks over: Management, or an Operations member covering the storekeeper (the cover tick brings `wh.workshop`, `src/roles.js:60-65`, `:124`) who works at the place the blanks leave from (`src/warehouse-routes.js:1646`);
   4. a mix: some ticked pieces take our blanks and some take none (`every`, `:1376`). With several orders this is the common one;
   5. more than 20 pieces ticked (change b);
   6. the warehouse does not answer.
@@ -358,7 +358,7 @@ Nothing to build. Each piece has its own row as today; a send is not stored as o
 | The printer or workshop is gone · has no WhatsApp number · a wrong number | `houseNotFound` · `houseNoWhatsApp` · `houseWhatsApp` | as today (`src/i18n.js:171`, `:175`, `:168`) | as today |
 | The slip | the warehouse's own refusals | as today | as today |
 
-Not from this page: `planJob`, `planBefore` and `jobMoved` (`:12344`, `:12347`) are a planned piece's refusals, and a planned piece has no tick (`admin.js:1326`). The route still answers them to a hand-made request.
+Not from this page: `planJob` (`src/app.js:12344`), `planBefore` and `jobMoved` (`src/app.js:12347`) are a planned piece's refusals, and a planned piece has no tick (`admin.js:1326`). The route still answers them to a hand-made request.
 
 Removed: `sendManyOrders` «دلوقتي بس قطع طلب واحد تتبعت مع بعض.» / “Pieces of one order only can be sent together for now.”
 
@@ -514,4 +514,4 @@ Code read on `uiux/design-work` at `814d07fd` on 5 Dec 2026, after #329 (`bf83e8
 8. The refusals table: `itemNotFound` added; the planned-piece refusals said to be out of this page's reach (check 8).
 9. The line for Management's OK to send, and card S1 quoted in full; #286's full title (check 9, ruling F).
 10. Small: what the total line counts; today's one-order activity line known and left; `dispatch.js:431`; the unused `aria-disabled` test; the English buttons' second row (checks 10 to 13).
-11. Check 14 (today's one-order message line) is not in this note, by ruling B; the note only says the one-order message is not touched.
+11. Check 14 (today's one-order message line) is not in this note, by ruling B; the note only says the one-order message is not touched and that its fault is already with the main chat as #345.

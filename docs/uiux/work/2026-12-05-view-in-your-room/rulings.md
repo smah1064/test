@@ -56,3 +56,18 @@ f. The poster frame's depth joins the two tape measurements.
 Also: the poster's size fix in `preview3d.js` is the «editor» chat's (the file is theirs since this morning), not the
 main chat's as #323 first said. The sample photo room (option c) is not approved and nothing is built from it.
 The notes are posted as separate comments (head and shared parts, part E, part M), each under 60,000 characters.
+
+## 30. After the build notes' check (handoff-check.md: ready with fixes; 5 Dec 2026, 19:36 Cairo time)
+
+a. **Reading 8 (the button on `/product` on a computer) gets a picture, not a ruling in words.** Designer A draws
+   it at 1366 in both languages (`img/v1-ar-1366.png`, `img/v1-en-1366.png`): the same approved button, under the
+   small photos, no sub-line. The notes point to that picture. Management is shown it in the message that asks his
+   OK to send (it is the computer's view of the button he approved on a phone in card V1).
+b. **Reading 14 (the switch, built off) stands as our recommendation to the main chat (M7).** It is not on the
+   cards, so Management is told in the same message: "it is built switched off until it passes the tests on real
+   phones; you say when it goes live". If he says no switch, M7 is dropped.
+c. **The new colours stay inside the window.** `--room-wall`, `--scrim-cam` and `--amber-on-dark` are set on the
+   window's own selector (`.pv-modal`), not in `:root`; the neutral note is `.pv-modal .notice.is-neutral`; the
+   window copies the progress bar's values into its own selector and `public/css/photos.css` is left alone. So the
+   «editor» chat edits no shared block for the look. (If the main chat later wants them site-wide, that is theirs.)
+d. Fixes 3, 4, 6, 7 and 8 of the check are applied as written.
