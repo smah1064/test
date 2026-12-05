@@ -57,6 +57,17 @@ const FRAMES = [
       });
       const file = `${id}-${lang}-${width}.png`;
       await page.screenshot({ path: path.join(IMG, file) });
+      if (phone) {
+        // the whole window at once (the phone scrolls it under the drawing): a taller viewport, same layout
+        const full = await page.evaluate(() => { const b = document.querySelector('#pv .pv-box'); return b.scrollHeight; });
+        if (full > 800) {
+          await page.setViewportSize({ width, height: full });
+          await page.waitForTimeout(300);
+          await page.screenshot({ path: path.join(IMG, file.replace('.png', '-whole.png')) });
+          await page.setViewportSize({ width, height: 800 });
+          await page.waitForTimeout(300);
+        }
+      }
       const m = await page.evaluate(() => {
         const svg = document.querySelector('#b-room-view svg.b-room');
         const k = Number(svg.dataset.k);

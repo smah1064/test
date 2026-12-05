@@ -197,8 +197,8 @@
         // side table 50 cm, inline-end side
         const t0 = sw + 6, t1 = sw + 46;
         P.push(`<g id="b-table" data-cm="40×50">` + R(t0 + 2, t0 + 5, 0, 47, FURN, 0.5) + R(t1 - 5, t1 - 2, 0, 47, FURN, 0.5) + R(t0 + 3, t1 - 3, 14, 17, FURN, 0.5) + R(t0, t1, 46, 50, FURN, 1) + '</g>');
-        // light switch, centre at 120 cm, inline-start side
-        const sx = -sw - 18;
+        // light switch, centre at 120 cm, inline-end side above the side table (its label then stays clear of the piece)
+        const sx = sw + 16;
         P.push(`<g id="b-switch" data-cm="8×8">` + R(sx - 4, sx + 4, 116, 124, SOFT, 1) + R(sx - 1.5, sx + 1.5, 117.8, 122.2, `fill="var(--tone-neutral-bg)" ${SEAM}`, 0.6) + '</g>');
         // labels
         P.push(dim(-sw, -10, sw, -10));
