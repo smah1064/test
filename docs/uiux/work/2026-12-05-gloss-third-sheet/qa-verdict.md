@@ -102,3 +102,43 @@ The six questions are drawn. All six areas (h1 to h6) are covered, and the words
 - **Q6:**
   - Staff cannot open the editor for an unpaid team item. This is new: today the button is always on.
   - The second-change line is a reminder only. Nothing is charged or blocked automatically; extra rounds are agreed with her by message (F4).
+
+## Re-confirmation after the fixes
+
+**Verdict: pass with fixes.** One card line must change before Management sees the sheet (item A); two more lines should change.
+
+**My earlier items**
+1. **Team email: fixed.** `h1h-email-team-after` (AR and EN) reads «🚚 توصيل عادي خلال ٥ أيام عمل من موافقتك على بروفة اللمعة» / "…of your approval of the gloss proof", with no date (ruling 17). `h1f` no longer shows a date counted from the order. It shows the approved T3 first state, «فريقنا بيحط اللمعة» with the line from `gloss.team.working` (ruling 24).
+2. **No Print | Gloss on the team's side at 1366: fixed.** In `h5a-mixed-sheet-en-1366` and `h5b-mixed-front-ar-1366` the side panel shows only the team note (ruling 18).
+3. **Desktop toast over the zoom bar: fixed.** In `h4a-front-done-ar-1366` the toast sits above the zoom bar.
+4. **Proof version: fixed.** h6a shows «نسخة ١», h6b «نسخة ٢» and h6c «نسخة ٣» / "Version 3" (ruling 19).
+5. **Q2 "before" frames: accepted by ruling 20.** U2's tags read "BEFORE (with U1's line)", and its small print says so.
+6. **"Printing starts soon": accepted by ruling 21.** It is listed under "Not drawn".
+7. **Locked-row padding:** stays a build note (rulings 13 and 14).
+- **New since my verdict:**
+  - h6b and h6c show `noApproveAgain` «العميل لسه ما شافش اللمعة بعد التعديل. عدّلها وابعتله البروفة الجديدة الأول.», matching card U6 step 2. h6a keeps the first sentence (ruling 23).
+  - The h1e, h2d and h2e order-page frames have no blue "reviewing" box beside the waiting-for-approval box (ruling 24).
+- **Sums, checked on the frames:**
+  - 330 / 405 (h1b, h1d, h1e);
+  - 380 / 455 (h1c, h1f, h2, h1h-team);
+  - 480 (h5a to h5c, and h5a-cart, with 555 in notes-E);
+  - 430 (h5d);
+  - 240 (h3).
+- **Owner's rules:**
+  - «المطبعة أو الورشة» is used;
+  - the fee is +٥٠ / +EGP 50;
+  - nothing says the card is black printed on white paper;
+  - payment is in advance;
+  - nothing new implies printing in house;
+  - each card names who builds (the «editor» chat for the editor's parts, the main chat for the rest).
+- **Sheet pages:** U1-a to U6-c each end with their question box. Every picture has a BEFORE or AFTER tag, and the U2 BEFORE pictures say "with U1's line". I saw nothing cut and no picture under the wrong step, although I checked the pages only at a reduced size.
+
+**Remaining items**
+
+| # | Where | What and how it should read | How serious | Who fixes it |
+|---|---|---|---|---|
+| A | cards.md U4, "Small print" | The explanation of the price is wrong. h4a is her own gloss after she changed both sides to the front, not a team item. The 380 is a card printed on both sides (200) plus front gloss (180). OLD: "the price in the first picture is 380 (front, with our team placing it)." NEW: "the price in the first picture is 380 (a card printed on both sides, 200, with gloss on the front, 180)." | must fix before Management sees it | UX designer |
+| B | cards.md U5, step 1, English | The quote does not match the frames (h5b, and t02a in the second sheet). OLD: "Our team places the gloss on the front. You see it in a proof first." NEW: "Our team will place the gloss on the front. You'll see it in a proof first." | should fix | UX designer |
+| C | cards.md U4, step 3 | The English twin `h4c-count-en` shows "42 of 500", because the English note is longer. OLD: «٣٢ من ٥٠٠» / "32 of 500" NEW: «٣٢ من ٥٠٠» / "42 of 500" (each in its own picture) | should fix | UX designer |
+
+Once A is fixed, the sheet is ready for Management.

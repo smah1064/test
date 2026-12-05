@@ -118,3 +118,45 @@ window or sheet is at least 44 px high (swatches 40 with the 44 hit area, as the
 pages (the camera page's font error was fixed by serving it from the site's origin); Arabic frames carry no English except
 Safari / Chrome / “Open in browser” (the spec's words) and the brand; no sign-in, no real names. All frames looked at in
 montages.
+
+## Fixes after the consistency check (5 Dec, ds-consistency.md + coordinator's fix round)
+
+**Re-shot frames:** v4 (ar/en 360, ar/en 1366), v4-tabs7-ar-360, v5-ar-360, v6, v7, v8-en, v9 (ar, en), v10a, v10b (camera,
+all 360), v11-ar-360, v12 (ar, en 360), v13-ar-360, v23 (ar, en 360), v24 (ar, en 360), v25 (ar, en at 360 and 1366).
+**New frames:** `v23-ar-1366`, `v23-en-1366` (the two buttons in one row at the photo's corner), `v12-scrolled-ar-360`
+(a shorter phone, 360 × 640, the window scrolled: the view keeps 240 px, the footer stays at the bottom).
+Not touched (B's now): v19–v22 and every b-* file. Note: v19 still shows the old corner buttons on the /design page behind
+its sheet (the page is dimmed under the sheet); re-shoot it with `designButtons(page, lang, 360)` if wanted.
+
+1. **Strip (v12, v13)**: `.notice.is-neutral` (proposed): `--tone-neutral-bg`, `--tone-neutral-ink`, 1 px `--line` border;
+   «بصّ تاني» the white `.btn.btn-sm`, 44 px. Pink `.notice` stays for errors only.
+2. **View at least 240 px on phones (v12, v13, v25)**: `#pv.ar-scroll` (every window of mine has it): the view is
+   `flex: 1 0 240px; min-height: 240px`, `.pv-box` scrolls, `.pv-foot` sticky (as `b-win.css`). The colour note is hidden while
+   a strip shows. At 360 × 800 v12/v13 now fit without scrolling (view ≈ 255 px); v25 scrolls (its last swatch row sits
+   under the sticky footer, which is the scroll state, not a cut); v12-scrolled shows the scroll on a 640 px phone.
+3. **v23**: up to 640 px the two buttons are `.btn.btn-block` stacked under the photo inside the stage card (8 px gap,
+   44 px, both plain white), then the sub-line, like /product (v24). On computers one row in the photo's corner, no sub-line.
+4. **v5 loading**: line 1 «بنجهّز قطعتك بمقاسها الحقيقي…» (600, `--ink-2`); line 2 the bar and «٤٠٪» in its own `<bdi>` at
+   the bar's inline-end (700, tabular). Size lines and labels hidden while loading. The AR button stays full accent with
+   `aria-busy`, a white `.spinner-sm` in place of the cube, no pointer; not dimmed.
+5. **v8-en size pill**: I kept the spec's words and gave the pill **radius 12** whenever it wraps to two lines (one-line
+   size pills keep 999). Max-width stays `calc(100% - 128px)` so it clears the 44 px ✕ plus its 12 px margin on both sides
+   (the 96 px of ds-consistency would let it touch the ✕).
+6. **Camera layer**: in the wall-lost pill the «⚠» is the first item (inline-start, beside the amber border; checked on the
+   zoomed v10a). **No pilot product has four sizes: three is the most** (canvas, canvaswide), so the bar never goes past
+   2 + 1 chips. Proposed tokens (no visual change): `--scrim-cam: rgba(22,24,29,.82)` (the `.stage-hint` value, not the
+   light `--scrim` .38) and `--amber-on-dark: #ffd27a` (the toast's action colour, `styles.css:153`).
+7. **v11**: «حفظ الصورة» hidden (nothing to save).
+- **44 px**: inside `#pv`, every footer button and tick, strip button, choice chip, tab and the «✕» are at least 44 px high
+  up to 820 px wide (the site-wide rule's width, which leaves the editor out). The script checked every phone frame: none
+  under 44. At 1366 the window keeps today's computer sizes (the site has no 44 px rule there).
+
+**What changed in the shared files (B: keep in step)**
+- `win-shared.css`:
+  - new `.notice.is-neutral`;
+  - new `#pv.ar-scroll` phone rules (opt-in class: nothing changes unless `#pv` has it);
+  - the 44 px rules now go up to 820 px and also cover `#pv .side-tab` and `#pv #pv-close` (44 × 44);
+  - `.ar-error .btn` 44 px up to 820 px;
+  - the loading styles changed: `.ar-progress` now sits in a new `.ar-progress-row`, `.ar-pct` is new, `.ar-loading` is weight 600, and `.ar-is-loading` hides `.ar-lines`;
+  - busy buttons: `#pv .btn[aria-busy="true"]` (not dimmed) and a white `.spinner-sm` on the primary button.
+- `win-shared.js`: `addProgress` now writes the sentence without `{p}` and the percentage in a `<bdi class="ar-pct">` after the bar, and adds `ar-is-loading` to `.pv-body`. Same call signature.

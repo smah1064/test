@@ -126,6 +126,7 @@
       const lo = (s > 0 ? zs : 4) + maxW / 2, hi = W - (s > 0 ? 4 : zs) - maxW / 2;
       cx = Math.min(Math.max(cx, lo), hi);
       const cy = Y(y);
+      html = html.replace(': ', ':<br/>'); // the thing on line 1, its size on line 2
       F.push(`<foreignObject x="${r1(cx - maxW / 2)}" y="${r1(cy - 24)}" width="${maxW}" height="48"><div xmlns="http://www.w3.org/1999/xhtml" class="b-room-lbl is-two" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><span class="ar-pill${own ? ' is-own' : ''}">${html}</span></div></foreignObject>`);
     }
     /** a dimension line with 6 px end ticks (white under-stroke), horizontal or vertical, in cm. */
@@ -219,7 +220,7 @@
         pill(0, 64, label(lang, 'back', { n: 85 }));
         pill(0, 37, label(lang, 'seat', { n: 45 }));
         pill((t0 + t1) / 2, -25, label(lang, 'sideTable', { n: 50 }));
-        pill(sx, 85 + 26 / k, label(lang, 'switch', { n: 120 }), { wrap: 120 }); // two lines, under the switch, just above the sofa's back
+        pill(sx, 85 + 26 / k, label(lang, 'switch', { n: 120 }), { wrap: 112 }); // two lines, under the switch, just above the sofa's back
       } else {
         topOf = 110;
         const bw = 80;
