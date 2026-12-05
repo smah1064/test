@@ -10,4 +10,5 @@
 .ar-qr .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 /* busy: not dimmed (ds-consistency item 5): full accent, white 5.01:1, spinner + label; it just cannot be pressed again */
 .ar-qr .btn[aria-busy="true"] { opacity: 1; pointer-events: none; cursor: progress; }
+.ar-qr .btn[aria-busy="true"] .spinner-sm { margin: 0; flex: none; border-color: rgba(255, 255, 255, .45); border-top-color: #fff; }
 .ar-qr .notice { width: 100%; box-sizing: border-box; text-align: start; }

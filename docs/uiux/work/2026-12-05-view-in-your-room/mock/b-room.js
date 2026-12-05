@@ -244,7 +244,7 @@
         pill(0, 80, label(lang, 'headboard', { n: 110 }));
         pill(0, 39, label(lang, 'mattress', { n: 55 }));
         pill(tc, -25, label(lang, 'bedside', { n: 55 }));
-        pill(tc, 95 + 26 / k, label(lang, 'lamp', { n: 40 }), { wrap: 110 });
+        pill(tc, 110 + 30 / k, label(lang, 'lamp', { n: 40 }), { wrap: 110 }); // above the headboard's height, clear of it
       }
       // the piece: centred, bottom 25 cm above the furniture, centre never below 150 cm
       const bottom = Math.max(topOf + 25, 150 - ph / 2);
@@ -277,8 +277,8 @@
         pill(pw / 2 + g, D(m0 + ph / 2), cmText(ph));
       }
       // one tile measured: the centre column, third row (just past the mat)
-      P.push(dim(-30 + 6 / k, D(120 + 3 / k), -30 + 6 / k, D(180 - 3 / k))); // along its inline-start edge
-      pill(0, D(153), label(lang, 'tile', { a: 60, b: 60 }));
+      P.push(dim(-30 + 6 / k, D(120 + 16 / k), -30 + 6 / k, D(180 - 3 / k))); // along its inline-start edge, below the mat's width line
+      pill(2, D(155), label(lang, 'tile', { a: 60, b: 60 }), { wrap: 96 });
       // slippers, 28 cm, toes to the mat, inline-end side below it
       const sl = (cx, d0) => {
         const L0 = d0, L1 = d0 + 28, w = 10;
@@ -288,7 +288,7 @@
       };
       const sd = m0 + ph + 20;
       P.push(`<g id="b-slippers" data-cm="10×28">` + sl(42, sd) + sl(55, sd) + '</g>'); // inline-end column, beside the mat's foot
-      pill(48.5, D(sd + 28 + 14 / k), label(lang, 'slippers', { n: 28 }));
+      pill(48.5, D(sd + 28 + 18 / k), label(lang, 'slippers', { n: 28 }));
       void half;
     } else if (room === 'desk') {
       const ABOVE = 32, BELOW = 14;
@@ -331,10 +331,13 @@
       P.push(line(m0 + 0.15, mh - 0.35, m1 - 0.15, mh - 0.35, 'stroke="rgba(0,0,0,.12)" stroke-width="1"'));
       const g = 8 / k;
       if (lines) {
-        P.push(dim(m0, mh + g, m1, mh + g));
-        pill(0, mh + g, cmText(8.3));
-        P.push(dim(m0 - g, 0, m0 - g, mh));
-        pill(m0 - g, mh / 2, cmText(9.7), { free: true });
+        const gt = 16 / k;
+        P.push(dim(m0, mh + gt, m1, mh + gt));
+        pill(0, mh + gt, cmText(8.3), { free: true });
+        // the height line beyond the handle (inline-end side), its pill outside it: clear of the mug and the can
+        const hx = m1 + 0.75 * 3.6 * (mw / 8.3) + g;
+        P.push(dim(hx, 0, hx, mh));
+        pill(hx + (4 + 30) / k, mh / 2, cmText(9.7), { free: true, est: 60 });
       }
       // the can's and the pencil's labels sit on the desk's front, under each
       pill((c0 + c1) / 2, -3 - 28 / k, label(lang, 'can', { a: 6.6, b: 11.5, c: 330 }), { free: true, wrap: 150 });

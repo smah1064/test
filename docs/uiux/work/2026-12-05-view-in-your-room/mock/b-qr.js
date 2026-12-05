@@ -25,7 +25,7 @@ function qrSvg(text, codePx = 224) {
   return { svg, modules: n, size, cell };
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const SPIN = '<span class="spinner-sm" aria-hidden="true"></span>';
+const SPIN = '<span class="spinner spinner-sm" aria-hidden="true"></span>';
 
 /** The panel's HTML. titleKey: ar.qr.title | ar.qr.titleFloor | ar.qr.titleTable. error: the server's message text. */
 function panel({ lang, titleKey = 'ar.qr.title', url, state = 'ready', error, codePx = 224 }) {
