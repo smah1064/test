@@ -1610,8 +1610,26 @@
     }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
   })();
 
+  /** An iPhone photo (HEIC / HEIF) by its name or type. */
+  const isHeic = (f) => Boolean(f) && (/\.(heic|heif)$/i.test(f.name || '') || /image\/hei[cf]/i.test(f.type || ''));
+  /**
+   * #338: an iPhone photo picked from the Files app arrives as .heic, which most browsers can't open. The server turns it
+   * into a JPEG (nothing kept) and the page goes on with that; any other file comes back as it is. Throws with the
+   * server's words when the photo can't be read.
+   */
+  async function heicToJpeg(file) {
+    if (!isHeic(file)) return file;
+    const r = await fetch('/api/images/heic-to-jpeg', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'x-lang': lang }, body: file });
+    if (!r.ok) {
+      let msg = '';
+      try { msg = (await r.json()).error || ''; } catch (e) { /* not JSON */ }
+      throw new Error(msg || 'heic');
+    }
+    const blob = await r.blob();
+    return new File([blob], String(file.name || 'photo').replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' });
+  }
   window.POD = {
-    backStep,
+    backStep, isHeic, heicToJpeg,
     get lang() {
       return lang;
     },

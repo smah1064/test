@@ -42,6 +42,7 @@ const MESSAGES = {
   aiNeedName: { en: 'Type a name first.', ar: 'اكتب الاسم أولًا.' },
   aiLimit: { en: 'You\'ve used today\'s AI help. Try again tomorrow.', ar: 'خلّصت رصيد النهارده من المساعدة. جرّب بكرة.' },
   enhanceBad: { en: 'This photo couldn\'t be improved.', ar: 'معرفناش نحسّن الصورة دي.' },
+  heicBad: { en: 'This iPhone photo couldn\'t be opened. Try sharing it again as a JPEG.', ar: 'صورة الآيفون دي مفتحتش. جرّب تبعتها تاني كـ JPEG.' },
   priceChanged: { en: 'Prices changed since you added these items. Please check the new total and place the order again.', ar: 'الأسعار اتغيرت من وقت ما ضفت المنتجات. راجع الإجمالي الجديد واطلب تاني.' },
   badPrice: { en: 'Enter a valid price (a number; prices cannot go below 1)', ar: 'اكتب سعرًا صحيحًا (رقم، والسعر لا يقل عن 1)' },
   badCost: { en: 'Enter a valid amount (a number, 0 or more)', ar: 'اكتب مبلغًا صحيحًا (رقم، صفر أو أكثر)' },

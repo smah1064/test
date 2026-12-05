@@ -111,6 +111,9 @@ const calendarGrid = require('./calendar-grid');
 const captchaMod = require('./captcha');
 let sharpModule = null;
 const sharp = () => (sharpModule ||= require('sharp'));
+// (heic-convert, owner's OK 5 Dec 2026, #338: loaded on the first iPhone photo only; its decoder is plain JavaScript.)
+let heicModule;
+const heicConvert = (o) => (heicModule ||= require('heic-convert'))(o);
 let printfilesModule = null;
 const printfiles = new Proxy({}, { get: (_, key) => (printfilesModule ||= require('./printfiles'))[key] });
 const artwork = require('./artwork');
@@ -842,6 +845,9 @@ const DEFAULT_LIMITS = {
   importImage: [{ max: 120, ms: 10 * 60e3 }, { max: 600, ms: 24 * 3600e3 }],
   takedown: [{ max: 5, ms: 3600e3 }, { max: 20, ms: 24 * 3600e3 }],
   removeBgAll: [{ max: 1500, ms: 24 * 3600e3 }],
+  // iPhone photos (HEIC) turned into JPEG for the editor and the photo pages (#338): per visitor, and for the whole shop.
+  heic: [{ max: 40, ms: 10 * 60e3 }, { max: 200, ms: 24 * 3600e3 }],
+  heicAll: [{ max: 3000, ms: 24 * 3600e3 }],
   // Customer accounts: sign-in attempts, new accounts, password-reset emails.
   accountLogin: [{ max: 10, ms: 15 * 60e3 }, { max: 60, ms: 24 * 3600e3 }],
   oauthStart: [{ max: 40, ms: 15 * 60e3 }, { max: 400, ms: 24 * 3600e3 }], // Google/Facebook sign-in started (per IP)
@@ -2822,6 +2828,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       res.set('X-Scale', String(out.scale));
       res.set('Access-Control-Expose-Headers', 'X-Scale');
       res.type(out.format).send(out.data);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ---------- iPhone photos (HEIC) as JPEG (#338) ----------
+  // The iPhone keeps its photos as HEIC; a .heic from the Files app reaches the site as it is, and most browsers (and the
+  // shop's image tool) cannot open it. The photo is turned into a JPEG here and sent back; nothing is kept. One at a time
+  // (the decoder is plain JavaScript), the longest side at most 4096 px. Owner's OK for the package, 5 Dec 2026.
+  const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'mif2']);
+  const isHeic = (b) => b.length > 12 && b.toString('latin1', 4, 8) === 'ftyp' && HEIC_BRANDS.has(b.toString('latin1', 8, 12));
+  let heicChain = Promise.resolve();
+  app.post('/api/images/heic-to-jpeg', express.raw({ type: ['image/heic', 'image/heif', 'application/octet-stream'], limit: '25mb' }), async (req, res, next) => {
+    try {
+      const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      if (!isHeic(buf)) throw new HttpError(400, 'heicBad');
+      rateLimit(req, 'heic');
+      rateLimit(req, 'heicAll', '*');
+      const job = heicChain.then(async () => {
+        const jpeg = await heicConvert({ buffer: buf, format: 'JPEG', quality: 0.92 });
+        return sharp()(Buffer.from(jpeg)).rotate().resize({ width: 4096, height: 4096, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+      });
+      heicChain = job.catch(() => {});
+      let out;
+      try { out = await job; } catch (e) { throw new HttpError(400, 'heicBad'); }
+      res.set('Cache-Control', 'no-store');
+      res.type('jpeg').send(out);
     } catch (e) {
       next(e);
     }
