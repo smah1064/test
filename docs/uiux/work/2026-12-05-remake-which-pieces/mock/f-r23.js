@@ -10,7 +10,7 @@ function inject(cfg) {
   const card = [...document.querySelectorAll('.help-report')].find((c) => c.textContent.includes(cfg.productWord));
   const kind = card.querySelector('.help-report-kind');
   const p = document.createElement('p'); p.className = 'help-report-kind';
-  p.innerHTML = `<span class="muted">${cfg.label}</span> <strong><bdi>${list}</bdi></strong>`;
+  p.innerHTML = `<span class="muted">${cfg.label}</span> <strong><bdi>${list.replace(/(و\S+ كمان|and \d+ more)$/, '<span style="white-space:nowrap">$1</span>')}</bdi></strong>`;
   kind.insertAdjacentElement('beforebegin', p);
   const note = card.querySelector('.help-text'); if (note) note.textContent = cfg.note;
   const st = document.querySelectorAll('.status-label')[0]; st.textContent = cfg.line.replace('{l}', list);

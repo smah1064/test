@@ -47,7 +47,7 @@ async function sheet(browser, { page: name, out, lang, width, height, crops }) {
   say(m.dir === (lang === 'ar' ? 'rtl' : 'ltr'), 'direction ' + m.dir);
   await page.screenshot({ path: path.join(IMG, out + '.png'), fullPage: true });
   for (const c of crops || []) {
-    const box = await page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: 0, y: Math.max(0, r.top + window.scrollY), width: window.innerWidth, height: r.height }; }, c.sel);
+    const box = await page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: Math.max(0, r.left), y: Math.max(0, r.top + window.scrollY), width: r.width, height: r.height }; }, c.sel);
     if (box) await page.screenshot({ path: path.join(IMG, c.out + '.png'), fullPage: true, clip: box });
     else say(false, 'crop ' + c.out + ': ' + c.sel + ' not found');
   }
@@ -73,7 +73,9 @@ async function sheet(browser, { page: name, out, lang, width, height, crops }) {
     say(r.errors.length === 0, 'no console errors' + (r.errors.length ? ': ' + r.errors.join(' | ').slice(0, 300) : ''));
     say(r.wide <= 0, 'nothing wider than the screen');
     console.log('       the sheet on screen: ' + r.sheet.w + ' x ' + r.sheet.h + ' px (' + r.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.tiers));
-    await sheet(browser, { page: 'fa-f15-key-phone.html', out: 'f15-' + lang + '-360', lang, width: 736, height: 780 });
+    // two phones of 360 side by side (colour | grey scale): the picture is 736 wide; each phone is also saved alone
+    await sheet(browser, { page: 'fa-f15-key-phone.html', out: 'f15-' + lang + '-360', lang, width: 736, height: 780,
+      crops: [{ sel: '#pair-colour', out: 'f15-' + lang + '-360-colour' }, { sel: '#pair-grey', out: 'f15-' + lang + '-360-grey' }] });
   }
   await browser.close();
   console.log(failed ? failed + ' check(s) failed' : 'all checks passed');

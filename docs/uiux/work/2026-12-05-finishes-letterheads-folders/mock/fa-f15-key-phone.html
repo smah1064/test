@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f15 · The key at phone scale, colour beside grey scale (#340)</title>
+<!-- f15 of #340 (Lot A, prefix fa-): two phones of 360 px side by side. The first is in colour; the second is the SAME content
+     in grey scale (one CSS filter, nothing redrawn), to show that no finish is told by colour alone.
+     Each phone holds: (1) today's real editor at 360 x 780 with the sample letterhead and its four finishes at the sheet's true
+     size (the picture ../img/f15-editor-<lang>-360.png, taken from a local copy of the shop by fa-shoot.js / fa-f15-editor.js);
+     (2) the four finishes on the four papers; (3) the smaller sizes of the size floor.
+     Arabic by default; ?lang=en for English. Open it 736 px wide or more. -->
+<link rel="stylesheet" href="fa-fonts.css">
+<link rel="stylesheet" href="../../../../../public/css/styles.css">
+<link rel="stylesheet" href="finish.css">
+<link rel="stylesheet" href="fa.css">
+<style>
+  .fa-page.fa-pair-page { max-width: 736px; overflow-x: visible; }
+  .fa-pair { display: grid; grid-template-columns: repeat(2, 360px); gap: 16px; justify-content: center; align-items: start; }
+  .fa-pair > div { min-width: 0; }
+  .fa-pair-head { margin: 0 8px 6px; font-size: 14px; font-weight: 700; line-height: 1.4; }
+  .fa-shot { display: block; width: 360px; height: 780px; margin: 0 0 10px; box-shadow: 0 0 0 1px var(--line); background: #fff; }
+  .fa-shot-none { box-sizing: border-box; display: grid; place-items: center; width: 360px; height: 200px; margin: 0 0 10px; padding: 16px; border: 1px dashed var(--ink-3); font-size: 13px; color: var(--ink-2); text-align: center; }
+</style>
+</head>
+<body class="fa-sheet">
+<main class="fa-page fa-pair-page" id="page"></main>
+<script src="finish-draw.js"></script>
+<script src="finish-data.js"></script>
+<script src="finish-words.js"></script>
+<script src="finish-art.js"></script>
+<script src="finish-parts.js"></script>
+<script src="fa-lib.js"></script>
+<script src="fa-key.js"></script>
+<script>
+FA.ready(async function () {
+  const page = document.getElementById('page'), p = FA.p;
+  page.appendChild(FA.el('<h1 class="fa-title">' + p(['The key at phone scale: in colour, and the same in grey scale', 'المفتاح بمقاس الموبايل: بالألوان، ونفسه أبيض وأسود']) + '</h1>'));
+  page.appendChild(FA.el('<p class="fa-note">' + p(FA_KEY.words.twoCues) + ' ' + p(['Sample numbers, not a quote.', 'أرقام للتوضيح، مش عرض سعر.']) + '</p>'));
+  const pair = FA.el('<div class="fa-pair"></div>');
+  page.appendChild(pair);
+  const src = '../img/f15-editor-' + FA.lang + '-360.png';
+  const ok = await new Promise((done) => { const i = new Image(); i.onload = () => done(true); i.onerror = () => done(false); i.src = src; });
+  const col = (id, title, grey) => {
+    const d = FA.el('<div id="' + id + '"' + (grey ? ' class="fa-grey"' : '') + '><p class="fa-pair-head">' + p(title) + '</p></div>');
+    d.appendChild(ok
+      ? FA.el('<img class="fa-shot" src="' + src + '" width="360" height="780" alt="' + p(['Today\'s editor on a phone with the sample letterhead: four finishes on the Finishes layer', 'المحرر النهارده على الموبايل وفيه الليترهيد المثال: أربع تشطيبات على طبقة التشطيبات']) + '">')
+      : FA.el('<p class="fa-shot-none">' + p(['The editor picture is taken from a local copy of the shop: run fa-shoot.js with the shop running.', 'صورة المحرر بتتاخد من نسخة محلية من المتجر: شغّل fa-shoot.js والمتجر شغّال.']) + '</p>'));
+    FA_KEY.four(d);
+    FA_KEY.sizes(d, { passes: FA_KEY.FOUR.concat(['hotfoil-silver', 'hotfoil-holo', 'hotfoil-glitter', 'hotfoil-white']) });
+    if (grey) d.querySelectorAll('section[id]').forEach((s) => s.removeAttribute('id'));
+    pair.appendChild(d);
+  };
+  col('pair-colour', ['In colour', 'بالألوان'], false);
+  col('pair-grey', ['The same in grey scale', 'نفسه أبيض وأسود'], true);
+});
+</script>
+</body>
+</html>
