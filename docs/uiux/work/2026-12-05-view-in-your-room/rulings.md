@@ -21,3 +21,10 @@
 16. **The prayer mat's sample design is the site's own «بتصميم جاهز» picture** for that product (a gift design), as the spec's rule picks it; kept. The calligraphy panel shows the template's own sample family name, not a customer's.
 17. **The rooms stay calm and neutral on purpose** (line drawings in the site's neutral tokens) so the customer's piece is the only colour; the reviewer is asked whether that reads as "best quality and rich" or needs more warmth.
 18. **Checked by me on the Arabic room frames:** one scale per drawing (the designer's numbers are in notes-B.md), labels readable, no real names, the QR panel beside the room on a computer.
+
+## Rulings after my look at the window and camera frames (5 Dec, evening)
+
+19. **The designer's seven layout decisions stand** (notes-A): on phones the title and «✕» share the first line and the tabs wrap on their own; the footer is hint, then both ticks, then the AR button beside «حفظ الصورة» (and «اطلبه بالمقاس ده» as the one primary button on `/product`); a computer's 3D tab shows «شوفه في أوضة» because a computer cannot open AR; the error's second button reads «شوفه في أوضة»; under the view the order is view, strip, colour note, choices, footer; the hint frames show no piece (it appears once a surface is found) while the size pill shows from the start.
+20. **Sample designs for the landscape canvas and the mug** are ones the site really offers on those products (`st-vintage-70s-sunset`, `st-up-bokra`), not the ones in the designed-pictures index, which those products do not offer. Both designers' frames show the same pieces (checked by me).
+21. **Open, waiting for the consistency check:** the strip's tone (it reads as an error in v12 and v13); the small 3D view on a 360 phone when the strip, colour note and choices are all open; the two stacked buttons on `/design`; the loading line.
+22. **Checked by me on the Arabic window and camera frames:** the three "before" frames are today's pages; the camera view is a drawn stand-in; no real names, no licensed art; the words match the spec's section 3.

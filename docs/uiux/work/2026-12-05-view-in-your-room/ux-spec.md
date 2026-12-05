@@ -16,79 +16,59 @@ Product-page design: the main photo's (`poster`, `canvas`), else the «بتصم�
 
 ## 2. Journeys
 
-**One button, two names, never a false promise.** The page knows the phone before showing anything (`canActivateAR`, plus the in-app check).
-- Can do AR: «شوفه في مكانك» / “View in your room”.
-- Cannot (phone or computer): «شوفه في أوضة» / “See it in a room” (opens «في أوضة»).
-- In-app browser: the button stays; it opens the in-app message.
+**One button, two names, never a false promise** (the page checks `canActivateAR` and the in-app browser first): «شوفه في مكانك» where AR works; «شوفه في أوضة» (opens «في أوضة») elsewhere; in an in-app browser the button opens the in-app sheet.
 
-**Android Chrome with AR (WebXR, in the page)**
-1. Tap the button (B, C: window opens on «ثلاثي الأبعاد» with size lines; A: already there).
-2. «شوفه في مكانك» in the footer → loading with progress → the browser may ask for the camera.
-3. Moving hint for the surface → the piece appears at the chosen size; size chip at the top.
-4. Drag to move. No pinch resize (fixed scale); size chips change it in place (Q2).
-5. Wall lost → message; found → it hides.
-6. «✕» or phone Back → the window, strip «رجعت من الكاميرا», choices row open, «بصّ تاني».
+**Android Chrome (WebXR, in the page).** 1. Button (B, C: window opens on «ثلاثي الأبعاد» with size lines). 2. «شوفه في مكانك» in the footer → loading with progress → camera prompt. 3. Moving hint → piece at the chosen size, size chip on top. 4. Drag to move; no pinch resize; size chips change it in place (Q2). 5. Lost → message. 6. «✕» or Back → window, strip `ar.back`, choices open, «بصّ تاني».
 
-**iPhone (Safari, Chrome; AR Quick Look, Apple's screen)**
-1. As Android to loading (progress includes making Apple's file).
-2. Apple's screen opens in the phone's language, with its own hint and close button. We add nothing there.
-3. On tap, our window already shows a strip under 3D: `ar.iosAfter`. It does not need to know when Apple's screen closed (no event is documented).
-4. Back on the page: change a choice, «بصّ تاني».
+**iPhone (Safari, Chrome; Apple's AR Quick Look).** 1. As Android to loading (includes making Apple's file). 2. Apple's screen, in the phone's language, its own hint and close; we add nothing. 3. On tap our window already shows `ar.iosAfter` (no event says when Apple's screen closed). 4. Back: change, «بصّ تاني».
 
-**Phone that cannot do AR** (no ARCore, Huawei without Google, any Android browser but Chrome in the pilot)
-1. «شوفه في أوضة» → the window on «في أوضة» + one kind line (`ar.noAr`), room chips, choices row.
-2. «ثلاثي الأبعاد» still there; with no WebGL (`pv.no3d`) the room still works (a drawing, not 3D).
+**No AR** (no ARCore, Huawei without Google, any Android browser but Chrome in the pilot). «شوفه في أوضة» → «في أوضة» + `ar.noAr`, room chips, choices. «ثلاثي الأبعاد» stays; with no WebGL (`pv.no3d`) the room still works.
 
-**In-app browser (Instagram, Facebook, TikTok, Google app on iPhone)**
-1. The button opens a sheet: open in Safari / Chrome, how, «نسخ الرابط», and «شوفه في أوضة» so nobody is stuck.
-2. B, C: the link is the page with product, colour, size (`/design` reads `size`: `design.js:143`).
-3. A: a draft lives only in that app's browser, so the plain link loses it. «انسخ رابط تصميمك» makes a private link (as «شارك»; the editor opens `?share=`, `editor.js:303-311`) (Q4).
+**In-app browser (Instagram, Facebook, TikTok, Google app on iPhone).** A sheet: open in Safari / Chrome, how, «نسخ الرابط», «شوفه في أوضة». B, C: the link carries product, colour, size (`design.js:143`). A: the draft lives only in that app's browser, so «انسخ رابط تصميمك» makes a private link (as «شارك»; `?share=`, `editor.js:303-311`) (Q4).
 
-**Computer**
-1. «شوفه في أوضة» → window on «في أوضة», QR panel beside the room.
-2. B, C: code at once. A: «اعمل الكود» makes the private link first (Q4).
-3. The phone opens the same piece, size and colour, then its own journey.
+**Computer.** «شوفه في أوضة» → room + QR panel. B, C: code at once; A: «اعمل الكود» first (Q4). The phone opens the same piece, size and colour.
 
 ## 3. States and words
 
 New keys `ar.*`, written `key` · English · Arabic. `{w}`, `{h}` in the page's digits through `POD.num`; dimensions inside `<bdi>`.
 
-| State | Where | Key · English · Arabic |
-|---|---|---|
-| Button (AR) | footer of 3D tab; B, C picture | `ar.btn` · View in your room · «شوفه في مكانك» |
-| Button (no AR) | same | `ar.btnRoom` · See it in a room · «شوفه في أوضة» |
-| Sub-line under the button (B, C phone) | under button | `ar.btnSub` · See your piece at its real size before you order. It's made just for you. · «شوف قطعتك بمقاسها الحقيقي قبل ما تطلبها. بتتعمل مخصوص ليك.» |
-| Loading | over the 3D view, bar + % | `ar.loading` · Getting your piece ready at its real size… {p}% · «بنجهّز قطعتك بمقاسها الحقيقي… {p}٪» |
-| Camera asked | Android, before | `ar.camera` · Allow the camera when your browser asks, to see the piece in your room. · «اسمح بالكاميرا لما المتصفح يسألك، عشان تشوف القطعة في مكانك.» |
-| Hint, wall | Android AR, animated | `ar.hint.wall` · Move your phone slowly and point it at the wall · «حرّك موبايلك ببطء ووجّهه على الحيطة» |
-| Hint, floor (mat) | | `ar.hint.floor` · Move your phone slowly and point it at the floor · «حرّك موبايلك ببطء ووجّهه على الأرض» |
-| Hint, table (mug) | | `ar.hint.table` · Move your phone slowly and point it at the table · «حرّك موبايلك ببطء ووجّهه على الترابيزة» |
-| Placed | Android AR, 4 s | `ar.placed` · Drag it to move it. This is its real size. · «اسحبها بصباعك عشان تحركها. ده مقاسها الحقيقي.» |
-| Size chip | Android AR, top | `ar.sizeNow` · {size} · «{size}» (the size words below) |
-| Wall lost | Android AR | `ar.lost.wall` · Lost the wall. Point your phone back at it slowly. · «تهنا عن الحيطة. رجّع الموبايل عليها ببطء.» (`ar.lost.floor` «…عن الأرض…» / “…the floor…”, `ar.lost.table` «…عن الترابيزة…» / “…the table…”) |
-| Not found after 15 s | Android AR | `ar.hard` · A plain wall is hard to find. Turn on more light or point at a frame or a switch. · «الحيطة السادة صعب نلاقيها. نوّر الأوضة أكتر أو وجّه على برواز أو مفتاح نور.» |
-| Back from AR | strip over choices | `ar.back` · Back from the camera. Change the size or colour here and look again. · «رجعت من الكاميرا. غيّر المقاس أو اللون هنا وبصّ تاني.» |
-| iPhone strip | under 3D after tap | `ar.iosAfter` · When you're done, change the size or colour here and look again. · «لما تخلص، غيّر المقاس أو اللون هنا وبصّ تاني.» |
-| Look again | strip button | `ar.again` · Look again · «بصّ تاني» |
-| Error, AR failed (camera refused, AR would not start: one message, the phone does not say which) | window, `.notice` | `ar.failed` · The camera didn't open. If your browser asked about the camera, allow it and try again, or see it in a room. · «الكاميرا مافتحتش. لو المتصفح سألك عن الكاميرا اسمح بيها وجرّب تاني، أو شوفها في أوضة.» + `net.retry` «جرّب تاني» + `ar.btnRoom` |
-| Error, piece not prepared | | `ar.prepFailed` · We couldn't get your piece ready. Try again. · «معرفناش نجهّز قطعتك. جرّب تاني.» + `net.retry` |
-| Offline | | reuse `msg.network` · No internet connection… · «مفيش اتصال بالإنترنت…» + `net.retry` |
-| No-AR line | under room | `ar.noAr` · Your phone can't open the camera view for this, so here is a room at the real size. · «موبايلك مش بيفتح الكاميرا للقطع دي، فرسمنالك أوضة بالمقاس الحقيقي.» |
-| Room honesty | under room | `ar.roomNote` · A drawing at true scale, not a photo of your home. · «رسم بالمقاس الحقيقي، مش صورة لبيتك.» |
-| In-app sheet title | sheet | `ar.inapp.title` · Open in Safari to see it in your room · «افتحها في Safari عشان تشوفها في مكانك» (Android: `ar.inapp.titleAndroid` “…in Chrome…” «…في Chrome…») |
-| In-app how | | `ar.inapp.how` · Tap ⋯ at the top, then “Open in browser”. Or copy the link and paste it there. · «دوس على ⋯ فوق واختار “Open in browser”، أو انسخ الرابط وحطه هناك.» |
-| Copy link | | reuse `share.copy` · Copy link · «نسخ الرابط»; done reuse `share.copied` |
-| Copy design link (A) | | `ar.inapp.copyDesign` · Copy a link to your design · «انسخ رابط تصميمك» |
-| QR title | QR panel | `ar.qr.title` · Scan with your phone to see your piece on your wall · «امسح الكود بموبايلك وشوف قطعتك على حيطتك» (`ar.qr.titleFloor` «…على الأرض» / “…on your floor”, `ar.qr.titleTable` «…على ترابيزتك» / “…on your table”) |
-| QR line | | `ar.qr.line` · Same design, size and colour. A phone that can't open the camera view shows a room instead. · «نفس التصميم والمقاس واللون. الموبايل اللي مش بيفتح الكاميرا هيوريك أوضة بدالها.» |
-| QR, editor | | `ar.qr.make` · Make the code · «اعمل الكود»; `ar.qr.makeNote` · This saves a private link to your design. · «ده بيحفظ رابط خاص لتصميمك.» |
-| QR making | | `ar.qr.making` · Making the code… · «بنعمل الكود…» |
-| QR errors | | server `tooFast` «محاولات كتير. استنى دقيقة وجرّب تاني.»; `captchaFailed`; `captcha.noLoad`; `msg.network` (all exist) |
-| Colour note | 3D tab with AR, room tab, AR strip | `ar.colourNote` · This shows the size and the place. Light changes colours, so check them in «{tab}». · «ده بيوريك المقاس والمكان. النور بيغيّر الألوان، فشوف الألوان في «{tab}».» (`{tab}` = `pv.proof` «ألوان الطباعة» / “Print colours”, or `pv.proof.make` «الألوان النهائية» / “Final colours” for the panel) |
-| Size lines tick | 3D footer | `ar.lines` · Size lines · «خطوط المقاس» |
-| Room tab | window tabs | `ar.roomTab` · In a room · «في أوضة» |
-| Room chips | | `ar.room.living` Living room «الصالة» · `ar.room.bedroom` Bedroom «أوضة النوم» · `ar.room.prayer` Prayer corner «ركن الصلاة» · `ar.room.desk` Desk «المكتب» |
-| Product page link | window foot (C) | `ar.orderThis` · Order this size · «اطلبه بالمقاس ده» (to `/design?id&product&color&size`) |
+Inside Android AR only: hints, placed, size chip, lost, not found. iPhone strip: under the 3D view. Colour note: 3D tab, room tab, strips.
+
+| State | Key · English · Arabic |
+|---|---|
+| Button (AR) | `ar.btn` · View in your room · «شوفه في مكانك» |
+| Button (no AR) | `ar.btnRoom` · See it in a room · «شوفه في أوضة» |
+| Sub-line under the button (B, C phone) | `ar.btnSub` · See your piece at its real size before you order. It's made just for you. · «شوف قطعتك بمقاسها الحقيقي قبل ما تطلبها. بتتعمل مخصوص ليك.» |
+| Loading | `ar.loading` · Getting your piece ready at its real size… {p}% · «بنجهّز قطعتك بمقاسها الحقيقي… {p}٪» |
+| Camera asked | `ar.camera` · Allow the camera when your browser asks, to see the piece in your room. · «اسمح بالكاميرا لما المتصفح يسألك، عشان تشوف القطعة في مكانك.» |
+| Hint, wall | `ar.hint.wall` · Move your phone slowly and point it at the wall · «حرّك موبايلك ببطء ووجّهه على الحيطة» |
+| Hint, floor (mat) | `ar.hint.floor` · Move your phone slowly and point it at the floor · «حرّك موبايلك ببطء ووجّهه على الأرض» |
+| Hint, table (mug) | `ar.hint.table` · Move your phone slowly and point it at the table · «حرّك موبايلك ببطء ووجّهه على الترابيزة» |
+| Placed | `ar.placed` · Drag it to move it. This is its real size. · «اسحبها بصباعك عشان تحركها. ده مقاسها الحقيقي.» |
+| Size chip | `ar.sizeNow` · {size} · «{size}» (the size words below) |
+| Wall lost | `ar.lost.wall` · Lost the wall. Point your phone back at it slowly. · «تهنا عن الحيطة. رجّع الموبايل عليها ببطء.» (`ar.lost.floor` «…عن الأرض…» / “…the floor…”, `ar.lost.table` «…عن الترابيزة…» / “…the table…”) |
+| Not found after 15 s | `ar.hard` · A plain wall is hard to find. Turn on more light or point at a frame or a switch. · «الحيطة السادة صعب نلاقيها. نوّر الأوضة أكتر أو وجّه على برواز أو مفتاح نور.» |
+| Back from AR | `ar.back` · Back from the camera. Change the size or colour here and look again. · «رجعت من الكاميرا. غيّر المقاس أو اللون هنا وبصّ تاني.» |
+| iPhone strip | `ar.iosAfter` · When you're done, change the size or colour here and look again. · «لما تخلص، غيّر المقاس أو اللون هنا وبصّ تاني.» |
+| Look again | `ar.again` · Look again · «بصّ تاني» |
+| Error, AR failed (camera refused, AR would not start: one message, the phone does not say which) | `ar.failed` · The camera didn't open. If your browser asked about the camera, allow it and try again, or see it in a room. · «الكاميرا مافتحتش. لو المتصفح سألك عن الكاميرا اسمح بيها وجرّب تاني، أو شوفها في أوضة.» + `net.retry` «جرّب تاني» + `ar.btnRoom` |
+| Error, piece not prepared | `ar.prepFailed` · We couldn't get your piece ready. Try again. · «معرفناش نجهّز قطعتك. جرّب تاني.» + `net.retry` |
+| Offline | reuse `msg.network` · No internet connection… · «مفيش اتصال بالإنترنت…» + `net.retry` |
+| No-AR line | `ar.noAr` · Your phone can't open the camera view for this, so here is a room at the real size. · «موبايلك مش بيفتح الكاميرا للقطع دي، فرسمنالك أوضة بالمقاس الحقيقي.» |
+| In-app sheet title | `ar.inapp.title` · Open in Safari to see it in your room · «افتحها في Safari عشان تشوفها في مكانك» (Android: `ar.inapp.titleAndroid` “…in Chrome…” «…في Chrome…») |
+| In-app how | `ar.inapp.how` · Tap ⋯ at the top, then “Open in browser”. Or copy the link and paste it there. · «دوس على ⋯ فوق واختار “Open in browser”، أو انسخ الرابط وحطه هناك.» |
+| Copy link | reuse `share.copy` · Copy link · «نسخ الرابط»; done reuse `share.copied` |
+| Copy design link (A) | `ar.inapp.copyDesign` · Copy a link to your design · «انسخ رابط تصميمك» |
+| QR title | `ar.qr.title` · Scan with your phone to see your piece on your wall · «امسح الكود بموبايلك وشوف قطعتك على حيطتك» (`ar.qr.titleFloor` «…على الأرض» / “…on your floor”, `ar.qr.titleTable` «…على ترابيزتك» / “…on your table”) |
+| QR line | `ar.qr.line` · Same design, size and colour. A phone that can't open the camera view shows a room instead. · «نفس التصميم والمقاس واللون. الموبايل اللي مش بيفتح الكاميرا هيوريك أوضة بدالها.» |
+| QR, editor | `ar.qr.make` · Make the code · «اعمل الكود»; `ar.qr.makeNote` · This saves a private link to your design. · «ده بيحفظ رابط خاص لتصميمك.» |
+| QR making | `ar.qr.making` · Making the code… · «بنعمل الكود…» |
+| QR errors | existing `tooFast`, `captchaFailed`, `captcha.noLoad`, `msg.network` |
+| Colour note | `ar.colourNote` · This shows the size and the place. Light changes colours, so check them in «{tab}». · «ده بيوريك المقاس والمكان. النور بيغيّر الألوان، فشوف الألوان في «{tab}».» (`{tab}` = `pv.proof` «ألوان الطباعة» / “Print colours”, or `pv.proof.make` «الألوان النهائية» / “Final colours” for the panel) |
+| Size lines tick | `ar.lines` · Size lines · «خطوط المقاس» |
+| Room tab | `ar.roomTab` · In a room · «في أوضة» |
+| Room chips | `ar.room.living` Living room «الصالة» · `ar.room.bedroom` Bedroom «أوضة النوم» · `ar.room.prayer` Prayer corner «ركن الصلاة» · `ar.room.desk` Desk «المكتب» |
+| Product page link | `ar.orderThis` · Order this size · «اطلبه بالمقاس ده» (to `/design?id&product&color&size`) |
 
 **Size words** (on the size lines, the AR chip, the room caption): the product's own size label (`src/products.js`), plus:
 - `poster`: «٤٥ × ٦٠ سم» (the picture). The frame's outside size is shown once the house measures it.
@@ -96,8 +76,6 @@ New keys `ar.*`, written `key` · English · Arabic. `{w}`, `{h}` in the page's 
 - `calligraphypanel`: + `ar.thick` «سُمك ١٫٨ سم» / “1.8 cm thick”.
 - `prayermat`: «٦٥ × ١١٥ سم».
 - `mug`: «٣٢٥ مل، عرض ٨٫٣ سم، طول ٩٫٧ سم من غير الودن» / “325 ml, 8.3 cm wide, 9.7 cm tall without the handle” (15 oz: waits for measured numbers).
-
-Room caption: `ar.roomCaption` · {product} {size}, drawn to the same scale as the {thing} ({thingSize}). · «{product} {size}، مرسومة بنفس مقياس {thing} ({thingSize}).»
 
 ## 4. The five rich items
 
@@ -119,10 +97,10 @@ Real choices per product (`src/products.js`): `poster` 30×40 / 45×60 cm, frame
 |---|---|---|---|
 | `poster`, `canvas`, `canvaswide`, `calligraphypanel` | «الصالة», «أوضة النوم» (chips, `.side-tabs`) | **Living room:** wall 270 cm floor to ceiling, height ruler every 50 cm; 3-seat sofa 200 cm wide, back 85 cm, seat 45 cm; side table 50 cm high; light switch at 120 cm. **Bedroom:** double bed 160 cm wide, headboard 110 cm, mattress top 55 cm; bedside table 55 cm high with a 40 cm lamp | Centred over the sofa or bed, bottom edge 25 cm above its top. Never below 150 cm centre height |
 | `prayermat` | «ركن الصلاة» (one) | Plan from above: floor tiles 60 × 60 cm, a wall line, a pair of slippers 28 cm long | Lying on the tiles, short side to the wall |
-| `mug` | «المكتب» (one) | Front view of a desk top: a 330 ml can 6.6 × 11.5 cm, a pencil 17.5 cm lying | On the desk next to them; the size chips switch 325 / 440 ml |
+| `mug` | «المكتب» (one) | Front view of a desk top: a 330 ml can 6.6 × 11.5 cm, a pencil 17.5 cm lying | On the desk next to them; drawn at 325 ml (section 11) |
 
 - Phones (360): the room is cropped at the sides around the piece. Heights stay whole; labels stay readable.
-- The chosen size is said in the caption (`ar.roomCaption`), e.g. «بوستر بإطار ٤٥ × ٦٠ سم، مرسومة بنفس مقياس الكنبة (٢٠٠ سم)».
+- The chosen size is said in the caption (`ar.roomCaption`, section 11).
 - Size lines stay on the piece in the room too.
 
 ## 6. What stays as today
@@ -189,7 +167,7 @@ Files `<id>-ar|en-360|1366.png`. Sample designs only; no Marvel art, no real nam
 | v14 | No-AR: living room, poster 30 × 40 | ar 360 |
 | v15 | Bedroom, panel 60 × 120 | en 360 |
 | v16 | Prayer corner, mat | ar 360 |
-| v17 | Desk, mug 440 ml | ar 360 |
+| v17 | Desk, mug 325 ml (440 ml chip available) | ar 360 |
 | v18 | No WebGL: room only | ar 360 |
 | v19 | In-app sheet, `/design` | ar 360 |
 | v20 | In-app sheet, editor | en 360 |
@@ -213,4 +191,43 @@ Files `<id>-ar|en-360|1366.png`. Sample designs only; no Marvel art, no real nam
 
 ## Checked in the code
 
-`editor.html:172,402,446-470` · `design.html:29,73-96,110-128` · `product.html:66-154` · `preview.js:1066,1083,1145-1157,1430,1501` · `preview3d.js:191-241,278-309,661-669,3003,3117-3119` · `design.js:143,475,582-586` · `editor.js:303-311,9802` · `products.js:295-366,840-856,1349-1396,2962-2985,3580,3603-3697,3947-3995` · `i18n.js:368,736-741,776,830-831,1190-1235` · `src/i18n.js:76,195,204` · `src/app.js:3033,3169` · `src/security.js:67-80` · `img/lifestyle/index.json`, `img/designed/index.json`. Confirmed: the poster model is always built at 45 × 60 (`preview3d.js:278-298`) and 30 × 40 is only drawn farther away (`:3117-3119`), so size lines and AR must use the chosen size. Walked locally with Playwright: `/product` (all six), `/design` poster and its 3D tab, at 360 and 1366 px, Arabic.
+The file:line references above; plus `preview.js:1066,1083,1145-1157,1501`, `preview3d.js:191-241,3003`, `products.js:3603-3697,3947-3995`, `i18n.js:368,736-741,1190-1235`, `src/i18n.js:76,195,204`, `src/app.js:3033,3169`. The poster model is always built at 45 × 60 (`preview3d.js:278-298`); 30 × 40 is only drawn farther away (`:3117-3119`). Walked with Playwright: `/product` (all six), `/design` poster and its 3D tab, 360 and 1366 px, Arabic.
+
+## 11. Changes after the first drawing (5 Dec; wins over older lines)
+
+**Room caption, no gender.** `ar.roomCaption` · {product} {size}, to the same scale as the {thing} ({thingSize}). · «{product} {size}، بنفس مقياس {thing} ({thingSize}).» Then, same paragraph, `ar.roomNote` «رسم بالمقاس الحقيقي، مش صورة لبيتك.» / “A drawing at true scale, not a photo of your home.” {size}: dimensions only.
+
+| Product (room) | English | Arabic |
+|---|---|---|
+| `poster` (living) | Framed Poster 30 × 40 cm, to the same scale as the sofa (200 cm wide). | «بوستر بإطار ٣٠ × ٤٠ سم، بنفس مقياس الكنبة (عرضها ٢٠٠ سم).» |
+| `canvas` (living) | Canvas Print (portrait) 60 × 90 cm, to the same scale as the sofa (200 cm wide). | «لوحة كانفاس (طولية) ٦٠ × ٩٠ سم، بنفس مقياس الكنبة (عرضها ٢٠٠ سم).» |
+| `canvaswide` (living) | Canvas Print (landscape) 90 × 60 cm, to the same scale as the sofa (200 cm wide). | «لوحة كانفاس (عرضية) ٩٠ × ٦٠ سم، بنفس مقياس الكنبة (عرضها ٢٠٠ سم).» |
+| `calligraphypanel` (bedroom) | Tall Calligraphy Wall Panel 60 × 120 cm, to the same scale as the bed (160 cm wide). | «لوحة كاليجرافي طولية خشب ٦٠ × ١٢٠ سم، بنفس مقياس السرير (عرضه ١٦٠ سم).» |
+| `prayermat` | Personalised Prayer Mat 65 × 115 cm, to the same scale as the floor tiles (60 × 60 cm). | «سجادة صلاة باسمك ٦٥ × ١١٥ سم، بنفس مقياس البلاط (٦٠ × ٦٠ سم).» |
+| `mug` (325 ml) | Ceramic Mug 325 ml, to the same scale as the can (6.6 × 11.5 cm). | «مج سيراميك ٣٢٥ مل، بنفس مقياس الكانز (٦٫٦ × ١١٫٥ سم).» |
+
+{thingSize} is fixed per room (so its gender is too).
+
+**Mug.** The desk always draws the 325 ml mug with its size lines (measured: 8.3 cm wide, 9.7 cm tall without the handle). The 440 ml chip stays. Chosen before it is measured, the caption is replaced by `ar.mug440` · The drawing shows the 325 ml mug; the 440 ml one is a little bigger. · «الرسم بيوري مج الـ ٣٢٥ مل، ومج الـ ٤٤٠ مل أكبر منه شوية.» (then `ar.roomNote`). This line and this case go away once the 440 ml mug is measured: it is then drawn and captioned like the 325 ml.
+
+**Known-size labels** (`ar.thing.*`; `{n}` in the page's digits, dimension in `<bdi>`). «ارتفاع» / “high” always means from the floor; «عرض» / “wide” is across.
+
+| Key | English | Arabic | The number is |
+|---|---|---|---|
+| `ar.thing.sofa` | Sofa: 200 cm wide | «الكنبة: عرض ٢٠٠ سم» | width |
+| `ar.thing.sofaBack` | Back: 85 cm high | «الضهر: ارتفاع ٨٥ سم» | top of the sofa back, from the floor |
+| `ar.thing.seat` | Seat: 45 cm high | «القعدة: ارتفاع ٤٥ سم» | seat top, from the floor |
+| `ar.thing.sideTable` | Side table: 50 cm high | «الترابيزة: ارتفاع ٥٠ سم» | table top, from the floor |
+| `ar.thing.switch` | Light switch: 120 cm up | «مفتاح النور: على ارتفاع ١٢٠ سم» | switch centre, from the floor |
+| `ar.thing.ceiling` | 270 cm | «٢٧٠ سم» (top of the ruler) | ceiling, from the floor |
+| `ar.thing.bed` | Bed: 160 cm wide | «السرير: عرض ١٦٠ سم» | width |
+| `ar.thing.headboard` | Headboard: 110 cm high | «ضهر السرير: ارتفاع ١١٠ سم» | top of the headboard, from the floor |
+| `ar.thing.mattress` | Mattress: 55 cm high | «المرتبة: ارتفاع ٥٥ سم» | mattress top, from the floor |
+| `ar.thing.bedside` | Bedside table: 55 cm high | «الكومودينو: ارتفاع ٥٥ سم» | top, from the floor |
+| `ar.thing.lamp` | Lamp: 40 cm tall | «الأباجورة: طولها ٤٠ سم» | the lamp's own height, standing on the bedside table |
+| `ar.thing.tile` | Floor tile: 60 × 60 cm | «البلاطة: ٦٠ × ٦٠ سم» | both sides |
+| `ar.thing.slippers` | Slippers: 28 cm long | «الشبشب: طوله ٢٨ سم» | length, heel to toe |
+| `ar.thing.can` | 330 ml can: 6.6 cm wide, 11.5 cm tall | «كانز ٣٣٠ مل: عرض ٦٫٦، طول ١١٫٥ سم» | width, and its own height on the desk |
+| `ar.thing.pencil` | Pencil: 17.5 cm long | «قلم رصاص: طوله ١٧٫٥ سم» | length, lying |
+
+**Ruled by the chief of staff.** On phones the room drawing keeps a fixed height of about 420 px; the window scrolls under it and the footer stays at the bottom, so a small piece stays readable. The height ruler shows in the bedroom too (section 5's living-room-only line is replaced).
