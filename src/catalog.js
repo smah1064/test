@@ -125,7 +125,14 @@ function applyEdit(p, e) {
 
   // Colours and sizes: off (not offered), sold out (shown as sold out), renamed sizes, added ones.
   const cEd = e.colors || {};
-  p.colors = p.colors.map((c) => ({ ...c, ...(cEd[c.id] && cEd[c.id].off ? { off: true } : {}), ...(cEd[c.id] && cEd[c.id].soldOut ? { soldOut: true } : {}) }));
+  // (A colour written `startsOff` in src/products.js, business cards' «أسود مطفي» (#306), is off until Management turns it
+  // on here: the edit then says `on`. Every other colour is on unless the edit says `off`, as before.)
+  p.colors = p.colors.map((c) => {
+    const ed = cEd[c.id] || {};
+    const { off, ...rest } = c;
+    const isOff = Boolean(ed.off) || (c.startsOff ? !ed.on : Boolean(off));
+    return { ...rest, ...(isOff ? { off: true } : {}), ...(ed.soldOut ? { soldOut: true } : {}) };
+  });
   for (const c of e.addColors || []) {
     if (p.colors.some((x) => x.id === c.id)) continue;
     p.colors.push({ id: c.id, name: c.name, hex: c.hex, added: true, ...(cEd[c.id] && cEd[c.id].off ? { off: true } : {}), ...(cEd[c.id] && cEd[c.id].soldOut ? { soldOut: true } : {}) });
@@ -444,6 +451,9 @@ function clean(p, body, { categories = [], prev = null } = {}) {
       const f = { ...(o.off ? { off: true } : {}), ...(o.soldOut ? { soldOut: true } : {}) };
       if (Object.keys(f).length) m[id] = f;
     }
+    // (#306: a colour that starts off and is not sent as off was turned on: kept as `on`. The dashboard sends only the
+    // colours that are off or sold out.)
+    for (const c of ownColorsOf(own, drink)) if (c.startsOff && !(m[c.id] && m[c.id].off)) m[c.id] = { ...(m[c.id] || {}), on: true };
     if ([...allColors].every((id) => m[id] && m[id].off)) return bad('colors', 'needOneColor');
     if (Object.keys(m).length) out.colors = m;
   }

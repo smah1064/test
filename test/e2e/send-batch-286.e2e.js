@@ -24,8 +24,8 @@ const post = (url, body) => fetch(srv.base + url, { method: 'POST', headers: { '
 const asOwner = (url, method = 'GET', body) => fetch(srv.base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined })
   .then(async (r) => { assert.ok(r.ok, `${method} ${url}: ${r.status} ${await r.clone().text()}`); return r.json().catch(() => null); });
 const art = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 1 } } }).png().toBuffer();
-async function mugDesign(text) {
-  const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text }] } } } })).json();
+async function mugDesign(text, extra = {}) {
+  const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text }] } } }, ...extra })).json();
   for (const name of r.files) {
     const data = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.endsWith('-print.png') ? await art(2590, 1049) : await art(60, 52);
     assert.strictEqual((await fetch(`${srv.base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body: data })).status, 204);
@@ -209,6 +209,26 @@ test('a phone in English: the ticks, the bar and the panel, nothing sideways', a
   await pickHouseAndDay(page);
   assert.ok(await page.$eval('#na-panel', (el) => el.scrollWidth - el.clientWidth) <= 1, 'the panel: nothing sideways');
   await shot(page, 'panel-en-360');
+  assert.deepStrictEqual(page.errors, []);
+  await page.context().close();
+});
+
+test('#312: a piece of several colours and sizes is said by its colours alone, never as its first line\'s size with the whole count', async () => {
+  const many = await mugDesign('Sizes', { productId: 'tshirt', color: 'white', size: 'S', quantities: [{ color: 'white', size: 'S', qty: 2 }, { color: 'black', size: 'M', qty: 3 }] });
+  const one = await mugDesign('One', { productId: 'tshirt', color: 'white', size: 'L' });
+  const q = await (await post('/api/cart/quote', { designIds: [many, one] })).json();
+  const o = await post('/api/orders', { customer: CUSTOMER, designIds: [many, one], expectedTotal: q.total });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  const ids = (await o.json()).items.map((x) => x.id);
+  const { page } = await open({ who: 'karim' });
+  for (const id of ids) { await page.waitForSelector(`[data-pick="${id}"]`); await page.check(`[data-pick="${id}"]`); }
+  await page.click('[data-pick-send]');
+  await page.waitForSelector('#na-panel.na-panel-pick');
+  const row = await text(page, `#na-panel [data-pick-row="${ids[0]}"]`);
+  assert.match(row, /أبيض، أسود، ٥ قطع/);
+  assert.doesNotMatch(row, /أبيض، S|\bS\b|\bM\b/, 'no single size named');
+  assert.doesNotMatch(await text(page, `#na-panel [data-pick-files="${ids[0]}"] .q-pick-fh`), /\bS\b|\bM\b/);
+  assert.match(await text(page, `#na-panel [data-pick-row="${ids[1]}"]`), /أبيض، L، قطعة واحدة/, 'one line: its size as before');
   assert.deepStrictEqual(page.errors, []);
   await page.context().close();
 });

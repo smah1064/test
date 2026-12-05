@@ -19,9 +19,10 @@ let base;
 let dataDir;
 let token;
 const mails = [];
+let mailDelay = 0; // (the e-mail service's answer, slowed for the #278 re-test)
 const ENV = ['BREVO_API_KEY', 'BREVO_API_URL', 'MAIL_FROM'];
 test.before(async () => {
-  mock = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => { mails.push(JSON.parse(b)); res.writeHead(201, { 'Content-Type': 'application/json' }); res.end('{"messageId":"m"}'); }); });
+  mock = http.createServer((req, res) => { let b = ''; req.on('data', (c) => { b += c; }); req.on('end', () => setTimeout(() => { mails.push(JSON.parse(b)); res.writeHead(201, { 'Content-Type': 'application/json' }); res.end('{"messageId":"m"}'); }, mailDelay)); });
   await new Promise((r) => mock.listen(0, r));
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-refund278-'));
   const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', limits: { designs: [OPEN], orders: [OPEN] }, cleanupEvery: 0, requireApproval: false });
@@ -103,4 +104,33 @@ test('the dashboard: the confirm\'s email line, and the correction tick (on by d
   const i18n = read('public/js/i18n.js');
   assert.match(i18n, /'ord\.refundEmailed': \['The customer is emailed this amount now\.', 'هيوصل للعميل إيميل بالمبلغ دلوقتي\.'\]/);
   assert.match(i18n, /'ord\.unrefundCorrect': \['Email the customer a correction', 'ابعت للعميل إيميل تصحيح'\]/);
+});
+
+test('#278 re-test: removed seconds after it was recorded, while its e-mail is still going: the correction is offered and sent', async () => {
+  const order = await placeOrder('mona@example.com');
+  emailOn();
+  mails.length = 0;
+  mailDelay = 400;
+  try {
+    const r = (await (await admin('POST', `/api/admin/orders/${order.id}/refunds`, { amount: 10 })).json()).refunds.slice(-1)[0];
+    // The dashboard re-reads the order at once: not e-mailed yet, but being e-mailed.
+    const now = (await adminOrder(order.id)).refunds.find((x) => x.id === r.id);
+    assert.ok(!now.emailedAt && now.emailing, 'being e-mailed');
+    assert.strictEqual((await admin('DELETE', `/api/admin/orders/${order.id}/refunds/${r.id}?correct=1`)).status, 200);
+    await until(() => mails.some((m) => /تصحيح على استرجاع|correction about the refund/.test(m.subject)));
+    assert.ok(mails.some((m) => /تصحيح على استرجاع|correction about the refund/.test(m.subject)), 'the correction went too');
+  } finally {
+    mailDelay = 0;
+  }
+  // The removed refund keeps what happened: e-mailed, corrected, nothing left «being e-mailed».
+  await until(async () => {
+    const db = JSON.parse(fs.readFileSync(path.join(dataDir, 'db.json'), 'utf8'));
+    const gone = (db.orders.find((o) => o.id === order.id).refundsRemoved || []).slice(-1)[0];
+    return gone && gone.emailedAt && !gone.emailing && gone.correction === true;
+  });
+});
+
+test('#278 re-test: the dashboard offers the correction for a refund still being e-mailed', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin.js'), 'utf8');
+  assert.match(js, /const emailed = Boolean\(r\.emailedAt \|\| r\.emailing\);/);
 });

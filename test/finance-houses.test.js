@@ -298,7 +298,9 @@ test('#298: «الأرباح والطلبات» knows what a piece has really us
   // The screen: below it, asked with «احفظ برضه» / «صحّحها»; «صحّحها» saves nothing.
   const src = fs.readFileSync(path.join(__dirname, '../public/js/admin-accounts.js'), 'utf8');
   assert.match(src, /if \(itemId && value != null && used > value \+ 0\.004\) \{/);
-  assert.match(src, /ok: t\('acc\.lowCostSave'\), cancel: t\('acc\.lowCostFix'\) \}\);\n      if \(!go\) \{ el\.focus\(\); return; \}/);
+  assert.match(src, /ok: t\('acc\.lowCostSave'\), cancel: t\('acc\.lowCostFix'\) \}\);\n[^\n]*\n      if \(!go\) \{ el\.dataset\.unsaved = '1'; el\.focus\(\); return; \}/);
+  // (#315: left again unchanged after «صحّحها», the box asks again.)
+  assert.match(src, /if \(un\) setTimeout\(\(\) => \{ if \(un\.dataset\.unsaved && un\.isConnected\) saveRealCost\(un\); \}, 0\);/);
   const i18n = fs.readFileSync(path.join(__dirname, '../public/js/i18n.js'), 'utf8');
   assert.match(i18n, /'acc\.lowCostSave': \['Save anyway', 'احفظ برضه'\]/);
   assert.match(i18n, /'acc\.lowCostFix': \['Correct it', 'صحّحها'\]/);

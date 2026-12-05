@@ -120,6 +120,8 @@ test('every word key the screen uses has its words', () => {
   for (const r of plain(H.REPORTS)) used.add(`bk.rep.${r}`);
   for (const s of ['order', 'payment', 'refund', 'wallet', 'bill', 'supPayment', 'supReturn', 'jobCharge', 'stockMove', 'stockLot', 'cashMove', 'expense', 'manual', 'opening', 'salaries', 'boxMove', 'boxExpense', 'manualReceipt', 'cheque']) used.add(`bk.src.${s}`);
   for (const f of ['noAmount', 'cancelledOrder', 'noPartner']) used.add(`bk.flag.${f}`);
+  // (Counted words, POD.plural(base, n): the base names four forms. #314: «حركة واحدة / حركتين / ٣ حركات / ١١ حركة».)
+  for (const k of [...used]) if (!WORDS[k] && ['one', 'two', 'few', 'many'].every((f) => WORDS[`${k}.${f}`])) used.delete(k);
   for (const k of used) assert.ok(WORDS[k], `${k} has words`);
 });
 

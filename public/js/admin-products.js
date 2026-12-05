@@ -104,7 +104,8 @@
     return cc && zz ? `${s.n}-${cc}-${zz}` : '';
   }
   const SKU_SHOWN = 16; // the codes table's rows before «اعرض الكل»
-  const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  // (#311: Arabic digits as Latin ones too: the names are stored «كانز 16» and shown «كانز ١٦».)
+  const norm = (s) => latinDigits(s).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
   // A deleted added product stays in the server's list until it restarts (old orders), with no edit: leave it out.
   const products = () => (S.data ? S.data.products.filter((p) => p.builtIn || p.edit) : []);
   const catName = (id) => tr(((S.data && S.data.categories.find((c) => c.id === id)) || {}).name || id);
