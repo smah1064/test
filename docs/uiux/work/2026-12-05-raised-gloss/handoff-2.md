@@ -40,6 +40,8 @@ The approved pictures are kept as he saw them. Build these three changes, not th
 
 ## Who builds what
 
+**Correction after sending (5 Dec, 07:19 Cairo):** the «editor» chat's brief `docs/handoff/editor.md` reached the live branch after this file was checked; where they differ, the brief wins. `public/js/preview.js` and `preview3d.js` are the «editor» chat's own files (no `// ed:` wiring for E5), as are the editor's parts of `public/css/styles.css`; the shared files are the brief's list. Posted on #306 as a note under this file.
+
 | Part | Chat | Files (verified owner) |
 |---|---|---|
 | E1 The black swatch and its price in the paper row | [editor] | `editor.js:4727-4729` (swatch row, name line) |
