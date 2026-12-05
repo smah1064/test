@@ -3,20 +3,20 @@ const args = process.argv.slice(2); const langs = args.find((a) => /^(ar|en)$/.t
 const only = args.find((a) => /^p2/.test(a));
 const TX = {
   ar: { by: 'بتتحسب من يوم ما توافق على بروفة اللمعة', hint: 'طلبك كله بيتشحن مع بعض بعد ما توافق على بروفة اللمعة. عايز الحاجات التانية توصل قبل كده؟ اطلبها في طلب لوحده.', line: 'لمعة بارزة 3D · الأمام · فريقنا هيحطها',
-    mail: { h: 'أهلًا منة،', body: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.', no: 'طلب رقم', nn: '١٠٠٣', it: 'كروت شخصية', sub: 'المنتجات', ship: 'الشحن', tot: 'الإجمالي', pre: 'الدفع مقدّمًا', std: 'توصيل عادي خلال ٥ أيام عمل من موافقتك على بروفة اللمعة', exp: '⚡ توصيل سريع خلال يومين عمل من موافقتك على بروفة اللمعة', track: 'تابع طلبك', m: (n) => '٣٨٠ ج.م.', t: '٤٥٥ ج.م.', s: '٧٥ ج.م.', brand: 'إبداع', old: 'توصيل عادي خلال ٥ أيام عمل من تأكيد الدفع' } },
+    mail: { h: 'أهلًا منة،', body: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.', no: 'طلب رقم', nn: '١٠٠٣', it: 'كروت شخصية', sub: 'المنتجات', ship: 'الشحن', tot: 'الإجمالي', pre: 'الدفع مقدّمًا', std: 'توصيل عادي خلال ٥ أيام عمل من موافقتك على بروفة اللمعة', exp: '⚡ توصيل سريع خلال يومين عمل من موافقتك على بروفة اللمعة', exl: 'التوصيل السريع', ex: '١٠٠ ج.م.', t2: '٥٥٥ ج.م.', track: 'تابع طلبك', m: (n) => '٣٨٠ ج.م.', t: '٤٥٥ ج.م.', s: '٧٥ ج.م.', brand: 'إبداع', old: 'توصيل عادي خلال ٥ أيام عمل من تأكيد الدفع' } },
   en: { by: 'Counted from the day you approve the gloss proof', hint: 'Your whole order ships together, after you approve the gloss proof. Want the other items sooner? Order them separately.', line: '3D raised gloss · Front · our team places it',
-    mail: { h: 'Hi Menna,', body: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.', no: 'Order no.', nn: '1003', it: 'Business Cards', sub: 'Items', ship: 'Shipping', tot: 'Total', pre: 'Payment in advance', std: 'Standard delivery within 5 business days of your approval of the gloss proof', exp: '⚡ Express delivery within 2 business days of your approval of the gloss proof', track: 'Track your order', t: 'EGP 455', m: () => 'EGP 380', s: 'EGP 75', brand: 'ebda3', old: 'Standard delivery within 5 business days of confirmed payment' } }
+    mail: { h: 'Hi Menna,', body: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.', no: 'Order no.', nn: '1003', it: 'Business Cards', sub: 'Items', ship: 'Shipping', tot: 'Total', pre: 'Payment in advance', std: 'Standard delivery within 5 business days of your approval of the gloss proof', exp: '⚡ Express delivery within 2 business days of your approval of the gloss proof', exl: 'Express delivery', ex: 'EGP 100', t2: 'EGP 555', track: 'Track your order', t: 'EGP 455', m: () => 'EGP 380', s: 'EGP 75', brand: 'ebda3', old: 'Standard delivery within 5 business days of confirmed payment' } }
 };
 const nd = (lang, n) => (lang === 'ar' ? String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(n));
 const money = (lang, n) => (lang === 'ar' ? `${nd(lang, n)} ج.م.` : `EGP ${n}`);
-const mailBlock = (lang, m, text) => {
+const mailBlock = (lang, m, text, express) => {
   const ar = lang === 'ar'; const dir = ar ? 'rtl' : 'ltr';
   const sum = (l, v, b) => `<tr><td style="padding:4px 0;${b ? 'font-weight:700' : ''}">${l}</td><td style="padding:4px 0;text-align:${ar ? 'left' : 'right'};${b ? 'font-weight:700' : ''}">${v}</td></tr>`;
   return `<div style="max-width:560px;margin:0 auto;padding:24px 16px"><div style="font-weight:800;font-size:18px;margin-bottom:16px">${m.brand}</div>
   <div style="background:#fff;border-radius:14px;padding:20px;direction:${dir};text-align:${ar ? 'right' : 'left'}">
     <h2 style="margin:0 0 12px">${m.h}</h2><p style="margin:0 0 16px">${m.body}</p><p style="margin:0 0 12px;font-weight:700">${m.no} ${m.nn}</p>
     <table style="width:100%;border-collapse:collapse"><tr><td style="padding:8px 0;border-bottom:1px solid #eee">${nd(lang, 1)}. ${m.it}</td><td style="padding:8px 0;border-bottom:1px solid #eee;text-align:${ar ? 'left' : 'right'}">${m.m()}</td></tr></table>
-    <table style="width:100%;margin-top:12px;border-collapse:collapse">${sum(m.sub, m.m())}${sum(m.ship, m.s)}${sum(`${m.tot} (${m.pre})`, m.t, true)}</table>
+    <table style="width:100%;margin-top:12px;border-collapse:collapse">${sum(m.sub, m.m())}${sum(m.ship, m.s)}${express ? sum(m.exl, m.ex) : ''}${sum(`${m.tot} (${m.pre})`, express ? m.t2 : m.t, true)}</table>
     <p style="margin:12px 0 0;font-weight:700">🚚 ${text}</p>
     <p style="margin:20px 0 0"><a href="#" style="background:#ca3d1a;color:#fff;text-decoration:none;padding:12px 20px;border-radius:10px;display:inline-block;font-weight:700">${m.track}</a></p>
   </div></div>`;
@@ -33,7 +33,7 @@ const mailBlock = (lang, m, text) => {
         const items = [...document.querySelectorAll('.cart-item')];
         if (o.team) { items[0].querySelector('.price').textContent = money(380); items[0].querySelector('.meta').insertAdjacentHTML('beforeend', '<br>' + tx.line); }
         if (o.team) ['standard', 'express'].forEach((s) => { const e = document.getElementById('dlv-by-' + s); if (e) e.textContent = tx.by; });
-        if (o.hint) { const d = document.querySelector('.dlv-days'); d.insertAdjacentHTML('beforebegin', `<p class="muted small" id="dlv-mixed-hint" style="margin:8px 0 0">${tx.hint}</p>`); }
+        if (o.hint) { const d = document.querySelector('.dlv-days'); d.insertAdjacentHTML('beforebegin', `<p class="muted small" id="dlv-mixed-hint" style="margin:8px 0 8px">${tx.hint}</p>`); }
       }, { tx: { by: tx.by, hint: tx.hint, line: tx.line }, o, lang });
       await page.evaluate(({ o }) => {
         const money = (n) => POD.money(n);
@@ -41,6 +41,7 @@ const mailBlock = (lang, m, text) => {
           const po = document.getElementById('place-order'); po.textContent = po.textContent.replace(/[‎‏]?(EGP\s*)?[\d٠-٩][\s\S]*$/, '') + money(tot); }
         if (o.pointer) { const e = document.querySelector('.delivery-pick'); e.scrollIntoView(); window.scrollBy(0, -110); }
       }, { o });
+      await page.evaluate(() => { document.activeElement && document.activeElement.blur(); const st = document.createElement('style'); st.textContent = '.delivery-pick .dlv-opt:focus-within{outline:none}'; document.head.appendChild(st); });
       await page.waitForTimeout(400);
     };
     const frames = [['p2a-before', { n: 1 }], ['p2b-team-only', { n: 1, team: true }], ['p2c-mixed', { n: 2, team: true, mixed: true, hint: true, express: true }]];
@@ -55,7 +56,7 @@ const mailBlock = (lang, m, text) => {
     if (!only || only.startsWith('p2d')) {
       for (const [nm, text] of [['p2d-email', tx.mail.std], ['p2d-email-express', tx.mail.exp]]) {
         const page = await F.ctxPage(b, { lang, w: 360, h: 640, dsf: 2 });
-        await page.setContent(`<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f4f5f7;font-family:Tahoma,Arial,sans-serif;color:#16181d">${mailBlock(lang, tx.mail, text)}</body></html>`);
+        await page.setContent(`<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#f4f5f7;font-family:Tahoma,Arial,sans-serif;color:#16181d">${mailBlock(lang, tx.mail, text, nm.endsWith('express'))}</body></html>`);
         await page.waitForTimeout(300);
         console.log(lang, nm, await page.evaluate(() => document.documentElement.scrollWidth + 'x' + document.documentElement.scrollHeight));
         await F.save(page, `${nm}-${lang}-360`, { fullPage: true }); await page.context().close();
