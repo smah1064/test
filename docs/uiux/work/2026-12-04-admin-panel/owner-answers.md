@@ -170,3 +170,10 @@ numbered questions, each recommended yes:
 Asked: "the storekeeper's bottom bar on a phone is set up with «الإنتاج», which that role cannot open (it does not
 show, so nothing is broken). Shall I add it to the faults list? … I recommend yes." **Management, his words: "1. Yes".**
 Added to #282 at 21:36 Cairo as its own comment (low).
+
+### 5 Dec, about 02:35 Cairo: "Yes" (a note for the main chat on #286)
+
+Told that the main chat's reply on #286 said it was still waiting for the second picture, though cards 21 and 23
+were already on that issue, and asked: "shall I add a short note on that issue pointing the main chat to cards 21
+and 23? I recommend yes". **Management, his word: "Yes".** Posted on #286 at 02:35 Cairo: the two comments' links,
+and that its answers 3, 4 and 5 concern cases not drawn yet (not to be built from that issue).
