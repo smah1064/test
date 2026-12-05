@@ -10,6 +10,9 @@ this file and the check differ on a size, a look or a part's name, the check sta
 **Added 5 Dec 2026, 19:55 Cairo, after the first pictures** (f14, f15, the parts sheet; the check's section 7;
 rulings 17 to 21): section 15. Three wordings changed and one new question (13).
 
+**Added 6 Dec 2026, 00:45 Cairo, after the four lots' pictures** (`notes-fa.md` to `notes-fd.md`, rulings 22 to 25):
+section 16. No new question for Management.
+
 **Decided, not asked again** (`CLAUDE.md` "Finishes on paper", `docs/finishes/plan.md`, #339): only letterheads and
 folders; four finishes (flat gloss, 3D raised gloss, raised foil in 5 colours, hot foil in 6), mixed on one design,
 several foil colours; each finish and each foil colour priced on its own; from 1,000 copies of the item in total;
@@ -174,7 +177,8 @@ the draft kept; Undo and Redo cover every finish change (one step each).
    moves in the light.
 7. She tries the Image tool with a photo: refused with a line; a logo with a transparent background is taken and
    becomes one finish. No colour button, no text styles: one line at the top of the properties says why.
-8. The check list has one warning: «صورة واحدة متخبّية…». The check chip reads «جاهز للتنفيذ», not «جاهز للطباعة».
+8. The check list has one warning: «صورة واحدة متخبّية…», so the check chip reads «١ للمراجعة». Once she deletes
+   the hidden photo (or nothing else is left to review) it reads «جاهز للتنفيذ», never «جاهز للطباعة».
 9. Preview, proof, cart as in Journey A. The pack chips under 1,000 are greyed while black is chosen.
 
 ### Journey D. Back from black to a white paper
@@ -238,7 +242,9 @@ row · **S4** list «التشطيبات في تصميمك» · **S5** check chip
 | Several quantity lines (500 + 500) | The count is the item's total copies; 1,000 in total opens the finishes. Prices are for the total. | |
 | Loading the product | Today's skeleton; the row appears with the packs. | |
 | Server refuses on save (`finishMin`, `finishNotHere`, `foilColour`, `finishOff`) | Red toast with the server's sentence (section 8.9); the editor stays as it is. | Fix, or remove the finishes. |
-| Offline | Editing works. Saving shows today's `msg.requestFailed`. | Retry. |
+| Offline | Editing works. Saving with no connection shows today's `msg.network` («مفيش اتصال بالإنترنت…»); a save the server fails with a status shows today's `msg.requestFailed`. | Retry. |
+| The order inside the row (phone and computer) | What she can do comes first, what she reads after: the label; the notice `finish.kept` if there is one; the button (`finish.go`, or under 1,000 the reason and `finish.minGo.*`); the four rows; `finish.sum`; `finish.rowHelp`; `gloss.days`. The row is longer than one view of the sheet on a phone, so the button must not be at its foot (section 16.2). | |
+| A toast that says or changes a price (`finish.added`, `finish.gone`, `finish.minDone.*`, `finish.removedAll`, the kept finishes' toasts) | It sits above the buy bar, never on it: the new total is in view while the toast says why it changed (as built for #306 with the product sheet open). A refusal (red) keeps today's place. | |
 | Revise link after paying / the team's edit of her item | The row shows only the finishes the order has; no prices, no way to add or remove one (the order is paid). Parts can be moved or made bigger to clear a check. Line `finish.paid`. | Fix and send. |
 | View-only share link | The finishes are drawn; the list shows names only; no row, no pill. | Look. |
 
@@ -254,10 +260,10 @@ row · **S4** list «التشطيبات في تصميمك» · **S5** check chip
 | Print layer, some used | The print at full strength; finished parts keep their look and mark, so she always sees where they are. Foil parts show the foil, not the ink under it. | Edit as usual; the finish follows. |
 | Part edited, moved, resized | Its finish follows. | |
 | Part deleted | Its finish goes with it. If it was the last part of a finish: toast `finish.gone` with the amount and «تراجع». Otherwise today's delete, no toast. | Undo. |
-| Finish-only shape or text (added with Shapes or Text while on the Finishes layer) | Opens the finish row at once to choose its finish (preselected: the last finish she used, if it is still in use, so no silent cost; otherwise none, and the part shows with **the stop outline, as any problem part** (it is a stop in the checks; no second dashed style), with `finish.pickOne` in the note slot, until she chooses). Tagged `finish.only.short` in the layers list (`finish.only` in full is its accessible name). Free to move and resize. | Choose, move, delete. |
+| Finish-only shape or text (added with Shapes or Text while on the Finishes layer) | Opens the finish row at once to choose its finish (preselected: the last finish she used, if it is still in use, so no silent cost; otherwise none, and the part shows with **the stop outline, as any problem part** (it is a stop in the checks; no second dashed style), with `finish.pickOne` as the one line under the cards (first in that line's order; the note slot is off the design area while the row is open), until she chooses). Tagged `finish.only.short` in the layers list (`finish.only` in full is its accessible name). Free to move and resize. | Choose, move, delete. |
 | Photo tapped | Selected; the finish row is greyed with `finish.photo`. | Pick another part. |
 | A part too small to tap (a 9 pt line on a letterhead is 2 to 3 px high on a phone) | It cannot be a touch target. The **layers list** is the 44 px way to pick it: on the Finishes layer a tap on a part's row there selects the part and opens the finish row. Pinch-zoom works as today. | Pick it from the layers list, or zoom in. |
-| A small part chosen on a phone, the finish row open | **Question 13, drawn as recommended:** the design comes close on that part (at most 300%), so it is drawn in its full look while she decides, and goes back to the whole sheet when nothing is chosen. Section 15.4 has the states. | Tap the empty paper or «شوف القطعة كلها» for the whole sheet. |
+| A small part chosen on a phone, the finish row open | **Question 13, drawn as recommended:** the design comes close on that part (until its shorter side is 28 px on the screen), so it is drawn in its full look while she decides, and goes back to the whole sheet when nothing is chosen. Section 15.4 has the states. | Tap the empty paper or «شوف القطعة كلها» for the whole sheet. |
 | A small part on screen | Under 28 px on its shorter side: its look, no mark. Under 12 px: its outline and a flat fill only (section 5, the size floor). The finish row, the list (which marks a finish's parts when its row is tapped) and zooming in are what tell flat from raised there. | |
 | Logo with a transparent background | Takes any finish as its whole solid shape. Line `finish.logo`; with a foil, `finish.logoFoil`. | |
 | The whole design is one uploaded picture | Nothing to tap but the picture. Line `finish.onePicture`. No team offer. | Draw finish-only shapes or text over it. |
@@ -287,7 +293,7 @@ colour** `.foil-sw`, the mark `.finish-mark`. Sizes and looks are the check's (i
 | A part with a text style takes a finish | Section 6.4. | |
 | A finish that does not work with the paper (setting) | Its card greyed (the dashed look of a greyed chip and a tag, never half strength). The tag is the paper's own short word, `finish.tag.paper.*` («مش على كرافت»; one line, section 15.2). The reason `finish.notWith` under the cards, with `finish.changePaper` as a 44 px link (opens the sheet at the paper row): on a phone when she taps the greyed card, on a desk always. Nothing changes by itself. | Change the paper, or pick another finish. |
 | A finish that needs matte lamination (folders; setting) | On first use the lamination is set to matte, its price is not added, and the toast `finish.lamChanged` says so with «تراجع» (undo puts back the lamination and the finish together). In the sheet the other laminations are greyed with `finish.tag.not`. | Undo. |
-| Limit reached (`maxPasses`, printer's number; no limit until given) | Cards and colours not yet in use are greyed; `finish.max` under them. Those in use stay free to use. | Use one already in the design, or remove one. |
+| Limit reached (`maxPasses`, printer's number; no limit until given) | Cards and colours not yet in use are greyed; a greyed finish card carries the tag `finish.tag.max` («وصلت للحد»); a greyed colour has no room for a tag and says the reason in its accessible name; `finish.max` under them. Those in use stay free to use. | Use one already in the design, or remove one. |
 | Photo | The whole grid greyed the same way (dashed look, `aria-disabled`), `finish.photo` under it. | |
 | Finish-only part | No «عادي» card (it has no print): in its place a card of the same size with the bin and today's delete word. It is an action, outside the radio group. | |
 | On the black card | «عادي» greyed with `black.tag` («مش على الأسود», one line: the row of cards stays 56 px high); hot foil shows six colours; a clear finish shows `black.clearNote` in the one line. Section 4.6. | |
@@ -316,11 +322,11 @@ colour** `.foil-sw`, the mark `.finish-mark`. Sizes and looks are the check's (i
 | More than three of a kind | Three lines, then `gloss.check.more` (reused). | |
 | Preview, no finishes | As today; no «التشطيبات» tab. | |
 | Preview loading | Today's `pv.loading`. | |
-| Realistic | The sheet or folder as today, every finish in its look (section 5), still. One slow pass of light when it opens (none under reduced motion). Under it the legend (the finishes in use, mark + name) and `finish.pv.to3d`. | Open 3D. |
-| 3D | The piece turns by itself (today's `pv.spin`); the light band crosses every finished part; foils change brightness with the angle; holographic shifts its colours with the angle; glitter sparkles point by point; raised finishes throw a small shadow that moves; flat ones do not. Hint `finish.pv.turn.*` + today's `pv.drag`. | Drag, pinch, stop the turning. |
+| Realistic | The sheet or folder as today, every finish in its look (section 5), still. One slow pass of light when it opens (none under reduced motion). Under it the finishes in use as **chips** («الكل» + one per finish: mark + name; the same part as the «التشطيبات» tab's), which are also the legend, and `finish.pv.to3d`. A finish's chip brings the picture close on that finish's parts (today's zoom of this picture); «الكل» shows the whole piece. Today's tap-to-zoom stays; today's button «كبّر على التصميم» is not shown while the chips are (section 16.5). | Tap a chip; tap the picture; open 3D. |
+| 3D | The piece turns by itself (today's `pv.spin`); the light band crosses every finished part; foils change brightness with the angle; holographic shifts its colours with the angle; glitter sparkles point by point; raised finishes throw a small shadow that moves; flat ones do not. It opens on the whole piece, «الكل» chosen. Under it the same chips: a finish's chip brings the view close on that finish's parts and the full turn gives way to a slow rock from side to side, so the light crosses them again and again; «الكل» goes back to the whole piece and the turn (section 16.5). Hint: `finish.pv.closer` while «الكل» is chosen, `finish.pv.turn.*` while a finish is; then today's `pv.drag`. | Tap a chip, drag, pinch, stop the turning. |
 | 3D with "reduce motion" | No turning by itself; the hint asks her to drag. | Drag. |
 | 3D not supported | Today's `pv.no3d` + `finish.pv.no3d`; Realistic still shows everything. | |
-| Tab «التشطيبات» | View strip: «التصميم» · «التشطيبات بس» · «التشطيبات فوق التصميم». A second strip of chips: «الكل» and one chip per finish in use (mark + name); choosing one shows only that finish in the two finish views. **The chips are this tab's legend:** no separate legend under them. `finish.pv.note`. | Switch. The chips wrap onto at most two lines at 360; past that a last chip `finish.more.*` opens the rest in place (`aria-expanded`). These chips do not scroll sideways, and the picture stays on a 360 × 640 screen. |
+| Tab «التشطيبات» | View strip: «التصميم» · «التشطيبات بس» · «التشطيبات فوق التصميم». A second strip of chips: «الكل» and one chip per finish in use (mark + name); choosing one shows only that finish in the two finish views and brings the picture close on its parts, as the same chip does in Realistic and 3D. **The chips are this tab's legend:** no separate legend under them. `finish.pv.note`. | Switch. The chips wrap onto at most two lines at 360; past that a last chip `finish.more.*` opens the rest in place (`aria-expanded`). These chips do not scroll sideways, and the picture stays on a 360 × 640 screen. |
 | Print colours tab | As today (ink only), with one line `finish.pv.inkOnly` when finishes are in use. | |
 | Black card in the preview | The piece is black; foils carry the picture; clear gloss shows only where the light band is. `black.pv.note`. It must not look brighter than real gloss on black. | |
 | Preview failed | Today's message; the editor is untouched. | Close, retry. |
@@ -332,15 +338,15 @@ colour** `.foil-sw`, the mark `.finish-mark`. Sizes and looks are the check's (i
 | Under 1,000 | S1 | Swatch «كارت أسود» greyed (dashed ring, `aria-disabled`, tag «من ١٬٠٠٠» in its name line). | Tap: the same **dialog** as the pill's greyed half (`POD.ask`): title `finish.minAsk.title.folders`, text `black.minWhy`, buttons `finish.minGo.folders` and `finish.minAsk.no`. Yes changes the quantity only (toast with «تراجع»); the swatch is then live and she taps it. |
 | 1,000+, not chosen | S1 | A fourth swatch after kraft; its name line shows `paper.blackcard` and its price («+{price}») when chosen, as a paper with a price does. | Tap. |
 | Sold out (the blank) | S1 | Today's sold-out swatch and «خلصان». | Another paper. |
-| Chosen, empty design | S1, S2 | Canvas black at once (no white flash while loading). No line under the paper choices (ruling 6). Toast `black.on`. No pill; `black.layerNote` in its slot. Pack chips under 1,000 greyed with «من ١٬٠٠٠» and `black.packWhy`. | Add text, shapes, a logo. |
+| Chosen, empty design | S1, S2 | Canvas black at once (no white flash while loading). No line under the paper choices (ruling 6). Toast `black.on`. No pill; `black.layerNote` in its slot (one line beside the chip in Arabic: «كارت أسود: تشطيبات بس»). Pack chips under 1,000 greyed with «من ١٬٠٠٠» and `black.packWhy`. | Add text, shapes, a logo. |
 | Chosen, design has parts | dialog (`dialog.move-ask`, not `POD.ask`: it holds a choice) | `black.move.*`: what becomes of each kind of part (counts), the starting foil colour (the six named colours, `.foil-sw`, gold preselected; a colour she already uses for hot foil is preselected instead), the two prices. Focus on the dialog's title; Escape and Back = «خلّيه {paper}». | «انقله على الأسود» / «خلّيه {paper}». |
 | After the move | S2 | Every word, shape and logo that had no finish is hot foil in the starting colour. Parts that had a finish keep it. Photos hidden (kept). Effects off. Toast `black.moved` + «تراجع». | Undo (one step restores the paper and every part). |
-| Text or shape added | S2, S3 | It is hot foil in the last colour used (already priced). If no finish is in use yet: the finish row opens and it waits for her choice (the stop outline, as any problem part, with `finish.pickOne` in the note slot), so no cost is added silently. | Choose. |
+| Text or shape added | S2, S3 | It is hot foil in the last colour used (already priced). If no finish is in use yet: the finish row opens and it waits for her choice (the stop outline, as any problem part, with `finish.pickOne` as the one line under the cards), so no cost is added silently. | Choose. |
 | Finish row on black | S3 | «عادي» greyed (`black.tag`). The four finishes; hot foil with six colours (white is there). A clear finish: `black.clearNote`. | |
-| Where the colour button, text styles, gradient and opacity were | S2 | Not shown. One line at the top of the properties, above the finish row: `black.noInk`. | Use the finish row. |
+| Where the colour button, text styles, gradient and opacity were | S2 | Not shown. The text tools that stay: font, size, format (bold, italic, alignment, spacing) and "more". One line at the top of the properties, above the finish row: `black.noInk`. | Use the finish row. |
 | Image tool | S2 | A logo with a transparent background is taken and becomes one finish (the row opens). A photo is refused: `black.photo`. | Pick another file. |
 | Stickers and library art | S2 | Taken as one solid shape in one finish (as a logo is). | Undo if it does not read well. |
-| AI picture tool | S2 | **Phone:** its row in the "more" list greyed, with the tag `black.tag` at the row's end. **Desk:** the tool's button greyed (`aria-disabled`, the dashed look); the tool column has no room for a tag, so `black.tag` is in the button's tooltip and its name. | Tapping either shows `black.photo`. |
+| The AI tool («المساعد الذكي»: slogans, and a logo from a name) | S2 | **Not greyed.** Slogans are text: one she takes lands as any text added on black (hot foil in the last colour used). Only the tab «لوجو من اسمك» is greyed inside the tool, with the tag `black.tag`, until the «editor» chat confirms its logos come with a transparent background; then it is let in as any logo is (one finish). | Tapping the greyed tab shows `black.photo`. |
 | A ready design opened on black | S2 | Converted the same way, with the dialog. | |
 | Hidden photos | layers, S5 | Row in the layers list with the tag `black.hidden`; one warning `black.check.photos.*` until she deletes them or accepts it at add to cart. | Delete, or leave. |
 | Lamination on black | S1 | As the setting says (printer's fact); drawn as today's row. | |
@@ -365,7 +371,7 @@ colour** `.foil-sw`, the mark `.finish-mark`. Sizes and looks are the check's (i
 | Proof, black card | S9 | Paper row «كارت أسود»; under the summary `black.proof.note`. "Design" view: the black card with its foils. "Finishes only": the shapes on white, each in its legend look. The status head reads «جاهز للتنفيذ» (`proof.st.pass` has a `.make` twin today; if not, a new one). | |
 | Proof, warnings she accepted | S9 | Today's list of accepted warnings, with the finish lines (`pf.finish*`). | |
 | Order page | S10 | Meta line without the finishes; the same block as the cart, names only (first three, then the fold). Status labels, proof state and dates unchanged. No word about days. | |
-| Order page, black card | S10 | The meta line shows no "printed on one side" text (nothing is printed). | |
+| A black folder in the cart, the proof, the order page, the invoice and the emails | S8 to S11 | It is a piece that is made, not printed: every sentence takes the site's own "made" twin (`.make`: `proof.st.pass.make` «جاهز للتنفيذ», `proof.method.make`, `proof.sides.make`, `proof.printFile.make`, `proofPage.intro.make`, `proofPage.approve.make`, `track.placed.hint.make`, `item.*.make`, `invoice.thanks.make`), as engraved and laser-cut pieces do today. The grey line is paper and pack only («كارت أسود، ١٬٠٠٠ فولدر»): no «الطباعة: …» line and no sides text. The proof's method row reads `black.proof.method`. The picture «ملف التنفيذ» shows the finishes alone on white, each in its legend look. Section 16.4. | |
 | Invoice | S11 | Head row: the product and the item's total in bold. Sub-row 1: paper and pack («أبيض، ١٬٠٠٠ ورقة»; on black «كارت أسود، ١٬٠٠٠ فولدر») with its amount. Then one sub-row per finish (mark + name) with its amount: **every finish, never folded** (a bill lists every line, and it is printed; the mark prints). The sub-rows add up to the head row. At 360 the quantity and unit columns are hidden as today; name and amount stay on one line each, the name wrapping under itself, never under the amount. | Print, save. |
 | Invoice, several packs | S11 | Today's pack sub-rows first, then a small heading row `invoice.finish.head` and the finish rows (priced for the total copies). | |
 | Biggest case | S8 to S11 | 5,000 letterheads with five finishes next to a black folder with three, in one order of 8 items: in the cart and on the order page each block folds on its own; the proof and the invoice list all eight finishes; nothing sideways at 360. | |
@@ -428,6 +434,7 @@ Requirements, whatever the values:
 - **Desk:** the same single worst row, sticky at the top of the panel (four sticky rows would take about 190 px
   of a 487 px panel for good); all the rows are in the check section.
 - Every row starts with its finish's mark. The bar's colour shows the level, never the finish.
+- A whole percent, rounded; a finish in use never reads 0%: anything under 1% reads 1%.
 - 0%: no tag. Up to the warning number: «تمام». Up to the stop number: `finish.meter.warnTag` and the sentence.
   Over it: `finish.meter.stopTag`, a stop.
 - Counted as the approved meter counts: the union of that finish's shapes over the trim, per side. Letterhead: the
@@ -596,6 +603,9 @@ The names themselves (`finish.*`, `foil.*`, `paper.blackcard*`, `finish.from*`) 
 
 `{have}` is the count she chose, from `qty.copies.*`.
 
+In `finish.less.body.*`, `{have}` is the count in the product's own unit, as its pack chip reads («٥٠٠ ورقة» / “500
+sheets”, «٢٥٠ فولدر» / “250 folders”), never `qty.copies.*` («نسخة»).
+
 ### 8.4 The pill, the layer, the finish row
 
 | Key | English | Arabic |
@@ -613,7 +623,7 @@ The names themselves (`finish.*`, `foil.*`, `paper.blackcard*`, `finish.from*`) 
 | `foil.title` (over the colours) | {finish}: +{price} per colour | {finish}: +{price} للّون |
 | `foil.title.one` (a colour priced differently, while focused or chosen) | {finish}: +{price} | {finish}: +{price} |
 | `foil.pick` | Pick a foil colour to apply it. | اختار لون الفويل عشان يتحط. |
-| `foil.tickNote` | A tick on a colour means it is already in your design: no extra cost. | علامة الصح على اللون معناها إنه مستخدم في تصميمك، من غير زيادة. |
+| `foil.tickNote` (shortened after the lots' pictures: one line at 360) | A ticked colour is already in use: no extra cost. | اللون اللي عليه صح مستخدم قبل كده: من غير زيادة. |
 | `finish.fxOff` | Text styles don't show under foil. The style comes back if you remove the foil. | شكل النص مش بيبان تحت الفويل. هيرجع لو شلت الفويل. |
 | `finish.foilNote` | Foil takes the place of the print colour on this part. | الفويل بياخد مكان لون الطباعة على الجزء ده. |
 | `finish.logo` | This logo has a transparent background: its whole solid shape takes the finish. | اللوجو ده بخلفية شفافة: الشكل كله هياخد التشطيب. |
@@ -629,7 +639,8 @@ The names themselves (`finish.*`, `foil.*`, `paper.blackcard*`, `finish.from*`) 
 | `finish.notWith` | {finish} doesn't work with {paper}. | {finish} مش مع {paper}. |
 | `finish.changePaper` | Change the paper | غيّر الورق |
 | `finish.paperAsk.title` | Change to {paper}? | تغيّر الورق لـ {paper}؟ |
-| `finish.paperAsk.body` | {list} don't work with {paper}. They leave your design if you change. | {list} مش مع {paper}. هيتشالوا من تصميمك لو غيّرت. |
+| `finish.paperAsk.body.one` (one finish; `{finish}` is its pass name) | {finish} doesn't work with {paper}. It leaves your design if you change. | {finish} مش مع {paper}. هيتشال من تصميمك لو غيّرت. |
+| `finish.paperAsk.body.many` (two or more; `{list}` joined with the language's “and”) | {list} don't work with {paper}. They leave your design if you change. | {list} مش مع {paper}. هيتشالوا من تصميمك لو غيّرت. |
 | `finish.paperAsk.yes` | Change the paper anyway | غيّر الورق برضه |
 | `finish.paperAsk.no` | Keep {paper} | خلّيه {paper} |
 | `finish.lamChanged` | We changed the lamination to matte for {finish}. | خلّينا السلوفان مط عشان {finish}. |
@@ -642,6 +653,7 @@ The names themselves (`finish.*`, `foil.*`, `paper.blackcard*`, `finish.from*`) 
 | `finish.tag.paper.kraft` (folder «كرافت») | Not on kraft | مش على كرافت |
 | `finish.zoomHint` (question 13, **only if Management picks (a)**; drawn on the (a) half of f07's pair) | This part is small on screen. Pinch to zoom in and see its finish. | الجزء ده صغير على الشاشة. كبّر بالإصبعين عشان تشوف التشطيب. |
 | `bar.wholeItem` (existing; the button on the corner picture while the design is close up) | See the whole item | شوف القطعة كلها |
+| `finish.tag.max` (the tag of a finish card greyed by the limit) | Limit reached | وصلت للحد |
 | `finish.max.few` | One design takes up to {n} finishes. Each foil colour counts as one. | التصميم الواحد بياخد لحد {n} تشطيبات. كل لون فويل بيتحسب تشطيب. |
 | `finish.max.many` | One design takes up to {n} finishes. Each foil colour counts as one. | التصميم الواحد بياخد لحد {n} تشطيب. كل لون فويل بيتحسب تشطيب. |
 
@@ -716,7 +728,8 @@ finish named: `pf.finishText`, `pf.finishGap`, `pf.finishMix`, `pf.finishBig`, `
 | `black.minWhy` | The black card is made from {n} folders up. | الكارت الأسود بيتعمل من {n} فولدر وطالع. |
 | `black.packWhy` | The black card is made from {n} folders up. Pick another paper for fewer. | الكارت الأسود بيتعمل من {n} فولدر وطالع. اختار ورق تاني لو عايز أقل. |
 | `black.on` | Black card. Words and shapes you add are hot foil; you can change the finish. | كارت أسود. الكلام والأشكال اللي تضيفها بصمة فويل، وتقدر تغيّر التشطيب. |
-| `black.layerNote` | Black card: everything here is a finish. There is no colour printing. | كارت أسود: كل حاجة هنا تشطيب. مفيش طباعة ألوان. |
+| `black.layerNote` (shortened after the lots' pictures: one line beside the chip) | Black card: finishes only | كارت أسود: تشطيبات بس |
+| `black.proof.method` (the value of the proof's row «طريقة التنفيذ» on a black folder) | Finishes on black card | تشطيبات على كارت أسود |
 | `black.tag` (changed after the first pictures: one line on a finish card; also the tag of a finish card greyed by the black card, and of the AI picture row) | Not on black | مش على الأسود |
 | `black.noInk` (at the top of the properties, above the finish row) | No colour printing on the black card. Pick a finish instead. | مفيش طباعة ألوان على الكارت الأسود. اختار تشطيب. |
 | `black.clearNote` | Clear gloss has no colour. On black it shows when the folder moves in the light. | اللمعة الشفافة ملهاش لون. على الأسود بتبان لما الفولدر يتحرك في النور. |
@@ -767,6 +780,7 @@ toast `black.on`, the line in the pill's slot (`black.layerNote`) and `black.noI
 | `finish.view.all` | All | الكل |
 | `finish.pv.note` | The preview is a guide, not an exact replica. Fine details, small text and how strong the shine is may look different. | المعاينة للتوضيح، مش نسخة طبق الأصل. التفاصيل الصغيرة والكلام الصغير وقوة اللمعة ممكن يبانوا مختلفين. |
 | `finish.pv.to3d` | See it move in 3D | شوفها بتتحرك في ثلاثي الأبعاد |
+| `finish.pv.closer` (Realistic and 3D, while «الكل» is chosen) | Tap a finish to see it up close. | دوس على تشطيب عشان تشوفه عن قرب. |
 | `finish.pv.turn.sheet` | Turn the sheet to see the finishes catch the light. | لفّ الورقة عشان تشوف التشطيبات في النور. |
 | `finish.pv.turn.folder` | Turn the folder to see the finishes catch the light. | لفّ الفولدر عشان تشوف التشطيبات في النور. |
 | `finish.pv.no3d` | The Realistic view shows your finishes. | المعاينة الواقعية بتورّيك التشطيبات. |
@@ -966,7 +980,7 @@ Lot A writes the shared files (`mock/finish.css`, `finish-draw.js`, `finish-data
 | f26 | 360 | AR | B (`fb-`) | Hand-drawn, strip S4 | Lowering to 500 with four finishes: the dialog |
 | f27 | 360 | AR | B (`fb-`) | Strip S4 | After it: canvas without finishes, toast; and back at 1,000: `finish.kept` with its two buttons, stacked |
 | f28 | 360 | AR | B (`fb-`) | Hand-drawn | Checks: the sheet with all the meter rows (each with its mark), a warning (9 pt in hot foil), a stop (edge), two finishes too close, the legend |
-| f29 | 360 | AR | B (`fb-`) | Crop | A stop at add to cart: red toast, the part in the stop outline; a part waiting for its finish in the same outline with `finish.pickOne`; beside it the "please check" dialog for warnings only |
+| f29 | 360 | AR | B (`fb-`) | Crop | A stop at add to cart: red toast, the part in the stop outline; a part waiting for its finish in the same outline with `finish.pickOne` as the line under the cards; beside it the "please check" dialog for warnings only |
 | f30 | 360 | AR | B (`fb-`) | Crop | Greyed in the row: a finish card that does not go with kraft (dashed look and the tag «مش على كرافت», `finish.tag.paper.kraft`; `finish.notWith`, «غيّر الورق»); the limit reached |
 | f31 | 360 | AR | C (`fc-`) | Strip S5 | Folder, 250: the black swatch greyed with «من ١٬٠٠٠», tapped: the dialog (title, `black.minWhy`, two buttons) |
 | f32 | 360 | AR | C (`fc-`) | Strip S5 | Folder, 1,000, design on «أبيض مطفي» (before) |
@@ -974,8 +988,8 @@ Lot A writes the shared files (`mock/finish.css`, `finish-draw.js`, `finish-data
 | f34 | 360 | AR | C (`fc-`) | Hand-drawn | After the move: black canvas, hot foil gold, toast with «تراجع», `black.layerNote` in the pill's slot; no line under the paper choices |
 | f35 | 360 | AR | C (`fc-`) | Hand-drawn, strip S6 | Tagline selected on black: the cards with «عادي» greyed (tag «مش على الأسود», one line); then hot foil's six colours in the cards' place, white chosen |
 | f36 | 360 | AR | C (`fc-`) | Strip S6 | The band in raised gloss on black with `black.clearNote`; the properties without colour tools, `black.noInk` at their top |
-| f37 | 360 | AR | C (`fc-`) | Strip S7 | Image tool refusing a photo (`black.photo`); the AI picture row in the "more" list greyed with its tag; the layers list with the hidden photo; the warning in the check list |
-| f38 | 1366 | AR | C (`fc-`) | Hand-drawn | Black folder, whole outside: both panels, spine band and edge band labelled; the panel with the list and the one worst meter row naming its panel; the AI tool's button greyed |
+| f37 | 360 | AR | C (`fc-`) | Strip S7 | Image tool refusing a photo (`black.photo`); the AI tool open on black with its logo tab greyed and tagged (the tool itself is live); the layers list with the hidden photo; the warning in the check list |
+| f38 | 1366 | AR | C (`fc-`) | Hand-drawn | Black folder, whole outside: both panels, spine band and edge band labelled; the panel with the list and the one worst meter row naming its panel; the AI tool's button live |
 | f39 | 1366 | EN | C (`fc-`) | Twin by script | Twin of f38 |
 | f40 | 360 | EN | C (`fc-`) | Twin by script | Twin of f33 and f35 |
 | f41 | 360 | AR | C (`fc-`) | Strip S7 | Back to «أبيض مطفي»: toast with «تراجع», the photo back, the pill back |
@@ -990,7 +1004,7 @@ Lot A writes the shared files (`mock/finish.css`, `finish-draw.js`, `finish-data
 | f50 | 360 | AR | D (`fd-`) | Hand-drawn | Order page: both items with their blocks (mark + name), folded past three, one open |
 | f51 | 1366 | EN | D (`fd-`) | Twin by script | Order page, both items |
 | f52 | 360 | AR | D (`fd-`) | Hand-drawn, also crops | Invoice: head row and sub-rows for both items; every finish its own line (mark, name, amount), none folded |
-| f53 | 1366 | EN | D (`fd-`) | Twin by script, also crops | Invoice, both items; the letterhead as the biggest case, all five finishes listed |
+| f53 | 1366 | EN | D (`fd-`) | Twin by script, also crops | Invoice of the second sample order (#1047, the shared file's own): the biggest letterhead, all five finishes listed. No made-up order number |
 | f54 | 360 | AR | B (`fb-`) | Crop | Refusals: `finishMin`, `blackInk`, `finishOff` toasts; offline on save |
 
 54 frames: 42 at 360 and 12 at 1366; 42 Arabic and 12 English. With the strips, about 44 sheets. The two extra
@@ -1019,7 +1033,7 @@ open question is drawn as recommended (ruling 7).
 | 10 | In the cart and on the order page the finishes are a list under the item (each with its price in the cart), and more than three are folded behind «واتنين كمان»; the proof and the invoice always list every finish, each on its own line? | Yes | Open |
 | 11 | After she has paid (a revise link, or the team fixing a file): finishes can be moved or made bigger to clear a check, but none is added or removed? | Yes | Open |
 | 12 | On letterheads and folders, the text style «ذهبي» (a printed gold gradient) is renamed «تدرّج ذهبي (طباعة)» / “Gold gradient (print)”, so a printed gold is never taken for foil? | Yes | Open (new: the check's conflict 7, ruling 11). Drawn as recommended, on f16's crop |
-| 13 | On a phone, when she picks a small part to give it a finish (the company name on a letterhead is about 10 px high on the screen), the design comes close on that part by itself, up to 300%, so she sees the finish well while she chooses; it goes back to the whole sheet when she lets go of the part, and «شوف القطعة كلها» is always there? (The other way: the design stays as it is and one line tells her to zoom with two fingers.) | Yes: it comes close by itself | Open (new: rulings 19; a new part, so it needs his yes and a picture). Shown on f07 as (a) and (b) side by side |
+| 13 | On a phone, when she picks a small part to give it a finish (the company name on a letterhead is about 10 px high on the screen), the design comes close on that part by itself, until it is big enough to show its finish, so she sees the finish well while she chooses; it goes back to the whole sheet when she lets go of the part, and «شوف القطعة كلها» is always there? (The other way: the design stays as it is and one line tells her to zoom with two fingers.) | Yes: it comes close by itself | Open (new: rulings 19; a new part, so it needs his yes and a picture). Shown on f07 as (a) and (b) side by side |
 
 Not in this list: whether the black folder card is a blank or a production supply is the chief of staff's own
 question on the sheet (ruling 8).
@@ -1316,8 +1330,8 @@ so it is question 13 for Management, with a picture.
 | State | What happens |
 |---|---|
 | When | On the Finishes layer (or on the black card, where everything is a finish), a part is chosen and the finish row is open, and the design is at its fit size (she has not zoomed herself) |
-| How close | The smallest zoom that brings the part's shorter side to 28 px (its full look and its mark), at most 300%, and never so close that the part's longer side passes the screen's width less 48 px. The part sits in the middle of the room above the row |
-| Only when it helps | The view moves only if the zoom takes the part over a floor it is under (12 px: its full look; 28 px: its mark), and never for a zoom under 125%. On the sample letterhead: the company name comes to about 280% (10 px to 28 px); the logo stays (26.5 px: 106% would be a jump for nothing); the band stays (13.5 px, already in its full look; its width allows 149% at most, which is 20 px and no mark); the 1 mm line stays (2 px even at 149%: a hairline shows no height on any screen; the row and the list name its finish) |
+| How close | Given as a size, not a percent (corrected in 16.1): the view comes close until the part's shorter side is 28 px on the screen (its full look and its mark); never so close that the part's longer side passes the screen's width less 48 px; never past the editor's own ceiling (800% today). The part sits in the middle of the room above the row |
+| Only when it helps | The view moves only if the zoom takes the part over a floor it is under (12 px: its full look; 28 px: its mark), and never when the part would grow by less than a quarter. On the sample letterhead (sizes at the fit without the row; with the row open they are smaller and the rule is the same): the company name comes to 28 px; the logo stays (26.5 px: 106% would be a jump for nothing); the band stays (13.5 px, already in its full look; its width allows 149% at most, which is 20 px and no mark); the 1 mm line stays (2 px even at 149%: a hairline shows no height on any screen; the row and the list name its finish) |
 | A finish or a colour tapped | The part takes its look in place, at this size |
 | Another part in view tapped | It is chosen; the view moves to it by the same rule |
 | The way back | Nothing chosen (a tap on the empty paper, the row closed, the phone's Back): the whole sheet again, if the zoom is still the one the editor set. The corner picture shows the whole sheet with a frame round what is on screen, and its button «شوف القطعة كلها» (`bar.wholeItem`, existing) brings the whole sheet back with the part still chosen |
