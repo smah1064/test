@@ -118,6 +118,9 @@ const T = {
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
     due: (d) => `📅 Needed ready by: ${d}`,
     stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
+    // (#286: one message for several pieces: the order said once, then each piece.)
+    orderPieces: (o, n) => `*Order:* ${o} · ${n === 1 ? '1 piece' : `${n} pieces`}`,
+    pieceOf: (i, n, p) => `*Piece ${i} of ${n}: ${p}*`,
     names: (x) => `📋 Names ${x.from}–${x.to} of ${x.of} (this part only)${x.list.length ? `: ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}` : ''}.`,
   },
   ar: {
@@ -133,6 +136,8 @@ const T = {
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
     due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
     stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
+    orderPieces: (o, n) => `*الطلب:* ${o} · ${n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : n <= 10 ? `${digits(n, 'ar')} قطع` : `${digits(n, 'ar')} قطعة`}`,
+    pieceOf: (i, n, p) => `*القطعة ${digits(i, 'ar')} من ${digits(n, 'ar')}: ${p}*`,
     names: (x) => `📋 الأسماء ${digits(x.from, 'ar')}–${digits(x.to, 'ar')} من ${digits(x.of, 'ar')} (الدفعة دي بس)${x.list.length ? `: ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}` : ''}.`,
   },
 };
@@ -401,6 +406,38 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
   ].join('\n');
 }
 
+/**
+ * #286 (approved design, cards 4 and 21): one WhatsApp message for several pieces of one order sent together to one
+ * printer or workshop: the order said once, then «القطعة ١ من ٣» to «القطعة ٣ من ٣», each with today's lines (without
+ * its «الطلب» line) and its own files. pieces: [{ item, design, files, stage }]. The single message is unchanged.
+ */
+function whatsappTextMany({ house, order, pieces, note, lang, expires, due, needsSample }) {
+  const t = T[lang];
+  const n = pieces.length;
+  const blocks = pieces.flatMap((p, i) => [
+    t.pieceOf(i + 1, n, pick(p.item.productName, lang)),
+    ...(p.stage ? [`${t.stage(p.stage)}`, ...(p.stage.names ? [t.names(p.stage.names)] : [])] : []),
+    ...jobLines(order, p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
+    `*${t.files}:*`,
+    ...p.files.map((f) => `• ${f.label}: ${f.url}`),
+    '',
+  ]);
+  return [
+    t.hello(house.name),
+    t.intro,
+    '',
+    ...(isExpress(order) ? [`*${t.express(dayText(order.delivery.by, lang))}*`, ''] : []),
+    ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
+    t.orderPieces(order.number, n),
+    '',
+    ...blocks,
+    ...(note ? [`*${t.note}:* ${note}`, ''] : []),
+    ...(needsSample ? [`*${t.sample}*`, ''] : []),
+    t.expires(dayText(expires.slice(0, 10), lang)),
+    t.thanks,
+  ].join('\n');
+}
+
 function emailBody({ house, order, item, design, files, note, lang, expires, attached, due, stage }) {
   const t = T[lang];
   const rows = jobLines(order, item, design, lang).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${esc(k)}</td><td style="padding:4px 0;font-weight:600">${esc(v)}</td></tr>`).join('');
@@ -431,4 +468,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { packCount, METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
+module.exports = { packCount, METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, whatsappTextMany, emailBody };

@@ -25,6 +25,8 @@ Object.assign(window.POD_STRINGS, {
   'ship.courier.own': ['Own delivery', 'توصيل بتاعنا'],
   'ship.trackingNumber': ['Tracking number', 'رقم التتبع'],
   'ship.trackingUrl': ['Tracking link', 'لينك التتبع'],
+  // (The express tag's pop-up: the customer's day, one name for it: «معاد العميل», #291 / #282 re-check 2.)
+  'admin.custDayTitle': ["Customer's day: {date}", 'معاد العميل: {date}'],
   'ship.eta': ['Expected delivery', 'الاستلام المتوقع'],
   'ship.save': ['Save', 'حفظ'],
   'ship.markShipped': ['Mark shipped', 'سجّل إنه اتشحن'],

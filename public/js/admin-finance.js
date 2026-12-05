@@ -338,7 +338,9 @@ window.AdminFinance = (() => {
    */
   function splitJobs(jobs) {
     const rows = jobRows(jobs);
-    return { now: rows.filter((j) => j.state === 'away'), back: rows.filter((j) => j.state !== 'away') };
+    // (Late jobs first, the most days late at the top; then the others in today's order: #282 re-check 1.)
+    const now = rows.filter((j) => j.state === 'away').map((j, i) => ({ j, i })).sort((a, b) => (Number(b.j.late) || 0) - (Number(a.j.late) || 0) || a.i - b.i).map((x) => x.j);
+    return { now, back: rows.filter((j) => j.state !== 'away') };
   }
   /** The fold «رجع منهم»: as left (opened or closed by hand), else open by itself while a job in it has no price. */
   const backOpen = (back, was) => (typeof was === 'boolean' ? was : (back || []).some((j) => j.noPrice));

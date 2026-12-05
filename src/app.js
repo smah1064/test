@@ -12089,6 +12089,149 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
 
   /** Send one item's files to a printing house by email or WhatsApp. */
+  // ---------- Sending work to a printer or workshop: the steps one piece goes through ----------
+  // (#286: shared by the single send and the send of several pieces together, so both check, make and record a piece
+  // the same way.)
+  /** A piece about to be sent, checked as the single send checks it (nothing made, held or recorded yet). */
+  function sendCheck(req, { itemId, jobId, formats, due }) {
+    const found = store.findItem(itemId);
+    if (!found) throw new HttpError(404, 'itemNotFound');
+    const { order, item } = found;
+    // (#123 2.2 and 2.4: a job still to be made goes with an agreed day, today or later: a typed past day made it
+    // «متأخر» the moment it was sent, and one without a day showed «من غير معاد».)
+    if (!['printed', 'shipped'].includes(item.status)) {
+      if (!due) throw new HttpError(400, 'houseDue');
+      if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+    }
+    // (Not for a cancelled order, nor one still waiting for its money: it would be made, and charged. Review, 29 Nov.)
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled');
+    if (waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');
+    const wanted = [...new Set(Array.isArray(formats) ? formats.map(String) : [])].filter((f) => SEND_FORMATS.has(f));
+    if (!wanted.length) throw new HttpError(400, 'houseNoFiles');
+    const design = store.getDesign(item.designId);
+    if (!design) throw new HttpError(404, 'notFound');
+    // Only what the customer approved goes to a printing house (not while a corrected file is being saved, nor
+    // a job waiting for review or the customer's approval). QA 25 Nov.
+    if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
+    if (REVIEW_STATUSES.includes(item.status) || !approvedFilesMatch(item, design)) throw new HttpError(409, 'notApproved');
+    // A planned item (Management, 30 Nov): one job at a time, its step's sides and files and its part's pieces; a
+    // later step only once the step before (same part) is back and checked.
+    const plan = item.plan || null;
+    const job = plan ? plans.jobOf(plan, String(jobId || '')) : null;
+    if (plan && !job) throw new HttpError(400, 'planJob');
+    const step = job ? plan.steps.find((x) => x.id === job.step) : null;
+    const resend = Boolean(job && job.house && job.house.state === 'away');
+    if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+    return { order, item, design, wanted, plan, job, step };
+  }
+  /** Its files made now (so problems show up here, not at the printer or workshop) and what its message says. */
+  async function sendFiles(req, c, { lang, siteUrl }) {
+    const { order, item, design, wanted, plan, job, step } = c;
+    // A names list split into parts: this part's names only, in its files and its message (#119, Management 1 Dec).
+    const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
+    // Make every file now, so problems show up here and not at the printing house.
+    const files = [];
+    let expires = '';
+    for (const format of wanted) {
+      // Embroidered chest with a printed back: stitches for the stitched side, film for the printed ones.
+      const embSide = embSideOf(design);
+      // Print files skip the stitched layer when there's something printed too; it goes as DST.
+      const printed = design.sides.map((sd) => sd.id).filter((id) => id !== embSide);
+      let sideIds = ['dst', 'stitches'].includes(format) ? [embSide].filter(Boolean)
+        : ONCE.has(format) ? [design.sides[0].id]
+          : embSide && printed.length ? printed
+            : design.sides.map((sd) => sd.id);
+      // (A step: its own sides only, e.g. the embroidered chest, not the printed back.)
+      if (step) sideIds = sideIds.filter((id) => step.sides.includes(id));
+      for (const sideId of sideIds) {
+        let f;
+        try {
+          f = await makeFile(design, sideId, format, { rows: format.startsWith('merge-') ? rows : null });
+        } catch (e) {
+          // A side without a vector file (e.g. a photo-only side): send the others.
+          if (format === 'svg' && e.status === 404) continue;
+          throw e;
+        }
+        const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format, ...(rows && format.startsWith('merge-') ? { rows } : {}) });
+        expires = link.expires;
+        // (A booklet's "صفحة 2" in the Arabic message: Arabic digits, as in its print-areas line. QA 26 Nov.)
+        const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name);
+        const sideLabel = !ONCE.has(format) && design.sides.length > 1 ? ` · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}` : '';
+        // (A part's names: «الأسماء ١–٣ من ٥ (PDF، صفحة لكل نسخة)», not «كل الأسماء».)
+        const partLabel = rows && format.startsWith('merge-') && MERGE_PART_LABELS[format] ? MERGE_PART_LABELS[format](rows, design.merge.count, lang) : null;
+        files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${partLabel || (FILE_LABELS[format] ? FILE_LABELS[format][lang] : format)}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
+      }
+    }
+    if (!files.length) throw new HttpError(400, 'houseNoFiles');
+    let view = adminItem(order, item, order.items.indexOf(item));
+    let msgDesign = design;
+    let stage = null;
+    if (job) {
+      // The message says the job only: its method, its sides, its part's pieces, and which step of how many.
+      const lines = plans.partLines(item, plan, job.part, copiesOf(item));
+      view = { ...view, process: step.process, method: null, quantities: item.quantities && item.quantities.length ? lines : null, copies: lines.reduce((n, l) => n + l.qty, 0) };
+      // (Its own lines' product codes, #136.)
+      if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
+      msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
+      stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || {})[lang] || step.process };
+      if (rows) {
+        const list = readMergeList(design);
+        const vc = design.merge.variantCols || {};
+        const nameOf = (r) => ((list && list.rows[r]) || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ');
+        stage.names = { from: rows.from + 1, to: rows.to, of: design.merge.count, list: Array.from({ length: Math.min(10, rows.to - rows.from) }, (_, i) => nameOf(rows.from + i)).filter(Boolean), more: Math.max(0, rows.to - rows.from - 10) };
+      }
+    }
+    return { ...c, files, expires, view, msgDesign, stage };
+  }
+  /** Recorded, inside store.mutate: its charge on the printer's or workshop's account, its send, its trip. */
+  function sendRecord(req, c, { house, channel, record, due, needsSample }) {
+    const { order, item, plan, job, step } = c;
+    // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
+    // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
+    if (!['printed', 'shipped'].includes(item.status)) {
+      const charges = (store.db.jobCharges ||= []);
+      // (A plan's job has charges of its own; the item as a whole, those without a job.)
+      const mine = charges.filter((c) => c.itemId === item.id && !c.void && (c.jobId || null) === (job ? job.id : null));
+      const lastRedo = ((job ? job.redos : item.redos) || []).slice(-1)[0] || null;
+      const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
+      if (!open) {
+        // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
+        const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
+        const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
+        const size = item.size && (item.size.id || item.size);
+        charges.push({
+          id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
+          date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
+          // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
+          text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
+          ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+        });
+      }
+    }
+    item.sends = [...(item.sends || []), { ...record, ...(job ? { jobId: job.id } : {}) }].slice(-20);
+    // At the printing house until it comes back (QA #42); a job already finished is not sent away.
+    if (!['printed', 'shipped'].includes(item.status)) {
+      // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
+      const cur = job ? job.house : item.house;
+      const was = cur && cur.state === 'away' && cur.houseId === house.id ? cur : null;
+      const trip = {
+        state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
+        samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
+      };
+      if (job) job.house = trip;
+      else {
+        // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
+        if (item.house && !was) keepTrip(item, item.house, 'moved');
+        item.house = trip;
+      }
+      houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
+      // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
+      if (item.status === 'queued') {
+        item.status = 'printing';
+        item.history.push({ status: 'printing', at: record.at });
+      }
+    }
+  }
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
     let held = null;
     try {
@@ -12097,18 +12240,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // photo of the first piece is wanted before the rest is made.
       const due = req.body && req.body.due ? houseDueOf(req.body.due) : null;
       const needsSample = Boolean(req.body && req.body.needsSample);
-      const found = store.findItem(req.params.itemId);
-      if (!found) throw new HttpError(404, 'itemNotFound');
-      const { order, item } = found;
-      // (#123 2.2 and 2.4: a job still to be made goes with an agreed day, today or later: a typed past day made it
-      // «متأخر» the moment it was sent, and one without a day showed «من غير معاد».)
-      if (!['printed', 'shipped'].includes(item.status)) {
-        if (!due) throw new HttpError(400, 'houseDue');
-        if (due < finToday()) throw new HttpError(400, 'houseDuePast');
-      }
-      // (Not for a cancelled order, nor one still waiting for its money: it would be made, and charged. Review, 29 Nov.)
-      if (order.cancelled) throw new HttpError(409, 'orderCancelled');
-      if (waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');
+      const c0 = sendCheck(req, { itemId: req.params.itemId, jobId: (req.body || {}).jobId, formats, due });
+      const { order, item, job } = c0;
       const house = findHouse(houseId);
       if (!house) throw new HttpError(404, 'houseNotFound');
       if (channel !== 'email' && channel !== 'whatsapp') throw new HttpError(400, 'houseChannel');
@@ -12117,22 +12250,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const wa = house.whatsapp ? dispatch.whatsappDigits(house.whatsapp) : null;
       if (channel === 'whatsapp' && !wa) throw new HttpError(400, house.whatsapp ? 'houseWhatsApp' : 'houseNoWhatsApp');
       if (channel === 'email' && !notify.emailReady()) throw new HttpError(400, 'emailOff');
-      const wanted = [...new Set(Array.isArray(formats) ? formats.map(String) : [])].filter((f) => SEND_FORMATS.has(f));
-      if (!wanted.length) throw new HttpError(400, 'houseNoFiles');
-      const design = store.getDesign(item.designId);
-      if (!design) throw new HttpError(404, 'notFound');
-      // Only what the customer approved goes to a printing house (not while a corrected file is being saved, nor
-      // a job waiting for review or the customer's approval). QA 25 Nov.
-      if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
-      if (REVIEW_STATUSES.includes(item.status) || !approvedFilesMatch(item, design)) throw new HttpError(409, 'notApproved');
-      // A planned item (Management, 30 Nov): one job at a time, its step's sides and files and its part's pieces; a
-      // later step only once the step before (same part) is back and checked.
-      const plan = item.plan || null;
-      const job = plan ? plans.jobOf(plan, String((req.body || {}).jobId || '')) : null;
-      if (plan && !job) throw new HttpError(400, 'planJob');
-      const step = job ? plan.steps.find((x) => x.id === job.step) : null;
-      const resend = Boolean(job && job.house && job.house.state === 'away');
-      if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
       // wh: the blanks going with it, on one slip (picture ni-w1a, `slip: { place, lines }`): checked before anything is
       // made or sent (a refusal stops the send), made with the send below.
       const whSlip = !['printed', 'shipped'].includes(item.status) && req.body && req.body.slip && typeof req.body.slip === 'object' ? req.body.slip : null; // wh:
@@ -12141,63 +12258,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (Held while its files are made and the message goes out: no corrected file meanwhile. #240.)
       sendingItems.add(item.id);
       held = item.id;
-      // A names list split into parts: this part's names only, in its files and its message (#119, Management 1 Dec).
-      const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
       const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
       const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
-
-      // Make every file now, so problems show up here and not at the printing house.
-      const files = [];
-      let expires = '';
-      for (const format of wanted) {
-        // Embroidered chest with a printed back: stitches for the stitched side, film for the printed ones.
-        const embSide = embSideOf(design);
-        // Print files skip the stitched layer when there's something printed too; it goes as DST.
-        const printed = design.sides.map((sd) => sd.id).filter((id) => id !== embSide);
-        let sideIds = ['dst', 'stitches'].includes(format) ? [embSide].filter(Boolean)
-          : ONCE.has(format) ? [design.sides[0].id]
-            : embSide && printed.length ? printed
-              : design.sides.map((sd) => sd.id);
-        // (A step: its own sides only, e.g. the embroidered chest, not the printed back.)
-        if (step) sideIds = sideIds.filter((id) => step.sides.includes(id));
-        for (const sideId of sideIds) {
-          let f;
-          try {
-            f = await makeFile(design, sideId, format, { rows: format.startsWith('merge-') ? rows : null });
-          } catch (e) {
-            // A side without a vector file (e.g. a photo-only side): send the others.
-            if (format === 'svg' && e.status === 404) continue;
-            throw e;
-          }
-          const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format, ...(rows && format.startsWith('merge-') ? { rows } : {}) });
-          expires = link.expires;
-          // (A booklet's "صفحة 2" in the Arabic message: Arabic digits, as in its print-areas line. QA 26 Nov.)
-          const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name);
-          const sideLabel = !ONCE.has(format) && design.sides.length > 1 ? ` · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}` : '';
-          // (A part's names: «الأسماء ١–٣ من ٥ (PDF، صفحة لكل نسخة)», not «كل الأسماء».)
-          const partLabel = rows && format.startsWith('merge-') && MERGE_PART_LABELS[format] ? MERGE_PART_LABELS[format](rows, design.merge.count, lang) : null;
-          files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${partLabel || (FILE_LABELS[format] ? FILE_LABELS[format][lang] : format)}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
-        }
-      }
-      if (!files.length) throw new HttpError(400, 'houseNoFiles');
-      let view = adminItem(order, item, order.items.indexOf(item));
-      let msgDesign = design;
-      let stage = null;
-      if (job) {
-        // The message says the job only: its method, its sides, its part's pieces, and which step of how many.
-        const lines = plans.partLines(item, plan, job.part, copiesOf(item));
-        view = { ...view, process: step.process, method: null, quantities: item.quantities && item.quantities.length ? lines : null, copies: lines.reduce((n, l) => n + l.qty, 0) };
-        // (Its own lines' product codes, #136.)
-        if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
-        msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
-        stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || {})[lang] || step.process };
-        if (rows) {
-          const list = readMergeList(design);
-          const vc = design.merge.variantCols || {};
-          const nameOf = (r) => ((list && list.rows[r]) || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ');
-          stage.names = { from: rows.from + 1, to: rows.to, of: design.merge.count, list: Array.from({ length: Math.min(10, rows.to - rows.from) }, (_, i) => nameOf(rows.from + i)).filter(Boolean), more: Math.max(0, rows.to - rows.from - 10) };
-        }
-      }
+      const c = await sendFiles(req, c0, { lang, siteUrl });
+      const { files, expires, view, msgDesign, stage } = c;
       const msg = { house, order, item: needsSample ? { ...view, sample: true } : view, design: msgDesign, files, note: String(note || '').trim().slice(0, 500), lang, expires, due, stage };
       let result;
       if (channel === 'email') {
@@ -12226,57 +12290,86 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         if (whSlip) { // wh:
           try { whMade = whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, at: record.at }); } catch (e) { whMade = { error: e.key ? i18n.format(e.key, e.params || {}, lang) : String(e.message || e) }; } // wh:
         } // wh:
-        // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
-        // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
-        if (!['printed', 'shipped'].includes(item.status)) {
-          const charges = (store.db.jobCharges ||= []);
-          // (A plan's job has charges of its own; the item as a whole, those without a job.)
-          const mine = charges.filter((c) => c.itemId === item.id && !c.void && (c.jobId || null) === (job ? job.id : null));
-          const lastRedo = ((job ? job.redos : item.redos) || []).slice(-1)[0] || null;
-          const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
-          if (!open) {
-            // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
-            const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
-            const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
-            const size = item.size && (item.size.id || item.size);
-            charges.push({
-              id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
-              date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
-              // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
-              text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
-              ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
-            });
-          }
-        }
-        item.sends = [...(item.sends || []), { ...record, ...(job ? { jobId: job.id } : {}) }].slice(-20);
-        // At the printing house until it comes back (QA #42); a job already finished is not sent away.
-        if (!['printed', 'shipped'].includes(item.status)) {
-          // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
-          const cur = job ? job.house : item.house;
-          const was = cur && cur.state === 'away' && cur.houseId === house.id ? cur : null;
-          const trip = {
-            state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
-            samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
-          };
-          if (job) job.house = trip;
-          else {
-            // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
-            if (item.house && !was) keepTrip(item, item.house, 'moved');
-            item.house = trip;
-          }
-          houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
-          // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
-          if (item.status === 'queued') {
-            item.status = 'printing';
-            item.history.push({ status: 'printing', at: record.at });
-          }
-        }
+        sendRecord(req, c, { house, channel, record, due, needsSample });
       });
       res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)), ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.asides && whMade.asides.length ? { slipAside: whMade.asides } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}) }); // wh: slip / slipsMore (the other places' slips waiting for «سلّم», stage 2) / slipAside (our free pieces at the printer set aside, stage 3) / slipError
     } catch (e) {
       next(e);
     } finally {
       if (held) sendingItems.delete(held);
+    }
+  });
+
+  /**
+   * #286 (approved design, cards 4, 21 and 23): several pieces of one order sent together to one printer or workshop:
+   * one WhatsApp message (the order once, then each piece with its own files), one agreed day, one note, one sample
+   * tick, and one hand-over slip for all their blanks from our stock. Each piece is checked as the single send checks
+   * it, all or nothing: one refused, nothing is sent. Each is recorded as a single send records it (its charge, its
+   * send, its trip). Pieces of several orders and the e-mail version wait for their pictures.
+   * { pieces: [{ itemId, jobId?, formats }], houseId, channel: 'whatsapp', due, note, needsSample, slip? }.
+   */
+  app.post('/api/admin/items/send-batch', requireAdmin, express.json({ limit: '64kb' }), async (req, res, next) => {
+    const held = [];
+    try {
+      const b = req.body || {};
+      const asked = Array.isArray(b.pieces) ? b.pieces.slice(0, 50) : [];
+      if (asked.length < 2) throw new HttpError(400, 'sendManyFew');
+      const seen = new Set();
+      for (const x of asked) {
+        const k = `${String((x && x.itemId) || '')}|${String((x && x.jobId) || '')}`;
+        if (seen.has(k)) throw new HttpError(400, 'sendManyFew');
+        seen.add(k);
+      }
+      const due = b.due ? houseDueOf(b.due) : null;
+      if (!due) throw new HttpError(400, 'houseDue');
+      if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+      const needsSample = Boolean(b.needsSample);
+      // Every piece checked first: one refused, nothing is sent (the refusal as the single send says it).
+      const checked = asked.map((x) => sendCheck(req, { itemId: String(x.itemId || ''), jobId: x.jobId || null, formats: x.formats, due }));
+      if (new Set(checked.map((c) => c.order.id)).size > 1) throw new HttpError(400, 'sendManyOrders');
+      // (Together only from «مستني يتبعت»: a piece already at a printer or workshop is sent again on its own, its corrected
+      // file, as today.)
+      if (checked.some((c) => { const h = c.job ? c.job.house : c.item.house; return h && h.state === 'away'; })) throw new HttpError(409, 'sendManyAway');
+      const house = findHouse(b.houseId);
+      if (!house) throw new HttpError(404, 'houseNotFound');
+      // (The e-mail version comes with its own picture: WhatsApp for now.)
+      if (b.channel !== 'whatsapp') throw new HttpError(400, 'sendManyEmail');
+      const wa = house.whatsapp ? dispatch.whatsappDigits(house.whatsapp) : null;
+      if (!wa) throw new HttpError(400, house.whatsapp ? 'houseWhatsApp' : 'houseNoWhatsApp');
+      const order = checked[0].order;
+      // wh: one hand-over slip for all their blanks (card 23): checked before anything is made or sent.
+      const toMake = checked.filter((c) => !['printed', 'shipped'].includes(c.item.status));
+      const whSlip = toMake.length && b.slip && typeof b.slip === 'object' ? b.slip : null; // wh:
+      const jobsOf = () => toMake.map((c) => ({ order: c.order, item: c.item, job: c.job })); // wh:
+      if (whSlip) whRoutes.handOverForSend(req, store.db, { jobs: jobsOf(), houseId: house.id, slip: whSlip, due, dry: true }); // wh:
+      let whMade = null; // wh:
+      for (const c of checked) { sendingItems.add(c.item.id); held.push(c.item.id); }
+      const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
+      const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
+      const made = [];
+      for (const c of checked) made.push(await sendFiles(req, c, { lang, siteUrl }));
+      const expires = made.map((m) => m.expires).filter(Boolean).sort()[0] || '';
+      const note = String(b.note || '').trim().slice(0, 500);
+      const text = dispatch.whatsappTextMany({ house, order, pieces: made.map((m) => ({ item: m.view, design: m.msgDesign, files: m.files, stage: m.stage })), note, lang, expires, due, needsSample });
+      const result = { status: 'opened', whatsappUrl: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` };
+      const at = new Date().toISOString();
+      const records = made.map((m) => ({ id: crypto.randomUUID(), houseId: house.id, houseName: house.name, channel: 'whatsapp', to: `+${wa}`, files: m.files.map((f) => f.label), at, status: result.status, batch: true }));
+      store.mutate(() => {
+        if (whSlip) { // wh:
+          try { whMade = whRoutes.handOverForSend(req, store.db, { jobs: jobsOf(), houseId: house.id, slip: whSlip, due, at }); } catch (e) { whMade = { error: e.key ? i18n.format(e.key, e.params || {}, lang) : String(e.message || e) }; } // wh:
+        } // wh:
+        made.forEach((m, i) => sendRecord(req, m, { house, channel: 'whatsapp', record: records[i], due, needsSample }));
+      });
+      res.locals.summary = enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
+      res.json({
+        ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
+        items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),
+        ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.asides && whMade.asides.length ? { slipAside: whMade.asides } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}), // wh:
+      });
+    } catch (e) {
+      next(e);
+    } finally {
+      for (const id of held) sendingItems.delete(id);
     }
   });
 
