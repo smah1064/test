@@ -50,7 +50,7 @@ async function build(lang,opts={}){
   // keep every line inside the right limit (394): shrink the font until it fits (EN name is longer than AR)
   await p.evaluate(()=>{const c=__editor.canvas;c.getObjects().forEach(o=>{if(o.type==='i-text'){let g=0;while(o.left+o.getScaledWidth()>394.5&&g++<30){o.set({fontSize:o.fontSize-1});o.setCoords();}}});c.requestRenderAll();});
   await addFile(p,'logo.png','logo',{w:84,left:100,top:250});
-  await addFile(p,'photo.jpg','photo',{w:70,left:100,top:350});
+  await addFile(p,'photo.jpg','photo',{w:66,left:100,top:344});
   // back side: round MH logo centred, the name under it (same for both designers)
   await p.evaluate(()=>{document.querySelectorAll('.flyout .fly-close').forEach(e=>e.click());__editor.canvas.discardActiveObject();});
   await p.evaluate(()=>[...document.querySelectorAll('#side-tabs button')][1].click());await p.waitForTimeout(1500);

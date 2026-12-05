@@ -108,6 +108,7 @@ const pics={
        const w=document.getElementById('swatches');w.insertAdjacentHTML('afterend','<p class="gl-why" role="status">'+t+'</p>');document.querySelector('.panel-scroll').scrollTop=0;},{t:W.whyPaper});
      await p.waitForTimeout(300);return;}
    await sheetScroll(p);
+   await p.evaluate(()=>{document.querySelector('.panel-scroll').scrollTop+=34;});await p.waitForTimeout(200);
    const ch=W.changed(W.whatLam);
    await p.evaluate(({ch,un})=>{POD.toast(ch,null,{label:un,run(){}});},{ch,un:W.undo});
    await p.evaluate(()=>{const sh=document.querySelector('.panel').getBoundingClientRect();const r=document.getElementById('toast-root');r.style.bottom=(innerHeight-sh.top+6)+'px';});
@@ -127,7 +128,7 @@ const pics={
    // meter: nothing drawn yet = 0%
    await p.evaluate(({tpl,tags,none})=>{const r=GL.finishMeter(tpl,tags);document.querySelector('.gl-meter b').textContent=none;return r;},{tpl:W.meter('{pct}',W.sideWord),tags:plain({ok:W.ok,warn:W.warnTag,stop:W.stopTag}),none:W.meterNone(W.sideWord)});
    RESULT['g02c-2']={pct:0};
-   await note(p,`<div class="gl-hint"><p>${W.empty}</p><p>${W.follows}</p></div>`,'.gl-meter');
+   await note(p,`<div class="gl-hint"><p>${W.empty}</p><p>${W.follows}</p></div>`,'#method-pill');
  },
  async g03(R,lang){const {p}=R;const W=TX[lang];await inject(p);
    await p.evaluate(()=>{const c=__editor.canvas;c.setActiveObject(c.getObjects().find(o=>o.__id==='name'));c.requestRenderAll();});
@@ -184,8 +185,8 @@ const pics={
    await p.evaluate(()=>{
      GL.edgeBand(12.2);
      GL.tint('logo',{shape:'ellipse',pad:2});GL.tint('name',{});GL.tint('title',{});GL.tint('phone',{});
-     const base=GL.coverage(),w=204;let h=Math.max(30,Math.min(62,(0.40*79200-base*792)/w));
-     GL.panel(206,330,206+w,330+h);
+     const base=GL.coverage(),w=218;let h=Math.max(30,Math.min(58,(0.41*79200-base*792)/w));
+     GL.panel(196,326,196+w,326+h);
      GL.red('title');GL.red('phone');
      window.__ph=h;
    });

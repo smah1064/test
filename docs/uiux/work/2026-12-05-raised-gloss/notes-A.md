@@ -76,3 +76,51 @@ Contrast: tags and meter tags use the ds pairs (`#0f5c2e` on `#dcf3e4`, `#6b4a00
 - g01 (gloss off): 200 (the real total). Every other picture of mine (g02, g02b, g03, g04, g04b, g05, g05b, g06a, g06b, both languages): 200 + 160 = **360**; matte lamination is included, so nothing is added for it. Chips keep +120 / +160.
 - The line under the total ("Matte white, 100 cards") and the product pill at the top are the real ones and agree with the state.
 - g03x (a crop) shows no price. Files redrawn under the same names; g07 to g12 untouched.
+
+## Redraw round of 5 Dec after QA
+
+Pictures redrawn on the real editor (local copy, port 4491), same file names, `img/*.webp`, all under 130 KB. Scripts: `mock/a-parts.js` (marks, meter maths), `mock/a-text.js` (new wording), `mock/a-pictures.js`, `mock/a-run.js`, `mock/gloss-A.css`. g07 to g12 untouched. Nothing in `src/` or `public/`.
+
+New frames: `g00-today-{ar,en}-360` (the real product sheet, nothing added, same card and same scroll position as g01, total 200); `g02c-1-print-{ar,en}-360` (gloss on, Print layer, pill with `gloss.printNote` under it, chip "Nothing to check yet"); `g02c-2-gloss-empty-{ar,en}-360` (Gloss layer empty: ghost 50%, «حافة» / "Edge" label, meter 0% via `gloss.meter.none`, `gloss.empty` + `gloss.follows`, chip "Nothing to check yet").
+
+Prices on every picture: Front +180, both sides +230, base 200 read from the real `#price`; g00 and g01 total 200, all others 430. The chosen matte lamination chip carries no price.
+
+### How the meter is made now
+The percentage is no longer typed. `GL.coverage()` rasterises the drawn gloss shapes (union, 2 px per canvas unit) over the 360 x 220 trim and `GL.finishMeter()` writes the number, the state (ok up to 30, warn above 30 to 50, stop above 50), the tag and the bar from that count. Measured numbers (AR / EN): g02c-2 0%; g03 21 / 19 (Good); g04 and g04b 58 / 58 (Too much gloss); g05 and g05b 37 / 36 (A lot of gloss); g06a 21 / 19; g06b 21 / 19. Same drawn shapes give the same number in every picture that shows them (g03 = g06a = g06b).
+
+### QA verdict (designer A rows)
+| # | Result |
+|---|---|
+| 1 g02c | Done, both languages, two frames. |
+| 7 g05 / g05b | Done. Meter 37 / 36, counted from the shapes. The gloss-only shape is now on the right, between the subtitle and the phone number, 218 units wide, clear of the photo. |
+| 8 g03 EN | Done. EN name font shrinks until it ends at x 394; gap from the name tint to the gloss-only border is 3.5 mm (rule: 2). The border was also moved out 2 units so the logo disc keeps 2.2 mm from it. |
+| 9 English quotes | Done: “Graphic designer”, “0100 000 0000”, “Menna Hassan” on g04b, g05. |
+| 15 g06a / g06b | Done. The gloss-only border of g03 is back, meter 21 / 19, same as g03. |
+| 16 g04b | Done. Same canvas as g04 behind the sheet: tint, big gloss shape, red outlines, ghost 50%. |
+| 17 g04 | Done. Big shape is 53 x 47 mm: added the ⚠ `gloss.check.big` item (list on g04b), chip and count are 4. The toast still says 3 (the three stops). g10 is B's. |
+| 19 zone label | Done on g03, g02c-2, g05, g05b, g06a, g06b: «حافة» / "Edge". Not on g04 (busy with the red outline) and g03x. |
+| 22 g02b | Done. Swatch ring 2 px dashed `--ink-3` (5.3:1 on white), no wash, no stroke. `gloss.whyPaper` under the swatches. Arabic uses the spec's own string «الأبيض اللامع والكرافت»; the page itself writes «أبيض لامع» and «كرافت» (the UX designer may want to align). |
+| 24 g02 AR | Done: «خلّينا السلوفان مط عشان اللمعة.» |
+| 25 pt forms | Done: «٨ نقط», «١٠ نقط», «١١ نقطة», «١٢ نقطة»; English "8 pt". |
+| 27 side words | Done: «الوش الأمامي» / "front" in the meter, toast, check lines and the note; «الأمام» / "Front" only on tabs, chips and as the dialog prefix. |
+| 28 g03x | Done. Hatch and trim line `rgba(255,255,255,.8)`. |
+| 29 g05 dialog | Done. Each line starts with the side name («الأمام: …» / "Front: …"). |
+| 32 g02 toast | Done. One width in both languages (full width, 8 px each side), «تراجع» / Undo 44 px high. |
+| 33 g05b AR | Done. Name and subtitle tints have a visible 1 mm gap. The ink is measured per element (neighbours hidden), which also fixed the overlapping boxes. |
+| 34 to 36 | Not mine (build file). |
+
+### Design-system consistency (designer A rows)
+| # | Result |
+|---|---|
+| 5 | Done. g02 now keeps the REAL lamination row (same flow as g01: two chips on the first row, one on the second); the three chips change in place: chosen matte without price, the other two greyed with the tag under the label inside the chip. The three-column name-over-price look stays for the gloss row only (phone only, say it in the build file). |
+| 8 | Done. Halo is a 3.5 px white stroke under the 1.5 px violet line = 1 px outside. |
+| 10 | Done. No ⓘ; plain 13 px / 400 line, `role="status"`. |
+| 15 | Both readings allowed; A now shows the label on the pictures listed above. The sheet text should say the label fades after a moment on the real page. |
+| Ghost | 50% opacity on every picture of the Gloss layer. |
+| Other values | Tags nowrap / 12 px / 1.5; meter gap 8 px; toast 8 px sides and 44 px action; chips 44 px; swatch hit area 44 x 44; no-ink mark with one slash. |
+
+### Things to know
+- The sample card is the same on every picture, with one small change: the photo is 66 units wide at top 344 (was 70 at 350) so the gloss-only border keeps 2.7 mm from it and never touches it. B should use the same numbers on g07, g11, g12 (a few pixels).
+- g02: the sheet is scrolled 34 px so the three gloss chips, the days line and the lamination row show; the label «لمعة بارزة 3D» is scrolled off and the why-line under lamination sits at the bottom edge (it shows in full in English, partly in Arabic). The sheet is only 36% of the screen high.
+- Selection handles and the green "150 DPI" badge on g06 are the real editor.
+- The old numbers in the earlier sections of this file (+120, +160, 360, ghost 35%) are superseded by this round.

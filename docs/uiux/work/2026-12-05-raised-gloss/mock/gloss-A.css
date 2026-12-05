@@ -16,9 +16,9 @@
 .gl-days b { font-weight: 700; }
 
 /* greyed chip: sold-out look, but NO line-through (that means sold out), text --ink-2, dashed border, tag as second sign */
-.chip.gloss-off { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--line); font-weight: 400; cursor: not-allowed; text-decoration: none; }
+.chip.gloss-off { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--line); font-weight: 400; cursor: not-allowed; text-decoration: none; }
 .chip.gloss-off .gloss-tag { font-weight: 400; }
-.gloss-tag { display: inline-block; font-size: 12px; font-weight: 400; line-height: 1.5; padding: 2px 8px; border-radius: 999px; background: #eef1f6; color: #2b3140; margin-inline-start: 6px; white-space: nowrap; }
+.gloss-tag { display: inline-block; font-size: 12px; font-weight: 400; line-height: 1.5; padding: 2px 8px; border-radius: 999px; background: #eef1f6; color: #2b3140; margin-inline-start: 0; white-space: nowrap; }
 /* swatch version (paper colours): 2 px dashed --ink-3 ring (5.3:1), no opacity, no wash, no stroke; the why-line names the papers */
 .swatch.gloss-off { opacity: 1; cursor: not-allowed; border: 2px dashed var(--ink-3); background-clip: padding-box; }
 .swatch.gloss-off::before { content: none !important; }

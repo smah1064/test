@@ -37,14 +37,20 @@ window.GL = (function () {
     const c = __editor.canvas, v = c.viewportTransform, cv = c.lowerCanvasEl, k = cv.width / cv.clientWidth;
     const cx = cv.getContext('2d');
     ids.forEach((id) => {
-      const o = c.getObjects().find((x) => x.__id === id);
-      const r = o.getBoundingRect(true, true), e = 8;
+      const objs = c.getObjects(), o = objs.find((x) => x.__id === id);
+      // draw only this element, so a neighbour's ink never counts
+      const vis = objs.map((x) => x.visible);
+      objs.forEach((x) => { if (x !== o) x.visible = false; });
+      c.renderAll();
+      const r = o.getBoundingRect(true, true), e = 6;
       const X0 = Math.max(0, Math.floor((r.left - e) * v[0] * k)), Y0 = Math.max(0, Math.floor((r.top - e) * v[3] * k));
       const W = Math.min(cv.width - X0, Math.ceil((r.width + 2 * e) * v[0] * k)), H = Math.min(cv.height - Y0, Math.ceil((r.height + 2 * e) * v[3] * k));
       const d = cx.getImageData(X0, Y0, W, H).data;
       let x0 = W, y0 = H, x1 = -1, y1 = -1;
       for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] > 200 && d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 100) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
       cache[id] = { left: (X0 + x0) / k / v[0] - v[4] / v[0], top: (Y0 + y0) / k / v[3] - v[5] / v[3], width: (x1 - x0 + 1) / k / v[0], height: (y1 - y0 + 1) / k / v[3] };
+      objs.forEach((x, i) => { x.visible = vis[i]; });
+      c.renderAll();
     });
     return cache;
   }

@@ -68,7 +68,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
 - **Effort:** large.
 - **Pictures:** `g00-today-ar-360.webp` BEFORE: the choices today, no gloss · `g01-option-off-ar-360.webp` AFTER: the
   new gloss row, off · `g02-option-on-ar-360.webp` AFTER: both sides on, price and days, greyed choices, undo ·
-  `g02c-…-ar-360.webp` AFTER: gloss on, nothing glossed yet · `g03-gloss-layer-ar-360.webp` AFTER: name, logo and
+  `g02c-1-print-ar-360.webp` AFTER: gloss on, the switch and its hint · `g02c-2-gloss-empty-ar-360.webp` AFTER: the gloss side, nothing glossed yet · `g03-gloss-layer-ar-360.webp` AFTER: name, logo and
   border shine, bar at 18% · `g06a-photo-ar-360.webp` AFTER: a photo cannot shine · `g05-warn-ar-360.webp` AFTER: a
   warning, then "please check" · `g04-stop-ar-360.webp` AFTER: a stop, cannot add to cart · `g09-folded-cover-ar-360.webp`
   AFTER: folded card, the fold band · `g07-desktop-ar-1366.webp` AFTER: on a computer · `g11b-preview-3d-ar-360.webp`

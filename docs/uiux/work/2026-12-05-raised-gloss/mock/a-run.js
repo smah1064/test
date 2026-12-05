@@ -18,6 +18,7 @@ function next(){
     c.on('close',code=>{running--;
       try{
         if(code!==0)throw new Error('exit '+code+' '+log.slice(-300));
+        const mm=log.match(/meter: (\{.*\})/);if(mm&&mm[1]!=='{}')console.log('METER',j.out,mm[1]);
         if(!/errors: \[\]/.test(log))console.log('CONSOLE ERRORS in',j.out,log.trim());
         const webp=path.join(IMG,j.out+'.webp');
         execFileSync('python3',['-c',`from PIL import Image;im=Image.open('${png}').convert('RGB');import os
