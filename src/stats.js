@@ -498,7 +498,9 @@ function numbersOf({ live, dayOf, today }) {
   // (No printing in house, #240: what is in the works is either not sent yet, at a printer or workshop, or back and
   // waiting to be checked: «مستني يتبعت · عند المطابع والورش · رجعت ومستنية الفحص», as «الإنتاج» groups it.)
   const current = (it) => (it.plan && Array.isArray(it.plan.jobs) ? it.plan.jobs.map((j) => j.house).filter(Boolean) : it.house ? [it.house] : []);
-  const back = working.filter((it) => current(it).some((h) => h.state === 'back')).length;
+  // (#282 re-check: a job back and still waiting for the storekeeper's count of our blanks (`countFirst`, card 25) isn't
+  // to check yet: left out here, as on the card «رجعت ومستنية الفحص» and the board's chip.)
+  const back = working.filter((it) => current(it).some((h) => h.state === 'back' && !h.countFirst)).length;
   const atHouses = working.filter((it) => current(it).length && !current(it).some((h) => h.state === 'back')).length;
   // (Only paid orders' pieces wait to be sent: prepayment only, nothing is made before the money. #282 F12: the line
   // counted the unpaid ones too, ١٤ beside the card's ٩.)

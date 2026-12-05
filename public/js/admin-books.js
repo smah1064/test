@@ -431,6 +431,8 @@ window.AdminBooks = (() => {
       <div class="bk-scroll"><table class="fin-table bk-tb"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
       <p class="ac-balance ${x.balanced ? '' : 'bad'}">${esc(x.balanced ? t('bk.tb.balanced', { v: money(x.debit) }) : t('bk.tb.notBalanced', { v: money(round2(x.debit - x.credit)) }))}</p></div>`;
   }
+  /** #320: an order or receipt number («POD-1006», «IN-00001», «ص-٠٠٠٠٢») kept on one line in escaped text. */
+  const whole = (html) => String(html).replace(/([A-Za-z\u0600-\u06FF]{1,4}-[0-9\u0660-\u0669]+)/g, '<span class="bk-nobr">$1</span>');
   /** One account's lines: report → account → n lines → the record. */
   function drillHtml(g) {
     const kindWord = (s) => (s && s.kind ? t(`bk.src.${s.kind}`) : '');
@@ -438,13 +440,13 @@ window.AdminBooks = (() => {
       const src = l.src || {};
       // (#189: a receipt's number as people read it: «ص-٠٠٠٠٢» / "OUT-00002"; one that rides with an order's line after it.)
       const label = [kindWord(src), /^[سص]-\d+$/.test(src.label || '') ? shownNo(src.label) : src.label, src.receiptNo && src.label !== src.receiptNo ? `· ${shownNo(src.receiptNo)}` : ''].filter(Boolean).join(' ');
-      const open = src.go ? `<button type="button" class="ac-link bk-src" data-bk-go='${esc(JSON.stringify(src.go))}'>${esc(label || t('bk.src.open'))}</button>` : esc(label);
+      const open = src.go ? `<button type="button" class="ac-link bk-src" data-bk-go='${esc(JSON.stringify(src.go))}'>${whole(esc(label || t('bk.src.open')))}</button>` : whole(esc(label));
       const flag = l.flag ? ` <span class="na-tag amber">${esc(t(`bk.flag.${l.flag}`))}</span>` : '';
-      return `<tr><td>${esc(shortDay(l.date))} · <bdi dir="auto">${esc(tr(l.memo))}</bdi>${l.party || l.name ? ` <small class="muted">${esc(l.name || '')}</small>` : ''}${l.account ? ` <small class="muted">${esc(boxNum(l.account))}</small>` : ''}${flag}</td><td>${open}</td><td class="n">${l.debit ? num(l.debit) : `(${num(l.credit)})`}</td><td class="n muted">${num(l.balance)}</td></tr>`;
+      return `<tr><td>${esc(shortDay(l.date))} · <bdi dir="auto">${whole(esc(tr(l.memo)))}</bdi>${l.party || l.name ? ` <small class="muted">${esc(l.name || '')}</small>` : ''}${l.account ? ` <small class="muted">${esc(boxNum(l.account))}</small>` : ''}${flag}</td><td>${open}</td><td class="n">${l.debit ? num(l.debit) : `(${num(l.credit)})`}</td><td class="n muted">${num(l.balance)}</td></tr>`;
     }).join('');
     const rep = t(`bk.rep.${S.report}`);
     return `<div class="na-card bk-drill"><div class="ac-head"><h2 class="na-h2">${esc(tr(g.account.name))} <small>${esc(boxNum(g.account.code))}</small></h2><button class="btn btn-sm" type="button" data-bk-acc-close>${esc(t('bk.drill.close'))}</button></div>
-      <div class="ac-drill"><span class="s">${esc(rep)}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(tr(g.account.name))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(t('bk.drill.n', { n: num(g.lines.length) }))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(t('bk.drill.record'))}</span></div>
+      <div class="ac-drill"><span class="s">${esc(rep)}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(tr(g.account.name))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(POD.plural('bk.drill.n', g.lines.length))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(t('bk.drill.record'))}</span></div>
       <table class="entry"><thead><tr><th>${esc(t('bk.drill.what'))}</th><th>${esc(t('bk.drill.from'))}</th><th class="n">${esc(t('bk.drill.amount'))}</th><th class="n">${esc(t('bk.drill.balance'))}</th></tr></thead>
       <tbody><tr><td colspan="3" class="muted">${esc(t('bk.drill.opening'))}</td><td class="n muted">${num(g.opening)}</td></tr>${rows || `<tr><td colspan="4" class="muted">${esc(t('bk.drill.none'))}</td></tr>`}</tbody>
       <tfoot><tr><td colspan="3">${esc(t('bk.drill.closing'))}</td><td class="n">${num(g.closing)}</td></tr></tfoot></table></div>`;

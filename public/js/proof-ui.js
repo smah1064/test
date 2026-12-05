@@ -277,13 +277,20 @@
       </div>`;
   }
 
+  /** Business cards' matte black («أسود مطفي», black printed on the white card): the gloss views on the dark box. (#306 M4) */
+  function onBlack(proof) {
+    const line = qtyLines(proof)[0];
+    const c = (proof && proof.color && proof.color.id ? proof.color : line && line.color) || {};
+    return Boolean(proof && proof.product && proof.product.id === 'bizcards' && c.id === 'black');
+  }
+
   /** The whole proof (no approval controls: each page adds its own). */
   function html(proof) {
     const pages = Array.isArray(proof.pages) && proof.pages.length ? proof.pages : null;
     const sides = Array.isArray(proof.sides) ? proof.sides : [];
     const anyBleed = sides.some((s) => Number(s.bleedIn) > 0);
     return `
-      <div class="proof">
+      <div class="proof${onBlack(proof) ? ' on-black' : ''}">
         <div class="proof-top">
           ${specHtml(proof)}
           ${/* (Only once there is a second version: «النسخة ١» alone told the customer nothing. Owner, 30 Nov.) */ ''}${Number(proof.version) > 1 ? `<span class="proof-ver">${esc(t('proof.version', { v: POD.num(proof.version) }))}</span>` : ''}
@@ -302,5 +309,5 @@
     return `<p class="proof-screen-note">${icon('info')}<span>${esc(POD.tMade('proof.screenNote', null, Boolean(made)))}${printColours ? ` ${esc(POD.tMade('proof.printColoursNote', null, Boolean(made)))}` : ''}</span></p>`;
   }
 
-  window.PODProof = { html, screenNote, checksHtml, pieces };
+  window.PODProof = { html, screenNote, checksHtml, pieces, onBlack };
 })();

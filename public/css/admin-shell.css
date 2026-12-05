@@ -293,3 +293,10 @@ body.na #tab-materials .na-list > .na-row:nth-child(even of .na-row):not(.is-ope
      with «…» on its line, the stage on the first line.) */
   .na-results > .na-res { min-width: 0; max-width: 100%; }
 }
+
+/* #321: a question's choices as radio rows whose words wrap («على حساب مين؟»): read in full on a phone. */
+.ask-form .ask-radios { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.ask-form .ask-radios legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+.ask-form .ask-radio { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 8px 0; cursor: pointer; }
+.ask-form .ask-radio input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+.ask-form .ask-radio span { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }

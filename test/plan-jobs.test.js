@@ -242,3 +242,38 @@ test('#247: an embroidery-only T-shirt sent whole to a workshop is priced from i
   assert.ok(job, 'a job charge for it');
   assert.deepStrictEqual([job.amount, job.priced], [100, true], 'one piece at the workshop\'s embroidery price');
 });
+
+test('#277 re-test: «اعملها تاني» on a delivered piece made in two steps names both makers and records who pays; made again free', async () => {
+  const print = (await admin('/api/admin/houses', 'POST', { name: 'Print Two', whatsapp: '01112224401' })).json;
+  const emb = (await admin('/api/admin/houses', 'POST', { name: 'Stitch Two', whatsapp: '01112224402' })).json;
+  assert.strictEqual((await admin(`/api/admin/houses/${print.id}/prices`, 'PUT', { prices: [{ productId: 'tshirt', sizeId: null, first: 40 }] })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/houses/${emb.id}/prices`, 'PUT', { prices: [{ productId: 'tshirt', sizeId: null, process: 'embroidery', first: 55 }] })).status, 200);
+  const order = await shirtOrder();
+  const itemId = order.items[0].id;
+  const url = (p, job) => `/api/admin/items/${itemId}/${p}${job ? `?job=${encodeURIComponent(job)}` : ''}`;
+  assert.strictEqual((await admin(url('plan'), 'PUT', { parts: [{ lines: [{ key: 0, qty: 2 }, { key: 1, qty: 3 }] }], steps: [{ process: 'dtf', sides: ['back'] }, { process: 'embroidery', sides: ['front'] }] })).status, 200);
+  const run = async () => {
+    for (const [job, house] of [['s1:A', print.id], ['s2:A', emb.id]]) {
+      const r = await admin(url('send'), 'POST', { houseId: house, channel: 'whatsapp', formats: ['pdf'], due: day(3), jobId: job });
+      assert.strictEqual(r.status, 200, r.text);
+      assert.strictEqual((await admin(url('house-back', job), 'POST', {})).status, 200, job);
+      assert.strictEqual((await admin(`/api/admin/items/${itemId}/jobs/${job}/check`, 'POST', { ok: true })).status, 200, job);
+    }
+  };
+  const balances = async () => [(await admin(`/api/admin/parties/h-${print.id}`)).json.summary.balance, (await admin(`/api/admin/parties/h-${emb.id}`)).json.summary.balance];
+  await run();
+  assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
+  const sh = await admin(`/api/admin/orders/${order.id}/shipment`, 'PATCH', { courier: 'Bosta', trackingNumber: 'T2', delivered: true });
+  assert.strictEqual(sh.status, 200, sh.text);
+  const before = await balances();
+  assert.deepStrictEqual(before, [200, 275], '5 pieces at 40, then at 55');
+  // «اعملها تاني», the makers pay (the default).
+  const r = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'وصلت مكسورة', redoPays: 'house' });
+  assert.strictEqual(r.status, 200, r.text);
+  const it = (await admin('/api/admin/orders')).json.orders.find((o) => o.id === order.id).items[0];
+  assert.ok(it.redo, 'recorded');
+  assert.deepStrictEqual([it.redo.pays, it.redo.plan, it.redo.houseName], ['house', true, 'Print Two + Stitch Two']);
+  // Each job made again at its own maker, free.
+  await run();
+  assert.deepStrictEqual(await balances(), before, 'made again free at both');
+});

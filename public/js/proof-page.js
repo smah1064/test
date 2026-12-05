@@ -22,6 +22,9 @@
   const statusText = (s, made) => { const k = 'item.' + s; return t(k) === k ? s : POD.tMade(k, null, made || ''); };
   // (The page's own words too, for the proof it shows: «موافق، نفّذوه», not «اطبعوه», under an engraved lantern. QA #99, L-4a.)
   const tm = (key, params) => POD.tMade(key, params, (st.data && st.data.proof) || '');
+  // (#306 M4) Our team placed the gloss on this proof: her yes sends it to the printer or workshop; a change goes back to the team.
+  // (The item's own record when the server sends it: once she approved the team's gloss, a later proof is an ordinary one.)
+  const teamProof = (d) => { const g = d && d.item && d.item.glossTeam; return g ? !g.approvedAt : Boolean(d && d.proof && d.proof.glossTeam); };
 
   function goneHtml(text) {
     return `
@@ -104,7 +107,7 @@
       content.innerHTML = `${head}
         <div class="card proof-done ${approved ? 'approved' : 'rejected'}" role="status" tabindex="-1" id="done">
           ${icon(approved ? '<circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/>' : '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>')}
-          <h2 style="font-size:20px">${esc(tm(approved ? 'proofPage.doneApprove' : st.editable ? 'proofPage.doneRejectEdit' : 'proofPage.doneReject'))}</h2>
+          <h2 style="font-size:20px">${esc(tm(approved ? 'proofPage.doneApprove' : st.teamDone ? 'gloss.team.doneReject' : st.editable ? 'proofPage.doneRejectEdit' : 'proofPage.doneReject'))}</h2>
           ${!approved && st.editable && st.reviseLink ? `<a class="btn btn-primary" href="${esc(st.reviseLink)}">${esc(t('item.editResend'))}</a>` : !approved && st.editable ? `<a class="btn btn-primary" href="${esc(orderHref(d.order.id))}">${esc(t('proofPage.toOrderEdit'))}</a>` : orderLink(d)}
         </div>`;
       document.getElementById('done').focus();
@@ -118,8 +121,9 @@
       return rl ? `<a class="btn btn-primary" href="${esc(rl + (k ? `&k=${encodeURIComponent(k)}` : ''))}">${esc(t('item.editResend'))}</a>` : '';
     };
     const focused = document.activeElement && document.activeElement.id;
+    const teamWait = waiting && !d.team && teamProof(d); // (#306 M4, F7: the line under the team's note, t05a)
     content.innerHTML = `${head}
-      ${d.note ? `<div class="shop-note" role="note"><strong>${esc(t('proofPage.note'))}</strong><p dir="auto">${esc(d.note)}</p></div>` : ''}
+      ${d.note || teamWait ? `<div class="shop-note" role="note">${d.note ? `<strong>${esc(t('proofPage.note'))}</strong><p dir="auto">${esc(d.note)}</p>` : ''}${teamWait ? `<p class="team-wait">${esc(t('gloss.team.waitApprove'))}</p>` : ''}</div>` : ''}
       <section class="card proof-card" aria-labelledby="proof-h">
         <h2 id="proof-h" style="font-size:18px;margin:0">${esc(t('proof.title'))}</h2>
         ${PODProof.html(d.proof)}
@@ -147,11 +151,13 @@
       if (r && r.orderId && st.data.order && !st.data.order.id) st.data.order.id = r.orderId;
       // Changes asked for: an editor-made item can be edited and sent again from the order page (as that page offers).
       if (decision === 'reject') st.editable = r && typeof r.editable === 'boolean' ? r.editable : await canEditOnOrderPage(r && r.orderId);
+      // (#306 M4: the team changes its own proof: her thanks with only «شوف طلبك», never an edit link.)
+      st.teamDone = decision === 'reject' && teamProof(st.data) && !st.editable;
       // Straight to the editor for this item (works on any phone, also without the order's link); the key goes
       // along when this page has it, so the editor can go back to the order page afterwards.
       const rl = r && typeof r.reviseLink === 'string' && /^\/editor\?design=[\w-]+&revise=[\w.-]+&rt=[\w-]+$/.test(r.reviseLink) ? r.reviseLink : null;
       const k = st.data.order && st.data.order.id ? POD.orderKey(st.data.order.id, linkKey) : '';
-      st.reviseLink = rl ? rl + (k ? `&k=${encodeURIComponent(k)}` : '') : null;
+      st.reviseLink = rl && !st.teamDone ? rl + (k ? `&k=${encodeURIComponent(k)}` : '') : null;
       Object.assign(st, { view: 'done', result: decision, sending: false });
     } catch (e) {
       st.sending = false;
@@ -194,7 +200,7 @@
     }
     if (b.dataset.act === 'approve') {
       if (!st.ok || (GP.needsSecondTick(st.data.proof) && !st.ok2)) { // ed: raised gloss (#306): both ticks are needed
-        st.formError = t('proofPage.needOk');
+        st.formError = t(st.ok && teamProof(st.data) ? 'gloss.proof.needOk' : 'proofPage.needOk'); // (#306 M4, t05b: the team's proof, only the second tick empty)
         render();
         document.getElementById(st.ok ? 'ok2' : 'ok').focus(); // ed: raised gloss (#306): focus the first unticked box
         return;

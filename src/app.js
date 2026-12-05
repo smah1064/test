@@ -23,6 +23,7 @@ const {
   cleanOptions,
   optionsPrice,
   paperPrice,
+  glossTeamFee,
   shippingFor,
   DELIVERY_DAYS,
   expressFee,
@@ -74,6 +75,7 @@ const importer = require('./importer');
 const assets = require('./assets');
 const embroidery = require('./embroidery');
 const gloss = require('./gloss'); // ed: raised gloss (#306): the switch and the server's gloss rules live in src/gloss.js
+const glossRules = require('../public/js/gloss-rules'); // (#306 M6: the shared one-picture test for the team's sides, once the «editor» chat adds it)
 let laserModule = null;
 const laserFiles = new Proxy({}, { get: (_, key) => (laserModule ||= require('./laser'))[key] });
 
@@ -421,7 +423,9 @@ function publicItem(item) {
     // who on the team did it.)
     approvals: (item.approvals || []).map((a) => (a && a.action === 'reopened' ? { action: a.action, by: a.by, at: a.at, version: a.version }
       : a && (a.action === 'edited' || a.via === 'shop-edit') ? { action: a.action, by: a.by, at: a.at, version: a.version, ...(a.via ? { via: a.via } : {}), ...(a.note && !a.print ? { note: a.note } : {}) } : a)),
-    review: item.review ? { needed: item.review.needed, reasons: (item.review.reasons || []).filter((r) => r !== 'reopened'), status: item.review.status, note: item.review.note || null } : null,
+    review: item.review ? { needed: item.review.needed, reasons: (item.review.reasons || []).filter((r) => r !== 'reopened'), status: item.review.status, note: item.review.note || null, ...(item.review.customerNote ? { customerNote: item.review.customerNote } : {}) } : null,
+    // #306 (M6): our team places the gloss: its sides, her note, the fee in the price, and when she approved its proof.
+    ...(item.glossTeam ? { glossTeam: { sides: item.glossTeam.sides, note: item.glossTeam.note, fee: item.glossTeam.fee, approvedAt: item.glossTeam.approvedAt || null } } : {}),
     preflight: item.preflight ? { status: item.preflight.status, checks: item.preflight.checks } : null,
     // The order id is the customer's key: a waiting proof can be opened from the order page.
     proofUrl: item.status === 'awaiting_approval' && item.proofToken ? `/proof?t=${item.proofToken}` : null,
@@ -471,7 +475,7 @@ function keepTrip(item, trip, state) {
 }
 const hiddenGift = (o, x) => Boolean(x && x.gift && x.gift.surprise && !isDelivered(o));
 /** An order as its customer's messages may show it (a surprise gift left out). */
-const forCustomer = (o) => ({ ...o, items: (o.items || []).filter((x) => !hiddenGift(o, x)), extras: (o.extras || []).filter((x) => !hiddenGift(o, x)) });
+const forCustomer = (o) => ({ ...o, items: (o.items || []).filter((x) => !hiddenGift(o, x)), extras: (o.extras || []).filter((x) => !hiddenGift(o, x)).map((x) => ({ ...x, name: extraNameForCustomer(x) })) }); // (#317: e-mails too)
 /** What the customer sees of an order's gifts: the visible ones, their messages once each. */
 function giftsShown(order) {
   const its = (order.items || []).filter((x) => x.gift && !hiddenGift(order, x));
@@ -530,6 +534,18 @@ function publicProblem(order, p, key) {
   };
 }
 
+/**
+ * A gift's extra piece as the customer reads it (#317): a returned ready-made piece by its product's own name, never the
+ * warehouse's «مج سيراميك (مرتجع POD-1002)» with another customer's order number. One given before the fix keeps its
+ * stored name: the warehouse's «(مرتجع …)» is taken off it.
+ */
+function extraNameForCustomer(x) {
+  if (x && x.stockName) return x.name;
+  const n = x && x.name;
+  const strip = (v) => String(v || '').replace(/\s*\(مرتجع [^)]*\)\s*$/, '');
+  if (n && typeof n === 'object') return { ...n, ...(n.en ? { en: strip(n.en) } : {}), ...(n.ar ? { ar: strip(n.ar) } : {}) };
+  return typeof n === 'string' ? strip(n) : n;
+}
 function publicOrder(order, payment) {
   const c = order.customer;
   return {
@@ -544,7 +560,7 @@ function publicOrder(order, payment) {
     customer: { name: c.name, city: c.city, governorate: governorate(c.governorate)?.name || c.country || null },
     // (A surprise gift stays out of sight until delivery: owner, 29 Nov.)
     items: order.items.filter((x) => !hiddenGift(order, x)).map(publicItem),
-    extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: x.name, unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
+    extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: extraNameForCustomer(x), unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
     gifts: giftsShown(order),
     subtotal: order.subtotal,
     discount: order.discount || 0,
@@ -665,7 +681,7 @@ function printHints(item, store) {
 const REFUSED_AREAS = {
   accounts: ['Accounts', 'الحسابات'], activity: ['the Activity log', 'سجل النشاط'], approvals: ['Approvals', 'الموافقات'],
   backups: ['the backups', 'النسخ الاحتياطي'], catalog: ['Products', 'المنتجات'], coupons: ['Coupons', 'الكوبونات'],
-  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
+  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'gloss-team-fee': ['the gloss fee', 'أجر اللمعة'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
   files: ['the print files', 'ملفات الطباعة'], houses: ['the printers & workshops', 'المطابع والورش'], library: ['Ready designs', 'التصميمات الجاهزة'],
   notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
   'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
@@ -972,13 +988,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       libraryCatalogChanged();
     }
     accounting.applyPricing(PRODUCTS, store.db.pricing);
-    // #306 (F3): the team's gloss fee, Management's stored amount (`glossTeamFees[productId]`) over the product's default
-    // (EGP 50, src/products.js). Its dashboard field comes with its approved picture.
+    // #306 (F3): the team's gloss fee: Management's amount for the product (`glossTeamFees[productId]`), else the one amount
+    // saved in «إعدادات التوصيل والدفع» (`glossTeamFee`, the fee's form, #306 P1: one fee for all products), else the
+    // product's default (EGP 50, src/products.js).
     const fees = store.db.glossTeamFees || {};
+    const one = typeof store.db.glossTeamFee === 'number' && store.db.glossTeamFee >= 0 ? store.db.glossTeamFee : null;
     for (const p of PRODUCTS) {
       if (typeof p.glossTeamFee !== 'number') continue;
       if (typeof p.glossTeamFeeDefault !== 'number') p.glossTeamFeeDefault = p.glossTeamFee;
-      p.glossTeamFee = typeof fees[p.id] === 'number' && fees[p.id] >= 0 ? fees[p.id] : p.glossTeamFeeDefault;
+      p.glossTeamFee = typeof fees[p.id] === 'number' && fees[p.id] >= 0 ? fees[p.id] : one != null ? one : p.glossTeamFeeDefault;
     }
     // Product codes (#136): a number for every product, colour and size not numbered yet, kept for good.
     if (skus.needs(store.db, PRODUCTS)) store.mutate((db) => skus.ensure(db, PRODUCTS));
@@ -1402,11 +1420,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   const proofHashOf = (d) => `v${d.version || 1}`;
   const LARGE_ORDER = 50;
+  // ---------- #306 (M6): "let our team place the gloss" ----------
+  /** Is a team item still waiting for her to approve the team's proof? */
+  const teamPending = (it) => Boolean(it && it.glossTeam && !it.glossTeam.approvedAt && !it.cancelled);
+  /** An order with a team item she has not approved yet: no delivery date yet (F8). */
+  const teamWaits = (o) => Boolean(o && Array.isArray(o.items) && o.items.some(teamPending));
+  /** Has the team drawn the gloss on every side it places it on (a gloss layer on each)? */
+  const teamDrawn = (it, d) => Boolean(it && it.glossTeam && d && it.glossTeam.sides.every((id) => (d.sides || []).some((sd) => gloss.isGlossSide(sd) && sd.on === id)));
+  /**
+   * She approved the team's proof (on its page, or the team for her with a note): kept on the item, and when no other
+   * team item of the order waits, the delivery date counts from now (paid) or from the payment still to come (F8).
+   */
+  function teamApproved(o, it, at) {
+    if (!teamPending(it)) return;
+    it.glossTeam.approvedAt = at;
+    if (!o.delivery || !o.delivery.afterApproval || teamWaits(o)) return;
+    const { afterApproval, ...rest } = o.delivery; // eslint-disable-line no-unused-vars
+    o.delivery = o.payment && o.payment.status === 'paid'
+      ? { ...rest, ...deliveryFor(rest.speed, new Date(at)), ...(rest.sampleDays ? { sampleDays: rest.sampleDays } : {}), fromApproval: true }
+      : rest;
+  }
   /** Why a design needs the shop to look at it before printing (empty: approval at checkout is enough). */
   function reviewReasons(d, { sample = false } = {}) {
     // A plain item: nothing printed, nothing to check.
     if (d.kind === 'blank') return [];
     const r = [];
+    // #306 (M6): "let our team place the gloss": the team draws it, so the job always comes to Review first.
+    if (d.glossTeam) r.push('glossTeam');
     if (d.preflight && d.preflight.status === 'fail') r.push('preflight');
     if (d.merge) r.push('nameList');
     if (d.method === 'embroidery') r.push('embroidery');
@@ -1514,6 +1554,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(d.kind === 'photoset' ? { photos: d.photos.map((p) => ({ n: p.n, size: p.size, copies: p.copies, orientation: p.orientation, dpi: p.dpi, url: `/files/designs/${d.id}/photos/${p.n}.jpg?v=${d.version || 1}` })), options: d.options || null } : {}),
       preflight: d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : { status: 'pass', checks: [] },
       review: { needed: reviewReasons(d).length > 0, reasons: reviewReasons(d) },
+      // #306 (M1, M2): our team places the gloss: its sides and her note (the cart's line and "a second proof comes").
+      ...(d.glossTeam ? { glossTeam: { sides: d.glossTeam.sides, note: d.glossTeam.note } } : {}),
       // A ready design added as it is: taken as approved at checkout, no tick (see readyDesign).
       ...(readyDesign(d) ? { ready: true } : {}),
     };
@@ -1674,7 +1716,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (b.proofHash && b.proofHash !== proofHashOf(d)) throw new HttpError(409, 'proofChanged', { designId: d.id });
       // A sample asked for at checkout stays asked for with the new approval.
       recordApproval(item, d, { via: 'proof-link', note: comment || null, sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)) });
-      if (d.preflight && d.preflight.status === 'fail') {
+      if (teamPending(item) && !teamDrawn(item, d)) {
+        // #306: a team item's proof without the team's gloss on it is not the one she must see: back to the team.
+        item.status = 'review';
+        item.review = { ...(item.review || {}), needed: true, reasons: [...new Set([...((item.review && item.review.reasons) || []), 'glossTeam'])], status: 'pending' };
+      } else if (d.preflight && d.preflight.status === 'fail') {
         // A version whose automatic check failed ("nothing to print here") waits for the team, as the proof page says
         // ("our team will check this before printing"): it went straight to the print queue. QA 25 Nov.
         item.status = 'review';
@@ -1683,11 +1729,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         item.status = 'queued';
         item.review = { ...(item.review || { needed: false, reasons: [] }), status: 'done' };
       }
+      if (teamDrawn(item, d)) teamApproved(order, item, now); // (#306 F8: her date counts from now)
     } else if (b.decision === 'reject') {
       // (What to change, in words: an empty or invisible-only comment gives the shop nothing to act on. QA 25 Nov.)
       if (!noteText(comment, 1000)) throw new HttpError(400, 'noteRequired');
-      item.status = 'changes_requested';
-      newReviseLink(item);
+      if (teamPending(item)) {
+        // #306 (M6): the team's proof: the team makes the change, not her (no edit link): back to its list with her words.
+        item.status = 'review';
+        item.review = { ...(item.review || {}), needed: true, reasons: [...new Set([...((item.review && item.review.reasons) || []), 'glossTeam'])], status: 'pending', customerNote: comment };
+      } else {
+        item.status = 'changes_requested';
+        newReviseLink(item);
+      }
       item.approvals = [...(item.approvals || []), { action: 'rejected', by: 'customer', at: now, proofHash: proofHashOf(d), version: d.version || 1, note: comment || null }];
     } else {
       throw new HttpError(400, 'badDecision');
@@ -1757,6 +1810,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       // Only a job that is waiting for review (a Review tab left open must not send a shipped job back).
       if (!REVIEW_STATUSES.includes(item.status)) throw new HttpError(409, 'notInReview');
+      // #306 (F6): a team item is never printed before she has seen the team's gloss: only her own approval, or the
+      // team's for her (with a note) of a proof that has it, lets it go on.
+      if (b.action === 'approve' && teamPending(item) && !(item.status === 'awaiting_approval' && teamDrawn(item, d))) throw new HttpError(409, 'glossTeamNotYet');
       if (b.action === 'approve' && item.status === 'awaiting_approval' && d) {
         // The proof is with the customer and they confirmed another way (WhatsApp, a call), as the Review card says:
         // approved by the shop for them, with the note of how. Their proof link isn't replaced and they aren't sent
@@ -1767,6 +1823,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         item.approvals[item.approvals.length - 1].by = 'shop';
         item.status = 'queued';
         item.review = { ...(item.review || { reasons: [] }), needed: true, status: 'done' };
+        teamApproved(order, item, now); // (#306 F8)
       } else if (b.action === 'approve') {
         // The customer was asked for changes (they have an edit link): printing it as it is needs a note saying why,
         // like a version the customer confirmed another way. (It went to print with no word. QA 26 Nov.)
@@ -2039,10 +2096,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const t = typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
     return /[\p{L}\p{N}]/u.test(t.replace(INVISIBLE_MARKS, '').replace(/\u0640/g, '')) ? t : '';
   };
-  function shopEditCheck(req) {
+  function shopEditCheck(req, { print = false } = {}) {
     const found = store.findItem(req.params.itemId);
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { order, item } = found;
+    // #306 (F6): the team's gloss goes to her first: never printed without asking before she has approved it.
+    if (print && teamPending(item)) throw new HttpError(409, 'glossTeamNotYet');
     if (item.kind || !UUID_RE.test(item.designId || '')) throw new HttpError(409, 'reviseNotEditable');
     if (!REVIEW_STATUSES.includes(item.status)) throw new HttpError(409, 'notInReview');
     if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
@@ -2105,7 +2164,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.post('/api/admin/items/:itemId/shop-edit/print', adminOnly, express.json({ limit: '4kb' }), async (req, res, next) => {
     try {
-      const { saved, it } = applyShopEdit(req, shopEditCheck(req), true);
+      const { saved, it } = applyShopEdit(req, shopEditCheck(req, { print: true }), true);
       res.json(await reviewItem(saved, it));
     } catch (e) {
       next(e);
@@ -2342,6 +2401,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       overlay: objs.length > 1,
     };
   }
+  /**
+   * #306 (M6, second sheet, agreed with the «editor» chat on #306): "let our team place the gloss". The design's POST may
+   * carry `glossTeam: { sides: ['front'], note: '…' }`: the sides the team draws the gloss on (of the chosen gloss's sides,
+   * at least one, none sent as a gloss layer too) and her note (1 to 500 characters). Refused while gloss is off or for a
+   * product without the team's fee (`badOption`), with an empty note (`glossTeamNoteNeeded`), and a side that is not one
+   * picture (`badOption`) once the shared rules file has `onePicture` (the «editor» chat adds it to gloss-rules.js).
+   * Returns the cleaned choice, or null when none was sent.
+   */
+  function teamChoice(product, options, raw, sides, sideIds) {
+    if (raw === undefined || raw === null || raw === false) return null;
+    if (!glossOn || typeof product.glossTeamFee !== 'number' || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.sides)) throw new HttpError(400, 'badOption');
+    const allowed = gloss.glossSides(product, options);
+    const picked = [...new Set(raw.sides)];
+    if (!picked.length || picked.length > allowed.length || !picked.every((id) => typeof id === 'string' && allowed.includes(id))) throw new HttpError(400, 'badOption');
+    // (A side the team draws on sends no gloss layer of hers: the team's drawing replaces it.)
+    if (picked.some((id) => sideIds.includes(gloss.sideIdOf(id)))) throw new HttpError(400, 'badOption');
+    const note = typeof raw.note === 'string' ? raw.note.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim() : '';
+    if (!noteText(note, 500)) throw new HttpError(400, 'glossTeamNoteNeeded');
+    if (note.length > 500) throw new HttpError(400, 'badOption');
+    if (typeof glossRules.onePicture === 'function') {
+      for (const id of picked) {
+        const side = product.sides.find((x) => x.id === id);
+        if (!side || !sides[id] || !glossRules.onePicture(sides[id].editor, side.printArea)) throw new HttpError(400, 'badOption');
+      }
+    }
+    return { sides: allowed.filter((id) => picked.includes(id)), note };
+  }
   app.post('/api/designs', (req, res, next) => {
     // Checked before reading the (large) body.
     rateLimit(req, 'designs');
@@ -2384,6 +2470,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const badGloss = sideIds.filter((id) => gloss.isGlossId(id) && !glossIds.includes(id)); // ed: raised gloss (#306): refused like any unknown side
     if (badGloss.length) throw new HttpError(400, 'unknownSide', { side: badGloss.join(', ') }); // ed: raised gloss (#306): same error as an unknown side
     if (sideIds.every((id) => gloss.isGlossId(id))) throw new HttpError(400, 'designAtLeastOne'); // ed: raised gloss (#306): a gloss layer alone is no design
+    const glossTeam = teamChoice(product, picked.options, (req.body || {}).glossTeam, sides, sideIds);
     if (emb && !sideIds.includes(EMB)) throw new HttpError(400, 'embEmpty');
     // Booklets: only the pages this size prints (an 8-page booklet has no page 12).
     if (product.paged) {
@@ -2502,6 +2589,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       process: emb ? 'embroidery' : product.process,
       ...(emb ? { method: 'embroidery', embSide: EMB } : {}),
       ...(picked.options ? { options: picked.options } : {}),
+      ...(glossTeam ? { glossTeam } : {}),
       color: { id: colorDef.id, name: colorDef.name, hex: colorDef.hex },
       // Options are shown with the size everywhere ("100 cards · Matte lamination"): cart, order, invoice, admin, labels.
       size: { id: sizeDef.id, label: withOptions(sizeDef.label, picked.options) },
@@ -4200,7 +4288,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return `${name} (${parts.join(ar ? '، ' : ' · ')})`;
   };
   /** What a design costs right now (prices the owner changed apply), or null if it can't be ordered. */
+  /** …with the team's gloss fee (#306 F3): one flat amount per item, whatever the quantity or the number of sides. */
   const designPrice = (d) => {
+    const p = designPriceOf(d);
+    if (p == null || !d.glossTeam) return p;
+    return round2(p + glossTeamFee(getProduct(d.productId)));
+  };
+  const designPriceOf = (d) => {
     if (!d || (d.status && d.status !== 'ready') || d.orderId) return null;
     if (d.kind === 'gangsheet') return d.price;
     const product = getProduct(d.productId);
@@ -4875,6 +4969,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (delta.has(k)) delta.get(k).n -= x.n;
       else delta.set(k, { ...x, n: -x.n });
     }
+    // #306: a new version of a team item (the team's edit, or hers) stays a team item: the choice was paid for at checkout.
+    if (oldDesign && oldDesign.glossTeam && !d.glossTeam) d.glossTeam = JSON.parse(JSON.stringify(oldDesign.glossTeam));
     const fields = designItemFields(d);
     // Same pieces and options as before: the old and new designs at today's prices (the shop may have
     // changed its prices since the order); the customer keeps the price agreed at checkout.
@@ -4902,8 +4998,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const sample = Boolean(it.sampleWanted || (it.approval && it.approval.sample));
     const agreed = { price: it.price, unitPrice: it.unitPrice, lines: new Map((it.quantities || []).map((l) => [`${l.color && l.color.id}|${l.size && l.size.id}`, l.unitPrice])) };
     // The line now describes the new design (what the old one had and this one hasn't goes).
-    for (const k of ['quantities', 'merge', 'method', 'emb', 'options', 'imports', 'rightsConfirmedAt', 'pattern', 'copies', 'unitPrice']) delete it[k];
+    const teamWas = it.glossTeam;
+    for (const k of ['quantities', 'merge', 'method', 'emb', 'options', 'imports', 'rightsConfirmedAt', 'pattern', 'copies', 'unitPrice', 'glossTeam']) delete it[k];
     Object.assign(it, fields);
+    // (#306: the team's fee agreed at checkout, and her approval of the team's proof, stay with the item.)
+    if (it.glossTeam && teamWas) it.glossTeam = { ...it.glossTeam, fee: teamWas.fee, ...(teamWas.approvedAt ? { approvedAt: teamWas.approvedAt } : {}) };
     // …at the prices agreed at checkout.
     it.price = agreed.price;
     if (agreed.unitPrice !== undefined) it.unitPrice = agreed.unitPrice;
@@ -5091,7 +5190,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (a) recordApproval(it, d, { via: readyDesign(d) ? 'ready' : 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
       it.preflight = d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : null;
       // Without approvals (switched off for older setups) the job goes straight to the queue.
-      const reasons = requireApproval || a ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
+      const reasons = requireApproval || a || d.glossTeam ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
       it.review = { needed: reasons.length > 0, reasons, status: reasons.length ? 'pending' : 'done' };
       if (reasons.length) {
         it.status = 'review';
@@ -5131,6 +5230,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (body.delivery !== undefined && body.delivery !== 'standard' && body.delivery !== 'express') throw new HttpError(400, 'badDelivery');
     const anySample = designs.some((d) => approvals[d.id] && approvals[d.id].sample === true && copiesOf(d) > 1);
     const delivery = withSampleDays(deliveryFor(body.delivery, new Date(now)), anySample, new Date(now));
+    // #306 (F8): an order with a team item gets its date when she approves the team's proof, not before.
+    if (items.some((it) => it.glossTeam)) Object.assign(delivery, { by: null, afterApproval: true });
     // (Free delivery judged after the coupon's discount, as the cart shows it: #82.)
     const shipping = round2((applied && applied.freeShipping ? 0 : shippingFor(round2(subtotal - discount))) + delivery.fee);
     const total = round2(subtotal - discount + shipping);
@@ -5268,6 +5369,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(d.options ? { options: JSON.parse(JSON.stringify(d.options)) } : {}),
       ...(d.imports ? { imports: d.imports, rightsConfirmedAt: d.rightsConfirmedAt } : {}),
       ...(d.pattern ? { pattern: d.pattern } : {}),
+      // #306 (M6): the team places the gloss: its sides, her note and the fee in the price (shown apart on the invoice).
+      ...(d.glossTeam ? { glossTeam: { sides: d.glossTeam.sides.slice(), note: d.glossTeam.note, fee: glossTeamFee(product) } } : {}),
     };
   }
 
@@ -5440,6 +5543,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       p.paidAt = now.toISOString();
       // The delivery date counts from the confirmed payment (owner, 28 Nov).
       if (o.delivery) o.delivery = { ...o.delivery, ...deliveryFor(o.delivery.speed, now), ...(o.delivery.sampleDays ? { sampleDays: o.delivery.sampleDays } : {}), fromPayment: true };
+      // #306 (F8): a team item she has not approved yet: no date until she does.
+      if (o.delivery && teamWaits(o)) o.delivery = { ...o.delivery, by: null, afterApproval: true };
       const extra = round2(got - due);
       if (extra > 0) walletMove(store.db, o.customer && o.customer.phone, extra, 'overpaid', { orderNo: o.number });
       paidNow(o.id);
@@ -5627,10 +5732,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       madeBy: idx >= 0 ? lastMaker(o.items[idx]) : null,
     };
   };
-  /** The printer or workshop that made an item last ({ houseId, houseName }), or null. */
+  /**
+   * A planned item's makers (#277 re-test): each job of its plan with the printer or workshop that made it last
+   * ({ job, houseId, houseName }), in the plan's order; jobs never sent are left out.
+   */
+  const planMakers = (it) => (it && it.plan ? it.plan.jobs.map((job) => {
+    const t = (job.house && job.house.houseId && job.house) || (job.trips || []).filter((x) => x && x.houseId).slice(-1)[0];
+    return t ? { job, houseId: t.houseId, houseName: t.houseName || null } : null;
+  }).filter(Boolean) : []);
+  /** Several makers named once each: «مطبعة القاهرة + ورشة التطريز». */
+  const makersName = (list) => [...new Set(list.map((m) => m.houseName).filter(Boolean))].join(' + ') || null;
+  /** The printer or workshop that made an item last ({ houseId, houseName }), or null. A planned item: all its makers. */
   const lastMaker = (it) => {
     const t = (it.house && it.house.houseId && it.house) || (it.houseDone && it.houseDone.houseId && it.houseDone) || (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0];
-    return t ? { houseId: t.houseId, houseName: t.houseName || null } : null;
+    if (t) return { houseId: t.houseId, houseName: t.houseName || null };
+    const made = planMakers(it);
+    return made.length ? { houseId: made[made.length - 1].houseId, houseName: makersName(made) } : null;
   };
   app.get('/api/admin/problems', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const list = [];
@@ -6043,7 +6160,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const packFamily = (product, d, size, colour) => [size, ...product.sizes.filter((z) => z !== size && counted(z) && z.family === size.family
     && !catalog.unavailable(product, { colorId: colour.id, sizeId: z.id, sideIds: (d.sides || []).map((sd) => sd.id).filter((id) => id !== EMB) }))];
   /** One pack of each size of the family for this design (its sides, options, embroidery), or null when it can't be had. */
-  const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPrice({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })]));
+  const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPriceOf({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })])); // (#306: the team's fee is per item, not per pack: left out when packs are compared)
   /**
    * The cheapest packs that make exactly `copies`: [{ size, qty }] and their price, or null: any mix of the family's
    * packs (one print file), on every product (owner, 26 Nov: 11 menus were 11 singles at 1,430 instead of a 10-pack and
@@ -7103,7 +7220,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // (#269: a returned ready-made piece is one real piece: never given beyond what is left on the shelf. Blanks keep
         // "never a block": their counts can lag the shelf.)
         if (warehouse.kindOf(db, m) === 'ready' && qty > stock.lotsOf(db, m.id).reduce((n, l) => n + l.left, 0) + 1e-9) throw new HttpError(409, 'readyGone');
-        const ex = { id: crypto.randomUUID(), materialId: m.id, name: m.name, unit: m.unit, qty, gift };
+        // (#317: a returned ready-made piece is given under its product's own name, in the customer's language; the
+        // warehouse's «مج سيراميك (مرتجع POD-1002)», with another order's number, stays for the dashboard: `stockName`.)
+        const readyProduct = warehouse.kindOf(db, m) === 'ready' && m.productId ? getProduct(m.productId) : null;
+        const ex = { id: crypto.randomUUID(), materialId: m.id, name: readyProduct ? { en: readyProduct.name.en, ar: readyProduct.name.ar } : m.name, ...(readyProduct ? { stockName: m.name } : {}), unit: m.unit, qty, gift };
         // (Out of stock it's still given: owed at the highest listed price, put right by the next bill.)
         ex.moveId = stock.consume(db, { materialId: m.id, qty, kind: 'use', date: finance.dayOf(now), at: now, id: crypto.randomUUID(), itemId: ex.id, orderNo: o.number, note: 'gift', by: whoName(req) }).id;
         o.extras = [...(o.extras || []), ex];
@@ -7264,16 +7384,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const amount = refundCheck(o, b);
       acct.lockCheck(finance.dayOf(new Date().toISOString())); // acct: month lock (§2)
       const placeId = placeChosen(b.placeId);
-      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}) };
+      // (#278 re-test: its e-mail goes after the answer; removed meanwhile, it still counts as e-mailed: `emailing`.)
+      const willEmail = Boolean(o.customer && o.customer.email && notify.emailReady());
+      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}), ...(willEmail ? { emailing: true } : {}) };
       o.refunds = [...(o.refunds || []), r];
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
     // (Its email's sending kept on the refund: removing it later offers the customer a correction. #278.)
-    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).then((sent) => {
-      if (!sent || sent.email !== 'sent') return;
-      store.mutate((db) => { const o = db.orders.find((x) => x.id === order.id); const kept = o && (o.refunds || []).find((x) => x.id === r.id); if (kept) kept.emailedAt = new Date().toISOString(); });
-    }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
+    const settled = (ok) => store.mutate((db) => {
+      const o = db.orders.find((x) => x.id === order.id);
+      const kept = o && [...(o.refunds || []), ...(o.refundsRemoved || [])].find((x) => x.id === r.id);
+      if (!kept) return;
+      delete kept.emailing;
+      if (ok) kept.emailedAt = new Date().toISOString();
+    });
+    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).then((sent) => settled(Boolean(sent && sent.email === 'sent')))
+      .catch((e) => { console.warn('[notify] refund', e.message); if (r.emailing) settled(false); }); // (QA #61)
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
@@ -7288,8 +7415,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (gone.at) acct.lockCheck(finance.dayOf(gone.at)); // (month lock, #181 review)
       o.refunds = o.refunds.filter((r) => r.id !== gone.id);
       // (An emailed refund taken back: the customer is sent a correction when the box's tick is on, #278 option B.)
-      correct = Boolean(gone.emailedAt) && String(req.query.correct || '') === '1';
-      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req), ...(gone.emailedAt ? { correction: correct } : {}) }].slice(-20);
+      // (Its e-mail sent, or still being sent when removed right after it was recorded: #278 re-test.)
+      const emailed = Boolean(gone.emailedAt || gone.emailing);
+      correct = emailed && String(req.query.correct || '') === '1';
+      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req), ...(emailed ? { correction: correct } : {}) }].slice(-20);
       order = o;
     });
     res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}${correct ? ' (the customer emailed a correction)' : ''}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}${correct ? ' (واتبعت للعميل إيميل تصحيح)' : ''}`);
@@ -8383,6 +8512,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (action === 'PATCH /api/admin/orders/:orderId/shipping-cost') { const o = store.getOrder(id); return o ? o.actualShipping ?? null : null; }
     if (action === 'PUT /api/admin/accounts/settings') return (store.db.accountSettings || {}).shippingCost ?? null;
     if (action === 'PUT /api/admin/delivery-prices') return JSON.stringify(deliveryPrices());
+    if (action === 'PUT /api/admin/gloss-team-fee') return glossFeeNow(); // (#306 P1)
     if (action === 'PUT /api/admin/pricing/:productId') return JSON.stringify((store.db.costs || {})[id] || {});
     return undefined;
   };
@@ -8668,6 +8798,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return enAr(`${orderNo(p.orderId)} marked paid (${costText(due, 'en')})`, `${orderNo(p.orderId, true)} اتعلّم مدفوع (${costText(due, 'ar')})`);
     }
     if (key === 'POST /api/admin/orders/:orderId/refunds') return enAr(`refund ${costText(b.amount, 'en')} on ${orderNo(p.orderId)}`, `استرجاع ${costText(b.amount, 'ar')} على ${orderNo(p.orderId, true)}`);
+    if (key === 'PUT /api/admin/gloss-team-fee') return enAr(`Gloss fee: ${moneyIn(glossFeeNow(), 'en')} → ${moneyIn(accounting.money(b.fee), 'en')}`, `أجر اللمعة: ${moneyIn(glossFeeNow(), 'ar')} ← ${moneyIn(accounting.money(b.fee), 'ar')}`); // (#306 P1)
     if (key === 'PUT /api/admin/delivery-prices') return enAr(`delivery ${costText(b.flat, 'en')}, free from ${costText(b.freeOver, 'en')}, express ${costText(b.express, 'en')}`, `التوصيل ${costText(b.flat, 'ar')}، مجاني من ${costText(b.freeOver, 'ar')}، السريع ${costText(b.express, 'ar')}`);
     if (key === 'PUT /api/admin/pricing/:productId') {
       const n = nameOfProduct(p.productId);
@@ -8763,7 +8894,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     },
     // (The shop's edit: checked now, so a stale or empty one is refused at once; the design is kept as it is.)
     'POST /api/admin/items/:itemId/shop-edit/print': (req) => {
-      shopEditCheck(req);
+      shopEditCheck(req, { print: true }); // (#306: glossTeamNotYet is said when asked, not only when approved)
       const b = req.body || {};
       req.body = { designId: b.designId, baseDesignId: b.baseDesignId, note: noteText(b.note, 1000) };
     },
@@ -8902,6 +9033,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'POST /api/admin/orders/:orderId/cancel': (req) => cancelCheck(orderFor(req), req.body || {}),
     // (Its place checked now, too: an unusable one failed only when Management approved it. Review, 29 Nov.)
     'POST /api/admin/orders/:orderId/refunds': (req) => { refundCheck(orderFor(req), req.body || {}); placeChosen((req.body || {}).placeId); },
+    'PUT /api/admin/gloss-team-fee': (req) => { glossFeeOf(req.body); }, // (#306 P1: checked when asked, not only when approved)
     'PUT /api/admin/delivery-prices': (req) => {
       const { error, field } = cleanDeliveryPrices(req.body);
       if (error) throw new HttpError(400, error, { field });
@@ -9739,7 +9871,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(x.gift ? { gift: x.gift } : {}) };
         }),
         // Gifts packed with it (a plain extra from stock), and every gift's message for the card in the box.
-        extras: (order.extras || []).map((x) => ({ id: x.id, name: x.name, unit: x.unit, qty: x.qty, gift: x.gift })),
+        extras: (order.extras || []).map((x) => ({ id: x.id, name: x.stockName || x.name, unit: x.unit, qty: x.qty, gift: x.gift })),
         giftMessages: [...new Set([...its, ...(order.extras || [])].filter((x) => x.gift && x.gift.message).map((x) => x.gift.message))],
       });
     }
@@ -9800,7 +9932,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     delivery: o.delivery || null,
     customer: adminCustomer(o.customer),
     items: o.items.map((item, i) => ({ ...adminItem(o, item, i), ...(whNs.has(item.id) ? { noSlip: whNs.get(item.id) } : {}) })), // wh:
-    extras: (o.extras || []).map((x) => ({ ...x })),
+    extras: (o.extras || []).map((x) => ({ ...x, name: x.stockName || x.name })), // (#317: the warehouse's name in the dashboard)
     notifications: o.notifications || null,
     // (The team's own: why it was cancelled, refunds, notes. QA #9.)
     cancelled: o.cancelled || null,
@@ -10261,8 +10393,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
         const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
         if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+        const by = (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner';
+        const at = new Date().toISOString();
+        const made = last ? [] : planMakers(it);
         if (last) {
-          it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: last.houseName || null, houseId: last.houseId, reason: why, pays, after: prevStatus };
+          it.redo = { at, by, houseName: last.houseName || null, houseId: last.houseId, reason: why, pays, after: prevStatus };
+          it.redos = [...(it.redos || []), it.redo].slice(-10);
+          redone = it.redo;
+        } else if (made.length) {
+          // (#277 re-test: a piece made in steps: each job is made again at its own printer or workshop, who pays as
+          // answered (a job's charge reads its own redos), and the item says who made it, all of them.)
+          for (const m of made) m.job.redos = [...(m.job.redos || []), { at, by, houseId: m.houseId, houseName: m.houseName, reason: why, pays }].slice(-10);
+          it.redo = { at, by, houseName: makersName(made), houseId: made[made.length - 1].houseId, reason: why, pays, after: prevStatus, plan: true };
           it.redos = [...(it.redos || []), it.redo].slice(-10);
           redone = it.redo;
         }
@@ -10900,6 +11042,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     return { prices: out };
   };
+  // ---------- #306 P1 (Management's yes, 5 Dec): the team's gloss fee, one amount for every product that takes it ----------
+  // Accounts → «إعدادات التوصيل والدفع», a form under the delivery prices. Saved as the one amount (`glossTeamFee`) and as
+  // each gloss product's own (`glossTeamFees[id]`), then laid over the products at once (syncCatalog). A Finance
+  // member's change waits for Management (src/roles.js, approve). No upper limit (not drawn).
+  const glossFeeNow = () => { const p = PRODUCTS.find((x) => typeof x.glossTeamFeeDefault === 'number'); return p ? p.glossTeamFee : 0; };
+  const glossFeeDefault = () => { const p = PRODUCTS.find((x) => typeof x.glossTeamFeeDefault === 'number'); return p ? p.glossTeamFeeDefault : 0; };
+  /** The fee as sent ({ fee }): a number 0 or more; anything else (empty, negative, not a number) is `badCost`. */
+  const glossFeeOf = (b) => {
+    const v = accounting.money((b || {}).fee);
+    if (v === undefined || v === null) throw new HttpError(400, 'badCost');
+    return v;
+  };
+  app.get('/api/admin/gloss-team-fee', requireAdmin, (req, res) => {
+    res.json({ fee: glossFeeNow(), saved: typeof store.db.glossTeamFee === 'number', default: glossFeeDefault() });
+  });
+  app.put('/api/admin/gloss-team-fee', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
+    const fee = glossFeeOf(req.body);
+    const before = glossFeeNow();
+    store.mutate((db) => {
+      db.glossTeamFee = fee;
+      db.glossTeamFees ||= {};
+      for (const p of PRODUCTS) if (typeof p.glossTeamFeeDefault === 'number') db.glossTeamFees[p.id] = fee;
+    });
+    syncCatalog();
+    if (before !== fee) res.locals.summary = enAr(`Gloss fee: ${moneyIn(before, 'en')} → ${moneyIn(fee, 'en')}`, `أجر اللمعة: ${moneyIn(before, 'ar')} ← ${moneyIn(fee, 'ar')}`);
+    res.json({ fee: glossFeeNow(), saved: true, default: glossFeeDefault() });
+  });
   app.get('/api/admin/delivery-prices', requireAdmin, (req, res) => {
     res.json({ prices: deliveryPrices(), saved: Boolean(store.db.deliveryPrices), defaults: { flat: SHIPPING_FLAT, freeOver: FREE_SHIPPING_OVER } });
   });

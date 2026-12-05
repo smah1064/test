@@ -3159,9 +3159,11 @@
    * workshop by default (made again free, our spoiled blank on its account); «علينا إحنا» for Management only.
    */
   function paysField(house) {
-    const options = [{ value: 'house', label: t('house.paysHouse', { house: house || t('house.paysHouseAny') }) }];
+    // (The makers' names in their own direction inside the Arabic line: «(Cairo Print + …)» was mixed into it. #321)
+    const options = [{ value: 'house', label: t('house.paysHouse', { house: house ? `\u2068${house}\u2069` : t('house.paysHouseAny') }) }];
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
-    return { key: 'pays', label: t('house.paysWho'), type: 'select', value: 'house', options };
+    // (#321: choices whose words wrap, read in full on a phone; a closed list cut them mid-name.)
+    return { key: 'pays', label: t('house.paysWho'), type: 'radio', value: 'house', options };
   }
   function askForm({ title, note = '', fields, ok, danger = false, check = null, cancel = '' }) {
     return new Promise((resolve) => {
@@ -3169,7 +3171,8 @@
       dlg.className = 'ask-form';
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"${f.value === true ? ' checked' : ''}> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
+        ${fields.map((f, i) => (f.type === 'radio' ? `<fieldset class="field ask-radios"><legend>${esc(f.label)}</legend>${(f.options || []).map((x, k) => `<label class="check ask-radio" for="askf-${i}-${k}"><input id="askf-${i}-${k}" name="${esc(f.key)}" type="radio" value="${esc(x.value)}"${x.value === f.value ? ' checked' : ''}> <span>${esc(x.label)}</span></label>`).join('')}</fieldset>`
+          : f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"${f.value === true ? ' checked' : ''}> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
           ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
           : f.type === 'textarea'
           ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="${Number(f.maxlength) || 500}" dir="auto">${esc(f.value || '')}</textarea>`
@@ -3183,7 +3186,7 @@
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
       dlg.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const v = Object.fromEntries(fields.map((f) => { const el = dlg.querySelector(`[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : el.value.trim()]; }));
+        const v = Object.fromEntries(fields.map((f) => { const el = dlg.querySelector(f.type === 'radio' ? `[name="${CSS.escape(f.key)}"]:checked` : `[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : f.type === 'radio' ? (el ? el.value : '') : el.value.trim()]; }));
         const bad = check ? check(v) : '';
         if (bad) { const m = dlg.querySelector('.ask-form-msg'); m.textContent = bad; m.hidden = false; return; }
         done(v);
@@ -3663,7 +3666,8 @@
       const r = o && (o.refunds || []).find((x) => x.id === unref.dataset.refund);
       if (!r) return;
       // (A refund the customer was emailed about: a correction offered, ticked by default. #278 option B.)
-      const emailed = Boolean(r.emailedAt);
+      // (Or still being sent: removed seconds after it was recorded, the e-mail goes all the same. #278 re-test.)
+      const emailed = Boolean(r.emailedAt || r.emailing);
       const sure = await askForm({ title: t('ord.unrefundSure', { amount: money(r.amount), n: POD.orderNo(o.number) }), fields: emailed ? [{ key: 'correct', label: t('ord.unrefundCorrect'), type: 'check', value: true }] : [], ok: t('ord.unrefund'), danger: true });
       if (!sure) return;
       try {
@@ -4481,7 +4485,7 @@
             <div class="rv-line"><strong>${esc(item.orderNumber || '')}</strong> <span class="muted small">${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</span> ${pill(item.status)}${rvPayPill(item)}${expressPill(item)}${samplePill(item)}</div>
             <div class="rv-line"><b>${esc(tr(item.productName))}</b>${SEP()}${esc(m && m.count ? t('rv.copies', { n: POD.num(m.count) }) : countText(item))}</div>
             <div class="rv-line small">${c.name ? line(c.name) : ''} ${c.phone || c.email ? `<bdi dir="ltr" class="muted">${esc(c.phone || c.email)}</bdi>` : ''}</div>
-            <ul class="rv-reasons">${rvReasons(item).map((r) => `<li class="rv-reason rv-r-${esc(r)}">${esc(reasonText(item, r))}</li>`).join('')}</ul>
+            <ul class="rv-reasons">${rvReasons(item).map((r) => `<li class="rv-reason rv-r-${esc(r)}${r === 'glossTeam' ? ' rv-r-gloss' : ''}">${esc(reasonText(item, r))}</li>`).join('')}</ul>
             <div class="muted small">${esc(t('rv.ordered', { date: when(item.orderedAt) }))}</div>
           </div>
           <button class="btn btn-sm rv-toggle" type="button" data-rv-toggle="${esc(item.id)}" aria-expanded="${isOpen}">${esc(t(isOpen ? 'rv.close' : 'rv.open'))} ${isOpen ? '▴' : '▾'}</button>
@@ -4508,6 +4512,7 @@
     return `
       <div class="rv-detail">
         <p class="rv-status-help rv-st-${esc(item.status)}">${esc(hasStr('rv.statusHelp.' + item.status) ? t('rv.statusHelp.' + item.status) : '')}</p>
+        ${rvTeam(item)}
         ${rvComment(item)}
         <div class="rv-grid">
           <section class="rv-proof">
@@ -4656,6 +4661,17 @@
         ${printUrl ? `<button class="btn btn-sm" type="button" data-download="${esc(printUrl)}?format=merge-csv">⬇ ${esc(t('rv.csv'))}</button>` : ''}
       </section>`;
   }
+  // ---------- #306 (M5): "let our team place the gloss" on the Review card ----------
+  /** Has the team drawn the gloss on every side it places it on? (A gloss layer on each: its proof has the gloss.) */
+  const teamDrawn = (item) => Boolean(item.glossTeam && item.glossTeam.sides.every((id) => (item.sides || []).some((sd) => sd.process === 'spot-uv' && sd.on === id)));
+  /** «وافق على الطباعة» waits until she has seen the team's gloss (F6); the team may still approve for her a proof that has it. */
+  const teamNotYet = (item) => Boolean(item.glossTeam && !item.glossTeam.approvedAt && !(item.status === 'awaiting_approval' && teamDrawn(item)));
+  /** Her note (what should shine), and «not paid yet» while the transfer is not confirmed (F5). */
+  function rvTeam(item) {
+    const g = item.glossTeam;
+    if (!g) return '';
+    return `<div class="notice rv-team" data-rv-team><b>${esc(t('rv.glossTeam.note'))}</b><p dir="auto"><bdi>${esc(g.note || '')}</bdi></p>${item.paid === false ? `<p class="rv-team-pay" data-rv-team-pay>${esc(t('rv.glossTeam.waitPay'))}</p>` : ''}</div>`;
+  }
   const msgHtml = (m) => (m ? `<p class="rv-msg ${m.ok ? 'ok' : 'bad'}" aria-live="polite">${esc(m.text)}</p>` : '<p class="rv-msg" aria-live="polite"></p>');
   function rvActions(item) {
     if (!can('review.work')) return `<section class="rv-box rv-decide"><h3>${esc(t('rv.actions'))}</h3><p class="muted small rv-readonly">${esc(t('role.reviewReadOnly'))}</p></section>`;
@@ -4670,9 +4686,10 @@
         <label class="small" for="rv-note-${id}"><b>${esc(t('rv.note'))}</b></label>
         <textarea id="rv-note-${id}" data-rv-note="${id}" rows="3" maxlength="1000" dir="auto" placeholder="${esc(t('rv.notePh'))}">${esc(rvNote[item.id] || '')}</textarea>
         <div class="rv-btns">
-          <button class="btn btn-primary" type="button" data-rv-act="approve" data-rv-id="${id}" ${busy ? 'disabled' : ''}>✓ ${esc(t('rv.approve'))}</button>
+          <button class="btn btn-primary" type="button" data-rv-act="approve" data-rv-id="${id}" ${busy || teamNotYet(item) ? 'disabled' : ''}${teamNotYet(item) ? ` aria-describedby="rv-noapprove-${id}"` : ''}>✓ ${esc(t('rv.approve'))}</button>
           ${item.kind && item.kind !== 'product' ? '' : `<button class="btn" type="button" data-rv-act="changes" data-rv-id="${id}" ${busy ? 'disabled' : ''} data-short="${esc(t('rv.askChangesShort'))}"><span class="rv-btn-long">✎ ${esc(t('rv.askChanges'))}</span></button>`}
         </div>
+        ${teamNotYet(item) ? `<p class="rv-hint small" id="rv-noapprove-${id}" data-rv-noapprove>${esc(t('rv.glossTeam.noApprove'))}</p>` : ''}
         ${rvShopEdit(item)}
         ${msgHtml(rvMsg[item.id])}
       </section>`;
@@ -4687,7 +4704,7 @@
     return `
         <div class="rv-shopedit" style="margin-top:10px">
           <button class="btn" type="button" data-rv-shopedit="${esc(item.id)}" ${rvBusy.has(item.id) ? 'disabled' : ''}>🖌 ${esc(t('rv.shopEdit'))}</button>
-          <p class="muted small" style="margin:4px 0 0">${esc(t(access && access.owner ? 'rv.shopEditHelp' : 'rv.shopEditHelpTeam'))}</p>
+          <p class="muted small" style="margin:4px 0 0">${esc(t(item.glossTeam ? 'rv.shopEditHelpGloss' : access && access.owner ? 'rv.shopEditHelp' : 'rv.shopEditHelpTeam'))}</p>
         </div>`;
   }
   /** Did the customer approve exactly the files that are there now? (Else approving sends them the proof first.) */
