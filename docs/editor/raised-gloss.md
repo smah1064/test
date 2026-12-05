@@ -122,6 +122,26 @@ All in `public/js/editor.js`, section "Raised gloss (#306)"; words in `public/js
   mock-up). Each printed side with gloss carries `gloss: { maskUrl, coveragePct }` (`maskUrl` is the mask's proof
   picture, the same box as the side's `artworkUrl`), and the proof carries `gloss: { choice, lamination }` for its
   summary rows (`src/gloss.js` `proofSides`, `proofSide`, `proofSummary`, called by `proofFor` in `src/app.js`).
+- **The proof's three views** (built, stage D1, picture g12): under each glossed side's two pictures, a group
+  «بروفة اللمعة» with three views of the same trim area, so they line up: «التصميم» (the artwork alone), «اللمعة بس»
+  (solid violet `#6b2fb3` shapes on white; a photo never shows here, it is not in the mask) and «اللمعة فوق التصميم» (the
+  editor's tint: violet 45° hatch over a light violet wash, a 1.5 px outline hugging the shapes, a white halo outside
+  it; the same numbers as `GLOSS_LOOK` in the editor). Under them the line «المعاينة للتوضيح…» (`gloss.pv.note`). The
+  side's name sits above its group (the figcaption stays below, as on every proof; the copy above is hidden from screen
+  readers so the name is not read twice). With a gloss group the sides stack in one column; at 560 px or less the three
+  views stack too. They are drawn on canvas from `artworkUrl` and `gloss.maskUrl`, at the shown size × the screen's pixel
+  ratio, and redrawn when the box changes size. A picture that fails to load leaves the caption and an empty box, never
+  a broken-image icon.
+- **The summary rows**: «لمعة بارزة 3D» with the choice's own name («الوجهين», «الأمام», «الغلاف»), and «السلوفان» with
+  «مط (داخل في السعر)» when the product has lamination. No `proof.process.spot-uv` key: the "Printing" row stays as it was.
+- **The second tick** (`/proof` only): a proof with gloss has a second box under today's, «شفت التصميم واللمعة في المعاينة
+  ووافقت على مكان اللمعة.» (`gloss.proof.ok`), each row at least 44 px high. «موافق، اطبعوه» needs both; with one
+  missing, today's `proofPage.needOk` error, and focus moves to the first empty box. A proof without gloss keeps its one
+  tick.
+- **The cart** shows the three views in each gloss item's proof but keeps its ONE tick for the whole order: a second tick
+  there is not in the pictures (g12 is the /proof page). Open question for the owner, in the [MERGE]: should checkout
+  get it too? It would need its picture first.
+- **Not changed**: every proof without gloss (no gloss class anywhere in its HTML, one tick, the same layout).
 - **The dashboard**: a gloss layer has no picture (`previewUrl: null`, its address would be a broken picture); its files
   stay; the zoom list leaves it out.
 
@@ -198,7 +218,9 @@ view-only share link shows the design as printed, without the tint, until it has
 |---|---|
 | `public/js/gloss-rules.js` | Every number (`SETTINGS`), the per-product data (`PRODUCTS`), and the pure rules shared by the editor and the server: `config`, `sidesFor`, `edgeMm`, `foldEdge`, `zones`, `textPt`, `coverageLevel`, `checkElements`, `group` |
 | `public/js/editor.js` (section "Raised gloss (#306)") | The option row, the lamination and paper greying, the switch, the Gloss layer, the tap and tick row, the tint and its render override, the layers tags (B1). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss` |
-| `public/js/i18n-gloss.js` | Every gloss word of the editor (Arabic and English), loaded by `public/editor.html` after `i18n-more-products.js` |
+| `public/js/i18n-gloss.js` | Every gloss word (Arabic and English): the editor's, loaded by `public/editor.html` after `i18n-more-products.js`, and the preview's and proof's (`gloss.pv.*`, `gloss.view.*`, `gloss.proof.*`), also loaded by `public/proof.html` and `public/cart.html` |
+| `public/js/gloss-proof.js` | The proof (stage D1): `window.PODGlossProof` with `groupHtml` (a side's group, three canvases), `nameHtml` (the side's name above it), `summaryRows` (the two rows), `paint` (draws every group under a root; also kept up by a MutationObserver and a ResizeObserver), `needsSecondTick` and `tickHtml` (the /proof page's second box). Called by `proof-ui.js` and `proof-page.js` |
+| `public/js/proof-ui.js`, `public/js/proof-page.js`, `public/css/proof.css` (end block), `public/proof.html`, `public/cart.html` | Calls into `gloss-proof.js`: the rows, the name and the group in each side, the second tick and the approve check, the layout, the scripts (`// ed:` wiring) |
 | `public/editor.html`, `public/css/styles.css` (block `/* Raised gloss (#306) */`) | The note lines (`#gloss-note`, `#gloss-inside-note`, `#gloss-paper-why`), the scripts, the look |
 | `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`), the masks a send carries (`sendSides`), the proof's view (`proofSides`, `proofSide`, `proofSummary`) |
 | `src/products.js` | The option and its sample prices; `raisedGloss: true`; lamination not added while gloss is on (`// ed:` wiring) |
@@ -216,4 +238,5 @@ view-only share link shows the design as printed, without the tint, until it has
 | `test/gloss-server.test.js` | Switched off: nothing served, everything refused; on: the stored layers (and `folds`), the prices, the refusals, a mask of the wrong shape, the order e-mails' sides (5 tests) |
 | `test/gloss-printer.test.js` | The mask PDF (size, boxes, one K100 stencil, nothing in the bleed, Ghostscript: black ink only and not flipped), the coverage, the page order, the downloads and their names, the job text (Arabic and English, with and without a fold), every send carrying each mask PDF once (single and together, #286), the proof's data (gloss on its printed side, the summary; nothing when off), no dashboard picture for a mask, the counts, the return-check lines and the send panel's ticks (14 tests) |
 | `test/e2e/gloss-editor.e2e.js` | In the browser (Arabic phone 360, English computer 1366): switched off nothing shows and nothing is saved; turning on (matte, toast and Undo, price, greyed choices); the «لمعة» half only where gloss goes (the folded Inside says why); the Gloss layer (tap, photo refused, print locked, gloss-only shape, Undo); the cart (flags saved, accepted by the server) (7 tests) |
+| `test/e2e/gloss-proof.e2e.js` | In the browser (Arabic phone 360, English computer 1366): /proof with gloss on both sides (two groups, three canvases each, «اللمعة بس» violet only where the mask is and «التصميم» with no violet read from the pixels, the rows, two ticks, approving with one tick refused and focused, with both recorded); front only (one group, the back as today; a mask that 404s leaves an empty box and no error); no gloss (switch off, and a mug: no gloss class, one tick, approval as before); the cart (three views, one tick, ordering works) (6 tests) |
 | `test/options.test.js` | Lamination's own prices are unchanged (it now finds lamination by id) |

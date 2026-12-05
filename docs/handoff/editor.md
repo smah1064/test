@@ -51,7 +51,8 @@ So:
   `bidi-caret.js`, `photo-mockups.js`, `logo-check.js`, `preview.js`, `preview3d.js`, `preview3d-cap.js`,
   `preview3d-lathe.js`, `size-guide.js` (client), `i18n-more-products.js`, `i18n-size-guide.js`, and
   `public/css/more-products.css`. New with raised gloss (#306): `gloss-rules.js` (shared with the server: its numbers
-  are the printer's rules) and `i18n-gloss.js`.
+  are the printer's rules), `i18n-gloss.js` and `gloss-proof.js` (the gloss on the proof, loaded by `proof.html` and
+  `cart.html`).
 - The editor's parts of `public/css/styles.css` (roughly lines 159–1049, 1580, 1610–1982, 2156, 2473: the editor,
   editor v3, share, movable area, import, patterns, library, booklets, redesign stages 1–7). Keep your changes there
   inside the editor's own selectors.
@@ -151,8 +152,12 @@ the Shapes tool adds `glossOnly` shapes on the Gloss layer (~2098); the tint `gl
 the `canvas._renderObjects` override (main canvas only, never while `st.exporting`); layers tags `glossLayerTag`.
 Saved: only `gloss: true` / `glossOnly: true` on the objects (`EXTRA_PROPS`) and `options.gloss`. Hooks on
 `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss`.
+The proof (D1, outside the editor): `public/js/gloss-proof.js` (`window.PODGlossProof`) draws the three views per
+glossed side («التصميم», «اللمعة بس», «اللمعة فوق التصميم», the editor's tint numbers), the two summary rows and the
+/proof page's second tick; `proof-ui.js`, `proof-page.js`, `proof.css`, `proof.html` and `cart.html` only call it
+(`// ed:`). The cart keeps one tick (a second one there isn't drawn).
 *(Being built: the meter, no-gloss zones, checks and stops, and the mask upload on save (B2); the preview tab and the
-proof's second tick (D).)*
+3D sheen (D2).)*
 
 **Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,

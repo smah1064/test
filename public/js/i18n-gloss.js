@@ -59,5 +59,20 @@
     'gloss.ltag': ['Gloss', 'لمعة'],
     'gloss.photo': ['Photos can\'t take raised gloss. Use a logo with a transparent background, or a shape.', 'الصور مش بتاخد لمعة بارزة. استخدم لوجو بخلفية شفافة أو شكل.'],
     'gloss.logo': ['This logo has a transparent background: its whole solid shape will shine.', 'اللوجو ده بخلفية شفافة: الشكل كله هيلمع.'],
+
+    // ---- The preview (point 11) and the proof (point 12, "The proof page and the printer's file"), stage D ----
+    // (Also loaded by public/cart.html and public/proof.html, which show the proof. The proof's gloss row uses `gloss.name`
+    // as its label and the chosen choice's own name as its value.)
+    'gloss.pv.tab': ['Gloss', 'اللمعة'],
+    'gloss.view.art': ['Artwork', 'التصميم'],
+    'gloss.view.only': ['Gloss only', 'اللمعة بس'],
+    'gloss.view.over': ['Gloss over the artwork', 'اللمعة فوق التصميم'],
+    'gloss.pv.note': ['The preview is a guide, not an exact replica. Fine details, small text and the amount of gloss may look different.', 'المعاينة للتوضيح، مش نسخة طبق الأصل. التفاصيل الصغيرة والكلام الصغير وكمية اللمعة ممكن يبانوا مختلفين.'],
+    'gloss.pv.turn': ['Turn the card to see the shine.', 'لفّ الكارت عشان تشوف اللمعة.'],
+    'gloss.pv.none': ['Nothing shines yet.', 'لسه مفيش حاجة بتلمع.'],
+    'gloss.proof.title': ['Gloss proof', 'بروفة اللمعة'],
+    'gloss.proof.lam': ['Lamination', 'السلوفان'],
+    'gloss.proof.lamValue': ['Matte (included)', 'مط (داخل في السعر)'],
+    'gloss.proof.ok': ['I\'ve previewed the design and the gloss, and I approve where the gloss goes.', 'شفت التصميم واللمعة في المعاينة ووافقت على مكان اللمعة.'],
   });
 })();
