@@ -123,7 +123,7 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   await page.fill('#wh-root [data-ws-due]', today);
   await page.click('#wh-root [data-ws-give]');
   await page.waitForSelector('#wh-root [data-ws-slip="WS-0001"]');
-  await toast(page, /اتسلّم WS-0001 لـ\u2068?مطبعة النور/);
+  await toast(page, /اتسلّم WS-0001 لـ\s?\u2068?مطبعة النور/);
   const slip = await text(page, '#wh-root .ws-slip .paper');
   // (What the printer signs for: a spoiled or missing piece is charged to it, unless Management decides otherwise.)
   const settled = /أي قطعة بايظة أو ناقصة بتتحسب على المطبعة\/الورشة، إلا لو الإدارة قررت غير كده\./;

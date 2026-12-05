@@ -247,7 +247,7 @@ test('Operations (no tick): the slip waits for the storekeeper, handed over from
   assert.match(await text(page, '#wh-root .ws-pending'), /إيصالات مستنية تتسلّم.*WS-0002.*مطبعة النور.*مستني أمين .+ يسلّمه/);
   await shot(page, 'ws-pending-ar-1366', '#wh-root .ws-pending');
   await page.click('#wh-root [data-ws-pending="WS-0002"] [data-ws-hand]');
-  await page.waitForFunction(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => /اتسلّم WS-0002 لـ⁨?مطبعة النور/.test(x.textContent)));
+  await page.waitForFunction(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => /اتسلّم WS-0002 لـ\s?⁨?مطبعة النور/.test(x.textContent)));
   await page.waitForSelector('#wh-root [data-ws-slip="WS-0002"]');
   assert.match(await text(page, '#wh-root [data-ws-slip="WS-0002"]'), /\(اتطلب مع الإرسال من كريم عادل\)/);
   assert.strictEqual(await atHouse(), 3, 'handed over now');
