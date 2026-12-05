@@ -18,3 +18,11 @@ words at 00:28: "Yes for 1, 2, 3, 4". These four hold for every task from now on
 Not chosen yet: a new chat for each big feature (suggested for after the finishes), and at most three helpers at
 once (it lowers nothing in total; it only keeps us under the 5-hour limit). He also said, the same night: stop
 the work cleanly at 95% of the limit.
+
+## Added the same night (6 Dec 2026, 00:32 Cairo time)
+
+A second weekly gauge (most likely the top model's) had reached 76% with six and a half days to its reset
+(Saturday 12 Dec, 15:00 Cairo time). Asked: "For the rest of the week, shall I run everything on the cheaper
+model, and use the top model only for the final review of a design before it comes to you?" His words:
+"14 and 15 yes". So until that reset: every helper starts with `model: "sonnet"`; the top model only for the one
+final review of a design before Management sees it. Check the gauges before starting anything on the top model.

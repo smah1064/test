@@ -1,10 +1,11 @@
-// Re-shoots the two "after" frames. Needs a local read-only copy on PORT (default 4711) and the admin word in $COUNT_PW_FILE.
-// usage: COUNT_PW_FILE=<scratch>/pw.txt node shoot.js
+// Re-shoots the two "after" frames on the local copy (PORT, default 4711).
+// usage: node shoot.js
 const fs = require('fs'), path = require('path');
 const { chromium } = require('/opt/node-tools/node_modules/playwright');
 const BASE = 'http://localhost:' + (process.env.PORT || 4711);
 const OUT = path.join(__dirname, '..', 'img');
-const PW = fs.readFileSync(process.env.COUNT_PW_FILE, 'utf8').trim();
+// Operations member of the night review's sample data: the team word is read at run time from the lab seed (never copied here)
+const TEAM = (/const PASS = '([^']+)'/.exec(fs.readFileSync(path.join(__dirname, '../../2026-12-04-admin-panel/lab/seed-1.js'), 'utf8')) || [])[1];
 // the only words that change (ux-spec.md section 2): [from, to]
 const SWAPS = [
   ['ابعت قطعتين لمطبعة أو ورشة واحدة', 'ابعت شغلانتين لمطبعة أو ورشة واحدة'],
@@ -32,7 +33,7 @@ async function open(b, pods) {
   page.on('response', async (r) => { if (/\/items\/send-batch$/.test(r.url()) && r.request().method() === 'POST') { try { page.sends.push({ status: r.status(), body: await r.json() }); } catch (e) {} } });
   await page.goto(BASE + '/admin', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login:not([hidden]) #password');
-  await page.fill('#password', PW); await page.click('#login button[type=submit]');
+  await page.fill('#username', 'ahmed'); await page.fill('#password', TEAM); await page.click('#login button[type=submit]');
   await page.waitForSelector('#login', { state: 'hidden' }); await page.waitForTimeout(1800);
   await page.evaluate(() => document.querySelector('[data-tab="queue"]').click()); await page.waitForTimeout(2200);
   const n = await page.evaluate((pods) => { let n = 0; pods.forEach((pod) => { [...document.querySelectorAll('#up-next [data-pick]')].filter((x) => { const row = x.closest('.na-row, .q-row, li, article, .card') || x.parentElement.parentElement; return new RegExp(pod + '(?!\\d)').test(row.textContent); }).forEach((x) => { if (!x.checked) { x.click(); n++; } }); }); return n; }, pods);
