@@ -30,7 +30,7 @@ const [,, which, langArg] = process.argv; const langs = langArg ? [langArg] : ['
       await S.shot(p, 's4a-day-same', lang, w);
     }
     if (which === 's4b' || which === 's4c') { // diff: 1030 on 7 Dec
-      const p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
+      const p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'], h: which === 's4c' && w === 360 ? 870 : undefined });
       const warn = which === 's4c';
       if (warn) { await p.evaluate(() => { const c = document.querySelector('.na-panel .whm input[type=checkbox]'); if (c && c.checked) c.click(); }); await p.waitForTimeout(700); await setDue(p, '2026-12-09'); }
       await run(p, { sub: 'list', orders: O2({ day: '2026-12-10' }, { day: '2026-12-07' }) }, lang);
@@ -51,7 +51,7 @@ const [,, which, langArg] = process.argv; const langs = langArg ? [langArg] : ['
       let p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
       await run(p, { sub: 'list', orders: O2({ express: '2026-12-08' }, { day: '2026-12-03' }) }, lang); await panelTop(p); await p.waitForTimeout(300);
       await S.shot(p, 's8-express-late', lang, w);
-      p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
+      p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'], h: w === 360 ? 870 : undefined });
       await p.evaluate(() => { const c = document.querySelector('.na-panel .whm input[type=checkbox]'); if (c && c.checked) c.click(); }); await p.waitForTimeout(700);
       await setDue(p, '2026-12-08');
       await run(p, { sub: 'list', orders: O2({ express: '2026-12-08' }, { day: '2026-12-03' }) }, lang);

@@ -262,9 +262,9 @@
         P.push(dim(pw / 2 + g, D(m0), pw / 2 + g, D(m0 + ph)));
         pill(pw / 2 + g, D(m0 + ph / 2), cmText(ph));
       }
-      // one tile measured (inline-start side, second row)
-      P.push(dim(-90 + 3 / k, D(120 - 10), -30 - 3 / k, D(120 - 10)));
-      pill(-60, D(90), label(lang, 'tile', { a: 60, b: 60 }));
+      // one tile measured: inline-start column, third row (clear of the mat), line along its bottom edge
+      P.push(dim(-90 + 3 / k, D(180 - 6 / k), -30 - 3 / k, D(180 - 6 / k)));
+      pill(-61, D(150), label(lang, 'tile', { a: 60, b: 60 }));
       // slippers, 28 cm, toes to the mat, inline-end side below it
       const sl = (cx, d0) => {
         const L0 = d0, L1 = d0 + 28, w = 10;

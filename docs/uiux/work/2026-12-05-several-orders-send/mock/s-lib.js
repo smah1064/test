@@ -8,8 +8,8 @@ const scrub = (lang) => `(function(){var R=${JSON.stringify(ROLE[lang].role)},K=
   var re=/حسن|Hassan|Hasan|Hussein/g; document.querySelectorAll('.whs-ro').forEach(function(e){ if(re.test(e.textContent)){e.textContent=K;} re.lastIndex=0; });
   var w=document.createTreeWalker(document.querySelector('.na-panel')||document.body,NodeFilter.SHOW_TEXT),n; while(n=w.nextNode()){ if(re.test(n.nodeValue)){ n.nodeValue=n.nodeValue.replace(re,K);} re.lastIndex=0; }
 })()`;
-async function start(b, { lang, w, pods, panel = true, house = true }) {
-  const h = w === 360 ? 780 : 900;
+async function start(b, { lang, w, pods, panel = true, house = true, h: hh }) {
+  const h = hh || (w === 360 ? 780 : 900);
   const p = await T.open(b, { lang, w, h, role: 'ops' });
   await p.evaluate(() => document.querySelector('[data-tab="queue"]').click()); await p.waitForTimeout(2500);
   await p.evaluate(tick(pods)); await p.waitForTimeout(400);
