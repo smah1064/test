@@ -6,7 +6,7 @@ const j = async (r) => { const t = await r.text(); try { return { s: r.status, b
 const call = (m, url, body, h = {}) => fetch(B + url, { method: m, headers: { 'Content-Type': 'application/json', 'x-lang': 'ar', ...h }, body: body === undefined ? undefined : JSON.stringify(body) }).then(j);
 const say = (k, r) => console.log(k, r.s, r.s >= 300 ? JSON.stringify(r.b).slice(0, 200) : '');
 (async () => {
-  const lg = await call('POST', '/api/admin/login', { username: 'mona', password: 'Golden-Mgmt-2026!x' }); const T = { Authorization: 'Bearer ' + lg.b.token };
+  const lg = await call('POST', '/api/admin/login', { username: 'mona', password: process.env.MOCK_MGMT_PW }); const T = { Authorization: 'Bearer ' + lg.b.token };
   say('login', lg);
   let houses = await call('GET', '/api/admin/houses', undefined, T);
   let house = (houses.s === 200 && Array.isArray(houses.b) ? houses.b : houses.b.houses || []).find((h) => h.name === 'Cairo Print House');

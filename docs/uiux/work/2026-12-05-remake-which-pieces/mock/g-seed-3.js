@@ -7,7 +7,7 @@ const j = async (r) => { const t = await r.text(); try { return { s: r.status, b
 const call = (m, url, body, h = {}) => fetch(B + url, { method: m, headers: { 'Content-Type': 'application/json', 'x-lang': 'ar', ...h }, body: body === undefined ? undefined : JSON.stringify(body) }).then(j);
 const say = (k, r) => console.log(k, r.s, r.s >= 300 ? JSON.stringify(r.b).slice(0, 300) : '');
 (async () => {
-  const lg = await call('POST', '/api/admin/login', { username: 'mona', password: 'Golden-Mgmt-2026!x' }); const T = { Authorization: 'Bearer ' + lg.b.token };
+  const lg = await call('POST', '/api/admin/login', { username: 'mona', password: process.env.MOCK_MGMT_PW }); const T = { Authorization: 'Bearer ' + lg.b.token };
   say('prices', await call('PUT', `/api/admin/houses/${seed.house}/prices`, { prices: [{ productId: 'tshirt', process: 'dtg', first: 70 }, { productId: 'mug', first: 45 }, { productId: 'bizcards', sizeId: '100', first: 120 }] }, T));
   const shirt = seed.order.items.find((i) => i.productId === 'tshirt');
   const p = await call('POST', `/api/orders/${seed.order.id}/problems`, { itemId: shirt.id, kind: 'damaged', note: 'تيشيرت واحد أسود مقاس M وصل فيه خرم، والباقي سليم.' }, { 'x-order-key': seed.order.key });

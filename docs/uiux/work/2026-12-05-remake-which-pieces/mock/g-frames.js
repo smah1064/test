@@ -2,7 +2,7 @@
 const L = require('./g-lib.js'); const I = require('./g-inj.js');
 const PID = { shirt: '09116f91df5f', mug: '605190c7f5f9', cards: '9d00e80593ad' };
 async function data() {
-  const lg = await (await fetch(L.BASE + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'mona', password: 'Golden-Mgmt-2026!x' }) })).json();
+  const lg = await (await fetch(L.BASE + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'mona', password: process.env.MOCK_MGMT_PW }) })).json();
   const r = await (await fetch(L.BASE + '/api/admin/problems', { headers: { Authorization: 'Bearer ' + lg.token } })).json();
   return r.problems || r;
 }

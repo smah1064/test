@@ -29,9 +29,9 @@ async function design(body) {
   const lg = await call('POST', '/api/admin/login', { password: 'pw' }); const T = { Authorization: 'Bearer ' + lg.b.token };
   console.log('login', lg.s);
   console.log('pay', (await call('PUT', '/api/admin/pay-settings', { wallet: '01000000000', instapay: 'ebda3@instapay', holdHours: 24 }, T)).s);
-  const ops = await call('POST', '/api/admin/staff', { name: 'Ahmed', username: 'ahmed', roles: ['operations'], password: 'Golden-Test-2026!x' }, T); console.log('ops', ops.s, ops.b.code || '');
+  const ops = await call('POST', '/api/admin/staff', { name: 'Ahmed', username: 'ahmed', roles: ['operations'], password: process.env.MOCK_OPS_PW }, T); console.log('ops', ops.s, ops.b.code || '');
   const mg = await call('POST', '/api/admin/staff', { name: 'Mona', username: 'mona', roles: ['owner'] }, T); console.log('mgmt', mg.s, mg.b.code || '');
-  if (mg.b.setupLink) { const tok = (mg.b.setupLink.match(/[#?&/=]([A-Za-z0-9_-]{20,})$/) || [])[1] || mg.b.setupLink.split(/[=#/]/).pop(); const su = await call('POST', '/api/admin/setup', { token: tok, password: 'Golden-Mgmt-2026!x' }); console.log('setup', su.s, JSON.stringify(su.b).slice(0, 80)); }
+  if (mg.b.setupLink) { const tok = (mg.b.setupLink.match(/[#?&/=]([A-Za-z0-9_-]{20,})$/) || [])[1] || mg.b.setupLink.split(/[=#/]/).pop(); const su = await call('POST', '/api/admin/setup', { token: tok, password: process.env.MOCK_MGMT_PW }); console.log('setup', su.s, JSON.stringify(su.b).slice(0, 80)); }
   const Q = [['white', 'S', 1], ['white', 'M', 3], ['white', 'L', 2], ['black', 'M', 4], ['black', 'L', 3], ['black', 'XL', 2], ['navy', 'M', 2], ['navy', 'L', 2], ['red', 'S', 2], ['heather', 'L', 2]];
   const shirt = await design({ productId: 'tshirt', color: 'white', size: 'M', quantities: Q.map(([color, size, qty]) => ({ color, size, qty })) });
   const mug = await design({ productId: 'mug', color: 'white', size: '11oz' });

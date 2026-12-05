@@ -1,0 +1,5 @@
+1. Put pieces-shared.css in a <style> and run pieces-shared.js in the page (g-inj.js shows how: fs.readFileSync, then (0, eval)(js)).
+2. const f = PiecesMock.build({ lines: [{ key: 3, color: { name: 'أسود', hex: '#111' }, line: 'M', qty: 4 }, …], counts: { 3: 1 }, lang: 'ar', unit: 'piece' | 'pack' });
+3. Put f.el where the field goes (it is a <fieldset class="field ask-pieces">: legend, hints, the scrolling rows, the total .na-note), then call f.reveal() to open the rows at the first picked line.
+4. Customer side: build({ …, legend: 'أنهي قطع؟', hints: ['اختار كام واحدة من كل نوع فيها المشكلة.'], total: false or fn(total, of, lang) → text, counts: {} }); head: false hides the column words.
+5. f.counts(), f.total(), f.set(key, n); onChange(total, counts) fires on every − / +; PiecesMock.count(n, lang, unit) gives «قطعة واحدة» / «٣ قطع» / «باكو واحد».
