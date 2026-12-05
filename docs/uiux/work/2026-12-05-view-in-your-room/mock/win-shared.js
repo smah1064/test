@@ -271,24 +271,29 @@ async function addColourNote(page, { lang, product }) {
   }, { before, after, tab });
 }
 
-/** N4: the loading state over the view: spinner kept, text with {p}%, bar (role=progressbar). */
+/** N4: the loading state over the view: spinner kept; line 1 the sentence (ar.loading without {p}); line 2 the bar with
+ * the percentage in its own <bdi> at the bar's inline-end (fix round). Size lines are hidden while loading. */
 async function addProgress(page, { lang, p }) {
   await injectCss(page);
-  await page.evaluate(({ text, p }) => {
+  const sentence = t(lang, 'ar.loading').split('{p}')[0].trim();
+  const pct = t(lang, 'ar.loading', { p: num(lang, p) }).slice(t(lang, 'ar.loading').split('{p}')[0].length).trim(); // «٤٠٪» / "40%"
+  await page.evaluate(({ sentence, pct, p }) => {
     const body = document.getElementById('pv-body');
+    body.classList.add('ar-is-loading');
     let box = document.getElementById('ar-loading');
     if (!box) {
       box = document.createElement('div');
       box.id = 'ar-loading';
       box.style.cssText = 'position:absolute;inset:0;display:grid;place-items:center;background:rgba(246,247,249,.86);z-index:4';
-      box.innerHTML = '<div class="pv-loading ar-loading"><div class="spinner"></div><div class="ar-loading-text"></div><div class="ar-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span></span></div></div>';
+      box.innerHTML = '<div class="pv-loading ar-loading" role="status"><div class="spinner"></div><div class="ar-loading-text"></div><div class="ar-progress-row"><div class="ar-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100"><span></span></div><bdi class="ar-pct"></bdi></div></div>';
       body.appendChild(box);
     }
-    box.querySelector('.ar-loading-text').textContent = text;
+    box.querySelector('.ar-loading-text').textContent = sentence;
+    box.querySelector('.ar-pct').textContent = pct;
     const bar = box.querySelector('.ar-progress');
     bar.setAttribute('aria-valuenow', String(p));
     bar.querySelector('span').style.cssText = `width:${p}%;transition:none`;
-  }, { text: t(lang, 'ar.loading', { p: num(lang, p) }), p });
+  }, { sentence, pct, p });
 }
 
 /**

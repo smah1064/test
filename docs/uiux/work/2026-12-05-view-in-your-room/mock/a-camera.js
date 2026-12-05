@@ -167,6 +167,8 @@ function piecePlace(product, wcm, centreX, centreYcm, floorY = 690) {
     await page.goto(W.BASE + '/__a-camera', { waitUntil: 'networkidle' });
     await page.unroute(W.BASE + '/__a-camera');
     await page.evaluate(() => document.fonts.ready);
+    // a size pill that wraps to two lines takes the text pills' radius 12 (fix round 5), not the 999 of a one-line chip
+    await page.evaluate(() => { const p = document.querySelector('.n1-pill.size'); if (p && p.getBoundingClientRect().height > 40) p.style.borderRadius = '12px'; });
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     const small = await page.evaluate(() => [...document.querySelectorAll('button')].filter((x) => { const r = x.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).map((x) => x.textContent.trim()));
     const file = `${id}-${lang}-360.png`;

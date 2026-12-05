@@ -17,7 +17,9 @@ const EXTRA = `
 /* /design: the two buttons in one row at the stage's corner (ds-check 1); the row is absolute, the buttons are not. */
 .dp-stage .dp-3d-row { position: absolute; bottom: 14px; inset-inline: 14px; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; z-index: 2; }
 .dp-stage .dp-3d-row .btn { position: static; pointer-events: auto; background: #fff; display: inline-flex; align-items: center; gap: 6px; }
-.dp-stage .ar-sub { margin: 10px 0 0; text-align: center; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
+.dp-stage .dp-3d-col { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.dp-stage .dp-3d-col .btn { position: static; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #fff; }
+.dp-stage .ar-sub { margin: 8px 0 0; text-align: center; color: var(--ink-2); font-size: 13px; line-height: 1.5; }
 @media (max-width: 820px) { .dp-stage .dp-3d-row .btn { min-height: 44px; } }
 /* /product: plain block button under the photo card (ds-check 1), sub-line under it (ds-check 2) */
 .pp-pics .ar-pp-btn { margin-top: 10px; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -78,12 +80,14 @@ async function strip(page, lang, kind) {
   await page.evaluate(({ text, again }) => {
     document.querySelectorAll('#pv .ar-strip').forEach((n) => n.remove());
     const d = document.createElement('div');
-    d.className = 'notice ar-strip';
+    d.className = 'notice is-neutral ar-strip';
     d.setAttribute('role', 'status');
     d.innerHTML = '<span></span><button type="button" class="btn btn-sm"></button>';
     d.querySelector('span').textContent = text;
     d.querySelector('button').textContent = again;
     document.getElementById('pv-body').after(d);
+    const note = document.getElementById('pv-colour-note');
+    if (note) note.hidden = true; // the strip already says it (fix round 2)
   }, { text: t(lang, kind === 'ios' ? 'ar.iosAfter' : 'ar.back'), again: t(lang, 'ar.again') });
 }
 /** The window in its 3D tab with every addition. entry: 'editor' | 'design'. */
@@ -93,6 +97,7 @@ async function window3d(page, { entry, lang, product, size, colour, button = 'ar
   else await W.openDesignWindow(page, { url: s.designPage.replace(/color=[^&]*/, 'color=' + colour).replace(/size=[^&]*/, 'size=' + size), tab: '3d' });
   await W.holdStill(page);
   await extra(page);
+  await page.evaluate(() => document.getElementById('pv').classList.add('ar-scroll'));
   await W.addRoomTab(page, { lang });
   if (onlyTabs) await W.onlyTabs(page, onlyTabs);
   await W.addFooter(page, { lang, mode: '3d', button, buttonStyle, order });
@@ -136,28 +141,36 @@ async function sheet(page, { lang, os, editor }) {
 }
 
 // ---------- /design and /product page buttons ----------
-async function designButtons(page, lang) {
+async function designButtons(page, lang, width = 360) {
   await extra(page);
-  await page.evaluate(({ w }) => {
+  await page.evaluate(({ w, phone }) => {
     const stage = document.querySelector('.dp-stage');
     const pv = document.getElementById('dp-preview');
-    const row = document.createElement('div');
-    row.className = 'dp-3d-row';
-    pv.before(row);
-    row.appendChild(pv);
     const b = document.createElement('button');
     b.className = 'btn btn-sm';
     b.id = 'dp-ar';
     b.innerHTML = w.cube + '<span></span>';
     b.querySelector('span').textContent = w.btn;
-    row.appendChild(b);
     const p = document.createElement('p');
     p.className = 'muted small ar-sub';
     p.textContent = w.sub;
-    stage.appendChild(p);
-    // the row stays at the picture's bottom corner: above the sub-line, which is in the card's flow under the picture
-    row.style.bottom = (p.offsetHeight + 10 + 14) + 'px';
-  }, { w: { btn: t(lang, 'ar.btn'), sub: t(lang, 'ar.btnSub'), cube: CUBE.replace('<path d="M12 2', '<path d="M12 2') } });
+    if (phone) {
+      // up to 640 px: both out of the picture, under it, two plain block buttons (as /product), then the sub-line
+      const col = document.createElement('div');
+      col.className = 'dp-3d-col';
+      stage.appendChild(col);
+      pv.classList.remove('btn-sm'); b.classList.remove('btn-sm');
+      pv.classList.add('btn-block'); b.classList.add('btn-block');
+      col.append(pv, b);
+      stage.appendChild(p);
+    } else {
+      // computer: one row in the picture's corner, where .dp-3d is today
+      const row = document.createElement('div');
+      row.className = 'dp-3d-row';
+      pv.before(row);
+      row.append(pv, b);
+    }
+  }, { w: { btn: t(lang, 'ar.btn'), sub: t(lang, 'ar.btnSub'), cube: CUBE }, phone: width < 641 });
 }
 async function productButton(page, lang) {
   await extra(page);
@@ -267,7 +280,11 @@ const frames = {
     const { ctx, page } = await ctxFor(b, 'ar', 360);
     await window3d(page, { entry: 'editor', lang: 'ar', product: 'poster', size: '45x60', colour: 'black' });
     await W.addProgress(page, { lang: 'ar', p: 40 });
-    await page.evaluate(() => { const bt = document.getElementById('pv-ar'); bt.disabled = true; bt.setAttribute('aria-busy', 'true'); });
+    await page.evaluate(() => {
+      const bt = document.getElementById('pv-ar');
+      bt.setAttribute('aria-busy', 'true');
+      bt.querySelector('svg').outerHTML = '<span class="spinner spinner-sm" aria-hidden="true"></span>';
+    });
     await shot(page, 'v5', 'ar', 360);
     await ctx.close();
   },
@@ -290,6 +307,7 @@ const frames = {
       document.getElementById('pv-lines-wrap').hidden = true;
       document.getElementById('pv-spin-wrap').hidden = true;
       document.getElementById('pv-hint').textContent = '';
+      document.getElementById('pv-download').hidden = true; // nothing to save (fix round 7)
     }, { text: t('ar', 'ar.failed'), retry: t('ar', 'net.retry'), room: t('ar', 'ar.btnRoom'), cube: CUBE });
     await shot(page, 'v11', 'ar', 360);
     await ctx.close();
@@ -302,6 +320,10 @@ const frames = {
       await strip(page, lang, 'back');
       await sizeLines(page, lang, 'canvas', '40x60');
       await shot(page, 'v12', lang, 360);
+      if (lang === 'ar') { // the window scrolled to its end: the footer stays, the view goes up (fix round 2)
+        await page.evaluate(() => { const bx = document.querySelector('#pv .pv-box'); bx.scrollTop = bx.scrollHeight; });
+        await shot(page, 'v12-scrolled', lang, 360);
+      }
       await ctx.close();
     }
   },
@@ -346,12 +368,13 @@ const frames = {
   },
   // ---------- v23: /design on a phone, the two buttons ----------
   async v23(b) {
-    for (const lang of ['ar', 'en']) {
-      const { ctx, page } = await ctxFor(b, lang, 360);
+    for (const [lang, width] of [['ar', 360], ['en', 360], ['ar', 1366], ['en', 1366]]) {
+      const { ctx, page } = await ctxFor(b, lang, width);
       await page.goto(W.BASE + S.poster.designPage, { waitUntil: 'networkidle' });
       await page.waitForTimeout(1000);
-      await designButtons(page, lang);
-      await shot(page, 'v23', lang, 360);
+      await designButtons(page, lang, width);
+      if (width < 700) await page.evaluate(() => window.scrollTo(0, 70));
+      await shot(page, 'v23', lang, width);
       await ctx.close();
     }
   },

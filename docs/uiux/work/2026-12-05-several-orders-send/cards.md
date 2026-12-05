@@ -1,8 +1,8 @@
 # Several orders in one send: the text of card S1
 
 UX designer, 5 Dec 2026. Written against `brief.md`, `rulings.md` (1 to 13), `ux-spec.md` (its last section "Changes
-after the QA verdict" wins), `qa-verdict.md` and `notes.md`. Four frame families (s2, s4c, s5, s7b, s8, s8b) are being
-re-shot under the same names, so the card follows the rulings and the verdict, not their pixels. Everything between the
+after the QA verdict" wins), `qa-verdict.md` and `notes.md`. The frame families s2, s4c, s5, s7b, s8 and s8b were
+re-shot after the verdict; the chief of staff checked the card against them on 5 Dec. Everything between the
 two lines below is what the owner reads.
 
 ---
@@ -22,7 +22,7 @@ or workshop. You said "Do them".**
 - **After:** the same bar, panel, steps and button; the panel just names each order where it matters:
   1. **The bar:** with pieces of two orders ticked, «ابعتهم مع بعض» / "Send them together" works as for one order.
   2. **The panel:** the title stays («ابعت قطعتين لمطبعة أو ورشة واحدة» / "Send 2 pieces to one printer or workshop");
-     the line under it names the orders: «طلبين: POD-1029، POD-1030» / "2 orders: POD-1029, POD-1030". The ticked
+     the line under it names the orders: «طلبين: POD-1029، POD-1030» / "2 orders: POD-1029 · POD-1030". The ticked
      pieces are listed in one short list per order, under a heading line with the order number, its number of pieces,
      and its customer day or its express tag. The file groups start with the order number.
   3. **The day:** one agreed day for all. When the orders' customer days differ, the line under the day says the
@@ -32,7 +32,7 @@ or workshop. You said "Do them".**
   4. **The message:** one WhatsApp message to the printer or workshop, with a total line («المجموع: ٤ قطع من طلبين» /
      "Total: 4 pieces from 2 orders"), then each order under its own «الطلب» line (and its own express line), with the
      pieces counted through the whole message so the printer or workshop can check the count.
-  5. **The result:** today's card, with one small line «من طلبين: POD-1029، POD-1030» / "From 2 orders: POD-1029,
+  5. **The result:** today's card, with one small line «من طلبين: POD-1029، POD-1030» / "From 2 orders: POD-1029 ·
      POD-1030". In «عند المطابع والورش» each piece has its own row, with its own order number, as today.
 - **Why it helps Operations:** one message, one agreed day and one trip to the printer or workshop instead of one per
   order, and one hand-over slip when our blanks leave from one place.
@@ -58,7 +58,7 @@ or workshop. You said "Do them".**
 - **We recommend:** yes. The records already keep each piece on its own, so mixing orders changes only the panel's
   words, the message and the refusal.
 - **Effort:** medium.
-- **Small print:** the blue rings in the message picture only mark the new lines; they are not part of the message.
+- **Small print:** the dashed outlines in the message picture only mark the new lines; they are not part of the message.
   The message picture uses other sample orders (4 pieces) than the panel pictures (2 pieces). The customers are
   made-up samples.
 - **Pictures:** `s1a-before-ar-360.webp` BEFORE: refused after send · `s1b-after-ar-360.webp` AFTER: two orders ticked,
@@ -89,7 +89,7 @@ or workshop. You said "Do them".**
 3. **"More pictures"** is a new field: the three-small-pictures file has no such line. If the builder rejects it, fold
    those five files into "Pictures" as AFTER.
 4. **The English line under the title:** ruling 6 writes "2 orders: POD-1029, POD-1030"; notes.md and the verdict say
-   the frames show "2 orders: POD-1029 · POD-1030". The card quotes the ruling; check against the re-shot frames.
+   the frames show "2 orders: POD-1029 · POD-1030". Settled (ruling 14): the card quotes the frames, "·" in English.
 5. **The empty date box** shows the browser's own «mm/dd/yyyy» placeholder, also in Arabic (ruling 8); not said on
    the card.
 6. **The three result buttons on a phone** (s7) sit side by side and squeezed: that is today's real card (ruling 11).

@@ -28,7 +28,7 @@ async function shoot(b, lang, state, width) {
     dec.querySelector('.rv-shopedit p').textContent = help;
     // approve: disabled, with the existing reason beside it, outside the dimmed button
     const ap = dec.querySelector('[data-rv-act="approve"]'); ap.disabled = true; ap.setAttribute('aria-disabled', 'true');
-    ap.insertAdjacentHTML('afterend', `<span class="muted small rv-noappr" style="flex:1 1 200px;min-width:0">${w.noApprove}</span>`);
+    ap.insertAdjacentHTML('afterend', `<span class="muted small rv-noappr" style="flex:1 1 200px;min-width:0">${state === 'a' ? w.noApprove : w.noApproveAgain}</span>`);
     const bt = ap.parentElement; bt.style.cssText += ';display:flex;flex-wrap:wrap;align-items:center;gap:8px';
     const ed = dec.querySelector('[data-rv-shopedit]'); const sh = dec.querySelector('.rv-shopedit');
     if (state === 'a') {
