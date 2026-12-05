@@ -144,8 +144,9 @@ async function shootReview(browser, f) {
   await page.waitForSelector('#rv-' + me.id + ' .rv-detail');
   await page.waitForTimeout(600);
   await L.freeze(page);
+  await page.evaluate((rows) => window.DB.reviewRows(rows), rows);
   for (const st of f.states || [{}]) {
-    await page.evaluate(([id, no, key, o]) => { document.querySelectorAll('#rv-' + id + ' [data-d]').forEach((x) => x.remove()); window.DB.review(id, no, key, o); }, [me.id, f.it.no, f.it.key, st.o || f.review || {}]);
+    await page.evaluate(([id, no, key, o]) => { document.querySelectorAll('#rv-' + id + ' .rv-detail [data-d]').forEach((x) => x.remove()); window.DB.review(id, no, key, o); }, [me.id, f.it.no, f.it.key, st.o || f.review || {}]);
     await page.waitForTimeout(300);
     if (st.only) {
       // one part of the card as a phone shows it: the passes box and the picture in view

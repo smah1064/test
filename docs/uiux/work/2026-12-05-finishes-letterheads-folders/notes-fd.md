@@ -173,7 +173,11 @@ new copy on port 4703 with a new data folder, ran `fd-setup.js` again on the mer
 6. **Raised gloss on the black card (f42).** It reads as a pale outlined box with a grey sheen, most of all in
    Realistic. The key under f42 shows it alone, beside flat gloss and the two foils, for the design-system
    specialist's ruling.
-7. **Dark mode:** the frames list has none; not drawn.
+7. **At 360 the three stills differ little to the eye (f18).** The band on the company name and on the silver line is
+   thin, and the gold foil's brighter state is a modest step. The stills are honest to `still()` at the size a
+   letterhead has on a phone; whether that is "shows well" is for the reviewer and the design-system specialist.
+   f19 (computer) and f42 (the black card) read more clearly.
+8. **Dark mode:** the frames list has none; not drawn.
 
 ## Where I differ from the spec or the check, and what I decided where they were silent
 
@@ -259,6 +263,10 @@ Nothing of Lot A's was changed or worked around in the look. What the pictures f
 5. **Holographic and glitter at small sizes** read grey (f19's seal; the 9 px mark in lists is fine).
 6. **A shared sample order for "biggest letterhead + black folder"** (f45, f53): I used the number 1051 for f53;
    f45 is a cart and has no number. A third order in `finish-data.js` would make the lots agree.
+7. **The phone number in the Arabic sample address reads with its groups in reverse order** on the design
+   («0000 000 0100» for 0100 000 0000): the spaced groups of digits are reordered inside the right-to-left line. It
+   is 9 pt text on the sheet, readable when zoomed (f17, f18). The number needs to be kept left to right as one
+   piece in `finish-data.js` / `finish-art.js`.
 
 ## Samples
 
