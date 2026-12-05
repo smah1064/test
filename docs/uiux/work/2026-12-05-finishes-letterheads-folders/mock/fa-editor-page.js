@@ -37,7 +37,7 @@
   /** Once per page: the letterhead takes the layer, the real unseen objects, the painter, the sample numbers. */
   async function init(o) {
     S.lang = o.lang; S.caseId = o.caseId || 'main';
-    document.head.insertAdjacentHTML('beforeend', '<style>#start-here, #stage-hint, #sample-note { display: none !important; } .fae-off { display: none !important; }</style>');
+    document.head.insertAdjacentHTML('beforeend', '<style>#start-here, #stage-hint, #sample-note { display: none !important; } .fae-off { display: none !important; } .panel-scroll .gloss-meter.in-panel { box-shadow: 0 -17px 0 #fff; } /* (nothing shows through the top padding of the panel above the sticky meter: a build note) */</style>');
     // the letterhead takes the #306 layer (in this page's memory only)
     window.POD_GLOSS.PRODUCTS.letterhead = { choices: { none: [], front: ['front'] }, sides: ['front'], greyPapers: [], setPaper: null, lamination: null, fold: null, coverage: 'side' };
     S.glossOpt = { id: 'gloss', name: { en: 'Finishes', ar: 'التشطيبات' }, choices: [{ id: 'none', name: { en: 'None', ar: 'من غير' }, price: 0 }, { id: 'front', name: { en: 'Sheet', ar: 'الورقة' }, price: 0 }] };
@@ -192,7 +192,7 @@
     const h108 = E.rects().trim.h * c.viewportTransform[3];
     const Hs = stage.clientHeight;
     const want = Math.max(40, Hs - 24 - top - bottom);
-    const k = Math.min(1, Math.max(0.5, want / h108));
+    const k = Math.min(typeof room === 'number' ? 1 : 3, Math.max(0.5, want / h108)); // (over 100% only for the changed room rule: less kept under the sheet than above it)
     if (Math.abs(k - 1) > 0.005) { run(k); await wait(300); }
     // the middle of the room
     const sr = stage.getBoundingClientRect();
@@ -301,12 +301,79 @@
   async function last() {
     S.seen = (st.issues || []).map((i) => i.key || i.type || i.id || '?');
     st.issues = [];
+    if (S.deskArgs) { desk(S.deskArgs); c.requestRenderAll(); await wait(150); return; }
     if (S.keep) { numbers(S.dressed.total); $('gloss-meter').classList.add('fae-off'); // (a sheet is open: the meter is not on the design area)
       const h = $('method-pill').querySelectorAll('.side-tab'); if (h[1]) h[1].textContent = t('finish.layer'); c.requestRenderAll(); await wait(150); return; }
     dress(S.dressed);
+    if (!S.zoom) { $('overview').hidden = true; S.corner = null; } // (a fit by the changed room rule is not a zoom: no corner picture)
     if (!$('overview').hidden) { await wait(450); S.corner = corner(); }
     else { c.requestRenderAll(); await wait(150); }
   }
+
+  /**
+   * The computer (1366): what the mock writes over today's panel and dock, for the main case with one part chosen.
+   * Dock (today's #props-dock): the finish cards in the tick row's place, two columns, the colours open under them.
+   * Panel (today's .panel): the sample packs; the four information rows in the option's place (in use: «في تصميمك: …»); the
+   * switch's words; the list with prices under the switch; the one worst meter row sticky at the top (today's node); all the
+   * meter rows, the check line and the legend in today's check section. o: { part, finish, colour, used, passes, total }.
+   */
+  function desk(o) {
+    const L = S.lang, prices = lh.finishPrices[1000], cov = coverage();
+    const meterRow = (f) => { const txt = t('finish.meter', { finish: D.t(D.finishes[f].name, L), pct: D.num(cov[f].pct, L), side: t('finish.side.sheet') });
+      return '<div class="gm-row"><span class="gm-text">' + P.mark(cov[f].pass) + ' ' + P.esc(txt) + '</span>' + (cov[f].pct > 0 ? '<span class="gm-tag">' + P.esc(t('gloss.meter.ok')) + '</span>' : '') + '</div>' +
+        '<div class="gm-track" aria-hidden="true"><span class="gm-fill" style="width:' + cov[f].pct + '%"></span><i class="gm-tick" style="inset-inline-start:' + lh.meter.warnPct + '%"></i><i class="gm-tick" style="inset-inline-start:' + lh.meter.stopPct + '%"></i></div>'; };
+    // the dock: cards, then the colours of the chosen foil, then every line that applies
+    const tick = document.querySelector('#props .gl-tick');
+    const inUse = D.finishOrder.filter((f) => cov[f]);
+    const row = '<div class="fae-row" style="margin-bottom:12px">' + P.opts({ lang: L, partName: label(o.part), chosen: o.finish, prices, inUse }) +
+      (o.colour ? '<div style="margin-top:12px">' + P.colours({ lang: L, finish: o.finish, price: prices[o.finish], chosen: o.colour, back: false }) + '</div><p class="gloss-why">' + P.esc(t('finish.logoFoil')) + '</p>' : '') + '</div>';
+    if (tick) tick.outerHTML = row; else if (!document.querySelector('#props .fae-row')) $('props').insertAdjacentHTML('afterbegin', row);
+    // the packs: 1,000 and more are samples
+    const sizes = $('sizes');
+    if (sizes && !sizes.dataset.fa) {
+      sizes.dataset.fa = '1';
+      const base = lh.packs[0].price;
+      sizes.innerHTML = lh.packs.map((pk) => '<button class="chip ' + (pk.n === 1000 ? 'active' : '') + '" data-size="' + pk.n + '">' + D.num(pk.n, L).replace(/[٬,]/g, '') + ' ' + D.t(lh.unit, L) + (pk.price > base ? ' <span style="opacity:.7">' + P.esc(D.plus(pk.price - base, L)) + '</span>' : '') + '</button>').join('');
+    }
+    // the four information rows, in the option's place
+    const field = document.querySelector('#prod-options .gloss-field');
+    if (field) {
+      field.innerHTML = '<label>' + P.esc(t('finish.words')) + '</label>' + P.rows({ lang: L, prices, used: o.used }) +
+        '<p class="gloss-sub" style="margin:6px 0 0;font-weight:700;color:var(--ink)">' + P.esc(t('finish.sum', { count: D.num(o.count, L), price: D.money(o.sum, L) })) + '</p>' +
+        '<p class="gloss-help">' + P.esc(t('finish.rowHelp')) + '</p><button type="button" class="btn btn-block" style="margin-top:8px;min-height:44px">' + P.esc(t('finish.go')) + '</button><p class="gloss-days" role="status">' + P.esc(t('gloss.days')) + '</p>';
+    }
+    // the switch's words
+    const mf = $('method-field');
+    { const ln = t('finish.layerName', { side: t('finish.side.sheet') }); mf.querySelector('label').textContent = ln.charAt(0).toUpperCase() + ln.slice(1); } // a label starts with a capital in English (a build note)
+    const chips = mf.querySelectorAll('.chip'); if (chips[1]) chips[1].textContent = t('finish.layer');
+    $('method-note').textContent = t('finish.layerNote') + ' ' + t('finish.follows'); $('method-note').hidden = false;
+    // the list, under the switch
+    document.querySelectorAll('.fae-list').forEach((x) => x.remove());
+    const passesInUse = D.passes.filter((x) => Object.keys(S.passes).some((id) => S.passes[id] === x));
+    mf.insertAdjacentHTML('afterend', '<div class="field fae-list"><label>' + P.esc(t('finish.list')) + '</label><div class="summary"><div class="line"><span>' + D.num(1000, L) + ' ' + D.t(lh.unit, L) + '</span><span>' + D.money(lh.cases.main.pack, L) + '</span></div></div>' +
+      '<ul class="layers finish-list">' + passesInUse.map((x) => { const n = Object.keys(S.passes).filter((id) => S.passes[id] === x).length; return '<li' + (S.passes[o.part] === x ? ' class="active"' : '') + '>' + P.mark(x) + '<span class="l-name"><span class="lname">' + P.esc(D.passName(x, L)) + '</span><small>' + P.esc(D.partsCount(n, L)) + '</small></span><span class="fl-price">' + P.esc(D.plus(D.price('letterhead', 1000, x), L)) + '</span>' +
+        '<button type="button" class="finish-bin" aria-label="' + P.esc(t('finish.removeAll') + ': ' + D.passName(x, L)) + '">' + P.BIN + '</button></li>'; }).join('') + '</ul>' +
+      '<div class="summary"><div class="line total"><span>' + P.esc(t('finish.total')) + '</span><span>' + D.money(o.total, L) + '</span></div></div></div>');
+    // the meter: the worst row, sticky at the panel's top (today's node)
+    const w = worst(), m = $('gloss-meter');
+    m.hidden = false; m.classList.remove('fae-off'); m.innerHTML = meterRow(w.finish);
+    // the check section: every meter row, the line, the legend
+    const sec = $('sec-check');
+    sec.querySelectorAll('.fae-meters').forEach((x) => x.remove());
+    sec.querySelector('h3').insertAdjacentHTML('afterend', '<div class="gloss-meter in-sheet fae-meters" role="group" style="margin:0 0 10px">' + D.finishOrder.filter((f) => cov[f]).map(meterRow).join('') + '</div>');
+    $('check-list').innerHTML = '<li class="ok"><span>✓</span><span>' + P.esc(t('check.ok')) + '</span></li>';
+    const leg = $('check-legend');
+    leg.querySelectorAll('.lg-gloss').forEach((x) => x.parentElement.remove());
+    leg.querySelectorAll('.fae-leg').forEach((x) => x.remove());
+    const none = leg.querySelector('.lg-nogloss'); if (none) none.parentElement.lastChild.textContent = t('finish.legend.none');
+    leg.insertAdjacentHTML('beforeend', passesInUse.map((x) => '<li class="fae-leg">' + P.mark(x) + P.esc(D.passName(x, L)) + '</li>').join(''));
+    const chip = $('check-chip'); chip.className = 'check-chip ok'; chip.innerHTML = '✓ <span>' + P.esc(t('check.ok')) + '</span>';
+    numbers(o.total);
+    const halves = $('method-pill').querySelectorAll('.side-tab'); if (halves[1]) halves[1].textContent = t('finish.layer');
+    S.deskArgs = o;
+  }
+  /** Scrolls the computer's panel so that an element sits under the sticky meter. */
+  function panelTo(sel) { const sc = document.querySelector('.panel-scroll'), e = document.querySelector(sel); if (!sc || !e) return; sc.scrollTop += e.getBoundingClientRect().top - sc.getBoundingClientRect().top - ($('gloss-meter').offsetHeight + 28); }
 
   /** Percent of the sheet each finish in use covers, counted from the drawing (a foil's colours together). */
   function coverage() {
@@ -330,5 +397,5 @@
   /** What the last render drew: each finished part's tier and shorter side, and the sheet's box. */
   const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { fit: S.fit, zoom: S.zoom, close: S.close, corner: S.corner, issues: S.seen, sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth }; };
 
-  window.FAE = { S, init, layer, passes, select, strip, fit, zoom, partBox, corner, addPhoto, dress, last, coverage, worst, toast, addedText, report, numbers, label, wait, t };
+  window.FAE = { S, init, layer, passes, select, strip, fit, zoom, partBox, corner, addPhoto, desk, panelTo, dress, last, coverage, worst, toast, addedText, report, numbers, label, wait, t };
 })();

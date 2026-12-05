@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lot A · strips and pairs of the editor frames (#340)</title>
+<!-- #340, Lot A (prefix fa-), step 2: the sheets that put several phones side by side. Nothing is drawn here: every picture is
+     one of ../img/<frame>-<lang>-360*.png, taken on today's real editor from a local copy of the shop by fa-shoot.js
+     (fa-editor.js, fa-editor-page.js). ?set= s1 | s2 | f07 | q13 | f10 | f13, ?lang= ar | en (the pictures' language; the
+     captions follow it). The captions are the designer's notes for the reader, not words of the site. -->
+<link rel="stylesheet" href="fa-fonts.css">
+<link rel="stylesheet" href="../../../../../public/css/styles.css">
+<link rel="stylesheet" href="finish.css">
+<link rel="stylesheet" href="fa.css">
+<style>
+  .fa-page.fa-strip-page { max-width: none; width: max-content; overflow-x: visible; padding-inline: 12px; }
+  .fa-strip { display: grid; grid-auto-flow: column; grid-auto-columns: 360px; gap: 16px; align-items: start; margin: 0 0 20px; }
+  .fa-strip { align-items: stretch; }
+  .fa-strip figure { margin: 0; min-width: 0; display: flex; flex-direction: column; }
+  .fa-strip figcaption { flex: 1 0 auto; }
+  .fa-strip figcaption { margin: 0 4px 8px; font-size: 13px; line-height: 1.5; color: var(--ink-2); min-height: 4.5em; }
+  .fa-strip figcaption b { display: block; color: var(--ink); font-size: 14px; }
+  .fa-strip img { display: block; width: 360px; height: auto; box-shadow: 0 0 0 1px var(--line); background: #fff; }
+  .fa-strip .fa-shot-none { box-sizing: border-box; display: grid; place-items: center; width: 360px; height: 200px; padding: 16px; border: 1px dashed var(--ink-3); font-size: 13px; color: var(--ink-2); text-align: center; }
+  .fa-strip-mark { display: inline-block; margin: 0 0 4px; padding: 2px 8px; border: 1px dashed var(--ink-3); border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--ink); }
+</style>
+</head>
+<body class="fa-sheet">
+<main class="fa-page fa-strip-page" id="page"></main>
+<script src="finish-draw.js"></script>
+<script src="finish-data.js"></script>
+<script src="finish-words.js"></script>
+<script src="finish-art.js"></script>
+<script src="finish-parts.js"></script>
+<script src="fa-lib.js"></script>
+<script>
+FA.ready(async function () {
+  const page = document.getElementById('page'), p = FA.p, L = FA.lang;
+  const set = new URLSearchParams(location.search).get('set') || 's1';
+  const fr = (ar, en) => (L === 'en' ? en : ar); // the frame's number: the English twin has its own
+  const SETS = {
+    s1: { title: ['Strip S1: the design area on the two layers', 'شريط S1: مساحة التصميم على الطبقتين'], rows: [[
+      { img: 'f02-' + L + '-360', cap: ['f02 · Print layer', 'f02 · طبقة الطباعة'], note: ['Right after the product sheet closes: the two-way switch and the line that says where the finishes are.', 'أول ما تقفل ورقة المنتج: مفتاح الطبقتين والسطر اللي بيقول التشطيبات فين.'] },
+      { img: 'f03-' + L + '-360', cap: ['f03 · Finishes layer, nothing used', 'f03 · طبقة التشطيبات، ولسه مفيش تشطيب'], note: ['The print fades back, the edge band shows with its label, and one line says what to do. No chip and no meter yet.', 'الطباعة بتبهت، وحافة الممنوع بتبان باسمها، وسطر واحد بيقول تعمل إيه. لسه مفيش شريحة ولا عدّاد.'] },
+      { img: 'f16-' + L + '-360', cap: ['f16 · Print layer, four finishes in place', 'f16 · طبقة الطباعة وفيها أربع تشطيبات'], note: ['The print at full strength; each finish keeps its look. The chip and the meter stay.', 'الطباعة بقوتها الكاملة، وكل تشطيب محتفظ بشكله. الشريحة والعدّاد موجودين.'] }
+    ], [
+      { img: 'f16-' + L + '-360-fx', cap: ['f16, crop · the text-style row (question 12)', 'f16، قصّة · صف شكل الكلام (سؤال 12)'], note: ['On letterheads and folders the printed gold style is renamed, so it is never taken for foil.', 'في الليترهيد والفولدر اسم الستايل الذهبي المطبوع بيتغيّر، عشان محدش يفتكره فويل.'] },
+      { img: 'f16-' + L + '-360-fxoff', cap: ['f16, crop · the same row for a word in foil', 'f16، قصّة · نفس الصف لكلمة عليها فويل'], note: ['Greyed, with its reason: a word in foil has no printed style.', 'باهت ومعاه السبب: الكلمة اللي عليها فويل ملهاش ستايل مطبوع.'] }
+    ]] },
+    s2: { title: ['Strip S2: giving the logo a finish', 'شريط S2: تشطيب على اللوجو'], rows: [[
+      { img: 'f04-' + L + '-360', cap: ['f04 · the logo chosen', 'f04 · اللوجو متحدد'], note: ['Five finish cards, three columns by two rows. The meter and the note step aside while the row is open.', 'خمس كروت تشطيب، تلات أعمدة في صفين. العدّاد والسطر بيتنحّوا طول ما الصف مفتوح.'] },
+      { img: 'f05-' + L + '-360', cap: ['f05 · raised foil tapped', 'f05 · اختارت فويل بارز'], note: ['The colours take the cards\' place at the same height. Nothing is applied until a colour is picked.', 'الألوان بتيجي مكان الكروت بنفس الارتفاع. مفيش حاجة بتتحط غير لما تختار لون.'] },
+      { img: 'f06-' + L + '-360', cap: ['f06 · gold applied', 'f06 · الذهبي اتحط'], note: ['The logo in raised gold, the message with the price and Undo, the new total, the chip.', 'اللوجو فويل بارز ذهبي، والرسالة فيها السعر و«تراجع»، والإجمالي الجديد، والشريحة.'] }
+    ], [
+      { img: 'f04-' + L + '-360-640', mark: ['Needs the room rule changed', 'محتاجة تغيير قاعدة المساحة'], cap: ['f04 at 360 × 640', 'f04 على شاشة 360 × 640'], note: ['Holds only if the editor keeps the switch\'s room above the sheet alone while a row is open (a build note for the editor chat). With today\'s rule the sheet here is 36 × 51 px; with the room above only it is 88 × 124 px, and its foot then sits under the undo and preview buttons.', 'بتظبط بس لو المحرر ساب مساحة المفتاح فوق الورقة لوحدها والصف مفتوح (ملحوظة تنفيذ لشات المحرر). بقاعدة النهارده الورقة هنا 36 × 51 px، وبالمساحة فوق بس بتبقى 88 × 124 px وآخرها بييجي تحت زراير التراجع والمعاينة.'] }
+    ]] },
+    f07: { title: [fr('f07', 'f09') + ': four finishes placed, at fit size and at 300%', fr('f07', 'f09') + ': أربع تشطيبات، والصفحة كاملة ومكبّرة 300%'], rows: [[
+      { img: fr('f07', 'f09') + '-' + L + '-360', cap: ['At fit size', 'الصفحة كاملة'], note: ['The chip and the one meter row (the worst). Small parts are drawn at the size floor: an outline and a flat fill.', 'الشريحة وصف العدّاد الواحد (الأسوأ). الأجزاء الصغيرة بتترسم بأقل شكل: خط وتعبئة سادة.'] },
+      { img: fr('f07', 'f09') + '-' + L + '-360-300', cap: ['The same letterhead at 300%', 'نفس الليترهيد مكبّر 300%'], note: ['Two-finger zoom, as the editor does today. Each finish in its full look; the corner picture shows the whole sheet with the design.', 'تكبير بإصبعين زي المحرر النهارده. كل تشطيب بشكله الكامل، وصورة الركن فيها الورقة كلها بالتصميم.'] }
+    ]] },
+    q13: { title: [fr('f07', 'f09') + ', question 13: seeing a finish well on a phone', fr('f07', 'f09') + '، سؤال 13: التشطيب يبان كويس على الموبايل'], rows: [[
+      { img: fr('f07', 'f09') + '-' + L + '-360-a', cap: ['(a) Nothing new, one line', '(أ) من غير جديد، سطر واحد'], note: ['The design stays at fit size; the line under the cards says to zoom with two fingers. The company name is a few pixels high here.', 'التصميم بيفضل بحجمه، والسطر تحت الكروت بيقول كبّر بإصبعين. اسم الشركة هنا ارتفاعه كام بيكسل بس.'] },
+      { img: fr('f07', 'f09') + '-' + L + '-360-b', cap: ['(b) The design comes close on the chosen part (recommended)', '(ب) التصميم بيقرّب على الجزء المتحدد (المقترح)'], note: ['One finger: the name comes to its full look (and carries its mark from 28 px), with the whole sheet in the corner picture and its button to go back.', 'بإصبع واحد: الاسم بييجي بشكله الكامل (وبياخد علامته من 28 px)، والورقة كلها في صورة الركن ومعاها زرار الرجوع.'] }
+    ]] },
+    f10: { title: ['f10: the finish row in English, a foil already in use', 'f10: صف التشطيب بالإنجليزي، وفيه فويل مستخدم'], rows: [[
+      { img: 'f10-' + L + '-360-1', cap: ['The tagline chosen', 'الشعار متحدد'], note: ['Raised foil and hot foil are already in the design: their cards say so in place of a price.', 'الفويل البارز وبصمة الفويل مستخدمين في التصميم: كروتهم بتقول كده مكان السعر.'] },
+      { img: 'f10-' + L + '-360-2', cap: ['Hot foil: six colours', 'بصمة فويل: ست ألوان'], note: ['Silver just applied; the tick on gold means gold is already in the design, with the line that says so.', 'الفضي اتحط دلوقتي، وعلامة الصح على الذهبي معناها إنه مستخدم في التصميم، ومعاها السطر اللي بيقول كده.'] }
+    ]] },
+    f13: { title: ['f13: what cannot take a finish, and picking a small part', 'f13: اللي مينفعش عليه تشطيب، واختيار جزء صغير'], rows: [[
+      { img: 'f13-' + L + '-360-a', cap: ['A photo chosen', 'صورة متحددة'], note: ['The whole grid greyed (dashed), with the reason. The photo is a sample added for this frame only.', 'الكروت كلها باهتة (منقّطة) ومعاها السبب. الصورة مثال متضاف للفريم ده بس.'] },
+      { img: 'f13-' + L + '-360-b', cap: ['The layers list', 'قائمة الطبقات'], note: ['A finish-only line carries its tag; a small part (the address) is picked from the list.', 'الخط اللي تشطيب بس عليه علامته، وجزء صغير (العنوان) بيتختار من القائمة.'] }
+    ]] }
+  };
+  const S = SETS[set] || SETS.s1;
+  page.appendChild(FA.el('<h1 class="fa-title">' + p(S.title) + '</h1>'));
+  page.appendChild(FA.el('<p class="fa-note">' + p(['Taken on today\'s real editor (a local copy). Sample numbers, not a quote.', 'متصوّرة على المحرر الحقيقي النهارده (نسخة محلية). أرقام للتوضيح، مش عرض سعر.']) + '</p>'));
+  const loaded = (src) => new Promise((done) => { const i = new Image(); i.onload = () => done(i); i.onerror = () => done(null); i.src = src; });
+  for (const row of S.rows) {
+    const div = FA.el('<div class="fa-strip"></div>');
+    for (const c of row) {
+      const src = '../img/' + c.img + '.png', im = await loaded(src);
+      div.appendChild(FA.el('<figure><figcaption>' + (c.mark ? '<span class="fa-strip-mark">' + p(c.mark) + '</span>' : '') + '<b>' + p(c.cap) + '</b>' + p(c.note) + '</figcaption>' +
+        (im ? '<img src="' + src + '" width="360" height="' + Math.round(im.naturalHeight / 2) + '" alt="' + p(c.cap) + '">' : '<p class="fa-shot-none">' + c.img + '.png</p>') + '</figure>'));
+    }
+    page.appendChild(div);
+  }
+});
+</script>
+</body>
+</html>

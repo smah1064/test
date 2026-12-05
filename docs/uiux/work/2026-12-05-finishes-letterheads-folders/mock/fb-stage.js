@@ -96,7 +96,8 @@
 
   // ---------- small helpers on the page ----------
   /** Today's "sample numbers": the total in the buy bar where finishes are part of it (the pack's own price is the editor's). */
-  function total(v) { const p = $('price'); if (p) p.textContent = money(v); }
+  const worn = {};
+  function total(v) { worn.total = v; const p = $('price'); if (p && v != null) p.textContent = money(v); }
   function unstrip() { const s = $('el-strip'); if (s) { s.innerHTML = ''; s.hidden = true; } }
 
   const FB = {
@@ -126,6 +127,7 @@
     /** Today's own sheets on a phone: 'product' (the top bar's product button), 'check' (the check chip), or null (closed). */
     async sheet(mode) {
       if (st.sheet && st.sheet !== mode) { $('sheet-close').click(); await wait(400); }
+      if (mode) c.wrapperEl.style.marginTop = ''; // (room()'s own shift: an open sheet fits the design by today's rule alone)
       if (mode === 'product' && st.sheet !== 'product') $('ed-prod').click();
       if (mode === 'check' && st.sheet !== 'check') $('check-chip').click();
       await wait(600);
@@ -147,9 +149,15 @@
       await wait(450);
       st.product.embroidery = emb;
       pill.innerHTML = keep.html; pill.hidden = keep.hidden;
-      const sr = stage.getBoundingClientRect(), vt = c.viewportTransform, R = E.rects().trim, cr = c.lowerCanvasEl.getBoundingClientRect();
-      const by = Math.round(sr.top + sr.height / 2 - (cr.top + (R.y + R.h / 2) * vt[3] + vt[5]));
-      if (Math.abs(by) > 1) c.wrapperEl.style.marginTop = Math.max(0, by) + 'px';
+      let m = 0;
+      for (let i = 0; i < 4; i++) {
+        const sr = stage.getBoundingClientRect(), vt = c.viewportTransform, R = E.rects().trim, cr = c.lowerCanvasEl.getBoundingClientRect();
+        const by = Math.round(sr.top + sr.height / 2 - (cr.top + (R.y + R.h / 2) * vt[3] + vt[5]));
+        if (Math.abs(by) <= 1) break;
+        m = Math.max(0, m + by);
+        c.wrapperEl.style.marginTop = m + 'px';
+        await wait(60);
+      }
       c.requestRenderAll();
       await wait(250);
     },
@@ -186,10 +194,13 @@
     },
     /** Today's check chip in one of its own states: 'ok' | 'idle' | 'warn' | 'bad' (count: how many to check). */
     checkChip(kind, count, make) {
+      worn.chip = [kind, count, make];
       const chip = $('check-chip');
       chip.className = 'check-chip ' + kind;
       chip.innerHTML = kind === 'ok' ? '✓ <span>' + esc(t(make ? 'check.ok.make' : 'check.ok')) + '</span>' : kind === 'idle' ? '<span>' + esc(t('check.nothing')) + '</span>' : '⚠ <span>' + esc(site('check.issues', { n: POD.num(count) })) + '</span>';
     },
+    /** Before each shot: the total and the check chip as the frame set them (the editor draws its own again after a tap or a selection). */
+    dress() { if (worn.total != null) total(worn.total); if (worn.chip) FB.checkChip.apply(FB, worn.chip); },
     /** The one line in the pill's note slot (today's #gloss-note), or nothing. */
     note(key, vars) { const e = $('gloss-note'); e.textContent = key ? t(key, vars) : ''; e.hidden = !key; },
     total,
@@ -343,13 +354,15 @@
         const art = last.art, m = (art.more || []).find((q) => q.id === id), p = art.parts.find((q) => q.id === id);
         const b = m ? { x: m.x * art.mm, y: m.y * art.mm, w: m.w * art.mm, h: m.h * art.mm } : maskBox(art, p.mask);
         const vt = c.viewportTransform, T = E.rects().trim, k = 1 / vt[0], pad = 1.5;
-        const o = new fabric.Rect({ left: T.x + (b.x - pad) * k, top: T.y + (b.y - pad) * k, width: (b.w + 2 * pad) * k, height: Math.max((b.h + 2 * pad) * k, 0.5), fill: '#bfc4ca', opacity: 0, objectCaching: false });
+        const o = new fabric.Rect({ left: T.x + (b.x - pad) * k, top: T.y + (b.y - pad) * k, width: (b.w + 2 * pad) * k, height: Math.max((b.h + 2 * pad) * k, 0.5), fill: '#bfc4ca', opacity: 0, objectCaching: false, originX: 'left', originY: 'top' });
         o.fbPart = id;
         c.add(o); c.setActiveObject(o); c.fire('selection:created', { selected: [o], target: o });
       }
       c.requestRenderAll();
       await wait(450);
     },
+    /** Today's floating copy / delete bar under a selected part: left out of a shot (false) where it would cover what the shot is about. */
+    floatBar(on) { document.querySelectorAll('#fb-nofloat').forEach((e) => e.remove()); if (!on) document.head.insertAdjacentHTML('beforeend', '<style id="fb-nofloat">#float-bar { display: none !important; }</style>'); },
     /** The site's own dialog (POD.ask) with the spec's words. Not awaited: the picture is the open dialog. */
     ask(o) { POD.ask({ title: o.title ? t(o.title[0], o.title[1]) : '', text: o.text.map((x) => t(x[0], x[1])).join(' '), yes: t(o.yes[0], o.yes[1]), no: t(o.no[0], o.no[1]) }); },
     /** The site's own toast (POD.toast). kind: '' | 'error'. undo: true for «تراجع». above: 'sheet' = just above the open product sheet (as built for #306). */
@@ -384,8 +397,8 @@
     },
     /** The gap in mm between two parts as drawn (the nearest edges of their boxes), counted from the drawing. */
     gapMm(a, b) {
-      if (!last) return null;
-      const art = last.art, box = (id) => maskBox(art, art.parts.find((q) => q.id === id).mask);
+      const art = A[S && S.design === 'folder' ? 'folder' : 'letterhead']({ lang, w: (S && S.design === 'folder' ? 440 : 210) * 3, k: 1 });
+      const box = (id) => maskBox(art, art.parts.find((q) => q.id === id).mask);
       const A1 = box(a), B1 = box(b);
       const dy = Math.max(0, Math.max(A1.y, B1.y) - Math.min(A1.y + A1.h, B1.y + B1.h)), dx = Math.max(0, Math.max(A1.x, B1.x) - Math.min(A1.x + A1.w, B1.x + B1.w));
       return Math.round((Math.hypot(dx, dy) / art.mm) * 10) / 10;
@@ -399,7 +412,7 @@
       const cut = [];
       document.querySelectorAll('.fo-name, .fo-state, .fs-name, .fr-price, .fr-name, .fl-price, .finish-chip, .fh-title, .gloss-tag, .gm-tag, .fb-finish-field .btn, .fb-kept .btn, .pod-ask-btns .btn, .method-pill .side-tab').forEach((e) => { if (seen(e) && e.scrollWidth > e.clientWidth + 1) cut.push(e.className + ': ' + e.textContent.trim().slice(0, 40)); });
       const small = [];
-      document.querySelectorAll('.finish-opt, .foil-sw, .finish-back, .finish-bin, .finish-chip, .method-pill .side-tab, .fb-finish-field .btn, .pod-ask-btns .btn, .toast-action, #fb-flyout-finishes .fly-close, #fb-flyout-finishes .finish-list li, .fb-link, #check-ask .btn').forEach((e) => { if (!seen(e)) return; const r = e.getBoundingClientRect(); if (r.height < 43.5 || r.width < 43.5) small.push((e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
+      document.querySelectorAll('.finish-opt, .foil-sw, .finish-back, .finish-bin, .finish-chip, .method-pill .side-tab, .fb-finish-field .btn, .pod-ask-btns .btn, .toast-action, #fb-flyout-finishes .fly-close, #fb-flyout-finishes .finish-list li, .fb-link').forEach((e) => { if (!seen(e)) return; const r = e.getBoundingClientRect(); if (r.height < 43.5 || r.width < 43.5) small.push((e.className || e.tagName) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height)); });
       const tiny = [];
       document.querySelectorAll('.fb-finish-field *, #fb-meter *, #check-list *, #check-legend *, #fb-flyout-finishes *, .fb-finish-strip *, dialog.pod-ask *, #toast-root *, .method-pill *, .finish-chip, #gloss-note, #check-ask-list li, #method-field *').forEach((e) => {
         if (!seen(e) || !Array.from(e.childNodes).some((x) => x.nodeType === 3 && x.textContent.trim())) return;

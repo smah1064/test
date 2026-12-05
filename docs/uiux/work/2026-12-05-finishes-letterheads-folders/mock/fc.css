@@ -42,3 +42,24 @@ body.fc-sheet { margin: 0; background: var(--bg, #f4f5f7); color: var(--ink, #17
 .fc-live { margin: 20px 0 0; max-width: 360px; }
 .fc-live h2 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
 dialog.move-ask.fc-inline { position: static; margin: 0; width: 100%; max-width: none; max-height: none; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 1px var(--line, #e3e6ec); }
+
+/* ---- greyed by the black card: the AI row of the "more" list (phone) and the AI tool's button (desk), ds-check 1.7 ---- */
+.more-row[aria-disabled="true"] { color: var(--ink-2); cursor: not-allowed; }
+.more-row[aria-disabled="true"] .more-txt b { font-weight: 400; }
+.more-row[aria-disabled="true"] > .gloss-tag { margin-inline-start: auto; }
+/* the dashed look of today's greyed choice (.chip.gloss-off, styles.css 2550) on a tool button */
+.tools .tool[aria-disabled="true"] { background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--ink-3); cursor: not-allowed; }
+/* a hidden photo's tag in the layers list: today's .gloss-ltag in the neutral pair (ds-check 1.7) */
+.gloss-ltag.fc-ltag { background: #eef1f6; color: #2b3140; }
+.fc-layer-note { margin: 0 0 10px; }
+.more-row[aria-disabled="true"] .more-chev { display: none; } /* it opens nothing: the tag takes the arrow's place */
+/* the check sheet's approved order (meter, list, legend: styles.css 2612-2616). On a phone today `body.sheet-check #sec-check
+   { display: block }` (styles.css 1778) wins over it, so the legend comes before the list; put right here for the picture. */
+body.sheet-check #sec-check.gloss-order { display: flex; }
+/* the docked panel's sticky meter row: today's rule (styles.css 2611) leaves a strip above it where the panel's content shows
+   through once the panel is scrolled; covered here with the panel's own white so the picture reads (a build note, notes-fc.md) */
+#fc-meter.in-panel::before { content: ''; position: absolute; inset-inline: -2px; bottom: 100%; height: 28px; background: #fff; }
+#fc-meter.in-panel { position: sticky; }
+/* a long tag under a layer's name (black.hidden): the row's grip keeps its width (today's `.layers li span { flex: 1 }` lets it
+   shrink to "⋮ …" beside a wide tag; a build note) */
+.layers li:has(.fc-ltag) .grip { flex: none; overflow: visible; }

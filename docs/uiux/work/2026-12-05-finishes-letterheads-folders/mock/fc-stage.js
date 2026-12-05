@@ -255,6 +255,13 @@
   function chip(o) {
     document.querySelectorAll('.stage-bar .finish-chip').forEach((e) => e.remove());
     if (o) document.querySelector('.stage-bar').insertAdjacentHTML('beforeend', '<button type="button" class="finish-chip">' + esc(t('finish.chip', { count: D.finishCount(o.count, S.lang), price: money(o.price) })) + '</button>');
+    base();
+  }
+  /** What the editor's own redraws take back: today's phone toast rules for a product with a finishes layer; the note's room beside the chip. */
+  function base() {
+    document.body.classList.add('fc-page', 'gloss-page');
+    const ch = document.querySelector('.stage-bar .finish-chip');
+    document.querySelector('.stage-bar').style.setProperty('--fc-chip', (ch ? Math.ceil(ch.getBoundingClientRect().width) : 0) + 'px');
   }
   /** Today's check chip in one of its own states: 'ok' (make: «جاهز للتنفيذ») | 'idle' | 'warn' (count). */
   function checkChip(kind, count) {
@@ -284,17 +291,25 @@
   }
   /** The meter: one row, the worst, naming its panel (spec 6.1); on the design area's foot (phone) or sticky in the panel (desk). */
   function meter(on) {
-    const m = $('gloss-meter');
+    const desk = !MOBILE();
+    let m = desk ? $('fc-meter') : $('gloss-meter');
     const w = on ? worst() : null;
-    if (!w) { m.hidden = true; m.innerHTML = ''; return null; }
-    const lim = D.letterhead.meter;
-    const txt = t('finish.meter', { finish: D.t(D.finishes[w.finish].name, S.lang), pct: num(w.pct), side: t('finish.side.' + w.panel) });
+    if (!w) { if (m) { m.hidden = true; m.innerHTML = ''; } return null; }
+    if (!m) { m = document.createElement('div'); m.id = 'fc-meter'; m.setAttribute('role', 'group'); $('sec-product').prepend(m); }
     m.hidden = false;
-    m.className = 'gloss-meter ' + (MOBILE() ? 'on-stage' : 'in-panel');
-    m.setAttribute('aria-label', txt);
-    m.innerHTML = '<div class="gm-row"><span class="gm-text">' + P.mark(w.pass) + ' ' + esc(txt) + '</span>' + (w.pct > 0 ? '<span class="gm-tag">' + esc(t('gloss.meter.ok')) + '</span>' : '') + '</div>' +
-      '<div class="gm-track" aria-hidden="true"><span class="gm-fill" style="width:' + w.pct + '%"></span><i class="gm-tick" style="inset-inline-start:' + lim.warnPct + '%"></i><i class="gm-tick" style="inset-inline-start:' + lim.stopPct + '%"></i></div>';
+    m.className = 'gloss-meter ' + (desk ? 'in-panel' : 'on-stage');
+    m.innerHTML = meterRows([w]);
+    m.setAttribute('aria-label', m.textContent.trim());
     return w;
+  }
+  /** The meter's rows (today's .gm-* parts; each row starts with its finish's mark, ds-check 1.8). */
+  function meterRows(rows) {
+    const lim = D.letterhead.meter; // (30 and 50: samples, the printer's numbers; the same for every finish in the pictures)
+    return rows.map((w) => {
+      const txt = t('finish.meter', { finish: D.t(D.finishes[w.finish].name, S.lang), pct: num(w.pct), side: t('finish.side.' + w.panel) });
+      return '<div class="gm-row"><span class="gm-text">' + P.mark(w.pass) + ' ' + esc(txt) + '</span>' + (w.pct > 0 ? '<span class="gm-tag">' + esc(t('gloss.meter.ok')) + '</span>' : '') + '</div>' +
+        '<div class="gm-track" aria-hidden="true"><span class="gm-fill" style="width:' + w.pct + '%"></span><i class="gm-tick" style="inset-inline-start:' + lim.warnPct + '%"></i><i class="gm-tick" style="inset-inline-start:' + lim.stopPct + '%"></i></div>';
+    }).join('');
   }
 
   // ---------- the product sheet ----------
@@ -351,9 +366,121 @@
     document.body.insertAdjacentHTML('beforeend', window.FC_PARTS.moveAsk({ lang: S.lang, from: paperName('matte') }));
     const d = document.querySelector('dialog.move-ask');
     d.showModal();
-    const h = d.querySelector('.ma-title'); h.tabIndex = -1; h.focus(); // (focus on the dialog's title, spec 4.6)
+    const h = d.querySelector('.ma-title'); h.tabIndex = -1; h.style.outline = 'none'; h.focus(); // (focus on the dialog's title, spec 4.6; a heading focused by the page shows no ring)
   }
-  function toast(text, kind, undo) { POD.toast(text, kind, undo ? { label: t('cp.undo'), run: function () {} } : undefined); }
+  function toast(text, kind, undo) {
+    base();
+    document.querySelectorAll('#toast-root .toast').forEach((e) => e.remove());
+    POD.toast(text, kind, undo ? { label: t('cp.undo'), run: function () {} } : undefined);
+    // (today's stacking: the toast comes up over the foot of the design area, so the meter's row is under it for its few seconds)
+  }
+
+  // ---------- the lists (phone: today's own sheets; the mock adds the black card's tags) ----------
+  /** The "more" list with the AI row greyed and tagged (spec 4.6). Today the row is hidden on the local copy: shown for the picture. */
+  async function moreList() {
+    document.querySelector('.tool-more').click();
+    await wait(450);
+    const row = document.querySelector('#flyout-more [data-more="ai"]');
+    row.hidden = false;
+    row.setAttribute('aria-disabled', 'true');
+    const name = (row.querySelector('.more-txt b') || row).textContent.trim();
+    row.setAttribute('aria-label', name + (S.lang === 'en' ? ', ' : '، ') + t('black.tag'));
+    row.querySelectorAll('.gloss-tag').forEach((e) => e.remove());
+    row.insertAdjacentHTML('beforeend', '<span class="gloss-tag">' + esc(t('black.tag')) + '</span>');
+  }
+  /** The layers list: each part named as the sample names it; a hidden photo tagged black.hidden (today's .gloss-ltag, neutral pair). */
+  function layersDress() {
+    const objs = c.getObjects();
+    $('layers').querySelectorAll('li[data-i]').forEach((li) => {
+      const o = objs[Number(li.dataset.i)];
+      if (!o || !o.fcPart) return;
+      const nameEl = li.querySelector('.lname');
+      if (o.type !== 'i-text') nameEl.textContent = label(o.fcPart);
+      if (S.hide.indexOf(o.fcPart) >= 0 && !li.querySelector('.gloss-ltag')) {
+        const wrap = document.createElement('span');
+        wrap.className = 'l-name';
+        nameEl.replaceWith(wrap);
+        wrap.appendChild(nameEl);
+        wrap.insertAdjacentHTML('beforeend', '<span class="gloss-ltag fc-ltag">' + esc(t('black.hidden')) + '</span>');
+      }
+      li.classList.remove('locked');
+    });
+  }
+  async function layersSheet() {
+    document.querySelector('.tool-more').click();
+    await wait(400);
+    document.querySelector('#flyout-more [data-more="layers"]').click();
+    await wait(500);
+    layersDress();
+    // (the photo is the lowest layer: the list is moved so its row is in view)
+    const li = $('layers').querySelector('.fc-ltag'), sc = document.querySelector('.panel-scroll');
+    if (li && sc) { sc.scrollTop += li.closest('li').getBoundingClientRect().bottom - sc.getBoundingClientRect().bottom + 12; await wait(200); }
+  }
+  /**
+   * The check sheet (phone) or the check section (desk): the meter's rows (one per finish in use, each naming its worse panel),
+   * the list, the legend. lines: [{ level: 'warn' | 'error', marks: [pass ids], text }].
+   */
+  async function checkSheet(lines) {
+    if (MOBILE() && !document.body.classList.contains('sheet-check')) { $('check-chip').click(); await wait(500); }
+    const sec = $('sec-check');
+    document.querySelectorAll('#fc-meter-all').forEach((e) => e.remove());
+    const cov = coverage();
+    const rows = D.finishOrder.filter((f) => cov[f]).map((f) => Object.assign({ finish: f }, cov[f]));
+    if (rows.length) {
+      const el = document.createElement('div');
+      el.id = 'fc-meter-all';
+      el.className = 'gloss-meter in-sheet';
+      el.setAttribute('role', 'group');
+      el.innerHTML = meterRows(rows);
+      sec.querySelector('h3').after(el);
+      sec.classList.add('gloss-order');
+    }
+    $('check-list').innerHTML = lines.length
+      ? lines.map((l, k) => '<li class="' + l.level + '" data-issue="' + k + '"><span>' + (l.level === 'error' ? '⛔' : '⚠') + '</span><span>' + (l.marks || []).map((p) => P.mark(p)).join('') + esc(l.text) + '</span></li>').join('')
+      : '<li class="ok"><span>✓</span><span>' + esc(site('check.allGood')) + '</span></li>';
+    const leg = $('check-legend');
+    leg.querySelectorAll('.fc-leg').forEach((e) => e.remove());
+    const inUse = Array.from(new Set(Object.keys(S.passes).filter((id) => S.hide.indexOf(id) < 0).map((id) => S.passes[id]))).sort((a, b) => D.passes.indexOf(a) - D.passes.indexOf(b));
+    const dark = S.paper === 'black';
+    leg.insertAdjacentHTML('beforeend', '<li class="fc-leg"><i class="lg lg-nogloss' + (dark ? ' on-dark" style="background-color:' + D.papers.black.hex : '') + '"></i>' + esc(t('finish.legend.none')) + '</li>' +
+      '<li class="fc-leg"><i class="lg lg-fold"></i>' + esc(t('gloss.zone.fold')) + '</li>' +
+      inUse.map((p) => '<li class="fc-leg">' + P.mark(p) + esc(D.passName(p, S.lang)) + '</li>').join(''));
+  }
+
+  // ---------- the computer's panel ----------
+  /**
+   * The docked panel on the black card: the line black.layerNote where the layer's chips and note are today (no chips on
+   * black), and under it the list «التشطيبات في تصميمك» (spec 4.4: "a section of the panel under the switch").
+   */
+  function panelList(o) {
+    document.querySelectorAll('.fc-list-field').forEach((e) => e.remove());
+    const html = '<div class="field fc-list-field">' + (S.paper === 'black' ? '<p class="gloss-why fc-layer-note" role="status">' + esc(t('black.layerNote')) + '</p>' : '') +
+      '<label>' + esc(t('finish.list')) + '</label>' + window.FC_PARTS.list(Object.assign({ lang: S.lang }, o)) + '</div>';
+    $('qty-field').insertAdjacentHTML('beforebegin', html);
+  }
+  /** The AI tool's button greyed on the black card (desk): aria-disabled, the dashed look, black.tag in its tooltip and its name. */
+  function aiToolOff() {
+    const b = document.querySelector('.tools .tool-ai');
+    if (!b) return;
+    b.hidden = false;
+    const name = (b.getAttribute('title') || b.textContent).trim();
+    const full = name + (S.lang === 'en' ? ' · ' : '، ') + t('black.tag');
+    b.setAttribute('aria-disabled', 'true');
+    b.setAttribute('title', full);
+    b.setAttribute('aria-label', full);
+  }
+  const noInk = () => '<p class="gloss-why fc-noink">' + esc(t('black.noInk')) + '</p>';
+  const line = (key, vars) => '<p class="gloss-why fc-line">' + esc(t(key, vars)) + '</p>';
+  /** dress, today's fit with the pill's room (phone), dress again, the stand-ins' outlines off, dress again. */
+  async function settle(dress, room) {
+    dress(); base();
+    if (MOBILE() && !/\bsheet-/.test(document.body.className)) await fit(room); // (a sheet open: today's own fit, the pill's row is not on screen)
+    dress();
+    await last();
+    dress(); base();
+    c.requestRenderAll();
+    await wait(150);
+  }
 
   /** Last thing before the picture: today's problem outlines are for the unseen stand-in objects, not for the design. */
   async function last() {
@@ -378,5 +505,5 @@
     back: { paper: 'matte', qty: 1000, view: 'print', passes: Object.assign({}, gold, { tagline: 'hotfoil-white', band: 'raisedgloss' }), solid: ['band'] }
   };
 
-  window.FC = { CASES, S, init, scene, select, strip, noInkBar, fit, pill, note, chip, checkChip, total, coverage, worst, meter, openSheet, closeSheet, sheetDress, scrollTo, askMin, askMove, toast, last, report, tapPaper, tapPack, label, paperName, packLabel, t, site, num, money, plus, wait };
+  window.FC = { base, moreList, layersSheet, layersDress, checkSheet, panelList, aiToolOff, noInk, line, settle, meterRows, CASES, S, init, scene, select, strip, noInkBar, fit, pill, note, chip, checkChip, total, coverage, worst, meter, openSheet, closeSheet, sheetDress, scrollTo, askMin, askMove, toast, last, report, tapPaper, tapPack, label, paperName, packLabel, t, site, num, money, plus, wait };
 })();

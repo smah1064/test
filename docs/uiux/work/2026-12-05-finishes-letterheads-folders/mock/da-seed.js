@@ -107,7 +107,7 @@ async function approveAll(T, orderId) {
       // the black folder: no ink, so its "print" picture is the black card with its finishes (what the proof showed her)
       // (the folder's page is 17.32 in wide: 2,598 px at the site's 150 DPI)
       { as: 'foPrint', design: 'folder', caseId: 'black', lang: 'ar', view: 'print', paper: 'black', w: 433, scale: 6, k: 6 },
-      { as: 'foPreview', design: 'folder', caseId: 'black', lang: 'ar', view: 'print', paper: 'black', w: 420, scale: 2.5, k: 3, frame: { w: 480, h: 400 } }
+      { as: 'foPreview', design: 'folder', caseId: 'black', lang: 'ar', view: 'print', paper: 'black', w: 420, scale: 2.5, k: 3, frame: { w: 480, h: 576 } }   // (5 : 6 as the letterhead's: the job card's desk picture crops to that)
     ] : [
       { as: 'lhPrint', design: 'letterhead', caseId: 'biggest', lang: 'ar', view: 'art', w: 1240, k: 1 },
       { as: 'lhPreview', design: 'letterhead', caseId: 'biggest', lang: 'ar', view: 'print', w: 300, scale: 2.5, k: 3, frame: { w: 400, h: 480 } }

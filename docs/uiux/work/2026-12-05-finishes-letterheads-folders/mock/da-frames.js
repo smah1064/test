@@ -24,7 +24,7 @@
   const stepName = (w) => (w.step === 'print' ? S.t('job.order.print') : w.step === 'cut' ? S.t('job.order.cut') : w.step === 'cutfold' ? S.t('job.order.cutFold') : S.pair(w.name));
   const orderLines = (it) => it.work.map((w) => (w.pass ? { n: w.n, pass: w.pass } : { n: w.n, name: stepName(w) }));
   /** The words a maker's tick has for a pass's finish (fin.hp.m.<kind>: per finish, not per foil colour). */
-  const kindWord = (k) => S.t('fin.hp.m.' + k);
+  const kindWord = (k) => { const w = S.t('fin.hp.m.' + k); return S.ar() || /^\d/.test(w) ? w : w.charAt(0).toLowerCase() + w.slice(1); };   // (in a sentence: “(hot foil)”, as the spec writes it)
 
   // ------------------------------------------------------------------------------------------------ the job card (4.1)
   /**

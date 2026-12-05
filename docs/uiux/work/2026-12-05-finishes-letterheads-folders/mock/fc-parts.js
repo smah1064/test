@@ -16,6 +16,7 @@
    */
   function moveAsk(o) {
     const L = o.lang, t = (k, v) => W.t(k, L, v), mv = fo.cases.moved.move, prices = fo.finishPrices[1000];
+    const nb = (x) => String(x).replace(/ /g, '\u00a0'); // (a price is one unbroken run: it never wraps away from its sign or its currency)
     const count = (key, n) => t(key + (n === 1 ? '.one' : n === 2 ? '.two' : n <= 10 ? '.few' : '.many'), { n: D.num(n, L), finish: D.passName(mv.to, L) });
     return '<dialog class="move-ask' + (o.inline ? ' fc-inline" open' : '"') + ' aria-labelledby="ma-t"><h2 class="ma-title" id="ma-t">' + esc(t('black.move.title')) + '</h2>' +
       '<ul class="ma-lines"><li>' + esc(t('black.move.noInk')) + '</li><li>' + esc(count('black.move.parts', mv.become)) + '</li>' +
@@ -23,7 +24,7 @@
       (mv.photosHidden ? '<li>' + esc(count('black.move.photos', mv.photosHidden)) + '</li>' : '') +
       (mv.solid ? '<li>' + esc(t('black.move.fx')) + '</li>' : '') + '<li>' + esc(t('black.move.change')) + '</li></ul>' +
       '<div class="ma-pick"><span class="gloss-sub">' + esc(t('black.move.start')) + '</span>' + P.colours({ lang: L, finish: 'hotfoil', head: false, chosen: mv.to.split('-')[1] }) + '</div>' +
-      '<p class="ma-price">' + esc(t('black.move.price', { paper: D.money(fo.blackCard.per1000, L), finish: D.passName(mv.to, L), price: D.money(prices.hotfoil, L) })) + '</p>' +
+      '<p class="ma-price">' + esc(t('black.move.price', { paper: nb(D.money(fo.blackCard.per1000, L)), finish: D.passName(mv.to, L), price: nb(D.money(prices.hotfoil, L)) })) + '</p>' +
       '<div class="ma-foot"><button type="button" class="btn btn-primary">' + esc(t('black.move.yes')) + '</button><button type="button" class="btn">' + esc(t('black.move.no', { paper: o.from })) + '</button></div></dialog>';
   }
 

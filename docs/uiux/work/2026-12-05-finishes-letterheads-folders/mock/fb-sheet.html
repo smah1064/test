@@ -1,0 +1,63 @@
+<!doctype html>
+<!-- Lot B (prefix fb-), #340: one sheet of the lot (fb-sheets.js), opened straight from this folder: fb-sheet.html?sheet=s3
+     The pictures are the shots of fb-shoot.js (img/). The captions are the sheet's own text; the screens' words are not typed here. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lot B sheet</title>
+<link rel="stylesheet" href="../../../../../public/css/styles.css">
+<link rel="stylesheet" href="fa-fonts.css">
+<style>
+  /* the sheet's own layout (not a part of the site): the site's tokens and font */
+  body.fb-sheet { margin: 0; padding: 20px 24px 24px; background: var(--bg); color: var(--ink); font-family: Cairo, 'Segoe UI', Tahoma, Arial, sans-serif; font-size: 14px; line-height: 1.5; }
+  .fb-sheet h1 { margin: 0 0 16px; font-size: 18px; font-weight: 700; line-height: 1.4; }
+  .fb-figs { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+  .fb-figs.is-stack { flex-direction: column; }
+  .fb-fig { margin: 0; flex: none; }
+  .fb-fig img { display: block; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+  .fb-fig figcaption { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+  .fb-foot { margin: 18px 0 0; font-size: 12px; line-height: 1.5; color: var(--ink-2); max-width: 900px; }
+</style>
+</head>
+<body class="fb-sheet">
+<h1 id="title"></h1>
+<div class="fb-figs" id="figs"></div>
+<p class="fb-foot" id="note"></p>
+<p class="fb-foot" id="sample"></p>
+<script src="finish-data.js"></script>
+<script src="fb-sheets.js"></script>
+<script>
+(async function () {
+  const id = new URLSearchParams(location.search).get('sheet');
+  const s = window.FB_SHEETS.find((x) => x.id === id);
+  const L = s.lang === 'en' ? 0 : 1;
+  document.documentElement.lang = s.lang;
+  document.documentElement.dir = L ? 'rtl' : 'ltr';
+  document.title = s.title[L];
+  document.getElementById('title').textContent = s.title[L];
+  const figs = document.getElementById('figs');
+  if (s.stack) figs.classList.add('is-stack');
+  for (const x of s.shots) {
+    const img = new Image();
+    img.src = '../img/' + x.img + '.png';
+    img.alt = x.cap[L];
+    await img.decode();
+    const w = img.naturalWidth / 2; // (the shots are taken at device scale 2)
+    img.width = w; img.height = img.naturalHeight / 2;
+    const f = document.createElement('figure');
+    f.className = 'fb-fig';
+    f.style.width = (w + 2) + 'px';
+    const c = document.createElement('figcaption');
+    c.textContent = x.cap[L];
+    f.append(img, c);
+    figs.append(f);
+  }
+  document.getElementById('note').textContent = s.note ? s.note[L] : '';
+  document.getElementById('note').hidden = !s.note;
+  document.getElementById('sample').textContent = window.FINISH_DATA.sampleNote[L];
+  window.fbReady = true;
+})();
+</script>
+</body>
+</html>

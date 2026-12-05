@@ -111,7 +111,7 @@ async function inject(page) {
 async function check(page, name, o) {
   o = o || {};
   out(name);
-  const errs = (page.errors || []).filter((e) => !/favicon|ERR_ABORTED|net::ERR_FAILED.*m\/hit/.test(e));
+  const errs = (page.errors || []).filter((e) => !/favicon|ERR_ABORTED|net::ERR_FAILED.*m\/hit/.test(e) && !(o.allow && o.allow.test(e)));
   say(errs.length === 0, 'no console errors' + (errs.length ? ': ' + errs.join(' | ').slice(0, 400) : ''));
   const m = await page.evaluate((o) => {
     const vis = (e) => { const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none'; };
@@ -171,11 +171,13 @@ async function words(page, o) {
 async function shot(page, name, o) {
   o = o || {};
   fs.mkdirSync(IMG, { recursive: true });
-  await page.screenshot(Object.assign({ path: path.join(o.dir || IMG, name + '.png'), fullPage: !!o.fullPage }, o.clip ? { clip: o.clip } : {}));
+  // a whole page or a part of it: from the top, so the site's sticky head sits where it belongs
+  if (o.fullPage || o.clip) { await page.evaluate(() => window.scrollTo(0, 0)); await page.waitForTimeout(150); }
+  await page.screenshot(Object.assign({ path: path.join(o.dir || IMG, name + '.png'), fullPage: !!(o.fullPage || o.clip) }, o.clip ? { clip: o.clip } : {}));
 }
 /** Long pages also come as crops of at most 360 x 780 (css px), cut at the tops given. */
 async function crops(page, name, tops, width) {
-  const total = await page.evaluate(() => document.documentElement.scrollHeight);
+  const total = await page.evaluate(() => { window.scrollTo(0, 0); return document.documentElement.scrollHeight; });
   let i = 1;
   for (const top of tops) {
     const y = Math.max(0, Math.min(top, total - 780));

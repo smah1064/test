@@ -43,9 +43,10 @@ const IMG = path.join(__dirname, '..', 'img');
       },
       async shot(name, opt) {
         await page.waitForTimeout(350);
+        await page.evaluate(() => FB.dress());
         await h.check(name, opt);
         let clip;
-        if (opt && opt.clip === 'foot') clip = await page.evaluate(() => { const t = document.querySelector('#toast-root .toast'), top = Math.max(0, Math.min(window.innerHeight - 330, Math.round(t.getBoundingClientRect().top) - 150)); return { x: 0, y: top, width: window.innerWidth, height: window.innerHeight - top }; });
+        if (opt && opt.clip === 'foot') clip = await page.evaluate((lift) => { const t = document.querySelector('#toast-root .toast'), top = Math.max(0, Math.round(t.getBoundingClientRect().top) - lift); return { x: 0, y: top, width: window.innerWidth, height: window.innerHeight - top }; }, opt.lift || 150);
         else if (opt && opt.clip) clip = opt.clip;
         await page.screenshot({ path: path.join(IMG, name + '.png'), clip });
         shots.push(name);
@@ -56,6 +57,7 @@ const IMG = path.join(__dirname, '..', 'img');
         await page.setViewportSize({ width: size.width, height: 2000 });
         const tag = await page.addStyleTag({ content: '.panel-scroll { max-height: none !important; height: auto !important; overflow: visible !important; } #toast-root { display: none !important; }' });
         await page.waitForTimeout(500);
+        await page.evaluate(() => FB.dress());
         const clip = await page.evaluate(([a, b]) => { const A = document.querySelector(a).getBoundingClientRect(), B = document.querySelector(b).getBoundingClientRect(); const top = Math.round(A.top - 10); return { x: 0, y: top, width: window.innerWidth, height: Math.round(B.bottom + 12) - top }; }, [from, to]);
         await h.check(name);
         await page.screenshot({ path: path.join(IMG, name + '.png'), clip });

@@ -26,6 +26,9 @@ ol.pass-lines .pl-name { min-width: 0; font-weight: 700; color: var(--ink); }
 ol.pass-lines .pl-sub { display: block; font-size: 13.5px; font-weight: 400; color: var(--ink-2); }
 ol.pass-lines .pl-end { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 @media (min-width: 1000px) { ol.pass-lines .pl-body { flex-wrap: nowrap; } ol.pass-lines .pl-end { flex: none; text-align: end; } }
+/* a file's tail on a phone always takes the line under the name, so the lines of one list read the same (one short name
+   would keep its tail beside it and the others would not) */
+@media (max-width: 999px) { ol.pass-lines .pl-end:has(> .na-sku) { flex: 1 1 100%; } }
 /* muted: a line that is not this step's ("Done in step 1"): the tertiary ink WITH its words, never opacity */
 ol.pass-lines > li.is-muted .pl-n, ol.pass-lines > li.is-muted .pl-name, ol.pass-lines > li.is-muted .pl-end { color: var(--ink-3); font-weight: 400; }
 /* inside a spec's dd (600 by the dashboard's rule) only the names are bold */
@@ -43,9 +46,11 @@ ol.pass-lines > li.is-muted .pl-n, ol.pass-lines > li.is-muted .pl-name, ol.pass
 .na-row > .pass-thumb { align-self: start; }
 
 /* ---- c. .na-sku.is-file: the code look that may wrap (a file's whole name). Always left to right, isolated.
-   <bdi class="na-sku is-file" dir="ltr">1047-letterhead-front_<wbr>02_<wbr>SPOTUV.pdf</bdi>          (D_SHARED.fileHtml) ---- */
+   <bdi class="na-sku is-file" dir="ltr"><span>1047-letterhead-front_</span><wbr><span>02_</span><wbr><span>SPOTUV.pdf</span></bdi>
+   (D_SHARED.fileHtml). It breaks only after an underscore: each part is one run, so a hyphen never ends a line. ---- */
 .na-sku.is-file { display: block; white-space: normal; overflow-wrap: anywhere; background: none; padding: 0; color: var(--ink-2); text-align: start; }
 [dir="rtl"] .na-sku.is-file { text-align: right; }
+.na-sku.is-file > span { white-space: nowrap; }
 
 /* ---- e. the askForm field type `checks` (several can be on): a fieldset of label.check-chip in dialog.ask-form.
    <fieldset class="ask-checks"><legend>المشكلة في إيه؟</legend><label class="check-chip"><input type="checkbox"> …</label>…</fieldset>
@@ -56,8 +61,11 @@ ol.pass-lines > li.is-muted .pl-n, ol.pass-lines > li.is-muted .pl-name, ol.pass
 .ask-form .ask-checks label.check-chip input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
 @media (max-width: 999px) { .ask-form .ask-checks label.check-chip { min-height: 44px; } }
 
-/* ---- f. known gaps met by this work (two one-line rules, no new look) ---- */
+/* ---- f. known gaps met by this work (three one-line rules, no new look) ---- */
 /* the price table's only way into a line, at 44 px on a phone (today 32 px) */
 @media (max-width: 999px) { .fin-prices .fin-link { min-height: 44px; } }
+/* the plan card: a step's header keeps its second line (today the sides, now the step's passes too) at 12 px: today it is a
+   bare <small> at 11.25 px, under the 12 px the text keeps (proposed here; not in the check's list: notes-da.md) */
+body.na .plan-grid .plan-step small { font-size: 12px; }
 /* a focus ring for the tick chips and the maker cards (today they have none) */
 label.check-chip:has(:focus-visible), label.sc:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }

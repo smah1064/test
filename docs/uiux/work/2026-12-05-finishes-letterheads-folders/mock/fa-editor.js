@@ -32,9 +32,9 @@ async function open(browser, { shop, lang, width, height }) {
 const main = { logo: 'raisedfoil-gold', name: 'raisedgloss', line: 'hotfoil-silver', band: 'spotuv' };
 const FRAMES = {
   // f02: Print layer right after the product sheet closed: the pill and the note
-  f02: { width: 360, run: async () => { const F = window.FAE; await F.layer('print', { printNote: true }); F.dress({ note: 'print', check: 'check.ok', total: 1500 }); await F.fit(172); F.dress({ note: 'print', check: 'check.ok', total: 1500 }); } },
+  f02: { width: 360, run: async () => { const F = window.FAE; await F.layer('print', { printNote: true }); F.dress({ note: 'print', check: 'check.ok', total: 1500 }); await F.fit(188); F.dress({ note: 'print', check: 'check.ok', total: 1500 }); } },
   // f03: Finishes layer, nothing used: the ghost, the edge band with its label, the empty line; no chip, no meter
-  f03: { width: 360, run: async () => { const F = window.FAE; await F.layer('finishes'); F.dress({ note: 'empty', check: 'check.nothing', total: 1500 }); await F.fit(172); F.dress({ note: 'empty', check: 'check.nothing', total: 1500 }); window.__editor.st.glossLabelAt = Date.now(); window.__editor.canvas.requestRenderAll(); } },
+  f03: { width: 360, run: async () => { const F = window.FAE; await F.layer('finishes'); F.dress({ note: 'empty', check: 'check.nothing', total: 1500 }); await F.fit({ top: 204, bottom: 140 }); F.dress({ note: 'empty', check: 'check.nothing', total: 1500 }); /* (finish.empty takes three lines at 360, 79 px against the 64 px the editor keeps today: a build note) */ window.__editor.st.glossLabelAt = Date.now(); window.__editor.canvas.requestRenderAll(); } },
   // f04: the logo selected: the five finish cards in #el-strip; the note and the meter stepped aside
   f04: { width: 360, run: async (o) => {
     const F = window.FAE, D = window.FINISH_DATA, P = window.FINISH_PARTS;
@@ -64,16 +64,30 @@ const FRAMES = {
     F.dress(d);
     F.toast(F.addedText('raisedfoil-gold', 1100, 1000));
   } },
+  // f10 (English twin of f04 + f05): the tagline chosen while the logo carries raised foil and the line hot foil in gold:
+  // the cards say "In use"; with o.colours hot foil's six colours, silver just applied, a tick on gold, foil.tickNote
+  f10: { width: 360, run: async (o) => {
+    const F = window.FAE, D = window.FINISH_DATA, P = window.FINISH_PARTS, pr = D.letterhead.finishPrices[1000];
+    await F.layer('finishes');
+    F.passes(Object.assign({ logo: 'raisedfoil-gold', line: 'hotfoil-gold' }, o.colours ? { tagline: 'hotfoil-silver' } : {}));
+    await F.select('tagline');
+    F.strip(o.colours
+      ? P.colours({ lang: F.S.lang, finish: 'hotfoil', price: pr.hotfoil, chosen: 'silver', inUse: ['gold'] }) + '<p class="gloss-why">' + P.esc(F.t('foil.tickNote')) + '</p>'
+      : P.opts({ lang: F.S.lang, partName: F.label('tagline'), chosen: 'plain', prices: pr, inUse: ['raisedfoil', 'hotfoil'] }));
+    const d = { check: 'check.ok', total: 1500 + pr.raisedfoil + pr.hotfoil * (o.colours ? 2 : 1), chip: { count: o.colours ? 3 : 2, price: pr.raisedfoil + pr.hotfoil * (o.colours ? 2 : 1) }, floatBar: false };
+    F.dress(d); await F.fit(108); F.dress(d);
+  } },
   // f07: four finishes placed, nothing chosen: the chip, the one meter row (the worst), small parts at the size floor
   f07: { width: 360, run: async (o) => {
     const F = window.FAE;
     await F.layer(o.layer || 'finishes'); F.passes(o.main);
-    const d = { check: 'check.ok', total: 4900, chip: { count: 4, price: 3400 }, meter: F.worst() };
-    F.dress(d); await F.fit(144); F.dress(d);
+    // (o.noMeter: f15's pair, the key at phone scale: the same frame with the meter out of the design area, so the sheet has the pill's room alone)
+    const d = { check: 'check.ok', total: 4900, chip: { count: 4, price: 3400 }, meter: o.noMeter ? undefined : F.worst() };
+    F.dress(d); await F.fit(o.noMeter ? 108 : 144); F.dress(d);
     if (!o.zoom) return;
     // the same letterhead at 300% of this fit (ruling 19): the sheet's head under the corner picture, the logo's side in view
     const ar = F.S.lang !== 'en';
-    await F.zoom(F.S.sheet.mm * o.zoom, (sheet, stage) => ({ from: { x: ar ? sheet.x + sheet.w : sheet.x, y: sheet.y }, to: { x: ar ? stage.x + stage.w - 10 : stage.x + 10, y: stage.y + 258 } }));
+    await F.zoom(F.S.sheet.mm * o.zoom, (sheet, stage) => ({ from: { x: ar ? sheet.x + sheet.w : sheet.x, y: sheet.y }, to: { x: ar ? stage.x + stage.w - 10 : stage.x + 10, y: stage.y + 282 } })); // (the corner card ends 250 px down the design area; the print-area label stands 24 px over the sheet)
   } },
   // f07 (a) and (b), question 13 (spec 15.4): the company name chosen, the finish row open, «لمعة بارزة 3D» just tapped
   f07q: { width: 360, run: async (o) => {
@@ -131,6 +145,15 @@ const FRAMES = {
     row('address').classList.add('active');
     F.S.dressed = { total: 4900, check: 'check.ok' }; F.numbers(4900);
     F.S.keep = true;
+  } },
+  // f11 (f12 is its English twin): the computer, Finishes layer, the logo chosen (raised foil, gold)
+  f11: { width: 1366, run: async (o) => {
+    const F = window.FAE;
+    await F.layer('finishes'); F.passes(o.main); await F.select('logo'); await F.wait(300);
+    F.desk({ part: 'logo', finish: 'raisedfoil', colour: 'gold', total: 4900, sum: 3400, count: 4,
+      used: { spotuv: { price: 600, parts: 1 }, raisedgloss: { price: 900, parts: 1 }, raisedfoil: { price: 1100, colours: ['gold'] }, hotfoil: { price: 800, colours: ['silver'] } } });
+    await F.wait(200);
+    F.panelTo(o.panel || '#method-field');
   } }
 };
 
@@ -152,7 +175,8 @@ async function shoot(browser, { shop, lang, img, frame, out, height, arg, cropTo
     const strip = document.getElementById('el-strip');
     return { cut, small, dir: document.documentElement.dir, strip: strip && !strip.hidden ? Math.round(strip.getBoundingClientRect().height) : 0 };
   });
-  const clip = cropTo ? await o.page.evaluate((sel) => { const e = document.querySelector(sel); const r = e.getBoundingClientRect(); return { x: 0, y: 0, width: window.innerWidth, height: Math.min(window.innerHeight, Math.round(r.bottom + 150)) }; }, cropTo) : undefined;
+  if (f.width > 500 && arg && arg.panel) await o.page.evaluate((sel) => window.FAE.panelTo(sel), arg.panel);
+  const clip = cropTo === 'panel' ? await o.page.evaluate(() => { const r = document.querySelector('.panel').getBoundingClientRect(); return { x: r.left, y: r.top, width: r.width, height: r.height }; }) : cropTo ? await o.page.evaluate((sel) => { const e = document.querySelector(sel); const r = e.getBoundingClientRect(); return { x: 0, y: 0, width: window.innerWidth, height: Math.min(window.innerHeight, Math.round(r.bottom + 14)) }; }, cropTo) : undefined;
   await o.page.screenshot({ path: path.join(img, out + '.png'), clip });
   await o.ctx.close();
   return { errors: o.errors, report, checks };

@@ -9,7 +9,7 @@ const { chromium } = require('playwright');
 const HERE = __dirname;
 const IMG = path.join(HERE, '..', 'img');
 const SHOP = process.env.FC_SHOP || 'http://localhost:4702';
-const FILES = ['finish-draw.js', 'finish-data.js', 'finish-words.js', 'finish-art.js', 'finish-parts.js', 'fc-parts.js', 'fc-stage.js'];
+const FILES = ['finish-draw.js', 'finish-data.js', 'finish-words.js', 'finish-art.js', 'finish-parts.js', 'fc-parts.js', 'fc-stage.js', 'fc-recipes.js'];
 const { SHOTS, SHEETS } = require('./fc-frames.js');
 
 /** Opens the folder in the local copy's editor and makes it ready for a shot. */
@@ -43,6 +43,7 @@ function inPageChecks() {
   // targets at least 44 px
   document.querySelectorAll('.finish-opt, .foil-sw, .finish-back, .finish-chip, .method-pill .side-tab, .finish-bin, dialog.move-ask .btn, dialog.pod-ask button, .toast-action, #sizes .chip, .more-row, .check-chip, #el-bar [data-el]:not([hidden]), .tool-ai').forEach((e) => {
     if (!shown(e)) return;
+    if (innerWidth > 820 && e.matches('.check-chip, #sizes .chip')) return; // (today's own parts on a computer, a pointer's targets: not the mock's)
     const r = e.getBoundingClientRect();
     const before = getComputedStyle(e, '::before'), bh = parseFloat(before.height) || 0, bw = parseFloat(before.width) || 0; // (a swatch's hit area is its ::before)
     const h = Math.max(r.height, parseFloat(getComputedStyle(e).minHeight) || 0, bh), w = Math.max(r.width, bw);
@@ -68,7 +69,7 @@ function inPageChecks() {
 
 async function shootOne(browser, id, s) {
   const o = await open(browser, { lang: s.lang, width: s.width, height: s.height || (s.width < 500 ? 780 : 768) });
-  await o.page.evaluate(s.run, { lang: s.lang, arg: s.arg || null });
+  await o.page.evaluate(({ recipe, arg }) => window.FC_RECIPES[recipe](arg), { recipe: s.recipe, arg: s.arg });
   await o.page.waitForTimeout(s.settle || 500);
   const report = await o.page.evaluate(() => window.FC.report());
   const checks = await o.page.evaluate(inPageChecks);
@@ -84,7 +85,7 @@ async function shootOne(browser, id, s) {
   const specTag = { en: 'Not on black', ar: 'مش على الأسود' };
   const browser = await chromium.launch();
   let bad = 0;
-  const ids = Object.keys(SHOTS).filter((id) => !want.length || want.some((w) => id === w || id.indexOf(w + '-') === 0 || SHOTS[id].out.indexOf(w) === 0));
+  const ids = Object.keys(SHOTS).filter((id) => !want.length || want.some((w) => id.indexOf(w) === 0));
   if (!onlySheets) {
     for (const id of ids) {
       const s = SHOTS[id];
@@ -117,7 +118,9 @@ async function shootOne(browser, id, s) {
     await page.goto('file://' + path.join(HERE, sh.page) + '?lang=' + sh.lang, { waitUntil: 'load' });
     await page.waitForSelector('body[data-drawn="1"]', { timeout: 15000 });
     const box = await page.evaluate(() => { const w = document.querySelector('.fc-wrap').getBoundingClientRect(); return { w: Math.ceil(w.width), h: Math.ceil(w.height), wide: document.documentElement.scrollWidth - innerWidth }; });
-    await page.screenshot({ path: path.join(IMG, sh.out + '.png'), clip: { x: 0, y: 0, width: Math.max(box.w, 360), height: box.h } });
+    await page.setViewportSize({ width: Math.max(box.w, 360), height: 900 });
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: path.join(IMG, sh.out + '.png'), fullPage: true });
     if (errors.length) bad++;
     console.log((errors.length ? 'CHECK ' : 'ok    ') + sh.out + '.png  ' + box.w + ' x ' + box.h + (errors.length ? '\n      console: ' + errors.join(' | ') : ''));
     await ctx.close();

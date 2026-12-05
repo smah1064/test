@@ -73,7 +73,7 @@
     let x0 = w, x1 = -1, y0 = h, y1 = -1;
     for (let y = 0; y < h; y += 2) for (let x = 0; x < w; x += 2) {
       const i = (y * w + x) * 4;
-      const on = dark ? d[i] < 60 && d[i + 1] < 60 && d[i + 2] < 60 : d[i] > 249 && d[i + 1] > 249 && d[i + 2] > 249;
+      const on = d[i + 3] > 200 && (dark ? d[i] < 60 && d[i + 1] < 60 && d[i + 2] < 60 : d[i] > 249 && d[i + 1] > 249 && d[i + 2] > 249);
       if (on) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
     const r = cv.getBoundingClientRect();
@@ -84,13 +84,15 @@
   // ---------- pictures of the two sample designs at the size they are shown ----------
   /**
    * A canvas of a sample design. o: { design, caseId, view (FINISH_ART's), w (css px), only: pass id (the other finished parts
-   * are drawn as print, or left out in 'only'), light, marks }. The canvas's css size is set.
+   * are drawn as print, or left out in 'only'), foilsOnly: true (the clear glosses left out: the black card's "artwork" is its
+   * foils), light, marks }. The canvas's css size is set.
    */
   function picture(o) {
     const k = Math.max(2, Math.min(4, Math.ceil(2 * (window.devicePixelRatio || 1))));
     const art = A[o.design]({ lang, w: o.w, k, caseId: o.caseId });
     let passes = partPasses(o.design, o.caseId);
     if (o.only) { const keep = {}; Object.keys(passes).forEach((id) => { if (passes[id] === o.only) keep[id] = passes[id]; }); passes = keep; }
+    if (o.foilsOnly) { const keep = {}; Object.keys(passes).forEach((id) => { if (/-/.test(passes[id])) keep[id] = passes[id]; }); passes = keep; }
     const paperId = D[o.design].cases[o.caseId].paper || D[o.design].paper || 'white';
     const paper = o.paper || D.papers[paperId].draw;
     const s = FD.scratch(art.w, art.h, k);
@@ -133,7 +135,7 @@
     const pack = D.num(it.qty, lang) + ' ' + D.t(design.unit, lang);
     return Object.assign({}, it, {
       name: D.t(design.product, lang), paperName: D.t(paper.name, lang), packText: pack,
-      meta: D.t(paper.name, lang) + (lang === 'en' ? ', ' : '، ') + pack,
+      meta: D.t(paper.name, lang) + (lang === 'en' ? ' · ' : '، ') + pack, // (the site's own separator: common.js sep())
       base: it.pack + (it.paperPrice || 0), black: paper.draw === 'black'
     });
   }

@@ -274,8 +274,9 @@
   // ---------- the parts ----------
   /** The mark and the pass's full name (the customer's side's own markup: .finish-named). */
   const named = (passId) => FP.named(passId, lang());
-  /** A file's whole name: left to right in both languages, breaking only after an underscore. */
-  const fileHtml = (name) => '<bdi class="na-sku is-file" dir="ltr">' + esc(name).replace(/_/g, '_<wbr>') + '</bdi>';
+  /** A file's whole name: left to right in both languages, breaking only after an underscore (never at a hyphen: each part
+   *  between underscores is one unbroken run). */
+  const fileHtml = (name) => '<bdi class="na-sku is-file" dir="ltr">' + String(name).split('_').map((part, i, all) => '<span>' + esc(part) + (i < all.length - 1 ? '_' : '') + '</span>').join('<wbr>') + '</bdi>';
   const tailHtml = (tail) => '<bdi class="na-sku" dir="ltr">' + esc(tail) + '</bdi>';
   /**
    * `ol.pass-lines`. lines: [{ n (a number, or null for a line with none), pass (a pass id: mark + full name) or name (text,

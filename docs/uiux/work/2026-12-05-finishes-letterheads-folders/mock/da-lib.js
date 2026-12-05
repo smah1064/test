@@ -68,7 +68,8 @@ function walk(v, lang, shown) {
 
 /**
  * A signed-in dashboard page on the local copy. o: { lang: 'ar' | 'en', w: 360 | 1366, h, role: 'ops' | 'mgmt' | 'finance' |
- * 'warehouse', patch: (url, json) => void (a frame's own change to an answer, after the sample data is put in) }.
+ * 'warehouse', patch: (url, json) => void (a frame's own change to an answer, after the sample data is put in),
+ * fake: (url) => json | undefined (an answer made whole, for a state the local copy has no data for) }.
  * page.errors collects console errors; page.setPatch(fn) changes the frame's patch later.
  */
 async function open(browser, o) {
@@ -82,11 +83,16 @@ async function open(browser, o) {
   page.lang = lang; page.role = role; page.w = w; page.h = h;
   let patch = o.patch || null;
   page.setPatch = (fn) => { patch = fn; };
+  // o.fake: (url) => json for an answer the local copy cannot give (a state today's site has no data for); else undefined
+  const fake = o.fake || null;
+  page.bad = [];
+  page.on('response', (r) => { if (r.status() >= 400) page.bad.push(r.status() + ' ' + r.url().replace(BASE, '').slice(0, 90)); });
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text().slice(0, 200)); });
   page.on('pageerror', (e) => page.errors.push(String(e).slice(0, 200)));
   await page.route('**/api/admin/**', async (route) => {
     const req = route.request();
     if (req.method() !== 'GET') return route.continue();
+    if (fake) { const made = fake(req.url().replace(BASE, '')); if (made !== undefined) return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify(walk(made, lang, WHO[role])) }); }
     let res;
     try { res = await route.fetch(); } catch (e) { return route.abort(); }
     if (!/json/.test(res.headers()['content-type'] || '') || res.status() !== 200) return route.fulfill({ response: res });
@@ -231,7 +237,7 @@ async function check(page, o = {}) {
   }, o);
   if (!res.roots && !o.noRoots) res.fails.push('no mock part on the page ([data-d])');
   const errs = (page.errors || []).filter((e) => !(o.allowErrors || []).some((a) => e.indexOf(a) >= 0));
-  if (errs.length) res.fails.push('console: ' + errs.join(' | '));
+  if (errs.length) res.fails.push('console: ' + errs.join(' | ') + ((page.bad || []).length ? ' [' + page.bad.join(' | ') + ']' : ''));
   return res.fails;
 }
 let failed = 0;

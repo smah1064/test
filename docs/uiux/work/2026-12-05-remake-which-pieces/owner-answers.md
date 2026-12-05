@@ -23,3 +23,15 @@ recommendation). His words: "1 to 7 do all the recommended".
 - **The three small faults found on the way: send them to the main chat: yes** (`outside-this-design.md`).
 - **R2 picture (names lists and photo sets, `sheet-r2.png`): yes.** A yes approves the picture only; its build note
   goes to the main chat only after he also says "send it".
+
+## 6 Dec 2026, 00:00 Cairo time: two answers
+
+Asked on 5 Dec at 20:10 (questions 8 and 9), repeated at 23:50. His words: "Yes for 8 and 9".
+
+- **8. Send the remake build note (R0, R1, R3, R4) to the main chat: yes.** It goes as two comments on #337
+  (`handoff-1-customer.md`, `handoff-2-management.md`) once its code references are re-checked against the live
+  branch merged on 5 Dec at 23:45 (`77bc0b44`).
+- **9. The one new line for a second report while the first remake is still out: yes.** «ماتعملتش تاني لسه: فيه
+  قطع تانية من {item} لسه بتتعمل تاني. لما ترجع وتتفحص، دوس «اعملها تاني».» / "Not made again yet: other pieces of
+  {item} are still being made again. When they are back and checked, press 'Make it again'." The server refuses,
+  the problem stays open and no e-mail goes (open point 12 of the note, now approved).

@@ -42,3 +42,8 @@
 
 /* ---- finish.sum under the rows in use: the values of a finish row's price (finish.css .fr-price), on its own line ---- */
 .fb-sum { margin: 2px 0 0; padding-top: 6px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ink); text-align: end; }
+
+/* ---- The check sheet on a phone: the approved order (the meter's rows, the list, the legend). Today's own rule for that order
+   (styles.css 2613, #sec-check.gloss-order) loses to `body.sheet-check #sec-check { display: block }` (styles.css 1778) on a
+   phone, so there the legend comes before the list today. Said in notes-fb.md for the «editor» chat; here the order is drawn. ---- */
+body.sheet-check #sec-check.gloss-order { display: flex; }

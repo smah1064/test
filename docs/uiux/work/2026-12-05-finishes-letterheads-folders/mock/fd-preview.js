@@ -109,7 +109,8 @@ async function one(browser, o, after) {
   }
   if (after) await after(page);
   await page.waitForTimeout(500);
-  const m = await L.check(page, o.name, { lang: o.lang, sel: OWN, root: '#pv' });
+  // (on a computer today's tabs are 28 px high, a mouse's size: the site's own; the new tab takes the same, so they are not measured there)
+  const m = await L.check(page, o.name, { lang: o.lang, sel: o.width >= 500 ? OWN.replace('.pv-tabs .side-tab, ', '') : OWN, root: '#pv', allow: o.block3d ? /ERR_FAILED/ : null });
   await L.words(page, { root: '#pv' });
   const room = await page.evaluate(() => { const b = document.getElementById('pv-body').getBoundingClientRect(); const f = document.querySelector('.pv-foot').getBoundingClientRect(); return { body: Math.round(b.height), foot: Math.round(f.height), fits: f.bottom <= window.innerHeight + 0.5 }; });
   L.say(room.fits && room.body >= 240, 'the picture keeps its room: ' + room.body + ' px high, the foot ' + room.foot + ' px, all on the screen');
@@ -119,9 +120,11 @@ async function one(browser, o, after) {
   return { w, room, m };
 }
 
-// where the light band is for each still (still()'s `light`: 0..1 across the piece), and how far the piece is dragged round
-const LETTER = { ar: [{ light: 0.54, turn: [-70, 0] }, { light: 0.3, turn: [0, 0] }, { light: 0.9, turn: [70, 0] }], en: [{ light: -0.2, turn: [-70, 0] }, { light: 0.2, turn: [0, 0] }, { light: 1.14, turn: [70, 0] }] };
-const FOLDER = [{ light: 0.2, turn: [-60, 0] }, { light: 0.58, turn: [0, 0] }, { light: 0.86, turn: [60, 0] }];
+// A 3D still: where the light band is (still()'s `light`: 0..1 across the piece), how far the piece is dragged round
+// ([across, down] in px: today's letterhead lies back in its scene, so a drag down brings its face to the eye) and how many
+// steps of the scene's own zoom bring it near (a letterhead's finishes are small: 15.4 of the spec).
+const LETTER = [{ light: 0.3, turn: [-16, 95], zoom: 4 }, { light: 0.54, turn: [0, 112], zoom: 5 }, { light: 0.9, turn: [16, 128], zoom: 5 }];
+const FOLDER = [{ light: 0.2, turn: [-34, 0], zoom: 2 }, { light: 0.58, turn: [0, 8], zoom: 2 }, { light: 0.86, turn: [34, 14], zoom: 2 }];
 
 exports.frames = {
   // f17: Preview, Realistic: the letterhead, four finishes, the legend, finish.pv.to3d (band at rest, as F5 says)
@@ -133,12 +136,12 @@ exports.frames = {
   // f18: Preview, 3D: three stills at three angles
   async f18(browser) {
     let i = 1;
-    for (const s of LETTER.ar) await one(browser, { name: 'f18-ar-360-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, piece: 236, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
+    for (const s of LETTER) await one(browser, { name: 'f18-ar-360-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, zoom: s.zoom, piece: 270, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
   },
   // f19: Preview, 3D, the biggest case (five finishes, with holographic), English, computer: three stills
   async f19(browser) {
     let i = 1;
-    for (const s of LETTER.en) await one(browser, { name: 'f19-en-1366-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'biggest', lang: 'en', width: 1366, height: 768, tab: '3d', light: s.light, turn: [s.turn[0] * 1.6, 0], piece: 300, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
+    for (const s of LETTER) await one(browser, { name: 'f19-en-1366-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'biggest', lang: 'en', width: 1366, height: 768, tab: '3d', light: 1 - s.light, turn: s.turn, zoom: 2, piece: 340, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
   },
   // f20: Preview, the «التشطيبات» tab: the three views, the chips as the only legend, one finish chosen
   async f20(browser) {
@@ -164,13 +167,13 @@ exports.frames = {
       });
     });
     // reduce motion: 3D does not turn by itself (the tick is off), the hint asks her to drag
-    await one(browser, Object.assign({}, base, { name: 'f21-ar-360-3-still', tab: '3d', reduced: true, light: 0.54, turn: [0, 0], piece: 200, spin: false, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] }));
+    await one(browser, Object.assign({}, base, { name: 'f21-ar-360-3-still', tab: '3d', reduced: true, light: 0.54, turn: [0, 95], zoom: 3, piece: 190, spin: false, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] }));
   },
   // f42: the black folder's preview: Realistic, and 3D in three stills (the first picture of still() on the black card: ruling 20)
   async f42(browser) {
     await one(browser, { name: 'f42-ar-360-1-real', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: 'real', hintKeys: ['black.pv.note'] });
     let i = 2;
-    for (const s of FOLDER) await one(browser, { name: 'f42-ar-360-' + i++ + '-3d', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, piece: 290, hintKeys: ['black.pv.note', 'pv.drag'] });
+    for (const s of FOLDER) await one(browser, { name: 'f42-ar-360-' + i++ + '-3d', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, zoom: s.zoom, piece: 310, hintKeys: ['black.pv.note', 'pv.drag'] });
   }
 };
 exports.one = one;
