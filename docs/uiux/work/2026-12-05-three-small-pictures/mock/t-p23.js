@@ -52,7 +52,7 @@ const CSS = `.btn[aria-disabled="true"]{opacity:.5;cursor:not-allowed}.btn[aria-
           else bar.insertAdjacentHTML('afterbegin','<p class="na-note" role="status" id="one-order" style="flex:1 1 100%;margin:0">'+txt+'</p>');
         })()`);
         await centre(p, 'POD-1029');
-        if (mob) await p.evaluate('window.scrollBy(0,-90)');
+        if (mob) await p.evaluate(`(function(){var i=${rowOf('POD-1029')};var r=(i.closest('[class*=item], .card')||i.parentElement.parentElement).getBoundingClientRect();window.scrollBy(0,r.top-72);})()`);
         if (kf) { await p.keyboard.press('Shift'); await p.evaluate(`document.querySelector('[data-pick-send-off]').focus()`); console.log('focus-visible', await p.evaluate(`document.querySelector('[data-pick-send-off]').matches(':focus-visible')`)); }
         await p.waitForTimeout(300);
         const m = await p.evaluate(`(function(){var r=function(e){var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)]};var bar=document.getElementById('pick-bar');return {sw:document.documentElement.scrollWidth,bar:r(bar),send:r(bar.querySelector('[data-pick-send-off]')),clear:r(bar.querySelector('[data-pick-clear]')),op:getComputedStyle(bar.querySelector('[data-pick-send-off]')).opacity}})()`);
