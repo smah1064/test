@@ -42,6 +42,7 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
       await H.teamChip(p, lang); await H.fitCard(p);
       await p.evaluate(() => { const c = document.getElementById('check-chip'), n = document.querySelector('.gloss-inside-note'), sw = document.querySelector('.stage-wrap'); n.style.top = Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; });
       await p.waitForTimeout(400);
+      await p.evaluate((t) => { const all = [...document.querySelectorAll('.gloss-inside-note')]; all.slice(1).forEach((n) => n.remove()); const n = all[0]; n.textContent = t; n.hidden = false; const c = document.getElementById('check-chip'), sw = document.querySelector('.stage-wrap'); n.style.top = Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; }, W2.printNote);
       await L.save(p, `h5b-mixed-front-${lang}-${W_}`); await R.c.close(); await R.b.close();
     }
     if (which.includes('c')) {
@@ -58,6 +59,7 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
       await p.evaluate(() => { GL.edgeBand(12.2); GL.tint('name', {}); GL.tint('logo', { shape: 'ellipse', pad: 2 }); });
       const r = await p.evaluate(({ tpl, tags }) => GL.finishMeter(tpl, tags), { tpl: A.meter('{pct}', BACK[lang]), tags: H.plain({ ok: A.ok, warn: A.warnTag, stop: A.stopTag }) });
       console.log(lang, 'c meter', JSON.stringify(r));
+      await p.evaluate(() => { const c = document.getElementById('check-chip'), pl = document.getElementById('method-pill'), sw = document.querySelector('.stage-wrap'); c.style.top = Math.round(pl.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; GL.placeMeter && 0; });
       await p.waitForTimeout(400);
       await L.save(p, `h5c-mixed-back-${lang}-${W_}`); await R.c.close(); await R.b.close();
     }

@@ -1,10 +1,11 @@
-const S = require('./s-lib.js'); const { T } = S;
+const S = require('./s-lib.js'); const { T } = S; const { NEW, run, O2 } = require('./s-inj.js');
 const [,, which, langArg] = process.argv; const langs = langArg ? [langArg] : ['ar', 'en'];
 const FROM2 = { ar: 'من طلبين: ', en: 'From 2 orders: ' }; const SEP = { ar: '، ', en: ' · ' };
 (async () => {
   const b = await T.chromium.launch();
   for (const lang of langs) for (const w of [1366, 360]) {
     const p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
+    if (which === 's7' || which === 's6b') await run(p, { sub: 'list', orders: O2({ day: '2026-12-10' }, { day: '2026-12-10' }) }, lang);
     if (which === 's7') {
       await p.evaluate(({ from, sep }) => {
         const house = '⁨مطبعة النخبة DTF (تجريبي)⁩';
@@ -13,7 +14,7 @@ const FROM2 = { ar: 'من طلبين: ', en: 'From 2 orders: ' }; const SEP = { 
         const card = document.createElement('div'); card.className = 'na-card film-done'; card.setAttribute('role', 'status'); card.style.cssText = 'display:grid;gap:10px;';
         card.innerHTML = `<b>${POD.t('pq.pick.done', { pieces: POD.plural('wh.ws.pc', 2), house })}</b>
           <small class="muted">${POD.t('film.sentWa', { date: POD.day('2026-12-08') })}</small>
-          <small class="muted">${from}<bdi style="white-space:nowrap">POD-1029</bdi>${sep}<bdi style="white-space:nowrap">POD-1030</bdi></small>
+          <small class="muted">${from}<bdi class="na-sku">POD-1029</bdi>${sep}<bdi class="na-sku">POD-1030</bdi></small>
           <span class="small">${POD.t('houses.sentWhatsApp', { house })}</span>
           <div class="row" style="display:flex;flex-wrap:wrap;gap:10px"><button type="button" class="btn btn-primary">${POD.t('film.seeHouses')}</button><a class="btn" href="#">${POD.t('houses.openWhatsApp')}</a><button type="button" class="btn">${POD.t('rd.close')}</button></div>`;
         hr.replaceWith(card);
