@@ -1,0 +1,47 @@
+# Notes H (#337): queue row and check card (r13, r15-r18)
+
+Designer H, 5 Dec 2026. Real page from the live copy at f4ae39f (own server, port 4498, own data copy `scratchpad/remake/h-data`
+from G's seed). Frames are the real dashboard with the new parts injected by scripts in `mock/` (h-r13.js, h-r15.js, h-r16.js,
+h-r18.js, h-r18b.js; words in h-inj.js; styles in h-check.css; helpers h-lib.js, h-api.js). BEFORE frames are untouched.
+Signed in as Management; the sign-in's first name is replaced by «الإدارة» / "Management". scrollWidth = screen width in every frame.
+
+## Frames (img/)
+| File | What | How |
+|---|---|---|
+| r13-before-ar-360 | today's row after a whole-item remake: «يتعاد: رجع فيه مشكلة» + all 10 chips | real: remake pressed (PATCH as the dashboard does) |
+| r13-ar-360, r13-en-1366 | row «يتعاد: أسود M ×١ من ٢٣» | the `.jl-redo` text replaced; chips cut to the remade line |
+| r15-before-ar-360, -ar-1366 | today's check card: 23 pieces, 10 chips, nothing about a remake | real (sent to Cairo Print House, house-back by the API) |
+| r16-check-{ar,en}-{360,1366} | check card with the remake band, one chip, «من أصل ٢٣ قطعة» | band injected |
+| r17-second-en-1366, -ar-360 | second remake: «علينا إحنا», «بعد الفحص», «إعادة رقم ٢» | band injected |
+| r18-before-ar-360 | today's «فيه مشكلة: يتعاد» dialog, no piece choice | real |
+| r18-step-ar-360, -en-1366 | the same dialog with G's shared stepper (black M ×٢ ticked), total «هتتعمل تاني: قطعتين من ٢٣» | `PiecesMock.build`, inserted before «على حساب مين؟» |
+| r18-card-ar-360, -en-1366 | afterwards, the item's queue row: «يتعاد: أسود M ×٢ من ٢٣» and «سليم ٢١ من ٢٣، والباقي بيتعاد» | row injected |
+
+## The band (r16/r17), per ds-check 2b
+`.na-note` neutral box (class `remake-band`), no amber or red. Order: bold title (remake.check.one), the pieces, «السبب: …»
+(`<bdi dir="auto">`), then info-tone pills (`--tone-info-bg/-ink`): who pays («على حساب» + house in `<bdi>` / «علينا إحنا»),
+the source, and «إعادة رقم ٢» from the second. «من أصل ٢٣ قطعة» is `.muted.small` under the chip. No amount anywhere.
+Nothing new in colour or token; h-check.css only sets display/gap and applies the info tokens to the pills.
+
+## Decisions the spec did not settle
+1. **Chips on the queue row (r13, r18-card):** cut to the remade line only (×١ / ×٢), like the check card; the order line keeps «٢٣ قطعة».
+   If Management prefers all 10 chips with the remade one marked, say so.
+2. **Today's check card has no pill «رجع من المطبعة/الورشة: محتاج فحص»** in the live code at f4ae39f (the card shows just the buttons);
+   I did not add it; the band alone says it is a remake.
+3. **Live queue row is `.jl-where` / `.jl-redo` (amber bold), not `.house-line` + `.pill`** as ds-check assumed. The pieces replace
+   today's «رجع فيه مشكلة» inside the same amber span; house, process and reason stay as today.
+4. **r18 buttons:** the OK button stays «فيه مشكلة: يتعاد» (the spec gives no new key). The reason box stays above the pieces.
+5. **r18 on a phone:** with the stepper, the dialog is taller than a 780 px screen (shared `.ap-rows` 40vh is not enough, because
+   of the reason box and the radios). I used ds-check 3.5's other way: dialog max-height, scrolls, buttons sticky, rows area 30vh
+   (`.h-fit` in h-check.css). This is not in the live code: the main chat must build it (same known gap).
+6. **r18 data:** the check card is the same 23-shirt item (data was not rewound to a first making); the story reads as a check that
+   finds 2 bad shirts (black M ×٢). «سليم ٢١ من ٢٣» is the queue row afterwards (spec table, queue row, «others still being made»).
+7. **Reasons are data and stay as typed:** r16 uses the Arabic reason from the customer's note in the English frames too (as the real
+   page would show it); r17 uses «الطباعة باهتة على الصدر» / "Print is faint on the chest".
+8. **Second remake (r17)** is drawn only; the data was not truly remade twice (injected text).
+
+## Could not do / to know
+- PIECES-READY did not appear before I needed it; I used G's `pieces-shared.js/.css` as they were (not edited).
+- Sticky page header slightly cuts the filter chips at the top of the 360 row frames (real page, scroll position).
+- Context7 not used (proxy failed); nothing here depends on a library.
+- Local data changed only through the real API (remake, send, house-back). No data file was patched. Server stopped by PID.

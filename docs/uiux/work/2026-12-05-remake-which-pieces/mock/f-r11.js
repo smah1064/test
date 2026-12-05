@@ -24,8 +24,8 @@ async function shoot(b, { lang, w, name, kind = 'lines', counts, err, focusFirst
   const sets = [['ar', 360], ['en', 360], ['ar', 1366]];
   for (const [lang, w] of sets) {
     if (only && only !== 'form') break;
-    const h = w === 1366 ? 900 : 800;
-    await shoot(b, { lang, w, h, name: `r11-form-${lang}-${w}`, counts: { 3: 1 } });
+    const h = w === 1366 ? 1000 : 800;
+    await shoot(b, { lang, w, h, name: `r11-form-${lang}-${w}`, counts: { 3: 1 }, scrollTo: w === 1366 ? 'top' : 'pieces' });
     await shoot(b, { lang, w, h, name: `r11-form-top-${lang}-${w}`, counts: { 3: 1 }, scrollTo: 'top' });
     await shoot(b, { lang, w, h, name: `r11-form-end-${lang}-${w}`, counts: { 3: 1 }, scrollTo: 'end' });
     await shoot(b, { lang, w, h, name: `r11-error-${lang}-${w}`, counts: {}, err: true, focusFirst: true });

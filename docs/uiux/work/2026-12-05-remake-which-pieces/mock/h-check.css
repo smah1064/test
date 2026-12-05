@@ -9,3 +9,8 @@
 .remake-band .rb-pill { background: var(--tone-info-bg); color: var(--tone-info-ink); white-space: normal; max-width: 100%; overflow-wrap: anywhere; line-height: 1.4; }
 .rb-of { margin: 2px 0 0; }
 .rb-rest { margin: 2px 0 0; color: var(--ink-2); }
+/* r18 only (ds-check.md 3.5, second way): the dialog is never taller than the phone, its body scrolls and its buttons stay.
+   Not in the live code (known gap): a new rule that belongs with .ask-pieces when the main chat builds it. */
+dialog.ask-form.h-fit { max-height: calc(100dvh - 24px); overflow-y: auto; }
+dialog.ask-form.h-fit .ask-pieces .ap-rows { max-height: 30vh; }
+dialog.ask-form.h-fit .ask-form-btns { position: sticky; bottom: -20px; background: #fff; padding-block: 10px; margin-bottom: -10px; }

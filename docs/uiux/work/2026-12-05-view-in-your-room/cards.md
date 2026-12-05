@@ -192,8 +192,8 @@ drawn stand-in for the phone's camera, not a real camera picture.**
   `v17b-ar-360.webp` AFTER: 440 ml chosen, the line.
 - **More pictures:** `v14-ar-360-whole.webp` and `v14-warm-ar-360-whole.webp` the whole window, a and b ·
   `v14b-ar-360.webp` the largest portrait canvas, 60 × 90 · `v14c-ar-360.webp` the landscape canvas, 90 × 60 ·
-  `v18-ar-360.webp` a phone with no 3D, the room still works · `v15-en-360.webp`, `v16-en-360.webp`,
-  `v17-en-360.webp` English twins.
+  `v18-ar-360.webp` a phone with no 3D, the room still works · `v15-en-360-whole.webp`, `v16-en-360-whole.webp`,
+  `v17-en-360-whole.webp` English twins.
 
 ## V4. In the editor, the computer's code and «انسخ رابط تصميمك» save her design as a private link, as «مشاركة» does?
 

@@ -6,7 +6,7 @@ async function data() {
   const r = await (await fetch(L.BASE + '/api/admin/problems', { headers: { Authorization: 'Bearer ' + lg.token } })).json();
   return r.problems || r;
 }
-const linesOf = (item, lang, packs) => (item.quantities || []).map((q, key) => ({ key, color: packs ? null : { name: q.color.name[lang], hex: q.color.hex }, line: q.size.label[lang], qty: q.qty }));
+const linesOf = (item, lang, packs) => (item.quantities || []).map((q, key) => ({ key, color: packs ? null : { name: q.color.name[lang], hex: q.color.hex }, line: lang === 'ar' ? q.size.label[lang].replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : q.size.label[lang], qty: q.qty }));
 async function openReport(b, { lang, w, h, role = 'mgmt', pid = PID.shirt }) {
   const p = await L.open(b, { lang, w, h, role });
   await p.evaluate(() => { const t = document.querySelector('[data-tab="problems"]') || [...document.querySelectorAll('a,button')].find((x) => /مشاكل العملاء|Customer problems/.test(x.textContent)); if (t) t.click(); });

@@ -15,12 +15,13 @@ function inject(cfg) {
   const o = window.__order; const item = o.items.find((i) => i.id === cfg.itemId);
   const lab = document.querySelector('.help-pick-item:has(input:checked)');
   let lines, legend, hints, unit = 'piece';
-  const nm = (x) => x[lang] || x.en;
+  const dg = (s) => (lang === 'ar' ? String(s).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : String(s));
+  const nm = (x) => dg(x[lang] || x.en);
   if (cfg.kind === 'lines') {
     lines = item.quantities.map((q, i) => ({ key: i, color: { name: nm(q.color.name), hex: q.color.hex }, line: nm(q.size.label), qty: q.qty }));
     legend = cfg.W.pieces; hints = [cfg.W.hint];
   } else if (cfg.kind === 'one') {
-    const q = item.quantities[0]; lines = [{ key: 0, color: null, line: [nm(q.color.name), nm(q.size.label)].join(' · '), qty: q.qty }];
+    const q = item.quantities[0]; lines = [{ key: 0, color: null, line: [nm(q.color.name), nm(q.size.label)].join(lang === 'ar' ? '، ' : ' · '), qty: q.qty }];
     legend = cfg.W.howMany; hints = [];
   } else {
     const q = item.quantities[0]; lines = [{ key: 0, color: null, line: nm(q.size.label), qty: q.qty }];

@@ -50,6 +50,8 @@ function pageInject(cfg) {
     const form = dlg.querySelector('form'); const note = form.querySelector('h3 + p.muted'); const radios = form.querySelector('.ask-radios');
     const ok = form.querySelector('.ask-form-btns [value=ok]'); const msg = form.querySelector('.ask-form-msg');
     if (note) note.textContent = N['prb.remakeNotePieces'];
+    // the order number never breaks (rule 4): today's title broke «POD-» / «1001» on a phone
+    const h3 = form.querySelector('h3'); if (h3) h3.innerHTML = h3.innerHTML.replace(/\u2066?(POD-\d+)\u2069?/, '<bdi style="white-space:nowrap">$1</bdi>');
     const P = window.PiecesMock; const lang = POD.lang;
     const cost = document.createElement('p'); cost.className = 'na-note g-cost'; let field = null;
     const hints = cfg.unit === 'pack' ? [N['remake.packsOnly']] : [P.words[lang].whichHint].concat(cfg.fromCustomer ? [N['remake.fromCustomer']] : []);
@@ -69,7 +71,7 @@ function pageInject(cfg) {
     paintCost(field.total());
     if (cfg.short) msg.insertAdjacentHTML('beforebegin', `<p class="na-note warn g-short">${fill(N['remake.blankShort'], { name: `<bdi>${cfg.short.name}</bdi>`, n: POD.num(cfg.short.n) })}</p>`);
     // «اختار قطعة واحدة على الأقل.» in the open dialog, the first stepper focused
-    if (cfg.noneError) { msg.textContent = N['remake.pickOne']; msg.hidden = false; const b = field.el.querySelector('[data-ap-more]'); if (b) b.focus(); }
+    if (cfg.noneError) { msg.textContent = N['remake.pickOne']; msg.hidden = false; msg.style.cssText = 'flex:1 0 100%;margin:0'; ok.parentElement.prepend(msg); const b = field.el.querySelector('[data-ap-more]'); if (b) b.focus(); }
     field.reveal();
     dlg.scrollTop = cfg.dlgEnd ? dlg.scrollHeight : 0;
     return 'ok';

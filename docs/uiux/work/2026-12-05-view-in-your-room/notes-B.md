@@ -172,7 +172,7 @@ What changed (ux-spec section 11, ds-consistency items 5, 7 and 9, plus the coor
 - Every button, tab, chip and tick inside the window is at least 44 px tall. Swatches are 40 px with a 44 px hit area; the close button is 44 × 44.
 - Warm wall: `#pv.b-warm { --room-wall: var(--tone-warn-note); }`. The name `--room-wall` is a proposal for the design-system specialist; v14 stays the main frame.
 
-Frames re-shot: v14-ar-360, v14-en-360, v14b-ar-360, v14c-ar-360, v15-en-1366, v15-ar-1366, v16-ar-360, v16-en-360, v17-ar-360 and v17-en-360 (now the 325 ml mug), v18-ar-360, v21-ar-1366, v21-en-1366, v26-en-1366, v26-ar-1366, and v22a, v22b and v22c (A's `a-window.js` unchanged, run with my fixed b-qr). The `-whole` twin of every phone frame was re-shot too.
+Frames re-shot: v14-ar-360, v14-en-360, v14b-ar-360, v14c-ar-360, v15-en-360, v15-ar-360, v16-ar-360, v16-en-360, v17-ar-360 and v17-en-360 (now the 325 ml mug), v18-ar-360, v21-ar-1366, v21-en-1366, v26-en-1366, v26-ar-1366, and v22a, v22b and v22c (A's `a-window.js` unchanged, run with my fixed b-qr). The `-whole` twin of every phone frame was re-shot too.
 
 New frames: v17b-ar-360 and its -whole (440 ml chosen: same drawing plus the `ar.mug440` line); v14-warm-ar-360 and its -whole.
 
@@ -181,3 +181,47 @@ Checks:
 - No sideways scroll at 360 or 1366, and no console errors.
 - I looked at every re-shot frame: no label overlaps furniture, the piece or another label at 360, and the captions fit.
 - Arabic frames show Arabic digits and English frames show Latin digits.
+
+## Fixes after the QA verdict (5 Dec 2026)
+
+This section follows qa-verdict.md and ux-spec section 12. Where it disagrees with an earlier section of these notes, this one stands: the floor band is now 60 cm, so k changed.
+
+- **S1, v16 tile line.** The line now spans exactly one tile: it runs from the row line at 60 cm to the row line at 120 cm, which is 247 px at scale 2 (2.059 px per cm). It stands 8 px beyond the mat's inline-start side, with «البلاطة: ٦٠ × ٦٠ سم» outside it. The mat's own 115 cm line stays on its inline-end side. The old line ran from the mat's width line to the tile line and was about 51 cm long; it is gone.
+- **S2, the can label (v17, v17b).** The markup is already «عرض <bdi>٦٫٦</bdi>، طول <bdi>١١٫٥ سم</bdi>», with the comma outside and after the `bdi`. I measured the glyph positions in the real window with `mock/b-bidi-probe.js`:
+  - «عرض» sits at x 309–328;
+  - the number «٦٫٦» at x 290–306;
+  - «،» at x 288, to the left of the number, which is after it in right-to-left reading;
+  - then «طول».
+  So the order is right. What looks wrong is a Cairo quirk: its decimal mark «٫» looks like a comma, so «٦٫٦،» can read as «،٦٫٦». I kept the spec's wording; the UX designer may want to know. Every other two-number label (the tile, the caption sizes) is a single `<bdi>`.
+- **S3, width labels on small pieces.** If a width line is shorter than its pill + 16 px, the pill moves off it, so both ends of the line show:
+  - wall pieces: the pill goes beside the line on the inline-start side, 6 px beyond the height line (v14 30 cm, v18 40 cm);
+  - the mug: the pill goes 20 px above its 8.3 cm line, away from the mug.
+  The wall pieces' height line and its pill moved to the inline-start side (the ruler's side). The inline-end side is now left to the light switch and its label.
+- **S4, the floor band.** The band is now 60 cm deep, so k = H / 342 (1.228 px per cm at 360). It holds two label rows:
+  - row 1, 18 px under the floor line: the sofa or bed width line and its pill;
+  - row 2, 34 px lower: «الترابيزة» or «الكومودينو».
+  The pills are 6 px apart, and the lower one is 8 px from the bottom edge at 360. At 360 the side table now shows whole (it was cut to about 39 px).
+- **S5, the light switch (v22a–c, and every living room).** The two-line pill now sits 6 px above the switch, so the switch shows. It is clear of the piece, including the 90 cm landscape canvas in v14c.
+- **S6, computer sizes.** My 44 px rules now apply only up to 820 px wide, like A's `win-shared.css`. At 1366 I measured with `mock/b-measure.js`:
+  - header 66 px; tabs 31; «✕» 30 × 30; size chips 33; swatches 30; «حفظ الصورة» 33.
+  - This matches A's table in notes-A. My footer is 58 px against A's 65 because the computer room tab has no AR button.
+  - The chips have their space back («٤٥ × ٦٠ سم +٢٥٠ ج.م.»). The 44 px rule's `inline-flex` had removed that space; the phone rule now uses a 4 px gap.
+- **S8 and section 12 point 3, v17b.** `ar.mug440` now stands alone, without `ar.roomNote`. v17 (325 ml) keeps the caption and the note.
+- **S11 and section 12, v16.** There is no choices row: the mat has one size and no colours. This is unchanged and now matches the spec.
+- **Notes.**
+  - The size in v16's caption no longer breaks: `bdi` is nowrap in the caption.
+  - v16-ar-360-whole and v16-en-360-whole now exist: every phone frame gets its -whole twin.
+  - The "Fixes after the consistency check" list said v15 was 1366; it is 360. Corrected there.
+
+Frames re-shot, all with their -whole twin where they have one:
+- v14 ar and en, v14b, v14c, v14-warm;
+- v15 ar and en, v16 ar and en;
+- v17 ar and en, v17b, v18;
+- v21 ar and en, v26 en and ar;
+- v22a, v22b and v22c (A's `a-window.js`, unchanged).
+
+Checks:
+- The scale check passes in every frame (sofa, bed, slippers, can and piece give the same px per cm).
+- v21 and v26 decode in both languages.
+- No console errors, and no sideways scroll at 360 or 1366.
+- I looked at every re-shot frame: no pill touches another pill, the piece or the furniture; numbers read in the right order; nothing is cut at 360.
