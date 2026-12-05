@@ -1271,6 +1271,26 @@ approved; the "Test" lines are filled in as each stage is built.
   Management (picture ni-w7b says «يصرف للتغليف», a word W-95's bulk tick already uses).
 - **Tests:** `test/wh-issue-packing.test.js` (#300's three checks), and the «صرف» tests updated.
 
+### W-103. Count first: the storekeeper's count sends the job on (#287 card 5, #288 cards 6 and 25, #282 F5, F16)
+- **Date / who:** the UI/UX account's cards approved by Management on 4 Dec 2026 (sent by the main chat on #202),
+  built by the «Warehouse» chat in the batch OK'd with "Yes go ahead". How it works: `how-it-works.md` §5, «Count
+  first», «The tab and «اليوم»», «The form».
+- **Choices inside the cards:**
+  - The Arabic fold line uses «،», not «·» (no «·» next to an Arabic number); English keeps "·".
+  - A storekeeper who doesn't see quantities gets the fold, but no «كله رجع سليم», no line about the job and no
+    sentence in the toast. The job still moves.
+  - A partial count still writes a `counted` line in the job's story.
+  - The «المطابع والورش» badge counts each slip once: due, waiting for «سلّم», or back and still to count (F5).
+  - No new row in «مطلوب النهارده»: the ask reaches the storekeeper through «اليوم» and the tab's badge.
+- **Wiring for the main chat (not built here):** «استلمناها» asks `whRoutes.countFirst` and sets `trip.countFirst`;
+  the check routes refuse while `countWait` isn't null (`hj.waitsCount`); the houseBack counts leave out `countWaits`'
+  keys; the board's gap line reads `countGaps` (`hj.countGap` / `hj.countGapOnly`); the jobs drawer shows
+  `kind:'counted'` (`hj.log.counted`); `/api/admin/today` adds `todayCounts(store.db, req.admin)`, a card opening one
+  slip with `AdminWarehouse.open('ws', {open: id, slip: null})`, several with `{open: null, slip: null, focus: id}`;
+  the `hj.*` and `sh.n.*` words, as in the c06 / c06b handoffs.
+- **Tests:** `test/wh-countfirst.test.js`, `test/e2e/wh-ws-countfirst.e2e.js` (Arabic and English, 360 and 1366; the
+  storekeeper, a storekeeper who doesn't see quantities, Management, Operations).
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

@@ -335,6 +335,23 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   (below). The hand-over is `back` once
   nothing of it is out. A hand-over made by mistake is cancelled before anything came back. Both are checked against
   what the workshop's place holds before anything moves (`whNotAtHouse`, W-66).
+- **Count first** (#288, card 25, Management's yes of 4 Dec 2026; W-103): saving a return (WR) writes a `counted`
+  line in the story of each job it counted whose trip is at that printer or workshop (`{kind:'counted', no, noteId,
+  good, spoiled, missing, unused}`). A job with nothing of its blanks still out there on a live slip (`jobOut`) goes on
+  to the check: its trip becomes `back` with «رجعت عندنا، مستنية الفحص», and the answer gives `moved`. A job waiting for
+  its sample is not moved (unless its order was cancelled), and a slip waiting for «سلّم» never makes a job wait. The
+  list's `out` rows carry `goes` (`[{itemId, jobId?, orderNo, moreOut}]`), for whoever sees quantities. When
+  «استلمناها» comes first, the main chat asks `whRoutes.countFirst` and sets `countFirst` on the trip; until the count
+  is saved the job waits (`countWait`, `countWaits`), and its gap line reads `countGaps`.
+- **The tab and «اليوم»** (#288 card 6, #282 F5 and F16): the home's `wsBack` lists open slips with blanks still out
+  for a job that came back or was already checked (`backSlips`, `cameBack`). `wsTab` counts each slip once if it is
+  due, waiting for «سلّم», or in `wsBack`; the «المطابع والورش» badge shows it. `whRoutes.todayCounts(db, who)` gives
+  «اليوم» its warehouse counts, each by the person's ticks and places (`whSlips`, `whBack`, `whReceive`,
+  `whTransfers`, `whCount`, `whShort`). A slip waiting for «سلّم» shows «—» and its amber tag, never «−N».
+- **The form** (#287, card 5): beside the return form the slip folds to one line («إيصال WS-0003، ٣ أصناف، اتسلّم ٣٠
+  نوفمبر») and opens on a tap; it opens by itself after «سلّم» or a hand-over, and from «الإيصال». «كله رجع سليم»
+  (only for whoever sees quantities) fills each line with what is left out. Under the form, one line says what the save
+  does to the job: it goes to «الإنتاج» to be checked, or waits for the rest from the printer or workshop.
 - **The gap** (W-46, changed by W-93 on 3 Dec 2026, «no printing in house», picture `ni-w4a`): the printer or
   workshop pays **by default, as the return is saved** (`applyBack` books it as Management's «تتحمّل» would: a `charge`
   move from its place, Dr 2150 with its party / Cr 1300; a credit line on its statement, off what we owe it; the note is
