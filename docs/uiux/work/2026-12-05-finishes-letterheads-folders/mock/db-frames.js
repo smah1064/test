@@ -205,7 +205,7 @@
       const sel = row.querySelector('select');
       if (!sel.querySelector('option[value="finishes"]')) sel.append(el('<option value="finishes">' + esc(S.t('fin.hp.m.finishes')) + '</option>'));
       sel.value = st.kind;
-      d(sel.closest('label'), 'kind');
+      d(sel, 'kind');
       const order = D.passes.filter((p) => st.on.includes(p) || (st.free || []).includes(p));
       const chips = order.map((p) => '<label class="check-chip"><input type="checkbox" data-db-pass="' + i + '" value="' + esc(p) + '"' + (st.on.includes(p) ? ' checked' : '') + '> ' + S.named(p) + '</label>').join('');
       row.append(d(el('<span class="plan-ed-sides db-ed-passes">' + esc(S.t('plan.passes')) + ' ' + chips + '</span>'), 'passes'));
