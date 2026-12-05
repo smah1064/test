@@ -2,7 +2,7 @@
 const path = require('path'); const fs = require('fs');
 const { chromium } = require('playwright');
 const HERE = __dirname, IMG = path.join(HERE, '..', 'img');
-const ID = '35db5301-f931-4897-bfe4-748f548c3e66', KEY = 'hi9OsKoKl0ReSMVqRhyXAA';
+const { id: ID, key: KEY } = JSON.parse(require('fs').readFileSync(process.env.MOCK_ORDER_FILE || '/tmp/claude-0/s/648517087483/scratchpad/remake/f-order.json', 'utf8')); // the scratch order's page link is kept outside the repository
 const PORT = { form: 4521, report: 4496, again: 4522 };   // 4521: no report yet; 4496: her report is open; 4522: report solved by a remake in progress
 const ITEM = '4faa051d-bd2d-485a-b293-5d82e40580bb';
 async function open(b, { lang, w, h, srv = 'form' }) {

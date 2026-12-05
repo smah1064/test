@@ -127,3 +127,52 @@ All met: nothing offers cash on delivery or easy returns; no in-house printing; 
 4. **Quality not yet in the pictures:** finer materials (canvas weave, wood grain, glaze, the mat's fabric) and the sharpest print are build work on today's 3D models (M8).
 5. **Placement:** pieces hang with their middle at eye height (150 cm) at least, so small pieces sit higher than 25 cm above the sofa (M4).
 6. **The rooms are drawings, not photos:** both wall a and wall b are line drawings; a photo-like room would need his OK on a credits estimate.
+
+## Re-confirmation after the fixes (5 Dec, evening)
+
+**Verdict: confirmed, pass with fixes.** All 8 must-fix items from the first verdict are done, and the should-fix items are done or settled by a ruling. One new must-fix is on the sheet (R1), plus three small should-fix items. None of them changes a design.
+
+**How I checked.** I opened the re-shot frames (v5, v11, v14, v14b, v14c, v14-warm, v15 ar/en, v16, v17, v17b, v18, v19, v20 ar/en, v21, v22a, v23 at 360 and 1366, v24, v25, v26, v4-mug440). I measured scale and the hanging height from pixels: k = 2.456 at 2×, the 30 × 40 poster centred at 150 cm, the panel's bottom at 135 cm, the tile line 247 px = 60 cm. I read cards.md and the text of index.html, and looked at all 32 sheet pages.
+
+**First verdict, item by item**
+- **Must-fix items:**
+  - M1: done. v23-1366 reads «شوفه في أوضة» / "See it in a room".
+  - M2: done in v11, v19, v20-ar, spec 12.1 and card V1 steps 5 and 9.
+  - M3: done. v19 is re-shot over the stacked buttons.
+  - M4: done. The card's hanging rule matches v14, v14c and v18.
+  - M5: done. Effort is split into "names: small; pilot: about 2–3 weeks".
+  - M6: done. v25 opens at 30 × 45.
+  - M7: done. The three states are under "Not drawn" with a reason. The 440 ml mug is settled: camera for 325 ml only, `ar.mug440cam`, frame v4-mug440, and the card says so in V1 step 2.
+  - M8: done. Materials and the sharpest print are under "Not drawn".
+- **Should-fix items:**
+  - S1: done (the tile line spans exactly one tile).
+  - S3: done (width pills sit off short lines: v14, v17, v18).
+  - S4: done (the floor band has two rows and the side table shows whole).
+  - S5: done (the switch shows under its label, v22a).
+  - S6: done (1366 sizes match today's site; chips have their space back).
+  - S7 and S12: done in spec 12.5.
+  - S8: done (v17b has no "true scale" line).
+  - S9: done (⋮ on Android).
+  - S10: done (v24, the button under the thumbnails).
+  - S11: done (the mat shows no choices row).
+- **S2, the can label: accepted. My ruling: B is right.** At pixel level the order is «عرض ٦٫٦، طول». Cairo's decimal mark «٫» is what looked like a comma. No change needed.
+
+**Remaining items**
+
+| # | Where | What is wrong → what it should be | How serious | Who |
+|---|---|---|---|---|
+| R1 | Sheets card-V4-a and card-V4-b: the main pictures v21-ar-1366, v22a-ar-1366 and v22b-ar-1366 | The whole 1366 frame is shrunk to the phone width. The QR title, «اعمل الكود», «بنعمل الكود…» and the room labels can't be read on a phone, and these are the evidence for V4's question. Crop them to the room and the QR panel, as card V1 already does for its computer picture. Shrinking the frames under "More pictures" is fine. | Must fix | Card writer / sheet assembler |
+| R2 | v19-ar-360 and v20-ar-360, the how-to line | The guillemets point the wrong way round "Open in browser": they show as »Open in browser«, reversed compared with every other «…» on the site (for example «ألوان الطباعة» in v4). Put the marks outside a `<bdi>` that holds only the English, or use plain “Open in browser” as the spec first had it. | Should fix | UI designer A |
+| R3 | Card V3, option c | It is not said that replying "c" is not itself the approval to spend credits. Add one line: "Choosing c is not the approval to spend: we bring you the exact estimate and make nothing until you approve that batch." Also say the balance is as of 5 Dec. The rest is fair: "less exact", nothing made, the sample only on "yes, make the sample", and its cost (up to 36 credits) stated. | Should fix | Card writer |
+| R4 | index.html, the `alt` of the v19 picture | The alt text is cut at the inner quote (it reads "AFTER: inside Instagram, the "). The visible tag is right. | Note | Sheet assembler |
+
+**Cards against the frames.** No card sentence is contradicted by a frame now:
+- V1 steps 1–10 match v4, v5, v4-mug440, v6, v9, v10a, v11, v13, v14, v23-1366, v19 and v25.
+- V2 matches v9, v12 and v12-scrolled.
+- V3 matches v14, v14-warm, v15, v16, v17 and v17b, including the hanging rule and the 440 ml line with no "true scale".
+- V4 matches v20, v21, v22 and v26.
+- Every "Your yes also covers" and "Not drawn" line I checked is true.
+
+**Sheets.** Each picture is under the right step, and the BEFORE/AFTER tags are right: v1, v2 and v3 are BEFORE; everything else is AFTER. Nothing is cut except the 1366 frames that are cropped on purpose (V1 step 8 is cropped well). Phone frames show at about 0.95× and are readable. The only legibility problem is R1.
+
+**Owner's rules.** Still all met: prepayment only, no in-house printing, no maker wording, no Marvel art, sample names only, «حسابي» instead of a name. No credits were spent, and option c and the sample both wait for his approval in the chat.
