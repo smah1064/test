@@ -9,6 +9,7 @@
  *   FINISH_PARTS.opts({ lang, partName, chosen, prices, inUse, off, allOff, deleteCard, head })     the five finish cards
  *   FINISH_PARTS.colours({ lang, finish, price, chosen, inUse, off, back })                         the foil colours
  *   FINISH_PARTS.rows({ lang, prices, used, min, none })    the info rows of the product sheet
+ *   FINISH_PARTS.paperTag(paperId, lang)                    the one-line tag of a card greyed by the paper (spec 15.1, 15.2)
  *   FINISH_PARTS.lines({ lang, lines, prices, fold, open }) the finishes block under an item
  *   FINISH_PARTS.legend(passes, lang, { none })             the legend row (mark + name; the no-finish band first)
  */
@@ -20,6 +21,13 @@
   /** A name in the quotes of the language: “Logo” / «اللوجو». */
   const quote = (s, lang) => (langOf(lang) === 'en' ? '“' + s + '”' : '«' + s + '»');
   const mark = (passId, o) => FD.markHtml(passId, o);
+  /**
+   * The tag of a finish card greyed BY THE PAPER (spec 15.1 and 15.2): 'black' gives black.tag («مش على الأسود»), any other
+   * paper id its own key finish.tag.paper.<id> («مش على كرافت»). A paper with no key yet gives '' : the card is greyed with no
+   * tag and finish.notWith under the cards says why. (finish.tag.not keeps its one meaning: a paper or lamination choice greyed
+   * by a finish; it is never set on a finish card.)
+   */
+  const paperTag = (paperId, lang) => { const k = paperId === 'black' ? 'black.tag' : 'finish.tag.paper.' + paperId; return W[k] ? W.t(k, langOf(lang)) : ''; };
   const named = (passId, lang, o) => '<span class="finish-named">' + mark(passId) + '<span>' + esc(o && o.short && !/-/.test(passId) ? D.t(D.finishes[passId].short, langOf(lang)) : D.passName(passId, langOf(lang))) + '</span></span>';
   const BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
   const BACK = '<svg class="finish-back-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
@@ -28,12 +36,14 @@
    * The five finish cards (one radio group). o: { lang, partName (for the title; head: false to leave the title out),
    * chosen: 'plain' | a finish id, prices: { spotuv, raisedgloss, raisedfoil, hotfoil } (numbers), inUse: [finish ids already
    * in the design], markOf: { raisedfoil: 'raisedfoil-gold' } (the colour a foil's mark shows; gold if left out),
-   * off: { finishId: tag text } (greyed, with its tag), allOff: true (a photo: the whole grid greyed),
+   * off: { finishId: { paper: 'kraft' | 'black' | … } } (greyed by the paper, with the paper's one-line tag: paperTag) or
+   * { finishId: tag text } (greyed, with that tag; '' for no tag), allOff: true (a photo: the whole grid greyed),
    * deleteCard: true (a finish-only part: the delete card in «عادي»'s place; its word is today's props.delete, «حذف») }.
    */
   function opts(o) {
     const lang = langOf(o.lang);
-    const off = o.off || {};
+    const off = {};
+    Object.keys(o.off || {}).forEach((id) => { const v = o.off[id]; off[id] = v && typeof v === 'object' ? paperTag(v.paper, lang) : v; });
     const title = o.head === false ? '' : '<p class="finish-head" id="finish-pick"><span class="fh-title">' + esc(W.t('finish.pick', lang, { name: quote(o.partName || '', lang) })) + '</span></p>';
     const card = (id) => {
       const plain = id === 'plain';
@@ -78,7 +88,9 @@
 
   /**
    * The info rows of the product sheet (not controls). o: { lang, prices: { finishId: number }, used: { finishId: { price,
-   * colours: [ids] } } (in use: its real price; a foil's colours named under it), min: number (under the minimum: every row
+   * parts: n, colours: [ids] } } (in use, spec 15.3: under the name finish.inDesign with the count of parts, or a foil's
+   * colours; at the line's end its price as it stands in her total, a foil the sum of its colours; never finish.inUse here),
+   * min: number (under the minimum: every row
    * shows the tag «من ١٬٠٠٠» where the price was), none: [finish ids with no price for this pack] }.
    */
   function rows(o) {
@@ -91,7 +103,7 @@
       let end, sub = D.t(D.finishes[id].sub, lang), cls = '';
       if (o.min) { cls = ' is-min'; end = '<span class="gloss-tag">' + esc(W.t('finish.from', lang, { n: D.num(o.min, lang) })) + '</span>'; }
       else if (none) { cls = ' is-none'; end = '<span class="fr-price">' + esc(W.t('finish.noPrice', lang)) + '</span>'; }
-      else if (u) { end = '<span class="fr-price">' + esc(D.plus(u.price, lang)) + '</span>'; sub = W.t('finish.inUse', lang) + (u.colours ? (lang === 'en' ? ': ' : ': ') + u.colours.map((c) => D.t(D.colours[c], lang)).join(lang === 'en' ? ', ' : '، ') : ''); }
+      else if (u) { end = '<span class="fr-price">' + esc(D.plus(u.price, lang)) + '</span>'; sub = W.t('finish.inDesign', lang, { what: u.colours ? u.colours.map((c) => D.t(D.colours[c], lang).toLowerCase()).join(lang === 'en' ? ', ' : '، ') : D.partsCount(u.parts || 1, lang) }); cls = ' is-used'; }
       else end = '<span class="fr-price">' + esc(foil ? W.t('finish.perColour', lang, { price: D.money(o.prices[id], lang) }) : D.plus(o.prices[id], lang)) + '</span>';
       return '<li class="finish-row' + cls + '">' + mark(passId) + '<span class="fr-text"><span class="fr-name">' + esc(D.t(D.finishes[id].name, lang)) + '</span><span class="fr-sub">' + esc(sub) + '</span></span>' + end + '</li>';
     }).join('') + '</ul>';
@@ -124,5 +136,5 @@
       passes.map((p) => '<li>' + mark(p) + esc(D.passName(p, lang)) + '</li>').join('') + '</ul>';
   }
 
-  root.FINISH_PARTS = { mark, named, opts, colours, rows, lines, legend, quote, esc, BIN, BACK };
+  root.FINISH_PARTS = { mark, named, opts, colours, rows, lines, legend, paperTag, quote, esc, BIN, BACK };
 })(typeof window !== 'undefined' ? window : globalThis);

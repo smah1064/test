@@ -72,11 +72,11 @@ FA.ready(async function () {
     { cap: ['Two finishes already in the design; raised gloss chosen for this part', 'تشطيبين مستخدمين في التصميم؛ اللمعة البارزة مختارة للجزء ده'], body: P.opts({ partName: p(lh.companyShort), chosen: 'raisedgloss', prices: prices1, inUse: ['raisedgloss', 'raisedfoil'] }) },
     { cap: ['The biggest prices (5,000 sheets)', 'أكبر أسعار (٥٬٠٠٠ ورقة)'], body: P.opts({ partName: band, chosen: 'spotuv', prices: prices5, inUse: ['spotuv'] }) },
     { cap: ['Greyed: two finishes do not go with the paper (folder on kraft, a sample of the rule). The reason and the way out sit under the cards.', 'باهت: تشطيبين مش مع الورق (فولدر كرافت، مثال للقاعدة). السبب والحل تحت الكروت.'],
-      body: P.opts({ partName: p(fo.parts[0].label), chosen: 'plain', prices: pricesF, off: { raisedgloss: t('finish.tag.not', { finish: p(D.papers.kraft.name) }), raisedfoil: t('finish.tag.not', { finish: p(D.papers.kraft.name) }) } }) +
+      body: P.opts({ partName: p(fo.parts[0].label), chosen: 'plain', prices: pricesF, off: { raisedgloss: { paper: 'kraft' }, raisedfoil: { paper: 'kraft' } } }) +
         why(t('finish.notWith', { finish: p(D.finishes.raisedgloss.name), paper: p(D.papers.kraft.name) })) + '<button type="button" class="link-btn finish-more">' + t('finish.changePaper') + '</button>' },
     { cap: ['A photo selected: the whole grid greyed (dashed, never half strength)', 'صورة متحددة: كل الكروت باهتة (خط متقطّع، مش نص قوة)'], body: P.opts({ partName: p(fo.parts[3].label), chosen: 'plain', prices: pricesF, allOff: true }) + why(t('finish.photo')) },
     { cap: ['A finish-only part: the delete card stands where “Plain” was (an action, outside the group)', 'جزء تشطيب بس: كارت الحذف مكان «عادي» (فعل، بره المجموعة)'], body: P.opts({ partName: p(lh.parts[3].label), chosen: 'hotfoil', prices: prices1, inUse: ['hotfoil'], deleteCard: true, markOf: { hotfoil: 'hotfoil-silver' } }) },
-    { cap: ['On the black card: “Plain” greyed with its tag; hot foil preselected', 'على الكارت الأسود: «عادي» باهت بعلامته؛ بصمة فويل مختارة'], body: P.opts({ partName: p(fo.parts[2].label), chosen: 'hotfoil', prices: pricesF, inUse: ['hotfoil'], off: { plain: t('black.tag') } }) },
+    { cap: ['On the black card: “Plain” greyed with its tag; hot foil preselected', 'على الكارت الأسود: «عادي» باهت بعلامته؛ بصمة فويل مختارة'], body: P.opts({ partName: p(fo.parts[2].label), chosen: 'hotfoil', prices: pricesF, inUse: ['hotfoil'], off: { plain: { paper: 'black' } } }) },
     { cap: ['Focus (keyboard): a 2 px ring, 2 px away', 'التركيز (كيبورد): إطار 2 px بعيد 2 px'], body: (function () { const d = document.createElement('div'); d.innerHTML = P.opts({ head: false, chosen: 'plain', prices: prices1 }); d.querySelector('[data-finish="raisedgloss"]').classList.add('fa-focus'); return d; })() }
   ]);
 
@@ -91,7 +91,7 @@ FA.ready(async function () {
   // 5. the info rows of the product sheet
   FA.section(page, ['The rows in the product sheet: information, not switches', 'الصفوف في شيت المنتج: معلومات، مش مفاتيح'], '.finish-rows · .finish-row', [
     { cap: ['1,000 sheets, nothing used', '١٬٠٠٠ ورقة، مفيش تشطيب مستخدم'], body: P.rows({ prices: prices1 }) },
-    { cap: ['Some used: the real price; a foil names its colours', 'في تشطيبات مستخدمة: السعر الفعلي؛ والفويل بيسمّي ألوانه'], body: P.rows({ prices: prices1, used: { raisedgloss: { price: 900 }, raisedfoil: { price: 2200, colours: ['gold', 'silver'] } } }) },
+    { cap: ['Some used: “In your design: …” under the name, the price as it stands in her total; a foil names its colours and shows their sum', 'في تشطيبات مستخدمة: «في تصميمك: …» تحت الاسم، والسعر زي ما هو في الإجمالي؛ والفويل بيسمّي ألوانه وبيجمع سعرها'], body: P.rows({ prices: prices1, used: { raisedgloss: { price: 900, parts: 2 }, raisedfoil: { price: 2200, colours: ['gold', 'silver'] } } }) + '<p class="gloss-sub" style="margin:6px 0 0;font-weight:700;color:var(--ink)">' + t('finish.sum', { count: n(3), price: D.money(3100, L) }) + '</p>' },
     { cap: ['Under 1,000: the tag stands where the price was; never struck through', 'أقل من ١٬٠٠٠: العلامة مكان السعر؛ من غير شطب'], body: P.rows({ prices: prices1, min: D.min }) + why(t('finish.minWhy.sheets', { n: n(1000) })) },
     { cap: ['A pack with no price for one finish', 'كمية مالهاش سعر لتشطيب واحد'], body: P.rows({ prices: prices1, none: ['raisedfoil'] }) }
   ]);

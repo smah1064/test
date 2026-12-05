@@ -77,7 +77,8 @@
 }
 .finish-opt .fo-name { max-width: 100%; font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .finish-opt .fo-state { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--ink-2); white-space: nowrap; }
-/* a greyed card's reason: the tag has the second line to itself (no mark beside it) and may take two lines («مش على الكارت الأسود») */
+/* a greyed card's reason: the tag has the second line to itself (no mark beside it). The spec's tags (black.tag, finish.tag.paper.*)
+   are one line, so the card stays 56 px; a longer translation may wrap: a card may grow, never clip (ds-check 7.4) */
 .finish-opt .fo-state.is-tag { white-space: normal; }
 .finish-opt .fo-state .gloss-tag { flex: 0 1 auto; min-width: 0; padding: 0 6px; border-radius: 10px; white-space: normal; text-align: center; }
 /* chosen: the look a chosen card has in a strip today (styles.css 1892) */
