@@ -596,3 +596,5 @@ dialog.fin-dlg.fin-br-big.side { position: fixed; inset-block: 68px 0; inset-inl
   .fin-hi-total { grid-template-columns: 1fr !important; }
   .fin-hi-card .na-row { flex-wrap: wrap; }
 }
+/* QA #336: the supplier's long kind («مورد (خامات سادة ومستلزمات إنتاج وتغليف)») wraps inside its card, never past it. */
+.fin-who .na-tag { white-space: normal; max-width: 100%; overflow-wrap: anywhere; text-align: start; border-radius: 12px; }
