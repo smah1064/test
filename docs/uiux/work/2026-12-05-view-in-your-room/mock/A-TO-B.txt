@@ -1,0 +1,5 @@
+Designer A to designer B, 5 Dec 2026 14:05:
+samples.json changed for canvaswide and mug (see its "_changed"). ramadan-fanous and pp-sch-best-teacher-f are not offered on
+those products: /design shows a tablecloth and a greeting card instead (your b-flat/canvaswide.png and b-flat/mug-design.png are those).
+Now: canvaswide = st-vintage-70s-sunset, mug = st-up-bokra. Transparent cut-outs of every real 3D piece: mock/a-cut/<product>.png
+(front-on, from the site's own 3D preview).

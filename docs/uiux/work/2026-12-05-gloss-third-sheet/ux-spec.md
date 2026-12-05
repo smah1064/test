@@ -63,7 +63,7 @@ The counter shows from the first character (muted, under the box; at 500 the tex
 - She adds words to the one-picture side: the choice goes back to her **for that side**, with the toast below and «تراجع»; the note is kept hidden (as parts are in 4.6).
 | Key | English | Arabic |
 |---|---|---|
-| `gloss.team.resetSide` | The {side} is no longer one picture, so we gave its gloss back to you. | الـ{side} مابقاش صورة واحدة، فرجّعنا لمعته عليك. |
+| `gloss.team.resetSide` | The {side} is no longer one picture, so we gave its gloss back to you. | {side} مابقاش صورة واحدة، فرجّعنا لمعته عليك. |
 | `gloss.team.reset` (existing, when it was the only side) | Your design is no longer one picture, so we gave the gloss back to you. | تصميمك مابقاش صورة واحدة، فرجّعنا اللمعة عليك. |
 *Alternative (two lines):* ask first with a dialog. Not recommended: she only typed a word, and undo is one tap.
 States (extend `t01a`, `t01c`, `t02a`, `t02b-cart`; new frames): mixed sheet, mixed canvas (both tabs), the reset toast, the mixed cart line; 360 AR and EN, one at 1366. Builds: editor chat (sheet, canvas, toast); main chat (cart line, §1).

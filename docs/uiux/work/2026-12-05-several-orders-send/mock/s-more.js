@@ -27,7 +27,7 @@ const FROM2 = { ar: 'من طلبين: ', en: 'From 2 orders: ' }; const SEP = { 
     }
     if (which === 's6b') {
       await p.evaluate(() => {
-        const blk = document.querySelector('.whm .whs-block');
+        const blk = document.querySelector('.na-panel .whm .whs-block');
         const nothing = (no, prod) => `<p class="muted small"><bdi class="na-sku">${no}</bdi> · ${POD.t('wh.sd.nothingFor', { product: prod })}</p>`;
         blk.innerHTML = `<p class="whs-h">📦 ${POD.t('wh.sd.title')}</p>${nothing('POD-1029', POD.tr ? 'تيشيرت كلاسيك' : '')}${nothing('POD-1030', 'مج سيراميك')}`;
         blk.scrollIntoView({ block: 'center' });

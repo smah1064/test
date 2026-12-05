@@ -1,0 +1,340 @@
+// «شوفه في مكانك» (#323): N3, the room drawing. Designer B, 5 Dec 2026.
+//
+// bRoom({ product, sizeId, room, lang, width, height, colour, flat, lines }) returns an SVG string.
+//
+// ONE SCALE FOR EVERYTHING. Every shape is computed from real centimetres and multiplied by k (px per cm):
+//   wall rooms (living, bedroom): k = height / 316  (12 cm of ceiling slab + 270 cm wall + 34 cm of floor band)
+//   prayer corner (plan from above): k = height / 204  (14 cm wall + 190 cm of floor)
+//   desk (front view):               k = min(height / 46, width / 62)
+// Heights are never cropped (k comes from the height); at narrow widths the sides are cropped around the piece.
+// The SVG carries data-k (px per cm) and every known-size thing carries data-cm="w×h" so a script can check it.
+//
+// Colours are the named tokens only (ds-check item 9): wall var(--bg), floor var(--line), furniture
+// var(--tone-neutral-bg) with a 2 px var(--ink-3) outline, soft parts (cushions, mattress, plate) var(--card) with the same
+// outline, rulers / tile lines / size lines var(--ink-2). Inner seams are 1.5 px, outlines 2 px, all round joins.
+// The piece keeps its own picture, with the --shadow values and a 1 px rgba(0,0,0,.2) edge.
+// Labels are the N2 pill (.ar-pill, designer A's win-shared.css) in a <foreignObject>, numbers in the page's digits,
+// every dimension inside <bdi>. The drawing's coordinate system is physical (it is a picture); right to left mirrors
+// it: the ruler is always on the inline-start side, the side table / bedside table / handle on the inline-end side.
+(function (root) {
+  'use strict';
+
+  const SIZES = { // cm, from src/products.js (size labels) and ux-spec.md section 3
+    poster: { '30x40': [30, 40], '45x60': [45, 60] },
+    canvas: { '30x45': [30, 45], '40x60': [40, 60], '60x90': [60, 90] },
+    canvaswide: { '30x45': [45, 30], '40x60': [60, 40], '60x90': [90, 60] },
+    calligraphypanel: { '40x80': [40, 80], '60x120': [60, 120] },
+    prayermat: { '65x115': [65, 115] },
+    mug: { '11oz': [8.3, 9.7], '15oz': [8.3 * 1.12, 9.7 * 1.12] }, // 15 oz: the site's print scale 1.12, NOT a measured size (ruling 8)
+  };
+  const FRAME = { black: '#1d1d1f', white: '#f6f6f4', oak: '#b9895a', walnut: '#5b3b26' }; // poster frame hex, src/products.js
+  const PRODUCT = {
+    poster: ['Framed poster', 'بوستر بإطار'], canvas: ['Canvas print', 'لوحة كانفاس'], canvaswide: ['Canvas print', 'لوحة كانفاس'],
+    calligraphypanel: ['Calligraphy panel', 'لوحة كاليجرافي'], prayermat: ['Prayer mat', 'سجادة صلاة'], mug: ['Mug', 'مج'],
+  };
+  // Labels of the known-size things (new words: see notes-B.md, for the UX designer to confirm).
+  const L = {
+    ceiling: ['Ceiling {n} cm', 'السقف {n} سم'],
+    sofa: ['Sofa {n} cm', 'كنبة {n} سم'], back: ['Back {n} cm', 'الضهر {n} سم'], seat: ['Seat {n} cm', 'القعدة {n} سم'],
+    sideTable: ['Side table {n} cm', 'ترابيزة {n} سم'], switch: ['Light switch {n} cm', 'مفتاح النور {n} سم'],
+    bed: ['Bed {n} cm', 'سرير {n} سم'], headboard: ['Headboard {n} cm', 'ضهر السرير {n} سم'], mattress: ['Mattress {n} cm', 'المرتبة {n} سم'],
+    bedside: ['Bedside table {n} cm', 'كومودينو {n} سم'], lamp: ['Lamp {n} cm', 'أباجورة {n} سم'],
+    tile: ['Tile {a} × {b} cm', 'بلاطة {a} × {b} سم'], slippers: ['Slippers {n} cm', 'شبشب {n} سم'],
+    can: ['Can 330 ml, {a} × {b} cm', 'كانز ٣٣٠ مل، {a} × {b} سم'], pencil: ['Pencil {n} cm', 'قلم رصاص {n} سم'],
+    cm: ['{n} cm', '{n} سم'], ml: ['{n} ml', '{n} مل'],
+  };
+  // The thing the caption compares with (ar.roomCaption's {thing} and {thingSize}).
+  const THING = {
+    living: [['sofa', 'الكنبة'], 200], bedroom: [['bed', 'السرير'], 160],
+    prayer: [['floor tiles', 'البلاط'], '60x60'], desk: [['can', 'الكانز'], '6.6x11.5'],
+  };
+
+  const num = (lang, n) => new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { maximumFractionDigits: 1 }).format(n);
+  const word = (lang, pair) => pair[lang === 'ar' ? 1 : 0];
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  /** A label with its numbers in <bdi>: L key, params {n} or {a,b}. */
+  function label(lang, key, p) {
+    let s = esc(word(lang, L[key]));
+    for (const [k, v] of Object.entries(p)) s = s.split('{' + k + '}').join(num(lang, v));
+    // put the dimension part (digits, ×, unit) inside <bdi>
+    return s.replace(/([0-9٠-٩][0-9٠-٩.,٫\s×]*\s?(?:cm|ml|سم|مل))/g, '<bdi>$1</bdi>');
+  }
+  /** "45 × 60 cm" in the page's digits (the size words of ux-spec.md section 3). */
+  function sizeWords(lang, product, sizeId) {
+    const [w, h] = SIZES[product][sizeId];
+    if (product === 'mug') {
+      const ml = sizeId === '15oz' ? 440 : 325;
+      if (sizeId === '15oz') return num(lang, ml) + (lang === 'ar' ? ' مل' : ' ml');
+      return lang === 'ar' ? `٣٢٥ مل، عرض ${num(lang, 8.3)} سم، طول ${num(lang, 9.7)} سم من غير الودن` : '325 ml, 8.3 cm wide, 9.7 cm tall without the handle';
+    }
+    let s = `${num(lang, w)} × ${num(lang, h)} ${lang === 'ar' ? 'سم' : 'cm'}`;
+    if (product === 'canvas' || product === 'canvaswide') s += lang === 'ar' ? '، عمق ٤ سم' : ', 4 cm deep';
+    if (product === 'calligraphypanel') s += lang === 'ar' ? '، سُمك ١٫٨ سم' : ', 1.8 cm thick';
+    return s;
+  }
+  /** ar.roomCaption, letter for letter: {product} {size}, drawn to the same scale as the {thing} ({thingSize}). */
+  function caption({ product, sizeId, room, lang, productName }) {
+    const [thingPair, ts] = THING[room];
+    const thing = word(lang, thingPair);
+    const cmU = lang === 'ar' ? 'سم' : 'cm';
+    const thingSize = typeof ts === 'number' ? `${num(lang, ts)} ${cmU}` : ts.split('x').map((v) => num(lang, Number(v))).join(' × ') + ' ' + cmU;
+    const name = productName || word(lang, PRODUCT[product]);
+    const size = sizeWords(lang, product, sizeId);
+    return lang === 'ar'
+      ? `${esc(name)} <bdi>${size}</bdi>، مرسومة بنفس مقياس ${thing} (<bdi>${thingSize}</bdi>).`
+      : `${esc(name)} <bdi>${size}</bdi>, drawn to the same scale as the ${thing} (<bdi>${thingSize}</bdi>).`;
+  }
+
+  function bRoom(o) {
+    const { product, sizeId, room, lang = 'ar', width: W, height: H, colour, flat, lines = true } = o;
+    const s = lang === 'ar' ? -1 : 1; // x < 0 is the inline-start side
+    const P = []; // svg parts
+    const F = []; // labels (foreignObject), drawn last
+    const r1 = (v) => Math.round(v * 100) / 100;
+    let k, X, Y;
+    const OUT = 'stroke="var(--ink-3)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"';
+    const SEAM = 'stroke="var(--ink-3)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"';
+    const FURN = `fill="var(--tone-neutral-bg)" ${OUT}`;
+    const SOFT = `fill="var(--card)" ${OUT}`;
+    /** rect from cm (x0..x1 along the floor, y0..y1 up), mirrored for rtl. */
+    const R = (x0, x1, y0, y1, attrs, rx = 0, extra = '') => {
+      const a = X(x0), b = X(x1), t = Y(Math.max(y0, y1)), bt = Y(Math.min(y0, y1));
+      return `<rect x="${r1(Math.min(a, b))}" y="${r1(t)}" width="${r1(Math.abs(b - a))}" height="${r1(bt - t)}" rx="${r1(rx * k)}" ${attrs} ${extra}/>`;
+    };
+    const line = (x0, y0, x1, y1, attrs) => `<line x1="${r1(X(x0))}" y1="${r1(Y(y0))}" x2="${r1(X(x1))}" y2="${r1(Y(y1))}" ${attrs}/>`;
+    /** N2 pill centred on (x cm, y cm), kept inside the drawing (est = estimated px width). */
+    const pill = (x, y, html, { own = false, est } = {}) => {
+      const estW = est || Math.max(36, html.replace(/<[^>]+>/g, '').length * 6.9 + 22);
+      let cx = X(x);
+      cx = Math.min(Math.max(cx, estW / 2 + 4), W - estW / 2 - 4);
+      const cy = Y(y);
+      const fw = estW + 40;
+      F.push(`<foreignObject x="${r1(cx - fw / 2)}" y="${r1(cy - 14)}" width="${r1(fw)}" height="28"><div xmlns="http://www.w3.org/1999/xhtml" class="b-room-lbl" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><span class="ar-pill${own ? ' is-own' : ''}">${html}</span></div></foreignObject>`);
+    };
+    /** a dimension line with 6 px end ticks (white under-stroke), horizontal or vertical, in cm. */
+    const dim = (x0, y0, x1, y1) => {
+      const hz = y0 === y1;
+      const t = 3; // half tick in px
+      let d = `M${r1(X(x0))},${r1(Y(y0))} L${r1(X(x1))},${r1(Y(y1))}`;
+      if (hz) d += ` M${r1(X(x0))},${r1(Y(y0) - t)} v${2 * t} M${r1(X(x1))},${r1(Y(y1) - t)} v${2 * t}`;
+      else d += ` M${r1(X(x0) - t)},${r1(Y(y0))} h${2 * t} M${r1(X(x1) - t)},${r1(Y(y1))} h${2 * t}`;
+      return `<path d="${d}" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none"/><path d="${d}" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" fill="none"/>`;
+    };
+    const [pw, ph] = SIZES[product][sizeId];
+    const cmText = (n) => label(lang, 'cm', { n });
+
+    /** the piece itself: its own picture, --shadow, 1 px edge; size lines on it. */
+    function piece(x0, yBottom, { frame } = {}) {
+      const x1 = x0 + pw, y1 = yBottom + ph;
+      const fx = frame ? 2 : 0; // poster frame band, drawn 2 cm (illustrative: its outside size is not measured, ruling 8)
+      const left = Math.min(X(x0), X(x1)), top = Y(y1);
+      const g = [];
+      if (frame) g.push(R(x0 - fx, x1 + fx, yBottom - fx, y1 + fx, `fill="${FRAME[colour] || FRAME.black}" filter="url(#b-sh)"`, 0.3));
+      const rx = product === 'calligraphypanel' ? 0 : 0;
+      g.push(`<image id="b-piece" data-cm="${pw}×${ph}" href="${flat}" x="${r1(left)}" y="${r1(top)}" width="${r1(pw * k)}" height="${r1(ph * k)}" preserveAspectRatio="none" ${frame ? '' : 'filter="url(#b-sh)"'}/>`);
+      g.push(`<rect x="${r1(left + 0.5)}" y="${r1(top + 0.5)}" width="${r1(pw * k - 1)}" height="${r1(ph * k - 1)}" rx="${rx}" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="1"/>`);
+      if (frame) g.push(R(x0 - fx, x1 + fx, yBottom - fx, y1 + fx, 'fill="none" stroke="rgba(0,0,0,.2)" stroke-width="1"', 0.3));
+      P.push(g.join(''));
+      if (lines) {
+        const gap = (fx + 8 / k); // 8 px beyond the piece (and its frame)
+        P.push(dim(x0, y1 + gap, x1, y1 + gap)); // width, above
+        pill(x0 + pw / 2, y1 + gap, cmText(pw));
+        const xe = s > 0 ? x1 + gap : x0 - gap; // height line on the inline-end side
+        // x grows to the inline-end in our cm space (X mirrors), so the inline-end edge is x1
+        P.push(dim(x1 + gap, yBottom, x1 + gap, y1));
+        pill(x1 + gap, yBottom + ph / 2, cmText(ph));
+        void xe;
+      }
+    }
+
+    if (room === 'living' || room === 'bedroom') {
+      const TOP = 12, WALL = 270, FLOOR = 34;
+      k = H / (TOP + WALL + FLOOR);
+      X = (x) => W / 2 + s * x * k;
+      Y = (y) => (TOP + WALL - y) * k;
+      const V = W / k; // visible width in cm
+      const half = V / 2;
+      P.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--bg)"/>`);
+      P.push(`<rect x="0" y="0" width="${W}" height="${r1(TOP * k)}" fill="var(--line)"/>`, line(-half - 5, WALL, half + 5, WALL, OUT));
+      P.push(`<rect x="0" y="${r1(Y(0))}" width="${W}" height="${r1(FLOOR * k)}" fill="var(--line)"/>`);
+      P.push(R(-half - 5, half + 5, 0, 8, 'fill="var(--card)" ' + SEAM)); // skirting board 8 cm
+      P.push(line(-half - 5, 0, half + 5, 0, OUT));
+      // height ruler, every 10 cm, long ticks and numbers every 50 cm
+      const rx = -half + 10 / k;
+      const tk = [];
+      for (let y = 0; y <= 270; y += 10) {
+        const long = y % 50 === 0 || y === 270;
+        tk.push(`M${r1(X(rx))},${r1(Y(y))} h${r1(s * (long ? 8 : 4))}`);
+      }
+      P.push(`<path data-ruler="270" d="M${r1(X(rx))},${r1(Y(0))} V${r1(Y(270))} ${tk.join(' ')}" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" fill="none"/>`);
+      const lblX = (est) => rx + s * 0 + (12 + est / 2) / k; // pill just to the inline-end of the ruler
+      for (let y = 50; y <= 250; y += 50) pill(lblX(30), y, `<bdi>${num(lang, y)}</bdi>`, { est: 30 });
+      const ceilTxt = label(lang, 'ceiling', { n: 270 });
+      const ceilEst = ceilTxt.replace(/<[^>]+>/g, '').length * 6.9 + 22;
+      pill(lblX(ceilEst), 270 - 9 / k - 4, ceilTxt, { est: ceilEst });
+
+      let topOf;
+      if (room === 'living') {
+        topOf = 85;
+        const sw = 100, arm = 18;
+        // back cushions (behind), frame, seat cushions, arms (in front), legs
+        const third = (2 * (sw - arm)) / 3;
+        const g = [`<g id="b-sofa" data-cm="200×85">`];
+        for (let i = 0; i < 3; i++) g.push(R(-sw + arm + i * third + 0.5, -sw + arm + (i + 1) * third - 0.5, 40, 85, SOFT, 5));
+        g.push(R(-sw, sw, 8, 31, FURN, 3));
+        for (let i = 0; i < 3; i++) g.push(R(-sw + arm + i * third + 0.5, -sw + arm + (i + 1) * third - 0.5, 29, 45, SOFT, 3));
+        g.push(R(-sw, -sw + arm, 8, 62, FURN, 6), R(sw - arm, sw, 8, 62, FURN, 6));
+        g.push(R(-sw + 6, -sw + 10, 0, 8, FURN, 1), R(sw - 10, sw - 6, 0, 8, FURN, 1));
+        g.push('</g>');
+        P.push(g.join(''));
+        // side table 50 cm, inline-end side
+        const t0 = sw + 6, t1 = sw + 46;
+        P.push(`<g id="b-table" data-cm="40×50">` + R(t0 + 2, t0 + 5, 0, 47, FURN, 0.5) + R(t1 - 5, t1 - 2, 0, 47, FURN, 0.5) + R(t0 + 3, t1 - 3, 14, 17, FURN, 0.5) + R(t0, t1, 46, 50, FURN, 1) + '</g>');
+        // light switch, centre at 120 cm, inline-start side
+        const sx = -sw - 18;
+        P.push(`<g id="b-switch" data-cm="8×8">` + R(sx - 4, sx + 4, 116, 124, SOFT, 1) + R(sx - 1.5, sx + 1.5, 117.8, 122.2, `fill="var(--tone-neutral-bg)" ${SEAM}`, 0.6) + '</g>');
+        // labels
+        P.push(dim(-sw, -10, sw, -10));
+        pill(0, -10, label(lang, 'sofa', { n: 200 }));
+        pill(0, 64, label(lang, 'back', { n: 85 }));
+        pill(0, 37, label(lang, 'seat', { n: 45 }));
+        pill((t0 + t1) / 2, -25, label(lang, 'sideTable', { n: 50 }));
+        const swTxt = label(lang, 'switch', { n: 120 });
+        const swEst = swTxt.replace(/<[^>]+>/g, '').length * 6.9 + 22;
+        pill(sx + 4 + (6 + swEst / 2) / k, 120, swTxt, { est: swEst });
+      } else {
+        topOf = 110;
+        const bw = 80;
+        const g = [`<g id="b-bed" data-cm="160×110">`];
+        g.push(R(-bw, bw, 0, 110, FURN, 5)); // headboard
+        for (const x of [-bw / 2, 0, bw / 2]) g.push(line(x, 62, x, 104, SEAM));
+        g.push(R(-bw + 8, -4, 50, 68, SOFT, 7), R(4, bw - 8, 50, 68, SOFT, 7)); // pillows
+        g.push(R(-bw, bw, 8, 32, FURN, 2)); // frame
+        g.push(R(-bw + 1, bw - 1, 30, 55, SOFT, 4)); // mattress and cover
+        g.push(line(-bw + 3, 46, bw - 3, 46, SEAM));
+        g.push(R(-bw + 4, -bw + 9, 0, 8, FURN, 1), R(bw - 9, bw - 4, 0, 8, FURN, 1));
+        g.push('</g>');
+        P.push(g.join(''));
+        // bedside table 55 cm with a 40 cm lamp, inline-end side
+        const t0 = bw + 6, t1 = bw + 46, tc = (t0 + t1) / 2;
+        P.push(`<g id="b-bedside" data-cm="40×55">` + R(t0 + 2, t0 + 5, 0, 10, FURN, 0.5) + R(t1 - 5, t1 - 2, 0, 10, FURN, 0.5) + R(t0, t1, 9, 55, FURN, 2) + line(t0 + 2, 34, t1 - 2, 34, SEAM) + R(tc - 4, tc + 4, 43, 45, `fill="var(--ink-3)" stroke="none"`, 1) + '</g>');
+        P.push(`<g id="b-lamp" data-cm="26×40">` + R(tc - 7, tc + 7, 55, 58, FURN, 1) + R(tc - 0.8, tc + 0.8, 58, 76, FURN, 0.4)
+          + `<path d="M${r1(X(tc - 13))},${r1(Y(76))} L${r1(X(tc + 13))},${r1(Y(76))} L${r1(X(tc + 9))},${r1(Y(95))} L${r1(X(tc - 9))},${r1(Y(95))} Z" fill="var(--card)" ${OUT}/>` + '</g>');
+        P.push(dim(-bw, -10, bw, -10));
+        pill(0, -10, label(lang, 'bed', { n: 160 }));
+        pill(0, 90, label(lang, 'headboard', { n: 110 }));
+        pill(0, 39, label(lang, 'mattress', { n: 55 }));
+        pill(tc, -25, label(lang, 'bedside', { n: 55 }));
+        const lt = label(lang, 'lamp', { n: 40 });
+        const le = lt.replace(/<[^>]+>/g, '').length * 6.9 + 22;
+        pill(tc - 13 - (6 + le / 2) / k, 86, lt, { est: le });
+      }
+      // the piece: centred, bottom 25 cm above the furniture, centre never below 150 cm
+      const bottom = Math.max(topOf + 25, 150 - ph / 2);
+      piece(-pw / 2, bottom, { frame: product === 'poster' });
+    } else if (room === 'prayer') {
+      // plan from above: y is cm from the wall face, down the page
+      const WALLT = 14, DEPTH = 190;
+      k = H / (WALLT + DEPTH);
+      X = (x) => W / 2 + s * x * k;
+      Y = (y) => (WALLT - y) * k; // here y is negative going away from the wall: we pass -d
+      const D = (d) => -d; // distance from the wall -> our y
+      const half = W / k / 2;
+      P.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--line)"/>`);
+      // tiles 60 × 60, a column centred under the mat
+      const t = [];
+      for (let x = -30 - 60 * 4; x <= 30 + 60 * 4; x += 60) t.push(`M${r1(X(x))},${r1(Y(0))} V${H}`);
+      for (let d = 60; d <= DEPTH; d += 60) t.push(`M0,${r1(Y(D(d)))} H${W}`);
+      P.push(`<path id="b-tiles" data-cm="60×60" d="${t.join(' ')}" stroke="var(--ink-2)" stroke-width="1" fill="none"/>`);
+      P.push(`<rect x="-4" y="-2" width="${W + 8}" height="${r1(WALLT * k + 2)}" fill="var(--bg)" ${OUT}/>`); // the wall, seen from above
+      // the mat: short side to the wall, 8 cm from it
+      const m0 = 8;
+      const left = Math.min(X(-pw / 2), X(pw / 2)), top = Y(D(m0));
+      P.push(`<image id="b-piece" data-cm="${pw}×${ph}" href="${flat}" x="${r1(left)}" y="${r1(top)}" width="${r1(pw * k)}" height="${r1(ph * k)}" preserveAspectRatio="none" filter="url(#b-sh)"/>`);
+      P.push(`<rect x="${r1(left + 0.5)}" y="${r1(top + 0.5)}" width="${r1(pw * k - 1)}" height="${r1(ph * k - 1)}" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="1"/>`);
+      if (lines) {
+        const g = 8 / k;
+        P.push(dim(-pw / 2, D(m0 + ph + g), pw / 2, D(m0 + ph + g)));
+        pill(0, D(m0 + ph + g), cmText(pw));
+        P.push(dim(pw / 2 + g, D(m0), pw / 2 + g, D(m0 + ph)));
+        pill(pw / 2 + g, D(m0 + ph / 2), cmText(ph));
+      }
+      // one tile measured (inline-start side, second row)
+      P.push(dim(-90 + 3 / k, D(120 - 10), -30 - 3 / k, D(120 - 10)));
+      pill(-60, D(90), label(lang, 'tile', { a: 60, b: 60 }));
+      // slippers, 28 cm, toes to the mat, inline-end side below it
+      const sl = (cx, d0) => {
+        const L0 = d0, L1 = d0 + 28, w = 10;
+        // a sole: rounded toe (towards the wall), narrower heel
+        const p = `M${r1(X(cx))},${r1(Y(D(L0)))} C${r1(X(cx + w / 2))},${r1(Y(D(L0)))} ${r1(X(cx + w / 2))},${r1(Y(D(L0 + 6)))} ${r1(X(cx + w / 2))},${r1(Y(D(L0 + 10)))} L${r1(X(cx + w / 2 - 1))},${r1(Y(D(L1 - 5)))} C${r1(X(cx + w / 2 - 1))},${r1(Y(D(L1)))} ${r1(X(cx - w / 2 + 1))},${r1(Y(D(L1)))} ${r1(X(cx - w / 2 + 1))},${r1(Y(D(L1 - 5)))} L${r1(X(cx - w / 2))},${r1(Y(D(L0 + 10)))} C${r1(X(cx - w / 2))},${r1(Y(D(L0 + 6)))} ${r1(X(cx - w / 2))},${r1(Y(D(L0)))} ${r1(X(cx))},${r1(Y(D(L0)))} Z`;
+        return `<path d="${p}" fill="var(--tone-neutral-bg)" ${OUT}/>` + R(cx - w / 2 + 0.6, cx + w / 2 - 0.6, D(L0 + 7), D(L0 + 12), `fill="var(--card)" ${SEAM}`, 1.5);
+      };
+      const sd = m0 + ph + 22;
+      P.push(`<g id="b-slippers" data-cm="10×28">` + sl(14, sd) + sl(27, sd) + '</g>');
+      const st = label(lang, 'slippers', { n: 28 });
+      const se = st.replace(/<[^>]+>/g, '').length * 6.9 + 22;
+      pill(33 + (8 + se / 2) / k, D(sd + 14), st, { est: se });
+      void half;
+    } else if (room === 'desk') {
+      const ABOVE = 32, BELOW = 14;
+      k = Math.min(H / (ABOVE + BELOW), W / 62);
+      const Htot = (ABOVE + BELOW) * k;
+      const oy = (H - Htot) / 2;
+      X = (x) => W / 2 + s * x * k;
+      Y = (y) => oy + (ABOVE - y) * k;
+      const half = W / k / 2;
+      P.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--bg)"/>`);
+      P.push(`<rect x="0" y="${r1(Y(-3))}" width="${W}" height="${r1(H - Y(-3))}" fill="var(--line)"/>`);
+      P.push(R(-half - 2, half + 2, -3, 0, FURN, 0)); // desk top, 3 cm
+      P.push(R(-half - 2, half + 2, -12, -3, FURN, 0));
+      // ruler 0..25 cm, every 1 cm, numbers every 5
+      const rx = -half + 8 / k;
+      const tk = [];
+      for (let y = 0; y <= 25; y += 1) tk.push(`M${r1(X(rx))},${r1(Y(y))} h${r1(s * (y % 5 === 0 ? 8 : 4))}`);
+      P.push(`<path data-ruler="25" d="M${r1(X(rx))},${r1(Y(0))} V${r1(Y(25))} ${tk.join(' ')}" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" fill="none"/>`);
+      for (let y = 5; y <= 25; y += 5) {
+        const tx = y === 25 ? label(lang, 'cm', { n: 25 }) : `<bdi>${num(lang, y)}</bdi>`;
+        const e = y === 25 ? 54 : 28;
+        pill(rx + (12 + e / 2) / k, y, tx, { est: e });
+      }
+      // can 6.6 × 11.5, inline-start side
+      const c0 = -21, c1 = c0 + 6.6;
+      P.push(`<g id="b-can" data-cm="6.6×11.5">` + R(c0 + 0.4, c1 - 0.4, 0, 0.6, FURN, 0.3) + R(c0, c1, 0.5, 10.9, FURN, 0.4) + R(c0 + 0.6, c1 - 0.6, 10.8, 11.5, FURN, 0.3) + line(c0 + 0.3, 3, c1 - 0.3, 3, SEAM) + line(c0 + 0.3, 8.4, c1 - 0.3, 8.4, SEAM) + '</g>');
+      // pencil 17.5 cm lying, inline-end side
+      const p0 = 9.5, p1 = p0 + 17.5, ph2 = 0.8;
+      P.push(`<g id="b-pencil" data-cm="17.5×0.8">` + R(p0, p0 + 1.4, 0, ph2, `fill="var(--card)" ${SEAM}`, 0.3) + R(p0 + 1.4, p1 - 2.2, 0, ph2, FURN, 0) + `<path d="M${r1(X(p1 - 2.2))},${r1(Y(0))} L${r1(X(p1))},${r1(Y(ph2 / 2))} L${r1(X(p1 - 2.2))},${r1(Y(ph2))} Z" fill="var(--card)" ${SEAM}/>` + '</g>');
+      // the mug: its own picture on a white body, the handle on the inline-end side
+      const mw = pw, mh = ph, m0 = -mw / 2, m1 = mw / 2;
+      const body = `M${r1(X(m0))},${r1(Y(mh))} L${r1(X(m1))},${r1(Y(mh))} L${r1(X(m1))},${r1(Y(0.7))} Q${r1(X(m1))},${r1(Y(0))} ${r1(X(m1 - 0.7))},${r1(Y(0))} L${r1(X(m0 + 0.7))},${r1(Y(0))} Q${r1(X(m0))},${r1(Y(0))} ${r1(X(m0))},${r1(Y(0.7))} Z`;
+      const hs = mw / 8.3; // the handle grows with the mug
+      const handle = `M${r1(X(m1 - 0.2))},${r1(Y(mh * 0.8))} C${r1(X(m1 + 3.6 * hs))},${r1(Y(mh * 0.86))} ${r1(X(m1 + 3.6 * hs))},${r1(Y(mh * 0.2))} ${r1(X(m1 - 0.2))},${r1(Y(mh * 0.26))}`;
+      // the wrap print (21.9 × 8.9 cm on the 325 ml mug) seen front-on: b-flat/mug-design.png is already projected on
+      // the 8.3 cm cylinder, so it spans the mug's full width and 8.9 cm of its height, centred
+      const dw = mw, dh = 8.88 * (mw / 8.3);
+      const dl = Math.min(X(-dw / 2), X(dw / 2));
+      P.push(`<g id="b-piece" data-cm="${r1(mw)}×${r1(mh)}" filter="url(#b-sh)"><path d="${handle}" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="${r1(1.25 * k + 2)}" stroke-linecap="round"/><path d="${handle}" fill="none" stroke="#fff" stroke-width="${r1(1.25 * k)}" stroke-linecap="round"/><path d="${body}" fill="#fff" stroke="rgba(0,0,0,.2)" stroke-width="1"/></g>`);
+      P.push(`<image href="${flat}" x="${r1(dl)}" y="${r1(Y(mh / 2 + dh / 2))}" width="${r1(dw * k)}" height="${r1(dh * k)}" preserveAspectRatio="none"/>`);
+      P.push(line(m0 + 0.15, mh - 0.35, m1 - 0.15, mh - 0.35, 'stroke="rgba(0,0,0,.12)" stroke-width="1"'));
+      const g = 8 / k;
+      if (sizeId === '15oz') {
+        // capacity only, no centimetres (ruling 8)
+        pill(0, mh + g + 2.2, label(lang, 'ml', { n: 440 }), { own: true });
+      } else if (lines) {
+        P.push(dim(m0, mh + g, m1, mh + g));
+        pill(0, mh + g, cmText(8.3));
+        P.push(dim(m0 - g, 0, m0 - g, mh));
+        pill(m0 - g, mh / 2, cmText(9.7));
+      }
+      pill((c0 + c1) / 2, 11.5 + 6, label(lang, 'can', { a: 6.6, b: 11.5 }));
+      pill((p0 + p1) / 2, 3.2, label(lang, 'pencil', { n: 17.5 }));
+    }
+
+    const defs = `<defs><filter id="b-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="rgb(16,24,40)" flood-opacity=".06"/><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="rgb(16,24,40)" flood-opacity=".06"/><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgb(16,24,40)" flood-opacity=".10"/></filter></defs>`;
+    return `<svg class="b-room" xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" data-k="${r1(k * 1000) / 1000}" data-room="${room}" role="img" aria-label="${esc(captionText({ product, sizeId, room, lang }))}">${defs}${P.join('')}${F.join('')}</svg>`;
+  }
+  function captionText(o) { return caption(o).replace(/<[^>]+>/g, ''); }
+
+  const api = { bRoom, caption, captionText, sizeWords, SIZES, THING, num };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  else root.B_ROOM = api;
+})(this);

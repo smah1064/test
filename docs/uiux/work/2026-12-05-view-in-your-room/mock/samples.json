@@ -1,0 +1,154 @@
+{
+  "_note": "Designer A, 5 Dec 2026. The same sample piece per product for every frame (A and B). Every design is one the site already ships (img/designed/index.json, img/lifestyle/index.json, or the product page's ready grid); none is licensed or Marvel art, none carries a real person's name. Picked by the spec's rule (section 1): the main photo's design for poster and canvas, the «بتصميم جاهز» picture's design for canvaswide, prayermat and mug, the ready grid's first for calligraphypanel. 'size' is the size each frame shows unless the frame list says otherwise (v14 poster 30x40, v15 panel 60x120, v17 mug 15oz). 'flat' is a front picture of the piece you can lay on a room drawing (a PNG captured by designer A from the site's own preview, written to mock/flat/<product>.png once made; until then use 'designedPicture').",
+  "poster": {
+    "design": "ph-poster",
+    "designName": {
+      "ar": "أقواس وتلال بوهو (زي الصورة)",
+      "en": "Boho rainbow arches and hills (as in the photo)"
+    },
+    "lifestylePicture": "/img/lifestyle/poster.webp",
+    "designedPicture": "/img/designed/poster.webp",
+    "colour": "black",
+    "colours": [
+      "black",
+      "white",
+      "oak",
+      "walnut"
+    ],
+    "size": "45x60",
+    "sizes": [
+      "30x40",
+      "45x60"
+    ],
+    "sizeWords": {
+      "ar": "٤٥ × ٦٠ سم",
+      "en": "45 × 60 cm"
+    },
+    "editor": "/editor?library=ph-poster&product=poster&color=black",
+    "designPage": "/design?id=ph-poster&product=poster&color=black&size=45x60",
+    "flat": "mock/a-cut/poster.png"
+  },
+  "canvas": {
+    "design": "ph-canvas",
+    "designName": {
+      "ar": "قوس تجريدي بوهو (زي الصورة)",
+      "en": "Boho abstract arch (as in the photo)"
+    },
+    "lifestylePicture": "/img/lifestyle/canvas.webp",
+    "designedPicture": "/img/designed/canvas.webp",
+    "colour": "wrap",
+    "colours": [
+      "wrap",
+      "mirror",
+      "white",
+      "black"
+    ],
+    "size": "40x60",
+    "sizes": [
+      "30x45",
+      "40x60",
+      "60x90"
+    ],
+    "sizeWords": {
+      "ar": "٤٠ × ٦٠ سم، عمق ٤ سم",
+      "en": "40 × 60 cm, 4 cm deep"
+    },
+    "editor": "/editor?library=ph-canvas&product=canvas&color=wrap",
+    "designPage": "/design?id=ph-canvas&product=canvas&color=wrap&size=40x60",
+    "flat": "mock/a-cut/canvas.png"
+  },
+  "canvaswide": {
+    "design": "st-vintage-70s-sunset",
+    "designName": {
+      "en": "Stay groovy (70s sunset)"
+    },
+    "lifestylePicture": "/img/lifestyle/canvaswide.webp",
+    "designedPicture": null,
+    "colour": "wrap",
+    "colours": [
+      "wrap",
+      "mirror",
+      "white",
+      "black"
+    ],
+    "size": "40x60",
+    "sizes": [
+      "30x45",
+      "40x60",
+      "60x90"
+    ],
+    "sizeWords": {
+      "ar": "٦٠ × ٤٠ سم، عمق ٤ سم",
+      "en": "60 × 40 cm, 4 cm deep"
+    },
+    "designPage": "/design?id=st-vintage-70s-sunset&product=canvaswide&color=wrap&size=40x60",
+    "flat": "mock/a-cut/canvaswide.png"
+  },
+  "calligraphypanel": {
+    "design": "cnc2-panel-alhamdulillah",
+    "lifestylePicture": "/img/lifestyle/calligraphypanel.webp",
+    "colour": "walnut",
+    "colours": [
+      "walnut",
+      "black",
+      "white",
+      "natural"
+    ],
+    "size": "60x120",
+    "sizes": [
+      "40x80",
+      "60x120"
+    ],
+    "sizeWords": {
+      "ar": "٦٠ × ١٢٠ سم، سُمك ١٫٨ سم",
+      "en": "60 × 120 cm, 1.8 cm thick"
+    },
+    "designPage": "/design?id=cnc2-panel-alhamdulillah&product=calligraphypanel&color=walnut&size=60x120",
+    "flat": "mock/a-cut/calligraphypanel.png"
+  },
+  "prayermat": {
+    "design": "set-el-7abayeb",
+    "designName": {
+      "ar": "ست الحبايب",
+      "en": "Best mom"
+    },
+    "lifestylePicture": "/img/lifestyle/prayermat.webp",
+    "designedPicture": "/img/designed/prayermat.webp",
+    "colour": "white",
+    "size": "65x115",
+    "sizes": [
+      "65x115"
+    ],
+    "sizeWords": {
+      "ar": "٦٥ × ١١٥ سم",
+      "en": "65 × 115 cm"
+    },
+    "designPage": "/design?id=set-el-7abayeb&product=prayermat&color=white",
+    "flat": "mock/a-cut/prayermat.png"
+  },
+  "mug": {
+    "design": "st-up-bokra",
+    "designName": {
+      "en": "Tomorrow is better, for sure"
+    },
+    "lifestylePicture": "/img/lifestyle/mug.webp",
+    "designedPicture": null,
+    "colour": "white",
+    "size": "11oz",
+    "sizes": [
+      "11oz",
+      "15oz"
+    ],
+    "sizeWords": {
+      "ar": "٣٢٥ مل، عرض ٨٫٣ سم، طول ٩٫٧ سم من غير الودن",
+      "en": "325 ml, 8.3 cm wide, 9.7 cm tall without the handle"
+    },
+    "sizeWords15oz": {
+      "ar": "٤٤٠ مل",
+      "en": "440 ml"
+    },
+    "designPage": "/design?id=st-up-bokra&product=mug&color=white&size=11oz",
+    "flat": "mock/a-cut/mug.png"
+  },
+  "_changed": "CHANGED by A at 14:05: canvaswide and mug. The designed/index.json designs of those two (ramadan-fanous = a tablecloth design, pp-sch-best-teacher-f = a greeting-card design) are NOT offered on canvaswide / mug: /design falls back to tablecloth and greetingcard. Now canvaswide = st-vintage-70s-sunset, mug = st-up-bokra (both from the product page's own ready list for that product). Flat pictures of the real 3D pieces (transparent PNG, from the site's 3D preview): mock/a-cut/<product>.png."
+}

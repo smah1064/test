@@ -18,7 +18,7 @@ async function prep(lang) {
 }
 const clearToast = (p) => p.evaluate(() => { const tr = document.getElementById('toast-root'); if (tr) tr.innerHTML = ''; });
 async function chooseBoth(p) { await p.evaluate(() => document.querySelector('.gloss-chip[data-choice=both]').click()); await p.waitForTimeout(800); await clearToast(p); }
-async function noPill(p) { await p.evaluate(() => { const e = document.getElementById('method-pill'); if (e) { e.hidden = true; e.style.display = 'none'; } }); }
+async function noPill(p) { await p.evaluate(() => { const gn = document.getElementById('gloss-note'); if (gn) { gn.hidden = true; gn.style.display = 'none'; } const e = document.getElementById('method-pill'); if (e) { e.hidden = true; e.style.display = 'none'; } }); }
 (async () => {
   for (const lang of langs) {
     const X = T[lang], W2 = H.P.W2[lang], A = ATX[lang];
@@ -40,9 +40,20 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
       await p.evaluate(({ t }) => { let p_ = document.querySelector('.gloss-inside-note'); if (!p_) { p_ = document.createElement('p'); p_.className = 'gloss-inside-note'; p_.setAttribute('role', 'status'); document.querySelector('.stage-wrap').appendChild(p_); }
         p_.hidden = false; p_.textContent = t; document.getElementById('check-chip').style.top = '66px'; }, { t: W2.printNote });
       await H.teamChip(p, lang); await H.fitCard(p);
+      if (wide) {
+        await H.teamGroup(p, lang, { text: { ar: 'الاسم واللوجو بس، من غير الصورة.', en: 'The name and the logo only, not the photo.' }[lang], count: 'none', sides: X.front });
+        await p.evaluate(() => { const sc = document.querySelector('.panel-scroll'); sc.style.scrollBehavior = 'auto'; sc.scrollTop += document.getElementById('gt-field').getBoundingClientRect().top - sc.getBoundingClientRect().top - 2; });
+        await p.evaluate((t) => { document.querySelectorAll('.gloss-inside-note').forEach((n) => n.remove()); const sw = document.querySelector('.stage-wrap'), c = document.getElementById('check-chip');
+          const n = document.createElement('p'); n.id = 'gt-desk-line'; n.setAttribute('role', 'status'); n.textContent = t;
+          n.style.cssText = 'position:absolute;z-index:4;margin:0;left:' + Math.round(c.getBoundingClientRect().left - sw.getBoundingClientRect().left + 6) + 'px;width:440px;font-size:13px;line-height:1.5;color:var(--ink-2);top:' + Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; sw.appendChild(n); }, W2.printNote);
+        await p.waitForTimeout(400); await H.teamChip(p, lang);
+        await p.evaluate(() => { const n = document.getElementById('gt-desk-line'), c = document.getElementById('check-chip'), sw = document.querySelector('.stage-wrap'); n.style.top = Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; const cr = c.getBoundingClientRect(), sr = sw.getBoundingClientRect(); if (getComputedStyle(document.body).direction === 'ltr') { n.style.left = Math.round(cr.right - sr.left - 440) + 'px'; n.style.textAlign = 'right'; } else n.style.left = Math.round(cr.left - sr.left + 6) + 'px'; });
+        await p.waitForTimeout(300);
+        await L.save(p, `h5b-mixed-front-${lang}-${W_}`); await R.c.close(); await R.b.close(); continue;
+      }
       await p.evaluate(() => { const c = document.getElementById('check-chip'), n = document.querySelector('.gloss-inside-note'), sw = document.querySelector('.stage-wrap'); n.style.top = Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; });
       await p.waitForTimeout(400);
-      await p.evaluate((t) => { const all = [...document.querySelectorAll('.gloss-inside-note')]; all.slice(1).forEach((n) => n.remove()); const n = all[0]; n.textContent = t; n.hidden = false; const c = document.getElementById('check-chip'), sw = document.querySelector('.stage-wrap'); n.style.top = Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; }, W2.printNote);
+      await p.evaluate((t) => { const gn = document.getElementById('gloss-note'); if (gn) { gn.hidden = true; gn.style.display = 'none'; } const all = [...document.querySelectorAll('.gloss-inside-note')]; all.slice(1).forEach((n) => n.remove()); const n = all[0]; n.textContent = t; n.hidden = false; const c = document.getElementById('check-chip'), sw = document.querySelector('.stage-wrap'); n.style.top = Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; }, W2.printNote);
       await L.save(p, `h5b-mixed-front-${lang}-${W_}`); await R.c.close(); await R.b.close();
     }
     if (which.includes('c')) {
@@ -59,7 +70,7 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
       await p.evaluate(() => { GL.edgeBand(12.2); GL.tint('name', {}); GL.tint('logo', { shape: 'ellipse', pad: 2 }); });
       const r = await p.evaluate(({ tpl, tags }) => GL.finishMeter(tpl, tags), { tpl: A.meter('{pct}', BACK[lang]), tags: H.plain({ ok: A.ok, warn: A.warnTag, stop: A.stopTag }) });
       console.log(lang, 'c meter', JSON.stringify(r));
-      await p.evaluate(() => { const c = document.getElementById('check-chip'), pl = document.getElementById('method-pill'), sw = document.querySelector('.stage-wrap'); c.style.top = Math.round(pl.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; GL.placeMeter && 0; });
+      await p.evaluate(() => { const c = document.getElementById('check-chip'), pl = document.getElementById('method-pill'), sw = document.querySelector('.stage-wrap'); c.style.top = Math.round(pl.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; GL.placeMeter && 0; ['gloss-note', 'gloss-inside-note'].forEach((i) => { const e = document.getElementById(i); if (e) { e.hidden = true; e.style.display = 'none'; } }); });
       await p.waitForTimeout(400);
       await L.save(p, `h5c-mixed-back-${lang}-${W_}`); await R.c.close(); await R.b.close();
     }

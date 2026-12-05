@@ -1,0 +1,83 @@
+/* «شوفه في مكانك» (#323): the shared window additions for the mock (designer A, 5 Dec 2026).
+   Every rule is a NEW COMBINATION of what styles.css / photos.css already have (ds-check.md); no new colour, radius or
+   size. Injected into the real live-preview window (#pv) of /design, the editor and (copied) /product.
+   Logical properties only (no left/right). Light only. */
+
+/* ---------- Tabs: «في أوضة» is one more .side-tab; at 360 the row wraps (styles.css:554 already does).
+   On phones every tab is 44 px (styles.css:1674 does it already; repeated here so the editor gets it too). */
+@media (max-width: 640px) {
+  /* title and ✕ on the first line, the tabs (4 to 7 of them) on their own full line, wrapping */
+  #pv .pv-head { row-gap: 8px; }
+  #pv .pv-head .pv-tabs { flex-wrap: wrap; row-gap: 2px; order: 3; flex: 1 1 100%; margin-inline-start: 0; }
+  #pv .pv-head #pv-close { margin-inline-start: auto; }
+  #pv .side-tab { min-height: 44px; min-width: 52px; justify-content: center; }
+}
+
+/* ---------- Footer: hint, «دوران تلقائي», «خطوط المقاس», «حفظ الصورة», AR / room button ---------- */
+#pv .pv-foot { flex-wrap: wrap; row-gap: 8px; }
+#pv .pv-foot .ar-btn svg { flex: none; }
+#pv .pv-foot .ar-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+@media (max-width: 640px) {
+  #pv .pv-foot { gap: 8px 12px; }
+  #pv .pv-foot #pv-hint { flex: 1 1 100%; }                 /* the hint on its own line */
+  #pv .pv-foot .check { min-height: 44px; }                  /* both ticks: a 44 px line */
+  #pv .pv-foot #pv-download { min-height: 44px; order: 5; }
+  #pv .pv-foot .ar-btn { flex: 1 1 auto; min-height: 44px; order: 4; } /* the decision: first on the last row, filling it */
+  #pv .pv-foot .ar-order { order: 6; }
+}
+
+/* ---------- Choices row (size chips with POD.sizeNote, colour swatches), as on /design (design.js:458-464) ---------- */
+#pv .pv-choices { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 12px 16px 4px; border-top: 1px solid var(--line); }
+#pv .pv-choices .field { margin: 0; min-width: 0; }
+#pv .pv-choices .field > label { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+#pv .pv-choices .field > label .muted { font-weight: 500; }
+@media (max-width: 640px) {
+  #pv .pv-choices { padding: 10px 12px 2px; gap: 8px 16px; }
+  /* the phone rules of #dp-sizes / #dp-colors (styles.css:2056-2074), same values, the window's own ids */
+  #pv #pv-sizes .chip { min-height: 44px; min-width: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding-inline: 12px; }
+  #pv #pv-sizes.chips { gap: 8px; }
+  #pv #pv-colors { gap: 8px; }
+  #pv #pv-colors .swatch { width: 40px; height: 40px; flex: none; }
+  #pv #pv-colors .swatch:not(.sold-out)::before { content: ""; position: absolute; display: block; border: 0; border-radius: 0; background: none; inset: calc(50% - 22px); }
+}
+
+/* ---------- Colour note (ds-check 13): muted small, the tab's name bold ---------- */
+#pv .pv-colour-note { margin: 0; padding: 8px 16px 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+#pv .pv-colour-note b { font-weight: 700; color: var(--ink-2); }
+@media (max-width: 640px) { #pv .pv-colour-note { padding: 8px 12px 0; } }
+
+/* ---------- N2 label pill (size-line labels, labels of known-size things) ---------- */
+.ar-pill { display: inline-block; background: rgba(255, 255, 255, .94); color: var(--ink-2); font-size: 12px; font-weight: 700; line-height: 1.4;
+  padding: 3px 9px; border-radius: 999px; box-shadow: 0 2px 10px rgba(20, 16, 10, .18); white-space: nowrap; }
+.ar-pill.is-own { color: var(--accent); } /* the customer's own piece (only on this white pill: 5.01:1) */
+
+/* ---------- Size lines (ds-check 7): 1.5 px --ink-2 over a 3 px white under-stroke, 6 px end ticks ---------- */
+.ar-lines { position: absolute; inset: 0; pointer-events: none; z-index: 2; overflow: visible; }
+.ar-lines svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ar-lines .under { stroke: #fff; stroke-width: 3; stroke-linecap: round; fill: none; }
+.ar-lines .line { stroke: var(--ink-2); stroke-width: 1.5; stroke-linecap: round; fill: none; }
+.ar-lines .ar-pill { position: absolute; transform: translate(-50%, -50%); }
+
+/* ---------- N4 progress (photos.css:121-122 promoted) inside .pv-loading ---------- */
+.ar-progress { height: 10px; border-radius: 999px; background: #eef0f3; overflow: hidden; width: min(240px, 70%); margin: 12px auto 0; }
+.ar-progress span { display: block; height: 100%; width: 0; background: var(--accent); border-radius: inherit; transition: width .3s ease; }
+@media (prefers-reduced-motion: reduce) { .ar-progress span { transition: none; } }
+#pv .pv-loading.ar-loading { font-size: 14px; line-height: 1.5; padding: 0 24px; width: min(360px, 100%); box-sizing: border-box; }
+
+/* ---------- Strip in the window (ds-check 5): .notice in the flex form of .notice.shelves-full ---------- */
+#pv .notice.ar-strip { margin: 10px 16px 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; line-height: 1.5; }
+#pv .notice.ar-strip > span { flex: 1 1 200px; }
+@media (max-width: 640px) {
+  #pv .notice.ar-strip { margin: 8px 12px 0; }
+  #pv .notice.ar-strip .btn { min-height: 44px; }
+}
+
+/* ---------- Error in the view (ds-check 6) ---------- */
+#pv .ar-error { text-align: center; padding: 24px; max-width: 420px; }
+#pv .ar-error p { margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: var(--ink); }
+#pv .ar-error .ar-error-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+@media (max-width: 640px) { #pv .ar-error .btn { min-height: 44px; } }
+
+/* ---------- /product: «اطلبه بالمقاس ده» in the footer ---------- */
+#pv .pv-foot .ar-order { flex: 1 1 100%; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (min-width: 641px) { #pv .pv-foot .ar-order { flex: 0 0 auto; } }

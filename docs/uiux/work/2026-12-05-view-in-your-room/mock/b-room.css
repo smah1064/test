@@ -1,0 +1,4 @@
+/* «شوفه في مكانك» (#323): N3 room drawing, designer B. The pills are A's .ar-pill (win-shared.css). */
+.b-room { display: block; max-width: none; }
+.b-room-lbl { width: 100%; height: 28px; display: flex; align-items: center; justify-content: center; }
+.b-room-lbl .ar-pill { box-shadow: 0 1px 4px rgba(20, 16, 10, .16); }

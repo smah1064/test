@@ -44,7 +44,7 @@ const [,, which, langArg] = process.argv; const langs = langArg ? [langArg] : ['
     if (which === 's6') { // base: blanks of both orders from one place, one slip
       const p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
       await run(p, { sub: 'list', orders: O2({ day: '2026-12-10' }, { day: '2026-12-10' }) }, lang);
-      await p.evaluate(S.sub('.whm', 'start')); if (w === 360) await p.evaluate(() => { const b = document.querySelector('.na-panel-body'); b.scrollTop -= 60; }); await p.waitForTimeout(300);
+      await p.evaluate(S.sub('.na-panel .whm', 'start')); if (w === 360) await p.evaluate(() => { const b = document.querySelector('.na-panel-body'); b.scrollTop -= 60; }); await p.waitForTimeout(300);
       await S.shot(p, 's6-blanks', lang, w);
     }
     if (which === 's8') { // late: 1029 express 8 Dec, 1030 late (3 Dec)

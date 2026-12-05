@@ -12,3 +12,13 @@
 7. **The first-proof box says the printer or workshop once (h2d, h2e).** The new hint ends «بعدها الطلب بيروح للمطبعة أو الورشة», so the older separate line of t03c is not repeated under it. Kept.
 8. **The "before" of h2a is the real cart** («✓ جاهز للطباعة»), not the spec's «⚠ فريقنا هيراجعه…» (that only shows once the team option is built). The card's "today" sentence follows the picture.
 9. **Checked by me on every Arabic frame:** no sign-in first name (side menu reads «الإدارة», the customer is «عميل تجريبي»), the sums (330 / 405 plain; 380 / 455 team; 430 with both sides), the bare «الأمام» in every "before" is the gloss choice (the print side is on its own line).
+
+## Rulings after my look at the editor frames (5 Dec, evening)
+
+10. **`gloss.team.resetSide` in Arabic loses its «الـ»**: `{side}` is already «الوش الأمامي», so the sentence starts with `{side}` as drawn in h5d. The spec's key is corrected to match the picture; English keeps the lowercase side word.
+11. **The shop-edit dialog is drawn as the real one** (`#shop-edit-ask`, its message line in the danger colour as today), not the `dialog.ask-form` named in the design-system check. Kept; the consistency check says whether the build note names a class.
+12. **No tick on `check.okTeam`** («تمام. فريقنا هيحط اللمعة»), same reason as ruling 6.
+13. **A toast's action is 44 px high and never wraps; the toast sits above the price bar** so it never covers «أضف للسلة» (h3a, h4a, h5d). Build note for the «editor» chat.
+14. **«خلفية سودا» in the layers list becomes a control that can take focus (44 px)**, so the locked message can be reached by keyboard and touch. Build note for the «editor» chat.
+15. **Frame names keep both designers' ids** (`h2a-cart…` and `h2a-chip…`, `h5a-cart…` and `h5a-mixed-sheet…`): the file names differ, and the cards name files, not ids.
+16. **Checked by me on every Arabic editor frame:** sample card only (a made-up name), no sign-in name, sums 380 (team, front), 480 and 430 in the both-sides frames as the designer's notes explain, the existing «بينتج مخصوص ليك» line untouched.

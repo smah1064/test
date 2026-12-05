@@ -1,7 +1,7 @@
 // New words, word for word from ux-spec.md (section "The design"); kept words come from the page (POD.t)
 const NEW = {
-  ar: { two: 'طلبين: ', few: (n) => `${n} طلبات: `, earliest: (d, o) => `أقرب معاد للعميل: ${d} (طلب <bdi class="na-sku">${o}</bdi>)`, afterOrder: (o, d) => `المعاد ده بعد ما لازم طلب <bdi class="na-sku">${o}</bdi> يوصل للعميل (${d}).`, from2: 'من طلبين: ', sep: '، ' },
-  en: { two: '2 orders: ', few: (n) => `${n} orders: `, earliest: (d, o) => `The earliest the customer needs it: ${d} (order <bdi class="na-sku">${o}</bdi>)`, afterOrder: (o, d) => `This day is after order <bdi class="na-sku">${o}</bdi> must reach the customer (${d}).`, from2: 'From 2 orders: ', sep: ' · ' },
+  ar: { two: 'طلبين: ', few: (n) => `${n} طلبات: `, earliest: (d, o) => `أقرب معاد للعميل: ${d} <span style="white-space:nowrap">(طلب <bdi class="na-sku">${o}</bdi>)</span>`, afterOrder: (o, d) => `المعاد ده بعد ما لازم طلب <bdi class="na-sku">${o}</bdi> يوصل للعميل (${d}).`, from2: 'من طلبين: ', sep: '، ' },
+  en: { two: '2 orders: ', few: (n) => `${n} orders: `, earliest: (d, o) => `The earliest the customer needs it: ${d} <span style="white-space:nowrap">(order <bdi class="na-sku">${o}</bdi>)</span>`, afterOrder: (o, d) => `This day is after order <bdi class="na-sku">${o}</bdi> must reach the customer (${d}).`, from2: 'From 2 orders: ', sep: ' · ' },
 };
 // runs in the page: restructures the real panel into the proposed one. cfg: {orders:[{no, n, express, day, rows:[i]}], sub:'list'|'count', lang}
 function inject(cfg) {
