@@ -209,10 +209,16 @@
         <!-- The buttons filter the screen (Management, 30 Nov): the one pressed stays marked, only its work shows. -->
         <div class="stats" id="stats" role="group" data-i18n-aria="q.filters"></div>
         <div class="q-showing" id="q-showing" role="status" hidden></div>
-        <section id="awaiting-pay" hidden>
+        <section id="awaiting-pay" class="q-pay-group" hidden>
           <h2 class="q-h" data-i18n="pay.waitingTitle"></h2>
           <p class="muted small" data-i18n="pay.waitingHelp"></p>
           <div class="queue-list" id="awaiting-pay-list"></div>
+        </section>
+        <!-- #329 R1 (Management's yes, 5 Dec): the transfers to check, apart from the orders nobody paid. -->
+        <section id="awaiting-check" class="q-pay-group" hidden>
+          <h2 class="q-h" data-i18n="pay.checkTitle"></h2>
+          <p class="muted small" data-i18n="pay.checkHelp"></p>
+          <div class="queue-list" id="awaiting-check-list"></div>
         </section>
         <!-- No printing in house (Management, 3 Dec 2026, #240): three groups by where each job is. -->
         <h2 class="q-h" data-i18n="admin.now.print" data-q-part="print"></h2>

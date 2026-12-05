@@ -1026,7 +1026,8 @@ function againShipped(order, item, { origin } = {}) {
     return customerCard(order, lang, {
       subject: ar ? `طلبك رقم ${n}: القطعة الجديدة في الطريق` : `Order no. ${n}: your new piece is on its way · ebda3`,
       paras: [
-        ar ? `عملنالك ${product} من جديد، واتشحن ودلوقتي في الطريق ليك.` : `We made your ${product} again, and it has shipped: it is on its way to you.`,
+        // (QA #333: passive, as #259: no customer text says we make it ourselves.)
+        ar ? `${product} اتعمل من جديد مخصوص ليك، واتشحن ودلوقتي في الطريق ليك.` : `Your ${product} was made again just for you, and it has shipped: it is on its way to you.`,
         a.courier ? `${t.courier}: ${a.courier}` : '',
         a.trackingNumber ? { text: `${t.trackingNumber}: ${a.trackingNumber}`, html: `${esc(t.trackingNumber)}: <span dir="ltr">${esc(a.trackingNumber)}</span>` } : '',
         ar ? 'مفيش حاجة تدفعها. لو عندك أي سؤال، رد على الإيميل ده.' : 'There is nothing to pay. If you have any question, just reply to this email.',

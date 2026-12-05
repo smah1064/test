@@ -581,7 +581,7 @@ function postEstimates(db, out, ctx) {
     for (const e of evs) {
       if (e.day > day) continue;
       if (e.stock) { mat ||= { blank: 0, supply: 0, packaging: 0, hasBlank: false }; mat[e.stock] = round2(mat[e.stock] + e.cost); if (e.stock === 'blank') mat.hasBlank = true; }
-      if (e.house) { house ||= { whole: 0, wholeN: 0, print: 0, printN: 0, emb: 0, embN: 0 }; house[e.house] = round2(house[e.house] + e.cost); house[e.house + 'N'] += 1; }
+      if (e.house && !e.again) { house ||= { whole: 0, wholeN: 0, print: 0, printN: 0, emb: 0, embN: 0 }; house[e.house] = round2(house[e.house] + e.cost); house[e.house + 'N'] += 1; }
     }
     // (The parts as typed for the product: a cost typed by hand for the item is taken on its own, D-76.)
     const c = accounting.itemCost(costs, { ...item, actualCost: undefined }, house || undefined, mat || undefined);
@@ -1186,7 +1186,12 @@ function realEvents(db, partOf = () => 'blank') {
   const events = new Map();
   const add = (id, e) => { if (!events.has(id)) events.set(id, []); events.get(id).push(e); };
   for (const m of db.stockMoves || []) if (m.kind === 'use' && m.itemId && !m.undone && Number(m.cost) > 0) add(m.itemId, { day: m.date || dayOf(m.createdAt || m.at), stock: partOf(m.materialId), cost: Number(m.cost) || 0 });
-  for (const c of db.jobCharges || []) if (!c.void && Number(c.amount) > 0) add(c.itemId, { day: c.date || dayOf(c.createdAt), house: !c.jobId ? 'whole' : c.process === 'embroidery' ? 'emb' : 'print', cost: Number(c.amount) || 0 });
+  // (QA #330: a remake at our cost («علينا إحنا») is marked `again`: it is added on top of the first making and does not
+  // take its estimate back.)
+  const items = new Map();
+  for (const o of db.orders || []) for (const it of o.items || []) if (it && it.id) items.set(it.id, it);
+  const again = (c) => require('./accounting').remakeCharge(items.get(c.itemId), c);
+  for (const c of db.jobCharges || []) if (!c.void && Number(c.amount) > 0) add(c.itemId, { day: c.date || dayOf(c.createdAt), house: !c.jobId ? 'whole' : c.process === 'embroidery' ? 'emb' : 'print', cost: Number(c.amount) || 0, ...(again(c) ? { again: true } : {}) });
   return events;
 }
 /** What an item has really used so far (the figure the books take off a typed cost, D-76; #298's warning). */

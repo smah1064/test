@@ -211,7 +211,8 @@ test('Management, Arabic on a computer: day groups, a row, order numbers, the pe
     // An order number: no «#», left to right, and «، » between the order and the product (never « · »).
     const job = row(page, 'حالة الشغل');
     const what = plain(await job.locator('.al-what').textContent());
-    assert.match(what, new RegExp(`^حالة الشغل: ${ORDER.number}، .+: اتطبع$`), what);
+    // (QA #335: «الإنتاج»'s words, never «اتطبع»: nothing is printed in house.)
+    assert.match(what, new RegExp(`^حالة الشغل: ${ORDER.number}، .+: خلص$`), what);
     for (const t of await page.$$eval('#act-list .al-what', (els) => els.map((e) => e.textContent))) {
       assert.doesNotMatch(t, /#\s*POD-/, t);
       assert.doesNotMatch(t, / [·—] /, t);
@@ -400,7 +401,7 @@ test('English once: the headings, the tags, the order number, and the switch to 
     assert.match(plain(await page.textContent('#act-count')), /^\d+ entries, Cairo time$/);
     for (const x of await page.$$eval('#act-list .al-time', (els) => els.map((e) => e.textContent.trim()))) assert.match(x, /^\d{1,2}:\d{2} (am|pm)$/, x);
     const job = row(page, 'Job status');
-    assert.match(plain(await job.locator('.al-what').textContent()), new RegExp(`^Job status: ${ORDER.number} · .+: printed$`));
+    assert.match(plain(await job.locator('.al-what').textContent()), new RegExp(`^Job status: ${ORDER.number} · .+: finished$`)); // (QA #335)
     assert.strictEqual(plain(await row(page, 'EID20').locator('.al-who').textContent()), 'Sherif شريف · Management');
     assert.deepStrictEqual(await row(page, 'EID20').locator('.na-tag').allTextContents(), ['Done']);
     assert.deepStrictEqual(await row(page, 'SUMMER15').locator('.na-tag').allTextContents(), ['Sent for approval']);

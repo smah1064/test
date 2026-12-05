@@ -842,6 +842,8 @@
   }
   // Plain items (glasses from stock) keep their count in copies: shown big, so the packer sends them all (QA 28 Nov).
   const plainCount = (item) => Math.max(1, Number(item.copies) || 1);
+  /** QA #326: what goes in the box for one item on the packing card and list: its size lines with their counts, or ×n. */
+  const packCount = (item) => (hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <b class="pack-count" data-pack-count>×${esc(POD.num(piecesOf(item)))}</b>` : '');
   const piecesPill = (item) => (hasQty(item) ? ` <span class="qty-pieces">${esc(countText(item))}</span>` : item.kind === 'blank' ? ` <span class="qty-pieces">${esc(piecesText(plainCount(item)))}</span>` : '');
   /** "Black · M" for one piece, or nothing when the summary below lists the colours and sizes. */
   const colourSizeText = (item) => (hasQty(item) ? [] : [tr(item.color.name), tr(item.size.label), ...(item.kind === 'blank' ? [piecesText(plainCount(item))] : [])]);
@@ -1318,6 +1320,8 @@
   /** The panel's state: { ids, items, mode ('none' | 'nothing' | 'slip'), slip, houseId, channel, formats, due, ... }. */
   let pickSend = null;
   const PICK_KEY = 'pick';
+  /** #329 R2: the piece whose single send was opened from the bar while others stayed ticked ('' otherwise). */
+  let pickAlone = '';
   /** A row the team may tick: waiting to be sent as a whole (no plan, not out, not a plain item), for whoever sends. */
   const pickable = (item) => item && item.status === 'queued' && !item.plan && !item.house && item.kind !== 'blank' && can('production');
   const pickTick = (item) => (pickable(item) ? `<label class="q-tick"><input type="checkbox" data-pick="${esc(item.id)}"${pick.has(item.id) ? ' checked' : ''} aria-label="${esc(t('pq.pick.tick', { product: tr(item.productName) }))}"></label>` : '');
@@ -1337,9 +1341,12 @@
     for (const id of [...pick]) if (!now.some((i) => i.id === id)) pick.delete(id);
     const parts = Q_PARTS[qFilter];
     bar.hidden = !now.length || Boolean(parts && !parts.includes('print'));
-    bar.innerHTML = now.length ? `<span class="q-pick-n" role="status">${esc(POD.plural('pq.pick.count', now.length))}</span>
+    // (#329 R3a: pieces of two orders or more: said at once, «ابعتهم مع بعض» held with its reason, nothing unticked.)
+    const two = new Set(now.map((i) => i.orderId)).size > 1;
+    bar.classList.toggle('q-pick-two', two);
+    bar.innerHTML = now.length ? `${two ? `<p class="na-note q-pick-why" id="pick-why" role="status">${esc(t('pq.pick.oneOrder'))} ${esc(t('pq.pick.oneOrderWay'))}</p>` : ''}<span class="q-pick-n" role="status">${esc(POD.plural('pq.pick.count', now.length))}</span>
       <button type="button" class="btn" data-pick-clear>${esc(t('pq.pick.clear'))}</button>
-      <button type="button" class="btn btn-primary" data-pick-send>${esc(t('pq.pick.send'))}</button>` : '';
+      <button type="button" class="btn btn-primary" data-pick-send${two ? ' aria-disabled="true" aria-describedby="pick-why"' : ''}>${esc(t('pq.pick.send'))}</button>` : '';
   }
   /**
    * A piece's colour and size as its row says them: «أبيض، S». Several colour × size lines (#312): every colour, and the
@@ -1420,7 +1427,11 @@
     if (!housesData || !housesData.houses.length) {
       return `${head}<div class="na-panel-body">${list}<section class="na-card"><p class="muted small" style="margin:0 0 8px">${esc(t('houses.none'))}</p><button class="btn btn-sm" type="button" data-go-tab="houses">${esc(t('houses.goSetup'))}</button></section></div>`;
     }
-    const ch = (k, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="pick-ch" value="${k}" data-pick-channel ${ps.channel === k ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(k === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(k === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
+    // (#329 R3b: several pieces go by WhatsApp: a place's e-mail is greyed with its reason beside it, outside the chip.)
+    const ch = (k, ok) => {
+      const one = k === 'email' && ok;
+      return `<label class="chip-radio ${ok && !one ? '' : 'is-off'}"><input type="radio" name="pick-ch" value="${k}" data-pick-channel ${ps.channel === k && !one ? 'checked' : ''} ${ok && !one ? '' : 'disabled'}> ${esc(t(k === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(k === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>${one ? ` <span class="muted" data-pick-email-one>${esc(t('pq.pick.emailOne'))}</span>` : ''}`;
+    };
     const files = ps.items.map((i) => `<div class="q-pick-files" data-pick-files="${esc(i.id)}"><p class="q-pick-fh">${esc(pieceSaid(i))}</p>
         <div class="send-files">${sendFormats(i).map((f) => `<label class="check-chip"><input type="checkbox" data-pick-format="${esc(i.id)}" value="${f}" ${ps.formats[i.id].has(f) ? 'checked' : ''}> ${esc(sendFileWords(i, null, f))}</label>`).join('')}</div></div>`).join('');
     const custDay = ps.items.map((i) => ((deliveryOf(i) || {}).by || '').slice(0, 10)).filter(Boolean).sort()[0] || '';
@@ -1440,7 +1451,7 @@
         ${list}
         <section class="na-card na-job-send"><fieldset class="q-pick-form"${done ? ' disabled' : ''}><div class="send-panel" data-send-panel="${PICK_KEY}">
           <div class="field send-who"><label>${esc(t('pr.s.who'))}</label>${pickChoices(ps)}</div>
-          <div class="send-grid"><div class="field"><label>${esc(t('houses.via'))}</label><div class="chip-row">${ch('email', Boolean(house && house.email))}${ch('whatsapp', Boolean(house && house.whatsapp))}</div></div></div>
+          <div class="send-grid"><div class="field"><label>${esc(t('houses.via'))}</label><div class="chip-row">${ch('email', Boolean(house && house.email))}${ch('whatsapp', Boolean(house && house.whatsapp))}</div>${house && house.email ? `<p class="muted small" data-pick-wa-only>${esc(t('pq.pick.waOnly'))}</p>` : ''}</div></div>
           <div class="field"><label>${esc(t('houses.files'))}</label>${files}</div>
           <div class="send-grid">
             <div class="field"><label for="pick-due">${esc(t('houses.due'))}</label><input type="date" id="pick-due" data-pick-due value="${esc(ps.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday">${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
@@ -1481,8 +1492,8 @@
     if (el.dataset.pickHouse !== undefined) {
       ps.houseId = el.value;
       const h = findHouse(el.value);
-      if (h) ps.channel = h.prefer;
-    } else if (el.dataset.pickChannel !== undefined) ps.channel = el.value;
+      if (h) ps.channel = 'whatsapp'; // (#329 R3b: several pieces go by WhatsApp, whatever the place prefers)
+    } else if (el.dataset.pickChannel !== undefined) ps.channel = el.value === 'email' ? 'whatsapp' : el.value;
     else if (el.dataset.pickFormat !== undefined) {
       const set = ps.formats[el.dataset.pickFormat];
       if (!set) return;
@@ -1504,7 +1515,7 @@
     if (e.target.closest('[data-pick-clear]')) { pick.clear(); rerenderQueue(); return; }
     const open = e.target.closest('[data-pick-send]');
     if (open) {
-      if (open.disabled) return;
+      if (open.disabled || open.getAttribute('aria-disabled') === 'true') return;
       const items = pickedNow();
       if (!items.length) return;
       open.disabled = true;
@@ -1514,6 +1525,8 @@
         const slip = items.length > 1 ? await pickSlipMode(items.map((i) => i.id)) : { mode: 'single' };
         if (slip.mode === 'single') {
           sendOpen.add(items[0].id);
+          // (#329 R2: opened alone while others are ticked: the panel says why and what to do next.)
+          pickAlone = items.length > 1 ? items[0].id : '';
           openPanel('job', items[0].id, open);
           return;
         }
@@ -1945,7 +1958,7 @@
   function houseLine(item) {
     const h = item.house;
     // To be made again: it came back from a printing house with a problem (QA #66).
-    if (!h && item.redo && item.status === 'queued') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(item.redo.reason)}</bdi></span></div>`;
+    if (!h && item.redo && item.status === 'queued') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi></span></div>`;
     if (!h) return '';
     if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span>${glossCheckLines(item)}</div>`; // ed: raised gloss (#306): what to check on the gloss when it is back
     const d = daysSince(h.at);
@@ -2017,16 +2030,18 @@
       return pill(x.status);
     };
     const giftMark = ` <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b>`;
-    const items = g.items.map((x) => `<li>${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy">` : ''}<span class="gather-item-name"><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}${x.gift ? giftMark : ''}</span>${itemState(x)}</li>`).join('')
+    const items = g.items.map((x) => `<li>${x.previewUrl ? `<img src="${esc(x.previewUrl)}" alt="" loading="lazy">` : ''}<span class="gather-item-name"><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}${packCount(x)}${x.gift ? giftMark : ''}</span>${itemState(x)}</li>`).join('')
       // (Gifts from stock go in the box too: listed so the packer does not forget them.)
       + (g.extras || []).map((x) => `<li><span class="gather-item-name"><bdi>${esc(x.name)}</bdi> <span class="muted small">${esc(extraQty(x))}</span>${giftMark}</span></li>`).join('');
     const when = d.by ? t(d.speed === 'express' ? 'gather.express' : 'gather.standard', { date: day(d.by) }) : '';
     return `<div class="card gather-card ${g.complete ? 'is-complete' : 'is-waiting'}" data-gather="${esc(g.orderId)}">
         <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="gather-who"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}</span> <span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}${waitText ? ` <span class="gather-wait-head small">${esc(waitText)}</span>` : ''}</div>
+        ${g.again ? `<div class="small" data-gather-again><b>${esc(t('again.title'))}</b></div>` : ''}
         ${when ? `<div class="small muted">${esc(when)}</div>` : ''}
         <ul class="gather-items">${items}</ul>
         ${g.complete
-    ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-gather-ship="${esc(g.orderId)}" data-number="${esc(g.orderNumber)}">${esc(t('gather.ship'))}</button>` : ''}<button class="btn" type="button" data-pack="${esc(g.orderId)}">${esc(t('gather.packList'))}</button></div>`
+    ? g.again ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-again-ship="${esc(g.items[0].id)}" data-order="${esc(g.orderId)}">${esc(t('again.ship'))}</button>` : ''}</div>`
+    : `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-gather-ship="${esc(g.orderId)}" data-number="${esc(g.orderNumber)}">${esc(t('gather.ship'))}</button>` : ''}<button class="btn" type="button" data-pack="${esc(g.orderId)}">${esc(t('gather.packList'))}</button></div>`
     : `<p class="gather-wait-line small">${esc(t('gather.shipsWhenAll'))}</p>`}
       </div>`;
   }
@@ -2057,9 +2072,9 @@
     const dlg = document.createElement('dialog');
     dlg.className = 'pack-list';
     dlg.innerHTML = `<h2>${esc(t('gather.packTitle', { n: g.orderNumber }))}</h2>
-      <p>${esc([g.shelf ? t('gather.shelf', { n: POD.num(g.shelf) }) : '', POD.plural('gather.pieces', (g.of || 0) + (g.extras || []).length)].filter(Boolean).join(SEP()))}</p>
+      <p>${esc([g.shelf ? t('gather.shelf', { n: POD.num(g.shelf) }) : '', POD.plural('gather.pieces', g.items.reduce((n, x) => n + piecesOf(x), 0) + (g.extras || []).reduce((n, x) => n + Math.max(1, Number(x.qty) || 1), 0))].filter(Boolean).join(SEP()))}</p>
       <div class="pack-to">${address(c)}${c.phone ? `<br><bdi dir="ltr">${esc(c.phone)}</bdi>` : ''}</div>
-      <ul class="pack-items">${g.items.map((x, i) => `<li><label class="check" for="pk-${i}"><input type="checkbox" id="pk-${i}"> <span><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}${x.gift ? ` <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b>` : ''}</span></label></li>`).join('')}${(g.extras || []).map((x, i) => `<li><label class="check" for="pkx-${i}"><input type="checkbox" id="pkx-${i}"> <span><bdi>${esc(x.name)}</bdi> <span class="muted small">${esc(extraQty(x))}</span> <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b></span></label></li>`).join('')}</ul>
+      <ul class="pack-items">${g.items.map((x, i) => `<li><label class="check" for="pk-${i}"><input type="checkbox" id="pk-${i}"> <span><bdi>${esc(tr(x.productName))}</bdi>${colourSizeText(x).length ? ` <span class="muted small">${esc(colourSizeText(x).join(SEP()))}</span>` : ''}${packCount(x)}${x.gift ? ` <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b>` : ''}</span></label></li>`).join('')}${(g.extras || []).map((x, i) => `<li><label class="check" for="pkx-${i}"><input type="checkbox" id="pkx-${i}"> <span><bdi>${esc(x.name)}</bdi> <span class="muted small">${esc(extraQty(x))}</span> <b class="gift-tag" data-gift-tag>${esc(t('gift.packLine'))}</b></span></label></li>`).join('')}</ul>
       ${(g.giftMessages || []).length ? `<div class="pack-gift" data-pack-gift><b>${esc(t('gift.message'))}:</b>${g.giftMessages.map((m) => `<p><bdi dir="auto">${esc(m)}</bdi></p>`).join('')}</div>` : ''}
       ${(g.giftMessages || []).length ? `<div class="gift-card-print" aria-hidden="true"><h1>${esc(t('gift.cardTitle'))}</h1>${g.giftMessages.map((m) => `<p dir="auto">${esc(m)}</p>`).join('')}<div class="mark">ebda3.me</div></div>` : ''}
       <div class="row pack-btns"><button class="btn btn-primary" type="button" data-pack-print>${esc(t('gather.packPrint'))}</button>${(g.giftMessages || []).length ? `<button class="btn" type="button" data-gift-card>${esc(t('gift.printCard'))}</button>` : ''}<button class="btn" type="button" data-pack-close>${esc(t('acc.close'))}</button></div>`;
@@ -2243,7 +2258,7 @@
         h.needsSample && !(h.sample && h.sample.ok) ? P('house-sample', t('house.waitsSample')) : '',
       ];
     } else if (!h && item.redo && item.status === 'queued') {
-      second = [P('jl-redo', t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(item.redo.reason || '')}</bdi>`];
+      second = [P('jl-redo', t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi>`];
     } else second = [proc];
     second = second.filter(Boolean);
     // 3. Only when late, in red: the printer's or workshop's day and / or the customer's.
@@ -2285,33 +2300,44 @@
    * pay, the customer's reference when they said they paid, until when it waits, and "Payment received".
    */
   const PAY_WAY = (m) => t('pay.way.' + m);
+  /** #329 R1: a transfer to check (sent, not confirmed, nothing waiting for Management), as «كل الطلبات» splits them. */
+  const isTransferCheck = (it) => Boolean(it.payment && it.payment.status === 'checking' && !it.payment.approval);
   function renderAwaitingPay(q) {
     const items = q.awaitingPayment || [];
-    $('awaiting-pay').hidden = !items.length;
     const byOrder = new Map();
     for (const it of items) if (!byOrder.has(it.orderId)) byOrder.set(it.orderId, it);
-    $('awaiting-pay-list').innerHTML = [...byOrder.values()].map((it) => {
+    const first = [...byOrder.values()];
+    const waiting = first.filter((it) => !isTransferCheck(it));
+    const checking = first.filter(isTransferCheck);
+    $('awaiting-pay').hidden = !waiting.length;
+    $('awaiting-check').hidden = !checking.length;
+    const row = (it, inCheck) => {
       const p = it.payment || {};
       // (The amount is checked in the order's payment box, never one click here: owner, 28 Nov: QA #30.)
       // (Recorded and waiting for Management's approval of an overpayment: said as «كل الطلبات» says it. #282 F14)
-      const shot = p.approval ? ` <span class="pill pay-check">${esc(t('dpay.pill.approval'))}</span>` : p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
+      // (#329 R1: in «تحويلات للمراجعة» the heading says it, so no pill on every row.)
+      const shot = p.approval ? ` <span class="pill pay-check">${esc(t('dpay.pill.approval'))}</span>` : p.status === 'checking' && !inCheck ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
       // (Still in Review: said, so the job is looked at there too. QA #46.)
       const inReview = items.some((x) => x.orderId === it.orderId && ['review', 'awaiting_approval', 'changes_requested'].includes(x.status)) ? ` ${pill('review')}` : '';
       return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${it.customer && it.customer.name ? `<div class="muted small pay-row-who"><bdi>${esc(it.customer.name)}</bdi></div>` : ''}${shot}${inReview}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
         ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-open="${esc(it.orderId)}" data-number="${esc(it.orderNumber)}">${esc(t('dpay.open'))}</button>` : ''}</div>`;
-    }).join('');
+    };
+    $('awaiting-pay-list').innerHTML = waiting.map((it) => row(it, false)).join('');
+    $('awaiting-check-list').innerHTML = checking.map((it) => row(it, true)).join('');
   }
-  $('awaiting-pay-list').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-pay-open]');
-    if (b) openOrderPanel(b.dataset.payOpen, b);
-  });
+  for (const id of ['awaiting-pay-list', 'awaiting-check-list']) {
+    $(id).addEventListener('click', (e) => {
+      const b = e.target.closest('[data-pay-open]');
+      if (b) openOrderPanel(b.dataset.payOpen, b);
+    });
+  }
   // ---------- Production's filters (Management, 30 Nov 2026: "it goes down to all the work but I don't know which one") ----------
   // Each button above the lists is a filter: the one pressed stays marked, a line says what is shown with «اعرض الكل»,
   // and only its work shows (late: only the late jobs and orders, ready to ship apart from waiting for an item). «الكل»
   // first, marked when the screen opens. Kept while the screen draws itself again every 15 seconds.
   let qFilter = 'all';
   /** Which parts of the screen each filter shows (data-q-part in admin.html). */
-  const Q_PARTS = { all: null, late: ['printing', 'print', 'back', 'ship'], pay: ['pay'], print: ['print'], printing: ['printing'], back: ['back'], ship: ['ship'], waitItem: ['ship'] };
+  const Q_PARTS = { all: null, late: ['printing', 'print', 'back', 'ship'], pay: ['pay'], check: ['check'], print: ['print'], printing: ['printing'], back: ['back'], ship: ['ship'], waitItem: ['ship'] };
   // Late: past the customer's day, or (#123 4.1 / #114) out at a printer or workshop past the day agreed with it and not
   // ready yet, as its own row and «عند المطابع والورش» say.
   const lateAtHouse = (i, today) => [i.house, ...((i.plan && i.plan.jobs) || []).map((j) => j.house)].some((h) => h && h.state === 'away' && h.step !== 'ready' && h.due && h.due < today);
@@ -2325,7 +2351,9 @@
     const counts = {
       review: reviewCount || 0,
       late: lateItems(q.printing).length + lateItems(q.waiting).length + lateItems(q.back).length + lateOrders.length,
-      pay: new Set((q.awaitingPayment || []).map((i) => i.orderId)).size,
+      // (#329 R1: the orders nobody paid and the transfers to check, each tile matching its own group.)
+      pay: new Set((q.awaitingPayment || []).filter((i) => !isTransferCheck(i)).map((i) => i.orderId)).size,
+      check: new Set((q.awaitingPayment || []).filter(isTransferCheck).map((i) => i.orderId)).size,
       // (The owner's four counts, QA #42: waiting, printing, orders ready to ship, orders waiting for an item.)
       print: (q.waiting || []).length,
       printing: (q.printing || []).length,
@@ -2333,7 +2361,7 @@
       ship: (q.gather || []).filter((g) => g.complete).length,
       waitItem: (q.gather || []).filter((g) => !g.complete).length,
     };
-    const keys = ['all', 'review', 'late', 'pay', 'print', 'printing', 'back', 'ship', 'waitItem'].filter((k) => k !== 'pay' || counts.pay || qFilter === 'pay');
+    const keys = ['all', 'review', 'late', 'pay', 'check', 'print', 'printing', 'back', 'ship', 'waitItem'].filter((k) => !['pay', 'check'].includes(k) || counts[k] || qFilter === k);
     // Paying in advance with no transfer details saved: nobody can order; Management is told where to fix it (QA #30).
     const noWay = POD.payment.transfer === false && can('payments');
     $('stats').innerHTML = (noWay ? `<p class="notice pay-noway" style="flex-basis:100%">${esc(t('dpay.noWay'))}</p>` : '') + keys.map((k) => {
@@ -2357,13 +2385,16 @@
     if (f === 'all') line.hidden = true;
     else {
       const n = counts[f];
-      const unit = ['ship', 'waitItem', 'pay'].includes(f) ? 'q.orders' : 'q.jobs';
+      const unit = ['ship', 'waitItem', 'pay', 'check'].includes(f) ? 'q.orders' : 'q.jobs';
       line.hidden = false;
       line.innerHTML = `<span>${esc(t('q.showing'))} <b>${esc(t(`q.what.${f}`))}</b> (${esc(POD.plural(unit, n))})</span><button type="button" class="link-btn q-all" data-q-filter="all">${esc(t('q.showAll'))} ✕</button>`;
     }
     const parts = Q_PARTS[f];
     for (const el of document.querySelectorAll('#tab-queue [data-q-part]')) el.hidden = Boolean(parts) && !parts.includes(el.dataset.qPart);
-    if (parts) $('awaiting-pay').hidden = !parts.includes('pay') || !(q.awaitingPayment || []).length;
+    if (parts) {
+      $('awaiting-pay').hidden = !parts.includes('pay') || !$('awaiting-pay-list').children.length;
+      $('awaiting-check').hidden = !parts.includes('check') || !$('awaiting-check-list').children.length;
+    }
     // (Late: a part with nothing late is left out, heading and all.)
     if (f === 'late') {
       for (const el of document.querySelectorAll('#tab-queue [data-q-part="printing"]')) el.hidden = !shown.printing.length;
@@ -2448,6 +2479,7 @@
   }
   function closePanel(byBack) {
     byBack = byBack === true;
+    pickAlone = ''; // (#329 R2)
     const back = panel.from;
     const key = panel.fromKey;
     if (panel.back) { const done = panel.back; panel.back = null; if (!byBack) done(); }
@@ -2616,7 +2648,7 @@
       state = `<span class="pill">${esc(t('plan.waitStep', { n: POD.num(n) }))}</span>`;
       cls = ' wait';
     }
-    const redo = !job.done && !h && (job.redos || []).length ? `<div class="muted small">${esc(t('plan.redoneFor', { why: job.redos[job.redos.length - 1].reason }))}</div>` : '';
+    const redo = !job.done && !h && (job.redos || []).length ? `<div class="muted small">${esc(t('plan.redoneFor', { why: redoWhy(job.redos[job.redos.length - 1]) }))}</div>` : '';
     // (#123 3.1 / #118: the box says its part and step, for a phone where the grid stacks.)
     const pt = plan.parts.find((x) => x.id === job.part);
     const sn = plan.steps.findIndex((x) => x.id === job.step) + 1;
@@ -2814,6 +2846,7 @@
         <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
         ${panelX()}
         <div class="na-job-sub"><span>${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of })].join(SEP()))}</span> <button class="link-btn" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
+        ${pickAlone === item.id ? `<p class="na-note na-pick-alone" role="status" data-pick-alone>${tIsolated('pq.pick.alone', {}, { product: title })}</p>` : ''}
         ${houseLine(item)}${whLine(item)}${whActs(item)}${sampleNote(item)}
       </header>
       <div class="na-panel-body">
@@ -3699,6 +3732,7 @@
         await adminApi(`/api/admin/items/${encodeURIComponent(id)}/again`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
         await fetchOrders();
         rerenderOrders();
+        if (tab === 'queue' || tab === 'today') refresh(); // (QA #332: the remade piece's card on «الإنتاج» goes)
         toast(t(d.againShip ? 'again.shippedDone' : 'again.deliveredDone'));
       } catch (err) { if (!sentForApproval(err)) toast(err.message, 'error'); } finally { delete d.busy; }
       return;
@@ -4661,6 +4695,8 @@
         ${printUrl ? `<button class="btn btn-sm" type="button" data-download="${esc(printUrl)}?format=merge-csv">⬇ ${esc(t('rv.csv'))}</button>` : ''}
       </section>`;
   }
+  /** QA #334: why a piece is made again, the problem's kind in the reader's language (a remake from «مشاكل العملاء»). */
+  const redoWhy = (r) => (r && r.kind && hasStr('prb.kind.' + r.kind) ? `${t('prb.kind.' + r.kind)}${r.note ? `: ${r.note}` : ''}` : (r && r.reason) || '');
   // ---------- #306 (M5): "let our team place the gloss" on the Review card ----------
   /** Has the team drawn the gloss on every side it places it on? (A gloss layer on each: its proof has the gloss.) */
   const teamDrawn = (item) => Boolean(item.glossTeam && item.glossTeam.sides.every((id) => (item.sides || []).some((sd) => sd.process === 'spot-uv' && sd.on === id)));
