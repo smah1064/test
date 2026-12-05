@@ -89,6 +89,8 @@
       S.res = res;
       S.sheet = { x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10, w: Math.round(w * 10) / 10, h: Math.round(T.h * vt[3] * 10) / 10, mm: Math.round((w / lh.size.wMm) * 100) / 100 };
     });
+    // today's own switch drawn once (the pill and the panel's switch appear with the option)
+    E.setGlossLayer(true); await wait(150); E.setGlossLayer(false);
     numbers(lh.cases.main.pack);
     await wait(200);
   }
@@ -100,7 +102,7 @@
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const re = new RegExp('(^|[^0-9٠-٩٬,.])(' + [100, 250, 500].map((n) => D.num(n, S.lang)).join('|') + ')(?=\\s)');
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.parentElement.closest('script, style, #stage, .el-strip, .finish-rows, .panel, .flyout, #toast-root')) continue;
+      if (n.parentElement.closest('script, style, #stage, .el-strip, .finish-rows, .flyout, #toast-root, #prod-options, #sec-check, .layers')) continue;
       if (re.test(n.textContent)) n.textContent = n.textContent.replace(re, '$1' + now);
     }
   }
@@ -177,6 +179,7 @@
   /** The words and parts the mock writes over today's, last thing before a picture. */
   function dress(o) {
     o = o || {};
+    S.dressed = o;
     // the pill's second word
     const halves = $('method-pill').querySelectorAll('.side-tab');
     if (halves[1]) halves[1].textContent = t('finish.layer');
@@ -207,6 +210,16 @@
     if (o.floatBar === false) $('float-bar').classList.add('fae-off'); else $('float-bar').classList.remove('fae-off');
   }
 
+  /** Last thing before the picture: the editor's own late redraws are over, so the mock's words go on once more; today's
+   * problem outlines are for the unseen stand-in objects, not for the design, and are left out. */
+  async function last() {
+    S.seen = (st.issues || []).map((i) => i.key || i.type || i.id || '?');
+    st.issues = [];
+    dress(S.dressed);
+    c.requestRenderAll();
+    await wait(150);
+  }
+
   /** Percent of the sheet each finish in use covers, counted from the drawing (a foil's colours together). */
   function coverage() {
     const out = {};
@@ -227,7 +240,7 @@
   const addedText = (pass, price, qty) => t('finish.added', { finish: D.passName(pass, S.lang), price: D.money(price, S.lang), for: t('qty.copiesFor.many', { n: D.num(qty, S.lang) }) });
 
   /** What the last render drew: each finished part's tier and shorter side, and the sheet's box. */
-  const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { fit: S.fit, sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth }; };
+  const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { fit: S.fit, issues: S.seen, sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth }; };
 
-  window.FAE = { S, init, layer, passes, select, strip, fit, dress, coverage, worst, toast, addedText, report, numbers, label, wait, t };
+  window.FAE = { S, init, layer, passes, select, strip, fit, dress, last, coverage, worst, toast, addedText, report, numbers, label, wait, t };
 })();

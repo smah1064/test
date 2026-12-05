@@ -72,7 +72,8 @@ async function shoot(browser, { shop, lang, img, frame, out, height, arg }) {
   const o = await open(browser, { shop, lang, width: f.width, height: height || (f.width < 500 ? 780 : 768) });
   if (o.skipped) return o;
   await o.page.evaluate(f.run, arg || null);
-  await o.page.waitForTimeout(500);
+  await o.page.waitForTimeout(700);
+  await o.page.evaluate(() => window.FAE.last());
   const report = await o.page.evaluate(() => window.FAE.report());
   const checks = await o.page.evaluate(() => {
     const cut = [], small = [];
