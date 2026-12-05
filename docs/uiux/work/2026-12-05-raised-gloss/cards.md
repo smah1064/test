@@ -11,7 +11,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
 **3D raised gloss in the design editor: what the customer sees, and five choices only you can make.**
 **Reply with "yes for G1 to G8", or a no (or another name for G6) for any of them.**
 **A yes approves the design only. It goes to the main chat for building only after you also say "send it".**
-**The pictures are in Arabic; each one has an English twin with the same name ending in "en".**
+**The pictures are in Arabic; each one has an English twin with the same name, "en" in place of "ar".**
 
 ## The design (G1)
 
@@ -25,16 +25,14 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
      بتحسّها بإيدك، على الأجزاء اللي تختارها بس: اسم أو لوجو أو إطار.»).
   2. **What it changes.** She taps «الوجهين». The price at the bottom becomes ٤٣٠ ج.م. at once, and a line says
      «بينتج مخصوص ليك، واللمعة البارزة بتزوّد حوالي ٣ أيام شغل.» Matte lamination is chosen for her and is included
-     in the price. The choices that do not work with gloss (no lamination, glossy lamination, glossy white and kraft
-     paper) turn grey with «مش مع اللمعة», and one line says why: the shine shows best, and sticks best, on a matte
-     surface. A short message «خلّينا السلوفان مط عشان اللمعة.» has «تراجع» to undo it all.
+     in the price. The choices that do not work with gloss turn grey: no lamination and glossy lamination say «مش مع اللمعة», and under the papers one line names glossy white and kraft and says why: the shine shows best, and sticks best, on a matte surface. A short message «خلّينا السلوفان مط عشان اللمعة.» has «تراجع» to undo it all.
   3. **Nothing glossed yet.** She closes the choices. A switch «طباعة | لمعة» now sits on the design, with the line
      «اللمعة شغالة على الوش الأمامي. دوس لمعة عشان تختار إيه اللي يلمع.» She taps «لمعة»: her print fades, the edge
      where gloss is not allowed is marked «حافة», a bar shows ٠٪, and the hint says «لسه مفيش حاجة بتلمع. دوس على أي
      كلمة أو لوجو.»
   4. **Choosing what shines.** She taps her name and her logo: each gets a violet mark and a tick «اللمعة على ده». She
      can also draw a border that only shines, with no ink under it. If she changes or moves the name, its gloss moves
-     with it. The bar shows how much of the side shines: «اللمعة على ١٨٪ من الوش الأمامي» with «تمام».
+     with it. The bar shows how much of the side shines: «اللمعة على ٢١٪ من الوش الأمامي» with «تمام».
   5. **A photo cannot shine.** She taps her photo: the tick is off and cannot be turned on, with the line «الصور مش
      بتاخد لمعة بارزة. استخدم لوجو بخلفية شفافة أو شكل.» A logo with a transparent background can: its whole solid
      shape shines.
@@ -58,8 +56,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
   size, line width, distance from the edge and the fold, 30% and 50%) is kept in one place, so the printer's test can
   change a number without changing the design. Undo works for every gloss step. The design works with either answer
   to G2 to G6.
-- **Not covered:** the other 17 products that can take gloss (they come in two later waves, each with its own
-  picture), and everything listed under "Not drawn yet" below.
+- **Not covered:** the other 17 products that can take gloss (they come later, a few at a time, each with its own picture), and everything listed under "Not drawn yet" below.
 - **Changes something you approved?** It adds to the editor; nothing is removed. The switch «طباعة | لمعة» works like
   the Print / Embroidery switch the editor already has; embroidery does not change. One thing is new: a choice (gloss)
   changes and greys out other choices (paper, lamination). The proof page gains a second tick, on gloss items only.
@@ -74,8 +71,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
   AFTER: folded card, the fold band · `g07-desktop-ar-1366.webp` AFTER: on a computer · `g11b-preview-3d-ar-360.webp`
   AFTER: the shine in the preview · `g12-proof-ar-1366.webp` AFTER: the proof, three views and two ticks.
 - **Also drawn (not on this card):** `g02b` the greyed papers · `g04b` the list of what must be fixed · `g05b` the card
-  behind the warning · `g06b` a logo that can shine · `g08` the back on a computer · `g09b` the fold check · `g09c` the
-  inside of a folded card · `g10` and `g10b` the folded card on a computer, greyed papers · `g11a` the three views in
+  behind the warning · `g06b` a logo that can shine · `g08` the back on a computer · `g09b` the fold check · `g07b` the check list on a computer · `g09c` the inside of a folded card · `g10` and `g10b` the folded card on a computer, greyed papers · `g11a` the three views in
   the preview. Each in Arabic and English.
 
 ## Five choices the design works with either way (G2 to G6)
@@ -88,8 +84,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
   the back has no Gloss side in its switch and one line says the gloss is on the front only. Nothing else changes.
 - **Changes something you approved?** No.
 - **We recommend:** both sides. The build is the same switch on each side, so the extra work is small, and a second
-  side costs the customer more. The research picks neither; it notes that two big online printers began with the
-  front only, and suggests the second side cost about 30% more than the first.
+  side costs the customer more. The research picks neither; it notes that two big online printers (Vistaprint and GotPrint) sell gloss on the front only, and suggests the second side cost about 30% more than the first.
 - **Effort:** small on top of G1.
 - **Pictures:** none of its own; G1's pictures show both sides.
 
@@ -158,8 +153,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
   the printer says it works; the fold band drawn 6 mm from the fold.
 - **Where the request and the research give different numbers** (nothing picked; the pictures use the request's):
   - Small Arabic text: the request stops gloss text under 10 pt; the research says 12 pt for Arabic.
-  - The edge: the request says 3 mm; the research says 3 mm, or the product's own margin if bigger (folded cards
-    3.8 mm, certificates 7.6 mm).
+  - The edge: the request says 3 mm; the research says 3 mm, or the product's own margin if bigger (folded cards 3.8 mm, certificates 7.6 mm). The folded-card pictures show the card's own 3.8 mm, because that margin is already on the page today.
   - Invitations: the request allows gloss on front and back; the research says front (back allowed).
   - The fold: the request says a 6 mm band on each fold; the research says 3 mm each side of it, which leaves only
     3 mm on a folded cover.
@@ -174,7 +168,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
 - Turning gloss off when parts already shine (a question first, then undo), and changing "both sides" to "front".
 - "Let our team place the gloss" with its note box (if G4 is yes).
 - A design uploaded as one picture; adding a shape or text that only shines.
-- The other checks: lines too thin, shadows and fades, big solid areas, gloss over a photo.
+- The other checks: lines too thin, shadows and fades, gloss over a photo.
 - A stop on one side while the other side has problems too; the proof's second tick left empty.
 - Holes, tassels, staples, spines and spaces for writing by hand (bookmarks, gift vouchers, booklets); folders.
 - A black card (if G3 is yes); soft-touch (if G5 is yes).
@@ -197,16 +191,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
 
 ## Notes for the chief of staff
 
-1. **File names of the two new frames are my guess.** `g00-today-ar-360.webp` and `g02c-…-ar-360.webp` did not exist
-   when I wrote this (checked `img/`, 5 Dec morning). Replace both with the real names before the script runs. If
-   g02c comes as two files (print side, gloss side), use the gloss-side one in G1 and list the other under "Also
-   drawn".
-2. **Pictures I looked at were the versions before the redraw** (g01, g02, g03, g04, g07, g09, g12 opened): they still
-   show +120 / +160 and a total of 360. The card's words use ruling 6 (+180 / +230, total 430; folded 480 + 90 = 570).
-   Please check in the redrawn files: g01 and g02 chips and totals; g02's toast now reads «خلّينا السلوفان مط…»; g03's
-   bar reads «من الوش الأمامي»; g09's band is 6 mm and reads unlike the edge; g11b shows the shine without the ink
-   changing colour; g12 shows the gloss line in its summary. Not opened at all: g05, g06a, g11b, and every English twin.
-3. **G1 uses 12 pictures including BEFORE.** g07 (computer) took the place of g11a (preview views) because the proof
+3. **G1 uses 13 pictures including BEFORE** (the two g02c frames; it was 12 when written). g07 (computer) took the place of g11a (preview views) because the proof
    g12 shows the three views again. g05 is cited in Arabic though spec §9 lists picture 5 as English first; both
    exist.
 4. **g03x (the tint on a black card) is left off the sheet.** G3 is "not drawn", and QA finding 28 failed its contrast.

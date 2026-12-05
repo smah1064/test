@@ -181,3 +181,113 @@ Recommendation:
 - Black card (with the white hatch of finding 28); soft-touch chip.
 - The biggest case: a long Arabic name glossed small, 1000 cards, both sides, grouped list items.
 - The «بيتفتح» change moving the band with a title caught in it (journey B step 7).
+
+---
+
+## Re-verdict after the redraw (5 Dec)
+
+QA reviewer, 5 Dec 2026. I opened all 49 pictures again (the 41 old names plus g00, g02c-1, g02c-2 and g07b, both languages) and zoomed the parts in question. Measurements were made on the pixels (scripts in the scratchpad `qa/`). I did not take the notes' word for any fix. g02's scroll position is ignored, as asked.
+
+### Verdict: PASS WITH FIXES
+
+- The four reasons for the first fail are gone. The missing state is drawn (g02c). The fold band is 6 mm and reads unlike the edge. The prices tell one story (200 → 430, 480 → 570). The meters are counted from what is drawn.
+- **Still blocking before Management sees the sheet:** 5 picture fixes by designer B (37 to 41) and 2 text fixes in cards.md (49, 50).
+- **Should fix:** 42 to 48 and 51 to 56. They can be done now or at the build file, but should be done before the build file goes out.
+- **Notes for the build file:** 57 to 60.
+- **Designer A:** nothing left that blocks.
+
+### The 36 findings
+
+| # | Status | What I saw |
+|---|---|---|
+| 1 | Fixed | g02c-1 shows the pill and the note. g02c-2 shows the empty Gloss layer: ghost, «حافة», 0%, hint and `gloss.follows`, chip "Nothing to check yet". New fault in it: 42. |
+| 2 | **Not fixed (Arabic)** | EN: the logo shows a clear streak, the border a raised line, and the name only a faint touch on the "a" of "Hassan". AR (the picture cards.md cites): the logo has **no band at all**, only a rim; the name looks chrome. See 37. |
+| 3 | Fixed | g09 fold band measured about 24 image px (12 CSS px), about 6 mm, against an edge band of about 15 image px. No gloss-only frame. |
+| 4 | Fixed | «سيب ٦ مم جنب الطيّة من غير لمعة» / "Keep 6 mm next to the fold free of gloss". |
+| 5 | Fixed | g08: the matte chip has no price; the why-line and the "included" line are there. Leftover: 54. |
+| 6 | Fixed | g10: 36% in both languages. My count of what is drawn: 35.6%. |
+| 7 | Fixed | g05b: 37% / 36%, and the shape is clear of the photo. New fault in it: 43. |
+| 8 | Fixed | g03 EN: the name's gloss is 3.5 mm from the border. |
+| 9 | Fixed | English uses “…” on g04b and g05. |
+| 10 | **Fixed differently, not acceptable** | One layout everywhere now, but on B's pictures the photo sits lower and **touches the gloss border**. See 38. |
+| 11 | Fixed | g12 summary: "3D raised gloss: Both sides" and "Lamination: Matte (included)", in both languages. |
+| 12 | Fixed | Ruling 6 sets +180 / +230; cards.md states that the gloss itself is +120 / +170. |
+| 13 | Fixed | cards.md: "Violet only marks where the gloss goes…". |
+| 14 | Fixed | g09c shows "This side is fine · check: Cover". New fault in it: 40. |
+| 15 | Fixed | g06a/g06b have the border back; 21% / 19%, same as g03. |
+| 16 | Fixed | g04b shows the same canvas as g04 behind the sheet. |
+| 17 | Fixed | g04b has the ⚠ big-area item, chip 4. g10 has chip 2. |
+| 18 | Fixed | Flat fill, dash-dot fold line, label that stays, legend "Fold: no gloss". Weakness: 57. |
+| 19 | Fixed | «حافة» / "Edge" is on A's pictures. New fault: 55. |
+| 20 | Fixed | Sentences use lowercase "front", "cover". |
+| 21 | Fixed | g09b order is meter, list, legend. g07b puts the meter in its own dock section above: acceptable. |
+| 22 | Fixed | Swatch rings measured `#61626b` / `#646665`, about 5:1. The why-line names the papers in both products. |
+| 23 | Fixed differently, acceptable | The outline now hugs the glyphs. At proof size the name still looks heavy (g11a AR, g12 EN "Gloss over the artwork"), but no longer doubled. |
+| 24 | Fixed | «خلّينا السلوفان مط عشان اللمعة.» |
+| 25 | Fixed | «٨ نقط», «١٠ نقط», «١١ نقطة», «١٢ نقطة». |
+| 26 | Fixed | «الوش ده مش بياخد لمعة: ده الوش اللي من جوه.» |
+| 27 | Fixed | «الوش الأمامي» in meter, toast and checks; «الأمام» only on tabs and chips. |
+| 28 | Fixed | g03x: hatch and trim are white on black. (Still left off the sheet: right.) |
+| 29 | Fixed | Each dialog line starts with «الأمام:» / "Front:". |
+| 30 | Fixed | g07 shows the option row, switch and meter; g07b shows the legend and list. |
+| 31 | Fixed | g12: side name above each group. |
+| 32 | Fixed | One toast width in both languages. |
+| 33 | Fixed | g05b AR: 1 mm gap visible between name and subtitle. |
+| 34 | Note (build) | Unchanged: dialog buttons 36 / 39 px. |
+| 35 | Note (build) | Unchanged: «موافق، اطبعوه». cards.md quotes it; the build file asks Management separately. |
+| 36 | Note (build) | Unchanged. |
+
+### New findings
+
+| # | Picture(s), language | What is wrong | Exact fix | Who | |
+|---|---|---|---|---|---|
+| 37 | g11b AR (cited in cards.md G1), EN | AR: the logo disc has no highlight band, only a 1 px rim, so a glossed logo looks matte. EN: the name gets the band only on one letter ("a"), so the name does not read as shiny at a glance. The cards promise "she sees the shine on the glossed parts". | AR: draw the second band (20% of the card's width) across the logo as in EN; it lies on the left in both. Both: widen the band over the name to 14% of the card's width, or place it so it crosses at least three letters of the name. Keep the ink at 100%. | B | **must fix before Management** |
+| 38 | g07, g07b, g11a, g11b, g12 (AR, EN) | The photo touches the gloss-only border. g07 EN: photo ends at y=560, border starts at y=561 (0 mm). g11a/g12 "Gloss over the artwork": the border runs over the photo's corner. That is gloss on a photo, the new stop of ruling 10, while the chip says "Ready to print". A's card keeps 2.7 mm (photo 66 wide, top 344). | Use A's numbers: photo 66 units wide, top at 344, so it keeps 2.7 mm from the border on every picture of B. | B | **must fix before Management** |
+| 39 | g10 AR, g10b AR | The title «شكراً من القلب» reaches about 7 px (about 2.4 mm) into the fold band on the right (band from x=803, tint to x=810). No red outline; the chip counts only 2 (coverage and big area). A gloss shape in the fold band with no stop says the rule is not kept. EN is fine (3.5 mm clear). | Shorten or move the AR title so its tint ends at least 1 mm before the band, as in EN. Keep the chip at 2. | B | **must fix before Management** |
+| 40 | g09c EN | The check chip "This side is fine · check: Cover" overlaps the "Inside" tab, which reads "Insid". | Put the chip on its own row under the tabs (AR fits), or shorten it as today's chip does at 360. Nothing may cover the tab. | B | **must fix before Management** |
+| 41 | g08 AR/EN | On the back, the logo disc's top (y≈250) runs over the gloss-only border (inner edge y≈262): two glosses touch (gap 0, under 2 mm), yet the chip says "Ready to print". | Move the logo down so its tint keeps at least 2 mm (about 14 px at this zoom) from the border, as on A's back. | B | **must fix before Management** |
+| 42 | g02c-2 AR/EN | At 0% the meter carries the green tag «تمام» / "Good". With +230 paid and nothing shining, "Good" is wrong. | No tag at 0% (meter text and empty bar only). The UX designer adds to spec §4.2: "at 0% the meter shows no tag". | A, UX | should fix |
+| 43 | g05b AR/EN | The new gloss-only rectangle sits under 2 mm from other glosses. AR: about 0.7 mm below the subtitle tint and about 1.9 mm above the phone tint. EN: about 1.6 mm above the phone tint. None of these gaps is in the warning list. | Move or shrink the rectangle so it keeps at least 2 mm (about 15 image px) from the subtitle and the phone. Coverage stays 35 to 45%. | A | should fix |
+| 44 | g10 AR/EN | The line «السلوفان المط داخل في السعر.» / "Matte lamination is included in the price." was there before and is gone now (spec journey B step 3). | Put it back under the days line, as in the first round. | B | should fix |
+| 45 | g10b EN | The "Opens" chip that is chosen ("From the left (English)") is cut off below the panel's edge. Only "From the right (Arabic)", unchosen, shows. This is the one picture that explains why the fold is on the left. | Scroll the panel so both "Opens" chips show, the chosen one included. | B | should fix |
+| 46 | g07 AR vs g03 AR | The same front reads ٢٢٪ on g07 and ٢١٪ on g03. (g09 AR ٩٪ / EN 10% is acceptable: different text.) | g07 AR: ٢١٪ (same shapes as g03). | B | should fix |
+| 47 | g06a AR, g06b AR/EN | The real DPI badge sits under the gloss border and the «حافة» / "Edge" label. It reads as a green blob with cut text. | For these pictures, hide the zone label (it fades in the real editor), or move the photo/logo selection so the badge is clear. | A | should fix |
+| 48 | g03 AR/EN, g06b | The «حافة» / "Edge" pill covers the gloss border's top line and the selection's rotate stem. | Put the label on the band's left third (away from the selection), or show it only on g02c-2, where nothing is selected. | A | should fix |
+| 49 | cards.md G1 step 4 | It quotes «اللمعة على ١٨٪ من الوش الأمامي». The picture it cites (g03 AR) shows ٢١٪. | See the cards.md table: OLD/NEW 1. | Chief of staff | **must fix before Management** |
+| 50 | cards.md G2 | "it notes that two big online printers began with the front only" misstates the research. It says front only is what Vistaprint and GotPrint **do** (today), not where they began. | OLD/NEW 2. | Chief of staff | **must fix before Management** |
+| 51 | cards.md "Not drawn yet" | Lists "big solid areas" as not drawn. g04b and g10 show it. | OLD/NEW 3. | Chief of staff | should fix |
+| 52 | cards.md G1 "Not covered" | "they come in two later waves". The 17 others are in all three waves (wave 1 still has postcards, invitations and four more). | OLD/NEW 4. | Chief of staff | should fix |
+| 53 | cards.md header and G1 step 2 | The header says the English twin's name "ends in en": it does not (`…-en-360.webp`). Step 2 says greyed papers carry «مش مع اللمعة»: on papers the tag is hidden; the line names them instead. "Also drawn" leaves out g07b. The edge line says the pictures use the request's numbers, but folded cards show the card's own 3.8 mm. | OLD/NEW 5 to 8. | Chief of staff | should fix |
+| 54 | g08 AR/EN | The greyed "Glossy lamination" chip still shows "+EGP 60" / «+٦٠ ج.م.»; g02 shows none. | No price on greyed chips, as g02. | B | should fix |
+| 55 | g03, g05b, g06 | Covered by 47 and 48. | | A | should fix |
+| 56 | cards.md "Notes for the chief of staff" | Notes 1 and 2 are out of date (g00 and g02c exist; prices redrawn). They sit under the owner's text, so they are not read by him. | Delete notes 1 and 2 before sending. | Chief of staff | should fix |
+| 57 | g09, g10 (fold band) | The flat fill is `#e7e9ed` on paper `#fbf9f5`, 1.16:1. In the stop state (g09) the band is clear at a glance because of the red outline, the label and flat-against-hatch. In the calm state (g10) it rests on the thin dash-dot line and the label. | Build file: fill at least `#d9dce3` (or `#e3e6ec` at 100% with a 1 px `--line` inner edge), so the calm band reads at 3:1 against the edge hatch. | DS specialist | note for the build file |
+| 58 | g09c AR | The chip says «الوجه ده تمام · راجع: الغلاف» (today's string, `i18n.js:1105`), and the line under it says «الوش ده…». Two words for "side" on one screen. | Build file: align today's string to «الوش ده تمام · راجع: الغلاف», with the owner's OK as a change to existing text. | (build) | note for the build file |
+| 59 | g11b | The 3D shine is a drawing (two bands). | Build file: the renderer must clip the highlight to the gloss mask, so every glossed part lights at some angle while turning. | (build) | note for the build file |
+| 60 | g04 | The chip counts 4 while the stop toast counts 3 (stops only). That is correct by the spec. | Build file: say that the toast counts stops only and the chip counts everything. | (build) | note for the build file |
+
+### Your two questions after the redraw
+
+- **g11b:** partly. EN reads as shiny on the logo and the border; the name barely. AR shows no shine on the logo. Fix 37, then yes.
+- **Fold band:** on g09 (phone), yes at a glance. It is 12 CSS px against 7.6 px, a flat band against a hatched one, with the label and the red outline. The designer's 11.9 / 7.6 px is right for a 105 mm cover. On g10 (computer, calm state) it is visible but weak (57). Acceptable for the sheet.
+
+### cards.md: exact changes (8)
+
+| # | OLD | NEW |
+|---|---|---|
+| 1 (must) | «اللمعة على ١٨٪ من الوش الأمامي» with «تمام». | «اللمعة على ٢١٪ من الوش الأمامي» with «تمام». |
+| 2 (must) | The research picks neither; it notes that two big online printers began with the front only, and suggests the second side cost about 30% more than the first. | The research picks neither; it notes that two big online printers (Vistaprint and GotPrint) sell gloss on the front only, and suggests the second side cost about 30% more than the first. |
+| 3 | - The other checks: lines too thin, shadows and fades, big solid areas, gloss over a photo. | - The other checks: lines too thin, shadows and fades, gloss over a photo. |
+| 4 | the other 17 products that can take gloss (they come in two later waves, each with its own picture) | the other 17 products that can take gloss (they come later, a few at a time, each with its own picture) |
+| 5 | **The pictures are in Arabic; each one has an English twin with the same name ending in "en".** | **The pictures are in Arabic; each one has an English twin with the same name, "en" in place of "ar".** |
+| 6 | The choices that do not work with gloss (no lamination, glossy lamination, glossy white and kraft paper) turn grey with «مش مع اللمعة», and one line says why: the shine shows best, and sticks best, on a matte surface. | The choices that do not work with gloss turn grey: no lamination and glossy lamination say «مش مع اللمعة», and under the papers one line names glossy white and kraft and says why: the shine shows best, and sticks best, on a matte surface. |
+| 7 | `g09c` the inside of a folded card · `g10` and `g10b` the folded card on a computer, greyed papers | `g07b` the check list on a computer · `g09c` the inside of a folded card · `g10` and `g10b` the folded card on a computer, greyed papers |
+| 8 | - The edge: the request says 3 mm; the research says 3 mm, or the product's own margin if bigger (folded cards 3.8 mm, certificates 7.6 mm). | - The edge: the request says 3 mm; the research says 3 mm, or the product's own margin if bigger (folded cards 3.8 mm, certificates 7.6 mm). The folded-card pictures show the card's own 3.8 mm, because that margin is already on the page today. |
+
+Everything else in cards.md was checked:
+- Every Arabic quote matches the redrawn pictures letter for letter, except change 1.
+- Prices 200 / 430 / +180 / +230 / 480 / 570 / +90 ✓. "Gloss itself +120 / +170" ✓ (inside the research's 105 to 190).
+- The research claims in G3, G4 and G5 are sourced ✓.
+- «مورد» / "supplier": none ✓. Cash on delivery: none ✓. "Made at a printer; we check, pack and ship" ✓. «بينتج مخصوص ليك» ✓. Payment in advance ✓.
+- G7 keeps the go-live with Management ✓.
+- Plain English throughout; G4's 10 to 20 minutes is marked as our guess ✓.

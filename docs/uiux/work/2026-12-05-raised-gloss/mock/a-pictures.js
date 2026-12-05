@@ -131,7 +131,7 @@ const pics={
    await p.evaluate(({t})=>{GL.edgeLabel(t);},{t:W.zoneEdge});
    // meter: nothing drawn yet = 0%
    await p.evaluate(({tpl,tags,none})=>{const r=GL.finishMeter(tpl,tags);document.querySelector('.gl-meter b').textContent=none;return r;},{tpl:W.meter('{pct}',W.sideWord),tags:plain({ok:W.ok,warn:W.warnTag,stop:W.stopTag}),none:W.meterNone(W.sideWord)});
-   RESULT['g02c-2']={pct:0};
+   await p.evaluate(()=>{document.querySelector('.gl-meter-tag').style.display='none';});RESULT['g02c-2']={pct:0};
    await note(p,`<div class="gl-hint"><p>${W.empty}</p><p>${W.follows}</p></div>`,'#method-pill');
  },
  async g03(R,lang){const {p}=R;const W=TX[lang];await inject(p);
@@ -141,7 +141,7 @@ const pics={
    await meter(p,'stage');await p.waitForTimeout(700);
    await p.evaluate(()=>{GL.placeMeter();GL.measure(['name','logo']);GL.ghost(true);});await hideFloat(p);
    await p.waitForTimeout(400);
-   await p.evaluate(({t})=>{GL.edgeBand(12.2);GL.band(84,234,416,426,5);GL.tint('name',{});GL.tint('logo',{shape:'ellipse',pad:2});GL.edgeLabel(t);},{t:W.zoneEdge});
+   await p.evaluate(({t})=>{GL.edgeBand(12.2);GL.band(84,234,416,426,5);GL.tint('name',{});GL.tint('logo',{shape:'ellipse',pad:2});},{t:W.zoneEdge});
    await fin(p,W,'g03',W.sideWord);
  },
  async g04(R,lang,variant){const {p}=R;const W=TX[lang];await inject(p);
@@ -189,8 +189,9 @@ const pics={
    await p.evaluate(()=>{
      GL.edgeBand(12.2);
      GL.tint('logo',{shape:'ellipse',pad:2});GL.tint('name',{});GL.tint('title',{});GL.tint('phone',{});
-     const base=GL.coverage(),w=218;let h=Math.max(30,Math.min(58,(0.41*79200-base*792)/w));
-     GL.panel(196,326,196+w,326+h);
+     const ti=GL.cache.title,ph=GL.cache.phone,top=ti.top+ti.height+3+10,bot=ph.top-3-10,h=bot-top;
+     const base=GL.coverage(),w=Math.max(150,Math.min(222,(0.41*79200-base*792)/h));
+     GL.panel(414-w,top,414,bot);
      GL.red('title');GL.red('phone');
      window.__ph=h;
    });
@@ -215,7 +216,7 @@ const pics={
    await meter(p,'stage');await p.waitForTimeout(800);
    await p.evaluate(()=>{GL.placeMeter();GL.measure(['name','logo']);GL.ghost(true);});await hideFloat(p);
    await p.waitForTimeout(400);
-   await p.evaluate(({t})=>{GL.edgeBand(12.2);GL.band(84,234,416,426,5);GL.tint('name',{});GL.tint('logo',{shape:'ellipse',pad:2});GL.edgeLabel(t);},{t:W.zoneEdge});
+   await p.evaluate(({t})=>{GL.edgeBand(12.2);GL.band(84,234,416,426,5);GL.tint('name',{});GL.tint('logo',{shape:'ellipse',pad:2});},{t:W.zoneEdge});
    await fin(p,W,photo?'g06a':'g06b',W.sideWord);
  },
  async g03x(R,lang){const {p}=R;await inject(p);
