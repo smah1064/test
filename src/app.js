@@ -384,7 +384,7 @@ const REDO_KINDS = {
 };
 /** Why it is made again, in `lang`: «the kind: her note» for a remake with a kind, else the reason as typed. */
 const redoWhy = (r, lang) => (r && r.kind && REDO_KINDS[r.kind] ? `${REDO_KINDS[r.kind][lang] || REDO_KINDS[r.kind].en}${r.note ? `: ${r.note}` : ''}` : (r && r.reason) || '');
-function publicItem(item) {
+function publicItem(item, book) {
   return {
     id: item.id,
     designId: item.designId,
@@ -394,7 +394,7 @@ function publicItem(item) {
     // A pack's copies with its size («٣٢ صفحة × ١٠٠ نسخة» is 100 copies), from the product as it is now, so every
     // screen counts the copies, not "1 piece" (QA #147).
     size: sizeWithPack(item.productId, item.size),
-    sides: item.sides.filter((s) => !gloss.isGlossSide(s)).map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s) })), // ed: raised gloss (#306): a gloss mask has no picture to show
+    sides: item.sides.filter((s) => !gloss.isGlossSide(s)).map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s, book) })), // ed: raised gloss (#306): a gloss mask has no picture to show
     price: item.price,
     status: item.status,
     history: item.history,
@@ -544,7 +544,7 @@ function extraNameForCustomer(x) {
   if (n && typeof n === 'object') return { ...n, ...(n.en ? { en: strip(n.en) } : {}), ...(n.ar ? { ar: strip(n.ar) } : {}) };
   return typeof n === 'string' ? strip(n) : n;
 }
-function publicOrder(order, payment) {
+function publicOrder(order, payment, book) {
   const c = order.customer;
   return {
     id: order.id,
@@ -557,7 +557,7 @@ function publicOrder(order, payment) {
     currency: order.currency || CURRENCY,
     customer: { name: c.name, city: c.city, governorate: governorate(c.governorate)?.name || c.country || null },
     // (A surprise gift stays out of sight until delivery: owner, 29 Nov.)
-    items: order.items.filter((x) => !hiddenGift(order, x)).map(publicItem),
+    items: order.items.filter((x) => !hiddenGift(order, x)).map((x) => publicItem(x, book)),
     extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: extraNameForCustomer(x), unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
     gifts: giftsShown(order),
     subtotal: order.subtotal,
@@ -585,8 +585,8 @@ function publicOrder(order, payment) {
  * (orders placed since the keys came in). Only for the customer's ways in (the link, the cart, the
  * account), never for the dashboard: the team works with the order number, which alone no longer opens it.
  */
-function customerOrder(order, payment) {
-  return { ...publicOrder(order, payment), ...(order.linkKey ? { key: order.linkKey, problems: (order.problems || []).map((p) => publicProblem(order, p, order.linkKey)) } : {}) };
+function customerOrder(order, payment, book) {
+  return { ...publicOrder(order, payment, book), ...(order.linkKey ? { key: order.linkKey, problems: (order.problems || []).map((p) => publicProblem(order, p, order.linkKey)) } : {}) };
 }
 
 const SHIPMENT_FIELDS = ['courier', 'trackingNumber', 'trackingUrl', 'eta', 'shippedAt', 'deliveredAt'];
@@ -643,7 +643,10 @@ function adminCustomer(c) {
 }
 
 /** A side's picture: the product mockup, or the corrected print file once the shop replaced it. */
-function sidePreview(item, s) {
+function sidePreview(item, s, book) {
+  // A kids' book's cover shows the child: its address carries the day's signature, as its pages do (QA #203). `book` is
+  // createApp's signer; without it (no app at hand) the plain address, which the server then refuses without a key.
+  if (book && item.kind === 'book') return book(item.designId) || `/files/designs/${item.designId}/${s.id}-preview.png`;
   const v = item.replaced && item.replaced[s.id];
   return v ? `/files/designs/${item.designId}/${s.id}-proof.png?v=${v}` : `/files/designs/${item.designId}/${s.id}-preview.png`;
 }
@@ -711,13 +714,13 @@ function planView(item) {
     done: plans.allDone(plan),
   };
 }
-function adminItemBase(order, item, index) {
+function adminItemBase(order, item, index, book) {
   return {
-    ...publicItem(item),
+    ...publicItem(item, book),
     ...(item.gift ? { gift: item.gift } : {}),
     sides: item.sides.map((s) => ({
       ...s,
-      previewUrl: gloss.isGlossSide(s) ? null : sidePreview(item, s), // ed: raised gloss (#306): a gloss mask has no mock-up (its address would be a broken picture); its files stay
+      previewUrl: gloss.isGlossSide(s) ? null : sidePreview(item, s, book), // ed: raised gloss (#306): a gloss mask has no mock-up (its address would be a broken picture); its files stay
       printUrl: `/api/admin/files/${item.designId}/${s.id}`,
     })),
     orderId: order.id,
@@ -900,7 +903,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return new Set(codes.map((l) => l.sku)).size > 1 ? { sku: codes[0].sku, skuLines: codes } : { sku: codes[0].sku };
   };
   const adminItem = (order, item, index) => {
-    const base = { ...adminItemBase(order, item, index), ...printHints(item, store), ...itemSkus(item),
+    const base = { ...adminItemBase(order, item, index, coverLink), ...printHints(item, store), ...itemSkus(item),
       // (A kids book's files are made from the child's photos, deleted after shipping: its card says so instead of
       // offering downloads that can't be made any more.)
       ...(item.kind === 'book' && ((store.db.designs || {})[item.designId] || {}).photoRemoved ? { filesGone: true } : {}) };
@@ -1499,7 +1502,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         ...(sd.process ? { process: sd.process } : {}),
         dpi: sd.dpi || null, widthPx: sd.widthPx || null, heightPx: sd.heightPx || null,
         artworkUrl: d.kind === 'gangsheet' ? `/files/designs/${d.id}/front-preview.png?v=${d.version || 1}` : `/files/designs/${d.id}/${sd.id}-proof.png?v=${d.version || 1}`,
-        previewUrl: d.kind === 'book' ? `/files/designs/${d.id}/book-preview.png?v=${d.version || 0}`
+        previewUrl: d.kind === 'book' ? bookCoverUrl(d)
           : d.replaced && d.replaced[sd.id] ? null : `/files/designs/${d.id}/${sd.id}-preview.png`,
         ...gloss.proofSide(d, sd, (g) => `/files/designs/${d.id}/${g.id}-proof.png?v=${d.version || 1}`), // ed: raised gloss (#306): the gloss on this side, approved with it (its mask's picture and coverage)
       };
@@ -3261,6 +3264,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const design = UUID_RE.test(id) && store.getDesign(id);
     if (!design || !design.sides.some((s) => s.id === side)) throw new HttpError(404, 'notFound');
     if (design.kind === 'book') {
+      // The cover shows the child's photo and name: the same keys as its pages (the day's signature in the address, the edit
+      // token, the order's key, the revise token or a sign-in), never the design id alone (QA #203).
+      if (!bookSigned(req, design) && !bookOpenFor(req, design)) throw new HttpError(404, 'notFound');
       // A child's photo: never kept in shared caches, and gone once the photo is deleted.
       if (design.photoRemoved) return res.redirect(302, `/api/books/${encodeURIComponent(design.bookId)}/sample/0.jpg`);
       res.set('Cache-Control', 'private, no-store');
@@ -3806,6 +3812,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const pageDay = () => Math.floor(Date.now() / 864e5);
   const pagesSig = (d, day) => crypto.createHmac('sha256', auth.linkKey).update(`book-pages.${d.id}.${d.version || 0}.${day}`).digest('base64url').slice(0, 22);
   const pagesQuery = (d) => { const day = pageDay() + 1; return `e=${day}&s=${pagesSig(d, day)}`; };
+  /** A kids' book's cover address, signed for today and tomorrow like its pages (QA #203). */
+  const bookCoverUrl = (d) => `/files/designs/${d.id}/book-preview.png?v=${d.version || 0}&${pagesQuery(d)}`;
+  /** The signer the module's order views take (sidePreview): a book item's cover, by its design id. */
+  const coverLink = (designId) => { const d = store.getDesign(designId); return d && d.kind === 'book' ? bookCoverUrl(d) : null; };
+  /** True for a request carrying today's or tomorrow's signature of this book (its pages and its cover, QA #203). */
+  const bookSigned = (req, d) => { const day = Number(req.query.e); return Number.isInteger(day) && day >= pageDay() && day <= pageDay() + 1 && typeof req.query.s === 'string' && sameSecret(req.query.s, pagesSig(d, day)); };
   function bookOpenFor(req, d) {
     if (d.uploadTokenHash && sameSecret(sha(String(req.get('x-edit-token') || '')), d.uploadTokenHash)) return true;
     const tok = security.bearer(req);
@@ -3818,7 +3830,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   const bookResponse = (design, token) => {
     const { uploadTokenHash, answers, ...pub } = design; // eslint-disable-line no-unused-vars
-    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, pagesKey: pagesQuery(design), previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
+    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, pagesKey: pagesQuery(design), previewUrl: bookCoverUrl(design) };
   };
 
   app.post('/api/books/:id/designs', (req, res, next) => {
@@ -3899,9 +3911,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     try {
       const design = UUID_RE.test(req.params.id) && store.getDesign(req.params.id);
       if (!design || design.kind !== 'book' || design.photoRemoved) throw new HttpError(404, 'notFound');
-      const day = Number(req.query.e);
-      const signed = Number.isInteger(day) && day >= pageDay() && day <= pageDay() + 1 && typeof req.query.s === 'string' && sameSecret(req.query.s, pagesSig(design, day));
-      if (!signed && !bookOpenFor(req, design)) throw new HttpError(404, 'notFound');
+      if (!bookSigned(req, design) && !bookOpenFor(req, design)) throw new HttpError(404, 'notFound');
       const book = bookFor(design.bookId);
       const n = Number(req.params.n);
       if (!Number.isInteger(n) || n < 0 || n >= book.pages.length) throw new HttpError(404, 'notFound');
@@ -4778,7 +4788,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Not placed: an empty answer (the cart asks this on every visit while it has a key).
     if (!order) return res.status(204).end();
     rememberOrderHere(req, res, order);
-    res.json(customerOrder(order, payFor(order)));
+    res.json(customerOrder(order, payFor(order), coverLink));
   });
   // ---------- Who may open a customer's order page ----------
   // Its secret key (the x-order-key header, or ?k= from the customer's link), the account it was placed
@@ -4979,7 +4989,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const already = orderKey && orderByKey(orderKey);
     if (already) {
       rememberOrderHere(req, res, already);
-      return res.status(200).json(customerOrder(already, payFor(already)));
+      return res.status(200).json(customerOrder(already, payFor(already), coverLink));
     }
     // Paying in advance: the way to pay is chosen and open before anything else is checked (QA #24 / #30).
     if (!arrivesPaid(body)) prepayFor(req, 0);
@@ -5227,7 +5237,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     rememberOrderHere(req, res, order);
     // «التسويق» stage 4: the «ابعتولي عروض وأخبار» box at checkout, when ticked.
     marketing.consentAtOrder(req, order);
-    res.status(201).json(customerOrder(order, payFor(order)));
+    res.status(201).json(customerOrder(order, payFor(order), coverLink));
     // Books: the AI redraws every page with the child, in the background, once the order is paid (Management, 30 Nov:
     // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (wallet credit): now.
     bookRedraws(order);
@@ -5306,7 +5316,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     const saved = store.getOrder(order.id);
     // (With the item's own edit link only: no amounts and no key, just that it was sent.)
-    res.json(byLink ? { ok: true, status: 'review' } : customerOrder(saved, payFor(saved)));
+    res.json(byLink ? { ok: true, status: 'review' } : customerOrder(saved, payFor(saved), coverLink));
     // Tell the shop a new version is waiting in Review (after answering; it never holds up the customer).
     if (!limiter.hit('notify:*', LIMITS.notify)) {
       const it = saved.items.find((x) => x.id === item.id);
@@ -5319,7 +5329,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set({ 'Cache-Control': 'private, no-store', Vary: 'x-order-key, Cookie' });
     const order = customerOrderFor(req, req.params.id);
     const offer = accountOfferFor(req, order);
-    res.json({ ...customerOrder(order, payFor(order)), ...(offer ? { accountOffer: offer } : {}) });
+    res.json({ ...customerOrder(order, payFor(order), coverLink), ...(offer ? { accountOffer: offer } : {}) });
   });
   // The customer says they have paid in advance (a transfer's reference, if they have one): the team checks and marks
   // it paid; until then the order waits (QA #24 / #30).
@@ -5333,7 +5343,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       o.payment = { ...o.payment, status: 'checking', claim: { reference: ref || null, at: new Date().toISOString() } };
       order = o;
     });
-    res.json(customerOrder(order, payFor(order)));
+    res.json(customerOrder(order, payFor(order), coverLink));
   });
   // The owner's payment details (where customers send a transfer) and how long an unpaid order waits.
   app.get('/api/admin/pay-settings', (req, res, next) => requireAdmin(req, res, next), (req, res) => res.json(paySettings()));
@@ -5479,7 +5489,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     // Management is told a transfer waits, like a new order (owner, 28 Nov).
     notify.transferWaiting(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] transfer', e.message));
-    res.json(customerOrder(order, payFor(order)));
+    res.json(customerOrder(order, payFor(order), coverLink));
     // Read in the background, for the team's payment box (#103, 3c; Management's yes, 30 Nov). It never confirms
     // anything: the team still confirms that the money arrived (Finance), and more than 5% over waits for Management.
     readShot(order.id, n, jpg).catch((e) => console.warn('[transfer read]', e.message));
@@ -5559,7 +5569,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       saved = o;
     });
     notify.problemReported(saved, problem, { origin: linkBase(req) }).catch((e) => console.warn('[notify] problem', e.message));
-    res.status(201).json({ problemId: problem.id, order: customerOrder(saved, payFor(saved)) });
+    res.status(201).json({ problemId: problem.id, order: customerOrder(saved, payFor(saved), coverLink) });
   });
   app.post('/api/orders/:id/problems/:pid/photos', express.raw({ type: ['image/*', 'application/octet-stream'], limit: '12mb' }), asyncRoute(async (req, res) => {
     rateLimit(req, 'problemPhotos');
@@ -5584,7 +5594,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       p.photos.push({ n, at: new Date().toISOString() });
       order = o;
     });
-    res.json({ order: customerOrder(order, payFor(order)) });
+    res.json({ order: customerOrder(order, payFor(order), coverLink) });
   }));
   app.post('/api/orders/:id/problems/:pid/notes', express.json({ limit: '4kb' }), (req, res) => {
     rateLimit(req, 'problems');
@@ -5598,7 +5608,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       p.notes = [...(p.notes || []), { at: new Date().toISOString(), by: 'customer', text }].slice(-30);
       order = o;
     });
-    res.json({ order: customerOrder(order, payFor(order)) });
+    res.json({ order: customerOrder(order, payFor(order), coverLink) });
   });
   app.get('/api/orders/:id/problems/:pid/photos/:n', (req, res) => {
     const order = customerOrderFor(req, req.params.id);
@@ -6021,7 +6031,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     ...(d.quantities ? { quantities: d.quantities } : {}),
     ...(d.merge ? { merge: { count: d.merge.count } } : {}),
     // A side whose print file the shop replaced: its old mockup is out of date, the print file's picture is shown.
-    previewUrl: d.kind === 'book' ? `/files/designs/${d.id}/book-preview.png?v=${d.version || 0}` : d.replaced && d.replaced[d.sides[0].id] ? `/files/designs/${d.id}/${d.sides[0].id}-proof.png?v=${d.version || 1}` : `/files/designs/${d.id}/${d.sides[0].id}-preview.png`,
+    previewUrl: d.kind === 'book' ? bookCoverUrl(d) : d.replaced && d.replaced[d.sides[0].id] ? `/files/designs/${d.id}/${d.sides[0].id}-proof.png?v=${d.version || 1}` : `/files/designs/${d.id}/${d.sides[0].id}-preview.png`,
     addedAt: new Date().toISOString(),
   });
 
@@ -9761,7 +9771,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!order.cancelled && order.shipment && order.shipment.shippedAt) {
         order.items.forEach((x, i) => {
           if (!x.again || x.again.shippedAt || x.status !== 'printed') return;
-          const a = adminItemBase(order, x, i);
+          const a = adminItemBase(order, x, i, coverLink);
           gather.push({
             orderId: order.id, orderNumber: order.number, orderedAt: order.createdAt, delivery: null, again: true,
             customer: adminCustomer(order.customer), shelf: null, shelfWanted: false, done: 1, of: 1, complete: true,
@@ -9784,7 +9794,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // Waiting for the rest since its first piece was finished.
         since: lastDone[0],
         items: its.map((x, i) => {
-          const a = adminItemBase(order, x, i);
+          const a = adminItemBase(order, x, i, coverLink);
           return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(Array.isArray(a.quantities) && a.quantities.length ? { quantities: a.quantities } : {}), ...(x.kind ? { kind: x.kind } : {}), ...(x.gift ? { gift: x.gift } : {}) }; // (QA #326: the size lines and copies, so the packer packs them all)
         }),
         // Gifts packed with it (a plain extra from stock), and every gift's message for the card in the box.
@@ -9843,7 +9853,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const adminOrderRows = () => {
     const whNs = whRoutes.noSlipAll(); // wh: the items handed to a printer or workshop with no slip (picture ni-w2), once
     return [...store.listOrders()].reverse().map((o) => ({
-    ...publicOrder(o, payFor(o)),
+    ...publicOrder(o, payFor(o), coverLink),
     // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
     payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
     delivery: o.delivery || null,
@@ -10169,7 +10179,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!t) throw new HttpError(401, 'teamViewOver');
     const amounts = t.who.perms.has('orders.amounts');
     const view = {
-      ...publicOrder(order, payFor(order)),
+      ...publicOrder(order, payFor(order), coverLink),
       team: { amounts, owner: t.who.role === 'owner', expiresAt: new Date(t.exp).toISOString() },
       // An owner can pass the customer their own link again (a guest who lost the email).
       ...(t.who.role === 'owner' && order.linkKey ? { customerLink: notify.orderLink(linkBase(req), order) || `/order?id=${encodeURIComponent(order.id)}&k=${encodeURIComponent(order.linkKey)}` } : {}),

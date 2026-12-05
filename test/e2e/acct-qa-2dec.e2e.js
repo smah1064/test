@@ -247,6 +247,25 @@ test('#193 a phone: the books tables are cards; every amount, state and button o
       await noSideways(page, `${lang} ${v}`);
       await shot(page, `${v}-360-${lang}`);
     }
+    // #193 follow-up (2 Dec, 20:58): the reports' general ledger and trial balance are cards too; their closing balances
+    // were off the screen.
+    await view(page, 'reports');
+    for (const rep of ['ledger', 'trial']) {
+      await page.click(`#bk-root [data-bk-report="${rep}"]`);
+      await page.waitForSelector(`#bk-root [data-bk-report="${rep}"].on`);
+      await page.waitForSelector('#bk-root table.bk-tb.bk-cards tbody tr');
+      await cardsOnScreen(page, `${lang} ${rep}`);
+      await noSideways(page, `${lang} ${rep}`);
+      const off = await page.evaluate(() => {
+        const W = document.documentElement.clientWidth;
+        return [...document.querySelectorAll('#bk-root table.bk-tb td[data-l]')].filter((e) => e.offsetParent)
+          .map((e) => e.getBoundingClientRect()).filter((r) => r.left < -0.5 || r.right > W + 0.5 || r.width < 1).length;
+      });
+      assert.strictEqual(off, 0, `${lang} ${rep}: every amount on the screen`);
+      const closing = page.locator('#bk-root table.bk-tb tfoot td[data-l]').last();
+      assert.ok(await closing.isVisible(), `${lang} ${rep}: the closing total on the screen`);
+      await shot(page, `${rep}-360-${lang}`);
+    }
     await view(page, 'setup');
     await page.waitForSelector('#bk-root .bk-man-lines');
     await cardsOnScreen(page, `${lang} manual entry`);
