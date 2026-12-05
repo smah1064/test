@@ -14,7 +14,7 @@ test('an SVG with HTML inside: plain words in the page\'s language, nothing plac
   const srv = await startServer();
   const browser = await loadPlaywright().chromium.launch();
   try {
-    for (const [lang, words] of [['ar', /الملف ده فيه أجزاء ماينفعش نطبعها/], ['en', /This file has parts we can't print/]]) {
+    for (const [lang, words] of [['ar', /الملف ده فيه أجزاء ماينفعش تتطبع/], ['en', /This file has parts that can't be printed/]]) {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
       await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); } catch (e) { /* ignore */ } }, lang);
       const page = await ctx.newPage();

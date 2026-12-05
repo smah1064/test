@@ -310,7 +310,7 @@ test('G-10: more than 20 pieces is said as the server says it (giftQtyMost), wit
   assert.ok(src.includes(`giftQtyMost: { en: '${own[0]}', ar: '${own[1]}' }`), 'the server\'s giftQtyMost reads the same');
   assert.doesNotMatch(own[0] + own[1], /above 0|أكبر من صفر/);
   // The dialog fills {n} with 20 in the page's digits.
-  assert.match(SRC, /showErr\(st, t\(c\.error, \{ n: P\(\)\.num\(MAX_PIECES\) \}\), c\.field\)/);
+  assert.match(SRC, /showErr\(st, t\(c\.error, \{ n: P\(\)\.num\(c\.n \|\| MAX_PIECES\) \}\), c\.field\)/);
   assert.strictEqual(fakePod('ar').t('giftDlg.e.most', { n: fakePod('ar').num(H.MAX_PIECES) }), 'الهدية الواحدة أقصاها ٢٠ قطعة. لو عايز أكتر، ضيفها مرة تانية.');
   assert.strictEqual(fakePod('en').t('giftDlg.e.most', { n: fakePod('en').num(H.MAX_PIECES) }), 'A gift takes 20 pieces at most. For more, add it again.');
 });
@@ -503,4 +503,28 @@ test('the styles: every rule under the dialog (nothing restyles another screen);
   assert.match(css, /\.gift-stepbtn \{[^}]*min-height: 44px/);
   assert.match(css, /\.acts \.btn \{ min-height: 44px; \}/);
   assert.match(css, /@media \(max-width: 599px\) \{[\s\S]*\.gift-cards \{ grid-template-columns: 1fr; \}/);
+});
+
+// #274 (Management, 4 Dec 2026: "stop the count at what is left"): a kept customer return is one real piece.
+test('#274: a returned piece with none left isn\'t offered; its count stops at what is left; a blank is never a block', () => {
+  const mug = (stock) => ({ id: 'r1', name: 'مج سيراميك (مرتجع POD-1001)', unit: 'piece', gift: true, kind: 'ready', returned: true, stock });
+  const blank = { id: 'b1', name: 'تيشيرت أبيض سادة M', unit: 'piece', gift: true, kind: 'blank', stock: 0 };
+  assert.deepStrictEqual(H.giftable([mug(0), blank]).map((m) => m.id), ['b1'], 'used up: not offered; a blank with 0: still offered');
+  assert.deepStrictEqual(H.giftable([mug(1), blank]).map((m) => m.id).sort(), ['b1', 'r1']);
+  assert.strictEqual(H.mostOf(mug(1)), 1);
+  assert.strictEqual(H.mostOf(mug(3)), 3);
+  assert.strictEqual(H.mostOf(mug(50)), 20);
+  assert.strictEqual(H.mostOf(blank), 20);
+  // «+» stops at what is left; a typed 2 is refused before sending, naming what is left.
+  assert.strictEqual(H.stepQty('1', 1, { piece: true, most: 1 }), '1');
+  assert.strictEqual(H.stepQty('2', -1, { piece: true, most: 1 }), '1');
+  const d = { kind: 'extra', materialId: 'r1', qtyExtra: '2', message: '', surprise: true };
+  assert.deepStrictEqual(H.checkGift(d, { materials: [mug(1)] }), { error: 'giftDlg.e.readyLeft', field: 'qtyExtra', n: 1 });
+  assert.strictEqual(H.checkGift({ ...d, qtyExtra: '1' }, { materials: [mug(1)] }).body.qty, 1);
+  assert.strictEqual(H.checkGift({ ...d, materialId: 'b1', qtyExtra: '20' }, { materials: [blank] }).body.qty, 20, 'a blank: up to 20');
+  // The words: «من ١ لـ {n}» and the refusal, in both languages.
+  assert.deepStrictEqual(WORDS['giftDlg.qtyHintLeft'], ['From 1 to {n}', 'من ١ لـ {n}']);
+  assert.match(WORDS['giftDlg.e.readyLeft'][1], /^فاضل \{n\} بس من القطعة المرتجعة دي\.$/);
+  // A refusal is scrolled to where it can be read.
+  assert.match(SRC, /if \(msg && box\.scrollIntoView\) box\.scrollIntoView\(\{ block: 'center' \}\);/);
 });

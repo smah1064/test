@@ -8,7 +8,7 @@ The owner runs ebda3.me's work on three Claude accounts (two from 28 Nov 2026; t
 | Account | Chats | May push to |
 |---|---|---|
 | Main | Main chat (merging, test gate, deploys), Print shop, CNC & laser, Superhero license | `ccr-ca2b0d23-u6zfx5` (main chat only, after the full gate) |
-| Second | QA tester, Security review, Phone apps, Research, Videos (`videos.md`), Marketing (`marketing.md`), Accounting (`accounting.md`), Warehouse (`warehouse.md`), Code check (`code-check.md`) | its own branch only: the `claude/…` branch the session was given (see below) |
+| Second | QA tester, Security review, Phone apps, Research, Videos (`videos.md`), Marketing (`marketing.md`), Accounting (`accounting.md`), Warehouse (`warehouse.md`), Code check (`code-check.md`), Editor (`editor.md`, from 5 Dec 2026) | its own branch only: the `claude/…` branch the session was given (see below) |
 | Third (UI/UX, from 4 Dec 2026) | One chat, the **chief of staff** (`uiux.md`), with four project subagents: `uiux-ux-designer`, `uiux-ui-designer`, `uiux-design-system`, `uiux-qa-reviewer` (`.claude/agents/`). Designs only: every new feature's picture, UX reviews | `uiux/design-work` only (`docs/uiux/…`); never the live branch or the site's files (`src/`, `public/`) |
 
 **Which branch.** A cloud session may push only to the branch it was assigned when it started (a name like
@@ -21,7 +21,8 @@ Rules for every chat on the second and third accounts:
 - Never push to `ccr-ca2b0d23-u6zfx5`, never deploy, never change Hostinger. The site deploys from that branch.
 - Never edit `src/app.js`, `public/js/editor.js`, `public/js/i18n.js`, `public/js/admin.js` on a branch meant for
   merging: say what is needed in the issue and the main chat wires it (exceptions: the accounting, warehouse and code-check chats make
-  their own marked changes there for the main chat to review, see `accounting.md`, `warehouse.md` and `code-check.md`).
+  their own marked changes there for the main chat to review, see `accounting.md`, `warehouse.md` and `code-check.md`;
+  the «editor» chat owns `public/js/editor.js` outright and marks its changes in the other shared files `// ed:`, see `editor.md`).
 - No secrets in the repository or in issues: no passwords, keys, invitation links, customers' data.
 - Read `CLAUDE.md` first: the owner's standing decisions apply to everyone.
 

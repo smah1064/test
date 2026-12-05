@@ -43,3 +43,9 @@
 /* W-95: the bulk card's three choices, and «التغليف عندنا» where a house would be picked. */
 .whm .wh-o-bulk .wchips{margin:0 0 10px}
 .whm .wh-o-fixed{margin:0;min-height:44px;display:flex;align-items:center;font-weight:700}
+/* #300 (picture ni-w3): under «رايحين للتغليف», the rule that made work is not here, and the link to «المطابع والورش» */
+.whm .wh-o-made{margin:12px 0 0}
+.whm .wh-o-made .rule{margin:0}
+.whm .wh-o-go{margin:6px 0 0}
+.whm .wh-o-go .btn-link{min-height:44px;font-weight:700}
+.whm .wh-o-note .rule{margin:12px 0}

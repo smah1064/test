@@ -14,6 +14,8 @@ const MESSAGES = {
   proofTeam: { en: 'This is the customer\'s own link: the team can look but not decide here. To approve for them, use "Approve for printing" in Review with a note of how they confirmed.', ar: 'ده لينك العميل نفسه: الفريق يقدر يشوف بس مش يقرر من هنا. عشان توافق بالنيابة عنه، استخدم "وافق على الطباعة" في المراجعة مع ملاحظة إزاي أكّد.' },
   reviseTeam: { en: 'This is the customer\'s own edit link: the team can\'t send a new version with it. Use "Edit the design in the editor" in Review instead.', ar: 'ده لينك التعديل بتاع العميل: الفريق مينفعش يبعت بيه نسخة جديدة. استخدم "عدّل التصميم في المحرر" في المراجعة.' },
   shopEditStale: { en: 'This job changed while you were editing it (a new version from the customer, or a colleague\'s decision). Open it again from Review.', ar: 'الشغلانة دي اتغيرت وانت بتعدّلها (نسخة جديدة من العميل أو قرار من زميل). افتحها تاني من المراجعة.' },
+  glossTeamNotYet: { en: 'The customer hasn\'t approved the gloss yet. Send the proof first.', ar: 'العميل لسه ما وافقش على اللمعة. ابعتله البروفة الأول.' }, // (#306 M6)
+  glossTeamNoteNeeded: { en: 'Write what should shine when our team places the gloss.', ar: 'اكتب إيه اللي يلمع لما فريقنا هو اللي يحط اللمعة.' }, // (#306 M6)
   shopEditNoteNeeded: { en: 'Write what you changed (for the customer), or why it can print without asking them (for Management).', ar: 'اكتب انت غيّرت إيه (للعميل)، أو ليه ينفع تتطبع من غير ما نسأله (للإدارة).' },
   filmBeingMade: { en: 'This job is being put on a DTF film right now. Try again in a moment.', ar: 'الشغلانة دي بتتحط على فيلم DTF دلوقتي. جرّب تاني بعد لحظة.' },
   filmItemChanged: { en: 'A job on this film was sent back to Review or changed while the film was being made. Make the film again.', ar: 'شغلانة على الفيلم ده رجعت للمراجعة أو اتغيرت وهو بيتعمل. اعمل الفيلم تاني.' },
@@ -171,6 +173,11 @@ const MESSAGES = {
   houseChannel: { en: 'Choose email or WhatsApp', ar: 'اختار الإيميل أو واتساب' },
   houseNoEmail: { en: 'This printer or workshop has no email address', ar: 'المطبعة/الورشة دي مالهاش إيميل' },
   houseNoWhatsApp: { en: 'This printer or workshop has no WhatsApp number', ar: 'المطبعة/الورشة دي مالهاش رقم واتساب' },
+  // (#286: several pieces sent together.)
+  sendManyFew: { en: 'Tick two pieces or more to send them together.', ar: 'علّم قطعتين أو أكتر عشان تبعتهم مع بعض.' },
+  sendManyOrders: { en: 'Pieces of one order only can be sent together for now.', ar: 'دلوقتي بس قطع طلب واحد تتبعت مع بعض.' },
+  sendManyAway: { en: 'One of these pieces is already at a printer or workshop: send it again on its own.', ar: 'قطعة من دول عند مطبعة أو ورشة فعلًا: ابعتها تاني لوحدها.' },
+  sendManyEmail: { en: 'Several pieces go by WhatsApp for now; by e-mail, send them one at a time.', ar: 'القطع مع بعض بتتبعت على الواتساب دلوقتي؛ على الإيميل ابعتهم واحدة واحدة.' },
   houseNoFiles: { en: 'Choose at least one file to send', ar: 'اختار ملف واحد على الأقل عشان تبعته' },
   emailOff: { en: 'Email is not set up yet (BREVO_API_KEY and MAIL_FROM in Hostinger). Send by WhatsApp instead.', ar: 'الإيميل لسه مش متظبط (BREVO_API_KEY و MAIL_FROM في Hostinger). ابعت على واتساب بدل كده.' },
   houseEmailFailed: { en: 'The email could not be sent. Try again, or send by WhatsApp.', ar: 'معرفناش نبعت الإيميل. جرّب تاني أو ابعت على واتساب.' },
@@ -252,6 +259,7 @@ const MESSAGES = {
   giftTooLate: { en: 'This order has shipped or was cancelled: a gift can go with their next order.', ar: 'الطلب ده اتشحن أو اتلغى: الهدية ممكن تروح مع طلبهم الجاي.' },
   giftInReview: { en: 'This item is still in Review. Add the gift copy once it is approved, so the copy is made from the approved design.', ar: 'القطعة دي لسه في المراجعة. ضيف نسخة الهدية بعد ما تتوافق، عشان النسخة تتعمل من التصميم المعتمد.' },
   giftNotCopyable: { en: 'This item can\'t be copied as a gift (a name list, a photo set, a book or a gift itself).', ar: 'القطعة دي ماينفعش تتعمل منها نسخة هدية (قايمة أسامي أو مجموعة صور أو كتاب أو هدية أصلًا).' },
+  readyGone: { en: 'This returned piece isn\'t on the shelf any more: it was already given as a gift or used for an order.', ar: 'القطعة المرتجعة دي مبقتش على الرف: اتدّت هدية أو اتعمل بيها طلب قبل كده.' },
   notGiftable: { en: 'This item isn\'t ticked “Can be given as a gift” in Stock.', ar: 'الصنف ده مش متعلّم عليه «ينفع هدية» في «المخزون».' },
   materialNotFound: { en: 'This stock item wasn\'t found.', ar: 'الصنف ده مش موجود.' },
   giftMessage: { en: 'The message can be up to 200 characters.', ar: 'الرسالة لحد ٢٠٠ حرف.' },
@@ -366,7 +374,7 @@ const MESSAGES = {
   drinkwareBand: { en: 'The print band must fit inside the cup\'s height (band top + band height up to the full height).', ar: 'منطقة الطباعة لازم تكون جوه ارتفاع الكوباية (بدايتها + ارتفاعها مايزيدوش عن الارتفاع كله).' },
   drinkwareHandle: { en: 'Check the handle: its bottom must be lower than its top and inside the cup\'s height.', ar: 'راجع اليد: نهايتها لازم تكون تحت بدايتها وجوه ارتفاع الكوباية.' },
   drinkwareTemplate: { en: 'This product was made with a different handle setting. Make a new product from measurements instead.', ar: 'المنتج ده اتعمل بإعداد يد مختلف. اعمل منتج جديد من المقاسات بدل كده.' },
-  drinkwareInvalid: { en: 'These measurements don\'t make a cup we can print. Check them and try again.', ar: 'المقاسات دي متطلعش كوباية نقدر نطبع عليها. راجعها وجرّب تاني.' },
+  drinkwareInvalid: { en: 'These measurements don\'t make a cup that can be printed on. Check them and try again.', ar: 'المقاسات دي متطلعش كوباية ينفع يتطبع عليها. راجعها وجرّب تاني.' },
   notDrinkware: { en: 'This product wasn\'t made from measurements.', ar: 'المنتج ده متعملش من المقاسات.' },
   // (src/drinkware.js buildSpec: the builder's own checks, same limits.)
   photoProductBadKind: { en: 'Choose what it is: tumbler, cup, mug or bottle.', ar: 'اختار نوعه: تمبلر أو كوباية أو مج أو زمزمية.' },
@@ -420,6 +428,8 @@ const MESSAGES = {
   planBefore: { en: 'The step before has to come back to us and be checked first.', ar: 'المرحلة اللي قبلها لازم ترجع عندنا وتتفحص الأول.' },
   planNotDone: { en: 'Not every part of every step is back and checked yet.', ar: 'لسه فيه دفعات أو مراحل ما رجعتش أو ما اتفحصتش.' },
   // No printing in house (Management, 3 Dec 2026, #240): a made item is done only when it is back and checked.
+  // wh: count first (W-103, card 25): the check waits for the storekeeper's count of our blanks.
+  waitsCount: { en: 'Our blanks from this job are being counted by the storekeeper first; it comes to the check after the count.', ar: 'خاماتنا السادة اللي رجعت مع الشغلانة دي لسه بتتعدّ عند أمين المخزن؛ تيجي للفحص بعد العدّ.' },
   backFirst: { en: 'It\'s made at a printer or workshop: mark it done when it\'s back and checked (“Received”, then “Good ✓”).', ar: 'ده بيتعمل في مطبعة أو ورشة: يتعلّم خلص لما يرجع ويتفحص («استلمناها» وبعدين «سليمة ✓»).' },
   notMadeYet: { en: 'Not every piece is done yet: it ships once each one is back from its printer or workshop and checked (“Good ✓”), or made ready.', ar: 'لسه فيه قطع ما خلصتش: بيتشحن لما كل قطعة ترجع من المطبعة أو الورشة وتتفحص («سليمة ✓»)، أو تتجهّز.' },
   sendFirst: { en: 'Send it to a printer or workshop first: it\'s “being made” from the day it\'s sent.', ar: 'ابعته لمطبعة أو ورشة الأول: بيبقى «بيتعمل» من يوم ما يتبعت.' },

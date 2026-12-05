@@ -34,14 +34,15 @@ const KEEP = {
   billAliases: 'learned names on bills', billUnits: 'learned units on bills', cashPlaces: 'cash places',
   employees: 'employees', expenseCategories: 'expense categories', boxes: 'the sub-boxes (closed, empty)',
   accountSettings: 'settings', finSettings: 'settings', paySettings: 'settings', deliveryPrices: 'settings', pricing: 'settings',
+  glossTeamFee: 'settings (#306 P1: the gloss fee)', glossTeamFees: 'settings (#306 P1: the gloss fee per product)',
   costs: 'settings', marketing: 'marketing', mkOccasions: 'marketing\'s seasons (occasions)', mkOccasionsGone: 'marketing\'s default seasons Management removed', preview: 'the private preview', takedowns: 'rights requests', shelves: 'the shop\'s shelves',
   cartoonCache: 'a cache', usage: 'usage counters', wordsKept: 'the words', version: 'the data version',
   // wh: «المخزن» (docs/warehouse/): the storekeeper's ticks, and the notes' counters (a number is never given twice).
   rolePerms: 'the roles\' ticks (the storekeeper\'s)', stockNoteNos: 'the warehouse notes\' numbers',
   // wh: «المخزن», phase 2 (several places, W-82): the places Management adds and names (a list, like the materials).
   whPlaces: 'the warehouse\'s places',
-  // wh: stage 3: when each place became the production place (W-90 point 2), with the places.
-  whProductionLog: 'when each place became the production place',
+  // wh: stage 3: when each place became the sending place (was «مكان الإنتاج»; W-90 point 2), with the places.
+  whProductionLog: 'when each place became the sending place',
 };
 const START_WORD = { ar: 'ابدأ من جديد', en: 'start again' };
 /** The typed word, in either language (spaces and case don't matter). */

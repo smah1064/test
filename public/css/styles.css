@@ -1,7 +1,7 @@
 :root {
   --ink: #171a21;
   --ink-2: #4a5160;
-  --ink-3: #7b8394;
+  --ink-3: #646b7a; /* (#258, owner 4 Dec: readable small hint text, 4.5:1+ on every surface; was #7b8394) */
   --line: #e3e6ec;
   --bg: #f6f7f9;
   --card: #ffffff;
@@ -12,6 +12,39 @@
   --ok: #138a4a;
   --warn: #b26b00;
   --bad: #c62828;
+  /* #255 (owner's OK, 4 Dec): two names used but never set, so the colour was dropped or fell back to three reds. */
+  --muted: var(--ink-3);
+  --danger: var(--bad);
+  /* #255 items 1-2 (owner's OK, 4 Dec; docs/uiux/reference/design-system.md §1.2 and §5 row 18): names for the
+     colours already in use, today's values unchanged. One tag tint, one note tint, one text and one border per tone. */
+  --tone-neutral-bg: #eef1f6;
+  --tone-neutral-ink: #2b3140;
+  --tone-warn-bg: #fff1c2;
+  --tone-warn-note: #fff8e6;
+  --tone-warn-ink: #6b4a00;
+  --tone-warn-line: #f1d28a;
+  --tone-ok-bg: #dcf3e4;
+  --tone-ok-note: #eaf7ef;
+  --tone-ok-ink: #0f5c2e;
+  --tone-ok-line: #a9dcbc;
+  --tone-bad-bg: #fde4e1;
+  --tone-bad-note: #fde9e6;
+  --tone-bad-ink: #9b1c12;
+  --tone-bad-line: #f0b8b1;
+  --tone-info-bg: #e7ecff;
+  --tone-info-ink: #1f3a8a;
+  --tone-review-bg: #f3e8ff;
+  --tone-review-ink: #6b2fb3;
+  --bg-admin: #f3f4f7;
+  --scrim: rgba(16, 24, 40, .38);
+  --whatsapp: #25d366;
+  --whatsapp-hover: #1ebe5b;
+  /* (Radii in use: 8, 10 (buttons, fields), 14 (dashboard cards), 16, pill. --radius stays 12 px, .card's, until the
+     design team settles its name: their proposal gives --radius 10.) */
+  --radius-sm: 8px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
   --radius: 12px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 16px rgba(16, 24, 40, 0.06);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
@@ -86,7 +119,15 @@ input[type=text], input[type=email], input[type=tel], input[type=number], input[
 /* Phone numbers read left to right in the order typed, in Arabic digits too: for the bidi algorithm
    ٠١٢ are "Arabic numbers", so "٠١٢ ٣٤٥٦ ٧٨٩٠" would show its groups the other way round. */
 input[type=tel] { direction: ltr; unicode-bidi: bidi-override; }
-input:focus, select:focus, textarea:focus { outline: 2px solid #ffc6b8; border-color: var(--accent); }
+/* #256 fix 6: a focus ring that can be seen (the pale #ffc6b8 was 1.4:1), as the dashboard's own ring. */
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+/* #256 fix 4 (WCAG 2.5.8, the design system's P4/P5): on phones the shop's buttons, chips and fields are at least
+   44 px high, and fields' text 16 px (an iPhone zooms in under 16 px). Height only: narrow icon buttons keep their width.
+   (The dashboard does this in its own files; the editor's tool rows have their own touch sizes.) */
+@media (max-width: 820px) {
+  body:not(.editor-page):not([data-title-key^="admin."]) :is(.btn, .btn-sm, .chip) { min-height: 44px; }
+  body:not(.editor-page):not([data-title-key^="admin."]) :is(input[type=text], input[type=email], input[type=tel], input[type=number], input[type=password], input[type=search], input[type=url], input[type=date], select, textarea) { min-height: 44px; font-size: 16px; }
+}
 textarea { resize: vertical; min-height: 64px; }
 /* A box that follows what is typed in it (dir="auto") is left to right while empty, so an Arabic hint sat
    on the left (QA 25 Nov: the book's dedication, the checkout address). While the hint shows, the box
@@ -753,6 +794,13 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
 .bk-panel { padding: 18px; }
 .bk-panel h1 { font-size: 24px; margin: 0 0 6px; overflow-wrap: anywhere; }
 .bk-blurb { margin: 0 0 14px; line-height: 1.55; }
+/* #254: the book's language, under the blurb. */
+.bk-blurb:has(+ .bk-en-only) { margin-bottom: 8px; }
+/* #256 fix 1: the editor when the products list can't load. */
+.ed-loadfail { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: var(--bg); }
+.ed-loadfail .card { max-width: 420px; padding: 24px; text-align: center; }
+.ed-loadfail .btn { min-height: 44px; margin-top: 12px; }
+.bk-en-only { margin: 0 0 14px; color: var(--ink-2); font-weight: 600; }
 .bk-panel textarea { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px; resize: vertical; }
 .bk-crop canvas { width: 100%; max-width: 320px; aspect-ratio: 1; display: block; margin: 0 auto; border-radius: 12px; touch-action: none; cursor: grab; }
 .bk-crop-tools { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
@@ -1347,6 +1395,9 @@ html[lang="ar"] .brand-en, html:not([lang="ar"]) .brand-ar { display: none; }
 .home-count { margin: -8px 0 12px; min-height: 0; }
 .home-count:empty { display: none; }
 .home-empty { grid-column: 1 / -1; text-align: center; padding: 28px 16px; }
+/* A long search with no spaces (a pasted link or e-mail) breaks inside the card, never past the screen: #304. */
+.home-empty h3, .home-empty .btn { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+.home-empty .btn { white-space: normal; }
 
 /* ===================== Home page (hm-) ===================== */
 /* Big soft-gradient hero with a lifestyle picture, picture tiles, product rows that scroll sideways. */
@@ -2314,6 +2365,9 @@ body[data-title-key="admin.pageTitle"] .muted { color: var(--ink-2); }
 .dpay p { margin: 4px 0; }
 .dpay-paid { border-color: #9fd8b3; background: #f2fbf5; }
 .dpay-paid > b { color: #15803d; }
+.dpay-next { margin: 10px 0 2px; }
+.dpay .dpay-next .btn { min-height: 44px; }
+.dpay-next-none { margin: 8px 0 2px; }
 .dpay-off { border-color: var(--line); background: #f4f5f7; }
 .dpay-shots { display: flex; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
 .dpay-read { margin: 6px 0; font-size: 13.5px; line-height: 1.6; }
@@ -2382,7 +2436,11 @@ dialog.revise-sent .revise-sent-no { font-weight: 700; } dialog.revise-sent .btn
 .gather-items { list-style: none; margin: 4px 0; padding: 0; display: grid; gap: 6px; }
 .gather-items li { display: flex; align-items: center; gap: 10px; min-height: 44px; }
 .gather-items img { width: 44px; height: 44px; object-fit: cover; border-radius: 6px; background: #fff; border: 1px solid var(--line); flex: none; }
-.gather-item-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.gather-item-name { flex: 1 1 0; min-width: 0; overflow-wrap: break-word; } /* (#262: a zero basis: the name shrinks beside its picture before the row wraps) */
+/* (An item at a printer or workshop: «عند المطابع والورش» and «<house>، اتبعت …» on its own line under the name, not
+   beside it: beside it, the name was squeezed and broke inside words, «مج سيرا ميك», on phones and computers: #248.) */
+.gather-items li { flex-wrap: wrap; }
+.gather-items .gather-house { flex: 1 1 100%; padding-inline-start: 54px; }
 .gather-ok-mark { color: #15803d; font-weight: 700; white-space: nowrap; }
 .gather-btns { gap: 8px; flex-wrap: wrap; } .gather-btns .btn { min-height: 44px; }
 .gather-wait-line { margin: 2px 0 0; color: #8a5300; line-height: 1.6; }
@@ -2458,3 +2516,125 @@ dialog.pod-ask p { margin: 6px 0 16px; line-height: 1.65; }
 .drafts-full .df-list img, .drafts-full .df-noimg { width: 44px; height: 44px; flex: none; border-radius: 8px; background: #f3f4f6; object-fit: contain; }
 .drafts-full .df-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .drafts-full .df-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ==========================================================================================================================
+   Raised gloss (#306): 3D raised gloss («لمعة بارزة 3D»), stage B1 (the option row, the Print | Gloss switch, the Gloss layer, the
+   tick row, the layer tags). Owner's yes 5 Dec 2026. The values are the approved build file's "Look: which CSS wins" table (the
+   drawing CSS is docs/uiux/work/2026-12-05-raised-gloss/mock/gloss-B.css on branch uiux/design-work); class names are B's.
+   Existing tokens only, plus the violet pair #6b2fb3 / #f3e8ff. Light only; weights 400 and 700; text 12 px or more.
+   Everything here is inside editor selectors or classes only the gloss code adds; with the server's switch off none of them is
+   ever used, except the empty notes below, which stay hidden.
+   Stage B2 (the meter, the legend swatches, the check list lines) is the last part of this block. Not here (later stages): the preview tabs, the proof.
+   ========================================================================================================================== */
+
+/* Sub-name, help, line under the option, "why" lines (13 px, never --ink-3: 4.5:1 and better). */
+.gloss-field { margin-top: 14px; }
+.gloss-sub { display: block; font-size: 13px; font-weight: 400; color: var(--ink-2); margin: -2px 0 6px; line-height: 1.4; }
+.gloss-help, .gloss-why { margin: 6px 0 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); }
+.gloss-days { margin: 6px 0 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink); }
+.gloss-why[hidden] { display: none; }
+
+/* Gloss chips: computer = today's inline .chips (name then price); phone = three columns, name over price, 44 px (every other row
+   keeps today's flow: the lamination row looks the same before and after gloss is on). */
+.gloss-chip .gc-price { opacity: .7; }
+@media (max-width: 820px) {
+  .gloss-chips { display: grid; grid-template-columns: repeat(var(--n, 3), minmax(0, 1fr)); gap: 8px; }
+  #prod-options .gloss-chips .gloss-chip { flex-direction: column; justify-content: center; gap: 0; min-height: 44px; padding: 4px 6px; text-align: center; line-height: 1.3; }
+  #prod-options .gloss-chips .gloss-chip .gc-price { font-size: 12px; }
+}
+/* (The folded Inside's reason is in the row on a computer, under the tabs on a phone.) */
+@media (max-width: 820px) { .gloss-desk-only-note { display: none; } }
+
+/* A choice that does not work with gloss: dashed border AND the word (never colour alone), no price, no line-through, hugs its
+   content (the tag may drop under the label). */
+.chip.gloss-off { background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--line); cursor: not-allowed; font-weight: 400; text-decoration: none; flex: 0 1 auto; width: auto; max-width: 100%; text-align: start; }
+#prod-options .chip.gloss-off { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; height: auto; padding: 4px 12px; }
+.gloss-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #eef1f6; color: #2b3140; font-size: 12px; font-weight: 400; line-height: 1.5; white-space: nowrap; vertical-align: middle; flex: none; text-decoration: none; }
+/* A paper that does not work with gloss: a dashed ring (never the sold-out stroke); its tag is in its aria-label and the line under the
+   group names it. (The build file also lists ::before { content: none }: not done, that pseudo-element is the swatch's 44 px phone hit area.) */
+.swatch.gloss-off { cursor: not-allowed; border: 2px dashed var(--ink-3); background-clip: padding-box; }
+
+/* The tick row «اللمعة على ده»: 44 px row, 20 px box, green accent; off (a photo) = 50% and disabled; the line under it 13 px --ink-2. */
+.gl-tick { margin: 0; }
+.gl-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.gl-switch input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--ok); }
+.gl-switch.off { opacity: .5; cursor: not-allowed; }
+.gl-line { margin: 0 0 6px; padding-inline-start: 30px; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); }
+.el-strip .gl-tick { padding: 0 4px; }
+.props .gl-tick, #props-dock .gl-tick { margin-bottom: 8px; }
+
+/* Layers panel: «لمعة» / «شكل لمعة بس» on its own line under the name (the name keeps 10 characters before its ellipsis). */
+.gloss-ltag { flex: none; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 2px 8px; border-radius: 999px; background: #f3e8ff; color: #6b2fb3; white-space: nowrap; }
+.layers li .l-name { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.layers li .l-name .lname { flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 10ch; text-align: start; }
+
+/* Phone: the line under the pill (g02c-1, g02c-2) and, on the folded Inside, why it has no gloss (g09c). Both are in .stage-bar, so
+   they are placed like the pill: absolute, over the design area's top, never over the canvas (pillRoom() leaves their room). */
+.gloss-note[hidden], .gloss-inside-note[hidden] { display: none; }
+.gloss-note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.12); padding: 8px 14px; }
+.gloss-note b { color: var(--ink); font-weight: 700; }
+.gloss-inside-note { margin: 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); }
+@media (min-width: 821px) { .gloss-note, .gloss-inside-note { display: none !important; } }
+@media (max-width: 820px) {
+  .stage-bar:not(:has(.side-tabs.pages)) .gloss-note { top: 112px; inset-inline: 8px; z-index: 5; }
+  .stage-bar:not(:has(.side-tabs.pages)) .gloss-inside-note { top: 116px; inset-inline: 8px; z-index: 5; }
+  /* The Inside page: the check chip takes its own row under the tabs (g09c), the reason under it. */
+  .stage-bar:not(:has(.side-tabs.pages)):has(.gloss-inside-note:not([hidden])) .check-chip { top: 60px; }
+  /* The pill's own hit: the halves are 44 px high already (.method-pill .side-tab). */
+  /* A product with gloss: toasts use the full width (so the Undo has room) and Undo is a 44 px target (build file, accessibility). */
+  body.editor-page.gloss-page #toast-root { left: 8px; right: 8px; transform: none; align-items: stretch; }
+  body.editor-page.gloss-page #toast-root .toast { max-width: none; }
+  body.editor-page.gloss-page .toast-action { min-height: 44px; min-width: 44px; padding: 0 8px; }
+}
+
+/* ---- Stage B2 (#306): the coverage meter, the zone legend, the check list lines. Values: build file point 7 and "Look: which CSS wins". ---- */
+.gloss-meter[hidden] { display: none; }
+.gloss-meter { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.12); padding: 8px 12px; display: grid; gap: 8px; }
+.gm-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gm-text { min-width: 0; font-size: 13px; font-weight: 700; color: var(--ink); line-height: 1.4; }
+.gm-tag { flex: none; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #dcf3e4; color: #0f5c2e; white-space: nowrap; line-height: 1.5; }
+.gm-tag.warn { background: #fff1c2; color: #6b4a00; }
+.gm-tag.stop { background: #fde4e1; color: #9b1c12; }
+.gm-track { position: relative; height: 10px; border-radius: 999px; background: #e3e6ec; }
+.gm-fill { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; background: var(--ok); }
+.gm-fill.warn { background: var(--warn); }
+.gm-fill.stop { background: var(--bad); }
+.gm-tick { position: absolute; top: -2px; width: 1px; height: 14px; background: var(--ink-3); }
+.gm-msg { margin: 0; font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--ink-2); }
+.gloss-meter.warn .gm-msg { color: #6b4a00; }
+.gloss-meter.stop .gm-msg { color: #9b1c12; }
+/* Phone: at the foot of the stage, above the stage buttons and the buy bar; the design area keeps its room (pillRoom), so it is never over the canvas. */
+.gloss-meter.on-stage { position: absolute; inset-inline: 8px; bottom: 72px; z-index: 4; }
+/* Computer: a section at the top of the docked panel, pinned so it is in view without scrolling (QA 36): no shadow, a 1 px line. */
+.panel-scroll .gloss-meter.in-panel { position: sticky; top: 0; z-index: 3; margin-bottom: 12px; box-shadow: none; border: 1px solid var(--line); }
+/* The check sheet on a phone with gloss: meter, then the list, then the legend (QA 21). */
+#sec-check.gloss-order { display: flex; flex-direction: column; }
+#sec-check.gloss-order > h3 { order: 0; }
+#sec-check.gloss-order > .gloss-meter { order: 1; margin: 0 0 10px; }
+#sec-check.gloss-order > .check-list { order: 2; margin-bottom: 10px; }
+#sec-check.gloss-order > .check-legend { order: 3; }
+.gloss-meter.in-sheet { box-shadow: none; border: 1px solid var(--line); }
+/* Legend swatches (22 x 10): gloss = violet hatch with a violet border; no gloss = grey hatch; fold = flat grey. */
+.lg.lg-gloss, .lg.lg-nogloss, .lg.lg-fold { width: 22px; height: 10px; border-radius: 2px; display: inline-block; vertical-align: middle; flex: none; }
+.lg.lg-gloss { border: 1.5px solid #6b2fb3; background: repeating-linear-gradient(45deg, #6b2fb3 0 1.5px, rgba(107,47,179,.16) 1.5px 5.5px); }
+.lg.lg-nogloss { border: 1px solid rgba(70,74,82,.6); background: repeating-linear-gradient(-45deg, rgba(70,74,82,.6) 0 1px, transparent 1px 6px); }
+.lg.lg-fold { border: 1px solid rgba(70,74,82,.6); background: #e3e6ec; }
+/* "and {n} more like this" in the check list */
+.check-list li.gl-more { background: #f3f4f6; color: var(--ink-2); }
+
+/* ==========================================================================================================================
+   Raised gloss (#306), stage D2: the preview's «اللمعة» tab (build file point 11, pictures g11a / g11b). Editor selectors only.
+   The tab, the view strip (#pv-gviews, the second strip under the side tabs; both strips are centred with their items starting
+   at the start side, as the pictures draw them) and the phone header. Nothing here applies unless the gloss tab is shown.
+   ========================================================================================================================== */
+#pv-gviews { margin-top: 8px; max-width: calc(100% - 16px); flex-wrap: wrap; }
+#pv-gviews .side-tab { min-height: 44px; }
+/* A phone with the gloss tab shown has five tabs in the header: the title and the close button share the first row (as g11a),
+   the tabs get a row of their own, full width (without this the close button dropped under the tabs). */
+@media (max-width: 820px) {
+  .pv-head:has([data-pv-tab="gloss"]:not([hidden])) { row-gap: 8px; }
+  .pv-head:has([data-pv-tab="gloss"]:not([hidden])) h3 { order: 0; flex: 1 1 auto; }
+  .pv-head:has([data-pv-tab="gloss"]:not([hidden])) #pv-close { order: 1; }
+  .pv-head:has([data-pv-tab="gloss"]:not([hidden])) .pv-tabs { order: 2; flex: 1 1 100%; margin-inline-start: 0; }
+  .pv-head .pv-tabs .side-tab[data-pv-tab="gloss"] { min-height: 44px; }
+}

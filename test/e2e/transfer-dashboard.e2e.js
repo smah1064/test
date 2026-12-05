@@ -7,6 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
+const { madeOutside } = require('../made-outside');
 
 let srv;
 let browser;
@@ -191,6 +192,108 @@ test('a refund over what is left is refused in the form, before the "sure?" ques
     assert.match(said(await page.textContent('dialog.ask-form .ask-form-msg')), new RegExp(`^The most you can give back is EGP ?${o.total - 100}`));
     await page.click('dialog.ask-form [data-ask-close]');
     assert.deepStrictEqual((await refunds()).map((r) => r.amount), [100]);
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// #285 (approved design, card 3): after a transfer makes an order paid, the box offers the next transfer to check,
+// oldest first, worked out when pressed; none left: «مفيش تحويلات تانية مستنية. ✓» and no button.
+test('after a transfer is confirmed, «Next transfer (n left) →» opens the next one; none left says so', { timeout: 150000 }, async () => {
+  const shot = async (o) => {
+    const up = await fetch(`${srv.base}/api/orders/${o.id}/proof?k=${o.key}`, { method: 'POST', headers: { 'Content-Type': 'image/png' }, body: await png(300, 500, '#8a8') });
+    assert.strictEqual(up.status, 200);
+  };
+  const a = await placeOrder();
+  const b = await placeOrder();
+  const c = await placeOrder();
+  for (const o of [a, b, c]) await shot(o);
+  const login = await post('/api/admin/login', { password: 'secret' });
+  const { token } = await login.json();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'en'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const payFull = async (o) => {
+    await page.waitForSelector(`#na-panel.na-panel-order [data-dpay="${o.id}"] #dpay-amt-${o.id}`);
+    await page.fill(`#dpay-amt-${o.id}`, String(o.total));
+    await page.click(`[data-dpay-record="${o.id}"]`);
+    await page.click('dialog.ask-form button[type=submit]');
+    await page.waitForSelector(`[data-dpay="${o.id}"].dpay-paid`);
+  };
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#dash:not([hidden])');
+    await goTab(page, 'queue');
+    await page.waitForSelector(`[data-pay-open="${b.id}"]`);
+    await page.click(`[data-pay-open="${b.id}"]`);
+    await payFull(b);
+    // Two still wait (a and c); the oldest (a) comes next. The only filled button in the panel.
+    const next = page.locator(`[data-dpay-next="${b.id}"]`);
+    await next.waitFor();
+    assert.match(await next.textContent(), /Next transfer \(2 left\)\s*→/);
+    assert.strictEqual(await page.locator('#na-panel .btn-primary:visible').count(), 1, 'one filled button in the panel');
+    const h = await next.evaluate((x) => x.getBoundingClientRect().height);
+    assert.ok(h >= 44, `44 px high (${h})`);
+    await next.click();
+    await page.waitForFunction((n) => document.querySelector('#na-panel-h') && document.querySelector('#na-panel-h').textContent === n, a.number, { timeout: 10000 });
+    await payFull(a);
+    await page.waitForSelector(`[data-dpay-next="${a.id}"]`);
+    assert.match(await page.textContent(`[data-dpay-next="${a.id}"]`), /\(1 left\)/);
+    // Someone else confirms the last one meanwhile: pressing says none is left, and no button.
+    const r = await fetch(`${srv.base}/api/admin/orders/${c.id}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ amount: c.total }) });
+    assert.strictEqual(r.status, 200, await r.clone().text());
+    await page.click(`[data-dpay-next="${a.id}"]`);
+    await page.waitForSelector(`[data-dpay="${a.id}"] .dpay-next-none`);
+    assert.match(await page.textContent(`[data-dpay="${a.id}"] .dpay-next-none`), /No other transfers waiting\. ✓/);
+    assert.strictEqual(await page.locator(`[data-dpay-next="${a.id}"]`).count(), 0);
+    assert.deepStrictEqual(errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// #290 (approved design, card 8): a paid order with a piece not yet checked: the shipping fields, their note and their
+// buttons fold to one grey line «Shipping opens once every piece is checked (0 of 1 done)»; checked, they come back.
+test('a paid order with a piece not checked: one grey line instead of the shipping fields and buttons; checked, they are back', { timeout: 150000 }, async () => {
+  const o = await placeOrder();
+  const { token } = await (await post('/api/admin/login', { password: 'secret' })).json();
+  const asOwner = (url, method, body) => fetch(srv.base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: body ? JSON.stringify(body) : undefined });
+  const paid = await asOwner(`/api/admin/orders/${o.id}/payments`, 'POST', { amount: o.total });
+  assert.strictEqual(paid.status, 200, await paid.clone().text());
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#dash:not([hidden])');
+    await goTab(page, 'orders');
+    const open = async () => {
+      await page.locator(`[data-ship-toggle="${o.id}"]`).click();
+      await page.waitForSelector(`#na-panel.na-panel-order [data-ship-box="${o.id}"]`);
+    };
+    await open();
+    assert.strictEqual((await page.textContent(`[data-ship-wait="${o.id}"]`)).trim(), 'الشحن بيفتح لما كل القطع تتفحص (٠ من ١ خلصوا)');
+    assert.strictEqual(await page.locator(`#na-panel [data-ship-shipped], #na-panel [data-ship-delivered], #na-panel [data-ship-save], #na-panel .ship-fields, #na-panel .ship-actions`).count(), 0, 'no fields, no buttons, no empty foot');
+    // The rest of the panel stays: the payment box and the order's steps.
+    assert.strictEqual(await page.locator(`#na-panel [data-dpay="${o.id}"].dpay-paid`).count(), 1);
+    assert.strictEqual(await page.locator('#na-panel .ship-steps').count(), 1);
+    // Checked elsewhere («سليمة ✓» in «الإنتاج»): opened again, the fields and buttons are back as before.
+    await madeOutside(asOwner, o.items[0].id);
+    await page.click('#na-panel [data-panel-close]');
+    await page.waitForSelector(`#na-panel [data-ship-box="${o.id}"]`, { state: 'detached' });
+    await open();
+    await page.waitForSelector(`#na-panel [data-ship-shipped="${o.id}"]`);
+    assert.strictEqual(await page.locator(`[data-ship-wait="${o.id}"]`).count(), 0);
+    assert.strictEqual(await page.locator(`#na-panel #ship-courier-${o.id}`).count(), 1);
     assert.deepStrictEqual(errors, []);
   } finally {
     await ctx.close();

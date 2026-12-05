@@ -17,6 +17,7 @@ const { arabicDigits } = require('./i18n');
 const { PRODUCTS } = require('./products');
 const { threadName } = require('./embroidery');
 const calendarGrid = require('./calendar-grid');
+const gloss = require('./gloss'); // ed: raised gloss (#306): the printer's gloss line (gloss.jobText)
 
 const LINK_DAYS = 30;
 // (The same pattern as src/app.js: an address that can receive mail.)
@@ -108,6 +109,7 @@ const T = {
     dir: 'ltr', hello: (n) => `Hello ${n},`, intro: 'Please print the following job for ebda3:',
     cm: 'cm', order: 'Order', product: 'Product', sku: 'Code', colour: 'Colour / size', method: 'Print method', sides: 'Print areas', qty: 'Quantity',
     threads: 'Thread colours, in sewing order', next: ' → ', options: 'Options',
+    gloss: '3D raised gloss (spot UV)', // ed: raised gloss (#306): the label of the printer's gloss line
     mirror: 'Mirrored print', mirrored: 'YES: the file named "mirrored" is already mirrored, print it as it is (do not mirror again)',
     placement: (v) => `moved ${v} from the standard position, see the preview PDF`,
     note: 'Note', files: 'Files', attached: 'attached to this email', expires: (d) => `Download links work until ${d}.`,
@@ -116,12 +118,16 @@ const T = {
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
     due: (d) => `📅 Needed ready by: ${d}`,
     stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
+    // (#286: one message for several pieces: the order said once, then each piece.)
+    orderPieces: (o, n) => `*Order:* ${o} · ${n === 1 ? '1 piece' : `${n} pieces`}`,
+    pieceOf: (i, n, p) => `*Piece ${i} of ${n}: ${p}*`,
     names: (x) => `📋 Names ${x.from}–${x.to} of ${x.of} (this part only)${x.list.length ? `: ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}` : ''}.`,
   },
   ar: {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
     cm: 'سم', order: 'الطلب', product: 'المنتج', sku: 'الكود', colour: 'اللون / المقاس', method: 'طريقة الطباعة', sides: 'أماكن الطباعة', qty: 'الكمية',
     threads: 'ألوان الخيط بترتيب التطريز', next: ' ← ', options: 'الاختيارات',
+    gloss: 'لمعة بارزة 3D (سبوت يو في)', // ed: raised gloss (#306): the label of the printer's gloss line
     mirror: 'طباعة معكوسة', mirrored: 'أيوه: الملف اللي اسمه «mirrored» معكوس جاهز، اطبعوه زي ما هو (من غير عكس تاني)',
     placement: (v) => `متحرك ${v} عن المكان القياسي، شوف ملف المعاينة`,
     note: 'ملاحظة', files: 'الملفات', attached: 'مرفقة في الإيميل ده', expires: (d) => `روابط التحميل شغالة لحد ${d}.`,
@@ -130,6 +136,8 @@ const T = {
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
     due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
     stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
+    orderPieces: (o, n) => `*الطلب:* ${o} · ${n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : n <= 10 ? `${digits(n, 'ar')} قطع` : `${digits(n, 'ar')} قطعة`}`,
+    pieceOf: (i, n, p) => `*القطعة ${digits(i, 'ar')} من ${digits(n, 'ar')}: ${p}*`,
     names: (x) => `📋 الأسماء ${digits(x.from, 'ar')}–${digits(x.to, 'ar')} من ${digits(x.of, 'ar')} (الدفعة دي بس)${x.list.length ? `: ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}` : ''}.`,
   },
 };
@@ -334,7 +342,7 @@ function calendarSheetsText(productId, side, lang) {
  */
 function pagesText(item, design, lang) {
   const product = PRODUCTS.find((p) => p.id === (item.productId || design.productId));
-  const list = (design.sides || []).filter((s) => s.widthIn && s.process !== 'embroidery');
+  const list = (design.sides || []).filter((s) => s.widthIn && s.process !== 'embroidery' && s.process !== 'spot-uv'); // ed: raised gloss (#306): a gloss mask is no print area
   if (list.length <= 4 && !(product && product.paged)) return '';
   const sizeId = item.size && (item.size.id || item.size);
   const z = product && product.paged ? (product.sizes || []).find((x) => x.id === sizeId) : null;
@@ -350,7 +358,7 @@ function jobLines(order, item, design, lang) {
   const t = T[lang];
   const sheets = calendarSheetsText(item.productId || design.productId, (design.sides || [])[0], lang) || pagesText(item, design, lang);
   const sides = sheets || (design.sides || [])
-    .filter((s) => s.widthIn)
+    .filter((s) => s.widthIn && s.process !== 'spot-uv') // ed: raised gloss (#306): the masks are told in their own line
     .map((s) => `${pick(s.name, lang)} ${digits(cm(s.widthIn), lang)} × ${digits(cm(s.heightIn), lang)} ${t.cm}${s.offsetCm ? ` (${t.placement(placement(s.offsetCm, lang))})` : ''}`)
     .join(' + ');
   return [
@@ -367,6 +375,7 @@ function jobLines(order, item, design, lang) {
       : colourSize(item.color, item.size, lang)],
     [t.method, methodName(item, lang)],
     [t.options, optionsText(design, lang)],
+    [t.gloss, gloss.jobText(design, lang, { pick, digits, next: t.next })], // ed: raised gloss (#306): the printer's gloss line, only when the design has gloss sides
     [t.mirror, printsMirrored(item) ? t.mirrored : ''],
     [t.threads, threadsText(item, design, lang)],
     ...(sides ? [[t.sides, sides]] : []),
@@ -392,6 +401,38 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     `*${t.files}:*`,
     ...files.map((f) => `• ${f.label}: ${f.url}`),
     '',
+    t.expires(dayText(expires.slice(0, 10), lang)),
+    t.thanks,
+  ].join('\n');
+}
+
+/**
+ * #286 (approved design, cards 4 and 21): one WhatsApp message for several pieces of one order sent together to one
+ * printer or workshop: the order said once, then «القطعة ١ من ٣» to «القطعة ٣ من ٣», each with today's lines (without
+ * its «الطلب» line) and its own files. pieces: [{ item, design, files, stage }]. The single message is unchanged.
+ */
+function whatsappTextMany({ house, order, pieces, note, lang, expires, due, needsSample }) {
+  const t = T[lang];
+  const n = pieces.length;
+  const blocks = pieces.flatMap((p, i) => [
+    t.pieceOf(i + 1, n, pick(p.item.productName, lang)),
+    ...(p.stage ? [`${t.stage(p.stage)}`, ...(p.stage.names ? [t.names(p.stage.names)] : [])] : []),
+    ...jobLines(order, p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
+    `*${t.files}:*`,
+    ...p.files.map((f) => `• ${f.label}: ${f.url}`),
+    '',
+  ]);
+  return [
+    t.hello(house.name),
+    t.intro,
+    '',
+    ...(isExpress(order) ? [`*${t.express(dayText(order.delivery.by, lang))}*`, ''] : []),
+    ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
+    t.orderPieces(order.number, n),
+    '',
+    ...blocks,
+    ...(note ? [`*${t.note}:* ${note}`, ''] : []),
+    ...(needsSample ? [`*${t.sample}*`, ''] : []),
     t.expires(dayText(expires.slice(0, 10), lang)),
     t.thanks,
   ].join('\n');
@@ -427,4 +468,4 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   return { subject: t.subject(order.number, pick(item.productName, lang)), html, text };
 }
 
-module.exports = { packCount, METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, emailBody };
+module.exports = { packCount, METHOD_NAMES, dayText, calendarSheetsText, printsMirrored, optionsText, LINK_DAYS, signLink, readLink, whatsappDigits, cleanHouse, processesOf, methodName, whatsappText, whatsappTextMany, emailBody };

@@ -126,7 +126,7 @@ details.pages-files > summary { cursor: pointer; font-weight: 700; font-size: 14
 /* ==================== Production ==================== */
 body.na #tab-queue { display: flex; flex-direction: column; gap: 10px; padding-bottom: 28px; }
 body.na #tab-queue[hidden] { display: none; }
-body.na #tab-queue .q-h, body.na #awaiting-pay .q-h { margin: 12px 0 0; font-size: 18px; }
+body.na #tab-queue .q-h, body.na .q-pay-group .q-h { margin: 12px 0 0; font-size: 18px; }
 body.na #tab-queue .gather-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
 body.na #tab-queue .gather-head .muted { color: var(--ink-2); font-size: 14px; font-weight: 600; }
 body.na #tab-queue .gather-head .link-btn { min-height: 36px; }
@@ -194,13 +194,13 @@ body.na #tab-queue .gather-wait-line { margin: 0; font-size: 14px; }
 body.na #tab-queue .gather-btns { gap: 8px; }
 body.na #tab-queue .gather-btns .btn { min-height: 44px; }
 /* waiting for payment: at the end of the screen */
-body.na #awaiting-pay { display: grid; gap: 8px; }
-body.na #awaiting-pay[hidden] { display: none; }
-body.na #awaiting-pay > p { margin: 0; color: var(--ink-2); font-size: 14px; }
-body.na #awaiting-pay .queue-list { gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-body.na #awaiting-pay .pay-row { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 12px 16px; }
-body.na #awaiting-pay .pay-row:first-child { border-top: 0; }
-body.na #awaiting-pay .btn { min-height: 40px; }
+body.na .q-pay-group { display: grid; gap: 8px; }
+body.na .q-pay-group[hidden] { display: none; }
+body.na .q-pay-group > p { margin: 0; color: var(--ink-2); font-size: 14px; }
+body.na .q-pay-group .queue-list { gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+body.na .q-pay-group .pay-row { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 12px 16px; }
+body.na .q-pay-group .pay-row:first-child { border-top: 0; }
+body.na .q-pay-group .btn { min-height: 40px; }
 
 /* ==================== the page's own toast, small forms and packing list, in the shell's look ==================== */
 body.na #toast-root { left: 0; right: 0; transform: none; padding-inline: 16px; }
@@ -258,6 +258,12 @@ body.na #tab-orders .pay-line .btn { min-height: 40px; }
 body.na #tab-orders .orders-card { border-radius: 14px; box-shadow: none; }
 body.na #tab-orders table.orders td { padding: 12px 14px; vertical-align: middle; }
 body.na #tab-orders table.orders tr.order-row.open { background: var(--accent-soft); }
+/* #256 fix 9: on a computer the order and customer columns are wide enough for a date and a name on one or two lines
+   (they were 144 and 125 px beside a mostly empty products column). */
+@media (min-width: 1000px) {
+  body.na #tab-orders table.orders td.oc-order { min-width: 220px; }
+  body.na #tab-orders table.orders td.oc-customer { min-width: 200px; }
+}
 body.na #tab-orders table.orders td .order-state { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; margin-inline-end: 10px; }
 body.na #tab-orders .ship-toggle { min-height: 40px; }
 body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 8px; cursor: zoom-in; }
@@ -293,7 +299,7 @@ body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 
   body.na #to-ship { grid-template-columns: minmax(0, 1fr); }
   body.na #tab-queue .gather-card { padding: 12px; }
   body.na #tab-queue .gather-btns .btn { flex: 1 1 100%; white-space: normal; }
-  body.na #tab-queue .notice .btn, body.na #awaiting-pay .btn { min-height: 44px; }
+  body.na #tab-queue .notice .btn, body.na .q-pay-group .btn { min-height: 44px; }
   /* Review: compact rows; an open item fills the screen, the check's verdict first, the two decisions fixed at the bottom */
   body.na #rv-list .rv-head { grid-template-columns: 56px minmax(0, 1fr); padding: 12px; align-items: start; position: relative; }
   body.na #rv-list .rv-sum > .rv-line:first-child { padding-inline-end: 84px; min-height: 44px; align-content: center; }
@@ -481,3 +487,66 @@ html[dir=rtl] #house-map .pr-chev { transform: scaleX(-1); }
 .send-panel .sc-t { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: #eceef3; color: #4a5160; }
 .send-panel .sc-t.g { background: #e6f4ea; color: #1e6b34; }
 .send-panel .sc-t.a { background: #fff4d6; color: #8a5a00; }
+
+/* #251 (owner, 4 Dec 2026): a job row's plain lines under its name (two tags at most beside it). */
+.queue-row .job-lines { display: grid; gap: 2px; margin-top: 4px; }
+.queue-row .job-lines .jl { line-height: 1.55; overflow-wrap: anywhere; }
+.queue-row .job-lines .jl-where { color: var(--ink-2); }
+.queue-row .job-lines .jl-late { color: var(--bad, #c62828); font-weight: 700; }
+.queue-row .job-lines .link-btn { display: inline-flex; align-items: center; min-height: 28px; padding: 0; font-weight: 700; }
+.queue-row .job-lines .ord-tag.is-complete { color: var(--ok, #138a4a); font-weight: 700; }
+.queue-row .job-lines .jl-redo { color: var(--warn, #b26b00); font-weight: 700; }
+/* (Plain words in the line, not tags: the gift, the pieces, the sample, imported.) */
+.queue-row .job-lines :is(.gift-tag, .qty-pieces, .sample-pill, .import-pill, .proc-tag, .house-step, .house-days, .house-sample) { display: inline; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; font-weight: inherit; white-space: normal; }
+.queue-row .job-lines .gift-tag { color: #9f2f12; font-weight: 700; }
+/* (A link inside a sentence of the line, the order number or the printer's name: 24 px, the inline exception of WCAG
+   2.5.8, so the line keeps its own height; the buttons below stay 44.) */
+body.na #tab-queue .queue-row .job-lines .link-btn { min-height: 24px; }
+@media (max-width: 999px) { body.na #tab-queue .queue-row .job-lines .jl { line-height: 1.45; } body.na #tab-queue .queue-row .job-lines .jl-late { font-weight: 600; } }
+
+/* ---- #286: several pieces ticked in «مستني يتبعت» and sent together (cards 4, 21, 23) ---- */
+body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax(0, 1fr) auto; }
+.q-tick { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; cursor: pointer; }
+.q-tick > input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.q-pickbar { justify-content: flex-start; padding-inline: 4px; z-index: 5; }
+.q-pickbar[hidden] { display: none; }
+.q-pickbar .q-pick-n { margin-inline-end: auto; font-weight: 700; white-space: nowrap; }
+.na-panel-pick [data-pick-done] { display: grid; gap: 10px; }
+.na-panel-pick [data-pick-done] .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.q-pick-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.q-pick-row img { width: 44px; height: 52px; object-fit: cover; border-radius: 6px; background: #f1f3f6; }
+.q-pick-row b, .q-pick-row small { display: block; }
+.q-pick-files + .q-pick-files { margin-top: 10px; }
+.q-pick-fh { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+.q-pick-form { border: 0; margin: 0; padding: 0; min-width: 0; }
+@media (max-width: 999px) {
+  body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax(0, 1fr); }
+}
+
+/* #316: an order's refund lines take the whole width of their row (they were squeezed into the gap between «إلغاء
+   الطلب» and «سجّل استرجاع فلوس», 39 px on a phone, words broken mid-word); the buttons sit on their own line. */
+.ord-refunds { flex: 1 1 100%; min-width: 0; margin: 0; padding-inline-start: 18px; overflow-wrap: break-word; word-break: normal; }
+.ord-refunds li { margin: 2px 0; }
+
+/* #282 re-check of 2ad8f8a: on a phone the bar's buttons stay on one line each (44 px, as drawn): the count above them
+   when the three don't fit side by side. */
+.q-pickbar { flex-wrap: wrap; row-gap: 6px; }
+.q-pickbar .btn { white-space: nowrap; }
+@media (max-width: 999px) {
+  .q-pickbar .q-pick-n { flex: 1 1 100%; }
+  .q-pickbar .btn { flex: 1 1 0; min-height: 44px; padding-inline: 10px; }
+}
+/* The rows' buttons in «مستني يتبعت»: the dashboard's focus ring (2 px accent, offset 2), as the tick beside them. */
+body.na #tab-queue .queue-row .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* #329 (Management's yes, 5 Dec 2026). R3a: pieces of two orders ticked: the reason first, «ابعتهم مع بعض» held but
+   still reachable (aria-disabled, not disabled), its ring readable. R2: the single panel says why it opened alone. */
+.btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
+.btn[aria-disabled="true"]:focus-visible { opacity: .75; outline: 2px solid var(--accent); outline-offset: 2px; }
+.q-pickbar .q-pick-why { flex: 1 1 100%; margin: 0; }
+@media (max-width: 999px) {
+  .q-pickbar.q-pick-two .q-pick-n { flex: 1 1 100%; order: 0; }
+  .q-pickbar.q-pick-two .q-pick-why { order: 1; padding: 0; background: none; border: 0; color: var(--ink-3); font-size: 13px; }
+  .q-pickbar.q-pick-two .btn { order: 2; flex: 1 1 0; white-space: normal; }
+}
+.na-job-head .na-pick-alone { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; }

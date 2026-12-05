@@ -64,8 +64,10 @@ const within = (dayOf, o, from, to) => { const d = dayOf(o.createdAt); return (!
  * missingCosts: items sold with no costs filled in (the Accounts report's own count: the profit is approximate, as
  * «الحسابات» says); noCostProducts: how many different products they are.
  */
-function totalsOf(report, orders) {
+function totalsOf(report, allOrders) {
   const t = report.totals || {};
+  // (The paid orders only, as the sales beside them count (D-74): «١٦ طلب، ١٠٧ قطعة» had 5 unpaid orders in it. #282 F24.)
+  const orders = (allOrders || []).filter((o) => !(o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid'));
   const pieces = orders.reduce((n, o) => n + o.items.reduce((m, it) => m + piecesOf(it), 0), 0);
   const withProblem = orders.filter((o) => (o.problems || []).length || o.items.some((it) => it.again)).length;
   return {
@@ -75,7 +77,8 @@ function totalsOf(report, orders) {
     pieces,
     revenue: round2(t.revenue || 0),
     profit: round2(t.grossProfit || 0),
-    avgOrder: orders.length ? round2((t.revenue || 0) / orders.length) : 0,
+    // (#260: sales count paid orders only, so the average is over the paid ones: the report's own count.)
+    avgOrder: (t.orders != null ? t.orders : orders.length) ? round2((t.revenue || 0) / (t.orders != null ? t.orders : orders.length)) : 0,
     problemRate: orders.length ? round1((withProblem / orders.length) * 100) : 0,
     missingCosts: t.missingCosts || 0,
     noCostProducts: [...costedOf(report, orders).values()].filter((c) => c.noCost).length,
@@ -477,8 +480,11 @@ function houseDetail({ houseId, allOrders, from, to, dayOf, today }) {
  *  - periods: { today, week, month, year } → { orders, jobs, products, pieces } of the orders placed in it.
  */
 function numbersOf({ live, dayOf, today }) {
-  const open = live.filter((o) => !(o.shipment && (o.shipment.shippedAt || o.shipment.deliveredAt)));
-  const working = open.flatMap((o) => o.items.filter((it) => !['printed', 'shipped'].includes(it.status)));
+  // (QA #331: a piece made again after the order shipped («اعملها تاني») is in the works too, as «الإنتاج» counts it.)
+  const remaking = (it) => Boolean(it.again && !it.again.shippedAt && !['printed', 'shipped'].includes(it.status));
+  const shipped = (o) => Boolean(o.shipment && (o.shipment.shippedAt || o.shipment.deliveredAt));
+  const open = live.filter((o) => !shipped(o) || o.items.some(remaking));
+  const working = open.flatMap((o) => o.items.filter((it) => (shipped(o) ? remaking(it) : !['printed', 'shipped'].includes(it.status))));
   const out = live.flatMap((o) => o.items.flatMap((it) => tripsOf(it).filter((t) => t.state === 'away')));
   const sat = (() => { const d = new Date(`${today}T12:00:00Z`); return new Date(d.getTime() - ((d.getUTCDay() + 1) % 7) * DAY).toISOString().slice(0, 10); })();
   const starts = { today, week: sat, month: `${today.slice(0, 7)}-01`, year: `${today.slice(0, 4)}-01-01` };
@@ -495,9 +501,17 @@ function numbersOf({ live, dayOf, today }) {
   // (No printing in house, #240: what is in the works is either not sent yet, at a printer or workshop, or back and
   // waiting to be checked: «مستني يتبعت · عند المطابع والورش · رجعت ومستنية الفحص», as «الإنتاج» groups it.)
   const current = (it) => (it.plan && Array.isArray(it.plan.jobs) ? it.plan.jobs.map((j) => j.house).filter(Boolean) : it.house ? [it.house] : []);
-  const back = working.filter((it) => current(it).some((h) => h.state === 'back')).length;
+  // (#282 re-check: a job back and still waiting for the storekeeper's count of our blanks (`countFirst`, card 25) isn't
+  // to check yet: left out here, as on the card «رجعت ومستنية الفحص» and the board's chip.)
+  // (QA #327: a piece made in steps, every step back and checked, waits for «خلصت»: counted with those back to check.)
+  const planDone = (it) => Boolean(it.plan && Array.isArray(it.plan.jobs) && it.plan.jobs.length && it.plan.jobs.every((j) => j.done));
+  const back = working.filter((it) => planDone(it) || current(it).some((h) => h.state === 'back' && !h.countFirst)).length;
   const atHouses = working.filter((it) => current(it).length && !current(it).some((h) => h.state === 'back')).length;
-  const toSend = working.filter((it) => !current(it).length && !['review', 'awaiting_approval', 'changes_requested'].includes(it.status)).length;
+  // (Only paid orders' pieces wait to be sent: prepayment only, nothing is made before the money. #282 F12: the line
+  // counted the unpaid ones too, ١٤ beside the card's ٩.)
+  const unpaid = (o) => Boolean(o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid');
+  const toSend = open.filter((o) => !unpaid(o)).flatMap((o) => o.items.filter((it) => (shipped(o) ? remaking(it) : !['printed', 'shipped'].includes(it.status))))
+    .filter((it) => !current(it).length && !planDone(it) && !['review', 'awaiting_approval', 'changes_requested'].includes(it.status)).length;
   return { now: { orders: open.length, jobs: working.length, pieces: working.reduce((n, it) => n + piecesOf(it), 0), atHouses, toSend, back, atHouseJobs: out.length }, periods };
 }
 

@@ -149,7 +149,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.in.retFind': ['Find', 'دوّر'],
   'wh.in.retRule': ['Only what the order used from our stock comes back, once it shipped or was cancelled. Plain: back to stock at its own cost. A printed piece never goes back as a blank: Management decides it.', 'بيرجع بس اللي الطلب خده من المخزن، بعد ما يتشحن أو يتلغى. السادة: يرجع المخزن بتكلفته. المطبوع عمره ما يرجع خامة سادة: الإدارة بتقرر فيه.'],
   // (W-95, the owner's correction of 3 Dec 2026, picture docs/blanks-supplies/returns.html step 1.)
-  'wh.in.retMade': ['A printed piece never goes back to the blanks. Only a plain piece (not printed) goes back to the blanks.', 'القطع المطبوعة عمرها ما بترجع خامة سادة. القطعة السادة (من غير طباعة) بس هي اللي ترجع للخامات.'],
+  'wh.in.retMade': ['A printed piece never goes back to the blanks. Only a plain piece (not printed) goes back to the blanks.', 'القطع المطبوعة عمرها ما بترجع خامة سادة. القطعة السادة (من غير طباعة) بس هي اللي ترجع للخامات السادة.'],
   'wh.in.retToBlank': ['Back to the blanks', 'ترجع خامة سادة'],
   'wh.in.retToBlankWhy': ['(not possible: the piece is printed)', '(مش متاح: القطعة مطبوعة)'],
   'wh.in.retTo.decide': ['Waits for Management\'s decision', 'تستنى قرار الإدارة'],
@@ -181,4 +181,21 @@ Object.assign(window.POD_STRINGS, {
   'wh.in.retStep1': ['Back to stock: on the shelf at what it cost, ready for the next order.', 'اللي راجع المخزن: بيدخل الرف بتكلفته، جاهز للطلب الجاي.'],
   'wh.in.retStep2': ['Waste or a sample: recorded only; its cost stays with the order.', 'الهالك أو العينة: بيتسجل بس، وتكلفته بتفضل على الطلب.'],
   'wh.in.retStep3': ['The return gets a number (RT-…) with your name on it.', 'المرتجع بياخد رقم (RT-…) باسمك.'],
+  // ---------- #294 (Management, 4 Dec 2026): the person who recorded a receipt note cancels it the same day ----------
+  'wh.note.cancel': ['Cancel this note', 'الغي الإذن'],
+  'wh.note.cancelAsk': ['Cancel {no}? The quantities go back to what they were.', 'تلغي {no}؟ الكميات هترجع زي ما كانت.'],
+  'wh.note.oldDay': ['This is from another day', 'ده من يوم تاني'],
+  'wh.note.matched': ['Finance matched it to the bill', 'الحسابات طابقته مع الفاتورة'],
+  'wh.note.cancelled': ['{no} cancelled.', 'اتلغى {no}.'],
+  // ---------- Card 22 (Management, 4 Dec 2026): «اطلب تصحيح» on one's own note from another day ----------
+  'wh.note.fix': ['Ask for a correction', 'اطلب تصحيح'],
+  'wh.note.fixWaiting': ['The correction waits for Management', 'التصحيح مستني الإدارة'],
+  'wh.fix.title': ['Correct {no}', 'تصحيح {no}'],
+  'wh.fix.note': ['{party}, {day}. Management approves first: until then the note stays as it is.', '{party}، {day}. الإدارة بتوافق الأول: لحد كده الإذن زي ما هو.'],
+  'wh.fix.line': ['{name}: {n} recorded. The right number?', '{name}: اتسجل {n}، والصح كام؟'],
+  'wh.fix.why': ['What went wrong?', 'إيه الغلط؟'],
+  'wh.fix.zeroHint': ['If an item or colour on the note never arrived or isn\'t ours, make it 0, and once Management approves, record what really arrived in a new note.', 'لو صنف أو لون في الإذن ماوصلش خالص أو مش بتاعنا، خلّي عدده صفر، وبعد ما الإدارة توافق سجّل اللي وصل فعلًا في إذن جديد.'],
+  'wh.fix.send': ['Send to Management', 'ابعت للإدارة'],
+  // (Management's card in «الموافقات», js/admin-approvals.js: what his yes does.)
+  'wh.fix.yesMeans': ['If you approve: {no} is cancelled, and a new note with the right numbers is recorded in its place in {name}\'s name.', 'لو وافقت: {no} هيتلغى، ويتسجل مكانه إذن جديد باسم {name} بالعدد الصح.'],
 });

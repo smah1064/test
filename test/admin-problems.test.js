@@ -359,7 +359,9 @@ test('Today: «مشاكل من العملاء» counts every open report (new an
   for (const roles of [['owner'], ['operations'], ['finance']]) {
     // (Nothing new, two being looked at: the card stays. It dropped off Today once anyone opened the report.)
     const html = today({ counts: { problemsNew: 0, problemsOpen: 2, problemsLate: 0 } }, roles);
-    assert.match(html, /<button type="button" class="na-need urgent[^"]*" data-need="problemsOpen" data-go="problems"><span class="n">٢<\/span><b>مشاكل من العملاء<\/b><small>بلاغات مفتوحة من عملاء عن طلبات وصلتهم<\/small>/, roles.join());
+    // (Management's: one line in «شغل الفريق», its count red, no hint line: #289, approved design card 7.)
+    if (roles[0] === 'owner') assert.match(html, /<button type="button" class="na-qline" data-need="problemsOpen" data-go="problems" aria-label="مشاكل من العملاء، ٢"><b>مشاكل من العملاء<\/b><span class="na-tag red" aria-hidden="true">٢<\/span><span class="chev" aria-hidden="true">‹<\/span><\/button>/);
+    else assert.match(html, /<button type="button" class="na-need urgent[^"]*" data-need="problemsOpen" data-go="problems"><span class="n">٢<\/span><b>مشاكل من العملاء<\/b><small>بلاغات مفتوحة من عملاء عن طلبات وصلتهم<\/small>/, roles.join());
     assert.doesNotMatch(today({ counts: { problemsNew: 0, problemsOpen: 0, problemsLate: 0 } }, roles), /problemsOpen|مشاكل من العملاء/, `${roles}: not at 0 (not among the quiet ones either)`);
     assert.doesNotMatch(today({ counts: { problemsOpen: 3 } }, roles, (tab) => tab !== 'problems'), /problemsOpen/, `${roles}: not without the tab`);
   }
@@ -369,7 +371,7 @@ test('Today: «مشاكل من العملاء» counts every open report (new an
 });
 
 test('Today: the card\'s line says how many waited more than a working day with no reply («٢، واحدة فاتها يوم»), counted as Arabic counts', () => {
-  const hint = (open, late, lang = 'ar') => (cardOf(today({ counts: { problemsOpen: open, problemsLate: late } }, ['owner'], undefined, lang)).match(/<small>([^<]*)<\/small>/) || [])[1];
+  const hint = (open, late, lang = 'ar') => (cardOf(today({ counts: { problemsOpen: open, problemsLate: late } }, ['operations'], undefined, lang)).match(/<small>([^<]*)<\/small>/) || [])[1];
   assert.strictEqual(hint(2, 1), '٢، واحدة فاتها يوم');
   assert.strictEqual(hint(2, 1, 'en'), '2, 1 waiting over a day');
   assert.strictEqual(hint(5, 2), '٥، اتنين فاتهم يوم');
@@ -391,26 +393,41 @@ test('Today: the card\'s line says how many waited more than a working day with 
 test('Today: only the cards with something are shown; the quiet ones fold into one line with their names, and come back when they have something', () => {
   const counts = { review: 2, late: 0, fresh: 4, toMake: 7, ready: 1, approvals: 3, transfers: 0, billsOverdue: 0, jobsUnpriced: 0, lowBlanks: 0, lowSupplies: 0, lowPackaging: 0, problemsOpen: 0 };
   const html = today({ counts }, ['owner']);
+  // Management (#289, approved design card 7): his decisions are the only cards; the team's queues are lines.
   const grid = html.slice(html.indexOf('<div class="na-needs">'), html.indexOf('<button type="button" class="na-allgood"'));
-  assert.deepStrictEqual([...grid.matchAll(/data-need="(\w+)"/g)].map((m) => m[1]), ['review', 'fresh', 'toMake', 'ready', 'approvals'], 'the cards with something, in the set\'s order');
+  assert.deepStrictEqual([...grid.matchAll(/data-need="(\w+)"/g)].map((m) => m[1]), ['approvals'], 'only his decisions are cards');
   assert.doesNotMatch(grid, /na-need zero/);
+  const team = html.slice(html.indexOf('<h2 class="na-h2">شغل الفريق</h2>'));
+  assert.ok(team.length > 30, 'the team block');
+  assert.deepStrictEqual([...team.matchAll(/class="na-qline" data-need="(\w+)"/g)].map((m) => m[1]), ['fresh', 'review', 'toMake', 'ready'], 'one line each, in the order of the work');
+  assert.doesNotMatch(html, /المخزن والفلوس/, 'a block with nothing: no heading');
   // The line: a button, folded, with how many and their names.
   const line = html.match(/<button type="button" class="na-allgood" data-quiet-toggle aria-expanded="false" aria-controls="na-quiet">[\s\S]*?<\/button>/)[0];
-  assert.match(line, /<span class="ok" aria-hidden="true">✓<\/span><span class="txt"><b>كل ده تمام دلوقتي \(٦\)<\/b><small>طلبات متأخرة · تحويلات مستنية مراجعة · موردين ومطابع وورش ليهم فواتير فات ميعادها · شغل من غير سعر · خامات سادة قربت تخلص · مستلزمات إنتاج قربت تخلص<\/small><\/span>/);
+  assert.match(line, /<span class="ok" aria-hidden="true">✓<\/span><span class="txt"><b>كل ده تمام دلوقتي \(٦\)<\/b><small>تحويلات مستنية مراجعة · طلبات متأخرة · خامات سادة قربت تخلص · مستلزمات إنتاج قربت تخلص · موردين ومطابع وورش ليهم فواتير فات ميعادها · شغل من غير سعر<\/small><\/span>/);
   // Under it, folded: the same cards as the zero cards were (not buttons, «مفيش حاجة دلوقتي»).
   const quiet = html.slice(html.indexOf('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
   assert.ok(html.includes('<div class="na-needs na-quiet" id="na-quiet" data-quiet hidden>'));
-  assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['late', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies'], '(packaging only while some is low)');
-  // English, Operations.
+  assert.deepStrictEqual([...quiet.matchAll(/<div class="na-need zero" data-need="(\w+)"><span class="n" aria-hidden="true">✓<\/span><b>[^<]+<\/b><small>مفيش حاجة دلوقتي<\/small><\/div>/g)].map((m) => m[1]), ['transfers', 'late', 'lowBlanks', 'lowSupplies', 'billsOverdue', 'jobsUnpriced'], '(packaging only while some is low)');
+  // English, Operations: unchanged, cards.
   const ops = today({ counts: { toMake: 7, review: 2, late: 1, ready: 1, houseBack: 0, waitingItem: 0, lowBlanks: 0, lowSupplies: 0, lowPackaging: 0 } }, ['operations'], undefined, 'en');
   assert.match(ops, /<b>All clear right now \(4\)<\/b><small>Back, to check · Orders waiting for an item · Blanks running low · Production supplies running low<\/small>/);
-  // A quiet card with something again: back among the others, out of the line.
+  assert.doesNotMatch(ops, /na-qline|The team's work/);
+  // A quiet one with something again: back as a line (the second one: transfers come right after new orders), out of the fold.
   const back = today({ counts: { ...counts, transfers: 2 } }, ['owner']);
-  assert.match(back.slice(0, back.indexOf('class="na-allgood"')), /<button type="button" class="na-need urgent[^"]*" data-need="transfers"/);
+  const backTeam = back.slice(back.indexOf('شغل الفريق'));
+  assert.deepStrictEqual([...backTeam.matchAll(/class="na-qline" data-need="(\w+)"/g)].map((m) => m[1]).slice(0, 2), ['fresh', 'transfers']);
   assert.match(back, /كل ده تمام دلوقتي \(٥\)/);
-  assert.doesNotMatch(back.slice(back.indexOf('class="na-allgood"')), /data-need="transfers"/);
-  // Nothing quiet: no line. Everything quiet: the line alone, under the heading.
-  const busy = today({ counts: { review: 1, late: 1 } }, ['owner']);
+  assert.doesNotMatch(back.slice(back.indexOf('class="na-allgood"'), back.indexOf('شغل الفريق')), /data-need="transfers"/);
+  // Red counts: late or a problem. English lines read their chevron the other way.
+  const red = today({ counts: { late: 2, billsOverdue: 1, lowBlanks: 3, approvals: 1 } }, ['owner'], undefined, 'en');
+  assert.match(red, /data-need="late" data-go="[^"]*"[^>]*aria-label="Late orders, 2"><b>Late orders<\/b><span class="na-tag red" aria-hidden="true">2<\/span><span class="chev" aria-hidden="true">›<\/span>/);
+  assert.match(red, /<h2 class="na-h2">Stock and money<\/h2>/);
+  assert.match(red, /data-need="lowBlanks"[^>]*><b>[^<]+<\/b><span class="na-tag" aria-hidden="true">3<\/span>/);
+  // Both decisions at 0: one quiet line under «محتاج منك دلوقتي».
+  const none = today({ counts: { approvals: 0, review: 1 } }, ['owner']);
+  assert.match(none, /<h2 class="na-h2">محتاج منك دلوقتي<\/h2><div class="na-needs"><div class="na-need zero" data-need-none><span class="n" aria-hidden="true">✓<\/span><b>مفيش حاجة مستنية قرارك. ✓<\/b><\/div><\/div>/);
+  // Nothing quiet: no fold. Everything quiet: the line alone, under the heading.
+  const busy = today({ counts: { review: 1, late: 1, approvals: 2 } }, ['owner']);
   assert.doesNotMatch(busy, /na-allgood|na-quiet/);
   const calm = today({ counts: { myPending: 0, noPhoto: 0, pausedDesigns: 0 } }, ['catalogue']);
   assert.match(calm, /<h2 class="na-h2">محتاج منك دلوقتي<\/h2><button type="button" class="na-allgood"/);
@@ -584,4 +601,30 @@ test('the files are in admin.html, in order (words before common.js, the screen 
   assert.ok(at('/js/admin-problems.js') > at('/js/admin-roles.js') && at('/js/admin-problems.js') < at('/js/admin.js'));
   assert.match(html, /<section id="tab-problems" hidden><\/section>/);
   assert.match(html, /data-tab="problems"/);
+});
+
+// #288 (approved design, card 6): the storekeeper's «اليوم»: «محتاج منك دلوقتي» above «صندوقي», a card only when
+// something waits, in the order of their day, each opening its item in «المخزن»; the quiet line «ناقصين…».
+test('Today, the storekeeper: their cards above «صندوقي», only what waits, each opening «المخزن»', () => {
+  const wh = {
+    whSlips: { n: 0 }, whBack: { n: 1, oldest: { id: 'ho1', no: 'WS-0003', orderNo: 'POD-1014', house: { en: 'Al Salam Press', ar: 'مطبعة السلام' } } },
+    whReceive: { n: 2, oldest: { id: 'b1' } }, whTransfers: { n: 1, oldest: { id: 'tr2', no: 'TR-0002', from: { en: 'Main', ar: 'المخزن' }, to: { en: 'Packing room', ar: 'غرفة التغليف والشحن' } } },
+    whCount: { n: 0 }, whShort: { n: 26 },
+  };
+  const html = today({ counts: {}, wh }, ['warehouse']);
+  const block = html.slice(html.indexOf('<div data-wh-today>'), html.indexOf('data-bk-today'));
+  assert.ok(block.length > 30, 'above «صندوقي»');
+  assert.deepStrictEqual([...block.matchAll(/class="na-need ([^"]*)" data-need="(\w+)"/g)].map((m) => [m[2], m[1].trim()]), [['whBack', 'urgent'], ['whReceive', ''], ['whTransfers', 'odd']]);
+  assert.match(block, /<span class="n">١<\/span><b>رجعت من المطابع والورش: عِدّ خاماتنا السادة<\/b><small>إيصال WS-0003 · POD-1014 · مطبعة السلام<\/small>/);
+  assert.match(block, /data-need="whBack" data-go="warehouse" data-go-wh="ws" data-go-wh-opts="\{&quot;open&quot;:&quot;ho1&quot;,&quot;slip&quot;:null\}"/);
+  assert.match(block, /data-need="whTransfers" data-go="warehouse" data-go-wh="tr"/);
+  assert.match(block, /data-need="whShort" data-go="warehouse" data-go-wh="buy"[^>]*><b>ناقصين: الحسابات هي اللي بتطلبهم<\/b><span class="na-tag" aria-hidden="true">٢٦<\/span>/);
+  // Nothing waiting: no block at all.
+  const calm = today({ counts: {}, wh: { whSlips: { n: 0 }, whBack: { n: 0 }, whReceive: { n: 0 }, whTransfers: { n: 0 }, whCount: { n: 0 }, whShort: { n: 0 } } }, ['warehouse']);
+  assert.doesNotMatch(calm, /data-wh-today|محتاج منك دلوقتي/);
+  // Several slips to hand over: the list with the oldest in view.
+  const many = today({ counts: {}, wh: { ...wh, whSlips: { n: 3, oldest: { id: 'ho9', no: 'WS-0009' } } } }, ['warehouse']);
+  assert.match(many, /data-need="whSlips" data-go="warehouse" data-go-wh="ws" data-go-wh-opts="\{&quot;open&quot;:null,&quot;slip&quot;:null,&quot;focus&quot;:&quot;ho9&quot;\}"/);
+  // Other roles: unchanged.
+  assert.doesNotMatch(today({ counts: { toMake: 2 } }, ['operations']), /data-need="wh/);
 });

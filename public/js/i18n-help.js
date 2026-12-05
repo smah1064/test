@@ -190,8 +190,9 @@
         if (item.color && item.color.name) parts.push(tr(item.color.name));
         if (item.size && item.size.label) parts.push(tr(item.size.label));
       }
+      // (Its pieces once: not again after packs whose lines already say «نسختين». QA #276.)
       const pieces = A.pieces(item);
-      if (pieces > 1) parts.push(A.piecesText(pieces));
+      if (pieces > 1 && !(A.showBreakdown(item) && A.countsSaid && A.countsSaid(item))) parts.push(A.piecesText(pieces));
     }
     return { name: esc(tr(item.productName)), more: esc(parts.filter(Boolean).join(window.POD.sep())) };
   }

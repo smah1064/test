@@ -94,15 +94,16 @@ window.AdminBooksPayroll = (() => {
     clearTimeout(P.saving);
     P.saving = null;
     const d = k.S.part;
-    if (!d || d.status === 'approved') return;
-    await k.H.api(`/api/admin/books/payroll/${d.month}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ typed: P.typed }) });
+    if (!d || d.status === 'approved') return null;
+    return k.H.api(`/api/admin/books/payroll/${d.month}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ typed: P.typed }) });
   }
   async function click(e, k) {
     const d = k.S.part;
     const { t } = k;
     if (e.target.closest('[data-bk-papprove]')) {
-      await saveTyped(k);
-      const ok = await k.H.ask({ title: t('bk.pr.approveTitle', { month: k.monthName(d.month) }), note: t('bk.pr.approveNote', { v: k.money(d.totals.gross) }), fields: [], ok: t('bk.pr.approve') });
+      // (The total as just saved, not the page's copy from before the last keys: #282 F25.)
+      const now = (await saveTyped(k)) || d;
+      const ok = await k.H.ask({ title: t('bk.pr.approveTitle', { month: k.monthName(d.month) }), note: t('bk.pr.approveNote', { v: k.money(((now && now.totals) || d.totals).gross) }), fields: [], ok: t('bk.pr.approve') });
       if (ok) await k.send(`/api/admin/books/payroll/${d.month}/approve`, 'POST', {}, t('bk.pr.approved'));
       return true;
     }

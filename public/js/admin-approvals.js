@@ -9,6 +9,12 @@
  * «اسحب الطلب» on one still waiting (asked in the page). No browser confirm(), prompt() or alert().
  * Server: GET /api/admin/approvals?status=pending|all, POST /api/admin/approvals/:id/approve|reject { note },
  * DELETE /api/admin/approvals/:id (the person who asked takes it back).
+ * Management's page (#284, approved 4 Dec 2026: docs/uiux/work/2026-12-04-admin-panel/proposal/handoff/c02.md on
+ * uiux/design-work) opens on what waits, in the order of the work: the purpose line, ONE chip row for the whole page
+ * «الكل · طلبات الفريق · مرتجعات · المخزن» (each with what waits in it), then the team's requests oldest first, then the
+ * returned pieces, then the warehouse block, then the cards that need no decision folded as «للعلم بس (n)», and the
+ * team's decided requests folded at the very bottom as «اللي اتقرر» (asked from the server when opened). No «مستني»
+ * tag on this page's cards: everything on it waits. The others' «طلباتي للموافقة» is as it was.
  * admin.js calls AdminApprovals.init({ api, access, counted }) once (counted(n): the tab's badge), then
  * show({ auto }) when the tab opens or refreshes, onLang(), reset(). Wording: js/i18n-admin-approvals.js (apv.*);
  * styles: css/admin-approvals.css (.apv-*).
@@ -29,8 +35,9 @@ window.AdminApprovals = (() => {
   let cfg = null;
   let bound = false;
   const S = {
-    view: '', // Management: 'pending' (waiting first) or 'all'; the others: 'all', 'pending' or 'done'
-    list: null,
+    view: '', // the others' chips: 'all', 'pending' or 'done'
+    group: 'all', // Management's chips (#284): 'all', 'team', 'returns' or 'stock'; they show and hide, nothing is asked
+    list: null, // Management: the requests still to decide; the others: all of theirs
     error: '',
     decided: new Map(), // id -> request decided here: stays on screen with its result until the tab is opened again
     note: {}, // id -> note typed
@@ -38,32 +45,45 @@ window.AdminApprovals = (() => {
     busy: new Set(),
     asking: false, // a question is open: the 15-second refresh waits
     sig: '',
+    done: null, // Management: the decided requests, asked when «اللي اتقرر» is opened
+    doneError: '',
+    doneBusy: false,
+    doneOpen: false, // the two folds, kept open or closed while the page is drawn again
+    fyiOpen: false,
   };
 
   const owner = () => Boolean(cfg && cfg.access() && cfg.access().owner);
-  const view = () => S.view || (owner() ? 'pending' : 'all');
+  const view = () => S.view || 'all';
   const inLang = (v) => AdminRoles.inLang(v);
   const ar = () => POD.lang === 'ar';
   // (Values someone typed come in isolates: their digits stay as typed, and a line that starts with one still reads
   // in its own words' direction, which dir="auto" would take from the typed value.)
   const dirOf = (text) => POD.textDir(text);
   const iso = (s) => `\u2068${s}\u2069`;
-  // wh: the warehouse's own cards for Management (count differences, workshop gaps, waste waiting: #202), drawn by
-  // js/admin-warehouse-decide.js into a box of this tab; decided on the card itself, not as a request. (#224: the box
-  // sits above the chips, which count and filter only the team's requests, so «مستنية ٠» is never just above
-  // warehouse cards that wait.)
+  // wh: the warehouse's own cards for Management (count differences, workshop gaps, waste waiting: #202; returned
+  // pieces: W-95), drawn by js/admin-warehouse-decide.js into three boxes of this tab (#284): the returned pieces under
+  // the team's requests, the warehouse block under them, and the gaps booked to their printer or workshop (nothing to
+  // decide) in the «للعلم بس» fold. Decided on the card itself, not as a request.
   const whOn = () => owner() && Boolean(window.AdminWarehouseDecide);
+  const WH_BOXES = [
+    ['apv-wh-r', { kinds: ['returns'], head: false }],
+    ['apv-wh-s', { kinds: ['counts', 'gaps', 'transfers', 'waste'] }],
+    ['apv-wh-c', { kinds: ['charged'], head: false }],
+  ];
   function whDraw() {
-    const b = $('apv-wh');
-    if (b && whOn()) window.AdminWarehouseDecide.draw(b, { api: cfg.api, onChange: whAfter }, { where: 'approvals' }).then(whAfter, () => {});
+    if (whOn()) {
+      const host = { api: cfg.api, onChange: whAfter };
+      for (const [id, opts] of WH_BOXES) {
+        const b = $(id);
+        if (b) window.AdminWarehouseDecide.draw(b, host, { where: 'approvals', ...opts }).then(whAfter, () => {});
+      }
+    }
     whAfter();
   }
-  // wh: the warehouse's cards count on the tab's badge, and «مفيش حاجة مستنية موافقتك» hides while they show.
+  // wh: the warehouse's cards count on the tab's badge and on the chips.
   const whWaiting = () => (whOn() ? window.AdminWarehouseDecide.waiting() || 0 : 0);
   function whAfter() {
-    const b = $('apv-wh');
-    const empty = box() && box().querySelector('[data-ap-empty]');
-    if (empty) empty.hidden = Boolean(b && !b.hidden && b.innerHTML.trim());
+    sync();
     if (S.list && cfg.counted && whOn() && window.AdminWarehouseDecide.waiting() != null) cfg.counted(waitingCount());
   }
   /** «٢٩ نوفمبر، ٨:٠٣ ص» / "29 November · 8:04", Cairo time; the year only when it is not this one. */
@@ -87,18 +107,20 @@ window.AdminApprovals = (() => {
   const open = (a) => a.status === 'pending' || a.status === 'failed' || a.status === 'applying';
   const stateOf = (a) => (['pending', 'approved', 'rejected', 'cancelled', 'failed'].includes(a.status) ? a.status : 'pending');
   const TAG = { pending: 'amber', approved: 'green', rejected: 'red', cancelled: '', failed: 'red' };
-  /** Waiting ones first, then the newest. */
+  /** The others' list: waiting ones first, then the newest. */
   const order = (a, b) => (open(a) !== open(b) ? (open(a) ? -1 : 1) : String(b.at || '').localeCompare(String(a.at || '')));
+  /** Management's (#284): the oldest first, in the order the work came in. */
+  const oldest = (a, b) => String(a.at || '').localeCompare(String(b.at || ''));
   function all() {
     const list = (S.list || []).map((a) => S.decided.get(a.id) || a);
-    // Decided here while "Waiting" is shown: kept on screen with the result.
+    // Decided here: kept on screen where it was, with the result, until the tab is opened again.
     for (const [id, a] of S.decided) if (!list.some((x) => x.id === id)) list.push(a);
-    return list.sort(order);
+    return list.sort(owner() ? oldest : order);
   }
-  /** The requests under the open chip. (Management's chips ask the server; the others' sort their own list.) */
+  /** The others' requests under the open chip (they sort their own list). */
   function shown() {
     const list = all();
-    if (owner() || view() === 'all') return list;
+    if (view() === 'all') return list;
     return list.filter((a) => S.decided.has(a.id) || (view() === 'pending' ? open(a) : !open(a)));
   }
   const waitingCount = () => all().filter(open).length + whWaiting(); // wh: + the warehouse's cards
@@ -149,6 +171,15 @@ window.AdminApprovals = (() => {
           : t('apv.pay.owner', { amount: POD.money(amount) });
     return `<p class="na-note warn apv-pay" role="note">${esc(text)}</p>`;
   }
+  // wh: card 22 (Management, 4 Dec 2026): a receipt note's correction says what his yes does, in grey, to Management only.
+  // (Every number 0: that line's words wait for their picture, so none is shown.)
+  const WH_FIX = 'POST /api/admin/warehouse/receipts/:id/fix'; // wh:
+  function whFixHtml(a) { // wh:
+    if (a.action !== WH_FIX || !open(a) || !owner()) return ''; // wh:
+    const d = a.details && typeof a.details === 'object' ? a.details : {}; // wh:
+    if (typeof d.no !== 'string' || !Array.isArray(d.lines) || !d.lines.some((l) => l && typeof l.qty === 'number' && l.qty > 0)) return ''; // wh:
+    return `<p class="na-note apv-whfix" role="note">${esc(t('wh.fix.yesMeans', { no: `⁦${d.no}⁩`, name: iso((a.by && a.by.name) || '') }))}</p>`; // wh:
+  } // wh:
   function decidedHtml(a) {
     const st = stateOf(a);
     const status = t('apv.st.' + st);
@@ -190,10 +221,12 @@ window.AdminApprovals = (() => {
       ? `<button type="button" class="apv-thumb-btn" data-ap-zoom aria-pressed="false" title="${esc(t('apv.photoZoom'))}"><img class="apv-thumb" src="${esc(a.thumb)}" alt="${esc(t('apv.photoAlt'))}" loading="lazy"></button>` : '';
     const pics = Array.isArray(a.pics) && a.pics.length
       ? `<div class="apv-pics">${a.pics.filter((p) => p && /^\/(library-upload|api\/shares|catalog-photos|files\/designs|photo-shoot-pics)\//.test(p.url)).map((p) => `<figure class="apv-pic"><img src="${esc(p.url)}" alt="${esc(inLang(p.name) || t('apv.photoAlt'))}" loading="lazy"><figcaption dir="auto">${esc(inLang(p.name) || '')}</figcaption></figure>`).join('')}</div>` : '';
+    // (#284: everything on Management's page waits, so a waiting request carries no «مستني»; other states keep theirs.)
+    const tag = owner() && st === 'pending' ? '' : `<span class="na-tag ${TAG[st]}">${esc(t('apv.st.' + st))}</span>`;
     return `
       <article class="na-card apv-card apv-${st}" id="ap-${esc(a.id)}" data-ap="${esc(a.id)}" data-ap-st="${st}">
         <div class="apv-head">
-          <span class="na-tag ${TAG[st]}">${esc(t('apv.st.' + st))}</span>
+          ${tag}
           ${owner() ? `<b dir="auto">${esc((a.by && a.by.name) || '')}</b>${roles ? ` <span class="apv-role">${esc(roles)}</span>` : ''}` : ''}
           <span class="apv-when">${esc(t('apv.sentAt', { when: when(a.at) }))}</span>
         </div>
@@ -203,37 +236,142 @@ window.AdminApprovals = (() => {
           ${thumb}${pics}${changes}
           ${details ? `<div class="apv-details" dir="${dirOf(details)}">${esc(details)}</div>` : ''}
           ${payNoteHtml(a)}
+          ${whFixHtml(a) /* wh: card 22 */}
           ${st !== 'pending' ? decidedHtml(a) : ''}
         </div>
         ${actsHtml(a)}
         ${m ? `<p class="na-note ${m.ok ? 'ok' : 'bad'} apv-msg" aria-live="polite">${esc(m.text)}</p>` : ''}
       </article>`;
   }
+  /** The others' chips «مستنية / اتردّ عليها / الكل». */
   function chipsHtml() {
-    const own = owner();
     const list = all();
     const waiting = list.filter(open).length;
     const chip = (v, n) => `<button type="button" class="na-chip${view() === v ? ' on' : ''}" data-ap-view="${v}" aria-pressed="${view() === v}">${esc(t('apv.f.' + v))}${n === undefined ? '' : `<small>${esc(POD.num(n))}</small>`}</button>`;
-    return own ? chip('pending', waiting) + chip('all') : chip('pending', waiting) + chip('done', list.length - waiting) + chip('all');
+    return chip('pending', waiting) + chip('done', list.length - waiting) + chip('all');
   }
-  function emptyHtml() {
-    const key = owner() ? (view() === 'pending' ? 'pending' : 'all') : all().length ? 'filter' : 'mine';
+  function emptyHtml(key) {
     return `<div class="na-empty apv-empty" data-ap-empty="${key}"><b>${esc(t('apv.none.' + key))}</b> <span>${esc(t(`apv.none.${key}Sub`))}</span></div>`;
   }
+
+  // ---------- Management's page (#284) ----------
+  const GROUPS = ['all', 'team', 'returns', 'stock'];
+  /** One chip row for the whole page; each count is filled in by sync() once it is known. */
+  const groupChipsHtml = () => GROUPS.map((g) => `<button type="button" class="na-chip${S.group === g ? ' on' : ''}" data-ap-group="${g}" aria-pressed="${S.group === g}">${esc(t('apv.f.' + g))}<small hidden></small></button>`).join('');
+  const lineHtml = (key, text) => `<div class="na-empty apv-empty" data-ap-empty="${key}" hidden><b>${esc(text)}</b></div>`;
+  /** What waits in each group (null: not known yet). «الكل» is the tab's badge: the team's + the warehouse's. The
+   *  returned pieces are the return cards drawn; the warehouse's the rest of what waits there. The cards that need no
+   *  decision count nowhere. */
+  function counts() {
+    const wh = whOn() ? window.AdminWarehouseDecide.waiting() : 0;
+    const rb = $('apv-wh-r');
+    const returns = wh == null ? null : rb ? rb.querySelectorAll('[data-whd-ret]').length : 0;
+    const team = S.list ? all().filter(open).length : null;
+    return { all: team == null ? null : team + (wh || 0), team, returns, stock: wh == null ? null : Math.max(0, wh - returns) };
+  }
+  /** The decided requests, newest first, without the ones still on the page above. */
+  function doneHtml() {
+    if (S.doneError) return `<p class="na-note bad apv-load-error" role="alert">${esc(S.doneError)}</p>`;
+    if (!S.done) return `<p class="na-note apv-loading">${esc(t('pm.loading'))}</p>`;
+    const here = new Set(all().map((a) => a.id));
+    const list = S.done.filter((a) => !here.has(a.id)).sort((a, b) => oldest(b, a));
+    return list.length ? `<div class="apv-list">${list.map(cardHtml).join('')}</div>` : emptyHtml('all');
+  }
+  function ownerHtml() {
+    const list = all();
+    const team = !S.list ? (S.error ? '' : `<p class="na-note apv-loading">${esc(t('pm.loading'))}</p>`)
+      : list.length ? `<h2 class="na-h2 apv-h">${esc(t('apv.h.team'))}</h2><div class="apv-list">${list.map(cardHtml).join('')}</div>` : '';
+    const wh = whOn() ? `<div id="apv-wh" class="apv-stack">
+        <div data-apv-sec="returns" hidden><div id="apv-wh-r" hidden></div></div>
+        ${lineHtml('returns', t('apv.none.returns'))}
+        <div data-apv-sec="stock"><div id="apv-wh-s" hidden></div></div>
+        ${lineHtml('stock', t('apv.none.stock'))}
+        <details class="na-fold apv-fold" data-apv-fold="fyi"${S.fyiOpen ? ' open' : ''} hidden><summary><span data-apv-fyi></span></summary><div class="in apv-in"><div id="apv-wh-c" hidden></div></div></details>
+      </div>` : '';
+    return `
+      <p class="apv-lead">${esc(t('apv.lead'))}</p>
+      <div class="na-toolbar apv-toolbar"><div class="na-chips" role="group" aria-label="${esc(t('apv.chips'))}">${groupChipsHtml()}</div></div>
+      ${S.error ? `<p class="na-note bad apv-load-error" role="alert">${esc(S.error)}</p>` : ''}
+      <div class="apv-page">
+        <section class="apv-team" data-apv-sec="team">${team}</section>
+        ${lineHtml('team', t('apv.none.team'))}
+        <div class="na-empty apv-empty" data-ap-empty="pending" hidden><b>${esc(t('apv.none.pending'))}</b> <span>${esc(t('apv.none.pendingSub'))}</span></div>
+        ${wh}
+        <details class="na-fold apv-fold" data-apv-fold="done"${S.doneOpen ? ' open' : ''}><summary>${esc(t('apv.decided'))}</summary><div class="in apv-in">${S.doneOpen ? doneHtml() : ''}</div></details>
+      </div>`;
+  }
+  /**
+   * Management's page after anything changed: the counts on the chips, what the chip pressed shows (a chip shows only
+   * its group; «الكل» everything; «اللي اتقرر» goes with the team's requests, «للعلم بس» with the warehouse), and the
+   * empty lines. The warehouse's boxes are drawn by its own file, so they are read here, not drawn.
+   */
+  function sync() {
+    const el = box();
+    if (!el || !owner() || !el.querySelector('[data-ap-group]')) return;
+    const n = counts();
+    for (const c of el.querySelectorAll('[data-ap-group]')) {
+      const v = n[c.dataset.apGroup];
+      const s = c.querySelector('small');
+      s.hidden = v == null;
+      s.textContent = v == null ? '' : POD.num(v);
+    }
+    const g = S.group;
+    const showing = (x) => g === 'all' || g === x;
+    const known = !whOn() || window.AdminWarehouseDecide.waiting() != null;
+    const inBox = (id, sel) => { const b = $(id); return Boolean(b && !b.hidden && b.querySelector(sel)); };
+    const team = Boolean(S.list && all().length);
+    // (An error of the warehouse's part is said once, in the warehouse block.)
+    const returns = inBox('apv-wh-r', '.whd-card, .whd-flash');
+    const stock = inBox('apv-wh-s', '*');
+    const fyi = $('apv-wh-c') ? $('apv-wh-c').querySelectorAll('[data-whd-charged]').length : 0;
+    const set = (sel, on) => { const x = el.querySelector(sel); if (x) x.hidden = !on; return Boolean(on); };
+    set('[data-apv-sec="team"]', showing('team') && (team || (!S.list && !S.error)));
+    set('[data-ap-empty="team"]', g === 'team' && S.list && !team);
+    set('[data-ap-empty="pending"]', g === 'all' && S.list && known && !team && !returns && !stock);
+    // (A part with nothing in it takes no room: the page's gaps stay even.)
+    const wh = [
+      set('[data-apv-sec="returns"]', showing('returns') && returns),
+      set('[data-ap-empty="returns"]', g === 'returns' && known && !returns),
+      set('[data-apv-sec="stock"]', showing('stock') && stock),
+      set('[data-ap-empty="stock"]', g === 'stock' && known && !stock),
+      set('[data-apv-fold="fyi"]', showing('stock') && (fyi > 0 || inBox('apv-wh-c', '.whd-flash'))),
+    ];
+    set('#apv-wh', wh.some(Boolean));
+    set('[data-apv-fold="done"]', showing('team'));
+    const sum = el.querySelector('[data-apv-fyi]');
+    if (sum) sum.textContent = t('apv.fyi', { n: POD.num(fyi) });
+  }
+  /** «اللي اتقرر» opened: the decided ones are asked for then (the server keeps the last 300). */
+  async function loadDone() {
+    if (S.doneBusy) return;
+    S.doneBusy = true;
+    try {
+      S.done = await fetchList('all');
+      S.doneError = '';
+    } catch (e) {
+      if (e.status !== 401) S.doneError = e.message;
+    }
+    S.doneBusy = false;
+    const into = box() && box().querySelector('[data-apv-fold="done"][open] > .in');
+    if (into) into.innerHTML = doneHtml();
+  }
+
   function render() {
     const el = box();
     if (!el) return;
     // (A note being typed stays where the cursor is.)
     const typing = document.activeElement && el.contains(document.activeElement) && document.activeElement.dataset.apNote !== undefined ? document.activeElement : null;
     const keep = typing ? { id: typing.id, at: typing.selectionStart } : null;
-    const list = shown();
-    el.innerHTML = `
-      <p class="apv-lead">${esc(t(owner() ? 'apv.lead' : 'apv.leadMine'))}</p>
-      ${whOn() ? '<div id="apv-wh" hidden></div>' : ''}
-      <div class="na-toolbar apv-toolbar"><div class="na-chips" role="group" aria-label="${esc(t('apv.chips'))}">${chipsHtml()}</div></div>
-      ${S.error ? `<p class="na-note bad apv-load-error" role="alert">${esc(S.error)}</p>` : ''}
-      ${!S.list && !S.error ? `<p class="na-note apv-loading">${esc(t('pm.loading'))}</p>`
-        : list.length ? `<div class="apv-list">${list.map(cardHtml).join('')}</div>` : S.list ? emptyHtml() : ''}`;
+    if (owner()) el.innerHTML = ownerHtml();
+    else {
+      const list = shown();
+      el.innerHTML = `
+        <p class="apv-lead">${esc(t('apv.leadMine'))}</p>
+        <div class="na-toolbar apv-toolbar"><div class="na-chips" role="group" aria-label="${esc(t('apv.chips'))}">${chipsHtml()}</div></div>
+        ${S.error ? `<p class="na-note bad apv-load-error" role="alert">${esc(S.error)}</p>` : ''}
+        ${!S.list && !S.error ? `<p class="na-note apv-loading">${esc(t('pm.loading'))}</p>`
+          : list.length ? `<div class="apv-list">${list.map(cardHtml).join('')}</div>` : S.list ? emptyHtml(all().length ? 'filter' : 'mine') : ''}`;
+    }
     S.sig = JSON.stringify(S.list);
     whDraw();
     const again = keep && $(keep.id);
@@ -244,11 +382,11 @@ window.AdminApprovals = (() => {
   }
 
   // ---------- Server ----------
+  const fetchList = (status) => cfg.api(`/api/admin/approvals?status=${status}`).then((r) => (Array.isArray(r && r.approvals) ? r.approvals : []));
+  /** Management: the ones still to decide (the decided ones only when «اللي اتقرر» is opened); the others: all theirs. */
   async function load() {
-    const status = owner() ? view() : 'all';
     try {
-      const r = await cfg.api(`/api/admin/approvals?status=${status}`);
-      S.list = Array.isArray(r && r.approvals) ? r.approvals : [];
+      S.list = await fetchList(owner() ? 'pending' : 'all');
       S.error = '';
     } catch (e) {
       if (e.status === 401) throw e;
@@ -340,24 +478,27 @@ window.AdminApprovals = (() => {
     if (!el || bound) return;
     bound = true;
     el.addEventListener('click', (e) => {
+      // Management's chips show one group of the page (or all of it); nothing is asked again, nothing moves.
+      const g = e.target.closest('[data-ap-group]');
+      if (g) {
+        S.group = g.dataset.apGroup;
+        for (const c of el.querySelectorAll('[data-ap-group]')) {
+          c.classList.toggle('on', c === g);
+          c.setAttribute('aria-pressed', String(c === g));
+        }
+        sync();
+        return;
+      }
+      // The others' chips sort the list they already have.
       const v = e.target.closest('[data-ap-view]');
       if (v) {
         if (v.dataset.apView === view()) return;
         S.view = v.dataset.apView;
         S.decided.clear();
         S.msg = {};
-        // (The others' chips sort the list they already have; Management's ask the server.)
-        if (!owner()) {
-          render();
-          const on = el.querySelector('.na-chip.on');
-          if (on) on.focus({ preventScroll: true });
-          return;
-        }
-        S.list = null;
         render();
         const on = el.querySelector('.na-chip.on');
         if (on) on.focus({ preventScroll: true });
-        load().then(render).catch(() => {});
         return;
       }
       // A waiting photo: tap to see it bigger, tap again for the small one.
@@ -373,6 +514,17 @@ window.AdminApprovals = (() => {
       const id = e.target.dataset && e.target.dataset.apNote;
       if (id) S.note[id] = e.target.value;
     });
+    // The two folds (a fold's toggle does not bubble: caught on its way down). «اللي اتقرر» asks the first time.
+    el.addEventListener('toggle', (e) => {
+      const f = e.target.dataset && e.target.dataset.apvFold;
+      if (f === 'fyi') S.fyiOpen = e.target.open;
+      if (f !== 'done') return;
+      S.doneOpen = e.target.open;
+      if (!S.doneOpen) return;
+      const into = e.target.querySelector(':scope > .in');
+      if (into) into.innerHTML = doneHtml();
+      if (!S.done) loadDone();
+    }, true);
   }
 
   return {
@@ -390,8 +542,11 @@ window.AdminApprovals = (() => {
       if (!auto) {
         S.decided.clear();
         S.msg = {};
+        S.done = null;
+        S.doneError = '';
       }
       await load();
+      if (!auto && owner() && S.doneOpen) await loadDone();
       if (auto && JSON.stringify(S.list) === S.sig) { whDraw(); return; }
       render();
     },
@@ -400,6 +555,11 @@ window.AdminApprovals = (() => {
     },
     reset() {
       S.view = '';
+      S.group = 'all';
+      S.done = null;
+      S.doneError = '';
+      S.doneOpen = false;
+      S.fyiOpen = false;
       S.list = null;
       S.error = '';
       S.decided.clear();

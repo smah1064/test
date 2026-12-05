@@ -29,7 +29,7 @@ test.after(() => {
 const post = (url, body) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const SIDE = { editor: { objects: [{ type: 'i-text', text: 'Ahmed' }] } };
 const cards = PRODUCTS.find((p) => p.id === 'bizcards');
-const LAM = cards.options[0].choices[1].price['200']; // matte lamination on 200 cards
+const LAM = cards.options.find((o) => o.id === 'lamination').choices[1].price['200']; // matte lamination on 200 cards // (found by id: the gloss option (#306) sits before it)
 
 async function make(body) {
   const res = await post('/api/designs', { productId: 'bizcards', color: 'gloss', size: '200', sides: { front: SIDE }, ...body });

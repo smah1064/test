@@ -22,6 +22,8 @@ const {
   priceFor,
   cleanOptions,
   optionsPrice,
+  paperPrice,
+  glossTeamFee,
   shippingFor,
   DELIVERY_DAYS,
   expressFee,
@@ -72,6 +74,8 @@ const oauth = require('./oauth');
 const importer = require('./importer');
 const assets = require('./assets');
 const embroidery = require('./embroidery');
+const gloss = require('./gloss'); // ed: raised gloss (#306): the switch and the server's gloss rules live in src/gloss.js
+const glossRules = require('../public/js/gloss-rules'); // (#306 M6: the shared one-picture test for the team's sides, once the «editor» chat adds it)
 let laserModule = null;
 const laserFiles = new Proxy({}, { get: (_, key) => (laserModule ||= require('./laser'))[key] });
 
@@ -90,6 +94,7 @@ const { Backups } = require('./backup');
 let designUploadMod = null;
 const designUpload = new Proxy({}, { get: (t, k) => (designUploadMod ||= require('./design-upload'))[k] });
 const security = require('./security');
+const ledger = require('./ledger'); // (#298: what an item has really used)
 const books = require('./books');
 const cartoon = require('./cartoon');
 const billReader = require('./bill-reader');
@@ -141,7 +146,7 @@ const MAX_EDITOR_JSON_BYTES = 40 * 1024 * 1024;
 // merge: a name list's pictures, one per copy (up to 1,000 of them).
 const UPLOAD_LIMITS = { print: 60 * 1024 * 1024, preview: 8 * 1024 * 1024, svg: 40 * 1024 * 1024, source: 60 * 1024 * 1024, merge: 150 * 1024 * 1024, photo: 15 * 1024 * 1024, thumb: 300 * 1024 };
 // Sides: front/back, and the two mugs of the couple mugs set.
-const FILE_RE = /^(front|back|mug1|mug2|emb|p\d{1,2})-(print|preview)\.png$|^(front|back|p\d{1,2})-overlay\.png$|^(front|back|mug1|mug2)-merge-base\.png$|^(front|back|mug1|mug2|emb|p\d{1,2})-design\.svg$|^(front|back|mug1|mug2)-merge\.bin$|^src-\d{1,2}\.(png|jpg|webp)$|^(photo|thumb)-\d{3}\.jpg$/;
+const FILE_RE = /^(front|back|mug1|mug2|emb|p\d{1,2})-(print|preview)\.png$|^gloss-(front|back)-print\.png$|^(front|back|p\d{1,2})-overlay\.png$|^(front|back|mug1|mug2)-merge-base\.png$|^(front|back|mug1|mug2|emb|p\d{1,2})-design\.svg$|^(front|back|mug1|mug2)-merge\.bin$|^src-\d{1,2}\.(png|jpg|webp)$|^(photo|thumb)-\d{3}\.jpg$/; // ed: raised gloss (#306): a gloss layer uploads only its mask, gloss-<side>-print.png
 const SIGNATURES = {
   png: (b) => b.subarray(0, 8).equals(PNG_SIGNATURE),
   jpg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
@@ -268,7 +273,7 @@ function decoratedSides(d) {
   // Printed sides only: embroidery is its own price (the product's embroidery surcharge, set in the dashboard), so a
   // side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159: front embroidery + back print
   // is one printed side + embroidery, 600, not 700).
-  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery').map((sd) => sd.on || sd.id)).size);
+  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery' && sd.process !== 'spot-uv').map((sd) => sd.on || sd.id)).size); // ed: raised gloss (#306): a gloss layer is no printed side
 }
 /** The side that is embroidered (the others print as usual); null for printed designs. Older designs had only that side. */
 function embSideOf(d) {
@@ -368,6 +373,19 @@ function governorate(id) {
   return GOVERNORATES.find((g) => g.id === id) || null;
 }
 
+/**
+ * QA #334: a remake from «مشاكل العملاء» keeps the customer's problem kind as a key and her note apart, so each reader sees
+ * the kind in their own language (the same words as the dashboard's «prb.kind.*»).
+ */
+const REDO_KINDS = {
+  print: { en: 'The print doesn\'t match the design', ar: 'الطباعة مش زي التصميم' },
+  damaged: { en: 'Arrived broken or damaged', ar: 'وصلت مكسورة أو فيها عيب' },
+  wrong: { en: 'Wrong size or colour', ar: 'مقاس أو لون غلط' },
+  missing: { en: 'A piece is missing', ar: 'قطعة ناقصة' },
+  other: { en: 'Something else', ar: 'حاجة تانية' },
+};
+/** Why it is made again, in `lang`: «the kind: her note» for a remake with a kind, else the reason as typed. */
+const redoWhy = (r, lang) => (r && r.kind && REDO_KINDS[r.kind] ? `${REDO_KINDS[r.kind][lang] || REDO_KINDS[r.kind].en}${r.note ? `: ${r.note}` : ''}` : (r && r.reason) || '');
 function publicItem(item) {
   return {
     id: item.id,
@@ -378,7 +396,7 @@ function publicItem(item) {
     // A pack's copies with its size («٣٢ صفحة × ١٠٠ نسخة» is 100 copies), from the product as it is now, so every
     // screen counts the copies, not "1 piece" (QA #147).
     size: sizeWithPack(item.productId, item.size),
-    sides: item.sides.map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s) })),
+    sides: item.sides.filter((s) => !gloss.isGlossSide(s)).map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s) })), // ed: raised gloss (#306): a gloss mask has no picture to show
     price: item.price,
     status: item.status,
     history: item.history,
@@ -407,7 +425,9 @@ function publicItem(item) {
     // who on the team did it.)
     approvals: (item.approvals || []).map((a) => (a && a.action === 'reopened' ? { action: a.action, by: a.by, at: a.at, version: a.version }
       : a && (a.action === 'edited' || a.via === 'shop-edit') ? { action: a.action, by: a.by, at: a.at, version: a.version, ...(a.via ? { via: a.via } : {}), ...(a.note && !a.print ? { note: a.note } : {}) } : a)),
-    review: item.review ? { needed: item.review.needed, reasons: (item.review.reasons || []).filter((r) => r !== 'reopened'), status: item.review.status, note: item.review.note || null } : null,
+    review: item.review ? { needed: item.review.needed, reasons: (item.review.reasons || []).filter((r) => r !== 'reopened'), status: item.review.status, note: item.review.note || null, ...(item.review.customerNote ? { customerNote: item.review.customerNote } : {}) } : null,
+    // #306 (M6): our team places the gloss: its sides, her note, the fee in the price, and when she approved its proof.
+    ...(item.glossTeam ? { glossTeam: { sides: item.glossTeam.sides, note: item.glossTeam.note, fee: item.glossTeam.fee, approvedAt: item.glossTeam.approvedAt || null } } : {}),
     preflight: item.preflight ? { status: item.preflight.status, checks: item.preflight.checks } : null,
     // The order id is the customer's key: a waiting proof can be opened from the order page.
     proofUrl: item.status === 'awaiting_approval' && item.proofToken ? `/proof?t=${item.proofToken}` : null,
@@ -457,7 +477,7 @@ function keepTrip(item, trip, state) {
 }
 const hiddenGift = (o, x) => Boolean(x && x.gift && x.gift.surprise && !isDelivered(o));
 /** An order as its customer's messages may show it (a surprise gift left out). */
-const forCustomer = (o) => ({ ...o, items: (o.items || []).filter((x) => !hiddenGift(o, x)), extras: (o.extras || []).filter((x) => !hiddenGift(o, x)) });
+const forCustomer = (o) => ({ ...o, items: (o.items || []).filter((x) => !hiddenGift(o, x)), extras: (o.extras || []).filter((x) => !hiddenGift(o, x)).map((x) => ({ ...x, name: extraNameForCustomer(x) })) }); // (#317: e-mails too)
 /** What the customer sees of an order's gifts: the visible ones, their messages once each. */
 function giftsShown(order) {
   const its = (order.items || []).filter((x) => x.gift && !hiddenGift(order, x));
@@ -516,6 +536,18 @@ function publicProblem(order, p, key) {
   };
 }
 
+/**
+ * A gift's extra piece as the customer reads it (#317): a returned ready-made piece by its product's own name, never the
+ * warehouse's «مج سيراميك (مرتجع POD-1002)» with another customer's order number. One given before the fix keeps its
+ * stored name: the warehouse's «(مرتجع …)» is taken off it.
+ */
+function extraNameForCustomer(x) {
+  if (x && x.stockName) return x.name;
+  const n = x && x.name;
+  const strip = (v) => String(v || '').replace(/\s*\(مرتجع [^)]*\)\s*$/, '');
+  if (n && typeof n === 'object') return { ...n, ...(n.en ? { en: strip(n.en) } : {}), ...(n.ar ? { ar: strip(n.ar) } : {}) };
+  return typeof n === 'string' ? strip(n) : n;
+}
 function publicOrder(order, payment) {
   const c = order.customer;
   return {
@@ -530,7 +562,7 @@ function publicOrder(order, payment) {
     customer: { name: c.name, city: c.city, governorate: governorate(c.governorate)?.name || c.country || null },
     // (A surprise gift stays out of sight until delivery: owner, 29 Nov.)
     items: order.items.filter((x) => !hiddenGift(order, x)).map(publicItem),
-    extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: x.name, unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
+    extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: extraNameForCustomer(x), unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
     gifts: giftsShown(order),
     subtotal: order.subtotal,
     discount: order.discount || 0,
@@ -651,11 +683,11 @@ function printHints(item, store) {
 const REFUSED_AREAS = {
   accounts: ['Accounts', 'الحسابات'], activity: ['the Activity log', 'سجل النشاط'], approvals: ['Approvals', 'الموافقات'],
   backups: ['the backups', 'النسخ الاحتياطي'], catalog: ['Products', 'المنتجات'], coupons: ['Coupons', 'الكوبونات'],
-  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
+  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'gloss-team-fee': ['the gloss fee', 'أجر اللمعة'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
   files: ['the print files', 'ملفات الطباعة'], houses: ['the printers & workshops', 'المطابع والورش'], library: ['Ready designs', 'التصميمات الجاهزة'],
   notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
   'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
-  queue: ['the print queue', 'قائمة الطباعة'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
+  queue: ['Production', 'الإنتاج'], review: ['Review', 'المراجعة'], staff: ['the team', 'الفريق'], takedowns: ['the rights reports', 'بلاغات الحقوق'],
 };
 function refusedArea(key) {
   const m = /^\S+ \/api\/admin\/([a-z-]+)/.exec(String(key));
@@ -689,7 +721,7 @@ function adminItemBase(order, item, index) {
     ...(item.gift ? { gift: item.gift } : {}),
     sides: item.sides.map((s) => ({
       ...s,
-      previewUrl: sidePreview(item, s),
+      previewUrl: gloss.isGlossSide(s) ? null : sidePreview(item, s), // ed: raised gloss (#306): a gloss mask has no mock-up (its address would be a broken picture); its files stay
       printUrl: `/api/admin/files/${item.designId}/${s.id}`,
     })),
     orderId: order.id,
@@ -822,10 +854,11 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED }) {
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment: in advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: cash on delivery
   // is gone, before the launch too). (`prepayOnly` stays in what the pages are told, for pages loaded before this.)
+  const glossOn = gloss.enabled({ raisedGloss }); // ed: raised gloss (#306, Management 5 Dec): ONE switch, off by default until a printer is confirmed
   const PAYMENT = Object.freeze({ prepayOnly: true });
   const payFor = () => PAYMENT;
   // Tests only (never set by server.js): an order sent without a way to pay arrives as paid in advance and confirmed,
@@ -957,6 +990,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       libraryCatalogChanged();
     }
     accounting.applyPricing(PRODUCTS, store.db.pricing);
+    // #306 (F3): the team's gloss fee: Management's amount for the product (`glossTeamFees[productId]`), else the one amount
+    // saved in «إعدادات التوصيل والدفع» (`glossTeamFee`, the fee's form, #306 P1: one fee for all products), else the
+    // product's default (EGP 50, src/products.js).
+    const fees = store.db.glossTeamFees || {};
+    const one = typeof store.db.glossTeamFee === 'number' && store.db.glossTeamFee >= 0 ? store.db.glossTeamFee : null;
+    for (const p of PRODUCTS) {
+      if (typeof p.glossTeamFee !== 'number') continue;
+      if (typeof p.glossTeamFeeDefault !== 'number') p.glossTeamFeeDefault = p.glossTeamFee;
+      p.glossTeamFee = typeof fees[p.id] === 'number' && fees[p.id] >= 0 ? fees[p.id] : one != null ? one : p.glossTeamFeeDefault;
+    }
     // Product codes (#136): a number for every product, colour and size not numbered yet, kept for good.
     if (skus.needs(store.db, PRODUCTS)) store.mutate((db) => skus.ensure(db, PRODUCTS));
   };
@@ -1337,7 +1380,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // says one is left unfilled, as the server does.
       fields: templateFields(),
       // Hidden, removed and sold-out products aren't in the shop (admin → Products).
-      products: PRODUCTS.filter(catalog.visible).map((p) => publicProduct(catalog.forShop(p))),
+      products: PRODUCTS.filter(catalog.visible).map((p) => publicProduct(gloss.forShop(catalog.forShop(p), glossOn))), // ed: raised gloss (#306): switched off, no page gets the gloss option or any word of it
     });
   });
 
@@ -1379,11 +1422,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   const proofHashOf = (d) => `v${d.version || 1}`;
   const LARGE_ORDER = 50;
+  // ---------- #306 (M6): "let our team place the gloss" ----------
+  /** Is a team item still waiting for her to approve the team's proof? */
+  const teamPending = (it) => Boolean(it && it.glossTeam && !it.glossTeam.approvedAt && !it.cancelled);
+  /** An order with a team item she has not approved yet: no delivery date yet (F8). */
+  const teamWaits = (o) => Boolean(o && Array.isArray(o.items) && o.items.some(teamPending));
+  /** Has the team drawn the gloss on every side it places it on (a gloss layer on each)? */
+  const teamDrawn = (it, d) => Boolean(it && it.glossTeam && d && it.glossTeam.sides.every((id) => (d.sides || []).some((sd) => gloss.isGlossSide(sd) && sd.on === id)));
+  /**
+   * She approved the team's proof (on its page, or the team for her with a note): kept on the item, and when no other
+   * team item of the order waits, the delivery date counts from now (paid) or from the payment still to come (F8).
+   */
+  function teamApproved(o, it, at) {
+    if (!teamPending(it)) return;
+    it.glossTeam.approvedAt = at;
+    if (!o.delivery || !o.delivery.afterApproval || teamWaits(o)) return;
+    const { afterApproval, ...rest } = o.delivery; // eslint-disable-line no-unused-vars
+    o.delivery = o.payment && o.payment.status === 'paid'
+      ? { ...rest, ...deliveryFor(rest.speed, new Date(at)), ...(rest.sampleDays ? { sampleDays: rest.sampleDays } : {}), fromApproval: true }
+      : rest;
+  }
   /** Why a design needs the shop to look at it before printing (empty: approval at checkout is enough). */
   function reviewReasons(d, { sample = false } = {}) {
     // A plain item: nothing printed, nothing to check.
     if (d.kind === 'blank') return [];
     const r = [];
+    // #306 (M6): "let our team place the gloss": the team draws it, so the job always comes to Review first.
+    if (d.glossTeam) r.push('glossTeam');
     if (d.preflight && d.preflight.status === 'fail') r.push('preflight');
     if (d.merge) r.push('nameList');
     if (d.method === 'embroidery') r.push('embroidery');
@@ -1415,7 +1480,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return d.preflight;
     }
     try {
-      let result = await mod.preflight(d, { readFile: (name) => fs.readFileSync(store.designFile(d.id, name)), product: getProduct(d.productId) });
+      let result = await mod.preflight(gloss.withoutGlossSides(d), { // ed: raised gloss (#306): the print-file checks look at printed sides, not at a gloss mask
+         readFile: (name) => fs.readFileSync(store.designFile(d.id, name)), product: getProduct(d.productId) });
       if (d.clientChecks && mod.mergeClientChecks) result = mod.mergeClientChecks(result, d.clientChecks);
       d.preflight = { ...result, at: new Date().toISOString() };
     } catch (e) {
@@ -1471,6 +1537,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         artworkUrl: d.kind === 'gangsheet' ? `/files/designs/${d.id}/front-preview.png?v=${d.version || 1}` : `/files/designs/${d.id}/${sd.id}-proof.png?v=${d.version || 1}`,
         previewUrl: d.kind === 'book' ? `/files/designs/${d.id}/book-preview.png?v=${d.version || 0}`
           : d.replaced && d.replaced[sd.id] ? null : `/files/designs/${d.id}/${sd.id}-preview.png`,
+        ...gloss.proofSide(d, sd, (g) => `/files/designs/${d.id}/${g.id}-proof.png?v=${d.version || 1}`), // ed: raised gloss (#306): the gloss on this side, approved with it (its mask's picture and coverage)
       };
     };
     return {
@@ -1482,12 +1549,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (An ordered item's method: the shop may have switched it between DTG and DTF. QA 26 Nov.)
       method: d.method || 'print', process: (item && item.process && item.process !== 'embroidery' && d.method !== 'embroidery' ? item.process : null) || d.process || (product && product.process) || null,
       ...(embSideOf(d) ? { embSide: embSideOf(d) } : {}),
-      sides: d.kind === 'book' ? [] : d.sides.map(side),
+      sides: d.kind === 'book' ? [] : gloss.proofSides(d).map(side), // ed: raised gloss (#306): a gloss layer is no side of the proof (it shows on its printed side)
+      ...(gloss.proofSummary(d) ? { gloss: gloss.proofSummary(d, { product, urlOf: (g) => `/files/designs/${d.id}/${g.id}-proof.png?v=${d.version || 1}` }) } : {}), // ed: raised gloss (#306): the summary's gloss and lamination rows, and a side with gloss and no print
       ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}&${pagesQuery(d)}`) } : {}),
       ...(list ? { merge: { count: d.merge.count, columns: list.columns, sample: list.rows.slice(0, 3) } } : {}),
       ...(d.kind === 'photoset' ? { photos: d.photos.map((p) => ({ n: p.n, size: p.size, copies: p.copies, orientation: p.orientation, dpi: p.dpi, url: `/files/designs/${d.id}/photos/${p.n}.jpg?v=${d.version || 1}` })), options: d.options || null } : {}),
       preflight: d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : { status: 'pass', checks: [] },
       review: { needed: reviewReasons(d).length > 0, reasons: reviewReasons(d) },
+      // #306 (M1, M2): our team places the gloss: its sides and her note (the cart's line and "a second proof comes").
+      ...(d.glossTeam ? { glossTeam: { sides: d.glossTeam.sides, note: d.glossTeam.note } } : {}),
       // A ready design added as it is: taken as approved at checkout, no tick (see readyDesign).
       ...(readyDesign(d) ? { ready: true } : {}),
     };
@@ -1613,6 +1683,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       })(),
       reviseLink: reviseLinkOf(order, item),
       filesMatchApproval: d ? approvedFilesMatch(item, d) : false,
+      // #257: paid or waiting for payment (a state, not an amount: Operations see it on order rows too).
+      paid: !order.payment || order.payment.status === 'paid',
     };
   }
 
@@ -1646,7 +1718,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (b.proofHash && b.proofHash !== proofHashOf(d)) throw new HttpError(409, 'proofChanged', { designId: d.id });
       // A sample asked for at checkout stays asked for with the new approval.
       recordApproval(item, d, { via: 'proof-link', note: comment || null, sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)) });
-      if (d.preflight && d.preflight.status === 'fail') {
+      if (teamPending(item) && !teamDrawn(item, d)) {
+        // #306: a team item's proof without the team's gloss on it is not the one she must see: back to the team.
+        item.status = 'review';
+        item.review = { ...(item.review || {}), needed: true, reasons: [...new Set([...((item.review && item.review.reasons) || []), 'glossTeam'])], status: 'pending' };
+      } else if (d.preflight && d.preflight.status === 'fail') {
         // A version whose automatic check failed ("nothing to print here") waits for the team, as the proof page says
         // ("our team will check this before printing"): it went straight to the print queue. QA 25 Nov.
         item.status = 'review';
@@ -1655,11 +1731,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         item.status = 'queued';
         item.review = { ...(item.review || { needed: false, reasons: [] }), status: 'done' };
       }
+      if (teamDrawn(item, d)) teamApproved(order, item, now); // (#306 F8: her date counts from now)
     } else if (b.decision === 'reject') {
       // (What to change, in words: an empty or invisible-only comment gives the shop nothing to act on. QA 25 Nov.)
       if (!noteText(comment, 1000)) throw new HttpError(400, 'noteRequired');
-      item.status = 'changes_requested';
-      newReviseLink(item);
+      if (teamPending(item)) {
+        // #306 (M6): the team's proof: the team makes the change, not her (no edit link): back to its list with her words.
+        item.status = 'review';
+        item.review = { ...(item.review || {}), needed: true, reasons: [...new Set([...((item.review && item.review.reasons) || []), 'glossTeam'])], status: 'pending', customerNote: comment };
+      } else {
+        item.status = 'changes_requested';
+        newReviseLink(item);
+      }
       item.approvals = [...(item.approvals || []), { action: 'rejected', by: 'customer', at: now, proofHash: proofHashOf(d), version: d.version || 1, note: comment || null }];
     } else {
       throw new HttpError(400, 'badDecision');
@@ -1729,6 +1812,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       // Only a job that is waiting for review (a Review tab left open must not send a shipped job back).
       if (!REVIEW_STATUSES.includes(item.status)) throw new HttpError(409, 'notInReview');
+      // #306 (F6): a team item is never printed before she has seen the team's gloss: only her own approval, or the
+      // team's for her (with a note) of a proof that has it, lets it go on.
+      if (b.action === 'approve' && teamPending(item) && !(item.status === 'awaiting_approval' && teamDrawn(item, d))) throw new HttpError(409, 'glossTeamNotYet');
       if (b.action === 'approve' && item.status === 'awaiting_approval' && d) {
         // The proof is with the customer and they confirmed another way (WhatsApp, a call), as the Review card says:
         // approved by the shop for them, with the note of how. Their proof link isn't replaced and they aren't sent
@@ -1739,6 +1825,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         item.approvals[item.approvals.length - 1].by = 'shop';
         item.status = 'queued';
         item.review = { ...(item.review || { reasons: [] }), needed: true, status: 'done' };
+        teamApproved(order, item, now); // (#306 F8)
       } else if (b.action === 'approve') {
         // The customer was asked for changes (they have an edit link): printing it as it is needs a note saying why,
         // like a version the customer confirmed another way. (It went to print with no word. QA 26 Nov.)
@@ -2011,10 +2098,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const t = typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
     return /[\p{L}\p{N}]/u.test(t.replace(INVISIBLE_MARKS, '').replace(/\u0640/g, '')) ? t : '';
   };
-  function shopEditCheck(req) {
+  function shopEditCheck(req, { print = false } = {}) {
     const found = store.findItem(req.params.itemId);
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { order, item } = found;
+    // #306 (F6): the team's gloss goes to her first: never printed without asking before she has approved it.
+    if (print && teamPending(item)) throw new HttpError(409, 'glossTeamNotYet');
     if (item.kind || !UUID_RE.test(item.designId || '')) throw new HttpError(409, 'reviseNotEditable');
     if (!REVIEW_STATUSES.includes(item.status)) throw new HttpError(409, 'notInReview');
     if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
@@ -2077,7 +2166,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.post('/api/admin/items/:itemId/shop-edit/print', adminOnly, express.json({ limit: '4kb' }), async (req, res, next) => {
     try {
-      const { saved, it } = applyShopEdit(req, shopEditCheck(req), true);
+      const { saved, it } = applyShopEdit(req, shopEditCheck(req, { print: true }), true);
       res.json(await reviewItem(saved, it));
     } catch (e) {
       next(e);
@@ -2182,9 +2271,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** Total pieces and per-line prices of a design (for the cart, order and invoice). */
   function pieceInfo(product, d) {
-    const unit = (sizeId) => priceFor(product, sizeId, decoratedSides(d)) + embExtra(product, d, sizeId);
+    const unit = (sizeId, colorId) => priceFor(product, sizeId, decoratedSides(d)) + embExtra(product, d, sizeId, colorId);
     if (d.quantities) {
-      for (const l of d.quantities) l.unitPrice = round2(unit(l.size.id));
+      for (const l of d.quantities) l.unitPrice = round2(unit(l.size.id, l.color && l.color.id));
       const prices = new Set(d.quantities.map((l) => l.unitPrice));
       return { copies: copiesOf(d), ...(prices.size === 1 ? { unitPrice: [...prices][0] } : { unitPrice: undefined }) };
     }
@@ -2314,6 +2403,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       overlay: objs.length > 1,
     };
   }
+  /**
+   * #306 (M6, second sheet, agreed with the «editor» chat on #306): "let our team place the gloss". The design's POST may
+   * carry `glossTeam: { sides: ['front'], note: '…' }`: the sides the team draws the gloss on (of the chosen gloss's sides,
+   * at least one, none sent as a gloss layer too) and her note (1 to 500 characters). Refused while gloss is off or for a
+   * product without the team's fee (`badOption`), with an empty note (`glossTeamNoteNeeded`), and a side that is not one
+   * picture (`badOption`) once the shared rules file has `onePicture` (the «editor» chat adds it to gloss-rules.js).
+   * Returns the cleaned choice, or null when none was sent.
+   */
+  function teamChoice(product, options, raw, sides, sideIds) {
+    if (raw === undefined || raw === null || raw === false) return null;
+    if (!glossOn || typeof product.glossTeamFee !== 'number' || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.sides)) throw new HttpError(400, 'badOption');
+    const allowed = gloss.glossSides(product, options);
+    const picked = [...new Set(raw.sides)];
+    if (!picked.length || picked.length > allowed.length || !picked.every((id) => typeof id === 'string' && allowed.includes(id))) throw new HttpError(400, 'badOption');
+    // (A side the team draws on sends no gloss layer of hers: the team's drawing replaces it.)
+    if (picked.some((id) => sideIds.includes(gloss.sideIdOf(id)))) throw new HttpError(400, 'badOption');
+    const note = typeof raw.note === 'string' ? raw.note.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim() : '';
+    if (!noteText(note, 500)) throw new HttpError(400, 'glossTeamNoteNeeded');
+    if (note.length > 500) throw new HttpError(400, 'badOption');
+    if (typeof glossRules.onePicture === 'function') {
+      for (const id of picked) {
+        const side = product.sides.find((x) => x.id === id);
+        if (!side || !sides[id] || !glossRules.onePicture(sides[id].editor, side.printArea)) throw new HttpError(400, 'badOption');
+      }
+    }
+    return { sides: allowed.filter((id) => picked.includes(id)), note };
+  }
   app.post('/api/designs', (req, res, next) => {
     // Checked before reading the (large) body.
     rateLimit(req, 'designs');
@@ -2331,7 +2447,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!sizeDef) throw new HttpError(400, 'unknownSize');
     if (!sides || typeof sides !== 'object' || Array.isArray(sides)) throw new HttpError(400, 'sidesRequired');
     // Hidden by the product manager, or this colour / size / side not offered now.
-    const why = catalog.unavailable(product, { colorId: colorDef.id, sizeId: sizeDef.id, sideIds: Object.keys(sides).filter((id) => id !== EMB) });
+    const why = catalog.unavailable(product, { colorId: colorDef.id, sizeId: sizeDef.id, sideIds: Object.keys(sides).filter((id) => id !== EMB && !gloss.isGlossId(id)) }); // ed: raised gloss (#306): a gloss layer is no product side
     if (why) throw new HttpError(409, why, { name: product.name[langOf(req)] || product.name.en });
 
     // Pages from before embroidery was a layer sent the stitched design as the front itself.
@@ -2341,7 +2457,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     const sideIds = Object.keys(sides);
     if (sideIds.length === 0) throw new HttpError(400, 'designAtLeastOne');
-    const unknown = sideIds.filter((id) => !product.sides.some((s) => s.id === id) && !(id === EMB && product.embroidery && (req.body || {}).method === 'embroidery'));
+    const unknown = sideIds.filter((id) => !product.sides.some((s) => s.id === id) && !gloss.isGlossId(id) && !(id === EMB && product.embroidery && (req.body || {}).method === 'embroidery')); // ed: raised gloss (#306): gloss layers are checked against the choice just below
     if (unknown.length) throw new HttpError(400, 'unknownSide', { side: unknown.join(', ') });
 
     // Embroidery instead of print on one area (left chest, cap front...), stitched from the print file;
@@ -2350,6 +2466,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Product options (business-card lamination…).
     const picked = cleanOptions(product, (req.body || {}).options);
     if (picked.error) throw new HttpError(400, 'badOption');
+    if (gloss.problem(product, { color: colorDef.id, options: (req.body || {}).options }, glossOn)) throw new HttpError(400, 'badOption'); // ed: raised gloss (#306): switch off, wrong paper or lamination: refused (the raw choice is checked, so a product with no gloss data refuses it too)
+    // Only the gloss layers the chosen gloss covers; none sent at all is fine (the editor warns, the server does not). // ed: raised gloss (#306): no other gloss layer is accepted
+    const glossIds = gloss.glossSides(product, picked.options).map(gloss.sideIdOf); // ed: raised gloss (#306): the gloss layers this choice allows
+    const badGloss = sideIds.filter((id) => gloss.isGlossId(id) && !glossIds.includes(id)); // ed: raised gloss (#306): refused like any unknown side
+    if (badGloss.length) throw new HttpError(400, 'unknownSide', { side: badGloss.join(', ') }); // ed: raised gloss (#306): same error as an unknown side
+    if (sideIds.every((id) => gloss.isGlossId(id))) throw new HttpError(400, 'designAtLeastOne'); // ed: raised gloss (#306): a gloss layer alone is no design
+    const glossTeam = teamChoice(product, picked.options, (req.body || {}).glossTeam, sides, sideIds);
     if (emb && !sideIds.includes(EMB)) throw new HttpError(400, 'embEmpty');
     // Booklets: only the pages this size prints (an 8-page booklet has no page 12).
     if (product.paged) {
@@ -2380,6 +2503,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       return s.editor;
     };
+    const glossRecs = []; // ed: raised gloss (#306): the gloss layers, stored after all printed sides
     for (const side of product.sides) {
       // The embroidery on this side (after its print, if it has one): its own area, stitched from its own print file.
       const embHere = () => {
@@ -2392,8 +2516,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const cm = (v) => (Math.sign(v) * Math.round(Math.abs(v / perCm) * 2)) / 2 || 0;
         storedSides.push({ id: EMB, name, on: side.id, widthIn: emb.widthIn, heightIn: emb.heightIn, bleedIn: 0, process: 'embroidery', ...(eo ? { offsetCm: { x: cm(eo.dx), y: cm(eo.dy) } } : {}) });
       };
+      // ed: raised gloss (#306): the gloss layer on this side: a mask for the printer's spot-UV pass, stored like embroidery's layer but AFTER every printed side
+      // ed: (research: Print Front, Print Back, Gloss Front, Gloss Back, Route 1 Print's order): the records wait in glossRecs, pushed after the loop.
+      const glossHere = () => { const rec = sideIds.includes(gloss.sideIdOf(side.id)) && gloss.sideRecord(product, side.id, sizeDef.id); if (rec) { editor[rec.id] = editorOf(rec.id, rec.name); glossRecs.push(rec); } }; // ed: raised gloss (#306): never a printed side, so no side charge; kept apart so the masks come last
       if (!sideIds.includes(side.id)) {
         embHere();
+        glossHere(); // ed: raised gloss (#306): a gloss layer on a side with no print
         continue;
       }
       const ed = editorOf(side.id, side.name);
@@ -2414,7 +2542,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         ...(side.fan ? { fan: side.fan } : {}),
       });
       embHere();
+      glossHere(); // ed: raised gloss (#306): collected after the side's print
     }
+    storedSides.push(...glossRecs); // ed: raised gloss (#306): page order Print Front, Print Back, Gloss Front, Gloss Back
     const editorJson = JSON.stringify(editor);
     if (Buffer.byteLength(editorJson) > MAX_EDITOR_JSON_BYTES) throw new HttpError(413, 'designTooLarge');
     // Name list: one printed copy per row, the {Column} fields filled in per copy.
@@ -2458,6 +2588,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       process: emb ? 'embroidery' : product.process,
       ...(emb ? { method: 'embroidery', embSide: EMB } : {}),
       ...(picked.options ? { options: picked.options } : {}),
+      ...(glossTeam ? { glossTeam } : {}),
       color: { id: colorDef.id, name: colorDef.name, hex: colorDef.hex },
       // Options are shown with the size everywhere ("100 cards · Matte lamination"): cart, order, invoice, admin, labels.
       size: { id: sizeDef.id, label: withOptions(sizeDef.label, picked.options) },
@@ -2501,7 +2632,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const unfilled = (tx) => [...tx.matchAll(FIELD_RE)].some((m) => known.has(fieldKey(m[0])));
       if (known.size && Object.values(editor).some((ed) => texts(ed && ed.objects).some(unfilled))) throw new HttpError(400, 'fieldsUnfilled');
     }
-    const files = storedSides.flatMap((sd) => [`${sd.id}-print.png`, `${sd.id}-preview.png`, `${sd.id}-design.svg`, ...(sd.vector && sd.vector.overlay ? [`${sd.id}-overlay.png`] : [])]);
+    const files = storedSides.flatMap((sd) => gloss.isGlossSide(sd) ? [`${sd.id}-print.png`] : [`${sd.id}-print.png`, `${sd.id}-preview.png`, `${sd.id}-design.svg`, ...(sd.vector && sd.vector.overlay ? [`${sd.id}-overlay.png`] : [])]); // ed: raised gloss (#306): a gloss layer uploads only its mask (no preview, no svg)
     if (mergeList) for (const sd of Object.keys(mergeList.sides)) files.push(`${sd}-merge-base.png`, `${sd}-merge.bin`);
     design.expectedFiles = files;
     store.createDesign(design, { 'editor.json': editorJson, ...pdfCopies, ...(mergeList ? { 'merge.json': JSON.stringify({ columns: mergeList.columns, rows: mergeList.rows }) } : {}) });
@@ -2578,7 +2709,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       const checked = new Map(); // side -> the print file as checked
       for (const side of design.sides) {
-        for (const name of [`${side.id}-print.png`, `${side.id}-preview.png`]) {
+        for (const name of gloss.isGlossSide(side) ? [`${side.id}-print.png`] : [`${side.id}-print.png`, `${side.id}-preview.png`]) { // ed: raised gloss (#306): a gloss layer has only its mask
           if (!fs.existsSync(store.designFile(design.id, name))) throw new HttpError(400, 'sideEmpty', { side: side.name });
         }
         const file = store.designFile(design.id, `${side.id}-print.png`);
@@ -2586,7 +2717,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // Size straight from the PNG header, so this works even without the image library.
         const info = { width: raw.readUInt32BE(16), height: raw.readUInt32BE(20) };
         // A small file that claims a huge picture would use gigabytes when made into a PDF.
-        const pv = fs.readFileSync(store.designFile(design.id, `${side.id}-preview.png`));
+        const pv = gloss.isGlossSide(side) ? Buffer.alloc(24) : fs.readFileSync(store.designFile(design.id, `${side.id}-preview.png`)); // ed: raised gloss (#306): no preview file for a gloss mask
         const pvW = pv.readUInt32BE(16);
         const pvH = pv.readUInt32BE(20);
         if (!info.width || !info.height || info.width > 20000 || info.height > 20000 || info.width * info.height > 120e6 || pvW > 4000 || pvH > 4000) {
@@ -2595,13 +2726,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const dpi = Math.round(info.width / (side.widthIn + 2 * side.bleedIn));
         // A print file far too small for the print (a broken upload) can't be printed or converted.
         if (dpi < 20 || info.width < 16 || info.height < 16) throw new HttpError(400, 'printTooSmall');
+        // A gloss mask must have the print page's shape (its bleed box): one of another shape would be stretched onto the page and the // ed: raised gloss (#306)
+        // gloss would miss the print. The editor always sends it so; anything else is a broken or hand-made upload. // ed: raised gloss (#306)
+        if (gloss.isGlossSide(side) && Math.abs(info.width / info.height / ((side.widthIn + 2 * side.bleedIn) / (side.heightIn + 2 * side.bleedIn)) - 1) > 0.01) throw new HttpError(400, 'badImage'); // ed: raised gloss (#306): the mask's shape, within 1%
         try {
-          store.writeDesignFile(design.id, `${side.id}-print.png`, await printfiles.finalizePrintPng(raw, dpi));
+          store.writeDesignFile(design.id, `${side.id}-print.png`, gloss.isGlossSide(side) ? raw : await printfiles.finalizePrintPng(raw, dpi)); // ed: raised gloss (#306): a one-colour mask is kept as sent (no sRGB profile)
         } catch (err) {
           // Never block an order over the colour-profile step; the PNG is still print-ready.
           console.error('Could not embed colour profile/DPI:', err.message);
         }
         Object.assign(side, { widthPx: info.width, heightPx: info.height, dpi, hasSvg: fs.existsSync(store.designFile(design.id, `${side.id}-design.svg`)) });
+        if (gloss.isGlossSide(side)) { // ed: raised gloss (#306): the share of the trim the gloss covers, counted from OUR copy of the mask (the return check reads it)
+          try { side.coveragePct = await printfiles.glossCoverage(raw, side); } catch (err) { throw new HttpError(400, 'printTooSmall'); } // ed: raised gloss (#306): a mask that cannot be read cannot be printed
+        } // ed: raised gloss (#306)
         checked.set(side.id, fileHash(file));
       }
       if (design.merge) checkMergeFiles(design);
@@ -2621,7 +2758,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       // (cartKey: the visitor's anonymous daily key for «التسويق»; it never leaves the server, #175.)
       const { uploadTokenHash, listKeyHash, cartKeyHash, cartKey, ...pub } = design; // eslint-disable-line no-unused-vars
-      res.json({ ...pub, previewUrl: `/files/designs/${design.id}/${design.sides[0].id}-preview.png` });
+      res.json({ ...pub, previewUrl: `/files/designs/${design.id}/${(design.sides.find((sd) => !gloss.isGlossSide(sd)) || design.sides[0]).id}-preview.png` }); // ed: raised gloss (#306): the picture is a printed side's
     } catch (e) {
       next(e);
     }
@@ -3021,6 +3158,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Its options (a booklet's binding...), so "Open a copy" starts from the same ones. Unknown ones are
     // left out: a share is not an order.
     const picked = cleanOptions(product, b.options);
+    if (gloss.problem(product, { color: color.id, options: b.options }, glossOn)) throw new HttpError(400, 'badOption'); // ed: raised gloss (#306): a shared link cannot carry a gloss choice the shop refuses
     const share = {
       id, createdAt: new Date().toISOString(), productId: product.id,
       // (No size chosen yet: the shared copy opens on the first one, but the share page doesn't name it, QA 25 Nov.)
@@ -4149,7 +4287,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return `${name} (${parts.join(ar ? '، ' : ' · ')})`;
   };
   /** What a design costs right now (prices the owner changed apply), or null if it can't be ordered. */
+  /** …with the team's gloss fee (#306 F3): one flat amount per item, whatever the quantity or the number of sides. */
   const designPrice = (d) => {
+    const p = designPriceOf(d);
+    if (p == null || !d.glossTeam) return p;
+    return round2(p + glossTeamFee(getProduct(d.productId)));
+  };
+  const designPriceOf = (d) => {
     if (!d || (d.status && d.status !== 'ready') || d.orderId) return null;
     if (d.kind === 'gangsheet') return d.price;
     const product = getProduct(d.productId);
@@ -4157,7 +4301,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // A plain item (a glass sold without printing): its price, with its options, times how many.
     if (d.kind === 'blank') {
       const u = priceFor(product, d.size && d.size.id, 1);
-      return u == null ? null : round2((u + optionsPrice(product, d.options, d.size.id)) * (d.copies || 1));
+      return u == null ? null : round2((u + optionsPrice(product, d.options, d.size.id) + paperPrice(product, d.color && d.color.id, d.size.id)) * (d.copies || 1));
     }
     if (d.kind === 'photoset') {
       // Each photo: its size's price (prices the owner changed apply) times its copies.
@@ -4165,13 +4309,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const p of d.photos) {
         const u = priceFor(product, p.size.id, 1);
         if (u == null) return null;
-        sum += (u + optionsPrice(product, d.options, p.size.id)) * p.copies;
+        sum += (u + optionsPrice(product, d.options, p.size.id) + paperPrice(product, d.color && d.color.id, p.size.id)) * p.copies;
       }
       return round2(sum);
     }
-    const unit = (sizeId) => {
+    const unit = (sizeId, colorId) => {
       const p = priceFor(product, sizeId, decoratedSides(d));
-      return p == null ? null : p + embExtra(product, d, sizeId);
+      return p == null ? null : p + embExtra(product, d, sizeId, colorId);
     };
     // Packs of copies (100 envelopes, 10 menus): each colour's packs of one family never cost more than the cheapest
     // packs that make at least as many copies (owner, 27 Nov: 900 envelopes were 2,450 and 1,000 were 2,100).
@@ -4181,17 +4325,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       let total = 0;
       for (const l of lines) {
         const z = product.sizes.find((x) => x.id === l.size.id);
-        const u = unit(l.size.id);
+        const u = unit(l.size.id, l.color && l.color.id);
         if (u == null) return null;
         if (!isPack(z)) { total += u * l.qty; continue; }
         const k = `${l.color.id}|${z.family || ''}`;
-        const g = groups.get(k) || { family: z.family, copies: 0, sum: 0 };
+        const g = groups.get(k) || { family: z.family, colorId: l.color && l.color.id, copies: 0, sum: 0 };
         g.copies += z.copies * l.qty;
         g.sum += u * l.qty;
         groups.set(k, g);
       }
       for (const g of groups.values()) {
-        const packs = product.sizes.filter((x) => isPack(x) && x.family === g.family && !x.off).map((x) => ({ copies: x.copies, price: unit(x.id) }));
+        const packs = product.sizes.filter((x) => isPack(x) && x.family === g.family && !x.off).map((x) => ({ copies: x.copies, price: unit(x.id, g.colorId) }));
         const cover = coverPrice(packs, g.copies);
         total += cover != null && cover < g.sum ? cover : g.sum;
       }
@@ -4201,7 +4345,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (d.quantities && d.quantities.length) {
       if (!d.quantities.every((l) => product.colors.some((c) => c.id === l.color.id))) return null;
       // (A name list prints each person's pieces on their own: priced line by line, as before.)
-      const sum = d.merge ? d.quantities.reduce((n, l) => n + (unit(l.size.id) == null ? NaN : unit(l.size.id) * l.qty), 0) : capped(d.quantities);
+      const sum = d.merge ? d.quantities.reduce((n, l) => n + (unit(l.size.id, l.color && l.color.id) == null ? NaN : unit(l.size.id, l.color && l.color.id) * l.qty), 0) : capped(d.quantities);
       if (Number.isNaN(sum)) return null;
       return sum == null ? null : round2(sum);
     }
@@ -4220,8 +4364,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const names = Object.values(options).map((o) => o.name);
     return { en: [label.en, ...names.map((n) => n.en)].join(' · '), ar: [label.ar, ...names.map((n) => n.ar)].join(' · ') };
   };
-  /** What comes on top of the product price: embroidery, and options such as lamination (per piece of that size). */
-  const embExtra = (product, d, sizeId = d.size && d.size.id) => (d.method === 'embroidery' && product.embroidery ? product.embroidery.surcharge : 0) + optionsPrice(product, d.options, sizeId);
+  /**
+   * What comes on top of the product price: embroidery, options such as lamination, and a paper that costs more («أسود
+   * مطفي» on business cards, #306) (per piece of that size; the paper is the line's own when quantities have several).
+   */
+  const embExtra = (product, d, sizeId = d.size && d.size.id, colorId = d.color && d.color.id) => (d.method === 'embroidery' && product.embroidery ? product.embroidery.surcharge : 0) + optionsPrice(product, d.options, sizeId) + paperPrice(product, colorId, sizeId);
   // ---------- Customer accounts ----------
   const customerList = () => store.db.customers || [];
   const findCustomer = (id) => customerList().find((x) => x.id === id) || null;
@@ -4754,6 +4901,29 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ordersHere = (req) => cookieOf(req, ORDERS_COOKIE).split('|').slice(0, 8)
     .map((x) => x.split('~')).filter(([id, key]) => UUID_RE.test(id || '') && LINK_KEY_RE.test(key || ''))
     .map(([id, key, mark]) => [id, key, sameSecret(mark || '', placedMark(id, key))]);
+  /**
+   * #254 B (owner, 4 Dec 2026: guest orders join the account): a signed-in customer's guest orders placed from THIS
+   * browser (the signed "placed here" mark, never the link alone) and with the account's own mobile go on the account.
+   * Never by mobile alone (#57: anyone can sign up with someone else's number). The account page calls it; the
+   * cookie only travels to /api/orders, so sign-up and sign-in can't do it themselves.
+   */
+  app.post('/api/orders/here/attach', (req, res) => {
+    const me = currentCustomer(req);
+    if (!me) throw new HttpError(401, 'acctSignIn');
+    const here = new Map(ordersHere(req).filter(([, , placed]) => placed).map(([id, key]) => [id, key]));
+    if (!me.phone || !here.size) return res.json({ attached: 0 });
+    const attached = store.mutate((db) => {
+      let n = 0;
+      for (const x of db.orders || []) {
+        if (x.customerId || !here.has(x.id) || !x.linkKey || !sameSecret(here.get(x.id), x.linkKey)) continue;
+        if (!x.customer || x.customer.phone !== me.phone) continue;
+        x.customerId = me.id;
+        n += 1;
+      }
+      return n;
+    });
+    res.json({ attached });
+  });
   function rememberOrderHere(req, res, order) {
     if (!order || !order.linkKey || order.customerId) return;
     const list = [[order.id, order.linkKey, true], ...ordersHere(req).filter(([id]) => id !== order.id)].slice(0, 8);
@@ -4798,6 +4968,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (delta.has(k)) delta.get(k).n -= x.n;
       else delta.set(k, { ...x, n: -x.n });
     }
+    // #306: a new version of a team item (the team's edit, or hers) stays a team item: the choice was paid for at checkout.
+    if (oldDesign && oldDesign.glossTeam && !d.glossTeam) d.glossTeam = JSON.parse(JSON.stringify(oldDesign.glossTeam));
     const fields = designItemFields(d);
     // Same pieces and options as before: the old and new designs at today's prices (the shop may have
     // changed its prices since the order); the customer keeps the price agreed at checkout.
@@ -4825,8 +4997,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const sample = Boolean(it.sampleWanted || (it.approval && it.approval.sample));
     const agreed = { price: it.price, unitPrice: it.unitPrice, lines: new Map((it.quantities || []).map((l) => [`${l.color && l.color.id}|${l.size && l.size.id}`, l.unitPrice])) };
     // The line now describes the new design (what the old one had and this one hasn't goes).
-    for (const k of ['quantities', 'merge', 'method', 'emb', 'options', 'imports', 'rightsConfirmedAt', 'pattern', 'copies', 'unitPrice']) delete it[k];
+    const teamWas = it.glossTeam;
+    for (const k of ['quantities', 'merge', 'method', 'emb', 'options', 'imports', 'rightsConfirmedAt', 'pattern', 'copies', 'unitPrice', 'glossTeam']) delete it[k];
     Object.assign(it, fields);
+    // (#306: the team's fee agreed at checkout, and her approval of the team's proof, stay with the item.)
+    if (it.glossTeam && teamWas) it.glossTeam = { ...it.glossTeam, fee: teamWas.fee, ...(teamWas.approvedAt ? { approvedAt: teamWas.approvedAt } : {}) };
     // …at the prices agreed at checkout.
     it.price = agreed.price;
     if (agreed.unitPrice !== undefined) it.unitPrice = agreed.unitPrice;
@@ -4983,7 +5158,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             // The border (white / none) goes with each size, as it does with the set's own label.
             color: { id: d.color.id, name: d.color.name, hex: d.color.hex }, size: { id: z.id, label: withOptions(z.label, d.options) },
             qty: d.photos.filter((p) => p.size.id === z.id).reduce((n, p) => n + p.copies, 0),
-            unitPrice: round2(priceFor(product, z.id, 1) + optionsPrice(product, d.options, z.id)),
+            unitPrice: round2(priceFor(product, z.id, 1) + optionsPrice(product, d.options, z.id) + paperPrice(product, d.color && d.color.id, z.id)),
           })).filter((l) => l.qty),
           ...(d.options ? { options: JSON.parse(JSON.stringify(d.options)) } : {}),
           status: 'queued', history: [{ status: 'queued', at: now }],
@@ -5010,10 +5185,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     items.forEach((it, i) => {
       const d = designs[i];
       const a = approvals[d.id];
-      if (a) recordApproval(it, d, { via: 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
+      // (#257: a ready design added as it is has no proof the customer looked at: `via: 'ready'`, «✓ تصميم جاهز».)
+      if (a) recordApproval(it, d, { via: readyDesign(d) ? 'ready' : 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
       it.preflight = d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : null;
       // Without approvals (switched off for older setups) the job goes straight to the queue.
-      const reasons = requireApproval || a ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
+      const reasons = requireApproval || a || d.glossTeam ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
       it.review = { needed: reasons.length > 0, reasons, status: reasons.length ? 'pending' : 'done' };
       if (reasons.length) {
         it.status = 'review';
@@ -5053,6 +5229,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (body.delivery !== undefined && body.delivery !== 'standard' && body.delivery !== 'express') throw new HttpError(400, 'badDelivery');
     const anySample = designs.some((d) => approvals[d.id] && approvals[d.id].sample === true && copiesOf(d) > 1);
     const delivery = withSampleDays(deliveryFor(body.delivery, new Date(now)), anySample, new Date(now));
+    // #306 (F8): an order with a team item gets its date when she approves the team's proof, not before.
+    if (items.some((it) => it.glossTeam)) Object.assign(delivery, { by: null, afterApproval: true });
     // (Free delivery judged after the coupon's discount, as the cart shows it: #82.)
     const shipping = round2((applied && applied.freeShipping ? 0 : shippingFor(round2(subtotal - discount))) + delivery.fee);
     const total = round2(subtotal - discount + shipping);
@@ -5184,12 +5362,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       process: d.process || product.process,
       price: designPrice({ ...d, status: 'ready', orderId: null }),
       ...(copiesOf(d) > 1 || d.quantities ? pieceInfo(product, JSON.parse(JSON.stringify(d))) : {}),
-      ...(d.quantities ? { quantities: withPacks(d.productId, JSON.parse(JSON.stringify(d.quantities))).map((l) => ({ ...l, unitPrice: round2(priceFor(product, l.size.id, decoratedSides(d)) + embExtra(product, d, l.size.id)) })) } : {}),
+      ...(d.quantities ? { quantities: withPacks(d.productId, JSON.parse(JSON.stringify(d.quantities))).map((l) => ({ ...l, unitPrice: round2(priceFor(product, l.size.id, decoratedSides(d)) + embExtra(product, d, l.size.id, l.color && l.color.id)) })) } : {}),
       ...(d.merge ? { merge: { count: d.merge.count, columns: d.merge.columns } } : {}),
       ...(d.method === 'embroidery' ? { method: 'embroidery', emb: d.emb || null } : {}),
       ...(d.options ? { options: JSON.parse(JSON.stringify(d.options)) } : {}),
       ...(d.imports ? { imports: d.imports, rightsConfirmedAt: d.rightsConfirmedAt } : {}),
       ...(d.pattern ? { pattern: d.pattern } : {}),
+      // #306 (M6): the team places the gloss: its sides, her note and the fee in the price (shown apart on the invoice).
+      ...(d.glossTeam ? { glossTeam: { sides: d.glossTeam.sides.slice(), note: d.glossTeam.note, fee: glossTeamFee(product) } } : {}),
     };
   }
 
@@ -5362,6 +5542,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       p.paidAt = now.toISOString();
       // The delivery date counts from the confirmed payment (owner, 28 Nov).
       if (o.delivery) o.delivery = { ...o.delivery, ...deliveryFor(o.delivery.speed, now), ...(o.delivery.sampleDays ? { sampleDays: o.delivery.sampleDays } : {}), fromPayment: true };
+      // #306 (F8): a team item she has not approved yet: no date until she does.
+      if (o.delivery && teamWaits(o)) o.delivery = { ...o.delivery, by: null, afterApproval: true };
       const extra = round2(got - due);
       if (extra > 0) walletMove(store.db, o.customer && o.customer.phone, extra, 'overpaid', { orderNo: o.number });
       paidNow(o.id);
@@ -5542,8 +5724,29 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       withinDays: h.open,
       // (A refund needs a paid order: said on the report itself, also when it is about the whole order. QA #104.)
       orderPaid: Boolean(o.payment && o.payment.status === 'paid'),
+      // (Whether a refund's email really goes now: its confirm says so, #278.)
+      emailsCustomer: Boolean(o.customer && String(o.customer.email || '').trim() && notify.emailReady()),
       item: idx >= 0 ? adminItem(o, o.items[idx], idx) : null,
+      // (The printer or workshop that made the piece last: named in «اعملها تاني»'s «على حساب مين؟». #277.)
+      madeBy: idx >= 0 ? lastMaker(o.items[idx]) : null,
     };
+  };
+  /**
+   * A planned item's makers (#277 re-test): each job of its plan with the printer or workshop that made it last
+   * ({ job, houseId, houseName }), in the plan's order; jobs never sent are left out.
+   */
+  const planMakers = (it) => (it && it.plan ? it.plan.jobs.map((job) => {
+    const t = (job.house && job.house.houseId && job.house) || (job.trips || []).filter((x) => x && x.houseId).slice(-1)[0];
+    return t ? { job, houseId: t.houseId, houseName: t.houseName || null } : null;
+  }).filter(Boolean) : []);
+  /** Several makers named once each: «مطبعة القاهرة + ورشة التطريز». */
+  const makersName = (list) => [...new Set(list.map((m) => m.houseName).filter(Boolean))].join(' + ') || null;
+  /** The printer or workshop that made an item last ({ houseId, houseName }), or null. A planned item: all its makers. */
+  const lastMaker = (it) => {
+    const t = (it.house && it.house.houseId && it.house) || (it.houseDone && it.houseDone.houseId && it.houseDone) || (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0];
+    if (t) return { houseId: t.houseId, houseName: t.houseName || null };
+    const made = planMakers(it);
+    return made.length ? { houseId: made[made.length - 1].houseId, houseName: makersName(made) } : null;
   };
   app.get('/api/admin/problems', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const list = [];
@@ -5956,7 +6159,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const packFamily = (product, d, size, colour) => [size, ...product.sizes.filter((z) => z !== size && counted(z) && z.family === size.family
     && !catalog.unavailable(product, { colorId: colour.id, sizeId: z.id, sideIds: (d.sides || []).map((sd) => sd.id).filter((id) => id !== EMB) }))];
   /** One pack of each size of the family for this design (its sides, options, embroidery), or null when it can't be had. */
-  const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPrice({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })]));
+  const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPriceOf({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })])); // (#306: the team's fee is per item, not per pack: left out when packs are compared)
   /**
    * The cheapest packs that make exactly `copies`: [{ size, qty }] and their price, or null: any mix of the family's
    * packs (one print file), on every product (owner, 26 Nov: 11 menus were 11 singles at 1,430 instead of a 10-pack and
@@ -6468,9 +6671,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (Cancelled: back whatever the sample, the work is called off.)
       if (sampleWaits(cur.h) && !cur.order.cancelled) throw new HttpError(409, 'sampleFirst');
       Object.assign(cur.h, { state: 'back', step: 'back', backAt: new Date().toISOString() });
-      houseLog(cur.h, req, { kind: 'step', step: 'back' });
+      // wh: count first (W-103, #288 cards 6 and 25): a job with blanks of ours out at that printer or workshop waits for
+      // the storekeeper's count before its check; the count clears the flag and moves the job on.
+      cur.cf = whRoutes.countFirst(store.db, cur.item.id, cur.job ? cur.job.id : null);
+      if (cur.cf) {
+        cur.h.countFirst = true;
+        houseLog(cur.h, req, { kind: 'backCount' });
+      } else houseLog(cur.h, req, { kind: 'step', step: 'back' });
     });
-    res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
+    res.json({ ...adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)), ...(cur.cf ? { countFirst: { who: cur.cf.who } } : {}) });
   });
 
   // ---------- «عند المطابع والورش»: jobs at printing houses and workshops (Management's design, 30 Nov) ----------
@@ -6636,6 +6845,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const job = plans.jobOf(cur.item.plan, req.params.jobId);
       if (!job) throw new HttpError(404, 'planJob');
       if (!job.house || job.house.state !== 'back') throw new HttpError(409, 'jobMoved');
+      if (whRoutes.countWait(store.db, cur.item.id, job.id)) throw new HttpError(409, 'waitsCount'); // wh: count first (W-103)
       const at = new Date().toISOString();
       const trip = { ...job.house, state: ok ? 'done' : 'redo', checkedAt: at, checkedBy: whoName(req), ...(ok ? {} : { reason: why }) };
       houseLog(trip, req, { kind: ok ? 'checkedOk' : 'checkedRedo', ...(ok ? {} : { text: why }) });
@@ -6666,6 +6876,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const monthOf = (at) => finance.dayOf(at).slice(0, 7);
     const since = new Date(Date.now() - 90 * 864e5).toISOString();
     const charges = store.db.jobCharges || [];
+    // wh: count first (W-103): the jobs waiting for the storekeeper's count, and each count's gap (c06b).
+    const cWaits = whRoutes.countWaits(store.db);
+    const cGaps = whRoutes.countGaps(store.db);
     const jobs = [];
     const rec = {};
     const of = (id) => (rec[id] ||= { trips: 0, onTime: 0, timed: 0, days: 0, dayN: 0, sentMonth: 0, redosMonth: 0 });
@@ -6713,6 +6926,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             // (One job of a plan: which step of how many, its method, and its part.)
             ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length } } : {}),
             ...(charge ? { cost: { amount: charge.amount, priced: charge.priced } } : {}),
+            ...((w) => (w ? { countWait: { who: w.who } } : {}))(h.state === 'back' && cWaits.get(`${item.id}|${job ? job.id : ''}`)),
+            ...((g) => (g ? { countGap: g } : {}))(h.state === 'back' && cGaps.get(`${item.id}|${job ? job.id : ''}`)),
           });
         }
       }
@@ -6948,7 +7163,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
   const shopNeeds = (designs) => [...addNeeds(designs).values()].filter((x) => x.n > 0).map((x) => ({ pid: x.pid, combo: x.combo || null, n: x.n }));
   const giftsSaid = (o, g, lang) => {
-    const name = g.name || (g.productName && (g.productName[lang] || g.productName.en)) || '';
+    // (QA #324: an extra's name is { en, ar } since #317; a stock piece keeps its warehouse name.)
+    const nm = g.stockName || g.name;
+    const name = (nm && typeof nm === 'object' ? nm[lang] || nm.en : nm) || (g.productName && (g.productName[lang] || g.productName.en)) || '';
     return lang === 'ar' ? `هدية على الطلب \u2066#${o.number}\u2069: ${name}${g.gift && g.gift.surprise ? ' (مفاجأة)' : ''}` : `Gift on order #${o.number}: ${name}${g.gift && g.gift.surprise ? ' (surprise)' : ''}`;
   };
   app.post('/api/admin/orders/:orderId/gifts', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
@@ -6982,7 +7199,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         stockRetake(db, shopNeeds([nd]), req);
         const now = new Date().toISOString();
         const it = JSON.parse(JSON.stringify(src));
-        for (const k of ['house', 'houseDone', 'houseTrips', 'plan', 'again', 'redo', 'redos', 'sends', 'filmBatch', 'actualCost', 'proofToken', 'unitPrice', 'quantities', 'copies', 'costAtOrder', 'sampleWanted']) delete it[k];
+        for (const k of ['house', 'houseDone', 'houseTrips', 'plan', 'again', 'redo', 'redos', 'sends', 'filmBatch', 'actualCost', 'actualCostAt', 'proofToken', 'unitPrice', 'quantities', 'copies', 'costAtOrder', 'sampleWanted']) delete it[k];
         Object.assign(it, { id: crypto.randomUUID(), designId: nd.id, price: 0, status: 'queued', history: [{ status: 'queued', at: now }], review: { needed: false, reasons: [], status: 'done' }, gift, ...shape });
         const costs = db.costs || {};
         if (costs[it.productId]) it.costAtOrder = accounting.itemCostFrom(costs, it);
@@ -7001,7 +7218,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const o = store.getOrder(order.id);
         if (o.cancelled || isShipped(o)) throw new HttpError(409, 'giftTooLate');
         const now = new Date().toISOString();
-        const ex = { id: crypto.randomUUID(), materialId: m.id, name: m.name, unit: m.unit, qty, gift };
+        // (#269: a returned ready-made piece is one real piece: never given beyond what is left on the shelf. Blanks keep
+        // "never a block": their counts can lag the shelf.)
+        if (warehouse.kindOf(db, m) === 'ready' && qty > stock.lotsOf(db, m.id).reduce((n, l) => n + l.left, 0) + 1e-9) throw new HttpError(409, 'readyGone');
+        // (#317: a returned ready-made piece is given under its product's own name, in the customer's language; the
+        // warehouse's «مج سيراميك (مرتجع POD-1002)», with another order's number, stays for the dashboard: `stockName`.)
+        const readyProduct = warehouse.kindOf(db, m) === 'ready' && m.productId ? getProduct(m.productId) : null;
+        const ex = { id: crypto.randomUUID(), materialId: m.id, name: readyProduct ? { en: readyProduct.name.en, ar: readyProduct.name.ar } : m.name, ...(readyProduct ? { stockName: m.name } : {}), unit: m.unit, qty, gift };
         // (Out of stock it's still given: owed at the highest listed price, put right by the next bill.)
         ex.moveId = stock.consume(db, { materialId: m.id, qty, kind: 'use', date: finance.dayOf(now), at: now, id: crypto.randomUUID(), itemId: ex.id, orderNo: o.number, note: 'gift', by: whoName(req) }).id;
         o.extras = [...(o.extras || []), ex];
@@ -7162,28 +7385,45 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const amount = refundCheck(o, b);
       acct.lockCheck(finance.dayOf(new Date().toISOString())); // acct: month lock (§2)
       const placeId = placeChosen(b.placeId);
-      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}) };
+      // (#278 re-test: its e-mail goes after the answer; removed meanwhile, it still counts as e-mailed: `emailing`.)
+      const willEmail = Boolean(o.customer && o.customer.email && notify.emailReady());
+      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}), ...(willEmail ? { emailing: true } : {}) };
       o.refunds = [...(o.refunds || []), r];
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
-    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
+    // (Its email's sending kept on the refund: removing it later offers the customer a correction. #278.)
+    const settled = (ok) => store.mutate((db) => {
+      const o = db.orders.find((x) => x.id === order.id);
+      const kept = o && [...(o.refunds || []), ...(o.refundsRemoved || [])].find((x) => x.id === r.id);
+      if (!kept) return;
+      delete kept.emailing;
+      if (ok) kept.emailedAt = new Date().toISOString();
+    });
+    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).then((sent) => settled(Boolean(sent && sent.email === 'sent')))
+      .catch((e) => { console.warn('[notify] refund', e.message); if (r.emailing) settled(false); }); // (QA #61)
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
   app.delete('/api/admin/orders/:orderId/refunds/:refundId', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     let order = orderFor(req);
     let gone;
+    let correct = false;
     store.mutate(() => {
       const o = store.getOrder(order.id);
       gone = (o.refunds || []).find((r) => r.id === req.params.refundId);
       if (!gone) throw new HttpError(404, 'notFound');
       if (gone.at) acct.lockCheck(finance.dayOf(gone.at)); // (month lock, #181 review)
       o.refunds = o.refunds.filter((r) => r.id !== gone.id);
-      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req) }].slice(-20);
+      // (An emailed refund taken back: the customer is sent a correction when the box's tick is on, #278 option B.)
+      // (Its e-mail sent, or still being sent when removed right after it was recorded: #278 re-test.)
+      const emailed = Boolean(gone.emailedAt || gone.emailing);
+      correct = emailed && String(req.query.correct || '') === '1';
+      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req), ...(emailed ? { correction: correct } : {}) }].slice(-20);
       order = o;
     });
-    res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}`);
+    res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}${correct ? ' (the customer emailed a correction)' : ''}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}${correct ? ' (واتبعت للعميل إيميل تصحيح)' : ''}`);
+    if (correct) notify.refundCorrected(forCustomer(order), gone, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund correction', e.message));
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   app.post('/api/admin/orders/:orderId/notes', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
@@ -7391,7 +7631,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   // What daily work was about, for the activity log: the order and item, and what was set.
   const WORK_WORDS = {
-    queued: ['queued', 'في الانتظار'], printing: ['printing', 'بيتطبع'], printed: ['printed', 'اتطبع'], shipped: ['shipped', 'اتشحن'], delivered: ['delivered', 'اتسلم'],
+    // (QA #335: nothing is printed in house (#240): the words «الإنتاج» uses.)
+    queued: ['not sent yet', 'مستني يتبعت'], printing: ['being made', 'في الشغل'], printed: ['finished', 'خلص'], shipped: ['shipped', 'اتشحن'], delivered: ['delivered', 'اتسلم'],
     paid: ['paid', 'اتدفع'], pending: ['not paid yet', 'لسه متدفعش'], approve: ['approved', 'اتوافق عليه'], changes: ['changes asked', 'اتطلب تعديلات'], reopen: ['sent back to Review after approval', 'رجع للمراجعة بعد الموافقة'],
     dtf: ['print method: DTF', 'طريقة الطباعة: DTF'], dtg: ['print method: DTG', 'طريقة الطباعة: DTG'], embroidery: ['embroidery', 'تطريز'],
     done: ['handled', 'اتعمل'], new: ['open again', 'اتفتح تاني'], whatsapp: ['WhatsApp', 'واتساب'], email: ['email', 'إيميل'],
@@ -8097,7 +8338,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     ids: enAr('designs', 'التصميمات'), hidden: enAr('paused', 'متوقف'), deleted: enAr('deleted', 'ممسوح'), share: enAr('share link', 'لينك المشاركة'),
     nameEn: enAr('English name', 'الاسم بالإنجليزي'), nameAr: enAr('Arabic name', 'الاسم بالعربي'), items: enAr('designs', 'التصميمات'),
     // The finance panel's requests (QA, 29 Nov: the card showed "placeId cash").
-    placeId: enAr('place', 'المكان'), partyId: enAr('account', 'الحساب'), materialId: enAr('material', 'الخامة'), qty: enAr('quantity', 'الكمية'),
+    placeId: enAr('place', 'المكان'), partyId: enAr('account', 'الحساب'), materialId: enAr('stock item', 'الصنف'), // (never plain «خامة»: #282 W3) qty: enAr('quantity', 'الكمية'),
     kind: enAr('which', 'النوع'), from: enAr('from', 'من'), to: enAr('to', 'لـ'), fee: enAr('fee on the way', 'رسوم التحويل'), counted: enAr('money found', 'الفلوس اللي اتعدت'),
     paidNow: enAr('paid now', 'اتدفع منها دلوقتي'), lines: enAr('lines', 'البنود'), no: enAr('bill number', 'رقم الفاتورة'), dueDate: enAr('due on', 'ميعاد الدفع'),
     text: enAr('details', 'البيان'), ref: enAr('reference', 'المرجع'), reopen: enAr('open it again', 'يتفتح تاني'),
@@ -8146,7 +8387,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (fin) return fin;
     // (Expense categories by name: looked up when used, the list being defined further down. A product's category
     // by the shop's own name for it.)
-    const words = field === 'category' ? EXPENSE_NAMES : VALUE_WORDS[field];
+    // (An expense type by its name in the books' list: the form's fourteen types, not only the first nine. #282 F15.)
+    if (field === 'category' && typeof v === 'string' && (ledger.categoriesOf(store.db).some((c) => c.id === v) || EXPENSE_NAMES[v])) return expenseName(v);
+    const words = VALUE_WORDS[field];
     if (typeof v === 'string' && words && words[v]) return words[v];
     const cat = field === 'category' && typeof v === 'string' && CATEGORIES.find((c) => c.id === v);
     if (cat) return enAr(cat.name.en, cat.name.ar);
@@ -8271,6 +8514,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (action === 'PATCH /api/admin/orders/:orderId/shipping-cost') { const o = store.getOrder(id); return o ? o.actualShipping ?? null : null; }
     if (action === 'PUT /api/admin/accounts/settings') return (store.db.accountSettings || {}).shippingCost ?? null;
     if (action === 'PUT /api/admin/delivery-prices') return JSON.stringify(deliveryPrices());
+    if (action === 'PUT /api/admin/gloss-team-fee') return glossFeeNow(); // (#306 P1)
     if (action === 'PUT /api/admin/pricing/:productId') return JSON.stringify((store.db.costs || {})[id] || {});
     return undefined;
   };
@@ -8383,7 +8627,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const kept = bodyOf(a);
     // (An expense as it will be saved: the amount read as a number, the category one of the list.)
     const body = a.action === 'POST /api/admin/expenses' && kept && typeof kept === 'object'
-      ? { ...(accounting.cleanExpense(kept).expense || kept), ...(typeof kept.placeId === 'string' && kept.placeId ? { placeId: kept.placeId } : {}) } : kept;
+      ? { ...(accounting.cleanExpense(kept, { categories: acct.categoryIds() }).expense || kept), ...(typeof kept.placeId === 'string' && kept.placeId ? { placeId: kept.placeId } : {}) } : kept;
     if (!body || typeof body !== 'object' || Array.isArray(body)) return [];
     // (The shop's edit: its two versions are the pictures on the card, not their ids. QA 25 Nov.)
     // (A held count's expected difference is the server's own check, not something asked for.)
@@ -8405,6 +8649,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     blanks: enAr('Blanks', 'خامات سادة'), supplies: enAr('Production supplies', 'مستلزمات إنتاج'), materials: enAr('Blanks', 'خامات سادة'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
     marketing: enAr('Marketing & ads', 'تسويق وإعلانات'), rent: enAr('Rent & bills', 'إيجار وفواتير'), salaries: enAr('Salaries', 'مرتبات'),
     equipment: enAr('Equipment', 'معدات'), other: enAr('Other', 'أخرى'),
+  };
+  /** An expense type's name: the books' list of types (the form's), else an old type's own name, else «أخرى». #282 F15. */
+  const expenseName = (id) => {
+    const c = ledger.categoriesOf(store.db).find((x) => x.id === id);
+    if (c && c.name) return enAr(c.name.en || c.name.ar, c.name.ar || c.name.en);
+    return EXPENSE_NAMES[id] || EXPENSE_NAMES.other;
   };
   /** An amount as the site shows it ("٣٥٠ ج.م." / "EGP 350"). */
   const moneyIn = (n, lang) => {
@@ -8509,12 +8759,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     // (Each language on its own: its digits, its currency and its words.)
     const expense = (e) => {
-      const cat = EXPENSE_NAMES[e.category] || EXPENSE_NAMES.other;
+      const cat = expenseName(e.category);
       const desc = String(e.description || e.note || '').trim().slice(0, 80);
       return enAr([moneyIn(e.amount, 'en'), cat.en, desc].filter(Boolean).join(' — '), [moneyIn(e.amount, 'ar'), cat.ar, desc ? `\u2068${desc}\u2069` : ''].filter(Boolean).join(' — '));
     };
     // (From the cleaned values, as they will be saved: "0x2710" is 10,000.)
-    if (key === 'POST /api/admin/expenses') return expense(accounting.cleanExpense(b).expense || b);
+    if (key === 'POST /api/admin/expenses') return expense(accounting.cleanExpense(b, { categories: acct.categoryIds() }).expense || b);
     if (key === 'DELETE /api/admin/expenses/:id') {
       const e = (store.db.expenses || []).find((x) => x.id === p.id);
       return e ? expense(e) : enAr('', '');
@@ -8550,6 +8800,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return enAr(`${orderNo(p.orderId)} marked paid (${costText(due, 'en')})`, `${orderNo(p.orderId, true)} اتعلّم مدفوع (${costText(due, 'ar')})`);
     }
     if (key === 'POST /api/admin/orders/:orderId/refunds') return enAr(`refund ${costText(b.amount, 'en')} on ${orderNo(p.orderId)}`, `استرجاع ${costText(b.amount, 'ar')} على ${orderNo(p.orderId, true)}`);
+    if (key === 'PUT /api/admin/gloss-team-fee') return enAr(`Gloss fee: ${moneyIn(glossFeeNow(), 'en')} → ${moneyIn(accounting.money(b.fee), 'en')}`, `أجر اللمعة: ${moneyIn(glossFeeNow(), 'ar')} ← ${moneyIn(accounting.money(b.fee), 'ar')}`); // (#306 P1)
     if (key === 'PUT /api/admin/delivery-prices') return enAr(`delivery ${costText(b.flat, 'en')}, free from ${costText(b.freeOver, 'en')}, express ${costText(b.express, 'en')}`, `التوصيل ${costText(b.flat, 'ar')}، مجاني من ${costText(b.freeOver, 'ar')}، السريع ${costText(b.express, 'ar')}`);
     if (key === 'PUT /api/admin/pricing/:productId') {
       const n = nameOfProduct(p.productId);
@@ -8645,7 +8896,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     },
     // (The shop's edit: checked now, so a stale or empty one is refused at once; the design is kept as it is.)
     'POST /api/admin/items/:itemId/shop-edit/print': (req) => {
-      shopEditCheck(req);
+      shopEditCheck(req, { print: true }); // (#306: glossTeamNotYet is said when asked, not only when approved)
       const b = req.body || {};
       req.body = { designId: b.designId, baseDesignId: b.baseDesignId, note: noteText(b.note, 1000) };
     },
@@ -8784,6 +9035,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'POST /api/admin/orders/:orderId/cancel': (req) => cancelCheck(orderFor(req), req.body || {}),
     // (Its place checked now, too: an unusable one failed only when Management approved it. Review, 29 Nov.)
     'POST /api/admin/orders/:orderId/refunds': (req) => { refundCheck(orderFor(req), req.body || {}); placeChosen((req.body || {}).placeId); },
+    'PUT /api/admin/gloss-team-fee': (req) => { glossFeeOf(req.body); }, // (#306 P1: checked when asked, not only when approved)
     'PUT /api/admin/delivery-prices': (req) => {
       const { error, field } = cleanDeliveryPrices(req.body);
       if (error) throw new HttpError(400, error, { field });
@@ -8797,7 +9049,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!store.getOrder(req.params.orderId)) throw new HttpError(404, 'notFound');
     },
     'POST /api/admin/expenses': (req) => {
-      const { error } = accounting.cleanExpense(req.body || {});
+      const { error } = accounting.cleanExpense(req.body || {}, { categories: acct.categoryIds() });
       if (error) throw new HttpError(400, error);
     },
     'DELETE /api/admin/expenses/:id': (req) => { if (!(store.db.expenses || []).some((e) => e.id === req.params.id && !e.void /* acct: */)) throw new HttpError(404, 'notFound'); },
@@ -9553,7 +9805,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     };
     const pieces = lines.reduce((n, l) => n + (Number(l.qty) || 0) * packCopies(l.size), 0);
     const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
-    return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse };
+    return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !gloss.isGlossSide(sd)).length, atHouse }; // ed: raised gloss (#306): a gloss mask is no printed side (no side charge)
   }
   /** wh: stage 4, the library design an item's ready design was added from, unchanged, for a ready-made piece (W-52). */
   function whReadyOf(o, it) {
@@ -9578,7 +9830,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
       // (Paid in advance and not paid yet: waits apart, never printed. QA #24.)
       const unpaid = waitsForPayment(order);
-      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}), ...(whWait.has(item.id) ? { waitingStock: whWait.get(item.id) } : {}) })); // wh: «مستني الخامة»
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null, ...(paymentWaitingFor(order) ? { approval: true } : {}) } } : {}), ...(whWait.has(item.id) ? { waitingStock: whWait.get(item.id) } : {}) })); // wh: «مستني الخامة»
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
@@ -9593,8 +9845,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // «مستني يتبعت» (not sent yet; a plain item: straight to packing). The late and express ones first, as before.
     const jobsOf = (i) => (i.plan ? i.plan.jobs.map((j) => j.house).filter(Boolean) : i.house ? [i.house] : []);
     const making = all.filter((i) => ['queued', 'printing'].includes(i.status) && !i.unpaid);
-    const back = making.filter((i) => jobsOf(i).some((h) => h.state === 'back')).sort(byAge);
-    const printing = making.filter((i) => !back.includes(i) && jobsOf(i).length).sort(byDue);
+    // (wh: a job back and waiting for the storekeeper's count of our blanks is neither to check yet nor out: it shows
+    // once counted. W-103.)
+    const counting = (i) => jobsOf(i).length > 0 && jobsOf(i).every((h) => h.state !== 'back' || h.countFirst) && jobsOf(i).some((h) => h.countFirst) && !jobsOf(i).some((h) => h.state === 'away');
+    // (QA #327: a piece made in steps, every step back and checked: it waits for «خلصت», with the pieces back to check,
+    // not among those not sent yet.)
+    const planDone = (i) => Boolean(i.plan && plans.allDone(i.plan));
+    const back = making.filter((i) => planDone(i) || jobsOf(i).some((h) => h.state === 'back' && !h.countFirst)).sort(byAge);
+    const printing = making.filter((i) => !back.includes(i) && !counting(i) && jobsOf(i).length).sort(byDue);
     const waiting = making.filter((i) => !back.includes(i) && !jobsOf(i).length).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
@@ -9602,7 +9860,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // nothing shipped yet: complete (every item finished: one ship button) or waiting for an item (no ship button).
     const gather = [];
     for (const order of store.listOrders()) {
-      if (order.cancelled || (order.shipment && order.shipment.shippedAt)) continue;
+      // QA #332: an order already shipped can still have a remade piece («اعملها تاني») finished and checked: it is
+      // shipped on its own («سجّل إنها اتشحنت», as in the order panel), so it gets its own card here.
+      if (!order.cancelled && order.shipment && order.shipment.shippedAt) {
+        order.items.forEach((x, i) => {
+          if (!x.again || x.again.shippedAt || x.status !== 'printed') return;
+          const a = adminItemBase(order, x, i);
+          gather.push({
+            orderId: order.id, orderNumber: order.number, orderedAt: order.createdAt, delivery: null, again: true,
+            customer: adminCustomer(order.customer), shelf: null, shelfWanted: false, done: 1, of: 1, complete: true,
+            since: (x.history || []).filter((h) => h.status === 'printed').map((h) => h.at).pop() || x.again.at,
+            items: [{ id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(Array.isArray(a.quantities) && a.quantities.length ? { quantities: a.quantities } : {}), ...(x.kind ? { kind: x.kind } : {}) }],
+            extras: [], giftMessages: [],
+          });
+        });
+        continue;
+      }
+      if (order.cancelled) continue;
       const its = order.items;
       const done = its.filter((x) => x.status === 'printed');
       if (!done.length || its.some((x) => x.status === 'shipped')) continue;
@@ -9615,10 +9889,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         since: lastDone[0],
         items: its.map((x, i) => {
           const a = adminItemBase(order, x, i);
-          return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(x.gift ? { gift: x.gift } : {}) };
+          return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(Array.isArray(a.quantities) && a.quantities.length ? { quantities: a.quantities } : {}), ...(x.kind ? { kind: x.kind } : {}), ...(x.gift ? { gift: x.gift } : {}) }; // (QA #326: the size lines and copies, so the packer packs them all)
         }),
         // Gifts packed with it (a plain extra from stock), and every gift's message for the card in the box.
-        extras: (order.extras || []).map((x) => ({ id: x.id, name: x.name, unit: x.unit, qty: x.qty, gift: x.gift })),
+        extras: (order.extras || []).map((x) => ({ id: x.id, name: x.stockName || x.name, unit: x.unit, qty: x.qty, gift: x.gift })),
         giftMessages: [...new Set([...its, ...(order.extras || [])].filter((x) => x.gift && x.gift.message).map((x) => x.gift.message))],
       });
     }
@@ -9664,24 +9938,31 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     delete win.POD;
     // The payments line over the list (QA #30): transfers to check, orders waiting for their money.
     const open = all.filter((o) => o.payment && o.payment.method && o.payment.method !== 'cod' && !o.cancelled && o.payment.status !== 'paid' && o.payment.status !== 'expired');
-    const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
+    // (A transfer recorded and waiting for Management's approval of an overpayment is not one to check: it reads
+    // «مستني موافقة الإدارة» everywhere. #282 F14.)
+    const check = open.filter((o) => o.payment.status === 'checking' && !o.payment.approvalWaiting).length;
     return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
   }
   /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */
-  const adminOrderRows = () => [...store.listOrders()].reverse().map((o) => ({
+  const adminOrderRows = () => {
+    const whNs = whRoutes.noSlipAll(); // wh: the items handed to a printer or workshop with no slip (picture ni-w2), once
+    return [...store.listOrders()].reverse().map((o) => ({
     ...publicOrder(o, payFor(o)),
     // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
     payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
     delivery: o.delivery || null,
     customer: adminCustomer(o.customer),
-    items: o.items.map((item, i) => adminItem(o, item, i)),
-    extras: (o.extras || []).map((x) => ({ ...x })),
+    items: o.items.map((item, i) => ({ ...adminItem(o, item, i), ...(whNs.has(item.id) ? { noSlip: whNs.get(item.id) } : {}) })), // wh:
+    extras: (o.extras || []).map((x) => ({ ...x, name: x.stockName || x.name })), // (#317: the warehouse's name in the dashboard)
     notifications: o.notifications || null,
     // (The team's own: why it was cancelled, refunds, notes. QA #9.)
     cancelled: o.cancelled || null,
     refunds: o.refunds || [],
     teamNotes: o.teamNotes || [],
+    // (Whether a customer email really goes now: the refund boxes say so, #278.)
+    emailsCustomer: Boolean(o.customer && String(o.customer.email || '').trim() && notify.emailReady()),
   }));
+  };
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
     const orders = adminOrderRows();
     // A page for the dashboard's filters (?view=…), or only some orders (?ids=…: a job's order), or all of them.
@@ -9730,6 +10011,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const has = (perm) => who.perms.has(perm);
     const counts = {};
     const out = { date: accounting.localDay(new Date().toISOString()), name: who.emergency ? null : who.shown || who.name || null, counts };
+    // wh: the storekeeper's «اليوم» (#288, card 6): what waits for them in «المخزن», by their ticks and places.
+    if ((who.roles || []).includes('warehouse')) { const w = whRoutes.todayCounts(store.db, who); if (w) out.wh = w; }
     if (has('orders.view')) {
       const OF = orderFilters().AdminOrderFilters;
       const rows = adminOrderRows();
@@ -9742,12 +10025,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       Object.assign(counts, {
         late: r.counts.late || 0,
         fresh: r.counts.received || 0,
-        ready: r.counts.ready || 0,
+        // (QA #332: plus a remade piece of an order already shipped, finished and checked: it ships on its own.)
+        ready: (r.counts.ready || 0) + live.reduce((n, o) => n + (o.shipment && o.shipment.shippedAt ? o.items.filter((x) => x.again && !x.again.shippedAt && x.status === 'printed').length : 0), 0),
         waitingCustomer: r.counts.customer || 0,
         // «الإنتاج»'s groups (no printing in house, #240): not sent yet, and at printers & workshops (not back yet).
-        toMake: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && !tripsOut(x.it).length).length,
+        toMake: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && !tripsOut(x.it).length && !(x.it.plan && plans.allDone(x.it.plan))).length, // (QA #327: all steps checked is not "to send")
         printing: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && tripsOut(x.it).length && !tripsOut(x.it).some((h) => h.state === 'back')).length,
-        houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back').length,
+        // (wh: a job waiting for the storekeeper's count isn't to check yet: W-103.)
+        houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back' && !h.countFirst).length
+          + items.filter((x) => ['queued', 'printing'].includes(x.it.status) && x.it.plan && plans.allDone(x.it.plan)).length, // (QA #327)
         // («عند المطابع والورش»: past the day agreed with the printing house, and not ready yet.)
         houseLate: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'away' && h.step !== 'ready' && h.due && h.due < finToday()).length,
         // (#123 1.1: out at a printer or workshop for a day after the customer's; 1.2: a sample photo waiting for our check.)
@@ -10076,6 +10362,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // job of its plan is). A plain item and a ready-made piece from stock are made by nobody: done directly.
       if (status !== it.status && !madeByNobody(it)) {
         if (status === 'printed' && it.status !== 'shipped' && !(it.house && it.house.state === 'back') && !(it.plan && plans.allDone(it.plan))) throw new HttpError(409, 'backFirst');
+        if (status === 'printed' && it.status !== 'printed' && !it.plan && it.house && it.house.state === 'back' && whRoutes.countWait(store.db, it.id, null)) throw new HttpError(409, 'waitsCount'); // wh: count first (W-103)
         // (A shipped piece's trip, kept by the shipping box, is over: made again, it is sent again first.)
         if (status === 'printing' && !sentOut(it.status === 'shipped' ? { ...it, houseDone: null } : it)) throw new HttpError(409, 'sendFirst');
       }
@@ -10120,6 +10407,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
+      } else if (status === 'queued' && ['printed', 'shipped'].includes(prevStatus) && String((req.body || {}).redoReason || '').trim()) {
+        // Made again after it was finished, shipped or delivered («اعملها تاني» in «مشاكل العملاء»): the same question as
+        // Production's redo, about the printer or workshop that made it last (Management, 4 Dec 2026, #277 option A).
+        // The printer pays by default (sent to it again: no new charge); «علينا إحنا», Management only: the next trip there
+        // is charged as any other, so the remake's cost reaches «الأرباح والطلبات» and the books.
+        const last = houseBefore && houseBefore.houseId ? houseBefore : it.houseDone && it.houseDone.houseId ? it.houseDone : (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0] || null;
+        const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+        // (QA #334: the problem's kind as a key and her note apart: each reader sees the kind in their language.)
+        const kindIn = (req.body || {}).redoKind;
+        const told = typeof kindIn === 'string' && REDO_KINDS[kindIn] ? { kind: kindIn, note: String((req.body || {}).redoNote || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 280) } : {};
+        const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
+        if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+        const by = (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner';
+        const at = new Date().toISOString();
+        const made = last ? [] : planMakers(it);
+        if (last) {
+          it.redo = { at, by, houseName: last.houseName || null, houseId: last.houseId, reason: why, ...told, pays, after: prevStatus };
+          it.redos = [...(it.redos || []), it.redo].slice(-10);
+          redone = it.redo;
+        } else if (made.length) {
+          // (#277 re-test: a piece made in steps: each job is made again at its own printer or workshop, who pays as
+          // answered (a job's charge reads its own redos), and the item says who made it, all of them.)
+          for (const m of made) m.job.redos = [...(m.job.redos || []), { at, by, houseId: m.houseId, houseName: m.houseName, reason: why, ...told, pays }].slice(-10);
+          it.redo = { at, by, houseName: makersName(made), houseId: made[made.length - 1].houseId, reason: why, ...told, pays, after: prevStatus, plan: true };
+          it.redos = [...(it.redos || []), it.redo].slice(-10);
+          redone = it.redo;
+        }
       }
       if (status === 'printed') delete it.redo;
       // Done: its product's materials come out of stock, once (the finance panel, part 3). Never blocked: with none in
@@ -10155,7 +10469,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     if (first) sendShipped(cur.order, req);
     if (againOut) sendAgainShipped(cur.order, cur.item, req);
-    if (redone) res.locals.summary = enAr(`Printer or workshop ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redone.reason}`, `المطبعة/الورشة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redone.reason}`);
+    if (redone) res.locals.summary = enAr(`Printer or workshop ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redoWhy(redone, 'en')}`, `المطبعة/الورشة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redoWhy(redone, 'ar')}`);
     const o = cur.order;
     const done = o.items.filter((x) => x.status === 'printed' || x.status === 'shipped').length;
     // "Finished": where it goes and how far the order is (said with the way back. QA #42).
@@ -10171,6 +10485,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     svg: { file: (sd) => `${sd}-design.svg`, ext: 'svg', type: 'image/svg+xml' },
     pdf: { file: (sd) => `${sd}-print.pdf`, ext: 'pdf', type: 'application/pdf' },
     'pdf-marks': { file: (sd) => `${sd}-print-marks.pdf`, ext: 'pdf', type: 'application/pdf' },
+    // ed: raised gloss (#306): the printer's black K100 mask page of a gloss layer. Made by makeFile's gloss branch (which also serves
+    // ed: pdf / pdf-marks / png of a gloss side), never from a printed side; no SUFFIX (its name ends _GLOSS).
+    'gloss-pdf': { file: (sd) => `${sd}-mask.pdf`, ext: 'pdf', type: 'application/pdf' }, // ed: raised gloss (#306): a known send format
     // UV (print production, 28 Nov): the same PDF mirrored, for a clear sticker stuck inside the glass; and the
     // white-ink layer of a white-backed piece.
     'pdf-mirror': { file: (sd) => `${sd}-print-mirrored.pdf`, ext: 'pdf', type: 'application/pdf', mirror: true },
@@ -10257,6 +10574,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   function sideProcess(side, design, item, product = getProduct(design.productId)) {
     if (side && side.process === 'embroidery') return 'embroidery';
+    if (gloss.isGlossSide(side)) return 'spot-uv'; // ed: raised gloss (#306): a gloss mask is always the spot-UV pass, whatever the item's method
     if (item && item.process && item.process !== 'embroidery') return item.process;
     return (side && side.process) || design.process || (product && product.process) || null;
   }
@@ -10273,6 +10591,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (ordered && !['preview-pdf', 'merge-csv', 'proof'].includes(format || 'png')) {
       if (REVIEW_STATUSES.includes(ordered.status) || !approvedFilesMatch(ordered, design)) throw new HttpError(409, 'notApproved');
     }
+    // ed: raised gloss (#306): a gloss layer has only its mask. The mask PDF (black K100, the print page's size and boxes, no marks or
+    // ed: slug: glossMaskPdf) serves 'gloss-pdf', 'pdf' and 'pdf-marks' (no marks on a mask: any black is read as gloss), cached as
+    // ed: <side>-mask.pdf; 'png' (or none) is the mask as stored; anything else is not found. Names end _GLOSS (research point 7).
+    // 'gloss-pdf' on a printed side is not found. // ed: raised gloss (#306): the printer's file
+    if (side && gloss.isGlossSide(side)) { // ed: raised gloss (#306): the gloss branch
+      const gbase = `${order ? order.number : 'design'}-${design.productId}-${side.on}_GLOSS`; // ed: raised gloss (#306): 1042-bizcards-front_GLOSS
+      if (!format || format === 'png') return { path: store.designFile(designId, `${sideId}-print.png`), name: `${gbase}.png` }; // ed: raised gloss (#306): the mask as stored
+      if (!['gloss-pdf', 'pdf', 'pdf-marks'].includes(format)) throw new HttpError(404, 'notFound'); // ed: raised gloss (#306): no other format of a mask
+      const target = store.designFile(designId, `${sideId}-mask.pdf`); // ed: raised gloss (#306): cached next to the original
+      if (!fs.existsSync(target)) store.writeDesignFile(designId, `${sideId}-mask.pdf`, await printfiles.glossMaskPdf(fs.readFileSync(store.designFile(designId, `${sideId}-print.png`)), side, { title: gbase })); // ed: raised gloss (#306): made on first request
+      return { path: target, name: `${gbase}.pdf` }; // ed: raised gloss (#306): download name
+    } // ed: raised gloss (#306)
+    if (format === 'gloss-pdf') throw new HttpError(404, 'notFound'); // ed: raised gloss (#306): a printed side has no gloss mask
     if (format === 'preview-pdf') {
       // What the customer designed (all sides, or every book page), as one PDF.
       const target = store.designFile(designId, design.kind === 'book' ? 'book-preview.pdf' : `preview-v${design.version || 0}.pdf`);
@@ -10651,9 +10982,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const extra = p.extraSidePrice != null ? p.extraSidePrice : EXTRA_SIDE_PRICE;
     // (Unit cost and profit for the first regular pack, not a 1-copy one: those cost more per copy.)
     const ref = p.sizes.find((sz) => !sz.smallPack) || p.sizes[0];
-    const unit = accounting.itemCostFrom(store.db.costs, { productId: p.id, size: ref, sides: [p.sides[0]] });
+    const unit = accounting.itemCostFrom(store.db.costs, { productId: p.id, size: ref, sides: [p.sides[0]], ...(p.blank ? { kind: 'blank' } : {}) });
     return {
       id: p.id, name: p.name, category: p.category, kind: p.kind || 'product', sideCount: p.sides.length,
+      // (Sold plain, never made at a printer or workshop: no making boxes, «—». #305)
+      ...(p.blank ? { plain: true } : {}),
       basePrice: p.basePrice, extraSidePrice: extra,
       sizes: p.sizes.map((sz) => ({ id: sz.id, label: sz.label, surcharge: sz.surcharge || 0, costExtra: (c.sizes && c.sizes[sz.id]) || 0, ...(sz.smallPack ? { smallPack: true, ownPrice: Boolean(sz.ownPrice) } : {}), ...(sz.off ? { off: true } : {}) })),
       refSize: ref.id,
@@ -10735,6 +11068,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     return { prices: out };
   };
+  // ---------- #306 P1 (Management's yes, 5 Dec): the team's gloss fee, one amount for every product that takes it ----------
+  // Accounts → «إعدادات التوصيل والدفع», a form under the delivery prices. Saved as the one amount (`glossTeamFee`) and as
+  // each gloss product's own (`glossTeamFees[id]`), then laid over the products at once (syncCatalog). A Finance
+  // member's change waits for Management (src/roles.js, approve). No upper limit (not drawn).
+  const glossFeeNow = () => { const p = PRODUCTS.find((x) => typeof x.glossTeamFeeDefault === 'number'); return p ? p.glossTeamFee : 0; };
+  const glossFeeDefault = () => { const p = PRODUCTS.find((x) => typeof x.glossTeamFeeDefault === 'number'); return p ? p.glossTeamFeeDefault : 0; };
+  /** The fee as sent ({ fee }): a number 0 or more; anything else (empty, negative, not a number) is `badCost`. */
+  const glossFeeOf = (b) => {
+    const v = accounting.money((b || {}).fee);
+    if (v === undefined || v === null) throw new HttpError(400, 'badCost');
+    return v;
+  };
+  app.get('/api/admin/gloss-team-fee', requireAdmin, (req, res) => {
+    res.json({ fee: glossFeeNow(), saved: typeof store.db.glossTeamFee === 'number', default: glossFeeDefault() });
+  });
+  app.put('/api/admin/gloss-team-fee', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
+    const fee = glossFeeOf(req.body);
+    const before = glossFeeNow();
+    store.mutate((db) => {
+      db.glossTeamFee = fee;
+      db.glossTeamFees ||= {};
+      for (const p of PRODUCTS) if (typeof p.glossTeamFeeDefault === 'number') db.glossTeamFees[p.id] = fee;
+    });
+    syncCatalog();
+    if (before !== fee) res.locals.summary = enAr(`Gloss fee: ${moneyIn(before, 'en')} → ${moneyIn(fee, 'en')}`, `أجر اللمعة: ${moneyIn(before, 'ar')} ← ${moneyIn(fee, 'ar')}`);
+    res.json({ fee: glossFeeNow(), saved: true, default: glossFeeDefault() });
+  });
   app.get('/api/admin/delivery-prices', requireAdmin, (req, res) => {
     res.json({ prices: deliveryPrices(), saved: Boolean(store.db.deliveryPrices), defaults: { flat: SHIPPING_FLAT, freeOver: FREE_SHIPPING_OVER } });
   });
@@ -10816,7 +11176,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json(stats.productDetail({ productId: req.params.productId, report: p.report, orders: p.orders, allOrders: p.live, dayOf: finance.dayOf, today: finToday(), houseNames }));
   });
   // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
-  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: acct.categoryList().filter((c) => !c.archived).map((c) => c.id), categoryList: acct.categoryList() /* acct: categories as data (§3) */, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
+  // (Each item with what it has really used so far: a typed cost below it is asked about first, #298.)
+  const withReal = (r) => { const ev = ledger.realEvents(store.db); for (const o of r.orders || []) for (const i of o.items || []) i.realUsed = Math.round((ev.get(i.id) || []).reduce((n, e) => n + e.cost, 0) * 100) / 100; return r; };
+  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...withReal(reportFor(req)), categories: acct.categoryList().filter((c) => !c.archived).map((c) => c.id), categoryList: acct.categoryList() /* acct: categories as data (§3) */, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
   app.get('/api/admin/accounts.csv', requireAdmin, (req, res) => {
     const r = reportFor(req);
     res.set('Content-Disposition', `attachment; filename="accounts-${r.from || 'start'}-to-${r.to || 'today'}.csv"`);
@@ -10834,8 +11196,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     store.mutate(() => {
       const found = store.findItem(req.params.itemId);
       if (!found) throw new HttpError(404, 'itemNotFound');
-      if (v === null) delete found.item.actualCost;
-      else found.item.actualCost = v;
+      // (D-76, #266: the books take a typed cost from the day it was typed, so its day is kept with it.)
+      if (v === null) { delete found.item.actualCost; delete found.item.actualCostAt; } else { found.item.actualCost = v; found.item.actualCostAt = finance.dayOf(new Date().toISOString()); }
     });
     res.json({ ok: true });
   });
@@ -11004,7 +11366,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       else db.parties.push(next);
       return next;
     });
-    res.locals.summary = enAr(`Supplier details: ${cur.name}`, `بيانات مورد: ${cur.name}`);
+    // (A printer or workshop is never «مورد»: Management's wording rule of 30 Nov. #282.)
+    res.locals.summary = cur.kind === 'house' ? enAr(`Printer / workshop details: ${cur.name}`, `بيانات مطبعة/ورشة: ${cur.name}`) : enAr(`Supplier details: ${cur.name}`, `بيانات مورد: ${cur.name}`);
     res.json(finance.partyOf(store.db, saved.id));
   });
   /** One account: its numbers, its open bills, and the statement for the period asked (from / to, else 3 months). */
@@ -11014,7 +11377,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const to = day(q.to) || today;
     const from = day(q.from) || finance.addDays(today, -90);
     const entries = finance.entriesOf(store.db, p.id);
-    return { party: p, summary: finance.partySummary(store.db, p, today), open: finance.openItems(entries, today, p.termsDays || 0), statement: finance.statement(entries, from, to), today };
+    return { party: p, summary: finance.partySummary(store.db, p, today), open: finance.openItemsFor(entries, today, p), statement: finance.statement(entries, from, to), today };
   }
   app.get('/api/admin/parties/:id', requireAdmin, (req, res) => {
     const p = partyFor(req.params.id);
@@ -11023,11 +11386,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     v.bills = (store.db.bills || []).filter((b) => b.partyId === p.id && !b.void).slice(-200).reverse();
     // A printing house: the jobs sent to it, newest first (each with where it is now), and its price list.
     if (p.kind === 'house') {
-      v.jobs = (store.db.jobCharges || []).filter((c) => c.partyId === p.id && !c.void).slice(-300).reverse().map((c) => {
-        const f = store.findItem(c.itemId);
-        return { ...c, itemStatus: f ? f.item.status : null, houseState: f && f.item.house ? f.item.house.state : null };
-      });
+      v.jobs = finance.houseJobs(store.db, p, v.today);
       v.prices = (store.db.housePrices || {})[p.houseId] || [];
+      // (#292: what it makes, set in «المطابع والورش» → «مين يطبع كل منتج».)
+      printersOnce();
+      v.makes = finance.houseMakes(store.db, p.houseId);
     }
     res.json({ ...v, places: finance.placesOf(store.db), payLimit: finSettings().payLimit, pending: pendingForParty(p.id) });
   });
@@ -11496,6 +11859,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!c) throw new HttpError(404, 'jobChargeGone');
       c.was = c.was == null ? c.amount : c.was;
       Object.assign(c, { amount, priced: true, editedAt: new Date().toISOString(), editedBy: whoName(req) });
+      require('./wh-control').settleHouseCost(db, c.itemId); // wh: #267, a made piece back from a customer that took the estimate takes the real charge
       // (A note sent empty clears it.)
       if ('note' in b) { if (note) c.note = note; else delete c.note; }
       return c;
@@ -11594,7 +11958,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (kind === 'count') {
       const counted = stock.qtyOf(b.counted, { min: 0 });
       if (counted === undefined) throw new HttpError(400, 'badQty');
-      const out = store.mutate((db) => stock.countStock(db, { materialId: m.id, counted, date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note }));
+      // (The count of the whole material, as this screen shows it: every place. #282 F2.)
+      const out = store.mutate((db) => stock.countStock(db, { materialId: m.id, counted, date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note, whole: true }));
       res.locals.summary = enAr(`Count of ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`, `جرد ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`);
       return res.status(201).json({ diff: out.diff, material: materialRow(stock.materialOf(store.db, m.id)) });
     }
@@ -11623,7 +11988,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const c = store.mutate((db) => stock.undoCount(db, req.params.id, new Date().toISOString()));
     if (!c) throw new HttpError(404, 'notFound');
     const m = stock.materialOf(store.db, c.materialId);
-    res.locals.summary = enAr(`Took back a stock count: ${m ? m.name : ''} (${dayWords(c.date, 'en')})`, `شال جرد خامة: ${m ? m.name : ''} (${dayWords(c.date, 'ar')})`);
+    res.locals.summary = enAr(`Took back a stock count: ${m ? m.name : ''} (${dayWords(c.date, 'en')})`, `شال جرد صنف: ${m ? m.name : ''} (${dayWords(c.date, 'ar')})`);
     res.json({ ok: true });
   });
 
@@ -11691,7 +12056,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // A paged product (booklets) prints all its pages, designed or not: the size's pages (32), not the 6 designed
     // ones (QA #154). Other products: the sides with something printed on them.
     const zPaged = getProduct(item.productId) && getProduct(item.productId).paged ? sizeDefOf(item, item.size) : null;
-    const sides = step ? Math.max(1, step.sides.length) : zPaged && zPaged.pages ? zPaged.pages : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
+    const sides = step ? Math.max(1, step.sides.filter((id) => !gloss.isGlossId(id)).length) : zPaged && zPaged.pages ? zPaged.pages : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !gloss.isGlossSide(sd)).length); // ed: raised gloss (#306): printed sides only, also in a planned step (its side ids with no gloss layer): the job cost counts printed sides only
     const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
     // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov). A pack counts its
     // copies: 100 booklets at 25 each is 2,500, not 25 (QA #154); a names list of 100 × a pack of 100 cards is 10,000.
@@ -11702,8 +12067,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const pieces = lines.reduce((n, l) => n + l.qty, 0);
     // (A step at its own price when the list has one for that method: Management, 30 Nov. A job sent whole uses the
     // item's own method when it has one (a booklet is «paper»), then any-method lines: QA #154.)
-    const procs = dispatch.processesOf(item).filter((x) => x !== 'embroidery');
-    const how = step ? step.process : procs.length === 1 ? procs[0] : undefined;
+    // (An embroidery-only item sent whole is priced from the workshop's embroidery line: #247. With print too, the
+    // print's method decides, and the embroidery is its own step or its own charge.)
+    const all = dispatch.processesOf(item);
+    const procs = all.filter((x) => x !== 'embroidery');
+    const how = step ? step.process : procs.length === 1 ? procs[0] : !procs.length && all.includes('embroidery') ? 'embroidery' : undefined;
     const priced = lines.map((l) => ({ ...l, price: finance.housePriceFor(store.db, houseId, { productId: item.productId, size: l.size }, how) }));
     const price = priced.every((l) => l.price) ? priced[0].price : null;
     const amount = price ? finance.round2(priced.reduce((n, l) => n + finance.jobAmount(l.price, sides, Number(l.qty) || 0), 0)) : 0;
@@ -11736,6 +12104,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ONCE = new Set(['workshop-zip', 'fold-pdf', 'book-cover', 'preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
   const SEND_FORMATS = new Set([...Object.keys(FORMATS), ...ONCE]);
   const FILE_LABELS = {
+    'gloss-pdf': t('Raised gloss mask (black K100 PDF)', 'ماسك اللمعة البارزة (PDF أسود K100)'), // ed: raised gloss (#306): the printer's mask file
     'fold-pdf': t('Flat sheet with fold marks (PDF)', 'الفرخ مفرود بعلامات الطي (PDF)'), 'book-cover': t('Book cover spread (PDF)', 'غلاف الكتاب مفرود (PDF)'),
     'cut-shape-svg': t('Cut line: product shape (SVG)', 'خط القص: شكل المنتج (SVG)'), 'cut-contour-svg': t('Cut line: around the artwork (SVG)', 'خط القص: حوالين التصميم (SVG)'),
     'pdf-mirror': t('Print PDF (mirrored)', 'ملف الطباعة PDF (معكوس)'), 'uv-white': t('UV white layer', 'طبقة الأبيض لطباعة UV'),
@@ -11943,6 +12312,158 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
 
   /** Send one item's files to a printing house by email or WhatsApp. */
+  // ---------- Sending work to a printer or workshop: the steps one piece goes through ----------
+  // (#286: shared by the single send and the send of several pieces together, so both check, make and record a piece
+  // the same way.)
+  /** A piece about to be sent, checked as the single send checks it (nothing made, held or recorded yet). */
+  function sendCheck(req, { itemId, jobId, formats, due }) {
+    const found = store.findItem(itemId);
+    if (!found) throw new HttpError(404, 'itemNotFound');
+    const { order, item } = found;
+    // (#123 2.2 and 2.4: a job still to be made goes with an agreed day, today or later: a typed past day made it
+    // «متأخر» the moment it was sent, and one without a day showed «من غير معاد».)
+    if (!['printed', 'shipped'].includes(item.status)) {
+      if (!due) throw new HttpError(400, 'houseDue');
+      if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+    }
+    // (Not for a cancelled order, nor one still waiting for its money: it would be made, and charged. Review, 29 Nov.)
+    if (order.cancelled) throw new HttpError(409, 'orderCancelled');
+    if (waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');
+    const wanted = [...new Set(Array.isArray(formats) ? formats.map(String) : [])].filter((f) => SEND_FORMATS.has(f));
+    if (!wanted.length) throw new HttpError(400, 'houseNoFiles');
+    const design = store.getDesign(item.designId);
+    if (!design) throw new HttpError(404, 'notFound');
+    // Only what the customer approved goes to a printing house (not while a corrected file is being saved, nor
+    // a job waiting for review or the customer's approval). QA 25 Nov.
+    if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
+    if (REVIEW_STATUSES.includes(item.status) || !approvedFilesMatch(item, design)) throw new HttpError(409, 'notApproved');
+    // A planned item (Management, 30 Nov): one job at a time, its step's sides and files and its part's pieces; a
+    // later step only once the step before (same part) is back and checked.
+    const plan = item.plan || null;
+    const job = plan ? plans.jobOf(plan, String(jobId || '')) : null;
+    if (plan && !job) throw new HttpError(400, 'planJob');
+    const step = job ? plan.steps.find((x) => x.id === job.step) : null;
+    const resend = Boolean(job && job.house && job.house.state === 'away');
+    if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+    return { order, item, design, wanted, plan, job, step };
+  }
+  /** Its files made now (so problems show up here, not at the printer or workshop) and what its message says. */
+  async function sendFiles(req, c, { lang, siteUrl }) {
+    const { order, item, design, wanted, plan, job, step } = c;
+    // A names list split into parts: this part's names only, in its files and its message (#119, Management 1 Dec).
+    const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
+    // Make every file now, so problems show up here and not at the printing house.
+    const files = [];
+    let expires = '';
+    for (const format of wanted) {
+      // Embroidered chest with a printed back: stitches for the stitched side, film for the printed ones.
+      const embSide = embSideOf(design);
+      // Print files skip the stitched layer when there's something printed too; it goes as DST.
+      const printed = design.sides.map((sd) => sd.id).filter((id) => id !== embSide);
+      let sideIds = ['dst', 'stitches'].includes(format) ? [embSide].filter(Boolean)
+        : ONCE.has(format) ? [design.sides[0].id]
+          : embSide && printed.length ? printed
+            : design.sides.map((sd) => sd.id);
+      // (A step: its own sides only, e.g. the embroidered chest, not the printed back.)
+      if (step) sideIds = sideIds.filter((id) => step.sides.includes(id));
+      sideIds = format === 'gloss-pdf' ? [] : sideIds.filter((id) => !gloss.isGlossId(id)); // ed: raised gloss (#306): the formats are for the printed sides; each gloss layer goes once, below
+      for (const sideId of sideIds) {
+        let f;
+        try {
+          f = await makeFile(design, sideId, format, { rows: format.startsWith('merge-') ? rows : null });
+        } catch (e) {
+          // A side without a vector file (e.g. a photo-only side): send the others.
+          if (format === 'svg' && e.status === 404) continue;
+          throw e;
+        }
+        const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format, ...(rows && format.startsWith('merge-') ? { rows } : {}) });
+        expires = link.expires;
+        // (A booklet's "صفحة 2" in the Arabic message: Arabic digits, as in its print-areas line. QA 26 Nov.)
+        const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name);
+        const sideLabel = !ONCE.has(format) && design.sides.length > 1 ? ` · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}` : '';
+        // (A part's names: «الأسماء ١–٣ من ٥ (PDF، صفحة لكل نسخة)», not «كل الأسماء».)
+        const partLabel = rows && format.startsWith('merge-') && MERGE_PART_LABELS[format] ? MERGE_PART_LABELS[format](rows, design.merge.count, lang) : null;
+        files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${partLabel || (FILE_LABELS[format] ? FILE_LABELS[format][lang] : format)}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
+      }
+    }
+    for (const sideId of gloss.sendSides(design, step)) { // ed: raised gloss (#306): every gloss layer (of this step) as its black K100 mask PDF, once, whatever formats were ticked
+      const f = await makeFile(design, sideId, 'gloss-pdf'); // ed: raised gloss (#306)
+      const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format: 'gloss-pdf' }); // ed: raised gloss (#306)
+      expires = link.expires; // ed: raised gloss (#306)
+      const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name); // ed: raised gloss (#306): «لمعة الأمام» / "Front gloss"
+      files.push({ format: 'gloss-pdf', side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${FILE_LABELS['gloss-pdf'][lang]} · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}`, url: `${siteUrl}/dl/${link.token}` }); // ed: raised gloss (#306)
+    } // ed: raised gloss (#306)
+    if (!files.length) throw new HttpError(400, 'houseNoFiles');
+    let view = adminItem(order, item, order.items.indexOf(item));
+    let msgDesign = design;
+    let stage = null;
+    if (job) {
+      // The message says the job only: its method, its sides, its part's pieces, and which step of how many.
+      const lines = plans.partLines(item, plan, job.part, copiesOf(item));
+      view = { ...view, process: step.process, method: null, quantities: item.quantities && item.quantities.length ? lines : null, copies: lines.reduce((n, l) => n + l.qty, 0) };
+      // (Its own lines' product codes, #136.)
+      if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
+      msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
+      stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || {})[lang] || step.process };
+      if (rows) {
+        const list = readMergeList(design);
+        const vc = design.merge.variantCols || {};
+        const nameOf = (r) => ((list && list.rows[r]) || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ');
+        stage.names = { from: rows.from + 1, to: rows.to, of: design.merge.count, list: Array.from({ length: Math.min(10, rows.to - rows.from) }, (_, i) => nameOf(rows.from + i)).filter(Boolean), more: Math.max(0, rows.to - rows.from - 10) };
+      }
+    }
+    return { ...c, files, expires, view, msgDesign, stage };
+  }
+  /** Recorded, inside store.mutate: its charge on the printer's or workshop's account, its send, its trip. */
+  function sendRecord(req, c, { house, channel, record, due, needsSample }) {
+    const { order, item, plan, job, step } = c;
+    // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
+    // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
+    if (!['printed', 'shipped'].includes(item.status)) {
+      const charges = (store.db.jobCharges ||= []);
+      // (A plan's job has charges of its own; the item as a whole, those without a job.)
+      const mine = charges.filter((c) => c.itemId === item.id && !c.void && (c.jobId || null) === (job ? job.id : null));
+      const lastRedo = ((job ? job.redos : item.redos) || []).slice(-1)[0] || null;
+      const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
+      if (!open) {
+        // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
+        const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
+        const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
+        // (QA #326: an item of several sizes names none here, never its first line's size as if all were that size.)
+        const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size);
+        charges.push({
+          id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
+          date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
+          // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
+          text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
+          ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+        });
+      }
+    }
+    item.sends = [...(item.sends || []), { ...record, ...(job ? { jobId: job.id } : {}) }].slice(-20);
+    // At the printing house until it comes back (QA #42); a job already finished is not sent away.
+    if (!['printed', 'shipped'].includes(item.status)) {
+      // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
+      const cur = job ? job.house : item.house;
+      const was = cur && cur.state === 'away' && cur.houseId === house.id ? cur : null;
+      const trip = {
+        state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
+        samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
+      };
+      if (job) job.house = trip;
+      else {
+        // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
+        if (item.house && !was) keepTrip(item, item.house, 'moved');
+        item.house = trip;
+      }
+      houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
+      // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
+      if (item.status === 'queued') {
+        item.status = 'printing';
+        item.history.push({ status: 'printing', at: record.at });
+      }
+    }
+  }
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
     let held = null;
     try {
@@ -11951,18 +12472,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // photo of the first piece is wanted before the rest is made.
       const due = req.body && req.body.due ? houseDueOf(req.body.due) : null;
       const needsSample = Boolean(req.body && req.body.needsSample);
-      const found = store.findItem(req.params.itemId);
-      if (!found) throw new HttpError(404, 'itemNotFound');
-      const { order, item } = found;
-      // (#123 2.2 and 2.4: a job still to be made goes with an agreed day, today or later: a typed past day made it
-      // «متأخر» the moment it was sent, and one without a day showed «من غير معاد».)
-      if (!['printed', 'shipped'].includes(item.status)) {
-        if (!due) throw new HttpError(400, 'houseDue');
-        if (due < finToday()) throw new HttpError(400, 'houseDuePast');
-      }
-      // (Not for a cancelled order, nor one still waiting for its money: it would be made, and charged. Review, 29 Nov.)
-      if (order.cancelled) throw new HttpError(409, 'orderCancelled');
-      if (waitsForPayment(order)) throw new HttpError(409, 'notPaidYet');
+      const c0 = sendCheck(req, { itemId: req.params.itemId, jobId: (req.body || {}).jobId, formats, due });
+      const { order, item, job } = c0;
       const house = findHouse(houseId);
       if (!house) throw new HttpError(404, 'houseNotFound');
       if (channel !== 'email' && channel !== 'whatsapp') throw new HttpError(400, 'houseChannel');
@@ -11971,82 +12482,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const wa = house.whatsapp ? dispatch.whatsappDigits(house.whatsapp) : null;
       if (channel === 'whatsapp' && !wa) throw new HttpError(400, house.whatsapp ? 'houseWhatsApp' : 'houseNoWhatsApp');
       if (channel === 'email' && !notify.emailReady()) throw new HttpError(400, 'emailOff');
-      const wanted = [...new Set(Array.isArray(formats) ? formats.map(String) : [])].filter((f) => SEND_FORMATS.has(f));
-      if (!wanted.length) throw new HttpError(400, 'houseNoFiles');
-      const design = store.getDesign(item.designId);
-      if (!design) throw new HttpError(404, 'notFound');
-      // Only what the customer approved goes to a printing house (not while a corrected file is being saved, nor
-      // a job waiting for review or the customer's approval). QA 25 Nov.
-      if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
-      if (REVIEW_STATUSES.includes(item.status) || !approvedFilesMatch(item, design)) throw new HttpError(409, 'notApproved');
-      // A planned item (Management, 30 Nov): one job at a time, its step's sides and files and its part's pieces; a
-      // later step only once the step before (same part) is back and checked.
-      const plan = item.plan || null;
-      const job = plan ? plans.jobOf(plan, String((req.body || {}).jobId || '')) : null;
-      if (plan && !job) throw new HttpError(400, 'planJob');
-      const step = job ? plan.steps.find((x) => x.id === job.step) : null;
-      const resend = Boolean(job && job.house && job.house.state === 'away');
-      if (job && !resend && !plans.canSend(plan, job)) throw new HttpError(409, job.done || job.house ? 'jobMoved' : 'planBefore');
+      // wh: the blanks going with it, on one slip (picture ni-w1a, `slip: { place, lines }`): checked before anything is
+      // made or sent (a refusal stops the send), made with the send below.
+      const whSlip = !['printed', 'shipped'].includes(item.status) && req.body && req.body.slip && typeof req.body.slip === 'object' ? req.body.slip : null; // wh:
+      if (whSlip) whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, dry: true }); // wh:
+      let whMade = null; // wh:
       // (Held while its files are made and the message goes out: no corrected file meanwhile. #240.)
       sendingItems.add(item.id);
       held = item.id;
-      // A names list split into parts: this part's names only, in its files and its message (#119, Management 1 Dec).
-      const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
       const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
       const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
-
-      // Make every file now, so problems show up here and not at the printing house.
-      const files = [];
-      let expires = '';
-      for (const format of wanted) {
-        // Embroidered chest with a printed back: stitches for the stitched side, film for the printed ones.
-        const embSide = embSideOf(design);
-        // Print files skip the stitched layer when there's something printed too; it goes as DST.
-        const printed = design.sides.map((sd) => sd.id).filter((id) => id !== embSide);
-        let sideIds = ['dst', 'stitches'].includes(format) ? [embSide].filter(Boolean)
-          : ONCE.has(format) ? [design.sides[0].id]
-            : embSide && printed.length ? printed
-              : design.sides.map((sd) => sd.id);
-        // (A step: its own sides only, e.g. the embroidered chest, not the printed back.)
-        if (step) sideIds = sideIds.filter((id) => step.sides.includes(id));
-        for (const sideId of sideIds) {
-          let f;
-          try {
-            f = await makeFile(design, sideId, format, { rows: format.startsWith('merge-') ? rows : null });
-          } catch (e) {
-            // A side without a vector file (e.g. a photo-only side): send the others.
-            if (format === 'svg' && e.status === 404) continue;
-            throw e;
-          }
-          const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format, ...(rows && format.startsWith('merge-') ? { rows } : {}) });
-          expires = link.expires;
-          // (A booklet's "صفحة 2" in the Arabic message: Arabic digits, as in its print-areas line. QA 26 Nov.)
-          const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name);
-          const sideLabel = !ONCE.has(format) && design.sides.length > 1 ? ` · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}` : '';
-          // (A part's names: «الأسماء ١–٣ من ٥ (PDF، صفحة لكل نسخة)», not «كل الأسماء».)
-          const partLabel = rows && format.startsWith('merge-') && MERGE_PART_LABELS[format] ? MERGE_PART_LABELS[format](rows, design.merge.count, lang) : null;
-          files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${partLabel || (FILE_LABELS[format] ? FILE_LABELS[format][lang] : format)}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
-        }
-      }
-      if (!files.length) throw new HttpError(400, 'houseNoFiles');
-      let view = adminItem(order, item, order.items.indexOf(item));
-      let msgDesign = design;
-      let stage = null;
-      if (job) {
-        // The message says the job only: its method, its sides, its part's pieces, and which step of how many.
-        const lines = plans.partLines(item, plan, job.part, copiesOf(item));
-        view = { ...view, process: step.process, method: null, quantities: item.quantities && item.quantities.length ? lines : null, copies: lines.reduce((n, l) => n + l.qty, 0) };
-        // (Its own lines' product codes, #136.)
-        if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
-        msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
-        stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || {})[lang] || step.process };
-        if (rows) {
-          const list = readMergeList(design);
-          const vc = design.merge.variantCols || {};
-          const nameOf = (r) => ((list && list.rows[r]) || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' ');
-          stage.names = { from: rows.from + 1, to: rows.to, of: design.merge.count, list: Array.from({ length: Math.min(10, rows.to - rows.from) }, (_, i) => nameOf(rows.from + i)).filter(Boolean), more: Math.max(0, rows.to - rows.from - 10) };
-        }
-      }
+      const c = await sendFiles(req, c0, { lang, siteUrl });
+      const { files, expires, view, msgDesign, stage } = c;
       const msg = { house, order, item: needsSample ? { ...view, sample: true } : view, design: msgDesign, files, note: String(note || '').trim().slice(0, 500), lang, expires, due, stage };
       let result;
       if (channel === 'email') {
@@ -12070,57 +12517,91 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         to: channel === 'email' ? house.email : `+${wa}`, files: files.map((f) => f.label), at: new Date().toISOString(), status: result.status,
       };
       store.mutate(() => {
-        // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
-        // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
-        if (!['printed', 'shipped'].includes(item.status)) {
-          const charges = (store.db.jobCharges ||= []);
-          // (A plan's job has charges of its own; the item as a whole, those without a job.)
-          const mine = charges.filter((c) => c.itemId === item.id && !c.void && (c.jobId || null) === (job ? job.id : null));
-          const lastRedo = ((job ? job.redos : item.redos) || []).slice(-1)[0] || null;
-          const open = mine.some((c) => c.houseId === house.id && (!lastRedo || c.createdAt > lastRedo.at));
-          if (!open) {
-            // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
-            const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
-            const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
-            const size = item.size && (item.size.id || item.size);
-            charges.push({
-              id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
-              date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
-              // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
-              text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
-              ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
-            });
-          }
-        }
-        item.sends = [...(item.sends || []), { ...record, ...(job ? { jobId: job.id } : {}) }].slice(-20);
-        // At the printing house until it comes back (QA #42); a job already finished is not sent away.
-        if (!['printed', 'shipped'].includes(item.status)) {
-          // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
-          const cur = job ? job.house : item.house;
-          const was = cur && cur.state === 'away' && cur.houseId === house.id ? cur : null;
-          const trip = {
-            state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
-            samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
-          };
-          if (job) job.house = trip;
-          else {
-            // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
-            if (item.house && !was) keepTrip(item, item.house, 'moved');
-            item.house = trip;
-          }
-          houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
-          // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
-          if (item.status === 'queued') {
-            item.status = 'printing';
-            item.history.push({ status: 'printing', at: record.at });
-          }
-        }
+        // wh: the slip, made now; refused now (the shelf changed while the message went out): the send stands and says
+        // so, and the slip is made from «المخزن» → «الورش».
+        if (whSlip) { // wh:
+          try { whMade = whRoutes.handOverForSend(req, store.db, { jobs: [{ order, item, job }], houseId: house.id, slip: whSlip, due, at: record.at }); } catch (e) { whMade = { error: e.key ? i18n.format(e.key, e.params || {}, lang) : String(e.message || e) }; } // wh:
+        } // wh:
+        sendRecord(req, c, { house, channel, record, due, needsSample });
       });
-      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)) });
+      res.json({ ...result, send: record, item: adminItem(order, item, order.items.indexOf(item)), ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.asides && whMade.asides.length ? { slipAside: whMade.asides } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}) }); // wh: slip / slipsMore (the other places' slips waiting for «سلّم», stage 2) / slipAside (our free pieces at the printer set aside, stage 3) / slipError
     } catch (e) {
       next(e);
     } finally {
       if (held) sendingItems.delete(held);
+    }
+  });
+
+  /**
+   * #286 (approved design, cards 4, 21 and 23): several pieces of one order sent together to one printer or workshop:
+   * one WhatsApp message (the order once, then each piece with its own files), one agreed day, one note, one sample
+   * tick, and one hand-over slip for all their blanks from our stock. Each piece is checked as the single send checks
+   * it, all or nothing: one refused, nothing is sent. Each is recorded as a single send records it (its charge, its
+   * send, its trip). Pieces of several orders and the e-mail version wait for their pictures.
+   * { pieces: [{ itemId, jobId?, formats }], houseId, channel: 'whatsapp', due, note, needsSample, slip? }.
+   */
+  app.post('/api/admin/items/send-batch', requireAdmin, express.json({ limit: '64kb' }), async (req, res, next) => {
+    const held = [];
+    try {
+      const b = req.body || {};
+      const asked = Array.isArray(b.pieces) ? b.pieces.slice(0, 50) : [];
+      if (asked.length < 2) throw new HttpError(400, 'sendManyFew');
+      const seen = new Set();
+      for (const x of asked) {
+        const k = `${String((x && x.itemId) || '')}|${String((x && x.jobId) || '')}`;
+        if (seen.has(k)) throw new HttpError(400, 'sendManyFew');
+        seen.add(k);
+      }
+      const due = b.due ? houseDueOf(b.due) : null;
+      if (!due) throw new HttpError(400, 'houseDue');
+      if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+      const needsSample = Boolean(b.needsSample);
+      // Every piece checked first: one refused, nothing is sent (the refusal as the single send says it).
+      const checked = asked.map((x) => sendCheck(req, { itemId: String(x.itemId || ''), jobId: x.jobId || null, formats: x.formats, due }));
+      if (new Set(checked.map((c) => c.order.id)).size > 1) throw new HttpError(400, 'sendManyOrders');
+      // (Together only from «مستني يتبعت»: a piece already at a printer or workshop is sent again on its own, its corrected
+      // file, as today.)
+      if (checked.some((c) => { const h = c.job ? c.job.house : c.item.house; return h && h.state === 'away'; })) throw new HttpError(409, 'sendManyAway');
+      const house = findHouse(b.houseId);
+      if (!house) throw new HttpError(404, 'houseNotFound');
+      // (The e-mail version comes with its own picture: WhatsApp for now.)
+      if (b.channel !== 'whatsapp') throw new HttpError(400, 'sendManyEmail');
+      const wa = house.whatsapp ? dispatch.whatsappDigits(house.whatsapp) : null;
+      if (!wa) throw new HttpError(400, house.whatsapp ? 'houseWhatsApp' : 'houseNoWhatsApp');
+      const order = checked[0].order;
+      // wh: one hand-over slip for all their blanks (card 23): checked before anything is made or sent.
+      const toMake = checked.filter((c) => !['printed', 'shipped'].includes(c.item.status));
+      const whSlip = toMake.length && b.slip && typeof b.slip === 'object' ? b.slip : null; // wh:
+      const jobsOf = () => toMake.map((c) => ({ order: c.order, item: c.item, job: c.job })); // wh:
+      if (whSlip) whRoutes.handOverForSend(req, store.db, { jobs: jobsOf(), houseId: house.id, slip: whSlip, due, dry: true }); // wh:
+      let whMade = null; // wh:
+      for (const c of checked) { sendingItems.add(c.item.id); held.push(c.item.id); }
+      const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
+      const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
+      const made = [];
+      for (const c of checked) made.push(await sendFiles(req, c, { lang, siteUrl }));
+      const expires = made.map((m) => m.expires).filter(Boolean).sort()[0] || '';
+      const note = String(b.note || '').trim().slice(0, 500);
+      const text = dispatch.whatsappTextMany({ house, order, pieces: made.map((m) => ({ item: m.view, design: m.msgDesign, files: m.files, stage: m.stage })), note, lang, expires, due, needsSample });
+      const result = { status: 'opened', whatsappUrl: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` };
+      const at = new Date().toISOString();
+      const records = made.map((m) => ({ id: crypto.randomUUID(), houseId: house.id, houseName: house.name, channel: 'whatsapp', to: `+${wa}`, files: m.files.map((f) => f.label), at, status: result.status, batch: true }));
+      store.mutate(() => {
+        if (whSlip) { // wh:
+          try { whMade = whRoutes.handOverForSend(req, store.db, { jobs: jobsOf(), houseId: house.id, slip: whSlip, due, at }); } catch (e) { whMade = { error: e.key ? i18n.format(e.key, e.params || {}, lang) : String(e.message || e) }; } // wh:
+        } // wh:
+        made.forEach((m, i) => sendRecord(req, m, { house, channel: 'whatsapp', record: records[i], due, needsSample }));
+      });
+      res.locals.summary = enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
+      res.json({
+        ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
+        items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),
+        ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.asides && whMade.asides.length ? { slipAside: whMade.asides } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}), // wh:
+      });
+    } catch (e) {
+      next(e);
+    } finally {
+      for (const id of held) sendingItems.delete(id);
     }
   });
 
@@ -12213,7 +12694,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           job.house = trip;
           houseLog(trip, req, { kind: 'sent', channel, files: [`DTF film ${batchId}`], due });
           const { amount, price } = jobListCost(item, house.id, item.plan, job, step);
-          const size = item.size && (item.size.id || item.size);
+          const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size); // (QA #326)
           (db.jobCharges ||= []).push({
             id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
             date: finance.dayOf(at), amount, priced: Boolean(price),
@@ -12268,6 +12749,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const dtfOpen = () => {
     const list = [];
     for (const order of store.listOrders()) {
+      // Never a piece of a cancelled order, nor of one not paid yet (prepayment only; nothing is made without a
+      // customer's paid order): they are neither listed, nor in «شوف الفيلم PDF», nor sent. QA #279 point 2.
+      if (order.cancelled || waitsForPayment(order)) continue;
       order.items.forEach((item, i) => {
         const method = item.process || getProduct(item.productId)?.process;
         if (item.kind === 'gangsheet' || !(item.status === 'queued' || item.status === 'printing')) return;

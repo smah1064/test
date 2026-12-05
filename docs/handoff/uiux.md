@@ -80,6 +80,17 @@ The main chat builds the code, tests, releases. Nobody on this account edits the
   `docs/uiux/reference/handoff-to-main.md`.
 - The main chat answers on the issue (`Live at <commit>`); check it in your next review.
 
+**Editor features go to the «editor» chat (owner's decision, 5 Dec 2026).** His words: "I want any features
+regarding the editor to be coded with the 2nd claude account new chat named "editor", as always when it is
+introduced, it will be designed first with the 3rd account." Your part does not change: study, picture, the owner's
+yes, then the build file on the `[DESIGN]` issue. But when the feature or fix is in the editor (`public/js/editor.js`,
+`public/editor.html`, the editor's own modules, styles and words; the list is in `docs/handoff/editor.md`), address
+the build file to **the «editor» chat**, not the main chat. The «editor» chat (second account, brief
+`docs/handoff/editor.md`) builds and tests it and sends a `[MERGE]`. The main chat then merges, runs the full tests,
+deploys and posts `Live at`. Questions in the build file are for the «editor» chat to answer. Everything that is
+not the editor (dashboard, shop, cart, checkout, warehouse…) still goes to the main chat as above. First case: #306
+(raised gloss).
+
 ## 3. Tools
 - **Playwright** (pre-installed; never `playwright install`): look at the real site on a local copy
   (`PREVIEW_LOCK=off PORT=<port> DATA_DIR=<temp dir> ADMIN_PASSWORD=pw node server.js`), render designs,

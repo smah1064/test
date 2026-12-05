@@ -45,7 +45,7 @@ const WH_TICKS = [
   { id: 'wh.receiveEarly', start: true, name: { en: 'Receive before the bill is entered', ar: 'يستلم قبل ما الفاتورة تتسجل' } },
   { id: 'wh.issue', start: true, name: { en: 'Issue to production', ar: 'يصرف للإنتاج' } },
   { id: 'wh.bulk', start: true, name: { en: 'Production supplies and packaging out', ar: 'يصرف مستلزمات إنتاج وتغليف' } },
-  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from workshops', ar: 'يسلّم للورش ويستلم منها' } },
+  { id: 'wh.workshop', start: true, name: { en: 'Hand over to and receive back from printers & workshops', ar: 'يسلّم للمطابع والورش ويستلم منها' } },
   { id: 'wh.returns', start: true, name: { en: 'Take customer returns', ar: 'يستلم مرتجعات العملاء' } },
   { id: 'wh.items', start: false, name: { en: 'Add and edit stock items', ar: 'يضيف ويعدّل الأصناف' } },
   { id: 'wh.mode', start: false, name: { en: 'Set the supply mode', ar: 'يحدد طريقة التوفير' } },
@@ -74,9 +74,10 @@ const ROLE_PERMS = {
     'wh', 'wh.qty', 'wh.prices', 'wh.items', 'wh.mode', 'wh.labels', 'wh.count', 'wh.waste'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
   // (wh: «المخزن» to read the quantities, count and report waste, as they did in «الخامات والمخزون»; never the prices.)
-  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
+  // (Rights requests are Catalogue's, who look after the designs; Management still sees every one: #297, 4 Dec 2026.)
+  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
-  catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
+  catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads', 'rights'],
   // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons (a coupon's change waits for
   // Management, as for everyone outside it); not costs, profit, the books or the settings in «الأدوات».)
   marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
@@ -193,6 +194,7 @@ const ROUTES = {
   'GET /api/admin/files/:designId/:side': { perm: 'files' },
   'GET /api/admin/lanterns/:productId/workshop-pack.zip': { perm: 'files' },
   'POST /api/admin/items/:itemId/send': { perm: 'production', label: L('Sent a job to a printer or workshop', 'بعت شغل لمطبعة أو ورشة') },
+  'POST /api/admin/items/send-batch': { perm: 'production', limit: '64kb', label: L('Sent several pieces to a printer or workshop', 'بعت كذا قطعة لمطبعة أو ورشة') }, // (#286)
   // Shelves and printing houses (owner's design, QA #42).
   'POST /api/admin/items/:itemId/house-back': { perm: 'production', label: L('A job came back from the printer or workshop', 'شغل رجع من المطبعة/الورشة') },
   // «عند المطابع والورش»: jobs at printing houses and workshops (Management's design, 30 Nov).
@@ -216,6 +218,8 @@ const ROUTES = {
   'PUT /api/admin/shelves': { perm: 'owner-only', limit: '1kb', label: L('Number of shelves', 'عدد الرفوف') },
   'GET /api/admin/dtf-items': { perm: 'production' },
   'POST /api/admin/dtf-film': { perm: 'production', label: L('Made a DTF film sheet', 'عمل شيت DTF') },
+  // (Operations sends a film themselves, as every other job: Management, 4 Dec 2026, #296.)
+  'POST /api/admin/dtf-film/send': { perm: 'production', label: L('Sent a DTF film to a printer', 'بعت فيلم DTF لمطبعة') },
   'GET /api/admin/houses': { perm: 'houses.view' },
   'POST /api/admin/houses': { perm: 'houses.edit', label: L('Added a printer or workshop', 'أضاف مطبعة/ورشة') },
   'PUT /api/admin/houses/:id': { perm: 'houses.edit', label: L('Changed a printer or workshop', 'عدّل مطبعة/ورشة') },
@@ -289,6 +293,9 @@ const ROUTES = {
   // What customers pay for delivery: an owner's decision (a staff member's change waits for one. QA #16).
   'GET /api/admin/delivery-prices': { perm: 'accounts.view' },
   'PUT /api/admin/delivery-prices': { perm: 'costs.edit', approve: true, label: L('Delivery prices for customers', 'أسعار التوصيل للعملاء') },
+  // (#306 P1: the team's gloss fee, under the delivery prices; a Finance member's change waits for Management.)
+  'GET /api/admin/gloss-team-fee': { perm: 'accounts.view' },
+  'PUT /api/admin/gloss-team-fee': { perm: 'costs.edit', approve: true, limit: '1kb', label: L('Gloss fee', 'أجر اللمعة') },
   'PATCH /api/admin/items/:itemId/cost': { perm: 'costs.edit', approve: true, label: L('Actual cost of a job', 'التكلفة الفعلية لشغلانة') },
   'PATCH /api/admin/orders/:orderId/shipping-cost': { perm: 'costs.edit', approve: true, label: L('Actual shipping cost', 'تكلفة الشحن الفعلية') },
   'POST /api/admin/expenses': { perm: 'expenses.edit', approve: true, label: L('New expense', 'مصروف جديد') },
@@ -299,7 +306,7 @@ const ROUTES = {
   'GET /api/admin/parties/:id': { perm: 'payables' },
   'GET /api/admin/parties/:id/statement.csv': { perm: 'payables' },
   'POST /api/admin/parties': { perm: 'payables', limit: '4kb', label: L('New supplier', 'مورد جديد') },
-  'PUT /api/admin/parties/:id': { perm: 'payables', limit: '4kb', label: L('Supplier details', 'بيانات مورد') },
+  'PUT /api/admin/parties/:id': { perm: 'payables', limit: '4kb', label: L('Supplier, printer or workshop details', 'بيانات مورد أو مطبعة/ورشة') },
   'POST /api/admin/parties/:id/statement-link': { perm: 'payables', label: L('Shared a statement', 'بعت كشف حساب') },
   'POST /api/admin/bills': { perm: 'payables', approve: true, limit: '64kb', label: L('Purchase bill', 'فاتورة شراء') },
   'POST /api/admin/bills/read': { perm: 'payables', limit: '30mb', label: L('Read a bill from its photo', 'قرا فاتورة بالصورة') },
@@ -313,7 +320,7 @@ const ROUTES = {
   'DELETE /api/admin/supplier-returns/:id': { perm: 'owner-only', label: L('Took back a return or discount', 'شال مرتجع أو خصم') },
   'DELETE /api/admin/cash/moves/:id': { perm: 'owner-only', label: L('Took back a cash book entry', 'شال حركة من الخزنة والبنوك') },
   'DELETE /api/admin/stock/waste/:id': { perm: 'owner-only', label: L('Took back waste', 'شال هالك') },
-  'DELETE /api/admin/stock/counts/:id': { perm: 'owner-only', label: L('Took back a stock count', 'شال جرد خامة') },
+  'DELETE /api/admin/stock/counts/:id': { perm: 'owner-only', label: L('Took back a stock count', 'شال جرد صنف') },
   'POST /api/admin/supplier-returns': { perm: 'payables', approve: true, limit: '4kb', label: L('Return or discount from a supplier', 'مرتجع أو خصم من مورد') },
   'GET /api/admin/cash': { perm: 'cash' },
   'POST /api/admin/cash/moves': { perm: 'cash', approve: true, limit: '4kb', label: L('Cash book', 'الخزنة والبنوك') },
@@ -323,10 +330,10 @@ const ROUTES = {
   'GET /api/admin/houses/:id/prices': { perm: 'payables' },
   // Part 3: materials and stock (counts and waste by Operations and Finance; the prices and recipes by Finance).
   'GET /api/admin/materials': { perm: 'stock' },
-  'POST /api/admin/materials': { perm: 'payables', limit: '8kb', label: L('New material', 'خامة جديدة') },
-  'PUT /api/admin/materials/:id': { perm: 'payables', limit: '8kb', label: L('Material details', 'بيانات خامة') },
-  'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s recipe', 'خامات منتج') },
-  'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد خامة') },
+  'POST /api/admin/materials': { perm: 'payables', limit: '8kb', label: L('New stock item', 'صنف جديد') },
+  'PUT /api/admin/materials/:id': { perm: 'payables', limit: '8kb', label: L('Stock item details', 'بيانات صنف') },
+  'PUT /api/admin/recipes/:productId': { perm: 'payables', limit: '8kb', label: L('A product\'s blanks', 'الخامات السادة بتاعة منتج') },
+  'POST /api/admin/stock/count': { perm: 'stock', limit: '2kb', label: L('Stock count', 'جرد صنف') },
   'POST /api/admin/stock/waste': { perm: 'stock', limit: '2kb', label: L('Waste', 'هالك') },
   // wh: «المخزن» (docs/warehouse/how-it-works.md §4): the screen for everyone with the warehouse (quantities and prices
   // only with their ticks: src/warehouse-routes.js takes them out); stock items and their supply mode; Management's
@@ -343,7 +350,7 @@ const ROUTES = {
   'GET /api/admin/warehouse/places': { perm: 'owner-only' },
   'POST /api/admin/warehouse/places': { perm: 'owner-only', limit: '2kb', label: L('New warehouse place', 'مكان جديد للمخزن') },
   'PUT /api/admin/warehouse/places/:id': { perm: 'owner-only', limit: '2kb', label: L('A warehouse place\'s name and address', 'اسم وعنوان مكان من أماكن المخزن') },
-  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The production place', 'مكان الإنتاج') },
+  'POST /api/admin/warehouse/places/:id/production': { perm: 'owner-only', limit: '1kb', label: L('The sending place', 'مكان التسليم') }, // wh: was «مكان الإنتاج» (no printing in house, picture 6a)
   'POST /api/admin/warehouse/places/:id/archive': { perm: 'owner-only', limit: '1kb', label: L('A warehouse place archived', 'أرشفة مكان من أماكن المخزن') },
   'PUT /api/admin/warehouse/places-of/:staffId': { perm: 'owner-only', limit: '2kb', label: L('Which places someone works in', 'الأماكن اللي بيشتغل فيها') },
   // (wh: phase 2, stage 2: transfers between our places (W-85, W-90): sent by whoever issues at the sending place,
@@ -364,10 +371,14 @@ const ROUTES = {
   'GET /api/admin/warehouse/receipts': { perm: 'wh' },
   'POST /api/admin/warehouse/receipts': { perm: 'wh.receive', limit: '64kb', label: L('Goods received (receipt note)', 'استلام بضاعة (إذن استلام)') },
   'POST /api/admin/warehouse/receipts/:id/match': { perm: 'wh.receive', limit: '1kb', label: L('A bill matched to a receipt note', 'مطابقة فاتورة مع إذن استلام') },
+  'POST /api/admin/warehouse/receipts/:id/cancel': { perm: 'wh.receive', limit: '1kb', label: L('Cancelled a receipt note', 'لغى إذن استلام') }, // wh: #294, one's own note the same day
+  'POST /api/admin/warehouse/receipts/:id/fix': { perm: 'wh.receive', approve: true, limit: '64kb', label: L('Correction of a receipt note', 'تصحيح إذن استلام') }, // wh: card 22, waits for Management
   'POST /api/admin/warehouse/bills/:id/wait': { perm: 'payables', limit: '1kb', label: L('A bill\'s shortage: the supplier sends the rest', 'نقص فاتورة: المورد هيبعت الباقي') }, // wh: W-76, whoever keeps the bills
   'GET /api/admin/warehouse/out': { perm: 'wh' },
   'POST /api/admin/warehouse/issue': { perm: 'wh.issue', limit: '1kb', label: L('Issue to production', 'إذن صرف للتشغيل') },
   'POST /api/admin/warehouse/issue/confirm': { perm: 'wh.issue', limit: '1kb', label: L('Used without a note, confirmed', 'تأكيد صرف من غير إذن') },
+  'POST /api/admin/warehouse/noslip/confirm': { perm: 'wh.workshop', limit: '1kb', label: L('Done with no slip: the slip made after the fact', 'خلصت من غير إيصال: إيصال بعد التسليم') }, // wh:
+  'POST /api/admin/warehouse/noslip/not-ours': { perm: 'wh.workshop', limit: '1kb', label: L('Done with no slip: not from our shelf', 'خلصت من غير إيصال: مش من رفنا') }, // wh:
   'POST /api/admin/warehouse/bulk': { perm: 'wh.bulk', limit: '16kb', label: L('Production supplies and packaging out', 'صرف مستلزمات إنتاج وتغليف') },
   // W-95 (owner, 3 Dec 2026): blanks vs production supplies, and returned ready-made pieces (Management only decides).
   'POST /api/admin/warehouse/bulk/back': { perm: 'wh.bulk', limit: '16kb', label: L('Production supplies given back by a printer or workshop', 'مستلزمات إنتاج رجعت من مطبعة أو ورشة') },
@@ -378,10 +389,16 @@ const ROUTES = {
   // wh: stage 3, our blanks at printers & workshops (the gap is always Management's: W-10).
   'GET /api/admin/warehouse/workshops': { perm: 'wh' },
   'GET /api/admin/warehouse/handover/plan': { perm: 'wh' },
-  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a workshop', 'سلّم قطع لورشة') },
-  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a workshop', 'لغى تسليم لورشة') },
-  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a workshop', 'استلم قطع من ورشة') },
-  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a workshop\'s gap', 'قرر فرق ورشة') },
+  // wh: the send panel's «الخامة اللي رايحة معاها» (picture ni-w1a); stage 2 (proposal 15): whoever sends without the
+  // tick sees it too, and the slip waits for the place's storekeeper.
+  'GET /api/admin/warehouse/send-slip': { perm: 'wh' },
+  'POST /api/admin/warehouse/handovers/:id/hand': { perm: 'wh.workshop', limit: '1kb', label: L('Handed over a slip made with a send', 'سلّم إيصال اتعمل مع الإرسال') }, // wh: stage 2
+  'POST /api/admin/warehouse/handovers': { perm: 'wh.workshop', limit: '16kb', label: L('Handed pieces over to a printer or workshop', 'سلّم قطع لمطبعة أو ورشة') },
+  'POST /api/admin/warehouse/handovers/:id/cancel': { perm: 'wh.workshop', limit: '1kb', label: L('Cancelled a hand-over to a printer or workshop', 'لغى تسليم لمطبعة أو ورشة') },
+  'POST /api/admin/warehouse/handovers/:id/back': { perm: 'wh.workshop', limit: '16kb', label: L('Received pieces back from a printer or workshop', 'استلم قطع من مطبعة أو ورشة') },
+  'POST /api/admin/warehouse/gaps/:id': { perm: 'approvals', limit: '8kb', label: L('Decided a printer\'s or workshop\'s gap', 'قرر فرق مطبعة/ورشة') },
+  // wh: no printing in house (picture ni-w4a): a gap is booked to its printer or workshop at once; Management changes it.
+  'POST /api/admin/warehouse/gaps/:id/change': { perm: 'approvals', limit: '8kb', label: L('Changed a printer\'s or workshop\'s gap', 'غيّر فرق مطبعة/ورشة') },
   'GET /api/admin/warehouse/gaps': { perm: 'approvals' },
   'POST /api/admin/warehouse/notes/:id/photos': { perm: 'wh', noBody: true, label: L('Added a photo to a warehouse note', 'حط صورة على إذن مخزن') },
   'GET /api/admin/warehouse/notes/:id/photos/:n': { perm: 'wh' },

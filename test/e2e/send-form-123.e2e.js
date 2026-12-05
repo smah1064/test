@@ -9,7 +9,7 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
-const { loadPlaywright, startServer, pickHouse } = require('./helpers');
+const { loadPlaywright, startServer, pickHouse, goTab } = require('./helpers');
 
 let srv;
 let browser;
@@ -124,6 +124,48 @@ test('«متأخر» includes a job late at the printer; the plan offers the mug
     const methods = await page.$$eval('dialog.plan-dlg [data-pe-proc="0"] option', (els) => els.map((o) => o.value));
     assert.deepStrictEqual(methods.sort(), ['sublimation', 'uv']);
     assert.strictEqual(await page.locator('dialog.plan-dlg [data-pe-addpart]').count(), 0);
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
+
+// QA #279 point 3: the job card stays where the person is in the send form. Opening the form, choosing the printer,
+// the day and a file each drew the card again from its top (one send needed thousands of pixels of scrolling).
+test('the send form keeps its place: the card doesn\'t jump back to its top on opening or on each choice (360 px)', { timeout: 180000 }, async () => {
+  const nour = (await asOwner('/api/admin/houses')).houses.find((h) => h.name === 'مطبعة النور') || await asOwner('/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344', prefer: 'whatsapp' });
+  const order = await mugOrder();
+  const item = order.items[0].id;
+  const ctx = await browser.newContext({ viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true });
+  await ctx.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); } catch (e) { /* ignore */ } });
+  const page = await ctx.newPage();
+  page.errors = [];
+  page.on('pageerror', (e) => page.errors.push(String(e)));
+  try {
+    await page.goto(`${srv.base}/admin`);
+    await page.fill('#password', 'secret');
+    await page.click('#login button[type=submit]');
+    await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
+    await goTab(page, 'queue');
+    await page.waitForSelector(`[data-job-row="${item}"] [data-send-toggle]`);
+    await page.click(`[data-job-row="${item}"] [data-send-toggle]`);
+    await page.waitForSelector(`#na-panel [data-send-panel="${item}"] [data-send-card]`);
+    const top = () => page.evaluate(() => (document.querySelector('#na-panel .na-panel-body') || {}).scrollTop || 0);
+    // Scrolled down to the printers, then a choice: the card stays there.
+    const at = async (sel) => page.evaluate((s) => { const b = document.querySelector('#na-panel .na-panel-body'); const el = document.querySelector(s); b.scrollTop += el.getBoundingClientRect().top - b.getBoundingClientRect().top - 40; return b.scrollTop; }, sel);
+    await page.waitForTimeout(400); // (the blanks block's own redraw, after the form opens)
+    const before = await at(`#na-panel [data-send-panel="${item}"] [data-send-card="${nour.id}"]`);
+    assert.ok(before > 100, `the printers are lower down in the card at 360 px: ${before}`);
+    await pickHouse(page, item, nour.id);
+    await page.waitForTimeout(400);
+    assert.ok(Math.abs((await top()) - before) < 60, `after choosing the printer: ${await top()} (was ${before})`);
+    // The day: the same.
+    const dueSel = `#na-panel [data-send-due="${item}"]`;
+    const d0 = await at(dueSel);
+    await page.fill(dueSel, day(1));
+    await page.locator(dueSel).dispatchEvent('change');
+    await page.waitForTimeout(400);
+    assert.ok(Math.abs((await top()) - d0) < 60, `after choosing the day: ${await top()} (was ${d0})`);
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await ctx.close();

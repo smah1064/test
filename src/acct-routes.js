@@ -1087,13 +1087,28 @@ function mount(app, deps) {
   app.put('/api/admin/books/payroll/:month', guard, express.json({ limit: '32kb' }), (req, res) => {
     const month = monthOf(req.params.month);
     if (((store.db.payrolls || {})[month] || {}).status === 'approved') throw new HttpError(409, 'payrollApproved');
-    const typed = {};
+    // Only what was sent changes: each worker's box sent is set (emptied: cleared), the others are kept as saved. The
+    // page sent only the boxes typed since it opened the month, and every other worker's saved days, pieces, extras
+    // and deductions were wiped (#282 F1).
+    const sent = {};
+    const FIELDS = ['units', 'extra', 'otherDeduct', 'advanceBack', 'owedBack', 'extraWhy', 'otherWhy'];
     for (const [id, x] of Object.entries((req.body || {}).typed || {})) {
       if (!(store.db.employees || []).some((e) => e.id === id) || !x || typeof x !== 'object') continue;
-      const n = (v, places = 2) => (v === '' || v == null ? undefined : finance.amountOf(v, { min: 0, places }));
-      typed[id] = Object.fromEntries(Object.entries({ units: n(x.units, 3), extra: n(x.extra), otherDeduct: n(x.otherDeduct), advanceBack: n(x.advanceBack), owedBack: n(x.owedBack), extraWhy: x.extraWhy ? String(x.extraWhy).slice(0, 120) : undefined, otherWhy: x.otherWhy ? String(x.otherWhy).slice(0, 120) : undefined }).filter(([, v]) => v !== undefined));
+      const n = (v, places = 2) => (v === '' || v == null ? null : finance.amountOf(v, { min: 0, places }));
+      const parse = { units: (v) => n(v, 3), extra: n, otherDeduct: n, advanceBack: n, owedBack: n, extraWhy: (v) => (v ? String(v).slice(0, 120) : null), otherWhy: (v) => (v ? String(v).slice(0, 120) : null) };
+      sent[id] = {};
+      for (const f of FIELDS) if (Object.prototype.hasOwnProperty.call(x, f)) { const v = parse[f](x[f]); if (v !== undefined) sent[id][f] = v; }
     }
-    store.mutate((db) => { db.payrolls ||= {}; db.payrolls[month] = { status: 'draft', typed, at: new Date().toISOString(), ...who(req) }; });
+    store.mutate((db) => {
+      db.payrolls ||= {};
+      const typed = JSON.parse(JSON.stringify(((db.payrolls[month] || {}).typed) || {}));
+      for (const [id, fields] of Object.entries(sent)) {
+        const line = { ...(typed[id] || {}) };
+        for (const [f, v] of Object.entries(fields)) { if (v === null) delete line[f]; else line[f] = v; }
+        if (Object.keys(line).length) typed[id] = line; else delete typed[id];
+      }
+      db.payrolls[month] = { status: 'draft', typed, at: new Date().toISOString(), ...who(req) };
+    });
     res.json(monthView(store.db, month));
   });
   /** «اعتمد الشهر»: the lines are fixed as proposed; the books count the month's salaries (Dr 6300 / Cr 2400). */

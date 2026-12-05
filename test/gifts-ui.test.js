@@ -160,7 +160,8 @@ test('the card: the gift icon and «هدية من إبداع», the message in q
     const ar = W.POD.lang === 'ar';
     const html = W.PODGifts.cardHtml(order());
     assert.match(html, /<section class="card gift-card" aria-labelledby="gift-h" data-gift-card>/);
-    assert.ok(html.includes(`<h2 id="gift-h"><span class="gift-ico"><svg `) && html.includes(`<span>${esc(t('gift.title'))}</span></h2>`));
+    // (Two gifts: the heading in the plural. QA #328.)
+    assert.ok(html.includes(`<h2 id="gift-h"><span class="gift-ico"><svg `) && html.includes(`<span>${esc(t('gift.titleMany'))}</span></h2>`));
     assert.strictEqual((html.match(/class="gift-msg"/g) || []).length, 1, 'the same message once');
     assert.ok(html.includes(ar ? '«<bdi>Thank you for your 5th order!</bdi>»' : '“<bdi>Thank you for your 5th order!</bdi>”'));
     assert.strictEqual((html.match(/<li class="gift-row">/g) || []).length, 2);
@@ -174,6 +175,20 @@ test('the card: the gift icon and «هدية من إبداع», the message in q
     if (ar) assert.doesNotMatch(html.replace(/<[^>]+>/g, ''), /·/, 'no «·» in the Arabic card');
     // No amount on it: the totals are the order's.
     assert.doesNotMatch(html, /EGP|ج\.م|٠/);
+  }
+});
+
+test('the heading follows the count: one gift «هدية من إبداع», two or more «هدايا من إبداع» (QA #328)', () => {
+  assert.deepStrictEqual(Array.from(S['gift.titleMany']), ['Gifts from ebda3', 'هدايا من إبداع']);
+  for (const W of [AR, EN]) {
+    const ar = W.POD.lang === 'ar';
+    const head = (html) => (html.match(/<h2 id="gift-h">.*?<span>([^<]*)<\/span><\/h2>/) || [])[1];
+    const one = ar ? 'هدية من إبداع' : 'A gift from ebda3';
+    const many = ar ? 'هدايا من إبداع' : 'Gifts from ebda3';
+    assert.strictEqual(head(W.PODGifts.cardHtml(order({ extras: [] }))), one, 'one gift item');
+    assert.strictEqual(head(W.PODGifts.cardHtml(order({ items: [item('it-1')] }))), one, 'one extra (of 2 pieces): still one gift');
+    assert.strictEqual(head(W.PODGifts.cardHtml(order())), many, 'an item and an extra');
+    assert.strictEqual(head(W.PODGifts.cardHtml(order({ extras: [], items: [item('a', { gift: { message: '' } }), item('b', { gift: { message: '' } })] }))), many, 'two items');
   }
 });
 

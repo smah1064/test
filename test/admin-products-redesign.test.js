@@ -153,3 +153,88 @@ test('six groups hold every section once; the stylesheet shows one group at a ti
   // 50 rows at a time.
   assert.match(PM, /const PAGE = 50;/);
 });
+
+// #295 (the owner's yes of 4 Dec 2026, card 13): in «المنتجات» the row opens the product; «إيقاف مؤقت» goes behind «⋯»
+// above «وقف البيع»; no green «على الموقع» on rows; «⋯» list items a finger high. (The browser test of the same is in
+// test/e2e/admin-products.e2e.js.)
+test('#295: a row has no button but «⋯», opens the product, and «⋯» holds Pause above Stop selling', () => {
+  const S = strings();
+  const t = (k, p = {}) => S[k][1].replace(/\{(\w+)\}/g, (m, x) => p[x]);
+  const src = [
+    grab(/ {2}const TAG_COLOUR = [^\n]+/, 'TAG_COLOUR'),
+    grab(/ {2}const pill = [^\n]+/, 'pill'),
+    grab(/ {2}const canEdit = [^\n]+/, 'canEdit'),
+    grab(/ {2}const isPaused = [^\n]+/, 'isPaused'),
+    grab(/ {2}const isArchived = [^\n]+/, 'isArchived'),
+    grab(/ {2}const pausedText = [^\n]+/, 'pausedText'),
+    grab(/ {2}function statusPill\([\s\S]*?\n {2}\}/, 'statusPill'),
+    grab(/ {2}function quickItem\([\s\S]*?\n {2}\}/, 'quickItem'),
+    grab(/ {2}function rowHtml\([\s\S]*?\n {2}\}/, 'rowHtml'),
+  ].join('\n');
+  const make = (mayEdit) => new Function('t', 'mayEdit', `
+    const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+    const enc = encodeURIComponent; const tr = (x) => x; const SEP = () => '، ';
+    const products = () => []; const catName = (c) => c; const picOf = () => '/x.webp'; const skuChip = (n) => '<bdi class="na-sku">' + n + '</bdi>';
+    const priceFrom = () => '٤٥٠ ج.م.'; const stockPill = () => ''; const needPills = (p) => (p.noCost ? pill('pm-pill-need', 'من غير تكاليف') : '');
+    const owner = () => true; const dayText = (d) => d; const whyHidden = () => 'مش ظاهر'; const isNew = () => false;
+    const editing = () => mayEdit;
+    ${src}
+    return { rowHtml, statusPill };`)(t, mayEdit);
+  const P = (o) => ({ id: 'tshirt', name: 'تيشيرت كلاسيك', builtIn: true, status: 'live', visible: true, category: 'apparel', sku: { n: 1001 }, colors: [], sizes: [], ...o });
+  const items = (html) => [...html.matchAll(/class="pm-menu-item([^"]*)"[^>]*>([^<]*)/g)].map((m) => `${m[2].trim()}${m[1].includes('pm-menu-danger') ? ' (red)' : ''}`);
+  const pills = (html) => html.match(/<div class="pm-pills">([\s\S]*?)<\/div>/)[1];
+  const btns = (html) => [...html.matchAll(/<button[^>]*class="([^"]*)"/g)].map((m) => m[1]);
+
+  const M = make(true);
+  // In the shop, Management: the row is a tap target; its picture is its one real control, named «تعديل: …».
+  let h = M.rowHtml(P({ noCost: true }), false);
+  assert.match(h, /class="na-row pm-row is-tap" data-id="tshirt"/);
+  assert.match(h, /<button type="button" class="pm-thumb" data-pm-act="edit" data-id="tshirt" aria-label="تعديل: تيشيرت كلاسيك">/);
+  assert.deepStrictEqual(btns(h).filter((c) => /\bbtn\b/.test(c)), ['btn btn-sm pm-dots'], 'no .btn on the row but «⋯»');
+  assert.doesNotMatch(pills(h), /على الموقع/, 'no green «على الموقع» on rows');
+  assert.match(pills(h), /من غير تكاليف/, 'what is not normal keeps its tag');
+  assert.deepStrictEqual(items(h), ['شوفه على الموقع', 'منتج جديد من ده', 'إيقاف مؤقت', 'وقف البيع (red)']);
+  assert.match(h, /data-pm-act="pause" data-id="tshirt">إيقاف مؤقت</);
+  // Paused: «اظهره على الموقع» in Pause's place; the tag keeps today's words («موقوف مؤقتًا، المخزون خلص»), amber.
+  h = M.rowHtml(P({ visible: false, status: 'hidden', hiddenReason: 'stock' }), false);
+  assert.deepStrictEqual(items(h), ['منتج جديد من ده', 'اظهره على الموقع', 'وقف البيع (red)']);
+  assert.match(pills(h), /pm-pill-hidden na-tag amber">موقوف مؤقتًا، المخزون خلص</);
+  assert.match(h, /class="na-row pm-row is-off is-tap"/);
+  // Stopped (the archive): «رجّعه للبيع» in the same place, and no «وقف البيع».
+  h = M.rowHtml(P({ visible: false, status: 'removed' }), false);
+  assert.deepStrictEqual(items(h), ['منتج جديد من ده', 'رجّعه للبيع']);
+  assert.match(pills(h), /اتوقف بيعه/);
+  // A change waiting: the blue request tag, as today.
+  assert.match(pills(M.rowHtml(P(), true)), /pm-pill-wait na-tag blue">تعديل مستني موافقتك</);
+  // A product kept on its own page: not a tap target; its note stays.
+  h = M.rowHtml(P({ kind: 'book' }), false);
+  assert.match(h, /class="na-row pm-row is-own"/);
+  assert.match(h, /<button type="button" class="pm-thumb" disabled/);
+  assert.match(h, /ليه صفحته الخاصة/);
+  // The product's own page still says «على الموقع» (only the rows drop it).
+  assert.match(M.statusPill(P()), /على الموقع/);
+  assert.strictEqual(M.statusPill(P(), { row: true }), '');
+
+  // May only look: the row opens it read-only («افتح: …»); «⋯» holds only «شوفه على الموقع ↗».
+  h = make(false).rowHtml(P(), false);
+  assert.match(h, /aria-label="افتح: تيشيرت كلاسيك"/);
+  assert.deepStrictEqual(items(h), ['شوفه على الموقع']);
+  assert.deepStrictEqual(btns(h).filter((c) => /\bbtn\b/.test(c)), ['btn btn-sm pm-dots']);
+
+  // The rest of the row forwards a tap to its picture; «⋯» and its list never open the product; after an action from
+  // «⋯» the keyboard goes back to that row's «⋯».
+  const click = code(grab(/ {2}function onClick\(e\) \{[\s\S]*?\n {2}\}\n/, 'onClick'));
+  assert.ok(click.indexOf("closest('[data-pm-menu]')") < click.indexOf("closest('#pm-rows .pm-row')"), '«⋯» is handled before the row');
+  assert.match(click, /const inMenu = e\.target\.closest\('\.pm-menu'\);/);
+  assert.match(click, /pmRow\.querySelector\('\.pm-thumb\[data-pm-act="edit"\]:not\(\[disabled\]\)'\)/);
+  assert.match(click, /focusRow\(menuRow\.dataset\.id\)/);
+  assert.match(code(grab(/ {2}function afterStatus\(P\) \{[\s\S]*?\n {2}\}/, 'afterStatus')), /focusRow\(P\.id\);/);
+  assert.match(PM, /const rowKey = \(row\) => row\.querySelector\('\.pm-dots'\) \|\| /);
+
+  // A finger high: «⋯» 44 × 44, its list's items at least 44 px; the phone row is picture / name and price / «⋯».
+  assert.match(CSS, /\.pm-menu-item \{[^}]*min-height: 44px;/);
+  assert.doesNotMatch(CSS, /\.pm-menu-item \{[^}]*min-height: 40px;/);
+  assert.match(CSS, /#pm-rows \.pm-dots \{ width: 44px; min-width: 44px; height: 44px; min-height: 44px;/);
+  assert.match(CSS, /#pm-rows \.pm-row \{ grid-template-columns: 52px minmax\(0, 1fr\) 44px; grid-template-areas: "pic main acts" "pic price acts" "pic tags acts";/);
+  assert.match(CSS, /#pm-rows \.pm-row\.is-tap \{ cursor: pointer; \}/);
+});

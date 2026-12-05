@@ -117,6 +117,80 @@ test('open bills: payments settle the oldest first; overdue after the terms; the
   assert.ok(!('vat' in st));
 });
 
+test('#292 24b: a printer\'s or workshop\'s days to pay never set count nothing late or due soon; 0 is cash; suppliers as before', () => {
+  const day = '2026-12-04';
+  const charges = (partyId) => [
+    { id: `${partyId}-j1`, partyId, date: '2026-11-25', amount: 520 },
+    { id: `${partyId}-j2`, partyId, date: '2026-12-01', amount: 300 },
+  ];
+  const db = {
+    parties: [{ id: 'h-zero', kind: 'house', houseId: 'zero', termsDays: 0 }, { id: 'h-thirty', kind: 'house', houseId: 'thirty', termsDays: 30 }, { id: 's-none', kind: 'supplier', name: 'Paper' }],
+    printHouses: [{ id: 'none', name: 'Laser' }, { id: 'zero', name: 'Zero' }, { id: 'thirty', name: 'Thirty' }],
+    jobCharges: [...charges('h-none'), ...charges('h-zero'), ...charges('h-thirty')],
+    bills: [{ id: 'sb', partyId: 's-none', date: '2026-11-25', total: 400 }],
+  };
+  const party = (id) => finance.partyOf(db, id);
+  assert.strictEqual(finance.termsUnset(party('h-none')), true, 'never edited');
+  assert.strictEqual(finance.termsUnset(party('h-zero')), false, '0 typed');
+  assert.strictEqual(finance.termsUnset(party('h-thirty')), false);
+  assert.strictEqual(finance.termsUnset(party('s-none')), false, 'a supplier is never "not set"');
+  // Not set: every open line without a due day, none late; nothing late or due soon in the summary.
+  const none = finance.openItemsFor(finance.entriesOf(db, 'h-none'), day, party('h-none'));
+  assert.deepStrictEqual(none.map((o) => [o.id, o.dueDate, o.overdue, o.noDue, o.left]), [['h-none-j1', null, false, true, 520], ['h-none-j2', null, false, true, 300]]);
+  const sNone = finance.partySummary(db, party('h-none'), day);
+  assert.deepStrictEqual([sNone.balance, sNone.overdue, sNone.oldestOverdue, sNone.dueSoon, sNone.nextDue], [820, 0, null, 0, null]);
+  // 0 typed: cash, late from day one (as before).
+  const sZero = finance.partySummary(db, party('h-zero'), day);
+  assert.deepStrictEqual([sZero.overdue, sZero.oldestOverdue], [820, '2026-11-25']);
+  // 30 days: late only after them (25 Nov + 30 = 25 Dec): due later, nothing late.
+  const sThirty = finance.partySummary(db, party('h-thirty'), day);
+  assert.deepStrictEqual([sThirty.overdue, sThirty.dueSoon, sThirty.nextDue], [0, 0, '2026-12-25']);
+  assert.deepStrictEqual(finance.openItemsFor(finance.entriesOf(db, 'h-thirty'), day, party('h-thirty')).map((o) => o.dueDate), ['2026-12-25', '2026-12-31']);
+  // A supplier with no days: late from day one, as before.
+  const sSup = finance.partySummary(db, party('s-none'), day);
+  assert.deepStrictEqual([sSup.overdue, sSup.oldestOverdue], [400, '2026-11-25']);
+  assert.ok(!finance.openItemsFor(finance.entriesOf(db, 's-none'), day, party('s-none')).some((o) => o.noDue));
+  // Emptying the box again: not set again (the saved account loses termsDays).
+  const cleaned = finance.cleanParty({ termsDays: '' }, { house: true }).party;
+  assert.ok(!('termsDays' in cleaned));
+  assert.strictEqual(finance.termsUnset({ kind: 'house', ...cleaned }), true);
+});
+
+test('#292: a printer\'s or workshop\'s jobs with where each is, its agreed day and days late (Cairo\'s day); the products set for it', () => {
+  const day = '2026-12-04';
+  const db = {
+    orders: [
+      { id: 'o1', number: 'POD-1007', items: [{ id: 'i1', status: 'printing', house: { state: 'away', houseId: 'H', due: '2026-11-30', step: 'sent' } }] },
+      { id: 'o2', number: 'POD-1008', items: [{ id: 'i2', status: 'printing', house: { state: 'away', houseId: 'H', due: '2026-12-06', step: 'sent' } }] },
+      { id: 'o3', number: 'POD-1021', items: [{ id: 'i3', status: 'printed', house: { state: 'back', houseId: 'H', due: '2026-12-01' } }] },
+      // (Ready at the house: not late; a plan's job by its own trip; a trip now at another house is not this one's.)
+      { id: 'o4', number: 'POD-1030', items: [{ id: 'i4', status: 'printing', house: { state: 'away', houseId: 'H', due: '2026-11-20', step: 'ready' } }] },
+      { id: 'o5', number: 'POD-1031', items: [{ id: 'i5', status: 'printing', plan: { jobs: [{ id: 'jA', house: { state: 'away', houseId: 'H', due: '2026-12-02', step: 'sent' } }, { id: 'jB', house: { state: 'back', houseId: 'H' } }] } }] },
+      { id: 'o6', number: 'POD-1032', items: [{ id: 'i6', status: 'printing', house: { state: 'away', houseId: 'OTHER', due: '2026-11-01' } }] },
+    ],
+    jobCharges: [
+      { id: 'c1', partyId: 'h-H', houseId: 'H', itemId: 'i1', date: '2026-11-28', amount: 520 },
+      { id: 'c2', partyId: 'h-H', houseId: 'H', itemId: 'i2', date: '2026-12-02', amount: 160 },
+      { id: 'c3', partyId: 'h-H', houseId: 'H', itemId: 'i3', date: '2026-12-02', amount: 140 },
+      { id: 'c4', partyId: 'h-H', houseId: 'H', itemId: 'i4', date: '2026-11-18', amount: 50 },
+      { id: 'c5', partyId: 'h-H', houseId: 'H', itemId: 'i5', jobId: 'jA', date: '2026-11-29', amount: 30 },
+      { id: 'c6', partyId: 'h-H', houseId: 'H', itemId: 'i5', jobId: 'jB', date: '2026-11-28', amount: 20 },
+      { id: 'c7', partyId: 'h-H', houseId: 'H', itemId: 'i6', date: '2026-10-28', amount: 90 },
+      { id: 'cx', partyId: 'h-H', houseId: 'H', itemId: 'i1', date: '2026-11-28', amount: 1, void: { at: 'x' } },
+      { id: 'cy', partyId: 'h-OTHER', houseId: 'OTHER', itemId: 'i6', date: '2026-11-01', amount: 70 },
+    ],
+    productPrinters: { calligraphy: [{ houseId: 'H', kinds: ['laser'] }], sign: [{ houseId: 'OTHER', kinds: ['uv'] }, { houseId: 'H', kinds: ['uv'] }], mug: [{ houseId: 'OTHER', kinds: ['uv'] }] },
+  };
+  const jobs = finance.houseJobs(db, { id: 'h-H', kind: 'house', houseId: 'H' }, day);
+  assert.deepStrictEqual(jobs.map((j) => [j.id, j.houseState, j.due, j.late]), [
+    ['c7', null, null, 0], ['c6', 'back', null, 0], ['c5', 'away', '2026-12-02', 2], ['c4', 'away', '2026-11-20', 0],
+    ['c3', 'back', null, 0], ['c2', 'away', '2026-12-06', 0], ['c1', 'away', '2026-11-30', 4],
+  ], 'newest last in the list, so first here; the voided one left out');
+  assert.strictEqual(jobs.find((j) => j.id === 'c3').itemStatus, 'printed');
+  assert.deepStrictEqual(finance.houseMakes(db, 'H').sort(), ['calligraphy', 'sign']);
+  assert.deepStrictEqual(finance.houseMakes({}, 'H'), []);
+});
+
 test('the statement as a CSV: a BOM for Arabic, numbers as numbers, text that could run a formula made safe', () => {
   const st = finance.statement([{ id: 'r', kind: 'return', date: '2026-11-01', debit: 0, credit: 50, text: '=HYPERLINK("x")' }], '2026-11-01', '2026-11-30');
   const csv = finance.statementCsv(st, { name: '+Evil' }, { lang: 'ar' });

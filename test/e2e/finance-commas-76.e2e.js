@@ -455,6 +455,8 @@ test('the other money boxes (Management, Arabic, 1366): a return, a printing hou
 
   // A printing house's price: the first side "80,5", each extra side "45" (not asked about).
   await openAccount(page, `h-${ids.house}`);
+  // (#292: the price list is in the fold «الأسعار», closed until opened.)
+  await page.click('#tab-parties [data-fin-fold="prices"] > summary');
   await page.click('#tab-parties [data-fin="price-new"]');
   await page.waitForSelector(box('first'));
   await page.selectOption(box('productId'), 'mug');
@@ -476,7 +478,7 @@ test('the other money boxes (Management, Arabic, 1366): a return, a printing hou
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
   await page.click(`#tab-parties [data-fin-party="h-${ids.house}"] .fin-name`);
   await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${ids.house}"] [data-fin-job]`);
-  await page.click('#tab-parties [data-fin-jobs] .fin-jrow');
+  await page.click('#tab-parties [data-fin-now] .fin-jrow');
   await page.waitForSelector(box('amount'));
   assert.strictEqual(await page.inputValue(box('amount')), '80.5', 'the cost from the list, with a point: never asked about by itself');
   await page.fill(box('amount'), '90,5');
@@ -617,6 +619,34 @@ test('English (Management, 1366 and 360): "Did you mean EGP 1.50?", "Yes, save i
     assert.strictEqual(await page.inputValue(box('amount')), '1,5');
     assert.deepStrictEqual(page.saves, []);
     assert.deepStrictEqual(page.browserDialogs, []);
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  }
+});
+
+test('#250: on a phone, a bill line\'s «نوعها» takes the line\'s whole width and its choices read in full (Arabic and English)', async () => {
+  for (const lang of ['ar', 'en']) {
+    const { ctx, page } = await signIn('finance', { width: 360, lang });
+    await openAccount(page, ids.sup);
+    await page.click('#tab-parties .fin-actions [data-fin="bill-new"]');
+    await page.waitForSelector('[data-fin-bill]');
+    await page.fill('[data-l="text"][data-i="0"]', 'رول فينيل ذهبي للمكبس');
+    await page.waitForSelector('.fin-line-kind select');
+    await page.selectOption('.fin-line-kind select', 'supply');
+    const m = await page.evaluate(() => {
+      const sel = document.querySelector('.fin-line-kind select');
+      const form = document.querySelector('[data-fin-bill]');
+      const row = sel.closest('tr');
+      const s = sel.getBoundingClientRect();
+      // The chosen option's text, measured in the select's own font.
+      const c = document.createElement('canvas').getContext('2d');
+      c.font = getComputedStyle(sel).font;
+      const cell = row.querySelector('td');
+      return { sel: s.width, row: cell.getBoundingClientRect().width, form: row.previousElementSibling.getBoundingClientRect().width, text: c.measureText(sel.options[sel.selectedIndex].text).width };
+    });
+    assert.ok(m.row >= m.form * 0.95, `${lang}: the kind's cell is the line's whole width, not half (${JSON.stringify(m)})`);
+    assert.ok(m.sel >= m.text + 30, `${lang}: «${lang === 'ar' ? 'مستلزمات إنتاج' : 'Production supply'}» reads in full (${JSON.stringify(m)})`);
+    assert.ok(await noSideScroll(page), `${lang}: nothing sideways`);
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   }

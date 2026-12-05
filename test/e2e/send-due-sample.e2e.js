@@ -88,12 +88,12 @@ test('the send form asks for the agreed day and offers «محتاج عينة»; 
     const job = (await asOwner('/api/admin/house-jobs')).jobs.find((j) => j.itemId === item);
     assert.deepStrictEqual([job.house.due, job.house.needsSample, job.house.step], [due, true, 'sent']);
 
-    // The card (and the row) now say the agreed day and that the sample is awaited, with a link to the screen.
+    // The row says the sample is awaited, and the printer's name opens the screen (#251: the agreed day is in the
+    // card, and on the row only once it is late).
     await page.click('#na-panel [data-panel-close]');
-    const line = page.locator(`[data-job-row="${item}"] .house-line`).first();
+    const line = page.locator(`[data-job-row="${item}"] .jl-where`).first();
     await line.waitFor();
     const text = await line.innerText();
-    assert.match(text, /معادها /);
     assert.match(text, /مستنية العينة/);
     assert.ok(!/·\s*[٠-٩0-9]|[٠-٩0-9]\s*·/.test(text), text);
     await line.locator('[data-go-tab="housejobs"]').click();

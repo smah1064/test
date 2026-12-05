@@ -507,6 +507,35 @@ test('items can switch between DTG and DTF; DTF/DTG files and the shared film ar
   assert.match(after.filmBatch.id, /^F\d+$/);
 });
 
+test('QA #279: the DTF film never lists, previews or sends a piece of a cancelled order or of one not paid yet', async () => {
+  const dtfItem = async () => {
+    const d = await makeDesign({ productId: 'polo', color: 'black', size: 'L', sides: { front: SIDE } });
+    const order = await (await post('/api/orders', { customer: CUSTOMER, designIds: [d.id] })).json();
+    assert.strictEqual((await admin(`/api/admin/items/${order.items[0].id}`, { method: 'PATCH', body: JSON.stringify({ process: 'dtf' }) })).status, 200);
+    return { orderId: order.id, itemId: order.items[0].id };
+  };
+  const [ok, gone, unpaid] = [await dtfItem(), await dtfItem(), await dtfItem()];
+  const st = app.locals.store;
+  st.mutate((db) => {
+    const of = (id) => db.orders.find((o) => o.id === id);
+    of(gone.orderId).cancelled = { at: new Date().toISOString(), by: 'test', reason: 'test' };
+    of(unpaid.orderId).payment = { method: 'instapay', status: 'awaiting', amount: 300 };
+    of(ok.orderId).payment = { method: 'instapay', status: 'paid', amount: 300, paidAt: new Date().toISOString(), received: [] };
+  });
+  const ids = (await (await admin('/api/admin/dtf-items')).json()).items.map((i) => i.id);
+  assert.ok(ids.includes(ok.itemId), 'a paid order\'s piece is offered');
+  assert.ok(!ids.includes(gone.itemId), 'not a cancelled order\'s');
+  assert.ok(!ids.includes(unpaid.itemId), 'not an unpaid order\'s');
+  // «شوف الفيلم PDF» and the send: those pieces are not on it (only the paid one is, when asked together).
+  for (const bad of [gone.itemId, unpaid.itemId]) {
+    assert.strictEqual((await admin('/api/admin/dtf-film', { method: 'POST', body: JSON.stringify({ itemIds: [bad], preview: true }) })).status, 400);
+  }
+  const both = await admin('/api/admin/dtf-film', { method: 'POST', body: JSON.stringify({ itemIds: [ok.itemId, gone.itemId, unpaid.itemId], preview: true }) });
+  assert.strictEqual(both.status, 200);
+  const one = await admin('/api/admin/dtf-film', { method: 'POST', body: JSON.stringify({ itemIds: [ok.itemId], preview: true }) });
+  assert.strictEqual(both.headers.get('x-film-length-in'), one.headers.get('x-film-length-in'), 'the film holds the paid piece only');
+});
+
 test('no printing in house (#240): the film goes to a DTF printer; each piece is at that printer with a plan «film → pressing», is no longer offered, and the film\'s link downloads it', async () => {
   const d = await makeDesign({ productId: 'polo', color: 'black', size: 'L', sides: { front: SIDE } });
   const order = await (await post('/api/orders', { customer: CUSTOMER, designIds: [d.id] })).json();

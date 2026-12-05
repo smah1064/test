@@ -11,9 +11,17 @@ Object.assign(window.POD_STRINGS, {
 
   // The chips
   'apv.chips': ['Which requests to show', 'أنهي طلبات تظهر'],
+  // (Management's «مستنية / الكل» became the four chips below on 4 Dec 2026, #284: «مستنية» stays the others' chip.)
   'apv.f.pending': ['Waiting', 'مستنية'],
   'apv.f.done': ['Answered', 'اتردّ عليها'],
   'apv.f.all': ['All', 'الكل'],
+  // Management's one chip row for the whole page, and the page's parts (#284; the count sits in the chip's own small)
+  'apv.f.team': ['Team requests', 'طلبات الفريق'],
+  'apv.f.returns': ['Returns', 'مرتجعات'],
+  'apv.f.stock': ['Warehouse', 'المخزن'],
+  'apv.h.team': ['Team requests', 'طلبات الفريق'],
+  'apv.fyi': ['For the record only ({n})', 'للعلم بس ({n})'],
+  'apv.decided': ['Decided', 'اللي اتقرر'],
 
   // A request's state
   'apv.st.pending': ['Waiting', 'مستني'],
@@ -48,8 +56,9 @@ Object.assign(window.POD_STRINGS, {
   'apv.approve': ['Approve', 'وافق'],
   'apv.reject': ['Reject', 'ارفض'],
   'apv.rejectAsk': ['Reject this request?', 'ترفض الطلب ده؟'],
-  'apv.rejectText': ['“{summary}” from {name}. Nothing changes on the site, and they will see it was rejected.', '«{summary}» من {name}. مفيش حاجة هتتغير في الموقع، وهو هيشوف إنه اترفض.'],
-  'apv.rejectTextNote': ['“{summary}” from {name}. Nothing changes on the site, and they will see it was rejected, with your note.', '«{summary}» من {name}. مفيش حاجة هتتغير في الموقع، وهو هيشوف إنه اترفض مع ملاحظتك.'],
+  // (Not "on the site": many requests are about stock or the books. #282.)
+  'apv.rejectText': ['“{summary}” from {name}. Nothing changes, and they will see it was rejected.', '«{summary}» من {name}. مفيش حاجة هتتغير، وهيشوف إنه اترفض.'],
+  'apv.rejectTextNote': ['“{summary}” from {name}. Nothing changes, and they will see it was rejected, with your note.', '«{summary}» من {name}. مفيش حاجة هتتغير، وهيشوف إنه اترفض مع ملاحظتك.'],
   'apv.rejectOk': ['Reject the request', 'ارفض الطلب'],
 
   // Taking a request back (the person who sent it)
@@ -77,4 +86,8 @@ Object.assign(window.POD_STRINGS, {
   'apv.none.mineSub': ['When you change something that needs Management’s approval you will find it here, with what was decided.', 'لما تغيّر حاجة محتاجة موافقة الإدارة هتلاقيها هنا، وهتعرف اتوافق عليها ولا لأ.'],
   'apv.none.filter': ['No requests in this state', 'مفيش طلبات بالحالة دي'],
   'apv.none.filterSub': ['Try “All”.', 'جرّب «الكل».'],
+  // (A chip of Management's with nothing in it: one line.)
+  'apv.none.team': ['No team requests waiting. Requests the team sends show here.', 'مفيش طلبات من الفريق مستنية. أي طلب من الفريق هيظهر هنا.'],
+  'apv.none.returns': ['No returns waiting for your decision.', 'مفيش مرتجعات مستنية قرارك.'],
+  'apv.none.stock': ['Nothing from the warehouse is waiting for you.', 'مفيش حاجة من المخزن مستنياك.'],
 });

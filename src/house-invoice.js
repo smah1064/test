@@ -162,6 +162,7 @@ function apply(db, plan, meta) {
     const c = all.find((x) => x.id === plan.fix.charge.id);
     c.was = c.was == null ? c.amount : c.was;
     Object.assign(c, { amount: plan.fix.amount, priced: true, editedAt: meta.at, editedBy: meta.byName || null });
+    require('./wh-control').settleHouseCost(db, c.itemId); // wh: #267, a made piece back from a customer that took the estimate takes the real charge
     if (plan.fix.prices) db.housePrices = { ...(db.housePrices || {}), [c.houseId]: plan.fix.prices };
   }
   for (const c of mine) c.matched = { invoiceId: inv.id, no: inv.no, at: meta.at };

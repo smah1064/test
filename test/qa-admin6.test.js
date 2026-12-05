@@ -166,7 +166,11 @@ function shipCtx(lang, notifySt) {
   ctx.shipMsg = {};
   ctx.rerendered = 0;
   ctx.rerenderOrders = () => { ctx.rerendered += 1; };
-  ctx.shipReady = grab(ADMIN, /function shipReady\(o\) \{[\s\S]*?\n {2}\}/, 'shipReady', ctx);
+  // (#279: the order read again before "not done yet": here the server's copy is the same one.)
+  ctx.orderCache = new Map();
+  ctx.fresh = null;
+  ctx.adminApi = async () => ({ orders: ctx.fresh ? [ctx.fresh] : [] });
+  ctx.shipReady = grab(ADMIN, /async function shipReady\(o\) \{[\s\S]*?\n {2}\}/, 'shipReady', ctx);
   return ctx;
 }
 const n2 = (en, ar) => ({ en, ar });
@@ -180,26 +184,29 @@ test('"Mark shipped" and "Mark delivered" on an order with pieces not done: not 
   // (No printing in house, #240/#245: each piece comes back from its printer or workshop and is checked before it
   // ships. Once «ship anyway?» (QA 25 Nov); the server refuses too.)
   const en = shipCtx('en', { customerEmail: true });
-  assert.strictEqual(en.shipReady({ ...ORDER, id: 'o1' }), false);
+  assert.strictEqual(await en.shipReady({ ...ORDER, id: 'o1' }), false);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(en.shipMsg.o1)), { text: 'Not done yet: 1. T-shirt (Queued), 2. Mug (In progress). It ships once each piece is back from its printer or workshop and checked (“Good ✓”).', ok: false });
   assert.strictEqual(en.rerendered, 1);
   const ar = shipCtx('ar', { customerEmail: true });
-  ar.shipReady({ ...ORDER, id: 'o1' });
+  await ar.shipReady({ ...ORDER, id: 'o1' });
   assert.strictEqual(ar.shipMsg.o1.text, 'لسه ما خلصش: ١. تيشيرت (في الانتظار)، ٢. مج (بيتعمل). بيتشحن لما كل قطعة ترجع من المطبعة أو الورشة وتتفحص («سليمة ✓»).');
   // One item: no number before it.
   const one = shipCtx('en', { customerEmail: false });
-  one.shipReady({ ...ORDER, id: 'o1', items: [ORDER.items[0]] });
+  await one.shipReady({ ...ORDER, id: 'o1', items: [ORDER.items[0]] });
   assert.match(one.shipMsg.o1.text, /^Not done yet: T-shirt \(Queued\)\./);
   // Everything done, already shipped, or still in review (the server refuses that by itself): goes ahead.
   const quiet = shipCtx('en', { customerEmail: true });
-  assert.strictEqual(quiet.shipReady({ ...ORDER, id: 'o1', items: ORDER.items.map((i) => ({ ...i, status: 'printed' })) }), true);
-  assert.strictEqual(quiet.shipReady({ ...ORDER, id: 'o1', status: 'shipped', items: ORDER.items.map((i) => ({ ...i, status: 'shipped' })) }), true);
-  assert.strictEqual(quiet.shipReady({ ...ORDER, id: 'o1', items: [ORDER.items[0], { ...ORDER.items[1], status: 'review' }] }), true);
+  assert.strictEqual(await quiet.shipReady({ ...ORDER, id: 'o1', items: ORDER.items.map((i) => ({ ...i, status: 'printed' })) }), true);
+  assert.strictEqual(await quiet.shipReady({ ...ORDER, id: 'o1', status: 'shipped', items: ORDER.items.map((i) => ({ ...i, status: 'shipped' })) }), true);
+  assert.strictEqual(await quiet.shipReady({ ...ORDER, id: 'o1', items: [ORDER.items[0], { ...ORDER.items[1], status: 'review' }] }), true);
+  // (#279: finished meanwhile, on the server's copy, as «سليمة ✓» in «الإنتاج» does: it goes ahead.)
+  quiet.fresh = { ...ORDER, id: 'o1', items: ORDER.items.map((i) => ({ ...i, status: 'printed' })) };
+  assert.strictEqual(await quiet.shipReady({ ...ORDER, id: 'o1' }), true);
   assert.deepStrictEqual(Object.keys(quiet.shipMsg), []);
   // The buttons: both check before saving; "Not delivered yet" doesn't.
   const click = ADMIN.slice(ADMIN.indexOf("const shipped = e.target.closest('[data-ship-shipped]');"), ADMIN.indexOf("const pay = e.target.closest('[data-pay]');"));
-  assert.match(click, /if \(!shipReady\(orderById\(shipped\.dataset\.shipShipped\)\)\) return;[\s\S]{0,500}?ship\.noTrackingAsk[\s\S]{0,80}?return;\s*return saveShipment/);
-  assert.match(click, /if \(on && !shipReady\(orderById\(del\.dataset\.shipDelivered\)\)\) return;\s*return saveShipment/);
+  assert.match(click, /if \(!\(await shipReady\(orderById\(shipped\.dataset\.shipShipped\)\)\)\) return;[\s\S]{0,500}?ship\.noTrackingAsk[\s\S]{0,80}?return;\s*return saveShipment/);
+  assert.match(click, /if \(on && !\(await shipReady\(orderById\(del\.dataset\.shipDelivered\)\)\)\) return;\s*return saveShipment/);
   assert.doesNotMatch(click, /\bconfirm\(/, 'no browser box');
   for (const k of ['ship.notPrintedList', 'ship.notReadyWhy']) {
     assert.ok(S[k][0] && S[k][1], k);

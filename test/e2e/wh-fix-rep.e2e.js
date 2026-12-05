@@ -63,7 +63,8 @@ test.before(async () => {
   lines.push({ materialId: ink.id, variantId: '', counted: 6.401 }, { materialId: vinyl.id, variantId: '', counted: 27 });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines });
   await asOwner('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines: [{ materialId: tee.id, variantId: tee.lines[1].id, qty: 24 }] });
-  // A mug and 4 metres of canvas handed to Al Nour for a mug order; back: the mug good, 3 metres good, half a metre spoiled.
+  // A mug and 4 metres of canvas handed to Al Nour for a mug order; back: the mug good, 3 metres good, half a metre spoiled
+  // (charged to Al Nour as the return is saved: no printing in house, picture 4a); half a metre still out.
   await asOwner('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mug.id, qty: 1 }] });
   const order = await mugOrder();
   const mv = mug.lines.find((l) => l.colorId === 'white').id;
@@ -165,17 +166,22 @@ for (const lang of ['ar', 'en']) {
       const big = (await tags(page)).filter(([, h]) => h > 26);
       assert.deepStrictEqual(big, [], 'tags stay small');
       if (SHOTS) await wholePage(page, path.join(SHOTS, `rep-value-fix-${width}-${lang}.png`));
-      // #218: the whole's quantity per unit; the supplies' chip too.
+      // #218: the whole's quantity per unit; the supplies' chip too. The vinyl: 27 m counted, 4 m handed to Al Nour;
+      // 3 m came back good (used on the order) and half a metre spoiled, charged to Al Nour as the return was saved (no
+      // printing in house, picture 4a: it left Al Nour's place, no longer ours); half a metre is still out there. So
+      // 23.5 m are ours (23 on our shelf, 0.5 at Al Nour), as the server's whole says.
+      const metres = (await asOwner('/api/admin/warehouse/reports/value')).total.all.units.find((u) => u.unit === 'meter').qty;
+      assert.strictEqual(metres, 23.5);
       const all = await page.textContent('#wh-root [data-wh-rep-card="value"] .wnums .wnum.lock');
       const qtyCell = foot[4].text;
       if (lang === 'ar') {
-        assert.match(qtyCell, /^[٠-٩٬٫]+ قطعة، [٠-٩]+ متر، ٦٫٤٠١ لتر$/, qtyCell);
-        assert.match(all, /قطعة، [٠-٩]+ متر، ٦٫٤٠١ لتر/);
-        assert.match(await page.textContent('#wh-root .wh-rep-kinds'), /خامة سادة.*قطعة، [٠-٩]+ متر.*مستلزمات إنتاج.*٦٫٤٠١ لتر/); // (by kind: the canvas with the blanks, the ink a supply)
+        assert.match(qtyCell, /^[٠-٩٬٫]+ قطعة، [٠-٩٫]+ متر، ٦٫٤٠١ لتر$/, qtyCell);
+        assert.match(all, /قطعة، [٠-٩٫]+ متر، ٦٫٤٠١ لتر/);
+        assert.match(await page.textContent('#wh-root .wh-rep-kinds'), /خامة سادة.*قطعة، [٠-٩٫]+ متر.*مستلزمات إنتاج.*٦٫٤٠١ لتر/); // (by kind: the canvas with the blanks, the ink a supply)
       } else {
-        assert.match(qtyCell, /^[0-9,.]+ pieces · \d+ metres · 6\.401 litres$/, qtyCell);
-        assert.match(all, /pieces · \d+ metres · 6\.401 litres/);
-        assert.match(await page.textContent('#wh-root .wh-rep-kinds'), /pieces · \d+ metres.*6\.401 litres/);
+        assert.match(qtyCell, /^[0-9,.]+ pieces · [\d.]+ metres · 6\.401 litres$/, qtyCell);
+        assert.match(all, /pieces · [\d.]+ metres · 6\.401 litres/);
+        assert.match(await page.textContent('#wh-root .wh-rep-kinds'), /pieces · [\d.]+ metres.*6\.401 litres/);
       }
       assert.deepStrictEqual(page.errors, []);
       await ctx.close();

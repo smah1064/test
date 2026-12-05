@@ -31,7 +31,7 @@ Object.assign(window.POD_STRINGS, {
     'iPhone photos (HEIC) can’t be opened here yet. On the iPhone: Settings > Camera > Formats > Most Compatible, then take or send the photo again. Or share the photo as JPEG (for example, send it to yourself on WhatsApp and save it).',
     'صور الآيفون (HEIC) لسه مش بتفتح هنا. على الآيفون: الإعدادات > الكاميرا > التنسيقات > الأكثر توافقًا، وبعدها صوّر أو ابعت الصورة تاني. أو ابعت الصورة كـ JPEG (مثلًا ابعتها لنفسك على واتساب واحفظها).',
   ],
-  'photos.tipNotImage': ['Only photos can be printed (JPG or PNG).', 'بنطبع الصور بس (JPG أو PNG).'],
+  'photos.tipNotImage': ['This file isn\'t a photo. Choose a JPG or PNG photo.', 'الملف ده مش صورة. اختار صورة JPG أو PNG.'],
   'photos.tipBroken': ['The file may be damaged. Try another copy of the photo.', 'ممكن الملف يكون بايظ. جرّب نسخة تانية من الصورة.'],
   'photos.dismiss': ['Close', 'إغلاق'],
 
@@ -95,8 +95,8 @@ Object.assign(window.POD_STRINGS, {
   ],
   'photos.adviceSmaller': ['At {size} it will look sharp.', 'لو طبعتها {size} هتطلع واضحة.'],
   'photos.adviceSource': [
-    'Photos sent over WhatsApp or saved from Facebook are often this small. If you have the original from the camera, use that one instead. Or keep it and we print it as it is.',
-    'الصور اللي بتيجي على واتساب أو بتتحفظ من فيسبوك غالبًا بتبقى صغيرة كده. لو عندك الصورة الأصلية من الكاميرا استخدمها بدالها، أو سيبها وهنطبعها زي ما هي.',
+    'Photos sent over WhatsApp or saved from Facebook are often this small. If you have the original from the camera, use that one instead. Or keep it and it is printed as it is.',
+    'الصور اللي بتيجي على واتساب أو بتتحفظ من فيسبوك غالبًا بتبقى صغيرة كده. لو عندك الصورة الأصلية من الكاميرا استخدمها بدالها، أو سيبها وهتتطبع زي ما هي.',
   ],
   'photos.useSize': ['Print it at {size}', 'اطبعها {size}'],
   'photos.openCrop': ['Zoom out in Crop', 'صغّر التكبير من «قصّ»'],

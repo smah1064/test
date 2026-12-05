@@ -1,6 +1,6 @@
 'use strict';
 
-// «المخزن» → «الورش» (public/js/admin-warehouse-ws.js; picture wh-5; docs/warehouse/how-it-works.md §5 "Our blanks at
+// «المخزن» → «المطابع والورش» (public/js/admin-warehouse-ws.js; picture wh-5; docs/warehouse/how-it-works.md §5 "Our blanks at
 // printers & workshops", W-42 to W-47): the pure helpers. The workshop named from the send panel's printing house,
 // when a hand-over is due back, a return as typed (good / spoiled / missing / unused, never more than is still out, the
 // gap) and as sent, a slip's lines as sent, about what a gap is worth, the word for a number of pieces, the workshops on
@@ -132,10 +132,11 @@ test('its words: both languages, the same {placeholders}, “…” in English a
     assert.ok(!/supplier|مورد/i.test(en + ar), `${key}: printers & workshops are never suppliers`);
   }
   // The picture's words.
-  assert.deepStrictEqual(plain(own['wh.ws.slip']), ['Workshop hand-over slip', 'إيصال تسليم لورشة']);
+  assert.deepStrictEqual(plain(own['wh.ws.slip']), ['Hand-over slip to a printer or workshop', 'إيصال تسليم لمطبعة أو ورشة']);
+  assert.strictEqual(own['wh.ws.signature'][1], 'توقيع المستلم من المطبعة/الورشة');
   assert.deepStrictEqual(plain(own['wh.ws.save']), ['Save the return', 'سجّل الاستلام']);
   assert.strictEqual(own['wh.ws.give'][1], 'سلّم');
-  assert.strictEqual(own['wh.ws.gapTitle'][1], 'في «الموافقات»: فرق ورشة');
+  assert.strictEqual(own['wh.ws.gapTitle'][1], 'في «الموافقات»: فرق مطبعة/ورشة');
 });
 
 test('the part\'s styles stay inside «المخزن»', () => {
@@ -143,4 +144,53 @@ test('the part\'s styles stay inside «المخزن»', () => {
   const sels = [...css.matchAll(/([^{}]+)\{[^{}]*\}/g)].flatMap((m) => m[1].split(',').map((s) => s.trim())).filter(Boolean);
   assert.ok(sels.length > 20);
   for (const s of sels) assert.ok(/^\.whm /.test(s), `«${s}» is under .whm`);
+});
+
+test('card 5 (#287): «كله رجع سليم» fills «سليم» of every line with what is still out, the other boxes as typed', () => {
+  const lines = [{ materialId: 'm1', variantId: 'v1', qty: 10, left: 4 }, { materialId: 'm1', variantId: 'v2', qty: 3 }, { materialId: 'm2', variantId: '', qty: 2, left: 0 }];
+  const typed = { [H.rowKey(lines[0])]: { spoiled: '1', good: '9' } };
+  const filled = plain(H.allOk(lines, typed));
+  assert.deepStrictEqual(filled[H.rowKey(lines[0])], { spoiled: '1', good: '4' }, 'what is still out (`left`), the spoiled box kept');
+  assert.deepStrictEqual(filled[H.rowKey(lines[1])], { good: '3' }, 'nothing came back yet: what was handed over');
+  assert.strictEqual(filled[H.rowKey(lines[2])], undefined, 'nothing out: left alone');
+  assert.strictEqual(typed[H.rowKey(lines[0])].good, '9', 'a new object: what was typed is not changed in place');
+  // (The page's digits, read back the same by the boxes: «١٢٠٠», never «١٬٢٠٠».)
+  const ar = (v) => String(v).replace(/[0-9]/g, (x) => '٠١٢٣٤٥٦٧٨٩'[Number(x)]).replace('.', '٫');
+  const big = plain(H.allOk([{ materialId: 'm', variantId: '', qty: 1200 }, { materialId: 'r', variantId: '', qty: 2.5 }], {}, ar));
+  assert.deepStrictEqual(Object.values(big).map((x) => x.good), ['١٢٠٠', '٢٫٥']);
+  assert.deepStrictEqual(Object.values(big).map((x) => qtyOf(x.good, { min: 0 })), [1200, 2.5]);
+  // A slip for several orders: each row its own.
+  const two = [{ itemId: 'a', materialId: 'm', variantId: 'v', qty: 1 }, { itemId: 'b', materialId: 'm', variantId: 'v', qty: 2 }];
+  assert.deepStrictEqual(Object.values(plain(H.allOk(two, {}))).map((x) => x.good), ['1', '2']);
+});
+
+test('card 25 (#288): what the save does to each job the server can send on: to the check, or waits for the rest', () => {
+  const ho = { itemId: 'a', jobId: null, lines: [{ materialId: 'm', variantId: 'v1', qty: 2, left: 2 }, { materialId: 'm', variantId: 'v2', qty: 1, left: 1 }], goes: [{ itemId: 'a', orderNo: 'POD-1014', moreOut: false }] };
+  const t = (x) => ({ [H.rowKey(ho.lines[0])]: x[0] || {}, [H.rowKey(ho.lines[1])]: x[1] || {} });
+  assert.deepStrictEqual(plain(H.goesSaid(ho, {}, qtyOf)), [], 'nothing typed: neither line');
+  assert.deepStrictEqual(plain(H.goesSaid(ho, t([{ good: '2' }, { missing: '1' }]), qtyOf)), [{ kind: 'check', orderNo: 'POD-1014' }], 'a gap does not hold the job');
+  assert.deepStrictEqual(plain(H.goesSaid(ho, t([{ good: '1', unused: '1' }, { spoiled: '١' }]), qtyOf)), [{ kind: 'check', orderNo: 'POD-1014' }], 'unused and spoiled count too, in any digits');
+  assert.deepStrictEqual(plain(H.goesSaid(ho, t([{ good: '2' }]), qtyOf)), [{ kind: 'wait', orderNo: 'POD-1014' }], 'a line left empty stays out');
+  assert.deepStrictEqual(plain(H.goesSaid({ ...ho, goes: [{ ...ho.goes[0], moreOut: true }] }, t([{ good: '2' }, { good: '1' }]), qtyOf)), [{ kind: 'wait', orderNo: 'POD-1014' }], 'more of it on another slip there');
+  assert.deepStrictEqual(plain(H.goesSaid({ ...ho, goes: [] }, t([{ good: '2' }, { good: '1' }]), qtyOf)), [], 'a job the server doesn\'t send on (its sample, already checked…): nothing');
+  // A slip for several jobs: each on its own; one sentence per order.
+  const many = { itemId: 'a', jobs: [{ itemId: 'a' }, { itemId: 'b' }], lines: [{ itemId: 'a', orderNo: 'POD-1', materialId: 'm', variantId: 'v', qty: 1, left: 1 }, { itemId: 'b', orderNo: 'POD-2', materialId: 'm', variantId: 'v', qty: 2, left: 2 }],
+    goes: [{ itemId: 'a', orderNo: 'POD-1', moreOut: false }, { itemId: 'b', orderNo: 'POD-2', moreOut: false }] };
+  const tm = { [H.rowKey(many.lines[0])]: { good: '1' }, [H.rowKey(many.lines[1])]: { good: '1' } };
+  assert.deepStrictEqual(plain(H.goesSaid(many, tm, qtyOf)), [{ kind: 'check', orderNo: 'POD-1' }, { kind: 'wait', orderNo: 'POD-2' }]);
+  // Two jobs of one work plan, one order: one sentence.
+  const plan = { itemId: 'a', jobs: [{ itemId: 'a', jobId: 'j1' }, { itemId: 'a', jobId: 'j2' }], lines: [{ itemId: 'a', jobId: 'j1', orderNo: 'POD-3', materialId: 'm', variantId: 'v', qty: 1, left: 1 }, { itemId: 'a', jobId: 'j2', orderNo: 'POD-3', materialId: 'n', variantId: '', qty: 1, left: 1 }],
+    goes: [{ itemId: 'a', jobId: 'j1', orderNo: 'POD-3', moreOut: false }, { itemId: 'a', jobId: 'j2', orderNo: 'POD-3', moreOut: false }] };
+  const tp = { [H.rowKey(plan.lines[0])]: { good: '1' }, [H.rowKey(plan.lines[1])]: { good: '1' } };
+  assert.deepStrictEqual(plain(H.goesSaid(plan, tp, qtyOf)), [{ kind: 'check', orderNo: 'POD-3' }]);
+});
+
+test('cards 5 and 25: their words as approved; the fold\'s line with «،» in Arabic (no «·» by a number)', () => {
+  assert.deepStrictEqual(plain(WORDS['wh.ws.allOk']), ['All came back fine', 'كله رجع سليم']);
+  assert.deepStrictEqual(plain(WORDS['wh.ws.allOkHint']), ['Filled with what was handed over. Change only a line with a problem.', 'اتملت باللي اتسلّم. غيّر بس السطر اللي فيه مشكلة.']);
+  assert.deepStrictEqual(plain(WORDS['wh.ws.slipLine']), ['Slip {no} · {items} · handed over {date}', 'إيصال {no}، {items}، اتسلّم {date}']);
+  assert.deepStrictEqual(['one', 'two', 'few', 'many'].map((f) => WORDS[`wh.ws.slipItems.${f}`][1]), ['{n} صنف', 'صنفين', '{n} أصناف', '{n} صنف']);
+  assert.deepStrictEqual(plain(WORDS['wh.ws.goesCheck']), ['Once you save, the work for {order} goes to Production to be checked.', 'بعد ما تسجّل، شغل {order} بيروح للإنتاج يتفحص.']);
+  assert.deepStrictEqual(plain(WORDS['wh.ws.goesWait']), ['The work for {order} waits until the rest comes back from {house}.', 'شغل {order} بيفضل مستني لحد ما يرجع الباقي من {house}.']);
+  assert.deepStrictEqual(plain(WORDS['wh.ws.toCheck']), ['The work for {order} went to Production to be checked.', 'شغل {order} راح للإنتاج يتفحص.']);
 });

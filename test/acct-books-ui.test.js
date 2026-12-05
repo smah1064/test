@@ -120,6 +120,8 @@ test('every word key the screen uses has its words', () => {
   for (const r of plain(H.REPORTS)) used.add(`bk.rep.${r}`);
   for (const s of ['order', 'payment', 'refund', 'wallet', 'bill', 'supPayment', 'supReturn', 'jobCharge', 'stockMove', 'stockLot', 'cashMove', 'expense', 'manual', 'opening', 'salaries', 'boxMove', 'boxExpense', 'manualReceipt', 'cheque']) used.add(`bk.src.${s}`);
   for (const f of ['noAmount', 'cancelledOrder', 'noPartner']) used.add(`bk.flag.${f}`);
+  // (Counted words, POD.plural(base, n): the base names four forms. #314: «حركة واحدة / حركتين / ٣ حركات / ١١ حركة».)
+  for (const k of [...used]) if (!WORDS[k] && ['one', 'two', 'few', 'many'].every((f) => WORDS[`${k}.${f}`])) used.delete(k);
   for (const k of used) assert.ok(WORDS[k], `${k} has words`);
 });
 
@@ -129,6 +131,13 @@ test('#188 an amount too large has its own words («المبلغ كبير أوي
   assert.strictEqual(H.amountProblem('٩٩٩٬٩٩٩٬٩٩٩٬٩٩٩'), 'big', 'in Arabic digits too');
   for (const v of ['0', '-5', 'abc', '', '12.345']) assert.strictEqual(H.amountProblem(v), 'bad', v);
   for (const v of ['١٬٠٠٠', '٢٥٠٫٥', '1,234.5', '100000000']) assert.strictEqual(H.amountProblem(v), '', v);
+  // #282 F6: "1,5" has its own answer (the comma is asked about), never «اكتب مبلغ أكبر من صفر».
+  assert.strictEqual(H.amountProblem('1,5'), 'comma');
+  assert.strictEqual(H.amountProblem('12,50'), 'comma');
+  // And «الحسابات» asks «قصدك …؟» before saving one: the expense, an order's delivery cost, «أسعار التوصيل», a real cost,
+  // the team's gloss fee (#306 P1).
+  const accSrc = fs.readFileSync(path.join(__dirname, '../public/js/admin-accounts.js'), 'utf8');
+  assert.strictEqual((accSrc.match(/await sureOfCommas\(/g) || []).length, 5);
   assert.strictEqual(H.MAX_AMOUNT, 1e8, 'the server\'s own limit (src/finance.js MAX)');
   assert.match(WORDS['bk.e.amountBig'][1], /كبير/);
   // Every books form checks an amount through it: none says «أكبر من صفر» for a number that is too large.

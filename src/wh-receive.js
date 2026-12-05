@@ -99,7 +99,7 @@ function earlyLot(db, { materialId, variantId, qty, price, partyId, noteId, date
  * Phase 2 (W-87): everything goes to `placeId`, the place that counts it in; the bill is unchanged.
  * Returns the note (IN-…): its lines with `price` (the receipt price), `fromBill` and `early` (with no bill).
  */
-function applyReceipt(db, { party, bill = null, lines, note = '', date, at, by = null, newId, placeId = MAIN }) {
+function applyReceipt(db, { party, bill = null, lines, note = '', date, at, by = null, byId = null, newId, placeId = MAIN }) {
   const noteId = newId();
   const rows = [];
   for (const l of lines) {
@@ -116,7 +116,135 @@ function applyReceipt(db, { party, bill = null, lines, note = '', date, at, by =
     if (early > 1e-9) earlyLot(db, { materialId: l.materialId, variantId: l.variantId, qty: early, price, partyId: party.id, noteId, date, at, id: newId(), placeId });
     rows.push({ materialId: l.materialId, variantId: l.variantId, qty: l.qty, price, fromBill, early });
   }
-  return wh.addNote(db, { id: noteId, type: 'receipt', partyId: party.id, ...(bill ? { billId: bill.id } : {}), lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
+  // (#294: `byId`, the person's own id beside their name, so «الغي الإذن» and «اطلب تصحيح» are theirs alone.)
+  return wh.addNote(db, { id: noteId, type: 'receipt', partyId: party.id, ...(bill ? { billId: bill.id } : {}), lines: rows, date, at, status: 'done', ...(by ? { by } : {}), ...(byId ? { byId } : {}), ...(note ? { note } : {}), ...(placeId !== MAIN ? { placeId } : {}) });
+}
+
+// ---------- #294 and card 22 (Management, 4 Dec 2026): a receipt note cancelled, or corrected with his yes ----------
+// The storekeeper cancels their own receipt note the same day («الغي الإذن»); after that day they ask Management for a
+// correction («اطلب تصحيح», a team request in «الموافقات»): his yes cancels the note and records a new one with the
+// right numbers, in their name (same supplier, same bill). Never once Finance matched a bill to the note's pieces with
+// no bill, and never once any of its pieces was used (issued, moved, handed over, counted short, or taken for pieces
+// owed): the quantities could not go back to what they were. A cancel undoes exactly what applyReceipt did: the pieces
+// counted in from a bill go back on the way for it (the transfer taken back), the pieces with no bill leave (their
+// Dr 1300 / Cr 2120 with them: a cancelled lot makes nothing in the books). The note itself stays, marked cancelled.
+/**
+ * Every receipt note's lots, read once (a list of 200 notes asks for each): `lotsOf(note)` its live lots (its pieces
+ * with no bill, split ones too, and those counted in from a bill's pieces on the way); `kids` the lots something was
+ * moved on from; `taken` the lots a stock move took pieces from.
+ */
+function noteIndex(db) {
+  const byNote = new Map();
+  const kids = new Set();
+  const put = (id, l) => { if (!byNote.has(id)) byNote.set(id, []); if (!byNote.get(id).includes(l)) byNote.get(id).push(l); };
+  for (const l of db.stockLots || []) {
+    if (l.void || l.voided) continue;
+    if (l.fromLot) kids.add(l.fromLot);
+    if (l.receipt && l.receipt.noteId) put(l.receipt.noteId, l);
+    if (l.receivedIn) put(l.receivedIn, l);
+  }
+  const taken = new Set();
+  for (const mv of db.stockMoves || []) if (!mv.undone) for (const u of mv.lots || []) taken.add(u.lotId);
+  return { lotsOf: (n) => byNote.get(n.id) || [], kids, taken };
+}
+/**
+ * What a receipt note is now: { cancelled, billMatched (Finance matched a bill to its pieces with no bill), used (a
+ * piece of it issued, moved, handed over, counted short or taken for pieces owed), books (pieces with no bill: entries
+ * in the books on its day) }.
+ */
+function noteFacts(db, n, ix = noteIndex(db)) {
+  const lots = ix.lotsOf(n);
+  return {
+    cancelled: n.status === 'cancelled',
+    billMatched: lots.some((l) => l.matched),
+    used: lots.some((l) => l.left < l.qty - 1e-9 || ix.kids.has(l.id) || ix.taken.has(l.id)),
+    books: lots.some((l) => l.receipt),
+  };
+}
+/** Why the note can't be cancelled today ('cancelled' | 'matched' | 'oldDay' | 'used'), or null. `today`: Cairo's day. */
+function cancelBlock(db, n, { today }) {
+  const f = noteFacts(db, n);
+  if (f.cancelled) return 'cancelled';
+  if (f.billMatched) return 'matched';
+  if (n.date !== today) return 'oldDay';
+  if (f.used) return 'used';
+  return null;
+}
+/** Why the note can't be corrected ('cancelled' | 'today' | 'matched' | 'used'), or null (card 22). */
+function fixBlock(db, n, { today }) {
+  const f = noteFacts(db, n);
+  if (f.cancelled) return 'cancelled';
+  if (n.date === today) return 'today';
+  if (f.billMatched) return 'matched';
+  if (f.used) return 'used';
+  return null;
+}
+/**
+ * The note cancelled (unused, checked first): its pieces counted in from a bill back on the way for that bill, its
+ * pieces with no bill gone, the transfers it made taken back. `extra`: kept with `cancelled` (a correction's yes).
+ * Returns the note.
+ */
+function cancelReceipt(db, n, { at, date, by = null, extra = null }) {
+  const lots = noteIndex(db).lotsOf(n);
+  for (const l of lots) {
+    // (Counted in from the bill's pieces on the way: they go back where they were taken from.)
+    if (l.receivedIn === n.id && !l.receipt && l.fromLot) {
+      const from = (db.stockLots || []).find((x) => x.id === l.fromLot);
+      if (from && !from.void && !from.voided) from.left = round3(from.left + l.left);
+    }
+  }
+  stock.voidLots(db, lots, at);
+  for (const mv of db.stockMoves || []) if (mv.kind === 'transfer' && mv.noteId === n.id && !mv.undone) mv.undone = { at };
+  Object.assign(n, { status: 'cancelled', cancelled: { at, date, ...(by ? { by } : {}), ...(extra || {}) } });
+  return n;
+}
+/**
+ * A correction as sent: { no, lines: [{ materialId, variantId, qty }], why } — every line of the note once (none added,
+ * none swapped: that is 0 and a new note), each the right number, 0 or more (whole pieces for an item counted in
+ * pieces, #216), at least one different, and what went wrong. `no`: the note's number (the card names it).
+ * Returns { lines: [{ materialId, variantId, qty, was }] (the note's order), why } or { error: 'badRequest', reason }.
+ */
+function cleanFix(db, n, body) {
+  const b = body && typeof body === 'object' ? body : {};
+  const bad = (reason) => ({ error: 'badRequest', reason });
+  if (b.no !== n.no) return bad('no');
+  const rows = n.lines || [];
+  if (!Array.isArray(b.lines) || b.lines.length !== rows.length) return bad('lines');
+  const got = new Map();
+  for (const l of b.lines) {
+    if (!l || typeof l !== 'object' || typeof l.materialId !== 'string') return bad('lines');
+    const vid = typeof l.variantId === 'string' ? l.variantId : '';
+    const key = `${l.materialId}|${vid}`;
+    const row = rows.find((r) => r.materialId === l.materialId && (r.variantId || '') === vid);
+    if (!row || got.has(key)) return bad('lines');
+    if (typeof l.qty !== 'number') return bad('qty');
+    const q = whHouse.qtyFor(stock.materialOf(db, row.materialId), l.qty, { min: 0 });
+    if (q.error) return bad('qty');
+    got.set(key, q.qty);
+  }
+  const lines = rows.map((r) => ({ materialId: r.materialId, variantId: r.variantId || '', qty: got.get(`${r.materialId}|${r.variantId || ''}`), was: Number(r.qty) || 0 }));
+  if (lines.every((l) => Math.abs(l.qty - l.was) < 1e-9)) return bad('same');
+  const why = text(b.why, 300);
+  if (!why) return bad('why');
+  return { lines, why };
+}
+/**
+ * Management's yes to a correction: the note cancelled, then (any number above 0) a new note with the right numbers in
+ * the storekeeper's name: the same supplier, the same bill (when it still stands), the same place, `date` (the old
+ * note's day unless that month is closed: the route's choice). Every number 0: the note cancelled, no new one.
+ * Returns { old, made } (made: the new note, or null).
+ */
+function applyFix(db, n, { lines, why, at, date, newDate, by = null, byId = null, approvedBy = null, approvalId = null, newId }) {
+  const bill = n.billId ? (db.bills || []).find((b) => b.id === n.billId && !b.void) || null : null;
+  cancelReceipt(db, n, { at, date, by, extra: { fix: { why, ...(approvedBy ? { approvedBy } : {}), ...(approvalId ? { approvalId } : {}) } } });
+  const keep = lines.filter((l) => l.qty > 1e-9).map(({ materialId, variantId, qty }) => ({ materialId, variantId, qty }));
+  let made = null;
+  if (keep.length) {
+    made = applyReceipt(db, { party: { id: n.partyId }, bill, lines: keep, note: n.note || '', date: newDate, at, by, byId, newId, placeId: n.placeId || MAIN });
+    made.replaces = n.id;
+    n.replacedBy = made.id;
+  }
+  return { old: n, made };
 }
 
 // ---------- Matching a bill to a note ----------
@@ -190,8 +318,12 @@ function receiptView(db, n) {
     return { ...r, noBill };
   });
   const noBill = round3(lines.reduce((s, r) => s + r.noBill, 0));
-  const bills = [...new Set([n.billId, ...mine.filter((l) => l.matched).map((l) => l.matched.billId)].filter(Boolean))];
-  return { id: n.id, no: n.no, type: n.type, partyId: n.partyId, bills, lines, noBill, waiting: noBill > 1e-9, date: n.date, at: n.at, by: n.by || null, ...(n.note ? { note: n.note } : {}) };
+  // (#294: a cancelled note took nothing from a bill and brought nothing: no bill, nothing waiting.)
+  const cancelled = n.status === 'cancelled';
+  const bills = cancelled ? [] : [...new Set([n.billId, ...mine.filter((l) => l.matched).map((l) => l.matched.billId)].filter(Boolean))];
+  return { id: n.id, no: n.no, type: n.type, partyId: n.partyId, bills, lines, noBill, waiting: noBill > 1e-9, date: n.date, at: n.at, by: n.by || null, ...(n.note ? { note: n.note } : {}),
+    status: cancelled ? 'cancelled' : 'done', ...(cancelled ? { cancelled: { at: n.cancelled.at, date: n.cancelled.date, by: n.cancelled.by || null, fixed: Boolean(n.cancelled.fix) } } : {}),
+    ...(n.replaces ? { replaces: n.replaces } : {}), ...(n.replacedBy ? { replacedBy: n.replacedBy } : {}) };
 }
 /**
  * A bill as the warehouse sees it (quantities only): each stock item the warehouse runs, billed and still on the way;
@@ -246,7 +378,7 @@ function countedFor(db, bill) {
   const add = (mid, q) => by.set(mid, round3((by.get(mid) || 0) + q));
   const against = new Set();
   for (const n of db.stockNotes || []) {
-    if (n.type !== 'receipt' || n.billId !== bill.id) continue;
+    if (n.type !== 'receipt' || n.billId !== bill.id || n.status === 'cancelled') continue;
     against.add(n.id);
     for (const l of n.lines || []) add(l.materialId, Number(l.qty) || 0);
   }
@@ -286,7 +418,7 @@ function billGaps(db) {
       }
     }
     for (const n of db.stockNotes || []) {
-      if (n.type !== 'receipt' || n.billId !== bill.id) continue;
+      if (n.type !== 'receipt' || n.billId !== bill.id || n.status === 'cancelled') continue;
       for (const e of earlyLots(db, n.id)) {
         const r = row(e.materialId);
         r.over = round3(r.over + e.qty);
@@ -294,7 +426,7 @@ function billGaps(db) {
       }
     }
     if (!items.length) continue;
-    const nos = v ? v.notes.map((x) => x.no) : (db.stockNotes || []).filter((n) => n.type === 'receipt' && n.billId === bill.id).map((n) => n.no);
+    const nos = v ? v.notes.map((x) => x.no) : (db.stockNotes || []).filter((n) => n.type === 'receipt' && n.billId === bill.id && n.status !== 'cancelled').map((n) => n.no);
     out.push({ billId: bill.id, no: bill.no || '', partyId: bill.partyId, date: bill.date, items, short: round3(items.reduce((s, x) => s + x.short, 0)), over: round3(items.reduce((s, x) => s + x.over, 0)), value: round2(items.reduce((s, x) => s + x.value, 0)), notes: nos });
   }
   return out.sort((a, b) => String(a.date).localeCompare(String(b.date)));
@@ -360,4 +492,5 @@ module.exports = {
   WAY, wayOf, isWay, runs, billPlace, receiptPrice, waitingLots, earlyLots, noteOf,
   cleanReceipt, applyReceipt, matchNote, unmatchBill, receiptView, billView, toReceive, waitingNotes, returnPlace,
   billGaps, cleanWait, applyWait,
+  noteIndex, noteFacts, cancelBlock, fixBlock, cancelReceipt, cleanFix, applyFix,
 };

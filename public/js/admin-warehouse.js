@@ -3,7 +3,7 @@
  * issue #202; docs/warehouse/README.md §5, pictures docs/warehouse/pictures/wh-1 … wh-9). Guide:
  * docs/warehouse/how-it-works.md, "The screens".
  *
- *  - The row of parts (picture wh-1): «الرئيسية» · «الأصناف» · «استلام» · «صرف» · «الورش» · «جرد» · «قائمة الشراء» ·
+ *  - The row of parts (picture wh-1): «الرئيسية» · «الأصناف» · «استلام» · «صرف» · «المطابع والورش» · «جرد» · «قائمة الشراء» ·
  *    «ملصقات QR» · «التقارير», each with the number waiting in it. Parts the person may not open are left out.
  *  - «الرئيسية» (here): the numbers, today's to-dos, what is running low, ours at printers & workshops, the latest
  *    notes. Every other part is in its own file (js/admin-warehouse-*.js) and registers here (`register`).
@@ -45,7 +45,8 @@ window.AdminWarehouse = (() => {
     return {
       in: n(d.toReceive),
       out: n(d.toIssue) + n(d.usedWithoutNote),
-      ws: n(d.workshopsDue),
+      // (#282 F16: the slips waiting at «المطابع والورش», each once: due back, to hand over, or back to count.)
+      ws: d.wsTab != null ? n(d.wsTab) : n(d.workshopsDue),
       tr: n(d.trToReceive),
       count: n(d.countsOpen) + (d.monthCountDue ? 1 : 0) + (d.spotDue ? 1 : 0),
       buy: n(d.toBuy),
@@ -580,6 +581,10 @@ window.AdminWarehouse = (() => {
     const todo = [];
     // (A part not on the page yet has no button.)
     const go = (view, label, cls = 'btn-dark', extra = '') => (!PARTS[view] ? '' : `<div class="wacts"><button type="button" class="btn btn-sm ${cls}" data-wh-view="${view}" ${extra}>${esc(label)}</button></div>`);
+    // (No printing in house, picture ni-w2: jobs handed to a printer or workshop with no slip, first; js/admin-warehouse-noslip.js.)
+    const NS = window.AdminWarehouseNoSlip && window.AdminWarehouseNoSlip.todoRow ? window.AdminWarehouseNoSlip : null;
+    const nsRow = NS && d.noSlip ? NS.todoRow(kit) : '';
+    if (nsRow) todo.push(nsRow);
     if (h.opening && (h.opening.toCount || []).length && has('wh.count')) todo.push(row(ico('🧮', 'amber'), esc(t(`wh.todo.opening.${formOf(h.opening.toCount.length)}`, { n: num(h.opening.toCount.length) })), esc(t('wh.todo.openingSub')), go('count', t('wh.todo.openingGo'))));
     if (d.toReceive) todo.push(row(ico('📦', 'blue'), esc(t('wh.todo.toReceive', { n: num(d.toReceive) })), esc(t('wh.todo.toReceiveSub')), has('wh.receive') ? go('in', t('wh.todo.toReceiveGo')) : ''));
     // (Phase 2, stage 2: transfers on the way to the place shown, to count when they arrive.)
@@ -591,6 +596,8 @@ window.AdminWarehouse = (() => {
     if (d.toIssue) todo.push(row(ico('🧵', 'amber'), esc(t('wh.todo.toIssue', { n: num(d.toIssue) })), esc(d.waitingStock ? t('wh.todo.toIssueShort', { n: num(d.waitingStock) }) : t('wh.todo.toIssueSub')), has('wh.issue') ? go('out', t('wh.todo.toIssueGo')) : ''));
     if (d.usedWithoutNote) todo.push(row(ico('⚠️', 'red'), esc(t('wh.todo.used', { n: num(d.usedWithoutNote) })), esc(t('wh.todo.usedSub')), has('wh.issue') ? go('out', t('wh.todo.usedGo'), '') : ''));
     if (d.workshopsDue) todo.push(row(ico('🏭', 'violet'), esc(t('wh.todo.wsDue', { n: num(d.workshopsDue) })), esc(t('wh.todo.wsDueSub')), go('ws', t('wh.todo.wsDueGo'), '')));
+    // (Stage 2, proposals 4 and 15: slips made with a send, waiting for this place's «سلّم».)
+    if (d.toHand) todo.push(row(ico('⏳', 'amber'), esc(t(`wh.todo.toHand.${formOf(d.toHand)}`, { n: num(d.toHand) })), esc(t('wh.todo.toHandSub')), has('wh.workshop') ? go('ws', t('wh.todo.toHandGo')) : ''));
     if (d.monthCountDue) todo.push(row(ico('🗓️', 'amber'), esc(t('wh.todo.month')), esc(t('wh.todo.monthSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
     if (d.spotDue) todo.push(row(ico('🔍', 'green'), esc(t('wh.todo.spot')), esc(t('wh.todo.spotSub')), has('wh.count') ? go('count', t('wh.todo.countGo'), '') : ''));
     if (d.countsOpen) todo.push(row(ico('🧮'), esc(t('wh.todo.countsOpen', { n: num(d.countsOpen) })), '', go('count', t('wh.todo.open'), '')));
@@ -606,14 +613,18 @@ window.AdminWarehouse = (() => {
         esc(t('wh.home.lowLine', { shelf: num(x.shelf), res: num(x.reserved), at: num(x.min) })), `<div class="q"><b style="color:${x.available < 0 ? '#b42318' : '#8a5a00'}">${num(x.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`);
     }).join('');
     const atHtml = [...at.entries()].map(([pid, x]) => row(ico('🏭'), esc(placeName(pid) || partyName(pid) || pid), esc(x.lines.slice(0, 3).map((y) => `${lineName(y.m.id, y.l.id)} ×${num(y.q)}`).join(ar() ? '، ' : ', ')), `<div class="q"><b>${num(x.pieces)}</b><small>${esc(t('wh.pieces'))}</small></div>`)).join('');
+    // (#294: a receipt note cancelled stays, quieter, «اتلغى» and its number struck, as in «استلام». #282 item 5: the
+    // signed number left to right, so «+١٢» keeps its plus before the number in Arabic.)
     const latest = (h.latest || []).map((n) => ({
-      cells: [`${noteNo(n.no)} ${noteTag(n.type)}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<span class="n">${esc(noteQty(n))}</span>` : ''],
+      cls: n.status === 'cancelled' ? 'wh-void' : '',
+      cells: [`${noteNo(n.no)} ${noteTag(n.type)}${n.type === 'handover' && n.status === 'pending' ? ` ${tag(t('wh.ws.st.pending'), 'amber')}` : ''}${n.status === 'cancelled' ? ` ${tag(t('wh.tr.st.cancelled'))}` : ''}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<bdi class="n wh-lq" dir="ltr">${esc(noteQty(n))}</bdi>` : ''],
     }));
     return `${nums}
       <div class="g2">
         <div class="wcard"><h2>${esc(t('wh.home.todo'))}<small>${esc(t('wh.home.todoSub', { day: longDay(todayOf()) }))}</small></h2>
           ${todo.length ? `<div class="wrows">${todo.join('')}</div>` : `<div class="rule ok"><span aria-hidden="true">✓</span><span>${esc(t('wh.home.nothing'))}</span></div>`}</div>
         <div class="stack">
+          ${NS ? NS.card(kit) : ''}
           ${seesQty() ? `<div class="wcard"><div class="whead"><h2>${esc(t('wh.home.low'))}</h2>${PARTS.buy ? `<button type="button" class="link small btn-link" data-wh-view="buy">${esc(t('wh.home.fullBuy'))}</button>` : ''}</div>${lowHtml ? `<div class="wrows">${lowHtml}</div>` : empty(t('wh.home.noLow'))}</div>` : ''}
           ${seesQty() ? `<div class="wcard"><div class="whead"><h2>${esc(t('wh.home.atWorkshops'))}</h2><span class="muted small">${esc(t('wh.home.stillOurs'))}</span></div>${atHtml ? `<div class="wrows">${atHtml}</div>` : empty(t('wh.home.noneOut'))}</div>` : ''}
         </div>
@@ -657,6 +668,8 @@ window.AdminWarehouse = (() => {
     const sum = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0) + (Number(l.good) || 0) + (Number(l.unused) || 0) + (Number(l.spoiled) || 0) + (Number(l.missing) || 0), 0);
     if (n.type === 'count') return '±';
     if (n.type === 'transfer') return `⇄${num(sum)}`;
+    // (#282 F16: a hand-over slip still waiting for «سلّم» moved nothing yet.)
+    if (n.type === 'handover' && n.status === 'pending') return '—';
     const sign = ['receipt', 'return', 'back'].includes(n.type) || (n.type === 'bulk' && n.back) ? '+' : '−';
     return `${sign}${num(sum)}`;
   }

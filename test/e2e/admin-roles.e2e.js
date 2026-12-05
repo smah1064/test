@@ -197,7 +197,7 @@ test.after(async () => {
 test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark paid"', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360]]) {
     const { ctx, page } = await signIn(browser, srv, 'operations', { lang, width });
-    assert.deepStrictEqual(await visibleTabs(page), ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'approvals', 'activity', 'rights']); // wh: «المخزن» after the printers & workshops; «الخامات والمخزون» inside it (W-19)
+    assert.deepStrictEqual(await visibleTabs(page), ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'customers', 'warehouse', 'stats', 'houses', 'activity']); // (one menu order: #293; rights requests went to Catalogue: #297) wh: «الخامات والمخزون» inside «المخزن» (W-19)
     const who = await page.textContent('#admin-who');
     assert.match(who, lang === 'en' ? /Omar عمر.* · Operations/ : /Omar عمر.* · التشغيل/);
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'My requests' : 'طلباتي للموافقة');
@@ -233,7 +233,8 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the orders');
     assert.strictEqual(await page.locator('.ship-box a[href^="/invoice"], .ship-box a[href^="/order"]').count(), 0, 'the invoice and the order page have the amounts');
     assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 0, 'no "Mark paid" without payments');
-    assert.strictEqual(await page.locator('.ship-box [data-ship-shipped]').count(), 1, 'shipping work');
+    // (Shipping work: its button, or, while a piece isn't checked yet on a paid order, the grey line saying so: #290.)
+    assert.strictEqual(await page.locator('.ship-box [data-ship-shipped], .ship-box [data-ship-wait]').count(), 1, 'shipping work');
     assert.strictEqual(await page.isHidden('#notify-card'), true, 'the notifications setup is the owner\'s');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: orders`);
     await shot(page, `ops-orders-${lang}-${width}`);
@@ -259,7 +260,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
 test('Finance: orders with amounts, read-only; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
   // (Customer accounts too: Finance reads customers and their wallets, owner's decision 6 of #67.)
-  assert.deepStrictEqual(await visibleTabs(page), ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'warehouse', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'activity']); // wh: (W-19)
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'approvals', 'orders', 'housejobs', 'problems', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'coupons', 'stats', 'activity']); // (#293) wh: (W-19)
   // (Everyone starts on Today now, QA #67; Finance started on Accounts.)
   assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
   assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
@@ -342,7 +343,7 @@ test('Finance: orders with amounts, read-only; coupons, expenses and prices wait
 test('Catalogue: Review read-only, prices read-only, a product change waits for an owner with the section as typed', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'catalogue', { lang: 'ar', width: 360 });
   // (No Review: customers' proofs are Operations' work.)
-  assert.deepStrictEqual(await visibleTabs(page), ['today', 'products', 'library', 'approvals', 'activity']);
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'approvals', 'rights', 'products', 'library', 'activity']); // (#293; «طلبات الحقوق» under «العملاء»: #297)
   // (Everyone starts on Today now, QA #67; Catalogue started on Products.)
   await openTab(page, 'products');
   await page.waitForSelector('#pm-root .pm-row');
@@ -374,11 +375,11 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
     const tabs = await visibleTabs(page);
-    assert.deepStrictEqual(tabs, ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']); // wh: (W-19)
+    assert.deepStrictEqual(tabs, ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'rights', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'products', 'library', 'marketing', 'coupons', 'stats', 'houses', 'staff', 'activity', 'preview', 'backup']); // (one menu order: #293) wh: (W-19)
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
     await openTab(page, 'approvals', '.apv-card');
-    assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap5', 'ap2', 'ap1'], 'waiting, newest first');
+    assert.deepStrictEqual(await page.$$eval('.apv-card', (els) => els.map((e) => e.dataset.ap)), ['ap1', 'ap2', 'ap5'], 'waiting, oldest first (#284)');
     assert.match(await page.textContent('#ap-ap1'), lang === 'en' ? /Hala هالة.*Finance.*Mug: price 250 → 270 EGP.*Base price: 250 → 270/s : /Hala هالة.*الحسابات.*المج: السعر ٢٥٠ ← ٢٧٠/s);
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: approvals`);
     await shot(page, `owner-approvals-${lang}-${width}`);
@@ -404,9 +405,9 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
       assert.strictEqual(await page.locator('#ap-ap2 [data-ap-act="approve"]').count(), 1);
       assert.deepStrictEqual(log.filter((r) => /approve|reject/.test(r.p)).map((r) => [r.p, r.body]), [['/api/admin/approvals/ap1/approve', {}], ['/api/admin/approvals/ap2/approve', {}], ['/api/admin/approvals/ap5/reject', { note: 'Keep it for next Eid' }]]);
       await shot(page, 'owner-approvals-decided-en-1366');
-      // All: the decided ones with who decided, the note and the reason.
-      await page.click('[data-ap-view="all"]');
-      await page.waitForSelector('#ap-ap4');
+      // «اللي اتقرر» (#284): the decided ones with who decided, the note and the reason.
+      await page.click('[data-apv-fold="done"] > summary');
+      await page.waitForSelector('[data-apv-fold="done"] #ap-ap4');
       assert.match(await page.textContent('#ap-ap4'), /Why: \u2068?The product changed meanwhile/);
       assert.match(await page.textContent('#ap-ap3'), /Approved by \u2068Nour نور\u2069 · .*Management’s note: \u2068?OK for Eid/s);
     }

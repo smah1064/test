@@ -62,7 +62,7 @@ test('the pages choose: one product (editor, design page) by setMade, several it
   const editor = read('public/js/editor.js');
   assert.ok((editor.match(/POD\.setMade\(POD\.isMade\(st\.product\)\);/g) || []).length >= 4, 'the editor, each time its product is set');
   assert.match(read('public/js/design.js'), /POD\.setMade\(POD\.isMade\(state\.product\)\)/);
-  assert.match(read('public/cart.html'), /POD\.tMade\('cart\.printed'/);
+  assert.match(read('public/cart.html'), /POD\.tMade\(lineKey, /); // cart.printed, or cart.embroidered / cart.printedEmb (#159)
   assert.match(read('public/order.html'), /POD\.tMade\(label, null, item\)/);
   assert.match(read('public/js/proof-ui.js'), /POD\.tMade\('proof\.st\.' \+ status, null, proof\.process/);
   assert.match(read('public/js/proof-page.js'), /statusText\(d\.status, d\.proof\)/);

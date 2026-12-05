@@ -75,11 +75,13 @@ test('#214 (a) a blank linked to a product whose recipe has no blank: the recipe
   assert.deepStrictEqual(db().recipes.mug, [{ materialId: ids.mug, qty: 1, per: 'piece' }]);
   assert.doesNotMatch((await lastActivity('PUT /api/admin/warehouse/items/:id')).summary.en, /recipe/);
   assert.strictEqual((await call(`/api/admin/warehouse/items/${ids.mug}`)).json.item.recipeUse.state, 'this');
-  // A paid order of the product holds it now: on «صرف», reserved on its line.
+  // A paid order of the product holds it now: reserved on its line, for its hand-over slip (#300: a made job, so not on
+  // «صرف»).
   const o = await mugOrder();
   const out = (await call('/api/admin/warehouse/out')).json;
-  const card = out.toIssue.find((x) => x.orderNo === o.number);
-  assert.ok(card, 'the order is on «صرف»');
+  const card = out.toSend.find((x) => x.orderNo === o.number);
+  assert.ok(card, 'the order holds its blank');
+  assert.ok(!out.toIssue.some((x) => x.orderNo === o.number), 'never issued from «صرف»');
   assert.deepStrictEqual(card.lines.map((l) => [l.materialId, l.qty]), [[ids.mug, 1]]);
   const item = (await call('/api/admin/warehouse')).json.items.find((m) => m.id === ids.mug);
   assert.strictEqual(item.reserved, 1);

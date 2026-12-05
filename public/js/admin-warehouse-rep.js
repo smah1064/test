@@ -64,6 +64,7 @@ window.AdminWarehouseRep = (() => {
   /** The words key of a move's kind: a count's surplus and shortage each their own. */
   function moveKey(m) {
     if (!m) return 'other';
+    if (m.kind === 'aside') return 'aside';
     if (m.type === 'moved' || m.kind === 'transfer') return 'transfer';
     if (m.kind === 'count') return m.type === 'in' ? 'countIn' : 'countOut';
     return ['bill', 'receipt', 'custReturn', 'use', 'waste', 'return', 'charge'].includes(m.kind) ? m.kind : 'other';
@@ -327,6 +328,7 @@ window.AdminWarehouseRep = (() => {
       } else if (m.placeId && (placeKind(m.placeId) !== 'main' || allShown(kit))) what.push(esc(placeWords(kit, m.placeId)));
       if (m.partyName || (m.partyId && placeKind(m.partyId) !== 'house')) what.push(esc(kit.tr(m.partyName) || kit.partyName(m.partyId)));
       if (m.orderNo) what.push(`${esc(t('wh.rep.order'))} ${kit.code(m.orderNo)}`);
+      if (m.fromOrderNo) what.push(esc(t('wh.rep.asideFrom', { order: kit.ltr(m.fromOrderNo) })));
       if (m.note) what.push(`<bdi>${esc(m.note)}</bdi>`);
       const gone = m.void || m.undone;
       const money = moved ? m.value : m.type === 'in' ? m.value : m.type === 'out' ? m.cost : m.value;

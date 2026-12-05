@@ -29,6 +29,9 @@
   <link rel="stylesheet" href="/css/proof.css">
   <link rel="stylesheet" href="/css/more-products.css">
   <style>
+    /* #306 (M1, M2): our team places the gloss: the cart line and "a second proof comes" under the proof. */
+    .cart-gloss-team { color: #6b2fb3; font-weight: 600; }
+    .proof-team-later { margin: 6px 0 0; color: var(--muted, #5b6170); }
     /* A long name list never widens the page: the proof keeps to its column, long cells wrap. */
     .cart-entry, .cart-proof, .cart-proof-inner > *, .proof > *, .proof-names { min-width: 0; }
     .cart-proof-inner, .proof { grid-template-columns: minmax(0, 1fr); }
@@ -242,6 +245,7 @@
           <label class="dlv-opt"><input type="radio" name="delivery" value="express">
             <span class="dlv-main"><strong data-i18n="delivery.express"></strong> · <span data-i18n="delivery.expressText"></span><span class="dlv-by small" id="dlv-by-express"></span></span>
             <span class="dlv-fee" id="dlv-fee-express"></span></label>
+          <p class="muted small dlv-mixed" id="dlv-mixed" data-i18n="delivery.mixedHint" hidden></p>
           <p class="muted small dlv-days" data-i18n="delivery.days"></p>
         </fieldset>
         <div class="line"><span><span data-i18n="checkout.subtotal"></span> <span class="muted small" id="sel-count"></span></span><span id="subtotal"></span></div>
@@ -307,11 +311,14 @@
   <script src="/js/i18n-proof.js"></script>
   <script src="/js/i18n-cart.js"></script>
   <script src="/js/i18n-more-products.js"></script>
+  <script src="/js/i18n-gloss.js"></script><!-- ed: raised gloss (#306): the gloss words, after the other i18n files -->
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
   <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
   <script src="/js/i18n-marketing.js"></script>
   <script src="/js/marketing-site.js"></script>
+  <script src="/js/gloss-draw.js"></script><!-- ed: raised gloss (#306): the shared gloss drawing, before gloss-proof.js -->
+  <script src="/js/gloss-proof.js"></script><!-- ed: raised gloss (#306): the gloss views on the proof, before proof-ui.js -->
   <script src="/js/proof-ui.js"></script>
   <script src="/js/i18n-size-guide.js"></script>
   <script src="/js/size-guide.js"></script>
@@ -519,7 +526,13 @@
         // (How it is printed joins the line once the proof is here: it was the proof box's only new fact. Owner, 29 Nov.)
         const pr = proofs.get(item.designId);
         const how = pr && pr.state === 'ok' ? procNames(pr.proof) : '';
-        const printed = esc(POD.tMade('cart.printed', { sides: POD.sidesText(item.sides) }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))) + (how ? SEP() + how : ''));
+        // (Embroidery is not printing: an embroidered side says so, «التطريز:», and print with embroidery «الطباعة والتطريز:».
+        // From the proof's sides when it is here, else the side itself: #159.)
+        const embSide = (s) => Boolean(s && (s.process === 'embroidery' || /embroider|تطريز/i.test(typeof s === 'object' ? JSON.stringify(s.name || '') : String(s))));
+        const sideList = (pr && pr.state === 'ok' && pr.proof && Array.isArray(pr.proof.sides) && pr.proof.sides.length ? pr.proof.sides.map((s) => ({ ...s, process: pr.proof.method === 'embroidery' && !s.process ? 'embroidery' : s.process })) : item.sides || []).filter(Boolean);
+        const embN = sideList.filter(embSide).length;
+        const lineKey = embN && embN === sideList.length ? 'cart.embroidered' : embN ? 'cart.printedEmb' : 'cart.printed';
+        const printed = esc(POD.tMade(lineKey, { sides: POD.sidesText(item.sides) }, Boolean(shop && POD.isMade(shop.products.find((p) => p.id === item.productId)))) + (how ? SEP() + how : ''));
         // Packs (100 cards × 2 + 1000 cards): the copies, never "3 pieces" (QA 25 Nov).
         const copies = !isNames && pieces > 1 ? POD.packCopies(lines) : null;
         const badge = names > 1 ? `<span class="cart-copies">${esc(t(names % 100 >= 3 && names % 100 <= 10 ? 'cart.copies.few' : 'cart.copies', { n: POD.num(names) }))}</span>`
@@ -528,7 +541,34 @@
         if (lines.length > 1) return `${badge}${qtyBreakdown(lines)}${printed}`;
         const color = one && one.color ? one.color.name : item.colorName;
         const size = one && one.size ? one.size.label : item.sizeLabel;
-        return `${esc(tr(color))}${SEP()}${esc(tr(size))}${badge ? SEP() + badge : ''}<br>${printed}`;
+        return `${esc(tr(color))}${SEP()}${esc(tr(size))}${badge ? SEP() + badge : ''}<br>${printed}${teamLine(item)}`;
+      }
+      // ---------- #306 (M1, P2): our team places the gloss ----------
+      /** The team's choice on an item, from its proof (null until the proof is here, or for any other item). */
+      const teamOf = (id) => { const pr = proofs.get(id); const g = pr && pr.state === 'ok' && pr.proof && pr.proof.glossTeam; return g && Array.isArray(g.sides) && g.sides.length ? g : null; };
+      /** «لمعة بارزة 3D · الأمام · فريقنا هيحطها»: the gloss's name, its sides, and that our team places it. */
+      function teamLine(item) {
+        const g = teamOf(item.designId);
+        if (!g) return '';
+        const p = shop && shop.products.find((x) => x.id === item.productId);
+        const opt = p && (p.options || []).find((o) => o.id === 'gloss');
+        const sideName = (id) => { const s = p && (p.sides || []).find((x) => x.id === id); return s ? tr(s.name) : id; };
+        return `<br><span class="cart-gloss-team" data-gloss-team>${[opt ? tr(opt.name) : '', g.sides.map(sideName).join(POD.lang === 'ar' ? ' و' : ' & '), t('gloss.team.cart')].filter(Boolean).map(esc).join(SEP())}</span>`;
+      }
+      let lastDlvOptions = [];
+      /** The two delivery choices' date lines: with a ticked team item, counted from her approval of the gloss proof (no
+       * date: it needs no quote, so it shows at once); a mixed cart also says the whole order ships together. */
+      function paintDlvBy(options) {
+        if (options) lastDlvOptions = options;
+        const list = chosen().filter((it) => !blocked.has(it.designId));
+        const team = list.some((it) => teamOf(it.designId));
+        for (const speed of ['standard', 'express']) {
+          const el = document.getElementById('dlv-by-' + speed);
+          const opt = lastDlvOptions.find((o) => o.speed === speed);
+          if (el) el.textContent = team ? t('delivery.byApproval') : opt ? t('delivery.by', { date: POD.day(opt.by) }) : '';
+        }
+        const mixed = document.getElementById('dlv-mixed');
+        if (mixed) mixed.hidden = !(team && list.some((it) => !teamOf(it.designId)));
       }
       /** The price for all pieces; with one price per piece, that price under it. */
       function itemPrice(item) {
@@ -662,6 +702,7 @@
         proofs.set(id, entry);
         paintProof(id);
         updateApproval();
+        paintDlvBy(); // (#306: a team item's proof decides the date lines)
         return entry.promise;
       }
       // "Place order" was pressed before the tick next to it (it is outlined, with "Tick this first", until ticked).
@@ -702,7 +743,7 @@
         const made = proof.process || '';
         const st = changed.has(id) ? ['warn', `⚠ ${t('cart.proofLine.changed')}`] : check ? ['warn', `⚠ ${POD.tMade('cart.proofLine.check', null, made)}`] : ['ok', `✓ ${isReady(id) ? t('proof.readyDesign') : POD.tMade('proof.st.pass', null, made)}`];
         return `<div class="proof-line"><span class="proof-line-st ${st[0]}" id="proof-h-${i}">${esc(st[1])}</span><span class="proof-line-sep" aria-hidden="true">·</span><button class="link-btn proof-toggle proof-more" type="button" id="tog-${i}" data-proof-toggle="${esc(id)}" aria-expanded="false">${esc(t('cart.proofDetails'))}</button></div>
-          ${changedNote}${check ? PODProof.checksHtml(proof) : ''}${sampleBox}`;
+          ${teamLater(id)}${changedNote}${check ? PODProof.checksHtml(proof) : ''}${sampleBox}`;
       }
       function proofSlot(item, i) {
         // A plain item (kind 'blank'): nothing printed, so no proof to look at (QA 28 Nov).
@@ -739,11 +780,14 @@
               ${changedNote}
               ${!photos ? `<button class="link-btn proof-toggle proof-more" type="button" id="tog-${i}" data-proof-toggle="${esc(id)}" aria-expanded="true">${esc(t('cart.proofDetailsHide'))}</button>` : ''}
               ${photos ? photoProofHtml(proof, cartItemOf(id)) : PODProof.html(proof)}
+              ${teamLater(id)}
               ${sampleBox}`;
           }
         }
         return `<section class="cart-proof${ok ? ' ok' : ''}" data-proof-for="${esc(id)}" data-index="${i}" aria-labelledby="proof-h-${i}"><div class="cart-proof-inner">${head}${body}</div></section>`;
       }
+      /** #306 (M2): her tick approves her artwork; the gloss comes in a second proof from the team. */
+      const teamLater = (id) => (teamOf(id) ? `<p class="proof-team-later small" data-team-later>${esc(t('gloss.team.proofLater'))}</p>` : '');
       const cartItemOf = (id) => POD.getCart().find((it) => it.designId === id) || null;
       const slotOf = (id) => [...document.querySelectorAll('[data-proof-for]')].find((el) => el.dataset.proofFor === id) || null;
       /** Redraw one item's proof (after it loads) without touching the rest of the page. */
@@ -782,7 +826,7 @@
         const status = document.getElementById('approve-status');
         status.classList.toggle('blocked', stuck.length > 0);
         status.innerHTML = stuck.length
-          ? `${esc(stuck.length === 1 ? t('checkout.blockedOne') : t('checkout.blockedMany', { n: POD.num(stuck.length) }))} <button type="button" class="link-btn" data-next-blocked>${esc(t('checkout.blockedGo'))}</button>`
+          ? `${esc(stuck.length === 1 ? t('checkout.blockedOne') : POD.plural('checkout.blocked', stuck.length))} <button type="button" class="link-btn" data-next-blocked>${esc(t('checkout.blockedGo'))}</button>`
           : failed ? `${esc(t('proof.loadFailed'))} <button type="button" class="link-btn" data-next-proof>${esc(t('checkout.approveGo'))}</button>` : '';
         document.querySelectorAll('[data-proof-for]').forEach((el) => {
           const ok = isApproved(el.dataset.proofFor);
@@ -1480,10 +1524,7 @@
         // standard is the shipping fee (free over the free-shipping amount), express that plus its own fee.
         document.getElementById('dlv-fee-standard').textContent = !orderable.length ? '' : baseShipping ? money(baseShipping) : t('delivery.feeFree');
         document.getElementById('dlv-fee-express').textContent = !orderable.length ? '' : money(Math.round((baseShipping + expressFee()) * 100) / 100);
-        for (const opt of (quote && quote.deliveryOptions) || []) {
-          const el = document.getElementById('dlv-by-' + opt.speed);
-          if (el) el.textContent = t('delivery.by', { date: POD.day(opt.by) });
-        }
+        paintDlvBy((quote && quote.deliveryOptions) || []);
         document.getElementById('discount-line').hidden = !applied;
         document.getElementById('coupon-code').textContent = applied ? applied.code : '';
         // (An automatic offer: said as one, and nothing to take off: it is the best the cart can have.)

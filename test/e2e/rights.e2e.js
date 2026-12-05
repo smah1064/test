@@ -8,7 +8,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const { loadPlaywright, startServer, goTab, switchLang } = require('./helpers');
 
-test('rights requests: owner list, badge, escaping, handled / open again; hidden from product managers', { timeout: 90000 }, async () => {
+test('rights requests: owner list, badge, escaping, handled / open again; Catalogue reads them too (#297)', { timeout: 90000 }, async () => {
   const { chromium } = loadPlaywright();
   const srv = await startServer();
   const browser = await chromium.launch();
@@ -89,7 +89,7 @@ test('rights requests: owner list, badge, escaping, handled / open again; hidden
     assert.deepStrictEqual(errors, []);
     await ctx.close();
 
-    // ---------- A product manager: no tab, no calls to the owner's routes ----------
+    // ---------- A product manager (Catalogue): rights requests are theirs now (#297, approved design card 15) ----------
     const pctx = await browser.newContext({ viewport: { width: 1366, height: 900 } });
     const pm = await pctx.newPage();
     const calls = [];
@@ -99,11 +99,12 @@ test('rights requests: owner list, badge, escaping, handled / open again; hidden
     await pm.fill('#username', 'mostafa');
     await pm.fill('#password', 'staffpass123');
     await pm.click('#login button[type=submit]');
-    // (Everyone lands on Today now, QA #67; #rights isn't theirs.)
-    await pm.waitForSelector('#tab-today:not([hidden]) .na-hello');
+    await pm.waitForSelector('#dash:not([hidden])');
+    await pm.waitForFunction(() => !document.querySelector('#na-nav [data-tab="rights"]').hidden);
+    await pm.click('#na-nav [data-tab="rights"]');
+    await pm.waitForSelector('#tab-rights:not([hidden])');
     await pm.waitForTimeout(500);
-    assert.deepStrictEqual(await pm.evaluate(() => [document.querySelector('#na-nav [data-tab="rights"]').hidden, document.getElementById('tab-rights').hidden, document.getElementById('tab-rights').innerHTML]), [true, true, '']);
-    assert.deepStrictEqual(calls, []);
+    assert.ok(calls.length > 0, 'Catalogue reads the rights requests');
     await pctx.close();
   } finally {
     await browser.close();

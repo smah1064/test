@@ -52,8 +52,8 @@
     'track.pending': ['Not yet', 'لسه'],
     'track.expected': ['Expected {date}', 'متوقع {date}'],
     // "Now:" while items wait for a check or an approval (instead of "printing starts soon")
-    'track.now.awaitingOne': ['One item is waiting for you to approve its proof. We print it as soon as you approve.', 'في منتج مستني موافقتك على البروفة بتاعته. هنطبعه أول ما توافق.'],
-    'track.now.awaitingMany': ['{n} items are waiting for you to approve their proofs. We print each one as soon as you approve.', 'عدد المنتجات المستنية موافقتك على البروفة: {n}. هنطبع كل واحد أول ما توافق.'],
+    'track.now.awaitingOne': ['One item is waiting for you to approve its proof. It is printed as soon as you approve.', 'في منتج مستني موافقتك على البروفة بتاعته. هيتطبع أول ما توافق.'],
+    'track.now.awaitingMany': ['{n} items are waiting for you to approve their proofs. Each one is printed as soon as you approve it.', 'عدد المنتجات المستنية موافقتك على البروفة: {n}. كل واحد هيتطبع أول ما توافق عليه.'],
     // (A kids' book: the customer can't edit it; the team gets in touch. QA #101.)
     'track.now.changesBook': ['A change is needed: see the item below. We’ll get in touch and change it.', 'محتاجين تعديل: شوف القطعة تحت. هنتواصل معاك ونعدّلها.'],
     'track.now.changes': ['A change is needed: see the item below. Edit it yourself and send it again, or leave it to us and we’ll send you a new proof.', 'محتاجين تعديل: شوف القطعة تحت. عدّلها بنفسك وابعتها تاني، أو سيبها علينا وهنبعتلك بروفة جديدة.'],
@@ -130,6 +130,16 @@
     'qty.piece': ['1 piece', 'قطعة واحدة'],
     'qty.each': ['{price} each', '{price} للقطعة'],
     'qty.breakdown': ['Sizes and colours', 'المقاسات والألوان'],
+    // (#306 M3) Our team places the gloss: the order page's lines until she approves the team's proof (t03a to t03d).
+    'gloss.team.afterPay': ['Once your transfer is confirmed, our team places the gloss and sends you a proof.', 'أول ما التحويل يتأكد، فريقنا هيحط اللمعة ويبعتلك بروفة.'],
+    'gloss.team.placed.pay': ['We\'ve got your order. Our team starts on the gloss once your transfer is confirmed.', 'استلمنا طلبك. فريقنا هيبدأ في اللمعة أول ما التحويل يتأكد.'],
+    'gloss.team.item.working': ['Our team is placing the gloss', 'فريقنا بيحط اللمعة'],
+    'gloss.team.working': ['Our team is placing your gloss. We\'ll send you a proof to approve.', 'فريقنا بيحط اللمعة. هنبعتلك بروفة توافق عليها.'],
+    'gloss.team.placed.work': ['We\'ve got your order. Our team is placing the gloss first.', 'استلمنا طلبك. فريقنا بيحط اللمعة الأول.'],
+    'gloss.team.item.proof': ['A proof is waiting for you', 'في بروفة مستنياك'],
+    'gloss.team.placed.proof': ['Check the proof and approve it.', 'راجع البروفة ووافق عليها.'],
+    'gloss.team.item.change': ['Our team is changing the gloss', 'فريقنا بيعدّل اللمعة'],
+    'gloss.team.placed.change': ['We got your request. A new proof is coming.', 'وصل طلبك. هنبعتلك بروفة جديدة.'],
   });
   // Shared keys the main strings file may already have: only fill them in when missing.
   const fallback = {
@@ -250,6 +260,9 @@
       if (!groups) return '';
       const sizes = (g) => g.lines.map((l) => {
         const label = l.size ? tr(l.size.label) : '';
+        // (A pack's label can end in a year or a binding, «نتيجة واحدة · ٢٠٢٧»: its count in words after it, never
+        // glued on as "2027×2". QA #276.)
+        if (this.isPackLine(l)) return `<span class="qty-size"><bdi>${esc(label)}</bdi><span class="qty-x">${esc(window.POD.lang === 'ar' ? '، ' : ' · ')}${esc(this.packCount(l))}</span></span>`;
         return `<span class="qty-size" dir="ltr">${label ? `<bdi>${esc(label)}</bdi>` : ''}<span class="qty-x">×${esc(num(l.qty))}</span></span>`;
       }).join(`<span class="qty-sep">${window.POD.lang === 'ar' ? '، ' : ' · '}</span>`); // (in Arabic "·" next to ١٢٣ looks like ٠)
       const rows = groups.map((g) => {
@@ -260,7 +273,8 @@
       const n = this.pieces(item);
       // Packs (100 cards × 2 + 1000 cards): the copies, never "3 pieces" (QA 25 Nov).
       const copies = window.POD.packCopies ? window.POD.packCopies(item.quantities) : null;
-      const total = this.isNameList(item) ? '' : `<span class="qty-total">${esc(copies != null ? window.POD.plural(window.POD.packWord ? window.POD.packWord(item.quantities) : 'qty.copies', copies) : this.piecesText(n))}</span>`;
+      const onePack = groups.length === 1 && groups[0].lines.length === 1 && this.isPackLine(groups[0].lines[0]);
+      const total = this.isNameList(item) || onePack ? '' : `<span class="qty-total">${esc(copies != null ? window.POD.plural(window.POD.packWord ? window.POD.packWord(item.quantities) : 'qty.copies', copies) : this.piecesText(n))}</span>`;
       return `<div class="qty-break${inline ? ' qty-inline' : ''}" aria-label="${esc(t('qty.breakdown'))}">${rows}${total}</div>`;
     },
     /** A free gift from Management (another copy of an item, price 0): the server sends `gift: { message }` on it. */
@@ -296,12 +310,27 @@
       }
       return parts.filter(Boolean).join(window.POD.lang === 'ar' ? '، ' : ' · ');
     },
-    /** The same as plain text (WhatsApp messages): "Black: S×2, M×5 / White: M×2". */
+    /** A quantity line of a pack (cards, calendars, booklets: its size says how many it holds). */
+    isPackLine(l) {
+      return Boolean(l && l.size && l.size.pack);
+    },
+    /** A pack line's count in words, as the cart says it («نسختين», "200 copies", «٣ قطع»). */
+    packCount(l) {
+      const P = window.POD;
+      return P.plural(P.packWord ? P.packWord([l]) : 'qty.copies', Number(l.qty) * (Number(l.size.copies) || 1));
+    },
+    /** Whether every quantity line already says its count in words (all packs): no pieces count is added after it. */
+    countsSaid(item) {
+      const groups = this.qtyGroups(item);
+      return Boolean(groups) && groups.every((g) => g.lines.every((l) => this.isPackLine(l)));
+    },
+    /** The same as plain text (WhatsApp messages): "Black: S×2, M×5 / White: M×2"; a pack: «نتيجة واحدة · ٢٠٢٧، نسختين». */
     qtyText(item) {
       const { tr, num } = window.POD;
       const groups = this.qtyGroups(item);
       if (!groups) return '';
-      return groups.map((g) => `${g.color ? tr(g.color.name) + ': ' : ''}${g.lines.map((l) => `${l.size ? tr(l.size.label) : ''}×${num(l.qty)}`).join(', ')}`).join(' / ');
+      const sep = window.POD.lang === 'ar' ? '، ' : ' · ';
+      return groups.map((g) => `${g.color ? tr(g.color.name) + ': ' : ''}${g.lines.map((l) => (this.isPackLine(l) ? `${l.size ? tr(l.size.label) : ''}${sep}${this.packCount(l)}` : `${l.size ? tr(l.size.label) : ''}×${num(l.qty)}`)).join(', ')}`).join(' / ');
     },
     /** One line per item that could not be copied, in the shopper's language. */
     skippedLines(skipped) {

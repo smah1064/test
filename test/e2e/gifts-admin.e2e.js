@@ -152,6 +152,13 @@ test('Management (Arabic, computer): the gifts in the order panel; a gift taken 
   const packSaid = await pack.textContent();
   for (const s of ['Keychain ميدالية', 'رسالة الكارت', 'Thank you for your 5th order! شكرًا', 'A little extra هدية صغيرة']) assert.ok(packSaid.includes(s), `the packing list says ${s}`);
   assert.strictEqual(await pack.locator('.pack-items [data-gift-tag]').count(), 2);
+  // (#271: the count says what goes in the box, the gift extras too; QA #326: in pieces, not lines: an extra of 2
+  // keychains is 2, a piece of 3 copies is 3.)
+  const g = (await asOwner('/api/admin/queue')).gather.find((x) => x.orderId === S.order.id);
+  const pieces = g.items.reduce((n, x) => n + Math.max(1, Number(x.copies) || (x.quantities || []).reduce((m, l) => m + Number(l.qty), 0) || 1), 0)
+    + (g.extras || []).reduce((n, x) => n + Math.max(1, Number(x.qty) || 1), 0);
+  const counted = await page.evaluate((n) => POD.plural('gather.pieces', n), pieces);
+  assert.ok((await pack.locator(':scope > p').first().textContent()).includes(counted), `the count is ${counted}`);
   assert.strictEqual(await pack.locator('.gift-card-print').isVisible(), false, 'the card is not on the screen');
   await shot(page, 'owner-ar-1366-pack');
   await pack.locator('[data-gift-card]').click();

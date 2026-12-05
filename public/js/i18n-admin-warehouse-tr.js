@@ -33,7 +33,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.pcw.two': ['pieces', 'قطعة'],
   'wh.tr.pcw.few': ['pieces', 'قطع'],
   'wh.tr.pcw.many': ['pieces', 'قطعة'],
-  'wh.tr.box.wayOne': ['{no}, {from} to {to}', '{no}، من {from} لـ{to}'],
+  'wh.tr.box.wayOne': ['{no}, {from} to {to}', '{no}، من {from} لـ\u00a0{to}'],
   'wh.tr.box.wayNone': ['Nothing on the way', 'مفيش حاجة في الطريق'],
   'wh.tr.box.gapOne': ['The gap on {no}: {pieces}', 'فرق {no}: {pieces}'],
   'wh.tr.box.gapOneNoQty': ['The gap on {no}', 'فرق {no}'],
@@ -56,7 +56,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.books.oursSub': ['It counts in 1300: {money} now.', 'محسوب في ١٣٠٠: {money} دلوقتي.'],
   'wh.tr.books.oursAny': ['It counts in 1300 until it is counted where it goes.', 'محسوب في ١٣٠٠ لحد ما يتعدّ في المكان اللي رايح له.'],
   'wh.tr.books.gap': ['A transfer’s gap: our waste', 'فرق التحويل: هالك علينا'],
-  'wh.tr.books.gapSub': ['Decided in “Approvals” as a workshop gap is, and booked as waste (5400). There is no third party to charge.', 'بيتقرر زي فرق الورشة في «الموافقات»، وبيتسجل هالك (٥٤٠٠). مفيش طرف تالت يتحمّل.'],
+  'wh.tr.books.gapSub': ['Decided in “Approvals” as a printer’s or workshop’s gap is, and booked as waste (5400). There is no third party to charge.', 'بيتقرر زي فرق مطبعة/ورشة في «الموافقات»، وبيتسجل هالك (٥٤٠٠). مفيش طرف تالت يتحمّل.'],
   'wh.tr.books.rule': ['A transfer is never in the books: only where the pieces are changes.', 'التحويل مش قيد في الدفاتر: بيغيّر مكان القطع بس.'],
   'wh.tr.placeRule': ['{b} “All places” shows every transfer. One place shows what leaves it and what comes to it. A storekeeper sees his own places only.', '{b} «كل الأماكن» بيورّي كل التحويلات. مكان واحد بيورّي اللي خارج منه واللي داخل له. أمين المخزن بيشوف أماكنه بس.'],
   'wh.tr.placeRuleB': ['The place at the top:', 'المكان من فوق:'],
@@ -124,7 +124,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.sendPrints': ['“Send the transfer” prints its slip with a QR, to go with the goods.', '«ابعت التحويل» بيطبع الإذن بالـ QR، ويمشي مع البضاعة.'],
   'wh.tr.draftSaved': ['Draft saved on this device.', 'المسودة اتحفظت على الجهاز ده.'],
   'wh.tr.draftFail': ['Couldn’t save the draft on this device.', 'معرفناش نحفظ المسودة على الجهاز ده.'],
-  'wh.tr.sentToast': ['{no} sent to {to}: its slip is printing.', '{no} اتبعت لـ{to}: الإذن بيتطبع.'],
+  'wh.tr.sentToast': ['{no} sent to {to}: its slip is printing.', '{no} اتبعت لـ\u00a0{to}: الإذن بيتطبع.'],
   'wh.tr.err.places': ['Pick two different places.', 'اختار مكانين مختلفين.'],
   'wh.tr.err.badQty': ['A number in a box is not right.', 'فيه رقم في خانة مش مظبوط.'],
   'wh.tr.err.needLine': ['Type how many on one line at least.', 'اكتب عدد في سطر واحد على الأقل.'],
@@ -164,7 +164,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.done.decided': ['Management decided: the gap ({gap}) is our waste{money}.', 'الإدارة قررت: الفرق ({gap}) هالك علينا{money}.'],
   'wh.tr.done.all': ['All arrived good, and is on the shelf at {to}.', 'كله وصل سليم، وعلى رف {to}.'],
   'wh.tr.waitsMgmt': ['The gap waits for Management’s decision in “Approvals”.', 'الفرق مستني قرار الإدارة في «الموافقات».'],
-  'wh.tr.wayRule': ['Left {from}, on the way to {to}. It is counted there.', 'خرج من {from}، وفي الطريق لـ{to}. بيتعدّ هناك.'],
+  'wh.tr.wayRule': ['Left {from}, on the way to {to}. It is counted there.', 'خرج من {from}، وفي الطريق لـ\u00a0{to}. بيتعدّ هناك.'],
   'wh.tr.wayPieces': ['{pieces} in {lines}', '{pieces} في {lines}'],
 
   // ---------- On top of the list: the refill suggestions (picture pl-5a; stage 4, W-86, W-90 point 10) ----------
@@ -209,6 +209,6 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.dec.said': ['Sent {sent}; {good} arrived good, {damaged} damaged{why}, {missing} missing.', 'اتبعت {sent}، ووصل {good} سليم، {damaged} بايظ{why}، {missing} ناقص.'],
   'wh.tr.dec.cost': ['The gap: {pieces}, {money}.', 'الفرق: {pieces}، {money}.'],
   'wh.tr.dec.wasteSub': ['{money} booked as waste (5400)', '{money} بتتسجل هالك (٥٤٠٠)'],
-  'wh.tr.dec.noThird': ['No “the workshop pays” here: the transfer is between our places, with no third party to charge.', 'مفيش «الورشة تتحمّل» هنا: التحويل بين أماكننا، ومفيش طرف تالت يتحمّل.'],
+  'wh.tr.dec.noThird': ['No “the printer or workshop pays” here: the transfer is between our places, with no third party to charge.', 'مفيش «المطبعة/الورشة تتحمّل» هنا: التحويل بين أماكننا، ومفيش طرف تالت يتحمّل.'],
   'wh.tr.dec.until': ['Until you decide, the gap counts “on the way” from {from} to {to}, and still in 1300.', 'لحد ما تقرر، الفرق محسوب «في الطريق» من {from} لـ{to}، ولسه في ١٣٠٠.'],
 });

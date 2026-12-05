@@ -64,7 +64,7 @@ window.AdminAccounts = (() => {
   function unitProfit(p, edits = {}) {
     const v = (k, def) => (edits[k] !== undefined ? edits[k] : def);
     const ref = (p.sizes || []).find((z) => z.id === p.refSize) || (p.sizes || [])[0] || { id: '', surcharge: 0, costExtra: 0 };
-    const parts = [v('basePrice', p.basePrice), v('size:' + ref.id, ref.surcharge || 0), v('blank', p.costs.blank), v('sizecost:' + ref.id, ref.costExtra || 0), v('printFirst', p.costs.printFirst), v('other', p.costs.other)].map(priceNum);
+    const parts = [v('basePrice', p.basePrice), v('size:' + ref.id, ref.surcharge || 0), v('blank', p.costs.blank), v('sizecost:' + ref.id, ref.costExtra || 0), p.plain ? 0 : v('printFirst', p.costs.printFirst), v('other', p.costs.other)].map(priceNum);
     if (!parts.every(Number.isFinite)) return { known: false };
     const price = parts[0] + parts[1];
     const cost = parts[2] + parts[3] + parts[4] + parts[5];
@@ -94,6 +94,7 @@ window.AdminAccounts = (() => {
       else if (m === 'DELETE' && /^\/api\/admin\/expenses\/[^/]+$/.test(path)) out.deletes[decodeURIComponent(path.split('/').pop())] = a;
       else if (m === 'PUT' && /^\/api\/admin\/pricing\/[^/]+$/.test(path)) out.prices[decodeURIComponent(path.split('/').pop())] = a;
       else if (m === 'PUT' && path === '/api/admin/delivery-prices') out.delivery = a;
+      else if (m === 'PUT' && path === '/api/admin/gloss-team-fee') out.gfee = a; // (#306 P1)
       else if (m === 'PUT' && path === '/api/admin/accounts/settings') out.ship = a;
     }
     return out;
@@ -169,6 +170,7 @@ window.AdminAccounts = (() => {
     if (acc.view === 'prices') jobs.push(H.api('/api/admin/pricing').then((r) => { acc.pricing = r; }));
     if (acc.view === 'settings') {
       jobs.push(H.api('/api/admin/delivery-prices').then((r) => { acc.dlv = r; }));
+      jobs.push(H.api('/api/admin/gloss-team-fee').then((r) => { acc.gfee = r; }).catch(() => { acc.gfee = null; })); // (#306 P1)
       if (owner()) jobs.push(H.api('/api/admin/pay-settings').then((r) => { acc.pay = r; }));
     }
     if (acc.view !== 'overview') jobs.push(loadWaiting());
@@ -255,7 +257,8 @@ window.AdminAccounts = (() => {
     // Only when there is something to give back (today's own words, QA #45).
     const toRefund = tt.refundDue > 0 ? `<p class="na-note warn acc-refund"><b>${esc(t('acc.refundDue'))}: ${money(tt.refundDue)}</b><span>${esc(t('acc.refundDueSub'))}</span></p>` : '';
     const sales = [
-      [P().plural('acc.nOrders', tt.orders), P().plural('acc.nItems', tt.items)].join(SEP()),
+      // (#260: sales count paid orders only; the unpaid ones are on their own line under it.)
+      [tt.unpaidOrders ? P().plural('acc.nPaidOrders', tt.orders) : P().plural('acc.nOrders', tt.orders), P().plural('acc.nItems', tt.pieces != null ? tt.pieces : tt.items)].join(SEP()),
       // (Refunds taken off it and the orders cancelled in the period, said where the sales are. QA #52.)
       tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '',
       tt.cancelled > 0 ? P().plural('acc.cancelledCount', tt.cancelled) : '',
@@ -270,6 +273,7 @@ window.AdminAccounts = (() => {
     ].map((s) => (s ? esc(s) : '')), money(tt.otherCosts)) : '';
     const statement = `<div class="na-card acc-st"><h2 class="na-h2">${esc(t('acc.stTitle'))}</h2><div class="acc-sum">
         ${stLine(esc(t('acc.revenue')), sales, money(tt.revenue))}
+        ${tt.unpaidOrders ? stLine(esc(t('acc.unpaidLead')), esc([P().plural('acc.nOrders', tt.unpaidOrders), P().plural('acc.nItems', tt.unpaidItems), t('acc.unpaidNotCounted')].join(SEP())), money(tt.unpaidSales), 'acc-unpaid-line') : ''}
         ${stLine(esc(t('acc.making')), [esc(t('acc.makingSub')), giftSub], money(tt.itemCost))}
         ${stLine(esc(t('acc.shippingCost')), esc(t('acc.shipCharged', { v: money(tt.shippingCharged) })), money(tt.shippingCost))}
         ${stLine(esc(t('acc.grossProfit')) + approx, tt.revenue ? esc(t('acc.marginLine', { v: num(tt.margin) })) : '', money(tt.grossProfit), `t${rough ? ' rough' : ` ${cls(tt.grossProfit)}`}`)}
@@ -297,6 +301,8 @@ window.AdminAccounts = (() => {
   }
   // (Costed from the finance panel too: materials taken from stock, a printing house's charge, or both. QA, 29 Nov.)
   const SRC = { actual: 'acc.src.actual', order: 'acc.src.order', current: 'acc.src.current', stock: 'acc.src.stock', house: 'acc.src.house', real: 'acc.src.real' };
+  // (QA #325: an embroidered-only item's workshop charge is embroidery, not printing.)
+  const srcKey = (i) => (i.costSource === 'house' && i.costParts && !Number(i.costParts.print) && Number(i.costParts.embroidery) ? 'acc.src.houseEmb' : SRC[i.costSource] || 'acc.src.current');
   /** ni: «اتعمل ومفيش حساب للمطبعة/الورشة» on an order and its item (§3.3 point 3). */
   const noHouseTag = () => `<span class="na-tag amber acc-nohouse-tag" data-acc-nohouse>${esc(t('acc.noHouse.tag'))}</span>`;
   /** A real cost as typed and sent for an owner's approval (kept in its box until decided), else the saved one. */
@@ -314,7 +320,7 @@ window.AdminAccounts = (() => {
     const costsRo = can('costs.edit') ? '' : ' disabled';
     const items = o.items.map((i) => `
       <div class="acc-cost-line" data-line="item:${esc(i.id)}">
-        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(SRC[i.costSource] || 'acc.src.current'))})</small></span>
+        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(srcKey(i)))})</small></span>
         <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(boxNum(typedCost('item:' + i.id, i.costSource === 'actual' ? i.cost : '')))}" placeholder="${esc(boxNum(i.cost))}" data-acc-item-cost="${esc(i.id)}" aria-label="${esc(t('acc.realCost'))}: ${esc(tr(i.productName))}"${costsRo}>
       </div>`).join('');
     return `<div class="acc-costs">${items}
@@ -391,10 +397,27 @@ window.AdminAccounts = (() => {
     acc.redrawOrders = false;
     $('acc-orders').innerHTML = ordersHtml();
   }
+  /**
+   * Management's rule on QA #76 (29 Nov): an amount typed like "1,5" is never saved without «قصدك ١٫٥٠ ج.م.؟». True when
+   * none of the boxes has such an amount, or the question was answered «أيوه، سجّلها»; false with the cursor in the first
+   * one. (#282 F6: the expense form, an order's real delivery cost and «أسعار التوصيل» saved it as 1.50 silently.)
+   */
+  async function sureOfCommas(els) {
+    const A = window.POD_AMOUNT;
+    const doubts = (els || []).filter((el) => el && A && A.commaAsDecimal(el.value));
+    if (!doubts.length) return true;
+    const amounts = doubts.map((el) => money(Number(H.numValue(el))));
+    const ok = await H.ask({ title: doubts.length === 1 ? t('fin.cm.title', { amount: amounts[0] }) : t('fin.cm.titleMany'), note: `${doubts.length > 1 ? `${amounts.join(ar() ? '، ' : ', ')}. ` : ''}${t('fin.cm.note')}`, fields: [], ok: t('fin.cm.yes'), cancel: t('fin.cm.change') });
+    if (!ok) doubts[0].focus();
+    return Boolean(ok);
+  }
+  /** What an item has really used so far (from the report: `realUsed`), or 0. */
+  const realUsedOf = (id) => { for (const o of (acc.report && acc.report.orders) || []) { const i = (o.items || []).find((x) => x.id === id); if (i) return Number(i.realUsed) || 0; } return 0; };
   /** A real cost or the real shipping of an order, saved when its box is left (empty: the estimate again). */
   async function saveRealCost(el) {
     const itemId = el.dataset.accItemCost;
     const orderId = el.dataset.accShip;
+    delete el.dataset.unsaved;
     // A wrong number is not saved (it used to read as empty and delete the saved cost): the box says why.
     if (!H.checkNum(el)) {
       H.toast(el.validationMessage, 'error');
@@ -405,6 +428,15 @@ window.AdminAccounts = (() => {
     const typed = H.numValue(el);
     const value = typed === '' ? null : Number(typed);
     const typedKey = itemId ? 'item:' + itemId : 'ship:' + orderId;
+    if (!(await sureOfCommas([el]))) return;
+    // Below what the piece has really used already (its stock and its printers' charges, as the books take them off,
+    // D-76): asked first; «صحّحها» saves nothing and keeps the typed number (Management, 4 Dec 2026, #298).
+    const used = itemId ? realUsedOf(itemId) : 0;
+    if (itemId && value != null && used > value + 0.004) {
+      const go = await H.ask({ title: t('acc.lowCost', { used: money(used), typed: money(value) }), fields: [], ok: t('acc.lowCostSave'), cancel: t('acc.lowCostFix') });
+      // (#315: left again unchanged, it asks again: a box is never left showing a number that isn't saved.)
+      if (!go) { el.dataset.unsaved = '1'; el.focus(); return; }
+    }
     costSaving++;
     let saved = false;
     let reset = false;
@@ -450,9 +482,10 @@ window.AdminAccounts = (() => {
     ['basePrice', 'acc.th.price', 'acc.f.price', (p) => p.basePrice, () => true],
     ['extraSidePrice', 'acc.col.extraSide', 'acc.col.extraSide', (p) => p.extraSidePrice, (p) => p.sideCount > 1],
     ['blank', 'acc.th.blank', 'acc.th.blank', (p) => p.costs.blank, () => true],
-    ['printFirst', 'acc.th.make1', 'acc.f.make1', (p) => p.costs.printFirst, () => true],
-    ['printExtra', 'acc.th.makeN', 'acc.f.makeN', (p) => p.costs.printExtra, (p) => p.sideCount > 1],
-    ['embroidery', 'acc.th.emb', 'acc.th.emb', (p) => p.costs.embroidery || 0, (p) => Boolean(p.embroidered)],
+    // (A plain product, sold as it is, has no printer's or workshop's part: «—». #305)
+    ['printFirst', 'acc.th.make1', 'acc.f.make1', (p) => p.costs.printFirst, (p) => !p.plain],
+    ['printExtra', 'acc.th.makeN', 'acc.f.makeN', (p) => p.costs.printExtra, (p) => !p.plain && p.sideCount > 1],
+    ['embroidery', 'acc.th.emb', 'acc.th.emb', (p) => p.costs.embroidery || 0, (p) => !p.plain && Boolean(p.embroidered)],
     ['other', 'acc.th.other', 'acc.f.other', (p) => p.costs.other, () => true],
   ];
   const SELL = new Set(['basePrice', 'extraSidePrice']);
@@ -638,6 +671,7 @@ window.AdminAccounts = (() => {
   async function saveShip() {
     const el = $('acc-ship-cost');
     if (!H.checkNum(el)) { el.reportValidity(); return 'error'; }
+    if (!(await sureOfCommas([el]))) return 'error';
     try {
       const st = await H.api('/api/admin/accounts/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: JSON.stringify({ shippingCost: Number(H.numValue($('acc-ship-cost'))) }) });
       acc.shipEdit = null;
@@ -845,6 +879,7 @@ window.AdminAccounts = (() => {
     const w = acc.waiting.delivery;
     $('dlvp-wait').hidden = !w;
     $('dlvp-wait').innerHTML = w ? `<p class="na-note warn acc-wait-line"><span>${esc(t('acc.dlv.waiting', { what: listed(tr(w.summary)) }))}</span> <button class="btn btn-sm" type="button" data-acc-withdraw="${esc(w.id)}" data-what="">${esc(t('acc.wd.btn'))}</button></p>` : '';
+    renderGlossFee(mayDlv);
     // Paying by transfer: Management only (it decides where customers' money goes).
     $('acc-pay').hidden = !owner();
     if (owner() && acc.pay) {
@@ -857,10 +892,42 @@ window.AdminAccounts = (() => {
       $('payset-none').hidden = Boolean(String(acc.pay.wallet || '').trim() || String(acc.pay.instapay || '').trim());
     }
   }
+  /**
+   * #306 P1 (Management's yes, 5 Dec): the team's gloss fee, a copy of the delivery prices' form: Management saves at once,
+   * a Finance member's change waits for him («اسحب الطلب» beside it), someone who may only look sees it disabled.
+   */
+  function renderGlossFee(may) {
+    setWords($('gfee-help'), owner() || !may ? 'gfee.help' : 'gfee.helpTeam');
+    setWords($('gfee-save'), owner() ? 'acc.save' : 'acc.send');
+    $('gfee-save').hidden = !may;
+    const box = $('gfee-fee');
+    box.disabled = !may || !acc.gfee;
+    if (acc.gfee && !acc.gfeeTyped && document.activeElement !== box) { box.value = boxNum(acc.gfee.fee); box.setCustomValidity(''); }
+    const w = acc.waiting.gfee;
+    $('gfee-wait').hidden = !w;
+    $('gfee-wait').innerHTML = w ? `<p class="na-note warn acc-wait-line"><span>${esc(t('gfee.waiting', { what: listed(tr(w.summary)) }))}</span> <button class="btn btn-sm" type="button" data-acc-withdraw="${esc(w.id)}" data-what="">${esc(t('acc.wd.btn'))}</button></p>` : '';
+  }
+  async function saveGlossFee() {
+    const box = $('gfee-fee');
+    if (!H.checkNum(box)) return void box.reportValidity();
+    if (!(await sureOfCommas([box]))) return;
+    const fee = Number(H.numValue(box));
+    // (0: our team's time for nothing: asked first, as the delivery prices' 0. #306 P1, Q3.)
+    if (fee === 0 && !(await H.ask({ title: t('gfee.zeroTitle'), note: t('gfee.zeroNote'), fields: [], ok: t('gfee.zeroOk') }))) return;
+    try {
+      await H.api('/api/admin/gloss-team-fee', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: JSON.stringify({ fee }) });
+      H.toast(t('gfee.saved'));
+    } catch (err) {
+      if (!H.sentForApproval(err)) { if (err.status !== 401) H.toast(err.message, 'error'); return; }
+    }
+    acc.gfeeTyped = false;
+    await refresh();
+  }
   /** The server's summary in Arabic without «·» between parts. */
   const listed = (s) => (ar() ? String(s || '').replace(/ [·—] /g, '، ') : String(s || ''));
   async function saveDelivery() {
     for (const id of Object.values(DLVP)) if (!H.checkNum($(id))) return void $(id).reportValidity();
+    if (!(await sureOfCommas(Object.values(DLVP).map((id) => $(id))))) return;
     const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(H.numValue($(id)))]));
     // (0 in "Free from" is free delivery on every order: said and asked first, in the page. QA #47.)
     if (body.freeOver === 0 && !(await H.ask({ title: t('acc.dlv.zeroTitle'), note: t('acc.dlv.zeroNote'), fields: [], ok: t('acc.dlv.zeroOk') }))) return;
@@ -1027,6 +1094,7 @@ window.AdminAccounts = (() => {
         return void renderPrices();
       }
       if (Object.values(DLVP).includes(el.id)) acc.dlvTyped = true;
+      if (el.id === 'gfee-fee') acc.gfeeTyped = true; // (#306 P1)
       if (PAYSET.includes(el.id)) acc.payTyped = true;
     });
     root.addEventListener('change', (e) => {
@@ -1042,6 +1110,9 @@ window.AdminAccounts = (() => {
     });
     // Left the cost boxes (not for another one): the list catches up.
     root.addEventListener('focusout', (e) => {
+      // (#315: «صحّحها» and then left with the same number: no change comes, so the question is asked again here.)
+      const un = e.target && e.target.dataset && e.target.dataset.unsaved ? e.target : null;
+      if (un) setTimeout(() => { if (un.dataset.unsaved && un.isConnected) saveRealCost(un); }, 0);
       if (!e.target.matches || !e.target.matches(COST_BOX) || (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(COST_BOX))) return;
       setTimeout(() => {
         if (acc.redrawOrders && acc.report && !typingCost() && !costSaving && acc.view === 'overview') renderOverview();
@@ -1059,6 +1130,7 @@ window.AdminAccounts = (() => {
           [$('exp-date').value, $('exp-cat').value, $('exp-place').value] = keep;
           expCatNote();
         };
+        if (!(await sureOfCommas([$('exp-amount')]))) return;
         try {
           await H.api('/api/admin/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: JSON.stringify({ date: $('exp-date').value, category: $('exp-cat').value, description: $('exp-desc').value, amount: Number(H.numValue($('exp-amount'))), ...($('exp-place').value ? { placeId: $('exp-place').value } : {}),
             // («التسويق» stage 3: an advertising expense's channel and campaign or influencer, picture m5.)
@@ -1083,6 +1155,7 @@ window.AdminAccounts = (() => {
       });
     });
     $('acc-dlv').addEventListener('submit', (e) => { e.preventDefault(); saveDelivery(); });
+    $('acc-gfee').addEventListener('submit', (e) => { e.preventDefault(); saveGlossFee(); }); // (#306 P1)
     $('acc-pay').addEventListener('submit', (e) => { e.preventDefault(); savePay(); });
     // A computer turned into a phone (or back): the lists are drawn for it.
     const mq = window.matchMedia('(max-width: 999px)');

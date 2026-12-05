@@ -229,4 +229,12 @@ Object.assign(window.POD_STRINGS, {
   'hj.waMsg.remind': ['Hello {house}, a reminder about the job for order {n} ({item}, {qty}{job}) we sent you on {date}: please confirm you have it. The day we agreed is {due}.', 'أهلًا {house}، بنفكّركم بشغلانة طلب {n} ({item}، {qty}{job}) اللي اتبعتتلكم يوم {date}: ياريت تأكدولنا إنها وصلتكم. المعاد اللي اتفقنا عليه {due}.'],
   'hj.waMsg.remindNoDue': ['Hello {house}, a reminder about the job for order {n} ({item}, {qty}{job}) we sent you on {date}: please confirm you have it, and when it will be ready.', 'أهلًا {house}، بنفكّركم بشغلانة طلب {n} ({item}، {qty}{job}) اللي اتبعتتلكم يوم {date}: ياريت تأكدولنا إنها وصلتكم وهتبقى جاهزة إمتى.'],
   'hj.waMsg.sampleBad': ['Hello {house}, about the sample for order {n} ({item}{job}): it has a problem: {why}. Please put it right and send us a photo of a new sample before making the rest.', 'أهلًا {house}، بخصوص عينة شغلانة طلب {n} ({item}{job}): فيها مشكلة: {why}. ياريت تظبطوها وتبعتولنا صورة عينة جديدة قبل ما تكملوا الباقي.'],
+  // wh: count first (W-103, cards 6 and 25, c06b): a job back with blanks of ours waits for the storekeeper's count.
+  'hj.st.backCount': ['Back, waiting for the blanks count', 'رجعت، مستنية عدّ الخامات السادة'],
+  'hj.waitsCount': ['Waiting for {who} to count our blanks', 'مستنية {who} يعِدّ خاماتنا السادة'],
+  'hj.done.backCount': ['Saved: back with us. Give the parcel to {who} to count our blanks; then it comes to the check.', 'اتسجل: رجعت عندنا. سلّم الطرد لـ{who} يعِدّ خاماتنا السادة، وبعدها يجي للفحص.'],
+  'hj.log.backCount': ['Back with us, waiting for the blanks count', 'رجعت عندنا، مستنية عدّ الخامات السادة'],
+  'hj.log.counted': ['{who} counted the blanks ({no}): {good} good, {spoiled} spoiled, {missing} missing', '{who} عدّ الخامات السادة ({no}): {good} سليم، {spoiled} بايظ، {missing} ناقص'],
+  'hj.countGap': ['In the count: {spoiled} spoiled and {missing} missing, charged to {house}', 'في العدّ: {spoiled} بايظ و{missing} ناقص، على {house}'],
+  'hj.countGapOnly': ['In the count: {spoiled} spoiled and {missing} missing', 'في العدّ: {spoiled} بايظ و{missing} ناقص'],
 });

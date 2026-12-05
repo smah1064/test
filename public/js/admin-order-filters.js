@@ -185,7 +185,14 @@
   }
   /** The more filters: '' is any. */
   function passesMore(o, F) {
+    // ('unpaid': orders still waiting for their money, never a cancelled one; 'check': a transfer waiting to be checked.
+    // #282 F18: both payment cards opened the same 7 orders, 2 of them cancelled.)
+    if (F.pay === 'check') return Boolean(!o.cancelled && o.payment && o.payment.status === 'checking' && !o.payment.approvalWaiting) && passesRest(o, F); // (not one waiting for Management: #282 F14)
     if (F.pay && (F.pay === 'paid') !== isPaid(o)) return false;
+    if (F.pay === 'unpaid' && o.cancelled) return false;
+    return passesRest(o, F);
+  }
+  function passesRest(o, F) {
     if (F.speed && speedOf(o) !== F.speed) return false;
     if (F.gov && govOf(o) !== F.gov) return false;
     if (F.product && !itemsOf(o).some((i) => i.productId === F.product)) return false;
@@ -207,7 +214,8 @@
     const out = list.slice();
     if (sort === 'old') return out.sort((a, b) => time(a) - time(b));
     if (sort === 'due') {
-      const done = (o) => (ctx.state(o) === 'delivered' ? 1 : 0);
+      // (Delivered and cancelled orders go last: a cancelled one has no customer's day to keep. #282.)
+      const done = (o) => (ctx.state(o) === 'delivered' || o.cancelled ? 1 : 0);
       return out.sort((a, b) => done(a) - done(b) || (dueOf(a) || '9999').localeCompare(dueOf(b) || '9999') || time(a) - time(b));
     }
     return out.sort((a, b) => time(b) - time(a));
@@ -250,7 +258,7 @@
     if (!v || typeof v !== 'object') return s;
     if (typeof v.q === 'string') s.q = v.q.slice(0, 100);
     if (CHIPS.includes(v.chip)) s.chip = v.chip;
-    if (v.pay === 'paid' || v.pay === 'unpaid') s.pay = v.pay;
+    if (v.pay === 'paid' || v.pay === 'unpaid' || v.pay === 'check') s.pay = v.pay;
     if (v.speed === 'express' || v.speed === 'standard') s.speed = v.speed;
     if (YMD.test(v.from || '')) s.from = v.from;
     if (YMD.test(v.to || '')) s.to = v.to;
@@ -319,7 +327,7 @@
           </div>
         </div>
         <div class="of-more" id="of-more" hidden>
-          <div class="field"><label for="of-pay" data-i18n="of.pay"></label><select id="of-pay">${opt('', 'of.any')}${opt('paid', 'ship.paid')}${opt('unpaid', 'ship.unpaid')}</select></div>
+          <div class="field"><label for="of-pay" data-i18n="of.pay"></label><select id="of-pay">${opt('', 'of.any')}${opt('paid', 'ship.paid')}${opt('unpaid', 'ship.unpaid')}${opt('check', 'of.payCheck')}</select></div>
           <div class="field"><label for="of-speed" data-i18n="of.speed"></label><select id="of-speed">${opt('', 'of.any')}${opt('express', 'of.express')}${opt('standard', 'delivery.standard')}</select></div>
           <fieldset class="of-dates">
             <legend class="of-vh" data-i18n="of.placed"></legend>

@@ -1,19 +1,24 @@
 /*
  * Admin → «المخزن» → «صرف»: the words of js/admin-warehouse-out.js, from the approved picture wh-4
- * (docs/warehouse/mockup/pages.js, section 4; Management's yes of 3 Dec 2026, #202). [en, ar]
+ * (docs/warehouse/mockup/pages.js, section 4; Management's yes of 3 Dec 2026, #202), and picture ni-w3 (#300: «صرف» is
+ * for packing only; no printing in house). [en, ar]
  *
  * Friendly Egyptian Arabic; «المطابع والورش» / "printers & workshops" for whoever makes the work; English quotes “…”;
  * in Arabic a number never sits next to «·».
  */
 Object.assign(window.POD_STRINGS, {
-  'wh.lead.out': ['No piece leaves the warehouse without an issue note with a name on it. Issue from the production card or from here; the size, colour and quantity come from the order. Zero stock stops nothing.', 'مفيش قطعة بتطلع من المخزن من غير «إذن صرف» عليه اسم. الصرف بيتعمل من كارت الإنتاج أو من هنا، والمقاس واللون والكمية جايين من الطلب. صفر مخزون مش بيوقّف حاجة.'],
-  // ---------- «على كارت الإنتاج» ----------
-  'wh.out.cards': ['On the production card', 'على كارت الإنتاج'],
-  'wh.out.cardsSub': ['The warehouse line under each piece in “Production”', 'سطر المخزن تحت كل قطعة في «الإنتاج»'],
+  'wh.lead.out': ['An issue note is for packing only: plain items and returned ready-made pieces going to the packing table, each note with a name on it. Packaging and production supplies are issued here too. Work made at printers & workshops sends its blanks on a hand-over slip with the send. Zero stock stops nothing.', '«إذن الصرف» للتغليف بس: القطع السادة والقطع الجاهزة المرتجعة اللي رايحة لترابيزة التغليف، وكل إذن عليه اسم. التغليف ومستلزمات الإنتاج بيتصرفوا من هنا كمان. الشغل اللي بيتعمل عند المطابع والورش خامته السادة بتخرج على إيصال تسليم مع الإرسال. صفر مخزون مش بيوقّف حاجة.'],
+  // ---------- «رايحين للتغليف» (#300, picture ni-w3) ----------
+  'wh.out.cards': ['Going to packing', 'رايحين للتغليف'],
+  'wh.out.cardsSub': ['Plain items and returned ready-made pieces only: issued to the packing table', 'القطع السادة والقطع الجاهزة المرتجعة بس: بتتصرف لترابيزة التغليف'],
   'wh.out.paid': ['Paid', 'مدفوع'],
-  'wh.out.st.queued': ['Paid · waiting to print', 'مدفوع · مستني الطباعة'],
-  'wh.out.st.printing': ['Paid · printing now', 'مدفوع · بيتطبع دلوقتي'],
-  'wh.out.shelfFor': ['Shelf {shelf} · {n} reserved for it', 'على الرف {shelf}، محجوزين ليه {n}'],
+  // (#282 W4: what a piece is, never a print queue's words: nothing is printed at our place.)
+  'wh.out.plain': ['Plain: no printing', 'سادة: من غير طباعة'],
+  'wh.out.readyPiece': ['A returned ready-made piece', 'قطعة جاهزة مرتجعة'],
+  'wh.out.madeHead': ['Work made at printers & workshops is not here:', 'الشغل اللي بيتعمل عند المطابع والورش مش هنا:'],
+  'wh.out.madeRule': ['its blanks leave with “Send to printer or workshop” on a hand-over slip, and its card has no “Issue” button.', 'خامته السادة بتخرج مع «إرسال للمطبعة/الورشة» على إيصال تسليم، ومفيش «اصرف» على كارته.'],
+  'wh.out.madeGo': ['Going to printers & workshops', 'رايحة للمطابع والورش'],
+  'wh.out.shelfFor': ['Shelf {shelf} · reserved for it: {pcs}', 'على الرف {shelf}، المحجوز ليه: {pcs}'],
   'wh.out.shelfOnly': ['Shelf {shelf}', 'على الرف {shelf}'],
   'wh.out.ready': ['Ready to issue', 'جاهز للصرف'],
   'wh.out.waiting': ['Waiting for its blank', 'مستني الخامة السادة'],
@@ -21,8 +26,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.waitBuy': ['On the “to buy” list', 'في قائمة الشراء'],
   // (W-95, picture docs/blanks-supplies/returns.html step 3a: a made piece a customer returned and Management kept.)
   'wh.out.readyOn': ['A matching returned ready-made piece ✓', 'فيه قطعة جاهزة مرتجعة مطابقة ✓'],
-  'wh.out.readySame': ['Use it instead of sending it to the printer: {pcs}', 'استخدمها بدل ما تتبعت للمطبعة: {pcs}'],
-  'wh.out.house': ['The workshop brings the blank', 'الورشة توفّر الخامة السادة'],
+  'wh.out.readySame': ['Use it instead of sending it to a printer or workshop: {pcs}', 'استخدمها بدل ما تتبعت لمطبعة أو ورشة: {pcs}'],
+  'wh.out.house': ['The printer or workshop brings the blank', 'المطبعة/الورشة توفّر الخامة السادة'],
   'wh.out.nothing': ['Nothing to issue', 'مفيش صرف'],
   'wh.out.issue': ['Issue', 'اصرف'],
   'wh.out.issueN': ['Issue {n}', 'اصرف {n}'],
@@ -30,7 +35,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.useReady': ['Use the ready-made piece', 'استخدم القطعة الجاهزة'],
   'wh.out.inNote': ['In the note ✓', 'في الإذن ✓'],
   'wh.out.explain': ['“Issue anyway”: the piece is issued and counted, and the shelf goes below zero until the delivery comes. “Use the ready-made piece”: the returned ready-made piece is issued and the order goes straight to packing.', '«اصرف برضه»: القطعة بتتصرف وبتتحسب علينا، والمخزن بيبقى بالسالب لحد ما الشحنة توصل. «استخدم القطعة الجاهزة»: القطعة الجاهزة المرتجعة بتتصرف والطلب بيعدّي على التجهيز على طول.'],
-  'wh.out.none': ['No paid piece is waiting to be issued.', 'مفيش قطع مدفوعة مستنية صرف.'],
+  'wh.out.none': ['No paid piece is waiting to be issued to packing.', 'مفيش قطع مدفوعة مستنية تتصرف للتغليف.'],
   'wh.out.more': ['Show {n} more', 'اعرض {n} كمان'],
   // ---------- Counting words (Arabic: one, two, 3–10, 11 and more) ----------
   'wh.out.orders.one': ['1 order', 'طلب واحد'],
@@ -48,9 +53,8 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.pickHint': ['Choose the pieces from the cards: “Issue” puts them here. They are saved on one note, in your name.', 'اختار القطع من الكروت: «اصرف» بيحطها هنا. بتتسجل كلها في إذن واحد باسمك.'],
   'wh.out.pickAll': ['Add every piece ready to issue ({n})', 'حط كل الجاهز للصرف ({n})'],
   'wh.out.by': ['Issued by', 'صرف'],
-  'wh.out.taker': ['Taken by', 'استلم'],
-  'wh.out.takerPick': ['Choose…', 'اختار…'],
-  'wh.out.takerNeed': ['Choose who took the pieces first.', 'اختار مين استلم القطع الأول.'],
+  // (#300: no «استلم» any more; notes from before it still say who took the pieces.)
+  'wh.out.packOnly': ['No “Taken by” from production people: this note is for packing only.', 'مفيش «استلم» من ناس الإنتاج: الإذن ده للتغليف بس.'],
   'wh.out.tookIt': ['Taken by {name}', 'استلم {name}'],
   'wh.out.save': ['Save the issue', 'سجّل الصرف'],
   'wh.out.saved': ['Issue saved: {nos}', 'اتسجل الصرف: {nos}'],
@@ -62,7 +66,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.readyDone': ['{no}: the ready piece is issued for {order}', '{no}: القطعة الجاهزة اتصرفت لطلب {order}'],
   // ---------- «اتصرف بدون إذن» ----------
   'wh.out.used': ['“Used without a note”', '«اتصرف بدون إذن»'],
-  'wh.out.usedSub': ['Marked done before it was issued: taken by itself so printing never stops', 'القطعة اتعلّم عليها «خلصت» قبل ما تتصرف: اتخصمت لوحدها عشان الطباعة متقفش'],
+  'wh.out.usedSub': ['Plain and ready-made pieces only, marked done before they were issued: taken by themselves so the order isn\'t held up. Work made at a printer or workshop with no slip has its own flag: “Handed to the printer or workshop with no slip”.', 'للقطع السادة والجاهزة بس، اتعلّم عليها «خلصت» قبل ما تتصرف: اتخصمت لوحدها عشان الطلب ما يقفش. الشغل اللي اتعمل عند مطبعة أو ورشة ومالوش إيصال له علامته هو: «اتسلّم للمطبعة/الورشة من غير إيصال».'],
   'wh.out.doneAt': ['Done {when}', 'خلصت {when}'],
   'wh.out.markedBy': ['marked by {name}', 'علّمها {name}'],
   'wh.out.gift': ['Gift', 'هدية'],
@@ -101,7 +105,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.bulkGo': ['Issue', 'اصرف'],
   'wh.out.bulkNoItem': ['Choose the item first (or scan its label).', 'اختار الصنف الأول (أو امسح الملصق).'],
   'wh.out.bulkNoQty': ['Write how many (more than 0).', 'اكتب الكمية (أكتر من صفر).'],
-  'wh.out.bulkDone.house': ['{no}: {what} to {name}', '{no}: {what} لـ{name}'],
+  'wh.out.bulkDone.house': ['{no}: {what} to {name}', '{no}: {what} لـ\u00a0{name}'],
   'wh.out.bulkDone.packing': ['{no}: {what} to our packing', '{no}: {what} للتغليف عندنا'],
   'wh.out.bulkDone.back': ['{no}: {what} back from {name}', '{no}: {what} رجعت من {name}'],
   // ---------- The latest notes ----------

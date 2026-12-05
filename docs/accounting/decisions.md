@@ -727,3 +727,45 @@ marked "Replaced by D-m". Nothing here is ever erased.
   the categories), `src/finance.js` (`cleanBill`'s `kind`), `src/accounting.js`, `src/stats.js`, `src/acct-boxes.js`,
   `src/acct-receipts.js`, `src/acct-cheques.js`, `public/js/admin-books.js`, `public/js/admin-accounts.js`, the words.
 - **Test:** `test/acct-blanks-supplies.test.js`, `test/acct-ledger.test.js`.
+
+### D-74. Sales and profit count paid orders only (#260)
+
+- **Decision (Management, 4 Dec 2026):** "Sales and profit: count an order only once it is paid?" → yes.
+- **Rule:** in «الحسابات» («المبيعات والربح»), «الإحصائيات» and the «الأرقام» card on «اليوم», an order paid in advance
+  whose payment is not marked paid (nothing came, or only part) is not a sale: it is out of the sales, the costs, the
+  profit and the per-product list, and shows on its own line «لسه ما اتدفعش» under the sales ("not counted in sales or
+  profit"); the line is hidden when every order is paid. "Paid" is «التسويق»'s rule: the payment marked paid. Money
+  that did come in for it still counts in the money in («فلوس دخلت فعلًا»). Old cash-on-delivery orders read as before.
+  Unchanged: the report counts by order date; the books count a sale on the day its order ships (D-4); a job's cost
+  follows its sale (D-57).
+- **Code:** `src/accounting.js` (`report`: `unpaidOrders`, `unpaidItems`, `unpaidSales`), `src/stats.js` (the average
+  over paid orders), `public/js/admin-accounts.js`, `public/js/i18n-admin-accounts.js`.
+- **Test:** `test/sales-paid-260.test.js`.
+
+### D-75. The books take the typed estimate at shipping (#249)
+
+- **Decision (Management, 4 Dec 2026, option 1 on #249: "Books take the estimate").**
+- **Rule:** on the day an order ships, each item's cost parts with no real cost yet are booked at the cost typed for the
+  product, as «الأرباح والطلبات» counts them: a blank with no stock item used (5100), a printer's or workshop's job with
+  no charge yet (5200), «أخرى» (5150); a gift copy's at 5500. Dr the cost / Cr **2160 «تكاليف تقديرية لسه ما اتسجلتش»**.
+  When the real cost arrives later (a job's charge, a stock blank used for the item), that part's estimate comes back off
+  on that day (Dr 2160 / Cr the cost) and the real cost is booked as before (D-57). A charge or stock use dated on or
+  before the shipping day replaces the estimate from the start. A cancelled order is no sale: nothing is estimated. An
+  item whose cost Management typed by hand (`actualCost`) is left as before.
+- **Why:** the books and «الأرباح والطلبات» gave different results for the same month (POD-1001: books 120, the profit
+  view 560). Now both say 560, and the same after the real prices come in.
+- **Code:** `src/ledger.js` (`postEstimates`, account 2160). **Test:** `test/acct-estimate-249.test.js` (POD-1001 by
+  hand).
+
+### D-76. The books take a cost typed by hand (#266)
+
+- **Decision (Management, 4 Dec 2026, option 1 on #266: "yes").**
+- **Rule:** a cost Management types by hand for an item in «الأرباح والطلبات» (`actualCost`) is what that screen counts
+  for the item, whole. The books now take it too, through the same 2160 as D-75: on the later of the day its order
+  ships and the day it was typed (`actualCostAt`, kept from now on; one typed before this has no day and counts from
+  the start), the item's estimate is replaced by the typed cost less what is already booked for it for real (its stock
+  and its printers' or workshops' charges), on one line Dr 5200 (5500 for a gift) / Cr 2160. A real cost arriving later
+  keeps the books on the typed cost, as the report is. So the two always agree. Typing a higher cost never lowers the
+  books' cost for the item (QA's case: the tote's 95 estimate becomes 150, not 0).
+- **Code:** `src/ledger.js` (`postEstimates`), `src/app.js` (`PATCH /api/admin/items/:itemId/cost` keeps
+  `actualCostAt`). **Test:** `test/acct-estimate-249.test.js`.

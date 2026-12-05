@@ -30,6 +30,9 @@ Object.assign(window.POD_STRINGS, {
   'acc.noUnpaid': ['No orders are waiting for payment', 'مفيش طلبات مستنية دفع'],
   'acc.stTitle': ['Sales and profit', 'المبيعات والربح'],
   'acc.nOrders.one': ['1 order', 'طلب واحد'], 'acc.nOrders.two': ['2 orders', 'طلبين'], 'acc.nOrders.few': ['{n} orders', '{n} طلبات'], 'acc.nOrders.many': ['{n} orders', '{n} طلب'],
+  // #260: sales count paid orders only.
+  'acc.nPaidOrders.one': ['1 paid order', 'طلب واحد مدفوع'], 'acc.nPaidOrders.two': ['2 paid orders', 'طلبين مدفوعين'], 'acc.nPaidOrders.few': ['{n} paid orders', '{n} طلبات مدفوعة'], 'acc.nPaidOrders.many': ['{n} paid orders', '{n} طلب مدفوع'],
+  'acc.unpaidNotCounted': ['not counted in sales or profit', 'مش محسوبين في المبيعات ولا في الربح'],
   'acc.nItems.one': ['1 item', 'قطعة واحدة'], 'acc.nItems.two': ['2 items', 'قطعتين'], 'acc.nItems.few': ['{n} items', '{n} قطع'], 'acc.nItems.many': ['{n} items', '{n} قطعة'],
   'acc.making': ['Product and making costs', 'تكلفة المنتجات والتنفيذ'],
   'acc.makingSub': ['blank + the printer’s or workshop’s price + packaging', 'الخامة السادة + سعر المطبعة/الورشة + التغليف'],
@@ -39,6 +42,8 @@ Object.assign(window.POD_STRINGS, {
   // (D-73, 3 Dec evening: a made item a customer returned and Management kept: its full cost back into stock, 1345.)
   'acc.readyBack': ['Returned made items kept in stock', 'منتجات مرتجعة دخلت المخزن'],
   'acc.readyBackSub': ['their full cost (blank + the printer’s or workshop’s price) comes back off the costs', 'تكلفتها كاملة (الخامة السادة + سعر المطبعة/الورشة) رجعت من التكاليف'],
+  // (QA #325: the note on an embroidered-only item's cost, charged whole by the printer or workshop.)
+  'acc.src.houseEmb': ['what the printer or workshop charged for embroidery', 'التطريز باللي المطبعة أو الورشة حاسبتنا عليه'],
   'acc.partsSupply': [' + production supplies {v}', ' + مستلزمات إنتاج {v}'],
   'acc.partsPack': [' + packaging {v}', ' + تغليف {v}'],
   'acc.cat.blanks': ['Blanks', 'خامات سادة'],
@@ -161,6 +166,17 @@ Object.assign(window.POD_STRINGS, {
   'acc.dlv.zeroTitle': ['Make delivery free on every order?', 'التوصيل يبقى مجاني لكل الطلبات؟'],
   'acc.dlv.zeroNote': ['"Free from" is 0: every order, however small, ships with no delivery charge to the customer.', '«مجاني من» مكتوب فيها صفر: أي طلب، مهما كان صغير، هيتشحن من غير ما العميل يدفع توصيل.'],
   'acc.dlv.zeroOk': ['Save: delivery is free', 'احفظ والتوصيل مجاني'],
+  // #306 P1 (Management's yes, 5 Dec): the team's gloss fee, under the delivery prices.
+  'gfee.title': ['The team\'s gloss work', 'شغل فريقنا في اللمعة'],
+  'gfee.help': ['Shown to the customer on “Let our team place the gloss”. One amount per item, whatever the quantity or the number of sides.', 'بيظهر للعميل على اختيار «سيب فريقنا يحط اللمعة». مبلغ واحد للقطعة الواحدة، من غير علاقة بالكمية أو عدد الأوجه.'],
+  'gfee.helpTeam': ['Shown to the customer on “Let our team place the gloss”. One amount per item, whatever the quantity or the number of sides. A change from you waits for Management\'s approval.', 'بيظهر للعميل على اختيار «سيب فريقنا يحط اللمعة». مبلغ واحد للقطعة الواحدة، من غير علاقة بالكمية أو عدد الأوجه. أي تغيير منك بيستنى موافقة الإدارة.'],
+  'gfee.label': ['Fee for placing the gloss (EGP)', 'أجر وضع اللمعة (ج.م)'],
+  'gfee.empty': ['Type the fee (0 if there is none)', 'اكتب الأجر (٠ لو مفيش)'],
+  'gfee.saved': ['The fee is saved: the site uses it now.', 'اتحفظ الأجر، والموقع بيستخدمه دلوقتي.'],
+  'gfee.zeroTitle': ['Make the team\'s gloss work free?', 'شغل فريقنا في اللمعة يبقى ببلاش؟'],
+  'gfee.zeroNote': ['The fee is 0: customers pay nothing for our team\'s time.', 'الأجر مكتوب فيه صفر: العميل مش هيدفع حاجة مقابل وقت فريقنا.'],
+  'gfee.zeroOk': ['Save: it is free', 'احفظ وهو ببلاش'],
+  'gfee.waiting': ['A change waits for Management: {what}', 'فيه تغيير مستني موافقة الإدارة: {what}'],
   'acc.dlv.waiting': ['A change waits for Management: {what}', 'فيه تغيير مستني موافقة الإدارة: {what}'],
   'acc.pay.title': ['Settings for paying by transfer', 'إعدادات الدفع بالتحويل'],
   'acc.pay.lead': ['Where customers send their transfer. Only Management sees and changes this.', 'البيانات اللي العميل بيحوّل عليها. الإدارة بس اللي بتشوفها وتغيّرها.'],

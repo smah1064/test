@@ -110,6 +110,11 @@ a.proof-sub { color: var(--ink-2); width: fit-content; }
 .shop-note { border-inline-start: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.55; color: #5a1e0d; }
 .shop-note strong { display: block; font-size: 12.5px; margin-bottom: 2px; color: #8a2b12; }
 .shop-note p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.shop-note p.team-wait { margin-top: 8px; font-size: 13px; color: var(--ink-2); } /* (#306 M4, t05a: the line under the team's note) */
+.shop-note p.team-wait:first-child { margin-top: 0; } /* (#306 M4: the line alone when the team wrote no note) */
+/* (#306 M4, b04b) The black card: the Artwork and Gloss-over views on the dark box, the card contained; Gloss only stays on white. */
+.proof.on-black .gloss-box:has(> canvas[data-gp-view="art"]),
+.proof.on-black .gloss-box:has(> canvas[data-gp-view="over"]) { background: #1f2329; }
 .decide-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .decide-actions .btn { flex: 1 1 200px; }
 .btn-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
@@ -129,6 +134,8 @@ a.proof-sub { color: var(--ink-2); width: fit-content; }
 .item-proof-state.awaiting_approval { background: #fff5e0; color: #6d4300; }
 .item-proof-state.changes_requested { background: #fdecec; color: #8e1c1c; }
 .item-proof-state .btn { justify-self: start; }
+.item-proof-state.wait-pay { background: #eef1f6; color: #2b3140; } /* (#306 M3, t03a: our team waits for the transfer) */
+.item-proof-state .team-proof-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; white-space: normal; text-align: center; } /* (#306 M3, t03c: 44 px on a phone) */
 .status-label.st-review, .status-label.st-in_review { color: #23427e; }
 .status-label.st-awaiting_approval { color: var(--warn); }
 .status-label.st-changes_requested { color: var(--bad); }
@@ -149,3 +156,20 @@ a.proof-sub { color: var(--ink-2); width: fit-content; }
 .cart-entry + .cart-entry { border-top: 1px solid var(--line); }
 .cart-entry .cart-item + .cart-proof { border-top: 0; }
 .cart-proof { scroll-margin-top: 76px; }
+
+/* ed: raised gloss (#306): everything below is for the gloss group on a proof (public/js/gloss-proof.js); nothing here matches a proof without gloss. */
+.proof-sides:has(.gloss-proof) { grid-template-columns: 1fr; } /* ed: raised gloss (#306): with a gloss group the sides stack in one column (build file point 12) */
+.gloss-side-name { font-size: 14px; } /* ed: raised gloss (#306): the side's name above its group, as g12 draws it */
+.gloss-proof { display: grid; gap: 8px; min-width: 0; border-top: 1px dashed var(--line); padding-top: 10px; } /* ed: raised gloss (#306): the group «بروفة اللمعة» */
+.gloss-proof-title { margin: 0; font-size: 13px; font-weight: 700; } /* ed: raised gloss (#306): the group's title */
+.gloss-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } /* ed: raised gloss (#306): the three views in one row */
+.gloss-view { display: grid; gap: 4px; min-width: 0; align-content: start; } /* ed: raised gloss (#306): a caption over its box */
+.gloss-box { box-sizing: border-box; height: 200px; padding: 6px; display: grid; place-items: center; background: #f1f3f6; border-radius: 8px; overflow: hidden; } /* ed: raised gloss (#306): the box of one view, as the pictures above it */
+.gloss-box canvas { display: block; max-width: 100%; } /* ed: raised gloss (#306): its size is set in px by the script, to the shown size */
+.gloss-proof-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); } /* ed: raised gloss (#306): the guide line (gloss.pv.note) */
+.approve-check.gloss-tick, .approve-check:has(~ .gloss-tick) { min-height: 44px; align-items: center; } /* ed: raised gloss (#306): both tick rows at least 44 px high */
+.approve-check.gloss-tick input, .approve-check:has(~ .gloss-tick) input { margin: 0; } /* ed: raised gloss (#306): the box centred in the taller row */
+@media (max-width: 560px) { /* ed: raised gloss (#306): one column of views on a phone */
+  .gloss-views { grid-template-columns: 1fr; } /* ed: raised gloss (#306): the three views one under the other */
+  .gloss-box { height: 180px; } /* ed: raised gloss (#306): a little shorter, so three do not fill the screen */
+} /* ed: raised gloss (#306): end of the phone block */

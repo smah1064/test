@@ -97,7 +97,9 @@ test('each role reaches its own screens only (403, not signed out)', async () =>
   assert.strictEqual(await can(ops.token, '/api/admin/queue'), 200);
   assert.strictEqual(await can(ops.token, '/api/admin/houses'), 200);
   assert.strictEqual(await can(ops.token, '/api/admin/customers'), 200);
-  assert.strictEqual(await can(ops.token, '/api/admin/takedowns'), 200);
+  // (#297, Management 4 Dec 2026: rights requests are Catalogue's; Operations no longer.)
+  assert.strictEqual(await can(ops.token, '/api/admin/takedowns'), 403);
+  assert.strictEqual(await can(cat.token, '/api/admin/takedowns'), 200);
   assert.strictEqual(await can(ops.token, '/api/admin/accounts'), 403);
   assert.strictEqual(await can(ops.token, '/api/admin/coupons'), 403);
   assert.strictEqual(await can(cat.token, '/api/admin/catalog'), 200);

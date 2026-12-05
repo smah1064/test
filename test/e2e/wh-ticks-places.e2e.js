@@ -105,8 +105,8 @@ test('two places: Management ticks a storekeeper\'s places, each saved at once; 
   assert.strictEqual(await page.getAttribute(`${keeper('karim')} [data-st-wh-open]`, 'aria-expanded'), 'true');
   assert.ok(await page.isChecked(box('karim', 'main')));
   assert.ok(!(await page.isChecked(box('karim', nasr))));
-  assert.match(await page.textContent(`${keeper('karim')} .pl-tk-dflt`), /لسه مفيش مكان متعلّم له، فبيشتغل في مكان الإنتاج \(.المخزن الرئيسي.\)/);
-  assert.match(await page.textContent(`${keeper('karim')} label:has(input[data-st-wh-pl="main"])`), /المخزن الرئيسي.*⭐.*المعادي، شارع ٩.*مكان الإنتاج/s);
+  assert.match(await page.textContent(`${keeper('karim')} .pl-tk-dflt`), /لسه مفيش مكان متعلّم له، فبيشتغل في مكان التسليم \(.المخزن الرئيسي.\)/);
+  assert.match(await page.textContent(`${keeper('karim')} label:has(input[data-st-wh-pl="main"])`), /المخزن الرئيسي.*⭐.*المعادي، شارع ٩.*مكان التسليم/s);
   assert.match(await page.textContent(`${keeper('karim')} [data-st-wh-sees]`), /مكانك: المخزن الرئيسي/);
   // Mahmoud's card is closed: his places as chips, Main ticked.
   assert.strictEqual(await page.getAttribute(`${keeper('mahmoud')} [data-st-wh-open]`, 'aria-expanded'), 'false');
@@ -166,7 +166,7 @@ test('two places: the Operations cover gets his own places once his switch is on
   await page.click(`${row} [data-st-wh-cover]`);
   await page.waitForSelector(`${row} [data-st-wh-pl]`);
   assert.strictEqual(await page.locator(`${row} [data-st-wh-pl][aria-checked="true"]`).count(), 0);
-  assert.match(await page.textContent(row), /من غير علامة: بيغطي في مكان الإنتاج/);
+  assert.match(await page.textContent(row), /من غير علامة: بيغطي في مكان التسليم/);
   assert.match(await page.textContent(cover), /كل واحد بيغطي في الأماكن المتعلّمة له بس\. محدش بيغطي في .مخزن مدينة نصر./);
   // Main ticked for him, then unticked again (the cover may have none).
   await page.click(chip(row, 'ahmed', 'main'));

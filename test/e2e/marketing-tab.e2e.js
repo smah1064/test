@@ -78,12 +78,13 @@ async function open({ who = 'owner', width = 1366, lang = 'ar' } = {}) {
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: true }); };
 const noSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 
-test('the menu: a «التسويق» group between «الكتالوج» and «الفلوس», with «التسويق» and «الكوبونات»', async () => {
+test('the menu: a «التسويق» group after «الكتالوج» and before «التقارير والإعداد», with «التسويق» and «الكوبونات» (#293)', async () => {
   const { ctx, page } = await open();
   const menu = await page.$$eval('#na-nav > *', (els) => els.filter((e) => !e.hidden).map((e) => e.dataset.group ? `[${e.dataset.group}]` : e.dataset.tab));
   const at = (x) => menu.indexOf(x);
-  assert.ok(at('[catalogue]') < at('[marketing]') && at('[marketing]') < at('[money]'), menu.join(' '));
-  assert.deepStrictEqual(menu.slice(at('[marketing]'), at('[money]')), ['[marketing]', 'marketing', 'coupons']);
+  // (One menu order for every role, #293: … «الفلوس» · «الكتالوج» · «التسويق» · «التقارير والإعداد».)
+  assert.ok(at('[money]') < at('[catalogue]') && at('[catalogue]') < at('[marketing]') && at('[marketing]') < at('[reportsSetup]'), menu.join(' '));
+  assert.deepStrictEqual(menu.slice(at('[marketing]'), at('[reportsSetup]')), ['[marketing]', 'marketing', 'coupons']);
   assert.strictEqual((await page.innerText('#na-nav [data-group="marketing"]')).trim(), 'التسويق');
   assert.strictEqual((await page.innerText('#dash-title')).trim(), 'التسويق');
   assert.deepStrictEqual(page.errors, []);

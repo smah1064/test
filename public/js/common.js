@@ -222,6 +222,12 @@
         return catalog;
       }).catch((err) => {
         catalogPromise = null; // (no connection or a server error: the next try asks again)
+        // (#256: no connection reads «مفيش اتصال…» in the shopper's language, never the browser's "Failed to fetch".)
+        if (err instanceof TypeError) {
+          const e = new Error(t('msg.network'));
+          e.network = true;
+          throw e;
+        }
         throw err;
       });
     }

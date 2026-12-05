@@ -2,7 +2,7 @@
 
 // «المخزن» → «التقارير» in the browser against a real server (public/js/admin-warehouse-rep.js; W-56 to W-60):
 // Management sees the stock's value (= the server's whole, by kind, every item and its sizes × colours), one item's moves
-// over a period and by kind of note, the printers & workshops' losses (spoiled, missing, waiting for Management),
+// over a period and by kind of note, the printers & workshops' losses (spoiled, missing, and who pays for them),
 // slow-moving lines by days, the month-end count sheet (blind); each prints with its table inside; an error from the
 // server is said in the card; the storekeeper has no stock value and no money anywhere; on a phone nothing goes
 // sideways and every button is at least 44 px; both languages; no page or console errors.
@@ -56,7 +56,8 @@ test.before(async () => {
   lines.push({ materialId: film.id, variantId: '', counted: 3 });
   await asOwner('/api/admin/warehouse/opening', 'POST', { lines });
   await asOwner('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines: [{ materialId: tee.id, variantId: 'white|M', qty: 20 }] });
-  // A mug handed to Al Nour and back: 1 good, 1 spoiled, 1 missing (waits for Management).
+  // A mug handed to Al Nour and back: 1 good, 1 spoiled, 1 missing (the gap charged to Al Nour as the return is saved:
+  // no printing in house, picture 4a).
   await asOwner('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mug.id, qty: 1 }] });
   const order = await mugOrder();
   const vid = mug.lines.find((l) => l.colorId === 'white').id;
@@ -185,7 +186,11 @@ test('one item\'s moves by period and kind of note; the workshops\' losses; slow
   assert.match(rows[0][0], /مطبعة النور/);
   assert.deepStrictEqual(rows[0].slice(1, 7), ['3', '1', '0', '1', '1', '0']);
   assert.match(rows[0][7], /66\.7%/);
-  assert.match(rows[0][8], /2 waiting for Management/);
+  // (Who pays for the 2 lost: Al Nour, charged as the return was saved, 2 × EGP 36; nothing waits for Management.)
+  const losses = (await asOwner('/api/admin/warehouse/reports/workshops')).houses[0];
+  assert.deepStrictEqual([losses.charged, losses.chargedCost, losses.wasted, losses.gapWaiting], [2, 72, 0, 0]);
+  assert.match(rows[0][8], /paid 2 ?EGP\s72$/);
+  assert.doesNotMatch(rows[0][8], /waiting|Our waste/);
   doc = await printed(page);
   assert.match(await doc.textContent('table.wt tbody'), /مطبعة النور/);
 
@@ -237,6 +242,46 @@ test('the storekeeper: no stock value and no money; on a phone nothing goes side
     assert.doesNotMatch(await page.textContent('#wh-root .wh-rep-body'), /ج\.م/);
   }
   await shot(page, 'rep-sheet-ar-360');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('#282 F23: in English at 1366 every report fits the screen for Management (nothing sideways), with one place and with three; the item card at 360 too', async () => {
+  const sideways = async (page, where) => {
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const culprits = wide > 1 ? await page.$$eval('#wh-root *', (els) => els.filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 5).map((e) => `${e.tagName}.${e.className}`)) : [];
+    assert.ok(wide <= 1, `${where}: ${wide}px sideways (${culprits.join(', ')})`);
+  };
+  for (const more of [false, true]) {
+    if (more) {
+      // Two more places with long English names, and pieces on the way between two of them: the value report's
+      // columns (a column per place, «في الطريق», «عند المطابع والورش», the total) were 103 px wider than 1366.
+      const a = await asOwner('/api/admin/warehouse/places', 'POST', { name: 'Nasr City branch store and showroom', address: '12 Abbas El Akkad St' });
+      await asOwner('/api/admin/warehouse/places', 'POST', { name: 'Sheikh Zayed warehouse number two', address: 'Beverly Hills' });
+      const main = a.list.find((x) => x.production).id;
+      await asOwner('/api/admin/warehouse/transfers', 'POST', { from: main, to: a.added, lines: [{ materialId: ids.tee.id, variantId: 'white|M', qty: 2 }] });
+    }
+    const { ctx, page } = await open({ lang: 'en' });
+    for (const id of ['value', 'moves', 'ws', 'slow', 'sheet']) {
+      if (!(await page.$(`#wh-root [data-wh-rep="${id}"]`))) continue;
+      await report(page, id);
+      await sideways(page, `${more ? 'three places' : 'one place'}, ${id}`);
+    }
+    if (more) {
+      // (The table fits first: a column's name breaks between its words; it scrolls inside its card only past that.)
+      await report(page, 'value');
+      const fits = await page.$$eval('#wh-root [data-wh-rep-card="value"] .wh-rep-sec table.wt', (ts) => ts.map((x) => Math.round(x.getBoundingClientRect().width - x.parentElement.clientWidth)));
+      assert.ok(fits.length === 2 && fits.every((d) => d <= 1), `the value tables fit their card: ${fits}`);
+    }
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  }
+  // The item card on a phone, in English, with the three places.
+  const { ctx, page } = await open({ lang: 'en', width: 360 });
+  await page.click('#wh-root [data-wh-view="items"]');
+  await page.click(`#wh-root [data-wh-item="${ids.tee.id}"]`);
+  await page.waitForSelector('#wh-root .itp-pcards');
+  await sideways(page, 'the item card at 360');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

@@ -1,11 +1,11 @@
 'use strict';
 
-// «المخزن» → «صرف» and the production card, QA #215: a piece of several sizes × colours (a team's T-shirts) was shown as
-// its first line only («أبيض · S × ٤», the shelf of white S alone) while its state came from all of them. Now its card
-// says «POD-… · تيشيرت كلاسيك · ٥ مقاسات وألوان × ١٥», «مستني الخامة السادة» names the lines short («أبيض S ناقص ٢، …»), the
-// shelf and «اصرف ١٥» count every line, and the lines open with one tap with their quantities and codes; a piece of one
-// line stays as it was. The production card's warehouse line says the same (the card lists the lines itself). Arabic and English, computer and phone
-// (360 px: nothing sideways, 44 px to tap), no page errors.
+// The production card, QA #215: a piece of several sizes × colours (a team's T-shirts) was shown as its first line only
+// («أبيض · S × ٤», the shelf of white S alone) while its state came from all of them. Now «مستني الخامة السادة» names the
+// lines short («أبيض S ناقص ٢، …»; the card lists the lines itself). #300 (F4): both pieces are made at a printer or
+// workshop, so neither is on «المخزن» → «صرف» (for packing only; their blanks leave on the hand-over slip), which says
+// so with a link to «المطابع والورش»; on the production card no «اصرف» / «اصرف برضه», and a piece on the shelf has no
+// warehouse line at all. Arabic and English, computer and phone (360 px: nothing sideways, 44 px to tap), no page errors.
 const test = require('node:test');
 const assert = require('node:assert');
 const path = require('path');
@@ -74,7 +74,6 @@ async function open({ width = 1366, lang = 'ar' } = {}) {
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const card = (page, item) => page.locator(`#wh-root [data-wh-out-card="${item.id}"]`);
 const heights = (loc) => loc.evaluateAll((els) => els.filter((x) => x.offsetParent).map((x) => Math.round(x.getBoundingClientRect().height)));
-const lineCode = (vid) => tee.lines.find((l) => l.id === vid).code;
 
 for (const [lang, width] of [['ar', 1366], ['ar', 360], ['en', 360]]) {
   test(`#215 a piece of several sizes × colours on «صرف» and the production card: ${lang} ${width}`, async () => {
@@ -85,44 +84,31 @@ for (const [lang, width] of [['ar', 1366], ['ar', 360], ['en', 360]]) {
       await page.waitForSelector('#wh-root .parts [data-wh-view="out"]');
       await page.click('#wh-root .parts [data-wh-view="out"]');
       await page.waitForSelector('#wh-root .wh-o-cards');
-      const team = card(page, I.team);
-      const said = await team.textContent();
-      // The title counts its lines and all its pieces, not the first line's.
-      assert.match(said, A ? new RegExp(`${I.team.no} · تيشيرت كلاسيك، ٥ مقاسات وألوان × ١٥`) : new RegExp(`${I.team.no} · Classic T-Shirt · 5 sizes & colours × 15`));
-      assert.doesNotMatch(said, A ? /أبيض · S × ٤/ : /White · S × 4/);
-      // «مستني الخامة السادة» names the lines short, each by how many.
-      assert.match(said, A ? /مستني الخامة السادة\s*أبيض S ناقص ٢، أسود M ناقص ٢، أحمر XL ناقص ٥/ : /Waiting for its blank\s*White S 2 short, Black M 2 short, Red XL 5 short/);
-      assert.match(await team.locator('[data-wh-out-issue]').textContent(), A ? /اصرف برضه/ : /Issue anyway/);
-      // The lines, one tap away, with their quantities and codes.
-      const box = team.locator('.wh-o-lines');
-      assert.strictEqual(await box.locator('.wh-o-li').first().isVisible(), false, 'closed until tapped');
-      await box.locator('summary').click();
-      const lis = box.locator('.wh-o-li');
-      assert.strictEqual(await lis.first().isVisible(), true, 'open with one tap');
-      assert.strictEqual(await lis.count(), 5);
-      const first = await lis.nth(0).textContent();
-      assert.match(first, A ? /أبيض S/ : /White S/);
-      assert.match(first, new RegExp(lineCode('white|S')));
-      assert.match(first, A ? /× ٤/ : /× 4/);
-      assert.match(await lis.nth(4).textContent(), new RegExp(lineCode('red|XL')));
-      assert.match(await box.textContent(), A ? /ناقص ٥/ : /5 short/, 'a short line marked');
-      // A piece of one line stays as it was.
-      const one = await card(page, I.one).textContent();
-      assert.match(one, A ? new RegExp(`${I.one.no} · تيشيرت كلاسيك · أسود · S × ٢`) : new RegExp(`${I.one.no} · Classic T-Shirt · Black · S × 2`));
-      assert.match(one, A ? /على الرف ٩، محجوزين ليه ٢\s*جاهز للصرف/ : /Shelf 9 · 2 reserved for it\s*Ready to issue/);
-      assert.strictEqual(await card(page, I.one).locator('.wh-o-lines').count(), 0, 'one line: no list');
-      if (A) assert.doesNotMatch(await page.textContent('#wh-root .wh-o-cards'), /[٠-٩] ·|· [٠-٩]/, 'no «·» by an Arabic number');
+      // (#300, F4) Made at a printer or workshop: neither piece is on «صرف»; it says where their blanks leave.
+      assert.strictEqual(await card(page, I.team).count(), 0, 'a made job is never issued from «صرف»');
+      assert.strictEqual(await card(page, I.one).count(), 0);
+      const cards = await page.textContent('#wh-root .wh-o-cards');
+      assert.match(cards, A ? /مفيش قطع مدفوعة مستنية تتصرف للتغليف/ : /No paid piece is waiting to be issued to packing/);
+      assert.match(cards, A ? /الشغل اللي بيتعمل عند المطابع والورش مش هنا:/ : /Work made at printers & workshops is not here:/);
+      assert.strictEqual(await page.locator('#wh-root [data-wh-out-issue]').count(), 0);
+      const go = page.locator('#wh-root .wh-o-made [data-wh-view="ws"]');
+      assert.match(await go.textContent(), A ? /رايحة للمطابع والورش/ : /Going to printers & workshops/);
+      if (A) assert.doesNotMatch(cards, /[٠-٩] ·|· [٠-٩]/, 'no «·» by an Arabic number');
       assert.ok(await sideways(page) <= 1, 'nothing sideways');
-      if (width < 1000) for (const h of await heights(team.locator('summary, [data-wh-out-issue]'))) assert.ok(h >= 44, `${h}px to tap`);
+      if (width < 1000) for (const h of await heights(go)) assert.ok(h >= 44, `${h}px to tap`);
       if (SHOTS) await wholePage(page, path.join(SHOTS, `fix-out-lines-${lang}-${width}.png`));
 
-      // The production card's warehouse line: the same words, and its lines.
+      // The production card's warehouse line: «مستني الخامة السادة» names the lines short; no «اصرف برضه».
       await goTab(page, 'queue');
       await page.waitForSelector(`[data-job-row="${I.team.id}"] .wh-oline`);
       const line = page.locator(`[data-job-row="${I.team.id}"] .wh-oline`);
       assert.match(await line.textContent(), A ? /مستني الخامة السادة\s*أبيض S ناقص ٢، أسود M ناقص ٢، أحمر XL ناقص ٥/ : /Waiting for its blank\s*White S 2 short, Black M 2 short, Red XL 5 short/);
+      assert.doesNotMatch(await line.textContent(), A ? /أبيض · S × ٤/ : /White · S × 4/, 'all its lines, not the first');
       assert.strictEqual(await line.locator('.wh-o-lines').count(), 0, 'the production card lists the sizes × colours itself');
-      assert.match(await page.locator(`[data-job-row="${I.one.id}"] .wh-oline`).textContent(), A ? /على الرف ٩، محجوزين ليه ٢/ : /Shelf 9 · 2 reserved for it/);
+      assert.strictEqual(await page.locator(`[data-job-row="${I.team.id}"] [data-wh-out-issue]`).count(), 0, 'no «اصرف برضه» on a made job');
+      // A piece of one line, on the shelf: its blank leaves on the slip, so no warehouse line and no «اصرف».
+      assert.strictEqual(await page.locator(`[data-job-row="${I.one.id}"] .wh-oline`).count(), 0);
+      assert.strictEqual(await page.locator(`[data-job-row="${I.one.id}"] [data-wh-out-issue]`).count(), 0);
       assert.ok(await sideways(page) <= 1, 'the production card: nothing sideways');
       if (SHOTS) await wholePage(page, path.join(SHOTS, `fix-out-card-${lang}-${width}.png`));
       assert.deepStrictEqual(page.errors, []);

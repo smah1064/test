@@ -74,7 +74,8 @@ const L = {
     openAdmin: 'افتح لوحة الإنتاج', track: 'تابع طلبك',
     thanksSubject: (n) => `تم استلام طلبك رقم ${n} · إبداع`,
     thanksHi: (name) => `أهلًا ${name}،`,
-    thanksBody: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نطبع كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
+    // (#264: no customer text says we print it: every order reads «نعمل» / "make".)
+    thanksBody: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
     thanksBodyMade: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
     adminSubject: (n, total) => `طلب جديد ${n} · ${total}`,
     sides: ' + ', dir: 'rtl', test: 'رسالة تجريبية من متجرك: الإشعارات شغالة ✅',
@@ -94,6 +95,7 @@ const L = {
     delivery: 'التوصيل', express: '⚡ توصيل سريع', expressAdmin: '⚡ توصيل سريع: خلال يومين عمل',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(d.days, 'يوم', 'يومين', 'أيام', 'يوم')} عمل (حتى ${by})`,
     deliveryAfterPay: (d) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(Number(d.days) || 5, 'يوم', 'يومين', 'أيام', 'يوم')} عمل من تأكيد الدفع`,
+    deliveryAfterApproval: (d) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(Number(d.days) || 5, 'يوم', 'يومين', 'أيام', 'يوم')} عمل من موافقتك على بروفة اللمعة`, // (#306 P2)
   },
   en: {
     newOrder: 'New order', items: (n) => enCount(n, 'item'), brand: 'ebda3',
@@ -102,7 +104,7 @@ const L = {
     openAdmin: 'Open the production dashboard', track: 'Track your order',
     thanksSubject: (n) => `We received your order no. ${n} · ebda3`,
     thanksHi: (name) => `Hi ${name},`,
-    thanksBody: 'Thank you for your order! We have received it and will print each item just for you. We will contact you before shipping.',
+    thanksBody: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.',
     thanksBodyMade: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.',
     adminSubject: (n, total) => `New order ${n} · ${total}`,
     sides: ' + ', dir: 'ltr', test: 'Test message from your shop: notifications are working ✅',
@@ -118,6 +120,7 @@ const L = {
     delivery: 'Delivery', express: '⚡ Express delivery', expressAdmin: '⚡ EXPRESS: deliver within 2 business days',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${d.days} business day${d.days === 1 ? '' : 's'} (by ${by})`,
     deliveryAfterPay: (d) => { const n = Number(d.days) || 5; return `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${n} business day${n === 1 ? '' : 's'} of confirmed payment`; },
+    deliveryAfterApproval: (d) => { const n = Number(d.days) || 5; return `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${n} business day${n === 1 ? '' : 's'} of your approval of the gloss proof`; }, // (#306 P2)
   },
 };
 /**
@@ -166,7 +169,8 @@ function itemLine(it, lang) {
   // A plain item (sold unprinted, kind 'blank'): no print side, and pieces rather than copies (QA 28 Nov).
   const blank = it.kind === 'blank';
   // (A booklet's many pages: their count, «٣٢ صفحة», not 32 names. Management, 1 Dec 2026.)
-  const sides = photoset || blank ? '' : (it.sides || []).length > 4 ? t.pages(it.sides.length) : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
+  const printed = (it.sides || []).filter((s) => !(s && s.process === 'spot-uv')); // ed: raised gloss (#306): a gloss layer is no side of the customer's (the cart and the order page leave it out too)
+  const sides = photoset || blank ? '' : printed.length > 4 ? t.pages(printed.length) : printed.map((s) => name(s && s.name)).filter(Boolean).join(t.sides); // ed: raised gloss (#306): the printed sides only
   const lines = Array.isArray(it.quantities) ? it.quantities.filter((l) => l && Number(l.qty) > 0) : [];
   const parts = [name(it.productName)];
   if (lines.length) {
@@ -208,6 +212,13 @@ const deliveryText = (order, lang) => {
   if (waitsForPay(order) || !d.by) return L[lang].deliveryAfterPay(d);
   return L[lang].deliveryLine(d, dayOf(d.by, lang));
 };
+/**
+ * An order with an item whose gloss our team places, not approved by her yet: no date, it counts from her approval of
+ * the team's proof (delivery.afterApproval, else the items). In her emails only; the staff's copies stay as above. (#306 P2)
+ */
+const teamWaits = (order) => Boolean(order && order.delivery && (order.delivery.afterApproval
+  || (Array.isArray(order.items) && order.items.some((it) => it && it.glossTeam && !it.glossTeam.approvedAt && !it.cancelled))));
+const custDeliveryText = (order, lang) => (teamWaits(order) ? L[lang].deliveryAfterApproval(order.delivery) : deliveryText(order, lang));
 const addressOf = (c, lang) => [c.address, c.city, govName(c.governorate, lang)].filter(Boolean).join(lang === 'ar' ? '، ' : ', ');
 
 /** How the order is paid, after its total: in advance (the only way since 1 Dec 2026). */
@@ -284,7 +295,7 @@ function emailHtml(order, links, lang, forAdmin) {
         ${sum(order.delivery && order.delivery.speed === 'express' ? `${t.shipping} (${t.express})` : t.shipping, order.shipping ? money(order.shipping, lang) : t.free)}
         ${sum(`${t.total} (${payWord(t)})`, money(order.total, lang), true)}
       </table>
-      ${order.delivery ? `<p style="margin:12px 0 0;font-weight:700">🚚 ${esc(deliveryText(order, lang))}</p>` : ''}
+      ${order.delivery ? `<p style="margin:12px 0 0;font-weight:700">🚚 ${esc(forAdmin ? deliveryText(order, lang) : custDeliveryText(order, lang))}</p>` : ''}
       ${details}${guar}
       ${button}
     </div>
@@ -303,7 +314,7 @@ const emailText = (order, links, lang, forAdmin) => {
     ...(order.discount ? [`${t.discount}${order.coupon ? ` (${order.coupon.code})` : ''}: -${money(order.discount, lang)}`] : []),
     `${order.delivery && order.delivery.speed === 'express' ? `${t.shipping} (${t.express})` : t.shipping}: ${order.shipping ? money(order.shipping, lang) : t.free}`,
     `${t.total} (${payWord(t)}): ${money(order.total, lang)}`,
-    deliveryText(order, lang),
+    forAdmin ? deliveryText(order, lang) : custDeliveryText(order, lang),
     forAdmin ? `${t.customer}: ${c.name} · ${c.phone}${c.email ? ' · ' + c.email : ''}\n${t.address}: ${addressOf(c, lang)}${c.notes ? `\n${t.notes}: ${c.notes}` : ''}` : `${t.address}: ${addressOf(c, lang)}`,
     ...(!forAdmin ? ['', guarantee(order, lang, links.base).text] : []),
     '',
@@ -749,7 +760,7 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
     : ar
       ? {
         subject: kind === 'proof' ? `طلبك رقم ${custNo(order.number, 'ar')}: محتاجين موافقتك على البروفة` : `طلبك رقم ${custNo(order.number, 'ar')}: محتاج تعديل قبل الطباعة`,
-        lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان نبدأ الطباعة.` : `راجعنا ${product} ومحتاج تعديل قبل ما نطبعه.`,
+        lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان الطباعة تبدأ.` : `راجعنا ${product} ومحتاج تعديل قبل ما يتطبع.`,
         button: kind === 'proof' ? 'راجع البروفة' : 'افتح الطلب',
         noteLabel: 'رسالة من إبداع:',
         order: 'صفحة طلبك:',
@@ -757,7 +768,7 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
       }
       : {
         subject: kind === 'proof' ? `Order no. ${custNo(order.number, 'en')}: please approve your proof` : `Order no. ${custNo(order.number, 'en')}: a change is needed before printing`,
-        lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so we can print.` : `We checked your ${product} and something needs changing before we print.`,
+        lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so printing can start.` : `We checked your ${product} and something needs changing before it is printed.`,
         button: kind === 'proof' ? 'Check the proof' : 'Open your order',
         noteLabel: 'Message from ebda3:',
         order: 'Your order page:',
@@ -846,8 +857,7 @@ function paymentConfirmed(order, { origin } = {}) {
     const due = round2(p.amount != null ? p.amount : order.total);
     const got = receivedSum(p);
     const extra = got > due ? round2(got - due) : 0;
-    const made = madeOrder(order);
-    const dlv = order.delivery ? deliveryText(order, lang) : '';
+    const dlv = order.delivery ? custDeliveryText(order, lang) : ''; // (a team order: from her approval of the proof, #306 P2)
     const ar = lang === 'ar';
     return customerCard(order, lang, {
       icon: '✅',
@@ -855,7 +865,7 @@ function paymentConfirmed(order, { origin } = {}) {
       paras: [
         ar ? `اتأكدنا من تحويلك ووصلنا المبلغ كامل (${money(due, lang)})، وطلبك رقم ${n} اتدفع.` : `We have confirmed your transfer and received the full amount (${money(due, lang)}). Your order no. ${n} is paid.`,
         extra ? (ar ? `حوّلت ${money(got, lang)}، والـ${money(extra, lang)} الزيادة اتحفظت رصيد لطلبك الجاي.` : `You sent ${money(got, lang)}. The extra ${money(extra, lang)} is saved as credit for your next order.`) : '',
-        ar ? (made ? 'هنبدأ نعمل كل قطعة مخصوص ليك.' : 'هنبدأ نطبع كل قطعة مخصوص ليك.') : (made ? 'We will now make each item just for you.' : 'We will now print each item just for you.'),
+        ar ? 'هنبدأ نعمل كل قطعة مخصوص ليك.' : 'We will now make each item just for you.', // (#264: printed or made, the same words)
         dlv ? `🚚 ${dlv}` : '',
       ],
       buttons: [[links.track, W[lang].track], [links.invoice, W[lang].invoice]],
@@ -983,6 +993,28 @@ function refundRecorded(order, refund, { origin } = {}) {
   });
 }
 
+/**
+ * A refund recorded by mistake and taken back (Management, 4 Dec 2026, #278 option B): the customer, who was emailed
+ * the amount, is told it was a mistake and what has really come back from the order so far (`order` already without it).
+ */
+function refundCorrected(order, refund, { origin } = {}) {
+  return customerEmail('refund correction', order, origin, (lang, links) => {
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const amount = round2(refund && refund.amount);
+    const left = round2((order.refunds || []).reduce((s, r) => s + (Number(r && r.amount) || 0), 0));
+    return customerCard(order, lang, {
+      subject: ar ? `إبداع: تصحيح على استرجاع طلبك رقم ${n}` : `A correction about the refund on your order no. ${n} · ebda3`,
+      paras: [
+        ar ? `استرجاع ${money(amount, lang)} على طلبك رقم ${n} اتسجّل بالغلط. اللي رجعلك من الطلب ده لحد دلوقتي: ${money(left, lang)}.`
+          : `The refund of ${money(amount, lang)} on your order no. ${n} was recorded by mistake. What you've had back from this order so far: ${money(left, lang)}.`,
+        ar ? 'لو عندك أي سؤال، رد على الإيميل ده.' : 'If you have any question, just reply to this email.',
+      ],
+      buttons: [[links.track, W[lang].track], [links.invoice, W[lang].invoice]],
+    });
+  });
+}
+
 /** A piece made again after a problem is on its way (Get help → "Make it again": QA #80), with its tracking if any. */
 function againShipped(order, item, { origin } = {}) {
   return customerEmail('newPiece', order, origin, (lang, links) => {
@@ -994,7 +1026,8 @@ function againShipped(order, item, { origin } = {}) {
     return customerCard(order, lang, {
       subject: ar ? `طلبك رقم ${n}: القطعة الجديدة في الطريق` : `Order no. ${n}: your new piece is on its way · ebda3`,
       paras: [
-        ar ? `عملنالك ${product} من جديد، واتشحن ودلوقتي في الطريق ليك.` : `We made your ${product} again, and it has shipped: it is on its way to you.`,
+        // (QA #333: passive, as #259: no customer text says we make it ourselves.)
+        ar ? `${product} اتعمل من جديد مخصوص ليك، واتشحن ودلوقتي في الطريق ليك.` : `Your ${product} was made again just for you, and it has shipped: it is on its way to you.`,
         a.courier ? `${t.courier}: ${a.courier}` : '',
         a.trackingNumber ? { text: `${t.trackingNumber}: ${a.trackingNumber}`, html: `${esc(t.trackingNumber)}: <span dir="ltr">${esc(a.trackingNumber)}</span>` } : '',
         ar ? 'مفيش حاجة تدفعها. لو عندك أي سؤال، رد على الإيميل ده.' : 'There is nothing to pay. If you have any question, just reply to this email.',
@@ -1040,4 +1073,4 @@ function problemAnswered(order, what, { origin } = {}) {
   });
 }
 
-module.exports = { paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, refundCorrected, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

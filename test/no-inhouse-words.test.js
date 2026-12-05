@@ -67,8 +67,12 @@ test('the paid box: "We\'ve started on your order" once the order is being made,
   assert.deepStrictEqual(both('pay.started'), ["We've started on your order.", 'بدأنا نجهّز طلبك.']);
   assert.deepStrictEqual(both('pay.printingSoon'), ['Printing starts soon.', 'الطباعة هتبدأ قريب.']);
   const src = read('public/order.html');
-  assert.match(src, /const started = \['in_production', 'shipped', 'delivered'\]\.includes\(o\.status\);/);
-  assert.match(src, /t\(started \? 'pay\.started' : 'pay\.printingSoon'\)/);
+  // (Once shipped or delivered: the payment line only, the tracking card says where the order is. #275 option A.)
+  assert.match(src, /const left = \['shipped', 'delivered'\]\.includes\(o\.status\);/);
+  assert.match(src, /const started = o\.status === 'in_production';/);
+  assert.match(src, /\$\{left \? '' : `<p>\$\{esc\(t\(started \? 'pay\.started' : 'pay\.printingSoon'\)\)\}<\/p>`\}/);
+  // The dashboard's «الطلب مستني يتبعت…» line: before shipping only.
+  assert.match(read('public/js/admin.js'), /o\.delivery && o\.delivery\.by && !isShipped\(o\) && !o\.cancelled \? `<p class="small">\$\{esc\(t\('dpay\.paidFrom'/);
 });
 
 test('the home page\'s steps, its lead and the footer', () => {
@@ -94,8 +98,10 @@ test('no customer text says our own press, "one at a time / one by one", "not ba
       assert.doesNotMatch(x, /بنراجعه بنفسنا|we check it ourselves/i, `${k}: ${x}`);
     }
   }
-  // What stays: "printed just for you".
-  assert.match(S['hm.lead'][0], /printed just for you/);
+  // (#253: no customer text says we print it: the home lead, the design page's price note, the size guide, the invoice.)
+  assert.match(S['hm.lead'][0], /Real products, made just for you\.$/);
+  assert.match(S['hm.lead'][1], /منتجات حقيقية، بتتعمل مخصوص ليك\.$/);
+  assert.deepStrictEqual(both('design.priceNote'), ['Made just for you', 'بيتعمل مخصوص ليك']);
   for (const k of ['panel.oneOff', 'panel.oneOff.make']) assert.deepStrictEqual(both(k), ['Produced just for you', 'بينتج مخصوص ليك']); // (#246)
 });
 

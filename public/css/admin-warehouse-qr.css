@@ -44,6 +44,13 @@
 .whm .wh-rep-f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--ink2);min-width:0}
 .whm .wh-rep-f input,.whm .wh-rep-f select{min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;font:inherit;font-weight:400;color:var(--ink);max-width:100%}
 .whm .wh-rep-item{flex:1 1 240px}
+/* #282 F23: a report with many columns (several places, printers & workshops; English's longer words) scrolls inside
+   its card, never the page. (On a phone the tables stack, and printing keeps the whole table.) */
+/* A column's name may break between its words (a place's long name), so the table fits first. */
+.whm :is(.wh-rep,.wh-rep-print) table.wt th{white-space:normal}
+@media screen and (min-width:701px){
+ .whm .wh-rep-body,.whm .wh-rep-sec{overflow-x:auto}
+}
 .whm .wh-rep-item select{width:100%}
 .whm .wh-rep .wnum b small.wh-rep-u{display:inline;font-size:12.5px;font-weight:400;color:var(--ink2)}
 .whm .wh-rep-kinds .wchip{min-height:36px;font-weight:700}

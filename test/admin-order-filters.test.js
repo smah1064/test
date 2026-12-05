@@ -232,6 +232,13 @@ test('payment, delivery speed, governorate and product filters', () => {
   assert.deepStrictEqual(with_({ product: 'tshirt' }), [express.number, old.number].sort(), 'any of its items');
   assert.deepStrictEqual(with_({ product: 'mug' }), [paid.number, express.number].sort());
   assert.deepStrictEqual(with_({ product: 'tshirt', pay: 'unpaid', speed: 'express', q: 'mona' }), [express.number], 'all together');
+  // #282 F18: «مستنية الدفع» leaves a cancelled order out; «تحويل مستني مراجعة» lists the transfers to check only.
+  const gone = order({ cancelled: { at: '2026-11-20T10:00:00Z' }, payment: { method: 'instapay', status: 'awaiting' } });
+  const check = order({ payment: { method: 'instapay', status: 'checking' } });
+  const both = [paid, express, old, gone, check];
+  const of2 = (f) => ids(run(both, f).list).sort();
+  assert.ok(!of2({ pay: 'unpaid' }).includes(gone.number), 'no cancelled order waits for its money');
+  assert.deepStrictEqual(of2({ pay: 'check' }), [check.number]);
   // The lists offer what the orders have, by name.
   const c = F.choices(all);
   assert.deepStrictEqual(plain(c.gov), [{ value: 'cairo', label: 'Cairo' }, { value: 'giza', label: 'Giza' }]);
@@ -273,6 +280,9 @@ test('sort: newest first (default), oldest first, due date soonest (delivered af
   assert.deepStrictEqual(ids(run(all, { sort: 'old' }).list), [done, d, a, c, b].map((o) => o.number));
   // Same day due: the older order first.
   assert.deepStrictEqual(ids(run(all, { sort: 'due' }).list), [d, b, a, c, done].map((o) => o.number));
+  // #282: a cancelled order (its customer's day past) goes last, with the delivered ones.
+  const gone = order({ createdAt: '2026-11-18T10:00:00Z', cancelled: { at: '2026-11-19T10:00:00Z' }, delivery: { speed: 'standard', by: '2026-11-20' } });
+  assert.strictEqual(ids(run([...all, gone], { sort: 'due' }).list)[0], d.number);
   // Sorting never changes the list it was given.
   assert.deepStrictEqual(ids(all), [b, c, a, d, done].map((o) => o.number));
 });

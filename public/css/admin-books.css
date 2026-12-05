@@ -517,3 +517,6 @@ dialog.bk-mysheet .bk-sheet-head .btn { min-height: 44px; }
   body.bk-print-box #bk-box .ac-refill, body.bk-print-box #bk-box input, body.bk-print-box #bk-box .ac-th { display: none !important; }
   body.bk-print-box #bk-box { box-shadow: none; border: 0; }
 }
+
+/* #320: an order or receipt number in an account's lines stays whole («POD-1006», «IN-00001»), never «POD-» / «1006». */
+.bk-nobr { white-space: nowrap; unicode-bidi: isolate; }

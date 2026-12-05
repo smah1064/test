@@ -115,6 +115,7 @@ Studied across the whole site (production, warehouse, books, customer pages, rol
 - **The item steps** on the order page and in emails (§2): `item.queued/printing/printed` and their `.make` versions.
 - **The proof email:** "Message from the print shop" becomes "Message from ebda3" (`notify.js:762`).
 - **What stays as is:** "printed just for you", "we print what you approved", the design check before printing, and the guarantees ("we make it again"). The privacy page already names the printer or workshop that makes the item.
+- **Changed later (owner, 4 Dec 2026, #259):** the customer texts that say "we print" (eighteen: the proof, home, guarantee, photo, rights, privacy, calendar and change-needed email texts) now say it neutrally («قبل ما يتطبع» / "before it's printed"; the guarantee «نعملهالك تاني»). "Printed / made just for you" follows #246 and #253. The dashboard's "print queue" texts now say «مستني يتبعت» / "waiting to be sent".
 
 ### 3.5 Roles, team and docs
 

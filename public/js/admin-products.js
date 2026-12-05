@@ -104,7 +104,8 @@
     return cc && zz ? `${s.n}-${cc}-${zz}` : '';
   }
   const SKU_SHOWN = 16; // the codes table's rows before «اعرض الكل»
-  const norm = (s) => String(s || '').toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+  // (#311: Arabic digits as Latin ones too: the names are stored «كانز 16» and shown «كانز ١٦».)
+  const norm = (s) => latinDigits(s).toLowerCase().replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
   // A deleted added product stays in the server's list until it restarts (old orders), with no edit: leave it out.
   const products = () => (S.data ? S.data.products.filter((p) => p.builtIn || p.edit) : []);
   const catName = (id) => tr(((S.data && S.data.categories.find((c) => c.id === id)) || {}).name || id);
@@ -312,10 +313,11 @@
     if (!p.sizes.some((z) => !z.off && !z.soldOut)) return t('pm.st.noSize');
     return t('pm.st.notShown');
   }
-  function statusPill(p) {
+  /** The product's state as a tag. In the list (`row`) the normal state, in the shop, has no tag (#295). */
+  function statusPill(p, { row = false } = {}) {
     if (!canEdit(p)) return pill('pm-pill-muted', t('pm.st.ownPage'));
     // Back from a pause on its day: in the shop, with a small "back since".
-    if (p.visible) return pill('pm-pill-live', t('pm.st.live')) + (p.pausedUntilPassed ? pill('pm-pill-muted', t('pm.st.backSince', { date: dayText(p.showAgainOn) })) : '');
+    if (p.visible) return (row ? '' : pill('pm-pill-live', t('pm.st.live'))) + (p.pausedUntilPassed ? pill('pm-pill-muted', t('pm.st.backSince', { date: dayText(p.showAgainOn) })) : '');
     if (isArchived(p)) return pill('pm-pill-removed', t('pm.st.retired'), p.hiddenNote || '');
     if (isPaused(p) && !isNew(p)) return pill('pm-pill-hidden', pausedText(p), p.hiddenNote || '') + (p.showAgainOn ? pill('pm-pill-back', t('pm.st.backOn', { date: dayText(p.showAgainOn) })) : '');
     return pill('pm-pill-hidden', whyHidden(p), p.hiddenNote || '');
@@ -329,13 +331,11 @@
       : `<button class="${cls}" type="button" data-pm-act="pause" data-id="${id}">${esc(t('pm.pause'))}</button>`)
       + `<button class="${cls} pm-btn-stop" type="button" data-pm-act="stop" data-id="${id}">${esc(t('pm.stopSelling'))}</button>`;
   }
-  /** A row's quick button: Pause, Show in the shop, or Sell again (Stop selling is one tap further, behind "⋯"). */
-  function quickBtn(p) {
+  /** A row's status item behind "⋯": Pause, Show in the shop, or Sell again (above Stop selling; #295). */
+  function quickItem(p) {
     const id = esc(p.id);
-    if (isArchived(p)) return `<button class="btn btn-sm pm-btn-ok" type="button" data-pm-act="sell-again" data-id="${id}">${esc(t('pm.sellAgain'))}</button>`;
-    return isPaused(p)
-      ? `<button class="btn btn-sm pm-btn-ok" type="button" data-pm-act="show" data-id="${id}">${esc(t('pm.show'))}</button>`
-      : `<button class="btn btn-sm" type="button" data-pm-act="pause" data-id="${id}">${esc(t('pm.pause'))}</button>`;
+    const [act, key] = isArchived(p) ? ['sell-again', 'pm.sellAgain'] : isPaused(p) ? ['show', 'pm.show'] : ['pause', 'pm.pause'];
+    return `<button type="button" class="pm-menu-item" data-pm-act="${act}" data-id="${id}">${esc(t(key))}</button>`;
   }
   /**
    * What the product's stock says: null when not counted; { kind: 'whole', total } for one count;
@@ -540,7 +540,7 @@
     const arch = S.filter === 'archived';
     document.getElementById('pm-count').textContent = !list.length ? '' : arch && shown.length === list.length ? t('pm.countArchived', { n: POD.num(list.length) }) : t('pm.showing', { a: POD.num(shown.length), b: POD.num(list.length) });
     const waits = new Set(waitingAll().map(waitingId).filter(Boolean));
-    // (The rows are drawn again: a row's button that had the keyboard gets it back.)
+    // (The rows are drawn again: the row's control that had the keyboard gets it back: its picture, or its "⋯".)
     const had = document.activeElement && box.contains(document.activeElement) ? document.activeElement : null;
     const hadRow = had && had.closest('.pm-row');
     box.classList.toggle('is-empty', !list.length);
@@ -549,7 +549,7 @@
         : `<div class="na-empty pm-empty"><b>${esc(t('pm.noneTitle'))}</b>${esc(t('pm.noneText'))}<div class="pm-empty-btn"><button type="button" class="btn" data-pm-act="clear">${esc(t('pm.clear'))}</button></div></div>`;
     if (hadRow) {
       const again = box.querySelector(`.pm-row[data-id="${CSS.escape(hadRow.dataset.id)}"]`);
-      const b = again && ((had.dataset.pmAct && again.querySelector(`.pm-row-acts [data-pm-act="${had.dataset.pmAct}"]`)) || (had.dataset.pmMenu && again.querySelector('.pm-dots')) || again.querySelector('.pm-row-acts .btn'));
+      const b = again && ((had.classList.contains('pm-thumb') && again.querySelector('.pm-thumb:not([disabled])')) || rowKey(again));
       if (b) b.focus({ preventScroll: true });
     }
     const left = list.length - shown.length;
@@ -564,17 +564,19 @@
     const id = esc(p.id);
     const from = p.builtIn ? null : products().find((x) => x.id === p.base);
     const line2 = `${catName(p.category)}${p.builtIn ? '' : `${SEP()}${t('pm.addedFrom', { name: (from && tr(from.name)) || p.base })}`}`;
-    // Behind "⋯": the shop's page, a new product from this one, and Stop selling (kept away from Pause).
+    // Behind "⋯" (#295): the shop's page, a new product from this one, Pause (Show in the shop on a paused product,
+    // Sell again on a stopped one), and Stop selling, red and last. Each only for whoever may do it.
     const menu = [
       p.visible && !p.kind ? `<a class="pm-menu-item" href="/product?id=${enc(p.id)}" target="_blank" rel="noopener">${esc(t('pm.viewShop'))} <span aria-hidden="true">↗</span></a>` : '',
       editing() && edit && !(p.kind || p.drinkware) ? `<button type="button" class="pm-menu-item" data-pm-act="copy" data-id="${id}">${esc(t('pm.copy'))}</button>` : '',
+      editing() && edit ? quickItem(p) : '',
       editing() && edit && !isArchived(p) ? `<button type="button" class="pm-menu-item pm-menu-danger" data-pm-act="stop" data-id="${id}">${esc(t('pm.stopSelling'))}</button>` : '',
     ].join('');
-    const acts = !edit ? `<span class="muted small">${esc(t('pm.bookNote'))}</span>`
-      : !editing() ? `<button class="btn btn-sm btn-dark" type="button" data-pm-act="edit" data-id="${id}">${esc(t('role.view'))}</button>`
-        : `<button class="btn btn-sm btn-dark" type="button" data-pm-act="edit" data-id="${id}">${esc(t('pm.edit'))}</button>${quickBtn(p)}`;
+    // The whole row opens the product (its picture is the row's one real control, for the keyboard and screen
+    // readers); a product kept on its own page is not opened here: its note instead.
+    const acts = edit ? '' : `<span class="muted small">${esc(t('pm.bookNote'))}</span>`;
     return `
-      <article class="na-row pm-row ${p.visible ? '' : 'is-off'}" data-id="${id}">
+      <article class="na-row pm-row${p.visible ? '' : ' is-off'}${edit ? ' is-tap' : ' is-own'}" data-id="${id}">
         <button type="button" class="pm-thumb" ${edit ? `data-pm-act="edit" data-id="${id}"` : 'disabled'} aria-label="${esc(t(editing() ? 'pm.edit' : 'role.view'))}: ${esc(tr(p.name))}">
           <img src="${esc(picOf(p))}" alt="" loading="lazy">
         </button>
@@ -583,10 +585,29 @@
           <span class="pm-line2">${esc(line2)}</span>
         </div>
         <span class="pm-price">${esc(t('pm.priceFrom', { price: priceFrom(p) }))}</span>
-        <div class="pm-pills">${statusPill(p)}${stockPill(p)}${needPills(p)}${waits ? pill('pm-pill-wait', t(owner() ? 'pm.wait.tagYours' : 'pm.wait.tagMine')) : ''}</div>
+        <div class="pm-pills">${statusPill(p, { row: true })}${stockPill(p)}${needPills(p)}${waits ? pill('pm-pill-wait', t(owner() ? 'pm.wait.tagYours' : 'pm.wait.tagMine')) : ''}</div>
         <div class="pm-row-acts">${acts}${menu ? `<button type="button" class="btn btn-sm pm-dots" data-pm-menu="${id}" aria-haspopup="true" aria-expanded="false" aria-controls="pm-menu-${id}" aria-label="${esc(t('pm.more'))}: ${esc(tr(p.name))}"><span aria-hidden="true">⋯</span></button>` : ''}</div>
         ${menu ? `<div class="pm-menu" id="pm-menu-${id}" hidden>${menu}</div>` : ''}
       </article>`;
+  }
+  /** A row's keyboard stop after its list closed or an action from it: its "⋯" (or its picture when it has none). */
+  const rowKey = (row) => row.querySelector('.pm-dots') || row.querySelector('.pm-thumb:not([disabled])');
+  /**
+   * After an action from a row's "⋯" the keyboard goes back to that row's "⋯" (#295): once the action's question
+   * closes (another may follow it: "Pause instead"), and only if nothing else has taken it.
+   */
+  function focusRow(id) {
+    const go = () => {
+      const open = document.querySelector('dialog[open]');
+      if (open) return void open.addEventListener('close', () => setTimeout(go, 0), { once: true });
+      if (!root || S.view !== 'list') return;
+      const ae = document.activeElement;
+      if (ae && ae !== document.body && ae.isConnected && !(ae.closest && ae.closest('#pm-rows'))) return;
+      const row = root.querySelector(`#pm-rows .pm-row[data-id="${CSS.escape(id)}"]`);
+      const b = row && rowKey(row);
+      if (b) b.focus({ preventScroll: true });
+    };
+    go();
   }
   // The short list behind a row's "⋯": one open at a time; a click elsewhere or Esc closes it.
   function closeMenus(keep) {
@@ -714,9 +735,8 @@
   function afterStatus(P) {
     if (S.view === 'list') {
       renderRows();
-      // (the row was drawn again: the keyboard goes back to its first button)
-      const b = root.querySelector(`.pm-row[data-id="${CSS.escape(P.id)}"] .pm-row-acts .btn`);
-      if (b && (!document.activeElement || document.activeElement === document.body)) b.focus({ preventScroll: true });
+      // (the row was drawn again: the keyboard goes back to its "⋯")
+      focusRow(P.id);
     } else if (S.P && S.P.id === P.id) refreshStatus(P);
   }
   /**
@@ -2644,6 +2664,21 @@
   function onClick(e) {
     const dots = e.target.closest('[data-pm-menu]');
     if (dots && root.contains(dots)) return toggleMenu(dots);
+    // A row of the list opens its product on a tap anywhere on it (#295): the rest of the row forwards the click to
+    // its picture, the row's one real control. "⋯" and its list never open it; with a list open, a tap outside it
+    // only closes the list (the document's listener does); selecting the name's text doesn't open it either.
+    const pmRow = e.target.closest('#pm-rows .pm-row');
+    if (pmRow && root.contains(pmRow)) {
+      const inMenu = e.target.closest('.pm-menu');
+      if (!inMenu && root.querySelector('#pm-rows .pm-menu:not([hidden])')) return undefined;
+      if (!inMenu && !e.target.closest('button, a, input, select, textarea, label, summary')) {
+        const go = pmRow.querySelector('.pm-thumb[data-pm-act="edit"]:not([disabled])');
+        const sel = window.getSelection ? window.getSelection() : null;
+        const picking = sel && !sel.isCollapsed && sel.anchorNode && pmRow.contains(sel.anchorNode);
+        if (go && !picking) go.click();
+        return undefined;
+      }
+    }
     // A link to a section opens its group first (the section may be off screen with another group showing).
     const link = e.target.closest('a[href^="#pm-sec-"], [data-pm-jump]');
     if (link && root.contains(link)) {
@@ -2674,6 +2709,19 @@
     const id = a.dataset.id;
     const p = id ? products().find((x) => x.id === id) || (S.P && S.P.id === id ? S.P : null) : S.P;
     const afterQuick = afterStatus;
+    // An item of a row's "⋯": the keyboard waits on that "⋯" (a question asked returns it there), and comes back to
+    // it once the action is done (#295).
+    const menuRow = a.closest('#pm-rows .pm-menu') && a.closest('.pm-row');
+    if (menuRow) {
+      const b = menuRow.querySelector('.pm-dots');
+      if (b) b.focus({ preventScroll: true });
+      if (act === 'pause' || act === 'stop') {
+        const r = (act === 'pause' ? pauseDialog : stopDialog)(p, afterQuick);
+        focusRow(menuRow.dataset.id);
+        return r;
+      }
+      if (act === 'show' || act === 'sell-again') return showInShop(p, afterQuick).then(() => focusRow(menuRow.dataset.id));
+    }
     switch (act) {
       case 'new': return newDialog(null);
       case 'copy': return newDialog(p);
@@ -2686,7 +2734,7 @@
         S.limit += PAGE;
         renderRows();
         const next = root.querySelectorAll('#pm-rows .pm-row')[had];
-        const b = next && next.querySelector('.pm-row-acts .btn, .pm-thumb:not([disabled])');
+        const b = next && (next.querySelector('.pm-thumb:not([disabled])') || rowKey(next));
         if (b) b.focus({ preventScroll: true });
         return undefined;
       }

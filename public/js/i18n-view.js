@@ -18,7 +18,7 @@ Object.assign(window.POD_STRINGS, {
   'view.imgFailed': ['This picture didn\'t load. Tap to try again.', 'الصورة دي محمّلتش. دوس عليها عشان نجرّب تاني.'],
   // After the last page, and in the footer.
   'view.endTitle': ['That\'s the last page', 'دي آخر صفحة'],
-  'view.likeIt': ['Like it? Design your own and we\'ll print it for you.', 'عجبك؟ صمّم بتاعك واحنا نطبعهولك.'],
+  'view.likeIt': ['Like it? Design your own and it\'s made for you.', 'عجبك؟ صمّم بتاعك وهيتعمل مخصوص ليك.'],
   'view.makeOwn': ['Make your own on ebda3', 'اعمل تصميمك على إبداع'],
   'view.makeOwnShort': ['Make your own', 'اعمل تصميمك'],
   'view.made': ['Made on ebda3', 'معمول على إبداع'],

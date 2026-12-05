@@ -69,6 +69,9 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 - **Date / who:** 2 Dec 2026, Management (#202, answer 10).
 - **Choice:** good / spoiled / missing on return; each gap goes to Management: the workshop pays (taken off what
   we owe it) or it is our waste. Always Management's decision (no tick changes this).
+- **Changed 3 Dec 2026 (W-93, «no printing in house», N-3, picture `ni-w4a`):** the printer or workshop pays **by
+  default**, booked as the return is saved, with no decision to wait for; Management alone can make it ours (whole or
+  piece by piece). A gap saved before then still waits for him.
 - **Test:** stage 3: `test/wh-house.test.js`, `test/wh-workshops.test.js` (how: W-42 to W-47).
 
 ### W-11. Printing supplies and packaging: issued in bulk
@@ -77,6 +80,7 @@ The "Test" lines are filled in as each stage is built (stage numbers are the pla
 - **Test:** stage 2.
 
 ### W-12. Ready-made products: internal only
+- **Changed 3 Dec 2026 (W-94): ready-made pieces only as returned items** («منتج جاهز (مرتجع)»); none made ahead.
 - **Date / who:** 2 Dec 2026, Management (#202, answer 12).
 - **Choice:** customers see nothing different; a ready piece fills a matching paid item.
 - **Test:** stage 4: `test/wh-control.test.js` «a ready-made piece…», `test/wh-control-routes.test.js` (how: W-52).
@@ -366,8 +370,14 @@ refinements and the rules the plan left to the build, each with its reason. None
   and a line «خامات على الورشة» on its statement, off what we owe it; **our waste**: Dr 5400 / Cr 1300. The decision is
   made on the card itself, not as a held request approved as it was asked: the choice is his.
 - **Why:** W-10; and the books' rule of plan §3.8.
-- **Test:** `test/wh-house.test.js` «Management's decision…»; `test/wh-workshops.test.js` (403 for the storekeeper and
-  Operations; the statement and 2150).
+- **Changed 3 Dec 2026 (W-93, picture `ni-w4a`):** a gap saved since is booked to the printer or workshop at once
+  (`decision.byDefault`), the same moves as his «تتحمّل»; his card shows it as «اتسجل: المطبعة/الورشة تدفع», not
+  waiting and not in the badge, while its month is open, with «خليها علينا» and «كل قطعة لوحدها» (POST
+  `/gaps/:id/change`). A change flips the moves between `charge` and `waste`, each keeping its cost and its day. The
+  older card stays for gaps saved before.
+- **Test:** `test/wh-house.test.js` «a gap saved before … waits for Management…» (`test/helpers/wh-gap-before.js`)
+  and «no printing in house (picture ni-w4a)…»; `test/wh-workshops.test.js` (403 for the storekeeper and Operations;
+  the statement, 2150 and 5400 after each change; photos closed once he changed it).
 
 ### W-47. Photos on a note
 - **Date / who:** 2 Dec 2026, the Warehouse chat (stage 3), from the picture of the return («صور البايظ») and plan
@@ -426,6 +436,7 @@ refinements and the rules the plan left to the build, each with its reason. None
   ships or is cancelled; nothing left the second time).
 
 ### W-52. A ready-made piece fills a matching paid item
+- **Stays (W-94, 3 Dec 2026):** fed only by returned pieces Management kept as «منتج جاهز (مرتجع)».
 - **Date / who:** 2 Dec 2026, the Warehouse chat (stage 4), from W-12 and plan §3.5.
 - **Choice:** a ready stock item (`kind: 'ready'`) names its product and its design (`designId`: the library design it
   is printed with). A paid item to be made whose design is that library design added unchanged (`readyFrom`, the
@@ -978,14 +989,74 @@ approved; the "Test" lines are filled in as each stage is built.
   drawn by `docs/warehouse/mockup-noinhouse/`; what each shows and the 16 proposals: `noinhouse-pictures.md`) of his
   decision «No printing in house» (#240, `docs/no-inhouse/plan.md` §3.2, the main chat's comment on #202): **"Yes,
   approved"**, all 16 proposals as drawn.
-- **Still open (asked the same day, not answered yet; not built until he answers):** (1) a new material not linked to a
-  product: the new kind «خامة» or today's «خامة سادة» (picture 7a); (2) a stock job of ready-made pieces: in «المخزن»
-  only, as drawn, or also in «الإنتاج».
+- **Asked the same day:** (1) a new material not linked to a product: the new kind «خامة» or today's «خامة سادة»
+  (picture 7a); (2) a stock job of ready-made pieces: in «المخزن» only, as drawn, or also in «الإنتاج».
+  - **Both answered 3 Dec 2026; see W-94.** (1) The main chat's 4 kinds stand (his "B" here is replaced; picture
+    `ni-w7c-material` withdrawn). (2) No stock job at all (pictures 5, `ni-w8a`, `ni-w8b` and proposal 11 withdrawn);
+    ready-made pieces only as returned items.
 - **Needs the main chat:** its stage 2 events (send / back good) live; the send route taking several jobs of one
   printer or workshop with the slip (proposals 1, 3); one stored field for the redo / gap decision shared by the job
-  card (`ni-2b`) and the warehouse return (proposal 9); the books of a stock job (proposal 11).
+  card (`ni-2b`) and the warehouse return (proposal 9). (The books of a stock job, proposal 11, are not needed: W-94.)
 - **Then:** the code, per the pictures; W-1, W-8, W-11, W-15, W-39, W-40, W-42, W-43, W-50, W-52, W-62, W-63, W-67,
   W-69, W-84 and W-90 point 2 are updated as it is built.
+- **Built (the parts that don't wait for the main chat):** 6a, «مكان التسليم» / "the sending place" instead of «مكان
+  الإنتاج» on every screen, the server's refusal and the log's summaries (the code still says `production`; the
+  cover's line waits for 7b).
+  4b, the waste form: «تلف عندنا بس: في التخزين أو النقل», its examples «مقطوع، متبقّع، اتبلّ، اتكسر في النقل…» (no more
+  «طباعة غلط»), and the same sentence on the counts' lead (its month-end and weekly lines kept).
+  4a, a gap at a printer or workshop charged to it as the return is saved; Management's card in «الموافقات» with
+  «خليها علينا» and «كل قطعة لوحدها» (W-10, W-46 changed). Not drawn yet: the card's line «قرار واحد مش اتنين» about the
+  job card's «فيه مشكلة: يتعاد» (the main chat's `ni-2b`, not built); the decision is stored on the return
+  (`decision`, `decision.changes`) for it to share once the main chat agrees the field (point 2 on #202).
+  16 and 15 (4 Dec 2026, Management's "Go ahead"): the part «الورش» / "Workshops" is «المطابع والورش» / "Printers &
+  workshops" (its tab, the words that send people there, the docs), and the tick is «يسلّم للمطابع والورش ويستلم منهم»
+  / "Hand over to and take back from printers & workshops" (src/roles.js, wiring). Proposal 15's «يصرف للتغليف» is the
+  main chat's «يصرف مستلزمات إنتاج وتغليف» (W-95). Proposal 8 («صرف تغليف») and 14 (the kinds) are the main chat's
+  W-95 too. Also «الخامة» → «الخامة السادة» in the Warehouse chat's texts (the blanks vs supplies rule).
+  The same day (Management's "Yes"): about 60 older warehouse texts that said only «الورشة» / "workshop" where printers
+  are meant too say «المطبعة/الورشة» / "printer or workshop" (plural «المطابع والورش»): the gap («فرق عند
+  المطبعة/الورشة», «المطبعة/الورشة تتحمّل»), the hand-over («تسليم للمطبعة/الورشة»), «لسه عند المطبعة/الورشة», «المطبعة/الورشة
+  بتوفّره», the home's lines, the server's words and four of the warehouse's audit labels (src/roles.js, wiring); the
+  send panel is named as the job shows it, «إرسال للمطبعة/الورشة».
+  Then (4 Dec 2026, Management: "Keep the ui/ux wording", asked because #256's drafts differed): the words follow the UI/UX
+  account's list (#256 row 2, `docs/uiux/work/2026-12-04-owner-questions/ux.md` §1): the tick «يسلّم للمطابع والورش
+  ويستلم منها» / "Hand over to and receive back from printers & workshops"; the gap «فرق مطبعة/ورشة» / "A printer’s or
+  workshop’s gap" (plural «فروق المطابع والورش»); any one of them «مطبعة أو ورشة» («استلام من مطبعة أو ورشة», «تسليم
+  لمطبعة أو ورشة», «إيصال تسليم لمطبعة أو ورشة», «لسه مفيش تسليم لمطابع أو ورش.»); the panel «إرسال للمطبعة/الورشة»
+  without «لوحة» / “… form”. The pictures and the notes above keep the words they had.
+
+### W-94. Blanks vs production supplies, no stock jobs, ready-made pieces only from returns
+- **Date / who:** 3 Dec 2026, Management, in the «Warehouse» chat, after reading the comments on #202 again: his
+  answers in this chat and in the main chat differed on two points, so both were shown to him and he chose (his rule
+  "one answer per decision across chats"). His OK to post them on #202: "Yes, post them".
+- **Kinds of stock items: the main chat's 4 kinds** (his decision on #202, 3 Dec: «خامة سادة» and «مستلزمات إنتاج»
+  never share a word), not his "B" here (a kind «خامة»). A new item not linked to a product (thread, DTF film) is
+  «مستلزمات إنتاج». Picture `ni-w7c-material` is withdrawn. The kinds, recipes and the books' accounts are the main
+  chat's work; the warehouse doesn't change them meanwhile.
+- **Production supplies handed to a printer or workshop are used the day they are handed over** (5110, the main
+  chat's answer), not "ours at the printer until used" (picture 7a's line on the DTF film, withdrawn). What they give
+  back goes back into stock.
+- **No stock job, ever.** His words: "Why an item is produced and not for a customer. It shouldn't." Then: "No, never".
+  Nothing is made unless a customer ordered it. Picture 5 (`ni-w5-ready`), `ni-w8a-stockjob-a`, `ni-w8b-stockjob-b`
+  and proposal 11 are withdrawn; the main chat's books rule for a stock job (#202, its point 3 of 3 Dec) is not needed.
+- ~~**No ready-made pieces: "Remove ready-made pieces".**~~ **Changed the same evening, in the main chat (#202, 3 Dec
+  2026, 20:50 and 20:54): ready-made pieces exist ONLY as returned items.** His words: "Ready made products only for
+  returned items. An item that is made and returns that is a ready made product."
+  - 4 kinds again: «خامة سادة» (1310) / «مستلزمات إنتاج» (1330) / «تغليف» (1340) / «منتج جاهز (مرتجع)» (1345), one
+    table in `src/material-kinds.js` (the main chat's).
+  - A made piece sent back never goes back to the blanks; Management alone decides: kept as «منتج جاهز» at its full
+    cost (the blank + the printer's or workshop's charge), or «هالك» (5400), also later. A plain item sold unprinted
+    still goes back to its blank.
+  - A kept piece fills a matching new paid order (**W-52 stays**, fed only by returned pieces) or is given as a gift;
+    never sold at a discount. Nobody adds or buys one by hand, and nothing is made ahead.
+  - Its picture (`docs/blanks-supplies/returned-ready-made-ar.png`, the main chat's) approved the same evening (#202,
+    21:00): "Yes", with his addition that Management can make a kept piece «هالك» later, at any time.
+  - The main chat builds the kinds, the return decision and its books; until it is live the «Warehouse» chat leaves
+    `src/warehouse.js` kinds, `src/stock.js` `cleanMaterial` / `cleanRecipe`, `src/wh-issue.js` bulk issue,
+    `src/wh-control.js` returns, `src/ledger.js` and the kind, supply and return words alone, then checks its screens
+    against it and sends a [MERGE].
+- **Also fixed the same day:** three lines of «مكان التسليم» and «المطابع والورش» said «خاماتنا» for what goes to
+  printers & workshops; they say «خاماتنا السادة» now (the English already said "our blanks").
 
 ### W-95. Blanks and production supplies are two things; every item's kind saved, never guessed; ready-made pieces only from returns (the owner's rule of 3 Dec 2026)
 - **Date / who:** 3 Dec 2026, Management (the owner), #202. His words: "I need to differentiate between 2 things in
@@ -1026,6 +1097,225 @@ approved; the "Test" lines are filled in as each stage is built.
 - **How:** `how-it-works.md` §11. **Tests:** `test/wh-kinds-w95.test.js`; `test/wh-ui-items.test.js`,
   `test/wh-ui-out.test.js`, `test/admin-finance.test.js`, `test/admin-gifts.test.js`; `test/e2e/wh-out.e2e.js`,
   `test/e2e/finance.e2e.js`.
+
+### W-96. Done with no slip (stage 3 of pictures 1a/1b: proposal 7)
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead" on stages 2 and 3 of the plan
+  (picture 2 «خلصت» من غير إيصال, `pictures/ni-w2-noslip-*`, approved with the no-printing-in-house pictures, W-93).
+- **Built:** a job that went to a printer or workshop and was marked «سليمة ✓» with no hand-over slip still takes its
+  blanks from the sending place's shelf (nothing stops, W-21), and is flagged «اتسلّم للمطبعة/الورشة من غير إيصال»
+  instead of «اتصرف بدون إذن»: first on the home's «مطلوب النهارده» with «راجعهم», in a card of its jobs beside it, and
+  «من غير إيصال» on the stock item's moves. «أكّد: اعمل الإيصال بعد كده» makes the hand-over slip after the fact (WS-…,
+  `afterUse`, `done`; nothing moves). «مش من رفنا» offers «المطبعة/الورشة استعملت خامتها» (the moves undone) or, with
+  several places, «راحت من مكان تاني» (undone here, taken there, its slip from there). Both for «يسلّم للورش ويستلم
+  منها» at that place (Management always), each in the activity log in both languages (`src/wh-noslip.js`; the routes
+  after «issue/confirm»; `public/js/admin-warehouse-noslip.js`). «اتصرف بدون إذن» keeps what never went out.
+- **Choices inside the picture:**
+  - "Went to a printer or workshop": the item has a trip (`houseDone`, `house`, `houseTrips`) or a job of its work plan
+    has one; never a plain blank (`kind: 'blank'`). The printer or workshop on the slip is the trip it was done with,
+    else its newest.
+  - The pieces counted («٣ قطع», «× ٢») are the order's own count of the item, shown to everyone; the shelf's «١٤ ← ١٢»
+    only to whoever sees quantities. It is the shelf right after that job took its pieces (later moves, arrivals and
+    transfers put back), so two jobs on one line read 14 → 13 and 13 → 12.
+  - One job = one order item (all its lines together). Whoever presses must work at every place its blanks came from.
+  - «مش من رفنا» changes the books of the month the pieces were taken in, so a closed month refuses it (409, with the
+    month); «أكّد» moves nothing and still works. «راحت من مكان تاني» only lists our open places the person works in.
+  - Without the tick, the card says who confirms it («اللي بيسلّم للمطابع والورش هنا هيأكّدها») instead of the buttons.
+  - The picture's "New" and "Proposal 7" badges are the picture's own notes and are not built. The rule under the card
+    says "as when a piece is done with no note" (the picture's «النهارده» dropped: it isn't about today).
+  - The order's card in «كل الطلبات» (picture 2's right half): under the item, «⚠ اتسلّم للمطبعة/الورشة من غير إيصال»
+    and «أمين المخزن هيأكّدها», for everyone who sees the order (wiring, `// wh:`: src/app.js adminOrderRows asks
+    `noSlipAll()` once per list, not once per item; public/js/admin.js orderFacts). The picture's «اتعمل في مطبعة النور
+    · رجعت سليمة النهارده» line isn't on the card today and isn't added. `noSlipOf(itemId)` stays for one item.
+  - A slip made after the fact shows in «الورش»'s latest notes and on its own card tagged «بعد التسليم», the card saying
+    the job came back good and its blanks were taken then (not «لسه عند الورشة»); in the item's moves with «بعد
+    التسليم» and its pieces as used (−), not ⇄.
+
+### W-97. The send panel's slip: stage 2, a slip that waits for the place's «سلّم» (proposals 4 and 15)
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead for both" (stages 2 and 3 of W-99's
+  plan; pictures 1a / 1b and proposals 4 and 15 approved in W-93).
+- **Built:**
+  - Proposal 15: whoever sends without «يسلّم للمطابع والورش ويستلم منهم» (Operations), or from a place they don't
+    work in, sees the block too, with «ابعت إيصال الخامة السادة مع الإرسال، وأمين {place} يسلّمه». The send makes the slip
+    with status `pending` («مستني يتسلّم»): nothing leaves the shelf. It shows under «مطلوب النهارده» and at the top
+    of «المخزن» → «الورش» for that place, where its people with the tick (and Management) press «سلّم». Only then do
+    the pieces leave the shelf, dated that moment, with who asked for it on the paper («اتطلب مع الإرسال من …»).
+  - Proposal 4: the sending place short and another of ours has it free: two cards. «{place} تسلّمهم للمطبعة/الورشة»
+    (by default): that place's own slip, waiting for its storekeeper. «تحويل لـ{here} الأول»: a slip at the sending
+    place, waiting until the transfer arrives (its «سلّم» refuses while the shelf doesn't hold it).
+- **Choices inside the pictures:**
+  - A waiting slip is not pieces at the printer or workshop: it doesn't count in «بتوعنا عند المطابع والورش», its
+    losses or a return. Its lines stay reserved for the order at its own place, so nobody else takes them meanwhile.
+  - An item with a slip waiting is not one to issue: «اصرف» refuses (`whSlipWaiting`) and it isn't in «مطلوب
+    النهارده»'s pieces to issue.
+  - Its job done or its order cancelled before «سلّم»: the slip says so and can only be cancelled. Cancelling a
+    waiting slip moves nothing.
+  - The sender who sees no quantities: the slip is checked against the shelf only at «سلّم»; whoever sees them, at
+    the send too (more than the shelf stops the send, as in stage 1).
+  - The panel names who hands over: that place's people with the tick, by name (Management left out), else «أمين
+    {place}».
+- **Wiring (main chat to review):** the send route returns `slipsMore` beside `slip` when the send made more than one
+  slip (`// wh:` in `src/app.js`); `src/roles.js` lets everyone with «المخزن» read the block (`GET …/send-slip`) and
+  adds `POST /api/admin/warehouse/handovers/:id/hand` for «يسلّم للمطابع والورش ويستلم منهم».
+
+### W-98. The send panel's slip: stage 3, our free pieces at the printer or workshop count first (proposal 13)
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead for both" (picture 6b, `ni-w6b`,
+  approved in W-93). Proposal 7 of the same stage (a job done with no slip) is W-96.
+- **Built:**
+  - Pieces of ours still at a printer or workshop for an order that was cancelled are free there. The send panel
+    asks the printer or workshop picked (`house=`) and counts them first: «من: {house} · عندهم N بتوعنا فاضيين»,
+    a column «عند {house}» («من POD-… اللي اتلغى», «هيتخصص له N»), and only the rest goes on the slip («مفيش إيصال:
+    القطع عندهم أصلًا» when nothing is left).
+  - With the send (`slip.fromHouse: true`) they are set aside for the job: `asides` on the slip they are on, nothing
+    moves, no new slip. The job reserves and takes from our shelf only the rest (they count as at the printer for
+    it, like any hand-over), and they come back against the same slip as its pieces.
+  - The item page lists every piece of ours at printers & workshops by slip and order («عند المطابع والورش»): the
+    free ones marked «فاضيين» with «اطلب رجوعهم» (a WhatsApp message to that printer or workshop), those set aside
+    marked «اتخصص». The item's moves report lists each set-aside («اتخصص (مفيش حاجة اتحركت)»).
+- **Choices inside the picture:**
+  - Free means its order was cancelled. A job done or still open never frees its pieces (a done one's wait for the
+    return count).
+  - Free pieces count only for the next job going to that printer or workshop, never toward a place's minimum or
+    the refills (they are at no place of ours).
+  - A slip holding pieces set aside for another order is never cancelled (`whHandoverAside`): they come back on it.
+  - Whoever sees no quantities is told a job takes from them (`takesHouse`), without the numbers.
+- **Wiring (main chat to review):** `public/js/admin.js` gives the block the printer's or workshop's id; the send
+  route answers `slipAside` (`// wh:` in `src/app.js`).
+
+### W-99. The send panel's slip: stage 1 of pictures 1a / 1b (how it was built)
+- **Number:** first written as W-95 on the Warehouse branch (and so in its note on #202 of 3 Dec); W-95 is the main
+  chat's blanks vs production supplies rule, live on 3 Dec, so this one is W-99.
+- **Date / who:** 3 Dec 2026, the «Warehouse» chat, from Management's "Go ahead" on the plan in three stages (this is
+  stage 1; stage 2 is the place storekeeper's «سلّم» when the sender has no tick or another place covers a shortfall,
+  proposals 4 and 15; stage 3 is our free pieces already at the printer counting first and a job done with no slip
+  flagged, proposals 13 and 7).
+- **Built:** the block «الخامة السادة اللي رايحة معاها» in the send panel, as picture 1a draws it, for whoever has «يسلّم
+  للورش ويستلم منها»; the slip made with the send; the printed slip with an order column for a slip of several
+  orders (picture 1b); the return form per order. Without the tick there is no block and the send goes as before.
+- **Choices inside the picture:**
+  - A refusal (more than the shelf, a piece already issued, a closed month, a place the person doesn't work in) is
+    checked before the files and the message, and stops the send with the warehouse's words: nothing goes out.
+  - If the shelf changes while the message goes out, the send stands and says the slip wasn't made (`slipError`); it
+    is made from «المخزن» → «الورش».
+  - Short at the place: a warning with our other places that have it free, never a stop. The slip carries what the
+    place has; the rest is transferred from «المخزن» (that place's own slip is stage 2).
+  - The «📦 إيصال تسليم خامات» button beside «إرسال» is gone where the block is (one way, not two).
+  - The button says what it does: «إرسال وتسليم الخامة السادة (قطعتين)».
+- **Not in stage 1:** several jobs in one send (proposal 3's "Send with it" list) needs the main chat's
+  `POST /api/admin/send-batch`. The warehouse side is ready: a slip carries several jobs, `handOverForSend` takes
+  `jobs`, and «المخزن» can already make one slip for several orders (POST `…/handovers` with `jobs`). The slip's QR and
+  its picture going with the WhatsApp message (proposal 5) come later.
+- **The hook's shape** differs from the main chat's ask (#202, 3 Dec, 17:46): `whRoutes.handOverForSend(req, db, {
+  jobs: [{ order, item, job }], houseId, slip, due, at, dry })`. It needs `req` for who hands over and from where, and
+  throws the warehouse's HttpError. The wiring in the send route and the send panel was written by the «Warehouse»
+  chat in commits titled "Wiring (main chat to review)", marked `// wh:`.
+
+### W-100. A made piece back from a customer: its cost and where it comes back from (#267, #268)
+- **Date / who:** 4 Dec 2026. #267 is Management's decision of 4 Dec 2026 (on the issue); #268 is a QA fault. Built by
+  the «Warehouse» chat in the batch Management OK'd with "Yes go ahead" (4 Dec 2026).
+- **#267:** a kept piece goes into 1345 «منتجات جاهزة (مرتجعة)» at its blank + the printer's or workshop's charge only.
+  «أخرى» (5150) stays a cost of the first order and never comes back.
+  - When the charge isn't priced yet, the piece takes the estimate the books took at shipping (D-75: the product's
+    typed print and embroidery costs). The return's line is flagged `houseEstimate`.
+  - When the charge is priced (`PUT …/job-charges`, a printer's invoice), `whControl.settleHouseCost(db, itemId)` moves
+    every flagged line to the real charge: a waiting line takes the new number; a kept piece's lot is repriced
+    (1345 ↔ 5200, the same way a bill's price reprices a lot, and pieces already used from it follow); a «هالك» line's
+    waste moves with it (5400 ↔ 5200). The decision's `cost` follows.
+  - Wiring (main chat to review): two lines in `src/app.js` and `src/house-invoice.js` call it after a charge is priced.
+- **#268:** a gift copy's own blank was booked to 5500 «هدايا» (#263), so its return comes back off 5500, kept or made
+  waste, never off 5100. The printer's charge for a gift copy comes back off 5500 too.
+- **Tests:** `test/wh-fix-267-268.test.js` (the issue's table: priced at the estimate, priced at 35, priced before the
+  decision, «هالك» then priced, a gift kept and made waste).
+
+### W-101. #282's warehouse faults (QA, 4 Dec 2026)
+- **F11:** «خليها علينا» is outlined (`btn`), as on the approved picture `ni-w4a`; only «حمّلها لهم» is filled.
+- **W2:** the kept piece's cost line names the printer or workshop: «تكلفتها … = خامة سادة … + المطبعة/الورشة …».
+- **F23 (the reports):** with several places and pieces on the way, the stock value's tables were wider than a 1366
+  screen in English (103 px with three places). A report's column names now break between their words, so the tables
+  fit first; past that a table scrolls inside its card (screens over 700 px; a phone stacks it; print keeps it whole).
+  The stock item's card at 360 in English fits with the same three places (checked in `wh-rep.e2e.js`).
+- **The send panel's blanks block (points 1–8 of #282's first comment) and #265:**
+  - «لـ» plus a no-break space before a name, an order number or a count, never glued to it.
+  - Codes and order numbers never break («POD-» / «1034»); the blank's name and code stack on a phone.
+  - One piece reads «قطعة واحدة منهم محجوزة ليه» (and «قطعتين…», «٣ قطع…», «١١ قطعة…»).
+  - The «على الإيصال» box starts in the page's digits, has its own width (72 px, never under 64) and shows 4 digits.
+  - The shelf is the same number as the item's line in «المخزن» and the job's row in «الإنتاج»: waste waiting for
+    Management (#222) stays on the shelf there, so `GET …/send-slip` now answers `shelf` as the line shows it and
+    `wasteHeld` apart («قطعة واحدة منهم هالك مستني الإدارة»). Only `shelf − wasteHeld` goes on a slip; more is
+    «أكتر من المتاح», and the server still refuses held pieces (`whWasteHeld`).
+  - «🖨️ اطبع» sits on its own row under the slip's sentence.
+  - English: "the storekeeper at {place}", not "{place}'s storekeeper".
+
+### W-102. «صرف» is for packing only (#300, F4, W4)
+- **Date / who:** 4 Dec 2026, #300 (no printing in house: a made job's blanks leave only on the hand-over slip), in the
+  batch Management OK'd with "Yes go ahead". Built by the «Warehouse» chat.
+- **The rule:** a made job (anything made at a printer or workshop) is never issued from «صرف»: its blanks leave on the
+  hand-over slip with «إرسال للمطبعة/الورشة». `whIssue.madeJob(db, item)` says which: everything but a plain item (a
+  blank sold as it is). A «لزقها لي» wrap is its own made line; the glass it goes on is a plain line, issued to packing.
+- **Server:** `POST …/warehouse/issue` refuses a made job (`whIssueMade`, or `whIssueMadeOrder` on a note of several
+  orders), always issues to 'packing' and no longer reads `takenBy`. `GET …/warehouse/out` lists plain items in
+  `toIssue` and made jobs in `toSend` (only for the production card's «مستني الخامة السادة» line, with no button);
+  `takers` is gone; house rows carry `made`. The home's `todo.toIssue` counts plain items and returned ready pieces,
+  `waitingStock` plain items only; the «صرف» badge follows.
+- **Screens:** «صرف» is headed «رايحين للتغليف» («القطع السادة والقطع الجاهزة المرتجعة بس»), with the rule that made
+  work isn't here and a link to «المطابع والورش». The note says «لفين: ترابيزة التغليف عندنا», with no «استلم».
+  F4: a made job's card in «الإنتاج» never has «اصرف», even after a spoiled blank; short, it says only «مستني الخامة
+  السادة»; with its blank on the shelf it has no warehouse line. W4: «مستني الطباعة» and «بيتطبع دلوقتي» are gone.
+  W2: «استخدمها بدل ما تتبعت لمطبعة أو ورشة».
+- **Jobs issued from «صرف» before this change and not sent yet:** they go out on the send with no blank lines on the
+  slip (a slip line for them is refused, `whIssued`), take nothing more when done, and are not flagged «من غير
+  إيصال». Not counted twice. Their blank isn't tracked as at the printer (it has no slip).
+- **Kept as they were:** returned ready pieces keep their own «استخدم القطعة الجاهزة» button (the returns picture
+  approved later); the bulk card keeps «صرف مستلزمات إنتاج» to printers and workshops (W-95, the owner's rule of 3 Dec:
+  supplies handed to a printer or workshop count as spent that day).
+- **Open:** the tick «يصرف للإنتاج» (`wh.issue`, src/roles.js) now gives «صرف» for packing; its new name is asked of
+  Management (picture ni-w7b says «يصرف للتغليف», a word W-95's bulk tick already uses).
+- **Tests:** `test/wh-issue-packing.test.js` (#300's three checks), and the «صرف» tests updated.
+
+### W-103. Count first: the storekeeper's count sends the job on (#287 card 5, #288 cards 6 and 25, #282 F5, F16)
+- **Date / who:** the UI/UX account's cards approved by Management on 4 Dec 2026 (sent by the main chat on #202),
+  built by the «Warehouse» chat in the batch OK'd with "Yes go ahead". How it works: `how-it-works.md` §5, «Count
+  first», «The tab and «اليوم»», «The form».
+- **Choices inside the cards:**
+  - The Arabic fold line uses «،», not «·» (no «·» next to an Arabic number); English keeps "·".
+  - A storekeeper who doesn't see quantities gets the fold, but no «كله رجع سليم», no line about the job and no
+    sentence in the toast. The job still moves.
+  - A partial count still writes a `counted` line in the job's story.
+  - The «المطابع والورش» badge counts each slip once: due, waiting for «سلّم», or back and still to count (F5).
+  - No new row in «مطلوب النهارده»: the ask reaches the storekeeper through «اليوم» and the tab's badge.
+- **Wiring for the main chat (not built here):** «استلمناها» asks `whRoutes.countFirst` and sets `trip.countFirst`;
+  the check routes refuse while `countWait` isn't null (`hj.waitsCount`); the houseBack counts leave out `countWaits`'
+  keys; the board's gap line reads `countGaps` (`hj.countGap` / `hj.countGapOnly`); the jobs drawer shows
+  `kind:'counted'` (`hj.log.counted`); `/api/admin/today` adds `todayCounts(store.db, req.admin)`, a card opening one
+  slip with `AdminWarehouse.open('ws', {open: id, slip: null})`, several with `{open: null, slip: null, focus: id}`;
+  the `hj.*` and `sh.n.*` words, as in the c06 / c06b handoffs.
+- **Tests:** `test/wh-countfirst.test.js`, `test/e2e/wh-ws-countfirst.e2e.js` (Arabic and English, 360 and 1366; the
+  storekeeper, a storekeeper who doesn't see quantities, Management, Operations).
+
+### W-104. A receipt note cancelled the same day, corrected after with Management's yes (#294, card 22, #282 F23)
+- **Date / who:** #294 and card 22 (with c12b's «اطلب تصحيح»), Management's approved designs of 4 Dec 2026 sent by the
+  main chat on #202; built by the «Warehouse» chat in the batch OK'd with "Yes go ahead". How it works:
+  `how-it-works.md` §5 «Receiving».
+- **Screens:** the storekeeper's own notes in «آخر أذونات الاستلام» have «الغي الإذن» (today's note, not matched; one
+  question, «لا، سيبه» focused) or, greyed, its reason («الحسابات طابقته مع الفاتورة», «ده من يوم تاني»); an older
+  note has «اطلب تصحيح» (one box per line, «إيه الغلط؟», «ابعت للإدارة»), then «التصحيح مستني الإدارة» and «اسحب
+  الطلب». A cancelled row stays, dimmed, «اتلغى», its quantity struck, with no print or labels. Management's card in
+  «الموافقات» shows each change («١٢ ← ١٠»), what went wrong, and in grey what his yes does.
+- **#282 item 5:** a received quantity is `<bdi dir="ltr">`, so «+١٢» reads with its plus first. **F23:** at 360 the
+  bill-matching card's lines wrap for Management and Finance; nothing goes sideways.
+- **Choices inside the cards (for Management to confirm if he wants otherwise):**
+  - "Matched" means a later match by Finance. A note counted against its bill when it was recorded can still be
+    cancelled or corrected (c12 point 4 and c12b point 2 suggested counting those as matched too).
+  - Management has «الغي الإذن» on his own note the same day, and no «اطلب تصحيح» (no picture for a correction that
+    would apply at once); no buttons on other people's notes.
+  - The new note is dated the old note's day, or today when that month is closed.
+  - A storekeeper who counts blind can cancel the same day; a correction is refused (403).
+- **Not built (each needs its own words or picture):** the reasons' own words (a refusal says the general «في حاجة مش
+  مظبوطة…» with `refused` in the answer); a who/when line on a cancelled row; cancel or correct for other notes; a
+  notice on «اليوم» when Management answers. The «المخزن» home's latest notes still show a cancelled receipt with its
+  «+N» (the home's file, next).
+- **Wiring (main chat to review):** the two routes in `src/roles.js`; `whFixHtml(a)` and its call in
+  `public/js/admin-approvals.js` (marked `// wh:`).
+- **Tests:** `test/wh-receive-cancel.test.js`, `test/e2e/wh-in-cancel.e2e.js`.
 
 ## Questions asked along the way (each says when it was answered)
 

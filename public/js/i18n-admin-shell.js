@@ -77,6 +77,9 @@ Object.assign(window.POD_STRINGS, {
   'sh.signOut': ['Sign out', 'خروج'],
   'sh.close': ['Close', 'إغلاق'],
   // The menu's groups.
+  // (#293, approved design card 11.)
+  'sh.group.customers': ['Customers', 'العملاء'],
+  'sh.group.reportsSetup': ['Reports and set-up', 'التقارير والإعداد'],
   'sh.group.orders': ['Orders', 'الطلبات'],
   'sh.group.tools': ['Production tools', 'أدوات الإنتاج'],
   'sh.group.catalogue': ['Catalogue', 'الكتالوج'],
@@ -112,6 +115,18 @@ Object.assign(window.POD_STRINGS, {
   'sh.shortcuts': ['Shortcuts', 'اختصارات'],
   'sh.nothingNow': ['Nothing right now', 'مفيش حاجة دلوقتي'],
   // (The cards with nothing right now, folded into one line under the others: issue #90.)
+  // (#289, approved design card 7: Management's «اليوم».)
+  // wh: the storekeeper's «اليوم» (#288, card 6).
+  'sh.n.whSlips': ['Slips to hand over', 'إيصالات مستنية تسليم'],
+  'sh.n.whBack': ['Back from printers & workshops: count our blanks', 'رجعت من المطابع والورش: عِدّ خاماتنا السادة'],
+  'sh.n.whBackHint': ['Slip {slip} · {order} · {house}', 'إيصال {slip} · {order} · {house}'],
+  'sh.n.whReceive': ['Goods to receive', 'بضاعة مستنية استلام'],
+  'sh.n.whTransfers': ['Transfers on the way', 'تحويلات في الطريق'],
+  'sh.n.whCount': ['The weekly count is due', 'جرد الأسبوع مستنيك'],
+  'sh.n.whShort': ['Running short: Finance orders them', 'ناقصين: الحسابات هي اللي بتطلبهم'],
+  'sh.blk.team': ["The team's work", 'شغل الفريق'],
+  'sh.blk.stockMoney': ['Stock and money', 'المخزن والفلوس'],
+  'sh.needsNone': ['Nothing waits for your decision. ✓', 'مفيش حاجة مستنية قرارك. ✓'],
   'sh.allClear': ['All clear right now ({n})', 'كل ده تمام دلوقتي ({n})'],
   'sh.noOrdersYet': ['No orders yet.', 'لسه مفيش طلبات.'],
   'sh.myLatest': ['Your latest changes', 'آخر تعديلاتك'],
@@ -120,7 +135,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.n.review': ['Designs waiting for your review', 'تصميمات مستنية مراجعتك'],
   'sh.n.reviewHint': ['The customer is waiting before work starts', 'العميل مستني ردّك قبل التنفيذ'],
   'sh.n.late': ['Late orders', 'طلبات متأخرة'],
-  'sh.n.lateHint': ['Past their expected day', 'عدّت ميعاد الاستلام المتوقع'],
+  'sh.n.lateHint': ['Past the customer\'s day', 'فات معاد العميل'], // (#291)
   'sh.n.fresh': ['New orders', 'طلبات جديدة'],
   'sh.n.freshHint': ['No work started yet', 'لسه ما بدأش فيها شغل'],
   'sh.n.toMake': ['Waiting to be sent', 'مستني يتبعت'],
@@ -199,7 +214,7 @@ Object.assign(window.POD_STRINGS, {
   'dpay.lineLead': ['Payments:', 'الدفع:'],
   // Review.
   'rv.mineH': ['Waiting for your review ({n})', 'مستنية مراجعتك ({n})'],
-  'rv.mineLine': ['Oldest first. Nothing here prints before you approve it.', 'الأقدم الأول. مفيش حاجة هنا بتتطبع قبل ما توافق عليها.'],
+  'rv.mineLine': ['Paid first, then oldest. Nothing here is made before you approve it.', 'المدفوع الأول، وبعده الأقدم. مفيش حاجة هنا بتتعمل قبل ما توافق عليها.'],
   'rv.mineNone': ['Nothing is waiting for your review. Designs that need your decision show here.', 'مفيش حاجة مستنية مراجعتك. التصميمات اللي محتاجة قرارك هتظهر هنا.'],
   'rv.theirsH': ['Waiting for the customer ({n})', 'مستنية العميل ({n})'],
   'rv.theirsLine': ['Nothing for you to do unless the customer is slow.', 'مفيش حاجة مطلوبة منك غير لو العميل اتأخر.'],

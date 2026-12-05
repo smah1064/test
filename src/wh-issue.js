@@ -9,9 +9,12 @@
  *    time, never stored, so it can't drift. Available = on our shelf − reserved.
  *  - «مستني الخامة» (waiting for stock): the shelf is given to the oldest orders first; an item whose share isn't on
  *    the shelf waits. Never a block (decision 21): it is shown, and the item can still be made.
- *  - Issue to production «إذن صرف» (OUT-…): the storekeeper (or the Operations cover) gives an item its materials before
- *    it is made, in their name. When it is done nothing more is taken. An item done with nothing issued is still taken
- *    (printing never stops) and shows as «اتصرف بدون إذن» until the storekeeper confirms it (an OUT note after the fact).
+ *  - Issue to packing «إذن صرف» (OUT-…, #300, no printing in house): the storekeeper (or the Operations cover) gives a
+ *    plain item (a blank sold as it is) its pieces for our packing table, in their name. A made job (anything with a
+ *    design: it is made at a printer or workshop) is never issued: its blanks leave on the hand-over slip with «إرسال
+ *    للمطبعة/الورشة» (src/wh-house.js); the route refuses it ('whIssueMade'). When an item is done nothing more is
+ *    taken. An item done with nothing issued is still taken (work never stops) and shows as «اتصرف بدون إذن» until
+ *    the storekeeper confirms it (an OUT note after the fact).
  *  - Bulk issue (BLK-…), W-95 (the owner's rule and answers of 3 Dec 2026, #202; there is no printing in house, so no
  *    printing room): «صرف مستلزمات إنتاج», production supplies (thread, paper rolls, film, ink…) handed to a printer or
  *    workshop by name, count as spent that day on that house's work, at their first in, first out cost, on the used
@@ -54,6 +57,17 @@ const ISSUE_TO = ['packing'];
  */
 const BULK_ACCOUNT = { supply: kinds.usedAccount('supply'), packaging: kinds.usedAccount('packaging') }; // (for reading only: the books pick it by kind)
 
+/**
+ * #300 (no printing in house): is an order item a made job (made at a printer or workshop, so its blanks leave on the
+ * hand-over slip, never from «صرف»)? Everything but a plain item: a blank sold as it is (`kind`/`process` 'blank', or a
+ * design of kind 'blank', src/app.js /api/blanks).
+ */
+function madeJob(db, item) {
+  if (!item) return false;
+  if (item.kind === 'blank' || item.process === 'blank') return false;
+  const d = item.designId ? (db.designs || {})[item.designId] : null;
+  return !(d && d.kind === 'blank');
+}
 /** Has an item taken its materials (issued, or done)? (Not the good pieces a workshop gave back: src/stock.js tookFor.) */
 const taken = stock.tookFor;
 /** The line a plan's piece is kept under: its size × colour, or '' (an item not kept per size × colour). */
@@ -69,15 +83,27 @@ function reservations(db, open) {
   const byMaterial = new Map();
   const byPlace = new Map();
   const items = [];
+  // (No printing in house, stage 2 (pictures 1a / 1b): a slip waiting for «سلّم» holds its pieces for its jobs at its own
+  // place, e.g. Nasr City's slip for the 6 its storekeeper hands over; the rest of the item at the place it is reserved at.)
+  const waiting = new Map();
+  for (const ho of whHouse.pendingSlips(db)) {
+    for (const l of ho.lines || []) {
+      const id = whHouse.ownerOf(ho, l).itemId;
+      if (!waiting.has(id)) waiting.set(id, []);
+      waiting.get(id).push({ materialId: l.materialId, variantId: l.variantId, qty: l.qty, place: whHouse.fromOf(ho) });
+    }
+  }
   for (const x of [...open].sort((a, b) => String(a.order.createdAt).localeCompare(String(b.order.createdAt)) || (a.order.items || []).indexOf(a.item) - (b.order.items || []).indexOf(b.item))) {
     if (taken(db, x.item.id)) continue;
     // (Stage 3: less what was handed over to a workshop for it, W-44.)
-    const lines = whHouse.planLeft(db, x.item, x.args);
-    if (!lines.length) continue;
+    const plan = whHouse.planLeft(db, x.item, x.args);
+    if (!plan.length) continue;
     const place = places.orderPlace(db, x.order);
-    if (!byPlace.has(place)) byPlace.set(place, new Map());
+    const lines = splitAt(plan, waiting.get(x.item.id) || [], place);
     for (const l of lines) {
-      for (const map of [byMaterial, byPlace.get(place)]) {
+      const p = l.place || place;
+      if (!byPlace.has(p)) byPlace.set(p, new Map());
+      for (const map of [byMaterial, byPlace.get(p)]) {
         if (!map.has(l.materialId)) map.set(l.materialId, {});
         const r = map.get(l.materialId);
         r[keyOf(l)] = round3((r[keyOf(l)] || 0) + l.qty);
@@ -86,6 +112,34 @@ function reservations(db, open) {
     items.push({ order: x.order, item: x.item, lines, place });
   }
   return { byMaterial, byPlace, items };
+}
+/**
+ * An item's plan with the part its waiting slips hold at another place: those lines say their `place`; the rest keep
+ * the item's own (no `place`). A waiting slip never holds more than the item still takes.
+ */
+function splitAt(plan, waiting, place) {
+  if (!waiting.length) return plan;
+  const out = [];
+  for (const l of plan) {
+    let left = l.qty;
+    for (const w of waiting) {
+      if (w.materialId !== l.materialId || keyOf(w) !== keyOf(l) || !(w.qty > 1e-9) || !(left > 1e-9)) continue;
+      const q = round3(Math.min(w.qty, left));
+      w.qty = round3(w.qty - q);
+      left = round3(left - q);
+      if (w.place === place) out.push({ ...l, qty: q });
+      else out.push({ ...l, qty: q, place: w.place });
+    }
+    if (left > 1e-9) out.push({ ...l, qty: left });
+  }
+  // (One line per piece and place, as before.)
+  const merged = [];
+  for (const l of out) {
+    const same = merged.find((x) => x.materialId === l.materialId && keyOf(x) === keyOf(l) && (x.place || '') === (l.place || ''));
+    if (same) same.qty = round3(same.qty + l.qty);
+    else merged.push(l);
+  }
+  return merged;
 }
 /** What paid items hold at some of our places (a screen showing them): Map(materialId → { [variantId]: qty }). */
 function reservedAt(res, at) {
@@ -119,9 +173,10 @@ function waitingItems(db, res) {
   const out = new Map();
   const asked = [];
   for (const it of res.items) {
-    const place = it.place || MAIN;
     const short = [];
     for (const l of it.lines) {
+      // (Stage 2: a line a waiting slip holds at another of our places waits on that place's shelf.)
+      const place = l.place || it.place || MAIN;
       const k = shelf(place, l.materialId, l.variantId);
       const has = Math.max(0, left.get(k));
       if (has + 1e-9 < l.qty) {
@@ -144,7 +199,7 @@ function waitingItems(db, res) {
   return out;
 }
 
-// ---------- Issue to production (OUT) ----------
+// ---------- Issue to packing (OUT, #300) ----------
 /**
  * An item's materials issued (inside store.mutate): the same as when it is done (src/stock.js useForItem), now, with a
  * note in the person's name. Returns { note, moves } or { error } ('whIssued': already taken; 'whNothingToIssue';
@@ -157,8 +212,9 @@ function issueItem(db, { order, item, args, date, at, by = null, newId, to = '',
  * Several items on one note «إذن صرف» (the picture's OUT note for three orders; W-67): every item checked before
  * anything changes (store.mutate keeps no copy to undo), then each takes its share, all under one note. Returns
  * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: our packing table (W-95:
- * no printing room); `takenBy`: who took the pieces (their name, as `by`). `productOf`: the catalogue's product (to
- * name a size × colour in a refusal).
+ * no printing room); `takenBy`: who took the pieces (their name, as `by`; notes before #300 only: the route no longer
+ * asks). `productOf`: the catalogue's product (to name a size × colour in a refusal). The route refuses made jobs
+ * before this (#300, madeJob); this stays as it was, so notes from before #300 read and test the same.
  */
 function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null, productOf = null }) {
   const plans = [];
@@ -169,6 +225,8 @@ function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy 
     const fail = (error) => ({ error, itemId: item.id, orderNo: order.number });
     if (places.orderPlace(db, order) !== placeId) return fail('whIssueTwoPlaces');
     if (taken(db, item.id)) return fail('whIssued');
+    // (No printing in house, stage 2: its blanks are on a slip waiting for «سلّم»: they go to the printer or workshop.)
+    if (whHouse.pendingFor(db, item.id).length) return fail('whSlipWaiting');
     // (Stage 3: what a workshop holds for it, or gave back made, is not issued again: 'whHandedOver', W-44.)
     const plan = whHouse.planLeft(db, item, args);
     if (!plan.length) return fail(stock.planForItem(db, item, args).length ? 'whHandedOver' : 'whNothingToIssue');
@@ -223,12 +281,16 @@ function openedAt(db) {
 /**
  * «اتصرف بدون إذن»: items done with nothing issued (their materials taken when they were done), for the stock items the
  * warehouse runs, since it started running them: [{ itemId, orderNo, at, lines: [{ materialId, variantId, qty, moveId }] }].
+ * No printing in house (picture ni-w2, proposal 7, W-96): an item that went to a printer or workshop is flagged «اتسلّم
+ * للمطبعة/الورشة من غير إيصال» instead (src/wh-noslip.js); here stay the ones that never went out (a plain blank, a gift).
  */
 function usedWithoutNote(db) {
   const since = openedAt(db);
+  const sentOut = require('./wh-noslip').sentOutIds(db);
   const out = new Map();
   for (const mv of db.stockMoves || []) {
     if (mv.kind !== 'use' || mv.undone || !mv.itemId || mv.noteId || !since.has(mv.materialId) || String(mv.createdAt) < since.get(mv.materialId)) continue;
+    if (sentOut.has(mv.itemId)) continue;
     // (`by`: who marked it done, when known: «علّمها …» in picture wh-4.)
     // (Phase 2: `placeId` where it was taken, when not `main`.)
     if (!out.has(mv.itemId)) out.set(mv.itemId, { itemId: mv.itemId, orderNo: mv.orderNo || '', at: mv.createdAt, ...(mv.by ? { by: mv.by } : {}), ...(mv.note === 'gift' ? { gift: true } : {}), ...(mv.placeId && mv.placeId !== MAIN ? { placeId: mv.placeId } : {}), lines: [] });
@@ -454,4 +516,4 @@ function toBuy(db, rows, res, more = null) {
   return out;
 }
 
-module.exports = { BULK_TO, BULK_KIND, ISSUE_TO, BULK_ACCOUNT, houseParty, givenTo, suppliesOut, cleanBulkBack, applyBulkBack, taken, reservations, reservedAt, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };
+module.exports = { BULK_TO, BULK_KIND, ISSUE_TO, BULK_ACCOUNT, houseParty, givenTo, suppliesOut, cleanBulkBack, applyBulkBack, taken, madeJob, reservations, reservedAt, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };

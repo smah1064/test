@@ -136,3 +136,18 @@ test('reports a failed send without throwing', async () => {
     console.warn = warn;
   }
 });
+
+test('the remade piece on its way says it was made again for the customer, never «عملنالك» / "We made" (QA #333)', async () => {
+  const again = { courier: 'Bosta', trackingNumber: 'BST-2' };
+  for (const lang of ['ar', 'en']) {
+    sent = [];
+    const r = await notify.againShipped(order({ lang }), item({ again }), { origin: 'https://shop.example.test' });
+    assert.deepStrictEqual(r, { email: 'sent' });
+    const { body } = sent[0];
+    for (const part of [body.htmlContent, body.textContent]) {
+      if (lang === 'ar') assert.ok(part.includes('تيشيرت اتعمل من جديد مخصوص ليك، واتشحن ودلوقتي في الطريق ليك.'), part);
+      else assert.ok(part.includes('Your T-shirt was made again just for you, and it has shipped: it is on its way to you.'), part);
+      assert.doesNotMatch(part, /عملنالك|عملنا|We made/);
+    }
+  }
+});

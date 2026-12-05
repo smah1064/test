@@ -342,6 +342,49 @@ test('a house\'s jobs: where each is (an item sent again is back from its earlie
 
 // ---------- Materials and stock (part 3) ----------
 const stock = require('../src/stock');
+test('#292: a printer\'s or workshop\'s page: the jobs with them now apart from the rest (back, not known, a redo\'s earlier trips); the fold opens by itself on a job with no price', () => {
+  const jobs = [
+    { id: 'j5', itemId: 'i5', jobId: 'jB', date: '2026-12-03', amount: 20, priced: true, houseState: 'away' },
+    { id: 'j4', itemId: 'i1', date: '2026-12-02', amount: 0, priced: true, redo: true, houseState: 'away' },
+    { id: 'j3', itemId: 'i5', jobId: 'jA', date: '2026-12-01', amount: 30, priced: true, houseState: 'away' },
+    { id: 'j2', itemId: 'i3', date: '2026-11-30', amount: 0, priced: false, houseState: null },
+    { id: 'j1', itemId: 'i1', date: '2026-11-25', amount: 85, priced: true, houseState: 'away' },
+    { id: 'j0', itemId: 'i9', date: '2026-11-20', amount: 140, priced: true, houseState: 'back' },
+  ];
+  const { now, back } = H.splitJobs(jobs);
+  assert.deepStrictEqual(now.map((j) => j.id), ['j5', 'j4', 'j3'], 'a plan\'s two jobs are each their own; a redo counts once');
+  assert.deepStrictEqual(back.map((j) => [j.id, j.state]), [['j2', null], ['j1', 'back'], ['j0', 'back']]);
+  assert.strictEqual(H.backOpen(back), true, 'a job in it with no price: open');
+  assert.strictEqual(H.backOpen(back.filter((j) => !j.noPrice)), false, 'else closed');
+  assert.strictEqual(H.backOpen(back, false), false, 'closed by hand stays closed');
+  assert.strictEqual(H.backOpen([], true), true, 'opened by hand stays open');
+  assert.deepStrictEqual(H.splitJobs([]), { now: [], back: [] });
+});
+
+test('#292: the days to pay of «الحساب»: not set (a printer\'s or workshop\'s box left empty), 0 (cash) or days; the WhatsApp button\'s number', () => {
+  assert.strictEqual(H.termsState({ kind: 'house' }), 'none');
+  assert.strictEqual(H.termsState({ kind: 'house', termsDays: null }), 'none');
+  assert.strictEqual(H.termsState({ kind: 'house', termsDays: 0 }), 'cash');
+  assert.strictEqual(H.termsState({ kind: 'house', termsDays: 30 }), 'days');
+  assert.strictEqual(H.termsUnset({ kind: 'supplier' }), false, 'suppliers: as today');
+  assert.strictEqual(H.termsUnset({ kind: 'house', termsDays: 0 }), false);
+  assert.strictEqual(H.waDigits('0100 000 0304'), '201000000304');
+  assert.strictEqual(H.waDigits('+20 100 000 0304'), '201000000304');
+  assert.strictEqual(H.waDigits('٠١٠٠٠٠٠٠٣٠٤'), '201000000304');
+  // Its words, in both languages; the late tag and «مفيش منتجات عليها» are borrowed from the board's and the tools' words.
+  assert.deepStrictEqual(plain(WORDS['fin.page.jobsNow']), ['Jobs with them now ({n})', 'شغل عندهم دلوقتي ({n})']);
+  assert.deepStrictEqual(plain(WORDS['fin.page.back']), ['Back from them ({n})', 'رجع منهم ({n})']);
+  assert.deepStrictEqual(plain(WORDS['fin.page.terms.many']), ['Days to pay: {n} days', 'أيام الآجل: {n} يوم']);
+  assert.deepStrictEqual(plain(WORDS['fin.page.termsHint']), ['Until they are set, no bill here counts as late.', 'لحد ما تتحدد، مفيش فاتورة هنا بتتحسب متأخرة.']);
+  assert.deepStrictEqual(plain(WORDS['fin.open.noDue']), ['No due date yet', 'لسه ملهاش ميعاد']);
+  const other = (f) => { const window = { POD_STRINGS: {} }; vm.runInNewContext(read(f), { window }); return window.POD_STRINGS; };
+  const hj = other('js/i18n-admin-house-jobs.js');
+  for (const e of ['one', 'two', 'few', 'many']) assert.ok(hj[`hj.late.${e}`], e);
+  assert.ok(other('js/i18n-admin-tools.js')['tl.h.noProducts']);
+  assert.match(SRC, /P\(\)\.plural\('hj\.late'/);
+  assert.match(SRC, /t\('tl\.h\.noProducts'\)/);
+});
+
 test('quantities: up to 3 decimals in any digits, as the server reads them (0.25 m of film)', () => {
   assert.strictEqual(H.qtyOf('٢٫٥'), 2.5);
   assert.strictEqual(H.qtyOf('0.25'), 0.25);
@@ -567,7 +610,7 @@ test('the words: one name per thing (a bill line names a stock item; a customer\
   // (W-95, the owner's rule of 3 Dec 2026: a stock item «صنف» of any kind; never a plain «خامات» for blanks and supplies both.)
   assert.deepStrictEqual(plain(WORDS['fin.b.c.mat']), ['Stock item', 'الصنف']);
   assert.deepStrictEqual(plain(WORDS['fin.b.matsOther']), ['Other stock items', 'أصناف تانية من المخزن']);
-  assert.deepStrictEqual(plain(WORDS['fin.chip.supplier']), ['Suppliers (blanks & supplies)', 'موردين (خامات سادة ومستلزمات)']);
+  assert.deepStrictEqual(plain(WORDS['fin.chip.supplier']), ['Suppliers (blanks, production supplies & packaging)', 'موردين (خامات سادة ومستلزمات إنتاج وتغليف)']);
   assert.deepStrictEqual(plain(WORDS['fin.rc.title']), ['Products and their blanks', 'المنتجات وخاماتها السادة']);
   assert.doesNotMatch(WORDS['fin.rc.blanksNote'][1], /تكلفة الطباعة/, 'supplies are not in the printing cost any more');
   for (const k of ['fin.mt.new', 'fin.md.titleNew']) assert.strictEqual(WORDS[k][1], 'صنف جديد');
@@ -741,12 +784,13 @@ test('every words key the screens ask for is there (the families made from a key
     'fin.late': ['one', 'two', 'few', 'many'], 'fin.f.terms': ['one', 'two', 'few', 'many'],
     'fin.j.sides': ['one', 'two', 'few', 'many'], 'fin.j.pieces': ['one', 'two', 'few', 'many'], 'fin.j': ['away', 'back'],
     'fin.hi.jobs': ['one', 'two', 'few', 'many'], // (ni: «سجّل فاتورتهم»)
+    'fin.page.terms': ['one', 'two', 'few', 'many'], // (#292: «أيام الآجل: ٣٠ يوم»)
     // Part 3: the materials' chips and units (a unit's name, a quantity of it in every count form, a price for one).
     'fin.mt.chip': H.MAT_CHIPS, 'fin.unit': H.UNITS, 'fin.per': H.UNITS, 'fin.mc': ['short', 'over', 'match'],
     ...Object.fromEntries(H.UNITS.map((u) => [`fin.u.${u}`, ['one', 'two', 'few', 'many']])),
   };
   for (const [base, ends] of Object.entries(families)) for (const e of ends) used.add(`${base}.${e}`);
-  for (const k of ['fin.hi.jobs', 'fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc']) used.delete(k);
+  for (const k of ['fin.hi.jobs', 'fin.page.terms', 'fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc']) used.delete(k);
   const missing = [...used].filter((k) => !WORDS[k]);
   assert.deepStrictEqual(missing, []);
   // (And the shared ones it borrows.)

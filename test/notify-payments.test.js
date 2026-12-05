@@ -129,7 +129,7 @@ test('#61 paymentConfirmed: paid, any extra kept as credit, and the new delivery
   for (const part of both(m)) {
     assert.match(part, /اتأكدنا من تحويلك ووصلنا المبلغ كامل \(٤٢٥ ج\.م\.\)، وطلبك رقم ١٠٠٣ اتدفع\./);
     assert.match(part, /والـ٢٥ ج\.م\. الزيادة اتحفظت رصيد لطلبك الجاي/);
-    assert.match(part, /هنبدأ نطبع كل قطعة مخصوص ليك/);
+    assert.match(part, /هنبدأ نعمل كل قطعة مخصوص ليك/);
     assert.match(part, /⚡ توصيل سريع خلال يومين عمل \(حتى الأربعاء، ٢ ديسمبر\)/);
     assert.ok(noDotByDigit(part));
   }

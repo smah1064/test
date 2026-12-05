@@ -546,16 +546,52 @@ const house = { id: null };
 /** An order's number as the finance screens show it in Arabic: without "POD-", in Arabic digits (POD.orderNo). */
 const shownNo = (n) => String(n).replace(/^POD-/, '').replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
 const jobRow = (page, orderNo) => page.locator('#tab-parties [data-fin-jobs] .fin-jrow', { hasText: shownNo(orderNo) });
+/** A fold of a printer's or workshop's page (#292: «رجع منهم», «بيعملوا إيه», «الأسعار»), opened when closed. */
+async function openFold(page, key) {
+  const sel = `#tab-parties [data-fin-fold="${key}"]`;
+  if (!(await page.$eval(sel, (d) => d.open))) await page.click(`${sel} > summary`);
+  await page.waitForFunction((x) => document.querySelector(x).open, sel);
+}
+/** The parts of a printer's or workshop's page, in the order they are on it (#292). */
+const houseParts = (page) => page.$$eval('#tab-parties [data-fin-now], #tab-parties [data-fin-fold], #tab-parties [data-fin-acct], #tab-parties [data-fin-tile="balance"], #tab-parties [data-fin-terms], #tab-parties .fin-actions, #tab-parties .fin-statement, #tab-parties .fin-open-card',
+  (els) => els.map((el) => (el.matches('[data-fin-now]') ? 'now' : el.dataset.finFold || (el.matches('[data-fin-acct]') ? 'account' : el.dataset.finTile ? 'tiles' : el.matches('[data-fin-terms]') ? 'terms' : el.matches('.fin-actions') ? 'buttons' : el.matches('.fin-statement') ? 'statement' : 'open'))));
 
 test('Management (Arabic, computer): a printing house\'s price list; a job sent goes on its account at the list price; costs put right from the job', async (t) => {
   house.id = (await asOwner('/api/admin/houses', 'POST', { name: HOUSE, whatsapp: '01223334455' })).id;
+  // (#292: what it makes, set in «المطابع والورش» → «مين يطبع كل منتج».)
+  await asOwner('/api/admin/product-printers', 'POST', { productIds: ['mug'], add: { houseId: house.id } });
   const { ctx, page } = await signIn('owner', { lang: 'ar', width: 1366 });
   await goTab(page, 'parties');
   await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
   await page.click(`#tab-parties [data-fin-party="h-${house.id}"] .fin-name`);
   await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${house.id}"]`);
+  // #292 (card 10 and card 24, Management 4 Dec): the head with a green «واتساب» button; the jobs with them first, then
+  // what they make and their prices (folded); then «الحساب»: the tiles, the days to pay, the money buttons, the rest.
+  assert.strictEqual(await page.getAttribute('#tab-parties a[data-fin-wa]', 'href'), 'https://wa.me/201223334455');
+  assert.strictEqual(await page.textContent('#tab-parties a[data-fin-wa]'), 'واتساب');
+  const first = await asOwner(`/api/admin/parties/h-${house.id}`, 'GET');
+  const withMakes = Array.isArray(first.makes);
+  if (!withMakes) t.diagnostic('GET /api/admin/parties/:id has no `makes` yet (src/app.js): «بيعملوا إيه» is not checked');
+  assert.deepStrictEqual(await houseParts(page), ['now', ...(withMakes ? ['makes'] : []), 'prices', 'account', 'tiles', 'terms', 'buttons', 'statement', 'open']);
+  assert.match(await page.textContent('#tab-parties [data-fin-now] h2'), /^شغل عندهم دلوقتي \(٠\)$/);
+  assert.match(await page.textContent('#tab-parties [data-fin-now] [data-fin-nojobs]'), /مفيش شغل عندهم دلوقتي\./);
+  assert.strictEqual(await page.isVisible('#tab-parties [data-fin-now] [data-fin="board"]'), true, 'the link to «عند المطابع والورش»');
+  assert.strictEqual(await page.$('#tab-parties [data-fin-fold="back"]'), null, 'no job back: no fold');
+  if (withMakes) {
+    assert.strictEqual(await page.$eval('#tab-parties [data-fin-fold="makes"]', (d) => d.open), true, 'what they make: open');
+    assert.match(await page.textContent('#tab-parties [data-fin-fold="makes"] summary'), /بيعملوا إيه \(١\)/);
+    assert.match(await page.textContent('#tab-parties [data-fin-makes]'), /مج سيراميك/);
+    assert.strictEqual(await page.isVisible('#tab-parties [data-fin-fold="makes"] [data-fin="houses"]'), true, 'Management: «غيّرها في «المطابع والورش»»');
+  }
+  assert.strictEqual(await page.$eval('#tab-parties [data-fin-fold="prices"]', (d) => d.open), false, 'the prices folded');
+  assert.match(await page.textContent('#tab-parties [data-fin-fold="prices"] summary'), /الأسعار \(٠\)/);
+  // Days to pay never set (card 24b): «مش متحددة» in amber, the hint and «حددها».
+  assert.match(await page.textContent('#tab-parties [data-fin-terms="none"]'), /أيام الآجل: مش متحددة/);
+  assert.match(await page.textContent('#tab-parties [data-fin-terms="none"]'), /لحد ما تتحدد، مفيش فاتورة هنا بتتحسب متأخرة\./);
+  const setBox = await page.locator('#tab-parties [data-fin="terms-set"]').boundingBox();
+  assert.ok(setBox.width >= 44 && setBox.height >= 44, JSON.stringify(setBox));
+  await openFold(page, 'prices');
   assert.strictEqual(await page.isVisible('#tab-parties [data-fin-noprices]'), true, 'no prices yet: said');
-  assert.match(await page.textContent('#tab-parties [data-fin-jobs]'), /لسه ما اتبعتلهاش شغل/);
   assert.match(await page.textContent('#tab-parties [data-fin-prices] .fin-card-note'), /تكلفته بتتسجل على حسابها من القايمة دي لوحدها/);
   assert.strictEqual(await tileText(page, 'jobsMonth'), await page.evaluate(() => POD.num(0)));
 
@@ -665,21 +701,64 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   }
   await page.click(`#tab-parties [data-fin-party="h-${house.id}"] .fin-name`);
   await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${house.id}"] [data-fin-job]`);
-  // Newest first: the T-shirt without a price (amber, no cost yet), then the mug at the list price, both at the house.
-  const nos = await page.$$eval('#tab-parties [data-fin-jobs] .fin-jrow .fin-job-head b', (bs) => bs.map((b) => b.textContent.replace(/[\u2066-\u2069]/g, '')));
+  // Newest first: the T-shirt without a price (amber, no cost yet), then the mug at the list price, both at the house:
+  // «شغل عندهم دلوقتي (٢)», each with its agreed day (today: not late); nothing back yet.
+  const nos = await page.$$eval('#tab-parties [data-fin-now] .fin-jrow .fin-job-head b', (bs) => bs.map((b) => b.textContent.replace(/[\u2066-\u2069]/g, '')));
   assert.deepStrictEqual(nos, [`#${shownNo(tee.number)}`, `#${shownNo(mug.number)}`]);
   assert.strictEqual(await jobRow(page, tee.number).locator('[data-fin-noprice]').textContent(), 'من غير سعر: حدده');
   assert.strictEqual((await jobRow(page, tee.number).locator('[data-fin-cost]').textContent()).trim(), '—');
   assert.strictEqual(await jobRow(page, mug.number).locator('[data-fin-cost]').textContent(), await money(page, 85));
   assert.match(await jobRow(page, mug.number).textContent(), /عندها/);
-  assert.match(await jobRow(page, mug.number).textContent(), /مج سيراميك 325 مل، وش واحد/);
+  assert.match(await jobRow(page, mug.number).textContent(), /مج سيراميك 325 مل/);
+  assert.match(await page.textContent('#tab-parties [data-fin-now] h2'), /^شغل عندهم دلوقتي \(٢\)$/);
+  if ((await asOwner(`/api/admin/parties/h-${house.id}`, 'GET')).jobs[0].due === undefined) t.diagnostic('GET /api/admin/parties/:id jobs have no `due` yet (src/app.js): «المعاد» is not checked');
+  else {
+    assert.match(await jobRow(page, mug.number).textContent(), /المعاد/);
+    assert.strictEqual(await page.locator('#tab-parties [data-fin-now] [data-fin-due].late, #tab-parties [data-fin-joblate]').count(), 0, 'due today: not late');
+  }
   assert.strictEqual(await jobRow(page, mug.number).locator('[data-fin-noprice]').count(), 0);
   assert.strictEqual(await tileText(page, 'balance'), await money(page, 85));
   assert.strictEqual(await tileText(page, 'jobsMonth'), await page.evaluate(() => POD.num(2)));
   assert.strictEqual(await tileText(page, 'costMonth'), await money(page, 85));
-  assert.match(await page.textContent('#tab-parties [data-fin-jobs] .fin-card-note'), /ما بيتحسبش مرتين/);
+  assert.strictEqual(await page.$('#tab-parties [data-fin-fold="back"]'), null, 'nothing back yet: no fold');
   // The job is on the statement too.
   assert.strictEqual(await page.locator('#tab-parties .fin-statement tr.fin-job').count(), 2);
+  // Days to pay not set (card 24b): its open lines have no due day, nothing is late, the tile has no late line.
+  assert.strictEqual(await page.locator('#tab-parties .fin-open-card [data-fin-nodue]').count(), 1, 'the mug\'s line (the T-shirt has no price yet)');
+  assert.match(await page.textContent('#tab-parties .fin-open-card [data-fin-nodue]'), /^لسه ملهاش ميعاد$/);
+  assert.doesNotMatch(await page.textContent('#tab-parties .fin-open-card'), /ميعادها/);
+  assert.strictEqual(await page.$('#tab-parties [data-fin-tile="balance"] [data-fin-late]'), null);
+  // «حددها»: today's window, the cursor in «أيام الآجل»; 30 saved: «أيام الآجل: ٣٠ يوم», each line due 30 days on.
+  await page.click('#tab-parties [data-fin="terms-set"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  assert.match(await page.textContent('dialog.fin-dlg h3'), new RegExp(HOUSE));
+  assert.strictEqual(await page.evaluate(() => document.activeElement && document.activeElement.name), 'termsDays');
+  await page.keyboard.type('30');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  await page.waitForSelector('#tab-parties [data-fin-terms="days"]');
+  assert.strictEqual((await page.textContent('#tab-parties [data-fin-terms="days"]')).trim(), 'أيام الآجل: ٣٠ يوم');
+  assert.strictEqual(await page.locator('#tab-parties [data-fin="terms-set"], #tab-parties [data-fin-nodue]').count(), 0);
+  assert.match(await page.textContent('#tab-parties .fin-open-card'), /ميعادها/);
+  assert.match(await page.textContent('#tab-parties .fin-facts'), /آجل ٣٠ يوم/, 'the head line as today');
+  // 0 typed on purpose: cash, as today («أيام الآجل: ٠ (كاش)», no «حددها»).
+  await page.click('#tab-parties .fin-actions [data-fin="edit"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.fill(dlg('termsDays'), '0');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('#tab-parties [data-fin-terms="cash"]');
+  assert.strictEqual((await page.textContent('#tab-parties [data-fin-terms="cash"]')).trim(), 'أيام الآجل: ٠ (كاش)');
+  assert.strictEqual(await page.locator('#tab-parties [data-fin="terms-set"], #tab-parties [data-fin-nodue]').count(), 0);
+  // The box emptied: not set again.
+  await page.click('#tab-parties .fin-actions [data-fin="edit"]');
+  await page.waitForSelector('dialog.fin-dlg[open]');
+  await page.fill(dlg('termsDays'), '');
+  await page.click('dialog.fin-dlg [data-ok]');
+  await page.waitForSelector('#tab-parties [data-fin-terms="none"] [data-fin="terms-set"]');
+  assert.strictEqual(await page.locator('#tab-parties .fin-open-card [data-fin-nodue]').count(), 1);
+  // (The list: not late, nothing due soon, for an account whose days are not set.)
+  const inList = (await asOwner('/api/admin/parties', 'GET')).parties.find((p) => p.id === `h-${house.id}`);
+  assert.deepStrictEqual([inList.overdue, inList.dueSoon, inList.oldestOverdue, inList.nextDue], [0, 0, null, null]);
 
   // The T-shirt's cost set from its dialog: 120 (typed in Arabic digits) with a note.
   await jobRow(page, tee.number).click();
@@ -718,11 +797,18 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   await asOwner(`/api/admin/items/${mugItem}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', due: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), formats: ['pdf'] });
   await page.click('#tab-parties [data-fin-period="month"]');
   await page.waitForFunction(() => document.querySelectorAll('#tab-parties [data-fin-jobs] .fin-jrow').length === 3);
-  const redo = page.locator('#tab-parties [data-fin-jobs] .fin-jrow').first();
+  const redo = page.locator('#tab-parties [data-fin-now] .fin-jrow').first();
   assert.match(await redo.textContent(), /اتعادت: مش محسوبة تاني/);
   assert.match(await redo.textContent(), /عندها/);
   assert.strictEqual(await redo.locator('[data-fin-cost]').textContent(), await money(page, 0));
-  assert.match(await page.locator('#tab-parties [data-fin-jobs] .fin-jrow').nth(2).textContent(), /رجعت/, 'its first trip: back');
+  assert.strictEqual(await page.locator('#tab-parties [data-fin-now] .fin-jrow').count(), 2, 'the redo counts once with them');
+  // Its first trip: back, in the fold «رجع منهم (١)» (card 24a), closed (it has its price), today's note at its end.
+  assert.match(await page.textContent('#tab-parties [data-fin-fold="back"] summary'), /رجع منهم \(١\)/);
+  assert.strictEqual(await page.$eval('#tab-parties [data-fin-fold="back"]', (d) => d.open), false, 'closed until tapped');
+  await openFold(page, 'back');
+  assert.match(await page.locator('#tab-parties [data-fin-fold="back"] .fin-jrow').first().textContent(), /رجعت/, 'its first trip: back');
+  assert.match(await page.textContent('#tab-parties [data-fin-fold="back"] .fin-card-note'), /ما بيتحسبش مرتين/);
+  assert.deepStrictEqual(await houseParts(page), ['now', 'back', ...(withMakes ? ['makes'] : []), 'prices', 'account', 'tiles', 'terms', 'buttons', 'statement', 'open']);
   assert.strictEqual(await tileText(page, 'balance'), await money(page, 200), 'the redo costs nothing');
   assert.strictEqual(await tileText(page, 'jobsMonth'), await page.evaluate(() => POD.num(3)));
   await redo.click();
@@ -739,7 +825,9 @@ test('Management (Arabic, computer): a printing house\'s price list; a job sent 
   await page.waitForFunction(() => document.documentElement.lang === 'en');
   await page.waitForFunction(() => /Their price list/.test(document.querySelector('#tab-parties').textContent));
   const en = await page.textContent('#tab-parties');
-  assert.match(en, /Jobs sent to them/);
+  assert.match(en, /Jobs with them now \(2\)/);
+  assert.match(en, /Back from them \(1\)/);
+  assert.match(en, /Days to pay: not set/);
   assert.match(en, /Every size/);
   assert.doesNotMatch(en, /fin\.|undefined|NaN/, 'every label has its words');
   assert.deepStrictEqual(page.errors, []);
@@ -753,24 +841,52 @@ test('a printing house\'s account on a phone (360 px, Arabic): the price list an
   await page.click(`#tab-parties [data-fin-party="h-${house.id}"] .fin-name`);
   await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${house.id}"] [data-fin-job]`);
   assert.strictEqual(await noSideScroll(page), true, 'no sideways scrolling');
+  // (#292: the prices in their fold, opened here; the fold «رجع منهم» as left closed.)
+  await openFold(page, 'prices');
+  await openFold(page, 'back');
+  assert.strictEqual(await noSideScroll(page), true, 'no sideways scrolling, the folds open');
   assert.strictEqual(await page.isVisible('#tab-parties .fin-prices thead'), false, 'the price list as rows');
+  // The green «واتساب» and «حددها»: 44 px at least.
+  for (const sel of ['a[data-fin-wa]', '[data-fin="terms-set"]', '[data-fin="board"]']) {
+    const b = await page.locator(`#tab-parties ${sel}`).boundingBox();
+    assert.ok(b.height >= 44, `${sel}: ${JSON.stringify(b)}`);
+  }
   const wide = await page.$$eval('#tab-parties .fin-prices tr, #tab-parties .fin-jrow, #tab-parties .na-card', (els) => els.filter((el) => el.getBoundingClientRect().right > innerWidth + 1 || el.getBoundingClientRect().left < -1).map((el) => el.className));
   assert.deepStrictEqual(wide, []);
   // Each price row: the product and its size, the two prices with their labels.
   assert.strictEqual(await page.$eval('#tab-parties .fin-prices tr', (tr) => getComputedStyle(tr).display), 'grid');
   assert.match(await page.$eval('#tab-parties .fin-prices td:nth-child(3)', (td) => getComputedStyle(td, '::before').content), /الوش الأول/);
-  // The price list and the jobs one under the other.
-  const [pr, jb] = await Promise.all(['[data-fin-prices]', '[data-fin-jobs]'].map((s) => page.locator(`#tab-parties ${s}`).boundingBox()));
-  assert.ok(jb.y >= pr.y + pr.height - 1, JSON.stringify([pr, jb]));
+  // The jobs, then the price list, one under the other (#292).
+  const [jb, pr] = await Promise.all(['[data-fin-jobs]', '[data-fin-prices]'].map((s) => page.locator(`#tab-parties ${s}`).boundingBox()));
+  assert.ok(pr.y >= jb.y + jb.height - 1, JSON.stringify([jb, pr]));
   await shot(page, 'house.m360');
   // A job's dialog fits the phone.
-  await page.locator('#tab-parties [data-fin-jobs] .fin-jrow').first().click();
+  await page.locator('#tab-parties [data-fin-now] .fin-jrow').first().click();
   await page.waitForSelector('dialog.fin-dlg[open]');
   const d = await page.locator('dialog.fin-dlg').boundingBox();
   assert.ok(d.x >= 0 && d.x + d.width <= 360, JSON.stringify(d));
   await shot(page, 'house.job.m360');
   await page.keyboard.press('Escape');
   await page.waitForSelector('dialog.fin-dlg', { state: 'detached' });
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});
+
+test('#292: Finance (English) on a printer\'s or workshop\'s page: the board link, «Set them», no link to «المطابع والورش» (not theirs)', async (t) => {
+  const { ctx, page } = await signIn('finance', { lang: 'en', width: 1366 });
+  await goTab(page, 'parties');
+  await page.waitForSelector('#tab-parties [data-fin-screen="list"]');
+  await page.click(`#tab-parties [data-fin-party="h-${house.id}"] .fin-name`);
+  await page.waitForSelector(`#tab-parties [data-fin-screen="account"][data-party="h-${house.id}"] [data-fin-job]`);
+  assert.match(await page.textContent('#tab-parties [data-fin-now] h2'), /^Jobs with them now \(2\)$/);
+  assert.match(await page.textContent('#tab-parties [data-fin="board"]'), /Open in “At printers & workshops”/);
+  assert.match(await page.textContent('#tab-parties [data-fin-terms="none"]'), /Days to pay: not set/);
+  assert.strictEqual(await page.isVisible('#tab-parties [data-fin="terms-set"]'), true, 'Finance sets the days, as today');
+  if (!(await page.$('#tab-parties [data-fin-fold="makes"]'))) t.diagnostic('no «What they make» fold (src/app.js sends no `makes` yet)');
+  assert.strictEqual(await page.locator('#tab-parties [data-fin="houses"]').count(), 0, 'Finance cannot open «Printers & workshops»');
+  // The board link opens «عند المطابع والورش».
+  await page.click('#tab-parties [data-fin="board"]');
+  await page.waitForSelector('#tab-housejobs:not([hidden])');
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

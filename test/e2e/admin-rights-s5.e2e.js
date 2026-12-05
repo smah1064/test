@@ -88,7 +88,8 @@ test.before(async () => {
   srv = await startServer();
   browser = await loadPlaywright().chromium.launch();
   ownerToken = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
-  const made = await asOwner('/api/admin/staff', 'POST', { name: OPS.name, username: OPS.username, roles: ['operations'] });
+  // (#297, Management 4 Dec 2026: rights requests are Catalogue's, who look after the designs.)
+  const made = await asOwner('/api/admin/staff', 'POST', { name: OPS.name, username: OPS.username, roles: ['catalogue'] });
   const setup = await post('/api/admin/setup', { token: new URL(made.setupLink, srv.base).searchParams.get('setup'), password: OPS.password });
   assert.strictEqual(setup.status, 200, await setup.clone().text());
   designId = (await asOwner('/api/admin/library')).designs[0].id;
@@ -265,26 +266,21 @@ test('Rights requests, Management: the note, «علّم إنه خلص» with «�
   }
 });
 
-test('Rights requests, Operations: no way into Ready designs, the line about Management, the same actions', { timeout: 120000 }, async () => {
+test('Rights requests, Catalogue (#297): the design opens in Ready designs, no line about asking Management, the same actions', { timeout: 120000 }, async () => {
   await allOpen();
   const { ctx, page } = await signIn('ops');
   try {
-    const asked = [];
-    page.on('request', (r) => { if (/\/api\/admin\/library(\?|$)/.test(r.url())) asked.push(r.url()); });
     await goTab(page, 'rights');
     await page.waitForSelector('#tab-rights .tk-item');
-    assert.strictEqual(plain(await page.textContent('#tab-rights .tk-lead')), 'حد بيقول إن تصميم بيستخدم شغله أو اللوجو بتاعه من غير إذن. راجع الرابط ورد عليه؛ الإدارة هي اللي بتوقّف التصميم.');
+    assert.strictEqual(plain(await page.textContent('#tab-rights .tk-lead')), 'حد بيقول إن تصميم بيستخدم شغله أو اللوجو بتاعه من غير إذن. راجع التصميم ورد عليه، وبعدين علّم الطلب إنه خلص.');
     const laila = card(page, LAILA.name);
-    assert.strictEqual(await page.locator('#tab-rights [data-tk-design]').count(), 0, 'no way into Ready designs');
-    assert.deepStrictEqual(await laila.locator('.tk-acts > *').allTextContents().then((a) => a.map((x) => x.trim())), ['إيميل', 'اتصال', 'واتساب']);
-    assert.strictEqual(plain(await laila.locator('.tk-mgmt').textContent()), 'لو معاه حق: اطلب من الإدارة توقّف التصميم أو تمسحه قبل ما تعلّم الطلب إنه خلص.');
-    assert.deepStrictEqual(await laila.evaluate((el) => [...el.children].map((c) => c.className.split(' ').find((x) => x.startsWith('tk-')))), ['tk-head', 'tk-details', 'tk-facts', 'tk-acts', 'tk-mgmt', 'tk-decide', 'tk-msg'], 'the line stands just above the note and the button');
-    assert.strictEqual(await card(page, 'please remove').locator('.tk-mgmt').count(), 0, 'only where the request names a design of the site');
-    assert.strictEqual(await page.evaluate(() => document.querySelector('#na-nav [data-tab="library"]').hidden), true);
-    assert.deepStrictEqual(asked, [], 'the page does not ask for the designs');
+    assert.ok(await page.locator('#tab-rights [data-tk-design]').count() > 0, 'the way into Ready designs');
+    assert.strictEqual(await page.locator('#tab-rights .tk-mgmt').count(), 0, 'no «اطلب من الإدارة» line: Catalogue opens the design themselves (a pause waits for Management)');
+    assert.deepStrictEqual(await laila.locator('.tk-acts > *').allTextContents().then((a) => a.map((x) => x.trim())).then((a) => a.filter((x) => ['إيميل', 'اتصال', 'واتساب'].includes(x))), ['إيميل', 'اتصال', 'واتساب']);
+    assert.strictEqual(await page.evaluate(() => document.querySelector('#na-nav [data-tab="library"]').hidden), false);
     assert.doesNotMatch(await page.innerText('#tab-rights'), /ج\.م|EGP|جنيه/, 'no money');
-    await shot(page, 'rights-operations-desk-ar');
-    // Operations handles requests too: handled, and back.
+    await shot(page, 'rights-catalogue-desk-ar');
+    // Catalogue handles requests: handled, and back.
     const id = (await byName(LAILA.name)).id;
     await page.click(`#tk-${id} [data-tk-status="done"]`);
     await waitToast(page, 'اتعلّم إنه خلص.');
@@ -293,7 +289,7 @@ test('Rights requests, Operations: no way into Ready designs, the line about Man
     await page.waitForSelector(`#tk-${id}.is-open`);
     assert.strictEqual((await byName(LAILA.name)).status, 'new');
     assert.strictEqual(await overflow(page), 0);
-    await done(page, ctx, 'Operations');
+    await done(page, ctx, 'Catalogue');
   } catch (e) {
     await ctx.close();
     throw e;

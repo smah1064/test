@@ -288,6 +288,9 @@ test('«الأرقام» on «اليوم»: in the works now, and today / this w
     { productId: 'mug', copies: 1, status: 'review' },
   ])] }).now;
   assert.deepStrictEqual([split.toSend, split.atHouses, split.back, split.jobs], [0, 1, 2, 4], 'a plan with one job back is to check; one in review is not to send yet');
+  // #282 F12: an unpaid order's pieces don't wait to be sent (prepayment only); a paid one's do.
+  const pay = (status) => stats.numbersOf({ dayOf, today: TODAY, live: [o('g', '2026-11-30', { payment: { method: 'instapay', status } })] }).now.toSend;
+  assert.deepStrictEqual([pay('awaiting'), pay('checking'), pay('paid')], [0, 0, 1]);
   assert.deepStrictEqual(n.periods.today, { orders: 1, jobs: 2, products: 2, pieces: 7 });
   assert.deepStrictEqual(n.periods.week, { orders: 2, jobs: 3, products: 2, pieces: 9 }, 'Saturday 28 Nov to Monday 30 Nov');
   assert.deepStrictEqual(n.periods.month, { orders: 3, jobs: 4, products: 3, pieces: 10 });

@@ -100,7 +100,7 @@ const YEAR_OPTION = {
   id: 'year',
   keepDefault: true, // always shown: the months printed depend on it
   name: t('Year', 'السنة'),
-  help: t('The year whose months we print.', 'السنة اللي هنطبع شهورها.'),
+  help: t('The year whose months are printed.', 'السنة اللي شهورها هتتطبع.'),
   choices: calendarYears().map((y) => ({ id: String(y), name: t(String(y), String(y)), price: 0 })),
 };
 const BACK = t('Back', 'الخلف');
@@ -1063,6 +1063,44 @@ const PAPER_FINISH = [
   { id: 'gloss', name: t('Glossy white', 'أبيض لامع'), hex: '#ffffff' },
   { id: 'kraft', name: t('Kraft', 'كرافت'), hex: '#c8a77a' },
 ];
+/**
+ * Business cards' own paper list (#306, second sheet, card B1; Management 5 Dec: "It will be black card printed on white
+ * paper"): the shared papers plus «أسود مطفي», black printed all over on the white card we already use, so no new blank
+ * («خامة سادة» unchanged; its blank is the white card's). A paper may cost more: `price` per pack, as an option's price
+ * (paperPrice below). +EGP 40 per 100 cards is a SAMPLE: Management gives the printer's quote and it is written in here.
+ * Built switched off (`startsOff`): Management turns it on himself in «المنتجات» → Business cards → colours (src/catalog.js).
+ */
+const BIZCARD_PAPERS = [
+  ...PAPER_FINISH,
+  { id: 'black', name: t('Matte black', 'أسود مطفي'), hex: '#1d1d1d', price: { 100: 40, 200: 70, 300: 100, 500: 150, 1000: 260 }, off: true, startsOff: true, blankOf: 'matte' }, // (blankOf: its blank is the matte white card's, never counted on its own: #306 question 8)
+];
+/**
+ * The team's fee for placing a customer's raised gloss for her («سيب فريقنا يحط اللمعة», #306 second sheet, card F3): one
+ * flat amount per item, whatever the pack or the sides. Management, 5 Dec 2026: "the team work is only for 50 egp not 100
+ * (ofcourse can be changed from admin panel)". The default is here; Management's own amount, set in Accounts → «إعدادات
+ * التوصيل والدفع» (#306 P1), is stored as `glossTeamFee` and `glossTeamFees[productId]` and laid over it (src/app.js
+ * syncCatalog).
+ */
+const GLOSS_TEAM_FEE = 50;
+
+// 3D raised gloss («لمعة بارزة 3D», #306): one option for the products that take it; the rules are in public/js/gloss-rules.js. // ed: raised gloss (#306)
+// Built switched off (src/gloss.js): with the switch off no page gets this option and the server refuses it. // ed: raised gloss (#306)
+// The prices are sample prices from the #306 pictures, not real: Management sets them from the printer's quote before go-live. // ed: raised gloss (#306)
+// A price is per pack, like lamination; a chip's price is the TOTAL for what it covers (both sides = both sides together). // ed: raised gloss (#306)
+const glossOption = (choices) => ({ // ed: raised gloss (#306)
+  id: 'gloss', // ed: raised gloss (#306)
+  name: t('3D raised gloss', 'لمعة بارزة 3D'), // ed: raised gloss (#306)
+  nameSub: t('Raised spot UV', 'سبوت يو في بارز'), // ed: raised gloss (#306)
+  help: t('A clear raised shine you can feel, only on the parts you choose: a name, a logo or a border.', 'لمعة شفافة بارزة بتحسّها بإيدك، على الأجزاء اللي تختارها بس: اسم أو لوجو أو إطار.'), // ed: raised gloss (#306)
+  choices: [{ id: 'none', name: t('No gloss', 'من غير لمعة'), price: 0 }, ...choices], // ed: raised gloss (#306)
+}); // ed: raised gloss (#306)
+const GLOSS_BIZCARDS = glossOption([ // ed: raised gloss (#306)
+  { id: 'front', name: t('Front', 'الأمام'), price: { 100: 180, 200: 300, 300: 420, 500: 600, 1000: 1000 } }, // ed: raised gloss (#306)
+  { id: 'both', name: t('Both sides', 'الوجهين'), price: { 100: 230, 200: 390, 300: 546, 500: 780, 1000: 1300 } }, // ed: raised gloss (#306)
+]); // ed: raised gloss (#306)
+const GLOSS_FOLDEDCARDS = glossOption([ // ed: raised gloss (#306)
+  { id: 'cover', name: t('Cover', 'الغلاف'), price: { 1: 40, 10: 60, 25: 90, 50: 150, 100: 250 } }, // ed: raised gloss (#306)
+]); // ed: raised gloss (#306)
 
 PRODUCTS.push(
   {
@@ -1073,9 +1111,11 @@ PRODUCTS.push(
     basePrice: 150,
     extraSidePrice: 50,
     colorLabel: t('Paper', 'الورق'),
-    colors: PAPER_FINISH,
+    colors: BIZCARD_PAPERS,
+    raisedGloss: true, // ed: raised gloss (#306): marks a product that takes gloss (src/gloss.js hides the option while the switch is off)
+    glossTeamFee: GLOSS_TEAM_FEE, // (#306: the team places the gloss, one flat fee per item)
     // Cellophane lamination (سلوفان) on both sides: priced per pack, so it grows with the number of cards.
-    options: [{
+    options: [GLOSS_BIZCARDS, { // ed: raised gloss (#306): the gloss row sits above lamination (build file, point 1)
       id: 'lamination',
       name: t('Lamination', 'سلوفان'),
       help: t('A thin film over the print that protects the cards and makes them feel stronger.', 'طبقة رقيقة فوق الطباعة بتحمي الكروت وبتخليها أتقل في الإيد.'),
@@ -2133,7 +2173,9 @@ PRODUCTS.push(
   {
     id: 'foldedcards',
     category: 'occasions',
-    options: [FOLD_OPTION],
+    raisedGloss: true, // ed: raised gloss (#306): marks a product that takes gloss (see bizcards)
+    glossTeamFee: GLOSS_TEAM_FEE, // (#306: the team places the gloss, one flat fee per item)
+    options: [FOLD_OPTION, GLOSS_FOLDEDCARDS], // ed: raised gloss (#306): gloss after the fold option; the Cover is the only side with gloss
     name: t('Folded Cards Printed Inside (packs)', 'كروت مطوية مطبوعة من جوه (باكتات)'),
     description: t('A5 cards folded to A6 (10.5 × 14.8 cm) on 300 gsm card, printed on the cover and on the inside page for your message, with white envelopes. For thank-you notes, Eid and wedding cards and company greetings. Printing inside costs nothing extra.', 'كروت A5 بتتطوي A6 (10.5 × 14.8 سم) على كارت 300 جرام، مطبوعة على الغلاف وعلى الصفحة اللي جوه لرسالتك، ومعاها ظروف بيضاء. لكروت الشكر وتهاني العيد والأفراح وتهاني الشركات. طباعة الجوه من غير أي زيادة.'),
     basePrice: 280,
@@ -2422,7 +2464,7 @@ PRODUCTS.push(
     category: 'home',
     options: [YEAR_OPTION],
     name: t('Desk Calendar (tent)', 'نتيجة مكتب (ستاند)'),
-    description: t('A tent-style desk calendar: 13 A5 sheets (a cover and 12 months) wire-bound on a sturdy stand. Your design is printed on the left half of every sheet, and we print the month (Arabic and English) on the right half.', 'نتيجة مكتب ستاند: 13 ورقة A5 (غلاف و12 شهر) بسلك على قاعدة مقوّاة. تصميمك بيتطبع على النص الشمال من كل ورقة، واحنا بنطبع الشهر (عربي وإنجليزي) على النص اليمين.'),
+    description: t('A tent-style desk calendar: 13 A5 sheets (a cover and 12 months) wire-bound on a sturdy stand. Your design is printed on the left half of every sheet, and the month (Arabic and English) on the right half.', 'نتيجة مكتب ستاند: 13 ورقة A5 (غلاف و12 شهر) بسلك على قاعدة مقوّاة. تصميمك بيتطبع على النص الشمال من كل ورقة، والشهر (عربي وإنجليزي) بيتطبع على النص اليمين.'),
     basePrice: 180,
     colorLabel: t('Paper', 'الورق'),
     colors: [{ id: 'matte', name: t('Matte white', 'أبيض مطفي'), hex: '#ffffff' }, { id: 'gloss', name: t('Glossy white', 'أبيض لامع'), hex: '#ffffff' }],
@@ -4108,12 +4150,32 @@ function cleanOptions(product, raw) {
     // (Not a layer's colour: the editor always sends those, with their start colour.)
     if ((want == null || want === '') && opt.keepDefault && !opt.layer && opt.choices.length) want = opt.choices[0].id;
     if (want == null || want === '') continue;
+    // (Only a choice's id as text or a number: a list, an object or true is refused. ["front"] read as "front" let a
+    // gloss choice through while gloss is switched off: QA #322.)
+    if (typeof want !== 'string' && !(typeof want === 'number' && Number.isFinite(want))) return { error: true };
     const choice = opt.choices.find((c) => c.id === String(want));
     if (!choice) return { error: true };
     if (choice === opt.choices[0] && !opt.keepDefault) continue; // the default (no lamination) isn't kept
     out[opt.id] = { id: choice.id, name: choice.name, optionName: opt.name };
   }
   return { options: Object.keys(out).length ? out : null };
+}
+/**
+ * What the chosen paper adds to one piece (one pack) of a size (#306: «أسود مطفي» on business cards). A paper's `price` is a
+ * number or { sizeId: n }, as an option's; most papers have none (0). The server's totals add it beside optionsPrice.
+ */
+function paperPrice(product, colorId, sizeId) {
+  const c = product && colorId && (product.colors || []).find((x) => x.id === colorId);
+  if (!c || !c.price) return 0;
+  return typeof c.price === 'number' ? c.price : c.price[sizeId] || 0;
+}
+/**
+ * The team's flat fee for placing the gloss on one item of this product (#306, F3): the product's own amount (Management's
+ * stored one, else the default, EGP 50), or 0 for a product without the choice. Added once per item, never per pack or
+ * side. (Applied by the server only to an item that has the team choice: built with the team flow, switched off with gloss.)
+ */
+function glossTeamFee(product) {
+  return product && typeof product.glossTeamFee === 'number' ? product.glossTeamFee : 0;
 }
 /** What the chosen options add to one piece (one pack) of a size. */
 function optionsPrice(product, options, sizeId) {
@@ -4123,6 +4185,8 @@ function optionsPrice(product, options, sizeId) {
     const chosen = options[opt.id];
     const choice = chosen && opt.choices.find((c) => c.id === chosen.id);
     if (!choice) continue;
+    // Matte lamination is included in a gloss price: not added again. // ed: raised gloss (#306, owner's pictures: base + gloss price only)
+    if (opt.id === 'lamination' && options.gloss && options.gloss.id !== 'none' && product.raisedGloss) continue; // ed: raised gloss (#306, build file "Price rules"): matte lamination is inside the gloss price
     sum += typeof choice.price === 'number' ? choice.price : (choice.price && choice.price[sizeId]) || 0;
   }
   return sum;
@@ -4150,6 +4214,8 @@ for (const p of PRODUCTS) {
       c.price = typeof c.price === 'number' ? scalePrice(c.price) : Object.fromEntries(Object.entries(c.price || {}).map(([k, v]) => [k, scalePrice(v)]));
     }
   }
+  // (A paper that costs more is scaled as an option's price is: #306.)
+  p.colors = p.colors.map((c) => (!c.price ? c : { ...c, price: typeof c.price === 'number' ? scalePrice(c.price) : Object.fromEntries(Object.entries(c.price).map(([k, v]) => [k, scalePrice(v)])) }));
 }
 
 /**
@@ -4286,6 +4352,8 @@ module.exports = {
   priceFor,
   cleanOptions,
   optionsPrice,
+  paperPrice,
+  glossTeamFee,
   LAYER_MATERIALS,
   layerOptions,
   frameOption,
