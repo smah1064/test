@@ -547,8 +547,11 @@
             const bx = src.box.x + (0.25 + 0.5 * light) * src.box.w, by = src.box.y + src.box.h / 2;
             const off = (bx - cx0) * nx + (by - cy0) * ny;
             put(inInk(along(hwS * 0.6, [[0, c(0)], [0.5, c(0.12)], [1, c(0)]], off)));
-            put(inInk(along(hwB * 1.1, hard(0.95), off)));
-            put(inInk(along(hwB * 0.3, hard(0.75), off + hwB * 1.6)));
+            // the band's body is a steel tint of the ink (letters stay clearly darker than the paper); white only as a thin glint line
+            const steel = (al) => [[0, 'rgba(110,132,176,0)'], [0.2, 'rgba(110,132,176,0)'], [0.22, 'rgba(110,132,176,' + al + ')'], [0.78, 'rgba(110,132,176,' + al + ')'], [0.8, 'rgba(110,132,176,0)'], [1, 'rgba(110,132,176,0)']];
+            put(inInk(along(hwB * 2.2, steel(0.55), off)));
+            put(inInk(along(hwB * 0.2, hard(0.95), off - hwB * 0.2)));
+            put(inInk(along(hwB * 0.1, hard(0.8), off + hwB * 0.9)));
           }
         } else {
           put(inInk(along(hwS, [[0, c(0)], [0.5, c(ST.sweepL[kind])], [1, c(0)]])));
