@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>f14 · The finishes key (#340)</title>
+<!-- f14, the key of #340 (Lot A, prefix fa-): the four finishes and the foil colours on the four papers, at the three sizes of
+     the size floor, with the marks and the legend. Arabic by default; ?lang=en for the English twin; ?grey=1 for grey scale.
+     360 wide first; from 1000 px the sections sit in three columns (the spec's 1366). Every look is drawn by finish-draw.js at
+     its true size on screen: no canvas is scaled by CSS. Built on the site's own CSS (linked, never copied) and fonts. -->
+<link rel="stylesheet" href="fa-fonts.css">
+<link rel="stylesheet" href="../../../../../public/css/styles.css">
+<link rel="stylesheet" href="finish.css">
+<link rel="stylesheet" href="fa.css">
+</head>
+<body class="fa-sheet">
+<main class="fa-page" id="page"></main>
+<script src="finish-draw.js"></script>
+<script src="finish-data.js"></script>
+<script src="finish-words.js"></script>
+<script src="finish-art.js"></script>
+<script src="finish-parts.js"></script>
+<script src="fa-lib.js"></script>
+<script src="fa-key.js"></script>
+<script>
+FA.ready(function () {
+  const page = document.getElementById('page');
+  if (FA.q.get('grey') === '1') page.classList.add('fa-grey');
+  page.appendChild(FA.el('<h1 class="fa-title">' + FA.p(['The finishes key', 'مفتاح التشطيبات']) + '</h1>'));
+  page.appendChild(FA.el('<p class="fa-note">' + FA.p(FA_KEY.words.twoCues) + '</p>'));
+  const cols = FA.el('<div class="fa-cols"></div>');
+  page.appendChild(cols);
+  const c1 = FA.el('<div></div>'), c2 = FA.el('<div></div>'), c3 = FA.el('<div></div>');
+  [c1, c2, c3].forEach((c) => cols.appendChild(c));
+  FA_KEY.four(c1);
+  FA_KEY.colours(c2);
+  FA_KEY.legend(c2);
+  FA_KEY.sizes(c3);
+});
+</script>
+</body>
+</html>

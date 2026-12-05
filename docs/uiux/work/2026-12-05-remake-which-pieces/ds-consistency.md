@@ -69,3 +69,38 @@ red. Nothing new in colour. Four must-fixes below, none large.
 
 ## Hand-back
 Verdict: consistent with fixes. Must-fix: 1 (H), 2 (G), 3 (F), 4 (H and G). I did not edit frames, mock files, `src/`, `public/`, and did not commit.
+
+---
+
+## R2 frames (names lists and photo sets: r20-r29), 5 Dec evening
+
+Checked: the frames listed in the request (each opened; the 360 ones zoomed), `pieces-shared.css/js`, `f-pieces.css`, notes R2 of G and F, ds-check "R2", ruling 18. Contrast computed. Frame times were compared with the shared files' times (`pieces-shared.js/.css` last written 17:17:40).
+
+### Verdict: CONSISTENT WITH FIXES
+It is one part on both sides: same `.ap-tick` row (box 22 px at the start, ticked row `--accent-soft`, bold name, muted «#١٢»), same `.ap-thumb` 52 px with the empty failed box, same stepper on a second line under a ticked photo, same search + «كلهم فيهم المشكلة» + one chosen note + 50-row box + «اعرض ١٠ كمان». F adds no CSS of its own (`f-pieces.css` last changed 15:03, before R2); only G's `.help-sheet .ask-pieces:has(.ap-tick) .ap-rows` rule is on her sheet. The 50vh box and the sticky foot hold with 60 names (r20-scrolled, r24-end, r29-more). Management has one note above the box, as ruled. One contrast failure and stale F frames are the must-fixes.
+
+### Checked and fine
+- **Shared, not redefined:** `.ap-thumb` copies `help.css:108` once (ruled in my R2 check); `.qty-step`, `.na-note`, `.btn`, `.btn-block`, `.ask-form-msg`, `prb` pills, the band and the amber queue line are today's. Nothing redefined in `f-pieces.css`.
+- **44 px:** tick rows 44-64 px (whole row is the label), search 44, «كلهم» 44, «شيل الكل» 44, «اعرض كمان» 44, stepper buttons 44.
+- **RTL:** in the frames made after the fix «#١٢» reads `#١٢` (r24, r25, r27-r29); Arabic comma «،» between names and details in r24/r25/r29; the photo detail reads «١٣ × ١٨ سم، ٣ نسخ» in r25, not «· ٣ نسخ».
+- **Contrast:** `--ink-3` on `--accent-soft` 4.82:1; `--ink` on it 15.7:1; `--ink-2` on `.na-note` 6.86:1; the error `--bad` on white 5.62:1.
+- **Same as approved frames:** the dialog buttons sized to their words, the sticky foot and the charge line are as r3/r4/r18; the band is r16's (`.na-note` + info pills); the legend, hint lines and total pattern are r3's; her sheet is r11's (search and chosen line outside the box, 50vh box only for ticks, ruling 14 kept for counters).
+
+### Numbered fixes
+1. **MUST-FIX, designer F: re-shoot `r20-ar-360`, `r20-ar-360-scrolled`, `r21-en-360`, `r21-en-360-scrolled`, `r22-ar-360`, `r22-ar-360-scrolled`** (and `r23` if rows show) with the current shared files. They were shot at 17:16, before the last shared change: they still show «١#» (reversed) and «سم · ٣ نسخ» / «سم · نسختين» with the middle dot that reads as a zero beside Arabic digits. G's r25 (17:17:50) is right.
+2. **MUST-FIX, designer G, `pieces-shared.css` `.ap-clear`:** «شيل الكل» is `--accent` 14 px bold on the `.na-note` fill `#eceef3`: **4.31:1**, under 4.5. Use `--ink` (15:1) with the same underline, on both sides (on white `--accent` is 5.01:1, but one rule is simpler). F re-shoots r20-r22 with it (one re-shoot with fix 1).
+3. **SHOULD-FIX, designer G, `pieces-shared.js` chosen line:** r21 shows Arabic names inside an English sentence breaking mid-name («… منى» / «سامي, …»). Put each name in `<bdi>` (short names `white-space:nowrap`), and show the list on its own line (`.ap-chosen-list{display:block}`) when the page language differs from the names' script; keep «، » in Arabic and ", " in English. Same for the queue line in `r28-row-ar-360` (G, `g-r2.js`): «يتعاد: اسمين من ٦٠ (منى / سامي، يوسف عادل)» splits «منى سامي» across two lines; wrap each name in `<bdi>`.
+4. **SHOULD-FIX, designers G (JS option) and F (frames):** on her sheet the chosen line is plain text, on Management's it is a `.na-note` box. `.na-note` lives in `admin-shell.css`, which the order page does not load, so it cannot style it. Use her sheet's existing note, `.help-about` (`help.css:111`: padding, radius 12, `--bg` fill), through a class option on `buildTicks`, so she also sees a boxed note. Re-shoot r20-r22 once with fixes 1-4.
+5. **NICE, designer G, `pieces-shared.css`:** after «اعرض ٥٠ كمان» the focus is set by code, so `:focus-visible` is false and today's global `input:focus` ring (`styles.css:123`) draws on the checkbox only (r29-more) while keyboard focus rings the row. Either is visible; make it one: `.ap-tick:has(input:focus)` ring on the row, and `input:focus{outline:none}` inside `.ap-tick`.
+6. **NICE, designer F, `f-pieces.css`:** the older `.ap-rows{max-height:none; overflow:visible}` still sits in the file and loses to G's `:has(.ap-tick)` rule only by specificity. Keep, but add a comment pointing to G's rule so nobody removes it (the counters need it).
+
+### G's own wording choices, only as they touch parts and patterns
+- **Legend «أنهي أسامي فيها المشكلة؟» on Management's step (reusing `help.whichNames`):** the counters' Management step asks «أنهي قطع تتعمل تاني؟» (what to make again); the ticks ask what has the problem. Same slot, two questions. Pattern should be one: ask the UX designer for `remake.whichNames` / `remake.whichPhotos` («أنهي أسامي تتعمل تاني؟»). Not a component issue; the frames stay.
+- **Photos hint «العميل اختار: ٧، ١٢»:** the counters' hint shows what she chose with its count («أسود M ×١»). The photo hint drops the copies (12 with 1 of 3), so it says less than her pick. Ask for «٧، ١٢ (نسخة واحدة)» in the same pattern as the chosen line («(نسختين)»).
+- **Button «اعمل اسمين تاني» / «اعمل صورتين تاني»:** same pattern as `prb.remakeOkN` with a counted noun; fine. Photos are counted in photos while the total adds the copies in brackets: consistent with the chosen line.
+- **«هتتعمل تاني: الـ٦٠ كلهم»:** parallels `help.tickedAll`; fine.
+- **Band title «إعادة: افحص الاسمين دول بس»:** `remake.check.two` counted in names, same band; fine.
+- **The note above the rows box:** as ruled (ds-check R2, conflict 4); fine, it never scrolls away.
+- **«كلهم» on photos ticks every copy:** sets each stepper to its maximum, not 1 (ruling 18 f starts a single tick at 1). Acceptable if «شيل الكل» resets them to 1; say it in the notes.
+
+I did not edit the mock, the frames, `src/` or `public/`; no commit, push or post.

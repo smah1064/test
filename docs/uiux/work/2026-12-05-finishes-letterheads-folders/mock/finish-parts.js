@@ -110,10 +110,15 @@
       (fold ? '<button type="button" class="finish-more" aria-expanded="' + !!o.open + '">' + esc(o.open ? W.t('finish.fewer', lang) : moreWord) + '</button>' : '') + '</div>';
   }
 
-  /** The legend: the no-finish band first (none: false to leave it out), then one entry per finish in use: mark + name. */
+  /**
+   * The legend: the no-finish band first (none: false to leave it out), then one entry per finish in use: mark + name.
+   * o.paper ('white' | 'cream' | 'kraft' | 'black'): the band's swatch takes the paper's colour and the hatch drawn on it.
+   */
   function legend(passes, lang, o) {
     lang = langOf(lang);
-    return '<ul class="pv-legend">' + (o && o.none === false ? '' : '<li><span class="lg lg-nogloss"></span>' + esc(W.t('finish.legend.none', lang)) + '</li>') +
+    const paper = o && o.paper && o.paper !== 'white' ? FD.PAPERS[o.paper] : null;
+    const sw = '<span class="lg lg-nogloss' + (paper ? (paper.dark ? ' on-dark' : ' on-tint') + '" style="background-color:' + paper.hex : '') + '"></span>';
+    return '<ul class="pv-legend">' + (o && o.none === false ? '' : '<li>' + sw + esc(W.t('finish.legend.none', lang)) + '</li>') +
       passes.map((p) => '<li>' + mark(p) + esc(D.passName(p, lang)) + '</li>').join('') + '</ul>';
   }
 

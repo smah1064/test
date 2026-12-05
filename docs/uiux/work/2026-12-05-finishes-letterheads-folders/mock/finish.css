@@ -147,6 +147,11 @@
 /* ---- 10. The legend under Realistic and 3D (ds-check 1.9): a wrapping row of mark + name. ---- */
 .pv-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin: 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
 .pv-legend li { display: inline-flex; align-items: center; gap: 6px; }
+/* the legend's no-finish swatch follows the paper (variant of today's .lg-nogloss, styles.css 2620; ds-check 2.3 point 4):
+   the paper's own colour comes inline from the product (style="background-color: …"); the hatch is .9 on cream and kraft
+   (today's .6 is 2.85 and 2.17 : 1 there) and white .8 on the black card (approved on #306). FINISH_PARTS.legend writes it. */
+.lg.lg-nogloss.on-tint { border-color: rgba(70, 74, 82, .9); background-image: repeating-linear-gradient(-45deg, rgba(70, 74, 82, .9) 0 1px, transparent 1px 6px); }
+.lg.lg-nogloss.on-dark { border-color: rgba(255, 255, 255, .8); background-image: repeating-linear-gradient(-45deg, rgba(255, 255, 255, .8) 0 1px, transparent 1px 6px); box-shadow: 0 0 0 1px var(--card-black); }
 
 /* ---- 11. The move-to-black dialog (ds-check 1.6): the #size-ask look as a native dialog; on phones a sheet from the bottom. ---- */
 dialog.move-ask { width: min(460px, calc(100vw - 32px)); max-height: min(640px, calc(100dvh - 32px)); border: 0; border-radius: 16px; padding: 0; background: #fff; color: var(--ink); box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }
