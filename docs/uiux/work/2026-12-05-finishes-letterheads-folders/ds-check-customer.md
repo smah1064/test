@@ -1084,3 +1084,72 @@ pose that brings the sheet to the eye; a baked picture alone will not "show well
 Not checked for 8.1: the proposed look was not put through the real preview (no server started; Lot D's stills
 map the picture on today's 3D model, mine are flat pictures at the same sizes). Cream and kraft were not shot
 with it. Drawn in Playwright's Chromium only.
+
+### 8.2 The lots against each other (the light look Management asked for)
+
+Judged from the four notes files and one sheet per lot (`img/s1-ar-360.png`, `fb-s3-ar-360.png`,
+`fc-s6-ar-360.png`, `f47-ar-360*.png`), not from every picture. Only what Management would see on a sheet.
+
+**The same thing shown two ways: who follows whom**
+
+| # | Thing | Two ways | Follows |
+|---|---|---|---|
+| 1 | The sum line, the meter's row, the list, the folder's border | Lot B still draws its own copies (`.fb-sum` in `fb.css`, `FB.meter` in `fb-stage.js`, its own list, its own border frame in `fb-frames.js`). In its meter row the mark sits inside the words; in the shared one beside them, and its border is not counted in the meter | **Lot B follows Lot A**: `FINISH_PARTS.sum`, `.meterRow`, `.list`, `FINISH_ART.folder({ border: true })`. Lot C already did |
+| 2 | The greyed black swatch under 1,000 | Lot C writes the name and «من ١٬٠٠٠» at the end of the paper's name line; Lot B says it only in the tooltip and the accessible name | **Lot B follows Lot C**: a greyed thing shows its reason where a thumb sees it (7.4). The reason is the site's `.gloss-tag` (12 px, `#2b3140` on `#eef1f6`), the same tag the greyed half of the pill carries in Lot B's own f23 |
+| 3 | Where «كارت أسود» (+2,000) sits in the list | Lot C has it under the finish rows (the shared part's `extra` slot); it reads better right under the pack | **Lot A gives the shared list a paper line** after the pack's line (pack, paper, finishes, what is included, total); Lot C then uses it, and Lot D's black folder lines follow the same order |
+| 4 | A finish's name on one screen | Lot D's filter chips say «لمعة بارزة», the summary and the legend beside them say «لمعة بارزة 3D» (seen in f47) | One name for one finish on one screen. The words are the UX designer's: my recommendation is the full name on the chips too (they wrap to two lines already). **Lot D follows his answer** |
+| 5 | The sample order with the biggest letterhead and the black folder | Lot D made up order 1051 for f53; the shared data has 1042 and 1047 only | **Lot A adds a third sample order to `finish-data.js`; Lot D follows** |
+| 6 | The sheets' own furniture | Titles read «شريط S1: …» (A), «الشريط S3: …» (B), «شريط S6 · …» (C). Lot A sets each frame's caption above its phone; B, C and D below it. The "numbers are samples" line is under the title in A and at the foot in B | One form: title «شريط S3: الاسم»; the samples line right under the title; each frame's caption **under** its phone (three lots do; **Lot A follows**), id and name in bold, one grey line. B drops «الـ»; C takes the colon |
+
+**Looks a lot had to choose: passed or replaced**
+
+| Lot | Look | Ruling |
+|---|---|---|
+| A | The greyed text-style chip, `.fx-chip[aria-disabled="true"]` (seen in s1, f16's crop) | **Passed.** It is the greyed recipe of the finish card (`#f3f4f6`, 1 px dashed `--ink-3`, `--ink-2` words, the reason on one line under the row) |
+| A | The strip steps from 171 px (cards) to 197 px (colours), so the sheet jumps when she taps a foil | **For the build file, pictures stay:** the one line under the cards keeps its 26 px room whether it has words or not, so both states are 197 px |
+| B | A finish-only part that waits for its finish shows only the red dashed outline (f29) | **A fill is added, no new colour:** `rgba(214,69,31,.08)` inside the outline, the value the corner picture's frame already uses (`styles.css` 1377). The outline stays as drawn |
+| C | 1. The greyed AI row in the "more" list (`--ink-2` words, the tag at the row's end, no arrow) | **Passed** |
+| C | 2. The greyed AI tool button on a computer (`#f3f4f6`, 1 px dashed `--ink-3`) | **Passed**: the same greyed recipe |
+| C | 3. The hidden photo's tag in the layers list, in the neutral pair, not the gloss purple | **Passed**: `#2b3140` on `#eef1f6` (11.48 : 1). "Hidden" is not a finish |
+| C | 4. The black card's price in the paper's name line at `opacity: .7` | **Replaced:** 12 px, weight 400, `color: var(--ink-2)`. Opacity is not a colour and changes with the ground |
+| C | 5. A white shield above the sticky meter in the computer's panel (Lot A drew the same band) | **Stays in the mock**, the panel's own ground and the height of its top padding. The cause is today's site (8.4, point 3) |
+| C | The spine band `#e3e6ec` at full strength on the black card (f38; seen in fc-s6): a white stripe down a black card | **Replaced on the black card:** the same colour at 40%, `rgba(227,230,236,.40)`, which is a mid grey there (3.2 : 1 on the card); the dashed fold line and the «طيّة» label as drawn. Not shot by me: to be confirmed on the re-shot f38. The band is drawn by Lot A's `FINISH_ART.bands` |
+| D | The captions over the proof's three views are today's `.proof-cap`, 11.5 px | **12 px in the pictures**, weight 400, `--ink-2`: they now carry new words the owner reads. Today's rule goes on the build list |
+
+### 8.3 Verdict per lot, and the fixes in order
+
+| Lot | Verdict | Fixes, in this order |
+|---|---|---|
+| **A** | Consistent after fixes | 1. `still()` as 8.1 (with `--foil-holo-shine`). 2. The spine band on the black card at 40% in `FINISH_ART.bands`. 3. A paper line in `FINISH_PARTS.list`. 4. A third sample order in `finish-data.js`. 5. The phone number in the Arabic sample address kept left to right as one piece (Lot D's point 7). 6. Captions under the phones on its sheets |
+| **B** | Consistent after fixes | 1. The shared sum, meter row, list and border in place of its own copies. 2. The greyed black swatch's reason in the name line, as Lot C. 3. The waiting part's fill. 4. The sheet title's form |
+| **C** | Consistent after fixes | 1. The price in the name line in `--ink-2`, no opacity. 2. Shoot the black folder's frames again after Lot A's fixes 2 and 3 (f38, f39 and the strips that show the spine). 3. The sheet title's form |
+| **D** | Consistent after fixes | 1. Shoot f17 to f21 and f42 again after Lot A's fix 1. 2. The proof captions at 12 px. 3. f53 on the shared third order. 4. The chips' names after the UX designer's answer |
+
+Lot A goes first: three of the other lots' fixes wait for its shared files.
+
+### 8.4 Faults of today's site, for the build file (not fixes for the lots)
+
+1. The 3D letterhead model lies back and small, draws no shine, and lights the design 1.82 times brighter (folder
+   1.18); the Realistic picture is 1,000 px wide (8.1; `notes-fd.md`).
+2. The check sheet on a phone shows the legend before the list: `body.sheet-check #sec-check { display: block }`
+   (`styles.css` 1778) beats `#sec-check.gloss-order { display: flex }` (2613). Found by Lots B and C.
+3. The sticky meter in the computer's panel (`.gloss-meter.in-panel`) lets the panel's content show above it.
+4. Under 44 px on a phone: the "please check" dialog's buttons (40 px); the corner picture's button (7.7.6).
+   Under 12 px: `.proof-cap` (11.5 px), `.overview-all` (11 px, weight 600). `--bg-2` is used and never defined.
+5. The quantity table with six packs is wider than its box at 360 (378 px in 332) and its last column is cut.
+6. The label over the pack chips reads «المقاس» / "Size" for quantities; the area label and the check sheet's
+   title say "printing" on a card that takes no ink (words: the UX designer's).
+7. The area label turns white on a dark paper and is nearly unseen on the light stage; the «حافة» label lands on
+   the area label and on the folder's spine band; the DPI badge covers the end of the area label.
+8. The folder's lamination has no price for the packs of 1,000 and 2,000.
+9. On a phone a toast covers the meter row; at 360 x 640 with the finish row open the undo and preview buttons
+   float over the foot of the sheet.
+10. The gloss drawing is skipped while the corner picture is made (`editor.js` 5574), so a foil-only part would be
+    missing from it; the preview's gloss tab follows `gloss-rules.js`, whose list is now empty.
+
+### 8.5 Not checked in section 8
+
+Only one sheet per lot was looked at, by Management's change of plan; the other pictures were not, so a
+difference that shows only in them is not in 8.2. No lot's CSS was measured again. The spine band's 40% and the
+waiting part's fill were not shot. The proposed `still()` was not run through the real preview or on cream and
+kraft. No library documentation (Context7: proxy 403). Chromium only. No server was started in this pass.

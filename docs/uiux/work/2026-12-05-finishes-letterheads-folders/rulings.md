@@ -98,3 +98,14 @@ c. The UX designer's section 16 stands as written (no new question for Managemen
    the frames that go on Management's sheet; the rest is carried in words in the build file.
 d. The empty tick chips on a phone (`styles.css:578` hides the chip's words at 820 px and below) is a fact for
    the build file; the mock's three-line glue stays in `db.css`.
+
+## 27. After the design-system look and the two UX passes (6 Dec 2026, 00:38 Cairo time)
+
+a. The new preview look stands as the design-system specialist proposed it (ds-check-customer.md 8.1; the whole
+   function in `ds-still-proposed.js`; proof in `img/ds-still-*.png`). I looked at the close-up proof: on white
+   the raised gloss on the name, the gold and the gloss band now change with the light. It is proven on flat
+   pictures only, so the re-shot f18 and f42 are looked at again before anything goes to Management.
+b. With it goes the UX designer's close-up (ux-spec-customer.md section 16): a finish's chip under the preview
+   brings the view close to that finish. On a whole A4 at 360 the look alone is not enough.
+c. The fix lists per lot (ds-check-customer.md 8.3; ux-spec-customer.md 16; ux-spec-dashboard.md 16) are applied
+   to the key screens only, by one helper on the cheaper model, Lot A's shared files first.
