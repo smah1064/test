@@ -540,13 +540,15 @@ Part B (the two dialogs):
 30. The maker's message for photos (`r26-photos-ar`): `T.redoPhotos`, `file.redoPhotos`; and `file.redoNames` «الأسماء اللي تتعاد (PDF، صفحة لكل نسخة)» (the card says only "a file with only those two names").
 31. The queue row and the band (`r28-row`, `r28-band`): «يتعاد: اسمين من ٦٠ (…)», «إعادة: افحص الاسمين دول بس», «الأسماء: منى سامي، يوسف عادل».
 32. The check with one ticked (`r27-one`): «هتتعمل تاني: اسم واحد من الـ٢ اللي رجعوا (منى سامي)».
-33. The states of `r29`: `help.noNameMatch` «مفيش اسم بالكلام ده.», `help.pickNames` in the step, «لسه ما اخترتش ولا اسم من ٦٠», «اعرض ١٠ كمان», «كلهم فيهم المشكلة», «شيل الكل», the «#١٢» on a name that appears twice.
-34. Her report card with «الأسماء: …» and «بنعملهم تاني دلوقتي» (`r23-ar-360`, the top; the sheet showed the scrolled half), and `help.photoNo`, `help.searchPhotos` and «و٤ كمان» as they stand in frames off the sheet.
+33. The states of `r29`: `help.noNameMatch` «مفيش اسم بالكلام ده.», `help.pickNames` in the step, «لسه ما اخترتش ولا اسم من ٦٠», «اعرض ١٠ كمان», and the number carried by a name that appears twice («أحمد علي #١٢»). («دوّر على اسم», «كلهم فيهم المشكلة», «شيل الكل» and the rows' «#٣» are on the sheet: `r20`, `r24`, both opened.)
+34. Her report card with «الأسماء: …» and «بنعملهم تاني دلوقتي» (`r23-ar-360`, the top; the sheet showed the scrolled half, the item's line).
 35. Part B: Operations (`r32`), one mug (`r36`), both errors together (`r37`), the 1366 px view (`r35`).
 
 None of 1 to 35 breaks an owner's rule or reads against what he approved; they are the spec's words, or ours and marked so in the note (readings 1 to 11), except where S1 to S5 above ask for a mark.
 
 ## Verdict (second note): READY WITH FIXES
+
+(Scope after the coordinator's change of plan, 6 Dec 00:28: points 1, 3, 4 and 5. Point 2, the code places, was already done when the change came and is kept above as found; no code place was opened after it.)
 
 Two must-fixes, one clause each, both in Part A (`handoff-r2.md` and `handoff-r2-1.md`): M1 (the "Nothing ticked" row says the step's sentence two ways; the frame shows `help.pickNames`) and M2 ("today's retry" for `help.namesGone` does not exist). Six should-fixes (S1 to S6). Everything else holds: every cited code place is true in today's tree; every drawn word equals the spec's tables and the mock; the two cards are quoted whole; Part B claims no new yes; `src/merge.js` is said as ruling 27 c; the keys, answers, numbering and the two refusals agree with the first note as posted; the two parts equal the complete file and each stands alone; both are under the limits; no secrets or customers' data; the owner's wording rules hold. The list for point 5 is above: the author's five are right, and 30 more are added.
 

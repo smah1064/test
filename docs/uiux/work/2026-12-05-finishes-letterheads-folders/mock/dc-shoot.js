@@ -1,8 +1,10 @@
-// Dashboard Lot C (dc-), #340: shoots the lot's 19 frames (d32 … d48, d57, d58), one command:
+// Dashboard Lot C (dc-), #340: shoots the lot's KEY frames (Management's change of plan, 6 Dec 2026: key screens only,
+// at most seven): d32, d33, d35, d38, d40, d57, d58. One command:
 //
 //   cd /home/user/test && S=<the lot's scratch folder> && . $S/env.sh && DA_BASE=http://127.0.0.1:4706 DA_SCRATCH=$S \
 //     NODE_PATH=/opt/node-tools/node_modules node docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/dc-shoot.js
-//   (… dc-shoot.js d33 d40   shoots only those frames)
+//   (… dc-shoot.js d33 d40   shoots only those frames;  … dc-shoot.js --all   every frame the script can draw: the states
+//    and twins of the first plan, d32 … d48, d57, d58, with their extra views. Not asked for now: notes-dc.md.)
 //
 // Needs the lot's local copy running (bash mock/da-serve.sh <scratch folder> 4706; from nothing: bash mock/da-seed.sh …, then
 // node mock/dc-seed.js once: the seller of blanks and the stock item «كارت أسود للفولدرات»).
@@ -20,6 +22,7 @@ const O47 = seed.orders['1047'].id, O42 = seed.orders['1042'].id;
 const name = (f, extra) => f.id + '-' + f.lang + '-' + f.w + (extra || '');
 let NAMES = null;   // today's product names (the site's own), read once from the copy's public answer
 let failed = 0;
+let ALL = false;   // --all: the frames and extra views beyond the key seven
 
 // ---------- the checks ----------
 // What da-lib.js's check reports about TODAY'S OWN parts used as they are (not this lot's to change; listed in notes-dc.md):
@@ -203,16 +206,16 @@ async function openCard(page) {
 // ---------- the frames ----------
 const FRAMES = [
   // (d) the price list per finish
-  { id: 'd32', lang: 'ar', w: 1366, role: 'finance', kind: 'prices', house: 'alnour' },
-  { id: 'd33', lang: 'ar', w: 360, role: 'finance', kind: 'prices', house: 'alnour' },
+  { id: 'd32', key: true, lang: 'ar', w: 1366, role: 'finance', kind: 'prices', house: 'alnour' },
+  { id: 'd33', key: true, lang: 'ar', w: 360, role: 'finance', kind: 'prices', house: 'alnour' },
   { id: 'd34', lang: 'en', w: 1366, role: 'mgmt', kind: 'prices', house: 'alnour' },
-  { id: 'd35', lang: 'ar', w: 360, role: 'finance', kind: 'form', v: C.form },
+  { id: 'd35', key: true, lang: 'ar', w: 360, role: 'finance', kind: 'form', v: C.form },
   { id: 'd36', lang: 'ar', w: 360, role: 'finance', kind: 'form', v: C.formDup, err: 'fin.fp.e.dup', at: 'finish' },
   { id: 'd37', lang: 'en', w: 360, role: 'finance', kind: 'prices', house: 'alsalam', empty: true },
-  { id: 'd38', lang: 'ar', w: 360, role: 'mgmt', kind: 'makers' },
+  { id: 'd38', key: true, lang: 'ar', w: 360, role: 'mgmt', kind: 'makers' },
   // (e) the costs
   { id: 'd39', lang: 'ar', w: 1366, role: 'finance', kind: 'cost', order: 1047, a: 'charged' },
-  { id: 'd40', lang: 'ar', w: 360, role: 'finance', kind: 'cost', order: 1047, a: 'charged' },
+  { id: 'd40', key: true, lang: 'ar', w: 360, role: 'finance', kind: 'cost', order: 1047, a: 'charged' },
   { id: 'd41', lang: 'en', w: 1366, role: 'finance', kind: 'cost', order: 1047, a: 'charged' },
   { id: 'd42', lang: 'ar', w: 360, role: 'finance', kind: 'cost', order: 1047, a: 'list' },
   { id: 'd43', lang: 'ar', w: 360, role: 'mgmt', kind: 'cost', order: 1042, a: 'charged' },
@@ -223,8 +226,8 @@ const FRAMES = [
   { id: 'd47', lang: 'en', w: 360, role: 'warehouse', kind: 'whPage' },
   { id: 'd48', lang: 'ar', w: 360, role: 'mgmt', kind: 'whPage', mode: 'house' },
   // the 360 Arabic twins (the check's point 12)
-  { id: 'd57', lang: 'ar', w: 360, role: 'finance', kind: 'job' },
-  { id: 'd58', lang: 'ar', w: 360, role: 'finance', kind: 'whPage', form: true }
+  { id: 'd57', key: true, lang: 'ar', w: 360, role: 'finance', kind: 'job' },
+  { id: 'd58', key: true, lang: 'ar', w: 360, role: 'finance', kind: 'whPage', form: true }
 ];
 
 const KINDS = {
@@ -299,8 +302,7 @@ const KINDS = {
     await ready(page);
     await page.evaluate((o) => window.DC.jobRows(o), { orderNo: 1047, key: 'A', ids: ['dc-job-1', 'dc-job-2'] });
     // the rows by themselves (on a phone the dialog covers them; at desk width it covers their middle)
-    await whole(page);
-    await save(page, name(f, '-rows'), { need: ['[data-d="job-made"]'], clipTo: { to: '[data-fin-fold="back"]', pad: 20 } });
+    if (ALL) { await whole(page); await save(page, name(f, '-rows'), { need: ['[data-d="job-made"]'], clipTo: { to: '[data-fin-fold="back"]', pad: 20 } }); }
     // the dialog, over the rows
     await page.setViewportSize({ width: page.w, height: page.h });
     await page.evaluate(() => { const j = document.querySelector('[data-fin-jobs]'); if (j) window.scrollTo(0, j.getBoundingClientRect().top + scrollY - 70); });
@@ -313,9 +315,11 @@ const KINDS = {
       await page.evaluate(() => { const d = document.querySelector('dialog[open]'); d.scrollTop = d.scrollHeight; });
       await save(page, name(f), { need: ['[data-d="job-lines"]', '[data-d="job-total"]'] });
       // and the whole dialog in one picture (the screen grown until it does not scroll)
-      await page.evaluate(() => { document.querySelector('dialog[open]').scrollTop = 0; });
-      await fitDialog(page);
-      await save(page, name(f, '-whole'), { need: ['[data-d="job-lines"]'] });
+      if (ALL) {
+        await page.evaluate(() => { document.querySelector('dialog[open]').scrollTop = 0; });
+        await fitDialog(page);
+        await save(page, name(f, '-whole'), { need: ['[data-d="job-lines"]'] });
+      }
     } else {
       await fitDialog(page);
       await save(page, name(f), { need: ['[data-d="job-lines"]', '[data-d="job-total"]'] });
@@ -340,7 +344,7 @@ const KINDS = {
     await page.evaluate((o) => window.DC.whPage(o), { shelf: f.mode ? 0 : C.card.shelfQty, product: 'folder' });
     await whole(page);
     await save(page, name(f), { need: ['[data-d="card-for"]', '[data-d="card-foil"]'] });
-    if (f.form) {
+    if (f.form && ALL) {
       await page.setViewportSize({ width: page.w, height: page.h });
       await page.evaluate(() => document.querySelector('[data-wh-items-edit]').click());
       await page.waitForSelector('#wh-item-form');
@@ -354,8 +358,10 @@ const KINDS = {
 };
 
 (async () => {
-  const want = process.argv.slice(2);
-  const list = FRAMES.filter((f) => !want.length || want.includes(f.id));
+  const args = process.argv.slice(2);
+  ALL = args.includes('--all');
+  const want = args.filter((x) => x !== '--all');
+  const list = FRAMES.filter((f) => (want.length ? want.includes(f.id) : ALL || f.key));
   const all = await (await fetch(L.BASE + '/api/products')).json();
   const prod = (id) => (Array.isArray(all) ? all : all.products).find((p) => p.id === id).name;
   NAMES = { letterhead: [prod('letterhead').en, prod('letterhead').ar], folder: [prod('folders').en, prod('folders').ar], folders_: prod('folders') };
