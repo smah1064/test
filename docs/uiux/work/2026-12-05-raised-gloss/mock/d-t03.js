@@ -20,7 +20,7 @@ const T = {
       await page.evaluate(({ t, fr }) => {
         const lang0 = document.documentElement.lang === 'ar' ? 'ar' : 'en';
         const walk = (n) => { if (n.nodeType === 3) { n.textContent = n.textContent.replace(/(٢٢٥|225)/g, lang0 === 'ar' ? '٥٠٥' : '505').replace(/(١٥٠|150)/g, lang0 === 'ar' ? '٤٣٠' : '430').replace(/1005/g, '1003'); } else [...n.childNodes].forEach(walk); };
-        walk(document.querySelector('main'));
+        walk(document.querySelector('main')); { const w2 = (n) => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/1005/g, '1003'); else [...n.childNodes].forEach(w2); }; w2(document.querySelector('h1') || document.body); document.querySelectorAll('h1, h2').forEach(w2); }
         // no tracking card, no order actions, no delivery line with a date (ruling 19)
         ['.track-card', '.order-actions', '.dlv-top'].forEach((s) => { const e = document.querySelector(s); if (e) e.style.display = 'none'; });
         document.querySelectorAll('main *').forEach((e) => { if (e.children.length <= 1 && /🚚|الاستلام المتوقع|expected by|Expected/i.test(e.textContent) && e.textContent.length < 160) e.style.display = 'none'; });

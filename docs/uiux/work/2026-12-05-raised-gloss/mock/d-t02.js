@@ -37,11 +37,11 @@ async function cartTeam(page, lang) {
     // C: checkout proof, one tick
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.click('#tog-0'); await page.waitForTimeout(700);
-    await page.evaluate(({ W }) => {
+    await page.evaluate(({ W, EXTRA }) => {
       const ok = document.getElementById('proof-ok'); if (ok) { ok.querySelector('label.approve-check') && ok.querySelector('label.approve-check').insertAdjacentHTML('afterend', `<p class="muted small gt-later" style="margin:8px 0 0;color:var(--ink-2)">${W.proofLater}</p>`); }
       const o = document.getElementById('proof-ok'); o.scrollIntoView(); const nb = [...document.querySelectorAll('*')].find((e) => e.children.length === 0 && /مش متاح|isn.t available|unavailable/i.test(e.textContent) && e.closest('.card, form, section')); if (nb) nb.parentElement.style.display = 'none';
-      const bx = document.getElementById('proof-ok-box'); if (bx) bx.checked = true; window.scrollBy(0, -330);
-    }, { W });
+      const bx = document.getElementById('proof-ok-box'); if (bx) bx.checked = true; window.scrollBy(0, -EXTRA);
+    }, { W, EXTRA: lang === 'en' ? 506 : 330 });
     console.log(await page.evaluate(() => [...document.querySelectorAll('.approve-check')].map((e) => e.offsetParent ? 'vis:' + e.textContent.trim().slice(0, 30) : 'hid')));
     await page.waitForTimeout(300);
     await L.save(page, `t02c-checkout-proof-${lang}-360`);
