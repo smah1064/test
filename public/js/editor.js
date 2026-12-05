@@ -3029,6 +3029,7 @@
     syncSheetTitle();
     syncBack();
     renderGlossNote(); // (#306: the line under the pill comes when the sheet closes, goes when one opens)
+    if (mode !== 'product') document.querySelectorAll('#toast-root .toast[data-gloss-changed]').forEach((x) => x.remove()); // (#306 re-check, note 5: «خلّينا السلوفان مط» goes with its sheet)
     renderGlossMeter(); // (#306 B2: the meter moves into the check sheet, or back to the stage's foot)
     requestAnimationFrame(glossToastLift);
     // (A lantern's plaque close-up is for the whole screen: the sheet's own view of the design area takes over, QA #99.)
@@ -3582,10 +3583,16 @@
     const bh = bar.offsetHeight;
     const gap = COARSE ? 30 : 18;
     let x = cv.left + r.left + r.width / 2 - bw / 2;
+    // (#306 re-check, note 3: on a phone the coverage meter sits at the foot of the stage, and the bar below an element in the lower half lay
+    // on it, hiding its tag: the meter's state is the signal for a stop, and handoff point 7 says it is never covered. So the room the bar
+    // may use ends at the meter's top: "below" no longer fits, and the bar goes above the element, as it already does at the stage's foot.)
+    const gm = $('gloss-meter');
+    const gmr = gm && !gm.hidden && gm.classList.contains('on-stage') ? gm.getBoundingClientRect() : null;
+    const room = gmr && gmr.height ? Math.min(stage.bottom, gmr.top - 4) : stage.bottom;
     let y = cv.top + r.top + r.height + gap;
-    if (y + bh > stage.bottom - 6) y = cv.top + r.top - bh - (COARSE ? 64 : 48);
+    if (y + bh > room - 6) y = cv.top + r.top - bh - (COARSE ? 64 : 48);
     x = Math.max(stage.left + 6, Math.min(x, stage.right - bw - 6));
-    y = Math.max(stage.top + 6, Math.min(y, stage.bottom - bh - 6));
+    y = Math.max(stage.top + 6, Math.min(y, room - bh - 6));
     bar.style.transform = `translate(${Math.round(x - wrap.left)}px, ${Math.round(y - wrap.top)}px)`;
   }
   /**
@@ -5258,6 +5265,10 @@
     renderOptions();
     refreshChrome();
     if (paper || lam) toast(t('gloss.changed', { what: t('gloss.what.' + (paper && lam ? 'both' : paper ? 'paper' : 'lam')) }), undefined, { label: t('cp.undo'), run: () => glossUndoChoice(before) });
+    // (#306 re-check, note 5: common.js's toast() takes no time (a message with an action stays 6 s, up to 10 s for a long one), and this one stayed
+    // up over the buy bar after the sheet it speaks about had closed. It cannot be given a shorter time without touching common.js, so it is marked
+    // here and setSheet() takes it away when the Product sheet closes. On a computer there is no sheet: it stays its 6 s as before.)
+    if (paper || lam) { const last = document.querySelector('#toast-root .toast:last-child'); if (last) last.dataset.glossChanged = '1'; }
     if (paper || lam) glossToastLift(); // (after the toast: common.js sets the stack's `bottom` itself when it shows one)
   }
   /** The toast's «تراجع»: the option, the paper and the lamination as they were before the gloss was turned on. */
