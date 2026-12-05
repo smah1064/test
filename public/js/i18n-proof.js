@@ -149,12 +149,6 @@ Object.assign(window.POD_STRINGS, {
   // After asking for changes to an editor-made item: the customer can also make them.
   'proofPage.doneRejectEdit': ['Thank you, we got your request. You can make the changes yourself: edit the design and send it again. Or leave it to us and we’ll send you a new proof.', 'شكرًا، وصلنا طلبك. تقدر تعمل التعديلات بنفسك: عدّل التصميم وابعته تاني. أو سيبها علينا وهنبعتلك بروفة جديدة.'],
   'proofPage.toOrderEdit': ['Edit it from your order page', 'عدّله من صفحة طلبك'],
-  // (#306 M3, M4) Our team places the gloss: the line on the order page (proof waiting) and under the team's note on the proof.
-  'gloss.team.waitApprove': ['Your order goes to the printer or workshop after you approve the proof.', 'الطلب بيروح للمطبعة أو الورشة بعد ما توافق على البروفة.'],
-  // (#306 M4) Her change request on the team's proof: the team changes it (no "edit it yourself").
-  'gloss.team.doneReject': ['We got your request. Our team will change the gloss and send you a new proof.', 'وصل طلبك. فريقنا هيعدّل اللمعة ويبعتلك بروفة جديدة.'],
-  // (#306 M4) The second tick left empty (t05b).
-  'gloss.proof.needOk': ['Tick the second box to confirm where the gloss goes.', 'علّم على المربع التاني علشان تأكد مكان اللمعة.'],
   'proofPage.toOrder': ['View your order', 'شوف طلبك'],
   'proofPage.gone': ['This proof link no longer works', 'لينك البروفة ده مابقاش شغّال'],
   'proofPage.goneText': ['It may have expired or already been used, or we sent you a newer proof. Check our latest message, or open your order page to see where things are.', 'ممكن يكون انتهى أو اتستخدم قبل كده، أو بعتنالك بروفة أحدث. شوف آخر رسالة مننا، أو افتح صفحة طلبك علشان تعرف وصلنا لفين.'],

@@ -130,16 +130,6 @@
     'qty.piece': ['1 piece', 'قطعة واحدة'],
     'qty.each': ['{price} each', '{price} للقطعة'],
     'qty.breakdown': ['Sizes and colours', 'المقاسات والألوان'],
-    // (#306 M3) Our team places the gloss: the order page's lines until she approves the team's proof (t03a to t03d).
-    'gloss.team.afterPay': ['Once your transfer is confirmed, our team places the gloss and sends you a proof.', 'أول ما التحويل يتأكد، فريقنا هيحط اللمعة ويبعتلك بروفة.'],
-    'gloss.team.placed.pay': ['We\'ve got your order. Our team starts on the gloss once your transfer is confirmed.', 'استلمنا طلبك. فريقنا هيبدأ في اللمعة أول ما التحويل يتأكد.'],
-    'gloss.team.item.working': ['Our team is placing the gloss', 'فريقنا بيحط اللمعة'],
-    'gloss.team.working': ['Our team is placing your gloss. We\'ll send you a proof to approve.', 'فريقنا بيحط اللمعة. هنبعتلك بروفة توافق عليها.'],
-    'gloss.team.placed.work': ['We\'ve got your order. Our team is placing the gloss first.', 'استلمنا طلبك. فريقنا بيحط اللمعة الأول.'],
-    'gloss.team.item.proof': ['A proof is waiting for you', 'في بروفة مستنياك'],
-    'gloss.team.placed.proof': ['Check the proof and approve it.', 'راجع البروفة ووافق عليها.'],
-    'gloss.team.item.change': ['Our team is changing the gloss', 'فريقنا بيعدّل اللمعة'],
-    'gloss.team.placed.change': ['We got your request. A new proof is coming.', 'وصل طلبك. هنبعتلك بروفة جديدة.'],
   });
   // Shared keys the main strings file may already have: only fill them in when missing.
   const fallback = {

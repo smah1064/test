@@ -1315,11 +1315,6 @@ window.POD_STRINGS = {
   'delivery.noExtra': ['No extra cost', 'بدون تكلفة إضافية'],
   'delivery.by': ['Expected by {date}', 'الاستلام المتوقع: {date}'],
   'delivery.days': ['Business days: Sunday to Thursday.', 'أيام العمل: من الأحد للخميس.'],
-  // #306 (P2, M1, M2): our team places the gloss.
-  'delivery.byApproval': ['Counted from the day you approve the gloss proof', 'بتتحسب من يوم ما توافق على بروفة اللمعة'],
-  'delivery.mixedHint': ['Your whole order ships together, after you approve the gloss proof. Want the other items sooner? Order them separately.', 'طلبك كله بيتشحن مع بعض بعد ما توافق على بروفة اللمعة. عايز الحاجات التانية توصل قبل كده؟ اطلبها في طلب لوحده.'],
-  'gloss.team.cart': ['our team places it', 'فريقنا هيحطها'],
-  'gloss.team.proofLater': ['The gloss isn\'t here yet. We\'ll send you a second proof once our team has placed it.', 'اللمعة لسه مش موجودة هنا. هنبعتلك بروفة تانية لما فريقنا يحطها.'],
   'delivery.shipExpress': ['Shipping (express)', 'الشحن (سريع)'],
   'delivery.line': ['{speed} delivery, expected by {date}', 'توصيل {speed}، الاستلام المتوقع: {date}'],
   'admin.expressBy': ['⚡ Express · deliver by {date}', '⚡ سريع · يوصل لحد {date}'],
