@@ -1,6 +1,6 @@
 # Build note: how a send of several rows is counted (a «شغلانة» / "job" per ticked row), Management's yes of 6 Dec 2026
 
-**Management's OK to send:** [to be filled in when given]
+**Management's OK to send:** given on 6 Dec 2026, 00:42 Cairo time. Asked "When that note is written and I've checked it, send it to the main chat on #286?" (question 19), his word: "Yes".
 
 ## For the main chat
 
@@ -8,7 +8,7 @@ The send panel and the WhatsApp message said «قطعتين» for two ticked row
 
 ## What Management approved
 
-His yes on the picture (6 Dec 2026, 00:40 Cairo time, "17. Yes"), a yes on the picture only; it goes for building only after his "send it". It covers:
+His yes on the picture (6 Dec 2026, 00:40 Cairo time, "17. Yes"), a yes on the picture; his "send it" followed at 00:42 (above). It covers:
 
 1. One order with several rows gets the same words (the title, bar, result line and message lines are shared).
 2. The words of cards 4, 21 and S1 change in the panel's title and list heading.
@@ -70,6 +70,6 @@ Branch `uiux/design-work`: `docs/uiux/work/2026-12-06-several-orders-count/sheet
 
 ## Open points
 
-1. The pack-count fault (two packs of 100 cards read «قطعتين» in the panel's row, while «مستني يتبعت» and the message say the copies): confirmed on the designer's local copy, not fixed. Sent separately on #286 on 6 Dec (Management's yes, 18). Not part of this note; no new word.
+1. The pack-count fault (two packs of 10 pens read «قطعتين» in the panel's row, while «مستني يتبعت» and the message say the copies): confirmed on the designer's local copy, not fixed. Sent separately on #286 on 6 Dec (Management's yes, 18). Not part of this note; no new word.
 2. The message's opening line «من فضلك اطبعوا الشغل ده» for several jobs and for workshops that do not print: not part of this note. Recommendation: its own look later.
 3. The activity log, the refusal and the e-mail sentence can be left out without breaking the rest. Recommendation: build them in the same build, so the panel has one word.
