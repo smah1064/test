@@ -262,9 +262,9 @@
         P.push(dim(pw / 2 + g, D(m0), pw / 2 + g, D(m0 + ph)));
         pill(pw / 2 + g, D(m0 + ph / 2), cmText(ph));
       }
-      // one tile measured: inline-start column, third row (clear of the mat), line along its bottom edge
-      P.push(dim(-90 + 3 / k, D(180 - 6 / k), -30 - 3 / k, D(180 - 6 / k)));
-      pill(-61, D(150), label(lang, 'tile', { a: 60, b: 60 }));
+      // one tile measured: the centre column, third row (just past the mat)
+      P.push(dim(-30 + 6 / k, D(120 + 3 / k), -30 + 6 / k, D(180 - 3 / k))); // along its inline-start edge
+      pill(0, D(153), label(lang, 'tile', { a: 60, b: 60 }));
       // slippers, 28 cm, toes to the mat, inline-end side below it
       const sl = (cx, d0) => {
         const L0 = d0, L1 = d0 + 28, w = 10;
@@ -272,11 +272,9 @@
         const p = `M${r1(X(cx))},${r1(Y(D(L0)))} C${r1(X(cx + w / 2))},${r1(Y(D(L0)))} ${r1(X(cx + w / 2))},${r1(Y(D(L0 + 6)))} ${r1(X(cx + w / 2))},${r1(Y(D(L0 + 10)))} L${r1(X(cx + w / 2 - 1))},${r1(Y(D(L1 - 5)))} C${r1(X(cx + w / 2 - 1))},${r1(Y(D(L1)))} ${r1(X(cx - w / 2 + 1))},${r1(Y(D(L1)))} ${r1(X(cx - w / 2 + 1))},${r1(Y(D(L1 - 5)))} L${r1(X(cx - w / 2))},${r1(Y(D(L0 + 10)))} C${r1(X(cx - w / 2))},${r1(Y(D(L0 + 6)))} ${r1(X(cx - w / 2))},${r1(Y(D(L0)))} ${r1(X(cx))},${r1(Y(D(L0)))} Z`;
         return `<path d="${p}" fill="var(--tone-neutral-bg)" ${OUT}/>` + R(cx - w / 2 + 0.6, cx + w / 2 - 0.6, D(L0 + 7), D(L0 + 12), `fill="var(--card)" ${SEAM}`, 1.5);
       };
-      const sd = m0 + ph + 22;
-      P.push(`<g id="b-slippers" data-cm="10×28">` + sl(14, sd) + sl(27, sd) + '</g>');
-      const st = label(lang, 'slippers', { n: 28 });
-      const se = st.replace(/<[^>]+>/g, '').length * 6.9 + 22;
-      pill(33 + (8 + se / 2) / k, D(sd + 14), st, { est: se });
+      const sd = m0 + ph + 20;
+      P.push(`<g id="b-slippers" data-cm="10×28">` + sl(42, sd) + sl(55, sd) + '</g>'); // inline-end column, beside the mat's foot
+      pill(48.5, D(sd + 28 + 14 / k), label(lang, 'slippers', { n: 28 }));
       void half;
     } else if (room === 'desk') {
       const ABOVE = 32, BELOW = 14;

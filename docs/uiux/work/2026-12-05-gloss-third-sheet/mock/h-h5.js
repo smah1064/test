@@ -19,6 +19,7 @@ async function prep(lang) {
 const clearToast = (p) => p.evaluate(() => { const tr = document.getElementById('toast-root'); if (tr) tr.innerHTML = ''; });
 async function chooseBoth(p) { await p.evaluate(() => document.querySelector('.gloss-chip[data-choice=both]').click()); await p.waitForTimeout(800); await clearToast(p); }
 async function noPill(p) { await p.evaluate(() => { const gn = document.getElementById('gloss-note'); if (gn) { gn.hidden = true; gn.style.display = 'none'; } const e = document.getElementById('method-pill'); if (e) { e.hidden = true; e.style.display = 'none'; } }); }
+async function teamSideNote(p, t) { await p.evaluate((t) => { const m = document.querySelector('[data-method]'); const f = m && m.closest('.field'); if (!f) return; f.innerHTML = '<p class="gt-help" role="status" style="margin:0">' + t + '</p>'; }, t); }
 (async () => {
   for (const lang of langs) {
     const X = T[lang], W2 = H.P.W2[lang], A = ATX[lang];
@@ -30,6 +31,7 @@ async function noPill(p) { await p.evaluate(() => { const gn = document.getEleme
       await H.teamGroup(p, lang, { text: { ar: 'الاسم واللوجو بس، من غير الصورة.', en: 'The name and the logo only, not the photo.' }[lang], count: 'none', sides: X.front });
       await H.setPrice(p, 480); await H.fitCard(p);
       await p.evaluate(() => { const sc = document.querySelector('.panel-scroll'); sc.style.scrollBehavior = 'auto'; sc.scrollTop += document.getElementById('gt-field').getBoundingClientRect().top - sc.getBoundingClientRect().top - 2; });
+      if (wide) await teamSideNote(p, W2.printNote);
       await p.waitForTimeout(1500); if (wide) await H.teamChip(p, lang); await p.waitForTimeout(400);
       console.log(lang, 'a', JSON.stringify(await p.evaluate(() => ({ help: [...document.querySelectorAll('.gt-help')].map((e) => e.textContent), hs: document.documentElement.scrollWidth > innerWidth }))));
       await L.save(p, `h5a-mixed-sheet-${lang}-${W_}`); await R.c.close(); await R.b.close();
@@ -42,6 +44,7 @@ async function noPill(p) { await p.evaluate(() => { const gn = document.getEleme
       await H.teamChip(p, lang); await H.fitCard(p);
       if (wide) {
         await H.teamGroup(p, lang, { text: { ar: 'الاسم واللوجو بس، من غير الصورة.', en: 'The name and the logo only, not the photo.' }[lang], count: 'none', sides: X.front });
+        await teamSideNote(p, W2.printNote);
         await p.evaluate(() => { const sc = document.querySelector('.panel-scroll'); sc.style.scrollBehavior = 'auto'; sc.scrollTop += document.getElementById('gt-field').getBoundingClientRect().top - sc.getBoundingClientRect().top - 2; });
         await p.evaluate((t) => { document.querySelectorAll('.gloss-inside-note').forEach((n) => n.remove()); const sw = document.querySelector('.stage-wrap'), c = document.getElementById('check-chip');
           const n = document.createElement('p'); n.id = 'gt-desk-line'; n.setAttribute('role', 'status'); n.textContent = t;

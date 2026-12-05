@@ -17,7 +17,7 @@ const langs = process.argv[2] && process.argv[2] !== 'all' ? [process.argv[2]] :
     await p.addStyleTag({ content: 'body.editor-page.gloss-page .toast-action{min-height:44px;min-width:44px;white-space:nowrap;flex:none}' });
     console.log('body', await p.evaluate(() => document.body.className));
     await p.evaluate(({ m, u }) => { POD.toast(m, null, { label: u, run() {} }); }, { m: X.frontDone, u: X.undo });
-    if (+process.env.VW < 500) await p.addStyleTag({ content: '#toast-root{bottom:84px !important}' });
+    await p.addStyleTag({ content: +process.env.VW < 500 ? '#toast-root{bottom:84px !important}' : '#toast-root{bottom:72px !important}' });
     await p.waitForTimeout(600);
     const info = await p.evaluate(() => { const t = document.querySelector('#toast-root .toast'), a = document.querySelector('#toast-root .toast-action'); const r = t && t.getBoundingClientRect(), q = a && a.getBoundingClientRect(); return { toast: r && [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], action: q && [Math.round(q.width), Math.round(q.height)], hs: document.documentElement.scrollWidth > innerWidth }; });
     console.log(lang, process.env.VW, JSON.stringify(info));

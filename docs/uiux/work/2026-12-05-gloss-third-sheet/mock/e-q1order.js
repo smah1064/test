@@ -6,6 +6,11 @@ async function open(b, lang, w) {
   await page.evaluate(() => { document.querySelectorAll('div, p').forEach((e) => { if (e.children.length < 3 && /ADMIN_PASSWORD|emergency/i.test(e.textContent) && e.textContent.length < 250) e.style.display = 'none'; }); });
   return page;
 }
+// a team item's order page shows no delivery date before her approval (approved T3 / team-fee sheet): tracker card, date lines and the totals card's delivery line are hidden
+const hideDates = (page) => page.evaluate(() => {
+  ['.track-card', '.dlv-top'].forEach((s) => { const e = document.querySelector(s); if (e) e.style.display = 'none'; });
+  document.querySelectorAll('main *').forEach((e) => { if (e.children.length <= 1 && /🚚|الاستلام المتوقع|expected by|Expected/i.test(e.textContent) && e.textContent.length < 160) e.style.display = 'none'; });
+});
 const toTeamNums = (page) => P.feePrices(page);
 async function toItem(page, off = 130) { await P.scrollTo(page, '.order-items .cart-item', off); }
 // the proof-state box of the item (recipe of the approved t03c/t03d), with the given paragraphs
@@ -35,7 +40,7 @@ const T = {
       await L.save(page, `h1e-order-after-${lang}-${width}`);
       await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(900);
       console.log('relabel', await P.relabel(page, lang, 'team')); await toTeamNums(page);
-      await toItem(page); await L.save(page, `h1f-order-team-after-${lang}-${width}`);
+      await hideDates(page); await toItem(page); await L.save(page, `h1f-order-team-after-${lang}-${width}`);
       await page.context().close();
     }
     // first proof: before (today's hint) / after; and after a change

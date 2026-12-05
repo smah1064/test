@@ -22,3 +22,12 @@
 14. **«خلفية سودا» in the layers list becomes a control that can take focus (44 px)**, so the locked message can be reached by keyboard and touch. Build note for the «editor» chat.
 15. **Frame names keep both designers' ids** (`h2a-cart…` and `h2a-chip…`, `h5a-cart…` and `h5a-mixed-sheet…`): the file names differ, and the cards name files, not ids.
 16. **Checked by me on every Arabic editor frame:** sample card only (a made-up name), no sign-in name, sums 380 (team, front), 480 and 430 in the both-sides frames as the designer's notes explain, the existing «بينتج مخصوص ليك» line untouched.
+
+## Rulings after the QA verdict (pass with fixes; two must-fix; 5 Dec, evening)
+
+17. **The team order's email uses the approved line** `mail.deliveryAfterApproval` («… من موافقتك على بروفة اللمعة»), never a date counted from the order (QA 1, must fix; designer E).
+18. **At 1366 the team's side has no Print | Gloss switch either**, only the note, as at 360 (QA 2, must fix; designer C).
+19. **Proof versions on the team's card:** the order's own first proof is «نسخة ١» (h6a); the team's proof she answered is «نسخة ٢» (h6b); after her second change request «نسخة ٣» (h6c) (QA 4).
+20. **The Q2 "before" frames carry Q1's line and the fee** (they isolate Q2); the card says "before (with Q1's line)" (QA 5).
+21. **Not raised here:** the existing sentence "Printing starts soon" on the order page (the old QA finding 35) still waits for Management's OK to raise; it is not part of this sheet.
+22. **Each question's "your yes also covers" line carries what the verdict lists** (the order page still shows the print side at the end; no tick on the team item; the «خلفية سودا» row becomes a button; the toast's place on phones; 480 while the team places one side and 430 when it goes back to her; staff cannot open the editor for an unpaid team item; the second-change line is a reminder only).

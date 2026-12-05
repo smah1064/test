@@ -21,6 +21,8 @@ async function shoot(b, lang, state, width) {
     // the reopen note line in the status help: leave the real line; hide the heavy proof art and the boxes that carry the test's 'reopened' row
     c.querySelectorAll('.rv-mockups, .rv-art, .rv-screen-note, .rv-checks-box').forEach((e) => { e.style.display = 'none'; });
     [...c.querySelectorAll('.rv-box')].forEach((e) => { const t = e.querySelector('h3') ? e.querySelector('h3').textContent : ''; if (/سجل الموافقات|Approval|ملف طباعة متصلّح|Fixed print file|Corrected print file|Approvals|Approval log|لينك البروفة|Proof link/i.test(t)) e.style.display = 'none'; });
+    // the proof she answered is version 2, her second change request makes version 3 (ruling); the order's own first proof stays version 1
+    { const pv = c.querySelector('.rv-proof h3 .pill'); const v = state === 'b' ? 2 : state === 'c' ? 3 : 1; if (pv) pv.textContent = pv.textContent.replace(/[١1]/, document.documentElement.lang === 'ar' ? '٠١٢٣٤٥٦٧٨٩'[v] : String(v)); }
     const dec = c.querySelector('.rv-decide');
     // help line under the edit button (no print-without-asking clause)
     dec.querySelector('.rv-shopedit p').textContent = help;
