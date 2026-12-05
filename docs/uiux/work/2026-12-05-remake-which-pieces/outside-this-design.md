@@ -11,3 +11,8 @@ For the chief of staff. These three were taken out of the build note (`handoff.m
 **Sent to the main chat on 5 Dec 2026, about 20:00 Cairo time, with Management's OK** (his words, to "Send the three
 small faults to the main chat?": "1 to 7 do all the recommended"): points 1 and 2 as issue #347, point 3 as issue
 #348 (a question for whoever keeps the books; read in the code, not run).
+
+**Since then (read in the tree merged on 5 Dec 2026, 23:45 Cairo time):** points 1 and 2 are fixed live (QA #347):
+`inBrackets` keeps «(name)» together (`public/js/admin.js:3224-3225`; `house.redoAsk` and `house.paysHouse`,
+`public/js/i18n.js:1989`, `:1993`), and «يتعاد» is in `--tone-warn-ink` (`public/css/admin-orders.css:498`). Point 3
+(#348): `src/stock.js` is unchanged by the merge.

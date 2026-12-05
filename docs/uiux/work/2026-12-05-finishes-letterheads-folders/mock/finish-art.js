@@ -121,7 +121,7 @@
   }
 
   // ---------- the folder (44 x 31 cm, the whole outside): «بيت الياسمين للتطوير العقاري» / “Bayt Al Yasmin Developments” ----------
-  /** o: { lang, w (the piece's width on screen), k }. An Arabic folder's front is the LEFT half; an English one's the right half. */
+  /** o: { lang, w (the piece's width on screen), k, border (Journey E's finish-only frame: true, or { x, y, w, h, t } in mm) }. An Arabic folder's front is the LEFT half; an English one's the right half. */
   function folder(o) {
     const d = DATA.folder;
     const ar = o.lang !== 'en';
@@ -161,6 +161,14 @@
       } });
     art.parts.push({ id: 'logoSmall', kind: 'logo', panel: 'back', colour: d.ink, mask: mask(art, (cx, m) => jasmine(cx, bmid * m, 222 * m, 12 * m)) });
     art.parts.push({ id: 'address', kind: 'text', panel: 'back', colour: d.grey, mask: mask(art, (cx, m) => text(cx, m, d.parts[5].label[L], { x: bmid, y: 250, pt: 11, align: 'center', rtl: ar })) });
+    // Journey E's border (the data's `white` case: flat gloss on a border): a finish-only frame round the name on the front,
+    // 196 x 48 mm, 1.6 mm thick, 12 mm in from the fold (Lot B's measures). Only when asked for: o.border true, or
+    // { x, y, w, h, t } in mm from the piece's left edge to place it elsewhere (across the fold, for the check's red state).
+    if (o.border) {
+      const b = Object.assign({ x: fx + 12, y: 96, w: 196, h: 48, t: 1.6 }, typeof o.border === 'object' ? o.border : {});
+      art.parts.push({ id: 'border', kind: 'frame', panel: 'front', colour: null, finishOnly: true, box: b,
+        mask: mask(art, (cx, m) => { cx.fillRect(b.x * m, b.y * m, b.w * m, b.t * m); cx.fillRect(b.x * m, (b.y + b.h - b.t) * m, b.w * m, b.t * m); cx.fillRect(b.x * m, b.y * m, b.t * m, b.h * m); cx.fillRect((b.x + b.w - b.t) * m, b.y * m, b.t * m, b.h * m); }) });
+    }
     return art;
   }
 

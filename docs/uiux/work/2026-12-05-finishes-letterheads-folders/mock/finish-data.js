@@ -76,7 +76,7 @@
       { id: 'tagline', kind: 'text', label: ['Built to last', 'نصمّم اللي يعيش'], pt: 11, print: 'grey', pass: null },
       { id: 'line', kind: 'line', label: ['Line', 'خط'], mm: 1, print: null, pass: 'hotfoil-silver', finishOnly: true },
       { id: 'band', kind: 'band', label: ['Band', 'شريط'], mm: 12, print: 'paleBlue', pass: 'spotuv' },
-      { id: 'address', kind: 'text', label: ['12 Al Nahda St, Cairo · 0100 000 0000 · rawafed.example', '١٢ شارع النهضة، القاهرة · 0100 000 0000 · rawafed.example'], pt: 9, print: 'grey', pass: null, passInCheckFrame: 'hotfoil-silver' },
+      { id: 'address', kind: 'text', label: ['12 Al Nahda St, Cairo, 0100 000 0000, rawafed.example', '١٢ شارع النهضة، القاهرة، 0100 000 0000، rawafed.example'], pt: 9, print: 'grey', pass: null, passInCheckFrame: 'hotfoil-silver' },
       { id: 'seal', kind: 'seal', label: ['Approved', 'معتمد'], print: null, pass: null, passInBiggest: 'hotfoil-holo', finishOnly: true, only: 'biggest' }
     ],
     packs: [
@@ -111,7 +111,7 @@
       { id: 'tagline', kind: 'text', panel: 'front', label: ['Homes to live in', 'بيوت تتعاش'], pt: 14, onWhite: 'grey', onBlack: 'hotfoil-white' },
       { id: 'photo', kind: 'photo', panel: 'front', label: ['Photo', 'صورة'], onWhite: 'photo', onBlack: 'hidden' },
       { id: 'band', kind: 'band', panel: 'both', label: ['Band', 'شريط'], onWhite: 'paleGreen, a gradient', onBlack: 'raisedgloss' },
-      { id: 'address', kind: 'text', panel: 'back', label: ['45 Al Zohour St, Giza · 0100 000 0000 · baytalyasmin.example', '٤٥ شارع الزهور، الجيزة · 0100 000 0000 · baytalyasmin.example'], pt: 11, onWhite: 'grey', onBlack: 'hotfoil-gold' },
+      { id: 'address', kind: 'text', panel: 'back', label: ['45 Al Zohour St, Giza, 0100 000 0000, baytalyasmin.example', '٤٥ شارع الزهور، الجيزة، 0100 000 0000، baytalyasmin.example'], pt: 11, onWhite: 'grey', onBlack: 'hotfoil-gold' },
       { id: 'logoSmall', kind: 'logo', panel: 'back', label: ['Small logo', 'لوجو صغير'], onWhite: 'ink', onBlack: 'hotfoil-gold' }
     ],
     packs: [

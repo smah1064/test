@@ -173,3 +173,21 @@ c. The names files are cut in `src/merge.js`, the «editor» chat's file: the no
 d. Part B (the same step in the other two dialogs, card R1) is written into the note now: its frames r30 to r38
    passed the design-system look and QA (qa-verdict-r30.md, re-confirmed), and Management was shown them at 20:10
    (cards-r1b.md) as "drawn as you approved; say if not".
+
+## 28. The first note after the live merge and Management's yes on 8 and 9 (6 Dec 2026, 00:05 Cairo time)
+
+a. The six several-pieces customer lines go passive, as the author rewrote them: the live build holds Management's
+   rule "customer texts never say we make it ourselves" (main chat's commit `2035c412`, "Management, 5 Dec";
+   CLAUDE.md "No printing in house"), and today's one-piece lines are already passive. The approved pictures show
+   the earlier active words; the note says so. This follows ruling 19 a. Management is told when the note is sent.
+b. Two refusals stay two. When every ticked piece is already in the remake that is out (a second press, two people
+   pressing together), the answer is `remake.refused` as before, and test 19 keeps its clause. When the report
+   asks for other pieces of an item whose remake is still out, the answer is `remake.stillOut`, the line
+   Management approved ("other pieces of {item} are still being made again" must be true when it shows). The
+   running remake's own pieces tell the two apart; no problem id is needed.
+c. The line showing at once when the report's item already has a remake out: stays, marked ours.
+d. A second remake starting while the first pieces are checked but not shipped: the main chat's, with our
+   recommendation (one new parcel, both lots), as written.
+e. "Approved, not in this note": the two other dialogs are drawn and follow in the next note.
+f. The spec's shipped e-mail example in "Settled for the build note" is active; the notes' passive sentence stands
+   over it (to be corrected in the spec at the next UX pass).

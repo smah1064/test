@@ -190,3 +190,10 @@ dialog.move-ask .ma-foot .btn { flex: 1 1 130px; min-height: 48px; }
 .fx-chip[aria-disabled="true"] { background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--ink-3); box-shadow: none; cursor: not-allowed; }
 .fx-chip[aria-disabled="true"] .fx-sample { color: var(--ink-2); background: none; text-shadow: none; -webkit-text-stroke: 0; -webkit-text-fill-color: currentColor; filter: none; }
 .el-strip .strip-scroll + .gloss-why { margin-top: 6px; }
+
+/* ---- 14. finish.sum under the rows in use (FINISH_PARTS.sum; Lot B's .fb-sum, now shared): a finish row's price values on
+   its own line, a hairline above. And the mark of a meter row (FINISH_PARTS.meterRow, its own class .gm-named, so no other lot's meter moves) beside a text
+   of two lines. ---- */
+.finish-sum { margin: 2px 0 0; padding-top: 6px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ink); text-align: end; }
+.gm-named { flex: 1 1 auto; align-items: flex-start; }
+.gm-named > .finish-mark { margin-top: 1px; }

@@ -72,7 +72,7 @@ async function shootOne(browser, id, s) {
   await o.page.evaluate(({ recipe, arg }) => window.FC_RECIPES[recipe](arg), { recipe: s.recipe, arg: s.arg });
   await o.page.waitForTimeout(s.settle || 500);
   // FC_SELFTEST=1: breaks the row on purpose, to see that the checks below do catch it (never used for a real shot)
-  if (process.env.FC_SELFTEST) await o.page.addStyleTag({ content: '.fo-name { font-size: 10px !important; max-width: 20px; overflow: hidden; color: #bbb !important; } .finish-opt { min-height: 30px !important; height: 30px !important; } .finish-chip { margin-inline-end: -60px; }' });
+  if (process.env.FC_SELFTEST) await o.page.addStyleTag({ content: '.finish-opt .fo-name { font-size: 10px !important; max-width: 20px !important; overflow: hidden !important; color: #bbb !important; } .finish-opt { min-height: 30px !important; height: 30px !important; } .stage-bar .finish-chip { transform: translateX(-80px); }' });
   const report = await o.page.evaluate(() => window.FC.report());
   const checks = await o.page.evaluate(inPageChecks);
   if (!process.env.FC_SELFTEST) await o.page.screenshot({ path: path.join(IMG, s.out + '.png') });

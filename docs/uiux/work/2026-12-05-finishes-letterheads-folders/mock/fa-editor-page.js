@@ -286,11 +286,10 @@
     // the meter: one row, the worst (the finish with the highest percentage), or away
     const m = $('gloss-meter');
     if (o.meter) {
-      const txt = t('finish.meter', { finish: D.t(D.finishes[o.meter.finish].name, S.lang), pct: D.num(o.meter.pct, S.lang), side: t('finish.side.sheet') });
+      const txt = t('finish.meter', { finish: D.t(D.finishes[o.meter.finish].name, S.lang), pct: D.num(o.meter.pct > 0 && o.meter.pct < 1 ? 1 : Math.round(o.meter.pct), S.lang), side: t('finish.side.sheet') });
       m.hidden = false; m.classList.remove('fae-off');
       m.setAttribute('aria-label', txt);
-      m.innerHTML = '<div class="gm-row"><span class="gm-text">' + P.mark(o.meter.pass) + ' ' + P.esc(txt) + '</span>' + (o.meter.pct > 0 ? '<span class="gm-tag">' + P.esc(t('gloss.meter.ok')) + '</span>' : '') + '</div>' +
-        '<div class="gm-track" aria-hidden="true"><span class="gm-fill" style="width:' + o.meter.pct + '%"></span><i class="gm-tick" style="inset-inline-start:' + lh.meter.warnPct + '%"></i><i class="gm-tick" style="inset-inline-start:' + lh.meter.stopPct + '%"></i></div>';
+      m.innerHTML = P.meterRow({ lang: S.lang, finish: o.meter.finish, pass: o.meter.pass, pct: o.meter.pct, side: t('finish.side.sheet'), warnPct: lh.meter.warnPct, stopPct: lh.meter.stopPct });
     } else m.classList.add('fae-off');
     if (o.total != null) numbers(o.total);
     if (o.floatBar === false) $('float-bar').classList.add('fae-off'); else $('float-bar').classList.remove('fae-off');
@@ -319,9 +318,7 @@
    */
   function desk(o) {
     const L = S.lang, prices = lh.finishPrices[1000], cov = coverage();
-    const meterRow = (f) => { const txt = t('finish.meter', { finish: D.t(D.finishes[f].name, L), pct: D.num(cov[f].pct, L), side: t('finish.side.sheet') });
-      return '<div class="gm-row"><span class="gm-text">' + P.mark(cov[f].pass) + ' ' + P.esc(txt) + '</span>' + (cov[f].pct > 0 ? '<span class="gm-tag">' + P.esc(t('gloss.meter.ok')) + '</span>' : '') + '</div>' +
-        '<div class="gm-track" aria-hidden="true"><span class="gm-fill" style="width:' + cov[f].pct + '%"></span><i class="gm-tick" style="inset-inline-start:' + lh.meter.warnPct + '%"></i><i class="gm-tick" style="inset-inline-start:' + lh.meter.stopPct + '%"></i></div>'; };
+    const meterRow = (f) => P.meterRow({ lang: L, finish: f, pass: cov[f].pass, pct: cov[f].pct, side: t('finish.side.sheet'), warnPct: lh.meter.warnPct, stopPct: lh.meter.stopPct });
     // the dock: cards, then the colours of the chosen foil, then every line that applies
     const tick = document.querySelector('#props .gl-tick');
     const inUse = D.finishOrder.filter((f) => cov[f]);
@@ -339,7 +336,7 @@
     const field = document.querySelector('#prod-options .gloss-field');
     if (field) {
       field.innerHTML = '<label>' + P.esc(t('finish.words')) + '</label>' + P.rows({ lang: L, prices, used: o.used }) +
-        '<p class="gloss-sub" style="margin:6px 0 0;font-weight:700;color:var(--ink)">' + P.esc(t('finish.sum', { count: D.num(o.count, L), price: D.money(o.sum, L) })) + '</p>' +
+        P.sum({ lang: L, count: o.count, price: o.sum }) +
         '<p class="gloss-help">' + P.esc(t('finish.rowHelp')) + '</p><button type="button" class="btn btn-block" style="margin-top:8px;min-height:44px">' + P.esc(t('finish.go')) + '</button><p class="gloss-days" role="status">' + P.esc(t('gloss.days')) + '</p>';
     }
     // the switch's words
@@ -350,10 +347,8 @@
     // the list, under the switch
     document.querySelectorAll('.fae-list').forEach((x) => x.remove());
     const passesInUse = D.passes.filter((x) => Object.keys(S.passes).some((id) => S.passes[id] === x));
-    mf.insertAdjacentHTML('afterend', '<div class="field fae-list"><label>' + P.esc(t('finish.list')) + '</label><div class="summary"><div class="line"><span>' + D.num(1000, L) + ' ' + D.t(lh.unit, L) + '</span><span>' + D.money(lh.cases.main.pack, L) + '</span></div></div>' +
-      '<ul class="layers finish-list">' + passesInUse.map((x) => { const n = Object.keys(S.passes).filter((id) => S.passes[id] === x).length; return '<li' + (S.passes[o.part] === x ? ' class="active"' : '') + '>' + P.mark(x) + '<span class="l-name"><span class="lname">' + P.esc(D.passName(x, L)) + '</span><small>' + P.esc(D.partsCount(n, L)) + '</small></span><span class="fl-price">' + P.esc(D.plus(D.price('letterhead', 1000, x), L)) + '</span>' +
-        '<button type="button" class="finish-bin" aria-label="' + P.esc(t('finish.removeAll') + ': ' + D.passName(x, L)) + '">' + P.BIN + '</button></li>'; }).join('') + '</ul>' +
-      '<div class="summary"><div class="line total"><span>' + P.esc(t('finish.total')) + '</span><span>' + D.money(o.total, L) + '</span></div></div></div>');
+    mf.insertAdjacentHTML('afterend', '<div class="field fae-list"><label>' + P.esc(t('finish.list')) + '</label>' + P.list({ lang: L, pack: { words: D.num(1000, L) + ' ' + D.t(lh.unit, L), price: lh.cases.main.pack },
+      rows: passesInUse.map((x) => ({ pass: x, parts: Object.keys(S.passes).filter((id) => S.passes[id] === x).length, price: D.price('letterhead', 1000, x) })), active: o.marked, total: o.total }) + '</div>');
     // the meter: the worst row, sticky at the panel's top (today's node)
     const w = worst(), m = $('gloss-meter');
     m.hidden = false; m.classList.remove('fae-off'); m.innerHTML = meterRow(w.finish);
@@ -380,7 +375,7 @@
     const out = {};
     const art = A.letterhead({ lang: S.lang, w: 420, k: 1, caseId: S.caseId });
     Object.keys(S.passes).forEach((id) => { const pass = S.passes[id]; if (!pass) return; const f = pass.split('-')[0]; out[f] = out[f] || { passes: {}, pass }; out[f].passes[id] = 'x'; });
-    Object.keys(out).forEach((f) => { out[f].pct = Math.round(A.coverage(art, out[f].passes, 'x')); });
+    Object.keys(out).forEach((f) => { out[f].pct = Math.round(A.coverage(art, out[f].passes, 'x') * 10) / 10; });
     return out;
   }
   function worst() {

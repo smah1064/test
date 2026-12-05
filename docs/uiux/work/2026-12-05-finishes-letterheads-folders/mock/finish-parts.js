@@ -136,5 +136,45 @@
       passes.map((p) => '<li>' + mark(p) + esc(D.passName(p, lang)) + '</li>').join('') + '</ul>';
   }
 
-  root.FINISH_PARTS = { mark, named, opts, colours, rows, lines, legend, paperTag, quote, esc, BIN, BACK };
+  /**
+   * The line under the rows in use (finish.sum: «التشطيبات (٣): +٣٬١٠٠ ج.م.»). o: { lang, count, price }.
+   */
+  function sum(o) {
+    const lang = langOf(o.lang);
+    return '<p class="finish-sum">' + esc(W.t('finish.sum', lang, { count: D.num(o.count, lang), price: D.money(o.price, lang) })) + '</p>';
+  }
+
+  /**
+   * One row of the meter, for today's .gloss-meter card (its own classes): the finish's mark, finish.meter, the tag, the bar
+   * with its two ticks. o: { lang, finish, pass (for the mark), pct (as counted), side (the word: finish.side.*), warnPct,
+   * stopPct, level: 'none' | 'ok' | 'warn' | 'stop' (left out: from pct and the two numbers) }. A finish in use that covers
+   * less than 1% reads 1% (never «٠٪» for something she pays for); 0 means not in use: no tag.
+   */
+  function meterRow(o) {
+    const lang = langOf(o.lang);
+    const shown = o.pct > 0 && o.pct < 1 ? 1 : Math.round(o.pct);
+    const level = o.level || (o.pct <= 0 ? 'none' : o.stopPct != null && o.pct > o.stopPct ? 'stop' : o.warnPct != null && o.pct > o.warnPct ? 'warn' : 'ok');
+    const text = W.t('finish.meter', lang, { finish: D.t(D.finishes[o.finish].name, lang), pct: D.num(shown, lang), side: o.side });
+    const tag = level === 'ok' ? W.t('gloss.meter.ok', lang) : level === 'warn' ? W.t('finish.meter.warnTag', lang) : level === 'stop' ? W.t('finish.meter.stopTag', lang) : '';
+    const cls = level === 'warn' || level === 'stop' ? ' ' + level : '';
+    return '<div class="gm-row"><span class="finish-named gm-named">' + mark(o.pass || o.finish) + '<span class="gm-text">' + esc(text) + '</span></span>' + (tag ? '<span class="gm-tag' + cls + '">' + esc(tag) + '</span>' : '') + '</div>' +
+      '<div class="gm-track" aria-hidden="true"><span class="gm-fill' + cls + '" style="width:' + Math.min(100, o.pct) + '%"></span>' +
+      (o.warnPct != null ? '<i class="gm-tick" style="inset-inline-start:' + o.warnPct + '%"></i>' : '') + (o.stopPct != null ? '<i class="gm-tick" style="inset-inline-start:' + o.stopPct + '%"></i>' : '') + '</div>';
+  }
+
+  /**
+   * The list «التشطيبات في تصميمك» (the rows of the parts sheet, part 7): the pack's line, one row per finish or foil colour
+   * with its bin, the total. o: { lang, pack: { words (e.g. «١٬٠٠٠ ورقة»), price }, rows: [{ pass, parts: n, price }],
+   * active: pass id (the row tapped, or the chosen part's finish), total, extra: html (a row such as the lamination's) }.
+   * The title (finish.list) and the box round it are the caller's: a sheet on a phone, a field in the docked panel.
+   */
+  function list(o) {
+    const lang = langOf(o.lang);
+    return '<div class="summary"><div class="line"><span>' + esc(o.pack.words) + '</span><span>' + esc(D.money(o.pack.price, lang)) + '</span></div></div>' +
+      '<ul class="layers finish-list">' + o.rows.map((r) => '<li' + (r.pass === o.active ? ' class="active"' : '') + '>' + mark(r.pass) + '<span class="l-name"><span class="lname">' + esc(D.passName(r.pass, lang)) + '</span><small>' + esc(D.partsCount(r.parts, lang)) + '</small></span>' +
+        '<span class="fl-price">' + esc(D.plus(r.price, lang)) + '</span><button type="button" class="finish-bin" aria-label="' + esc(W.t('finish.removeAll', lang) + ': ' + D.passName(r.pass, lang)) + '">' + BIN + '</button></li>').join('') + '</ul>' + (o.extra || '') +
+      '<div class="summary"><div class="line total"><span>' + esc(W.t('finish.total', lang)) + '</span><span>' + esc(D.money(o.total, lang)) + '</span></div></div>';
+  }
+
+  root.FINISH_PARTS = { mark, named, opts, colours, rows, lines, legend, paperTag, sum, meterRow, list, quote, esc, BIN, BACK };
 })(typeof window !== 'undefined' ? window : globalThis);
