@@ -146,7 +146,7 @@ the editor's parts, the main chat builds the rest.**
   team's save dialog (T4) and her note (T1). Those pictures stay as approved.
 - **We recommend:** yes.
 - **Effort:** small. Built by the «editor» chat.
-- **Small print:** the price in the first picture is 380 (front, with our team placing it).
+- **Small print:** the price in the first picture is 380 (a card printed on both sides, 200, with gloss on the front, 180).
 - **Pictures:** `h4a-front-done-ar-360.webp` AFTER: the message after «الأمام», with «تراجع» ·
   `h4ba-note-before-ar-1366.webp` BEFORE: the empty-note line today (computer) · `h4bb-note-after-ar-1366.webp`
   AFTER: the new line (computer) · `h4c-count-ar-360.webp` AFTER: the count · `h4d-count-limit-ar-360.webp` AFTER:
@@ -160,7 +160,7 @@ the editor's parts, the main chat builds the rest.**
   a back with her own words has no picture.
 - **After:**
   1. **The side that is one picture:** no «لمعة» switch; instead the line «فريقنا هيحط اللمعة على الوش الأمامي.
-     هتشوفها في بروفة الأول.» / "Our team places the gloss on the front. You see it in a proof first."
+     هتشوفها في بروفة الأول.» / "Our team will place the gloss on the front. You'll see it in a proof first."
   2. **Her own side:** keeps its switch and its gloss meter, as approved.
   3. **The cart:** «… · لمعة بارزة 3D · الوجهين · فريقنا هيحط الوش الأمامي · …» / "… · 3D raised gloss · Both sides
      · our team places the front · …".
