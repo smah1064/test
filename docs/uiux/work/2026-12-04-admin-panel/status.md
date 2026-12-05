@@ -245,3 +245,11 @@ What the other chats wrote on our work:
 - **#202, main chat to the Warehouse chat (01:12 to 01:16 Cairo):** the warehouse faults of #282 and four of the
   approved designs that sit in the Warehouse chat's files were passed on to it; a small change for #284 too. The
   Warehouse chat asked the main chat one question about #300 (a tick's name in `src/roles.js`); not ours to answer.
+
+## News of 5 Dec, 03:20 Cairo (his "Any news ?")
+
+- The main chat put **live at `a848553`** (02:42 Cairo): cards 1 (#283), 2 (#284), 3 (#285), 7 (#289), 8 (#290), 9 (#291), 10 and 24 (#292), 11 and 26 (#293), 13 (#295), 14 (#296), 15 (#297), 16 (#299); from the faults: F14 and others of #282, the three of #279.
+- Not live yet: card 4 (#286, with cards 21 and 23), card 5 (#287), card 6 (#288, with card 25), card 12 (#294, with card 22), card 20 (#300).
+- The live branch was merged into `uiux/design-work` (merge `3680981`).
+- The re-check of what went live against the approved designs is not done yet: it is the regular review's work, and the weekly gauge reads 86% (stop at 90%; it resets 5 Dec 15:00 Cairo).
+- A new `[DESIGN]` request arrived at 02:57 Cairo: **#306, 3D raised gloss in the editor** (Research chat, at Management's request; build request #307 waits for the picture). Its work folder is `docs/uiux/work/2026-12-05-raised-gloss/`.
