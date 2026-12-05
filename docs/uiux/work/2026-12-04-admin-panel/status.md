@@ -278,3 +278,17 @@ Editor features (the editor's page, its script and its own files) are built by t
 ## 5 Dec, 07:16 Cairo: #306 second sheet approved and sent
 
 Management: "Yes for all except that the team work is only for 50 egp not 100 (ofcourse can be changed from admin panel)", "After you finish . Send it", and both lines about the white cut edge removed. Build file on #306 (comment 7432505195), pointer on #307. Owed as pictures: the fee's field in the admin panel; the checkout's date words for a team item.
+
+## 5 Dec, 07:52 Cairo: the two small pictures sent to Management
+
+- Folder `../2026-12-05-team-fee-and-date/`: where the team's gloss fee is changed (Accounts → «إعدادات التوصيل والدفع», a form under the delivery prices) and what the checkout says about the delivery date for a team item. QA: failed first (five must-fixes), re-confirmed ready after the fixes.
+- Six yes/no questions with him: P1, P2, Q1 to Q4. A yes approves the design only; the build note then goes to the main chat (not the editor's own files) once he says "send it".
+
+## 5 Dec, 08:31 Cairo: regular review
+
+- Weekly gauge 90% (stop at 95%; resets 15:00 Cairo). Live branch still at `2ad8f8a`, already merged. #252 unchanged. No new `[DESIGN]` issue; none yet from the «editor» chat.
+- Went live since the last review: `a132f9a` (04:03 Cairo: cards 5, 6 and 25, 12 and 22, 20 with the Warehouse chat's batch #308; #304, #305, #309) and `2ad8f8a` (06:16 Cairo: #286 cards 4, 21, 23; all six of our re-check notes; F26).
+- Two QA helpers are re-checking them on local copies: reports `recheck/live-2ad8f8a-A.md` (#286 and the six fixes) and `-B.md` (the warehouse batch).
+- On #306: the «editor» chat answered the first build file's four questions (as recommended; stage A built on its branch, nothing live). The main chat built M7 and M9 of the second build file, switched off, and answered its eight questions. To note: (a) black's price is a sample (40 per 100 cards) until Management gives the printer's quote; (b) the fee is stored per product (50 on business cards and folded cards) while our card Q1 asks him for one fee for all; (c) the main chat says "nothing new at checkout" for F8 until a picture: that picture is P2, now with him; (d) the «جاهز للطباعة» label on a team item comes back to us as a design question.
+- Left to us by the main chat on #282: "Seen 4", the «مستني الدفع» tile in «الإنتاج» counts orders waiting for payment and transfers to check together. A picture is owed.
+- QA reported F26 still breaks with a long customer name (their note on #282); it is with the main chat.
