@@ -53,3 +53,9 @@ Run: `NODE_PATH=/opt/node22/lib/node_modules node mock/f-r11.js` etc. (servers o
 - The WhatsApp frame text is the real message from `whatsappText` with sample file labels and links shortened to «https://…»; the printer's name is the sample house.
 - Context7 was not used (proxy 403); nothing here depends on a library's behaviour beyond what the page already does.
 - No dark mode (design system: light only).
+
+## Fixes after the consistency check
+1. `mock/f-pieces.css`: deleted the `:focus-visible` rule, both `.qty-dot` lines and the `--ink-3` hint override (G's shared field now carries them). Kept: rows without their own scroll on the customer's sheet; «من ٤» beside the name on a computer. `pieces-fit` not used.
+2. r14 legend: «المطبعة / الورشة هي اللي بتتحمل» and "at the printer / workshop's cost" (re-shot `r14-message-ar-360`, `r14-message-en-360`).
+3. Chosen: at 1366 the rows box is capped at 380 px (start-aligned), so the stepper no longer sits at the far end of the 560 px sheet. Phone widths are unchanged.
+Re-shot, same names: every r11 form, top, end, error, one-line and packs frame (ar and en, 360; ar 1366). Each: scrollWidth = its width, no console errors; stepper buttons measure 44 px. The keyboard focus ring shows on the first «+» in `r11-error-ar-360` and `r11-error-en-360` (G's shared rule). Not re-shot: r10, the report-card frames r11-card and r12 (they do not show the field), and r14-before. My server (4521) is stopped by PID.
