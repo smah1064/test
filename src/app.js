@@ -2821,24 +2821,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (fieldsCache.from !== idx || fieldsCache.n !== n) fieldsCache = { from: idx, n, list: fieldsOf([...(idx.custom || []), ...LIBRARY_SEED]) };
     return fieldsCache.list;
   }
-  // ed: raised gloss (#306 second sheet, E9, card C1; owner's yes 5 Dec 2026, "Build as drawn"). A ready design Management made from a share keeps the
-  // gloss flags the editor saved (`gloss: true` / `glossOnly: true`, verbatim: POST /api/admin/library copies the share's objects), but the list
-  // never said so, so the editor's Templates grid could not tag it «لمعة بارزة». This is that one answer, `gloss: true` on the card, only while the
-  // shop's gloss switch is on. Read once from the design's file and kept (a saved design never changes).
-  const glossOfDesign = new Map();
-  const hasGlossFlag = (objs) => Array.isArray(objs) && objs.some((o) => o && (o.gloss === true || o.glossOnly === true || hasGlossFlag(o.objects))); // (a damaged file that is not a list: no gloss, never a thrown list)
-  const libraryHasGloss = (d) => {
-    if (!glossOn || d.kind !== 'objects') return false;
-    if (!glossOfDesign.has(d.id)) {
-      let objs = [];
-      try { objs = JSON.parse(fs.readFileSync(path.join(library.dir, `${d.id}.json`), 'utf8')); } catch (e) { objs = []; }
-      glossOfDesign.set(d.id, hasGlossFlag(objs));
-    }
-    return glossOfDesign.get(d.id);
-  };
   const libraryCard = (d) => ({
     id: d.id, name: d.name, category: d.category, kind: d.kind, product: d.product, color: d.color,
-    ...(libraryHasGloss(d) ? { gloss: true } : {}), // ed: (see above)
     // Made for certain products only (laser designs: one tone, cut pieces joined up).
     ...(Array.isArray(d.products) ? { products: d.products.filter((id) => catalog.visible(getProduct(id))) } : {}),
     ...(d.kind === 'template' ? { items: d.items, aspect: d.aspect } : { preview: `/api/library/${d.id}/preview.png` }),

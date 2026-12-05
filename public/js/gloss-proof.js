@@ -8,7 +8,7 @@
  *  - three flat views for each glossed side, drawn with canvas from the side's print-file picture (`artworkUrl`) and the gloss
  *    mask picture (`side.gloss.maskUrl`, same box, black where the gloss goes): «التصميم» (the artwork alone), «اللمعة بس»
  *    (solid violet shapes on white) and «اللمعة فوق التصميم» (the editor's tint: violet 45 degree hatch over a light violet
- *    wash, a 1.5 px outline hugging the shapes, a white halo outside it; on a black card the lilac set LOOK.dark, #306 re-check note 7). They show the TRIM area, so they line up;
+ *    wash, a 1.5 px outline hugging the shapes, a white halo outside it). They show the TRIM area, so they line up;
  *  - the two summary rows (the choice, the lamination), and the second tick of the /proof page.
  * Same origin pictures only; a picture that fails to load leaves its view as an empty box, never a broken-image icon, and
  * nothing throws. Needs common.js (POD), i18n-gloss.js and gloss-draw.js (window.POD_GLOSS_DRAW, the shared canvas helpers). Loaded before proof-ui.js.
@@ -24,17 +24,6 @@
   // preview (no copies). Loaded before this file.
   const { LOOK, trimmed, filled, shape, tint } = window.POD_GLOSS_DRAW;
   const VIEWS = ['art', 'only', 'over']; // the order the picture draws them (the first is on the start side)
-
-  /**
-   * Is this proof's card dark (a black card)? Takes the proof. Returns true when the paper's colour (`proof.color.hex`, the colour the design was
-   * made on) has a luminance under 0.45: the editor's and the preview's own test (`inkFor(surfaceHex())`, preview.js darkCard()).
-   * Why: #306 re-check, note 7: on a black card the «اللمعة فوق التصميم» tint must be the lilac set LOOK.dark (#b07cf0, 5.8:1 on black), not
-   * the violet #6b2fb3, which is for white cards only (build file, "Marks on black"). False when the colour is unknown or POD.luminance is missing.
-   */
-  function darkCard(proof) {
-    const hex = proof && proof.color && proof.color.hex;
-    return Boolean(hex && typeof POD.luminance === 'function' && POD.luminance(hex) < 0.45);
-  }
 
   /**
    * Does this proof have gloss on this side? Takes the side. Returns true when it carries a mask address.
@@ -78,7 +67,7 @@
     const name = tr(s.name);
     const label = (v) => t('gloss.view.' + v);
     return `
-        <div class="gloss-proof" role="group" aria-label="${esc(t('gloss.proof.title'))}"${isBare(proof, s) ? ' data-gp-bare="1"' : ''} data-gp-art="${esc(s.artworkUrl || '')}" data-gp-mask="${esc(s.gloss.maskUrl)}" data-gp-w="${Number(s.widthIn) || 0}" data-gp-h="${Number(s.heightIn) || 0}" data-gp-b="${Number(s.bleedIn) || 0}"${darkCard(proof) ? ' data-gp-dark="1"' : ''}>
+        <div class="gloss-proof" role="group" aria-label="${esc(t('gloss.proof.title'))}"${isBare(proof, s) ? ' data-gp-bare="1"' : ''} data-gp-art="${esc(s.artworkUrl || '')}" data-gp-mask="${esc(s.gloss.maskUrl)}" data-gp-w="${Number(s.widthIn) || 0}" data-gp-h="${Number(s.heightIn) || 0}" data-gp-b="${Number(s.bleedIn) || 0}">
           <h5 class="gloss-proof-title">${esc(t('gloss.proof.title'))}</h5>
           <div class="gloss-views">
             ${VIEWS.map((v) => `<div class="gloss-view"><span class="proof-cap">${esc(label(v))}</span><div class="gloss-box"><canvas hidden role="img" data-gp-view="${v}" aria-label="${esc(`${label(v)} — ${name}`)}"></canvas></div></div>`).join('')}
@@ -146,7 +135,7 @@
    * geometry. Returns nothing. Why: #306 point 12. A view that lacks a picture it needs stays hidden (an empty box): the
    * tinted view needs both, so a lost mask never shows the artwork as if nothing were glossed under that name.
    */
-  function drawView(canvas, pics, geo, dark) {
+  function drawView(canvas, pics, geo) {
     const view = canvas.dataset.gpView;
     const box = canvas.parentElement;
     const need = view === 'art' ? pics.art : view === 'only' ? pics.mask : pics.art && pics.mask;
@@ -157,7 +146,7 @@
     const w = Math.max(1, Math.floor(Math.min(availW, availH * ratio)));
     const h = Math.max(1, Math.round(w / ratio));
     const k = Math.min(3, window.devicePixelRatio || 1);
-    const stamp = `${w}x${h}@${k}${dark ? 'd' : ''}`;
+    const stamp = `${w}x${h}@${k}`;
     if (canvas.dataset.gpDrawn === stamp) return; // nothing changed: no redraw (also keeps the resize observer quiet)
     canvas.width = Math.max(1, Math.ceil(w * k));
     canvas.height = Math.max(1, Math.ceil(h * k));
@@ -171,7 +160,7 @@
       cx.drawImage(filled(shape(pics.mask, geo, w, h, k), w, h, k, LOOK.violet), 0, 0, w, h);
     } else {
       if (!pics.art.blank) cx.drawImage(trimmed(pics.art, geo, w, h, k), 0, 0, w, h); // (blank paper: the white fill above is the art)
-      if (view === 'over') cx.drawImage(tint(shape(pics.mask, geo, w, h, k), w, h, k, dark), 0, 0, w, h); // (#306 re-check, note 7: the lilac set on a black card; «اللمعة بس» above stays solid violet on white)
+      if (view === 'over') cx.drawImage(tint(shape(pics.mask, geo, w, h, k), w, h, k), 0, 0, w, h);
     }
     canvas.dataset.gpDrawn = stamp;
     canvas.hidden = false;
@@ -185,7 +174,7 @@
     const pics = group._gpPics;
     if (!pics) return;
     for (const c of group.querySelectorAll('canvas[data-gp-view]')) {
-      try { drawView(c, pics, geoOf(group), group.dataset.gpDark === '1'); } catch (e) { c.hidden = true; } // (a picture the page can't read: an empty box, no error)
+      try { drawView(c, pics, geoOf(group)); } catch (e) { c.hidden = true; } // (a picture the page can't read: an empty box, no error)
     }
   }
 

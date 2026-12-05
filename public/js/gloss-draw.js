@@ -27,9 +27,8 @@
   const SHINE = { rim: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.15)', edge: 1, blur: 0.5, bandDeg: 30, bandWidth: 0.08, bandAlpha: 0.7, bandAt: 0.58 };
   // #306 second sheet, E4/E5 (ds-check-2 §1; pictures b03 and b04a; the build file's tables "Marks on black" and "Shine on black"):
   // the sets for a DARK card (the editor's own test: its ink is white). Settings, not code: the printer's sample may change them.
-  //  - LOOK.dark: the tint's lilac, 5.8:1 on black where the violet is 2.2:1 (same sizes). The preview's «اللمعة فوق التصميم» reads it, and so does the
-  //    PROOF's (gloss-proof.js, #306 re-check note 7: `data-gp-dark` from the paper's colour, luminance under 0.45). «اللمعة بس» stays solid
-  //    LOOK.violet on white in both.
+  //  - LOOK.dark: the tint's lilac, 5.8:1 on black where the violet is 2.2:1 (same sizes). The PROOF does not read it (the proof on black is the
+  //    main chat's part); the preview's «اللمعة فوق التصميم» does.
   //  - SHINE.dark: the top-left rim stays; the 15% black shadow vanishes on black, so a pale rim `rimFar` takes its place at the bottom-right;
   //    the band core is 70% white and 10% of the card across (the picture he approved; ds-check-2 asked .55 and 8%); no violet.
   LOOK.dark = { violet: '#b07cf0', tint: 'rgba(176,124,240,.35)' };
@@ -109,7 +108,7 @@
    * shows"; same drawing as editor.js glossSilhouette, minus the zoom handling).
    */
   function tint(ink, w, h, k, dark) {
-    const L = dark ? { ...LOOK, ...LOOK.dark } : LOOK; // (E4: lilac on a dark card; the proof passes it for a black card since the #306 re-check, note 7)
+    const L = dark ? { ...LOOK, ...LOOK.dark } : LOOK; // (E4: lilac on a dark card; the proof never passes `dark`)
     const hatch = scratch(w, h, k);
     hatch.cx.fillStyle = L.tint;
     hatch.cx.fillRect(0, 0, w, h);
@@ -206,54 +205,12 @@
   }
 
   /**
-   * Where the Realistic shine band should fall (#306 re-check, note 4). Takes the mask and the box (the card in layer pixels). Returns a list of
-   * { x, y } (0..1 of the box's width and height), one per cluster of glossed shapes: x is the middle of the cluster's ink, y the middle
-   * of its height; an empty list when nothing is glossed (the caller then falls back to SHINE.bandAt). Why: handoff point 11 says the glossed
-   * parts get the highlight, but a band baked at a fixed 58% of the width could fall on empty paper and leave a glossed name with only its
-   * rim. Shapes are grouped by their columns: ink columns closer than 15% of the width are one cluster, so a name (or a row of words) gets
-   * one band at its middle and a name on the far left and a logo on the far right each get theirs, never more than four (the nearest
-   * clusters are joined). Done on a small copy of the mask (at most 200 columns), so it costs next to nothing.
-   */
-  function bandCentres(mask, box) {
-    const sc = Math.min(1, 200 / box.w);
-    const w = Math.max(1, Math.round(box.w * sc));
-    const h = Math.max(1, Math.round(box.h * sc));
-    const small = document.createElement('canvas');
-    small.width = w;
-    small.height = h;
-    const sx = small.getContext('2d', { willReadFrequently: true });
-    sx.drawImage(mask, box.x, box.y, box.w, box.h, 0, 0, w, h);
-    const d = sx.getImageData(0, 0, w, h).data;
-    const colTop = new Int32Array(w).fill(-1);
-    const colBot = new Int32Array(w).fill(-1);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      if (d[(y * w + x) * 4 + 3] > 6) { if (colTop[x] < 0) colTop[x] = y; colBot[x] = y; }
-    }
-    const runs = []; // [x0, x1, top, bottom], the columns with ink, joined while the gap is under 15% of the width
-    const gap = Math.max(1, Math.ceil(0.15 * w));
-    for (let x = 0; x < w; x++) {
-      if (colTop[x] < 0) continue;
-      const last = runs[runs.length - 1];
-      if (last && x - last[1] <= gap) { last[1] = x; last[2] = Math.min(last[2], colTop[x]); last[3] = Math.max(last[3], colBot[x]); } else runs.push([x, x, colTop[x], colBot[x]]);
-    }
-    while (runs.length > 4) { // (the two nearest clusters become one)
-      let at = 0;
-      for (let i = 1; i < runs.length - 1; i++) if (runs[i + 1][0] - runs[i][1] < runs[at + 1][0] - runs[at][1]) at = i;
-      const a = runs[at]; const b = runs[at + 1];
-      runs.splice(at, 2, [a[0], b[1], Math.min(a[2], b[2]), Math.max(a[3], b[3])]);
-    }
-    return runs.map((r) => ({ x: (r[0] + r[1] + 1) / 2 / w, y: (r[2] + r[3] + 1) / 2 / h }));
-  }
-
-  /**
    * The raised shine, with no violet (ds-check addendum section 3): a 1 px light rim at (-1, -1) and a 1 px soft shadow at
    * (+1, +1) just outside each glossed shape, so the ink inside keeps 100% of its colours; and, when `centre` is given, a
    * white band at 30 degrees from vertical (leaning right in both languages), 8% of the card's width across, soft edges,
    * 70% white at its core, painted ONLY inside the shapes. Takes the design layer, the mask (same size), the box (the card
    * in layer pixels), k (layer pixels per pixel on screen) and centre (0..1 of the card's width at mid-height, or null for
-   * no band) and `dark` (true on a dark card: SHINE.dark, E5). Returns a new canvas the size of the layer. Why: point 11 / point 6. Realistic bakes it
-   * on the glossed shapes (#306 re-check, note 4): `centre` may also be a list of { x, y } (0..1 of the box, from bandCentres()), one band each, at that
-   * point, still 30 degrees from vertical and the same width and strength; a plain number is the old form (that x at mid-height; 0.58 is the fallback, g11b);
+   * no band) and `dark` (true on a dark card: SHINE.dark, E5). Returns a new canvas the size of the layer. Why: point 11 / point 6. Realistic bakes it with centre 0.58 (g11b);
    * 3D bakes the rim and shadow (centre null) and draws the band as a moving overlay (preview3d.js).
    */
   function shine(design, mask, box, k, centre, dark) {
@@ -289,7 +246,7 @@
     lx.globalCompositeOperation = 'source-over';
     const ox = out.getContext('2d');
     ox.drawImage(layer, box.x, box.y);
-    if (centre != null && !(Array.isArray(centre) && !centre.length)) {
+    if (centre != null) {
       const band = document.createElement('canvas');
       band.width = box.w;
       band.height = box.h;
@@ -298,16 +255,14 @@
       const nx = Math.cos(a); // the band's normal (across it); the band itself runs (sin a, -cos a): up and to the right
       const ny = Math.sin(a);
       const hw = (SD.bandWidth * box.w) / 2;
-      for (const c of Array.isArray(centre) ? centre : [{ x: centre, y: 0.5 }]) {
-        const cx0 = c.x * box.w;
-        const cy0 = c.y * box.h;
-        const g = bx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
-        g.addColorStop(0, 'rgba(255,255,255,0)');
-        g.addColorStop(0.5, `rgba(255,255,255,${SD.bandAlpha})`);
-        g.addColorStop(1, 'rgba(255,255,255,0)');
-        bx.fillStyle = g;
-        bx.fillRect(0, 0, box.w, box.h);
-      }
+      const cx0 = centre * box.w;
+      const cy0 = box.h / 2;
+      const g = bx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
+      g.addColorStop(0, 'rgba(255,255,255,0)');
+      g.addColorStop(0.5, `rgba(255,255,255,${SD.bandAlpha})`);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      bx.fillStyle = g;
+      bx.fillRect(0, 0, box.w, box.h);
       bx.globalCompositeOperation = 'destination-in';
       bx.drawImage(m, 0, 0);
       ox.drawImage(band, box.x, box.y);
@@ -315,5 +270,5 @@
     return out;
   }
 
-  window.POD_GLOSS_DRAW = { LOOK, SHINE, ZERO, scratch, trimmed, filled, grown, shape, tint, boxOf, part, copy, inked, overView, onlyView, shine, bandCentres };
+  window.POD_GLOSS_DRAW = { LOOK, SHINE, ZERO, scratch, trimmed, filled, grown, shape, tint, boxOf, part, copy, inked, overView, onlyView, shine };
 })();

@@ -809,7 +809,7 @@
   /**
    * The design layer for one look of a glossed side. Takes the entry, the look ('shine' | 'art' | 'only' | 'over') and k.
    * Returns a canvas (the entry's own layer for 'art', and for everything when nothing is glossed; a blank layer for 'only'
-   * then). Why: build file point 11. 'shine' is the Realistic look (rim, shadow and the band on the glossed shapes, 58% of the card's width when none, no
+   * then). Why: build file point 11. 'shine' is the Realistic look (rim, shadow and the band at 58% of the card's width, no
    * violet); 'only' and 'over' are the «اللمعة» tab's violet views.
    */
   function glossDesign(entry, look, k) {
@@ -824,13 +824,7 @@
     const box = glossBox(entry);
     if (look === 'only') return D.onlyView(entry.gloss.mask, box, k);
     if (look === 'over') return D.overView(entry.design, entry.gloss.mask, box, k, darkCard());
-    if (look === 'shine') {
-      // (#306 re-check, note 4: the band is centred on the glossed shapes, not at a fixed 58% of the width, which could fall on empty paper and
-      // leave a glossed name with only its rim: handoff point 11, "the glossed parts get the highlight". SHINE.bandAt stays the fallback for an
-      // empty mask. 3D is not changed (its band moves by itself) and the proof draws its own views.)
-      const at = D.bandCentres(entry.gloss.mask, box);
-      return D.shine(entry.design, entry.gloss.mask, box, k, at.length ? at : D.SHINE.bandAt, darkCard());
-    }
+    if (look === 'shine') return D.shine(entry.design, entry.gloss.mask, box, k, D.SHINE.bandAt, darkCard());
     return entry.design;
   }
 

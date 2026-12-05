@@ -180,13 +180,6 @@ check in `checkIssues` (`black.check.ink`, sent as `inkOnColour`); E4 `GLOSS_LOO
 lilac marks on a dark paper) and the black layer drawn first at full strength in `canvas._renderObjects`; E5 `SHINE.dark`
 / `LOOK.dark` in `gloss-draw.js`, `darkCard()` and the `black.pv.note` foot row in `preview.js`, `gl.dark` in
 `preview3d.js`. The server's part is `src/app.js` `blackOnlySide` (`// ed:`).
-A ready design with gloss, and turning gloss off (#306 second sheet, C1 and C2: E9, E10; `docs/editor/raised-gloss.md`
-"A ready design with gloss, and turning gloss off"): the tag `.tpl-gloss-tag` in `renderTemplates` (the server's list card
-says `gloss: true`: `src/app.js` `libraryHasGloss`, `// ed:`); the banner block after `glossChoose` (`glossReady`,
-`glossReadyOffer` from `addReadyObjects` and the `?library=` load, `glossReadyRoom` called by `fit()`: the stage's top
-padding, under the buttons over the stage, centred on the visible stage on a computer; `glossReadyRefresh`); the two
-questions inside `glossChoose` (`POD.ask` with `gloss.off.*` / `gloss.front.*`, the toast `gloss.off.done` with Undo
-`glossUndoChoice`); `priceTotal()` (the sum `refreshPrice` shows, also the new price in `gloss.front.body.*`).
 
 **Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,
@@ -343,9 +336,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    *Status (5 Dec 2026, the «editor» chat):* the first build file is built on `claude/intelligent-davinci-ku8fg7` and
    goes out with its `[MERGE]` (`docs/editor/raised-gloss.md`). The second build file (#306 comment "Approved design
    for #306, second sheet…": the matte black card, "let our team place the gloss", C1 and C2) is approved; its editor
-   parts E1 to E10: E1–E5 (the black card), E9–E10 (C1, C2) and the UI/UX re-check fixes are built on the branch; E6–E8
-   ("let our team place the gloss") come next, then the second `[MERGE]`. The main chat's server part (M1–M9, P1, P2) is
-   live and merged into the branch (5 Dec).
+   parts E1 to E10 come next (E1–E5, the black card, are built on the branch). The main chat built its M7 and M9 (black's data and switch, the team's fee) and waits for
+   the first `[MERGE]` before M1 to M6.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.
