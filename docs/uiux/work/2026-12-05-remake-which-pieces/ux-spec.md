@@ -680,8 +680,8 @@ given it as «مشاكل العملاء» is. B: already has it.
   read as a second place. The note already says where the pieces go, so nothing is lost and no word is added.
 - **The part's unchosen pieces (A for a plan's job, and B):** they count as checked fine, as at a plain item (R1, "the
   21 good shirts count as done"); only the chosen ones go back to the plan to be sent again; the plan's other parts stay as
-  they are. After saving, the part's cell shows the chosen pieces waiting to be sent again and the rest checked. No new
-  words: `hj.bad.notePlanPieces` and B's note are left as drawn.
+  they are. After saving, the part's cell shows the chosen pieces waiting to be sent again and the rest checked. A says
+  so in `hj.bad.notePlanPieces` («باقي الدفعة يتحسب سليم»; ruling 26); B's note is left as drawn.
 
 ### 12.3 Words
 Untouched: `hj.a.bad`, `hj.bad.title`, `hj.bad.label`, `hj.bad.ok`, `hj.bad.okPlan`, `hj.bad.empty`, `hj.done.redo`,
@@ -695,8 +695,10 @@ as checked fine, R1 "your yes also covers"). Shown only when the pieces field is
 | Key | English | Arabic |
 |---|---|---|
 | `hj.bad.notePieces` | The pieces you choose go back to Production to be made again, with this reason. The rest count as fine. | القطع اللي هتختارها هترجع للإنتاج تتعمل تاني، والسبب ده هيتسجل. الباقي يتحسب سليم. |
-| `hj.bad.notePlanPieces` | The pieces you choose from this part go back to the work plan to be sent again, with this reason. The rest of the plan stays as it is. | القطع اللي هتختارها من الدفعة دي هترجع لخطة الشغل عشان تتبعت تاني، والسبب ده هيتسجل. باقي الخطة زي ما هو. |
-B's note «فيها إيه؟ هتتبعت تاني.» stays (it does not say "all").
+| `hj.bad.notePlanPieces` | The pieces you choose from this part go back to the work plan to be sent again, with this reason. The rest of this part counts as fine; the rest of the plan stays as it is. | القطع اللي هتختارها من الدفعة دي هترجع لخطة الشغل عشان تتبعت تاني، والسبب ده هيتسجل. باقي الدفعة يتحسب سليم، وباقي الخطة زي ما هو. |
+B's note «فيها إيه؟ هتتبعت تاني.» stays (it does not say "all"). Ruling 26: `notePlanPieces` also says this part's
+unchosen pieces count as fine (as `notePieces`); it adds one short clause (about 20 characters, one line at 360 at most)
+to today's `hj.bad.notePlan`, so the fields move down by one line at most.
 
 ### 12.4 States
 | State | A «عند المطابع والورش» | B a plan's part |
@@ -724,8 +726,8 @@ B's note «فيها إيه؟ هتتبعت تاني.» stays (it does not say "al
 Sample plan (scratch only): the 23-shirt item split into part A (white and black lines) at Cairo Print House and part B
 (navy, red, heather) at a made-up second workshop.
 
-**Re-shoot after the QA fixes:** r33 and r38-plan only: remove the hint line under «أنهي قطع تتعمل تاني؟» /
-"Which pieces to make again?". No drawn word changes; nothing else moves.
+**Re-shoot after the QA fixes and ruling 26:** r33 and r38-plan only, once: remove the hint line under «أنهي قطع تتعمل
+تاني؟» / "Which pieces to make again?", and put in the new `hj.bad.notePlanPieces` (§12.3). Nothing else moves.
 
 **Not drawn** (each borrows a drawn part; the card says "the same as rX, not drawn here"):
 | State (§12.4) | Borrows from |
