@@ -89,3 +89,25 @@ e. The five should-fixes are done as the verdict says (names never break mid-nam
 f. **The maker's photo message follows the copies rule too** (the UX designer's extension, accepted): each photo
    with its size in the bracket, copies added only when more than 1: «٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم)»; with two
    copies «١٢ (١٣ × ١٨ سم، نسختين)». No «×١». r26's photo messages are re-shot.
+
+## 22. After the build note's check (handoff-check.md: ready with fixes, 17 points; 5 Dec 2026, 19:50 Cairo time)
+
+a. **Fix 1:** yes. One sentence: an item with a names list (`item.merge`) or a photo set (`kind: 'photoset'`) gets
+   no counters and no `pieces` until R2's note; today's flow stays for them.
+b. **Fix 2:** the note recommends that the server refuses a remake of an item of more than one piece that comes
+   without `redoPieces` (so a tab left open from before the release cannot remake all 23), and says plainly that
+   the case in `test/qa-5dec-pm.test.js` then changes: the main chat judges it, it is their test. The second press
+   gets a rule in words: pieces already being made again are refused.
+c. **Fix 3:** open point 5 (a remake while the parcel is on its way) changes QA #80's rule, which is Management's
+   (29 Nov). It is asked of him before the note goes; the note carries his answer, not our recommendation alone.
+   The section "Outside this design" comes out of the note: those three are new requests to the main chat, and
+   they go only if he says so (asked in the same message). The "send it?" message also carries ruling 19a's line.
+d. **Fix 6 and fix 7** become open points with a recommendation each (a second report while the first remake of
+   the same item is still being made; where the good pieces wait). No new picture; no new promise to the customer.
+e. **Fix 8:** the note covers only the dialogs that were drawn and approved. The other two («عند المطابع والورش»
+   and a plan's part) keep today's whole-item flow and are named under "Does not cover", with one line saying
+   they can be drawn next if Management wants. The wrong button key is corrected.
+f. **Fixes 4, 5, 9 to 16:** applied as the check says. `{list}` follows the approved pictures («أسود M ×١»), with
+   «،» between two lines in Arabic and ", " in English.
+g. **Fix 17 (size):** nothing approved is cut to fit. If the note passes 60,000 characters it goes as two comments
+   (the customer's side and Management's side), each standing alone, as #323's notes do.

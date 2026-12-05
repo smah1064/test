@@ -15,12 +15,12 @@ const order = db.orders[0];
 const W = {
   ar: { redo: '🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد. القطع دي بس:', why: 'المشكلة', free: 'على حسابكم زي ما اتفقنا: من غير حساب جديد.', time: '٥:٤٥ م',
     names: { line: '📋 الأسماء اللي تتعاد بس (٢ من ٦٠): منى سامي، يوسف عادل.', qty: '٢', reason: 'الطباعة مش زي التصميم', file: 'الأسماء اللي تتعاد (PDF، صفحة لكل نسخة)' },
-    photos: { line: '📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم ×١)، ١٢ (١٣ × ١٨ سم ×١).', qty: '٢', reason: 'وصلت مكسورة أو فيها عيب', file: 'الصور اللي تتعاد (ZIP، فولدر لكل مقاس)' },
+    photos: { line: '📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم).', qty: '٢', reason: 'وصلت مكسورة أو فيها عيب', file: 'الصور اللي تتعاد (ZIP، فولدر لكل مقاس)' },
     leg: { names: ['العلامات بتوضّح السطور الجديدة والمتغيّرة بس، مش جزء من الرسالة.', 'مثال: إعادة اسمين (رقم ٣ و١٨) من ٦٠ كارت دعوة، والمطبعة / الورشة هي اللي بتتحمل. الملف فيه الاسمين دول بس.'],
       photos: ['العلامات بتوضّح السطور الجديدة والمتغيّرة بس، مش جزء من الرسالة.', 'مثال: إعادة صورتين (٧، ونسخة واحدة من ١٢) من ٣٦ صورة، والمطبعة / الورشة هي اللي بتتحمل. الـZIP فيه الصورتين دول بس.'] } },
   en: { redo: '🔁 Remake of a job made before, not a new order. Only these pieces:', why: 'What was wrong', free: 'At your cost, as agreed: no new charge.', time: '5:45 pm',
-    names: { line: '📋 Only these names are remade (2 of 60): منى سامي, يوسف عادل', qty: '2', reason: "The print doesn't match the design", file: 'Names to remake (PDF, one page per copy)' },
-    photos: { line: '📷 Only these photos are remade: 7 (10 × 15 cm ×1), 12 (13 × 18 cm ×1)', qty: '2', reason: 'Arrived broken or damaged', file: 'Photos to remake (ZIP, a folder per size)' },
+    names: { line: '📋 Only these names are remade (2 of 60): منى سامي، يوسف عادل.', qty: '2', reason: "The print doesn't match the design", file: 'Names to remake (PDF, one page per copy)' },
+    photos: { line: '📷 Only these photos are remade: 7 (10 × 15 cm), 12 (13 × 18 cm).', qty: '2', reason: 'Arrived broken or damaged', file: 'Photos to remake (ZIP, a folder per size)' },
     leg: { names: ['The marks show the new and changed lines only; they are not part of the message.', 'Sample: a remake of 2 names (#3 and #18) of 60 invitations, at the printer / workshop’s cost. The file holds those two names only.'],
       photos: ['The marks show the new and changed lines only; they are not part of the message.', 'Sample: a remake of 2 photos (7, and one copy of 12) of 36, at the printer / workshop’s cost. The ZIP holds those two photos only.'] } },
 };
