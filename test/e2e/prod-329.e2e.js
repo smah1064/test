@@ -78,7 +78,10 @@ test('R3a and R3b: two orders ticked hold the button with its reason; several pi
       assert.match(await text(page, '#pick-why'), lang === 'ar' ? /دلوقتي بس قطع طلب واحد تتبعت مع بعض\. شيل علامات قطع الطلبات التانية عشان تكمّل\./ : /Pieces of one order only can be sent together for now\. Untick the pieces of the other orders to go on\./);
       assert.strictEqual(await page.getAttribute('[data-pick-send]', 'aria-disabled'), 'true');
       assert.strictEqual(await page.getAttribute('[data-pick-send]', 'aria-describedby'), 'pick-why');
-      await page.click('[data-pick-send]');
+      // (Held, not disabled: reachable from the keyboard; a click or Enter opens nothing.)
+      await page.click('[data-pick-send]', { force: true });
+      await page.focus('[data-pick-send]');
+      await page.keyboard.press('Enter');
       await page.waitForTimeout(300);
       assert.strictEqual(await page.locator('#na-panel').count(), 0, 'nothing opens');
       assert.ok((await sideways(page)) <= 1, 'nothing sideways');
@@ -139,7 +142,11 @@ test('R1: the orders nobody paid and the transfers to check, two tiles and two g
 test('#326: the gather card and the packing list show each size line with its count', async () => {
   const id = await design({ productId: 'tshirt', color: 'black', size: 'M', quantities: [{ color: 'black', size: 'M', qty: 2 }, { color: 'black', size: 'L', qty: 3 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } }, [3600, 4800]);
   const o = await order([id]);
-  await asOwner(`/api/admin/items/${o.items[0].id}`, 'PATCH', { status: 'printed' });
+  const it = o.items[0].id;
+  const day = new Date(Date.now() + 3 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  await asOwner(`/api/admin/items/${it}/send`, 'POST', { houseId, channel: 'whatsapp', formats: ['pdf'], due: day });
+  await asOwner(`/api/admin/items/${it}/house-back`, 'POST', {});
+  await asOwner(`/api/admin/items/${it}`, 'PATCH', { status: 'printed' });
   const { ctx, page } = await open({ lang: 'ar', width: 1366 });
   try {
     const card = `[data-gather="${o.id}"]`;
