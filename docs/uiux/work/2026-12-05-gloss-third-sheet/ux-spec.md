@@ -122,13 +122,14 @@ The button opens the sheet at the paper row. *Alternative (two lines):* text onl
 
 **C2. The team's card: not paid yet, and after she asks for a change.**
 - *Not paid:* the reason chip, the pill «مستنية الدفع» (`dpay.pill.waiting`), and under it `rv.glossTeam.waitPay` (existing, handoff-2 M5). **The edit button «عدّل التصميم في المحرر» is disabled** with that line beside it (pattern `admin.js:1711`, as «وافق على الطباعة»): staff time starts after the transfer is confirmed (F5, Management: yes). It turns on when the pill says «مدفوع».
-- *After a change request:* the item is back in the team's list. Her words in the card's note block under a new heading; the edit button on; «وافق على الطباعة» disabled with `rv.glossTeam.noApprove`; and from the **second** change on, one line about the fee (F4: one change is included).
+- *After a change request:* the item is back in the team's list. Her words in the card's note block under a new heading; the edit button on; «وافق على الطباعة» disabled with `rv.glossTeam.noApproveAgain` (not `noApprove`: she has seen the gloss, only the changed one is unseen); and from the **second** change on, one line about the fee (F4: one change is included).
 | Key | English | Arabic |
 |---|---|---|
 | `rv.glossTeam.changeNote` | What the customer asks to change | اللي العميل عايز يتغيّر |
 | `rv.glossTeam.round2` | This is the second change to the gloss. The fee covers one change: talk to the customer before you go on. | ده التعديل التاني على اللمعة. الأجر بيشمل تعديل واحد: كلّم العميل قبل ما تكمّل. |
 | `rv.glossTeam.waitPay` (existing) | Not paid yet: start when the transfer is confirmed. | لسه ما اتدفعش: ابدأ لما التحويل يتأكد. |
-| `rv.glossTeam.noApprove` (existing) | The customer hasn't seen the gloss yet. Place it and send the proof first. | العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول. |
+| `rv.glossTeam.noApprove` (existing; only before the team's first proof) | The customer hasn't seen the gloss yet. Place it and send the proof first. | العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول. |
+| `rv.glossTeam.noApproveAgain` | The customer hasn't seen the changed gloss yet. Change it and send the new proof first. | العميل لسه ما شافش اللمعة بعد التعديل. عدّلها وابعتله البروفة الجديدة الأول. |
 **States (extend `t04a-review`, 1366, AR and EN, one frame at 360):** unpaid; change asked (first); change asked (second, with the fee line). **Builds:** main chat (`admin.js`, `i18n-review.js`, server state).
 
 ---
@@ -159,3 +160,12 @@ Not verified: how the editor chat will store the team choice (so `withOptions` n
 ## 11. Open points for the chief of staff
 1. Ruling 26's « · » joins the name and the side; I kept it (the colon is the alternative in §1). If you prefer the colon, ruling 26's team line changes with it.
 2. `withOptions` builds the label in the main chat, but the team part depends on the editor chat's team option: name the field in the build file.
+
+## Change after the sheet was assembled
+
+The reason line beside the disabled «وافق على الطباعة» has two versions, because "the customer hasn't seen the gloss yet" is false once she has answered a proof:
+- `rv.glossTeam.noApprove` is shown **only before the team's first proof is sent** (status review, no proof sent yet; `t04a`, h6a).
+- `rv.glossTeam.noApproveAgain` is shown **after she asked for a change**, until the team sends the new proof (h6b, h6c). When the new proof is sent the existing text for a proof waiting for her applies (`rv.awaitingNote`).
+- English: "The customer hasn't seen the changed gloss yet. Change it and send the new proof first."
+- Arabic: «العميل لسه ما شافش اللمعة بعد التعديل. عدّلها وابعتله البروفة الجديدة الأول.»
+Same place, same pattern (`admin.js:1711`); the server's `glossTeamNotYet` is unchanged. Nothing else is changed.

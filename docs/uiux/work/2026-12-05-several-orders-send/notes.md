@@ -11,7 +11,7 @@ All frames: real dashboard page (Production > pick panel) on my own local server
 - Extra: s6b-blanks-nothing, s8b-express-late-day.
 - s5-message: WhatsApp message drawn as a phone bubble, composed from real one-order messages plus the spec's total line (4 pieces from 2 orders, not 5/2). Blue rings mark the new lines.
 - s7-sent: result card after a real send; the "From 2 orders" line is injected (new `pq.pick.doneFrom.*`).
-- s7b-at-houses: two real single sends to two different printers/workshops (POD-1029 is DTG, so it cannot go to the DTF printer; stand-ins used).
+- s7b-at-houses: two jobs written into my local data copy under one workshop (see the QA section) (POD-1029 is DTG, so it cannot go to the DTF printer; stand-ins used).
 
 ## What the build must add
 - Per-order heading line inside the pick list (order number, muted piece count, amber express tag) using existing `.q-pick-fh`, `.na-list`, `.na-sku`, `.na-tag.amber`; no per-row `.na-sku` when 2+ orders.
@@ -33,3 +33,9 @@ Re-shot, ar and en, every width the frame has: s2, s2b (360), s3, s4a, s4b, s4c,
 - s5 blue rings are my markers, not part of the message.
 - Build notes: (1) sort the ticked pieces by order number before building the sub line, lists, file groups, slip rows, result line and message; (2) put `na-sku` on every order number inside a sentence (`pq.pick.custEarliest`, `pq.pick.afterOrder`, `pq.pick.doneFrom.*`); (3) give `.na-card.film-done` its grid by class in the pick panel (today only under `#film-sent`).
 - Mock detail: the scripts now share `mock/s-inj.js`; the restructure must run after the date is set, because setting the date re-renders the panel.
+
+## Fixes after the QA verdict
+- s7b-at-houses (items 1): today's server refuses a mixed send, so the two jobs (POD-1029, POD-1030) are written into my local data copy under one workshop (ورشة الأمل): the record is copied from a real sent job and only the workshop, sent time (today 3:31 pm) and agreed day (Tuesday 8 December) are set, the same for both. Both show the plain just-sent state. This replaces the earlier two single sends (the old note saying "two different printers" is removed). Script: `mock/s7b.js`. At 360 the frame starts at the two rows; the workshop name is above the fold (it shows at 1366).
+- s4c and s8b (item 2): the date box with the chosen day, the day line and the warning are in one frame. To make them fit the blanks block is shown with its "send the blanks' slip" tick off (so the button reads «إرسال» / "Send"), and these two frames are drawn on a 870 px tall phone at 360 (780 elsewhere) so the whole warning shows; the button is cut by the fold.
+- Headings (item 3): every order heading now reads the same way in every frame: number, muted count, then the customer's day or the express tag on its own line. All panel frames were re-shot with it (s2, s2b, s3, s4a, s4b, s4c, s6, s6b, s7, s8, s8b).
+- s5-message (item 4): markers are a dashed dark outline (not link blue); a legend and a second line (4 pieces from 2 orders, POD-1010 and POD-1029) are inside the picture under the phone, in each language.
