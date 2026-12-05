@@ -1,6 +1,6 @@
 Build note: pieces of several orders in one send to one printer or workshop (card S1), Management's yes of 5 Dec
 
-**Management's OK to send:** [to be filled in when given]
+**Management's OK to send:** given on 5 Dec 2026, 19:56 Cairo time. Asked "Several orders build note: send it?" (question 1 of 7), his words: "1 to 7 do all the recommended".
 
 **For the main chat.** This is a dashboard change, not the editor's. It changes the send of several ticked pieces that #286 built (cards 4, 21 and 23, live at `2ad8f8a`) and takes away one part of #329 (R3a, live at `4b58a16`). Files: `src/app.js`, `src/dispatch.js`, `src/i18n.js`, `public/js/admin.js`, `public/js/i18n-admin-tools.js`, `public/css/admin-orders.css`, and the tests named at the end. One point is for the Warehouse chat's file (point 1 under "For the main chat to decide").
 
