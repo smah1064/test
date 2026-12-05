@@ -203,3 +203,19 @@ test('the team approves for her (with a note) only a proof that has the team\'s 
     s.stop();
   }
 });
+
+test('QA #322: switched off, a gloss choice sent as a list (or any non-text value) is refused', { timeout: 120000 }, async () => {
+  const s = await start({ raisedGloss: false });
+  try {
+    for (const gloss of [['front'], ['both'], true, { id: 'front' }, ['none']]) {
+      const r = await s.post('/api/designs', { productId: 'bizcards', color: 'matte', size: '100', options: { gloss, lamination: 'matte' }, sides: { front: SIDE } });
+      assert.strictEqual(r.status, 400, JSON.stringify(gloss));
+    }
+    // The same for any option: a list for the lamination.
+    assert.strictEqual((await s.post('/api/designs', { productId: 'bizcards', color: 'matte', size: '100', options: { lamination: ['matte'] }, sides: { front: SIDE } })).status, 400);
+    // Text still works.
+    assert.strictEqual((await s.post('/api/designs', { productId: 'bizcards', color: 'matte', size: '100', options: { gloss: 'none', lamination: 'matte' }, sides: { front: SIDE } })).status, 201);
+  } finally {
+    s.stop();
+  }
+});

@@ -4150,6 +4150,9 @@ function cleanOptions(product, raw) {
     // (Not a layer's colour: the editor always sends those, with their start colour.)
     if ((want == null || want === '') && opt.keepDefault && !opt.layer && opt.choices.length) want = opt.choices[0].id;
     if (want == null || want === '') continue;
+    // (Only a choice's id as text or a number: a list, an object or true is refused. ["front"] read as "front" let a
+    // gloss choice through while gloss is switched off: QA #322.)
+    if (typeof want !== 'string' && !(typeof want === 'number' && Number.isFinite(want))) return { error: true };
     const choice = opt.choices.find((c) => c.id === String(want));
     if (!choice) return { error: true };
     if (choice === opt.choices[0] && !opt.keepDefault) continue; // the default (no lamination) isn't kept
