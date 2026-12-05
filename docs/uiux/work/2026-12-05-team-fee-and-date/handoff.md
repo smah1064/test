@@ -43,28 +43,28 @@ Order of authority: this file > `cards.md` > `rulings.md` > `ux-spec.md` (its "C
 **Q1, one field and today's store.** The main chat stores the fee per product: `glossTeamFee: GLOSS_TEAM_FEE` (50) on `bizcards` and `foldedcards` (`src/products.js:1084`, `:1096`, `:2156`), read with `glossTeamFee(product)` (`:4153`), and Management's amount in `store.db.glossTeamFees[productId]` laid over it in `syncCatalog` (`src/app.js:974-981`). Keep that. The one field maps onto it:
 - `PUT` writes the **same amount** into `glossTeamFees[id]` for **every product that has a default** (`glossTeamFeeDefault`, today the two), then runs `syncCatalog` so the shop uses it at once.
 - `GET` returns that one amount (`{ fee, saved, default: 50 }`); with nothing saved it returns 50. If the stored amounts ever differ, show the first product's; saving makes them equal.
-- A product that takes gloss later gets the same amount by the same write.
+- The PUT also keeps the amount as one stored value (`store.db.glossTeamFee`); `syncCatalog` gives it to every product with a default and no amount of its own, so a product that takes gloss later gets it with no new save.
 - Note: the comment at `src/products.js:1080-1082` still says the amount is stored in `pricing[productId].glossTeamFee` (`accounting.applyPricing`); the code reads `glossTeamFees`. Correct the comment.
 
 **Q3.** Empty → `gfee.empty`, nothing sent. Not a number → `num.bad`; below 0 → `num.min` («اكتب ٠ أو أكتر»); nothing sent. 0 → asked first with `H.ask` (as `acc.dlv.zeroTitle`, `admin-accounts.js:897`): `gfee.zeroTitle`, `gfee.zeroNote`, buttons `gfee.zeroOk` and «إلغاء» (the dialog's default, no `cancel` text passed). The server refuses an empty, negative or non-number value with today's `badCost` (`src/i18n.js:47`). **No upper limit** (not drawn).
 
 **Q4.** Management saves at once: toast `gfee.saved`, the box shows the saved value. A Finance member (`costs.edit` without Management) sees `gfee.helpTeam` and «ابعت للموافقة»; after sending, the wait slot shows `gfee.waiting` with «اسحب الطلب» (`acc.wd.btn`); Management approves it in «الموافقات» like a delivery-price change. Someone with `accounts.view` only: box disabled, no button, `gfee.help`.
 
-**After a change.** The editor's chip «سيب فريقنا يحط اللمعة +{fee}» reads `product.glossTeamFee`, so it shows the new amount. A cart holding the old fee is repriced as for every price change, with today's «الأسعار اتحدّثت لأسعار النهارده.» (`cart.pricesUpdated`, `i18n.js:373`; `cart.html:918-928`, `:1684-1692`). An order already placed keeps its fee. Each change is one line in the activity log, through `res.locals.summary` as at `app.js:10904`: `gfee.log`.
+**After a change.** The editor's chip «سيب فريقنا يحط اللمعة +{fee}» reads `product.glossTeamFee`, so it shows the new amount. A cart holding the old fee is repriced as for every price change, with today's «الأسعار اتحدّثت لأسعار النهارده.» (`cart.pricesUpdated`, `i18n.js:373`; shown at `cart.html:1721`; the stop at «تأكيد الطلب» (`checkout.place`) at `:1992`). An order already placed keeps its fee. Each change is one line in the activity log, through `res.locals.summary` as at `app.js:10904`: `gfee.log`.
 
 ## P2: the checkout, the mixed cart, the email
 
-A cart "has a team item" when a **ticked** item (`chosen()`) carries the team choice. Unticking it brings today's dates back at once.
+A cart "has a team item" when a **ticked** item (`chosen()`) carries the team choice (a design with `glossTeam.sides` not empty, the field the main chat named on #306). Unticking it brings today's dates back at once.
 
 **Delivery choices** (`public/cart.html:237-245`, filled at `:1489-1491`): titles, times and fees stay («عادي · خلال ٥ أيام عمل» ٧٥ ج.م., «⚡ سريع · خلال يومين عمل» ١٧٥ ج.م.). Only the line `#dlv-by-standard` / `#dlv-by-express` changes: `delivery.byApproval` in place of `delivery.by` («الاستلام المتوقع: {date}»), on both choices. It needs no quote, so it shows at once.
 
-**Mixed cart (Q2):** the same, plus `delivery.mixedHint` as a `.muted.small` line under the two choices and above «أيام العمل: من الأحد للخميس.» (`cart.html:245`). One order, one delivery, one shipping fee: nothing is split. The summary rows stay as today (المجموع الفرعي, الشحن, التوصيل السريع, الإجمالي; p2c: 530 + 75 + 100 = 705).
+**Mixed cart (Q2):** the same, plus `delivery.mixedHint` as a `.muted.small` line under the two choices and above «أيام العمل: من الأحد للخميس.» (`cart.html:245`). One order, one delivery, one shipping fee: nothing is split. The summary rows stay as today (المجموع الفرعي, الشحن, التوصيل السريع, الإجمالي; p2b: 150 + 180 + 50 = 380, with 75 shipping 455; p2c: 530 + 75 + 100 = 705; p2d express email: 380 + 175 = 555).
 
-**Order email** (`src/notify.js`): the totals stay as built today, with one shipping row and express folded into it: «الشحن (⚡ توصيل سريع)» ١٧٥ ج.م. (`:285`). Only the line under the totals (`:288`, «🚚 …» from `deliveryText`, `:206-211`) changes: for an order with a team item, `deliveryAfterApproval(d)` in place of `deliveryAfterPay` / `deliveryLine`, before and after payment (she pays first, then approves). Add it beside `deliveryAfterPay` in both languages (`:97`, `:121`), with the same Arabic counts (`arCount`).
+**Order email** (`src/notify.js`): the totals stay as built today, with one shipping row and express folded into it: «الشحن (⚡ توصيل سريع)» ١٧٥ ج.م. (`:285`). Only the line under the totals (`:288`, «🚚 …» from `deliveryText`, `:206-211`) changes: for an order with a team item, `deliveryAfterApproval(d)` in place of `deliveryAfterPay` / `deliveryLine`, in the customer's order email: the HTML (`:288`) and the plain text (`:307` when it is not `forAdmin`), whether it is paid or not (she pays first, then approves). The staff's WhatsApp (`:245`) and the staff copy of the text (`:307` with `forAdmin`) stay as today: «موافقتك» is the customer's word. Do not change `deliveryText` for them. Add it beside `deliveryAfterPay` in both languages (`:97`, `:121`), with the same Arabic counts (`arCount`).
 - Standard: «🚚 توصيل عادي خلال ٥ أيام عمل من موافقتك على بروفة اللمعة» / "🚚 Standard delivery within 5 business days of your approval of the gloss proof".
 - Express: «🚚 ⚡ توصيل سريع خلال يومين عمل من موافقتك على بروفة اللمعة» / "🚚 ⚡ Express delivery within 2 business days of your approval of the gloss proof".
 
-**Server.** The order's delivery carries `afterApproval: true` and no `by` for such orders (as `afterPayment`, `app.js:554`); at her approval (or the staff approval for her) `by` is set from that moment with today's days (`deliveryFor`). No days are added for gloss. This replaces the main chat's answers 4 and 5 ("nothing new at checkout", "emails as today") now that P2 is approved.
+**Server.** The order's delivery carries `afterApproval: true` and no `by` for such orders (as `afterPayment`, `app.js:554`). Both places that set `by` leave it out for a team order: placing the order (`app.js:5106`) and confirmed payment (`app.js:5415`, `fromPayment`). The order page keeps today's `delivery.afterPayment` text (`order.html:443`) until its own build; at her approval (or the staff approval for her) `by` is set from that moment with today's days (`deliveryFor`). No days are added for gloss. This replaces the main chat's answers 4 and 5 ("nothing new at checkout", "emails as today") now that P2 is approved.
 
 ## Wording (only words on the approved pictures)
 
@@ -80,7 +80,7 @@ A cart "has a team item" when a **ticked** item (`chosen()`) carries the team ch
 | `gfee.zeroNote` | The fee is 0: customers pay nothing for our team's time. | الأجر مكتوب فيه صفر: العميل مش هيدفع حاجة مقابل وقت فريقنا. |
 | `gfee.zeroOk` | Save: it is free | احفظ وهو ببلاش |
 | `gfee.waiting` | A change waits for Management: {what} | فيه تغيير مستني موافقة الإدارة: {what} |
-| `gfee.log` (also `{what}` above) | Gloss fee: EGP {old} → EGP {new} | أجر اللمعة: {old} ج.م. ← {new} ج.م. |
+| `gfee.log` (server text with `enAr`: the activity line at `app.js:10904`, and the approval's summary at `:8668` that the waiting line shows as `{what}`; the old amount comes from `:8382`) | Gloss fee: EGP {old} → EGP {new} | أجر اللمعة: {old} ج.م. ← {new} ج.م. |
 | `delivery.byApproval` | Counted from the day you approve the gloss proof | بتتحسب من يوم ما توافق على بروفة اللمعة |
 | `delivery.mixedHint` | Your whole order ships together, after you approve the gloss proof. Want the other items sooner? Order them separately. | طلبك كله بيتشحن مع بعض بعد ما توافق على بروفة اللمعة. عايز الحاجات التانية توصل قبل كده؟ اطلبها في طلب لوحده. |
 | `deliveryAfterApproval` (notify.js, both languages) | {Standard / ⚡ Express} delivery within {n} business days of your approval of the gloss proof | {توصيل عادي / ⚡ توصيل سريع} خلال {n} عمل من موافقتك على بروفة اللمعة |
@@ -107,11 +107,11 @@ Reused as they are: `acc.save` «حفظ», `acc.send` «ابعت للموافق�
 2. A cart priced at 50, the fee changed to 60, then «تأكيد الطلب»: stopped with «الأسعار اتحدّثت لأسعار النهارده.»; a placed order keeps 50.
 3. Finance sends 60: waiting line with the old and new amounts; «اسحب الطلب» removes it; Management's approval applies it and writes `gfee.log`.
 4. A role with `accounts.view` only: disabled, no button; the server refuses its PUT.
-5. Empty, `-5`, `abc`: no request; the same values sent by hand get 400 `badCost`. `0`: the dialog; «إلغاء» sends nothing; «احفظ وهو ببلاش» saves 0 and the chip shows +٠.
+5. Empty, `-5`, `abc`: no request; the same values sent by hand get 400 `badCost`. `0`: the dialog; «إلغاء» sends nothing; «احفظ وهو ببلاش» saves 0 and the site uses 0 (how the chip reads at 0 is not drawn).
 6. Arabic and English, 1366 and 360: the card under the delivery card, above the payment card on a phone; no sideways scroll.
 7. Checkout with only a team item, a mixed cart, then unticking the team item; standard and express.
 8. Order email (and the plain-text email) for a team order, standard and express, Arabic and English: one shipping row, the approval line; an order without a team item unchanged.
-9. Everything above with gloss switched off: no fee card is needed for customers, and no checkout line changes.
+9. Gloss switched off: the fee card still shows (no picture hides it) and saves; customers see no team choice, so no checkout line changes.
 
 ## Not in this file (picture first)
 
@@ -121,3 +121,4 @@ Reused as they are: `acc.save` «حفظ», `acc.send` «ابعت للموافق�
 - The payment-confirmed email and the WhatsApp text also use `deliveryText` (`notify.js:245`, `:307`, `:850`); not drawn. Our recommendation: the same approval line there, since the date would otherwise be untrue; confirm with Management.
 - The order email's opening «هنبدأ نعمل كل قطعة مخصوص ليك» (today's text) for a team order.
 - A fee per product.
+- How the editor's chip reads when the fee is 0.
