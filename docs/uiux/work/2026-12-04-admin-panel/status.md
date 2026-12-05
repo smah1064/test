@@ -275,6 +275,6 @@ Editor features (the editor's page, its script and its own files) are built by t
 
 `../2026-12-05-raised-gloss/index-2.html` and `sheets-2/` (26 pages, 16 yes/no questions: B2 to C2, F3 to F8). QA: pass with fixes, then "ready for Management" (`qa-verdict-2.md`). B1 was decided by him while it was being finished (black printed on white card; no help line under the paper choices). Waiting for his answers; then the build files, the editor's parts for the «editor» chat and the rest for the main chat.
 
-## 5 Dec, about 07:20 Cairo: #306 second sheet approved and sent
+## 5 Dec, 07:16 Cairo: #306 second sheet approved and sent
 
 Management: "Yes for all except that the team work is only for 50 egp not 100 (ofcourse can be changed from admin panel)", "After you finish . Send it", and both lines about the white cut edge removed. Build file on #306 (comment 7432505195), pointer on #307. Owed as pictures: the fee's field in the admin panel; the checkout's date words for a team item.
