@@ -141,7 +141,11 @@ DST, stitch preview). Laser and CNC: material tone `laserTone` / `retoneAll` / `
 
 **Raised gloss («لمعة بارزة 3D», #306; built switched off: `RAISED_GLOSS=on` / `createApp({ raisedGloss: true })`).**
 Full note: `docs/editor/raised-gloss.md`. Off, the served products have no `gloss` option and nothing of it exists in
-the editor (`glossCfg()` is null everywhere). Every number and per-product rule: `public/js/gloss-rules.js`
+the editor (`glossCfg()` is null everywhere). **Since the owner's finishes rule (5 Dec 2026, #339) no product offers it:**
+`gloss-rules.js` `PRODUCTS` is empty and business and folded cards are `TEST_PRODUCTS`, seen only after
+`useTestProducts(true)`: by the server for a test app (`raisedGloss: true`, in `src/gloss.js` `enabled()`), by the editor
+for a product served with `glossTest: true` (`forShop()`, `glossCfg()`). Customers never get gloss on them, even with
+`RAISED_GLOSS=on` (`test/gloss-finishes-339.test.js`). Letterheads and folders come with the finishes (#340). Every number and per-product rule: `public/js/gloss-rules.js`
 (`window.POD_GLOSS`, shared with the server's `src/gloss.js`); words: `public/js/i18n-gloss.js`. In `editor.js`,
 section "Raised gloss (#306)" (~4760–5400): the option row `glossRowHtml` and `glossChoose` (matte paper and
 lamination, toast with Undo, `glossToastLift` on phones); greyed lamination and papers `glossLaminationHtml` /
@@ -325,11 +329,13 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    the owner approves the picture on #306; meanwhile read the research and plan how the gloss layer fits the editor
    (it follows the embroidery layer's pattern: a Print / Gloss switch per side, a linked twin per object, a black mask
    page per glossed side in the print files). It stays switched off for customers until the owner confirms a printer.
-   *Status (5 Dec 2026, the «editor» chat):* the first build file is built on `claude/intelligent-davinci-ku8fg7` and
-   goes out with its `[MERGE]` (`docs/editor/raised-gloss.md`). The second build file (#306 comment "Approved design
-   for #306, second sheet…": the matte black card, "let our team place the gloss", C1 and C2) is approved; its editor
-   parts E1 to E10 come next. The main chat built its M7 and M9 (black's data and switch, the team's fee) and waits for
-   the first `[MERGE]` before M1 to M6.
+   *Status (5 Dec 2026, the «editor» chat):* the first build file is live (switched off). The owner's finishes rule of
+   5 Dec (#339, `docs/finishes/plan.md`) replaced the second build file: raised gloss is off business and folded cards
+   (test-only products now), the matte black business card is removed (it was built on the branch, never sent: reverted
+   in `1f5bd4d4`), "let our team place the gloss" is removed (never built in the editor), and C1/C2 with the re-check
+   fixes are set aside on the branch (`a9ee4463`; reverting it brings them back for the finishes build). Next: the
+   finishes on letterheads and folders and the black folder, after the UI/UX account's pictures (#340) and the owner's
+   yes.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.
