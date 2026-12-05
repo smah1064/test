@@ -2,13 +2,13 @@ const P = require('./d-parts.js'); const L = P.L;
 const langs = process.argv[2] ? [process.argv[2]] : ['ar', 'en'];
 const T = (en, ar, lang) => (lang === 'ar' ? ar : en);
 // builds the views of the one-picture card inside the page: the team traces the name and the logo (dark pixels of the picture itself)
-const BUILD = async (src) => {
+const BUILD = async ({ src, lang }) => {
   const im = await new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = src; });
   const W = im.width, H = im.height, mkc = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const art = mkc(); art.getContext('2d').drawImage(im, 0, 0);
   const d = art.getContext('2d').getImageData(0, 0, W, H);
   const mk = mkc(), mx = mk.getContext('2d'), md = mx.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; const dark = d.data[i] < 110 && d.data[i + 1] < 110 && d.data[i + 2] < 125; const inName = x > 540 && y > 170 && y < 305 || x > 0 && false; const inLogo = x > 110 && x < 380 && y > 110 && y < 380; if (dark && (inName || inLogo)) { md.data[i + 3] = 255; } }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; const dark = d.data[i] < 110 && d.data[i + 1] < 110 && d.data[i + 2] < 125; const inName = lang === 'ar' ? (x > 540 && y > 170 && y < 305) : (x > 420 && y > 170 && y < 300); const inLogo = x > 110 && x < 380 && y > 110 && y < 380; if (dark && (inName || inLogo)) { md.data[i + 3] = 255; } }
   mx.putImageData(md, 0, 0); mx.fillStyle = '#000'; mx.beginPath(); mx.arc(246, 246, 120, 0, 7); mx.fill(); // the whole logo disc shines
   const ring = (ctx, col, r) => { const t = mkc(), x = t.getContext('2d'); for (let a = 0; a < 16; a++) x.drawImage(mk, Math.cos(a / 16 * 6.283) * r, Math.sin(a / 16 * 6.283) * r); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'destination-out'; x.drawImage(mk, 0, 0); ctx.drawImage(t, 0, 0); };
   const only = mkc(), ox = only.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, W, H);
@@ -25,9 +25,9 @@ const BUILD = async (src) => {
     const cardB64 = 'data:image/png;base64,' + L.fs.readFileSync(L.path.join(L.HERE, `d-card-${lang}.png`)).toString('base64');
     for (const fr of ['a', 'b', 'c']) {
       const page = await L.newPage(b, { lang, w: 360, h: 780, dsf: 2 }); page.on('response', (r) => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url()); });
-      const V = await page.evaluate(BUILD, cardB64).catch(() => null) || null;
+      const V = await page.evaluate(BUILD, { src: cardB64, lang }).catch(() => null) || null;
       let views = V;
-      if (!views) { await page.goto(L.BASE + '/'); views = await page.evaluate(BUILD, cardB64); }
+      if (!views) { await page.goto(L.BASE + '/'); views = await page.evaluate(BUILD, { src: cardB64, lang }); }
       const proof = { proofHash: 'h2', version: 2, process: 'paper', copies: 100, product: { name: { ar: 'كروت شخصية', en: 'Business cards' }, colorLabel: { ar: 'الورق', en: 'Paper' } }, color: { name: { ar: 'مطفي', en: 'Matte' } }, size: {},
         sides: [{ id: 'front', name: { ar: 'الوش الأمامي', en: 'Front' }, previewUrl: views.mock, artworkUrl: views.art, bleedIn: 0.08, widthIn: 3.543, heightIn: 2.165, safeIn: 0.12 }], preflight: { status: 'pass', checks: [] } };
       const note = T('We placed the gloss on the name and the logo, not the photo, as you asked.', 'حطّينا اللمعة على الاسم واللوجو، من غير الصورة، زي ما طلبت.', lang);
