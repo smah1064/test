@@ -216,7 +216,7 @@
       // today's fold band (editor.js glossPaintBands): #e3e6ec at full strength, and the fold itself as a dash-dot line
       // (1.5 px --ink-2, 8 3 2 3); a folder's spine has two folds
       ctx.save();
-      ctx.fillStyle = '#e3e6ec';
+      ctx.fillStyle = o.paper === 'black' ? 'rgba(227,230,236,.40)' : '#e3e6ec';   // on the black card 40% (ds-check 8.3 A2)
       ctx.fillRect(x + sx, y + e, sw, art.h - 2 * e);
       ctx.strokeStyle = '#4a5160';
       ctx.lineWidth = 1.5;

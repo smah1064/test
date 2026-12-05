@@ -45,6 +45,7 @@ async function sheet(browser, { page: name, out, lang, width, height, crops, que
     if (probe('finish-mark') !== norm(FINISH_DRAW.LOOK.lift)) tokens.push('--finish-lift');
     if (probe('finish-mark on-black') !== norm(FINISH_DRAW.LOOK.liftDark)) tokens.push('--finish-lift on black');
     if (norm(cs.getPropertyValue('--finish-gloss')) !== norm(FINISH_DRAW.LOOK.violet)) tokens.push('--finish-gloss');
+    if (norm(cs.getPropertyValue('--foil-holo-shine')) !== norm(FINISH_DRAW.ST.holoShine.join(', '))) tokens.push('--foil-holo-shine');
     return { wide: document.documentElement.scrollWidth - window.innerWidth, cut, small, tokens, dir: document.documentElement.dir, h: document.documentElement.scrollHeight };
   });
   say(m.wide <= 0, 'nothing wider than the screen' + (m.wide > 0 ? ' (' + m.wide + ' px over)' : ''));

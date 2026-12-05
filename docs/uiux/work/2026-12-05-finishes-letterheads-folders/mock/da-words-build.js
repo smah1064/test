@@ -21,6 +21,8 @@ for (const c of rows) {
   let en = c[1], ar = c[2];
   // the pass line of the message: the note in brackets is an instruction, not words: the mark (U+200E) goes before {tail}
   if (/\(with a left-to-right mark, U\+200E, before \{tail\}\)$/.test(ar)) ar = ar.replace(/\s*\(with a left-to-right mark.*$/, '').replace('{tail}', '\u200e{tail}');
+  if (key === 'job.order.lam') continue;   // no key any more (spec 16.1 point 5): the line is the lamination's own name
+  en = en.replace(/\s*\((?:names in the list|same separators)[^)]*\)\s*$/, '');   // an instruction to the builder, not words
   if (words[key] && (words[key][0] !== en || words[key][1] !== ar)) console.warn('two wordings for ' + key + ': kept the first');
   if (!words[key]) words[key] = [en, ar];
 }

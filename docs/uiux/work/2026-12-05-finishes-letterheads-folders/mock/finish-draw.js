@@ -362,15 +362,26 @@
   }
 
   // ---------- the preview look (Realistic, one still of 3D) ----------
-  /**
-   * Paints one part as the preview shows it (ds-check-customer 2.5): no violet, no outline. Clear gloss keeps the print (the
-   * caller draws it first); raised parts get the approved rim and soft shadow; a foil is its metal, darker away from the light;
-   * `light` (0..1 across `card`) is where the light band is; left out, the band is at rest (SHINE.bandAt): Realistic is always
-   * drawn with the band, never without. Two exceptions to "no outline" (ds-check-customer 7.7.5 point 3): on the black card a
-   * clear gloss keeps a faint sheen over its whole shape (SHINE.sheenDark), and on kraft a foil keeps the editor's outline. o: { paper, k, x, y, light, card:
-   * { x, y, w, h } (the whole piece, in the target's units; the mask's own box if left out) }.
-   * NOT APPROVED YET (rulings 20): the design-system specialist sees its first picture (f42) before anyone builds on it.
-   */
+  // ds-check-customer 8.1 (ruling 25/27): `light` is the middle lamp's place at mid-height of the piece; the streaks lean 30 deg,
+  // so at the head of a sheet they sit further along and at the foot further back; the side the light comes from changes at 0.34 and 0.66.
+  // o: { paper, k, x, y, light, card: { x, y, w, h } }. Clear gloss keeps the print (the caller draws it first).
+  const ST = {
+    sweepWidth: 0.34, sweepMin: 48,          // the wide soft light: part of the card's width (and at least this many px)
+    bandWidth: 0.08, bandMin: 12,            // the narrow bright streak inside it (today's band)
+    glaze: '31,42,68',                       // clear gloss on light papers: the print's ink tone, as a wet film
+    glazeFlat: [0.05, 0.13], glazeRaised: [0.08, 0.18],
+    glazeDarkFlat: [0.16, 0.05], glazeDarkRaised: [0.24, 0.07],   // on the black card: white, brighter toward the light
+    sweepFlat: 0.30, sweepRaised: 0.42, sweepDarkFlat: 0.14, sweepDarkRaised: 0.20,
+    bandFlat: 0.6, bandRaised: 0.65, bandDarkFlat: 0.45, bandDarkRaised: 0.75,
+    foilSweep: 0.55, foilBand: 0.9, foilDark: 'rgba(16,24,40,.16)',   // a metal's reflection: light core, dark flanks
+    shadow: 'rgba(16,24,40,.38)', shadowBy: 1.2, shadowBlur: 0.6,
+    rim: 'rgba(255,255,255,.9)', rimBlack: 'rgba(255,255,255,.5)',
+    bevelFrom: 20, bevelLitGloss: 'rgba(255,255,255,.75)', bevelLitFoil: 'rgba(255,255,255,.9)',
+    bevelShade: 'rgba(16,24,40,.28)', bevelShadeBlack: 'rgba(0,0,0,.4)',
+    lamps: [[-0.42, 0.6], [0, 1], [0.42, 0.6]],   // the light is a row of lamps: the streak comes back every .42 of the card's width, weaker
+    sheenFlat: 0.14, sheenRaised: 0.10, sheenReach: 0.6,   // clear gloss on light papers: a white sheen from the lit end (shows on the ink)
+    holoShine: ['#f4a39a', '#f2cf5b', '#7fd3a0', '#8fa6f5', '#c39af0'], holoPeriod: 30
+  };
   function still(ctx, mask, passId, o) {
     o = o || {};
     const p = passOf(passId);
@@ -379,7 +390,7 @@
     const paper = PAPERS[o.paper] || PAPERS.white;
     const dark = paper.dark;
     const light = o.light == null ? SHINE.bandAt : o.light;
-    const pad = 6;
+    const pad = 8;
     const w = mask.width / k + pad * 2, h = mask.height / k + pad * 2;
     const src = hard(mask, w, h, k, pad);
     const ink = src.cv;
@@ -388,68 +399,127 @@
     const card = o.card ? { x: o.card.x - ox + pad, y: o.card.y - oy + pad, w: o.card.w, h: o.card.h } : { x: pad, y: pad, w: mask.width / k, h: mask.height / k };
     const out = scratch(w, h, k);
     const x = out.cx;
-    const e = SHINE.edge;
-    if (p.clear && dark) x.drawImage(filled(ink, w, h, k, SHINE.sheenDark), 0, 0, w, h);
-    if (!p.clear) {
-      // on kraft the foil keeps the editor's outline (the one --ink-2 line for every metal), raised and hot alike
-      if (paper.previewLine) x.drawImage(grown(filled(ink, w, h, k, LOOK.foilLine), w, h, k, LOOK.foilOutline), 0, 0, w, h);
-      const fill = scratch(w, h, k);
-      foilFill(fill.cx, p.colour, src.box, { deep: true, shift: light * 60 });
-      fill.cx.globalCompositeOperation = 'destination-in';
-      fill.cx.drawImage(ink, 0, 0, w, h);
-      x.drawImage(fill.cv, 0, 0, w, h);
-      // hot foil, as in paint(): one 1 px shade inside the top and left edges on light papers, nothing on the black card
-      if (!p.raised && !dark) x.drawImage(filled(minus(ink, shifted(ink, w, h, k, 1, 1), w, h, k), w, h, k, LOOK.press), 0, 0, w, h);
-    }
-    if (p.raised) {
-      // rim at (-1, -1) and shadow at (+1, +1), outside the shape only (gloss-draw.js shine()); on black a pale rim replaces the shadow
-      const sh = scratch(w, h, k);
-      if (dark) sh.cx.drawImage(filled(shifted(ink, w, h, k, e, e), w, h, k, SHINE.rimDark), 0, 0, w, h);
-      else {
-        sh.cx.save();
-        sh.cx.shadowColor = SHINE.shadow;
-        sh.cx.shadowBlur = SHINE.blur * k;
-        sh.cx.shadowOffsetX = (w + 2000 + e) * k;
-        sh.cx.shadowOffsetY = e * k;
-        sh.cx.drawImage(ink, -(w + 2000), 0, w, h);
-        sh.cx.restore();
+    const put = (cv) => x.drawImage(cv, 0, 0, w, h);
+    const inInk = (s) => { s.cx.globalCompositeOperation = 'destination-in'; s.cx.drawImage(ink, 0, 0, w, h); s.cx.globalCompositeOperation = 'source-over'; return s.cv; };
+    const big = Math.min(src.box.w, src.box.h) >= ST.bevelFrom;
+    // where the light is: the shadow falls away from it, the lit edge faces it
+    const side = light < 0.34 ? 1 : light > 0.66 ? -1 : 0;              // +1: light at the left, shadow to the right
+    const sh = { x: side * ST.shadowBy, y: side ? 1 : ST.shadowBy };
+    const lit = { x: -side, y: -1 };
+    const f = p.clear ? null : FOILS[p.colour];
+
+    // 1. the body
+    if (p.clear) {
+      const a = dark ? (p.raised ? ST.glazeDarkRaised : ST.glazeDarkFlat) : p.raised ? ST.glazeRaised : ST.glazeFlat;
+      const tone = dark ? '255,255,255' : ST.glaze;
+      const l = gradLine(src.box, side < 0 ? 225 : 135);   // from the corner that faces the light to the far one
+      const s = scratch(w, h, k);
+      const g = s.cx.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
+      g.addColorStop(0, 'rgba(' + tone + ',' + a[0] + ')');
+      g.addColorStop(1, 'rgba(' + tone + ',' + a[1] + ')');
+      s.cx.fillStyle = g;
+      s.cx.fillRect(0, 0, w, h);
+      if (!dark) {
+        const g2 = s.cx.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
+        g2.addColorStop(0, 'rgba(255,255,255,' + (p.raised ? ST.sheenRaised : ST.sheenFlat) + ')');
+        g2.addColorStop(ST.sheenReach, 'rgba(255,255,255,0)');
+        s.cx.fillStyle = g2;
+        s.cx.fillRect(0, 0, w, h);
       }
-      sh.cx.drawImage(filled(shifted(ink, w, h, k, -e, -e), w, h, k, SHINE.rim), 0, 0, w, h);
-      sh.cx.globalCompositeOperation = 'destination-out';
-      sh.cx.drawImage(ink, 0, 0, w, h);
-      x.drawImage(sh.cv, 0, 0, w, h);
+      put(inInk(s));
+    } else {
+      if (paper.previewLine) put(grown(filled(ink, w, h, k, LOOK.foilLine), w, h, k, LOOK.foilOutline));
+      const s = scratch(w, h, k);
+      if (f.kind === 'holo') {
+        // the hologram's colours, smooth, sliding with the light
+        const l = gradLine(src.box, f.deg);
+        const n = ST.holoShine.length, P = ST.holoPeriod;
+        const reach = Math.hypot(src.box.w, src.box.h) + P * 2;
+        const shift = (light * P * 1.5) % P;
+        s.cx.save();
+        s.cx.translate(l.x0, l.y0);
+        s.cx.rotate(Math.atan2(l.dy, l.dx));
+        const g = s.cx.createLinearGradient(-P - shift, 0, -P - shift + reach + P, 0);
+        const total = reach + P;
+        for (let d = 0, i = 0; d <= total; d += P / n, i++) g.addColorStop(Math.min(1, d / total), ST.holoShine[i % n]);
+        s.cx.fillStyle = g;
+        s.cx.fillRect(-P * 2, -reach, reach + P * 4, reach * 2);
+        s.cx.restore();
+      } else foilFill(s.cx, p.colour, src.box, { deep: true });
+      put(inInk(s));
+      // hot foil: pressed in: one 1 px shade inside the edge that faces the light (light papers only)
+      if (!p.raised && !dark) put(filled(minus(ink, shifted(ink, w, h, k, -lit.x, -lit.y), w, h, k), w, h, k, LOOK.press));
     }
+
+    // 2. raised: an edge that faces the light, a shadow on the far side
+    if (p.raised) {
+      const s = scratch(w, h, k);
+      if (!dark) {
+        s.cx.save();
+        s.cx.shadowColor = ST.shadow;
+        s.cx.shadowBlur = ST.shadowBlur * k;
+        s.cx.shadowOffsetX = (w + 2000 + sh.x) * k;
+        s.cx.shadowOffsetY = sh.y * k;
+        s.cx.drawImage(ink, -(w + 2000), 0, w, h);
+        s.cx.restore();
+      }
+      s.cx.drawImage(filled(shifted(ink, w, h, k, lit.x, lit.y), w, h, k, dark ? ST.rimBlack : ST.rim), 0, 0, w, h);
+      s.cx.globalCompositeOperation = 'destination-out';
+      s.cx.drawImage(ink, 0, 0, w, h);
+      put(s.cv);
+      if (big) {
+        put(filled(minus(ink, shifted(ink, w, h, k, lit.x, lit.y), w, h, k), w, h, k, dark ? ST.bevelShadeBlack : ST.bevelShade));
+        put(filled(minus(ink, shifted(ink, w, h, k, -lit.x, -lit.y), w, h, k), w, h, k, p.clear ? ST.bevelLitGloss : ST.bevelLitFoil));
+      }
+    }
+
+    // 3. the light: a wide soft sweep, and the narrow streak in its middle
     {
       const a = (SHINE.bandDeg * Math.PI) / 180;
       const nx = Math.cos(a), ny = Math.sin(a);
-      const hw = Math.max(6, (SHINE.bandWidth * card.w) / 2) * (p.clear ? 1 : 1.6);
-      const cx0 = card.x + light * card.w, cy0 = card.y + card.h / 2;
-      const band = scratch(w, h, k);
-      const g = band.cx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
-      const f = p.clear ? null : FOILS[p.colour];
-      const core = p.clear ? (dark ? (p.raised ? SHINE.bandAlphaDark : 0.4) : p.raised ? SHINE.bandAlpha : SHINE.bandAlphaFlat) : 0.85;
-      const tone = f && f.kind === 'metal' ? f.stops[0] : '#ffffff';
+      const cy0 = card.y + card.h / 2;
+      ST.lamps.forEach((lamp) => {
+      const cx0 = card.x + (light + lamp[0]) * card.w, P = lamp[1];
+      const along = (hw, stops) => {
+        const s = scratch(w, h, k);
+        const g = s.cx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
+        stops.forEach((q) => g.addColorStop(q[0], q[1]));
+        s.cx.fillStyle = g;
+        s.cx.globalAlpha = P;
+        s.cx.fillRect(0, 0, w, h);
+        s.cx.globalAlpha = 1;
+        return s;
+      };
+      const hwS = Math.max(ST.sweepMin, ST.sweepWidth * card.w) / 2;
+      const hwB = Math.max(ST.bandMin, ST.bandWidth * card.w) / 2 * (p.clear ? 1 : 1.6);
+      const metal = f && f.kind === 'metal';
+      const tone = metal ? f.stops[0] : '#ffffff';
       const rgb = [1, 3, 5].map((i) => parseInt(tone.slice(i, i + 2), 16)).join(',');
-      g.addColorStop(0, 'rgba(' + rgb + ',0)');
-      g.addColorStop(0.5, 'rgba(' + rgb + ',' + (f && f.kind !== 'metal' ? 0.5 : core) + ')');
-      g.addColorStop(1, 'rgba(' + rgb + ',0)');
-      band.cx.fillStyle = g;
-      band.cx.fillRect(0, 0, w, h);
-      if (f && f.kind === 'glitter') {
-        // grains catch the light one by one: inside the band every light grain is a 2 px white point
-        band.cx.fillStyle = '#ffffff';
-        for (let ty = src.box.y; ty < src.box.y + src.box.h; ty += f.tile) {
-          for (let tx = src.box.x; tx < src.box.x + src.box.w; tx += f.tile) {
-            f.light.forEach((q, i) => {
-              const d = Math.abs((tx + q[0] - cx0) * nx + (ty + q[1] - cy0) * ny);
-              if (d < hw * (0.5 + 0.25 * (i % 3))) band.cx.fillRect(tx + q[0] - 0.5, ty + q[1] - 0.5, 2, 2);
-            });
+      const c = (al) => 'rgba(' + rgb + ',' + al + ')';
+      if (p.clear) {
+        const sw = dark ? (p.raised ? ST.sweepDarkRaised : ST.sweepDarkFlat) : p.raised ? ST.sweepRaised : ST.sweepFlat;
+        const bd = dark ? (p.raised ? ST.bandDarkRaised : ST.bandDarkFlat) : p.raised ? ST.bandRaised : ST.bandFlat;
+        put(inInk(along(hwS, [[0, c(0)], [0.5, c(sw)], [1, c(0)]])));
+        put(inInk(along(hwB, [[0, c(0)], [0.5, c(bd)], [1, c(0)]])));
+      } else {
+        const dk = ST.foilDark.replace(/[\d.]+\)$/, '0)');
+        if (f.kind !== 'flat') put(inInk(along(hwS * 1.5, [[0, dk], [0.2, ST.foilDark], [0.36, dk], [0.64, dk], [0.8, ST.foilDark], [1, dk]])));
+        put(inInk(along(hwS, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : ST.foilSweep)], [1, c(0)]])));
+        const s = along(hwB, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : metal ? ST.foilBand : 0.6)], [1, c(0)]]);
+        if (f.kind === 'glitter') {
+          s.cx.fillStyle = '#ffffff';
+          for (let ty = src.box.y; ty < src.box.y + src.box.h; ty += f.tile) {
+            for (let tx = src.box.x; tx < src.box.x + src.box.w; tx += f.tile) {
+              f.light.forEach((q, i) => {
+                const d = Math.abs((tx + q[0] - cx0) * nx + (ty + q[1] - cy0) * ny);
+                if (d < hwS * (0.5 + 0.25 * (i % 3))) s.cx.fillRect(tx + q[0] - 0.5, ty + q[1] - 0.5, 2, 2);
+              });
+            }
           }
         }
+        put(inInk(s));
       }
-      band.cx.globalCompositeOperation = 'destination-in';
-      band.cx.drawImage(ink, 0, 0, w, h);
-      x.drawImage(band.cv, 0, 0, w, h);
+      });
     }
     ctx.drawImage(out.cv, ox - pad, oy - pad, w, h);
     return { box: { x: ox + src.box.x - pad, y: oy + src.box.y - pad, w: src.box.w, h: src.box.h } };
@@ -565,5 +635,5 @@
     return cv;
   }
 
-  root.FINISH_DRAW = { LOOK, SHINE, PAPERS, FOILS, FINISHES, PASSES, passOf, paint, still, maskPicture, band, mark, markHtml, markOn, cssFill, foilFill, shapeMask, wordMask, sample, scratch, filled };
+  root.FINISH_DRAW = { LOOK, ST, SHINE, PAPERS, FOILS, FINISHES, PASSES, passOf, paint, still, maskPicture, band, mark, markHtml, markOn, cssFill, foilFill, shapeMask, wordMask, sample, scratch, filled };
 })(typeof window !== 'undefined' ? window : globalThis);

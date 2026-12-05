@@ -330,7 +330,7 @@
     }
     if (o.blackOn) {
       $('color-name').textContent = t('paper.blackcard');
-      $('color-name').insertAdjacentHTML('afterend', ' <span class="fc-paper-price" style="opacity:.7">' + esc(plus(fo.blackCard.per1000 * (o.qty || 1000) / 1000)) + '</span>');
+      $('color-name').insertAdjacentHTML('afterend', ' <span class="fc-paper-price" style="font-size:12px;font-weight:400;color:var(--ink-2)">' + esc(plus(fo.blackCard.per1000 * (o.qty || 1000) / 1000)) + '</span>');
       document.querySelectorAll('#sizes [data-size]').forEach((b) => {
         if (Number(b.dataset.size) >= 1000) return;
         const name = b.firstChild.textContent.replace(/\s*\|?\s*$/, '').trim();

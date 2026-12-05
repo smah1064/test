@@ -37,9 +37,8 @@
    */
   function list(o) {
     const L = o.lang, t = (k, v) => W.t(k, L, v);
-    return P.list({ lang: L, pack: { words: D.num(o.qty, L) + ' ' + D.t(fo.unit, L), price: o.pack }, rows: o.rows, active: o.active, total: o.total,
-      extra: (o.paper ? '<div class="summary fc-sum"><div class="line"><span>' + esc(o.paper.name) + '</span><span>' + esc(D.plus(o.paper.price, L)) + '</span></div></div>' : '') +
-        (o.lamination ? '<p class="gloss-why fc-lam">' + esc(t('gloss.included')) + '</p>' : '') });
+    return P.list({ lang: L, pack: { words: D.num(o.qty, L) + ' ' + D.t(fo.unit, L), price: o.pack }, rows: o.rows, active: o.active, total: o.total, paper: o.paper,
+      extra: (o.lamination ? '<p class="gloss-why fc-lam">' + esc(t('gloss.included')) + '</p>' : '') });
   }
 
   root.FC_PARTS = { moveAsk, list };

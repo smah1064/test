@@ -165,12 +165,13 @@
   /**
    * The list «التشطيبات في تصميمك» (the rows of the parts sheet, part 7): the pack's line, one row per finish or foil colour
    * with its bin, the total. o: { lang, pack: { words (e.g. «١٬٠٠٠ ورقة»), price }, rows: [{ pass, parts: n, price }],
-   * active: pass id (the row tapped, or the chosen part's finish), total, extra: html (a row such as the lamination's) }.
+   * active: pass id (the row tapped, or the chosen part's finish), total, paper: { name, price } (a paper with its own price: its line right after the pack's, ds-check 8.3 A3), extra: html (a row such as the lamination's) }.
    * The title (finish.list) and the box round it are the caller's: a sheet on a phone, a field in the docked panel.
    */
   function list(o) {
     const lang = langOf(o.lang);
     return '<div class="summary"><div class="line"><span>' + esc(o.pack.words) + '</span><span>' + esc(D.money(o.pack.price, lang)) + '</span></div></div>' +
+      (o.paper ? '<div class="summary fc-sum"><div class="line"><span>' + esc(o.paper.name) + '</span><span>' + esc(D.plus(o.paper.price, lang)) + '</span></div></div>' : '') +
       '<ul class="layers finish-list">' + o.rows.map((r) => '<li' + (r.pass === o.active ? ' class="active"' : '') + '>' + mark(r.pass) + '<span class="l-name"><span class="lname">' + esc(D.passName(r.pass, lang)) + '</span><small>' + esc(D.partsCount(r.parts, lang)) + '</small></span>' +
         '<span class="fl-price">' + esc(D.plus(r.price, lang)) + '</span><button type="button" class="finish-bin" aria-label="' + esc(W.t('finish.removeAll', lang) + ': ' + D.passName(r.pass, lang)) + '">' + BIN + '</button></li>').join('') + '</ul>' + (o.extra || '') +
       '<div class="summary"><div class="line total"><span>' + esc(W.t('finish.total', lang)) + '</span><span>' + esc(D.money(o.total, lang)) + '</span></div></div>';
