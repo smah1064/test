@@ -48,12 +48,17 @@
   };
   // the preview's shine: today's values (gloss-draw.js SHINE). On the black card the band is .70, the ceiling: the .55 cap was
   // withdrawn on #306 as too faint (ds-consistency-2 row 7; ds-check-customer 7.3 F4). bandAt: where the band rests (Realistic).
-  const SHINE = { rim: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.15)', rimDark: 'rgba(255,255,255,.25)', edge: 1, blur: 0.5, bandDeg: 30, bandWidth: 0.08, bandAlpha: 0.7, bandAlphaFlat: 0.45, bandAlphaDark: 0.7, bandAt: 0.58 };
+  const SHINE = { rim: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.15)', rimDark: 'rgba(255,255,255,.25)', edge: 1, blur: 0.5, bandDeg: 30, bandWidth: 0.08, bandAlpha: 0.7, bandAlphaFlat: 0.45, bandAlphaDark: 0.7, bandAt: 0.58,
+    // (ds-check-customer 7.7.5 point 3) on the black card a clear gloss keeps a faint sheen over its whole shape, so a part the
+    // band does not cross is still seen: white .10 on the card is 1.3 : 1, far under the band and under any foil
+    sheenDark: 'rgba(255,255,255,.10)' };
 
   const PAPERS = {
     white: { id: 'white', hex: '#ffffff', dark: false },
     cream: { id: 'cream', hex: '#efe6d2', dark: false },
-    kraft: { id: 'kraft', hex: '#c8a77a', dark: false },
+    // previewLine: in the preview a foil on kraft keeps the editor's 1.5 px outline (gold is 1.08 : 1 and rose gold 1.01 : 1
+    // against kraft: without it a hot foil word holds only by its 1 px shade; ds-check-customer 7.7.5 point 3)
+    kraft: { id: 'kraft', hex: '#c8a77a', dark: false, previewLine: true },
     black: { id: 'black', hex: '#1d1d1d', dark: true } // --card-black (src/products.js 1073-1076)
   };
 
@@ -361,7 +366,8 @@
    * Paints one part as the preview shows it (ds-check-customer 2.5): no violet, no outline. Clear gloss keeps the print (the
    * caller draws it first); raised parts get the approved rim and soft shadow; a foil is its metal, darker away from the light;
    * `light` (0..1 across `card`) is where the light band is; left out, the band is at rest (SHINE.bandAt): Realistic is always
-   * drawn with the band, never without (a flat gloss on the black card shows only there). o: { paper, k, x, y, light, card:
+   * drawn with the band, never without. Two exceptions to "no outline" (ds-check-customer 7.7.5 point 3): on the black card a
+   * clear gloss keeps a faint sheen over its whole shape (SHINE.sheenDark), and on kraft a foil keeps the editor's outline. o: { paper, k, x, y, light, card:
    * { x, y, w, h } (the whole piece, in the target's units; the mask's own box if left out) }.
    * NOT APPROVED YET (rulings 20): the design-system specialist sees its first picture (f42) before anyone builds on it.
    */
@@ -370,7 +376,8 @@
     const p = passOf(passId);
     if (!p || !mask) return null;
     const k = o.k || 1;
-    const dark = (PAPERS[o.paper] || PAPERS.white).dark;
+    const paper = PAPERS[o.paper] || PAPERS.white;
+    const dark = paper.dark;
     const light = o.light == null ? SHINE.bandAt : o.light;
     const pad = 6;
     const w = mask.width / k + pad * 2, h = mask.height / k + pad * 2;
@@ -382,7 +389,10 @@
     const out = scratch(w, h, k);
     const x = out.cx;
     const e = SHINE.edge;
+    if (p.clear && dark) x.drawImage(filled(ink, w, h, k, SHINE.sheenDark), 0, 0, w, h);
     if (!p.clear) {
+      // on kraft the foil keeps the editor's outline (the one --ink-2 line for every metal), raised and hot alike
+      if (paper.previewLine) x.drawImage(grown(filled(ink, w, h, k, LOOK.foilLine), w, h, k, LOOK.foilOutline), 0, 0, w, h);
       const fill = scratch(w, h, k);
       foilFill(fill.cx, p.colour, src.box, { deep: true, shift: light * 60 });
       fill.cx.globalCompositeOperation = 'destination-in';

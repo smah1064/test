@@ -281,3 +281,5 @@ scratchpad: `mock/g-seed-r30.js` base/plain/plan, then `mock/g-r30-patch.js` mov
   beside Arabic digits in my parts; «المطبعة/الورشة» throughout.
 - **Made-up second workshop «Lotus Lane Print Workshop»** (part B; price 75 a shirt): a web search found no company of that
   name, only unrelated printmaking studios with other names; as far as I can tell it is not a real company's name.
+- **Not drawn:** the six states of §12.4 with no frame are listed in ux-spec.md §12.5 ("Not drawn"), each with the drawn frame it borrows from.
+- **Re-shoot after QA (ruling 26):** r33 (both shots) and r38-plan (both shots) only. In A for a plan's job the hint under «أنهي قطع تتعمل تاني؟» / "Which pieces to make again?" is hidden (`noHint`; it stays for a plain item and in B), and `hj.bad.notePlanPieces` is the new §12.3 wording («… باقي الدفعة يتحسب سليم، وباقي الخطة زي ما هو.»). At 360 the note grows by one line (3 → 4 in both languages) and the fields move down by that one line; nothing is clipped, no sideways scroll. r36 stays as drawn (ruling 26a: no charge line without the pieces field).

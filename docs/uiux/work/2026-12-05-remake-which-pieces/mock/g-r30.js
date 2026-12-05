@@ -129,10 +129,10 @@ async function shot(p, name, cfg, end) {
     const B = (lang, part, extra) => Object.assign({ lines: linesOf(it, lang, part), reason: R(lang), mgmt: true }, extra);
     let p = await page(b, 'ar', 360); await openA(p, `${shirtId}~s1:B`);
     await shot(p, 'r33-ar-360', B('ar', 'B', { counts: { 6: 1 }, noteKey: 'hj.bad.notePlanPieces', noHint: true, reason: 'الطباعة باهتة على الصدر', house: 'Lotus Lane Print Workshop', price: 75 }), 'r33-end-ar-360');
-    p = await page(b, 'ar', 360); await openB(p, shirtId, 's1:A');
+    if (!process.env.ONLY_A) { p = await page(b, 'ar', 360); await openB(p, shirtId, 's1:A');
     await shot(p, 'r34-ar-360', B('ar', 'A', { counts: { 3: 2 }, house: 'Cairo Print House', price: 70 }), 'r34-end-ar-360');
     p = await page(b, 'ar', 1366); await openB(p, shirtId, 's1:A');
-    await shot(p, 'r35-ar-1366', B('ar', 'A', { counts: { 3: 2 }, house: 'Cairo Print House', price: 70 }), 'r35-end-ar-1366');
+    await shot(p, 'r35-ar-1366', B('ar', 'A', { counts: { 3: 2 }, house: 'Cairo Print House', price: 70 }), 'r35-end-ar-1366'); }
     p = await page(b, 'en', 360); await openA(p, `${shirtId}~s1:B`);
     await shot(p, 'r38-plan-en-360', B('en', 'B', { counts: { 6: 1 }, noteKey: 'hj.bad.notePlanPieces', noHint: true, reason: 'print is faint on the chest', house: 'Lotus Lane Print Workshop', price: 75 }), 'r38-plan-end-en-360');
   }
