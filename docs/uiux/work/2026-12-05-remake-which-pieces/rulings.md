@@ -157,3 +157,19 @@ c. The forced note `hj.bad.notePlanPieces` also says that this part's unchosen p
 d. The six states of §12.4 with no frame are listed as "not drawn", each with the frame it borrows from.
 e. Names lists and photo sets at these two places follow from R1 and R2 together and are not drawn here (the same
    field as r24): the card for Management says so plainly.
+
+## 27. R2's build note (handoff-r2.md): the author's open points (5 Dec 2026, 20:14 Cairo time)
+
+a. Points 1 to 4 are settled by the UX designer in the spec ("Settled for the build note", end of section 11): the
+   queue row shows the first 3 names, the check band and the maker's message the first 10; `remake.rowTicks`; the
+   counted forms for names and photos; the list form for photos. No drawn word changes.
+b. Points 5 to 9 stand as the author wrote them: not drawn and marked "ours" (the «مشاكل العملاء» facts row with
+   names, the new parcel's card and box, `help.namesGone` in Management's step, the labels of the other names
+   files, a first check of a names list); the request's field names are the main chat's; a list corrected after
+   the order and a planned names list are open points with a recommendation; the stock rule is the first note's.
+c. The names files are cut in `src/merge.js`, the «editor» chat's file: the note says so plainly and names it as
+   work the main chat asks of the «editor» chat with an issue, as CLAUDE.md's rule of 5 Dec says. The note itself
+   stays addressed to the main chat (this is the dashboard and the order page, not an editor feature).
+d. Part B (the same step in the other two dialogs, card R1) is written into the note now: its frames r30 to r38
+   passed the design-system look and QA (qa-verdict-r30.md, re-confirmed), and Management was shown them at 20:10
+   (cards-r1b.md) as "drawn as you approved; say if not".
