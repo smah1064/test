@@ -158,3 +158,16 @@ same moment, charge +EGP 70."
 - r3 and r7 are drawn without the blank-short line (§10.12 lists it at 5:30 pm, but §10.13 puts it in r8 only; I followed 10.13).
 - The `blanksOurs` flag does not exist today (ruling 16): r7's no-blank words are chosen by the frame, not by the data.
 - The brackets around «(Cairo Print House)» splitting at 360 are today's radio (ruling 15 h): unchanged.
+
+### After the QA re-confirmation (R2, R4) and the chief of staff's look
+- **R4: new `r4-usend-ar-360.png`**: Arabic phone, Management, «علينا إحنا» chosen, the step scrolled to its foot; the charge
+  line «الحساب علينا: +٧٠ ج.م. (١ × ٧٠ ج.م.)» is fully in view above the buttons. Use it on the sheet instead of
+  r4-us-ar-1366. Shot from `g-frames.js r4ar`; opened, 360 wide, no console errors.
+- **R2: `r5-ops-ar-360.png` equals `r3-step-ar-360.png`** (byte-identical: the top of the dialog is the same for both roles,
+  and the differences are all below the fold). It is **not for the sheet**; cite **`r5-opsend-ar-360`**, which I re-checked:
+  «على حساب مين؟» with the printer's option only (no «علينا إحنا») and no charge line, nothing cut, buttons in view. Not re-shot.
+- **r6 time «Reported 5 Dec, 4:40 pm»**: a **separate, second report**, on the mug, made in my extra data folder
+  (`g-data-more`) only to show the one-piece dialog; it is not the T-shirt report of 4:37 pm and not part of the §10.12 story.
+  Caption for the card writer: AR «عينة منفصلة: بلاغ تاني على مج واحد. الخطوة زي النهارده من غير سؤال القطع.» · EN "A separate
+  sample: another report, on one mug. The step is today's, with no pieces question." (The same holds for r7's cards report,
+  also 4:40 pm, whose time is hidden behind the dialog.)
