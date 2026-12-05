@@ -1,0 +1,121 @@
+/*
+ * #340, finishes on letterheads and folders: the MARKUP of the shared parts, written once (window.FINISH_PARTS), so every
+ * lot's frame carries the same HTML for the same part. Mock only. Owner: the customer's side, Lot A (prefix fa-).
+ * Needs finish.css, finish-draw.js, finish-data.js, finish-words.js. Every function returns an HTML string.
+ * The looks are finish.css's; the words are the spec's (finish-words.js) and the names file's (finish-data.js).
+ *
+ *   FINISH_PARTS.mark(passId, { on })                       the 16 px finish mark
+ *   FINISH_PARTS.named(passId, lang, { short })             mark + the pass's name
+ *   FINISH_PARTS.opts({ lang, partName, chosen, prices, inUse, off, allOff, deleteCard, head })     the five finish cards
+ *   FINISH_PARTS.colours({ lang, finish, price, chosen, inUse, off, back })                         the foil colours
+ *   FINISH_PARTS.rows({ lang, prices, used, min, none })    the info rows of the product sheet
+ *   FINISH_PARTS.lines({ lang, lines, prices, fold, open }) the finishes block under an item
+ *   FINISH_PARTS.legend(passes, lang, { none })             the legend row (mark + name; the no-finish band first)
+ */
+(function (root) {
+  'use strict';
+  const D = root.FINISH_DATA, W = root.FINISH_WORDS, FD = root.FINISH_DRAW;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const langOf = (lang) => lang || document.documentElement.lang || 'ar';
+  /** A name in the quotes of the language: “Logo” / «اللوجو». */
+  const quote = (s, lang) => (langOf(lang) === 'en' ? '“' + s + '”' : '«' + s + '»');
+  const mark = (passId, o) => FD.markHtml(passId, o);
+  const named = (passId, lang, o) => '<span class="finish-named">' + mark(passId) + '<span>' + esc(o && o.short && !/-/.test(passId) ? D.t(D.finishes[passId].short, langOf(lang)) : D.passName(passId, langOf(lang))) + '</span></span>';
+  const BIN = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>';
+  const BACK = '<svg class="finish-back-arrow" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>';
+
+  /**
+   * The five finish cards (one radio group). o: { lang, partName (for the title; head: false to leave the title out),
+   * chosen: 'plain' | a finish id, prices: { spotuv, raisedgloss, raisedfoil, hotfoil } (numbers), inUse: [finish ids already
+   * in the design], markOf: { raisedfoil: 'raisedfoil-gold' } (the colour a foil's mark shows; gold if left out),
+   * off: { finishId: tag text } (greyed, with its tag), allOff: true (a photo: the whole grid greyed),
+   * deleteCard: true (a finish-only part: the delete card in «عادي»'s place; its word is today's props.delete, «حذف») }.
+   */
+  function opts(o) {
+    const lang = langOf(o.lang);
+    const off = o.off || {};
+    const title = o.head === false ? '' : '<p class="finish-head" id="finish-pick"><span class="fh-title">' + esc(W.t('finish.pick', lang, { name: quote(o.partName || '', lang) })) + '</span></p>';
+    const card = (id) => {
+      const plain = id === 'plain';
+      const isOff = o.allOff || off[id] != null;
+      const used = (o.inUse || []).indexOf(id) >= 0;
+      const passId = plain ? null : (o.markOf && o.markOf[id]) || (D.foilColours[id] ? id + '-gold' : id);
+      const price = !plain && o.prices && o.prices[id] != null ? D.plus(o.prices[id], lang) : '';
+      const state = plain ? '' : used ? W.t('finish.inUse.short', lang) : price;
+      const full = plain ? '' : used ? W.t('finish.inUse', lang) : D.foilColours[id] && o.prices ? W.t('finish.perColour', lang, { price: D.money(o.prices[id], lang) }) : price;
+      const tag = off[id] ? '<span class="gloss-tag">' + esc(off[id]) + '</span>' : '';
+      const second = plain ? (tag ? '<span class="fo-state">' + tag + '</span>' : '') : '<span class="fo-state">' + mark(passId) + (tag || '<span>' + esc(state) + '</span>') + '</span>';
+      return '<button type="button" class="finish-opt" role="radio" data-finish="' + id + '" aria-checked="' + (o.chosen === id && !isOff) + '"' + (isOff ? ' aria-disabled="true"' : '') +
+        ' aria-label="' + esc(D.t(D.finishes[id].name, lang) + (full ? ', ' + full : '') + (off[id] ? ', ' + off[id] : '')) + '">' +
+        '<span class="fo-name">' + esc(D.t(D.finishes[id].name, lang)) + '</span>' + second + '</button>';
+    };
+    const first = o.deleteCard
+      ? '<button type="button" class="finish-opt is-delete"><span class="fo-name">' + BIN + esc(o.deleteWord || (lang === 'en' ? 'Delete' : 'حذف')) + '</span></button>'
+      : card('plain');
+    return title + '<div class="finish-opts" role="radiogroup" aria-labelledby="finish-pick"' + (o.allOff ? ' aria-disabled="true"' : '') + '>' + first + D.finishOrder.map(card).join('') + '</div>';
+  }
+
+  /**
+   * The foil colours in the cards' place (a second radio group). o: { lang, finish: 'raisedfoil' | 'hotfoil', price (per
+   * colour), chosen: colour id, inUse: [colour ids], off: [colour ids] (greyed: the limit is reached), back: false to leave
+   * the back link out (the desk, the move dialog), head: false for no title at all }.
+   */
+  function colours(o) {
+    const lang = langOf(o.lang);
+    const list = D.foilColours[o.finish];
+    const title = W.t('foil.title', lang, { finish: D.t(D.finishes[o.finish].name, lang), price: D.money(o.price, lang) });
+    const head = o.head === false ? '' : '<p class="finish-head">' + (o.back === false ? '' : '<button type="button" class="finish-back" aria-label="' + esc(W.t('finish.back.aria', lang)) + '">' + BACK + esc(W.t('finish.back', lang)) + '</button>') +
+      '<span class="fh-title" id="foil-title">' + esc(title) + '</span></p>';
+    const card = (c) => {
+      const used = (o.inUse || []).indexOf(c) >= 0, isOff = (o.off || []).indexOf(c) >= 0;
+      return '<button type="button" class="foil-sw' + (used ? ' in-use' : '') + '" role="radio" data-foil="' + c + '" aria-checked="' + (o.chosen === c) + '"' + (isOff ? ' aria-disabled="true"' : '') +
+        ' aria-label="' + esc(D.t(D.colours[c], lang) + (used ? ', ' + W.t('finish.inUse', lang) : '')) + '"><span class="fs-disc"></span><span class="fs-name">' + esc(D.t(D.colours[c], lang)) + '</span></button>';
+    };
+    return head + '<div class="foil-sws" role="radiogroup" aria-label="' + esc(W.t('foil.colour', lang)) + '">' + list.map(card).join('') + '</div>';
+  }
+
+  /**
+   * The info rows of the product sheet (not controls). o: { lang, prices: { finishId: number }, used: { finishId: { price,
+   * colours: [ids] } } (in use: its real price; a foil's colours named under it), min: number (under the minimum: every row
+   * shows the tag «من ١٬٠٠٠» where the price was), none: [finish ids with no price for this pack] }.
+   */
+  function rows(o) {
+    const lang = langOf(o.lang);
+    return '<ul class="finish-rows">' + D.finishOrder.map((id) => {
+      const foil = !!D.foilColours[id];
+      const u = (o.used || {})[id];
+      const none = (o.none || []).indexOf(id) >= 0;
+      const passId = foil ? id + '-' + ((u && u.colours && u.colours[0]) || 'gold') : id;
+      let end, sub = D.t(D.finishes[id].sub, lang), cls = '';
+      if (o.min) { cls = ' is-min'; end = '<span class="gloss-tag">' + esc(W.t('finish.from', lang, { n: D.num(o.min, lang) })) + '</span>'; }
+      else if (none) { cls = ' is-none'; end = '<span class="fr-price">' + esc(W.t('finish.noPrice', lang)) + '</span>'; }
+      else if (u) { end = '<span class="fr-price">' + esc(D.plus(u.price, lang)) + '</span>'; sub = W.t('finish.inUse', lang) + (u.colours ? (lang === 'en' ? ': ' : ': ') + u.colours.map((c) => D.t(D.colours[c], lang)).join(lang === 'en' ? ', ' : '، ') : ''); }
+      else end = '<span class="fr-price">' + esc(foil ? W.t('finish.perColour', lang, { price: D.money(o.prices[id], lang) }) : D.plus(o.prices[id], lang)) + '</span>';
+      return '<li class="finish-row' + cls + '">' + mark(passId) + '<span class="fr-text"><span class="fr-name">' + esc(D.t(D.finishes[id].name, lang)) + '</span><span class="fr-sub">' + esc(sub) + '</span></span>' + end + '</li>';
+    }).join('') + '</ul>';
+  }
+
+  /**
+   * The finishes block under an item. o: { lang, lines: [{ pass, price }], prices: false for names only (the order page, the
+   * proof), fold: true to fold past three (cart and order page only; the proof and the invoice never fold), open: true }.
+   */
+  function lines(o) {
+    const lang = langOf(o.lang);
+    const fold = o.fold && o.lines.length > 3;
+    const more = o.lines.length - 3;
+    const moreWord = more === 1 ? W.t('finish.more.one', lang) : more === 2 ? W.t('finish.more.two', lang) : W.t(more <= 10 ? 'finish.more.few' : 'finish.more.many', lang, { n: D.num(more, lang) });
+    return '<div class="finish-lines' + (o.open || !fold ? ' is-open' : '') + '"><p class="fl-head">' + esc(D.t(['Finishes', 'التشطيبات'], lang)) + '</p>' +
+      o.lines.map((l, i) => '<p class="finish-line' + (fold && i >= 3 ? ' is-extra' : '') + '" data-pass="' + l.pass + '">' + mark(l.pass) + '<span class="fl-name">' + esc(D.passName(l.pass, lang)) + '</span>' +
+        (o.prices === false ? '' : '<span class="fl-price">' + esc(D.plus(l.price, lang)) + '</span>') + '</p>').join('') +
+      (fold ? '<button type="button" class="finish-more" aria-expanded="' + !!o.open + '">' + esc(o.open ? W.t('finish.fewer', lang) : moreWord) + '</button>' : '') + '</div>';
+  }
+
+  /** The legend: the no-finish band first (none: false to leave it out), then one entry per finish in use: mark + name. */
+  function legend(passes, lang, o) {
+    lang = langOf(lang);
+    return '<ul class="pv-legend">' + (o && o.none === false ? '' : '<li><span class="lg lg-nogloss"></span>' + esc(W.t('finish.legend.none', lang)) + '</li>') +
+      passes.map((p) => '<li>' + mark(p) + esc(D.passName(p, lang)) + '</li>').join('') + '</ul>';
+  }
+
+  root.FINISH_PARTS = { mark, named, opts, colours, rows, lines, legend, quote, esc, BIN, BACK };
+})(typeof window !== 'undefined' ? window : globalThis);

@@ -502,6 +502,7 @@
     const probe = document.createElement('canvas').getContext('2d');
     probe.font = o.font || '700 22px Cairo, sans-serif';
     probe.direction = o.rtl ? 'rtl' : 'ltr';
+    probe.textAlign = 'left'; // (measured as it is drawn below: with 'start' an Arabic line would be measured leftwards of its x)
     const m = probe.measureText(text);
     const l = Math.ceil(m.actualBoundingBoxLeft) + 1, r = Math.ceil(m.actualBoundingBoxRight) + 1;
     const a = Math.ceil(m.actualBoundingBoxAscent) + 1, d = Math.ceil(m.actualBoundingBoxDescent) + 1;

@@ -92,7 +92,11 @@ dialog.ask-form.pieces-fit .ask-form-btns .btn, dialog.ask-form.ask-btns-words .
 .ask-pieces .ap-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .ask-pieces .ap-thumb.is-none { border: 1px solid var(--line); }
 /* -- a ticked photo with copies > 1: the shared stepper on a second line, under the text (starts at 1, ruling 18 f) */
-.ask-pieces .ap-tick .ap-copies { display: none; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 0 8px; padding-inline-start: 32px; }
+/* question on its own line, then the stepper with «من ٣» beside it (the question beside a 128 px stepper wrapped to 3 lines at 360) */
+.ask-pieces .ap-tick .ap-copies { display: none; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "t t" "s o"; align-items: center; gap: 4px 10px; padding: 0 0 10px; padding-inline-start: 32px; }
+.ask-pieces .ap-copies .ap-copies-t { grid-area: t; }
+.ask-pieces .ap-copies .qty-step { grid-area: s; }
+.ask-pieces .ap-copies .ap-of { grid-area: o; margin: 0; }
 .ask-pieces .ap-tick.is-on .ap-copies { display: grid; }
 .ask-pieces .ap-copies .ap-copies-t { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.35; }
 .ask-pieces .ap-tick.is-on .ap-copies .qty-step { border-color: var(--ink-3); }

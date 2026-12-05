@@ -138,7 +138,7 @@
     const byKey = new Map(rows.map((r) => [String(r.key), r]));
     // a name that appears more than once is told apart by its row number in every list («أحمد علي #١٢»)
     const twice = new Set(); if (kind === 'names') { const seen = {}; rows.forEach((r) => { const k = fold(r.name); seen[k] = (seen[k] || 0) + 1; }); rows.forEach((r) => { if (seen[fold(r.name)] > 1) twice.add(String(r.key)); }); }
-    const label = (r) => (kind === 'photos' ? num(r.n, lang) : twice.has(String(r.key)) ? `${r.name} ${fill(L.rowNo, { n: num(r.no, lang) })}` : r.name);
+    const label = (r) => (kind === 'photos' ? num(r.n, lang) : twice.has(String(r.key)) ? `${r.name} \u2066${fill(L.rowNo, { n: num(r.no, lang) })}\u2069` : r.name);
     const hay = rows.map((r) => (kind === 'photos' ? String(r.n) : fold([r.name, ...(r.cells || []), r.details || ''].join(' '))));
     let q = ''; let shown = page;
     const uid = 'apt' + Math.random().toString(36).slice(2, 8);
@@ -164,14 +164,14 @@
       const name = kind === 'photos' ? fill(L.photoNo, { n: num(r.n, lang) }) : r.name;
       const bits = kind === 'photos' ? [r.size, (r.copies || 1) > 1 ? counted(r.copies, lang, 'copies') : '']
         : [r.details, r.pack ? fill(L.packWords, { copies: r.pack }) : ''];
-      const no = kind === 'names' ? `<span class="ap-no">${esc(fill(L.rowNo, { n: num(r.no, lang) }))}</span>` : '';
-      const det = [no, ...bits.filter(Boolean).map((b) => `<bdi>${esc(b)}</bdi>`)].filter(Boolean).join(' · ');
+      const no = kind === 'names' ? `<bdi class="ap-no" dir="ltr">${esc(fill(L.rowNo, { n: num(r.no, lang) }))}</bdi>` : '';
+      const det = [no, ...bits.filter(Boolean).map((b) => `<bdi>${esc(b)}</bdi>`)].filter(Boolean).join(lang === 'ar' ? '، ' : ' · '); // (never «·» in Arabic: it reads as the digit zero «٠»)
       const thumb = kind === 'photos' ? (r.thumb ? `<span class="ap-thumb"><img alt="" src="${esc(r.thumb)}" loading="lazy" decoding="async"></span>` : '<span class="ap-thumb is-none"></span>') : '';
       let h = `<div class="ap-row ap-tick${on ? ' is-on' : ''}" data-ap-key="${esc(k)}"><label for="${id}"${kind === 'names' ? ` title="${esc(r.name)}"` : ''}><input id="${id}" type="checkbox"${on ? ' checked' : ''}>${thumb}`
         + `<span class="ap-line"><b class="ap-name"><bdi dir="auto">${esc(name)}</bdi></b><span class="ap-of">${det}</span></span></label>`;
       if (kind === 'photos' && (r.copies || 1) > 1) {
         const c = ticks.get(k) || 1; const say = fill(L.photoNo, { n: num(r.n, lang) });
-        h += `<div class="ap-copies"><span class="ap-copies-t">${esc(L.copiesBad)}<span class="ap-of">${esc(fill(L.ofN, { n: num(r.copies, lang) }))}</span></span>`
+        h += `<div class="ap-copies"><span class="ap-copies-t">${esc(L.copiesBad)}</span><span class="ap-of">${esc(fill(L.ofN, { n: num(r.copies, lang) }))}</span>`
           + `<span class="qty-step" dir="ltr" role="group" aria-label="${esc(say)}"><button type="button" class="btn" data-ap-less aria-label="${esc(fill(W[lang].less, { line: say }))}"${c <= 1 ? ' disabled' : ''}>−</button>`
           + `<output class="qty-n" aria-live="polite">${esc(num(c, lang))}</output><button type="button" class="btn" data-ap-more aria-label="${esc(fill(W[lang].more, { line: say }))}"${c >= r.copies ? ' disabled' : ''}>+</button></span></div>`;
       }
@@ -230,7 +230,7 @@
     function showMore() { const btn = box.querySelector('.ap-more'); const first = box.querySelectorAll('.ap-tick').length; shown += page; paintRows(); const nb = box.querySelector('.ap-more'); const nr = box.querySelectorAll('.ap-tick')[first]; if (nb) nb.focus(); else if (nr) nr.querySelector('input').focus(); return !!btn; }
     paintRows(); paintNote();
     /** Once in the page: the rows open at the first ticked row. */
-    function reveal() { const on = box.querySelector('.ap-tick.is-on'); if (on) box.scrollTop = Math.max(0, on.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 4); }
+    function reveal() { const on = box.querySelector('.ap-tick.is-on'); if (!on) return; const top = on.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop; if (top + on.offsetHeight > box.clientHeight) box.scrollTop = Math.max(0, top - 4); }
     return { el, counts, total, of, ticked: () => ticks.size, reveal, showMore,
       search: (s) => { if (input) { input.value = s; input.dispatchEvent(new Event('input', { bubbles: true })); } },
       set: (k, n) => { k = String(k); if (n > 0) ticks.set(k, kind === 'photos' ? Math.min(n, byKey.get(k).copies || 1) : 1); else ticks.delete(k); paintRow(k); paintNote(); },
