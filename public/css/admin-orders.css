@@ -495,7 +495,7 @@ html[dir=rtl] #house-map .pr-chev { transform: scaleX(-1); }
 .queue-row .job-lines .jl-late { color: var(--bad, #c62828); font-weight: 700; }
 .queue-row .job-lines .link-btn { display: inline-flex; align-items: center; min-height: 28px; padding: 0; font-weight: 700; }
 .queue-row .job-lines .ord-tag.is-complete { color: var(--ok, #138a4a); font-weight: 700; }
-.queue-row .job-lines .jl-redo { color: var(--warn, #b26b00); font-weight: 700; }
+.queue-row .job-lines .jl-redo { color: var(--tone-warn-ink, #6b4a00); font-weight: 700; } /* (#347: #b26b00 was 4.2:1 on white, under the 4.5:1 text keeps) */
 /* (Plain words in the line, not tags: the gift, the pieces, the sample, imported.) */
 .queue-row .job-lines :is(.gift-tag, .qty-pieces, .sample-pill, .import-pill, .proc-tag, .house-step, .house-days, .house-sample) { display: inline; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; font-weight: inherit; white-space: normal; }
 .queue-row .job-lines .gift-tag { color: #9f2f12; font-weight: 700; }

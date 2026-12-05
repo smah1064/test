@@ -91,7 +91,10 @@ test('the screen\'s note on that cost says embroidery, not printing (QA #325)', 
   const srcKey = vm.runInNewContext(`${def[0]} srcKey`, { SRC, Number });
   assert.strictEqual(srcKey({ costSource: 'house', costParts: { blank: 70, print: 0, embroidery: 85, other: 5 } }), 'acc.src.houseEmb');
   assert.strictEqual(srcKey({ costSource: 'house', costParts: { blank: 100, print: 70, embroidery: 0, other: 10 } }), 'acc.src.house');
-  assert.strictEqual(srcKey({ costSource: 'house', costParts: { blank: 100, print: 70, embroidery: 100, other: 10 } }), 'acc.src.house');
+  // (Follow-up: both steps charged by printers or workshops: the words name both.)
+  assert.strictEqual(srcKey({ costSource: 'house', costParts: { blank: 100, print: 70, embroidery: 100, other: 10 } }), 'acc.src.houseBoth');
+  assert.ok(box.POD_STRINGS['acc.src.houseBoth'] && box.POD_STRINGS['acc.partsNoPrint'], 'the follow-up\'s words');
+  assert.ok(js.includes("!Number(i.costParts.print) && Number(i.costParts.embroidery) ? 'acc.partsNoPrint'"), 'no «طباعة ٠» part for an embroidery-only piece');
   assert.strictEqual(srcKey({ costSource: 'order', costParts: { blank: 70, print: 0, embroidery: 90, other: 5 } }), 'acc.src.order');
   assert.ok(js.includes('(${esc(t(srcKey(i)))})</small>'), 'the item line uses it');
 });

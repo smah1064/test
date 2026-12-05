@@ -843,7 +843,7 @@
   // Plain items (glasses from stock) keep their count in copies: shown big, so the packer sends them all (QA 28 Nov).
   const plainCount = (item) => Math.max(1, Number(item.copies) || 1);
   /** QA #326: what goes in the box for one item on the packing card and list: its size lines with their counts, or ×n. */
-  const packCount = (item) => (hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <b class="pack-count" data-pack-count>×${esc(POD.num(piecesOf(item)))}</b>` : '');
+  const packCount = (item) => (hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <span class="pack-count" data-pack-count><span class="qty-sum"><span class="qty-chip">×<b>${esc(POD.num(piecesOf(item)))}</b></span></span></span>` : ''); // (QA #326 follow-up: copies in a chip of their own line, never «٢٠٢٧×٢»)
   const piecesPill = (item) => (hasQty(item) ? ` <span class="qty-pieces">${esc(countText(item))}</span>` : item.kind === 'blank' ? ` <span class="qty-pieces">${esc(piecesText(plainCount(item)))}</span>` : '');
   /** "Black · M" for one piece, or nothing when the summary below lists the colours and sizes. */
   const colourSizeText = (item) => (hasQty(item) ? [] : [tr(item.color.name), tr(item.size.label), ...(item.kind === 'blank' ? [piecesText(plainCount(item))] : [])]);
@@ -2035,12 +2035,12 @@
       + (g.extras || []).map((x) => `<li><span class="gather-item-name"><bdi>${esc(x.name)}</bdi> <span class="muted small">${esc(extraQty(x))}</span>${giftMark}</span></li>`).join('');
     const when = d.by ? t(d.speed === 'express' ? 'gather.express' : 'gather.standard', { date: day(d.by) }) : '';
     return `<div class="card gather-card ${g.complete ? 'is-complete' : 'is-waiting'}" data-gather="${esc(g.orderId)}">
-        <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="gather-who"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}</span> <span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}${waitText ? ` <span class="gather-wait-head small">${esc(waitText)}</span>` : ''}</div>
+        <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="gather-who"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}</span> ${g.again ? '' : `<span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>`}${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}${waitText ? ` <span class="gather-wait-head small">${esc(waitText)}</span>` : ''}</div>
         ${g.again ? `<div class="small" data-gather-again><b>${esc(t('again.title'))}</b></div>` : ''}
         ${when ? `<div class="small muted">${esc(when)}</div>` : ''}
         <ul class="gather-items">${items}</ul>
         ${g.complete
-    ? g.again ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-again-ship="${esc(g.items[0].id)}" data-order="${esc(g.orderId)}">${esc(t('again.ship'))}</button>` : ''}</div>`
+    ? g.again ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-again-ship="${esc(g.items[0].id)}" data-order="${esc(g.orderId)}" data-name="${esc(tr(g.items[0].productName))}">${esc(t('again.ship'))}</button>` : ''}</div>`
     : `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-gather-ship="${esc(g.orderId)}" data-number="${esc(g.orderNumber)}">${esc(t('gather.ship'))}</button>` : ''}<button class="btn" type="button" data-pack="${esc(g.orderId)}">${esc(t('gather.packList'))}</button></div>`
     : `<p class="gather-wait-line small">${esc(t('gather.shipsWhenAll'))}</p>`}
       </div>`;
@@ -3191,9 +3191,11 @@
    * «على حساب مين؟» when a job is made again (no printing in house, Management 3 Dec 2026, #240 N-3): the printer or
    * workshop by default (made again free, our spoiled blank on its account); «علينا إحنا» for Management only.
    */
+  /** «(name)» kept whole in its own direction, brackets and all: on a phone the brackets split from a Latin name (#347). */
+  const inBrackets = (name) => `\u2068(${name})\u2069`;
   function paysField(house) {
     // (The makers' names in their own direction inside the Arabic line: «(Cairo Print + …)» was mixed into it. #321)
-    const options = [{ value: 'house', label: t('house.paysHouse', { house: house ? `\u2068${house}\u2069` : t('house.paysHouseAny') }) }];
+    const options = [{ value: 'house', label: t('house.paysHouse', { house: inBrackets(house || t('house.paysHouseAny')) }) }];
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
     // (#321: choices whose words wrap, read in full on a phone; a closed list cut them mid-name.)
     return { key: 'pays', label: t('house.paysWho'), type: 'radio', value: 'house', options };
@@ -3535,7 +3537,8 @@
     rerenderOrders();
   }
   document.addEventListener('click', async (e) => {
-    if (!e.target.closest('#orders, .na-panel-order')) return;
+    // (QA #332: a made-again piece's «سجّل إنها اتشحنت» is on «الإنتاج»'s gather card too, outside #orders.)
+    if (!e.target.closest('#orders, .na-panel-order, .gather-card [data-again-ship], .gather-card [data-again-deliver]')) return;
     // The order page (or invoice) as the customer sees it: a link that works for 30 minutes, amounts only for
     // people allowed them (the order's own key never reaches the dashboard). The tab opens with the tap itself
     // (a pop-up blocker lets that through), then goes to the link once it is made.
@@ -3720,7 +3723,7 @@
       const it = o && (o.items || []).find((x) => x.id === id);
       let body;
       if (d.againShip) {
-        const got = await askForm({ title: t('again.shipAsk', { item: it ? tr(it.productName) : '' }), note: t('again.shipNote'), fields: [{ key: 'courier', label: t('ship.courier'), type: 'text' }, { key: 'trackingNumber', label: t('ship.trackingNumber'), type: 'text', dir: 'ltr' }], ok: t('again.ship') });
+        const got = await askForm({ title: t('again.shipAsk', { item: it ? tr(it.productName) : d.name || '' }), note: t('again.shipNote'), fields: [{ key: 'courier', label: t('ship.courier'), type: 'text' }, { key: 'trackingNumber', label: t('ship.trackingNumber'), type: 'text', dir: 'ltr' }], ok: t('again.ship') });
         if (!got) return;
         body = { shipped: true, courier: got.courier || '', trackingNumber: got.trackingNumber || '' };
       } else {
@@ -5314,7 +5317,7 @@
     let redoPays = '';
     if (btn.dataset.redo) {
       const it = itemById(btn.dataset.item);
-      const got = await askForm({ title: t('house.redoAsk', { house: (it && it.house && it.house.houseName) || '' }), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }, paysField((it && it.house && it.house.houseName) || '')], ok: t('house.redo'),
+      const got = await askForm({ title: t('house.redoAsk', { house: it && it.house && it.house.houseName ? inBrackets(it.house.houseName) : '' }).trim(), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }, paysField((it && it.house && it.house.houseName) || '')], ok: t('house.redo'),
         check: (v) => (v.reason ? '' : t('house.redoNeed')) });
       if (!got) return;
       redoReason = got.reason;

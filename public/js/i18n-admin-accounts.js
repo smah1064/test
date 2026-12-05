@@ -44,6 +44,9 @@ Object.assign(window.POD_STRINGS, {
   'acc.readyBackSub': ['their full cost (blank + the printer’s or workshop’s price) comes back off the costs', 'تكلفتها كاملة (الخامة السادة + سعر المطبعة/الورشة) رجعت من التكاليف'],
   // (QA #325: the note on an embroidered-only item's cost, charged whole by the printer or workshop.)
   'acc.src.houseEmb': ['what the printer or workshop charged for embroidery', 'التطريز باللي المطبعة أو الورشة حاسبتنا عليه'],
+  'acc.src.houseBoth': ['what the printers or workshops charged for printing and embroidery', 'الطباعة والتطريز باللي المطابع أو الورش حاسبتنا عليه'],
+  // (QA #325 follow-up: an embroidery-only piece has no «طباعة ٠» part.)
+  'acc.partsNoPrint': ['blank {blank} + other {other}', 'الخامة السادة {blank} + أخرى {other}'],
   'acc.partsSupply': [' + production supplies {v}', ' + مستلزمات إنتاج {v}'],
   'acc.partsPack': [' + packaging {v}', ' + تغليف {v}'],
   'acc.cat.blanks': ['Blanks', 'خامات سادة'],

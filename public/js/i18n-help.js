@@ -85,7 +85,7 @@
     'help.res.none': ['Solved', 'اتحلت'],
     // A piece made again (QA #80): followed until it reaches the customer, not "solved" before that.
     'help.step.remaking': ['Being made again', 'بتتعمل تاني'],
-    'help.res.remadeDone': ['We made it again and it reached you', 'عملناهالك تاني ووصلتلك'],
+    'help.res.remadeDone': ['Made again and delivered to you', 'اتعملت تاني ووصلتلك'], // (QA #333: passive, the owner's "make them passive")
     'help.again.title': ['Your new piece', 'القطعة الجديدة'],
     // (The tracking box's "Now:" line while a new piece is on its way.)
     'track.now.againMaking': ['Your new piece is being made', 'القطعة الجديدة بتتعمل'],

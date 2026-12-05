@@ -1986,11 +1986,11 @@ window.POD_STRINGS = {
   'house.glossCheck': ['Gloss: exactly in place (±0.2 mm), no cracks on the fold, no gloss on the cut edges, pieces not stuck together.', 'اللمعة: في مكانها بالظبط (±٠٫٢ مم)، مفيش شروخ على الطية، مفيش لمعة على الحواف المقصوصة، والقطع مش لازقة في بعض.'], // ed: raised gloss (#306): the return check's gloss line (research point 10)
   'house.glossSheets': ['Packing: put a sheet between the pieces so the gloss does not stick.', 'في التغليف: حط ورقة بين القطع عشان اللمعة ماتلزقش.'], // ed: raised gloss (#306): shown for folded cards or gloss over 30%
   'house.redo': ['Problem: redo it', 'فيه مشكلة: يتعاد'],
-  'house.redoAsk': ['What was wrong with it? ({house})', 'إيه المشكلة فيه؟ ({house})'],
+  'house.redoAsk': ['What was wrong with it? {house}', 'إيه المشكلة فيه؟ {house}'], // ({house} comes with its brackets, isolated together: #347)
   'house.redoWhy': ['What was wrong (kept with the job)', 'المشكلة (بتتسجّل مع الشغلانة)'],
   // Who pays for making it again (no printing in house, #240 N-3).
   'house.paysWho': ['Who pays?', 'على حساب مين؟'],
-  'house.paysHouse': ['The printer or workshop ({house}): made again free, our spoiled blank on its account', 'على حساب المطبعة/الورشة ({house}): تتعاد ببلاش، والخامة السادة اللي باظت على حسابهم'],
+  'house.paysHouse': ['The printer or workshop {house}: made again free, our spoiled blank on its account', 'على حساب المطبعة/الورشة {house}: تتعاد ببلاش، والخامة السادة اللي باظت على حسابهم'], // ({house}: «(name)» isolated with its brackets, #347)
   'house.paysHouseAny': ['the one that made it', 'اللي عملتها'],
   'house.paysUs': ['Us (our mistake, e.g. our file): Management only', 'علينا إحنا (غلطتنا، زي الملف): للإدارة بس'],
   'house.redoNeed': ['Say what was wrong with it', 'اكتب إيه المشكلة فيه'],

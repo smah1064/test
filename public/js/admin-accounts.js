@@ -300,7 +300,8 @@ window.AdminAccounts = (() => {
   // (Costed from the finance panel too: materials taken from stock, a printing house's charge, or both. QA, 29 Nov.)
   const SRC = { actual: 'acc.src.actual', order: 'acc.src.order', current: 'acc.src.current', stock: 'acc.src.stock', house: 'acc.src.house', real: 'acc.src.real' };
   // (QA #325: an embroidered-only item's workshop charge is embroidery, not printing.)
-  const srcKey = (i) => (i.costSource === 'house' && i.costParts && !Number(i.costParts.print) && Number(i.costParts.embroidery) ? 'acc.src.houseEmb' : SRC[i.costSource] || 'acc.src.current');
+  // (QA #325 follow-up: printing and embroidery both charged by printers or workshops: the words name both, not printing alone.)
+  const srcKey = (i) => (i.costSource === 'house' && i.costParts && Number(i.costParts.embroidery) ? (Number(i.costParts.print) ? 'acc.src.houseBoth' : 'acc.src.houseEmb') : SRC[i.costSource] || 'acc.src.current');
   /** ni: «اتعمل ومفيش حساب للمطبعة/الورشة» on an order and its item (§3.3 point 3). */
   const noHouseTag = () => `<span class="na-tag amber acc-nohouse-tag" data-acc-nohouse>${esc(t('acc.noHouse.tag'))}</span>`;
   /** A real cost as typed and sent for an owner's approval (kept in its box until decided), else the saved one. */
@@ -318,7 +319,7 @@ window.AdminAccounts = (() => {
     const costsRo = can('costs.edit') ? '' : ' disabled';
     const items = o.items.map((i) => `
       <div class="acc-cost-line" data-line="item:${esc(i.id)}">
-        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(srcKey(i)))})</small></span>
+        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(!Number(i.costParts.print) && Number(i.costParts.embroidery) ? 'acc.partsNoPrint' : i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(srcKey(i)))})</small></span>
         <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(boxNum(typedCost('item:' + i.id, i.costSource === 'actual' ? i.cost : '')))}" placeholder="${esc(boxNum(i.cost))}" data-acc-item-cost="${esc(i.id)}" aria-label="${esc(t('acc.realCost'))}: ${esc(tr(i.productName))}"${costsRo}>
       </div>`).join('');
     return `<div class="acc-costs">${items}
