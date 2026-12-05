@@ -74,11 +74,17 @@ async function sheet(browser, { page: name, out, lang, width, height, crops }) {
     const f15 = require('./fa-f15-editor.js');
     const r = await f15.shoot(browser, { shop: SHOP, lang, img: IMG });
     console.log('f15-editor-' + lang + '-360');
-    if (r.skipped) { say(false, 'the local shop at ' + SHOP + ' did not answer: real-editor frame not shot (' + r.skipped + ')'); continue; }
-    say(r.errors.length === 0, 'no console errors' + (r.errors.length ? ': ' + r.errors.join(' | ').slice(0, 300) : ''));
-    say(r.wide <= 0, 'nothing wider than the screen');
-    console.log('       the sheet on screen: ' + r.sheet.w + ' x ' + r.sheet.h + ' px (' + r.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.tiers) + '; moved down ' + r.shift + ' px to the middle of the room');
-    console.log('       at ' + r.close.zoom + '%: ' + r.close.sheet.w + ' x ' + r.close.sheet.h + ' px (' + r.close.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.close.tiers));
+    if (r.skipped) {
+      // without the shop the earlier editor pictures are kept, if they are there, and the page round them is shot again
+      const kept = ['', '-300'].every((x) => fs.existsSync(path.join(IMG, 'f15-editor-' + lang + '-360' + x + '.png')));
+      say(false, 'the local shop at ' + SHOP + ' did not answer: real-editor pictures not shot again (' + r.skipped + ')' + (kept ? '; the earlier ones are kept' : ''));
+      if (!kept) continue;
+    } else {
+      say(r.errors.length === 0, 'no console errors' + (r.errors.length ? ': ' + r.errors.join(' | ').slice(0, 300) : ''));
+      say(r.wide <= 0, 'nothing wider than the screen');
+      console.log('       the sheet on screen: ' + r.sheet.w + ' x ' + r.sheet.h + ' px (' + r.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.tiers) + '; moved down ' + r.shift + ' px to the middle of the room');
+      console.log('       at ' + r.close.zoom + '%: ' + r.close.sheet.w + ' x ' + r.close.sheet.h + ' px (' + r.close.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.close.tiers));
+    }
     // the phone at fit size beside the same letterhead at 300%, in colour and then in grey scale; under them the key, colour
     // beside grey scale. The picture is 736 wide (two phones of 360); each row and each key column is also saved alone.
     await sheet(browser, { page: 'fa-f15-key-phone.html', out: 'f15-' + lang + '-360', lang, width: 736, height: 780,

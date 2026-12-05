@@ -57,3 +57,13 @@ These four are decided: they leave the questions list and are shown on the sheet
 20. **Lilac stays for clear gloss on the black card** (the look approved on #306). `still()` (the preview look) is
     not approved until its first picture (f42) is seen by the design-system specialist.
 21. Local servers are stopped only by their own process number, never by a command that matches every server.
+
+## After the first pictures: the spec's section 15 (5 Dec 2026, 19:55 Cairo time)
+
+22. **The new words stand** (`black.tag` «مش على الأسود»; `finish.tag.paper.*`; a finish in use reads
+    «في تصميمك: …» with its price; `finish.inUse` only as an accessible name). Lot A runs the words generator again.
+23. **Question 13 (seeing a small part's finish on a phone) goes on the sheet with f07's a/b pair**, recommended (b):
+    the design comes close on the chosen part by itself. An exception to ruling 7: f13, f35 and f40 stay at fit
+    size, because their subject is something else; they are shot again close up only if Management says yes.
+24. The corner picture's «شوف القطعة كلها» button (11 px, under 44 px high today) is sized by the design-system
+    specialist when f07's pair is reviewed.
