@@ -377,7 +377,7 @@ const frames = {
       await page.goto(W.BASE + S.poster.designPage, { waitUntil: 'networkidle' });
       await page.waitForTimeout(1000);
       await designButtons(page, lang, width);
-      if (width < 700) await page.evaluate(() => window.scrollTo(0, 70));
+      await page.evaluate((phone) => window.scrollTo(0, phone ? 70 : 230), width < 700); // 1366: the photo's lower corner in view
       await shot(page, 'v23', lang, width);
       await ctx.close();
     }
