@@ -579,3 +579,40 @@ a ticked photo with several copies starts at 1 copy (a scratch is usually on one
 **Changes after the design-system check** (ds-check.md R2 §4, ruling 18): 52 px thumbnail, stepper on a second line;
 name clamped until ticked; one note in Management's step; search and chosen line outside the rows box, her tick list
 scrolls (50vh); digits in either script, any cell matched; «اعرض {n} كمان» = min(50, the rest); r22 and r29 as above.
+
+### Wording after the frames (5 Dec evening; G's and F's choices, confirmed or corrected)
+1. **Management's legend: corrected.** Management's step asks what to make again, as R0/R1 do («أنهي قطع تتعمل تاني؟»);
+   the "have the problem" question is hers. Also at the check (R1), as r18.
+   | Key | English | Arabic |
+   |---|---|---|
+   | `remake.whichNames` | Which names to make again? | أنهي أسامي تتعمل تاني؟ |
+   | `remake.whichPhotos` | Which photos to make again? | أنهي صور تتعمل تاني؟ |
+2. **Photos hint: corrected.** Numbers alone read as counts; the hint names them: «العميل اختار: الصور ٧، ١٢» / "The
+   customer chose: photos 7, 12" (`remake.customerPick`, {list} = `remake.photosList` «الصور {list}» / "photos {list}").
+   After a «الصور:» label (card, band, queue row) the numbers stay bare.
+3. **Button «اعمل اسمين تاني» / «اعمل صورتين تاني»: keep** (`prb.remakeOkN`, counted in names or photos; the total
+   carries the copies).
+4. **All ticked: keep** «هتتعمل تاني: الـ٦٠ كلهم» / "To be made again: all 60" (`remake.totalAll`, «هتتعمل تاني:
+   الـ{of} كلهم» / "To be made again: all {of}"), the twin of `help.tickedAll`.
+5. **Check band title: keep**, as counted keys:
+   | Key | English | Arabic |
+   |---|---|---|
+   | `remake.checkNames.one` | Remake: check this name only | إعادة: افحص الاسم ده بس |
+   | `remake.checkNames.two` | Remake: check these 2 names only | إعادة: افحص الاسمين دول بس |
+   | `remake.checkNames.few` | Remake: check these {n} names only | إعادة: افحص الـ{n} أسامي دول بس |
+   | `remake.checkNames.many` | Remake: check these {n} names only | إعادة: افحص الـ{n} اسم دول بس |
+   | `remake.checkPhotos.one` | Remake: check this photo only | إعادة: افحص الصورة دي بس |
+   | `remake.checkPhotos.two` | Remake: check these 2 photos only | إعادة: افحص الصورتين دول بس |
+   | `remake.checkPhotos.few` | Remake: check these {n} photos only | إعادة: افحص الـ{n} صور دول بس |
+   | `remake.checkPhotos.many` | Remake: check these {n} photos only | إعادة: افحص الـ{n} صورة دول بس |
+6. **«كلهم» on photos ticks every copy: keep** (each stepper at its full count).
+7. **r26 photo 12 ×1: keep**; it matches her report (§11.8). The spec's «×٢» example in §11.3 is only an example.
+   **r22 is corrected to match:** photo 12's stepper shows 1 (it starts at 1), not 2.
+8. **F: her form has no hint line: keep** (the default hint is Management's). **r22 in two shots: keep.** **r23 ticks
+   7 names: keep, with the caption «عينة: ٧ أسامي» / "Sample: seven names"** (it is there to show «و٤ كمان»; the story's
+   two names are r20-r22, r24).
+
+Re-shoot for a word change: G: `r24-ar-1366`, `r24-ar-360`, `r25-ar-360` (legend; hint), `r27-ar-360`, `r27-one-ar-360`
+(legend), and the r29 shots that show the legend (`r29-longoff`, `r29-long`, `r29-twice`, `r29-thumb`, `r29-nomatch`,
+`r29-none`, `r29-more`, ar 360). F: `r22-ar-360` (stepper 1). Unchanged: r20, r21, r23 (caption only), r24/r25 end
+shots, r26, r28.

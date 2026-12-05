@@ -61,3 +61,13 @@ b. **The maker's WhatsApp message names the problem's kind only**, as the approv
    stays for the team (queue row, report) and does not go to the printer or workshop.
 c. One order for the charge line: below «على حساب مين؟», as r3, r4 and r8 show. r18 and r18b show it above; the note
    says the build follows r3.
+
+## 20. R2 wording after the frames (5 Dec 2026, 19:27 Cairo time)
+
+The UX designer's list "Wording after the frames" (spec section 11, end) stands: Management's legend asks what to make
+again (`remake.whichNames`, `remake.whichPhotos`), the photos hint names them («العميل اختار: الصور ٧، ١٢»), photo
+12's stepper shows 1 in r22, and the rest is kept. One more ruling:
+
+- **The plural is «أسماء» / «الأسماء» everywhere, as the site says today** (`buy.names.*`, the maker's message, the
+  file labels), never «أسامي» beside it on one screen. So: «أنهي أسماء فيها المشكلة؟», «أنهي أسماء تتعمل تاني؟»,
+  «الأسماء: …». The frames that show the word are re-shot in the same round as the legend change.
