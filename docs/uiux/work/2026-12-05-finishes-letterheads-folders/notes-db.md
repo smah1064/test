@@ -22,7 +22,10 @@ cd /home/user/test && S=/tmp/claude-0/s/648517087483/scratchpad/finishes/db/site
   waits on M1). Built from today's REAL message text (the site's own send on a throwaway copy of the lot's data:
   `bash mock/db-msg.sh $S 4705`, once; the texts stay in `$S/msg`, scratch only), the sample order's facts put in, the
   spec's 4.3 blocks read from the spec file word for word, the new lines in dashed boxes, the legend outside the bubble.
-- **Next, in this order:** d24 to d31 (Review), d52 (the problem form), then the M1 frames d18 to d21, d56, d59, d53, d54.
+- **Saved and looked at:** d24-ar-1366, d25-ar-360, d26-en-360, d27-ar-360, d28-ar-360, d29-en-1366,
+  d30-ar-360-1-loading, d30-ar-360-2-failed, d31-ar-360 (the Review card and its list). The list's answer is made from the
+  local copy's real items and real proofs; the page's own code draws the card, the reasons and the checks.
+- **Next, in this order:** d52 (the problem form), then the M1 frames d18 to d21, d56, d59, d53, d54.
 
 ## Asked of dashboard Lot A
 

@@ -67,3 +67,22 @@ These four are decided: they leave the questions list and are shown on the sheet
     size, because their subject is something else; they are shot again close up only if Management says yes.
 24. The corner picture's «شوف القطعة كلها» button (11 px, under 44 px high today) is sized by the design-system
     specialist when f07's pair is reviewed.
+
+## 25. The preview does not yet "show well" on white (6 Dec 2026, 00:25 Cairo time)
+
+My own look at Lot D's first pictures. Management's words are the test: "Spot uv, raised gloss spot uv, raised foil
+must show well in editor and in preview."
+
+a. f18 (the letterhead in 3D, three angles) does not pass that test as drawn. Only the gold logo reads as a
+   finish. The raised gloss on the company's name cannot be seen at any of the three angles, the silver hot-foil
+   line reads as a thin grey rule, and the flat gloss band at the foot reads as pale blue printing. The three
+   angles look alike. Lot D says the same in its notes. It is not to go on a sheet for Management like this.
+b. f42 (the black folder) reads better: the gold and white foil are clear and the gloss strips catch a streak of
+   light. The raised gloss still reads as a pale outlined box.
+c. The design-system specialist decides what `still()` must do so each of the four finishes can be told apart on
+   white at 360 without reading the key (the sweep's strength and width, a lit edge and a cast shadow for raised
+   parts, how flat gloss differs from raised gloss, silver against white), and Lot A changes the shared file once.
+   Today's 3D model lighting the page 1.82 times brighter and showing no shine is a fact for the build file.
+d. The UX designer says whether the 3D view should open nearer the finished parts, or offer a close-up of them
+   (as «كبّر على التصميم» does in the real view), so a finish on a small part is not lost on a whole A4 at 360.
+e. No new question for Management comes from this: it is his requirement, and we meet it before he sees it.
