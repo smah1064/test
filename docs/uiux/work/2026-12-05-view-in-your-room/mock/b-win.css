@@ -1,0 +1,18 @@
+/* «شوفه في مكانك» (#323): the «في أوضة» tab inside the live-preview window, designer B. New combinations only. */
+#b-room-view { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 24px; padding: 0; background: var(--bg); overflow: hidden; }
+#b-room-view .b-room-box { position: relative; flex: none; overflow: hidden; }
+/* computer: the room and the QR card side by side, the card on the inline-end side */
+@media (min-width: 641px) { #b-room-view.has-qr { padding: 16px 20px; justify-content: space-between; } }
+/* the words under the drawing: ar.noAr (one kind line), then ar.roomCaption + ar.roomNote, .muted.small 13 px */
+#pv .b-room-text { padding: 10px 16px 0; display: flex; flex-direction: column; gap: 4px; }
+#pv .b-room-text p { margin: 0; font-size: 13px; line-height: 1.5; }
+#pv .b-room-text .b-noar { color: var(--ink-2); }
+#pv .b-room-text .b-cap { color: var(--ink-3); }
+/* phones: the drawing keeps a readable height (whole wall); the window scrolls under it and the footer stays */
+@media (max-width: 640px) {
+  #pv.b-roomtab .pv-box { overflow-y: auto; overscroll-behavior: contain; }
+  #pv.b-roomtab .pv-body { flex: none; height: var(--b-room-h, 420px); }
+  #pv.b-roomtab .pv-foot { position: sticky; bottom: 0; background: #fff; z-index: 5; }
+  #pv .b-room-text { padding: 8px 12px 0; }
+  #pv .pv-sides .side-tab { min-height: 44px; }
+}

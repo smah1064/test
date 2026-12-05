@@ -18,11 +18,7 @@ const P = require('./e-parts.js'); const { L, WD } = P;
     // after: Q2 proof line words, neutral, no tick
     await page.evaluate(({ w }) => { const s = document.querySelector('.proof-line-st'); s.className = 'proof-line-st'; s.textContent = w.proofLineTeam; document.querySelector('.proof-line-sep').style.display = 'none'; }, { w });
     await P.scrollTo(page, '.cart-item', 150); await L.save(page, `h2b-cart-after-${lang}-360`);
-    // ---- Q5: both sides, team places the front, she places the back
-    await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(800);
-    await P.relabel(page, lang, 'mixed'); await P.feePrices(page, 50, true);
-    await page.evaluate(({ w }) => { const s = document.querySelector('.proof-line-st'); s.className = 'proof-line-st'; s.textContent = w.proofLineTeam; document.querySelector('.proof-line-sep').style.display = 'none'; }, { w });
-    await P.scrollTo(page, '.cart-item', 150); await L.save(page, `h5a-cart-mixed-after-${lang}-360`);
+    // (Q5's mixed cart line, h5a, is made by e-q5.js from a real two-sided card)
     // ---- expanded proof, plain: before / after (the size row)
     await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(800);
     await page.click('#tog-0'); await page.waitForTimeout(800);
