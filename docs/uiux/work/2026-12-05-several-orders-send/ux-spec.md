@@ -39,13 +39,13 @@ Same panel, same steps, same button. The panel simply does not mind that the ord
 | key | English | Arabic | Where |
 |---|---|---|---|
 | `pq.pick.orders.two` NEW | 2 orders: {list} | طلبين: {list} | panel's sub line, 2 orders |
-| `pq.pick.orders.few` NEW | {n} orders: {list} | {n} طلبات: {list} | 3–10 orders |
-| `pq.pick.orders.many` NEW | {n} orders: {list} | {n} طلب: {list} | 11+ orders |
+| `pq.pick.orders.few` NEW | {n} orders: {list} (3 orders) · {n} orders (4 to 10) | {n} طلبات: {list} (3) · {n} طلبات (٤–١٠) | 3 orders keep the list; 4 to 10 the count only |
+| `pq.pick.orders.many` NEW | {n} orders | {n} طلب | 11+ orders, count only |
 | `wh.ws.pc.*` (kept) | 1 piece · 2 pieces · {n} pieces | قطعة واحدة · قطعتين · {n} قطع · {n} قطعة | order heading in the list: «POD-1010 · قطعتين» |
 | `admin.expressBy` (kept) | ⚡ Express · deliver by {date} | ⚡ سريع · يوصل لحد {date} | order heading, express orders |
 | `houses.custDay` (kept) | The customer gets it by {date} | العميل لازم يستلم {date} | order heading, other orders |
 
-`{list}`: the order numbers joined with the site's separator. No other new word: the file group heading is «POD-1012 · تيشيرت · أبيض، M» (order number + today's `pieceSaid`).
+`{list}`: the order numbers, ascending, joined with the site's separator (the build sorts the ticked pieces by order number). No other new word: the file group heading is «POD-1012 · تيشيرت · أبيض، M» (order number + today's `pieceSaid`).
 
 ### 3. The day (extends `c4b-1b`)
 - Today: one line under the day box, the **earliest** customer day of the ticked pieces: «العميل لازم يستلم {date}» (`houses.custDay`); a warning when the agreed day is after it: «المعاد ده بعد ما لازم الطلب يوصل للعميل ({date}).» (`houses.afterCustomer`) (`public/js/admin.js:1436-1437`, `1443`, `1452`).
@@ -105,7 +105,7 @@ No restriction. An express order shows its tag in its heading and its own expres
 ## States to draw
 | Screen | States (360 and 1366, Arabic and English; names the approved picture it extends) |
 |---|---|
-| List and bar | `c4-after-1`: 3 pieces of 2 orders ticked, bar «٣ متعلّمين», active button (R3a's greyed frame gone). Contingent: over the cap. |
+| List and bar | `c4-after-1`: 2 pieces of 2 orders ticked, bar «قطعتين متعلّمين», active button (R3a's greyed frame gone). Contingent: over the cap. |
 | Panel top | `c4-after-2`: sub line «طلبين: POD-1010 · POD-1012»; list with an order heading per order; one order alone = unchanged. |
 | Files and day | `c4b-1a`: file headings with the order number. `c4b-1b`: days equal (today's line); days differ (earliest line); agreed day after the earliest (warning). |
 | Blanks | `c4c-1-slip`: two orders, one place, one slip, order column differs per line. «nothing» lines with order numbers. |
@@ -130,3 +130,18 @@ Card 21 drew the message with "the order said once", and card 23 kept blanks spr
 
 ## What I checked
 `src/app.js:12383-12440` (route), `:12156`, `:12255-12300` (check, record, charges), `:9735`; `src/dispatch.js:414-433`, `:122-140`; `src/warehouse-routes.js:1638-1700`, `:1740-1790`; `src/finance.js:182`, `:502`; `public/js/admin.js:1356-1375`, `:1400-1468`; `public/js/i18n.js:1320, 1754-1756, 2306-2308`; `public/js/i18n-admin-tools.js:108-127`; `src/roles.js:73-76`. Not walked in a browser.
+
+## Changes after the QA verdict
+This section wins where an older line differs.
+1. **Late order.** Its heading shows its day like any order's. `pq.pick.afterOrder` then shows for every agreed day chosen while that order is already late, and never blocks the send. Card sentence: "A late order always warns; it does not stop the send."
+2. **Sub line.** Two orders: «طلبين: {list}»; three: «{n} طلبات: {list}»; from four to ten: the count only, «٤ طلبات» / "4 orders", no colon, no list; 11 and up: «{n} طلب» / "{n} orders". Keys `pq.pick.orders.two/few/many` (rows above).
+3. **Screen readers.** The panel's title is an `h2` and «القطع المتعلّمة» an `h3` (`public/js/admin.js:1414-1416`).
+
+| Line | Reads as |
+|---|---|
+| Each order's heading in the list (2+ orders) | an `h4` under that `h3`; its pieces sit in a `role="group"` with `aria-labelledby` that heading (order number and count) |
+| File-group heading (`.q-pick-fh`) | stays a plain line; starts with the order number |
+| Day line `pq.pick.custEarliest` and warning `pq.pick.afterOrder` | `role="status"`, announced when they change while focus is on the date box (as R3a's lines in #329) |
+
+4. **Order numbers never break:** in `pq.pick.custEarliest`, `pq.pick.afterOrder` and `pq.pick.doneFrom.*` the number is `<bdi class="na-sku">{order}</bdi>`.
+5. **Not always together.** When the blanks of the ticked orders are at two places, or a piece's blank is short, the pieces still go one order at a time as today, with the approved `pq.pick.alone` line, so the yes is not read as "always together".

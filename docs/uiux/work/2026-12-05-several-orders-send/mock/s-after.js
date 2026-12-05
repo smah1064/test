@@ -32,13 +32,13 @@ const [,, which, langArg] = process.argv; const langs = langArg ? [langArg] : ['
     if (which === 's4b' || which === 's4c') { // diff: 1030 on 7 Dec
       const p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
       const warn = which === 's4c';
-      if (warn) await setDue(p, '2026-12-09');
+      if (warn) { await p.evaluate(() => { const c = document.querySelector('.na-panel .whm input[type=checkbox]'); if (c && c.checked) c.click(); }); await p.waitForTimeout(700); await setDue(p, '2026-12-09'); }
       await run(p, { sub: 'list', orders: O2({ day: '2026-12-10' }, { day: '2026-12-07' }) }, lang);
       await p.evaluate(({ e }) => { document.querySelector('.send-custday').innerHTML = e; }, { e: N.earliest(await p.evaluate(() => POD.day('2026-12-07')), 'POD-1030') });
       if (warn) await p.evaluate(({ m }) => { const n = document.querySelector('.send-panel .notice.warn'); if (n) n.innerHTML = m; else console.log('no warn'); }, { m: N.afterOrder('POD-1030', await p.evaluate(() => POD.day('2026-12-07'))) });
       const kw = await p.evaluate(() => !!document.querySelector('.send-panel .notice.warn'));
       console.log(lang, w, 'warning element:', kw);
-      await p.evaluate(S.sub(warn ? '.send-panel .notice.warn' : '#pick-due', 'center')); await p.waitForTimeout(300);
+      await p.evaluate(S.sub(warn ? '#pick-due' : '#pick-due', warn ? 'start' : 'center')); await p.waitForTimeout(300);
       await S.shot(p, warn ? 's4c-day-warn' : 's4b-day-differ', lang, w);
     }
     if (which === 's6') { // base: blanks of both orders from one place, one slip
@@ -52,12 +52,13 @@ const [,, which, langArg] = process.argv; const langs = langArg ? [langArg] : ['
       await run(p, { sub: 'list', orders: O2({ express: '2026-12-08' }, { day: '2026-12-03' }) }, lang); await panelTop(p); await p.waitForTimeout(300);
       await S.shot(p, 's8-express-late', lang, w);
       p = await S.start(b, { lang, w, pods: ['POD-1029', 'POD-1030'] });
+      await p.evaluate(() => { const c = document.querySelector('.na-panel .whm input[type=checkbox]'); if (c && c.checked) c.click(); }); await p.waitForTimeout(700);
       await setDue(p, '2026-12-08');
       await run(p, { sub: 'list', orders: O2({ express: '2026-12-08' }, { day: '2026-12-03' }) }, lang);
       const d3 = await p.evaluate(() => POD.day('2026-12-03'));
       await p.evaluate(({ e }) => { document.querySelector('.send-custday').innerHTML = e; }, { e: N.earliest(d3, 'POD-1030') });
       await p.evaluate(({ m }) => { const n = document.querySelector('.send-panel .notice.warn'); if (n) n.innerHTML = m; }, { m: N.afterOrder('POD-1030', d3) });
-      await p.evaluate(S.sub('.send-panel .notice.warn', 'center')); await p.waitForTimeout(300);
+      await p.evaluate(S.sub('#pick-due', 'start')); await p.waitForTimeout(300);
       await S.shot(p, 's8b-express-late-day', lang, w);
     }
   }

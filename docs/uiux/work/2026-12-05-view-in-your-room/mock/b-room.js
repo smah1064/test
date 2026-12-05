@@ -280,7 +280,7 @@
       void half;
     } else if (room === 'desk') {
       const ABOVE = 32, BELOW = 14;
-      k = Math.min(H / (ABOVE + BELOW), W / 58);
+      k = Math.min(H / (ABOVE + BELOW), W / 52);
       const Htot = (ABOVE + BELOW) * k;
       const oy = (H - Htot) / 2;
       X = (x) => W / 2 + s * x * k;
@@ -299,10 +299,10 @@
       pill(rx + (12 + 27) / k, 25, t25, { est: 54, free: true });
       ZONE = 8 + 12 + 22;
       // can 6.6 × 11.5, inline-start side
-      const c0 = -18.5, c1 = c0 + 6.6;
+      const c0 = -17, c1 = c0 + 6.6;
       P.push(`<g id="b-can" data-cm="6.6×11.5">` + R(c0 + 0.4, c1 - 0.4, 0, 0.6, FURN, 0.3) + R(c0, c1, 0.5, 10.9, FURN, 0.4) + R(c0 + 0.6, c1 - 0.6, 10.8, 11.5, FURN, 0.3) + line(c0 + 0.3, 3, c1 - 0.3, 3, SEAM) + line(c0 + 0.3, 8.4, c1 - 0.3, 8.4, SEAM) + '</g>');
       // pencil 17.5 cm lying, inline-end side
-      const p0 = 8.6, p1 = p0 + 17.5, ph2 = 0.8;
+      const p0 = 7.6, p1 = p0 + 17.5, ph2 = 0.8;
       P.push(`<g id="b-pencil" data-cm="17.5×0.8">` + R(p0, p0 + 1.4, 0, ph2, `fill="var(--card)" ${SEAM}`, 0.3) + R(p0 + 1.4, p1 - 2.2, 0, ph2, FURN, 0) + `<path d="M${r1(X(p1 - 2.2))},${r1(Y(0))} L${r1(X(p1))},${r1(Y(ph2 / 2))} L${r1(X(p1 - 2.2))},${r1(Y(ph2))} Z" fill="var(--card)" ${SEAM}/>` + '</g>');
       // the mug: its own picture on a white body, the handle on the inline-end side
       const mw = pw, mh = ph, m0 = -mw / 2, m1 = mw / 2;

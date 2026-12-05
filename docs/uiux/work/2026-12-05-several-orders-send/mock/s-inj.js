@@ -21,7 +21,7 @@ function inject(cfg) {
     rows.length; const g = document.createElement('div'); if (k) g.style.marginTop = '10px';
     const pcs = POD.plural('wh.ws.pc', o.n);
     const tag = o.express ? ` <span class="na-tag amber">${POD.t('admin.expressBy', { date: POD.day(o.express) })}</span>` : '';
-    const blk = cfg.sub === 'count'; // four headings: the count, then the day or the tag on its own line, the same for every order
+    const blk = true; // four headings: the count, then the day or the tag on its own line, the same for every order
     const dayTxt = !o.express && o.day ? (blk ? `<span class="muted" style="display:block">${POD.t('houses.custDay', { date: POD.day(o.day) })}</span>` : ` · ${POD.t('houses.custDay', { date: POD.day(o.day) })}`) : '';
     const tag2 = o.express ? (blk ? `<span style="display:block"><span class="na-tag amber">${POD.t('admin.expressBy', { date: POD.day(o.express) })}</span></span>` : tag) : '';
     g.innerHTML = `<p class="q-pick-fh"><bdi class="na-sku">${o.no}</bdi> <span class="muted">· ${pcs}${blk ? '' : dayTxt}</span>${blk ? dayTxt : ''}${tag2}</p><div class="na-list"></div>`;

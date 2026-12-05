@@ -161,7 +161,11 @@ function piecePlace(product, wcm, centreX, centreYcm, floorY = 690) {
     ['v10b', 'ar', { scene: 'wall', moving: true, sizeWords: '٤٠ × ٦٠ سم، عمق ٤ سم', hint: { text: t('ar', 'ar.hard'), bottom: 40 }, hintIcon: true }],
   ];
   for (const [id, lang, o] of shots) {
-    await page.setContent(frame({ lang, ...o }), { waitUntil: 'networkidle' });
+    // served from the site's own origin (a routed address), so the site's fonts load (setContent is origin null: CORS)
+    const html = frame({ lang, ...o });
+    await page.route(W.BASE + '/__a-camera', (r) => r.fulfill({ contentType: 'text/html; charset=utf-8', body: html }));
+    await page.goto(W.BASE + '/__a-camera', { waitUntil: 'networkidle' });
+    await page.unroute(W.BASE + '/__a-camera');
     await page.evaluate(() => document.fonts.ready);
     const sw = await page.evaluate(() => document.documentElement.scrollWidth);
     const small = await page.evaluate(() => [...document.querySelectorAll('button')].filter((x) => { const r = x.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).map((x) => x.textContent.trim()));
