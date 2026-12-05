@@ -197,7 +197,7 @@ test.after(async () => {
 test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark paid"', { timeout: 90000 }, async () => {
   for (const [lang, width] of [['en', 1366], ['ar', 360]]) {
     const { ctx, page } = await signIn(browser, srv, 'operations', { lang, width });
-    assert.deepStrictEqual(await visibleTabs(page), ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'approvals', 'activity', 'rights']); // wh: «المخزن» after the printers & workshops; «الخامات والمخزون» inside it (W-19)
+    assert.deepStrictEqual(await visibleTabs(page), ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'customers', 'warehouse', 'stats', 'houses', 'activity']); // (one menu order: #293; rights requests went to Catalogue: #297) wh: «الخامات والمخزون» inside «المخزن» (W-19)
     const who = await page.textContent('#admin-who');
     assert.match(who, lang === 'en' ? /Omar عمر.* · Operations/ : /Omar عمر.* · التشغيل/);
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'My requests' : 'طلباتي للموافقة');
@@ -259,7 +259,7 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
 test('Finance: orders with amounts, read-only; coupons, expenses and prices wait for an owner (toast, form as typed, badge)', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'finance');
   // (Customer accounts too: Finance reads customers and their wallets, owner's decision 6 of #67.)
-  assert.deepStrictEqual(await visibleTabs(page), ['today', 'housejobs', 'orders', 'problems', 'customers', 'stats', 'warehouse', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'activity']); // wh: (W-19)
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'approvals', 'orders', 'housejobs', 'problems', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'coupons', 'stats', 'activity']); // (#293) wh: (W-19)
   // (Everyone starts on Today now, QA #67; Finance started on Accounts.)
   assert.strictEqual(await page.isVisible('#tab-today .na-hello'), true, 'Finance starts on Today');
   assert.strictEqual(await page.textContent('#ap-tab-label'), 'My requests');
@@ -342,7 +342,7 @@ test('Finance: orders with amounts, read-only; coupons, expenses and prices wait
 test('Catalogue: Review read-only, prices read-only, a product change waits for an owner with the section as typed', { timeout: 90000 }, async () => {
   const { ctx, page, log } = await signIn(browser, srv, 'catalogue', { lang: 'ar', width: 360 });
   // (No Review: customers' proofs are Operations' work.)
-  assert.deepStrictEqual(await visibleTabs(page), ['today', 'products', 'library', 'approvals', 'activity']);
+  assert.deepStrictEqual(await visibleTabs(page), ['today', 'approvals', 'rights', 'products', 'library', 'activity']); // (#293; «طلبات الحقوق» under «العملاء»: #297)
   // (Everyone starts on Today now, QA #67; Catalogue started on Products.)
   await openTab(page, 'products');
   await page.waitForSelector('#pm-root .pm-row');

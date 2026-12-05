@@ -715,7 +715,8 @@ test('English, 1366 px: Management and Catalogue read the same screens in Englis
       assert.deepStrictEqual((await tee.locator('.pm-row-acts > *').allTextContents()).map(plain), ['⋯']);
       assert.strictEqual(await tee.locator('.pm-dots').getAttribute('aria-label'), 'More: Classic T-Shirt');
       assert.strictEqual(await tee.locator('.pm-thumb').getAttribute('aria-label'), 'Edit: Classic T-Shirt');
-      assert.deepStrictEqual((await tee.locator('.pm-pills .na-tag').allTextContents()).map(plain), [], 'no «In the shop» on rows');
+      // (No «In the shop» on rows: a tag only for what's not normal. An earlier step's change waiting to be approved may show.)
+      assert.ok(!(await tee.locator('.pm-pills .na-tag').allTextContents()).map(plain).includes('In the shop'), 'no «In the shop» on rows');
       assert.ok((await tee.boundingBox()).height < 80, 'a row is one line');
       await tee.locator('.pm-dots').click();
       assert.deepStrictEqual((await tee.locator('.pm-menu-item').allTextContents()).map(plain), ['View in the shop ↗', 'New product from this', 'Pause', 'Stop selling']);
@@ -789,8 +790,9 @@ test('Arabic, 360 px phone: Management and Catalogue, the row as a card, chips t
         };
       }, id);
       const tee = await card('tshirt');
-      assert.deepStrictEqual({ ...tee, h: undefined }, { priceUnder: true, tagsUnder: true, dotsAtEnd: true, dots: [44, 44], acts: 1, line2: 'none', h: undefined, tags: 0 });
-      assert.ok(tee.h >= 72 && tee.h <= 82, `a row without a tag (${tee.h})`);
+      // (No «على الموقع» tag; an earlier step's change waiting to be approved may show one.)
+      assert.deepStrictEqual({ ...tee, h: undefined, tags: undefined }, { priceUnder: true, tagsUnder: true, dotsAtEnd: true, dots: [44, 44], acts: 1, line2: 'none', h: undefined, tags: undefined });
+      assert.ok(tee.tags ? tee.h >= 88 && tee.h <= 102 : tee.h >= 72 && tee.h <= 82, `a row with ${tee.tags} tag(s) (${tee.h})`);
       if (who === 'owner') {
         await searchFor(page, 'mug');
         const mug = await card('mug');
@@ -1133,7 +1135,8 @@ test('#124, Arabic, 360 px phone: "⋯" on its own button above the bottom bar, 
       await page.evaluate(() => scrollTo(0, 0));
       await row(page, 'tshirt').locator('.pm-dots').click();
       const under = await menuAt(page, 'tshirt');
-      assert.ok(!under.up && Math.abs(under.gapUnder - 5) <= 1 && Math.abs(under.edge) <= 1, JSON.stringify(under));
+      // (Under its button when the list fits there; with the 44 px items of #295 it may not, and opens up: 5 px either way.)
+      assert.ok((under.up ? Math.abs(under.gapAbove - 5) <= 1 : Math.abs(under.gapUnder - 5) <= 1) && Math.abs(under.edge) <= 1, JSON.stringify(under));
       await page.keyboard.press('Escape');
       // 9. The needs chips follow the search.
       await page.fill('#pm-q', 'mug');

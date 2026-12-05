@@ -141,7 +141,7 @@ const groupChips = async (page, want) => {
 /** «اللي اتقرر» opened, and its cards (asked for when it opens) in. */
 async function openDecided(page, wait) {
   await page.click('#tab-approvals [data-apv-fold="done"] > summary');
-  await page.waitForSelector(`#tab-approvals [data-apv-fold="done"][open] ${wait}`);
+  await page.waitForSelector(`#tab-approvals [data-apv-fold="done"][open] ${String(wait).replace(/^#tab-approvals /, '')}`);
 }
 const cards = (page) => page.$$eval('#tab-approvals .apv-card', (els) => els.map((e) => `${e.dataset.ap}:${e.dataset.apSt}`));
 const card = (id) => `#tab-approvals .apv-card[data-ap="${id}"]`;

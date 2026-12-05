@@ -127,7 +127,8 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   // Today: «مشاكل من العملاء» with the one open report; it opens the tab.
   const card = page.locator('#tab-today [data-need="problemsOpen"]');
   await card.waitFor();
-  assert.match(await card.textContent(), /١[\s\S]*مشاكل من العملاء/);
+  // (Management's «اليوم»: one line, the title then its count: #289.)
+  assert.match(await card.textContent(), /مشاكل من العملاء[\s\S]*١/);
   await card.click();
   await page.waitForSelector(`#tab-problems:not([hidden]) [data-prb-open="${S.first}"]`);
   assert.strictEqual((await page.textContent('#tab-problems [data-prb-chip="open"] small')).trim(), '١');
