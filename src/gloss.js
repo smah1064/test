@@ -56,8 +56,14 @@ const idOf = (v) => (v && typeof v === 'object' ? v.id : v);
  */
 function problem(product, { color, options } = {}, on) {
   if (!options || typeof options !== 'object') return null;
-  const choice = options && idOf(options.gloss);
-  if (choice == null || choice === '' || choice === 'none') return null;
+  const raw = options.gloss;
+  if (raw == null || raw === '' || raw === 'none') return null;
+  // Only a plain id (text) or the stored { id } object is a gloss choice. Anything else (a list, a number, true…) is refused,
+  // switched on or off: `idOf` read a list as "no gloss chosen" and cleanOptions then turned ["front"] into "front", so a
+  // hand-made order got the gloss at the sample price while it was switched off (QA #322, 5 Dec 2026).
+  const choice = typeof raw === 'string' ? raw : raw && typeof raw === 'object' && !Array.isArray(raw) && typeof raw.id === 'string' ? raw.id : null;
+  if (choice === null) return 'badOption';
+  if (choice === '' || choice === 'none') return null;
   if (!on) return 'badOption';
   const cfg = product && rules.config(product.id);
   if (!cfg || !product.raisedGloss) return 'badOption';

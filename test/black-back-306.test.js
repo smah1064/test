@@ -106,3 +106,20 @@ test('a side with the black background AND a text is a normal charged side; a cl
   assert.strictEqual(f.status, 201, JSON.stringify(f.body));
   assert.ok(!(f.stored.sides || []).some((s) => s.blackOnly), 'a text flagged blackCard is not a rect: the back is charged');
 });
+
+// The main chat's check on #319 (5 Dec 2026): "a black front-only card costs the same as a white one plus black's paper price".
+// Read against the white card's own price and the served paper price, not against fixed numbers, at two pack sizes.
+test('a black card with only its front designed costs a white front-only card plus the black paper\'s price (100 and 500 cards)', async () => {
+  const { paperPrice } = require('../src/products');
+  for (const size of ['100', '500']) {
+    const white = await design('matte', { front: [TEXT] }, size);
+    const black = await design('black', { front: [BLACK, TEXT], back: [BLACK] }, size);
+    assert.strictEqual(white.status, 201, JSON.stringify(white.body));
+    assert.strictEqual(black.status, 201, JSON.stringify(black.body));
+    const w = (await quote(white.id)).items[0].price;
+    const b = (await quote(black.id)).items[0].price;
+    const paper = paperPrice(biz(), 'black', size);
+    assert.ok(paper > 0, `the black paper has a price for ${size} cards`);
+    assert.strictEqual(b, w + paper, `${size} cards: black front-only ${b} = white front-only ${w} + paper ${paper}`);
+  }
+});
