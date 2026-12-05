@@ -65,6 +65,8 @@
       S.objs[p.id] = obj;
       S.boxes = S.boxes || {};
       S.boxes[p.id] = { left: at.left, top: at.top, w, h };
+      S.mmBoxes = S.mmBoxes || {};
+      S.mmBoxes[p.id] = b;
     }
     await wait(300);
     // (the editor's own handlers may have re-measured a new object: each one is put back on its part's box)
@@ -83,7 +85,12 @@
       const r = main ? c.getRetinaScaling() : 1;
       cx.save();
       cx.setTransform(r, 0, 0, r, 0, 0);
-      const res = A.draw(cx, art, { view: S.view, passes: S.passes, paper: 'white', x, y, marks: main, hide: S.hide });
+      // the corner picture of the whole item: the print at full strength, foils as their flat colour, clear gloss as its print
+      // (ds-check-customer 7.7.6); the design area: the layer's own view
+      const small = {};
+      if (!main) Object.keys(S.passes).forEach((id) => { if (/foil/.test(S.passes[id] || '')) small[id] = S.passes[id]; });
+      if (S.photo) photo(cx, x, y, art.mm, main && S.view === 'finishes' ? 0.5 : 1);
+      const res = A.draw(cx, art, { view: main ? S.view : 'print', passes: main ? S.passes : small, paper: 'white', x, y, marks: main, hide: S.hide });
       cx.restore();
       if (!main) return;
       S.res = res;
@@ -93,6 +100,28 @@
     E.setGlossLayer(true); await wait(150); E.setGlossLayer(false);
     numbers(lh.cases.main.pack);
     await wait(200);
+  }
+
+  /** f13 only: a photo on the letterhead (a drawn street, not a real picture; the sample design itself has none). */
+  const PHOTO = { x: 0, y: 62, w: 70, h: 46 };
+  function photo(cx, x0, y0, mm, alpha) {
+    const ar = S.lang !== 'en', px = (ar ? lh.size.wMm - 14 - PHOTO.w : 14) * mm + x0, py = PHOTO.y * mm + y0, w = PHOTO.w * mm, h = PHOTO.h * mm;
+    cx.save(); cx.globalAlpha = alpha;
+    const g = cx.createLinearGradient(0, py, 0, py + h); g.addColorStop(0, '#cfe3f1'); g.addColorStop(1, '#f1e7d6');
+    cx.fillStyle = g; cx.fillRect(px, py, w, h);
+    [[0.08, 0.38, 0.2, '#8fa3b5'], [0.3, 0.16, 0.26, '#6f8597'], [0.58, 0.3, 0.18, '#9aaec0'], [0.78, 0.46, 0.16, '#7d92a4']].forEach((b) => { cx.fillStyle = b[3]; cx.fillRect(px + b[0] * w, py + b[1] * h, b[2] * w, h - b[1] * h); });
+    cx.restore();
+  }
+  async function addPhoto() {
+    const R = E.rects().trim, mm = R.w / lh.size.wMm, ar = S.lang !== 'en';
+    const cv = document.createElement('canvas'); cv.width = 700; cv.height = 460;
+    const cx = cv.getContext('2d'); cx.fillStyle = '#8fa3b5'; cx.fillRect(0, 0, 700, 460);
+    const o = new fabric.Image(cv, { left: R.x + (ar ? lh.size.wMm - 14 - PHOTO.w : 14) * mm, top: R.y + PHOTO.y * mm, opacity: 0, objectCaching: false });
+    o.set({ scaleX: (PHOTO.w * mm) / 700, scaleY: (PHOTO.h * mm) / 460 });
+    c.add(o); S.objs.photo = o; S.photo = true;
+    await wait(300);
+    o.set({ originX: 'left', originY: 'top', angle: 0, left: R.x + (ar ? lh.size.wMm - 14 - PHOTO.w : 14) * mm, top: R.y + PHOTO.y * mm }); o.setCoords();
+    c.discardActiveObject(); c.requestRenderAll();
   }
 
   /** The sample pack in the top bar and the total in the buy bar (1,000 sheets is not a pack today). */
@@ -176,6 +205,60 @@
     return S.fit;
   }
 
+  /**
+   * The design close up (today's own zoom, as a pinch gives it): the sheet at `pxPerMm` on screen. The editor's zoom figure is
+   * counted from the fit it would make now (the pill's room alone); returned as `zoom`. Then the stage is scrolled so that
+   * `at(sheetBox, stageBox)` -> { x, y } (a point of the sheet, screen px) sits at `to` -> { x, y } (screen px).
+   */
+  async function zoom(pxPerMm, place) {
+    const stage = $('stage');
+    const run = (z) => {
+      const opts = st.product.options, emb = st.product.embroidery;
+      st.product.options = opts.filter((x) => x !== S.glossOpt); st.product.embroidery = true;
+      st.zoom = z / 0.8; $('zoom-out').disabled = false; $('zoom-out').click();
+      st.product.options = opts; st.product.embroidery = emb;
+    };
+    await wait(350);
+    c.wrapperEl.style.top = '';
+    run(1); await wait(300);
+    const base = (E.rects().trim.w * c.viewportTransform[0]) / lh.size.wMm;
+    const z = Math.min(8, pxPerMm / base);
+    run(z); await wait(700);
+    const box = () => { const vt = c.viewportTransform, T = E.rects().trim, cr = c.lowerCanvasEl.getBoundingClientRect(); return { x: cr.left + T.x * vt[0] + vt[4], y: cr.top + T.y * vt[3] + vt[5], w: T.w * vt[0], h: T.h * vt[3], mm: (T.w * vt[0]) / lh.size.wMm }; };
+    if (place) {
+      const sr = stage.getBoundingClientRect();
+      const p = place(box(), { x: sr.left, y: sr.top, w: sr.width, h: sr.height });
+      stage.scrollLeft += p.from.x - p.to.x; stage.scrollTop += p.from.y - p.to.y;
+      await wait(120);
+      // (what the stage could not scroll to is made up by the canvas's own offset, as in fit())
+      const q = place(box(), { x: sr.left, y: sr.top, w: sr.width, h: sr.height });
+      const dx = Math.round(q.to.x - q.from.x), dy = Math.round(q.to.y - q.from.y);
+      if (dx || dy) { c.wrapperEl.style.top = dy + 'px'; c.wrapperEl.style.left = dx + 'px'; }
+    }
+    c.requestRenderAll();
+    await wait(700); // (the corner picture is drawn 250 ms after the last render)
+    S.zoom = { figure: Math.round(z * 100), base: Math.round(base * 100) / 100, mm: Math.round(box().mm * 100) / 100 };
+    return S.zoom;
+  }
+  /** A part's box on screen now (from the art's mask), for placing a close-up. */
+  function partBox(id, sheet) {
+    const b = S.mmBoxes[id];
+    return { x: sheet.x + b.x * sheet.mm, y: sheet.y + b.y * sheet.mm, w: b.w * sheet.mm, h: b.h * sheet.mm };
+  }
+  /**
+   * The corner picture as the design-system check sizes it on a phone (7.7.6, proposed): the picture at most 80 px (today's
+   * code draws it at 96); the button's size is finish.css's. The frame round what is on screen is scaled with the picture.
+   */
+  function corner() {
+    const box = $('overview'), cv = $('overview-canvas'), view = $('overview-view');
+    if (!box || box.hidden) return null;
+    const s = Math.min(1, 80 / Math.max(cv.width, cv.height));
+    cv.style.width = cv.width * s + 'px'; cv.style.height = cv.height * s + 'px';
+    if (!view.dataset.fa) { ['left', 'top', 'width', 'height'].forEach((k) => { view.style[k] = parseFloat(view.style[k]) * s + 'px'; }); view.dataset.fa = '1'; }
+    const r = box.getBoundingClientRect(), b = $('overview-all').getBoundingClientRect();
+    return { card: [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)], button: [Math.round(b.width), Math.round(b.height)] };
+  }
+
   /** The words and parts the mock writes over today's, last thing before a picture. */
   function dress(o) {
     o = o || {};
@@ -215,9 +298,10 @@
   async function last() {
     S.seen = (st.issues || []).map((i) => i.key || i.type || i.id || '?');
     st.issues = [];
+    if (S.keep) { numbers(S.dressed.total); const h = $('method-pill').querySelectorAll('.side-tab'); if (h[1]) h[1].textContent = t('finish.layer'); c.requestRenderAll(); await wait(150); return; }
     dress(S.dressed);
-    c.requestRenderAll();
-    await wait(150);
+    if (!$('overview').hidden) { await wait(450); S.corner = corner(); }
+    else { c.requestRenderAll(); await wait(150); }
   }
 
   /** Percent of the sheet each finish in use covers, counted from the drawing (a foil's colours together). */
@@ -240,7 +324,7 @@
   const addedText = (pass, price, qty) => t('finish.added', { finish: D.passName(pass, S.lang), price: D.money(price, S.lang), for: t('qty.copiesFor.many', { n: D.num(qty, S.lang) }) });
 
   /** What the last render drew: each finished part's tier and shorter side, and the sheet's box. */
-  const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { fit: S.fit, issues: S.seen, sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth }; };
+  const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { fit: S.fit, zoom: S.zoom, close: S.close, corner: S.corner, issues: S.seen, sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth }; };
 
-  window.FAE = { S, init, layer, passes, select, strip, fit, dress, last, coverage, worst, toast, addedText, report, numbers, label, wait, t };
+  window.FAE = { S, init, layer, passes, select, strip, fit, zoom, partBox, corner, addPhoto, dress, last, coverage, worst, toast, addedText, report, numbers, label, wait, t };
 })();

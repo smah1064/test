@@ -176,3 +176,17 @@ dialog.move-ask .ma-foot .btn { flex: 1 1 130px; min-height: 48px; }
   dialog.move-ask { width: 100%; max-width: none; max-height: 70dvh; margin: auto 0 0; border-radius: 18px 18px 0 0; }
   dialog.move-ask .ma-foot { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
+
+/* ---- 12. The corner picture's button on a phone (variant of .overview / .overview-all, styles.css 1373-1380; ds-check-customer
+   7.7.6, proposed): as the way back from a close-up it is a thumb's target. The picture is at most 80 px there (the script's). ---- */
+@media (max-width: 900px) {
+  .overview { gap: 4px; }
+  .overview-all { min-height: 44px; padding: 0 8px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .overview-all:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+}
+
+/* ---- 13. The text-style row greyed while its word carries a foil (variant of .fx-chip, styles.css 610-612; spec 6.4): the
+   dashed look of every greyed choice, never half strength. The reason (finish.fxOff) is a .gloss-why under the row. ---- */
+.fx-chip[aria-disabled="true"] { background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--ink-3); box-shadow: none; cursor: not-allowed; }
+.fx-chip[aria-disabled="true"] .fx-sample { color: var(--ink-2); background: none; text-shadow: none; -webkit-text-stroke: 0; -webkit-text-fill-color: currentColor; filter: none; }
+.el-strip .strip-scroll + .gloss-why { margin-top: 6px; }

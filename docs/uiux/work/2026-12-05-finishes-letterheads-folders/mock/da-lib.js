@@ -47,6 +47,13 @@ function sampleItem(it, number) {
   if (it.sizeLabel && typeof it.sizeLabel === 'object') it.sizeLabel = label;
   if (s.paper === 'black' && it.color && typeof it.color === 'object') Object.assign(it.color, { id: 'black', name: { en: D.papers.black.name[0], ar: D.papers.black.name[1] }, hex: D.papers.black.hex });
 }
+/** Remembers the sample items' ids as the page's own answers name them. */
+function note(page, v) {
+  if (Array.isArray(v)) return v.forEach((x) => note(page, x));
+  if (!v || typeof v !== 'object') return;
+  if (v.id && v.productId && v.orderNumber && Array.isArray(v.sides)) page.items[String(v.orderNumber).replace(/\D/g, '') + ':' + v.productId] = v.id;
+  Object.keys(v).forEach((k) => note(page, v[k]));
+}
 function walk(v, lang, shown) {
   if (Array.isArray(v)) { for (let i = 0; i < v.length; i++) v[i] = walk(v[i], lang, shown); return v; }
   if (v && typeof v === 'object') {
@@ -71,6 +78,7 @@ async function open(browser, o) {
   await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); localStorage.setItem('lang', l); } catch (e) { /* private mode */ } }, lang);
   const page = await ctx.newPage();
   page.errors = [];
+  page.items = {}; page.seen = {};
   page.lang = lang; page.role = role; page.w = w; page.h = h;
   let patch = o.patch || null;
   page.setPatch = (fn) => { patch = fn; };
@@ -84,6 +92,9 @@ async function open(browser, o) {
     if (!/json/.test(res.headers()['content-type'] || '') || res.status() !== 200) return route.fulfill({ response: res });
     let json;
     try { json = JSON.parse(await res.text()); } catch (e) { return route.fulfill({ response: res }); }
+    const short = req.url().replace(BASE, '');
+    page.seen[short.split('?')[0]] = JSON.parse(JSON.stringify(json));
+    note(page, json);
     json = walk(json, lang, WHO[role]);
     if (patch) { const out = patch(req.url().replace(BASE, ''), json); if (out !== undefined) json = out; }
     const headers = Object.assign({}, res.headers()); delete headers.etag; delete headers['content-length'];
@@ -103,14 +114,18 @@ async function tab(page, id) {
   await page.evaluate((id) => { const b = document.querySelector('[data-tab="' + id + '"]'); if (b) b.click(); }, id);
   await page.waitForTimeout(1200);
 }
-/** The id of a sample item on the local copy: orderNo 1042 | 1047, productId 'letterhead' | 'folders'. */
-async function itemId(page, orderNo, productId) {
-  return page.evaluate(async ({ n, productId }) => {
-    const tok = (() => { try { return JSON.parse(sessionStorage.getItem('pod-admin') || 'null'); } catch (e) { return null; } })();
-    const btn = [...document.querySelectorAll('[data-toggle-item]')];
-    for (const b of btn) { const row = b.closest('.queue-row, .na-row, li, article, section, div'); if (row && row.textContent.indexOf('POD-' + n) >= 0) { const img = row.querySelector('img'); void tok; void img; } }
-    return null;
-  }, { n: orderNo, productId });
+/** The id of a sample item on the local copy (read from the page's own answers): orderNo 1042 | 1047, productId 'letterhead' | 'folders'. */
+const itemId = (page, orderNo, productId) => page.items[orderNo + ':' + productId] || null;
+/** Opens a sample item's job card (the side panel) from «الإنتاج». */
+async function openJob(page, orderNo, productId) {
+  if (!itemId(page, orderNo, productId)) await tab(page, 'queue');
+  const id = itemId(page, orderNo, productId);
+  if (!id) throw new Error('no item ' + orderNo + ' ' + productId + ' on the local copy: seed it first (da-seed.sh)');
+  if (!(await page.$('[data-toggle-item="' + id + '"]'))) await tab(page, 'queue');
+  await page.evaluate((id) => document.querySelector('[data-toggle-item="' + id + '"]').click(), id);
+  await page.waitForSelector('#na-panel.na-panel-job .na-panel-body');
+  await page.waitForTimeout(700);
+  return id;
 }
 /** The shared files on a real page: the customer's side's first, then the dashboard's, then the frame's own (paths in mock/). */
 async function inject(page, own = []) {
@@ -205,4 +220,4 @@ async function save(page, name, o = {}) {
 }
 const failures = () => failed;
 
-module.exports = { chromium, open, tab, inject, freeze, check, save, failures, seed, itemId, WHO, BASE, SCRATCH, HERE, IMG, D, fs, path };
+module.exports = { chromium, open, tab, openJob, inject, freeze, check, save, failures, seed, itemId, WHO, BASE, SCRATCH, HERE, IMG, D, fs, path };

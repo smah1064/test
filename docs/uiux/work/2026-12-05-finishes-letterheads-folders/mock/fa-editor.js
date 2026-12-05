@@ -63,15 +63,83 @@ const FRAMES = {
     await F.fit(108);
     F.dress(d);
     F.toast(F.addedText('raisedfoil-gold', 1100, 1000));
+  } },
+  // f07: four finishes placed, nothing chosen: the chip, the one meter row (the worst), small parts at the size floor
+  f07: { width: 360, run: async (o) => {
+    const F = window.FAE;
+    await F.layer(o.layer || 'finishes'); F.passes(o.main);
+    const d = { check: 'check.ok', total: 4900, chip: { count: 4, price: 3400 }, meter: F.worst() };
+    F.dress(d); const fit = await F.fit(144); F.dress(d);
+    if (!o.zoom) return;
+    // the same letterhead at 300% of this fit (ruling 19): the sheet's head under the corner picture, the logo's side in view
+    const ar = F.S.lang !== 'en';
+    await F.zoom(fit.sheet.mm * o.zoom, (sheet, stage) => ({ from: { x: ar ? sheet.x + sheet.w : sheet.x, y: sheet.y }, to: { x: ar ? stage.x + stage.w - 10 : stage.x + 10, y: stage.y + 258 } }));
+  } },
+  // f07 (a) and (b), question 13 (spec 15.4): the company name chosen, the finish row open, «لمعة بارزة 3D» just tapped
+  f07q: { width: 360, run: async (o) => {
+    const F = window.FAE, D = window.FINISH_DATA, P = window.FINISH_PARTS;
+    await F.layer('finishes'); F.passes({ logo: 'raisedfoil-gold', name: 'raisedgloss' }); await F.select('name');
+    F.strip(P.opts({ lang: F.S.lang, partName: F.label('name'), chosen: 'raisedgloss', prices: D.letterhead.finishPrices[1000], inUse: ['raisedgloss', 'raisedfoil'] }) +
+      (o.close ? '' : '<p class="gloss-why">' + P.esc(F.t('finish.zoomHint')) + '</p>'));
+    const d = { check: 'check.ok', total: 3500, chip: { count: 2, price: 2000 }, floatBar: false };
+    F.dress(d);
+    if (!o.close) { await F.fit(108); F.dress(d); return; }
+    // (b): the smallest zoom that brings the name's shorter side to 28 px, its longer side at most the screen less 48 px;
+    // the name and its mark 8 px clear of the corner picture: under it when it is wider than the room beside it
+    const b = F.S.mmBoxes.name;
+    const mm = Math.min(28 / Math.min(b.w, b.h), (window.innerWidth - 48) / Math.max(b.w, b.h));
+    await F.zoom(mm, (sheet, stage) => { const n = F.partBox('name', sheet); return { from: { x: n.x + n.w / 2, y: n.y }, to: { x: stage.x + stage.w / 2, y: stage.y + 250 + 8 + 8 } }; });
+    F.S.close = { nameMm: [Math.round(b.w * 10) / 10, Math.round(b.h * 10) / 10], pxPerMm: Math.round(mm * 100) / 100 };
+  } },
+  // f16: Print layer with the four finishes in place: the print at full strength, each finish in its look
+  f16: { width: 360, run: async (o) => {
+    const F = window.FAE, P = window.FINISH_PARTS;
+    await F.layer('print'); F.passes(Object.assign({}, o.main, o.foilWord ? { tagline: 'raisedfoil-gold' } : {}));
+    const d = { check: 'check.ok', total: 4900, chip: { count: 4, price: 3400 }, meter: F.worst(), floatBar: o.fx ? false : undefined };
+    if (o.fx) {
+      // the text-style row (today's own strip) for the tagline: «ذهبي» renamed on these two products (question 12); greyed
+      // with its reason while the word carries a foil
+      await F.select('tagline');
+      document.querySelector('#el-bar [data-el="fx"]').click(); await F.wait(500);
+      const strip = document.getElementById('el-strip');
+      const gold = strip.querySelector('[data-fx="gold"]');
+      gold.querySelector('small').textContent = F.t('fx.gold.print');
+      if (o.foilWord) {
+        strip.querySelectorAll('.fx-chip').forEach((c) => { c.classList.remove('active'); c.setAttribute('aria-pressed', 'false'); c.setAttribute('aria-disabled', 'true'); });
+        strip.insertAdjacentHTML('beforeend', '<p class="gloss-why">' + P.esc(F.t('finish.fxOff')) + '</p>');
+      }
+      const sc = strip.querySelector('.strip-scroll'); sc.scrollLeft = F.S.lang === 'en' ? sc.scrollWidth : -sc.scrollWidth;
+    }
+    F.dress(d); await F.fit(144); F.dress(d);
+  } },
+  // f13 (a): a photo selected: the whole grid greyed, with the reason
+  f13a: { width: 360, run: async (o) => {
+    const F = window.FAE, D = window.FINISH_DATA, P = window.FINISH_PARTS;
+    await F.addPhoto(); await F.layer('finishes'); F.passes(o.main); await F.select('photo');
+    F.strip(P.opts({ lang: F.S.lang, partName: D.t(D.folder.parts[3].label, F.S.lang), chosen: 'plain', prices: D.letterhead.finishPrices[1000], inUse: ['spotuv', 'raisedgloss', 'raisedfoil', 'hotfoil'], allOff: true }) + '<p class="gloss-why">' + P.esc(F.t('finish.photo')) + '</p>');
+    const d = { check: 'check.ok', total: 4900, chip: { count: 4, price: 3400 }, floatBar: false };
+    F.dress(d); await F.fit(108); F.dress(d);
+  } },
+  // f13 (b): the layers list (today's sheet): the finish-only line tagged, a small part (the 9 pt address) picked from it
+  f13b: { width: 360, run: async (o) => {
+    const F = window.FAE, P = window.FINISH_PARTS, c = window.__editor.canvas;
+    await F.layer('finishes'); F.passes(o.main);
+    document.querySelector('[data-more="layers"]').click(); await F.wait(700);
+    const row = (id) => document.querySelector('#layers li[data-i="' + c.getObjects().indexOf(F.S.objs[id]) + '"]');
+    const line = row('line').querySelector('.lname');
+    line.outerHTML = '<span class="l-name">' + line.outerHTML + '<span class="gloss-ltag" aria-label="' + P.esc(F.t('finish.only')) + '">' + P.esc(F.t('finish.only.short')) + '</span></span>';
+    row('address').classList.add('active');
+    F.S.dressed = { total: 4900, check: 'check.ok' }; F.numbers(4900);
+    F.S.keep = true;
   } }
 };
 
 /** Shoots one frame. Returns { errors, report } or { skipped }. */
-async function shoot(browser, { shop, lang, img, frame, out, height, arg }) {
+async function shoot(browser, { shop, lang, img, frame, out, height, arg, cropTo }) {
   const f = FRAMES[frame];
   const o = await open(browser, { shop, lang, width: f.width, height: height || (f.width < 500 ? 780 : 768) });
   if (o.skipped) return o;
-  await o.page.evaluate(f.run, arg || null);
+  await o.page.evaluate(f.run, Object.assign({ main }, arg || {}));
   await o.page.waitForTimeout(700);
   await o.page.evaluate(() => window.FAE.last());
   const report = await o.page.evaluate(() => window.FAE.report());
@@ -82,7 +150,8 @@ async function shoot(browser, { shop, lang, img, frame, out, height, arg }) {
     const strip = document.getElementById('el-strip');
     return { cut, small, dir: document.documentElement.dir, strip: strip && !strip.hidden ? Math.round(strip.getBoundingClientRect().height) : 0 };
   });
-  await o.page.screenshot({ path: path.join(img, out + '.png') });
+  const clip = cropTo ? await o.page.evaluate((sel) => { const e = document.querySelector(sel); const r = e.getBoundingClientRect(); return { x: 0, y: 0, width: window.innerWidth, height: Math.min(window.innerHeight, Math.round(r.bottom + 150)) }; }, cropTo) : undefined;
+  await o.page.screenshot({ path: path.join(img, out + '.png'), clip });
   await o.ctx.close();
   return { errors: o.errors, report, checks };
 }
