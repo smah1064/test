@@ -205,9 +205,15 @@
     FD.band(ctx, x + art.w - e, y + e, e, art.h - 2 * e, o);
     if (art.spine) {
       const sx = (art.spine.x - art.spine.bandMm) * art.mm, sw = (art.spine.w + 2 * art.spine.bandMm) * art.mm;
+      // today's fold band (editor.js glossPaintBands): #e3e6ec at full strength, and the fold itself as a dash-dot line
+      // (1.5 px --ink-2, 8 3 2 3); a folder's spine has two folds
       ctx.save();
-      ctx.fillStyle = 'rgba(227,230,236,.85)';
+      ctx.fillStyle = '#e3e6ec';
       ctx.fillRect(x + sx, y + e, sw, art.h - 2 * e);
+      ctx.strokeStyle = '#4a5160';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([8, 3, 2, 3]);
+      [art.spine.x, art.spine.x + art.spine.w].forEach((f) => { ctx.beginPath(); ctx.moveTo(x + f * art.mm, y + e); ctx.lineTo(x + f * art.mm, y + art.h - e); ctx.stroke(); });
       ctx.restore();
     }
   }

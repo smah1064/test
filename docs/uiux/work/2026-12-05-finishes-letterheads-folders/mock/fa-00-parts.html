@@ -24,6 +24,8 @@
   .fa-thumb canvas { border: 1px solid var(--line); border-radius: 8px; flex: none; }
   .fa-art { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
   .fa-art figure { margin: 0; text-align: center; font-size: 12px; color: var(--ink-2); }
+  .fa-looks-row { display: flex; gap: 6px; }
+  .fa-looks-row canvas { border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
   .fa-art canvas { display: block; margin: 0 auto 4px; box-shadow: 0 0 0 1px var(--line); }
 </style>
 </head>
@@ -134,10 +136,13 @@ FA.ready(async function () {
   // 10. the looks on the canvas, in short (the key f14 has them all)
   const word = p(lh.companyShort), rtl = FA.ar;
   FA.section(page, ['The looks on the canvas, in short (all of them: the key, f14)', 'الأشكال على مساحة التصميم باختصار (كلها في المفتاح، f14)'], 'FINISH_DRAW.paint', [
-    { cap: ['The four finishes on white: 28 px and more (with the mark), 12 to 27 px, under 12 px', 'الأربع تشطيبات على الأبيض: 28 px وأكتر (بالعلامة)، من 12 لـ 27، أقل من 12'], body: (function () {
-      const d = document.createElement('div'); d.className = 'fa-key-row';
-      ['spotuv', 'raisedgloss', 'hotfoil-gold', 'raisedfoil-gold'].forEach((x) => { const col = document.createElement('div'); col.style.display = 'grid'; col.style.gap = '4px';
-        [['700 40px Cairo', 60], ['700 22px Cairo', 40], ['700 9px Cairo', 24]].forEach((f) => col.appendChild(FD.sample(x, { text: word, font: f[0], rtl, w: 80, h: f[1], k: 2 }))); d.appendChild(col); });
+    { cap: ['The four finishes on white, at the three sizes of the size floor: 28 px and more (with the mark), 12 to 27 px, under 12 px (outline and flat fill, no pattern)', 'الأربع تشطيبات على الأبيض، بالتلات مقاسات: 28 px وأكتر (بالعلامة)، من 12 لـ 27، أقل من 12 (خط وتعبئة سادة من غير نقشة)'], body: (function () {
+      const d = document.createElement('div'); d.className = 'fa-looks';
+      ['spotuv', 'raisedgloss', 'hotfoil-gold', 'raisedfoil-gold'].forEach((x) => {
+        d.appendChild(FA.el('<p class="fa-key-name">' + P.named(x.split('-')[0] === x ? x : x, L, { short: true }) + '</p>'));
+        const row = document.createElement('div'); row.className = 'fa-looks-row';
+        [['700 44px Cairo', 150], ['700 26px Cairo', 104], ['700 12px Cairo', 66]].forEach((f) => row.appendChild(FD.sample(x, { text: word, font: f[0], rtl, w: f[1], h: 62, k: 2 })));
+        d.appendChild(row); });
       return d; })() }
   ]);
 

@@ -28,13 +28,13 @@ function tickDialog(cfg) {
   const ok = form.querySelector('.ask-form-btns [value=ok]'); const msg = form.querySelector('.ask-form-msg');
   // paper, no blank of ours (§10.9): the note and the printer's radio without «الخامة السادة»
   if (note && !cfg.keepNote) note.textContent = N['prb.remakeNoteNoBlank'];
-  const sp = cfg.keepNote ? null : form.querySelector('[name=pays][value=house] ~ span'); if (sp) sp.textContent = fill(N['house.paysHouseNoBlank'], { house: '⁨Cairo Print House⁩' });
+  const sp = form.querySelector('[name=pays][value=house] ~ span'); if (sp) sp.textContent = fill(N['house.paysHouseNoBlank'], { house: '⁨Cairo Print House⁩' });
   const h3 = form.querySelector('h3'); if (h3) h3.innerHTML = h3.innerHTML.replace(/⁦?(POD-\d+)⁩?/, '<bdi style="white-space:nowrap">$1</bdi>');
   P.fit(dlg);
   const hints = [P.words[lang].whichHint].concat(cfg.pickList ? [fill(cfg.W.pickN, { list: cfg.pickList })] : []);
   const cost = document.createElement('p'); cost.className = 'na-note g-cost';
   const field = P.buildTicks({ kind: cfg.kind, rows: cfg.rows, ticks: cfg.ticks, lang, hints, legend: cfg.legend, total: cfg.remade ? (n, of, l, words) => (n === 1 && of === 1 ? cfg.W.remadeOne : fill(cfg.W.remadeTotal, { pieces: words, of: POD.num(of) })) : undefined,
-    onChange: (copies, counts, n) => { ok.textContent = n > 0 ? fill(cfg.W.okN, { count: fill(TW[cfg.kind][n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many'], { n: POD.num(n) }) }) : POD.t('prb.remakeOk'); paintCost(n); } });
+    onChange: (copies, counts, n) => { if (cfg.keepOk) { paintCost(n); return; } ok.textContent = n > 0 ? fill(cfg.W.okN, { count: fill(TW[cfg.kind][n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many'], { n: POD.num(n) }) }) : POD.t('prb.remakeOk'); paintCost(n); } });
   (radios || msg).insertAdjacentElement('beforebegin', field.el);
   function paintCost(n) {
     if (!cfg.amounts || n === 0) { cost.remove(); return; }
@@ -105,7 +105,7 @@ function bandInPage(a) {
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]); const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const T = a.T; const row = document.querySelector(a.queued ? '.queue-row' : '.queue-row.is-making'); if (!row) return 'no row';
   // only the remade copies on the chip (×٢), as H's r13 / r16 do for the counter field
-  row.querySelectorAll('.qty-sum .qty-chip > span b').forEach((x) => { x.textContent = POD.num(2); });
+  const tw = document.createTreeWalker(row.querySelector('.qty-sum') || row, NodeFilter.SHOW_TEXT); let tn; while ((tn = tw.nextNode())) { if (/×\s*[٠-٩0-9]+\s*$/.test(tn.nodeValue)) tn.nodeValue = tn.nodeValue.replace(/×\s*[٠-٩0-9]+\s*$/, '×' + POD.num(2)); else if (/^\s*[٠-٩0-9]+\s*$/.test(tn.nodeValue) && tn.parentElement.closest('.qty-chip')) tn.nodeValue = POD.num(2); }
   if (a.queued) { const r = row.querySelector('.jl-redo'); if (r) r.textContent = T.row; return r ? 'row ok' : 'no jl-redo'; }
   const pill = 'class="pill" style="background:var(--tone-info-bg);color:var(--tone-info-ink);white-space:normal;max-width:100%;overflow-wrap:anywhere;line-height:1.4"';
   const band = document.createElement('div'); band.className = 'na-note'; band.setAttribute('role', 'note'); band.style.cssText = 'display:grid;gap:6px;margin:8px 0 4px;max-width:560px';
@@ -135,7 +135,7 @@ FR.r27 = async (b) => {
     const p = await queue(b, { queued: false }); await p.setViewportSize({ width: 360, height: 780 });
     await p.evaluate(() => document.querySelector('.queue-row.is-making [data-redo]').click()); await p.waitForTimeout(800);
     const ta = await p.$('dialog.ask-form[open] textarea'); if (ta) await ta.fill('الاسم لسه باهت');
-    console.log(await inPage(p, tickDialog, { kind: 'names', rows: nameRows([2, 17]), ticks, amounts: true, remade: true, keepNote: true }));
+    console.log(await inPage(p, tickDialog, { kind: 'names', rows: nameRows([2, 17]), ticks, amounts: true, remade: true, keepNote: true, keepOk: true }));
     await p.waitForTimeout(400); await L.save(p, name);
     if (name === 'r27-ar-360') { await p.evaluate(dlgEnd); await p.waitForTimeout(250); await L.save(p, 'r27-end-ar-360'); }
     await p.context().close();

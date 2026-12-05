@@ -171,3 +171,61 @@ same moment, charge +EGP 70."
   Caption for the card writer: AR «عينة منفصلة: بلاغ تاني على مج واحد. الخطوة زي النهارده من غير سؤال القطع.» · EN "A separate
   sample: another report, on one mug. The step is today's, with no pieces question." (The same holds for r7's cards report,
   also 4:40 pm, whose time is hidden behind the dialog.)
+
+## R2. Names lists and photo sets (ux-spec §11, ds-check "R2", ruling 18), 5 Dec evening
+
+### Shared parts added first (`mock/pieces-shared.css` / `.js`; `mock/PIECES-READY-R2` written, usage in `PIECES-READY` point 6)
+| Part | What it is | Tokens / rules |
+|---|---|---|
+| `.ap-tick` (on `.ap-row`) | the tick row: a `<label>` row (box 22 px at the start, `accent-color: --accent`), ≥ 44 px; ticked = `--accent-soft` fill, name 700 | focus ring on the row (`:has(input:focus-visible)`, 2 px `--accent`); logical properties only |
+| name clamp | `.ap-tick .ap-name`: `-webkit-line-clamp: 2` until ticked, in full when ticked (ruling 18 c); full name = the label's text, `title` too | tested: a 3-line name shows 2 lines (41 of 61 px) unticked, 61 px ticked |
+| `.ap-no` | «#١٢», a `<bdi dir="ltr">`, `--ink-3` 13 px | without `dir="ltr"` it read «١٢#» in Arabic |
+| `.ap-thumb` / `.is-none` | 52 px, radius 8, `#f1f3f6`, `object-fit: contain` (help.css:108 copied); a failed one is the same empty box with a `--line` border; the `<img alt="">` is swapped on `error` | ruling 18 b |
+| `.ap-copies` (inside `.ap-tick`) | a ticked photo with copies > 1: «كام نسخة فيها المشكلة؟» on its own line, then the shared stepper with «من ٣» beside it; starts at 1 (ruling 18 f) | question beside the stepper wrapped to 3 lines at 360, so it got its own line |
+| `.ap-search` | `<label>` (14 px 700 `--ink`) + `<input type="text">` 44 px, 16 px, `inputmode` search / numeric; «كلهم فيهم المشكلة» (`.btn.ap-all`) beside it from 821 px, under it below | no `type=search`; Arabic digits fold to Latin, hamza / ة / ى folded; names match any cell, photos match the number's start |
+| `.ap-chosen` + `.ap-clear` | one `.na-note` (`role=status`): Management = the total in 700 and the names in `--ink-2` in brackets; her form (`note: 'chosen'`) = «اخترت …», hidden at none; «شيل الكل» a 44 px link-button in `--accent` | ruling 18 d |
+| `.ap-more` | «اعرض {n} كمان» (`.btn.btn-block`), the rows box's last item, {n} = the smaller of 50 and what is left; focus stays on it | |
+| her sheet | `.help-sheet .ask-pieces:has(.ap-tick) .ap-rows { max-height: 50vh; overflow-y: auto }`: the only `.help-sheet` rule in the shared file; counters keep ruling 14 | ruling 18 a |
+| `PiecesMock.buildTicks()` | ticks kept in a Map outside the DOM (search and paging never lose them); 50-row pages; search above 10 rows; returns `{ el, counts, total, ticked, of, reveal, set, search, showMore, words }`; `total` option for `remake.totalRemade` | the same name twice reads «أحمد علي #١٢» in every list |
+In Arabic the row details are joined by «، », never «·»: next to Arabic digits the middle dot reads as the digit zero («٣٠ نسخ» for «· ٣ نسخ»).
+
+### Data (scratch only, my server from /home/user/test, read only)
+`g-data-r2`: empty folder from order 1003, `mock/g-seed-r2.js` (F's `f-seed-r2.js` names and photos, plus the two team members, her two reports through the order page's API, price list), then ONE patch, `mock/g-r2-patch.js`: every time of the run 11 hours earlier and her reports to 4:37 pm (the seed ran at about 7:14 pm). `g-data-r2-queued` / `g-data-r2-check`: copies, `mock/g-seed-r2-redo.js` remakes the names item through today's API (and, for `-check`, sends it and takes it back). Thumbnails are the real ones the set made from `public/img/lifestyle/`; photo 21's points at a number the set does not have, so it fails (the only console error in r25 / r29-thumb: that 404, on purpose).
+
+### Frames (img/; each opened, `scrollWidth` = width; sign-in name replaced by «الإدارة»)
+- **r24** Management's step, names: `r24-ar-1366`, `r24-ar-360`, `r24-rowsend-ar-360` (rows box at its end: «اعرض ١٠ كمان»), `r24-end-ar-360` (dialog at its end: «على حساب مين؟», the charge line, the sticky foot).
+- **r25** photos: `r25-ar-360` (photo 12 ticked, its stepper on the second line), `r25-end-ar-360`. Total «هتتعمل تاني: صورتين (نسختين) من ٣٦ (٧، ١٢)».
+- **r26** the maker's WhatsApp: `r26-names-ar-360`, `r26-names-en-360`, `r26-photos-ar-360`, `r26-photos-en-360` (today's real message from `src/dispatch.js`, the new lines marked). Texts below.
+- **r27** the check, faulty again: `r27-ar-360` (the 2 remade names, none ticked, «لسه ما اخترتش ولا اسم من ٢»), `r27-one-ar-360` («هتتعمل تاني: اسم واحد من الـ٢ اللي رجعوا (منى سامي)»), `r27-end-ar-360`. The button keeps «فيه مشكلة: يتعاد» (ruling 13).
+- **r28** `r28-row-ar-360` (the amber line «يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)», chip ×٢), `r28-band-ar-360` («إعادة: افحص الاسمين دول بس», «الأسامي: منى سامي، يوسف عادل», «من أصل ٦٠ قطعة»).
+- **r29** edge states: `r29-longoff-ar-360` / `r29-long-ar-360` (#27 not ticked / ticked), `r29-twice-ar-360` (search «أحمد», #١٢ ticked, #٤٠ not), `r29-thumb-ar-360` (photo 21 the empty box), `r29-nomatch-ar-360` («مفيش اسم بالكلام ده.», «كلهم» off while the search has text), `r29-none-ar-360` / `r29-noneend-ar-360` (nothing ticked, «اختار اسم واحد على الأقل.» in the foot), `r29-more-ar-360` / `r29-moreend-ar-360` (all 60 shown, sticky foot holds).
+
+### r26 texts (Arabic, English; the photos message the same shape)
+```
+🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد. القطع دي بس:
+*الكود:* 1031-01-01
+📋 الأسامي اللي تتعاد بس (٢ من ٦٠): منى سامي، يوسف عادل.
+*الكمية:* ٢
+*المشكلة:* الطباعة مش زي التصميم
+*على حسابكم زي ما اتفقنا: من غير حساب جديد.*
+• الأسامي اللي تتعاد (PDF، صفحة لكل نسخة): https://…
+📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم ×١)، ١٢ (١٣ × ١٨ سم ×١).   • الصور اللي تتعاد (ZIP، فولدر لكل مقاس)
+
+📋 Only these names are remade (2 of 60): منى سامي, يوسف عادل   · Quantity: 2 · What was wrong: The print doesn't match the design
+📷 Only these photos are remade: 7 (10 × 15 cm ×1), 12 (13 × 18 cm ×1)   · Photos to remake (ZIP, a folder per size)
+```
+Photo 12 is ×1 (her report: one copy of 12), not the spec's example «١٢ (١٣ × ١٨ سم ×٢)».
+
+### Choices of mine the UX designer or the chief of staff may want to confirm (no wording invented beyond these)
+1. Management's legend uses `help.whichNames` / `help.whichPhotos` (no Management-only key in §11.5).
+2. The fixed hint for photos reads «العميل اختار: ٧، ١٢» (the numbers only).
+3. Button: `prb.remakeOkN` with the counted names / photos: «اعمل اسمين تاني», «اعمل صورتين تاني» (photos counted in photos, not copies).
+4. All names ticked: «هتتعمل تاني: الـ٦٠ كلهم» (no list). «كلهم فيهم المشكلة» on photos ticks every copy.
+5. The check band's title for names: `remake.check.two` in names, «إعادة: افحص الاسمين دول بس» / "Remake: check these 2 names only".
+6. Management's one note sits above the rows box (with the search), not under it as the counters' total does, so it never scrolls away with the rows.
+7. Photo search matches the start of the number («٢» shows 2 and 20–29).
+
+### Could not do / left
+- The two-line clamp never shows at 360 in the dashboard dialog: the sample's long name, and even a 60-character name (today's cut), fit two lines there. It does work (checked at a 240 px box). So r29 shows the long name not ticked and ticked, not a «…».
+- The 404 of photo 21's thumbnail is on purpose (r25, r29-thumb); no other console errors.
+- A stray scratch data folder `/g-data-r2` was made by a mistyped command of mine (an unset variable); the safety check refused my `rm -rf` of it, so it is still there for someone to remove. It holds only an empty made-up shop (no order).

@@ -20,3 +20,24 @@
 12. **A late order always warns and never blocks** (QA item 3): the spec and the card say so in one sentence each.
 13. **QA items 1, 2, 6, 7 go to the UI designer** (the «عند المطابع والورش» frame after a mixed send; the chosen day visible with its warning; equal headings in two-order frames; the message's markers with a legend). **Items 3, 4, 5, 9, 11 go to the UX designer** (spec edits).
 14. English sub line: the frames show "2 orders: POD-1029 · POD-1030" (a middle dot, the site's usual separator in English); the Arabic keeps «،» as in ruling 6. The card quotes the frames. In the message picture the new lines are marked with dashed dark outlines and a legend under the phone (not blue rings). In s4c and s8b the blanks-slip box is unticked so the day, the day line and the warning fit in one phone frame; the button there reads «إرسال».
+
+## After the build note's check (5 Dec 2026, 19:25 Cairo time)
+
+Verdict on handoff.md: ready with fixes (handoff-check.md, 14 points). All are accepted. Rulings on the ones left to me:
+
+A. **Arabic separator next to a number is «،», never « · »** (the writing guide and `admin.js` 9-13), on the
+   dashboard's headings and "nothing" lines AND in the new several-orders message's per-order lines: « · ٣ قطع»
+   reads as «٣٠ قطع». This corrects one mark in the frames Management saw; he is told in one line. English keeps
+   " · ". The express tag follows the row's pill: «⚡ سريع، يوصل…».
+B. **Today's one-order message line «*الطلب:* POD-1010 · ٣ قطع» (card 21, live) has the same fault.** It is outside
+   this design: it is listed in the note's "outside this design" part only after Management says so, as a fault to
+   send to the main chat.
+C. **The real limit today is 20 pieces in one send** (the warehouse's check, `src/warehouse-routes.js` 1614), not
+   the 50 the card named. The note says 20 as today's fact, makes the biggest case 20, adds "21 ticked", and leaves
+   raising the limit as a point for the main chat and the Warehouse chat. Management is told in one line.
+D. **"One order at a time, as today"** is quoted from the card as he read it; our reading (today's real fallback is
+   one piece at a time) is labelled as ours, with every fallback case the code has.
+E. Everything in "does NOT cover" beyond the card's own item, the new activity-log sentence and "orders with no day
+   are left out" are labelled as ours.
+F. The post opens with his OK to send (filled in only when he gives it) and quotes card S1 in full, as the earlier
+   follow-ups on #286 did.
