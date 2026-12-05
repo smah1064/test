@@ -19,7 +19,7 @@ async function prep(lang) {
 const clearToast = (p) => p.evaluate(() => { const tr = document.getElementById('toast-root'); if (tr) tr.innerHTML = ''; });
 async function chooseBoth(p) { await p.evaluate(() => document.querySelector('.gloss-chip[data-choice=both]').click()); await p.waitForTimeout(800); await clearToast(p); }
 async function noPill(p) { await p.evaluate(() => { const gn = document.getElementById('gloss-note'); if (gn) { gn.hidden = true; gn.style.display = 'none'; } const e = document.getElementById('method-pill'); if (e) { e.hidden = true; e.style.display = 'none'; } }); }
-async function teamSideNote(p, t) { await p.evaluate((t) => { const m = document.querySelector('[data-method]'); const f = m && m.closest('.field'); if (!f) return; f.innerHTML = '<p class="gt-help" role="status" style="margin:0">' + t + '</p>'; }, t); }
+async function teamSideNote(p, t) { await p.evaluate((t) => { const f = document.getElementById('method-field'); if (!f) return; f.innerHTML = '<p class="gt-help" role="status" style="margin:0">' + t + '</p>'; }, t); }
 (async () => {
   for (const lang of langs) {
     const X = T[lang], W2 = H.P.W2[lang], A = ATX[lang];

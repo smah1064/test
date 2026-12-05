@@ -27,6 +27,7 @@ if (process.argv[2] === 'patch') {
     const b = await T.chromium.launch(); const p = await T.open(b, { lang, w, h: 1500, role: 'ops' });
     await p.evaluate(() => document.querySelector('[data-tab="housejobs"]').click()); await p.waitForTimeout(2500);
     console.log(await p.evaluate(() => { const el = [...document.querySelectorAll('h2,h3,b,strong')].find((e) => /الأمل/.test(e.textContent) && e.children.length < 3 && e.closest('#tab-housejobs, [id*=housejobs], main')); if (el) { el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -80); return 'found'; } return 'none'; }));
+    if (w === 360) await p.evaluate(() => { const e = [...document.querySelectorAll('*')].filter((x) => x.children.length === 0 && /1001-01-01/.test(x.textContent)).pop(); if (e) { e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -90); } });
     await p.waitForTimeout(500); await S.shot(p, 's7b-at-houses', lang, w); await b.close();
   })();
 }

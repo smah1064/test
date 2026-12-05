@@ -116,7 +116,10 @@ async function sheet(page, { lang, os, editor }) {
     </div>`;
     d.querySelector('h3').textContent = w.title;
     d.querySelector('.fly-close').setAttribute('aria-label', w.close);
-    d.querySelector('.ar-how').textContent = w.how;
+    // the English words in the Arabic line are isolated (<bdi>) so the sentence keeps its order
+    const how = d.querySelector('.ar-how');
+    const m = w.how.match(/^(.*?)(“Open in browser”)(.*)$/);
+    if (m) { how.append(document.createTextNode(m[1])); const bi = document.createElement('bdi'); bi.textContent = m[2]; how.append(bi, document.createTextNode(m[3])); } else how.textContent = w.how;
     if (editor) d.querySelector('.ar-copy-design').textContent = w.copyDesign;
     else { d.querySelector('input').value = link; d.querySelector('.ar-copy').textContent = w.copy; }
     const room = d.querySelector('.ar-room');
@@ -152,6 +155,8 @@ async function designButtons(page, lang) {
     p.className = 'muted small ar-sub';
     p.textContent = w.sub;
     stage.appendChild(p);
+    // the row stays at the picture's bottom corner: above the sub-line, which is in the card's flow under the picture
+    row.style.bottom = (p.offsetHeight + 10 + 14) + 'px';
   }, { w: { btn: t(lang, 'ar.btn'), sub: t(lang, 'ar.btnSub'), cube: CUBE.replace('<path d="M12 2', '<path d="M12 2') } });
 }
 async function productButton(page, lang) {
@@ -195,13 +200,13 @@ async function roomWithQr(page, { lang, product, size, colour, qrState }) {
   await W.addChoices(page, { product, size, colour, lang });
   await W.addColourNote(page, { lang, product });
   const box = await page.evaluate(() => { const r = document.getElementById('pv-body').getBoundingClientRect(); return { w: r.width, h: r.height }; });
-  const panelW = 312; const gap = 20; const pad = 16;
+  const panelW = 312; const gap = 20; const pad = 12;
   const roomW = Math.floor(box.w - panelW - gap - pad * 2);
   const capH = 52;
   const roomH = Math.floor(box.h - pad * 2 - capH);
   const svg = R.bRoom({ product, sizeId: size, room: 'living', lang, width: roomW, height: roomH, colour, flat, lines: true });
   const cap = R.caption({ product, sizeId: size, room: 'living', lang });
-  const panel = Q.panel({ lang, titleKey: 'ar.qr.title', state: qrState, url: 'https://ebda3.me/editor?share=sample' });
+  const panel = Q.panel({ lang, titleKey: 'ar.qr.title', state: qrState, url: 'https://ebda3.me/editor?share=sample', codePx: 192 });
   await page.evaluate(({ svg, cap, note, panel, roomW, roomH, pad, gap }) => {
     const body = document.getElementById('pv-body');
     [...body.children].forEach((c) => { c.style.display = 'none'; });
@@ -242,7 +247,7 @@ const frames = {
     for (const [lang, width, entry, product] of [['ar', 360, 'editor', 'poster'], ['en', 360, 'design', 'canvaswide'], ['ar', 1366, 'editor', 'poster'], ['en', 1366, 'design', 'canvaswide']]) {
       const { ctx, page } = await ctxFor(b, lang, width);
       const s = S[product];
-      await window3d(page, { entry, lang, product, size: s.size, colour: s.colour });
+      await window3d(page, { entry, lang, product, size: s.size, colour: s.colour, button: width < 700 ? 'ar' : 'room' }); // a computer has no AR: «شوفه في أوضة»
       await shot(page, 'v4', lang, width);
       await ctx.close();
     }
@@ -368,7 +373,7 @@ const frames = {
   async v25(b) {
     for (const [lang, width] of [['ar', 360], ['en', 360], ['ar', 1366], ['en', 1366]]) {
       const one = await ctxFor(b, lang, width);
-      await window3d(one.page, { entry: 'design', lang, product: 'canvas', size: '40x60', colour: 'wrap', buttonStyle: 'plain', order: true, onlyTabs: ['3d', 'room'] });
+      await window3d(one.page, { entry: 'design', lang, product: 'canvas', size: '40x60', colour: 'wrap', button: width < 700 ? 'ar' : 'room', buttonStyle: 'plain', order: true, onlyTabs: ['3d', 'room'] });
       await one.page.evaluate(() => document.fonts.ready);
       const rect = await one.page.evaluate(() => { const r = document.querySelector('#pv .pv-box').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
       const png = await one.page.locator('#pv .pv-box').screenshot();

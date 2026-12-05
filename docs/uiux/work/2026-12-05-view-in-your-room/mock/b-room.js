@@ -268,8 +268,8 @@
       // slippers, 28 cm, toes to the mat, inline-end side below it
       const sl = (cx, d0) => {
         const L0 = d0, L1 = d0 + 28, w = 10;
-        // a sole: rounded toe (towards the wall), narrower heel
-        const p = `M${r1(X(cx))},${r1(Y(D(L0)))} C${r1(X(cx + w / 2))},${r1(Y(D(L0)))} ${r1(X(cx + w / 2))},${r1(Y(D(L0 + 6)))} ${r1(X(cx + w / 2))},${r1(Y(D(L0 + 10)))} L${r1(X(cx + w / 2 - 1))},${r1(Y(D(L1 - 5)))} C${r1(X(cx + w / 2 - 1))},${r1(Y(D(L1)))} ${r1(X(cx - w / 2 + 1))},${r1(Y(D(L1)))} ${r1(X(cx - w / 2 + 1))},${r1(Y(D(L1 - 5)))} L${r1(X(cx - w / 2))},${r1(Y(D(L0 + 10)))} C${r1(X(cx - w / 2))},${r1(Y(D(L0 + 6)))} ${r1(X(cx - w / 2))},${r1(Y(D(L0)))} ${r1(X(cx))},${r1(Y(D(L0)))} Z`;
+        // a sole: rounded toe (towards the wall), narrower heel; the heel curve's control points sit so it reaches L1 exactly
+        const p = `M${r1(X(cx))},${r1(Y(D(L0)))} C${r1(X(cx + w / 2))},${r1(Y(D(L0)))} ${r1(X(cx + w / 2))},${r1(Y(D(L0 + 6)))} ${r1(X(cx + w / 2))},${r1(Y(D(L0 + 10)))} L${r1(X(cx + w / 2 - 1))},${r1(Y(D(L1 - 5)))} C${r1(X(cx + w / 2 - 1))},${r1(Y(D(L1 + 5 / 0.75 - 5)))} ${r1(X(cx - w / 2 + 1))},${r1(Y(D(L1 + 5 / 0.75 - 5)))} ${r1(X(cx - w / 2 + 1))},${r1(Y(D(L1 - 5)))} L${r1(X(cx - w / 2))},${r1(Y(D(L0 + 10)))} C${r1(X(cx - w / 2))},${r1(Y(D(L0 + 6)))} ${r1(X(cx - w / 2))},${r1(Y(D(L0)))} ${r1(X(cx))},${r1(Y(D(L0)))} Z`;
         return `<path d="${p}" fill="var(--tone-neutral-bg)" ${OUT}/>` + R(cx - w / 2 + 0.6, cx + w / 2 - 0.6, D(L0 + 7), D(L0 + 12), `fill="var(--card)" ${SEAM}`, 1.5);
       };
       const sd = m0 + ph + 20;
