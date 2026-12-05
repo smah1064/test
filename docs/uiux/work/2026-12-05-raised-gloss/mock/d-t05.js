@@ -8,7 +8,7 @@ const BUILD = async ({ src, lang }) => {
   const art = mkc(); art.getContext('2d').drawImage(im, 0, 0);
   const d = art.getContext('2d').getImageData(0, 0, W, H);
   const mk = mkc(), mx = mk.getContext('2d'), md = mx.createImageData(W, H);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; const dark = d.data[i] < 110 && d.data[i + 1] < 110 && d.data[i + 2] < 125; const inName = lang === 'ar' ? (x > 540 && y > 170 && y < 305) : (x > 420 && y > 170 && y < 300); const inLogo = x > 110 && x < 380 && y > 110 && y < 380; if (dark && (inName || inLogo)) { md.data[i + 3] = 255; } }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; const dark = d.data[i] < 110 && d.data[i + 1] < 110 && d.data[i + 2] < 125; const inName = lang === 'ar' ? (x > 540 && y > 170 && y < 305) : (x > 420 && y > 100 && y < 245); const inLogo = x > 110 && x < 380 && y > 110 && y < 380; if (dark && (inName || inLogo)) { md.data[i + 3] = 255; } }
   mx.putImageData(md, 0, 0); mx.fillStyle = '#000'; mx.beginPath(); mx.arc(246, 246, 120, 0, 7); mx.fill(); // the whole logo disc shines
   const ring = (ctx, col, r) => { const t = mkc(), x = t.getContext('2d'); for (let a = 0; a < 16; a++) x.drawImage(mk, Math.cos(a / 16 * 6.283) * r, Math.sin(a / 16 * 6.283) * r); x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'destination-out'; x.drawImage(mk, 0, 0); ctx.drawImage(t, 0, 0); };
   const only = mkc(), ox = only.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, W, H);

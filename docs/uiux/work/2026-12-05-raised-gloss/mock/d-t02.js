@@ -9,7 +9,7 @@ async function cartTeam(page, lang) {
     const meta = document.querySelector('.cart-item .meta'); meta.insertAdjacentHTML('beforeend', `<br>${cart}`);
     document.getElementById('subtotal').textContent = m(430); document.getElementById('total').textContent = m(505);
     document.getElementById('bar-total').textContent = m(505);
-    const po = document.getElementById('place-order'); po.textContent = po.textContent.replace(/[‎‏]?[\d٠-٩][\s\S]*$/, '') + m(505);
+    const po = document.getElementById('place-order'); const mm = m(505); po.textContent = po.textContent.replace(/[\u200e\u200f]?(EGP\s*)?[\d\u0660-\u0669][\s\S]*$/, '') + mm;
   }, { cart: W.cart });
 }
 (async () => {
