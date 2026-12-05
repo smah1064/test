@@ -96,3 +96,9 @@ He sent a screenshot of the proof page's line «حواف الكارت ممكن �
 > Also dont need this line. Remove it
 
 So `black.edge` is not shown on the proof page (nor anywhere else): this is his "no to the edge line" of B4. With the help line under the paper choices already gone, the customer's screens say nothing about a white line on the cut edges. The approved picture b04b (part 4, "your decision") still shows the line; it is kept as he saw it, and the build file says the line is not built.
+
+## Sent (5 Dec 2026, about 07:20 Cairo)
+
+With his "After you finish. Send it": the second build file (`handoff-2.md`, checked: `check-2.md`, 29 rows applied) is posted on #306 as comment 7432505195, addressed to the «editor» chat ([editor] parts) and the main chat ([main] parts), and a pointer is on #307.
+
+Owed to him as pictures first (not built from the file): the field in the admin panel where the fee is changed; the checkout's words for a team item's delivery date (F8); the other items of the file's "Not in this file" list.
