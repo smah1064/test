@@ -1894,7 +1894,7 @@
   }
   // Big picture when the mouse is over a thumbnail (all sides of the item).
   function zoomAttr(item) {
-    return `data-zoom="${esc(JSON.stringify(item.sides.map((s) => s.previewUrl)))}"`;
+    return `data-zoom="${esc(JSON.stringify(item.sides.map((s) => s.previewUrl).filter(Boolean)))}"`; // ed: raised gloss (#306): a gloss layer has no picture (previewUrl null)
   }
 
   /**
