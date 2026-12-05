@@ -36,3 +36,8 @@ Filenames of this designer: `h2a/h2b-chip-*`, `h3a-locked`, `h3b-dark-logo`, `h4
 4. `check.okTeam` starts with «✓» in the spec; the chip is `.idle` without it (ds-check Q2).
 5. The check chip is `white-space: nowrap` in the stage; fits at 360 today, wrap rule needed for safety.
 6. The desktop toast action is 32 px; drawn at 44.
+
+## Fix after the consistency check (ds-consistency.md fix 2, ruling 2)
+Re-shot: `h3a-locked-{ar,en}-360` and `h4a-front-done-{ar,en}-360`. `h4a-front-done-*-1366` unchanged (its toast is already at the page's normal desktop place).
+- Toast rules the build gets: (1) `.toast-action { min-height: 44px; min-width: 44px; white-space: nowrap; flex: none }` on all widths; (2) on phones `#toast-root { bottom: calc(84px + env(safe-area-inset-bottom)) }`, just above the price bar, as in h5d. In the frames: `#toast-root { bottom: 84px !important }`.
+- h3a honest result: at that place the toast covers the last list row. The tapped row «خلفية سودا» was 669 px bottom against the toast top at 630 (606 in English), so it was covered. Drawn with the list scrolled to its end after adding `padding-bottom` (toast height + 12 px) to `#layers`; the row then ends at 591 (567 in English), visible above the toast. The build needs this: while a toast shows, the sheet's scroll list gets bottom padding of the toast's height (+12 px), or a permanent bottom padding of about 90 px on `.panel-scroll`, so the last row can always be scrolled above the toast. Without it the last row cannot be scrolled out from under it.
