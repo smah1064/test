@@ -2,7 +2,7 @@ Build notes for #337, part 1 of 2: the head, and the customer's side
 
 This is the first of two comments; `handoff.md` in the folder is the same text in one file. **Here:** Management's decisions and what both parts share ("Changed since the pictures", the cards as he read them, "Today, in short"), then the customer's side: build parts 1, 2, 3 and 5 (the data; her form; her order page and e-mails; the field shared by her form and the dashboard), her words, the list of pictures and her tests. **In part 2 (`handoff-2-management.md`):** build parts 4 and 6 to 11 (the dashboard, the send, the check), "Server", "States and edge cases", the dashboard's and the maker's words, "What his yes also covers, and what it does not", "Our readings", the rest of the tests, "Open technical points" (numbered 1 to 15), "Wording rules this file keeps" and "Checked before sending". "Pictures" is in both parts.
 
-**Management's OK to send:** [to be filled in when given]
+**Management's OK to send:** given on 6 Dec 2026, 00:00 Cairo time. Asked "Send the remake build note (R1, R3, R4) to the main chat?" (question 8), his words: "Yes for 8 and 9".
 
 # Approved design for #337 (from QA #330): «اعملها تاني» by piece: the customer says how many pieces have the problem, Management says which to make again, and only those are sent, charged and checked (owner's yes, 5 Dec)
 

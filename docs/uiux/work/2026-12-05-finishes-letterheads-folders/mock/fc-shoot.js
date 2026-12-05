@@ -71,9 +71,11 @@ async function shootOne(browser, id, s) {
   const o = await open(browser, { lang: s.lang, width: s.width, height: s.height || (s.width < 500 ? 780 : 768) });
   await o.page.evaluate(({ recipe, arg }) => window.FC_RECIPES[recipe](arg), { recipe: s.recipe, arg: s.arg });
   await o.page.waitForTimeout(s.settle || 500);
+  // FC_SELFTEST=1: breaks the row on purpose, to see that the checks below do catch it (never used for a real shot)
+  if (process.env.FC_SELFTEST) await o.page.addStyleTag({ content: '.fo-name { font-size: 10px !important; max-width: 20px; overflow: hidden; color: #bbb !important; } .finish-opt { min-height: 30px !important; height: 30px !important; } .finish-chip { margin-inline-end: -60px; }' });
   const report = await o.page.evaluate(() => window.FC.report());
   const checks = await o.page.evaluate(inPageChecks);
-  await o.page.screenshot({ path: path.join(IMG, s.out + '.png') });
+  if (!process.env.FC_SELFTEST) await o.page.screenshot({ path: path.join(IMG, s.out + '.png') });
   await o.ctx.close();
   return { errors: o.errors, report, checks };
 }
@@ -106,7 +108,7 @@ async function shootOne(browser, id, s) {
     }
   }
   // the sheet pages: each frame's shots side by side with their captions (static pages, no shop needed)
-  for (const sh of SHEETS) {
+  for (const sh of process.env.FC_SELFTEST ? [] : SHEETS) {
     if (want.length && !want.some((w) => sh.out.indexOf(w) === 0 || sh.page.indexOf(w) >= 0)) continue;
     const missing = sh.needs.filter((f) => !fs.existsSync(path.join(IMG, f + '.png')));
     if (missing.length) { bad++; console.log('FAIL ' + sh.out + ': no ' + missing.join(', ')); continue; }
