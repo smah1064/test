@@ -104,3 +104,34 @@ It is one part on both sides: same `.ap-tick` row (box 22 px at the start, ticke
 - **«كلهم» on photos ticks every copy:** sets each stepper to its maximum, not 1 (ruling 18 f starts a single tick at 1). Acceptable if «شيل الكل» resets them to 1; say it in the notes.
 
 I did not edit the mock, the frames, `src/` or `public/`; no commit, push or post.
+
+---
+
+## r30–r38 (the piece step in «عند المطابع والورش» and a plan's part), 5 Dec
+
+Checked: all frames r30–r38 (contact sheets, then zoomed), ux-spec §12, rulings 23a/24, notes-G "r30–r38", `g-r30.js` and the shared `pieces-shared.css/js`. Contrast from tokens.
+
+### Verdict: CONSISTENT
+No frame needs a fix. They use the same parts as r18 and r3, in the same order and look, and G invented nothing: the pieces field (`.ask-pieces` through `PiecesMock.build`, `pieces-fit` dialog, sticky head «تتعمل تاني», `.na-note` total), the `.ask-radios` / `.ask-radio` «على حساب مين؟» (44 px rows, accent radio), the charge line (`.na-note` neutral, Management only), `.ask-form-msg` for errors, `.btn` / `.btn-primary` buttons sized to their words. Today's titles, notes, reason fields and buttons are left as they are. The only new words are the two forced notes (`hj.bad.notePieces`, `hj.bad.notePlanPieces`), which are plain text in today's note slot.
+
+### Answers
+- **Radio drawn into dialog A in today's radio markup: acceptable.** It is the same markup `askForm` already makes for a `type:'radio'` field (`admin.js:3174`, `.ask-radios` / `.ask-radio`, `admin-shell.css:298-302`). In the build, A only needs `paysField(...)` added to its `fields` (as «مشاكل العملاء» and B already do) and the frame is what you get. Nothing is invented; the hand-made ids (`askf-9-*`) are a mock detail.
+- **Operations (r32):** radio shows the maker only, no «علينا إحنا», no charge line: same as r5.
+- **Plan's part (r33, r34, r35):** rows capped at that part's counts («من ٨» navy, red, heather; «من ١٥» white and black), total «قطعة واحدة من ٨»: same field, fewer lines.
+- **Contrast:** `--bad` error on white 5.62:1; `--ink-3` «من ٤» on white 5.35:1; note text `--ink` / `--ink-2` on `#eceef3` 15.0 / 6.86:1. No new colour.
+- **44 px:** stepper buttons, radio rows, both footer buttons ≥ 44. **Focus:** none left on in any frame; the stepper has today's ring from `pieces-shared.css`; one ring only (no double ring on the radios).
+- **Direction:** RTL right in all, LTR in r38 (stepper `dir="ltr"` only); Arabic digits in Arabic, Latin in English; no «·» beside Arabic digits; «المطبعة/الورشة» in the radio.
+- **r37, two errors in one message line:** both sentences sit in the one `.ask-form-msg` (`role="alert"`) above the buttons, in the sticky foot, as in r9: reason's sentence first (its field is first), then `remake.pickOne`. Fine. For the build: focus goes to the first failing field (the reason box), as today's check does.
+
+### Differences between the two dialogs that the build note should settle (not frame fixes)
+1. **Reason field:** A is a textarea (300 chars), B a one-line field. Today's; leave. The pieces field and the radio come after it in both.
+2. **Titles and button words** are three different families: A «إيه المشكلة؟» / «رجّعها للإنتاج» (plan: «رجّعها تتبعت تاني»), B «فيها مشكلة» / «فيها مشكلة», check card «إيه المشكلة فيه؟» + house / «فيه مشكلة: يتعاد». Today's; leave, but list them in the build note so nobody "fixes" one without the others.
+3. **One piece (r36, mug):** the radio is added, no pieces field and **no charge line**. This matches the approved r6 (the mug dialog had no charge line either), so keep it. The gap is real though: with «علينا إحنا» chosen on a one-piece job, Management sees no «+٤٥»; say in the build note whether the charge line should show for one piece too (a one-line change; I recommend it for Management only, and it needs a one-piece variant of `remake.cost.*`).
+4. **Charge line in A and B** appears only when the pieces field does (r30, r31, r33, r34); same rule as r3.
+5. **Radio maker's name** breaks inside the brackets at 360 («(Cairo Print / House)»): today's `paysField`, as in r18; already on the list for the main chat with Management's OK.
+
+### Nice-to-have (no re-shoot)
+- r35 (1366): the panel under the dialog is today's page; nothing to change.
+- `r32-top-ar-360`: shows the dialog opened mid-scroll (the reason box cut at the top); fine as a "top" shot but a caption "scrolled" would help the card writer.
+
+I did not edit the mocks, frames, `src/` or `public/`; no commit, push or post; I started no servers.
