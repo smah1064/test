@@ -46,3 +46,8 @@
 @media (max-width: 999px) { .dc-jl-dl dd { margin-bottom: 8px; } .dc-jl-dl .fin-in { width: 100%; } }
 /* the total takes the dialog's whole line (today's `.fin-totals` is 420 px at the end of a page) */
 .fin-dlg .fin-live > .fin-totals { max-width: none; }
+
+/* ---- (f) the black card's two rule lines on the item's page: a long line keeps its text beside its icon. Today's own fix
+   for a long `.whm .rule` (admin-warehouse-in.css:100, admin-warehouse-count.css:30), which the item's page lacks ---- */
+.whm .rule[data-d] { flex-wrap: nowrap; align-items: flex-start; }
+.whm .rule[data-d] > span:last-child { min-width: 0; }

@@ -186,7 +186,8 @@ const withPlan = (f) => (url, json) => {
   item.house = null;
   item.plan = {
     done: false,
-    parts: [Object.assign({ id: 'A', lines: [{ key: 0, qty: 1 }], pieces: 1, show: [{ size: item.size, color: item.color, qty: 1 }] }, sug, { id: 'A' })],
+    // (the part's words as dashboard Lot A's plan frames d22 and d60 say them: one pack of the sample order's 5,000)
+    parts: [Object.assign({ id: 'A', lines: [{ key: 0, qty: 1 }], pieces: 1, show: [{ size: item.size, color: item.color, qty: 1 }], packText: { en: '1 pack (5,000 copies)', ar: 'باكو واحد (٥٬٠٠٠ نسخة)' } }, sug, { id: 'A' })],
     steps: steps.map((st, i) => ({ id: 's' + (i + 1), process: 'paper', sides: [side] })),
     jobs: steps.map((st, i) => {
       const s = f.plan.states[i];

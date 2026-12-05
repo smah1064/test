@@ -41,7 +41,7 @@ row, Ceramic Mug, 1 piece, express. "Row" = one row of «مستني يتبعت»
 | 19 | A refusal with a number | `sendManyFew` (`src/i18n.js:176`) | «علّم قطعتين أو أكتر عشان تبعتهم مع بعض.» | **rows** |
 | 20 | Sentences with the word and no number | `pq.pick.waOnly` = `sendManyEmail`, `pq.pick.whoHelp`, `pq.pick.alone`, `sendManyAway` | «القطع مع بعض بتتبعت على الواتساب دلوقتي…» · «…بتعمل كل القطع دي» · «الخامة السادة بتاعة القطع دي…» · «قطعة من دول عند مطبعة أو ورشة فعلًا…» | the rows, loosely |
 
-So eight places put a number on "piece" meaning a row (1, 3, 6, 10, 13, 14, 15, 17, and 19), next to four that put
+So nine places put a number on "piece" meaning a row (1, 3, 6, 10, 13, 14, 15, 17 and 19), next to four that put
 a number on real pieces (7, 8, 12, 16). The one-order send of cards 4 and 21 has the same clash: it shares the
 title, the bar, the result line and the message's lines 14 and 15.
 
@@ -162,6 +162,7 @@ BEFORE                                          AFTER
 
 *القطعة ١ من ٢: تيشيرت كلاسيك*                →  *الشغلانة ١ من ٢: تيشيرت كلاسيك*
 *اللون / المقاس:* رمادي، L ×٣                     (the same)
+*أماكن الطباعة:* …                                (the same)
 *الكمية:* ٣                                       (the same)
 *الملفات:* …
 
@@ -170,6 +171,7 @@ BEFORE                                          AFTER
 
 *القطعة ٢ من ٢: مج سيراميك*                   →  *الشغلانة ٢ من ٢: مج سيراميك*
 *اللون / المقاس:* أبيض، ٣٢٥ مل                    (the same)
+*أماكن الطباعة:* …                                (the same)
 *الكمية:* ١                                       (the same)
 *الملفات:* …
 

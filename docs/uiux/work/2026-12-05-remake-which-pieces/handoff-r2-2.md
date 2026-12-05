@@ -106,7 +106,7 @@ Points 7 to 15: the numbers go on from the first part's "Server" (1 to 6), and s
 10. **The next send of that job is cut to those pieces:** the message's lines and `T.redo` lines (the first note's part 8), the files as today, the storekeeper's hand-over slip (`whJobArgs`) and the charge (`jobListCost` over those pieces when «علينا إحنا»; the same maker paying: amount 0 with `redo: true`, as today).
 11. **The good pieces of the part** are kept as checked fine. When the remade ones come back, the check shows only them (the first note's part 9 band; faulty again: its part 10), and a fine check finishes the job for the whole part. The part's next step goes for the whole part then, not before (open point 11).
 12. **No `redoPieces`** in a request for a part of more than one piece: the whole of what came back, as today (the first note's "Server" point 2, last line): a tab left open from before the release must go on working at the check.
-13. **The request's size.** The route reads 2 kb today (`src/app.js:6775`; `src/roles.js:209`). An item may have up to 80 lines, and a 300-character Arabic reason alone is about 600 bytes: `redoPieces` for many lines does not fit, and R2's note's `redoRows` for a long names list never does. Give this route the 8 kb her report's route has (`src/app.js:5582`).
+13. **The request's size.** The route reads 2 kb today (`src/app.js:6775`; `src/roles.js:209`). An item may have up to 80 lines (`src/app.js:2199`, `qtyBad`), and a 300-character Arabic reason alone is about 600 bytes: `redoPieces` for many lines does not fit, and R2's note's `redoRows` for a long names list never does. Give this route the 8 kb her report's route has (`src/app.js:5582`).
 14. **Stock.** At a check the blanks handed over are settled by the storekeeper's return note, as today (the first note's "Server" point 4, second line). Only the new hand-over changes: it counts the remade pieces.
 15. **Rights:** `production` on both routes, as today. «علينا إحنا» stays Management's alone on both (`ownerOnly`); dialog A now sends `redoPays`, so that refusal can reach it: show it where A shows a refusal today.
 
@@ -127,7 +127,7 @@ Not drawn here (ruling 26 e): the same field as R2's note's part 5, as it stands
 | No `production` | No buttons, as today (`hj.readOnly`) | No buttons, as today |
 | The server refuses | The server's sentence where A shows a refusal today: the toast, and the line above the job's buttons. `remake.refused` names «فيها مشكلة». Not drawn: as r9 | The toast, as today |
 | `jobMoved`, `waitsCount`, offline, loading | As today | As today |
-| The biggest case | 80 lines: the rows scroll inside the dialog (`pieces-fit`), the buttons stay in view | The same |
+| The biggest case | 80 lines: the rows scroll inside the dialog (`pieces-fit`), the buttons stay in view. Not drawn (the frames show 10 lines) | The same |
 | Undo | None today in either dialog, and none added (the first note's open point 9 is about the check card's toast) | The same |
 
 ### Wording
@@ -162,7 +162,7 @@ They show only with the pieces field. Today's `hj.bad.note` and `hj.bad.notePlan
 
 ### Pictures
 
-All in `img/`. Sample: the first note's 23-shirt order at Cairo Print House, told as if it were found at the first check; each frame carries the caption «لو ده حصل في أول فحص» / “If this happened at the first check” outside the screen.
+All in `img/`. Sample: the first note's 23-shirt order at Cairo Print House, told as if it were found at the first check; the frames carry no caption; the card and its sheet say «لو ده حصل في أول فحص» / “If this happened at the first check”.
 
 - **A, an item with no plan:** `r30-ar-360` (the reason, black M ×2 chosen, `hj.bad.notePieces`) · `r31-ar-360` (its foot: «على حساب مين؟», the charge line, «رجّعها للإنتاج») · `r32-ar-360`, `r32-top-ar-360` (Operations) · `r36-ar-360` (one mug) · `r37-ar-360`, `r37-top-ar-360` (both errors) · `r38-en-360`, `r38-end-en-360` (English).
 - **A, a plan's job:** `r33-ar-360`, `r33-end-ar-360` · `r38-plan-en-360`, `r38-plan-end-en-360`.

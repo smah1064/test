@@ -42,3 +42,11 @@ body.db-wa { margin: 0; background: #efeae2; color: #111b21; font-family: "Cairo
 dialog.plan-dlg .db-ed-passes { flex: 1 1 100%; }
 dialog.plan-dlg .db-ed-else { flex: 1 1 100%; margin: 0; }
 dialog.plan-dlg .plan-ed-step:has(.db-ed-passes) { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+
+/* ---- the `checks` field and the plan editor's pass chips on a phone. styles.css:578 (the shop editor's check button) hides
+   every span inside any .check-chip at <= 820 px; the chips of the `checks` field and of the plan editor carry their words
+   and the finish mark in spans, so on a phone they showed as empty tick boxes. The same displays, said again for these two
+   places only. ASKED OF DASHBOARD LOT A (d-shared.css, part e): the rule belongs there; it is here until then. ---- */
+.ask-form .ask-checks label.check-chip span, dialog.plan-dlg label.check-chip span { display: inline; }
+.ask-form .ask-checks label.check-chip .finish-named, dialog.plan-dlg label.check-chip .finish-named { display: inline-flex; }
+.ask-form .ask-checks label.check-chip .finish-mark, dialog.plan-dlg label.check-chip .finish-mark { display: inline-block; }
