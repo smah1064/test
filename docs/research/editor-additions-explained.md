@@ -64,7 +64,7 @@ We also found a small existing problem. On the birthday invitations we tried, a 
 
 **Where it would be used:** invitations, birthday and wedding items, Eid and Ramadan cards, mugs and T-shirts with names, certificates, business cards (name, title, phone), place cards and table numbers.
 
-**Effort (estimate):** medium. That is about 1–2 weeks of the main chat's work after the picture is approved, together with the locks and photo frames.
+**Effort (estimate):** medium. That is about 1–2 weeks of the «editor» chat's work after the picture is approved, together with the locks and photo frames.
 
 ## 2. QR code tool
 
@@ -160,8 +160,8 @@ ebda3's name lists are otherwise strong. They take up to 1,000 names (Print.App 
 
 ## What happens if you say yes
 
-1. I open three `[DESIGN]` issues for the UI/UX account, one per addition. Each carries your words and the details above.
+1. I open three `[DESIGN] Editor: …` issues for the UI/UX account, one per addition. Each carries your words and the details above.
 2. The UI/UX account draws each one, in Arabic and English, for phone and computer, and you approve or change the picture on its issue.
-3. Only after your yes on a picture, and your OK to send it, does the main chat build it.
+3. Only after your yes on a picture, and your OK to send it, does the «editor» chat build it. This follows your rule of 5 Dec: editor features are coded by the «editor» chat on the second account, then the main chat merges, tests and makes them live.
 
 None of the three spends paid credits. The QR code and the name box are small, so they could be ready first. The fill-in form is the biggest, and the most valuable.
