@@ -63,3 +63,28 @@ What it settles:
 - **The line under the paper choices is not shown.** Nothing replaces it: the paper row shows the name line and the price only.
 
 What it does not settle (asked on the sheet, not assumed): the proof page's own short line «حواف الكارت ممكن يبان فيها خط أبيض رفيع بعد القص.» (`black.edge`), which he did not mention; and the card black all through as a later choice (not asked now: moved to "later").
+
+## Management's answer to the second sheet (5 Dec 2026, about 06:55 Cairo)
+
+The sheet: `index-2.html` / `sheets-2/` (26 pages; 16 questions B2 to C2 and F3 to F8, each with our recommendation; B1 already decided by him). His words:
+
+> Yes for all except that the team work is only for 50 egp not 100 (ofcourse can be changed from admin panel)
+
+And, a minute or two later:
+
+> After you finish  . Send it
+
+| Question | Management's decision |
+|---|---|
+| B1 | Decided earlier the same morning: black printed on white card; no help line under the paper choices |
+| B2, B3, B4 | Yes. He did not say "no to the edge line", so the proof keeps its one line about the cut edges |
+| T1 to T5 | Yes, with the fee changed (below) |
+| C1, C2 | Yes |
+| F3 | Yes, one flat fee per item; **the fee is EGP 50, not 100, and it can be changed from the admin panel** |
+| F4, F5, F6, F7, F8 | Yes |
+
+What follows from "50, changeable from the admin panel":
+- The pictures he approved show +EGP 100 and the totals 430 and 505. They are kept as approved; the build file says the fee is 50 (so 150 + 180 + 50 = 380, with shipping 75 = 455) and that the number comes from a setting.
+- The setting's place in the admin panel is not drawn. If it is one more field in a settings screen that already exists, it needs no picture; a new screen or control comes to him as a picture first.
+
+"After you finish. Send it" is his OK to send the build file for this sheet once it is written and checked: the editor's parts to the «editor» chat, the rest to the main chat.
