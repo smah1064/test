@@ -45,3 +45,13 @@ Nothing new in colour or token; h-check.css only sets display/gap and applies th
 - Sticky page header slightly cuts the filter chips at the top of the 360 row frames (real page, scroll position).
 - Context7 not used (proxy failed); nothing here depends on a library.
 - Local data changed only through the real API (remake, send, house-back). No data file was patched. Server stopped by PID.
+
+## Fixes after the consistency check (5 Dec)
+1. r18-step (ar 360, en 1366): only the true hint remains («دول بس اللي هيرجعوا للإنتاج وللمطبعة/الورشة.»); no «متعبّية من اختيار العميل».
+2. r18-step uses G's `PiecesMock.fit(dlg)` (class `pieces-fit`); the three `h-fit` lines are gone (h-check.css is now only a comment).
+   Rows are 40vh as in r3; «فيه مشكلة: يتعاد» is on one line at 360.
+3. The band is now the existing `.na-note` + `.pill` with the info-tone tokens; `.remake-band` and `.rb-*` no longer exist. The grid gap, bold
+   title and pill tokens are inline styles in h-r16.js; the look is the same. Re-shot: r16 (4), r17 (2), r18-step (2), r18-card (2).
+   The «سليم ٢١ من ٢٣…» line is a plain `.jl.small.muted`.
+4. Queue row unchanged (`.jl-where` / `.jl-redo`). r13, r15 and r18-before are unchanged (not re-shot).
+Sign-in: passwords only from `MOCK_MGMT_PW` / `MOCK_OPS_PW` (h-lib.js); none in any file of mock/. Every re-shot frame: scrollWidth = its width, no console errors. Server stopped by PID.
