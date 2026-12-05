@@ -100,8 +100,8 @@
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const re = new RegExp('(^|[^0-9٠-٩٬,.])(' + [100, 250, 500].map((n) => D.num(n, S.lang)).join('|') + ')(?=\\s)');
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (n.parentElement.closest('script, style, #stage, .el-strip, .finish-rows')) continue;
-      if (re.test(n.textContent) && n.parentElement.closest('.buy-bar, .top-bar, header, .product-pick, #price-note, .topbar, [data-toast-above]')) n.textContent = n.textContent.replace(re, '$1' + now);
+      if (n.parentElement.closest('script, style, #stage, .el-strip, .finish-rows, .panel, .flyout, #toast-root')) continue;
+      if (re.test(n.textContent)) n.textContent = n.textContent.replace(re, '$1' + now);
     }
   }
 

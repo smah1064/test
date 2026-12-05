@@ -31,7 +31,7 @@ body.fa-sheet { margin: 0; background: var(--bg); color: var(--ink); font-size: 
 .fa-tile { display: block; box-sizing: border-box; border-radius: 4px; box-shadow: 0 0 0 1px var(--line); }
 span.fa-tile.fa-none { box-shadow: none; }
 span.fa-tile.fa-ink-tile { display: grid; place-items: center; background: var(--card-black); }
-span.fa-tile.fa-ink-tile .gloss-tag { white-space: normal; text-align: center; font-size: 11px; line-height: 1.3; padding: 1px 4px; border-radius: 8px; }
+span.fa-tile.fa-ink-tile .gloss-tag { white-space: normal; text-align: center; font-size: 12px; line-height: 1.3; padding: 1px 4px; border-radius: 8px; }
 .fa-fig { margin: 0 0 6px; }
 .fa-fig figcaption { display: flex; justify-content: center; margin-top: 4px; font-size: 12px; line-height: 1.5; color: var(--ink); }
 .fa-disc { width: 16px; height: 16px; }

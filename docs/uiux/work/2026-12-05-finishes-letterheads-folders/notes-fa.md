@@ -9,6 +9,37 @@ pushed or posted.
 start from the shared files.
 
 
+
+## For Lot D: `still()` changed after the second look (ds-check-customer 7.7.5 point 3). Shoot f17 to f20 and f42 again once.
+
+Only `mock/finish-draw.js` changed, only inside `still()` (the preview's look) and its two settings; `paint()` (the editor's
+look) is untouched, so no editor, cart, proof or dashboard picture changes.
+
+1. **Clear gloss on the black card** (flat gloss and 3D raised gloss): the shape now carries a faint sheen all over,
+   `SHINE.sheenDark = rgba(255,255,255,.10)` (1.3 : 1 on the card), drawn under the band. Before, a flat gloss part the band
+   did not cross was not drawn at all. The band is as it was (flat .40, raised .70 on black), so it still reads at rest, and
+   the sheen stays far under it and under any foil ("not brighter than real gloss on black").
+2. **A foil on kraft** (raised and hot, every colour): the shape keeps the editor's outline in the preview too, 1.5 px
+   `#4a5160` (`--ink-2`), set by `PAPERS.kraft.previewLine`. Before, hot foil in gold (1.08 : 1) and rose gold (1.01 : 1) held
+   only by a 1 px shade. White, cream and the black card are unchanged: no outline in the preview.
+
+Not changed, for the reviewer to see on f42: on the light papers a **flat** gloss part away from the band still shows nothing
+in Realistic (raised gloss has its rim and shadow). `still()` stays "not approved yet" (ruling 20).
+
+## For the build file
+
+- **The radio group has its own box** (ds-check-customer 7.7.4). The mock keeps `display: contents` on `.finish-group`
+  (`mock/finish.css`); the build uses these three rules instead, and the page looks the same:
+  ```css
+  .finish-opts > .finish-group { display: grid; grid-template-columns: inherit; gap: inherit; grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+  .finish-opts > .finish-group > :first-child { grid-column-start: 2; }   /* the first cell is the delete card's */
+  .finish-opts > .finish-opt.is-delete { grid-column: 1; grid-row: 1; align-self: start; position: relative; z-index: 1; }
+  ```
+  Test with VoiceOver on an iPhone and TalkBack on Android that the group is announced with its name and "1 of 4". One limit:
+  if a card in the first row grows (a tag that wraps), the delete card stays 56 px.
+- **The "change paper" link** (`finish.changePaper`) is a plain `.link-btn` with a 44 px target and no `aria-expanded`. On the
+  parts sheet it borrows `.finish-more` only for its 44 px height; it folds nothing.
+
 ## For the other lots: what changed in the shared files after spec section 15 (rulings 22 to 24)
 
 - `mock/finish-words.js` was generated again (257 keys). New or changed: `black.tag` («مش على الأسود» / "Not on black"),
