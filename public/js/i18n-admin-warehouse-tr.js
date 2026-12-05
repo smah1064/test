@@ -33,7 +33,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.pcw.two': ['pieces', 'قطعة'],
   'wh.tr.pcw.few': ['pieces', 'قطع'],
   'wh.tr.pcw.many': ['pieces', 'قطعة'],
-  'wh.tr.box.wayOne': ['{no}, {from} to {to}', '{no}، من {from} لـ{to}'],
+  'wh.tr.box.wayOne': ['{no}, {from} to {to}', '{no}، من {from} لـ\u00a0{to}'],
   'wh.tr.box.wayNone': ['Nothing on the way', 'مفيش حاجة في الطريق'],
   'wh.tr.box.gapOne': ['The gap on {no}: {pieces}', 'فرق {no}: {pieces}'],
   'wh.tr.box.gapOneNoQty': ['The gap on {no}', 'فرق {no}'],
@@ -124,7 +124,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.sendPrints': ['“Send the transfer” prints its slip with a QR, to go with the goods.', '«ابعت التحويل» بيطبع الإذن بالـ QR، ويمشي مع البضاعة.'],
   'wh.tr.draftSaved': ['Draft saved on this device.', 'المسودة اتحفظت على الجهاز ده.'],
   'wh.tr.draftFail': ['Couldn’t save the draft on this device.', 'معرفناش نحفظ المسودة على الجهاز ده.'],
-  'wh.tr.sentToast': ['{no} sent to {to}: its slip is printing.', '{no} اتبعت لـ{to}: الإذن بيتطبع.'],
+  'wh.tr.sentToast': ['{no} sent to {to}: its slip is printing.', '{no} اتبعت لـ\u00a0{to}: الإذن بيتطبع.'],
   'wh.tr.err.places': ['Pick two different places.', 'اختار مكانين مختلفين.'],
   'wh.tr.err.badQty': ['A number in a box is not right.', 'فيه رقم في خانة مش مظبوط.'],
   'wh.tr.err.needLine': ['Type how many on one line at least.', 'اكتب عدد في سطر واحد على الأقل.'],
@@ -164,7 +164,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.tr.done.decided': ['Management decided: the gap ({gap}) is our waste{money}.', 'الإدارة قررت: الفرق ({gap}) هالك علينا{money}.'],
   'wh.tr.done.all': ['All arrived good, and is on the shelf at {to}.', 'كله وصل سليم، وعلى رف {to}.'],
   'wh.tr.waitsMgmt': ['The gap waits for Management’s decision in “Approvals”.', 'الفرق مستني قرار الإدارة في «الموافقات».'],
-  'wh.tr.wayRule': ['Left {from}, on the way to {to}. It is counted there.', 'خرج من {from}، وفي الطريق لـ{to}. بيتعدّ هناك.'],
+  'wh.tr.wayRule': ['Left {from}, on the way to {to}. It is counted there.', 'خرج من {from}، وفي الطريق لـ\u00a0{to}. بيتعدّ هناك.'],
   'wh.tr.wayPieces': ['{pieces} in {lines}', '{pieces} في {lines}'],
 
   // ---------- On top of the list: the refill suggestions (picture pl-5a; stage 4, W-86, W-90 point 10) ----------

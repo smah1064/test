@@ -421,6 +421,8 @@ const MESSAGES = {
   planBefore: { en: 'The step before has to come back to us and be checked first.', ar: 'المرحلة اللي قبلها لازم ترجع عندنا وتتفحص الأول.' },
   planNotDone: { en: 'Not every part of every step is back and checked yet.', ar: 'لسه فيه دفعات أو مراحل ما رجعتش أو ما اتفحصتش.' },
   // No printing in house (Management, 3 Dec 2026, #240): a made item is done only when it is back and checked.
+  // wh: count first (W-103, card 25): the check waits for the storekeeper's count of our blanks.
+  waitsCount: { en: 'Our blanks from this job are being counted by the storekeeper first; it comes to the check after the count.', ar: 'خاماتنا السادة اللي رجعت مع الشغلانة دي لسه بتتعدّ عند أمين المخزن؛ تيجي للفحص بعد العدّ.' },
   backFirst: { en: 'It\'s made at a printer or workshop: mark it done when it\'s back and checked (“Received”, then “Good ✓”).', ar: 'ده بيتعمل في مطبعة أو ورشة: يتعلّم خلص لما يرجع ويتفحص («استلمناها» وبعدين «سليمة ✓»).' },
   notMadeYet: { en: 'Not every piece is done yet: it ships once each one is back from its printer or workshop and checked (“Good ✓”), or made ready.', ar: 'لسه فيه قطع ما خلصتش: بيتشحن لما كل قطعة ترجع من المطبعة أو الورشة وتتفحص («سليمة ✓»)، أو تتجهّز.' },
   sendFirst: { en: 'Send it to a printer or workshop first: it\'s “being made” from the day it\'s sent.', ar: 'ابعته لمطبعة أو ورشة الأول: بيبقى «بيتعمل» من يوم ما يتبعت.' },

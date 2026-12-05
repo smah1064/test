@@ -622,7 +622,7 @@
     if (!(await openTab(g.tab))) return;
     // (An order: All orders filtered to it, and the order itself open beside the list: QA #67.)
     if (g.tab === 'orders' && g.orderId) openOrderPanel(g.orderId);
-    if (g.tab === 'warehouse' && g.wh && window.AdminWarehouse) await AdminWarehouse.open(g.wh, g.bill ? { focusBill: g.bill, focusParty: g.party || null, mode: 'receipt' } : null); // wh: a view of «المخزن» (W-76: a bill's match)
+    if (g.tab === 'warehouse' && g.wh && window.AdminWarehouse) await AdminWarehouse.open(g.wh, g.bill ? { focusBill: g.bill, focusParty: g.party || null, mode: 'receipt' } : g.whOpts || null); // wh: a view of «المخزن» (W-76: a bill's match)
     const at = g.at;
     const focus = (el) => { if (el) { el.scrollIntoView({ block: 'center' }); el.focus({ preventScroll: true }); } };
     if (g.tab === 'products' && g.q != null) {
@@ -657,7 +657,9 @@
   $('tab-today').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
     if (!b) return;
-    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder, orderId: b.dataset.goId, qf: b.dataset.goQf });
+    let whOpts = null;
+    try { whOpts = b.dataset.goWhOpts ? JSON.parse(b.dataset.goWhOpts) : null; } catch (err) { whOpts = null; }
+    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder, orderId: b.dataset.goId, qf: b.dataset.goQf, wh: b.dataset.goWh, whOpts });
   });
   // ---------- The one search box ----------
   if (window.AdminSearch) {

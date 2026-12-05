@@ -390,14 +390,23 @@ function decideWaste(db, note, { approve, why = '', date, at, by = null, newId, 
 const waitingWaste = (db) => (db.stockNotes || []).filter((n) => n.type === 'waste' && n.status === 'waiting');
 
 // ---------- Customer returns ----------
-/** What an order's item used and can still come back: [{ materialId, variantId, qty, unitCost, account }]. */
+/** An order's item by its id, or null. */
+const itemOf = (db, itemId) => { for (const o of db.orders || []) for (const x of o.items || []) if (x.id === itemId) return x; return null; };
+/** Is an order's item a gift copy (#263, «أضف هدية»)? Its own stock blank is the gift's cost (5500), as the books say. */
+const giftItem = (db, itemId) => Boolean((itemOf(db, itemId) || {}).gift);
+/**
+ * What an order's item used and can still come back: [{ materialId, variantId, qty, unitCost, account }]. The account
+ * is the one the books used for that blank (#268: a gift copy's blank went to 5500, so it comes back off 5500).
+ */
 function returnable(db, itemId) {
   const out = [];
+  let gift = null;
   for (const mv of db.stockMoves || []) {
     if (mv.itemId !== itemId || mv.kind !== 'use' || mv.undone || !(mv.qty > 0)) continue;
     const vid = stock.variantOf(mv);
     let l = out.find((x) => x.materialId === mv.materialId && x.variantId === vid);
-    if (!l) out.push(l = { materialId: mv.materialId, variantId: vid, used: 0, cost: 0, back: 0, account: mv.account && ledger.FIXED_CODES.has(mv.account) ? mv.account : mv.note === 'gift' ? '5500' : ledger.usedAccountOf(db, mv.materialId) });
+    if (gift === null) gift = giftItem(db, itemId);
+    if (!l) out.push(l = { materialId: mv.materialId, variantId: vid, used: 0, cost: 0, back: 0, account: mv.account && ledger.FIXED_CODES.has(mv.account) ? mv.account : mv.note === 'gift' || gift ? '5500' : ledger.usedAccountOf(db, mv.materialId) });
     l.used = round3(l.used + mv.qty);
     l.cost = round2(l.cost + mv.cost);
   }
@@ -447,13 +456,29 @@ function cleanReturn(db, order, itemId, body, { productOf = null, made = null } 
 }
 /**
  * W-95: what a printer or workshop charged for an item (its job charges), per unit of what the item used (its blanks'
- * use moves), and the account it went to (5200; 5500 for a gift copy).
+ * use moves), and the account it went to (5200; 5500 for a gift copy). #267 (Management, 4 Dec 2026): a part not priced
+ * yet is taken at the estimate the books took when the order shipped (D-75: the print and embroidery cost typed for
+ * the product, as «الأرباح والطلبات» counts it), and the answer says so (`estimate: true`); settleHouseCost moves the
+ * difference when the charge is priced.
  */
 function houseCostOf(db, item) {
-  const charged = (db.jobCharges || []).filter((j) => j.itemId === item.id && !j.void).reduce((n, j) => n + (Number(j.amount) || 0), 0);
+  const charges = (db.jobCharges || []).filter((j) => j.itemId === item.id && !j.void);
+  const charged = charges.reduce((n, j) => n + (Number(j.amount) || 0), 0);
   const used = (db.stockMoves || []).filter((mv) => mv.itemId === item.id && mv.kind === 'use' && !mv.undone).reduce((n, mv) => n + (Number(mv.qty) || 0), 0);
-  return { perUnit: used > 0 ? round2(charged / used) : 0, account: item.gift ? '5500' : '5200' };
+  const account = item.gift ? '5500' : '5200';
+  if (!(used > 0)) return { perUnit: 0, account };
+  // (As D-75 in src/ledger.js: a priced whole job or print job ends the print estimate; a priced whole or embroidery job, the embroidery one.)
+  const kind = (j) => (!j.jobId ? 'whole' : j.process === 'embroidery' ? 'emb' : 'print');
+  const priced = new Set(charges.filter((j) => Number(j.amount) > 0).map(kind));
+  const c = require('./accounting').itemCost(db.costs || {}, { ...item, actualCost: undefined });
+  const est = round2((priced.has('whole') || priced.has('print') ? 0 : Number(c.print) || 0) + (priced.has('whole') || priced.has('emb') ? 0 : Number(c.embroidery) || 0));
+  return { perUnit: round2((charged + Math.max(0, est)) / used), account, ...(est > 0 ? { estimate: true } : {}) };
 }
+/** A made piece's return line with the printer's or workshop's part per piece as it stands (#267). */
+const withHouse = (l, h) => {
+  const { houseEstimate, ...rest } = l;
+  return { ...rest, houseCost: h.perUnit, houseAccount: h.account, ...(h.estimate ? { houseEstimate: true } : {}) };
+};
 /**
  * A customer return, applied (RT-…). A plain item, back to stock: a lot on our shelf (phase 2: at `placeId`, the place
  * it came back to, W-89) at the piece's own cost (`source: 'custReturn'`, Dr 1300 / Cr the account it was used to);
@@ -466,7 +491,7 @@ function applyReturn(db, { order, item, lines, reason = '', made = false, readyF
   const house = made ? houseCostOf(db, item) : null;
   const rows = lines.map((l) => {
     const row = { materialId: l.materialId, variantId: l.variantId, qty: l.qty, to: l.to };
-    if (l.to === RETURN_DECIDE) Object.assign(row, { unitCost: l.unitCost, account: l.account, houseCost: house.perUnit, houseAccount: house.account });
+    if (l.to === RETURN_DECIDE) Object.assign(row, withHouse({ unitCost: l.unitCost, account: l.account }, house));
     if (l.to === 'stock') {
       const m = stock.materialOf(db, l.materialId);
       const lot = stock.addLot(db, { materialId: l.materialId, qty: l.qty, unitCost: l.unitCost, date, source: 'custReturn', at, id: newId(), variantId: stock.byVariant(m) ? l.variantId : '', placeId });
@@ -505,6 +530,9 @@ function returnCost(note) {
 function decideReturn(db, note, { keep, date, at, by = null, newId, productOf = () => null }) {
   if (!note || note.type !== 'return') return { error: 'whReturnGone' };
   if (note.status !== 'waiting') return { error: 'whReturnDecided' };
+  // (#267: the printer's or workshop's part as it stands now: priced since the return came, or still the estimate.)
+  const ofItem = itemOf(db, note.itemId);
+  if (ofItem) { const h = houseCostOf(db, ofItem); note.lines = note.lines.map((l) => (l.to === RETURN_DECIDE ? withHouse(l, h) : l)); }
   const cost = returnCost(note);
   let item = null;
   if (keep) {
@@ -534,6 +562,41 @@ function decideReturn(db, note, { keep, date, at, by = null, newId, productOf = 
   note.status = 'done';
   note.decided = { keep: Boolean(keep), at, date, cost: cost.total, ...(item ? { materialId: item.id } : {}), ...(by ? { by } : {}) };
   return { note, item };
+}
+/**
+ * #267 (Management, 4 Dec 2026): a printer's or workshop's charge for an item priced (typed, or put right by its
+ * invoice): a made piece of that item back from a customer that took the estimate takes the real part now. Waiting: its
+ * lines. Kept: its ready-made lots and the pieces already used from them (as a bill matched to a receipt does,
+ * stock.repriceLot) with their cost lines, so the books move the difference (1345 ↔ 5200). Made waste: its cost lines
+ * (5400 ↔ 5200). Called inside the store's mutate wherever a job charge is priced. Returns how many lines changed.
+ */
+function settleHouseCost(db, itemId) {
+  const item = itemOf(db, itemId);
+  if (!item) return 0;
+  const h = houseCostOf(db, item);
+  let n = 0;
+  for (const note of db.stockNotes || []) {
+    if (note.type !== 'return' || note.itemId !== itemId || note.void || note.status === 'cancelled') continue;
+    let changed = false;
+    note.lines = (note.lines || []).map((l) => {
+      if (!l || !l.houseEstimate || !(l.to === RETURN_DECIDE || l.to === 'kept' || (l.to === 'waste' && l.made))) return l;
+      if (round2(Number(l.houseCost) || 0) === h.perUnit && Boolean(h.estimate)) return l;
+      const next = withHouse(l, h);
+      if (l.to === 'kept') {
+        const lot = (db.stockLots || []).find((x) => x.id === l.lotId);
+        if (lot) {
+          lot.costLines = costLinesOf(next);
+          for (const x of stock.familyOf(db, lot)) stock.repriceLot(db, x, round2((Number(next.unitCost) || 0) + next.houseCost));
+        }
+      }
+      if (l.to === 'waste') next.costLines = costLinesOf(next);
+      changed = true;
+      n += 1;
+      return next;
+    });
+    if (changed && note.decided) note.decided.cost = returnCost(note).total;
+  }
+  return n;
 }
 /** W-95: how many made pieces back from customers wait for Management (the «اليوم» card «مرتجعات مستنية قرارك»). */
 const returnsWaiting = (db) => waitingReturns(db).length;
@@ -628,6 +691,6 @@ module.exports = {
   COUNT_KINDS, RETURN_TO, SPOT_LINES, weekOf, mondayOf, monthEnd, countableLines, spotPick, monthCount,
   cleanCountLines, startCount, saveCount, decideCount, cancelCount, countView, countStatus, waitingCounts,
   cleanWaste, applyWaste, decideWaste, waitingWaste,
-  returnable, cleanReturn, applyReturn, RETURN_DECIDE, madeItem, houseCostOf, waitingReturns, returnsWaiting, returnCost, decideReturn, wasteReady,
+  returnable, cleanReturn, applyReturn, RETURN_DECIDE, madeItem, houseCostOf, settleHouseCost, waitingReturns, returnsWaiting, returnCost, decideReturn, wasteReady,
   readyFor, useReady, placeOfNote,
 };

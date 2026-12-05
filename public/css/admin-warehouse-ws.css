@@ -49,6 +49,19 @@
 .whm .ws-gapcard .rule{margin-bottom:0}
 .whm .ws-gapgo{margin-top:12px;justify-content:flex-end}
 .whm .ws-returns h2{margin-bottom:10px}
+/* Card 5 (#287): the slip folded to one line beside the return form (details.na-fold, its arrow after the text), and
+   «كله رجع سليم», a plain full-width button with its hint under it. */
+.whm .ws-fold{align-self:start;margin:0 0 14px;min-width:0}
+.whm .ws-fold>summary{list-style:none;gap:8px;flex-wrap:wrap;font-weight:700;min-height:44px}
+.whm .ws-fold>summary::-webkit-details-marker{display:none}
+.whm .ws-fold>summary::after{content:"▾";color:var(--ink2,#5b6170)}
+.whm .ws-fold[open]>summary::after{content:"▴"}
+.whm .ws-fold>.in>.wcard{border:0;padding:0;margin:0;background:none;box-shadow:none}
+.whm .ws-allok{width:100%;font-weight:700;margin:0 0 12px}
+.whm .ws-allok-hint{margin:-4px 0 12px;flex-wrap:nowrap;align-items:flex-start}
+/* Card 25 (#288): what the save does to the job, under «اللي مش مكتوب…». */
+.whm .ws-goes{margin:-6px 0 12px}
+.whm .wrow.ws-focus{box-shadow:0 0 0 2px var(--ink) inset;border-radius:12px}
 /* #221: a note's number and its tags wrap together inside the cell; the number never breaks («WR-» / «0001»). */
 .whm .ws-noteid{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;max-width:100%}
 .whm .ws-noteid .note-no{white-space:nowrap}
@@ -61,8 +74,14 @@
 .whm .whs-who select,.whm .whs-ro{display:flex;align-items:center;width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
 .whm .whs-ro{background:var(--soft);color:var(--ink2)}
 .whm .whs-on{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
-.whm input.whs-q{max-width:72px;padding:0 6px;text-align:center}
+/* #265: a box of its own width (not the cell's), so a squeezed table never leaves it 11 px for the digits: 4 digits fit. */
+.whm input.whs-q{flex:none;width:72px;min-width:64px;max-width:72px;padding:0 6px;text-align:center}
+/* #282 points 2 and 3, #265: an order number and a code stay whole («POD-» / «1034», «1001-01-» / «01» before). */
+.whm .whs-block bdi.l{white-space:nowrap}
+.whm table.wt.whs-t td.whs-o{white-space:nowrap}
 .whm .whs-block .rule{margin-bottom:10px}
+/* #282 point 7: «🖨️ اطبع» on its own row under the slip's sentence, next to the card's buttons. */
+.whm .whs-print{display:flex;margin:-4px 0 10px}
 /* Stage 2 (proposal 4, picture 1a): where the shortfall comes from: two cards, one chosen. */
 .whm .whs-cover{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}
 .whm .whs-card{display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;align-items:start;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff}
@@ -72,6 +91,8 @@
 .whm .whs-card span{font-size:12.5px;color:var(--ink2)}
 @media (max-width:700px){
   .whm .whs-who,.whm .whs-cover{grid-template-columns:1fr}
+  .whm table.wt.stack.whs-t .whs-c{min-width:0;text-align:end}
+  .whm .whs-print .btn{flex:1}
  .whm .ws-top .btn{flex:1}
  .whm table.wt.ws-bt td.ws-k{width:100%}
  .whm table.wt.ws-bt td.ws-k input.ws-q{max-width:96px}

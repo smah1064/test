@@ -83,7 +83,7 @@ const SAME = {
   ar: { today: 'زي امبارح', week: 'زي الأسبوع اللي فات', month: 'زي الشهر اللي فات', quarter: 'زي الـ٣ شهور اللي قبلها', year: 'زي السنة اللي فاتت' },
   en: { today: 'same as yesterday', week: 'same as last week', month: 'same as last month', quarter: 'same as the 3 months before', year: 'same as last year' },
 };
-const LABEL = { ar: 'طلب', en: 'orders' };
+const LABEL = { ar: 'الطلبات', en: 'orders' }; // (#309: the Arabic tile's words are a title under its number)
 
 for (const [lang, width] of [['ar', 390], ['ar', 1366], ['en', 390], ['en', 1366]]) {
   test(`statistics (${lang}, ${width} px): no change says so naming the period, on its own line under the label`, { timeout: 90000 }, async () => {

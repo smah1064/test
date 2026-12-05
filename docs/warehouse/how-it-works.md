@@ -128,6 +128,8 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `POST /api/admin/warehouse/opening` | `wh.count` | The first count: `{ lines: [{ materialId, variantId, counted }] }`, every line of each item counted, once per item. A storekeeper with «فرق الجرد محتاج موافقة» ticked: 202, waits for Management (the card lists each item's count and what the system had); anyone else: 200 `{ note }`. The month lock applies. |
 | `GET /api/admin/warehouse/receipts` | `wh` | Stage 2: the last 200 receipt notes (each with what still has no bill), the bills with pieces on the way (`toReceive`: billed, on the way, the notes that took from it; no money), the notes waiting for a bill, the parties (with their numbers, W-70). |
 | `POST /api/admin/warehouse/receipts` | `wh.receive` | Stage 2: a receipt note `{ partyId, billId?, lines: [{ materialId, variantId, qty }], note? }` → 201 `{ note }`. Without `billId` it also needs «يستلم قبل ما الفاتورة تتسجل» (403 `whNoEarly`). Only items already first-counted (400 `whNotOpened`). The month lock applies. |
+| `POST /api/admin/warehouse/receipts/:id/cancel` | `wh.receive` | #294: one's own receipt note, the same day, not matched by Finance, none of it used. Refused in a closed month. |
+| `POST /api/admin/warehouse/receipts/:id/fix` | `wh.receive`, approve | Card 22: a correction of one's own older note `{ lines: [{ materialId, variantId, qty }], why }`, waiting for Management; his yes cancels it and records the right numbers. |
 | `POST /api/admin/warehouse/bills/:id/wait` | `payables` | W-76: «المورد هيبعت الباقي» on a bill's item `{ materialId }` → `{ ok, billId, materialId }`: the line leaves the books' «مستني منك»; the bill stays to receive. A bill gone or cancelled: 404 `whBillGone`; nothing short on it for that item (nothing counted yet, or all in): 409 `whNothingShort`. |
 | `POST /api/admin/warehouse/receipts/:id/match` | `wh.receive` | Stage 2: the note's pieces with no bill matched to `{ billId }` (the same supplier's): `{ note, matched }`; nothing to match: 409 `whNothingToMatch`. 2120 is cleared on the later of the bill's day and the note's (today when that month is locked). |
 | `POST /api/admin/bills` (Finance's) | `payables` | Stage 2 (wiring): `receiptId` (optional) matches the new bill to that receipt note of the same supplier (400 `whReceiptGone` otherwise); the answer's `bill.matched` says how many pieces. |
@@ -255,6 +257,15 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   bill cut or cancelled, or a bill for the extra ends it; so does «المورد هيبعت الباقي» (`whBillWaits`), while no more
   goes missing. The storekeeper never sees it.
 - Always: **1300 = the stock's value**; 2120 = what came in with no bill (tested at every step, `test/wh-receive.test.js`).
+- **A receipt note cancelled or corrected** (#294, card 22, Management's yes of 4 Dec 2026; W-104): whoever recorded a
+  note can cancel it the same day while Finance hasn't matched a bill to it: the bill's pieces go back on the way,
+  pieces with no bill leave the books (the note's day in an open month), the transfers it made are taken back, and the
+  note stays in the list as «اتلغى». After that day, if it is not matched and none of it was used (taken, issued,
+  moved, handed over), they ask for a correction (the right number per line and what went wrong). It waits in
+  «الموافقات»; Management's yes cancels the note and records a new one with the right numbers in the storekeeper's
+  name, against the same bill (if it still stands), dated the old note's day (today if that month is closed); all
+  zeros make no new note. One correction waits per note at most; whoever asked can withdraw it. The server checks it
+  all again when it runs (`cancelReceipt`, `receiptState`).
 
 ### Stock out (stage 2; `src/wh-issue.js`; W-37 to W-41)
 - **Reserved**: every paid, not cancelled order's item that is waiting or printing and has taken nothing holds what
@@ -335,6 +346,23 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   (below). The hand-over is `back` once
   nothing of it is out. A hand-over made by mistake is cancelled before anything came back. Both are checked against
   what the workshop's place holds before anything moves (`whNotAtHouse`, W-66).
+- **Count first** (#288, card 25, Management's yes of 4 Dec 2026; W-103): saving a return (WR) writes a `counted`
+  line in the story of each job it counted whose trip is at that printer or workshop (`{kind:'counted', no, noteId,
+  good, spoiled, missing, unused}`). A job with nothing of its blanks still out there on a live slip (`jobOut`) goes on
+  to the check: its trip becomes `back` with «رجعت عندنا، مستنية الفحص», and the answer gives `moved`. A job waiting for
+  its sample is not moved (unless its order was cancelled), and a slip waiting for «سلّم» never makes a job wait. The
+  list's `out` rows carry `goes` (`[{itemId, jobId?, orderNo, moreOut}]`), for whoever sees quantities. When
+  «استلمناها» comes first, the main chat asks `whRoutes.countFirst` and sets `countFirst` on the trip; until the count
+  is saved the job waits (`countWait`, `countWaits`), and its gap line reads `countGaps`.
+- **The tab and «اليوم»** (#288 card 6, #282 F5 and F16): the home's `wsBack` lists open slips with blanks still out
+  for a job that came back or was already checked (`backSlips`, `cameBack`). `wsTab` counts each slip once if it is
+  due, waiting for «سلّم», or in `wsBack`; the «المطابع والورش» badge shows it. `whRoutes.todayCounts(db, who)` gives
+  «اليوم» its warehouse counts, each by the person's ticks and places (`whSlips`, `whBack`, `whReceive`,
+  `whTransfers`, `whCount`, `whShort`). A slip waiting for «سلّم» shows «—» and its amber tag, never «−N».
+- **The form** (#287, card 5): beside the return form the slip folds to one line («إيصال WS-0003، ٣ أصناف، اتسلّم ٣٠
+  نوفمبر») and opens on a tap; it opens by itself after «سلّم» or a hand-over, and from «الإيصال». «كله رجع سليم»
+  (only for whoever sees quantities) fills each line with what is left out. Under the form, one line says what the save
+  does to the job: it goes to «الإنتاج» to be checked, or waits for the rest from the printer or workshop.
 - **The gap** (W-46, changed by W-93 on 3 Dec 2026, «no printing in house», picture `ni-w4a`): the printer or
   workshop pays **by default, as the return is saved** (`applyBack` books it as Management's «تتحمّل» would: a `charge`
   move from its place, Dr 2150 with its party / Cr 1300; a credit line on its statement, off what we owe it; the note is

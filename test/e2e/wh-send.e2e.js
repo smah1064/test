@@ -91,31 +91,89 @@ async function sendPanel(page, itemId) {
   await page.dispatchEvent(`#na-panel [data-send-due="${itemId}"]`, 'change');
 }
 const text = (page, sel) => page.textContent(sel).then((s) => s.replace(/[⁦-⁩]/g, '').replace(/\s+/g, ' '));
+/**
+ * #265 and #282 points 2 and 3: the block's layout at the page's width: the lines the order number and the first code take,
+ * the box's width, what "100" and "1000" need in it, and anything wider than the block.
+ */
+async function layout(page, B) {
+  const box = `${B} input.whs-q`;
+  const was = await page.inputValue(box);
+  const fits = {};
+  for (const v of ['100', '1000']) {
+    await page.fill(box, v);
+    fits[v] = await page.$eval(box, (el) => el.scrollWidth <= el.clientWidth);
+  }
+  await page.fill(box, was);
+  return {
+    fits,
+    ...(await page.$eval(B, (el) => {
+      const lines = (x) => (x ? new Set([...x.getClientRects()].map((r) => Math.round(r.top))).size : 0);
+      const block = el.querySelector('.whs-block');
+      return { order: lines(el.querySelector('td.whs-o bdi.l')), code: lines(el.querySelector('td .whs-c small bdi.l')), box: el.querySelector('input.whs-q').getBoundingClientRect().width, wide: block.scrollWidth - block.clientWidth };
+    })),
+  };
+}
+const fine = (x, what) => {
+  assert.deepStrictEqual([x.order, x.code, x.fits], [1, 1, { 100: true, 1000: true }], `${what}: the order number and the code on one line, 100 and 1000 read in full`);
+  assert.ok(x.box >= 64, `${what}: the box ${x.box}px`);
+  assert.ok(x.wide <= 1, `${what}: ${x.wide}px wider than the block`);
+};
+/** #282 point 7: «🖨️ اطبع» on its own row, under the slip's sentence. */
+const printRow = (page, B) => page.$eval(`${B} [data-whs-print]`, (b) => {
+  const rule = b.closest('.whs-print').previousElementSibling;
+  return { inRule: Boolean(b.closest('.rule')), under: b.getBoundingClientRect().top >= rule.getBoundingClientRect().bottom - 0.5 };
+});
 const shot = async (page, name, sel = '#na-panel [data-whs]') => { if (SHOTS) await page.locator(sel).first().screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
 const atHouse = async () => (await asOwner('/api/admin/warehouse/workshops')).places.reduce((n, p) => n + p.pieces, 0);
 
 test('Management: the blanks go with the send, on one slip; typed, sent, printed; more than the shelf stops the send', async () => {
+  // (#282 point 6: a storekeeper's waste of one mug waits for Management: still on the shelf, no one's to use. The job's
+  // row and the block say the same shelf; the block says what the waste holds. The storekeeper is turned off after, so
+  // the slips below wait for «أمين …», as before.)
+  const r = await asOwner('/api/admin/staff', 'POST', { name: 'حسن', username: 'hassan', roles: ['warehouse'] });
+  assert.strictEqual((await post('/api/admin/setup', { token: new URL(r.setupLink).searchParams.get('setup'), password: 'hassan-long-password' })).status, 200);
+  const keeper = (await (await post('/api/admin/login', { username: 'hassan', password: 'hassan-long-password' })).json()).token;
+  const w = await fetch(`${srv.base}/api/admin/warehouse/waste`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${keeper}` }, body: JSON.stringify({ lines: [{ materialId: mat, variantId: vid, qty: 1 }], reason: 'اتكسر في الكرتونة' }) }).then((x) => x.json());
+  assert.strictEqual(w.note.status, 'waiting');
+  await asOwner(`/api/admin/staff/${(await asOwner('/api/admin/staff')).staff.find((u) => u.username === 'hassan').id}`, 'PATCH', { active: false });
   const { ctx, page } = await open();
+  // (The item's line in «المخزن»: a made job's card in «الإنتاج» has no shelf line since #300.)
+  const lineShelf = ((await asOwner('/api/admin/warehouse')).items.find((x) => x.id === mat).lines.find((l) => l.id === vid) || {}).shelf;
   await sendPanel(page, items[0]);
   const B = `#na-panel [data-whs="${items[0]}"]`;
   await page.waitForSelector(`${B} [data-whs-q]`);
   const block = await text(page, B);
-  for (const re of [/الخامة السادة اللي رايحة معاها/, /سلّم الخامة السادة مع الإرسال، على إيصال واحد/, /بيسلّم/, /الإدارة/, /على الإيصال/, /مج سيراميك أبيض/, /على الرف ٥/, /إيصال تسليم واحد لـمطبعة النور: قطعة واحدة، من غير أسعار\./]) assert.match(block, re);
+  for (const re of [/الخامة السادة اللي رايحة معاها/, /سلّم الخامة السادة مع الإرسال، على إيصال واحد/, /بيسلّم/, /الإدارة/, /على الإيصال/, /مج سيراميك أبيض/, /على الرف ٥/, /قطعة واحدة منهم محجوزة ليه/, /قطعة واحدة منهم هالك مستني الإدارة/, /إيصال تسليم واحد لـ مطبعة النور: قطعة واحدة، من غير أسعار\./]) assert.match(block, re);
+  assert.strictEqual(lineShelf, 5, '#282 point 6: the item\'s line in «المخزن» says the same shelf');
+  assert.doesNotMatch(block, /١ منهم|لـمطبعة/, '#282 points 1 and 4');
   assert.strictEqual(await page.locator(`${B} [data-whs-on]:checked`).count(), 1, 'ticked by itself');
-  assert.strictEqual(await page.inputValue(`${B} [data-whs-q]`), '1');
+  assert.strictEqual(await page.inputValue(`${B} [data-whs-q]`), '١', '#282 point 5: the page\'s digits');
   assert.strictEqual(await page.locator('#na-panel [data-wh-slip]').count(), 0, 'no second way beside «إرسال»');
+  // Five on the shelf, one held by the waste: five typed is more than is free.
+  await page.fill(`${B} [data-whs-q]`, '٥');
+  await page.waitForFunction((sel) => /أكتر من المتاح/.test(document.querySelector(sel).textContent), B);
+  await page.fill(`${B} [data-whs-q]`, '١');
+  // #265 and #282 points 2 and 3: at 1366 and on a phone, the order number and the code whole, a box for 4 digits.
+  fine(await layout(page, B), 'ar 1366');
+  await page.setViewportSize({ width: 360, height: 780 });
+  fine(await layout(page, B), 'ar 360');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth) <= 1, 'nothing sideways');
+  await page.setViewportSize({ width: 1366, height: 900 });
+  // (The waste rejected: the rest as before.)
+  await asOwner(`/api/admin/warehouse/waste/${w.note.id}/decide`, 'POST', { approve: false, why: 'test' });
   // Typed 2 (one spare): the total and the button say so.
   await page.fill(`${B} [data-whs-q]`, '٢');
   assert.strictEqual(await text(page, `${B} [data-whs-total]`), '٢');
   assert.match(await text(page, `#na-panel [data-send-go="${items[0]}"]`), /إرسال وتسليم الخامة السادة \(قطعتين\)/);
-  assert.match(await text(page, `${B} [data-whs-slip]`), /إيصال تسليم واحد لـمطبعة النور: قطعتين، من غير أسعار\./);
+  assert.match(await text(page, `${B} [data-whs-slip]`), /إيصال تسليم واحد لـ مطبعة النور: قطعتين، من غير أسعار\./);
   await shot(page, 'send-block-ar-1366');
   // Sent: the slip made with it, printed from the panel.
   const popup = ctx.waitForEvent('page');
   await page.click(`#na-panel [data-send-go="${items[0]}"]`);
   (await popup).close().catch(() => {});
   await page.waitForSelector(`${B} [data-whs-print]`);
-  assert.match(await text(page, B), /اتعمل إيصال التسليم WS-0001 مع الإرسال: قطعتين لـمطبعة النور\./);
+  assert.match(await text(page, B), /اتعمل إيصال التسليم WS-0001 مع الإرسال: قطعتين لـ مطبعة النور\./);
+  assert.deepStrictEqual(await printRow(page, B), { inRule: false, under: true }, '#282 point 7: «اطبع» on its own row');
   await shot(page, 'send-made-ar-1366');
   assert.strictEqual(await atHouse(), 2);
   await page.click(`${B} [data-whs-print]`);
@@ -156,8 +214,28 @@ test('Operations (no tick): the slip waits for the storekeeper, handed over from
   await page.click(`#na-panel [data-send-go="${items[2]}"]`);
   (await popup).close().catch(() => {});
   await page.waitForSelector(`${K} [data-whs-print]`);
-  assert.match(await text(page, K), /اتعمل إيصال التسليم WS-0002 مع الإرسال.*لـمطبعة النور من .+، مستني أمين .+ يسلّم/);
+  assert.match(await text(page, K), /اتعمل إيصال التسليم WS-0002 مع الإرسال.*لـ مطبعة النور من .+، مستني أمين .+ يسلّم/);
+  assert.deepStrictEqual(await printRow(page, K), { inRule: false, under: true }, '#282 point 7: «اطبع» on its own row');
+  await page.setViewportSize({ width: 360, height: 780 });
+  assert.deepStrictEqual(await printRow(page, K), { inRule: false, under: true }, '#282 point 7: on a phone too');
+  await shot(page, 'send-ask-made-ar-360', K);
   assert.strictEqual(await atHouse(), 2, 'nothing left the shelf yet');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+  // #282 point 8, in English: “the storekeeper at {place}”, never “Warehouse’s storekeeper”; #265 at 1366 and a phone.
+  ({ ctx, page } = await open({ who: 'karim', lang: 'en' }));
+  await sendPanel(page, items[3]);
+  const KE = `#na-panel [data-whs="${items[3]}"]`;
+  await page.waitForSelector(`${KE} [data-whs-q]`);
+  const en = await text(page, KE);
+  for (const re of [/Send the blanks’ slip with it, for the storekeeper at \S.* to hand over/, /Handed over by ?The storekeeper at /, /It waits for the storekeeper at .+ to hand it over\./]) assert.match(en, re);
+  assert.doesNotMatch(en, /’s storekeeper/);
+  assert.strictEqual(await page.inputValue(`${KE} [data-whs-q]`), '1', 'English digits in English');
+  fine(await layout(page, KE), 'en 1366');
+  await shot(page, 'send-ask-en-1366', KE);
+  await page.setViewportSize({ width: 360, height: 780 });
+  fine(await layout(page, KE), 'en 360');
+  await shot(page, 'send-ask-en-360', KE);
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
   // Management: «مطلوب النهارده», then «المطابع والورش»: the slip waiting, «سلّم».
@@ -169,7 +247,7 @@ test('Operations (no tick): the slip waits for the storekeeper, handed over from
   assert.match(await text(page, '#wh-root .ws-pending'), /إيصالات مستنية تتسلّم.*WS-0002.*مطبعة النور.*مستني أمين .+ يسلّمه/);
   await shot(page, 'ws-pending-ar-1366', '#wh-root .ws-pending');
   await page.click('#wh-root [data-ws-pending="WS-0002"] [data-ws-hand]');
-  await page.waitForFunction(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => /اتسلّم WS-0002 لـ⁨?مطبعة النور/.test(x.textContent)));
+  await page.waitForFunction(() => [...document.querySelectorAll('#toast-root .toast')].some((x) => /اتسلّم WS-0002 لـ\s?⁨?مطبعة النور/.test(x.textContent)));
   await page.waitForSelector('#wh-root [data-ws-slip="WS-0002"]');
   assert.match(await text(page, '#wh-root [data-ws-slip="WS-0002"]'), /\(اتطلب مع الإرسال من كريم عادل\)/);
   assert.strictEqual(await atHouse(), 3, 'handed over now');
@@ -207,7 +285,7 @@ test('Main short, Nasr City has it: the two cards; sent with the first, Nasr Cit
   const B = `#na-panel [data-whs="${items[4]}"]`;
   await page.waitForSelector(`${B} [data-whs-cover]`);
   const said = await text(page, B);
-  for (const re of [/ناقص ١ في/, /فيه ٣ في مخزن مدينة نصر/, /مخزن مدينة نصر تسلّمهم للمطبعة\/الورشة/, /إيصال لوحده لـقطعة واحدة: بيظهر في «مطلوب النهارده» عند أمين مخزن مدينة نصر\./, /تحويل لـ.+ الأول/, /الإيصال ده فيه اللي في .+ بس/]) assert.match(said, re);
+  for (const re of [/ناقص ١ في/, /فيه ٣ في مخزن مدينة نصر/, /مخزن مدينة نصر تسلّمهم للمطبعة\/الورشة/, /إيصال لوحده لـ قطعة واحدة: بيظهر في «مطلوب النهارده» عند أمين مخزن مدينة نصر\./, /تحويل لـ .+ الأول/, /الإيصال ده فيه اللي في .+ بس/]) assert.match(said, re);
   assert.strictEqual(await page.locator(`${B} [data-whs-cover][value="there"]:checked`).count(), 1, 'the first card by itself');
   // Choosing the other card and back: in place, the same panel.
   await page.check(`${B} [data-whs-cover][value="stock"]`);
@@ -218,7 +296,7 @@ test('Main short, Nasr City has it: the two cards; sent with the first, Nasr Cit
   await page.click(`#na-panel [data-send-go="${items[4]}"]`);
   (await popup).close().catch(() => {});
   await page.waitForSelector(`${B} [data-whs-print]`);
-  assert.match(await text(page, B), /اتعمل إيصال التسليم WS-0005 مع الإرسال: قطعة واحدة لـمطبعة النور من مخزن مدينة نصر، مستني أمين مخزن مدينة نصر يسلّمهم\./);
+  assert.match(await text(page, B), /اتعمل إيصال التسليم WS-0005 مع الإرسال: قطعة واحدة لـ مطبعة النور من مخزن مدينة نصر، مستني أمين مخزن مدينة نصر يسلّمهم\./);
   const ws = await asOwner('/api/admin/warehouse/workshops');
   assert.deepStrictEqual(ws.pending.map((n) => [n.no, n.placeId, n.waits]), [['WS-0005', nasr, 'there']]);
   assert.deepStrictEqual(page.errors, []);
@@ -235,13 +313,13 @@ test('Free at Al Nour: counted first, set aside with the send, no slip; the item
   const B = `#na-panel [data-whs="${items[5]}"]`;
   await page.waitForFunction((sel) => /بتوعنا فاضيين/.test((document.querySelector(sel) || {}).textContent || ''), B);
   const said = await text(page, B);
-  for (const re of [/من مطبعة النور: عندهم ٢ بتوعنا فاضيين، بيتحسبوا الأول\./, /عند مطبعة النور/, /٢ بتوعنا فاضيين/, /من POD-\d+ اللي اتلغى/, /هيتخصص له ١/, /مفيش إيصال: القطع عندهم أصلًا\./, /بيتسجل في حركات الصنف «اتخصص لـPOD-\d+ عند مطبعة النور»، ومفيش قطعة بتتحرك\./]) assert.match(said, re);
+  for (const re of [/من مطبعة النور: عندهم ٢ بتوعنا فاضيين، بيتحسبوا الأول\./, /عند مطبعة النور/, /٢ بتوعنا فاضيين/, /من POD-\d+ اللي اتلغى/, /هيتخصص له ١/, /مفيش إيصال: القطع عندهم أصلًا\./, /بيتسجل في حركات الصنف «اتخصص لـ POD-\d+ عند مطبعة النور»، ومفيش قطعة بتتحرك\./]) assert.match(said, re);
   await shot(page, 'send-athouse-ar-1366');
   const popup = ctx.waitForEvent('page');
   await page.click(`#na-panel [data-send-go="${items[5]}"]`);
   (await popup).close().catch(() => {});
   await page.waitForFunction((sel) => /مفيش حاجة اتحركت/.test((document.querySelector(sel) || {}).textContent || ''), B);
-  assert.match(await text(page, B), /اتخصص قطعة واحدة لـPOD-\d+ عند مطبعة النور، على WS-0001: مفيش حاجة اتحركت\./);
+  assert.match(await text(page, B), /اتخصص قطعة واحدة لـ POD-\d+ عند مطبعة النور، على WS-0001: مفيش حاجة اتحركت\./);
   assert.strictEqual(await atHouse(), before, 'nothing moved');
   // The item page: «عند المطابع والورش», the free one with «اطلب رجوعهم».
   await page.click('#na-panel [data-panel-close]');

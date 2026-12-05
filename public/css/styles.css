@@ -1365,6 +1365,9 @@ html[lang="ar"] .brand-en, html:not([lang="ar"]) .brand-ar { display: none; }
 .home-count { margin: -8px 0 12px; min-height: 0; }
 .home-count:empty { display: none; }
 .home-empty { grid-column: 1 / -1; text-align: center; padding: 28px 16px; }
+/* A long search with no spaces (a pasted link or e-mail) breaks inside the card, never past the screen: #304. */
+.home-empty h3, .home-empty .btn { overflow-wrap: anywhere; min-width: 0; max-width: 100%; }
+.home-empty .btn { white-space: normal; }
 
 /* ===================== Home page (hm-) ===================== */
 /* Big soft-gradient hero with a lifestyle picture, picture tiles, product rows that scroll sideways. */

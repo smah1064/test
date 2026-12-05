@@ -182,3 +182,7 @@
 }
 /* packs: «٣ باكوهات» and «(٣٠٠ نسخة)» each kept on one line in the quantity column (#118) */
 #tab-housejobs .hj-qty .hj-nw { white-space: nowrap; }
+/* wh: count first (W-103, c06b): waiting for the storekeeper's count (amber), the count's gap under the order line. */
+#tab-housejobs .hj-countwait, #tab-housejobs .hj-countgap { display: block; font-size: 12.5px; margin-top: 2px; overflow-wrap: anywhere; }
+#tab-housejobs .hj-countwait { color: #6b4a00; }
+#tab-housejobs .hj-countgap { color: #9b1c12; }

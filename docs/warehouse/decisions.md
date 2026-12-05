@@ -1209,6 +1209,114 @@ approved; the "Test" lines are filled in as each stage is built.
   throws the warehouse's HttpError. The wiring in the send route and the send panel was written by the «Warehouse»
   chat in commits titled "Wiring (main chat to review)", marked `// wh:`.
 
+### W-100. A made piece back from a customer: its cost and where it comes back from (#267, #268)
+- **Date / who:** 4 Dec 2026. #267 is Management's decision of 4 Dec 2026 (on the issue); #268 is a QA fault. Built by
+  the «Warehouse» chat in the batch Management OK'd with "Yes go ahead" (4 Dec 2026).
+- **#267:** a kept piece goes into 1345 «منتجات جاهزة (مرتجعة)» at its blank + the printer's or workshop's charge only.
+  «أخرى» (5150) stays a cost of the first order and never comes back.
+  - When the charge isn't priced yet, the piece takes the estimate the books took at shipping (D-75: the product's
+    typed print and embroidery costs). The return's line is flagged `houseEstimate`.
+  - When the charge is priced (`PUT …/job-charges`, a printer's invoice), `whControl.settleHouseCost(db, itemId)` moves
+    every flagged line to the real charge: a waiting line takes the new number; a kept piece's lot is repriced
+    (1345 ↔ 5200, the same way a bill's price reprices a lot, and pieces already used from it follow); a «هالك» line's
+    waste moves with it (5400 ↔ 5200). The decision's `cost` follows.
+  - Wiring (main chat to review): two lines in `src/app.js` and `src/house-invoice.js` call it after a charge is priced.
+- **#268:** a gift copy's own blank was booked to 5500 «هدايا» (#263), so its return comes back off 5500, kept or made
+  waste, never off 5100. The printer's charge for a gift copy comes back off 5500 too.
+- **Tests:** `test/wh-fix-267-268.test.js` (the issue's table: priced at the estimate, priced at 35, priced before the
+  decision, «هالك» then priced, a gift kept and made waste).
+
+### W-101. #282's warehouse faults (QA, 4 Dec 2026)
+- **F11:** «خليها علينا» is outlined (`btn`), as on the approved picture `ni-w4a`; only «حمّلها لهم» is filled.
+- **W2:** the kept piece's cost line names the printer or workshop: «تكلفتها … = خامة سادة … + المطبعة/الورشة …».
+- **F23 (the reports):** with several places and pieces on the way, the stock value's tables were wider than a 1366
+  screen in English (103 px with three places). A report's column names now break between their words, so the tables
+  fit first; past that a table scrolls inside its card (screens over 700 px; a phone stacks it; print keeps it whole).
+  The stock item's card at 360 in English fits with the same three places (checked in `wh-rep.e2e.js`).
+- **The send panel's blanks block (points 1–8 of #282's first comment) and #265:**
+  - «لـ» plus a no-break space before a name, an order number or a count, never glued to it.
+  - Codes and order numbers never break («POD-» / «1034»); the blank's name and code stack on a phone.
+  - One piece reads «قطعة واحدة منهم محجوزة ليه» (and «قطعتين…», «٣ قطع…», «١١ قطعة…»).
+  - The «على الإيصال» box starts in the page's digits, has its own width (72 px, never under 64) and shows 4 digits.
+  - The shelf is the same number as the item's line in «المخزن» and the job's row in «الإنتاج»: waste waiting for
+    Management (#222) stays on the shelf there, so `GET …/send-slip` now answers `shelf` as the line shows it and
+    `wasteHeld` apart («قطعة واحدة منهم هالك مستني الإدارة»). Only `shelf − wasteHeld` goes on a slip; more is
+    «أكتر من المتاح», and the server still refuses held pieces (`whWasteHeld`).
+  - «🖨️ اطبع» sits on its own row under the slip's sentence.
+  - English: "the storekeeper at {place}", not "{place}'s storekeeper".
+
+### W-102. «صرف» is for packing only (#300, F4, W4)
+- **Date / who:** 4 Dec 2026, #300 (no printing in house: a made job's blanks leave only on the hand-over slip), in the
+  batch Management OK'd with "Yes go ahead". Built by the «Warehouse» chat.
+- **The rule:** a made job (anything made at a printer or workshop) is never issued from «صرف»: its blanks leave on the
+  hand-over slip with «إرسال للمطبعة/الورشة». `whIssue.madeJob(db, item)` says which: everything but a plain item (a
+  blank sold as it is). A «لزقها لي» wrap is its own made line; the glass it goes on is a plain line, issued to packing.
+- **Server:** `POST …/warehouse/issue` refuses a made job (`whIssueMade`, or `whIssueMadeOrder` on a note of several
+  orders), always issues to 'packing' and no longer reads `takenBy`. `GET …/warehouse/out` lists plain items in
+  `toIssue` and made jobs in `toSend` (only for the production card's «مستني الخامة السادة» line, with no button);
+  `takers` is gone; house rows carry `made`. The home's `todo.toIssue` counts plain items and returned ready pieces,
+  `waitingStock` plain items only; the «صرف» badge follows.
+- **Screens:** «صرف» is headed «رايحين للتغليف» («القطع السادة والقطع الجاهزة المرتجعة بس»), with the rule that made
+  work isn't here and a link to «المطابع والورش». The note says «لفين: ترابيزة التغليف عندنا», with no «استلم».
+  F4: a made job's card in «الإنتاج» never has «اصرف», even after a spoiled blank; short, it says only «مستني الخامة
+  السادة»; with its blank on the shelf it has no warehouse line. W4: «مستني الطباعة» and «بيتطبع دلوقتي» are gone.
+  W2: «استخدمها بدل ما تتبعت لمطبعة أو ورشة».
+- **Jobs issued from «صرف» before this change and not sent yet:** they go out on the send with no blank lines on the
+  slip (a slip line for them is refused, `whIssued`), take nothing more when done, and are not flagged «من غير
+  إيصال». Not counted twice. Their blank isn't tracked as at the printer (it has no slip).
+- **Kept as they were:** returned ready pieces keep their own «استخدم القطعة الجاهزة» button (the returns picture
+  approved later); the bulk card keeps «صرف مستلزمات إنتاج» to printers and workshops (W-95, the owner's rule of 3 Dec:
+  supplies handed to a printer or workshop count as spent that day).
+- **Open:** the tick «يصرف للإنتاج» (`wh.issue`, src/roles.js) now gives «صرف» for packing; its new name is asked of
+  Management (picture ni-w7b says «يصرف للتغليف», a word W-95's bulk tick already uses).
+- **Tests:** `test/wh-issue-packing.test.js` (#300's three checks), and the «صرف» tests updated.
+
+### W-103. Count first: the storekeeper's count sends the job on (#287 card 5, #288 cards 6 and 25, #282 F5, F16)
+- **Date / who:** the UI/UX account's cards approved by Management on 4 Dec 2026 (sent by the main chat on #202),
+  built by the «Warehouse» chat in the batch OK'd with "Yes go ahead". How it works: `how-it-works.md` §5, «Count
+  first», «The tab and «اليوم»», «The form».
+- **Choices inside the cards:**
+  - The Arabic fold line uses «،», not «·» (no «·» next to an Arabic number); English keeps "·".
+  - A storekeeper who doesn't see quantities gets the fold, but no «كله رجع سليم», no line about the job and no
+    sentence in the toast. The job still moves.
+  - A partial count still writes a `counted` line in the job's story.
+  - The «المطابع والورش» badge counts each slip once: due, waiting for «سلّم», or back and still to count (F5).
+  - No new row in «مطلوب النهارده»: the ask reaches the storekeeper through «اليوم» and the tab's badge.
+- **Wiring for the main chat (not built here):** «استلمناها» asks `whRoutes.countFirst` and sets `trip.countFirst`;
+  the check routes refuse while `countWait` isn't null (`hj.waitsCount`); the houseBack counts leave out `countWaits`'
+  keys; the board's gap line reads `countGaps` (`hj.countGap` / `hj.countGapOnly`); the jobs drawer shows
+  `kind:'counted'` (`hj.log.counted`); `/api/admin/today` adds `todayCounts(store.db, req.admin)`, a card opening one
+  slip with `AdminWarehouse.open('ws', {open: id, slip: null})`, several with `{open: null, slip: null, focus: id}`;
+  the `hj.*` and `sh.n.*` words, as in the c06 / c06b handoffs.
+- **Tests:** `test/wh-countfirst.test.js`, `test/e2e/wh-ws-countfirst.e2e.js` (Arabic and English, 360 and 1366; the
+  storekeeper, a storekeeper who doesn't see quantities, Management, Operations).
+
+### W-104. A receipt note cancelled the same day, corrected after with Management's yes (#294, card 22, #282 F23)
+- **Date / who:** #294 and card 22 (with c12b's «اطلب تصحيح»), Management's approved designs of 4 Dec 2026 sent by the
+  main chat on #202; built by the «Warehouse» chat in the batch OK'd with "Yes go ahead". How it works:
+  `how-it-works.md` §5 «Receiving».
+- **Screens:** the storekeeper's own notes in «آخر أذونات الاستلام» have «الغي الإذن» (today's note, not matched; one
+  question, «لا، سيبه» focused) or, greyed, its reason («الحسابات طابقته مع الفاتورة», «ده من يوم تاني»); an older
+  note has «اطلب تصحيح» (one box per line, «إيه الغلط؟», «ابعت للإدارة»), then «التصحيح مستني الإدارة» and «اسحب
+  الطلب». A cancelled row stays, dimmed, «اتلغى», its quantity struck, with no print or labels. Management's card in
+  «الموافقات» shows each change («١٢ ← ١٠»), what went wrong, and in grey what his yes does.
+- **#282 item 5:** a received quantity is `<bdi dir="ltr">`, so «+١٢» reads with its plus first. **F23:** at 360 the
+  bill-matching card's lines wrap for Management and Finance; nothing goes sideways.
+- **Choices inside the cards (for Management to confirm if he wants otherwise):**
+  - "Matched" means a later match by Finance. A note counted against its bill when it was recorded can still be
+    cancelled or corrected (c12 point 4 and c12b point 2 suggested counting those as matched too).
+  - Management has «الغي الإذن» on his own note the same day, and no «اطلب تصحيح» (no picture for a correction that
+    would apply at once); no buttons on other people's notes.
+  - The new note is dated the old note's day, or today when that month is closed.
+  - A storekeeper who counts blind can cancel the same day; a correction is refused (403).
+- **Not built (each needs its own words or picture):** the reasons' own words (a refusal says the general «في حاجة مش
+  مظبوطة…» with `refused` in the answer); a who/when line on a cancelled row; cancel or correct for other notes; a
+  notice on «اليوم» when Management answers. The «المخزن» home's latest notes still show a cancelled receipt with its
+  «+N» (the home's file, next).
+- **Wiring (main chat to review):** the two routes in `src/roles.js`; `whFixHtml(a)` and its call in
+  `public/js/admin-approvals.js` (marked `// wh:`).
+- **Tests:** `test/wh-receive-cancel.test.js`, `test/e2e/wh-in-cancel.e2e.js`.
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

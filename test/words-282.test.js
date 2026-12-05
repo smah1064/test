@@ -52,7 +52,7 @@ test('#283: the «رجعت ومستنية الفحص» card opens «الإنتا
   assert.match(today, /houseBack: \{[^}]*go: \{ tab: 'queue', qf: 'back' \}/);
   assert.match(today, /\$\{go\.qf \? ` data-go-qf="\$\{esc\(go\.qf\)\}"` : ''\}/);
   const admin = read('public/js/admin.js');
-  assert.match(admin, /qf: b\.dataset\.goQf \}\);/);
+  assert.match(admin, /qf: b\.dataset\.goQf, wh: b\.dataset\.goWh, whOpts \}\);/);
   assert.match(admin, /if \(g\.tab === 'queue' && g\.qf && Q_PARTS\[g\.qf\] !== undefined\) qFilter = g\.qf;/);
   assert.match(admin, /on\.scrollIntoView\(\{ block: 'nearest', inline: 'center' \}\)/);
 });

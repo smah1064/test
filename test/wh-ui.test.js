@@ -52,6 +52,9 @@ test('the numbers on the parts\' buttons come from the home\'s to-dos (nothing b
   assert.deepStrictEqual(plain(H.badges({ toReceive: 2, toIssue: 3, usedWithoutNote: 1, workshopsDue: 0, countsOpen: 1, monthCountDue: true, spotDue: false, toBuy: 5 })), { in: 2, out: 4, ws: 0, tr: 0, count: 2, buy: 5 });
   assert.deepStrictEqual(plain(H.badges(null)), { in: 0, out: 0, ws: 0, tr: 0, count: 0, buy: 0 });
   assert.deepStrictEqual(plain(H.badges({ toReceive: -1, toIssue: 'x', toBuy: '3', trToReceive: 2 })), { in: 0, out: 0, ws: 0, tr: 2, count: 0, buy: 3 });
+  // (#282 F16: «المطابع والورش» counts the slips waiting there, each once: due back, to hand over, back to count.)
+  assert.strictEqual(H.badges({ workshopsDue: 1, toHand: 2, wsBack: 1, wsTab: 3 }).ws, 3);
+  assert.strictEqual(H.badges({ workshopsDue: 1, wsTab: 0 }).ws, 0);
 });
 
 test('QA, 3 Dec: the storekeeper\'s role has its words under his name in the menu (not «sh.role.warehouse»)', () => {

@@ -137,6 +137,9 @@
 .whm .wsteps li i.ok{background:#dcf3e4;color:var(--green)}
 .whm .wcap{font-size:12.5px;color:var(--ink2);margin:6px 0 0;text-align:center}
 .whm .note-no{direction:ltr;unicode-bidi:isolate;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* #294: a cancelled note in the home's «آخر الأذونات»: quieter, its number struck. */
+.whm table.wt tr.wh-void td{color:var(--ink2)}
+.whm table.wt tr.wh-void .wh-lq{text-decoration:line-through}
 .whm bdi.l{direction:ltr;unicode-bidi:isolate}
 .whm .hide-phone{}
 .whm .tap-note{display:none;font-size:12.5px;color:var(--ink2);margin-top:6px}

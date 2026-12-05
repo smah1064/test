@@ -1,15 +1,19 @@
 /*
  * Admin → «المخزن» → «صرف» (picture wh-4, Management's yes of 3 Dec 2026, #202; docs/warehouse/how-it-works.md §5
  * "Stock out", decisions W-37 to W-41 and W-52). Registers into js/admin-warehouse.js as the part 'out'.
+ * #300 (picture ni-w3, no printing in house): «صرف» is for packing only. A made job (made at a printer or workshop) is
+ * never here: its blanks leave on the hand-over slip with «إرسال للمطبعة/الورشة», and its production card has no «اصرف».
  *
- *  - «على كارت الإنتاج»: the paid pieces waiting to be issued (GET /api/admin/warehouse/out, oldest order first), each a
- *    card: the order, item, colour, size × qty, its code, and the warehouse line: on the shelf and reserved for it with
- *    «جاهز للصرف», or «مستني الخامة السادة» (on the «to buy» list: zero stock never stops printing, «اصرف برضه»), or «فيه قطعة
- *    جاهزة على الرف» (GET …/ready: «استخدم الجاهزة», POST …/ready), or «الورشة توفّر الخامة» (nothing to issue: the
- *    server's `house` list, W-67).
- *  - «إذن صرف» OUT-…: the pieces chosen from the cards (one or several orders), «صرف» by the signed-in person, «استلم»
- *    who took it (the server's `takers`, the production people, or the place), «سجّل الصرف» (one POST …/issue with
- *    `itemIds`: one note for all of them, in the person's name; W-67); the cover note (the Operations people
+ *  - «رايحين للتغليف»: the paid plain pieces waiting to be issued (GET /api/admin/warehouse/out `toIssue`, oldest order
+ *    first) and the returned ready-made pieces matching an order, each a card: the order, item, colour, size × qty, its
+ *    code, and the warehouse line: on the shelf and reserved for it with «جاهز للصرف», or «مستني الخامة السادة» (on the
+ *    «to buy» list: zero stock stops nothing, «اصرف برضه»), or «فيه قطعة جاهزة مرتجعة مطابقة» (GET …/ready: «استخدم
+ *    القطعة الجاهزة», POST …/ready), or «المطبعة/الورشة توفّر الخامة السادة» (nothing to issue: the server's `house` list,
+ *    W-67; a made job's left to its production card). Under them, the rule that made work is not here, and a link to
+ *    «المطابع والورش».
+ *  - «إذن صرف» OUT-…: the pieces chosen from the cards (one or several orders), «صرف» by the signed-in person, «لفين»
+ *    our packing table (no «استلم» from production people any more), «سجّل الصرف» (one POST …/issue with `itemIds` and
+ *    `to: 'packing'`: one note for all of them, in the person's name; W-67); the cover note (the Operations people
  *    Management ticked may issue when the storekeeper is away).
  *  - «اتصرف بدون إذن»: pieces marked done with nothing issued, «أكّد» (POST …/issue/confirm: an OUT note after the fact).
  *  - Bulk issue BLK-… (W-95, the owner's rule and answers of 3 Dec 2026, #202; no printing in house, so no printing
@@ -23,7 +27,9 @@
  *
  * Who sees what: the buttons that issue need «wh.issue», the bulk issue «wh.bulk»; quantities only with «wh.qty» (the
  * server already leaves them out). For the production card (js/admin.js), `window.AdminWarehouseOut` also gives
- * `data()`, `entryFor()`, `lineHtml()`, `actionsHtml()`, `click()`, `issue()`, `useReady()` and `openNote()`.
+ * `data()`, `entryFor()`, `lineHtml()`, `actionsHtml()`, `click()`, `issue()`, `useReady()` and `openNote()`; a made
+ * job there (the server's `toSend`, #300) shows only «مستني الخامة السادة» when its blank isn't on the shelf, with no
+ * button.
  * Words: js/i18n-admin-warehouse-out.js; styles: css/admin-warehouse-out.css. Tests: test/wh-ui-out.test.js,
  * test/e2e/wh-out.e2e.js.
  */
@@ -70,8 +76,13 @@ window.AdminWarehouseOut = (() => {
     }
     return list;
   }
-  /** What a card says: 'ok' («جاهز للصرف»), 'waiting' («مستني الخامة السادة»), 'readyPiece', 'house' (the workshop brings it). */
-  const stateOf = (e) => (!e ? null : e.house ? 'house' : e.ready ? 'readyPiece' : e.waiting && e.waiting.length ? 'waiting' : 'ok');
+  /**
+   * What a card says: 'ok' («جاهز للصرف»), 'waiting' («مستني الخامة السادة»), 'readyPiece', 'house' (the workshop brings
+   * it); a made job on the production card (#300, `send`: its blanks leave on the hand-over slip): 'sendWaiting' when its
+   * blank isn't on the shelf, else nothing (null).
+   */
+  const waits = (e) => Boolean(e.waiting && e.waiting.length);
+  const stateOf = (e) => (!e ? null : e.house ? 'house' : e.ready ? 'readyPiece' : e.send ? (waits(e) ? 'sendWaiting' : null) : waits(e) ? 'waiting' : 'ok');
   /** A card's lines: what it takes, else its ready piece's. */
   const linesOfEntry = (e) => (!e ? [] : e.lines && e.lines.length ? e.lines : e.ready ? (e.ready.lines || []).map((l) => ({ ...l, materialId: l.materialId || e.ready.materialId })) : []);
   /** The line a card is about: its first blank (or ready piece), else its first line; for a ready piece, the piece's. */
@@ -102,7 +113,7 @@ window.AdminWarehouseOut = (() => {
     // (In the cards' order, the oldest order first, whatever order they were chosen in.)
     for (const e of entries || []) {
       const id = e.itemId;
-      if (!want.has(id) || e.house || !(e.lines || []).length) continue;
+      if (!want.has(id) || e.house || e.send || !(e.lines || []).length) continue;
       orders.add(e.orderNo);
       e.lines.forEach((l, i) => {
         rows.push({ itemId: id, orderNo: e.orderNo, materialId: l.materialId, variantId: l.variantId || '', qty: l.qty, first: i === 0, waiting: stateOf(e) === 'waiting' });
@@ -170,6 +181,7 @@ window.AdminWarehouseOut = (() => {
     const p = String(productId || '').toLowerCase();
     if (/shirt|tee|hoodie|polo|sweat|jacket/.test(p)) return '👕';
     if (/mug|cup/.test(p)) return '☕';
+    if (/glass|tumbler/.test(p)) return '🥛'; // (#300: the plain glasses, most of what «صرف» issues)
     if (/cap|hat/.test(p)) return '🧢';
     if (/bag|tote/.test(p)) return '👜';
     return { blank: '👕', supply: '🎞️', packaging: '📦', ready: '🎁' }[kind] || '📦';
@@ -183,6 +195,14 @@ window.AdminWarehouseOut = (() => {
     const known = new Set((entries || []).map((x) => x.itemId));
     return ((out && Array.isArray(out.house) && out.house) || []).filter((x) => x && !known.has(x.itemId)).map((x) => ({ ...x, lines: x.lines || [], house: true }));
   }
+  /**
+   * #300: the made jobs holding blanks for their hand-over slip (the server's `toSend`), for the production card only,
+   * not already a card there; never on «صرف».
+   */
+  function sendOf(out, entries) {
+    const known = new Set((entries || []).map((x) => x.itemId));
+    return ((out && Array.isArray(out.toSend) && out.toSend) || []).filter((x) => x && !known.has(x.itemId)).map((x) => ({ ...x, lines: x.lines || [], send: true }));
+  }
   /** The issue note's pieces in turns of 50 (the most one note takes on the server). */
   const MAX_NOTE = 50;
   const chunks = (ids, n = MAX_NOTE) => {
@@ -193,14 +213,14 @@ window.AdminWarehouseOut = (() => {
   /** A note's orders (W-67: one issue note can carry several): ['POD-1', 'POD-2']. */
   const ordersOf = (n) => (n && Array.isArray(n.items) && n.items.length ? n.items.map((x) => x.orderNo).filter(Boolean) : n && n.orderNo ? [n.orderNo] : []);
 
-  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, mainLines, piecesOf, houseOf, chunks, ordersOf, MAX_NOTE, noteRows, bulkAfter, bulkChoices, heldBy, housesHolding, bulkRequest, isLight, iconOf, BULK_KINDS, BULK_MODES };
+  const helpers = { keyOf, fromKey, nextNo, countForm, entriesOf, stateOf, mainLine, mainLines, piecesOf, houseOf, sendOf, chunks, ordersOf, MAX_NOTE, noteRows, bulkAfter, bulkChoices, heldBy, housesHolding, bulkRequest, isLight, iconOf, BULK_KINDS, BULK_MODES };
 
   // ==================== The page ====================
   const K = () => (window.AdminWarehouse && window.AdminWarehouse.kit ? window.AdminWarehouse.kit() : null);
   const PER = 12; // (cards shown before «اعرض … كمان»)
   let ME = null; // the signed-in person's name (GET /api/admin/session), once
   let OUT_DATA = null; // the page's data as last drawn (W-95: what each printer or workshop holds, for the bulk form's line)
-  /** The part's own state (kept while the page is open): the pieces chosen, who took them, the bulk form. */
+  /** The part's own state (kept while the page is open): the pieces chosen, the bulk form. */
   function st(k) {
     const s = k.state('out');
     if (!Array.isArray(s.chosen)) s.chosen = [];
@@ -240,11 +260,17 @@ window.AdminWarehouseOut = (() => {
     const cs = many ? counted(k, ls.length, 'lines') : color && size ? `${color}${/^[0-9٠-٩]/.test(size) ? ' ' : ' · '}${size}` : color || size;
     return `${k.dots([k.esc(e.orderNo || ''), k.esc(k.tr(e.productName)), k.esc(cs)])}${qty != null && k.seesQty() ? ` × ${k.num(qty)}` : ''}`;
   }
+  /**
+   * Under the title: its code, «مدفوع», and what it is (#300, picture ni-w3): a plain piece «سادة: من غير طباعة», a
+   * returned ready-made piece «قطعة جاهزة مرتجعة» (#282 W4: nothing is printed at our place, so no print queue's words).
+   */
   function subOf(e, k) {
     const { l, many } = about(e, k);
     const bits = [];
     if (l && l.code && !many) bits.push(k.code(l.code));
-    bits.push(k.esc(k.t(e.status === 'printing' ? 'wh.out.st.printing' : e.status === 'queued' ? 'wh.out.st.queued' : 'wh.out.paid')));
+    bits.push(k.esc(k.t('wh.out.paid')));
+    if (e.ready) bits.push(k.esc(k.t('wh.out.readyPiece')));
+    else if (!e.house && !e.send) bits.push(k.esc(k.t('wh.out.plain')));
     return k.dots(bits);
   }
   /**
@@ -276,7 +302,7 @@ window.AdminWarehouseOut = (() => {
   function lineInner(e, k) {
     const s = stateOf(e);
     if (!s) return '';
-    const { l: l1, qty, many, shelf } = about(e, k);
+    const { m, l: l1, qty, many, shelf } = about(e, k);
     // (#215: a piece of several sizes × colours: the shelf of all its lines.)
     const l = l1 && many ? { ...l1, shelf } : l1;
     const qtyOk = k.seesQty() && l && l.shelf != null;
@@ -288,15 +314,19 @@ window.AdminWarehouseOut = (() => {
       const have = rm ? round3((rm.lines || []).filter((x) => want.has(x.id || '')).reduce((n, x) => n + (Number(x.shelf) || 0), 0)) : null;
       return `${k.tag(k.t('wh.out.readyOn'), 'green')}${k.seesQty() && have != null && rm && (rm.lines || []).some((x) => x.shelf != null) ? ` <span>${k.esc(k.t('wh.out.readySame', { pcs: counted(k, have, 'pcs') }))}</span>` : ''}`;
     }
-    // (#215: several sizes × colours: the lines short named, «مستني الخامة: أبيض S ناقص ٢، …».)
-    if (s === 'waiting' && many) return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(shortSaid(e, k))}</span>${elsewhereSaid(e, k)}`;
-    if (s === 'waiting') return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(qtyOk ? k.t('wh.out.waitShelf', { shelf: k.num(l.shelf) }) : k.t('wh.out.waitBuy'))}</span>${elsewhereSaid(e, k)}`;
-    return `${qtyOk ? `<span>📦 ${k.esc(qty != null ? k.t('wh.out.shelfFor', { shelf: k.num(l.shelf), n: k.num(qty) }) : k.t('wh.out.shelfOnly', { shelf: k.num(l.shelf) }))}</span> ` : '📦 '}${k.tag(k.t('wh.out.ready'), 'green')}`;
+    // (#215: several sizes × colours: the lines short named, «مستني الخامة: أبيض S ناقص ٢، …». #300: a made job's on
+    // the production card says the same, its blanks then leaving on the hand-over slip.)
+    if ((s === 'waiting' || s === 'sendWaiting') && many) return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(shortSaid(e, k))}</span>${elsewhereSaid(e, k)}`;
+    if (s === 'waiting' || s === 'sendWaiting') return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(qtyOk ? k.t('wh.out.waitShelf', { shelf: k.num(l.shelf) }) : k.t('wh.out.waitBuy'))}</span>${elsewhereSaid(e, k)}`;
+    return `${qtyOk ? `<span>📦 ${k.esc(qty != null ? k.t('wh.out.shelfFor', { shelf: k.num(l.shelf), pcs: m && m.unit !== 'piece' ? k.num(qty) : counted(k, qty, 'pcs') }) : k.t('wh.out.shelfOnly', { shelf: k.num(l.shelf) }))}</span> ` : '📦 '}${k.tag(k.t('wh.out.ready'), 'green')}`;
   }
-  /** The buttons of a card: «اصرف ٢» / «اصرف برضه» / «استخدم الجاهزة»; nothing for the workshop's blank. */
+  /**
+   * The buttons of a card: «اصرف ٢» / «اصرف برضه» / «استخدم الجاهزة»; nothing for the workshop's blank, nor for a made
+   * job (#300, F4: never issued here; its blanks go on the hand-over slip).
+   */
   function buttons(e, k, { chosen = false } = {}) {
     const s = stateOf(e);
-    if (!s || s === 'house' || !k.has('wh.issue')) return '';
+    if (!s || s === 'house' || e.send || !k.has('wh.issue')) return '';
     const id = k.esc(e.itemId);
     if (s === 'readyPiece') return k.btn(k.t('wh.out.useReady'), `data-wh-out-ready="${id}"`, 'btn-dark');
     if (chosen) return k.btn(k.t('wh.out.inNote'), `data-wh-out-issue="${id}" aria-pressed="true"`, 'wh-o-on');
@@ -352,7 +382,8 @@ window.AdminWarehouseOut = (() => {
       myName(k),
     ]);
     const entries = entriesOf(out, ready);
-    const house = houseOf(out, entries);
+    // (#300: a made job's «المطبعة/الورشة توفّر الخامة السادة» is said on its production card, not here.)
+    const house = houseOf(out, entries).filter((x) => !x.made);
     // (A piece chosen from the production card, «openNote»; a piece issued elsewhere leaves the note.)
     if (s.pick) { if (!s.chosen.includes(s.pick)) s.chosen.push(s.pick); delete s.pick; }
     const live = new Set(entries.filter((x) => x.lines.length).map((x) => x.itemId));
@@ -371,6 +402,7 @@ window.AdminWarehouseOut = (() => {
       <div class="whead"><h2>${k.esc(k.t('wh.out.cards'))}<small>${k.esc(k.t('wh.out.cardsSub'))}</small></h2></div>
       ${all.length ? shown.map((e) => cardHtml(e, k, s.chosen.includes(e.itemId))).join('') : k.rule('✓', k.esc(k.t('wh.out.none')), 'ok')}
       ${all.length > shown.length ? `<div class="wacts" style="margin-bottom:10px"><button type="button" class="btn btn-sm" data-wh-out-more>${k.esc(k.t('wh.out.more', { n: k.num(all.length - shown.length) }))}</button></div>` : ''}
+      ${madeHtml(k)}
       <p class="muted small" style="margin:6px 0 0">${k.esc(k.t('wh.out.explain'))}</p>
     </div>`;
     const note = k.has('wh.issue') ? noteHtml(k, d) : `<div class="wcard">${k.rule('ⓘ', k.esc(k.t('wh.out.noIssue')))}</div>`;
@@ -378,7 +410,15 @@ window.AdminWarehouseOut = (() => {
       ${k.has('wh.bulk') ? bulkHtml(k, d) : ''}
       ${latestHtml(k, d)}`;
   }
-  /** «إذن صرف OUT-…»: the pieces chosen, who issues, who takes them, «سجّل الصرف», the cover note. */
+  /**
+   * #300 (picture ni-w3): made work is not here: its blanks leave with «إرسال للمطبعة/الورشة» on a hand-over slip, and its
+   * card has no «اصرف»; «رايحة للمطابع والورش ←» opens that part.
+   */
+  function madeHtml(k) {
+    const go = k.can('wh') ? `<p class="wh-o-go"><button type="button" class="link btn-link" data-wh-view="ws">${k.esc(k.t('wh.out.madeGo'))} ${k.ar() ? '←' : '→'}</button></p>` : '';
+    return `<div class="wh-o-made">${k.rule('📤', `<b>${k.esc(k.t('wh.out.madeHead'))}</b> ${k.esc(k.t('wh.out.madeRule'))}`)}${go}</div>`;
+  }
+  /** «إذن صرف OUT-…»: the pieces chosen, who issues, where they go (our packing table), «سجّل الصرف», the cover note. */
   function noteHtml(k, d) {
     const s = st(k);
     const notes = (d.out && d.out.notes) || [];
@@ -401,9 +441,6 @@ window.AdminWarehouseOut = (() => {
         ],
       };
     });
-    const takers = takerChoices(k, d);
-    // (No one picked for you: «اختار…» until someone is, so the note never names the wrong person: QA of 3 Dec 2026.)
-    const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : '';
     const ready = d.entries.filter((e) => stateOf(e) === 'ok' && !s.chosen.includes(e.itemId));
     return `<div class="wcard wh-o-note">
       <div class="whead"><h2>${k.esc(k.t('wh.out.note'))} ${k.noteNo(no)}</h2>${n ? k.tag(counted(k, orders, 'orders')) : ''}</div>
@@ -411,21 +448,13 @@ window.AdminWarehouseOut = (() => {
         : `<p class="muted small" style="margin:0 0 10px">${k.esc(k.t('wh.out.pickHint'))}</p>${ready.length ? `<div class="wacts" style="margin-bottom:10px"><button type="button" class="btn btn-sm" data-wh-out-all>${k.esc(k.t('wh.out.pickAll', { n: k.num(ready.length) }))}</button></div>` : ''}`}
       <div class="fg two" style="margin-top:12px">
         <div><span class="f">${k.esc(k.t('wh.out.by'))}</span><span class="win dim">${k.esc(ME || k.who('owner'))}</span></div>
-        <div><label class="f" for="wh-o-taker">${k.esc(k.t('wh.out.taker'))}</label><select id="wh-o-taker" class="wh-o-sel" data-wh-out-taker><option value=""${taker ? '' : ' selected'}>${k.esc(k.t('wh.out.takerPick'))}</option>${takers.map((x) => `<option value="${k.esc(x.value)}"${x.value === taker ? ' selected' : ''}>${k.esc(x.label)}</option>`).join('')}</select></div>
+        <div><span class="f">${k.esc(k.t('wh.out.to'))}</span><span class="win dim">${k.esc(k.t('wh.out.to.packing'))}</span></div>
       </div>
+      ${k.rule('✂️', k.esc(k.t('wh.out.packOnly')))}
       <button type="button" class="btn btn-primary btn-block" data-wh-out-save${n ? '' : ' disabled'}>${k.esc(k.t('wh.out.save'))}</button>
       ${s.saved && s.saved.length ? `<div class="rule ok wh-o-saved" style="margin:10px 0 0"><span aria-hidden="true">✓</span><span>${k.esc(k.t('wh.out.saved', { nos: s.saved.map(k.ltr).join(sep(k)) }))}</span></div>` : ''}
       <p class="muted small" style="margin:8px 0 0">${k.esc(k.t('wh.out.cover'))}</p>
     </div>`;
-  }
-  /**
-   * Who takes the pieces «استلم»: the production people (the server's `takers`, W-67), then our packing table. (W-95: no
-   * printing in house, so no printing room: the pieces go with a production person to the printer or workshop.)
-   * `send`: what goes with the note.
-   */
-  function takerChoices(k, d) {
-    const people = (d.out && Array.isArray(d.out.takers) ? d.out.takers : []).filter((p) => p && p.id).map((p) => ({ value: `p:${p.id}`, label: k.tr(p.name) || p.id, send: { takenBy: p.id } }));
-    return [...people, { value: 'to:packing', label: k.t('wh.out.to.packing'), send: { to: 'packing' } }];
   }
   /** «اتصرف بدون إذن»: marked done with nothing issued; «أكّد». */
   function usedHtml(k, d) {
@@ -538,23 +567,14 @@ window.AdminWarehouseOut = (() => {
     const s = st(k);
     const btn = document.querySelector('#wh-root [data-wh-out-save]');
     if (btn) btn.disabled = true;
-    const takers = takerChoices(k, d);
-    const taker = s.taker && takers.some((x) => x.value === s.taker) ? s.taker : '';
-    if (!taker) {
-      if (btn) btn.disabled = false;
-      k.toast(k.t('wh.out.takerNeed'), 'error');
-      const sel = document.querySelector('#wh-root [data-wh-out-taker]');
-      if (sel) sel.focus();
-      return;
-    }
-    const extra = (takers.find((x) => x.value === taker) || {}).send || {};
     const nos = [];
     let failed = false;
     // (One note for all of them, in the note's order (the oldest order first); the server checks every piece before
     // anything changes, and says which order stopped it.)
     const ids = [...new Set(noteRows(s.chosen, d.entries).rows.map((r) => r.itemId))];
     for (const part of chunks(ids)) {
-      const r = await k.send('/api/admin/warehouse/issue', { itemIds: part, ...extra });
+      // (#300: to our packing table, always.)
+      const r = await k.send('/api/admin/warehouse/issue', { itemIds: part, to: 'packing' });
       if (!r || !r.note) { failed = true; break; }
       nos.push(r.note.no);
       s.chosen = s.chosen.filter((x) => !part.includes(x));
@@ -577,7 +597,7 @@ window.AdminWarehouseOut = (() => {
   /** One piece issued now (the production card's «اصرف»): its OUT note, or null after saying why. */
   async function issue(itemId, k = K()) {
     if (!k) return null;
-    const r = await k.send('/api/admin/warehouse/issue', { itemId });
+    const r = await k.send('/api/admin/warehouse/issue', { itemId, to: 'packing' });
     if (!r || !r.note) return null;
     k.toast(k.t('wh.out.saved', { nos: k.ltr(r.note.no) }));
     try { await k.reloadHome(); } catch (e) { /* named next time */ }
@@ -666,7 +686,6 @@ window.AdminWarehouseOut = (() => {
   function change(e, k) {
     const s = st(k);
     const t = e.target;
-    if (t.matches('[data-wh-out-taker]')) { s.taker = t.value; return; }
     const f = t.dataset && t.dataset.whOutBulk;
     if (f === 'key') { pickBulk(k, t.value); k.render(); }
     else if (f === 'house') { s.bulk.houseId = t.value; if (s.bulk.mode === 'back') s.bulk.key = ''; k.render(); }
@@ -692,16 +711,18 @@ window.AdminWarehouseOut = (() => {
 
   // ==================== For the production card (js/admin.js) ====================
   /**
-   * What the production card needs, loaded once per drawing: { out, ready, entries, byItem } (GET …/out and …/ready;
-   * the warehouse's home too when it was never opened, to name the lines).
+   * What the production card needs, loaded once per drawing: { out, ready, entries, house, send, byItem } (GET …/out and
+   * …/ready; the warehouse's home too when it was never opened, to name the lines). #300: a made job (`send`) comes before
+   * the workshop's blank, so a job that also takes a blank of ours says when that blank isn't on the shelf.
    */
   async function data(k = K()) {
     if (!k) return null;
     if (!k.home()) await k.reloadHome();
     const [out, ready] = await Promise.all([k.api('/api/admin/warehouse/out'), k.api('/api/admin/warehouse/ready').catch(() => ({ items: [] }))]);
     const entries = entriesOf(out, ready);
-    const house = houseOf(out, entries);
-    return { out, ready, entries, house, byItem: new Map([...entries, ...house].map((x) => [x.itemId, x])) };
+    const send = sendOf(out, entries);
+    const house = houseOf(out, [...entries, ...send]);
+    return { out, ready, entries, house, send, byItem: new Map([...entries, ...send, ...house].map((x) => [x.itemId, x])) };
   }
   /** A production list's item (GET /api/admin/queue, or just its id) → its entry: on the warehouse's list, the workshop's blank, or null. */
   function entryFor(item, d) {
@@ -712,7 +733,8 @@ window.AdminWarehouseOut = (() => {
   function lineHtml(entry, k = K()) {
     if (!entry || !k) return '';
     // (#215: the line speaks of all the piece's sizes × colours; the production card lists them itself, with their codes.)
-    return `<div class="whm wh-oline"><div class="wline">${lineInner(entry, k)}</div></div>`;
+    const inner = lineInner(entry, k);
+    return inner ? `<div class="whm wh-oline"><div class="wline">${inner}</div></div>` : '';
   }
   /** The card's buttons (data-wh-out-issue / data-wh-out-ready; `click(e)` does them); '' for none or no «wh.issue». */
   function actionsHtml(entry, k = K()) {

@@ -208,7 +208,27 @@
       window.AdminProducts.preset(kind === 'product' ? { id: value } : kind === 'need' ? { need: value } : { filter: value });
     }, true);
   }
-  const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}${go.qf ? ` data-go-qf="${esc(go.qf)}"` : ''}`;
+  const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}${go.qf ? ` data-go-qf="${esc(go.qf)}"` : ''}${go.wh ? ` data-go-wh="${esc(go.wh)}"` : ''}${go.whOpts ? ` data-go-wh-opts="${esc(JSON.stringify(go.whOpts))}"` : ''}`;
+  /**
+   * wh: the storekeeper's «محتاج منك دلوقتي» (#288, card 6): a card only when something waits, in the order of their day,
+   * each opening its item in «المخزن»; under them the quiet line «ناقصين…» (it opens «قائمة الشراء»).
+   */
+  function whCards(w) {
+    if (!w) return { cards: [], short: '' };
+    const tr = (x) => (x && typeof x === 'object' ? x[P().lang] || x.en || '' : x || '');
+    const slipGo = (c) => ({ tab: 'warehouse', wh: 'ws', whOpts: c.n === 1 && c.oldest ? { open: c.oldest.id, slip: null } : { open: null, slip: null, ...(c.oldest ? { focus: c.oldest.id } : {}) } });
+    const list = [
+      ['whSlips', 'sh.n.whSlips', () => t('wh.todo.toHandSub'), slipGo(w.whSlips || {}), ''],
+      ['whBack', 'sh.n.whBack', (c) => (c.oldest ? t('sh.n.whBackHint', { slip: c.oldest.no, order: c.oldest.orderNo, house: tr(c.oldest.house) }) : ''), slipGo(w.whBack || {}), 'urgent'],
+      ['whReceive', 'sh.n.whReceive', () => t('wh.todo.toReceiveSub'), { tab: 'warehouse', wh: 'in' }, ''],
+      ['whTransfers', 'sh.n.whTransfers', (c) => (c.oldest ? t('wh.tr.box.wayOne', { no: c.oldest.no, from: tr(c.oldest.from), to: tr(c.oldest.to) }) : ''), { tab: 'warehouse', wh: 'tr', ...(w.whTransfers && w.whTransfers.oldest ? { whOpts: { open: w.whTransfers.oldest.id } } : {}) }, ''],
+      ['whCount', 'sh.n.whCount', () => t('wh.todo.spotSub'), { tab: 'warehouse', wh: 'count' }, ''],
+    ].filter(([k]) => w[k] && w[k].n > 0);
+    const cards = list.map(([k, title, hint, go, look], i) => `<button type="button" class="na-need ${look}${list.length % 2 === 1 && i === list.length - 1 ? ' odd' : ''}" data-need="${k}" ${goAttrs(go)}><span class="n">${esc(num(w[k].n))}</span><b>${esc(t(title))}</b><small>${esc(hint(w[k]))}</small></button>`);
+    const n = w.whShort && w.whShort.n;
+    const short = n > 0 ? `<div class="na-list na-qlines"><button type="button" class="na-qline" data-need="whShort" ${goAttrs({ tab: 'warehouse', wh: 'buy' })} aria-label="${esc(`${t('sh.n.whShort')}${P().lang === 'ar' ? '، ' : ', '}${num(n)}`)}"><b>${esc(t('sh.n.whShort'))}</b><span class="na-tag" aria-hidden="true">${esc(num(n))}</span><span class="chev" aria-hidden="true">${P().lang === 'ar' ? '‹' : '›'}</span></button></div>` : '';
+    return { cards, short };
+  }
 
   /** The day as people say it, in Cairo: «الأحد، ٢٩ نوفمبر ٢٠٢٦» / "Sunday 29 November 2026". */
   function dayText() {
@@ -317,7 +337,10 @@
     const who = (ctx.roles || []).join();
     if (fold.who !== who) Object.assign(fold, { open: false, who });
     const quiet = zero.length ? `<button type="button" class="na-allgood" data-quiet-toggle aria-expanded="${fold.open}" aria-controls="na-quiet"><span class="ok" aria-hidden="true">✓</span><span class="txt"><b>${esc(t('sh.allClear', { n: num(zero.length) }))}</b><small>${zero.map((n) => esc(t(n.title))).join(' · ')}</small></span><span class="chev" aria-hidden="true">${icon('down')}</span></button><div class="na-needs na-quiet" id="na-quiet" data-quiet${fold.open ? '' : ' hidden'}>${zero.map((n) => needHtml(n)).join('')}</div>` : '';
-    const needs = S.team ? `${liveCards ? `<div class="na-needs">${liveCards}</div>` : `<div class="na-needs"><div class="na-need zero" data-need-none><span class="n" aria-hidden="true">✓</span><b>${esc(t('sh.needsNone'))}</b></div></div>`}${quiet}`
+    const W = whCards(d.wh);
+    const whOnly = (ctx.roles || []).length > 0 && (ctx.roles || []).every((r) => r === 'warehouse');
+    const whBlock = W.cards.length || W.short ? `<div class="na-needs">${W.cards.join('')}</div>${W.short}` : '';
+    const needs = !whOnly && whBlock ? `${liveCards ? `<div class="na-needs">${liveCards}</div>` : ''}${whBlock}${quiet}` : S.team ? `${liveCards ? `<div class="na-needs">${liveCards}</div>` : `<div class="na-needs"><div class="na-need zero" data-need-none><span class="n" aria-hidden="true">✓</span><b>${esc(t('sh.needsNone'))}</b></div></div>`}${quiet}`
       : `${liveCards ? `<div class="na-needs">${liveCards}</div>` : ''}${quiet}`;
     const lines = S.team ? `${block(S.team, 'sh.blk.team')}${block(S.stockMoney, 'sh.blk.stockMoney')}` : '';
     // (Catalogue's «الأرقام» card has the products and designs: «نظرة سريعة» doesn't say them again. 1 Dec.)
@@ -362,6 +385,7 @@
         <div class="na-chips tn-chips" role="group" aria-label="${esc(t('st.periodAria'))}">${chips}</div>${rows}</div></div>`;
     } else if (d.catalogue && d.catalogue.now) numbers = catalogueHtml(d.catalogue, can);
     box.innerHTML = `<div class="na-hello"><h1>${esc(name ? t('sh.hello', { name }) : t('sh.today'))}</h1><span>${esc(dayText())}</span></div>
+      ${whOnly && whBlock ? `<div data-wh-today><h2 class="na-h2">${esc(t('sh.needs'))}</h2>${whBlock}</div>` : ''}
       <div class="bk-today" data-bk-today><div data-bk-today-box hidden></div><div data-bk-today-slips hidden></div></div>
       ${numbers}
       ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2>${needs}</div>` : ''}

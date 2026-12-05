@@ -64,7 +64,7 @@ window.AdminAccounts = (() => {
   function unitProfit(p, edits = {}) {
     const v = (k, def) => (edits[k] !== undefined ? edits[k] : def);
     const ref = (p.sizes || []).find((z) => z.id === p.refSize) || (p.sizes || [])[0] || { id: '', surcharge: 0, costExtra: 0 };
-    const parts = [v('basePrice', p.basePrice), v('size:' + ref.id, ref.surcharge || 0), v('blank', p.costs.blank), v('sizecost:' + ref.id, ref.costExtra || 0), v('printFirst', p.costs.printFirst), v('other', p.costs.other)].map(priceNum);
+    const parts = [v('basePrice', p.basePrice), v('size:' + ref.id, ref.surcharge || 0), v('blank', p.costs.blank), v('sizecost:' + ref.id, ref.costExtra || 0), p.plain ? 0 : v('printFirst', p.costs.printFirst), v('other', p.costs.other)].map(priceNum);
     if (!parts.every(Number.isFinite)) return { known: false };
     const price = parts[0] + parts[1];
     const cost = parts[2] + parts[3] + parts[4] + parts[5];
@@ -476,9 +476,10 @@ window.AdminAccounts = (() => {
     ['basePrice', 'acc.th.price', 'acc.f.price', (p) => p.basePrice, () => true],
     ['extraSidePrice', 'acc.col.extraSide', 'acc.col.extraSide', (p) => p.extraSidePrice, (p) => p.sideCount > 1],
     ['blank', 'acc.th.blank', 'acc.th.blank', (p) => p.costs.blank, () => true],
-    ['printFirst', 'acc.th.make1', 'acc.f.make1', (p) => p.costs.printFirst, () => true],
-    ['printExtra', 'acc.th.makeN', 'acc.f.makeN', (p) => p.costs.printExtra, (p) => p.sideCount > 1],
-    ['embroidery', 'acc.th.emb', 'acc.th.emb', (p) => p.costs.embroidery || 0, (p) => Boolean(p.embroidered)],
+    // (A plain product, sold as it is, has no printer's or workshop's part: «—». #305)
+    ['printFirst', 'acc.th.make1', 'acc.f.make1', (p) => p.costs.printFirst, (p) => !p.plain],
+    ['printExtra', 'acc.th.makeN', 'acc.f.makeN', (p) => p.costs.printExtra, (p) => !p.plain && p.sideCount > 1],
+    ['embroidery', 'acc.th.emb', 'acc.th.emb', (p) => p.costs.embroidery || 0, (p) => !p.plain && Boolean(p.embroidered)],
     ['other', 'acc.th.other', 'acc.f.other', (p) => p.costs.other, () => true],
   ];
   const SELL = new Set(['basePrice', 'extraSidePrice']);
