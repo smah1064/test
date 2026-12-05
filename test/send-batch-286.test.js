@@ -1,0 +1,166 @@
+'use strict';
+
+// #286 (approved design, cards 4, 21 and 23): several pieces of one order ticked in «الإنتاج» and sent together to one
+// printer or workshop: one WhatsApp message (the order once, then «القطعة ١ من ٢»… each with its own files), one day,
+// one sample tick, one hand-over slip for all their blanks. All or nothing; one order only; WhatsApp only for now.
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const sharp = require('sharp');
+const { createApp } = require('../src/app');
+const dispatch = require('../src/dispatch');
+const stock = require('../src/stock');
+
+const OPEN = { max: 1e6, ms: 1000 };
+const CUSTOMER = { name: 'ليلى سمير', phone: '01055556666', governorate: 'cairo', city: 'المعادي', address: '3 شارع 9' };
+let server;
+let base;
+let dataDir;
+let owner;
+let houseId;
+let mailHouse;
+let mat;
+let vid;
+const call = async (url, method = 'GET', body, token = owner) => {
+  const r = await fetch(base + url, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
+  const text = await r.text();
+  let json = null;
+  try { json = JSON.parse(text); } catch (e) { /* not JSON */ }
+  return { status: r.status, json, text };
+};
+const post = (url, body) => fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const db = () => JSON.parse(fs.readFileSync(path.join(dataDir, 'db.json'), 'utf8'));
+const art = (w, h) => sharp({ create: { width: w, height: h, channels: 4, background: { r: 200, g: 40, b: 40, alpha: 1 } } }).png().toBuffer();
+async function mugDesign(text) {
+  const r = await (await post('/api/designs', { productId: 'mug', color: 'white', size: '11oz', sides: { front: { editor: { objects: [{ type: 'i-text', text }] } } } })).json();
+  for (const name of r.files) {
+    const data = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>') : name.endsWith('-print.png') ? await art(2590, 1049) : await art(60, 52);
+    assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': r.uploadToken }, body: data })).status, 204);
+  }
+  assert.strictEqual((await fetch(`${base}/api/designs/${r.id}/complete`, { method: 'POST', headers: { 'x-upload-token': r.uploadToken } })).status, 200);
+  return r.id;
+}
+/** An order of `n` mugs: its items' ids and its number. */
+async function order(n) {
+  const ids = [];
+  for (let i = 0; i < n; i += 1) ids.push(await mugDesign(`Hi ${i}`));
+  const q = await (await post('/api/cart/quote', { designIds: ids })).json();
+  const o = await post('/api/orders', { customer: CUSTOMER, designIds: ids, expectedTotal: q.total });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  const j = await o.json();
+  return { items: j.items.map((x) => x.id), number: j.number };
+}
+const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+const batch = (itemIds, extra = {}) => call('/api/admin/items/send-batch', 'POST', { pieces: itemIds.map((itemId) => ({ itemId, formats: ['pdf'] })), houseId, channel: 'whatsapp', due: today(), ...extra });
+const itemOf = (id) => db().orders.flatMap((o) => o.items).find((i) => i.id === id);
+
+test.before(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-send-batch-'));
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], mergeParse: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  base = `http://127.0.0.1:${server.address().port}`;
+  owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' }, null)).json.token;
+  houseId = (await call('/api/admin/houses', 'POST', { name: 'Al Nour', whatsapp: '01012345678' })).json.id;
+  mailHouse = (await call('/api/admin/houses', 'POST', { name: 'Mail Only', email: 'print@example.com' })).json.id;
+  const sup = (await call('/api/admin/parties', 'POST', { name: 'Mugs Co' })).json.id;
+  const item = await call('/api/admin/warehouse/items', 'POST', { name: 'Blank mug', unit: 'piece', kind: 'blank', productId: 'mug', suppliers: [{ partyId: sup, price: 36 }] });
+  assert.strictEqual(item.status, 201, item.text);
+  mat = item.json.item.id;
+  vid = item.json.item.lines.find((l) => l.colorId === 'white').id;
+  assert.strictEqual((await call('/api/admin/recipes/mug', 'PUT', { recipe: [{ materialId: mat, qty: 1 }] })).status, 200);
+  assert.strictEqual((await call('/api/admin/warehouse/opening', 'POST', { lines: item.json.item.lines.map((l) => ({ materialId: mat, variantId: l.id, counted: l.id === vid ? 10 : 0, unitCost: 36 })) })).status, 200);
+});
+test.after(() => {
+  server.close();
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+
+test('the message: the order once, then each piece «القطعة ١ من ٢» with its own files; the single message unchanged', () => {
+  const o = { number: 'EB-1001', items: [{ position: 1 }, { position: 2 }], delivery: { speed: 'normal' } };
+  const piece = (n) => ({ item: { productName: { en: `Mug ${n}`, ar: `مج ${n}` }, position: n, quantity: 1, options: {} }, design: {}, files: [{ label: `file-${n}.pdf`, url: `https://x/${n}` }] });
+  const ar = dispatch.whatsappTextMany({ house: { name: 'النور' }, order: o, pieces: [piece(1), piece(2)], note: 'بسرعة', lang: 'ar', expires: '2026-12-12T00:00:00Z', due: '2026-12-07', needsSample: true });
+  assert.match(ar, /\*الطلب:\* EB-1001 · قطعتين/);
+  assert.match(ar, /\*القطعة ١ من ٢: مج ١\*/);
+  assert.match(ar, /\*القطعة ٢ من ٢: مج ٢\*/);
+  assert.ok(ar.indexOf('file-1.pdf') < ar.indexOf('القطعة ٢ من ٢') && ar.indexOf('file-2.pdf') > ar.indexOf('القطعة ٢ من ٢'), 'each piece with its own files');
+  assert.strictEqual(ar.match(/EB-1001/g).length, 1, 'the order said once');
+  assert.match(ar, /بسرعة/);
+  assert.match(ar, /عينة الأول/);
+  const en = dispatch.whatsappTextMany({ house: { name: 'Nour' }, order: o, pieces: [piece(1), piece(2), piece(3)], note: '', lang: 'en', expires: '2026-12-12T00:00:00Z', due: '2026-12-07' });
+  assert.match(en, /\*Order:\* EB-1001 · 3 pieces/);
+  assert.match(en, /\*Piece 3 of 3: Mug 3\*/);
+  assert.doesNotMatch(en, /Sample first/);
+});
+
+test('refused: one piece, the e-mail way, pieces of two orders, no day; nothing sent', async () => {
+  const a = await order(2);
+  const b = await order(1);
+  let r = await batch([a.items[0]]);
+  assert.strictEqual(r.status, 400, r.text);
+  r = await batch([a.items[0], a.items[0]]);
+  assert.strictEqual(r.status, 400, 'the same piece twice is one piece');
+  r = await batch(a.items, { channel: 'email', houseId: mailHouse });
+  assert.strictEqual(r.status, 400, r.text);
+  assert.match(r.json.error, /WhatsApp|واتساب/);
+  r = await batch([a.items[0], b.items[0]]);
+  assert.strictEqual(r.status, 400, r.text);
+  r = await batch(a.items, { due: '' });
+  assert.strictEqual(r.status, 400, r.text);
+  for (const id of [...a.items, ...b.items]) {
+    assert.strictEqual(itemOf(id).status, 'queued');
+    assert.strictEqual((itemOf(id).sends || []).length, 0);
+  }
+});
+
+test('all or nothing: one piece already at a printer, the other is not sent either', async () => {
+  const a = await order(2);
+  const one = await call(`/api/admin/items/${a.items[0]}/send`, 'POST', { houseId, channel: 'whatsapp', due: today(), formats: ['pdf'] });
+  assert.strictEqual(one.status, 200, one.text);
+  const r = await batch(a.items);
+  assert.strictEqual(r.status, 409, r.text);
+  assert.match(r.json.error, /on its own/);
+  assert.strictEqual(itemOf(a.items[1]).status, 'queued');
+  assert.strictEqual((itemOf(a.items[1]).sends || []).length, 0);
+});
+
+test('sent together: one WhatsApp message, each piece at the printer with its own send, charge and trip', async () => {
+  const a = await order(3);
+  const r = await batch(a.items, { note: 'Handle with care', needsSample: true });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual(r.json.status, 'opened');
+  assert.strictEqual(r.json.pieces, 3);
+  const text = decodeURIComponent(r.json.whatsappUrl.split('text=')[1]);
+  assert.ok(r.json.whatsappUrl.startsWith('https://wa.me/201012345678?'));
+  assert.match(text, /٣ قطع/);
+  for (const n of ['١', '٢', '٣']) assert.match(text, new RegExp(`القطعة ${n} من ٣`));
+  assert.match(text, /Handle with care/);
+  assert.strictEqual(r.json.items.length, 3);
+  const charges = db().jobCharges.filter((c) => a.items.includes(c.itemId));
+  assert.strictEqual(charges.length, 3, 'one charge per piece');
+  for (const id of a.items) {
+    const it = itemOf(id);
+    assert.strictEqual(it.status, 'printing');
+    assert.strictEqual(it.house.houseId, houseId);
+    assert.strictEqual(it.house.due, today());
+    assert.strictEqual(it.house.needsSample, true);
+    assert.strictEqual(it.sends.length, 1);
+    assert.strictEqual(it.sends[0].batch, true);
+  }
+  // Sent again together: refused (they are at the printer).
+  assert.strictEqual((await batch(a.items)).status, 409);
+});
+
+test('one hand-over slip for all their blanks (card 23)', async () => {
+  const a = await order(2);
+  const before = stock.stockOf(db(), mat, { variantId: vid, placeId: 'main' }).qty;
+  const r = await batch(a.items, { slip: { place: 'main', lines: a.items.map((itemId) => ({ itemId, materialId: mat, variantId: vid, qty: 1 })) } });
+  assert.strictEqual(r.status, 200, r.text);
+  assert.ok(r.json.slip && r.json.slip.id, 'one slip');
+  assert.strictEqual(r.json.slipsMore, undefined);
+  const notes = db().stockNotes.filter((n) => n.id === r.json.slip.id);
+  assert.strictEqual(notes.length, 1);
+  assert.strictEqual(stock.stockOf(db(), mat, { variantId: vid, placeId: 'main' }).qty, before - 2);
+  assert.strictEqual(stock.stockOf(db(), mat, { variantId: vid, placeId: `h-${houseId}` }).qty >= 2, true);
+});

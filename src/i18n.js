@@ -174,6 +174,7 @@ const MESSAGES = {
   // (#286: several pieces sent together.)
   sendManyFew: { en: 'Tick two pieces or more to send them together.', ar: 'علّم قطعتين أو أكتر عشان تبعتهم مع بعض.' },
   sendManyOrders: { en: 'Pieces of one order only can be sent together for now.', ar: 'دلوقتي بس قطع طلب واحد تتبعت مع بعض.' },
+  sendManyAway: { en: 'One of these pieces is already at a printer or workshop: send it again on its own.', ar: 'قطعة من دول عند مطبعة أو ورشة فعلًا: ابعتها تاني لوحدها.' },
   sendManyEmail: { en: 'Several pieces go by WhatsApp for now; by e-mail, send them one at a time.', ar: 'القطع مع بعض بتتبعت على الواتساب دلوقتي؛ على الإيميل ابعتهم واحدة واحدة.' },
   houseNoFiles: { en: 'Choose at least one file to send', ar: 'اختار ملف واحد على الأقل عشان تبعته' },
   emailOff: { en: 'Email is not set up yet (BREVO_API_KEY and MAIL_FROM in Hostinger). Send by WhatsApp instead.', ar: 'الإيميل لسه مش متظبط (BREVO_API_KEY و MAIL_FROM في Hostinger). ابعت على واتساب بدل كده.' },

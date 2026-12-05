@@ -12286,6 +12286,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // Every piece checked first: one refused, nothing is sent (the refusal as the single send says it).
       const checked = asked.map((x) => sendCheck(req, { itemId: String(x.itemId || ''), jobId: x.jobId || null, formats: x.formats, due }));
       if (new Set(checked.map((c) => c.order.id)).size > 1) throw new HttpError(400, 'sendManyOrders');
+      // (Together only from «مستني يتبعت»: a piece already at a printer or workshop is sent again on its own, its corrected
+      // file, as today.)
+      if (checked.some((c) => { const h = c.job ? c.job.house : c.item.house; return h && h.state === 'away'; })) throw new HttpError(409, 'sendManyAway');
       const house = findHouse(b.houseId);
       if (!house) throw new HttpError(404, 'houseNotFound');
       // (The e-mail version comes with its own picture: WhatsApp for now.)
