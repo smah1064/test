@@ -1,6 +1,6 @@
 # Outside the design of «اعملها تاني» by piece (#337): found on the way
 
-For the chief of staff. These three were taken out of the build note (`handoff.md`) under ruling 22 c: they are new requests to the main chat and go only if Management says so. The text is unchanged from the note.
+For the chief of staff. These three were taken out of the build note (`handoff.md`) under ruling 22 c. Management said yes to sending them (5 Dec 2026, 19:56 Cairo time), and they are with the main chat as issues #347 (items 1 and 2) and #348 (item 3); the build note does not ask for them. The text is unchanged from the note.
 
 1. **The brackets around a maker's name split at 360 px** in today's «على حساب مين؟» radio and in the check dialog's title «إيه المشكلة فيه؟ (Cairo Print House)»: `paysField` isolates the name but leaves the brackets outside it (`admin.js:3196`; `house.redoAsk`, `public/js/i18n.js:1994`; `house.paysHouse`, `:1998`). Seen in r1, r3 to r9 and r18. Putting the brackets inside the isolate fixes it.
 2. **The amber «يتعاد» words on the queue row are 4.2:1,** under the 4.5:1 rule: `.jl-redo { color: var(--warn, #b26b00) }` (`public/css/admin-orders.css:498`). QA suggests `--tone-warn-ink`.

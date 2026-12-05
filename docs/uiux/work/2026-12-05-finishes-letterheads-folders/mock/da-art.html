@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Dashboard Lot A (da-), #340. A blank page that links the customer's side's shared files, so a script can draw the two
+     sample designs (FINISH_ART) and a pass's mask (FINISH_DRAW.maskPicture) with the site's own font. Used by da-seed.js
+     (the pictures uploaded to the local copy) and by da-lib.js (the masks' pictures). Nothing is drawn by the page itself. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>da-art</title>
+<link rel="stylesheet" href="fa-fonts.css">
+<style>body { margin: 0; font-family: Cairo, sans-serif; background: #fff; }</style>
+</head>
+<body>
+<script src="finish-draw.js"></script>
+<script src="finish-data.js"></script>
+<script src="finish-words.js"></script>
+<script src="finish-art.js"></script>
+<script>
+  // window.DA_ART: the pictures of the two sample orders' designs, as PNG data URLs. Every look is FINISH_ART's and FINISH_DRAW's.
+  window.DA_ART = {
+    async fonts() { try { await Promise.all(['400 13px Cairo', '700 13px Cairo'].map((f) => document.fonts.load(f, 'روافد Rawafed ١٢٣'))); await document.fonts.ready; } catch (e) { /* fallback font */ } },
+    /** The passes of a sample item as { part id: pass id } (FINISH_DATA's partsOf turned round). */
+    passesOf(design, caseId) {
+      const c = FINISH_DATA[design].cases[caseId], out = {};
+      Object.keys(c.partsOf || {}).forEach((pass) => c.partsOf[pass].forEach((part) => { out[part] = pass; }));
+      return out;
+    },
+    /** design: 'letterhead' | 'folder'; view: FINISH_ART's ('art', 'print', 'only'); w: the piece's width in px; frame: { w, h, bg } puts it on a backdrop. */
+    picture({ design, caseId, lang, view, paper, w, k, frame }) {
+      const art = FINISH_ART[design]({ lang, w, k: k || 1, caseId });
+      const passes = this.passesOf(design, caseId);
+      const W = frame ? frame.w : art.w, H = frame ? frame.h : art.h;
+      const cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      const cx = cv.getContext('2d');
+      const x = Math.round((W - art.w) / 2), y = Math.round((H - art.h) / 2);
+      if (frame) {
+        cx.fillStyle = frame.bg || '#eef0f3'; cx.fillRect(0, 0, W, H);
+        cx.save(); cx.shadowColor = 'rgba(23,26,33,.22)'; cx.shadowBlur = 24; cx.shadowOffsetY = 8;
+        cx.fillStyle = FINISH_DRAW.PAPERS[paper || 'white'].hex; cx.fillRect(x, y, art.w, art.h); cx.restore();
+      }
+      FINISH_ART.draw(cx, art, { view, passes, paper: paper || 'white', x, y, bg: true, marks: false, hide: paper === 'black' ? ['photo'] : [] });
+      return cv.toDataURL('image/png');
+    }
+  };
+</script>
+</body>
+</html>

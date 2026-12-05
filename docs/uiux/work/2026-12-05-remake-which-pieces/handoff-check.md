@@ -227,3 +227,93 @@ In one step `remake.ofPacks.few` reads «من ٣ باكوهات» while the tota
 - **Not done:** nothing was run (no server, no tests); the statements in fixes 2 and 6 about what the server does
   today are from reading the code. No Playwright measuring: this is a check of the note, and the design itself was
   measured in `qa-verdict.md`. Context7 could not connect (proxy 403) and no library fact was needed.
+
+---
+
+# Re-check after the fixes (5 Dec 2026, evening)
+
+**Verdict: CONFIRMED READY.** All 17 fixes are in and read right, the two parts equal `handoff.md` section for section, and every newly cited line is true in today's code except one number (L1). One condition, already ruled (22 c): open point 5 goes with Management's answer in it, and that answer changes more lines than the placeholder (listed below for both answers). Seven small leftovers, none blocking.
+
+Read: `handoff.md` (471 lines), `handoff-1-customer.md`, `handoff-2-management.md`, `outside-this-design.md`, rulings 22 and 23. Code: `src/` and `public/` as last changed by `231ff6aa` (still so at HEAD `d7ff4104`), read only. Nothing edited but this file; nothing committed, pushed or posted.
+
+## What is left
+
+| No. | Where | The problem, and what it should be | Severity | Who |
+|---|---|---|---|---|
+| L1 | Open point 5 (`handoff.md:450`, part 2 `:288`) | "un-ships the whole order (`src/app.js:10388-10389`)": line 10388 is a closing brace. The comment is `:10389` and the code `:10390`. Write `:10389-10390`. | Low | UX designer (the note's author) |
+| L2 | "Server" point 3 (`handoff.md:195`, part 2 `:97`) | `adminItemBase` is cited as `src/app.js:718-760`; it ends at `:762`. | Trivial | UX designer |
+| L3 | "Server" point 2 and open point 14 (`handoff.md:191`, `:459`; part 2 `:93`, `:297`) | A tab left open from before the release is refused with `remake.refused`, which ends "press 'Make it again' and choose again": in that tab there is nothing to choose, so the person loops. Say that this one case (no `redoPieces` at all) answers with today's sentence `badRequest`, "Something in the request was not right. Please refresh the page and try again." (`src/i18n.js:31`). No new words. | Low | UX designer |
+| L4 | Open point 12 (`handoff.md:457`, part 2 `:295`) | The proposed sentence is new words for a state that was not on the sheet. It says "not approved and not drawn" but not whose yes it waits for, so the main chat may build it as it stands. Add "needs Management's yes before it is built", or carry the sentence in the "send it?" question. (Also: the English has “…” inside “…”; the inner pair should be ‘…’.) | Low | Chief of staff decides which; UX designer writes the clause |
+| L5 | Test list, part 2 (`handoff.md:412`, `:418`, `:424`, `:429`, `:435`; part 2 `:250`, `:256`, `:262`, `:267`, `:273`) | Each bold sub-head («**The biggest cases**», «**Money**»…) is followed at once by "8.", "12."…: GitHub starts a numbered list right after a text line only when it begins with 1, so tests 8 to 29 show as plain lines, not a list. Put an empty line after each sub-head. Numbers stay right either way. | Cosmetic | UX designer |
+| L6 | Part 1's lead (`handoff-1-customer.md:3`) | "build parts 1, 2, 3 and 5 (the data; the field shared by her form and the dashboard; her form; her order page and e-mails)": the words in brackets are not in the order of the numbers (the shared field is part 5). It also does not say that "Pictures" is in both parts and "Wording rules this file keeps" in part 2. | Cosmetic | UX designer |
+| L7 | "Checked before sending" (`handoff.md:468`, part 2 `:306`) | Says the note was checked once ("ready with fixes, 17 points, applied under ruling 22"). Add the re-check and ruling 23. | Cosmetic | UX designer |
+
+Not checkable from the files: the second half of fix 3 (the "send it?" question to Management also carrying ruling 19 a's line) is the chief of staff's own message.
+
+## The 17 fixes
+
+| Fix | In? | Where it is now |
+|---|---|---|
+| 1 names lists and photo sets kept out | Yes | Part 1 second bullet (`item.merge`, `kind: 'photoset'`: true, `src/app.js:703`); parts 2, 4, 6, 10 states; "Server" points 1 and 2; the states table; tests 3 and 21 |
+| 2 no `redoPieces`; item already moved | Yes | "Server" point 2 (five checks, 409 `remakePieces`); open point 14; reading 11; tests 19 and 20. `test/qa-5dec-pm.test.js:113` is as the note says. The dashboard's own check card does send `from` (`admin.js:5345`); the two the note names do not (`admin-problems.js:639`, `admin-house-jobs.js:855`): true |
+| 3 open point 5 is Management's; "Outside this design" out | Yes | Open point 5 with its placeholder; the three items are in `outside-this-design.md` and nowhere in the note |
+| 4 `tookFor` gates five more places | Yes | "Server" point 4, fourth bullet: `warehouse-routes.js:1594`, `:1625`; `wh-issue.js:97`, `:227`, `:258`; `wh-control.js:656`, `:677`: all true |
+| 5 the `{list}` recipe | Yes | "Wording" lead: colour, space, size, «×n»; «، » / ", " between lines; «؛ » / "; " between colours, marked ours (reading 9); test 24 |
+| 6 second report while a remake runs | Yes | Open point 12; states in part 6 and the states table |
+| 7 where the 21 good ones wait | Yes | Part 10 and open point 13 (`settleShelf`, `src/app.js:6621-6631`: true) |
+| 8 one dialog of three (as amended by 23 a) | Yes | Part 10 "Scope"; "Approved, not in this note" names both other places, their keys and lines (all true: `i18n-admin-house-jobs.js:105`, `:198-204`, `:210`, `:213`; `i18n.js:1866-1868`; `admin.js:2808`, `:5385`; `src/app.js:6832-6862`). It says "follows in the next note, with pictures"; "if Management wants" is gone. The refusal names `prb.a.remake` / `house.redo` |
+| 9 the shipping card | Yes | "Changed since the pictures" (c): `src/app.js:9863-9878`, quote at `:9892`, one button `admin.js:2043`: true. Part 11: `again.*` singular (`i18n.js:2416-2421`), the row at `admin.js:3284`, `again.titleMany` marked ours |
+| 10 shipped and delivered for several pieces | Yes | Part 3 point 3; `help.again.shippedMany`, `help.again.deliveredMany`, marked "ours, not drawn" (ruling 23 d) |
+| 11 the dual on her page | Yes | "Wording" lead and `qty.piecesTwo` (`i18n-aftercare.js:128-130`, `:233-237`: true); part 3 point 4; test 5 |
+| 12 the stock change by owner; the storekeeper | Yes | Open point 7 (`docs/handoff/warehouse.md:64`: true; `src/wh-house.js` exists; the Accounting chat's brief exists); "Today, in short" (the `warehouse` role holds only `wh…` rights: true); test 15 |
+| 13 the charge line: hidden, `{house}`, packs | Yes | Part 6 point 7; open point 15 and reading 5 (ruling 23 c); test 13 |
+| 14 `T.redoWhy` left out for `other` and before #334 | Yes | Part 8 point 3; reading 2; test 25 |
+| 15 the slips | Yes | `tookFor` `:320`, `:326`; `qty.piece` `:128-130`; `formHtml` `:316-354`; "rulings 1 to 17, 19, 22 and 23"; "the head of `uiux/design-work` when posted"; "1,380, that is 23 × 60" (the test's own comment, `test/acct-remake-330.test.js:13`); `.qty-dot` in `aftercare.css:95`, loaded at `order.html:28`; "#326 … (except open point 11)" |
+| 16 the QA line; where `remake.refused` lives | Yes | "Checked before sending"; the paragraph under the step's table (`src/i18n.js`; `admin-problems.js:587`: true) |
+| 17 size | Yes | Two comments, nothing approved cut (ruling 22 g) |
+
+## The two parts against `handoff.md` (script compare)
+
+Split at every `##` and `###` heading and compared text for text. `handoff.md` has 33 sections and a lead.
+- **Part 1:** 15 sections, all equal to the same section of `handoff.md`: "Changed since the pictures", "The cards as he read them", "Today, in short", "What to build" (the story), build parts 1, 2, 3, 5, "Wording" (lead), her words, both screens' keys, her e-mails, "Pictures", "Test list" > "Her side". Its lead is `handoff.md`'s lead (the decision, his yes, the table of cards, the order of authority) under two new opening lines.
+- **Part 2:** 22 sections, all equal: "What to build" (the story), build parts 4, 6 to 11, "Server", "States and edge cases", "Wording" (lead), the three dashboard and maker tables, "Pictures", "What his yes also covers", "Our readings", "Test list" > Management's side, "Open technical points", "Wording rules this file keeps", "Checked before sending". Its lead is new (a map of part 1).
+- In `handoff.md` and in neither part: nothing. In both parts on purpose: the story, the "Wording" lead (the `{list}` recipe), "Pictures", the "Test list" heading.
+- **Standing alone:** the sections are the same text in all three files, so a cross-reference inside a section names the section ("Server" point 2, open point 12, part 10), not the comment; each part's lead says which sections are in which comment. I followed every cross-reference in both parts: each lands on a section that exists and that the lead places. Part 1 to part 2: open points 7 and 12 to 15, "Server" points 2 and 7, parts 4 and 6 to 11, "Approved, not in this note", `remake.whichPacks`. Part 2 to part 1: points (a) to (h), parts 1, 2, 3 and 5, the cards, "Today, in short", `remake.ofN`, `remake.packLine`, `remake.ofPacks.*`.
+
+## Sizes
+
+| File | Characters | Bytes | Room under 65,536 (bytes) |
+|---|---|---|---|
+| `handoff-1-customer.md` | 28,889 | 30,822 | 34,714 |
+| `handoff-2-management.md` | 48,836 | 52,545 | 12,991 |
+| `handoff.md` (not posted as one comment) | 73,461 | 78,943 | over |
+
+Both parts fit with the footer, also after open point 5 is filled in (the longer of the two answers adds about 1,500 bytes to part 2 and 400 to part 1).
+
+## Approved and asked
+
+- **Nothing he approved is dropped.** R0 with its box: (a) "Server" point 4, (b) "Server" point 5, (c) approved and following with its dialog. R1: the check card built; the two other places and the who-pays question under "Approved, not in this note", "with pictures" (ruling 23 a). R2 there too. R3: part 8. R4: part 6 point 7 and part 10. Every line of "Your decision also covers", "Your yes also covers" and "Not drawn" has its place (the top line `q.help.back`, the 21 good ones, «بنحسب الحساب…», no part of a pack, no packaging line, Operations and Finance without the charge).
+- **Nothing he did not approve is asked for as if approved.** Each addition is marked ours: the four keys of (g) and (h), `help.again.shippedMany`, `help.again.deliveredMany`, `again.titleMany`, `qty.piecesTwo`, «؛ », the server's refusals, packs in the charge line, the proposed sentence of open point 12 (see L4).
+- **Placeholders:** two only: "Management's OK to send" (part 1 `:5`; repeated in part 2 `:5` as "(in part 1)") and open point 5's "Management's answer" (part 2 `:288`).
+- **No secrets or customers' data:** no sign-in words, keys, web addresses, order links, phone numbers or e-mail addresses in either part. POD-1001, "Cairo Print House" and the prices are made up.
+- **Wording rules:** no «مورد», no plain «خامات», no «محل», no cash on delivery, no «·» after an Arabic number in any word for the screen; "printer or workshop" throughout.
+
+## Open point 5: the lines that change for each answer
+
+Line numbers: `handoff.md` first, then the part. For either answer, open point 5 (`:450`; part 2 `:288`) changes: its title ("Management's to decide" becomes "Decided by Management", with the date), the placeholder becomes his words, the sentence "Until his answer is here, build today's rule, with the remade pieces named in today's lines." goes, and L1's number is corrected.
+
+**If yes (a new piece of its own from the moment the order has shipped):**
+1. **Open point 5** (`:450`; part 2 `:288`): the recommendation becomes the rule. `it.again` is set when the order has shipped (`o.shipment.shippedAt`), delivered or not (`src/app.js:10387` asks for `deliveredAt` today), and a remake with a reason no longer un-ships the order (`:10390`); an item set back by mistake, with no reason, un-ships it as today. It replaces QA #80's rule for the time before delivery, and the main chat's test that holds that rule changes: `test/problems-close.test.js:240-250` ("the order is simply made and shipped again: no separate new piece").
+2. **Open point 3** (`:448`; part 2 `:286`): the last sentence ("A remake before delivery has no `it.again` today … see point 5") goes; `again.pieces` then covers every remake from «مشاكل العملاء».
+3. **Part 3, point 4 and States** (`:91`, `:95`; part 1 `:95`, `:99`): a new state on her page, not drawn: the first parcel is still on its way while the new pieces are made. Today's `nowText` puts the new piece's line first (`public/order.html:290-291`), so her tracking line would read «بنعمل القطع الجديدة (…)» and no longer say the order is on its way. The UX designer must say which line shows; the chief of staff judges whether Management sees it first.
+4. **"Changed since the pictures" (c)** (`:33`; part 1 `:37`): one clause: the card of its own now also comes for an order shipped and not yet delivered. No code change there (`src/app.js:9865` already asks only for `shippedAt`).
+5. **Test list:** one more case beside test 16 (`:425`; part 2 `:263`): a remake of one piece while the order is shipped and not delivered: the order stays shipped, the piece has its own card, e-mail and delivery.
+6. No change: (d), part 11, "Server", the words.
+
+**If no (today's rule stays: before delivery the order is un-shipped and shipped again):**
+1. **Open point 5** (`:450`; part 2 `:288`): the recommendation goes; the rule is today's, by Management's word.
+2. **Open point 3** (`:448`; part 2 `:286`) and **(d)** (`:35`; part 1 `:39`): they must now say where the remade lines live when there is no `it.again`. Before delivery there is none, and `it.redo` is deleted at the check (`src/app.js:10438`), so after the check nothing would say which pieces go in the parcel.
+3. **(c)** (`:33`; part 1 `:37`) and **part 11** (`:180`; part 2 `:82`): the order's own «طلبات جاهزة للشحن» card and its packing list (`src/app.js:9890-9892`, `admin.js:2077`) must show only the remade pieces for such an order (today: all 23, "so the packer packs them all"). That card comes only when no other item of the order is still marked shipped (`src/app.js:9882`); otherwise the piece is marked shipped from the order panel, as today.
+4. **Part 3, States** (`:95`; part 1 `:99`): one more state: a remake before delivery has no «القطع الجديدة» card and none of the `help.again.line…` lines; her page and her e-mail are the order's own, as today (the order reads as not yet shipped, and "Your order has shipped" goes again when the pieces leave: read in the code, not run).
+5. **Test list:** test 16 (`:425`; part 2 `:263`) adds the case: the order is un-shipped as today (`test/problems-close.test.js:240-250` still passes) and only the remade pieces are on the card and the packing list.
+6. No change: "Server", the words.

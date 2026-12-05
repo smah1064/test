@@ -8,6 +8,20 @@ pushed or posted.
 `mock/FINISH-READY` exists: F1, F2 and F3 are in and f14 shoots clean, so the other lots and the dashboard can
 start from the shared files.
 
+
+## For the other lots: what changed in the shared files after spec section 15 (rulings 22 to 24)
+
+- `mock/finish-words.js` was generated again (257 keys). New or changed: `black.tag` («مش على الأسود» / "Not on black"),
+  `finish.tag.paper.white|cream|matte|gloss|kraft`, `finish.inDesign`, `finish.zoomHint`, `bar.wholeItem`.
+- `FINISH_PARTS.opts({ off })`: a card greyed **by the paper** is now written `off: { raisedfoil: { paper: 'kraft' } }`, and
+  «عادي» on the black card `off: { plain: { paper: 'black' } }`; the part takes the paper's one-line tag itself
+  (`FINISH_PARTS.paperTag(paperId, lang)` gives the same words). A plain string still works. All these cards are 56 px
+  high again. `finish.tag.not` is never set on a finish card.
+- `FINISH_PARTS.rows({ used })`: a finish in use is `used: { raisedgloss: { price: 900, parts: 2 }, raisedfoil: { price: 2200,
+  colours: ['gold', 'silver'] } }`; the row reads «في تصميمك: جزئين» / «في تصميمك: ذهبي، فضي» under the name, with the price as
+  it stands in her total at the line's end (a foil: the sum of its colours). `finish.inUse` is no longer in a row. The total
+  line `finish.sum` under the rows is the frame's own (`.gloss-sub`), not part of `rows()`.
+
 ## Shoot everything again (one command)
 
 ```

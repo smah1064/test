@@ -113,6 +113,12 @@ One sample story runs through every picture: order POD-1001 (a Classic T-shirt, 
    - Who sees amounts, and Finance's read-only view of a report.
    - Nothing is made without a customer's order: a remake is always pieces of an order's item, after her report or a failed check, and never more than were ordered. Everything is made at a printer or workshop; nothing in house.
    - A blank short never stops a remake or a send.
+9. **A remake while the parcel is on its way (Management's answer, 5 Dec 2026, 19:56 Cairo time: yes).** From the moment the order has shipped, delivered or not, the remade pieces are a new piece of their own (`it.again`: QA #80's rule of 29 Nov, now from shipping and not only after delivery). The order stays "on its way", and the new pieces are shipped on their own, with their own shipped message. Today, in `PATCH /api/admin/items/:itemId` (`src/app.js:10385-10389`): `it.again` is set only when the order is delivered (`:10387`, `was === 'shipped' && o.shipment && o.shipment.deliveredAt`), and for an order shipped and not delivered the next statement clears `shipment.shippedAt` (`:10389`), so the whole order stops being on its way and is "simply shipped again". What changes, read in today's code and not run:
+   - `:10387`: set `it.again` when the item was shipped and the order has `shipment.shippedAt`, delivered or not;
+   - `:10389`: do not clear `shippedAt` for that remake. It still clears for an item set back by mistake, with no reason, as today;
+   - `orderStatus` (`:360-368`) answers "shipped" only when every item is shipped: an item whose new pieces are being made must not pull a shipped order back to "in production";
+   - marking the order delivered is refused today while any item is not finished or shipped (`notMadeYet`, `:7063-7064` and `:7076`), and `markShipped` (`:6970-6977`) sets every item to "shipped": both must leave out an item whose new pieces are still being made, so the first parcel can be marked delivered and the new pieces keep their own state;
+   - the rest already works from `shippedAt`: the new pieces' own card in «طلبات جاهزة للشحن» (`:9865`), `PATCH /api/admin/items/:itemId/again` (`:6998-7030`), the shipped e-mail (`sendAgainShipped`, `:6987`), her help staying open (`helpOf`, `:503-517`) and the timeline (`orderTimeline`, `:607-625`).
 
 ## States and edge cases
 
@@ -125,6 +131,7 @@ Each part lists its own states. The cases that cut across parts:
 | Several colour and size lines | The list reads «أسود M ×١، XL ×٢» (the recipe is in "Wording") |
 | A names list or a photo set | No counters and no `pieces` on any screen or on the server; today's whole-item flow, until R2's note |
 | A second report while the first remake of the same item is still being made | Open point 12 |
+| A remake while the parcel is on its way | The order stays "on its way"; the remade pieces are «القطع الجديدة» with their own shipped message ("Server" point 9) |
 | Management changes her pick | «العميل اختار: …» and her report card keep her pick; her item line and everything after show Management's |
 | Old report or old remake (no pieces) | `prb.piecesNone` in the step; today's words everywhere else |
 | No blank of ours (cards on the printer's paper, stickers) | The words without «الخامة السادة» (`blanksOurs` false) |
@@ -242,6 +249,7 @@ Each build part lists its own frames. Do not build from `r5-ops-ar-360` (the sam
 9. The recipe for `{list}` ("Wording"): read off the approved pictures; «؛ » between two colours is ours.
 10. Words not drawn, in the pattern he approved: `help.again.shippedMany`, `help.again.deliveredMany`, `again.titleMany`; the dual `qty.piecesTwo` on her page.
 11. The server's refusals in "Server" point 2 (the item moved; pieces already being made again; no `redoPieces` from «مشاكل العملاء»: ruling 22 b).
+12. While the order itself is on its way, her tracking line keeps the order's own words and the new pieces show in their card and under the item ("Server" point 9; part 3).
 
 ## Test list
 
@@ -278,6 +286,7 @@ Each build part lists its own frames. Do not build from `r5-ops-ar-360` (the sam
 27. The remade piece's shipping card and the order panel's box show only the remade pieces; `again.titleMany` for more than one.
 28. Keyboard and screen reader in the step: the buttons named with the line; the number and the total announced; Escape saves nothing.
 29. One mug end to end: no screen differs from today.
+30. **A remake while the parcel is on its way** (shipped, not delivered): the order still reads "on its way" on her page and on the dashboard; the remade pieces get their own card, their own «سجّل إنها اتشحنت» and their own shipped e-mail; the order can be marked delivered while they are still being made, and they keep their state; the order's shipped e-mail is not sent twice. An item set back by mistake (no reason) still un-ships the order, as today.
 
 ## Open technical points for the main chat
 
@@ -285,7 +294,7 @@ Each build part lists its own frames. Do not build from `r5-ops-ar-360` (the sam
 2. **Ruled (19 b):** the maker's message names the kind only; her note stays with the team.
 3. **Where the pieces live after the check:** *we recommend `again.pieces`* ("Changed since the pictures" (d)). A remake before delivery has no `it.again` today (`src/app.js:10387`): see point 5.
 4. **`T.redo` for one piece or one pack:** *we recommend ending it before «القطع دي بس:».*
-5. **A remake while the order is shipped but not yet delivered: Management's to decide, not ours and not the main chat's.** Today that un-ships the whole order (`src/app.js:10388-10389`), by QA #80's rule (Management, 29 Nov): before delivery the order is simply shipped again. With one piece of 23 the parcel on its way still holds the other 22. **Management's answer: [to be filled in].** *Our recommendation to him: from the moment the order has shipped, the remade pieces become a new piece of their own (`it.again`), not only after delivery.* Until his answer is here, build today's rule, with the remade pieces named in today's lines.
+5. **A problem reported while the parcel is on its way. Management's answer (5 Dec 2026, 19:56 Cairo time): yes.** The order stays "on its way" and the remade pieces travel as «القطع الجديدة» with their own shipped message, from the moment the order has shipped (QA #80's rule of 29 Nov, now from shipping, not only after delivery). It is a build rule: "Server" point 9 and part 3's states.
 6. **A work plan with two makers.** From «مشاكل العملاء» every job of the plan is reset and gets the redo (`src/app.js:10384`, `:10429-10434`); at a later step's own check only that job is sent again (`:6857-6859`), although a piece spoiled at step 2 needs step 1 again too. *We recommend: from «مشاكل العملاء», every job with the chosen pieces, as today; at a job's check, that job only and whole, as today, and Management resets the plan by hand when the piece itself is lost. The step's charge line then shows one line per maker.*
 7. **The stock change ("Server" point 4), by owner.** `src/stock.js` (`itemBack`, `useForItem`, `tookFor`, `splitMove`) is a shared file the Warehouse chat may edit with care (`docs/handoff/warehouse.md:64`). The Warehouse chat's own: `src/wh-issue.js` (reserve, issue), `src/warehouse-routes.js` (the hand-over slip), `src/wh-house.js` (the return note), `src/wh-control.js`, and the blank-short answer of "Server" point 6. The main chat's `src/app.js` holds `whUseArgs` and `whJobArgs`, marked `// wh:`. The Accounting chat's `src/accounting.js` and `src/ledger.js` need no change if the charge is priced as in "Server" point 6. *We recommend the stock change is built and tested with the rest, not after: without it a by-piece remake either writes off all 23 or never takes the new blank.*
 8. **The charge answer for the step (R4):** a small Management-only answer from the server for the chosen lines, asked again as the counts change (with a short wait between presses). *We recommend the server works it out with `jobListCost`, so the line can never differ from the charge.*

@@ -135,3 +135,15 @@ a. The two new notes in the «عند المطابع والورش» dialog (`hj.b
    Titles, buttons, labels and toasts of both dialogs stay as today.
 b. The who-pays radio reaching that dialog's module is a builder point for the build note, not a question.
 c. Frames r30 to r38 as the spec lists them, by designer G; then the design-system consistency look and QA, as R2.
+
+## 25. After the build note's re-check (confirmed ready) and Management's answers of 19:56 (5 Dec 2026, 20:00 Cairo time)
+
+a. **Open point 5 is his yes:** the order stays "on its way" and the remade pieces are a new piece of their own
+   (`it.again`) from the moment the order has shipped. The checker's five "if yes" changes are applied.
+b. **Her page while the first parcel is still on its way** (a state not drawn; it follows from his words "the order
+   stays on its way, and the remade pieces travel as «القطع الجديدة»"): the order keeps its own "on its way" line,
+   and the «القطع الجديدة» card shows with it, as drawn for after delivery. The page's top line must not be
+   replaced by «بنعمل القطع الجديدة» while the first parcel is not delivered. No new words. Marked "not drawn" in
+   the note.
+c. **L1 to L7** of the re-check are applied. L3: a tab left open from before the release gets today's `badRequest`
+   sentence. L4: open point 12's proposed sentence "needs Management's yes before it is built".
