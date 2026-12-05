@@ -68,3 +68,11 @@ Contrast: tags and meter tags use the ds pairs (`#0f5c2e` on `#dcf3e4`, `#6b4a00
 - Picture 4 is busy: panel, tint, outlines, marks, edge band. It is correct to the spec, but I would not show it to Management without picture 4b.
 - English meter says "of the front" (lowercase) where the spec writes `{side}`; the tab says "Front". The build should pass the lowercase name.
 - Phone numbers in Arabic sentences are wrapped in a left-to-right isolate so the digits do not reverse; the build must do the same for names.
+
+## Fix of 5 Dec, 04:15 Cairo: one price story
+
+- The card is now designed on both sides in every picture: the back has the round "MH" logo centred with the name under it (added through the real editor, `mock/a-lib.js`).
+- Base read from the real page (100 cards, matte white, both sides designed, no lamination): **EGP 200** (Arabic page: ٢٠٠ ج.م.). Same number as the other designer's.
+- g01 (gloss off): 200 (the real total). Every other picture of mine (g02, g02b, g03, g04, g04b, g05, g05b, g06a, g06b, both languages): 200 + 160 = **360**; matte lamination is included, so nothing is added for it. Chips keep +120 / +160.
+- The line under the total ("Matte white, 100 cards") and the product pill at the top are the real ones and agree with the state.
+- g03x (a crop) shows no price. Files redrawn under the same names; g07 to g12 untouched.

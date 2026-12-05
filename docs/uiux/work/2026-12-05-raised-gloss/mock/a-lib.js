@@ -58,6 +58,9 @@ async function build(lang,opts={}){
   await p.evaluate(()=>{const c=__editor.canvas;const o=c.getObjects().find(x=>x.__id==='bname');o.placeholder=null;o.set({fill:'#1a1d24',left:250-o.getScaledWidth()/2});o.setCoords();c.discardActiveObject();c.requestRenderAll();document.querySelectorAll('.flyout .fly-close').forEach(e=>e.click());});
   await p.waitForTimeout(500);
   await p.evaluate(()=>[...document.querySelectorAll('#side-tabs button')][0].click());await p.waitForTimeout(1500);
+  await p.evaluate(({tx})=>{const c=__editor.canvas;c.getObjects().forEach(o=>{o.__id=null;
+    if(o.type==='i-text'){const t=o.text||'';o.__id=t.includes(tx.name)?'name':t.includes(tx.phone)?'phone':'title';}
+    else if(o.type==='image'){o.__id=Math.abs(o.getScaledWidth()-84)<Math.abs(o.getScaledWidth()-70)?'logo':'photo';}});},{tx});
   await p.evaluate(()=>{
     const c=__editor.canvas;
     c.getObjects().forEach(o=>{ if(o.placeholder) o.placeholder=null; if(o.type==='i-text'){o.fill='#1a1d24';} });
