@@ -42,6 +42,8 @@ Object.assign(window.POD_STRINGS, {
   // (D-73, 3 Dec evening: a made item a customer returned and Management kept: its full cost back into stock, 1345.)
   'acc.readyBack': ['Returned made items kept in stock', 'منتجات مرتجعة دخلت المخزن'],
   'acc.readyBackSub': ['their full cost (blank + the printer’s or workshop’s price) comes back off the costs', 'تكلفتها كاملة (الخامة السادة + سعر المطبعة/الورشة) رجعت من التكاليف'],
+  // (QA #325: the note on an embroidered-only item's cost, charged whole by the printer or workshop.)
+  'acc.src.houseEmb': ['what the printer or workshop charged for embroidery', 'التطريز باللي المطبعة أو الورشة حاسبتنا عليه'],
   'acc.partsSupply': [' + production supplies {v}', ' + مستلزمات إنتاج {v}'],
   'acc.partsPack': [' + packaging {v}', ' + تغليف {v}'],
   'acc.cat.blanks': ['Blanks', 'خامات سادة'],

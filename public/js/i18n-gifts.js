@@ -12,6 +12,8 @@
   Object.assign(S, {
     // The order page: the card near the top, and each gift item in the items list.
     'gift.title': ['A gift from ebda3', 'هدية من إبداع'],
+    // (QA #328: two gifts or more.)
+    'gift.titleMany': ['Gifts from ebda3', 'هدايا من إبداع'],
     'gift.tag': ['Gift', 'هدية'],
     'gift.free': ['Free', 'مجانًا'],
     'gift.quote': ['“{text}”', '«{text}»'],
@@ -127,7 +129,7 @@
     };
     return `
       <section class="card gift-card" aria-labelledby="gift-h" data-gift-card>
-        <h2 id="gift-h"><span class="gift-ico">${svg('gift', 24)}</span><span>${esc(t('gift.title'))}</span></h2>
+        <h2 id="gift-h"><span class="gift-ico">${svg('gift', 24)}</span><span>${esc(t(v.items.length + v.extras.length > 1 ? 'gift.titleMany' : 'gift.title'))}</span></h2>
         ${messages(o).map((m) => `<p class="gift-msg">${quote(m)}</p>`).join('')}
         <ul class="gift-list">${v.items.map((it) => row(itemPic(it), tr(it.productName), itemMore(it))).join('')}${v.extras.map((x) => row(`<span class="gift-pic gift-pic-ico">${svg('extra', 24)}</span>`, tr(x.name), qtyText(x))).join('')}
         </ul>

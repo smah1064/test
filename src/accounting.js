@@ -259,6 +259,26 @@ function itemCostFrom(costs, item) {
   if (n > 1) return { blank: round2(blank * n), print: round2(print * n), embroidery: round2(embroidery * n), other: round2(other * n), total: round2(each * n), set: Boolean(costs && costs[item.productId]), copies: n };
   return { blank, print, embroidery, other, total: each, set: Boolean(costs && costs[item.productId]) };
 }
+/** Stitched with no printed side (QA #325): the same reading of its sides as itemCostFrom's. */
+function embroideryOnly(item) {
+  if (!item || item.kind === 'book' || item.kind === 'photoset' || item.kind === 'blank') return false;
+  const all = item.sides || [];
+  const legacyEmb = item.process === 'embroidery' && !all.some((sd) => sd && sd.process);
+  const stitched = legacyEmb || all.some((sd) => sd && sd.process === 'embroidery');
+  const printed = legacyEmb ? all.length - 1 : all.filter((sd) => sd && sd.process !== 'embroidery' && sd.process !== 'spot-uv').length;
+  return stitched && printed <= 0;
+}
+/**
+ * A printer's or workshop's charge for making the item again at our cost (QA #330: «علينا إحنا», `pays: 'us'`): sent
+ * after such a redo (the job's own redos for a work plan's job). It comes on top of the first making's cost, typed or
+ * priced, never in its place. (A remake the printer or workshop pays is charged nothing, `redo: true`.)
+ */
+function remakeCharge(item, c) {
+  if (!item || !c) return false;
+  const job = c.jobId && item.plan && Array.isArray(item.plan.jobs) ? item.plan.jobs.find((j) => j && j.id === c.jobId) : null;
+  const first = ((job ? job.redos : item.redos) || []).filter((r) => r && r.pays === 'us' && r.at).map((r) => String(r.at)).sort()[0];
+  return Boolean(first && String(c.createdAt || '') > first);
+}
 /** The cost used in the books: the admin's correction, else the copy made at order time, else today's costs. */
 function itemCost(costs, item, houseCost, materialCost) {
   if (item.actualCost != null) return { total: item.actualCost, source: 'actual' };
@@ -284,9 +304,17 @@ function itemCost(costs, item, houseCost, materialCost) {
     const h = typeof houseCost === 'number' ? { whole: houseCost, wholeN: 1, print: 0, printN: 0, emb: 0, embN: 0 } : houseCost;
     let print = base.print || 0;
     let embroidery = base.embroidery || 0;
-    if (h.wholeN) { print = h.whole + h.print + h.emb; embroidery = 0; } else {
+    // (QA #325: an item that is only embroidered, with no printed side, has its whole job counted as embroidery. Only
+    // the part's name changes: the total is the same.)
+    if (h.wholeN && embroideryOnly(item)) { embroidery = h.whole + h.print + h.emb; print = 0; } else if (h.wholeN) { print = h.whole + h.print + h.emb; embroidery = 0; } else {
       if (h.printN) print = h.print;
       if (h.embN) embroidery = h.emb;
+    }
+    // (QA #330: a remake at our cost is added on top: its whole job as above, a plan's steps to their own part.)
+    if (h.againN) {
+      const onEmb = embroideryOnly(item);
+      print += (onEmb ? 0 : h.againWhole || 0) + (h.againPrint || 0);
+      embroidery += (onEmb ? h.againWhole || 0 : 0) + (h.againEmb || 0);
     }
     print = round2(print);
     embroidery = round2(embroidery);
@@ -294,6 +322,15 @@ function itemCost(costs, item, houseCost, materialCost) {
     return { ...base, print, embroidery, total, source: base.source === 'stock' ? 'real' : 'house' };
   }
   return base;
+}
+
+/**
+ * An extra given as a gift, named for the dashboard (QA #324): a returned piece by its warehouse name (`stockName`, e.g.
+ * «مج سيراميك (مرتجع POD-1001)») in both languages; otherwise its `{en, ar}` name, or a plain string as before.
+ */
+function extraGiftName(ex) {
+  const both = (v) => (v && typeof v === 'object' ? { en: v.en || v.ar || '', ar: v.ar || v.en || '' } : { en: v || '', ar: v || '' });
+  return both((ex && ex.stockName) || (ex && ex.name));
 }
 
 /** An item's cost parts for the screens: blank, print, embroidery, other; a supply or packaging part only when there. */
@@ -376,16 +413,26 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
   for (const n of stockNotes || []) if (n && n.ready && n.itemId && n.status !== 'cancelled') readyItems.add(n.itemId);
   // What the printing houses charged for each item (priced jobs only; a job without a price yet keeps the typed cost).
   // (Kept by part: a charge for the whole item, a plan's embroidery steps, its other steps: see itemCost.)
+  // (QA #330: a remake the printer or workshop pays, charged nothing (`redo`), leaves the first making's cost as it is; a
+  // remake at our cost is kept apart (`again…`) and added on top of it.)
+  const itemsById = new Map();
+  for (const o of orders || []) for (const it of o.items || []) if (it && it.id) itemsById.set(it.id, it);
   const houseCost = new Map();
   for (const c of jobCharges || []) {
-    if (c.void || !c.priced) continue;
-    const h = houseCost.get(c.itemId) || { whole: 0, wholeN: 0, print: 0, printN: 0, emb: 0, embN: 0 };
+    if (c.void || !c.priced || (c.redo && !(Number(c.amount) > 0))) continue;
+    const h = houseCost.get(c.itemId) || { whole: 0, wholeN: 0, print: 0, printN: 0, emb: 0, embN: 0, againWhole: 0, againPrint: 0, againEmb: 0, againN: 0 };
     const k = !c.jobId ? 'whole' : c.process === 'embroidery' ? 'emb' : 'print';
-    h[k] = round2(h[k] + (Number(c.amount) || 0));
-    h[k + 'N'] += 1;
+    if (remakeCharge(itemsById.get(c.itemId), c)) {
+      const a = { whole: 'againWhole', print: 'againPrint', emb: 'againEmb' }[k];
+      h[a] = round2(h[a] + (Number(c.amount) || 0));
+      h.againN += 1;
+    } else {
+      h[k] = round2(h[k] + (Number(c.amount) || 0));
+      h[k + 'N'] += 1;
+    }
     houseCost.set(c.itemId, h);
   }
-  const houseTotal = (id) => { const h = houseCost.get(id); return h ? round2(h.whole + h.print + h.emb) : 0; };
+  const houseTotal = (id) => { const h = houseCost.get(id); return h ? round2(h.whole + h.print + h.emb + h.againWhole + h.againPrint + h.againEmb) : 0; };
   /**
    * ni: «اتعمل ومفيش حساب للمطبعة/الورشة» (Management, 3 Dec 2026, #240; docs/no-inhouse/plan.md §3.3 point 3): an item
    * done or shipped with no priced job at a printer or workshop. Every made piece is made there now, so its cost is
@@ -474,7 +521,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
       cost += c;
       t.gifts += c;
       t.giftCount += 1;
-      giftList.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', what: { en: ex.name, ar: ex.name }, qty: ex.qty, cost: round2(c) });
+      giftList.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', what: extraGiftName(ex), qty: ex.qty, cost: round2(c) });
     }
     const shipCost = o.actualShipping != null ? o.actualShipping : defShip;
     const shipped = o.items.every((i) => i.status === 'shipped');
@@ -671,6 +718,6 @@ function cleanExpense(body, { categories = EXPENSE_CATEGORIES } = {}) {
 module.exports = {
   catalogChanged,
   defaultsFor: (id) => (defaults && defaults[id]) || null,
-  round2, money, localDay, cashPaid, initPricing, applyPricing, cleanPricing, cheaperBiggerPacks, cleanCosts, itemCostFrom, itemCost, report, reportCsv, cleanExpense, EXPENSE_CATEGORIES, CLOSED_CATEGORIES, IN_ORDERS, OLD_CATEGORY,
+  round2, money, localDay, cashPaid, initPricing, applyPricing, cleanPricing, cheaperBiggerPacks, cleanCosts, itemCostFrom, itemCost, remakeCharge, report, reportCsv, cleanExpense, EXPENSE_CATEGORIES, CLOSED_CATEGORIES, IN_ORDERS, OLD_CATEGORY,
   defaultsFor: (id) => defaults && defaults[id],
 };
