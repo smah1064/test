@@ -56,14 +56,19 @@
         obj = new fabric.IText(D.t(partOf(p.id).label, S.lang), Object.assign({ fontFamily: 'Cairo', fontSize: partOf(p.id).pt * 0.3528 * mm, fontWeight: p.id === 'name' ? 700 : 400, fill: p.colour }, at));
         obj.set({ scaleX: w / obj.width, scaleY: h / obj.height });
       } else if (p.kind === 'logo') {
-        const cv = document.createElement('canvas'); cv.width = cv.height = 256;
-        const cx = cv.getContext('2d'); cx.strokeStyle = lh.ink; A.waves(cx, 0, 0, 256);
-        obj = new fabric.Image(cv, Object.assign({}, at)); obj.set({ scaleX: w / 256, scaleY: h / 256 });
+        const cv = document.createElement('canvas'); cv.width = cv.height = 640;
+        const cx = cv.getContext('2d'); cx.strokeStyle = lh.ink; A.waves(cx, 0, 0, 640);
+        obj = new fabric.Image(cv, Object.assign({}, at)); obj.set({ scaleX: w / 640, scaleY: h / 640 });
       } else obj = new fabric.Rect(Object.assign({ width: w, height: Math.max(h, 0.5), fill: p.colour || '#bfc4ca' }, at));
       obj.faPart = p.id;
       c.add(obj);
       S.objs[p.id] = obj;
+      S.boxes = S.boxes || {};
+      S.boxes[p.id] = { left: at.left, top: at.top, w, h };
     }
+    await wait(300);
+    // (the editor's own handlers may have re-measured a new object: each one is put back on its part's box)
+    Object.keys(S.objs).forEach((id) => { const o = S.objs[id], b = S.boxes[id]; o.set({ originX: 'left', originY: 'top', angle: 0, left: b.left, top: b.top, scaleX: b.w / o.width, scaleY: b.h / o.height }); o.setCoords(); });
     c.discardActiveObject();
     // the design and its finishes, painted after every render on whichever context was rendered (the corner picture too)
     c.on('after:render', (opt) => {
@@ -146,6 +151,7 @@
       $('zoom-out').click();
       st.product.options = opts; st.product.embroidery = emb;
     };
+    await wait(350); // (the stage's own resize observer has run by now: nothing of the editor's fits after this)
     c.wrapperEl.style.marginTop = '';
     run(1);
     await wait(300);
@@ -164,7 +170,8 @@
     if (Math.abs(left) > 0) c.wrapperEl.style.marginTop = left + 'px';
     c.requestRenderAll();
     await wait(350);
-    return { k, shift: left, sheet: S.sheet };
+    S.fit = { k: Math.round(k * 1000) / 1000, shift: left, Hs, top, bottom, goal: Math.round(goal), mid: Math.round(mid()), scroll: stage.scrollTop };
+    return S.fit;
   }
 
   /** The words and parts the mock writes over today's, last thing before a picture. */
@@ -220,7 +227,7 @@
   const addedText = (pass, price, qty) => t('finish.added', { finish: D.passName(pass, S.lang), price: D.money(price, S.lang), for: t('qty.copiesFor.many', { n: D.num(qty, S.lang) }) });
 
   /** What the last render drew: each finished part's tier and shorter side, and the sheet's box. */
-  const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth }; };
+  const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { fit: S.fit, sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth }; };
 
   window.FAE = { S, init, layer, passes, select, strip, fit, dress, coverage, worst, toast, addedText, report, numbers, label, wait, t };
 })();

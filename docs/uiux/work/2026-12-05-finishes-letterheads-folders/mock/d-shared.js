@@ -286,8 +286,8 @@
     o = o || {};
     return '<ol class="pass-lines' + (o.cls ? ' ' + o.cls : '') + '"' + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '>' + lines.map((l) =>
       '<li' + (l.muted ? ' class="is-muted"' : '') + (l.pass ? ' data-pass="' + esc(l.pass) + '"' : '') + '>' +
-      '<span class="pl-n">' + (l.n == null ? '' : esc(num(l.n)) + '.') + '</span>' +
-      '<span class="pl-body"><span class="pl-name' + (l.pass ? '' : ' is-step') + '">' + (l.pass ? named(l.pass) : '<span>' + esc(l.name) + '</span>') + (l.sub ? '<span class="pl-sub">' + l.sub + '</span>' : '') + '</span>' +
+      '<span class="pl-n">' + (l.n == null ? '' : esc(num(l.n)) + '.') + '</span><span class="pl-mark">' + (l.pass ? FP.mark(l.pass) : '') + '</span>' +
+      '<span class="pl-body"><span class="pl-name">' + esc(l.pass ? passName(l.pass) : l.name) + (l.sub ? '<span class="pl-sub">' + l.sub + '</span>' : '') + '</span>' +
       (l.end ? '<span class="pl-end">' + l.end + '</span>' : '') + '</span></li>').join('') + '</ol>';
   }
   /** The head pills (`.pill.proc-tag`): “5 finishes”; on a black folder “Black card · no printing” in today's «طباعة» tag's place. */

@@ -148,7 +148,7 @@ b. **Her page while the first parcel is still on its way** (a state not drawn; i
 c. **L1 to L7** of the re-check are applied. L3: a tab left open from before the release gets today's `badRequest`
    sentence. L4: open point 12's proposed sentence "needs Management's yes before it is built".
 
-## 26. After the QA of r30 to r38 (qa-verdict-r30.md: pass with fixes; 5 Dec 2026, 20:10 Cairo time)
+## 26. After the QA of r30 to r38 (qa-verdict-r30.md: pass with fixes; 5 Dec 2026, 20:06 Cairo time)
 
 a. r36 (one piece) stays as drawn: the radio only, no charge line. The charge line shows only with the pieces field.
 b. In the «عند المطابع والورش» dialog for a plan's job the hint under «أنهي قطع تتعمل تاني؟» is hidden (no new words).

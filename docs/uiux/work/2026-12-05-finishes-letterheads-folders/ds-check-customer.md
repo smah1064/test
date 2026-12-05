@@ -855,3 +855,154 @@ between 821 and 1199.
 4. The designer's note 16: a used finish's row in the product sheet reads «مستخدم، من غير زيادة» beside its real
    price; the two contradict each other on one line.
 
+
+### 7.7 Second look after the fixes (5 Dec 2026)
+
+**Verdict: the shared look is approved for the lots.** F1 to F12 and ruling 19 are in as asked. Nothing left
+blocks Lots B, C, D or the dashboard. Four small things remain (7.7.5); none changes a picture already shot,
+except one 11 px tag on Lot A's own key sheet.
+
+Looked at: `img/f14-ar-360-1-four`, `-2-colours`, `-3-sizes`, `-4-legend` and the English four,
+`img/f15-ar-360-colour` and `-grey`, `img/fa-00-parts-ar-360`; the shared files as they stood at 17:58
+(`finish-draw.js` 17:49, `finish.css` and `finish-parts.js` 17:58). I also drew the four finishes myself from
+the real `mock/finish-draw.js` (opened by `file://` in a scratch page, nothing in `mock/` touched) at exactly
+28 px and 12 px, on the four papers, in colour and grey scale, at three device pixels and at one:
+`img/ds-second-look-pairs.png`. The preview look, drawn the same way: `img/ds-second-look-preview.png`.
+
+#### 7.7.1 The three blocking fixes
+
+| Fix | In the file | As drawn |
+|---|---|---|
+| F1, hot foil | `finish-draw.js` 43 (`press: 'rgba(23,26,33,.35)'`; `pressDark`, `pressIn`, `pressLine` and `eroded()` gone) and 345-351: one 1 px shade inside the top and left edges on light papers, nothing on the black card | **Right.** Solid metal on all four papers; no double line in the letters; on black it is the fill alone and reads as stamped foil, not as an outline |
+| F2, the lift on black | `finish-draw.js` 40 (`liftDark: 'rgba(255,255,255,.35)'`), `finish.css` 58 (the mark's `--finish-lift` on black), and the shoot now checks one against the other (`fa-shoot.js` 42-45) | **Right.** A hard grey edge to the right and below: 3.22 : 1 on the card, 2.99 against silver, 2.49 gold, 2.33 rose gold, 4.75 against the gloss halo. It no longer melts into the metal |
+| F3, the preview rule | `finish-draw.js` 392: `still()` draws hot foil by the same rule (shade on light papers, nothing on black) | **Right in the file and in my render.** No picture of Lot A shows the preview yet, so this is checked in code and in `ds-second-look-preview.png` only. `still()` as a whole stays **not approved** until f42 (ruling 20); see 7.7.5, point 3 |
+
+#### 7.7.2 Do the pairs differ, at 28 px and at 12 px, in colour and in grey scale?
+
+**Yes, on all four papers, at both sizes, in colour and in grey scale**, for words and for plain bars.
+
+| Pair | What tells them apart | Weakest case |
+|---|---|---|
+| Flat gloss against raised gloss | The lift edge only (the fill is the same violet hatch, as it should be: same material) | A word at 12 px on the black card: the halo is the outermost edge there, so the lift is a grey crescent outside a white line. It still reads at one device pixel. Kept as it is |
+| Hot foil against raised foil | The lift edge, and inside the shape a light rim (raised) against a shade (hot) at the top and left | Hot foil against raised foil in rose gold on the black card (lift 2.33 : 1 against the metal): the edge is told from the card (3.22 : 1), not from the metal. Reads in the pictures |
+| Clear gloss against foil | Hatch against solid fill; in grey scale dark hatch against a light fill on the light papers, and striped against plain on black | None |
+
+Under 12 px (the third tier) flat and raised differ by a 1 px edge only, as section 2.1 says: the row and the list
+name the finish there. In `f15-ar-360-grey` the phone at fit size shows exactly that (the 10 px name is a
+smudge), and the same letterhead at 300% shows the logo and the name in their full look, with the logo's mark.
+That is what ruling 19 asked the picture to say.
+
+#### 7.7.3 F4 to F12
+
+All as asked.
+
+| Fix | Where it is now | Result |
+|---|---|---|
+| F4 | `finish-draw.js` 51, `bandAlphaDark: 0.7` | Done |
+| F5 | `finish-draw.js` 374: with `light` left out the band rests at `SHINE.bandAt` (0.58); never drawn without it | Done. Not approved with it (ruling 20) |
+| F6 | `finish.css` 20, `--finish-gloss: #6b2fb3`; the mark's ring and star use it (34, 46); `--tone-review-ink` is named in a comment only | Done |
+| F7 | `finish.css` 42, `forced-color-adjust: none` on the mark, its drawing and the discs | Done |
+| F8 | `finish.css` 142: `margin-block: -4px; margin-inline: 0 -6px;`, no right-to-left twin. The one `[dir="rtl"]` rule left (68) turns the back arrow, which is right | Done. The bin's colour computes to `--ink-3` (5.35 : 1) through `.layers li button`, as noted |
+| F9 | `finish-parts.js` 121: the heading comes from `finish.words` | Done |
+| F10 | `finish-parts.js` 66 and `finish.css` 90-94: the delete card is outside the group; the four finishes are in `.finish-group` | Done, with the note of 7.7.4 for the build |
+| F11 | `fa-shoot.js` 42-45: `--finish-lift` (both papers) and `--finish-gloss` checked against the script's numbers | Done |
+| F12 | `fa-key.js` 56 and `fa.css` 24: the English first section is one 344 px column | Done; no mark touches a neighbour |
+
+Measured again on the parts sheet, both languages, 360 wide: 40 finish cards, all 109.3 x 56 px, none taller,
+no text cut; swatch cards 56 px; nothing under 44 px; no text under 12 px; weights 400 and 700 only; 13 radio
+groups, all named; marks `aria-hidden`; no sideways scroll; no console error. Lot A's open point 4 ("+EGP 17,000"
+on a card), measured: the price line with its mark is 92.7 px of the 97.3 px inside the card in English and 73.6
+px in Arabic. It fits on one line.
+
+#### 7.7.4 Lot A's open point 1: `display: contents` on the radio group
+
+**The build gives the group a box of its own. It does not carry `display: contents` on the element that has
+`role="radiogroup"`.**
+
+Why: an element with `display: contents` has no box, and browsers have more than once dropped such elements, or
+their role, from what a screen reader is told. The reports I found (WebKit's bug list and an accessibility
+writer's tests, 2022 to 2024) say Chrome and Firefox are sound today and that Safari was the one that kept
+breaking, with a 2024 report of exactly this case on the iPhone: content not read when the element has both a
+role and `display: contents`. I found no statement that it is closed. Most of our customers are on phones. The
+group's role and name («تشطيب «…»», four choices) are the only thing that element is for, so it should not rest
+on this. (Context7 was unreachable, proxy 403; this comes from a web search, not from documentation. Not tested
+by me on an iPhone.)
+
+What the build file carries instead (three rules; the page looks the same):
+
+```css
+/* the four finishes: a real box that repeats the parent's columns, laid over the parent's first row */
+.finish-opts > .finish-group { display: grid; grid-template-columns: inherit; gap: inherit; grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+.finish-opts > .finish-group > :first-child { grid-column-start: 2; }   /* the first cell is the delete card's */
+.finish-opts > .finish-opt.is-delete { grid-column: 1; grid-row: 1; align-self: start; position: relative; z-index: 1; }
+```
+
+Tried in a scratch page against the mock's own markup and CSS: every card lands on the same pixel as with
+`display: contents`, at 360 in Arabic and in English (three columns) and at 1366 (two columns); the delete card
+still takes the tap (it is raised above the group's empty first cell); Chromium reports a button «حذف» and then a
+named radio group of four. The order in the page stays delete, then the group, so Tab reaches them in the order
+they are seen. One limit: if a card in the first row grows (a tag that wraps), the delete card stays 56 px.
+
+For the mock: nothing to shoot again. Lot A may leave `finish.css` 94 as it is and change the comment at 90-93
+to point here, or put the three rules in; the pictures do not change either way. The build file's line: "the
+radio group has its own box (ds-check-customer 7.7.4); test with VoiceOver on an iPhone and TalkBack on Android
+that the group is announced with its name and '1 of 4'."
+
+#### 7.7.5 What is left (none blocking)
+
+| # | File and line | What | What it should be |
+|---|---|---|---|
+| 1 | `mock/finish.css` 90-94 | `display: contents` on the radio group | The build note of 7.7.4; the mock may stay |
+| 2 | `mock/fa.css` 34 | The tag inside a sample tile on the key («مش على الكارت الأسود», f14 section 3) is 11 px | 12 px, as every text the owner sees. With the new `black.tag` it takes two lines of the 80 px tile and still fits. On Lot A's next shoot |
+| 3 | `mock/finish-draw.js` 368-445, `still()`; for Lot D's f42 | Two things to look at on the first preview picture, both seen in `ds-second-look-preview.png`: (a) flat gloss on the black card shows only where the band crosses it, so on a whole folder a glossed part away from the band is invisible in Realistic; (b) hot foil in gold or rose gold on kraft has no outline in the preview and the metal is almost the paper's tone (1.08 : 1 and 1.01 : 1): the word holds only by its 1 px shade and the band | Decided on f42, as ruling 20 says. Not for the other lots now |
+| 4 | `mock/fa-f15-editor.js` 109-131; for f07 (b) | At 300% the corner picture is an empty sheet, and its button is today's (11 px, 20 px high) | The corner picture shows the letterhead (7.7.6); the button takes the size below |
+| 5 | `mock/fa-00-parts.html` 76 | The "change paper" link borrows `.finish-more` for its 44 px height; it folds nothing | In the build a plain `.link-btn` with a 44 px target and no `aria-expanded`. Nothing to change in the picture |
+
+#### 7.7.6 The corner picture's button on a phone (ruling 24): **proposed (task 2026-12-05-finishes-letterheads-folders)**
+
+A change to an existing part, `.overview` / `.overview-all` (`public/css/styles.css` 1373-1380, `public/editor.html`
+189-191), on phones only (the rule at 1380). Why: as the way back from a close-up it is a control she must hit
+with a thumb, and today it is 11 px text in a 20 to 22 px high box, with weight 600, which is not one of the two
+weights.
+
+| Thing | Today (phone) | Proposed (phone) |
+|---|---|---|
+| Text | 11 px, weight 600 | **12 px, weight 700**, one line, `--ink` on `#f2f1ee` (15.4 : 1) |
+| Button | 105 x 22 px (Arabic), padding 3 px 6 px | **44 px high** (`min-height: 44px; padding: 0 8px`), the card's full inner width: 117 px Arabic, 127 px English. Radius 6 px and ground as today |
+| Gap, picture to button | 6 px | 4 px |
+| The picture | At most 96 px on its longer side (`editor.js` 923) | **At most 80 px**, so the card does not grow: a letterhead is 57 x 80 |
+| The card | 115 x 134 px (Arabic), 123 x 132 (English) | **127 x 138 px (Arabic), 137 x 138 (English)**. With the picture left at 96 it would be 154 px high |
+| Focus | None of its own | The site's ring: `outline: 2px solid var(--accent); outline-offset: 2px` on `:focus-visible` |
+| Place | Inline start, 14 px in; top 112 px under the pill | The same |
+
+States: rest; hover (`--line` ground, as today); focus (the ring); hidden while a sheet is open, in the preview
+and when nothing is zoomed (as today). Direction: the card sits at the inline start (right in Arabic, left in
+English); the picture inside never mirrors (`direction: ltr` today). No dark mode. The computer keeps its 12 px
+button and 150 px picture; its weight 600 becomes 700 when the rule is next touched. `--bg-2` is not defined in
+`:root` (the rule falls back to `#f2f1ee`): a known gap, noted for `design-system.md`. Today against proposed:
+`img/ds-corner-card-size.png`.
+
+For Lot A's f07 (b), at 360 wide: the card is the box x 219 to 346 (Arabic) or 14 to 151 (English), y 112 to 250
+from the top of the design area. Two things follow, and both are placement, so they go to the UX designer
+through the chief of staff, not ruled here:
+
+1. **The chosen part and its mark keep 8 px clear of the card.** A part wider than the room beside the card
+   (about 187 px in Arabic) has to sit under it, from y 258. The spec's "middle of the room above the row" should
+   count the room from under the card. In English the card is on the mark's side (a mark sits at its part's
+   top-left corner in both languages), so the same rule covers the mark.
+2. **A short phone (360 x 640) may have no room under the card once the finish row is open.** I did not measure
+   the editor with the row open. Lot A checks it when f07 (b) is drawn; if the part and the card cannot both fit,
+   which one gives way is the UX designer's answer.
+
+The corner picture is a picture of the whole piece, so in f07 (b) it shows the letterhead, not an empty sheet. At
+that scale every part is under the 12 px floor: foil parts as a flat fill of their colour, clear gloss parts as
+their print. One fact for the «editor» chat: today's gloss drawing is skipped while the corner picture is made
+(`editor.js` 5574), so a part that is foil only (every word on the black folder) would be missing from it unless
+the finishes are drawn into that picture too.
+
+#### 7.7.7 Not checked in this pass
+
+No library documentation (Context7: proxy 403); the `display: contents` answer rests on a web search. Safari and
+Firefox were not run: everything here was seen in Playwright's Chromium. f15 was not shot again by me (no server
+started; I read Lot A's pictures). The words on the cards were not judged (they were being generated again). The
+finish row open on a phone, with the corner card, was not measured.

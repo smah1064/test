@@ -8,35 +8,27 @@
    ========================================================================================================================== */
 
 /* ---- a. ol.pass-lines: a numbered line a pass (the order of work, the send list, the Review list, the cost fold).
-   <ol class="pass-lines"><li><span class="pl-n">٢.</span><span class="pl-body"><span class="pl-name">mark + name
-   <span class="pl-sub">second line</span></span><span class="pl-end">end slot</span></span></li></ol>   (D_SHARED.passLines)
-   The number is text (the page's digits), never a CSS counter. Not a control: no hover, no focus. It inherits the host's size. ---- */
+   <ol class="pass-lines"><li><span class="pl-n">٢.</span><span class="pl-mark">the finish mark</span><span class="pl-body">
+   <span class="pl-name">the pass's full name<span class="pl-sub">second line</span></span><span class="pl-end">end slot</span>
+   </span></li></ol>                                                                                  (D_SHARED.passLines)
+   Three columns: number · mark · name and end slot. The number is text (the page's digits), never a CSS counter. A line
+   with no pass (printing, lamination, cutting) leaves the mark's place empty, so every name starts on one line.
+   Not a control: no hover, no focus. It inherits the host's font size. Mirrors by itself. ---- */
 ol.pass-lines { list-style: none; margin: 0; padding: 0; }
-ol.pass-lines > li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line); line-height: 1.5; }
+ol.pass-lines > li { display: grid; grid-template-columns: minmax(1.4em, auto) 16px minmax(0, 1fr); column-gap: 6px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line); line-height: 1.5; }
 ol.pass-lines > li:first-child { border-top: 0; padding-top: 2px; }
 ol.pass-lines > li:last-child { padding-bottom: 2px; }
-ol.pass-lines .pl-n { min-width: 1.5em; color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
-ol.pass-lines .pl-n:empty { min-width: 0; }
-ol.pass-lines > li:has(.pl-n:empty) { grid-template-columns: minmax(0, 1fr); }
-ol.pass-lines > li:has(.pl-n:empty) .pl-n { display: none; }
-/* the name and the end slot: side by side; under 1000 px the end slot drops under the name when it does not fit */
+ol.pass-lines .pl-n { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+ol.pass-lines .pl-mark { display: flex; align-items: center; height: 1.5em; }
+/* the name and the end slot side by side; the end slot drops under the name when it does not fit (a phone) */
 ol.pass-lines .pl-body { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; }
 ol.pass-lines .pl-name { min-width: 0; font-weight: 700; color: var(--ink); }
-ol.pass-lines .pl-name .finish-named { vertical-align: top; }
-ol.pass-lines .pl-name .finish-mark { align-self: flex-start; margin-block-start: calc((1.5em - 16px) / 2); }
-/* a line with no pass (printing, lamination, cutting): its name starts where the passes' names start */
-ol.pass-lines .pl-name.is-step > span:first-child { padding-inline-start: 22px; }
-ol.pass-lines .pl-sub { display: block; padding-inline-start: 22px; font-size: 13.5px; font-weight: 400; color: var(--ink-2); }
-ol.pass-lines .pl-end { color: var(--ink-2); font-weight: 400; text-align: end; font-variant-numeric: tabular-nums; }
-ol.pass-lines .pl-end .na-sku { vertical-align: baseline; }
-/* when the end slot has dropped under the name it lines up with the name, not with the mark */
-ol.pass-lines .pl-body > .pl-end { padding-inline-start: 22px; }
-ol.pass-lines .pl-body > .pl-name + .pl-end { margin-inline-start: auto; padding-inline-start: 0; }
-@media (max-width: 999px) { ol.pass-lines .pl-body > .pl-name + .pl-end { margin-inline-start: 22px; } }
-@media (min-width: 1000px) { ol.pass-lines .pl-body { flex-wrap: nowrap; } ol.pass-lines .pl-end { flex: none; } }
+ol.pass-lines .pl-sub { display: block; font-size: 13.5px; font-weight: 400; color: var(--ink-2); }
+ol.pass-lines .pl-end { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+@media (min-width: 1000px) { ol.pass-lines .pl-body { flex-wrap: nowrap; } ol.pass-lines .pl-end { flex: none; text-align: end; } }
 /* muted: a line that is not this step's ("Done in step 1"): the tertiary ink WITH its words, never opacity */
 ol.pass-lines > li.is-muted .pl-n, ol.pass-lines > li.is-muted .pl-name, ol.pass-lines > li.is-muted .pl-end { color: var(--ink-3); font-weight: 400; }
-/* inside a spec's dd the list is plain weight around the names (the dd is 600) */
+/* inside a spec's dd (600 by the dashboard's rule) only the names are bold */
 .na-panel dl.spec dd ol.pass-lines { font-weight: 400; }
 
 /* ---- b. .pass-thumb: the mask's small picture, a button that opens the large viewer (.na-zoom). 52 x 52.
