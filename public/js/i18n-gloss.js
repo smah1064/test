@@ -130,5 +130,30 @@
     // E3 and E5 (the build file's Wording table, [e] keys). `black.check.ink` travels as the existing check id `inkOnColour` (no new proof words).
     'black.check.ink': ['{name} will hardly show on the black card. Pick a light colour, or add an outline.', '{name} مش هيبان تقريبًا على الكارت الأسود. اختار لون فاتح، أو ضيف إطار.'],
     'black.pv.note': ['On a black card the gloss shows when the card moves in the light. This picture is a guide.', 'على الكارت الأسود اللمعة بتبان لما الكارت يتحرك قدام الضوء. الصورة دي تقريبية.'],
+
+    // ---- Second sheet (#306): C1 and C2, a ready design with gloss and turning gloss off (owner's yes 5 Dec 2026: "Build as drawn") ----
+    // (E9, E10; the words are the build file's "Wording" table and the first sheet's 5.6, as they are. `gloss.ready.banner` is the second file's
+    // new line, without days. The plural keys are chosen by plural() in public/js/editor.js: .one / .two / .few / .many in both languages, as
+    // `gloss.stop.*` above; the English strings repeat the same words in each form, so «{n}» is the only difference.)
+    'gloss.tag.lib': ['Raised gloss', 'لمعة بارزة'],
+    'gloss.ready.banner': ['This design has raised gloss ({price} extra). Turn it on?', 'التصميم ده معمول فيه لمعة بارزة ({price} زيادة). تشغّلها؟'],
+    'gloss.ready.on': ['Turn it on', 'شغّلها'],
+    'gloss.ready.skip': ['No, without gloss', 'لأ، من غير لمعة'],
+    'gloss.off.title': ['Turn gloss off?', 'نقفل اللمعة؟'],
+    'gloss.off.body.one': ['The gloss on one part leaves your order but is kept. Turn it on again and it comes back as it was. The matte paper and lamination stay.', 'اللمعة على حاجة واحدة هتتشال من طلبك بس هنحتفظ بيها. لو شغّلتها تاني هترجع زي ما كانت. الورق والسلوفان المط هيفضلوا زي ما هم.'],
+    'gloss.off.body.two': ['The gloss on two parts leaves your order but is kept. Turn it on again and it comes back as it was. The matte paper and lamination stay.', 'اللمعة على حاجتين هتتشال من طلبك بس هنحتفظ بيها. لو شغّلتها تاني هترجع زي ما كانت. الورق والسلوفان المط هيفضلوا زي ما هم.'],
+    'gloss.off.body.few': ['The gloss on {n} parts leaves your order but is kept. Turn it on again and it comes back as it was. The matte paper and lamination stay.', 'اللمعة على {n} حاجات هتتشال من طلبك بس هنحتفظ بيها. لو شغّلتها تاني هترجع زي ما كانت. الورق والسلوفان المط هيفضلوا زي ما هم.'],
+    'gloss.off.body.many': ['The gloss on {n} parts leaves your order but is kept. Turn it on again and it comes back as it was. The matte paper and lamination stay.', 'اللمعة على {n} حاجة هتتشال من طلبك بس هنحتفظ بيها. لو شغّلتها تاني هترجع زي ما كانت. الورق والسلوفان المط هيفضلوا زي ما هم.'],
+    'gloss.off.confirm': ['Turn gloss off', 'اقفل اللمعة'],
+    'gloss.off.keep': ['Keep it', 'سيبها'],
+    'gloss.off.done': ['Gloss is off. We keep your choices if you turn it on again.', 'اللمعة اتقفلت. هنفتكر اختياراتك لو شغّلتها تاني.'],
+    'gloss.front.title': ["Remove the back's gloss?", 'نشيل لمعة الوش الخلفي؟'],
+    // (Arabic: no full stop after {price}, the price already ends in «ج.م.»; English: "EGP 380" has none, so the sentence keeps its own.
+    // As the build file's Wording table and the picture c02c.)
+    'gloss.front.body.one': ["The gloss on the back (1 part) leaves your order but is kept. Choose “Both sides” again and it comes back as it was. The front's gloss and the matte paper and lamination stay. The price becomes {price}.", 'اللمعة على الوش الخلفي (حاجة واحدة) هتتشال من طلبك بس هنحتفظ بيها. لو رجّعت «الوجهين» هترجع زي ما كانت. لمعة الوش الأمامي والورق والسلوفان المط هيفضلوا زي ما هم. السعر هيبقى {price}'],
+    'gloss.front.body.two': ["The gloss on the back (2 parts) leaves your order but is kept. Choose “Both sides” again and it comes back as it was. The front's gloss and the matte paper and lamination stay. The price becomes {price}.", 'اللمعة على الوش الخلفي (حاجتين) هتتشال من طلبك بس هنحتفظ بيها. لو رجّعت «الوجهين» هترجع زي ما كانت. لمعة الوش الأمامي والورق والسلوفان المط هيفضلوا زي ما هم. السعر هيبقى {price}'],
+    'gloss.front.body.few': ["The gloss on the back ({n} parts) leaves your order but is kept. Choose “Both sides” again and it comes back as it was. The front's gloss and the matte paper and lamination stay. The price becomes {price}.", 'اللمعة على الوش الخلفي ({n} حاجات) هتتشال من طلبك بس هنحتفظ بيها. لو رجّعت «الوجهين» هترجع زي ما كانت. لمعة الوش الأمامي والورق والسلوفان المط هيفضلوا زي ما هم. السعر هيبقى {price}'],
+    'gloss.front.body.many': ["The gloss on the back ({n} parts) leaves your order but is kept. Choose “Both sides” again and it comes back as it was. The front's gloss and the matte paper and lamination stay. The price becomes {price}.", 'اللمعة على الوش الخلفي ({n} حاجة) هتتشال من طلبك بس هنحتفظ بيها. لو رجّعت «الوجهين» هترجع زي ما كانت. لمعة الوش الأمامي والورق والسلوفان المط هيفضلوا زي ما هم. السعر هيبقى {price}'],
+    'gloss.front.confirm': ["Remove the back's gloss", 'شيل لمعة الوش الخلفي'],
   });
 })();

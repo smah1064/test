@@ -773,16 +773,17 @@
     const raw = !focus ? productBox() : null;
     const prod = raw && { x: W / 2 + (raw.x - W / 2) * k, y: H / 2 + (raw.y - H / 2) * k, w: raw.w * k, h: raw.h * k };
     const room = pillRoom();
+    const rdy = glossReadyRoom(room); // (#306 second sheet, E9: a ready design's question above the card: more room kept above it, never over it; 0 when none)
     // (The room beside a docked panel only: the stage's padding makes way for it, stage 7.)
     const scs = getComputedStyle(stage);
     const padL = parseFloat(scs.paddingLeft) || 0;
     const padR = parseFloat(scs.paddingRight) || 0;
     const sw = stage.clientWidth - Math.max(0, padL + padR - 32);
     const base = focus
-      ? Math.min((sw - 16) / (a.w + 48), (stage.clientHeight - 16 - 2 * room) / (a.h + 48 + (zoneOf() ? 40 : 0))) / k
+      ? Math.min((sw - 16) / (a.w + 48), (stage.clientHeight - 16 - 2 * room - rdy) / (a.h + 48 + (zoneOf() ? 40 : 0))) / k
       : prod
-        ? Math.min((sw - 24) / prod.w, (stage.clientHeight - 24 - 2 * room) / prod.h, 2.6)
-        : Math.min((sw - 32) / W, (stage.clientHeight - 32 - 2 * room) / H, 1.6);
+        ? Math.min((sw - 24) / prod.w, (stage.clientHeight - 24 - 2 * room - rdy) / prod.h, 2.6)
+        : Math.min((sw - 32) / W, (stage.clientHeight - 32 - 2 * room - rdy) / H, 1.6);
     const z = Math.max(0.15, base) * st.zoom;
     canvas.setDimensions({ width: Math.round(W * z), height: Math.round(H * z) });
     canvas.setViewportTransform([z * k, 0, 0, z * k, (W * z * (1 - k)) / 2, (H * z * (1 - k)) / 2]);
@@ -791,7 +792,7 @@
       // The product in the middle of the room left between the buttons above and below it.
       const pad = parseFloat(scs.paddingTop) || 0;
       stage.scrollLeft = (prod.x + prod.w / 2) * z - (stage.clientWidth - padL - padR) / 2;
-      stage.scrollTop = (prod.y + prod.h / 2) * z + pad - stage.clientHeight / 2;
+      stage.scrollTop = (prod.y + prod.h / 2) * z + pad - stage.clientHeight / 2 - rdy / 2;
     }
     requestAnimationFrame(() => {
       if (typeof positionFloatBar === 'function') positionFloatBar();
@@ -2234,7 +2235,10 @@
     $('tpl-status').hidden = shown.length > 0;
     $('tpl-status').textContent = shown.length ? '' : t('lib.none');
     const grid = $('template-grid');
-    grid.innerHTML = shown.map((x) => `<button class="template-btn" data-tplkey="${esc(x.key)}"><img alt=""><span>${esc(tr(x.name))}</span></button>`).join('');
+    // (#306 second sheet, E9, C1: a ready design that carries gloss has «لمعة بارزة» UNDER its name, in the flow, never over the picture; only while the
+    // product offers gloss now (glossCfg(): the shop's switch is on and the product has the option). The server's card says `gloss: true`.)
+    const glossTag = glossCfg() ? `<i class="tpl-gloss-tag">${esc(t('gloss.tag.lib'))}</i>` : '';
+    grid.innerHTML = shown.map((x) => `<button class="template-btn" data-tplkey="${esc(x.key)}"><img alt=""><span>${esc(tr(x.name))}</span>${x.design && x.design.gloss ? glossTag : ''}</button>`).join('');
     const byKey = new Map(shown.map((x) => [x.key, x]));
     grid.querySelectorAll('[data-tplkey]').forEach((b) => { const x = byKey.get(b.dataset.tplkey); lazyThumb(b.querySelector('img'), x && { ...x, bg: thumbBg(x) }); });
   }
@@ -2263,6 +2267,7 @@
     const hint = MOBILE.matches && (full.objects || []).some((o) => o.type === 'i-text' || o.type === 'textbox' || o.type === 'text') ? t('tpl.tapToEdit') : '';
     if (own.length < kept.length) toast([t('tpl.replaced'), hint].filter(Boolean).join(' '), undefined, { label: t('tpl.bringBack'), run: serial(() => stepHistory(-1)) });
     else if (hint) toast(hint);
+    glossReadyOffer(full.id); // (#306 second sheet, E9: a design with gloss asks before it prices any)
   }
   async function useTemplateEntry(x) {
     if (x.tpl && !x.design) return addTemplate(x.tpl);
@@ -5123,6 +5128,7 @@
    * shines). Only the text is set: the chips are not redrawn, so a focused half keeps its focus. A no-op without gloss.
    */
   function glossRefresh() {
+    glossReadyRefresh(); // (#306 second sheet, E9: the ready design's question follows the choice)
     const G = glossCfg();
     if (!G) { if ($('gloss-note') && !$('gloss-note').hidden) renderGlossNote(); return; }
     renderGlossNote();
@@ -5246,8 +5252,28 @@
     const G = glossCfg();
     if (!G || !G.opt.choices.some((c) => c.id === choiceId) || G.choice.id === choiceId) return;
     const before = { options: { ...(st.options || {}) }, colorId: st.colorId };
+    // #306 second sheet, C2 (E10; owner's yes 5 Dec 2026, "Build as drawn"): taking gloss away from sides that have glossed parts asks first.
+    // Gloss off with parts glossed on any side: `gloss.off.*`; «الوجهين» to «الأمام» with parts glossed on the back: `gloss.front.*`, ending with
+    // the new price. Nothing glossed on what leaves: no question, as before. «سيبها» (or Escape, or the backdrop) changes nothing.
+    // (E6, not built: "gloss off with the team chosen" will go HERE, before the question: off at once, the team's note kept, no dialog.)
+    const off = choiceId === G.opt.choices[0].id;
+    const leaving = G.on ? G.sides.filter((sd) => !POD_GLOSS.sidesFor(st.product.id, choiceId).includes(sd)) : [];
+    const parts = leaving.reduce((n, sd) => n + glossObjects(sd).length, 0);
+    if (parts > 0) {
+      let words;
+      if (off) words = { title: t('gloss.off.title'), text: plural('gloss.off.body', parts), yes: t('gloss.off.confirm'), no: t('gloss.off.keep') };
+      else {
+        const was = st.options;
+        st.options = { ...(st.options || {}), gloss: choiceId }; // (the price the choice would make: the same sum the screen shows, then put back)
+        const total = priceTotal().total;
+        st.options = was;
+        words = { title: t('gloss.front.title'), text: plural('gloss.front.body', parts, { price: money(total) }), yes: t('gloss.front.confirm'), no: t('gloss.off.keep') };
+      }
+      if (!(await POD.ask(words))) return;
+      if (glossCfg().choice.id !== G.choice.id) return; // (changed while the question was open)
+    }
     st.options = { ...(st.options || {}), gloss: choiceId };
-    if (choiceId === G.opt.choices[0].id) delete st.options.gloss;
+    if (off) delete st.options.gloss;
     const G2 = glossCfg();
     let paper = false;
     let lam = false;
@@ -5270,7 +5296,119 @@
     // here and setSheet() takes it away when the Product sheet closes. On a computer there is no sheet: it stays its 6 s as before.)
     if (paper || lam) { const last = document.querySelector('#toast-root .toast:last-child'); if (last) last.dataset.glossChanged = '1'; }
     if (paper || lam) glossToastLift(); // (after the toast: common.js sets the stack's `bottom` itself when it shows one)
+    // (C2: after the confirmed turn-off the toast `gloss.off.done` with «تراجع», which puts gloss back on as it was; marked and lifted like the one above.
+    // «الوجهين» to «الأمام» has no toast: not drawn.)
+    if (parts > 0 && off) {
+      toast(t('gloss.off.done'), undefined, { label: t('cp.undo'), run: () => glossUndoChoice(before) });
+      const last = document.querySelector('#toast-root .toast:last-child');
+      if (last) last.dataset.glossChanged = '1';
+      glossToastLift();
+    }
   }
+  // ---------- A ready design with gloss (#306 second sheet, E9, card C1; owner's yes 5 Dec 2026, "Build as drawn") ----------
+  // A ready design Management made from a design with gloss keeps its `gloss` / `glossOnly` flags (verbatim: POST /api/admin/library copies the share's
+  // objects; GET /api/library/:id serves them; the list's `gloss: true` is the one `// ed:` line in src/app.js). Opened on a product that offers gloss
+  // while gloss is off, it asks (nothing is priced without her yes): «شغّلها» does what the chip does (glossChoose: matte paper and lamination, the toast,
+  // the price), «لأ، من غير لمعة» keeps it plain print, the flags staying on the objects (hidden while gloss is off; turning gloss on later brings them
+  // back). Once answered it is not asked again for that design in this session (glossReady.seen). Where gloss is not offered, loadObjects() has already
+  // taken the flags off and nothing here shows.
+  var glossReady = { seen: new Set(), id: null, side: null, choice: null, el: null }; // (var: fit() runs before this line, while the editor starts)
+  function hasGlossFlag(o) { return Boolean(o && (o.gloss || o.glossOnly)); }
+  /** The smallest gloss choice that covers a side (front only before both sides), or null when no choice does. */
+  function glossReadyChoice(sideId) {
+    const G = glossCfg();
+    if (!G) return null;
+    const list = G.opt.choices.map((c) => ({ c, sides: POD_GLOSS.sidesFor(st.product.id, c.id) })).filter((x) => x.sides.includes(sideId)).sort((a, b) => a.sides.length - b.sides.length);
+    return list.length ? list[0].c : null;
+  }
+  /** Is the question wanted now: the design is still on its side, gloss still off for it, nothing covering the stage. */
+  function glossReadyWanted() { return Boolean(glossReady.el && glossReady.id && glossCfg() && !glossHere(glossReady.side) && st.side === glossReady.side
+    && !(MOBILE.matches && st.sheet) && !st.preview && canvas.getObjects().some(hasGlossFlag)); }
+  function glossReadyFill() {
+    const el = glossReady.el;
+    if (!el) return;
+    const choice = G_choiceOf(glossReady.choice);
+    el.querySelector('.gr-line').textContent = t('gloss.ready.banner', { price: money(choice ? choicePrice(choice, st.sizeId) : 0) });
+    el.querySelector('[data-gr="on"]').textContent = t('gloss.ready.on');
+    el.querySelector('[data-gr="skip"]').textContent = t('gloss.ready.skip');
+    el.setAttribute('aria-label', t('gloss.tag.lib'));
+  }
+  function G_choiceOf(id) { const G = glossCfg(); return G ? G.opt.choices.find((c) => c.id === id) || null : null; }
+  function glossReadyEnd() {
+    if (glossReady.id) glossReady.seen.add(glossReady.id);
+    glossReady.id = null;
+    if (glossReady.el) glossReady.el.hidden = true;
+    fit();
+  }
+  /** Opens the question for the ready design (its library id) just put on the side shown, when it carries gloss and gloss can be offered. */
+  function glossReadyOffer(id) {
+    const G = glossCfg();
+    if (!G || !id || glossReady.seen.has(id) || glossHere() || !canvas.getObjects().some(hasGlossFlag)) return;
+    const choice = glossReadyChoice(st.side);
+    if (!choice) return;
+    Object.assign(glossReady, { id, side: st.side, choice: choice.id });
+    if (!glossReady.el) {
+      const el = document.createElement('div');
+      el.className = 'gloss-ready';
+      el.id = 'gloss-ready';
+      el.setAttribute('role', 'region');
+      el.innerHTML = '<p class="gr-line" dir="auto"></p><div class="gr-btns"><button type="button" class="btn btn-primary" data-gr="on"></button><button type="button" class="btn" data-gr="skip"></button></div>';
+      el.addEventListener('click', serial(async (e) => {
+        const b = e.target.closest('[data-gr]');
+        if (!b) return;
+        const choiceId = glossReady.choice;
+        glossReadyEnd();
+        if (b.dataset.gr === 'on') await glossChoose(choiceId);
+      }));
+      document.addEventListener('pod:langchange', glossReadyFill);
+      $('stage').parentElement.appendChild(el);
+      glossReady.el = el;
+    }
+    glossReadyFill();
+    fit();
+  }
+  /**
+   * Called by fit() with the room it keeps above and below the card: shows or hides the banner, puts it under the buttons at the top of the stage
+   * (on a phone the side tabs and the print pill; on a computer the stage's top), and returns how many more pixels the stage must keep free ABOVE
+   * the card (it moves down, never under the banner): the stage's top padding is raised by that much and fit() takes the same from its height.
+   */
+  function glossReadyRoom(room) {
+    const el = glossReady && glossReady.el;
+    const stage = $('stage');
+    stage.style.paddingTop = '';
+    if (!el) return 0;
+    const wanted = glossReadyWanted();
+    el.hidden = !wanted;
+    if (!wanted) return 0;
+    const wrap = stage.parentElement.getBoundingClientRect();
+    if (MOBILE.matches) {
+      el.style.left = el.style.width = '';
+    } else {
+      // On a computer the docked panel lies over one side of the stage, which keeps that part free with its padding (left in English,
+      // right in Arabic): the banner is centred on the part left visible, never over the panel (first seen at 1366: it began 34 px over
+      // the "Add text" panel). The CSS keeps translateX(-50%); 440 px at most, 16 px clear of each edge.
+      const cs = getComputedStyle(stage);
+      const padL = parseFloat(cs.paddingLeft) || 0;
+      const padR = parseFloat(cs.paddingRight) || 0;
+      const visible = stage.clientWidth - padL - padR;
+      el.style.left = Math.round(stage.offsetLeft + padL + visible / 2) + 'px';
+      el.style.width = Math.max(0, Math.min(440, visible - 32)) + 'px';
+    }
+    // Under the buttons floating over the top of the stage (the ones that start in its first 100 px: on a phone the side tabs and the
+    // print pill, on a computer the pill; the bottom row is not in the way), so the banner covers none of them.
+    const bar = [...document.querySelectorAll('.stage-bar > *')].filter((x) => x.offsetParent && x.getBoundingClientRect().height && x.getBoundingClientRect().top - wrap.top < 100);
+    const top = Math.max(stage.offsetTop + (MOBILE.matches ? 8 : 12), ...bar.map((x) => x.getBoundingClientRect().bottom - wrap.top + 8));
+    el.style.top = top + 'px';
+    const need = top - stage.offsetTop + el.offsetHeight + 12;
+    const extra = Math.max(0, Math.round(need - room));
+    stage.style.paddingTop = (parseFloat(getComputedStyle(stage).paddingTop) || 0) + extra + 'px';
+    return extra;
+  }
+  /** After a change: the banner goes when the question is answered another way (gloss turned on with a chip), or comes back to its side. */
+  function glossReadyRefresh() {
+    if (glossReady && glossReady.el && glossReady.id && glossReadyWanted() === glossReady.el.hidden) fit();
+  }
+
   /** The toast's «تراجع»: the option, the paper and the lamination as they were before the gloss was turned on. */
   async function glossUndoChoice(before) {
     st.options = { ...before.options };
@@ -7609,7 +7747,9 @@
     return total;
   }
   /** The full price: every piece at its size's price (or every name of the list). */
-  function refreshPrice(notes = null) {
+  // (#306 second sheet, E10: the sum the screen shows, as a function, so the "both sides to front" question can say the new price before it is
+  // chosen: the same branches, nothing changed in them.)
+  function priceTotal() {
     const p = st.product;
     let total;
     let pieces;
@@ -7624,6 +7764,11 @@
       pieces = lines.reduce((a, l) => a + l.qty, 0);
       total = cappedTotal(lines);
     }
+    return { total, pieces };
+  }
+  function refreshPrice(notes = null) {
+    const p = st.product;
+    const { total, pieces } = priceTotal();
     $('price').textContent = money(total);
     // Packs (100 cards, A5 × 500…): counted in copies ("for 300 copies"), not pieces.
     const copies = packs() && !(p.merge && st.mergeList) ? copiesIn(qtyLines()) : null;
@@ -10360,6 +10505,7 @@
       } else {
         await loadObjects(remap(libraryDesign.objects || [], libraryDesign.area || area(), area()));
         commit();
+        glossReadyOffer(libraryDesign.id); // (#306 second sheet, E9: opened from its own link, the same question)
       }
     } finally {
       markDesignReady();
