@@ -141,7 +141,10 @@ exports.frames = {
   // f19: Preview, 3D, the biggest case (five finishes, with holographic), English, computer: three stills
   async f19(browser) {
     let i = 1;
-    for (const s of LETTER) await one(browser, { name: 'f19-en-1366-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'biggest', lang: 'en', width: 1366, height: 768, tab: '3d', light: 1 - s.light, turn: s.turn, zoom: 2, piece: 340, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
+    // (an English letterhead is the mirror: its logo is on the left. The band leans 30 degrees, so at the head of the sheet it is
+    //  about 0.4 of the width further along than `light` says, and at the foot 0.4 less: name, logo, then the foot and the seal)
+    const lights = [0.1, -0.3, 1.25];
+    for (const s of LETTER) await one(browser, { name: 'f19-en-1366-' + i, product: 'letterhead', design: 'letterhead', caseId: 'biggest', lang: 'en', width: 1366, height: 768, tab: '3d', light: lights[i++ - 1], turn: s.turn, zoom: 1, piece: 310, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
   },
   // f20: Preview, the «التشطيبات» tab: the three views, the chips as the only legend, one finish chosen
   async f20(browser) {
