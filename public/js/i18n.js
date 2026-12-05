@@ -193,7 +193,7 @@ window.POD_STRINGS = {
   'area.toLeft': ['Move left 1 cm', 'تحريك شمال 1 سم'],
   'area.toRight': ['Move right 1 cm', 'تحريك يمين 1 سم'],
   'area.help': ['Drag the "Drag to move" tag under the print box, or use the arrows, to place your design higher, lower or to the side. The design moves with it.', 'اسحب علامة «اسحب للتحريك» اللي تحت مربع الطباعة، أو استخدم الأسهم، عشان تحط التصميم أعلى أو أوطى أو على جنب. التصميم بيتحرك معاه.'],
-  'fly.upload.types': ['JPG, JPEG, PNG, AI (Illustrator), EPS, WebP or GIF', 'JPG أو JPEG أو PNG أو AI (Illustrator) أو EPS أو WebP أو GIF'],
+  'fly.upload.types': ['JPG, JPEG, PNG, HEIC (iPhone), AI (Illustrator), EPS, WebP or GIF', 'JPG أو JPEG أو PNG أو HEIC (صور الآيفون) أو AI (Illustrator) أو EPS أو WebP أو GIF'], // (#338: HEIC named, Management 6 Dec 2026)
   'fly.upload.logo': ['Upload a logo', 'ارفع لوجو'],
   'fly.upload.logoDrop': ['<strong>Click to choose</strong> or drop a logo file here', '<strong>اضغط للاختيار</strong> أو اسحب ملف اللوجو هنا'],
   'fly.upload.logoTypes': ['Logo files only: SVG, PDF, AI (Illustrator) or EPS. No photos.', 'ملفات لوجو بس: SVG أو PDF أو AI (Illustrator) أو EPS. من غير صور.'],
@@ -969,7 +969,7 @@ window.POD_STRINGS = {
   'msg.logosOnly': ['This product takes logo files only (SVG, PDF, AI or EPS), not photos: it is engraved in one tone on a small plaque.', 'المنتج ده بياخد ملفات لوجو بس (SVG أو PDF أو AI أو EPS)، مش صور: بيتحفر بلون واحد على لوحة صغيرة.'],
   'msg.logoIsPhoto': ['This file has a photo in it, and a photo doesn\'t engrave clearly on this plaque. Use a logo drawn in flat colours.', 'الملف ده فيه صورة، والصورة مش بتطلع واضحة في الحفر على اللوحة دي. استخدم لوجو مرسوم بألوان سادة.'],
   'msg.logoColours': ['Your logo has several colours: it is engraved in one tone, so its colours will merge. Check how it looks on the plaque.', 'اللوجو فيه كذا لون: هيتحفر بلون واحد، فالألوان هتندمج مع بعض. شوف شكله على اللوحة.'],
-  'msg.badType': ['Please choose a JPG, PNG, WebP, GIF, SVG, PDF, AI or EPS file', 'من فضلك اختار ملف JPG أو PNG أو WebP أو GIF أو SVG أو PDF أو AI أو EPS'],
+  'msg.badType': ['Please choose a JPG, PNG, HEIC, WebP, GIF, SVG, PDF, AI or EPS file', 'من فضلك اختار ملف JPG أو PNG أو HEIC أو WebP أو GIF أو SVG أو PDF أو AI أو EPS'],
   'msg.tooBigVector': ['That AI/EPS file is larger than 40 MB', 'ملف الـ AI/EPS ده أكبر من 40 ميجا'],
   'busy.artwork': ['Opening your design file…', 'بنفتح ملف التصميم…'],
   'msg.tooBig': ['That image is larger than 25 MB', 'الصورة دي أكبر من 25 ميجا'],
