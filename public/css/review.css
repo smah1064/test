@@ -44,6 +44,10 @@
 .rv-reasons { list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .rv-reason { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: #fff4e5; color: #8a5300; border: 1px solid #f6dcb3; }
 .rv-reason.rv-r-preflight { background: #fde7e7; color: var(--bad); border-color: #f5c2c2; }
+.rv-reason.rv-r-gloss { background: #f3e8ff; color: #6b2fb3; border-color: #e9d5ff; font-weight: 700; } /* #306 M5 (N4) */
+.rv-team { margin: 0 0 10px; }
+.rv-team p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.rv-team .rv-team-pay { font-weight: 600; }
 .rv-reason.rv-r-sample { background: #e4efff; color: #1d4fa8; border-color: #c4d8fb; }
 .rv-toggle[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
 

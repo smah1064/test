@@ -23,6 +23,7 @@ const {
   cleanOptions,
   optionsPrice,
   paperPrice,
+  glossTeamFee,
   shippingFor,
   DELIVERY_DAYS,
   expressFee,
@@ -74,6 +75,7 @@ const importer = require('./importer');
 const assets = require('./assets');
 const embroidery = require('./embroidery');
 const gloss = require('./gloss'); // ed: raised gloss (#306): the switch and the server's gloss rules live in src/gloss.js
+const glossRules = require('../public/js/gloss-rules'); // (#306 M6: the shared one-picture test for the team's sides, once the «editor» chat adds it)
 let laserModule = null;
 const laserFiles = new Proxy({}, { get: (_, key) => (laserModule ||= require('./laser'))[key] });
 
@@ -410,7 +412,9 @@ function publicItem(item) {
     // who on the team did it.)
     approvals: (item.approvals || []).map((a) => (a && a.action === 'reopened' ? { action: a.action, by: a.by, at: a.at, version: a.version }
       : a && (a.action === 'edited' || a.via === 'shop-edit') ? { action: a.action, by: a.by, at: a.at, version: a.version, ...(a.via ? { via: a.via } : {}), ...(a.note && !a.print ? { note: a.note } : {}) } : a)),
-    review: item.review ? { needed: item.review.needed, reasons: (item.review.reasons || []).filter((r) => r !== 'reopened'), status: item.review.status, note: item.review.note || null } : null,
+    review: item.review ? { needed: item.review.needed, reasons: (item.review.reasons || []).filter((r) => r !== 'reopened'), status: item.review.status, note: item.review.note || null, ...(item.review.customerNote ? { customerNote: item.review.customerNote } : {}) } : null,
+    // #306 (M6): our team places the gloss: its sides, her note, the fee in the price, and when she approved its proof.
+    ...(item.glossTeam ? { glossTeam: { sides: item.glossTeam.sides, note: item.glossTeam.note, fee: item.glossTeam.fee, approvedAt: item.glossTeam.approvedAt || null } } : {}),
     preflight: item.preflight ? { status: item.preflight.status, checks: item.preflight.checks } : null,
     // The order id is the customer's key: a waiting proof can be opened from the order page.
     proofUrl: item.status === 'awaiting_approval' && item.proofToken ? `/proof?t=${item.proofToken}` : null,
@@ -1405,11 +1409,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   const proofHashOf = (d) => `v${d.version || 1}`;
   const LARGE_ORDER = 50;
+  // ---------- #306 (M6): "let our team place the gloss" ----------
+  /** Is a team item still waiting for her to approve the team's proof? */
+  const teamPending = (it) => Boolean(it && it.glossTeam && !it.glossTeam.approvedAt && !it.cancelled);
+  /** An order with a team item she has not approved yet: no delivery date yet (F8). */
+  const teamWaits = (o) => Boolean(o && Array.isArray(o.items) && o.items.some(teamPending));
+  /** Has the team drawn the gloss on every side it places it on (a gloss layer on each)? */
+  const teamDrawn = (it, d) => Boolean(it && it.glossTeam && d && it.glossTeam.sides.every((id) => (d.sides || []).some((sd) => gloss.isGlossSide(sd) && sd.on === id)));
+  /**
+   * She approved the team's proof (on its page, or the team for her with a note): kept on the item, and when no other
+   * team item of the order waits, the delivery date counts from now (paid) or from the payment still to come (F8).
+   */
+  function teamApproved(o, it, at) {
+    if (!teamPending(it)) return;
+    it.glossTeam.approvedAt = at;
+    if (!o.delivery || !o.delivery.afterApproval || teamWaits(o)) return;
+    const { afterApproval, ...rest } = o.delivery; // eslint-disable-line no-unused-vars
+    o.delivery = o.payment && o.payment.status === 'paid'
+      ? { ...rest, ...deliveryFor(rest.speed, new Date(at)), ...(rest.sampleDays ? { sampleDays: rest.sampleDays } : {}), fromApproval: true }
+      : rest;
+  }
   /** Why a design needs the shop to look at it before printing (empty: approval at checkout is enough). */
   function reviewReasons(d, { sample = false } = {}) {
     // A plain item: nothing printed, nothing to check.
     if (d.kind === 'blank') return [];
     const r = [];
+    // #306 (M6): "let our team place the gloss": the team draws it, so the job always comes to Review first.
+    if (d.glossTeam) r.push('glossTeam');
     if (d.preflight && d.preflight.status === 'fail') r.push('preflight');
     if (d.merge) r.push('nameList');
     if (d.method === 'embroidery') r.push('embroidery');
@@ -1677,7 +1703,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (b.proofHash && b.proofHash !== proofHashOf(d)) throw new HttpError(409, 'proofChanged', { designId: d.id });
       // A sample asked for at checkout stays asked for with the new approval.
       recordApproval(item, d, { via: 'proof-link', note: comment || null, sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)) });
-      if (d.preflight && d.preflight.status === 'fail') {
+      if (teamPending(item) && !teamDrawn(item, d)) {
+        // #306: a team item's proof without the team's gloss on it is not the one she must see: back to the team.
+        item.status = 'review';
+        item.review = { ...(item.review || {}), needed: true, reasons: [...new Set([...((item.review && item.review.reasons) || []), 'glossTeam'])], status: 'pending' };
+      } else if (d.preflight && d.preflight.status === 'fail') {
         // A version whose automatic check failed ("nothing to print here") waits for the team, as the proof page says
         // ("our team will check this before printing"): it went straight to the print queue. QA 25 Nov.
         item.status = 'review';
@@ -1686,11 +1716,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         item.status = 'queued';
         item.review = { ...(item.review || { needed: false, reasons: [] }), status: 'done' };
       }
+      if (teamDrawn(item, d)) teamApproved(order, item, now); // (#306 F8: her date counts from now)
     } else if (b.decision === 'reject') {
       // (What to change, in words: an empty or invisible-only comment gives the shop nothing to act on. QA 25 Nov.)
       if (!noteText(comment, 1000)) throw new HttpError(400, 'noteRequired');
-      item.status = 'changes_requested';
-      newReviseLink(item);
+      if (teamPending(item)) {
+        // #306 (M6): the team's proof: the team makes the change, not her (no edit link): back to its list with her words.
+        item.status = 'review';
+        item.review = { ...(item.review || {}), needed: true, reasons: [...new Set([...((item.review && item.review.reasons) || []), 'glossTeam'])], status: 'pending', customerNote: comment };
+      } else {
+        item.status = 'changes_requested';
+        newReviseLink(item);
+      }
       item.approvals = [...(item.approvals || []), { action: 'rejected', by: 'customer', at: now, proofHash: proofHashOf(d), version: d.version || 1, note: comment || null }];
     } else {
       throw new HttpError(400, 'badDecision');
@@ -1760,6 +1797,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       // Only a job that is waiting for review (a Review tab left open must not send a shipped job back).
       if (!REVIEW_STATUSES.includes(item.status)) throw new HttpError(409, 'notInReview');
+      // #306 (F6): a team item is never printed before she has seen the team's gloss: only her own approval, or the
+      // team's for her (with a note) of a proof that has it, lets it go on.
+      if (b.action === 'approve' && teamPending(item) && !(item.status === 'awaiting_approval' && teamDrawn(item, d))) throw new HttpError(409, 'glossTeamNotYet');
       if (b.action === 'approve' && item.status === 'awaiting_approval' && d) {
         // The proof is with the customer and they confirmed another way (WhatsApp, a call), as the Review card says:
         // approved by the shop for them, with the note of how. Their proof link isn't replaced and they aren't sent
@@ -1770,6 +1810,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         item.approvals[item.approvals.length - 1].by = 'shop';
         item.status = 'queued';
         item.review = { ...(item.review || { reasons: [] }), needed: true, status: 'done' };
+        teamApproved(order, item, now); // (#306 F8)
       } else if (b.action === 'approve') {
         // The customer was asked for changes (they have an edit link): printing it as it is needs a note saying why,
         // like a version the customer confirmed another way. (It went to print with no word. QA 26 Nov.)
@@ -2042,10 +2083,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const t = typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
     return /[\p{L}\p{N}]/u.test(t.replace(INVISIBLE_MARKS, '').replace(/\u0640/g, '')) ? t : '';
   };
-  function shopEditCheck(req) {
+  function shopEditCheck(req, { print = false } = {}) {
     const found = store.findItem(req.params.itemId);
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { order, item } = found;
+    // #306 (F6): the team's gloss goes to her first: never printed without asking before she has approved it.
+    if (print && teamPending(item)) throw new HttpError(409, 'glossTeamNotYet');
     if (item.kind || !UUID_RE.test(item.designId || '')) throw new HttpError(409, 'reviseNotEditable');
     if (!REVIEW_STATUSES.includes(item.status)) throw new HttpError(409, 'notInReview');
     if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
@@ -2108,7 +2151,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.post('/api/admin/items/:itemId/shop-edit/print', adminOnly, express.json({ limit: '4kb' }), async (req, res, next) => {
     try {
-      const { saved, it } = applyShopEdit(req, shopEditCheck(req), true);
+      const { saved, it } = applyShopEdit(req, shopEditCheck(req, { print: true }), true);
       res.json(await reviewItem(saved, it));
     } catch (e) {
       next(e);
@@ -2345,6 +2388,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       overlay: objs.length > 1,
     };
   }
+  /**
+   * #306 (M6, second sheet, agreed with the «editor» chat on #306): "let our team place the gloss". The design's POST may
+   * carry `glossTeam: { sides: ['front'], note: '…' }`: the sides the team draws the gloss on (of the chosen gloss's sides,
+   * at least one, none sent as a gloss layer too) and her note (1 to 500 characters). Refused while gloss is off or for a
+   * product without the team's fee (`badOption`), with an empty note (`glossTeamNoteNeeded`), and a side that is not one
+   * picture (`badOption`) once the shared rules file has `onePicture` (the «editor» chat adds it to gloss-rules.js).
+   * Returns the cleaned choice, or null when none was sent.
+   */
+  function teamChoice(product, options, raw, sides, sideIds) {
+    if (raw === undefined || raw === null || raw === false) return null;
+    if (!glossOn || typeof product.glossTeamFee !== 'number' || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.sides)) throw new HttpError(400, 'badOption');
+    const allowed = gloss.glossSides(product, options);
+    const picked = [...new Set(raw.sides)];
+    if (!picked.length || picked.length > allowed.length || !picked.every((id) => typeof id === 'string' && allowed.includes(id))) throw new HttpError(400, 'badOption');
+    // (A side the team draws on sends no gloss layer of hers: the team's drawing replaces it.)
+    if (picked.some((id) => sideIds.includes(gloss.sideIdOf(id)))) throw new HttpError(400, 'badOption');
+    const note = typeof raw.note === 'string' ? raw.note.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim() : '';
+    if (!noteText(note, 500)) throw new HttpError(400, 'glossTeamNoteNeeded');
+    if (note.length > 500) throw new HttpError(400, 'badOption');
+    if (typeof glossRules.onePicture === 'function') {
+      for (const id of picked) {
+        const side = product.sides.find((x) => x.id === id);
+        if (!side || !sides[id] || !glossRules.onePicture(sides[id].editor, side.printArea)) throw new HttpError(400, 'badOption');
+      }
+    }
+    return { sides: allowed.filter((id) => picked.includes(id)), note };
+  }
   app.post('/api/designs', (req, res, next) => {
     // Checked before reading the (large) body.
     rateLimit(req, 'designs');
@@ -2387,6 +2457,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const badGloss = sideIds.filter((id) => gloss.isGlossId(id) && !glossIds.includes(id)); // ed: raised gloss (#306): refused like any unknown side
     if (badGloss.length) throw new HttpError(400, 'unknownSide', { side: badGloss.join(', ') }); // ed: raised gloss (#306): same error as an unknown side
     if (sideIds.every((id) => gloss.isGlossId(id))) throw new HttpError(400, 'designAtLeastOne'); // ed: raised gloss (#306): a gloss layer alone is no design
+    const glossTeam = teamChoice(product, picked.options, (req.body || {}).glossTeam, sides, sideIds);
     if (emb && !sideIds.includes(EMB)) throw new HttpError(400, 'embEmpty');
     // Booklets: only the pages this size prints (an 8-page booklet has no page 12).
     if (product.paged) {
@@ -2502,6 +2573,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       process: emb ? 'embroidery' : product.process,
       ...(emb ? { method: 'embroidery', embSide: EMB } : {}),
       ...(picked.options ? { options: picked.options } : {}),
+      ...(glossTeam ? { glossTeam } : {}),
       color: { id: colorDef.id, name: colorDef.name, hex: colorDef.hex },
       // Options are shown with the size everywhere ("100 cards · Matte lamination"): cart, order, invoice, admin, labels.
       size: { id: sizeDef.id, label: withOptions(sizeDef.label, picked.options) },
@@ -4200,7 +4272,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return `${name} (${parts.join(ar ? '، ' : ' · ')})`;
   };
   /** What a design costs right now (prices the owner changed apply), or null if it can't be ordered. */
+  /** …with the team's gloss fee (#306 F3): one flat amount per item, whatever the quantity or the number of sides. */
   const designPrice = (d) => {
+    const p = designPriceOf(d);
+    if (p == null || !d.glossTeam) return p;
+    return round2(p + glossTeamFee(getProduct(d.productId)));
+  };
+  const designPriceOf = (d) => {
     if (!d || (d.status && d.status !== 'ready') || d.orderId) return null;
     if (d.kind === 'gangsheet') return d.price;
     const product = getProduct(d.productId);
@@ -4875,6 +4953,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (delta.has(k)) delta.get(k).n -= x.n;
       else delta.set(k, { ...x, n: -x.n });
     }
+    // #306: a new version of a team item (the team's edit, or hers) stays a team item: the choice was paid for at checkout.
+    if (oldDesign && oldDesign.glossTeam && !d.glossTeam) d.glossTeam = JSON.parse(JSON.stringify(oldDesign.glossTeam));
     const fields = designItemFields(d);
     // Same pieces and options as before: the old and new designs at today's prices (the shop may have
     // changed its prices since the order); the customer keeps the price agreed at checkout.
@@ -4902,8 +4982,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const sample = Boolean(it.sampleWanted || (it.approval && it.approval.sample));
     const agreed = { price: it.price, unitPrice: it.unitPrice, lines: new Map((it.quantities || []).map((l) => [`${l.color && l.color.id}|${l.size && l.size.id}`, l.unitPrice])) };
     // The line now describes the new design (what the old one had and this one hasn't goes).
-    for (const k of ['quantities', 'merge', 'method', 'emb', 'options', 'imports', 'rightsConfirmedAt', 'pattern', 'copies', 'unitPrice']) delete it[k];
+    const teamWas = it.glossTeam;
+    for (const k of ['quantities', 'merge', 'method', 'emb', 'options', 'imports', 'rightsConfirmedAt', 'pattern', 'copies', 'unitPrice', 'glossTeam']) delete it[k];
     Object.assign(it, fields);
+    // (#306: the team's fee agreed at checkout, and her approval of the team's proof, stay with the item.)
+    if (it.glossTeam && teamWas) it.glossTeam = { ...it.glossTeam, fee: teamWas.fee, ...(teamWas.approvedAt ? { approvedAt: teamWas.approvedAt } : {}) };
     // …at the prices agreed at checkout.
     it.price = agreed.price;
     if (agreed.unitPrice !== undefined) it.unitPrice = agreed.unitPrice;
@@ -5091,7 +5174,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (a) recordApproval(it, d, { via: readyDesign(d) ? 'ready' : 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
       it.preflight = d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : null;
       // Without approvals (switched off for older setups) the job goes straight to the queue.
-      const reasons = requireApproval || a ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
+      const reasons = requireApproval || a || d.glossTeam ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
       it.review = { needed: reasons.length > 0, reasons, status: reasons.length ? 'pending' : 'done' };
       if (reasons.length) {
         it.status = 'review';
@@ -5131,6 +5214,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (body.delivery !== undefined && body.delivery !== 'standard' && body.delivery !== 'express') throw new HttpError(400, 'badDelivery');
     const anySample = designs.some((d) => approvals[d.id] && approvals[d.id].sample === true && copiesOf(d) > 1);
     const delivery = withSampleDays(deliveryFor(body.delivery, new Date(now)), anySample, new Date(now));
+    // #306 (F8): an order with a team item gets its date when she approves the team's proof, not before.
+    if (items.some((it) => it.glossTeam)) Object.assign(delivery, { by: null, afterApproval: true });
     // (Free delivery judged after the coupon's discount, as the cart shows it: #82.)
     const shipping = round2((applied && applied.freeShipping ? 0 : shippingFor(round2(subtotal - discount))) + delivery.fee);
     const total = round2(subtotal - discount + shipping);
@@ -5268,6 +5353,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(d.options ? { options: JSON.parse(JSON.stringify(d.options)) } : {}),
       ...(d.imports ? { imports: d.imports, rightsConfirmedAt: d.rightsConfirmedAt } : {}),
       ...(d.pattern ? { pattern: d.pattern } : {}),
+      // #306 (M6): the team places the gloss: its sides, her note and the fee in the price (shown apart on the invoice).
+      ...(d.glossTeam ? { glossTeam: { sides: d.glossTeam.sides.slice(), note: d.glossTeam.note, fee: glossTeamFee(product) } } : {}),
     };
   }
 
@@ -5440,6 +5527,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       p.paidAt = now.toISOString();
       // The delivery date counts from the confirmed payment (owner, 28 Nov).
       if (o.delivery) o.delivery = { ...o.delivery, ...deliveryFor(o.delivery.speed, now), ...(o.delivery.sampleDays ? { sampleDays: o.delivery.sampleDays } : {}), fromPayment: true };
+      // #306 (F8): a team item she has not approved yet: no date until she does.
+      if (o.delivery && teamWaits(o)) o.delivery = { ...o.delivery, by: null, afterApproval: true };
       const extra = round2(got - due);
       if (extra > 0) walletMove(store.db, o.customer && o.customer.phone, extra, 'overpaid', { orderNo: o.number });
       paidNow(o.id);
@@ -6055,7 +6144,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const packFamily = (product, d, size, colour) => [size, ...product.sizes.filter((z) => z !== size && counted(z) && z.family === size.family
     && !catalog.unavailable(product, { colorId: colour.id, sizeId: z.id, sideIds: (d.sides || []).map((sd) => sd.id).filter((id) => id !== EMB) }))];
   /** One pack of each size of the family for this design (its sides, options, embroidery), or null when it can't be had. */
-  const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPrice({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })]));
+  const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPriceOf({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })])); // (#306: the team's fee is per item, not per pack: left out when packs are compared)
   /**
    * The cheapest packs that make exactly `copies`: [{ size, qty }] and their price, or null: any mix of the family's
    * packs (one print file), on every product (owner, 26 Nov: 11 menus were 11 singles at 1,430 instead of a 10-pack and
@@ -8789,7 +8878,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     },
     // (The shop's edit: checked now, so a stale or empty one is refused at once; the design is kept as it is.)
     'POST /api/admin/items/:itemId/shop-edit/print': (req) => {
-      shopEditCheck(req);
+      shopEditCheck(req, { print: true }); // (#306: glossTeamNotYet is said when asked, not only when approved)
       const b = req.body || {};
       req.body = { designId: b.designId, baseDesignId: b.baseDesignId, note: noteText(b.note, 1000) };
     },
