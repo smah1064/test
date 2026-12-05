@@ -18,8 +18,11 @@ cd /home/user/test && S=/tmp/claude-0/s/648517087483/scratchpad/finishes/db/site
 
 ## State of the work (updated as frames are saved)
 
-Started. Nothing drawn yet. Order of work: the spec's order (d15 to d17, d24 to d31, d52), then the frames that wait on
-question M1 (d18 to d21, d23, d56, d59, d53, d54), marked.
+- **Saved and looked at:** d15-ar-360, d16-en-360, d17-ar-360 (the message, one maker), d23-ar-360 (the message for step 2;
+  waits on M1). Built from today's REAL message text (the site's own send on a throwaway copy of the lot's data:
+  `bash mock/db-msg.sh $S 4705`, once; the texts stay in `$S/msg`, scratch only), the sample order's facts put in, the
+  spec's 4.3 blocks read from the spec file word for word, the new lines in dashed boxes, the legend outside the bubble.
+- **Next, in this order:** d24 to d31 (Review), d52 (the problem form), then the M1 frames d18 to d21, d56, d59, d53, d54.
 
 ## Asked of dashboard Lot A
 
