@@ -7,22 +7,22 @@
 .gl-field .gl-label { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 .gl-field .gl-label label { margin: 0; }
 .gl-sub { font-size: 13px; font-weight: 400; color: var(--ink-2); line-height: 1.4; }
-.gl-field .chips, .gl-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.gl-field .chips .chip, .gl-chips .chip { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 4px 6px; line-height: 1.25; font-weight: 700; }
-.gl-chips .chip .gloss-tag { margin-inline-start: 0; }
+.gl-field .chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+/* gloss row only (phone): name over price, 3 columns, 44 px. Every other row flows like the real chips. */
+.gl-field .chips .chip { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 4px 6px; line-height: 1.25; font-weight: 700; }
+#prod-options .chips .chip { min-height: 44px; }
 .gl-help, .gl-why, .gl-days { font-size: 13px; font-weight: 400; color: var(--ink-2); line-height: 1.5; margin: 8px 0 0; }
 .gl-days { color: var(--ink); }
 .gl-days b { font-weight: 700; }
 
 /* greyed chip: sold-out look, but NO line-through (that means sold out), text --ink-2, dashed border, tag as second sign */
-.chip.gloss-off { background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--line); font-weight: 400; cursor: not-allowed; text-decoration: none; }
+.chip.gloss-off { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--line); font-weight: 400; cursor: not-allowed; text-decoration: none; }
 .chip.gloss-off .gloss-tag { font-weight: 400; }
 .gloss-tag { display: inline-block; font-size: 12px; font-weight: 400; line-height: 1.5; padding: 2px 8px; border-radius: 999px; background: #eef1f6; color: #2b3140; margin-inline-start: 6px; white-space: nowrap; }
-/* swatch version (paper colours): dashed ring, no stroke, no tag on the swatch */
-.swatch.gloss-off { opacity: 1; cursor: not-allowed; border: 2px dashed #9aa1b0; background-clip: padding-box; }
+/* swatch version (paper colours): 2 px dashed --ink-3 ring (5.3:1), no opacity, no wash, no stroke; the why-line names the papers */
+.swatch.gloss-off { opacity: 1; cursor: not-allowed; border: 2px dashed var(--ink-3); background-clip: padding-box; }
 .swatch.gloss-off::before { content: none !important; }
-.swatch.gloss-off::after { content: "" !important; position: absolute; inset: -5px; border: 1px dashed var(--line); border-radius: 50%; }
-.swatch.gloss-off > i { position: absolute; inset: 0; border-radius: 50%; background: rgba(243,244,246,.55); }
+.swatch.gloss-off::after { content: none !important; }
 .gl-sw-row { display: flex; align-items: flex-start; gap: 12px; }
 .gl-sw-row .gl-sw-tag { display: block; margin-top: 4px; }
 
@@ -74,4 +74,12 @@
 
 /* a bit of room so the real bottom sheet shows the new rows (no change to its look) */
 body.gl-mock #toast-root { left: 8px; right: 8px; transform: none; }
-body.gl-mock .toast { max-width: 100%; }
+body.gl-mock .toast { max-width: 100%; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; box-sizing: border-box; }
+body.gl-mock .toast-action { min-height: 44px; min-width: 44px; padding: 4px 8px; }
+/* g02c: the pill note and the empty-layer hint */
+.gl-note { position: absolute; z-index: 4; inset-inline: 8px; background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.12); padding: 8px 12px; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink); text-align: start; }
+.gl-note b { font-weight: 700; }
+.gl-hint { display: grid; gap: 2px; }
+.gl-hint p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.gl-hint p:first-child { color: var(--ink); font-weight: 700; }
+.lg.lg-fold { width: 22px; height: 10px; border-radius: 2px; border: 1px solid rgba(70,74,82,.6); background: #e3e6ec; display: inline-block; vertical-align: middle; margin-inline-end: 8px; }

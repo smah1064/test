@@ -245,8 +245,9 @@
       const u = 1.3, bw = W * .08, cx0 = W * .58, cy0 = H / 2, ca = Math.cos(Math.PI / 6), sa = Math.sin(Math.PI / 6);
       svg = svg.replace('</defs>', `<filter id="${id}r" x="-4%" y="-4%" width="108%" height="108%"><feOffset in="SourceAlpha" dx="${u}" dy="${u}" result="sh"/><feComposite in="SourceAlpha" in2="sh" operator="out" result="rim"/><feFlood flood-color="#fff" flood-opacity=".9"/><feComposite in2="rim" operator="in" result="rimW"/>
         <feGaussianBlur in="sh" stdDeviation=".4" result="sb"/><feComposite in="sb" in2="SourceAlpha" operator="out" result="so"/><feFlood flood-color="#000" flood-opacity=".15"/><feComposite in2="so" operator="in" result="shd"/><feMerge><feMergeNode in="shd"/><feMergeNode in="rimW"/></feMerge></filter>
-        <linearGradient id="${id}b" gradientUnits="userSpaceOnUse" x1="${cx0 - bw / 2 * ca}" y1="${cy0 - bw / 2 * sa}" x2="${cx0 + bw / 2 * ca}" y2="${cy0 + bw / 2 * sa}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`);
-      svg += `<image href="${mask}" width="${W}" height="${H}" filter="url(#${id}r)"/><g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}b)"/></g>`;
+        <linearGradient id="${id}b" gradientUnits="userSpaceOnUse" x1="${cx0 - bw / 2 * ca}" y1="${cy0 - bw / 2 * sa}" x2="${cx0 + bw / 2 * ca}" y2="${cy0 + bw / 2 * sa}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+        <linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="${W * .2 - bw / 2 * ca}" y1="${cy0 - bw / 2 * sa}" x2="${W * .2 + bw / 2 * ca}" y2="${cy0 + bw / 2 * sa}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`);
+      svg += `<image href="${mask}" width="${W}" height="${H}" filter="url(#${id}r)"/><g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}b)"/><rect width="${W}" height="${H}" fill="url(#${id}c)"/></g>`;
     }
     svg += '</svg>'; d.innerHTML = svg; (host || document.body).appendChild(d); return d;
   };

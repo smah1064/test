@@ -81,7 +81,7 @@ async function addCover(page, lang, titleDx) {
     const K = {};
     K.bg = new fabric.Rect({ name: ar ? 'الخلفية' : 'Background', left: bl.x, top: bl.y, width: bl.w, height: bl.h, fill: '#f7f4ec', selectable: false }); c.add(K.bg); K.bg.set({ originX: 'left', originY: 'top', left: bl.x, top: bl.y }); K.bg.setCoords();
     const fam = ar ? 'Cairo' : 'Montserrat';
-    K.title = new fabric.IText(ar ? 'شكراً من القلب' : 'Thank you', { name: ar ? 'شكراً من القلب' : 'Thank you', fontFamily: fam, fontWeight: '700', fontSize: ar ? 26 : 30, fill: '#1b1f27', originX: 'left', originY: 'top', direction: ar ? 'rtl' : 'ltr' });
+    K.title = new fabric.IText(ar ? 'شكراً من القلب' : 'Thank you', { name: ar ? 'شكراً من القلب' : 'Thank you', fontFamily: fam, fontWeight: '700', fontSize: window.__titleSize || (ar ? 26 : 30), fill: '#1b1f27', originX: 'left', originY: 'top', direction: ar ? 'rtl' : 'ltr' });
     c.add(K.title); K.title.initDimensions();
     K.title.set({ left: a.x + a.w / 2 - K.title.getScaledWidth() / 2 + (titleDx || 0), top: a.y + a.h * 0.30 }); K.title.setCoords();
     // heart: one path, 40 units wide

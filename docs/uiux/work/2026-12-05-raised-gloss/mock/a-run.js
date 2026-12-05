@@ -2,7 +2,7 @@
 // Usage: NODE_PATH=/opt/node-tools/node_modules node a-run.js [filter]
 const {spawn,execFileSync}=require('child_process');const path=require('path');const fs=require('fs');
 const SCR='/tmp/claude-0/s/648517087483/scratchpad/gloss/shots';const IMG=path.join(__dirname,'..','img');
-const names={g01:'g01-option-off',g02:'g02-option-on','g02:paper':'g02b-option-on-paper',g03:'g03-gloss-layer',g04:'g04-stop','g04:list':'g04b-stop-list',g05:'g05-warn','g05:canvas':'g05b-warn-canvas','g06:photo':'g06a-photo','g06:logo':'g06b-logo'};
+const names={g00:'g00-today','g02c:1':'g02c-1-print','g02c:2':'g02c-2-gloss-empty',g01:'g01-option-off',g02:'g02-option-on','g02:paper':'g02b-option-on-paper',g03:'g03-gloss-layer',g04:'g04-stop','g04:list':'g04b-stop-list',g05:'g05-warn','g05:canvas':'g05b-warn-canvas','g06:photo':'g06a-photo','g06:logo':'g06b-logo'};
 const jobs=[];
 for(const k of Object.keys(names))for(const l of ['ar','en'])jobs.push({k,l,out:`${names[k]}-${l}-360`});
 jobs.push({k:'g03x',l:'ar',out:'g03x-tint-on-black'});

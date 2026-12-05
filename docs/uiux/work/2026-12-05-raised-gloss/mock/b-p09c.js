@@ -20,6 +20,7 @@ const langs = process.argv[2] ? [process.argv[2]] : ['ar', 'en'];
       const p = document.createElement('p'); p.className = 'gloss-inside-note'; p.setAttribute('role', 'status');
       p.textContent = G.t('noSide', { why: G.t('whyInside') });
       document.querySelector('.stage-wrap').appendChild(p);
+      G.chip('warn', '⚠ <span>' + POD.t('check.otherSide', { sides: G.t('cover') }) + '</span>');
     });
     await page.waitForTimeout(300);
     await L.save(page, `g09c-folded-inside-${lang}-360`);

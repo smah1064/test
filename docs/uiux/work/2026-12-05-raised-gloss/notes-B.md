@@ -26,3 +26,27 @@ Phone: chips and pill halves, preview tabs, view tabs, `.pv-sides` min-height 44
 - **g11b (ar/en):** the glossed parts keep their own colour (dark logo, name ink). Only a soft diagonal white streak (max 42%) and a 4% film run over the glossed shapes; the silver emboss filters are removed. g11a is unchanged in drawing.
 - **g12 (ar/en):** "Gloss only" is now solid violet #6b2fb3 shapes (filled logo disc, filled letters, border as a filled line) on white. "Gloss over the artwork" keeps the editor's tint (45 deg violet hatch over 16% tint, violet outline, white halo).
 - **Prices (one story):** base read from the real editor, bizcards, 100 cards, Matte white, both sides designed, no lamination: EGP 200 (150 front only, +50 for the back). Gloss on both sides: 200 + 160 = EGP 360 (matte lamination included, nothing added; no "add second side" line). g07/g08 now show 360 and have both sides designed. Folded cards, 25 cards + envelopes, Matte white, no gloss: EGP 480; with Cover gloss +90 = EGP 570 (g09, g09c, g10 unchanged).
+
+## Redraw round of 5 Dec after QA
+Files redrawn (same names): g07, g08, g09, g09b, g09c, g10, g10b, g11a, g11b, g12 (ar and en); new extra g07b (check legend and list slice). Nothing of g01 to g06 or g02c touched.
+Fold band measured (CSS px, true scale 6 mm; the card is 105 mm wide): **g09 (360): fold band 11.9 px (about 24 image px) against the edge margin 7.6 px (3.8 mm); g10 (1366): 16.9 px against 10.7 px.** The ds-check estimate of 22 / 42 px assumed an 89 mm card; the cover is 105 mm, so true scale gives these numbers.
+
+QA findings (designer B):
+- 2 g11b: done (ds-check addendum 3: colours kept 100%, rim top-left and soft shadow bottom-right on name, logo and border, white band 30 deg, 8% width, soft edges, clipped to the glossed shapes, no violet). Forced choice: the sample card has the logo top-left and the name right, so one band at 58% cannot cross both; a second identical band at 20% crosses the logo. The border is only visible by rim and shadow (white on the off-white card).
+- 3 g09/g09b fold band: done, 6 mm true scale; no gloss-only frame in these pictures; the title in the band is the stop (red dashed outline, chip 1).
+- 4 g09b wording: done («سيب ٦ مم جنب الطيّة»).
+- 5 g08 lamination chip: done (no price; why-line and "included" line under the group).
+- 6 g10 AR: done, both languages 36%.
+- 10 one sample card: done (A's front: logo top-left, photo bottom-left, name, job, phone; back: logo centred, name under). EN name 22 so it keeps clear of the border.
+- 11 proof summary: done (3D raised gloss: Both sides; Lamination: Matte (included)).
+- 14 g09c chip: done ("This side is fine · check: Cover").
+- 17 g10 big area: done, extra warn line `gloss.check.big` (86 x 42 mm), chip counts 2.
+- 18 fold band look: done (flat #e3e6ec at 85%, dash-dot fold line, label stays, legend line "Fold: no gloss").
+- 20, 27 side names: done (lowercase front/back/cover in sentences; «الوش الأمامي» etc).
+- 21 order: done (meter, list, legend, on g09b and the dock).
+- 22 greyed papers: ring 2 px dashed --ink-3 (5.3:1), why-line names the papers (`gloss.whyPaper`).
+- 23 outline: hugs the glyphs (1.5 px violet plus 1 px white halo outside), mask now drawn with the same call as the artwork so it sits exactly.
+- 26 sideWhy: done. 30 g07: option row, switch and meter now in the shot; list and legend in g07b. 31 g12: side name above each group.
+DS findings (designer B): 1 done; 2 ghost 50% everywhere; 3 fold lines removed (no black, no inner line); 4 layer tags on a second line, names keep 10 characters; 6 meter tag nowrap, no wrap; 7 ring token; 9 no-ink mark is one ring with one slash; 10 no ⓘ; 11 greyed chips hug content, tag under the label (the chip still fills the row when it wraps: left as A does); 12, 13, 14 CSS values taken from A; 16 solid "Gloss only" recorded in ds-check addendum 4; 17 quantity row cut is the real editor.
+Prices: base 200, Front +180, both sides +230, total 430 (g07, g08); folded 480 + 90 = 570.
+Not done: QA 28/34/35/36 (not mine). The 3D shine remains a drawing, not renderer output.

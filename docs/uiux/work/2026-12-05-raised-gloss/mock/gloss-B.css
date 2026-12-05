@@ -82,3 +82,4 @@
 .gloss-proof .proof-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 @media (max-width: 560px) { .gloss-proof .proof-pics { grid-template-columns: 1fr; } }
 .layers li .lname { text-align: start; }
+.chip.gloss-off { flex: 0 1 auto; width: auto; max-width: 100%; text-align: start; }

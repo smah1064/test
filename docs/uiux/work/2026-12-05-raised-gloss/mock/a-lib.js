@@ -42,11 +42,13 @@ module.exports={open,addText,addFile,T,DIR};
 async function build(lang,opts={}){
   const R=await open(lang);const {p}=R;const tx=T[lang];
   const ar=lang==='ar';
-  const right=398;
+  const right=394;
   const place=(o)=>ar?Object.assign({},o,{right}):o;
   await addText(p,0,'name',{set:{text:tx.name,fontSize:ar?36:26,textAlign:ar?'right':'left'},left:ar?210:206,top:254,right:ar?right:null});
   await addText(p,1,'title',{set:{text:tx.title+'\u200b',fontSize:18,textAlign:ar?'right':'left'},left:ar?210:206,top:304,right:ar?right:null});
   await addText(p,2,'phone',{set:{text:tx.phone,fontSize:17,direction:'ltr',textAlign:ar?'right':'left'},left:ar?210:206,top:388,right:ar?right:null});
+  // keep every line inside the right limit (394): shrink the font until it fits (EN name is longer than AR)
+  await p.evaluate(()=>{const c=__editor.canvas;c.getObjects().forEach(o=>{if(o.type==='i-text'){let g=0;while(o.left+o.getScaledWidth()>394.5&&g++<30){o.set({fontSize:o.fontSize-1});o.setCoords();}}});c.requestRenderAll();});
   await addFile(p,'logo.png','logo',{w:84,left:100,top:250});
   await addFile(p,'photo.jpg','photo',{w:70,left:100,top:350});
   // back side: round MH logo centred, the name under it (same for both designers)
