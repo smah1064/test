@@ -101,13 +101,11 @@ Room caption: `ar.roomCaption` · {product} {size}, drawn to the same scale as t
 
 ## 4. The five rich items
 
-| Item | On screen | A editor | B design | C product | Honest per phone |
-|---|---|---|---|---|---|
-| 1 Size lines | Thin dimension lines along one width and one height edge of the piece in «ثلاثي الأبعاد», labels «٦٠ سم», «١٢٠ سم»; tick «خطوط المقاس» beside «دوران تلقائي» (on by default) | 3D tab | same window | same window | All phones with 3D. Not inside AR (Android shows the size chip instead; iPhone shows nothing of ours) |
-| 2 Change and look again | Choices row under the view in 3D and room tabs: size chips (with `size.extra` price as on `/design`), colour swatches. Changing here changes the page's choice and price | size, colour (frame / edges / board + letters) | same | same; then «اطلبه بالمقاس ده» | Android: size also changes inside AR (Q2); other choices: «✕», change, «بصّ تاني». iPhone: always out of Apple's screen, change, one tap back in |
-| 3 Room for every phone | Tab «في أوضة»: a flat drawing at true scale (section 5), tap to zoom like «واقعية», «حفظ الصورة» saves it | new tab | new tab | tab | All phones and computers; it is the main view where AR is not possible |
-| 4 QR panel | Beside the room at 1366: code, title, line | needs «اعمل الكود» (Q4) | code at once | code at once | Computers only (never on phones) |
-| 5 Product page | Button under the photo, window with 3D and room | — | — | new | As B |
+1. **Size lines.** In «ثلاثي الأبعاد», thin lines along one width and one height edge, labels «٦٠ سم», «١٢٠ سم»; tick «خطوط المقاس» beside «دوران تلقائي», on by default. Same in A, B, C (one window). Every phone with 3D; not inside AR (Android shows the size chip; iPhone shows nothing of ours).
+2. **Change and look again.** A choices row under the view in the 3D and room tabs: size chips (with the `size.extra` price, as on `/design`) and colour swatches; a change here is the page's choice and price. C adds «اطلبه بالمقاس ده». Android: size also changes inside AR (Q2), other choices via «✕» and «بصّ تاني». iPhone: always out of Apple's screen, change, one tap back in.
+3. **A room for every phone.** Tab «في أوضة» (section 5), tap to zoom as in «واقعية»; «حفظ الصورة» saves it. A, B, C; every phone and computer.
+4. **QR panel.** Beside the room at 1366: code, title, line. B, C at once; A after «اعمل الكود» (Q4). Computers only.
+5. **Product page.** Button under the photo; window with 3D and room (section 1).
 
 Real choices per product (`src/products.js`): `poster` 30×40 / 45×60 cm, frame black, white, oak, walnut (`:336-366`); `canvas` 30×45 / 40×60 / 60×90, `canvaswide` 45×30 / 60×40 / 90×60, edges image wrap, mirror, white, black (`:1349-1396`); depth fixed at 4 cm (`:3580`): **there is no depth choice**. `calligraphypanel` 40×80 / 60×120, four board + letters pairs (`:2962-2985`). `prayermat` one size, one colour (`:840-856`): its row shows only the design note. `mug` 325 / 440 ml, white only (`:295-307`).
 
@@ -205,11 +203,11 @@ Files `<id>-ar|en-360|1366.png`. Sample designs only; no Marvel art, no real nam
 
 | Part | Who |
 |---|---|
-| The window's AR button, loading, AR overlay (hints, chip, lost, error), strips, size lines, choices row, «في أوضة» tab and rooms, colour note, QR panel inside the window (`preview.js`, `preview3d.js`, `editor.html`) | «editor» chat |
-| Editor: passing the size, «اعمل الكود» / «انسخ رابط تصميمك» from the editor (`editor.js`) | «editor» chat |
-| `/design`: the second button, the window copy in `design.html`, passing `sizeId` (`design.js`) | main chat |
-| `/product`: button, loading the window and 3D, the design used, «اطلبه بالمقاس ده» | main chat |
-| Stored `<model-viewer>` file, camera / XR permission (`src/security.js`), share route if it changes (`src/app.js`), shared words in `public/js/i18n.js` | main chat (editor chat's words as wiring) |
+| Inside the window: AR button, loading, AR overlay, strips, size lines, choices row, «في أوضة» and rooms, colour note, QR panel (`preview.js`, `preview3d.js`, `editor.html`) | «editor» chat |
+| Editor: passing the size; «اعمل الكود», «انسخ رابط تصميمك» (`editor.js`) | «editor» chat |
+| `/design`: second button, window copy in `design.html`, `sizeId` (`design.js`) | main chat |
+| `/product`: button, loading the window, the design used, «اطلبه بالمقاس ده» | main chat |
+| Stored `<model-viewer>`, camera permission (`src/security.js`), share route (`src/app.js`), shared words (`i18n.js`; the editor's as wiring) | main chat |
 | Measuring the frame and the 15 oz mug | Management / staff |
 
 ## Checked in the code
