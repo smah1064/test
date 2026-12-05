@@ -87,7 +87,7 @@ test('Management: the tiles, the lists, the table sorted and searched, a product
     assert.match(await page.innerText('#tab-stats [data-st-tile="profit"]'), /تقريبي/);
     assert.match(await page.innerText('#tab-stats [data-st-nocost]'), /^المكسب تقريبي: منتج واحد اتباع من غير تكاليف متسجلة/);
     assert.doesNotMatch(await page.innerText('#tab-stats [data-st-tile="revenue"]'), /تقريبي/);
-    assert.match(await page.innerText('#tab-stats [data-st-tile="orders"]'), /^٣\s*طلب/);
+    assert.match(await page.innerText('#tab-stats [data-st-tile="orders"]'), /^٣\s*الطلبات/);
     assert.match(await page.innerText('#tab-stats [data-st-tile="revenue"]'), /ج\.م/);
     assert.strictEqual(await page.locator('#tab-stats .st-box[data-st-list]').count(), 7);
     assert.match(await page.innerText('#tab-stats [data-st-list="lateHouses"]'), /١\. ورشة الأمل\s*١٠٠٪\s*\(١ من شغلانة واحدة معادها جه\)، متوسط يومين/);
