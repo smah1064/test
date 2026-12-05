@@ -1,5 +1,7 @@
 # What Printly sells that ebda3 doesn't
 
+> **Update, 5 Dec 2026: no printing in house.** Management's rule of 3 Dec 2026 (in `CLAUDE.md`, plan `docs/no-inhouse/plan.md`): **no printing or making in house.** ebda3 owns no printers or machines. Every product is made by a printer or workshop («المطابع والورش»), comes back to us, and we check it, pack it and ship it. Nothing is made without a customer's paid order. So every "How to make it" line below is the method a printer or workshop would use, not machines ebda3 owns. Where it says "you already own both machines", "existing machines" or "the cutter from the earlier report", read: a printer or workshop that has them. Where it says "buy them printed from a supplier such as Zink", read: have them made by a printer or workshop such as Zink. Zink makes the work, so under your wording rule it is a **printer, not a supplier**. Blanks («خامات سادة») still come from ebda3 or from the printer, product by product. Your choice of 30 Nov stands: add 12 of the 13 "Add now" products, all except number 2 (sweatpants).
+
 Research chat, 30 Nov 2026. Printly (printlyeg.com): all 102 product pages read today. ebda3: 121 products in the newest code (commit 1262e0a). 24 Printly product types have no match on ebda3. Nothing here changes the shop: every product and price is the owner's decision.
 
 - 52 of Printly's 102 products are made for it by Zink, a print-on-demand supplier.
