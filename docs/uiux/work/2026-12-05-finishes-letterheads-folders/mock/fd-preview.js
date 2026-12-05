@@ -101,11 +101,17 @@ async function one(browser, o, after) {
   await pvOpen(page);
   if (o.tab === '3d') {
     await to3d(page, o.turn ? o.turn[0] : 0, o.turn ? o.turn[1] : 0, o.spin, o.zoom);
-    res = await chrome(page, Object.assign({}, base, { tab: '3d', hintKeys: o.hintKeys, wideHint: true }));
+    res = await chrome(page, Object.assign({}, base, { tab: '3d', hintKeys: o.hintKeys, wideHint: true, chosen: o.chosen }));
   } else if (o.tab === 'finish') {
     res = await chrome(page, Object.assign({}, base, { tab: 'finish', view: o.view, chosen: o.chosen, legend: false, hintKeys: o.hintKeys }));
   } else {
-    res = await chrome(page, Object.assign({}, base, { tab: 'real', to3d: true, hintKeys: o.hintKeys }));
+    res = await chrome(page, Object.assign({}, base, { tab: 'real', to3d: true, hintKeys: o.hintKeys, chosen: o.chosen }));
+  }
+  if (o.close) {
+    // ux 16.5: a finish's chip brings the view close on that finish's parts (the build moves the camera's target; here the scene's picture
+    // is scaled about the finish's place, so only the framing is shown: the build needs a sharper picture, section 16.5 build notes)
+    await page.evaluate((c) => { const cv = document.querySelector('#pv-3d canvas'); cv.style.transformOrigin = c.x + '% ' + c.y + '%'; cv.style.transform = 'scale(' + c.s + ')'; document.getElementById('pv-3d').style.overflow = 'hidden'; }, o.close);
+    await page.waitForTimeout(300);
   }
   if (after) await after(page);
   await page.waitForTimeout(500);
@@ -136,7 +142,11 @@ exports.frames = {
   // f18: Preview, 3D: three stills at three angles
   async f18(browser) {
     let i = 1;
-    for (const s of LETTER) await one(browser, { name: 'f18-ar-360-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, zoom: s.zoom, piece: 270, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
+    for (const s of LETTER) await one(browser, { name: 'f18-ar-360-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, zoom: s.zoom, piece: 270, hintKeys: ['finish.pv.closer', 'pv.drag'] });
+    // ux 16.5: a finish's chip brings the view close on that finish (the second angle; where each finish is on the 360 screen)
+    const mid = LETTER[1];
+    const closes = [['4-close-name', 'raisedgloss', { x: 60, y: 19, s: 1.9 }], ['5-close-logo', 'raisedfoil-gold', { x: 84, y: 24, s: 2.6 }], ['6-close-band', 'spotuv', { x: 44, y: 76, s: 2.2 }]];
+    for (const c of closes) await one(browser, { name: 'f18-ar-360-' + c[0], product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: '3d', light: mid.light, turn: mid.turn, zoom: mid.zoom, piece: 270, chosen: c[1], close: c[2], hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
   },
   // f19: Preview, 3D, the biggest case (five finishes, with holographic), English, computer: three stills
   async f19(browser) {
@@ -174,9 +184,12 @@ exports.frames = {
   },
   // f42: the black folder's preview: Realistic, and 3D in three stills (the first picture of still() on the black card: ruling 20)
   async f42(browser) {
-    await one(browser, { name: 'f42-ar-360-1-real', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: 'real', hintKeys: ['black.pv.note'] });
+    await one(browser, { name: 'f42-ar-360-1-real', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: 'real', hintKeys: ['finish.pv.closer', 'black.pv.note'] });
     let i = 2;
-    for (const s of FOLDER) await one(browser, { name: 'f42-ar-360-' + i++ + '-3d', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, zoom: s.zoom, piece: 310, hintKeys: ['black.pv.note', 'pv.drag'] });
+    for (const s of FOLDER) await one(browser, { name: 'f42-ar-360-' + i++ + '-3d', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, zoom: s.zoom, piece: 310, hintKeys: ['finish.pv.closer', 'black.pv.note', 'pv.drag'] });
+    const mid = FOLDER[1];
+    const closes = [['5-close-logo', 'hotfoil-gold', { x: 28, y: 36, s: 2.4 }], ['6-close-band', 'raisedgloss', { x: 30, y: 78, s: 2.4 }]];
+    for (const c of closes) await one(browser, { name: 'f42-ar-360-' + c[0], product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: '3d', light: mid.light, turn: mid.turn, zoom: mid.zoom, piece: 310, chosen: c[1], close: c[2], hintKeys: ['finish.pv.turn.folder', 'black.pv.note', 'pv.drag'] });
   }
 };
 exports.one = one;

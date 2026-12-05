@@ -19,36 +19,15 @@
   const chipName = (pass) => (/-/.test(pass) ? D.passName(pass, lang) : D.t(D.finishes[pass].short, lang));
 
   // ---------- the preview (S7): tab, legend, link to 3D, hint, the «التشطيبات» tab's views and chips ----------
-  /**
-   * o: { tab: 'real' | '3d' | 'proof' | 'finish', passes: [pass ids in use], hint: text, to3d: true (the link under the legend),
-   * legend: false to leave it out (the «التشطيبات» tab: its chips are the legend), view: 'art' | 'only' | 'over', chosen: 'all' | pass id }.
-   */
-  function preview(o) {
-    const tabs = document.querySelector('.pv-tabs');
-    const tab = tabs.querySelector('[data-pv-tab="gloss"]');
-    tab.hidden = false;
-    tab.textContent = t('finish.pv.tab');
-    tabs.querySelectorAll('.side-tab').forEach((b) => b.classList.toggle('active', b.dataset.pvTab === (o.tab === 'finish' ? 'gloss' : o.tab)));
-    const foot = document.querySelector('.pv-foot');
-    foot.classList.add('fd-foot');
-    foot.querySelectorAll('.pv-legend, .fd-to3d').forEach((e) => e.remove());
-    if (o.legend !== false) foot.prepend(el(P.legend(o.passes, lang, { none: false })));
-    if (o.to3d) foot.querySelector('.pv-legend').after(el('<button type="button" class="link-btn fd-to3d">' + esc(t('finish.pv.to3d')) + '</button>'));
-    const hint = document.getElementById('pv-hint');
-    if (o.hint != null) hint.textContent = o.hint;
-    foot.classList.toggle('fd-foot-wide-hint', !!o.wideHint);
-    const views = document.getElementById('pv-gviews');
-    document.querySelectorAll('.fd-pv-chips').forEach((e) => e.remove());
-    views.hidden = o.tab !== 'finish';
-    if (o.tab === 'finish') {
-      const names = { art: t('gloss.view.art'), only: t('finish.view.only'), over: t('finish.view.over') };
-      views.innerHTML = ['art', 'only', 'over'].map((v) => '<button class="side-tab' + (v === o.view ? ' active' : '') + '" data-pv-gview="' + v + '">' + esc(names[v]) + '</button>').join('');
-      // the filter: «الكل» and one chip per finish in use (mark + name); the chips are this tab's legend
-      const chips = el('<div class="chips fd-pv-chips" role="group" aria-label="' + esc(t('finish.pv.tab')) + '"></div>');
-      chips.appendChild(el('<button type="button" class="chip' + (o.chosen === 'all' ? ' active' : '') + '" aria-pressed="' + (o.chosen === 'all') + '">' + esc(t('finish.view.all')) + '</button>'));
-      o.passes.forEach((p) => chips.appendChild(el('<button type="button" class="chip' + (o.chosen === p ? ' active' : '') + '" aria-pressed="' + (o.chosen === p) + '" data-pass-chip="' + p + '">' + P.mark(p) + '<span>' + esc(chipName(p)) + '</span></button>')));
-      views.after(chips);
-      // at most two lines: past that a last chip «و{n} كمان» opens the rest in place
+  /** The chips under a preview view (ux-spec 16.5): «الكل» and one chip per finish in use (mark + name). A finish's chip means "show me this finish". */
+  function buildChips(o) {
+    const chips = el('<div class="chips fd-pv-chips" role="group" aria-label="' + esc(t('finish.pv.tab')) + '"></div>');
+    chips.appendChild(el('<button type="button" class="chip' + (o.chosen === 'all' ? ' active' : '') + '" aria-pressed="' + (o.chosen === 'all') + '">' + esc(t('finish.view.all')) + '</button>'));
+    o.passes.forEach((p) => chips.appendChild(el('<button type="button" class="chip' + (o.chosen === p ? ' active' : '') + '" aria-pressed="' + (o.chosen === p) + '" data-pass-chip="' + p + '">' + P.mark(p) + '<span>' + esc(chipName(p)) + '</span></button>')));
+    return chips;
+  }
+  /** At most two lines: past that a last chip «و{n} كمان» opens the rest in place. The chips must be in the page to be measured. */
+  function fitChips(chips, o) {
       const linesOf = () => new Set([...chips.children].filter((c) => !c.hidden).map((c) => Math.round(c.getBoundingClientRect().top))).size;
       let hidden = 0;
       const more = el('<button type="button" class="chip fd-more-chip" aria-expanded="false"></button>');
@@ -59,9 +38,48 @@
         more.textContent = hidden === 1 ? t('finish.more.one') : hidden === 2 ? t('finish.more.two') : t('finish.more.few', { n: D.num(hidden, lang) });
         if (!more.parentNode) chips.appendChild(more);
       }
-      return { chipLines: linesOf(), hiddenChips: hidden };
+    return { lines: linesOf(), hidden };
+  }
+  /**
+   * o: { tab: 'real' | '3d' | 'proof' | 'finish', passes: [pass ids in use], hint: text, to3d: true (the link under the legend),
+   * legend: false to leave it out (the «التشطيبات» tab: its chips are the legend), view: 'art' | 'only' | 'over', chosen: 'all' | pass id }.
+   */
+  function preview(o) {
+    const tabs = document.querySelector('.pv-tabs');
+    const tab = tabs.querySelector('[data-pv-tab="gloss"]');
+    tab.hidden = false;
+    tab.textContent = t('finish.pv.tab');
+    tabs.querySelectorAll('.side-tab').forEach((b) => b.classList.toggle('active', b.dataset.pvTab === (o.tab === 'finish' ? 'gloss' : o.tab)));
+    if (!o.chosen) o.chosen = 'all';
+    const foot = document.querySelector('.pv-foot');
+    foot.classList.add('fd-foot');
+    foot.querySelectorAll('.pv-legend, .fd-to3d, .fd-pv-chips').forEach((e) => e.remove());
+    let underInfo = null;
+    const underChips = (o.tab === 'real' || o.tab === '3d') && o.chips !== false && o.passes.length;
+    if (underChips) {
+      // ux 16.5: the chips take the legend's place under Realistic and 3D
+      const chips = buildChips(o);
+      chips.classList.add('fd-foot-chips');
+      chips.style.flex = '1 1 100%'; chips.style.margin = '0'; chips.style.padding = '0';
+      foot.prepend(chips);
+      underInfo = fitChips(chips, o);
+    } else if (o.legend !== false) foot.prepend(el(P.legend(o.passes, lang, { none: false })));
+    if (o.to3d) foot.querySelector('.pv-legend, .fd-pv-chips').after(el('<button type="button" class="link-btn fd-to3d">' + esc(t('finish.pv.to3d')) + '</button>'));
+    const hint = document.getElementById('pv-hint');
+    if (o.hint != null) hint.textContent = o.hint;
+    foot.classList.toggle('fd-foot-wide-hint', !!o.wideHint);
+    const views = document.getElementById('pv-gviews');
+    document.querySelectorAll('.fd-pv-chips:not(.fd-foot-chips)').forEach((e) => e.remove());
+    views.hidden = o.tab !== 'finish';
+    if (o.tab === 'finish') {
+      const names = { art: t('gloss.view.art'), only: t('finish.view.only'), over: t('finish.view.over') };
+      views.innerHTML = ['art', 'only', 'over'].map((v) => '<button class="side-tab' + (v === o.view ? ' active' : '') + '" data-pv-gview="' + v + '">' + esc(names[v]) + '</button>').join('');
+      const chips = buildChips(o);
+      views.after(chips);
+      const info = fitChips(chips, o);
+      return { chipLines: info.lines, hiddenChips: info.hidden };
     }
-    return {};
+    return underInfo ? { chipLines: underInfo.lines, hiddenChips: underInfo.hidden } : {};
   }
   /** Where the piece is in the Realistic picture: the box of its pixels on screen (css px). dark: a black folder. */
   function pieceBox(dark) {
