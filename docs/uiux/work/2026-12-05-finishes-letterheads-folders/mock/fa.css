@@ -21,6 +21,7 @@ body.fa-sheet { margin: 0; background: var(--bg); color: var(--ink); font-size: 
 .fa-phone { box-sizing: border-box; width: 360px; }
 /* the key (f14, f15): tiles are canvases at their true size, so the columns are fixed and centred, never stretched */
 .fa-key2 { display: grid; grid-template-columns: repeat(2, 168px); gap: 8px; justify-content: center; margin: 0 0 4px; }
+.fa-key1 { display: grid; grid-template-columns: 344px; gap: 8px; justify-content: center; margin: 0 0 4px; }
 .fa-key4 { display: grid; grid-template-columns: repeat(4, 80px); gap: 8px; justify-content: center; align-items: end; margin: 0 0 4px; }
 .fa-key-head { margin: 8px 0 4px; font-size: 12px; font-weight: 700; line-height: 1.4; color: var(--ink-2); text-align: center; }
 .fa-key-paper { margin: 12px 0 6px; font-size: 13px; font-weight: 700; line-height: 1.4; color: var(--ink); }

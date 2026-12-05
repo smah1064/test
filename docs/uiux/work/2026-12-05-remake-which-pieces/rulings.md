@@ -111,3 +111,18 @@ f. **Fixes 4, 5, 9 to 16:** applied as the check says. `{list}` follows the appr
    «،» between two lines in Arabic and ", " in English.
 g. **Fix 17 (size):** nothing approved is cut to fit. If the note passes 60,000 characters it goes as two comments
    (the customer's side and Management's side), each standing alone, as #323's notes do.
+
+## 23. After the build note's fixes (5 Dec 2026, 19:50 Cairo time)
+
+a. **22e amended.** Management said yes to R1 in words: the same piece step at the check, at «عند المطابع والورش»
+   and in a work plan's part, and «عند المطابع والورش» asking who pays (R0's box (c)). Nothing he approved is
+   dropped. Only the check card was drawn, so the other two places are drawn now (UX designer, then designer G:
+   the same step inside today's two dialogs, today's own titles and buttons kept) and go to the main chat with
+   R2's note. This note says "follows in the next note, with pictures", not "if Management wants".
+b. **Pack words follow the site's own count** (`gift.unit.pack.*`: «٣ باكو»): `remake.ofPacks.few` is «من {n} باكو».
+   «من باكوين», the one form drawn, stays.
+c. **Packs in the charge line** (`{n}` = packs, `{price}` = one pack's price) is ours, not drawn with an amount: it
+   stays an open point for the main chat to check against `jobListCost`.
+d. The plural and dual forms the author added (`help.again.shippedMany`, `help.again.deliveredMany`,
+   `again.titleMany`, `qty.piecesTwo`, «؛ » between two colours) are forced forms of approved words and stay,
+   marked "ours, not drawn".

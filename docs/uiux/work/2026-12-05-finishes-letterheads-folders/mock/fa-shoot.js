@@ -38,12 +38,17 @@ async function sheet(browser, { page: name, out, lang, width, height, crops }) {
     const cs = getComputedStyle(document.documentElement);
     const norm = (s) => s.replace(/\s+/g, '').replace(/"/g, "'").toLowerCase();
     const tokens = Object.keys(FINISH_DRAW.FOILS).filter((c) => norm(cs.getPropertyValue(FINISH_DRAW.FOILS[c].token)) !== norm(FINISH_DRAW.cssFill(c)));
+    // the lift and the gloss violet: the mark's CSS against the canvas's numbers
+    const probe = (cls) => { const i = document.createElement('i'); i.className = cls; i.setAttribute('data-pass', 'raisedgloss'); document.body.appendChild(i); const v = norm(getComputedStyle(i).getPropertyValue('--finish-lift')); i.remove(); return v; };
+    if (probe('finish-mark') !== norm(FINISH_DRAW.LOOK.lift)) tokens.push('--finish-lift');
+    if (probe('finish-mark on-black') !== norm(FINISH_DRAW.LOOK.liftDark)) tokens.push('--finish-lift on black');
+    if (norm(cs.getPropertyValue('--finish-gloss')) !== norm(FINISH_DRAW.LOOK.violet)) tokens.push('--finish-gloss');
     return { wide: document.documentElement.scrollWidth - window.innerWidth, cut, small, tokens, dir: document.documentElement.dir, h: document.documentElement.scrollHeight };
   });
   say(m.wide <= 0, 'nothing wider than the screen' + (m.wide > 0 ? ' (' + m.wide + ' px over)' : ''));
   say(m.cut.length === 0, 'no name, price or tag cut' + (m.cut.length ? ': ' + m.cut.join(' | ') : ''));
   say(m.small.length === 0, 'targets at least 44 px' + (m.small.length ? ': ' + m.small.join(' | ') : ''));
-  say(m.tokens.length === 0, 'the CSS foil tokens are the script\'s values' + (m.tokens.length ? ': ' + m.tokens.join(', ') : ''));
+  say(m.tokens.length === 0, 'the CSS tokens (foils, lift, gloss violet) are the script\'s values' + (m.tokens.length ? ': ' + m.tokens.join(', ') : ''));
   say(m.dir === (lang === 'ar' ? 'rtl' : 'ltr'), 'direction ' + m.dir);
   await page.screenshot({ path: path.join(IMG, out + '.png'), fullPage: true });
   for (const c of crops || []) {

@@ -52,7 +52,8 @@
     const s = sec(parent, 'key-four', words.four, words.fourCap);
     ((o && o.papers) || PAPERS).forEach((paper) => {
       s.appendChild(FA.el('<h3 class="fa-key-paper">' + paperName(paper) + '</h3>'));
-      s.appendChild(grid('fa-key2', FOUR.map((x) => fig(tile(x, paper, 'big', 168, 72), P.named(x, L, { short: true })))));
+      // (English: "Rawafed" at the size the mark needs is 152 px wide, so the tiles take the whole column; nothing touches an edge)
+      s.appendChild(grid(FA.ar ? 'fa-key2' : 'fa-key1', FOUR.map((x) => fig(tile(x, paper, 'big', FA.ar ? 168 : 344, 72), P.named(x, L, { short: true })))));
     });
     return s;
   }

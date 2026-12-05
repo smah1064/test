@@ -46,8 +46,9 @@
     // the "no finishes here" band: today's hatch (editor.js 5511); alpha .9 on cream and kraft is proposed (ds-check 2.3 point 4)
     band: 'rgba(70,74,82,.6)', bandStrong: 'rgba(70,74,82,.9)', bandDark: 'rgba(255,255,255,.8)', bandStep: 6
   };
-  // the preview's shine: today's values (gloss-draw.js SHINE) and the black-card values approved on #306 (ds-check-2 section 1)
-  const SHINE = { rim: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.15)', rimDark: 'rgba(255,255,255,.25)', edge: 1, blur: 0.5, bandDeg: 30, bandWidth: 0.08, bandAlpha: 0.7, bandAlphaFlat: 0.45, bandAlphaDark: 0.55, bandAt: 0.58 };
+  // the preview's shine: today's values (gloss-draw.js SHINE). On the black card the band is .70, the ceiling: the .55 cap was
+  // withdrawn on #306 as too faint (ds-consistency-2 row 7; ds-check-customer 7.3 F4). bandAt: where the band rests (Realistic).
+  const SHINE = { rim: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.15)', rimDark: 'rgba(255,255,255,.25)', edge: 1, blur: 0.5, bandDeg: 30, bandWidth: 0.08, bandAlpha: 0.7, bandAlphaFlat: 0.45, bandAlphaDark: 0.7, bandAt: 0.58 };
 
   const PAPERS = {
     white: { id: 'white', hex: '#ffffff', dark: false },
@@ -359,8 +360,10 @@
   /**
    * Paints one part as the preview shows it (ds-check-customer 2.5): no violet, no outline. Clear gloss keeps the print (the
    * caller draws it first); raised parts get the approved rim and soft shadow; a foil is its metal, darker away from the light;
-   * `light` (0..1 across `card`, or null for none) is where the light band is. o: { paper, k, x, y, light, card: { x, y, w, h }
-   * (the whole piece, in the target's units; the mask's own box if left out) }.
+   * `light` (0..1 across `card`) is where the light band is; left out, the band is at rest (SHINE.bandAt): Realistic is always
+   * drawn with the band, never without (a flat gloss on the black card shows only there). o: { paper, k, x, y, light, card:
+   * { x, y, w, h } (the whole piece, in the target's units; the mask's own box if left out) }.
+   * NOT APPROVED YET (rulings 20): the design-system specialist sees its first picture (f42) before anyone builds on it.
    */
   function still(ctx, mask, passId, o) {
     o = o || {};
@@ -368,6 +371,7 @@
     if (!p || !mask) return null;
     const k = o.k || 1;
     const dark = (PAPERS[o.paper] || PAPERS.white).dark;
+    const light = o.light == null ? SHINE.bandAt : o.light;
     const pad = 6;
     const w = mask.width / k + pad * 2, h = mask.height / k + pad * 2;
     const src = hard(mask, w, h, k, pad);
@@ -380,7 +384,7 @@
     const e = SHINE.edge;
     if (!p.clear) {
       const fill = scratch(w, h, k);
-      foilFill(fill.cx, p.colour, src.box, { deep: o.light != null, shift: (o.light || 0) * 60 });
+      foilFill(fill.cx, p.colour, src.box, { deep: true, shift: light * 60 });
       fill.cx.globalCompositeOperation = 'destination-in';
       fill.cx.drawImage(ink, 0, 0, w, h);
       x.drawImage(fill.cv, 0, 0, w, h);
@@ -405,11 +409,11 @@
       sh.cx.drawImage(ink, 0, 0, w, h);
       x.drawImage(sh.cv, 0, 0, w, h);
     }
-    if (o.light != null) {
+    {
       const a = (SHINE.bandDeg * Math.PI) / 180;
       const nx = Math.cos(a), ny = Math.sin(a);
       const hw = Math.max(6, (SHINE.bandWidth * card.w) / 2) * (p.clear ? 1 : 1.6);
-      const cx0 = card.x + o.light * card.w, cy0 = card.y + card.h / 2;
+      const cx0 = card.x + light * card.w, cy0 = card.y + card.h / 2;
       const band = scratch(w, h, k);
       const g = band.cx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
       const f = p.clear ? null : FOILS[p.colour];

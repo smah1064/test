@@ -52,6 +52,8 @@
     const first = o.deleteCard
       ? '<button type="button" class="finish-opt is-delete"><span class="fo-name">' + BIN + esc(o.deleteWord || (lang === 'en' ? 'Delete' : 'حذف')) + '</span></button>'
       : card('plain');
+    // a finish-only part: the delete card is outside the radio group (the grid is the wrapper's; the group's box leaves the layout)
+    if (o.deleteCard) return title + '<div class="finish-opts">' + first + '<div class="finish-group" role="radiogroup" aria-labelledby="finish-pick">' + D.finishOrder.map(card).join('') + '</div></div>';
     return title + '<div class="finish-opts" role="radiogroup" aria-labelledby="finish-pick"' + (o.allOff ? ' aria-disabled="true"' : '') + '>' + first + D.finishOrder.map(card).join('') + '</div>';
   }
 
@@ -104,7 +106,7 @@
     const fold = o.fold && o.lines.length > 3;
     const more = o.lines.length - 3;
     const moreWord = more === 1 ? W.t('finish.more.one', lang) : more === 2 ? W.t('finish.more.two', lang) : W.t(more <= 10 ? 'finish.more.few' : 'finish.more.many', lang, { n: D.num(more, lang) });
-    return '<div class="finish-lines' + (o.open || !fold ? ' is-open' : '') + '"><p class="fl-head">' + esc(D.t(['Finishes', 'التشطيبات'], lang)) + '</p>' +
+    return '<div class="finish-lines' + (o.open || !fold ? ' is-open' : '') + '"><p class="fl-head">' + esc(W.t('finish.words', lang)) + '</p>' +
       o.lines.map((l, i) => '<p class="finish-line' + (fold && i >= 3 ? ' is-extra' : '') + '" data-pass="' + l.pass + '">' + mark(l.pass) + '<span class="fl-name">' + esc(D.passName(l.pass, lang)) + '</span>' +
         (o.prices === false ? '' : '<span class="fl-price">' + esc(D.plus(l.price, lang)) + '</span>') + '</p>').join('') +
       (fold ? '<button type="button" class="finish-more" aria-expanded="' + !!o.open + '">' + esc(o.open ? W.t('finish.fewer', lang) : moreWord) + '</button>' : '') + '</div>';
