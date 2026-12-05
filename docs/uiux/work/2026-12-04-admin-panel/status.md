@@ -259,3 +259,10 @@ What the other chats wrote on our work:
 - Two QA helpers checked the twelve live cards on a local copy: reports `recheck/live-a848553-A.md` and `-B.md`. All match; no high or medium finding; fifteen low, six of them sent to #282 with his "Yes" (comment 7429616689).
 - The stop on the weekly gauge is now 95% (his word, 03:28 Cairo).
 - #306 (raised gloss): brief, UX spec, rulings and design-system check are in `docs/uiux/work/2026-12-05-raised-gloss/`; two UI designers are drawing the 12 pictures.
+
+## #306 raised gloss: the sheet is ready for Management (5 Dec, 05:05 Cairo)
+
+- Work folder `docs/uiux/work/2026-12-05-raised-gloss/`: brief, UX spec (with the changes of 5 Dec), design-system check with its addendum, consistency check, QA verdict (fail → pass with fixes → one caption → ready), rulings 1 to 11, 55 pictures in `img/` (Arabic and English), `cards.md` (cards G1 to G6, questions G7 and G8), the sheet `index.html` and its pages in `sheets/`.
+- Sheet build: `/tmp/claude-0/s/648517087483/scratchpad/gloss/sheet` (`node build.js && node render.js && node compare.js`).
+- Sent to him in the chat at 05:05 Cairo. Nothing has gone to the main chat or to the Research chat: both wait for his word (G7, G8).
+- Notes kept for the build file (not blocking): QA findings 34 to 36, 57 to 60, 62 to 65.

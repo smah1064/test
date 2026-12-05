@@ -44,8 +44,8 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
      الأمامي لازم يتصلّحوا قبل ما تضيف للسلة.») and the first part to fix is picked for her.
   8. **A folded card.** On the cover, a 6 mm band next to the fold is marked «طيّة» and kept clear of gloss, and it
      moves to the other edge if she changes which way the card opens. The inside cannot take gloss, and its tab says
-     why («الوش ده مش بياخد لمعة: ده الوش اللي من جوه.»). Example price: 25 folded cards ٤٨٠ ج.م., cover gloss
-     +٩٠, total ٥٧٠ ج.م.
+     why («الوش ده مش بياخد لمعة: ده الوش اللي من جوه.»). Example price: 25 folded cards EGP 480, cover gloss
+     +EGP 90, total EGP 570.
   9. **On a computer.** The same steps with the choices, the switch and the bar in the side panel next to the design.
   10. **Preview and proof.** In the preview she turns the card and sees the shine on the glossed parts only. The
       proof she approves before paying shows each side three ways (the design, the gloss alone, the gloss over the
@@ -66,7 +66,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
 - **Pictures:** `g00-today-ar-360.webp` BEFORE: the choices today, no gloss · `g01-option-off-ar-360.webp` AFTER: the
   new gloss row, off · `g02-option-on-ar-360.webp` AFTER: both sides on, price and days, greyed choices, undo ·
   `g02c-1-print-ar-360.webp` AFTER: gloss on, the switch and its hint · `g02c-2-gloss-empty-ar-360.webp` AFTER: the gloss side, nothing glossed yet · `g03-gloss-layer-ar-360.webp` AFTER: name, logo and
-  border shine, bar at 18% · `g06a-photo-ar-360.webp` AFTER: a photo cannot shine · `g05-warn-ar-360.webp` AFTER: a
+  border shine, bar at 21% · `g06a-photo-ar-360.webp` AFTER: a photo cannot shine · `g05-warn-ar-360.webp` AFTER: a
   warning, then "please check" · `g04-stop-ar-360.webp` AFTER: a stop, cannot add to cart · `g09-folded-cover-ar-360.webp`
   AFTER: folded card, the fold band · `g07-desktop-ar-1366.webp` AFTER: on a computer · `g11b-preview-3d-ar-360.webp`
   AFTER: the shine in the preview · `g12-proof-ar-1366.webp` AFTER: the proof, three views and two ticks.
@@ -80,7 +80,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
 
 - **Today:** not decided. The pictures in G1 show both sides.
 - **After:** if yes, the choices are «من غير لمعة» · «الأمام» · «الوجهين», and each side has its own switch and bar
-  (sample: front +١٨٠, both sides +٢٣٠ ج.م. on 100 cards). If front only, the choices are «من غير لمعة» · «الأمام»;
+  (sample: front +EGP 180, both sides +EGP 230 on 100 cards). If front only, the choices are «من غير لمعة» · «الأمام»;
   the back has no Gloss side in its switch and one line says the gloss is on the front only. Nothing else changes.
 - **Changes something you approved?** No.
 - **We recommend:** both sides. The build is the same switch on each side, so the extra work is small, and a second

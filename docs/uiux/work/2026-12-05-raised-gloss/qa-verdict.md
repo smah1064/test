@@ -291,3 +291,48 @@ Everything else in cards.md was checked:
 - «مورد» / "supplier": none ✓. Cash on delivery: none ✓. "Made at a printer; we check, pack and ship" ✓. «بينتج مخصوص ليك» ✓. Payment in advance ✓.
 - G7 keeps the go-live with Management ✓.
 - Plain English throughout; G4's 10 to 20 minutes is marked as our guess ✓.
+
+---
+
+## Final confirmation (5 Dec)
+
+QA reviewer, 5 Dec 2026, about 03:05 UTC. I checked the redrawn pictures (img/ dated 02:40 to 02:58 UTC) and the sheet as rebuilt at 03:00 (sheets/ card-00, card-G1-a to -f, card-G2 to -G8, notes-a, notes-b, and index.html). I did not rely on the notes. Each picture was opened in both languages; parts in doubt were zoomed and measured on the pixels. Every sheet PNG was read top to bottom at full size.
+
+### Verdict: NOT READY. One item blocks, and it is a one-line fix.
+
+| # | Where | What is wrong | Exact fix | Who |
+|---|---|---|---|---|
+| 61 | Sheet, card G1 part 2 of 6, caption over the g03 picture (cards.md "Pictures" list; index.html `alt`/caption) | The caption reads "name, logo and border shine, bar at 18%". The picture right under it, and the text above it (step 4), both show ٢١٪. This is a number that disagrees with the picture beside it. | cards.md OLD: `` `g03-gloss-layer-ar-360.webp` AFTER: name, logo and border shine, bar at 18% `` → NEW: `` `g03-gloss-layer-ar-360.webp` AFTER: name, logo and border shine, bar at 21% ``. Then rebuild the sheet. | Chief of staff |
+
+Once 61 is fixed and the sheet is rebuilt, the sheet is **READY for Management**. Nothing else blocks.
+
+### Findings 37 to 48 and 54: all fixed (checked on the pictures)
+
+| # | Status | What I saw |
+|---|---|---|
+| 37 | Fixed | g11b AR and EN: the logo now has its own band in both languages. The name band crosses most letters (AR «منة حسن», EN "nna Ha"). The border reads by its rim and shadow (the designer flags this too; acceptable). |
+| 38 | Fixed | The photo no longer touches the gloss border anywhere. Measured: g07 EN/AR 11 px clear at desk zoom (about 1.6 to 2 mm). g11a, g11b and g12 show a clear gap. See 64 for a small difference that is left. |
+| 39 | Fixed | g10 AR and g10b AR: the title tint ends at x≈788 and the fold band starts at x≈803. The chip still says 2 (amber). |
+| 40 | Fixed | g09c EN and AR: the chip sits on its own row under the tabs, and "Inside" shows whole. |
+| 41 | Fixed | g08 AR and EN: the logo's top is at y≈286, well below the border (y≈262). The chip says Ready. |
+| 42 | Fixed | g02c-2 AR and EN: at 0% there is no tag, only the text and the empty bar. |
+| 43 | Fixed | g05b: the rectangle keeps about 17 image px (about 2.3 mm) from the subtitle and the phone, in both languages. The meter reads 35% AR / 40% EN, the same on g05. New fault in it: 62. |
+| 44 | Fixed | g10 AR and EN: «السلوفان المط داخل في السعر.» / "Matte lamination is included in the price." is back under the days line. |
+| 45 | Fixed | g10b EN: both "Opens" chips show, and "From the left (English)" is chosen. g10b AR shows «من اليمين (عربي)» chosen. |
+| 46 | Fixed | g07 AR reads ٢١٪, the same as g03. |
+| 47 | Fixed | g06a and g06b: no DPI blob. |
+| 48 | Fixed | The «حافة» / "Edge" label is gone from g03, g06a and g06b, and kept on g02c-2, g05 and g05b. The rotate stem is clear. |
+| 54 | Fixed | g08: no price on the greyed "Glossy lamination" chip. |
+| Spec | Fixed | Paper why-line uses the page's own names: «أبيض لامع وكرافت مش مع اللمعة: …» (g02b), «لؤلؤي لامع وكرافت…» / "Pearl shimmer and kraft…" (g10b). |
+
+Changed pictures looked over with no new fault: g02b, g02c-2, g03, g05, g06a, g06b, g07, g07b, g08, g09, g09b, g09c, g10, g10b, g11a, g11b and g12. The exception is 62.
+
+The sheet's PNG pages were read the way a phone shows them. Arabic order inside the English sentences is right (step 1 option row, step 3 switch «طباعة | لمعة», prices). Every caption sits under its own picture. No text is cut. cards.md changes 1 to 8 from the re-verdict are in, and notes 1 and 2 are gone. The only fault is 61.
+
+### For the build file (should fix, can wait; none blocks)
+
+- **62 (designer A).** g05b EN: the gloss-only rectangle's top-left corner touches the logo disc (0 mm). The ⊘ handle hides the spot. The list does not name the gap. g05b AR is fine (about 2.9 mm). It is not on the sheet. Fix in the build-file pictures: move the rectangle 2 mm right or down in EN.
+- **63 (chief of staff).** In English sentences, Arabic-digit amounts with a plus sign read backwards for an English reader: G2 "front ١٨٠+", G1 step 8 "cover gloss ٩٠+". Write them as "+EGP 180" / "+EGP 90", as the "What these pictures cannot tell you" page already does.
+- **64 (designer B).** The photo's gap to the border is still a little smaller on B's pictures than on A's: g07 about 1.6 to 2 mm, g11a EN left side about 1.1 mm, against about 2.4 mm on g03. It is not touching any more, and the difference does not show at sheet size. Use A's numbers exactly in the build-file pictures.
+- **65 (chief of staff).** On a phone, the computer pictures (G1 step 9 g07, step 10 g12) and the G6 picture (g01, half width) only read after zooming. The cards' text carries every string, so this does not block. On a later sheet, crop g07 to the side panel and canvas, and crop G6 to the option row.
+- **58** stays open (g09c AR chip «الوجه ده» against «الوش ده»; today's string, owner's OK needed). So do **57**, **59** and **60**, and the earlier build notes 34 to 36.
