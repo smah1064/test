@@ -1077,9 +1077,9 @@ const BIZCARD_PAPERS = [
 /**
  * The team's fee for placing a customer's raised gloss for her («سيب فريقنا يحط اللمعة», #306 second sheet, card F3): one
  * flat amount per item, whatever the pack or the sides. Management, 5 Dec 2026: "the team work is only for 50 egp not 100
- * (ofcourse can be changed from admin panel)". The default is here; Management's own amount is stored with the product's
- * prices (store `pricing[productId].glossTeamFee`, src/accounting.js applyPricing) and wins. Its dashboard field comes with
- * its approved picture; until then it changes in the stored prices only.
+ * (ofcourse can be changed from admin panel)". The default is here; Management's own amount, set in Accounts → «إعدادات
+ * التوصيل والدفع» (#306 P1), is stored as `glossTeamFee` and `glossTeamFees[productId]` and laid over it (src/app.js
+ * syncCatalog).
  */
 const GLOSS_TEAM_FEE = 50;
 

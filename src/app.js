@@ -666,7 +666,7 @@ function printHints(item, store) {
 const REFUSED_AREAS = {
   accounts: ['Accounts', 'الحسابات'], activity: ['the Activity log', 'سجل النشاط'], approvals: ['Approvals', 'الموافقات'],
   backups: ['the backups', 'النسخ الاحتياطي'], catalog: ['Products', 'المنتجات'], coupons: ['Coupons', 'الكوبونات'],
-  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
+  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'gloss-team-fee': ['the gloss fee', 'أجر اللمعة'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
   files: ['the print files', 'ملفات الطباعة'], houses: ['the printers & workshops', 'المطابع والورش'], library: ['Ready designs', 'التصميمات الجاهزة'],
   notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
   'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
@@ -973,13 +973,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       libraryCatalogChanged();
     }
     accounting.applyPricing(PRODUCTS, store.db.pricing);
-    // #306 (F3): the team's gloss fee, Management's stored amount (`glossTeamFees[productId]`) over the product's default
-    // (EGP 50, src/products.js). Its dashboard field comes with its approved picture.
+    // #306 (F3): the team's gloss fee: Management's amount for the product (`glossTeamFees[productId]`), else the one amount
+    // saved in «إعدادات التوصيل والدفع» (`glossTeamFee`, the fee's form, #306 P1: one fee for all products), else the
+    // product's default (EGP 50, src/products.js).
     const fees = store.db.glossTeamFees || {};
+    const one = typeof store.db.glossTeamFee === 'number' && store.db.glossTeamFee >= 0 ? store.db.glossTeamFee : null;
     for (const p of PRODUCTS) {
       if (typeof p.glossTeamFee !== 'number') continue;
       if (typeof p.glossTeamFeeDefault !== 'number') p.glossTeamFeeDefault = p.glossTeamFee;
-      p.glossTeamFee = typeof fees[p.id] === 'number' && fees[p.id] >= 0 ? fees[p.id] : p.glossTeamFeeDefault;
+      p.glossTeamFee = typeof fees[p.id] === 'number' && fees[p.id] >= 0 ? fees[p.id] : one != null ? one : p.glossTeamFeeDefault;
     }
     // Product codes (#136): a number for every product, colour and size not numbered yet, kept for good.
     if (skus.needs(store.db, PRODUCTS)) store.mutate((db) => skus.ensure(db, PRODUCTS));
@@ -8405,6 +8407,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (action === 'PATCH /api/admin/orders/:orderId/shipping-cost') { const o = store.getOrder(id); return o ? o.actualShipping ?? null : null; }
     if (action === 'PUT /api/admin/accounts/settings') return (store.db.accountSettings || {}).shippingCost ?? null;
     if (action === 'PUT /api/admin/delivery-prices') return JSON.stringify(deliveryPrices());
+    if (action === 'PUT /api/admin/gloss-team-fee') return glossFeeNow(); // (#306 P1)
     if (action === 'PUT /api/admin/pricing/:productId') return JSON.stringify((store.db.costs || {})[id] || {});
     return undefined;
   };
@@ -8690,6 +8693,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return enAr(`${orderNo(p.orderId)} marked paid (${costText(due, 'en')})`, `${orderNo(p.orderId, true)} اتعلّم مدفوع (${costText(due, 'ar')})`);
     }
     if (key === 'POST /api/admin/orders/:orderId/refunds') return enAr(`refund ${costText(b.amount, 'en')} on ${orderNo(p.orderId)}`, `استرجاع ${costText(b.amount, 'ar')} على ${orderNo(p.orderId, true)}`);
+    if (key === 'PUT /api/admin/gloss-team-fee') return enAr(`Gloss fee: ${moneyIn(glossFeeNow(), 'en')} → ${moneyIn(accounting.money(b.fee), 'en')}`, `أجر اللمعة: ${moneyIn(glossFeeNow(), 'ar')} ← ${moneyIn(accounting.money(b.fee), 'ar')}`); // (#306 P1)
     if (key === 'PUT /api/admin/delivery-prices') return enAr(`delivery ${costText(b.flat, 'en')}, free from ${costText(b.freeOver, 'en')}, express ${costText(b.express, 'en')}`, `التوصيل ${costText(b.flat, 'ar')}، مجاني من ${costText(b.freeOver, 'ar')}، السريع ${costText(b.express, 'ar')}`);
     if (key === 'PUT /api/admin/pricing/:productId') {
       const n = nameOfProduct(p.productId);
@@ -8924,6 +8928,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'POST /api/admin/orders/:orderId/cancel': (req) => cancelCheck(orderFor(req), req.body || {}),
     // (Its place checked now, too: an unusable one failed only when Management approved it. Review, 29 Nov.)
     'POST /api/admin/orders/:orderId/refunds': (req) => { refundCheck(orderFor(req), req.body || {}); placeChosen((req.body || {}).placeId); },
+    'PUT /api/admin/gloss-team-fee': (req) => { glossFeeOf(req.body); }, // (#306 P1: checked when asked, not only when approved)
     'PUT /api/admin/delivery-prices': (req) => {
       const { error, field } = cleanDeliveryPrices(req.body);
       if (error) throw new HttpError(400, error, { field });
@@ -10932,6 +10937,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     return { prices: out };
   };
+  // ---------- #306 P1 (Management's yes, 5 Dec): the team's gloss fee, one amount for every product that takes it ----------
+  // Accounts → «إعدادات التوصيل والدفع», a form under the delivery prices. Saved as the one amount (`glossTeamFee`) and as
+  // each gloss product's own (`glossTeamFees[id]`), then laid over the products at once (syncCatalog). A Finance
+  // member's change waits for Management (src/roles.js, approve). No upper limit (not drawn).
+  const glossFeeNow = () => { const p = PRODUCTS.find((x) => typeof x.glossTeamFeeDefault === 'number'); return p ? p.glossTeamFee : 0; };
+  const glossFeeDefault = () => { const p = PRODUCTS.find((x) => typeof x.glossTeamFeeDefault === 'number'); return p ? p.glossTeamFeeDefault : 0; };
+  /** The fee as sent ({ fee }): a number 0 or more; anything else (empty, negative, not a number) is `badCost`. */
+  const glossFeeOf = (b) => {
+    const v = accounting.money((b || {}).fee);
+    if (v === undefined || v === null) throw new HttpError(400, 'badCost');
+    return v;
+  };
+  app.get('/api/admin/gloss-team-fee', requireAdmin, (req, res) => {
+    res.json({ fee: glossFeeNow(), saved: typeof store.db.glossTeamFee === 'number', default: glossFeeDefault() });
+  });
+  app.put('/api/admin/gloss-team-fee', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
+    const fee = glossFeeOf(req.body);
+    const before = glossFeeNow();
+    store.mutate((db) => {
+      db.glossTeamFee = fee;
+      db.glossTeamFees ||= {};
+      for (const p of PRODUCTS) if (typeof p.glossTeamFeeDefault === 'number') db.glossTeamFees[p.id] = fee;
+    });
+    syncCatalog();
+    if (before !== fee) res.locals.summary = enAr(`Gloss fee: ${moneyIn(before, 'en')} → ${moneyIn(fee, 'en')}`, `أجر اللمعة: ${moneyIn(before, 'ar')} ← ${moneyIn(fee, 'ar')}`);
+    res.json({ fee: glossFeeNow(), saved: true, default: glossFeeDefault() });
+  });
   app.get('/api/admin/delivery-prices', requireAdmin, (req, res) => {
     res.json({ prices: deliveryPrices(), saved: Boolean(store.db.deliveryPrices), defaults: { flat: SHIPPING_FLAT, freeOver: FREE_SHIPPING_OVER } });
   });

@@ -293,6 +293,9 @@ const ROUTES = {
   // What customers pay for delivery: an owner's decision (a staff member's change waits for one. QA #16).
   'GET /api/admin/delivery-prices': { perm: 'accounts.view' },
   'PUT /api/admin/delivery-prices': { perm: 'costs.edit', approve: true, label: L('Delivery prices for customers', 'أسعار التوصيل للعملاء') },
+  // (#306 P1: the team's gloss fee, under the delivery prices; a Finance member's change waits for Management.)
+  'GET /api/admin/gloss-team-fee': { perm: 'accounts.view' },
+  'PUT /api/admin/gloss-team-fee': { perm: 'costs.edit', approve: true, limit: '1kb', label: L('Gloss fee', 'أجر اللمعة') },
   'PATCH /api/admin/items/:itemId/cost': { perm: 'costs.edit', approve: true, label: L('Actual cost of a job', 'التكلفة الفعلية لشغلانة') },
   'PATCH /api/admin/orders/:orderId/shipping-cost': { perm: 'costs.edit', approve: true, label: L('Actual shipping cost', 'تكلفة الشحن الفعلية') },
   'POST /api/admin/expenses': { perm: 'expenses.edit', approve: true, label: L('New expense', 'مصروف جديد') },
