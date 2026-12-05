@@ -156,8 +156,13 @@ The proof (D1, outside the editor): `public/js/gloss-proof.js` (`window.PODGloss
 glossed side («التصميم», «اللمعة بس», «اللمعة فوق التصميم», the editor's tint numbers), the two summary rows and the
 /proof page's second tick; `proof-ui.js`, `proof-page.js`, `proof.css`, `proof.html` and `cart.html` only call it
 (`// ed:`). The cart keeps one tick (a second one there isn't drawn).
-*(Being built: the meter, no-gloss zones, checks and stops, and the mask upload on save (B2); the preview tab and the
-3D sheen (D2).)*
+Stage B2, same section: the meter `renderGlossMeter` / `glossCoverage` (the union at 4 px/mm; phone: stage foot or check
+sheet, `GLOSS_METER_ROOM` in `pillRoom`; computer: pinned at the top of `#sec-product`), the bands `glossZones` /
+`glossPaintBands` (under the artwork) and their labels (`after:render`), the checks `glossIssues` (joined in
+`checkIssues`; a stop is `level: 'error'` plus `stop: true`), "Add to cart" `glossCollect` / `glossJump` (stops block, the
+accepted warnings go in `clientChecks` as `glossText`, `glossGap`, `glossBig`, `glossCover`: `src/preflight.js` keeps
+them, `pf.gloss*` words them), the mask `exportGlossMask` / `glossAddSide`, and loading skips the `gloss-*` sides.
+*(Being built: the preview tab and the 3D sheen (D2).)*
 
 **Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,

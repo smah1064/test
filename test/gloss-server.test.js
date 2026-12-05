@@ -213,3 +213,33 @@ test('a mask of another shape than the print page is refused; the order e-mails 
   assert.match(itemLine(item, 'ar'), /الأمام \+ الخلف$/);
   assert.doesNotMatch(itemLine(item, 'ar'), /لمعة/);
 });
+
+// #306 build file point 10: "The warnings go with the design in clientChecks". The editor sends one id per kind (public/js/editor.js
+// glossCollect); the server keeps them (src/preflight.js CLIENT_IDS) so the proof and the dashboard can show them, with their words
+// (`pf.gloss*` in public/js/i18n-gloss.js). An unknown id is still dropped.
+test('the gloss warnings the customer accepted are kept with the design, each with its words', () => {
+  const { mergeClientChecks } = require('../src/preflight');
+  const sent = [
+    { id: 'glossText', level: 'warn', side: 'front', params: { name: 'Mona Hassan', pt: 9.5, min: 12 } },
+    { id: 'glossGap', level: 'warn', side: 'front', params: { a: 'Mona', b: 'MH', mm: 0.8, min: 1.5 } },
+    { id: 'glossBig', level: 'warn', side: 'back', params: { w: 60, h: 40 } },
+    { id: 'glossCover', level: 'warn', side: 'back', params: { percent: 42 } },
+    { id: 'glossWarn', level: 'warn', side: 'front', params: { key: 'gloss.check.gap' } },
+  ];
+  const out = mergeClientChecks({ status: 'pass', checks: [] }, sent);
+  assert.deepStrictEqual(out.checks.map((c) => c.id), ['glossText', 'glossGap', 'glossBig', 'glossCover']);
+  assert.deepStrictEqual(out.checks[0].params, { name: 'Mona Hassan', pt: 9.5, min: 12 });
+  assert.strictEqual(out.status, 'warn');
+  global.window = {};
+  try {
+    require('../public/js/i18n-gloss.js');
+    const S = window.POD_STRINGS;
+    for (const c of out.checks) {
+      const pair = S['pf.' + c.id];
+      assert.ok(Array.isArray(pair) && pair.length === 2, `pf.${c.id} has English and Arabic`);
+      for (const k of Object.keys(c.params)) assert.ok(pair[0].includes(`{${k}}`) && pair[1].includes(`{${k}}`), `pf.${c.id} uses {${k}}`);
+    }
+  } finally {
+    delete global.window;
+  }
+});

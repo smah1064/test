@@ -524,7 +524,10 @@ async function preflight(design, { readFile, product } = {}) {
 }
 
 // ---------- Checks reported by the editor ----------
-const CLIENT_IDS = new Set(['fontFallback', 'lowResImage', 'tinyText', 'outsideSafe', 'fileType', 'hiddenText', 'inkOnColour', 'fieldText', 'sampleText', 'cutPieces', 'cutPhoto', 'cutEdge', 'embSmallText', 'embColors', 'embPhoto', 'embGradient']);
+// (Raised gloss, #306 build file point 10: the gloss warnings the customer accepted go with the design too, so the proof and the
+// dashboard show them: small glossed text, two shines too close, a big solid gloss area, a lot of gloss. Words: `pf.gloss*` in
+// public/js/i18n-gloss.js. A gloss STOP never gets here: the editor refuses to add to cart.)
+const CLIENT_IDS = new Set(['fontFallback', 'lowResImage', 'tinyText', 'outsideSafe', 'fileType', 'hiddenText', 'inkOnColour', 'fieldText', 'sampleText', 'cutPieces', 'cutPhoto', 'cutEdge', 'embSmallText', 'embColors', 'embPhoto', 'embGradient', 'glossText', 'glossGap', 'glossBig', 'glossCover']);
 const LEVELS = new Set(['info', 'warn', 'fail']);
 const MAX_CLIENT_CHECKS = 50;
 const MAX_STR = 100;

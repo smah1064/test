@@ -246,10 +246,19 @@
         delete editorSides[host];
       }
       for (const [sideId, data] of Object.entries(editorSides)) {
+        // (Raised gloss, #306 B2: a saved design also keeps each gloss layer as its own side, `gloss-front`, for the printer's mask. The editor does not
+        // open it: the glossed twins come back from the printed side's own objects, which carry `gloss` / `glossOnly` (EXTRA_PROPS).)
+        if (/^gloss-/.test(sideId)) continue;
         st.designs[sideId] = await blobifyImages(data.objects || []);
         if (data.offset) st.offsets[sideId] = data.offset;
         if (data.pattern) st.pattern = data.pattern;
         carryPlaced(sideId, data.area);
+      }
+      // (...except a side that has gloss and NO print (a back with only a gloss-only border): it has no printed side to carry its shapes, so
+      // they come from its gloss layer.)
+      for (const [sideId, data] of Object.entries(editorSides)) {
+        const host = /^gloss-(.+)$/.exec(sideId);
+        if (host && !st.designs[host[1]] && Array.isArray(data.objects)) st.designs[host[1]] = await blobifyImages(data.objects);
       }
       const idx = Number(params.get('cart'));
       const cart = POD.getCart();
@@ -730,7 +739,10 @@
   // (Phones: a second row, Print | Embroidery, under Front / Back on products with embroidery: owner's go 26 Nov.)
   // (Raised gloss, #306: the Print | Gloss pill takes the embroidery pill's room, and the line under it 64 px more: the design area
   // keeps the room above it that the approved pictures g02c-1 and g02c-2 leave.)
-  const pillRoom = () => (st.product.paged ? 0 : MOBILE.matches ? (st.sheet ? 0 : st.product.embroidery || glossPillOn() ? 108 + (glossNoteOn() ? 64 : 0) : glossInsideOn() ? 136 : 56) : DESK.matches ? 64 : 0);
+  // (Raised gloss, #306 B2: with the coverage meter at the foot of the stage (inset-inline 8, bottom 72, about 56 px high) the design area keeps
+  // 72 + 56 + a gap of 16 = 144 px free below it, so the meter is never over the canvas; the room is kept above too, as fit() keeps it equal.)
+  const GLOSS_METER_ROOM = 144;
+  const pillRoom = () => (st.product.paged ? 0 : MOBILE.matches ? (st.sheet ? 0 : Math.max(glossMeterOnStage() ? GLOSS_METER_ROOM : 0, st.product.embroidery || glossPillOn() ? 108 + (glossNoteOn() ? 64 : 0) : glossInsideOn() ? 136 : 56)) : DESK.matches ? 64 : 0);
   function fit() {
     const stage = $('stage');
     // With the phone panel open there is little room: zoom in on the print area instead of the whole product.
@@ -1041,8 +1053,12 @@
       ctx.setLineDash([3 * px, 3 * px]);
       ctx.lineWidth = 1 * px;
       ctx.strokeStyle = 'rgba(47, 158, 68, .9)';
+      // (Raised gloss, #306 B2: the green safe line is clipped out of the fold band, which has its own lines.)
+      const foldBand = typeof glossFoldDrawn === 'function' ? glossFoldDrawn() : null;
+      if (foldBand) { ctx.save(); ctx.beginPath(); ctx.rect(-1e6, -1e6, 2e6, 2e6); ctx.rect(foldBand.x, foldBand.y, foldBand.w, foldBand.h); ctx.clip('evenodd'); }
       pathRect(ctx, R.safe);
       ctx.stroke();
+      if (foldBand) ctx.restore();
     }
     // Print edge: a quiet grey dashed line (the accent orange is kept for what the customer acts on).
     ctx.setLineDash([6 * px, 4 * px]);
@@ -2982,6 +2998,7 @@
     syncSheetTitle();
     syncBack();
     renderGlossNote(); // (#306: the line under the pill comes when the sheet closes, goes when one opens)
+    renderGlossMeter(); // (#306 B2: the meter moves into the check sheet, or back to the stage's foot)
     requestAnimationFrame(glossToastLift);
     // (A lantern's plaque close-up is for the whole screen: the sheet's own view of the design area takes over, QA #99.)
     if (mode && st.closeUp) { if (Math.abs(st.zoom - st.closeUp) < 0.01) st.zoom = 1; st.closeUp = null; }
@@ -5038,7 +5055,7 @@
     cancelCrop();
     canvas.discardActiveObject();
     st.glossLayer = on;
-    if (on) st.glossPrintNote = false;
+    if (on) { st.glossPrintNote = false; st.glossLabelAt = Date.now(); } // (the «حافة» label shows now and fades, B2)
     canvas.selection = !on; // (no drag-select of several printed things there: a group could be moved)
     canvas.getObjects().forEach(on ? glossLock : glossUnlock);
     renderOptions();
@@ -5295,6 +5312,16 @@
     ctx.restore();
   }
   /**
+   * Where an element's gloss mark is drawn, in canvas units: the box's top-left corner, as drawn in the approved pictures, EXCEPT on the
+   * selected picture, whose "297 DPI" badge sits above that same corner: the mark then moves to the box's bottom-left corner so neither
+   * covers the other (#306 B2, found in g06b: the badge hid the logo's 16 px mark; the badge is not moved). Takes the object and its
+   * bounding box (getBoundingRect(false, true)); returns { x, y }. Called by glossPaint(); also a hook for the tests.
+   */
+  function glossMarkPoint(o, br = o.getBoundingRect(false, true)) {
+    const badge = o === canvas.getActiveObject() && o.type === 'image' && !crop;
+    return { x: br.left, y: badge ? br.top + br.height : br.top };
+  }
+  /**
    * Paints the tint of every glossed element and its mark onto the canvas (css-pixel space; the caller is inside the viewport
    * transform, so it is undone here). Only on a side that takes gloss, on both layers, never in preview mode (the eye button hides
    * guides, and the violet is a guide: "violet only marks the gloss on screen"). The mark is hidden on an element narrower than
@@ -5314,7 +5341,8 @@
       const br = o.getBoundingRect(false, true);
       const ratio = vt[0] / sil.zoom;
       ctx.drawImage(sil.cv, br.left - sil.pad * ratio, br.top - sil.pad * ratio, sil.cssW * ratio, sil.cssH * ratio);
-      if (!(MOBILE.matches && br.width < POD_GLOSS.SETTINGS.markHideUnderPx)) glossMark(ctx, br.left, br.top, Boolean(o.glossOnly));
+      const at = glossMarkPoint(o, br);
+      if (!(MOBILE.matches && br.width < POD_GLOSS.SETTINGS.markHideUnderPx)) glossMark(ctx, at.x, at.y, Boolean(o.glossOnly));
     }
     ctx.restore();
   }
@@ -5331,6 +5359,7 @@
   canvas._renderObjects = function (ctx, objects) {
     const G = ctx === this.contextContainer && !st.exporting ? glossCfg() : null;
     if (!G) return baseRenderObjects.call(this, ctx, objects);
+    glossPaintBands(ctx); // (the no-gloss bands go UNDER the artwork: a title in the fold band stays readable, B2)
     for (let i = 0; i < objects.length; i++) {
       const o = objects[i];
       if (!o || o.glossOnly) continue;
@@ -5372,15 +5401,506 @@
     return o.gloss && glossKindOf(o) !== 'photo' ? `<span class="gloss-ltag">${esc(t('gloss.ltag'))}</span>` : '';
   }
 
+  // ==========================================================================================================================
+  // Raised gloss (#306), stage B2: the coverage meter, the no-gloss zones, the gloss checks, the stop on "Add to cart" and the
+  // printer's mask file. Build file points 7 (meter), 8 (zones), 9 (checks) and 10 (add to cart), and the brief's "the mask files
+  // and the payload on save". Everything here returns at once when glossCfg() is null (the switch is the catalogue), so a product
+  // without gloss draws, checks and saves exactly as before.
+  // ==========================================================================================================================
+
+  /**
+   * Does this object count as gloss on the side shown (#306)? A gloss-only shape, or a printed element whose gloss is on and that
+   * is not a photo (a photo never shines, build file point 5). Hidden objects and the crop box do not count. The one rule for the
+   * tint, the meter, the checks and the mask, so the four can never disagree about what shines. Takes a Fabric object, returns a boolean.
+   */
+  const glossCounts = (o) => Boolean(o) && o.visible !== false && o.name !== '__cropper' && Boolean(o.glossOnly || (o.gloss && glossKindOf(o) !== 'photo'));
+
+  /** The objects that shine on the side shown (live canvas order, bottom first). Used by the meter, the checks and the mask. */
+  const glossLive = () => canvas.getObjects().filter(glossCounts);
+
+  /**
+   * The share of the side's trim that shines, 0 to 100 (#306 build file point 7): the UNION of all gloss shapes (two shapes over each
+   * other count once), from what each element really draws (glyphs, a logo's solid pixels, a shape's fill or line), never from boxes.
+   * It draws the gloss objects at 4 pixels per mm over the trim only (a fixed low resolution in trim coordinates, so the number does
+   * not change with the zoom), at full opacity, and counts the pixels that are at least half solid (the same 50% rule as the mask
+   * file). Returns a number (not rounded); 0 when nothing shines. Called by glossIssues() (the checks) on every check, so it is
+   * kept cheap: a 90 x 55 mm card is a 360 x 220 picture, a folded cover 420 x 592.
+   */
+  function glossCoverage() {
+    const objs = glossLive();
+    if (!objs.length) return 0;
+    const R = rects();
+    const k = GLOSS_METER_PPMM;
+    const w = Math.max(1, Math.round((R.trim.w / R.u) * 25.4 * k));
+    const h = Math.max(1, Math.round((R.trim.h / R.u) * 25.4 * k));
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    const sx = w / R.trim.w;
+    const sy = h / R.trim.h;
+    cx.setTransform(sx, 0, 0, sy, -R.trim.x * sx, -R.trim.y * sy); // canvas units -> trim pixels (nothing outside the trim is kept: the picture ends there)
+    // (Fabric skips an object outside the screen's view (canvas.skipOffscreen): zoomed in on a phone, a shape out of view would count as
+    // nothing and a stop could pass. Every gloss shape is drawn here, wherever the view is.)
+    const skip = canvas.skipOffscreen;
+    canvas.skipOffscreen = false;
+    try {
+      for (const o of objs) {
+        const op = o.opacity;
+        o.opacity = 1; // (a faded element still shines fully: the print's opacity is not the gloss's)
+        try { o.render(cx); } catch (e) { /* an element that cannot draw counts as nothing */ }
+        o.opacity = op;
+      }
+    } finally {
+      canvas.skipOffscreen = skip;
+    }
+    const d = cx.getImageData(0, 0, w, h).data;
+    let on = 0;
+    for (let i = 3; i < d.length; i += 4) if (d[i] >= 128) on++;
+    return (on / (w * h)) * 100;
+  }
+  const GLOSS_METER_PPMM = 4; // counting resolution of the meter: 0.25 mm per pixel is far finer than the 1 % steps it reports
+
+  /**
+   * The no-gloss zones of the side shown, in mm in its trim coordinates: [{ kind: 'edge', rects }, { kind: 'fold', rect, edge }], or []
+   * when gloss is not on for this side. The rules are POD_GLOSS.zones (shared with the server); the product is passed with each side
+   * as THIS size's physical inches (sideDef), so a size that prints bigger or smaller gets its own band. (#306 point 8)
+   */
+  function glossZones() {
+    const G = glossCfg();
+    if (!G || !glossHere()) return [];
+    const p = st.product;
+    return POD_GLOSS.zones({ id: p.id, safeIn: p.safeIn, sides: p.sides.map((s) => sideDef(s.id)) }, st.side, st.options || {});
+  }
+  /** The zones in canvas units: { edge: [rect], fold: rect|null }, or null when there are none. Used to draw the bands and the labels. */
+  function glossZonesCanvas() {
+    const zs = glossZones();
+    if (!zs.length) return null;
+    const R = rects();
+    const k = R.u / 25.4;
+    const conv = (r) => ({ x: R.trim.x + r.x * k, y: R.trim.y + r.y * k, w: r.w * k, h: r.h * k });
+    const edge = zs.find((z) => z.kind === 'edge');
+    const fold = zs.find((z) => z.kind === 'fold');
+    return { edge: edge ? edge.rects.map(conv) : [], fold: fold ? { ...conv(fold.rect), edge: fold.edge } : null };
+  }
+  /**
+   * Are the bands drawn now? On the Gloss layer always (they say where gloss may not go); on the Print layer only while a gloss
+   * check names a band (so the customer who is sent back to fix a stop sees which band it is). Never in the preview (the eye button).
+   */
+  const glossBandsOn = () => Boolean(glossCfg() && glossHere() && !st.preview && (st.glossLayer || (st.glossBandHits && st.glossBandHits.length)));
+
+  /**
+   * Draws the no-gloss bands UNDER the artwork (called by the canvas._renderObjects override, inside the viewport transform): the
+   * edge band as a −45° hatch (1 px, rgba(70,74,82,.6), every 6 px), and on a folded cover the fold band as a flat #e3e6ec fill with
+   * a dash-dot fold line (1.5 px --ink-2, 8 3 2 3) along the fold edge, no hatch; the fold band replaces the edge band on that
+   * edge (POD_GLOSS.zones already leaves that edge out). On a dark surface the hatch is white (build file, "Ready for a dark paper").
+   * Takes the context; returns nothing.
+   */
+  function glossPaintBands(ctx) {
+    if (!glossBandsOn()) return;
+    const Z = glossZonesCanvas();
+    if (!Z) return;
+    const px = 1 / canvas.viewportTransform[0];
+    const R = rects();
+    ctx.save();
+    if (Z.edge.length) {
+      ctx.save();
+      ctx.beginPath();
+      Z.edge.forEach((r) => ctx.rect(r.x, r.y, r.w, r.h));
+      ctx.clip();
+      ctx.strokeStyle = POD.luminance(surfaceHex()) < 0.3 ? 'rgba(255,255,255,.8)' : 'rgba(70,74,82,.6)';
+      ctx.lineWidth = px;
+      ctx.setLineDash([]);
+      ctx.beginPath();
+      const step = 6 * Math.SQRT2 * px; // 6 px between lines, measured across them
+      for (let c = R.trim.x - R.trim.h; c < R.trim.x + R.trim.w + R.trim.h; c += step) { ctx.moveTo(c, R.trim.y + R.trim.h); ctx.lineTo(c + R.trim.h, R.trim.y); } // ('/' lines, as the drawing's −45deg gradient)
+      ctx.stroke();
+      ctx.restore();
+    }
+    if (Z.fold) {
+      const f = Z.fold;
+      ctx.fillStyle = '#e3e6ec'; // 100 %, not the drawing's 85 % (QA 57)
+      ctx.fillRect(f.x, f.y, f.w, f.h);
+      ctx.strokeStyle = '#e3e6ec';
+      ctx.lineWidth = px;
+      ctx.strokeRect(f.x + px / 2, f.y + px / 2, f.w - px, f.h - px);
+      const x = f.edge === 'right' ? f.x + f.w : f.x; // the fold itself is the card's own edge: the band's outer side
+      ctx.strokeStyle = '#4a5160';
+      ctx.lineWidth = 1.5 * px;
+      ctx.setLineDash([8 * px, 3 * px, 2 * px, 3 * px]);
+      ctx.beginPath();
+      ctx.moveTo(x, f.y);
+      ctx.lineTo(x, f.y + f.h);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+  /** The fold band in canvas units, when it is drawn now (the safe line is clipped out of it), else null. Used by the guide drawing. */
+  function glossFoldDrawn() {
+    if (!glossBandsOn()) return null;
+    const Z = glossZonesCanvas();
+    return Z && Z.fold ? Z.fold : null;
+  }
+
+  // The zone labels «حافة» / «طيّة»: white pills on the canvas, drawn above everything (after:render). «طيّة» stays while the Gloss layer
+  // is open; «حافة» shows when the layer opens and fades after 1.8 s over 0.2 s (none under reduced motion), and never while
+  // something is selected (it covered the selection's turn handle in the drawings). Build file point 8.
+  const GLOSS_LABEL = { showMs: 1800, fadeMs: 200 };
+  let glossLabelTimer = null;
+  /** The pill: text centred at (x, y) in canvas units, optionally turned −90°, at the given opacity. `px` = canvas units per screen pixel. */
+  function glossLabel(ctx, text, x, y, px, rot, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    if (rot) ctx.rotate(-Math.PI / 2);
+    ctx.font = `700 ${12 * px}px Cairo, system-ui, sans-serif`;
+    ctx.direction = POD.lang === 'ar' ? 'rtl' : 'ltr';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 20 * px; // padding 2 x 10
+    const h = 20 * px; // 12 px text at 1.5 line height is 18 + 2 for the border
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(-w / 2, -h / 2, w, h, h / 2); else ctx.rect(-w / 2, -h / 2, w, h);
+    ctx.fill();
+    ctx.lineWidth = px;
+    ctx.strokeStyle = '#e3e6ec';
+    ctx.stroke();
+    ctx.fillStyle = '#171a21';
+    ctx.fillText(text, 0, px);
+    ctx.restore();
+  }
+  canvas.on('after:render', (opt) => {
+    if (st.preview || st.exporting || overview.busy || !glossCfg() || !glossHere()) return;
+    const ctx = (opt && opt.ctx) || canvas.contextContainer;
+    const vt = canvas.viewportTransform;
+    const px = 1 / vt[0];
+    const Z = glossZonesCanvas();
+    if (!Z) return;
+    const R = rects();
+    ctx.save();
+    ctx.transform(vt[0], vt[1], vt[2], vt[3], vt[4], vt[5]);
+    // The bands a gloss check names: outlined red dashed, like an element that is out of bounds (build file point 9).
+    const hits = st.glossBandHits || [];
+    if (hits.length) {
+      const k = R.u / 25.4;
+      ctx.setLineDash([4 * px, 3 * px]);
+      ctx.lineWidth = 2 * px;
+      ctx.strokeStyle = 'rgba(224, 49, 49, .95)';
+      hits.forEach((r) => ctx.strokeRect(R.trim.x + r.x * k, R.trim.y + r.y * k, r.w * k, r.h * k));
+      ctx.setLineDash([]);
+    }
+    if (st.glossLayer) {
+      if (Z.fold) glossLabel(ctx, t('gloss.zone.fold'), Z.fold.x + Z.fold.w / 2, Z.fold.y + Z.fold.h / 2, px, true, 1);
+      const age = Date.now() - (st.glossLabelAt || 0);
+      const still = !canvas.getActiveObject();
+      if (Z.edge.length && still && age < GLOSS_LABEL.showMs + GLOSS_LABEL.fadeMs) {
+        const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const alpha = calm ? (age < GLOSS_LABEL.showMs ? 1 : 0) : age < GLOSS_LABEL.showMs ? 1 : 1 - (age - GLOSS_LABEL.showMs) / GLOSS_LABEL.fadeMs;
+        if (alpha > 0) {
+          const top = Z.edge[0];
+          glossLabel(ctx, t('gloss.zone.edge'), R.trim.x + R.trim.w / 2, top.y + top.h / 2, px, false, alpha);
+          clearTimeout(glossLabelTimer);
+          glossLabelTimer = setTimeout(() => canvas.requestRenderAll(), alpha < 1 ? 40 : GLOSS_LABEL.showMs - age + 10); // (the next frame of the fade, or the moment it starts)
+        }
+      }
+    }
+    ctx.restore();
+  });
+
+  /**
+   * A name for a gloss element in a message: a text is already named in its own quotes («…» / “…”) by layerName(); a shape or logo
+   * gets the same quotes, so every message reads alike (build file point 14). Takes an object, returns a string.
+   */
+  function glossName(o) {
+    if (isText(o)) return layerName(o);
+    const [qo, qc] = POD.lang === 'ar' ? ['«', '»'] : ['“', '”'];
+    return `${qo}⁨${layerName(o)}⁩${qc}`;
+  }
+  /** Does a shape have a real fill (a solid area, for the "big solid area" check)? A group (a drawing) counts as solid. */
+  const glossSolid = (o) => o.type === 'group' || (typeof o.fill === 'string' && o.fill !== '' && o.fill !== 'transparent' && o.fill !== 'none' && !/^rgba?\([^)]*,\s*0(\.0+)?\s*\)$/.test(o.fill));
+
+  /**
+   * The gloss checks of the side shown (#306 build file point 9). Builds the elements list POD_GLOSS.checkElements needs from the live
+   * canvas (id, name, kind, whether Arabic, text size in points from the PRINT size via textPt, its box in mm in trim coordinates,
+   * whether it is a solid area), counts the coverage, runs the shared rules, groups them (three of a kind, then "and n more") and turns
+   * them into editor issues: { level 'error' | 'warn', key, text (the words, ready), obj / objs (the elements to outline and select),
+   * gloss: true, stop: true for a stop }. Also sets st.glossPct (the number the meter shows) and st.glossBandHits (the bands to
+   * outline red). Returns { issues, stops } where `stops` counts the stops BEFORE grouping (the red toast counts stops only,
+   * point 10). [] / 0 when gloss is not on for this side. Called by checkIssues().
+   */
+  function glossIssues() {
+    st.glossBandHits = [];
+    st.glossPct = null;
+    const G = glossCfg();
+    if (!G || !glossHere()) return { issues: [], stops: 0 };
+    const R = rects();
+    const mm = 25.4 / R.u;
+    const trimMm = { w: R.trim.w * mm, h: R.trim.h * mm };
+    const live = glossLive();
+    const byId = new Map();
+    const els = live.map((o, i) => {
+      const r = absRect(o);
+      const kind = glossKindOf(o);
+      const text = kind === 'text';
+      const id = String(i);
+      byId.set(id, o);
+      return { id, name: glossName(o), kind, arabic: text && D.ARABIC_RE.test(o.text || ''), pt: text ? POD_GLOSS.textPt(o.fontSize, o.scaleY, R.u) : undefined, rectMm: { x: (r.left - R.trim.x) * mm, y: (r.top - R.trim.y) * mm, w: r.width * mm, h: r.height * mm }, solid: kind === 'shape' && glossSolid(o) };
+    });
+    const pct = glossCoverage();
+    st.glossPct = pct;
+    const zones = glossZones();
+    const raw = POD_GLOSS.checkElements(els, { trimMm, zones, coveragePct: pct, side: st.side });
+    // The bands an element is in: outlined red dashed with it (the same dashed red as an element out of bounds).
+    const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+    for (const is of raw) {
+      if (is.key !== 'gloss.check.edge' && is.key !== 'gloss.check.fold') continue;
+      const el = els.find((e) => e.id === is.ids[0]);
+      if (!el) continue;
+      const z = zones.find((q) => q.kind === (is.key === 'gloss.check.fold' ? 'fold' : 'edge'));
+      if (!z) continue;
+      (z.rects || [z.rect]).filter((q) => meets(el.rectMm, q)).forEach((q) => st.glossBandHits.push(q));
+    }
+    const stops = raw.filter((x) => x.level === 'stop').length;
+    const pt = (n) => plural('gloss.pt', n);
+    const issues = POD_GLOSS.group(raw).map((is) => {
+      const v = is.vars || {};
+      const params = { ...v };
+      if (is.key === 'gloss.check.textStop' || is.key === 'gloss.check.textWarn') { params.pt = pt(v.pt); params.min = pt(v.min); }
+      else if (is.key === 'gloss.check.gap') { params.mm = POD.num(v.mm); params.min = POD.num(v.min); }
+      else if (is.key === 'gloss.check.edge' || is.key === 'gloss.check.fold') params.mm = POD.num(v.mm);
+      else if (is.key === 'gloss.check.big') { params.w = POD.num(v.w); params.h = POD.num(v.h); }
+      else if (is.key === 'gloss.check.more' || is.key === 'gloss.meter.warn' || is.key === 'gloss.meter.stop') { if ('n' in v) params.n = POD.num(v.n); if ('pct' in v) params.pct = POD.num(v.pct); }
+      const objs = (is.ids || []).map((id) => byId.get(id)).filter(Boolean);
+      return { level: is.level === 'stop' ? 'error' : 'warn', key: is.key, gloss: true, stop: is.level === 'stop', obj: objs[0] || null, objs, params: { ...v }, text: t(is.key, params) };
+    });
+    // (The warnings again, before grouping, for what goes with the design: glossCollect sends each one, not "and 2 more like this".)
+    return { issues, stops, warns: raw.filter((x) => x.level === 'warn') };
+  }
+
+  // ---------- The coverage meter ----------
+  /**
+   * Where the meter lives (#306 build file point 7): on a computer at the top of the docked panel (a section of it, pinned there, so
+   * it is visible without scrolling at 1366 x 768: QA 36; the gloss row itself starts below the fold there). It sits at the top of #sec-product, not
+   * beside it, because the panel's first child must stay #sec-product (editor-props-first, editor-stage7); sticky works from there too); on a phone in the
+   * check sheet when that is open (meter, list, legend: QA 21), else at the foot of the stage, never over the canvas. One node,
+   * moved: it is never inside #prod-options, which is rebuilt with innerHTML. Called by renderGlossMeter().
+   */
+  function glossPlaceMeter() {
+    const m = $('gloss-meter');
+    if (!m) return;
+    const where = !MOBILE.matches ? 'panel' : st.sheet === 'check' ? 'sheet' : 'stage';
+    const host = where === 'panel' ? $('sec-product') : where === 'sheet' ? $('sec-check') : document.querySelector('.stage-wrap');
+    if (!host) return;
+    if (m.parentNode !== host) {
+      if (where === 'panel') host.prepend(m);
+      else if (where === 'sheet') host.querySelector('h3').after(m);
+      else host.appendChild(m);
+    }
+    m.classList.toggle('on-stage', where === 'stage');
+    m.classList.toggle('in-panel', where === 'panel');
+    m.classList.toggle('in-sheet', where === 'sheet');
+    $('sec-check').classList.toggle('gloss-order', where === 'sheet' && Boolean(glossCfg() && glossHere()));
+  }
+  /**
+   * Should the meter show now? Only while gloss is on for the side shown, and (our reading of the pictures: g02c-1 has none) on the
+   * Gloss layer or once something shines; never over the preview. A phone with a sheet other than the check sheet open has no room
+   * for it on the stage, and the sheet covers it anyway.
+   */
+  const glossMeterOn = () => Boolean(glossCfg() && glossHere() && !st.preview && (st.glossLayer || glossAny()));
+  /** Does the meter sit on the stage of a phone now (so the design area keeps its room)? Used by pillRoom(). */
+  const glossMeterOnStage = () => Boolean(MOBILE.matches && !st.sheet && glossMeterOn());
+  /**
+   * Draws the meter (#306 point 7) from st.glossPct (set by the last check): the sentence "Gloss covers 21% of the front", a tag
+   * (Good / A lot of gloss / Too much gloss; none at 0), a 10 px bar filled from the start edge with ticks at 30 and 50, and on
+   * a computer the line under it for amber and red. `busy` (a drag or resize in progress) shows «—» and an empty bar: the number
+   * is not counted while a shape moves. Hides itself when it should not show. Called by renderCheck(), setSheet(), renderOptions()
+   * and the drag events; needs no arguments.
+   */
+  let glossMeterKey = '';
+  function renderGlossMeter(busy = Boolean(st.dragging)) {
+    const m = $('gloss-meter');
+    if (!m) return;
+    const on = glossMeterOn();
+    glossPlaceMeter();
+    m.hidden = !on;
+    if (on) {
+      const S = POD_GLOSS.SETTINGS;
+      const pct = busy || st.glossPct == null ? null : st.glossPct;
+      const level = pct == null ? 'none' : POD_GLOSS.coverageLevel(pct);
+      const shown = pct == null ? null : pct > 0 && pct < 1 ? 1 : Math.round(pct); // (a sliver shows 1 %, not 0 %: 0 % means "nothing shines", with no tag)
+      const side = glossSideWord();
+      const text = pct == null ? t('gloss.meter.busy', { side }) : t('gloss.meter', { pct: POD.num(shown), side });
+      const tag = level === 'ok' ? t('gloss.meter.ok') : level === 'warn' ? t('gloss.meter.warnTag') : level === 'stop' ? t('gloss.meter.stopTag') : '';
+      const panel = !MOBILE.matches;
+      const msg = panel && level === 'warn' ? t('gloss.meter.warn') : panel && level === 'stop' ? t('gloss.meter.stop', { pct: POD.num(S.coverageStopPct) }) : '';
+      m.className = `gloss-meter ${level === 'none' ? '' : level} ${m.className.match(/\b(on-stage|in-panel|in-sheet)\b/g) || ''}`.replace(/\s+/g, ' ').trim();
+      m.innerHTML = `<div class="gm-row"><span class="gm-text">${esc(text)}</span>${tag ? `<span class="gm-tag ${level === 'ok' ? '' : level}">${esc(tag)}</span>` : ''}</div>
+        <div class="gm-track" aria-hidden="true"><span class="gm-fill ${level === 'ok' || level === 'none' ? '' : level}" style="width:${pct == null ? 0 : Math.min(100, pct)}%"></span><i class="gm-tick" style="inset-inline-start:${S.coverageWarnPct}%"></i><i class="gm-tick" style="inset-inline-start:${S.coverageStopPct}%"></i></div>${msg ? `<p class="gm-msg" role="status">${esc(msg)}</p>` : ''}`;
+      m.setAttribute('aria-label', text);
+    }
+    // (the design area keeps its room at the foot on a phone; fit() reads pillRoom())
+    const key = `${on}|${glossMeterOnStage()}`;
+    if (key !== glossMeterKey) { glossMeterKey = key; requestAnimationFrame(() => fit()); }
+  }
+  // While a shape is moved, resized or turned the number is not counted: «—» and an empty bar (point 7). It is counted again when the
+  // gesture ends (the commit runs the check).
+  ['object:moving', 'object:scaling', 'object:rotating'].forEach((ev) => canvas.on(ev, () => { if (glossCfg() && glossMeterOn() && !st.glossBusyShown) { st.glossBusyShown = true; renderGlossMeter(true); } }));
+  canvas.on('mouse:up', () => { st.glossBusyShown = false; if (glossCfg()) renderGlossMeter(false); });
+
+  // ---------- Where the Print | Gloss chips go on a computer ----------
+  /**
+   * #prod-options is rebuilt with innerHTML on every renderOptions(), so the chips field (#method-field) must be OUT of it before
+   * that. Puts it back in its place in the panel (before the quantity box on a gloss product, after it for every other product, as
+   * before #306). Called at the top of renderOptions().
+   */
+  function glossParkChips() {
+    const mf = $('method-field');
+    const qf = $('qty-field');
+    if (!mf || !qf || !qf.parentNode) return;
+    if (glossCfg()) { if (mf.nextElementSibling !== qf) qf.parentNode.insertBefore(mf, qf); } else if (qf.nextElementSibling !== mf) qf.after(mf);
+  }
+  /**
+   * On a computer the Print | Gloss chips and their note come right after the gloss row, before the lamination (QA 36, pictures g07 and
+   * g08; the build file keeps the gloss row before lamination). Takes the field out of the panel's flow and puts it after `.gloss-field`
+   * inside the freshly built #prod-options; a phone keeps the chips where glossParkChips() left them (before the quantity box).
+   * Called by renderOptions() right after #prod-options is built.
+   */
+  function glossPlaceChips() {
+    const mf = $('method-field');
+    const gf = $('prod-options') && $('prod-options').querySelector('.gloss-field');
+    if (mf && gf && glossCfg() && !MOBILE.matches) gf.after(mf);
+  }
+  MOBILE.addEventListener('change', () => { if (glossCfg()) { renderOptions(); renderGlossMeter(); } });
+
+  // ---------- The printer's mask ----------
+  /**
+   * Runs fn with the canvas showing ONLY the gloss shapes, as one solid colour's worth of alpha: through the same export gate as the
+   * print (withArtworkOnly: no guides, no tint, no product, st.exporting, clipped to `clip` = the trim, so nothing lands in the
+   * bleed), every other object hidden, the gloss ones at full opacity (a faded print is still full gloss). A photo that is
+   * glossed (it cannot be) is hidden like any photo. Everything is put back in `finally`. Returns what fn returns.
+   */
+  function withGlossOnly(fn, clip) {
+    const all = canvas.getObjects();
+    const keep = new Set(all.filter(glossCounts));
+    const vis = all.map((o) => o.visible);
+    const opa = all.map((o) => o.opacity);
+    return withArtworkOnly(() => {
+      all.forEach((o) => { if (keep.has(o)) { o.visible = true; o.opacity = 1; } else o.visible = false; });
+      try { return fn(); } finally { all.forEach((o, i) => { o.visible = vis[i]; o.opacity = opa[i]; }); }
+    }, clip);
+  }
+  /**
+   * The printer's mask of a side (#306, the brief's "mask files"): a PNG at 600 ppi (POD_GLOSS.SETTINGS.maskPpi) of the print page's
+   * bleed box (trim + 2 x bleed, the very box exportPrint() uses, so the server finds the same shape), solid black (0,0,0,255)
+   * where the gloss goes and fully transparent elsewhere: every pixel at least 50% covered becomes black, the rest transparent
+   * (no antialiasing grey is kept), clipped to the trim (nothing in the bleed). Glossed elements give their real shape; photos never;
+   * gloss-only shapes their fill and line. It is drawn in horizontal strips of at most 8 million pixels (a folded A6 cover is about
+   * 2,600 x 3,600 = 9.5 million, over what some phones allow for one draw), each thresholded as it is drawn, so no strip's
+   * pixels are ever held twice. If the whole picture would pass 16 million pixels (iPhone Safari's canvas limit, MAX_PRINT_PIXELS)
+   * the resolution is lowered to fit: the server only needs the page's shape. Takes the side definition; returns a Promise of a PNG Blob.
+   */
+  async function exportGlossMask(side) {
+    const R = rects(side.id);
+    const inW = R.bleed.w / R.u;
+    const inH = R.bleed.h / R.u;
+    const ppi = Math.min(POD_GLOSS.SETTINGS.maskPpi, Math.sqrt(MAX_PRINT_PIXELS / (inW * inH)));
+    const mult = ppi / R.u;
+    const W = Math.round(R.bleed.w * mult);
+    const H = Math.round(R.bleed.h * mult);
+    const out = document.createElement('canvas');
+    out.width = W;
+    out.height = H;
+    const octx = out.getContext('2d', { willReadFrequently: true });
+    const rows = Math.max(64, Math.floor(8e6 / W)); // strip height in pixels
+    withGlossOnly(() => {
+      for (let y = 0; y < H; y += rows) {
+        const h = Math.min(rows, H - y);
+        const tile = canvas.toCanvasElement(mult, { left: R.bleed.x, top: R.bleed.y + y / mult, width: R.bleed.w, height: (h + 0.001) / mult });
+        octx.clearRect(0, y, W, h);
+        octx.drawImage(tile, 0, y, W, h); // (the strip may be a hair off in size: the next lines make it all-or-nothing again)
+        const img = octx.getImageData(0, y, W, h);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) { d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = d[i + 3] >= 128 ? 255 : 0; }
+        octx.putImageData(img, 0, y);
+      }
+    }, R.trim);
+    return canvasBlob(out);
+  }
+  /**
+   * Adds a glossed side to what "Add to cart" sends (#306): `sides['gloss-<side>']` with the glossed and gloss-only objects
+   * (pictures inlined like a printed side's) and its mask file `files['gloss-<side>-print.png']`. Nothing for a side where gloss is off
+   * or where nothing shines (the server accepts that; the check list already shows the empty layer). The side must be the one shown.
+   * Takes the side definition and the two collectors; returns nothing.
+   */
+  async function glossAddSide(s, sidesPayload, files) {
+    if (!glossCfg() || !glossHere(s.id)) return;
+    const objs = glossObjects(s.id);
+    if (!objs.length) return;
+    sidesPayload[`gloss-${s.id}`] = { editor: { version: fabric.version, objects: await inlineImages(objs) } };
+    files[`gloss-${s.id}-print.png`] = await exportGlossMask(s);
+  }
+
+  // ---------- Add to cart: the stops and the warnings of the gloss ----------
+  /**
+   * Collects what one side's gloss checks mean for "Add to cart" (#306 build file point 10), after the print checks of that side:
+   *  - a STOP adds its red toast line («في ٣ حاجات في اللمعة على الوش الأمامي…», counting the stops only) to acc.stops, which the caller
+   *    puts into `stops`, so it blocks like every other stop, with no dialog; acc.first remembers the first side with a stop;
+   *  - each WARNING (ungrouped, issues.glossWarns) goes to acc.checks, which ends up in `clientChecks` with the design, so the proof and
+   *    the dashboard show what the customer was warned about (point 10: "The warnings go with the design in clientChecks"). One id per
+   *    kind, as every other client check (src/preflight.js CLIENT_IDS; words `pf.gloss*` in i18n-gloss.js): glossText { name, pt, min },
+   *    glossGap { a, b, mm, min }, glossBig { w, h } (mm), glossCover { percent } (the side's coverage). Names without their quotes (the
+   *    sentence adds them), as reportChecks() sends them. The caller keeps the cap of 50.
+   * Takes the side definition, that side's issues (checkIssues() result) and the collector { stops, checks, first }; returns nothing.
+   */
+  function glossCollect(s, issues, acc) {
+    if (!issues.some((i) => i.gloss)) return;
+    if (issues.glossStops) {
+      acc.stops.push(plural('gloss.stop', issues.glossStops, { side: glossSideWord(s.id) }));
+      if (!acc.first) acc.first = { side: s.id };
+    }
+    const name = (v) => String(v || '').replace(/[\u2066-\u2069]/g, '').replace(/^[“«]([\s\S]*)[”»]$/, '$1').slice(0, 60);
+    const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    for (const w of issues.glossWarns || []) {
+      const v = w.vars || {};
+      if (w.key === 'gloss.check.textWarn') acc.checks.push({ id: 'glossText', level: 'warn', side: s.id, params: { name: name(v.name), pt: num(v.pt), min: num(v.min) } });
+      else if (w.key === 'gloss.check.gap') acc.checks.push({ id: 'glossGap', level: 'warn', side: s.id, params: { a: name(v.a), b: name(v.b), mm: num(v.mm), min: num(v.min) } });
+      else if (w.key === 'gloss.check.big') acc.checks.push({ id: 'glossBig', level: 'warn', side: s.id, params: { w: num(v.w), h: num(v.h) } });
+      else if (w.key === 'gloss.meter.warn') acc.checks.push({ id: 'glossCover', level: 'warn', side: s.id, params: { percent: Math.round(num(issues.glossPct)) } });
+    }
+  }
+  /**
+   * After a gloss stop blocked "Add to cart" (point 10): shows the first side with a stop and selects its first red element (the list's
+   * first item names the same one: both go by the issues' order), so the customer lands on the thing to fix. A stop with no element
+   * of its own (too much gloss) selects nothing; the meter and the list say it. Takes a side id; returns a Promise.
+   */
+  async function glossJump(sideId) {
+    if (sideId !== st.side) {
+      await showSide(sideId);
+      renderOptions();
+      refreshChrome();
+      renderProps();
+    }
+    const hit = (st.issues || []).find((i) => i.gloss && i.stop && i.obj && canvas.contains(i.obj));
+    if (hit) {
+      canvas.setActiveObject(hit.obj);
+      canvas.requestRenderAll();
+      renderProps();
+      renderLayers();
+    }
+  }
+
   // ---------- Product options ----------
   function renderOptions() {
     const p = st.product;
     glossDropIfNeeded(); // (#306: the Gloss layer ends with the gloss on this side, before anything below reads it)
     const G = glossCfg(); // (null when the product, as served, has no gloss option: then nothing below changes)
     document.body.classList.toggle('gloss-page', Boolean(G)); // (#306: the phone toast rules in the css block are only for a product with gloss)
-    // (#306, build file point 3 and pictures g07/g08: on a computer the Print | Gloss chips sit right under the gloss row, above the
-    // quantity box; every other product keeps the field where it always was, after the quantity box.)
-    { const mf = $('method-field'); const qf = $('qty-field'); if (mf && qf && qf.parentNode) { if (G) { if (mf.nextElementSibling !== qf) qf.parentNode.insertBefore(mf, qf); } else if (qf.nextElementSibling !== mf) qf.after(mf); } }
+    // (#306, build file point 3 and pictures g07/g08: the Print | Gloss chips sit before the quantity box on a gloss product (a phone's
+    // sheet) and, on a computer, right under the gloss row (B2); every other product keeps the field where it always was, after the
+    // quantity box.)
+    // (#306 B2: on a computer the chips then move to right after the gloss row, glossPlaceChips() below, once #prod-options is rebuilt; they are out of it first.)
+    glossParkChips();
     requestAnimationFrame(() => { if (typeof renderTopBar === 'function') renderTopBar(); }); // (the new colour at once, QA 26 Nov)
     $('product-select').innerHTML = products.map((x) => `<option value="${x.id}" ${x === p ? 'selected' : ''}>${esc(tr(x.name))}</option>`).join('');
     // (An order's item, changed by the shop or by the customer, stays the product ordered: the server refuses another
@@ -5400,6 +5920,7 @@
         <div class="chips">${opt.choices.map((c) => { const pr = choicePrice(c, st.sizeId); return `<button class="chip ${c === cur ? 'active' : ''}" data-opt="${esc(opt.id)}" data-choice="${esc(c.id)}">${esc(tr(c.name))}${pr ? ` <span style="opacity:.7">+${esc(money(pr))}</span>` : ''}</button>`; }).join('')}</div>
         ${opt.help ? `<p class="muted small" style="margin:6px 0 0;line-height:1.5">${esc(tr(opt.help))}</p>` : ''}</div>`;
     }).join('');
+    glossPlaceChips(); // (#306 B2, QA 36: on a computer the Print | Gloss chips and note come right after the gloss row)
     // Clothes sizes that only cost more (2XL +50…): the extra on the label line, so the chips fit one row (they wrapped
     // onto two: editor redesign stage 1). Packs, mugs and the rest keep the price on each chip.
     const extras = p.category === 'apparel' && !p.sizes.some((x) => (x.surcharge || 0) < 0) ? p.sizes.filter((x) => x.surcharge > 0 && sizeOk(p, st.colorId, x)) : [];
@@ -6507,8 +7028,16 @@
       measureCut();
       if (L.kind === 'cut' && L.pieces === 'one' && st.cutPieces > 1) issues.push({ level: 'warn', key: 'check.cutPieces', obj: null, params: { n: POD.num(st.cutPieces) } });
     }
+    // Raised gloss (#306 build file point 9): the gloss checks join the list in today's look (⛔ / ⚠, tap to select). A gloss stop has
+    // level 'error' like any ⛔ and ALSO `stop: true`, which is what makes "Add to cart" refuse (point 10: only `stops` blocks).
+    const gl = glossIssues();
+    issues.push(...gl.issues);
     issues.sort((x, y) => (x.level === y.level ? 0 : x.level === 'error' ? -1 : 1));
-    return issues.map((i) => ({ ...i, side: sd }));
+    const out = issues.map((i) => ({ ...i, side: sd }));
+    out.glossStops = gl.stops; // (the red toast counts the stops only, before grouping; the chip counts every line)
+    out.glossWarns = gl.warns || []; // (each gloss warning, ungrouped, for clientChecks: glossCollect)
+    out.glossPct = st.glossPct; // (the side's coverage, for the "a lot of gloss" line on the proof and in the dashboard)
+    return out;
   }
   /**
    * A booklet's pages with nothing on them (the page on screen as it is now), as the file check counts them: "2–8"
@@ -6539,7 +7068,7 @@
     if (crop) return;
     const issues = checkIssues();
     st.issues = issues;
-    st.issueObjs = new Set(issues.map((i) => i.obj));
+    st.issueObjs = new Set(issues.flatMap((i) => (i.objs && i.objs.length ? i.objs : [i.obj]))); // (a gloss gap names two elements: both get the red outline, #306)
     // What the other sides had to check when they were last open: this side being fine isn't "ready to print" while
     // the back still has text outside its area (they are all checked again on "Add to cart"). QA 25 Nov.
     st.sideIssues = { ...(st.sideIssues || {}), [st.side]: issues.length };
@@ -6550,7 +7079,8 @@
     if (blank && !elsewhere.length && !issues.length) elsewhere.push(null);
     const chip = $('check-chip');
     // Nothing designed yet: no "Ready to print" (UX review 26 Nov): a neutral "Nothing to check yet".
-    const nothing = !issues.length && !elsewhere.length && !designedSides().length;
+    // (Raised gloss, #306 build file point 4: on the Gloss layer with nothing glossed yet it reads «لسه مفيش حاجة تتفحص» too, picture g02c-2.)
+    const nothing = !issues.length && !elsewhere.length && (!designedSides().length || Boolean(glossCfg() && st.glossLayer && glossHere() && !glossAny()));
     chip.className = 'check-chip ' + (nothing ? 'idle' : issues.length ? (issues.some((i) => i.level === 'error') ? 'bad' : 'warn') : elsewhere.length ? 'warn' : 'ok');
     // (The blank pages' line counts as one to check, as the list shows it. QA 26 Nov.)
     const named = elsewhere.filter(Boolean);
@@ -6561,17 +7091,27 @@
     $('check-legend').innerHTML = `
       <li><i class="lg lg-trim"></i>${esc(t('check.legendTrim'))}</li>
       <li><i class="lg lg-safe"></i>${esc(t('check.legendSafe'))}</li>
-      ${R.b ? `<li><i class="lg lg-bleed"></i>${esc(t('check.legendBleed'))}</li>` : ''}`;
+      ${R.b ? `<li><i class="lg lg-bleed"></i>${esc(t('check.legendBleed'))}</li>` : ''}${glossLegendHtml()}`;
     paintSampleNote(issues);
     const blankLi = blank ? `<li class="warn"><span>⚠</span><span>${esc(blank)}</span></li>` : '';
     $('check-list').innerHTML = issues.length
-      ? issues.map((i, k) => `<li class="${i.level}" data-issue="${k}"><span>${i.level === 'error' ? '⛔' : '⚠'}</span><span>${esc(t(i.key, { ...i.params, dpi: POD.num(i.params.dpi ?? 0), pt: POD.num(i.params.pt ?? 0) }))}</span></li>`).join('') + blankLi
+      ? issues.map((i, k) => `<li class="${i.level}${i.key === 'gloss.check.more' ? ' gl-more' : ''}" data-issue="${k}"><span>${i.level === 'error' ? '⛔' : '⚠'}</span><span>${esc(i.text || t(i.key, { ...i.params, dpi: POD.num(i.params.dpi ?? 0), pt: POD.num(i.params.pt ?? 0) }))}</span></li>`).join('') + blankLi
       : elsewhere.filter(Boolean).length ? `<li class="warn"><span>⚠</span><span>${esc(t('check.otherSideLong', { sides: elsewhere.filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', ') }))}</span></li>${blankLi}`
         : blankLi || (nothing
           // (Nothing designed: the list says so too, not "Everything will print sharp" under "Nothing to check yet". Tester 1, 26 Nov.)
           ? `<li class="idle"><span>·</span><span>${esc(t('check.nothing'))}</span></li>`
           : `<li class="ok"><span>✓</span><span>${esc(t('check.allGood'))}</span></li>`);
+    renderGlossMeter(); // (#306 B2: the meter shows the number the check just counted)
     canvas.requestRenderAll();
+  }
+  /**
+   * The legend lines for gloss (#306 point 8): «لمعة», «ممنوع اللمعة هنا» and, on a folded cover, «طيّة: ممنوع اللمعة», each with its swatch
+   * (the same hatch and fill the canvas draws). Only while gloss is on for the side shown, else ''. Used by renderCheck().
+   */
+  function glossLegendHtml() {
+    const zs = glossZones();
+    if (!zs.length) return '';
+    return `<li><i class="lg lg-gloss"></i>${esc(t('gloss.legendGloss'))}</li><li><i class="lg lg-nogloss"></i>${esc(t('gloss.legend'))}</li>${zs.some((z) => z.kind === 'fold') ? `<li><i class="lg lg-fold"></i>${esc(t('gloss.legendFold'))}</li>` : ''}`;
   }
   /**
    * The note on the design while a text preset still says its sample words, with a button that selects it to
@@ -8943,6 +9483,7 @@
       const blankBefore = blankPages();
       if (blankBefore) problems.push(`• ${blankBefore}`);
       const clientChecks = []; // the same checks, kept with the design for the proof and the shop
+      const glossAcc = { stops: [], checks: [], first: null }; // (#306: what the gloss checks mean for this order, see glossCollect)
       const stops = []; // what can't be ordered as it is (more letters than the size is sold for, letters too small)
       let overlapAt = null; // print and embroidery on top of each other: not sent
       let blankSides = 0; // sides where everything is outside the area (nothing would print)
@@ -8950,7 +9491,10 @@
         await showSide(s.id);
         const issues = checkIssues();
         if (!overlapAt && issues.some((i) => i.overlap)) overlapAt = s.id;
-        issues.forEach((i) => problems.push(`• ${tr(s.name)}: ${t(i.key === 'check.outside' ? 'check.outsideList' : i.key, { ...i.params, dpi: i.params.dpi, pt: i.params.pt })}`));
+        // (Raised gloss, #306: a gloss STOP never reaches this dialog, it blocks below with its own toast; a gloss warning is listed with the
+        // side's tab name in front, like every line here: «الأمام: …» / "Front: …".)
+        issues.forEach((i) => { if (!(i.gloss && i.stop)) problems.push(`• ${tr(s.name)}: ${i.text || t(i.key === 'check.outside' ? 'check.outsideList' : i.key, { ...i.params, dpi: i.params.dpi, pt: i.params.pt })}`); });
+        glossCollect(s, issues, glossAcc);
         issues.filter((i) => i.key === 'check.tooManyPieces' || i.key === 'check.lettersSmall').forEach((i) => stops.push(t(i.key, i.params)));
         // Nothing of this side would print (everything on it is outside its area): counted, and a piece with nothing to
         // print at all is not added, not asked (QA #25: one OK put a blank T-shirt in the cart).
@@ -8997,6 +9541,7 @@
           }
           files[`${s.id}-preview.png`] = await exportPreview();
           files[`${s.id}-design.svg`] = new Blob([await exportSvg(s)], { type: 'image/svg+xml' });
+          await glossAddSide(s, sidesPayload, files); // (#306: this side's gloss layer and its mask file; nothing without gloss)
         } finally {
           if (withFields) {
             restoreFields();
@@ -9004,6 +9549,18 @@
           }
         }
       }
+      // (#306: a side with gloss only, like a back with just a gloss-only border: it has no print, so it is not in `sides`, but its gloss is
+      // checked and its mask is made all the same.)
+      for (const gid of glossSidesNow()) {
+        if (sides.some((x) => x.id === gid) || !glossObjects(gid).length) continue;
+        const gs = baseSide(gid);
+        await showSide(gid);
+        const issues = checkIssues();
+        issues.filter((i) => i.gloss && !i.stop).forEach((i) => problems.push(`• ${tr(gs.name)}: ${i.text}`));
+        glossCollect(gs, issues, glossAcc);
+        await glossAddSide(gs, sidesPayload, files);
+      }
+      clientChecks.push(...glossAcc.checks);
       await showSide(original);
       if (overlapAt) {
         busy(false);
@@ -9013,9 +9570,12 @@
       }
       if (sides.length && blankSides === sides.length) stops.push(t('check.blankStop'));
       // (Sold by the letter at the size's height: not ordered with more letters or smaller ones. QA 28 Nov.)
+      stops.push(...glossAcc.stops); // (#306 point 10: every gloss stop is a stop)
       if (stops.length) {
         busy(false);
+        if (glossAcc.first) await glossJump(glossAcc.first.side); // (the first side with a stop, its first red element selected)
         toast([...new Set(stops)].join(' '), 'error');
+        if (glossAcc.first) glossToastLift(); // (after the toast: common.js sets the stack's `bottom` itself)
         return;
       }
       // (Gone on past the warnings: kept with the design, so the shop reviews it before it is made. QA #39.)
@@ -9496,5 +10056,5 @@
   if (untouched) untouched = { colorId: st.colorId, sizeId: st.sizeId, method: st.method }; // (as opened)
   if (heldDraft) heldChoice();
   schedulePatternPreview(0);
-  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, toggleGloss }; // (raised gloss, #306: the last six are the hooks for stage B2 and the tests) // handy for debugging in the console
+  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, toggleGloss, glossCoverage, glossZones, glossIssues, exportGlossMask, renderGlossMeter, glossMarkPoint, sideDef }; // (raised gloss, #306: the last twelve are the hooks for the tests) // handy for debugging in the console
 })();
