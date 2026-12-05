@@ -127,7 +127,7 @@ d. The plural and dual forms the author added (`help.again.shippedMany`, `help.a
    `again.titleMany`, `qty.piecesTwo`, «؛ » between two colours) are forced forms of approved words and stay,
    marked "ours, not drawn".
 
-## 24. The same step in the other two dialogs (ux-spec.md section 12; 5 Dec 2026, 19:54 Cairo time)
+## 24. The same step in the other two dialogs (ux-spec.md section 12; 5 Dec 2026, 19:53 Cairo time)
 
 a. The two new notes in the «عند المطابع والورش» dialog (`hj.bad.notePieces`, `hj.bad.notePlanPieces`) are accepted
    as forced words: today's note says the whole job goes back, which stops being true. They are marked "forced, new"
