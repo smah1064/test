@@ -429,3 +429,28 @@ Checked by reading only: `handoff-r2.md` (621 lines), `handoff-r2-1.md`, `handof
 Both parts are under 60,000 characters and 62,000 bytes. Part A has 1,473 bytes to spare under 62,000.
 
 Split at every heading: part 1's 32 sections and part 2's 16 are text-equal to the same sections of `handoff-r2.md`, with two intended differences: part 1's "What it does not cover" names "part 2 (`handoff-r2-2.md`)" where the complete file says "Part B below", and Part B's `##` heading is part 2's title. Nothing of `handoff-r2.md` is in neither part.
+
+## Code places (point 2): all true
+
+Every place the second note cites was opened in today's tree (site files last changed by `77bc0b44`). All hold what the note says. Opened:
+
+- `src/app.js`: `:393`, `:413`, `:433`, `:788`, `:875-876`, `:878-892` (`:886`), `:916-917`, `:1529`, `:1595-1606`, `:2174-2188`, `:2265-2271`, `:2277-2317` (`:2284`), `:2522`, `:2563`, `:3272-3292`, `:3358-3371`, `:3511-3517`, `:3519-3539`, `:5582-5607`, `:5672`, `:6775-6805` (`:6779`, `:6781`, `:6782`, `:6790`, `:6791`, `:6793-6796`, `:6801`), `:9760-9766`, `:10325`, `:10339-10350`, `:10351-10378`, `:11969-11994`, `:12031`, `:12036-12043`, `:12268`, `:12299`, `:12316`, `:12326`, `:12340-12344`, `:13048-13070`.
+- `src/products.js:1295`, `:1314`, `:3927-3928`; `src/merge.js:128-132`, `:135-138`, `:231-232`, `:247-255`, `:279`; `src/plans.js:27-30`, `:99-103`, `:109-113`, `:120-129`; `src/dispatch.js:126`, `:141`, `:144`, `:203`; `src/roles.js:193`, `:209`; `src/stock.js:339-350`.
+- `public/js/admin.js:1030-1036`, `:1115`, `:2645-2651`, `:2658`, `:2666`, `:2681`, `:2838`, `:2840`, `:2844`, `:2847`, `:4904-4908`, `:5350`, `:5405`, `:5413`; `public/js/admin-house-jobs.js:553`, `:554`, `:593`, `:806-827`, `:844-856`; `public/js/i18n-admin-house-jobs.js:105`, `:198-204`, `:210`, `:213`; `public/js/i18n.js:486`, `:1017`, `:1861-1864`, `:1868`, `:1988-1989`, `:1992-1995`, `:2175`; `public/js/i18n-help.js:23`, `:316-354`; `public/css/help.css:108`; `public/order.html:122`; `public/account.html:212`; `docs/handoff/editor.md:60`.
+
+`src/merge.js` is said as ruling 27c in all four places (lead, part 8 point 2, "Server" point 4, open point 3): the «editor» chat's file, asked with an issue.
+
+One figure has no place cited and I could not place it at first: Part B "Server" point 13, "An item may have up to 80 lines". It is true (`src/app.js:2199`, `q.length > 80` → `qtyBad`); see should-fix S4.
+
+## Against what Management approved (point 1): established so far
+
+- Word tables (tick list and her form `help.*`; step, queue and check `remake.*`; the maker's message `T.redoNames`, `T.redoPhotos`, `file.redoNames`, `file.redoPhotos`; Part B's `hj.bad.notePieces`, `hj.bad.notePlanPieces`, titles and buttons): every row equals `ux-spec.md` sections 11.4, 11.5, "Wording after the frames", 12.6 letter for letter (script compare).
+- `cards-r2.md` and `cards-r1b.md` are quoted whole and unchanged (only the heading level and the pictures list are shortened).
+- Part B does not claim a new yes: its lead says the 20:10 showing "is not a new yes, and no answer to it is recorded". Agrees with `owner-answers.md` (no answer to cards-r1b) and ruling 27d.
+- All 62 frame names the note cites exist in `img/`.
+
+## Agreement with the first note (point 3): established so far
+
+- Numbering continues and nothing collides: Part A parts 1–10, "Server" 1–6, readings 1–6, tests 1–21, open points 1–8; Part B "Server" 7–15, readings 7–11, tests 22–38, open points 9–15. The first note's own numbers that the second cites (its parts 1–11, "Server" 1–9, tests 1–31, open points 1–15) exist as cited.
+- The two refusals (ruling 28b) read the same as the posted note: 409 `remakePieces` → `remake.refused`, 409 `remakeStillOut` → `remake.stillOut`, told apart by the running remake's pieces; Part B says `remakeStillOut` never comes from the two dialogs.
+- `badRequest` for a request with no `redoPieces` from an old tab: same in both.

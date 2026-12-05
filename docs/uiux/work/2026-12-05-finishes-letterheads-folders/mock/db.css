@@ -17,3 +17,22 @@ body.db-wa { margin: 0; background: #efeae2; color: #111b21; font-family: "Cairo
 .db-wa-leg { margin: 6px 14px 18px; padding: 10px 12px; border: 1px solid #9aa4b0; border-radius: 12px; background: #fff; font-size: 13px; line-height: 1.5; display: flex; gap: 10px; align-items: center; }
 .db-wa-leg i { flex: none; width: 26px; height: 16px; border: 2px dashed #111; border-radius: 5px; }
 .db-wa-leg p { margin: 0; }
+
+/* ---- the Review card (6.1) ---- */
+/* the passes box: a section.rv-box in the aside, right after today's checks box. On a phone today's open card orders its
+   boxes itself (admin-orders.css: the checks box 1, the proof 2, the decision 3, the rest 5): the passes box takes the
+   checks box's place in that order, so it is read before the proof (one rule, proposed) */
+@media (max-width: 999px) { body.na #rv-list .rv-item.is-open .rv-aside > .db-passes { order: 1; } }
+.db-passes ol.pass-lines { font-size: 14.5px; }
+/* the picture with its two rows of chips: a figure.rv-art; the board has no checkerboard (the views are whole pictures) */
+.db-fin .na-note { margin: 0; }
+.db-fin .rv-board.db-fin-board { background: #fff; }
+.db-fin .rv-board img { cursor: zoom-in; }
+/* loading and failed: in the picture's place, at its final size */
+.db-fin .db-fin-wait { display: grid; place-content: center; justify-items: center; gap: 10px; padding: 12px; text-align: center; font-size: 14px; color: var(--ink-2); }
+.db-fin .db-fin-wait .spinner { margin: 0; }
+.db-fin .db-fin-wait.is-bad { color: var(--tone-bad-ink); font-weight: 600; }
+/* the focus ring on a chip (the dashboard's ring; .na-chip has none of its own today: for the design-system specialist) */
+/* room for the ring inside the scrolling line (a phone's one line clips an outside ring) */
+.db-fin .na-chips { padding: 4px; margin: -4px -4px 4px; }
+.na-chip.db-focus { outline: 2px solid var(--accent); outline-offset: 2px; }

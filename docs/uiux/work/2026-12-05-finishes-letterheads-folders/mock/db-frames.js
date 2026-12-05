@@ -94,5 +94,84 @@
     return out.map((x) => (x.mark ? '+ ' : '  ') + x.text);
   }
 
-  window.DB = { message, makerName, lower, stepName };
+  // ------------------------------------------------------------------------------------------------ the Review card (6.1)
+  /**
+   * The spec's new words where today's page reads its own (window.POD_STRINGS, [English, Arabic] as the page's own are), so
+   * today's own code writes them: the reason «فيه تشطيبات…», the step kind «تشطيبات», and the two accepted warnings under the
+   * ids the customer's spec gives them (pf.finishCover, pf.finishText: "the same sentences" as its checks).
+   */
+  function words() {
+    const P = window.POD_STRINGS, W = window.FINISH_WORDS;
+    Object.keys(S.WORDS).forEach((k) => { if (!P[k]) P[k] = S.WORDS[k]; });
+    P['pf.finishCover'] = W['finish.meter.warn.gloss'];
+    P['pf.finishText'] = W['finish.check.textWarn'];
+  }
+  const card = (id) => document.getElementById('rv-' + id);
+  /** The list: the job card's own pill(s) on each row, beside the product (6.1 point 7). rows: [{ id, orderNo, key }]. */
+  function reviewRows(rows) {
+    rows.forEach((r) => {
+      const c = card(r.id);
+      if (!c || c.querySelector('[data-d="pill"]')) return;
+      const line = c.querySelectorAll('.rv-sum .rv-line')[1];
+      const tmp = document.createElement('span');
+      tmp.innerHTML = S.pills(r.orderNo, r.key);
+      [...tmp.children].forEach((x) => line.append(' ', d(x, 'pill')));
+    });
+  }
+  /** A view of the sample design as a picture (the customer's side's own drawing: FINISH_ART). view: 'art' | 'only' | 'over'. */
+  function picture(orderNo, key, view, which) {
+    const it = S.item(orderNo, key), art = S.artOf(orderNo, key);
+    const passes = {};
+    Object.keys(it.partsOf).forEach((part) => { if (which === 'all' || it.partsOf[part] === which) passes[part] = it.partsOf[part]; });
+    const cv = document.createElement('canvas');
+    cv.width = art.w * art.k; cv.height = art.h * art.k;
+    const cx = cv.getContext('2d');
+    cx.scale(art.k, art.k);
+    // «التصميم»: the artwork alone; on the black card (no ink) the card with its finishes, as her proof showed it (6.1 point 6)
+    FA.draw(cx, art, { view: view === 'only' ? 'only' : view === 'art' && !it.black ? 'art' : 'print', passes: view === 'art' && it.black ? it.partsOf : passes, paper: it.black ? 'black' : 'white', bg: true, marks: false, hide: it.black ? ['photo'] : [] });
+    return { url: cv.toDataURL('image/png'), w: art.w, h: art.h };
+  }
+  /**
+   * The open Review card of a sample item. id: the item's id on the page; o: { view: 'over' (picked first) | 'only' | 'art',
+   * which: 'all' (picked first) | a pass id, state: 'ready' | 'loading' | 'failed', focus: true (the focus ring on the chosen
+   * finish chip, for a still picture) }.
+   */
+  function review(id, orderNo, key, o) {
+    o = Object.assign({ view: 'over', which: 'all', state: 'ready' }, o || {});
+    const it = S.item(orderNo, key), c = card(id);
+    reviewRows([{ id, orderNo, key }]);
+    // the facts: «التشطيبات: …» (full names, the order of work); on a black folder the paper's one line under today's row
+    const dl = c.querySelector('dl.rv-facts');
+    const fact = S.t('rv.fin.fact', { list: '\u0001' }).split('\u0001')[0].replace(/[:：]\s*$/, '');
+    dl.append(d(el('<dt>' + esc(fact) + '</dt>'), 'fact'), d(el('<dd>' + esc(S.list(it.passes.map(S.passName))) + '</dd>'), 'fact'));
+    if (it.black) dl.querySelectorAll('dd')[1].append(d(el('<div class="muted small">' + esc(S.t('paper.blackcard.help')) + '</div>'), 'paper'));
+    // the passes box: in the aside, right after today's checks box
+    const lines = it.work.filter((w) => w.pass).map((w) => ({ n: w.n, pass: w.pass, end: esc(S.coverText(w, { short: true })) }));
+    const box = d(el('<section class="rv-box db-passes"><h3>' + esc(S.t('finish.words')) + ' <span class="muted small">' + esc(D.finishCount(it.passes.length, S.lang())) + '</span></h3>' + S.passLines(lines, { label: S.t('finish.words') }) + '</section>'), 'passes');
+    c.querySelector('.rv-checks-box').after(box);
+    // the picture, in the proof column, after today's artwork: what the customer saw on her proof, with its two rows of chips
+    const arts = c.querySelectorAll('.rv-proof figure.rv-art');
+    const side = arts[arts.length - 1].querySelector('figcaption b').textContent.split(':').slice(1).join(':').trim();
+    const chip = (on, label, extra) => '<button type="button" class="na-chip' + (on ? ' on' : '') + '" aria-pressed="' + (on ? 'true' : 'false') + '"' + (extra || '') + '>' + esc(label) + '</button>';
+    const views = [['art', 'gloss.view.art'], ['only', 'finish.view.only'], ['over', 'finish.view.over']];
+    const pic = o.state === 'ready' ? picture(orderNo, key, o.view, o.which) : null;
+    const art = S.artOf(orderNo, key);
+    const place = 'aspect-ratio:' + art.w + ' / ' + art.h + ';width:min(100%, ' + Math.max(120, Math.round((340 * art.w) / art.h)) + 'px)';
+    const fig = d(el('<figure class="rv-art db-fin">' +
+      '<figcaption><b>' + esc(S.t('rv.fin.side', { side })) + '</b></figcaption>' +
+      (it.black ? '<p class="na-note">' + esc(S.t('rv.fin.black')) + '</p>' : '') +
+      '<div class="na-chips" role="group" aria-label="' + esc(S.t('rv.fin.view.aria')) + '">' + views.map(([v, k]) => chip(o.view === v, S.t(k))).join('') + '</div>' +
+      '<div class="na-chips" role="group" aria-label="' + esc(S.t('rv.fin.which.aria')) + '">' + chip(o.which === 'all', S.t('finish.view.all')) + it.passes.map((p) => chip(o.which === p, S.passName(p), ' data-pass="' + p + '"')).join('') + '</div>' +
+      (o.state === 'ready' ? '<div class="rv-board db-fin-board" style="' + place + '"><img src="' + pic.url + '" alt="' + esc(S.t('rv.fin.side', { side })) + '" data-zoom="' + esc(JSON.stringify([pic.url])) + '"></div>'
+        : o.state === 'loading' ? '<div class="rv-board db-fin-board db-fin-wait" style="' + place + '" role="status"><span class="spinner" aria-hidden="true"></span><span>' + esc(S.t('rv.fin.loading')) + '</span></div>'
+          : '<div class="rv-board db-fin-board db-fin-wait is-bad" style="' + place + '" role="alert"><span>' + esc(S.t('rv.fin.failed')) + '</span><button type="button" class="btn btn-sm">' + esc(S.t('job.finFile.retry')) + '</button></div>') +
+      '</figure>'), 'finpic');
+    arts[arts.length - 1].after(fig);
+    // on a phone each row is one line that scrolls sideways: the chosen chip scrolled into view
+    fig.querySelectorAll('.na-chips').forEach((row) => { const on = row.querySelector('.na-chip.on'); if (on && row.scrollWidth > row.clientWidth) on.scrollIntoView({ block: 'nearest', inline: 'center' }); });
+    if (o.focus) { const on = fig.querySelectorAll('.na-chips')[1].querySelector('.na-chip.on'); if (on) on.classList.add('db-focus'); }
+    return it;
+  }
+
+  window.DB = { message, words, reviewRows, review, picture, makerName, lower, stepName };
 })();

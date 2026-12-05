@@ -1,0 +1,41 @@
+/* ==========================================================================================================================
+   #340, dashboard Lot C (dc-): the few rules this lot's parts need over today's pages (mock only).
+   Load it AFTER the dashboard's own styles, mock/finish.css and mock/d-shared.css. It restyles no existing class outside the
+   lot's own parts (every rule starts from a `dc-` class or a `[data-d]` part). Tokens only: --ink, --ink-2, --line, --accent.
+   Everything here is "proposed (task 2026-12-05-finishes-letterheads-folders)"; the list is in notes-dc.md.
+   ========================================================================================================================== */
+
+/* ---- (d) the finish prices under today's table, inside the card «قايمة أسعارها» ---- */
+/* the second table starts after a clear gap and a hairline, so the two lists read as two */
+.dc-fp { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
+/* the groups: one row of today's chips between the note and the table (one on at a time) */
+.dc-fp .na-chips { margin: 4px 0 10px; }
+/* the finish mark before the name, inside today's link (one mark, then the full name) */
+.dc-fp .fin-link { display: inline-flex; align-items: center; gap: 7px; }
+/* the colour is the row's small second cell at every width (today's phone card already draws it so) */
+@media (min-width: 1000px) { .dc-fp .fin-prices td:nth-child(2) { color: var(--ink-2); } }
+/* a phone: the name's target is 44 px (d-shared.css, known gap), so the price sits on the name's line, not at the cell's top */
+@media (max-width: 999px) { .dc-fp .fin-prices td:nth-child(3) { align-self: center; } }
+.dc-fp-nokinds { margin: 8px 0 0; }
+
+/* ---- (d) the field an error speaks of: today's focus ring, drawn so that a still picture shows it ---- */
+.dc-focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- (e) the fold «تكلفة التشطيبات» under an item's line in the order's cost box ---- */
+.dc-cost-fold { font-size: 14.5px; font-weight: 400; }
+.dc-cost-fold > summary { font-size: 14.5px; }
+.dc-cost-fold .dc-none { margin: 0; }
+/* the amount is the line's own figure: the page's ink, one unbroken run, at the line's end */
+.dc-cost-lines .pl-end { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dc-cost-lines .dc-amt { color: var(--ink); font-weight: 600; white-space: nowrap; }
+.dc-cost-lines .link-btn { min-height: 40px; }
+@media (max-width: 999px) { .dc-cost-lines .link-btn { min-height: 44px; } }
+
+/* ---- (e) the job's dialog: its lines (today's dl.fin-dl) with a field each ---- */
+.dc-jl { display: grid; gap: 8px; }
+.dc-jl-h { font-size: 14px; font-weight: 700; }
+.dc-jl-dl { align-items: center; }
+.dc-jl-dl dt label { display: block; font-size: 14.5px; font-weight: 400; color: var(--ink); }
+.dc-jl-dl dd { margin: 0; }
+@media (min-width: 1000px) { .dc-jl-dl { grid-template-columns: minmax(0, 1fr) auto; } }
+@media (max-width: 999px) { .dc-jl-dl dd { margin-bottom: 8px; } .dc-jl-dl .fin-in { width: 100%; } }

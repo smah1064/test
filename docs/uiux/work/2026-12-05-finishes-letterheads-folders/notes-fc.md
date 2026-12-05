@@ -19,8 +19,8 @@ NODE_PATH=/opt/node-tools/node_modules node docs/uiux/work/2026-12-05-finishes-l
 ```
 
 It shoots the 11 frames (23 shots), checks every shot by script, builds the 11 sheet pictures (34 files in `img/`)
-and ends with exit code 1 on any fault. About three minutes. Last run (after the merge of 23:45 Cairo): 34 pictures,
-"all clean".
+and ends with exit code 1 on any fault. About three minutes. Last run (after the merge of 23:45 Cairo and after
+Lot A's step 2 in the shared files): 34 pictures, "all clean".
 
 - A few frames only: add the start of their picture names (`... fc-shoot.js f34 f37-ar-360-3`).
 - The sheets only: `... fc-shoot.js --sheets`.
@@ -63,7 +63,7 @@ The numbers are added up from `finish-data.js`, never typed: 250 folders 3,950; 
 | `fc-frames.js` | The 23 shots and the 11 sheets: name, language, width, recipe |
 | `fc-recipes.js` | Each state as steps on today's editor (under 1,000, white, moved, cards, colours, band, word, photo, more, layers, check, outside, back) |
 | `fc-stage.js` | The page-side toolbox: the black card and its packs in the page's memory, painting the finishes on today's canvas, the note, chip, meter, list, sheets, toasts. Its first comment says what is today's and what is the mock's |
-| `fc-parts.js` | Two parts not yet in the shared parts file: the move dialog and the finishes list (see "Asked of Lot A") |
+| `fc-parts.js` | The move dialog (not yet in the shared parts file; see "Asked of Lot A") and the finishes list (the shared `FINISH_PARTS.list` with the lot's two extra lines) |
 | `fc.css` | The lot's own rules: placement only, plus the few looks listed under "Tokens and parts" |
 | `fc-sheet.js` | The sheet pages' layout and their captions in both languages |
 | `fc-f31…f41-*.html`, `fc-s5/s6/s7-strip.html` | 14 pages: each frame's shots side by side with captions; f33 and f35 also carry the part live in HTML |
@@ -83,7 +83,8 @@ Shared files linked and not edited: `finish.css`, `finish-draw.js`, `finish-data
 - **Chip, pill's slot.** `.finish-chip` (shared). `black.layerNote` sits in today's `.gloss-inside-note`, moved to
   the pill's row.
 - **Meter.** Today's `.gloss-meter` (`on-stage` on a phone, `in-panel` on a computer, `in-sheet` in the check
-  sheet), Lot A's row markup, `finish.meter` words, numbers from `FINISH_DATA.letterhead.meter` (30 / 50).
+  sheet), each row the shared `FINISH_PARTS.meterRow`, numbers from `FINISH_DATA.letterhead.meter` (30 / 50).
+- **List.** The shared `FINISH_PARTS.list` in a field of today's panel, title `finish.list`.
 - **Dialogs and toasts.** `POD.ask` and `POD.toast` as they are today (the red toast of f37 is today's error
   toast). The move dialog is today's bottom-sheet dialog with the shared `.foil-sw` cards inside.
 - **Greyed things.** Today's `.swatch.gloss-off`, `.chip.gloss-off`, `.gloss-tag`, `.gloss-why`.
@@ -116,6 +117,28 @@ business cards any more, so today's gloss pill no longer appears on its own on a
 these frames is the mock's), the black business-card paper gone, a HEIC helper, the #349 styles. "Let our team
 place it" appears in none of my frames.
 
+## After Lot A's step 2 in the shared files
+
+I ran the whole shoot again with the new shared files and compared every picture, pixel by pixel, with the ones
+shot before step 2.
+
+- **Gloss on black: nothing changed.** f36-1, f36-2, f37-1 to f37-4, f38 and f39 show the band in raised gloss on
+  the black card exactly as before (the lilac hatch of ruling 20). The two `still()` fixes are for the preview
+  look; every frame of this lot is the editor's layer look and none calls `still()`, so the faint sheen on clear
+  gloss on black is not seen here. It will be seen in the preview frames of the other lots.
+- **The sample address** on the folder's back now reads with «،» (and "," in English) wherever the folder's
+  back shows (f31, f32, f34 to f41). It is a line a few pixels high on a phone: readable only in f38 and f39.
+- **The meter rows** are now the shared `FINISH_PARTS.meterRow` (f37-4, f38, f39): the mark stands beside the
+  words instead of inside them, and a finish under 1% would read 1%. Hot foil's bar is now its counted 2.6%, not
+  the rounded 3% (the words still say 3%).
+- **The list** in f38 and f39 is now the shared `FINISH_PARTS.list`. It has one line for the pack and no line for
+  the paper, so the «كارت أسود» +2,000 line moved from under the pack to under the finish rows (in the part's
+  `extra` slot, with the lamination line). The lines still add up to 21,400.
+- `FINISH_PARTS.sum` and `FINISH_ART.folder({ border: true })` are not used in this lot (no frame of mine has
+  the sheet's rows or Journey E's border).
+- Nothing else moved: outside the address line, the meter rows and the list, every shot is the same to the pixel
+  as before step 2 (the two dialogs, the "more" list and the cards of f35-1 and f36-2 have no change at all).
+
 ## Where I differ from the spec or the check, and questions
 
 For the UX designer (the wording and journeys are his; I changed none):
@@ -132,9 +155,10 @@ For the UX designer (the wording and journeys are his; I changed none):
 5. **The greyed black swatch.** Its name and «من ١٬٠٠٠» are drawn at the end of the paper's name line, so a
    thumb sees why before tapping. Lot B's greyed swatch says it only in its tooltip and name: the two lots differ.
 6. **`black.layerNote` at 360.** Beside the chip it takes two lines in Arabic (and in English).
-7. **The list on a computer (f38).** I added the pack's line (12,000) and «كارت أسود» (+2,000) above the finish
-   rows so the rows add up to the total; the spec does not say. The lamination line uses today's `gloss.included`
-   (the spec gives that line no key). `black.layerNote` is shown above the list, where the layer's note is today.
+7. **The list on a computer (f38).** I added a line «كارت أسود» (+2,000) so the lines add up to the total; the
+   spec does not say. With the shared list it sits under the finish rows; under the pack's line would read
+   better (see "Asked of Lot A"). The lamination line uses today's `gloss.included` (the spec gives that line no
+   key). `black.layerNote` is shown above the list, where the layer's note is today.
 8. **The move dialog's lines** read as one paragraph (no space between them); see "Asked of Lot A".
 
 For the design-system specialist:
@@ -165,6 +189,8 @@ On the checks:
 17. **44 px on a computer.** Today's own check chip (40 px) and pack chips are left out of the 44 px check at
     1366: they are the site's, a pointer's targets, not the mock's.
 18. **f34 has three shots**, not two: the paper row and all the packs do not fit one phone screen.
+19. **f39.** The panel is scrolled so the note and the whole list show; the next label ("How many?") is cut by
+    the buy bar's edge, as any scrolled panel is.
 
 ## The checks
 
@@ -181,13 +207,13 @@ Then I looked at every shot and every sheet myself, the last time after the fina
 
 Drawn with what exists; nothing shared was copied and altered except where said.
 
-1. **`FINISH_PARTS.moveAsk()` and `.list()`**: the move dialog and the finishes list are in the parts sheet
-   (sections 7 and 9) but not in `finish-parts.js`. Mine (`fc-parts.js`) copy that markup; please take them over
-   so Lots B and C draw one thing.
+1. **`FINISH_PARTS.moveAsk()`**: the move dialog is in the parts sheet (section 9) but not in `finish-parts.js`.
+   Mine (`fc-parts.js`) copies that markup; please take it over. (`.list()` came with step 2 and I now use it.)
+   **For `.list()`: a `paper: { name, price }` line under the pack's line**, for the black card; today I put it
+   in `extra`, under the finish rows.
 2. **`FINISH_DATA.money` with a no-break space** between the number and «ج.م.»: the price broke away from its
    currency in the move dialog's price line. I put the no-break space in `fc-parts.js` only.
-3. **One meter-row markup.** Lot A's (`gm-text` with the mark inside, then `gm-tag`) and Lot B's differ; I
-   followed Lot A's.
+3. **One meter-row markup**: done in step 2 (`FINISH_PARTS.meterRow`); I use it.
 4. **A gap between the move dialog's lines** (`.ma-lines li`): they read as one paragraph.
 5. **The folder's meter numbers under `folder`** in `finish-data.js`: I read `letterhead.meter` (30 / 50).
 6. **The greyed swatch's visible reason** (point 5 above): one answer for Lots B and C.
