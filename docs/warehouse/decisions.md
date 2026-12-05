@@ -1291,6 +1291,32 @@ approved; the "Test" lines are filled in as each stage is built.
 - **Tests:** `test/wh-countfirst.test.js`, `test/e2e/wh-ws-countfirst.e2e.js` (Arabic and English, 360 and 1366; the
   storekeeper, a storekeeper who doesn't see quantities, Management, Operations).
 
+### W-104. A receipt note cancelled the same day, corrected after with Management's yes (#294, card 22, #282 F23)
+- **Date / who:** #294 and card 22 (with c12b's «اطلب تصحيح»), Management's approved designs of 4 Dec 2026 sent by the
+  main chat on #202; built by the «Warehouse» chat in the batch OK'd with "Yes go ahead". How it works:
+  `how-it-works.md` §5 «Receiving».
+- **Screens:** the storekeeper's own notes in «آخر أذونات الاستلام» have «الغي الإذن» (today's note, not matched; one
+  question, «لا، سيبه» focused) or, greyed, its reason («الحسابات طابقته مع الفاتورة», «ده من يوم تاني»); an older
+  note has «اطلب تصحيح» (one box per line, «إيه الغلط؟», «ابعت للإدارة»), then «التصحيح مستني الإدارة» and «اسحب
+  الطلب». A cancelled row stays, dimmed, «اتلغى», its quantity struck, with no print or labels. Management's card in
+  «الموافقات» shows each change («١٢ ← ١٠»), what went wrong, and in grey what his yes does.
+- **#282 item 5:** a received quantity is `<bdi dir="ltr">`, so «+١٢» reads with its plus first. **F23:** at 360 the
+  bill-matching card's lines wrap for Management and Finance; nothing goes sideways.
+- **Choices inside the cards (for Management to confirm if he wants otherwise):**
+  - "Matched" means a later match by Finance. A note counted against its bill when it was recorded can still be
+    cancelled or corrected (c12 point 4 and c12b point 2 suggested counting those as matched too).
+  - Management has «الغي الإذن» on his own note the same day, and no «اطلب تصحيح» (no picture for a correction that
+    would apply at once); no buttons on other people's notes.
+  - The new note is dated the old note's day, or today when that month is closed.
+  - A storekeeper who counts blind can cancel the same day; a correction is refused (403).
+- **Not built (each needs its own words or picture):** the reasons' own words (a refusal says the general «في حاجة مش
+  مظبوطة…» with `refused` in the answer); a who/when line on a cancelled row; cancel or correct for other notes; a
+  notice on «اليوم» when Management answers. The «المخزن» home's latest notes still show a cancelled receipt with its
+  «+N» (the home's file, next).
+- **Wiring (main chat to review):** the two routes in `src/roles.js`; `whFixHtml(a)` and its call in
+  `public/js/admin-approvals.js` (marked `// wh:`).
+- **Tests:** `test/wh-receive-cancel.test.js`, `test/e2e/wh-in-cancel.e2e.js`.
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?

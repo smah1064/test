@@ -128,6 +128,8 @@ choice made while building it, with its reason, is in `decisions.md` (W-1…); t
 | `POST /api/admin/warehouse/opening` | `wh.count` | The first count: `{ lines: [{ materialId, variantId, counted }] }`, every line of each item counted, once per item. A storekeeper with «فرق الجرد محتاج موافقة» ticked: 202, waits for Management (the card lists each item's count and what the system had); anyone else: 200 `{ note }`. The month lock applies. |
 | `GET /api/admin/warehouse/receipts` | `wh` | Stage 2: the last 200 receipt notes (each with what still has no bill), the bills with pieces on the way (`toReceive`: billed, on the way, the notes that took from it; no money), the notes waiting for a bill, the parties (with their numbers, W-70). |
 | `POST /api/admin/warehouse/receipts` | `wh.receive` | Stage 2: a receipt note `{ partyId, billId?, lines: [{ materialId, variantId, qty }], note? }` → 201 `{ note }`. Without `billId` it also needs «يستلم قبل ما الفاتورة تتسجل» (403 `whNoEarly`). Only items already first-counted (400 `whNotOpened`). The month lock applies. |
+| `POST /api/admin/warehouse/receipts/:id/cancel` | `wh.receive` | #294: one's own receipt note, the same day, not matched by Finance, none of it used. Refused in a closed month. |
+| `POST /api/admin/warehouse/receipts/:id/fix` | `wh.receive`, approve | Card 22: a correction of one's own older note `{ lines: [{ materialId, variantId, qty }], why }`, waiting for Management; his yes cancels it and records the right numbers. |
 | `POST /api/admin/warehouse/bills/:id/wait` | `payables` | W-76: «المورد هيبعت الباقي» on a bill's item `{ materialId }` → `{ ok, billId, materialId }`: the line leaves the books' «مستني منك»; the bill stays to receive. A bill gone or cancelled: 404 `whBillGone`; nothing short on it for that item (nothing counted yet, or all in): 409 `whNothingShort`. |
 | `POST /api/admin/warehouse/receipts/:id/match` | `wh.receive` | Stage 2: the note's pieces with no bill matched to `{ billId }` (the same supplier's): `{ note, matched }`; nothing to match: 409 `whNothingToMatch`. 2120 is cleared on the later of the bill's day and the note's (today when that month is locked). |
 | `POST /api/admin/bills` (Finance's) | `payables` | Stage 2 (wiring): `receiptId` (optional) matches the new bill to that receipt note of the same supplier (400 `whReceiptGone` otherwise); the answer's `bill.matched` says how many pieces. |
@@ -255,6 +257,15 @@ count. Each item once. **From then on the warehouse runs the item** (stage 2's r
   bill cut or cancelled, or a bill for the extra ends it; so does «المورد هيبعت الباقي» (`whBillWaits`), while no more
   goes missing. The storekeeper never sees it.
 - Always: **1300 = the stock's value**; 2120 = what came in with no bill (tested at every step, `test/wh-receive.test.js`).
+- **A receipt note cancelled or corrected** (#294, card 22, Management's yes of 4 Dec 2026; W-104): whoever recorded a
+  note can cancel it the same day while Finance hasn't matched a bill to it: the bill's pieces go back on the way,
+  pieces with no bill leave the books (the note's day in an open month), the transfers it made are taken back, and the
+  note stays in the list as «اتلغى». After that day, if it is not matched and none of it was used (taken, issued,
+  moved, handed over), they ask for a correction (the right number per line and what went wrong). It waits in
+  «الموافقات»; Management's yes cancels the note and records a new one with the right numbers in the storekeeper's
+  name, against the same bill (if it still stands), dated the old note's day (today if that month is closed); all
+  zeros make no new note. One correction waits per note at most; whoever asked can withdraw it. The server checks it
+  all again when it runs (`cancelReceipt`, `receiptState`).
 
 ### Stock out (stage 2; `src/wh-issue.js`; W-37 to W-41)
 - **Reserved**: every paid, not cancelled order's item that is waiting or printing and has taken nothing holds what
