@@ -4,7 +4,7 @@
 **Written:** 5 Dec 2026, by the UX designer (dashboard side). **Group 7 of the brief**, plus what the team needs to run
 such an order: the plan between makers, the warehouse and the check when it comes back.
 **Names:** exactly those in `names.md` (this folder). **Decisions:** `docs/finishes/plan.md` section 1 and `CLAUDE.md`
-("Finishes on paper", 5 Dec 2026) are decided and not asked again here.
+(“Finishes on paper”, 5 Dec 2026) are decided and not asked again here.
 
 What this spec is not: no layouts, no colours, no new components (every part names today's component to reuse). No
 code. Library documentation was **not** checked: the Context7 server does not connect from this helper (proxy 403), so
@@ -21,7 +21,7 @@ one file, one priced line (`names.md` section 3, thirteen pass ids). A **maker**
 | Who (role) | Device | What they do here | What they see |
 |---|---|---|---|
 | **Operations** «التشغيل» (`review.view`, `review.work`, `production`, `files`, `houses.view`) | phone mostly, desktop at the desk | checks the finishes in «المراجعة», sends the job with its files, plans the steps if two makers, checks the pieces when they come back | everything except amounts |
-| **Management** «الإدارة» (all rights) | phone and desktop | all of the above, plus prices, costs and "who pays" when a remake is our mistake | everything |
+| **Management** «الإدارة» (all rights) | phone and desktop | all of the above, plus prices, costs and “who pays” when a remake is our mistake | everything |
 | **Finance** «الحسابات» (`payables`, `costs.edit`, `orders.amounts`, `wh.items`, `wh.mode`, `wh.prices`) | desktop mostly | types each maker's price per finish from the quote, reads the cost lines per finish on an order, puts a charge right when the bill comes | prices and costs; not the send or the review |
 | **Warehouse** «المخزن» (`wh`, `wh.qty`) | phone, standing | counts the black folder card, hands it over with the job | counts, no prices |
 
@@ -36,39 +36,45 @@ every part is an addition inside one of those.
 
 ## 2. Sample data for the pictures
 
-The customer's-side spec was not in this folder when this was written, so these two orders are ours. If the
-customer's-side spec names its own sample order, use its numbers and names instead and keep the passes below.
-All names are made up. **Every price, pack size above 500 / 250, coverage figure and number of days is a sample**:
-write “sample” / «عينة» beside the frame (outside the screen), as the brief asks.
+**The customer's-side spec's own order** (`ux-spec-customer.md` section 9, written while this spec was being
+written): order **#1042**, customer «منى السيد» / “Mona El Sayed”, two items. All names are made up.
+**Every price, every pack of 1,000 and more, every coverage figure and every number of days is a sample**: said
+so in the sheet's text beside the frame, never drawn inside a screen (the same rule as the customer's side).
+The makers' prices below are ours (what a maker charges us), kept under the customer's-side selling prices.
+Money as the site writes it: “EGP 4,500” / «٤٬٥٠٠ ج.م.».
 
-**Order A, the biggest case (QA's).** #1052 · customer «سما للاستشارات» / “Sama Consulting”.
-«ورق مراسلات (ليترهيد)» / “Letterhead Paper” · white · **5,000 sheets** · one side, «الأمام» / “Front”.
+**Item A, the biggest case (the plan's, QA's).** «ورق مراسلات (ليترهيد)» / “Letterhead Paper” for «روافد
+للاستشارات الهندسية» / “Rawafed Engineering Consultants” · white · **5,000 sheets** · one side, «الأمام» / “Front”
+(in sentences about coverage: «الورقة» / “sheet”, `finish.side.sheet`).
 
 | # in the order of work | Pass (id) | Arabic · English | Coverage (sample) | Maker's price for the pack of 5,000 (sample) |
 |---|---|---|---|---|
-| 1 | printing | الطباعة · Printing | | 4,500 EGP (0.90 a sheet, today's list) |
-| 2 | `spotuv` | لمعة مسطّحة · Flat gloss | 34% | 1,500 EGP |
-| 3 | `raisedgloss` | لمعة بارزة 3D · 3D raised gloss | 4% | 3,000 EGP |
-| 4 | `raisedfoil-gold` | فويل بارز ذهبي · Raised foil, gold | 2% | 4,000 EGP |
-| 5 | `raisedfoil-holo` | فويل بارز هولوجرام · Raised foil, holographic | 1% | 4,500 EGP |
-| 6 | `hotfoil-silver` | بصمة فويل فضي · Hot foil, silver | 3% | 2,500 EGP |
+| 1 | printing | الطباعة · Printing | | EGP 4,500 (0.90 a sheet, today's kind of line) |
+| 2 | `spotuv` | لمعة مسطّحة · Flat gloss (the band at the foot) | 34% | EGP 1,500 |
+| 3 | `raisedgloss` | لمعة بارزة 3D · 3D raised gloss (the company name) | 4% | EGP 2,300 |
+| 4 | `raisedfoil-gold` | فويل بارز ذهبي · Raised foil, gold (the logo) | 2% | EGP 2,900 |
+| 5 | `raisedfoil-silver` | فويل بارز فضي · Raised foil, silver (the line under the header) | 1% | EGP 2,900 |
+| 6 | `hotfoil-holo` | بصمة فويل هولوجرام · Hot foil, holographic (the round seal «معتمد») | 3% | EGP 2,100 |
 | 7 | cutting | القص · Cutting | | in the print price |
 
-Total at one maker: 20,000 EGP. Three foil colours (gold, holographic, silver), both foil kinds, both glosses.
-One warning the customer accepted: flat gloss covers 34% of the side (over 30%). One more for the pictures:
-hot foil, silver has lines thinner than the printer's limit (the limit is a sample until the printer's test).
+Total at one maker: EGP 16,200 (printing 4,500 + finishes 11,700). Three foil colours, both foil kinds, both
+glosses. Two warnings the customer accepted (the customer's-side ids): `pf.finishCover` for flat gloss (34% of the
+sheet, over the sample 30) and `pf.finishText` for the seal's small text in hot foil, holographic.
 
-**Order B, the black folder.** #1053 · customer «مكتب نور الهدى للمحاماة» / “Nour El Hoda Law Office”.
-«فولدرات شركات» / “Presentation Folders” · «كارت أسود» / “Black card” · **1,000 folders** · one side, «من بره» /
-“Outside”. No ink, so no print file.
+**Item B, the black folder.** «فولدرات شركات» / “Presentation Folders” for «بيت الياسمين للتطوير العقاري» / “Bayt
+Al Yasmin Developments” · «كارت أسود» / “Black card” · **1,000 folders** · one piece, «من بره» / “Outside”, with
+two panels («وش الفولدر» / “front”, «ضهر الفولدر» / “back”) and the spine between them. No ink, so no print file.
 
-| # | Pass (id) | Arabic · English | Coverage (sample) | Maker's price for the pack of 1,000 (sample) |
+| # | Pass (id) | Arabic · English | Coverage, front · back (sample) | Maker's price for the pack of 1,000 (sample) |
 |---|---|---|---|---|
-| 1 | `hotfoil-gold` | بصمة فويل ذهبي · Hot foil, gold | 3% | 2,200 EGP |
-| 2 | `hotfoil-white` | بصمة فويل أبيض · Hot foil, white | 6% | 2,000 EGP |
-| 3 | cutting and folding | التقطيع والتطبيق · Cutting and folding | | 3,000 EGP (sample; see 12.1 point 7) |
+| 1 | lamination | السلوفان المط · Matte lamination (set with 3D raised gloss on folders, the #306 rule; a sample until the printer's test) | | in the making price |
+| 2 | `raisedgloss` | لمعة بارزة 3D · 3D raised gloss (the band of petals) | 9% · 9% | EGP 1,800 |
+| 3 | `hotfoil-gold` | بصمة فويل ذهبي · Hot foil, gold (logo, name, address) | 5% · 2% | EGP 1,700 |
+| 4 | `hotfoil-white` | بصمة فويل أبيض · Hot foil, white (the tagline) | 1% · 0% | EGP 1,700 |
+| 5 | cutting and folding | التقطيع والتطبيق · Cutting and folding | | EGP 6,000 for the making (sample; see 12.1 point 7) |
 
-Blank: «كارت أسود للفولدرات» / “Black folder card”, 1,000 cards from our stock (sample: one card a folder).
+Blank: «كارت أسود للفولدرات» / “Black folder card”, 1,000 cards from our stock (sample: one card a folder), 400 on
+the shelf for the “short” frames.
 
 **Makers.** «مطبعة النور» / “Al Nour Press”: printing, flat gloss, 3D raised gloss, raised foil, hot foil (does
 everything; the one-maker frames). «ورشة السلام للتشطيب» / “Al Salam Finishing Workshop”: hot foil only (the
@@ -84,7 +90,8 @@ two-maker frames: Al Nour then does everything except hot foil).
    their coverage, the foil colours and any warning the customer accepted (section 6), and approves as today, or
    sends it back to the customer, or opens it in the editor (`rv.shopEdit`).
 3. Approved, the item is in «الإنتاج». Operations opens its job card (side panel, #78): the pill “5 finishes”, the
-   new row «ترتيب الشغل», the print file and the finish files, one row per pass (section 4.1).
+   new row «ترتيب الشغل», the print file and the finish files, one row per pass (section 4.1). Both items of #1042
+   have their own job card, as today.
 4. She presses «إرسال للمطبعة/الورشة». In the send panel she picks a maker under «لمين؟» (only makers that do all of
    the item's work are offered), the channel, the agreed day; the finish files are listed and always go (4.2).
 5. «إرسال». The server makes every file first; if one fails nothing is sent. WhatsApp opens with the message (4.3),
@@ -138,10 +145,11 @@ Nothing moves; four additions inside today's parts.
 |---|---|
 | «الورق» (today's colour row, the folder's `colorLabel`) | on a black folder: «كارت أسود» and under it `paper.blackcard.help` |
 | «الخامة السادة» / “Blank” (black folder only) | «كارت أسود للفولدرات» + who brings it: “from our stock” / “the printer or workshop brings it” / “bought for this order” (the item's supply mode in «المخزن», section 9) |
-| «ترتيب الشغل» / “Order of work” | a numbered list (`<ol>`): 1. الطباعة 2. لمعة مسطّحة 3. لمعة بارزة 3D 4. فويل بارز ذهبي 5. فويل بارز هولوجرام 6. بصمة فويل فضي 7. القص. Full pass names (`names.md`: a priced line). On a black folder the list starts at the first pass and ends with «التقطيع والتطبيق»; there is no «الطباعة» line. In a plan (section 5) each line carries its maker's name once the step is sent. |
+| «ترتيب الشغل» / “Order of work” | a numbered list (`<ol>`): 1. الطباعة 2. لمعة مسطّحة 3. لمعة بارزة 3D 4. فويل بارز ذهبي 5. فويل بارز فضي 6. بصمة فويل هولوجرام 7. القص. Full pass names (`names.md`: a priced line). On a black folder there is no «الطباعة» line: the list starts at the first pass (or at «السلوفان» when the item has lamination) and ends with «التقطيع والتطبيق». Lamination, where an item has it, is a line of its own after the printing, with no file. In a plan (section 5) each line carries its maker's name once the step is sent. |
 
-The order is **one fixed order for every order**, not typed per order: printing, flat gloss, 3D raised gloss, raised
-foil (colours in the order of `names.md`), hot foil (same), then cutting (and folding). It is a setting the main chat
+The order is **one fixed order for every order**, not typed per order: printing, lamination (if the item has it),
+flat gloss, 3D raised gloss, raised foil (colours in the order of `names.md`), hot foil (same), then cutting (and
+folding). It is a setting the main chat
 keeps beside the finishes' rules, so the printer's test can change it once for everyone (12.3).
 
 **3. The files card (`.na-job-files`)**:
@@ -150,7 +158,8 @@ keeps beside the finishes' rules, so the printer's test can change it once for e
   **one row per pass**, in the order of work. Each row:
   - its number in the order of work and the **full pass name** (Arabic first in Arabic, English in English);
   - the file's name, left to right in both languages, in today's `.na-sku` style (it is a code, not a sentence);
-  - its coverage: “covers 34% of the side”;
+  - its coverage, in the customer's-side words for the side: “covers 34% of the sheet”; on a folder one figure a
+    panel (“front 5% · back 2%”), as the customer's meter counts it, though the file is one page, the whole outside;
   - a small picture of the mask (the shape in black on white), a button that opens it large in `.na-zoom` (#80);
   - two download buttons as today's `.print-files`: «ماسك PDF» (primary, with today's `admin.recommended`
     «موصى به») and «ماسك PNG».
@@ -159,12 +168,12 @@ keeps beside the finishes' rules, so the printer's test can change it once for e
   folders and on a black folder is titled “Cutting and folding guide (no ink)”: lines only (12.1 point 6).
 
 **File names (so the maker cannot mix them up).**
-- The print file keeps today's name (`1052-letterhead-front-cropmarks.pdf`).
+- The print file keeps today's name (`1042-letterhead-front-cropmarks.pdf`).
 - A finish file: `<order>-<product>-<side>_<nn>_<PASS>.pdf`, where `nn` is the pass's number in the order of work
-  (two digits) and `PASS` is the pass id of `names.md` in capitals. Order A:
-  `1052-letterhead-front_02_SPOTUV.pdf`, `…_03_RAISEDGLOSS.pdf`, `…_04_RAISEDFOIL-GOLD.pdf`,
-  `…_05_RAISEDFOIL-HOLO.pdf`, `…_06_HOTFOIL-SILVER.pdf`. Order B: `1053-folders-front_01_HOTFOIL-GOLD.pdf`,
-  `1053-folders-front_02_HOTFOIL-WHITE.pdf`.
+  (two digits) and `PASS` is the pass id of `names.md` in capitals. Item A:
+  `1042-letterhead-front_02_SPOTUV.pdf`, `…_03_RAISEDGLOSS.pdf`, `…_04_RAISEDFOIL-GOLD.pdf`,
+  `…_05_RAISEDFOIL-SILVER.pdf`, `…_06_HOTFOIL-HOLO.pdf`. Item B: `1042-folders-front_02_RAISEDGLOSS.pdf`,
+  `1042-folders-front_03_HOTFOIL-GOLD.pdf`, `1042-folders-front_04_HOTFOIL-WHITE.pdf`.
 - Why this shape: the files sort in the order of work in the maker's folder; the kind of finish and the foil colour
   are in the name itself, in Latin letters every machine and every WhatsApp shows the same; the number matches the
   numbered list in the message. It replaces today's one `_GLOSS` ending.
@@ -181,9 +190,9 @@ note, the button. Changes:
 **«لمين؟»** (`.sc-list` of `.sc` maker cards, none picked first, as today):
 - the help line becomes “The printers & workshops that do all of this item's work”;
 - a maker that does every kind the item needs is offered as today (out now, on time, last job);
-- its price cell (roles with amounts only): the sum, with what it is made of: “Price of this job: 20,000 EGP
-  (printing 4,500 + finishes 15,500)”; if its list has no price for a pass: “No price in their list for: hot foil,
-  silver” (the job still goes; that line is charged 0 until set, today's rule);
+- its price cell (roles with amounts only): the sum, with what it is made of: “Price of this job: EGP 16,200
+  (printing EGP 4,500 + finishes EGP 11,700)”; if its list has no price for a pass: “No price in their list for: hot foil,
+  holographic” (the job still goes; that line is charged 0 until set, today's rule);
 - a maker that makes the product but not every pass is listed under them, not selectable, with what is missing:
   “Al Salam Finishing Workshop doesn't do: printing, flat gloss, 3D raised gloss, raised foil”;
 - if nobody does all of it: one `.na-note warn` “No printer or workshop does all of it. Split it into steps in the
@@ -205,7 +214,7 @@ day is still the one agreed and typed.
 
 **The sample tick** (`houses.needsSample`): unchanged, never ticked by itself.
 
-**The blanks block** (`wh.sd.*`): unchanged. For order B it lists «كارت أسود للفولدرات» × 1,000 when the card is
+**The blanks block** (`wh.sd.*`): unchanged. For item B it lists «كارت أسود للفولدرات» × 1,000 when the card is
 ours; when the maker brings it, today's `wh.sd.nothing`.
 
 **The button**: today's `houses.sendNow` / `wh.sd.sendAnd`. While sending: `houses.sending`. After: today's
@@ -217,7 +226,7 @@ The message keeps today's lines (order, product, code, colour/size, method, opti
 files with their links, how long the links last). Today's single gloss line is replaced by this block, in the
 message's language. Arabic digits in Arabic; file endings stay Latin.
 
-Order A, one maker (Arabic, then English):
+Item A, one maker (Arabic, then English):
 
 ```
 ترتيب الشغل:
@@ -225,12 +234,12 @@ Order A, one maker (Arabic, then English):
 ٢. لمعة مسطّحة (سبوت يو في): الملف اللي آخره _02_SPOTUV
 ٣. لمعة بارزة 3D (سبوت يو في بارز): الملف اللي آخره _03_RAISEDGLOSS
 ٤. فويل بارز ذهبي (فويل 3D): الملف اللي آخره _04_RAISEDFOIL-GOLD
-٥. فويل بارز هولوجرام (فويل 3D): الملف اللي آخره _05_RAISEDFOIL-HOLO
-٦. بصمة فويل فضي (هوت فويل): الملف اللي آخره _06_HOTFOIL-SILVER
+٥. فويل بارز فضي (فويل 3D): الملف اللي آخره _05_RAISEDFOIL-SILVER
+٦. بصمة فويل هولوجرام (هوت فويل): الملف اللي آخره _06_HOTFOIL-HOLO
 ٧. القص
 ملفات التشطيب: كل ملف صفحة واحدة، أسود K100، بنفس مقاس ومكان صفحة الطباعة. الأسود = مكان التشطيب.
 من غير تشطيب في آخر ٣ مم من الحواف.
-الفويل من عندكم: بارز ذهبي، بارز هولوجرام، بصمة فضي.
+الفويل من عندكم: بارز ذهبي، بارز فضي، بصمة هولوجرام.
 ```
 
 ```
@@ -239,24 +248,27 @@ Order of work:
 2. Flat gloss (spot UV): the file ending _02_SPOTUV
 3. 3D raised gloss (raised spot UV): the file ending _03_RAISEDGLOSS
 4. Raised foil, gold (3D foil): the file ending _04_RAISEDFOIL-GOLD
-5. Raised foil, holographic (3D foil): the file ending _05_RAISEDFOIL-HOLO
-6. Hot foil, silver (foil stamping): the file ending _06_HOTFOIL-SILVER
+5. Raised foil, silver (3D foil): the file ending _05_RAISEDFOIL-SILVER
+6. Hot foil, holographic (foil stamping): the file ending _06_HOTFOIL-HOLO
 7. Cutting
 Finish files: each is one page, black K100, the same size and position as the print page. Black = where the finish goes.
 No finish within 3 mm of the edges.
-The foil is yours: raised gold, raised holographic, hot silver.
+The foil is yours: raised gold, raised silver, hot holographic.
 ```
 
-Order B, the black folder:
+Item B, the black folder:
 
 ```
 الورق: كارت أسود حقيقي (مش أسود مطبوع على أبيض). من غير طباعة ومن غير حبر.
 الكارت الأسود: من عندنا، ١٬٠٠٠ كارت رايحين مع الشغلانة.
 ترتيب الشغل:
-١. بصمة فويل ذهبي (هوت فويل): الملف اللي آخره _01_HOTFOIL-GOLD
-٢. بصمة فويل أبيض (هوت فويل): الملف اللي آخره _02_HOTFOIL-WHITE
-٣. التقطيع والتطبيق: ملف «القطعة كلها مفرودة»
+١. السلوفان المط
+٢. لمعة بارزة 3D (سبوت يو في بارز): الملف اللي آخره _02_RAISEDGLOSS
+٣. بصمة فويل ذهبي (هوت فويل): الملف اللي آخره _03_HOTFOIL-GOLD
+٤. بصمة فويل أبيض (هوت فويل): الملف اللي آخره _04_HOTFOIL-WHITE
+٥. التقطيع والتطبيق: ملف «القطعة كلها مفرودة»
 ملفات التشطيب: كل ملف صفحة واحدة، أسود K100، بمقاس القطعة مفرودة. الأسود = مكان التشطيب.
+من غير تشطيب في آخر ٣ مم من الحواف، ولا على الطيّة.
 الفويل من عندكم: بصمة ذهبي، بصمة أبيض.
 ```
 
@@ -264,10 +276,13 @@ Order B, the black folder:
 Paper: real black card (not black printed on white). No printing and no ink.
 The black card: ours, 1,000 cards go with this job.
 Order of work:
-1. Hot foil, gold (foil stamping): the file ending _01_HOTFOIL-GOLD
-2. Hot foil, white (foil stamping): the file ending _02_HOTFOIL-WHITE
-3. Cutting and folding: the file “The whole piece, flat”
+1. Matte lamination
+2. 3D raised gloss (raised spot UV): the file ending _02_RAISEDGLOSS
+3. Hot foil, gold (foil stamping): the file ending _03_HOTFOIL-GOLD
+4. Hot foil, white (foil stamping): the file ending _04_HOTFOIL-WHITE
+5. Cutting and folding: the file “The whole piece, flat”
 Finish files: each is one page, black K100, the size of the piece laid flat. Black = where the finish goes.
+No finish within 3 mm of the edges, or on the fold.
 The foil is yours: hot gold, hot white.
 ```
 
@@ -277,20 +292,21 @@ A plan step (5.3) sends today's stage line, then only its own lines, with what i
 
 ```
 المرحلة ٢ من ٢.
-اتعمل قبل كده على الورق: الطباعة، لمعة مسطّحة، لمعة بارزة 3D، فويل بارز ذهبي، فويل بارز هولوجرام.
+اتعمل قبل كده على الورق: الطباعة، لمعة مسطّحة، لمعة بارزة 3D، فويل بارز ذهبي، فويل بارز فضي.
 المطلوب منكم:
-٦. بصمة فويل فضي (هوت فويل): الملف اللي آخره _06_HOTFOIL-SILVER
+٦. بصمة فويل هولوجرام (هوت فويل): الملف اللي آخره _06_HOTFOIL-HOLO
 ٧. القص
 ```
 
 - The trade name in brackets is the `.sub` name of `names.md`: it is the maker's own word, so it goes to the maker.
 - The files list at the end (today's `• {label}: {url}` lines) follows the same numbers and the same order.
-- The 3 mm band is today's `edgeMm` of the gloss rules. Other limits (a band along a fold, the height of the raised
+- The band's number is the setting the editor checked the design against (`edgeMm`, 3 mm today; the
+  customer's-side spec 6.2 keeps the product's safe line where it is larger). Other limits (a band along a fold, the height of the raised
   gloss, lamination under a finish) are written only when the printer's test gives them (12.3); today's line about
   matte lamination and “about 50 µm” belongs to raised gloss alone and must not be sent for the other finishes.
 - Length: six files with links make a long WhatsApp message. The approved direction (card 4) already noted the
-  limit of a WhatsApp link; the main chat keeps the block above and, if the link is too long, sends the files list
-  as today's fallback (12.1 point 9).
+  limit of a WhatsApp link; the main chat keeps the block above whole and decides what to shorten if the link is
+  too long (12.1 point 9): the order of work and the file endings are the part that must never be cut.
 
 ### 4.4 Screens × states
 
@@ -300,7 +316,7 @@ A plan step (5.3) sends today's stage line, then only its own lines, with what i
 | **Partly loaded** | a row whose picture has not come yet shows its name, file name and buttons; the picture's place stays empty at its final size (no jump) | makers shown before prices: the price cell empty until it comes, as today |
 | **Ready (success)** | every row has its picture, coverage and two buttons | the count line shows; the button is live once a maker is picked (`pr.s.pickFirst` before) |
 | **Not ready: a file is being made** | on that row, in place of the buttons: “Making the file…” (today's `.na-note`); the other rows work | the send does not wait for the pictures: the server makes every file at the send |
-| **A file failed** | on that row: “This file wasn't made.” + «جرّب تاني»; the other rows work | after «إرسال»: nothing is sent; beside the button (today's error place): “The file for “Hot foil, silver” could not be made, so nothing was sent. Try again.” |
+| **A file failed** | on that row: “This file wasn't made.” + «جرّب تاني»; the other rows work | after «إرسال»: nothing is sent; beside the button (today's error place): “The file for “Hot foil, holographic” could not be made, so nothing was sent. Try again.” |
 | **A pass with no shape** (coverage 0: should never pass the editor's checks) | on that row: “No shape for this finish on the design. Open the design, or send it back to Review.” with today's `rv.shopEdit` and `back.open` | the send is refused with the same sentence |
 | **Empty** (an item with no finish) | no pill, no new rows, no finish block: the card is exactly today's | exactly today's |
 | **Not approved yet** | downloads answer 409: today's toast `rv.notApproved` | today's `notApproved` error |
@@ -308,19 +324,17 @@ A plan step (5.3) sends today's stage line, then only its own lines, with what i
 | **Download failed** | today's toast `admin.downloadFailed` | |
 | **No permission** | without `files`: rows show names and pictures, no download buttons (as today's print files). Without `production`: no send button. Without amounts: no prices anywhere | the panel does not open |
 | **Offline** | today's `msg.network` toast on any button; what is on screen stays | `msg.network` beside the button; nothing sent; her choices stay |
-| **Biggest case** | order A: 1 print file + 5 finish rows on one side, at 360: one row a line group (number + name on the first line, file name on the second, coverage and buttons on the third); the file name wraps at the underscores, never cut | 6 files; a maker card with a missing-price line for two passes; the longest pass name “Raised foil, holographic” / «فويل بارز هولوجرام» on one line at 360 |
-| **Black folder** | no print block; the note; 2 finish rows; the guide block; the blank row in the spec | the guide ticked and locked; 2 finish files; the blanks block with the black card |
+| **Biggest case** | item A: 1 print file + 5 finish rows on one side, at 360: one row a line group (number + name on the first line, file name on the second, coverage and buttons on the third); the file name wraps at the underscores, never cut | 6 files; a maker card with a missing-price line for two passes; the longest pass names (“Hot foil, holographic” / «بصمة فويل هولوجرام») on one line at 360 |
+| **Black folder** | no print block; the note; 3 finish rows, each with its two panels' coverage; the guide block; the blank row in the spec | the guide ticked and locked; 3 finish files; the blanks block with the black card |
 
 ### 4.5 Wording
 
-New keys (English · Arabic). Pass names come from `names.md` (`pass.<id>` or `finish.withColour`).
+New keys (English · Arabic). Pass names come from `names.md` (`pass.<id>` or `finish.withColour`). The pill's
+count is the customer's-side `finish.count.*` (تشطيب واحد، تشطيبين، {n} تشطيبات، {n} تشطيب); `{side}` is its
+`finish.side.*` («الورقة», «وش الفولدر», «ضهر الفولدر»). Both are in `ux-spec-customer.md` 8.1 and not repeated.
 
 | Key | English | Arabic |
 |---|---|---|
-| `job.finishes.one` | 1 finish | تشطيب واحد |
-| `job.finishes.two` | 2 finishes | تشطيبين |
-| `job.finishes.few` | {n} finishes | {n} تشطيبات |
-| `job.finishes.many` | {n} finishes | {n} تشطيب |
 | `job.blackcard` | Black card · no printing | كارت أسود · من غير طباعة |
 | `job.blank` | Blank | الخامة السادة |
 | `job.blank.name` | Black folder card | كارت أسود للفولدرات |
@@ -333,7 +347,9 @@ New keys (English · Arabic). Pass names come from `names.md` (`pass.<id>` or `f
 | `job.order.cutFold` | Cutting and folding | التقطيع والتطبيق |
 | `job.finFiles` | Finish files: {side} | ملفات التشطيب: {side} |
 | `job.finFiles.help` | One file for each finish and each foil colour. Black = where the finish goes. | ملف لكل تشطيب ولكل لون فويل. الأسود = مكان التشطيب. |
-| `job.finFile.cover` | covers {pct}% of the side | بيغطي {pct}٪ من الوش |
+| `job.finFile.cover` | covers {pct}% of the {side} | بيغطي {pct}٪ من {side} |
+| `job.finFile.cover2` | {a} {pa}% · {b} {pb}% | {a} {pa}٪ · {b} {pb}٪ |
+| `job.order.lam` | Lamination: {kind} | السلوفان: {kind} |
 | `job.finFile.zoom` | See “{pass}” large | كبّر «{pass}» |
 | `job.finFile.making` | Making the file… | بنجهّز الملف… |
 | `job.finFile.failed` | This file wasn't made. | الملف ده ما اتعملش. |
@@ -412,7 +428,7 @@ Checked in `src/plans.js`, `src/printers.js`, `src/finance.js` and `public/js/ad
 1. **No finish kind exists.** A step's method comes from today's method names (`STEP_PROCESSES`), a maker is
    ticked per product for those same kinds (`kindsOf`, `HOUSE_PROCESSES`), and none of them is a finish. So the
    dashboard cannot say “Al Salam does hot foil”, and the plan cannot have a hot foil step.
-2. **One method per step, five steps at most.** Order A has printing and five passes: six things. One step each
+2. **One method per step, five steps at most.** Item A has printing and five passes: six things. One step each
    would need six steps (`MAX_STEPS = 5`) and six trips back to us, when in real life one maker does several
    passes in one visit.
 3. **A redo touches one step only.** Today a redo sends the same pieces to the same step again. A finish spoiled at
@@ -438,7 +454,7 @@ when a finish is done somewhere else.
   side chips stay for products with more than one side.
 - **Every pass is in exactly one step.** Saving with a pass left out is refused with its name.
 - **The order of work does not change** (4.1): a step can only take passes that come after the earlier steps'
-  passes. Order A in two steps: step 1 printing + passes 2 to 5 at Al Nour; step 2 pass 6 + cutting at Al Salam.
+  passes. Item A in two steps: step 1 printing + passes 2 to 5 at Al Nour; step 2 pass 6 + cutting at Al Salam.
 - **Cutting (and folding) is done by the last maker**, and the message says so in its last line. For folders, when
   the last step is a “Finishes” step at a workshop that cannot cut and fold, a last step «تقطيع وتطبيق» /
   “Cutting and folding” is added (a new step kind with no file but the guide). This needs the main chat and
@@ -476,7 +492,7 @@ Who pays for the earlier steps' second run is question M3; the form itself keeps
 | **Empty (default)** | “Sent as a whole to one printer or workshop: the printing and all the finishes. If a finish is done somewhere else, add a step.” + «ضيف مرحلة», «قسّم الكمية» as today | |
 | **Loading** | today's | the dialog opens filled from the item at once |
 | **Editing** | | steps with their kind and pass chips; today's parts table under them |
-| **Error: a pass in no step** | | under the steps (today's error place): “Hot foil, silver isn't in any step. Put it in a step.”; nothing saved |
+| **Error: a pass in no step** | | under the steps (today's error place): “Hot foil, holographic isn't in any step. Put it in a step.”; nothing saved |
 | **Error: order broken** | | “Printing is the first step.” or “A step can't take a finish that comes before the last step's finishes.” |
 | **Error: no maker for a step** (at send) | | the send panel's `pr.s.noneAll` for that step |
 | **Server errors** (today's) | `planBefore`, `jobMoved`, `planJob` on send | `planSteps` (more than five steps), `houseDue` |
@@ -484,7 +500,7 @@ Who pays for the earlier steps' second run is question M3; the form itself keeps
 | **Not ready** | a step waiting: «مستنية المرحلة ١ ترجع» (`plan.waitStep`), its send button off | a step already sent cannot be changed (today's rule) |
 | **No permission** | without `production`: the card is read-only, no buttons (as today) | does not open |
 | **Offline** | `msg.network` toast; the plan on screen stays | `msg.network` in the dialog; her edits stay |
-| **Biggest case** | order A in three steps (printing + 2 passes · 2 passes · 1 pass + cutting) at 360: one step under the other, the pass names in short form wrapping to two lines | six pass chips wrap to three rows at 360; each chip 44 px high |
+| **Biggest case** | item A in three steps (printing + 2 passes · 2 passes · 1 pass + cutting) at 360: one step under the other, the pass names in short form wrapping to two lines | six pass chips wrap to three rows at 360; each chip 44 px high |
 
 ### 5.6 Wording
 
@@ -528,23 +544,26 @@ finish and no coverage at all** (only the checks' sentences). Added:
 
 1. **Why it is here** (`.rv-reasons`): the new reason “Has finishes: check where each one goes and its foil colour
    before it is made” (question M2), and today's `rv.reason.accepted` when she went on past a warning.
-2. **A facts line** (`.rv-facts`): «التشطيبات: لمعة مسطّحة، لمعة بارزة 3D، فويل بارز ذهبي، فويل بارز هولوجرام،
-   بصمة فويل فضي» (full names, the order of work). On a black folder also «الورق: كارت أسود» with
+2. **A facts line** (`.rv-facts`): «التشطيبات: لمعة مسطّحة، لمعة بارزة 3D، فويل بارز ذهبي، فويل بارز فضي،
+   بصمة فويل هولوجرام» (full names, the order of work). On a black folder also «الورق: كارت أسود» with
    `paper.blackcard.help`.
-3. **A block per side, after today's artwork** (`.rv-art`): «التشطيبات: الأمام» / “Finishes: Front”:
-   - a picture of the side with a row of view chips (`.na-chips`, one on at a time): «التصميم» (the artwork
-     alone), «كل التشطيبات على التصميم» (picked first: every pass drawn over the artwork in its own look, the same
-     looks the customer saw in the editor, from the customer's-side spec), then one chip per pass (that pass alone
-     as a solid shape over a faded artwork). The picture opens large in `.na-zoom`.
+3. **A block per side, after today's artwork** (`.rv-art`): «التشطيبات: الأمام» / “Finishes: Front”, showing
+   **what the customer saw on her proof**, with the same two rows of chips (`.na-chips`, one on at a time in each)
+   and the same words (`ux-spec-customer.md` 4.5 and 8.8):
+   - the view: «التصميم» · «التشطيبات بس» · «التشطيبات فوق التصميم» (picked first here);
+   - the finish: «الكل» (picked first) and one chip per pass, which shows that pass alone in the two finish views;
+   - the picture opens large in `.na-zoom`. Each pass is drawn in its own look (the customer's-side spec's, the UI
+     designer's to draw), never told apart by colour alone;
    - a short table (`.fin-table` look, rows as cards at 360): one row per pass: its number in the order of work,
-     its full name, the foil colour as a small swatch **with its name** (never colour alone), its coverage
-     (“34% of the side”);
-   - one line under it: “All finishes together cover 44% of the side”.
-4. **The accepted warnings** stay in today's checks box (`.rv-checks`, levels `rv.level.*`), each named with its
-   pass: “Flat gloss: covers 34% of the side (over 30%)”. The check ids and their sentences are the
-   customer's-side spec's (`pf.<id>`, as today's `pf.gloss*`); here we only fix the form “{pass}: {check}”.
+     its full name, the foil colour as a small swatch **with its name**, its coverage (“34% of the sheet”; on a
+     folder “front 5% · back 2%”).
+4. **The accepted warnings** stay in today's checks box (`.rv-checks`, levels `rv.level.*`). Their ids and
+   sentences are the customer's-side spec's (`pf.finishText`, `pf.finishGap`, `pf.finishMix`, `pf.finishBig`,
+   `pf.finishCover`, `pf.finishWhite`, `pf.blackPhotos`): each sentence already names its finish, so nothing is
+   added to them here. Item A shows two: flat gloss over the coverage warning number, and the seal's small text in
+   hot foil, holographic.
 5. **On a black folder**: one `.na-note` over the block: “Black card: no ink. Everything on it is a finish.”
-   The «التصميم» chip shows the black card with nothing on it but the finishes.
+   «التصميم» shows the black card with its finishes; «التشطيبات بس» the shapes alone (as on her proof).
 6. **Removed**: everything about the team placing the gloss (the team's part of the card, its reason, its fee).
 
 The actions (`rvActions`: approve, send back to the customer with a note, open in the editor, replace a file) are
@@ -557,16 +576,16 @@ list.
 |---|---|
 | **Empty** (no finish on the item) | the block, the facts line and the reason are not there: today's card |
 | **Loading** | the table at once (names and coverage come with the item); the picture's place at its final size with “Making the finishes' pictures…” |
-| **Partly loaded** | «التصميم» ready, the passes' pictures still coming: their chips show but are off until ready |
+| **Partly loaded** | «التصميم» ready, the finish views still coming: their chips show but are off until ready |
 | **Error** | “The finishes' pictures didn't load.” + «جرّب تاني»; the table and the actions still work; today's `rv.loadFailed` when the whole card fails |
-| **Success** | picture + chips + table + total line |
+| **Success** | picture + the two rows of chips + table |
 | **Not ready** | an item whose customer has not approved her proof yet is not in «المراجعة» (today's rule) |
 | **Accepted warnings** | the reason `rv.reason.accepted` on top; the checks box open, the accepted ones at level “warning”, each with its pass name |
 | **No accepted warnings** | today's `rv.checksPass` |
 | **No permission** | without `review.view` the tab is not there; without `review.work` the card is read-only (as today) |
 | **Offline** | `msg.network` toast on an action; the card stays |
-| **Biggest case** | order A: 7 chips (design, all, 5 passes) scroll sideways in one row at 360 with the chosen one in view; 5 table rows as cards; 2 accepted warnings |
-| **Black folder** | the note; 4 chips (design, all, 2 passes); 2 rows with the swatches “Gold” and “White” (white needs its name and an outline to be seen: the UI designer's, but the name is the rule) |
+| **Biggest case** | item A: 3 view chips, and 6 finish chips (all + 5 passes) that scroll sideways in one row at 360 with the chosen one in view; 5 table rows as cards; 2 accepted warnings |
+| **Black folder** | the note; 4 finish chips (all + 3 passes); 3 rows, each with its two panels' coverage, the foils with the swatches “Gold” and “White” (white needs its name and an outline to be seen: the UI designer's, but the name is the rule) |
 | **Lists** (`rvRow`) | the row's tags gain today's `.na-tag` with the pill text of 4.1 (“5 finishes”) so it can be told from a plain item before opening |
 | **Empty list** | today's `rv.empty` / `rv.mineNone` |
 
@@ -577,18 +596,17 @@ list.
 | `rv.reason.finish` | Has finishes: check where each one goes and its foil colour before it is made | فيه تشطيبات: راجع مكان كل تشطيب ولون الفويل قبل ما يتعمل |
 | `rv.fin.fact` | Finishes: {list} | التشطيبات: {list} |
 | `rv.fin.side` | Finishes: {side} | التشطيبات: {side} |
-| `rv.fin.view.art` | Design | التصميم |
-| `rv.fin.view.all` | All finishes on the design | كل التشطيبات على التصميم |
 | `rv.fin.view.aria` | What to show | اعرض إيه |
-| `rv.fin.cover` | {pct}% of the side | {pct}٪ من الوش |
-| `rv.fin.total` | All finishes together cover {pct}% of the side | كل التشطيبات مع بعض بتغطي {pct}٪ من الوش |
-| `rv.fin.check` | {pass}: {check} | {pass}: {check} |
+| `rv.fin.which.aria` | Which finish | أنهي تشطيب |
+| `rv.fin.cover` | {pct}% of the {side} | {pct}٪ من {side} |
 | `rv.fin.black` | Black card: no ink. Everything on it is a finish. | كارت أسود: من غير حبر. كل اللي عليه تشطيب. |
 | `rv.fin.loading` | Making the finishes' pictures… | بنجهّز صور التشطيبات… |
 | `rv.fin.failed` | The finishes' pictures didn't load. | صور التشطيبات ما اتحملتش. |
 
 Reused: `rv.proof`, `rv.artwork`, `rv.mockup`, `rv.checks`, `rv.checksPass`, `rv.checksNone`, `rv.level.*`,
-`rv.reason.accepted`, `rv.shopEdit`, `rv.empty`, `rv.mineNone`, `rv.loadFailed`, `job.finishes.*`,
+`rv.reason.accepted`, `rv.shopEdit`, `rv.empty`, `rv.mineNone`, `rv.loadFailed`; from the customer's side:
+`gloss.view.art`, `finish.view.only`, `finish.view.over`, `finish.view.all`, `finish.count.*`, `finish.side.*`,
+`pf.finish*`, `pf.blackPhotos`; `job.finFile.cover2`,
 `job.finFile.retry`, `paper.blackcard`, `paper.blackcard.help`, the pass and colour names.
 Retired: `rv.reason.glossTeam` and the team-gloss words.
 
@@ -619,7 +637,7 @@ only for raised foil and hot foil; white only under hot foil; first choice “An
 «أي طريقة»); price for the whole pack; extra working days (optional) with one line of help. A line for one colour
 wins over the “any colour” line. Buttons: today's «احفظ السعر», «شيل السعر ده».
 
-**Each pass is priced on its own**: a job with gold and holographic raised foil takes two lines' prices, even when
+**Each pass is priced on its own**: a job with gold and silver raised foil takes two lines' prices, even when
 both come from one “any colour” line.
 
 **What the days are, and where they go.** Two different things:
@@ -763,7 +781,7 @@ charges' lines without touching the chart of accounts. The main chat confirms (1
 | **Remake** | the remade trip's lines under the first's, with their tag | the second row with its tag |
 | **No permission** | without `costs.edit` / amounts: the box is not shown (as today) | not shown |
 | **Offline** | `msg.network` | `msg.network` |
-| **Biggest case** | order A in two steps and one remake: 5 pass lines + 5 remade lines in the fold; at 360 each line wraps to two (name and maker · amount and tag) | a row with 6 lines |
+| **Biggest case** | item A in two steps and one remake: 5 pass lines + 5 remade lines in the fold; at 360 each line wraps to two (name and maker · amount and tag) | a row with 6 lines |
 
 ### 8.6 Wording
 
@@ -884,8 +902,8 @@ finishes they are replaced by a short list, **one line per pass**, under a headi
    - hot foil: the colour is the one named, in its place, the thin lines complete;
 4. one line for all: no finish on the cut edges, no cracks on the fold (folders), pieces not stuck together;
 5. on a black folder: the card is real black all through (look at the cut edge) and has no ink;
-6. the packing line when a raised finish covers more than 30% of a side or the piece folds: a sheet between the
-   pieces.
+6. the packing line when a finish covers more than its warning number (30% in the samples) or the piece folds: a
+   sheet between the pieces.
 
 **Plain lines, no ticks**: one button, «سليمة ✓», says all of it is fine, as today (and as the approved «كله رجع
 سليم»). Ticking five to ten boxes on a phone for every job would be skipped; what matters is that the lines name
@@ -914,8 +932,8 @@ The ±0.2 mm and the 30% are today's raised-gloss values; the other finishes' li
 | **Server errors** (today's) | `jobMoved`, `ownerOnly` (somebody not Management choosing «علينا إحنا»), `planBefore` |
 | **No permission** | without `production`: the lines show, no buttons (as today) |
 | **Offline** | `msg.network`; her choices in the form stay |
-| **Biggest case** | order A: the count, printing, 5 pass lines, the edges line, the packing line = 9 lines at 360, each pass line two lines high at most; the buttons stay reachable (sticky) |
-| **Black folder** | the count, 2 pass lines (“the foil is gold”, “the foil is white”), the edges and fold line, the black card line |
+| **Biggest case** | item A: the count, printing, 5 pass lines, the edges line, the packing line = 9 lines at 360, each pass line two lines high at most; the buttons stay reachable (sticky) |
+| **Black folder** | the count, 3 pass lines (3D raised gloss, “the foil is gold”, “the foil is white”), the edges line, the fold line, the black card line, the packing line |
 
 ### 10.3 Wording
 
@@ -962,6 +980,9 @@ Reused: `house.back`, `house.backSaid`, `house.checkedOk`, `house.redo`, `house.
 | Stock items, kinds, lines per size × colour, supply modes, recipes, the hand-over block | `src/stock.js` 292-348, 420-425; `public/js/i18n-admin-warehouse-items.js`; `public/js/i18n-admin-warehouse-send.js` |
 | The products today | `src/products.js` 1151-1160 (letterhead: packs 100, 250, 500, one side «الأمام»), 2310-2327 (folders: papers matte white, glossy white, kraft; packs 1 to 250; one side «من بره») |
 | Every reused key exists with the words quoted | `public/js/i18n.js`, `i18n-review.js`, `i18n-admin-finance.js`, `i18n-admin-accounts.js`, `i18n-admin-tools.js`, `i18n-admin-warehouse-items.js`, `i18n-admin-warehouse-send.js`, `i18n-admin-shell.js`, `i18n-admin-roles.js` |
+
+Also read, to keep the two specs one: `ux-spec-customer.md` (its sides and counts 8.1, checks 6 and 8.6, proof
+views 8.8, sample data 9, questions 11, notes 12) and `names.md` with its two changes of 5 Dec (no name changed).
 
 Not checked: nothing was run (no local server was needed), and no library documentation (Context7 does not connect
 from here). The earlier approved work this builds on: `docs/uiux/work/2026-12-05-raised-gloss/` (owner's answers,
@@ -1043,30 +1064,30 @@ Amounts show only where the role sees amounts. Mark sample numbers «عينة» 
 
 | Id | Width | Language | Role | State |
 |---|---|---|---|---|
-| d01 | 1366 | AR | Operations | Job card, order A before sending: the pill, «ترتيب الشغل», the print block, 5 finish rows all ready (the biggest case) |
+| d01 | 1366 | AR | Operations | Job card, item A before sending: the pill, «ترتيب الشغل», the print block, 5 finish rows all ready (the biggest case) |
 | d02 | 360 | AR | Operations | The same |
 | d03 | 1366 | EN | Operations | The same |
 | d04 | 360 | EN | Operations | The same |
-| d05 | 360 | AR | Operations | Job card, order A: one finish row “Making the file…”, one “This file wasn't made.” with «جرّب تاني», three ready |
-| d06 | 360 | AR | Operations | A mask opened large (`.na-zoom`): «فويل بارز هولوجرام», with its name and file name |
-| d07 | 360 | AR | Operations | Job card, order B (black folder): both pills, the blank row, the note “No print file…”, 2 finish rows, the guide block |
+| d05 | 360 | AR | Operations | Job card, item A: one finish row “Making the file…”, one “This file wasn't made.” with «جرّب تاني», three ready |
+| d06 | 360 | AR | Operations | A mask opened large (`.na-zoom`): «بصمة فويل هولوجرام» (the seal), with its name and file name |
+| d07 | 360 | AR | Operations | Job card, item B (black folder): both pills, the blank row, the note “No print file…”, 3 finish rows with the panels' coverage, the guide block |
 | d08 | 1366 | EN | Operations | The same |
-| d09 | 1366 | AR | Management | Send panel, order A, one maker picked, with prices: the sum and “No price in their list for…” on a second maker; two file groups; the count line; the days hint |
-| d10 | 360 | AR | Operations | Send panel, order A, no amounts, ready to send |
+| d09 | 1366 | AR | Management | Send panel, item A, one maker picked, with prices: the sum and “No price in their list for…” on a second maker; two file groups; the count line; the days hint |
+| d10 | 360 | AR | Operations | Send panel, item A, no amounts, ready to send |
 | d11 | 360 | EN | Operations | The same |
 | d12 | 360 | AR | Operations | Send panel: nobody does all of it: the note and «ضيف مرحلة»; the makers listed with what each doesn't do |
 | d13 | 360 | AR | Operations | Send panel after «إرسال» failed: “The file for … could not be made, so nothing was sent. Try again.” |
-| d14 | 360 | AR | Operations | Send panel, order B: the guide ticked and locked, 2 finish files, the blanks block with the black card (400 on the shelf, 600 short), «إرسال وتسليم الخامة السادة» |
-| d15 | 360 | AR | the maker | The WhatsApp message, order A, one maker (4.3) |
+| d14 | 360 | AR | Operations | Send panel, item B: the guide ticked and locked, 3 finish files, the blanks block with the black card (400 on the shelf, 600 short), «إرسال وتسليم الخامة السادة» |
+| d15 | 360 | AR | the maker | The WhatsApp message, item A, one maker (4.3) |
 | d16 | 360 | EN | the maker | The same in English |
-| d17 | 360 | AR | the maker | The WhatsApp message, order B (black folder) |
+| d17 | 360 | AR | the maker | The WhatsApp message, item B (black folder) |
 
 **(b) One maker or several**
 
 | Id | Width | Language | Role | State |
 |---|---|---|---|---|
 | d18 | 360 | AR | Operations | Plan card, default: “Sent as a whole…” with «ضيف مرحلة» |
-| d19 | 1366 | AR | Operations | Plan card, order A in two steps (Al Nour: printing + 4 passes; Al Salam: hot foil, silver + cutting), step 1 back and fine, step 2 waiting to be sent |
+| d19 | 1366 | AR | Operations | Plan card, item A in two steps (Al Nour: printing + 4 passes; Al Salam: hot foil, holographic + cutting), step 1 back and fine, step 2 waiting to be sent |
 | d20 | 360 | AR | Operations | Plan editor: two steps with their pass chips; the error “… isn't in any step. Put it in a step.” |
 | d21 | 360 | EN | Operations | Plan editor, the same, saved state (no error) |
 | d22 | 360 | AR | Operations | Send panel for step 2: only its file listed as going, the others “Done in step 1” |
@@ -1076,14 +1097,14 @@ Amounts show only where the role sees amounts. Mark sample numbers «عينة» 
 
 | Id | Width | Language | Role | State |
 |---|---|---|---|---|
-| d24 | 1366 | AR | Operations | Review card, order A: the reason, the facts line, the finishes block on “All finishes on the design”, 5 rows, the total, 2 accepted warnings |
+| d24 | 1366 | AR | Operations | Review card, item A: the reason, the facts line, the finishes block on «التشطيبات فوق التصميم» and «الكل», 5 rows, 2 accepted warnings |
 | d25 | 360 | AR | Operations | The same |
 | d26 | 360 | EN | Operations | The same |
-| d27 | 360 | AR | Operations | The same with one pass's chip on («بصمة فويل فضي» alone) |
-| d28 | 360 | AR | Operations | Review card, order B: the black card note, 2 rows with the swatches and names “Gold”, “White” |
+| d27 | 360 | AR | Operations | The same on «التشطيبات بس» with one pass's chip on («بصمة فويل هولوجرام» alone) |
+| d28 | 360 | AR | Operations | Review card, item B: the black card note, 3 rows, the foils with the swatches and names “Gold”, “White” |
 | d29 | 1366 | EN | Management | The same |
 | d30 | 360 | AR | Operations | The finishes block loading, and failed with «جرّب تاني» (two halves of one frame) |
-| d31 | 360 | AR | Operations | The «المراجعة» list: two rows, order A with the tag “5 finishes”, order B with “2 finishes” and “Black card · no printing” |
+| d31 | 360 | AR | Operations | The «المراجعة» list: order #1042's two items, item A with the tag “5 finishes”, item B with “3 finishes” and “Black card · no printing” |
 
 **(d) The price list per finish**
 
@@ -1101,19 +1122,19 @@ Amounts show only where the role sees amounts. Mark sample numbers «عينة» 
 
 | Id | Width | Language | Role | State |
 |---|---|---|---|---|
-| d39 | 1366 | AR | Finance | Order A's cost box: the item's line, the parts line with « + تشطيبات», the fold open with 5 pass lines and their source tags |
+| d39 | 1366 | AR | Finance | Item A's cost box: the item's line, the parts line with « + تشطيبات», the fold open with 5 pass lines and their source tags |
 | d40 | 360 | AR | Finance | The same |
 | d41 | 1366 | EN | Finance | The same |
-| d42 | 360 | AR | Finance | Order A not sent yet: lines “from their price list (not sent yet)”, one «من غير سعر: حدده» |
-| d43 | 360 | AR | Management | Order B's cost box: the black card as the blank part, «تقطيع وتطبيق», 2 pass lines, and a remade trip «اتعادت: مش محسوبة تاني» |
-| d44 | 1366 | AR | Finance | Al Nour's jobs: order A's row open into its lines with the total; a second row remade at our cost «اتعادت» |
+| d42 | 360 | AR | Finance | Item A not sent yet: lines “from their price list (not sent yet)”, one «من غير سعر: حدده» |
+| d43 | 360 | AR | Management | Item B's cost box: the black card as the blank part, «تقطيع وتطبيق», 3 pass lines, and a remade trip «اتعادت: مش محسوبة تاني» |
+| d44 | 1366 | AR | Finance | Al Nour's jobs: item A's row open into its lines with the total; a second row remade at our cost «اتعادت» |
 
 **(f) The warehouse**
 
 | Id | Width | Language | Role | State |
 |---|---|---|---|---|
 | d45 | 360 | AR | Warehouse | «الأصناف», chip «خامات سادة»: «كارت أسود للفولدرات» with its count and «قرب يخلص»; no prices |
-| d46 | 1366 | AR | Finance | The item's page: count, held for order #1053, warning level, supply mode, the linked product line, the foil line, suppliers' prices |
+| d46 | 1366 | AR | Finance | The item's page: count, held for order #1042, warning level, supply mode, the linked product line, the foil line, suppliers' prices |
 | d47 | 360 | EN | Warehouse | The item's page as the storekeeper sees it (no prices, the mode locked) |
 | d48 | 360 | AR | Management | The item with the mode «المطبعة/الورشة بتوفّرهم»: nothing on the shelf, nothing held |
 
@@ -1121,19 +1142,20 @@ Amounts show only where the role sees amounts. Mark sample numbers «عينة» 
 
 | Id | Width | Language | Role | State |
 |---|---|---|---|---|
-| d49 | 360 | AR | Operations | Job card, order A back from the maker: «افحص قبل «سليمة ✓»», 9 lines with the small pictures, the two buttons |
+| d49 | 360 | AR | Operations | Job card, item A back from the maker: «افحص قبل «سليمة ✓»», 9 lines with the small pictures, the two buttons |
 | d50 | 1366 | EN | Operations | The same |
-| d51 | 360 | AR | Operations | Order B back: the count, 2 pass lines, the edges and fold lines, the black card line |
+| d51 | 360 | AR | Operations | Item B back: the count, 3 pass lines, the edges and fold lines, the black card line, the packing line |
 | d52 | 360 | AR | Management | The problem form: «المشكلة في إيه؟» chips (two on), the reason, «على حساب مين؟» with «علينا إحنا» |
 | d53 | 360 | AR | Operations | The problem form in a plan, step 2: «إيه اللي هيتعاد؟» with “From the first step” chosen; no «علينا إحنا»; the error “Choose where the problem is.” |
 | d54 | 360 | EN | Operations | The same form without the error |
 
-**54 frames**: 37 at 360 and 17 at 1366; 38 Arabic and 16 English.
+**54 frames**: 40 at 360 and 14 at 1366; 40 Arabic and 14 English.
 
 ## 14. Questions for Management
 
 Checked first: `CLAUDE.md`, `docs/finishes/plan.md` (#339), the owner's answers on #306. None of these is answered
-there. Not asked, because already decided: which products, which finishes and colours, the 1,000 minimum, no team
+there, and none repeats the customer's-side spec's eleven questions (its question 9, lamination set with a finish
+on folders, is what our “lamination” line in the order of work follows). Not asked, because already decided: which products, which finishes and colours, the 1,000 minimum, no team
 placing, prices per finish and per foil colour per pack, no days unless a quote says so, the black card as a
 blank from us or from the printer as the product says, the foil being the printer's, the maker paying for its
 mistake by default, each step coming back to us before the next.
