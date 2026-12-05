@@ -8,6 +8,12 @@ const assert = require('node:assert');
 const G = require('../public/js/gloss-rules');
 const { getProduct } = require('../src/products');
 
+// Since the owner's rule of 5 Dec 2026 (#339) business and folded cards are test-only gloss products (gloss-rules.js
+// TEST_PRODUCTS): no customer gets gloss on them, but the rules are still tested on them until letterheads and folders get
+// finishes (#340). So this file turns them on, as every test app does (`raisedGloss: true`). That they stay off for customers
+// is checked in test/gloss-finishes-339.test.js.
+G.useTestProducts(true);
+
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.01, `${msg || ''} ${a} vs ${b}`);
 
 test('SETTINGS holds the placeholder values of the build file', () => {
@@ -17,7 +23,7 @@ test('SETTINGS holds the placeholder values of the build file', () => {
   });
 });
 
-test('config and sidesFor: business cards and folded cards, nothing for other products', () => {
+test('config and sidesFor: business cards and folded cards (test-only since #339), nothing for other products', () => {
   assert.strictEqual(G.config('tshirt'), null);
   assert.strictEqual(G.config('constructor'), null);
   assert.strictEqual(G.config('bizcards').coverage, 'side');

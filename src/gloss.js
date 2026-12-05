@@ -24,19 +24,33 @@ const round2 = (v) => Math.round(v * 100) / 100;
 /**
  * The ONE switch: true when appOptions.raisedGloss === true (createApp, used by tests) or RAISED_GLOSS=on in the environment.
  * Off by default. (#306, Management 5 Dec: switched off for customers until a printer is confirmed.)
+ * createApp calls this once per app. An app created with `raisedGloss: true` is a TEST app (the shop's server.js never passes
+ * it), so it also turns on the test-only products, business and folded cards (public/js/gloss-rules.js TEST_PRODUCTS; the
+ * owner's rule of 5 Dec 2026, #339, took gloss off them, and his answer the same day kept them for the tests). RAISED_GLOSS=on
+ * never does: switched on for customers, only PRODUCTS offer gloss. (The rules module is one per process: once a test
+ * app has turned them on they stay on in that process. A test of the customers' switch runs in a file of its own:
+ * test/gloss-finishes-339.test.js.)
  */
 function enabled(appOptions) {
-  return Boolean(appOptions && appOptions.raisedGloss === true) || process.env.RAISED_GLOSS === 'on';
+  const testApp = Boolean(appOptions && appOptions.raisedGloss === true);
+  if (testApp) rules.useTestProducts(true);
+  return testApp || process.env.RAISED_GLOSS === 'on';
 }
 
 /**
- * The product as customers' pages get it. Switch off: a copy without the `gloss` option, the `raisedGloss` marker and the
+ * The product as customers' pages get it. Switch off, or a product without gloss data (since 5 Dec 2026 business and folded
+ * cards outside the tests, #339): a copy without the `gloss` option, the `raisedGloss` marker and the
  * team's gloss fee (`glossTeamFee`, and the `glossTeamFeeDefault` src/app.js keeps beside it: #306 second sheet, F3), so no
- * page can show any word or price of it; on: the product unchanged. (#306, Management 5 Dec: hidden everywhere while off;
+ * page can show any word or price of it; on, for a product with gloss data: the product unchanged (a test-only one marked
+ * `glossTest: true`). (#306, Management 5 Dec: hidden everywhere while off;
  * the fee is part of gloss, the main chat asked on #306 that it hide with the option.)
  */
 function forShop(product, on) {
-  if (on || !product) return product;
+  if (!product) return product;
+  // Switched on: a product with gloss data keeps its option (a test-only one is marked `glossTest: true`, so the editor turns
+  // the test products on too: gloss-rules.js useTestProducts). A product without gloss data loses it as when switched off:
+  // business and folded cards still carry the option in src/products.js, but the owner took gloss off them (5 Dec 2026, #339).
+  if (on && rules.config(product.id)) return rules.isTestProduct(product.id) ? { ...product, glossTest: true } : product;
   if (!product.raisedGloss && !(product.options || []).some((o) => o.id === 'gloss') && !('glossTeamFee' in product)) return product;
   const { raisedGloss, glossTeamFee, glossTeamFeeDefault, ...rest } = product; // eslint-disable-line no-unused-vars
   if (rest.options) rest.options = rest.options.filter((o) => o.id !== 'gloss');
@@ -56,8 +70,14 @@ const idOf = (v) => (v && typeof v === 'object' ? v.id : v);
  */
 function problem(product, { color, options } = {}, on) {
   if (!options || typeof options !== 'object') return null;
-  const choice = options && idOf(options.gloss);
-  if (choice == null || choice === '' || choice === 'none') return null;
+  const raw = options.gloss;
+  if (raw == null || raw === '' || raw === 'none') return null;
+  // Only a plain id (text) or the stored { id } object is a gloss choice. Anything else (a list, a number, true…) is refused,
+  // switched on or off: `idOf` read a list as "no gloss chosen" and cleanOptions then turned ["front"] into "front", so a
+  // hand-made order got the gloss at the sample price while it was switched off (QA #322, 5 Dec 2026).
+  const choice = typeof raw === 'string' ? raw : raw && typeof raw === 'object' && !Array.isArray(raw) && typeof raw.id === 'string' ? raw.id : null;
+  if (choice === null) return 'badOption';
+  if (choice === '' || choice === 'none') return null;
   if (!on) return 'badOption';
   const cfg = product && rules.config(product.id);
   if (!cfg || !product.raisedGloss) return 'badOption';

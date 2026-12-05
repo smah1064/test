@@ -120,6 +120,8 @@ const T = {
     stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
     // (#286: one message for several pieces: the order said once, then each piece.)
     orderPieces: (o, n) => `*Order:* ${o} · ${n === 1 ? '1 piece' : `${n} pieces`}`,
+    // (#286 S1: pieces of several orders in one message: the total first, then each order under its own line.)
+    ordersTotal: (p, m) => `*Total:* ${p} pieces from ${m} orders`,
     pieceOf: (i, n, p) => `*Piece ${i} of ${n}: ${p}*`,
     names: (x) => `📋 Names ${x.from}–${x.to} of ${x.of} (this part only)${x.list.length ? `: ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}` : ''}.`,
   },
@@ -136,7 +138,8 @@ const T = {
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
     due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
     stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
-    orderPieces: (o, n) => `*الطلب:* ${o} · ${n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : n <= 10 ? `${digits(n, 'ar')} قطع` : `${digits(n, 'ar')} قطعة`}`,
+    orderPieces: (o, n) => `*الطلب:* ${o}، ${arPieces(n)}`,
+    ordersTotal: (p, m) => `*المجموع:* ${arPieces(p)} من ${m === 2 ? 'طلبين' : m <= 10 ? `${digits(m, 'ar')} طلبات` : `${digits(m, 'ar')} طلب`}`,
     pieceOf: (i, n, p) => `*القطعة ${digits(i, 'ar')} من ${digits(n, 'ar')}: ${p}*`,
     names: (x) => `📋 الأسماء ${digits(x.from, 'ar')}–${digits(x.to, 'ar')} من ${digits(x.of, 'ar')} (الدفعة دي بس)${x.list.length ? `: ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}` : ''}.`,
   },
@@ -196,6 +199,8 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
 const cm = (inches) => Math.round(inches * 2.54 * 10) / 10;
 /** Digits in the message language: Arabic-Indic in Arabic, Latin in English. */
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+/** «قطعة واحدة» «قطعتين» «٣ قطع» … «١١ قطعة». */
+const arPieces = (n) => (n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : n <= 10 ? `${digits(n, 'ar')} قطع` : `${digits(n, 'ar')} قطعة`);
 const digits = (v, lang) => (lang === 'ar' ? String(v).replace(/\d/g, (d) => ARABIC_DIGITS[d]).replace(/(\S)\.(\S)/g, '$1٫$2') : String(v));
 /** A count with its thousands mark: «١٠٬٠٠٠» / "10,000" (QA #149: the printer read «١٠٠٠٠ نسخة»). */
 const countDigits = (n, lang) => (Number.isInteger(Number(n)) ? digits(Number(n).toLocaleString('en-US').replace(/,/g, lang === 'ar' ? '٬' : ','), lang) : digits(n, lang));
@@ -284,6 +289,8 @@ const packCount = (item) => { const en = packCountText(item, 'en'); return en ? 
  * (QA 25 Nov), so the Arabic comma joins them there.
  */
 const colourSize = (color, size, lang) => [pick(color && color.name, lang), pick(size && size.label, lang)].filter(Boolean).join(lang === 'ar' ? '، ' : ' · ');
+/** #345: an Arabic message never keeps a « · » beside a digit (a size stored as «نتيجة واحدة · 2027» before the fix). */
+const noDotByDigit = (text, lang) => (lang === 'ar' ? String(text).replace(/\s*·\s*(?=[0-9\u0660-\u0669])|(?<=[0-9\u0660-\u0669])\s*·\s*/g, '، ') : text);
 
 /**
  * Embroidery: the thread colours in the order they are sewn, named in the message language with their hex
@@ -385,7 +392,7 @@ function jobLines(order, item, design, lang) {
 
 function whatsappText({ house, order, item, design, files, note, lang, expires, due, stage }) {
   const t = T[lang];
-  return [
+  return noDotByDigit([
     t.hello(house.name),
     t.intro,
     '',
@@ -403,7 +410,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     '',
     t.expires(dayText(expires.slice(0, 10), lang)),
     t.thanks,
-  ].join('\n');
+  ].join('\n'), lang);
 }
 
 /**
@@ -414,28 +421,60 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
 function whatsappTextMany({ house, order, pieces, note, lang, expires, due, needsSample }) {
   const t = T[lang];
   const n = pieces.length;
-  const blocks = pieces.flatMap((p, i) => [
+  // #286 S1 (Management's yes, 5 Dec): pieces of several orders. Each piece may carry its own `order`; the orders come in
+  // the order the pieces are given (the server sorts them by order number). One order: today's message, character for
+  // character.
+  const orderOf = (p) => p.order || order;
+  const orders = [];
+  for (const p of pieces) if (!orders.some((o) => o.id === orderOf(p).id)) orders.push(orderOf(p));
+  const block = (p, i) => [
     t.pieceOf(i + 1, n, pick(p.item.productName, lang)),
     ...(p.stage ? [`${t.stage(p.stage)}`, ...(p.stage.names ? [t.names(p.stage.names)] : [])] : []),
-    ...jobLines(order, p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
+    ...jobLines(orderOf(p), p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
     `*${t.files}:*`,
     ...p.files.map((f) => `• ${f.label}: ${f.url}`),
     '',
-  ]);
-  return [
-    t.hello(house.name),
-    t.intro,
-    '',
-    ...(isExpress(order) ? [`*${t.express(dayText(order.delivery.by, lang))}*`, ''] : []),
-    ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
-    t.orderPieces(order.number, n),
-    '',
-    ...blocks,
+  ];
+  const tail = [
     ...(note ? [`*${t.note}:* ${note}`, ''] : []),
     ...(needsSample ? [`*${t.sample}*`, ''] : []),
     t.expires(dayText(expires.slice(0, 10), lang)),
     t.thanks,
-  ].join('\n');
+  ];
+  if (orders.length <= 1) {
+    const one = orders[0] || order;
+    return noDotByDigit([
+      t.hello(house.name),
+      t.intro,
+      '',
+      ...(isExpress(one) ? [`*${t.express(dayText(one.delivery.by, lang))}*`, ''] : []),
+      ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
+      t.orderPieces(one.number, n),
+      '',
+      ...pieces.flatMap(block),
+      ...tail,
+    ].join('\n'), lang);
+  }
+  let i = 0;
+  const perOrder = orders.flatMap((o) => {
+    const mine = pieces.filter((p) => orderOf(p).id === o.id);
+    return [
+      t.orderPieces(o.number, mine.length),
+      ...(isExpress(o) ? [`*${t.express(dayText(o.delivery.by, lang))}*`] : []),
+      '',
+      ...mine.flatMap((p) => block(p, i++)),
+    ];
+  });
+  return noDotByDigit([
+    t.hello(house.name),
+    t.intro,
+    '',
+    t.ordersTotal(n, orders.length),
+    '',
+    ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
+    ...perOrder,
+    ...tail,
+  ].join('\n'), lang);
 }
 
 function emailBody({ house, order, item, design, files, note, lang, expires, attached, due, stage }) {

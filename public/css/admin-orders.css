@@ -495,7 +495,7 @@ html[dir=rtl] #house-map .pr-chev { transform: scaleX(-1); }
 .queue-row .job-lines .jl-late { color: var(--bad, #c62828); font-weight: 700; }
 .queue-row .job-lines .link-btn { display: inline-flex; align-items: center; min-height: 28px; padding: 0; font-weight: 700; }
 .queue-row .job-lines .ord-tag.is-complete { color: var(--ok, #138a4a); font-weight: 700; }
-.queue-row .job-lines .jl-redo { color: var(--warn, #b26b00); font-weight: 700; }
+.queue-row .job-lines .jl-redo { color: var(--tone-warn-ink, #6b4a00); font-weight: 700; } /* (#347: #b26b00 was 4.2:1 on white, under the 4.5:1 text keeps) */
 /* (Plain words in the line, not tags: the gift, the pieces, the sample, imported.) */
 .queue-row .job-lines :is(.gift-tag, .qty-pieces, .sample-pill, .import-pill, .proc-tag, .house-step, .house-days, .house-sample) { display: inline; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; font-weight: inherit; white-space: normal; }
 .queue-row .job-lines .gift-tag { color: #9f2f12; font-weight: 700; }
@@ -518,6 +518,10 @@ body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax
 .q-pick-row b, .q-pick-row small { display: block; }
 .q-pick-files + .q-pick-files { margin-top: 10px; }
 .q-pick-fh { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+/* #286 S1: one group per order: «POD-1029، قطعة واحدة» then its express tag or its customer's day, on its own line. */
+.q-pick-order + .q-pick-order { margin-top: 10px; }
+.q-pick-order .q-pick-day { display: block; }
+.q-pick-order .q-pick-day .na-tag { font-size: 13px; font-weight: 700; }
 .q-pick-form { border: 0; margin: 0; padding: 0; min-width: 0; }
 @media (max-width: 999px) {
   body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax(0, 1fr); }
@@ -539,14 +543,6 @@ body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax
 /* The rows' buttons in «مستني يتبعت»: the dashboard's focus ring (2 px accent, offset 2), as the tick beside them. */
 body.na #tab-queue .queue-row .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* #329 (Management's yes, 5 Dec 2026). R3a: pieces of two orders ticked: the reason first, «ابعتهم مع بعض» held but
-   still reachable (aria-disabled, not disabled), its ring readable. R2: the single panel says why it opened alone. */
-.btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
-.btn[aria-disabled="true"]:focus-visible { opacity: .75; outline: 2px solid var(--accent); outline-offset: 2px; }
-.q-pickbar .q-pick-why { flex: 1 1 100%; margin: 0; }
-@media (max-width: 999px) {
-  .q-pickbar.q-pick-two .q-pick-n { flex: 1 1 100%; order: 0; }
-  .q-pickbar.q-pick-two .q-pick-why { order: 1; padding: 0; background: none; border: 0; color: var(--ink-3); font-size: 13px; }
-  .q-pickbar.q-pick-two .btn { order: 2; flex: 1 1 0; white-space: normal; }
-}
+/* #329 (Management's yes, 5 Dec 2026). R2: the single panel says why it opened alone. (R3a's held button went with
+   #286 S1: pieces of several orders are sent together.) */
 .na-job-head .na-pick-alone { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; }

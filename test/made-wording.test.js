@@ -47,7 +47,7 @@ test('the guarantee is neutral for everyone; the slogans stay', () => {
     assert.doesNotMatch(S[k][1], /المطبوع|نطبع/, k);
     assert.doesNotMatch(S[k][0], /reprint|the print doesn't/i, k);
   }
-  assert.match(S['guar.add'][1], /لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك/);
+  assert.match(S['guar.add'][1], /لو القطعة مش زي التصميم، بتتعمل تاني ببلاش أو ترجعلك فلوسك/);
 });
 
 test('the pages choose: one product (editor, design page) by setMade, several items (cart, order, proof) per item', () => {
@@ -68,9 +68,9 @@ test('the pages choose: one product (editor, design page) by setMade, several it
   assert.match(read('public/js/proof-page.js'), /statusText\(d\.status, d\.proof\)/);
 });
 
-test('emails: an order with a made piece says «نعمل», a made piece\'s proof says «التنفيذ»; the guarantee is neutral', () => {
+test('emails: an order with a made piece says «هتتعمل» (passive), a made piece\'s proof says «التنفيذ»; the guarantee is neutral', () => {
   const src = read('src/notify.js');
-  assert.match(src, /thanksBodyMade: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك/);
+  assert.match(src, /thanksBodyMade: 'شكرًا لطلبك! استلمنا طلبك، وكل قطعة فيه هتتعمل مخصوص ليك/); // (Management, 5 Dec: passive)
   assert.match(src, /madeOrder\(order\) \? t\.thanksBodyMade : t\.thanksBody/);
   assert.match(src, /قبل التنفيذ/);
   assert.match(src, /guarHow: \(n, wa, mail\) => `لو القطعة مش زي التصميم/);

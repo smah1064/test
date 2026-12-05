@@ -98,23 +98,23 @@ const EXPECT = {
   },
   on: {
     ar: {
-      home: ['بنوصّل لأي مكان في مصر', 'بتدفع مقدّمًا وانت بتطلب، بفودافون كاش أو إنستاباي، ومفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع مقدّمًا', 'فودافون كاش أو إنستاباي', 'ضمان ٧ أيام', 'نعملهالك تاني أو ترجعلك فلوسك'], // (the guarantee in words for every piece: owner, 28 Nov)
-      design: ['والدفع مقدّمًا وقت الطلب.', 'مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
+      home: ['بنوصّل لأي مكان في مصر', 'بتدفع مقدّمًا وانت بتطلب، بفودافون كاش أو إنستاباي، ومفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع مقدّمًا', 'فودافون كاش أو إنستاباي', 'ضمان ٧ أيام', 'بتتعمل تاني أو ترجعلك فلوسك'], // (the guarantee in words for every piece: owner, 28 Nov)
+      design: ['والدفع مقدّمًا وقت الطلب.', 'مضمون: لو القطعة مش زي التصميم، بتتعمل تاني ببلاش أو ترجعلك فلوسك.'],
       cart: ['الدفع مقدّمًا وقت الطلب', 'مفيش حاجة تدفعها للمندوب لما الطلب يوصلك.', 'ادفع بتحويل فودافون كاش أو إنستاباي.', 'ضمان استرجاع الفلوس', 'لو القطعة مش زي التصميم'],
       // (Paid in advance: what to pay, where and "I've paid". QA #24 / #30.)
       order: ['مستنيين تحويل', 'shop@instapay', 'بعتّ التحويل', 'ضمان استرجاع الفلوس', 'على واتساب أو الإيميل خلال ٧ أيام من ما الطلب يوصلك', 'تفاصيل الضمان'],
       invoice: ['الدفع مقدّمًا', 'المبلغ المطلوب'],
       photos: ['🧾 الدفع مقدّمًا وقت الطلب: فودافون كاش أو إنستاباي'],
-      editor: ['مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
+      editor: ['مضمون: لو القطعة مش زي التصميم، بتتعمل تاني ببلاش أو ترجعلك فلوسك.'],
     },
     en: {
       home: ['Delivered anywhere in Egypt.', 'You pay in advance when you order, by Vodafone Cash or InstaPay', 'Pay in advance', 'Vodafone Cash or InstaPay', '7-day guarantee', 'Made again or your money back'],
-      design: ['Pay when you order.', 'Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.'],
+      design: ['Pay when you order.', 'Guaranteed: if the piece doesn\'t match your design, it is made again free or you get your money back.'],
       cart: ['Pay when you order', 'Nothing to pay the courier when your order arrives.', 'Pay by Vodafone Cash or InstaPay transfer.', 'Money-back guarantee', 'if the piece doesn\'t match the design'],
       order: ['Waiting for your transfer of', 'shop@instapay', 'I have sent it', 'Money-back guarantee', 'on WhatsApp or by email within 7 days of delivery', 'Guarantee details'],
       invoice: ['Payment in advance', 'Amount due'],
       photos: ['🧾 Pay in advance, when you order: Vodafone Cash or InstaPay'],
-      editor: ['Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.'],
+      editor: ['Guaranteed: if the piece doesn\'t match your design, it is made again free or you get your money back.'],
     },
   },
 };
@@ -125,7 +125,7 @@ const GUARANTEE_PAGE = {
     'القطعة مش زي البروفة: الألوان مختلفة بشكل واضح، أو جزء من التصميم مقصوص، أو التصميم مش واضح، أو في مكان غلط.',
     'القطعة وصلت بايظة، أو وصلك حاجة غير اللي طلبتها',
     'لو غيّرت رأيك: كل قطعة بتتعمل مخصوص لشخص واحد',
-    'نعملك القطعة تاني ببلاش، أو ترجعلك فلوسك.',
+    'القطعة تتعمل تاني ببلاش، أو ترجعلك فلوسك.',
     'خلال ٧ أيام من يوم ما الطلب يوصلك.',
     'صوّر القطعة صورة واضحة.',
     'ابعتها مع رقم الطلب على واتساب أو بالإيميل',

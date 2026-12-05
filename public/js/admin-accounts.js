@@ -94,7 +94,6 @@ window.AdminAccounts = (() => {
       else if (m === 'DELETE' && /^\/api\/admin\/expenses\/[^/]+$/.test(path)) out.deletes[decodeURIComponent(path.split('/').pop())] = a;
       else if (m === 'PUT' && /^\/api\/admin\/pricing\/[^/]+$/.test(path)) out.prices[decodeURIComponent(path.split('/').pop())] = a;
       else if (m === 'PUT' && path === '/api/admin/delivery-prices') out.delivery = a;
-      else if (m === 'PUT' && path === '/api/admin/gloss-team-fee') out.gfee = a; // (#306 P1)
       else if (m === 'PUT' && path === '/api/admin/accounts/settings') out.ship = a;
     }
     return out;
@@ -170,7 +169,6 @@ window.AdminAccounts = (() => {
     if (acc.view === 'prices') jobs.push(H.api('/api/admin/pricing').then((r) => { acc.pricing = r; }));
     if (acc.view === 'settings') {
       jobs.push(H.api('/api/admin/delivery-prices').then((r) => { acc.dlv = r; }));
-      jobs.push(H.api('/api/admin/gloss-team-fee').then((r) => { acc.gfee = r; }).catch(() => { acc.gfee = null; })); // (#306 P1)
       if (owner()) jobs.push(H.api('/api/admin/pay-settings').then((r) => { acc.pay = r; }));
     }
     if (acc.view !== 'overview') jobs.push(loadWaiting());
@@ -302,7 +300,8 @@ window.AdminAccounts = (() => {
   // (Costed from the finance panel too: materials taken from stock, a printing house's charge, or both. QA, 29 Nov.)
   const SRC = { actual: 'acc.src.actual', order: 'acc.src.order', current: 'acc.src.current', stock: 'acc.src.stock', house: 'acc.src.house', real: 'acc.src.real' };
   // (QA #325: an embroidered-only item's workshop charge is embroidery, not printing.)
-  const srcKey = (i) => (i.costSource === 'house' && i.costParts && !Number(i.costParts.print) && Number(i.costParts.embroidery) ? 'acc.src.houseEmb' : SRC[i.costSource] || 'acc.src.current');
+  // (QA #325 follow-up: printing and embroidery both charged by printers or workshops: the words name both, not printing alone.)
+  const srcKey = (i) => (i.costSource === 'house' && i.costParts && Number(i.costParts.embroidery) ? (Number(i.costParts.print) ? 'acc.src.houseBoth' : 'acc.src.houseEmb') : SRC[i.costSource] || 'acc.src.current');
   /** ni: «اتعمل ومفيش حساب للمطبعة/الورشة» on an order and its item (§3.3 point 3). */
   const noHouseTag = () => `<span class="na-tag amber acc-nohouse-tag" data-acc-nohouse>${esc(t('acc.noHouse.tag'))}</span>`;
   /** A real cost as typed and sent for an owner's approval (kept in its box until decided), else the saved one. */
@@ -320,7 +319,7 @@ window.AdminAccounts = (() => {
     const costsRo = can('costs.edit') ? '' : ' disabled';
     const items = o.items.map((i) => `
       <div class="acc-cost-line" data-line="item:${esc(i.id)}">
-        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(srcKey(i)))})</small></span>
+        <span class="acc-cost-what">${i.noHouseCharge ? `${noHouseTag()} ` : ''}${line(tr(i.productName))}${i.size && i.size.label ? `${SEP()}${line(tr(i.size.label))}` : ''}${i.sides > 1 ? `${SEP()}${esc(t('acc.sides', { n: num(i.sides) }))}` : ''}${SEP()}${money(i.price)}<small>${esc(t('acc.realCostItem'))}${i.costParts ? `${SEP()}${esc(t(!Number(i.costParts.print) && Number(i.costParts.embroidery) ? 'acc.partsNoPrint' : i.costSource === 'stock' || i.costSource === 'real' ? 'acc.partsMat' : 'acc.parts', { blank: money(i.costParts.blank), print: money(i.costParts.print), other: money(i.costParts.other) }) + (Number(i.costParts.embroidery) ? t('acc.partsEmb', { emb: money(i.costParts.embroidery) }) : '') + (Number(i.costParts.supply) ? t('acc.partsSupply', { v: money(i.costParts.supply) }) : '') + (Number(i.costParts.packaging) ? t('acc.partsPack', { v: money(i.costParts.packaging) }) : ''))}` : ''} (${esc(t(srcKey(i)))})</small></span>
         <input type="text" inputmode="decimal" autocomplete="off" data-num data-min="0" dir="ltr" value="${esc(boxNum(typedCost('item:' + i.id, i.costSource === 'actual' ? i.cost : '')))}" placeholder="${esc(boxNum(i.cost))}" data-acc-item-cost="${esc(i.id)}" aria-label="${esc(t('acc.realCost'))}: ${esc(tr(i.productName))}"${costsRo}>
       </div>`).join('');
     return `<div class="acc-costs">${items}
@@ -879,7 +878,6 @@ window.AdminAccounts = (() => {
     const w = acc.waiting.delivery;
     $('dlvp-wait').hidden = !w;
     $('dlvp-wait').innerHTML = w ? `<p class="na-note warn acc-wait-line"><span>${esc(t('acc.dlv.waiting', { what: listed(tr(w.summary)) }))}</span> <button class="btn btn-sm" type="button" data-acc-withdraw="${esc(w.id)}" data-what="">${esc(t('acc.wd.btn'))}</button></p>` : '';
-    renderGlossFee(mayDlv);
     // Paying by transfer: Management only (it decides where customers' money goes).
     $('acc-pay').hidden = !owner();
     if (owner() && acc.pay) {
@@ -891,37 +889,6 @@ window.AdminAccounts = (() => {
       // (While neither is saved, customers can't order with payment in advance: today the orders screen said so only.)
       $('payset-none').hidden = Boolean(String(acc.pay.wallet || '').trim() || String(acc.pay.instapay || '').trim());
     }
-  }
-  /**
-   * #306 P1 (Management's yes, 5 Dec): the team's gloss fee, a copy of the delivery prices' form: Management saves at once,
-   * a Finance member's change waits for him («اسحب الطلب» beside it), someone who may only look sees it disabled.
-   */
-  function renderGlossFee(may) {
-    setWords($('gfee-help'), owner() || !may ? 'gfee.help' : 'gfee.helpTeam');
-    setWords($('gfee-save'), owner() ? 'acc.save' : 'acc.send');
-    $('gfee-save').hidden = !may;
-    const box = $('gfee-fee');
-    box.disabled = !may || !acc.gfee;
-    if (acc.gfee && !acc.gfeeTyped && document.activeElement !== box) { box.value = boxNum(acc.gfee.fee); box.setCustomValidity(''); }
-    const w = acc.waiting.gfee;
-    $('gfee-wait').hidden = !w;
-    $('gfee-wait').innerHTML = w ? `<p class="na-note warn acc-wait-line"><span>${esc(t('gfee.waiting', { what: listed(tr(w.summary)) }))}</span> <button class="btn btn-sm" type="button" data-acc-withdraw="${esc(w.id)}" data-what="">${esc(t('acc.wd.btn'))}</button></p>` : '';
-  }
-  async function saveGlossFee() {
-    const box = $('gfee-fee');
-    if (!H.checkNum(box)) return void box.reportValidity();
-    if (!(await sureOfCommas([box]))) return;
-    const fee = Number(H.numValue(box));
-    // (0: our team's time for nothing: asked first, as the delivery prices' 0. #306 P1, Q3.)
-    if (fee === 0 && !(await H.ask({ title: t('gfee.zeroTitle'), note: t('gfee.zeroNote'), fields: [], ok: t('gfee.zeroOk') }))) return;
-    try {
-      await H.api('/api/admin/gloss-team-fee', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: JSON.stringify({ fee }) });
-      H.toast(t('gfee.saved'));
-    } catch (err) {
-      if (!H.sentForApproval(err)) { if (err.status !== 401) H.toast(err.message, 'error'); return; }
-    }
-    acc.gfeeTyped = false;
-    await refresh();
   }
   /** The server's summary in Arabic without «·» between parts. */
   const listed = (s) => (ar() ? String(s || '').replace(/ [·—] /g, '، ') : String(s || ''));
@@ -1094,7 +1061,6 @@ window.AdminAccounts = (() => {
         return void renderPrices();
       }
       if (Object.values(DLVP).includes(el.id)) acc.dlvTyped = true;
-      if (el.id === 'gfee-fee') acc.gfeeTyped = true; // (#306 P1)
       if (PAYSET.includes(el.id)) acc.payTyped = true;
     });
     root.addEventListener('change', (e) => {
@@ -1155,7 +1121,6 @@ window.AdminAccounts = (() => {
       });
     });
     $('acc-dlv').addEventListener('submit', (e) => { e.preventDefault(); saveDelivery(); });
-    $('acc-gfee').addEventListener('submit', (e) => { e.preventDefault(); saveGlossFee(); }); // (#306 P1)
     $('acc-pay').addEventListener('submit', (e) => { e.preventDefault(); savePay(); });
     // A computer turned into a phone (or back): the lists are drawn for it.
     const mq = window.matchMedia('(max-width: 999px)');

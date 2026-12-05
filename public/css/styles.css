@@ -580,7 +580,9 @@ html[dir="rtl"] details.pgroup:not([open]) > summary::after { transform: rotate(
   body.sheet-product #sec-check { display: block; }
 }
 .print-files-block { margin-bottom: 14px; }
-.print-files .rec { font-weight: 500; opacity: .85; }
+.print-files .rec { font-weight: 500; opacity: .85; flex-shrink: 0; white-space: nowrap; }
+/* (#349: a long label wraps; the «· موصى به» tag stays whole, beside it or on the line under it, never a word a line.) */
+.print-files .btn:has(.rec) { flex-wrap: wrap; }
 
 
 /* ---------- Floating bar next to the selection ---------- */

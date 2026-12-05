@@ -12,7 +12,7 @@
     // The order page's help box.
     'help.title': ['Need help with your order?', 'محتاج مساعدة في طلبك؟'],
     'help.itemRow': ['I have a problem with an item', 'عندي مشكلة في قطعة'],
-    'help.itemRowSub': ['We make it again or give your money back', 'هنعملها تاني أو نرجّعلك فلوسك'],
+    'help.itemRowSub': ['Made again or your money back', 'تتعمل تاني أو ترجعلك فلوسك'], // (Management, 5 Dec: passive, never «we make»)
     'help.otherRow': ['I have another problem with the order', 'عندي مشكلة تانية في الطلب'],
     'help.otherRowSub': ['Talk to us', 'كلّمنا'],
     'help.opensWa': ['(opens WhatsApp)', '(بيفتح واتساب)'],
@@ -80,18 +80,18 @@
     'help.step.sent': ['Sent', 'اتبعتت'],
     'help.step.looking': ["We're looking at it", 'بنراجعها'],
     'help.step.solved': ['Solved', 'اتحلت'],
-    'help.res.remade': ["We'll make it again and send it to you", 'هنعملها تاني ونبعتهالك'],
+    'help.res.remade': ['It will be made again and sent to you', 'هتتعمل تاني ونبعتهالك'],
     'help.res.refunded': ['We gave your money back', 'رجّعنالك فلوسك'],
     'help.res.none': ['Solved', 'اتحلت'],
     // A piece made again (QA #80): followed until it reaches the customer, not "solved" before that.
     'help.step.remaking': ['Being made again', 'بتتعمل تاني'],
-    'help.res.remadeDone': ['We made it again and it reached you', 'عملناهالك تاني ووصلتلك'],
+    'help.res.remadeDone': ['Made again and delivered to you', 'اتعملت تاني ووصلتلك'], // (QA #333: passive, the owner's "make them passive")
     'help.again.title': ['Your new piece', 'القطعة الجديدة'],
     // (The tracking box's "Now:" line while a new piece is on its way.)
-    'track.now.againMaking': ['We are making your new piece', 'بنعمل القطعة الجديدة'],
+    'track.now.againMaking': ['Your new piece is being made', 'القطعة الجديدة بتتعمل'],
     'track.now.againReady': ['Your new piece is made: it ships soon', 'القطعة الجديدة اتعملت وهتتشحن قريب'],
     'track.now.againShipped': ['Your new piece has shipped', 'القطعة الجديدة اتشحنت'],
-    'help.again.making': ['We are making it again', 'بنعملها تاني دلوقتي'],
+    'help.again.making': ['It is being made again', 'بتتعمل تاني دلوقتي'],
     'help.again.ready': ['Made again: it ships soon', 'اتعملت تاني وهتتشحن قريب'],
     'help.again.shipped': ['The new piece shipped on {date}', 'القطعة الجديدة اتشحنت يوم {date}'],
     'help.again.delivered': ['The new piece arrived on {date}', 'القطعة الجديدة وصلت يوم {date}'],

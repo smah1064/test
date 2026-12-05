@@ -79,7 +79,7 @@ window.POD_STRINGS = {
   'hm.trust2.payT': ['Pay in advance', 'ادفع مقدّمًا'],
   'hm.trust2.payS': ['Vodafone Cash or InstaPay', 'فودافون كاش أو إنستاباي'],
   'hm.trust2.guarT': ['7-day guarantee', 'ضمان 7 أيام'],
-  'hm.trust2.guarS': ['Made again or your money back', 'نعملهالك تاني أو ترجعلك فلوسك'],
+  'hm.trust2.guarS': ['Made again or your money back', 'بتتعمل تاني أو ترجعلك فلوسك'], // (Management, 5 Dec: passive, never «we make»)
   'hm.trust2.deliveryT': ['Delivery in {days}', 'توصيل خلال {days}'],
   'hm.trust2.deliveryS': ['Express, or {days} standard', 'بالسريع، أو {days} للعادي'],
   'hm.trust2.proofT': ['You see the proof', 'هتشوف البروفة'],
@@ -98,23 +98,23 @@ window.POD_STRINGS = {
   'hm.a4': ['You pay in advance when you order, by Vodafone Cash or InstaPay, so there\'s nothing to pay the courier when it arrives.', 'بتدفع مقدّمًا وانت بتطلب، بفودافون كاش أو إنستاباي، ومفيش حاجة تدفعها للمندوب لما الطلب يوصلك.'],
   // ---------- Money-back guarantee and the ways to pay (owner's decisions, 26 Nov) ----------
   'guar.home': ['Money-back guarantee if the piece doesn\'t match the design', 'ضمان استرجاع فلوسك لو القطعة مش زي التصميم'],
-  'guar.add': ['Guaranteed: if the piece doesn\'t match your design, we make it again free or give you your money back.', 'مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.'],
+  'guar.add': ['Guaranteed: if the piece doesn\'t match your design, it is made again free or you get your money back.', 'مضمون: لو القطعة مش زي التصميم، بتتعمل تاني ببلاش أو ترجعلك فلوسك.'],
   'guar.badge': ['Money-back guarantee', 'ضمان استرجاع الفلوس'],
   'guar.badgeText': ['if the piece doesn\'t match the design', 'لو القطعة مش زي التصميم'],
-  'guar.orderText': ['Something wrong with your piece, or did it arrive damaged or wrong? Send a photo of the item with your order number {n} on WhatsApp or by email within 7 days of delivery, and choose: we make it again free, or you get your money back. No need to send the item back.', 'فيه مشكلة في القطعة، أو وصلت بايظة أو غلط؟ صوّرها وابعت الصورة مع رقم الطلب {n} على واتساب أو الإيميل خلال 7 أيام من ما الطلب يوصلك، واختار: نعملهالك تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.'],
+  'guar.orderText': ['Something wrong with your piece, or did it arrive damaged or wrong? Send a photo of the item with your order number {n} on WhatsApp or by email within 7 days of delivery, and choose: the item made again free, or your money back. No need to send the item back.', 'فيه مشكلة في القطعة، أو وصلت بايظة أو غلط؟ صوّرها وابعت الصورة مع رقم الطلب {n} على واتساب أو الإيميل خلال 7 أيام من ما الطلب يوصلك، واختار: القطعة تتعمل تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.'],
   'guar.more': ['Guarantee details', 'تفاصيل الضمان'],
   'pay.methods': ['Pay by Vodafone Cash or InstaPay transfer.', 'ادفع بتحويل فودافون كاش أو إنستاباي.'],
   // The guarantee's page (/guarantee).
   'gu.pageTitle': ['Money-back guarantee · ebda3', 'ضمان استرجاع الفلوس · إبداع'],
   'gu.title': ['Our guarantee: what you see is what you get', 'ضماننا: اللي شفته هو اللي هيوصلك'],
-  'gu.intro': ['You pay in advance, so you should feel sure. If your item doesn\'t match the design you approved, we make it again free or give you your money back: you choose.', 'انت بتدفع مقدّمًا، فمن حقك تطمّن. لو القطعة وصلتك مش زي التصميم اللي وافقت عليه، نعملهالك تاني ببلاش أو ترجعلك فلوسك، وانت اللي تختار.'],
+  'gu.intro': ['You pay in advance, so you should feel sure. If your item doesn\'t match the design you approved, it is made again free or you get your money back: you choose.', 'انت بتدفع مقدّمًا، فمن حقك تطمّن. لو القطعة وصلتك مش زي التصميم اللي وافقت عليه، بتتعمل تاني ببلاش أو ترجعلك فلوسك، وانت اللي تختار.'],
   'gu.covered.h': ['What\'s covered', 'الضمان بيغطي إيه؟'],
   'gu.covered.print': ['The piece doesn\'t match the preview: the colours are clearly off, part of the design is cut off, it\'s blurry, or the design is in the wrong place.', 'القطعة مش زي البروفة: الألوان مختلفة بشكل واضح، أو جزء من التصميم مقصوص، أو التصميم مش واضح، أو في مكان غلط.'],
   'gu.covered.damaged': ['The item arrives damaged, or it isn\'t what you ordered (a different product, size or colour).', 'القطعة وصلت بايظة، أو وصلك حاجة غير اللي طلبتها (منتج أو مقاس أو لون تاني).'],
   'gu.not.h': ['What\'s not covered', 'إيه اللي مش داخل في الضمان؟'],
   'gu.not.p': ['Changing your mind: every piece is made for one person, so it can\'t be sold to anyone else.', 'لو غيّرت رأيك: كل قطعة بتتعمل مخصوص لشخص واحد، فمينفعش تتباع لحد تاني.'],
   'gu.choice.h': ['You choose', 'انت اللي تختار'],
-  'gu.choice.p': ['The piece made again free, or your money back.', 'نعملك القطعة تاني ببلاش، أو ترجعلك فلوسك.'],
+  'gu.choice.p': ['The piece made again free, or your money back.', 'القطعة تتعمل تاني ببلاش، أو ترجعلك فلوسك.'],
   'gu.when.h': ['How long do I have?', 'قدامي قد إيه؟'],
   'gu.when.p': ['Within 7 days of delivery.', 'خلال 7 أيام من يوم ما الطلب يوصلك.'],
   'gu.how.h': ['How to claim', 'تطلب الضمان إزاي؟'],
@@ -1315,11 +1315,6 @@ window.POD_STRINGS = {
   'delivery.noExtra': ['No extra cost', 'بدون تكلفة إضافية'],
   'delivery.by': ['Expected by {date}', 'الاستلام المتوقع: {date}'],
   'delivery.days': ['Business days: Sunday to Thursday.', 'أيام العمل: من الأحد للخميس.'],
-  // #306 (P2, M1, M2): our team places the gloss.
-  'delivery.byApproval': ['Counted from the day you approve the gloss proof', 'بتتحسب من يوم ما توافق على بروفة اللمعة'],
-  'delivery.mixedHint': ['Your whole order ships together, after you approve the gloss proof. Want the other items sooner? Order them separately.', 'طلبك كله بيتشحن مع بعض بعد ما توافق على بروفة اللمعة. عايز الحاجات التانية توصل قبل كده؟ اطلبها في طلب لوحده.'],
-  'gloss.team.cart': ['our team places it', 'فريقنا هيحطها'],
-  'gloss.team.proofLater': ['The gloss isn\'t here yet. We\'ll send you a second proof once our team has placed it.', 'اللمعة لسه مش موجودة هنا. هنبعتلك بروفة تانية لما فريقنا يحطها.'],
   'delivery.shipExpress': ['Shipping (express)', 'الشحن (سريع)'],
   'delivery.line': ['{speed} delivery, expected by {date}', 'توصيل {speed}، الاستلام المتوقع: {date}'],
   'admin.expressBy': ['⚡ Express · deliver by {date}', '⚡ سريع · يوصل لحد {date}'],
@@ -1991,11 +1986,11 @@ window.POD_STRINGS = {
   'house.glossCheck': ['Gloss: exactly in place (±0.2 mm), no cracks on the fold, no gloss on the cut edges, pieces not stuck together.', 'اللمعة: في مكانها بالظبط (±٠٫٢ مم)، مفيش شروخ على الطية، مفيش لمعة على الحواف المقصوصة، والقطع مش لازقة في بعض.'], // ed: raised gloss (#306): the return check's gloss line (research point 10)
   'house.glossSheets': ['Packing: put a sheet between the pieces so the gloss does not stick.', 'في التغليف: حط ورقة بين القطع عشان اللمعة ماتلزقش.'], // ed: raised gloss (#306): shown for folded cards or gloss over 30%
   'house.redo': ['Problem: redo it', 'فيه مشكلة: يتعاد'],
-  'house.redoAsk': ['What was wrong with it? ({house})', 'إيه المشكلة فيه؟ ({house})'],
+  'house.redoAsk': ['What was wrong with it? {house}', 'إيه المشكلة فيه؟ {house}'], // ({house} comes with its brackets, isolated together: #347)
   'house.redoWhy': ['What was wrong (kept with the job)', 'المشكلة (بتتسجّل مع الشغلانة)'],
   // Who pays for making it again (no printing in house, #240 N-3).
   'house.paysWho': ['Who pays?', 'على حساب مين؟'],
-  'house.paysHouse': ['The printer or workshop ({house}): made again free, our spoiled blank on its account', 'على حساب المطبعة/الورشة ({house}): تتعاد ببلاش، والخامة السادة اللي باظت على حسابهم'],
+  'house.paysHouse': ['The printer or workshop {house}: made again free, our spoiled blank on its account', 'على حساب المطبعة/الورشة {house}: تتعاد ببلاش، والخامة السادة اللي باظت على حسابهم'], // ({house}: «(name)» isolated with its brackets, #347)
   'house.paysHouseAny': ['the one that made it', 'اللي عملتها'],
   'house.paysUs': ['Us (our mistake, e.g. our file): Management only', 'علينا إحنا (غلطتنا، زي الملف): للإدارة بس'],
   'house.redoNeed': ['Say what was wrong with it', 'اكتب إيه المشكلة فيه'],

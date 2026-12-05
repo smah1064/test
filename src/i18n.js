@@ -14,8 +14,6 @@ const MESSAGES = {
   proofTeam: { en: 'This is the customer\'s own link: the team can look but not decide here. To approve for them, use "Approve for printing" in Review with a note of how they confirmed.', ar: 'ده لينك العميل نفسه: الفريق يقدر يشوف بس مش يقرر من هنا. عشان توافق بالنيابة عنه، استخدم "وافق على الطباعة" في المراجعة مع ملاحظة إزاي أكّد.' },
   reviseTeam: { en: 'This is the customer\'s own edit link: the team can\'t send a new version with it. Use "Edit the design in the editor" in Review instead.', ar: 'ده لينك التعديل بتاع العميل: الفريق مينفعش يبعت بيه نسخة جديدة. استخدم "عدّل التصميم في المحرر" في المراجعة.' },
   shopEditStale: { en: 'This job changed while you were editing it (a new version from the customer, or a colleague\'s decision). Open it again from Review.', ar: 'الشغلانة دي اتغيرت وانت بتعدّلها (نسخة جديدة من العميل أو قرار من زميل). افتحها تاني من المراجعة.' },
-  glossTeamNotYet: { en: 'The customer hasn\'t approved the gloss yet. Send the proof first.', ar: 'العميل لسه ما وافقش على اللمعة. ابعتله البروفة الأول.' }, // (#306 M6)
-  glossTeamNoteNeeded: { en: 'Write what should shine when our team places the gloss.', ar: 'اكتب إيه اللي يلمع لما فريقنا هو اللي يحط اللمعة.' }, // (#306 M6)
   shopEditNoteNeeded: { en: 'Write what you changed (for the customer), or why it can print without asking them (for Management).', ar: 'اكتب انت غيّرت إيه (للعميل)، أو ليه ينفع تتطبع من غير ما نسأله (للإدارة).' },
   filmBeingMade: { en: 'This job is being put on a DTF film right now. Try again in a moment.', ar: 'الشغلانة دي بتتحط على فيلم DTF دلوقتي. جرّب تاني بعد لحظة.' },
   filmItemChanged: { en: 'A job on this film was sent back to Review or changed while the film was being made. Make the film again.', ar: 'شغلانة على الفيلم ده رجعت للمراجعة أو اتغيرت وهو بيتعمل. اعمل الفيلم تاني.' },
@@ -44,6 +42,7 @@ const MESSAGES = {
   aiNeedName: { en: 'Type a name first.', ar: 'اكتب الاسم أولًا.' },
   aiLimit: { en: 'You\'ve used today\'s AI help. Try again tomorrow.', ar: 'خلّصت رصيد النهارده من المساعدة. جرّب بكرة.' },
   enhanceBad: { en: 'This photo couldn\'t be improved.', ar: 'معرفناش نحسّن الصورة دي.' },
+  heicBad: { en: 'This iPhone photo couldn\'t be opened. Try sharing it again as a JPEG.', ar: 'صورة الآيفون دي مفتحتش. جرّب تبعتها تاني كـ JPEG.' },
   priceChanged: { en: 'Prices changed since you added these items. Please check the new total and place the order again.', ar: 'الأسعار اتغيرت من وقت ما ضفت المنتجات. راجع الإجمالي الجديد واطلب تاني.' },
   badPrice: { en: 'Enter a valid price (a number; prices cannot go below 1)', ar: 'اكتب سعرًا صحيحًا (رقم، والسعر لا يقل عن 1)' },
   badCost: { en: 'Enter a valid amount (a number, 0 or more)', ar: 'اكتب مبلغًا صحيحًا (رقم، صفر أو أكثر)' },
@@ -94,7 +93,7 @@ const MESSAGES = {
   couponAlike: { en: 'Too close to the coupon {code}: the same code without its dashes or underscores, and customers typing one would get the other. Pick another code.', ar: 'الكود ده قريب أوي من كوبون {code}: نفس الكود من غير الشَرطة أو الـ _، والعميل اللي يكتب واحد ممكن ياخد التاني. اختار كود تاني.' },
   zipBad: { en: 'That file isn\'t a zip we can open. Make a new zip of the design pictures and try again.', ar: 'الملف ده مش zip نقدر نفتحه. اعمل zip جديد للصور وجرب تاني.' },
   zipTooBig: { en: 'The zip is too big once opened. Split the designs into smaller zips.', ar: 'الـ zip كبير أوي بعد ما يتفتح. قسّم التصميمات على كذا zip أصغر.' },
-  zipTooMany: { en: 'Too many files in one zip. Split the designs into smaller zips (up to 300 files each).', ar: 'ملفات كتير أوي في zip واحد. قسّمها على كذا zip (لحد ٣٠٠ ملف في كل واحد).' },
+  zipTooMany: { en: 'Too many files in one zip. Split the designs into smaller zips (up to 1,500 files each).', ar: 'ملفات كتير أوي في zip واحد. قسّمها على كذا zip (لحد ١٬٥٠٠ ملف في كل واحد).' },
   zipOver: { en: 'The zip is over {max} MB. Split the designs into smaller zips.', ar: 'الـ zip أكبر من {max} ميجا. قسّم التصميمات على كذا zip أصغر.' },
   uploadNotReady: { en: 'The pictures in this upload are still being read. Try again in a moment.', ar: 'لسه بنقرا الصور اللي في الرفع ده. جرّب كمان شوية.' },
   zipEmpty: { en: 'No design pictures found in the zip (PNG, JPG, WEBP or SVG).', ar: 'مفيش صور تصميمات في الـ zip ده (PNG أو JPG أو WEBP أو SVG).' },
@@ -175,7 +174,6 @@ const MESSAGES = {
   houseNoWhatsApp: { en: 'This printer or workshop has no WhatsApp number', ar: 'المطبعة/الورشة دي مالهاش رقم واتساب' },
   // (#286: several pieces sent together.)
   sendManyFew: { en: 'Tick two pieces or more to send them together.', ar: 'علّم قطعتين أو أكتر عشان تبعتهم مع بعض.' },
-  sendManyOrders: { en: 'Pieces of one order only can be sent together for now.', ar: 'دلوقتي بس قطع طلب واحد تتبعت مع بعض.' },
   sendManyAway: { en: 'One of these pieces is already at a printer or workshop: send it again on its own.', ar: 'قطعة من دول عند مطبعة أو ورشة فعلًا: ابعتها تاني لوحدها.' },
   sendManyEmail: { en: 'Several pieces go by WhatsApp for now; by e-mail, send them one at a time.', ar: 'القطع مع بعض بتتبعت على الواتساب دلوقتي؛ على الإيميل ابعتهم واحدة واحدة.' },
   houseNoFiles: { en: 'Choose at least one file to send', ar: 'اختار ملف واحد على الأقل عشان تبعته' },

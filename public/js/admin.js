@@ -843,7 +843,7 @@
   // Plain items (glasses from stock) keep their count in copies: shown big, so the packer sends them all (QA 28 Nov).
   const plainCount = (item) => Math.max(1, Number(item.copies) || 1);
   /** QA #326: what goes in the box for one item on the packing card and list: its size lines with their counts, or ×n. */
-  const packCount = (item) => (hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <b class="pack-count" data-pack-count>×${esc(POD.num(piecesOf(item)))}</b>` : '');
+  const packCount = (item) => (hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <span class="pack-count" data-pack-count><span class="qty-sum"><span class="qty-chip">×<b>${esc(POD.num(piecesOf(item)))}</b></span></span></span>` : ''); // (QA #326 follow-up: copies in a chip of their own line, never «٢٠٢٧×٢»)
   const piecesPill = (item) => (hasQty(item) ? ` <span class="qty-pieces">${esc(countText(item))}</span>` : item.kind === 'blank' ? ` <span class="qty-pieces">${esc(piecesText(plainCount(item)))}</span>` : '');
   /** "Black · M" for one piece, or nothing when the summary below lists the colours and sizes. */
   const colourSizeText = (item) => (hasQty(item) ? [] : [tr(item.color.name), tr(item.size.label), ...(item.kind === 'blank' ? [piecesText(plainCount(item))] : [])]);
@@ -1341,12 +1341,10 @@
     for (const id of [...pick]) if (!now.some((i) => i.id === id)) pick.delete(id);
     const parts = Q_PARTS[qFilter];
     bar.hidden = !now.length || Boolean(parts && !parts.includes('print'));
-    // (#329 R3a: pieces of two orders or more: said at once, «ابعتهم مع بعض» held with its reason, nothing unticked.)
-    const two = new Set(now.map((i) => i.orderId)).size > 1;
-    bar.classList.toggle('q-pick-two', two);
-    bar.innerHTML = now.length ? `${two ? `<p class="na-note q-pick-why" id="pick-why" role="status">${esc(t('pq.pick.oneOrder'))} ${esc(t('pq.pick.oneOrderWay'))}</p>` : ''}<span class="q-pick-n" role="status">${esc(POD.plural('pq.pick.count', now.length))}</span>
+    // (#286 S1, Management's yes 5 Dec: pieces of several orders go together too, so #329 R3a's held button is gone.)
+    bar.innerHTML = now.length ? `<span class="q-pick-n" role="status">${esc(POD.plural('pq.pick.count', now.length))}</span>
       <button type="button" class="btn" data-pick-clear>${esc(t('pq.pick.clear'))}</button>
-      <button type="button" class="btn btn-primary" data-pick-send${two ? ' aria-disabled="true" aria-describedby="pick-why"' : ''}>${esc(t('pq.pick.send'))}</button>` : '';
+      <button type="button" class="btn btn-primary" data-pick-send>${esc(t('pq.pick.send'))}</button>` : '';
   }
   /**
    * A piece's colour and size as its row says them: «أبيض، S». Several colour × size lines (#312): every colour, and the
@@ -1361,6 +1359,14 @@
   };
   /** Product · colour، size, as the piece's row says it. */
   const pieceSaid = (item) => [tr(item.productName), pieceVariant(item)].filter(Boolean).join(SEP());
+  /** #286 S1: an order number as a number (POD-999 before POD-1000). */
+  const orderNo = (n) => { const m = /(\d+)\s*$/.exec(String(n || '')); return m ? Number(m[1]) : Infinity; };
+  /** The ticked pieces in ascending order number, then in the list's order: the panel's one order for everything. */
+  const byOrderNo = (items) => items.map((x, k) => [x, k]).sort((a, b) => orderNo(a[0].orderNumber) - orderNo(b[0].orderNumber) || String(a[0].orderNumber).localeCompare(String(b[0].orderNumber)) || a[1] - b[1]).map((x) => x[0]);
+  /** An order number as a chip that never breaks at its hyphen. */
+  const orderChip = (n) => `<bdi class="na-sku">${esc(n)}</bdi>`;
+  /** A sentence with an order chip in it ({order}), its other values plain. */
+  const tOrder = (key, params, order) => esc(listed(t(key, { ...params, order: '\u0001' }))).replace('\u0001', orderChip(order));
   /**
    * The blanks of the ticked pieces (c04c): 'none' (no warehouse access: no block, as today), 'nothing' (none goes on a
    * slip: one line per piece), 'slip' (every piece's blanks on one slip, from one place, waiting for the storekeeper),
@@ -1398,7 +1404,8 @@
       const jobs = (ps.slip && ps.slip.jobs) || [];
       return `<div class="whm" data-whs="${PICK_KEY}"><div class="whs-block"><p class="whs-h">📦 ${esc(t('wh.sd.title'))}</p>${ps.items.map((i) => {
         const j = jobs.find((x) => x.itemId === i.id) || {};
-        return `<p class="muted small" data-pick-blank="${esc(i.id)}">${esc(t(j.issued ? 'wh.sd.issuedFor' : 'wh.sd.nothingFor', { product: tr(i.productName) }))}</p>`;
+        const many = new Set(ps.items.map((x) => x.orderNumber)).size > 1; // (#286 S1: the order number first)
+        return `<p class="muted small" data-pick-blank="${esc(i.id)}">${many ? `${orderChip(i.orderNumber)}${esc(SEP())}` : ''}${esc(t(j.issued ? 'wh.sd.issuedFor' : 'wh.sd.nothingFor', { product: tr(i.productName) }))}</p>`;
       }).join('')}</div></div>`;
     }
     if (ps.mode === 'slip') return AdminWarehouseSend.html(PICK_KEY, { item: ps.items[0], want: ps.ids.join(','), houseName: house ? house.name : '', houseId: house ? house.id : '' });
@@ -1415,14 +1422,28 @@
     }
     const n = ps.items.length;
     const orders = [...new Set(ps.items.map((i) => i.orderNumber))];
+    const many = orders.length > 1;
     const of = ps.items[0].of;
-    const sub = orders.length === 1 ? [orders[0], t(of > 10 ? 'pq.pick.ofMany' : 'pq.pick.of', { k: POD.num(n), m: POD.num(of) })].join(SEP()) : orders.join(SEP());
+    // (#286 S1: several orders: two or three named, four and more the count only; each number in its own <bdi>.)
+    const subHtml = !many ? esc([orders[0], t(of > 10 ? 'pq.pick.ofMany' : 'pq.pick.of', { k: POD.num(n), m: POD.num(of) })].join(SEP()))
+      : orders.length <= 3 ? esc(t(orders.length === 2 ? 'pq.pick.orders.two' : 'pq.pick.orders.few', { n: POD.num(orders.length), list: '\u0001' })).replace('\u0001', orders.map((x) => `<bdi>${esc(x)}</bdi>`).join(esc(SEP())))
+        : esc(POD.plural('q.orders', orders.length));
     const house = findHouse(ps.houseId);
-    const list = `<section class="na-card"><h3>${esc(t('pq.pick.list'))}</h3><div class="na-list">${ps.items.map((i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span><span class="na-sku">${esc(i.orderNumber)}</span></div>`).join('')}</div></section>`;
+    const row = (i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span>${many ? '' : `<span class="na-sku">${esc(i.orderNumber)}</span>`}</div>`;
+    // (One group per order: its number and ticked pieces, then its express tag or its customer's day.)
+    const group = (num, k) => {
+      const mine = ps.items.filter((i) => i.orderNumber === num);
+      const d = deliveryOf(mine[0]) || {};
+      const second = d.speed === 'express' ? `<span class="na-tag amber">${esc(d.by ? listed(t('admin.expressBy', { date: day(d.by) })) : t('delivery.express'))}</span>`
+        : d.by ? esc(t('houses.custDay', { date: day(d.by) })) : '';
+      return `<div class="q-pick-order" data-pick-order="${esc(num)}"><h4 class="q-pick-fh"><span id="pick-o-${k}">${orderChip(num)}<span class="muted">${esc(SEP())}${esc(POD.plural('wh.ws.pc', mine.length))}</span></span>${second ? `<span class="muted q-pick-day">${second}</span>` : ''}</h4>
+        <div class="na-list" role="group" aria-labelledby="pick-o-${k}">${mine.map(row).join('')}</div></div>`;
+    };
+    const list = `<section class="na-card"><h3>${esc(t('pq.pick.list'))}</h3>${many ? orders.map(group).join('') : `<div class="na-list">${ps.items.map(row).join('')}</div>`}</section>`;
     const head = `<header class="na-panel-head na-job-head">
         <div class="na-job-h"><h2 id="na-panel-h">${esc(POD.plural('pq.pick.title', n))}</h2></div>
         ${panelX()}
-        <div class="na-job-sub"><span>${esc(sub)}</span></div>
+        <div class="na-job-sub"><span>${subHtml}</span></div>
       </header>`;
     if (!housesData || !housesData.houses.length) {
       return `${head}<div class="na-panel-body">${list}<section class="na-card"><p class="muted small" style="margin:0 0 8px">${esc(t('houses.none'))}</p><button class="btn btn-sm" type="button" data-go-tab="houses">${esc(t('houses.goSetup'))}</button></section></div>`;
@@ -1432,16 +1453,23 @@
       const one = k === 'email' && ok;
       return `<label class="chip-radio ${ok && !one ? '' : 'is-off'}"><input type="radio" name="pick-ch" value="${k}" data-pick-channel ${ps.channel === k && !one ? 'checked' : ''} ${ok && !one ? '' : 'disabled'}> ${esc(t(k === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(k === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>${one ? ` <span class="muted" data-pick-email-one>${esc(t('pq.pick.emailOne'))}</span>` : ''}`;
     };
-    const files = ps.items.map((i) => `<div class="q-pick-files" data-pick-files="${esc(i.id)}"><p class="q-pick-fh">${esc(pieceSaid(i))}</p>
+    const files = ps.items.map((i) => `<div class="q-pick-files" data-pick-files="${esc(i.id)}"><p class="q-pick-fh">${many ? `${orderChip(i.orderNumber)} ` : ''}${esc(pieceSaid(i))}</p>
         <div class="send-files">${sendFormats(i).map((f) => `<label class="check-chip"><input type="checkbox" data-pick-format="${esc(i.id)}" value="${f}" ${ps.formats[i.id].has(f) ? 'checked' : ''}> ${esc(sendFileWords(i, null, f))}</label>`).join('')}</div></div>`).join('');
-    const custDay = ps.items.map((i) => ((deliveryOf(i) || {}).by || '').slice(0, 10)).filter(Boolean).sort()[0] || '';
+    // (#286 S1: each order's customer day; when they differ, the earliest and its order (the lower number on a tie).)
+    const days = orders.map((num) => ({ num, by: ((deliveryOf(ps.items.find((i) => i.orderNumber === num)) || {}).by || '').slice(0, 10) })).filter((x) => x.by);
+    const earliest = days.slice().sort((a, b) => a.by.localeCompare(b.by) || orderNo(a.num) - orderNo(b.num))[0] || null;
+    const differ = new Set(days.map((x) => x.by)).size > 1;
+    const custDay = earliest ? earliest.by : '';
     const tooLate = Boolean(ps.due && custDay && ps.due > custDay);
+    const custLine = !custDay ? '' : differ ? `<small class="muted send-custday" role="status" data-pick-earliest>${tOrder('pq.pick.custEarliest', { date: day(custDay) }, earliest.num)}</small>` : `<small class="muted send-custday">${esc(t('houses.custDay', { date: day(custDay) }))}</small>`;
+    const lateLine = !tooLate ? '' : differ ? `<p class="notice warn small" style="margin:0 0 8px" role="status" data-send-too-late>${tOrder('pq.pick.afterOrder', { date: day(custDay) }, earliest.num)}</p>` : `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>`;
     const noFiles = ps.items.some((i) => !sendFormats(i).some((f) => ps.formats[i.id].has(f)));
     const label = house ? (ps.mode === 'slip' && whSendLabel(PICK_KEY)) || t('houses.sendNow') : t('pr.s.pickFirst');
     const done = ps.done;
     const result = done ? `<div class="na-card film-done" role="status" data-pick-done>
         <b>${tIsolated('pq.pick.done', { pieces: POD.plural('wh.ws.pc', done.n) }, { house: done.house })}</b>
         <small class="muted">${esc(t('film.sentWa', { date: day(done.due) }))}</small>
+        ${done.orders && done.orders.length > 1 ? `<small class="muted" data-pick-done-orders>${esc(t(done.orders.length === 2 ? 'pq.pick.doneFrom.two' : done.orders.length <= 10 ? 'pq.pick.doneFrom.few' : 'pq.pick.doneFrom.many', { n: POD.num(done.orders.length), list: '\u0001' })).replace('\u0001', done.orders.map(orderChip).join(esc(SEP())))}</small>` : ''}
         <span class="small">${tIsolated('houses.sentWhatsApp', {}, { house: done.house })}</span>
         ${ps.mode === 'slip' ? pickBlanks(ps, house) : ''}
         <div class="row"><button type="button" class="btn btn-primary" data-go-tab="housejobs">${esc(t('film.seeHouses'))}</button><a class="btn" href="${esc(done.url)}" target="_blank" rel="noopener">${esc(t('houses.openWhatsApp'))}</a><button type="button" class="btn" data-panel-close>${esc(t('rd.close'))}</button></div>
@@ -1454,13 +1482,13 @@
           <div class="send-grid"><div class="field"><label>${esc(t('houses.via'))}</label><div class="chip-row">${ch('email', Boolean(house && house.email))}${ch('whatsapp', Boolean(house && house.whatsapp))}</div>${house && house.email ? `<p class="muted small" data-pick-wa-only>${esc(t('pq.pick.waOnly'))}</p>` : ''}</div></div>
           <div class="field"><label>${esc(t('houses.files'))}</label>${files}</div>
           <div class="send-grid">
-            <div class="field"><label for="pick-due">${esc(t('houses.due'))}</label><input type="date" id="pick-due" data-pick-due value="${esc(ps.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday">${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
+            <div class="field"><label for="pick-due">${esc(t('houses.due'))}</label><input type="date" id="pick-due" data-pick-due value="${esc(ps.due)}" min="${ymd(new Date())}" required>${custLine}</div>
             <div class="field"><label class="check-chip send-sample"><input type="checkbox" data-pick-sample ${ps.needsSample ? 'checked' : ''}> ${esc(t('houses.needsSample'))}</label></div>
           </div>
           ${done ? '' : pickBlanks(ps, house)}
           <div class="field"><label for="pick-note">${esc(t('houses.note'))}</label><textarea id="pick-note" rows="2" maxlength="500" dir="auto" data-pick-note>${esc(ps.note)}</textarea></div>
           ${!ps.due ? `<p class="muted small" style="margin:0 0 8px" data-send-due-hint>${esc(t(ps.duePast ? 'houses.duePast' : 'houses.dueNeeded'))}</p>` : ''}
-          ${tooLate ? `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>` : ''}
+          ${lateLine}
           ${done ? '' : `<div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
             <button class="btn btn-primary shrink" type="button" data-pick-go ${ps.busy || !house || noFiles || !ps.due ? 'disabled' : ''}>${esc(ps.busy ? t('houses.sending') : label)}</button>
             <span class="small send-msg" data-pick-msg>${ps.msg || ''}</span>
@@ -1515,14 +1543,16 @@
     if (e.target.closest('[data-pick-clear]')) { pick.clear(); rerenderQueue(); return; }
     const open = e.target.closest('[data-pick-send]');
     if (open) {
-      if (open.disabled || open.getAttribute('aria-disabled') === 'true') return;
+      if (open.disabled) return;
       const items = pickedNow();
       if (!items.length) return;
       open.disabled = true;
       try {
         if (!housesData) housesData = await adminApi('/api/admin/houses').catch(() => null);
         // (One ticked, or a blanks case not drawn for several: today's single send, for the first ticked piece.)
-        const slip = items.length > 1 ? await pickSlipMode(items.map((i) => i.id)) : { mode: 'single' };
+        // (#286 S1: the panel's copy in ascending order number; the single send keeps the list's first, the one due first.)
+        const sorted = byOrderNo(items);
+        const slip = items.length > 1 ? await pickSlipMode(sorted.map((i) => i.id)) : { mode: 'single' };
         if (slip.mode === 'single') {
           sendOpen.add(items[0].id);
           // (#329 R2: opened alone while others are ticked: the panel says why and what to do next.)
@@ -1532,9 +1562,9 @@
         }
         if (window.AdminWarehouseSend) AdminWarehouseSend.forget(PICK_KEY);
         pickSend = {
-          ids: items.map((i) => i.id), items, mode: slip.mode, slip: slip.data || null, houseId: '', channel: 'whatsapp',
-          formats: Object.fromEntries(items.map((i) => [i.id, sendDefaults(i).formats])), due: '', duePast: false,
-          needsSample: items.some((i) => i.sample), note: '', busy: false, msg: '', cmps: {}, done: null,
+          ids: sorted.map((i) => i.id), items: sorted, mode: slip.mode, slip: slip.data || null, houseId: '', channel: 'whatsapp',
+          formats: Object.fromEntries(sorted.map((i) => [i.id, sendDefaults(i).formats])), due: '', duePast: false,
+          needsSample: sorted.some((i) => i.sample), note: '', busy: false, msg: '', cmps: {}, done: null,
         };
         loadPickCompare(pickSend);
         openPanel('pick', PICK_KEY, open);
@@ -1566,7 +1596,7 @@
       });
       if (ps.mode === 'slip') AdminWarehouseSend.after(PICK_KEY, r);
       if (win) { win.opener = null; win.location.href = r.whatsappUrl; }
-      ps.done = { url: r.whatsappUrl, house: house ? house.name : (r.house || {}).name || '', due: r.due, n: r.pieces };
+      ps.done = { url: r.whatsappUrl, house: house ? house.name : (r.house || {}).name || '', due: r.due, n: r.pieces, orders: [...new Set(ps.items.map((i) => i.orderNumber))] };
       for (const i of ps.items) pick.delete(i.id);
       refresh();
     } catch (err) {
@@ -2035,12 +2065,12 @@
       + (g.extras || []).map((x) => `<li><span class="gather-item-name"><bdi>${esc(x.name)}</bdi> <span class="muted small">${esc(extraQty(x))}</span>${giftMark}</span></li>`).join('');
     const when = d.by ? t(d.speed === 'express' ? 'gather.express' : 'gather.standard', { date: day(d.by) }) : '';
     return `<div class="card gather-card ${g.complete ? 'is-complete' : 'is-waiting'}" data-gather="${esc(g.orderId)}">
-        <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="gather-who"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}</span> <span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}${waitText ? ` <span class="gather-wait-head small">${esc(waitText)}</span>` : ''}</div>
+        <div class="gather-top"><strong>${esc(g.orderNumber)}</strong> <span class="gather-who"><bdi>${esc(c.name || '')}</bdi>${c.governorateName ? `${SEP()}${esc(tr(c.governorateName))}` : ''}</span> ${g.again ? '' : `<span class="pill ${g.complete ? 'gather-ok' : 'gather-wait'}">${esc(state)}</span>`}${shelf}${d.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}${waitText ? ` <span class="gather-wait-head small">${esc(waitText)}</span>` : ''}</div>
         ${g.again ? `<div class="small" data-gather-again><b>${esc(t('again.title'))}</b></div>` : ''}
         ${when ? `<div class="small muted">${esc(when)}</div>` : ''}
         <ul class="gather-items">${items}</ul>
         ${g.complete
-    ? g.again ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-again-ship="${esc(g.items[0].id)}" data-order="${esc(g.orderId)}">${esc(t('again.ship'))}</button>` : ''}</div>`
+    ? g.again ? `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-again-ship="${esc(g.items[0].id)}" data-order="${esc(g.orderId)}" data-name="${esc(tr(g.items[0].productName))}">${esc(t('again.ship'))}</button>` : ''}</div>`
     : `<div class="row gather-btns">${can('orders.work') ? `<button class="btn btn-primary" type="button" data-gather-ship="${esc(g.orderId)}" data-number="${esc(g.orderNumber)}">${esc(t('gather.ship'))}</button>` : ''}<button class="btn" type="button" data-pack="${esc(g.orderId)}">${esc(t('gather.packList'))}</button></div>`
     : `<p class="gather-wait-line small">${esc(t('gather.shipsWhenAll'))}</p>`}
       </div>`;
@@ -3191,9 +3221,11 @@
    * «على حساب مين؟» when a job is made again (no printing in house, Management 3 Dec 2026, #240 N-3): the printer or
    * workshop by default (made again free, our spoiled blank on its account); «علينا إحنا» for Management only.
    */
+  /** «(name)» kept whole in its own direction, brackets and all: on a phone the brackets split from a Latin name (#347). */
+  const inBrackets = (name) => `\u2068(${name})\u2069`;
   function paysField(house) {
     // (The makers' names in their own direction inside the Arabic line: «(Cairo Print + …)» was mixed into it. #321)
-    const options = [{ value: 'house', label: t('house.paysHouse', { house: house ? `\u2068${house}\u2069` : t('house.paysHouseAny') }) }];
+    const options = [{ value: 'house', label: t('house.paysHouse', { house: inBrackets(house || t('house.paysHouseAny')) }) }];
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
     // (#321: choices whose words wrap, read in full on a phone; a closed list cut them mid-name.)
     return { key: 'pays', label: t('house.paysWho'), type: 'radio', value: 'house', options };
@@ -3535,7 +3567,8 @@
     rerenderOrders();
   }
   document.addEventListener('click', async (e) => {
-    if (!e.target.closest('#orders, .na-panel-order')) return;
+    // (QA #332: a made-again piece's «سجّل إنها اتشحنت» is on «الإنتاج»'s gather card too, outside #orders.)
+    if (!e.target.closest('#orders, .na-panel-order, .gather-card [data-again-ship], .gather-card [data-again-deliver]')) return;
     // The order page (or invoice) as the customer sees it: a link that works for 30 minutes, amounts only for
     // people allowed them (the order's own key never reaches the dashboard). The tab opens with the tap itself
     // (a pop-up blocker lets that through), then goes to the link once it is made.
@@ -3720,7 +3753,7 @@
       const it = o && (o.items || []).find((x) => x.id === id);
       let body;
       if (d.againShip) {
-        const got = await askForm({ title: t('again.shipAsk', { item: it ? tr(it.productName) : '' }), note: t('again.shipNote'), fields: [{ key: 'courier', label: t('ship.courier'), type: 'text' }, { key: 'trackingNumber', label: t('ship.trackingNumber'), type: 'text', dir: 'ltr' }], ok: t('again.ship') });
+        const got = await askForm({ title: t('again.shipAsk', { item: it ? tr(it.productName) : d.name || '' }), note: t('again.shipNote'), fields: [{ key: 'courier', label: t('ship.courier'), type: 'text' }, { key: 'trackingNumber', label: t('ship.trackingNumber'), type: 'text', dir: 'ltr' }], ok: t('again.ship') });
         if (!got) return;
         body = { shipped: true, courier: got.courier || '', trackingNumber: got.trackingNumber || '' };
       } else {
@@ -4519,7 +4552,7 @@
             <div class="rv-line"><strong>${esc(item.orderNumber || '')}</strong> <span class="muted small">${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</span> ${pill(item.status)}${rvPayPill(item)}${expressPill(item)}${samplePill(item)}</div>
             <div class="rv-line"><b>${esc(tr(item.productName))}</b>${SEP()}${esc(m && m.count ? t('rv.copies', { n: POD.num(m.count) }) : countText(item))}</div>
             <div class="rv-line small">${c.name ? line(c.name) : ''} ${c.phone || c.email ? `<bdi dir="ltr" class="muted">${esc(c.phone || c.email)}</bdi>` : ''}</div>
-            <ul class="rv-reasons">${rvReasons(item).map((r) => `<li class="rv-reason rv-r-${esc(r)}${r === 'glossTeam' ? ' rv-r-gloss' : ''}">${esc(reasonText(item, r))}</li>`).join('')}</ul>
+            <ul class="rv-reasons">${rvReasons(item).map((r) => `<li class="rv-reason rv-r-${esc(r)}">${esc(reasonText(item, r))}</li>`).join('')}</ul>
             <div class="muted small">${esc(t('rv.ordered', { date: when(item.orderedAt) }))}</div>
           </div>
           <button class="btn btn-sm rv-toggle" type="button" data-rv-toggle="${esc(item.id)}" aria-expanded="${isOpen}">${esc(t(isOpen ? 'rv.close' : 'rv.open'))} ${isOpen ? '▴' : '▾'}</button>
@@ -4546,7 +4579,6 @@
     return `
       <div class="rv-detail">
         <p class="rv-status-help rv-st-${esc(item.status)}">${esc(hasStr('rv.statusHelp.' + item.status) ? t('rv.statusHelp.' + item.status) : '')}</p>
-        ${rvTeam(item)}
         ${rvComment(item)}
         <div class="rv-grid">
           <section class="rv-proof">
@@ -4697,17 +4729,6 @@
   }
   /** QA #334: why a piece is made again, the problem's kind in the reader's language (a remake from «مشاكل العملاء»). */
   const redoWhy = (r) => (r && r.kind && hasStr('prb.kind.' + r.kind) ? `${t('prb.kind.' + r.kind)}${r.note ? `: ${r.note}` : ''}` : (r && r.reason) || '');
-  // ---------- #306 (M5): "let our team place the gloss" on the Review card ----------
-  /** Has the team drawn the gloss on every side it places it on? (A gloss layer on each: its proof has the gloss.) */
-  const teamDrawn = (item) => Boolean(item.glossTeam && item.glossTeam.sides.every((id) => (item.sides || []).some((sd) => sd.process === 'spot-uv' && sd.on === id)));
-  /** «وافق على الطباعة» waits until she has seen the team's gloss (F6); the team may still approve for her a proof that has it. */
-  const teamNotYet = (item) => Boolean(item.glossTeam && !item.glossTeam.approvedAt && !(item.status === 'awaiting_approval' && teamDrawn(item)));
-  /** Her note (what should shine), and «not paid yet» while the transfer is not confirmed (F5). */
-  function rvTeam(item) {
-    const g = item.glossTeam;
-    if (!g) return '';
-    return `<div class="notice rv-team" data-rv-team><b>${esc(t('rv.glossTeam.note'))}</b><p dir="auto"><bdi>${esc(g.note || '')}</bdi></p>${item.paid === false ? `<p class="rv-team-pay" data-rv-team-pay>${esc(t('rv.glossTeam.waitPay'))}</p>` : ''}</div>`;
-  }
   const msgHtml = (m) => (m ? `<p class="rv-msg ${m.ok ? 'ok' : 'bad'}" aria-live="polite">${esc(m.text)}</p>` : '<p class="rv-msg" aria-live="polite"></p>');
   function rvActions(item) {
     if (!can('review.work')) return `<section class="rv-box rv-decide"><h3>${esc(t('rv.actions'))}</h3><p class="muted small rv-readonly">${esc(t('role.reviewReadOnly'))}</p></section>`;
@@ -4722,10 +4743,9 @@
         <label class="small" for="rv-note-${id}"><b>${esc(t('rv.note'))}</b></label>
         <textarea id="rv-note-${id}" data-rv-note="${id}" rows="3" maxlength="1000" dir="auto" placeholder="${esc(t('rv.notePh'))}">${esc(rvNote[item.id] || '')}</textarea>
         <div class="rv-btns">
-          <button class="btn btn-primary" type="button" data-rv-act="approve" data-rv-id="${id}" ${busy || teamNotYet(item) ? 'disabled' : ''}${teamNotYet(item) ? ` aria-describedby="rv-noapprove-${id}"` : ''}>✓ ${esc(t('rv.approve'))}</button>
+          <button class="btn btn-primary" type="button" data-rv-act="approve" data-rv-id="${id}" ${busy ? 'disabled' : ''}>✓ ${esc(t('rv.approve'))}</button>
           ${item.kind && item.kind !== 'product' ? '' : `<button class="btn" type="button" data-rv-act="changes" data-rv-id="${id}" ${busy ? 'disabled' : ''} data-short="${esc(t('rv.askChangesShort'))}"><span class="rv-btn-long">✎ ${esc(t('rv.askChanges'))}</span></button>`}
         </div>
-        ${teamNotYet(item) ? `<p class="rv-hint small" id="rv-noapprove-${id}" data-rv-noapprove>${esc(t('rv.glossTeam.noApprove'))}</p>` : ''}
         ${rvShopEdit(item)}
         ${msgHtml(rvMsg[item.id])}
       </section>`;
@@ -4740,7 +4760,7 @@
     return `
         <div class="rv-shopedit" style="margin-top:10px">
           <button class="btn" type="button" data-rv-shopedit="${esc(item.id)}" ${rvBusy.has(item.id) ? 'disabled' : ''}>🖌 ${esc(t('rv.shopEdit'))}</button>
-          <p class="muted small" style="margin:4px 0 0">${esc(t(item.glossTeam ? 'rv.shopEditHelpGloss' : access && access.owner ? 'rv.shopEditHelp' : 'rv.shopEditHelpTeam'))}</p>
+          <p class="muted small" style="margin:4px 0 0">${esc(t(access && access.owner ? 'rv.shopEditHelp' : 'rv.shopEditHelpTeam'))}</p>
         </div>`;
   }
   /** Did the customer approve exactly the files that are there now? (Else approving sends them the proof first.) */
@@ -5327,7 +5347,7 @@
     let redoPays = '';
     if (btn.dataset.redo) {
       const it = itemById(btn.dataset.item);
-      const got = await askForm({ title: t('house.redoAsk', { house: (it && it.house && it.house.houseName) || '' }), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }, paysField((it && it.house && it.house.houseName) || '')], ok: t('house.redo'),
+      const got = await askForm({ title: t('house.redoAsk', { house: it && it.house && it.house.houseName ? inBrackets(it.house.houseName) : '' }).trim(), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }, paysField((it && it.house && it.house.houseName) || '')], ok: t('house.redo'),
         check: (v) => (v.reason ? '' : t('house.redoNeed')) });
       if (!got) return;
       redoReason = got.reason;

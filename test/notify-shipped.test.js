@@ -145,7 +145,7 @@ test('the remade piece on its way says it was made again for the customer, never
     assert.deepStrictEqual(r, { email: 'sent' });
     const { body } = sent[0];
     for (const part of [body.htmlContent, body.textContent]) {
-      if (lang === 'ar') assert.ok(part.includes('تيشيرت اتعمل من جديد مخصوص ليك، واتشحن ودلوقتي في الطريق ليك.'), part);
+      if (lang === 'ar') assert.ok(part.includes('القطعة الجديدة من تيشيرت اتعملت مخصوص ليك، واتشحنت ودلوقتي في الطريق ليك.'), part);
       else assert.ok(part.includes('Your T-shirt was made again just for you, and it has shipped: it is on its way to you.'), part);
       assert.doesNotMatch(part, /عملنالك|عملنا|We made/);
     }

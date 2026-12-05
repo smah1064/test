@@ -524,7 +524,9 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
       giftList.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', what: extraGiftName(ex), qty: ex.qty, cost: round2(c) });
     }
     const shipCost = o.actualShipping != null ? o.actualShipping : defShip;
-    const shipped = o.items.every((i) => i.status === 'shipped');
+    // (QA #346: a delivered order stays "shipped" while one of its pieces is made again after a problem: the line goes back
+    // to `queued`, but the order itself has gone out.)
+    const shipped = Boolean(o.shipment && (o.shipment.shippedAt || o.shipment.deliveredAt)) || o.items.every((i) => i.status === 'shipped');
     const profit = round2(o.total - refunded - cost - shipCost);
     rows.push({
       id: o.id, number: o.number, createdAt: o.createdAt, customer: o.customer.name, status: shipped ? 'shipped' : 'open',

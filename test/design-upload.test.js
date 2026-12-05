@@ -135,8 +135,8 @@ test('readZip: a zip bomb is refused by its declared size and by what really inf
 
 test('readZip: too many entries', () => {
   const many = Array.from({ length: 301 }, (_, i) => ({ name: `d/${i}.png`, data: 'x', store: true }));
-  zipError(() => readZip(makeZip(many)), 'zipTooMany');
-  assert.strictEqual(readZip(makeZip(many.slice(0, 300))).length, 300);
+  zipError(() => readZip(makeZip(many), { maxEntries: 300 }), 'zipTooMany');
+  assert.strictEqual(readZip(makeZip(many.slice(0, 300)), { maxEntries: 300 }).length, 300);
   zipError(() => readZip(makeZip(many.slice(0, 5)), { maxEntries: 4 }), 'zipTooMany');
   // Junk doesn't count towards the limit, but the directory itself is never walked without end.
   const junk = Array.from({ length: 50 }, (_, i) => ({ name: `__MACOSX/._${i}.png`, data: 'x', store: true }));
@@ -165,7 +165,8 @@ test('readZip: broken, encrypted, overlapping and ZIP64 zips are zipBad', () => 
   // A ZIP64 locator before the end record.
   const locator = Buffer.alloc(20);
   locator.writeUInt32LE(0x07064b50, 0);
-  assert.throws(() => readZip(makeZip([{ name: 'a.png', data: 'x' }], { before: locator })), (e) => e.code === 'zipBad' && e.params.reason === 'zip64');
+  // (A locator pointing at no ZIP64 end record: refused. Real ZIP64 zips are read since 5 Dec: see the test below.)
+  zipError(() => readZip(makeZip([{ name: 'a.png', data: 'x' }], { before: locator })), 'zipBad');
   // Random bytes never crash.
   for (let i = 0; i < 200; i++) {
     const junk = Buffer.from(good);
@@ -476,4 +477,81 @@ test('guessCategory: subjects from folders (innermost first) and file names, els
   assert.strictEqual(guessCategory('Funny Phrases/x.png'), 'funny'); // a subject's own name
   assert.strictEqual(guessCategory('random stuff/IMG_1.png'), 'other');
   assert.strictEqual(guessCategory(''), 'other');
+});
+
+/** A ZIP64 zip (as zips over 4 GB are made): every size and place in the entries' ZIP64 fields, and a ZIP64 end. */
+function makeZip64(files) {
+  const parts = [];
+  const centrals = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = Buffer.from(f.name);
+    const raw = Buffer.from(f.data);
+    const packed = zlib.deflateRawSync(raw);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(45, 4);
+    local.writeUInt16LE(0x800, 6);
+    local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(zlib.crc32(raw), 14);
+    local.writeUInt32LE(packed.length, 18);
+    local.writeUInt32LE(raw.length, 22);
+    local.writeUInt16LE(name.length, 26);
+    const extra = Buffer.alloc(28);
+    extra.writeUInt16LE(0x0001, 0);
+    extra.writeUInt16LE(24, 2);
+    extra.writeBigUInt64LE(BigInt(raw.length), 4);
+    extra.writeBigUInt64LE(BigInt(packed.length), 12);
+    extra.writeBigUInt64LE(BigInt(offset), 20);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(45, 4);
+    central.writeUInt16LE(45, 6);
+    central.writeUInt16LE(0x800, 8);
+    central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(zlib.crc32(raw), 16);
+    central.writeUInt32LE(0xffffffff, 20);
+    central.writeUInt32LE(0xffffffff, 24);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt16LE(extra.length, 30);
+    central.writeUInt32LE(0xffffffff, 42);
+    parts.push(local, name, packed);
+    centrals.push(central, name, extra);
+    offset += 30 + name.length + packed.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const end64 = Buffer.alloc(56);
+  end64.writeUInt32LE(0x06064b50, 0);
+  end64.writeBigUInt64LE(44n, 4);
+  end64.writeUInt16LE(45, 12);
+  end64.writeUInt16LE(45, 14);
+  end64.writeBigUInt64LE(BigInt(files.length), 24);
+  end64.writeBigUInt64LE(BigInt(files.length), 32);
+  end64.writeBigUInt64LE(BigInt(cd.length), 40);
+  end64.writeBigUInt64LE(BigInt(offset), 48);
+  const loc = Buffer.alloc(20);
+  loc.writeUInt32LE(0x07064b50, 0);
+  loc.writeBigUInt64LE(BigInt(offset + cd.length), 8);
+  loc.writeUInt32LE(1, 16);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(0xffff, 8);
+  end.writeUInt16LE(0xffff, 10);
+  end.writeUInt32LE(0xffffffff, 12);
+  end.writeUInt32LE(0xffffffff, 16);
+  return Buffer.concat([...parts, cd, end64, loc, end]);
+}
+
+test('ZIP64 zips (over 4 GB, Management 5 Dec 2026) are read: sizes and places from the ZIP64 fields', () => {
+  const files = readZip(makeZip64([{ name: 'cards/gold-front.png', data: 'front' }, { name: 'cards/gold-back.png', data: 'back!' }]));
+  assert.deepStrictEqual(files.map((f) => [f.path, f.data.toString()]), [['cards/gold-back.png', 'back!'], ['cards/gold-front.png', 'front']]);
+  // A ZIP64 field missing where the entry says 0xffffffff: refused, never a crash.
+  const broken = makeZip64([{ name: 'a.png', data: 'x' }]);
+  const at = broken.indexOf(Buffer.from([0x01, 0x00, 0x18, 0x00]), 40);
+  broken.writeUInt16LE(0x9999, at);
+  zipError(() => readZip(broken), 'zipBad');
+  // The new limits by default: 1,500 files.
+  const many = Array.from({ length: 1501 }, (_, i) => ({ name: `d/${i}.png`, data: 'x' }));
+  zipError(() => readZip(makeZip(many)), 'zipTooMany');
+  assert.strictEqual(readZip(makeZip(many.slice(0, 1500))).length, 1500);
 });

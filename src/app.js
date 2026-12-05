@@ -23,7 +23,6 @@ const {
   cleanOptions,
   optionsPrice,
   paperPrice,
-  glossTeamFee,
   shippingFor,
   DELIVERY_DAYS,
   expressFee,
@@ -75,7 +74,6 @@ const importer = require('./importer');
 const assets = require('./assets');
 const embroidery = require('./embroidery');
 const gloss = require('./gloss'); // ed: raised gloss (#306): the switch and the server's gloss rules live in src/gloss.js
-const glossRules = require('../public/js/gloss-rules'); // (#306 M6: the shared one-picture test for the team's sides, once the «editor» chat adds it)
 let laserModule = null;
 const laserFiles = new Proxy({}, { get: (_, key) => (laserModule ||= require('./laser'))[key] });
 
@@ -113,6 +111,9 @@ const calendarGrid = require('./calendar-grid');
 const captchaMod = require('./captcha');
 let sharpModule = null;
 const sharp = () => (sharpModule ||= require('sharp'));
+// (heic-convert, owner's OK 5 Dec 2026, #338: loaded on the first iPhone photo only; its decoder is plain JavaScript.)
+let heicModule;
+const heicConvert = (o) => (heicModule ||= require('heic-convert'))(o);
 let printfilesModule = null;
 const printfiles = new Proxy({}, { get: (_, key) => (printfilesModule ||= require('./printfiles'))[key] });
 const artwork = require('./artwork');
@@ -386,7 +387,7 @@ const REDO_KINDS = {
 };
 /** Why it is made again, in `lang`: «the kind: her note» for a remake with a kind, else the reason as typed. */
 const redoWhy = (r, lang) => (r && r.kind && REDO_KINDS[r.kind] ? `${REDO_KINDS[r.kind][lang] || REDO_KINDS[r.kind].en}${r.note ? `: ${r.note}` : ''}` : (r && r.reason) || '');
-function publicItem(item) {
+function publicItem(item, book) {
   return {
     id: item.id,
     designId: item.designId,
@@ -396,7 +397,7 @@ function publicItem(item) {
     // A pack's copies with its size («٣٢ صفحة × ١٠٠ نسخة» is 100 copies), from the product as it is now, so every
     // screen counts the copies, not "1 piece" (QA #147).
     size: sizeWithPack(item.productId, item.size),
-    sides: item.sides.filter((s) => !gloss.isGlossSide(s)).map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s) })), // ed: raised gloss (#306): a gloss mask has no picture to show
+    sides: item.sides.filter((s) => !gloss.isGlossSide(s)).map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s, book) })), // ed: raised gloss (#306): a gloss mask has no picture to show
     price: item.price,
     status: item.status,
     history: item.history,
@@ -425,9 +426,7 @@ function publicItem(item) {
     // who on the team did it.)
     approvals: (item.approvals || []).map((a) => (a && a.action === 'reopened' ? { action: a.action, by: a.by, at: a.at, version: a.version }
       : a && (a.action === 'edited' || a.via === 'shop-edit') ? { action: a.action, by: a.by, at: a.at, version: a.version, ...(a.via ? { via: a.via } : {}), ...(a.note && !a.print ? { note: a.note } : {}) } : a)),
-    review: item.review ? { needed: item.review.needed, reasons: (item.review.reasons || []).filter((r) => r !== 'reopened'), status: item.review.status, note: item.review.note || null, ...(item.review.customerNote ? { customerNote: item.review.customerNote } : {}) } : null,
-    // #306 (M6): our team places the gloss: its sides, her note, the fee in the price, and when she approved its proof.
-    ...(item.glossTeam ? { glossTeam: { sides: item.glossTeam.sides, note: item.glossTeam.note, fee: item.glossTeam.fee, approvedAt: item.glossTeam.approvedAt || null } } : {}),
+    review: item.review ? { needed: item.review.needed, reasons: (item.review.reasons || []).filter((r) => r !== 'reopened'), status: item.review.status, note: item.review.note || null } : null,
     preflight: item.preflight ? { status: item.preflight.status, checks: item.preflight.checks } : null,
     // The order id is the customer's key: a waiting proof can be opened from the order page.
     proofUrl: item.status === 'awaiting_approval' && item.proofToken ? `/proof?t=${item.proofToken}` : null,
@@ -548,7 +547,7 @@ function extraNameForCustomer(x) {
   if (n && typeof n === 'object') return { ...n, ...(n.en ? { en: strip(n.en) } : {}), ...(n.ar ? { ar: strip(n.ar) } : {}) };
   return typeof n === 'string' ? strip(n) : n;
 }
-function publicOrder(order, payment) {
+function publicOrder(order, payment, book) {
   const c = order.customer;
   return {
     id: order.id,
@@ -561,7 +560,7 @@ function publicOrder(order, payment) {
     currency: order.currency || CURRENCY,
     customer: { name: c.name, city: c.city, governorate: governorate(c.governorate)?.name || c.country || null },
     // (A surprise gift stays out of sight until delivery: owner, 29 Nov.)
-    items: order.items.filter((x) => !hiddenGift(order, x)).map(publicItem),
+    items: order.items.filter((x) => !hiddenGift(order, x)).map((x) => publicItem(x, book)),
     extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: extraNameForCustomer(x), unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
     gifts: giftsShown(order),
     subtotal: order.subtotal,
@@ -589,8 +588,8 @@ function publicOrder(order, payment) {
  * (orders placed since the keys came in). Only for the customer's ways in (the link, the cart, the
  * account), never for the dashboard: the team works with the order number, which alone no longer opens it.
  */
-function customerOrder(order, payment) {
-  return { ...publicOrder(order, payment), ...(order.linkKey ? { key: order.linkKey, problems: (order.problems || []).map((p) => publicProblem(order, p, order.linkKey)) } : {}) };
+function customerOrder(order, payment, book) {
+  return { ...publicOrder(order, payment, book), ...(order.linkKey ? { key: order.linkKey, problems: (order.problems || []).map((p) => publicProblem(order, p, order.linkKey)) } : {}) };
 }
 
 const SHIPMENT_FIELDS = ['courier', 'trackingNumber', 'trackingUrl', 'eta', 'shippedAt', 'deliveredAt'];
@@ -647,7 +646,10 @@ function adminCustomer(c) {
 }
 
 /** A side's picture: the product mockup, or the corrected print file once the shop replaced it. */
-function sidePreview(item, s) {
+function sidePreview(item, s, book) {
+  // A kids' book's cover shows the child: its address carries the day's signature, as its pages do (QA #203). `book` is
+  // createApp's signer; without it (no app at hand) the plain address, which the server then refuses without a key.
+  if (book && item.kind === 'book') return book(item.designId) || `/files/designs/${item.designId}/${s.id}-preview.png`;
   const v = item.replaced && item.replaced[s.id];
   return v ? `/files/designs/${item.designId}/${s.id}-proof.png?v=${v}` : `/files/designs/${item.designId}/${s.id}-preview.png`;
 }
@@ -683,7 +685,7 @@ function printHints(item, store) {
 const REFUSED_AREAS = {
   accounts: ['Accounts', 'الحسابات'], activity: ['the Activity log', 'سجل النشاط'], approvals: ['Approvals', 'الموافقات'],
   backups: ['the backups', 'النسخ الاحتياطي'], catalog: ['Products', 'المنتجات'], coupons: ['Coupons', 'الكوبونات'],
-  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'gloss-team-fee': ['the gloss fee', 'أجر اللمعة'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
+  customers: ['Customers', 'العملاء'], 'delivery-prices': ['the delivery prices', 'أسعار التوصيل'], 'dtf-items': ['the DTF film', 'فيلم DTF'],
   files: ['the print files', 'ملفات الطباعة'], houses: ['the printers & workshops', 'المطابع والورش'], library: ['Ready designs', 'التصميمات الجاهزة'],
   notifications: ['the notifications', 'الإشعارات'], orders: ['All orders', 'كل الطلبات'], 'pay-settings': ['the payment settings', 'إعدادات الدفع'],
   'photo-products': ['the product photos', 'صور المنتجات'], preview: ['the preview links', 'روابط المعاينة'], pricing: ['the prices', 'الأسعار'],
@@ -715,13 +717,13 @@ function planView(item) {
     done: plans.allDone(plan),
   };
 }
-function adminItemBase(order, item, index) {
+function adminItemBase(order, item, index, book) {
   return {
-    ...publicItem(item),
+    ...publicItem(item, book),
     ...(item.gift ? { gift: item.gift } : {}),
     sides: item.sides.map((s) => ({
       ...s,
-      previewUrl: gloss.isGlossSide(s) ? null : sidePreview(item, s), // ed: raised gloss (#306): a gloss mask has no mock-up (its address would be a broken picture); its files stay
+      previewUrl: gloss.isGlossSide(s) ? null : sidePreview(item, s, book), // ed: raised gloss (#306): a gloss mask has no mock-up (its address would be a broken picture); its files stay
       printUrl: `/api/admin/files/${item.designId}/${s.id}`,
     })),
     orderId: order.id,
@@ -843,6 +845,9 @@ const DEFAULT_LIMITS = {
   importImage: [{ max: 120, ms: 10 * 60e3 }, { max: 600, ms: 24 * 3600e3 }],
   takedown: [{ max: 5, ms: 3600e3 }, { max: 20, ms: 24 * 3600e3 }],
   removeBgAll: [{ max: 1500, ms: 24 * 3600e3 }],
+  // iPhone photos (HEIC) turned into JPEG for the editor and the photo pages (#338): per visitor, and for the whole shop.
+  heic: [{ max: 40, ms: 10 * 60e3 }, { max: 200, ms: 24 * 3600e3 }],
+  heicAll: [{ max: 3000, ms: 24 * 3600e3 }],
   // Customer accounts: sign-in attempts, new accounts, password-reset emails.
   accountLogin: [{ max: 10, ms: 15 * 60e3 }, { max: 60, ms: 24 * 3600e3 }],
   oauthStart: [{ max: 40, ms: 15 * 60e3 }, { max: 400, ms: 24 * 3600e3 }], // Google/Facebook sign-in started (per IP)
@@ -904,7 +909,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return new Set(codes.map((l) => l.sku)).size > 1 ? { sku: codes[0].sku, skuLines: codes } : { sku: codes[0].sku };
   };
   const adminItem = (order, item, index) => {
-    const base = { ...adminItemBase(order, item, index), ...printHints(item, store), ...itemSkus(item),
+    const base = { ...adminItemBase(order, item, index, coverLink), ...printHints(item, store), ...itemSkus(item),
       // (A kids book's files are made from the child's photos, deleted after shipping: its card says so instead of
       // offering downloads that can't be made any more.)
       ...(item.kind === 'book' && ((store.db.designs || {})[item.designId] || {}).photoRemoved ? { filesGone: true } : {}) };
@@ -990,16 +995,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       libraryCatalogChanged();
     }
     accounting.applyPricing(PRODUCTS, store.db.pricing);
-    // #306 (F3): the team's gloss fee: Management's amount for the product (`glossTeamFees[productId]`), else the one amount
-    // saved in «إعدادات التوصيل والدفع» (`glossTeamFee`, the fee's form, #306 P1: one fee for all products), else the
-    // product's default (EGP 50, src/products.js).
-    const fees = store.db.glossTeamFees || {};
-    const one = typeof store.db.glossTeamFee === 'number' && store.db.glossTeamFee >= 0 ? store.db.glossTeamFee : null;
-    for (const p of PRODUCTS) {
-      if (typeof p.glossTeamFee !== 'number') continue;
-      if (typeof p.glossTeamFeeDefault !== 'number') p.glossTeamFeeDefault = p.glossTeamFee;
-      p.glossTeamFee = typeof fees[p.id] === 'number' && fees[p.id] >= 0 ? fees[p.id] : one != null ? one : p.glossTeamFeeDefault;
-    }
     // Product codes (#136): a number for every product, colour and size not numbered yet, kept for good.
     if (skus.needs(store.db, PRODUCTS)) store.mutate((db) => skus.ensure(db, PRODUCTS));
   };
@@ -1422,33 +1417,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   const proofHashOf = (d) => `v${d.version || 1}`;
   const LARGE_ORDER = 50;
-  // ---------- #306 (M6): "let our team place the gloss" ----------
-  /** Is a team item still waiting for her to approve the team's proof? */
-  const teamPending = (it) => Boolean(it && it.glossTeam && !it.glossTeam.approvedAt && !it.cancelled);
-  /** An order with a team item she has not approved yet: no delivery date yet (F8). */
-  const teamWaits = (o) => Boolean(o && Array.isArray(o.items) && o.items.some(teamPending));
-  /** Has the team drawn the gloss on every side it places it on (a gloss layer on each)? */
-  const teamDrawn = (it, d) => Boolean(it && it.glossTeam && d && it.glossTeam.sides.every((id) => (d.sides || []).some((sd) => gloss.isGlossSide(sd) && sd.on === id)));
-  /**
-   * She approved the team's proof (on its page, or the team for her with a note): kept on the item, and when no other
-   * team item of the order waits, the delivery date counts from now (paid) or from the payment still to come (F8).
-   */
-  function teamApproved(o, it, at) {
-    if (!teamPending(it)) return;
-    it.glossTeam.approvedAt = at;
-    if (!o.delivery || !o.delivery.afterApproval || teamWaits(o)) return;
-    const { afterApproval, ...rest } = o.delivery; // eslint-disable-line no-unused-vars
-    o.delivery = o.payment && o.payment.status === 'paid'
-      ? { ...rest, ...deliveryFor(rest.speed, new Date(at)), ...(rest.sampleDays ? { sampleDays: rest.sampleDays } : {}), fromApproval: true }
-      : rest;
-  }
   /** Why a design needs the shop to look at it before printing (empty: approval at checkout is enough). */
   function reviewReasons(d, { sample = false } = {}) {
     // A plain item: nothing printed, nothing to check.
     if (d.kind === 'blank') return [];
     const r = [];
-    // #306 (M6): "let our team place the gloss": the team draws it, so the job always comes to Review first.
-    if (d.glossTeam) r.push('glossTeam');
     if (d.preflight && d.preflight.status === 'fail') r.push('preflight');
     if (d.merge) r.push('nameList');
     if (d.method === 'embroidery') r.push('embroidery');
@@ -1535,7 +1508,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         ...(sd.process ? { process: sd.process } : {}),
         dpi: sd.dpi || null, widthPx: sd.widthPx || null, heightPx: sd.heightPx || null,
         artworkUrl: d.kind === 'gangsheet' ? `/files/designs/${d.id}/front-preview.png?v=${d.version || 1}` : `/files/designs/${d.id}/${sd.id}-proof.png?v=${d.version || 1}`,
-        previewUrl: d.kind === 'book' ? `/files/designs/${d.id}/book-preview.png?v=${d.version || 0}`
+        previewUrl: d.kind === 'book' ? bookCoverUrl(d)
           : d.replaced && d.replaced[sd.id] ? null : `/files/designs/${d.id}/${sd.id}-preview.png`,
         ...gloss.proofSide(d, sd, (g) => `/files/designs/${d.id}/${g.id}-proof.png?v=${d.version || 1}`), // ed: raised gloss (#306): the gloss on this side, approved with it (its mask's picture and coverage)
       };
@@ -1556,8 +1529,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(d.kind === 'photoset' ? { photos: d.photos.map((p) => ({ n: p.n, size: p.size, copies: p.copies, orientation: p.orientation, dpi: p.dpi, url: `/files/designs/${d.id}/photos/${p.n}.jpg?v=${d.version || 1}` })), options: d.options || null } : {}),
       preflight: d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : { status: 'pass', checks: [] },
       review: { needed: reviewReasons(d).length > 0, reasons: reviewReasons(d) },
-      // #306 (M1, M2): our team places the gloss: its sides and her note (the cart's line and "a second proof comes").
-      ...(d.glossTeam ? { glossTeam: { sides: d.glossTeam.sides, note: d.glossTeam.note } } : {}),
       // A ready design added as it is: taken as approved at checkout, no tick (see readyDesign).
       ...(readyDesign(d) ? { ready: true } : {}),
     };
@@ -1718,11 +1689,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (b.proofHash && b.proofHash !== proofHashOf(d)) throw new HttpError(409, 'proofChanged', { designId: d.id });
       // A sample asked for at checkout stays asked for with the new approval.
       recordApproval(item, d, { via: 'proof-link', note: comment || null, sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)) });
-      if (teamPending(item) && !teamDrawn(item, d)) {
-        // #306: a team item's proof without the team's gloss on it is not the one she must see: back to the team.
-        item.status = 'review';
-        item.review = { ...(item.review || {}), needed: true, reasons: [...new Set([...((item.review && item.review.reasons) || []), 'glossTeam'])], status: 'pending' };
-      } else if (d.preflight && d.preflight.status === 'fail') {
+      if (d.preflight && d.preflight.status === 'fail') {
         // A version whose automatic check failed ("nothing to print here") waits for the team, as the proof page says
         // ("our team will check this before printing"): it went straight to the print queue. QA 25 Nov.
         item.status = 'review';
@@ -1731,18 +1698,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         item.status = 'queued';
         item.review = { ...(item.review || { needed: false, reasons: [] }), status: 'done' };
       }
-      if (teamDrawn(item, d)) teamApproved(order, item, now); // (#306 F8: her date counts from now)
     } else if (b.decision === 'reject') {
       // (What to change, in words: an empty or invisible-only comment gives the shop nothing to act on. QA 25 Nov.)
       if (!noteText(comment, 1000)) throw new HttpError(400, 'noteRequired');
-      if (teamPending(item)) {
-        // #306 (M6): the team's proof: the team makes the change, not her (no edit link): back to its list with her words.
-        item.status = 'review';
-        item.review = { ...(item.review || {}), needed: true, reasons: [...new Set([...((item.review && item.review.reasons) || []), 'glossTeam'])], status: 'pending', customerNote: comment };
-      } else {
-        item.status = 'changes_requested';
-        newReviseLink(item);
-      }
+      item.status = 'changes_requested';
+      newReviseLink(item);
       item.approvals = [...(item.approvals || []), { action: 'rejected', by: 'customer', at: now, proofHash: proofHashOf(d), version: d.version || 1, note: comment || null }];
     } else {
       throw new HttpError(400, 'badDecision');
@@ -1812,9 +1772,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       // Only a job that is waiting for review (a Review tab left open must not send a shipped job back).
       if (!REVIEW_STATUSES.includes(item.status)) throw new HttpError(409, 'notInReview');
-      // #306 (F6): a team item is never printed before she has seen the team's gloss: only her own approval, or the
-      // team's for her (with a note) of a proof that has it, lets it go on.
-      if (b.action === 'approve' && teamPending(item) && !(item.status === 'awaiting_approval' && teamDrawn(item, d))) throw new HttpError(409, 'glossTeamNotYet');
       if (b.action === 'approve' && item.status === 'awaiting_approval' && d) {
         // The proof is with the customer and they confirmed another way (WhatsApp, a call), as the Review card says:
         // approved by the shop for them, with the note of how. Their proof link isn't replaced and they aren't sent
@@ -1825,7 +1782,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         item.approvals[item.approvals.length - 1].by = 'shop';
         item.status = 'queued';
         item.review = { ...(item.review || { reasons: [] }), needed: true, status: 'done' };
-        teamApproved(order, item, now); // (#306 F8)
       } else if (b.action === 'approve') {
         // The customer was asked for changes (they have an edit link): printing it as it is needs a note saying why,
         // like a version the customer confirmed another way. (It went to print with no word. QA 26 Nov.)
@@ -2098,12 +2054,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const t = typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
     return /[\p{L}\p{N}]/u.test(t.replace(INVISIBLE_MARKS, '').replace(/\u0640/g, '')) ? t : '';
   };
-  function shopEditCheck(req, { print = false } = {}) {
+  function shopEditCheck(req) {
     const found = store.findItem(req.params.itemId);
     if (!found) throw new HttpError(404, 'itemNotFound');
     const { order, item } = found;
-    // #306 (F6): the team's gloss goes to her first: never printed without asking before she has approved it.
-    if (print && teamPending(item)) throw new HttpError(409, 'glossTeamNotYet');
     if (item.kind || !UUID_RE.test(item.designId || '')) throw new HttpError(409, 'reviseNotEditable');
     if (!REVIEW_STATUSES.includes(item.status)) throw new HttpError(409, 'notInReview');
     if (replacingItems.has(item.id)) throw new HttpError(409, 'fileBeingReplaced');
@@ -2166,7 +2120,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   app.post('/api/admin/items/:itemId/shop-edit/print', adminOnly, express.json({ limit: '4kb' }), async (req, res, next) => {
     try {
-      const { saved, it } = applyShopEdit(req, shopEditCheck(req, { print: true }), true);
+      const { saved, it } = applyShopEdit(req, shopEditCheck(req), true);
       res.json(await reviewItem(saved, it));
     } catch (e) {
       next(e);
@@ -2403,33 +2357,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       overlay: objs.length > 1,
     };
   }
-  /**
-   * #306 (M6, second sheet, agreed with the «editor» chat on #306): "let our team place the gloss". The design's POST may
-   * carry `glossTeam: { sides: ['front'], note: '…' }`: the sides the team draws the gloss on (of the chosen gloss's sides,
-   * at least one, none sent as a gloss layer too) and her note (1 to 500 characters). Refused while gloss is off or for a
-   * product without the team's fee (`badOption`), with an empty note (`glossTeamNoteNeeded`), and a side that is not one
-   * picture (`badOption`) once the shared rules file has `onePicture` (the «editor» chat adds it to gloss-rules.js).
-   * Returns the cleaned choice, or null when none was sent.
-   */
-  function teamChoice(product, options, raw, sides, sideIds) {
-    if (raw === undefined || raw === null || raw === false) return null;
-    if (!glossOn || typeof product.glossTeamFee !== 'number' || typeof raw !== 'object' || Array.isArray(raw) || !Array.isArray(raw.sides)) throw new HttpError(400, 'badOption');
-    const allowed = gloss.glossSides(product, options);
-    const picked = [...new Set(raw.sides)];
-    if (!picked.length || picked.length > allowed.length || !picked.every((id) => typeof id === 'string' && allowed.includes(id))) throw new HttpError(400, 'badOption');
-    // (A side the team draws on sends no gloss layer of hers: the team's drawing replaces it.)
-    if (picked.some((id) => sideIds.includes(gloss.sideIdOf(id)))) throw new HttpError(400, 'badOption');
-    const note = typeof raw.note === 'string' ? raw.note.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim() : '';
-    if (!noteText(note, 500)) throw new HttpError(400, 'glossTeamNoteNeeded');
-    if (note.length > 500) throw new HttpError(400, 'badOption');
-    if (typeof glossRules.onePicture === 'function') {
-      for (const id of picked) {
-        const side = product.sides.find((x) => x.id === id);
-        if (!side || !sides[id] || !glossRules.onePicture(sides[id].editor, side.printArea)) throw new HttpError(400, 'badOption');
-      }
-    }
-    return { sides: allowed.filter((id) => picked.includes(id)), note };
-  }
   app.post('/api/designs', (req, res, next) => {
     // Checked before reading the (large) body.
     rateLimit(req, 'designs');
@@ -2472,7 +2399,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const badGloss = sideIds.filter((id) => gloss.isGlossId(id) && !glossIds.includes(id)); // ed: raised gloss (#306): refused like any unknown side
     if (badGloss.length) throw new HttpError(400, 'unknownSide', { side: badGloss.join(', ') }); // ed: raised gloss (#306): same error as an unknown side
     if (sideIds.every((id) => gloss.isGlossId(id))) throw new HttpError(400, 'designAtLeastOne'); // ed: raised gloss (#306): a gloss layer alone is no design
-    const glossTeam = teamChoice(product, picked.options, (req.body || {}).glossTeam, sides, sideIds);
     if (emb && !sideIds.includes(EMB)) throw new HttpError(400, 'embEmpty');
     // Booklets: only the pages this size prints (an 8-page booklet has no page 12).
     if (product.paged) {
@@ -2588,7 +2514,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       process: emb ? 'embroidery' : product.process,
       ...(emb ? { method: 'embroidery', embSide: EMB } : {}),
       ...(picked.options ? { options: picked.options } : {}),
-      ...(glossTeam ? { glossTeam } : {}),
       color: { id: colorDef.id, name: colorDef.name, hex: colorDef.hex },
       // Options are shown with the size everywhere ("100 cards · Matte lamination"): cart, order, invoice, admin, labels.
       size: { id: sizeDef.id, label: withOptions(sizeDef.label, picked.options) },
@@ -2903,6 +2828,33 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       res.set('X-Scale', String(out.scale));
       res.set('Access-Control-Expose-Headers', 'X-Scale');
       res.type(out.format).send(out.data);
+    } catch (e) {
+      next(e);
+    }
+  });
+
+  // ---------- iPhone photos (HEIC) as JPEG (#338) ----------
+  // The iPhone keeps its photos as HEIC; a .heic from the Files app reaches the site as it is, and most browsers (and the
+  // shop's image tool) cannot open it. The photo is turned into a JPEG here and sent back; nothing is kept. One at a time
+  // (the decoder is plain JavaScript), the longest side at most 4096 px. Owner's OK for the package, 5 Dec 2026.
+  const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1', 'mif2']);
+  const isHeic = (b) => b.length > 12 && b.toString('latin1', 4, 8) === 'ftyp' && HEIC_BRANDS.has(b.toString('latin1', 8, 12));
+  let heicChain = Promise.resolve();
+  app.post('/api/images/heic-to-jpeg', express.raw({ type: ['image/heic', 'image/heif', 'application/octet-stream'], limit: '25mb' }), async (req, res, next) => {
+    try {
+      const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      if (!isHeic(buf)) throw new HttpError(400, 'heicBad');
+      rateLimit(req, 'heic');
+      rateLimit(req, 'heicAll', '*');
+      const job = heicChain.then(async () => {
+        const jpeg = await heicConvert({ buffer: buf, format: 'JPEG', quality: 0.92 });
+        return sharp()(Buffer.from(jpeg)).rotate().resize({ width: 4096, height: 4096, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
+      });
+      heicChain = job.catch(() => {});
+      let out;
+      try { out = await job; } catch (e) { throw new HttpError(400, 'heicBad'); }
+      res.set('Cache-Control', 'no-store');
+      res.type('jpeg').send(out);
     } catch (e) {
       next(e);
     }
@@ -3345,6 +3297,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const design = UUID_RE.test(id) && store.getDesign(id);
     if (!design || !design.sides.some((s) => s.id === side)) throw new HttpError(404, 'notFound');
     if (design.kind === 'book') {
+      // The cover shows the child's photo and name: the same keys as its pages (the day's signature in the address, the edit
+      // token, the order's key, the revise token or a sign-in), never the design id alone (QA #203).
+      if (!bookSigned(req, design) && !bookOpenFor(req, design)) throw new HttpError(404, 'notFound');
       // A child's photo: never kept in shared caches, and gone once the photo is deleted.
       if (design.photoRemoved) return res.redirect(302, `/api/books/${encodeURIComponent(design.bookId)}/sample/0.jpg`);
       res.set('Cache-Control', 'private, no-store');
@@ -3890,6 +3845,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const pageDay = () => Math.floor(Date.now() / 864e5);
   const pagesSig = (d, day) => crypto.createHmac('sha256', auth.linkKey).update(`book-pages.${d.id}.${d.version || 0}.${day}`).digest('base64url').slice(0, 22);
   const pagesQuery = (d) => { const day = pageDay() + 1; return `e=${day}&s=${pagesSig(d, day)}`; };
+  /** A kids' book's cover address, signed for today and tomorrow like its pages (QA #203). */
+  const bookCoverUrl = (d) => `/files/designs/${d.id}/book-preview.png?v=${d.version || 0}&${pagesQuery(d)}`;
+  /** The signer the module's order views take (sidePreview): a book item's cover, by its design id. */
+  const coverLink = (designId) => { const d = store.getDesign(designId); return d && d.kind === 'book' ? bookCoverUrl(d) : null; };
+  /** True for a request carrying today's or tomorrow's signature of this book (its pages and its cover, QA #203). */
+  const bookSigned = (req, d) => { const day = Number(req.query.e); return Number.isInteger(day) && day >= pageDay() && day <= pageDay() + 1 && typeof req.query.s === 'string' && sameSecret(req.query.s, pagesSig(d, day)); };
   function bookOpenFor(req, d) {
     if (d.uploadTokenHash && sameSecret(sha(String(req.get('x-edit-token') || '')), d.uploadTokenHash)) return true;
     const tok = security.bearer(req);
@@ -3902,7 +3863,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   const bookResponse = (design, token) => {
     const { uploadTokenHash, answers, ...pub } = design; // eslint-disable-line no-unused-vars
-    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, pagesKey: pagesQuery(design), previewUrl: `/files/designs/${design.id}/book-preview.png?v=${design.version}` };
+    return { ...pub, ...(token ? { editToken: token } : {}), cartoon: design.cartoon ? design.cartoon.status : 'off', ...cartoonWhy(design), pages: bookFor(design.bookId).pages.length, pagesKey: pagesQuery(design), previewUrl: bookCoverUrl(design) };
   };
 
   app.post('/api/books/:id/designs', (req, res, next) => {
@@ -3983,9 +3944,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     try {
       const design = UUID_RE.test(req.params.id) && store.getDesign(req.params.id);
       if (!design || design.kind !== 'book' || design.photoRemoved) throw new HttpError(404, 'notFound');
-      const day = Number(req.query.e);
-      const signed = Number.isInteger(day) && day >= pageDay() && day <= pageDay() + 1 && typeof req.query.s === 'string' && sameSecret(req.query.s, pagesSig(design, day));
-      if (!signed && !bookOpenFor(req, design)) throw new HttpError(404, 'notFound');
+      if (!bookSigned(req, design) && !bookOpenFor(req, design)) throw new HttpError(404, 'notFound');
       const book = bookFor(design.bookId);
       const n = Number(req.params.n);
       if (!Number.isInteger(n) || n < 0 || n >= book.pages.length) throw new HttpError(404, 'notFound');
@@ -4287,13 +4246,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return `${name} (${parts.join(ar ? '، ' : ' · ')})`;
   };
   /** What a design costs right now (prices the owner changed apply), or null if it can't be ordered. */
-  /** …with the team's gloss fee (#306 F3): one flat amount per item, whatever the quantity or the number of sides. */
   const designPrice = (d) => {
-    const p = designPriceOf(d);
-    if (p == null || !d.glossTeam) return p;
-    return round2(p + glossTeamFee(getProduct(d.productId)));
-  };
-  const designPriceOf = (d) => {
     if (!d || (d.status && d.status !== 'ready') || d.orderId) return null;
     if (d.kind === 'gangsheet') return d.price;
     const product = getProduct(d.productId);
@@ -4362,7 +4315,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const withOptions = (label, options) => {
     if (!options) return label;
     const names = Object.values(options).map((o) => o.name);
-    return { en: [label.en, ...names.map((n) => n.en)].join(' · '), ar: [label.ar, ...names.map((n) => n.ar)].join(' · ') };
+    // (#345: in Arabic the comma joins them: a « · » before «٢٠٢٧» reads as «٠٢٠٢٧».)
+    return { en: [label.en, ...names.map((n) => n.en)].join(' · '), ar: [label.ar, ...names.map((n) => n.ar)].join('، ') };
   };
   /**
    * What comes on top of the product price: embroidery, options such as lamination, and a paper that costs more («أسود
@@ -4868,7 +4822,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Not placed: an empty answer (the cart asks this on every visit while it has a key).
     if (!order) return res.status(204).end();
     rememberOrderHere(req, res, order);
-    res.json(customerOrder(order, payFor(order)));
+    res.json(customerOrder(order, payFor(order), coverLink));
   });
   // ---------- Who may open a customer's order page ----------
   // Its secret key (the x-order-key header, or ?k= from the customer's link), the account it was placed
@@ -4968,8 +4922,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (delta.has(k)) delta.get(k).n -= x.n;
       else delta.set(k, { ...x, n: -x.n });
     }
-    // #306: a new version of a team item (the team's edit, or hers) stays a team item: the choice was paid for at checkout.
-    if (oldDesign && oldDesign.glossTeam && !d.glossTeam) d.glossTeam = JSON.parse(JSON.stringify(oldDesign.glossTeam));
     const fields = designItemFields(d);
     // Same pieces and options as before: the old and new designs at today's prices (the shop may have
     // changed its prices since the order); the customer keeps the price agreed at checkout.
@@ -4997,11 +4949,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const sample = Boolean(it.sampleWanted || (it.approval && it.approval.sample));
     const agreed = { price: it.price, unitPrice: it.unitPrice, lines: new Map((it.quantities || []).map((l) => [`${l.color && l.color.id}|${l.size && l.size.id}`, l.unitPrice])) };
     // The line now describes the new design (what the old one had and this one hasn't goes).
-    const teamWas = it.glossTeam;
-    for (const k of ['quantities', 'merge', 'method', 'emb', 'options', 'imports', 'rightsConfirmedAt', 'pattern', 'copies', 'unitPrice', 'glossTeam']) delete it[k];
+    for (const k of ['quantities', 'merge', 'method', 'emb', 'options', 'imports', 'rightsConfirmedAt', 'pattern', 'copies', 'unitPrice']) delete it[k];
     Object.assign(it, fields);
-    // (#306: the team's fee agreed at checkout, and her approval of the team's proof, stay with the item.)
-    if (it.glossTeam && teamWas) it.glossTeam = { ...it.glossTeam, fee: teamWas.fee, ...(teamWas.approvedAt ? { approvedAt: teamWas.approvedAt } : {}) };
     // …at the prices agreed at checkout.
     it.price = agreed.price;
     if (agreed.unitPrice !== undefined) it.unitPrice = agreed.unitPrice;
@@ -5074,7 +5023,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const already = orderKey && orderByKey(orderKey);
     if (already) {
       rememberOrderHere(req, res, already);
-      return res.status(200).json(customerOrder(already, payFor(already)));
+      return res.status(200).json(customerOrder(already, payFor(already), coverLink));
     }
     // Paying in advance: the way to pay is chosen and open before anything else is checked (QA #24 / #30).
     if (!arrivesPaid(body)) prepayFor(req, 0);
@@ -5189,7 +5138,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (a) recordApproval(it, d, { via: readyDesign(d) ? 'ready' : 'checkout', sample: a.sample === true && copiesOf(d) > 1 });
       it.preflight = d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : null;
       // Without approvals (switched off for older setups) the job goes straight to the queue.
-      const reasons = requireApproval || a || d.glossTeam ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
+      const reasons = requireApproval || a ? reviewReasons(d, { sample: Boolean(a && a.sample === true && copiesOf(d) > 1) }) : [];
       it.review = { needed: reasons.length > 0, reasons, status: reasons.length ? 'pending' : 'done' };
       if (reasons.length) {
         it.status = 'review';
@@ -5229,8 +5178,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (body.delivery !== undefined && body.delivery !== 'standard' && body.delivery !== 'express') throw new HttpError(400, 'badDelivery');
     const anySample = designs.some((d) => approvals[d.id] && approvals[d.id].sample === true && copiesOf(d) > 1);
     const delivery = withSampleDays(deliveryFor(body.delivery, new Date(now)), anySample, new Date(now));
-    // #306 (F8): an order with a team item gets its date when she approves the team's proof, not before.
-    if (items.some((it) => it.glossTeam)) Object.assign(delivery, { by: null, afterApproval: true });
     // (Free delivery judged after the coupon's discount, as the cart shows it: #82.)
     const shipping = round2((applied && applied.freeShipping ? 0 : shippingFor(round2(subtotal - discount))) + delivery.fee);
     const total = round2(subtotal - discount + shipping);
@@ -5324,7 +5271,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     rememberOrderHere(req, res, order);
     // «التسويق» stage 4: the «ابعتولي عروض وأخبار» box at checkout, when ticked.
     marketing.consentAtOrder(req, order);
-    res.status(201).json(customerOrder(order, payFor(order)));
+    res.status(201).json(customerOrder(order, payFor(order), coverLink));
     // Books: the AI redraws every page with the child, in the background, once the order is paid (Management, 30 Nov:
     // the cover is drawn for everyone, the pages after payment; #100). Paid on the spot (wallet credit): now.
     bookRedraws(order);
@@ -5368,8 +5315,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(d.options ? { options: JSON.parse(JSON.stringify(d.options)) } : {}),
       ...(d.imports ? { imports: d.imports, rightsConfirmedAt: d.rightsConfirmedAt } : {}),
       ...(d.pattern ? { pattern: d.pattern } : {}),
-      // #306 (M6): the team places the gloss: its sides, her note and the fee in the price (shown apart on the invoice).
-      ...(d.glossTeam ? { glossTeam: { sides: d.glossTeam.sides.slice(), note: d.glossTeam.note, fee: glossTeamFee(product) } } : {}),
     };
   }
 
@@ -5405,7 +5350,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     const saved = store.getOrder(order.id);
     // (With the item's own edit link only: no amounts and no key, just that it was sent.)
-    res.json(byLink ? { ok: true, status: 'review' } : customerOrder(saved, payFor(saved)));
+    res.json(byLink ? { ok: true, status: 'review' } : customerOrder(saved, payFor(saved), coverLink));
     // Tell the shop a new version is waiting in Review (after answering; it never holds up the customer).
     if (!limiter.hit('notify:*', LIMITS.notify)) {
       const it = saved.items.find((x) => x.id === item.id);
@@ -5418,7 +5363,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.set({ 'Cache-Control': 'private, no-store', Vary: 'x-order-key, Cookie' });
     const order = customerOrderFor(req, req.params.id);
     const offer = accountOfferFor(req, order);
-    res.json({ ...customerOrder(order, payFor(order)), ...(offer ? { accountOffer: offer } : {}) });
+    res.json({ ...customerOrder(order, payFor(order), coverLink), ...(offer ? { accountOffer: offer } : {}) });
   });
   // The customer says they have paid in advance (a transfer's reference, if they have one): the team checks and marks
   // it paid; until then the order waits (QA #24 / #30).
@@ -5432,7 +5377,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       o.payment = { ...o.payment, status: 'checking', claim: { reference: ref || null, at: new Date().toISOString() } };
       order = o;
     });
-    res.json(customerOrder(order, payFor(order)));
+    res.json(customerOrder(order, payFor(order), coverLink));
   });
   // The owner's payment details (where customers send a transfer) and how long an unpaid order waits.
   app.get('/api/admin/pay-settings', (req, res, next) => requireAdmin(req, res, next), (req, res) => res.json(paySettings()));
@@ -5542,8 +5487,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       p.paidAt = now.toISOString();
       // The delivery date counts from the confirmed payment (owner, 28 Nov).
       if (o.delivery) o.delivery = { ...o.delivery, ...deliveryFor(o.delivery.speed, now), ...(o.delivery.sampleDays ? { sampleDays: o.delivery.sampleDays } : {}), fromPayment: true };
-      // #306 (F8): a team item she has not approved yet: no date until she does.
-      if (o.delivery && teamWaits(o)) o.delivery = { ...o.delivery, by: null, afterApproval: true };
       const extra = round2(got - due);
       if (extra > 0) walletMove(store.db, o.customer && o.customer.phone, extra, 'overpaid', { orderNo: o.number });
       paidNow(o.id);
@@ -5580,7 +5523,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     // Management is told a transfer waits, like a new order (owner, 28 Nov).
     notify.transferWaiting(order, { origin: linkBase(req) }).catch((e) => console.warn('[notify] transfer', e.message));
-    res.json(customerOrder(order, payFor(order)));
+    res.json(customerOrder(order, payFor(order), coverLink));
     // Read in the background, for the team's payment box (#103, 3c; Management's yes, 30 Nov). It never confirms
     // anything: the team still confirms that the money arrived (Finance), and more than 5% over waits for Management.
     readShot(order.id, n, jpg).catch((e) => console.warn('[transfer read]', e.message));
@@ -5660,7 +5603,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       saved = o;
     });
     notify.problemReported(saved, problem, { origin: linkBase(req) }).catch((e) => console.warn('[notify] problem', e.message));
-    res.status(201).json({ problemId: problem.id, order: customerOrder(saved, payFor(saved)) });
+    res.status(201).json({ problemId: problem.id, order: customerOrder(saved, payFor(saved), coverLink) });
   });
   app.post('/api/orders/:id/problems/:pid/photos', express.raw({ type: ['image/*', 'application/octet-stream'], limit: '12mb' }), asyncRoute(async (req, res) => {
     rateLimit(req, 'problemPhotos');
@@ -5685,7 +5628,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       p.photos.push({ n, at: new Date().toISOString() });
       order = o;
     });
-    res.json({ order: customerOrder(order, payFor(order)) });
+    res.json({ order: customerOrder(order, payFor(order), coverLink) });
   }));
   app.post('/api/orders/:id/problems/:pid/notes', express.json({ limit: '4kb' }), (req, res) => {
     rateLimit(req, 'problems');
@@ -5699,7 +5642,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       p.notes = [...(p.notes || []), { at: new Date().toISOString(), by: 'customer', text }].slice(-30);
       order = o;
     });
-    res.json({ order: customerOrder(order, payFor(order)) });
+    res.json({ order: customerOrder(order, payFor(order), coverLink) });
   });
   app.get('/api/orders/:id/problems/:pid/photos/:n', (req, res) => {
     const order = customerOrderFor(req, req.params.id);
@@ -6122,7 +6065,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     ...(d.quantities ? { quantities: d.quantities } : {}),
     ...(d.merge ? { merge: { count: d.merge.count } } : {}),
     // A side whose print file the shop replaced: its old mockup is out of date, the print file's picture is shown.
-    previewUrl: d.kind === 'book' ? `/files/designs/${d.id}/book-preview.png?v=${d.version || 0}` : d.replaced && d.replaced[d.sides[0].id] ? `/files/designs/${d.id}/${d.sides[0].id}-proof.png?v=${d.version || 1}` : `/files/designs/${d.id}/${d.sides[0].id}-preview.png`,
+    previewUrl: d.kind === 'book' ? bookCoverUrl(d) : d.replaced && d.replaced[d.sides[0].id] ? `/files/designs/${d.id}/${d.sides[0].id}-proof.png?v=${d.version || 1}` : `/files/designs/${d.id}/${d.sides[0].id}-preview.png`,
     addedAt: new Date().toISOString(),
   });
 
@@ -6159,7 +6102,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const packFamily = (product, d, size, colour) => [size, ...product.sizes.filter((z) => z !== size && counted(z) && z.family === size.family
     && !catalog.unavailable(product, { colorId: colour.id, sizeId: z.id, sideIds: (d.sides || []).map((sd) => sd.id).filter((id) => id !== EMB) }))];
   /** One pack of each size of the family for this design (its sides, options, embroidery), or null when it can't be had. */
-  const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPriceOf({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })])); // (#306: the team's fee is per item, not per pack: left out when packs are compared)
+  const packPrices = (d, colour, family) => new Map(family.map((z) => [z.id, designPrice({ ...d, orderId: null, status: 'ready', quantities: [{ color: { id: colour.id }, size: { id: z.id }, qty: 1 }] })]));
   /**
    * The cheapest packs that make exactly `copies`: [{ size, qty }] and their price, or null: any mix of the family's
    * packs (one print file), on every product (owner, 26 Nov: 11 menus were 11 singles at 1,430 instead of a 10-pack and
@@ -8514,7 +8457,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (action === 'PATCH /api/admin/orders/:orderId/shipping-cost') { const o = store.getOrder(id); return o ? o.actualShipping ?? null : null; }
     if (action === 'PUT /api/admin/accounts/settings') return (store.db.accountSettings || {}).shippingCost ?? null;
     if (action === 'PUT /api/admin/delivery-prices') return JSON.stringify(deliveryPrices());
-    if (action === 'PUT /api/admin/gloss-team-fee') return glossFeeNow(); // (#306 P1)
     if (action === 'PUT /api/admin/pricing/:productId') return JSON.stringify((store.db.costs || {})[id] || {});
     return undefined;
   };
@@ -8800,7 +8742,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return enAr(`${orderNo(p.orderId)} marked paid (${costText(due, 'en')})`, `${orderNo(p.orderId, true)} اتعلّم مدفوع (${costText(due, 'ar')})`);
     }
     if (key === 'POST /api/admin/orders/:orderId/refunds') return enAr(`refund ${costText(b.amount, 'en')} on ${orderNo(p.orderId)}`, `استرجاع ${costText(b.amount, 'ar')} على ${orderNo(p.orderId, true)}`);
-    if (key === 'PUT /api/admin/gloss-team-fee') return enAr(`Gloss fee: ${moneyIn(glossFeeNow(), 'en')} → ${moneyIn(accounting.money(b.fee), 'en')}`, `أجر اللمعة: ${moneyIn(glossFeeNow(), 'ar')} ← ${moneyIn(accounting.money(b.fee), 'ar')}`); // (#306 P1)
     if (key === 'PUT /api/admin/delivery-prices') return enAr(`delivery ${costText(b.flat, 'en')}, free from ${costText(b.freeOver, 'en')}, express ${costText(b.express, 'en')}`, `التوصيل ${costText(b.flat, 'ar')}، مجاني من ${costText(b.freeOver, 'ar')}، السريع ${costText(b.express, 'ar')}`);
     if (key === 'PUT /api/admin/pricing/:productId') {
       const n = nameOfProduct(p.productId);
@@ -8896,7 +8837,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     },
     // (The shop's edit: checked now, so a stale or empty one is refused at once; the design is kept as it is.)
     'POST /api/admin/items/:itemId/shop-edit/print': (req) => {
-      shopEditCheck(req, { print: true }); // (#306: glossTeamNotYet is said when asked, not only when approved)
+      shopEditCheck(req);
       const b = req.body || {};
       req.body = { designId: b.designId, baseDesignId: b.baseDesignId, note: noteText(b.note, 1000) };
     },
@@ -9035,7 +8976,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'POST /api/admin/orders/:orderId/cancel': (req) => cancelCheck(orderFor(req), req.body || {}),
     // (Its place checked now, too: an unusable one failed only when Management approved it. Review, 29 Nov.)
     'POST /api/admin/orders/:orderId/refunds': (req) => { refundCheck(orderFor(req), req.body || {}); placeChosen((req.body || {}).placeId); },
-    'PUT /api/admin/gloss-team-fee': (req) => { glossFeeOf(req.body); }, // (#306 P1: checked when asked, not only when approved)
     'PUT /api/admin/delivery-prices': (req) => {
       const { error, field } = cleanDeliveryPrices(req.body);
       if (error) throw new HttpError(400, error, { field });
@@ -9499,10 +9439,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** A batch as the admin sees it (the pictures' web addresses filled in). */
   const batchView = (b) => ({ ...b, items: b.items.map((it) => ({ ...it, web: `/library-upload/${b.id}/${it.id}.png` })) });
   const liveProducts = () => PRODUCTS.filter((p) => catalog.visible(p));
-  // Zips up to 600 MB (the owner's choice, 25 Nov). The zip goes straight to disk as it arrives and its
+  // Zips up to 5 GB (the owner's choice: 600 MB on 25 Nov, 5 GB on 5 Dec). The zip goes straight to disk as it arrives and its
   // pictures are read one at a time in the background, so memory stays low whatever the size. A small zip
   // answers once read (201); a big one answers "reading" (202) and the admin's page follows its progress.
-  const ZIP_MAX_MB = LIMITS.zipMaxMB || 600;
+  // (Raised to 5 GB, up to 300 MB a file and 1,500 files: Management, 5 Dec 2026, for PSDs. Over 4 GB a zip is ZIP64.)
+  const ZIP_MAX_MB = LIMITS.zipMaxMB || 5 * 1024;
   const ZIP_MAX = ZIP_MAX_MB * 2 ** 20;
   const WAIT_READING = LIMITS.zipWaitMs ?? 20000;
   const SKIP_REASONS = new Set(['notPicture', 'tooSmall', 'tooBig', 'badPicture', 'blankPicture']);
@@ -9865,7 +9806,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!order.cancelled && order.shipment && order.shipment.shippedAt) {
         order.items.forEach((x, i) => {
           if (!x.again || x.again.shippedAt || x.status !== 'printed') return;
-          const a = adminItemBase(order, x, i);
+          const a = adminItemBase(order, x, i, coverLink);
           gather.push({
             orderId: order.id, orderNumber: order.number, orderedAt: order.createdAt, delivery: null, again: true,
             customer: adminCustomer(order.customer), shelf: null, shelfWanted: false, done: 1, of: 1, complete: true,
@@ -9888,7 +9829,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // Waiting for the rest since its first piece was finished.
         since: lastDone[0],
         items: its.map((x, i) => {
-          const a = adminItemBase(order, x, i);
+          const a = adminItemBase(order, x, i, coverLink);
           return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(Array.isArray(a.quantities) && a.quantities.length ? { quantities: a.quantities } : {}), ...(x.kind ? { kind: x.kind } : {}), ...(x.gift ? { gift: x.gift } : {}) }; // (QA #326: the size lines and copies, so the packer packs them all)
         }),
         // Gifts packed with it (a plain extra from stock), and every gift's message for the card in the box.
@@ -9947,7 +9888,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const adminOrderRows = () => {
     const whNs = whRoutes.noSlipAll(); // wh: the items handed to a printer or workshop with no slip (picture ni-w2), once
     return [...store.listOrders()].reverse().map((o) => ({
-    ...publicOrder(o, payFor(o)),
+    ...publicOrder(o, payFor(o), coverLink),
     // (The team sees the whole payment: each amount, who confirmed it, the screenshots; and a waiting over-5% entry.)
     payment: o.payment ? { ...o.payment, ...(paymentWaitingFor(o) ? { approvalWaiting: paymentWaitingFor(o) } : {}) } : o.payment,
     delivery: o.delivery || null,
@@ -10273,7 +10214,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!t) throw new HttpError(401, 'teamViewOver');
     const amounts = t.who.perms.has('orders.amounts');
     const view = {
-      ...publicOrder(order, payFor(order)),
+      ...publicOrder(order, payFor(order), coverLink),
       team: { amounts, owner: t.who.role === 'owner', expiresAt: new Date(t.exp).toISOString() },
       // An owner can pass the customer their own link again (a guest who lost the email).
       ...(t.who.role === 'owner' && order.linkKey ? { customerLink: notify.orderLink(linkBase(req), order) || `/order?id=${encodeURIComponent(order.id)}&k=${encodeURIComponent(order.linkKey)}` } : {}),
@@ -11068,33 +11009,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     return { prices: out };
   };
-  // ---------- #306 P1 (Management's yes, 5 Dec): the team's gloss fee, one amount for every product that takes it ----------
-  // Accounts → «إعدادات التوصيل والدفع», a form under the delivery prices. Saved as the one amount (`glossTeamFee`) and as
-  // each gloss product's own (`glossTeamFees[id]`), then laid over the products at once (syncCatalog). A Finance
-  // member's change waits for Management (src/roles.js, approve). No upper limit (not drawn).
-  const glossFeeNow = () => { const p = PRODUCTS.find((x) => typeof x.glossTeamFeeDefault === 'number'); return p ? p.glossTeamFee : 0; };
-  const glossFeeDefault = () => { const p = PRODUCTS.find((x) => typeof x.glossTeamFeeDefault === 'number'); return p ? p.glossTeamFeeDefault : 0; };
-  /** The fee as sent ({ fee }): a number 0 or more; anything else (empty, negative, not a number) is `badCost`. */
-  const glossFeeOf = (b) => {
-    const v = accounting.money((b || {}).fee);
-    if (v === undefined || v === null) throw new HttpError(400, 'badCost');
-    return v;
-  };
-  app.get('/api/admin/gloss-team-fee', requireAdmin, (req, res) => {
-    res.json({ fee: glossFeeNow(), saved: typeof store.db.glossTeamFee === 'number', default: glossFeeDefault() });
-  });
-  app.put('/api/admin/gloss-team-fee', requireAdmin, express.json({ limit: '1kb' }), (req, res) => {
-    const fee = glossFeeOf(req.body);
-    const before = glossFeeNow();
-    store.mutate((db) => {
-      db.glossTeamFee = fee;
-      db.glossTeamFees ||= {};
-      for (const p of PRODUCTS) if (typeof p.glossTeamFeeDefault === 'number') db.glossTeamFees[p.id] = fee;
-    });
-    syncCatalog();
-    if (before !== fee) res.locals.summary = enAr(`Gloss fee: ${moneyIn(before, 'en')} → ${moneyIn(fee, 'en')}`, `أجر اللمعة: ${moneyIn(before, 'ar')} ← ${moneyIn(fee, 'ar')}`);
-    res.json({ fee: glossFeeNow(), saved: true, default: glossFeeDefault() });
-  });
   app.get('/api/admin/delivery-prices', requireAdmin, (req, res) => {
     res.json({ prices: deliveryPrices(), saved: Boolean(store.db.deliveryPrices), defaults: { flat: SHIPPING_FLAT, freeOver: FREE_SHIPPING_OVER } });
   });
@@ -12558,7 +12472,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const needsSample = Boolean(b.needsSample);
       // Every piece checked first: one refused, nothing is sent (the refusal as the single send says it).
       const checked = asked.map((x) => sendCheck(req, { itemId: String(x.itemId || ''), jobId: x.jobId || null, formats: x.formats, due }));
-      if (new Set(checked.map((c) => c.order.id)).size > 1) throw new HttpError(400, 'sendManyOrders');
+      // #286 S1 (Management's yes, 5 Dec): pieces of several orders go together. In ascending order number (as numbers:
+      // POD-999 before POD-1000), then as sent, before the slip, the files and the message, whatever order the page sent.
+      const orderNo = (o) => { const m = /(\d+)\s*$/.exec(String(o.number || '')); return m ? Number(m[1]) : Infinity; };
+      checked.forEach((c, i) => { c.at = i; });
+      checked.sort((a, b) => orderNo(a.order) - orderNo(b.order) || String(a.order.number).localeCompare(String(b.order.number)) || a.at - b.at);
       // (Together only from «مستني يتبعت»: a piece already at a printer or workshop is sent again on its own, its corrected
       // file, as today.)
       if (checked.some((c) => { const h = c.job ? c.job.house : c.item.house; return h && h.state === 'away'; })) throw new HttpError(409, 'sendManyAway');
@@ -12582,7 +12500,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const c of checked) made.push(await sendFiles(req, c, { lang, siteUrl }));
       const expires = made.map((m) => m.expires).filter(Boolean).sort()[0] || '';
       const note = String(b.note || '').trim().slice(0, 500);
-      const text = dispatch.whatsappTextMany({ house, order, pieces: made.map((m) => ({ item: m.view, design: m.msgDesign, files: m.files, stage: m.stage })), note, lang, expires, due, needsSample });
+      const text = dispatch.whatsappTextMany({ house, order, pieces: made.map((m) => ({ item: m.view, design: m.msgDesign, files: m.files, stage: m.stage, order: m.order })), note, lang, expires, due, needsSample });
       const result = { status: 'opened', whatsappUrl: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` };
       const at = new Date().toISOString();
       const records = made.map((m) => ({ id: crypto.randomUUID(), houseId: house.id, houseName: house.name, channel: 'whatsapp', to: `+${wa}`, files: m.files.map((f) => f.label), at, status: result.status, batch: true }));
@@ -12592,7 +12510,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         } // wh:
         made.forEach((m, i) => sendRecord(req, m, { house, channel: 'whatsapp', record: records[i], due, needsSample }));
       });
-      res.locals.summary = enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
+      const sentOrders = [...new Set(made.map((m) => m.order.number))];
+      // (#286 S1: several orders named in «سجل النشاط»; one order: today's line, unchanged.)
+      const arNum = (v) => String(v).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+      const arPcs = (k) => (k === 2 ? 'قطعتين' : k <= 10 ? `${arNum(k)} قطع` : `${arNum(k)} قطعة`);
+      const arOrd = (k) => (k === 2 ? 'طلبين' : k <= 10 ? `${arNum(k)} طلبات` : `${arNum(k)} طلب`);
+      res.locals.summary = sentOrders.length > 1
+        ? enAr(`${made.length} pieces of ${sentOrders.length} orders (${sentOrders.map((x) => `#${x}`).join(', ')}) sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من ${arOrd(sentOrders.length)} (${sentOrders.map((x) => `#${x}`).join('، ')}) إلى ${house.name}`)
+        : enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
       res.json({
         ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
         items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),

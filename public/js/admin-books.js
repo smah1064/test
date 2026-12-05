@@ -424,11 +424,15 @@ window.AdminBooks = (() => {
   }
   /** The trial balance, or the general ledger's list of accounts (each opens to its lines). */
   function trialHtml(x, r, asLedger) {
-    const rows = x.rows.map((l) => `<tr class="${S.account === l.code ? 'on' : ''}${l.parent ? ' bk-sub' : ''}"><td class="bk-code">${esc(boxNum(l.code))}</td><td><button type="button" class="bk-lnk" data-bk-acc="${esc(l.code)}">${esc(tr(l.name))}</button></td>${asLedger ? `<td class="n">${num(l.opening)}</td>` : ''}<td class="n">${num(l.debit)}</td><td class="n">${num(l.credit)}</td><td class="n">${l.closingDebit ? num(l.closingDebit) : ''}</td><td class="n">${l.closingCredit ? num(l.closingCredit) : ''}</td></tr>`).join('');
+    // #193: on a phone each account is a card (the bk-cards rules): its code and name, then each amount with its label, so
+    // the closing balances (the point of the report) are never off the screen. A computer keeps the table.
+    const L = (k) => `data-l="${esc(t(k))}"`;
+    const cell = (k, v, cls = 'c-half') => `<td class="n ${cls}" ${L(k)}>${v}</td>`;
+    const rows = x.rows.map((l) => `<tr class="${S.account === l.code ? 'on' : ''}${l.parent ? ' bk-sub' : ''}"><td class="bk-code c-in">${esc(boxNum(l.code))}</td><td class="c-head"><button type="button" class="bk-lnk" data-bk-acc="${esc(l.code)}">${esc(tr(l.name))}</button></td>${asLedger ? cell('bk.tb.opening', num(l.opening), 'c-sm') : ''}${cell('bk.tb.debit', num(l.debit), 'c-sm')}${cell('bk.tb.credit', num(l.credit), 'c-sm')}${l.closingDebit ? cell('bk.tb.closeDebit', num(l.closingDebit)) : '<td class="n none"></td>'}${l.closingCredit ? cell('bk.tb.closeCredit', num(l.closingCredit)) : '<td class="n none"></td>'}</tr>`).join('');
     const head = `<tr><th>${esc(t('bk.tb.code'))}</th><th>${esc(t('bk.tb.account'))}</th>${asLedger ? `<th class="n">${esc(t('bk.tb.opening'))}</th>` : ''}<th class="n">${esc(t('bk.tb.debit'))}</th><th class="n">${esc(t('bk.tb.credit'))}</th><th class="n">${esc(t('bk.tb.closeDebit'))}</th><th class="n">${esc(t('bk.tb.closeCredit'))}</th></tr>`;
-    const foot = `<tr><td></td><td>${esc(t('bk.st.total'))}</td>${asLedger ? '<td></td>' : ''}<td class="n">${num(x.debit)}</td><td class="n">${num(x.credit)}</td><td class="n">${num(x.closingDebit)}</td><td class="n">${num(x.closingCredit)}</td></tr>`;
+    const foot = `<tr><td class="none"></td><td class="c-head">${esc(t('bk.st.total'))}</td>${asLedger ? '<td class="none"></td>' : ''}${cell('bk.tb.debit', num(x.debit), 'c-sm')}${cell('bk.tb.credit', num(x.credit), 'c-sm')}${cell('bk.tb.closeDebit', num(x.closingDebit))}${cell('bk.tb.closeCredit', num(x.closingCredit))}</tr>`;
     return `<div class="na-card"><h2 class="na-h2">${esc(t(asLedger ? 'bk.rep.ledger' : 'bk.rep.trial'))}<small>${esc(rangeWords(r))} · ${esc(t('bk.rep.egp'))}</small></h2>${asLedger ? `<p class="muted small">${esc(t('bk.rep.ledgerHint'))}</p>` : ''}
-      <div class="bk-scroll"><table class="fin-table bk-tb"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
+      <div class="bk-scroll"><table class="fin-table bk-tb bk-cards"><thead>${head}</thead><tbody>${rows}</tbody><tfoot>${foot}</tfoot></table></div>
       <p class="ac-balance ${x.balanced ? '' : 'bad'}">${esc(x.balanced ? t('bk.tb.balanced', { v: money(x.debit) }) : t('bk.tb.notBalanced', { v: money(round2(x.debit - x.credit)) }))}</p></div>`;
   }
   /** #320: an order or receipt number («POD-1006», «IN-00001», «ص-٠٠٠٠٢») kept on one line in escaped text. */

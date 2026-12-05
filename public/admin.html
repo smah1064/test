@@ -432,7 +432,6 @@
 
         <div id="acc-settings" hidden>
           <div class="acc-two">
-            <div class="acc-col"><!-- (#306 P1: the delivery prices and, under them, the team's gloss fee: one column) -->
             <form class="na-card na-form acc-dlv" id="acc-dlv">
               <div><h2 class="na-h2" data-i18n="dlvp.title"></h2><p class="acc-sub" id="dlvp-help" data-i18n="acc.dlv.lead"></p></div>
               <div id="dlvp-wait" hidden></div>
@@ -441,14 +440,6 @@
               <label for="dlvp-express"><span data-i18n="dlvp.express"></span><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-express" data-num data-need data-min="0" data-max="2000" dir="ltr"></label>
               <div class="acc-form-end"><button class="btn btn-primary" type="submit" id="dlvp-save" data-i18n="acc.save"></button></div>
             </form>
-            <!-- #306 P1 (Management's yes, 5 Dec): the team's fee for placing a customer's raised gloss, one amount for all products. -->
-            <form class="na-card na-form acc-gfee" id="acc-gfee">
-              <div><h2 class="na-h2" data-i18n="gfee.title"></h2><p class="acc-sub" id="gfee-help" data-i18n="gfee.help"></p></div>
-              <div id="gfee-wait" hidden></div>
-              <label for="gfee-fee"><span data-i18n="gfee.label"></span><input type="text" inputmode="decimal" autocomplete="off" id="gfee-fee" data-num data-need data-need-msg="gfee.empty" data-min="0" dir="ltr"></label>
-              <div class="acc-form-end"><button class="btn btn-primary" type="submit" id="gfee-save" data-i18n="acc.save"></button></div>
-            </form>
-            </div>
             <form class="na-card na-form acc-pay" id="acc-pay" hidden>
               <div><h2 class="na-h2" data-i18n="acc.pay.title"></h2><p class="acc-sub" data-i18n="acc.pay.lead"></p></div>
               <p class="na-note warn" id="payset-none" data-i18n="acc.pay.none" hidden></p>

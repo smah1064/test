@@ -39,7 +39,7 @@ test('customers: "is printed", never "we print"', () => {
   }
   assert.deepStrictEqual([...S['hm.trust2.proofS']], ['before it\'s printed', 'قبل ما يتطبع']);
   assert.deepStrictEqual([...S['view.likeIt']], ['Like it? Design your own and it\'s made for you.', 'عجبك؟ صمّم بتاعك وهيتعمل مخصوص ليك.']);
-  assert.match(S['gu.intro'][1], /نعملهالك تاني ببلاش/);
+  assert.match(S['gu.intro'][1], /بتتعمل تاني ببلاش/);
   const notify = fs.readFileSync(path.join(ROOT, 'src/notify.js'), 'utf8');
   assert.match(notify, /راجعها ووافق عليها عشان الطباعة تبدأ\./);
   assert.match(notify, /something needs changing before it is printed\./);

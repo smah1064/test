@@ -259,7 +259,3 @@ details.acc-gone[open] > summary > svg { transform: rotate(180deg); }
 .acc-nohouse { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .acc-nohouse > span:not(.na-tag) { flex: 1 1 240px; }
 .acc-nohouse-tag { white-space: normal; }
-
-/* #306 P1: the delivery prices and the team's gloss fee stacked in one column (phone: delivery, fee, payment). */
-.acc-two > .acc-col { display: grid; gap: 16px; align-content: start; min-width: 0; }
-.acc-two > .acc-col > .na-card { margin: 0; }

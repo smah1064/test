@@ -7,6 +7,40 @@ with the owner's decisions in the two comments before it. Build request: #307.
 **State: built switched off for customers.** No printer in Egypt is confirmed to make it yet (the research on #306).
 Management decides when it goes live; until then customers see nothing of it and the server refuses it.
 
+**Since 5 Dec 2026 no product offers it** (the owner's finishes rule, #339: see the next section). Business and folded
+cards, where it was built, are **test-only products**: the tests still run on them, customers never get it there.
+Letterheads and folders will take raised gloss with the other finishes once the UI/UX account's pictures (#340) are approved.
+
+## The owner's finishes rule (5 Dec 2026, #339)
+
+His general rule for all chats (`CLAUDE.md`; the plan `docs/finishes/plan.md`; decision issue #339) replaces the earlier
+raised-gloss plans wherever they differ: "I dont want spot raised uv on business cards. Letter heads and folders can have
+spot uv, raised gloss spot uv, raised foil … Option to have a team member do it is not available, only in the editor. Black
+paper is available, not black printed on white." His answers the same day: no finishes on business cards ("None of the
+three") and none on folded cards ("Remove"); finishes from 1,000 copies; black paper on folders only, with no ink; "let our
+team place it" removed fully ("Remove it fully").
+
+What the «editor» chat did (5 Dec 2026):
+
+- **Raised gloss off business and folded cards.** `gloss-rules.js` `PRODUCTS` is empty; their settings moved to
+  `TEST_PRODUCTS`, which `config()` sees only after `useTestProducts(true)`. The owner chose this in the «editor» chat
+  ("Keep, test-only product"), so the gloss engine (layer, checks, masks, proof, preview) stays tested until letterheads and
+  folders get finishes; then the tests move to those products. Who turns them on: the server for an app created with
+  `raisedGloss: true` (tests only: `server.js` never passes it; `RAISED_GLOSS=on` does not), in `src/gloss.js`
+  `enabled()`; the editor for a product served with `glossTest: true` (`forShop()` marks a test-only product so;
+  `glossCfg()` in editor.js). Switched on for customers, a product without settings loses the option as when off, and a
+  gloss choice on it is refused (`badOption`). The option's data and sample prices stay in `src/products.js` (the main
+  chat's file), used only by the tests.
+- **The matte black business card (second sheet, E1–E5): removed.** It was built on the branch but never sent; commit
+  `1f5bd4d4` reverts it (`e36a9665`, `5aa57f80`, `ed308119`) with its tests and docs. A black folder (real black card, no
+  ink, words in hot foil) is new and gets its own picture (#340).
+- **"Let our team place the gloss" (second sheet, E6–E8): not built, and now never will be.** The editor has nothing of it
+  (the helper's unfinished work was discarded); the main chat removes the server, cart, proof, e-mail and fee parts.
+- **Set aside until the finishes build:** the UI/UX re-check fixes (`0487d4e1`) and C1/C2, the ready design with gloss
+  and the turn-off dialogs (`aaa22b35`, with the library wiring `36893856`). They were built and tested, but with no product
+  offering gloss they would do nothing, and the owner chose "Keep on branch, unsent". Commit `a9ee4463` takes them out of
+  the branch's tip; reverting `a9ee4463` brings them back, to be adjusted to the finishes pictures.
+
 > This note is written while the feature is built in stages (A: rules and server; B1: the editor's option, layer and
 > tint; B2: the meter, zones and checks, and the mask files; C: the printer's files and job text; D: preview and
 > proof). A section marked *(stage X, being built)* is updated when that stage is committed.
@@ -20,8 +54,9 @@ Management decides when it goes live; until then customers see nothing of it and
 | Extra days | **"B"** (about 05:25 Cairo): no extra days | The line under the option says only «بينتج مخصوص ليك.»; no days setting exists |
 | Name (G6) | «لمعة بارزة 3D», with «سبوت يو في بارز» under it | Option name and its second line |
 | Soft-touch lamination (G5) | later, after the printer's test | Matte only now; the allowed laminations are data (`gloss-rules.js`) |
-| Matte black card (G3) | "from launch", but its picture comes first; then (second sheet, B1) "It will be black card printed on white paper . But i dont need this sentence" | Picture approved (second sheet). The main chat built its data, switched off (M7, M9: `BIZCARD_PAPERS`, `paperPrice`, the colour switch in «المنتجات»). The editor's parts (E1 to E5) are **not built yet**: next, after this feature's first `[MERGE]` |
-| "Let our team place the gloss" (G4) | yes, picture first; then (second sheet) "Yes for all except that the team work is only for 50 egp not 100 (ofcourse can be changed from admin panel)" | Picture approved (second sheet). The main chat built the fee as data (`glossTeamFee`, EGP 50, Management's stored amount wins); `src/gloss.js` `forShop` hides it while gloss is off. The editor's parts (E6 to E8) are **not built yet** |
+| Matte black card (G3) | "from launch", but its picture comes first; then (second sheet, B1) "It will be black card printed on white paper . But i dont need this sentence"; **then (5 Dec, #339) "No black business cards"** | **Removed** (see "The owner's finishes rule"). Black is a real black paper, on folders only, to be drawn (#340) |
+| "Let our team place the gloss" (G4) | yes, picture first; then (second sheet) "Yes for all except that the team work is only for 50 egp not 100 (ofcourse can be changed from admin panel)"; **then (5 Dec, #339) "Remove it fully"** | **Removed everywhere** (never built in the editor; the main chat removes its own parts) |
+| Products (5 Dec, #339) | "I dont want spot raised uv on business cards"; folded cards "Remove"; letterheads and folders only, from 1,000 | No product offers gloss now; business and folded cards are test-only products (below) |
 | Switched off until a printer is confirmed | (comments before the build file) | One switch, off by default (below) |
 | Editor features are coded by the «editor» chat | his rule of 5 Dec (about 05:50 Cairo) | Shared files come as `// ed:` wiring for the main chat to review |
 
@@ -37,12 +72,18 @@ screen, which needs a picture first (build file question 1, answered on #306).
   any gloss layer (`unknownSide`), so an old link or a hand-made request cannot order it. Old designs and orders are
   byte-for-byte unchanged: the option has no `keepDefault`, so «من غير لمعة» is never saved.
 - **On:** the editor shows the option on the products that have it (the editor itself has no switch: if the served
-  product has no `gloss` option, nothing about gloss exists in the editor).
+  product has no `gloss` option, nothing about gloss exists in the editor). A product has it only with settings in
+  `gloss-rules.js` `PRODUCTS`, which is empty since 5 Dec 2026 (#339); otherwise `forShop` takes it away as when off.
+- **Test apps** (`createApp({ raisedGloss: true })`): also turn on the test-only products, business and folded cards
+  (`TEST_PRODUCTS`), served with `glossTest: true`; the editor then reads their settings (`useTestProducts`). The rules
+  module is one per process, so once a test app has turned them on they stay on in that process; the customers' switch is
+  tested in a file of its own (`test/gloss-finishes-339.test.js`).
 
 ## Products and their data
 
 Per-product settings are **data**, in `public/js/gloss-rules.js` `PRODUCTS` (adding a product = an entry there, the
-option in `src/products.js`, and its approved picture; never a new code path):
+option in `src/products.js`, and its approved picture; never a new code path). **Since 5 Dec 2026 (#339) `PRODUCTS` is
+empty** and the two products below are in `TEST_PRODUCTS`: the tests run on them, customers never get gloss on them.
 
 | | Business cards (`bizcards`) | Folded cards (`foldedcards`) |
 |---|---|---|
@@ -310,12 +351,11 @@ The research's spec (#306, "The printer gets one black mask page per glossed sid
 
 ## Not built
 
-**Approved, next (the second build file, #306 comment "Approved design for #306, second sheet…", owner's yes 5 Dec):**
-the editor's parts E1 to E10: the black swatch and its price (E1), the locked black background (E2), the dark-ink
-warning on cards (E3), the gloss marks on black (E4), the 3D preview on black (E5), "Who places the gloss?" (E6), the
-one-picture box (E7), the team's shop-edit session (E8), the ready-design tag and banner (C1, E9), the turn-off and
-both-to-front dialogs (C2, E10). Built after this feature's first `[MERGE]`; the main chat waits for that `[MERGE]` before
-its own parts (M1 to M6).
+**Superseded on 5 Dec 2026 (#339):** the second build file's black card (E1–E5) is removed, the team's placing
+(E6–E8) is removed, and C1/C2 (E9, E10) with the re-check fixes are set aside on the branch (see "The owner's finishes
+rule"). **Next:** the finishes on letterheads and folders (flat spot UV, raised gloss, raised foil, hot foil, several foil
+colours, from 1,000) and the black folder, after the UI/UX account's pictures (#340) and the owner's yes: the gloss layer
+becomes finish layers, one mask per finish and per foil colour.
 
 **Each needs its picture first:** everything else under "Not drawn yet" in the first build file (gloss-only text; the
 thin-line, shadow and "gloss over a photo" checks; holes, tassels, staples, spines; folders; soft-touch; the other 17
@@ -326,7 +366,7 @@ products); the view-only share link shows the design as printed, without the tin
 
 | File | What it holds |
 |---|---|
-| `public/js/gloss-rules.js` | Every number (`SETTINGS`), the per-product data (`PRODUCTS`), and the pure rules shared by the editor and the server: `config`, `sidesFor`, `edgeMm`, `foldEdge`, `zones`, `textPt`, `coverageLevel`, `checkElements`, `group` |
+| `public/js/gloss-rules.js` | Every number (`SETTINGS`), the per-product data (`PRODUCTS`, empty since #339; the test-only `TEST_PRODUCTS`, `useTestProducts`, `isTestProduct`), and the pure rules shared by the editor and the server: `config`, `sidesFor`, `edgeMm`, `foldEdge`, `zones`, `textPt`, `coverageLevel`, `checkElements`, `group` |
 | `public/js/editor.js` (section "Raised gloss (#306)") | The option row, the lamination and paper greying, the switch, the Gloss layer, the tap and tick row, the tint and its render override, the layers tags (B1); the meter, the zones and labels, the checks, the stops and warnings on "Add to cart", the mask file, reopening (B2); the preview's gloss data `glossPreviewData` (D2). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss`, `glossCoverage`, `glossZones`, `glossIssues`, `exportGlossMask`, `renderGlossMeter`, `glossMarkPoint`, `sideDef` |
 | `public/js/i18n-gloss.js` | Every gloss word (Arabic and English): the editor's, loaded by `public/editor.html` after `i18n-more-products.js`, and the preview's and proof's (`gloss.pv.*`, `gloss.view.*`, `gloss.proof.*`), also loaded by `public/proof.html` and `public/cart.html`; the accepted warnings' words (`pf.gloss*`), also loaded by `public/admin.html` |
 | `src/preflight.js` | Keeps the gloss warnings the editor sends with a design (`CLIENT_IDS`: `glossText`, `glossGap`, `glossBig`, `glossCover`) |
@@ -336,7 +376,7 @@ products); the view-only share link shows the design as printed, without the tin
 | `public/js/gloss-proof.js` | The proof (stage D1): `window.PODGlossProof` with `bareSides` (the sides with gloss and no print), `groupHtml` (a side's group, three canvases), `nameHtml` (the side's name above it), `summaryRows` (the two rows), `paint` (draws every group under a root; also kept up by a MutationObserver and a ResizeObserver), `needsSecondTick` and `tickHtml` (the /proof page's second box). Called by `proof-ui.js` and `proof-page.js`. Draws with `gloss-draw.js` |
 | `public/js/proof-ui.js`, `public/js/proof-page.js`, `public/css/proof.css` (end block), `public/proof.html`, `public/cart.html` | Calls into `gloss-proof.js`: the rows, the name and the group in each side, the second tick and the approve check, the layout, the scripts (`gloss-draw.js` before `gloss-proof.js`) (`// ed:` wiring) |
 | `public/editor.html`, `public/css/styles.css` (block `/* Raised gloss (#306) */`) | The note lines (`#gloss-note`, `#gloss-inside-note`, `#gloss-paper-why`), the meter's node (`#gloss-meter`), the scripts, the look (B2: the meter, the legend swatches, the check list lines); the preview's «اللمعة» tab button, the view strip `#pv-gviews` and the phone header (D2) |
-| `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`, which names a side with no print), the masks a send carries (`sendSides`), the proof's view (`proofSides`, `proofSide`, `proofSummary`, `bareSides`) |
+| `src/gloss.js` | The switch (`enabled`; a test app also turns on the test-only products), the shop's copy (`forShop`; a product without settings loses the option, a test-only one is marked `glossTest`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`, which names a side with no print), the masks a send carries (`sendSides`), the proof's view (`proofSides`, `proofSide`, `proofSummary`, `bareSides`) |
 | `src/products.js` | The option and its sample prices; `raisedGloss: true`; lamination not added while gloss is on (`// ed:` wiring) |
 | `src/app.js` | The switch in `createApp`; the product list; the design, complete and share routes; the mask downloads (`makeFile`); the masks in every send (`sendFiles`); the side counts (`// ed:` wiring) |
 | `src/printfiles.js` | The printer's mask page (`glossMaskPdf`), the coverage (`glossCoverage`), their shared pixel rule (`glossBits`) |
@@ -348,7 +388,8 @@ products); the view-only share link shows the design as printed, without the tin
 
 | Test file | What it guards |
 |---|---|
-| `test/gloss-rules.test.js` | Every rule and number of `gloss-rules.js` (16 tests) |
+| `test/gloss-rules.test.js` | Every rule and number of `gloss-rules.js` (16 tests), on the test-only products (it turns them on as a test app does) |
+| `test/gloss-finishes-339.test.js` | The owner's rule of 5 Dec (#339): no product offers gloss; switched on for customers (`RAISED_GLOSS=on`), business and folded cards get no option or marker and a gloss choice on them is refused, while the same card without gloss is made; a test app gets them, marked `glossTest` (3 tests; its own file, because the test products stay on in a process once a test app turned them on) |
 | `test/gloss-server.test.js` | Switched off: nothing served, everything refused; on: the stored layers (and `folds`), the prices, the refusals, a mask of the wrong shape, the order e-mails' sides, the accepted gloss warnings kept with their words (6 tests) |
 | `test/gloss-printer.test.js` | The mask PDF (size, boxes, one K100 stencil, nothing in the bleed, Ghostscript: black ink only and not flipped), the coverage, the page order, the downloads and their names, the job text (Arabic and English, with and without a fold), every send carrying each mask PDF once (single and together, #286), the proof's data (gloss on its printed side, the summary, a side with gloss and no print in `bare` with its name and a mask that is served; nothing when off), the job text naming a side with no print, no dashboard picture for a mask, the counts, the return-check lines and the send panel's ticks (14 tests) |
 | `test/e2e/gloss-editor.e2e.js` | In the browser (Arabic phone 360, English computer 1366): switched off nothing shows and nothing is saved; turning on (matte, toast and Undo, price, greyed choices); the «لمعة» half only where gloss goes (the folded Inside says why); the Gloss layer (tap, photo refused, print locked, gloss-only shape, Undo); the cart (flags saved, accepted by the server) (7 tests) |

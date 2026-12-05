@@ -130,7 +130,7 @@ Object.assign(window.POD_STRINGS, {
   'proofPage.title': ['Check your proof', 'راجع البروفة'],
   'proofPage.for': ['Order no. {n} · item {pos}: {product}', 'طلب رقم {n}، المنتج {pos}: {product}'],
   'proofPage.intro': ['Please check everything below. Exactly this file is printed.', 'من فضلك راجع كل حاجة تحت. الملف ده هو اللي هيتطبع بالظبط.'],
-  'proofPage.intro.make': ['Please check everything below. We make your piece from exactly this file.', 'من فضلك راجع كل حاجة تحت. إحنا بننفّذ الملف ده بالظبط.'],
+  'proofPage.intro.make': ['Please check everything below. Your piece is made from exactly this file.', 'من فضلك راجع كل حاجة تحت. القطعة بتتنفّذ من الملف ده بالظبط.'], // (Management, 5 Dec: passive)
   'proofPage.note': ['Message from our team', 'رسالة من فريقنا'],
   'proofPage.decide': ['Your decision', 'قرارك'],
   'proofPage.approve': ['Approve for printing', 'موافق، اطبعوه'],
@@ -149,12 +149,6 @@ Object.assign(window.POD_STRINGS, {
   // After asking for changes to an editor-made item: the customer can also make them.
   'proofPage.doneRejectEdit': ['Thank you, we got your request. You can make the changes yourself: edit the design and send it again. Or leave it to us and we’ll send you a new proof.', 'شكرًا، وصلنا طلبك. تقدر تعمل التعديلات بنفسك: عدّل التصميم وابعته تاني. أو سيبها علينا وهنبعتلك بروفة جديدة.'],
   'proofPage.toOrderEdit': ['Edit it from your order page', 'عدّله من صفحة طلبك'],
-  // (#306 M3, M4) Our team places the gloss: the line on the order page (proof waiting) and under the team's note on the proof.
-  'gloss.team.waitApprove': ['Your order goes to the printer or workshop after you approve the proof.', 'الطلب بيروح للمطبعة أو الورشة بعد ما توافق على البروفة.'],
-  // (#306 M4) Her change request on the team's proof: the team changes it (no "edit it yourself").
-  'gloss.team.doneReject': ['We got your request. Our team will change the gloss and send you a new proof.', 'وصل طلبك. فريقنا هيعدّل اللمعة ويبعتلك بروفة جديدة.'],
-  // (#306 M4) The second tick left empty (t05b).
-  'gloss.proof.needOk': ['Tick the second box to confirm where the gloss goes.', 'علّم على المربع التاني علشان تأكد مكان اللمعة.'],
   'proofPage.toOrder': ['View your order', 'شوف طلبك'],
   'proofPage.gone': ['This proof link no longer works', 'لينك البروفة ده مابقاش شغّال'],
   'proofPage.goneText': ['It may have expired or already been used, or we sent you a newer proof. Check our latest message, or open your order page to see where things are.', 'ممكن يكون انتهى أو اتستخدم قبل كده، أو بعتنالك بروفة أحدث. شوف آخر رسالة مننا، أو افتح صفحة طلبك علشان تعرف وصلنا لفين.'],
@@ -178,10 +172,10 @@ Object.assign(window.POD_STRINGS, {
   'item.awaiting_approval': ['Waiting for your approval', 'مستني موافقتك'],
   'item.changes_requested': ['Changes needed', 'محتاج تعديلات'],
   'item.reviewHint': ['We check this design before printing and will contact you if anything needs changing.', 'بنراجع التصميم ده قبل الطباعة وهنكلمك لو فيه حاجة محتاجة تتغير.'],
-  'item.awaitingHint': ['We made a new proof for you. Please check it and approve it so printing can start.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان الطباعة تبدأ.'],
+  'item.awaitingHint': ['A new proof is ready for you. Please check it and approve it so printing can start.', 'بروفة جديدة جاهزة ليك. من فضلك راجعها ووافق عليها علشان الطباعة تبدأ.'],
   // (A piece that is made, not printed: an engraved lantern. QA #99, L-4.)
   'item.reviewHint.make': ['We check this design before making it and will contact you if anything needs changing.', 'بنراجع التصميم ده قبل التنفيذ وهنكلمك لو فيه حاجة محتاجة تتغير.'],
-  'item.awaitingHint.make': ['We made a new proof for you. Please check it and approve it so we can make it.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان ننفّذ.'],
+  'item.awaitingHint.make': ['A new proof is ready for you. Please check it and approve it so it can be made.', 'بروفة جديدة جاهزة ليك. من فضلك راجعها ووافق عليها علشان تتنفّذ.'],
   'item.awaitingLinkSent': ['We sent you a link by email or WhatsApp to check and approve it. Can’t find it? Message us.', 'بعتنالك لينك على الإيميل أو الواتساب علشان تراجعها وتوافق عليها. مش لاقيه؟ كلّمنا.'],
   'item.openProof': ['Check and approve the proof', 'راجع البروفة ووافق عليها'],
   'item.editHint': ['You can make the change yourself: open the design, fix it and send the new version. We check it and send you its proof.', 'تقدر تعمل التعديل بنفسك: افتح التصميم، عدّله وابعت النسخة الجديدة. هنراجعها ونبعتلك البروفة بتاعتها.'],

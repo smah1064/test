@@ -48,6 +48,9 @@ const SIG_LOCAL = 0x04034b50;
 const SIG_CENTRAL = 0x02014b50;
 const SIG_END = 0x06054b50;
 const SIG_ZIP64_LOCATOR = 0x07064b50;
+const SIG_ZIP64_END = 0x06064b50;
+/** A 64-bit number from a zip as a plain number (zip sizes stay far below 2^53). */
+const u64 = (b, at) => Number(b.readBigUInt64LE(at));
 const FLAG_ENCRYPTED = 0x1;
 const FLAG_UTF8 = 0x800;
 const STORED = 0;
@@ -163,23 +166,37 @@ function zipSource(src) {
  * The files listed in a zip, checked but not unpacked: { entries: [{ path, method, crc, csize, usize,
  * start }] sorted by name, skipped: [{ path, reason }] }. Throws UploadError like readZip.
  */
-function scanZip(z, { maxEntries = 300, maxTotal = 600 * MB, maxFile = 60 * MB } = {}) {
+function scanZip(z, { maxEntries = 1500, maxTotal = 5 * 1024 * MB, maxFile = 300 * MB } = {}) {
   if (z.size < 22) throw new UploadError('zipBad');
   const tailAt = Math.max(0, z.size - 22 - 0xffff);
   const tail = z.read(tailAt, z.size - tailAt);
   const endRel = findEnd(tail);
   if (endRel < 0) throw new UploadError('zipBad');
   const end = tailAt + endRel;
-  const disk = tail.readUInt16LE(endRel + 4);
-  const cdDisk = tail.readUInt16LE(endRel + 6);
-  const onDisk = tail.readUInt16LE(endRel + 8);
-  const count = tail.readUInt16LE(endRel + 10);
-  const cdSize = tail.readUInt32LE(endRel + 12);
-  const cdStart = tail.readUInt32LE(endRel + 16);
-  // ZIP64 is for archives over 4 GB or 65,535 entries: far more than an upload may hold.
-  const locator = end >= 20 ? (endRel >= 20 ? tail.readUInt32LE(endRel - 20) : z.read(end - 20, 4).readUInt32LE(0)) : 0;
-  if (count === 0xffff || cdSize === 0xffffffff || cdStart === 0xffffffff || locator === SIG_ZIP64_LOCATOR) {
-    throw new UploadError('zipBad', { reason: 'zip64' });
+  let disk = tail.readUInt16LE(endRel + 4);
+  let cdDisk = tail.readUInt16LE(endRel + 6);
+  let onDisk = tail.readUInt16LE(endRel + 8);
+  let count = tail.readUInt16LE(endRel + 10);
+  let cdSize = tail.readUInt32LE(endRel + 12);
+  let cdStart = tail.readUInt32LE(endRel + 16);
+  // ZIP64 (Management, 5 Dec 2026: zips up to 5 GB): an archive over 4 GB keeps its directory's place and size in a
+  // ZIP64 end record, found through the locator just before the normal end record.
+  const loc = end >= 20 ? z.read(end - 20, 20) : null;
+  if (loc && loc.readUInt32LE(0) === SIG_ZIP64_LOCATOR) {
+    if (loc.readUInt32LE(4) || loc.readUInt32LE(16) > 1) throw new UploadError('zipBad', { reason: 'split' });
+    const at = u64(loc, 8);
+    if (!(at >= 0 && at + 56 <= end - 20)) throw new UploadError('zipBad');
+    const r = z.read(at, 56);
+    if (r.readUInt32LE(0) !== SIG_ZIP64_END) throw new UploadError('zipBad');
+    disk = r.readUInt32LE(16);
+    cdDisk = r.readUInt32LE(20);
+    onDisk = u64(r, 24);
+    count = u64(r, 32);
+    cdSize = u64(r, 40);
+    cdStart = u64(r, 48);
+    if (cdStart + cdSize > at) throw new UploadError('zipBad');
+  } else if (count === 0xffff || cdSize === 0xffffffff || cdStart === 0xffffffff) {
+    throw new UploadError('zipBad');
   }
   if (disk || cdDisk || onDisk !== count) throw new UploadError('zipBad', { reason: 'split' });
   if (cdStart + cdSize > end) throw new UploadError('zipBad');
@@ -197,19 +214,37 @@ function scanZip(z, { maxEntries = 300, maxTotal = 600 * MB, maxFile = 60 * MB }
     const flags = cd.readUInt16LE(p + 8);
     const method = cd.readUInt16LE(p + 10);
     const crc = cd.readUInt32LE(p + 16);
-    const csize = cd.readUInt32LE(p + 20);
-    const usize = cd.readUInt32LE(p + 24);
+    let csize = cd.readUInt32LE(p + 20);
+    let usize = cd.readUInt32LE(p + 24);
     const nameLen = cd.readUInt16LE(p + 28);
     const extraLen = cd.readUInt16LE(p + 30);
     const next = p + 46 + nameLen + extraLen + cd.readUInt16LE(p + 32);
-    const offset = cd.readUInt32LE(p + 42);
+    let offset = cd.readUInt32LE(p + 42);
     if (next > cdSize) throw new UploadError('zipBad');
-    const name = entryName(cd.subarray(p + 46, p + 46 + nameLen), flags, cd.subarray(p + 46 + nameLen, p + 46 + nameLen + extraLen));
+    const extra = cd.subarray(p + 46 + nameLen, p + 46 + nameLen + extraLen);
+    const name = entryName(cd.subarray(p + 46, p + 46 + nameLen), flags, extra);
     p = next;
     if (/[\\/]$/.test(name)) continue; // a folder
     const { path, junk } = cleanPath(name);
     if (junk || !path) continue;
-    if (csize === 0xffffffff || usize === 0xffffffff || offset === 0xffffffff) throw new UploadError('zipBad', { reason: 'zip64' });
+    // ZIP64: a size or place too big for 4 bytes is in the entry's ZIP64 field (0x0001), in this order, only those
+    // that are 0xffffffff here.
+    if (csize === 0xffffffff || usize === 0xffffffff || offset === 0xffffffff) {
+      let f = null;
+      for (let i2 = 0; i2 + 4 <= extra.length;) {
+        const id = extra.readUInt16LE(i2);
+        const size = extra.readUInt16LE(i2 + 2);
+        if (i2 + 4 + size > extra.length) break;
+        if (id === 0x0001) { f = extra.subarray(i2 + 4, i2 + 4 + size); break; }
+        i2 += 4 + size;
+      }
+      if (!f) throw new UploadError('zipBad');
+      let k = 0;
+      const take = () => { if (k + 8 > f.length) throw new UploadError('zipBad'); const v = u64(f, k); k += 8; return v; };
+      if (usize === 0xffffffff) usize = take();
+      if (csize === 0xffffffff) csize = take();
+      if (offset === 0xffffffff) offset = take();
+    }
     // A password-protected zip can't be read: the owner zips the pictures again without one.
     if (flags & FLAG_ENCRYPTED || method === AES) throw new UploadError('zipBad', { reason: 'encrypted' });
     if (entries.length + skipped.length >= maxEntries) throw new UploadError('zipTooMany', { max: maxEntries });

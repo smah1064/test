@@ -4786,6 +4786,9 @@
   function glossCfg() {
     if (!window.POD_GLOSS || !st.product) return null;
     const opt = (st.product.options || []).find((o) => o.id === 'gloss');
+    // (Business and folded cards are test-only products since the owner's rule of 5 Dec 2026, #339: the server serves their
+    // gloss option, marked `glossTest: true`, only to a test app, so their rules are read only then. gloss-rules.js TEST_PRODUCTS.)
+    if (opt && st.product.glossTest === true && POD_GLOSS.useTestProducts) POD_GLOSS.useTestProducts(true);
     const rules = opt ? POD_GLOSS.config(st.product.id) : null;
     if (!rules) return null;
     const choice = chosenOption(opt);

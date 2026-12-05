@@ -36,12 +36,6 @@
     'rv.reason.embroidery': ['Embroidery: check the stitch file', 'تطريز: راجع ملف الغرز'],
     'rv.reason.imported': ['Imported artwork: check quality and rights', 'تصميم مستورد: راجع الجودة وحقوق الاستخدام'],
     'rv.reason.accepted': ['The customer went on past a print-check warning: check the points below before it is made', 'العميل كمّل رغم تنبيه في فحص الطباعة: راجع النقط اللي تحت قبل ما يتعمل'],
-    // #306 (M5): our team places the gloss.
-    'rv.reason.glossTeam': ['The customer asked our team to place the gloss', 'العميل طلب إن فريقنا يحط اللمعة'],
-    'rv.glossTeam.note': ['What should shine', 'إيه اللي يلمع'],
-    'rv.glossTeam.waitPay': ['Not paid yet: start when the transfer is confirmed.', 'لسه ما اتدفعش: ابدأ لما التحويل يتأكد.'],
-    'rv.glossTeam.noApprove': ['The customer hasn\'t seen the gloss yet. Place it and send the proof first.', 'العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول.'],
-    'rv.shopEditHelpGloss': ['Opens the customer\'s design in a new tab. When you save, send it to the customer to approve.', 'بيفتح تصميم العميل في تاب جديد. لما تحفظ، ابعته للعميل يوافق عليه.'],
     'rv.reason.licensed': ['Licensed artwork: check the art is unchanged and the © notice is right', 'رسم مرخّص: اتأكد إن الرسم زي ما هو وإن إشعار الحقوق صح'],
     'rv.reason.bulk': ['Large order', 'طلب كمية كبيرة'],
     'rv.reason.revised': ['The customer sent a new version after your change request: check it, then approve to send them its proof', 'العميل بعت نسخة جديدة بعد طلب التعديل: راجعها، ووافق عشان تتبعتله البروفة'],

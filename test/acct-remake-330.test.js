@@ -78,3 +78,16 @@ test('a work plan\'s job made again at our cost: its own job\'s redos decide, th
   const r = accounting.report({ orders: [o], costs: c, expenses: [], settings: { shippingCost: 0 }, jobCharges: charges });
   assert.deepStrictEqual(r.orders[0].items[0].costParts, { blank: 0, print: 1610, embroidery: 1840, other: 0 });
 });
+
+test('QA #346: a delivered order whose piece is being made again stays "shipped" in Accounts (and its CSV)', () => {
+  const o = order([redo('house')]);
+  o.items[0].status = 'queued'; // made again: the line is back in the work
+  o.shipment.deliveredAt = at('2026-12-05');
+  const r = accounting.report({ orders: [o], costs, expenses: [], settings: { shippingCost: 0 }, jobCharges: [] });
+  assert.strictEqual(r.orders[0].status, 'shipped');
+  // An order never shipped is still "open" while a line waits.
+  const fresh = order();
+  fresh.items[0].status = 'queued';
+  delete fresh.shipment;
+  assert.strictEqual(accounting.report({ orders: [fresh], costs, expenses: [], settings: { shippingCost: 0 }, jobCharges: [] }).orders[0].status, 'open');
+});

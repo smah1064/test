@@ -3,7 +3,7 @@
 // #329 (Management's yes, 5 Dec 2026) and QA #326 on «الإنتاج», in the browser:
 // R1 the orders nobody paid and the transfers to check: two tiles, two groups, each number matching its group, each
 //    tile filtering to its own group, no pill «تحويل للمراجعة» on the second group's rows;
-// R3a pieces of two orders ticked: the bar says so at once, «ابعتهم مع بعض» is held (aria-disabled) and opens nothing;
+// #286 S1 (replaces R3a): pieces of two orders ticked go together, the panel grouped by order;
 // R3b several pieces to a place that prefers e-mail: e-mail greyed with «(واحدة واحدة بس)», WhatsApp chosen;
 // #326 the gather card lists each size line with its count.
 const test = require('node:test');
@@ -65,39 +65,47 @@ async function open({ width = 1366, lang = 'ar' } = {}) {
 const text = (page, sel) => page.textContent(sel).then((s) => s.replace(/[⁦-⁩]/g, '').replace(/\s+/g, ' ').trim());
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
-test('R3a and R3b: two orders ticked hold the button with its reason; several pieces go by WhatsApp', async () => {
-  const a = await order([await mug('A1'), await mug('A2')]);
-  const b = await order([await mug('B1')]);
+test('#286 S1 (replaces R3a) and R3b: two orders ticked go together in one panel grouped by order; several pieces go by WhatsApp', async () => {
   for (const [lang, width] of [['ar', 1366], ['en', 360]]) {
+    const a = await order([await mug(`A1${lang}`), await mug(`A2${lang}`)]);
+    const b = await order([await mug(`B1${lang}`)]);
     const { ctx, page } = await open({ lang, width });
     try {
       await page.waitForSelector(`[data-pick="${a.items[0].id}"]`);
-      await page.check(`[data-pick="${a.items[0].id}"]`);
+      // Ticked from the later order first: the panel still lists the lower number first.
       await page.check(`[data-pick="${b.items[0].id}"]`);
-      await page.waitForSelector('#pick-why');
-      assert.match(await text(page, '#pick-why'), lang === 'ar' ? /دلوقتي بس قطع طلب واحد تتبعت مع بعض\. شيل علامات قطع الطلبات التانية عشان تكمّل\./ : /Pieces of one order only can be sent together for now\. Untick the pieces of the other orders to go on\./);
-      assert.strictEqual(await page.getAttribute('[data-pick-send]', 'aria-disabled'), 'true');
-      assert.strictEqual(await page.getAttribute('[data-pick-send]', 'aria-describedby'), 'pick-why');
-      // (Held, not disabled: reachable from the keyboard; a click or Enter opens nothing.)
-      await page.click('[data-pick-send]', { force: true });
-      await page.focus('[data-pick-send]');
-      await page.keyboard.press('Enter');
-      await page.waitForTimeout(300);
-      assert.strictEqual(await page.locator('#na-panel').count(), 0, 'nothing opens');
-      assert.ok((await sideways(page)) <= 1, 'nothing sideways');
-      // Back to one order: the line goes, the button works; several pieces to a place that prefers e-mail.
-      await page.uncheck(`[data-pick="${b.items[0].id}"]`);
+      await page.check(`[data-pick="${a.items[0].id}"]`);
       await page.check(`[data-pick="${a.items[1].id}"]`);
-      await page.waitForSelector('#pick-why', { state: 'detached' });
+      assert.strictEqual(await page.locator('#pick-why').count(), 0, 'no held button any more');
       assert.strictEqual(await page.getAttribute('[data-pick-send]', 'aria-disabled'), null);
       await page.click('[data-pick-send]');
       await page.waitForSelector(`#na-panel [data-send-card="${houseId}"]`);
+      const sub = await text(page, '#na-panel .na-job-sub');
+      assert.match(sub, lang === 'ar' ? new RegExp(`طلبين: ${a.number}، ${b.number}`) : new RegExp(`2 orders: ${a.number} · ${b.number}`));
+      const heads = await page.$$eval('#na-panel [data-pick-order] h4', (hs) => hs.map((h) => h.textContent.replace(/[⁦-⁩]/g, '').replace(/\s+/g, ' ').trim()));
+      assert.strictEqual(heads.length, 2, 'one group per order');
+      assert.match(heads[0], lang === 'ar' ? new RegExp(`^${a.number}، قطعتين`) : new RegExp(`^${a.number} · 2 pieces`));
+      assert.match(heads[1], lang === 'ar' ? new RegExp(`^${b.number}، قطعة واحدة`) : new RegExp(`^${b.number} · 1 piece`));
+      assert.doesNotMatch(heads.join(' '), /[٠-٩]\s*·|·\s*[٠-٩]/);
+      assert.strictEqual(await page.locator('#na-panel .q-pick-row .na-sku').count(), 0, 'no order number on the rows');
+      const fh = await page.$$eval('#na-panel .q-pick-files .q-pick-fh', (ps) => ps.map((p) => p.textContent.trim()));
+      assert.ok(fh[0].startsWith(a.number) && fh[2].startsWith(b.number), 'file groups start with the order number, ascending');
+      // R3b: several pieces to a place that prefers e-mail go by WhatsApp.
       await page.click(`#na-panel [data-send-card="${houseId}"]`);
       await page.waitForSelector('#na-panel [data-pick-email-one]');
       assert.strictEqual(await page.isDisabled('#na-panel input[data-pick-channel][value="email"]'), true);
       assert.strictEqual(await page.isChecked('#na-panel input[data-pick-channel][value="whatsapp"]'), true);
-      assert.match(await text(page, '#na-panel [data-pick-email-one]'), lang === 'ar' ? /\(واحدة واحدة بس\)/ : /\(one at a time only\)/);
       assert.match(await text(page, '#na-panel [data-pick-wa-only]'), lang === 'ar' ? /القطع مع بعض بتتبعت على الواتساب دلوقتي/ : /Several pieces go by WhatsApp for now/);
+      const day = new Date(Date.now() + 2 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+      await page.fill('#na-panel [data-pick-due]', day);
+      await page.dispatchEvent('#na-panel [data-pick-due]', 'change');
+      await page.waitForSelector('#na-panel [data-pick-go]:not([disabled])');
+      assert.ok((await sideways(page)) <= 1, 'nothing sideways');
+      await page.click('#na-panel [data-pick-go]');
+      await page.waitForSelector('#na-panel [data-pick-done-orders]');
+      assert.match(await text(page, '#na-panel [data-pick-done-orders]'), lang === 'ar' ? new RegExp(`من طلبين: ${a.number}، ${b.number}`) : new RegExp(`From 2 orders: ${a.number} · ${b.number}`));
+      const sent = srv.store.db.orders.filter((o) => [a.id, b.id].includes(o.id)).flatMap((o) => o.items);
+      assert.ok(sent.every((i) => i.house && i.house.houseId === houseId), 'all three at the printer');
       assert.deepStrictEqual(page.errors, []);
     } finally {
       await ctx.close();
