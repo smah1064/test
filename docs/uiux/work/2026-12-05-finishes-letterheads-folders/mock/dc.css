@@ -44,3 +44,5 @@
 .dc-jl-dl dd { margin: 0; }
 @media (min-width: 1000px) { .dc-jl-dl { grid-template-columns: minmax(0, 1fr) auto; } }
 @media (max-width: 999px) { .dc-jl-dl dd { margin-bottom: 8px; } .dc-jl-dl .fin-in { width: 100%; } }
+/* the total takes the dialog's whole line (today's `.fin-totals` is 420 px at the end of a page) */
+.fin-dlg .fin-live > .fin-totals { max-width: none; }

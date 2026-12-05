@@ -495,3 +495,59 @@ Both parts: the only placeholder is "Management's OK to send" (part 2 points to 
 **S6. Sizes after the fixes.** Part A has 1,473 bytes to spare under 62,000. The filled OK line adds about 115 bytes over the placeholder (the first note's was 189 bytes), and M1, M2, S1, S2 and S5 add a few hundred more. Count Part A again after the edits, characters and bytes.
 
 Nothing else: no claim of a new yes for cards-r1b; nothing approved is left out; nothing unapproved is given as approved.
+
+## Point 5: the words Management has not seen in any picture (the complete list)
+
+What he was shown: the R2 sheet's six frames (`r20-ar-360`, `r22-ar-360`, `r24-ar-360`, `r26-names-ar-360`, `r27-ar-360`, `r23-ar-360-scrolled`) with the card's text (`cards-r2.md`), and, at 20:10, four frames (`r30`, `r31`, `r33`, `r34`, each `-ar-360`) with `cards-r1b.md`. All Arabic, phone width. The author's five (`help.namesGone`, `help.tickedAll`, `remake.totalAll`, the other names files' labels, the counted forms) are right and are items 1, 2, 3, 9 and 7 below. The list is not complete; these are missing from it.
+
+**A. In no frame at all (new words, or approved words in a form never drawn)**
+
+Part A (names lists and photo sets):
+1. `help.namesGone` «معرفناش نفتح قائمة الأسماء. حاول تاني.», on her form and (ours) in Management's step; and a retry button's words, if M2 is settled with a button.
+2. `help.tickedAll` «اخترت الـ٦٠ كلهم».
+3. `remake.totalAll` «هتتعمل تاني: الـ٦٠ كلهم».
+4. `help.pickPhotos` «اختار صورة واحدة على الأقل.» anywhere; `help.pickNames` on her own form (it is drawn only in Management's step, `r29-noneend`).
+5. `remake.nonePhotos` «لسه ما اخترتش ولا صورة من ٣٦».
+6. `help.noPhotoMatch` «مفيش صورة بالرقم ده.».
+7. The counted forms: the band's title `remake.checkNames.one`, `.few`, `.many` and all four `remake.checkPhotos.*` (only «إعادة: افحص الاسمين دول بس» is drawn); the total, the button `prb.remakeOkN` and the toast `prb.done.remadeN` in one, few and many, for names and photos (two is drawn); her tracking line `track.now.againMakingMany` in every form, with «صورة واحدة (نسختين)».
+8. Photos after Management's step: the queue row `remake.rowTicks` «يتعاد: صورتين من ٣٦ (٧، ١٢)», the band's `remake.photosLine` «الصور: ٧، ١٢», the check dialog for photos, `remake.totalRemade` counted in photos.
+9. The other names files' labels: «الأسماء اللي تتعاد (PDF بعلامات القص)», «… (ZIP، ملف PDF لكل اسم)», «… (قائمة CSV)», «… (الأسماء بس، ZIP صور PNG)», and their English.
+10. The maker's message beyond the two samples: more than 10 names («و{n} كمان»); a photo's copies in its bracket «١٢ (١٣ × ١٨ سم، نسختين)»; the same lines in the e-mail to a printer or workshop.
+11. A photo's copies bracket anywhere: «١٢ (نسختين)» in her chosen line, her card, the lists (drawn: photo 12 at 1 of 3, so no bracket shows).
+12. Her side after her form, for names and photos: the card «القطع الجديدة» with a list (`help.again.row`), the report's answer `help.res.remadeMany`, the tracking line, the answer e-mail and the shipped e-mail, `help.again.lineReady.*` and `help.again.lineShipped.*` with a list; for photos also her report card `help.photosLabel` «الصور: ٧، ١٢» and the item's line «بتتعمل تاني: الصور ٧، ١٢» (`remake.photosList`).
+13. The passive form of the six lines of ruling 28 a: he saw «بنعمل تاني: …» (the card and `r23-ar-360-scrolled`); the build is «بتتعمل تاني: …», «بيتعملوا تاني دلوقتي», «القطع الجديدة بتتعمل (…)», «… بيتعملوا من جديد مخصوص ليك (…)». His rule, not a picture.
+14. «مشاكل العملاء»: the row naming her ticks, the facts row `prb.d.pieces` «فيها المشكلة: منى سامي، يوسف عادل» / «فيها المشكلة: الصور ٧، ١٢», `prb.piecesNone` in a names step.
+15. The new parcel's card and box on the dashboard with `remake.namesLine` / `remake.photosLine` and the list in brackets (part 10).
+16. A first check of a names list: every row, and the row's `remake.rest` «سليم ٥٨ من ٦٠، والباقي بيتعاد».
+17. `remake.before.*` (a second remake) in a names or photos step.
+18. The charge line counted in names or photos with an amount («علينا إحنا»), and its two-price bracket for two photo sizes (the maker-pays line is the one drawn).
+19. A names row with a pack («باكو ١٠٠ كارت») and one with a size and colour («M، أسود»).
+20. The refusals for names and photos: `remake.refused`, `remake.stillOut` (his words of 6 Dec, by text) and the server's sentence for her refused pick.
+21. English, everything but her names form (`r21`) and the maker's two messages (`r26-…-en`): her photos form, her card and lines, Management's step, the queue row, the band, the check.
+
+Part B (the two dialogs):
+22. The six states the note lists as not drawn: B as Operations; B with nothing chosen (`plan.redoAsk`, then `remake.pickOne`); all chosen in A and B («… ٢٣ قطعة من ٢٣»); a names list or a photo set in A and B; faulty again in A and B (`remake.totalRemade`); the server's refusal (`remake.refused` naming «فيها مشكلة»; and `ownerOnly` now reaching dialog A).
+23. After saving in dialog B: the cell's `remake.row` and `remake.rest` beside `plan.redoneFor` (reading 11).
+24. `house.paysHouseNoBlank` inside dialogs A and B (the sample's shirts and mug take a blank of ours, so `house.paysHouse` is drawn).
+25. A part of one piece in a plan (today's `hj.bad.notePlan` with the radio added) and one piece in dialog B.
+26. The biggest case, 80 lines.
+27. English of dialog B (`r34`, `r35` are Arabic).
+
+**B. Drawn in a frame, but not on a sheet he was shown and not quoted on a card**
+
+28. Every English word of this note (`r21`, `r26-names-en`, `r26-photos-en`, `r38`, `r38-plan`), except the two forced notes, whose English was on card R1b.
+29. Management's step for photos (`r25`): «أنهي صور تتعمل تاني؟», «العميل اختار: الصور ٧، ١٢», «هتتعمل تاني: صورتين (نسختين) من ٣٦ (٧، ١٢)», «اعمل صورتين تاني».
+30. The maker's message for photos (`r26-photos-ar`): `T.redoPhotos`, `file.redoPhotos`; and `file.redoNames` «الأسماء اللي تتعاد (PDF، صفحة لكل نسخة)» (the card says only "a file with only those two names").
+31. The queue row and the band (`r28-row`, `r28-band`): «يتعاد: اسمين من ٦٠ (…)», «إعادة: افحص الاسمين دول بس», «الأسماء: منى سامي، يوسف عادل».
+32. The check with one ticked (`r27-one`): «هتتعمل تاني: اسم واحد من الـ٢ اللي رجعوا (منى سامي)».
+33. The states of `r29`: `help.noNameMatch` «مفيش اسم بالكلام ده.», `help.pickNames` in the step, «لسه ما اخترتش ولا اسم من ٦٠», «اعرض ١٠ كمان», «كلهم فيهم المشكلة», «شيل الكل», the «#١٢» on a name that appears twice.
+34. Her report card with «الأسماء: …» and «بنعملهم تاني دلوقتي» (`r23-ar-360`, the top; the sheet showed the scrolled half), and `help.photoNo`, `help.searchPhotos` and «و٤ كمان» as they stand in frames off the sheet.
+35. Part B: Operations (`r32`), one mug (`r36`), both errors together (`r37`), the 1366 px view (`r35`).
+
+None of 1 to 35 breaks an owner's rule or reads against what he approved; they are the spec's words, or ours and marked so in the note (readings 1 to 11), except where S1 to S5 above ask for a mark.
+
+## Verdict (second note): READY WITH FIXES
+
+Two must-fixes, one clause each, both in Part A (`handoff-r2.md` and `handoff-r2-1.md`): M1 (the "Nothing ticked" row says the step's sentence two ways; the frame shows `help.pickNames`) and M2 ("today's retry" for `help.namesGone` does not exist). Six should-fixes (S1 to S6). Everything else holds: every cited code place is true in today's tree; every drawn word equals the spec's tables and the mock; the two cards are quoted whole; Part B claims no new yes; `src/merge.js` is said as ruling 27 c; the keys, answers, numbering and the two refusals agree with the first note as posted; the two parts equal the complete file and each stands alone; both are under the limits; no secrets or customers' data; the owner's wording rules hold. The list for point 5 is above: the author's five are right, and 30 more are added.
+
+I did not edit the notes, `src/` or `public/`; no commit, push or post; nothing was run but read-only scripts over the files.
