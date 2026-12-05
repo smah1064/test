@@ -96,8 +96,8 @@ const pics={
    await p.evaluate(()=>{GL.placeMeter();GL.measure(['name','logo']);GL.ghost(true);});await hideFloat(p);
    await p.waitForTimeout(400);
    const info=await p.evaluate(()=>{GL.edgeBand(12.2,true);GL.tint('name',{});GL.tint('logo',{shape:'ellipse',pad:2});
-     let best=5,bd=1e9;for(let t=3.5;t<=6.6;t+=0.05){GL.shapes.push({k:'ring',x:84,y:234,w:332,h:192,t});const c=GL.coverage();GL.shapes.pop();const d=Math.abs(c-26);if(d<bd){bd=d;best=t;}}
-     GL.band(84,234,416,426,best);
+     let best=5,bd=1e9;for(let t=3.5;t<=6.6;t+=0.05){GL.shapes.unshift({k:'ring',x:84,y:234,w:332,h:192,t});const c=GL.coverage();GL.shapes.shift();const d=Math.abs(c-26);if(d<bd){bd=d;best=t;}}
+     GL.band(84,234,416,426,best);GL.shapes.unshift(GL.shapes.pop());
      const m=GL.map(),a=GL.box('name',3),b=GL.box('logo',2);const gapPx=Math.min(Math.abs(a.x-(b.x+b.w)),Math.abs(b.x-(a.x+a.w)));
      return {bandUnits:best,gapMm:gapPx/(m.z*4)};});
    RESULT.b03gap=info;

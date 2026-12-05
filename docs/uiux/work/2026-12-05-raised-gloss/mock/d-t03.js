@@ -5,7 +5,7 @@ const langs = process.argv[2] ? [process.argv[2]] : ['ar', 'en'];
 const T = {
   ar: { after: 'أول ما التحويل يتأكد، فريقنا هيحط اللمعة ويبعتلك بروفة.', work: 'فريقنا بيحط اللمعة. هنبعتلك بروفة توافق عليها.', await: 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان الطباعة تبدأ.', btn: 'راجع البروفة ووافق عليها', yours: 'طلبك: ', words: 'الاسم بس من غير اللوجو.', rej: 'وصل طلبك. فريقنا هيعدّل اللمعة ويبعتلك بروفة جديدة.', wait: 'الطلب بيروح للمطبعة أو الورشة بعد ما توافق على البروفة.', cart: 'لمعة بارزة 3D · الأمام · فريقنا هيحطها',
     item: { b: 'فريقنا بيحط اللمعة', c: 'في بروفة مستنياك', d: 'فريقنا بيعدّل اللمعة' }, placed: { a: 'استلمنا طلبك. فريقنا هيبدأ في اللمعة أول ما التحويل يتأكد.', b: 'استلمنا طلبك. فريقنا بيحط اللمعة الأول.', c: 'راجع البروفة ووافق عليها.', d: 'وصل طلبك. هنبعتلك بروفة جديدة.' } },
-  en: { after: 'Once your transfer is confirmed, our team places the gloss and sends you a proof.', work: "Our team is placing your gloss. We'll send you a proof to approve.", await: 'We made a new proof for you. Please check it and approve it so printing can start.', btn: 'Check and approve the proof', yours: 'You asked: ', words: 'The name only, without the logo.', rej: 'We got your request. Our team will change the gloss and send you a new proof.', wait: 'Your order goes to the printer or workshop after you approve the proof.', cart: '3D raised gloss · Front · Our team places it',
+  en: { after: 'Once your transfer is confirmed, our team places the gloss and sends you a proof.', work: "Our team is placing your gloss. We'll send you a proof to approve.", await: 'We made a new proof for you. Please check it and approve it so printing can start.', btn: 'Check and approve the proof', yours: 'You asked: ', words: 'The name only, without the logo.', rej: 'We got your request. Our team will change the gloss and send you a new proof.', wait: 'Your order goes to the printer or workshop after you approve the proof.', cart: '3D raised gloss · Front · our team places it',
     item: { b: 'Our team is placing the gloss', c: 'A proof is waiting for you', d: 'Our team is changing the gloss' }, placed: { a: "We've got your order. Our team starts on the gloss once your transfer is confirmed.", b: "We've got your order. Our team is placing the gloss first.", c: 'Check the proof and approve it.', d: 'We got your request. A new proof is coming.' } },
 };
 (async () => {
@@ -40,7 +40,7 @@ const T = {
         const h = document.querySelector('.page-head h1'); const y = (fr === 'a' ? ps : h).getBoundingClientRect().top + scrollY - 124; window.scrollTo(0, y);
       }, { t, fr });
       await page.waitForTimeout(300);
-      console.log(lang, fr, JSON.stringify(await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, date: /الاستلام المتوقع|expected by/i.test([...document.querySelectorAll('main *')].filter((e) => e.offsetParent).map((e) => e.textContent).join(' ')) }))));
+      console.log(lang, fr, JSON.stringify(await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, date: /الاستلام المتوقع|expected by/i.test([document.querySelector("main").innerText].join(' ')) }))));
       await L.save(page, `t03${fr}-${{ a: 'not-paid', b: 'working', c: 'proof-waiting', d: 'change-asked' }[fr]}-${lang}-360`);
       await page.context().close();
     }

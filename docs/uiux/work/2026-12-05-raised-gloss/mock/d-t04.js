@@ -1,7 +1,7 @@
 const P = require('./d-parts.js'); const L = P.L;
 const langs = process.argv[2] ? [process.argv[2]] : ['ar', 'en'];
-const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: 'العميل طلب إن فريقنا يحط اللمعة', note: 'إيه اللي يلمع', side: 'الأمام', words: 'الاسم واللوجو بس، من غير الصورة.', staff: 'العميل عايز يلمع: «{n}»', order: 'POD-1003', send: 'ابعته للعميل يوافق' },
-            en: { nm: { left: 211, top: 258, width: 176, height: 34 }, reason: 'The customer asked our team to place the gloss', note: 'What should shine', side: 'Front', words: 'The name and the logo only, not the photo.', staff: 'The customer wants shining: “{n}”', order: 'POD-1005', send: 'Send to the customer to approve' } };
+const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: 'العميل طلب إن فريقنا يحط اللمعة', note: 'إيه اللي يلمع', side: 'الأمام', words: 'الاسم واللوجو بس، من غير الصورة.', staff: 'العميل عايز يلمع: «{n}»', order: 'POD-1003', send: 'ابعته للعميل يوافق', noApprove: 'العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول.', helpG: 'بيفتح تصميم العميل في تاب جديد. لما تحفظ، ابعته للعميل يوافق عليه.', lab: 'غيّرت إيه (للعميل)', meter: 'اللمعة على {n}٪ من الوش الأمامي', ok: 'تمام' },
+            en: { nm: { left: 211, top: 258, width: 176, height: 34 }, reason: 'The customer asked our team to place the gloss', note: 'What should shine', side: 'Front', words: 'The name and the logo only, not the photo.', staff: 'The customer wants shining: “{n}”', order: 'POD-1005', send: 'Send to the customer to approve', noApprove: "The customer hasn't seen the gloss yet. Place it and send the proof first.", helpG: "Opens the customer's design in a new tab. When you save, send it to the customer to approve.", lab: 'What you changed (for the customer)', meter: 'Gloss covers {n}% of the front', ok: 'Good' } };
 (async () => {
   const b = await L.chromium.launch();
   for (const lang of langs) {
@@ -24,6 +24,10 @@ const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: '
       document.querySelectorAll('div, p, aside').forEach((e) => { if (e.children.length < 3 && /Hostinger|ADMIN_PASSWORD|الطوارئ|emergency sign-in|Emergency/i.test(e.textContent) && !e.closest('.rv-item, nav, aside') && e.textContent.length < 250) e.style.display = 'none'; });
       const ul = c.querySelector('.rv-reasons'); ul.innerHTML = `<li class="rv-reason rv-r-gloss">${s.reason}</li>`;
       ul.insertAdjacentHTML('afterend', `<div class="notice rv-gnote" dir="auto" style="margin:8px 0;max-width:560px;overflow-wrap:anywhere"><strong style="display:block;font-size:13px">${s.note} · ${s.side}</strong><p style="margin:2px 0 0"><bdi>${s.words}</bdi></p></div>`);
+      { const ap = c.querySelector('[data-rv-act="approve"]'); ap.disabled = true; ap.setAttribute('aria-disabled', 'true');
+        ap.insertAdjacentHTML('afterend', `<span class="muted small rv-noappr" style="flex:1 1 200px;min-width:0">${s.noApprove}</span>`);
+        const bt = ap.parentElement; bt.style.cssText += ';display:flex;flex-wrap:wrap;align-items:center;gap:8px';
+        const hp = c.querySelector('.rv-shopedit p'); if (hp) hp.textContent = s.helpG; }
       [...c.querySelectorAll('.card, .rv-box, section, div')].forEach((e) => { const h = e.firstElementChild && e.firstElementChild.textContent || ''; if (/فحص ملف الطباعة|Print (file )?checks?|سجل الموافقات|Approvals? (log|history)/.test(h) && e.children.length < 5) e.style.display = 'none'; });
       c.querySelectorAll('p, div, small, span').forEach((e) => { if (e.children.length === 0 && /(أو اطبعه|or print it)/.test(e.textContent)) e.textContent = e.textContent.replace(/[،,]\s*(أو اطبعه|or print it).*$/, '.'); });
       const y = c.getBoundingClientRect().top + scrollY - 84; window.scrollTo(0, y);
@@ -44,22 +48,24 @@ const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: '
     await ed.evaluate(() => { const c = document.getElementById('check-chip'); c.className = window.__chip[0]; c.innerHTML = window.__chip[1]; });
     await ed.evaluate(({ s }) => {
       // the team's gloss-only shapes over the faded picture: the logo disc and the name
-      GL.cache.logo = { left: 103.4, top: 253.4, width: 79.2, height: 79.2 }; GL.cache.name = s.nm;
+      GL.cache.logo = { left: 105.4, top: 255.4, width: 82.8, height: 82.8 }; GL.cache.name = s.nm;
       GL.tint('logo', { shape: 'ellipse', pad: 3 }); GL.tint('name', { pad: 4 });
-      const mt = document.querySelector('.gl-meter'); mt.classList.remove('gl-on-stage'); { const m = GL.map(); const [x] = m.ptw(70, 0); mt.style.cssText = `position:absolute;top:116px;left:${Math.round(x)}px;width:${Math.round(360 * m.z)}px;z-index:4`; }
-      const r = GL.finishMeter(mt.dataset.t || document.querySelector('.gl-meter b').textContent.replace(/.*/, '{pct}'), { ok: '', warn: '', stop: '' }); window.__pct = r;
+      const mt = document.querySelector('.gl-meter'); const r = GL.finishMeter('{pct}', { ok: '', warn: '', stop: '' }); window.__pct = r; mt.remove();
     }, { s }).catch((e) => console.log('tint', e.message));
-    await ed.evaluate(({ s, lang, W }) => {
-      const mt = document.querySelector('.gl-meter'); const pct = Math.round(__pct.pct);
-      mt.querySelector('b').textContent = lang === 'ar' ? `اللمعة على ${POD.num(pct)}٪ من الوش الأمامي` : `Gloss covers ${pct}% of the front`;
-      const tag = mt.querySelector('.gl-meter-tag'); tag.style.display = ''; tag.textContent = lang === 'ar' ? 'تمام' : 'Good';
+    await ed.evaluate(({ s, lang }) => {
+      const pct = Math.round(__pct.pct); const n = POD.num(pct);
+      const g = document.getElementById('gt-field'); g.classList.remove('gt-field'); g.style.marginTop = ''; g.querySelectorAll('.chip').forEach((c) => { c.style.cssText += ';flex:1 1 0;min-width:0;justify-content:center;text-align:center'; });
+      const sec = document.createElement('div'); sec.className = 'field'; sec.id = 'gloss-layer-sec';
+      sec.innerHTML = `<div class="gloss-meter" role="group"><div class="gm-row"><span class="gm-text">${s.meter.replace('{n}', n)}</span><span class="gm-tag">${s.ok}</span></div><div class="gm-track"><i class="gm-fill" style="width:${pct}%"></i><b class="gm-tick" style="inset-inline-start:30%"></b><b class="gm-tick" style="inset-inline-start:50%"></b></div></div>`;
+      g.after(sec);
       const bar = document.querySelector('#shop-edit-bar span'); bar.insertAdjacentHTML('beforeend', `<br><b style="font-weight:700;font-size:13px">${s.staff.replace('{n}', s.words)}</b>`);
+      const sc = document.querySelector('.panel-scroll'); if (sc) sc.scrollTop += document.querySelector('.gl-field').getBoundingClientRect().top - sc.getBoundingClientRect().top - 4;
     }, { s, lang });
     await ed.waitForTimeout(500);
     await L.save(ed, `t04b-editor-${lang}-1366`);
     // C: the save dialog, only «send to the customer to approve»
     await ed.click('#add-to-cart'); await ed.waitForSelector('#shop-edit-ask:not([hidden])', { timeout: 8000 }).catch(() => console.log('no dialog'));
-    await ed.evaluate(({ lang }) => { const p = document.getElementById('shop-edit-print'); if (p) p.style.display = 'none'; document.querySelectorAll('#shop-edit-ask label').forEach((l) => { l.textContent = l.textContent.replace(/\).*$/, ')'); }); const hp = document.getElementById('shop-edit-help'); hp.textContent = hp.textContent.replace(/\)[^)]*$/, ').'); document.getElementById('price').textContent = POD.money(430); const n = document.getElementById('shop-edit-note'); n.value = lang === 'ar' ? 'حطّينا اللمعة على الاسم واللوجو، من غير الصورة. راجعيها ووافقي لو مظبوطة.' : 'We placed the gloss on the name and the logo, not the photo. Please check it and approve if it is right.'; }, { lang });
+    await ed.evaluate(({ lang, LAB }) => { const p = document.getElementById('shop-edit-print'); if (p) p.style.display = 'none'; document.querySelectorAll('#shop-edit-ask label').forEach((l) => { l.textContent = l.textContent.replace(/\).*$/, ')'); }); const hp = document.getElementById('shop-edit-help'); hp.textContent = hp.textContent.replace(/\)[^)]*$/, ').'); document.getElementById('price').textContent = POD.money(430); { const lb = document.querySelector('label[for=shop-edit-note]'); lb.innerHTML = '<b></b>'; lb.firstChild.textContent = LAB; } const n = document.getElementById('shop-edit-note'); n.value = lang === 'ar' ? 'حطّينا اللمعة على الاسم واللوجو، من غير الصورة. راجعيها ووافقي لو مظبوطة.' : 'We placed the gloss on the name and the logo, not the photo. Please check it and approve if it is right.'; }, { lang, LAB: s.lab });
     await ed.waitForTimeout(400);
     await L.save(ed, `t04c-save-dialog-${lang}-1366`);
     await ed.close();
