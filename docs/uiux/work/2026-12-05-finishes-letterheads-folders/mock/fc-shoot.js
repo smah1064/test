@@ -32,18 +32,19 @@ async function open(browser, { lang, width, height }) {
 }
 
 /** The checks every shot gets, run inside the page: sideways scroll, cut words, small targets, small text, direction, contrast. */
-function inPageChecks() {
-  const seen = (e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height) return false; const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return false; return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+function inPageChecks(W) {
+  // (W is the width the shot was asked for: a phone's page that is pushed wider grows its own innerWidth and scrolls, so nothing here trusts innerWidth)
+  const seen = (e) => { const r = e.getBoundingClientRect(); if (!r.width || !r.height) return false; const s = getComputedStyle(e); if (s.visibility === 'hidden' || s.display === 'none' || Number(s.opacity) === 0) return false; return r.bottom > 0 && r.top < innerHeight; };
   const shown = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) { if (n.hidden || getComputedStyle(n).display === 'none') return false; } return seen(e); };
-  const out = { wide: document.documentElement.scrollWidth - innerWidth, dir: document.documentElement.dir, lang: document.documentElement.lang, cut: [], small: [], tiny: [], low: [], off: [] };
+  const out = { wide: Math.max(document.documentElement.scrollWidth, innerWidth, Math.abs(scrollX) + W) - W, dir: document.documentElement.dir, lang: document.documentElement.lang, cut: [], small: [], tiny: [], low: [], off: [] };
   // words cut by their box
   document.querySelectorAll('.fo-name, .fo-state, .fs-name, .fl-price, .finish-chip, .fh-title, .gloss-tag, .gm-text, .gloss-ltag, .ma-title, .ma-price, .finish-list .lname, .side-tab, .fc-paper-off, .check-chip span').forEach((e) => { if (shown(e) && e.scrollWidth > e.clientWidth + 1) out.cut.push((e.className || e.tagName) + ': ' + e.textContent.trim().slice(0, 40)); });
   // the new parts stay inside the screen
-  document.querySelectorAll('.finish-opt, .foil-sw, .finish-chip, .gloss-inside-note.fc-slot, dialog.move-ask, dialog.move-ask .btn, .finish-list li, .gloss-meter, .toast, dialog.pod-ask, .fc-paper-off, #sizes .chip, .fc-pack-why, .more-row').forEach((e) => { if (!shown(e)) return; const r = e.getBoundingClientRect(); if (r.left < -0.5 || r.right > innerWidth + 0.5) out.off.push((e.className || e.tagName) + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
+  document.querySelectorAll('.finish-opt, .foil-sw, .finish-chip, .gloss-inside-note.fc-slot, dialog.move-ask, dialog.move-ask .btn, .finish-list li, .gloss-meter, .toast, dialog.pod-ask, .fc-paper-off, #sizes .chip, .fc-pack-why, .more-row').forEach((e) => { if (!shown(e)) return; const r = e.getBoundingClientRect(); if (r.left + scrollX < -0.5 || r.right + scrollX > W + 0.5) out.off.push((e.className || e.tagName) + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
   // targets at least 44 px
   document.querySelectorAll('.finish-opt, .foil-sw, .finish-back, .finish-chip, .method-pill .side-tab, .finish-bin, dialog.move-ask .btn, dialog.pod-ask button, .toast-action, #sizes .chip, .more-row, .check-chip, #el-bar [data-el]:not([hidden]), .tool-ai').forEach((e) => {
     if (!shown(e)) return;
-    if (innerWidth > 820 && e.matches('.check-chip, #sizes .chip')) return; // (today's own parts on a computer, a pointer's targets: not the mock's)
+    if (W > 820 && e.matches('.check-chip, #sizes .chip')) return; // (today's own parts on a computer, a pointer's targets: not the mock's)
     const r = e.getBoundingClientRect();
     const before = getComputedStyle(e, '::before'), bh = parseFloat(before.height) || 0, bw = parseFloat(before.width) || 0; // (a swatch's hit area is its ::before)
     const h = Math.max(r.height, parseFloat(getComputedStyle(e).minHeight) || 0, bh), w = Math.max(r.width, bw);
@@ -72,9 +73,9 @@ async function shootOne(browser, id, s) {
   await o.page.evaluate(({ recipe, arg }) => window.FC_RECIPES[recipe](arg), { recipe: s.recipe, arg: s.arg });
   await o.page.waitForTimeout(s.settle || 500);
   // FC_SELFTEST=1: breaks the row on purpose, to see that the checks below do catch it (never used for a real shot)
-  if (process.env.FC_SELFTEST) await o.page.addStyleTag({ content: '.finish-opt .fo-name { font-size: 10px !important; max-width: 20px !important; overflow: hidden !important; color: #bbb !important; } .finish-opt { min-height: 30px !important; height: 30px !important; } .stage-bar .finish-chip { transform: translateX(-80px); }' });
+  if (process.env.FC_SELFTEST) await o.page.addStyleTag({ content: '.finish-opt .fo-name { font-size: 10px !important; max-width: 20px !important; overflow: hidden !important; color: #bbb !important; flex: none !important; } .finish-opt { min-height: 30px !important; height: 30px !important; } .stage-bar .finish-chip { transform: translateX(-80px); }' });
   const report = await o.page.evaluate(() => window.FC.report());
-  const checks = await o.page.evaluate(inPageChecks);
+  const checks = await o.page.evaluate(inPageChecks, s.width);
   if (!process.env.FC_SELFTEST) await o.page.screenshot({ path: path.join(IMG, s.out + '.png') });
   await o.ctx.close();
   return { errors: o.errors, report, checks };
