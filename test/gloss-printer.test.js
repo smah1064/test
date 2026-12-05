@@ -395,6 +395,19 @@ test('proof: gloss layers are not proof sides; each printed side carries its glo
     const p1 = await (await fetch(`${s.base}/api/designs/${one.id}/proof`)).json();
     assert.deepStrictEqual(p1.sides.map((x) => [x.id, Boolean(x.gloss)]), [['front', true], ['back', false]]);
     assert.strictEqual(p1.gloss.choice.id, 'front');
+    assert.deepStrictEqual(p1.gloss.bare, [], 'every glossed side is printed: no bare side');
+    // A side with gloss and NO print (a back with only a gloss-only border, which the editor allows): not a proof side (no print
+    // picture), but listed in proof.gloss.bare with its mask, under the product's side name, so the customer sees it too.
+    const { design: bare } = await s.make({ ...BOTH, sides: { front: s.SIDE, 'gloss-front': s.SIDE, 'gloss-back': s.SIDE } }, { order: false });
+    const p2 = await (await fetch(`${s.base}/api/designs/${bare.id}/proof`)).json();
+    assert.deepStrictEqual(p2.sides.map((x) => [x.id, Boolean(x.gloss)]), [['front', true]]);
+    assert.strictEqual(p2.gloss.bare.length, 1);
+    const b0 = p2.gloss.bare[0];
+    assert.strictEqual(b0.id, 'back');
+    assert.deepStrictEqual(b0.name, { en: 'Back', ar: 'الخلف' });
+    assert.ok(b0.widthIn > 3 && b0.heightIn > 1.5 && b0.bleedIn > 0, JSON.stringify(b0));
+    assert.strictEqual(b0.gloss.maskUrl, `/files/designs/${bare.id}/gloss-back-proof.png?v=1`);
+    assert.strictEqual((await fetch(s.base + b0.gloss.maskUrl)).status, 200, 'its mask picture is served');
   } finally {
     s.stop();
   }
@@ -430,6 +443,11 @@ test('job text: the fold words come only with a folded product; no gloss, no lin
   assert.doesNotMatch(lines({ productId: 'foldedcards', sides: sides.slice(0, 1) }, 'en'), /raised gloss|_GLOSS/);
   const areas = fold.split('\n').find((l) => l.startsWith('*Print areas:*'));
   assert.ok(areas && /Front 10/.test(areas) && !/gloss/i.test(areas), areas);
+  // A side with gloss and no print (a back with only a gloss-only border): the printer reads that this side has no print, so the
+  // mask runs on the blank side of the sheet and nobody looks for a missing print file. A printed side keeps its plain name.
+  const bareSides = [...sides, { id: 'gloss-back', name: n('Back gloss', 'لمعة الخلف'), on: 'back', widthIn: 4, heightIn: 6, bleedIn: 0.08, process: 'spot-uv' }];
+  assert.match(lines({ productId: 'bizcards', sides: bareSides }, 'en'), /Front \+ Back gloss \(no print on this side: gloss only\) · one black K100 mask page per side/);
+  assert.match(lines({ productId: 'bizcards', sides: bareSides }, 'ar'), /الأمام \+ لمعة الخلف \(الوش ده من غير طباعة: لمعة بس\) · صفحة ماسك سودا K100/);
 });
 
 test('counts: the printed-side counts and the job cost ignore gloss layers', { timeout: 180000 }, async () => {

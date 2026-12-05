@@ -134,8 +134,11 @@ function withoutGlossSides(design) {
 function jobText(design, lang, { pick, digits, next }) {
   const masks = ((design && design.sides) || []).filter(isGlossSide);
   if (!masks.length) return '';
-  const names = masks.map((m) => (design.sides.find((s) => s.id === m.on) || m).name);
-  const list = names.map((n) => digits(pick(n, lang), lang)).join(' + ');
+  // (A side with gloss and no print, e.g. a back with only a gloss-only border: named by its gloss layer and said to have no
+  // print, so the printer runs the mask on the blank side of the sheet and does not look for a missing print file.)
+  const bare = { en: ' (no print on this side: gloss only)', ar: ' (الوش ده من غير طباعة: لمعة بس)' };
+  const names = masks.map((m) => { const host = design.sides.find((s) => s.id === m.on); return host ? pick(host.name, lang) : pick(m.name, lang) + bare[lang === 'ar' ? 'ar' : 'en']; });
+  const list = names.map((n) => digits(n, lang)).join(' + ');
   const cfg = rules.config(design.productId);
   const fold = Boolean(cfg && cfg.fold);
   const lam = Boolean(cfg && cfg.lamination);
@@ -169,8 +172,13 @@ function sendSides(design, step) {
  * of its own the proof would show a black picture and a broken one). `proofSides(design)` is the design's sides without the
  * gloss layers (a design without gloss: its own list, unchanged). `proofSide(design, sd, urlOf)` is what a printed side adds:
  * `{ gloss: { maskUrl, coveragePct } }` when a gloss layer is on it (`urlOf(layer)` makes the mask picture's address), else {}.
- * `proofSummary(design)` is the summary's data, `{ choice: { id, name }, lamination: { id, name } | null }`, or null without
- * gloss: the proof shows «لمعة بارزة 3D» with the choice, and «السلوفان» «مط (داخل في السعر)» where the product has lamination.
+ * `proofSummary(design, { product, urlOf })` is the summary's data, `{ choice: { id, name }, lamination: { id, name } | null,
+ * bare: [...] }`, or null without gloss: the proof shows «لمعة بارزة 3D» with the choice, and «السلوفان» «مط (داخل في السعر)» where
+ * the product has lamination. `bare` lists the sides that have gloss and NO print (a business card's back with only a gloss-only
+ * border: the editor allows it, the build file has no picture of it), each `{ id, name, widthIn, heightIn, bleedIn, gloss: {
+ * maskUrl, coveragePct } }` (the shape of a printed side's gloss, its name the product's side name): with no print the side is no
+ * proof side, yet the customer must see and approve that gloss too (point 12: "approves the gloss on the side it shines on").
+ * Without `urlOf` (or with no such side) `bare` is [].
  */
 function proofSides(design) {
   return withoutGlossSides(design).sides || [];
@@ -180,12 +188,23 @@ function proofSide(design, sd, urlOf) {
   if (!layer || isGlossSide(sd)) return {};
   return { gloss: { maskUrl: urlOf(layer), ...(Number.isFinite(layer.coveragePct) ? { coveragePct: layer.coveragePct } : {}) } };
 }
-function proofSummary(design) {
+function proofSummary(design, { product = null, urlOf = null } = {}) {
   const o = (design && design.options) || {};
   const choice = o.gloss && typeof o.gloss === 'object' ? o.gloss : null;
   if (!choice || !((design.sides || []).some(isGlossSide))) return null;
   const lam = o.lamination && typeof o.lamination === 'object' ? o.lamination : null;
-  return { choice: { id: choice.id, name: choice.name }, lamination: lam ? { id: lam.id, name: lam.name } : null };
+  return { choice: { id: choice.id, name: choice.name }, lamination: lam ? { id: lam.id, name: lam.name } : null, bare: urlOf ? bareSides(design, product, urlOf) : [] };
+}
+/** The gloss layers whose side is not printed (see proofSummary), as proof sides with only their gloss. */
+function bareSides(design, product, urlOf) {
+  const printed = new Set((design.sides || []).filter((sd) => !isGlossSide(sd)).map((sd) => sd.id));
+  return (design.sides || []).filter((g) => isGlossSide(g) && !printed.has(g.on)).map((g) => {
+    const def = product && (product.sides || []).find((x) => x.id === g.on);
+    return {
+      id: g.on, name: def ? def.name : g.name, widthIn: g.widthIn, heightIn: g.heightIn, bleedIn: g.bleedIn || 0,
+      gloss: { maskUrl: urlOf(g), ...(Number.isFinite(g.coveragePct) ? { coveragePct: g.coveragePct } : {}) },
+    };
+  });
 }
 
 module.exports = { enabled, forShop, problem, glossSides, sideRecord, sideIdOf, isGlossId, isGlossSide, withoutGlossSides, jobText, sendSides, proofSides, proofSide, proofSummary };
