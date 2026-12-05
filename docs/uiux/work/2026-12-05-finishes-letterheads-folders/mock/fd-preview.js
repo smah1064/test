@@ -1,0 +1,150 @@
+// Lot D (fd-), #340: the preview frames f17, f18, f19, f20, f21 and f42, on TODAY'S REAL EDITOR AND PREVIEW of the local copy.
+//
+// What is today's (untouched): the editor, the preview's box, head, tabs, view strip element, body, foot, hint element, the
+//   "auto-rotate" tick, the save button, the zoom button, the Realistic mock-up (its backdrop, shadow, the folder's flap and
+//   fold marks) and the 3D scene (three.js, its light, floor and camera), the loading and "3D isn't supported" states.
+// What is the mock's (put in by this script, nothing saved):
+//   - the design: ONE picture given to the editor's own file input, drawn by the shared files (FINISH_ART view 'still', so every
+//     finish is FINISH_DRAW.still()'s look), at the size the piece has on the screen, so still()'s numbers are screen pixels.
+//     A 3D still is the same design drawn with the light band at another place (still()'s `light`), then turned in the real
+//     scene by dragging it. The «التشطيبات» tab's picture is FINISH_ART view 'print' with one finish kept (paint()'s look).
+//   - the sixth tab's word («التشطيبات»), the legend in the foot (.pv-legend), the link finish.pv.to3d, the hint's words,
+//     the view strip's three names and the filter chips, finish.pv.no3d.
+const L = require('./fd-lib.js');
+const { path } = L;
+const OWN = '.pv-legend, .pv-legend li, .fd-to3d, #pv-hint, .pv-tabs .side-tab, #pv-gviews .side-tab, .fd-pv-chips .chip, .fd-pv-chips .chip span, .fd-no3d-more';
+
+async function pvOpen(page) {
+  await page.evaluate(() => { const b = [...document.querySelectorAll('#preview-open-m, #preview-open')].find((x) => x.getBoundingClientRect().width > 0); b.click(); });
+  await page.waitForSelector('#pv:not([hidden]) #pv-body canvas.pv-canvas', { timeout: 30000 });
+  await page.waitForTimeout(500);
+}
+async function pvClose(page) {
+  await page.evaluate(() => document.getElementById('pv-close').click());
+  await page.waitForTimeout(300);
+}
+async function tab(page, name) {
+  await page.evaluate((n) => document.querySelector('.pv-tabs [data-pv-tab="' + n + '"]').click(), name);
+}
+/** The 3D scene, standing still at an angle: the tick is off while it is turned by a drag, then shown on again (a still of a turning piece). */
+async function to3d(page, dx, dy, spinShown) {
+  await page.evaluate(() => { document.getElementById('pv-spin').checked = false; });
+  await tab(page, '3d');
+  await page.waitForSelector('#pv-3d canvas', { timeout: 30000 });
+  await page.waitForTimeout(1800);
+  const box = await page.evaluate(() => { const r = document.getElementById('pv-3d').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  if (dx || dy) {
+    await page.mouse.move(box.x, box.y);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + (dx * i) / 12, box.y + ((dy || 0) * i) / 12);
+    await page.mouse.up();
+  }
+  await page.waitForTimeout(900);
+  await page.evaluate((on) => { document.getElementById('pv-spin').checked = on; }, spinShown !== false);
+}
+const chrome = (page, o) => page.evaluate((o) => {
+  const F = window.FD;
+  const hint = (o.hintKeys || []).map((k) => F.t(k)).join(' ');
+  return F.preview(Object.assign({}, o, { passes: F.passesOf(o.design, o.caseId), hint: o.hintKeys ? hint : undefined }));
+}, o);
+
+/**
+ * One preview picture. o: { product, design, caseId, lang, width, height, reduced, tab: 'real' | '3d' | 'finish', light, turn: [dx, dy],
+ * piece (the piece's width on screen in 3D, css px: read off the first shots; in Realistic it is measured), hintKeys, to3d,
+ * view, chosen, name, spin }. Returns what was measured.
+ */
+async function one(browser, o, after) {
+  const ctx = await L.context(browser, { lang: o.lang, width: o.width, height: o.height, reduced: o.reduced });
+  const page = await L.newPage(ctx);
+  if (o.block3d) await page.route('**/js/preview3d.js*', (r) => r.abort());
+  const dark = o.caseId === 'black';
+  const pic = (w, extra) => L.art(browser, Object.assign({ design: o.design, caseId: o.caseId, lang: o.lang, view: 'still', w: Math.round(w), k: 6, light: o.light }, extra || {}));
+  const file = await L.artFile(browser, 'pv-' + o.design + '-' + o.caseId + '-' + o.lang, { design: o.design, caseId: o.caseId, lang: o.lang, view: 'still', w: o.piece || 230, k: 4 });
+  await L.openEditor(page, o.product, o.lang);
+  await L.giveDesign(page, file);
+  await L.inject(page);
+  const base = { design: o.design, caseId: o.caseId };
+  // 1. the chrome as it will be, so the picture's room is known; then the piece's width on the screen
+  await pvOpen(page);
+  let res = await chrome(page, Object.assign({}, base, o.tab === 'finish' ? { tab: 'finish', view: o.view, chosen: o.chosen, legend: false, hintKeys: o.hintKeys } : { tab: 'real', to3d: true }));
+  await page.waitForTimeout(300);
+  const measured = await page.evaluate((dark) => window.FD.pieceBox(dark), dark);
+  const w = o.tab === '3d' ? o.piece : measured.w;
+  await pvClose(page);
+  // 2. the design drawn for that width (still()'s and paint()'s numbers are screen pixels), and the preview again
+  await L.swapDesign(page, o.tab === 'finish' ? await pic(w, { view: o.view === 'only' ? 'only' : o.view === 'art' ? 'art' : 'print', only: o.chosen === 'all' ? undefined : [o.chosen], marks: true }) : await pic(w));
+  await pvOpen(page);
+  if (o.tab === '3d') {
+    await to3d(page, o.turn ? o.turn[0] : 0, o.turn ? o.turn[1] : 0, o.spin);
+    res = await chrome(page, Object.assign({}, base, { tab: '3d', hintKeys: o.hintKeys, wideHint: true }));
+  } else if (o.tab === 'finish') {
+    res = await chrome(page, Object.assign({}, base, { tab: 'finish', view: o.view, chosen: o.chosen, legend: false, hintKeys: o.hintKeys }));
+  } else {
+    res = await chrome(page, Object.assign({}, base, { tab: 'real', to3d: true, hintKeys: o.hintKeys }));
+  }
+  if (after) await after(page);
+  await page.waitForTimeout(500);
+  const m = await L.check(page, o.name, { lang: o.lang, sel: OWN, root: '#pv' });
+  await L.words(page, { root: '#pv' });
+  const room = await page.evaluate(() => { const b = document.getElementById('pv-body').getBoundingClientRect(); const f = document.querySelector('.pv-foot').getBoundingClientRect(); return { body: Math.round(b.height), foot: Math.round(f.height), fits: f.bottom <= window.innerHeight + 0.5 }; });
+  L.say(room.fits && room.body >= 240, 'the picture keeps its room: ' + room.body + ' px high, the foot ' + room.foot + ' px, all on the screen');
+  L.out('       the piece on screen: ' + Math.round(w) + ' px wide' + (o.tab === '3d' ? ' (3D: read off the shot, not measured)' : ' (measured in the Realistic picture)') + (res && res.chipLines ? '; chips on ' + res.chipLines + ' line(s), ' + res.hiddenChips + ' behind the last chip' : ''));
+  await L.shot(page, o.shotName || o.name);
+  await ctx.close();
+  return { w, room, m };
+}
+
+// where the light band is for each still (still()'s `light`: 0..1 across the piece), and how far the piece is dragged round
+const LETTER = { ar: [{ light: 0.54, turn: [-70, 0] }, { light: 0.3, turn: [0, 0] }, { light: 0.9, turn: [70, 0] }], en: [{ light: -0.2, turn: [-70, 0] }, { light: 0.2, turn: [0, 0] }, { light: 1.14, turn: [70, 0] }] };
+const FOLDER = [{ light: 0.2, turn: [-60, 0] }, { light: 0.58, turn: [0, 0] }, { light: 0.86, turn: [60, 0] }];
+
+exports.frames = {
+  // f17: Preview, Realistic: the letterhead, four finishes, the legend, finish.pv.to3d (band at rest, as F5 says)
+  async f17(browser) {
+    await one(browser, { name: 'f17-ar-360', product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: 'real' });
+    // the room rule of the check: the same screen at 360 x 640 (checked, and shot for the designer's eye)
+    await one(browser, { name: 'f17-ar-360-640', product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, height: 640, tab: 'real' });
+  },
+  // f18: Preview, 3D: three stills at three angles
+  async f18(browser) {
+    let i = 1;
+    for (const s of LETTER.ar) await one(browser, { name: 'f18-ar-360-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, piece: 236, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
+  },
+  // f19: Preview, 3D, the biggest case (five finishes, with holographic), English, computer: three stills
+  async f19(browser) {
+    let i = 1;
+    for (const s of LETTER.en) await one(browser, { name: 'f19-en-1366-' + i++, product: 'letterhead', design: 'letterhead', caseId: 'biggest', lang: 'en', width: 1366, height: 768, tab: '3d', light: s.light, turn: [s.turn[0] * 1.6, 0], piece: 300, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] });
+  },
+  // f20: Preview, the «التشطيبات» tab: the three views, the chips as the only legend, one finish chosen
+  async f20(browser) {
+    await one(browser, { name: 'f20-ar-360', product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, tab: 'finish', view: 'over', chosen: 'raisedfoil-gold', hintKeys: ['finish.pv.note'] });
+    await one(browser, { name: 'f20-ar-360-640', product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, height: 640, tab: 'finish', view: 'over', chosen: 'raisedfoil-gold', hintKeys: ['finish.pv.note'] });
+  },
+  // f21: Preview states (crops): loading, 3D not supported, reduce motion
+  async f21(browser) {
+    const base = { product: 'letterhead', design: 'letterhead', caseId: 'main', lang: 'ar', width: 360, height: 560 };
+    // loading: today's own loading block (preview.js writes exactly this while a picture is made); the legend is already there
+    await one(browser, Object.assign({}, base, { name: 'f21-ar-360-1-loading', tab: 'real' }), async (page) => {
+      await page.evaluate(() => { document.getElementById('pv-body').innerHTML = '<div class="pv-loading"><div class="spinner"></div>' + window.FD.esc(window.FD.t('pv.loading')) + '</div>'; document.querySelector('.fd-to3d').remove(); });
+    });
+    // 3D not supported: the real state (the page is refused its 3D script), with finish.pv.no3d under today's sentence
+    await one(browser, Object.assign({}, base, { name: 'f21-ar-360-2-no3d', tab: 'real', block3d: true }), async (page) => {
+      await tab(page, '3d');
+      await page.waitForSelector('#pv-body p.muted', { timeout: 20000 });
+      await page.evaluate(() => {
+        const F = window.FD;
+        F.preview({ tab: '3d', passes: F.passesOf('letterhead', 'main'), hint: '' });
+        document.querySelector('#pv-body p.muted').appendChild(F.el('<span class="fd-no3d-more">' + F.esc(F.t('finish.pv.no3d')) + '</span>'));
+        document.getElementById('pv-spin-wrap').hidden = true; // nothing turns: the tick has nothing to do here
+      });
+    });
+    // reduce motion: 3D does not turn by itself (the tick is off), the hint asks her to drag
+    await one(browser, Object.assign({}, base, { name: 'f21-ar-360-3-still', tab: '3d', reduced: true, light: 0.54, turn: [0, 0], piece: 200, spin: false, hintKeys: ['finish.pv.turn.sheet', 'pv.drag'] }));
+  },
+  // f42: the black folder's preview: Realistic, and 3D in three stills (the first picture of still() on the black card: ruling 20)
+  async f42(browser) {
+    await one(browser, { name: 'f42-ar-360-1-real', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: 'real', hintKeys: ['black.pv.note'] });
+    let i = 2;
+    for (const s of FOLDER) await one(browser, { name: 'f42-ar-360-' + i++ + '-3d', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, piece: 290, hintKeys: ['black.pv.note', 'pv.drag'] });
+  }
+};
