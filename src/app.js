@@ -22,6 +22,7 @@ const {
   priceFor,
   cleanOptions,
   optionsPrice,
+  paperPrice,
   shippingFor,
   DELIVERY_DAYS,
   expressFee,
@@ -960,6 +961,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       libraryCatalogChanged();
     }
     accounting.applyPricing(PRODUCTS, store.db.pricing);
+    // #306 (F3): the team's gloss fee, Management's stored amount (`glossTeamFees[productId]`) over the product's default
+    // (EGP 50, src/products.js). Its dashboard field comes with its approved picture.
+    const fees = store.db.glossTeamFees || {};
+    for (const p of PRODUCTS) {
+      if (typeof p.glossTeamFee !== 'number') continue;
+      if (typeof p.glossTeamFeeDefault !== 'number') p.glossTeamFeeDefault = p.glossTeamFee;
+      p.glossTeamFee = typeof fees[p.id] === 'number' && fees[p.id] >= 0 ? fees[p.id] : p.glossTeamFeeDefault;
+    }
     // Product codes (#136): a number for every product, colour and size not numbered yet, kept for good.
     if (skus.needs(store.db, PRODUCTS)) store.mutate((db) => skus.ensure(db, PRODUCTS));
   };
@@ -2190,9 +2199,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** Total pieces and per-line prices of a design (for the cart, order and invoice). */
   function pieceInfo(product, d) {
-    const unit = (sizeId) => priceFor(product, sizeId, decoratedSides(d)) + embExtra(product, d, sizeId);
+    const unit = (sizeId, colorId) => priceFor(product, sizeId, decoratedSides(d)) + embExtra(product, d, sizeId, colorId);
     if (d.quantities) {
-      for (const l of d.quantities) l.unitPrice = round2(unit(l.size.id));
+      for (const l of d.quantities) l.unitPrice = round2(unit(l.size.id, l.color && l.color.id));
       const prices = new Set(d.quantities.map((l) => l.unitPrice));
       return { copies: copiesOf(d), ...(prices.size === 1 ? { unitPrice: [...prices][0] } : { unitPrice: undefined }) };
     }
@@ -4185,7 +4194,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // A plain item (a glass sold without printing): its price, with its options, times how many.
     if (d.kind === 'blank') {
       const u = priceFor(product, d.size && d.size.id, 1);
-      return u == null ? null : round2((u + optionsPrice(product, d.options, d.size.id)) * (d.copies || 1));
+      return u == null ? null : round2((u + optionsPrice(product, d.options, d.size.id) + paperPrice(product, d.color && d.color.id, d.size.id)) * (d.copies || 1));
     }
     if (d.kind === 'photoset') {
       // Each photo: its size's price (prices the owner changed apply) times its copies.
@@ -4193,13 +4202,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const p of d.photos) {
         const u = priceFor(product, p.size.id, 1);
         if (u == null) return null;
-        sum += (u + optionsPrice(product, d.options, p.size.id)) * p.copies;
+        sum += (u + optionsPrice(product, d.options, p.size.id) + paperPrice(product, d.color && d.color.id, p.size.id)) * p.copies;
       }
       return round2(sum);
     }
-    const unit = (sizeId) => {
+    const unit = (sizeId, colorId) => {
       const p = priceFor(product, sizeId, decoratedSides(d));
-      return p == null ? null : p + embExtra(product, d, sizeId);
+      return p == null ? null : p + embExtra(product, d, sizeId, colorId);
     };
     // Packs of copies (100 envelopes, 10 menus): each colour's packs of one family never cost more than the cheapest
     // packs that make at least as many copies (owner, 27 Nov: 900 envelopes were 2,450 and 1,000 were 2,100).
@@ -4209,17 +4218,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       let total = 0;
       for (const l of lines) {
         const z = product.sizes.find((x) => x.id === l.size.id);
-        const u = unit(l.size.id);
+        const u = unit(l.size.id, l.color && l.color.id);
         if (u == null) return null;
         if (!isPack(z)) { total += u * l.qty; continue; }
         const k = `${l.color.id}|${z.family || ''}`;
-        const g = groups.get(k) || { family: z.family, copies: 0, sum: 0 };
+        const g = groups.get(k) || { family: z.family, colorId: l.color && l.color.id, copies: 0, sum: 0 };
         g.copies += z.copies * l.qty;
         g.sum += u * l.qty;
         groups.set(k, g);
       }
       for (const g of groups.values()) {
-        const packs = product.sizes.filter((x) => isPack(x) && x.family === g.family && !x.off).map((x) => ({ copies: x.copies, price: unit(x.id) }));
+        const packs = product.sizes.filter((x) => isPack(x) && x.family === g.family && !x.off).map((x) => ({ copies: x.copies, price: unit(x.id, g.colorId) }));
         const cover = coverPrice(packs, g.copies);
         total += cover != null && cover < g.sum ? cover : g.sum;
       }
@@ -4229,7 +4238,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (d.quantities && d.quantities.length) {
       if (!d.quantities.every((l) => product.colors.some((c) => c.id === l.color.id))) return null;
       // (A name list prints each person's pieces on their own: priced line by line, as before.)
-      const sum = d.merge ? d.quantities.reduce((n, l) => n + (unit(l.size.id) == null ? NaN : unit(l.size.id) * l.qty), 0) : capped(d.quantities);
+      const sum = d.merge ? d.quantities.reduce((n, l) => n + (unit(l.size.id, l.color && l.color.id) == null ? NaN : unit(l.size.id, l.color && l.color.id) * l.qty), 0) : capped(d.quantities);
       if (Number.isNaN(sum)) return null;
       return sum == null ? null : round2(sum);
     }
@@ -4248,8 +4257,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const names = Object.values(options).map((o) => o.name);
     return { en: [label.en, ...names.map((n) => n.en)].join(' · '), ar: [label.ar, ...names.map((n) => n.ar)].join(' · ') };
   };
-  /** What comes on top of the product price: embroidery, and options such as lamination (per piece of that size). */
-  const embExtra = (product, d, sizeId = d.size && d.size.id) => (d.method === 'embroidery' && product.embroidery ? product.embroidery.surcharge : 0) + optionsPrice(product, d.options, sizeId);
+  /**
+   * What comes on top of the product price: embroidery, options such as lamination, and a paper that costs more («أسود
+   * مطفي» on business cards, #306) (per piece of that size; the paper is the line's own when quantities have several).
+   */
+  const embExtra = (product, d, sizeId = d.size && d.size.id, colorId = d.color && d.color.id) => (d.method === 'embroidery' && product.embroidery ? product.embroidery.surcharge : 0) + optionsPrice(product, d.options, sizeId) + paperPrice(product, colorId, sizeId);
   // ---------- Customer accounts ----------
   const customerList = () => store.db.customers || [];
   const findCustomer = (id) => customerList().find((x) => x.id === id) || null;
@@ -5034,7 +5046,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             // The border (white / none) goes with each size, as it does with the set's own label.
             color: { id: d.color.id, name: d.color.name, hex: d.color.hex }, size: { id: z.id, label: withOptions(z.label, d.options) },
             qty: d.photos.filter((p) => p.size.id === z.id).reduce((n, p) => n + p.copies, 0),
-            unitPrice: round2(priceFor(product, z.id, 1) + optionsPrice(product, d.options, z.id)),
+            unitPrice: round2(priceFor(product, z.id, 1) + optionsPrice(product, d.options, z.id) + paperPrice(product, d.color && d.color.id, z.id)),
           })).filter((l) => l.qty),
           ...(d.options ? { options: JSON.parse(JSON.stringify(d.options)) } : {}),
           status: 'queued', history: [{ status: 'queued', at: now }],
@@ -5236,7 +5248,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       process: d.process || product.process,
       price: designPrice({ ...d, status: 'ready', orderId: null }),
       ...(copiesOf(d) > 1 || d.quantities ? pieceInfo(product, JSON.parse(JSON.stringify(d))) : {}),
-      ...(d.quantities ? { quantities: withPacks(d.productId, JSON.parse(JSON.stringify(d.quantities))).map((l) => ({ ...l, unitPrice: round2(priceFor(product, l.size.id, decoratedSides(d)) + embExtra(product, d, l.size.id)) })) } : {}),
+      ...(d.quantities ? { quantities: withPacks(d.productId, JSON.parse(JSON.stringify(d.quantities))).map((l) => ({ ...l, unitPrice: round2(priceFor(product, l.size.id, decoratedSides(d)) + embExtra(product, d, l.size.id, l.color && l.color.id)) })) } : {}),
       ...(d.merge ? { merge: { count: d.merge.count, columns: d.merge.columns } } : {}),
       ...(d.method === 'embroidery' ? { method: 'embroidery', emb: d.emb || null } : {}),
       ...(d.options ? { options: JSON.parse(JSON.stringify(d.options)) } : {}),

@@ -1063,6 +1063,25 @@ const PAPER_FINISH = [
   { id: 'gloss', name: t('Glossy white', 'أبيض لامع'), hex: '#ffffff' },
   { id: 'kraft', name: t('Kraft', 'كرافت'), hex: '#c8a77a' },
 ];
+/**
+ * Business cards' own paper list (#306, second sheet, card B1; Management 5 Dec: "It will be black card printed on white
+ * paper"): the shared papers plus «أسود مطفي», black printed all over on the white card we already use, so no new blank
+ * («خامة سادة» unchanged; its blank is the white card's). A paper may cost more: `price` per pack, as an option's price
+ * (paperPrice below). +EGP 40 per 100 cards is a SAMPLE: Management gives the printer's quote and it is written in here.
+ * Built switched off (`startsOff`): Management turns it on himself in «المنتجات» → Business cards → colours (src/catalog.js).
+ */
+const BIZCARD_PAPERS = [
+  ...PAPER_FINISH,
+  { id: 'black', name: t('Matte black', 'أسود مطفي'), hex: '#1d1d1d', price: { 100: 40, 200: 70, 300: 100, 500: 150, 1000: 260 }, off: true, startsOff: true, blankOf: 'matte' }, // (blankOf: its blank is the matte white card's, never counted on its own: #306 question 8)
+];
+/**
+ * The team's fee for placing a customer's raised gloss for her («سيب فريقنا يحط اللمعة», #306 second sheet, card F3): one
+ * flat amount per item, whatever the pack or the sides. Management, 5 Dec 2026: "the team work is only for 50 egp not 100
+ * (ofcourse can be changed from admin panel)". The default is here; Management's own amount is stored with the product's
+ * prices (store `pricing[productId].glossTeamFee`, src/accounting.js applyPricing) and wins. Its dashboard field comes with
+ * its approved picture; until then it changes in the stored prices only.
+ */
+const GLOSS_TEAM_FEE = 50;
 
 // 3D raised gloss («لمعة بارزة 3D», #306): one option for the products that take it; the rules are in public/js/gloss-rules.js. // ed: raised gloss (#306)
 // Built switched off (src/gloss.js): with the switch off no page gets this option and the server refuses it. // ed: raised gloss (#306)
@@ -1092,8 +1111,9 @@ PRODUCTS.push(
     basePrice: 150,
     extraSidePrice: 50,
     colorLabel: t('Paper', 'الورق'),
-    colors: PAPER_FINISH,
+    colors: BIZCARD_PAPERS,
     raisedGloss: true, // ed: raised gloss (#306): marks a product that takes gloss (src/gloss.js hides the option while the switch is off)
+    glossTeamFee: GLOSS_TEAM_FEE, // (#306: the team places the gloss, one flat fee per item)
     // Cellophane lamination (سلوفان) on both sides: priced per pack, so it grows with the number of cards.
     options: [GLOSS_BIZCARDS, { // ed: raised gloss (#306): the gloss row sits above lamination (build file, point 1)
       id: 'lamination',
@@ -2154,6 +2174,7 @@ PRODUCTS.push(
     id: 'foldedcards',
     category: 'occasions',
     raisedGloss: true, // ed: raised gloss (#306): marks a product that takes gloss (see bizcards)
+    glossTeamFee: GLOSS_TEAM_FEE, // (#306: the team places the gloss, one flat fee per item)
     options: [FOLD_OPTION, GLOSS_FOLDEDCARDS], // ed: raised gloss (#306): gloss after the fold option; the Cover is the only side with gloss
     name: t('Folded Cards Printed Inside (packs)', 'كروت مطوية مطبوعة من جوه (باكتات)'),
     description: t('A5 cards folded to A6 (10.5 × 14.8 cm) on 300 gsm card, printed on the cover and on the inside page for your message, with white envelopes. For thank-you notes, Eid and wedding cards and company greetings. Printing inside costs nothing extra.', 'كروت A5 بتتطوي A6 (10.5 × 14.8 سم) على كارت 300 جرام، مطبوعة على الغلاف وعلى الصفحة اللي جوه لرسالتك، ومعاها ظروف بيضاء. لكروت الشكر وتهاني العيد والأفراح وتهاني الشركات. طباعة الجوه من غير أي زيادة.'),
@@ -4136,6 +4157,23 @@ function cleanOptions(product, raw) {
   }
   return { options: Object.keys(out).length ? out : null };
 }
+/**
+ * What the chosen paper adds to one piece (one pack) of a size (#306: «أسود مطفي» on business cards). A paper's `price` is a
+ * number or { sizeId: n }, as an option's; most papers have none (0). The server's totals add it beside optionsPrice.
+ */
+function paperPrice(product, colorId, sizeId) {
+  const c = product && colorId && (product.colors || []).find((x) => x.id === colorId);
+  if (!c || !c.price) return 0;
+  return typeof c.price === 'number' ? c.price : c.price[sizeId] || 0;
+}
+/**
+ * The team's flat fee for placing the gloss on one item of this product (#306, F3): the product's own amount (Management's
+ * stored one, else the default, EGP 50), or 0 for a product without the choice. Added once per item, never per pack or
+ * side. (Applied by the server only to an item that has the team choice: built with the team flow, switched off with gloss.)
+ */
+function glossTeamFee(product) {
+  return product && typeof product.glossTeamFee === 'number' ? product.glossTeamFee : 0;
+}
 /** What the chosen options add to one piece (one pack) of a size. */
 function optionsPrice(product, options, sizeId) {
   if (!product.options || !options) return 0;
@@ -4173,6 +4211,8 @@ for (const p of PRODUCTS) {
       c.price = typeof c.price === 'number' ? scalePrice(c.price) : Object.fromEntries(Object.entries(c.price || {}).map(([k, v]) => [k, scalePrice(v)]));
     }
   }
+  // (A paper that costs more is scaled as an option's price is: #306.)
+  p.colors = p.colors.map((c) => (!c.price ? c : { ...c, price: typeof c.price === 'number' ? scalePrice(c.price) : Object.fromEntries(Object.entries(c.price).map(([k, v]) => [k, scalePrice(v)])) }));
 }
 
 /**
@@ -4309,6 +4349,8 @@ module.exports = {
   priceFor,
   cleanOptions,
   optionsPrice,
+  paperPrice,
+  glossTeamFee,
   LAYER_MATERIALS,
   layerOptions,
   frameOption,
