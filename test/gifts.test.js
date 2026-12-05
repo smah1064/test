@@ -286,3 +286,23 @@ test('#269: a kept returned piece is one real piece: given as a gift once, refus
   assert.strictEqual((await call(`/api/admin/orders/${b.id}/gifts`, 'POST', { kind: 'extra', materialId: key.id, qty: 1 }, as(owner))).status, 201);
   assert.strictEqual(await stockOf(key.id), -1);
 });
+
+test('#317: a returned piece given as a gift reads as its product to the customer, never «مرتجع» or another order\'s number', async () => {
+  shopStore.mutate((db) => {
+    db.materials.push({ id: 'ready-mug-317', name: 'مج سيراميك (مرتجع POD-1002)', unit: 'piece', kind: 'ready', gift: true, productId: 'mug', returned: { noteId: 'rt-9', orderNo: 'POD-1002', itemId: 'x9' } });
+    db.stockLots.push({ id: 'lot-ready-317', materialId: 'ready-mug-317', qty: 1, left: 1, unitCost: 40, date: '2026-12-05', source: 'readyReturn', createdAt: new Date().toISOString() });
+  });
+  const o = await order();
+  const r = await call(`/api/admin/orders/${o.id}/gifts`, 'POST', { kind: 'extra', materialId: 'ready-mug-317', qty: 1, surprise: false }, as(owner));
+  assert.strictEqual(r.status, 201, r.text);
+  const shown = (await page(o)).extras.find((x) => x.qty === 1 && x.name && typeof x.name === 'object');
+  assert.ok(shown, JSON.stringify((await page(o)).extras));
+  assert.deepStrictEqual([shown.name.ar, shown.name.en], ['مج سيراميك', 'Ceramic Mug']);
+  assert.doesNotMatch(JSON.stringify((await page(o)).extras), /مرتجع|POD-1002/);
+  // The dashboard keeps the warehouse's name.
+  const panel = (await call(`/api/admin/orders?ids=${o.id}`, 'GET', undefined, as(owner))).json.orders[0];
+  assert.ok(panel.extras.some((x) => x.name === 'مج سيراميك (مرتجع POD-1002)'));
+  // A gift given before the fix (the warehouse's name stored): the «(مرتجع …)» is taken off for the customer.
+  shopStore.mutate((db) => { const x = db.orders.find((y) => y.id === o.id); x.extras.push({ id: 'old-x', materialId: 'ready-mug-317', name: 'مج سيراميك (مرتجع POD-1002)', unit: 'piece', qty: 1, gift: { surprise: false } }); });
+  assert.ok((await page(o)).extras.some((x) => x.id === 'old-x' && x.name === 'مج سيراميك'));
+});

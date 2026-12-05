@@ -522,3 +522,8 @@ body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax
 @media (max-width: 999px) {
   body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax(0, 1fr); }
 }
+
+/* #316: an order's refund lines take the whole width of their row (they were squeezed into the gap between «إلغاء
+   الطلب» and «سجّل استرجاع فلوس», 39 px on a phone, words broken mid-word); the buttons sit on their own line. */
+.ord-refunds { flex: 1 1 100%; min-width: 0; margin: 0; padding-inline-start: 18px; overflow-wrap: break-word; word-break: normal; }
+.ord-refunds li { margin: 2px 0; }

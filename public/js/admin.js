@@ -3648,7 +3648,8 @@
       const r = o && (o.refunds || []).find((x) => x.id === unref.dataset.refund);
       if (!r) return;
       // (A refund the customer was emailed about: a correction offered, ticked by default. #278 option B.)
-      const emailed = Boolean(r.emailedAt);
+      // (Or still being sent: removed seconds after it was recorded, the e-mail goes all the same. #278 re-test.)
+      const emailed = Boolean(r.emailedAt || r.emailing);
       const sure = await askForm({ title: t('ord.unrefundSure', { amount: money(r.amount), n: POD.orderNo(o.number) }), fields: emailed ? [{ key: 'correct', label: t('ord.unrefundCorrect'), type: 'check', value: true }] : [], ok: t('ord.unrefund'), danger: true });
       if (!sure) return;
       try {

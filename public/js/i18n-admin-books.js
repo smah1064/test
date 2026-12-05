@@ -135,7 +135,11 @@ Object.assign(window.POD_STRINGS, {
   'bk.tb.balanced': ['✓ The trial balance balances: debit = credit = {v}', '✓ ميزان المراجعة متوازن: المدين = الدائن = {v}'],
   'bk.tb.notBalanced': ['The trial balance is off by {v}: tell the developer', 'ميزان المراجعة فيه فرق {v}: بلّغ المبرمج'],
   'bk.drill.close': ['Close', 'اقفل'],
-  'bk.drill.n': ['{n} movements', '{n} حركات'],
+  // (#314: counted as the shop's other counted words, POD.plural: one / two / 3–10 / 11+.)
+  'bk.drill.n.one': ['1 movement', 'حركة واحدة'],
+  'bk.drill.n.two': ['2 movements', 'حركتين'],
+  'bk.drill.n.few': ['{n} movements', '{n} حركات'],
+  'bk.drill.n.many': ['{n} movements', '{n} حركة'],
   'bk.drill.record': ['The record', 'الحاجة اللي اتسجلت'],
   'bk.drill.what': ['Day · what', 'اليوم · البيان'],
   'bk.drill.from': ['From', 'جاية من'],

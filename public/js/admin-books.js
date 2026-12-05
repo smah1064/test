@@ -444,7 +444,7 @@ window.AdminBooks = (() => {
     }).join('');
     const rep = t(`bk.rep.${S.report}`);
     return `<div class="na-card bk-drill"><div class="ac-head"><h2 class="na-h2">${esc(tr(g.account.name))} <small>${esc(boxNum(g.account.code))}</small></h2><button class="btn btn-sm" type="button" data-bk-acc-close>${esc(t('bk.drill.close'))}</button></div>
-      <div class="ac-drill"><span class="s">${esc(rep)}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(tr(g.account.name))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(t('bk.drill.n', { n: num(g.lines.length) }))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(t('bk.drill.record'))}</span></div>
+      <div class="ac-drill"><span class="s">${esc(rep)}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(tr(g.account.name))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(POD.plural('bk.drill.n', g.lines.length))}</span><span class="arrow">${ar() ? '←' : '→'}</span><span class="s">${esc(t('bk.drill.record'))}</span></div>
       <table class="entry"><thead><tr><th>${esc(t('bk.drill.what'))}</th><th>${esc(t('bk.drill.from'))}</th><th class="n">${esc(t('bk.drill.amount'))}</th><th class="n">${esc(t('bk.drill.balance'))}</th></tr></thead>
       <tbody><tr><td colspan="3" class="muted">${esc(t('bk.drill.opening'))}</td><td class="n muted">${num(g.opening)}</td></tr>${rows || `<tr><td colspan="4" class="muted">${esc(t('bk.drill.none'))}</td></tr>`}</tbody>
       <tfoot><tr><td colspan="3">${esc(t('bk.drill.closing'))}</td><td class="n">${num(g.closing)}</td></tr></tfoot></table></div>`;

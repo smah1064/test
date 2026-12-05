@@ -459,7 +459,7 @@ function keepTrip(item, trip, state) {
 }
 const hiddenGift = (o, x) => Boolean(x && x.gift && x.gift.surprise && !isDelivered(o));
 /** An order as its customer's messages may show it (a surprise gift left out). */
-const forCustomer = (o) => ({ ...o, items: (o.items || []).filter((x) => !hiddenGift(o, x)), extras: (o.extras || []).filter((x) => !hiddenGift(o, x)) });
+const forCustomer = (o) => ({ ...o, items: (o.items || []).filter((x) => !hiddenGift(o, x)), extras: (o.extras || []).filter((x) => !hiddenGift(o, x)).map((x) => ({ ...x, name: extraNameForCustomer(x) })) }); // (#317: e-mails too)
 /** What the customer sees of an order's gifts: the visible ones, their messages once each. */
 function giftsShown(order) {
   const its = (order.items || []).filter((x) => x.gift && !hiddenGift(order, x));
@@ -518,6 +518,18 @@ function publicProblem(order, p, key) {
   };
 }
 
+/**
+ * A gift's extra piece as the customer reads it (#317): a returned ready-made piece by its product's own name, never the
+ * warehouse's «مج سيراميك (مرتجع POD-1002)» with another customer's order number. One given before the fix keeps its
+ * stored name: the warehouse's «(مرتجع …)» is taken off it.
+ */
+function extraNameForCustomer(x) {
+  if (x && x.stockName) return x.name;
+  const n = x && x.name;
+  const strip = (v) => String(v || '').replace(/\s*\(مرتجع [^)]*\)\s*$/, '');
+  if (n && typeof n === 'object') return { ...n, ...(n.en ? { en: strip(n.en) } : {}), ...(n.ar ? { ar: strip(n.ar) } : {}) };
+  return typeof n === 'string' ? strip(n) : n;
+}
 function publicOrder(order, payment) {
   const c = order.customer;
   return {
@@ -532,7 +544,7 @@ function publicOrder(order, payment) {
     customer: { name: c.name, city: c.city, governorate: governorate(c.governorate)?.name || c.country || null },
     // (A surprise gift stays out of sight until delivery: owner, 29 Nov.)
     items: order.items.filter((x) => !hiddenGift(order, x)).map(publicItem),
-    extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: x.name, unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
+    extras: (order.extras || []).filter((x) => !hiddenGift(order, x)).map((x) => ({ id: x.id, name: extraNameForCustomer(x), unit: x.unit, qty: x.qty, message: (x.gift && x.gift.message) || '' })),
     gifts: giftsShown(order),
     subtotal: order.subtotal,
     discount: order.discount || 0,
@@ -5588,10 +5600,22 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       madeBy: idx >= 0 ? lastMaker(o.items[idx]) : null,
     };
   };
-  /** The printer or workshop that made an item last ({ houseId, houseName }), or null. */
+  /**
+   * A planned item's makers (#277 re-test): each job of its plan with the printer or workshop that made it last
+   * ({ job, houseId, houseName }), in the plan's order; jobs never sent are left out.
+   */
+  const planMakers = (it) => (it && it.plan ? it.plan.jobs.map((job) => {
+    const t = (job.house && job.house.houseId && job.house) || (job.trips || []).filter((x) => x && x.houseId).slice(-1)[0];
+    return t ? { job, houseId: t.houseId, houseName: t.houseName || null } : null;
+  }).filter(Boolean) : []);
+  /** Several makers named once each: «مطبعة القاهرة + ورشة التطريز». */
+  const makersName = (list) => [...new Set(list.map((m) => m.houseName).filter(Boolean))].join(' + ') || null;
+  /** The printer or workshop that made an item last ({ houseId, houseName }), or null. A planned item: all its makers. */
   const lastMaker = (it) => {
     const t = (it.house && it.house.houseId && it.house) || (it.houseDone && it.houseDone.houseId && it.houseDone) || (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0];
-    return t ? { houseId: t.houseId, houseName: t.houseName || null } : null;
+    if (t) return { houseId: t.houseId, houseName: t.houseName || null };
+    const made = planMakers(it);
+    return made.length ? { houseId: made[made.length - 1].houseId, houseName: makersName(made) } : null;
   };
   app.get('/api/admin/problems', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const list = [];
@@ -7064,7 +7088,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // (#269: a returned ready-made piece is one real piece: never given beyond what is left on the shelf. Blanks keep
         // "never a block": their counts can lag the shelf.)
         if (warehouse.kindOf(db, m) === 'ready' && qty > stock.lotsOf(db, m.id).reduce((n, l) => n + l.left, 0) + 1e-9) throw new HttpError(409, 'readyGone');
-        const ex = { id: crypto.randomUUID(), materialId: m.id, name: m.name, unit: m.unit, qty, gift };
+        // (#317: a returned ready-made piece is given under its product's own name, in the customer's language; the
+        // warehouse's «مج سيراميك (مرتجع POD-1002)», with another order's number, stays for the dashboard: `stockName`.)
+        const readyProduct = warehouse.kindOf(db, m) === 'ready' && m.productId ? getProduct(m.productId) : null;
+        const ex = { id: crypto.randomUUID(), materialId: m.id, name: readyProduct ? { en: readyProduct.name.en, ar: readyProduct.name.ar } : m.name, ...(readyProduct ? { stockName: m.name } : {}), unit: m.unit, qty, gift };
         // (Out of stock it's still given: owed at the highest listed price, put right by the next bill.)
         ex.moveId = stock.consume(db, { materialId: m.id, qty, kind: 'use', date: finance.dayOf(now), at: now, id: crypto.randomUUID(), itemId: ex.id, orderNo: o.number, note: 'gift', by: whoName(req) }).id;
         o.extras = [...(o.extras || []), ex];
@@ -7225,16 +7252,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const amount = refundCheck(o, b);
       acct.lockCheck(finance.dayOf(new Date().toISOString())); // acct: month lock (§2)
       const placeId = placeChosen(b.placeId);
-      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}) };
+      // (#278 re-test: its e-mail goes after the answer; removed meanwhile, it still counts as e-mailed: `emailing`.)
+      const willEmail = Boolean(o.customer && o.customer.email && notify.emailReady());
+      r = { id: crypto.randomUUID(), amount, note: shortText(b.note, 300) || null, at: new Date().toISOString(), by: whoName(req), ...(placeId ? { placeId } : {}), ...(willEmail ? { emailing: true } : {}) };
       o.refunds = [...(o.refunds || []), r];
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
     // (Its email's sending kept on the refund: removing it later offers the customer a correction. #278.)
-    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).then((sent) => {
-      if (!sent || sent.email !== 'sent') return;
-      store.mutate((db) => { const o = db.orders.find((x) => x.id === order.id); const kept = o && (o.refunds || []).find((x) => x.id === r.id); if (kept) kept.emailedAt = new Date().toISOString(); });
-    }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
+    const settled = (ok) => store.mutate((db) => {
+      const o = db.orders.find((x) => x.id === order.id);
+      const kept = o && [...(o.refunds || []), ...(o.refundsRemoved || [])].find((x) => x.id === r.id);
+      if (!kept) return;
+      delete kept.emailing;
+      if (ok) kept.emailedAt = new Date().toISOString();
+    });
+    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).then((sent) => settled(Boolean(sent && sent.email === 'sent')))
+      .catch((e) => { console.warn('[notify] refund', e.message); if (r.emailing) settled(false); }); // (QA #61)
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
@@ -7249,8 +7283,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (gone.at) acct.lockCheck(finance.dayOf(gone.at)); // (month lock, #181 review)
       o.refunds = o.refunds.filter((r) => r.id !== gone.id);
       // (An emailed refund taken back: the customer is sent a correction when the box's tick is on, #278 option B.)
-      correct = Boolean(gone.emailedAt) && String(req.query.correct || '') === '1';
-      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req), ...(gone.emailedAt ? { correction: correct } : {}) }].slice(-20);
+      // (Its e-mail sent, or still being sent when removed right after it was recorded: #278 re-test.)
+      const emailed = Boolean(gone.emailedAt || gone.emailing);
+      correct = emailed && String(req.query.correct || '') === '1';
+      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req), ...(emailed ? { correction: correct } : {}) }].slice(-20);
       order = o;
     });
     res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}${correct ? ' (the customer emailed a correction)' : ''}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}${correct ? ' (واتبعت للعميل إيميل تصحيح)' : ''}`);
@@ -9700,7 +9736,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(x.gift ? { gift: x.gift } : {}) };
         }),
         // Gifts packed with it (a plain extra from stock), and every gift's message for the card in the box.
-        extras: (order.extras || []).map((x) => ({ id: x.id, name: x.name, unit: x.unit, qty: x.qty, gift: x.gift })),
+        extras: (order.extras || []).map((x) => ({ id: x.id, name: x.stockName || x.name, unit: x.unit, qty: x.qty, gift: x.gift })),
         giftMessages: [...new Set([...its, ...(order.extras || [])].filter((x) => x.gift && x.gift.message).map((x) => x.gift.message))],
       });
     }
@@ -9761,7 +9797,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     delivery: o.delivery || null,
     customer: adminCustomer(o.customer),
     items: o.items.map((item, i) => ({ ...adminItem(o, item, i), ...(whNs.has(item.id) ? { noSlip: whNs.get(item.id) } : {}) })), // wh:
-    extras: (o.extras || []).map((x) => ({ ...x })),
+    extras: (o.extras || []).map((x) => ({ ...x, name: x.stockName || x.name })), // (#317: the warehouse's name in the dashboard)
     notifications: o.notifications || null,
     // (The team's own: why it was cancelled, refunds, notes. QA #9.)
     cancelled: o.cancelled || null,
@@ -10222,8 +10258,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
         const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
         if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+        const by = (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner';
+        const at = new Date().toISOString();
+        const made = last ? [] : planMakers(it);
         if (last) {
-          it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: last.houseName || null, houseId: last.houseId, reason: why, pays, after: prevStatus };
+          it.redo = { at, by, houseName: last.houseName || null, houseId: last.houseId, reason: why, pays, after: prevStatus };
+          it.redos = [...(it.redos || []), it.redo].slice(-10);
+          redone = it.redo;
+        } else if (made.length) {
+          // (#277 re-test: a piece made in steps: each job is made again at its own printer or workshop, who pays as
+          // answered (a job's charge reads its own redos), and the item says who made it, all of them.)
+          for (const m of made) m.job.redos = [...(m.job.redos || []), { at, by, houseId: m.houseId, houseName: m.houseName, reason: why, pays }].slice(-10);
+          it.redo = { at, by, houseName: makersName(made), houseId: made[made.length - 1].houseId, reason: why, pays, after: prevStatus, plan: true };
           it.redos = [...(it.redos || []), it.redo].slice(-10);
           redone = it.redo;
         }

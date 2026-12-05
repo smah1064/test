@@ -413,6 +413,7 @@ window.AdminAccounts = (() => {
   async function saveRealCost(el) {
     const itemId = el.dataset.accItemCost;
     const orderId = el.dataset.accShip;
+    delete el.dataset.unsaved;
     // A wrong number is not saved (it used to read as empty and delete the saved cost): the box says why.
     if (!H.checkNum(el)) {
       H.toast(el.validationMessage, 'error');
@@ -429,7 +430,8 @@ window.AdminAccounts = (() => {
     const used = itemId ? realUsedOf(itemId) : 0;
     if (itemId && value != null && used > value + 0.004) {
       const go = await H.ask({ title: t('acc.lowCost', { used: money(used), typed: money(value) }), fields: [], ok: t('acc.lowCostSave'), cancel: t('acc.lowCostFix') });
-      if (!go) { el.focus(); return; }
+      // (#315: left again unchanged, it asks again: a box is never left showing a number that isn't saved.)
+      if (!go) { el.dataset.unsaved = '1'; el.focus(); return; }
     }
     costSaving++;
     let saved = false;
@@ -1071,6 +1073,9 @@ window.AdminAccounts = (() => {
     });
     // Left the cost boxes (not for another one): the list catches up.
     root.addEventListener('focusout', (e) => {
+      // (#315: «صحّحها» and then left with the same number: no change comes, so the question is asked again here.)
+      const un = e.target && e.target.dataset && e.target.dataset.unsaved ? e.target : null;
+      if (un) setTimeout(() => { if (un.dataset.unsaved && un.isConnected) saveRealCost(un); }, 0);
       if (!e.target.matches || !e.target.matches(COST_BOX) || (e.relatedTarget && e.relatedTarget.matches && e.relatedTarget.matches(COST_BOX))) return;
       setTimeout(() => {
         if (acc.redrawOrders && acc.report && !typingCost() && !costSaving && acc.view === 'overview') renderOverview();
