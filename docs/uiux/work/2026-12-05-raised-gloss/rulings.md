@@ -29,3 +29,4 @@ Management's decisions behind it: a matte black card from launch; yes to "let ou
 15. **Draw the first way now** (black printed on white card); the way to make it is still his decision on the sheet (F1, F2), with both answers described.
 16. **A team item's checkout proof has one tick;** the second tick (the gloss) comes on the proof she approves after the team places it.
 17. **No days are promised anywhere** (his "B"). The wait for her approval of the team's proof is his decision on the sheet (F7).
+18. **The computer panel's heading** follows the approved pictures in each language: Arabic «لمعة الوش الأمامي» / «لمعة الوش الخلفي» / «لمعة الغلاف», English "Front gloss" and its like. The checker raised the difference from the spec's «لمعة الأمام» (5 Dec, 05:37 Cairo); the pictures are what Management said yes to, so they win, and the build file already says so.

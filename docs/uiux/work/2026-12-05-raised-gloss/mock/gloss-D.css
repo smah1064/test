@@ -1,0 +1,28 @@
+/* gloss-D.css: new parts of the second sheet, "let our team place the gloss" (t01-t05). Existing tokens only. Weights 400/700, text >= 12px. */
+/* N1: who places the gloss (a .chips row; two chips, 44 px, fee on a second line) */
+.gt-field { margin-top: 14px; }
+.gt-field > label { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 0 0 8px; }
+.gt-field .chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.gt-field .chips .chip { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 4px 8px; line-height: 1.3; font-weight: 700; }
+.gt-help { font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); margin: 8px 0 0; }
+/* N2: the note box */
+.gt-note { margin-top: 12px; }
+.gt-note label { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin: 0 0 6px; }
+.gt-note textarea { width: 100%; box-sizing: border-box; min-height: 96px; font: inherit; font-size: 16px; line-height: 1.5; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); resize: vertical; display: block; }
+.gt-note textarea::placeholder { color: var(--ink-3); }
+.gt-note textarea:focus { outline: 2px solid var(--accent, #ca3d1a); outline-offset: 0; border-color: transparent; }
+.gt-note.has-err textarea { border-color: var(--bad); }
+.gt-note.has-err textarea:focus { outline-color: var(--bad); }
+.gt-err { margin: 6px 0 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--bad); }
+.gt-count { margin: 4px 0 0; font-size: 12px; color: var(--ink-2); }
+/* N3: order page, not paid yet */
+.item-proof-state.wait-pay { background: #eef1f6; color: #2b3140; }
+/* N4: Review reason, gloss by the team */
+.rv-reason.rv-r-gloss { background: #f3e8ff; color: #6b2fb3; border: 1px solid #e9d5ff; font-weight: 700; }
+/* the Gloss layer note with its button (t01c) and the one line under the pill (t02a) */
+.gt-onepic { position: absolute; z-index: 4; inset-inline: 8px; background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.12); padding: 10px 12px; display: grid; gap: 8px; font-size: 13px; line-height: 1.5; color: var(--ink); }
+.gt-onepic p { margin: 0; }
+.gt-onepic .btn { min-height: 44px; justify-self: start; }
+.gt-line { position: absolute; z-index: 4; inset-inline: 8px; margin: 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.12); padding: 8px 12px; }
+.gt-cartline { margin: 6px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+body.gl-mock #toast-root { left: 8px; right: 8px; transform: none; }
