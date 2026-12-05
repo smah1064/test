@@ -163,4 +163,29 @@ function sendSides(design, step) {
   return ((design && design.sides) || []).filter(isGlossSide).map((sd) => sd.id).filter((id) => !step || (step.sides || []).includes(id));
 }
 
-module.exports = { enabled, forShop, problem, glossSides, sideRecord, sideIdOf, isGlossId, isGlossSide, withoutGlossSides, jobText, sendSides };
+/**
+ * The proof's view of a design's gloss (#306 build file, "The proof page and the printer's file"): the customer approves the
+ * gloss on the PRINTED side it shines on, never on a gloss layer of its own (a mask is no side: it has no mock-up, and as a side
+ * of its own the proof would show a black picture and a broken one). `proofSides(design)` is the design's sides without the
+ * gloss layers (a design without gloss: its own list, unchanged). `proofSide(design, sd, urlOf)` is what a printed side adds:
+ * `{ gloss: { maskUrl, coveragePct } }` when a gloss layer is on it (`urlOf(layer)` makes the mask picture's address), else {}.
+ * `proofSummary(design)` is the summary's data, `{ choice: { id, name }, lamination: { id, name } | null }`, or null without
+ * gloss: the proof shows «لمعة بارزة 3D» with the choice, and «السلوفان» «مط (داخل في السعر)» where the product has lamination.
+ */
+function proofSides(design) {
+  return withoutGlossSides(design).sides || [];
+}
+function proofSide(design, sd, urlOf) {
+  const layer = ((design && design.sides) || []).find((g) => isGlossSide(g) && g.on === sd.id);
+  if (!layer || isGlossSide(sd)) return {};
+  return { gloss: { maskUrl: urlOf(layer), ...(Number.isFinite(layer.coveragePct) ? { coveragePct: layer.coveragePct } : {}) } };
+}
+function proofSummary(design) {
+  const o = (design && design.options) || {};
+  const choice = o.gloss && typeof o.gloss === 'object' ? o.gloss : null;
+  if (!choice || !((design.sides || []).some(isGlossSide))) return null;
+  const lam = o.lamination && typeof o.lamination === 'object' ? o.lamination : null;
+  return { choice: { id: choice.id, name: choice.name }, lamination: lam ? { id: lam.id, name: lam.name } : null };
+}
+
+module.exports = { enabled, forShop, problem, glossSides, sideRecord, sideIdOf, isGlossId, isGlossSide, withoutGlossSides, jobText, sendSides, proofSides, proofSide, proofSummary };

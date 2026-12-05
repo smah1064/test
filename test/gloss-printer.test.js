@@ -269,6 +269,12 @@ test('server: stored order, coveragePct, the mask files and their names, other f
     const shownMasks = shown.filter((x) => x.process === 'spot-uv');
     assert.strictEqual(shownMasks.length, 2);
     assert.ok(shownMasks.every((x) => x.coveragePct > 49), 'the admin item shows coveragePct');
+    // A gloss layer has no mock-up: no picture address (it would be a broken picture in the job card and the zoom); the printed
+    // sides keep theirs; the dashboard's zoom list leaves the empty ones out. (#306)
+    assert.ok(shownMasks.every((x) => x.previewUrl === null), 'no picture for a gloss layer');
+    assert.ok(shown.filter((x) => x.process !== 'spot-uv').every((x) => /-preview\.png$/.test(x.previewUrl)), 'printed sides keep their picture');
+    const adminJs = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'admin.js'), 'utf8');
+    assert.match(adminJs, /function zoomAttr\(item\) \{\n {4}return `data-zoom="\$\{esc\(JSON\.stringify\(item\.sides\.map\(\(s\) => s\.previewUrl\)\.filter\(Boolean\)\)\)\}"`;/);
   } finally {
     s.stop();
   }
@@ -360,6 +366,47 @@ test('server: a send carries each gloss mask PDF exactly once, whatever formats 
     assert.ok(!/TIFF[^\n]*gloss/i.test(msg), 'no TIFF of a mask');
   } finally {
     s.stop();
+  }
+});
+
+// The proof (build file "The proof page and the printer's file"): the customer approves the gloss on the printed side it shines
+// on. A gloss layer is no side of the proof (as one it would show a black picture and a broken mock-up); each printed side
+// carries its gloss (the mask's picture, the coverage), and the summary carries the choice and the lamination. (#306, stage D)
+test('proof: gloss layers are not proof sides; each printed side carries its gloss; the summary has the choice and lamination', { timeout: 180000 }, async () => {
+  const s = await start({ raisedGloss: true });
+  try {
+    const { design } = await s.make({ ...BOTH, sides: bothSides(s.SIDE) }, { order: false });
+    const proof = await (await fetch(`${s.base}/api/designs/${design.id}/proof`)).json();
+    assert.deepStrictEqual(proof.sides.map((x) => x.id), ['front', 'back'], 'printed sides only');
+    for (const side of proof.sides) {
+      assert.ok(side.gloss, `${side.id} carries its gloss`);
+      assert.strictEqual(side.gloss.maskUrl, `/files/designs/${design.id}/gloss-${side.id}-proof.png?v=1`);
+      assert.ok(side.gloss.coveragePct > 49 && side.gloss.coveragePct <= 50.1, String(side.gloss.coveragePct));
+      const pic = await fetch(s.base + side.gloss.maskUrl);
+      assert.strictEqual(pic.status, 200, side.gloss.maskUrl);
+      const meta = await sharp(Buffer.from(await pic.arrayBuffer())).metadata();
+      assert.strictEqual(meta.hasAlpha, true, 'the mask picture keeps its transparency');
+    }
+    assert.strictEqual(proof.gloss.choice.id, 'both');
+    assert.ok(proof.gloss.choice.name && proof.gloss.choice.name.ar, 'the choice has its name');
+    assert.strictEqual(proof.gloss.lamination.id, 'matte');
+    // The front only: the back has no gloss.
+    const { design: one } = await s.make({ ...BOTH, options: { gloss: 'front', lamination: 'matte' }, sides: { front: s.SIDE, back: s.SIDE, 'gloss-front': s.SIDE } }, { order: false });
+    const p1 = await (await fetch(`${s.base}/api/designs/${one.id}/proof`)).json();
+    assert.deepStrictEqual(p1.sides.map((x) => [x.id, Boolean(x.gloss)]), [['front', true], ['back', false]]);
+    assert.strictEqual(p1.gloss.choice.id, 'front');
+  } finally {
+    s.stop();
+  }
+  // Switched off: a business card's proof has no gloss key anywhere, as before.
+  const off = await start();
+  try {
+    const { design } = await off.make({ productId: 'bizcards', color: 'matte', size: '100', options: { lamination: 'matte' }, sides: { front: off.SIDE } }, { order: false });
+    const proof = await (await fetch(`${off.base}/api/designs/${design.id}/proof`)).json();
+    assert.deepStrictEqual(proof.sides.map((x) => x.id), ['front']);
+    assert.ok(!('gloss' in proof) && proof.sides.every((x) => !('gloss' in x)), 'no gloss key');
+  } finally {
+    off.stop();
   }
 });
 
