@@ -127,6 +127,10 @@
     'ed.productGone': ['This product isn\'t available right now, so we opened another one. You can pick a different product from the list.', 'المنتج ده مش متاح دلوقتي، ففتحنالك منتج تاني. تقدر تختار منتج غيره من القائمة.'],
     'ed.productPaused': ['{name} isn\'t available right now ({back}), so we opened another product. You can pick a different one from the list.', 'المنتج «{name}» مش متاح دلوقتي ({back})، ففتحنالك منتج تاني. تقدر تختار منتج غيره من القائمة.'],
     'ed.productRetired': ['{name} is no longer sold, so we opened a similar product: {other}.', 'المنتج «{name}» مبقاش بيتباع، ففتحنالك منتج شبهه: {other}.'],
+    // #338: iPhone photos (.heic) in the photo box (owner: "yes mark it urgent for the editor chat", 5 Dec 2026). The same
+    // words as the photo prints page (photos.heicConverting) and the server's heicBad.
+    'ed.heicOpening': ['Opening the iPhone photo…', 'بنفتح صورة الآيفون…'],
+    'ed.heicBad': ['This iPhone photo couldn\'t be opened. Try sharing it again as a JPEG.', 'صورة الآيفون دي مفتحتش. جرّب تبعتها تاني كـ JPEG.'],
     'ed.productRetiredOther': ['{name} is no longer sold, so we opened another product: {other}. You can pick a different one from the list.', 'المنتج «{name}» مبقاش بيتباع، ففتحنالك منتج تاني: {other}. تقدر تختار منتج غيره من القائمة.'],
   };
   const tEd = (k, vals) => (ED_TEXT[k] ? ED_TEXT[k][POD.lang === 'ar' ? 1 : 0].replace(/\{(\w+)\}/g, (m, v) => (vals && vals[v] != null ? vals[v] : m)) : t(k, vals));
@@ -2353,6 +2357,22 @@
       const real = await pictureInside(file);
       if (real && real.type !== 'image/svg+xml') return toast(t('msg.logosOnly'), 'error');
     }
+    // #338 (owner, 5 Dec 2026: "yes mark it urgent for the editor chat"): an iPhone photo picked from the Files app
+    // arrives as .heic, which the browser can't draw. The server turns it into a JPEG (POD.heicToJpeg in common.js,
+    // POST /api/images/heic-to-jpeg; nothing kept, about 3 s for a 12 MP photo) and it goes on below as any JPEG: the same
+    // size, resolution and background checks. (A logo-only product refused it above: a photo isn't a logo file.)
+    if (POD.isHeic(file)) {
+      if (file.size > MAX_UPLOAD_BYTES) return toast(t('msg.tooBig'), 'error');
+      busy(true, tEd('ed.heicOpening'));
+      try {
+        file = await POD.heicToJpeg(file);
+      } catch (e) {
+        // The server's own words (a photo it can't read, too many at once), ours when it sent none or the line dropped.
+        return toast(e instanceof TypeError ? t('msg.network') : e && e.message && e.message !== 'heic' ? e.message : tEd('ed.heicBad'), 'error');
+      } finally {
+        busy(false);
+      }
+    }
     let photoPx = null;
     if (isVectorFile(file)) {
       const real = await pictureInside(file);
@@ -2483,7 +2503,8 @@
   $('auto-bg').addEventListener('change', (e) => { try { localStorage.setItem('pod-auto-bg', e.target.checked ? '1' : '0'); } catch (err) { /* private mode */ } });
   // ---------- Booklets: a whole PDF, or several photos, on the pages in order ----------
   const isPdf = (f) => f && (f.type === 'application/pdf' || /\.pdf$/i.test(f.name || ''));
-  const isPicture = (f) => f && (/^image\//.test(f.type || '') || /\.(png|jpe?g|webp|gif|svg|ai|eps)$/i.test(f.name || ''));
+  // (.heic/.heif: iPhone photos, turned into JPEG in addImageFile, #338; by name too, for a browser that sends no type.)
+  const isPicture = (f) => f && (/^image\//.test(f.type || '') || /\.(png|jpe?g|webp|gif|svg|ai|eps|heic|heif)$/i.test(f.name || ''));
   /** Pages from the current one on (several files), or every page from the cover (a PDF). */
   const addFiles = serial(async (list) => {
     const files = [...(list || [])].filter(Boolean);
