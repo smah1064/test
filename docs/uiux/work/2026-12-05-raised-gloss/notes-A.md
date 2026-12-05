@@ -1,0 +1,70 @@
+# Notes A: pictures 1 to 6 (3D raised gloss, #306), phone 360 px
+
+Designer A, 5 Dec 2026. All pictures are the REAL editor (`/editor.html?product=bizcards`, local copy, `public/css/*.css` and real fonts), 360 x 780, deviceScaleFactor 2, light. The real editor was driven through its own tools (text tool, image upload through `#file-input`). Only the new parts were added, by injecting CSS and DOM with Playwright. Nothing under `src/` or `public/` was touched.
+
+Files (all in this folder):
+- Pictures: `img/g01-option-off-{ar,en}-360.webp`, `g02-option-on-{en,ar}-360.webp`, `g03-gloss-layer-{ar,en}-360.webp`, `g04-stop-{ar,en}-360.webp`, `g05-warn-{en,ar}-360.webp`, `g06a-photo-{ar,en}-360.webp`, `g06b-logo-{ar,en}-360.webp`. All under 120 KB.
+- Extra frames (not asked, needed to show what a sheet or a dialog hides): `g02b-option-on-paper-{en,ar}-360.webp` (the paper swatches greyed), `g04b-stop-list-{ar,en}-360.webp` (the check sheet with the three stop lines), `g05b-warn-canvas-{en,ar}-360.webp` (the canvas behind the warning dialog).
+- Proof crop for picture 3: `img/g03x-tint-on-black.webp` (same tint, same halo, on a black card).
+- Shared CSS: `mock/gloss-A.css`. Page script (marks drawn at the canvas's real scale): `mock/a-parts.js`. Wording of ux-spec §5: `mock/a-text.js`. Drivers: `mock/a-lib.js`, `mock/a-pictures.js`, `mock/a-run.js` (`NODE_PATH=/opt/node-tools/node_modules node mock/a-run.js`, needs the local shop on port 4491).
+
+Sample content (fixed): «منة حسن» / "Menna Hassan", «مصممة جرافيك» / "Graphic designer", 0100 000 0000, round "MH" logo (transparent PNG) and a small portrait photo, off-white card with dark text. 100 cards EGP 150; Front +120, Both +160, 3 working days (samples; no "sample" label inside any screen; the sheet's text must say "sample numbers, not a quote").
+
+## What is real and what I added
+
+| Pic | Real (today's editor) | Added by me (new parts of ds-check §2) |
+|---|---|---|
+| 1 | header, tool row, canvas with the card, the product sheet (`.panel`, 36dvh scroll), size, lamination row, buy bar | row «لمعة بارزة 3D» with sub-name, three chips (price on each chip), help line (A, part of the row) |
+| 2 | same, price in the buy bar, real `POD.toast` with `.toast-action` | chosen "Both sides" chip, days line, lamination chips greyed with tag (A) and the "why" line, matte chosen, "included" line, toast «غيّرنا السلوفان لمط عشان اللمعة. تراجع» |
+| 3 | header, element bar for the selected name (Done / Font / Size...), side tabs, real `#method-pill`, real `#check-chip` (OK), canvas, selection frame, stage controls, buy bar | print ghost at 35% (B), no-gloss edge band, tint + sparkle on name and logo (C), gloss-only border with the "no ink" mark (C), switch row on the element (F), coverage meter 18% "Good" (E) |
+| 4 | as 3, real check chip (red), real `POD.toast` error | stop state: panel (gloss-only big shape), red dashed outlines (copy of `editor.js:1048-1056`), zone outlined red, meter 56% red, chip text «٣ للمراجعة» |
+| 5 | real `#check-ask` dialog (title, two buttons, order and primary button as in the code) | meter amber 38%, ⚠ items text, chip amber |
+| 6 | element bars for a photo and for a logo, DPI tag | switch row disabled with its line (A frame), switch on with the logo line (B frame) |
+
+## Per picture: choices, and what I could not draw
+
+**1 (AR).** Chips are in a 3-column grid with the price on a second line of the chip (name over price). Reason: at 360 px "الوجهين +١٦٠ ج.م." does not fit on one line with two other chips, and a wrapped third chip on its own row looked broken. Choice between two readings of ds A ("price on the same line" vs "wraps to two lines at 360"): I took the second, but as a stacked label, not as an accident of wrapping. The sheet shows the row at the top of its scroll area; the sheet is today 36dvh, so the lamination row sits partly below.
+
+**2 (EN).** The real toast sits low and is two lines because `#toast-root` is `left: 50%` (shrink-to-fit); I widened it (`left/right: 8px`) so it is one line at 360. That is a fix the build needs. I also put the toast just above the sheet, not above the buy bar, because above the buy bar it covers the greyed lamination chips (the sheet is only about 280 px high). It covers the bottom of the card on the canvas instead. The build can choose; I recommend this position while the product sheet is open. Lamination chips: «بدون سلوفان» and «سلوفان لامع» greyed with the tag; «سلوفان مط» is chosen and its price is dropped from the chip because the matte film is included (`gloss.included`). The "why" line sits under the lamination row; the same sentence under the paper swatches is in `g02b`. In the swatch version the tag is in `title` / `aria-label` only (ds A), the ring is dashed, no diagonal stroke. Pearl shimmer is not on `bizcards`, so it is not drawn here (it is on picture 10, designer B).
+
+**3 (AR).** Reading choices:
+- Meter position: ds E says "bottom of the stage on a phone". With a selected element and its switch row the free space is directly under the card, so the meter sits there (never over the canvas, never over the stage buttons). It is placed from the canvas's own geometry.
+- The switch row: ds says "in `.float-bar`'s properties row". On a phone the real `.float-bar` is the small floating action bar (edit / duplicate / delete) over the card; a row inside it would cover the card. I put the tick line in the existing white `#el-strip` under the element bar (44 px row, `accent-color: var(--ok)`). I hid the floating action bar in the picture so it does not cover the border and the phone line; today it shows in the real editor.
+- Tint is drawn over the print at 100% strength of the hatching and under the selection frame, from a scan of the real ink (tight box), 3 px padding, so it sits exactly on the glyphs and on the logo's circle.
+- The gloss-only border: 1.25 mm wide band (5 canvas units), outlined violet, marked with the "no ink" ring. Its layer-row tag «شكل لمعة بس» (G) is not on this screen (the layer list is a separate sheet); not drawn.
+- Zone labels («حافة») are not drawn: ds D says they fade after the layer opens, and the legend (in the check sheet, `g04b`) keeps them.
+- `g03x-tint-on-black.webp`: crop of the same marks on a black card (mockup recoloured to `#171a21`, text white). The white halo and the sparkle disc read on black; the stripes alone would be 2.7:1 (the ds figure).
+
+**4 (AR).** One screen cannot hold the chip, the meter, the outlines, the toast AND the list. The phone hides the side tabs, the pill and the chip while the check sheet is open (`styles.css:1781`). So `g04` is the moment after "Add to cart": chip red, meter red, outlines, toast, first red element selected (the title, as the list's first item). The ⛔ list is in `g04b` (the check sheet, meter first, list, then the legend with the two new items). Reordering the sheet (legend after the list) is my recommendation: with five legend lines first, the list falls below the fold. The toast covers the stage buttons (Live preview, undo): the meter and the toast cannot both fit above them. The stop causes drawn: title inside the edge band, phone line 8 pt, coverage 56%. The big "gloss-only shape" that makes 56% is only there to make the number believable.
+
+**5 (EN).** The real dialog covers the whole card at 360 px, so `g05b` shows the same moment without the dialog (amber chip, amber meter, red dashed outlines on the two warned items, the near-touching tint boxes). Warned items are outlined red dashed because that is what the editor does for every issue, warning or stop (`issueObjs`); ds §3 says red is for problems only, so I kept to what the code does. Order and primary button of the dialog are the real ones (add anyway is the plain button, "Go back and fix" is primary).
+
+**6 (AR).** Frame A (`g06a-photo`): photo selected, tick off and the row at 50% opacity (ds F), the line `gloss.photo` in `--ink-2` under it, no tint on the photo. Frame B (`g06b-logo`): logo selected, tick on, `gloss.logo` line, the logo's circle tinted. The real DPI tag overlaps the logo's top left corner next to the sparkle; that is the editor's own tag.
+
+## Things I changed in the content to keep the real editor quiet
+- The title «مصممة جرافيك» / "Graphic designer" is in the editor's own list of sample texts and triggers "Still says…". I added an invisible zero-width character so it counts as the customer's text. Same visible text.
+- Every placeholder flag was cleared so the chip reads "Ready to print" where the spec's state says it is fine.
+- EN name is 26 units and AR 36, so both stay inside the safe line.
+
+## Measured sizes of the new controls (360 px, CSS px)
+
+| Control | Size | Note |
+|---|---|---|
+| Gloss option chips (pic 1, 2) | 105.3 x 44 each | 3 columns, grid gap 8 |
+| Lamination chips (pic 2) | 105.3 x 44 to about 66 | taller when the name wraps to two lines and the tag sits under it (EN) |
+| Greyed tag `.gloss-tag` | 92 x 22, 12 px / 400 | not a control; `#2b3140` on `#eef1f6` about 11:1 |
+| Paper swatches (g02b) | 34 x 34, hit area 44 x 44 | the real `.swatch::before { inset: -5px }` |
+| Switch row «اللمعة على ده» | 336 x 44, box 20 x 20 | whole row is the target; label 14 px / 700 |
+| Print / Gloss pill halves | 54.7 x 44 and 52 x 44 | the real pill |
+| Check chip | 115 x 44 | the real chip |
+| Coverage meter | 344 x 56 | not a control; bar 320 x 10, tag 41 x 22 |
+| Sparkle / no-ink mark | 16 x 16 | not a control (ds C), hidden below 28 px element width |
+| Toast «تراجع» | text button, 32 px high | real `.toast-action { min-height: 32px }`: under 44, needs the fix in the build |
+
+Contrast: tags and meter tags use the ds pairs (`#0f5c2e` on `#dcf3e4`, `#6b4a00` on `#fff1c2`, `#9b1c12` on `#fde4e1`), all above 4.5:1. The disabled switch label at 50% opacity is about 3.4:1 (disabled controls are exempt; the line under it is `--ink-2`, 7.96:1).
+
+## Anything not satisfactory
+- The tint on the gloss layer covers the faded print; small text under it (the phone line) is hard to read at 35% plus hatching. That is the intent of the ghost, but QA should look at it.
+- Picture 4 is busy: panel, tint, outlines, marks, edge band. It is correct to the spec, but I would not show it to Management without picture 4b.
+- English meter says "of the front" (lowercase) where the spec writes `{side}`; the tab says "Front". The build should pass the lowercase name.
+- Phone numbers in Arabic sentences are wrapped in a left-to-right isolate so the digits do not reverse; the build must do the same for names.

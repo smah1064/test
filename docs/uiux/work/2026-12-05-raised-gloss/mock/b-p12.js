@@ -28,7 +28,8 @@ async function views(page) {
       x.globalCompositeOperation = 'destination-out'; x.drawImage(mk, ox, oy); ctx.drawImage(t, 0, 0);
     };
     const mkc = () => { const c2 = document.createElement('canvas'); c2.width = W; c2.height = H; return c2; };
-    const only = mkc(), ox2 = only.getContext('2d'); ox2.fillStyle = '#fff'; ox2.fillRect(0, 0, W, H); ring(ox2, '#fff', 4); ring(ox2, '#6b2fb3', 2); hatch(ox2); ring(ox2, '#6b2fb3', 1.6);
+    const only = mkc(), ox2 = only.getContext('2d'); ox2.fillStyle = '#fff'; ox2.fillRect(0, 0, W, H);
+    { const t = mkc(), x = t.getContext('2d'); x.drawImage(mk, ox, oy); x.globalCompositeOperation = 'source-in'; x.fillStyle = '#6b2fb3'; x.fillRect(0, 0, W, H); ox2.drawImage(t, 0, 0); }
     const over = mkc(), vx = over.getContext('2d'); vx.drawImage(art, 0, 0); ring(vx, '#fff', 5); ring(vx, '#6b2fb3', 2.6); hatch(vx);
     // the mock-up: the card on a soft desk with a shadow
     const mu = document.createElement('canvas'); mu.width = 640; mu.height = 440; const m = mu.getContext('2d');

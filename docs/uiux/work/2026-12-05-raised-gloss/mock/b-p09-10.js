@@ -33,19 +33,19 @@ const D = '/tmp/claude-0/s/648517087483/scratchpad/gloss/b/';
       const g = G.geo(), T = g.R.trim, K = window.__card;
       const tb = G.box(K.title), hb = G.box(K.heart);
       const inset = 5 * g.upm; const th = 1.2 * g.upm;
-      const tints = [{ x: T.x + inset, y: T.y + inset, w: T.w - 2 * inset, h: T.h - 2 * inset, shape: 'frame', t: 1.2, noink: true }];
+      const tints = which === '10' ? [] : [{ x: T.x + inset, y: T.y + inset, w: T.w - 2 * inset, h: T.h - 2 * inset, shape: 'frame', t: 1.2, noink: true }];
       let extra = 0;
-      if (which === '10') { const r = 62; const cx = hb.x + hb.w / 2, cy = hb.y + hb.h / 2; tints.push({ x: cx - r, y: cy - r, w: 2 * r, h: 2 * r, shape: 'circle', noink: true }); extra = Math.PI * r * r; }
+      if (which === '10') { const bx = T.x + 24, by = T.y + 212, bw = T.w - 48, bh = 80; tints.push({ x: bx, y: by, w: bw, h: bh, shape: 'rect', noink: true }); extra = bw * bh; }
       const pad = which === '9' ? 0 : 2; tints.push({ x: tb.x - pad, y: tb.y - pad, w: tb.w + 2 * pad, h: tb.h + 2 * pad, shape: 'rect' });
       tints.push(Object.assign(G.pathTint(K.heart), { x: hb.x, y: hb.y, w: hb.w, h: hb.h }));
       const fw = T.w - 2 * inset, fh = T.h - 2 * inset;
-      const area = 2 * (fw + fh) * th - 4 * th * th + (tb.w + 4) * (tb.h + 4) + hb.w * hb.h * 0.72 + extra;
-      return { tints, pct: which === '10' ? 35 : 23, raw: Math.round(area / (T.w * T.h) * 100) };
+      const area = (which === '10' ? 0 : 2 * (fw + fh) * th - 4 * th * th) + (tb.w + 2 * pad) * (tb.h + 2 * pad) + hb.w * hb.h * 0.72 + extra;
+      return { tints, pct: which === '10' ? Math.round(area / (T.w * T.h) * 100) : 23, raw: Math.round(area / (T.w * T.h) * 100) };
     }, { which });
     console.log(lang, 'pct raw', pre.raw, 'shown', pre.pct);
     await page.evaluate(({ pre, which, foldSide }) => {
       G.setPrice(which === '9' || which === '10' ? 570 : 0);
-      G.ghost(.35);
+      G.ghost(which === '10' ? .8 : .35);
       G.overlay({ edge: true, fold: { side: foldSide, mm: 6, labelAt: .74, red: which === '9' }, tints: pre.tints });
     }, { pre, which, foldSide });
     if (which === '10') {
