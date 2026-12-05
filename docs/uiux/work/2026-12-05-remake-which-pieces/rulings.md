@@ -32,3 +32,21 @@ Chief of staff, 5 Dec 2026.
 16. **The spec's section 10 (changes after the QA verdict) stands, with these choices:** r18b is drawn (the first check: 2 of 23 faint, the rest fine), because the faulty-again case has one piece and cannot show Q1's main point; r18 becomes the faulty-again case. One heading family on the customer's form («كام واحدة فيها المشكلة؟» for size lines and one line, «كام باكو فيه المشكلة؟» for packs). The queue row does not show who pays (the check band does). No packaging line: a remake never touches packaging. The `blanksOurs` flag the wording needs does not exist today; it goes in the build note for the main chat.
 
 17. **After the QA re-confirmation (pass with fixes; the design itself is right): all R-items accepted.** On the sheet: the box "Follows from your decision of 5 Dec; say if not" and "Your decision also covers" move to R0's first page, right after the six steps (they were on page 15 of 15). R0 is cut to about six pages: the six steps' before and after pairs plus the Operations view (`r5-opsend`), packs (`r7-packs`), the refusal (`r9-refused`) and several pieces on her page (`r12-item-many`); everything else is listed by name only, and the computer twins stay in the folder, off the sheet (they were unreadable on a phone). R4's pictures are the step scrolled to its foot, where the charge line is in view. Captions «عينة: ٣ قطع», «عينة: ٥ مجات» and «لو ده حصل في أول فحص» sit on the pictures themselves. The total in the faulty-again step is reworded by the UX designer (no "1 piece of 1"); the box's item (a) speaks of blanks only. The shipped card's doubled courier line is fixed by designer F. The amber of the queue row's redo line (4.2:1) is today's colour and stays a should-fix for the design-system file, outside this sheet.
+
+## 18. R2 (names lists and photo sets), after Management's yes and the design-system check (5 Dec 2026, 19:08 Cairo time)
+
+Management said yes to R2 ("A. Yes for all…"). Its picture comes before any code. Rulings on the check's five points:
+
+a. **Tick lists scroll by themselves on her sheet** (50vh), with the search, «كلهم فيهم المشكلة» and the chosen line
+   outside the box. Ruling 14 (her rows do not scroll on their own) stays for the counter field only.
+b. **The photo thumbnail is 52 px** (today's size), not 64; the copies stepper sits on a second line and shows only
+   when the row is ticked.
+c. **A long name is two lines until ticked, and in full when ticked.** No tap-to-reveal.
+d. **Management's step shows one note:** the total with the names after it and «شيل الكل». The chosen line is hers only.
+e. **Designer G owns every new shared rule** (`.ap-tick`, `.ap-thumb`, `.ap-search`, `.ap-more`, `.ap-chosen`,
+   `.ap-clear`, `.ap-all`, `PiecesMock.buildTicks()`), adds them first and writes `PIECES-READY-R2`; designer F
+   links them.
+f. **A ticked photo with several copies starts at 1 copy** (the UX designer's choice). It is shown on the sheet and
+   said in one line; not a separate question.
+g. The gap in today's code (the dashboard gets a names list only before the item ships, and only the first 200) goes
+   in the build note.

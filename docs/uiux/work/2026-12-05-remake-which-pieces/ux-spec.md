@@ -454,17 +454,19 @@ Code read in the working tree after this afternoon's merge (QA #334 `redoKind`/`
 ### 11.2 Her form (J1, these products only)
 Under «أنهي قطعة؟», in place of the counters (§10.6), one question of the same family:
 - **Names list:** «أنهي أسامي فيها المشكلة؟» (each row a tick box). **Photo set:** «أنهي صور فيها المشكلة؟».
-- **A names row:** the name as typed (`<bdi dir="auto">`, wraps to two lines, then «…»; the full name is its accessible
-  name and shows when tapped), its row number muted («#١٢»), and its size and colour when the list has them («M، أسود»).
+- **A names row:** the name as typed (`<bdi dir="auto">`; two lines then «…» until the row is ticked, in full once
+  ticked; the full name is always its accessible name, and a `title` on a computer), its row number muted («#١٢»), and its size and colour when the list has them («M، أسود»).
   A pack size adds the pack in words («باكو ١٠٠ كارت»): a ticked name is its whole pack (R0 (b)).
-- **A photo row:** a 64 px thumbnail, «الصورة ٧», its size («١٠ × ١٥ سم») and copies. A photo with more than one copy shows,
-  once ticked, the shared stepper «كام نسخة فيها المشكلة؟» «من ٣», starting at 1. Photos show as a list, not a grid (the
+- **A photo row:** a 52 px thumbnail, «الصورة ٧», its size («١٠ × ١٥ سم») and copies. A photo with more than one copy shows,
+  once ticked, the shared stepper «كام نسخة فيها المشكلة؟» «من ٣» on a second line under the text, starting at 1. Photos show as a list, not a grid (the
   tick, the number and the stepper need the row's width at 360).
-- **Over 10 rows:** a search box above the list: «دوّر على اسم» (names: matches any cell, also the size), «دوّر برقم
-  الصورة» (photos, `inputmode="numeric"`). Ticks stay while the list is filtered. No match: «مفيش اسم بالكلام ده.» /
+- **Over 10 rows:** a search box above the list: «دوّر على اسم» (names: matches any cell of the row, also the size and
+  colour), «دوّر برقم الصورة» (photos, `inputmode="numeric"`, Arabic and Latin digits alike: «٧» = 7). Ticks stay while the list is filtered. No match: «مفيش اسم بالكلام ده.» /
   «مفيش صورة بالرقم ده.»
-- **Long lists:** the first 50 rows, then «اعرض ٥٠ كمان»; the search covers all rows. Ticked rows never hide behind it:
-  a line above the list says what is ticked («اخترت اسمين من ٦٠: منى سامي، يوسف عادل») and «شيل الكل» clears them.
+- **Long lists:** the first 50 rows, then «اعرض {n} كمان» ({n} = the smaller of 50 and what is left); the search covers all
+  rows. Ticked rows never hide behind it: a line says what is ticked («اخترت اسمين من ٦٠: منى سامي، يوسف عادل») and «شيل
+  الكل» clears them. The search, «كلهم فيهم المشكلة» and this line sit **above and outside the rows box**; on her sheet a
+  tick list scrolls by itself (at most 50vh). Counter fields keep ruling 14 (no own scroll).
 - **All:** «كلهم فيهم المشكلة» ticks every row (with the search empty). The line then reads «اخترت الـ٦٠ كلهم».
 - **Same name twice:** both rows show, told apart by «#١٢» / «#٤٠» and their size or colour; she ticks the one she means.
 - **A thumbnail that did not load:** a plain box with «الصورة ٧» and its size; still tickable.
@@ -475,8 +477,10 @@ Under «أنهي قطعة؟», in place of the counters (§10.6), one question o
 
 ### 11.3 Management's step, the check and the plan's part (J2, J3, R1)
 - **«اعملها تاني»:** the same dialog; the names or photos field in place of the counters, her ticks filled in and
-  changeable; the fixed hint «العميل اختار: …» (§10.8); search and «اعرض ٥٠ كمان» as hers, inside the rows box
-  (`pieces-fit`, 40vh). Total: «هتتعمل تاني: اسمين من ٦٠» / «هتتعمل تاني: صورتين (٣ نسخ) من ٣٦». Nothing ticked:
+  changeable; the fixed hint «العميل اختار: …» (§10.8). The search sits outside the rows box (`pieces-fit`, 40vh);
+  «اعرض {n} كمان» is the box's last item. **One note only** (no separate chosen line): the total with the names after it,
+  muted, and «شيل الكل» on it: «هتتعمل تاني: اسمين من ٦٠ (منى سامي، يوسف عادل)» / «هتتعمل تاني: صورتين (٣ نسخ) من ٣٦
+  (٧، ١٢)». The "you chose" line is her form's only. Nothing ticked:
   `remake.noneNames` / `remake.nonePhotos`. Charge line to Management only (R4), as before.
 - **At the check** («فيه مشكلة: يتعاد», «عند المطابع والورش», R1): the same field, all rows of the item, none ticked.
 - **A work plan's part:** only that part's names (its rows) or photos.
@@ -493,8 +497,8 @@ Under «أنهي قطعة؟», in place of the counters (§10.6), one question o
 ### 11.4 States
 | Screen | None ticked | All ticked | Same name twice | Very long name | 60 names (or 100 photos) | Thumbnail failed | Error | No permission / offline |
 |---|---|---|---|---|---|---|---|---|
-| Her form | line hidden; send → `help.pickNames` | «اخترت الـ٦٠ كلهم» | «#١٢» / «#٤٠» + size | 2 lines then «…», full on tap | search, 50 then «اعرض ٥٠ كمان» | plain box «الصورة ٧» | `help.namesGone` (list can't be read) + «حاول تاني» | as today, ticks kept |
-| Management's step | `remake.noneNames` | total «…الـ٦٠ كلهم» | same | same | same, in the rows box | same | `remake.refused` (§10.3) | as §4 |
+| Her form | line hidden; send → `help.pickNames` | «اخترت الـ٦٠ كلهم» | «#١٢» / «#٤٠» + size | 2 lines then «…»; full when ticked | search and chosen line outside the box; the box scrolls (50vh); 50 then «اعرض {n} كمان» | plain box «الصورة ٧» | `help.namesGone` (list can't be read) + «حاول تاني» | as today, ticks kept |
+| Management's step | `remake.noneNames` | total «…الـ٦٠ كلهم» | same | same | search outside, rows in the box (40vh) | same | `remake.refused` (§10.3) | as §4 |
 | Check / plan part / faulty again | none ticked (start) | same | same | same | same | same | today's | today's |
 | Queue row, band, message | n/a | «الـ٦٠ كلهم» | names with «#١٢» | cut at 60 (today) | first 3 / 10 + «و… كمان» | n/a | n/a | n/a |
 
@@ -510,7 +514,7 @@ Counts reuse `buy.names.*` («اسم واحد / اسمين / ٣ أسماء / ١�
 | `help.searchPhotos` | Look for a photo number | دوّر برقم الصورة |
 | `help.noNameMatch` | No name matches that. | مفيش اسم بالكلام ده. |
 | `help.noPhotoMatch` | No photo has that number. | مفيش صورة بالرقم ده. |
-| `help.showMore` | Show {n} more | اعرض {n} كمان |
+| `help.showMore` | Show {n} more ({n} = the smaller of 50 and what is left) | اعرض {n} كمان |
 | `help.ticked` | You chose {count} of {of}: {list} | اخترت {count} من {of}: {list} |
 | `help.tickedAll` | You chose all {of} | اخترت الـ{of} كلهم |
 | `help.tickAll` | They all have the problem | كلهم فيهم المشكلة |
@@ -559,15 +563,19 @@ scratched. No Marvel art, no real customers.
 |---|---|---|---|
 | r20 | Her form, names list of 60: search, 2 ticked, "you chose" line, «اعرض ٥٠ كمان» | ar 360 | sheet |
 | r21 | The same | en 360 | sheet |
-| r22 | Her form, 36 photos: list rows, photo 12 ticked with «كام نسخة…؟» «من ٣», photo 21 failed thumbnail | ar 360 | sheet |
+| r22 | Her form, 36 photos: photo 12 (3 copies) ticked, stepper on its second line; photo 30 (2 copies) not ticked; photo 21 failed thumbnail | ar 360 | sheet |
 | r23 | Her report card «الأسامي: …» and the order-page line «بنعمل تاني: منى سامي، يوسف عادل» | ar 360 | sheet |
 | r24 | Management's step, names, her ticks filled in, search, total, charge line | ar 1366 | sheet |
 | r25 | Management's step, photos, total «صورتين (نسختين) من ٣٦» | ar 360 | sheet |
 | r26 | The maker's WhatsApp, names and photos (two messages) | ar (text), en (text) | sheet |
 | r27 | Check (faulty again): only the 2 remade names, none ticked, `remake.totalRemade` | ar 360 | build file only |
 | r28 | Queue row and check band with names | ar 360 | build file only |
-| r29 | States: same name twice (#١٢/#٤٠), very long name, none ticked error, no search match | ar 360 | build file only |
+| r29 | States: same name twice (#١٢/#٤٠); the long name clamped (not ticked) beside the same name in full (ticked); none ticked error; no search match | ar 360 | build file only |
 
 ### 11.10 Questions
 None open. Checked: CLAUDE.md, #337, #330, rulings.md, owner-answers.md (R0–R4 all yes). One choice I made, not his:
 a ticked photo with several copies starts at 1 copy (a scratch is usually on one print); the chief of staff may ask him.
+
+**Changes after the design-system check** (ds-check.md R2 §4, ruling 18): 52 px thumbnail, stepper on a second line;
+name clamped until ticked; one note in Management's step; search and chosen line outside the rows box, her tick list
+scrolls (50vh); digits in either script, any cell matched; «اعرض {n} كمان» = min(50, the rest); r22 and r29 as above.

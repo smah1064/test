@@ -108,3 +108,48 @@ States: one variant only; «إعادة رقم ٢» is a pill, the band does not 
 - Rule: a stepper's number is an `<output>` inside dialogs (inputs stretch there); `dir="ltr"` on the stepper only.
 - Known gap: `dialog.ask-form` has no max-height or sticky buttons.
 - Known gap: info tone has no `-note` / `-line` token (only pill tokens).
+
+---
+
+## R2: names lists and photo sets (design-system check, 5 Dec, before drawing)
+
+Read: ux-spec §11, rulings 14-17, `pieces-shared.css/js` (after the consistency fixes), and today's CSS/JS in the working tree. Context7 not used (not needed). Light only, weights 400/700, ink-3 on white 5.35:1.
+
+### 1. Part by part
+| New part | Existing piece to use (file) | What must be new | 44 px / focus / contrast / RTL |
+|---|---|---|---|
+| **Tick-box row (a name)** | The row grid `.ap-row` (`pieces-shared.css`); tick look from `.q-tick > input` (22 px, `accent-color:var(--accent)`, `admin-orders.css:510`) and `.na-form label:has(> input[type=checkbox])` (a 44 px row, 22 px box, `admin-shell.css:177-178`). Customer's "picked" look: `.help-pick-item:has(input:checked)` (accent border + 2 px `--accent-soft` ring, `help.css:105`). **Not** `.check-chip` (`styles.css:862-870`): a pill about 32 px tall, wraps like a tag, not a list row. | One class on `.ap-row`: `.ap-tick` = the whole row is a `<label>`; box at the row's start; text; a ticked row gets `--accent-soft` fill (`ink` on it 15.7:1, `ink-2` 7.2, `ink-3` 4.8) and its name is bold 700 and unclamped | Row `min-height:44px` and the whole row is the target (box itself 22 px is fine inside it). Focus: `input:focus-visible` ring on the row (`outline:2px solid var(--accent)`, as `help.css:106`). Mirrors with logical properties; name `<bdi dir="auto">`; «#١٢» muted `--ink-3` 13 px, Arabic digits, `unicode-bidi:isolate`; size/colour muted `--ink-3` 13 px. |
+| **Photo row** | Same `.ap-tick` row. Thumbnail: `.help-pick-item img` (52 px, radius 8, `object-fit:contain`, `#f1f3f6`, `help.css:108`). Copies stepper: the shared `.qty-step` (`<output>`, 44 × 44). | `.ap-thumb` (52 px) in `pieces-shared.css`: the dashboard does not load `help.css`, so G copies that one rule into the shared file; F links it and drops the dependency | Stepper only for rows with copies > 1, on its own line under the text, appearing when ticked; «من ٣» as today under it. **Do not** reuse the editor's `.ph-step` (38 px, an `<input>`, `photos.css:76`) or `.ph-num` badge (`photos.css`, absolute on a card). |
+| **Search with a visible label** | The askForm text field pattern: `label.field > span + input` (`styles.css` `.ask-form .field`, global `input[type=text]` look `styles.css:115`, focus ring `:123`). Not `.na-search` (`admin-shell.css:40`: icon + placeholder, the dashboard header's). | `.ap-search` = that label + input, `min-height:44px`, **16 px** font (no iOS zoom, as `help.css:134`), `inputmode="search"` for names and `"numeric"` for photos; no `type="search"` (its clear icon mirrors badly in RTL). Photo search must accept Arabic digits («٧» = 7) | Label above the box (not placeholder), `--ink` 14 px 700. Ticks survive filtering (state in the shared JS, not the DOM). No match: `.ap-hint` line, `--ink-2`. |
+| **«اعرض ٥٠ كمان»** | `.btn.btn-block` (`styles.css:93-108`), neutral, last item inside the rows box | class `.ap-more` for the margin only | 44 px; `{n}` = the smaller of 50 and what is left («اعرض ١٠ كمان»). Focus stays on the button; the first new row gets `aria-live` announcement via the chosen line. |
+| **"You chose … / شيل الكل"** | `.na-note` neutral (the total's own look, `admin-shell.css:167`, `role="status"`) + `.link-btn` for «شيل الكل» (`admin-books.css:238` shows the 44 px rule for it) | `.ap-chosen` (the note) and `.ap-clear` (the link-button at 44 px) | Names inside `<bdi>`, cut to 3 then «و٤ كمان». |
+| **«كلهم فيهم المشكلة»** | `.btn` neutral, beside the search (below it at 360) | none | 44 px; disabled while the search has text. After it, the chosen line reads «اخترت الـ٦٠ كلهم». |
+| **Failed thumbnail** | `.help-pic-none` (`help.css:108`): the same 52 px box, no picture, today's fallback (`i18n-help.js:325`) | copy into `.ap-thumb.is-none` (same reason as the thumbnail) | The number is already in the row's text («الصورة ٢١»): the box stays empty, no second label. Still tickable. `<img alt="">`, swap on `error`. |
+| **Two-line long name** | `-webkit-line-clamp:2` is already used (`admin-shell.css:136`, `styles.css:1302`) | `.ap-tick .ap-name{display:-webkit-box;-webkit-line-clamp:2}` | See conflict 3: a ticked row shows the full name. |
+
+### 2. Sixty names in the `pieces-fit` dialog at 360
+Stays in view: the dialog's title, the sticky foot (the two buttons, `pieces-shared.css:47-52`), and, because they sit outside the rows box, the legend, hint, search, «كلهم فيهم المشكلة» and the chosen line. Scrolls: the rows box alone (`.ap-rows`, 40vh, `overscroll-behavior:contain`), and the dialog as a whole for what is under it (who pays, the charge). Same two-level scroll as the counters (approved); the box holds 50 rows then «اعرض ٥٠ كمان» as its last item. At 360 the box shows about five 44-56 px rows: that is the reason the search and the chosen line must be outside it.
+
+### 3. Conflicts (all ours to rule)
+1. **Ruling 14 (customer's rows do not scroll on their own) vs 60 names.** Ruling for tick lists only: on the customer's sheet the rows box scrolls by itself (max-height 50vh) with the search, «كلهم» and the chosen line above it, outside the box, so they never scroll away. Counter fields (up to ten lines) keep ruling 14. Without this a 50-row list is about 2,600 px of sheet and the chosen line is lost.
+2. **Spec 11.2 «64 px thumbnail».** The system has 52 (`help.css:108`); at 360 a row with tick (22), thumb, stepper (128) and gaps leaves under 90 px for text at 64. Use **52**; the stepper on a second line.
+3. **Spec 11.2 «the full name … shows when tapped».** A tap on the row ticks it; there is no tap-to-reveal on a phone. Ruling: clamp to two lines until the row is ticked; a ticked row shows the full name; `title` on a computer only.
+4. **Spec 11.3 total line + the chosen line.** Management's dialog would say the same thing twice («هتتعمل تاني: اسمين من ٦٠» and «اخترت اسمين…»). Ruling: in Management's step one note: the total, with the names after it, muted; «شيل الكل» on it. The customer's form has the chosen line only (no total, ruling 14).
+5. **Ruling 14, «no total line on the customer's form»** is not broken by the chosen line: it is the one place she can see ticks the search hides; say so in the frame note.
+6. **Weights:** a ticked row's name 700, others 400; no 600. **Amounts:** none in this section; the charge line stays Management's.
+7. Nothing conflicts with R0, R1, R3, R4 or the design-system file. The existing `help.css` is not loaded in the dashboard: that is why G, not F, owns every new rule.
+
+### 4. Fixes the UX designer makes before drawing
+1. §11.2: «64 px» → «52 px»; the photo stepper on a second line, shown when ticked.
+2. §11.2: replace «shows when tapped» with «two lines until ticked, full when ticked».
+3. §11.3: one note for Management (total + names + «شيل الكل»), as conflict 4.
+4. §11.2/§11.4: say the search and chosen line sit outside the rows box, and that on the customer's sheet a tick list scrolls by itself (conflict 1).
+5. §11.2: the photo search accepts Arabic and Latin digits; names search matches any cell.
+6. §11.5: `help.showMore` uses the smaller of 50 and the rest; add `help.searchLabel` is not needed (the two search keys are the labels).
+7. §11.9: r22 must show a row with copies > 1 ticked (second line) and one not ticked; r29 shows the clamp (unticked) against the full name (ticked).
+
+### 5. Who draws what, and what G adds first
+- **Designer G** (owner of `pieces-shared.css/js`; Management's side r24-r29) adds to the shared files **before F starts**: `.ap-tick` row; `.ap-thumb` (+ `.is-none`); `.ap-search`; `.ap-more`; `.ap-chosen` with `.ap-clear`; `.ap-all` (the «كلهم» button); the name clamp; the tick-list scroll rule for the customer sheet (50vh) and `.help-sheet .ask-pieces` override list; and in `pieces-shared.js` a `PiecesMock.buildTicks({ rows, kind:'names'|'photos', ticks, lang, onChange })` returning the same `{ el, counts, total, reveal, set }` as `build` plus `ticked()`; it holds ticks outside the DOM, filters by search, paginates 50, builds the chosen line and the failed-thumbnail swap. G writes `PIECES-READY-R2` when done.
+- **Designer F** (customer's side, r20-r23) links those parts, adds no CSS of its own except sheet spacing in `f-pieces.css`, and draws after `PIECES-READY-R2`.
+- G also draws r24-r29 on the same parts, so F and G cannot diverge.
+- Order: (1) UX fixes above; (2) G adds the shared parts; (3) F and G draw in parallel; (4) I check the frames for consistency (as `ds-consistency.md`).

@@ -3,15 +3,22 @@
 UX designer, 5 Dec 2026. Branch `uiux/design-work`. Reading and writing only: no code changed, no server run, nothing
 on the live site. Names are in `names.md` (same folder); this file uses them and never renames them.
 
-**Corrected 5 Dec 2026, 19:00 Cairo**, after the design-system check (`ds-check-customer.md`, its 17 fixes) and the
-chief of staff's rulings (`rulings.md`). Section 14 lists what changed. Where this file and the check differ on a
-size, a look or a part's name, the check stands (ruling 1).
+**Corrected 5 Dec 2026, 19:10 Cairo**, after the design-system check (`ds-check-customer.md`, its 17 fixes), the
+chief of staff's rulings and Management's four answers of 19:02 (`rulings.md`). Section 14 lists what changed. Where
+this file and the check differ on a size, a look or a part's name, the check stands (ruling 1).
 
 **Decided, not asked again** (`CLAUDE.md` "Finishes on paper", `docs/finishes/plan.md`, #339): only letterheads and
 folders; four finishes (flat gloss, 3D raised gloss, raised foil in 5 colours, hot foil in 6), mixed on one design,
 several foil colours; each finish and each foil colour priced on its own; from 1,000 copies of the item in total;
 below that the finishes are greyed with the reason; black is a real black card, folders only, from 1,000, no ink on
 it; no "let our team place it"; nothing made in house; prepayment only; no days added for a finish.
+
+**Decided by Management on 5 Dec 2026, 19:02 Cairo** (`rulings.md` 13 to 16; his words: "B. 1. Yes. 2.yes. 3.yes.
+4.yes"): words on a black folder may take any of the four finishes, hot foil preselected; folders take finishes on
+the outside only, front and back alike at one price, never on the spine, nothing inside or on the pocket for now;
+no "switch it on" step (a finish or a foil colour joins the price when first used and leaves with its last part,
+its price shown before she taps); a white design moved onto black becomes hot foil in one colour she picks (gold
+preselected), photos hidden, not deleted, back if she returns to another paper.
 
 **Numbers.** Every number in this file (`{min}`, `{pt}`, `{mm}`, `{pct}`, `{price}`, `{n}`) is a setting. Where a
 number is the printer's or workshop's to give, the row says **printer's number**. The pictures use the approved #306
@@ -68,7 +75,8 @@ swatches (`.swatch`, `.gloss-off`), the pill (`#method-pill .side-tab`) and its 
 the check chip and sheet (`#sec-check`), the legend in the print check, the toast with an action
 (`toast(text, …, { label, run })`), the confirm dialog (`POD.ask`), the "please check" dialog (`checkAsk.*`), the
 preview's tabs and view strip (`.pv-tabs`, `#pv-gviews`), the proof's summary (`dl.proof-spec`) and view group, the
-quantity chips with a colour dot (`.qty-chip`, `.qty-dot`), the invoice's sub-rows (`tr.inv-sub`).
+quantity chips (`.qty-chip`), the invoice's sub-rows (`tr.inv-sub`). The cart's colour dot (`.qty-dot`) is **not**
+used for a finish: every page shows the one finish mark (ruling 3).
 
 New, and why it cannot be avoided (all proposed; the class names are the design-system check's, prefix `finish-`,
 never `fin-`, which is the finance screens'): the **finish mark** (`.finish-mark`, one 16 px mark per finish, the
@@ -111,14 +119,14 @@ the draft kept; Undo and Redo cover every finish change (one step each).
    pill's row: «تشطيب واحد، +١٬١٠٠ ج.م.». One line under the row: «اللوجو كله هيبقى فويل بلون واحد.»
 8. She taps the company name → «لمعة بارزة 3D». The name keeps its navy ink and gets the raised clear shine.
    Toast with its price; total ٣٬٥٠٠.
-9. She taps the thin line → «بصمة فويل» → «فضي». Six swatches here (white is the sixth). Total ٤٬٣٠٠.
+9. She taps the thin line → «بصمة فويل» → «فضي». Six colours here (white is the sixth). Total ٤٬٣٠٠.
 10. She taps the band at the foot → «لمعة مسطّحة». Total ٤٬٩٠٠. Chip: «٤ تشطيبات، +٣٬٤٠٠ ج.م.».
 11. She taps a second word and gives it «فويل بارز»: the card says «مستخدم», and «ذهبي» carries a tick (one
     line under the colours says a tick means no extra cost) and is already chosen. No toast; the total does not
     move.
 12. She taps the chip. The sheet «التشطيبات في تصميمك» lists: the pack and its price, each finish with its parts
     and its price, and the total. She taps «فويل بارز ذهبي»: its two parts pulse on the canvas.
-13. The check chip says «٢ للمراجعة». She opens it: the meter rows, then the list (a 9 pt address she gave hot
+13. The check chip says «٢ للمراجعة». She opens it: the meter rows (all four here), then the list (a 9 pt address she gave hot
     foil: a warning; the band too close to the edge: a stop). She taps each; the part is selected; she fixes them.
 14. She taps the preview: Realistic shows each finish in its look. «ثلاثي الأبعاد»: the sheet turns slowly and
     the light runs over the gloss and the foil. The tab «التشطيبات» shows three views and lets her see one finish
@@ -162,7 +170,7 @@ the draft kept; Undo and Redo cover every finish change (one step each).
 6. She taps the band → «لمعة بارزة 3D». A line: clear gloss on black has no colour; it shows when the folder
    moves in the light.
 7. She tries the Image tool with a photo: refused with a line; a logo with a transparent background is taken and
-   becomes one finish. No colour button, no text styles: one line says why where they were.
+   becomes one finish. No colour button, no text styles: one line at the top of the properties says why.
 8. The check list has one warning: «صورة واحدة متخبّية…». The check chip reads «جاهز للتنفيذ», not «جاهز للطباعة».
 9. Preview, proof, cart as in Journey A. The pack chips under 1,000 are greyed while black is chosen.
 
@@ -183,10 +191,11 @@ the draft kept; Undo and Redo cover every finish change (one step each).
    spine between them. The edge band and the spine band are drawn and labelled ("Edge", "Fold").
 3. He taps the logo on the front; the finish row is at the top of the properties panel. Raised foil → Gold.
 4. He drags a gloss-only border across the spine: it turns red; the list says it is on the fold. He moves it.
-5. He taps a title on the back panel → Raised foil → Gold: "In use, no extra cost".
+5. He taps a title on the back panel → Raised foil: the card says "In use" and Gold carries a tick (no extra
+   cost); it is chosen at once.
 6. He chooses Glossy white paper: 3D raised gloss and raised foil do not work with it (printer's setting), so the
-   paper is not changed; a message names what would be lost and offers "Change the paper anyway" or "Keep Matte
-   white".
+   paper is not changed; a dialog (`POD.ask`, `finish.paperAsk.*`) names what would be lost and offers "Change the
+   paper anyway" or "Keep Matte white".
 7. The panel lists the finishes with prices; the meter at the top of the panel shows the worst row only, naming
    its panel ("front" or "back"); every row is in the check section. Preview in 3D. Add to cart.
 
@@ -195,8 +204,8 @@ the draft kept; Undo and Redo cover every finish change (one step each).
 1. **Cart.** Under the item's line («أبيض، ١٬٠٠٠ ورقة») a block «التشطيبات»: the first three, each with its
    price, then «وواحد كمان». Tapping it opens the rest. The item's total as today.
 2. **Checkout.** Every item's proof must be approved (existing). The proof shows the summary with a row
-   «التشطيبات» (every finish, never folded: she signs for them), then per side three views (design · finishes only · finishes over the design) with chips to see
-   one finish alone. Two ticks; «موافق» as today. Transfer as today.
+   «التشطيبات» (every finish, never folded: she signs for them), then per side three views (design · finishes only ·
+   finishes over the design) with chips to see one finish alone. Two ticks; «موافق» as today. Transfer as today.
 3. **Order page.** The same block under the item, names only, folded past three as in the cart. Statuses, proof
    state and dates as today.
 4. **Invoice.** The item's row with its total, then one sub-row for the pack and one sub-row per finish, each with
@@ -320,7 +329,7 @@ colour** `.foil-sw`, the mark `.finish-mark`. Sizes and looks are the check's (i
 | 1,000+, not chosen | S1 | A fourth swatch after kraft; its name line shows `paper.blackcard` and its price («+{price}») when chosen, as a paper with a price does. | Tap. |
 | Sold out (the blank) | S1 | Today's sold-out swatch and «خلصان». | Another paper. |
 | Chosen, empty design | S1, S2 | Canvas black at once (no white flash while loading). No line under the paper choices (ruling 6). Toast `black.on`. No pill; `black.layerNote` in its slot. Pack chips under 1,000 greyed with «من ١٬٠٠٠» and `black.packWhy`. | Add text, shapes, a logo. |
-| Chosen, design has parts | dialog | `black.move.*`: what becomes of each kind of part (counts), the starting foil colour (six swatches, gold preselected; a colour she already uses for hot foil is preselected instead), the two prices. Focus on the dialog's title; Escape and Back = «خلّيه {paper}». | «انقله على الأسود» / «خلّيه {paper}». |
+| Chosen, design has parts | dialog (`dialog.move-ask`, not `POD.ask`: it holds a choice) | `black.move.*`: what becomes of each kind of part (counts), the starting foil colour (the six named colours, `.foil-sw`, gold preselected; a colour she already uses for hot foil is preselected instead), the two prices. Focus on the dialog's title; Escape and Back = «خلّيه {paper}». | «انقله على الأسود» / «خلّيه {paper}». |
 | After the move | S2 | Every word, shape and logo that had no finish is hot foil in the starting colour. Parts that had a finish keep it. Photos hidden (kept). Effects off. Toast `black.moved` + «تراجع». | Undo (one step restores the paper and every part). |
 | Text or shape added | S2, S3 | It is hot foil in the last colour used (already priced). If no finish is in use yet: the finish row opens and it waits for her choice (the stop outline, as any problem part, with `finish.pickOne` in the note slot), so no cost is added silently. | Choose. |
 | Finish row on black | S3 | «عادي» greyed (`black.tag`). The four finishes; hot foil with six colours (white is there). A clear finish: `black.clearNote`. | |
@@ -483,6 +492,8 @@ One spelling: the foil is «ذهبي» everywhere (the names file). Product colo
 ---
 
 ## 7. Folders: the back, the inside, the pocket (recommendation)
+
+**Decided by Management, 5 Dec 2026, 19:02 Cairo: yes** (`rulings.md` 14). What follows is now the rule.
 
 What the code has today: the folder is designed as **one piece, the whole outside** (22 × 31 cm closed, 44 cm
 across open): the right half is the front, the left half the back (the other way round for an Arabic folder), the
@@ -884,87 +895,121 @@ check is told before the cards are drawn.
 
 ## 10. Frames for the UI designers
 
-Width · language · state. "Twin" = the same state in the other language. Sample data from section 9.
-Long screens (proof, invoice) also come as crops of at most 360 × 780, as on the #306 sheets.
+Width · language · lot · kind · state. The ids did not change. Sample data from section 9 (in the shared
+`mock/finish-data.js`, Lot A's). Lots, strips, crops and twins are grouped as the design-system check's section 4
+groups them.
 
-| Id | Width | Lang | Screen and state |
-|---|---|---|---|
-| f01 | 360 | AR | Letterhead, product sheet, 1,000 sheets: the finishes row, nothing used |
-| f02 | 360 | AR | Design area, Print layer: the pill and `finish.printNote` |
-| f03 | 360 | AR | Finishes layer, nothing used: ghost, edge band with its label, the empty line |
-| f04 | 360 | AR | Logo selected: the finish row, five choices with prices |
-| f05 | 360 | AR | «فويل بارز» chosen: five named swatches, `foil.pick`, nothing applied yet |
-| f06 | 360 | AR | Gold applied: the toast with the price and «تراجع», total 2,600, the chip, `finish.logoFoil` |
-| f07 | 360 | AR | Four finishes placed: canvas, chip «٤ تشطيبات، +٣٬٤٠٠ ج.م.», meter row |
-| f08 | 360 | AR | The list sheet «التشطيبات في تصميمك»: pack, four rows, total; one row tapped (its parts marked) |
-| f09 | 360 | EN | Twin of f07 |
-| f10 | 360 | EN | Twin of f04 + f05 (hot foil: six swatches, "In use, no extra cost" on gold) |
-| f11 | 1366 | AR | Finishes layer, docked panel: switch, finish row in properties, list with prices, meter rows |
-| f12 | 1366 | EN | Twin of f11 |
-| f13 | 360 | AR | A photo selected: the row disabled with `finish.photo`; beside it a finish-only line with its tag |
-| f14 | 1366 | AR | The key: one word in each of the thirteen passes and plain, on white and on cream, with marks and the legend (how each is told apart) |
-| f15 | 360 | AR | The same key at phone scale, with a grey-scale copy beside it |
-| f16 | 360 | AR | Print layer with the four finishes in place (their look stays; marks) |
-| f17 | 360 | AR | Preview, Realistic: letterhead, four finishes, legend, `finish.pv.to3d` |
-| f18 | 360 | AR | Preview, 3D: three stills at three angles (band crossing, foil brightening, shadow of the raised parts) |
-| f19 | 1366 | EN | Preview, 3D, biggest case (five finishes, with holographic): three stills |
-| f20 | 360 | AR | Preview, «التشطيبات» tab: the three views, the chips, one finish chosen |
-| f21 | 360 | AR | Preview states in one strip: loading, 3D not supported, reduce motion |
-| f22 | 360 | AR | Under 1,000: product sheet at 500 sheets, the row greyed with «من ١٬٠٠٠», reason, button |
-| f23 | 360 | AR | Under 1,000: the pill's greyed half tapped, the message with the button |
-| f24 | 360 | AR | After «خلّيها ١٬٠٠٠ ورقة»: toast with «تراجع», the row live |
-| f25 | 1366 | EN | Under 1,000 in the docked panel (folder, 250) |
-| f26 | 360 | AR | Lowering to 500 with four finishes: the dialog |
-| f27 | 360 | AR | After it: canvas without finishes, toast; and back at 1,000: `finish.kept` with its two buttons |
-| f28 | 360 | AR | Checks: the sheet with meter rows, a warning (9 pt in hot foil), a stop (edge), two finishes too close |
-| f29 | 360 | AR | A stop at add to cart: red toast, the part outlined; beside it the "please check" dialog for warnings only |
-| f30 | 360 | AR | Greyed in the row: a finish that does not go with kraft (with «غيّر الورق»); the limit reached |
-| f31 | 360 | AR | Folder, 250: the black swatch greyed with «من ١٬٠٠٠», tapped: the message and button |
-| f32 | 360 | AR | Folder, 1,000, design on «أبيض مطفي» (before) |
-| f33 | 360 | AR | The move dialog: counts, the six starting colours, the price line, two buttons |
-| f34 | 360 | AR | After the move: black canvas, hot foil gold, toast with «تراجع», `black.layerNote` in the pill's slot |
-| f35 | 360 | AR | Tagline selected on black: the row with «عادي» greyed, hot foil's six swatches, white chosen |
-| f36 | 360 | AR | The band in raised gloss on black with `black.clearNote`; the properties without colour tools (`black.noInk`) |
-| f37 | 360 | AR | Image tool refusing a photo (`black.photo`); the layers list with the hidden photo; the warning in the check list |
-| f38 | 1366 | AR | Black folder, whole outside: both panels, spine band and edge band labelled, panel with list and meter rows per panel |
-| f39 | 1366 | EN | Twin of f38 |
-| f40 | 360 | EN | Twin of f33 and f35 |
-| f41 | 360 | AR | Back to «أبيض مطفي»: toast with «تراجع», the photo back, the pill back |
-| f42 | 360 | AR | Black folder preview: Realistic, and 3D in three stills (`black.pv.note`) |
-| f43 | 1366 | EN | Folder on Matte white (Journey E): a border across the spine in red with its check; the paper question (`finish.paperAsk`) |
-| f44 | 360 | AR | Cart: the letterhead with four finishes, closed (three + «وواحد كمان») and open (with prices) |
-| f45 | 360 | EN | Cart: biggest case, five finishes on 5,000 sheets, and the black folder under it |
-| f46 | 1366 | AR | Cart, both items |
-| f47 | 360 | AR | Proof, letterhead: summary with the finishes row, the three views with the chips, the two ticks (crops) |
-| f48 | 360 | AR | Proof, black folder: paper row, `black.proof.note`, the views (crops) |
-| f49 | 1366 | EN | Proof, letterhead; and the second tick left empty (`finish.proof.needOk`) |
-| f50 | 360 | AR | Order page: both items with their blocks, one open |
-| f51 | 1366 | EN | Order page, both items |
-| f52 | 360 | AR | Invoice: head row and sub-rows for both items |
-| f53 | 1366 | EN | Invoice, both items; the letterhead as the biggest case |
-| f54 | 360 | AR | Refusals in one strip: `finishMin`, `blackInk`, `finishOff` toasts; offline on save |
+**The four lots** (no frame in two lots; file names `<prefix>-<frame id>-<short name>.html`):
 
-54 frames: 42 at 360 and 12 at 1366; 42 Arabic and 12 English. Fewer if the chief of staff groups the strips.
+| Lot | Prefix | What it is | Frames | Count |
+|---|---|---|---|---|
+| A | `fa-` | The look and the core of the editor | f02 to f07, f09 to f16 | 14 |
+| B | `fb-` | Quantity, the list, the checks | f01, f08, f22 to f30, f43, f54 | 13 |
+| C | `fc-` | The black folder in the editor | f31 to f41 | 11 |
+| D | `fd-` | The preview and after the editor | f17 to f21, f42, f44 to f53 | 16 |
+
+Lot A writes the shared files (`mock/finish.css`, `finish-draw.js`, `finish-data.js`, the parts sheet
+`fa-00-parts.html`) and the two key frames f14 and f15 first; the other lots link them and ask Lot A for a change
+(ruling 5).
+
+**Kinds.**
+
+- **Hand-drawn, at true size (26):** f01, f04, f05, f06, f07, f08, f11, f14, f15, f17, f18, f19, f20, f22, f26, f28,
+  f33, f34, f35, f38, f42, f44, f47, f48, f50, f52.
+- **Strips** (several states on one sheet): S1 = f02 + f03 + f16 (A); S2 = f04 + f05 + f06 (A; three phones, each
+  drawn in full); S3 = f22 + f23 + f24 (B); S4 = f26 + f27 (B); S5 = f31 + f32 (C); S6 = f35 + f36 (C);
+  S7 = f37 + f41 (C).
+- **Crops** (the changed region and enough round it to place it): f13, f21, f29, f30, f43, f54. The long pages
+  f47, f48, f49, f52, f53 also come as crops of at most 360 × 780, as on the #306 sheets.
+- **Twins by script** from the Arabic or 360 frame, then checked by eye for wrapping, the price runs and
+  mirroring (11): f09, f10, f12, f25, f39, f40, f45, f46, f49, f51, f53. f19 is drawn, not a twin.
+
+| Id | Width | Lang | Lot | Kind | Screen and state |
+|---|---|---|---|---|---|
+| f01 | 360 | AR | B (`fb-`) | Hand-drawn | Letterhead, product sheet, 1,000 sheets: the four finishes as information rows (mark, name, trade name, price; the foils say "per colour"), the help line, the button `finish.go`; nothing used |
+| f02 | 360 | AR | A (`fa-`) | Strip S1 | Design area, Print layer: the pill and `finish.printNote` |
+| f03 | 360 | AR | A (`fa-`) | Strip S1 | Finishes layer, nothing used: ghost, edge band with its label, the empty line |
+| f04 | 360 | AR | A (`fa-`) | Hand-drawn, strip S2 | Logo selected: the finish row in `#el-strip`, five finish cards in three columns by two rows (the name; under it the mark and the price alone); the meter stepped aside. With it **one extra crop at 360 × 640**, marked "needs the room rule changed" |
+| f05 | 360 | AR | A (`fa-`) | Hand-drawn, strip S2 | «فويل بارز» chosen: the colours in the cards' place at the same height: the back link, the title with the price per colour, five named colour cards, `foil.pick`; nothing applied yet |
+| f06 | 360 | AR | A (`fa-`) | Hand-drawn, strip S2 | Gold applied: the toast with the price and «تراجع», total 2,600, the chip at the far end of the pill's row, `finish.logoFoil` |
+| f07 | 360 | AR | A (`fa-`) | Hand-drawn | Four finishes placed: canvas (small parts at the size floor), chip «٤ تشطيبات، +٣٬٤٠٠ ج.م.», the one meter row |
+| f08 | 360 | AR | B (`fb-`) | Hand-drawn | The list sheet «التشطيبات في تصميمك»: pack, four rows (mark, name, parts, price, the bin button), total; one row tapped (its parts marked) |
+| f09 | 360 | EN | A (`fa-`) | Twin by script | Twin of f07 |
+| f10 | 360 | EN | A (`fa-`) | Twin by script | Twin of f04 + f05 (hot foil: six colours; the card says "In use", a tick on gold, `foil.tickNote`) |
+| f11 | 1366 | AR | A (`fa-`) | Hand-drawn | Finishes layer, docked panel: switch; the one worst meter row sticky at the top; finish cards in two columns with the colours open under them; the list with prices; all meter rows in the check section |
+| f12 | 1366 | EN | A (`fa-`) | Twin by script | Twin of f11 |
+| f13 | 360 | AR | A (`fa-`) | Crop | A photo selected: the grid greyed (dashed look) with `finish.photo`; beside it the layers list with a finish-only line tagged «تشطيب بس», a small part picked from the list |
+| f14 | 1366 | AR | A (`fa-`) | Hand-drawn (first) | The key: one word in each of the thirteen passes and plain, on **all four papers** (white, cream, kraft, black card), at the three sizes of the size floor, with the marks and the legend, including the no-finish band's entry on cream and kraft |
+| f15 | 360 | AR | A (`fa-`) | Hand-drawn (first) | The same key at phone scale, with a grey-scale copy beside it |
+| f16 | 360 | AR | A (`fa-`) | Strip S1 | Print layer with the four finishes in place (their look stays; marks). With it **one extra crop**: the text-style row with «تدرّج ذهبي (طباعة)» in place of «ذهبي», and the row greyed with `finish.fxOff` for a word in foil (question 12, section 6.4) |
+| f17 | 360 | AR | D (`fd-`) | Hand-drawn | Preview, Realistic: letterhead, four finishes, the legend (marks and names), `finish.pv.to3d` |
+| f18 | 360 | AR | D (`fd-`) | Hand-drawn | Preview, 3D: three stills at three angles (band crossing, foil brightening, shadow of the raised parts) |
+| f19 | 1366 | EN | D (`fd-`) | Hand-drawn (not a twin) | Preview, 3D, biggest case (five finishes, with holographic): three stills |
+| f20 | 360 | AR | D (`fd-`) | Hand-drawn | Preview, «التشطيبات» tab: the three views, the chips (mark + name) as the only legend, one finish chosen |
+| f21 | 360 | AR | D (`fd-`) | Crop | Preview states: loading, 3D not supported, reduce motion |
+| f22 | 360 | AR | B (`fb-`) | Hand-drawn, strip S3 | Under 1,000: product sheet at 500 sheets: the same four rows with the tag «من ١٬٠٠٠» in place of the price, the reason, the full-width button |
+| f23 | 360 | AR | B (`fb-`) | Strip S3 | Under 1,000: the pill's greyed half tapped: the dialog (title, reason, «خلّيها ١٬٠٠٠ ورقة بـ ١٬٥٠٠ ج.م.», «مش دلوقتي») |
+| f24 | 360 | AR | B (`fb-`) | Strip S3 | After «خلّيها ١٬٠٠٠ ورقة»: toast with «تراجع», the rows and the pill half live |
+| f25 | 1366 | EN | B (`fb-`) | Twin by script | Under 1,000 in the docked panel (folder, 250) |
+| f26 | 360 | AR | B (`fb-`) | Hand-drawn, strip S4 | Lowering to 500 with four finishes: the dialog |
+| f27 | 360 | AR | B (`fb-`) | Strip S4 | After it: canvas without finishes, toast; and back at 1,000: `finish.kept` with its two buttons, stacked |
+| f28 | 360 | AR | B (`fb-`) | Hand-drawn | Checks: the sheet with all the meter rows (each with its mark), a warning (9 pt in hot foil), a stop (edge), two finishes too close, the legend |
+| f29 | 360 | AR | B (`fb-`) | Crop | A stop at add to cart: red toast, the part in the stop outline; a part waiting for its finish in the same outline with `finish.pickOne`; beside it the "please check" dialog for warnings only |
+| f30 | 360 | AR | B (`fb-`) | Crop | Greyed in the row: a finish card that does not go with kraft (dashed look and tag, `finish.notWith`, «غيّر الورق»); the limit reached |
+| f31 | 360 | AR | C (`fc-`) | Strip S5 | Folder, 250: the black swatch greyed with «من ١٬٠٠٠», tapped: the dialog (title, `black.minWhy`, two buttons) |
+| f32 | 360 | AR | C (`fc-`) | Strip S5 | Folder, 1,000, design on «أبيض مطفي» (before) |
+| f33 | 360 | AR | C (`fc-`) | Hand-drawn | The move dialog: counts, the six named starting colours, the price line, two buttons |
+| f34 | 360 | AR | C (`fc-`) | Hand-drawn | After the move: black canvas, hot foil gold, toast with «تراجع», `black.layerNote` in the pill's slot; no line under the paper choices |
+| f35 | 360 | AR | C (`fc-`) | Hand-drawn, strip S6 | Tagline selected on black: the cards with «عادي» greyed; then hot foil's six colours in the cards' place, white chosen |
+| f36 | 360 | AR | C (`fc-`) | Strip S6 | The band in raised gloss on black with `black.clearNote`; the properties without colour tools, `black.noInk` at their top |
+| f37 | 360 | AR | C (`fc-`) | Strip S7 | Image tool refusing a photo (`black.photo`); the AI picture row in the "more" list greyed with its tag; the layers list with the hidden photo; the warning in the check list |
+| f38 | 1366 | AR | C (`fc-`) | Hand-drawn | Black folder, whole outside: both panels, spine band and edge band labelled; the panel with the list and the one worst meter row naming its panel; the AI tool's button greyed |
+| f39 | 1366 | EN | C (`fc-`) | Twin by script | Twin of f38 |
+| f40 | 360 | EN | C (`fc-`) | Twin by script | Twin of f33 and f35 |
+| f41 | 360 | AR | C (`fc-`) | Strip S7 | Back to «أبيض مطفي»: toast with «تراجع», the photo back, the pill back |
+| f42 | 360 | AR | D (`fd-`) | Hand-drawn | Black folder preview: Realistic, and 3D in three stills (`black.pv.note`) |
+| f43 | 1366 | EN | B (`fb-`) | Crop | Folder on Matte white (Journey E): a border across the spine in red with its check; the paper question (`finish.paperAsk`) |
+| f44 | 360 | AR | D (`fd-`) | Hand-drawn | Cart: the letterhead with four finishes, the block with marks: closed (three + «وواحد كمان») and open (with prices) |
+| f45 | 360 | EN | D (`fd-`) | Twin by script | Cart: biggest case, five finishes on 5,000 sheets, and the black folder under it |
+| f46 | 1366 | AR | D (`fd-`) | Twin by script | Cart, both items |
+| f47 | 360 | AR | D (`fd-`) | Hand-drawn, also crops | Proof, letterhead: summary with all four finishes listed (never folded), the three views with the chips, the two ticks |
+| f48 | 360 | AR | D (`fd-`) | Hand-drawn, also crops | Proof, black folder: paper row, `black.proof.note`, the views |
+| f49 | 1366 | EN | D (`fd-`) | Twin by script, also crops | Proof, letterhead; and the second tick left empty (`finish.proof.needOk`) |
+| f50 | 360 | AR | D (`fd-`) | Hand-drawn | Order page: both items with their blocks (mark + name), folded past three, one open |
+| f51 | 1366 | EN | D (`fd-`) | Twin by script | Order page, both items |
+| f52 | 360 | AR | D (`fd-`) | Hand-drawn, also crops | Invoice: head row and sub-rows for both items; every finish its own line (mark, name, amount), none folded |
+| f53 | 1366 | EN | D (`fd-`) | Twin by script, also crops | Invoice, both items; the letterhead as the biggest case, all five finishes listed |
+| f54 | 360 | AR | B (`fb-`) | Crop | Refusals: `finishMin`, `blackInk`, `finishOff` toasts; offline on save |
+
+54 frames: 42 at 360 and 12 at 1366; 42 Arabic and 12 English. With the strips, about 44 sheets. The two extra
+crops (in f04 and f16) ride on their frames and add no id. `black.help` is in no frame (ruling 6). Every price and
+every pack above 1,000 is marked as a sample on the sheet's text (ruling 12).
 
 ---
 
 ## 11. Questions for Management
 
-Checked first: `CLAUDE.md`, #339 and the plan, #306's answers (`owner-answers.md`). None of these is answered there.
+Checked first: `CLAUDE.md`, #339 and the plan, #306's answers (`owner-answers.md`), and `rulings.md` (Management's
+answers of 5 Dec 2026, 19:02 Cairo). The numbers did not change. **Still to ask: 1, 4, 5, 9, 10, 11, 12.** Every
+open question is drawn as recommended (ruling 7).
 
-| # | Question (yes or no) | We recommend |
-|---|---|---|
-| 1 | The names: «لمعة مسطّحة» (under it «سبوت يو في») for flat spot UV, «فويل بارز» for raised foil, «بصمة فويل» (under it «هوت فويل») for hot foil, «عادي» for a part with no finish, «كارت أسود», and the colours «ذهبي، فضي، روز جولد، هولوجرام، جليتر، أبيض»? («لمعة بارزة 3D» stays as you approved it.) | Yes |
-| 2 | No "switch it on" step: a finish, or a foil colour, is added to the price when its first part gets it and leaves the price when its last part loses it, with its price shown on the choice before she taps? | Yes |
-| 3 | Folders: finishes on the outside only, front and back panels alike (one price for the whole outside), never on the spine; nothing on the inside or the pocket for now? | Yes |
-| 4 | When she lowers the quantity under 1,000 with finishes placed: we ask first, then the order is made without finishes, their places are kept, and they come back (at their price) only if she says so? | Yes |
-| 5 | Under 1,000, the design area also shows the «تشطيبات» half of the pill, greyed with «من ١٬٠٠٠» (tapping it gives the reason and the button to 1,000), not only the row in the product sheet? | Yes |
-| 6 | A design moved from a white paper onto the black card: every word, shape and logo becomes hot foil in one colour she picks in the same step (gold preselected); photos are hidden, not deleted, and come back if she returns to another paper? | Yes |
-| 7 | On the black card, words may take any of the four finishes (hot foil preselected), as shapes and logos may? (You said "Words and text can be done in hot foil only", then "All allowed".) | Yes, with the text-size check |
-| 8 | One line under the paper choices while the black card is chosen: «مفيش طباعة ألوان على الكارت الأسود: الكلام والأشكال بيتعملوا فويل أو لمعة.»? (On #306 you removed a line under the papers; this one says what she can do.) | Yes |
-| 9 | Folders: when 3D raised gloss, flat gloss or raised foil is used, matte lamination is set and its price is inside the finish's price, as you approved for raised gloss on #306, until the printer's quote says otherwise? | Yes |
-| 10 | In the cart, the order page and the invoice the finishes are a list under the item (each with its price in the cart and as its own line on the invoice); more than three are folded behind «واتنين كمان»? | Yes |
-| 11 | After she has paid (a revise link, or the team fixing a file): finishes can be moved or made bigger to clear a check, but none is added or removed? | Yes |
+| # | Question (yes or no) | We recommend | Status |
+|---|---|---|---|
+| 1 | The names: «لمعة مسطّحة» (under it «سبوت يو في») for flat spot UV, «فويل بارز» for raised foil, «بصمة فويل» (under it «هوت فويل») for hot foil, «عادي» for a part with no finish, «كارت أسود», and the colours «ذهبي، فضي، روز جولد، هولوجرام، جليتر، أبيض»? («لمعة بارزة 3D» stays as you approved it.) | Yes | Open |
+| 2 | No "switch it on" step: a finish, or a foil colour, is added to the price when its first part gets it and leaves the price when its last part loses it, with its price shown on the choice before she taps? | Yes | **Decided by Management, 5 Dec 2026, 19:02: yes.** Not asked again; shown as "you decided, drawn" |
+| 3 | Folders: finishes on the outside only, front and back panels alike (one price for the whole outside), never on the spine; nothing on the inside or the pocket for now? | Yes | **Decided by Management, 5 Dec 2026, 19:02: yes.** Not asked again |
+| 4 | When she lowers the quantity under 1,000 with finishes placed: we ask first, then the order is made without finishes, their places are kept, and they come back (at their price) only if she says so? | Yes | Open |
+| 5 | Under 1,000, the design area also shows the «تشطيبات» half of the pill, greyed with «من ١٬٠٠٠» (tapping it asks, with the reason and the button to 1,000), not only the rows in the product sheet? | Yes | Open |
+| 6 | A design moved from a white paper onto the black card: every word, shape and logo becomes hot foil in one colour she picks in the same step (gold preselected); photos are hidden, not deleted, and come back if she returns to another paper? | Yes | **Decided by Management, 5 Dec 2026, 19:02: yes.** Not asked again |
+| 7 | On the black card, words may take any of the four finishes (hot foil preselected), as shapes and logos may? | Yes, with the text-size check | **Decided by Management, 5 Dec 2026, 19:02: yes.** Not asked again |
+| 8 | (One line under the paper choices while the black card is chosen.) | | **Withdrawn by the chief of staff, ruling 6.** Not drawn, not asked |
+| 9 | Folders: when 3D raised gloss, flat gloss or raised foil is used, matte lamination is set and its price is inside the finish's price, as you approved for raised gloss on #306, until the printer's quote says otherwise? | Yes | Open |
+| 10 | In the cart and on the order page the finishes are a list under the item (each with its price in the cart), and more than three are folded behind «واتنين كمان»; the proof and the invoice always list every finish, each on its own line? | Yes | Open |
+| 11 | After she has paid (a revise link, or the team fixing a file): finishes can be moved or made bigger to clear a check, but none is added or removed? | Yes | Open |
+| 12 | On letterheads and folders, the text style «ذهبي» (a printed gold gradient) is renamed «تدرّج ذهبي (طباعة)» / “Gold gradient (print)”, so a printed gold is never taken for foil? | Yes | Open (new: the check's conflict 7, ruling 11). Drawn as recommended, on f16's crop |
+
+Not in this list: whether the black folder card is a blank or a production supply is the chief of staff's own
+question on the sheet (ruling 8).
 
 ---
 
@@ -985,6 +1030,18 @@ Checked first: `CLAUDE.md`, #339 and the plan, #306's answers (`owner-answers.md
 5. **Emails** were not in the brief's groups 1 to 6; they should carry the same names, one per line.
 6. **Wording of the under-1,000 dialog** says «هيتعمل» ("is made"), not «هيتطبع», so it never says or implies who
    prints.
+7. **For the main chat, not changed here:** product colours in `src/products.js` spell gold «دهبي» (19 places,
+   for example 864, 1691, 1768); the foil and the text style say «ذهبي». One spelling is wanted once the finishes
+   are live.
+8. **For the «editor» chat (build notes from the check, not design questions):** at 360 × 640 the finish row holds
+   only if the pill's room is kept above the sheet alone while a strip is open (the check's 1.3); which text
+   styles count as "a gradient or a shadow" for the clear-gloss stop (section 6.4) is theirs to list from
+   `TEXT_FX`.
+9. **Five-figure prices on a finish card** (“+EGP 17,000” in 77 px) are Lot A's to measure on the parts sheet
+   before the cards are drawn; the samples of section 9 stay under five figures on a card.
+10. **The second button of the two "go to 1,000" dialogs** uses a new key `finish.minAsk.no` with the words of
+    today's `draft.fullLater` (“Not now” / «مش دلوقتي»). The main chat may reuse that key in its place; the words
+    are what matter.
 
 ---
 
@@ -1020,6 +1077,11 @@ Read on this branch (`uiux/design-work` at `6f878c71`), 5 Dec 2026. Nothing was 
   `public/cart.html` 507-520, 546-559, 711-726; order page `public/order.html` 255-281, 536-551; proof
   `public/js/proof-ui.js` 122-149; proof page `public/js/proof-page.js` 25-27, 75, 202-205; invoice
   `public/js/invoice.js` 80-120 (item row), 122-160 (sub-rows).
+- For the corrections of 19:10: `POD.ask({ title, text, yes, no, danger })` `public/js/common.js` 712;
+  `ask.yes` / `ask.no` `public/js/i18n.js` 985-986; `draft.fullLater` 940 (“Not now” / «مش دلوقتي»); the text
+  styles `TEXT_FX` `public/js/editor.js` 3962 and their words `public/js/i18n.js` 883-893 (`fx.gold` 892, «ذهبي»;
+  `fx.none` is «عادي», the same word as `finish.plain`); `public/js/i18n-gloss.js` 37-39 holds only
+  `gloss.what.paper`, `.lam`, `.both`; «دهبي» 19 times in `src/products.js`, never in `public/js/i18n.js`.
 
 Not checked:
 
@@ -1033,6 +1095,8 @@ Not checked:
 - Which library art and stickers turn into a readable one-colour shape on the black card.
 - How the cart handles an item whose price changed after it was added.
 - No screen was opened in a browser: the spec is from the code and the approved #306 pictures.
+- The sizes this file now repeats (109 × 56 px cards, the 28 px disc, 158 px strip, 77 px beside the mark, the
+  12 and 28 px floors) are the design-system check's measurements, not mine.
 
 ### Today's code against the plan (for the build files, nothing to fix here)
 
@@ -1064,3 +1128,47 @@ Not checked:
     `public/js/invoice.js` 86): a black folder has no print.
 12. The switch is still named `RAISED_GLOSS` (`src/gloss.js` 28-30); the plan renames it for all finishes.
 13. `check.ok` and `proof.st.pass` say «جاهز للطباعة» for every item; a black folder is not printed.
+
+---
+
+## 14. Changes after the design-system check
+
+5 Dec 2026, 19:10 Cairo. From `ds-check-customer.md` section 5 (fixes 1 to 17) and `rulings.md`. All 17 applied.
+
+| Fix | What changed | Where |
+|---|---|---|
+| 1 | Phone finish row: five finish cards, **three columns by two rows** in `#el-strip` (was two by three). A foil's colours **take the cards' place** at the same height, with the back link `finish.back` and the title `foil.title`. The meter leaves the design area while the strip is open | 4.3, Journey A 5 to 6, 6.1, f04, f05 |
+| 2 | "Nothing scrolls sideways" is for the finish row and the preview's chips only; the editor's other strips scroll sideways today and stay | 4.3, 4.5 |
+| 3 | Product sheet: the four finishes are **information rows**, not chips, not tappable, the same in both states; under 1,000 the tag «من ١٬٠٠٠» stands where the price was. "Tapping a greyed row shows the reason" is gone | 4.1, Journey A 3, B 1, f01, f22 |
+| 4 | The offer to go to 1,000 from the pill's greyed half and from the greyed black swatch is a **`POD.ask` dialog**: title `finish.minAsk.title.*`, the reason, `finish.minGo.*`, and «مش دلوقتي» (`finish.minAsk.no`). The button in the product sheet still acts at once | 4.1, 4.2, 4.6, Journeys B and C, 8.2, f23, f31 |
+| 5 | The list's "row menu" is **one 44 px icon button** named `finish.removeAll` + the finish | 4.4, f08 |
+| 6 | Desk meter: the **worst row only**, sticky at the top of the panel; all rows in the check section. Folder: one row per finish **naming the worse panel**, not two rows per finish | 6.1, Journey E 7, f11, f38 |
+| 7 | «التشطيبات» tab of the preview: no legend; the filter chips (mark + name) are the legend | 4.5, section 5, f20 |
+| 8 | A part waiting for its finish shows **the stop outline, as any problem part** (no dashed outline) | 4.2, 4.6, f29 |
+| 9 | New keys: `finish.inUse.short`, `foil.tickNote`, `finish.only.short`, `finish.back`, `finish.back.aria`, `foil.title`, `foil.title.one`, `finish.minAsk.title.sheets`, `finish.minAsk.title.folders`, `finish.minAsk.no`, `finish.fxOff`, `fx.gold.print`. `gloss.what.gradient` / `.shadow` / `.clear` were not in the code: now the new keys `finish.what.gradient` / `.shadow` / `.clear` | 8.2, 8.4, 8.6, 8.10 |
+| 10 | **The size floor**: 28 px and more, look and mark; 12 to 27 px, look, no mark; under 12 px, outline and flat fill. Flat against raised is then told by the row, the list and zooming. The **layers list** is the 44 px way to pick a small part. "The foil's mark is the dot." Raised gloss is told by **a lift edge**, not a different hatch | 5, 4.2, f07, f13, f14, f15 |
+| 11 | New section on text styles: a foil switches the part's text style off while it has the foil (it comes back), with `finish.fxOff`; a clear gloss on a gradient or shadow style is the existing stop. One spelling, «ذهبي»; the products' «دهبي» noted for the main chat | 6.4, 4.3, note 7 |
+| 12 | **The fold exists in the cart and the order page only.** The proof and the invoice list every finish | 4.7, Journey F, 8.8, question 10, f44, f47, f50, f52, f53 |
+| 13 | f14 shows all four papers (white, cream, kraft, black card), the three sizes, and the legend's no-finish band on cream and kraft | 10 |
+| 14 | AI picture tool on black: phone, its row in the "more" list greyed with the tag; desk, the tool's button greyed with the word in its tooltip and name | 4.6, f37, f38 |
+| 15 | A foil colour is a **28 px disc in a named card** the size of a finish card, three by two; the price is said once, in the title; "in use" is a tick on the disc, the full sentence its accessible name | 4.3, Journey A 6 and 11, f05, f10 |
+| 16 | The chip `finish.chip` sits in the pill's row at its far end, not beside the meter | 4.2, Journey A 7, f06 |
+| 17 | The finish card shows **the price alone** in both languages; `finish.perColour` stays in the product sheet's rows, the colours' title and the accessible name. A five-figure price is tested by Lot A | 4.3, 8.2, 9.3, note 9 |
+
+Also from the check (not numbered there): greyed cards and the photo's grid use the dashed look, never half
+strength; the move to black is `dialog.move-ask`; every page shows the one finish mark (the cart's `.qty-dot` is not
+used); `black.noInk` sits at the top of the properties; the desk's finish cards are in two columns.
+
+From the rulings:
+
+- Class prefix `finish-` (and `foil-`), never `fin-` (ruling 2). One finish mark everywhere (ruling 3).
+- `black.help` is withdrawn: out of 4.6, the wording and the frames; **question 8 is marked withdrawn**, numbers
+  unchanged (ruling 6).
+- **Question 12 is new** (the text style «ذهبي» renamed «تدرّج ذهبي (طباعة)» / “Gold gradient (print)” on these two
+  products), drawn as recommended on f16's crop (ruling 11).
+- Order #1042 stays as it is; the dashboard's biggest case is a second order with its own number in the same
+  shared file (ruling 4).
+- **Questions 2, 3, 6 and 7 are decided by Management** (5 Dec 2026, 19:02 Cairo, rulings 13 to 16): marked in
+  section 11, said at the top, and section 7 is now the rule.
+- The frames list carries each frame's lot (`fa-`, `fb-`, `fc-`, `fd-`) and kind (hand-drawn, strip, crop, twin by
+  script). The ids and the count (54) did not change.

@@ -3,6 +3,20 @@
 **One list for both specs** (the customer's side and the dashboard's side). Written first, 5 Dec 2026, by the UX
 designer of the customer's side. **Changes after the first writing are listed here, at the top, with the time:**
 
+- **5 Dec 2026, 19:10 Cairo, after the design-system check and the chief of staff's rulings: no name changed and
+  no row added.** Three things to know:
+  1. A correction to the note below: the customer's line under the paper row, `black.help`, is **withdrawn**
+     (`rulings.md` 6): not drawn, not built, not asked. On the customer's screens the black card is explained by
+     the toast `black.on`, the line in the pill's slot `black.layerNote` and `black.noInk`; the proof keeps
+     `black.proof.note`.
+  2. The new customer-side keys of that pass stay in `ux-spec-customer.md` (8.2, 8.4, 8.6, 8.10; listed in its
+     section 14), because none is a name the dashboard shares. Two are short forms or neighbours of names here, so
+     the dashboard uses the same words if it ever shows them: `finish.only.short` “Finish only” / «تشطيب بس» (the
+     tag of a finish-only part in a list of parts), and `fx.gold.print` “Gold gradient (print)” / «تدرّج ذهبي
+     (طباعة)» (the text style «ذهبي» on these two products, question 12 for Management: a printed gold is never
+     called «ذهبي» alone beside the foil colour `foil.gold`).
+  3. One mark per finish on every page of both sides (`rulings.md` 3): a foil's mark is a dot in its own colour;
+     no page adds a second colour dot beside a name from this file.
 - 5 Dec 2026, on finishing the customer's spec: **no name changed.** One use changed: `paper.blackcard.help`
   («كارت أسود حقيقي، مش أسود مطبوع على أبيض.») is **not shown on the customer's screens** (Management removed a
   line of that kind under the paper choices on #306). The customer's line under the paper row is `black.help`
