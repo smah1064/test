@@ -2,10 +2,10 @@ const F = require('./f-lib.js'); const fs = require('fs');
 const E = JSON.parse(fs.readFileSync('/tmp/claude-0/s/648517087483/scratchpad/remake/f/emails.json', 'utf8'));
 const NEW = {
   ar: { list: 'أسود M ×١، XL ×٢', pieces: '٣ قطع', product: 'تيشيرت كلاسيك',
-    answered: (p, l) => `هنعملك ${p.pieces} من ${p.product} من جديد (${p.list}). هتلاقي هم فين في صفحة طلبك.`,
+    answered: (p) => `هنعملك ${p.pieces} من ${p.product} من جديد (${p.list}). تقدر تتابعهم من صفحة طلبك، وهنبعتلك لما يتشحنوا.`,
     shipped: (p) => `عملنالك ${p.pieces} من ${p.product} من جديد، واتشحنوا ودلوقتي في الطريق ليك.`, shippedSubject: 'طلبك رقم ١٠٠١: القطع الجديدة في الطريق' },
   en: { list: 'Black M ×1, XL ×2', pieces: '3 pieces', product: 'Classic T-Shirt',
-    answered: (p) => `We are making ${p.pieces} of your ${p.product} again (${p.list}). Your order page shows where they are.`,
+    answered: (p) => `We are making ${p.pieces} of your ${p.product} again (${p.list}). You can follow them on your order page, and we will write to you when they ship.`,
     shipped: (p) => `We made ${p.pieces} of your ${p.product} again, and they have shipped.`, shippedSubject: 'Order no. 1001: your new pieces are on their way · ebda3' },
 };
 const TODAY = { ar: { answered: 'هنعملك القطعة (تيشيرت كلاسيك) من جديد. هتلاقي هي فين في صفحة طلبك، وهنبعتلك لما تتشحن.', shipped: 'عملنالك تيشيرت كلاسيك من جديد، واتشحن ودلوقتي في الطريق ليك.' },
