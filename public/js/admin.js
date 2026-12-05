@@ -137,7 +137,7 @@
   function expressPill(item) {
     const d = deliveryOf(item);
     if (!d || d.speed !== 'express') return '';
-    return ` <span class="pill dlv-express-pill" title="${esc(t('delivery.by', { date: POD.day(d.by) }))}">${esc(d.by ? listed(t('admin.expressBy', { date: day(d.by) })) : t('delivery.express'))}</span>`;
+    return ` <span class="pill dlv-express-pill" title="${esc(t('admin.custDayTitle', { date: POD.day(d.by) }))}">${esc(d.by ? listed(t('admin.expressBy', { date: day(d.by) })) : t('delivery.express'))}</span>`;
   }
   /** The customer asked at checkout for one sample first (printed and checked before the rest). */
   const wantsSample = (item) => Boolean(item && (item.sample === true || (item.approval && item.approval.sample === true)));
@@ -1926,7 +1926,7 @@
   function expressTag(item) {
     const d = deliveryOf(item);
     if (!d || d.speed !== 'express') return '';
-    return ` <span class="pill dlv-express-pill"${d.by ? ` title="${esc(t('delivery.by', { date: POD.day(d.by) }))}"` : ''}>${esc(t('delivery.express'))}</span>`;
+    return ` <span class="pill dlv-express-pill"${d.by ? ` title="${esc(t('admin.custDayTitle', { date: POD.day(d.by) }))}"` : ''}>${esc(t('delivery.express'))}</span>`;
   }
   const customerLate = (item) => { const d = deliveryOf(item); return d && d.by && String(d.by).slice(0, 10) < ymd(new Date()) && item.status !== 'shipped' ? String(d.by).slice(0, 10) : null; };
   const houseLate = (item) => { const h = item.house; return h && h.state !== 'back' && h.due && h.step !== 'ready' && h.due < ymd(new Date()) ? h.due : null; };
