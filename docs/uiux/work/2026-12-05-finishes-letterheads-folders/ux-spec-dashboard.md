@@ -1508,3 +1508,82 @@ finish kinds, `pr.f.kindsFinish`, `plan.passElsewhere`, `fin.fp.setKinds`, `fin.
 
 **Not applied:** nothing of the fourteen. One count differs from the check's own table and is noted under the lots
 (A had 18 frames and B 19 by its ids, not 19 and 18).
+
+## 16. After the lots' pictures
+
+6 Dec 2026, after `notes-da.md`, `notes-db.md`, `notes-dc.md` and the pictures d09, d14, d07, d52, d25, d33, d40,
+d57. Management's lean rule (`how-we-work-lean.md`) holds: only key frames are re-shot; every other frame is
+changed in words, for the build file. The changed words are in their tables above. Checked first, nothing here is
+answered before: `CLAUDE.md`, `rulings.md`, sections 4 to 14. **Key frames:** da- d02, d07, d09 or d55, d10, d14,
+d49, d51; db- d15, d25, d24, d31, d52, d56, d20; dc- d33, d32, d35, d38, d40, d57, d58.
+
+### 16.1 Lot A (the job card family)
+
+1. **7 files, not 6.** The count follows the ticks, so «٧ ملفات هتتبعت: ٢ طباعة + ٥ تشطيب» is right: the
+   customer's design preview is a chip of the «ملفات الطباعة» group and is counted there. Today's two ticks stay.
+   The frame list's "6 files" is wrong; nothing else changes. No re-shoot.
+2. **The black folder keeps the preview.** The maker sees where each finish goes on her design, so it still goes,
+   ticked as today. The black folder's list stays the no-tick list (guide first, then the finish files); under it
+   one tick chip, today's `fmt.preview-pdf`, under the small heading `send.grp.ref` («تصميم العميل (للمرجع)»).
+   The count line is on: «٥ ملفات هتتبعت: ٣ تشطيب + الدليل والمعاينة»; with the chip unticked `send.count.splitBlackNoPrev`.
+   **Re-shoot d14** (also for point 9).
+3. **The size row of a piece with no ink.** Same values (size, pixels, DPI), label `job.size.noInk` «مقاس القطعة
+   مفرودة» in place of today's «طباعة من بره». **Re-shoot d07.**
+4. **Row labels.** The spec's «طريقة الشغل» and «الورق» are dropped; today's labels stand: «اللون / المقاس» shows
+   «كارت أسود» and its help line under it, and the method row is «طريقة الطباعة (للمطبعة/الورشة)» on a printed
+   item and `job.method.fin` «طريقة الشغل (للمطبعة/الورشة)» on the black folder (no printing there). Same d07
+   re-shoot.
+5. **`job.order.lam` has no `{kind}`.** The line is the lamination's own name, as the item carries it («السلوفان
+   المط»). The key is dropped (4.5 table). Seen in d07, same re-shoot.
+6. **Two lines of money, one example for all lots: one pass has no price.** The pass is **hot foil, holographic**
+   (d42, `dc-data.js`, and Al Nour's list in d33 and d35 already lack it). Item A at Al Nour: finishes 1,500 + 2,300 +
+   2,900 + 2,900 = 9,600; sum **EGP 14,100** = printing 4,500 + finishes 9,600; the line “No price in their list for:
+   Hot foil, holographic”. The spec's 11,700 line (4.2) was wrong; the 11,200 of d09 (two missing) is dropped.
+   **Re-shoot d09** (d55 follows in words). d40 stays (a sent job, all five priced: 16,200 = 4,500 + 11,700).
+   More than one name in a list: «،» in Arabic, “; ” in English (English pass names hold a comma).
+7. **d60.** The pill stays in the step's box («رجعت: افحصها»), not in the head: a plan step has no head pill today.
+   Step 1's check card lists the count, printing and its passes and the link; edges and packing belong to the last
+   step's card. The maker's name is one muted line under the heading. Words as in 10.3; no new key. No re-shoot.
+8. **«موصى به» once.** It is today's, on today's buttons (print block; the fold guide's button). The finish files'
+   help line drops its sentence: `job.finFiles.help` is now «ملف لكل تشطيب ولكل لون فويل. الأسود = مكان
+   التشطيب.» The «ماسك PDF» button stays the filled one. **Re-shoot d02, d07.**
+9. **«قطعة» against «كارت».** The send panel's blanks block is today's and the Warehouse chat's: it says «قطعة»
+   (`wh.ws.pc`); we do not change it. «كارت» stays on the warehouse item's own page and in the message. No change.
+10. The Arabic cover line is «وش الفولدر ٩٪، ضهر الفولدر ٩٪» (`job.finFile.cover2`, table changed). No re-shoot.
+
+### 16.2 Lot B (plan, Review, forms, messages)
+
+11. **d52 has no pieces field.** #337's rule gives none for one pack; it appears only when #337's rule gives one.
+    The order stands as drawn: title, «المشكلة في إيه؟», (in a plan «إيه اللي هيتعاد؟»), reason, «على حساب
+    مين؟». 5.4 and 10.1 say "pieces field first": corrected. d52 stands.
+12. **Review on a phone.** The drawn order stands: pills, checks box, passes box (read before the proof), the proof,
+    the decision box, the two buttons fixed at the foot. 6.1's "buttons after the passes box" means this fixed foot.
+13. **The reason on a phone's open card is not shown** (today hides it, and the passes box with its heading and the
+    pill say the same). It is on the list row (d31) and at desk width (d24). No re-shoot.
+14. **Chips.** At 360 each pass chip is one a row in the plan editor (44 px targets; five chips, five rows): d20
+    stands. In Review the view line keeps the customer's words and order; the line must leave a sliver of the next
+    chip showing at its edge so it is seen to scroll (build note, no new words). No re-shoot.
+
+### 16.3 Lot C (money and stock)
+
+15. **Arabic chip separator:** «{product}، {pack}» (`fin.fp.group`, table changed; English keeps “ · ”). **Five chips,
+    not six:** the real data has five groups; no pack is invented. d33 and d32 stand.
+16. **The cost fold has no numbers.** A cost list is not the order of work; a list that starts at ٢ reads as a
+    missing line. Line = mark, full name, the maker's note, the amount at the end of the line. It needs the number-less
+    variant of `ol.pass-lines` that Lot C already asked of Lot A. **Re-shoot d40.** The note under the lines reads
+    `acc.src.house` with finishes in the same charge: “Printing and finishes at what the printer or workshop charged
+    us” / «الطباعة والتشطيبات باللي المطبعة أو الورشة حاسبتنا عليه» (without finishes, today's words).
+17. **Held cards.** A card count never reads negative: the item's page shows held 400 of 1,000 (what the shelf can
+    hold), available 0, and one line `wh.items.short` «ناقص ٦٠٠ للطلبات المدفوعة» (new, 9.5). **Re-shoot d58.** The
+    reserve rule itself is the Warehouse chat's.
+18. **The job dialog's total stays in view on a phone.** The dialog gets a fixed foot with «الإجمالي» and the two
+    buttons (the lines scroll above it), as 8.5 said. **Re-shoot d57.** A line with no price keeps its «من غير سعر:
+    حدده» tag, counted as 0.
+19. **Suppliers' prices are not on the item's page.** They stay in «عدّل» as today; d46's line "suppliers' prices"
+    is dropped. «مورد» stays for sellers of blanks only, so this is the blank's sellers' prices, nothing about makers.
+
+### 16.4 Summary for the sheet
+
+**Key frames to re-shoot: da- d02, d07, d09, d14; dc- d40, d57, d58** (seven). Everything else is words, above.
+**Questions for Management: none added.** M1 to M5 stand as written; nothing here is his to decide (each point
+follows `CLAUDE.md`, the spec or today's code).
