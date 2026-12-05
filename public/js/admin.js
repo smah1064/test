@@ -3159,9 +3159,11 @@
    * workshop by default (made again free, our spoiled blank on its account); «علينا إحنا» for Management only.
    */
   function paysField(house) {
-    const options = [{ value: 'house', label: t('house.paysHouse', { house: house || t('house.paysHouseAny') }) }];
+    // (The makers' names in their own direction inside the Arabic line: «(Cairo Print + …)» was mixed into it. #321)
+    const options = [{ value: 'house', label: t('house.paysHouse', { house: house ? `\u2068${house}\u2069` : t('house.paysHouseAny') }) }];
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
-    return { key: 'pays', label: t('house.paysWho'), type: 'select', value: 'house', options };
+    // (#321: choices whose words wrap, read in full on a phone; a closed list cut them mid-name.)
+    return { key: 'pays', label: t('house.paysWho'), type: 'radio', value: 'house', options };
   }
   function askForm({ title, note = '', fields, ok, danger = false, check = null, cancel = '' }) {
     return new Promise((resolve) => {
@@ -3169,7 +3171,8 @@
       dlg.className = 'ask-form';
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"${f.value === true ? ' checked' : ''}> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
+        ${fields.map((f, i) => (f.type === 'radio' ? `<fieldset class="field ask-radios"><legend>${esc(f.label)}</legend>${(f.options || []).map((x, k) => `<label class="check ask-radio" for="askf-${i}-${k}"><input id="askf-${i}-${k}" name="${esc(f.key)}" type="radio" value="${esc(x.value)}"${x.value === f.value ? ' checked' : ''}> <span>${esc(x.label)}</span></label>`).join('')}</fieldset>`
+          : f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"${f.value === true ? ' checked' : ''}> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
           ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
           : f.type === 'textarea'
           ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="${Number(f.maxlength) || 500}" dir="auto">${esc(f.value || '')}</textarea>`
@@ -3183,7 +3186,7 @@
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
       dlg.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const v = Object.fromEntries(fields.map((f) => { const el = dlg.querySelector(`[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : el.value.trim()]; }));
+        const v = Object.fromEntries(fields.map((f) => { const el = dlg.querySelector(f.type === 'radio' ? `[name="${CSS.escape(f.key)}"]:checked` : `[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : f.type === 'radio' ? (el ? el.value : '') : el.value.trim()]; }));
         const bad = check ? check(v) : '';
         if (bad) { const m = dlg.querySelector('.ask-form-msg'); m.textContent = bad; m.hidden = false; return; }
         done(v);

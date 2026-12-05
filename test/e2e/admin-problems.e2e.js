@@ -197,8 +197,10 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   assert.match(await page.textContent('dialog.ask-form h3'), /نعمل مج سيراميك من الطلب .*تاني؟/);
   // «على حساب مين؟» as in Production (#277): the printer or workshop by default; «علينا إحنا» for Management.
   assert.match(await page.textContent('dialog.ask-form'), /على حساب مين؟/);
-  assert.strictEqual(await page.inputValue('dialog.ask-form select[name="pays"]'), 'house');
-  assert.deepStrictEqual(await page.$$eval('dialog.ask-form select[name="pays"] option', (os) => os.map((x) => x.value)), ['house', 'us']);
+  // (#321: choices whose words wrap, read in full on a phone, not a closed list cut mid-name.)
+  assert.strictEqual(await page.inputValue('dialog.ask-form input[name="pays"]:checked'), 'house');
+  assert.deepStrictEqual(await page.$$eval('dialog.ask-form input[name="pays"]', (os) => os.map((x) => x.value)), ['house', 'us']);
+  assert.ok(await page.$$eval('dialog.ask-form .ask-radio span', (ss) => ss.every((x) => x.scrollWidth <= x.clientWidth + 1)), 'each choice read in full');
   await page.click('dialog.ask-form [value="ok"]');
   await waitToast(page, /رجعت للإنتاج/);
   assert.strictEqual(await itemStatus(), 'queued');
