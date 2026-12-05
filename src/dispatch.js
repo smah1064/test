@@ -17,6 +17,7 @@ const { arabicDigits } = require('./i18n');
 const { PRODUCTS } = require('./products');
 const { threadName } = require('./embroidery');
 const calendarGrid = require('./calendar-grid');
+const gloss = require('./gloss'); // ed: raised gloss (#306): the printer's gloss line (gloss.jobText)
 
 const LINK_DAYS = 30;
 // (The same pattern as src/app.js: an address that can receive mail.)
@@ -108,6 +109,7 @@ const T = {
     dir: 'ltr', hello: (n) => `Hello ${n},`, intro: 'Please print the following job for ebda3:',
     cm: 'cm', order: 'Order', product: 'Product', sku: 'Code', colour: 'Colour / size', method: 'Print method', sides: 'Print areas', qty: 'Quantity',
     threads: 'Thread colours, in sewing order', next: ' → ', options: 'Options',
+    gloss: '3D raised gloss (spot UV)', // ed: raised gloss (#306): the label of the printer's gloss line
     mirror: 'Mirrored print', mirrored: 'YES: the file named "mirrored" is already mirrored, print it as it is (do not mirror again)',
     placement: (v) => `moved ${v} from the standard position, see the preview PDF`,
     note: 'Note', files: 'Files', attached: 'attached to this email', expires: (d) => `Download links work until ${d}.`,
@@ -122,6 +124,7 @@ const T = {
     dir: 'rtl', hello: (n) => `أهلًا ${n}،`, intro: 'من فضلك اطبعوا الشغل ده لـ إبداع:',
     cm: 'سم', order: 'الطلب', product: 'المنتج', sku: 'الكود', colour: 'اللون / المقاس', method: 'طريقة الطباعة', sides: 'أماكن الطباعة', qty: 'الكمية',
     threads: 'ألوان الخيط بترتيب التطريز', next: ' ← ', options: 'الاختيارات',
+    gloss: 'لمعة بارزة 3D (سبوت يو في)', // ed: raised gloss (#306): the label of the printer's gloss line
     mirror: 'طباعة معكوسة', mirrored: 'أيوه: الملف اللي اسمه «mirrored» معكوس جاهز، اطبعوه زي ما هو (من غير عكس تاني)',
     placement: (v) => `متحرك ${v} عن المكان القياسي، شوف ملف المعاينة`,
     note: 'ملاحظة', files: 'الملفات', attached: 'مرفقة في الإيميل ده', expires: (d) => `روابط التحميل شغالة لحد ${d}.`,
@@ -334,7 +337,7 @@ function calendarSheetsText(productId, side, lang) {
  */
 function pagesText(item, design, lang) {
   const product = PRODUCTS.find((p) => p.id === (item.productId || design.productId));
-  const list = (design.sides || []).filter((s) => s.widthIn && s.process !== 'embroidery');
+  const list = (design.sides || []).filter((s) => s.widthIn && s.process !== 'embroidery' && s.process !== 'spot-uv'); // ed: raised gloss (#306): a gloss mask is no print area
   if (list.length <= 4 && !(product && product.paged)) return '';
   const sizeId = item.size && (item.size.id || item.size);
   const z = product && product.paged ? (product.sizes || []).find((x) => x.id === sizeId) : null;
@@ -350,7 +353,7 @@ function jobLines(order, item, design, lang) {
   const t = T[lang];
   const sheets = calendarSheetsText(item.productId || design.productId, (design.sides || [])[0], lang) || pagesText(item, design, lang);
   const sides = sheets || (design.sides || [])
-    .filter((s) => s.widthIn)
+    .filter((s) => s.widthIn && s.process !== 'spot-uv') // ed: raised gloss (#306): the masks are told in their own line
     .map((s) => `${pick(s.name, lang)} ${digits(cm(s.widthIn), lang)} × ${digits(cm(s.heightIn), lang)} ${t.cm}${s.offsetCm ? ` (${t.placement(placement(s.offsetCm, lang))})` : ''}`)
     .join(' + ');
   return [
@@ -367,6 +370,7 @@ function jobLines(order, item, design, lang) {
       : colourSize(item.color, item.size, lang)],
     [t.method, methodName(item, lang)],
     [t.options, optionsText(design, lang)],
+    [t.gloss, gloss.jobText(design, lang, { pick, digits, next: t.next })], // ed: raised gloss (#306): the printer's gloss line, only when the design has gloss sides
     [t.mirror, printsMirrored(item) ? t.mirrored : ''],
     [t.threads, threadsText(item, design, lang)],
     ...(sides ? [[t.sides, sides]] : []),

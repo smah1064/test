@@ -998,12 +998,13 @@
     if (item.uvWhite && !out.includes('uv-white')) out = [...out, 'uv-white'];
     return out;
   }
-  const RECOMMENDED = { dtg: 'png', dtf: 'dtf-film', sublimation: 'png-mirror', uv: 'pdf', paper: 'pdf-marks', canvas: 'pdf', textile: 'png', embroidery: 'dst', engrave: 'laser-svg', lasercut: 'laser-svg', cnc: 'laser-svg' };
+  const RECOMMENDED = { 'spot-uv': 'gloss-pdf', dtg: 'png', dtf: 'dtf-film', sublimation: 'png-mirror', uv: 'pdf', paper: 'pdf-marks', canvas: 'pdf', textile: 'png', embroidery: 'dst', engrave: 'laser-svg', lasercut: 'laser-svg', cnc: 'laser-svg' }; // ed: raised gloss (#306): 'spot-uv' (a gloss layer) recommends the printer's mask PDF
   const FORMATS_BY_METHOD = {
     dtg: ['png', 'dtg-white', 'pdf', 'tiff'],
     dtf: ['dtf-film', 'dtf-pdf', 'png', 'pdf'],
     sublimation: ['png-mirror', 'png', 'pdf', 'tiff'],
     uv: ['pdf', 'png', 'pdf-marks', 'tiff'],
+    'spot-uv': ['gloss-pdf', 'png'], // ed: raised gloss (#306): a gloss layer's files: the printer's mask PDF, then the mask PNG
     paper: ['pdf-marks', 'pdf', 'tiff', 'png'],
     canvas: ['pdf', 'tiff', 'png', 'pdf-marks'],
     textile: ['png', 'tiff', 'pdf'],
@@ -1662,13 +1663,27 @@
     return ` <span class="pill ord-tag${item.done === item.of ? ' is-complete' : ''}">${esc(parts.join(SEP()))}</span>`;
   }
   const daysSince = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 864e5));
+  /** ed: raised gloss (#306)
+   * The return check's gloss lines (#306, research point 10): for an item with gloss sides, one muted line saying what to look at
+   * (exactly in place within 0.2 mm, no cracks on the fold, no gloss on the cut edges, pieces not stuck together), and a second
+   * one, "put a sheet between the pieces", when the piece folds (the stored gloss layer says `folds`, from the product's gloss
+   * data: no product id here) or any gloss side covers more than 30% (the side's stored coveragePct). Returns '' for any other
+   * item. Plain lines, no control.
+   */
+  function glossCheckLines(item) { // ed: raised gloss (#306)
+    const masks = (item.sides || []).filter((sd) => sd && sd.process === 'spot-uv'); // ed: raised gloss (#306)
+    if (!masks.length) return ''; // ed: raised gloss (#306)
+    const limit = 30; // ed: raised gloss (#306): the same number as SETTINGS.coverageWarnPct in public/js/gloss-rules.js (the dashboard page does not load that file)
+    const sheets = masks.some((sd) => sd.folds || Number(sd.coveragePct) > limit); // ed: raised gloss (#306)
+    return `<div class="muted small">${esc(t('house.glossCheck'))}</div>${sheets ? `<div class="muted small">${esc(t('house.glossSheets'))}</div>` : ''}`; // ed: raised gloss (#306)
+  } // ed: raised gloss (#306): new function
   /** At an outside printing house: away since when, or back and waiting for its check. */
   function houseLine(item) {
     const h = item.house;
     // To be made again: it came back from a printing house with a problem (QA #66).
     if (!h && item.redo && item.status === 'queued') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(item.redo.reason)}</bdi></span></div>`;
     if (!h) return '';
-    if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span></div>`;
+    if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span>${glossCheckLines(item)}</div>`; // ed: raised gloss (#306): what to check on the gloss when it is back
     const d = daysSince(h.at);
     // (As approved, QA #68: the days out as a tag, and one line «مطبعة النور، اتبعت ٢٦ نوفمبر».)
     // («عند المطابع والورش»: where it is there, the agreed day, late, waiting for its sample; the screen has the rest.)

@@ -167,7 +167,8 @@ function itemLine(it, lang) {
   // A plain item (sold unprinted, kind 'blank'): no print side, and pieces rather than copies (QA 28 Nov).
   const blank = it.kind === 'blank';
   // (A booklet's many pages: their count, «٣٢ صفحة», not 32 names. Management, 1 Dec 2026.)
-  const sides = photoset || blank ? '' : (it.sides || []).length > 4 ? t.pages(it.sides.length) : (it.sides || []).map((s) => name(s && s.name)).filter(Boolean).join(t.sides);
+  const printed = (it.sides || []).filter((s) => !(s && s.process === 'spot-uv')); // ed: raised gloss (#306): a gloss layer is no side of the customer's (the cart and the order page leave it out too)
+  const sides = photoset || blank ? '' : printed.length > 4 ? t.pages(printed.length) : printed.map((s) => name(s && s.name)).filter(Boolean).join(t.sides); // ed: raised gloss (#306): the printed sides only
   const lines = Array.isArray(it.quantities) ? it.quantities.filter((l) => l && Number(l.qty) > 0) : [];
   const parts = [name(it.productName)];
   if (lines.length) {
