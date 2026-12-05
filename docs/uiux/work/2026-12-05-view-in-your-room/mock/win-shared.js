@@ -22,7 +22,8 @@ const WORDS = {
   'ar.btn': ['View in your room', 'شوفه في مكانك'],
   'ar.btnRoom': ['See it in a room', 'شوفه في أوضة'],
   'ar.btnSub': ['See your piece at its real size before you order. It\'s made just for you.', 'شوف قطعتك بمقاسها الحقيقي قبل ما تطلبها. بتتعمل مخصوص ليك.'],
-  'ar.loading': ['Getting your piece ready at its real size… {p}%', 'بنجهّز قطعتك بمقاسها الحقيقي… {p}٪'],
+  'ar.loading': ['Getting your piece ready at its real size…', 'بنجهّز قطعتك بمقاسها الحقيقي…'], // spec 12.5: no {p}; the percentage is its own <bdi>
+  'ar.pct': ['{p}%', '{p}٪'],
   'ar.camera': ['Allow the camera when your browser asks, to see the piece in your room.', 'اسمح بالكاميرا لما المتصفح يسألك، عشان تشوف القطعة في مكانك.'],
   'ar.hint.wall': ['Move your phone slowly and point it at the wall', 'حرّك موبايلك ببطء ووجّهه على الحيطة'],
   'ar.hint.floor': ['Move your phone slowly and point it at the floor', 'حرّك موبايلك ببطء ووجّهه على الأرض'],
@@ -35,13 +36,14 @@ const WORDS = {
   'ar.back': ['Back from the camera. Change the size or colour here and look again.', 'رجعت من الكاميرا. غيّر المقاس أو اللون هنا وبصّ تاني.'],
   'ar.iosAfter': ['When you\'re done, change the size or colour here and look again.', 'لما تخلص، غيّر المقاس أو اللون هنا وبصّ تاني.'],
   'ar.again': ['Look again', 'بصّ تاني'],
-  'ar.failed': ['The camera didn\'t open. If your browser asked about the camera, allow it and try again, or see it in a room.', 'الكاميرا مافتحتش. لو المتصفح سألك عن الكاميرا اسمح بيها وجرّب تاني، أو شوفها في أوضة.'],
+  'ar.failed': ['The camera didn\'t open. If your browser asked about the camera, allow it and try again, or see it in a room.', 'الكاميرا مافتحتش. لو المتصفح سألك عن الكاميرا اسمح بيها وجرّب تاني، أو شوفه في أوضة.'],
   'ar.prepFailed': ['We couldn\'t get your piece ready. Try again.', 'معرفناش نجهّز قطعتك. جرّب تاني.'],
   'ar.noAr': ['Your phone can\'t open the camera view for this, so here is a room at the real size.', 'موبايلك مش بيفتح الكاميرا للقطع دي، فرسمنالك أوضة بالمقاس الحقيقي.'],
   'ar.roomNote': ['A drawing at true scale, not a photo of your home.', 'رسم بالمقاس الحقيقي، مش صورة لبيتك.'],
-  'ar.inapp.title': ['Open in Safari to see it in your room', 'افتحها في Safari عشان تشوفها في مكانك'],
-  'ar.inapp.titleAndroid': ['Open in Chrome to see it in your room', 'افتحها في Chrome عشان تشوفها في مكانك'],
-  'ar.inapp.how': ['Tap ⋯ at the top, then “Open in browser”. Or copy the link and paste it there.', 'دوس على ⋯ فوق واختار “Open in browser”، أو انسخ الرابط وحطه هناك.'],
+  'ar.inapp.title': ['Open in Safari to see it in your room', 'افتحها في Safari عشان تشوفه في مكانك'],
+  'ar.inapp.titleAndroid': ['Open in Chrome to see it in your room', 'افتحها في Chrome عشان تشوفه في مكانك'],
+  'ar.inapp.how': ['Tap ⋯ at the top, then “Open in browser”. Or copy the link and paste it there.', 'دوس على ⋯ فوق واختار «Open in browser»، أو انسخ الرابط وحطه هناك.'],
+  'ar.inapp.howAndroid': ['Tap ⋮ at the top, then “Open in browser”. Or copy the link and paste it there.', 'دوس على ⋮ فوق واختار «Open in browser»، أو انسخ الرابط وحطه هناك.'], // spec 12.7
   'ar.inapp.copyDesign': ['Copy a link to your design', 'انسخ رابط تصميمك'],
   'ar.qr.title': ['Scan with your phone to see your piece on your wall', 'امسح الكود بموبايلك وشوف قطعتك على حيطتك'],
   'ar.qr.titleFloor': ['Scan with your phone to see your piece on your floor', 'امسح الكود بموبايلك وشوف قطعتك على الأرض'],
@@ -57,6 +59,7 @@ const WORDS = {
   'ar.room.bedroom': ['Bedroom', 'أوضة النوم'],
   'ar.room.prayer': ['Prayer corner', 'ركن الصلاة'],
   'ar.room.desk': ['Desk', 'المكتب'],
+  'ar.mug440cam': ['The camera view is for the 325 ml mug for now. Choose 325 ml to see it on your table.', 'الكاميرا متاحة لمج الـ ٣٢٥ مل دلوقتي. اختار ٣٢٥ مل عشان تشوفه على ترابيزتك.'], // spec 12.3
   'ar.orderThis': ['Order this size', 'اطلبه بالمقاس ده'],
   'ar.depth': ['4 cm deep', 'عمق ٤ سم'],
   'ar.thick': ['1.8 cm thick', 'سُمك ١٫٨ سم'],
@@ -275,8 +278,8 @@ async function addColourNote(page, { lang, product }) {
  * the percentage in its own <bdi> at the bar's inline-end (fix round). Size lines are hidden while loading. */
 async function addProgress(page, { lang, p }) {
   await injectCss(page);
-  const sentence = t(lang, 'ar.loading').split('{p}')[0].trim();
-  const pct = t(lang, 'ar.loading', { p: num(lang, p) }).slice(t(lang, 'ar.loading').split('{p}')[0].length).trim(); // «٤٠٪» / "40%"
+  const sentence = t(lang, 'ar.loading');
+  const pct = t(lang, 'ar.pct', { p: num(lang, p) }); // «٤٠٪» / "40%"
   await page.evaluate(({ sentence, pct, p }) => {
     const body = document.getElementById('pv-body');
     body.classList.add('ar-is-loading');
@@ -329,10 +332,15 @@ async function addSizeLines(page, { corners, width, height, dir = 'rtl', gap = 1
       const bdi = document.createElement('bdi');
       bdi.textContent = text;
       el.appendChild(bdi);
-      const m = mul(add(s.a, s.b), 0.5);
+      box.appendChild(el);
+      // QA S3: a line shorter than its pill + 16 px would be hidden by the pill: the pill moves off the line, outward
+      const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+      const pw = el.offsetWidth; const ph = el.offsetHeight;
+      const along = Math.abs((s.b[0] - s.a[0]) / (len || 1)) > 0.7 ? pw : ph; // the pill's extent along the line
+      let m = mul(add(s.a, s.b), 0.5);
+      if (len < along + 16) { const across = Math.abs(s.n[0]) > 0.7 ? pw : ph; m = add(m, mul(s.n, across / 2 + 6)); }
       el.style.left = m[0] + 'px';
       el.style.top = m[1] + 'px';
-      box.appendChild(el);
     };
     pill(W, width);
     pill(H, height);

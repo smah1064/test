@@ -60,6 +60,8 @@
 
 /* ---------- N4 progress (photos.css:121-122 promoted) inside .pv-loading ---------- */
 .ar-progress { height: 10px; border-radius: 999px; background: #eef0f3; overflow: hidden; flex: 1 1 auto; }
+/* QA fix 7: on the loading veil the empty track must show: --line fill with a 1 px #c9ced8 inner edge (.btn:hover's border) */
+#ar-loading .ar-progress { background: var(--line); box-shadow: inset 0 0 0 1px #c9ced8; }
 /* fix round: line 1 the sentence, line 2 the bar with the percentage in its own <bdi> at the bar's inline-end */
 .ar-progress-row { display: flex; align-items: center; gap: 10px; width: min(240px, 70%); margin: 10px auto 0; }
 .ar-progress-row .ar-pct { flex: none; font-size: 14px; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }

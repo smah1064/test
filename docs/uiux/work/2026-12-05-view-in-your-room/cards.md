@@ -1,17 +1,18 @@
 # View in your room: the text of cards V1 to V4
 
-UX designer, 5 Dec 2026. Written against `source-issue-323.md`, `brief.md`, `ux-spec.md` (sections 10 and 11 win over
-older lines), `rulings.md` (1 to 22), `ds-check.md`, `ds-consistency.md`, `notes-A.md` and `notes-B.md`. Many frames are
-being re-shot under the same names, and four are new (v23-ar-1366, v17b-ar-360, v14-warm-ar-360 and its whole view), so
-the cards follow the spec and the consistency check, not today's pixels. Everything between the two lines below is what
-the owner reads.
+UX designer, 5 Dec 2026, updated after the QA verdict. Written against `source-issue-323.md`, `brief.md`, `ux-spec.md`
+(section 12 wins over every earlier section), `rulings.md` (1 to 25), `ds-check.md`, `ds-consistency.md`,
+`qa-verdict.md`, `notes-A.md` and `notes-B.md`. Several frames are being re-shot under the same names, and one is new
+(v4-mug440-ar-360), so the cards follow the spec and the verdict, not today's pixels. Everything between the two lines
+below is what the owner reads.
 
 ---
 
 **#323, "View in your room": you said "Yes build it in house, but need it to be best quality and rich", "keep the 6
 pilot products for now" and "Yes include all 5". These are the pictures for the framed poster, the two canvas prints,
 the tall calligraphy panel, the prayer mat and the mug.**
-**Reply with "yes" or "no" for each (V1 to V4); for V3 also say "a" or "b" for the wall.**
+**Reply with "yes" or "no" for each (V1 to V4); for V3 also say "a", "b" or "c". If you want to see a photo room
+before choosing, say "yes, make the sample" (V3).**
 **A yes approves the design only. It goes for building only after you also say "send it": the «editor» chat builds
 what is inside the editor, the main chat builds the rest.**
 **The pictures are in Arabic on a phone; most have an English twin or a computer twin. The camera pictures are a
@@ -23,11 +24,15 @@ drawn stand-in for the phone's camera, not a real camera picture.**
   real size. The editor and the ready-design page have a turning 3D view; the product page has photos only.
 - **After:** one button, with the name that matches what it really opens:
   1. **Where it shows:** in the live preview's 3D view (editor and ready-design page), next to «معاينة ثلاثية الأبعاد»
-     on the ready-design page, and under the photo on the product page, with the line «شوف قطعتك بمقاسها الحقيقي قبل
-     ما تطلبها. بتتعمل مخصوص ليك.» / "See your piece at its real size before you order. It's made just for you."
+     on the ready-design page, and on the product page under the small photos (so the gallery stays with its photo),
+     with the line «شوف قطعتك بمقاسها الحقيقي قبل ما تطلبها. بتتعمل مخصوص ليك.» / "See your piece at its real size
+     before you order. It's made just for you."
   2. **On phones that can show it through the camera** (Android with Chrome, iPhone with Safari or Chrome): «شوفه في
      مكانك» / "View in your room". A short loading bar, «بنجهّز قطعتك بمقاسها الحقيقي…» / "Getting your piece ready at
      its real size…", then the phone asks for the camera.
+     **The 440 ml mug:** until it is measured, the camera view is for the 325 ml mug only. With 440 ml chosen the
+     button reads «شوفه في أوضة», with the line «الكاميرا متاحة لمج الـ ٣٢٥ مل دلوقتي. اختار ٣٢٥ مل عشان تشوفه على
+     ترابيزتك.» / "The camera view is for the 325 ml mug for now. Choose 325 ml to see it on your table."
   3. **On Android, inside the camera view:** a moving hint «حرّك موبايلك ببطء ووجّهه على الحيطة» / "Move your phone
      slowly and point it at the wall" («على الأرض» for the mat, «على الترابيزة» for the mug); then the piece at the
      chosen size, with its size on top and «اسحبها بصباعك عشان تحركها. ده مقاسها الحقيقي.» / "Drag it to move it.
@@ -35,7 +40,7 @@ drawn stand-in for the phone's camera, not a real camera picture.**
   4. **When the phone loses the wall:** «تهنا عن الحيطة. رجّع الموبايل عليها ببطء.» / "Lost the wall. Point your phone
      back at it slowly."; after 15 seconds without a wall: «الحيطة السادة صعب نلاقيها. نوّر الأوضة أكتر أو وجّه على
      برواز أو مفتاح نور.» / "A plain wall is hard to find. Turn on more light or point at a frame or a switch."
-  5. **If the camera does not open:** «الكاميرا مافتحتش. لو المتصفح سألك عن الكاميرا اسمح بيها وجرّب تاني، أو شوفها
+  5. **If the camera does not open:** «الكاميرا مافتحتش. لو المتصفح سألك عن الكاميرا اسمح بيها وجرّب تاني، أو شوفه
      في أوضة.» / "The camera didn't open. If your browser asked about the camera, allow it and try again, or see it in a
      room.", with «جرّب تاني» / "Try again" and «شوفه في أوضة» / "See it in a room".
   6. **On iPhone:** Apple's own camera screen opens; when she comes back, our window says «لما تخلص، غيّر المقاس أو
