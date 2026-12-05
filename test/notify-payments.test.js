@@ -129,7 +129,7 @@ test('#61 paymentConfirmed: paid, any extra kept as credit, and the new delivery
   for (const part of both(m)) {
     assert.match(part, /اتأكدنا من تحويلك ووصلنا المبلغ كامل \(٤٢٥ ج\.م\.\)، وطلبك رقم ١٠٠٣ اتدفع\./);
     assert.match(part, /والـ٢٥ ج\.م\. الزيادة اتحفظت رصيد لطلبك الجاي/);
-    assert.match(part, /هنبدأ نعمل كل قطعة مخصوص ليك/);
+    assert.match(part, /كل قطعة هتتعمل دلوقتي مخصوص ليك/);
     assert.match(part, /⚡ توصيل سريع خلال يومين عمل \(حتى الأربعاء، ٢ ديسمبر\)/);
     assert.ok(noDotByDigit(part));
   }
@@ -302,7 +302,7 @@ test('#80: the customer is emailed when the shop replies to a problem report or 
   r = await notify.problemAnswered(order({ lang: 'en' }), { reply: '', status: 'solved', resolution: 'remade', item }, { origin: ORIGIN });
   m = sent.at(-1);
   assert.match(m.subject, /Order no\. 1003: news about the problem you reported/);
-  assert.ok(m.text.includes('We are making the piece (Mug) again for you'));
+  assert.ok(m.text.includes('The piece (Mug) is being made again just for you'));
   assert.ok(m.text.includes(link('en')));
   // Refunded, and closed.
   await notify.problemAnswered(order(), { reply: '', status: 'solved', resolution: 'refunded', item }, { origin: ORIGIN });

@@ -74,9 +74,9 @@ const L = {
     openAdmin: 'افتح لوحة الإنتاج', track: 'تابع طلبك',
     thanksSubject: (n) => `تم استلام طلبك رقم ${n} · إبداع`,
     thanksHi: (name) => `أهلًا ${name}،`,
-    // (#264: no customer text says we print it: every order reads «نعمل» / "make".)
-    thanksBody: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
-    thanksBodyMade: 'شكرًا لطلبك! استلمنا طلبك وهنبدأ نعمل كل قطعة مخصوص ليك. هنتواصل معاك قبل الشحن.',
+    // (#264: no customer text says we print it; Management, 5 Dec 2026: nor that we make it ourselves: passive, as #333.)
+    thanksBody: 'شكرًا لطلبك! استلمنا طلبك، وكل قطعة فيه هتتعمل مخصوص ليك. هنتواصل معاك قبل الشحن.',
+    thanksBodyMade: 'شكرًا لطلبك! استلمنا طلبك، وكل قطعة فيه هتتعمل مخصوص ليك. هنتواصل معاك قبل الشحن.',
     adminSubject: (n, total) => `طلب جديد ${n} · ${total}`,
     sides: ' + ', dir: 'rtl', test: 'رسالة تجريبية من متجرك: الإشعارات شغالة ✅',
     shippedSubject: (n) => `طلبك رقم ${n} في الطريق ليك · إبداع`,
@@ -86,7 +86,7 @@ const L = {
     // The money-back guarantee (owner's decision, 26 Nov): how to use it.
     guarTitle: '🛡️ ضمان استرجاع الفلوس',
     // (The guarantee in words that fit every piece, printed, engraved or cut: owner's decision, 28 Nov. QA #4.)
-    guarHow: (n, wa, mail) => `لو القطعة مش زي التصميم، أو وصلت بايظة أو غلط: صوّرها وابعت الصورة مع رقم الطلب ${n} على واتساب${wa ? ` (${wa})` : ''} أو الإيميل${mail ? ` (${mail})` : ''} خلال ${num(7, 'ar')} أيام من ما الطلب يوصلك، واختار: نعملهالك تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.`,
+    guarHow: (n, wa, mail) => `لو القطعة مش زي التصميم، أو وصلت بايظة أو غلط: صوّرها وابعت الصورة مع رقم الطلب ${n} على واتساب${wa ? ` (${wa})` : ''} أو الإيميل${mail ? ` (${mail})` : ''} خلال ${num(7, 'ar')} أيام من ما الطلب يوصلك، واختار: القطعة تتعمل تاني ببلاش أو ترجعلك فلوسك. ومش محتاج ترجّع القطعة.`,
     guarMore: 'تفاصيل الضمان',
     courier: 'شركة الشحن', trackingNumber: 'رقم التتبع', trackingLink: 'تتبع الشحنة عند شركة الشحن', eta: 'الاستلام المتوقع',
     invoice: 'الفاتورة', copies: (n) => arCount(n, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'), order: 'الطلب', orderNo: 'طلب رقم',
@@ -104,15 +104,15 @@ const L = {
     openAdmin: 'Open the production dashboard', track: 'Track your order',
     thanksSubject: (n) => `We received your order no. ${n} · ebda3`,
     thanksHi: (name) => `Hi ${name},`,
-    thanksBody: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.',
-    thanksBodyMade: 'Thank you for your order! We have received it and will make each item just for you. We will contact you before shipping.',
+    thanksBody: 'Thank you for your order! We have received it, and each item will be made just for you. We will contact you before shipping.',
+    thanksBodyMade: 'Thank you for your order! We have received it, and each item will be made just for you. We will contact you before shipping.',
     adminSubject: (n, total) => `New order ${n} · ${total}`,
     sides: ' + ', dir: 'ltr', test: 'Test message from your shop: notifications are working ✅',
     shippedSubject: (n) => `Your order no. ${n} is on its way · ebda3`,
     shippedBodyPaid: 'Your order has shipped and is on its way to you!',
     prepay: 'Payment in advance', shippedBodyPrepay: 'Your order has shipped and is on its way to you! There is nothing to pay the courier.',
     guarTitle: '🛡️ Money-back guarantee',
-    guarHow: (n, wa, mail) => `If the item doesn't match your design, or arrives damaged or wrong: send a photo of it with your order number ${n} on WhatsApp${wa ? ` (${wa})` : ''} or by email${mail ? ` (${mail})` : ''} within 7 days of delivery, and choose: we make it again free, or you get your money back. No need to send the item back.`,
+    guarHow: (n, wa, mail) => `If the item doesn't match your design, or arrives damaged or wrong: send a photo of it with your order number ${n} on WhatsApp${wa ? ` (${wa})` : ''} or by email${mail ? ` (${mail})` : ''} within 7 days of delivery, and choose: the item made again free, or your money back. No need to send the item back.`,
     guarMore: 'Guarantee details',
     courier: 'Courier', trackingNumber: 'Tracking number', trackingLink: 'Track the parcel with the courier', eta: 'Expected delivery',
     invoice: 'Invoice', copies: (n) => `${num(n, 'en')} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
@@ -439,7 +439,7 @@ const payNowHtml = (order, lang, link) => payNowParts(order, lang, link, true);
 /** Engraved, laser-cut and CNC pieces are made, not printed (QA #4): their own words in the customer's messages. */
 const MADE_PROCESSES = ['engrave', 'lasercut', 'cnc'];
 const madeItem = (item) => Boolean(item && MADE_PROCESSES.includes(item.process));
-/** An order with a made piece: words that fit every piece in it («هنبدأ نعمل كل قطعة»). */
+/** An order with a made piece: words that fit every piece in it («كل قطعة فيه هتتعمل»). */
 const madeOrder = (order) => Boolean(order && (order.items || []).some(madeItem));
 
 /**
@@ -742,7 +742,7 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
     const T = ar && made
       ? {
         subject: kind === 'proof' ? `طلبك رقم ${custNo(order.number, 'ar')}: محتاجين موافقتك على البروفة` : `طلبك رقم ${custNo(order.number, 'ar')}: محتاج تعديل قبل التنفيذ`,
-        lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان نبدأ التنفيذ.` : `راجعنا ${product} ومحتاج تعديل قبل ما نعمله.`,
+        lead: kind === 'proof' ? `جهّزنالك بروفة جديدة لـ ${product}. راجعها ووافق عليها عشان التنفيذ يبدأ.` : `راجعنا ${product} ومحتاج تعديل قبل ما يتنفّذ.`,
         button: kind === 'proof' ? 'راجع البروفة' : 'افتح الطلب',
         noteLabel: 'رسالة من إبداع:',
         order: 'صفحة طلبك:',
@@ -750,8 +750,8 @@ async function proofMessage(order, item, { kind = 'proof', note = '', link = '',
       }
       : made
         ? {
-          subject: kind === 'proof' ? `Order no. ${custNo(order.number, 'en')}: please approve your proof` : `Order no. ${custNo(order.number, 'en')}: a change is needed before we make it`,
-          lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so we can make it.` : `We checked your ${product} and something needs changing before we make it.`,
+          subject: kind === 'proof' ? `Order no. ${custNo(order.number, 'en')}: please approve your proof` : `Order no. ${custNo(order.number, 'en')}: a change is needed before it is made`,
+          lead: kind === 'proof' ? `We have a new proof for your ${product}. Please check and approve it so it can be made.` : `We checked your ${product} and something needs changing before it is made.`,
           button: kind === 'proof' ? 'Check the proof' : 'Open your order',
           noteLabel: 'Message from ebda3:',
           order: 'Your order page:',
@@ -865,7 +865,7 @@ function paymentConfirmed(order, { origin } = {}) {
       paras: [
         ar ? `اتأكدنا من تحويلك ووصلنا المبلغ كامل (${money(due, lang)})، وطلبك رقم ${n} اتدفع.` : `We have confirmed your transfer and received the full amount (${money(due, lang)}). Your order no. ${n} is paid.`,
         extra ? (ar ? `حوّلت ${money(got, lang)}، والـ${money(extra, lang)} الزيادة اتحفظت رصيد لطلبك الجاي.` : `You sent ${money(got, lang)}. The extra ${money(extra, lang)} is saved as credit for your next order.`) : '',
-        ar ? 'هنبدأ نعمل كل قطعة مخصوص ليك.' : 'We will now make each item just for you.', // (#264: printed or made, the same words)
+        ar ? 'كل قطعة هتتعمل دلوقتي مخصوص ليك.' : 'Each item will now be made just for you.', // (#264: printed or made, the same words)
         dlv ? `🚚 ${dlv}` : '',
       ],
       buttons: [[links.track, W[lang].track], [links.invoice, W[lang].invoice]],
@@ -1053,7 +1053,7 @@ function problemAnswered(order, what, { origin } = {}) {
     const state = w.status === 'looking'
       ? (ar ? `بنراجع المشكلة اللي بلّغت عنها${about} دلوقتي، وهنرد عليك.` : `We are looking into the problem you reported${about}, and will get back to you.`)
       : w.status === 'solved' && w.resolution === 'remade'
-        ? (ar ? `هنعملك القطعة${about} من جديد. هتلاقي هي فين في صفحة طلبك، وهنبعتلك لما تتشحن.` : `We are making the piece${about} again for you. Your order page shows where it is, and we will write to you when it ships.`)
+        ? (ar ? `القطعة${about} بتتعمل من جديد مخصوص ليك. هتلاقي هي فين في صفحة طلبك، وهنبعتلك لما تتشحن.` : `The piece${about} is being made again just for you. Your order page shows where it is, and we will write to you when it ships.`)
         : w.status === 'solved' && w.resolution === 'refunded'
           ? (ar ? `رجّعنالك فلوسك عن المشكلة اللي بلّغت عنها${about}.` : `We gave your money back for the problem you reported${about}.`)
           : w.status === 'solved'

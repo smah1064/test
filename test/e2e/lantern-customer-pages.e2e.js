@@ -288,7 +288,7 @@ for (const [lang, size] of [['ar', 'phone'], ['ar', 'desktop'], ['en', 'phone']]
       const page = await open(ctx, link, '#content .proof');
       const read = () => page.evaluate(() => document.getElementById('content').innerText.replace(/\s+/g, ' '));
       let all = await read();
-      assert.match(all, ar ? /إحنا بننفّذ الملف ده بالظبط/ : /We make your piece from exactly this file/);
+      assert.match(all, ar ? /القطعة بتتنفّذ من الملف ده بالظبط/ : /Your piece is made from exactly this file/);
       assert.match(all, ar ? /اللي هيتنفذ/ : /What will be made/);
       assert.match(all, ar ? /ملف التنفيذ/ : /Production file/);
       assert.match(all, ar ? /طريقة التنفيذ/ : /How it is made/);

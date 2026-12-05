@@ -83,7 +83,7 @@ const readStrip = () => {
 };
 
 const LAUNCH = {
-  ar: [['ادفع مقدّمًا', 'فودافون كاش أو إنستاباي'], ['ضمان ٧ أيام', 'نعملهالك تاني أو ترجعلك فلوسك'], ['توصيل خلال يومين', 'بالسريع، أو ٥ أيام للعادي'], ['هتشوف البروفة', 'قبل ما يتطبع']],
+  ar: [['ادفع مقدّمًا', 'فودافون كاش أو إنستاباي'], ['ضمان ٧ أيام', 'بتتعمل تاني أو ترجعلك فلوسك'], ['توصيل خلال يومين', 'بالسريع، أو ٥ أيام للعادي'], ['هتشوف البروفة', 'قبل ما يتطبع']],
   en: [['Pay in advance', 'Vodafone Cash or InstaPay'], ['7-day guarantee', 'Made again or your money back'], ['Delivery in 2 days', 'Express, or 5 days standard'], ['You see the proof', 'before it\'s printed']],
 };
 const norm = (pairs) => pairs.map((p) => p.map((s) => s.replace(/\s+/g, ' ')));
