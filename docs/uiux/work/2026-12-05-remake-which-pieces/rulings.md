@@ -147,3 +147,13 @@ b. **Her page while the first parcel is still on its way** (a state not drawn; i
    the note.
 c. **L1 to L7** of the re-check are applied. L3: a tab left open from before the release gets today's `badRequest`
    sentence. L4: open point 12's proposed sentence "needs Management's yes before it is built".
+
+## 26. After the QA of r30 to r38 (qa-verdict-r30.md: pass with fixes; 5 Dec 2026, 20:10 Cairo time)
+
+a. r36 (one piece) stays as drawn: the radio only, no charge line. The charge line shows only with the pieces field.
+b. In the «عند المطابع والورش» dialog for a plan's job the hint under «أنهي قطع تتعمل تاني؟» is hidden (no new words).
+c. The forced note `hj.bad.notePlanPieces` also says that this part's unchosen pieces count as fine, as
+   `hj.bad.notePieces` does: it is new and Management has not seen it yet, so it is made complete before he does.
+d. The six states of §12.4 with no frame are listed as "not drawn", each with the frame it borrows from.
+e. Names lists and photo sets at these two places follow from R1 and R2 together and are not drawn here (the same
+   field as r24): the card for Management says so plainly.

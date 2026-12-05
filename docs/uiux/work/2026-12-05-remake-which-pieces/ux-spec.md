@@ -665,13 +665,23 @@ who: `production`).
 In both, the order is today's title and note, today's reason field, then **the pieces field** (`.ask-pieces`, as r18:
 `remake.which` «أنهي قطع تتعمل تاني؟», rows capped at the job's count, `remake.total` / `remake.none`), then **«على حساب
 مين؟»** (`paysField`: the printer's or workshop's by default; «علينا إحنا» for Management only), then the charge line
-(`remake.cost.*`, Management only, R4), then today's buttons. A: the dialog gains `paysField` (R0 (c)); the module must be
+(`remake.cost.*`, Management only, R4) **only when the pieces field shows**, then today's buttons. One piece (a mug, one
+pack; r36) gets the radio only, no pieces field and no charge line, as the mug at «اعملها تاني» (r6). (Design-system
+suggestion, not part of this design, a possible later change: a one-piece charge line «+٤٥» for Management when
+«علينا إحنا» is picked; it would need a one-piece form of `remake.cost.*`.) A: the dialog gains `paysField` (R0 (c)); the module must be
 given it as «مشاكل العملاء» is. B: already has it.
 - **Rows:** A, a plain item: every line of the item. A or B, a plan's job: only that part's lines (`plans.partLines`),
   capped at the part's counts. Faulty again (the job is itself a remake): only the remade lines (§10.2).
 - **Names lists and photo sets:** R2's ticks (§11.3: «at the check, the same field, none ticked»), because R1 and R2
   were both approved for the check and a part of a names list is its own rows. A part shows only its rows' names.
 - **Who pays, two makers:** a plan's job names its own printer or workshop (`job.house`), as B does today.
+- **The field's hint (`remake.whichHint` «دول بس اللي هيرجعوا للإنتاج وللمطبعة/الورشة.»):** shown in A for a plain item
+  and in B. **Hidden in A for a plan's job**, where it sat right under `hj.bad.notePlanPieces` («… هترجع لخطة الشغل …») and
+  read as a second place. The note already says where the pieces go, so nothing is lost and no word is added.
+- **The part's unchosen pieces (A for a plan's job, and B):** they count as checked fine, as at a plain item (R1, "the
+  21 good shirts count as done"); only the chosen ones go back to the plan to be sent again; the plan's other parts stay as
+  they are. After saving, the part's cell shows the chosen pieces waiting to be sent again and the rest checked. No new
+  words: `hj.bad.notePlanPieces` and B's note are left as drawn.
 
 ### 12.3 Words
 Untouched: `hj.a.bad`, `hj.bad.title`, `hj.bad.label`, `hj.bad.ok`, `hj.bad.okPlan`, `hj.bad.empty`, `hj.done.redo`,
@@ -714,7 +724,36 @@ B's note «فيها إيه؟ هتتبعت تاني.» stays (it does not say "al
 Sample plan (scratch only): the 23-shirt item split into part A (white and black lines) at Cairo Print House and part B
 (navy, red, heather) at a made-up second workshop.
 
-### 12.6 Open
+**Re-shoot after the QA fixes:** r33 and r38-plan only: remove the hint line under «أنهي قطع تتعمل تاني؟» /
+"Which pieces to make again?". No drawn word changes; nothing else moves.
+
+**Not drawn** (each borrows a drawn part; the card says "the same as rX, not drawn here"):
+| State (§12.4) | Borrows from |
+|---|---|
+| B as Operations | r32 (radio with the maker only, no charge line), in B's dialog as r34 |
+| B, nothing chosen | r37 (`remake.none`, then `remake.pickOne`; `plan.redoAsk` first if the reason is empty) |
+| All chosen, A and B | r30 / r34 with the total at «… من ٢٣» / «… من ١٥»; the whole job or part goes back, as today |
+| Names list / photo set, A and B | r24, r25 and r29 (R2's ticks, none ticked; search above 10); a part shows its rows only |
+| Faulty again, A and B | r18 (only the remade lines, «من ١», `remake.totalRemade`); r27 for names |
+| Server refusal, A and B | r9 (`remake.refused` in the dialog's message line) |
+
+### 12.6 For the build note
+- **Reason field:** A's is a text box (300 characters), B's a one-line field. Today's, left alone. The pieces field and
+  the radio come after it in both.
+- **Three families of titles and buttons** (today's, all kept; change none without the others):
+  | Place | Title | OK button |
+  |---|---|---|
+  | A «عند المطابع والورش» | `hj.bad.title` «إيه المشكلة؟» | `hj.bad.ok` «رجّعها للإنتاج»; a plan's job `hj.bad.okPlan` «رجّعها تتبعت تاني» |
+  | B a plan's part in «الإنتاج» | `plan.redo` «فيها مشكلة» | `plan.redo` «فيها مشكلة» |
+  | The check card in «الإنتاج» | `house.redoAsk` «إيه المشكلة فيه؟ ({house})» | `house.redo` «فيه مشكلة: يتعاد» (`public/js/i18n.js:1993-1994`) |
+- **A's fields gain `paysField(maker)`**, as «مشاكل العملاء» and B already have: `AdminHouseJobs.init` (`public/js/admin.js:5385`)
+  must be given `paysField`, and both of A's sends carry `redoPays`.
+- **Charge line:** only with the pieces field (r3, r30, r31, r33, r34); not for one piece (r36, as r6).
+- **A for a plan's job:** no `remake.whichHint`.
+- **Errors (r37):** the reason's message first, then `remake.pickOne`, in the one message line; focus goes to the first
+  failing field, as today.
+
+### 12.7 Open
 None from the cards and rulings. One builder point, not Management's: a plain item's «فيها مشكلة» at A today sends no
 `redoPays`; with R0 (c) it sends the radio's answer, and the server already refuses «علينا إحنا» from anyone but
 Management (`src/app.js:6839`, `ownerOnly`).

@@ -1,0 +1,71 @@
+/* ==========================================================================================================================
+   #340, finishes on letterheads and folders: the DASHBOARD's shared parts (mock only).
+   Owner: the dashboard's Lot A (prefix da-). Lots db- and dc- link this file and ask Lot A for a change; nobody overrides it.
+   Load it AFTER the dashboard's own styles and AFTER mock/finish.css (the customer's side's: the finish mark, the foil fills).
+   Everything is "proposed (task 2026-12-05-finishes-letterheads-folders)": ds-check-dashboard.md 1.11, a to f.
+   Nothing here restyles an existing class, except the three marked "known gap" (1.11 f and ruling 32).
+   Tokens only: --ink, --ink-2, --ink-3, --line, --accent (the dashboard's own). Light only. Logical properties only.
+   ========================================================================================================================== */
+
+/* ---- a. ol.pass-lines: a numbered line a pass (the order of work, the send list, the Review list, the cost fold).
+   <ol class="pass-lines"><li><span class="pl-n">٢.</span><span class="pl-body"><span class="pl-name">mark + name
+   <span class="pl-sub">second line</span></span><span class="pl-end">end slot</span></span></li></ol>   (D_SHARED.passLines)
+   The number is text (the page's digits), never a CSS counter. Not a control: no hover, no focus. It inherits the host's size. ---- */
+ol.pass-lines { list-style: none; margin: 0; padding: 0; }
+ol.pass-lines > li { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 6px; align-items: start; padding: 7px 0; border-top: 1px solid var(--line); line-height: 1.5; }
+ol.pass-lines > li:first-child { border-top: 0; padding-top: 2px; }
+ol.pass-lines > li:last-child { padding-bottom: 2px; }
+ol.pass-lines .pl-n { min-width: 1.5em; color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
+ol.pass-lines .pl-n:empty { min-width: 0; }
+ol.pass-lines > li:has(.pl-n:empty) { grid-template-columns: minmax(0, 1fr); }
+ol.pass-lines > li:has(.pl-n:empty) .pl-n { display: none; }
+/* the name and the end slot: side by side; under 1000 px the end slot drops under the name when it does not fit */
+ol.pass-lines .pl-body { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; }
+ol.pass-lines .pl-name { min-width: 0; font-weight: 700; color: var(--ink); }
+ol.pass-lines .pl-name .finish-named { vertical-align: top; }
+ol.pass-lines .pl-name .finish-mark { align-self: flex-start; margin-block-start: calc((1.5em - 16px) / 2); }
+/* a line with no pass (printing, lamination, cutting): its name starts where the passes' names start */
+ol.pass-lines .pl-name.is-step > span:first-child { padding-inline-start: 22px; }
+ol.pass-lines .pl-sub { display: block; padding-inline-start: 22px; font-size: 13.5px; font-weight: 400; color: var(--ink-2); }
+ol.pass-lines .pl-end { color: var(--ink-2); font-weight: 400; text-align: end; font-variant-numeric: tabular-nums; }
+ol.pass-lines .pl-end .na-sku { vertical-align: baseline; }
+/* when the end slot has dropped under the name it lines up with the name, not with the mark */
+ol.pass-lines .pl-body > .pl-end { padding-inline-start: 22px; }
+ol.pass-lines .pl-body > .pl-name + .pl-end { margin-inline-start: auto; padding-inline-start: 0; }
+@media (max-width: 999px) { ol.pass-lines .pl-body > .pl-name + .pl-end { margin-inline-start: 22px; } }
+@media (min-width: 1000px) { ol.pass-lines .pl-body { flex-wrap: nowrap; } ol.pass-lines .pl-end { flex: none; } }
+/* muted: a line that is not this step's ("Done in step 1"): the tertiary ink WITH its words, never opacity */
+ol.pass-lines > li.is-muted .pl-n, ol.pass-lines > li.is-muted .pl-name, ol.pass-lines > li.is-muted .pl-end { color: var(--ink-3); font-weight: 400; }
+/* inside a spec's dd the list is plain weight around the names (the dd is 600) */
+.na-panel dl.spec dd ol.pass-lines { font-weight: 400; }
+
+/* ---- b. .pass-thumb: the mask's small picture, a button that opens the large viewer (.na-zoom). 52 x 52.
+   <button type="button" class="pass-thumb" aria-label="كبّر «…»"><canvas></canvas></button>          (D_SHARED.thumb)
+   Never mirrored (a picture of the piece). Its place keeps its size before it loads (.is-empty). ---- */
+.pass-thumb { flex: none; box-sizing: border-box; width: 52px; height: 52px; padding: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; cursor: zoom-in; direction: ltr; }
+.pass-thumb > canvas, .pass-thumb > img { display: block; width: 50px; height: 50px; object-fit: contain; }
+.pass-thumb.is-empty { background: #f1f3f6; cursor: default; }
+.pass-thumb:hover { border-color: #c9ced8; }
+.pass-thumb:focus-visible, .pass-thumb.is-focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* in a row (.na-row) the picture sits at the row's start, at the top of a tall row */
+.na-row > .pass-thumb { align-self: start; }
+
+/* ---- c. .na-sku.is-file: the code look that may wrap (a file's whole name). Always left to right, isolated.
+   <bdi class="na-sku is-file" dir="ltr">1047-letterhead-front_<wbr>02_<wbr>SPOTUV.pdf</bdi>          (D_SHARED.fileHtml) ---- */
+.na-sku.is-file { display: block; white-space: normal; overflow-wrap: anywhere; background: none; padding: 0; color: var(--ink-2); text-align: start; }
+[dir="rtl"] .na-sku.is-file { text-align: right; }
+
+/* ---- e. the askForm field type `checks` (several can be on): a fieldset of label.check-chip in dialog.ask-form.
+   <fieldset class="ask-checks"><legend>المشكلة في إيه؟</legend><label class="check-chip"><input type="checkbox"> …</label>…</fieldset>
+   (D_SHARED.checksField). Ruling 32: the dialog stretches every input to 100%, so the tick box takes the plan editor's 18 px. ---- */
+.ask-form .ask-checks { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.ask-form .ask-checks legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.ask-form .ask-checks label.check-chip { display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 40px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ask-form .ask-checks label.check-chip input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+@media (max-width: 999px) { .ask-form .ask-checks label.check-chip { min-height: 44px; } }
+
+/* ---- f. known gaps met by this work (two one-line rules, no new look) ---- */
+/* the price table's only way into a line, at 44 px on a phone (today 32 px) */
+@media (max-width: 999px) { .fin-prices .fin-link { min-height: 44px; } }
+/* a focus ring for the tick chips and the maker cards (today they have none) */
+label.check-chip:has(:focus-visible), label.sc:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
