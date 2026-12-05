@@ -221,4 +221,12 @@ test('#286 S1: the message: one order unchanged; counted forms of the total line
   const many = (np, no) => { const os = Array.from({ length: no }, (_, i) => ord(`POD-${2000 + i}`)); return msg(Array.from({ length: np }, (_, i) => piece(os[i % no], i))); };
   assert.match(many(5, 3), /\*المجموع:\* ٥ قطع من ٣ طلبات/);
   assert.match(many(12, 11), /\*المجموع:\* ١٢ قطعة من ١١ طلب/);
+  // #345: a calendar whose size was stored with its year after « · » (orders placed before the fix): never « · » beside
+  // a digit in the Arabic message, one piece or several.
+  const cal = (o) => ({ order: o, item: { productName: { en: 'Wall calendar', ar: 'نتيجة حائط' }, color: { name: { en: 'Matte card', ar: 'كارت مطفي' } }, size: { label: { en: '1 calendar · 2027', ar: 'نتيجة واحدة · 2027' } }, position: 1, quantity: 1, options: {} }, design: {}, files: [{ label: 'cal.pdf', url: 'https://x/c' }] });
+  for (const text of [msg([cal(A), cal(B)]), dispatch.whatsappText({ house: { name: 'النور' }, order: A, item: cal(A).item, design: {}, files: cal(A).files, note: '', lang: 'ar', expires: '2026-12-12T00:00:00Z', due: '2026-12-07' })]) {
+    assert.doesNotMatch(text, /[0-9٠-٩]\s*·|·\s*[0-9٠-٩]/, text);
+    assert.match(text, /نتيجة واحدة، ٢٠٢٧/);
+  }
+  assert.match(msg([cal(A), cal(B)], 'en'), /1 calendar · 2027/, 'English keeps its dot');
 });

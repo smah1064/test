@@ -289,6 +289,8 @@ const packCount = (item) => { const en = packCountText(item, 'en'); return en ? 
  * (QA 25 Nov), so the Arabic comma joins them there.
  */
 const colourSize = (color, size, lang) => [pick(color && color.name, lang), pick(size && size.label, lang)].filter(Boolean).join(lang === 'ar' ? '، ' : ' · ');
+/** #345: an Arabic message never keeps a « · » beside a digit (a size stored as «نتيجة واحدة · 2027» before the fix). */
+const noDotByDigit = (text, lang) => (lang === 'ar' ? String(text).replace(/\s*·\s*(?=[0-9\u0660-\u0669])|(?<=[0-9\u0660-\u0669])\s*·\s*/g, '، ') : text);
 
 /**
  * Embroidery: the thread colours in the order they are sewn, named in the message language with their hex
@@ -390,7 +392,7 @@ function jobLines(order, item, design, lang) {
 
 function whatsappText({ house, order, item, design, files, note, lang, expires, due, stage }) {
   const t = T[lang];
-  return [
+  return noDotByDigit([
     t.hello(house.name),
     t.intro,
     '',
@@ -408,7 +410,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     '',
     t.expires(dayText(expires.slice(0, 10), lang)),
     t.thanks,
-  ].join('\n');
+  ].join('\n'), lang);
 }
 
 /**
@@ -441,7 +443,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
   ];
   if (orders.length <= 1) {
     const one = orders[0] || order;
-    return [
+    return noDotByDigit([
       t.hello(house.name),
       t.intro,
       '',
@@ -451,7 +453,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
       '',
       ...pieces.flatMap(block),
       ...tail,
-    ].join('\n');
+    ].join('\n'), lang);
   }
   let i = 0;
   const perOrder = orders.flatMap((o) => {
@@ -463,7 +465,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
       ...mine.flatMap((p) => block(p, i++)),
     ];
   });
-  return [
+  return noDotByDigit([
     t.hello(house.name),
     t.intro,
     '',
@@ -472,7 +474,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
     ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
     ...perOrder,
     ...tail,
-  ].join('\n');
+  ].join('\n'), lang);
 }
 
 function emailBody({ house, order, item, design, files, note, lang, expires, attached, due, stage }) {

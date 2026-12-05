@@ -4315,7 +4315,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const withOptions = (label, options) => {
     if (!options) return label;
     const names = Object.values(options).map((o) => o.name);
-    return { en: [label.en, ...names.map((n) => n.en)].join(' · '), ar: [label.ar, ...names.map((n) => n.ar)].join(' · ') };
+    // (#345: in Arabic the comma joins them: a « · » before «٢٠٢٧» reads as «٠٢٠٢٧».)
+    return { en: [label.en, ...names.map((n) => n.en)].join(' · '), ar: [label.ar, ...names.map((n) => n.ar)].join('، ') };
   };
   /**
    * What comes on top of the product price: embroidery, options such as lamination, and a paper that costs more («أسود
