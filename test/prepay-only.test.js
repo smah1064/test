@@ -288,7 +288,7 @@ test('guarantee texts: English and Egyptian Arabic, the owner\'s rules, no cash 
   assert.match(S['gu.refund.p'][1], /بنفس الطريقة اللي دفعت بيها.*خلال 7 أيام/);
   // The short lines, as agreed (in words that fit every piece, printed, engraved or cut: owner, 28 Nov. QA #4).
   assert.deepStrictEqual(Array.from(S['guar.home']), ['Money-back guarantee if the piece doesn\'t match the design', 'ضمان استرجاع فلوسك لو القطعة مش زي التصميم']);
-  assert.deepStrictEqual(Array.from(S['guar.add'])[1], 'مضمون: لو القطعة مش زي التصميم، نعملهالك تاني ببلاش أو ترجعلك فلوسك.');
+  assert.deepStrictEqual(Array.from(S['guar.add'])[1], 'مضمون: لو القطعة مش زي التصميم، بتتعمل تاني ببلاش أو ترجعلك فلوسك.');
   assert.match(S['guar.orderText'][1], /صوّرها وابعت الصورة مع رقم الطلب \{n\} على واتساب أو الإيميل خلال 7 أيام/);
   // (No card until online payment exists: QA #30.)
   assert.deepStrictEqual(Array.from(S['pay.methods']), ['Pay by Vodafone Cash or InstaPay transfer.', 'ادفع بتحويل فودافون كاش أو إنستاباي.']);
@@ -308,9 +308,9 @@ test('messages: the guarantee (how to use it, with the order number, and its pag
         assert.ok(part.includes('shop@example.test'), 'the shop\'s email');
       }
       if (lang === 'ar') {
-        assert.match(m.text, /صوّرها وابعت الصورة مع رقم الطلب ١٠٠١ على واتساب \(wa\.me\/201011112222\) أو الإيميل \(shop@example\.test\) خلال ٧ أيام من ما الطلب يوصلك، واختار: نعملهالك تاني ببلاش أو ترجعلك فلوسك\. ومش محتاج ترجّع القطعة\./);
+        assert.match(m.text, /صوّرها وابعت الصورة مع رقم الطلب ١٠٠١ على واتساب \(wa\.me\/201011112222\) أو الإيميل \(shop@example\.test\) خلال ٧ أيام من ما الطلب يوصلك، واختار: القطعة تتعمل تاني ببلاش أو ترجعلك فلوسك\. ومش محتاج ترجّع القطعة\./);
       } else {
-        assert.match(m.text, /send a photo of it with your order number 1001 on WhatsApp \(wa\.me\/201011112222\) or by email \(shop@example\.test\) within 7 days of delivery, and choose: we make it again free, or you get your money back\. No need to send the item back\./);
+        assert.match(m.text, /send a photo of it with your order number 1001 on WhatsApp \(wa\.me\/201011112222\) or by email \(shop@example\.test\) within 7 days of delivery, and choose: the item made again free, or your money back\. No need to send the item back\./);
       }
       assert.ok(!codIn(m.text) && !codIn(m.html), m.text);
     }

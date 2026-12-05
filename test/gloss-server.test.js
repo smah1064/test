@@ -112,7 +112,7 @@ test('switched on: the option is served, both sides priced base + 230, layers st
     assert.strictEqual(g.choices[0].price, 0);
     assert.strictEqual(g.choices[2].price['100'], 230);
     assert.strictEqual(biz.raisedGloss, true);
-    assert.strictEqual(biz.glossTeamFee, 50, 'the team\'s fee is served with gloss on (#306 second sheet, F3)');
+    assert.ok(!('glossTeamFee' in biz), 'no team fee: "let our team place it" was removed (Management, 5 Dec 2026, #339)');
     const fold = list.products.find((x) => x.id === 'foldedcards');
     assert.deepStrictEqual(fold.options.map((o) => o.id), ['fold', 'gloss']);
     assert.deepStrictEqual(fold.options[1].choices.map((c) => c.id), ['none', 'cover']);
@@ -172,13 +172,8 @@ test('switched on: papers, laminations and sides gloss does not allow are refuse
     await refused(await s.create(foldBody({ color: 'pearl', options: { gloss: 'cover' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } })), 'pearl');
     const ok = await s.create(foldBody({ color: 'matte', options: { gloss: 'cover' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } }));
     assert.strictEqual(ok.status, 201, await ok.clone().text());
-    // The matte black card («أسود مطفي», #306 second sheet, B1-B4): black printed on the matte white card, so gloss works on it
-    // ("Gloss works on black (it is matte)"). It is built switched off: Management turns it on in «المنتجات» first.
-    const owner = (await (await s.post('/api/admin/login', { password: 'secret' })).json()).token;
-    const on = await fetch(`${s.base}/api/admin/catalog/bizcards`, { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${owner}` }, body: JSON.stringify({ colors: {} }) });
-    assert.strictEqual(on.status, 200, await on.clone().text());
-    const black = await s.make(bizBody({ color: 'black', options: { gloss: 'front', lamination: 'matte' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } }));
-    assert.strictEqual(black.price, 150 + 180 + 40, 'gloss on black: the card, the gloss and the black paper\'s price (a SAMPLE)');
+    // (No black business card: Management, 5 Dec 2026, #339. A black card on business cards is refused as an unknown paper.)
+    assert.strictEqual((await s.create(bizBody({ color: 'black', options: { gloss: 'front', lamination: 'matte' }, sides: { front: s.SIDE } }))).status, 400);
     // QA #322, switched on: a list is no gloss choice either (refused, never read as "front").
     for (const gloss of [['front'], 2]) {
       const r = await s.create(bizBody({ options: { gloss, lamination: 'matte' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } }));
