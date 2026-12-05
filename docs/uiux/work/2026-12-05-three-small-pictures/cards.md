@@ -9,7 +9,7 @@ below comes from the spec, not from the pictures. Everything between the two lin
 **Three small fixes on «الإنتاج», drawn now because you said "Dont wait for the reset".**
 **Reply with "yes for all", or a no for any of them by its number (R1, R2, R3a, R3b).**
 **A yes approves the design only. It goes to the main chat for building only after you also say "send it".**
-**The pictures are in Arabic on a phone; each has an English twin and a computer twin.**
+**The pictures are in Arabic on a phone; each has an English twin, and all but two have a computer twin.**
 
 ## R1. Should «الإنتاج» show the orders nobody paid and the transfers to check as two tiles and two lists?
 
@@ -50,14 +50,14 @@ below comes from the spec, not from the pictures. Everything between the two lin
   دلوقتي. الباقي لسه متعلّم: بعد دي اضغط «ابعتهم مع بعض» تاني.» / "Opened “…” on its own: the blanks of these pieces
   can't go in one send yet. The rest stay ticked: after this one, press “Send them together” again."
 - **Your yes also covers:** the other pieces stay ticked, as you approved in card 23. After this piece is sent, the bar
-  shows the rest («قطعتين متعلّمين» / "2 ticked") and the button opens the next one, with the same line while two or
-  more remain. Closing the panel without sending keeps every tick. With one piece ticked, no line.
+  shows the rest («قطعتين متعلّمين» / "2 ticked", or «قطعة واحدة متعلّمة» / "1 ticked" as in the picture) and the button opens the next one, with the same line while two or
+  more remain. With one piece ticked, no line. (Closing the panel without sending keeps every tick: not drawn.)
 - **Changes something you approved?** No: cards 4, 21 and 23 stay as approved. The line only explains it.
 - **We recommend:** yes.
 - **Effort:** small.
 - **Pictures:** `q2a-before-ar-360.webp` BEFORE: the panel with no word why · `q2b-after-ar-360.webp` AFTER: the line at
-  the top · `q2c-after-closed-ar-360.webp` AFTER: panel closed, the pieces still ticked · `q2d-after-three-ar-360.webp`
-  AFTER: three ticked, the first opened alone.
+  the top · `q2c-after-closed-ar-360.webp` AFTER: the first piece sent (a simulation), the other piece still ticked, the bar «قطعة واحدة متعلّمة» · `q2d-after-three-ar-360.webp`
+  AFTER: three ticked, the first opened alone (the three ticks are seen in the computer picture; on the phone the panel covers them).
 
 ## R3. Should the team be told before «إرسال» / "Send", not after?
 
@@ -70,7 +70,7 @@ orders together is still not possible; this only says so earlier.
   واحد تتبعت مع بعض.»
 - **After:** as soon as pieces of a second order are ticked, the bar says «دلوقتي بس قطع طلب واحد تتبعت مع بعض. شيل
   علامات قطع الطلبات التانية عشان تكمّل.» / "Pieces of one order only can be sent together for now. Untick the pieces
-  of the other orders to go on." and «ابعتهم مع بعض» is greyed. Untick them, and the button turns on.
+  of the other orders to go on." and «ابعتهم مع بعض» is greyed. Untick them, and the button turns on (not drawn).
 - **Your yes also covers:** nothing is unticked for the team. «شيل العلامات» / "Untick all" works as today. The greyed
   button can still be reached from the keyboard and read aloud with the reason. The server's refusal stays as a
   backstop. If you later approve card 4's rule for pieces of several orders, this greyed state goes.

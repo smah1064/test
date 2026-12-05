@@ -35,3 +35,96 @@ Checked against: brief.md, ux-spec.md, rulings.md, ds-check.md, notes.md, mock/*
 ## States asked for
 - Before and after for all three pictures, 360 and 1366, Arabic and English: present. Zero counts for each half of Picture 1: present. Keyboard focus on the disabled button: present (q3a-after-focus). Missing: the ticked list for Pictures 2 and 3A (finding 1) and the filter-on state (finding 3).
 - The four q3a-before frames are being re-shot and were not judged.
+
+---
+
+## Re-confirmation (5 Dec)
+
+Checked: ruling 7 to 10, the spec's last section, notes.md, the mock scripts' sentences, and the Arabic 360 frames q1b, q1b2, q1c-zero-unpaid, q1d-filter-check, q2c, q2d, q3a-after, q3b-after and the English q3a-after-focus (words and the wrapped button), plus 1366 twins of q1b-en, q2d.
+
+### 1. Earlier findings
+- Finding 1 (must-fix, ticks not visible): **fixed.** q3a-after (ar/en, 360 and 1366) shows POD-1029 and POD-1030 ticked above the bar; q2d-after-three-ar-1366 shows the three ticks behind the panel and the bar «٣ متعلّمين»; q2c-after-closed-ar-360 shows the other piece ticked with the bar. At 360 the panel itself covers the list (q2b, q2d), so the ticks are seen only in q2c and the 1366 twins: accepted, as long as the card's caption says so (cards Row 3 and Row 4).
+- Finding 2 (group heading against tile): **fixed.** q1b-after-ar-360 and -en-1366: two groups, «مستني الدفع» (3 rows) and «تحويلات للمراجعة», each with its own lead line; q1c-zero-unpaid shows only the second group.
+- Finding 3 (filter-on state): **fixed.** q1d-filter-check-ar-360: tile pressed, «بتعرض: التحويلات اللي للمراجعة بس (طلبين)», «اعرض الكل ✕», only the second group.
+- Finding 4 (split line): **fixed by ruling 7**: the line is gone.
+- Finding 5 (note box inset): **fixed.** q2d-after-three-ar-360 and -1366: the note spans the panel's text column.
+- Finding 6 (next step in the note): **fixed.** The clause «بعد دي اضغط «ابعتهم مع بعض» تاني» is on q2d, word for word with the spec.
+- Finding 7 (announcement and way out): **fixed in words**: q3a-after-ar-360 and q3a-after-focus-en-360 carry both sentences in one block; `role="status"` is stated in notes.md and cannot be seen in a PNG, so the builder must keep it.
+- Finding 8 (greyed chip contrast): **fixed.** q3b-after-ar-360: the reason sits outside the dimmed chip at full contrast.
+- Notes 9 to 12: **carried unchanged** (both payment tiles off the first phone screen, q1b2-after-first-screen; Management frame not drawn by ruling; card 4's rule; the 360 bar is now two rows, about 149 px, buttons 44 px or taller, the English «Send them together» wraps to two lines inside its button and stays legible, q3a-after-focus-en-360).
+
+### 2. cards.md against the frames
+Every quoted sentence in R1, R2, R3a and R3b (the group lead lines, the filter line, the note, the bar's two sentences, the e-mail reason and the sentence under the chips) is word for word on a frame in Arabic, and the English twins match mock/t-p1.js and mock/t-p23.js. The numbers 3 and 2 match q1b (tiles and rows); the bar counts match q2c («قطعة واحدة متعلّمة»), q2d-1366 («٣ متعلّمين») and q3a («قطعتين متعلّمين»). All frames named exist, **except that the cards name them as `.webp` and the folder holds `.png`**: fine only if the publishing step converts them; otherwise the names are wrong (decision for the chief of staff, no row). What is wrong:
+
+### Row 1. cards.md
+R2 promises "closing the panel without sending keeps every tick", which no frame shows (q2c is after sending).
+OLD:
+```
+  more remain. Closing the panel without sending keeps every tick. With one piece ticked, no line.
+```
+NEW:
+```
+  more remain. With one piece ticked, no line. (Closing the panel without sending keeps every tick: not drawn.)
+```
+
+### Row 2. cards.md
+R2 quotes the bar «قطعتين متعلّمين» / "2 ticked" after the first piece is sent, but the frame (q2c) shows one piece left and the bar «قطعة واحدة متعلّمة».
+OLD:
+```
+/ "2 ticked") and the button opens the next one
+```
+NEW:
+```
+/ "2 ticked", or «قطعة واحدة متعلّمة» / "1 ticked" as in the picture) and the button opens the next one
+```
+
+### Row 3. cards.md
+Caption of q2c says "panel closed, the pieces still ticked"; the frame is a simulation of the first piece sent, with one other piece still ticked.
+OLD:
+```
+AFTER: panel closed, the pieces still ticked
+```
+NEW:
+```
+AFTER: the first piece sent (a simulation), the other piece still ticked, the bar «قطعة واحدة متعلّمة»
+```
+
+### Row 4. cards.md
+Caption of q2d: on the phone frame the panel covers the three ticks; they are seen only in the computer twin.
+OLD:
+```
+AFTER: three ticked, the first opened alone.
+```
+NEW:
+```
+AFTER: three ticked, the first opened alone (the three ticks are seen in the computer picture; on the phone the panel covers them).
+```
+
+### Row 5. cards.md
+The owner's line says each picture has a computer twin; q1b2-after-first-screen and q2c-after-closed are phone only.
+OLD:
+```
+each has an English twin and a computer twin.
+```
+NEW:
+```
+each has an English twin, and all but two have a computer twin.
+```
+
+### Row 6. cards.md
+R3a: "Untick them, and the button turns on" is a behaviour no frame shows.
+OLD:
+```
+Untick them, and the button turns on.
+```
+NEW:
+```
+Untick them, and the button turns on (not drawn).
+```
+
+### 3. New in the redraw that Management could misread (not card rows; UI designer or design-system specialist)
+- **Should-fix.** The two groups do not look alike: in q1b-after-ar-360 and q1b-after-en-1366 the «مستني الدفع» rows sit in one card with dividers, while the «تحويلات للمراجعة» rows (q1c-zero-unpaid-ar-360, q1d-filter-check-ar-360) are separate cards. Same kind of list, two shapes: use the first group's markup for both.
+- **Note.** q3b-after-ar-360: the reason «(واحدة واحدة بس)» now floats at the far side of the row, away from the greyed chip, and may read as stray text; keep it beside the chip.
+- **Note.** Both payment tiles are off the first phone screen with no edge cue (q1b2); the R1 card says so.
+
+Ready for Management: **yes, after Rows 1 to 6 are applied** (the `.webp` against `.png` naming and the group-card shape are for the chief of staff and the UI designer to settle; neither changes what Management is asked).
