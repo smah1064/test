@@ -154,7 +154,7 @@ test('Management (Arabic, computer): the gifts in the order panel; a gift taken 
   assert.strictEqual(await pack.locator('.pack-items [data-gift-tag]').count(), 2);
   // (#271: the count says what goes in the box, the gift extras too; QA #326: in pieces, not lines: an extra of 2
   // keychains is 2, a piece of 3 copies is 3.)
-  const g = (await (await asOwner('/api/admin/queue')).json()).gather.find((x) => x.orderId === S.order.id);
+  const g = (await asOwner('/api/admin/queue')).gather.find((x) => x.orderId === S.order.id);
   const pieces = g.items.reduce((n, x) => n + Math.max(1, Number(x.copies) || (x.quantities || []).reduce((m, l) => m + Number(l.qty), 0) || 1), 0)
     + (g.extras || []).reduce((n, x) => n + Math.max(1, Number(x.qty) || 1), 0);
   const counted = await page.evaluate((n) => POD.plural('gather.pieces', n), pieces);
