@@ -2,7 +2,7 @@
    New part `.ask-pieces` (an askForm field type `pieces`); the stepper reuses the shop's `.qty-step` look (styles.css
    1654-1657). Tokens only: --line, --ink, --ink-2, --ink-3, #eceef3 (.na-note). Logical properties only (RTL/LTR). */
 .ask-pieces { border: 0; padding: 0; margin: 10px 0 12px; min-width: 0; display: grid; gap: 6px; }
-.ask-pieces > legend { padding: 0; margin-bottom: 2px; font-weight: 600; color: var(--ink); }
+.ask-pieces > legend { padding: 0; margin-bottom: 2px; font-weight: 700; color: var(--ink); }
 .ask-pieces .ap-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
 /* The rows scroll by themselves, so the dialog's title, «على حساب مين؟» and its buttons stay in view (the one change to
    the dialog's behaviour, ds-check 3.5). */
@@ -23,7 +23,14 @@
 .ask-pieces .qty-step .btn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: inline-grid; place-items: center; font-size: 20px; font-weight: 700; line-height: 1; color: var(--ink); }
 .ask-pieces .qty-step .btn:disabled { opacity: .3; cursor: default; }
 .ask-pieces .qty-step .qty-n { display: inline-grid; place-items: center; min-width: 40px; height: 44px; border-inline: 1px solid var(--line); font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--ink); }
-.ask-pieces .ap-row:not(.is-on) .qty-n { color: var(--ink-3); font-weight: 400; }
+.ask-pieces .qty-step .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* zero vs picked (consistency check): the zero stays readable (the Arabic «٠» at 400 in --ink-3 read as a speck): 700 in
+   --ink-2; a picked count is --ink and its stepper's border darkens to --ink-3, so a picked line stands out by two cues. */
+.ask-pieces .ap-row:not(.is-on) .qty-n { color: var(--ink-2); font-weight: 700; }
+.ask-pieces .ap-row.is-on .qty-step { border-color: var(--ink-3); }
+.ask-pieces .ap-row.is-on .qty-step .qty-n { border-inline-color: var(--ink-3); }
+/* the colour dot (quantities.css's own, which the order page does not load): one copy, here */
+.ask-pieces .qty-dot { display: inline-block; flex: none; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .22); vertical-align: middle; }
 .ask-pieces .ap-total { font-weight: 700; color: var(--ink); }
 .ask-pieces .ap-total.na-note { color: var(--ink); }
 .ask-pieces .ap-after { margin: 0; }
@@ -33,3 +40,13 @@
   .ask-pieces .ap-head .ap-h-of { display: block; text-align: center; }
   .ask-pieces .ap-of { text-align: center; }
 }
+
+/* ---- Dashboard dialogs (askForm) that hold .ask-pieces: add the class `pieces-fit` to the <dialog> (PiecesMock.fit(dlg)).
+   The dialog keeps to the screen and scrolls as a whole; its two buttons stay at its foot; the rows scroll in 40vh (above).
+   New with .ask-pieces (ds-check 3.5). Not for the customer's .help-sheet: it scrolls its own body already. */
+body.na dialog.ask-form.pieces-fit, dialog.ask-form.pieces-fit { max-height: calc(100dvh - 24px); overflow-y: auto; padding-bottom: 0; }
+body.na dialog.ask-form.pieces-fit .ask-form-btns, dialog.ask-form.pieces-fit .ask-form-btns { position: sticky; bottom: 0; z-index: 2; background: #fff; margin: 8px 0 0; padding: 12px 0 16px; border-top: 1px solid var(--line); }
+/* Buttons sized to their words (one line: «اعمل قطعة واحدة تاني», «فيه مشكلة: يتعاد»): on every `pieces-fit` dialog, and on
+   any other askForm dialog with the class `ask-btns-words`. */
+body.na dialog.ask-form.pieces-fit .ask-form-btns .btn, body.na dialog.ask-form.ask-btns-words .ask-form-btns .btn,
+dialog.ask-form.pieces-fit .ask-form-btns .btn, dialog.ask-form.ask-btns-words .ask-form-btns .btn { flex: 1 1 auto; white-space: nowrap; }

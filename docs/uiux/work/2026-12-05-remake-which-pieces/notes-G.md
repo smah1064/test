@@ -90,3 +90,29 @@ ux-spec §5), `mock/g-frames.js` (each frame), `mock/g-run.sh` (all, with the fo
 - r6 is literally today's dialog: the "one piece: no extra step" design is "no change".
 - The 1366 frames of r4 and r8 are shown scrolled to the dialog's foot (where the charge and the blank lines are); the top of
   the same dialog is r3-step-ar-1366.
+
+## 6. Fixes after the consistency check (ds-consistency.md, 5 Dec)
+What changed in `mock/pieces-shared.css` / `.js` (F and H: re-shoot every frame that shows the field or a dialog with it):
+1. **Focus ring** on − / +: `.ask-pieces .qty-step .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }`
+   (F's rule, the site's own ring look). F: delete it from `f-pieces.css`. It shows with the keyboard only; my frames are
+   pointer frames, so it is not visible in them (F's r11-error shows it).
+2. **Colour dot**: one `.ask-pieces .qty-dot` rule (12 px, round, `rgba(0,0,0,.22)` border, `flex: none`). F: delete both
+   `.help-sheet .ask-pieces .qty-dot` lines.
+3. **Legend** weight 600 → **700** (D2). **Hint** stays `--ink-2` (F: delete the `--ink-3` override).
+4. **Zero vs picked**: a zero is 700 in `--ink-2` (the Arabic «٠» no longer a speck); a picked count is `--ink` 700 **and** its
+   stepper's border (and the number's dividers) darken from `--line` to `--ink-3`: two cues, colour and outline.
+5. **One "dialog keeps to the screen" rule: class `pieces-fit`** on the `<dialog class="ask-form">` (or `PiecesMock.fit(dlg)`):
+   `max-height: calc(100dvh - 24px)`, the dialog scrolls as a whole, `.ask-form-btns` sticky at the foot (white, 1 px `--line`
+   on top), rows in 40vh (the field's own rule). H: in r18 replace `h-fit` with `PiecesMock.fit(dlg)` and drop the three
+   `dialog.ask-form.h-fit …` lines (the rows go from 30vh to 40vh, as in r3).
+6. **Buttons sized to their words** (one line): built into `pieces-fit`; for any other askForm dialog add the class
+   `ask-btns-words`. H: r18's «فيه مشكلة: يتعاد» gets it through `pieces-fit`.
+The dialog rules moved out of `g-inj.js` into the shared file; my frames now use `pieces-fit`.
+
+Re-shot, same names: r3 (step ×4, stepend ×2), r3b (+ end), r4 (×3), r5 (+ end), r6, r7 (+ end), r8 (×3), r9 (none,
+noneend, refused). Every one: `scrollWidth` = its width, no console errors. r1 and r2 do not show the field: not re-shot.
+Sign-in passwords now come only from the environment (`MOCK_MGMT_PW`, `MOCK_OPS_PW`, `ADMIN_PASSWORD`) in every g- script.
+
+### New part names, proposed (task 337), for design-system.md
+`.ask-pieces` (field type `pieces` of askForm) with `.ap-rows`, `.ap-head`, `.ap-h-line`, `.ap-h-of`, `.ap-h-again`, `.ap-grp`,
+`.ap-row` (`.is-on`), `.ap-line`, `.ap-of`, `.ap-total`, `.ap-hint`; dialog modifiers `pieces-fit` and `ask-btns-words`.

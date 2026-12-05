@@ -26,7 +26,7 @@ async function design(body) {
   return id;
 }
 (async () => {
-  const lg = await call('POST', '/api/admin/login', { password: 'pw' }); const T = { Authorization: 'Bearer ' + lg.b.token };
+  const lg = await call('POST', '/api/admin/login', { password: process.env.ADMIN_PASSWORD }); const T = { Authorization: 'Bearer ' + lg.b.token };
   console.log('login', lg.s);
   console.log('pay', (await call('PUT', '/api/admin/pay-settings', { wallet: '01000000000', instapay: 'ebda3@instapay', holdHours: 24 }, T)).s);
   const ops = await call('POST', '/api/admin/staff', { name: 'Ahmed', username: 'ahmed', roles: ['operations'], password: process.env.MOCK_OPS_PW }, T); console.log('ops', ops.s, ops.b.code || '');

@@ -23,12 +23,9 @@ const NEW = {
 function pageInject(cfg) {
   const N = cfg.N; const fill = (s, p) => s.replace(/\{(\w+)\}/g, (_, k) => (p[k] == null ? '' : p[k]));
   if (!document.getElementById('g-pieces-css')) { const st = document.createElement('style'); st.id = 'g-pieces-css'; st.textContent = cfg.css + `
-    /* new with .ask-pieces (ds-check 3.5): the dialog keeps to the screen and its two buttons stay at its foot */
-    body.na dialog.ask-form.g-has-pieces { max-height: calc(100dvh - 24px); overflow-y: auto; padding-bottom: 0; }
-    body.na dialog.ask-form.g-has-pieces .ask-form-btns { position: sticky; bottom: 0; z-index: 2; background: #fff; margin: 8px 0 0; padding: 12px 0 16px; border-top: 1px solid var(--line); }
     body.na dialog.ask-form .g-cost, body.na dialog.ask-form .g-short { margin: 0 0 10px; }
     body.na dialog.ask-form .g-before { margin: -2px 0 0; }
-    body.na dialog.ask-form.g-has-pieces .ask-form-btns .btn { flex: 1 1 auto; white-space: nowrap; }`; document.head.appendChild(st); }
+`; document.head.appendChild(st); }
   if (!window.PiecesMock) (0, eval)(cfg.js);
   const lineWords = (l, n) => `${[l.color ? l.color.name : '', l.line].filter(Boolean).join(' ')} ×${POD.num(n)}`;
   const picked = (cfg.lines || []).filter((l) => (cfg.pick || {})[l.key]).map((l) => lineWords(l, cfg.pick[l.key])).join(POD.lang === 'ar' ? '، ' : ', ');
@@ -46,13 +43,13 @@ function pageInject(cfg) {
   // ---- the dialog ----
   if (cfg.dialog) {
     const dlg = [...document.querySelectorAll('dialog.ask-form[open]')].pop(); if (!dlg || dlg.dataset.g) return 'no dialog';
-    dlg.dataset.g = 1; dlg.classList.add('g-has-pieces');
+    dlg.dataset.g = 1;
     const form = dlg.querySelector('form'); const note = form.querySelector('h3 + p.muted'); const radios = form.querySelector('.ask-radios');
     const ok = form.querySelector('.ask-form-btns [value=ok]'); const msg = form.querySelector('.ask-form-msg');
     if (note) note.textContent = N['prb.remakeNotePieces'];
     // the order number never breaks (rule 4): today's title broke «POD-» / «1001» on a phone
     const h3 = form.querySelector('h3'); if (h3) h3.innerHTML = h3.innerHTML.replace(/\u2066?(POD-\d+)\u2069?/, '<bdi style="white-space:nowrap">$1</bdi>');
-    const P = window.PiecesMock; const lang = POD.lang;
+    const P = window.PiecesMock; const lang = POD.lang; P.fit(dlg);
     const cost = document.createElement('p'); cost.className = 'na-note g-cost'; let field = null;
     const hints = cfg.unit === 'pack' ? [N['remake.packsOnly']] : [P.words[lang].whichHint].concat(cfg.fromCustomer ? [N['remake.fromCustomer']] : []);
     field = P.build({ lines: cfg.lines, counts: cfg.counts, lang, unit: cfg.unit, legend: cfg.unit === 'pack' ? N['help.howManyPacks'] : undefined, hints,

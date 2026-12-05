@@ -75,5 +75,7 @@
   }
   /** The shop's colour dots for the sample order's colours (the swatches the product uses). */
   const HEX = { white: '#ffffff', black: '#111111', navy: '#1f2a44', red: '#c62828', heather: '#9e9e9e' };
-  window.PiecesMock = { build, count, words: W, HEX };
+  /** A dashboard askForm dialog that holds the field: keeps to the screen, sticky foot, buttons sized to their words. */
+  const fit = (dlg) => { if (dlg) dlg.classList.add('pieces-fit'); return dlg; };
+  window.PiecesMock = { build, count, fit, words: W, HEX };
 })();
