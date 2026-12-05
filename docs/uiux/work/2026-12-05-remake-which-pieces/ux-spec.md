@@ -453,7 +453,7 @@ Code read in the working tree after this afternoon's merge (QA #334 `redoKind`/`
 
 ### 11.2 Her form (J1, these products only)
 Under «أنهي قطعة؟», in place of the counters (§10.6), one question of the same family:
-- **Names list:** «أنهي أسامي فيها المشكلة؟» (each row a tick box). **Photo set:** «أنهي صور فيها المشكلة؟».
+- **Names list:** «أنهي أسماء فيها المشكلة؟» (each row a tick box). **Photo set:** «أنهي صور فيها المشكلة؟».
 - **A names row:** the name as typed (`<bdi dir="auto">`; two lines then «…» until the row is ticked, in full once
   ticked; the full name is always its accessible name, and a `title` on a computer), its row number muted («#١٢»), and its size and colour when the list has them («M، أسود»).
   A pack size adds the pack in words («باكو ١٠٠ كارت»): a ticked name is its whole pack (R0 (b)).
@@ -471,7 +471,7 @@ Under «أنهي قطعة؟», in place of the counters (§10.6), one question o
 - **Same name twice:** both rows show, told apart by «#١٢» / «#٤٠» and their size or colour; she ticks the one she means.
 - **A thumbnail that did not load:** a plain box with «الصورة ٧» and its size; still tickable.
 - **Send:** at least one tick (`help.pickNames` / `help.pickPhotos`), focus to the search box or the first tick box.
-- **Afterwards:** her report card says «الأسامي: منى سامي، يوسف عادل» or «الصور: ٧، ١٢ (نسختين)», the first 3 then «و٤
+- **Afterwards:** her report card says «الأسماء: منى سامي، يوسف عادل» or «الصور: ٧، ١٢» (with 2 copies of 12: «الصور: ٧، ١٢ (نسختين)»), the first 3 then «و٤
   كمان». While the remake runs, the item's line on her order page: «بنعمل تاني: منى سامي، يوسف عادل» / «بنعمل تاني: الصور
   ٧ و١٢» (`help.again.line*`, §10.5, {list} filled as here); the «القطع الجديدة» card and the e-mails use the same {list}.
 
@@ -479,7 +479,7 @@ Under «أنهي قطعة؟», in place of the counters (§10.6), one question o
 - **«اعملها تاني»:** the same dialog; the names or photos field in place of the counters, her ticks filled in and
   changeable; the fixed hint «العميل اختار: …» (§10.8). The search sits outside the rows box (`pieces-fit`, 40vh);
   «اعرض {n} كمان» is the box's last item. **One note only** (no separate chosen line): the total with the names after it,
-  muted, and «شيل الكل» on it: «هتتعمل تاني: اسمين من ٦٠ (منى سامي، يوسف عادل)» / «هتتعمل تاني: صورتين (٣ نسخ) من ٣٦
+  muted, and «شيل الكل» on it: «هتتعمل تاني: اسمين من ٦٠ (منى سامي، يوسف عادل)» / «هتتعمل تاني: صورتين (نسختين) من ٣٦
   (٧، ١٢)». The "you chose" line is her form's only. Nothing ticked:
   `remake.noneNames` / `remake.nonePhotos`. Charge line to Management only (R4), as before.
 - **At the check** («فيه مشكلة: يتعاد», «عند المطابع والورش», R1): the same field, all rows of the item, none ticked.
@@ -488,10 +488,10 @@ Under «أنهي قطعة؟», in place of the counters (§10.6), one question o
   `remake.totalRemade` (§10.14), counted in names or photos («هتتعمل تاني: الاسم ده» for one of one is not needed: the
   counted text reads «اسم واحد من الـ٢ اللي رجعوا»; one of one keeps «القطعة دي»).
 - **The queue row:** «يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)» / «يتعاد: صورتين من ٣٦ (٧، ١٢)», the first 3 then «و٤ كمان».
-- **The check band:** today's band (§3 J3) with its pieces line replaced by «الأسامي: …» / «الصور: …».
+- **The check band:** today's band (§3 J3) with its pieces line replaced by «الأسماء: …» / «الصور: …».
 - **The maker's message (R3):** after `T.redo`, one line in place of «اللون / المقاس» and the part line:
-  names «📋 الأسامي اللي تتعاد بس ({n} من {of}): منى سامي، يوسف عادل.» (the first 10, then «و{more} كمان»); photos
-  «📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم ×١)، ١٢ (١٣ × ١٨ سم ×٢).» The files hold only those («الأسامي اللي تتعاد (PDF،
+  names «📋 الأسماء اللي تتعاد بس ({n} من {of}): منى سامي، يوسف عادل.» (the first 10, then «و{more} كمان»); photos
+  «📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم).» / "📷 Only these photos are remade: 7 (10 × 15 cm), 12 (13 × 18 cm)." (The maker's bracket always gives the size; copies are added only when more than 1: «١٢ (١٣ × ١٨ سم، نسختين)» / "12 (13 × 18 cm, 2 copies)".) The files hold only those («الأسماء اللي تتعاد (PDF،
   صفحة لكل نسخة)», «الصور اللي تتعاد (ZIP، فولدر لكل مقاس)»).
 
 ### 11.4 States
@@ -507,7 +507,7 @@ Counts reuse `buy.names.*` («اسم واحد / اسمين / ٣ أسماء / ١�
 
 | Key | English | Arabic |
 |---|---|---|
-| `help.whichNames` | Which names have the problem? | أنهي أسامي فيها المشكلة؟ |
+| `help.whichNames` | Which names have the problem? | أنهي أسماء فيها المشكلة؟ |
 | `help.whichPhotos` | Which photos have the problem? | أنهي صور فيها المشكلة؟ |
 | `help.copiesBad` | How many copies have the problem? | كام نسخة فيها المشكلة؟ |
 | `help.searchNames` | Look for a name | دوّر على اسم |
@@ -523,20 +523,20 @@ Counts reuse `buy.names.*` («اسم واحد / اسمين / ٣ أسماء / ١�
 | `help.photoNo` | Photo {n} | الصورة {n} |
 | `help.pickNames` | Choose at least one name. | اختار اسم واحد على الأقل. |
 | `help.pickPhotos` | Choose at least one photo. | اختار صورة واحدة على الأقل. |
-| `help.namesGone` | We couldn't open the names list. Try again. | معرفناش نفتح قائمة الأسامي. حاول تاني. |
-| `help.namesLabel` | Names: {list} | الأسامي: {list} |
+| `help.namesGone` | We couldn't open the names list. Try again. | معرفناش نفتح قائمة الأسماء. حاول تاني. |
+| `help.namesLabel` | Names: {list} | الأسماء: {list} |
 | `help.photosLabel` | Photos: {list} | الصور: {list} |
 | `help.andMore` | and {n} more | و{n} كمان |
 | `remake.noneNames` | No name chosen yet, of {of} | لسه ما اخترتش ولا اسم من {of} |
 | `remake.nonePhotos` | No photo chosen yet, of {of} | لسه ما اخترتش ولا صورة من {of} |
-| `remake.namesLine` | Names: {list} | الأسامي: {list} |
+| `remake.namesLine` | Names: {list} | الأسماء: {list} |
 | `remake.photosLine` | Photos: {list} | الصور: {list} |
-| `T.redoNames` | 📋 Only these names are remade ({n} of {of}): {list} | 📋 الأسامي اللي تتعاد بس ({n} من {of}): {list} |
+| `T.redoNames` | 📋 Only these names are remade ({n} of {of}): {list} | 📋 الأسماء اللي تتعاد بس ({n} من {of}): {list} |
 | `T.redoPhotos` | 📷 Only these photos are remade: {list} | 📷 الصور اللي تتعاد بس: {list} |
-| `file.redoNames` | Names to remake (PDF, one page per copy) | الأسامي اللي تتعاد (PDF، صفحة لكل نسخة) |
+| `file.redoNames` | Names to remake (PDF, one page per copy) | الأسماء اللي تتعاد (PDF، صفحة لكل نسخة) |
 | `file.redoPhotos` | Photos to remake (ZIP, a folder per size) | الصور اللي تتعاد (ZIP، فولدر لكل مقاس) |
 
-{count} is `buy.names.*` or `admin.photos.*`; a photo's copies follow in brackets with `qty.copies.*` («(نسختين)»).
+{count} is `buy.names.*` or `admin.photos.*`; a photo's copies follow in brackets with `qty.copies.*` («(نسختين)») only when more than 1 (the copies rule at the end of §11).
 `remake.total`, `remake.totalRemade`, `remake.check.*` and the e-mails take the same counted texts. Search boxes have a
 visible label (the key above), not only a placeholder.
 
@@ -564,7 +564,7 @@ scratched. No Marvel art, no real customers.
 | r20 | Her form, names list of 60: search, 2 ticked, "you chose" line, «اعرض ٥٠ كمان» | ar 360 | sheet |
 | r21 | The same | en 360 | sheet |
 | r22 | Her form, 36 photos: photo 12 (3 copies) ticked, stepper on its second line; photo 30 (2 copies) not ticked; photo 21 failed thumbnail | ar 360 | sheet |
-| r23 | Her report card «الأسامي: …» and the order-page line «بنعمل تاني: منى سامي، يوسف عادل» | ar 360 | sheet |
+| r23 | Her report card «الأسماء: …» and the order-page line «بنعمل تاني: منى سامي، يوسف عادل» | ar 360 | sheet |
 | r24 | Management's step, names, her ticks filled in, search, total, charge line | ar 1366 | sheet |
 | r25 | Management's step, photos, total «صورتين (نسختين) من ٣٦» | ar 360 | sheet |
 | r26 | The maker's WhatsApp, names and photos (two messages) | ar (text), en (text) | sheet |
@@ -585,7 +585,7 @@ scrolls (50vh); digits in either script, any cell matched; «اعرض {n} كما
    the "have the problem" question is hers. Also at the check (R1), as r18.
    | Key | English | Arabic |
    |---|---|---|
-   | `remake.whichNames` | Which names to make again? | أنهي أسامي تتعمل تاني؟ |
+   | `remake.whichNames` | Which names to make again? | أنهي أسماء تتعمل تاني؟ |
    | `remake.whichPhotos` | Which photos to make again? | أنهي صور تتعمل تاني؟ |
 2. **Photos hint: corrected.** Numbers alone read as counts; the hint names them: «العميل اختار: الصور ٧، ١٢» / "The
    customer chose: photos 7, 12" (`remake.customerPick`, {list} = `remake.photosList` «الصور {list}» / "photos {list}").
@@ -599,7 +599,7 @@ scrolls (50vh); digits in either script, any cell matched; «اعرض {n} كما
    |---|---|---|
    | `remake.checkNames.one` | Remake: check this name only | إعادة: افحص الاسم ده بس |
    | `remake.checkNames.two` | Remake: check these 2 names only | إعادة: افحص الاسمين دول بس |
-   | `remake.checkNames.few` | Remake: check these {n} names only | إعادة: افحص الـ{n} أسامي دول بس |
+   | `remake.checkNames.few` | Remake: check these {n} names only | إعادة: افحص الـ{n} أسماء دول بس |
    | `remake.checkNames.many` | Remake: check these {n} names only | إعادة: افحص الـ{n} اسم دول بس |
    | `remake.checkPhotos.one` | Remake: check this photo only | إعادة: افحص الصورة دي بس |
    | `remake.checkPhotos.two` | Remake: check these 2 photos only | إعادة: افحص الصورتين دول بس |
@@ -609,10 +609,30 @@ scrolls (50vh); digits in either script, any cell matched; «اعرض {n} كما
 7. **r26 photo 12 ×1: keep**; it matches her report (§11.8). The spec's «×٢» example in §11.3 is only an example.
    **r22 is corrected to match:** photo 12's stepper shows 1 (it starts at 1), not 2.
 8. **F: her form has no hint line: keep** (the default hint is Management's). **r22 in two shots: keep.** **r23 ticks
-   7 names: keep, with the caption «عينة: ٧ أسامي» / "Sample: seven names"** (it is there to show «و٤ كمان»; the story's
+   7 names: keep, with the caption «عينة: ٧ أسماء» / "Sample: seven names"** (it is there to show «و٤ كمان»; the story's
    two names are r20-r22, r24).
 
 Re-shoot for a word change: G: `r24-ar-1366`, `r24-ar-360`, `r25-ar-360` (legend; hint), `r27-ar-360`, `r27-one-ar-360`
 (legend), and the r29 shots that show the legend (`r29-longoff`, `r29-long`, `r29-twice`, `r29-thumb`, `r29-nomatch`,
 `r29-none`, `r29-more`, ar 360). F: `r22-ar-360` (stepper 1). Unchanged: r20, r21, r23 (caption only), r24/r25 end
 shots, r26, r28.
+
+### Copies rule (ruling 21a)
+A bracket right after a photo's number is **that photo's** copies, and shows only when it is more than 1: «١٢ (نسختين)» /
+"12 (2 copies)". The total of copies appears **only in Management's total line**: «هتتعمل تاني: صورتين (نسختين) من ٣٦
+(٧، ١٢)» / "To be made again: 2 photos (2 copies) of 36 (7, 12)". Everywhere else (her chosen line, her report card, the
+hint, the queue row, the band, the e-mails, the order-page line) a photo with one copy is its bare number. In the story
+(7 and 12, one copy each) the hint reads «العميل اختار: الصور ٧، ١٢» / "The customer chose: photos 7, 12" and her card
+«الصور: ٧، ١٢» / "Photos: 7, 12". The maker's message always gives each photo's size in its bracket and adds the copies
+only when more than 1 («١٢ (١٣ × ١٨ سم، نسختين)»).
+
+### For the build note (R2; rulings 21c and 21d)
+- **Pre-fill:** Management's step opens with her names and photos ticked and her copies set (she saw the print).
+  Management changes them only when they disagree.
+- **"Starts at 1"** applies only to a photo Management ticks newly, and at the check (no customer pick there).
+- **No names after shipping:** today the dashboard gets no names at all once an item has shipped, or once every job of
+  its plan is done: `adminItem` adds `mergeNames` only when `item.status !== 'shipped'` and the plan is not all done
+  (`src/app.js:911-912`). A remake comes after delivery, so all the names of a shipped item must reach Management's step,
+  the check and the queue row.
+- **First 200 only before shipping:** `mergeNames` reads `merge.json` and keeps `rows.slice(0, 200)` (`src/app.js:873-886`,
+  the cut at `881`); a list holds up to 1,000 rows (`MERGE_MAX_ROWS`, `src/app.js:786`). The step needs every row.

@@ -99,8 +99,8 @@ FR.r29 = async (b) => {
 };
 
 // ---- r27 / r28: the queue row and the check (needs g-data-r2-queued for the row, g-data-r2-check for the band and the check) ----
-const BAND = { ar: { check: 'إعادة: افحص الاسمين دول بس', line: 'الأسماء: <bdi>منى سامي</bdi>، <bdi>يوسف عادل</bdi>', why: 'السبب: {reason}', reason: 'الطباعة مش زي التصميم: الطباعة باهتة في اسمين، ٣ و١٨. الباقي تمام.',
-  pays: 'على حساب {house}', src: 'بعد مشكلة من العميل', ofTotal: 'من أصل {pieces}', pieces: '٦٠ قطعة', row: 'يتعاد: اسمين من ٦٠ <span style="display:block">(<bdi>منى سامي</bdi>، <bdi>يوسف عادل</bdi>)</span>', intro: 'افحص كل قطعة: السليمة تروح للتغليف، واللي فيها مشكلة تتعاد.' } };
+const BAND = { ar: { check: 'إعادة: افحص الاسمين دول بس', line: 'الأسماء: <bdi style="display:inline-block">منى سامي</bdi>، <bdi style="display:inline-block">يوسف عادل</bdi>', why: 'السبب: {reason}', reason: 'الطباعة مش زي التصميم: الطباعة باهتة في اسمين، ٣ و١٨. الباقي تمام.',
+  pays: 'على حساب {house}', src: 'بعد مشكلة من العميل', ofTotal: 'من أصل {pieces}', pieces: '٦٠ قطعة', row: 'يتعاد: اسمين من ٦٠ <span style="display:block">(<bdi style="display:inline-block">منى سامي</bdi>، <bdi style="display:inline-block">يوسف عادل</bdi>)</span>', intro: 'افحص كل قطعة: السليمة تروح للتغليف، واللي فيها مشكلة تتعاد.' } };
 function bandInPage(a) {
   const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]); const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
   const T = a.T; const row = document.querySelector(a.queued ? '.queue-row' : '.queue-row.is-making'); if (!row) return 'no row';
@@ -137,7 +137,7 @@ FR.r27 = async (b) => {
     const ta = await p.$('dialog.ask-form[open] textarea'); if (ta) await ta.fill('الاسم لسه باهت');
     console.log(await inPage(p, tickDialog, { kind: 'names', rows: nameRows([2, 17]), ticks, amounts: true, remade: true, keepNote: true, keepOk: true }));
     await p.waitForTimeout(400); await L.save(p, name);
-    if (name === 'r27-ar-360') { await p.evaluate(dlgEnd); await p.waitForTimeout(250); await L.save(p, 'r27-end-ar-360'); }
+    if (name === 'r27-ar-360') { /* at 780 the whole dialog fits (QA R2 issue 9: the end shot was the same file); the end is shot on a 360 × 640 phone, where the dialog scrolls */ await p.setViewportSize({ width: 360, height: 640 }); await p.waitForTimeout(300); await p.evaluate(dlgEnd); await p.waitForTimeout(250); await L.save(p, 'r27-end-ar-360'); }
     await p.context().close();
   }
 };

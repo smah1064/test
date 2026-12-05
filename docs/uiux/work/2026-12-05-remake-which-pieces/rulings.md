@@ -72,7 +72,7 @@ again (`remake.whichNames`, `remake.whichPhotos`), the photos hint names them (�
   file labels), never «أسامي» beside it on one screen. So: «أنهي أسماء فيها المشكلة؟», «أنهي أسماء تتعمل تاني؟»,
   «الأسماء: …». The frames that show the word are re-shot in the same round as the legend change.
 
-## 21. After the QA verdict on R2 (qa-verdict-r2.md: pass with fixes; 5 Dec 2026, about 19:45 Cairo time)
+## 21. After the QA verdict on R2 (qa-verdict-r2.md: pass with fixes; 5 Dec 2026, 19:39 Cairo time)
 
 a. **One rule for copies.** A bracket after a photo's number means that photo's copies, and shows only when it is
    more than 1 («١٢ (نسختين)» = two copies of photo 12). The total of copies appears only in the total line
