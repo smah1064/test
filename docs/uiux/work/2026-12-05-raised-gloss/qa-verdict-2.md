@@ -138,3 +138,47 @@ Checked in cards-2.md and right as written:
 - **cards-2.md:** 17 changes (4 must, 13 should).
 - **Must before Management:** findings 1, 2, 3, 4 and K1 to K4.
 - **Build-file notes:** 3 (stop after a price), 8, 9, 10 and 12.
+
+---
+
+## Final confirmation (5 Dec)
+
+**Verdict: ready for Management.** Nothing blocks. One low caption fix (T4, below) is recommended before sending. If it is not made, the sheet can still go.
+
+**How checked:** I converted every redrawn webp file to PNG and opened the Arabic and English files side by side, with crops where needed. I read cards-2.md as it stands (04:28). I opened all 26 pages in sheets-2/ (built at 04:37, after the last pictures at 04:36), and checked the bottom of every card for its question box.
+
+**The eight must-fixes: all closed.**
+1. **t05a against t04b:** closed. "Gloss only" now shows the name's rectangle plus the disc. "Gloss over the artwork" shows the same two shapes, hatched. This holds in both languages and in the full frame and its crops. Each language's rectangle matches its own overlay (AR about 55/57 px high, EN 29/32). It is the same set of shapes as t04b's ⊘ rectangle and disc.
+2. **Order 1003:** closed. It shows on t03b to t03d EN, t04a in both languages (POD-1003), t05a-1 in both languages and t05d EN. t03a only shows the payment box.
+3. **c02c AR:** closed. It ends «السعر هيبقى ٣٨٠ ج.م.» with one full stop. EN says "The price becomes EGP 380."
+4. **b00 and b01a:** closed. b00 is not in the sheet's manifest or on any page. Its files stay in img/, which is fine. b01a in both languages shows only the name line with its price («الورق: أسود مطفي +٤٠ ج.م.» / "Paper: Matte black +EGP 40") and the swatches. There is no help line and no "then laminated".
+- **K1 to K4:** closed. They are in cards-2.md and on card-00, card-B4-a and -b, and card-T5-a, with crop names and the captions "summary / front / back / your decision" and "part 1 to 4 of 4".
+
+**Pictures the designers had not opened: all fine.**
+- t05a-1-en: Lamination row, «السلوفان» in AR, 1003.
+- t05a-2 in both languages.
+- t04c-en: the save window offers only Send and Cancel.
+- t03a to t03c EN: the lines match T3, and there is no delivery date.
+- t04a-ar: the sign-in row is hidden, approve is greyed with its reason, and there are no amounts.
+- b04b crops 2 to 4: three views per side on black, the edge line «حواف الكارت ممكن يبان فيها خط أبيض رفيع بعد القص.», and two ticks.
+- K10 is correct on b04b-1 and t05a-1: «السلوفان» «مط (داخل في السعر)» / "Lamination: Matte (included)".
+
+**cards-2.md against the final pictures**
+- **Header:** 16 questions, B2 to C2 and F3 to F8. That is 3 + 5 + 2 + 6. "no to the edge line" is offered once.
+- **B1:** a decided note with his words and no picture.
+- **Each decision is asked once:**
+  - F1 and F2 are marked settled.
+  - T1, T4 and T5 point to F3 to F7 instead of asking again.
+  - F8 is about the checkout date. T3's no-date line refers to it and does not ask again.
+- **One caption is no longer true (low; owner: UX designer):**
+  - T4, After 2. The note is a dark bar at the foot of the design area in t04b (AR and EN), not in the top bar.
+  - OLD: "opens her design with her note in the top bar («العميل عايز يلمع: «…»»)"
+  - NEW: "opens her design with her note in a bar under it («العميل عايز يلمع: «…»»)"
+- **All other quotes match the pixels:** B2, B4 (26%, the preview line, the proof rows), T1 to T3, T5, C1, C2 (430 to 260, 430 to 380), and the sums in "What these pictures cannot tell you".
+- **Housekeeping (low; owner: UX designer; not on the sheet):** "Notes for the chief of staff" 1 to 6 are out of date (K17). They are below the owner's part, so they do not reach him.
+
+**sheets-2/:**
+- Nothing stale: no b00, no help line, no 18%, no 1005, no "then laminated", no old prices.
+- Every picture has an AFTER caption that the card's text explains, including the four-part crops.
+- All 16 question cards end with their question box: "The question / We recommend / Effort" on B2 to C2, and the question as the title on F3 to F8.
+- card-00 (header), card-B1 (decided note), notes-a and notes-b agree with cards-2.md.

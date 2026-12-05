@@ -161,7 +161,7 @@ You said yes to the idea (G4): for designs uploaded as one picture, with staff t
   1. **«المراجعة»:** the item carries «العميل طلب إن فريقنا يحط اللمعة», her note under «إيه اللي يلمع», and «مدفوع»
      (or «مستنية الدفع» with «لسه ما اتدفعش: ابدأ لما التحويل يتأكد.»). No amounts on the card. «وافق على الطباعة» is
      greyed, with «العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول.»
-  2. **The editor:** «عدّل التصميم في المحرر» opens her design with her note in the top bar («العميل عايز يلمع:
+  2. **The editor:** «عدّل التصميم في المحرر» opens her design with her note in a bar under it («العميل عايز يلمع:
      «…»»); the team draws the gloss over her picture, with the same checks she has.
   3. **Sending it:** the save window asks «غيّرت إيه (للعميل)» and offers only «ابعته للعميل يوافق» and «إلغاء».
 - **Your yes also covers:** Operations and Management see it; Finance and the storekeeper do not. The server refuses an

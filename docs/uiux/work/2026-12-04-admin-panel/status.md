@@ -270,3 +270,7 @@ What the other chats wrote on our work:
 ## 5 Dec, about 05:55 Cairo: who builds what (Management's new rule)
 
 Editor features (the editor's page, its script and its own files) are built by the «editor» chat on the second account; everything else by the main chat. Our part is unchanged. The #306 build file is re-addressed (see `../2026-12-05-raised-gloss/owner-answers.md`). The second sheet for #306 (black card; "let our team place the gloss") is being drawn.
+
+## 5 Dec, 06:42 Cairo: #306 second sheet ready for Management
+
+`../2026-12-05-raised-gloss/index-2.html` and `sheets-2/` (26 pages, 16 yes/no questions: B2 to C2, F3 to F8). QA: pass with fixes, then "ready for Management" (`qa-verdict-2.md`). B1 was decided by him while it was being finished (black printed on white card; no help line under the paper choices). Waiting for his answers; then the build files, the editor's parts for the «editor» chat and the rest for the main chat.
