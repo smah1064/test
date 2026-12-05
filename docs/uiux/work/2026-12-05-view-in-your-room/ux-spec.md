@@ -32,7 +32,7 @@ Product-page design: the main photo's (`poster`, `canvas`), else the «بتصم�
 
 New keys `ar.*`, written `key` · English · Arabic. `{w}`, `{h}` in the page's digits through `POD.num`; dimensions inside `<bdi>`.
 
-Inside Android AR only: hints, placed, size chip, lost, not found. iPhone strip: under the 3D view. Colour note: 3D tab, room tab, strips.
+Android AR only: hints, placed, chip, lost, not found. Colour note: 3D tab, room tab, strips.
 
 | State | Key · English · Arabic |
 |---|---|
@@ -81,23 +81,22 @@ Inside Android AR only: hints, placed, size chip, lost, not found. iPhone strip:
 
 1. **Size lines.** In «ثلاثي الأبعاد», thin lines along one width and one height edge, labels «٦٠ سم», «١٢٠ سم»; tick «خطوط المقاس» beside «دوران تلقائي», on by default. Same in A, B, C (one window). Every phone with 3D; not inside AR (Android shows the size chip; iPhone shows nothing of ours).
 2. **Change and look again.** A choices row under the view in the 3D and room tabs: size chips (with the `size.extra` price, as on `/design`) and colour swatches; a change here is the page's choice and price. C adds «اطلبه بالمقاس ده». Android: size also changes inside AR (Q2), other choices via «✕» and «بصّ تاني». iPhone: always out of Apple's screen, change, one tap back in.
-3. **A room for every phone.** Tab «في أوضة» (section 5), tap to zoom as in «واقعية»; «حفظ الصورة» saves it. A, B, C; every phone and computer.
+3. **A room for every phone** (and 5: the product page, section 1). Tab «في أوضة» (section 5), tap to zoom as in «واقعية»; «حفظ الصورة» saves it. A, B, C; every phone and computer.
 4. **QR panel.** Beside the room at 1366: code, title, line. B, C at once; A after «اعمل الكود» (Q4). Computers only.
-5. **Product page.** Button under the photo; window with 3D and room (section 1).
 
 Real choices per product (`src/products.js`): `poster` 30×40 / 45×60 cm, frame black, white, oak, walnut (`:336-366`); `canvas` 30×45 / 40×60 / 60×90, `canvaswide` 45×30 / 60×40 / 90×60, edges image wrap, mirror, white, black (`:1349-1396`); depth fixed at 4 cm (`:3580`): **there is no depth choice**. `calligraphypanel` 40×80 / 60×120, four board + letters pairs (`:2962-2985`). `prayermat` one size, one colour (`:840-856`): its row shows only the design note. `mug` 325 / 440 ml, white only (`:295-307`).
 
 ## 5. Sample rooms (drawn in code, free)
 
 **Recommendation: flat front-on drawings (SVG / CSS), a plan from above for the mat, not a three.js room.**
-- More honest: one scale, no perspective, so heights and widths compare exactly.
-- Less work: simple shapes plus the piece's own front picture, and it works on phones with no 3D at all.
+- More honest: one scale, no perspective; sizes compare exactly.
+- Less work: simple shapes plus the piece's front picture; works with no 3D.
 
 | Product | Rooms (first = default) | Known-size things (drawn and labelled) | Where the piece goes |
 |---|---|---|---|
-| `poster`, `canvas`, `canvaswide`, `calligraphypanel` | «الصالة», «أوضة النوم» (chips, `.side-tabs`) | **Living room:** wall 270 cm floor to ceiling, height ruler every 50 cm; 3-seat sofa 200 cm wide, back 85 cm, seat 45 cm; side table 50 cm high; light switch at 120 cm. **Bedroom:** double bed 160 cm wide, headboard 110 cm, mattress top 55 cm; bedside table 55 cm high with a 40 cm lamp | Centred over the sofa or bed, bottom edge 25 cm above its top. Never below 150 cm centre height |
-| `prayermat` | «ركن الصلاة» (one) | Plan from above: floor tiles 60 × 60 cm, a wall line, a pair of slippers 28 cm long | Lying on the tiles, short side to the wall |
-| `mug` | «المكتب» (one) | Front view of a desk top: a 330 ml can 6.6 × 11.5 cm, a pencil 17.5 cm lying | On the desk next to them; drawn at 325 ml (section 11) |
+| `poster`, `canvas`, `canvaswide`, `calligraphypanel` | «الصالة», «أوضة النوم» (chips, `.side-tabs`) | **Living room:** 270 cm wall with a height ruler every 50 cm, sofa, side table, light switch. **Bedroom:** ruler, bed, headboard, mattress, bedside table, lamp. Numbers: section 11 | Centred over the sofa or bed, bottom edge 25 cm above its top. Never below 150 cm centre height |
+| `prayermat` | «ركن الصلاة» (one) | Plan from above: 60 × 60 cm tiles, a wall line, slippers | Lying on the tiles, short side to the wall |
+| `mug` | «المكتب» (one) | Desk top, front view: a 330 ml can, a pencil lying | On the desk next to them; drawn at 325 ml (section 11) |
 
 - Phones (360): the room is cropped at the sides around the piece. Heights stay whole; labels stay readable.
 - The chosen size is said in the caption (`ar.roomCaption`, section 11).
@@ -106,14 +105,13 @@ Real choices per product (`src/products.js`): `poster` 30×40 / 45×60 cm, frame
 ## 6. What stays as today
 
 - Every tab of the window: «واقعية», «على موديل», «قلّب الصفحات», «ثلاثي الأبعاد», «ألوان الطباعة», «اللمعة».
-- «دوران تلقائي», «حفظ الصورة», the drag hint (`pv.drag`), the close button.
-- `#dp-preview` «معاينة ثلاثية الأبعاد» and everything else on `/design`.
+- «دوران تلقائي», «حفظ الصورة», `pv.drag`; `#dp-preview` and the rest of `/design`.
 - The product page photo, gallery, «✏️ عدّل التصميم ده», start choices, ready grid; prices, guarantee and «بيتعمل مخصوص ليك» lines.
 - Every non-pilot product (no button, no room tab); the lanterns' hidden 3D (`preview.js:1430`); clothing.
 
 ## 7. What cannot be done on which phone
 
-Sources: [D] modelviewer.dev docs, [X] modelviewer.dev AR and scene-graph examples, [S] model-viewer source `ar.ts` (all via Context7, current docs; no 4.4.0-only index), [R] the research report.
+Sources (Context7, current docs): [D] modelviewer.dev docs, [X] its AR and scene-graph examples, [S] source `ar.ts`; [R] the research report.
 
 | Limit | Phones | Source |
 |---|---|---|
@@ -130,20 +128,12 @@ Sources: [D] modelviewer.dev docs, [X] modelviewer.dev AR and scene-graph exampl
 
 ## 8. Questions for Management
 
-1. **The button's names:** «شوفه في مكانك» / “View in your room” on phones that can open AR, and «شوفه في أوضة» / “See it in a room” everywhere else. Recommend **yes**: one name would promise the camera to the half of phones that can't open it. Effort: small.
-2. **On Android, change the size inside the camera view** without leaving it (other choices one tap out, as on iPhone)? Recommend **yes**: “does the bigger one fit?” is the main question. Effort: medium.
-3. **Rooms drawn flat in code** (front view; from above for the mat), not 3D rooms or generated photos? Recommend **yes**: exact scale, free, works on every phone. Effort: medium (3D rooms large; photos need a credits estimate first).
-4. **Editor only: the QR code and the in-app «انسخ رابط تصميمك» save the customer's design as a private link** on our site, as «شارك» already does (with the robot check for guests)? Recommend **yes**: without it a computer or in-app visitor can't take their own design to the phone. Effort: medium.
+1. **Button names** «شوفه في مكانك» / “View in your room” where AR works, «شوفه في أوضة» / “See it in a room” elsewhere? **Yes**: one name would promise the camera to half the phones. Small.
+2. **On Android, change the size inside AR** (other choices one tap out)? **Yes**: “does the bigger one fit?” is the main question. Medium.
+3. **Rooms drawn flat in code** (from above for the mat), not 3D rooms or generated photos? **Yes**: exact scale, free, every phone. Medium (3D large; photos need a credits estimate).
+4. **Editor: the QR and «انسخ رابط تصميمك» save the design as a private link**, as «شارك» does (robot check for guests)? **Yes**: otherwise the design can't reach the phone. Medium.
 
-**Your yes also covers:**
-- Android uses Chrome's in-page AR only for the pilot; other Android browsers get the room.
-- The size lines are on by default, with a tick to hide them, and «حفظ الصورة» saves what is shown.
-- «في أوضة» is for every phone, AR phones too.
-- Choices changed in the window change the page's choice and price.
-- The product page shows the photo's design (or the first ready design), first size.
-- The colour note points to «ألوان الطباعة».
-- The frame's outside size and the 15 oz mug's size are shown once measured.
-- The wording here.
+**Your yes also covers:** Chrome-only AR on Android for the pilot (other browsers get the room); size lines on by default with a tick, «حفظ الصورة» saves what is shown; «في أوضة» for every phone; window choices change the page's choice and price; the product page's design and first size; the colour note; sizes shown once measured; the wording here.
 
 ## 9. Frames for the designers
 
@@ -208,7 +198,7 @@ The file:line references above; plus `preview.js:1066,1083,1145-1157,1501`, `pre
 
 {thingSize} is fixed per room (so its gender is too).
 
-**Mug.** The desk always draws the 325 ml mug with its size lines (measured: 8.3 cm wide, 9.7 cm tall without the handle). The 440 ml chip stays. Chosen before it is measured, the caption is replaced by `ar.mug440` · The drawing shows the 325 ml mug; the 440 ml one is a little bigger. · «الرسم بيوري مج الـ ٣٢٥ مل، ومج الـ ٤٤٠ مل أكبر منه شوية.» (then `ar.roomNote`). This line and this case go away once the 440 ml mug is measured: it is then drawn and captioned like the 325 ml.
+**Mug.** The desk always draws the 325 ml mug with its size lines (measured: 8.3 cm wide, 9.7 cm tall without the handle). The 440 ml chip stays. Chosen before it is measured, the caption is replaced by `ar.mug440` · The drawing shows the 325 ml mug; the 440 ml one is a little bigger. · «الرسم بيوري مج الـ ٣٢٥ مل، ومج الـ ٤٤٠ مل أكبر منه شوية.» (then `ar.roomNote`). Once the 440 ml mug is measured, this case goes: it is drawn and captioned like the 325 ml.
 
 **Known-size labels** (`ar.thing.*`; `{n}` in the page's digits, dimension in `<bdi>`). «ارتفاع» / “high” always means from the floor; «عرض» / “wide” is across.
 
@@ -230,4 +220,4 @@ The file:line references above; plus `preview.js:1066,1083,1145-1157,1501`, `pre
 | `ar.thing.can` | 330 ml can: 6.6 cm wide, 11.5 cm tall | «كانز ٣٣٠ مل: عرض ٦٫٦، طول ١١٫٥ سم» | width, and its own height on the desk |
 | `ar.thing.pencil` | Pencil: 17.5 cm long | «قلم رصاص: طوله ١٧٫٥ سم» | length, lying |
 
-**Ruled by the chief of staff.** On phones the room drawing keeps a fixed height of about 420 px; the window scrolls under it and the footer stays at the bottom, so a small piece stays readable. The height ruler shows in the bedroom too (section 5's living-room-only line is replaced).
+**Ruled by the chief of staff.** On phones the room drawing keeps a fixed height of about 420 px; the window scrolls under it and the footer stays at the bottom, so a small piece stays readable. The height ruler shows in the bedroom too (section 5 updated).
