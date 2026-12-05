@@ -371,9 +371,11 @@ test('Management (English, computer): the same in English, from the left; a reas
   await goTab(page, 'orders');
   await goTab(page, 'today');
   const card = page.locator('#tab-today [data-need="problemsOpen"]');
-  await page.waitForFunction(() => { const c = document.querySelector('#tab-today [data-need="problemsOpen"] .n'); return c && c.textContent.trim() === '2'; });
+  await page.waitForFunction(() => { const c = document.querySelector('#tab-today [data-need="problemsOpen"] .na-tag'); return c && c.textContent.trim() === '2'; });
   assert.strictEqual(await card.locator('b').textContent(), 'Customer problems');
-  assert.strictEqual(await card.locator('small').textContent(), '2, 1 waiting over a day');
+  // (Management's «اليوم»: one line, its count red, no hint line: #289.)
+  assert.strictEqual(await card.getAttribute('aria-label'), 'Customer problems, 2');
+  assert.strictEqual(await card.locator('.na-tag.red').count(), 1);
   assert.strictEqual((await page.textContent('#prb-count')).trim(), '2');
   await shot(page, 'today-owner-en-1366');
 
