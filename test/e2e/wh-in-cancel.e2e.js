@@ -184,6 +184,14 @@ test('the storekeeper cancels today\'s note after one question; «+١٠٬٠٠٠�
     const a = (await notes()).find((n) => n.id === N.a.id);
     assert.deepStrictEqual([a.status, a.cancelled.by], ['cancelled', 'محمود حسن']);
     await sideways(page, 'after cancelling');
+    // The home's «آخر الأذونات» says it too: «اتلغى», its number struck, the plus before the number.
+    await page.click('#wh-root [data-wh-view="home"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#wh-root tr')].some((tr) => /IN-0001/.test(tr.textContent) && tr.classList.contains('wh-void')));
+    const home = await page.$$eval('#wh-root tr.wh-void', (trs) => trs.filter((tr) => /IN-0001/.test(tr.textContent)).map((tr) => {
+      const q = tr.querySelector('.wh-lq');
+      return { off: tr.textContent.includes('اتلغى'), struck: q ? getComputedStyle(q).textDecorationLine : '', dir: q ? q.getAttribute('dir') : '', plus: q ? q.textContent.trim().startsWith('+') : false };
+    }));
+    assert.deepStrictEqual(home, [{ off: true, struck: 'line-through', dir: 'ltr', plus: true }]);
     assert.deepStrictEqual(page.errors, []);
   } finally {
     await ctx.close();

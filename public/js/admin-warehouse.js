@@ -613,8 +613,11 @@ window.AdminWarehouse = (() => {
         esc(t('wh.home.lowLine', { shelf: num(x.shelf), res: num(x.reserved), at: num(x.min) })), `<div class="q"><b style="color:${x.available < 0 ? '#b42318' : '#8a5a00'}">${num(x.available)}</b><small>${esc(t('wh.available'))}</small></div>`, `data-wh-item="${esc(m.id)}"`);
     }).join('');
     const atHtml = [...at.entries()].map(([pid, x]) => row(ico('🏭'), esc(placeName(pid) || partyName(pid) || pid), esc(x.lines.slice(0, 3).map((y) => `${lineName(y.m.id, y.l.id)} ×${num(y.q)}`).join(ar() ? '، ' : ', ')), `<div class="q"><b>${num(x.pieces)}</b><small>${esc(t('wh.pieces'))}</small></div>`)).join('');
+    // (#294: a receipt note cancelled stays, quieter, «اتلغى» and its number struck, as in «استلام». #282 item 5: the
+    // signed number left to right, so «+١٢» keeps its plus before the number in Arabic.)
     const latest = (h.latest || []).map((n) => ({
-      cells: [`${noteNo(n.no)} ${noteTag(n.type)}${n.type === 'handover' && n.status === 'pending' ? ` ${tag(t('wh.ws.st.pending'), 'amber')}` : ''}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<span class="n">${esc(noteQty(n))}</span>` : ''],
+      cls: n.status === 'cancelled' ? 'wh-void' : '',
+      cells: [`${noteNo(n.no)} ${noteTag(n.type)}${n.type === 'handover' && n.status === 'pending' ? ` ${tag(t('wh.ws.st.pending'), 'amber')}` : ''}${n.status === 'cancelled' ? ` ${tag(t('wh.tr.st.cancelled'))}` : ''}`, esc(noteSaid(n)), esc(who(n.by)), esc(when(n.at)), seesQty() ? `<bdi class="n wh-lq" dir="ltr">${esc(noteQty(n))}</bdi>` : ''],
     }));
     return `${nums}
       <div class="g2">
