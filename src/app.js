@@ -12143,6 +12143,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             : design.sides.map((sd) => sd.id);
       // (A step: its own sides only, e.g. the embroidered chest, not the printed back.)
       if (step) sideIds = sideIds.filter((id) => step.sides.includes(id));
+      sideIds = format === 'gloss-pdf' ? [] : sideIds.filter((id) => !gloss.isGlossId(id)); // ed: raised gloss (#306): the formats are for the printed sides; each gloss layer goes once, below
       for (const sideId of sideIds) {
         let f;
         try {
@@ -12162,6 +12163,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${partLabel || (FILE_LABELS[format] ? FILE_LABELS[format][lang] : format)}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
       }
     }
+    for (const sideId of gloss.sendSides(design, step)) { // ed: raised gloss (#306): every gloss layer (of this step) as its black K100 mask PDF, once, whatever formats were ticked
+      const f = await makeFile(design, sideId, 'gloss-pdf'); // ed: raised gloss (#306)
+      const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format: 'gloss-pdf' }); // ed: raised gloss (#306)
+      expires = link.expires; // ed: raised gloss (#306)
+      const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name); // ed: raised gloss (#306): «لمعة الأمام» / "Front gloss"
+      files.push({ format: 'gloss-pdf', side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${FILE_LABELS['gloss-pdf'][lang]} · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}`, url: `${siteUrl}/dl/${link.token}` }); // ed: raised gloss (#306)
+    } // ed: raised gloss (#306)
     if (!files.length) throw new HttpError(400, 'houseNoFiles');
     let view = adminItem(order, item, order.items.indexOf(item));
     let msgDesign = design;

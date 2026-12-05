@@ -1141,7 +1141,7 @@
     if (item.kind === 'blank') return ['proof'];
     // A tapered cup: its fan files first (QA 28 Nov: the flat PDF went, which prints as a rectangle).
     if (item.sides.some((sd) => sd.fan)) return ['fan-pdf', 'fan-png', 'fan-mirror', 'preview-pdf', 'pdf', 'png'];
-    const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))];
+    const procs = [...new Set([item.process, ...item.sides.map((sd) => sd.process)].filter(Boolean))].filter((p) => p !== 'spot-uv'); // ed: raised gloss (#306): no tick for the gloss masks: the server always sends each one, once, as its mask PDF
     // Booklets: all pages in order first and recommended; the printer's machine arranges them for stapling itself
     // (Management, 1 Dec 2026). The arranged file stays for a printer without that.
     if (item.paged) return ['booklet-pdf', 'booklet-imposed', ...(item.pdfSource ? ['source-pdf'] : []), 'preview-pdf'];
