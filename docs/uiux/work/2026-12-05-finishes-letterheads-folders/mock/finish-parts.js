@@ -44,7 +44,7 @@
       const state = plain ? '' : used ? W.t('finish.inUse.short', lang) : price;
       const full = plain ? '' : used ? W.t('finish.inUse', lang) : D.foilColours[id] && o.prices ? W.t('finish.perColour', lang, { price: D.money(o.prices[id], lang) }) : price;
       const tag = off[id] ? '<span class="gloss-tag">' + esc(off[id]) + '</span>' : '';
-      const second = plain ? (tag ? '<span class="fo-state">' + tag + '</span>' : '') : '<span class="fo-state">' + mark(passId) + (tag || '<span>' + esc(state) + '</span>') + '</span>';
+      const second = tag ? '<span class="fo-state is-tag">' + tag + '</span>' : plain ? '' : '<span class="fo-state">' + mark(passId) + '<span>' + esc(state) + '</span></span>';
       return '<button type="button" class="finish-opt" role="radio" data-finish="' + id + '" aria-checked="' + (o.chosen === id && !isOff) + '"' + (isOff ? ' aria-disabled="true"' : '') +
         ' aria-label="' + esc(D.t(D.finishes[id].name, lang) + (full ? ', ' + full : '') + (off[id] ? ', ' + off[id] : '')) + '">' +
         '<span class="fo-name">' + esc(D.t(D.finishes[id].name, lang)) + '</span>' + second + '</button>';

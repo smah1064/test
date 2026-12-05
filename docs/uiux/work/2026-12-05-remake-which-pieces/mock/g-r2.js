@@ -27,8 +27,8 @@ function tickDialog(cfg) {
   const form = dlg.querySelector('form'); const note = form.querySelector('h3 + p.muted'); const radios = form.querySelector('.ask-radios');
   const ok = form.querySelector('.ask-form-btns [value=ok]'); const msg = form.querySelector('.ask-form-msg');
   // paper, no blank of ours (§10.9): the note and the printer's radio without «الخامة السادة»
-  if (note) note.textContent = N['prb.remakeNoteNoBlank'];
-  const sp = form.querySelector('[name=pays][value=house] ~ span'); if (sp) sp.textContent = fill(N['house.paysHouseNoBlank'], { house: '⁨Cairo Print House⁩' });
+  if (note && !cfg.keepNote) note.textContent = N['prb.remakeNoteNoBlank'];
+  const sp = cfg.keepNote ? null : form.querySelector('[name=pays][value=house] ~ span'); if (sp) sp.textContent = fill(N['house.paysHouseNoBlank'], { house: '⁨Cairo Print House⁩' });
   const h3 = form.querySelector('h3'); if (h3) h3.innerHTML = h3.innerHTML.replace(/⁦?(POD-\d+)⁩?/, '<bdi style="white-space:nowrap">$1</bdi>');
   P.fit(dlg);
   const hints = [P.words[lang].whichHint].concat(cfg.pickList ? [fill(cfg.W.pickN, { list: cfg.pickList })] : []);
@@ -89,11 +89,57 @@ FR.r25 = async (b) => {
 // r29 edge states (ar 360): the clamp vs the full name; the same name twice; a failed thumbnail; 60 names with a search; nothing ticked; no match
 FR.r29 = async (b) => {
   await frame(b, 'r29-long-ar-360', { kind: 'names', lang: 'ar', w: 360, ticks: { 2: 1, 17: 1, 26: 1 }, scrollRowsTo: 25 });
+  // the same long name not ticked (ux-spec: two lines then «…»; at 360 the sample's name, and even a 60-character one, fits two lines: notes-G R2)
+  await frame(b, 'r29-longoff-ar-360', { kind: 'names', lang: 'ar', w: 360, scrollRowsTo: 25 });
   await frame(b, 'r29-twice-ar-360', { kind: 'names', lang: 'ar', w: 360, search: 'أحمد', ticks: { 2: 1, 17: 1, 11: 1 } });
   await frame(b, 'r29-nomatch-ar-360', { kind: 'names', lang: 'ar', w: 360, search: 'شريف', focusSearch: true });
   await frame(b, 'r29-thumb-ar-360', { kind: 'photos', lang: 'ar', w: 360, scrollRowsTo: 20 });
   await frame(b, 'r29-none-ar-360', { kind: 'names', lang: 'ar', w: 360, ticks: {}, noneError: true, ends: [['r29-noneend-ar-360', dlgEnd]] });
   await frame(b, 'r29-more-ar-360', { kind: 'names', lang: 'ar', w: 360, more: true, ends: [['r29-moreend-ar-360', rowsEnd]] });
+};
+
+// ---- r27 / r28: the queue row and the check (needs g-data-r2-queued for the row, g-data-r2-check for the band and the check) ----
+const BAND = { ar: { check: 'إعادة: افحص الاسمين دول بس', line: 'الأسامي: منى سامي، يوسف عادل', why: 'السبب: {reason}', reason: 'الطباعة مش زي التصميم: الطباعة باهتة في اسمين، ٣ و١٨. الباقي تمام.',
+  pays: 'على حساب {house}', src: 'بعد مشكلة من العميل', ofTotal: 'من أصل {pieces}', pieces: '٦٠ قطعة', row: 'يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)', intro: 'افحص كل قطعة: السليمة تروح للتغليف، واللي فيها مشكلة تتعاد.' } };
+function bandInPage(a) {
+  const fill = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k]); const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+  const T = a.T; const row = document.querySelector(a.queued ? '.queue-row' : '.queue-row.is-making'); if (!row) return 'no row';
+  // only the remade copies on the chip (×٢), as H's r13 / r16 do for the counter field
+  row.querySelectorAll('.qty-sum .qty-chip > span b').forEach((x) => { x.textContent = POD.num(2); });
+  if (a.queued) { const r = row.querySelector('.jl-redo'); if (r) r.textContent = T.row; return r ? 'row ok' : 'no jl-redo'; }
+  const pill = 'class="pill" style="background:var(--tone-info-bg);color:var(--tone-info-ink);white-space:normal;max-width:100%;overflow-wrap:anywhere;line-height:1.4"';
+  const band = document.createElement('div'); band.className = 'na-note'; band.setAttribute('role', 'note'); band.style.cssText = 'display:grid;gap:6px;margin:8px 0 4px;max-width:560px';
+  band.innerHTML = `<div style="font-weight:700;color:var(--ink);line-height:1.4">${esc(T.check)}</div><div style="color:var(--ink);line-height:1.5"><bdi>${esc(T.line)}</bdi></div>`
+    + `<div style="color:var(--ink-2);line-height:1.5;overflow-wrap:anywhere">${fill(esc(T.why), { reason: '<bdi dir="auto">' + esc(T.reason) + '</bdi>' })}</div>`
+    + `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:2px"><span ${pill}>${fill(T.pays, { house: '<bdi>Cairo Print House</bdi>' })}</span><span ${pill}>${esc(T.src)}</span></div>`;
+  row.querySelector('.job-lines').after(band);
+  const qp = row.querySelector('.jl-order .qty-pieces'); if (qp) { const sep = qp.previousElementSibling; if (sep && sep.classList.contains('jl-sep')) sep.remove(); qp.remove(); }
+  const sum = row.querySelector('.qty-sum'); const of = document.createElement('p'); of.className = 'muted small'; of.style.margin = '2px 0 0'; of.textContent = fill(T.ofTotal, { pieces: T.pieces }); sum.after(of);
+  let h = row.previousElementSibling; while (h && !/^H[1-4]$/.test(h.tagName)) h = h.previousElementSibling;
+  if (!h && row.parentElement) { h = row.parentElement.previousElementSibling; while (h && !/^H[1-4]$/.test(h.tagName)) h = h.previousElementSibling; }
+  const intro = h && h.nextElementSibling; if (intro && intro.tagName === 'P') intro.textContent = T.intro;
+  return 'band ok';
+}
+async function queue(b, { queued }) {
+  const p = await L.open(b, { lang: 'ar', w: 360, h: 1000 });
+  await p.evaluate(() => document.querySelector('[data-tab="queue"]').click()); await p.waitForTimeout(2500);
+  console.log(await p.evaluate(`(${bandInPage.toString()})(${JSON.stringify({ T: BAND.ar, queued })})`));
+  return p;
+}
+const rowClip = (p) => p.evaluate(() => { const row = document.querySelector('.queue-row'); row.scrollIntoView({ block: 'start' }); window.scrollBy(0, -130); const r = row.getBoundingClientRect(); const h = [...document.querySelectorAll('#tab-queue h2, #tab-queue h3')].filter((x) => x.getBoundingClientRect().top < r.top).pop(); const top = Math.max(0, (h ? h.getBoundingClientRect().top : r.top) - 10); return { x: 0, y: top, width: innerWidth, height: Math.min(innerHeight - top, r.bottom + 12 - top) }; });
+FR.r28row = async (b) => { const p = await queue(b, { queued: true }); await p.waitForTimeout(300); await L.save(p, 'r28-row-ar-360', { clip: await rowClip(p) }); await p.context().close(); };
+FR.r28band = async (b) => { const p = await queue(b, { queued: false }); await p.waitForTimeout(300); await L.save(p, 'r28-band-ar-360', { clip: await rowClip(p) }); await p.context().close(); };
+// r27: the check finds them faulty again: only the 2 remade names, none ticked (then one ticked), remake.totalRemade
+FR.r27 = async (b) => {
+  for (const [name, ticks] of [['r27-ar-360', {}], ['r27-one-ar-360', { 2: 1 }]]) {
+    const p = await queue(b, { queued: false }); await p.setViewportSize({ width: 360, height: 780 });
+    await p.evaluate(() => document.querySelector('.queue-row.is-making [data-redo]').click()); await p.waitForTimeout(800);
+    const ta = await p.$('dialog.ask-form[open] textarea'); if (ta) await ta.fill('الاسم لسه باهت');
+    console.log(await inPage(p, tickDialog, { kind: 'names', rows: nameRows([2, 17]), ticks, amounts: true, remade: true, keepNote: true }));
+    await p.waitForTimeout(400); await L.save(p, name);
+    if (name === 'r27-ar-360') { await p.evaluate(dlgEnd); await p.waitForTimeout(250); await L.save(p, 'r27-end-ar-360'); }
+    await p.context().close();
+  }
 };
 (async () => {
   const b = await L.chromium.launch();

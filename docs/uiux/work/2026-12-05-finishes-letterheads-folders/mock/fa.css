@@ -5,7 +5,9 @@ body.fa-sheet { margin: 0; background: var(--bg); color: var(--ink); font-size: 
 .fa-note { margin: 0 8px 10px; font-size: 12px; line-height: 1.5; color: var(--ink-2); }
 .fa-sec { box-sizing: border-box; margin: 0 0 10px; padding: 10px 8px 12px; background: #fff; border-block: 1px solid var(--line); }
 .fa-sec > h2 { margin: 0 0 2px; font-size: 14px; font-weight: 700; line-height: 1.4; }
-.fa-sec > h2 code, .fa-cap code { font: 400 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); direction: ltr; unicode-bidi: isolate; }
+.fa-sheet code { font: 400 12px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-2); direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.fa-tokens { display: grid; gap: 6px; }
+.fa-named code { margin-inline-start: auto; }
 .fa-cap { margin: 12px 0 6px; font-size: 12px; font-weight: 400; line-height: 1.5; color: var(--ink-2); }
 .fa-cap:first-of-type { margin-top: 6px; }
 .fa-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }

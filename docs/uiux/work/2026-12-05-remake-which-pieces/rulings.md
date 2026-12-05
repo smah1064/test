@@ -50,3 +50,14 @@ f. **A ticked photo with several copies starts at 1 copy** (the UX designer's ch
    said in one line; not a separate question.
 g. The gap in today's code (the dashboard gets a names list only before the item ships, and only the first 200) goes
    in the build note.
+
+## 19. The build note (handoff.md), two forced choices ruled (5 Dec 2026, 19:23 Cairo time)
+
+a. **The shipped e-mail's sentence stays passive**, as QA #333 made it on the live site this afternoon (its test
+   refuses «عملنالك» / "We made"), because nothing is made in house (Management, 3 Dec). The picture
+   `r12-email-shipped-many` shows the older active words; the note says so. Management is told in one line when we
+   ask "send it?".
+b. **The maker's WhatsApp message names the problem's kind only**, as the approved picture r14 shows. Her own note
+   stays for the team (queue row, report) and does not go to the printer or workshop.
+c. One order for the charge line: below «على حساب مين؟», as r3, r4 and r8 show. r18 and r18b show it above; the note
+   says the build follows r3.

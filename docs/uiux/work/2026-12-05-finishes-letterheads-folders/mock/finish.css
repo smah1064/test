@@ -74,7 +74,9 @@
 }
 .finish-opt .fo-name { max-width: 100%; font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .finish-opt .fo-state { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--ink-2); white-space: nowrap; }
-.finish-opt .fo-state .gloss-tag { padding: 0 6px; }
+/* a greyed card's reason: the tag has the second line to itself (no mark beside it) and may take two lines («مش على الكارت الأسود») */
+.finish-opt .fo-state.is-tag { white-space: normal; }
+.finish-opt .fo-state .gloss-tag { flex: 0 1 auto; min-width: 0; padding: 0 6px; border-radius: 10px; white-space: normal; text-align: center; }
 /* chosen: the look a chosen card has in a strip today (styles.css 1892) */
 .finish-opt[aria-checked="true"], .foil-sw[aria-checked="true"] { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
 /* greyed: does not go with the paper, limit reached, «عادي» on black, a photo selected (the whole grid) */

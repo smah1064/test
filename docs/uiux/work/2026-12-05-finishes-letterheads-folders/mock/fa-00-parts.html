@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fa-00 · Shared parts: finishes (#340)</title>
+<!-- The parts sheet of #340 (Lot A, prefix fa-): every shared part in every state. Arabic by default; add ?lang=en for English.
+     Built on the site's own CSS (linked, never copied) and its fonts. Prices and packs of 1,000 and more are SAMPLES. -->
+<link rel="stylesheet" href="fa-fonts.css">
+<link rel="stylesheet" href="../../../../../public/css/styles.css">
+<link rel="stylesheet" href="../../../../../public/css/quantities.css">
+<link rel="stylesheet" href="finish.css">
+<link rel="stylesheet" href="fa.css">
+<style>
+  /* this sheet only: parts that live on the editor's design area, shown here in the flow */
+  .fa-stagebar { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .fa-stagebar .method-pill { position: static; display: flex; background: #fff; border-radius: 999px; padding: 0; box-shadow: 0 2px 10px rgba(16,24,40,.12); }
+  .fa-stagebar .method-pill .side-tab { min-height: 44px; border-radius: 999px; white-space: nowrap; }
+  .fa-stagebar .method-pill .side-tab.active { background: var(--ink); color: #fff; box-shadow: none; }
+  .fa-stagebar .finish-chip { position: static; }
+  dialog.move-ask.fa-inline { position: static; margin: 0; width: 100%; max-height: none; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 1px var(--line); }
+  .fa-thumbs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .fa-thumb { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .fa-thumb canvas { border: 1px solid var(--line); border-radius: 8px; flex: none; }
+  .fa-art { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .fa-art figure { margin: 0; text-align: center; font-size: 12px; color: var(--ink-2); }
+  .fa-art canvas { display: block; margin: 0 auto 4px; box-shadow: 0 0 0 1px var(--line); }
+</style>
+</head>
+<body class="fa-sheet">
+<main class="fa-page" id="page"></main>
+<script src="finish-draw.js"></script>
+<script src="finish-data.js"></script>
+<script src="finish-words.js"></script>
+<script src="finish-art.js"></script>
+<script src="finish-parts.js"></script>
+<script src="fa-lib.js"></script>
+<script>
+FA.ready(async function () {
+  const D = FINISH_DATA, FD = FINISH_DRAW, P = FINISH_PARTS, W = FINISH_WORDS, L = FA.lang, page = document.getElementById('page');
+  const p = FA.p, t = FA.t, n = (x) => D.num(x, L);
+  const why = (s) => '<p class="gloss-why">' + P.esc(s) + '</p>';
+  const lh = D.letterhead, fo = D.folder;
+  page.appendChild(FA.el('<h1 class="fa-title">' + p(['Shared parts: finishes on letterheads and folders', 'الأجزاء المشتركة: التشطيبات على الليترهيد والفولدرات']) + '</h1>'));
+  page.appendChild(FA.el('<p class="fa-note">' + p(D.sampleNote) + ' ' + p(['Every part here is proposed (task 2026-12-05-finishes-letterheads-folders).', 'كل جزء هنا مقترح (المهمة 2026-12-05-finishes-letterheads-folders).']) + '</p>'));
+
+  // 1. tokens
+  FA.section(page, ['The foil colours and the black card', 'ألوان الفويل والكارت الأسود'], '--foil-* · --card-black', [
+    { cls: 'fa-tokens', body: Object.keys(D.colours).map((c) => '<span class="fa-named"><span class="foil-disc" data-foil="' + c + '"></span><span>' + p(D.colours[c]) + '</span><code>' + FD.FOILS[c].token + '</code></span>').join('') },
+    { cls: 'fa-ink', body: '<span class="fa-named"><span>' + p(D.papers.black.name) + '</span><code style="color:#fff">--card-black #1d1d1d</code></span>' }
+  ]);
+
+  // 2. the mark
+  FA.section(page, ['The finish mark, 16 px', 'علامة التشطيب، 16 px'], '.finish-mark', [
+    { cap: ['Four marks. The glyph says the material (sparkle: clear gloss; dot: foil). The disc says the height (ring only: flat; a crescent at the lower right: raised).', 'أربع علامات. الرسمة بتقول الخامة (نجمة: لمعة شفافة؛ نقطة: فويل). والدايرة بتقول الارتفاع (حلقة بس: مسطّح؛ هلال تحت على اليمين: بارز).'],
+      cls: 'fa-grid2', body: ['spotuv', 'raisedgloss', 'hotfoil-gold', 'raisedfoil-gold'].map((x) => '<span class="fa-named">' + P.mark(x) + p(D.finishes[x.split('-')[0]].name) + '</span>').join('') },
+    { cap: ['The thirteen passes, in the list\'s fixed order', 'التلاتاشر تشطيب، بترتيب القايمة الثابت'], cls: 'fa-grid2', body: D.passes.map((x) => '<span class="fa-named">' + P.mark(x) + D.passName(x, L) + '</span>').join('') },
+    { cap: ['On the black card (on the canvas only): the disc stays white, the lift turns light', 'على الكارت الأسود (على مساحة التصميم بس): الدايرة بتفضل بيضا، والهلال بيبقى فاتح'], cls: 'fa-ink fa-row', body: D.passes.map((x) => P.mark(x, { on: 'black' })).join('') },
+    { cap: ['The same mark drawn on a canvas by finish-draw.js (white, cream, kraft, black card)', 'نفس العلامة مرسومة على الكانڤاس بـ finish-draw.js (أبيض، كريمي، كرافت، كارت أسود)'], body: (function () {
+      const s = FD.scratch(344, 96, 2);
+      ['white', 'cream', 'kraft', 'black'].forEach((paper, r) => { s.cx.fillStyle = FD.PAPERS[paper].hex; s.cx.fillRect(0, r * 24, 344, 24); D.passes.forEach((x, i) => FD.markOn(s.cx, 16 + i * 26, r * 24 + 11, x, { paper })); });
+      s.cv.style.width = '344px'; s.cv.style.height = '96px'; s.cv.className = 'fa-paper'; return s.cv; })() }
+  ]);
+
+  // 3. the finish card
+  const prices1 = lh.finishPrices[1000], prices5 = lh.finishPrices[5000], pricesF = fo.finishPrices[1000];
+  const logo = p(lh.parts[0].label), band = p(lh.parts[4].label);
+  FA.section(page, ['The finish card: five choices, three by two', 'كارت التشطيب: خمس اختيارات، تلاتة في اتنين'], '.finish-opts · .finish-opt', [
+    { cap: ['A printed part, plain; nothing used yet (1,000 sheets)', 'جزء مطبوع، عادي؛ لسه مفيش تشطيب مستخدم (١٬٠٠٠ ورقة)'], body: P.opts({ partName: logo, chosen: 'plain', prices: prices1 }) },
+    { cap: ['Two finishes already in the design; raised gloss chosen for this part', 'تشطيبين مستخدمين في التصميم؛ اللمعة البارزة مختارة للجزء ده'], body: P.opts({ partName: p(lh.companyShort), chosen: 'raisedgloss', prices: prices1, inUse: ['raisedgloss', 'raisedfoil'] }) },
+    { cap: ['The biggest prices (5,000 sheets)', 'أكبر أسعار (٥٬٠٠٠ ورقة)'], body: P.opts({ partName: band, chosen: 'spotuv', prices: prices5, inUse: ['spotuv'] }) },
+    { cap: ['Greyed: two finishes do not go with the paper (folder on kraft, a sample of the rule). The reason and the way out sit under the cards.', 'باهت: تشطيبين مش مع الورق (فولدر كرافت، مثال للقاعدة). السبب والحل تحت الكروت.'],
+      body: P.opts({ partName: p(fo.parts[0].label), chosen: 'plain', prices: pricesF, off: { raisedgloss: t('finish.tag.not', { finish: p(D.papers.kraft.name) }), raisedfoil: t('finish.tag.not', { finish: p(D.papers.kraft.name) }) } }) +
+        why(t('finish.notWith', { finish: p(D.finishes.raisedgloss.name), paper: p(D.papers.kraft.name) })) + '<button type="button" class="link-btn finish-more">' + t('finish.changePaper') + '</button>' },
+    { cap: ['A photo selected: the whole grid greyed (dashed, never half strength)', 'صورة متحددة: كل الكروت باهتة (خط متقطّع، مش نص قوة)'], body: P.opts({ partName: p(fo.parts[3].label), chosen: 'plain', prices: pricesF, allOff: true }) + why(t('finish.photo')) },
+    { cap: ['A finish-only part: the delete card stands where «عادي» was (an action, outside the group)', 'جزء تشطيب بس: كارت الحذف مكان «عادي» (فعل، بره المجموعة)'], body: P.opts({ partName: p(lh.parts[3].label), chosen: 'hotfoil', prices: prices1, inUse: ['hotfoil'], deleteCard: true, markOf: { hotfoil: 'hotfoil-silver' } }) },
+    { cap: ['On the black card: «عادي» greyed with its tag; hot foil preselected', 'على الكارت الأسود: «عادي» باهت بعلامته؛ بصمة فويل مختارة'], body: P.opts({ partName: p(fo.parts[2].label), chosen: 'hotfoil', prices: pricesF, inUse: ['hotfoil'], off: { plain: t('black.tag') } }) },
+    { cap: ['Focus (keyboard): a 2 px ring, 2 px away', 'التركيز (كيبورد): إطار 2 px بعيد 2 px'], body: (function () { const d = document.createElement('div'); d.innerHTML = P.opts({ head: false, chosen: 'plain', prices: prices1 }); d.querySelector('[data-finish="raisedgloss"]').classList.add('fa-focus'); return d; })() }
+  ]);
+
+  // 4. the named swatch
+  FA.section(page, ['The foil colour: a 28 px disc in a named card', 'لون الفويل: دايرة 28 px في كارت باسمه'], '.foil-sws · .foil-sw', [
+    { cap: ['Raised foil, no colour chosen yet (five colours, one place empty)', 'فويل بارز، لسه مفيش لون مختار (خمس ألوان ومكان فاضي)'], body: P.colours({ finish: 'raisedfoil', price: prices1.raisedfoil }) + why(t('foil.pick')) },
+    { cap: ['Hot foil, six colours: gold chosen; silver already in the design (the tick)', 'بصمة فويل، ست ألوان: الذهبي مختار؛ والفضي مستخدم في التصميم (علامة الصح)'], body: P.colours({ finish: 'hotfoil', price: prices1.hotfoil, chosen: 'gold', inUse: ['silver'] }) + why(t('foil.tickNote')) },
+    { cap: ['The limit reached (a sample: four): colours not in use are greyed; those in use stay', 'الحد اتوصل (مثال: أربعة): الألوان اللي مش مستخدمة باهتة، والمستخدمة زي ما هي'], body: P.colours({ finish: 'raisedfoil', price: prices1.raisedfoil, chosen: 'gold', inUse: ['gold', 'silver'], off: ['rosegold', 'holo', 'glitter'] }) + why(t('finish.max.few', { n: n(4) })) },
+    { cap: ['Without the back link (the computer\'s panel, the move dialog); the price 5,000 sheets', 'من غير زرار الرجوع (لوحة الكمبيوتر، حوار النقل)؛ سعر ٥٬٠٠٠ ورقة'], body: P.colours({ finish: 'hotfoil', price: prices5.hotfoil, back: false, chosen: 'holo' }) }
+  ]);
+
+  // 5. the info rows of the product sheet
+  FA.section(page, ['The rows in the product sheet: information, not switches', 'الصفوف في شيت المنتج: معلومات، مش مفاتيح'], '.finish-rows · .finish-row', [
+    { cap: ['1,000 sheets, nothing used', '١٬٠٠٠ ورقة، مفيش تشطيب مستخدم'], body: P.rows({ prices: prices1 }) },
+    { cap: ['Some used: the real price; a foil names its colours', 'في تشطيبات مستخدمة: السعر الفعلي؛ والفويل بيسمّي ألوانه'], body: P.rows({ prices: prices1, used: { raisedgloss: { price: 900 }, raisedfoil: { price: 2200, colours: ['gold', 'silver'] } } }) },
+    { cap: ['Under 1,000: the tag stands where the price was; never struck through', 'أقل من ١٬٠٠٠: العلامة مكان السعر؛ من غير شطب'], body: P.rows({ prices: prices1, min: D.min }) + why(t('finish.minWhy.sheets', { n: n(1000) })) },
+    { cap: ['A pack with no price for one finish', 'كمية مالهاش سعر لتشطيب واحد'], body: P.rows({ prices: prices1, none: ['raisedfoil'] }) }
+  ]);
+
+  // 6. the finishes block
+  const o1042 = D.orders[1042];
+  FA.section(page, ['The finishes block under an item', 'بلوك التشطيبات تحت المنتج'], '.finish-lines', [
+    { cap: ['Cart, up to three (the black folder)', 'السلة، لحد تلاتة (الفولدر الأسود)'], body: P.lines({ lines: o1042.items[1].lines, fold: true }) },
+    { cap: ['Cart, four: folded past three', 'السلة، أربعة: مطوية بعد التالت'], body: P.lines({ lines: o1042.items[0].lines, fold: true }) },
+    { cap: ['Open', 'مفتوحة'], body: P.lines({ lines: o1042.items[0].lines, fold: true, open: true }) },
+    { cap: ['Names only (the order page; the proof never folds)', 'أسماء بس (صفحة الطلب؛ والبروفة مش بتتطوي)'], body: P.lines({ lines: D.orders[1047].items[0].lines, prices: false }) }
+  ]);
+
+  // 7. the list rows
+  const main = lh.cases.main;
+  FA.section(page, ['The list «التشطيبات في تصميمك»: today\'s rows and one bin button', 'قايمة «التشطيبات في تصميمك»: صفوف النهارده وزرار سلة واحد'], '.finish-list · .finish-bin', [
+    { body: '<div class="summary"><div class="line"><span>' + n(1000) + ' ' + p(lh.unit) + '</span><span>' + D.money(main.pack, L) + '</span></div></div>' +
+      '<ul class="layers finish-list">' + main.passes.map((x, i) => '<li' + (i === 2 ? ' class="active"' : '') + '>' + P.mark(x) + '<span class="l-name"><span class="lname">' + D.passName(x, L) + '</span><small>' + D.partsCount(i === 2 ? 2 : 1, L) + '</small></span><span class="fl-price">' + D.plus(D.price('letterhead', 1000, x), L) + '</span>' +
+        '<button type="button" class="finish-bin" aria-label="' + P.esc(t('finish.removeAll') + ': ' + D.passName(x, L)) + '">' + P.BIN + '</button></li>').join('') + '</ul>' +
+      '<div class="summary"><div class="line total"><span>' + t('finish.total') + '</span><span>' + D.money(main.total, L) + '</span></div></div>' }
+  ]);
+
+  // 8. on the design area: the chip, the greyed half of the pill; the legend
+  FA.section(page, ['On the design area: the chip and the pill\'s greyed half', 'على مساحة التصميم: الشيب والنص الباهت من الزرار'], '.finish-chip · .side-tab[aria-disabled]', [
+    { cap: ['1,000 and more: the pill, and the chip at the row\'s far end', '١٬٠٠٠ وطالع: الزرار، والشيب في آخر الصف'], cls: 'fa-stagebar', body: '<div class="side-tabs method-pill" role="group"><button type="button" class="side-tab">' + t('emb.print') + '</button><button type="button" class="side-tab active">' + t('finish.layer') + '</button></div><button type="button" class="finish-chip">' + t('finish.chip', { count: D.finishCount(4, L), price: D.money(3400, L) }) + '</button>' },
+    { cap: ['The biggest case', 'أكبر حالة'], cls: 'fa-stagebar', body: '<div class="side-tabs method-pill" role="group"><button type="button" class="side-tab">' + t('emb.print') + '</button><button type="button" class="side-tab active">' + t('finish.layer') + '</button></div><button type="button" class="finish-chip">' + t('finish.chip', { count: D.finishCount(5, L), price: D.money(17000, L) }) + '</button>' },
+    { cap: ['Under 1,000: the second half greyed with its tag (still tappable: the tap gives the reason)', 'أقل من ١٬٠٠٠: النص التاني باهت بعلامته (لسه بيتداس: الدوسة بتقول السبب)'], cls: 'fa-stagebar', body: '<div class="side-tabs method-pill" role="group"><button type="button" class="side-tab active">' + t('emb.print') + '</button><button type="button" class="side-tab" aria-disabled="true">' + t('finish.layer') + ' <span class="gloss-tag">' + t('finish.from', { n: n(1000) }) + '</span></button></div>' }
+  ]);
+  FA.section(page, ['The legend: the no-finish band, then mark and name', 'المفتاح: منطقة ممنوع التشطيبات، وبعدها العلامة والاسم'], '.pv-legend', [
+    { body: P.legend(main.passes, L) }
+  ]);
+
+  // 9. the move dialog
+  const mv = fo.cases.moved;
+  FA.section(page, ['The move onto the black card (the dialog\'s parts)', 'النقل على الكارت الأسود (أجزاء الحوار)'], 'dialog.move-ask', [
+    { body: '<dialog class="move-ask fa-inline" open aria-labelledby="ma-t"><h2 class="ma-title" id="ma-t">' + t('black.move.title') + '</h2><ul class="ma-lines"><li>' + t('black.move.noInk') + '</li><li>' + t('black.move.parts.few', { n: n(mv.move.become), finish: D.passName(mv.move.to, L) }) + '</li><li>' + t('black.move.photos.one') + '</li><li>' + t('black.move.fx') + '</li><li>' + t('black.move.change') + '</li></ul>' +
+      '<div class="ma-pick"><span class="gloss-sub">' + t('black.move.start') + '</span>' + P.colours({ finish: 'hotfoil', head: false, chosen: 'gold' }) + '</div>' +
+      '<p class="ma-price">' + t('black.move.price', { paper: D.money(fo.blackCard.per1000, L), finish: D.passName('hotfoil-gold', L), price: D.money(pricesF.hotfoil, L) }) + '</p>' +
+      '<div class="ma-foot"><button type="button" class="btn btn-primary">' + t('black.move.yes') + '</button><button type="button" class="btn">' + t('black.move.no', { paper: p(D.papers.matte.name) }) + '</button></div></dialog>' }
+  ]);
+
+  // 10. the looks on the canvas, in short (the key f14 has them all)
+  const word = p(lh.companyShort), rtl = FA.ar;
+  FA.section(page, ['The looks on the canvas, in short (all of them: the key, f14)', 'الأشكال على مساحة التصميم باختصار (كلها في المفتاح، f14)'], 'FINISH_DRAW.paint', [
+    { cap: ['The four finishes on white: 28 px and more (with the mark), 12 to 27 px, under 12 px', 'الأربع تشطيبات على الأبيض: 28 px وأكتر (بالعلامة)، من 12 لـ 27، أقل من 12'], body: (function () {
+      const d = document.createElement('div'); d.className = 'fa-key-row';
+      ['spotuv', 'raisedgloss', 'hotfoil-gold', 'raisedfoil-gold'].forEach((x) => { const col = document.createElement('div'); col.style.display = 'grid'; col.style.gap = '4px';
+        [['700 40px Cairo', 60], ['700 22px Cairo', 40], ['700 9px Cairo', 24]].forEach((f) => col.appendChild(FD.sample(x, { text: word, font: f[0], rtl, w: 80, h: f[1], k: 2 }))); d.appendChild(col); });
+      return d; })() }
+  ]);
+
+  // 11. the printer's mask as a small picture (the dashboard's .pass-thumb holds it)
+  const art = FINISH_ART.letterhead({ lang: L, w: 300, k: 2 });
+  FA.section(page, ['One file per pass: the mask as a small picture (dashboard)', 'ملف لكل تشطيب: الماسك كصورة صغيرة (لوحة التحكم)'], 'FINISH_DRAW.maskPicture', [
+    { cls: 'fa-thumbs', body: main.passes.map((x) => { const d = FA.el('<span class="fa-thumb"></span>'); d.appendChild(FD.maskPicture(FINISH_ART.passMask(art, main.partsOf && Object.fromEntries(Object.entries(main.partsOf).flatMap(([k, v]) => v.map((id) => [id, k]))), x), { size: 52, k: 2 })); d.appendChild(FA.el('<span>' + P.named(x, L) + '</span>')); return d; }) }
+  ]);
+
+  // 12. the two sample designs, drawn once for every lot
+  const passesLh = Object.fromEntries(Object.entries(main.partsOf).flatMap(([k, v]) => v.map((id) => [id, k])));
+  const blackCase = fo.cases.black, passesFo = Object.fromEntries(Object.entries(blackCase.partsOf).flatMap(([k, v]) => v.map((id) => [id, k])));
+  const fig = (w, h, cap, drawIt) => { const s = FD.scratch(w, h, 2); drawIt(s.cx); s.cv.style.width = w + 'px'; s.cv.style.height = h + 'px'; const f = FA.el('<figure></figure>'); f.appendChild(s.cv); f.appendChild(document.createTextNode(cap)); return f; };
+  const a160 = FINISH_ART.letterhead({ lang: L, w: 160, k: 2 });
+  const f328 = FINISH_ART.folder({ lang: L, w: 328, k: 2 });
+  FA.section(page, ['The two sample designs (drawn once, for every lot)', 'التصميمين المثال (مرسومين مرة واحدة لكل الفرق)'], 'FINISH_ART', [
+    { cls: 'fa-art', body: [
+      fig(a160.w, a160.h, t('emb.print'), (cx) => FINISH_ART.draw(cx, a160, { view: 'print', passes: passesLh, paper: 'white', bg: true })),
+      fig(a160.w, a160.h, t('finish.layer'), (cx) => { FINISH_ART.draw(cx, a160, { view: 'finishes', passes: passesLh, paper: 'white', bg: true }); FINISH_ART.bands(cx, a160, { paper: 'white' }); }),
+      fig(f328.w, f328.h, p(D.papers.matte.name), (cx) => { FINISH_ART.draw(cx, f328, { view: 'print', passes: {}, paper: 'white', bg: true }); }),
+      fig(f328.w, f328.h, p(D.papers.black.name), (cx) => { FINISH_ART.draw(cx, f328, { view: 'print', passes: passesFo, paper: 'black', bg: true, hide: ['photo'] }); FINISH_ART.bands(cx, f328, { paper: 'black' }); })
+    ] }
+  ]);
+});
+</script>
+</body>
+</html>
