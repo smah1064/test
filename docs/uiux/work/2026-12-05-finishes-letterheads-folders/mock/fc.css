@@ -24,7 +24,7 @@ body.fc-page #start-here, body.fc-page #stage-hint, body.fc-page #sample-note, .
 
 /* the list in the docked panel */
 .fc-list-field > label { display: block; }
-.summary.fc-sum { position: static; padding: 0; background: none; border: 0; box-shadow: none; }
+.summary.fc-sum, .fc-list-field > .summary, .fc-live .summary { position: static; padding: 0; background: none; border: 0; box-shadow: none; }
 .fc-lam { margin: 6px 0 0; }
 
 /* ---- the lot's own sheet pages (body.fc-sheet): phone shots side by side, each with its caption ---- */

@@ -51,14 +51,14 @@ function inPageChecks(W) {
     if (h < 43.5 || w < 43.5) out.small.push((e.className || e.tagName) + ' ' + Math.round(w) + 'x' + Math.round(h) + ': ' + e.textContent.trim().slice(0, 24));
   });
   // text at least 12 px, in the parts the mock writes
-  document.querySelectorAll('.finish-opts *, .foil-sws *, .finish-head *, .finish-chip, .gloss-inside-note.fc-slot, dialog.move-ask *, .finish-list *, .gloss-meter *, .fc-paper-off *, .fc-pack-why, .fc-noink, .fc-line, .gloss-ltag, .gloss-tag, .fc-sum *, .fc-lam').forEach((e) => {
+  document.querySelectorAll('.finish-opts *, .foil-sws *, .finish-head *, .finish-chip, .gloss-inside-note.fc-slot, dialog.move-ask *, .finish-list *, .gloss-meter *, .fc-paper-off *, .fc-pack-why, .fc-noink, .fc-line, .gloss-ltag, .gloss-tag, .fc-sum *, .fc-list-field .summary *, .fc-lam').forEach((e) => {
     if (!shown(e) || !e.textContent.trim() || e.children.length) return;
     const f = parseFloat(getComputedStyle(e).fontSize); if (f < 12) out.tiny.push((e.className || e.tagName) + ' ' + f + 'px: ' + e.textContent.trim().slice(0, 30));
   });
   // contrast of the mock's words on their own ground (4.5 : 1)
   const lum = (c) => { const m = c.match(/[\d.]+/g).map(Number); const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return { l: 0.2126 * f(m[0]) + 0.7152 * f(m[1]) + 0.0722 * f(m[2]), a: m.length > 3 ? m[3] : 1 }; };
   const ground = (e) => { for (let n = e; n && n.nodeType === 1; n = n.parentElement) { const b = getComputedStyle(n).backgroundColor; if (b && lum(b).a > 0.95) return b; } return 'rgb(255,255,255)'; };
-  document.querySelectorAll('.fo-name, .fo-state span, .fs-name, .fh-title, .finish-back, .finish-chip, .gloss-inside-note.fc-slot, .ma-title, .ma-lines li, .ma-price, .gloss-sub, .finish-list .lname, .finish-list small, .fl-price, .gm-text, .gm-tag, .gloss-tag, .gloss-ltag, .fc-noink, .fc-line, .fc-pack-why, .fc-paper-off span, .fc-lam, .fc-sum span').forEach((e) => {
+  document.querySelectorAll('.fo-name, .fo-state span, .fs-name, .fh-title, .finish-back, .finish-chip, .gloss-inside-note.fc-slot, .ma-title, .ma-lines li, .ma-price, .gloss-sub, .finish-list .lname, .finish-list small, .fl-price, .gm-text, .gm-tag, .gloss-tag, .gloss-ltag, .fc-noink, .fc-line, .fc-pack-why, .fc-paper-off span, .fc-lam, .fc-sum span, .fc-list-field .summary span').forEach((e) => {
     if (!shown(e) || !e.textContent.trim()) return;
     const s = getComputedStyle(e); const a = lum(s.color), b = lum(ground(e));
     const op = (() => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; })();

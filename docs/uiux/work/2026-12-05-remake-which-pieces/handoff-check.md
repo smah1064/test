@@ -409,3 +409,23 @@ I opened every cited place in the eleven files asked for, not a sample: about 12
 2. **The order of authority** (`handoff.md:23`; part 1 `:27`) lists rulings "1 to 17, 19, 22, 23 and 25", but the text now cites ruling 28 (a and b). "Checked before sending" (`:485`; part 2 `:323`) also stops at ruling 25.
 3. **Part 6 "States"** (`handoff.md:133`; part 2 `:35`): "a tab left open from before the release: the server refuses the same way". Same place, but its sentence is `badRequest`, not `remake.refused` ("Server" point 2, test 20).
 4. **Test 31** (`handoff.md:459`; part 2 `:297`) says the press is answered 409 `remakeStillOut`; part 6 says that in this very case the screen shows the line at once, without opening the step. Both hold (the server answers 409 whenever it is asked), but "asked directly" in the test would stop a tester looking for a 409 the screen never sent.
+
+---
+
+# Check of the second note (6 Dec)
+
+(Written as I go; the verdict is at the end of this section.)
+
+Checked by reading only: `handoff-r2.md` (621 lines), `handoff-r2-1.md`, `handoff-r2-2.md`, as committed in `8a109d0a`. Code: the working tree, `src/` and `public/` last changed by `77bc0b44`.
+
+## Sizes and the two parts (script compare)
+
+| File | Characters | Bytes |
+|---|---|---|
+| `handoff-r2-1.md` (Part A) | 56,382 | 60,527 |
+| `handoff-r2-2.md` (Part B) | 31,032 | 33,084 |
+| `handoff-r2.md` (complete) | 85,614 | 91,733 |
+
+Both parts are under 60,000 characters and 62,000 bytes. Part A has 1,473 bytes to spare under 62,000.
+
+Split at every heading: part 1's 32 sections and part 2's 16 are text-equal to the same sections of `handoff-r2.md`, with two intended differences: part 1's "What it does not cover" names "part 2 (`handoff-r2-2.md`)" where the complete file says "Part B below", and Part B's `##` heading is part 2's title. Nothing of `handoff-r2.md` is in neither part.

@@ -1,7 +1,8 @@
 /*
  * Lot C (prefix fc-), #340: the markup of two parts the lot draws and finish-parts.js does not carry yet (window.FC_PARTS),
  * written once so the live frames and the lot's sheet pages share it. The markup is the parts sheet's (fa-00-parts.html,
- * sections 7 and 9), copied as it stands; asked of Lot A in notes-fc.md as FINISH_PARTS.moveAsk() and FINISH_PARTS.list().
+ * sections 7 and 9). The move dialog is copied as it stands and asked of Lot A in notes-fc.md as FINISH_PARTS.moveAsk(); the list is
+ * now the shared FINISH_PARTS.list() with the lot's two extra lines.
  * Needs finish-data.js, finish-words.js, finish-parts.js. Words come only from finish-words.js and finish-data.js.
  */
 (function (root) {
@@ -29,19 +30,16 @@
   }
 
   /**
-   * The list «التشطيبات في تصميمك» (spec 4.4): the pack and its price (on the black card one more line: the card and its
-   * price, so the rows add up to the total), one row per finish or foil colour in the names file's order, the lamination line,
-   * the total. o: { lang, qty, pack, paper: { name, price } | null, rows: [{ pass, parts, price }], active: pass id,
-   * lamination: true, total }.
+   * The list «التشطيبات في تصميمك» (spec 4.4): the shared FINISH_PARTS.list (Lot A's step 2: the pack's line, one row per
+   * finish or foil colour, the total), with two lines of the lot's own in its `extra` slot: on the black card the card and
+   * its price (so the lines add up to the total), and the lamination line. o: { lang, qty, pack, paper: { name, price } |
+   * null, rows: [{ pass, parts, price }], active: pass id, lamination: true, total }.
    */
   function list(o) {
     const L = o.lang, t = (k, v) => W.t(k, L, v);
-    return '<div class="summary fc-sum"><div class="line"><span>' + esc(D.num(o.qty, L) + ' ' + D.t(fo.unit, L)) + '</span><span>' + esc(D.money(o.pack, L)) + '</span></div>' +
-      (o.paper ? '<div class="line"><span>' + esc(o.paper.name) + '</span><span>' + esc(D.plus(o.paper.price, L)) + '</span></div>' : '') + '</div>' +
-      '<ul class="layers finish-list">' + o.rows.map((r) => '<li' + (r.pass === o.active ? ' class="active"' : '') + '>' + P.mark(r.pass) + '<span class="l-name"><span class="lname">' + esc(D.passName(r.pass, L)) + '</span><small>' + esc(D.partsCount(r.parts, L)) + '</small></span><span class="fl-price">' + esc(D.plus(r.price, L)) + '</span>' +
-        '<button type="button" class="finish-bin" aria-label="' + esc(t('finish.removeAll') + ': ' + D.passName(r.pass, L)) + '">' + P.BIN + '</button></li>').join('') + '</ul>' +
-      (o.lamination ? '<p class="gloss-why fc-lam">' + esc(t('gloss.included')) + '</p>' : '') +
-      '<div class="summary fc-sum"><div class="line total"><span>' + esc(t('finish.total')) + '</span><span>' + esc(D.money(o.total, L)) + '</span></div></div>';
+    return P.list({ lang: L, pack: { words: D.num(o.qty, L) + ' ' + D.t(fo.unit, L), price: o.pack }, rows: o.rows, active: o.active, total: o.total,
+      extra: (o.paper ? '<div class="summary fc-sum"><div class="line"><span>' + esc(o.paper.name) + '</span><span>' + esc(D.plus(o.paper.price, L)) + '</span></div></div>' : '') +
+        (o.lamination ? '<p class="gloss-why fc-lam">' + esc(t('gloss.included')) + '</p>' : '') });
   }
 
   root.FC_PARTS = { moveAsk, list };

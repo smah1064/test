@@ -281,7 +281,7 @@
     const out = {};
     const art = A.folder({ lang: S.lang, w: 440, k: 1 });
     Object.keys(S.passes).forEach((id) => { const pass = S.passes[id]; if (!pass || S.hide.indexOf(id) >= 0) return; const f = pass.split('-')[0]; out[f] = out[f] || { passes: {}, pass }; out[f].passes[id] = 'x'; });
-    Object.keys(out).forEach((f) => { const fr = A.coverage(art, out[f].passes, 'x', 'front'), bk = A.coverage(art, out[f].passes, 'x', 'back'); out[f].front = fr; out[f].back = bk; out[f].panel = bk > fr ? 'back' : 'front'; out[f].pct = Math.round(Math.max(fr, bk)); });
+    Object.keys(out).forEach((f) => { const fr = A.coverage(art, out[f].passes, 'x', 'front'), bk = A.coverage(art, out[f].passes, 'x', 'back'); out[f].front = fr; out[f].back = bk; out[f].panel = bk > fr ? 'back' : 'front'; out[f].pct = Math.max(fr, bk); });
     return out;
   }
   function worst() {
@@ -302,14 +302,10 @@
     m.setAttribute('aria-label', m.textContent.trim());
     return w;
   }
-  /** The meter's rows (today's .gm-* parts; each row starts with its finish's mark, ds-check 1.8). */
+  /** The meter's rows: the shared FINISH_PARTS.meterRow (Lot A's step 2), one per finish, each naming its worse panel. */
   function meterRows(rows) {
     const lim = D.letterhead.meter; // (30 and 50: samples, the printer's numbers; the same for every finish in the pictures)
-    return rows.map((w) => {
-      const txt = t('finish.meter', { finish: D.t(D.finishes[w.finish].name, S.lang), pct: num(w.pct), side: t('finish.side.' + w.panel) });
-      return '<div class="gm-row"><span class="gm-text">' + P.mark(w.pass) + ' ' + esc(txt) + '</span>' + (w.pct > 0 ? '<span class="gm-tag">' + esc(t('gloss.meter.ok')) + '</span>' : '') + '</div>' +
-        '<div class="gm-track" aria-hidden="true"><span class="gm-fill" style="width:' + w.pct + '%"></span><i class="gm-tick" style="inset-inline-start:' + lim.warnPct + '%"></i><i class="gm-tick" style="inset-inline-start:' + lim.stopPct + '%"></i></div>';
-    }).join('');
+    return rows.map((w) => P.meterRow({ lang: S.lang, finish: w.finish, pass: w.pass, pct: w.pct, side: t('finish.side.' + w.panel), warnPct: lim.warnPct, stopPct: lim.stopPct })).join('');
   }
 
   // ---------- the product sheet ----------
