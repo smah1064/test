@@ -164,7 +164,8 @@
       // each name its own <bdi> (an Arabic name in an English line never breaks across it, consistency fix 3)
       // Arabic names are joined by «، » in an English line too (QA R2 issue 6): the comma of the names' own script
       const sep = head.some((x) => /[\u0600-\u06FF]/.test(x)) && !head.every((x) => /^[\d\u0660-\u0669 ()]+$/.test(x)) ? '، ' : L.sep;
-      const bits = head.map((x, i) => `<bdi>${br && i === 0 ? '(' : ''}${esc(x)}${br && i === head.length - 1 && !(more > 0) ? ')' : ''}</bdi>`);
+      const bdir = (x) => (/[A-Za-z\u0620-\u064A]/.test(x) ? '' : ` dir="${lang === 'ar' ? 'rtl' : 'ltr'}"`); // a bare number takes the line's direction (its brackets would mirror wrong)
+      const bits = head.map((x, i) => `<bdi${bdir(x)}>${br && i === 0 ? '(' : ''}${esc(x)}${br && i === head.length - 1 && !(more > 0) ? ')' : ''}</bdi>`);
       return bits.join(sep) + (more > 0 ? `${lang === 'ar' ? ' ' : ', '}<bdi>${esc(fill(L.andMore, { n: num(more, lang) }))}${br ? ')' : ''}</bdi>` : '');
     };
     const total = () => [...ticks.values()].reduce((s, n) => s + n, 0);
