@@ -12437,7 +12437,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const needsSample = Boolean(b.needsSample);
       // Every piece checked first: one refused, nothing is sent (the refusal as the single send says it).
       const checked = asked.map((x) => sendCheck(req, { itemId: String(x.itemId || ''), jobId: x.jobId || null, formats: x.formats, due }));
-      if (new Set(checked.map((c) => c.order.id)).size > 1) throw new HttpError(400, 'sendManyOrders');
+      // #286 S1 (Management's yes, 5 Dec): pieces of several orders go together. In ascending order number (as numbers:
+      // POD-999 before POD-1000), then as sent, before the slip, the files and the message, whatever order the page sent.
+      const orderNo = (o) => { const m = /(\d+)\s*$/.exec(String(o.number || '')); return m ? Number(m[1]) : Infinity; };
+      checked.forEach((c, i) => { c.at = i; });
+      checked.sort((a, b) => orderNo(a.order) - orderNo(b.order) || String(a.order.number).localeCompare(String(b.order.number)) || a.at - b.at);
       // (Together only from «مستني يتبعت»: a piece already at a printer or workshop is sent again on its own, its corrected
       // file, as today.)
       if (checked.some((c) => { const h = c.job ? c.job.house : c.item.house; return h && h.state === 'away'; })) throw new HttpError(409, 'sendManyAway');
@@ -12461,7 +12465,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const c of checked) made.push(await sendFiles(req, c, { lang, siteUrl }));
       const expires = made.map((m) => m.expires).filter(Boolean).sort()[0] || '';
       const note = String(b.note || '').trim().slice(0, 500);
-      const text = dispatch.whatsappTextMany({ house, order, pieces: made.map((m) => ({ item: m.view, design: m.msgDesign, files: m.files, stage: m.stage })), note, lang, expires, due, needsSample });
+      const text = dispatch.whatsappTextMany({ house, order, pieces: made.map((m) => ({ item: m.view, design: m.msgDesign, files: m.files, stage: m.stage, order: m.order })), note, lang, expires, due, needsSample });
       const result = { status: 'opened', whatsappUrl: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` };
       const at = new Date().toISOString();
       const records = made.map((m) => ({ id: crypto.randomUUID(), houseId: house.id, houseName: house.name, channel: 'whatsapp', to: `+${wa}`, files: m.files.map((f) => f.label), at, status: result.status, batch: true }));
@@ -12471,7 +12475,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         } // wh:
         made.forEach((m, i) => sendRecord(req, m, { house, channel: 'whatsapp', record: records[i], due, needsSample }));
       });
-      res.locals.summary = enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
+      const sentOrders = [...new Set(made.map((m) => m.order.number))];
+      // (#286 S1: several orders named in «سجل النشاط»; one order: today's line, unchanged.)
+      const arNum = (v) => String(v).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+      const arPcs = (k) => (k === 2 ? 'قطعتين' : k <= 10 ? `${arNum(k)} قطع` : `${arNum(k)} قطعة`);
+      const arOrd = (k) => (k === 2 ? 'طلبين' : k <= 10 ? `${arNum(k)} طلبات` : `${arNum(k)} طلب`);
+      res.locals.summary = sentOrders.length > 1
+        ? enAr(`${made.length} pieces of ${sentOrders.length} orders (${sentOrders.map((x) => `#${x}`).join(', ')}) sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من ${arOrd(sentOrders.length)} (${sentOrders.map((x) => `#${x}`).join('، ')}) إلى ${house.name}`)
+        : enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
       res.json({
         ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
         items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),
