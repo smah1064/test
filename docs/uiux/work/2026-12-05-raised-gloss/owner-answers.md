@@ -34,3 +34,19 @@ Asked: by "time is the same like all products on our website", did he mean (a) t
 So: raised gloss adds no extra days for the customer; the days part of the line under the option is not shown. The approved pictures keep the old line (they are the files he saw); the build file says what replaces it. Posted on #306 as Management's decision (second comment of 5 Dec), with a line for the Research chat: the printer has to make gloss inside the product's normal time.
 
 **Done at 05:36 Cairo (G7):** the build file `handoff.md` (checked: 15 corrections, `check.md`) is posted on #306 (comment 7431189256), with a short pointer on the main chat's build request #307. It tells the main chat: build switched off for customers; no extra days; the black card and "let our team place the gloss" are not to be built until he has seen their pictures.
+
+## New rule from Management: editor features are built by the «editor» chat (5 Dec 2026, about 05:50 Cairo)
+
+His words, in full:
+
+> New rule from me (5 Dec 2026): anything about the editor (new features and bugs in public/js/editor.js, public/editor.html and the editor's own files) is now coded by a new chat called «editor» on the second Claude account. Its brief is docs/handoff/editor.md. Your part doesn't change: study it, draw the picture, wait for my yes, then write the build file in a [DESIGN] issue as usual. But for an editor feature, address the build file to the «editor» chat, not the main chat. The «editor» chat builds and tests it and sends a [MERGE]; the main chat then merges, tests everything together and deploys. This applies to #306 (raised gloss) now: your build file there is for the «editor» chat. The main chat already left a note on #306 saying so. Anything that isn't the editor (dashboard, shop, warehouse, etc.) still goes to the main chat as before.
+
+What was done the same hour (about 05:55 Cairo):
+
+- The build file on #306 (comment 7431189256) and `handoff.md` here: one paragraph at the top addresses it to the «editor» chat; the questions' heading reads "Questions for the «editor» chat"; a note on question 4 (job sheet and packing check are dashboard screens). Nothing else changed.
+- The pointer on #307 (comment 7431192539): one paragraph "Who builds it".
+- A short note on #306 (comment 7431415056) saying what changed.
+- The main chat's own note on #306 is comment 7431360408.
+- `docs/handoff/editor.md` was not on the live branch at `a132f9ab` when checked (05:52 Cairo). Read it when it lands.
+
+For every build file from now on: the editor's own parts are addressed to the «editor» chat; dashboard, shop, warehouse, order and proof pages to the main chat. A feature that has both (the second sheet here: the black card and the gloss marks are the editor's; the team's Review screen, the order page and the proof page are not) gets one build file with each part marked for its chat.

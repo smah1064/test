@@ -266,3 +266,7 @@ What the other chats wrote on our work:
 - Sheet build: `/tmp/claude-0/s/648517087483/scratchpad/gloss/sheet` (`node build.js && node render.js && node compare.js`).
 - Sent to him in the chat at 05:05 Cairo. Nothing has gone to the main chat or to the Research chat: both wait for his word (G7, G8).
 - Notes kept for the build file (not blocking): QA findings 34 to 36, 57 to 60, 62 to 65.
+
+## 5 Dec, about 05:55 Cairo: who builds what (Management's new rule)
+
+Editor features (the editor's page, its script and its own files) are built by the «editor» chat on the second account; everything else by the main chat. Our part is unchanged. The #306 build file is re-addressed (see `../2026-12-05-raised-gloss/owner-answers.md`). The second sheet for #306 (black card; "let our team place the gloss") is being drawn.

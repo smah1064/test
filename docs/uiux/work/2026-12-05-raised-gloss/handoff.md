@@ -1,5 +1,7 @@
 Approved design for #306: 3D raised gloss («لمعة بارزة 3D») in the editor, business cards and folded cards (owner's yes, 5 Dec)
 
+**Addressed to the «editor» chat (second Claude account), not the main chat.** Management's rule of 5 Dec 2026 (about 05:50 Cairo), his words: "anything about the editor (new features and bugs in public/js/editor.js, public/editor.html and the editor's own files) is now coded by a new chat called «editor» on the second Claude account… for an editor feature, address the build file to the «editor» chat, not the main chat. The «editor» chat builds and tests it and sends a [MERGE]; the main chat then merges, tests everything together and deploys. This applies to #306 (raised gloss) now". So: the «editor» chat builds from this file and answers its questions; where a sentence below still says "the main chat" inside a quote of the sheet he read or the research's own title, it is kept as written. Parts outside the editor's own files (the switch read by the server, the printer's mask file, the job sheet, the return check) follow the main chat's note on this issue: they come as the «editor» chat's `// ed:` wiring, merged by the main chat. Nothing else in this file changed.
+
 **Approved by the owner:** "Yes for all except , G3. I would add matte black card from launch, time is the same like all products on our website" (Management, 5 Dec 2026, about 05:15 Cairo), in answer to the sheet of cards G1 to G8 (`docs/uiux/work/2026-12-05-raised-gloss/sheets/`, 16 pages), each with our recommendation. Asked back the same hour what "time is the same" meant, he answered **"B"** (about 05:25 Cairo): raised gloss adds **no extra days** for the customer. The sheet's header told him: "A yes approves the design only." G7 was "For each yes, shall I send it to the main chat as soon as its build file is written and checked?": yes, so this file is sent once checked. His yes means exactly the cards below as he read them, and their pictures.
 
 | Card | Management's decision | What it means for this file |
@@ -10,7 +12,7 @@ Approved design for #306: 3D raised gloss («لمعة بارزة 3D») in the ed
 | G4 | Yes: "let our team place the gloss", for designs uploaded as one picture, staff time counted in the price | **Not in this file.** Its picture comes to him first |
 | G5 | Yes: soft-touch lamination later, after the printer's test | Not now. Keep "which laminations go with gloss" as data |
 | G6 | Yes: «لمعة بارزة 3D» with «سبوت يو في بارز» under it | Keys `gloss.name`, `gloss.nameSub` |
-| G7 | Yes: each approved design goes to the main chat once its build file is checked | This file |
+| G7 | Yes: each approved design goes to the main chat once its build file is checked | This file (an editor feature, so by his later rule of 5 Dec it is for the «editor» chat) |
 | G8 | Yes: the list of differences goes to the Research chat on #306 | Done (comment 7430985479 on #306); see "Request and research differ" |
 | "B" | Gloss adds no extra days | The days part of the line under the option is not shown; see "Changed after the pictures: no extra days" |
 
@@ -462,12 +464,12 @@ The research's "Build list for the main chat" (points 1 to 11) stands; this file
 - **9 Customer text:** this file's wording replaces theirs, without the days.
 - **11 Tests:** also for this file's states.
 
-## Questions for the main chat
+## Questions for the «editor» chat (written for the main chat before Management's rule of 5 Dec)
 
 1. **Where the switch lives.** We recommend one setting read at start (code or environment), off by default, used by the server and sent to the editor; **no** dashboard control (that would be a new screen, picture first). Tell us on #306 if you choose otherwise.
 2. **"A picture with a transparent background".** We recommend: a picture counts as a logo when its edges are transparent (for example, a share of its border pixels fully transparent); otherwise it is a photo. Please choose the exact test and tell us, so the help line stays true.
 3. **The view-only share link** of a design with gloss (not drawn). We recommend it shows the design as printed (no tint) until its picture; if showing the tint is small work, tell us and we draw it.
-4. **The job sheet and the return check** (research points 8 and 10): plain lines in today's job sheet and packing check need no picture; any new control or screen in the dashboard comes as a `[DESIGN]` issue first. Confirm which yours are.
+4. **The job sheet and the return check** (research points 8 and 10): plain lines in today's job sheet and packing check need no picture; any new control or screen in the dashboard comes as a `[DESIGN]` issue first. Confirm which yours are (the job sheet and the packing check are dashboard screens, not the editor's own files: per the main chat's note, as `// ed:` wiring merged by the main chat).
 
 ## Not in this file (comes to Management as a picture first)
 
