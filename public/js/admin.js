@@ -4485,7 +4485,7 @@
             <div class="rv-line"><strong>${esc(item.orderNumber || '')}</strong> <span class="muted small">${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</span> ${pill(item.status)}${rvPayPill(item)}${expressPill(item)}${samplePill(item)}</div>
             <div class="rv-line"><b>${esc(tr(item.productName))}</b>${SEP()}${esc(m && m.count ? t('rv.copies', { n: POD.num(m.count) }) : countText(item))}</div>
             <div class="rv-line small">${c.name ? line(c.name) : ''} ${c.phone || c.email ? `<bdi dir="ltr" class="muted">${esc(c.phone || c.email)}</bdi>` : ''}</div>
-            <ul class="rv-reasons">${rvReasons(item).map((r) => `<li class="rv-reason rv-r-${esc(r)}">${esc(reasonText(item, r))}</li>`).join('')}</ul>
+            <ul class="rv-reasons">${rvReasons(item).map((r) => `<li class="rv-reason rv-r-${esc(r)}${r === 'glossTeam' ? ' rv-r-gloss' : ''}">${esc(reasonText(item, r))}</li>`).join('')}</ul>
             <div class="muted small">${esc(t('rv.ordered', { date: when(item.orderedAt) }))}</div>
           </div>
           <button class="btn btn-sm rv-toggle" type="button" data-rv-toggle="${esc(item.id)}" aria-expanded="${isOpen}">${esc(t(isOpen ? 'rv.close' : 'rv.open'))} ${isOpen ? '▴' : '▾'}</button>
@@ -4512,6 +4512,7 @@
     return `
       <div class="rv-detail">
         <p class="rv-status-help rv-st-${esc(item.status)}">${esc(hasStr('rv.statusHelp.' + item.status) ? t('rv.statusHelp.' + item.status) : '')}</p>
+        ${rvTeam(item)}
         ${rvComment(item)}
         <div class="rv-grid">
           <section class="rv-proof">
@@ -4660,6 +4661,17 @@
         ${printUrl ? `<button class="btn btn-sm" type="button" data-download="${esc(printUrl)}?format=merge-csv">⬇ ${esc(t('rv.csv'))}</button>` : ''}
       </section>`;
   }
+  // ---------- #306 (M5): "let our team place the gloss" on the Review card ----------
+  /** Has the team drawn the gloss on every side it places it on? (A gloss layer on each: its proof has the gloss.) */
+  const teamDrawn = (item) => Boolean(item.glossTeam && item.glossTeam.sides.every((id) => (item.sides || []).some((sd) => sd.process === 'spot-uv' && sd.on === id)));
+  /** «وافق على الطباعة» waits until she has seen the team's gloss (F6); the team may still approve for her a proof that has it. */
+  const teamNotYet = (item) => Boolean(item.glossTeam && !item.glossTeam.approvedAt && !(item.status === 'awaiting_approval' && teamDrawn(item)));
+  /** Her note (what should shine), and «not paid yet» while the transfer is not confirmed (F5). */
+  function rvTeam(item) {
+    const g = item.glossTeam;
+    if (!g) return '';
+    return `<div class="notice rv-team" data-rv-team><b>${esc(t('rv.glossTeam.note'))}</b><p dir="auto"><bdi>${esc(g.note || '')}</bdi></p>${item.paid === false ? `<p class="rv-team-pay" data-rv-team-pay>${esc(t('rv.glossTeam.waitPay'))}</p>` : ''}</div>`;
+  }
   const msgHtml = (m) => (m ? `<p class="rv-msg ${m.ok ? 'ok' : 'bad'}" aria-live="polite">${esc(m.text)}</p>` : '<p class="rv-msg" aria-live="polite"></p>');
   function rvActions(item) {
     if (!can('review.work')) return `<section class="rv-box rv-decide"><h3>${esc(t('rv.actions'))}</h3><p class="muted small rv-readonly">${esc(t('role.reviewReadOnly'))}</p></section>`;
@@ -4674,9 +4686,10 @@
         <label class="small" for="rv-note-${id}"><b>${esc(t('rv.note'))}</b></label>
         <textarea id="rv-note-${id}" data-rv-note="${id}" rows="3" maxlength="1000" dir="auto" placeholder="${esc(t('rv.notePh'))}">${esc(rvNote[item.id] || '')}</textarea>
         <div class="rv-btns">
-          <button class="btn btn-primary" type="button" data-rv-act="approve" data-rv-id="${id}" ${busy ? 'disabled' : ''}>✓ ${esc(t('rv.approve'))}</button>
+          <button class="btn btn-primary" type="button" data-rv-act="approve" data-rv-id="${id}" ${busy || teamNotYet(item) ? 'disabled' : ''}${teamNotYet(item) ? ` aria-describedby="rv-noapprove-${id}"` : ''}>✓ ${esc(t('rv.approve'))}</button>
           ${item.kind && item.kind !== 'product' ? '' : `<button class="btn" type="button" data-rv-act="changes" data-rv-id="${id}" ${busy ? 'disabled' : ''} data-short="${esc(t('rv.askChangesShort'))}"><span class="rv-btn-long">✎ ${esc(t('rv.askChanges'))}</span></button>`}
         </div>
+        ${teamNotYet(item) ? `<p class="rv-hint small" id="rv-noapprove-${id}" data-rv-noapprove>${esc(t('rv.glossTeam.noApprove'))}</p>` : ''}
         ${rvShopEdit(item)}
         ${msgHtml(rvMsg[item.id])}
       </section>`;
@@ -4691,7 +4704,7 @@
     return `
         <div class="rv-shopedit" style="margin-top:10px">
           <button class="btn" type="button" data-rv-shopedit="${esc(item.id)}" ${rvBusy.has(item.id) ? 'disabled' : ''}>🖌 ${esc(t('rv.shopEdit'))}</button>
-          <p class="muted small" style="margin:4px 0 0">${esc(t(access && access.owner ? 'rv.shopEditHelp' : 'rv.shopEditHelpTeam'))}</p>
+          <p class="muted small" style="margin:4px 0 0">${esc(t(item.glossTeam ? 'rv.shopEditHelpGloss' : access && access.owner ? 'rv.shopEditHelp' : 'rv.shopEditHelpTeam'))}</p>
         </div>`;
   }
   /** Did the customer approve exactly the files that are there now? (Else approving sends them the proof first.) */

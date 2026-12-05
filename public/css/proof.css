@@ -110,6 +110,11 @@ a.proof-sub { color: var(--ink-2); width: fit-content; }
 .shop-note { border-inline-start: 4px solid var(--accent); background: var(--accent-soft); padding: 10px 14px; border-radius: 8px; font-size: 14px; line-height: 1.55; color: #5a1e0d; }
 .shop-note strong { display: block; font-size: 12.5px; margin-bottom: 2px; color: #8a2b12; }
 .shop-note p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.shop-note p.team-wait { margin-top: 8px; font-size: 13px; color: var(--ink-2); } /* (#306 M4, t05a: the line under the team's note) */
+.shop-note p.team-wait:first-child { margin-top: 0; } /* (#306 M4: the line alone when the team wrote no note) */
+/* (#306 M4, b04b) The black card: the Artwork and Gloss-over views on the dark box, the card contained; Gloss only stays on white. */
+.proof.on-black .gloss-box:has(> canvas[data-gp-view="art"]),
+.proof.on-black .gloss-box:has(> canvas[data-gp-view="over"]) { background: #1f2329; }
 .decide-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .decide-actions .btn { flex: 1 1 200px; }
 .btn-ok { background: var(--ok); border-color: var(--ok); color: #fff; }
@@ -129,6 +134,8 @@ a.proof-sub { color: var(--ink-2); width: fit-content; }
 .item-proof-state.awaiting_approval { background: #fff5e0; color: #6d4300; }
 .item-proof-state.changes_requested { background: #fdecec; color: #8e1c1c; }
 .item-proof-state .btn { justify-self: start; }
+.item-proof-state.wait-pay { background: #eef1f6; color: #2b3140; } /* (#306 M3, t03a: our team waits for the transfer) */
+.item-proof-state .team-proof-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; max-width: 100%; white-space: normal; text-align: center; } /* (#306 M3, t03c: 44 px on a phone) */
 .status-label.st-review, .status-label.st-in_review { color: #23427e; }
 .status-label.st-awaiting_approval { color: var(--warn); }
 .status-label.st-changes_requested { color: var(--bad); }

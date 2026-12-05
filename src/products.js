@@ -1077,9 +1077,9 @@ const BIZCARD_PAPERS = [
 /**
  * The team's fee for placing a customer's raised gloss for her («سيب فريقنا يحط اللمعة», #306 second sheet, card F3): one
  * flat amount per item, whatever the pack or the sides. Management, 5 Dec 2026: "the team work is only for 50 egp not 100
- * (ofcourse can be changed from admin panel)". The default is here; Management's own amount is stored with the product's
- * prices (store `pricing[productId].glossTeamFee`, src/accounting.js applyPricing) and wins. Its dashboard field comes with
- * its approved picture; until then it changes in the stored prices only.
+ * (ofcourse can be changed from admin panel)". The default is here; Management's own amount, set in Accounts → «إعدادات
+ * التوصيل والدفع» (#306 P1), is stored as `glossTeamFee` and `glossTeamFees[productId]` and laid over it (src/app.js
+ * syncCatalog).
  */
 const GLOSS_TEAM_FEE = 50;
 
@@ -4150,6 +4150,9 @@ function cleanOptions(product, raw) {
     // (Not a layer's colour: the editor always sends those, with their start colour.)
     if ((want == null || want === '') && opt.keepDefault && !opt.layer && opt.choices.length) want = opt.choices[0].id;
     if (want == null || want === '') continue;
+    // (Only a choice's id as text or a number: a list, an object or true is refused. ["front"] read as "front" let a
+    // gloss choice through while gloss is switched off: QA #322.)
+    if (typeof want !== 'string' && !(typeof want === 'number' && Number.isFinite(want))) return { error: true };
     const choice = opt.choices.find((c) => c.id === String(want));
     if (!choice) return { error: true };
     if (choice === opt.choices[0] && !opt.keepDefault) continue; // the default (no lamination) isn't kept

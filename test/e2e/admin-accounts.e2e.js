@@ -262,6 +262,18 @@ test('Management, Arabic, 1366 px: the four parts as approved, every question in
     await page.click('#dlvp-save');
     await waitToast(page, /اتحفظت أسعار التوصيل/);
     assert.strictEqual((await asOwner('/api/admin/delivery-prices')).prices.freeOver, 1200);
+    // #306 P1: the team's gloss fee, beside the delivery prices: 0 asks first; a typed amount is saved at once.
+    await page.waitForFunction(() => document.getElementById('gfee-fee').value !== '');
+    assert.match(await page.inputValue('#gfee-fee'), /^[٠-٩]+$/);
+    assert.match(clean(await page.textContent('#acc-gfee')), /مبلغ واحد للقطعة الواحدة/);
+    await page.fill('#gfee-fee', '٠');
+    await page.click('#gfee-save');
+    assert.match(await answer(page, false), /شغل فريقنا في اللمعة يبقى ببلاش؟/);
+    assert.strictEqual((await asOwner('/api/admin/gloss-team-fee')).saved, false, 'nothing saved');
+    await page.fill('#gfee-fee', '٦٥');
+    await page.click('#gfee-save');
+    await waitToast(page, /اتحفظ الأجر/);
+    assert.strictEqual((await asOwner('/api/admin/gloss-team-fee')).fee, 65);
     await page.fill('#payset-wallet', '01011112222');
     await page.click('#payset-save');
     await waitToast(page, /بيانات الدفع اتحفظت/);
@@ -348,6 +360,14 @@ test('Finance, Arabic, 1366 px: selling prices locked, «ابعت للموافق
     await waitToast(page, /للموافقة/);
     await page.waitForSelector('#dlvp-wait:not([hidden])');
     assert.match(clean(await page.textContent('#dlvp-wait')), /مستني موافقة الإدارة/);
+    // #306 P1: Finance's gloss fee waits for Management too.
+    assert.match(clean(await page.textContent('#gfee-save')), /ابعت للموافقة/);
+    assert.match(clean(await page.textContent('#gfee-help')), /بيستنى موافقة الإدارة/);
+    await page.fill('#gfee-fee', '٧٠');
+    await page.click('#gfee-save');
+    await waitToast(page, /للموافقة/);
+    await page.waitForSelector('#gfee-wait:not([hidden])');
+    assert.match(clean(await page.textContent('#gfee-wait')), /مستني موافقة الإدارة/);
     await shot(page, 'finance-settings-ar-1366', false);
     await noKeys(page);
     assert.strictEqual(await noSideScroll(page), true);
