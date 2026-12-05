@@ -34,7 +34,7 @@
     const el = document.createElement('fieldset'); el.className = 'field ask-pieces'; el.setAttribute('data-ask-pieces', '');
     const hints = opts.hints !== undefined ? opts.hints : [L.whichHint];
     let html = `<legend>${esc(opts.legend || L.which)}</legend>${hints.map((h) => `<p class="ap-hint">${esc(h)}</p>`).join('')}<div class="ap-rows" tabindex="-1">`;
-    if (opts.head !== false) html += `<div class="ap-head" aria-hidden="true"><span></span><span class="ap-h-of">${esc(L.colOrdered)}</span><span class="ap-h-again">${esc(L.colAgain)}</span></div>`;
+    if (opts.head !== false) html += `<div class="ap-head" aria-hidden="true"><span class="ap-h-line"><span></span><span class="ap-h-of">${esc(L.colOrdered)}</span></span><span class="ap-h-again">${esc(L.colAgain)}</span></div>`;
     let last = null;
     opts.lines.forEach((l) => {
       const cname = l.color ? l.color.name : '';
@@ -64,7 +64,14 @@
       counts[l.key] = Math.max(0, Math.min(l.qty, counts[l.key] + (b.hasAttribute('data-ap-more') ? 1 : -1))); paint();
     });
     paint();
-    return { el, counts: () => Object.assign({}, counts), total, of, set: (k, n) => { counts[k] = n; paint(); } };
+    /** Once in the page: the rows open at the first line with a count (her pick), its colour's header in view. */
+    function reveal() {
+      const rows = el.querySelector('.ap-rows'); const on = el.querySelector('.ap-row.is-on'); if (!rows || !on) return;
+      let top = on; const prev = on.previousElementSibling; if (prev && prev.classList.contains('ap-grp')) top = prev;
+      const head = el.querySelector('.ap-head');
+      rows.scrollTop = Math.max(0, top.getBoundingClientRect().top - rows.getBoundingClientRect().top + rows.scrollTop - (head ? head.offsetHeight : 0) - 4);
+    }
+    return { el, counts: () => Object.assign({}, counts), total, of, reveal, set: (k, n) => { counts[k] = n; paint(); } };
   }
   /** The shop's colour dots for the sample order's colours (the swatches the product uses). */
   const HEX = { white: '#ffffff', black: '#111111', navy: '#1f2a44', red: '#c62828', heather: '#9e9e9e' };

@@ -1,0 +1,16 @@
+/* F (customer's form, #337): the ONLY overrides over pieces-shared.css for the customer's sheet. Tokens and logical properties only.
+   1. The sheet already scrolls its own body (help.css:77-94, ruling 9 point 8), so the rows do NOT get their own scroll here.
+   2. The sheet's legend look comes from `.help-sheet legend` (help.css); the rows area sits flat under it.
+   3. A local error line (`.help-err`) inside the fieldset, under the hint (the sheet's own error is at the very bottom of
+      a long body, out of sight with ten lines).
+   4. Under the picked item, so it is visually part of that item's choice. */
+.help-sheet .ask-pieces { margin: 0; padding: 12px 0 0; display: grid; gap: 6px; }
+.help-sheet .ask-pieces legend { padding: 0; margin: 0 0 4px; }
+.help-sheet .ask-pieces .ap-rows { max-height: none; overflow: visible; }
+.help-sheet .ask-pieces .ap-hint { font-size: 13px; color: var(--ink-3); }
+.help-sheet .ask-pieces .help-err { margin: 2px 0 4px; }
+.help-sheet .ask-pieces.has-err .ap-rows { border-color: var(--bad); }
+.help-sheet .ask-pieces .qty-step .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.help-sheet .ask-pieces .qty-dot { flex: none; }
+/* the colour dot is quantities.css's own (it is not loaded on the order page): same rule */
+.help-sheet .ask-pieces .qty-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .22); vertical-align: middle; }

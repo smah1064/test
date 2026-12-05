@@ -110,6 +110,9 @@ async function roomTab(page, o) {
 /** The caption html (ar.roomCaption) + ar.roomNote. */
 function captionHtml({ product, size, room, lang }) {
   const R = require('./b-room');
-  return R.caption({ product, sizeId: size, room: room || ROOMS[product][0], lang }) + ' ' + W.t(lang, 'ar.roomNote');
+  const cap = R.caption({ product, sizeId: size, room: room || ROOMS[product][0], lang });
+  // ux-spec section 12 point 3: the 440 ml mug (not measured) shows ar.mug440 alone, without ar.roomNote
+  if (product === 'mug' && size === '15oz') return cap;
+  return cap + ' ' + W.t(lang, 'ar.roomNote');
 }
 module.exports = { inject, openDesign, openProductWindow, roomTab, captionHtml, ROOMS, flatUrl };

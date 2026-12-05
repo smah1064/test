@@ -27,7 +27,8 @@ function pageInject(cfg) {
     body.na dialog.ask-form.g-has-pieces { max-height: calc(100dvh - 24px); overflow-y: auto; padding-bottom: 0; }
     body.na dialog.ask-form.g-has-pieces .ask-form-btns { position: sticky; bottom: 0; z-index: 2; background: #fff; margin: 8px 0 0; padding: 12px 0 16px; border-top: 1px solid var(--line); }
     body.na dialog.ask-form .g-cost, body.na dialog.ask-form .g-short { margin: 0 0 10px; }
-    body.na dialog.ask-form .g-before { margin: -2px 0 0; }`; document.head.appendChild(st); }
+    body.na dialog.ask-form .g-before { margin: -2px 0 0; }
+    body.na dialog.ask-form.g-has-pieces .ask-form-btns .btn { flex: 1 1 auto; white-space: nowrap; }`; document.head.appendChild(st); }
   if (!window.PiecesMock) (0, eval)(cfg.js);
   const lineWords = (l, n) => `${[l.color ? l.color.name : '', l.line].filter(Boolean).join(' ')} ×${POD.num(n)}`;
   const picked = (cfg.lines || []).filter((l) => (cfg.pick || {})[l.key]).map((l) => lineWords(l, cfg.pick[l.key])).join(POD.lang === 'ar' ? '، ' : ', ');
@@ -55,7 +56,7 @@ function pageInject(cfg) {
     field = P.build({ lines: cfg.lines, counts: cfg.counts, lang, unit: cfg.unit, legend: cfg.unit === 'pack' ? N['help.howManyPacks'] : undefined, hints,
       onChange: (n) => { ok.textContent = n > 0 ? fill(N['prb.remakeOkN'], { pieces: P.count(n, lang, cfg.unit) }) : POD.t('prb.remakeOk'); paintCost(n); } });
     (radios || msg).insertAdjacentElement('beforebegin', field.el);
-    if (cfg.before) field.el.insertAdjacentHTML('beforeend', `<p class="muted small g-before">${fill(N['remake.before.one'], { date: POD.date(cfg.before.date), reason: `<bdi>${cfg.before.reason}</bdi>` })}</p>`);
+    if (cfg.before) field.el.insertAdjacentHTML('beforeend', `<p class="muted small g-before">${fill(N['remake.before.one'], { date: (POD.day || POD.date)(cfg.before.date), reason: `<bdi>${cfg.before.reason}</bdi>` })}</p>`);
     // the charge line (orders.amounts only: Management and Finance), under «على حساب مين؟»
     function paintCost(n) {
       if (!cfg.amounts) { cost.remove(); return; }
@@ -69,7 +70,7 @@ function pageInject(cfg) {
     if (cfg.short) msg.insertAdjacentHTML('beforebegin', `<p class="na-note warn g-short">${fill(N['remake.blankShort'], { name: `<bdi>${cfg.short.name}</bdi>`, n: POD.num(cfg.short.n) })}</p>`);
     // «اختار قطعة واحدة على الأقل.» in the open dialog, the first stepper focused
     if (cfg.noneError) { msg.textContent = N['remake.pickOne']; msg.hidden = false; const b = field.el.querySelector('[data-ap-more]'); if (b) b.focus(); }
-    const rows = field.el.querySelector('.ap-rows'); if (rows && cfg.rowsAt) { const r = field.el.querySelector(`[data-ap-key="${cfg.rowsAt}"]`); if (r) rows.scrollTop = r.offsetTop - rows.offsetTop - 60; }
+    field.reveal();
     dlg.scrollTop = cfg.dlgEnd ? dlg.scrollHeight : 0;
     return 'ok';
   }

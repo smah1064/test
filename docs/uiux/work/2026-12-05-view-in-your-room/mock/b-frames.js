@@ -62,8 +62,9 @@ const FRAMES = [
       if (phone) {
         // the whole window at once (the phone scrolls it under the drawing): a taller viewport, same layout
         const full = await page.evaluate(() => { const b = document.querySelector('#pv .pv-box'); return b.scrollHeight; });
-        if (full > 800) {
-          await page.setViewportSize({ width, height: full });
+        { // every phone frame gets its -whole twin (QA: v16-ar-360-whole was missing)
+          const hh = Math.max(full, 800);
+          await page.setViewportSize({ width, height: hh });
           await page.waitForTimeout(300);
           await page.screenshot({ path: path.join(IMG, file.replace('.png', '-whole.png')) });
           await page.setViewportSize({ width, height: 800 });

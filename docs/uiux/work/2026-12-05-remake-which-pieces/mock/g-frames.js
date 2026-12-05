@@ -43,7 +43,9 @@ const dlgFrame = async (b, P, name, lang, w, cfg, o = {}) => {
   await openDialog(p);
   const c = typeof cfg.lines === 'function' ? Object.assign({}, cfg, { lines: cfg.lines(it, lang) }) : shirtCfg(it, lang, cfg);
   console.log(await I.run(p, Object.assign({}, c, { dialog: true, report: false })));
-  await p.waitForTimeout(300); await L.save(p, name);
+  await p.waitForTimeout(300);
+  if (o.endMain) { await p.evaluate(() => { const d = document.querySelector('dialog.ask-form[open]'); d.scrollTop = d.scrollHeight; }); await p.waitForTimeout(200); }
+  await L.save(p, name);
   if (o.end) { await p.evaluate(() => { const d = document.querySelector('dialog.ask-form[open]'); d.scrollTop = d.scrollHeight; }); await p.waitForTimeout(200); await L.save(p, o.end); }
   await p.context().close();
 };
@@ -55,13 +57,13 @@ FR.r3 = async (b, P) => {
   await dlgFrame(b, P, 'r3b-step-ar-360', 'ar', 360, { counts: { 3: 1, 4: 2 }, rowsAt: 3 }, { end: 'r3b-stepend-ar-360' });
 };
 FR.r4 = async (b, P) => {
-  await dlgFrame(b, P, 'r4-us-ar-1366', 'ar', 1366, { pays: 'us' });
+  await dlgFrame(b, P, 'r4-us-ar-1366', 'ar', 1366, { pays: 'us' }, { endMain: true });
   await dlgFrame(b, P, 'r4-us-en-360', 'en', 360, { pays: 'us' }, { end: 'r4-usend-en-360' });
 };
 FR.r5 = async (b, P) => { await dlgFrame(b, P, 'r5-ops-ar-360', 'ar', 360, { amounts: false }, { role: 'ops', end: 'r5-opsend-ar-360' }); };
 const SHORT = { ar: { name: 'تيشيرت كلاسيك سادة أسود M', reason: 'الطباعة مش زي التصميم' }, en: { name: 'Classic T-shirt blank, Black M', reason: 'The print doesn\'t match the design' } };
 FR.r8 = async (b, P) => {
-  for (const [lang, w] of [['ar', 1366], ['en', 360]]) await dlgFrame(b, P, `r8-short-${lang}-${w}`, lang, w, { short: { name: SHORT[lang].name, n: 1 }, before: { date: '2026-11-28T10:00:00Z', reason: SHORT[lang].reason }, rowsAt: 3 }, w === 360 ? { end: `r8-shortend-${lang}-${w}` } : {});
+  for (const [lang, w] of [['ar', 1366], ['en', 360]]) await dlgFrame(b, P, `r8-short-${lang}-${w}`, lang, w, { short: { name: SHORT[lang].name, n: 1 }, before: { date: '2026-11-28', reason: SHORT[lang].reason }, rowsAt: 3 }, w === 360 ? { end: `r8-shortend-${lang}-${w}` } : { endMain: true });
 };
 FR.r9 = async (b, P) => {
   await dlgFrame(b, P, 'r9-none-ar-360', 'ar', 360, { counts: {}, noneError: true }, { end: 'r9-noneend-ar-360' });

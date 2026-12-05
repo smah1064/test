@@ -1,0 +1,35 @@
+const path = require('path'); const fs = require('fs');
+const { chromium } = require('playwright');
+const BASE = 'http://localhost:4498', IMG = '/home/user/test/docs/uiux/work/2026-12-05-remake-which-pieces/img';
+const WHO = { mgmt: ['mona', 'Golden-Mgmt-2026!x', 'Mona', 'Management', 'الإدارة'], ops: ['ahmed', 'Golden-Test-2026!x', 'Ahmed', 'Operations', 'التشغيل'] };
+async function open(b, { lang, w, h, role = 'mgmt' }) {
+  const ctx = await b.newContext({ bypassCSP: true, viewport: { width: w, height: h || (w < 500 ? 780 : 900) }, deviceScaleFactor: 2, hasTouch: w < 500, isMobile: w < 500, locale: lang === 'ar' ? 'ar-EG' : 'en-US', timezoneId: 'Africa/Cairo' });
+  await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); localStorage.setItem('lang', l); } catch (e) {} }, lang);
+  const page = await ctx.newPage(); page.errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text().slice(0, 200)); });
+  page.on('pageerror', (e) => page.errors.push(String(e).slice(0, 200)));
+  const [u, p] = WHO[role];
+  await page.goto(BASE + '/admin', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#login:not([hidden]) #password');
+  await page.fill('#username', u); await page.fill('#password', p); await page.click('#login button[type=submit]');
+  await page.waitForSelector('#login', { state: 'hidden' }); await page.waitForTimeout(1500);
+  page.role = role; page.lang = lang; page.w = w;
+  return page;
+}
+async function scrub(page) {
+  const [, , first, en, ar] = WHO[page.role]; const R = page.lang === 'ar' ? ar : en;
+  await page.evaluate(({ first, R }) => {
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; const re = new RegExp('\\b' + first + '\\b', 'g');
+    while ((n = w.nextNode())) { if (re.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(re, R); re.lastIndex = 0; }
+    document.querySelectorAll('[aria-label],[title]').forEach((e) => { for (const a of ['aria-label', 'title']) { const v = e.getAttribute(a); if (v && v.includes(first)) e.setAttribute(a, v.split(first).join(R)); } });
+    document.querySelectorAll('.avatar, [class*=avatar], [class*=initial]').forEach((e) => { if (e.children.length === 0 && e.textContent.trim() === first[0]) e.textContent = R[0]; });
+  }, { first, R });
+}
+async function save(page, name, opts = {}) {
+  await scrub(page); await page.waitForTimeout(150);
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth);
+  const buf = await page.screenshot(Object.assign({ type: 'png', fullPage: !!opts.fullPage }, opts.clip ? { clip: opts.clip } : {}));
+  fs.writeFileSync(path.join(opts.dir || IMG, name + '.png'), buf);
+  console.log('saved', name, Math.round(buf.length / 1024) + ' KB', 'scrollWidth', wide, 'vw', page.w, 'errors:', JSON.stringify(page.errors));
+}
+module.exports = { chromium, open, save, scrub, BASE, IMG, fs, path };

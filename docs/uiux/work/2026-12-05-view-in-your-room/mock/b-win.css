@@ -8,6 +8,7 @@
 #pv .b-room-text p { margin: 0; font-size: 13px; line-height: 1.5; }
 #pv .b-room-text .b-noar { color: var(--ink-2); }
 #pv .b-room-text .b-cap { color: var(--ink-3); }
+#pv .b-room-text bdi { white-space: nowrap; } /* a size never breaks across lines (QA note on v16) */
 /* phones: the drawing keeps a readable height (whole wall); the window scrolls under it and the footer stays */
 @media (max-width: 640px) {
   #pv.b-roomtab .pv-box { overflow-y: auto; overscroll-behavior: contain; }

@@ -371,6 +371,7 @@ const frames = {
       await window3d(page, { entry: 'design', lang, product: 'mug', size: '15oz', colour: 'white', button: 'room', lines: false });
       await page.evaluate((line) => {
         document.getElementById('pv-lines-wrap').hidden = true;
+        document.getElementById('pv-spin-wrap').style.flex = '1 1 100%'; // one tick left: it keeps its own line, the buttons share the next
         const p = document.createElement('p');
         p.className = 'muted small ar-added';
         p.id = 'pv-ar-why';

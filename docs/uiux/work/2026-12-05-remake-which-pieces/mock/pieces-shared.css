@@ -29,7 +29,7 @@
 .ask-pieces .ap-after { margin: 0; }
 /* On a computer «من ٤» sits in its own column beside the line (on a phone it is under the line's name). */
 @media (min-width: 821px) {
-  .ask-pieces .ap-row, .ask-pieces .ap-head { grid-template-columns: minmax(0, 1fr) auto auto; }
-  .ask-pieces .ap-head .ap-h-of { display: block; min-width: 48px; text-align: center; }
-  .ask-pieces .ap-of { display: inline-block; min-width: 48px; text-align: center; }
+  .ask-pieces .ap-line, .ask-pieces .ap-h-line { display: grid; grid-template-columns: minmax(0, 1fr) 64px; align-items: center; gap: 8px; }
+  .ask-pieces .ap-head .ap-h-of { display: block; text-align: center; }
+  .ask-pieces .ap-of { text-align: center; }
 }

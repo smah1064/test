@@ -158,19 +158,23 @@
       if (lines) {
         const gap = (fx + 8 / k); // 8 px beyond the piece (and its frame)
         const gapT = (fx + 13 / k); // the width line sits under the bottom edge (as designer A's 3D size lines), its pill clear of the piece
-        P.push(dim(x0, yBottom - gapT, x1, yBottom - gapT));
-        pill(x0 + pw / 2, yBottom - gapT, cmText(pw), { free: true });
-        const xe = s > 0 ? x1 + gap : x0 - gap; // height line on the inline-end side
-        // x grows to the inline-end in our cm space (X mirrors), so the inline-end edge is x1
-        P.push(dim(x1 + gap, yBottom, x1 + gap, y1));
+        // x grows to the inline-end in our cm space (X mirrors): x0 is the inline-start edge, x1 the inline-end edge.
+        // QA S5: the inline-end side is left to the light switch and its label, so the height line sits on the
+        // inline-start side (towards the ruler), its pill outside it.
+        P.push(dim(x0 - gap, yBottom, x0 - gap, y1));
         const ht = cmText(ph), he = ht.replace(/<[^>]+>/g, '').length * 6.9 + 22;
-        pill(x1 + gap + (4 + he / 2) / k, yBottom + ph / 2, ht, { est: he, free: true }); // outside the line
-        void xe;
+        pill(x0 - gap - (4 + he / 2) / k, yBottom + ph / 2, ht, { est: he, free: true }); // outside the line
+        // the width line under the bottom edge; QA S3: when the line is shorter than its pill + 16 px, the pill goes
+        // beside the line (inline-start, 6 px beyond the height line), so both ends of the line show
+        P.push(dim(x0, yBottom - gapT, x1, yBottom - gapT));
+        const wt = cmText(pw), we = wt.replace(/<[^>]+>/g, '').length * 6.9 + 22;
+        if (pw * k >= we + 16) pill(x0 + pw / 2, yBottom - gapT, wt, { free: true, est: we });
+        else pill(x0 - gap - (6 + we / 2) / k, yBottom - gapT, wt, { free: true, est: we });
       }
     }
 
     if (room === 'living' || room === 'bedroom') {
-      const TOP = 12, WALL = 270, FLOOR = 34;
+      const TOP = 12, WALL = 270, FLOOR = 60; // QA S4: the floor band holds two label rows, 6 px apart
       k = H / (TOP + WALL + FLOOR);
       X = (x) => W / 2 + s * x * k;
       Y = (y) => (TOP + WALL - y) * k;
@@ -211,16 +215,17 @@
         // side table 50 cm, inline-end side
         const t0 = sw + 6, t1 = sw + 46;
         P.push(`<g id="b-table" data-cm="40×50">` + R(t0 + 2, t0 + 5, 0, 47, FURN, 0.5) + R(t1 - 5, t1 - 2, 0, 47, FURN, 0.5) + R(t0 + 3, t1 - 3, 14, 17, FURN, 0.5) + R(t0, t1, 46, 50, FURN, 1) + '</g>');
-        // light switch, centre at 120 cm, inline-end side above the side table (its label then stays clear of the piece)
+        // light switch, centre at 120 cm, inline-end side above the side table
         const sx = sw + 16;
         P.push(`<g id="b-switch" data-cm="8×8">` + R(sx - 4, sx + 4, 116, 124, SOFT, 1) + R(sx - 1.5, sx + 1.5, 117.8, 122.2, `fill="var(--tone-neutral-bg)" ${SEAM}`, 0.6) + '</g>');
         // labels
-        P.push(dim(-sw, -10, sw, -10));
-        pill(0, -10, label(lang, 'sofa', { n: 200 }));
+        // floor band: row 1 the sofa's width line and pill (18 px under the floor line), row 2 the side table (34 px lower)
+        P.push(dim(-sw, -18 / k, sw, -18 / k));
+        pill(0, -18 / k, label(lang, 'sofa', { n: 200 }));
         pill(0, 64, label(lang, 'back', { n: 85 }));
         pill(0, 37, label(lang, 'seat', { n: 45 }));
-        pill((t0 + t1) / 2, -25, label(lang, 'sideTable', { n: 50 }));
-        pill(sx, 85 + 26 / k, label(lang, 'switch', { n: 120 }), { wrap: 112 }); // two lines, under the switch, just above the sofa's back
+        pill((t0 + t1) / 2, -52 / k, label(lang, 'sideTable', { n: 50 }), { free: true });
+        pill(sx, 124 + (6 + 24) / k, label(lang, 'switch', { n: 120 }), { wrap: 112 }); // two lines, 6 px above the switch (QA S5: the switch shows)
       } else {
         topOf = 110;
         const bw = 80;
@@ -239,11 +244,11 @@
         P.push(`<g id="b-bedside" data-cm="40×55">` + R(t0 + 2, t0 + 5, 0, 10, FURN, 0.5) + R(t1 - 5, t1 - 2, 0, 10, FURN, 0.5) + R(t0, t1, 9, 55, FURN, 2) + line(t0 + 2, 34, t1 - 2, 34, SEAM) + R(tc - 4, tc + 4, 43, 45, `fill="var(--ink-3)" stroke="none"`, 1) + '</g>');
         P.push(`<g id="b-lamp" data-cm="26×40">` + R(tc - 7, tc + 7, 55, 58, FURN, 1) + R(tc - 0.8, tc + 0.8, 58, 76, FURN, 0.4)
           + `<path d="M${r1(X(tc - 13))},${r1(Y(76))} L${r1(X(tc + 13))},${r1(Y(76))} L${r1(X(tc + 9))},${r1(Y(95))} L${r1(X(tc - 9))},${r1(Y(95))} Z" fill="var(--card)" ${OUT}/>` + '</g>');
-        P.push(dim(-bw, -10, bw, -10));
-        pill(0, -10, label(lang, 'bed', { n: 160 }));
+        P.push(dim(-bw, -18 / k, bw, -18 / k));
+        pill(0, -18 / k, label(lang, 'bed', { n: 160 }));
         pill(0, 80, label(lang, 'headboard', { n: 110 }));
         pill(0, 39, label(lang, 'mattress', { n: 55 }));
-        pill(tc, -25, label(lang, 'bedside', { n: 55 }));
+        pill(tc, -52 / k, label(lang, 'bedside', { n: 55 }), { free: true });
         pill(tc, 110 + 30 / k, label(lang, 'lamp', { n: 40 }), { wrap: 110 }); // above the headboard's height, clear of it
       }
       // the piece: centred, bottom 25 cm above the furniture, centre never below 150 cm
@@ -276,9 +281,11 @@
         P.push(dim(pw / 2 + g, D(m0), pw / 2 + g, D(m0 + ph)));
         pill(pw / 2 + g, D(m0 + ph / 2), cmText(ph));
       }
-      // one tile measured: the centre column, third row (just past the mat)
-      P.push(dim(-30 + 6 / k, D(120 + 16 / k), -30 + 6 / k, D(180 - 3 / k))); // along its inline-start edge, below the mat's width line
-      pill(2, D(155), label(lang, 'tile', { a: 60, b: 60 }), { wrap: 96 });
+      // one tile measured (QA S1): a line exactly one tile long, from the row line at 60 cm to the row line at 120 cm,
+      // 8 px beyond the mat's inline-start side (the mat's own height line is on its inline-end side); pill outside it
+      const tx = -pw / 2 - 8 / k;
+      P.push(dim(tx, D(60), tx, D(120)));
+      pill(tx - (6 + 48) / k, D(90), label(lang, 'tile', { a: 60, b: 60 }), { wrap: 96, free: true });
       // slippers, 28 cm, toes to the mat, inline-end side below it
       const sl = (cx, d0) => {
         const L0 = d0, L1 = d0 + 28, w = 10;
@@ -333,7 +340,9 @@
       if (lines) {
         const gt = 16 / k;
         P.push(dim(m0, mh + gt, m1, mh + gt));
-        pill(0, mh + gt, cmText(8.3), { free: true });
+        const mt = cmText(8.3), me = mt.replace(/<[^>]+>/g, '').length * 6.9 + 22;
+        if (mw * k >= me + 16) pill(0, mh + gt, mt, { free: true, est: me });
+        else pill(0, mh + gt + (6 + 14) / k, mt, { free: true, est: me }); // above the line, both its ends show
         // the height line beyond the handle (inline-end side), its pill outside it: clear of the mug and the can
         const hx = m1 + 0.75 * 3.6 * (mw / 8.3) + g;
         P.push(dim(hx, 0, hx, mh));

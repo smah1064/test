@@ -160,3 +160,61 @@ its sheet (the page is dimmed under the sheet); re-shoot it with `designButtons(
   - the loading styles changed: `.ar-progress` now sits in a new `.ar-progress-row`, `.ar-pct` is new, `.ar-loading` is weight 600, and `.ar-is-loading` hides `.ar-lines`;
   - busy buttons: `#pv .btn[aria-busy="true"]` (not dimmed) and a white `.spinner-sm` on the primary button.
 - `win-shared.js`: `addProgress` now writes the sentence without `{p}` and the percentage in a `<bdi class="ar-pct">` after the bar, and adds `ar-is-loading` to `.pv-body`. Same call signature.
+
+## Fixes after the QA verdict (5 Dec, qa-verdict.md + ux-spec section 12)
+
+**Re-shot:** v4 (ar/en 360, ar/en 1366), v4-tabs7-ar-360, v5-ar-360, v11-ar-360, v12 (ar, en 360), v12-scrolled-ar-360,
+v13-ar-360, v19-ar-360, v20-en-360, v23 (ar/en 360, ar/en 1366), v24 (ar/en 360), v25 (ar/en 360, ar/en 1366).
+**New:** `v20-ar-360` (the Android sheet in Arabic), `v4-mug440-ar-360`, `v4-mug440-en-360`.
+The camera frames (v6–v10) were not touched in this round: nothing in them changed.
+
+- **M1, v23 at 1366:** the second button reads «شوفه في أوضة» / "See it in a room" on a computer. At 360 it stays «شوفه في مكانك».
+- **M2, words:**
+  - v11 ends «…أو شوفه في أوضة.»
+  - v19's title is «افتحها في Safari عشان تشوفه في مكانك»; Chrome is the same in v20-ar.
+- **M3, v19:** re-shot over the new /design layout (two stacked block buttons under the photo, as v23 at 360).
+- **S9, v20 (Android):** the how-to line uses ⋮ (new key `ar.inapp.howAndroid`).
+  - Arabic, both phones: «دوس على ⋮ (⋯ on iPhone) فوق واختار «Open in browser»، …». The guillemets stay in the Arabic sentence and only the English words sit in `<bdi>`, so «» show the right way round in RTL.
+  - English keeps the spec's “Open in browser”.
+  - Reading of spec 12.7's "(iPhone keeps ⋯; Arabic quotes «…»)": Arabic quotes on both phones.
+- **M6, v25:** opens with the first size chosen (30 × 45), on 360 and 1366. v12 and v12-scrolled are a different state (back from the camera with 40 × 60, continuing v9), so they keep 40 × 60.
+- **S10, v24:** the button and its sub-line are under the thumbnails.
+- **Spec 12.3, v4-mug440 (ar, en):** /design mug window, 3D tab, 440 ml chosen.
+  - The button reads «شوفه في أوضة» / "See it in a room".
+  - `ar.mug440cam` is a `.muted.small` line under the buttons, full width, in the footer.
+  - No size lines and no «خطوط المقاس» tick: the 440 ml mug is not measured (ruling 8).
+- **v5 (fix 7 and spec 12.5):**
+  - `ar.loading` has no number.
+  - The percentage is its own `<bdi>` (`ar.pct`) after the bar.
+  - The empty part of the track now shows on the loading veil: `var(--line)` with a 1 px inner edge `#c9ced8` (the `.btn:hover` border value, not a new colour).
+- **S3, size-line pills (A's 3D lines):**
+  - If a line is shorter than its pill + 16 px, the pill moves off the line, outward (6 px clear), so it never hides its own line.
+  - In `addSizeLines`, so it applies wherever it is used.
+  - None of today's 3D frames triggers it; the lines there are long.
+- **S6, the computer sizes (1366) inside the window, measured on the real /design window (`mock/a-measure.js`).** These are today's site sizes. The 44 px rules apply only up to 820 px wide, as the site's own rule does. B should match these at 1366:
+
+  | Part | Size |
+  |---|---|
+  | header | 66 px high, padding 14/16; title 17 px 700 |
+  | tab (`.side-tab`) | 31 px high, 13 px 600, padding 6 × 14, radius 8; tab row 37 px, padding 3, radius 10 |
+  | «✕» (`.fly-close`) | 30 × 30 round, 14 px |
+  | size chip (`.chip`) | 33 px high, 13 px 600, padding 6 × 10, radius 8; price note after a space: «٤٥ × ٦٠ سم +٢٥٠ ج.م.» (a space before the +) |
+  | swatch | 30 × 30 |
+  | field label | 13 px 700 |
+  | «حفظ الصورة» (`.btn.btn-sm`) | 33 px high |
+  | AR / room button (`.btn.btn-primary`) | 40 px high, 14 px 600, padding 9 × 14, radius 10 |
+  | ticks (`.check`) | 22 px line, 14 px 500 |
+  | footer | 65 px high, padding 12/16 |
+
+**What changed in the shared files this round (B: keep in step)**
+- `win-shared.js` WORDS:
+  - `ar.loading` loses `{p}` (both languages);
+  - new `ar.pct` `{p}%` / `{p}٪`;
+  - `ar.failed`, `ar.inapp.title` and `ar.inapp.titleAndroid` use «شوفه / تشوفه»;
+  - `ar.inapp.how` Arabic now uses «Open in browser»;
+  - new `ar.inapp.howAndroid` (⋮);
+  - new `ar.mug440cam`.
+- `win-shared.js` functions:
+  - `addProgress` now reads `ar.loading` and `ar.pct` (same call);
+  - `addSizeLines` has the S3 pill rule (same call).
+- `win-shared.css`: one new rule, `#ar-loading .ar-progress { background: var(--line); box-shadow: inset 0 0 0 1px #c9ced8; }`.
