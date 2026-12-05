@@ -602,3 +602,29 @@ test('the files are in admin.html, in order (words before common.js, the screen 
   assert.match(html, /<section id="tab-problems" hidden><\/section>/);
   assert.match(html, /data-tab="problems"/);
 });
+
+// #288 (approved design, card 6): the storekeeper's «اليوم»: «محتاج منك دلوقتي» above «صندوقي», a card only when
+// something waits, in the order of their day, each opening its item in «المخزن»; the quiet line «ناقصين…».
+test('Today, the storekeeper: their cards above «صندوقي», only what waits, each opening «المخزن»', () => {
+  const wh = {
+    whSlips: { n: 0 }, whBack: { n: 1, oldest: { id: 'ho1', no: 'WS-0003', orderNo: 'POD-1014', house: { en: 'Al Salam Press', ar: 'مطبعة السلام' } } },
+    whReceive: { n: 2, oldest: { id: 'b1' } }, whTransfers: { n: 1, oldest: { id: 'tr2', no: 'TR-0002', from: { en: 'Main', ar: 'المخزن' }, to: { en: 'Packing room', ar: 'غرفة التغليف والشحن' } } },
+    whCount: { n: 0 }, whShort: { n: 26 },
+  };
+  const html = today({ counts: {}, wh }, ['warehouse']);
+  const block = html.slice(html.indexOf('<div data-wh-today>'), html.indexOf('data-bk-today'));
+  assert.ok(block.length > 30, 'above «صندوقي»');
+  assert.deepStrictEqual([...block.matchAll(/class="na-need ([^"]*)" data-need="(\w+)"/g)].map((m) => [m[2], m[1].trim()]), [['whBack', 'urgent'], ['whReceive', ''], ['whTransfers', 'odd']]);
+  assert.match(block, /<span class="n">١<\/span><b>رجعت من المطابع والورش: عِدّ خاماتنا السادة<\/b><small>إيصال WS-0003 · POD-1014 · مطبعة السلام<\/small>/);
+  assert.match(block, /data-need="whBack" data-go="warehouse" data-go-wh="ws" data-go-wh-opts="\{&quot;open&quot;:&quot;ho1&quot;,&quot;slip&quot;:null\}"/);
+  assert.match(block, /data-need="whTransfers" data-go="warehouse" data-go-wh="tr"/);
+  assert.match(block, /data-need="whShort" data-go="warehouse" data-go-wh="buy"[^>]*><b>ناقصين: الحسابات هي اللي بتطلبهم<\/b><span class="na-tag" aria-hidden="true">٢٦<\/span>/);
+  // Nothing waiting: no block at all.
+  const calm = today({ counts: {}, wh: { whSlips: { n: 0 }, whBack: { n: 0 }, whReceive: { n: 0 }, whTransfers: { n: 0 }, whCount: { n: 0 }, whShort: { n: 0 } } }, ['warehouse']);
+  assert.doesNotMatch(calm, /data-wh-today|محتاج منك دلوقتي/);
+  // Several slips to hand over: the list with the oldest in view.
+  const many = today({ counts: {}, wh: { ...wh, whSlips: { n: 3, oldest: { id: 'ho9', no: 'WS-0009' } } } }, ['warehouse']);
+  assert.match(many, /data-need="whSlips" data-go="warehouse" data-go-wh="ws" data-go-wh-opts="\{&quot;open&quot;:null,&quot;slip&quot;:null,&quot;focus&quot;:&quot;ho9&quot;\}"/);
+  // Other roles: unchanged.
+  assert.doesNotMatch(today({ counts: { toMake: 2 } }, ['operations']), /data-need="wh/);
+});

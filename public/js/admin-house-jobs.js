@@ -83,7 +83,7 @@ window.AdminHouseJobs = (() => {
       case 'sent': return st === 'sent';
       case 'working': return st === 'received' || st === 'working';
       case 'ready': return st === 'ready';
-      case 'back': return st === 'back';
+      case 'back': return st === 'back' && !counting(j); // (to check: not while the storekeeper counts our blanks)
       case 'sampleIn': return sampleIn(j);
       case 'sample': return Boolean(j && j.waitsSample) && !isBack(j) && !sampleIn(j);
       default: return true;
@@ -145,8 +145,13 @@ window.AdminHouseJobs = (() => {
     return STEPS.map((s, i) => (i <= at ? 'done' : i === at + 1 && isLate(j) ? 'late' : 'todo'));
   }
   /** The pill's state: back, late, the sample here for our check, ready, waiting for the sample, or the step itself. */
+  /** wh: count first (W-103, card 25): back with us, waiting for the storekeeper's count of our blanks. */
+  const counting = (j) => Boolean(j && j.countWait) && isBack(j);
+  /** Its «who» in this page's language. */
+  const whoOf = (w) => (w && typeof w === 'object' ? w[lang()] || w.en || '' : w || '');
   function stateOf(j) {
     const st = stepOf(j);
+    if (counting(j)) return 'backCount';
     if (st === 'back') return 'back';
     if (isLate(j)) return 'late';
     if (sampleIn(j)) return 'sampleIn';
@@ -155,7 +160,7 @@ window.AdminHouseJobs = (() => {
     return st;
   }
   // (Blue: our turn, as «جاهزة للاستلام».)
-  const TONE = { late: 'red', sent: 'amber', sample: 'amber', sampleIn: 'blue', received: 'grey', working: 'grey', ready: 'blue', back: 'green' };
+  const TONE = { late: 'red', sent: 'amber', sample: 'amber', sampleIn: 'blue', received: 'grey', working: 'grey', ready: 'blue', back: 'green', backCount: 'amber' };
   /** Whole days from one calendar day to another (YYYY-MM-DD). */
   const daysBetween = (a, b) => Math.round((Date.parse(`${b}T12:00:00Z`) - Date.parse(`${a}T12:00:00Z`)) / 864e5);
   /** Days left until the agreed day (0 = today), or null (no day, passed, ready or back). */
@@ -172,6 +177,7 @@ window.AdminHouseJobs = (() => {
   function rowAction(j, { work = false, wa = false, today = '' } = {}) {
     const st = stepOf(j);
     if (!work) return 'open';
+    if (counting(j)) return 'open';
     if (st === 'back') return 'check';
     if (sampleIn(j)) return 'sample';
     // (Collecting is refused while a needed sample isn't fine.)
@@ -372,6 +378,13 @@ window.AdminHouseJobs = (() => {
     return CHIPS.filter((k) => !['sample', 'sampleIn'].includes(k) || c[k] > 0)
       .map((k) => `<button type="button" class="na-chip${on === k ? ' on' : ''}" data-hj-chip="${k}" aria-pressed="${on === k}">${esc(t(`hj.chip.${k}`))}${k === 'all' ? '' : ` <span class="hj-n">(${esc(num(c[k]))})</span>`}</button>`).join('');
   }
+  /** wh: count first (W-103, c06b): «مستنية {who} يعِدّ خاماتنا السادة» while it waits; the count's gap once counted. */
+  function countLines(j) {
+    const wait = counting(j) ? `<small class="hj-countwait" data-hj-countwait>${esc(t('hj.waitsCount', { who: whoOf(j.countWait.who) }))}</small>` : '';
+    const g = j && j.countGap;
+    const gap = g && isBack(j) && !counting(j) ? `<small class="hj-countgap" data-hj-countgap>${esc(t(g.charged ? 'hj.countGap' : 'hj.countGapOnly', { spoiled: num(g.spoiled || 0), missing: num(g.missing || 0), house: whoOf(g.house) }))}</small>` : '';
+    return wait + gap;
+  }
   /** One job's row. ctx: { today, work (production), money (show the cost column), wa (the place's number), house }. */
   function rowHtml(j, ctx = {}) {
     const h = houseOf(j);
@@ -395,7 +408,7 @@ window.AdminHouseJobs = (() => {
       <span class="hj-c hj-job">
         <span class="hj-thumb">${j.preview ? `<img src="${esc(j.preview)}" alt="" loading="lazy">` : I('box')}</span>
         <span class="hj-what"><button type="button" class="hj-name" data-hj-open="${id}"><bdi dir="auto">${esc(itemWords(j))}</bdi></button>${skuHtml(j)}
-        <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small>${stageTags(j)}</span>
+        <small class="hj-ord">${who.map((w, i) => (i ? `<bdi dir="auto">${esc(w)}</bdi>` : esc(w))).join(esc(SEP()))}</small>${stageTags(j)}${countLines(j)}</span>
       </span>
       <span class="hj-c hj-qty">${qtyCell(j)}</span>
       <span class="hj-c hj-step">${barHtml(j)}${j.cancelled ? pill('late', t('hj.cancelled'), ' data-hj-cancelled') : `${statePill(j, ctx.today)}${customerTag(j, ctx.today)}`}</span>
@@ -446,6 +459,9 @@ window.AdminHouseJobs = (() => {
       case 'samplePhoto': return t('hj.log.samplePhoto');
       case 'sampleOk': return t('hj.log.sampleOk');
       case 'sampleBad': return t('hj.log.sampleBad', { text: l.text || '' });
+      // wh: count first (W-103): back and waiting for the count; then the storekeeper's count.
+      case 'backCount': return t('hj.log.backCount');
+      case 'counted': return t('hj.log.counted', { who: whoName(l.by), no: l.no || '', good: num(l.good || 0), spoiled: num(l.spoiled || 0), missing: num(l.missing || 0) });
       default: return '';
     }
   }
@@ -534,7 +550,7 @@ window.AdminHouseJobs = (() => {
       const waBtn = back ? '' : wa
         ? `<a class="btn hj-wa hj-wide" href="${esc(waLink(wa, waText(waKind, j, house)))}" target="_blank" rel="noopener" data-hj-wa="${waKind}">${esc(t(waKind === 'remind' ? 'hj.a.waRemind' : 'hj.a.waAsk'))}</a>`
         : `<p class="muted small hj-wide">${esc(t('hj.noWa', { house: name }))}</p>`;
-      const checks = back ? `<button type="button" class="btn btn-primary" data-hj="ok">${esc(t('hj.a.ok'))}</button><button type="button" class="btn" data-hj="bad">${esc(t('hj.a.bad'))}</button>` : '';
+      const checks = back && counting(j) ? `<p class="muted small hj-wide" data-hj-waits-count>${esc(t('hj.waitsCount', { who: whoOf(j.countWait.who) }))}</p>` : back ? `<button type="button" class="btn btn-primary" data-hj="ok">${esc(t('hj.a.ok'))}</button><button type="button" class="btn" data-hj="bad">${esc(t('hj.a.bad'))}</button>` : '';
       const refused = ctx.failed ? `<p class="hj-failed hj-wide" role="alert" data-hj-failed>${esc(ctx.failed)}</p>` : '';
       acts = `<div class="hj-acts" data-hj-acts>${refused}${waBtn}
           ${back ? '' : `<button type="button" class="btn" data-hj="due">${esc(t('hj.a.due'))}</button>`}<button type="button" class="btn${back ? ' hj-wide' : ''}" data-hj="note">${esc(t('hj.a.note'))}</button>
@@ -806,7 +822,7 @@ window.AdminHouseJobs = (() => {
     if (failed && id && S.open === id) S.failed = { id, text: failed };
     render();
     busy = false;
-    if (ok) toast(t(done));
+    if (ok) toast(done && typeof done === 'object' ? t(done.k, done.p) : t(done));
     else if (failed) toast(failed, 'error');
   }
   /** A trip route for this job: its item's, with ?job= for a plan's job. */
@@ -815,7 +831,8 @@ window.AdminHouseJobs = (() => {
   const checkUrl = (j) => `/api/admin/items/${enc(j.itemId)}/jobs/${enc(j.jobId)}/check`;
   function markStep(j, step) {
     if (!j || !work()) return;
-    if (step === 'back') return act(() => send(itemUrl(j, 'house-back'), {}), 'hj.done.back', { id: keyOf(j) });
+    // (wh: with blanks of ours out there, the parcel goes to the storekeeper's count first: W-103.)
+    if (step === 'back') return act(() => send(itemUrl(j, 'house-back'), {}), (r) => (r && r.countFirst ? { k: 'hj.done.backCount', p: { who: whoOf(r.countFirst.who) } } : 'hj.done.back'), { id: keyOf(j) });
     return act(() => send(itemUrl(j, 'house-step'), { step }), `hj.done.${step}`, { id: keyOf(j) });
   }
   async function checkOk(j) {

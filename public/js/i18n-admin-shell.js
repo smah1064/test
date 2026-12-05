@@ -116,6 +116,14 @@ Object.assign(window.POD_STRINGS, {
   'sh.nothingNow': ['Nothing right now', 'مفيش حاجة دلوقتي'],
   // (The cards with nothing right now, folded into one line under the others: issue #90.)
   // (#289, approved design card 7: Management's «اليوم».)
+  // wh: the storekeeper's «اليوم» (#288, card 6).
+  'sh.n.whSlips': ['Slips to hand over', 'إيصالات مستنية تسليم'],
+  'sh.n.whBack': ['Back from printers & workshops: count our blanks', 'رجعت من المطابع والورش: عِدّ خاماتنا السادة'],
+  'sh.n.whBackHint': ['Slip {slip} · {order} · {house}', 'إيصال {slip} · {order} · {house}'],
+  'sh.n.whReceive': ['Goods to receive', 'بضاعة مستنية استلام'],
+  'sh.n.whTransfers': ['Transfers on the way', 'تحويلات في الطريق'],
+  'sh.n.whCount': ['The weekly count is due', 'جرد الأسبوع مستنيك'],
+  'sh.n.whShort': ['Running short: Finance orders them', 'ناقصين: الحسابات هي اللي بتطلبهم'],
   'sh.blk.team': ["The team's work", 'شغل الفريق'],
   'sh.blk.stockMoney': ['Stock and money', 'المخزن والفلوس'],
   'sh.needsNone': ['Nothing waits for your decision. ✓', 'مفيش حاجة مستنية قرارك. ✓'],

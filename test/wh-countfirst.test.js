@@ -199,6 +199,10 @@ test('#282 F5: a job checked fine while its blanks are still out: the slip asks 
   const itemId = await mugOrder();
   const s = (await send(itemId, { place: 'main', lines: [line(1)] })).json.slip;
   assert.strictEqual((await call(`/api/admin/items/${itemId}/house-back`, 'POST', {}, who.ops.token)).status, 200);
+  // (With «استلمناها» wired (main chat), the check waits for the count…)
+  assert.strictEqual((await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).json.code, 'waitsCount');
+  // (…so this is a job marked back before count first went live, with no flag on its trip.)
+  delete store.findItem(itemId).item.house.countFirst;
   const c = await call(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' });
   assert.strictEqual(c.status, 200, c.text);
   assert.strictEqual(trip(itemId), undefined);

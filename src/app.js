@@ -6504,9 +6504,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (Cancelled: back whatever the sample, the work is called off.)
       if (sampleWaits(cur.h) && !cur.order.cancelled) throw new HttpError(409, 'sampleFirst');
       Object.assign(cur.h, { state: 'back', step: 'back', backAt: new Date().toISOString() });
-      houseLog(cur.h, req, { kind: 'step', step: 'back' });
+      // wh: count first (W-103, #288 cards 6 and 25): a job with blanks of ours out at that printer or workshop waits for
+      // the storekeeper's count before its check; the count clears the flag and moves the job on.
+      cur.cf = whRoutes.countFirst(store.db, cur.item.id, cur.job ? cur.job.id : null);
+      if (cur.cf) {
+        cur.h.countFirst = true;
+        houseLog(cur.h, req, { kind: 'backCount' });
+      } else houseLog(cur.h, req, { kind: 'step', step: 'back' });
     });
-    res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
+    res.json({ ...adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)), ...(cur.cf ? { countFirst: { who: cur.cf.who } } : {}) });
   });
 
   // ---------- «عند المطابع والورش»: jobs at printing houses and workshops (Management's design, 30 Nov) ----------
@@ -6672,6 +6678,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const job = plans.jobOf(cur.item.plan, req.params.jobId);
       if (!job) throw new HttpError(404, 'planJob');
       if (!job.house || job.house.state !== 'back') throw new HttpError(409, 'jobMoved');
+      if (whRoutes.countWait(store.db, cur.item.id, job.id)) throw new HttpError(409, 'waitsCount'); // wh: count first (W-103)
       const at = new Date().toISOString();
       const trip = { ...job.house, state: ok ? 'done' : 'redo', checkedAt: at, checkedBy: whoName(req), ...(ok ? {} : { reason: why }) };
       houseLog(trip, req, { kind: ok ? 'checkedOk' : 'checkedRedo', ...(ok ? {} : { text: why }) });
@@ -6702,6 +6709,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const monthOf = (at) => finance.dayOf(at).slice(0, 7);
     const since = new Date(Date.now() - 90 * 864e5).toISOString();
     const charges = store.db.jobCharges || [];
+    // wh: count first (W-103): the jobs waiting for the storekeeper's count, and each count's gap (c06b).
+    const cWaits = whRoutes.countWaits(store.db);
+    const cGaps = whRoutes.countGaps(store.db);
     const jobs = [];
     const rec = {};
     const of = (id) => (rec[id] ||= { trips: 0, onTime: 0, timed: 0, days: 0, dayN: 0, sentMonth: 0, redosMonth: 0 });
@@ -6749,6 +6759,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             // (One job of a plan: which step of how many, its method, and its part.)
             ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length } } : {}),
             ...(charge ? { cost: { amount: charge.amount, priced: charge.priced } } : {}),
+            ...((w) => (w ? { countWait: { who: w.who } } : {}))(h.state === 'back' && cWaits.get(`${item.id}|${job ? job.id : ''}`)),
+            ...((g) => (g ? { countGap: g } : {}))(h.state === 'back' && cGaps.get(`${item.id}|${job ? job.id : ''}`)),
           });
         }
       }
@@ -9648,8 +9660,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // «مستني يتبعت» (not sent yet; a plain item: straight to packing). The late and express ones first, as before.
     const jobsOf = (i) => (i.plan ? i.plan.jobs.map((j) => j.house).filter(Boolean) : i.house ? [i.house] : []);
     const making = all.filter((i) => ['queued', 'printing'].includes(i.status) && !i.unpaid);
-    const back = making.filter((i) => jobsOf(i).some((h) => h.state === 'back')).sort(byAge);
-    const printing = making.filter((i) => !back.includes(i) && jobsOf(i).length).sort(byDue);
+    // (wh: a job back and waiting for the storekeeper's count of our blanks is neither to check yet nor out: it shows
+    // once counted. W-103.)
+    const counting = (i) => jobsOf(i).length > 0 && jobsOf(i).every((h) => h.state !== 'back' || h.countFirst) && jobsOf(i).some((h) => h.countFirst) && !jobsOf(i).some((h) => h.state === 'away');
+    const back = making.filter((i) => jobsOf(i).some((h) => h.state === 'back' && !h.countFirst)).sort(byAge);
+    const printing = making.filter((i) => !back.includes(i) && !counting(i) && jobsOf(i).length).sort(byDue);
     const waiting = making.filter((i) => !back.includes(i) && !jobsOf(i).length).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
     const counts = Object.fromEntries(ITEM_STATUSES.map((s) => [s, all.filter((i) => i.status === s).length]));
@@ -9792,6 +9807,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const has = (perm) => who.perms.has(perm);
     const counts = {};
     const out = { date: accounting.localDay(new Date().toISOString()), name: who.emergency ? null : who.shown || who.name || null, counts };
+    // wh: the storekeeper's «اليوم» (#288, card 6): what waits for them in «المخزن», by their ticks and places.
+    if ((who.roles || []).includes('warehouse')) { const w = whRoutes.todayCounts(store.db, who); if (w) out.wh = w; }
     if (has('orders.view')) {
       const OF = orderFilters().AdminOrderFilters;
       const rows = adminOrderRows();
@@ -9809,7 +9826,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // «الإنتاج»'s groups (no printing in house, #240): not sent yet, and at printers & workshops (not back yet).
         toMake: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && !tripsOut(x.it).length).length,
         printing: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && tripsOut(x.it).length && !tripsOut(x.it).some((h) => h.state === 'back')).length,
-        houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back').length,
+        // (wh: a job waiting for the storekeeper's count isn't to check yet: W-103.)
+        houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back' && !h.countFirst).length,
         // («عند المطابع والورش»: past the day agreed with the printing house, and not ready yet.)
         houseLate: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'away' && h.step !== 'ready' && h.due && h.due < finToday()).length,
         // (#123 1.1: out at a printer or workshop for a day after the customer's; 1.2: a sample photo waiting for our check.)
@@ -10138,6 +10156,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // job of its plan is). A plain item and a ready-made piece from stock are made by nobody: done directly.
       if (status !== it.status && !madeByNobody(it)) {
         if (status === 'printed' && it.status !== 'shipped' && !(it.house && it.house.state === 'back') && !(it.plan && plans.allDone(it.plan))) throw new HttpError(409, 'backFirst');
+        if (status === 'printed' && it.status !== 'printed' && !it.plan && it.house && it.house.state === 'back' && whRoutes.countWait(store.db, it.id, null)) throw new HttpError(409, 'waitsCount'); // wh: count first (W-103)
         // (A shipped piece's trip, kept by the shipping box, is over: made again, it is sent again first.)
         if (status === 'printing' && !sentOut(it.status === 'shipped' ? { ...it, houseDone: null } : it)) throw new HttpError(409, 'sendFirst');
       }
