@@ -12429,7 +12429,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
         const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
         const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
-        const size = item.size && (item.size.id || item.size);
+        // (QA #326: an item of several sizes names none here, never its first line's size as if all were that size.)
+        const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size);
         charges.push({
           id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
           date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
@@ -12693,7 +12694,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           job.house = trip;
           houseLog(trip, req, { kind: 'sent', channel, files: [`DTF film ${batchId}`], due });
           const { amount, price } = jobListCost(item, house.id, item.plan, job, step);
-          const size = item.size && (item.size.id || item.size);
+          const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size); // (QA #326)
           (db.jobCharges ||= []).push({
             id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
             date: finance.dayOf(at), amount, priced: Boolean(price),

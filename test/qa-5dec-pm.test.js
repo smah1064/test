@@ -93,6 +93,11 @@ test('#326, #332, #331, #334, #335: a delivered order\'s piece made again, from 
     assert.strictEqual((await admin(url('house-back'), 'POST', {})).status, 200);
   };
   await sendIt();
+  // #326 (comment): the printer's statement names no single size for a piece of several sizes.
+  const acc = (await admin(`/api/admin/parties/h-${house.id}`)).json;
+  const line = acc.jobs.find((j) => j.orderNo === order.number);
+  assert.ok(line, JSON.stringify(acc.jobs));
+  assert.doesNotMatch(line.text, / (M|L)$/);
   // #335: the activity log says «خلص» / "finished", never «اتطبع».
   assert.strictEqual((await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'printed' })).status, 200);
   // #326: the packing list (gather card) carries the size lines.
