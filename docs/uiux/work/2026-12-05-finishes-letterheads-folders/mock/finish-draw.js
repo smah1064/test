@@ -384,10 +384,10 @@
     // v3 (ruling 29, ds-check-customer 9): the look on LIGHT papers. The sheet itself falls off from the light to a soft grey (shade()),
     // clear gloss is a deep film with a crisp near-white streak between two dark flanks and a thin second reflection, raised parts
     // carry a hard shadow, and a metal swings from near-white (under a lamp) to dark (between lamps). The black card keeps v2's numbers.
-    shade: { near: [0.962, 0.966, 0.976], far: [0.74, 0.765, 0.82], reach: 0.78 },
+    shade: { near: [0.985, 0.985, 0.99], far: [0.8, 0.82, 0.87], reach: 0.78 },
     lampsLight: [[-0.34, 0.8], [0, 1], [0.34, 0.8]],
     glazeL: '8,14,32', glazeLFlat: [0.12, 0.22], glazeLRaised: [0.2, 0.34],
-    sweepL: { flat: 0.16, raised: 0.2 }, streakL: { flat: 0.9, raised: 1 }, flankL: { flat: 0.26, raised: 0.34 }, twinL: 0.55,
+    sweepL: { flat: 0.16, raised: 0.36 }, streakL: { flat: 0.9, raised: 1 }, flankL: { flat: 0.26, raised: 0.34 }, twinL: 0.55,
     shadowL: 'rgba(12,18,34,.62)', shadowLBy: 1.5, shadowLBlur: 0.5,
     metalBase: { silver: 0.5, gold: 0.1, rosegold: 0.14 },      // a dark veil over the metal's fill: the metal away from the lamps
     metalFlank: { silver: 0.5, gold: 0.24, rosegold: 0.28 }, metalSweep: 0.8, metalStreak: 1
@@ -537,7 +537,7 @@
         const dk0 = 'rgba(12,18,34,0)', dkA = 'rgba(12,18,34,' + ST.flankL[kind] + ')';
         put(inInk(along(hwS * 0.75, [[0, dk0], [0.16, dkA], [0.34, dk0], [0.66, dk0], [0.84, dkA], [1, dk0]])));
         put(inInk(along(hwS, [[0, c(0)], [0.5, c(ST.sweepL[kind])], [1, c(0)]])));
-        put(inInk(along(hwB * 1.15, crisp(ST.streakL[kind]))));
+        put(inInk(along(hwB * (p.raised ? 1.7 : 1.15), crisp(ST.streakL[kind]))));
         put(inInk(along(hwB * 0.35, crisp(ST.streakL[kind] * ST.twinL), hwB * 1.9)));
       } else if (p.clear) {
         const sw = dark ? (p.raised ? ST.sweepDarkRaised : ST.sweepDarkFlat) : p.raised ? ST.sweepRaised : ST.sweepFlat;

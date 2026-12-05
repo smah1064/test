@@ -81,6 +81,18 @@ async function one(browser, o, after) {
   const ctx = await L.context(browser, { lang: o.lang, width: o.width, height: o.height, reduced: o.reduced });
   const page = await L.newPage(ctx);
   if (o.block3d) await page.route('**/js/preview3d.js*', (r) => r.abort());
+  // ruling 29 b: a close-up is drawn, not scaled. Today's preview hands the 3D scene the design at 3 px per mockup unit, which is the
+  // whole-sheet size; for a close-up that is s times too coarse, so in THIS browser only the editor's export is asked for 3 x s
+  // (a build gives the scene the picture at the close-up's own size: ds-check-customer 9). Nothing on the site is changed.
+  if (o.close) {
+    const n = Math.min(8, Math.ceil(3 * o.close.s));
+    await page.route('**/js/editor.js*', async (r) => {
+      const resp = await r.fetch();
+      let body = await resp.text();
+      body = body.replace('design: withGhost(exportDesignLayer(3), 3),', 'design: withGhost(exportDesignLayer(' + n + '), ' + n + '),').replace(/designScale: 3,(\s+hasDesign: canvas\.getObjects\(\)\.length > 0 \|\| Boolean\(ghost\.el\),)/, 'designScale: ' + n + ',$1');
+      await r.fulfill({ response: resp, body });
+    });
+  }
   const dark = o.caseId === 'black';
   const pic = (w, extra) => L.art(browser, Object.assign({ design: o.design, caseId: o.caseId, lang: o.lang, view: 'still', w: Math.round(w), k: 6, light: o.light }, extra || {}));
   const file = await L.artFile(browser, 'pv-' + o.design + '-' + o.caseId + '-' + o.lang, { design: o.design, caseId: o.caseId, lang: o.lang, view: 'still', w: o.piece || 230, k: 4 });

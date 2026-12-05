@@ -1153,3 +1153,22 @@ Only one sheet per lot was looked at, by Management's change of plan; the other 
 difference that shows only in them is not in 8.2. No lot's CSS was measured again. The spine band's 40% and the
 waiting part's fill were not shot. The proposed `still()` was not run through the real preview or on cream and
 kraft. No library documentation (Context7: proxy 403). Chromium only. No server was started in this pass.
+
+## 9. The preview look, second round: proven on the real f18 (ruling 29)
+
+**Files:** `mock/finish-draw.js` (`ST` v3 block, new `shade()`, `still()` branches for light papers), `mock/finish-art.js` (`draw()`: inks, then `shade`, then finishes, in the preview's still on a light paper), `mock/fd-preview.js` (close-ups). The black card's numbers are v2's, untouched (f42 reads as before). Shot on the real frame: `img/f18-ar-360-1..6`, `f18-ar-360`, `f42-ar-360-*`. f07, f47, f50 use `paint()`, not `still()`: not re-shot.
+
+**The look now (rules for the builder, light papers)**
+1. **The sheet is not white.** Multiply the whole card by a soft cool grey: x0.985 at the light's place, falling to x0.80 along the streaks' lean (30 degrees) over 0.78 of the card's width. The light's place differs per angle, so the three angles differ by where the paper is brightest. Without this a highlight has nothing to be brighter than.
+2. **Clear gloss = deep film + crisp streak between dark flanks.** Film `rgba(8,14,32)` .12 to .22 flat, .20 to .34 raised. Per lamp (three, 0.34 of the width apart, weights .8/1/.8): dark flanks (.26 flat, .34 raised), a soft sweep (.16 flat, .36 raised), a streak with a flat plateau (.9 flat, 1.0 raised; wider on raised), and a thin twin streak beside it at .55. Dark ink must stay dark: lightening it reads as grey, not shine.
+3. **Raised** adds a hard shadow on the side away from the light: `rgba(12,18,34,.62)`, 1.5 px, blur .5; the lit rim shows now because the paper beside it is grey.
+4. **Metal** (silver, gold, rose gold): fill veiled dark (silver .5, gold .1, rose .14), streak near-white at 1.0 with a plateau, dark flanks (silver .5, gold .24). Silver swings white, dark, white along its length.
+5. **Printed ink with no finish** gets only the paper's shade, no streak.
+
+**Close-ups are drawn, not scaled:** the scene's box is made s times larger (the scene redraws at device scale 2) and the picture is drawn at the close-up's size. In this mock only, the editor's export is asked for 3 x s px per unit (a route rewrite in the browser; nothing on the site changed). Today's preview gives the scene 3 px per mockup unit (720 px across the sheet): a build must give a close-up a picture at its own size.
+
+**Tried and failed:** (a) shade x0.74 at the far side: the sheet read as grey card, not paper; (b) the v2 sweep (.42 white) on dark ink: the name goes grey-blue, not glossy; (c) scaling the canvas with CSS: soft.
+
+**Not met, said plainly:** on a whole A4 at 360 the company name (11 px high, strokes under 2 px) shows raised gloss only as dark letters with a hard shadow and a passing lit streak; it is not unmistakable, and its close-up (f18-4) is no better. A stroke that thin cannot show gloss by drawing. Needed: the view opening closer by default, or a real 3D scene with a specular response (clearcoat on a gloss mask, an anisotropic metal map) so the highlight moves with the turn, not a baked streak. A real scene must also: light the picture 1.0, not 1.82; light from a lamp that moves with the drag; draw gloss from a mask as its own roughness layer.
+
+**Not checked:** Context7 (proxy 403); only Chromium with software GL; f19 (English, biggest case) is not re-shot and its light places (-0.3, 1.25) would now leave the sheet mostly in shade.
