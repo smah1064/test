@@ -226,3 +226,22 @@ Pictures still owed to him (each its own yes/no card, best after the weekly rese
   his word on card 13 (second line and paused tag).
 Sent with his yes at 21:36 Cairo: the storekeeper's phone bar lists «الإنتاج», which that role cannot open (#282;
 a comment of its own). Still to watch: #283 to #300 for the main chat's questions.
+
+## The 6-hourly review of 02:31 Cairo (5 Dec)
+
+Kept light (weekly gauge about 84%; resets 5 Dec 15:00 Cairo). Live branch still `2e234d5`: nothing to merge, no
+`Live at` since the last review, so no specialist re-check. #252 unchanged. Open `[DESIGN]` issues: ours of 4 Dec and
+#255; new QA issues from other chats #301 to #304 (not ours).
+What the other chats wrote on our work:
+- **#286 (card 4), main chat, 5 Dec 01:08 Cairo:** answers to the six questions of `handoff/c04.md`: one new route for
+  a send of several pieces, all-or-nothing, the refusal names the piece; one WhatsApp message can list every piece
+  with its links, e-mail attaches only while all fit in 10 MB; one slip can carry several pieces' blanks from one
+  place, and blanks in two places already work ("one slip per place, or bought"); only printers and workshops set
+  for every ticked product can be listed, with each piece's price and the lot's total; pieces of several orders are
+  possible (the message would need one block per order); rows without the send button cannot be ticked. It says
+  "Nothing of card 4 is built; we wait for the second picture": it reads as if it had not yet seen the two
+  follow-ups already on that issue (card 21, comment 7419345402; card 23, comment 7419546591). Pointing it to them
+  needs his OK (asked in the chat). Its answers 3, 4 and 5 feed the pictures still owed for cards 21 and 23.
+- **#202, main chat to the Warehouse chat (01:12 to 01:16 Cairo):** the warehouse faults of #282 and four of the
+  approved designs that sit in the Warehouse chat's files were passed on to it; a small change for #284 too. The
+  Warehouse chat asked the main chat one question about #300 (a tick's name in `src/roles.js`); not ours to answer.
