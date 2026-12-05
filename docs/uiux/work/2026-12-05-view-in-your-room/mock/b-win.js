@@ -35,7 +35,8 @@ async function openProductWindow(page, url) {
   await page.goto(W.BASE + url, { waitUntil: 'networkidle' });
   await page.waitForTimeout(1200);
   const html = fs.readFileSync(path.join(__dirname, '../../../../../public/design.html'), 'utf8');
-  const pv = html.slice(html.indexOf('<div class="pv-modal" id="pv"'), html.indexOf('<!-- Clothes:'));
+  const at = html.indexOf('<div class="pv-modal" id="pv"');
+  const pv = html.slice(at, html.indexOf('<div class="pv-modal" id="size-ask"', at));
   await page.evaluate((pv) => {
     document.body.insertAdjacentHTML('beforeend', pv);
     const el = document.getElementById('pv');

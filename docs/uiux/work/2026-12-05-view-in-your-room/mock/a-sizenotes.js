@@ -10,7 +10,7 @@ const W = require('./win-shared');
       const cat = await POD.loadCatalog(); const r = {};
       for (const id of ['poster', 'canvas', 'canvaswide', 'calligraphypanel', 'prayermat', 'mug']) {
         const pr = cat.products.find((x) => x.id === id);
-        r[id] = pr.sizes.map((s) => ({ id: s.id, label: s.label[lang], note: POD.sizeNote(pr, s) }));
+        r[id] = pr.sizes.map((s) => ({ id: s.id, label: POD.tr(s.label), note: POD.sizeNote(pr, s) }));
       }
       return r;
     }, lang);

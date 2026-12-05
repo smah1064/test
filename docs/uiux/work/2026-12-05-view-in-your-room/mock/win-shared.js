@@ -217,7 +217,7 @@ async function addChoices(page, { product, size, colour, lang, note }) {
   await page.evaluate(async ({ product, size, colour, note, lang }) => {
     const cat = await window.POD.loadCatalog();
     const p = cat.products.find((x) => x.id === product);
-    const tr = (o) => (o && typeof o === 'object' ? o[lang] || o.en : o);
+    const tr = (o) => (window.POD.tr ? window.POD.tr(o) : (o && typeof o === 'object' ? o[lang] || o.en : o)); // POD.tr: the page's digits
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
     const t = window.POD_I18N ? window.POD_I18N.t : null;
     const L = { size: lang === 'ar' ? 'المقاس' : 'Size', colour: lang === 'ar' ? 'اللون' : 'Colour' }; // design.size, design.color

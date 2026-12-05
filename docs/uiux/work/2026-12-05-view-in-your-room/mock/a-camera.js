@@ -109,7 +109,7 @@ const GRAIN = `<svg class="grain" xmlns="http://www.w3.org/2000/svg" width="100%
 function frame({ lang, scene, moving, piece, sizeWords, hint, hintIcon, lostText, bar }) {
   const feed = scene === 'wall' ? wallSvg() : scene === 'floor' ? floorSvg() : tableSvg();
   return `<!doctype html><html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <base href="${W.BASE}/"><link rel="stylesheet" href="/css/styles.css"><style>${CSS}</style></head>
+  <base href="${W.BASE}/"><link rel="stylesheet" href="/fonts/fonts.css"><link rel="stylesheet" href="/css/styles.css"><style>${CSS}</style></head>
   <body><div class="cam">
     <div class="feed ${moving ? 'moving' : 'still'}">${feed}</div>${GRAIN}<div class="vignette"></div>
     ${piece ? `<div class="piece on-wall ${piece.lost ? 'lost' : ''}" style="left:${piece.x}px;top:${piece.y}px;width:${piece.w}px;transform:rotate(${piece.rot || 0}deg)"><img src="${piece.src}" alt=""></div>` : ''}
