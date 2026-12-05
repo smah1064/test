@@ -25,3 +25,8 @@ recommendation). His words: "1 to 7 do all the recommended".
   he says when it goes live.
 - **Send the build notes: yes** (three comments on issue #323: the head for both chats, the «editor» chat's part,
   the main chat's part).
+
+**Posted on issue #323 on 5 Dec 2026, 20:03 Cairo time**, as three comments: part 1 (the head, both chats)
+`#issuecomment-7442736898`, part 2 (the «editor» chat) `#issuecomment-7442737144`, part 3 (the main chat)
+`#issuecomment-7442737398`. One build reading of the notes' author stands, marked as ours in the notes: the
+computer's place for the button applies wider than 760 px (the product page's own two-column rule).

@@ -28,7 +28,8 @@ bash "$M/da-serve.sh" "$S" "$PORT"
 node "$M/da-seed.js" setup
 node "$M/da-seed.js" 1042
 # the next order is #1047: the counter is moved while this copy is stopped (by its own process number), then it starts again
-sleep 1; kill "$(cat "$S/server.pid")"; sleep 1
+sleep 1; P="$(cat "$S/server.pid")"; kill "$P"
+for i in $(seq 1 40); do kill -0 "$P" 2>/dev/null || break; sleep 0.5; done
 node -e 'const f=process.argv[1],fs=require("fs");const d=JSON.parse(fs.readFileSync(f,"utf8"));d.nextOrderNumber=1047;fs.writeFileSync(f,JSON.stringify(d));' "$S/data/db.json"
 bash "$M/da-serve.sh" "$S" "$PORT"
 node "$M/da-seed.js" 1047
