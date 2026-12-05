@@ -88,7 +88,7 @@ const FRAMES = {
     // the name and its mark 8 px clear of the corner picture: under it when it is wider than the room beside it
     const b = F.S.mmBoxes.name;
     const mm = Math.min(29 / Math.min(b.w, b.h), (window.innerWidth - 48) / Math.max(b.w, b.h)); // (29: the drawn word measures a pixel under its box)
-    await F.zoom(mm, (sheet, stage) => { const n = F.partBox('name', sheet); return { from: { x: n.x + n.w / 2, y: n.y }, to: { x: stage.x + stage.w / 2, y: stage.y + 250 + 8 + 8 } }; });
+    await F.zoom(mm, (sheet, stage) => { const n = F.partBox('name', sheet); return { from: { x: n.x + n.w / 2, y: n.y }, to: { x: stage.x + stage.w / 2, y: stage.y + 250 + 8 + 12 } }; }); // (the card ends 250 px down the design area; 8 px clear of the mark, which stands 8 px and the outline 4 px above the word)
     F.S.close = { nameMm: [Math.round(b.w * 10) / 10, Math.round(b.h * 10) / 10], pxPerMm: Math.round(mm * 100) / 100 };
   } },
   // f16: Print layer with the four finishes in place: the print at full strength, each finish in its look

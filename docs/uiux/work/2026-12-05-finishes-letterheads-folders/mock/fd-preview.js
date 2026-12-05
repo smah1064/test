@@ -27,7 +27,7 @@ async function tab(page, name) {
   await page.evaluate((n) => document.querySelector('.pv-tabs [data-pv-tab="' + n + '"]').click(), name);
 }
 /** The 3D scene, standing still at an angle: the tick is off while it is turned by a drag, then shown on again (a still of a turning piece). */
-async function to3d(page, dx, dy, spinShown) {
+async function to3d(page, dx, dy, spinShown, zoom) {
   await page.evaluate(() => { document.getElementById('pv-spin').checked = false; });
   await tab(page, '3d');
   await page.waitForSelector('#pv-3d canvas', { timeout: 30000 });
@@ -39,6 +39,8 @@ async function to3d(page, dx, dy, spinShown) {
     for (let i = 1; i <= 12; i++) await page.mouse.move(box.x + (dx * i) / 12, box.y + ((dy || 0) * i) / 12);
     await page.mouse.up();
   }
+  // nearer: the scene's own zoom (a wheel on a computer, a pinch on a phone), in steps
+  if (zoom) { await page.mouse.move(box.x, box.y); for (let i = 0; i < zoom; i++) { await page.mouse.wheel(0, -100); await page.waitForTimeout(60); } }
   await page.waitForTimeout(900);
   await page.evaluate((on) => { document.getElementById('pv-spin').checked = on; }, spinShown !== false);
 }
@@ -75,7 +77,7 @@ async function one(browser, o, after) {
   await L.swapDesign(page, o.tab === 'finish' ? await pic(w, { view: o.view === 'only' ? 'only' : o.view === 'art' ? 'art' : 'print', only: o.chosen === 'all' ? undefined : [o.chosen], marks: true }) : await pic(w));
   await pvOpen(page);
   if (o.tab === '3d') {
-    await to3d(page, o.turn ? o.turn[0] : 0, o.turn ? o.turn[1] : 0, o.spin);
+    await to3d(page, o.turn ? o.turn[0] : 0, o.turn ? o.turn[1] : 0, o.spin, o.zoom);
     res = await chrome(page, Object.assign({}, base, { tab: '3d', hintKeys: o.hintKeys, wideHint: true }));
   } else if (o.tab === 'finish') {
     res = await chrome(page, Object.assign({}, base, { tab: 'finish', view: o.view, chosen: o.chosen, legend: false, hintKeys: o.hintKeys }));
@@ -89,7 +91,7 @@ async function one(browser, o, after) {
   const room = await page.evaluate(() => { const b = document.getElementById('pv-body').getBoundingClientRect(); const f = document.querySelector('.pv-foot').getBoundingClientRect(); return { body: Math.round(b.height), foot: Math.round(f.height), fits: f.bottom <= window.innerHeight + 0.5 }; });
   L.say(room.fits && room.body >= 240, 'the picture keeps its room: ' + room.body + ' px high, the foot ' + room.foot + ' px, all on the screen');
   L.out('       the piece on screen: ' + Math.round(w) + ' px wide' + (o.tab === '3d' ? ' (3D: read off the shot, not measured)' : ' (measured in the Realistic picture)') + (res && res.chipLines ? '; chips on ' + res.chipLines + ' line(s), ' + res.hiddenChips + ' behind the last chip' : ''));
-  await L.shot(page, o.shotName || o.name);
+  await L.shot(page, o.shotName || o.name, o.dir ? { dir: o.dir } : undefined);
   await ctx.close();
   return { w, room, m };
 }
@@ -148,3 +150,5 @@ exports.frames = {
     for (const s of FOLDER) await one(browser, { name: 'f42-ar-360-' + i++ + '-3d', product: 'folders', design: 'folder', caseId: 'black', lang: 'ar', width: 360, tab: '3d', light: s.light, turn: s.turn, piece: 290, hintKeys: ['black.pv.note', 'pv.drag'] });
   }
 };
+exports.one = one;
+exports.to3d = to3d;
