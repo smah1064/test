@@ -443,8 +443,8 @@ for (const [lang, phone] of [['en', false], ['ar', true]]) {
       const cartLines = (await page.locator('.pf-box li').allTextContents()).map((s) => stripMarks(s).replace(/\s+/g, ' ').trim());
       assert.ok(cartLines.some((l) => W.text.test(l)), `cart proof, text: ${JSON.stringify(cartLines)}`);
       assert.ok(cartLines.some((l) => W.gap.test(l)), `cart proof, gap: ${JSON.stringify(cartLines)}`);
-      // (The coverage line is for the BACK, which has gloss and no print, so it is not one of the proof's printed sides: its sentence is shown without «الخلف:» / "Back:" in front. Taken without the side word here; the report names it.)
-      assert.ok(cartLines.some((l) => W.cover.test(l.replace(/^(?!(?:Front|Back|الأمام|الخلف):)/, `${W.back}: `))), `cart proof, coverage: ${JSON.stringify(cartLines)}`);
+      // (The coverage line is for the BACK, a side with gloss and no print: the proof draws such a side too (#306, point 12), so its line starts with the side's name, «الخلف:» / "Back:". The line is tested as it is.)
+      assert.ok(cartLines.some((l) => W.cover.test(l)), `cart proof, coverage: ${JSON.stringify(cartLines)}`);
       assert.ok(!cartLines.some((l) => /فحص تلقائي:|Automatic check:/.test(l)), `no unknown-check line: ${JSON.stringify(cartLines)}`);
 
       // The dashboard: order it, then the item's review (a warned design waits for the shop's review) shows the same three, in the dashboard's words.
@@ -471,8 +471,8 @@ for (const [lang, phone] of [['en', false], ['ar', true]]) {
       const rv = (await ap.locator(`#rv-${itemId} .rv-check-text`).allTextContents()).map((s) => stripMarks(s).replace(/\s+/g, ' ').trim());
       assert.ok(rv.some((l) => W.text.test(l.replace(/^[^:]+:/, `${W.front}:`))), `dashboard, text: ${JSON.stringify(rv)}`);
       assert.ok(rv.some((l) => W.gap.test(l.replace(/^[^:]+:/, `${W.front}:`))), `dashboard, gap: ${JSON.stringify(rv)}`);
-      // (The coverage line is the back's, a side with gloss and no print: the dashboard puts the side's id «back:» in front of it, as the proof leaves the side out; reported as a bug, so only its words are checked here.)
-      assert.ok(rv.some((l) => W.cover.test(l.replace(/^[^:]+:/, `${W.back}:`))), `dashboard, coverage: ${JSON.stringify(rv)}`);
+      // (The coverage line is the back's, a side with gloss and no print: the dashboard names it «الخلف:» / "Back:" like the proof. The line is tested as it is.)
+      assert.ok(rv.some((l) => W.cover.test(l)), `dashboard, coverage: ${JSON.stringify(rv)}`);
       assert.ok(rv.filter((l) => /Gloss on|gap between|اللمعة على|الفاصل بين/.test(l)).every((l) => l.startsWith(`${W.front}:`)), `the front's lines name the side: ${JSON.stringify(rv)}`);
       assert.ok(!rv.some((l) => /فحص تلقائي:|Automatic check:/.test(l)), `no unknown-check line: ${JSON.stringify(rv)}`);
       assert.ok(rv.every((l) => !/\{[a-z]+\}/.test(l)), 'no unfilled {holes}');

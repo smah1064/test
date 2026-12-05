@@ -170,7 +170,8 @@ at the preview's `POD_PREVIEW.open` call; `public/js/gloss-draw.js` (`window.POD
 shine into Realistic (`realisticFor(side, plain)`; the print-colours tab asks for `plain`); `preview3d.js` section
 "Raised gloss" bakes rim and shadow into a face (`glossParts`) and adds the moving band (`glossOverlay`, a shader mesh
 in front of the face; `mount` sets its opening view; `dispose` frees shader textures). A side with gloss and no print is
-not a proof side: the server lists it in `proof.gloss.bare` (`src/gloss.js` `bareSides`).
+not a proof side: the server lists it in `proof.gloss.bare` (`src/gloss.js` `bareSides`), and the proof draws it
+after the printed sides with a blank «التصميم» (`gloss-proof.js` `bareSides`, `proof-ui.js` `// ed:`).
 
 **Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,

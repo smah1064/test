@@ -34,6 +34,20 @@
   }
 
   /**
+   * The sides that have gloss and NO print at all (e.g. a card's back with only a gloss border). Takes the proof. Returns the
+   * server's `proof.gloss.bare` list ([] when absent or not a list). Why: such a side is not in `proof.sides` (no print file),
+   * but the customer must still see where its gloss goes before approving it (#306, point 12: every glossed side shows its
+   * three views, and the second tick confirms where the gloss goes). The server side is src/gloss.js `bareSides`.
+   */
+  function bareSides(proof) {
+    const b = proof && proof.gloss && proof.gloss.bare;
+    return Array.isArray(b) ? b.filter((x) => x && typeof x === 'object') : [];
+  }
+
+  /** Is this side one of the bare ones? Takes the proof and the side. Returns true/false. Why: its «التصميم» is blank paper (#306, point 12). */
+  const isBare = (proof, s) => Boolean(s) && bareSides(proof).some((b) => b.id === s.id);
+
+  /**
    * The side's name, drawn above its group. Takes the proof and the side. Returns the HTML ('' for a side without gloss).
    * Why: the picture puts the name above the group; the figcaption (name and size) stays below as today, so this copy is
    * hidden from screen readers to avoid reading the name twice (#306, "The proof page", "the side's name above its group").
@@ -53,7 +67,7 @@
     const name = tr(s.name);
     const label = (v) => t('gloss.view.' + v);
     return `
-        <div class="gloss-proof" role="group" aria-label="${esc(t('gloss.proof.title'))}" data-gp-art="${esc(s.artworkUrl || '')}" data-gp-mask="${esc(s.gloss.maskUrl)}" data-gp-w="${Number(s.widthIn) || 0}" data-gp-h="${Number(s.heightIn) || 0}" data-gp-b="${Number(s.bleedIn) || 0}">
+        <div class="gloss-proof" role="group" aria-label="${esc(t('gloss.proof.title'))}"${isBare(proof, s) ? ' data-gp-bare="1"' : ''} data-gp-art="${esc(s.artworkUrl || '')}" data-gp-mask="${esc(s.gloss.maskUrl)}" data-gp-w="${Number(s.widthIn) || 0}" data-gp-h="${Number(s.heightIn) || 0}" data-gp-b="${Number(s.bleedIn) || 0}">
           <h5 class="gloss-proof-title">${esc(t('gloss.proof.title'))}</h5>
           <div class="gloss-views">
             ${VIEWS.map((v) => `<div class="gloss-view"><span class="proof-cap">${esc(label(v))}</span><div class="gloss-box"><canvas hidden role="img" data-gp-view="${v}" aria-label="${esc(`${label(v)} — ${name}`)}"></canvas></div></div>`).join('')}
@@ -94,6 +108,9 @@
   }
 
   // ---------- painting ----------
+  // The «art» of a bare side (no print): blank paper. A stand-in with a size, so drawView draws it (white box, as the other views)
+  // instead of the empty box a FAILED print file gives (#306, point 12). A printed side whose picture fails still gets null.
+  const BLANK = { blank: true, naturalWidth: 1, naturalHeight: 1 };
   const pictures = new Map(); // address -> Promise of the loaded <img>, or null when it failed (kept: the page redraws often)
 
   /**
@@ -142,7 +159,7 @@
     if (view === 'only') {
       cx.drawImage(filled(shape(pics.mask, geo, w, h, k), w, h, k, LOOK.violet), 0, 0, w, h);
     } else {
-      cx.drawImage(trimmed(pics.art, geo, w, h, k), 0, 0, w, h);
+      if (!pics.art.blank) cx.drawImage(trimmed(pics.art, geo, w, h, k), 0, 0, w, h); // (blank paper: the white fill above is the art)
       if (view === 'over') cx.drawImage(tint(shape(pics.mask, geo, w, h, k), w, h, k), 0, 0, w, h);
     }
     canvas.dataset.gpDrawn = stamp;
@@ -179,7 +196,7 @@
   function paint(root) {
     for (const g of (root || document).querySelectorAll('.gloss-proof:not([data-gp-ready])')) {
       g.dataset.gpReady = '1';
-      Promise.all([load(g.dataset.gpArt), load(g.dataset.gpMask)]).then(([art, mask]) => {
+      Promise.all([g.dataset.gpBare ? BLANK : load(g.dataset.gpArt), load(g.dataset.gpMask)]).then(([art, mask]) => {
         g._gpPics = { art, mask };
         drawGroup(g);
         if (sizes) g.querySelectorAll('.gloss-box').forEach((b) => sizes.observe(b));
@@ -196,5 +213,5 @@
   }).observe(document.documentElement, { childList: true, subtree: true });
   paint(document);
 
-  window.PODGlossProof = { groupHtml, nameHtml, summaryRows, paint, needsSecondTick, tickHtml };
+  window.PODGlossProof = { bareSides, groupHtml, nameHtml, summaryRows, paint, needsSecondTick, tickHtml };
 })();
