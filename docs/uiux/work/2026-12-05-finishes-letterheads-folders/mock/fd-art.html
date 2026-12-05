@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- Lot D (fd-), #340. A blank page that links the shared files (all Lot A's, untouched), so fd-lib.js can draw the two sample
+     designs as pictures with the site's own font: the pictures the local copy's real editor is given (the design in the
+     preview look, FINISH_DRAW.still()), so the real preview, cart, proof and order pages carry them by themselves.
+     Nothing is drawn by the page itself; nothing here is a look of its own. -->
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>fd-art</title>
+<link rel="stylesheet" href="fa-fonts.css">
+<style>body { margin: 0; font-family: Cairo, sans-serif; background: #fff; }</style>
+</head>
+<body>
+<script src="finish-draw.js"></script>
+<script src="finish-data.js"></script>
+<script src="finish-words.js"></script>
+<script src="finish-art.js"></script>
+<script>
+  window.FD_ART = {
+    async fonts() { try { await Promise.all(['400 13px Cairo', '700 13px Cairo'].map((f) => document.fonts.load(f, 'روافد Rawafed ١٢٣'))); await document.fonts.ready; } catch (e) { /* fallback font */ } },
+    /** The passes of a sample case as { part id: pass id } (FINISH_DATA's partsOf turned round). */
+    passesOf(design, caseId) {
+      const c = FINISH_DATA[design].cases[caseId], out = {};
+      Object.keys(c.partsOf || {}).forEach((pass) => c.partsOf[pass].forEach((part) => { out[part] = pass; }));
+      return out;
+    },
+    /**
+     * One picture of a sample design. o: { design: 'letterhead' | 'folder', caseId, lang, view (FINISH_ART's), w (the piece's
+     * width in screen px: still()'s and paint()'s numbers are screen px at the size shown), k (picture px per screen px),
+     * light (0..1, the band's place; left out = at rest), only: [pass ids] (the other finished parts are drawn as print) }.
+     * Returns a PNG data URL.
+     */
+    picture(o) {
+      const art = FINISH_ART[o.design]({ lang: o.lang, w: o.w, k: o.k || 2, caseId: o.caseId });
+      let passes = this.passesOf(o.design, o.caseId);
+      if (o.only) { const keep = {}; Object.keys(passes).forEach((id) => { if (o.only.indexOf(passes[id]) >= 0) keep[id] = passes[id]; }); passes = keep; }
+      const paper = FINISH_DATA.papers[FINISH_DATA[o.design].cases[o.caseId].paper || FINISH_DATA[o.design].paper || 'white'].draw;
+      const s = FINISH_DRAW.scratch(art.w, art.h, art.k);
+      FINISH_ART.draw(s.cx, art, { view: o.view, passes, paper: o.paper || paper, bg: true, light: o.light, marks: o.marks === true, hide: paper === 'black' ? ['photo'] : [] });
+      return s.cv.toDataURL('image/png');
+    }
+  };
+</script>
+</body>
+</html>

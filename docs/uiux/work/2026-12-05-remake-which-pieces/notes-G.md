@@ -244,3 +244,40 @@ Photo 12 is ×1 (her report: one copy of 12), not the spec's example «١٢ (١�
 - **Maker's photo message (21f):** «📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم).» / "… 7 (10 × 15 cm), 12 (13 × 18 cm)." No «×١»; copies would read «١٢ (١٣ × ١٨ سم، نسختين)». The sample line under each message agrees (7, and one copy of 12).
 - **r27-end-ar-360:** at 360 × 780 the whole check dialog fits, so the end shot was the same picture; it is now shot on a 360 × 640 phone, where the dialog scrolls to its foot.
 - Re-shot: r24 (4), r25 (2), r26 (4), r27 (3), r28 (2), r29 (9). `mock/PIECES-READY-R2c` written for F.
+
+## r30–r38 (ux-spec.md §12; rulings 23a, 24)
+Built on today's two real dialogs from my local copy (server from /home/user/test, read only; scratch data under the
+scratchpad: `mock/g-seed-r30.js` base/plain/plan, then `mock/g-r30-patch.js` moves the story to Thu 3 Dec; frames by
+`mock/g-r30.js plain|plan`, page clock Thu 3 Dec 2:00 pm Cairo). A = «عند المطابع والورش» → the row's «فيها مشكلة»
+(`[data-hj-act="bad"]`); B = «الإنتاج» → the item's «التفاصيل والملفات» → the part's «فيها مشكلة» (`[data-plan-redo]`).
+- **What is added, and only this, in §12.2's order:** after today's reason field, the pieces field (`pieces-shared.js`
+  `build`, as r18: `remake.which`, the hint, rows capped, `remake.total` / `remake.none`); «على حساب مين؟» (A: drawn in
+  askForm's own radio markup with today's `house.paysWho` / `house.paysHouse` / `house.paysUs`, read from the page; B: today's
+  own); Management's charge line under it (`remake.cost.house` / `.one` / `.us`). Today's titles, notes, labels, buttons
+  are the page's own. New words: `hj.bad.notePieces` (r30, r31, r32, r37, r38) and `hj.bad.notePlanPieces` (r33, r38-plan)
+  only, word for word from §12.3.
+- **Shots** (img/): r30-ar-360 (top) and r31-ar-360 (its foot); r32-ar-360 (Operations, foot) + r32-top-ar-360; r33-ar-360 +
+  r33-end-ar-360 (part B at Lotus Lane: navy, red, heather only, «من ٨»); r34-ar-360 + r34-end-ar-360 (B, part A: white and
+  black only, «من ١٥»); r35-ar-1366 + r35-end-ar-1366; r36-ar-360 (mug); r37-ar-360 (foot, both errors) + r37-top-ar-360;
+  r38-en-360 + r38-end-en-360 (plain, `notePieces`) and r38-plan-en-360 + r38-plan-end-en-360 (plan, `notePlanPieces`).
+  The extra top/end shots are there because at 360 the step makes both dialogs scroll; every frame the spec lists exists.
+- **Caption** «لو ده حصل في أول فحص» / "if this happened at the first check": for the card writer, not drawn in the frame
+  (as r18b). All frames are the first check of 3 Dec; nothing in them was remade before.
+- **r38 is two frames:** the two forced notes live in two different dialogs (a plain item's job, a plan's job), so one
+  English frame cannot show both.
+- **r36, one mug:** no pieces field, today's note «الشغلانة هترجع للإنتاج…», the radio added. I drew no charge line, because
+  §12.5 says «على حساب مين؟» only; §12.2 would put `remake.cost.house.one` under it for Management. To decide (QA / UX).
+- **r37:** both messages in today's one message place above the buttons, the reason's first (its field is first), then
+  `remake.pickOne`; OK keeps «رجّعها للإنتاج»; no charge line while nothing is chosen.
+- **Forced by today's dialogs:** A has no `.ask-radios` today, so the radio is new markup copied from askForm (ids
+  `askf-9-*` in the mock only). In B the reason is a one-line text field (today's), in A a textarea: kept as they are.
+  B at 1366 opens over the item's details panel (today's place), whose «الكود · العدد × المقاس» header is today's page, not
+  mine. The radio's maker name in brackets breaks over two lines at 360 («(Cairo Print / House)»): today's paysField, as in
+  r18; not changed here.
+- **Rows scroll inside their box** (the r18 cap); the chosen row is scrolled into view only when needed, so in r34/r35 the
+  white rows sit above. Sticky head «تتعمل تاني» at 360 (the «اتطلب» column shows from the wide layout only, as r18).
+- **Checks:** no sideways scroll on any frame (scrollWidth 360 / 1366), no console errors, RTL right, steppers and radios
+  44 px or more, no focus ring left on (focus blurred before each shot), contrast from the system's tokens only. No « · »
+  beside Arabic digits in my parts; «المطبعة/الورشة» throughout.
+- **Made-up second workshop «Lotus Lane Print Workshop»** (part B; price 75 a shirt): a web search found no company of that
+  name, only unrelated printmaking studios with other names; as far as I can tell it is not a real company's name.
