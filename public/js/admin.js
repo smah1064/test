@@ -843,7 +843,13 @@
   // Plain items (glasses from stock) keep their count in copies: shown big, so the packer sends them all (QA 28 Nov).
   const plainCount = (item) => Math.max(1, Number(item.copies) || 1);
   /** QA #326: what goes in the box for one item on the packing card and list: its size lines with their counts, or ×n. */
-  const packCount = (item) => (hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <span class="pack-count" data-pack-count><span class="qty-sum"><span class="qty-chip">×<b>${esc(POD.num(piecesOf(item)))}</b></span></span></span>` : ''); // (QA #326 follow-up: copies in a chip of their own line, never «٢٠٢٧×٢»)
+  /** #326 (UI/UX review 5 Dec): one quantities line (2 copies from the cart): its colour and size as words, the count in its own chip. */
+  const oneLineCount = (item) => {
+    const l = qtyLines(item)[0];
+    const words = [tr((l.color || {}).name), sizeName(l)].filter(Boolean).join(SEP());
+    return ` <span class="pack-count" data-pack-count><span class="qty-sum">${words ? `<span class="qty-grp">${swatch(l.color)}<span class="muted small">${esc(words)}</span></span>` : ''}<span class="qty-chip" data-pack-copies>×<b>${esc(POD.num(piecesOf(item)))}</b></span></span></span>`;
+  };
+  const packCount = (item) => (hasQty(item) && qtyLines(item).length === 1 && !lineSku(item, qtyLines(item)[0]) ? oneLineCount(item) : hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <span class="pack-count" data-pack-count><span class="qty-sum"><span class="qty-chip">×<b>${esc(POD.num(piecesOf(item)))}</b></span></span></span>` : ''); // (QA #326 follow-up: copies in a chip of their own line, never «٢٠٢٧×٢»)
   const piecesPill = (item) => (hasQty(item) ? ` <span class="qty-pieces">${esc(countText(item))}</span>` : item.kind === 'blank' ? ` <span class="qty-pieces">${esc(piecesText(plainCount(item)))}</span>` : '');
   /** "Black · M" for one piece, or nothing when the summary below lists the colours and sizes. */
   const colourSizeText = (item) => (hasQty(item) ? [] : [tr(item.color.name), tr(item.size.label), ...(item.kind === 'blank' ? [piecesText(plainCount(item))] : [])]);
@@ -1366,7 +1372,10 @@
   /** An order number as a chip that never breaks at its hyphen. */
   const orderChip = (n) => `<bdi class="na-sku">${esc(n)}</bdi>`;
   /** A sentence with an order chip in it ({order}), its other values plain. */
-  const tOrder = (key, params, order) => esc(listed(t(key, { ...params, order: '\u0001' }))).replace('\u0001', orderChip(order));
+  // #286 (UI/UX review 5 Dec): a bracketed «(طلب POD-…)» stays whole, so its number never drops to a line of its own.
+  const tOrder = (key, params, order) => esc(listed(t(key, { ...params, order: '\u0001' })))
+    .replace(/\(([^()\u0001]*)\u0001\)/, (m, pre) => `<span class="no-break" style="white-space:nowrap">(${pre}\u0001)</span>`)
+    .replace('\u0001', orderChip(order));
   /**
    * The blanks of the ticked pieces (c04c): 'none' (no warehouse access: no block, as today), 'nothing' (none goes on a
    * slip: one line per piece), 'slip' (every piece's blanks on one slip, from one place, waiting for the storekeeper),
