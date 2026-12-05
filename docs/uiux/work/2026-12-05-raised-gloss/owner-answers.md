@@ -26,3 +26,9 @@ So:
 **Done at 05:20 Cairo (G8 and the one-answer rule):** comment 7430985479 on #306: his words, his five decisions, the unclear "time" sentence marked as asked, the list of differences between the request and the research, and our two readings (pearl shimmer; 6 mm from the fold).
 
 **In work (G7):** the build file `handoff.md` for the main chat (posted on #306 once checked), and the second sheet's spec `ux-spec-2.md` (the black card, "let our team place the gloss").
+
+## 5 Dec 2026, about 05:25 Cairo: "B" (gloss adds no extra days)
+
+Asked: by "time is the same like all products on our website", did he mean (a) the black card takes the same time as the other cards and gloss still says «حوالي ٣ أيام شغل» more, or (b) gloss should add no extra days at all, so that line comes out? We recommended (a). His word: **"B"**.
+
+So: raised gloss adds no extra days for the customer; the days part of the line under the option is not shown. The approved pictures keep the old line (they are the files he saw); the build file says what replaces it. Posted on #306 as Management's decision (second comment of 5 Dec), with a line for the Research chat: the printer has to make gloss inside the product's normal time.
