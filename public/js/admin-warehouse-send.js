@@ -130,8 +130,9 @@ window.AdminWarehouseSend = (() => {
     }
   }
   /** A panel's block state (made the first time it is drawn, its data asked for then). */
-  function stateOf(key, item, job, house = '') {
-    const want = wantOf(item, job);
+  function stateOf(key, item, job, house = '', wantAll = '') {
+    // (#286, main chat: several pieces sent together ask once for all of them, `want` "id1,id2".)
+    const want = wantAll || wantOf(item, job);
     let s = S.get(key);
     if (!s || s.want !== want) {
       s = { want, data: null, err: '', loading: false, on: true, place: '', typed: {}, made: null, aside: null, failed: '', cover: 'there', house };
@@ -256,10 +257,10 @@ window.AdminWarehouseSend = (() => {
    * The block in a job's send panel: '' for whoever doesn't hand over, or a job already issued or done. `houseName`:
    * the printer or workshop picked ('' before one is).
    */
-  function html(key, { item, job = null, houseName = '', houseId = '' } = {}) {
+  function html(key, { item, job = null, houseName = '', houseId = '', want = '' } = {}) {
     const k = K();
     if (!k || !item || !k.can('wh') || ['printed', 'shipped'].includes(item.status)) return '';
-    const s = stateOf(key, item, job, houseId || '');
+    const s = stateOf(key, item, job, houseId || '', want);
     s.key = key;
     s.houseName = houseName;
     const { esc, t } = k;

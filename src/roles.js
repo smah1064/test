@@ -194,6 +194,7 @@ const ROUTES = {
   'GET /api/admin/files/:designId/:side': { perm: 'files' },
   'GET /api/admin/lanterns/:productId/workshop-pack.zip': { perm: 'files' },
   'POST /api/admin/items/:itemId/send': { perm: 'production', label: L('Sent a job to a printer or workshop', 'بعت شغل لمطبعة أو ورشة') },
+  'POST /api/admin/items/send-batch': { perm: 'production', limit: '64kb', label: L('Sent several pieces to a printer or workshop', 'بعت كذا قطعة لمطبعة أو ورشة') }, // (#286)
   // Shelves and printing houses (owner's design, QA #42).
   'POST /api/admin/items/:itemId/house-back': { perm: 'production', label: L('A job came back from the printer or workshop', 'شغل رجع من المطبعة/الورشة') },
   // «عند المطابع والورش»: jobs at printing houses and workshops (Management's design, 30 Nov).

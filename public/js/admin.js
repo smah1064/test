@@ -137,7 +137,7 @@
   function expressPill(item) {
     const d = deliveryOf(item);
     if (!d || d.speed !== 'express') return '';
-    return ` <span class="pill dlv-express-pill" title="${esc(t('delivery.by', { date: POD.day(d.by) }))}">${esc(d.by ? listed(t('admin.expressBy', { date: day(d.by) })) : t('delivery.express'))}</span>`;
+    return ` <span class="pill dlv-express-pill" title="${esc(t('admin.custDayTitle', { date: POD.day(d.by) }))}">${esc(d.by ? listed(t('admin.expressBy', { date: day(d.by) })) : t('delivery.express'))}</span>`;
   }
   /** The customer asked at checkout for one sample first (printed and checked before the rest). */
   const wantsSample = (item) => Boolean(item && (item.sample === true || (item.approval && item.approval.sample === true)));
@@ -1223,26 +1223,31 @@
     const list = own ? cmp.choices : housesData.houses.map((h) => ({ id: h.id, name: h.name, all: true }));
     const priced = list.filter((c) => typeof c.price === 'number');
     const low = priced.length > 1 ? Math.min(...priced.map((c) => c.price)) : null;
-    const card = (c) => {
-      const tags = [
-        low !== null && c.price === low ? `<span class="sc-t g">${esc(t('pr.s.cheapest'))}</span>` : '',
-        c.timed >= 3 && c.onTime !== null && c.onTime < 80 ? `<span class="sc-t a">${esc(t('pr.s.late'))}</span>` : '',
-        !c.all && !c.lastAt ? `<span class="sc-t">${esc(t('pr.s.new'))}</span>` : '',
-      ].join('');
-      const cell = (label, value, note = '') => `<div><small>${esc(label)}</small><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ''}</div>`;
-      const facts = c.all ? '' : `<div class="sc-g">
-        ${'price' in c ? cell(t('pr.s.price'), c.price === null ? '—' : esc(POD.money(c.price)), c.price === null ? t('pr.s.noPrice') : c.unitPrice ? `${POD.num(c.pieces)} × ${POD.money(c.unitPrice)}` : '') : ''}
-        ${cell(t('pr.s.out'), esc(c.out ? t('pr.s.jobs', { n: POD.num(c.out) }) : t('pr.s.noJobs')))}
-        ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? t('pr.s.onTimeOf', { n: POD.num(c.timed) }) : '')}
-        ${cell(t('pr.s.last'), esc(c.lastAt ? day(String(c.lastAt).slice(0, 10)) : t('pr.s.never')))}
-      </div>`;
-      return `<label class="sc" data-send-card="${esc(c.id)}"><input type="radio" name="send-house-${esc(key)}" data-send-house="${esc(key)}" value="${esc(c.id)}"${st.houseId === c.id ? ' checked' : ''}>
-        <div class="sc-b"><div class="sc-h"><b>${esc(isolate(c.name))}</b>${tags}</div>${facts}</div></label>`;
-    };
+    const card = (c) => sendCard(c, { low, name: `send-house-${key}`, attr: `data-send-house="${esc(key)}"`, on: st.houseId === c.id });
     return `<p class="muted small" style="margin:0 0 4px">${esc(own ? t('pr.s.whoHelp', { kind }) : t('pr.s.none', { kind }))}${own ? '' : ` <button type="button" class="tl-linkish" data-go-tab="houses">${esc(t('pr.s.setUp'))}</button>`}</p>
       <div class="sc-list" role="radiogroup" aria-label="${esc(t('pr.s.who'))}">${list.map(card).join('')}</div>
       ${cmp.others.length ? `<p class="muted small" data-send-others>${esc(t('pr.s.others', { kind, list: cmp.others.map((o) => `${isolate(o.name)} (${o.kinds.map(kindName).join('، ')})`).join('، ') }))}</p>` : ''}
       ${own && !st.houseId ? `<p class="muted small" style="margin:2px 0 0">${esc(t('pr.s.equal'))}</p>` : ''}`;
+  }
+  /**
+   * One printer's or workshop's card in «لمين؟» (#143): its name and tags, then its price for the job, our jobs there now,
+   * on time and last time. (#286: the panel for several pieces draws it with no price cell.)
+   */
+  function sendCard(c, { low = null, name, attr, on, noPrice = false }) {
+    const tags = [
+      low !== null && c.price === low ? `<span class="sc-t g">${esc(t('pr.s.cheapest'))}</span>` : '',
+      c.timed >= 3 && c.onTime !== null && c.onTime < 80 ? `<span class="sc-t a">${esc(t('pr.s.late'))}</span>` : '',
+      !c.all && !c.lastAt ? `<span class="sc-t">${esc(t('pr.s.new'))}</span>` : '',
+    ].join('');
+    const cell = (label, value, note = '') => `<div><small>${esc(label)}</small><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ''}</div>`;
+    const facts = c.all ? '' : `<div class="sc-g">
+      ${'price' in c && !noPrice ? cell(t('pr.s.price'), c.price === null ? '—' : esc(POD.money(c.price)), c.price === null ? t('pr.s.noPrice') : c.unitPrice ? `${POD.num(c.pieces)} × ${POD.money(c.unitPrice)}` : '') : ''}
+      ${cell(t('pr.s.out'), esc(c.out ? t('pr.s.jobs', { n: POD.num(c.out) }) : t('pr.s.noJobs')))}
+      ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? t('pr.s.onTimeOf', { n: POD.num(c.timed) }) : '')}
+      ${cell(t('pr.s.last'), esc(c.lastAt ? day(String(c.lastAt).slice(0, 10)) : t('pr.s.never')))}
+    </div>`;
+    return `<label class="sc" data-send-card="${esc(c.id)}"><input type="radio" name="${esc(name)}" ${attr} value="${esc(c.id)}"${on ? ' checked' : ''}>
+      <div class="sc-b"><div class="sc-h"><b>${esc(isolate(c.name))}</b>${tags}</div>${facts}</div></label>`;
   }
   /** The send form, for the item as a whole or for one job of its work plan (a key of its own: item~job). */
   function sendPanel(item, job = null) {
@@ -1300,7 +1305,255 @@
   // wh: «الخامة اللي رايحة معاها» (picture ni-w1a): the blanks go with the send, on one slip; the button says so.
   const whSendBlock = (key, item, job, house) => (window.AdminWarehouseSend ? AdminWarehouseSend.html(key, { item, job, houseName: house ? house.name : '', houseId: house ? house.id : '' }) : ''); // wh: (houseId: its free pieces of ours count first, stage 3)
   const whSendLabel = (key) => (window.AdminWarehouseSend ? AdminWarehouseSend.label(key) : ''); // wh:
-  if (window.AdminWarehouseSend) AdminWarehouseSend.onRedraw(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(true, true); }); // wh:
+  if (window.AdminWarehouseSend) AdminWarehouseSend.onRedraw(() => { rerenderQueue(); if (panel.kind === 'job' || panel.kind === 'pick') drawPanel(true, true); }); // wh: (#286: the several-piece panel too)
+  // ---------- #286: several pieces ticked in «مستني يتبعت» and sent together (cards 4, 21 and 23, owner's yes 4 Dec) ----------
+  // A tick on each row whose step is «📤 إرسال للمطبعة/الورشة»; with any ticked, a bar «{n} متعلّمين · شيل العلامات ·
+  // ابعتهم مع بعض». One ticked: today's single send. Several: one panel (kind 'pick'): the ticked pieces, the printers
+  // and workshops set for all of them, the files piece by piece, one day, one sample tick, the blanks (one line per piece
+  // when none goes on a slip; one slip for all when every piece has blanks going from one place and the sender doesn't
+  // hand over), one note, one WhatsApp message (POST /api/admin/items/send-batch). Any other blanks case isn't drawn
+  // yet (c04c): «ابعتهم مع بعض» then opens today's single send for the first ticked piece, the others stay ticked.
+  const pick = new Set();
+  /** The panel's state: { ids, items, mode ('none' | 'nothing' | 'slip'), slip, houseId, channel, formats, due, ... }. */
+  let pickSend = null;
+  const PICK_KEY = 'pick';
+  /** A row the team may tick: waiting to be sent as a whole (no plan, not out, not a plain item), for whoever sends. */
+  const pickable = (item) => item && item.status === 'queued' && !item.plan && !item.house && item.kind !== 'blank' && can('production');
+  const pickTick = (item) => (pickable(item) ? `<label class="q-tick"><input type="checkbox" data-pick="${esc(item.id)}"${pick.has(item.id) ? ' checked' : ''} aria-label="${esc(t('pq.pick.tick', { product: tr(item.productName) }))}"></label>` : '');
+  /** The ticked pieces still waiting, in the list's order. */
+  const pickedNow = () => ((lastQueue && lastQueue.waiting) || []).filter((i) => pick.has(i.id) && pickable(i));
+  function renderPickBar() {
+    let bar = $('pick-bar');
+    const list = $('up-next');
+    if (!bar && list) {
+      bar = document.createElement('div');
+      bar.id = 'pick-bar';
+      bar.className = 'na-savebar q-pickbar';
+      list.after(bar);
+    }
+    if (!bar) return;
+    const now = pickedNow();
+    for (const id of [...pick]) if (!now.some((i) => i.id === id)) pick.delete(id);
+    const parts = Q_PARTS[qFilter];
+    bar.hidden = !now.length || Boolean(parts && !parts.includes('print'));
+    bar.innerHTML = now.length ? `<span class="q-pick-n" role="status">${esc(POD.plural('pq.pick.count', now.length))}</span>
+      <button type="button" class="btn" data-pick-clear>${esc(t('pq.pick.clear'))}</button>
+      <button type="button" class="btn btn-primary" data-pick-send>${esc(t('pq.pick.send'))}</button>` : '';
+  }
+  /** Product · colour، size, as the piece's row says it. */
+  const pieceSaid = (item) => [tr(item.productName), [item.color && tr(item.color.name), item.size && tr(item.size.label)].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', ')].filter(Boolean).join(SEP());
+  /**
+   * The blanks of the ticked pieces (c04c): 'none' (no warehouse access: no block, as today), 'nothing' (none goes on a
+   * slip: one line per piece), 'slip' (every piece's blanks on one slip, from one place, waiting for the storekeeper),
+   * or 'single' (any other case: not drawn yet, so the pieces go one at a time).
+   */
+  async function pickSlipMode(ids) {
+    if (!window.AdminWarehouseSend || !can('wh')) return { mode: 'none' };
+    let d;
+    try { d = await adminApi(`/api/admin/warehouse/send-slip?jobs=${encodeURIComponent(ids.join(','))}`); } catch (e) { return { mode: 'single' }; }
+    const jobs = (d && d.jobs) || [];
+    const lines = jobs.flatMap((j) => j.lines || []);
+    if (!lines.length) return { mode: 'nothing', data: d };
+    const every = ids.every((id) => jobs.some((j) => j.itemId === id && (j.lines || []).length));
+    // (Short at the sending place, or ours free at the printer: the cases with two places, not drawn for several.)
+    const short = lines.some((l) => l.onSlip != null && Number(l.onSlip) + 1e-9 < (Number(l.need) || 0) - (Number(l.fromHouse) || 0));
+    const atHouse = lines.some((l) => l.takesHouse);
+    return every && !d.canHand && !short && !atHouse ? { mode: 'slip', data: d } : { mode: 'single' };
+  }
+  /** «لمين؟» for all the ticked pieces: the places set for every product (a product with none set adds no limit). */
+  function pickChoices(ps) {
+    const answers = ps.ids.map((id) => ps.cmps[id]);
+    if (answers.some((a) => a === undefined || a === null)) return `<p class="muted small" data-send-cmp-loading>${esc(t('pr.s.loading'))}</p>`;
+    const own = answers.filter((a) => !a.failed && a.choices.length);
+    const common = own.length ? own[0].choices.filter((c) => own.every((a) => a.choices.some((x) => x.id === c.id))) : [];
+    // (None set, or none makes them all (held for its picture): every printer and workshop, no line over them.)
+    const list = common.length ? common : housesData.houses.map((h) => ({ id: h.id, name: h.name, all: true }));
+    const card = (c) => sendCard(c, { name: 'pick-house', attr: 'data-pick-house', on: ps.houseId === c.id, noPrice: true });
+    return `${common.length ? `<p class="muted small" style="margin:0 0 4px">${esc(t('pq.pick.whoHelp'))}</p>` : ''}
+      <div class="sc-list" role="radiogroup" aria-label="${esc(t('pr.s.who'))}">${list.map(card).join('')}</div>
+      ${common.length && !ps.houseId ? `<p class="muted small" style="margin:2px 0 0">${esc(t('pr.s.equal'))}</p>` : ''}`;
+  }
+  /** The blanks block: one line per piece saying why none goes on a slip, or today's block asked once for all. */
+  function pickBlanks(ps, house) {
+    if (ps.mode === 'nothing') {
+      const jobs = (ps.slip && ps.slip.jobs) || [];
+      return `<div class="whm" data-whs="${PICK_KEY}"><div class="whs-block"><p class="whs-h">📦 ${esc(t('wh.sd.title'))}</p>${ps.items.map((i) => {
+        const j = jobs.find((x) => x.itemId === i.id) || {};
+        return `<p class="muted small" data-pick-blank="${esc(i.id)}">${esc(t(j.issued ? 'wh.sd.issuedFor' : 'wh.sd.nothingFor', { product: tr(i.productName) }))}</p>`;
+      }).join('')}</div></div>`;
+    }
+    if (ps.mode === 'slip') return AdminWarehouseSend.html(PICK_KEY, { item: ps.items[0], want: ps.ids.join(','), houseName: house ? house.name : '', houseId: house ? house.id : '' });
+    return '';
+  }
+  function pickPanelHtml() {
+    const ps = pickSend;
+    if (!ps) return '';
+    if (!ps.done) {
+      // (A piece sent meanwhile, or gone from «مستني يتبعت»: left out; fewer than two left, the panel closes.)
+      const still = ps.items.filter((i) => pickable(itemById(i.id)));
+      if (still.length < 2) return '';
+      if (still.length !== ps.items.length) { ps.items = still; ps.ids = still.map((i) => i.id); }
+    }
+    const n = ps.items.length;
+    const orders = [...new Set(ps.items.map((i) => i.orderNumber))];
+    const of = ps.items[0].of;
+    const sub = orders.length === 1 ? [orders[0], t(of > 10 ? 'pq.pick.ofMany' : 'pq.pick.of', { k: POD.num(n), m: POD.num(of) })].join(SEP()) : orders.join(SEP());
+    const house = findHouse(ps.houseId);
+    const list = `<section class="na-card"><h3>${esc(t('pq.pick.list'))}</h3><div class="na-list">${ps.items.map((i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([[i.color && tr(i.color.name), i.size && tr(i.size.label)].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', '), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span><span class="na-sku">${esc(i.orderNumber)}</span></div>`).join('')}</div></section>`;
+    const head = `<header class="na-panel-head na-job-head">
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(POD.plural('pq.pick.title', n))}</h2></div>
+        ${panelX()}
+        <div class="na-job-sub"><span>${esc(sub)}</span></div>
+      </header>`;
+    if (!housesData || !housesData.houses.length) {
+      return `${head}<div class="na-panel-body">${list}<section class="na-card"><p class="muted small" style="margin:0 0 8px">${esc(t('houses.none'))}</p><button class="btn btn-sm" type="button" data-go-tab="houses">${esc(t('houses.goSetup'))}</button></section></div>`;
+    }
+    const ch = (k, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="pick-ch" value="${k}" data-pick-channel ${ps.channel === k ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(k === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(k === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
+    const files = ps.items.map((i) => `<div class="q-pick-files" data-pick-files="${esc(i.id)}"><p class="q-pick-fh">${esc(pieceSaid(i))}</p>
+        <div class="send-files">${sendFormats(i).map((f) => `<label class="check-chip"><input type="checkbox" data-pick-format="${esc(i.id)}" value="${f}" ${ps.formats[i.id].has(f) ? 'checked' : ''}> ${esc(sendFileWords(i, null, f))}</label>`).join('')}</div></div>`).join('');
+    const custDay = ps.items.map((i) => ((deliveryOf(i) || {}).by || '').slice(0, 10)).filter(Boolean).sort()[0] || '';
+    const tooLate = Boolean(ps.due && custDay && ps.due > custDay);
+    const noFiles = ps.items.some((i) => !sendFormats(i).some((f) => ps.formats[i.id].has(f)));
+    const label = house ? (ps.mode === 'slip' && whSendLabel(PICK_KEY)) || t('houses.sendNow') : t('pr.s.pickFirst');
+    const done = ps.done;
+    const result = done ? `<div class="na-card film-done" role="status" data-pick-done>
+        <b>${tIsolated('pq.pick.done', { pieces: POD.plural('wh.ws.pc', done.n) }, { house: done.house })}</b>
+        <small class="muted">${esc(t('film.sentWa', { date: day(done.due) }))}</small>
+        <span class="small">${tIsolated('houses.sentWhatsApp', {}, { house: done.house })}</span>
+        ${ps.mode === 'slip' ? pickBlanks(ps, house) : ''}
+        <div class="row"><button type="button" class="btn btn-primary" data-go-tab="housejobs">${esc(t('film.seeHouses'))}</button><a class="btn" href="${esc(done.url)}" target="_blank" rel="noopener">${esc(t('houses.openWhatsApp'))}</a><button type="button" class="btn" data-panel-close>${esc(t('rd.close'))}</button></div>
+      </div>` : '';
+    return `${head}
+      <div class="na-panel-body">
+        ${list}
+        <section class="na-card na-job-send"><fieldset class="q-pick-form"${done ? ' disabled' : ''}><div class="send-panel" data-send-panel="${PICK_KEY}">
+          <div class="field send-who"><label>${esc(t('pr.s.who'))}</label>${pickChoices(ps)}</div>
+          <div class="send-grid"><div class="field"><label>${esc(t('houses.via'))}</label><div class="chip-row">${ch('email', Boolean(house && house.email))}${ch('whatsapp', Boolean(house && house.whatsapp))}</div></div></div>
+          <div class="field"><label>${esc(t('houses.files'))}</label>${files}</div>
+          <div class="send-grid">
+            <div class="field"><label for="pick-due">${esc(t('houses.due'))}</label><input type="date" id="pick-due" data-pick-due value="${esc(ps.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday">${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
+            <div class="field"><label class="check-chip send-sample"><input type="checkbox" data-pick-sample ${ps.needsSample ? 'checked' : ''}> ${esc(t('houses.needsSample'))}</label></div>
+          </div>
+          ${done ? '' : pickBlanks(ps, house)}
+          <div class="field"><label for="pick-note">${esc(t('houses.note'))}</label><textarea id="pick-note" rows="2" maxlength="500" dir="auto" data-pick-note>${esc(ps.note)}</textarea></div>
+          ${!ps.due ? `<p class="muted small" style="margin:0 0 8px" data-send-due-hint>${esc(t(ps.duePast ? 'houses.duePast' : 'houses.dueNeeded'))}</p>` : ''}
+          ${tooLate ? `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>` : ''}
+          ${done ? '' : `<div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
+            <button class="btn btn-primary shrink" type="button" data-pick-go ${ps.busy || !house || noFiles || !ps.due ? 'disabled' : ''}>${esc(ps.busy ? t('houses.sending') : label)}</button>
+            <span class="small send-msg" data-pick-msg>${ps.msg || ''}</span>
+          </div>`}
+        </div></fieldset></section>
+        ${result}
+      </div>`;
+  }
+  /** The comparison for each ticked piece (as the single send asks it), drawn when every answer is in. */
+  function loadPickCompare(ps) {
+    for (const id of ps.ids) {
+      ps.cmps[id] = null;
+      adminApi(`/api/admin/items/${encodeURIComponent(id)}/printers`)
+        .then((r) => { ps.cmps[id] = r; })
+        .catch(() => { ps.cmps[id] = { kinds: [], choices: [], others: [], failed: true }; })
+        .finally(() => { if (panel.kind === 'pick' && pickSend === ps) drawPanel(true, true); });
+    }
+  }
+  document.addEventListener('change', (e) => {
+    const el = e.target;
+    if (el.dataset && el.dataset.pick !== undefined) {
+      if (el.checked) pick.add(el.dataset.pick);
+      else pick.delete(el.dataset.pick);
+      renderPickBar();
+      return;
+    }
+    const ps = pickSend;
+    if (!ps || ps.done || !el.closest || !el.closest('#na-panel')) return;
+    if (el.dataset.pickHouse !== undefined) {
+      ps.houseId = el.value;
+      const h = findHouse(el.value);
+      if (h) ps.channel = h.prefer;
+    } else if (el.dataset.pickChannel !== undefined) ps.channel = el.value;
+    else if (el.dataset.pickFormat !== undefined) {
+      const set = ps.formats[el.dataset.pickFormat];
+      if (!set) return;
+      if (el.checked) set.add(el.value);
+      else set.delete(el.value);
+    } else if (el.dataset.pickDue !== undefined) {
+      const v = /^\d{4}-\d{2}-\d{2}$/.test(el.value) ? el.value : '';
+      if (v) ps.duePast = v < ymd(new Date());
+      ps.due = v && !ps.duePast ? v : '';
+    } else if (el.dataset.pickSample !== undefined) ps.needsSample = el.checked;
+    else return;
+    ps.msg = '';
+    drawPanel(true, true);
+  });
+  document.addEventListener('input', (e) => {
+    if (pickSend && e.target.dataset && e.target.dataset.pickNote !== undefined) pickSend.note = e.target.value;
+  });
+  document.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-pick-clear]')) { pick.clear(); rerenderQueue(); return; }
+    const open = e.target.closest('[data-pick-send]');
+    if (open) {
+      if (open.disabled) return;
+      const items = pickedNow();
+      if (!items.length) return;
+      open.disabled = true;
+      try {
+        if (!housesData) housesData = await adminApi('/api/admin/houses').catch(() => null);
+        // (One ticked, or a blanks case not drawn for several: today's single send, for the first ticked piece.)
+        const slip = items.length > 1 ? await pickSlipMode(items.map((i) => i.id)) : { mode: 'single' };
+        if (slip.mode === 'single') {
+          sendOpen.add(items[0].id);
+          openPanel('job', items[0].id, open);
+          return;
+        }
+        if (window.AdminWarehouseSend) AdminWarehouseSend.forget(PICK_KEY);
+        pickSend = {
+          ids: items.map((i) => i.id), items, mode: slip.mode, slip: slip.data || null, houseId: '', channel: 'whatsapp',
+          formats: Object.fromEntries(items.map((i) => [i.id, sendDefaults(i).formats])), due: '', duePast: false,
+          needsSample: items.some((i) => i.sample), note: '', busy: false, msg: '', cmps: {}, done: null,
+        };
+        loadPickCompare(pickSend);
+        openPanel('pick', PICK_KEY, open);
+      } finally {
+        open.disabled = false;
+      }
+      return;
+    }
+    const go = e.target.closest('[data-pick-go]');
+    if (!go || go.disabled) return;
+    const ps = pickSend;
+    if (!ps || ps.busy || ps.done) return;
+    const house = findHouse(ps.houseId);
+    let slipBody = {};
+    try { slipBody = ps.mode === 'slip' ? AdminWarehouseSend.body(PICK_KEY) : {}; } catch (err) { ps.msg = `<span style="color:var(--danger, #c0392b)">${esc(err.message)}</span>`; drawPanel(true, true); return; }
+    // Open the WhatsApp window now (browsers block it after waiting for the server).
+    const win = ps.channel === 'whatsapp' ? window.open('about:blank', '_blank') : null;
+    ps.busy = true;
+    ps.msg = '';
+    drawPanel(true, true);
+    try {
+      const r = await adminApi('/api/admin/items/send-batch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
+        body: JSON.stringify({
+          pieces: ps.items.map((i) => ({ itemId: i.id, formats: [...ps.formats[i.id]].filter((f) => sendFormats(i).includes(f)) })),
+          houseId: ps.houseId, channel: ps.channel, due: ps.due, note: ps.note, needsSample: ps.needsSample, ...slipBody,
+        }),
+      });
+      if (ps.mode === 'slip') AdminWarehouseSend.after(PICK_KEY, r);
+      if (win) { win.opener = null; win.location.href = r.whatsappUrl; }
+      ps.done = { url: r.whatsappUrl, house: house ? house.name : (r.house || {}).name || '', due: r.due, n: r.pieces };
+      for (const i of ps.items) pick.delete(i.id);
+      refresh();
+    } catch (err) {
+      if (win) win.close();
+      ps.msg = `<span style="color:var(--danger, #c0392b)">${esc(err.message)}</span>`;
+    } finally {
+      ps.busy = false;
+      if (panel.kind === 'pick') drawPanel(true, true);
+      rerenderQueue();
+    }
+  });
+
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);
   const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...(lastQueue.back || []), ...lastQueue.toShip].find((i) => i.id === id);
   /** An item of any order loaded in the dashboard (a past one too), else from the work lists. */
@@ -1926,7 +2179,7 @@
   function expressTag(item) {
     const d = deliveryOf(item);
     if (!d || d.speed !== 'express') return '';
-    return ` <span class="pill dlv-express-pill"${d.by ? ` title="${esc(t('delivery.by', { date: POD.day(d.by) }))}"` : ''}>${esc(t('delivery.express'))}</span>`;
+    return ` <span class="pill dlv-express-pill"${d.by ? ` title="${esc(t('admin.custDayTitle', { date: POD.day(d.by) }))}"` : ''}>${esc(t('delivery.express'))}</span>`;
   }
   const customerLate = (item) => { const d = deliveryOf(item); return d && d.by && String(d.by).slice(0, 10) < ymd(new Date()) && item.status !== 'shipped' ? String(d.by).slice(0, 10) : null; };
   const houseLate = (item) => { const h = item.house; return h && h.state !== 'back' && h.due && h.step !== 'ready' && h.due < ymd(new Date()) ? h.due : null; };
@@ -1982,9 +2235,10 @@
     if (IN_REVIEW.has(item.status)) return reviewQueueRow(item);
     const making = item.status === 'printing';
     const isOpen = panel.kind === 'job' && panel.id === item.id;
+    const tick = pickTick(item);
     return `
-      <div class="card queue-row${making ? ' is-making' : ''}${isOpen ? ' is-open' : ''}" data-job-row="${esc(item.id)}">
-        <img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
+      <div class="card queue-row${making ? ' is-making' : ''}${isOpen ? ' is-open' : ''}${tick ? ' has-tick' : ''}" data-job-row="${esc(item.id)}">
+        ${tick}<img src="${esc(item.sides[0].previewUrl)}" alt="" ${zoomAttr(item)}>
         <div>
           <strong>${esc(tr(item.productName))}</strong>${expressTag(item)}${lateTag(item)}
           ${jobLines(item)}${planLine(item)}${whLine(item)}
@@ -2106,10 +2360,11 @@
     $('up-next').innerHTML = shown.waiting.length ? (f === 'late' ? '' : expressNote) + shown.waiting.map(row).join('')
       : nothing ? `<div class="card empty"><h3>${esc(t('admin.clearTitle'))}</h3><p class="muted">${esc(t('admin.clearText'))}</p></div>` : `<p class="muted">${esc(t('q.none.print'))}</p>`;
     renderGather(q, shown.gather);
+    renderPickBar();
     // (A filter left with nothing, e.g. the last late job finished: said, with the way back.)
     if (f !== 'all' && !counts[f] && line) line.innerHTML = `<span>${esc(t('q.nothingNow'))}</span><button type="button" class="link-btn q-all" data-q-filter="all">${esc(t('q.showAll'))} ✕</button>`;
     renderReviewNotice();
-    if (panel.kind === 'job') drawPanel();
+    if (panel.kind === 'job' || panel.kind === 'pick') drawPanel();
   }
   document.addEventListener('click', (e) => {
     const qf = e.target.closest('button[data-q-filter]');
@@ -2184,7 +2439,7 @@
   /** Draw the panel's job or order again (fresh: just opened, from the top); closed when it is gone. */
   function drawPanel(fresh = false, keepPlace = false) {
     if (!panel.kind) return;
-    const html = panel.kind === 'job' ? jobPanelHtml(panel.id) : panel.kind === 'files' ? filesPanelHtml(panel.id) : orderPanelHtml(panel.id);
+    const html = panel.kind === 'job' ? jobPanelHtml(panel.id) : panel.kind === 'pick' ? pickPanelHtml() : panel.kind === 'files' ? filesPanelHtml(panel.id) : orderPanelHtml(panel.id);
     if (!html) {
       // (An order not loaded yet: asked for, then drawn. A job finished or gone from the lists: the card closes.)
       if (panel.kind === 'order' && !orderById(panel.id)) { loadPanelOrder(panel.id); return; }

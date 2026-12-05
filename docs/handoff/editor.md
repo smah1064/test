@@ -1,0 +1,287 @@
+# Brief: Editor (second account)
+
+Started 5 Dec 2026. This chat owns the **product design editor** of ebda3.me («إبداع»), a bilingual print-on-demand
+shop in Egypt (Arabic by default, English too). Read `CLAUDE.md` and `docs/handoff/README.md` first: every rule there
+applies to you. This brief tells you what is yours, how the editor works today, and how your work reaches the live
+site.
+
+## The owner's decision (Management, 5 Dec 2026)
+
+His words: "I want any features regarding the editor to be coded with the 2nd claude account new chat named "editor",
+as always when it is introduced, it will be designed first with the 3rd account." And: "ask it to test any coding very
+well".
+
+So:
+
+- **Every new editor feature, and every editor bug, is yours.** The main chat no longer edits the editor.
+- **A new feature is drawn first.** Open a `[DESIGN] Editor: <feature>` issue for the UI/UX account (third account).
+  They draw it, the owner approves it there, and only then you code it, exactly as approved. Anything the picture does
+  not show (a state, a wording, a size) is not yours to invent: ask on that issue. A fix that restores what the owner
+  already approved needs no picture.
+- **Test every change very well** before you send it (see "Testing" below). This is the owner's explicit request.
+
+## Rules that bite in the editor (from `CLAUDE.md`)
+
+- **Prepayment only**, no cash on delivery. Never write text that offers or assumes it.
+- **No printing in house.** Everything is made at a printer or workshop («المطبعة / الورشة», plural «المطابع والورش»;
+  never «مورد» for them). Customer texts say «بينتج مخصوص ليك», never «بنطبع» / "we print".
+- **Blanks vs production supplies:** «خامات سادة» (the piece a product is made on) and «مستلزمات إنتاج» (what is used
+  up) are never one word; never a plain «خامات».
+- **Marvel license:** use only the official files the owner supplied (`src/licensed.js`, `src/library-packs/licensed-*.js`,
+  owned by the superhero-license chat). Never stretch or recolour licensed art (`licensedArt` already guards this).
+  Customers' own uploads of Marvel characters stay blocked by the rights rules. The licensed collections go public
+  only when the owner says "publish".
+- **Credits: always ask first.** Before spending any paid credits (Creative Claw, Higgsfield, Gemini images, anything
+  paid), tell the owner what, how many and the estimated credits, and wait for his yes in your chat.
+- **Context7** for library documentation (Fabric.js 5.3.0 is vendored at `public/js/vendor/fabric-5.3.0.min.js`;
+  three.js through the importmap in `public/editor.html`; sharp, pdfkit… versions in `package.json`): check the docs
+  for that version before writing code that depends on how a library works.
+- **Arabic first.** Every screen works in Arabic (right to left) and English, at 360 px phones and 1366 px computers,
+  with Arabic digits on the Arabic page and the right count forms («قطعة واحدة / قطعتين / ٣ قطع / ١١ قطعة»:
+  `POD.plural`).
+- **Ask the owner before sending anything to the main chat's own chat** (his general rule). Issues on GitHub are the
+  normal way to talk to the main chat.
+
+## Your files
+
+**Yours (you edit them; the main chat does not):**
+
+- `public/editor.html`, `public/js/editor.js` (about 8,800 lines: the editor itself).
+- The editor's client helpers: `fit-design.js`, `more-products.js`, `templates.js`, `stickers.js`, `fabric-ext.js`,
+  `bidi-caret.js`, `photo-mockups.js`, `logo-check.js`, `preview.js`, `preview3d.js`, `preview3d-cap.js`,
+  `preview3d-lathe.js`, `size-guide.js` (client), `i18n-more-products.js`, `i18n-size-guide.js`, and
+  `public/css/more-products.css`.
+- The editor's parts of `public/css/styles.css` (roughly lines 159–1049, 1580, 1610–1982, 2156, 2473: the editor,
+  editor v3, share, movable area, import, patterns, library, booklets, redesign stages 1–7). Keep your changes there
+  inside the editor's own selectors.
+- Editor-only server modules (no routes in them): `src/preflight.js`, `src/printfiles.js`, `src/merge.js`,
+  `src/merge-data.js`, `src/embroidery.js`, `src/laser.js`, `src/trace.js`, `src/cut-lines.js`, `src/fold-sheets.js`,
+  `src/calendar-grid.js`, `src/calendar-holidays.js`, `src/fan-files.js`, `src/drinkware.js`, `src/artwork.js`,
+  `src/importer.js`, `src/bgremove.js`, `src/size-guide.js`, `src/views.js`, `src/library.js`, `src/library-packs/`
+  (except `licensed-*.js`), `src/assets.js`. When a change there affects what printers receive, say so in your
+  `[MERGE]`.
+
+**Shared (changes go as "wiring" for the main chat to review):** `src/app.js` (all routes: designs, files, preflight
+wiring, proofs, shares, views, cart quote, orders, `FORMATS` / `makeFile`), `public/js/i18n.js` (shared words file:
+add the editor's new keys in their own block), `public/js/common.js` (drafts in IndexedDB, the cart in localStorage),
+`public/cart.html`, `public/js/admin.js`, `src/products.js` (the catalogue: colours, sizes, print areas, `process`,
+`tools`, `calendarYears`), `src/pack-price.js`, `src/i18n.js` (server messages).
+
+For these: make the change yourself, in its own commit titled `Wiring (main chat to review): <what>`, with each
+changed line marked `// ed:` (or `/* ed: */` inside a template). The main chat reviews it in your `[MERGE]`. Keep
+wiring small: logic goes in your own modules, the shared file only calls it.
+
+**Not yours:** books (`public/book.html`, `book.js`, `src/books.js`, `src/book-cover.js`, `src/cartoon.js`), photo
+products (`/photos`, `src/photo-product-routes.js`), the ready-design pages (`design.js`, `design-render.js`), the
+dashboard, the warehouse, marketing, accounting. If an editor change needs something there, ask in an issue.
+Exception to know: `public/js/design-render.js` makes the same files as the editor for ready designs on `/design`,
+so a change to the design format must be matched there (ask the main chat in the same `[MERGE]`).
+
+## How the editor works today (map)
+
+Line numbers are for `public/js/editor.js` at the start (5 Dec 2026); they drift, search by function name.
+
+**Page and boot.** `public/editor.html` loads, in order: Fabric 5.3.0, `i18n.js`, `i18n-more-products.js`,
+`common.js`, `i18n-marketing.js`, `marketing-site.js`, `fabric-ext.js`, `bidi-caret.js`, `templates.js`,
+`stickers.js`, `logo-check.js`, `photo-mockups.js`, `preview.js`, `i18n-size-guide.js`, `size-guide.js`,
+`fit-design.js`, `editor.js`, `more-products.js`. Boot (8624+) loads the catalogue, then a saved design
+(`?design`), a ready design (`?library`) or a share (`?share`) (86–450). Books go to `/book`, photo sets to
+`/photos`, plain glasses to `/product` (100–112: a plain product has no editor); licensed library designs go back to
+`/design` (276–280).
+
+**Canvas and objects.** One Fabric canvas: `productBox` / `fit` (668–790), zoom (`zoomToPrint`, pinch ~2996,
+Ctrl+wheel ~3040), the corner overview `drawOverview` (872–958), bleed clipping `applyClips` (985), print-area guides
+and snapping (1002, 1325). Undo per side `hist` / `commit` / `stepHistory` (1753–1838); JSON `serialize` /
+`loadObjects` (1644). Object actions (3055), size in cm and alignment (`setSizeCm`, `alignSelected`,
+`distributeSelected`), group / ungroup (3113–3300). **«اختار الكل» / Select all** `selectEverything` (3224), on the
+floating bar and Ctrl/⌘+A: approved by the owner (30 Nov, #133), keep it. Floating bar (3315), the phone's element
+strip (3328–3580), properties panel `renderProps` (3580–4580), crop (4191–4290), photo filters (4099). Curved text
+and text backgrounds: `fabric-ext.js`.
+
+**Text and Arabic.** `fixArabic` (1843); the caret in mixed RTL/LTR text: `bidi-caret.js`. Curved text is edited
+straight and re-curved (1690). Text presets (1952–2034), sample words on first typing (2047), one-tap styles (3915),
+colour or bold single words `wordColour` / `boldRange` (3960–4094). Arabic and Persian digits are read in number
+boxes (4299). Fonts, shapes, presets and templates: `templates.js`.
+
+**Images and uploads.** `addImageFile` (2310); big files are downscaled (2261); print resolution `dpiLimits` /
+`imageDpi` (2605). AI / EPS files: `convertVectorFile` → `POST /api/artwork` (`src/artwork.js`). PDF pages onto
+booklet pages: `addPdfPages` → `/api/artwork/pages` (2448–2605). Import from a link `/api/import/link`,
+`/api/import/image` (2389, `src/importer.js`), with the rights question `confirmRights` (2427). Background removal
+`removeImageBackground` (4134) → `/api/remove-bg` (`src/bgremove.js`, an ONNX model in `bgremove-worker.js`). Photo
+boost `boostImage` (7453) → `/api/enhance`. Logo vs photo: `logo-check.js`. "AI help" (7495–7600) writes slogans and
+logo layouts through `/api/ai/*` (`src/ai.js`); there is no AI image generation in the editor.
+
+**Sides, layers, print areas.** Layers panel with drag to reorder `renderLayers` (4582–4720). Side tabs
+`renderSideTabs` / `showSide` (5398–5470; Page Up/Down on booklets). A movable print area on garments and bags
+(`st.offsets`, `moveArea` / `renderPlacement`, 1168–1325; the cm label must match what is saved, #117). Print areas
+per size `areaFor` (497–525). The other layer of a side shown under the artwork `refreshGhost` (1593). Mock-up
+backgrounds `applyMockup` / `photoMockup` (1522) with `photo-mockups.js`.
+
+**Products: picking and switching.** `changeProduct` / `switchProduct` (5189–5312). The owner's rules (#73, #97):
+the design keeps its size when the new product has it (`nextSize`, 5250); it fits by the design's own outline
+(`fit-design.js`, `window.PODFit`); a one-sided product takes the front; a side with no room is asked about and kept
+for later (5203–5240); the colour rule `colourOn` (5313–5332). "The same design on more products":
+`more-products.js`.
+
+**Colours, sizes, pieces.** `renderOptions` (4720–4870); sold-out colours and sizes greyed per colour and size
+(114–135); `changeSize` (5138); the pieces grid `qtyGrid` / `renderQty` (6211–6616; the boxes must show 3-digit
+counts, #180); size guide (`size-guide.js` + `src/size-guide.js`); the size asked before the cart `askSize` (8097).
+One-colour ready-design art gets its white copy on dark colours: `swapInk` / `recolourArt` / `swapArt` (4887–5135)
+with `/api/art-similar`, `/api/art-thumb` (never on licensed art).
+
+**Print methods.** Each product's `process` in `src/products.js` (paper, uv, engrave, dtf, sublimation, cnc, dtg,
+textile, lasercut, canvas). Embroidery is a layer of its own (`EMB`, 455–495; server `src/embroidery.js`: digitise,
+DST, stitch preview). Laser and CNC: material tone `laserTone` / `retoneAll` / `measureCut` (567–647; server
+`src/laser.js`, outlines `src/trace.js`). Product tools (`tools` in products.js, e.g. lanterns: 573; the plaque check
+`nameplate`, 8256). Fabric patterns (7350), full-area fill (5393). Round drinkware: `src/drinkware.js`,
+`src/fan-files.js`, `drinkware-geom.js`.
+
+**Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
+`parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,
+#115); Size / Colour columns give each row its variant `mergeVariantCols`; preview a row `showMergeRow`; sample file
+`downloadExample`; export per side `exportMergeSide`. Server: `cleanMerge` (app.js ~2110), `src/merge.js` (PDF, ZIP,
+CSV). Counts read «اسم واحد / اسمين / ٥ أسماء» (#112).
+
+**Booklets, folds, packs, calendars.** Paged products use page tabs, blank-page checks `blankPages` (5823), PDF
+overlays (8284). Binding and fold open from the shop's language `seedBinding` / `seedFold` (163–180, owner 28 Nov);
+fold zones `foldZone` (1905); server `src/fold-sheets.js`. Packs ("100 cards", "A5 × 500") `cheapestPacks` /
+`packSwitch` / `hintBiggerPack` (6300–6760), the same rule as `src/pack-price.js` `coverPrice`; when the next pack
+costs the same, say so (#157, live). Calendars: new items go to the top half (1900); the year option
+(`calendarYears`, products.js ~95; the default year must be saved even untouched, #178); month grids are added on
+the server (`src/calendar-grid.js`, `calendar-holidays.js`).
+
+**Ready designs and the library.** `loadTemplateList` / `renderTemplates` / `useTemplateEntry` (2091–2260) →
+`/api/library?for=editor`, `/api/library/:id` (`src/library.js`, `src/library-packs/`). Icons and stickers search
+`libSearch` (2835) → `/api/assets/search` (`src/assets.js`); `stickers.js`. Opening a ready design without changing
+it must not save it as the customer's design (#138).
+
+**Preview, 3D, proof.** Live preview (8430–8525) through `preview.js`: photo mock-ups, 3D (`preview3d*.js`, three.js),
+a CMYK proof `/api/proof`. The customer's approval: proofs at checkout and on `/proof` (`proof-ui.js`,
+`proof-page.js`; routes `/api/designs/:id/proof`, `/api/proofs/:token`). Shop edit `?shopEdit` (`askShopEdit`, 8056)
+and the customer's revision `?revise`.
+
+**Checks (preflight).** Client: `checkIssues` (5620), `renderCheck` (5843), `reportChecks` (5543); keys
+`check.outside`, `safe`, `cut`, `lowres`, `tiny`, `fontNoArabic`, `lettersSmall`, `tooManyPieces`, `emb*`,
+`fieldText`, `inkOnColour`, `sampleText`… Hard stops at add-to-cart: overlap, every side blank, `lettersSmall`,
+`tooManyPieces`, `nameplate` (8243–8314); other warnings go through `askChecks` (8032) and are recorded as
+`checksAccepted`. Server: `src/preflight.js` `preflight(design, { readFile, product })`, run from app.js ~1368–1426.
+A message is in the editor's `error` / `warn` style, in plain words, in both languages; never a raw browser error
+(#108).
+
+**Saving and drafts.** `saveDraft` / `scheduleDraft` / `rescueCopy` (7880–8010) in IndexedDB `pod-drafts`
+(`common.js` ~973), one slot per design `newDraftSlot` (329; #109, #127: a second design never replaces the first,
+and the oldest is never deleted silently). The list page: `saved-designs.js`.
+
+**Phones and computers.** The slide-up sheet `setSheet` (2949), the «المزيد» list (2781), the phone top menu (8574),
+scrolling with the keyboard open (8525; the design must stay visible while typing, #172); the computer dock
+`placeDesk` / `syncDock` (2692–2750). «أضف إلى السلة» must not show before a ready design has loaded (#132).
+
+**Share and view-only links.** Share for friends' opinions (7603–7636) → `/api/shares*`; view-only links (owner
+26 Nov) (7636–7880) → `/api/views*` (`src/views.js`, with a captcha).
+
+## The editor's output: a contract other parts rely on
+
+Add to cart (~8158–8420) does, for each side: `sides[side] = { editor: { version, objects, offset?, pattern?, area } }`
+and the files `<side>-print.png` (transparent, ~300 DPI, with bleed), `<side>-preview.png`, `<side>-design.svg`
+(sanitised on the server), `<side>-overlay.png` (PDF booklet pages), and for name lists `<side>-merge-base.png` and
+`<side>-merge.bin`. Then:
+
+1. `POST /api/designs` (productId, color, size, sides, clientChecks, checksAccepted, rightsConfirmed, method,
+   options, `merge` or `quantities`) → `{ id, uploadToken, files[], listKey? }`; the server stores the design and
+   `editor.json`.
+2. `PUT /api/designs/:id/files/:name` for each file.
+3. `POST /api/designs/:id/complete` → checks, `printfiles.finalizePrintPng`, merge files, embroidery, preflight.
+
+The cart entry is written with `POD.setCart` (localStorage) and the page goes to `/cart?added=1`.
+
+**What reads this** (change the format and these break): the cart (`cart.html`, `proof-ui.js`,
+`saved-designs.js`, `more-products.js`), orders (`POST /api/orders`, `order.html`), reorder and gifts
+(`copyDesign`), the account page, the dashboard (job card files `printFiles` / `FORMATS_BY_METHOD` in `admin.js`,
+`adminItem` file flags, the send panel and `src/dispatch.js`, `designTexts` reading `editor.json`), the print files
+every printer and workshop receives (`FORMATS` / `makeFile` in app.js with `printfiles`, `cut-lines`, `laser`,
+`fan-files`, `fold-sheets`, `calendar-grid`, `merge`, `embroidery`, `lantern-pack`), and `design-render.js` (ready
+designs make the same files). **Never change the design format without a version step and a test that an old saved
+design still opens, still goes to the cart, and still makes the same print files.** Old orders must keep working.
+
+## Testing (the owner's explicit request: test every change very well)
+
+Before every `[MERGE]`:
+
+1. **Unit tests: all of them**, `npm test`, not just yours. Every one must pass.
+2. **Browser tests: all of them**, `PREVIEW_LOCK=off npm run test:e2e` (Playwright's Chromium is preinstalled in
+   cloud sessions: never run `playwright install`). Every one must pass. A test that fails only under load must pass
+   when run alone, and you say so in the `[MERGE]` with its name.
+3. **New tests for what you changed:** a unit test for each new rule or function, and a browser test that does what
+   the customer does: open the editor, make the design, add to the cart, and check what was saved (and the print file
+   when your change touches it).
+4. **The four ways every screen is seen:** Arabic and English, a 360 px phone (touch) and a 1366 px computer. Check
+   nothing scrolls sideways, no text is cut, buttons are at least 44 px on a phone, and Arabic counts read right.
+5. **The biggest case, not just the easy one** (`docs/handoff/README.md`, the QA brief #145): a long Arabic name,
+   a 3-digit quantity, 100 names in a list, a 32-page booklet, a dark colour, a big photo, a slow connection, and
+   "works but looks broken" counts as a bug.
+6. **Old designs:** a design saved before your change still opens and still makes the same print files.
+7. **Look at it.** Take screenshots of the changed screens (Arabic 360, English 1366 at least) and compare them with
+   the approved picture before sending. Describe in the `[MERGE]` what you looked at.
+
+Never skip, weaken or delete a test to make it pass. A test that was right before and fails now is a bug in your
+change; a test that pinned something the owner changed is updated, and the `[MERGE]` says which and why.
+
+## Documenting (the owner's explicit request, 5 Dec 2026: document everything really well)
+
+Whoever opens the editor after you, another chat or you next month with no memory of today, must understand what
+you did and why without asking. So every change comes with its documentation, in the same commit as the code:
+
+1. **In the code.** Each new function gets a short comment above it: what it does, what it takes and returns, and
+   the decision behind it, with the issue number and the owner's words or the date (as the code already does:
+   "(#306, Management 5 Dec: no extra days)"). Each rule that isn't obvious (a size, a limit, a colour rule, an
+   Arabic/English difference, why a case is refused) says why, where it is. Comments explain *why*; the code says
+   *what*. When you change old code, update its comment too: a comment that no longer matches the code is a bug.
+2. **In this brief.** When you add or move a part of the editor, update "How the editor works today (map)" above:
+   the new function names, where they are, what calls them. When you change "The editor's output", update that
+   section and say which other part (cart, print files, dashboard) reads the new field. Keep "Your files" true.
+3. **A feature's own file.** For each new feature, a short note in `docs/editor/<feature>.md` (start the folder):
+   what the customer sees, the rules and limits, the data saved in the design, the print files it changes, the
+   approved `[DESIGN]` issue, the owner's decisions with dates, what is switched off and who turns it on, what is
+   still waiting for a picture, and how it is tested (the test files' names).
+4. **In the commit message.** One line on what changed for the customer, then the issue numbers. Not "fix" or
+   "update" alone.
+5. **In the `[MERGE]` issue.** Everything listed under "Getting the code and sending your work" below, plus the
+   documentation you added or changed (file names), so the main chat can check it is there.
+6. **Words.** New wording goes in the editor's i18n file with its key, in both languages, as approved; a comment
+   names the `[DESIGN]` issue it came from.
+
+A `[MERGE]` without its documentation goes back to you, the same as one without its tests.
+
+## Getting the code and sending your work
+
+- The live code is on `ccr-ca2b0d23-u6zfx5`, not `main`. Start your assigned branch from it:
+  `git fetch origin ccr-ca2b0d23-u6zfx5 && git checkout -B <your assigned branch> FETCH_HEAD`. Before each `[MERGE]`,
+  merge it in again (`git fetch origin ccr-ca2b0d23-u6zfx5 && git merge FETCH_HEAD`) and run all the tests on the
+  result.
+- Push only to your assigned branch. Never to the live branch; never deploy; never touch Hostinger.
+- **`[MERGE] <branch>: <what it does>`** issue, one per batch. The body says: the commits; what changes for customers
+  (and for the team, if the dashboard or print files change); the approved `[DESIGN]` issue each feature follows;
+  the wiring commits in shared files (what and why); the test results (unit and browser counts, which tests you added
+  or changed, anything that fails only under load); what you looked at on screen; anything the owner still has to
+  decide; the documentation you added or changed. The main chat reviews, merges, runs the full gate on everything together, deploys and posts "Live at".
+  Re-read your `[MERGE]` issue's comments: the main chat may ask for changes there.
+- **Questions:** check `CLAUDE.md`, this brief and the issue's comments first (the owner may have answered). A design
+  question goes on its `[DESIGN]` issue for the UI/UX account; a question only the owner can answer is asked in your
+  own chat; a question for the main chat is a `[Q] Editor: <question>` issue.
+
+## Your first work
+
+1. **Read** this brief, `CLAUDE.md`, `docs/handoff/README.md`, `docs/multilayer-plan.md` (the multi-layer editor plan,
+   E1–E10) and the editor's code by the map above. Run all the tests once on a fresh branch so you know the baseline.
+2. **The open editor issues are now yours:** #108, #109, #112, #113, #115, #117, #127, #132, #138, #172, #178, #180.
+   Several were fixed earlier and only wait for a re-test: read each issue's comments first (a "Live at" comment
+   means it went live), check it on the live code, and close it with a short note when it is fixed, or fix it.
+3. **3D raised gloss («لمعة بارزة 3D»)**, the owner's request of 5 Dec: #306 asks the UI/UX account for the picture;
+   #307 is the build request, **moved from the main chat to you**. The research is
+   `docs/research/raised-gloss-option.md` on branch `claude/practical-planck-i1qq10`. Do not start coding it before
+   the owner approves the picture on #306; meanwhile read the research and plan how the gloss layer fits the editor
+   (it follows the embroidery layer's pattern: a Print / Gloss switch per side, a linked twin per object, a black mask
+   page per glossed side in the print files). It stays switched off for customers until the owner confirms a printer.
+4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
+   Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
+   picture can be drawn against the real editor.
