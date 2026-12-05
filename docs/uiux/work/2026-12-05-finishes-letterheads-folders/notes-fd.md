@@ -42,13 +42,31 @@ One frame only: add a word of its id (`... fd-shoot.js f42`). Two settings, both
 Shared files are linked, never edited: `finish.css`, `finish-draw.js`, `finish-data.js`, `finish-words.js`,
 `finish-art.js`, `finish-parts.js`, and Lot A's `fa-fonts.css` (for the sheets' font).
 
-## Which `still()` the final pictures used
+## Which shared files the final pictures used, and what changed in the re-shoot
 
-`mock/finish-draw.js` as it is on disk now: sha1 `4eeafcd0f36ff45b0eb90b041203fdfda966c438`, changed 5 Dec 18:07 UTC.
-It **holds Lot A's change "For Lot D"** (`notes-fa.md`): the faint sheen on clear gloss on the black card
-(`SHINE.sheenDark`) and the outline of foils on kraft. Every preview frame (f17 to f21, f42) was shot after that
-change, and again in the last full run. I checked the sha1 again after the last run: unchanged. `still()` is still
-"not approved yet" (ruling 20); f42 with its key is its first picture on the black card.
+The last full run started after Lot A's step 2 had landed (shared files of 5 Dec, 22:05 UTC) and after the local
+designs, carts and orders were made again from them. The shared files it used (first 12 characters of each sha1):
+`finish-draw.js` `4eeafcd0f36f` (the whole: `4eeafcd0f36ff45b0eb90b041203fdfda966c438`), `finish-data.js`
+`703119d8c87e`, `finish-art.js` `5dbb612cb1cf`, `finish-parts.js` `779a5b5851a0`, `finish-words.js` `c589d131904d`,
+`finish.css` `ce1e65254149`. I checked them again after the run: unchanged.
+
+What changed in my pictures against the ones before Lot A's two `still()` fixes and the new address:
+
+1. **Black folder (f42, all four phones and the key).** The 3D raised gloss strips now carry a faint sheen over
+   their whole shape (`SHINE.sheenDark`, white at .10), under the band. Before, a strip the band did not cross showed
+   only its pale edge. In the key, the flat gloss row is now seen in all three places of the light; before, it was
+   empty in "light away". The foils are as they were.
+2. **Letterheads (f17 to f21).** Nothing from `still()`: on white paper it draws as before. A flat gloss part away
+   from the band still shows nothing (Lot A's open point).
+3. **Kraft.** No frame of this lot uses kraft, so the foil outline on kraft shows nowhere here.
+4. **The address on the two sample designs** now uses «،» (English: commas). It is the small line at the foot of
+   the letterhead and on the folder in every frame that shows a design: the previews (f17 to f21, f42), and the
+   small pictures in the cart, the proof and the order page (f44 to f51). For those I made the local designs again,
+   so the stored pictures carry it too. The invoices (f52, f53) show no design.
+5. The new shared parts (`FINISH_PARTS.sum`, `.meterRow`, `.list`, the folder's `border`) are not used by this lot:
+   nothing else moved.
+
+`still()` is still "not approved yet" (ruling 20); f42 with its key is its first picture on the black card.
 
 ## What is today's, what is the mock's
 

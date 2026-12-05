@@ -18,7 +18,7 @@ A yes approves the picture only: this note goes to the main chat when he also sa
 
 ## Changed since the picture (read this first)
 
-**(a) The dashboard gets no names of a shipped item today.** `adminItem` adds `mergeNames` only when the item is not shipped and its plan is not all done (`src/app.js:916-917`), and a report's item comes from the same function (`adminProblem`, `:5672`). A remake comes after delivery, so every Management frame (r24, r25, r27, r28, r29) shows names the dashboard cannot read today. The card told him so ("What we could not draw from today's site"). **All the names of a shipped item must reach Management's step, the queue row, the check and the band.**
+**(a) The dashboard gets no names of a shipped item today.** `adminItem` adds `mergeNames` only when the item is not shipped and its plan is not all done (`src/app.js:916-917`), and a report's item comes from the same function (`adminProblem`, `:5672`). A remake from «مشاكل العملاء» comes after shipping, so every Management frame (r24, r25, r27, r28, r29) shows names the dashboard cannot read today. The card told him so ("What we could not draw from today's site"). **All the names of a shipped item must reach Management's step, the queue row, the check and the band.**
 
 **(b) Before shipping it gets the first 200 only.** `mergeNames` reads the design's `merge.json` and keeps `rows.slice(0, 200)` (`src/app.js:878-892`, the cut at `:886`), each name the row's first two cells other than size and colour, cut at 60 characters. A list holds up to 1,000 rows (`MERGE_MAX_ROWS`, `:788`; `MERGE_PRODUCTS`, `src/products.js:3927-3928`). The step needs every row; the search and «اعرض {n} كمان» depend on it.
 
@@ -213,7 +213,7 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 | A remake found faulty again | Only the remade names or photos, none ticked (`r27`) |
 | A second report while the first remake is still out | Other names or photos: refused with `remake.stillOut`; the problem stays open; no e-mail to her (Management, 6 Dec). The same ones again: `remake.refused` ("Server" point 2) |
 | The first parcel still on its way | The first note's "Server" point 9 and its part 3 |
-| A work plan's part; «عند المطابع والورش» | Part B (below) |
+| A work plan's part; «عند المطابع والورش» | Part B |
 | Old reports and remakes (no ticks) | Every screen shows today's words |
 | No permission, offline, loading | As the first note |
 

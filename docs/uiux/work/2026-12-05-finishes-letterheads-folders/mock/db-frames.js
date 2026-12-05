@@ -39,14 +39,16 @@
     const out = [];            // [{ text, mark }]
     const key = (l) => { const m = /^\*([^*]+):\*\s?(.*)$/.exec(l); return m ? { k: m[1], v: m[2] } : null; };
     const T = ar ? { order: 'الطلب', colour: 'اللون / المقاس', method: 'طريقة الطباعة', qty: 'الكمية', files: 'الملفات' } : { order: 'Order', colour: 'Colour / size', method: 'Print method', qty: 'Quantity', files: 'Files' };
-    const localQty = /[\d٠-٩][\d٠-٩٬,]*/g;
+    // the local copy's own pack (500 sheets, 250 folders) wherever a line says it: the sample order's quantity instead
+    const localQty = /(?:500|250|٥٠٠|٢٥٠)/g;
+    const methodNow = (lines.map(key).find((x) => x && x.k === T.method) || { v: '' }).v;   // today's own words for the step's kind
     const going = o.step ? it.work.filter((w) => w.pass && o.step.passes.includes(w.pass)) : it.work.filter((w) => w.pass);
     let inFiles = false, filesDone = false;
     lines.forEach((l, i) => {
       const kv = key(l);
       // the makers' English names on an English dashboard (the message is written in the sender's language)
       if (i === 0) { out.push({ text: l.replace(D.makers.alnour.name[1], makerName('alnour')).replace(D.makers.alsalam.name[1], makerName('alsalam')) }); return; }
-      if (/^\*🔁/.test(l) && o.step) { out.push({ text: l.replace(S.t('fin.hp.m.paper'), S.t('fin.hp.m.finishes')), mark: true }); return; }
+      if (/^\*🔁/.test(l) && o.step) { out.push({ text: l.replace(methodNow, S.t('fin.hp.m.finishes')), mark: true }); return; }
       if (kv && kv.k === T.order) { out.push({ text: '*' + kv.k + ':* POD-' + o.orderNo + ' (' + S.num(it.order.items.indexOf(it.item) + 1) + '/' + S.num(it.order.items.length) + ')' }); return; }
       if (kv && kv.k === T.colour) {
         let v = kv.v.replace(localQty, S.num(it.qty));
