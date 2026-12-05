@@ -1,0 +1,2 @@
+process.env.VW='360';const B=require('./h-build.js');
+(async()=>{const R=await B.build('en');const p=R.p;console.log(JSON.stringify(await p.evaluate(()=>{let e=document.getElementById('add-to-cart'),o=[];while(e&&e!==document.body){const r=e.getBoundingClientRect();o.push([e.tagName+'#'+e.id+'.'+e.className,getComputedStyle(e).position,Math.round(r.top),Math.round(r.height)]);e=e.parentElement;}return o;})));await R.b.close();})();

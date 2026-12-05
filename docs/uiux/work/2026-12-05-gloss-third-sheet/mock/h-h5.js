@@ -18,7 +18,7 @@ async function prep(lang) {
 }
 const clearToast = (p) => p.evaluate(() => { const tr = document.getElementById('toast-root'); if (tr) tr.innerHTML = ''; });
 async function chooseBoth(p) { await p.evaluate(() => document.querySelector('.gloss-chip[data-choice=both]').click()); await p.waitForTimeout(800); await clearToast(p); }
-async function noPill(p) { await p.evaluate(() => { const e = document.getElementById('method-pill'); if (e) { e.hidden = true; e.style.display = 'none'; } document.querySelectorAll('.gloss-inside-note').forEach((n) => n.remove()); }); }
+async function noPill(p) { await p.evaluate(() => { const e = document.getElementById('method-pill'); if (e) { e.hidden = true; e.style.display = 'none'; } }); }
 (async () => {
   for (const lang of langs) {
     const X = T[lang], W2 = H.P.W2[lang], A = ATX[lang];
@@ -37,8 +37,8 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
     if (which.includes('b')) {
       const R = await prep(lang); const { p } = R;
       await chooseBoth(p); await H.setPrice(p, 480); await p.waitForTimeout(1800); await noPill(p);
-      await p.evaluate(({ t }) => { const p_ = document.createElement('p'); p_.className = 'gloss-inside-note'; p_.setAttribute('role', 'status'); p_.textContent = t; const sw = document.querySelector('.stage-wrap'); sw.appendChild(p_);
-        const c = document.getElementById('check-chip'); c.style.top = '66px'; p_.style.top = '118px'; }, { t: W2.printNote });
+      await p.evaluate(({ t }) => { let p_ = document.querySelector('.gloss-inside-note'); if (!p_) { p_ = document.createElement('p'); p_.className = 'gloss-inside-note'; p_.setAttribute('role', 'status'); document.querySelector('.stage-wrap').appendChild(p_); }
+        p_.hidden = false; p_.textContent = t; document.getElementById('check-chip').style.top = '66px'; }, { t: W2.printNote });
       await H.teamChip(p, lang); await H.fitCard(p);
       await p.evaluate(() => { const c = document.getElementById('check-chip'), n = document.querySelector('.gloss-inside-note'), sw = document.querySelector('.stage-wrap'); n.style.top = Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; });
       await p.waitForTimeout(400);
@@ -47,7 +47,7 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
     if (which.includes('c')) {
       const R = await prep(lang); const { p } = R;
       await chooseBoth(p); await H.setPrice(p, 480);
-      await p.evaluate(() => [...document.querySelectorAll('#side-tabs button')][1].click()); await p.waitForTimeout(1800); await noPill(p);
+      await p.evaluate(() => [...document.querySelectorAll('#side-tabs button')][1].click()); await p.waitForTimeout(1800); await noPill(p); await H.setPrice(p, 480); await p.evaluate(() => document.querySelectorAll('.gloss-inside-note').forEach((n) => { n.hidden = true; n.style.display = 'none'; }));
       await p.evaluate(() => { const c = __editor.canvas; c.getObjects().forEach((o) => { o.__id = o.type === 'image' ? 'logo' : 'name'; }); c.discardActiveObject(); c.requestRenderAll(); });
       await H.teamChip(p, lang);
       await p.evaluate(({ W }) => { const e = document.getElementById('method-pill'); e.hidden = false; e.style.display = '';
@@ -67,8 +67,10 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
       await B.addText(p, 2, 'url', { set: { text: 'menna.example', fontSize: 15, fill: '#1a1d24', textAlign: 'left' }, left: 215, top: 346 });
       await p.evaluate(() => { const c = __editor.canvas; c.discardActiveObject(); c.requestRenderAll(); document.querySelectorAll('.flyout .fly-close').forEach((e) => e.click()); });
       await p.waitForTimeout(1800); await clearToast(p); await H.setPrice(p, 430);
-      await p.evaluate(({ m, u }) => { POD.toast(m, null, { label: u, run() {} }); }, { m: X.resetSide.replace('{side}', X.front === 'Front' ? 'The front' : X.front), u: X.undo });
+      await p.evaluate(({ m, u }) => { POD.toast(m, null, { label: u, run() {} }); }, { m: X.resetSide.replace('{side}', X.front), u: X.undo });
+      await p.evaluate(() => { const e = document.querySelector('.panel-foot'); const top = e ? e.getBoundingClientRect().top : innerHeight; document.getElementById('toast-root').style.setProperty('bottom', Math.round(innerHeight - top + 8) + 'px', 'important'); });
       await p.waitForTimeout(500);
+      console.log('dbg', JSON.stringify(await p.evaluate(() => { const r = document.getElementById('toast-root'); const t = r.querySelector('.toast'); return [r.getAttribute('style'), getComputedStyle(r).bottom, getComputedStyle(r).position, r.getBoundingClientRect().top, document.querySelectorAll('#toast-root').length, getComputedStyle(t).position, getComputedStyle(t).bottom, getComputedStyle(t).transform]; })));
       console.log(lang, 'd', JSON.stringify(await p.evaluate(() => { const t = document.querySelector('#toast-root .toast'), r = t.getBoundingClientRect(), a = document.querySelector('#toast-root .toast-action').getBoundingClientRect(); return { text: t.textContent, toast: [Math.round(r.top), Math.round(r.width), Math.round(r.height)], act: [Math.round(a.width), Math.round(a.height)] }; })));
       await L.save(p, `h5d-reset-toast-${lang}-${W_}`); await R.c.close(); await R.b.close();
     }

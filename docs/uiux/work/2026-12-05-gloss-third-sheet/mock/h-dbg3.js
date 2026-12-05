@@ -1,0 +1,3 @@
+process.env.VW='360';const B=require('./h-build.js');
+(async()=>{const R=await B.build('en');const p=R.p;await p.evaluate(()=>POD.toast('hello long text to test the toast position here',null,{label:'Undo',run(){}}));
+console.log(JSON.stringify(await p.evaluate(()=>{const r=document.getElementById('toast-root');const f=document.querySelector('.panel-foot').getBoundingClientRect();const a=[Math.round(r.getBoundingClientRect().top),getComputedStyle(r).bottom,getComputedStyle(r).position,Math.round(f.top),innerHeight];r.style.setProperty('bottom','95px','important');return [a,Math.round(r.getBoundingClientRect().top),getComputedStyle(r).bottom];})));await R.b.close();})();
