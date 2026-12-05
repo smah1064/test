@@ -22,7 +22,7 @@ const langs = process.argv[2] ? [process.argv[2]] : ['ar', 'en'];
         await page.waitForTimeout(300);
         console.log(lang, 'btn', JSON.stringify(await page.evaluate(() => { const r = document.querySelector('.gt-onepic .btn').getBoundingClientRect(); return [r.width, r.height]; })));
       }
-      await page.screenshot({ path: L.SCR + `/t01${fr}-${lang}.png` });
+      await L.save(page, `t01${fr}-${{a:'team-choice',b:'empty-note',c:'gloss-layer'}[fr]}-${lang}-360`);
       await page.context().close();
     }
   }

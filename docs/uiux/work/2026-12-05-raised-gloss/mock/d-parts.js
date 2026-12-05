@@ -46,7 +46,7 @@ async function glossStage(p, lang) { // Gloss layer, nothing glossed yet: ghost,
   const W = plain(TX[lang]);
   await p.evaluate(({ W }) => { const c = document.getElementById('check-chip'); c.className = 'check-chip idle'; c.innerHTML = '<span>' + W.nothingYet + '</span>'; }, { W });
   await pill(p, lang, 'gloss');
-  await p.evaluate(() => { const c = __editor.canvas, v = c.viewportTransform.slice(); v[5] += 44; c.setViewportTransform(v); c.requestRenderAll(); });
+  await p.evaluate(() => { const c = __editor.canvas, v = c.viewportTransform.slice(); v[5] += 30; c.setViewportTransform(v); c.requestRenderAll(); });
   await p.evaluate(() => document.querySelector('.stage-wrap').insertAdjacentHTML('beforeend', '<div class="gl-meter ok gl-on-stage" role="group"><div class="gl-meter-row"><b></b><span class="gl-meter-tag"></span></div><div class="gl-bar"><i style="width:0"></i><u style="inset-inline-start:30%"></u><u style="inset-inline-start:50%"></u></div></div>'));
   await p.addScriptTag({ path: L.path.join(L.HERE, 'a-parts.js') });
   await p.evaluate(({ W }) => { const c = __editor.canvas; c.getObjects().forEach((o) => { if (o.type === 'image') o.__id = 'pic'; }); GL.placeMeter(); GL.ghost(true); GL.edgeBand(12.2); GL.edgeLabel(W.zoneEdge);

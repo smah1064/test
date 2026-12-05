@@ -32,3 +32,5 @@ So:
 Asked: by "time is the same like all products on our website", did he mean (a) the black card takes the same time as the other cards and gloss still says «حوالي ٣ أيام شغل» more, or (b) gloss should add no extra days at all, so that line comes out? We recommended (a). His word: **"B"**.
 
 So: raised gloss adds no extra days for the customer; the days part of the line under the option is not shown. The approved pictures keep the old line (they are the files he saw); the build file says what replaces it. Posted on #306 as Management's decision (second comment of 5 Dec), with a line for the Research chat: the printer has to make gloss inside the product's normal time.
+
+**Done at 05:36 Cairo (G7):** the build file `handoff.md` (checked: 15 corrections, `check.md`) is posted on #306 (comment 7431189256), with a short pointer on the main chat's build request #307. It tells the main chat: build switched off for customers; no extra days; the black card and "let our team place the gloss" are not to be built until he has seen their pictures.
