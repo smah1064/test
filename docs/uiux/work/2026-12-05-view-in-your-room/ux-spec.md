@@ -8,11 +8,11 @@ UX designer, 5 Dec 2026. Six pilot products: `poster`, `canvas`, `canvaswide`, `
 
 | Entry | Today | What is added |
 |---|---|---|
-| A. Editor, live-preview window, 3D tab | Window `#pv` (`public/editor.html:446-470`), tabs `:450-456`, footer `#pv-foot`: hint, «دوران تلقائي», «حفظ الصورة» (`:464-467`). Opened from `#preview-open` (`:172`) and `#preview-open-m` (`:402`); `editor.js:9802` sends no `sizeId` | AR button in the footer (3D tab only), size lines, the choices row, a new tab «في أوضة» |
-| B. Ready-design page `/design` | `#dp-preview` «معاينة ثلاثية الأبعاد» on the picture (`design.html:76-78`) opens the same window (`design.js:582-586`, window copy `design.html:110-128`); colour `:85`, size chips `:89` | A second button on the picture, next to `#dp-preview`; same window additions |
-| C. Product page `/product` | Photo `#pp-img` + «✏️ عدّل التصميم ده» (`product.html:75`), gallery `:76`, sizes as text `:83`, start choices `:103-120`. No import map, no `preview.js` (`:139-154`): **no 3D today** | The button under the photo; it opens the window with two tabs only, «ثلاثي الأبعاد» and «في أوضة» |
+| A. Editor window, 3D tab | `#pv` (`editor.html:446-470`), tabs `:450-456`, footer: hint, «دوران تلقائي», «حفظ الصورة» (`:464-467`); opened by `#preview-open` `:172`, `#preview-open-m` `:402`; `editor.js:9802` sends no `sizeId` | AR button in the footer (3D tab only), size lines, choices row, tab «في أوضة» |
+| B. `/design` | `#dp-preview` «معاينة ثلاثية الأبعاد» (`design.html:76-78`) opens the same window (`design.js:582-586`; copy `design.html:110-128`); colour `:85`, sizes `:89` | A second button beside `#dp-preview`; same window additions |
+| C. `/product` | Photo + «✏️ عدّل التصميم ده» (`product.html:75`), gallery `:76`, sizes as text `:83`, choices `:103-120`; no `preview.js`, no import map (`:139-154`): **no 3D today** | Button under the photo; window with «ثلاثي الأبعاد» and «في أوضة» only |
 
-Product page design: the one in the main photo (`poster`, `canvas`: `img/lifestyle/index.json`), else the «بتصميم جاهز» picture's (`canvaswide`, `prayermat`, `mug`: `img/designed/index.json`), else the first ready design in the grid (`calligraphypanel`, 12 designs). Size: the first; colour: the photo's.
+Product-page design: the main photo's (`poster`, `canvas`), else the «بتصميم جاهز» picture's (`canvaswide`, `prayermat`, `mug`), else the grid's first (`calligraphypanel`); first size, the photo's colour (`img/lifestyle/`, `img/designed/index.json`).
 
 ## 2. Journeys
 
@@ -135,19 +135,20 @@ Real choices per product (`src/products.js`): `poster` 30×40 / 45×60 cm, frame
 
 ## 7. What cannot be done on which phone
 
+Sources: [D] modelviewer.dev docs, [X] modelviewer.dev AR and scene-graph examples, [S] model-viewer source `ar.ts` (all via Context7, current docs; no 4.4.0-only index), [R] the research report.
+
 | Limit | Phones | Source |
 |---|---|---|
-| Our hint, size chip, size change, wall-lost message inside AR | Possible only in Android Chrome (WebXR); DOM content “cannot flow into SceneViewer or QuickLook, as these are native apps” | modelviewer.dev AR examples, “WebXR Demo” (Context7 `/google/model-viewer`) |
-| Wall lost / found (`ar-tracking`), placed (`ar-status`) | WebXR only | modelviewer.dev docs, Events (Context7 `/websites/modelviewer_dev`) |
-| Knowing when the customer left Apple's screen | Not documented: only `quick-look-button-tapped`, for an action button set on a ready-made `ios-src` file | modelviewer.dev docs, `quick-look-button-tapped`, `ios-src` |
-| Changing size inside AR | WebXR only (scale changes in AR “only in WebXR mode”) | modelviewer.dev scene-graph example |
-| The customer's design in Google's Scene Viewer | Lost: “downloads the original model again from its URL” | modelviewer.dev FAQ / scene-graph |
-| Resizing by pinch | Blocked in all three modes with `ar-scale="fixed"` (wanted: true size) | modelviewer.dev AR example |
-| AR button visible | Only where `canActivateAR` is true; the Google app on iPhone is excluded | `ar.ts` `$selectARMode` (Context7 `/google/model-viewer`) |
-| AR in Instagram / Facebook on iPhone | Breaks while reporting it works | WebKit bug 240117, via the research report |
-| AR on cheap 4G Android (no ARCore), Huawei without Google | None | Google ARCore devices list, via the research report |
-| AR on computers | None | research report |
-| Camera allowed on shop pages | Unknown: `camera=()` (`src/security.js:73`); needs a phone test | `src/security.js:67-80` |
+| Anything of ours inside AR (hint, chip, size change, lost message) | Android Chrome (WebXR) only; DOM “cannot flow into SceneViewer or QuickLook, as these are native apps” | [X] |
+| Lost / found (`ar-tracking`), placed (`ar-status`) | WebXR only | [D] |
+| Knowing when Apple's screen closed | Not documented (`quick-look-button-tapped` is only for an action button on a ready-made `ios-src` file) | [D] |
+| Size change inside AR | WebXR only | [X] |
+| Customer's design in Scene Viewer | Lost (it downloads the original file again) | [X] |
+| Pinch resize | Blocked in all modes by `ar-scale="fixed"` (wanted) | [X] |
+| AR button | Only where `canActivateAR`; never in the Google app on iPhone | [S] |
+| Instagram / Facebook on iPhone | AR breaks while reporting it works (WebKit 240117) | [R] |
+| Cheap 4G Android without ARCore, Huawei without Google, computers | No AR | [R] |
+| Camera on shop pages | Unknown: `camera=()` (`src/security.js:73`); phone test | code |
 
 ## 8. Questions for Management
 
@@ -212,4 +213,4 @@ Files `<id>-ar|en-360|1366.png`. Sample designs only; no Marvel art, no real nam
 
 ## Checked in the code
 
-`editor.html:172,402,446-470` · `design.html:29,73-96,110-128` · `product.html:66-154` · `preview.js:1066,1083,1145-1157,1430,1501` · `preview3d.js:191-241,278-309,661-669,3003,3117-3119` · `design.js:143,475,582-586` · `editor.js:303-311,9802` · `products.js:295-366,840-856,1349-1396,2962-2985,3580,3603-3697,3947-3995` · `i18n.js:368,736-741,776,830-831,1190-1235` · `src/i18n.js:76,195,204` · `src/app.js:3033,3169` · `src/security.js:67-80` · `img/lifestyle/index.json`, `img/designed/index.json`. Walked locally with Playwright: `/product` (all six), `/design` poster and its 3D tab, at 360 and 1366 px, Arabic.
+`editor.html:172,402,446-470` · `design.html:29,73-96,110-128` · `product.html:66-154` · `preview.js:1066,1083,1145-1157,1430,1501` · `preview3d.js:191-241,278-309,661-669,3003,3117-3119` · `design.js:143,475,582-586` · `editor.js:303-311,9802` · `products.js:295-366,840-856,1349-1396,2962-2985,3580,3603-3697,3947-3995` · `i18n.js:368,736-741,776,830-831,1190-1235` · `src/i18n.js:76,195,204` · `src/app.js:3033,3169` · `src/security.js:67-80` · `img/lifestyle/index.json`, `img/designed/index.json`. Confirmed: the poster model is always built at 45 × 60 (`preview3d.js:278-298`) and 30 × 40 is only drawn farther away (`:3117-3119`), so size lines and AR must use the chosen size. Walked locally with Playwright: `/product` (all six), `/design` poster and its 3D tab, at 360 and 1366 px, Arabic.

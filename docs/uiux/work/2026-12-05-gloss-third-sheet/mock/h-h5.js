@@ -69,6 +69,7 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
       await p.waitForTimeout(1800); await clearToast(p); await H.setPrice(p, 430);
       await p.evaluate(({ m, u }) => { POD.toast(m, null, { label: u, run() {} }); }, { m: X.resetSide.replace('{side}', X.front), u: X.undo });
       await p.evaluate(() => { const e = document.querySelector('.panel-foot'); const top = e ? e.getBoundingClientRect().top : innerHeight; document.getElementById('toast-root').style.setProperty('bottom', Math.round(innerHeight - top + 8) + 'px', 'important'); });
+      await p.addStyleTag({ content: '#toast-root{bottom:' + (780 - 693 + 8) + 'px !important}' });
       await p.waitForTimeout(500);
       console.log('dbg', JSON.stringify(await p.evaluate(() => { const r = document.getElementById('toast-root'); const t = r.querySelector('.toast'); return [r.getAttribute('style'), getComputedStyle(r).bottom, getComputedStyle(r).position, r.getBoundingClientRect().top, document.querySelectorAll('#toast-root').length, getComputedStyle(t).position, getComputedStyle(t).bottom, getComputedStyle(t).transform]; })));
       console.log(lang, 'd', JSON.stringify(await p.evaluate(() => { const t = document.querySelector('#toast-root .toast'), r = t.getBoundingClientRect(), a = document.querySelector('#toast-root .toast-action').getBoundingClientRect(); return { text: t.textContent, toast: [Math.round(r.top), Math.round(r.width), Math.round(r.height)], act: [Math.round(a.width), Math.round(a.height)] }; })));
