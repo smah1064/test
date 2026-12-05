@@ -4,7 +4,7 @@ Build note: pieces of several orders in one send to one printer or workshop (car
 
 **For the main chat.** This is a dashboard change, not the editor's. It changes the send of several ticked pieces that #286 built (cards 4, 21 and 23, live at `2ad8f8a`) and takes away one part of #329 (R3a, live at `4b58a16`). Files: `src/app.js`, `src/dispatch.js`, `src/i18n.js`, `public/js/admin.js`, `public/js/i18n-admin-tools.js`, `public/css/admin-orders.css`, and the tests named at the end. One point is for the Warehouse chat's file (point 1 under "For the main chat to decide").
 
-**Approved by the owner.** Management got one card, S1, recommended yes (`cards.md`, sheet `index.html`, pages in `sheets/`); it is quoted in full below. His words (5 Dec 2026, 19:02 Cairo time): "A. Yes for all and make the sample photo room". For this card that is **S1: yes** (`owner-answers.md`). He had asked for the picture earlier the same day with "Do them".
+**Approved by the owner.** Management got one card, S1, recommended yes (`cards.md`, sheet `index.html`, pages in `sheets/`); it is quoted in full below. His words (5 Dec 2026, 19:02 Cairo time): "A. Yes for all and make the sample photo room". For this card that is **S1: yes** (`owner-answers.md`). He had asked for the picture earlier the same day with "Do them". The card told him: "A yes approves the design only. It goes to the main chat for building only after you also say “send it”."
 
 **Task:** 2026-12-05-several-orders-send · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-several-orders-send/`. Order of authority in the folder: this file > `cards.md` > `rulings.md` (later rulings win; "After the build note's check", A to F, is the latest) > `ux-spec.md` (its last section, "Changes after the QA verdict", wins over its body) > `ds-consistency.md` > `ds-check.md` > `notes.md`. The spec's and the notes' file:line numbers are from the morning; the ones here were read again after #329 went in.
 
@@ -12,7 +12,7 @@ Build note: pieces of several orders in one send to one printer or workshop (car
 
 **Pictures.** All in `img/` as `.png` (`cards.md` names them `.webp`): `<name>-ar-360`, `-ar-1366`, `-en-360`, `-en-1366`. Phone only: `s2b-panel-four-orders` and `s5-message`. The pictures are of the real page on a local copy with the new parts put in by the scripts in `mock/`, so read "Changed after the pictures" and "Pictures: what to read with care" before copying a pixel.
 
-**QA verdict.** Pass with fixes, no must-fix; every fix was made and re-confirmed (`qa-verdict.md`, "Re-confirmation after the fixes"). This note was checked too (`handoff-check.md`: ready with fixes; all applied, listed at the end).
+**QA verdict.** Pass with fixes, no must-fix; every fix was made and re-confirmed (`qa-verdict.md`, "Re-confirmation after the fixes"). The two small card fixes left there (R1, R2) are in the card he read. This note was checked too (`handoff-check.md`: ready with fixes; all applied, listed at the end).
 
 **Components and tokens.** No new component, colour or token. Parts used: `.na-job-sub`, `.na-list`, `.q-pick-fh`, `.na-sku`, `.na-tag.amber`, `.muted`, `small.muted.send-custday`, `p.notice.warn.small`, `.whm .whs-block`, `.na-card.film-done`. One spacing rule is suggested in step 2.
 
@@ -20,7 +20,64 @@ Build note: pieces of several orders in one send to one printer or workshop (car
 
 Quoted from `cards.md`. Where it differs from "Changed after the pictures" below, that section wins.
 
-@@CARD@@
+> ## S1. Send ticked pieces of several orders to one printer or workshop in one go?
+>
+> - **Today:** Operations can tick pieces of two orders in «مستني يتبعت», choose the printer or workshop, the files and a
+>   day, and press send; only then a red line says «دلوقتي بس قطع طلب واحد تتبعت مع بعض.» / "Pieces of one order only
+>   can be sent together for now." (Once R3a is built, the bar says so at once and the button is greyed.) So two orders
+>   for the same printer or workshop mean two panels, two WhatsApp messages and two trips.
+> - **After:** the same bar, panel, steps and button; the panel just names each order where it matters:
+>   1. **The bar:** with pieces of two orders ticked, «ابعتهم مع بعض» / "Send them together" works as for one order.
+>   2. **The panel:** the title stays («ابعت قطعتين لمطبعة أو ورشة واحدة» / "Send 2 pieces to one printer or workshop");
+>      the line under it names the orders: «طلبين: POD-1029، POD-1030» / "2 orders: POD-1029 · POD-1030". The ticked
+>      pieces are listed in one short list per order, under a heading line with the order number, its number of pieces,
+>      and its customer day or its express tag. The file groups start with the order number.
+>   3. **The day:** one agreed day for all. When the orders' customer days differ, the line under the day says the
+>      earliest one and its order: «أقرب معاد للعميل: … (طلب …)» / "The earliest the customer needs it: … (order …)". If
+>      the chosen day is after it: «المعاد ده بعد ما لازم طلب … يوصل للعميل (…).» / "This day is after order … must reach
+>      the customer (…)." A late order always warns; it does not stop the send.
+>   4. **The message:** one WhatsApp message to the printer or workshop, with a total line («المجموع: ٤ قطع من طلبين» /
+>      "Total: 4 pieces from 2 orders"), then each order under its own «الطلب» line (and its own express line), with the
+>      pieces counted through the whole message so the printer or workshop can check the count.
+>   5. **The result:** today's card, with one small line «من طلبين: POD-1029، POD-1030» / "From 2 orders: POD-1029 ·
+>      POD-1030". In «عند المطابع والورش» each piece has its own row, with its own order number, as today.
+> - **Why it helps Operations:** one message, one agreed day and one trip to the printer or workshop instead of one per
+>   order, and one hand-over slip when our blanks leave from one place.
+> - **What stays as today:** each piece is still recorded, charged to the printer's or workshop's account and checked on
+>   its own; files per piece; one order alone looks and sends exactly as today (message included); several pieces still
+>   go by WhatsApp only; every piece in a send belongs to a paid order.
+> - **Your yes also covers:**
+>   - No limit is shown on the screen; the server's own limit of 50 pieces stays. The main chat tests a long WhatsApp
+>     message on a real phone before it goes live, and comes back to you only if it fails.
+>   - One list per order under a heading line. The line under the title names the orders up to three, and gives only
+>     the count from four orders («٤ طلبات» / "4 orders").
+>   - The day line shows the earliest customer day and which order it belongs to.
+>   - A late order always warns; it does not stop the send.
+>   - When the blanks of the ticked orders are at two places, or a piece's blank is short, the pieces still go one order
+>     at a time, as today.
+>   - The greyed button and its two sentences you approved as R3a in #329 go away when this is built (R3a stays until
+>     then).
+> - **Not covered:** «استلمناها» / "We got it" for everything one trip brought back is not in this picture; it waits for
+>   its own.
+> - **Changes something you approved?** It adds to cards 4, 21 and 23: the panel, the message, the slip and the result
+>   card now name the orders when there are two or more. It removes R3a's greyed state once built. One order stays
+>   exactly as approved.
+> - **We recommend:** yes. The records already keep each piece on its own, so mixing orders changes only the panel's
+>   words, the message and the refusal.
+> - **Effort:** medium.
+> - **Small print:** the dashed outlines in the message picture only mark the new lines; they are not part of the message.
+>   The message picture uses other sample orders (4 pieces) than the panel pictures (2 pieces). Each picture of the
+>   day (same day, different days, the warning, the late order) uses its own sample days. The customers are made-up
+>   samples.
+> - **Pictures:** `s1a-before-ar-360.webp` BEFORE: refused after send · `s1b-after-ar-360.webp` AFTER: two orders ticked,
+>   the button works · `s2-panel-ar-360.webp` AFTER: the panel, one list per order · `s2b-panel-four-orders-ar-360.webp`
+>   AFTER: four orders, the count only · `s4a-day-same-ar-360.webp` AFTER: the same day for both orders ·
+>   `s4b-day-differ-ar-360.webp` AFTER: different days, the earliest named · `s4c-day-warn-ar-360.webp` AFTER: a day
+>   after the earliest, the warning · `s5-message-ar-360.webp` AFTER: the WhatsApp message · `s7-sent-ar-360.webp`
+>   AFTER: sent, «من طلبين» · `s7b-at-houses-ar-360.webp` AFTER: «عند المطابع والورش», one row per piece.
+> - **More pictures:** `s3-files-ar-360.webp` the files, by order · `s6-blanks-ar-360.webp` our blanks, one slip for
+>   two orders · `s6b-blanks-nothing-ar-360.webp` nothing needed from our shelf · `s8-express-late-ar-360.webp` an
+>   express order with a late one · `s8b-express-late-day-ar-360.webp` the same, with the warning.
 
 ## Changed after the pictures (read this first)
 
@@ -226,7 +283,7 @@ Kept as today: `houses.due`, `houses.dueNeeded` (no day yet), `houses.duePast` (
 | `ordersTotal` (new) | \*Total:\* {n} pieces from {m} orders | \*المجموع:\* {pieces} من {orders} |
 | the per-order line, several orders (new string; any name) | \*Order:\* {order} · {pieces} | \*الطلب:\* {order}، {pieces} |
 | counted forms for both | English always plural in the total (at least 2 and 2); per order “1 piece” / “{n} pieces” | pieces: 1 «قطعة واحدة», 2 «قطعتين», 3 to 10 «{n} قطع», 11 and more «{n} قطعة» · orders: 2 «طلبين», 3 to 10 «{n} طلبات», 11 and more «{n} طلب»; Arabic digits as the lines beside it |
-| `express`, `due`, `pieceOf`, `note`, `sample`, `expires`, `thanks` (kept) | as today | as today |
+| `express`, `due`, `pieceOf`, `note`, `sample`, `expires`, `thanks`, and `orderPieces` for one order (kept) | as today | as today |
 
 Examples: «*المجموع:* قطعتين من طلبين», «*المجموع:* ١٢ قطعة من ٣ طلبات» / “*Total:* 12 pieces from 3 orders”.
 
@@ -415,7 +472,7 @@ Not all of these have a frame; the ones with none are today's behaviour, unchang
 ## For the main chat to decide (technical only)
 
 1. **The limit of 20, for the main chat and the Warehouse chat.** `sendJobs` (`src/warehouse-routes.js:1608-1614`, the Warehouse chat's file) refuses more than 20 pieces, so the panel never opens for 21. Either it is raised to the send route's 50 there, or 20 is the real limit. In both cases, and when the warehouse does not answer, the R2 line gives a reason that is not the real one. No new sentence may be shown for it without a picture; tell us which way you go and we draw it if one is needed.
-2. **A long message on a real phone.** The card says it is tested before this goes live. One mug piece adds about 600 characters; ten pieces make a link of about 35 KB (your own measure on #286), twenty about twice that. It needs a person to open the link on a phone; say on the issue who does it and what was seen. If it fails, stop and tell us: a limit on the screen needs its picture first.
+2. **A long message on a real phone.** The card says it is tested before this goes live. One mug piece adds about 600 characters; ten pieces make a link of about 35 KB (your own measure on #286); twenty, by the same measure, about 70 KB. It needs a person to open the link on a phone; say on the issue who does it and what was seen. If it fails, stop and tell us: a limit on the screen needs its picture first.
 3. **More than 50 pieces.** `src/app.js:12547` cuts the list at 50 without a word, the page then clears every tick (`admin.js:1570`) and the card says how many went (`r.pieces`). Today only someone without the `wh` right can reach it; it matters if point 1 raises the limit. We recommend, with no new word: clear only the ticks of the pieces the server answered (`r.items`), so the rest stay ticked and the bar still counts them.
 4. **Where the sorting lives.** We recommend both: the page sorts its panel copy, the server sorts what it is sent. The single-send fallback keeps the list's order (the piece due first).
 5. **Orders reserved at two places** (possible only when the production place changed between their payment days, `src/wh-places.js:212`). The panel's question measures every piece against the first order's place (`src/warehouse-routes.js:1642-1645`). If that shelf is short, the page already falls back to single sends. If that shelf happens to hold enough for both, one slip is made from it while the other order's blanks are reserved elsewhere. We recommend treating orders with different places as "can't share a slip" (single sends). That file is the Warehouse chat's; if it needs a flag in the answer, it is their wiring.

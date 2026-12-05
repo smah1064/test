@@ -96,7 +96,9 @@
   const fit = (dlg) => { if (dlg) dlg.classList.add('pieces-fit'); return dlg; };
   // ==== R2: names lists and photo sets (ux-spec §11.5 words, ds-check "R2", ruling 18) ====
   const T = {
-    ar: { whichNames: 'أنهي أسامي فيها المشكلة؟', whichPhotos: 'أنهي صور فيها المشكلة؟', copiesBad: 'كام نسخة فيها المشكلة؟',
+    ar: { whichNames: 'أنهي أسماء فيها المشكلة؟', remakeWhichNames: 'أنهي أسماء تتعمل تاني؟', remakeWhichPhotos: 'أنهي صور تتعمل تاني؟', photosList: 'الصور {list}', namesLabel: 'الأسماء: {list}', photosLabel: 'الصور: {list}',
+      checkNames: { one: 'إعادة: افحص الاسم ده بس', two: 'إعادة: افحص الاسمين دول بس', few: 'إعادة: افحص الـ{n} أسماء دول بس', many: 'إعادة: افحص الـ{n} اسم دول بس' },
+      checkPhotos: { one: 'إعادة: افحص الصورة دي بس', two: 'إعادة: افحص الصورتين دول بس', few: 'إعادة: افحص الـ{n} صور دول بس', many: 'إعادة: افحص الـ{n} صورة دول بس' }, whichPhotos: 'أنهي صور فيها المشكلة؟', copiesBad: 'كام نسخة فيها المشكلة؟',
       searchNames: 'دوّر على اسم', searchPhotos: 'دوّر برقم الصورة', noNameMatch: 'مفيش اسم بالكلام ده.', noPhotoMatch: 'مفيش صورة بالرقم ده.',
       showMore: 'اعرض {n} كمان', ticked: 'اخترت {count} من {of}: {list}', tickedAll: 'اخترت الـ{of} كلهم', tickAll: 'كلهم فيهم المشكلة',
       untickAll: 'شيل الكل', rowNo: '#{n}', photoNo: 'الصورة {n}', pickNames: 'اختار اسم واحد على الأقل.', pickPhotos: 'اختار صورة واحدة على الأقل.',
@@ -105,7 +107,9 @@
       names: { one: 'اسم واحد', two: 'اسمين', few: '{n} أسماء', many: '{n} اسم' },
       photos: { one: 'صورة واحدة', two: 'صورتين', few: '{n} صور', many: '{n} صورة' },
       copies: { one: 'نسخة واحدة', two: 'نسختين', few: '{n} نسخ', many: '{n} نسخة' } },
-    en: { whichNames: 'Which names have the problem?', whichPhotos: 'Which photos have the problem?', copiesBad: 'How many copies have the problem?',
+    en: { whichNames: 'Which names have the problem?', remakeWhichNames: 'Which names to make again?', remakeWhichPhotos: 'Which photos to make again?', photosList: 'photos {list}', namesLabel: 'Names: {list}', photosLabel: 'Photos: {list}',
+      checkNames: { one: 'Remake: check this name only', two: 'Remake: check these 2 names only', few: 'Remake: check these {n} names only', many: 'Remake: check these {n} names only' },
+      checkPhotos: { one: 'Remake: check this photo only', two: 'Remake: check these 2 photos only', few: 'Remake: check these {n} photos only', many: 'Remake: check these {n} photos only' }, whichPhotos: 'Which photos have the problem?', copiesBad: 'How many copies have the problem?',
       searchNames: 'Look for a name', searchPhotos: 'Look for a photo number', noNameMatch: 'No name matches that.', noPhotoMatch: 'No photo has that number.',
       showMore: 'Show {n} more', ticked: 'You chose {count} of {of}: {list}', tickedAll: 'You chose all {of}', tickAll: 'They all have the problem',
       untickAll: 'Clear all', rowNo: '#{n}', photoNo: 'Photo {n}', pickNames: 'Choose at least one name.', pickPhotos: 'Choose at least one photo.',
@@ -127,6 +131,7 @@
    * opts.ticks  { [key]: copies }  preset (her pick; a name is 1)     opts.lang 'ar' | 'en'
    * opts.note   'total' (Management, default: one note «هتتعمل تاني: اسمين من ٦٠ (…)» + «شيل الكل») | 'chosen' (her form: «اخترت …», hidden at none)
    * opts.total  fn(n, of, lang, kindWord) → the note's lead text (e.g. remake.totalRemade); default remake.total in names/photos
+   * opts.noteClass  the note's box: 'na-note' (default, the dashboard) | 'help-about' (her sheet, help.css:111)
    * opts.legend / opts.hints [..]   opts.searchFrom (default 10: a search above 10 rows)   opts.page (default 50)
    * opts.onChange(total, counts, ticked)
    * Ticks live here, not in the DOM: filtering and paging never lose them.
@@ -149,14 +154,15 @@
       + (withSearch ? `<div class="ap-search"><label for="${uid}-q">${esc(kind === 'photos' ? L.searchPhotos : L.searchNames)}</label>`
         + `<input id="${uid}-q" type="text" autocomplete="off" enterkeyhint="search" inputmode="${kind === 'photos' ? 'numeric' : 'search'}" aria-controls="${uid}-rows">`
         + `<button type="button" class="btn ap-all">${esc(L.tickAll)}</button></div>` : '')
-      + `<p class="na-note ap-chosen" role="status" aria-live="polite"><span class="ap-chosen-t"></span><button type="button" class="ap-clear">${esc(L.untickAll)}</button></p>`
+      + `<p class="${esc(opts.noteClass || 'na-note')} ap-chosen" role="status" aria-live="polite"><span class="ap-chosen-t"></span><button type="button" class="ap-clear">${esc(L.untickAll)}</button></p>`
       + `<div class="ap-rows" id="${uid}-rows" tabindex="-1"></div>`;
     const box = el.querySelector('.ap-rows'); const note = el.querySelector('.ap-chosen'); const input = el.querySelector('.ap-search input'); const allBtn = el.querySelector('.ap-all');
     const listOf = (keys, max) => {
       const items = keys.map((k) => { const r = byKey.get(k); const c = ticks.get(k);
         return kind === 'photos' && c > 1 ? `${label(r)} (${counted(c, lang, 'copies')})` : label(r); });
       const head = items.slice(0, max); const more = items.length - head.length;
-      return head.join(L.sep) + (more > 0 ? `${lang === 'ar' ? ' ' : ', '}${fill(L.andMore, { n: num(more, lang) })}` : '');
+      // each name its own <bdi> (an Arabic name in an English line never breaks across it, consistency fix 3)
+      return head.map((x) => `<bdi>${esc(x)}</bdi>`).join(L.sep) + (more > 0 ? `${lang === 'ar' ? ' ' : ', '}${esc(fill(L.andMore, { n: num(more, lang) }))}` : '');
     };
     const total = () => [...ticks.values()].reduce((s, n) => s + n, 0);
     function rowHtml(r, i) {
@@ -194,7 +200,7 @@
         note.hidden = n === 0;
         lead = n === of && of > 1 ? fill(L.tickedAll, { of: num(of, lang) }) : fill(L.ticked, { count: kindWord(n), of: num(of, lang), list: '\u0000' });
         if (lead.includes('\u0000')) { const [a] = lead.split('\u0000'); lead = a; list = listOf(keys, 3); }
-        t.innerHTML = esc(lead) + (list ? `<span class="ap-chosen-list"><bdi>${esc(list)}</bdi></span>` : '');
+        t.innerHTML = esc(lead) + (list ? `<span class="ap-chosen-list">${list}</span>` : '');
       } else {
         note.hidden = false;
         const copies = total();
@@ -203,7 +209,7 @@
         else if (n === of && of > 1) lead = fill(L.totalAll, { of: num(of, lang) });
         else lead = fill(W[lang].total, { pieces: kindWord(n) + (kind === 'photos' ? ` (${counted(copies, lang, 'copies')})` : ''), of: num(of, lang) });
         if (n && !(n === of && of > 1)) list = listOf(keys, 3);
-        t.innerHTML = `<b>${esc(lead)}</b>` + (list ? ` <span class="ap-chosen-list">(<bdi>${esc(list)}</bdi>)</span>` : '');
+        t.innerHTML = `<b>${esc(lead)}</b>` + (list ? ` <span class="ap-chosen-list">(${list})</span>` : '');
       }
       note.querySelector('.ap-clear').hidden = n === 0;
       if (allBtn) allBtn.disabled = !!q || n === of;
@@ -236,5 +242,8 @@
       set: (k, n) => { k = String(k); if (n > 0) ticks.set(k, kind === 'photos' ? Math.min(n, byKey.get(k).copies || 1) : 1); else ticks.delete(k); paintRow(k); paintNote(); },
       words: L };
   }
-  window.PiecesMock = { build, buildTicks, count, fit, pickText, words: W, ticksWords: T, HEX };
+  /** «الصور ٧، ١٢ (نسختين)» (remake.photosList + the copies as the total line counts them) from { n: copies } */
+  function photosPick(pick, lang) { lang = lang || langOf(); const L = T[lang]; const ks = Object.keys(pick || {}).map(Number).sort((a, b) => a - b);
+    const copies = ks.reduce((s, k) => s + Number(pick[k]), 0); return fill(L.photosList, { list: ks.map((k) => num(k, lang)).join(L.sep) }) + ` (${counted(copies, lang, 'copies')})`; }
+  window.PiecesMock = { build, buildTicks, photosPick, counted, count, fit, pickText, words: W, ticksWords: T, HEX };
 })();

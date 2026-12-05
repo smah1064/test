@@ -1,5 +1,7 @@
 Approved design for #323: «شوفه في مكانك» / “View in your room” for the six pilot products (Management's yes, 5 Dec 2026)
 
+**This is the complete single file for the folder.** For posting on #323 the same text is split into three comments, each under 60,000 characters: `handoff-1-head.md` (the head and what both chats share), `handoff-2-editor.md` (Part E and the states, words, parts and tests) and `handoff-3-main.md` (Part M). Shared tables appear once in the parts.
+
 **Addressed to two chats.** **Part E** is for the «editor» chat (second Claude account). **Part M** is for the main chat. Management's rule of 5 Dec 2026, his words: "I want any features regarding the editor to be coded with the 2nd claude account new chat named "editor", as always when it is introduced, it will be designed first with the 3rd account." The live preview window is the editor's own (`public/js/preview.js`, `public/js/preview3d.js`; `docs/handoff/editor.md`), and the ready-design page and the product page open that same window, so most of this build is Part E. Changes the editor needs in a shared file go as `// ed:` wiring in a commit titled "Wiring (main chat to review): …"; everything goes live through a `[MERGE]` issue, as that brief says.
 
 **Approved by Management:** "A. Yes for all and make the sample photo room" (5 Dec 2026, 19:02 Cairo), in answer to cards V1 to V4 (`docs/uiux/work/2026-12-05-view-in-your-room/sheets/`, 33 pages; their text is `cards.md`), each with our recommendation. The question put to him: "V1, V2, V4 yes or no; V3 a, b or c", recommended "Yes to all three; b for V3".
@@ -14,7 +16,7 @@ Approved design for #323: «شوفه في مكانك» / “View in your room”
 
 His earlier words on #323, which this design answers: "1. Yes build it in house , but need it to be best quality and rich. 2.keep the 6 pilot products for now, will add more later. 3. Yes" and "Yes include all 5" (the five rich items: size lines, change and look again, a room for every phone, the code for computers, the product page).
 
-**Task:** 2026-12-05-view-in-your-room · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-view-in-your-room/` (pictures `img/`, the sheet he read `sheets/`, the drawing code `mock/`). Order of authority: this file > `cards.md` (as he read it) > `owner-answers.md` > `rulings.md` (1 to 28) > `ux-spec.md` section 12, then 11, then 1 to 10 > `qa-verdict.md` > `ds-consistency.md` > `ds-check.md` > `notes-A.md`, `notes-B.md` (in each, the latest "Fixes after…" section wins) > `mock/`. Where a picture and this file differ, see "Pictures that differ from this file".
+**Task:** 2026-12-05-view-in-your-room · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-view-in-your-room/` (pictures `img/`, the sheet he read `sheets/`, the drawing code `mock/`). Order of authority: this file > `cards.md` (as he read it) > `owner-answers.md` > `rulings.md` (1 to 29) > `ux-spec.md` section 12, then 11, then 1 to 10 > `qa-verdict.md` > `ds-consistency.md` > `ds-check.md` > `notes-A.md`, `notes-B.md` (in each, the latest "Fixes after…" section wins) > `mock/`. Where a picture and this file differ, see "Pictures that differ from this file".
 
 **What changes for whom.** A customer deciding on a wall piece, a prayer mat or a mug can see it at its real size before paying in advance for a piece made only for her: through her phone's camera where the phone can do it, and in a drawn room at true scale on every other phone and on computers. She can change the size and look again, and a computer shows a code that opens the same piece on her phone. Nothing changes for staff, the dashboard, the cart, checkout, prices or emails.
 
@@ -585,7 +587,7 @@ Management was told once (ruling 8, card V3). Nobody has measured them; do not i
 
 | Not measured | Until it is measured, the build shows | When the number arrives |
 |---|---|---|
-| **The poster frame's outside size** (the frame's width round the picture; please also measure its depth from the wall) | "Real size" is the **picture's** size everywhere: the size lines, the size pill and the caption say 30 × 40 or 45 × 60. The frame is a band of about 2 cm with no label, in the 3D view, the camera view and the room | Enter it as data: the frame is drawn at its true width and depth. Whether the outside size is then also said in words is a wording change: ask us |
+| **The poster frame's outside size** (the frame's width round the picture), **and its depth from the wall** (added by ruling 29 f: today's depth is a placeholder too) | "Real size" is the **picture's** size everywhere: the size lines, the size pill and the caption say 30 × 40 or 45 × 60. The frame is a band of about 2 cm with no label, in the 3D view, the camera view and the room | Enter it as data: the frame is drawn at its true width and depth. Whether the outside size is then also said in words is a wording change: ask us |
 | **The 440 ml mug** (body width, height without the handle) | The camera view is for the 325 ml mug only: with 440 ml chosen the button reads «شوفه في أوضة» with `ar.mug440cam`; the 3D tab shows the mug with no size lines and no tick; the desk draws the 325 ml mug with `ar.mug440`; the camera's size bar shows 325 ml only | Enter it as data: the 440 ml mug is drawn, captioned and shown in the camera like the 325 ml one, and `ar.mug440`, `ar.mug440cam` are no longer shown |
 
 ## Test list, with the hardest cases per phone family
@@ -661,23 +663,24 @@ Each is **to confirm against current documentation by the builder (Context7)** u
 
 ## Our readings (not on the cards)
 
-Things the cards did not say, or that today's code made us settle. Each is small; tell us on #323 if any is wrong.
+Things the cards did not say, or that today's code made us settle. **They are ours, not Management's.** Six of them were put to the chief of staff and ruled on 5 Dec 2026 (`rulings.md`, ruling 29, a to f): each is marked below. The rest are small build readings. Tell us on #323 if any is wrong.
 
-1. **The colour note on the product page.** That window has only «ثلاثي الأبعاد» and «في أوضة», so "check them in «ألوان الطباعة»" would point to a tab that is not there. There the note is its first two sentences only: «ده بيوريك المقاس والمكان. النور بيغيّر الألوان.» / "This shows the size and the place. Light changes colours." (`ar.colourNote.short`). The full line shows on `/design` and in the editor. `v25` and `v26` show the full line.
-2. **The button's name is decided once per page view** (1 second at most, then «شوفه في أوضة»).
-3. **`ar.hard` is for the four wall pieces.** Its words are about walls; for the mat and the mug the moving hint stays.
-4. **`ar.placed` shows until she has moved the piece once.** The "back" strip stays until she taps «بصّ تاني», changes tab or closes the window.
-5. **Thirty seconds with nothing arriving** counts as "could not get your piece ready".
-6. **The product page's sample design** is one per product, kept as data (M4 point 5).
+1. **The colour note on the product page.** That window has only «ثلاثي الأبعاد» and «في أوضة», so "check them in «ألوان الطباعة»" would point to a tab that is not there. There the note is its first two sentences only: «ده بيوريك المقاس والمكان. النور بيغيّر الألوان.» / "This shows the size and the place. Light changes colours." (`ar.colourNote.short`). The full line shows on `/design` and in the editor. `v25` and `v26` show the full line. No tab is added to that window. *Ruled by the chief of staff, ruling 29 a.*
+2. **The button's name is decided once per page view** (1 second at most, then «شوفه في أوضة»). *Ruled by the chief of staff, ruling 29 d.*
+3. **`ar.hard` is for the four wall pieces.** Its words are about walls; for the mat and the mug the moving hint stays. *Ruled by the chief of staff, ruling 29 c.*
+4. **`ar.placed` shows until she has moved the piece once.** *Ruled by the chief of staff, ruling 29 d.* The "back" strip stays until she taps «بصّ تاني», changes tab or closes the window (a build reading, not ruled).
+5. **Thirty seconds with nothing arriving** counts as "could not get your piece ready". *Ruled by the chief of staff, ruling 29 d.*
+6. **The product page's sample design** is one fixed design per pilot product, kept as data, falling back to the first design in the page's ready grid (M4 point 5): "its own main photo's design" does not resolve for three of the six products in today's catalogue. *Ruled by the chief of staff, ruling 29 b.*
 7. **A link from a code or the sheet opens the window by itself**, never the camera; one marker name on the three pages.
 8. **`/product` on a computer:** the button under the small photos, no sub-line (the spec gives the sub-line to phones only; no picture of that page at 1366 shows the button).
-9. **The editor's code is made again when the design, size or colour changed.**
+9. **The editor's code is made again when the design, size or colour changed.** *Ruled by the chief of staff, ruling 29 d.*
 10. **Other answers of the share route** are shown in the server's own words.
-11. **`ar.noAr` shows only on a phone that cannot open the camera view**, not on computers and not for the 440 ml mug.
-12. **The poster's size lines sit on the picture's edges**, and the frame's depth is measured with its width.
+11. **`ar.noAr` shows only on a phone that cannot open the camera view**, not on computers and not for the 440 ml mug. *Ruled by the chief of staff, ruling 29 d.*
+12. **The poster's size lines sit on the picture's edges** (a build reading, not ruled). **The frame's depth joins the two tape measurements.** *Ruled by the chief of staff, ruling 29 f.*
 13. **The scanned phone opens a copy** in the editor, with today's toast `share.loaded` under the window, and keeps it as a draft there, as «مشاركة»'s link does today. No new words.
 14. **A switch, built off** (M7): the design has none.
-15. **A phone with no 3D** gets «شوفه في أوضة»: the piece's file for the camera is made from the 3D model, so without 3D there is no camera view. The spec says only that the room still works there.
+15. **A phone with no 3D** gets «شوفه في أوضة»: the piece's file for the camera is made from the 3D model, so without 3D there is no camera view. The spec says only that the room still works there. *Ruled by the chief of staff, ruling 29 d.*
+16. **Key changes that keep the approved words:** four whole-sentence caption keys (`ar.roomCaption.living`, `.bedroom`, `.prayer`, `.desk`) in place of one key with `{thing}`; the new key `ar.size.mug325` for the mug's size words; “…” round the tab's name in the English `ar.colourNote`. *Ruled by the chief of staff, ruling 29 e.*
 
 ## Questions for each chat
 
