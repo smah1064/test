@@ -157,7 +157,8 @@ drawn stand-in for the phone's camera, not a real camera picture.**
        Richer to look at, but less exact than a drawing (a photo's depth bends sizes); four pictures to make and keep,
        and a heavier page; the labels and ruler stay drawn on top. **It costs paid credits, so it needs your approval
        first:** about 12 credits a picture; four rooms with up to three tries each is about 144 credits; your balance
-       is 9,381. Nothing has been made.
+       is 9,381 (as of 5 Dec). Nothing has been made. Replying "c" is not itself the OK to spend credits: we first
+       bring you the exact estimate for that batch, and nothing is made until you approve that batch.
 - **Why it helps:** it reaches phones that can't open the camera, and computers, with a sofa or bed to compare.
 - **What stays as today:** the piece is shown with its own design and colours; «حفظ الصورة» saves the room picture too.
 - **Your yes also covers:**
