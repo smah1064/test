@@ -458,12 +458,7 @@
   function aiToolOff() {
     const b = document.querySelector('.tools .tool-ai');
     if (!b) return;
-    b.hidden = false;
-    const name = (b.getAttribute('title') || b.textContent).trim();
-    const full = name + (S.lang === 'en' ? ' · ' : '، ') + t('black.tag');
-    b.setAttribute('aria-disabled', 'true');
-    b.setAttribute('title', full);
-    b.setAttribute('aria-label', full);
+    b.hidden = false;   // ux 16.3: the AI tool stays LIVE on black (a slogan is text); only its tab «لوجو من اسمك» is greyed, inside the tool, not drawn
   }
   const noInk = () => '<p class="gloss-why fc-noink">' + esc(t('black.noInk')) + '</p>';
   const line = (key, vars) => '<p class="gloss-why fc-line">' + esc(t(key, vars)) + '</p>';
