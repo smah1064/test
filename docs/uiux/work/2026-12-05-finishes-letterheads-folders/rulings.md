@@ -43,3 +43,17 @@ His words: "B. 1. Yes. 2.yes. 3.yes. 4.yes", to the four questions put to him in
     preselected); photos hidden, not deleted, back if she returns to another paper** (UX question 6): **yes.**
 
 These four are decided: they leave the questions list and are shown on the sheet as "you decided, drawn".
+
+## After the design-system review of the shared look (ds-check-customer.md section 7; 5 Dec 2026, 19:47 Cairo time)
+
+17. **The shared look is used after fixes F1 to F12.** F1 to F3 (hot foil's cue, the lift on black, the preview's
+    hot foil) go in before any other lot or the dashboard shoots; Lot A writes `mock/FINISH-READY` when they are in.
+18. **Ruling 5 names six shared files, all Lot A's:** `finish.css`, `finish-draw.js`, `finish-data.js`,
+    `finish-words.js` (generated from the spec's tables, never typed), `finish-art.js`, `finish-parts.js`.
+19. **"Must show well" on a phone:** the pictures show the phone at fit size and the same letterhead at 300% beside
+    it (f07, f15). Whether the editor needs a close-up on the chosen part or a one-finger zoom on the finishes
+    layer is the UX designer's to answer from what the editor has today; anything new becomes a question for
+    Management on the sheet, with a picture.
+20. **Lilac stays for clear gloss on the black card** (the look approved on #306). `still()` (the preview look) is
+    not approved until its first picture (f42) is seen by the design-system specialist.
+21. Local servers are stopped only by their own process number, never by a command that matches every server.
