@@ -306,6 +306,7 @@ test('3. Management in «الموافقات»: the charged cards in Arabic and E
   await photosIn(page, `#apv-wh [data-whd-charged="${ids.wr1.id}"]`);
   await apFits(page, 'ar 360');
   await shot(page, 'gap-charged-approvals-ar-360');
+  await page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
   await page.click(`#apv-wh [data-whd-charged="${ids.wr2.id}"] [data-whd-ch-per="1"]`);
   await page.waitForSelector(`#apv-wh [data-whd-charged="${ids.wr2.id}"] .whd-split`);
   assert.deepStrictEqual(await page.$$eval(`#apv-wh [data-whd-charged="${ids.wr2.id}"] .whd-split [data-whd-key]`, (els) => els.map((e) => e.value)), ['٢', '٣']);
