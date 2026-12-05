@@ -1,0 +1,306 @@
+Build notes for #337, part 2 of 2: Management's side, the server and the books
+
+The second of two comments; `handoff.md` in the folder is the same text in one file. **Part 1 (`handoff-1-customer.md`) has the head:** Management's decision of 5 Dec and his yes to cards R0 to R4 (R2 is not in these notes), the order of authority, "Changed since the pictures" (points (a) to (h), which this part cites), the cards as he read them, "Today, in short", build parts 1, 2, 3 and 5 (the data and the rule that keeps names lists and photo sets out; her form; her page and e-mails; the shared field `.ask-pieces` and the dialog rule `pieces-fit`), her words (with the keys both screens use: `remake.ofN`, `remake.less`, `remake.more`, `remake.packLine`, `remake.ofPacks.*`) and her tests 1 to 7. **Here:** build parts 4 and 6 to 11, and everything after them. The design is «اعملها تاني» by piece: the customer says how many pieces have the problem, Management says which to make again, and only those are sent, charged and checked. All of it is the main chat's to build. Pictures are in `docs/uiux/work/2026-12-05-remake-which-pieces/img/` on the branch `uiux/design-work`; line numbers are today's live code.
+
+**Management's OK to send:** [to be filled in when given] (in part 1)
+
+## What to build, in build order
+
+One sample story runs through every picture: order POD-1001 (a Classic T-shirt, 23 pieces in 10 colour and size lines; a mug; 2 packs of 100 cards), a made-up customer, a sample printer “Cairo Print House” with a price of EGP 70 a shirt. She reports one black M shirt.
+
+### 4. «مشاكل العملاء»: the row and the report
+- **Today:** `rowHtml` (`public/js/admin-problems.js:160-175`), the facts list (`:191-196`), the buttons (`:240-249`), the failure line `prb-failed` (`:250`); server `adminProblem` (`src/app.js:5712-5733`).
+- **New:** the row's line names her pieces between the item and the kind: «تيشيرت كلاسيك، أسود M ×١، وصلت مكسورة أو فيها عيب». The facts add `prb.d.pieces` «فيها المشكلة: أسود M ×١» under «القطعة».
+- **States:** one piece or one pack, a names list or a photo set: as today, no new row · she named none (an old report): no new row in the facts; the step says `prb.piecesNone` · Finance (no `orders.work`): reads the row and the facts, no buttons, as today (`prb.readOnly`) · loading and errors: as today.
+- **Pictures:** `r2-report-ar-360`, `-ar-1366`, `-en-1366`, `r2-row-ar-360` (the name and phone in them are made up).
+
+### 6. Management's step: «أنهي قطع تتعمل تاني؟», who pays, and the charge (R0, R4)
+- **Screen:** the dialog «اعملها تاني» in «مشاكل العملاء». **Today:** `remake()` (`admin-problems.js:626-642`): `askForm` with `prb.remakeAsk`, `prb.remakeNote` and `paysField`; sends `{ status: 'queued', redoReason, redoKind, redoNote, redoPays }` (`:639`) to `PATCH /api/admin/items/:itemId` (`src/app.js:10313`, this branch `:10410-10437`, `ownerOnly` at `:10421`); then marks the problem solved; toast `prb.done.remade`. The button that opens it is `prb.a.remake` «اعملها تاني» (`admin-problems.js:241`).
+- **New, in this order** (never for a names list or a photo set: part 1):
+  1. Title: today's `prb.remakeAsk` «نعمل تيشيرت كلاسيك من الطلب POD-1001 تاني؟».
+  2. Note: `prb.remakeNotePieces` when the item takes a blank of ours, `prb.remakeNoteNoBlank` when not (the `blanksOurs` flag, "Server" point 3).
+  3. The field: legend `remake.which` (packs: `remake.whichPacks`), hint `remake.whichHint` (packs: `remake.packsOnly`), then the fixed line `remake.customerPick` «العميل اختار: أسود M ×١» (it never changes when Management changes the counts), or `prb.piecesNone` when she named none. The rows start filled in from her pick; every row's limit is its ordered count.
+  4. Total: `remake.total` «هتتعمل تاني: قطعة واحدة من ٢٣»; nothing chosen: `remake.none` «لسه ما اخترتش ولا قطعة من ٢٣ قطعة» (never «٠ قطعة»).
+  5. From the second remake: one muted line `remake.before.*` with the last remake's date and `redoWhy`.
+  6. «على حساب مين؟»: today's `paysField`. With no blank of ours the first choice reads `house.paysHouseNoBlank` (no «والخامة السادة اللي باظت على حسابهم»).
+  7. **The charge line (R4), Management only** (`role === 'owner'`), a neutral `.na-note`: the maker pays → `remake.cost.house.one` «الحساب: مفيش، Cairo Print House هتعملها تاني ببلاش» (more than one piece: `…two/few/many` «هتعملهم»); «علينا إحنا» → `remake.cost.us` «الحساب علينا: +٧٠ ج.م. (١ × ٧٠ ج.م.)»; while the server works it out → `remake.costing`; the maker has no price for it → `remake.cost.noPrice`. It follows the counts and the radio as they change. Nothing chosen: the line is hidden (`r9-noneend-ar-360`). No printer or workshop known for the item: `{house}` reads `house.paysHouseAny` «اللي عملتها», as `paysField` does today. Packs at our cost: `{n}` counts packs and `{price}` is one pack's price, although `jobListCost` counts copies (ours, not drawn).
+  8. A blank short at the sending place: one amber `.na-note.warn`, `remake.blankShort`. It never stops the remake.
+  9. Buttons, stuck to the foot: `prb.remakeOkN` «اعمل قطعة واحدة تاني» (the count follows the total; packs «اعمل باكو واحد تاني»); with nothing chosen it keeps today's «اعملها تاني» and pressing it shows `remake.pickOne` above the buttons (`.ask-form-msg`, the dialog stays open). «إلغاء» (`me.cancel`).
+- **After saving:** toast `prb.done.remadeN` «رجعت للإنتاج: قطعة واحدة، والمشكلة اتحلت ✓»; the problem is marked solved as today; her e-mail in the right number ("Wording"). No undo, as today.
+- **States:**
+  - One piece (one mug): today's dialog exactly, no field (`r6-mug-en-360`). One pack: today's dialog plus the line `remake.onePack` «الباكو كله هيتعمل تاني (١٠٠ كارت).».
+  - Packs: rows «باكو ١٠٠ كارت» / «من باكوين», total «هتتعمل تاني: باكو واحد من ٢».
+  - She named none: `prb.piecesNone`, all rows at 0.
+  - The server refuses (the order changed, or someone remade it meanwhile): the dialog is closed, nothing is remade, and `remake.refused` shows above the report's buttons (`prb-failed`, `role="alert"`; it is the server's own sentence, shown as the dashboard shows every server answer today, `admin-problems.js:587`); if the problem was closed meanwhile the list is drawn again without the button and the line stays.
+  - A second press, two people pressing together, or a tab left open from before the release: the server refuses the same way ("Server" point 2).
+  - Another remake of the same item is still being made: open point 12.
+  - Other failures (`ownerOnly`, offline): today's place and words.
+  - **Operations:** the same step without «علينا إحنا» and without the charge line or any amount. **Finance:** no button, never opens the step. **Others:** no access to the tab.
+  - Way back: «إلغاء», Escape, the phone's Back: nothing saved.
+- **Biggest case:** 23 pieces in 10 lines at 360 px: the rows scroll inside 40vh under a sticky «تتعمل تاني» head; the total, «على حساب مين؟», the charge and the two buttons stay reachable; the dialog never grows past the screen.
+- **Pictures:** `r1-before-*`, `r1-report-ar-360` (BEFORE) · `r3-step-*`, `r3-stepend-*` · `r3b-step-ar-360`, `r3b-stepend-ar-360` (her pick changed by Management) · `r4-us-*`, `r4-usend-*` («علينا إحنا») · `r5-opsend-ar-360` (Operations) · `r6-mug-en-360` · `r7-packs-ar-360`, `r7-packsend-ar-360` · `r8-short-*`, `r8-shortend-en-360` (blank short, made again before) · `r9-none-ar-360`, `r9-noneend-ar-360`, `r9-refused-ar-360`.
+
+### 7. The queue row in «الإنتاج»
+- **Today:** `admin.js:2261`: `house.toRedo`, the process, the maker, `redoWhy(item.redo)`; all the item's chips.
+- **New, when the remake has pieces:** the amber words become `remake.row` «يتعاد: أسود M ×١ من ٢٣»; the process, the maker and `redoWhy` stay; the chips show only the remade lines. The order's own line keeps «٢٣ قطعة». Who pays is **not** on the row (it is on the check band). After a first check where some were fine (part 10) the row adds `remake.rest` «سليم ٢١ من ٢٣، والباقي بيتعاد».
+- **States:** one piece, one pack or a remake of everything: today's row · packs: «يتعاد: باكو واحد من ٢» · loading, empty, errors: as today.
+- **Pictures:** `r13-before-ar-360` (BEFORE) · `r13-ar-360`, `r13-en-1366` · `r18-card-ar-360`, `r18-card-en-1366` · `r18b-ar-360`.
+
+### 8. The send: only those pieces are handed over, charged and named (R0, R3)
+- **Today:** the send treats a remake as the whole item (`sendFiles`, `src/app.js:12351`; `sendRecord`, `:12418-12441`; `whUseArgs`, `:9797-9812`); a work plan's part is already cut to its own lines (`:12400-12417`, `whJobArgs`, `:9819-9825`).
+- **New:** a remake with pieces is sent as a plan's part is today, with the remade lines as its lines:
+  1. The slip of blanks counts only the remade pieces (1 blank black M shirt, not 23).
+  2. The charge: the maker pays → no charge, as today (`redoSame`: amount 0, `redo: true`); «علينا إحنا» → `jobListCost` over the remade lines only (1 × 70, not 23 × 70), which `remakeCharge` then puts on top of the first making.
+  3. **The message (R3),** in this order, as picture r14 shows: the greeting and today's opening line → `T.redo` (bold) → the job's lines as today, with «اللون / المقاس» and «الكمية» only for the remade lines («أسود، M ×١», «الكمية: ١») → `T.redoWhy` with the kind's words only, `REDO_KINDS[kind]` in the message's language, never her note and never `redoWhy` (a remake after a check has no kind: there the line carries the reason the team typed at the check; the line is left out when the kind is `other`, «حاجة تانية», which tells the maker nothing, and for a remake from «مشاكل العملاء» recorded before QA #334, whose only reason holds her note: ours) → `T.redoFree` (bold) when the maker pays; left out when «علينا إحنا» → the files and the link's end date as today.
+  4. The same lines in the e-mail to a printer or workshop (`emailBody`, `src/dispatch.js:441`), and for each remade piece inside a message for several pieces together (`whatsappTextMany`, `:414-438`).
+- **States:** one piece or one pack: the `T.redo`, `T.redoWhy`, `T.redoFree` lines with today's quantity lines · the maker changed for the remake (a different printer or workshop): the new maker is charged as for any job, and `T.redoFree` is left out (it is not their mistake) · a planned item remade from «مشاكل العملاء»: each job's lines cut to the remade ones.
+- **Rights:** `production` for the send, as today (`src/roles.js:196-197`).
+- **Pictures:** `r14-before-ar-360` (BEFORE) · `r14-message-ar-360`, `r14-message-en-360`. The dashed outlines only mark the new lines; they are not part of the message.
+
+### 9. The check: a remake band, only those pieces
+- **Screen:** the card in «رجعت ومستنية الفحص» in «الإنتاج». («عند المطابع والورش» lists the same job in today's row: no band was drawn for it, but the pieces and the count it shows must be the remade ones.) **Today:** `houseLine` (`admin.js:1958-1963`), `houseButtons` (`:1997-2000`, need `production`); 23 pieces, 10 chips, no word of a remake; the top line `q.help.back` (`public/js/i18n.js:1818`) ends “…is made again at the printer's or workshop's cost.”
+- **New:**
+  1. The page's top line `q.help.back` changes: «افحص كل قطعة: السليمة تروح للتغليف، واللي فيها مشكلة تتعاد.» (a remake can be at our cost now).
+  2. A band on the card, built from existing parts (`.na-note` neutral, never amber or red; pills `.pill` with `--tone-info-bg` / `--tone-info-ink`): the title in bold `remake.check.*` «إعادة: افحص القطعة دي بس»; the pieces «أسود M ×١»; `remake.why` «السبب: …» with `redoWhy`, in `<bdi dir="auto">`; pills: who pays as words with no amount (`remake.pays.house` «على حساب Cairo Print House» or `remake.pays.us` «علينا إحنا»), the source (`remake.src.customer` «بعد مشكلة من العميل» or `remake.src.check` «بعد الفحص»), and from the second remake `remake.nth` «إعادة رقم ٢».
+  3. Only the remade lines as chips (today's chips, fewer), with their codes; the order line drops «٢٣ قطعة»; one muted line `remake.ofTotal` «من أصل ٢٣ قطعة».
+  4. Buttons as today: «التفاصيل والملفات», «سليمة ✓», «فيه مشكلة: يتعاد». «سليمة ✓»: the piece is done and the band goes. «فيه مشكلة: يتعاد»: part 10.
+- **States:** a first making (no remake): today's card, no band · one piece: the band without chips · packs: «باكو واحد» · errors `jobMoved`, `waitsCount`: as today.
+- **Rights:** whoever checks (`production`: Operations, Management) sees the band, who pays included, with no amount.
+- **Pictures:** `r15-before-*` (BEFORE) · `r16-check-*` · `r17-second-*` (remake no. 2).
+
+### 10. The same step at the check card in «الإنتاج» (R1)
+- **Scope (ruling 22 e).** R1 names three places. One was drawn and is built here: the check card in «الإنتاج» (r18, r18b). «عند المطابع والورش» and a work plan's part keep today's flow for now ("Does not cover").
+- **Today:** the card's «فيه مشكلة: يتعاد» (`house.redo`) opens `askForm` (`admin.js:5330`) with the title `house.redoAsk` «إيه المشكلة فيه؟ ({house})», the reason box `house.redoWhy` «المشكلة (بتتسجّل مع الشغلانة)», `paysField` and the button `house.redo`; an empty reason shows `house.redoNeed`. It sends the whole item back (`src/app.js:10398-10409`). The toast `house.redoSaid` has an undo (`admin.js:5351-5360`); a failure shows as a toast (`:5364`).
+- **New:** the same dialog, in this order: today's title and reason box, then the field of part 5 with `remake.which` and `remake.whichHint` (no «العميل اختار» line: there is no customer's pick at a check), the total, «على حساب مين؟», the charge line for Management only, and the button, which keeps today's «فيه مشكلة: يتعاد» on one line. All rows start at 0. It sends `redoPieces` with today's `redoReason` and `redoPays`.
+  - **A first making:** every line of the item, each up to its ordered count. 2 of 23 faulty: «هتتعمل تاني: قطعتين من ٢٣»; only those 2 go back; the row then reads «يتعاد: أسود M ×٢ من ٢٣» with `remake.rest` «سليم ٢١ من ٢٣، والباقي بيتعاد»; the 21 good ones count as done and wait on the shelf for the rest (how the server keeps that: open point 13).
+  - **A remake found faulty again:** only the remade lines are shown, each up to its remade count: black M «من ١», never «من ٤». The total is `remake.totalRemade.oneOfOne` «هتتعمل تاني: القطعة دي» when one came back and one is chosen, else `remake.totalRemade` «هتتعمل تاني: قطعتين من الـ٣ اللي رجعوا». The server caps it the same way.
+- **States:** the reason left empty: today's `house.redoNeed` · nothing chosen: `remake.pickOne` · one piece or one pack, a names list or a photo set: today's dialog · Operations: no «علينا إحنا», no charge line · the server refuses: the refusal's sentence, naming this card's own button «فيه مشكلة: يتعاد» (`house.redo`), as a toast, where this card shows a failure today · saved: today's toast `house.redoSaid` with its undo (open point 9).
+- **Pictures:** `r18-before-ar-360` (BEFORE) · `r18-step-*`, `r18-card-*` (faulty again) · `r18b-step-ar-360`, `r18b-ar-360` (a first check; no date and no English twin).
+
+### 11. Shipped: the new parcel on the dashboard
+- **Today:** "Changed since the pictures" (c) and (d); `PATCH /api/admin/items/:itemId/again` (`src/app.js:6998-7030`); the dashboard's words `again.*` (`public/js/i18n.js:2416-2421`) are singular.
+- **New:** everything about the new parcel names only `again.pieces`: the remade piece's shipping card (the chips of those lines), the order panel's box (the list in brackets after the item's name, in the row at `admin.js:3284`: «تيشيرت كلاسيك (أسود M ×١، XL ×٢): خلصت وجاهزة للشحن»), her page and her e-mails (part 3). For more than one piece the title of the card and of the box is `again.titleMany`; the other `again.*` words stay as they are (ours, not drawn).
+- **Pictures:** none of the dashboard; her side is in part 3.
+
+## Server
+
+1. **Her pick:** build part 1, with the rule that keeps names lists and photo sets out.
+2. **Management's pick.** `PATCH /api/admin/items/:itemId` takes `redoPieces: [{ key, qty }]` in both branches (after finished or shipped, `src/app.js:10410-10437`; at the check, `:10398-10409`). It is stored as `redo.pieces` (and in the `redos` history; for a planned item remade from «مشاكل العملاء», on each job's own `redos` too, `:10429-10434`). Checked on the server, whatever the screen sent:
+   - every key is a line of the item; each `qty` is a whole number, at most the ordered count (packs: whole packs); at least one piece;
+   - when the piece being checked is itself a remake, the keys are within `redo.pieces` and each `qty` is at most its remade count;
+   - **the item has not moved:** from «مشاكل العملاء» it must still be finished or shipped; at the check its job must still be "back". Today neither screen sends `from` (`admin-problems.js:639`, `admin-house-jobs.js:855`), so a second press on an item already back in the queue changes nothing, answers OK, and the problem is still marked solved;
+   - **pieces already being made again are refused** (the second of two people pressing, or the same report pressed twice);
+   - **no `redoPieces` at all from «مشاكل العملاء», for an item of more than one piece: refused** (our recommendation, ruling 22 b). A dashboard tab left open from before the release would otherwise remake all 23 again, which is #330 itself. This changes one existing case: `test/qa-5dec-pm.test.js` (about `:113`) remakes a delivered 5-piece item (M ×2, L ×3) with no `redoPieces`. It is the main chat's test and the main chat's call (open point 14);
+   - no `redoPieces` at the check (the two dialogs not drawn yet, "Does not cover"): the whole of what came back, as today: every piece at a first making, and the same remade pieces when it is itself a remake, never back to all 23.
+
+   If a check fails, **nothing is changed** and the answer is 409 `remakePieces`, whose sentence is `remake.refused` in "Wording". All pieces chosen = today's whole-item remake. One piece or one pack: nothing sent, today's flow. A names list or a photo set: no `redoPieces`, today's flow (part 1); the refusals above are not for them.
+3. **`blanksOurs`** (does not exist today). The item sent to the dashboard (`adminItemBase`, `src/app.js:718-760`) and the problem's `item` carry `blanksOurs: true` when the product's recipe takes a blank of ours (`stock.planForItem`, `src/stock.js:339-350`) or the item has blank moves of its own. The screen uses it only to choose the words with or without «الخامة السادة» (`prb.remakeNotePieces` / `prb.remakeNoteNoBlank`, `house.paysHouse` / `house.paysHouseNoBlank`). Production supplies are never named in this step (they count as spent the day they are handed over).
+4. **Waste: only the remade pieces' blanks.**
+   - **Exactly what today does.** When an item that was finished or shipped goes back with a reason, `stock.itemBack(store.db, it.id, { remade: true, … })` runs (`src/app.js:10380-10382`). In it (`src/stock.js:459-489`), **every** stock move of kind `use` for that item that is not undone and not already settled by a customer's return note (`custBack`) is turned into waste: `Object.assign(mv, { kind: 'waste', wasUse: true, note, changedAt })` (`:484-486`). It takes no pieces and does not look at who pays. So one damaged shirt of 23 writes off all 23 blank shirts, and when the item is checked fine again `useForItem` (`src/stock.js:325-334`, called at `src/app.js:10439-10448`) takes the whole recipe again for all 23. The warehouse's reserve, issue and slip also count every piece (`whUseArgs`, `src/app.js:9797-9812`).
+   - **At the check** (the job is back from the maker and not yet finished, `src/app.js:10398-10409`) `itemBack` is **not** called: the blanks handed over are settled by the storekeeper's return note, line by line (good, spoiled, missing; the gap is charged to the printer or workshop by default, `src/wh-house.js`). That stays; only the new hand-over changes (it counts the remade lines).
+   - **After.** `itemBack` gets the remade lines and writes off only their share: the right blank for each line (one black M shirt), splitting a move that holds several pieces (`splitMove`, `src/stock.js:496`). The other pieces' moves stay as they are. When the remade pieces are checked fine, only their recipe is taken again.
+   - **What stands in the way today:** `useForItem` does nothing while any `use` move of the item is left (`tookFor`, `src/stock.js:320`, `:326`). After a by-piece write-off 22 moves are left, so the remade shirt's new blank would never be taken. The same gate closes the hand-over slip to the printer or workshop (`src/warehouse-routes.js:1594` answers `whIssued`; `slipOpen`, `:1625`), the reserve (`src/wh-issue.js:97`), the issue (`:227`, `:258`) and two places in `src/wh-control.js` (`:656`, `:677`). So without a change there too, the slip of one blank (part 8) and the “to buy” line (the reserve feeds it) would not happen either. The remake needs its own take (by trip, or by the remade lines), and the warehouse's reserve and issue need the remade lines (as `whJobArgs` does for a plan's part).
+   - A customer's return note keeps winning over all of this, as today (`custBack`).
+5. **Packs are remade whole.** A pack line is counted in packs on her form, in the step, on the slip and on the charge (`jobListCost` already prices by pack, `perPack`, `src/app.js:12055-12080`); the server refuses a count that is not a whole number of packs.
+6. **The charge, for the remade pieces only.** In `sendRecord` (`src/app.js:12418-12441`): the maker pays and it is the same maker → as today, amount 0 with `redo: true`, and its `pieces` and text name the remade lines; «علينا إحنا» → `jobListCost` over `redo.pieces`. `remakeCharge` (`src/accounting.js:276-281`) is unchanged: it recognises the charge by its date after the first `pays: 'us'` redo and adds it on top of the first making (`againWhole` / `againPrint` / `againEmb`, `:313-318`); the same in `src/ledger.js:1183-1195` and `src/wh-control.js:472-473`. The step's charge line (R4) must show the same number the send will charge: one server answer for the chosen lines (the count, the price, the amount, whether the maker has a price), to Management only; with it, to everyone who has the step, the blank-short answer for those lines (the blank's name and how many short at the sending place).
+7. **For the screens.** The dashboard's item carries `redo.pieces`, how many times it was remade and the last remake's date and reason (today only `redo` is sent, `src/app.js:746`); a plain source for the band's pill, `'customer'` or `'check'` (today `redo.after` and `redo.kind` are set only by «مشاكل العملاء»); `againOf` (`src/app.js:520-525`) carries the new pieces with their words.
+8. **What must not change.**
+   - Prepayment only: a remake never asks the customer for money. She still does not send the damaged piece back (`help.within`).
+   - «علينا إحنا» is Management's alone (`ownerOnly`), on every route that takes `redoPays`.
+   - The maker pays by default; a remake at the same maker's cost is charged nothing.
+   - `remakeCharge` and its test; the kind and note of QA #334; the passive shipped e-mail of QA #333; the statement line of QA #326 that names no single size (except open point 11).
+   - One open report per item (`problemOpen`). Statistics count a remake once (`src/stats.js`).
+   - Who sees amounts, and Finance's read-only view of a report.
+   - Nothing is made without a customer's order: a remake is always pieces of an order's item, after her report or a failed check, and never more than were ordered. Everything is made at a printer or workshop; nothing in house.
+   - A blank short never stops a remake or a send.
+
+## States and edge cases
+
+Each part lists its own states. The cases that cut across parts:
+
+| Case | What happens |
+|---|---|
+| One piece, or one pack | No field on any screen; today's dialogs and words; one pack adds `remake.onePack` in the step |
+| One line of several (5 mugs) | One row; «القطع: ٢ من ٥»; row «يتعاد: ٢ من ٥» |
+| Several colour and size lines | The list reads «أسود M ×١، XL ×٢» (the recipe is in "Wording") |
+| A names list or a photo set | No counters and no `pieces` on any screen or on the server; today's whole-item flow, until R2's note |
+| A second report while the first remake of the same item is still being made | Open point 12 |
+| Management changes her pick | «العميل اختار: …» and her report card keep her pick; her item line and everything after show Management's |
+| Old report or old remake (no pieces) | `prb.piecesNone` in the step; today's words everywhere else |
+| No blank of ours (cards on the printer's paper, stickers) | The words without «الخامة السادة» (`blanksOurs` false) |
+| Operations · Finance · no right to the tab | The same steps with no «علينا إحنا», no charge line, no amount · reads «مشاكل العملاء», no button · as today |
+| Loading, offline, other server errors | As today on each screen; the charge line shows `remake.costing` until the answer comes; a failed answer hides it and never blocks the button |
+| Biggest case | Parts 2 and 6 (23 pieces in 10 lines at 360 px). Also: a maker's name of 30 letters wraps inside the radio and the pill, never wider than the screen |
+
+## Wording
+
+Counts on the dashboard: «قطعة واحدة / قطعتين / ٣ قطع / ١١ قطعة» from today's `piecesText` (`adminQty.n.*`, `admin.js:790`); packs from `gift.unit.pack.*` (`public/js/i18n-gifts.js:54-57`). **Her page needs the dual:** `PODAftercare.piecesText` has three forms and no dual (`public/js/i18n-aftercare.js:233-237`; keys `qty.pieces`, `qty.piecesFew`, `qty.piece` at `:128-130`), so two pieces would read «٢ قطعة»: add `qty.piecesTwo` for `{pieces}` in the new lines. Her e-mails already count in four forms (`arCount`, `src/notify.js:93`).
+
+**`{list}`: one recipe everywhere (ours, read off the approved pictures).** `qtyLineWords` (`admin.js:2596-2600`) is not it: it joins colour and size with `SEP()` (`admin.js:11`), «أسود، M» / “Black · M”. Each line is the colour, a space, the size, a space, «×n»: «أسود M ×١» / “Black M ×1”. Lines are joined with «، » in Arabic and ", " in English. The colour is said once, before its first line: «أسود M ×١، XL ×٢». A new colour starts after «؛ » / "; ": «أسود M ×١، XL ×٢؛ كحلي M ×١» / “Black M ×1, XL ×2; Navy M ×1”. No colours: the sizes alone. One line of several: «٢ من ٥». Packs: «باكو واحد (١٠٠ كارت)». The maker's message keeps its own layout («أسود، M ×١», today's `quantityText`). `{house}` is isolated as `paysField` does. Numbers, dates and money through `POD.num`, `POD.date`, `money()`.
+
+### «مشاكل العملاء» (`public/js/i18n-admin-problems.js`)
+
+| Key | English | Arabic |
+|---|---|---|
+| `prb.d.pieces` | With the problem | فيها المشكلة |
+| `prb.piecesNone` | The customer didn't say which: read the note. | العميل ماحددش أنهي قطع: اقرا الملاحظة. |
+| `prb.remakeNotePieces` | The pieces you choose go back to Production, their spoiled blanks are recorded as waste, and the problem is marked solved. | القطع اللي هتختارها هترجع للإنتاج، وخامتها السادة اللي باظت هتتسجل هالك، والمشكلة هتتعلّم إنها اتحلت. |
+| `prb.remakeNoteNoBlank` | The pieces you choose go back to Production, and the problem is marked solved. | القطع اللي هتختارها هترجع للإنتاج، والمشكلة هتتعلّم إنها اتحلت. |
+| `prb.remakeOkN` | Make {pieces} again | اعمل {pieces} تاني |
+| `prb.done.remadeN` | Back to Production: {pieces}; the problem is solved ✓ | رجعت للإنتاج: {pieces}، والمشكلة اتحلت ✓ |
+
+Kept: `prb.remakeAsk`, `prb.remakeNote` (one piece, a blank of ours), `prb.remakeOk` (one piece, and the button with nothing chosen), `prb.done.remade`, `me.cancel`.
+
+### The step, the queue and the check (`public/js/i18n.js`, area `remake`)
+
+| Key | English | Arabic |
+|---|---|---|
+| `remake.which` | Which pieces to make again? | أنهي قطع تتعمل تاني؟ |
+| `remake.whichPacks` | How many packs? | كام باكو؟ |
+| `remake.whichHint` | Only these go back to Production and to the printer or workshop. | دول بس اللي هيرجعوا للإنتاج وللمطبعة/الورشة. |
+| `remake.packsOnly` | Packs are made again whole. | الباكو بيتعمل تاني كله. |
+| `remake.onePack` | The whole pack is made again ({copies}). | الباكو كله هيتعمل تاني ({copies}). |
+| `remake.customerPick` | The customer chose: {list} | العميل اختار: {list} |
+| `remake.col.ordered` | Ordered | اتطلب |
+| `remake.col.again` | Again | تتعمل تاني |
+| `remake.total` | To be made again: {pieces} of {of} | هتتعمل تاني: {pieces} من {of} |
+| `remake.none` | None chosen yet, of {of} | لسه ما اخترتش ولا قطعة من {of} |
+| `remake.totalRemade.oneOfOne` | To be made again: this piece | هتتعمل تاني: القطعة دي |
+| `remake.totalRemade` | To be made again: {pieces} of the {of} that came back | هتتعمل تاني: {pieces} من الـ{of} اللي رجعوا |
+| `remake.pickOne` | Choose at least one piece. | اختار قطعة واحدة على الأقل. |
+| `remake.before.one` | Made again once before: {date}, {reason} | اتعملت تاني قبل كده مرة: {date}، {reason} |
+| `remake.before.two` | Made again twice before; last: {date}, {reason} | اتعملت تاني مرتين قبل كده، آخرهم: {date}، {reason} |
+| `remake.before.few` | Made again {n} times before; last: {date}, {reason} | اتعملت تاني {n} مرات قبل كده، آخرهم: {date}، {reason} |
+| `remake.before.many` | Made again {n} times before; last: {date}, {reason} | اتعملت تاني {n} مرة قبل كده، آخرهم: {date}، {reason} |
+| `remake.cost.house.one` | Charge: none, {house} makes it again free | الحساب: مفيش، {house} هتعملها تاني ببلاش |
+| `remake.cost.house.two` / `.few` / `.many` | Charge: none, {house} makes them again free | الحساب: مفيش، {house} هتعملهم تاني ببلاش |
+| `remake.cost.us` | Charge, at our cost: +{amount} ({n} × {price}) | الحساب علينا: +{amount} ({n} × {price}) |
+| `remake.cost.noPrice` | {house} has no price for this yet: it is charged once it is priced. | {house} مالهاش سعر للقطعة دي لسه: الحساب بيتسجل لما تتسعّر. |
+| `remake.costing` | Working out the charge… | بنحسب الحساب… |
+| `remake.blankShort` | Blanks: {name} is {n} short at the sending place. Sending doesn't wait; it goes on the “to buy” list. | الخامة السادة: {name} ناقص {n} في مكان التسليم. الإرسال مش بيستنى، وهتدخل قائمة الشراء. |
+| `remake.refused` | Not made again: the pieces you chose don't match the order any more. Someone may have changed it or remade them meanwhile. Press “Make it again” and choose again. | ماتعملتش تاني: القطع اللي اخترتها مابقتش زي اللي في الطلب. ممكن حد عدّله أو عملها تاني في نفس الوقت. دوس «اعملها تاني» واختار من جديد. |
+| `remake.row` | To redo: {list} of {of} | يتعاد: {list} من {of} |
+| `remake.rest` | {done} of {all} fine; the rest being made again | سليم {done} من {all}، والباقي بيتعاد |
+| `remake.check.one` | Remake: check this piece only | إعادة: افحص القطعة دي بس |
+| `remake.check.two` | Remake: check these 2 pieces only | إعادة: افحص القطعتين دول بس |
+| `remake.check.few` | Remake: check these {n} pieces only | إعادة: افحص الـ{n} قطع دول بس |
+| `remake.check.many` | Remake: check these {n} pieces only | إعادة: افحص الـ{n} قطعة دول بس |
+| `remake.why` | Why: {reason} | السبب: {reason} |
+| `remake.pays.house` | At {house}'s cost | على حساب {house} |
+| `remake.pays.us` | At our cost | علينا إحنا |
+| `remake.src.customer` | After a customer problem | بعد مشكلة من العميل |
+| `remake.src.check` | After the check | بعد الفحص |
+| `remake.nth` | Remake no. {n} | إعادة رقم {n} |
+| `remake.ofTotal` | Of {pieces} in all | من أصل {pieces} |
+| `house.paysHouseNoBlank` | The printer or workshop ({house}): made again free | على حساب المطبعة/الورشة ({house}): تتعاد ببلاش |
+| `q.help.back` (changed) | Check each piece: the good ones go to packing, and one with a problem is made again. | افحص كل قطعة: السليمة تروح للتغليف، واللي فيها مشكلة تتعاد. |
+| `again.titleMany` (ours, not drawn) | New pieces (made again after a problem) | القطع الجديدة (اتعملت تاني بعد مشكلة) |
+
+Kept: the `house.redo*` and `house.pays*` words (`house.paysHouse` when a blank of ours), `house.toRedo` (one piece, or the whole item), the other `again.*` words.
+
+`remake.refused` is the server's sentence for 409 `remakePieces`: it lives in `src/i18n.js`, because the dashboard shows the server's own sentence today (`admin-problems.js:587`). The button it names is the one of the screen the request came from, filled in, not typed twice: `prb.a.remake` «اعملها تاني» from «مشاكل العملاء»; `house.redo` «فيه مشكلة: يتعاد» / “Problem: redo it” at the check card.
+
+### The printer's or workshop's message (`src/dispatch.js`, table `T`)
+
+| Key | English | Arabic |
+|---|---|---|
+| `T.redo` | 🔁 Remake of a job made before, not a new order. Only these pieces: | 🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد. القطع دي بس: |
+| `T.redoWhy` | What was wrong: {reason} | المشكلة: {reason} |
+| `T.redoFree` | At your cost, as agreed: no new charge. | على حسابكم زي ما اتفقنا: من غير حساب جديد. |
+
+`{reason}` in `T.redoWhy` is the kind's words alone (“Arrived broken or damaged” / «وصلت مكسورة أو فيها عيب»), never the customer's note. One piece or one pack: `T.redo` ends after “not a new order.” / «مش طلب جديد.» (no list to announce); our reading, open point 4.
+
+## Pictures
+
+All in `img/`, PNG, named `<frame>-<ar|en>-<360|1366>.png` (`-*` above means every language and width drawn). BEFORE frames are today's screens. Today's code stores no pieces, so «أسود M ×١» and the remake words were put into the pictures by hand; names, phones and dates in them are made up.
+
+Each build part lists its own frames. Do not build from `r5-ops-ar-360` (the same pixels as r3-step; the Operations view is `r5-opsend`), nor from what "Changed since the pictures" corrects.
+
+## What his yes also covers, and what it does not
+
+**Covers:** everything quoted above under "Follows from your decision", "Your decision also covers", "Your yes also covers" and "Not drawn", except the two dialogs named below. Each is built in the parts above.
+
+**Does not cover:**
+- **R2: names lists and photo sets ticked one by one.** He said yes to the idea; it has no picture yet. It follows separately, after its picture is approved. Until then a names list or a photo set keeps today's whole-item flow on every screen and on the server (part 1); she writes which ones in her note.
+- **The same step at «عند المطابع والورش» and in a work plan's part** (R1's other two places; and, with the first of them, the «على حساب مين؟» question of R0's box (c)). He said yes to them in words. Neither dialog was drawn, and each has its own words today: at «عند المطابع والورش» `hj.a.bad` «فيها مشكلة», `hj.bad.title`, `hj.bad.note` / `hj.bad.notePlan`, `hj.bad.label`, `hj.bad.empty`, the buttons `hj.bad.ok` «رجّعها للإنتاج» / `hj.bad.okPlan` «رجّعها تتبعت تاني», the toasts `hj.done.redo` / `hj.done.jobRedo` (`public/js/i18n-admin-house-jobs.js:105`, `:198-204`, `:210`, `:213`; `checkBad`, `public/js/admin-house-jobs.js:844-856`, which never sends who pays; `paysField` is not passed to that module, `admin.js:5385`); in a plan's part `plan.redo` «فيها مشكلة», `plan.redoAsk`, `plan.redoLabel` (`public/js/i18n.js:1866-1868`; dialog `admin.js:2808`; route `src/app.js:6832-6862`). Until they are drawn they keep today's flow: the whole of what came back goes again ("Server" point 2), and «عند المطابع والورش» does not ask who pays. They can be drawn next if Management wants.
+- A button "make all of it again" (`remake.all` was written and never drawn): not built.
+- A new look for anything not drawn: the shipping card, the order panel's box and the statement line only show fewer pieces in today's look.
+- Any change to who may choose «علينا إحنا», to the price lists, to refunds, or to her sending a piece back.
+
+## Our readings and forced choices (ours, not his words)
+
+1. Points (g) and (h) of "Changed since the pictures": the four added keys. (Points (a), (b) and (f) are ruled: ruling 19.)
+2. After a check there is no kind, so the maker's message carries the reason the team typed there (the team's words, not a customer's). `T.redoWhy` is left out when the kind is `other`, and for a remake recorded before QA #334.
+3. «إعادة رقم ٢» counts the item's remakes (`item.redos`), whichever pieces they were.
+4. All pieces chosen is today's whole-item remake, with today's words on the row.
+5. When the chosen lines have different prices, the charge line's brackets show each group: «(١ × ٧٠ ج.م. + ٢ × ٨٠ ج.م.)». For packs, `{n}` counts packs. Not drawn.
+6. A remake sent to a different maker leaves out `T.redoFree` and is charged as any job.
+7. `T.redo` for one piece ends before «القطع دي بس:».
+8. The band's source pill reads a plain source field; today nothing stores it for a check's redo.
+9. The recipe for `{list}` ("Wording"): read off the approved pictures; «؛ » between two colours is ours.
+10. Words not drawn, in the pattern he approved: `help.again.shippedMany`, `help.again.deliveredMany`, `again.titleMany`; the dual `qty.piecesTwo` on her page.
+11. The server's refusals in "Server" point 2 (the item moved; pieces already being made again; no `redoPieces` from «مشاكل العملاء»: ruling 22 b).
+
+## Test list
+
+### Management's side, the server and the books
+
+**The biggest cases**
+8. **23 pieces in 10 lines, one remade.** She picks black M ×1; follow it through parts 2 to 11: every screen, the slip, the charge, the message and her e-mail name that one piece. **Stock: one blank black M written off, the other 22 untouched; one taken again when checked fine.** At 360 px and 1366 px, Arabic and English: no sideways scroll, the buttons always in view, every target 44 px.
+9. **A second remake of the same piece.** The remade black M fails the check: the step shows one row «من ١», total «هتتعمل تاني: القطعة دي»; the server refuses 2; the band then says «إعادة رقم ٢» and «بعد الفحص»; a later report by her shows `remake.before.two`.
+10. **A pack product.** 2 packs of 100 cards: her form and the step count packs; one of two remade; no «الخامة السادة» words (`blanksOurs` false); the charge and the slip are for one pack; a part of a pack is refused by the server. One pack: no field, `remake.onePack`.
+11. **A work plan with two makers.** A remake from «مشاكل العملاء» of some pieces: each job is sent again with only those pieces, each maker's message says remake, each job's charge reads its own `redos`, and the step's charge line shows a line per maker (open point 6). A part found faulty at its own check goes back whole, as today (its dialog is not in this file).
+
+**Money**
+12. `test/acct-remake-330.test.js` still passes; new: one shirt of 23 at our cost adds 70 on top of the first making (typed and priced), not 1,610; the maker pays adds nothing.
+13. The step's charge line equals the charge the send records, for one piece, several lines and packs; `remake.cost.noPrice` when the maker has no price; hidden with nothing chosen.
+14. «علينا إحنا» from Operations is refused (`ownerOnly`) on every route that takes `redoPays`.
+15. Operations sees no amount in the step, the band, the row or the toast; Finance has no button; the storekeeper sees only the smaller counts in the warehouse.
+
+**Stock**
+16. Remake after shipping, by piece: only the remade lines' blanks become waste (a move of several pieces is split); a customer's return note still wins; set back by mistake (no reason) still returns everything to stock.
+17. Checked fine again: only the remade lines' recipe is taken; nothing is taken twice; the warehouse's reserve, issue and hand-over slip count the remade lines and are not closed by `tookFor`; a blank short shows on the “to buy” list.
+18. At the check (never finished): no waste booked by this step; the return note settles the handed-over blanks as today.
+
+**Refusals and old data**
+19. The server refuses, and nothing changes: a key that is not a line; more than ordered; more than remade; a part of a pack; the item no longer finished or shipped (or its job no longer "back"); pieces already being made again (two people pressing together, the same report pressed twice). `remake.refused` shows.
+20. A remake from «مشاكل العملاء» with no `redoPieces` for an item of several pieces is refused (if the main chat takes the recommendation; then the remake in `test/qa-5dec-pm.test.js` sends `redoPieces`: open point 14). At «عند المطابع والورش» and a plan's part, no `redoPieces` still sends back the whole of what came back.
+21. **A names list and a photo set: «اعملها تاني» and the check are today's, whole item, no field, no refusal.**
+22. A report and a remake from before this build (no pieces): every screen shows today's words.
+
+**Words and screens**
+23. Counts in all four forms (1, 2, 3 to 10, 11 and more) in the total, the button, the toast, the band's title, `remake.before.*`, `remake.ofPacks.*`.
+24. `{list}` by the recipe: one line, two lines of one colour, two colours, sizes without colours, one line of several, packs; Arabic and English.
+25. The reason is the kind in the reader's language plus her note on the row, the band and `remake.before.*` (the #334 checks of `test/qa-5dec-pm.test.js` still pass); the maker's message and e-mail carry the kind only, never her note, and no reason line for kind `other`.
+26. The message and the maker's e-mail: remake line, only those pieces, the problem, `T.redoFree` only when the maker pays; also inside a message for several pieces together.
+27. The remade piece's shipping card and the order panel's box show only the remade pieces; `again.titleMany` for more than one.
+28. Keyboard and screen reader in the step: the buttons named with the line; the number and the total announced; Escape saves nothing.
+29. One mug end to end: no screen differs from today.
+
+## Open technical points for the main chat
+
+1. **Ruled (19 a):** the shipped e-mail for several pieces is passive, as in "Wording".
+2. **Ruled (19 b):** the maker's message names the kind only; her note stays with the team.
+3. **Where the pieces live after the check:** *we recommend `again.pieces`* ("Changed since the pictures" (d)). A remake before delivery has no `it.again` today (`src/app.js:10387`): see point 5.
+4. **`T.redo` for one piece or one pack:** *we recommend ending it before «القطع دي بس:».*
+5. **A remake while the order is shipped but not yet delivered: Management's to decide, not ours and not the main chat's.** Today that un-ships the whole order (`src/app.js:10388-10389`), by QA #80's rule (Management, 29 Nov): before delivery the order is simply shipped again. With one piece of 23 the parcel on its way still holds the other 22. **Management's answer: [to be filled in].** *Our recommendation to him: from the moment the order has shipped, the remade pieces become a new piece of their own (`it.again`), not only after delivery.* Until his answer is here, build today's rule, with the remade pieces named in today's lines.
+6. **A work plan with two makers.** From «مشاكل العملاء» every job of the plan is reset and gets the redo (`src/app.js:10384`, `:10429-10434`); at a later step's own check only that job is sent again (`:6857-6859`), although a piece spoiled at step 2 needs step 1 again too. *We recommend: from «مشاكل العملاء», every job with the chosen pieces, as today; at a job's check, that job only and whole, as today, and Management resets the plan by hand when the piece itself is lost. The step's charge line then shows one line per maker.*
+7. **The stock change ("Server" point 4), by owner.** `src/stock.js` (`itemBack`, `useForItem`, `tookFor`, `splitMove`) is a shared file the Warehouse chat may edit with care (`docs/handoff/warehouse.md:64`). The Warehouse chat's own: `src/wh-issue.js` (reserve, issue), `src/warehouse-routes.js` (the hand-over slip), `src/wh-house.js` (the return note), `src/wh-control.js`, and the blank-short answer of "Server" point 6. The main chat's `src/app.js` holds `whUseArgs` and `whJobArgs`, marked `// wh:`. The Accounting chat's `src/accounting.js` and `src/ledger.js` need no change if the charge is priced as in "Server" point 6. *We recommend the stock change is built and tested with the rest, not after: without it a by-piece remake either writes off all 23 or never takes the new blank.*
+8. **The charge answer for the step (R4):** a small Management-only answer from the server for the chosen lines, asked again as the counts change (with a short wait between presses). *We recommend the server works it out with `jobListCost`, so the line can never differ from the charge.*
+9. **Undo.** The check's toast has an undo today (`admin.js:5351-5360`); «مشاكل العملاء» has none. *We recommend keeping each as it is, the undo putting the whole step back (the pieces with it).*
+10. **`redos` keeps the last 10** (`slice(-10)`): «إعادة رقم ١١» would read wrong. *We recommend a counter beside the list.*
+11. **The statement line for a remake's charge** (`src/app.js:12434-12440`, QA #326) can name the remade lines now that they are known. *Recommended; not drawn.*
+12. **A second report on an item whose first remake is still being made.** Her help stays open while a new piece is not delivered (`helpOf`, `src/app.js:503-517`), so she can report other pieces (XL ×2) while the black M is at the printer or workshop. Read in today's code, not run: «اعملها تاني» then records no remake (the branch at `:10410` needs a finished or shipped item), yet the problem is marked solved and she is sent the "we will make it again" e-mail. With whole-item remakes that was harmless; by piece her XL ×2 would never be made. *We recommend: while a remake of that item is out, the server refuses, the problem stays open and no e-mail goes; the report shows one line in today's failure place saying why. Proposed words, ours, not approved and not drawn: “Not made again yet: other pieces of {item} are still being made again. When they are back and checked, press “Make it again”.” / «ماتعملتش تاني لسه: فيه قطع تانية من {item} لسه بتتعمل تاني. لما ترجع وتتفحص، دوس «اعملها تاني».» The other way, adding the new pieces to the running remake while it is not sent yet, is new behaviour and would need a picture.* Either way nothing new is promised to the customer.
+13. **Where the good pieces of a first check wait** (part 10, «سليم ٢١ من ٢٣، والباقي بيتعاد»). Today an item is finished as a whole, and an order takes its shelf only when one of its items is finished (`settleShelf`, `src/app.js:6621-6631`). *We recommend: the item is finished only when every piece is fine, as today; the count of good pieces is kept on the item for `remake.rest`; the order takes its shelf at that first check; the first trip's charge for all 23 stays as it is.*
+14. **A remake with no `redoPieces`** ("Server" point 2). *We recommend refusing it from «مشاكل العملاء» for an item of more than one piece.* The remake in `test/qa-5dec-pm.test.js` (about `:113`) then has to send `redoPieces`: your test, your call.
+
+## Wording rules this file keeps
+
+The maker is always «المطبعة/الورشة» / "the printer or workshop" (plural «المطابع والورش»). «الخامة السادة» / "blank" is the piece a product is made on; production supplies («مستلزمات إنتاج») are never named in these screens. Arabic in «…», English in “…”.
+
+## Checked before sending
+
+- **Design QA:** pass with fixes, all fixed (spec section 10, ruling 17); consistent after fixes (ruling 14). This note was checked too (`handoff-check.md`: ready with fixes, 17 points, applied under ruling 22).
+- Tree: the design is on `uiux/design-work` (the head of `uiux/design-work` when posted). The live code read is `src/` and `public/` as last changed by `231ff6aa` (this afternoon's QA #326, #330 point 2, #332, #333, #334 included); the design was drawn at `f4ae39ff`. Every file and line above was read in that tree on 5 Dec 2026, evening, with every file in the task folder.
+- Not run: the stock and charge statements, and what the server does today on a second press, are from reading the code and the tests. Context7 could not connect (proxy 403); nothing here depends on a library.
+- No sign-in words, keys, links or customers' data: POD-1001, “Cairo Print House” and the prices are made up. Nothing was posted, committed or pushed; `src/` and `public/` were not edited.

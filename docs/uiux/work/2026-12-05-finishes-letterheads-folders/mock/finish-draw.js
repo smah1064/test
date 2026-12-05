@@ -36,9 +36,11 @@
     // foil on light papers: one outline colour for every metal (ds-check-customer 2.3), none on the black card
     foilLine: '#4a5160', foilOutline: 1.5,
     // raised = the lift edge: the shape's outline once more, 2 px right and 2 px down, under the shape (ds-check-customer 2.1)
-    lift: 'rgba(23,26,33,.6)', liftDark: 'rgba(255,255,255,.7)', liftBy: 2, liftBySmall: 1,
-    // hot foil's pressed-in line: 1 px, 1.5 px inside the edge; raised foil's light rim: 1 px inside the top and left edge
-    press: 'rgba(23,26,33,.35)', pressDark: 'rgba(0,0,0,.5)', pressIn: 1.5, pressLine: 1, rim: 'rgba(255,255,255,.9)',
+    // (on the black card .35: 3.21 : 1 on the card and still told from the halo and from a foil; ds-check-customer 7.2 A2)
+    lift: 'rgba(23,26,33,.6)', liftDark: 'rgba(255,255,255,.35)', liftBy: 2, liftBySmall: 1,
+    // hot foil is the fill to its edge with one 1 px shade just inside the top and left edges (light papers only; nothing on
+    // the black card); raised foil has a light rim in the very same band (ds-check-customer 7.2 A9)
+    press: 'rgba(23,26,33,.35)', rim: 'rgba(255,255,255,.9)',
     // the size floor (ds-check-customer 2.1): by the part's shorter side on screen
     floorFlat: 12, floorMark: 28, mark: 8,
     // the "no finishes here" band: today's hatch (editor.js 5511); alpha .9 on cream and kraft is proposed (ds-check 2.3 point 4)
@@ -139,14 +141,6 @@
     cx.drawImage(b, 0, 0, w, h);
     return cv;
   }
-  /** The shape shrunk by r (what is left r px inside every edge). */
-  function eroded(ink, w, h, k, r) {
-    const all = scratch(w, h, k);
-    all.cx.fillStyle = '#000';
-    all.cx.fillRect(0, 0, w, h);
-    return minus(ink, grown(minus(all.cv, ink, w, h, k), w, h, k, r), w, h, k);
-  }
-
   // ---------- the foil fills ----------
   /** The CSS gradient line for an angle over a box (the CSS rule: the line passes the centre, its length reaches the corners). */
   function gradLine(r, deg) {
@@ -348,12 +342,11 @@
       fill.cx.drawImage(ink, 0, 0, w, h);
       x.drawImage(fill.cv, 0, 0, w, h);
       if (tier !== 'flat') {
-        if (p.raised) {
-          x.drawImage(filled(minus(ink, shifted(ink, w, h, k, 1, 1), w, h, k), w, h, k, LOOK.rim), 0, 0, w, h);
-        } else {
-          const ring = minus(eroded(ink, w, h, k, LOOK.pressIn), eroded(ink, w, h, k, LOOK.pressIn + LOOK.pressLine), w, h, k);
-          x.drawImage(filled(ring, w, h, k, dark ? LOOK.pressDark : LOOK.press), 0, 0, w, h);
-        }
+        // the band just inside the top and left edges (the shape minus itself moved 1 px right and down): lit on a raised
+        // foil, shaded on a hot foil; a hot foil on the black card is the fill alone
+        const inner = () => minus(ink, shifted(ink, w, h, k, 1, 1), w, h, k);
+        if (p.raised) x.drawImage(filled(inner(), w, h, k, LOOK.rim), 0, 0, w, h);
+        else if (!dark) x.drawImage(filled(inner(), w, h, k, LOOK.press), 0, 0, w, h);
       }
     }
     if (tier === 'mark' && o.mark !== false) markOn(x, src.box.x, src.box.y, p.id, { paper: paper.id });
@@ -391,7 +384,8 @@
       fill.cx.globalCompositeOperation = 'destination-in';
       fill.cx.drawImage(ink, 0, 0, w, h);
       x.drawImage(fill.cv, 0, 0, w, h);
-      if (!p.raised) x.drawImage(filled(minus(ink, eroded(ink, w, h, k, 1), w, h, k), w, h, k, dark ? LOOK.pressDark : LOOK.press), 0, 0, w, h);
+      // hot foil, as in paint(): one 1 px shade inside the top and left edges on light papers, nothing on the black card
+      if (!p.raised && !dark) x.drawImage(filled(minus(ink, shifted(ink, w, h, k, 1, 1), w, h, k), w, h, k, LOOK.press), 0, 0, w, h);
     }
     if (p.raised) {
       // rim at (-1, -1) and shadow at (+1, +1), outside the shape only (gloss-draw.js shine()); on black a pale rim replaces the shadow

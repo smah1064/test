@@ -52,7 +52,7 @@
 /* raised (3D raised gloss, raised foil): the lift edge, 2 px right and 2 px down */
 .finish-mark[data-pass^="raised"] { box-shadow: 2px 2px 0 0 var(--finish-lift); }
 /* on the black card (a canvas overlay only): the disc stays white, the lift turns light */
-.finish-mark.on-black { --finish-lift: rgba(255, 255, 255, .7); }
+.finish-mark.on-black { --finish-lift: rgba(255, 255, 255, .35); }
 /* a mark and its name, wherever a finish is named (legend, chip, meter row, check line, a dashboard line) */
 .finish-named { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .finish-named > .finish-mark { margin-inline-end: 0; }

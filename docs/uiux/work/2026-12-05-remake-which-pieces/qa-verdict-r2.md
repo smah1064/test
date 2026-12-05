@@ -74,3 +74,38 @@ The two must-fixes are about wording; the layout needs no redesign.
    - There is one focus ring.
    - A name breaks mid-name in the note (issue 5) and the Latin comma lands on the wrong side in English (issue 6).
 6. **The 200-name gap:** no frame promises more than 200, but the frames rely on names of delivered items (issue 13).
+
+## Re-confirmation after the fix round (5 Dec 2026)
+
+**Verdict: pass.** Every must-fix, the build-note point and the five should-fixes are fixed in the frames and the spec, and nothing around them broke. Nothing is left to fix. Two notes stay notes.
+
+How I checked: I opened the re-shot frames r20–r29 (33 files) side by side and zoomed on the hints, the brackets and the maker's photo line. I also grepped the spec.
+
+**Must-fix and build note**
+1. Issue 1, the hint copies rule: met. r25 and r29-thumb both read «العميل اختار: الصور ٧، ١٢», with no copies. The copies show only per photo («٣ نسخ» under photo 12) and in Management's total line «صورتين (نسختين) من ٣٦ (٧، ١٢)». This matches spec §11 "Copies rule".
+2. Issue 2, «أسماء» in the tables: met. `grep -c أسامي ux-spec.md` = 0.
+3. Issue 3, the build note: met. §11 "For the build note" carries the pre-fill from her pick, the "starts at 1" rule (only for a photo Management ticks newly, and at the check), and the names gap (none after shipping, the first 200 before).
+
+**Should-fixes**
+- Issue 5: met. In r29-long, «عبد الرحمن محمد إبراهيم السيد الشرقاوي» starts its own line, the brackets sit on the first and last name, and nothing breaks mid-name.
+- Issue 6: met. In r21-en-360-scrolled the line reads «يوسف عادل، منى سامي».
+- Issue 7: met. r23 shows the three steps ending at «بتتعمل تاني» (4:37, 4:52, 5:10 pm).
+- Issue 8: met. The failed thumbnail is photo 21 (r22-ar-360-scrolled). Photo 12 is at 1 of 3 (r22-ar-360), and photo 30 «نسختين» is unticked (r22-ar-360-unticked).
+- Issue 9: met. r27-end is now a 720 × 1280 shot (360 × 640 at 2x) with its own content, and its checksum differs from r27.
+
+**Ruling 21f (r26)**
+- Arabic: «الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم).»
+- English: "Only these photos are remade: 7 (10 × 15 cm), 12 (13 × 18 cm)."
+- In both languages the bracket gives the size only, and neither has «×١». The «×١» left in the spec belongs to the R1 size lines («أسود M ×١») and is correct there.
+
+**Nothing broke**
+- Bare photo numbers «٧، ١٢» take the line's direction in r22, r25 and r29.
+- The names' inline boxes hold in r29-long.
+- r28's queue line reads «يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)».
+
+**Notes (no owner action)**
+- In r26-photos-ar-360, WhatsApp wraps the last bracket so that «سم).» falls on the next line.
+- In r26-names-en-360 (issue 14), WhatsApp also wraps between «منى» and «سامي».
+- The phone wraps this plain text, so the design can't control it.
+
+Context7 was not needed (it is unreachable through the proxy in this session).
