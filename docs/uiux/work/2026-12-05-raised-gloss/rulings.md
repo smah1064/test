@@ -19,7 +19,7 @@ The QA verdict was **fail, fixable in one redraw round** (`qa-verdict.md`, 36 fi
 10. **New state:** "gloss on, nothing glossed yet" is drawn as a new frame `g02c` (#306 point 10). **New check:** gloss over a photo is a stop; the UX designer adds its wording.
 11. **Every "must fix" and "should fix" of `qa-verdict.md` and every "must fix before Management sees it" of `ds-consistency.md` is done in this round.** Where the two files disagree, this file wins, then the addendum.
 
-## Second sheet: the black card and "let our team place the gloss" (5 Dec, 05:30 Cairo)
+## Second sheet: the black card and "let our team place the gloss" (5 Dec, 05:27 Cairo)
 
 Management's decisions behind it: a matte black card from launch; yes to "let our team place the gloss"; gloss adds no extra days (`owner-answers.md`). Rulings on the UX designer's questions (`ux-spec-2.md`), all the team's readings until he says yes on the sheet:
 
