@@ -430,9 +430,13 @@
     const put = (cv) => x.drawImage(cv, 0, 0, w, h);
     const inInk = (s) => { s.cx.globalCompositeOperation = 'destination-in'; s.cx.drawImage(ink, 0, 0, w, h); s.cx.globalCompositeOperation = 'source-over'; return s.cv; };
     const big = Math.min(src.box.w, src.box.h) >= ST.bevelFrom;
+    // v3.1 (ruling 29, second round): a raised clear gloss drawn at a close-up's size (the card is 400 px or more across) is drawn crisp:
+    // a dark outline all round, a hard narrow shadow, a bright rim towards the light and a hard-edged bluish-white streak inside the letters
+    const isCrisp = !dark && p.clear && p.raised && card.w >= 400;
+    if (isCrisp) put(filled(minus(grown(ink, w, h, k, 0.8), ink, w, h, k), w, h, k, 'rgba(10,16,32,.55)'));
     // where the light is: the shadow falls away from it, the lit edge faces it
     const side = light < 0.34 ? 1 : light > 0.66 ? -1 : 0;              // +1: light at the left, shadow to the right
-    const by = dark ? ST.shadowBy : ST.shadowLBy;
+    const by = dark ? ST.shadowBy : ST.shadowLBy * (card.w >= 400 && p.clear && p.raised ? 1.4 : 1);
     const sh = { x: side * by, y: side ? 1 : by };
     const lit = { x: -side, y: -1 };
     const f = p.clear ? null : FOILS[p.colour];
@@ -489,8 +493,8 @@
       const s = scratch(w, h, k);
       if (!dark) {
         s.cx.save();
-        s.cx.shadowColor = ST.shadowL;
-        s.cx.shadowBlur = ST.shadowLBlur * k;
+        s.cx.shadowColor = isCrisp ? 'rgba(10,16,32,.9)' : ST.shadowL;
+        s.cx.shadowBlur = isCrisp ? 0 : ST.shadowLBlur * k;
         s.cx.shadowOffsetX = (w + 2000 + sh.x) * k;
         s.cx.shadowOffsetY = sh.y * k;
         s.cx.drawImage(ink, -(w + 2000), 0, w, h);
@@ -530,15 +534,27 @@
       const tone = metal ? f.stops[0] : '#ffffff';
       const rgb = [1, 3, 5].map((i) => parseInt(tone.slice(i, i + 2), 16)).join(',');
       const c = (al) => 'rgba(' + rgb + ',' + al + ')';
-      const crisp = (al) => [[0, c(0)], [0.2, c(al * 0.4)], [0.35, c(al)], [0.65, c(al)], [0.8, c(al * 0.4)], [1, c(0)]];
+      const crispP = (al) => [[0, c(0)], [0.2, c(al * 0.4)], [0.35, c(al)], [0.65, c(al)], [0.8, c(al * 0.4)], [1, c(0)]];
       if (p.clear && !dark) {
         // clear gloss on a light paper: dark flanks, a soft sweep, a crisp near-white streak and a thin twin beside it
         const kind = p.raised ? 'raised' : 'flat';
         const dk0 = 'rgba(12,18,34,0)', dkA = 'rgba(12,18,34,' + ST.flankL[kind] + ')';
         put(inInk(along(hwS * 0.75, [[0, dk0], [0.16, dkA], [0.34, dk0], [0.66, dk0], [0.84, dkA], [1, dk0]])));
-        put(inInk(along(hwS, [[0, c(0)], [0.5, c(ST.sweepL[kind])], [1, c(0)]])));
-        put(inInk(along(hwB * (p.raised ? 1.7 : 1.15), crisp(ST.streakL[kind]))));
-        put(inInk(along(hwB * 0.35, crisp(ST.streakL[kind] * ST.twinL), hwB * 1.9)));
+        if (isCrisp) {
+          const hard = (al) => [[0, 'rgba(228,236,255,0)'], [0.27, 'rgba(228,236,255,0)'], [0.29, 'rgba(228,236,255,' + al + ')'], [0.71, 'rgba(228,236,255,' + al + ')'], [0.73, 'rgba(228,236,255,0)'], [1, 'rgba(228,236,255,0)']];
+          // one hard band through the word itself (a close-up shows one part: the band crosses it where `light` says, 25 to 75% along)
+          if (lamp[0] === 0) {
+            const bx = src.box.x + (0.25 + 0.5 * light) * src.box.w, by = src.box.y + src.box.h / 2;
+            const off = (bx - cx0) * nx + (by - cy0) * ny;
+            put(inInk(along(hwS * 0.6, [[0, c(0)], [0.5, c(0.12)], [1, c(0)]], off)));
+            put(inInk(along(hwB * 1.1, hard(0.95), off)));
+            put(inInk(along(hwB * 0.3, hard(0.75), off + hwB * 1.6)));
+          }
+        } else {
+          put(inInk(along(hwS, [[0, c(0)], [0.5, c(ST.sweepL[kind])], [1, c(0)]])));
+          put(inInk(along(hwB * (p.raised ? 1.7 : 1.15), crispP(ST.streakL[kind]))));
+          put(inInk(along(hwB * 0.35, crispP(ST.streakL[kind] * ST.twinL), hwB * 1.9)));
+        }
       } else if (p.clear) {
         const sw = dark ? (p.raised ? ST.sweepDarkRaised : ST.sweepDarkFlat) : p.raised ? ST.sweepRaised : ST.sweepFlat;
         const bd = dark ? (p.raised ? ST.bandDarkRaised : ST.bandDarkFlat) : p.raised ? ST.bandRaised : ST.bandFlat;
@@ -550,7 +566,7 @@
         const dk = flankA.replace(/[\d.]+\)$/, '0)');
         if (f.kind !== 'flat') put(inInk(along(hwS * 1.5, [[0, dk], [0.2, flankA], [0.36, dk], [0.64, dk], [0.8, flankA], [1, dk]])));
         put(inInk(along(hwS, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : strong ? ST.metalSweep : ST.foilSweep)], [1, c(0)]])));
-        const s = strong ? along(hwB * 1.15, crisp(ST.metalStreak)) : along(hwB, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : metal ? ST.foilBand : 0.6)], [1, c(0)]]);
+        const s = strong ? along(hwB * 1.15, crispP(ST.metalStreak)) : along(hwB, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : metal ? ST.foilBand : 0.6)], [1, c(0)]]);
         if (f.kind === 'glitter') {
           s.cx.fillStyle = '#ffffff';
           for (let ty = src.box.y; ty < src.box.y + src.box.h; ty += f.tile) {
