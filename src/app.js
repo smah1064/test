@@ -1488,7 +1488,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       method: d.method || 'print', process: (item && item.process && item.process !== 'embroidery' && d.method !== 'embroidery' ? item.process : null) || d.process || (product && product.process) || null,
       ...(embSideOf(d) ? { embSide: embSideOf(d) } : {}),
       sides: d.kind === 'book' ? [] : gloss.proofSides(d).map(side), // ed: raised gloss (#306): a gloss layer is no side of the proof (it shows on its printed side)
-      ...(gloss.proofSummary(d) ? { gloss: gloss.proofSummary(d) } : {}), // ed: raised gloss (#306): the summary's gloss and lamination rows
+      ...(gloss.proofSummary(d) ? { gloss: gloss.proofSummary(d, { product, urlOf: (g) => `/files/designs/${d.id}/${g.id}-proof.png?v=${d.version || 1}` }) } : {}), // ed: raised gloss (#306): the summary's gloss and lamination rows, and a side with gloss and no print
       ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}&${pagesQuery(d)}`) } : {}),
       ...(list ? { merge: { count: d.merge.count, columns: list.columns, sample: list.rows.slice(0, 3) } } : {}),
       ...(d.kind === 'photoset' ? { photos: d.photos.map((p) => ({ n: p.n, size: p.size, copies: p.copies, orientation: p.orientation, dpi: p.dpi, url: `/files/designs/${d.id}/photos/${p.n}.jpg?v=${d.version || 1}` })), options: d.options || null } : {}),

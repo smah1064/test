@@ -4577,7 +4577,7 @@
     const checks = (pf && pf.checks) || [];
     const rank = { fail: 0, warn: 1, info: 2 };
     const list = checks.slice().sort((a, b) => (rank[a.level] ?? 3) - (rank[b.level] ?? 3));
-    const sideName = (id) => { const s = rvSides(item).find((x) => x.id === id); return s ? tr(s.name) : id; };
+    const sideName = (id) => { const s = rvSides(item).find((x) => x.id === id) || ((proofOf(item).gloss || {}).bare || []).find((x) => x.id === id); return s ? tr(s.name) : id; }; // ed: raised gloss (#306): a side with gloss and no print is named too (its warning read "back: …")
     return `
       <section class="rv-box rv-checks-box">
         <h3>${esc(t('rv.checks'))} ${pf && pf.status ? `<span class="rv-pf rv-pf-${esc(pf.status)}">${esc(t('rv.pf.' + pf.status))}</span>` : ''}</h3>
