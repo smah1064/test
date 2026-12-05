@@ -156,3 +156,87 @@ Keep «اختار قطعة واحدة على الأقل.» only for an empty lis
 and report card name the pieces) · 6 («أنهي قطعة؟» / «أنهي قطع؟») · 7 (the "follows from your decision" box).
 
 Nothing else edited. No commit.
+
+## Re-confirmation after the fixes (5 Dec, evening)
+
+Read: ux-spec §10, rulings 15–16, notes G/F/H "Fixes after the QA verdict", cards.md. Opened every new and re-shot frame. Pulled the
+61 pictures out of index.html and matched each one to its frame file by its pixels. Read all 27 sheet pages at phone width
+(390 px).
+
+**Verdict: PASS WITH FIXES.** The design itself is right now. What is left is mostly in the sheet: four must-fixes for the
+sheet and one frame glitch.
+
+**My 26 issues.** Done: 1–17, 20, 21, 23, 24, 26. Settled by a ruling: 18 (15d, 10.10), 22 (10.10), 25 (15h, main chat with
+Management's OK). Still open: 19 (`.jl-redo` 4.2:1). It is listed for the main chat in the card notes, but the
+design-system specialist has not named the token yet; that stays a should-fix.
+
+### R-items
+R1. **Sheet, R0 page 15 of 15.** The box "Follows from your decision of 5 Dec; say if not" and "Your decision also covers"
+come after 14 pages of pictures. Management will not reach them. Put them on R0's first page, right after the six steps, and
+the pictures after. **Sheet assembler / chief of staff. Must-fix.**
+
+R2. **Sheet, R0 "AFTER Operations, no «علينا إحنا», no amount".** The picture is `r5-ops-ar-360`, which is byte-identical to
+`r3-step-ar-360` (same md5). It shows the top of the box, with no radio and no charge, so it proves nothing about Operations.
+Use `r5-opsend-ar-360`. **Assembler. Must-fix.**
+
+R3. **R4 step 1 "the printer pays, «الحساب: مفيش…»".** The picture is `r3-step-ar-360`, where the charge line is out of view.
+Use `r3-stepend-ar-360`. **Card writer, assembler. Must-fix.**
+
+R4. **R4 step 2 `r4-us-ar-1366` (cut).** «الحساب علينا: +٧٠ ج.م.», the point of the card, prints at about 8 px on the sheet. Have G
+shoot `r4-usend-ar-360` (Management, «علينا إحنا», scrolled to the foot) and use it. Keep the caption «لو الإدارة اختارت «علينا
+إحنا»» on the figure itself, not only in the small print. **Designer G, assembler. Must-fix.**
+
+R5. **`r12-card-shipped-one-ar/en-360` (R0 more pictures).** An injection glitch. "3:00 pmCourier: Bosta" runs together (Arabic
+«٣:٠٠ م» + «شركة» reads «مشركة»), and the courier line then shows twice. One sentence, then the muted courier line once.
+**Designer F. Must-fix.**
+
+R6. **Computer cuts at about 6–9 px, unreadable on a phone.** `r11-form-ar-1366`, `r2-report-en-1366`, `r13-en-1366`,
+`r16-check-ar-1366`, `r17-second-en-1366` (R0 and R1), `r18-card-en-1366`, `r18-step-en-1366`, `r8-short-ar-1366`; `r3-step-ar-1366`
+is about 9 px. None of them shows anything the phone frames don't. Take them off the sheet ("the computer twins are in the
+folder"). The one exception is r8, which has no phone twin: cut it to the box's lower half (the «مرتين…» line, the blank-short
+line, the buttons) or use `r8-shortend-en-360`. **Assembler. Should-fix.**
+
+R7. **R0 length (15 pages, about 36,000 px).** Too long for a phone. Keep these on R0:
+- the six steps' BEFORE/AFTER: r10, r11-form, r11-card, r2-report, r1, r3-step, r13-before, r13, r12-item-one, r15, r16;
+- four from "More pictures", for the rules they show: r5-opsend (Operations), r7-packs (box b), r9-refused,
+  r12-item-many (several pieces, captioned «عينة: ٣ قطع»).
+
+Move everything else into the folder list by name, not as pictures: r11-error, one-line, packs, r2-row, r3b, r6, r8,
+r9-none, r12-report, the shipped frames, card-many, email-many, r17-en and every twin. That brings R0 to about 6 pages, and
+nothing he must see is lost. **Chief of staff / assembler. Should-fix.**
+
+R8. **Figure captions.** "Sample" and "if" captions live only in the small print. Put them on the figure itself:
+- «عينة: ٣ قطع» on the -many figures;
+- «لو ده حصل في أول فحص» on the two r18b figures (R1 step 3);
+- «عينة: ٥ مجات» on the one-line figure.
+
+**Assembler. Should-fix.**
+
+R9. **r18-step total «هتتعمل تاني: قطعة واحدة من ١» / "1 piece of 1" (question 6).** Reword it. When the step shows only
+remade lines, use a key `remake.totalRemade`:
+- one of one: «هتتعمل تاني: القطعة دي» / "To be made again: this piece";
+- otherwise: «هتتعمل تاني: {pieces} من الـ{of} اللي رجعوا» / "To be made again: {pieces} of the {of} that came back".
+
+Re-shoot r18-step-ar-360 and r18-step-en-1366, and quote the new words in R1 step 2. **UX designer, designer H, card writer.
+Should-fix.**
+
+R10. **Box (a), card R0 and spec 10.7.** «كل اللي القطعة خدته من المخزن، من أي نوع» / "what the item took, of any kind" puts
+blanks and production supplies under one phrase, and §10.9 itself says a remake touches the item's blanks only. Say
+«الخامات السادة بتاعة القطع اللي بتتعاد بس… النهارده بتتسجل كل الخامات السادة بتاعة القطعة هالك (٢٣ تيشيرت سادة عشان تيشيرت
+واحد)» / "only the remade pieces' blanks … today every blank of the item (23 blank T-shirts for one shirt)". That follows the
+owner's rule of 3 Dec. **UX designer, card writer. Should-fix.**
+
+R11. **R1 "If no".** It says «the printer is charged for all of it when we pay», but we are the ones charged. Write "and when
+we pay, we are charged for all of it". **Card writer. Should-fix.**
+
+R12. **R2 "Your yes also covers".** It holds only the "no picture yet" sentence. Move that sentence to the small print and
+put the search over 10 and the printer's names list there (as §10.1). **Card writer. Should-fix.**
+
+**The rest is confirmed.**
+- **One story, one timeline:** the dates in r1–r18b, r12 and r14 match §10.12. r16/r17/r18 carry no date, and the card
+  gives them.
+- **Questions:** R1–R4 are clean yes/no questions, each with a recommendation and an effort. R2 says "picture first".
+- **BEFORE/AFTER tags:** right on every figure.
+- **Owner's rules:** in the new words, the cards have no «خامة سادة» (r7, `house.paysHouseNoBlank`). «المطبعة/الورشة» is used
+  throughout. Operations sees no charge (r5-opsend; R4 says so). I found no «مورد», no cash on delivery and no in-house
+  printing.
