@@ -30,3 +30,12 @@ Management's decisions behind it: a matte black card from launch; yes to "let ou
 16. **A team item's checkout proof has one tick;** the second tick (the gloss) comes on the proof she approves after the team places it.
 17. **No days are promised anywhere** (his "B"). The wait for her approval of the team's proof is his decision on the sheet (F7).
 18. **The computer panel's heading** follows the approved pictures in each language: Arabic «لمعة الوش الأمامي» / «لمعة الوش الخلفي» / «لمعة الغلاف», English "Front gloss" and its like. The checker raised the difference from the spec's «لمعة الأمام» (5 Dec, 05:37 Cairo); the pictures are what Management said yes to, so they win, and the build file already says so.
+
+## Rulings for the second sheet's redraw (5 Dec, 06:00 Cairo)
+
+19. **No delivery date on a team item's order page before she approves.** On t03a to t03d the order-level "expected by {date}" line is not shown (with the tracking card), because a date promised before her approval may not hold; the normal lines come back after she approves. The checkout (t02c) keeps the real delivery choices as the site has them today: whether a team item's date there should count from her approval is a question for Management on the sheet, not ours to settle.
+20. **Prices stay as drawn** (front-only 150 + 180 + 100 = 430; black 200 + 40 = 240, + 230 = 470; 430 and 260 on c02). The sheet's text prints the sum under each group of pictures, so the three "430" are never left unexplained.
+21. **The product sheet on t01a and t01b is at most 62dvh**, scrolling inside, with the card still visible above it; the frame is taken scrolled to the "Who places the gloss?" row.
+22. **Messages on the stage use one container:** a one-line message in the pill's slot (b02a, t02a) is drawn exactly as the approved inside note of the first sheet (g09c): same slot, size, weight and colour in both; a box with a button (t01c, c01b) keeps the white card of the approved meter. The build file names this once.
+23. **English chips, t01:** "I'll place it" / "Our team places it +EGP 100" (ux-spec-2, changes §4), two columns; one column for that row in both languages only if the English still takes three lines.
+24. **Every high and medium finding of ds-consistency-2.md marked "UI designer" is fixed in this one round;** low ones where cheap. b04b also comes as four crops of at most 360 x 780 (finding 13), t05a the same way.
