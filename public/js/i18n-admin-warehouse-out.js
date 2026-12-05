@@ -18,7 +18,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.madeHead': ['Work made at printers & workshops is not here:', 'الشغل اللي بيتعمل عند المطابع والورش مش هنا:'],
   'wh.out.madeRule': ['its blanks leave with “Send to printer or workshop” on a hand-over slip, and its card has no “Issue” button.', 'خامته السادة بتخرج مع «إرسال للمطبعة/الورشة» على إيصال تسليم، ومفيش «اصرف» على كارته.'],
   'wh.out.madeGo': ['Going to printers & workshops', 'رايحة للمطابع والورش'],
-  'wh.out.shelfFor': ['Shelf {shelf} · {n} reserved for it', 'على الرف {shelf}، محجوزين ليه {n}'],
+  'wh.out.shelfFor': ['Shelf {shelf} · reserved for it: {pcs}', 'على الرف {shelf}، المحجوز ليه: {pcs}'],
   'wh.out.shelfOnly': ['Shelf {shelf}', 'على الرف {shelf}'],
   'wh.out.ready': ['Ready to issue', 'جاهز للصرف'],
   'wh.out.waiting': ['Waiting for its blank', 'مستني الخامة السادة'],
@@ -105,7 +105,7 @@ Object.assign(window.POD_STRINGS, {
   'wh.out.bulkGo': ['Issue', 'اصرف'],
   'wh.out.bulkNoItem': ['Choose the item first (or scan its label).', 'اختار الصنف الأول (أو امسح الملصق).'],
   'wh.out.bulkNoQty': ['Write how many (more than 0).', 'اكتب الكمية (أكتر من صفر).'],
-  'wh.out.bulkDone.house': ['{no}: {what} to {name}', '{no}: {what} لـ{name}'],
+  'wh.out.bulkDone.house': ['{no}: {what} to {name}', '{no}: {what} لـ\u00a0{name}'],
   'wh.out.bulkDone.packing': ['{no}: {what} to our packing', '{no}: {what} للتغليف عندنا'],
   'wh.out.bulkDone.back': ['{no}: {what} back from {name}', '{no}: {what} رجعت من {name}'],
   // ---------- The latest notes ----------

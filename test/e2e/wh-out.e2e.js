@@ -186,7 +186,7 @@ test('the look, as the picture: going to packing, made work not here, one note w
     assert.match(g1, new RegExp(`${I.g1.no} · ${re(A ? GA.name.ar : GA.name.en).source}`));
     assert.match(g1, A ? /× ٢/ : /× 2/);
     assert.match(g1, A ? /مدفوع · سادة: من غير طباعة/ : /Paid · Plain: no printing/);
-    assert.match(g1, A ? /على الرف ٥، محجوزين ليه ٢\s*جاهز للصرف/ : /Shelf 5 · 2 reserved for it\s*Ready to issue/);
+    assert.match(g1, A ? /على الرف ٥، المحجوز ليه: قطعتين\s*جاهز للصرف/ : /Shelf 5 · reserved for it: 2 pieces\s*Ready to issue/);
     assert.match(await card(page, I.g1).locator('[data-wh-out-issue]').textContent(), A ? /اصرف ٢/ : /Issue 2/);
     assert.match(await card(page, I.g3).textContent(), A ? /مستني الخامة السادة\s*على الرف ٥، في قائمة الشراء/ : /Waiting for its blank\s*Shelf 5 · on the “to buy” list/);
     assert.match(await card(page, I.g3).locator('[data-wh-out-issue]').textContent(), A ? /اصرف برضه/ : /Issue anyway/);
@@ -282,7 +282,7 @@ test('Management issues three orders on one note to our packing table (one waiti
   await page.selectOption('#wh-root [data-wh-out-bulk="key"]', { label: 'فيلم DTF رول 60 سم' });
   await page.fill('#wh-root [data-wh-out-bulk="qty"]', '١');
   await page.click('#wh-root [data-wh-out-bulk-go]');
-  await toast(page, /BLK-0001: .*لـمطبعة القاهرة/);
+  await toast(page, /BLK-0001: .*لـ\s?مطبعة القاهرة/);
   await page.waitForFunction(() => /BLK-0002/.test(document.querySelector('#wh-root .wh-o-bulk h2').textContent));
   assert.strictEqual(await shelfOf(M.film, ''), 2);
   assert.match(await text(page, '#wh-root .wh-o-latest'), /BLK-0001[\s\S]*مطبعة القاهرة/);

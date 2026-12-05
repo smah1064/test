@@ -302,7 +302,7 @@ window.AdminWarehouseOut = (() => {
   function lineInner(e, k) {
     const s = stateOf(e);
     if (!s) return '';
-    const { l: l1, qty, many, shelf } = about(e, k);
+    const { m, l: l1, qty, many, shelf } = about(e, k);
     // (#215: a piece of several sizes × colours: the shelf of all its lines.)
     const l = l1 && many ? { ...l1, shelf } : l1;
     const qtyOk = k.seesQty() && l && l.shelf != null;
@@ -318,7 +318,7 @@ window.AdminWarehouseOut = (() => {
     // the production card says the same, its blanks then leaving on the hand-over slip.)
     if ((s === 'waiting' || s === 'sendWaiting') && many) return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(shortSaid(e, k))}</span>${elsewhereSaid(e, k)}`;
     if (s === 'waiting' || s === 'sendWaiting') return `${k.tag(k.t('wh.out.waiting'), 'amber')} <span>${k.esc(qtyOk ? k.t('wh.out.waitShelf', { shelf: k.num(l.shelf) }) : k.t('wh.out.waitBuy'))}</span>${elsewhereSaid(e, k)}`;
-    return `${qtyOk ? `<span>📦 ${k.esc(qty != null ? k.t('wh.out.shelfFor', { shelf: k.num(l.shelf), n: k.num(qty) }) : k.t('wh.out.shelfOnly', { shelf: k.num(l.shelf) }))}</span> ` : '📦 '}${k.tag(k.t('wh.out.ready'), 'green')}`;
+    return `${qtyOk ? `<span>📦 ${k.esc(qty != null ? k.t('wh.out.shelfFor', { shelf: k.num(l.shelf), pcs: m && m.unit !== 'piece' ? k.num(qty) : counted(k, qty, 'pcs') }) : k.t('wh.out.shelfOnly', { shelf: k.num(l.shelf) }))}</span> ` : '📦 '}${k.tag(k.t('wh.out.ready'), 'green')}`;
   }
   /**
    * The buttons of a card: «اصرف ٢» / «اصرف برضه» / «استخدم الجاهزة»; nothing for the workshop's blank, nor for a made
