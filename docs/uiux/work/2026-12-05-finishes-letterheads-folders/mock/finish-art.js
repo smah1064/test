@@ -182,6 +182,10 @@
     const hide = o.hide || [];
     const res = {};
     if (o.bg) { ctx.fillStyle = paper.hex; ctx.fillRect(x, y, art.w, art.h); }
+    // v3 (ruling 29): in the preview's still on a light paper the sheet falls off from the light, so every ink is drawn first, then the
+    // light's shade multiplies the card, then the finishes go on (a gloss streak is brighter than the paper beside it)
+    const shaded = view === 'still' && !paper.dark && o.shade !== false;
+    const later = [];
     art.parts.forEach((p) => {
       if (hide.indexOf(p.id) >= 0) return;
       const passId = view === 'art' ? null : passes[p.id];
@@ -197,10 +201,15 @@
         ctx.restore();
       }
       if (!pass || p.kind === 'photo') return;
+      if (shaded) { later.push([p, pass]); return; }
       res[p.id] = view === 'still'
         ? FD.still(ctx, p.mask, pass.id, { paper: paper.id, k: art.k, x, y, light: o.light, card: { x, y, w: art.w, h: art.h } })
         : FD.paint(ctx, p.mask, pass.id, { paper: paper.id, k: art.k, x, y, mark: o.marks });
     });
+    if (shaded) {
+      FD.shade(ctx, { light: o.light, card: { x, y, w: art.w, h: art.h } });
+      later.forEach((q) => { res[q[0].id] = FD.still(ctx, q[0].mask, q[1].id, { paper: paper.id, k: art.k, x, y, light: o.light, card: { x, y, w: art.w, h: art.h } }); });
+    }
     return res;
   }
   /** The "no finishes here" bands: the edge all round, and on a folder the spine with its margin each side. */

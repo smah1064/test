@@ -380,8 +380,36 @@
     bevelShade: 'rgba(16,24,40,.28)', bevelShadeBlack: 'rgba(0,0,0,.4)',
     lamps: [[-0.42, 0.6], [0, 1], [0.42, 0.6]],   // the light is a row of lamps: the streak comes back every .42 of the card's width, weaker
     sheenFlat: 0.14, sheenRaised: 0.10, sheenReach: 0.6,   // clear gloss on light papers: a white sheen from the lit end (shows on the ink)
-    holoShine: ['#f4a39a', '#f2cf5b', '#7fd3a0', '#8fa6f5', '#c39af0'], holoPeriod: 30
+    holoShine: ['#f4a39a', '#f2cf5b', '#7fd3a0', '#8fa6f5', '#c39af0'], holoPeriod: 30,
+    // v3 (ruling 29, ds-check-customer 9): the look on LIGHT papers. The sheet itself falls off from the light to a soft grey (shade()),
+    // clear gloss is a deep film with a crisp near-white streak between two dark flanks and a thin second reflection, raised parts
+    // carry a hard shadow, and a metal swings from near-white (under a lamp) to dark (between lamps). The black card keeps v2's numbers.
+    shade: { near: [0.962, 0.966, 0.976], far: [0.74, 0.765, 0.82], reach: 0.78 },
+    lampsLight: [[-0.34, 0.8], [0, 1], [0.34, 0.8]],
+    glazeL: '8,14,32', glazeLFlat: [0.12, 0.22], glazeLRaised: [0.2, 0.34],
+    sweepL: { flat: 0.16, raised: 0.2 }, streakL: { flat: 0.9, raised: 1 }, flankL: { flat: 0.26, raised: 0.34 }, twinL: 0.55,
+    shadowL: 'rgba(12,18,34,.62)', shadowLBy: 1.5, shadowLBlur: 0.5,
+    metalBase: { silver: 0.5, gold: 0.1, rosegold: 0.14 },      // a dark veil over the metal's fill: the metal away from the lamps
+    metalFlank: { silver: 0.5, gold: 0.24, rosegold: 0.28 }, metalSweep: 0.8, metalStreak: 1
   };
+  /**
+   * v3: the sheet under the light (light papers only). Multiplies the whole card by a soft grey that is lightest at the lamp's place and
+   * falls off along the lean of the streaks, so the paper is never one flat white and a highlight on a glossed part has something to be
+   * brighter than. Call it after the inks and before the finishes. o: { light, card: { x, y, w, h } }.
+   */
+  function shade(ctx, o) {
+    const c = o.card, light = o.light == null ? SHINE.bandAt : o.light, S = ST.shade;
+    const a = (SHINE.bandDeg * Math.PI) / 180, nx = Math.cos(a), ny = Math.sin(a);
+    const cx0 = c.x + light * c.w, cy0 = c.y + c.h / 2, hw = ST.shade.reach * c.w;
+    const g = ctx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
+    const mix = (t) => 'rgb(' + [0, 1, 2].map((i) => Math.round(255 * (S.far[i] + (S.near[i] - S.far[i]) * t))).join(',') + ')';
+    [[0, 0], [0.2, 0.28], [0.36, 0.78], [0.5, 1], [0.64, 0.78], [0.8, 0.28], [1, 0]].forEach((q) => g.addColorStop(q[0], mix(q[1])));
+    ctx.save();
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = g;
+    ctx.fillRect(c.x, c.y, c.w, c.h);
+    ctx.restore();
+  }
   function still(ctx, mask, passId, o) {
     o = o || {};
     const p = passOf(passId);
@@ -404,14 +432,15 @@
     const big = Math.min(src.box.w, src.box.h) >= ST.bevelFrom;
     // where the light is: the shadow falls away from it, the lit edge faces it
     const side = light < 0.34 ? 1 : light > 0.66 ? -1 : 0;              // +1: light at the left, shadow to the right
-    const sh = { x: side * ST.shadowBy, y: side ? 1 : ST.shadowBy };
+    const by = dark ? ST.shadowBy : ST.shadowLBy;
+    const sh = { x: side * by, y: side ? 1 : by };
     const lit = { x: -side, y: -1 };
     const f = p.clear ? null : FOILS[p.colour];
 
     // 1. the body
     if (p.clear) {
-      const a = dark ? (p.raised ? ST.glazeDarkRaised : ST.glazeDarkFlat) : p.raised ? ST.glazeRaised : ST.glazeFlat;
-      const tone = dark ? '255,255,255' : ST.glaze;
+      const a = dark ? (p.raised ? ST.glazeDarkRaised : ST.glazeDarkFlat) : p.raised ? ST.glazeLRaised : ST.glazeLFlat;
+      const tone = dark ? '255,255,255' : ST.glazeL;
       const l = gradLine(src.box, side < 0 ? 225 : 135);   // from the corner that faces the light to the far one
       const s = scratch(w, h, k);
       const g = s.cx.createLinearGradient(l.x0, l.y0, l.x1, l.y1);
@@ -445,7 +474,11 @@
         s.cx.fillStyle = g;
         s.cx.fillRect(-P * 2, -reach, reach + P * 4, reach * 2);
         s.cx.restore();
-      } else foilFill(s.cx, p.colour, src.box, { deep: true });
+      } else {
+        foilFill(s.cx, p.colour, src.box, { deep: true });
+        const veil = !dark && f.kind === 'metal' ? ST.metalBase[p.colour] : 0;   // the metal away from the lamps is dark
+        if (veil) { s.cx.fillStyle = 'rgba(20,26,40,' + veil + ')'; s.cx.fillRect(0, 0, w, h); }
+      }
       put(inInk(s));
       // hot foil: pressed in: one 1 px shade inside the edge that faces the light (light papers only)
       if (!p.raised && !dark) put(filled(minus(ink, shifted(ink, w, h, k, -lit.x, -lit.y), w, h, k), w, h, k, LOOK.press));
@@ -456,8 +489,8 @@
       const s = scratch(w, h, k);
       if (!dark) {
         s.cx.save();
-        s.cx.shadowColor = ST.shadow;
-        s.cx.shadowBlur = ST.shadowBlur * k;
+        s.cx.shadowColor = ST.shadowL;
+        s.cx.shadowBlur = ST.shadowLBlur * k;
         s.cx.shadowOffsetX = (w + 2000 + sh.x) * k;
         s.cx.shadowOffsetY = sh.y * k;
         s.cx.drawImage(ink, -(w + 2000), 0, w, h);
@@ -478,11 +511,12 @@
       const a = (SHINE.bandDeg * Math.PI) / 180;
       const nx = Math.cos(a), ny = Math.sin(a);
       const cy0 = card.y + card.h / 2;
-      ST.lamps.forEach((lamp) => {
+      (dark ? ST.lamps : ST.lampsLight).forEach((lamp) => {
       const cx0 = card.x + (light + lamp[0]) * card.w, P = lamp[1];
-      const along = (hw, stops) => {
+      const along = (hw, stops, off) => {
         const s = scratch(w, h, k);
-        const g = s.cx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
+        const ox2 = cx0 + nx * (off || 0), oy2 = cy0 + ny * (off || 0);
+        const g = s.cx.createLinearGradient(ox2 - nx * hw, oy2 - ny * hw, ox2 + nx * hw, oy2 + ny * hw);
         stops.forEach((q) => g.addColorStop(q[0], q[1]));
         s.cx.fillStyle = g;
         s.cx.globalAlpha = P;
@@ -496,16 +530,27 @@
       const tone = metal ? f.stops[0] : '#ffffff';
       const rgb = [1, 3, 5].map((i) => parseInt(tone.slice(i, i + 2), 16)).join(',');
       const c = (al) => 'rgba(' + rgb + ',' + al + ')';
-      if (p.clear) {
+      const crisp = (al) => [[0, c(0)], [0.2, c(al * 0.4)], [0.35, c(al)], [0.65, c(al)], [0.8, c(al * 0.4)], [1, c(0)]];
+      if (p.clear && !dark) {
+        // clear gloss on a light paper: dark flanks, a soft sweep, a crisp near-white streak and a thin twin beside it
+        const kind = p.raised ? 'raised' : 'flat';
+        const dk0 = 'rgba(12,18,34,0)', dkA = 'rgba(12,18,34,' + ST.flankL[kind] + ')';
+        put(inInk(along(hwS * 0.75, [[0, dk0], [0.16, dkA], [0.34, dk0], [0.66, dk0], [0.84, dkA], [1, dk0]])));
+        put(inInk(along(hwS, [[0, c(0)], [0.5, c(ST.sweepL[kind])], [1, c(0)]])));
+        put(inInk(along(hwB * 1.15, crisp(ST.streakL[kind]))));
+        put(inInk(along(hwB * 0.35, crisp(ST.streakL[kind] * ST.twinL), hwB * 1.9)));
+      } else if (p.clear) {
         const sw = dark ? (p.raised ? ST.sweepDarkRaised : ST.sweepDarkFlat) : p.raised ? ST.sweepRaised : ST.sweepFlat;
         const bd = dark ? (p.raised ? ST.bandDarkRaised : ST.bandDarkFlat) : p.raised ? ST.bandRaised : ST.bandFlat;
         put(inInk(along(hwS, [[0, c(0)], [0.5, c(sw)], [1, c(0)]])));
         put(inInk(along(hwB, [[0, c(0)], [0.5, c(bd)], [1, c(0)]])));
       } else {
-        const dk = ST.foilDark.replace(/[\d.]+\)$/, '0)');
-        if (f.kind !== 'flat') put(inInk(along(hwS * 1.5, [[0, dk], [0.2, ST.foilDark], [0.36, dk], [0.64, dk], [0.8, ST.foilDark], [1, dk]])));
-        put(inInk(along(hwS, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : ST.foilSweep)], [1, c(0)]])));
-        const s = along(hwB, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : metal ? ST.foilBand : 0.6)], [1, c(0)]]);
+        const strong = !dark && metal;   // v3: a metal on a light paper swings from near-white to dark
+        const flankA = strong ? 'rgba(14,20,34,' + ST.metalFlank[p.colour] + ')' : ST.foilDark;
+        const dk = flankA.replace(/[\d.]+\)$/, '0)');
+        if (f.kind !== 'flat') put(inInk(along(hwS * 1.5, [[0, dk], [0.2, flankA], [0.36, dk], [0.64, dk], [0.8, flankA], [1, dk]])));
+        put(inInk(along(hwS, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : strong ? ST.metalSweep : ST.foilSweep)], [1, c(0)]])));
+        const s = strong ? along(hwB * 1.15, crisp(ST.metalStreak)) : along(hwB, [[0, c(0)], [0.5, c(f.kind === 'flat' ? 0 : metal ? ST.foilBand : 0.6)], [1, c(0)]]);
         if (f.kind === 'glitter') {
           s.cx.fillStyle = '#ffffff';
           for (let ty = src.box.y; ty < src.box.y + src.box.h; ty += f.tile) {
@@ -635,5 +680,5 @@
     return cv;
   }
 
-  root.FINISH_DRAW = { LOOK, ST, SHINE, PAPERS, FOILS, FINISHES, PASSES, passOf, paint, still, maskPicture, band, mark, markHtml, markOn, cssFill, foilFill, shapeMask, wordMask, sample, scratch, filled };
+  root.FINISH_DRAW = { LOOK, ST, SHINE, PAPERS, FOILS, FINISHES, PASSES, passOf, paint, still, maskPicture, band, shade, mark, markHtml, markOn, cssFill, foilFill, shapeMask, wordMask, sample, scratch, filled };
 })(typeof window !== 'undefined' ? window : globalThis);

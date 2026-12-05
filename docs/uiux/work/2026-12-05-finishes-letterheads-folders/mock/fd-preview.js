@@ -97,7 +97,7 @@ async function one(browser, o, after) {
   await pvClose(page);
   const gain = o.tab === '3d' ? await gainOf(browser, page, o) : 1;
   // 2. the design drawn for that width (still()'s and paint()'s numbers are screen pixels), and the preview again
-  await L.swapDesign(page, o.tab === 'finish' ? await pic(w, { view: o.view === 'only' ? 'only' : o.view === 'art' ? 'art' : 'print', only: o.chosen === 'all' ? undefined : [o.chosen], marks: true }) : await pic(w, { gain }));
+  await L.swapDesign(page, o.tab === 'finish' ? await pic(w, { view: o.view === 'only' ? 'only' : o.view === 'art' ? 'art' : 'print', only: o.chosen === 'all' ? undefined : [o.chosen], marks: true }) : await pic(o.close ? w * o.close.s : w, o.close ? { gain, k: 2 } : { gain }));   // a close-up's picture is drawn at the close-up's own size (ruling 29 b)
   await pvOpen(page);
   if (o.tab === '3d') {
     await to3d(page, o.turn ? o.turn[0] : 0, o.turn ? o.turn[1] : 0, o.spin, o.zoom);
@@ -108,10 +108,15 @@ async function one(browser, o, after) {
     res = await chrome(page, Object.assign({}, base, { tab: 'real', to3d: true, hintKeys: o.hintKeys, chosen: o.chosen }));
   }
   if (o.close) {
-    // ux 16.5: a finish's chip brings the view close on that finish's parts (the build moves the camera's target; here the scene's picture
-    // is scaled about the finish's place, so only the framing is shown: the build needs a sharper picture, section 16.5 build notes)
-    await page.evaluate((c) => { const cv = document.querySelector('#pv-3d canvas'); cv.style.transformOrigin = c.x + '% ' + c.y + '%'; cv.style.transform = 'scale(' + c.s + ')'; document.getElementById('pv-3d').style.overflow = 'hidden'; }, o.close);
-    await page.waitForTimeout(300);
+    // ux 16.5, ruling 29 b: a finish's chip brings the view close on that finish. Drawn, not scaled: the scene's own box is made s times
+    // larger (its ResizeObserver redraws the 3D at that size, at device scale 2) and moved so that the point (x %, y %) stays where it is;
+    // the design's picture was drawn s times larger above. (The build moves the camera's target to the finish instead: same picture.)
+    await page.evaluate((c) => {
+      const el = document.getElementById('pv-3d'), W = el.clientWidth, H = el.clientHeight;
+      el.style.inset = 'auto'; el.style.width = W * c.s + 'px'; el.style.height = H * c.s + 'px';
+      el.style.left = (c.x / 100) * W * (1 - c.s) + 'px'; el.style.top = (c.y / 100) * H * (1 - c.s) + 'px';
+    }, o.close);
+    await page.waitForTimeout(1200);
   }
   if (after) await after(page);
   await page.waitForTimeout(500);
