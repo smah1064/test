@@ -113,7 +113,8 @@ Layers: **S1** product sheet / options panel · **S2** design area (canvas, pill
 |---|---|---|---|
 | Print layer, gloss on, nothing glossed | S2 | Pill «طباعة | لمعة», «طباعة» chosen. Note under it: "Gloss is on for the {side}. Tap Gloss to choose what shines." No tint. | Tap «لمعة». |
 | Print layer, some glossed | S2 | Glossed parts show a light tint and a small gloss mark, so she sees where the shine will be. | Edit as usual. Tint is not selectable. |
-| Gloss layer, nothing glossed yet | S2, S3 | Print as a faint ghost. No-gloss zones drawn. Meter at 0%. Hint: "Nothing shines yet. Tap any word or logo." One line: the gloss follows a word if you change or move it. The check chip shows "Nothing to check yet". | Tap an element; or add a gloss-only shape. |
+| Gloss on, sheet just closed (frame g02c, first half) | S2 | Pill «طباعة \| لمعة» appears; «طباعة» chosen; `gloss.printNote` under it; no tint; chip «Nothing to check yet». | Tap «لمعة». |
+| Gloss layer, nothing glossed yet (frame g02c, second half) | S2, S3 | Print as a faint ghost. No-gloss zones drawn. Meter at 0%. Hint: "Nothing shines yet. Tap any word or logo." One line: the gloss follows a word if you change or move it. The check chip shows "Nothing to check yet". | Tap an element; or add a gloss-only shape. |
 | Tap an element (text, shape, logo) | S2 | It gets the tint (hatching or see-through tint; UI designer decides). The meter updates at once. In the element's properties a switch «اللمعة على ده» shows on. | Tap again to turn off. |
 | Un-gloss | S2 | The tint goes; the meter drops. | Undo / Redo. |
 | Linked twin | S2 | Edit the text, move or resize the logo: the gloss follows. The layer list marks twins. | Edit freely. |
@@ -140,7 +141,7 @@ Layers: **S1** product sheet / options panel · **S2** design area (canvas, pill
 | Meter on a folded cover | S2 | Counts the cover only ("of the Cover"). | As above. |
 | Meter on folders | later | Stop at {folderAt}% of the front panel. Not in the first sheet. | |
 | Blocked: edge margin | S2 | The {mm} mm inside the trim drawn as a no-gloss band. Nothing may be in the bleed. | Move gloss inside. |
-| Blocked: fold band | S2 | A band on the fold edge, labelled "Fold" / «طيّة». It moves with «بيتفتح». | Move gloss out; or change «بيتفتح». |
+| Blocked: fold band | S2 | A band {n} mm (6 in the pictures) from the fold edge on the cover, at the canvas's true scale, clearly different from the edge margin (look: design-system addendum), labelled "Fold" / «طيّة», label always on screen. It moves with «بيتفتح». | Move gloss out; or change «بيتفتح». |
 | Blocked: holes, staples, spine, hinge, write-in space | S2 | Each zone drawn and labelled («خرم»، «مكان الكتابة بالإيد»…). Per product. | Move gloss out. |
 | Legend | S2 | One more legend item: "No gloss here". | |
 | Zone labels | S2 | Show when the Gloss layer opens, then fade; legend stays. | |
@@ -157,6 +158,7 @@ Layers: **S1** product sheet / options panel · **S2** design area (canvas, pill
 | Gloss in a blocked zone (edge, fold, hole…) | stop | list ⛔, zone and element outlined | Move out. |
 | Solid gloss area over {bigW} × {bigH} mm | warn | list ⚠ | Split or add a pattern. |
 | Gloss on gradient, shadow or see-through | stop | list ⛔ | Make it one flat colour. |
+| Gloss shape or text over a photo (added 5 Dec, QA finding 7; the photo itself can never be glossed) | stop | list ⛔, the gloss element outlined red | Move it off the photo. |
 | Coverage over {warnAt}% / {stopAt}% | warn / stop | list, meter | Use less gloss. |
 | Added by UX (not in #306): gloss is on but nothing shines | warn | list ⚠; also at "Add to cart" | Choose something, or turn gloss off. |
 | Added by UX: paper or lamination no longer matte at "Add to cart" (old draft, edited link) | stop | list ⛔; toast | Pick matte, or turn gloss off. |
@@ -216,6 +218,24 @@ Layers: **S1** product sheet / options panel · **S2** design area (canvas, pill
 
 Rules kept: Egyptian Arabic; «…» in Arabic, “…” in English; Arabic digits through `POD.num`; counted texts come in four Arabic forms; never «مورد» for a printer; nothing about cash on delivery; «بينتج مخصوص ليك». The first six rows reuse the owner's words from #306. A second option name (decision 5) changes only `gloss.name` and `gloss.nameSub`.
 
+Sentence names for `{side}` (new): in a sentence use the words in `gloss.side.*`; keep «الأمام» / «الخلف» only on tabs and chips. English sentences use lowercase.
+
+| Key | Arabic | English |
+|---|---|---|
+| `gloss.side.front` | الوش الأمامي | front |
+| `gloss.side.back` | الوش الخلفي | back |
+| `gloss.side.cover` | الغلاف | cover |
+| `gloss.side.inside` | الوش اللي من جوه | inside |
+
+Counted unit `{pt}` (new, four Arabic forms like the other counted keys):
+
+| Key | Arabic | English |
+|---|---|---|
+| `gloss.pt.one` | نقطة واحدة | 1 pt |
+| `gloss.pt.two` | نقطتين | {n} pt |
+| `gloss.pt.few` (3 to 10) | {n} نقط | {n} pt |
+| `gloss.pt.many` (11 and more) | {n} نقطة | {n} pt |
+
 ### 5.1 The option
 
 | Key | Arabic | English |
@@ -237,14 +257,15 @@ Rules kept: Egyptian Arabic; «…» in Arabic, “…” in English; Arabic dig
 | `gloss.why` | اللمعة بتبان وبتلزق أحسن على السطح المط. | The shine shows best, and sticks best, on a matte surface. |
 | `gloss.tag` | مش مع اللمعة | Not with gloss |
 | `gloss.included` | السلوفان المط داخل في السعر. | Matte lamination is included in the price. |
-| `gloss.changed` | غيّرنا {what} عشان اللمعة. | We changed {what} for the gloss. |
-| `gloss.what.paper` | الورق لمط | the paper to matte |
-| `gloss.what.lam` | السلوفان لمط | the lamination to matte |
-| `gloss.what.both` | الورق والسلوفان لمط | the paper and the lamination to matte |
+| `gloss.changed` | خلّينا {what} عشان اللمعة. | We changed {what} for the gloss. |
+| `gloss.what.paper` | الورق مط | the paper to matte |
+| `gloss.what.lam` | السلوفان مط | the lamination to matte |
+| `gloss.what.both` | الورق والسلوفان مط | the paper and the lamination to matte |
 | `gloss.undo` | تراجع | Undo |
 | `gloss.noSide` | الوش ده مش بياخد لمعة: {why}. | This side can't take gloss: {why}. |
 | `gloss.sideWhy.inside` | الورق الداخلي رفيع | the inside paper is too thin |
-| `gloss.sideWhy.fold` | هو صفحة داخلية | it is an inside page |
+| `gloss.sideWhy.fold` | ده الوش اللي من جوه | it is the inside page |
+| `gloss.whyPaper` | {papers} مش مع اللمعة: اللمعة بتبان وبتلزق أحسن على السطح المط. ({papers} = the greyed papers, named exactly as the page shows them: bizcards «الأبيض اللامع والكرافت» / “Glossy white and kraft”; foldedcards «اللؤلؤي والكرافت» / “Pearl shimmer and kraft”) | {papers} don't work with gloss: the shine shows best, and sticks best, on a matte surface. |
 | `gloss.badPaper` | اللمعة البارزة مش بتشتغل على الورق ده. اختار ورق مط أو شيل اللمعة. | Raised gloss doesn't work on this paper. Pick matte paper or turn the gloss off. |
 
 ### 5.2 The switch and the layer
@@ -254,8 +275,9 @@ Rules kept: Egyptian Arabic; «…» in Arabic, “…” in English; Arabic dig
 | `emb.print` (existing) | طباعة | Print |
 | `gloss.layer` | لمعة | Gloss |
 | `gloss.layerName` | لمعة {side} | {side} gloss |
-| `gloss.printNote` | اللمعة شغالة على {side}. دوس لمعة عشان تختار إيه اللي يلمع. | Gloss is on for the {side}. Tap Gloss to choose what shines. |
+| `gloss.printNote` | اللمعة شغالة على {side}. دوس لمعة عشان تختار إيه اللي يلمع. (with {side} = «الوش الأمامي»; frame g02c, first half) | Gloss is on for the {side}. Tap Gloss to choose what shines. (with {side} = front) |
 | `gloss.layerNote` | دوس على أي كلمة أو شكل أو لوجو عشان يلمع. الطباعة بتفضل ظاهرة تحتها. | Tap any word, shape or logo to make it shine. Your print stays visible underneath. |
+| `gloss.meter.none` | اللمعة على ٠٪ من {side} (frame g02c, second half: the meter shows «—» or 0%) | Gloss covers 0% of the {side} |
 | `gloss.empty` | لسه مفيش حاجة بتلمع. دوس على أي كلمة أو لوجو. | Nothing shines yet. Tap any word or logo. |
 | `gloss.follows` | اللمعة بتمشي مع الكلمة لو غيّرتها أو حرّكتها. | The gloss follows a word if you change or move it. |
 | `gloss.toggle` | اللمعة على ده | Gloss on this |
@@ -285,17 +307,18 @@ Rules kept: Egyptian Arabic; «…» in Arabic, “…” in English; Arabic dig
 | `gloss.zone.write` | مكان الكتابة بالإيد | Space for writing |
 | `gloss.zone.other` | دبوس أو كعب أو مفصلة | Staple, spine or hinge |
 
-### 5.4 Checks (name = the element's name; a stop reads «لازم», a warn reads «الأفضل»)
+### 5.4 Checks ({pt} and {min} for text sizes use `gloss.pt.*`; name = the element's name; a stop reads «لازم», a warn reads «الأفضل»)
 
 | Key | Level | Arabic | English |
 |---|---|---|---|
-| `gloss.check.textStop` | stop | {name} صغير أوي على اللمعة ({pt} نقطة). لازم يبقى {min} نقطة على الأقل عشان تكمّل. | {name} is too small for gloss ({pt} pt). It must be at least {min} pt to go on. |
-| `gloss.check.textWarn` | warn | اللمعة على {name} ({pt} نقطة) ممكن تطلع مش واضحة. الأفضل {min} نقطة أو أكتر. | Gloss on {name} ({pt} pt) may look unclear. {min} pt or more is best. |
+| `gloss.check.textStop` | stop | {name} صغير أوي على اللمعة ({pt}). لازم يبقى {min} على الأقل عشان تكمّل. | {name} is too small for gloss ({pt}). It must be at least {min} to go on. |
+| `gloss.check.textWarn` | warn | اللمعة على {name} ({pt}) ممكن تطلع مش واضحة. الأفضل {min} أو أكتر. | Gloss on {name} ({pt}) may look unclear. {min} or more is best. |
 | `gloss.check.lineStop` | stop | خط {name} رفيع أوي على اللمعة ({mm} مم). لازم {min} مم على الأقل. | The line of {name} is too thin for gloss ({mm} mm). It must be at least {min} mm. |
 | `gloss.check.lineWarn` | warn | خط {name} رفيع شوية ({mm} مم). الأفضل {min} مم أو أكتر. | The line of {name} is a little thin ({mm} mm). {min} mm or more is best. |
 | `gloss.check.gap` | warn | الفاصل بين {a} و{b} صغير ({mm} مم). سيب {min} مم على الأقل عشان اللمعتين ما يلزقوش في بعض. | The gap between {a} and {b} is small ({mm} mm). Leave {min} mm so the two shines don't join. |
 | `gloss.check.edge` | stop | {name} قريب من الحافة. اللمعة لازم تبعد {mm} مم عن الحافة. | {name} is too close to the edge. Gloss must stay {mm} mm from the edge. |
-| `gloss.check.fold` | stop | {name} على الطيّة. سيب {mm} مم من كل ناحية من الطيّة من غير لمعة. | {name} is on the fold. Keep {mm} mm on each side of the fold free of gloss. |
+| `gloss.check.fold` | stop | {name} على الطيّة. سيب {mm} مم جنب الطيّة من غير لمعة. | {name} is on the fold. Keep {mm} mm next to the fold free of gloss. |
+| `gloss.check.photo` | stop | {name} فوق صورة. الصور مش بتاخد لمعة. | {name} is over a photo. Photos can't take gloss. |
 | `gloss.check.hole` | stop | {name} قريب من الخرم. ابعد {mm} مم. | {name} is too close to the hole. Keep {mm} mm away. |
 | `gloss.check.zone` | stop | {name} على مكان ماينفعش فيه لمعة: {zone}. | {name} is on a place where gloss isn't allowed: {zone}. |
 | `gloss.check.big` | warn | المطابع بتنصح تتجنّب مساحات اللمعة الكبيرة المصمتة ({w} × {h} مم). قسّمها أو اعمل فيها شكل. | Printers advise against big solid gloss areas ({w} × {h} mm). Split it up or add a pattern. |
@@ -384,29 +407,30 @@ Everything else matched: 12 / 10 pt, 1 / 0.5 mm, 2 mm, 25 × 25 mm, 30% / 50%, f
 
 ---
 
-## 8. Questions for the chief of staff (only what blocks the pictures)
+## 8. Questions for the chief of staff (answered by rulings 1, 2 and 6, 5 Dec; kept for the record)
 
-1. **Fold band on a one-panel cover.** The print area of a folded cover is the cover only, and the fold is its edge (`products.js:1891-1911`). A band 3 mm on each side of the fold puts only 3 mm on the card, the same as the edge margin, so the fold would look like any other edge. Should the band be drawn as 6 mm from the fold edge on the cover? *Recommendation: yes, 6 mm from the fold edge, labelled "Fold", with the other three edges at the edge margin. Research and the printer confirm the number later.*
-2. **Pearl shimmer paper** (on `foldedcards`, `invitations` and others) is not in #306 or the research file. Grey it out like glossy white? *Recommendation: grey it out until the printer says it works; the chip row is the same either way.*
-3. **Sample prices for the pictures.** *Recommendation: 100 business cards: Front +120, both sides +160 (second side about 30% more, as the research suggests); folded card, 25 cards: Cover +90. Days: 3. Every picture carries "sample numbers, not a quote".*
+1. **(Answered, ruling 1: 6 mm from the fold edge, a {n} value.)** **Fold band on a one-panel cover.** The print area of a folded cover is the cover only, and the fold is its edge (`products.js:1891-1911`). A band 3 mm on each side of the fold puts only 3 mm on the card, the same as the edge margin, so the fold would look like any other edge. Should the band be drawn as 6 mm from the fold edge on the cover? *Recommendation: yes, 6 mm from the fold edge, labelled "Fold", with the other three edges at the edge margin. Research and the printer confirm the number later.*
+2. **(Answered, ruling 2: greyed out.)** **Pearl shimmer paper** (on `foldedcards`, `invitations` and others) is not in #306 or the research file. Grey it out like glossy white? *Recommendation: grey it out until the printer says it works; the chip row is the same either way.*
+3. **(Answered, ruling 6: new samples.)** **Sample prices for the pictures.** 100 business cards: Front **+180**, both sides **+230**; with both sides designed the total is 200 + 230 = **430**. Folded cards, 25 cards: Cover **+90**, total 480 + 90 = **570**. Days: 3. These prices include matte lamination (EGP 60 today on business cards), so the gloss itself is +120 / +170 in the samples. The words "sample numbers, not a quote" are on the sheet's text, not drawn inside a screen.
 
 ---
 
-## 9. For the UI designer: pictures for the first sheet (12)
+## 9. For the UI designer: pictures for the first sheet (12, plus g02c by ruling 10)
 
 All use today's editor look (design-system.md): chips, pill, check chip, red dashed outlines, toast, dialog. The UI designer picks tint, hatching and colours. Touch targets 44 px on a phone. Light only.
 
 | # | Product | State | Language | Width |
 |---|---|---|---|---|
 | 1 | bizcards | Product sheet, option off (the row with its sub-name, chips, prices) | Arabic | 360 |
-| 2 | bizcards | Option on, "Both" chosen: price, days line, greyed chips with tags and the "why" line, toast "we changed the paper…" | English | 360 |
+| 2 | bizcards | Option on, "Both" chosen (chosen lamination chip «سلوفان مط» with no price; `gloss.why` then `gloss.included` under it; `gloss.whyPaper` names the greyed papers): price, days line, greyed chips with tags and the "why" line, toast "we changed the paper…" | English | 360 |
+| g02c | bizcards | Gloss on, nothing glossed yet. First half: Print layer, sheet closed, pill «طباعة \| لمعة» with `gloss.printNote` under it. Second half: Gloss layer empty: print as a faint ghost, edge band with its «حافة» / "Edge" label, meter «—» / 0%, `gloss.empty` and `gloss.follows`, chip "Nothing to check yet". Same sample card as every picture. | Arabic and English | 360 |
 | 3 | bizcards | Gloss layer, working: pill, ghost, no-gloss margin, name and logo tinted, gloss-only border, meter 18% "Good", selected element with its switch | Arabic | 360 |
 | 4 | bizcards | Add to cart stopped: meter red, red outlines, ⛔ list, stop toast, chip red | Arabic | 360 |
 | 5 | bizcards | Warning: meter amber, ⚠ items (small text, gap), "Please check before ordering" dialog | English | 360 |
 | 6 | bizcards | Photo selected: switch disabled with its line (frame A); transparent logo selected with its line (frame B) | Arabic | 360 |
 | 7 | bizcards | Gloss layer on a computer: docked panel with the option, meter and check list beside the canvas | Arabic | 1366 |
 | 8 | bizcards | Same screen, English (mirrored layout), Back tab, with the "greyed chips" visible in the panel | English | 1366 |
-| 9 | foldedcards | Cover, Gloss layer: fold band on the right edge (opens from the right), title in the band in red, Inside tab with its one-line reason | Arabic | 360 |
+| 9 | foldedcards | Cover, Gloss layer: fold band 6 mm from the right fold edge (opens from the right), title in the band in red, Inside tab with its one-line reason | Arabic | 360 |
 | 10 | foldedcards | Computer: panel with Cover choice, greyed Pearl shimmer and Kraft, switch as chips, fold band on the left, coverage at the warning level | English | 1366 |
 | 11 | bizcards | Preview overlay: the «لمعة» tab with the three views (frame A) and the 3D card with sheen (frame B) | Arabic | 360 |
 | 12 | bizcards | Proof page with three views per side, the guide line, two ticks, «موافق، اطبعوه» | English | 1366 |
@@ -426,3 +450,36 @@ Second sheet, after Management's yes (not now): ready design banner and library 
 - Server error: `src/i18n.js:294`; `src/app.js:2355`.
 - Not found: any gloss code (searched `raisedGloss`, `spot-uv` in `src/`: none), a `check.gloss*` key, or a `lamination` rule tied to paper. Whether the shared view page can show gloss, and what `tpl.bringBack` says, were not checked.
 - No conflict with `CLAUDE.md`: no printing in house (the text says "produced for you"); «المطبعة / الورشة», never «مورد» (not used at all); prepayment only; nothing is made without an order; picture first, code after approval; the Research file is not copied into the repository.
+
+---
+
+## Changes of 5 Dec, 04:40 Cairo (after the QA verdict and rulings 6 to 11)
+
+Apply these without re-reading the file. Old text first, then new.
+
+| Key / place | Old | New |
+|---|---|---|
+| New frame `g02c` (§9, §4.2) | none | Gloss on, nothing glossed yet, Arabic and English, 360: first half Print layer with the pill and `gloss.printNote`; second half Gloss layer empty (ghost, «حافة» label, meter «—» / 0%, `gloss.empty`, `gloss.follows`, chip "Nothing to check yet"). |
+| `gloss.printNote` | `{side}` = «الأمام» | `{side}` = «الوش الأمامي» / "front": «اللمعة شغالة على الوش الأمامي. دوس لمعة عشان تختار إيه اللي يلمع.» / "Gloss is on for the front. Tap Gloss to choose what shines." |
+| `gloss.side.front` / `.back` / `.cover` / `.inside` (new) | sentences used «الأمام» / «الخلف» | «الوش الأمامي» / «الوش الخلفي» / «الغلاف» / «الوش اللي من جوه»; English lowercase "front", "back", "cover", "inside". «الأمام» and «الخلف» stay on tabs and chips only. Applies to `gloss.meter`, `gloss.printNote`, `gloss.stop.*`, `gloss.noSide`, `gloss.off.*`. |
+| `gloss.meter.none` (new) | none | «اللمعة على ٠٪ من {side}» / "Gloss covers 0% of the {side}" |
+| `gloss.check.fold` | «{name} على الطيّة. سيب {mm} مم من كل ناحية من الطيّة من غير لمعة.» / "{name} is on the fold. Keep {mm} mm on each side of the fold free of gloss." | «{name} على الطيّة. سيب {mm} مم جنب الطيّة من غير لمعة.» / "{name} is on the fold. Keep {mm} mm next to the fold free of gloss." ({mm} is the value 6, measured from the fold edge on the cover, ruling 1.) |
+| `gloss.check.photo` (new, stop) | none | «{name} فوق صورة. الصور مش بتاخد لمعة.» / "{name} is over a photo. Photos can't take gloss." |
+| `gloss.changed` | «غيّرنا {what} عشان اللمعة.» | «خلّينا {what} عشان اللمعة.» (English unchanged) |
+| `gloss.what.paper` | «الورق لمط» | «الورق مط» |
+| `gloss.what.lam` | «السلوفان لمط» | «السلوفان مط» |
+| `gloss.what.both` | «الورق والسلوفان لمط» | «الورق والسلوفان مط» |
+| `gloss.sideWhy.fold` | «هو صفحة داخلية» / "it is an inside page" | «ده الوش اللي من جوه» / "it is the inside page" (so the line reads «الوش ده مش بياخد لمعة: ده الوش اللي من جوه.») |
+| `gloss.whyPaper` (new) | only `gloss.why` | «{papers} مش مع اللمعة: اللمعة بتبان وبتلزق أحسن على السطح المط.» / "{papers} don't work with gloss: the shine shows best, and sticks best, on a matte surface." Business cards {papers} = «الأبيض اللامع والكرافت» / "Glossy white and kraft"; folded cards «اللؤلؤي والكرافت» / "Pearl shimmer and kraft". Names exactly as the page shows them. Under the paper group; `gloss.why` stays under the lamination group. Greyed paper rings must reach 3:1. |
+| `gloss.pt.one` / `.two` / `.few` / `.many` (new) | «({pt} نقطة)» | «نقطة واحدة» / «نقطتين» / «{n} نقط» (3 to 10) / «{n} نقطة» (11 and more); English "{n} pt" |
+| `gloss.check.textStop` | «…({pt} نقطة). لازم يبقى {min} نقطة على الأقل عشان تكمّل.» | «{name} صغير أوي على اللمعة ({pt}). لازم يبقى {min} على الأقل عشان تكمّل.» ({pt}, {min} through `gloss.pt.*`); English «({pt} pt)» now «({pt})» with the same unit text |
+| `gloss.check.textWarn` | «…({pt} نقطة) ممكن تطلع مش واضحة. الأفضل {min} نقطة أو أكتر.» | «اللمعة على {name} ({pt}) ممكن تطلع مش واضحة. الأفضل {min} أو أكتر.» |
+| `gloss.check.zone` stop on one-picture design | unchanged | unchanged |
+| §4.4 | no photo row | Row added: gloss shape or text over a photo, stop, red outline on the gloss element. |
+| §4.3 fold band | "A band on the fold edge" | A band {n} mm (6 in the pictures) from the fold edge on the cover at true scale, clearly unlike the edge margin (look: design-system addendum), label «طيّة» always on screen. |
+| Sample prices (§8 Q3, §9) | business cards Front +120, both +160; folded Cover +90 | Business cards Front **+180**, both sides **+230**, total with both sides **430** (200 + 230); folded cards Cover **+90**, total **570** (480 + 90). Chosen lamination chip carries no price (included). The samples include matte lamination (EGP 60 today), so the gloss itself is +120 / +170. |
+| §8 Q1, Q2, Q3 | open | answered by rulings 1, 2 and 6. |
+| Check-sheet order (finding 21) | not stated | Meter, then list, then legend, on every picture. |
+| Dialog lines (finding 29) | not stated | Each gloss line names its side, as today's dialog already prefixes the side name (`editor.js:8247`). |
+
+Kept against the verdict: nothing. Every string the verdict gave was better Egyptian Arabic than mine, so I took them all. The only added step is `gloss.whyPaper` using `{papers}`, so one key serves both products. Findings that are pure picture or sheet-text fixes (2, 3, 5, 6, 8 to 21, 23, 28 to 33, 12, 13) are not in the spec and are left to the designers and the chief of staff.

@@ -138,3 +138,80 @@ Rule for all: existing tokens only; Arabic and English are the same shape (logic
 5. Spec §4.3 "amber meter": the editor's amber pair is under 4.5:1 for text (3.86:1); use the §1.2 tag pairs.
 6. Spec §9 says "touch targets 44 px on a phone": most editor chips and tabs are 32 to 37 px today (P4 not built); the pictures show 44 and the build file must say which existing ones grow.
 7. Spec §4.5 preview «لمعة» tab: `.pv-tabs` already carries five tabs and wraps; a sixth works but each tab is about 32 px high on phones.
+
+
+## Addendum of 5 Dec, 04:40 Cairo (binding for the redraw)
+
+Design-system specialist. Follows `qa-verdict.md` (G1, G2, findings 3, 18, 23) and `rulings.md` 6 to 11. Where this addendum and sections 0 to 4 above differ, this addendum wins. Existing tokens only; the only values added are named below. Light only, weights 400 and 700, text 12 px or more.
+
+### 1. D2: the fold band (one look)
+
+Decision: the fold band is a **flat fill, no hatch**, with a **dash-dot fold line**. The edge margin stays grey hatch. Flat against hatched is what reads as different at 360 and at 1366; a second hatch would still read as "another edge" (QA 18). The fill is a colour the site already uses (`#e3e6ec`: meter track, `.up-track`).
+
+| Item | Value |
+|---|---|
+| Width | **6 mm from the fold edge, at the canvas's true scale** (the same px-per-mm the edge band uses: canvas width / product width in mm). Never drawn to a nominal pixel size. At 360 about 22 px, at 1366 about 42 px (ds-check D). |
+| Edge margin | the product's own real margin on the other three sides (foldedcards 0.15 in = 3.8 mm; do not fake 3 mm), grey -45 deg hatch as in D. On the fold side the fold band **replaces** the edge band (measured from the trim, not stacked on it). |
+| Fill | `#e3e6ec` at 85% opacity (`rgba(227,230,236,.85)`), flat, no hatch, no tint. |
+| Fold line | dash-dot, **1.5 px `--ink-2` (`#4a5160`)**, `stroke-dasharray: 8 3 2 3`, `stroke-linecap: butt`, along the fold edge (the trim side of the band, on top of the print-edge dashes, which are not drawn on that side). It is the only dash-dot on the canvas; dashed stays trim / safe / problem. No black, no `#171a21`, no second inner line. |
+| Inner edge of the band | none (the fill's own edge). |
+| Safe line (green dotted) | not drawn inside the fold band: clip it where it would enter the band. |
+| Label | the zone-label pill of D (white `#fff`, 1 px `--line`, radius 999, padding 2 x 10, 12 px / 700 `--ink`, line-height 1.5): «طيّة» / "Fold", centred on the band's length and width, rotated -90 deg, drawn above the band. **It stays on screen while the Gloss layer is open** (the fade of D applies to the edge label only). At 360 the pill may overhang the band by a few px (band about 22 px, pill about 20 px high rotated); that is allowed. |
+| Side | left edge when the card opens «من الشمال» / from the left (English), right edge otherwise (Arabic), as `editor.js:1557-1561`. The canvas never mirrors. |
+| Stop look (an element in the band, or its tint crossing the fold line) | the element: the existing red dashed outline (`rgba(224,49,49,.95)`, `[4,3]`, 2 px, 3 px outside, `editor.js:1048-1056`); the band: the same red dashed 2 px outline round the band's rectangle; the fill, the dash-dot line and the label stay. The check chip counts it (a band outline is not an extra count). Nothing is moved for the customer. |
+| Legend | one more `li` in the check legend: `.lg.lg-fold` = 22 x 10, fill `#e3e6ec`, 1 px border `rgba(70,74,82,.6)`, radius 2, text «طيّة: ممنوع اللمعة» / "Fold: no gloss" 12 px `--ink-2`. |
+| Frames | no gloss-only frame, tint or title may cross the band unless the picture is the stop picture. g09 and g09b: band 6 mm (about 22 px at 360), not 16 px. |
+
+### 2. The print ghost under the Gloss layer
+
+**One value on every picture: 50% opacity for the whole print, glossed or not** (`globalAlpha .5` in place of the proposed .35 of part B; 80% is not used anywhere). Test: dark ink `#1a1d24` at 50% over off-white `#f3f1ee` gives ink about `#868887`, about 3.3:1 on the card (35% gave about 2.0:1: too faint for an 8 pt phone number). Rule for glossed elements: their own print is at the same 50%; the tint and hatch sit on top as drawn in C (hatch lines 1.5 px every 5.5 px leave about 70% of the glyph visible). Nothing glossed is allowed under 12 pt without the existing warning (g05 line), so the hatch never has to carry an 8 pt line. QA checks the redrawn g03 and g09: the unglossed phone number at 8 pt must be readable at 360.
+
+### 3. g11b: the raised shine in the 3D preview (copy these values)
+
+- **The parts keep their own colours, 100%.** No fade, no grey, no film, no filter on the ink (the silver emboss filters and the 4% film stay removed). The highlight is added on top.
+- **Highlight band:** white `#fff`, one band across the card at **30 deg from vertical** (leaning to the right, the same in Arabic and English), **width 8% of the card's width** measured across the band, soft edges: `linear-gradient` across the band `transparent 0%, rgba(255,255,255,.70) 50%, transparent 100%`; the band centre at 58% of the card's width in the picture.
+- **Clipping:** the band is painted only inside the glossed shapes (an alpha mask of the name, the logo disc and the gloss-only border). The three light up together at the same place; matte parts (subtitle, phone, photo, paper) get nothing.
+- **Raised edge on each glossed shape:** 1 px rim `rgba(255,255,255,.9)` offset (-1, -1) (top-left) and 1 px soft shadow `rgba(0,0,0,.15)` offset (+1, +1), blur 0.5 px (bottom-right). Rim and shadow show on every glossed shape, with or without the band over it.
+- **Gloss-only border (no ink):** shown only by rim, shadow and the band; its fill is clear (no violet, no grey). It must read as a raised line on the off-white card (the shadow carries it).
+- No violet in this frame: violet marks the editor; the real gloss is clear (QA 13).
+- Same sample card as the editor (QA 10): photo, logo, name, border.
+- Mirroring: the card art keeps its own direction; nothing flips between the AR and EN pictures except the page chrome.
+
+### 4. Part H and the proof (ruling 9 recorded; supersedes "Gloss-only = violet hatched fill" in C and H)
+
+- "Gloss only": **solid shapes in the gloss violet `#6b2fb3`** (filled logo disc, filled letters, the border as a filled line) on white `#fff`, inside the same `.proof-art-box` (`#f1f3f6`). Nothing hatched. The photo is absent.
+- "Gloss over the artwork": the editor's tint: 45 deg hatch (1.5 px `#6b2fb3`, 5.5 px period) over `rgba(107,47,179,.16)`, 1.5 px solid violet outline **hugging the glyphs exactly** (QA 23: no offset double), 1 px white halo outside it.
+- "Artwork": no gloss signs.
+- **The sides stack in one column when a gloss proof shows** (`.proof-sides:has(.gloss-proof) { grid-template-columns: 1fr }`); the three views in one row `repeat(3, minmax(0, 1fr))`, one column at 560 px or less. The side's name ("Front" / "Back", «الوش الأمامي» / «الوش الخلفي») goes **above** its group (QA 31). Captions stay `.proof-cap` (11.5 px / 700 `--ink-3`, the one known exception).
+- Two ticks in one `.approve-box`, 44 px rows; the proof summary gets the two new fields of QA 11.
+
+### 5. Layer-row tags (the name must stay readable)
+
+Tag on its own second line, under the name, inside the row; the row grows; the name keeps at least 10 characters before it ellipsizes.
+
+```
+.layers li .l-name   { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1 1 auto; min-width: 0; }
+.layers li .l-name .l-text { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 10ch; }
+.gloss-ltag { flex: none; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 2px 8px; border-radius: 999px; background: #f3e8ff; color: #6b2fb3; white-space: nowrap; }
+.layers li { min-height: 44px; } /* phones, as styles.css:1959 */
+```
+The designer maps `.l-name` / `.l-text` onto the real row markup; the handle, lock and delete icons keep their columns. Wording of the tags is the UX designer's («لمعة», «شكل لمعة بس» / "Gloss", "Gloss-only shape").
+
+### 6. Which CSS wins, one list for both designers this round
+
+| Part | Value to use |
+|---|---|
+| Outline halo | white `rgba(255,255,255,.95)`, **1 px outside** the 1.5 px violet line (B's 3.5 px stroke on the line; A's 2.5 px at 1.75 offset is wrong) |
+| No-ink mark | **one ring** (16 px disc, 1.5 px violet ring) with one diagonal slash (A); no inner ring |
+| Sparkle mark | 16 px white disc, 1.5 px ring, four-point star (identical in A and B, keep) |
+| Why-line | 13 px / 400 `--ink-2`, line-height 1.5, **no ⓘ**, `role="status"` |
+| Tags (`.gloss-tag`, meter tag, layer tag) | 12 px, **line-height 1.5**, padding 2 x 8, radius 999, **`white-space: nowrap`, `flex: none`**; the meter tag never drops under the text (the text wraps instead) |
+| Greyed swatch ring | **2 px dashed `--ink-3`**, no opacity, no wash, no diagonal stroke (`.swatch.gloss-off::before { content: none }`); the why-line names the papers (QA 22). If QA's 3:1 is still missed at `--ink-3`, the ring is `#6b7280` as QA proposes: one value on both sets |
+| Meter | A's structure (`gap: 8px`, no margins on the track), ticks at 30% and 50%, tag pairs of 1.2 |
+| Chips and swatches at 360 | every gloss chip and the Print / Gloss chips `min-height: 44px` (A's rule); swatch hit area 44 x 44 |
+| Toast action «تراجع» | `min-height: 44px` at 820 px or less; toast `left/right: 8px` in both languages |
+| Greyed chip | `.chip.gloss-off`: no line-through, `--ink-2`, dashed `--line` border, tag at the end |
+| Gloss-row chips | name over price (3 columns, 44 px) on the phone for the gloss row only; every other row flows like the real chips (price on the same line); the lamination row looks the same in g01 and g02 |
+| Matte lamination chosen | no price on the chip («included»), as g02 |
+| Hatch | violet 45 deg, 1.5 px line, 5.5 px period, tint `rgba(107,47,179,.16)`; grey -45 deg, 1 px `rgba(70,74,82,.6)`, 6 px period (identical today; keep) |
+| Zone label | white, 1 px `--line`, 999, 2 x 10, 12 px / 700 `--ink` (identical; keep) |
