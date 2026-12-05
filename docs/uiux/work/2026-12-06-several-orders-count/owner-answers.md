@@ -30,3 +30,13 @@ Asked (question 19): "When that note is written and I've checked it, send it to 
 
 **Sent on 6 Dec 2026, 00:42 Cairo time:** the short build note (`handoff.md`) is on #286 for the main chat
 (`#issuecomment-7446993371`). The pack-count fault is there too (`#issuecomment-7446976722`).
+
+## 6 Dec 2026, 00:48 Cairo time (new chat, same account)
+
+Asked (question 19): "On the live dashboard, the printer's or workshop's card in the send panel says «٣ شغلانة» and
+«آخر ٨ شغلانة»; it should be «٣ شغلانات» and «آخر ٨ شغلانات». Shall I report it to the main chat as a small
+fault? I recommend yes." His words: "19. Yes". So the fault goes to the main chat as its own small issue (the two
+count words on the printer's or workshop's card; picture `img/count-pack-check-ar-360.png`). Nothing else goes
+with it.
+
+**Sent on 6 Dec 2026, 00:48 Cairo time:** issue #354 for the main chat.
