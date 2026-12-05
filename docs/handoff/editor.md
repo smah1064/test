@@ -172,6 +172,14 @@ shine into Realistic (`realisticFor(side, plain)`; the print-colours tab asks fo
 in front of the face; `mount` sets its opening view; `dispose` frees shader textures). A side with gloss and no print is
 not a proof side: the server lists it in `proof.gloss.bare` (`src/gloss.js` `bareSides`), and the proof draws it
 after the printed sides with a blank «التصميم» (`gloss-proof.js` `bareSides`, `proof-ui.js` `// ed:`).
+The matte black card (#306 second sheet, E1–E5; `docs/editor/raised-gloss.md` "The matte black card"): editor.js section
+"The matte black card" (`blackPaper`, `makeBlackRect`, `blackSync`, `blackPaperChanged`, `isBlackLayer`; the locked
+«خلفية سودا» layer at the bottom of both faces, into the bleed), `hasDesign` / `chargedSides` (a face with only the layer
+is printed, not charged), `positionBlackNote` (the empty back's line on a computer); E3 the `blackP` branch of the ink
+check in `checkIssues` (`black.check.ink`, sent as `inkOnColour`); E4 `GLOSS_LOOK_DARK` / `glossDark` / `glossLook` (the
+lilac marks on a dark paper) and the black layer drawn first at full strength in `canvas._renderObjects`; E5 `SHINE.dark`
+/ `LOOK.dark` in `gloss-draw.js`, `darkCard()` and the `black.pv.note` foot row in `preview.js`, `gl.dark` in
+`preview3d.js`. The server's part is `src/app.js` `blackOnlySide` (`// ed:`).
 
 **Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,
@@ -328,7 +336,7 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    *Status (5 Dec 2026, the «editor» chat):* the first build file is built on `claude/intelligent-davinci-ku8fg7` and
    goes out with its `[MERGE]` (`docs/editor/raised-gloss.md`). The second build file (#306 comment "Approved design
    for #306, second sheet…": the matte black card, "let our team place the gloss", C1 and C2) is approved; its editor
-   parts E1 to E10 come next. The main chat built its M7 and M9 (black's data and switch, the team's fee) and waits for
+   parts E1 to E10 come next (E1–E5, the black card, are built on the branch). The main chat built its M7 and M9 (black's data and switch, the team's fee) and waits for
    the first `[MERGE]` before M1 to M6.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the

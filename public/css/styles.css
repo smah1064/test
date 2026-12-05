@@ -2664,3 +2664,11 @@ dialog.pod-ask p { margin: 6px 0 16px; line-height: 1.65; }
 @media (min-width: 821px) {
   .gloss-inside-note.black-back.placed { display: block; position: absolute; z-index: 5; margin: 0; text-align: start; pointer-events: none; }
 }
+
+/* ==========================================================================================================================
+   The matte black card, part 2 (#306 second sheet, E5): the preview's foot on a black card with gloss. `black.pv.note` is longer than the
+   old hint, so it takes its own full-width row ABOVE «دوران تلقائي» and «حفظ الصورة» (picture b04a; mock/gloss-C.css). The class is put on
+   #pv-hint by preview.js only for the 3D tab of a dark card with gloss; everywhere else the foot is as it was.
+   ========================================================================================================================== */
+.pv-foot:has(#pv-hint.gloss-pv-note) { flex-wrap: wrap; }
+.pv-foot #pv-hint.gloss-pv-note { flex: 1 1 100%; order: -1; color: var(--ink-2); font-size: 13px; line-height: 1.5; }

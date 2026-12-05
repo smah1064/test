@@ -1165,7 +1165,14 @@
     }
     const s = sideDef();
     ctx.font = `600 ${11 * px}px Cairo, system-ui, sans-serif`;
-    ctx.fillStyle = POD.luminance(surfaceHex()) < 0.3 ? '#f1f2f4' : '#5b6069';
+    // The label's colour follows what is BEHIND it (#306 second sheet, E4, read with its reason). The build file asks for --ink-2 #4a5160
+    // "on every paper and product" because "the label sits outside the card, on the light stage", where the old light #f1f2f4 was
+    // 1.04:1. That holds on a phone card: the label (6 px above the print area) clears the thin bleed. It does not hold where the label
+    // lands ON the product: inside a card's bleed once the bleed is 9 screen px or more (a computer at 100%: the label sat on the black
+    // card's bleed at 2.4:1), and on a garment or gift (no bleed: the label is on the product photo, e.g. a black T-shirt). There the
+    // colour is chosen by the product's colour, as before E4. The 9 px: more than half of the label's 11 px text inside the bleed.
+    const labelOnProduct = R.b ? R.b / px >= 9 : true;
+    ctx.fillStyle = labelOnProduct && POD.luminance(surfaceHex()) < 0.3 ? '#f1f2f4' : '#4a5160';
     const dims = { w: POD.num(s.printWidthIn * 2.54), h: POD.num(s.printHeightIn * 2.54) };
     const stitched = embHere() || st.method === 'embroidery';
     // A tapered cup: the design is made flat and printed narrower towards the narrow end (the 3D view shows it).
@@ -5440,6 +5447,12 @@
   // The look is the approved one (build file point 6, "Look"): violet 45 degree hatch over rgba(107,47,179,.16), a 1.5 px #6b2fb3
   // outline hugging the real shape (glyphs; the logo's solid pixels) with a white halo under it, and a 16 px mark at the top-left.
   const GLOSS_LOOK = { violet: '#6b2fb3', tint: 'rgba(107,47,179,.16)', hatchStep: 5.5, hatchLine: 1.5, outline: 1.5, halo: 2.5, haloAlpha: 0.95, mark: 8 };
+  // #306 second sheet, E4 (ds-check-2 §1, the table "Marks on black"): on a dark paper the violet #6b2fb3 is 2.2:1, so the tint, hatch and outline use
+  // the site's own lilac #b07cf0 (5.8:1) with the same white halo; the fill is rgba(176,124,240,.35). Same sizes as the light set. The switch is the
+  // editor's own test for a dark paper (inkFor = white ink). `violet` stays the colour of the mark's ring and sparkle (they sit on a white disc).
+  const GLOSS_LOOK_DARK = { ...GLOSS_LOOK, violet: '#b07cf0', tint: 'rgba(176,124,240,.35)' };
+  const glossDark = () => inkFor(surfaceHex()) === '#ffffff';
+  const glossLook = () => (glossDark() ? GLOSS_LOOK_DARK : GLOSS_LOOK);
   const glossSil = new WeakMap(); // object -> its picture (kept until its shape or the zoom changes)
   let glossHoldUntil = 0; // while the zoom is changing (a pinch) the last picture is stretched instead of redrawn for every frame
   let glossHoldTimer = null;
@@ -5484,7 +5497,8 @@
   function glossSilhouette(o) {
     const vt = canvas.viewportTransform;
     const k = Math.min(2, canvas.getRetinaScaling ? canvas.getRetinaScaling() : 1);
-    const sig = glossSig(o) + '|' + k + '|' + (o._element ? 1 : 0);
+    const L = glossLook(); // (E4: the dark paper's marks)
+    const sig = glossSig(o) + '|' + k + '|' + (o._element ? 1 : 0) + '|' + L.violet;
     const hit = glossSil.get(o);
     if (hit && hit.sig === sig && hit.el === o._element) {
       if (Math.abs(hit.zoom - vt[0]) < 0.002) return hit;
@@ -5510,21 +5524,21 @@
     ink.cx.putImageData(img, 0, 0);
     // 2. the hatch and tint, only where the element is.
     const hatch = glossCanvas(cssW, cssH, k);
-    hatch.cx.fillStyle = GLOSS_LOOK.tint;
+    hatch.cx.fillStyle = L.tint;
     hatch.cx.fillRect(0, 0, cssW, cssH);
-    hatch.cx.strokeStyle = GLOSS_LOOK.violet;
-    hatch.cx.lineWidth = GLOSS_LOOK.hatchLine;
+    hatch.cx.strokeStyle = L.violet;
+    hatch.cx.lineWidth = L.hatchLine;
     hatch.cx.beginPath();
-    for (let c = -cssH; c < cssW; c += GLOSS_LOOK.hatchStep * Math.SQRT2) { hatch.cx.moveTo(c, 0); hatch.cx.lineTo(c + cssH, cssH); } // (45 degrees, top-left to bottom-right, as the drawing's CSS)
+    for (let c = -cssH; c < cssW; c += L.hatchStep * Math.SQRT2) { hatch.cx.moveTo(c, 0); hatch.cx.lineTo(c + cssH, cssH); } // (45 degrees, top-left to bottom-right, as the drawing's CSS)
     hatch.cx.stroke();
     hatch.cx.globalCompositeOperation = 'destination-in';
     hatch.cx.drawImage(ink.cv, 0, 0, cssW, cssH);
     // 3. halo (white) and outline (violet) outside the shape, then the hatch inside it.
     const out = glossCanvas(cssW, cssH, k);
-    out.cx.globalAlpha = GLOSS_LOOK.haloAlpha;
-    out.cx.drawImage(glossGrown(glossFilled(ink.cv, cssW, cssH, k, '#ffffff'), cssW, cssH, k, GLOSS_LOOK.halo), 0, 0, cssW, cssH);
+    out.cx.globalAlpha = L.haloAlpha;
+    out.cx.drawImage(glossGrown(glossFilled(ink.cv, cssW, cssH, k, '#ffffff'), cssW, cssH, k, L.halo), 0, 0, cssW, cssH);
     out.cx.globalAlpha = 1;
-    out.cx.drawImage(glossGrown(glossFilled(ink.cv, cssW, cssH, k, GLOSS_LOOK.violet), cssW, cssH, k, GLOSS_LOOK.outline), 0, 0, cssW, cssH);
+    out.cx.drawImage(glossGrown(glossFilled(ink.cv, cssW, cssH, k, L.violet), cssW, cssH, k, L.outline), 0, 0, cssW, cssH);
     out.cx.globalCompositeOperation = 'destination-out';
     out.cx.drawImage(ink.cv, 0, 0, cssW, cssH);
     out.cx.globalCompositeOperation = 'source-over';
@@ -5609,10 +5623,15 @@
   canvas._renderObjects = function (ctx, objects) {
     const G = ctx === this.contextContainer && !st.exporting ? glossCfg() : null;
     if (!G) return baseRenderObjects.call(this, ctx, objects);
+    // #306 second sheet, E4: the black background («خلفية سودا») is the PAPER, not print to be judged, so it is drawn first and at full
+    // strength, under the no-gloss bands. Dimmed like the print, it showed as a grey frame in the bleed (not in picture b03), and drawn
+    // over the bands it hid their white hatch (the table "Marks on black": rgba(255,255,255,.8)). It is always the bottom layer, so the
+    // order of everything else is unchanged.
+    for (const o of objects) if (isBlackLayer(o)) o.render(ctx);
     glossPaintBands(ctx); // (the no-gloss bands go UNDER the artwork: a title in the fold band stays readable, B2)
     for (let i = 0; i < objects.length; i++) {
       const o = objects[i];
-      if (!o || o.glossOnly) continue;
+      if (!o || o.glossOnly || isBlackLayer(o)) continue;
       if (st.glossLayer && o.name !== '__cropper') {
         ctx.save();
         ctx.globalAlpha *= 0.5;
@@ -5758,7 +5777,7 @@
       ctx.beginPath();
       Z.edge.forEach((r) => ctx.rect(r.x, r.y, r.w, r.h));
       ctx.clip();
-      ctx.strokeStyle = POD.luminance(surfaceHex()) < 0.3 ? 'rgba(255,255,255,.8)' : 'rgba(70,74,82,.6)';
+      ctx.strokeStyle = glossDark() ? 'rgba(255,255,255,.8)' : 'rgba(70,74,82,.6)'; // (E4: the same test as the tint, inkFor: white −45° 1 px hatch on black)
       ctx.lineWidth = px;
       ctx.setLineDash([]);
       ctx.beginPath();
@@ -7040,7 +7059,7 @@
       else if (i.key === 'check.safe') out.push({ id: 'outsideSafe', level: 'warn', side: sideId, params: { name: short(i.params.name) } });
       // What the customer was warned about must show on the proof too (not "ready to print").
       else if (i.key === 'check.hidden') out.push({ id: 'hiddenText', level: 'fail', side: sideId, params: { name: short(i.params.name) } });
-      else if (i.key === 'check.inkOnColour') out.push({ id: 'inkOnColour', level: 'warn', side: sideId, params: { name: short(i.params.name), colour: short(i.params.colour) } });
+      else if (i.key === 'check.inkOnColour' || i.key === 'black.check.ink') out.push({ id: 'inkOnColour', level: 'warn', side: sideId, params: { name: short(i.params.name), colour: short(i.params.colour) } });
       else if (i.key === 'check.fieldText') out.push({ id: 'fieldText', level: 'fail', side: sideId, params: { name: short(i.params.name) } });
       else if (i.key === 'check.sampleText') out.push({ id: 'sampleText', level: 'warn', side: sideId, params: { name: short(i.params.name) } });
       else if (i.key === 'check.cutPieces') out.push({ id: 'cutPieces', level: 'warn', side: sideId, params: { n: Number(st.cutPieces) || 0 } });
@@ -7183,13 +7202,16 @@
     // A text preset added and never changed («نصك هنا», "Your Text", "BOLD"…) would print as it is (owner's OK, 26 Nov).
     for (const o of objs) if (isText(o) && isSampleText(o.text)) issues.push({ level: 'warn', key: 'check.sampleText', obj: o, params: { name: layerName(o) } });
     // Several garment colours in one order (name list colours or the quantities): words that disappear on one of them.
-    if (!st.product.surface && !embHere() && !laser()) {
+    // #306 second sheet, E3: on the matte black card the same test runs against the PAPER ("A dark word gets a warning", build file B3);
+    // only words (a dark logo or photo is not warned: "Not covered"), and the key is `black.check.ink`, which travels as `inkOnColour`.
+    const blackP = blackPaper();
+    if (blackP || (!st.product.surface && !embHere() && !laser())) {
       const ids = new Set(Object.entries(qtyGrid()).filter(([, row]) => Object.values(row).some((n) => n > 0)).map(([c]) => c));
       if (st.mergeList) {
         const vc = mergeVariantCols();
         if (vc.color >= 0) st.mergeList.rows.forEach((r) => { const c = matchColorId(r[vc.color]); if (c) ids.add(c); });
       }
-      const garments = st.product.colors.filter((c) => ids.has(c.id) && c.hex);
+      const garments = blackP ? [blackP] : st.product.colors.filter((c) => ids.has(c.id) && c.hex);
       if (garments.length >= 1) {
         // (The contrast of how bright colours look, from linear light: red on a black shirt shows well, navy doesn't. The
         // gamma-encoded brightness flagged red on black. QA 25 Nov.)
@@ -7234,8 +7256,8 @@
             // The text's own colour, and any word coloured on its own (one near-black word on a black shirt. QA 26 Nov).
             const inks = [ink, ...styleColours(o).filter((c) => c !== 'transparent')].map(hexOf).filter(Boolean);
             const lost = garments.find((g) => inks.some((h) => ratio(h, g.hex) < 1.6) && !(outline && ratio(outline, g.hex) >= 1.6));
-            if (lost) issues.push({ level: 'warn', key: 'check.inkOnColour', obj: o, params: { name: layerName(o), colour: tr(lost.name) } });
-          } else if (o.type === 'group') {
+            if (lost) issues.push({ level: 'warn', key: blackP ? 'black.check.ink' : 'check.inkOnColour', obj: o, params: { name: layerName(o), colour: tr(lost.name) } });
+          } else if (o.type === 'group' && !blackP) { // (a drawing is not warned on the black card, E3)
             // A drawing all of one colour (a ready design's): lost on the garment as a whole (QA 26 Nov: black on black).
             const cs = [...new Set(leafColours(o).map(hexOf).filter(Boolean))];
             const lost = cs.length > 0 && garments.find((g) => cs.every((h) => ratio(h, g.hex) < 1.6));

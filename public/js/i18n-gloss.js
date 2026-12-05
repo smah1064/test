@@ -127,5 +127,8 @@
     'black.bgOn': ['We added a black background behind your design.', 'ضفنا خلفية سودا ورا التصميم.'],
     'black.bgOff': ['We removed the black background because the paper changed.', 'شيلنا الخلفية السودا لأن الورق اتغيّر.'],
     'black.back': ['The back is black too, even if you leave it empty.', 'ظهر الكارت أسود برضه، حتى لو سبته فاضي.'],
+    // E3 and E5 (the build file's Wording table, [e] keys). `black.check.ink` travels as the existing check id `inkOnColour` (no new proof words).
+    'black.check.ink': ['{name} will hardly show on the black card. Pick a light colour, or add an outline.', '{name} مش هيبان تقريبًا على الكارت الأسود. اختار لون فاتح، أو ضيف إطار.'],
+    'black.pv.note': ['On a black card the gloss shows when the card moves in the light. This picture is a guide.', 'على الكارت الأسود اللمعة بتبان لما الكارت يتحرك قدام الضوء. الصورة دي تقريبية.'],
   });
 })();

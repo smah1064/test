@@ -365,7 +365,7 @@ test('#306 E2 computer: the empty back\'s line sits above the card, clear of eve
         await page.waitForTimeout(400);
         check(await probe(page), '1366 after fit', false);
       }
-      await page.screenshot({ path: `/tmp/claude-0/s/782449365445/scratchpad/shots-f1a/final-${w}-${lang}-empty-back.png` });
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/black-empty-back-${w}-${lang}.png` }); // (screenshots only when asked, as plan-names-119)
       assert.deepStrictEqual(page.errors, []);
       await ctx.close();
     }
