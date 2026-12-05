@@ -78,9 +78,12 @@ async function sheet(browser, { page: name, out, lang, width, height, crops }) {
     say(r.errors.length === 0, 'no console errors' + (r.errors.length ? ': ' + r.errors.join(' | ').slice(0, 300) : ''));
     say(r.wide <= 0, 'nothing wider than the screen');
     console.log('       the sheet on screen: ' + r.sheet.w + ' x ' + r.sheet.h + ' px (' + r.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.tiers) + '; moved down ' + r.shift + ' px to the middle of the room');
-    // two phones of 360 side by side (colour | grey scale): the picture is 736 wide; each phone is also saved alone
+    console.log('       at ' + r.close.zoom + '%: ' + r.close.sheet.w + ' x ' + r.close.sheet.h + ' px (' + r.close.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.close.tiers));
+    // the phone at fit size beside the same letterhead at 300%, in colour and then in grey scale; under them the key, colour
+    // beside grey scale. The picture is 736 wide (two phones of 360); each row and each key column is also saved alone.
     await sheet(browser, { page: 'fa-f15-key-phone.html', out: 'f15-' + lang + '-360', lang, width: 736, height: 780,
-      crops: [{ sel: '#pair-colour', out: 'f15-' + lang + '-360-colour' }, { sel: '#pair-grey', out: 'f15-' + lang + '-360-grey' }] });
+      crops: [{ sel: '#f15-colour', out: 'f15-' + lang + '-360-colour' }, { sel: '#f15-grey', out: 'f15-' + lang + '-360-grey' },
+        { sel: '#pair-colour', out: 'f15-' + lang + '-360-key-colour' }, { sel: '#pair-grey', out: 'f15-' + lang + '-360-key-grey' }] });
   }
   await browser.close();
   console.log(failed ? failed + ' check(s) failed' : 'all checks passed');

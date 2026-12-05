@@ -93,13 +93,38 @@ exports.shoot = async function (browser, { shop, lang, img }) {
       const s = n.textContent;
       if (new RegExp('(^|[^0-9٠-٩٬,.])' + was + '(?=\\s)').test(s)) n.textContent = s.replace(new RegExp('(^|[^0-9٠-٩٬,.])' + was + '(?=\\s)'), '$1' + now);
     }
-    const tiers = {};
-    Object.keys(res || {}).forEach((id) => { if (res[id]) tiers[id] = res[id].tier + ' ' + Math.round(res[id].short * 10) / 10; });
+    const tiersNow = () => { const o = {}; Object.keys(res || {}).forEach((id) => { if (res[id]) o[id] = res[id].tier + ' ' + Math.round(res[id].short * 10) / 10; }); return o; };
+    window.__fa = { now: () => ({ sheet, tiers: tiersNow() }) };
+    const tiers = tiersNow();
     const pr = pill.getBoundingClientRect(), fr = document.querySelector('.finish-chip').getBoundingClientRect();
     return { sheet, tiers, shift: window.__faShift, wide: document.documentElement.scrollWidth - window.innerWidth, pill: [Math.round(pr.left), Math.round(pr.top), Math.round(pr.width), Math.round(pr.height)], chip: [Math.round(fr.left), Math.round(fr.top), Math.round(fr.width), Math.round(fr.height)] };
   }, lang);
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(img, 'f15-editor-' + lang + '-360.png') });
+
+  // The same letterhead at 300% (rulings 19): today's zoom (pinch on a phone, up to 800%), on the sheet's head where the logo,
+  // the name and the line are. Three times the fit size above, so the same base: the pill's room is given for this fit() too.
+  const close = await page.evaluate(async (lang) => {
+    const E = window.__editor, c = E.canvas;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const had = E.st.product.embroidery;
+    E.st.product.embroidery = true;
+    E.st.zoom = 3 / 0.8;
+    document.getElementById('zoom-out').click();
+    await wait(700);
+    E.st.product.embroidery = had;
+    c.wrapperEl.style.marginTop = '';
+    await wait(100);
+    const stage = document.getElementById('stage'), sr = stage.getBoundingClientRect();
+    const vt = c.viewportTransform, R = E.rects().trim, cr = c.lowerCanvasEl.getBoundingClientRect();
+    const top = cr.top + R.y * vt[3] + vt[5], left = cr.left + R.x * vt[0] + vt[4], right = left + R.w * vt[0];
+    stage.scrollTop += top - (sr.top + 112); // the sheet's head just under the pill's row
+    stage.scrollLeft += lang === 'en' ? left - (sr.left + 10) : right - (sr.right - 10); // the logo's side in view
+    await wait(500);
+    return Object.assign({ zoom: Math.round(E.st.zoom * 100) }, window.__fa.now());
+  }, lang);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(img, 'f15-editor-' + lang + '-360-300.png') });
   await ctx.close();
-  return Object.assign({ errors }, info);
+  return Object.assign({ errors, close }, info);
 };

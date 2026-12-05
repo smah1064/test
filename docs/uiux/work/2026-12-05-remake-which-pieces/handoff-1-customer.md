@@ -1,6 +1,6 @@
 Build notes for #337, part 1 of 2: the head, and the customer's side
 
-This is the first of two comments; `handoff.md` in the folder is the same text in one file. **Here:** Management's decisions and what both parts share ("Changed since the pictures", the cards as he read them, "Today, in short"), then the customer's side: build parts 1, 2, 3 and 5 (the data; the field shared by her form and the dashboard; her form; her order page and e-mails), her words and her tests. **In part 2 (`handoff-2-management.md`):** build parts 4 and 6 to 11 (the dashboard, the send, the check), "Server", "States and edge cases", the dashboard's and the maker's words, "What his yes also covers, and what it does not", "Our readings", the rest of the tests, "Open technical points" (numbered 1 to 14) and "Checked before sending".
+This is the first of two comments; `handoff.md` in the folder is the same text in one file. **Here:** Management's decisions and what both parts share ("Changed since the pictures", the cards as he read them, "Today, in short"), then the customer's side: build parts 1, 2, 3 and 5 (the data; the field shared by her form and the dashboard; her form; her order page and e-mails), her words and her tests. **In part 2 (`handoff-2-management.md`):** build parts 4 and 6 to 11 (the dashboard, the send, the check), "Server", "States and edge cases", the dashboard's and the maker's words, "What his yes also covers, and what it does not", "Our readings", the rest of the tests, "Open technical points" (numbered 1 to 15) and "Checked before sending".
 
 **Management's OK to send:** [to be filled in when given]
 
@@ -18,13 +18,13 @@ This is the first of two comments; `handoff.md` in the folder is the same text i
 
 | Card | Management's decision | For this file |
 |---|---|---|
-| R0 | His 5 Dec decision, drawn. No objection to the box "Follows from your decision of 5 Dec; say if not" | Build as drawn. The box's points (a) waste and (b) packs are build rules here; (c), who pays at «عند المطابع والورش», comes with that dialog ("Does not cover") |
-| R1 | Yes | Built here for the dialog that was drawn, the check card in «الإنتاج» (part 10). The same step at «عند المطابع والورش» and in a work plan's part has no picture yet ("Does not cover") |
+| R0 | His 5 Dec decision, drawn. No objection to the box "Follows from your decision of 5 Dec; say if not" | Build as drawn. The box's points (a) waste and (b) packs are build rules here; (c), who pays at «عند المطابع والورش», is approved and follows with that dialog in the next note ("Approved, not in this note") |
+| R1 | Yes | Built here for the place that was drawn, the check card in «الإنتاج» (part 10). The same step at «عند المطابع والورش» and in a work plan's part is approved too; it is being drawn now and follows in the next note, with pictures ("Approved, not in this note") |
 | R2 | Yes, **but it has no picture yet** | **Not in this file.** Names lists and photo sets ticked one by one follow separately, after their picture is approved |
 | R3 | Yes | The printer's or workshop's message says it is a remake and lists only those pieces |
 | R4 | Yes | The charge shown in the step before pressing, to Management only |
 
-**Task:** 2026-12-05-remake-which-pieces · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-remake-which-pieces/` · the sheet he read: `index.html` (pages in `sheets/card-*.png`). Order of authority: this file > `cards.md` (R0 to R4, quoted below) > `rulings.md` (1 to 17, 19 and 22) > `ux-spec.md` section 10 ("Changes after the QA verdict") > the rest of `ux-spec.md` sections 1 to 9 > `ds-consistency.md` > `ds-check.md` > `qa-verdict.md` (with its re-confirmation) > `notes-G.md`, `notes-F.md`, `notes-H.md` > `mock/`. **Not part of this file:** `ux-spec.md` section 11, ruling 18, the block "==== R2" at the end of `mock/pieces-shared.css`, `PiecesMock.buildTicks()` and the frames `img/r20…` to `img/r29…`: they are R2's, still being drawn.
+**Task:** 2026-12-05-remake-which-pieces · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-remake-which-pieces/` · the sheet he read: `index.html` (pages in `sheets/card-*.png`). Order of authority: this file > `cards.md` (R0 to R4, quoted below) > `rulings.md` (1 to 17, 19, 22 and 23) > `ux-spec.md` section 10 ("Changes after the QA verdict") > the rest of `ux-spec.md` sections 1 to 9 > `ds-consistency.md` > `ds-check.md` > `qa-verdict.md` (with its re-confirmation) > `notes-G.md`, `notes-F.md`, `notes-H.md` > `mock/`. **Not part of this file:** `ux-spec.md` section 11, ruling 18, the block "==== R2" at the end of `mock/pieces-shared.css`, `PiecesMock.buildTicks()` and the frames `img/r20…` to `img/r29…`: they are R2's, still being drawn.
 
 ## Changed since the pictures (read this first)
 
@@ -155,7 +155,7 @@ Today's keys for one piece stay (`help.again.*`, `help.res.remade*`, `track.now.
 | `remake.packLine` | Pack of {copies} | باكو {copies} |
 | `remake.ofPacks.one` | of 1 pack | من باكو واحد |
 | `remake.ofPacks.two` | of 2 packs | من باكوين |
-| `remake.ofPacks.few` | of {n} packs | من {n} باكوهات |
+| `remake.ofPacks.few` | of {n} packs | من {n} باكو |
 | `remake.ofPacks.many` | of {n} packs | من {n} باكو |
 
 ### Her e-mails (`src/notify.js`; no keys there today)
