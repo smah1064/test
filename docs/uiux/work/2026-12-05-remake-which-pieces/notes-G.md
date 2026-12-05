@@ -116,3 +116,45 @@ Sign-in passwords now come only from the environment (`MOCK_MGMT_PW`, `MOCK_OPS_
 ### New part names, proposed (task 337), for design-system.md
 `.ask-pieces` (field type `pieces` of askForm) with `.ap-rows`, `.ap-head`, `.ap-h-line`, `.ap-h-of`, `.ap-h-again`, `.ap-grp`,
 `.ap-row` (`.is-on`), `.ap-line`, `.ap-of`, `.ap-total`, `.ap-hint`; dialog modifiers `pieces-fit` and `ask-btns-words`.
+
+## 7. Fixes after the QA verdict (ux-spec §10, rulings 15–16)
+### Shared words changed or added in `mock/pieces-shared.js` (API unchanged; F and H: re-shoot what shows them)
+| Key (words.ar / words.en) | Now | Where it shows |
+|---|---|---|
+| `total` (`remake.total`) | EN "To be made again: {pieces} of {of}" (was "Made again: …"); AR unchanged | the total `.na-note` |
+| `none` (`remake.none`) **new** | «لسه ما اخترتش ولا قطعة من {of}» / "None chosen yet, of {of}" | the total, automatically at 0 (no more «٠ قطعة») |
+| `packLine` (`remake.packLine`) **new** | «باكو {copies}» / "Pack of {copies}" | pack rows, automatically when `unit: 'pack'` (the row's `line` = the copies words, e.g. «١٠٠ كارت»); `packWords: false` turns it off |
+| `ofPacks.one/two/few/many` (`remake.ofPacks.*`) **new** | «من باكو واحد / من باكوين / من {n} باكوهات / من {n} باكو» / "of 1 pack / of 2 packs / of {n} packs" | under a pack row, instead of «من ٢» |
+| `customerPick` (`remake.customerPick`) **new** | «العميل اختار: {list}» / "The customer chose: {list}" | fixed hint line; build it with the new `PiecesMock.pickText(lines, pick, lang, unit)` (packs read «باكو واحد (١٠٠ كارت)»). Replaces `fromCustomer` (kept in the words, no longer used by me). Not at the check (H) |
+| `howManyBad`, `howManyPacksBad`, `howManyHint` (`help.*`, §10.6) **new** | «كام واحدة فيها المشكلة؟» / «كام باكو فيه المشكلة؟» / «اختار من كل لون ومقاس.» and the English | words only, for F's legend/hint (no default changed) |
+Untouched: `which`, `whichHint`, `colOrdered`, `colAgain`, `ofN`, `less`, `more`, `pickOne`, `packsOnly`, the piece/pack counts.
+For F: a pack row now reads «باكو ١٠٠ كارت» / «من باكوين» with no change to `f-form.js` (it already passes `unit: 'pack'`
+and the copies words). For H: the zero total changes automatically; the English total too.
+
+### My frame words (g-inj.js, from §10)
+`remake.cost.house.one` «… هتعملها تاني ببلاش» for one piece or pack (many: `remake.cost.house`); the charge line is hidden at
+zero (nothing chosen, nothing to charge: my call); `prb.remakeNoteNoBlank` and `house.paysHouseNoBlank` for the cards (r7);
+`remake.before.two` with a short date («٧ ديسمبر» / "7 Dec") and the English reason lower-case; `remake.refused` in today's
+`prb-failed` place (r9).
+
+### Re-shot (same names; each opened, `scrollWidth` = width, no console errors)
+r3-step-{ar,en}-{360,1366}, r3-stepend-{ar,en}-360, r3b-step-ar-360, r3b-stepend-ar-360, r4-us-ar-1366, r4-us-en-360,
+r4-usend-en-360, r5-ops-ar-360, r5-opsend-ar-360 (the fixed pick hint), r7-packs-ar-360, r7-packsend-ar-360,
+r8-short-ar-1366, r8-short-en-360, r8-shortend-en-360, r9-none-ar-360, r9-noneend-ar-360, r9-refused-ar-360.
+Not re-shot: r1, r2 (no change; their dates already match §10.12: received 5 Dec, reported 5 Dec 4:37 pm), r6.
+
+### Timeline (§10.12)
+r3–r5, r7, r9 are the 5 Dec moment (report 4:37 pm in the panel behind). **r8** is Thu 10 Dec, 11:20 am: drawn from a
+third copy of my data (`g-data-r8`) in which I **patched the data file** (the API cannot back-date): the report's time
+10 Dec 09:20 UTC, kind «الطباعة مش زي التصميم», note «التيشيرت الأسود M اللي اتعمل تاني وصل والطباعة فيه باهتة تاني.» (made up),
+and the order received 9 Dec. The two earlier remakes are not in the data; «اتعملت تاني مرتين قبل كده، آخرهم: ٧ ديسمبر، الطباعة
+باهتة على الصدر» is injected. r8 keeps the blank-short line; r9 shows only the errors.
+
+### Caption for the card writer (r4, not in the frame)
+AR: «لو الإدارة اختارت «علينا إحنا»: نفس اللحظة، الحساب +٧٠ ج.م.» · EN: "If Management chose «علينا إحنا» (at our cost): the
+same moment, charge +EGP 70."
+
+### Could not do / left
+- r3 and r7 are drawn without the blank-short line (§10.12 lists it at 5:30 pm, but §10.13 puts it in r8 only; I followed 10.13).
+- The `blanksOurs` flag does not exist today (ruling 16): r7's no-blank words are chosen by the frame, not by the data.
+- The brackets around «(Cairo Print House)» splitting at 360 are today's radio (ruling 15 h): unchanged.

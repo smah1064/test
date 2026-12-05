@@ -61,15 +61,16 @@ FR.r4 = async (b, P) => {
   await dlgFrame(b, P, 'r4-us-en-360', 'en', 360, { pays: 'us' }, { end: 'r4-usend-en-360' });
 };
 FR.r5 = async (b, P) => { await dlgFrame(b, P, 'r5-ops-ar-360', 'ar', 360, { amounts: false }, { role: 'ops', end: 'r5-opsend-ar-360' }); };
-const SHORT = { ar: { name: 'تيشيرت كلاسيك سادة أسود M', reason: 'الطباعة مش زي التصميم' }, en: { name: 'Classic T-shirt blank, Black M', reason: 'The print doesn\'t match the design' } };
+// r8: Thu 10 Dec, 11:20 am (§10.12): she reports the new black M again; two remakes before, the last on 7 Dec. Needs g-data-r8.
+const SHORT = { ar: { name: 'تيشيرت كلاسيك سادة أسود M', reason: 'الطباعة باهتة على الصدر' }, en: { name: 'Classic T-shirt blank, Black M', reason: 'the print is faint on the chest' } };
 FR.r8 = async (b, P) => {
-  for (const [lang, w] of [['ar', 1366], ['en', 360]]) await dlgFrame(b, P, `r8-short-${lang}-${w}`, lang, w, { short: { name: SHORT[lang].name, n: 1 }, before: { date: '2026-11-28', reason: SHORT[lang].reason }, rowsAt: 3 }, w === 360 ? { end: `r8-shortend-${lang}-${w}` } : { endMain: true });
+  for (const [lang, w] of [['ar', 1366], ['en', 360]]) await dlgFrame(b, P, `r8-short-${lang}-${w}`, lang, w, { short: { name: SHORT[lang].name, n: 1 }, before: { n: 2, date: '2026-12-07', reason: SHORT[lang].reason } }, w === 360 ? { end: `r8-shortend-${lang}-${w}` } : { endMain: true });
 };
 FR.r9 = async (b, P) => {
   await dlgFrame(b, P, 'r9-none-ar-360', 'ar', 360, { counts: {}, noneError: true }, { end: 'r9-noneend-ar-360' });
   const p = await openReport(b, { lang: 'ar', w: 360 });
   const it = P.find((x) => x.id === PID.shirt).item;
-  await I.run(p, shirtCfg(it, 'ar', { report: true, refused: I.NEW.ar['remake.pickOne'] }));
+  await I.run(p, shirtCfg(it, 'ar', { report: true, refused: I.refused('ar') }));
   await p.evaluate(() => { const b = [...document.querySelectorAll('.prb-body')].filter((e) => e.offsetParent).pop(); if (b) b.scrollTop = b.scrollHeight; }); await p.waitForTimeout(200);
   await L.save(p, 'r9-refused-ar-360'); await p.context().close();
 };
@@ -78,7 +79,7 @@ FR.r6 = async (b, P) => {
   const p = await openReport(b, { lang: 'en', w: 360, pid: PID.mug }); await openDialog(p); await L.save(p, 'r6-mug-en-360'); await p.context().close();
 };
 FR.r7 = async (b, P) => {
-  await dlgFrame(b, P, 'r7-packs-ar-360', 'ar', 360, { pid: PID.cards, unit: 'pack', lines: (it, lang) => linesOf(it, lang, true), pick: { 0: 1 }, counts: { 0: 1 }, house: 'Cairo Print House', price: 120, amounts: true }, { end: 'r7-packsend-ar-360' });
+  await dlgFrame(b, P, 'r7-packs-ar-360', 'ar', 360, { pid: PID.cards, unit: 'pack', lines: (it, lang) => linesOf(it, lang, true), pick: { 0: 1 }, counts: { 0: 1 }, house: 'Cairo Print House', price: 120, amounts: true, fromCustomer: true, noBlank: true }, { end: 'r7-packsend-ar-360' });
 };
 (async () => {
   const P = await data(); const b = await L.chromium.launch();

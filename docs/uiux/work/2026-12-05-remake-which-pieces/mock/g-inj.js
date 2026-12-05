@@ -9,6 +9,10 @@ const NEW = {
     'prb.remakeOkN': 'اعمل {pieces} تاني', 'remake.cost.house': 'الحساب: مفيش، {house} هتعملهم تاني ببلاش', 'remake.cost.us': 'الحساب علينا: +{amount} ({n} × {price})',
     'remake.blankShort': 'الخامة السادة: {name} ناقص {n} في مكان التسليم. الإرسال مش بيستنى، وهتدخل قائمة الشراء.',
     'remake.before.one': 'اتعملت تاني قبل كده مرة: {date}، {reason}', 'remake.pickOne': 'اختار قطعة واحدة على الأقل.',
+    'remake.cost.house.one': 'الحساب: مفيش، {house} هتعملها تاني ببلاش',
+    'remake.refused': 'ماتعملتش تاني: القطع اللي اخترتها مابقتش زي اللي في الطلب. ممكن حد عدّله أو عملها تاني في نفس الوقت. دوس «اعملها تاني» واختار من جديد.',
+    'prb.remakeNoteNoBlank': 'القطع اللي هتختارها هترجع للإنتاج، والمشكلة هتتعلّم إنها اتحلت.', 'house.paysHouseNoBlank': 'على حساب المطبعة/الورشة ({house}): تتعاد ببلاش',
+    'remake.before.two': 'اتعملت تاني مرتين قبل كده، آخرهم: {date}، {reason}', 'help.howManyPacksBad': 'كام باكو فيه المشكلة؟',
     'help.howManyPacks': 'كام باكو؟', 'remake.packsOnly': 'الباكو بيتعمل تاني كله.', 'remake.fromCustomer': 'متعبّية من اختيار العميل، وتقدر تغيّرها.',
   },
   en: {
@@ -16,6 +20,10 @@ const NEW = {
     'prb.remakeOkN': 'Make {pieces} again', 'remake.cost.house': 'Charge: none, {house} makes them again free', 'remake.cost.us': 'Charge, at our cost: +{amount} ({n} × {price})',
     'remake.blankShort': 'Blanks: {name} is {n} short at the sending place. Sending doesn\'t wait; it goes on the “to buy” list.',
     'remake.before.one': 'Made again once before: {date}, {reason}', 'remake.pickOne': 'Choose at least one piece.',
+    'remake.cost.house.one': 'Charge: none, {house} makes it again free',
+    'remake.refused': 'Not made again: the pieces you chose don\'t match the order any more. Someone may have changed it or remade them meanwhile. Press “Make it again” and choose again.',
+    'prb.remakeNoteNoBlank': 'The pieces you choose go back to Production, and the problem is marked solved.', 'house.paysHouseNoBlank': 'The printer or workshop ({house}): made again free',
+    'remake.before.two': 'Made again twice before; last: {date}, {reason}', 'help.howManyPacksBad': 'How many packs have the problem?',
     'help.howManyPacks': 'How many packs?', 'remake.packsOnly': 'Packs are made again whole.', 'remake.fromCustomer': 'Filled in from the customer\'s choice; you can change it.',
   },
 };
@@ -46,21 +54,25 @@ function pageInject(cfg) {
     dlg.dataset.g = 1;
     const form = dlg.querySelector('form'); const note = form.querySelector('h3 + p.muted'); const radios = form.querySelector('.ask-radios');
     const ok = form.querySelector('.ask-form-btns [value=ok]'); const msg = form.querySelector('.ask-form-msg');
-    if (note) note.textContent = N['prb.remakeNotePieces'];
+    if (note) note.textContent = N[cfg.noBlank ? 'prb.remakeNoteNoBlank' : 'prb.remakeNotePieces'];
+    // no blank of ours (cards on the printer's paper): the radio without «الخامة السادة» (house.paysHouseNoBlank, §10.9)
+    if (cfg.noBlank) { const sp = form.querySelector('[name=pays][value=house] + span, [name=pays][value=house] ~ span'); if (sp) sp.textContent = fill(N['house.paysHouseNoBlank'], { house: `\u2068${cfg.house}\u2069` }); }
     // the order number never breaks (rule 4): today's title broke «POD-» / «1001» on a phone
     const h3 = form.querySelector('h3'); if (h3) h3.innerHTML = h3.innerHTML.replace(/\u2066?(POD-\d+)\u2069?/, '<bdi style="white-space:nowrap">$1</bdi>');
     const P = window.PiecesMock; const lang = POD.lang; P.fit(dlg);
     const cost = document.createElement('p'); cost.className = 'na-note g-cost'; let field = null;
-    const hints = cfg.unit === 'pack' ? [N['remake.packsOnly']] : [P.words[lang].whichHint].concat(cfg.fromCustomer ? [N['remake.fromCustomer']] : []);
-    field = P.build({ lines: cfg.lines, counts: cfg.counts, lang, unit: cfg.unit, legend: cfg.unit === 'pack' ? N['help.howManyPacks'] : undefined, hints,
+    const pickHint = cfg.fromCustomer ? P.pickText(cfg.lines, cfg.pick, lang, cfg.unit) : '';
+    const hints = (cfg.unit === 'pack' ? [N['remake.packsOnly']] : [P.words[lang].whichHint]).concat(pickHint ? [pickHint] : []);
+    field = P.build({ lines: cfg.lines, counts: cfg.counts, lang, unit: cfg.unit, legend: cfg.unit === 'pack' ? N['help.howManyPacks'] : undefined, packWords: true, hints,
       onChange: (n) => { ok.textContent = n > 0 ? fill(N['prb.remakeOkN'], { pieces: P.count(n, lang, cfg.unit) }) : POD.t('prb.remakeOk'); paintCost(n); } });
     (radios || msg).insertAdjacentElement('beforebegin', field.el);
-    if (cfg.before) field.el.insertAdjacentHTML('beforeend', `<p class="muted small g-before">${fill(N['remake.before.one'], { date: (POD.day || POD.date)(cfg.before.date), reason: `<bdi>${cfg.before.reason}</bdi>` })}</p>`);
+    const shortDay = (ymd) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { day: 'numeric', month: lang === 'ar' ? 'long' : 'short', timeZone: 'Africa/Cairo' }).format(new Date(ymd + 'T12:00:00Z'));
+    if (cfg.before) field.el.insertAdjacentHTML('beforeend', `<p class="muted small g-before">${fill(N[cfg.before.n === 2 ? 'remake.before.two' : 'remake.before.one'], { date: shortDay(cfg.before.date), reason: `<bdi>${cfg.before.reason}</bdi>` })}</p>`);
     // the charge line (orders.amounts only: Management and Finance), under «على حساب مين؟»
     function paintCost(n) {
-      if (!cfg.amounts) { cost.remove(); return; }
+      if (!cfg.amounts || n === 0) { cost.remove(); return; } // nothing chosen: no charge to say
       const us = (form.querySelector('[name=pays]:checked') || {}).value === 'us';
-      cost.innerHTML = us ? fill(N['remake.cost.us'].replace('+{amount}', `<bdi dir="${POD.lang === 'ar' ? 'rtl' : 'ltr'}">+{amount}</bdi>`), { amount: POD.money(n * cfg.price), n: POD.num(n), price: POD.money(cfg.price) }) : fill(N['remake.cost.house'], { house: `<bdi>⁨${cfg.house}⁩</bdi>` });
+      cost.innerHTML = us ? fill(N['remake.cost.us'].replace('+{amount}', `<bdi dir="${POD.lang === 'ar' ? 'rtl' : 'ltr'}">+{amount}</bdi>`), { amount: POD.money(n * cfg.price), n: POD.num(n), price: POD.money(cfg.price) }) : fill(N[n === 1 ? 'remake.cost.house.one' : 'remake.cost.house'], { house: `<bdi>⁨${cfg.house}⁩</bdi>` });
       if (!cost.isConnected && (radios || field)) (radios || field.el).insertAdjacentElement('afterend', cost);
     }
     form.querySelectorAll('[name=pays]').forEach((r) => r.addEventListener('change', () => paintCost(field.total())));
@@ -78,5 +90,6 @@ function pageInject(cfg) {
     document.querySelectorAll('.prb-actions').forEach((a) => { if (!a.previousElementSibling || !a.previousElementSibling.matches('.prb-failed')) a.insertAdjacentHTML('beforebegin', `<p class="prb-failed" role="alert" data-prb-failed>${cfg.refused}</p>`); });
   }
 }
+const refused = (lang) => NEW[lang]['remake.refused'];
 const run = (page, cfg) => page.evaluate(`(${pageInject.toString()})(${JSON.stringify(Object.assign({ N: NEW[page.lang], css: SHARED_CSS, js: SHARED_JS }, cfg))})`);
-module.exports = { NEW, run };
+module.exports = { NEW, run, refused };
