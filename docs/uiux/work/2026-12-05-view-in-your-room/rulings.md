@@ -71,3 +71,7 @@ c. **The new colours stay inside the window.** `--room-wall`, `--scrim-cam` and 
    window copies the progress bar's values into its own selector and `public/css/photos.css` is left alone. So the
    «editor» chat edits no shared block for the look. (If the main chat later wants them site-wide, that is theirs.)
 d. Fixes 3, 4, 6, 7 and 8 of the check are applied as written.
+e. **Added after the drawing (19:40):** on a computer the button reads «شوفه في أوضة» (card V1 step 8: no camera
+   view there). Under the small photos it falls below the first view at 1366 × 768, so designer A also drew it
+   under the two choices (`img/v1-alt-ar-1366.png`). Both places are in the notes; Management picks one (asked
+   19:40, with `img/v1-1366-compare-ar.png`; our recommendation: under the two choices). Phones stay as approved.

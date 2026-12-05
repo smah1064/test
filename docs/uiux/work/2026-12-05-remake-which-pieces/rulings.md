@@ -86,3 +86,6 @@ d. **The build note for R2 must say:** today the dashboard gets no names at all 
 e. The five should-fixes are done as the verdict says (names never break mid-name; «، » between Arabic names in the
    English line too; r23's report at its «بتتعمل تاني» step; one failed thumbnail, photo 21; r27-end re-shot as its
    own frame).
+f. **The maker's photo message follows the copies rule too** (the UX designer's extension, accepted): each photo
+   with its size in the bracket, copies added only when more than 1: «٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم)»; with two
+   copies «١٢ (١٣ × ١٨ سم، نسختين)». No «×١». r26's photo messages are re-shot.
