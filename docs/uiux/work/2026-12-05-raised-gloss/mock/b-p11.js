@@ -61,7 +61,7 @@ async function quadOf(page, dsf) {
     const q3 = await quadOf(page, 2);
     console.log(lang, '11b quad', JSON.stringify(q3.q), q3.n);
     await page.screenshot({ path: D + `p11b-${lang}-raw.png` });
-    await page.evaluate(({ q, maskUrl }) => { G.cardLayer({ quad: q, mask: maskUrl, mode: 'sheen', W: 360, H: 220, sheenAt: .5 }); }, { q: q3.q, maskUrl });
+    await page.evaluate(({ q, maskUrl, lang }) => { G.cardLayer({ quad: q, mask: maskUrl, mode: 'sheen', W: 360, H: 220, bands: [{ c: lang === 'ar' ? .62 : .47, w: .14 }, { c: .13, w: .10 }] }); }, { q: q3.q, maskUrl, lang });
     await page.waitForTimeout(300);
     await L.save(page, `g11b-preview-3d-${lang}-360`);
     await page.context().close();

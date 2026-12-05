@@ -22,6 +22,10 @@ const which = process.argv[2]; const langs = process.argv[3] ? [process.argv[3]]
     }
     await page.evaluate((w) => { window.__heartGap = w === '10' ? 20 : 22; window.__titleSize = w === '10' ? (document.documentElement.lang === 'ar' ? 30 : 32) : 0; }, which);
     let el = await L.addCover(page, lang, 0);
+    if (!phone) {
+      const dx = await page.evaluate(({ el, foldSide }) => { const g = G.geo(), T = g.R.trim, gap = 12.6 + 7; return foldSide === 'right' ? Math.min(0, (T.x + T.w - gap) - (el.title.x + el.title.w)) : Math.max(0, (T.x + gap) - el.title.x); }, { el, foldSide });
+      await page.evaluate(({ dx }) => { const K = window.__card; K.title.set('left', K.title.left + dx); K.title.setCoords(); K.heart && 0; window.__editor.canvas.requestRenderAll(); }, { dx });
+    }
     if (phone) {
       const dx = await page.evaluate(({ el, foldSide }) => { const g = G.geo(), T = g.R.trim; return foldSide === 'right' ? (T.x + T.w - 2 * g.upm) - (el.title.x + el.title.w) : (T.x + 2 * g.upm) - el.title.x; }, { el, foldSide });
       await page.evaluate(({ dx }) => { const K = window.__card; K.title.set('left', K.title.left + dx); K.title.setCoords(); window.__editor.canvas.requestRenderAll(); }, { dx });
@@ -58,6 +62,7 @@ const which = process.argv[2]; const langs = process.argv[3] ? [process.argv[3]]
         G.greySwatches([...document.querySelectorAll('#swatches .swatch')].filter((s) => /pearl|kraft|لؤلؤ|كرافت|شيمر|صدف/i.test(s.title)).map((s) => s.dataset.color));
         const p1 = document.createElement('p'); p1.className = 'gloss-why'; p1.setAttribute('role', 'status'); p1.textContent = G.t('whyPaperFold'); document.querySelector('#swatches').after(p1);
         G.optionField({ on: true, choices: [{ k: 'cover', price: 90, active: true }], help: false });
+        { const f = document.getElementById('gloss-field'); const inc = document.createElement('p'); inc.className = 'gloss-why'; inc.textContent = G.t('included'); f.appendChild(inc); }
         G.methodField({ layer: 'gloss', sideName: G.t('sCover') });
         G.meterSection({ pct: pre.pct, level: 'warn', side: G.t('sCover'), warnAt: 30, stopAt: 50 });
         G.legend(true);
@@ -69,7 +74,7 @@ const which = process.argv[2]; const langs = process.argv[3] ? [process.argv[3]]
       await page.evaluate(() => { const ps = document.querySelector('.panel-scroll'); const f = document.getElementById('gloss-field'); ps.scrollTop += f.getBoundingClientRect().top - ps.getBoundingClientRect().top - 4; });
       await page.waitForTimeout(200);
       await L.save(page, `g10-folded-desktop-${lang}-1366`);
-      await page.evaluate(() => { document.querySelector('.panel-scroll').scrollTop = 0; });
+      await page.evaluate(() => { const ps = document.querySelector('.panel-scroll'); ps.scrollTop = 0; const sw = document.getElementById('swatches'); const o = document.querySelector('#prod-options [data-opt=fold]'); const f = (o && (o.closest('.field') || o.parentElement)); if (f) ps.scrollTop += f.getBoundingClientRect().bottom - ps.getBoundingClientRect().bottom + 12; });
       await page.waitForTimeout(200);
       await L.save(page, `g10b-folded-papers-${lang}-1366`);
     } else {

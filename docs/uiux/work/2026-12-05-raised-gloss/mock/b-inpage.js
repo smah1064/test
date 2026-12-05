@@ -145,7 +145,7 @@
     document.querySelectorAll('#prod-options .chip[data-choice]').forEach((b) => {
       const id = b.dataset.choice; const keep = id === 'matte';
       b.classList.toggle('active', keep); b.classList.remove('gloss-off'); b.removeAttribute('aria-disabled');
-      if (keep) { [...b.children].forEach((c) => { if (/[+]|\u0660-\u0669|\d/.test(c.textContent) && c.children.length === 0) c.remove(); }); } else { b.classList.add('gloss-off'); b.setAttribute('aria-disabled', 'true'); b.insertAdjacentHTML('beforeend', ` <span class="gloss-tag">${esc(t('tag'))}</span>`); }
+      [...b.children].forEach((c) => { if (/[+]|\d/.test(c.textContent) && c.children.length === 0) c.remove(); }); if (!keep) { b.classList.add('gloss-off'); b.setAttribute('aria-disabled', 'true'); b.insertAdjacentHTML('beforeend', ` <span class="gloss-tag">${esc(t('tag'))}</span>`); }
     });
   }
   function greySwatches(ids) {
@@ -224,7 +224,7 @@
    * The gloss layer over a card picture. quad = [[x,y]x4] (tl, tr, br, bl) in page px; mask = glossMask url.
    * mode: 'only' (white card + hatched gloss), 'over' (artwork kept, hatch + outline over it), 'sheen' (raised shine, 3D)
    */
-  window.G.cardLayer = function ({ quad, mask, mode, W, H, host, sheenAt = .55 }) {
+  window.G.cardLayer = function ({ quad, mask, mode, W, H, host, sheenAt = .55, bands = [{ c: .47, w: .14 }, { c: .13, w: .10 }] }) {
     const h = homography([[0, 0], [W, 0], [W, H], [0, H]], quad);
     const m3 = `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,${h[8]})`;
     const d = document.createElement('div'); d.className = 'gloss-card-layer'; d.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;transform-origin:0 0;transform:${m3};pointer-events:none;z-index:2147483000;`;
@@ -242,12 +242,11 @@
     if (mode === 'over') svg += `<g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}v)"/></g><image href="${mask}" width="${W}" height="${H}" filter="url(#${id}o)"/>`;
     if (mode === 'sheen') {
       // ds-check addendum 3: the colours stay 100%; a rim (top-left) and a soft shadow (bottom-right) on every glossed shape, one white band at 30 deg from vertical, 8% of the card's width, centred at 58%
-      const u = 1.3, bw = W * .08, cx0 = W * .58, cy0 = H / 2, ca = Math.cos(Math.PI / 6), sa = Math.sin(Math.PI / 6);
+      const u = 1.3, cy0 = H / 2, ca = Math.cos(Math.PI / 6), sa = Math.sin(Math.PI / 6);
+      const grads = bands.map((bd, i) => { const bw = W * bd.w, cx0 = W * bd.c; return `<linearGradient id="${id}b${i}" gradientUnits="userSpaceOnUse" x1="${cx0 - bw / 2 * ca}" y1="${cy0 - bw / 2 * sa}" x2="${cx0 + bw / 2 * ca}" y2="${cy0 + bw / 2 * sa}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>`; }).join('');
       svg = svg.replace('</defs>', `<filter id="${id}r" x="-4%" y="-4%" width="108%" height="108%"><feOffset in="SourceAlpha" dx="${u}" dy="${u}" result="sh"/><feComposite in="SourceAlpha" in2="sh" operator="out" result="rim"/><feFlood flood-color="#fff" flood-opacity=".9"/><feComposite in2="rim" operator="in" result="rimW"/>
-        <feGaussianBlur in="sh" stdDeviation=".4" result="sb"/><feComposite in="sb" in2="SourceAlpha" operator="out" result="so"/><feFlood flood-color="#000" flood-opacity=".15"/><feComposite in2="so" operator="in" result="shd"/><feMerge><feMergeNode in="shd"/><feMergeNode in="rimW"/></feMerge></filter>
-        <linearGradient id="${id}b" gradientUnits="userSpaceOnUse" x1="${cx0 - bw / 2 * ca}" y1="${cy0 - bw / 2 * sa}" x2="${cx0 + bw / 2 * ca}" y2="${cy0 + bw / 2 * sa}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
-        <linearGradient id="${id}c" gradientUnits="userSpaceOnUse" x1="${W * .2 - bw / 2 * ca}" y1="${cy0 - bw / 2 * sa}" x2="${W * .2 + bw / 2 * ca}" y2="${cy0 + bw / 2 * sa}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`);
-      svg += `<image href="${mask}" width="${W}" height="${H}" filter="url(#${id}r)"/><g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}b)"/><rect width="${W}" height="${H}" fill="url(#${id}c)"/></g>`;
+        <feGaussianBlur in="sh" stdDeviation=".4" result="sb"/><feComposite in="sb" in2="SourceAlpha" operator="out" result="so"/><feFlood flood-color="#000" flood-opacity=".15"/><feComposite in2="so" operator="in" result="shd"/><feMerge><feMergeNode in="shd"/><feMergeNode in="rimW"/></feMerge></filter>${grads}</defs>`);
+      svg += `<image href="${mask}" width="${W}" height="${H}" filter="url(#${id}r)"/><g mask="url(#${id}m)">${bands.map((bd, i) => `<rect width="${W}" height="${H}" fill="url(#${id}b${i})"/>`).join('')}</g>`;
     }
     svg += '</svg>'; d.innerHTML = svg; (host || document.body).appendChild(d); return d;
   };

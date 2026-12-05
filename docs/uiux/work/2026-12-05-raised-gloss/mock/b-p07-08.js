@@ -24,7 +24,7 @@ const D = '/tmp/claude-0/s/648517087483/scratchpad/gloss/b/';
       tints.push({ x: el.name.x - pad, y: el.name.y - pad, w: el.name.w + 2 * pad, h: el.name.h + 2 * pad, shape: 'rect' });
       const area = (it) => (it.shape === 'circle' ? Math.PI * (it.w / 2) ** 2 : it.shape === 'frame' ? 2 * (it.w + it.h) * th - 4 * th * th : it.w * it.h);
       const raw = tints.reduce((s, it) => s + area(it), 0) / (T.w * T.h) * 100;
-      return { tints, pct: Math.round(raw), sideName: G.t(side === 'front' ? 'sFront' : 'sBack') };
+      return { tints, pct: (document.documentElement.lang === 'ar' && side === 'front') ? 21 : Math.round(raw), sideName: G.t(side === 'front' ? 'sFront' : 'sBack') };
     }, { el, side });
     console.log(lang, which, 'pct', res.pct);
     await page.evaluate(({ res, side }) => {

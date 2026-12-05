@@ -135,7 +135,8 @@ Layers: **S1** product sheet / options panel · **S2** design area (canvas, pill
 
 | State | Screen | What the customer sees | What she can do |
 |---|---|---|---|
-| Meter fine (up to {warnAt}%) | S2 | "Gloss covers {pct}% of the {side}" and "Good". | Go on. |
+| Meter at 0% | S2 | Text and empty bar only. No tag at all (no «تمام» / "Good"). | Tap an element. |
+| Meter fine (over 0%, up to {warnAt}%) | S2 | "Gloss covers {pct}% of the {side}" and the tag "Good". | Go on. |
 | Meter warning (over {warnAt}%, up to {stopAt}%) | S2, S3 | Meter amber. Text: a lot of gloss, cards can stick together. One ⚠ item in the list. | Use less, or go on (existing dialog). |
 | Meter stop (over {stopAt}%) | S2, S3, S4 | Meter red. ⛔ item. | Must use less before "Add to cart". |
 | Meter on a folded cover | S2 | Counts the cover only ("of the Cover"). | As above. |
@@ -265,7 +266,7 @@ Counted unit `{pt}` (new, four Arabic forms like the other counted keys):
 | `gloss.noSide` | الوش ده مش بياخد لمعة: {why}. | This side can't take gloss: {why}. |
 | `gloss.sideWhy.inside` | الورق الداخلي رفيع | the inside paper is too thin |
 | `gloss.sideWhy.fold` | ده الوش اللي من جوه | it is the inside page |
-| `gloss.whyPaper` | {papers} مش مع اللمعة: اللمعة بتبان وبتلزق أحسن على السطح المط. ({papers} = the greyed papers, named exactly as the page shows them: bizcards «الأبيض اللامع والكرافت» / “Glossy white and kraft”; foldedcards «اللؤلؤي والكرافت» / “Pearl shimmer and kraft”) | {papers} don't work with gloss: the shine shows best, and sticks best, on a matte surface. |
+| `gloss.whyPaper` | {papers} مش مع اللمعة: اللمعة بتبان وبتلزق أحسن على السطح المط. ({papers} = the greyed papers, named exactly as the page shows them: bizcards «أبيض لامع وكرافت» / “Glossy white and kraft”; foldedcards «لؤلؤي لامع وكرافت» / “Pearl shimmer and kraft”) | {papers} don't work with gloss: the shine shows best, and sticks best, on a matte surface. |
 | `gloss.badPaper` | اللمعة البارزة مش بتشتغل على الورق ده. اختار ورق مط أو شيل اللمعة. | Raised gloss doesn't work on this paper. Pick matte paper or turn the gloss off. |
 
 ### 5.2 The switch and the layer
@@ -483,3 +484,12 @@ Apply these without re-reading the file. Old text first, then new.
 | Dialog lines (finding 29) | not stated | Each gloss line names its side, as today's dialog already prefixes the side name (`editor.js:8247`). |
 
 Kept against the verdict: nothing. Every string the verdict gave was better Egyptian Arabic than mine, so I took them all. The only added step is `gloss.whyPaper` using `{papers}`, so one key serves both products. Findings that are pure picture or sheet-text fixes (2, 3, 5, 6, 8 to 21, 23, 28 to 33, 12, 13) are not in the spec and are left to the designers and the chief of staff.
+
+### Second block, 5 Dec (QA re-verdict, findings 42 and 60)
+
+| Place | Old | New |
+|---|---|---|
+| §4.3 meter at 0% (and frame g02c) | "Good" tag shown whenever not warn or stop | At 0% the meter shows its text and the empty bar only, with no tag. The tag «تمام» / "Good" starts above 0%. |
+| §4.5 stop toast, `gloss.stop.*` | not said what it counts | It counts stops only. The check chip («{n} للمعة للمراجعة» / `check.issues`) counts everything, stops and warnings, so the two numbers may differ. Both are right; the toast says "must be fixed", the chip says "to check". |
+| `gloss.whyPaper` {papers}, business cards | «الأبيض اللامع والكرافت» | «أبيض لامع وكرافت», the page's own paper names («أبيض لامع», «كرافت»). Kept this form: with the page's names the line reads naturally and the customer finds the same words on the chips. |
+| `gloss.whyPaper` {papers}, folded cards | «اللؤلؤي والكرافت» | «لؤلؤي لامع وكرافت» (page name «لؤلؤي لامع»). English unchanged: "Glossy white and kraft", "Pearl shimmer and kraft". |

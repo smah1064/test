@@ -53,15 +53,15 @@ async function addCard(page, lang, side) {
     // the same sample card as designer A (logo top left, photo bottom left, name, job and phone), same numbers
     if (side === 'front') {
       K.logo = await img(imgs.logo, ar ? 'اللوجو' : 'Logo', 84, 100, 250);
-      K.photo = await img(imgs.photo, ar ? 'صورة' : 'Photo', 70, 100, 350);
+      K.photo = await img(imgs.photo, ar ? 'صورة' : 'Photo', 66, 100, 344);
       K.name = tx(ar ? 'منة حسن' : 'Menna Hassan', { name: ar ? 'منة حسن' : 'Menna Hassan', fontSize: ar ? 36 : 22, fontWeight: '700' });
       K.job = tx(ar ? 'مصممة جرافيك' : 'Graphic designer', { name: ar ? 'مصممة جرافيك' : 'Graphic designer', fontSize: 18, fontWeight: '400', fill: '#3a4150' });
       K.phone = tx('0100 000 0000', { name: '0100 000 0000', fontSize: 17, fontWeight: '400', fill: '#3a4150', direction: 'ltr' });
       place(K.name, ar ? 398 : 206, 254, ar); place(K.job, ar ? 398 : 206, 304, ar); place(K.phone, ar ? 398 : 206, 388, ar);
     } else {
-      K.logo = await img(imgs.logo, ar ? 'اللوجو' : 'Logo', 84, 203, 236);
+      K.logo = await img(imgs.logo, ar ? 'اللوجو' : 'Logo', 84, 203, 256);
       K.name = tx(ar ? 'منة حسن' : 'Menna Hassan', { name: ar ? 'منة حسن' : 'Menna Hassan', fontSize: ar ? 30 : 24, fontWeight: '700' });
-      place(K.name, 245 - K.name.getScaledWidth() / 2, 336, false);
+      place(K.name, 245 - K.name.getScaledWidth() / 2, 350, false);
     }
     c.requestRenderAll();
     window.__card = K;
