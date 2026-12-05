@@ -4150,6 +4150,9 @@ function cleanOptions(product, raw) {
     // (Not a layer's colour: the editor always sends those, with their start colour.)
     if ((want == null || want === '') && opt.keepDefault && !opt.layer && opt.choices.length) want = opt.choices[0].id;
     if (want == null || want === '') continue;
+    // ed: raised gloss (#306), QA #322: a choice is sent as text (or a number); a list or an object is refused, never turned into
+    // text by String() (["front"] became "front" and kept a switched-off gloss choice in a hand-made order).
+    if (typeof want !== 'string' && typeof want !== 'number') return { error: true };
     const choice = opt.choices.find((c) => c.id === String(want));
     if (!choice) return { error: true };
     if (choice === opt.choices[0] && !opt.keepDefault) continue; // the default (no lamination) isn't kept
