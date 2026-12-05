@@ -2,7 +2,7 @@ Build notes for #337, the second note, part 2 of 2: the same piece step at «ع�
 
 The second of two comments; `handoff-r2.md` in the folder is the same text in one file. **Part 1 (`handoff-r2-1.md`)** is card R2: names lists and photo sets ticked one by one. **Here:** Part B, which stands on its own: what he approved, the card as he read it, today's two dialogs, what to build in each, what each sends, the server, the states, the words, the rights, the pictures, our readings, the tests and the open technical points. Its numbered lists go on from part 1's: "Server" 7 to 15, "Our readings" 7 to 11, tests 22 to 38, open points 9 to 15. It needs the first note (`handoff.md`) built, and part 1 only for names lists and photo sets.
 
-**Management's OK to send:** [to be filled in when given] (in part 1)
+**Management's OK to send:** given on 6 Dec 2026, 00:32 Cairo time. Asked "Send it to the main chat on #337?" (question 14, with the new lines he had not seen in a picture quoted to him), his words: "14 and 15 yes". (in part 1)
 
 # Approved design for #337, card R1 in its two other places: the piece step in «فيها مشكلة» at «عند المطابع والورش» and in a work plan's part, and «على حساب مين؟» at «عند المطابع والورش» (owner's yes to R1 and to R0's box (c), 5 Dec)
 

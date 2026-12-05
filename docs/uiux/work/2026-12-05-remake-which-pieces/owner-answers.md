@@ -39,3 +39,10 @@ Asked on 5 Dec at 20:10 (questions 8 and 9), repeated at 23:50. His words: "Yes 
 **Sent on 6 Dec 2026, 00:12 Cairo time:** the first build note (R0, R1, R3, R4) is on #337 as two comments
 (`#issuecomment-7446463705` part 1, `#issuecomment-7446464025` part 2), after the checker's confirmation against the
 live merge (`handoff-check.md`, "Confirmation after the live merge (6 Dec)").
+
+## 6 Dec 2026, 00:32 Cairo time: the second note
+
+Asked at 00:30 (question 14): "Send it to the main chat on #337?", with the two forced notes of «فيها مشكلة» and
+of a work plan's part, `help.namesGone`, `help.noPhotoMatch` and the passive customer lines quoted to him as
+words he had not seen in a picture. His words: "14 and 15 yes". So the second build note (R2's names lists and
+photo sets, and R1's two other places) goes to the main chat, and those words stand.

@@ -2,7 +2,7 @@ Build notes for #337, the second note, part 1 of 2: names lists and photo sets (
 
 This is the first of two comments; `handoff-r2.md` in the folder is the same text in one file. **Here:** the whole of card R2: what he approved, "Changed since the picture", the card as he read it, "Today, in short", build parts 1 to 10, "Server", the states, the words, the rights, stock and charge, the pictures, our readings, the tests, the open technical points and what was checked. It stands on its own beside the first note (`handoff.md`). **In part 2 (`handoff-r2-2.md`):** Part B, the same piece step at «عند المطابع والورش» and in a work plan's part (card R1), which also stands on its own; its "Server" points, readings, tests and open points go on from this part's numbers.
 
-**Management's OK to send:** [to be filled in when given]
+**Management's OK to send:** given on 6 Dec 2026, 00:32 Cairo time. Asked "Send it to the main chat on #337?" (question 14, with the new lines he had not seen in a picture quoted to him), his words: "14 and 15 yes".
 
 # Approved design for #337, card R2: names lists and photo sets. The customer ticks which names or photos have the problem, Management ticks which to make again, and only those are sent, charged and checked (owner's yes to the picture, 5 Dec)
 
