@@ -7,3 +7,14 @@
 3. **Prices in the pictures:** sample numbers that sit inside the research's own range (about EGP 105 to 190 per 100 business cards): 100 business cards Front +120, both sides +160; folded cards, 25 cards, Cover +90; 3 working days. The sheet's text says "sample numbers, not a quote". The label is in the sheet's text, never drawn inside the screen.
 4. **Folded product for the first picture:** `foldedcards` (it has a side that takes gloss and one that cannot, and papers to grey out).
 5. **Where the issue and the research differ** (UX spec §6): nothing is picked. The pictures use the issue's numbers as placeholders; the list goes to the Research chat with the build file, only with Management's OK to send.
+
+## After the consistency check and the QA verdict (5 Dec, 04:26 Cairo)
+
+The QA verdict was **fail, fixable in one redraw round** (`qa-verdict.md`, 36 findings); the consistency check was **consistent with fixes** (`ds-consistency.md`). Rulings for the redraw:
+
+6. **Sample prices raised (replaces the numbers of ruling 3).** The gloss price includes matte lamination (EGP 60 today on business cards), so +120 / +160 left the gloss itself below the research's range. New samples: 100 business cards, **Front +180, both sides +230**; total with both sides designed and gloss on both sides: 200 + 230 = **430**. Folded cards stay: base 480, **Cover +90**, total 570 (the research gives no range for 25 folded cards; the sheet says it is a sample). Days stay 3.
+7. **Fold band:** 6 mm from the fold edge at the canvas's true scale, and it must read as different from the edge margin at a glance. The design-system specialist defines its one look (existing tokens only) in an addendum to `ds-check.md`; both designers follow it.
+8. **Print ghost under the Gloss layer:** one value on every picture; the design-system specialist confirms it in the addendum (readable small print is the test).
+9. **Proof:** "Gloss only" shows solid shapes (the whole shape shines); "Gloss over the artwork" uses the editor's tint; the sides stack in one column when a gloss proof shows. The addendum records this so it is no longer a difference from `ds-check.md`.
+10. **New state:** "gloss on, nothing glossed yet" is drawn as a new frame `g02c` (#306 point 10). **New check:** gloss over a photo is a stop; the UX designer adds its wording.
+11. **Every "must fix" and "should fix" of `qa-verdict.md` and every "must fix before Management sees it" of `ds-consistency.md` is done in this round.** Where the two files disagree, this file wins, then the addendum.
