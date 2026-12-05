@@ -135,6 +135,8 @@ window.AdminWarehouseDecide = (() => {
   const noteNo = (no) => `<span class="note-no">${esc(no || '')}</span>`;
   const code = (c) => (c ? `<bdi class="l">${esc(c)}</bdi>` : '');
   const tag = (text, cls = '') => `<span class="tg ${cls}">${esc(text)}</span>`;
+  /** «مستني» on a card that waits; not in «الموافقات», where everything waits (#284, approved 4 Dec 2026). */
+  const waitingTag = (where) => (where === 'approvals' ? '' : tag(t('wh.dec.waiting'), 'amber'));
   const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
   const S = {
@@ -209,7 +211,7 @@ window.AdminWarehouseDecide = (() => {
       <button type="button" class="btn" data-whd-cnt="again" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.allAgain'))}</button>
       <button type="button" class="btn no-btn" data-whd-cnt="reject" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.allReject'))}</button></div>` : '';
     return `<div class="wcard whd-card" data-whd-count="${esc(n.id)}">
-      <div class="whead"><h2>${esc(t(where === 'approvals' ? 'wh.dec.cnt.title' : 'wh.dec.cnt.inAp'))}</h2>${tag(t('wh.dec.waiting'), 'amber')}</div>
+      <div class="whead"><h2>${esc(t(where === 'approvals' ? 'wh.dec.cnt.title' : 'wh.dec.cnt.inAp'))}</h2>${waitingTag(where)}</div>
       ${blocks.join('')}${all}${msgOf(n.id)}
     </div>`;
   }
@@ -293,7 +295,7 @@ window.AdminWarehouseDecide = (() => {
     const total = round2((n.lines || []).reduce((s, l) => s + (Number(l.value) || 0), 0));
     const lines = (n.lines || []).map((l) => `${lineName(l)}${l.qty != null ? ` ×${num(l.qty)}` : ''}`).join(sep());
     return `<div class="wcard whd-card" data-whd-waste="${esc(n.id)}">
-      <div class="whead"><h2>${esc(t(where === 'approvals' ? 'wh.dec.w.title' : 'wh.dec.w.inAp'))}</h2>${tag(t('wh.dec.waiting'), 'amber')}</div>
+      <div class="whead"><h2>${esc(t(where === 'approvals' ? 'wh.dec.w.title' : 'wh.dec.w.inAp'))}</h2>${waitingTag(where)}</div>
       <p class="whd-what"><b>${noteNo(n.no)}${esc(sep())}<bdi>${esc(n.reason || '')}</bdi></b></p>
       <p class="muted small whd-said">${esc(lines)}${total > 0 ? esc(`${sep()}${t('wh.dec.w.total', { money: money(total) })}`) : ''}</p>
       ${photosOf(n)}
@@ -347,7 +349,7 @@ window.AdminWarehouseDecide = (() => {
     // why, its full cost, «احتفظ بيها كمنتج جاهز» (green) / «هالك» (red), and what waste means.)
     const pic = n.picture ? `<img class="whd-ret-pic" src="${esc(n.picture)}" alt="" loading="lazy">` : '<span class="whd-ret-pic" aria-hidden="true">👕</span>';
     return `<div class="wcard whd-card whd-ret" data-whd-ret="${esc(n.id)}">
-      <div class="whead"><h2>${esc(t('wh.dec.r.title'))}</h2>${tag(t('wh.dec.waiting'), 'amber')}</div>
+      <div class="whead"><h2>${esc(t('wh.dec.r.title'))}</h2>${waitingTag(where)}</div>
       <div class="whd-ret-row">${pic}<div>
         <p class="whd-what"><b>${esc([name, lines].filter(Boolean).join(sep()))}</b></p>
         <p class="muted small whd-said">${esc(t('wh.dec.r.from', { no: n.orderNo || '' }))}${n.reason ? esc(`${sep()}${t('wh.dec.r.reason', { why: n.reason })}`) : ''}${esc(sep())}${noteNo(n.no)}</p>
@@ -364,7 +366,7 @@ window.AdminWarehouseDecide = (() => {
     act(rec, id, 'returns', `/api/admin/warehouse/returns/${encodeURIComponent(id)}/decide`, { keep }, () => t(keep ? 'wh.dec.r.doneKeep' : 'wh.dec.r.doneWaste', { no: n.no }));
   }
   function html(opts) {
-    const kinds = opts.kinds || ['counts', 'gaps', 'transfers', 'waste', 'returns'];
+    const kinds = opts.kinds || ['counts', 'gaps', 'charged', 'transfers', 'waste', 'returns'];
     const where = opts.where || 'approvals';
     // (Only some cards: «التحويلات» draws the one transfer open.)
     const only = Array.isArray(opts.ids) ? (n) => opts.ids.includes(n.id) : () => true;
@@ -373,7 +375,7 @@ window.AdminWarehouseDecide = (() => {
     const cards = [];
     if (kinds.includes('counts')) for (const n of (d.counts || []).filter(only)) cards.push(countCard(n, where));
     if (kinds.includes('gaps')) for (const n of (d.gaps || []).filter(only)) cards.push(gapCard(n, where));
-    if (kinds.includes('gaps')) for (const n of (d.charged || []).filter(only)) cards.push(chargedCard(n, where));
+    if (kinds.includes('charged')) for (const n of (d.charged || []).filter(only)) cards.push(chargedCard(n, where));
     if (kinds.includes('transfers')) for (const n of (d.transfers || []).filter(only)) cards.push(trCard(n, where));
     if (kinds.includes('waste')) for (const n of (d.waste || []).filter(only)) cards.push(wasteCard(n, where));
     if (kinds.includes('returns')) for (const n of (d.returns || []).filter(only)) cards.push(returnCard(n, where));
@@ -383,7 +385,7 @@ window.AdminWarehouseDecide = (() => {
     // (Only gaps booked to their printer or workshop, picture ni-w4a: nothing waits for him; said so.)
     const waits = ['counts', 'gaps', 'transfers', 'waste'].some((k) => kinds.includes(k) && (d[k] || []).filter(only).length);
     const [title, sub] = waits ? ['wh.dec.title', 'wh.dec.sub'] : ['wh.dec.chTitle', 'wh.dec.chSub'];
-    const head = where === 'approvals' ? `<div class="whead whd-head"><h2>${esc(t(title))}<small>${esc(t(sub))}</small></h2></div>` : '';
+    const head = where === 'approvals' && opts.head !== false ? `<div class="whead whd-head"><h2>${esc(t(title))}<small>${esc(t(sub))}</small></h2></div>` : '';
     return `<div class="whm whd" data-whd-where="${esc(where)}">${head}${flash}${body}</div>`;
   }
   function paint(rec) {
@@ -500,7 +502,7 @@ window.AdminWarehouseDecide = (() => {
       body = { lines };
     } else body = { pays: 'waste' };
     const party = tr(n.partyName) || '';
-    return act(rec, id, 'gaps', `/api/admin/warehouse/gaps/${encodeURIComponent(id)}/change`, body, (r) => {
+    return act(rec, id, 'charged', `/api/admin/warehouse/gaps/${encodeURIComponent(id)}/change`, body, (r) => {
       const d = (r.note && r.note.decision) || {};
       const house = Number(d.chargedCost) || 0;
       const waste = Number(d.wastedCost) || 0;
@@ -575,7 +577,8 @@ window.AdminWarehouseDecide = (() => {
     /**
      * Draws the warehouse's cards into `box` (from what is known at once; asked again when older than 5 seconds or
      * `force`). host: { api (the dashboard's), onChange () (a decision was made) }; opts: { where: 'approvals'|'count'|'tr',
-     * kinds: ['counts', 'gaps', 'transfers', 'waste'], ids (only these notes' cards) }.
+     * kinds: ['counts', 'gaps', 'charged', 'transfers', 'waste', 'returns'], ids (only these notes' cards), head (false:
+     * no «المخزن: …» head on «الموافقات», for its returns and its «للعلم بس» fold, #284) }.
      */
     async draw(box, host = {}, opts = {}) {
       if (!box) return;
