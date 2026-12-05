@@ -158,3 +158,26 @@ This is a new combination, not a new token: `mock/b-win.css`. The `…-whole.png
 - `b-scale-check.js`, `b-contrast.js`, `b-check-qr.js` (checks)
 - `b-test-room.js` (every room in both languages, a test sheet)
 - `b-flat/` (front pictures)
+
+## Fixes after the consistency check (5 Dec 2026)
+
+This section supersedes the earlier notes wherever they disagree: the 440 ml mug drawn at 1.12 scale and the old label and caption wording are gone.
+
+What changed (ux-spec section 11, ds-consistency items 5, 7 and 9, plus the coordinator's 44 px rule):
+- Captions now follow `ar.roomCaption`: «{product} {size}، بنفس مقياس {thing} ({thingSize}).» plus `ar.roomNote` «رسم بالمقاس الحقيقي، مش صورة لبيتك.». The English captions match. No gendered «مرسومة».
+- Labels follow the `ar.thing.*` list word for word (الكنبة، الضهر، القعدة، الترابيزة، مفتاح النور، السرير، ضهر السرير، المرتبة، الكومودينو، الأباجورة، البلاطة، الشبشب، كانز، قلم رصاص). Long labels break into two lines after the colon (`.b-room-lbl.is-two`, 48 px); a dimension never breaks (`bdi` nowrap).
+- Desk: the 325 ml mug is always the one drawn. When 440 ml is chosen, the caption is replaced by `ar.mug440`.
+- QR: modules are whole pixels (6 px: v21 37 × 6 = 222 px, v26 33 × 6 = 198 px), ink `#171a21` on white, 4-module quiet zone, code at least 192 px. v21 and v26 decode with jsQR in both languages.
+- Busy button (v22b): full accent, not dimmed; white spinner (`.spinner.spinner-sm`) beside the label; `aria-busy`, no pointer.
+- Every button, tab, chip and tick inside the window is at least 44 px tall. Swatches are 40 px with a 44 px hit area; the close button is 44 × 44.
+- Warm wall: `#pv.b-warm { --room-wall: var(--tone-warn-note); }`. The name `--room-wall` is a proposal for the design-system specialist; v14 stays the main frame.
+
+Frames re-shot: v14-ar-360, v14-en-360, v14b-ar-360, v14c-ar-360, v15-en-1366, v15-ar-1366, v16-ar-360, v16-en-360, v17-ar-360 and v17-en-360 (now the 325 ml mug), v18-ar-360, v21-ar-1366, v21-en-1366, v26-en-1366, v26-ar-1366, and v22a, v22b and v22c (A's `a-window.js` unchanged, run with my fixed b-qr). The `-whole` twin of every phone frame was re-shot too.
+
+New frames: v17b-ar-360 and its -whole (440 ml chosen: same drawing plus the `ar.mug440` line); v14-warm-ar-360 and its -whole.
+
+Checks:
+- Scale holds in every frame (sofa, can and piece give the same px per cm).
+- No sideways scroll at 360 or 1366, and no console errors.
+- I looked at every re-shot frame: no label overlaps furniture, the piece or another label at 360, and the captions fit.
+- Arabic frames show Arabic digits and English frames show Latin digits.
