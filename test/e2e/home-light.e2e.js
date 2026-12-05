@@ -23,8 +23,8 @@ test('home on a phone: the four points, sized photos, 8 products then "Show all"
       // (Paying in advance, the guarantee, the days and the proof: home-ux.e2e.js.)
       assert.strictEqual(await page.locator('.hm-trust li:visible').count(), 4);
       assert.match(await page.locator('.hm-trust:visible').innerText(), lang === 'ar' ? /هتشوف البروفة/ : /You see the proof/);
-      // F: the price note shows on phones too.
-      assert.ok(await page.locator('.hm-price-note').isVisible(), 'price note on phones');
+      // F: the price note beside the title was removed (owner, 5 Dec 2026).
+      assert.strictEqual(await page.locator('.hm-price-note').count(), 0);
       // D: 8 products, and a button for the rest.
       const total = await page.evaluate(() => Number((document.querySelector('[data-show-all]').textContent.match(/[\d٠-٩]+/) || ['0'])[0].replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660)));
       assert.strictEqual(await page.locator('.hm-gcard').count(), 8);

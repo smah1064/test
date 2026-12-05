@@ -81,8 +81,8 @@ test('the home page: sized photos with srcset, 8 products first, the four points
 
 test('small text on the home cards is readable, and the price note shows on phones (UX item F)', () => {
   const html = fs.readFileSync(path.join(__dirname, '../public/index.html'), 'utf8');
-  assert.match(html, /<span class="hm-price-note" data-i18n="home.priceNote"><\/span>/);
-  assert.doesNotMatch(html, /hide-sm" data-i18n="home.priceNote"/);
+  // (The note «الأسعار تشمل الطباعة على وجه واحد» beside the section's title is gone: the owner, 5 Dec 2026, "Remove it".)
+  assert.doesNotMatch(html, /home\.priceNote|hm-price-note/);
   const css = fs.readFileSync(path.join(__dirname, '../public/css/styles.css'), 'utf8');
   // (The size has its own small grey line under the price since UX item 3, 27 Nov: still 12.5 px, not pale.)
   assert.match(css, /\.hm-pack \{ display: block; color: #5f6368; font-size: 12\.5px; line-height: 1\.4; \}/);
