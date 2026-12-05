@@ -222,10 +222,10 @@
         <feMorphology in="SourceAlpha" operator="dilate" radius=".7" result="dl"/><feComposite in="dl" in2="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="#000" flood-opacity=".22"/><feComposite in2="edge" operator="in" result="edgeD"/>
         <feOffset in="SourceAlpha" dx="1.5" dy="1.7" result="o2"/><feComposite in="SourceAlpha" in2="o2" operator="out" result="rim"/><feFlood flood-color="#fff" flood-opacity="1"/><feComposite in2="rim" operator="in" result="rimW"/>
         <feMerge><feMergeNode in="shadow"/><feMergeNode in="edgeD"/><feMergeNode in="rimW"/></feMerge></filter>
-      <linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${W * (sheenAt - .30)}" y1="0" x2="${W * (sheenAt + .20)}" y2="${H}"><stop offset=".22" stop-color="#fff" stop-opacity="0"/><stop offset=".44" stop-color="#fff" stop-opacity=".7"/><stop offset=".56" stop-color="#fff" stop-opacity=".7"/><stop offset=".78" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
+      <linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${W * (sheenAt - .30)}" y1="0" x2="${W * (sheenAt + .20)}" y2="${H}"><stop offset=".22" stop-color="#fff" stop-opacity="0"/><stop offset=".44" stop-color="#fff" stop-opacity=".42"/><stop offset=".56" stop-color="#fff" stop-opacity=".42"/><stop offset=".78" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
     if (mode === 'only') svg += `<rect width="${W}" height="${H}" fill="#fff"/><g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}v)"/></g><image href="${mask}" width="${W}" height="${H}" filter="url(#${id}o)"/>`;
     if (mode === 'over') svg += `<g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}v)"/></g><image href="${mask}" width="${W}" height="${H}" filter="url(#${id}o)"/>`;
-    if (mode === 'sheen') svg += `<g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="#fff" opacity=".12"/><rect width="${W}" height="${H}" fill="url(#${id}g)"/></g>`;
+    if (mode === 'sheen') svg += `<g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="#fff" opacity=".04"/><rect width="${W}" height="${H}" fill="url(#${id}g)"/></g>`;
     svg += '</svg>'; d.innerHTML = svg; (host || document.body).appendChild(d); return d;
   };
 })();

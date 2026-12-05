@@ -11,6 +11,10 @@ const langs = process.argv[3] ? [process.argv[3]] : ['ar', 'en'];
     await page.addStyleTag({ content: L.CSS });
     await page.addScriptTag({ path: L.path.join(L.HERE, 'b-inpage.js') });
     const side = which === '8' ? 'back' : 'front';
+    const tab = (i) => page.evaluate((i) => [...document.querySelectorAll('#side-tabs .side-tab')][i].click(), i);
+    // both sides are designed from the start: the other side first, then the side shown
+    if (side === 'front') { await tab(1); await page.waitForTimeout(900); await L.addCard(page, lang, 'back'); await tab(0); await page.waitForTimeout(900); }
+    else { await L.addCard(page, lang, 'front'); }
     if (side === 'back') { await page.evaluate(() => [...document.querySelectorAll('#side-tabs .side-tab')][1].click()); await page.waitForTimeout(900); }
     const el = await L.addCard(page, lang, side);
     await page.waitForTimeout(600);
@@ -44,7 +48,7 @@ const langs = process.argv[3] ? [process.argv[3]] : ['ar', 'en'];
       G.methodField({ layer: 'gloss', sideName: res.sideName });
       G.meterSection({ pct: res.pct, level: 'ok', side: res.sideName, warnAt: 30, stopAt: 50 });
       G.legend();
-      G.setPrice(420);
+      G.setPrice(360);
       G.chip('ok', '✓ <span>' + POD.t('check.ok') + '</span>');
       G.checkList([{ level: 'ok', text: POD.t('check.allGood') }]);
     }, { res, side });

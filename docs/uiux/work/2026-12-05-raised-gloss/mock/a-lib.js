@@ -49,6 +49,15 @@ async function build(lang,opts={}){
   await addText(p,2,'phone',{set:{text:tx.phone,fontSize:17,direction:'ltr',textAlign:ar?'right':'left'},left:ar?210:206,top:388,right:ar?right:null});
   await addFile(p,'logo.png','logo',{w:84,left:100,top:250});
   await addFile(p,'photo.jpg','photo',{w:70,left:100,top:350});
+  // back side: round MH logo centred, the name under it (same for both designers)
+  await p.evaluate(()=>{document.querySelectorAll('.flyout .fly-close').forEach(e=>e.click());__editor.canvas.discardActiveObject();});
+  await p.evaluate(()=>[...document.querySelectorAll('#side-tabs button')][1].click());await p.waitForTimeout(1500);
+  await addFile(p,'logo.png','blogo',{w:84,left:203,top:236});
+  await p.evaluate(()=>{document.querySelectorAll('.flyout .fly-close').forEach(e=>e.click());__editor.canvas.discardActiveObject();});await p.waitForTimeout(400);
+  await addText(p,0,'bname',{set:{text:tx.name,fontSize:ar?30:24,textAlign:'center'},left:203,top:336});
+  await p.evaluate(()=>{const c=__editor.canvas;const o=c.getObjects().find(x=>x.__id==='bname');o.placeholder=null;o.set({fill:'#1a1d24',left:250-o.getScaledWidth()/2});o.setCoords();c.discardActiveObject();c.requestRenderAll();document.querySelectorAll('.flyout .fly-close').forEach(e=>e.click());});
+  await p.waitForTimeout(500);
+  await p.evaluate(()=>[...document.querySelectorAll('#side-tabs button')][0].click());await p.waitForTimeout(1500);
   await p.evaluate(()=>{
     const c=__editor.canvas;
     c.getObjects().forEach(o=>{ if(o.placeholder) o.placeholder=null; if(o.type==='i-text'){o.fill='#1a1d24';} });
@@ -56,6 +65,7 @@ async function build(lang,opts={}){
     c.discardActiveObject();c.requestRenderAll();
   });
   await p.waitForTimeout(600);
+  R.base=await p.evaluate(()=>document.getElementById('price').textContent.trim());
   return R;
 }
 module.exports.build=build;

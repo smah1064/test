@@ -35,7 +35,7 @@ async function sheetShot(p,id,lang,on){
   await p.evaluate(()=>document.querySelector('#ed-prod').click());await p.waitForTimeout(700);
   await optionRow(p,lang,on);
   if(on){
-    await p.evaluate((pr)=>{const a=document.querySelector('#price');if(a)a.textContent=pr;},await p.evaluate(()=>POD.money(310)));
+    
   }
   await p.evaluate(()=>{const s=document.querySelector('.panel-scroll');const f=document.querySelector('.gl-field');s.scrollTop+=f.getBoundingClientRect().top-s.getBoundingClientRect().top+(window.__glDy||0);});
   await p.waitForTimeout(300);
@@ -193,6 +193,8 @@ if(require.main===module){(async()=>{
   let [id0,lang,out]=process.argv.slice(2);const [id,variant]=id0.split(':');
   const R=await L.build(lang);
   const res=await pics[id](R,lang,variant);
+  if(id!=='g01'&&id!=='g03x'){const base=+R.base.replace(/[\u0660-\u0669]/g,d=>d.charCodeAt(0)-0x660).replace(/[^0-9]/g,'');
+    await R.p.evaluate((t)=>{document.getElementById('price').textContent=POD.money(t);},base+160);}
   await R.p.waitForTimeout(500);
   await R.p.screenshot(Object.assign({path:out||path.join(SCR,`${id}-${lang}.png`)},res&&res.clip?{clip:res.clip}:{}));
   console.log('errors:',R.errs);

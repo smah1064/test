@@ -20,3 +20,9 @@ Phone: chips and pill halves, preview tabs, view tabs, `.pv-sides` min-height 44
 - 11b sheen is a mock overlay.
 - Pic 10 title/heart/disc spacing is acceptable but tight.
 - Sizes above come from the CSS rules, not from a final per-element measurement run.
+
+## Redraws of 5 Dec, 04:15 Cairo
+- **g10 (ar/en):** the big disc is gone. Three separate things: the title (glossed, print faded to 80% so it reads through the tint), the small heart (glossed), and one gloss-only band across the lower third (172 x 80 units, no overlap with either). The meter number is computed from what is drawn (title tint + 72% of the heart box + band = 31% of the cover, warning). The frame was dropped from this picture because a 5 mm frame crosses the fold band. Fold band 6 mm against the product's own edge margin (0.15 in = 3.8 mm, kept real, not faked to 3 mm), with its «طيّة» / "Fold" label and a solid inner line. ds-check part D gives no separate hatch for the fold, so it uses the same grey hatch as the edge band.
+- **g11b (ar/en):** the glossed parts keep their own colour (dark logo, name ink). Only a soft diagonal white streak (max 42%) and a 4% film run over the glossed shapes; the silver emboss filters are removed. g11a is unchanged in drawing.
+- **g12 (ar/en):** "Gloss only" is now solid violet #6b2fb3 shapes (filled logo disc, filled letters, border as a filled line) on white. "Gloss over the artwork" keeps the editor's tint (45 deg violet hatch over 16% tint, violet outline, white halo).
+- **Prices (one story):** base read from the real editor, bizcards, 100 cards, Matte white, both sides designed, no lamination: EGP 200 (150 front only, +50 for the back). Gloss on both sides: 200 + 160 = EGP 360 (matte lamination included, nothing added; no "add second side" line). g07/g08 now show 360 and have both sides designed. Folded cards, 25 cards + envelopes, Matte white, no gloss: EGP 480; with Cover gloss +90 = EGP 570 (g09, g09c, g10 unchanged).
