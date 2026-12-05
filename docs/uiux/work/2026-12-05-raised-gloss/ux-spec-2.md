@@ -283,3 +283,89 @@ Egyptian Arabic; «…» in Arabic, “…” in English; Arabic digits through 
 - Order page and proof words: `public/order.html:306-345`; `public/js/i18n-proof.js:129-190`; `public/js/i18n-review.js:117-154`; `public/js/i18n-admin-shipping.js:12-13`; `public/js/i18n.js:1124-1139`, `:2330-2334`.
 - Not verified: whether library art swaps to its light copy when the paper changes; the 3D card's look on black (`preview3d.js:15-19`, `:2926-2932`); whether the printer's inks print white (no).
 - No conflict with `CLAUDE.md`: no printing in house (a printer makes it; we check, pack and ship); prepayment only; nothing made before her approval; «مورد» not used; a black all-through card is a new blank («خامة سادة»), never "material"; picture first, code after approval.
+
+---
+
+## Changes after the first drawing, 5 Dec
+
+Rules kept: no days, no numbers of days, «بينتج مخصوص ليك.» unchanged, no printing in house. Where this section and the text above differ, this section wins.
+
+### 1. c02c: "Both sides" to "Front" with gloss on the back
+The title differs from c02a: the gloss is not turned off, only the back's. The buttons say what will happen, so nobody has to guess. Same pattern as c02a (a confirm with a primary action and «سيبها»), same toast pattern (`gloss.off.done`) after it.
+
+| Key | English | Arabic |
+|---|---|---|
+| `gloss.front.title` | Remove the back's gloss? | نشيل لمعة الوش الخلفي؟ |
+| `gloss.front.body.one` | The gloss on the back (1 part) leaves your order but is kept. Choose “Both sides” again and it comes back as it was. The front's gloss and the matte paper and lamination stay. The price becomes {price}. | اللمعة على الوش الخلفي (حاجة واحدة) هتتشال من طلبك بس هنحتفظ بيها. لو رجّعت «الوجهين» هترجع زي ما كانت. لمعة الوش الأمامي والورق والسلوفان المط هيفضلوا زي ما هم. السعر هيبقى {price}. |
+| `gloss.front.body.two` | (English `.other`) The gloss on the back ({n} parts)… | …على الوش الخلفي (حاجتين)… |
+| `gloss.front.body.few` | (same, `.other`) | …على الوش الخلفي ({n} حاجات)… |
+| `gloss.front.body.many` | (same, `.other`) | …على الوش الخلفي ({n} حاجة)… |
+| `gloss.front.confirm` | Remove the back's gloss | شيل لمعة الوش الخلفي |
+| `gloss.off.keep` (existing) | Keep it | سيبها |
+| `gloss.front.done` (toast, with «تراجع») | The back's gloss is removed. We keep it if you choose “Both sides” again. | لمعة الوش الخلفي اتشالت. هنفتكرها لو اخترت «الوجهين» تاني. |
+
+Sentence rest is as the designer wrote it. The first drawing's body («هتتشال من طلبك…») stays; it gains the last sentence about the price and names the front. The toast is not drawn; it is the same frame as c02b with this text.
+
+### 2. F7: the plain line about the wait (shown only if Management says yes; recommended yes)
+One key, no number, no days: `gloss.team.waitApprove`
+- English: Your order goes to the printer or workshop after you approve the proof.
+- Arabic: الطلب بيروح للمطبعة أو الورشة بعد ما توافق على البروفة.
+
+Where, exactly: **t03c** (order page, proof waiting), under the item's state box and above the button «راجع البروفة ووافق عليها»; and **t05a** (proof page), one line under the team's note and above the first tick. Nowhere else: not t01, not t02b, not t02c (the proof does not exist yet there), not t03a, t03b, t03d. Draw it on t03c and t05a now (recommended); if Management says no, remove the line.
+
+### 3. The Review card's decision box for a team item (t04a)
+Existing pattern: a button that cannot be used stays on the card, **disabled, with its reason beside it** in small muted text (`public/js/admin.js:1711`: `disabled title=… ` plus `<span class="muted small">`). The box today builds the approve button at `admin.js:4392`.
+
+| Item state | «وافق على الطباعة» | «اطلب تعديلات من العميل» | Other |
+|---|---|---|---|
+| Review, the gloss not yet placed or sent (t04a) | Shown, **disabled**, reason line `rv.glossTeam.noApprove` | Shown | «عدّل التصميم في المحرر» is the main action; the help line is the team variant below |
+| Waiting for her (`awaiting_approval`) | Existing behaviour: allowed only with a note saying how she confirmed (`rv.awaitingNote`; app.js:1735-1744). That is her OK, not ours | Shown | `rv.awaitingNote` |
+| She asked a change (`changes_requested`) | Disabled, same reason line | Shown | Her words in the card (existing) |
+| She approved | The item has left «المراجعة» for «الإنتاج» (queued); the box is not shown. If it is ever sent back to Review, the box is the normal one | | |
+
+The server must refuse approval too (new error `glossTeamNotYet`), not only the screen.
+
+| Key | English | Arabic |
+|---|---|---|
+| `rv.glossTeam.noApprove` | The customer hasn't seen the gloss yet. Place it and send the proof first. | العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول. |
+| `rv.shopEditHelpGloss` (replaces `rv.shopEditHelp` for these items) | Opens the customer's design in a new tab. When you save, send it to the customer to approve. | بيفتح تصميم العميل في تاب جديد. لما تحفظ، ابعته للعميل يوافق عليه. |
+| `shopEdit.noteLabelGloss` (replaces `shopEdit.noteLabel` in the dialog, t04c) | What you changed (for the customer) | غيّرت إيه (للعميل) |
+| `glossTeamNotYet` (server) | The customer hasn't approved the gloss yet. Send the proof first. | العميل لسه ما وافقش على اللمعة. ابعتله البروفة الأول. |
+
+### 4. The English chip on the 360 px row
+The row's own question already says it (`gloss.team.q`, «Who places the gloss?»), so the chips can be short. The owner's words stay on the help line, the cart line and the Gloss-layer button.
+
+| Key | English | Arabic |
+|---|---|---|
+| `gloss.team.choice.me` | I'll place it | هحطها بنفسي |
+| `gloss.team.choice.team` | Our team places it +EGP 100 | سيب فريقنا يحط اللمعة +١٠٠ ج.م. |
+
+The Arabic chip stays as the owner said it (two lines, 44 px, already fits). Keep the two columns. The English chip is one to two lines at 360; if the designer still gets three, make only that row one column in both languages so the twins match. The button on the Gloss layer (t01c) keeps «سيب فريقنا يحط اللمعة» / "Let our team place the gloss" (full width, fits).
+
+### 5. Order page lines for a team item (replace the hidden «هنبدأ فيه قريب» / «الطباعة هتبدأ قريب»)
+The existing order-level lines (`item.queued`, `pay.printingSoon`, `track.placed.hint`: i18n.js:1483, :2058; i18n-aftercare.js:31) say printing is near, which is not true until she approves. A team item shows its own item line, its own order line, and **no tracking card** until she approves (then the normal ones come back).
+
+| Frame | Item line (replaces «هنبدأ فيه قريب») | Order line (replaces the printing-soon line) |
+|---|---|---|
+| t03a not paid | `gloss.team.afterPay` (spec above) | `gloss.team.placed.pay`: We've got your order. Our team starts on the gloss once your transfer is confirmed. / استلمنا طلبك. فريقنا هيبدأ في اللمعة أول ما التحويل يتأكد. |
+| t03b team working | `gloss.team.item.working`: Our team is placing the gloss / فريقنا بيحط اللمعة | `gloss.team.placed.work`: We've got your order. Our team is placing the gloss first. / استلمنا طلبك. فريقنا بيحط اللمعة الأول. |
+| t03c proof waiting | `gloss.team.item.proof`: A proof is waiting for you / في بروفة مستنياك | `gloss.team.placed.proof`: Check the proof and approve it. / راجع البروفة ووافق عليها. (then, if F7 is yes, `gloss.team.waitApprove` under it) |
+| t03d change asked | `gloss.team.item.change`: Our team is changing the gloss / فريقنا بيعدّل اللمعة | `gloss.team.placed.change`: We got your request. A new proof is coming. / وصل طلبك. هنبعتلك بروفة جديدة. |
+
+The state box inside each frame keeps its existing text (`gloss.team.working`, `item.awaitingHint`, `item.yourNote` with `gloss.team.doneReject`). Build note: `proofStateHtml` (order.html:306-345) and the order-level lines need a team-item variant; this table is that variant.
+
+### What the designers must change, picture by picture
+| Picture | Change |
+|---|---|
+| `c02c` ar/en | Title, body (add the front sentence and the price line), the first button, per §1. Second button «سيبها» / "Keep it" unchanged. Not the same title as c02a |
+| `t01a`, `t01b` ar/en | Chips: English «I'll place it» / «Our team places it +EGP 100»; Arabic unchanged. Keep two columns |
+| `t01c` | No change |
+| `t02a`, `t02b`, `t02c` | No change (no F7 line here) |
+| `t03a` to `t03d` ar/en | Show the item line and order line of §5 in place of the hidden ones; no tracking card; the pay box in t03a stays shortened |
+| `t03c` | Also the F7 line of §2, above the button |
+| `t04a` ar/en | «وافق على الطباعة» disabled with `rv.glossTeam.noApprove` beside it; help line `rv.shopEditHelpGloss`; «اطلب تعديلات من العميل» unchanged |
+| `t04b` | No change |
+| `t04c` ar/en | Label `shopEdit.noteLabelGloss`; still only «ابعته للعميل يوافق» and «إلغاء» |
+| `t05a` ar/en | The F7 line under the team's note, above the first tick |
+| `t05b`, `t05c`, `t05d` | No change |
+| Other pictures (`b*`, `c01*`, `c02a`, `c02b`) | No change |
