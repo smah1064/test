@@ -88,3 +88,11 @@ What follows from "50, changeable from the admin panel":
 - The setting's place in the admin panel is not drawn. If it is one more field in a settings screen that already exists, it needs no picture; a new screen or control comes to him as a picture first.
 
 "After you finish. Send it" is his OK to send the build file for this sheet once it is written and checked: the editor's parts to the «editor» chat, the rest to the main chat.
+
+## Management: the proof's edge line goes too (5 Dec 2026, about 07:00 Cairo)
+
+He sent a screenshot of the proof page's line «حواف الكارت ممكن يبان فيها خط أبيض رفيع بعد القص.» with these words:
+
+> Also dont need this line. Remove it
+
+So `black.edge` is not shown on the proof page (nor anywhere else): this is his "no to the edge line" of B4. With the help line under the paper choices already gone, the customer's screens say nothing about a white line on the cut edges. The approved picture b04b (part 4, "your decision") still shows the line; it is kept as he saw it, and the build file says the line is not built.
