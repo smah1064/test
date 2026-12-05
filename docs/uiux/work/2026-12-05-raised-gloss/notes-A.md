@@ -124,3 +124,5 @@ The percentage is no longer typed. `GL.coverage()` rasterises the drawn gloss sh
 - g02: the sheet is scrolled 34 px so the three gloss chips, the days line and the lamination row show; the label «لمعة بارزة 3D» is scrolled off and the why-line under lamination sits at the bottom edge (it shows in full in English, partly in Arabic). The sheet is only 36% of the screen high.
 - Selection handles and the green "150 DPI" badge on g06 are the real editor.
 - The old numbers in the earlier sections of this file (+120, +160, 360, ghost 35%) are superseded by this round.
+
+- g02 redrawn again (chief of staff): the sheet now starts at the row title «لمعة بارزة 3D» / "3D raised gloss" and ends right under the lamination chips (sheet height fitted to the content, no half line); the lamination why-line is left to g02b. This replaces the "scrolled 34 px" note above.
