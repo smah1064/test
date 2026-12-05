@@ -12260,6 +12260,76 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
 
   /**
+   * #286 (approved design, cards 4, 21 and 23): several pieces of one order sent together to one printer or workshop:
+   * one WhatsApp message (the order once, then each piece with its own files), one agreed day, one note, one sample
+   * tick, and one hand-over slip for all their blanks from our stock. Each piece is checked as the single send checks
+   * it, all or nothing: one refused, nothing is sent. Each is recorded as a single send records it (its charge, its
+   * send, its trip). Pieces of several orders and the e-mail version wait for their pictures.
+   * { pieces: [{ itemId, jobId?, formats }], houseId, channel: 'whatsapp', due, note, needsSample, slip? }.
+   */
+  app.post('/api/admin/items/send-batch', requireAdmin, express.json({ limit: '64kb' }), async (req, res, next) => {
+    const held = [];
+    try {
+      const b = req.body || {};
+      const asked = Array.isArray(b.pieces) ? b.pieces.slice(0, 50) : [];
+      if (asked.length < 2) throw new HttpError(400, 'sendManyFew');
+      const seen = new Set();
+      for (const x of asked) {
+        const k = `${String((x && x.itemId) || '')}|${String((x && x.jobId) || '')}`;
+        if (seen.has(k)) throw new HttpError(400, 'sendManyFew');
+        seen.add(k);
+      }
+      const due = b.due ? houseDueOf(b.due) : null;
+      if (!due) throw new HttpError(400, 'houseDue');
+      if (due < finToday()) throw new HttpError(400, 'houseDuePast');
+      const needsSample = Boolean(b.needsSample);
+      // Every piece checked first: one refused, nothing is sent (the refusal as the single send says it).
+      const checked = asked.map((x) => sendCheck(req, { itemId: String(x.itemId || ''), jobId: x.jobId || null, formats: x.formats, due }));
+      if (new Set(checked.map((c) => c.order.id)).size > 1) throw new HttpError(400, 'sendManyOrders');
+      const house = findHouse(b.houseId);
+      if (!house) throw new HttpError(404, 'houseNotFound');
+      // (The e-mail version comes with its own picture: WhatsApp for now.)
+      if (b.channel !== 'whatsapp') throw new HttpError(400, 'sendManyEmail');
+      const wa = house.whatsapp ? dispatch.whatsappDigits(house.whatsapp) : null;
+      if (!wa) throw new HttpError(400, house.whatsapp ? 'houseWhatsApp' : 'houseNoWhatsApp');
+      const order = checked[0].order;
+      // wh: one hand-over slip for all their blanks (card 23): checked before anything is made or sent.
+      const toMake = checked.filter((c) => !['printed', 'shipped'].includes(c.item.status));
+      const whSlip = toMake.length && b.slip && typeof b.slip === 'object' ? b.slip : null; // wh:
+      const jobsOf = () => toMake.map((c) => ({ order: c.order, item: c.item, job: c.job })); // wh:
+      if (whSlip) whRoutes.handOverForSend(req, store.db, { jobs: jobsOf(), houseId: house.id, slip: whSlip, due, dry: true }); // wh:
+      let whMade = null; // wh:
+      for (const c of checked) { sendingItems.add(c.item.id); held.push(c.item.id); }
+      const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
+      const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
+      const made = [];
+      for (const c of checked) made.push(await sendFiles(req, c, { lang, siteUrl }));
+      const expires = made.map((m) => m.expires).filter(Boolean).sort()[0] || '';
+      const note = String(b.note || '').trim().slice(0, 500);
+      const text = dispatch.whatsappTextMany({ house, order, pieces: made.map((m) => ({ item: m.view, design: m.msgDesign, files: m.files, stage: m.stage })), note, lang, expires, due, needsSample });
+      const result = { status: 'opened', whatsappUrl: `https://wa.me/${wa}?text=${encodeURIComponent(text)}` };
+      const at = new Date().toISOString();
+      const records = made.map((m) => ({ id: crypto.randomUUID(), houseId: house.id, houseName: house.name, channel: 'whatsapp', to: `+${wa}`, files: m.files.map((f) => f.label), at, status: result.status, batch: true }));
+      store.mutate(() => {
+        if (whSlip) { // wh:
+          try { whMade = whRoutes.handOverForSend(req, store.db, { jobs: jobsOf(), houseId: house.id, slip: whSlip, due, at }); } catch (e) { whMade = { error: e.key ? i18n.format(e.key, e.params || {}, lang) : String(e.message || e) }; } // wh:
+        } // wh:
+        made.forEach((m, i) => sendRecord(req, m, { house, channel: 'whatsapp', record: records[i], due, needsSample }));
+      });
+      res.locals.summary = enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
+      res.json({
+        ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
+        items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),
+        ...(whMade && whMade.note ? { slip: whMade.note, ...(whMade.more && whMade.more.length ? { slipsMore: whMade.more } : {}) } : {}), ...(whMade && whMade.asides && whMade.asides.length ? { slipAside: whMade.asides } : {}), ...(whMade && whMade.error ? { slipError: whMade.error } : {}), // wh:
+      });
+    } catch (e) {
+      next(e);
+    } finally {
+      for (const id of held) sendingItems.delete(id);
+    }
+  });
+
+  /**
    * «ابعت الفيلم للمطبعة» (no printing in house, Management 3 Dec 2026, #240, pictures ni-4a / ni-4b, "yes for all"): the
    * DTF film goes to a DTF printer, nothing is printed or pressed at our place. Each piece on it gets a work plan: the film
    * at that printer, then the pressing at a workshop («كبس»), then its embroidery if it has some. The film's step is sent
