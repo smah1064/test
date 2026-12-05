@@ -2,7 +2,7 @@ Build note: three small fixes on «الإنتاج» (R1, R2, R3a with R3b), Mana
 
 **For the main chat.** These are dashboard changes, not the editor's. Files: `public/admin.html`, `public/js/admin.js`, `public/js/i18n.js`, `public/js/i18n-admin-tools.js`, `public/css/admin-orders.css`. There are three parts, and each can be built on its own. The code was read on `uiux/design-work` (live branch merged in, HEAD `08692e01`). In this folder, the order of authority is: this file > `cards.md` > `rulings.md` (later rulings win) > `ux-spec.md` (its last section, "Changes after the first drawing", wins) > `ds-consistency.md` > `ds-check.md` > `notes.md`.
 
-**What he approved.** On 5 Dec 2026 he got a sheet of four yes/no questions (R1, R2, R3a, R3b), each recommended yes. His answer, word for word: "Yes for all". His yes approves the design only; he is asked "send it?" before this goes to the main chat. Who sees all three: «الإنتاج» and its ticks need `production` (`src/roles.js:78` Operations; Management has every right). Finance has no «الإنتاج».
+**What he approved.** On 5 Dec 2026 he got a sheet of four yes/no questions (R1, R2, R3a, R3b), each recommended yes. His answer, word for word: "Yes for all". Asked "Send it to the main chat?", his answer: "Yes" (5 Dec). Who sees all three: «الإنتاج» and its ticks need `production` (`src/roles.js:78` Operations; Management has every right). Finance has no «الإنتاج».
 
 **Pictures.** All are in `img/` as `.png` (`cards.md` names them `.webp`). Each comes in `-ar-` and `-en-`, at 360 and 1366, except `q1b2` and `q2c`, which are 360 only. The "before" frames are today's screens.
 

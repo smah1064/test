@@ -311,3 +311,8 @@ Management: "Yes for all except that the team work is only for 50 egp not 100 (o
 
 - Management: "Yes for all" to the three-picture sheet (R1, R2, R3a, R3b; sent to him 14:50 Cairo) and to sending the 13 gloss re-check notes. The notes are on #306 (comment 7438302930).
 - The build note for the three small pictures is being written (`../2026-12-05-three-small-pictures/handoff.md`), then checked, then he is asked "send it?". For the main chat.
+
+## 5 Dec, 15:01 Cairo: the three small pictures sent
+
+- `[DESIGN]` #329 (R1 two tiles and two lists; R2 the one-piece line; R3a and R3b the early refusals), with Management's "Yes for all" and "Yes". Pointers on #282 and #286. For the main chat.
+- Still owed as pictures: card 4's rule for pieces of several orders; the cart and order line's words for the gloss choice (gloss re-check note 9); the rest of handoff-2's "Not in this file" list; older items in this file.
