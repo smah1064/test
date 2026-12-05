@@ -81,7 +81,11 @@ test('the message: the order once, then each piece «القطعة ١ من ٢» w
   const o = { number: 'EB-1001', items: [{ position: 1 }, { position: 2 }], delivery: { speed: 'normal' } };
   const piece = (n) => ({ item: { productName: { en: `Mug ${n}`, ar: `مج ${n}` }, position: n, quantity: 1, options: {} }, design: {}, files: [{ label: `file-${n}.pdf`, url: `https://x/${n}` }] });
   const ar = dispatch.whatsappTextMany({ house: { name: 'النور' }, order: o, pieces: [piece(1), piece(2)], note: 'بسرعة', lang: 'ar', expires: '2026-12-12T00:00:00Z', due: '2026-12-07', needsSample: true });
-  assert.match(ar, /\*الطلب:\* EB-1001 · قطعتين/);
+  assert.match(ar, /\*الطلب:\* EB-1001، قطعتين/);
+  // #345: a « · » beside Arabic-Indic digits reads as «٠» («٣ · قطع» as «٣٠ قطع»): never one in the Arabic message.
+  const three = dispatch.whatsappTextMany({ house: { name: 'النور' }, order: o, pieces: [piece(1), piece(2), piece(3)], note: '', lang: 'ar', expires: '2026-12-12T00:00:00Z', due: '2026-12-07' });
+  assert.match(three, /\*الطلب:\* EB-1001، ٣ قطع/);
+  for (const msg of [ar, three]) assert.doesNotMatch(msg, /[\u0660-\u0669]\s*·|·\s*[\u0660-\u0669]/, 'no « · » next to an Arabic-Indic digit');
   assert.match(ar, /\*القطعة ١ من ٢: مج ١\*/);
   assert.match(ar, /\*القطعة ٢ من ٢: مج ٢\*/);
   assert.ok(ar.indexOf('file-1.pdf') < ar.indexOf('القطعة ٢ من ٢') && ar.indexOf('file-2.pdf') > ar.indexOf('القطعة ٢ من ٢'), 'each piece with its own files');
