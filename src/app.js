@@ -2843,7 +2843,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/images/heic-to-jpeg', express.raw({ type: ['image/heic', 'image/heif', 'application/octet-stream'], limit: '25mb' }), async (req, res, next) => {
     try {
       const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-      if (!isHeic(buf)) throw new HttpError(400, 'heicBad');
+      if (!isHeic(buf)) { console.warn('[heic] not a HEIC:', buf.length ? buf.toString('latin1', 4, 12).replace(/[^\x20-\x7e]/g, '?') : 'empty', `(${Math.round(buf.length / 1024)} KB, ${req.get('content-type') || '-'})`); throw new HttpError(400, 'heicBad'); }
       rateLimit(req, 'heic');
       rateLimit(req, 'heicAll', '*');
       const job = heicChain.then(async () => {
@@ -2852,7 +2852,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       });
       heicChain = job.catch(() => {});
       let out;
-      try { out = await job; } catch (e) { throw new HttpError(400, 'heicBad'); }
+      try { out = await job; } catch (e) { console.warn('[heic] could not convert:', String((e && e.message) || e).slice(0, 300), `(${Math.round(buf.length / 1024)} KB)`); throw new HttpError(400, 'heicBad'); }
       res.set('Cache-Control', 'no-store');
       res.type('jpeg').send(out);
     } catch (e) {
