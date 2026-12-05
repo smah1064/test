@@ -9439,10 +9439,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   /** A batch as the admin sees it (the pictures' web addresses filled in). */
   const batchView = (b) => ({ ...b, items: b.items.map((it) => ({ ...it, web: `/library-upload/${b.id}/${it.id}.png` })) });
   const liveProducts = () => PRODUCTS.filter((p) => catalog.visible(p));
-  // Zips up to 600 MB (the owner's choice, 25 Nov). The zip goes straight to disk as it arrives and its
+  // Zips up to 5 GB (the owner's choice: 600 MB on 25 Nov, 5 GB on 5 Dec). The zip goes straight to disk as it arrives and its
   // pictures are read one at a time in the background, so memory stays low whatever the size. A small zip
   // answers once read (201); a big one answers "reading" (202) and the admin's page follows its progress.
-  const ZIP_MAX_MB = LIMITS.zipMaxMB || 600;
+  // (Raised to 5 GB, up to 300 MB a file and 1,500 files: Management, 5 Dec 2026, for PSDs. Over 4 GB a zip is ZIP64.)
+  const ZIP_MAX_MB = LIMITS.zipMaxMB || 5 * 1024;
   const ZIP_MAX = ZIP_MAX_MB * 2 ** 20;
   const WAIT_READING = LIMITS.zipWaitMs ?? 20000;
   const SKIP_REASONS = new Set(['notPicture', 'tooSmall', 'tooBig', 'badPicture', 'blankPicture']);
