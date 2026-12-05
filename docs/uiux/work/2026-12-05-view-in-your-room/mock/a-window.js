@@ -123,7 +123,8 @@ async function sheet(page, { lang, os, editor }) {
     d.querySelector('.fly-close').setAttribute('aria-label', w.close);
     // the English words in the Arabic line are isolated (<bdi>) so the sentence keeps its order
     const how = d.querySelector('.ar-how');
-    const m = w.how.match(/^(.*?)(“Open in browser”)(.*)$/);
+    // only the English words are isolated; the quotes stay in the sentence's own direction («…» in Arabic, “…” in English)
+    const m = w.how.match(/^(.*?[«“])(Open in browser)([»”].*)$/);
     if (m) { how.append(document.createTextNode(m[1])); const bi = document.createElement('bdi'); bi.textContent = m[2]; how.append(bi, document.createTextNode(m[3])); } else how.textContent = w.how;
     if (editor) d.querySelector('.ar-copy-design').textContent = w.copyDesign;
     else { d.querySelector('input').value = link; d.querySelector('.ar-copy').textContent = w.copy; }
@@ -134,7 +135,7 @@ async function sheet(page, { lang, os, editor }) {
     document.body.appendChild(d);
   }, {
     editor, link: 'https://ebda3.me/design?id=ph-poster&product=poster&color=black&size=45x60',
-    w: { title: t(lang, os === 'ios' ? 'ar.inapp.title' : 'ar.inapp.titleAndroid'), how: t(lang, 'ar.inapp.how'), copy: t(lang, 'share.copy'), copyDesign: t(lang, 'ar.inapp.copyDesign'), room: t(lang, 'ar.btnRoom'), close: t(lang, 'bar.close'), cube: CUBE },
+    w: { title: t(lang, os === 'ios' ? 'ar.inapp.title' : 'ar.inapp.titleAndroid'), how: t(lang, os === 'ios' ? 'ar.inapp.how' : 'ar.inapp.howAndroid'), copy: t(lang, 'share.copy'), copyDesign: t(lang, 'ar.inapp.copyDesign'), room: t(lang, 'ar.btnRoom'), close: t(lang, 'bar.close'), cube: CUBE },
   });
   if (editor) await page.evaluate(() => { const c = document.querySelector('#ar-inapp .box'); c.style.display = 'flex'; c.style.flexDirection = 'column'; c.style.gap = '12px'; });
   else await page.evaluate(() => { const c = document.querySelector('#ar-inapp .box'); c.style.display = 'flex'; c.style.flexDirection = 'column'; c.style.gap = '4px'; });
@@ -170,7 +171,7 @@ async function designButtons(page, lang, width = 360) {
       pv.before(row);
       row.append(pv, b);
     }
-  }, { w: { btn: t(lang, 'ar.btn'), sub: t(lang, 'ar.btnSub'), cube: CUBE }, phone: width < 641 });
+  }, { w: { btn: t(lang, width < 641 ? 'ar.btn' : 'ar.btnRoom'), sub: t(lang, 'ar.btnSub'), cube: CUBE }, phone: width < 641 }); // a computer: «شوفه في أوضة»
 }
 async function productButton(page, lang) {
   await extra(page);
@@ -184,7 +185,9 @@ async function productButton(page, lang) {
     const p = document.createElement('p');
     p.className = 'muted small ar-sub';
     p.textContent = w.sub;
-    card.after(b, p);
+    // under the thumbnails (spec 12.7, S10), so the gallery stays with its photo
+    const gal = document.getElementById('pp-gallery');
+    (gal && !gal.hidden ? gal : card).after(b, p);
   }, { w: { btn: t(lang, 'ar.btn'), sub: t(lang, 'ar.btnSub'), cube: CUBE } });
 }
 
@@ -352,11 +355,32 @@ const frames = {
   },
   // ---------- v20: in-app sheet in the editor (Android in-app: Chrome) ----------
   async v20(b) {
-    const { ctx, page } = await ctxFor(b, 'en', 360);
-    await window3d(page, { entry: 'editor', lang: 'en', product: 'poster', size: '45x60', colour: 'black' });
-    await sheet(page, { lang: 'en', os: 'android', editor: true });
-    await shot(page, 'v20', 'en', 360);
-    await ctx.close();
+    for (const lang of ['en', 'ar']) {
+      const { ctx, page } = await ctxFor(b, lang, 360);
+      await window3d(page, { entry: 'editor', lang, product: 'poster', size: '45x60', colour: 'black' });
+      await sheet(page, { lang, os: 'android', editor: true });
+      await shot(page, 'v20', lang, 360);
+      await ctx.close();
+    }
+  },
+  // ---------- v4-mug440: the mug's 3D tab with 440 ml chosen (spec 12.3): no camera yet, «شوفه في أوضة» + ar.mug440cam ----------
+  async v4mug(b) {
+    for (const lang of ['ar', 'en']) {
+      const { ctx, page } = await ctxFor(b, lang, 360);
+      // no size lines: the 440 ml mug is not measured (ruling 8); the lines tick is not shown for it
+      await window3d(page, { entry: 'design', lang, product: 'mug', size: '15oz', colour: 'white', button: 'room', lines: false });
+      await page.evaluate((line) => {
+        document.getElementById('pv-lines-wrap').hidden = true;
+        const p = document.createElement('p');
+        p.className = 'muted small ar-added';
+        p.id = 'pv-ar-why';
+        p.style.cssText = 'flex:1 1 100%;margin:0;order:7;line-height:1.5';
+        p.textContent = line;
+        document.querySelector('#pv .pv-foot').appendChild(p);
+      }, t(lang, 'ar.mug440cam'));
+      await shot(page, 'v4-mug440', lang, 360);
+      await ctx.close();
+    }
   },
   // ---------- v22: editor on a computer, room + QR: make, making, too fast ----------
   async v22(b) {
@@ -400,7 +424,7 @@ const frames = {
   async v25(b) {
     for (const [lang, width] of [['ar', 360], ['en', 360], ['ar', 1366], ['en', 1366]]) {
       const one = await ctxFor(b, lang, width);
-      await window3d(one.page, { entry: 'design', lang, product: 'canvas', size: '40x60', colour: 'wrap', button: width < 700 ? 'ar' : 'room', buttonStyle: 'plain', order: true, onlyTabs: ['3d', 'room'] });
+      await window3d(one.page, { entry: 'design', lang, product: 'canvas', size: '30x45', colour: 'wrap', button: width < 700 ? 'ar' : 'room', buttonStyle: 'plain', order: true, onlyTabs: ['3d', 'room'] });
       await one.page.evaluate(() => document.fonts.ready);
       const rect = await one.page.evaluate(() => { const r = document.querySelector('#pv .pv-box').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
       const png = await one.page.locator('#pv .pv-box').screenshot();
