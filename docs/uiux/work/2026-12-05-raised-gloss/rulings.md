@@ -18,3 +18,14 @@ The QA verdict was **fail, fixable in one redraw round** (`qa-verdict.md`, 36 fi
 9. **Proof:** "Gloss only" shows solid shapes (the whole shape shines); "Gloss over the artwork" uses the editor's tint; the sides stack in one column when a gloss proof shows. The addendum records this so it is no longer a difference from `ds-check.md`.
 10. **New state:** "gloss on, nothing glossed yet" is drawn as a new frame `g02c` (#306 point 10). **New check:** gloss over a photo is a stop; the UX designer adds its wording.
 11. **Every "must fix" and "should fix" of `qa-verdict.md` and every "must fix before Management sees it" of `ds-consistency.md` is done in this round.** Where the two files disagree, this file wins, then the addendum.
+
+## Second sheet: the black card and "let our team place the gloss" (5 Dec, 05:30 Cairo)
+
+Management's decisions behind it: a matte black card from launch; yes to "let our team place the gloss"; gloss adds no extra days (`owner-answers.md`). Rulings on the UX designer's questions (`ux-spec-2.md`), all the team's readings until he says yes on the sheet:
+
+12. **The chip's name:** «أسود مطفي» / "Matte black", to match the page's own «أبيض مطفي». The first sheet's text said «أسود مط»; the second sheet says the name follows the page.
+13. **Black on business cards only** for now. The paper list is shared with postcards and bookmarks in the code; the build file must say the black chip shows on business cards only.
+14. **Sample numbers on the pictures:** the team's fee EGP 100 flat per item; black +EGP 40 per 100 cards. Samples, said so in the sheet's text, never drawn as a label inside a screen.
+15. **Draw the first way now** (black printed on white card); the way to make it is still his decision on the sheet (F1, F2), with both answers described.
+16. **A team item's checkout proof has one tick;** the second tick (the gloss) comes on the proof she approves after the team places it.
+17. **No days are promised anywhere** (his "B"). The wait for her approval of the team's proof is his decision on the sheet (F7).
