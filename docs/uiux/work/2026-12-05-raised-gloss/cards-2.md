@@ -9,7 +9,8 @@ and F so they are not confused with G1 to G8. Everything between the two lines b
 ---
 
 **The matte black card you asked for from launch, and "let our team place the gloss" you said yes to (G4).**
-**Reply with "yes for all", or a no for any of them by its number (B1a to C2, F3 to F8).**
+**Reply with "yes for all", or a no for any of them by its number (B2 to C2, F3 to F8), and "no to the edge line" if
+you want B4's line off the proof.**
 **A yes approves the design only. After your yes, the build file goes to the «editor» chat for the editor's parts and
 to the main chat for the rest (the team's Review screen, the order page, the proof page), once you say "send it".**
 **Gloss adds no days, and no extra days are shown or promised for it, as you said ("B"). The checkout keeps today's delivery choices (see F8). The pictures are in Arabic; each has an English twin.**
@@ -18,43 +19,19 @@ to the main chat for the rest (the team's Review screen, the order page, the pro
 
 You said: "I would add matte black card from launch, time is the same like all products on our website".
 
-### B1. There are two ways to make a black card. Which one at launch?
+### B1. Decided: the black card is black printed on white card
 
-#### B1a. Should the black card be made as black printed on white card at launch?
-
-- **Today:** business cards come in matte white, glossy white and kraft. There is no black.
-- **After:** two cards side by side, with the cut edge shown close up:
-  - **Black printed on white card:** «بيتطبع أسود على كارت أبيض. أي تصميم ينفع. حواف الكارت بعد القص ممكن يبان فيها
-    خط أبيض رفيع.» / "Black printed on white card. Any design works. The cut edges may show a thin white line." Any
-    design, photo or colour prints as on screen. No new blank: it is the white card we already use.
-  - **Card black all through:** «كارت أسود كله من جوه. حوافه سودا، بس الألوان المطبوعة عليه بتبان بالعافية. مناسب
-    للتصميمات اللي كلها لمعة.» / "A card that is black all through. The edges are black, but printed colours show
-    only faintly. It suits designs made of gloss." It is a new blank («خامة سادة»), from us or from the printer, and
-    white does not print on it.
-- **If no:** the card black all through at launch; pictures B2 to B4 are redrawn for it (faint colours, a warning
-  for colours and white).
-- **Changes something you approved?** No.
-- **We recommend:** yes. Every customer's design works, the preview stays true, and nothing new has to be bought or
-  stocked.
-- **Effort:** medium.
-- **Pictures:** `b00-two-ways-ar-360.webp` AFTER: the two ways side by side, the cut edge close up.
-
-#### B1b. Should the card black all through come later, as its own choice?
-
-- **After:** later, a second black choice for gloss-only designs, after a printer tests it and you decide on its
-  blank. It comes back to you as a picture.
-- **Changes something you approved?** No.
-- **We recommend:** yes, later.
-- **Effort:** medium, later.
-- **Pictures:** `b00-two-ways-ar-360.webp` (the card on the left).
+- **Your words (5 Dec):** "It will be black card printed on white paper . But i dont need this sentence". So the black
+  card is black printed on the white card we already use, and the line under the paper choices is not shown.
 
 ### B2. Is this how the customer chooses black?
 
 - **Today:** the paper row has three round swatches. A paper never shows a price.
 - **After:** a fourth swatch, black, after kraft. Its name line reads «الورق: أسود مطفي +٤٠ ج.م.» / "Paper: Matte
-  black +EGP 40", with the line about the white edge under the row. Her card turns black at once, and a short message
+  black +EGP 40". Her card turns black at once, and a short message
   says «ضفنا خلفية سودا ورا التصميم.» / "We added a black background behind your design." with «تراجع» / "Undo".
   Total for 100 cards designed on both sides: 200 + 40 = 240 ج.م.
+  The paper row shows the name and the price only; the line under it is gone, as you said.
 - **Your yes also covers:** black on business cards only for now; each other product gets its own picture. The price
   covers both faces (the back is black too). Gloss works on black (it is matte). Choosing another paper takes the black
   away, with «شيلنا الخلفية السودا لأن الورق اتغيّر.» / "We removed the black background because the paper changed."
@@ -64,7 +41,7 @@ You said: "I would add matte black card from launch, time is the same like all p
   line, not on the swatch. The name follows the page's own «أبيض مطفي»: «أسود مطفي» / "Matte black".
 - **We recommend:** yes.
 - **Effort:** small.
-- **Pictures:** `b01a-black-chip-ar-360.webp` AFTER: black chosen, its price and the edge line ·
+- **Pictures:** `b01a-black-chip-ar-360.webp` AFTER: black chosen and its price ·
   `b01b-black-toast-ar-360.webp` AFTER: the black card and the message with «تراجع».
 
 ### B3. Is this how printing on black works in the editor?
@@ -98,12 +75,16 @@ You said: "I would add matte black card from launch, time is the same like all p
      قدام الضوء. الصورة دي تقريبية.» / "On a black card the gloss shows when the card moves in the light. This
      picture is a guide."
   3. **Proof:** three views per side on black, the rows «لمعة بارزة 3D» «الوجهين» and «السلوفان» «مط (داخل في السعر)»,
-     the white-edge line, and the same two ticks as on white cards.
+     the white-edge line (B4's edge line, below), and the same two ticks as on white cards.
+- **The edge line on the proof:** the proof page keeps one short line of its own, «حواف الكارت ممكن يبان فيها خط أبيض
+  رفيع بعد القص.» / "The cut edges may show a thin white line.", so she is told once before she approves. It can go
+  too: say "no to the edge line". We recommend keeping it: it is the one place it protects us against a complaint.
 - **What the designer found:** raised gloss over white ink on black shows only faintly in the preview; it shows best
   on the dark parts (the border, the logo). The real effect must be judged on a printed sample.
 - **Changes something you approved?** It adds the black version of the marks you approved in G1; the white card's
   marks do not change. The lighter violet is new on the design area (it is a colour the site already uses elsewhere).
-- **We recommend:** yes, and ask the chosen printer for a printed sample on black before launch.
+- **We recommend:** yes, with the edge line kept, and ask the chosen printer for a printed sample on black before
+  launch.
 - **Effort:** small (on top of B3).
 - **Pictures:** `b03-gloss-on-black-ar-360.webp` AFTER: choosing what shines on black ·
   `b04a-preview-black-ar-360.webp` AFTER: the preview · `b04b-1-summary-ar-360.webp` · `b04b-2-front-ar-360.webp` · `b04b-3-back-ar-360.webp` ·
@@ -241,7 +222,7 @@ You said yes to the idea (G4): for designs uploaded as one picture, with staff t
 
 ## Decisions not tied to one picture (F3 to F8)
 
-F1 and F2 are asked in B1a and B1b.
+F1 and F2 are settled: you chose black printed on white card (B1).
 
 ### F3. Should the team's fee be one flat amount per item (not per side, not per quantity)?
 
@@ -288,7 +269,8 @@ F1 and F2 are asked in B1a and B1b.
 ## Not drawn yet
 
 - The Review screen as Operations sees it (drawn as Management; the card is the same, without amounts).
-- Black on other products (postcards, bookmarks, notebooks), and the card black all through (B1b).
+- Black on other products (postcards, bookmarks, notebooks).
+- The card black all through: not at launch, by your decision; it can come back as a picture if you ask.
 - The message after "both sides" becomes "front" (C2).
 - The check label for a team item, on the design and in the cart: today it says «جاهز للطباعة», which is not true before her proof (it shows in T2's pictures).
 - A card with one side as one picture and the other placed by her; the choice going back to her when she adds words.
@@ -315,7 +297,7 @@ F1 and F2 are asked in B1a and B1b.
 5. **Crop names guessed:** b04b-1…4 and t05a-1…4 are cited only as "shown in four parts"; the Pictures lines name
    the full pages. Put in the crop file names if the script needs them.
 6. **c02c's new price is not quoted** (it would be 200 + 180 = 380, my own sum, not drawn yet).
-7. **Where each decision is asked:** F1, F2 in B1a, B1b (the picture is the decision); F3 to F8 in their own section,
+7. **Where each decision is asked:** F1 and F2 settled by Management (ruling 30; B1 is a "decided" note); F3 to F8 in their own section,
    each once; T1, T4 and T5 point to them under "Not covered". F8 is new (ruling 19). I did not check in the code how
    today's checkout shows the delivery date; the card says "as today" from ruling 19 only.
 8. **Claims resting on rulings, not on his words:** black on business cards only (13); the sample prices (14, 20);
