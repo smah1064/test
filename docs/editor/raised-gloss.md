@@ -162,8 +162,12 @@ The research's spec (#306, "The printer gets one black mask page per glossed sid
   print page; the order of work: print → matte lamination (only where the product has it: folded cards have none) →
   raised gloss on the flat sheet → then cut (and fold); standard height, about 50 µm; no gloss within 3 mm of the edges
   (and 6 mm of the fold). "Print areas" no longer lists the masks.
-- **Sending to a printer**: a gloss layer always goes as its mask PDF, once, whatever formats were chosen.
-  *(Being wired into the new send code of #286 after the merge with the live branch.)*
+- **Sending to a printer** (`sendFiles` in `src/app.js`, shared by the single send and the send of several pieces
+  together, #286; `gloss.sendSides`): a gloss layer always goes as its mask PDF, **once**, whatever formats were
+  ticked: the ticked formats are made for the printed sides only (a TIFF or SVG of a mask does not exist). In a planned
+  job, only the layers in that step's sides go. Its line in the message: «ماسك اللمعة البارزة (PDF أسود K100) · لمعة
+  الأمام» / "Raised gloss mask (black K100 PDF) · Front gloss", with its download link. The send panel has no tick for
+  the masks (a tick would change nothing); the item's file buttons keep «ماسك اللمعة PDF» and PNG.
 - **The return check** (dashboard, when the item is back from the printer: plain lines, no new control):
   «اللمعة: في مكانها بالظبط (±٠٫٢ مم)، مفيش شروخ على الطية، مفيش لمعة على الحواف المقصوصة، والقطع مش لازقة في بعض.», and
   when the piece folds (the stored layer's `folds`) or a side's gloss covers more than 30 %: «في التغليف: حط ورقة بين
@@ -189,13 +193,13 @@ view-only share link shows the design as printed, without the tint, until it has
 | `public/js/editor.js` (section "Raised gloss (#306)") | The option row, the lamination and paper greying, the switch, the Gloss layer, the tap and tick row, the tint and its render override, the layers tags (B1). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss` |
 | `public/js/i18n-gloss.js` | Every gloss word of the editor (Arabic and English), loaded by `public/editor.html` after `i18n-more-products.js` |
 | `public/editor.html`, `public/css/styles.css` (block `/* Raised gloss (#306) */`) | The note lines (`#gloss-note`, `#gloss-inside-note`, `#gloss-paper-why`), the scripts, the look |
-| `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`) |
+| `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`), the masks a send carries (`sendSides`) |
 | `src/products.js` | The option and its sample prices; `raisedGloss: true`; lamination not added while gloss is on (`// ed:` wiring) |
-| `src/app.js` | The switch in `createApp`; the product list; the design, complete and share routes; the mask downloads (`makeFile`), the side counts (`// ed:` wiring) |
+| `src/app.js` | The switch in `createApp`; the product list; the design, complete and share routes; the mask downloads (`makeFile`); the masks in every send (`sendFiles`); the side counts (`// ed:` wiring) |
 | `src/printfiles.js` | The printer's mask page (`glossMaskPdf`), the coverage (`glossCoverage`), their shared pixel rule (`glossBits`) |
 | `src/dispatch.js` | Calls `gloss.jobText` for the printer's gloss line; "Print areas" without the masks (`// ed:` wiring) |
 | `src/accounting.js`, `src/notify.js` | Printed-side count and the order e-mails' sides without the masks (`// ed:` wiring) |
-| `public/js/admin.js`, `public/js/i18n.js` | The dashboard's mask buttons and the return-check lines (`glossCheckLines`) (`// ed:` wiring) |
+| `public/js/admin.js`, `public/js/i18n.js` | The dashboard's mask buttons, no mask tick in the send panel (`sendFormatsAll`), the return-check lines (`glossCheckLines`) (`// ed:` wiring) |
 
 ## How it is tested
 
@@ -203,6 +207,6 @@ view-only share link shows the design as printed, without the tint, until it has
 |---|---|
 | `test/gloss-rules.test.js` | Every rule and number of `gloss-rules.js` (16 tests) |
 | `test/gloss-server.test.js` | Switched off: nothing served, everything refused; on: the stored layers (and `folds`), the prices, the refusals, a mask of the wrong shape, the order e-mails' sides (5 tests) |
-| `test/gloss-printer.test.js` | The mask PDF (size, boxes, one K100 stencil, nothing in the bleed, Ghostscript: black ink only and not flipped), the coverage, the page order, the downloads and their names, the job text (Arabic and English, with and without a fold), the counts, the return-check lines (12 tests) |
+| `test/gloss-printer.test.js` | The mask PDF (size, boxes, one K100 stencil, nothing in the bleed, Ghostscript: black ink only and not flipped), the coverage, the page order, the downloads and their names, the job text (Arabic and English, with and without a fold), every send carrying each mask PDF once (single and together, #286), the counts, the return-check lines and the send panel's ticks (13 tests) |
 | `test/e2e/gloss-editor.e2e.js` | In the browser (Arabic phone 360, English computer 1366): switched off nothing shows and nothing is saved; turning on (matte, toast and Undo, price, greyed choices); the «لمعة» half only where gloss goes (the folded Inside says why); the Gloss layer (tap, photo refused, print locked, gloss-only shape, Undo); the cart (flags saved, accepted by the server) (7 tests) |
 | `test/options.test.js` | Lamination's own prices are unchanged (it now finds lamination by id) |

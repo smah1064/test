@@ -275,7 +275,6 @@ test('server: stored order, coveragePct, the mask files and their names, other f
 });
 
 test('server: sending to a printer: the gloss line in the job text, "Print areas" without the masks, makeFile serves each mask by its link', { timeout: 180000 }, async () => {
-  // (The send route is NOT changed here: "a gloss side always goes as its mask PDF, once" is wired by the main chat into the new send code.)
   const s = await start({ raisedGloss: true });
   try {
     const { item } = await s.make({ ...BOTH, sides: bothSides(s.SIDE) });
@@ -298,6 +297,67 @@ test('server: sending to a printer: the gloss line in the job text, "Print areas
     assert.ok(!/والطي|الطية/.test(ar), 'business cards do not fold');
     const areasAr = ar.split('\n').find((l) => l.startsWith('*أماكن الطباعة:*'));
     assert.ok(areasAr && !/لمعة/.test(areasAr), areasAr);
+  } finally {
+    s.stop();
+  }
+});
+
+// The build file's "Sending to a printer": a gloss layer ALWAYS goes as its black K100 mask PDF, ONCE, whatever formats were
+// ticked (the formats are for the printed sides: a TIFF or SVG of a mask does not exist). Through the single send and the send of
+// several pieces together (#286), which share sendFiles. The link in the message serves the mask PDF. (#306, wired after #286)
+test('server: a send carries each gloss mask PDF exactly once, whatever formats were ticked; single and together (#286)', { timeout: 240000 }, async () => {
+  const s = await start({ raisedGloss: true });
+  try {
+    const house = (await s.admin('/api/admin/houses', 'POST', { name: 'Al Nour', whatsapp: '01112223344' })).json;
+    const { item, order } = await s.make({ ...BOTH, sides: bothSides(s.SIDE) });
+    const send = (formats, lang = 'en') => s.admin(`/api/admin/items/${item.id}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats, due: day(4) }, lang);
+    const count = (list, re) => list.filter((l) => re.test(l)).length;
+    // pdf-marks + tiff: the printed sides in both formats, the masks once each, never a TIFF or crop-marks file of a mask.
+    let r = await send(['pdf-marks', 'tiff']);
+    assert.strictEqual(r.status, 200, r.buf.toString());
+    let files = r.json.send.files;
+    assert.strictEqual(count(files, /gloss mask/i), 2, `two masks: ${files}`);
+    assert.strictEqual(count(files, /Front gloss/), 1, `the front mask once: ${files}`);
+    assert.strictEqual(count(files, /Back gloss/), 1, `the back mask once: ${files}`);
+    assert.ok(files.every((l) => !/gloss/i.test(l) || /^Raised gloss mask \(black K100 PDF\) · (Front|Back) gloss$/.test(l)), `only mask PDFs name the gloss: ${files}`);
+    assert.strictEqual(files.length, 2 * 2 + 2, `two printed sides × two formats, then two masks: ${files}`);
+    // The gloss-pdf format itself ticked as well: still once each.
+    r = await send(['pdf', 'gloss-pdf']);
+    assert.strictEqual(r.status, 200, r.buf.toString());
+    files = r.json.send.files;
+    assert.strictEqual(count(files, /gloss mask/i), 2, `still two masks: ${files}`);
+    assert.strictEqual(files.length, 2 + 2, files.join(' | '));
+    // The message's links: each mask link downloads the mask PDF (one stencil), named _GLOSS.
+    const text = decodeURIComponent(new URL(r.json.whatsappUrl).searchParams.get('text'));
+    const links = [...text.matchAll(/(https?:\/\/\S+\/dl\/[^\s)]+)/g)].map((m) => m[1]);
+    assert.ok(links.length >= 4, `links in the message: ${links.length}`);
+    let masks = 0;
+    for (const url of links) {
+      const dl = await fetch(s.base + new URL(url).pathname);
+      assert.strictEqual(dl.status, 200, url);
+      const name = decodeURIComponent((/filename\*?=(?:UTF-8'')?"?([^";]+)/.exec(dl.headers.get('content-disposition')) || [])[1] || '');
+      const buf = Buffer.from(await dl.arrayBuffer());
+      if (/_GLOSS\.pdf$/.test(name)) { masks += 1; assert.match(buf.toString('latin1'), /ImageMask true/, name); assert.ok(name.startsWith(`${order.number}-bizcards-`), name); }
+    }
+    assert.strictEqual(masks, 2, 'two mask links, each serving its mask PDF');
+    // Arabic labels.
+    const ar = await send(['pdf'], 'ar');
+    assert.strictEqual(ar.status, 200);
+    assert.deepStrictEqual(ar.json.send.files.filter((l) => /ماسك/.test(l)), ['ماسك اللمعة البارزة (PDF أسود K100) · لمعة الأمام', 'ماسك اللمعة البارزة (PDF أسود K100) · لمعة الخلف']);
+
+    // Several pieces together (#286): each piece with its own masks, once.
+    const a = await s.make({ ...BOTH, sides: bothSides(s.SIDE) }, { order: false });
+    const b = await s.make({ productId: 'bizcards', color: 'matte', size: '100', options: { gloss: 'front', lamination: 'matte' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } }, { order: false });
+    const q = await (await s.post('/api/cart/quote', { designIds: [a.design.id, b.design.id] })).json();
+    const placed = await (await s.post('/api/orders', { customer: CUSTOMER, designIds: [a.design.id, b.design.id], expectedTotal: q.total })).json();
+    const together = await s.admin('/api/admin/items/send-batch', 'POST', { pieces: placed.items.map((x) => ({ itemId: x.id, formats: ['pdf-marks', 'tiff'] })), houseId: house.id, channel: 'whatsapp', due: day(4) });
+    assert.strictEqual(together.status, 200, together.buf.toString());
+    const msg = decodeURIComponent(new URL(together.json.whatsappUrl).searchParams.get('text'));
+    const pieces = msg.split(/\*Piece \d of 2/).slice(1);
+    assert.strictEqual(pieces.length, 2, msg);
+    assert.strictEqual((pieces[0].match(/Raised gloss mask/g) || []).length, 2, `piece 1: front and back masks once each\n${pieces[0]}`);
+    assert.strictEqual((pieces[1].match(/Raised gloss mask/g) || []).length, 1, `piece 2: the front mask once\n${pieces[1]}`);
+    assert.ok(!/TIFF[^\n]*gloss/i.test(msg), 'no TIFF of a mask');
   } finally {
     s.stop();
   }
@@ -389,4 +449,14 @@ test('dashboard: the return-check lines and the gloss file buttons are wired (ad
   assert.match(i18n, /'house\.glossCheck': \['Gloss: exactly in place \(±0\.2 mm\), no cracks on the fold, no gloss on the cut edges, pieces not stuck together\.', 'اللمعة: في مكانها بالظبط \(±٠٫٢ مم\)، مفيش شروخ على الطية، مفيش لمعة على الحواف المقصوصة، والقطع مش لازقة في بعض\.'\]/);
   assert.match(i18n, /'house\.glossSheets': \['Packing: put a sheet between the pieces so the gloss does not stick\.', 'في التغليف: حط ورقة بين القطع عشان اللمعة ماتلزقش\.'\]/);
   assert.match(i18n, /'fmt\.gloss-pdf': \['Gloss mask PDF', 'ماسك اللمعة PDF'\]/);
+  // The send panel (sendFormatsAll, run from admin.js's own source with its table): no tick for the masks (the server always
+  // sends each one, once, so a tick would change nothing); the same choices as an item without gloss. (#306, after #286)
+  const table = /const FORMATS_BY_METHOD = \{[\s\S]*?\n {2}\};/.exec(admin);
+  const fn = /function sendFormatsAll\(item\) \{[\s\S]*?\n {2}\}/.exec(admin);
+  assert.ok(table && fn, 'FORMATS_BY_METHOD and sendFormatsAll are in admin.js');
+  const formatsOf = new Function(`${table[0]}; const mergeFormats = () => []; const uvFormats = (i, all) => all; ${fn[0]}; return sendFormatsAll;`)();
+  const card = { process: 'paper', sides: [{ id: 'front', process: 'paper' }, { id: 'back', process: 'paper' }] };
+  const glossed = { ...card, sides: [...card.sides, mask({ coveragePct: 10 }), { id: 'gloss-back', process: 'spot-uv' }] };
+  assert.ok(!formatsOf(glossed).includes('gloss-pdf'), `no gloss tick: ${formatsOf(glossed)}`);
+  assert.deepStrictEqual(formatsOf(glossed), formatsOf(card), 'the same ticks as without gloss');
 });

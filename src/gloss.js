@@ -153,4 +153,14 @@ function jobText(design, lang, { pick, digits, next }) {
     + ` · no gloss within ${edge} mm of the edges${fold ? ` or ${band} mm of the fold` : ''}`;
 }
 
-module.exports = { enabled, forShop, problem, glossSides, sideRecord, sideIdOf, isGlossId, isGlossSide, withoutGlossSides, jobText };
+/**
+ * The gloss layers a send to a printer carries (#306 build file, "Sending to a printer": a gloss layer ALWAYS goes as its mask
+ * PDF, once, whatever formats were ticked; the formats are for the printed sides). Takes the design and the planned step (or
+ * null for an item without a plan): with a step, only the layers in that step's sides (a plan made before gloss existed, or a
+ * step for another process, sends none). Returns the gloss side ids, in the design's order.
+ */
+function sendSides(design, step) {
+  return ((design && design.sides) || []).filter(isGlossSide).map((sd) => sd.id).filter((id) => !step || (step.sides || []).includes(id));
+}
+
+module.exports = { enabled, forShop, problem, glossSides, sideRecord, sideIdOf, isGlossId, isGlossSide, withoutGlossSides, jobText, sendSides };

@@ -50,7 +50,8 @@ So:
 - The editor's client helpers: `fit-design.js`, `more-products.js`, `templates.js`, `stickers.js`, `fabric-ext.js`,
   `bidi-caret.js`, `photo-mockups.js`, `logo-check.js`, `preview.js`, `preview3d.js`, `preview3d-cap.js`,
   `preview3d-lathe.js`, `size-guide.js` (client), `i18n-more-products.js`, `i18n-size-guide.js`, and
-  `public/css/more-products.css`.
+  `public/css/more-products.css`. New with raised gloss (#306): `gloss-rules.js` (shared with the server: its numbers
+  are the printer's rules) and `i18n-gloss.js`.
 - The editor's parts of `public/css/styles.css` (roughly lines 159–1049, 1580, 1610–1982, 2156, 2473: the editor,
   editor v3, share, movable area, import, patterns, library, booklets, redesign stages 1–7). Keep your changes there
   inside the editor's own selectors.
@@ -58,8 +59,8 @@ So:
   `src/merge-data.js`, `src/embroidery.js`, `src/laser.js`, `src/trace.js`, `src/cut-lines.js`, `src/fold-sheets.js`,
   `src/calendar-grid.js`, `src/calendar-holidays.js`, `src/fan-files.js`, `src/drinkware.js`, `src/artwork.js`,
   `src/importer.js`, `src/bgremove.js`, `src/size-guide.js`, `src/views.js`, `src/library.js`, `src/library-packs/`
-  (except `licensed-*.js`), `src/assets.js`. When a change there affects what printers receive, say so in your
-  `[MERGE]`.
+  (except `licensed-*.js`), `src/assets.js`, and `src/gloss.js` (new with #306). When a change there affects what
+  printers receive, say so in your `[MERGE]`.
 
 **Shared (changes go as "wiring" for the main chat to review):** `src/app.js` (all routes: designs, files, preflight
 wiring, proofs, shares, views, cart quote, orders, `FORMATS` / `makeFile`), `public/js/i18n.js` (shared words file:
@@ -82,7 +83,7 @@ so a change to the design format must be matched there (ask the main chat in the
 Line numbers are for `public/js/editor.js` at the start (5 Dec 2026); they drift, search by function name.
 
 **Page and boot.** `public/editor.html` loads, in order: Fabric 5.3.0, `i18n.js`, `i18n-more-products.js`,
-`common.js`, `i18n-marketing.js`, `marketing-site.js`, `fabric-ext.js`, `bidi-caret.js`, `templates.js`,
+`i18n-gloss.js`, `gloss-rules.js` (raised gloss, #306), `common.js`, `i18n-marketing.js`, `marketing-site.js`, `fabric-ext.js`, `bidi-caret.js`, `templates.js`,
 `stickers.js`, `logo-check.js`, `photo-mockups.js`, `preview.js`, `i18n-size-guide.js`, `size-guide.js`,
 `fit-design.js`, `editor.js`, `more-products.js`. Boot (8624+) loads the catalogue, then a saved design
 (`?design`), a ready design (`?library`) or a share (`?share`) (86–450). Books go to `/book`, photo sets to
@@ -136,6 +137,23 @@ DST, stitch preview). Laser and CNC: material tone `laserTone` / `retoneAll` / `
 `nameplate`, 8256). Fabric patterns (7350), full-area fill (5393). Round drinkware: `src/drinkware.js`,
 `src/fan-files.js`, `drinkware-geom.js`.
 
+**Raised gloss («لمعة بارزة 3D», #306; built switched off: `RAISED_GLOSS=on` / `createApp({ raisedGloss: true })`).**
+Full note: `docs/editor/raised-gloss.md`. Off, the served products have no `gloss` option and nothing of it exists in
+the editor (`glossCfg()` is null everywhere). Every number and per-product rule: `public/js/gloss-rules.js`
+(`window.POD_GLOSS`, shared with the server's `src/gloss.js`); words: `public/js/i18n-gloss.js`. In `editor.js`,
+section "Raised gloss (#306)" (~4760–5400): the option row `glossRowHtml` and `glossChoose` (matte paper and
+lamination, toast with Undo, `glossToastLift` on phones); greyed lamination and papers `glossLaminationHtml` /
+`glossPaperMarks`; the Print | Gloss halves `renderGlossSwitch` (the pill and `#method-field`, moved before the
+quantity box on a gloss product in `renderOptions`); the Gloss layer `setGlossLayer` (view state `st.glossLayer`,
+never saved; print faded 50% at render time; printed elements locked by `glossLock`); tap or tick row
+`toggleGloss` / `glossTickHtml`; `glossKindOf` (a photo never shines; a picture with a transparent edge is a logo);
+the Shapes tool adds `glossOnly` shapes on the Gloss layer (~2098); the tint `glossPaint` / `glossSilhouette` inside
+the `canvas._renderObjects` override (main canvas only, never while `st.exporting`); layers tags `glossLayerTag`.
+Saved: only `gloss: true` / `glossOnly: true` on the objects (`EXTRA_PROPS`) and `options.gloss`. Hooks on
+`window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss`.
+*(Being built: the meter, no-gloss zones, checks and stops, and the mask upload on save (B2); the preview tab and the
+proof's second tick (D).)*
+
 **Name lists (from Excel).** 6763–7300: `uploadMergeFile` → `/api/merge/parse` (`src/merge-data.js`
 `parseTable`; dates must stay dates, #113); fields `addFieldText` (each new field must not land on the one before,
 #115); Size / Colour columns give each row its variant `mergeVariantCols`; preview a row `showMergeRow`; sample file
@@ -184,7 +202,11 @@ scrolling with the keyboard open (8525; the design must stay visible while typin
 Add to cart (~8158–8420) does, for each side: `sides[side] = { editor: { version, objects, offset?, pattern?, area } }`
 and the files `<side>-print.png` (transparent, ~300 DPI, with bleed), `<side>-preview.png`, `<side>-design.svg`
 (sanitised on the server), `<side>-overlay.png` (PDF booklet pages), and for name lists `<side>-merge-base.png` and
-`<side>-merge.bin`. Then:
+`<side>-merge.bin`. With raised gloss (#306), each glossed side also sends `sides['gloss-<side>'] = { editor: {
+objects } }` (its glossed and gloss-only objects) and, when the server lists it, the mask `gloss-<side>-print.png`
+(600 ppi, the print page's bleed-box size, black where the gloss goes, transparent elsewhere, nothing in the bleed);
+the server stores it as a side `{ id: 'gloss-<side>', on, process: 'spot-uv', … }` after every printed side.
+Then:
 
 1. `POST /api/designs` (productId, color, size, sides, clientChecks, checksAccepted, rightsConfirmed, method,
    options, `merge` or `quantities`) → `{ id, uploadToken, files[], listKey? }`; the server stores the design and
@@ -197,7 +219,7 @@ The cart entry is written with `POD.setCart` (localStorage) and the page goes to
 **What reads this** (change the format and these break): the cart (`cart.html`, `proof-ui.js`,
 `saved-designs.js`, `more-products.js`), orders (`POST /api/orders`, `order.html`), reorder and gifts
 (`copyDesign`), the account page, the dashboard (job card files `printFiles` / `FORMATS_BY_METHOD` in `admin.js`,
-`adminItem` file flags, the send panel and `src/dispatch.js`, `designTexts` reading `editor.json`), the print files
+`adminItem` file flags, the send panel and `src/dispatch.js` (a `spot-uv` side is a gloss mask, never a printed side), `designTexts` reading `editor.json`), the print files
 every printer and workshop receives (`FORMATS` / `makeFile` in app.js with `printfiles`, `cut-lines`, `laser`,
 `fan-files`, `fold-sheets`, `calendar-grid`, `merge`, `embroidery`, `lantern-pack`), and `design-render.js` (ready
 designs make the same files). **Never change the design format without a version step and a test that an old saved
