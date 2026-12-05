@@ -333,7 +333,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    5 Dec (#339, `docs/finishes/plan.md`) replaced the second build file: raised gloss is off business and folded cards
    (test-only products now), the matte black business card is removed (it was built on the branch, never sent: reverted
    in `1f5bd4d4`), "let our team place the gloss" is removed (never built in the editor), and C1/C2 with the re-check
-   fixes are set aside on the branch (`a9ee4463`; reverting it brings them back for the finishes build). Next: the
+   fixes are set aside on the branch (`a9ee4463`; reverting it brings them back for the finishes build). That removal
+   step went live at `807c4c89` ([MERGE] #341, with the main chat's own removal at `07f9a20e`). Next: the
    finishes on letterheads and folders and the black folder, after the UI/UX account's pictures (#340) and the owner's
    yes.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
