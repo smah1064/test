@@ -1,7 +1,6 @@
 /* Second sheet (designer C): the black card and the two states left from sheet 1. Loaded on top of gloss-A.css.
    Tokens only (ds-check-2); the page stays light, only the card is black. Weights 400 and 700. */
 /* locked layer row: the real .layers li with a closed lock and no delete */
-.layers li.gl-locked button[data-lock] { color: var(--ink); }
 .layers li.gl-locked .gl-nodel { visibility: hidden; }
 .gl-ink2 { font-size: 13px; font-weight: 400; color: var(--ink-2); line-height: 1.5; margin: 8px 0 0; }
 /* c01: the library tag on a Templates card, and the banner (.notice) */
@@ -20,3 +19,12 @@
 /* b04a: the longer black.pv.note takes its own row in the preview's foot */
 .pv-foot { flex-wrap: wrap; }
 .pv-foot #pv-hint.gloss-pv-note { flex: 1 1 100%; order: -1; }
+
+/* b02a: the one-line message in the pill's slot, exactly the approved inside note of the first sheet (g09c) */
+.gloss-inside-note { position: absolute; top: 60px; inset-inline: 8px; z-index: 5; margin: 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); }
+/* b04b: black-card views in the real dark art box, card contained, side name once */
+.gloss-proof .proof-art-box { height: 128px; display: flex; align-items: center; justify-content: center; overflow: hidden; box-sizing: border-box; padding: 6px; }
+.gloss-proof .proof-art-box.gloss-art.is-dark { background: #1f2329; }
+.gloss-proof .proof-art-box.gloss-art:not(.is-dark) { background: #fff; }
+.gloss-proof .proof-art-box img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+.proof-side figcaption strong { display: none; }

@@ -21,8 +21,9 @@ async function cartTeam(page, lang) {
     const W = P.W2[lang];
     await page.evaluate(({ W }) => {
       document.getElementById('price').textContent = POD.money(430);
-      const w = document.querySelector('.stage-wrap'), r = w.getBoundingClientRect(), a = document.getElementById('check-chip').getBoundingClientRect();
-      const d = document.createElement('p'); d.className = 'gt-line'; d.textContent = W.printNote; d.style.top = Math.round(a.bottom - r.top + 8) + 'px'; w.appendChild(d);
+      const p = document.createElement('p'); p.className = 'gloss-inside-note'; p.setAttribute('role', 'status'); p.textContent = W.printNote;
+      document.querySelector('.stage-wrap').appendChild(p);
+      document.getElementById('check-chip').style.top = '66px'; p.style.top = '118px';
     }, { W });
     await page.waitForTimeout(300);
     await L.save(page, `t02a-canvas-${lang}-360`);

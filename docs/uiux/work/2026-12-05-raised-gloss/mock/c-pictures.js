@@ -10,6 +10,11 @@ async function inject(p,lang){
   await p.addStyleTag({path:path.join(DIR,'gloss-A.css')});
   await p.addStyleTag({path:path.join(DIR,'gloss-C.css')});
   await p.addScriptTag({path:path.join(DIR,'c-parts.js')});
+  await p.evaluate(()=>{ // print-area label outside the card in --ink-2 (ds-consistency-2 finding 3): drawn as it will be after the build change
+    const f=CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText=function(...a){const old=this.fillStyle;if(String(old).toLowerCase()==='#f1f2f4'&&/^600 /.test(this.font))this.fillStyle='#4a5160';const r=f.apply(this,a);this.fillStyle=old;return r;};
+    __editor.canvas.requestRenderAll();});
+  await p.waitForTimeout(200);
   await p.evaluate((lang)=>{document.body.classList.add('gl-mock');
     const c=__editor.canvas;c.getObjects().forEach(o=>{if(o.__id==='logo')o.name=lang==='ar'?'اللوجو':'Logo';if(o.__id==='photo')o.name=lang==='ar'?'صورة':'Photo';});},lang);
 }
@@ -59,13 +64,13 @@ const pics={
    await p.evaluate(()=>[...document.querySelectorAll('#side-tabs button')][1].click());await p.waitForTimeout(1200);
    await p.evaluate(()=>{const c=__editor.canvas;c.getObjects().slice().forEach(o=>c.remove(o));c.discardActiveObject();c.requestRenderAll();});
    await p.waitForTimeout(500);
-   await note(p,`<b>${W.blackBack}</b>`,'#side-tabs');
+   await p.evaluate((t)=>{const d=document.createElement('p');d.className='gloss-inside-note';d.setAttribute('role','status');d.textContent=t;document.querySelector('.stage-wrap').appendChild(d);},W.blackBack);
    return {price:240};},
  // b02b: Print layer on black, white text, the layers list with the locked row
  async b02b(R,lang){const {p}=R;const W=TX[lang];await inject(p,lang);await sheetOpen(p);
    await p.evaluate(({W,ARN})=>{
      const ul=document.getElementById('layers');
-     ul.insertAdjacentHTML('beforeend',`<li class="gl-locked"><span class="grip" aria-hidden="true" style="visibility:hidden;flex:none">⋮⋮</span><span dir="auto" class="lname">${W.blackLayer}</span><button data-lock class="on" disabled aria-label="${W.blackLayer}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></button><button class="gl-nodel" aria-hidden="true" tabindex="-1">✕</button></li>`);
+     ul.insertAdjacentHTML('beforeend',`<li class="locked gl-locked"><span class="grip" aria-hidden="true" style="visibility:hidden">⋮⋮</span><span dir="auto" class="lname">${W.blackLayer}</span><button data-lock class="on" disabled style="cursor:default" aria-label="${W.blackLayer}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg></button><button class="gl-nodel" aria-hidden="true" tabindex="-1">✕</button></li>`);
      document.querySelectorAll('#layers .lname').forEach(e=>{const t=e.textContent;if(t==='photo')e.textContent=ARN.photo;if(t==='logo-light')e.textContent=ARN.logo;});
      const sc=document.querySelector('.panel-scroll');sc.style.scrollBehavior='auto';sc.scrollTop=sc.scrollHeight;
    },{W:plain(W),ARN:lang==='ar'?{photo:'صورة',logo:'اللوجو'}:{photo:'Photo',logo:'Logo'}});
@@ -90,7 +95,12 @@ const pics={
    await meter(p);await p.waitForTimeout(700);
    await p.evaluate(()=>{GL.placeMeter();GL.measure(['name','logo']);GL.ghost(true);});await hideFloat(p);
    await p.waitForTimeout(400);
-   await p.evaluate(()=>{GL.edgeBand(12.2,true);GL.band(84,234,416,426,5);GL.tint('name',{});GL.tint('logo',{shape:'ellipse',pad:2});});
+   const info=await p.evaluate(()=>{GL.edgeBand(12.2,true);GL.tint('name',{});GL.tint('logo',{shape:'ellipse',pad:2});
+     let best=5,bd=1e9;for(let t=3.5;t<=6.6;t+=0.05){GL.shapes.push({k:'ring',x:84,y:234,w:332,h:192,t});const c=GL.coverage();GL.shapes.pop();const d=Math.abs(c-26);if(d<bd){bd=d;best=t;}}
+     GL.band(84,234,416,426,best);
+     const m=GL.map(),a=GL.box('name',3),b=GL.box('logo',2);const gapPx=Math.min(Math.abs(a.x-(b.x+b.w)),Math.abs(b.x-(a.x+a.w)));
+     return {bandUnits:best,gapMm:gapPx/(m.z*4)};});
+   RESULT.b03gap=info;
    await p.evaluate(({t})=>{const m=GL.map();const [x,y]=m.ptw(150,226);GL.label(t,x,y);},{t:W.zoneEdge});
    await fin(p,W,'b03',W.sideWord);
    return {price:470};},
@@ -135,7 +145,7 @@ Object.assign(pics,{
  async c01a(R,lang){const {p}=R;const W=TX[lang];await inject(p,lang);
    await p.evaluate(()=>document.querySelector('.tool[data-flyout="templates"]').click());await p.waitForTimeout(2500);
    await p.evaluate(({t})=>{const bs=[...document.querySelectorAll('#template-grid .template-btn')];
-     bs.slice(0,2).forEach(b=>{b.style.position='relative';b.insertAdjacentHTML('afterbegin',`<span class="gl-ltag" style="position:absolute;top:8px;inset-inline-start:8px;z-index:2">${t}</span>`);});},{t:W.tagLib});
+     bs.slice(0,2).forEach(b=>{b.insertAdjacentHTML('beforeend',`<span class="gl-ltag" style="align-self:flex-start;margin-top:6px">${t}</span>`);});},{t:W.tagLib});
    await p.waitForTimeout(300);return {price:200};},
  async c01b(R,lang){const {p}=R;const W=TX[lang];await inject(p,lang);
    await p.evaluate(()=>{const w=document.querySelector('.stage-wrap');w.style.paddingTop='215px';w.style.boxSizing='border-box';window.dispatchEvent(new Event('resize'));});
@@ -157,9 +167,10 @@ Object.assign(pics,{
    await p.evaluate(({m,u})=>{POD.toast(m,null,{label:u,run(){}});const sh=document.querySelector('.panel').getBoundingClientRect();document.getElementById('toast-root').style.bottom=(innerHeight-sh.top+6)+'px';},{m:W.offDone,u:W.undo});
    await p.waitForTimeout(500);return {price:260};},
  async c02c(R,lang){const {p}=R;const W=TX[lang];await inject(p,lang);await sheetOpen(p);await optionRow(p,lang,true);await fitSheet(p);
-   const body=lang==='ar'?'اللمعة اللي على الوش الخلفي (حاجتين) هتتشال من طلبك بس هنحتفظ بيها. لو شغّلتها تاني هترجع زي ما كانت. الورق والسلوفان المط هيفضلوا زي ما هم.':'The gloss on the back (2 parts) leaves your order but is kept. Turn it on again and it comes back as it was. The matte paper and lamination stay.';
-   await ask(p,{title:W.offTitle,text:body,yes:W.offConfirm,no:W.offKeep});await p.waitForTimeout(500);return {price:430};},
-});
+   const price=await p.evaluate(()=>POD.money(380));
+   const body=lang==='ar'?`اللمعة على الوش الخلفي (حاجتين) هتتشال من طلبك بس هنحتفظ بيها. لو رجّعت «الوجهين» هترجع زي ما كانت. لمعة الوش الأمامي والورق والسلوفان المط هيفضلوا زي ما هم. السعر هيبقى ${price}.`:`The gloss on the back (2 parts) leaves your order but is kept. Choose “Both sides” again and it comes back as it was. The front's gloss and the matte paper and lamination stay. The price becomes ${price}.`;
+   const title=lang==='ar'?'نشيل لمعة الوش الخلفي؟':"Remove the back's gloss?",yes=lang==='ar'?'شيل لمعة الوش الخلفي':"Remove the back's gloss";
+   await ask(p,{title,text:body,yes,no:W.offKeep});await p.waitForTimeout(500);return {price:430};},});
 
 module.exports={pics,inject,TX,RESULT,setPrice};
 if(require.main===module){(async()=>{

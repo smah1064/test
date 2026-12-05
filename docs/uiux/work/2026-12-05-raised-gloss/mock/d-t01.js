@@ -10,8 +10,8 @@ const langs = process.argv[2] ? [process.argv[2]] : ['ar', 'en'];
       if (fr !== 'c') {
         await page.evaluate(() => document.querySelector('#ed-prod').click()); await page.waitForTimeout(700);
         await P.optionRows(page, lang, { team: true, text: fr === 'a' ? W.typed : '', err: fr === 'b' });
-        await page.evaluate(() => { const s = document.querySelector('.panel-scroll'); const f = document.getElementById('gt-field'); s.style.maxHeight = 'none'; });
-        await page.evaluate((fr) => { const s = document.querySelector('.panel-scroll'); const f = document.querySelector(fr === 'a' ? '.gl-field' : '#gt-field'); s.scrollTop += f.getBoundingClientRect().top - s.getBoundingClientRect().top - 6; if (fr === 'a') { const g = document.querySelector('.gl-field'); let e = g.previousElementSibling; while (e) { e.style.visibility = 'hidden'; e = e.previousElementSibling; } const par = g.parentElement; [...par.parentElement.children].forEach((x) => { if (x !== par && x.compareDocumentPosition(g) & 4) x.style.visibility = 'hidden'; }); } if (fr === 'b') { document.getElementById('gt-ta').focus(); } }, fr);
+        await page.evaluate(() => { const s = document.querySelector('.panel-scroll'); const f = document.getElementById('gt-field'); });
+        await page.evaluate((fr) => { const s = document.querySelector('.panel-scroll'); const f = document.querySelector('#gt-field'); s.scrollTop += f.getBoundingClientRect().top - s.getBoundingClientRect().top - 6; if (false) { const g = document.querySelector('.gl-field'); let e = g.previousElementSibling; while (e) { e.style.visibility = 'hidden'; e = e.previousElementSibling; } const par = g.parentElement; [...par.parentElement.children].forEach((x) => { if (x !== par && x.compareDocumentPosition(g) & 4) x.style.visibility = 'hidden'; }); } if (fr === 'b') { document.getElementById('gt-ta').focus(); } }, fr);
         await page.waitForTimeout(400);
       }
       if (fr === 'c') {

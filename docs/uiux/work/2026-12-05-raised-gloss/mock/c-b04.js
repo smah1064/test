@@ -27,10 +27,10 @@ const L_BASE='http://localhost:4493';const lang=process.argv[3],which=process.ar
     await p.evaluate(()=>{const s=document.getElementById('pv-spin');if(s&&s.checked)s.click();});await p.waitForTimeout(700);
     await p.evaluate((t)=>{const h=document.getElementById('pv-hint');h.textContent=t;h.classList.add('gloss-pv-note');},W.blackPv);
     await p.waitForTimeout(400);
-    const mask=await p.evaluate(()=>G.glossMask(['name','logo'],4));
+    const mask=await p.evaluate(()=>G.glossMask(['logo'],4));
     const {q,n}=await quadOf(p,2);console.log('quad',JSON.stringify(q),n);
     await p.screenshot({path:out.replace('.png','-raw.png')});
-    await p.evaluate(({q,mask,lang})=>{G.cardLayer({quad:q,mask,mode:'sheen',W:360,H:220,bands:[{c:lang==='ar'?.78:.52,w:.14},{c:lang==='ar'?.22:.16,w:.10}]});},{q,mask,lang});
+    await p.evaluate(({q,mask,lang})=>{G.cardLayer({quad:q,mask,mode:'sheen',W:360,H:220,bands:[{c:.70,w:.10},{c:.20,w:.10}]});},{q,mask,lang});
     await p.waitForTimeout(300);
     await p.screenshot({path:out});
   }
@@ -96,6 +96,16 @@ const L_BASE='http://localhost:4493';const lang=process.argv[3],which=process.ar
     await page.waitForTimeout(500);
     console.log(JSON.stringify(await page.evaluate(()=>({sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth,h:document.documentElement.scrollHeight}))),JSON.stringify(errs));
     await page.screenshot({path:out,fullPage:true});
+    const R2=await page.evaluate(()=>{const top=(e)=>e.getBoundingClientRect().top+scrollY,bot=(e)=>e.getBoundingClientRect().bottom+scrollY;
+      const sides=[...document.querySelectorAll('.proof-side')];const h1=document.querySelector('h1');const box=document.querySelector('.approve-box');
+      return {h1:top(h1),s0:top(sides[0]),e0:bot(sides[0].querySelector('.gloss-proof')),s1:top(sides[1]),e1:bot(sides[1].querySelector('.gloss-proof')),f1:bot(sides[1]),dec:top(document.querySelector('.approve-box').previousElementSibling||box),box:top(box),btnEnd:bot(document.querySelector('.btn-ok')?.parentElement||box),total:document.documentElement.scrollHeight};});
+    console.log('R2',JSON.stringify(R2));
+    const crops={'1-summary':[R2.h1-12,R2.s0-8],'2-front':[R2.s0-4,R2.e0+4],'3-back':[R2.s1-4,R2.e1+4],'4-decision':[R2.f1+8,Math.min(R2.total,R2.btnEnd+16)]};
+    const IMGD=path.join(DIR,'..','img');
+    for(const k in crops){let [y0,y1]=crops[k];y0=Math.max(0,Math.round(y0));y1=Math.round(y1);const hh=Math.min(780,y1-y0);
+      const f=path.join(IMGD,`b04b-${k}-${lang}-360.webp`);
+      const buf=await page.screenshot({fullPage:true,clip:{x:0,y:y0,width:360,height:y1-y0}});
+      await sharp(buf).webp({quality:85}).toFile(f);console.log('crop',k,y1-y0,fs.statSync(f).size);}
     await b.close();await R.b.close();return;
   }
   await R.b.close();
