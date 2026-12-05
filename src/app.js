@@ -1543,6 +1543,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       ...(d.kind === 'photoset' ? { photos: d.photos.map((p) => ({ n: p.n, size: p.size, copies: p.copies, orientation: p.orientation, dpi: p.dpi, url: `/files/designs/${d.id}/photos/${p.n}.jpg?v=${d.version || 1}` })), options: d.options || null } : {}),
       preflight: d.preflight ? { status: d.preflight.status, checks: d.preflight.checks } : { status: 'pass', checks: [] },
       review: { needed: reviewReasons(d).length > 0, reasons: reviewReasons(d) },
+      // #306 (M1, M2): our team places the gloss: its sides and her note (the cart's line and "a second proof comes").
+      ...(d.glossTeam ? { glossTeam: { sides: d.glossTeam.sides, note: d.glossTeam.note } } : {}),
       // A ready design added as it is: taken as approved at checkout, no tick (see readyDesign).
       ...(readyDesign(d) ? { ready: true } : {}),
     };
