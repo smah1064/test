@@ -12,7 +12,7 @@
 - the QR code for computer visitors, moved into the pilot;
 - possibly the button on the product page.
 
-They make the pilot build about **2–3 weeks instead of 1–2** (estimate). You approve or cut each one on the picture.
+They make the pilot build about **2–3 weeks instead of 1–2** (estimate). You then said "Yes include all 5" (5 Dec 2026), so all five are now part of the design ([comment on #323](https://github.com/smah1064/test/issues/323#issuecomment-7438216595)).
 
 ## About 100 products already have true-size 3D, so AR is the missing last step
 
