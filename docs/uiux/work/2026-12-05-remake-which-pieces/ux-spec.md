@@ -473,7 +473,7 @@ Under «أنهي قطعة؟», in place of the counters (§10.6), one question o
 - **Send:** at least one tick (`help.pickNames` / `help.pickPhotos`), focus to the search box or the first tick box.
 - **Afterwards:** her report card says «الأسماء: منى سامي، يوسف عادل» or «الصور: ٧، ١٢» (with 2 copies of 12: «الصور: ٧، ١٢ (نسختين)»), the first 3 then «و٤
   كمان». While the remake runs, the item's line on her order page: «بنعمل تاني: منى سامي، يوسف عادل» / «بنعمل تاني: الصور
-  ٧ و١٢» (`help.again.line*`, §10.5, {list} filled as here); the «القطع الجديدة» card and the e-mails use the same {list}.
+  ٧، ١٢» (`help.again.line*`, §10.5, {list} filled as here); the «القطع الجديدة» card and the e-mails use the same {list}.
 
 ### 11.3 Management's step, the check and the plan's part (J2, J3, R1)
 - **«اعملها تاني»:** the same dialog; the names or photos field in place of the counters, her ticks filled in and
@@ -500,7 +500,7 @@ Under «أنهي قطعة؟», in place of the counters (§10.6), one question o
 | Her form | line hidden; send → `help.pickNames` | «اخترت الـ٦٠ كلهم» | «#١٢» / «#٤٠» + size | 2 lines then «…»; full when ticked | search and chosen line outside the box; the box scrolls (50vh); 50 then «اعرض {n} كمان» | plain box «الصورة ٧» | `help.namesGone` (list can't be read) + «حاول تاني» | as today, ticks kept |
 | Management's step | `remake.noneNames` | total «…الـ٦٠ كلهم» | same | same | search outside, rows in the box (40vh) | same | `remake.refused` (§10.3) | as §4 |
 | Check / plan part / faulty again | none ticked (start) | same | same | same | same | same | today's | today's |
-| Queue row, band, message | n/a | «الـ٦٠ كلهم» | names with «#١٢» | cut at 60 (today) | first 3 / 10 + «و… كمان» | n/a | n/a | n/a |
+| Queue row, band, message | n/a | «الـ٦٠ كلهم» | names with «#١٢» | cut at 60 (today) | row: first 3, band: first 10, message: first 10; then «و{n} كمان» (§11 settled 1) | n/a | n/a | n/a |
 
 ### 11.5 Words (key · English · Arabic)
 Counts reuse `buy.names.*` («اسم واحد / اسمين / ٣ أسماء / ١١ اسم»), `admin.photos.*`, `qty.copies.*`.
@@ -531,13 +531,15 @@ Counts reuse `buy.names.*` («اسم واحد / اسمين / ٣ أسماء / ١�
 | `remake.nonePhotos` | No photo chosen yet, of {of} | لسه ما اخترتش ولا صورة من {of} |
 | `remake.namesLine` | Names: {list} | الأسماء: {list} |
 | `remake.photosLine` | Photos: {list} | الصور: {list} |
+| `remake.rowTicks` | To redo: {count} of {of} ({list}) | يتعاد: {count} من {of} ({list}) |
 | `T.redoNames` | 📋 Only these names are remade ({n} of {of}): {list} | 📋 الأسماء اللي تتعاد بس ({n} من {of}): {list} |
 | `T.redoPhotos` | 📷 Only these photos are remade: {list} | 📷 الصور اللي تتعاد بس: {list} |
 | `file.redoNames` | Names to remake (PDF, one page per copy) | الأسماء اللي تتعاد (PDF، صفحة لكل نسخة) |
 | `file.redoPhotos` | Photos to remake (ZIP, a folder per size) | الصور اللي تتعاد (ZIP، فولدر لكل مقاس) |
 
 {count} is `buy.names.*` or `admin.photos.*`; a photo's copies follow in brackets with `qty.copies.*` («(نسختين)») only when more than 1 (the copies rule at the end of §11).
-`remake.total`, `remake.totalRemade`, `remake.check.*` and the e-mails take the same counted texts. Search boxes have a
+`remake.total`, `remake.totalRemade`, `remake.check.*` and the e-mails take the same counted texts (written out in
+"Settled for the build note" at the end of §11). Search boxes have a
 visible label (the key above), not only a placeholder.
 
 ### 11.6 Parts
@@ -636,6 +638,36 @@ only when more than 1 («١٢ (١٣ × ١٨ سم، نسختين)»).
   the check and the queue row.
 - **First 200 only before shipping:** `mergeNames` reads `merge.json` and keeps `rows.slice(0, 200)` (`src/app.js:873-886`,
   the cut at `881`); a list holds up to 1,000 rows (`MERGE_MAX_ROWS`, `src/app.js:786`). The step needs every row.
+
+### Settled for the build note (handoff-r2.md, "could not settle" 1–4)
+1. **How many names before «و{n} كمان» (`help.andMore`):** the queue row shows the **first 3** (it is one line);
+   the check band the **first 10** (the checker needs them; the check dialog has them all); the maker's message the
+   **first 10** (§11.3). Photos the same. The states table (§11.4) now says so.
+2. **The queue row's words (r28): `remake.rowTicks`**, confirmed: “To redo: {count} of {of} ({list})” / «يتعاد: {count} من
+   {of} ({list})». {count} is `buy.names.*` or `admin.photos.*`; {list} follows the copies rule. All remade: today's
+   `house.toRedo`. Added to §11.5.
+3. **Her tracking line, card and e-mails for names and photos:** the approved «Many» keys (§5, §10.5, §10.8) with
+   {pieces} counted in names (`buy.names.*`) or photos (`admin.photos.*`) instead of `qty.pieces.*`. No new words.
+   "One" (today's single-piece words, «القطعة الجديدة») is one name, or one photo with one copy. One photo with several
+   copies takes the «Many» keys with {pieces} «صورة واحدة (نسختين)» / “1 photo (2 copies)” (the copies rule: that
+   photo's bracket). Several photos: the photo count only; each photo's copies show in {list}.
+
+   | Count | Names: Arabic · English | Photos: Arabic · English |
+   |---|---|---|
+   | one | «القطعة الجديدة» (today's words) | same (one copy) |
+   | two | بنعمل القطع الجديدة (اسمين) · We are making your new pieces (2 names) | بنعمل القطع الجديدة (صورتين) · We are making your new pieces (2 photos) |
+   | few | بنعمل القطع الجديدة (٣ أسماء) · … (3 names) | بنعمل القطع الجديدة (٣ صور) · … (3 photos) |
+   | many | بنعمل القطع الجديدة (١١ اسم) · … (11 names) | بنعمل القطع الجديدة (١١ صورة) · … (11 photos) |
+
+   The same {pieces} fills the e-mails (§10.8, §5 “E-mails”): «هنعملك اسمين من {product} من جديد (منى سامي، يوسف عادل).
+   تقدر تتابعهم من صفحة طلبك، وهنبعتلك لما يتشحنوا.» / “We are making 2 names of your {product} again (Mona Samy, Youssef
+   Adel). You can follow them on your order page, and we will write to you when they ship.”; photos «هنعملك صورتين من
+   {product} من جديد (٧، ١٢).» / “We are making 2 photos of your {product} again (7, 12).”; shipped «عملنالك اسمين من
+   {product} من جديد، واتشحنوا ودلوقتي في الطريق ليك.». The card's row (`help.again.row`) and the order-page line
+   (`help.again.line*`) take {list} only: «بنعمل تاني: منى سامي، يوسف عادل» / «بنعمل تاني: الصور ٧، ١٢». The e-mails are
+   not drawn (as r12's e-mail); nothing here is forced.
+4. **Her order-page line for photos:** the list form only, «بنعمل تاني: الصور ٧، ١٢» / “Making again: photos 7, 12”;
+   §11.2's example is corrected. With copies: «بنعمل تاني: الصور ٧، ١٢ (نسختين)».
 
 ## 12. The same step in the other two dialogs (R1, R0 box (c); ruling 23a)
 Management said yes to R1 (the piece step at the check, at «عند المطابع والورش», and in a work plan's part) and to

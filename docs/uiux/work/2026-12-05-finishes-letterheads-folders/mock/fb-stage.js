@@ -87,6 +87,7 @@
     cx.setLineDash([]); cx.lineWidth = 1.5; cx.strokeStyle = '#ca3d1a';
     (S.marked || []).forEach((id) => { const b = boxOf(id); if (b) cx.strokeRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10); });
     cx.restore();
+    if (main && c.getActiveObject()) c.drawControls(cx); // (the painter runs after the editor's own handles: put them back on top)
     if (!main) return;
     const tiers = {};
     Object.keys(res).forEach((id) => { if (res[id] && res[id].tier) tiers[id] = res[id].tier + ' ' + Math.round(res[id].short * 10) / 10; });
@@ -194,6 +195,7 @@
      *   'live'  1,000 or more, nothing used: rows with prices, the help line, the button, «بينتج مخصوص ليك.»
      *   'min'   under the minimum: the same rows with the tag, the reason, the button to the minimum
      *   o.kept: { count, price }  finishes kept from before: under the minimum one more line; at 1,000 the notice with two buttons
+     *   o.used + o.sum: finishes in use (FINISH_PARTS.rows' `used`), and the line finish.sum under the rows ({ count, price })
      */
     field(o) {
       document.querySelectorAll('.fb-finish-field').forEach((e) => e.remove());
@@ -208,7 +210,9 @@
       } else {
         if (o.kept) html += '<div class="notice fb-kept" role="status"><p>' + esc(t('finish.kept', { count: D.finishCount(o.kept.count, lang) })) + '</p>' +
           '<button type="button" class="btn btn-primary">' + esc(t('finish.kept.back', { price: money(o.kept.price) })) + '</button><button type="button" class="btn">' + esc(t('finish.kept.drop')) + '</button></div>';
-        html += P.rows({ lang, prices }) + '<p class="gloss-help">' + esc(t('finish.rowHelp')) + '</p>' +
+        html += P.rows({ lang, prices, used: o.used }) +
+          (o.used ? '<p class="fb-sum">' + esc(t('finish.sum', { count: n(o.sum.count), price: money(o.sum.price) })) + '</p>' : '') +
+          '<p class="gloss-help">' + esc(t('finish.rowHelp')) + '</p>' +
           '<button type="button" class="btn fb-wide">' + esc(t('finish.go')) + '</button><p class="gloss-days" role="status">' + esc(t('gloss.days')) + '</p>';
       }
       $('prod-options').insertAdjacentHTML('beforeend', html + '</div>');
@@ -325,6 +329,24 @@
     },
     /** A greyed card's tag for the paper (the shared part's own words). */
     paperTag: (paperId) => P.paperTag(paperId, lang),
+    /**
+     * Selects a part as a tap would: one real, unseen object at the part's place (Lot A's way), so the selection's outline, its
+     * handles and the element bar are the editor's own. id: a part of the design or of S.more; null: nothing selected.
+     */
+    async select(id) {
+      c.getObjects().filter((o) => o.fbPart).forEach((o) => c.remove(o));
+      c.discardActiveObject(); c.fire('selection:cleared', {});
+      if (id && last) {
+        const art = last.art, m = (art.more || []).find((q) => q.id === id), p = art.parts.find((q) => q.id === id);
+        const b = m ? { x: m.x * art.mm, y: m.y * art.mm, w: m.w * art.mm, h: m.h * art.mm } : maskBox(art, p.mask);
+        const vt = c.viewportTransform, T = E.rects().trim, k = 1 / vt[0], pad = 1.5;
+        const o = new fabric.Rect({ left: T.x + (b.x - pad) * k, top: T.y + (b.y - pad) * k, width: (b.w + 2 * pad) * k, height: Math.max((b.h + 2 * pad) * k, 0.5), fill: '#bfc4ca', opacity: 0, objectCaching: false });
+        o.fbPart = id;
+        c.add(o); c.setActiveObject(o); c.fire('selection:created', { selected: [o], target: o });
+      }
+      c.requestRenderAll();
+      await wait(450);
+    },
     /** The site's own dialog (POD.ask) with the spec's words. Not awaited: the picture is the open dialog. */
     ask(o) { POD.ask({ title: o.title ? t(o.title[0], o.title[1]) : '', text: o.text.map((x) => t(x[0], x[1])).join(' '), yes: t(o.yes[0], o.yes[1]), no: t(o.no[0], o.no[1]) }); },
     /** The site's own toast (POD.toast). kind: '' | 'error'. undo: true for «تراجع». above: 'sheet' = just above the open product sheet (as built for #306). */
@@ -345,6 +367,9 @@
     words: {
       n, money, sep,
       part: (id) => { const p = design().parts.find((q) => q.id === id); return P.quote(D.t(p.label, lang), lang); },
+      /** A part's name as today's layers list writes a long text (editor.js layerName: 27 characters, then "…"). */
+      name: (id) => { const p = design().parts.find((q) => q.id === id), all = Array.from(D.t(p.label, lang)); return P.quote(all.length > 28 ? all.slice(0, 27).join('').trim() + '…' : all.join(''), lang); },
+      quote: (s) => P.quote(s, lang),
       paper: (id) => D.t(D.papers[id].name, lang),
       pass: (id) => D.passName(id, lang),
       finish: (id) => D.t(D.finishes[id].name, lang),
@@ -378,7 +403,21 @@
       // in view: every mock part that shows must be inside the screen sideways
       const out = [];
       document.querySelectorAll('.fb-finish-field, #fb-meter, #fb-flyout-finishes, .fb-finish-strip, dialog.pod-ask, #toast-root .toast, .finish-chip, .method-pill').forEach((e) => { if (!seen(e)) return; const r = e.getBoundingClientRect(); if (r.left < -0.5 || r.right > window.innerWidth + 0.5) out.push((e.id || e.className) + ' ' + Math.round(r.left) + '..' + Math.round(r.right)); });
-      return { wide: document.documentElement.scrollWidth - window.innerWidth, cut, small, tiny, out, dir: document.documentElement.dir, lang: document.documentElement.lang, missing: FB.missing.slice() };
+      // contrast: the mock's own text against the first solid background behind it (4.5 : 1; 3 : 1 from 18.66 px bold or 24 px)
+      const rgb = (v) => { const m = /rgba?\(([^)]+)\)/.exec(v); if (!m) return null; const a = m[1].split(/[ ,/]+/).map(Number); return { r: a[0], g: a[1], b: a[2], a: a.length > 3 ? a[3] : 1 }; };
+      const lum = (c) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+      const over = (top, under) => ({ r: top.r * top.a + under.r * (1 - top.a), g: top.g * top.a + under.g * (1 - top.a), b: top.b * top.a + under.b * (1 - top.a), a: 1 });
+      const bgOf = (e) => { const stack = []; for (let x = e; x; x = x.parentElement) { const cs = getComputedStyle(x); if (cs.backgroundImage !== 'none') return null; const c = rgb(cs.backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; } } let base = { r: 255, g: 255, b: 255, a: 1 }; for (let i = stack.length - 1; i >= 0; i--) base = over(stack[i], base); return base; };
+      const faint = [];
+      document.querySelectorAll('.fb-finish-field *, #fb-meter *, #check-list *, #check-legend *, #fb-flyout-finishes *, .fb-finish-strip *, dialog.pod-ask *, #toast-root *, .method-pill *, .finish-chip, #gloss-note, #check-ask-list li, #method-field *').forEach((e) => {
+        if (!seen(e) || !Array.from(e.childNodes).some((x) => x.nodeType === 3 && x.textContent.trim())) return;
+        const cs = getComputedStyle(e), fg0 = rgb(cs.color), bg = bgOf(e);
+        if (!fg0 || !bg) return;
+        const fg = over(fg0, bg), a = lum(fg), b = lum(bg), ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        const big = parseFloat(cs.fontSize) >= 24 || (parseFloat(cs.fontSize) >= 18.66 && parseInt(cs.fontWeight, 10) >= 700);
+        if (ratio < (big ? 3 : 4.5)) faint.push((e.className || e.tagName) + ' ' + ratio.toFixed(2) + ': ' + e.textContent.trim().slice(0, 24));
+      });
+      return { faint, wide: document.documentElement.scrollWidth - window.innerWidth, cut, small, tiny, out, dir: document.documentElement.dir, lang: document.documentElement.lang, missing: FB.missing.slice() };
     }
   };
   window.FB = FB;

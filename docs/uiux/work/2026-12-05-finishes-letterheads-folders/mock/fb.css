@@ -39,3 +39,6 @@
 .fb-finish-strip .gloss-why { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
 /* finish.changePaper: today's .link-btn as a 44 px target (ds-check 1.3) */
 .fb-link { display: inline-flex; align-items: center; min-height: 44px; margin-block: -12px; padding: 0 4px; font-size: 13px; font-weight: 700; }
+
+/* ---- finish.sum under the rows in use: the values of a finish row's price (finish.css .fr-price), on its own line ---- */
+.fb-sum { margin: 2px 0 0; padding-top: 6px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 700; line-height: 1.4; color: var(--ink); text-align: end; }

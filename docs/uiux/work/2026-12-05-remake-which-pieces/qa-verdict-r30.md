@@ -100,3 +100,42 @@ Design QA reviewer, 5 Dec 2026.
   - I did not re-run Playwright on these frames.
   - notes-G reports 44 px or more, no sideways scroll and no console errors.
 - Context7 is unreachable through this session's proxy; it was not needed.
+
+## Re-confirmation after the fixes (5 Dec 2026)
+
+**Verdict: pass.** All three issues are fixed, and the card for Management says nothing that the frames and the spec do not.
+
+**The three issues**
+- **Issue 1, states with no frame: fixed.**
+  - §12.5 now has a "Not drawn" table covering all six states.
+  - Each state names the frame it borrows from: r32, r37, r30/r34, r24/r25/r29, r18/r27 and r9.
+  - Ruling 26d records it.
+- **Issue 2, the charge line: fixed.**
+  - §12.2 says the charge line shows "only when the pieces field shows".
+  - One piece (r36) gets the radio only, as r6 does.
+  - The design-system idea of a one-piece «+٤٥» line is marked "not part of this design".
+  - §12.6 and ruling 26a say the same.
+- **Issue 3, the hint and the part's other pieces: fixed.**
+  - In r33 and r33-end (Arabic) and in r38-plan and r38-plan-end (English), the hint under «أنهي قطع تتعمل تاني؟» is gone in A for a plan's job.
+  - The note now reads «… باقي الدفعة يتحسب سليم، وباقي الخطة زي ما هو.» / "… The rest of this part counts as fine; the rest of the plan stays as it is."
+  - The note matches §12.3 and the mock's table word for word, and it fits in four lines at 360.
+  - Nothing else in the re-shot frames moved: «من ٨», Lotus Lane «هتعملها», «رجّعها تتبعت تاني».
+  - §12.2 says what happens to the unchosen pieces.
+
+**The card, cards-r1b.md and sheet-r1b-part1/2.png**
+- **The four steps match the frames:**
+  1. r30: black M ×2, «قطعتين من ٢٣».
+  2. r31: the radio and «الحساب: مفيش، Cairo Print House هتعملهم تاني ببلاش».
+  3. r33, the re-shot one: navy, red and grey, «قطعة واحدة من ٨».
+  4. r34: «فيها مشكلة», «قطعتين من ١٥».
+- The two new notes are quoted as in §12.3, and the card marks them as new words.
+- **"Good to know" matches the spec:**
+  - No «علينا إحنا» and no charge line for Operations.
+  - A mug gets the who-pays question only.
+  - Names lists and photo sets use R2's ticks, "not drawn again" (ruling 26e).
+- Nothing on the card promises more than is drawn or specified.
+
+**Left over (low, no need to send it back)**
+- The caption «لو ده حصل في أول فحص» appears once, in the card's "After" line, not on each of the four pictures as the card's own sheet note asks.
+- If the card writer re-builds the sheet, put the caption on each picture; otherwise it can go as is.
+- Who fixes: whoever builds the card's sheet.

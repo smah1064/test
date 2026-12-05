@@ -69,11 +69,11 @@ const FRAMES = {
     const F = window.FAE;
     await F.layer(o.layer || 'finishes'); F.passes(o.main);
     const d = { check: 'check.ok', total: 4900, chip: { count: 4, price: 3400 }, meter: F.worst() };
-    F.dress(d); const fit = await F.fit(144); F.dress(d);
+    F.dress(d); await F.fit(144); F.dress(d);
     if (!o.zoom) return;
     // the same letterhead at 300% of this fit (ruling 19): the sheet's head under the corner picture, the logo's side in view
     const ar = F.S.lang !== 'en';
-    await F.zoom(fit.sheet.mm * o.zoom, (sheet, stage) => ({ from: { x: ar ? sheet.x + sheet.w : sheet.x, y: sheet.y }, to: { x: ar ? stage.x + stage.w - 10 : stage.x + 10, y: stage.y + 258 } }));
+    await F.zoom(F.S.sheet.mm * o.zoom, (sheet, stage) => ({ from: { x: ar ? sheet.x + sheet.w : sheet.x, y: sheet.y }, to: { x: ar ? stage.x + stage.w - 10 : stage.x + 10, y: stage.y + 258 } }));
   } },
   // f07 (a) and (b), question 13 (spec 15.4): the company name chosen, the finish row open, «لمعة بارزة 3D» just tapped
   f07q: { width: 360, run: async (o) => {
@@ -87,7 +87,7 @@ const FRAMES = {
     // (b): the smallest zoom that brings the name's shorter side to 28 px, its longer side at most the screen less 48 px;
     // the name and its mark 8 px clear of the corner picture: under it when it is wider than the room beside it
     const b = F.S.mmBoxes.name;
-    const mm = Math.min(28 / Math.min(b.w, b.h), (window.innerWidth - 48) / Math.max(b.w, b.h));
+    const mm = Math.min(29 / Math.min(b.w, b.h), (window.innerWidth - 48) / Math.max(b.w, b.h)); // (29: the drawn word measures a pixel under its box)
     await F.zoom(mm, (sheet, stage) => { const n = F.partBox('name', sheet); return { from: { x: n.x + n.w / 2, y: n.y }, to: { x: stage.x + stage.w / 2, y: stage.y + 250 + 8 + 8 } }; });
     F.S.close = { nameMm: [Math.round(b.w * 10) / 10, Math.round(b.h * 10) / 10], pxPerMm: Math.round(mm * 100) / 100 };
   } },
