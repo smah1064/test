@@ -295,3 +295,26 @@ test('«الأرقام» on «اليوم»: in the works now, a period chip, and
     await ctx.close();
   }
 });
+
+test('English (#282 F23): nothing sideways at 360 or 1366, every part opened', { timeout: 180000 }, async () => {
+  for (const width of [360, 1366]) {
+    const { ctx, page } = await open({ lang: 'en', width });
+    try {
+      // (Every fold opened, so whatever it holds is measured too.)
+      await page.$$eval('#tab-stats details', (ds) => ds.forEach((d) => { d.open = true; }));
+      await page.waitForTimeout(300);
+      const m = await page.evaluate(() => {
+        const vw = document.documentElement.clientWidth;
+        // (A row that scrolls sideways on purpose, the period chips, may hold chips past the edge.)
+        const scrolls = (el) => { for (let x = el.parentElement; x && x.id !== 'tab-stats'; x = x.parentElement) { const s = getComputedStyle(x); if (/auto|scroll/.test(s.overflowX) && x.scrollWidth > x.clientWidth) return true; } return false; };
+        const out = [...document.querySelectorAll('#tab-stats *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width && (r.right > vw + 1 || r.left < -1) && !scrolls(el); })
+          .map((el) => `${el.tagName.toLowerCase()}.${[...el.classList].join('.')}: ${(el.textContent || '').trim().slice(0, 50)}`);
+        return { page: document.documentElement.scrollWidth - vw, out: out.slice(0, 8) };
+      });
+      await shot(page, `stats-en-${width}`);
+      assert.deepStrictEqual(m, { page: 0, out: [] }, `English at ${width}`);
+    } finally {
+      await ctx.close();
+    }
+  }
+});
