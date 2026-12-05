@@ -152,7 +152,7 @@
       st.product.options = opts; st.product.embroidery = emb;
     };
     await wait(350); // (the stage's own resize observer has run by now: nothing of the editor's fits after this)
-    c.wrapperEl.style.marginTop = '';
+    c.wrapperEl.style.top = '';
     run(1);
     await wait(300);
     const h108 = E.rects().trim.h * c.viewportTransform[3];
@@ -167,7 +167,7 @@
     stage.scrollTop += mid() - goal;
     await wait(60);
     const left = Math.round(goal - mid());
-    if (Math.abs(left) > 0) c.wrapperEl.style.marginTop = left + 'px';
+    if (Math.abs(left) > 0) c.wrapperEl.style.top = left + 'px'; // (the canvas's own box is position: relative; its place in the layout is not touched)
     c.requestRenderAll();
     await wait(350);
     S.fit = { k: Math.round(k * 1000) / 1000, shift: left, Hs, top, bottom, goal: Math.round(goal), mid: Math.round(mid()), scroll: stage.scrollTop };

@@ -14,14 +14,14 @@ const SEED = path.join(L.SCR, 'seed-r30.json');
 const NEW = {
   ar: {
     'hj.bad.notePieces': 'القطع اللي هتختارها هترجع للإنتاج تتعمل تاني، والسبب ده هيتسجل. الباقي يتحسب سليم.',
-    'hj.bad.notePlanPieces': 'القطع اللي هتختارها من الدفعة دي هترجع لخطة الشغل عشان تتبعت تاني، والسبب ده هيتسجل. باقي الخطة زي ما هو.',
+    'hj.bad.notePlanPieces': 'القطع اللي هتختارها من الدفعة دي هترجع لخطة الشغل عشان تتبعت تاني، والسبب ده هيتسجل. باقي الدفعة يتحسب سليم، وباقي الخطة زي ما هو.', // ruling 26c
     'remake.cost.house': 'الحساب: مفيش، {house} هتعملهم تاني ببلاش', 'remake.cost.house.one': 'الحساب: مفيش، {house} هتعملها تاني ببلاش',
     'remake.cost.us': 'الحساب علينا: +{amount} ({n} × {price})', 'remake.pickOne': 'اختار قطعة واحدة على الأقل.',
     reason: 'الطباعة باهتة على الصدر في قطعتين',
   },
   en: {
     'hj.bad.notePieces': 'The pieces you choose go back to Production to be made again, with this reason. The rest count as fine.',
-    'hj.bad.notePlanPieces': 'The pieces you choose from this part go back to the work plan to be sent again, with this reason. The rest of the plan stays as it is.',
+    'hj.bad.notePlanPieces': 'The pieces you choose from this part go back to the work plan to be sent again, with this reason. The rest of this part counts as fine; the rest of the plan stays as it is.', // ruling 26c
     'remake.cost.house': 'Charge: none, {house} makes them again free', 'remake.cost.house.one': 'Charge: none, {house} makes it again free',
     'remake.cost.us': 'Charge, at our cost: +{amount} ({n} × {price})', 'remake.pickOne': 'Choose at least one piece.',
     reason: 'print is faint on the chest on two pieces',
@@ -59,7 +59,7 @@ function inject(cfg) {
     if (!cost.isConnected) radios.insertAdjacentElement('afterend', cost);
   }
   if (cfg.lines) {
-    field = P.build({ lines: cfg.lines, counts: cfg.counts || {}, lang, unit: 'piece', onChange: (n) => paintCost(n) });
+    field = P.build(Object.assign({ lines: cfg.lines, counts: cfg.counts || {}, lang, unit: 'piece', onChange: (n) => paintCost(n) }, cfg.noHint ? { hints: [] } : {})); // A, a plan's job: no hint (ruling 26b)
     radios.insertAdjacentElement('beforebegin', field.el);
     P.fit(dlg);
     form.querySelectorAll('[name=pays]').forEach((r) => r.addEventListener('change', () => paintCost(field.total())));
@@ -128,13 +128,13 @@ async function shot(p, name, cfg, end) {
   } else if (which === 'plan') {
     const B = (lang, part, extra) => Object.assign({ lines: linesOf(it, lang, part), reason: R(lang), mgmt: true }, extra);
     let p = await page(b, 'ar', 360); await openA(p, `${shirtId}~s1:B`);
-    await shot(p, 'r33-ar-360', B('ar', 'B', { counts: { 6: 1 }, noteKey: 'hj.bad.notePlanPieces', reason: 'الطباعة باهتة على الصدر', house: 'Lotus Lane Print Workshop', price: 75 }), 'r33-end-ar-360');
+    await shot(p, 'r33-ar-360', B('ar', 'B', { counts: { 6: 1 }, noteKey: 'hj.bad.notePlanPieces', noHint: true, reason: 'الطباعة باهتة على الصدر', house: 'Lotus Lane Print Workshop', price: 75 }), 'r33-end-ar-360');
     p = await page(b, 'ar', 360); await openB(p, shirtId, 's1:A');
     await shot(p, 'r34-ar-360', B('ar', 'A', { counts: { 3: 2 }, house: 'Cairo Print House', price: 70 }), 'r34-end-ar-360');
     p = await page(b, 'ar', 1366); await openB(p, shirtId, 's1:A');
     await shot(p, 'r35-ar-1366', B('ar', 'A', { counts: { 3: 2 }, house: 'Cairo Print House', price: 70 }), 'r35-end-ar-1366');
     p = await page(b, 'en', 360); await openA(p, `${shirtId}~s1:B`);
-    await shot(p, 'r38-plan-en-360', B('en', 'B', { counts: { 6: 1 }, noteKey: 'hj.bad.notePlanPieces', reason: 'print is faint on the chest', house: 'Lotus Lane Print Workshop', price: 75 }), 'r38-plan-end-en-360');
+    await shot(p, 'r38-plan-en-360', B('en', 'B', { counts: { 6: 1 }, noteKey: 'hj.bad.notePlanPieces', noHint: true, reason: 'print is faint on the chest', house: 'Lotus Lane Print Workshop', price: 75 }), 'r38-plan-end-en-360');
   }
   await b.close();
 })();
