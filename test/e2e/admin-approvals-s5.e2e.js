@@ -284,7 +284,7 @@ test('Management, Arabic, computer: the list, «وافق», «ارفض» asks in
     // Opened again: what was decided here goes into «اللي اتقرر» (newest first); the page opens on what waits.
     await goTab(page, 'today');
     // (Before it was opened again, the refused one sat with the team's requests; now it is in «اللي اتقرر», still open.)
-    await openApprovals(page, `[data-apv-fold="done"] ${card(R.ship)}`);
+    await openApprovals(page, `[data-apv-fold="done"] .apv-card[data-ap="${R.ship}"]`);
     assert.deepStrictEqual(await page.$$eval('#tab-approvals [data-apv-sec="team"] .apv-card', (els) => els.map((e) => e.dataset.ap)), [R.expense, R.cancel]);
     assert.deepStrictEqual(await page.$$eval('#tab-approvals [data-apv-fold="done"] .apv-card', (els) => els.map((e) => e.dataset.ap)), [R.pay, R.coupon, R.ship, R.old], 'the newest first');
   } finally {
