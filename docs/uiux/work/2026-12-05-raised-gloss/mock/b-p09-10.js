@@ -20,7 +20,7 @@ const which = process.argv[2]; const langs = process.argv[3] ? [process.argv[3]]
       await page.addStyleTag({ content: '.stage-wrap { background: radial-gradient(circle at 50% 40%, #ffffff 0, #eef0f4 70%); } #stage { margin-block: 54px 0 !important; background: none !important; }' });
       await page.waitForTimeout(700);
     }
-    await page.evaluate((w) => { window.__heartGap = w === '10' ? 20 : 22; window.__titleSize = w === '10' ? (document.documentElement.lang === 'ar' ? 30 : 32) : 0; }, which);
+    await page.evaluate((w) => { window.__heartGap = w === '10' ? 20 : 22; window.__titleSize = w === '10' ? (document.documentElement.lang === 'ar' ? 25 : 32) : 0; }, which);
     let el = await L.addCover(page, lang, 0);
     if (!phone) {
       const dx = await page.evaluate(({ el, foldSide }) => { const g = G.geo(), T = g.R.trim, gap = 12.6 + 7; return foldSide === 'right' ? Math.min(0, (T.x + T.w - gap) - (el.title.x + el.title.w)) : Math.max(0, (T.x + gap) - el.title.x); }, { el, foldSide });

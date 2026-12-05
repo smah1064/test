@@ -50,3 +50,16 @@ QA findings (designer B):
 DS findings (designer B): 1 done; 2 ghost 50% everywhere; 3 fold lines removed (no black, no inner line); 4 layer tags on a second line, names keep 10 characters; 6 meter tag nowrap, no wrap; 7 ring token; 9 no-ink mark is one ring with one slash; 10 no ⓘ; 11 greyed chips hug content, tag under the label (the chip still fills the row when it wraps: left as A does); 12, 13, 14 CSS values taken from A; 16 solid "Gloss only" recorded in ds-check addendum 4; 17 quantity row cut is the real editor.
 Prices: base 200, Front +180, both sides +230, total 430 (g07, g08); folded 480 + 90 = 570.
 Not done: QA 28/34/35/36 (not mine). The 3D shine remains a drawing, not renderer output.
+
+## Last fixes of 5 Dec
+- 37 g11b: bands now follow the parts: one over the name (centre 47% EN, 62% AR, 14% of the card's width, crossing most letters), one over the logo (centre 13%, 10% wide), both 70% white, ink kept at 100%, rim and shadow kept. No violet.
+- 38 photo: designer A's card exactly (66 wide, top 344): 2.7 mm clear of the gloss border on g07, g07b, g11a, g11b, g12.
+- 39 g10 AR, g10b AR: AR title 25 and moved so its tint ends about 7 units before the fold band; chip stays 2; this is the warning picture, not a stop.
+- 40 g09c: the check chip sits on its own row under the tabs (EN and AR), the note below it; the card is lowered so the note keeps clear of the print-area label.
+- 41 g08: back logo moved down (top 256) and the name (top 350): both keep at least 2 mm from the gloss border.
+- 44 g10: «السلوفان المط داخل في السعر.» / "Matte lamination is included in the price." back under the days line.
+- 45 g10b: panel scrolled so both "Opens" chips show, the chosen one included.
+- 46 g07 AR: ٢١٪ like g03.
+- 54 g08: no price on the greyed "Glossy lamination" chip.
+- Spec change: the paper why-line uses the page's own names («أبيض لامع وكرافت», «لؤلؤي لامع وكرافت»), on g08 and g10b.
+- Looked at every redrawn picture in both languages (g07, g07b, g08, g09, g09b, g09c, g10, g10b, g11a, g11b, g12). Open point: the white band is faint on the off-white border in g11b; the border reads by its rim and shadow.

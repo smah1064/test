@@ -190,7 +190,7 @@ const pics={
      GL.edgeBand(12.2);
      GL.tint('logo',{shape:'ellipse',pad:2});GL.tint('name',{});GL.tint('title',{});GL.tint('phone',{});
      const ti=GL.cache.title,ph=GL.cache.phone,top=ti.top+ti.height+3+10,bot=ph.top-3-10,h=bot-top;
-     const base=GL.coverage(),w=Math.max(150,Math.min(222,(0.41*79200-base*792)/h));
+     const base=GL.coverage(),w=Math.max(150,Math.min(236,(0.42*79200-base*792)/h));
      GL.panel(414-w,top,414,bot);
      GL.red('title');GL.red('phone');
      window.__ph=h;

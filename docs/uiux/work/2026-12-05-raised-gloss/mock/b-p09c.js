@@ -8,7 +8,7 @@ const langs = process.argv[2] ? [process.argv[2]] : ['ar', 'en'];
     await L.openEditor(page, 'foldedcards');
     await page.addStyleTag({ content: L.CSS });
     await page.addScriptTag({ path: L.path.join(L.HERE, 'b-inpage.js') });
-    await page.addStyleTag({ content: '.stage-wrap { background: radial-gradient(circle at 50% 40%, #ffffff 0, #eef0f4 70%); } #stage { margin-block: 54px 0 !important; background: none !important; }' });
+    await page.addStyleTag({ content: '.stage-wrap { background: radial-gradient(circle at 50% 40%, #ffffff 0, #eef0f4 70%); } #stage { margin-block: 110px 0 !important; background: none !important; }' });
     await page.evaluate((s) => document.querySelector(`#prod-options [data-opt=fold][data-choice=${s}]`).click(), lang === 'ar' ? 'right' : 'left');
     await page.waitForTimeout(700);
     await page.evaluate(() => { const b = document.querySelector('#sizes [data-size="25"]'); b && b.click(); });
