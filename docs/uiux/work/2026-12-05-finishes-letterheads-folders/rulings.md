@@ -58,7 +58,7 @@ These four are decided: they leave the questions list and are shown on the sheet
     not approved until its first picture (f42) is seen by the design-system specialist.
 21. Local servers are stopped only by their own process number, never by a command that matches every server.
 
-## After the first pictures: the spec's section 15 (5 Dec 2026, 19:55 Cairo time)
+## After the first pictures: the spec's section 15 (5 Dec 2026, 19:54 Cairo time)
 
 22. **The new words stand** (`black.tag` «مش على الأسود»; `finish.tag.paper.*`; a finish in use reads
     «في تصميمك: …» with its price; `finish.inUse` only as an accessible name). Lot A runs the words generator again.
