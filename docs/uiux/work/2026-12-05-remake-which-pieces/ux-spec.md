@@ -80,17 +80,17 @@ is not sent back («مش محتاج ترجّع القطعة», `i18n-help.js:19`
 
 | Screen | One piece | Several lines | One line, many | Packs | Names list / photo set | Blank short | Second remake | Others still being made | Error | No permission | Loading / offline |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| **Customer form** | no step | «أنهي قطع؟» steppers at 0 | «كام واحدة؟» | «كام باكو؟»; one pack: no step | Q2 | not shown | a new report, as today | n/a | «اختار قطعة واحدة على الأقل.» | n/a | as today, choices kept |
+| **Customer form** | no step | «أنهي قطع؟» steppers at 0 | «كام واحدة؟» | «كام باكو؟»; one pack: no step | Q2 → §11 | not shown | a new report, as today | n/a | «اختار قطعة واحدة على الأقل.» | n/a | as today, choices kept |
 | **Customer report card** | as today | «القطع: أسود M ×١، XL ×٢» | «القطع: ٢ من ٥» | «القطع: باكو واحد (١٠٠ كارت)» | the names | n/a | each report its own card | n/a | n/a | team view: read only | as today |
 | **Problems row and facts** | as today | «فيها المشكلة: …» | same | same | same | n/a | «اتعملت تاني قبل كده مرة» in the history | n/a | n/a | read only (Finance) | «بيحمّل…» as today |
-| **Remake step** | today's dialog | rows, filled from her pick | one stepper | packs; one pack: «الباكو كله هيتعمل تاني» | Q2 | line under the total | «اتعملت تاني قبل كده…» | Q1 | inline; server above the buttons (`prb-failed`) | no `orders.work`: no button; Operations: no «علينا إحنا», no charge | «بنحسب…»; offline: today's toast |
+| **Remake step** | today's dialog | rows, filled from her pick | one stepper | packs; one pack: «الباكو كله هيتعمل تاني» | Q2 → §11 | line under the total | «اتعملت تاني قبل كده…» | Q1 | inline; server above the buttons (`prb-failed`) | no `orders.work`: no button; Operations: no «علينا إحنا», no charge | «بنحسب…»; offline: today's toast |
 | **Production queue row** | «يتعاد» as today | «يتعاد: أسود M ×١ من ٢٣» | «يتعاد: ٢ من ٥» | «يتعاد: باكو واحد من ٢» | names | slip shows short (today's send panel) | «إعادة رقم ٢» | «سليم ٢١ من ٢٣، والباقي بيتعاد» (Q1) | today's | today's | today's |
 | **Printer's WhatsApp** | remake line + today's | remake line, only those lines | «×٢» | packs as today's text | names of that part (today's names line) | n/a | same | same | n/a | n/a | n/a |
 | **Check card** | band, no chips | band + those chips | band «٢ من ٥» | band «باكو واحد» | names | n/a | «إعادة رقم ٢» | the band counts only the remade | today's (`jobMoved`, `waitsCount`) | today's | today's |
 | **Customer new piece** | «القطعة الجديدة» (today) | «القطع الجديدة (٣ قطع)» | same | «الباكو الجديد» | same as pieces | n/a | same | n/a | n/a | n/a | n/a |
 
 **Biggest case:** 23 shirts, 10 lines, 5 colours: 10 rows grouped by colour (`qty-grp`); at 360 px each row is the line,
-«من ٤» and a 44 px stepper on one line; the dialog body scrolls, its buttons stay. Names list of 100: Q2.
+«من ٤» and a 44 px stepper on one line; the dialog body scrolls, its buttons stay. Names list of 100: Q2 (answered yes: §11).
 
 **Amounts:** the charge line only with `orders.amounts` (`src/roles.js:553-566`). Operations sees no money in the flow.
 
@@ -242,7 +242,7 @@ Numbered as the chief of staff's rulings. Where a line above says "superseded", 
 
 ### 10.1 Q2, recast as yes/no (QA 1)
 **Q2. Names lists and photo sets** (every piece is different): do the customer and Management tick the names or photos
-themselves? (No = for now the number only, and which names go in the note.) *Recommendation: yes.* Effort: yes large,
+themselves? (No = for now the number only, and which names go in the note.) **Answered yes, 5 Dec: see §11.** *Recommendation: yes.* Effort: yes large,
 no small. *Your yes also covers:* a search when there are more than 10 names or photos, and the printer's or
 workshop's message lists only those names (as a part's names do today). **No frame shows a names list yet: if you say
 yes, a picture comes first, before any code.**

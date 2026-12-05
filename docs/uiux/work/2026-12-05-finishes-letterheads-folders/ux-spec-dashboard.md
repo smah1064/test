@@ -36,16 +36,25 @@ every part is an addition inside one of those.
 
 ## 2. Sample data for the pictures
 
-**The customer's-side spec's own order** (`ux-spec-customer.md` section 9, written while this spec was being
-written): order **#1042**, customer «منى السيد» / “Mona El Sayed”, two items. All names are made up.
+**Two sample orders, kept in one shared file** (`mock/finish-data.js`, written and owned by the customer's side's
+Lot A; the dashboard's lots link it and never copy it; chief of staff's ruling 4). The same names, prices and makers
+on both sides. All names are made up.
 **Every price, every pack of 1,000 and more, every coverage figure and every number of days is a sample**: said
-so in the sheet's text beside the frame, never drawn inside a screen (the same rule as the customer's side).
+so in the sheet's text beside the frame, never drawn inside a screen.
 The makers' prices below are ours (what a maker charges us), kept under the customer's-side selling prices.
 Money as the site writes it: “EGP 4,500” / «٤٬٥٠٠ ج.م.».
 
-**Item A, the biggest case (the plan's, QA's).** «ورق مراسلات (ليترهيد)» / “Letterhead Paper” for «روافد
-للاستشارات الهندسية» / “Rawafed Engineering Consultants” · white · **5,000 sheets** · one side, «الأمام» / “Front”
-(in sentences about coverage: «الورقة» / “sheet”, `finish.side.sheet`).
+**Order #1042, the customer's spec's order** (`ux-spec-customer.md` 9.3): customer «منى السيد» / “Mona El Sayed”,
+two items: the «روافد» letterhead in its main case (1,000 sheets, four finishes, EGP 4,900) and the «بيت الياسمين»
+black folder. The dashboard draws its **black folder (item B)**; its letterhead shows only as a row in a list
+(d31).
+
+**Order #1047, the dashboard's biggest case (item A)**: the same customer and the same letterhead, ordered again
+at 5,000 sheets with five finishes (the plan's and QA's biggest case; the customer's spec prices it in 9.1).
+
+**Item A, order #1047.** «ورق مراسلات (ليترهيد)» / “Letterhead Paper” for «روافد للاستشارات الهندسية» / “Rawafed
+Engineering Consultants” · white · **5,000 sheets** · one side, «الأمام» / “Front” (in sentences about coverage:
+«الورقة» / “sheet”, `finish.side.sheet`).
 
 | # in the order of work | Pass (id) | Arabic · English | Coverage (sample) | Maker's price for the pack of 5,000 (sample) |
 |---|---|---|---|---|
@@ -61,9 +70,10 @@ Total at one maker: EGP 16,200 (printing 4,500 + finishes 11,700). Three foil co
 glosses. Two warnings the customer accepted (the customer's-side ids): `pf.finishCover` for flat gloss (34% of the
 sheet, over the sample 30) and `pf.finishText` for the seal's small text in hot foil, holographic.
 
-**Item B, the black folder.** «فولدرات شركات» / “Presentation Folders” for «بيت الياسمين للتطوير العقاري» / “Bayt
-Al Yasmin Developments” · «كارت أسود» / “Black card” · **1,000 folders** · one piece, «من بره» / “Outside”, with
-two panels («وش الفولدر» / “front”, «ضهر الفولدر» / “back”) and the spine between them. No ink, so no print file.
+**Item B, order #1042, the black folder.** «فولدرات شركات» / “Presentation Folders” for «بيت الياسمين للتطوير
+العقاري» / “Bayt Al Yasmin Developments” · «كارت أسود» / “Black card” · **1,000 folders** · one piece, «من بره» /
+“Outside”, with two panels («وش الفولدر» / “front”, «ضهر الفولدر» / “back”) and the spine between them. No ink,
+so no print file.
 
 | # | Pass (id) | Arabic · English | Coverage, front · back (sample) | Maker's price for the pack of 1,000 (sample) |
 |---|---|---|---|---|
@@ -80,37 +90,56 @@ the shelf for the “short” frames.
 everything; the one-maker frames). «ورشة السلام للتشطيب» / “Al Salam Finishing Workshop”: hot foil only (the
 two-maker frames: Al Nour then does everything except hot foil).
 
+### 2.1 Parts and shared files (from the design-system check; this spec names them, it does not define them)
+
+- **The finish mark**: one mark everywhere (ruling 3): the customer's side's 16 px mark, linked from
+  `mock/finish.css` and `mock/finish-draw.js`, never redrawn. It goes before a pass's name wherever the dashboard
+  names one on a page: the order of work, the file rows, the send list, the Review list, the cost lines, the job's
+  dialog, the check rows, the price table's first cell. It is never a control, is always followed by the pass's
+  full name, and is not in the message (text) or in a `select` (names only). So **a foil colour is said once**:
+  the mark and the name; no colour column, no second dot.
+- **Class prefix `finish-`** for anything shared with the customer's side (ruling 2), never `fin-` (the finance
+  screens' prefix; `.fin-opt` exists today).
+- **New dashboard parts the check proposes** (its 1.11; in the dashboard's `d-shared.css` / `d-shared.js`, owned by
+  the dashboard's Lot A): `ol.pass-lines` (a numbered line a pass: number as text through `POD.num`, the mark and
+  the name, an end slot for coverage, amount, tag or file tail), `.pass-thumb` (the mask's small picture, 52 × 52,
+  a button that opens `.na-zoom`), `.na-sku.is-file` (a file name that may wrap), and the `askForm` field type
+  `checks`. Nothing else is new: no new table, chip, note, fold, dialog or colour.
+- **Several can be on** is always `label.check-chip`; **one of many** is `.na-chips` (only the Review block's two
+  rows here).
+
 ## 3. Journeys
 
 ### 3.1 From payment to shipping, one maker (the default)
 
 1. The customer pays in advance (Vodafone Cash or InstaPay). The order shows in «اليوم» and «كل الطلبات» as today.
 2. The item stops at «المراجعة» with the reason “Has finishes” (question M2). **Operations** opens the Review card
-   (from «اليوم», «المراجعة», the search by order number, or the notification): she sees the finishes per side with
-   their coverage, the foil colours and any warning the customer accepted (section 6), and approves as today, or
-   sends it back to the customer, or opens it in the editor (`rv.shopEdit`).
+   (from «اليوم», «المراجعة», the search by order number, or the notification): she sees the passes with their
+   coverage and any warning the customer accepted before the buttons (section 6), and approves as today, or sends
+   it back to the customer, or opens it in the editor (`rv.shopEdit`).
 3. Approved, the item is in «الإنتاج». Operations opens its job card (side panel, #78): the pill “5 finishes”, the
-   new row «ترتيب الشغل», the print file and the finish files, one row per pass (section 4.1). Both items of #1042
-   have their own job card, as today.
+   new row «ترتيب الشغل», the print file and the finish files, one row per pass (section 4.1). Each item has its
+   own job card, as today.
 4. She presses «إرسال للمطبعة/الورشة». In the send panel she picks a maker under «لمين؟» (only makers that do all of
    the item's work are offered), the channel, the agreed day; the finish files are listed and always go (4.2).
+   Several pieces ticked together in «الإنتاج» go the same way, each with its finish files (4.2).
 5. «إرسال». The server makes every file first; if one fails nothing is sent. WhatsApp opens with the message (4.3),
    or the email goes. One charge is written on the maker's account with a line per pass (section 8).
 6. If the black card is ours, the hand-over slip is made with the send as today (`wh.sd.*`, section 9).
-7. The maker brings the pieces back. Operations presses «استلمناها», reads the check lines per pass (section 10),
-   then «سليمة ✓», or «فيه مشكلة: يتعاد» and says where the problem is and who pays.
+7. The maker brings the pieces back. Operations presses «استلمناها», reads the check card, first in the panel's
+   body (section 10), then «سليمة ✓», or «فيه مشكلة: يتعاد» and says where the problem is and who pays.
 8. Packing and shipping as today. When the order ships the maker's charge moves to cost as today.
 
-### 3.2 Two makers (a finish done somewhere else)
+### 3.2 Two makers (a finish done somewhere else; depends on question M1, its frames are drawn last)
 
 1. In the job card, «خطة الشغل» says the item goes as a whole. Operations presses «ضيف مرحلة» (5.2).
-2. Step 1: «طباعة ورق» at Al Nour, with the passes Al Nour does. Step 2: «تشطيبات», with the hot foil pass.
+2. Step 1: «طباعة على الورق» at Al Nour, with the passes Al Nour does. Step 2: «تشطيبات», with the hot foil pass.
    Every pass must be in a step before the plan can be saved.
 3. She sends step 1. Only step 1's files go. The pieces come back to us and are checked (today's rule: each step
    returns to us before the next).
 4. She sends step 2: only its finish file goes; the message tells the workshop what is already on the sheets.
-5. Back, checked, «سليمة ✓». If the workshop spoiled the printed sheets: «فيه مشكلة: يتعاد» → “From the first
-   step” (5.4; question M3).
+5. Back, checked, «سليمة ✓» in the step's box. If the workshop spoiled the printed sheets: «فيها مشكلة» → “From
+   the first step” (5.4; question M3).
 
 ### 3.3 The way back and the way in
 
@@ -129,49 +158,63 @@ two-maker frames: Al Nour then does everything except hot foil).
 
 **Who.** Operations and Management (`production`; downloads need `files`). Finance and Warehouse do not open the
 send panel (as today). Amounts in the send panel show only to roles that see amounts (Management), as today's
-`pr.s.price`.
+`pr.s.price`: the server sends no price to the others.
 
 ### 4.1 The job card (side panel `.na-panel`, today's `jobPanelHtml`)
 
-Nothing moves; four additions inside today's parts.
+Nothing moves; four additions inside today's parts (`.na-panel-head`, `.na-panel-body`, `.na-actions`).
 
-**1. Header pills** (`.pill`, beside today's):
-- the count of passes: “5 finishes” / «٥ تشطيبات» (four forms);
-- on a black folder also “Black card · no printing” / «كارت أسود · من غير طباعة».
+**1. Header pills** (`.pill.proc-tag`, the neutral outlined pill, beside today's `procTag`):
+- the count of passes: “5 finishes” / «٥ تشطيبات» (`finish.count.*`, four forms). The same pill, with the same
+  words, is the tag on the «المراجعة» list row (section 6);
+- **on a black folder today's «طباعة» tag (`proc.print`) is not shown**: nothing is printed. In its place, the same
+  kind of pill reads “Black card · no printing” / «كارت أسود · من غير طباعة», then “3 finishes”.
 
-**2. The specification (`dl.spec`)**: after today's `admin.method` row, new rows:
+**2. The specification (`dl.spec`, `dt` / `dd`; a second line in a `dd` is `.muted.small`)**: today's rows, and:
 
 | Row label | Value |
 |---|---|
+| «طريقة الشغل» (today's `admin.method` row) | a printed item with finishes: today's sentence (`process.paper`: “Paper printing. Use the PDF with crop marks…”) and after it one more: “The finishes go as mask PDFs, one for each finish and foil colour.” **On a black folder** today's sentence is not shown (it says “printing” and “crop marks”); the row reads: “Finishes only, no printing. Use the mask PDFs; the flat file is the cutting and folding guide.” |
 | «الورق» (today's colour row, the folder's `colorLabel`) | on a black folder: «كارت أسود» and under it `paper.blackcard.help` |
 | «الخامة السادة» / “Blank” (black folder only) | «كارت أسود للفولدرات» + who brings it: “from our stock” / “the printer or workshop brings it” / “bought for this order” (the item's supply mode in «المخزن», section 9) |
-| «ترتيب الشغل» / “Order of work” | a numbered list (`<ol>`): 1. الطباعة 2. لمعة مسطّحة 3. لمعة بارزة 3D 4. فويل بارز ذهبي 5. فويل بارز فضي 6. بصمة فويل هولوجرام 7. القص. Full pass names (`names.md`: a priced line). On a black folder there is no «الطباعة» line: the list starts at the first pass (or at «السلوفان» when the item has lamination) and ends with «التقطيع والتطبيق». Lamination, where an item has it, is a line of its own after the printing, with no file. In a plan (section 5) each line carries its maker's name once the step is sent. |
+| «ترتيب الشغل» / “Order of work” | `ol.pass-lines` inside the `dd`: 1. الطباعة 2. لمعة مسطّحة 3. لمعة بارزة 3D 4. فويل بارز ذهبي 5. فويل بارز فضي 6. بصمة فويل هولوجرام 7. القص. Each pass has the finish mark before its full name (`names.md`: a priced line). The numbers are text (`POD.num(n)` + “. ”), never CSS list numbers: Arabic digits in Arabic, matching the `_02_` of the file's name. On a black folder there is no «الطباعة» line: the list starts at the first pass (or at «السلوفان» when the item has lamination) and ends with «التقطيع والتطبيق». Lamination, where an item has it, is a line of its own after the printing, with no file. In a plan (section 5) each line carries its maker's name once the step is sent. |
 
 The order is **one fixed order for every order**, not typed per order: printing, lamination (if the item has it),
 flat gloss, 3D raised gloss, raised foil (colours in the order of `names.md`), hot foil (same), then cutting (and
-folding). It is a setting the main chat
-keeps beside the finishes' rules, so the printer's test can change it once for everyone (12.3).
+folding). It is a setting the main chat keeps beside the finishes' rules, so the printer's test can change it once
+for everyone (12.3).
 
 **3. The files card (`.na-job-files`)**:
 - today's block «ملفات الطباعة: الأمام» (`.print-files-block`), unchanged;
-- under it a new block of the same kind, «ملفات التشطيب: الأمام» / “Finish files: Front”, with one line of help and
-  **one row per pass**, in the order of work. Each row:
-  - its number in the order of work and the **full pass name** (Arabic first in Arabic, English in English);
-  - the file's name, left to right in both languages, in today's `.na-sku` style (it is a code, not a sentence);
-  - its coverage, in the customer's-side words for the side: “covers 34% of the sheet”; on a folder one figure a
-    panel (“front 5% · back 2%”), as the customer's meter counts it, though the file is one page, the whole outside;
-  - a small picture of the mask (the shape in black on white), a button that opens it large in `.na-zoom` (#80);
-  - two download buttons as today's `.print-files`: «ماسك PDF» (primary, with today's `admin.recommended`
-    «موصى به») and «ماسك PNG».
-- on a black folder there is **no** «ملفات الطباعة» block. In its place one `.na-note`: “No print file: the card is
-  black and takes no ink. Only the finish files go.” Today's «القطعة كلها مفرودة» block (`admin.foldFiles`) stays for
-  folders and on a black folder is titled “Cutting and folding guide (no ink)”: lines only (12.1 point 6).
+- under it a new block of the same kind, «ملفات التشطيب: الأمام» / “Finish files: Front” (heading as today's,
+  `.small.muted` 700), one help line (`.muted.small`) and **one row per pass**, in the order of work. The rows are
+  `.na-row` rows inside the card (as the several-pieces panel's `.na-row.q-pick-row`). Each row:
+  - at its start the mask's small picture, `.pass-thumb` (the shape in black on white; its place keeps its size
+    before it loads), a button that opens it large in `.na-zoom` (#80) with the pass name in the bar and the file
+    name under it;
+  - `b`: its number in the order of work, the finish mark and the **full pass name**;
+  - `small` lines: the file's whole name, left to right in both languages (`<bdi dir="ltr">`, `.na-sku.is-file`,
+    breaking only after an underscore: two lines at 360, never cut); and its coverage in the customer's-side words
+    for the side: “covers 34% of the sheet”; on a folder one figure a panel (“front 5% · back 2%”), as the
+    customer's meter counts it, though the file is one page, the whole outside;
+  - `.na-acts`: two download buttons as today's `.print-files` (`.btn.btn-sm`), «ماسك PDF» (primary) and «ماسك
+    PNG»: short words, so the two sit side by side at 360 (they drop under the text and stretch on a phone).
+- **«موصى به» once**: the card has one recommended file by rule. The word is not on each row: the block's help line
+  says it (“… The PDF is the recommended one.”).
+- The rows are **not folded** (a fold hides files that are not the ones to use). Five rows are a little over one
+  phone screen. Thirteen passes would be about three screens; if that is ever too long, the way out is one “all
+  files” download for the main chat to add, not a new look. Not asked for here.
+- Masks and mock-ups never mirror in Arabic: an Arabic folder's front is the left half of the piece laid flat, and
+  the mask shows it as it is.
+- on a black folder there is **no** «ملفات الطباعة» block. In its place one neutral `.na-note`: “No print file: the
+  card is black and takes no ink. Only the finish files go.” Today's «القطعة كلها مفرودة» block (`admin.foldFiles`)
+  stays for folders and on a black folder is titled “Cutting and folding guide (no ink)”: lines only (12.1 point 6).
 
 **File names (so the maker cannot mix them up).**
-- The print file keeps today's name (`1042-letterhead-front-cropmarks.pdf`).
+- The print file keeps today's name (`1047-letterhead-front-cropmarks.pdf`).
 - A finish file: `<order>-<product>-<side>_<nn>_<PASS>.pdf`, where `nn` is the pass's number in the order of work
   (two digits) and `PASS` is the pass id of `names.md` in capitals. Item A:
-  `1042-letterhead-front_02_SPOTUV.pdf`, `…_03_RAISEDGLOSS.pdf`, `…_04_RAISEDFOIL-GOLD.pdf`,
+  `1047-letterhead-front_02_SPOTUV.pdf`, `…_03_RAISEDGLOSS.pdf`, `…_04_RAISEDFOIL-GOLD.pdf`,
   `…_05_RAISEDFOIL-SILVER.pdf`, `…_06_HOTFOIL-HOLO.pdf`. Item B: `1042-folders-front_02_RAISEDGLOSS.pdf`,
   `1042-folders-front_03_HOTFOIL-GOLD.pdf`, `1042-folders-front_04_HOTFOIL-WHITE.pdf`.
 - Why this shape: the files sort in the order of work in the maker's folder; the kind of finish and the foil colour
@@ -179,6 +222,10 @@ keeps beside the finishes' rules, so the printer's test can change it once for e
   numbered list in the message. It replaces today's one `_GLOSS` ending.
 - Nothing is written inside the mask page (no label, no marks): every black dot on it is read as finish. The name,
   the message and the job card carry the words.
+- **For the build file only** (not a picture): a folder's one side has the id `front` today, so its file is
+  `…-folders-front_…` while the coverage beside it says “front 5% · back 2%” for the two panels: the same word for
+  two things. No screen shows the id as a word (the block's title is «من بره»); the main chat may write the
+  folder's side as `outside` in file names.
 
 **4. After it is sent**: today's `houseLine` and the sent files list, unchanged, now listing every file sent.
 
@@ -187,43 +234,70 @@ keeps beside the finishes' rules, so the printer's test can change it once for e
 Today's order is kept: «لمين؟», the channel, «الملفات المرسلة», the day, the sample tick, the blanks block, the
 note, the button. Changes:
 
-**«لمين؟»** (`.sc-list` of `.sc` maker cards, none picked first, as today):
+**«لمين؟»** (`.sc-list` of `label.sc` maker cards, none picked first, as today):
 - the help line becomes “The printers & workshops that do all of this item's work”;
 - a maker that does every kind the item needs is offered as today (out now, on time, last job);
-- its price cell (roles with amounts only): the sum, with what it is made of: “Price of this job: EGP 16,200
-  (printing EGP 4,500 + finishes EGP 11,700)”; if its list has no price for a pass: “No price in their list for: hot foil,
-  holographic” (the job still goes; that line is charged 0 until set, today's rule);
-- a maker that makes the product but not every pass is listed under them, not selectable, with what is missing:
-  “Al Salam Finishing Workshop doesn't do: printing, flat gloss, 3D raised gloss, raised foil”;
-- if nobody does all of it: one `.na-note warn` “No printer or workshop does all of it. Split it into steps in the
-  work plan.” with today's «ضيف مرحلة» button, which opens the plan editor (5.2).
+- **its price** (roles with amounts only; Operations' frames show none of this): the sum stays in the price cell as
+  today (the cell's `b`). What it is made of, and a missing price, are **one full-width line under the card's
+  grid**, not in the cell's small note: “printing EGP 4,500 + finishes EGP 11,700”, and in the warning ink with
+  its words “No price in their list for: hot foil, holographic” (the job still goes; that line is charged 0 until
+  set, today's rule);
+- makers that make the product but not all of its work are **today's line under the cards**
+  (`p.muted.small[data-send-others]`, today's `pr.s.others` in a form for several kinds), each with what it does:
+  “They make this product, but not all of its work: Al Salam Finishing Workshop (hot foil)”;
+- if nobody does all of it: this panel's own warning, `p.notice.warn.small` (not `.na-note.warn`): “No printer or
+  workshop does all of it. Split it into steps in the work plan.” with today's «ضيف مرحلة» button (`.btn.btn-sm`),
+  which opens the plan editor (5.2). This way out depends on question M1.
 
-**«الملفات المرسلة»** (`.send-files`), two small groups (the approved pattern of card 4 of the admin-panel
-direction: a small group heading over today's chips):
-- «ملفات الطباعة»: today's ticks (`.check-chip`: PDF with crop marks ticked, PNG…), unchanged. Not shown on a black
-  folder, where the cutting and folding guide is listed instead, ticked and locked.
-- «ملفات التشطيب (بتتبعت كلها دايمًا)» / “Finish files (all of them always go)”: a numbered list, **no ticks**:
-  number, full pass name, file name. Leaving one out is exactly the mistake to prevent, so there is nothing to
-  untick. In a plan step, only that step's passes are listed as going; the others are muted with “Goes with step 2”
-  or “Done in step 1”.
-- one count line under the two groups: “6 files will go: 1 print + 5 finish”.
+**«الملفات المرسلة»**, two small groups, each under a `p.q-pick-fh` heading (the approved pattern of card 4 of the
+admin-panel direction, live in the several-pieces panel):
+- «ملفات الطباعة»: today's ticks (`.send-files` > `label.check-chip`: PDF with crop marks ticked, PNG…),
+  unchanged. Not shown on a black folder.
+- «ملفات التشطيب (بتتبعت كلها دايمًا)» / “Finish files (all of them always go)”: `ol.pass-lines`, **no ticks**:
+  number, mark, full pass name, and the file's **tail** in a plain `.na-sku` (`…_02_SPOTUV.pdf`: the same tail the
+  message quotes; the whole name stays on the job card, where it is downloaded). Leaving one out is exactly the
+  mistake to prevent, so there is nothing to untick.
+- **On a black folder** the list's heading is “Files (all of them always go)” and its **first line is the cutting
+  and folding guide**, with no number and no tick: a file that always goes, not a locked tick (a greyed chip reads
+  “not available”).
+- In a plan step, only that step's passes are listed as going; the others are lines of the same list in the muted
+  ink **with their words**, “Goes with step 2” or “Done in step 1” (never dimmed by opacity).
+- one count line under the two groups (`.small`): “6 files will go: 1 print + 5 finish”.
+
+**Several pieces sent together** (cards 4, 21 and 23 of the admin-panel direction, live): **a piece with finishes
+is not barred from it.** Under that piece's own heading (`p.q-pick-fh`, today's), after its print ticks, its finish
+files are listed in the same no-tick `ol.pass-lines` (number, mark, name, tail). «لمين؟» then offers the makers
+that do all the work of every ticked piece (today's rule, now counting the finish kinds); a piece nobody there can
+do whole is named in today's place for a piece that cannot go, with the way out “send it on its own”. The one
+message carries each piece's order-of-work block under that piece's lines (4.3). If any file of any piece cannot
+be made, nothing is sent, and the error names the piece and the pass. Its length is the main chat's point 9.
 
 **The day** (`houses.due`, `houses.custDay`): unchanged. If the picked maker's finish prices carry extra working
-days (section 7), one hint under the field: “Their list adds 2 working days for the finishes”. It is a hint; the
-day is still the one agreed and typed.
+days (section 7), one hint under the field, a second `small.muted.send-custday`: “Their list adds 2 working days
+for the finishes”. It is a hint; the day is still the one agreed and typed.
 
 **The sample tick** (`houses.needsSample`): unchanged, never ticked by itself.
 
-**The blanks block** (`wh.sd.*`): unchanged. For item B it lists «كارت أسود للفولدرات» × 1,000 when the card is
-ours; when the maker brings it, today's `wh.sd.nothing`.
+**The blanks block** (`.whm .whs-block`, `wh.sd.*`): unchanged. For item B it lists «كارت أسود للفولدرات» × 1,000
+when the card is ours; when the maker brings it, today's `wh.sd.nothing`.
 
 **The button**: today's `houses.sendNow` / `wh.sd.sendAnd`. While sending: `houses.sending`. After: today's
-`houses.sentWhatsApp` / `houses.sentDone` and the `.send-msg` line.
+`houses.sentWhatsApp` / `houses.sentDone`. Errors beside the button in today's `span.small.send-msg`.
 
 ### 4.3 The message to the maker (WhatsApp and email, `src/dispatch.js`)
 
 The message keeps today's lines (order, product, code, colour/size, method, options, quantity, due day, sample,
-files with their links, how long the links last). Today's single gloss line is replaced by this block, in the
+files with their links, how long the links last). On a black folder today's “Print method” line reads “Finishes
+only, no printing” (the short form of 4.1's row), never “Paper printing”.
+
+**The pictures of it** (d15 to d17, d23) are drawn as card 21 and #337's r14 were: a phone's message bubble built
+from the real text of `src/dispatch.js`, the new lines marked with dashed marks and a legend outside the bubble. No
+dashboard part applies.
+
+**Right to left: a left-to-right mark (U+200E) goes before each file tail in the Arabic message**, as today's
+message already does for codes and thread colours (`src/dispatch.js` 300, 370). Without it the line «الملف اللي
+آخره _02_SPOTUV» is shown as `SPOTUV_02_`, a tail that matches no file. The Arabic blocks below carry the mark
+(it cannot be seen), and the mock-up must put it in. «لمعة بارزة 3D» and «K100» are safe as they are. Today's single gloss line is replaced by this block, in the
 message's language. Arabic digits in Arabic; file endings stay Latin.
 
 Item A, one maker (Arabic, then English):
@@ -231,11 +305,11 @@ Item A, one maker (Arabic, then English):
 ```
 ترتيب الشغل:
 ١. الطباعة
-٢. لمعة مسطّحة (سبوت يو في): الملف اللي آخره _02_SPOTUV
-٣. لمعة بارزة 3D (سبوت يو في بارز): الملف اللي آخره _03_RAISEDGLOSS
-٤. فويل بارز ذهبي (فويل 3D): الملف اللي آخره _04_RAISEDFOIL-GOLD
-٥. فويل بارز فضي (فويل 3D): الملف اللي آخره _05_RAISEDFOIL-SILVER
-٦. بصمة فويل هولوجرام (هوت فويل): الملف اللي آخره _06_HOTFOIL-HOLO
+٢. لمعة مسطّحة (سبوت يو في): الملف اللي آخره ‎_02_SPOTUV
+٣. لمعة بارزة 3D (سبوت يو في بارز): الملف اللي آخره ‎_03_RAISEDGLOSS
+٤. فويل بارز ذهبي (فويل 3D): الملف اللي آخره ‎_04_RAISEDFOIL-GOLD
+٥. فويل بارز فضي (فويل 3D): الملف اللي آخره ‎_05_RAISEDFOIL-SILVER
+٦. بصمة فويل هولوجرام (هوت فويل): الملف اللي آخره ‎_06_HOTFOIL-HOLO
 ٧. القص
 ملفات التشطيب: كل ملف صفحة واحدة، أسود K100، بنفس مقاس ومكان صفحة الطباعة. الأسود = مكان التشطيب.
 من غير تشطيب في آخر ٣ مم من الحواف.
@@ -263,9 +337,9 @@ Item B, the black folder:
 الكارت الأسود: من عندنا، ١٬٠٠٠ كارت رايحين مع الشغلانة.
 ترتيب الشغل:
 ١. السلوفان المط
-٢. لمعة بارزة 3D (سبوت يو في بارز): الملف اللي آخره _02_RAISEDGLOSS
-٣. بصمة فويل ذهبي (هوت فويل): الملف اللي آخره _03_HOTFOIL-GOLD
-٤. بصمة فويل أبيض (هوت فويل): الملف اللي آخره _04_HOTFOIL-WHITE
+٢. لمعة بارزة 3D (سبوت يو في بارز): الملف اللي آخره ‎_02_RAISEDGLOSS
+٣. بصمة فويل ذهبي (هوت فويل): الملف اللي آخره ‎_03_HOTFOIL-GOLD
+٤. بصمة فويل أبيض (هوت فويل): الملف اللي آخره ‎_04_HOTFOIL-WHITE
 ٥. التقطيع والتطبيق: ملف «القطعة كلها مفرودة»
 ملفات التشطيب: كل ملف صفحة واحدة، أسود K100، بمقاس القطعة مفرودة. الأسود = مكان التشطيب.
 من غير تشطيب في آخر ٣ مم من الحواف، ولا على الطيّة.
@@ -294,12 +368,15 @@ A plan step (5.3) sends today's stage line, then only its own lines, with what i
 المرحلة ٢ من ٢.
 اتعمل قبل كده على الورق: الطباعة، لمعة مسطّحة، لمعة بارزة 3D، فويل بارز ذهبي، فويل بارز فضي.
 المطلوب منكم:
-٦. بصمة فويل هولوجرام (هوت فويل): الملف اللي آخره _06_HOTFOIL-HOLO
+٦. بصمة فويل هولوجرام (هوت فويل): الملف اللي آخره ‎_06_HOTFOIL-HOLO
 ٧. القص
 ```
 
 - The trade name in brackets is the `.sub` name of `names.md`: it is the maker's own word, so it goes to the maker.
 - The files list at the end (today's `• {label}: {url}` lines) follows the same numbers and the same order.
+- Several pieces in one message (today's `whatsappTextMany`): each piece's own lines are followed by its own
+  order-of-work block; the rules lines (“Finish files: each is one page…”, the edge band) are said once, at the
+  end.
 - The band's number is the setting the editor checked the design against (`edgeMm`, 3 mm today; the
   customer's-side spec 6.2 keeps the product's safe line where it is larger). Other limits (a band along a fold, the height of the raised
   gloss, lamination under a finish) are written only when the printer's test gives them (12.3); today's line about
@@ -313,19 +390,21 @@ A plan step (5.3) sends today's stage line, then only its own lines, with what i
 | State | Job card | Send panel |
 |---|---|---|
 | **Loading** | today's panel skeleton; the finish rows show their names at once (they come with the item) and the pictures load after | `pr.s.loading` for the makers, `wh.sd.loading` for the blanks, as today |
-| **Partly loaded** | a row whose picture has not come yet shows its name, file name and buttons; the picture's place stays empty at its final size (no jump) | makers shown before prices: the price cell empty until it comes, as today |
+| **Partly loaded** | a row whose picture has not come yet shows its name, file name and buttons; the picture's place stays empty at its final size, 52 × 52 (no jump) | makers shown before prices: the price cell empty until it comes, as today |
 | **Ready (success)** | every row has its picture, coverage and two buttons | the count line shows; the button is live once a maker is picked (`pr.s.pickFirst` before) |
-| **Not ready: a file is being made** | on that row, in place of the buttons: “Making the file…” (today's `.na-note`); the other rows work | the send does not wait for the pictures: the server makes every file at the send |
-| **A file failed** | on that row: “This file wasn't made.” + «جرّب تاني»; the other rows work | after «إرسال»: nothing is sent; beside the button (today's error place): “The file for “Hot foil, holographic” could not be made, so nothing was sent. Try again.” |
-| **A pass with no shape** (coverage 0: should never pass the editor's checks) | on that row: “No shape for this finish on the design. Open the design, or send it back to Review.” with today's `rv.shopEdit` and `back.open` | the send is refused with the same sentence |
-| **Empty** (an item with no finish) | no pill, no new rows, no finish block: the card is exactly today's | exactly today's |
+| **Not ready: a file is being made** | **in that row's buttons' place**, at the buttons' height: today's `.spinner` and “Making the file…”; the other rows work. Never a `.na-note` a row: five notes would bury the list | the send does not wait for the pictures: the server makes every file at the send |
+| **A file failed** | in the same place, in the “bad” ink with its words: “This file wasn't made.” + «جرّب تاني» (`.btn.btn-sm`); the other rows work | after «إرسال»: nothing is sent; beside the button (today's `.send-msg`): “The file for “Hot foil, holographic” could not be made, so nothing was sent. Try again.” |
+| **A pass with no shape** (coverage 0: should never pass the editor's checks) | in the same place: “No shape for this finish on the design. Open the design, or send it back to Review.” with today's `rv.shopEdit` and `back.open` buttons | the send is refused with the same sentence |
+| **Empty** (an item with no finish) | no count pill, no new rows, no finish block: the card is exactly today's | exactly today's |
 | **Not approved yet** | downloads answer 409: today's toast `rv.notApproved` | today's `notApproved` error |
-| **Server errors at send** (today's, unchanged wording, `src/i18n.js`) | | `orderCancelled`, `notPaidYet`, `houseNoFiles`, `fileBeingReplaced`, `notApproved`, `planJob`, `jobMoved`, `planBefore`, `houseNotFound`, `houseChannel`, `houseNoEmail`, `houseNoWhatsApp`, `emailOff`, `houseEmailFailed`; new: `finishFileFailed`, `finishNoHouse` |
+| **Server errors at send** (today's, unchanged wording, `src/i18n.js`) | | `orderCancelled`, `notPaidYet`, `houseNoFiles`, `fileBeingReplaced`, `notApproved`, `planJob`, `jobMoved`, `planBefore`, `houseNotFound`, `houseChannel`, `houseNoEmail`, `houseNoWhatsApp`, `emailOff`, `houseEmailFailed`; new: `finishFileFailed`, `finishFileFailedPiece`, `finishNoHouse`, `finishEmpty` |
+| **Nobody does all of it** | | the panel's own warning (`p.notice.warn.small`) with «ضيف مرحلة»; no card can be picked; the button stays `pr.s.pickFirst` (d12; drawn last, question M1) |
 | **Download failed** | today's toast `admin.downloadFailed` | |
 | **No permission** | without `files`: rows show names and pictures, no download buttons (as today's print files). Without `production`: no send button. Without amounts: no prices anywhere | the panel does not open |
 | **Offline** | today's `msg.network` toast on any button; what is on screen stays | `msg.network` beside the button; nothing sent; her choices stay |
-| **Biggest case** | item A: 1 print file + 5 finish rows on one side, at 360: one row a line group (number + name on the first line, file name on the second, coverage and buttons on the third); the file name wraps at the underscores, never cut | 6 files; a maker card with a missing-price line for two passes; the longest pass names (“Hot foil, holographic” / «بصمة فويل هولوجرام») on one line at 360 |
-| **Black folder** | no print block; the note; 3 finish rows, each with its two panels' coverage; the guide block; the blank row in the spec | the guide ticked and locked; 3 finish files; the blanks block with the black card |
+| **Biggest case** | item A: 1 print file + 5 finish rows on one side, at 360 (d02): picture, then number + name on one line, the file name on two lines broken after an underscore, the coverage, the two buttons side by side under them; one row is about 155 px, five a little over one screen | Management at 360 (d55): 6 files; the picked maker's card with its sum, the split line and a missing-price line for two passes under the card's grid; the longest pass names (“Hot foil, holographic” / «بصمة فويل هولوجرام») on one line |
+| **Black folder** | «طباعة» tag replaced by “Black card · no printing”; the method row's own sentence; no print block; the note; 3 finish rows, each with its two panels' coverage; the guide block; the blank row in the spec | one list: the guide as its first line (no number, no tick), then 3 finish files; the blanks block with the black card |
+| **Several pieces together** | | each ticked piece's group: its heading, its print ticks, then its finish files as the same no-tick list (4.2) |
 
 ### 4.5 Wording
 
@@ -346,7 +425,9 @@ count is the customer's-side `finish.count.*` (تشطيب واحد، تشطيب�
 | `job.order.cut` | Cutting | القص |
 | `job.order.cutFold` | Cutting and folding | التقطيع والتطبيق |
 | `job.finFiles` | Finish files: {side} | ملفات التشطيب: {side} |
-| `job.finFiles.help` | One file for each finish and each foil colour. Black = where the finish goes. | ملف لكل تشطيب ولكل لون فويل. الأسود = مكان التشطيب. |
+| `job.finFiles.help` | One file for each finish and each foil colour. Black = where the finish goes. The PDF is the recommended one. | ملف لكل تشطيب ولكل لون فويل. الأسود = مكان التشطيب. ملف الـ PDF هو الموصى به. |
+| `process.withFinish` | The finishes go as mask PDFs, one for each finish and foil colour. | والتشطيبات بتتبعت ملفات ماسك PDF، ملف لكل تشطيب ولكل لون فويل. |
+| `process.finishOnly` | Finishes only, no printing. Use the mask PDFs; the flat file is the cutting and folding guide. | تشطيبات بس، من غير طباعة. استخدم ملفات الماسك PDF؛ وملف القطعة المفرودة دليل التقطيع والتطبيق. |
 | `job.finFile.cover` | covers {pct}% of the {side} | بيغطي {pct}٪ من {side} |
 | `job.finFile.cover2` | {a} {pa}% · {b} {pb}% | {a} {pa}٪ · {b} {pb}٪ |
 | `job.order.lam` | Lamination: {kind} | السلوفان: {kind} |
@@ -361,6 +442,7 @@ count is the customer's-side `finish.count.*` (تشطيب واحد، تشطيب�
 | `fmt.mask-png` | Mask PNG | ماسك PNG |
 | `send.grp.print` | Print files | ملفات الطباعة |
 | `send.grp.finish` | Finish files (all of them always go) | ملفات التشطيب (بتتبعت كلها دايمًا) |
+| `send.grp.always` | Files (all of them always go) | الملفات (بتتبعت كلها دايمًا) |
 | `send.count.one` | 1 file will go | ملف واحد هيتبعت |
 | `send.count.two` | 2 files will go | ملفين هيتبعتوا |
 | `send.count.few` | {n} files will go: {split} | {n} ملفات هتتبعت: {split} |
@@ -373,10 +455,11 @@ count is the customer's-side `finish.count.*` (تشطيب واحد، تشطيب�
 | `send.finDays.few` | Their list adds {n} working days for the finishes | قايمة أسعارها بتزوّد {n} أيام شغل للتشطيبات |
 | `send.finDays.many` | Their list adds {n} working days for the finishes | قايمة أسعارها بتزوّد {n} يوم شغل للتشطيبات |
 | `pr.s.whoAll` | The printers & workshops that do all of this item's work | المطابع والورش اللي بتعمل كل شغل القطعة دي |
-| `pr.s.lacks` | {house} doesn't do: {list} | {house} مش بتعمل: {list} |
+| `pr.s.othersAll` | They make this product, but not all of its work: {list} | بتعمل المنتج ده بس مش كل شغله: {list} |
+| `pr.s.pieceAlone` | No printer or workshop here does all of “{piece}”. Send it on its own. | مفيش مطبعة أو ورشة هنا بتعمل كل شغل «{piece}». ابعتها لوحدها. |
 | `pr.s.noneAll` | No printer or workshop does all of it. Split it into steps in the work plan. | مفيش مطبعة أو ورشة بتعمل الشغل ده كله. قسّمه مراحل في خطة الشغل. |
-| `pr.s.priceSum` | Price of this job: {total} (printing {print} + finishes {fin}) | سعر الشغلانة دي: {total} (طباعة {print} + تشطيبات {fin}) |
-| `pr.s.priceFin` | Price of this job: {total} (finishes only) | سعر الشغلانة دي: {total} (تشطيبات بس) |
+| `pr.s.priceSplit` | printing {print} + finishes {fin} | طباعة {print} + تشطيبات {fin} |
+| `pr.s.priceFin` | finishes only | تشطيبات بس |
 | `pr.s.noPricePass` | No price in their list for: {list} | مفيش سعر في قايمتها لـ: {list} |
 
 Server words (`src/i18n.js`, new):
@@ -384,6 +467,7 @@ Server words (`src/i18n.js`, new):
 | Key | English | Arabic |
 |---|---|---|
 | `finishFileFailed` | The file for “{pass}” could not be made, so nothing was sent. Try again. | ملف «{pass}» ما اتعملش، فمفيش حاجة اتبعتت. جرّب تاني. |
+| `finishFileFailedPiece` | The file for “{pass}” of {piece} could not be made, so nothing was sent. Try again. | ملف «{pass}» بتاع {piece} ما اتعملش، فمفيش حاجة اتبعتت. جرّب تاني. |
 | `finishNoHouse` | {house} doesn't do “{pass}”. Choose another, or split the work in the work plan. | {house} مش بتعمل «{pass}». اختار غيرها، أو قسّم الشغل في خطة الشغل. |
 | `finishEmpty` | “{pass}” has no shape on the design. Open the design, or send it back to Review. | «{pass}» مالوش شكل في التصميم. افتح التصميم، أو رجّعه للمراجعة. |
 
@@ -392,7 +476,8 @@ Message words (`src/dispatch.js`, the `T` table, new; the blocks in 4.3 are buil
 | Word | English | Arabic |
 |---|---|---|
 | order of work | Order of work: | ترتيب الشغل: |
-| a pass line | {n}. {pass} ({trade}): the file ending {tail} | {n}. {pass} ({trade}): الملف اللي آخره {tail} |
+| a pass line | {n}. {pass} ({trade}): the file ending {tail} | {n}. {pass} ({trade}): الملف اللي آخره {tail} (with a left-to-right mark, U+200E, before {tail}) |
+| the method line, no print | Finishes only, no printing | تشطيبات بس، من غير طباعة |
 | the files' rule | Finish files: each is one page, black K100, the same size and position as the print page. Black = where the finish goes. | ملفات التشطيب: كل ملف صفحة واحدة، أسود K100، بنفس مقاس ومكان صفحة الطباعة. الأسود = مكان التشطيب. |
 | the files' rule, no print | Finish files: each is one page, black K100, the size of the piece laid flat. Black = where the finish goes. | ملفات التشطيب: كل ملف صفحة واحدة، أسود K100، بمقاس القطعة مفرودة. الأسود = مكان التشطيب. |
 | the edge band | No finish within {mm} mm of the edges. | من غير تشطيب في آخر {mm} مم من الحواف. |
@@ -406,7 +491,8 @@ Message words (`src/dispatch.js`, the `T` table, new; the blocks in 4.3 are buil
 
 `{n}` in “black card, ours” is a counted phrase with its unit in four forms (`wh.unit.card.*`, section 9.4).
 
-Reused as they are: `houses.send`, `pr.s.who`, `pr.s.price`, `pr.s.noPrice`, `pr.s.loading`, `pr.s.pickFirst`,
+Reused as they are: `houses.send`, `pr.s.who`, `pr.s.price` (the sum, in the cell as today), `pr.s.noPrice`, `pr.s.others` (its
+form, for one kind), `pr.s.loading`, `pr.s.pickFirst`, `proc.print`, `process.paper`, `finish.count.*`,
 `houses.via`, `houses.files`, `houses.due`, `houses.custDay`, `houses.needsSample`, `houses.note`,
 `houses.sendNow`, `houses.sending`, `houses.sentWhatsApp`, `houses.sentDone`, `houses.sentLine`, `admin.files`,
 `admin.recommended`, `admin.foldFiles`, `fmt.pdf`, `fmt.pdf-marks`, `fmt.png`, `fmt.fold-pdf`, `admin.method`,
@@ -418,116 +504,146 @@ gloss line.
 
 ## 5. Part (b): one maker or several
 
-**Who.** Operations and Management (`production`), in today's «خطة الشغل» card (`.plan-card`) and its editor
-(`dialog.plan-dlg`).
+**Who.** Operations and Management (`production`), in today's «خطة الشغل» card (`section.na-card.plan-card`) and
+its editor (`dialog.ask-form.plan-dlg`).
 
-### 5.1 Does today's work plan fit as it is? No, in four places
+**Everything in this part beyond the default (5.2's first line) depends on question M1** and its frames are drawn
+last (chief of staff's ruling 9).
+
+### 5.1 Does today's work plan fit as it is? Nearly: one word and three rules are missing
 
 Checked in `src/plans.js`, `src/printers.js`, `src/finance.js` and `public/js/admin.js` (section 11):
 
-1. **No finish kind exists.** A step's method comes from today's method names (`STEP_PROCESSES`), a maker is
-   ticked per product for those same kinds (`kindsOf`, `HOUSE_PROCESSES`), and none of them is a finish. So the
-   dashboard cannot say “Al Salam does hot foil”, and the plan cannot have a hot foil step.
-2. **One method per step, five steps at most.** Item A has printing and five passes: six things. One step each
-   would need six steps (`MAX_STEPS = 5`) and six trips back to us, when in real life one maker does several
-   passes in one visit.
+1. **No finish kind exists.** A step's kind comes from today's method names (`STEP_PROCESSES`; its word on screen
+   is `fin.hp.m.<kind>`), a maker is ticked per product for those same kinds (`kindsOf`, `HOUSE_PROCESSES`), and
+   none of them is a finish. So the dashboard cannot say “Al Salam does hot foil”, and the plan cannot have a hot
+   foil step.
+2. **A step already carries several things.** Today a step is one kind and a list of sides
+   (`src/plans.js` 83-87); the editor has the several-can-be-on chips for them («على:»), the plan card prints them
+   under the step's name, a step's send takes only its own files, and today's gloss mask is already one of the
+   item's sides. So passes fit as **more entries in the list a step already has**: no new field on screen, and
+   **five steps stay enough**, because steps are visits, not passes. What is missing is three rules (5.2).
 3. **A redo touches one step only.** Today a redo sends the same pieces to the same step again. A finish spoiled at
    a second workshop spoils the printed sheets: the printing has to be done again too, and today's plan has no way
-   to say that.
-4. **No cutting step.** If the finishing is done elsewhere, somebody still trims the letterheads, or cuts, folds
-   and glues the folders, after the last finish. Today's steps have no such kind.
+   to say that. This is the largest change of the part (5.4), and it stands or falls with M1 and M3.
+4. **Who cuts.** If the finishing is done elsewhere, somebody still trims the letterheads, or cuts, folds and
+   glues the folders, after the last finish. Today's steps have no such kind, and **none is drawn here** (5.2).
 
 What already fits and is kept: steps in a fixed order, each step coming back to us and being checked before the
 next («كل مرحلة ترجع عندنا قبل اللي بعدها»), one trip, one day, one sample tick and one charge per step, the
 maker paying for its mistake by default.
 
-### 5.2 What we propose
+### 5.2 What we propose (the smaller change; chief of staff's ruling 10)
 
 **The default is one maker for everything**, with no plan: the item goes as a whole (3.1). The plan is opened only
 when a finish is done somewhere else.
 
-- **A step is one visit to one maker.** Its kind is today's «طباعة ورق» (`process.paper`), or the new
-  «تشطيبات» / “Finishes”.
-- **In the plan editor**, a step of either kind shows chips «التشطيبات في المرحلة دي:» with the item's passes
-  (`.na-chips`, several can be on). A print step may carry passes (the printer does them in the same visit); a
-  “Finishes” step carries passes only. A pass already in another step shows off with “in step 1”. Today's «على:»
-  side chips stay for products with more than one side.
-- **Every pass is in exactly one step.** Saving with a pass left out is refused with its name.
-- **The order of work does not change** (4.1): a step can only take passes that come after the earlier steps'
-  passes. Item A in two steps: step 1 printing + passes 2 to 5 at Al Nour; step 2 pass 6 + cutting at Al Salam.
-- **Cutting (and folding) is done by the last maker**, and the message says so in its last line. For folders, when
-  the last step is a “Finishes” step at a workshop that cannot cut and fold, a last step «تقطيع وتطبيق» /
-  “Cutting and folding” is added (a new step kind with no file but the guide). This needs the main chat and
-  Research: 12.1 point 4.
+- **One new step kind: «تشطيبات» / “Finishes”**, one more `option` in the step's `select`, beside today's «طباعة
+  على الورق» (`fin.hp.m.paper`). A step is one visit to one maker.
+- **In the plan editor** (`fieldset.plan-ed-steps`, `.plan-ed-step`), a step shows two labelled rows of the same
+  chip, `label.check-chip` with its tick box (44 px on a phone): today's «على:» for the sides, and «التشطيبات في
+  المرحلة دي:» for the passes. A print step may carry passes (the printer does them in the same visit); a
+  “Finishes” step carries passes only.
+- **Passes taken by another step are not repeated as greyed chips.** Each step shows chips only for its own passes
+  and the ones still free; the others are one `.muted.small` line under the step: «في مراحل تانية: لمعة مسطّحة
+  (١)، لمعة بارزة 3D (١)».
+- **Three rules**, checked on saving (`p.na-note.bad[data-pe-msg]`, `role="alert"`, right above the buttons):
+  every pass is in exactly one step; the order of work is kept (a step takes only passes that come after the
+  earlier steps' passes); printing is the first step. Item A in two steps: step 1 printing + passes 2 to 5 at Al
+  Nour; step 2 pass 6 at Al Salam.
+- **«تقطيع وتطبيق» is not a step kind here.** What this spec assumes instead: **the last maker in the plan cuts
+  (and folds and glues), and its message's last line says so** («٧. القص» / «٥. التقطيع والتطبيق»). If the last
+  workshop cannot, the team orders the steps so that a maker who can comes last, or keeps the work at one maker.
+  Whether that always works for folders is flagged for the Research chat (12.3 point 6).
 - **A black folder** has no print step: its first step is a “Finishes” step.
-- **Makers per product** («المطابع والورش» of a product, today's form `pr.f.*`, «بتعمل إيه للمنتج ده»): four new
-  ticks for letterheads and folders only, named by the full finish names: «لمعة مسطّحة», «لمعة بارزة 3D», «فويل
-  بارز», «بصمة فويل». **Per finish, not per foil colour**: a maker that does hot foil does its colours; a colour
-  it does not stock shows as a pass with no price in its list (section 7), which is enough.
-- **The plan card** (`.plan-card`): each step's cell (`.plan-cell`) names its passes in short form under the
-  step's name; today's states («مستنية المرحلة ١ ترجع», sent, back, «سليمة ✓») unchanged.
+- **Makers per product** («المطابع والورش» of a product, today's form `pr.f.*`, «بتعمل إيه للمنتج ده»,
+  `.pr-kinds` > `label.check-chip`): four new ticks for letterheads and folders only, under one small label line
+  («تشطيبات»), named by the full finish names: «لمعة مسطّحة», «لمعة بارزة 3D», «فويل بارز», «بصمة فويل».
+  **Per finish, not per foil colour**: a maker that does hot foil does its colours; a colour it does not stock
+  shows as a pass with no price in its list (section 7), which is enough.
+- **The plan card**: a step's passes are written in the step's header, **`.plan-step`** (`b` = the step's name,
+  `small` = what it does, where today's sides already are), in short form, never inside the job's box
+  (`.plan-cell`): a waiting box is dimmed, and the names must stay readable. Today's states («مستنية المرحلة ١
+  ترجع», sent, back, «سليمة ✓») unchanged.
+
+How the passes are stored in a step is the main chat's (12.1 point 1); the picture is the same either way.
 
 ### 5.3 Sending a step
 
 Today's `plan.sendTitle` panel, with 4.2's rules: «لمين؟» offers the makers that do all of **this step's** work;
-only this step's files go; the other passes are muted with their step; the message is the step form of 4.3.
+only this step's files go; the other passes are muted lines with their words; the message is the step form of 4.3.
 
 ### 5.4 A problem in a later step
 
-Today's problem form (`dialog.ask-form`, `house.redoAsk`) gets two additions (also used in section 10):
+The problem form is **the dialog #337 is changing** (`docs/uiux/work/2026-12-05-remake-which-pieces/`: «اعملها
+تاني» by piece), not today's: its pieces field first, its who-pays words (`house.paysHouse` when a blank of ours
+was spoiled: item B's black card; `house.paysHouseNoBlank` when none was: item A, whose paper is the printer's),
+and its rule that the dialog keeps to the screen with its two buttons at the foot. Two fields are added to it
+(also used in section 10):
 
-- «المشكلة في إيه؟» / “Where is the problem?”: chips, one for printing, one per pass, cutting, the count; several
-  can be on. It is recorded with the job so the maker's record and the charge can name the pass.
-- in a plan, on any step after the first: «إيه اللي هيتعاد؟» / “What has to be made again?”:
-  “This step only (the sheets from the earlier steps are fine)”, picked first; or “From the first step (the
-  printed sheets are spoiled)”. The second reopens every earlier step for the same quantity.
+- «المشكلة في إيه؟» / “Where is the problem?”: several can be on, so a new `askForm` field type **`checks`**
+  (a `fieldset` with its `legend` and `label.check-chip` items): one for printing, one per pass, cutting, the
+  count. It is recorded with the job so the maker's record and the charge can name the pass. Nothing ticked:
+  “Choose where the problem is.” in today's `.ask-form-msg`.
+- in a plan, on any step after the first: «إيه اللي هيتعاد؟» / “What has to be made again?”, one of two, the same
+  radio field as today's `paysField` (`.ask-radios`): “This step only (the sheets from the earlier steps are
+  fine)”, picked first; or “From the first step (the printed sheets are spoiled)”. The second reopens every
+  earlier step for the same pieces.
 
-Who pays for the earlier steps' second run is question M3; the form itself keeps today's «على حساب مين؟»
-(`house.paysWho`: the maker by default; «علينا إحنا» for Management only).
+Who pays for the earlier steps' second run is question M3; the form keeps «على حساب مين؟» (`house.paysWho`: the
+maker by default; «علينا إحنا» for Management only).
 
 ### 5.5 Screens × states
 
 | State | Plan card (in the job card) | Plan editor |
 |---|---|---|
-| **Empty (default)** | “Sent as a whole to one printer or workshop: the printing and all the finishes. If a finish is done somewhere else, add a step.” + «ضيف مرحلة», «قسّم الكمية» as today | |
+| **Empty (default)** | “Sent as a whole to one printer or workshop: the printing and all the finishes. If a finish is done somewhere else, add a step.” (`p.muted.small`) + «ضيف مرحلة», «قسّم الكمية» as today (`.plan-start`) | |
 | **Loading** | today's | the dialog opens filled from the item at once |
-| **Editing** | | steps with their kind and pass chips; today's parts table under them |
-| **Error: a pass in no step** | | under the steps (today's error place): “Hot foil, holographic isn't in any step. Put it in a step.”; nothing saved |
+| **Editing** | | steps with their kind, their two rows of chips and the “in other steps” line; today's parts table under them |
+| **Error: a pass in no step** | | above the buttons (today's error place): “Hot foil, holographic isn't in any step. Put it in a step.”; nothing saved |
 | **Error: order broken** | | “Printing is the first step.” or “A step can't take a finish that comes before the last step's finishes.” |
-| **Error: no maker for a step** (at send) | | the send panel's `pr.s.noneAll` for that step |
+| **Error: a “Finishes” step with no pass** | | “Choose at least one finish for this step.” |
+| **Error: no maker for a step** (at send) | | the send panel's warning for that step (4.2) |
 | **Server errors** (today's) | `planBefore`, `jobMoved`, `planJob` on send | `planSteps` (more than five steps), `houseDue` |
-| **Success** | the grid shows the steps with their passes; toast `plan.saved` | closes |
-| **Not ready** | a step waiting: «مستنية المرحلة ١ ترجع» (`plan.waitStep`), its send button off | a step already sent cannot be changed (today's rule) |
+| **Success** | each step's header names its passes; toast `plan.saved` | closes |
+| **Not ready** | a step waiting: «مستنية المرحلة ١ ترجع» (`plan.waitStep`), its box dimmed as today, its send button off; its passes stay readable in the step's header | a step already sent cannot be changed (today's rule) |
 | **No permission** | without `production`: the card is read-only, no buttons (as today) | does not open |
 | **Offline** | `msg.network` toast; the plan on screen stays | `msg.network` in the dialog; her edits stay |
-| **Biggest case** | item A in three steps (printing + 2 passes · 2 passes · 1 pass + cutting) at 360: one step under the other, the pass names in short form wrapping to two lines | six pass chips wrap to three rows at 360; each chip 44 px high |
+| **Biggest case** | item A in three steps (printing + 2 passes · 2 passes · 1 pass) at 360 (d59): the card stacks, each step's header then its box, each box tagged «المرحلة ٢» (`.plan-cell-tag`); the pass names in the header wrap freely | at 360 a chip is about 140 px, one or two a row: five chips take three or four rows in the step that has them; the error line sits right above the buttons, so they are seen together |
 
 ### 5.6 Wording
 
 | Key | English | Arabic |
 |---|---|---|
-| `process.finishes` | Finishes | تشطيبات |
-| `process.cutfold` | Cutting and folding | تقطيع وتطبيق |
+| `fin.hp.m.finishes` (the step's kind) | Finishes | تشطيبات |
+| `fin.hp.m.spotuv` (a maker's tick, a price line's finish) | Flat gloss | لمعة مسطّحة |
+| `fin.hp.m.raisedgloss` | 3D raised gloss | لمعة بارزة 3D |
+| `fin.hp.m.raisedfoil` | Raised foil | فويل بارز |
+| `fin.hp.m.hotfoil` | Hot foil | بصمة فويل |
+| `pr.f.kindsFinish` (the label line over the four ticks) | Finishes | تشطيبات |
 | `plan.wholeFin` | Sent as a whole to one printer or workshop: the printing and all the finishes. If a finish is done somewhere else, add a step. | هتتبعت كاملة لمطبعة أو ورشة واحدة: الطباعة وكل التشطيبات. لو فيه تشطيب بيتعمل في مكان تاني، ضيف مرحلة. |
 | `plan.wholeFinBlack` | Sent as a whole to one printer or workshop: all the finishes, then cutting and folding. If a finish is done somewhere else, add a step. | هتتبعت كاملة لمطبعة أو ورشة واحدة: كل التشطيبات وبعدها التقطيع والتطبيق. لو فيه تشطيب بيتعمل في مكان تاني، ضيف مرحلة. |
 | `plan.passes` | Finishes in this step: | التشطيبات في المرحلة دي: |
-| `plan.passTaken` | in step {n} | في المرحلة {n} |
+| `plan.passElsewhere` | In other steps: {list} | في مراحل تانية: {list} |
 | `plan.e.passLeft` | {list} isn't in any step. Put it in a step. | {list} مش في أي مرحلة. حطّه في مرحلة. |
 | `plan.e.printFirst` | Printing is the first step. | الطباعة لازم تبقى أول مرحلة. |
 | `plan.e.passOrder` | A step can't take a finish that comes before the last step's finishes. | المرحلة ماينفعش تاخد تشطيب ترتيبه قبل تشطيبات المرحلة اللي قبلها. |
 | `plan.e.finEmpty` | Choose at least one finish for this step. | اختار تشطيب واحد على الأقل للمرحلة دي. |
 | `house.redoWhere` | Where is the problem? | المشكلة في إيه؟ |
 | `house.redoWhere.count` | The count | العدد |
+| `house.redoWhere.need` | Choose where the problem is. | اختار المشكلة في إيه. |
 | `house.redoScope` | What has to be made again? | إيه اللي هيتعاد؟ |
 | `house.redoScope.step` | This step only (the sheets from the earlier steps are fine) | المرحلة دي بس (الورق اللي جاي من المراحل اللي قبلها سليم) |
 | `house.redoScope.all` | From the first step (the printed sheets are spoiled) | من أول مرحلة (الورق المطبوع اتبوّظ) |
-| `house.redoWhere.need` | Choose where the problem is. | اختار المشكلة في إيه. |
 
-Chips in `house.redoWhere` use `job.order.print`, the pass names, `job.order.cut` / `job.order.cutFold`.
+The four finish words are the names of `names.md` (`finish.*`), under the keys the plan and the makers' form read
+(`fin.hp.m.<kind>`, through today's `stepWord` / `kindName`). In `plan.passElsewhere` each name is followed by its
+step's number in brackets. Chips in `house.redoWhere` use `job.order.print`, the pass names, `job.order.cut` /
+`job.order.cutFold`.
 Reused: `plan.title`, `plan.split`, `plan.addStep`, `plan.step`, `plan.steps`, `plan.method`, `plan.on`,
-`plan.waitStep`, `plan.sendTitle`, `plan.save`, `plan.saved`, `plan.ok`, `plan.redo`, `process.paper`,
-`pr.f.kinds`, `pr.f.kindsHelp`, `pr.f.needKind`, `pr.saved`, `pr.sentForApproval`, `house.redoAsk`,
-`house.paysWho`, `house.paysHouse`, `house.paysUs`.
+`plan.waitStep`, `plan.sendTitle`, `plan.save`, `plan.saved`, `plan.ok`, `plan.redo`, `fin.hp.m.paper`,
+`pr.f.kinds`, `pr.f.kindsHelp`, `pr.f.needKind`, `pr.saved`, `pr.sentForApproval`; from #337's spec:
+`house.redoAsk`, `house.paysWho`, `house.paysHouse`, `house.paysHouseNoBlank`, `house.paysUs`, its pieces field.
 
 ---
 
@@ -540,54 +656,68 @@ returns to the list (today's `rvRow` → `rvDetail`).
 ### 6.1 What is added to today's card
 
 Today's card (`rv-*`) shows facts, mock-ups, the artwork per side, the checks, the actions. Today it shows **no
-finish and no coverage at all** (only the checks' sentences). Added:
+finish and no coverage at all** (only the checks' sentences).
 
-1. **Why it is here** (`.rv-reasons`): the new reason “Has finishes: check where each one goes and its foil colour
+**On a phone the decision comes before the proof**: at 900 px and under, today's aside (`.rv-aside`: the checks,
+then the buttons) is moved above the proof column (approved A10). So what the reviewer must read before approving
+goes **in the aside, before the buttons**, and the picture stays in the proof column. Added:
+
+1. **Why it is here** (`ul.rv-reasons` > `li.rv-reason`, the plain amber one; not the violet one, which was the
+   team's gloss and is removed): the new reason “Has finishes: check where each one goes and its foil colour
    before it is made” (question M2), and today's `rv.reason.accepted` when she went on past a warning.
-2. **A facts line** (`.rv-facts`): «التشطيبات: لمعة مسطّحة، لمعة بارزة 3D، فويل بارز ذهبي، فويل بارز فضي،
+2. **The passes box, in the aside, right after today's checks box and before the buttons** (`section.rv-box`;
+   first on a phone, beside the picture on a computer): heading «التشطيبات» with the count, then a **numbered
+   list** (`ol.pass-lines`, the same line the job card, the send panel and «الحسابات» use; not a table): each
+   pass's number in the order of work, the finish mark, its full name, and at the line's end its coverage (“34% of
+   the sheet”; on a folder “front 5% · back 2%”, which drops under the name at 360). The colour is said once: the
+   mark and the name, no colour column and no second dot.
+3. **The accepted warnings** stay in today's checks box (`.rv-checks-box`, `.rv-check`, levels `.rv-lv`), above
+   the passes box. Their ids and sentences are the customer's-side spec's (`pf.finishText`, `pf.finishGap`,
+   `pf.finishMix`, `pf.finishBig`, `pf.finishCover`, `pf.finishWhite`, `pf.blackPhotos`): each sentence already
+   names its finish, so nothing is added to them here. Item A shows two: flat gloss over the coverage warning
+   number, and the seal's small text in hot foil, holographic.
+4. **A facts line** (`dl.rv-facts`): «التشطيبات: لمعة مسطّحة، لمعة بارزة 3D، فويل بارز ذهبي، فويل بارز فضي،
    بصمة فويل هولوجرام» (full names, the order of work). On a black folder also «الورق: كارت أسود» with
    `paper.blackcard.help`.
-3. **A block per side, after today's artwork** (`.rv-art`): «التشطيبات: الأمام» / “Finishes: Front”, showing
-   **what the customer saw on her proof**, with the same two rows of chips (`.na-chips`, one on at a time in each)
-   and the same words (`ux-spec-customer.md` 4.5 and 8.8):
+5. **The picture, in the proof column, after today's artwork** (`figure.rv-art`, its heading as today's
+   `figcaption b`: «التشطيبات: الأمام» / “Finishes: Front”), showing **what the customer saw on her proof**, with
+   the same two rows of chips and the same words (`ux-spec-customer.md` 4.5 and 8.8). Each row is `.na-chips`
+   (one on at a time), a `role="group"` with its label; on a phone each is one line that scrolls sideways, the
+   chosen chip scrolled into view:
    - the view: «التصميم» · «التشطيبات بس» · «التشطيبات فوق التصميم» (picked first here);
    - the finish: «الكل» (picked first) and one chip per pass, which shows that pass alone in the two finish views;
-   - the picture opens large in `.na-zoom`. Each pass is drawn in its own look (the customer's-side spec's, the UI
-     designer's to draw), never told apart by colour alone;
-   - a short table (`.fin-table` look, rows as cards at 360): one row per pass: its number in the order of work,
-     its full name, the foil colour as a small swatch **with its name**, its coverage (“34% of the sheet”; on a
-     folder “front 5% · back 2%”).
-4. **The accepted warnings** stay in today's checks box (`.rv-checks`, levels `rv.level.*`). Their ids and
-   sentences are the customer's-side spec's (`pf.finishText`, `pf.finishGap`, `pf.finishMix`, `pf.finishBig`,
-   `pf.finishCover`, `pf.finishWhite`, `pf.blackPhotos`): each sentence already names its finish, so nothing is
-   added to them here. Item A shows two: flat gloss over the coverage warning number, and the seal's small text in
-   hot foil, holographic.
-5. **On a black folder**: one `.na-note` over the block: “Black card: no ink. Everything on it is a finish.”
-   «التصميم» shows the black card with its finishes; «التشطيبات بس» the shapes alone (as on her proof).
-6. **Removed**: everything about the team placing the gloss (the team's part of the card, its reason, its fee).
+   - the picture sits in today's `.rv-board` (no checkerboard: the views are whole pictures) and opens large with
+     today's zoom. Each pass is drawn in its own look (the customer's-side spec's, the UI designer's to draw),
+     never told apart by colour alone.
+6. **On a black folder**: one neutral `.na-note` over the picture: “Black card: no ink. Everything on it is a
+   finish.” «التصميم» shows the black card with its finishes; «التشطيبات بس» the shapes alone (as on her proof).
+7. **On the list row** (`rvRow`, in its `.rv-line` beside the product): the job card's own pill
+   (`.pill.proc-tag`, “5 finishes”; on a black folder also “Black card · no printing”), so the same fact looks the
+   same on both screens. Not `.na-tag`.
+8. **Removed**: everything about the team placing the gloss (the team's part of the card, its reason, its fee).
 
 The actions (`rvActions`: approve, send back to the customer with a note, open in the editor, replace a file) are
 today's, unchanged. What the reviewer is asked to look at is in the reason's own sentence; there is no new tick
-list.
+list. d25 to d28 are drawn in the phone's order: reasons, checks, passes box, buttons, then the proof.
 
 ### 6.2 Screens × states
 
-| State | What the finishes block shows |
-|---|---|
-| **Empty** (no finish on the item) | the block, the facts line and the reason are not there: today's card |
-| **Loading** | the table at once (names and coverage come with the item); the picture's place at its final size with “Making the finishes' pictures…” |
-| **Partly loaded** | «التصميم» ready, the finish views still coming: their chips show but are off until ready |
-| **Error** | “The finishes' pictures didn't load.” + «جرّب تاني»; the table and the actions still work; today's `rv.loadFailed` when the whole card fails |
-| **Success** | picture + the two rows of chips + table |
-| **Not ready** | an item whose customer has not approved her proof yet is not in «المراجعة» (today's rule) |
-| **Accepted warnings** | the reason `rv.reason.accepted` on top; the checks box open, the accepted ones at level “warning”, each with its pass name |
-| **No accepted warnings** | today's `rv.checksPass` |
-| **No permission** | without `review.view` the tab is not there; without `review.work` the card is read-only (as today) |
-| **Offline** | `msg.network` toast on an action; the card stays |
-| **Biggest case** | item A: 3 view chips, and 6 finish chips (all + 5 passes) that scroll sideways in one row at 360 with the chosen one in view; 5 table rows as cards; 2 accepted warnings |
-| **Black folder** | the note; 4 finish chips (all + 3 passes); 3 rows, each with its two panels' coverage, the foils with the swatches “Gold” and “White” (white needs its name and an outline to be seen: the UI designer's, but the name is the rule) |
-| **Lists** (`rvRow`) | the row's tags gain today's `.na-tag` with the pill text of 4.1 (“5 finishes”) so it can be told from a plain item before opening |
-| **Empty list** | today's `rv.empty` / `rv.mineNone` |
+| State | The passes box (aside) | The picture and its chips (proof column) |
+|---|---|---|
+| **Empty** (no finish on the item) | not there; no facts line, no reason, no pill: today's card | not there |
+| **Loading** | shows at once (names and coverage come with the item) | the picture's place at its final size with today's `.spinner` and “Making the finishes' pictures…” |
+| **Partly loaded** | whole | «التصميم» ready, the finish views still coming: their chips show but are off until ready |
+| **Error** | whole; the actions still work | in the picture's place, in the “bad” ink: “The finishes' pictures didn't load.” + «جرّب تاني» (`.btn.btn-sm`); today's `rv.loadFailed` when the whole card fails |
+| **Success** | the numbered list | picture + the two rows of chips |
+| **Not ready** | an item whose customer has not approved her proof yet is not in «المراجعة» (today's rule) | |
+| **Accepted warnings** | the reason `rv.reason.accepted` on top; the checks box open over the passes box, the accepted ones at level “warning” | |
+| **No accepted warnings** | today's `rv.checksPass` in the checks box | |
+| **No permission** | without `review.view` the tab is not there; without `review.work` the card is read-only (as today) | |
+| **Offline** | `msg.network` toast on an action; the card stays | |
+| **Biggest case** | item A: 5 lines, each on one line at 360 («٦. بصمة فويل هولوجرام» + «٣٪ من الورقة»); 2 accepted warnings over them | 3 view chips, and 6 finish chips (all + 5 passes) in one line that scrolls sideways |
+| **Black folder** | 3 lines, each with its two panels' coverage under the name; the foils told by their marks and names “gold”, “white” | the note; 4 finish chips (all + 3 passes) |
+| **List** (`rvRow`) | the pill(s) of 4.1 on the row | |
+| **Empty list** | today's `rv.empty` / `rv.mineNone` | |
 
 ### 6.3 Wording
 
@@ -603,10 +733,11 @@ list.
 | `rv.fin.loading` | Making the finishes' pictures… | بنجهّز صور التشطيبات… |
 | `rv.fin.failed` | The finishes' pictures didn't load. | صور التشطيبات ما اتحملتش. |
 
+The passes box's heading is `finish.words` («التشطيبات») with `finish.count.*` after it.
 Reused: `rv.proof`, `rv.artwork`, `rv.mockup`, `rv.checks`, `rv.checksPass`, `rv.checksNone`, `rv.level.*`,
 `rv.reason.accepted`, `rv.shopEdit`, `rv.empty`, `rv.mineNone`, `rv.loadFailed`; from the customer's side:
 `gloss.view.art`, `finish.view.only`, `finish.view.over`, `finish.view.all`, `finish.count.*`, `finish.side.*`,
-`pf.finish*`, `pf.blackPhotos`; `job.finFile.cover2`,
+`pf.finish*`, `pf.blackPhotos`; `job.finFile.cover2`, `job.blackcard`,
 `job.finFile.retry`, `paper.blackcard`, `paper.blackcard.help`, the pass and colour names.
 Retired: `rv.reason.glossTeam` and the team-gloss words.
 
@@ -620,22 +751,36 @@ page in the approved direction, card 10). Back: `fin.back`.
 
 ### 7.1 What is added
 
-Inside the same card, under today's table (`table.fin-table.fin-prices`: product, size and method, first side,
-each extra side), a second table of the same kind: **«أسعار التشطيبات» / “Finish prices”**, with its own button
-«سعر تشطيب جديد».
+Inside the same card (`.na-card.fin-prices-card`, inside the page's fold «قايمة أسعارها», card 10), under today's
+table (`table.fin-table.fin-prices`: product, size and method, first side, each extra side), a second table of the
+same kind: **«أسعار التشطيبات» / “Finish prices”**, with its own head (`.fin-st-head`: the title and the button
+«سعر تشطيب جديد», `.btn.btn-sm`) and its note (`p.muted.small.fin-card-note`).
 
-| Column | What it holds |
+**Groups are chips, not folds** (the list is already a fold of the page: no fold inside a fold). In the table's
+head, one row of `.na-chips` (one on at a time): one chip per product and pack that has prices (“Letterhead Paper
+· 5,000 sheets”, its count in the chip's `small`). The table shows the chosen group only. Product and pack are the
+chip, so **inside a group the table has four cells**, which is exactly today's phone card:
+
+| Cell | What it holds |
 |---|---|
-| «المنتج» | letterheads or folders (the only products that take finishes) |
-| «الكمية» / “Pack” | one of the product's packs from 1,000 up (“5,000 sheets”) |
-| «التشطيب» / “Finish” | the full finish name; for a foil finish the colour after it (“Raised foil, gold”), or “any colour” |
-| «السعر للكمية كلها» / “Price for the pack” | one amount for the whole pack, as a quote gives it (the plan: “per pack”) |
-| «أيام شغل زيادة» / “Extra working days” | empty or a whole number; only when the quote adds days |
+| «التشطيب» / “Finish” (bold; the row's first cell, today's `button.fin-link`, opens the line; the finish mark before the name) | the full finish name («فويل بارز») |
+| «لون الفويل» / “Foil colour” (small) | the colour's name for a foil line, or «أي لون» / “Any colour”; empty for the two glosses |
+| «السعر للكمية كلها» / “Price for the pack” | one amount for the whole pack, as a quote gives it (the plan: “per pack”); at the row's end, money through `POD.money` |
+| «أيام شغل زيادة» / “Extra working days” | empty or a whole number, with its label on a phone; only when the quote adds days |
 
-The form (`dialog.ask-form` in today's price form's look): product; pack; finish (the four); foil colour (shows
-only for raised foil and hot foil; white only under hot foil; first choice “Any colour (same price)”, like today's
-«أي طريقة»); price for the whole pack; extra working days (optional) with one line of help. A line for one colour
-wins over the “any colour” line. Buttons: today's «احفظ السعر», «شيل السعر ده».
+Lines sort in the order of work, a foil's colours in the order of `names.md`. For the build file: today's
+`.fin-link` is 32 px high and is the only way into a line; on a phone the name's target is drawn at 44 px.
+
+**The form** is the money screens' own dialog (**`dialog.fin-dlg`**, as today's price form, with `.na-form`; it
+scrolls inside itself on a phone), not `dialog.ask-form`: product and pack (two `select`s side by side; the packs
+follow the product, from 1,000 up); finish (a `select` of the four); foil colour (a `select` that shows only for
+raised foil and hot foil; white only under hot foil; first choice “Any colour (same price)”, like today's «أي
+طريقة»); price for the whole pack (`.fin-in`); extra working days (optional) with one hint line. A line for one
+colour wins over the “any colour” line. Buttons: today's «احفظ السعر», «شيل السعر ده».
+- **One error at a time**, as today's price form: one `p.na-note.bad` above the buttons, focus moved to the field
+  it speaks of. Fixing it and saving again shows the next, if any.
+- The colour is a native `select`: its open list is the phone's own, not ours to draw. d35 shows the field closed
+  on its choice, with the six names written beside the frame. Names only: no swatch can sit in a `select`.
 
 **Each pass is priced on its own**: a job with gold and silver raised foil takes two lines' prices, even when
 both come from one “any colour” line.
@@ -654,16 +799,16 @@ pictures every amount is marked «عينة» / “sample” beside the frame.
 
 | State | The finish prices table | The form |
 |---|---|---|
-| **Empty** | “No finish prices yet. Add what they charge for each finish they do.” (`.na-empty`) + the button | opens empty, the product not chosen |
+| **Empty** | today's «لسه مفيش أسعار» look in this card (`p.muted.fin-allpaid`, not a dashed box inside a card inside a fold): “No finish prices yet. Add what they charge for each finish they do.” + the button; no chips | opens empty, the product not chosen |
 | **Loading** | today's card loading | |
 | **Partly loaded** | today's table can show before this one; its place keeps its height | |
 | **Error on load** | today's `fin.loadFailed` | |
-| **Error in the form** | | under the field, today's place: product, finish, pack, price, days (7.3); a line that already exists: `fin.fp.e.dup`; the server's `badPrices` for anything else |
-| **Success** | toast `fin.hp.saved`; the new line is in its place (by product, pack, the order of work) | closes |
-| **Not ready** | a maker not ticked for any finish (5.2): the table still shows, with one muted line “They aren't set to do any finish yet.” and a link to the product's makers form | |
+| **Error in the form** | | one sentence at a time above the buttons: product, finish, pack, price, days (7.3); a line that already exists: `fin.fp.e.dup`; the server's `badPrices` for anything else |
+| **Success** | toast `fin.hp.saved`; the new line is in its place and its group's chip is the chosen one | closes |
+| **Not ready** | a maker not ticked for any finish (5.2): the table still shows, with one muted line “They aren't set to do any finish yet.” for everybody who sees the list; **the link to the product's makers form shows only to a role with `houses.edit`** (Management here: Finance, who owns the list, has no such right and sees the line without a link) | |
 | **No permission** | without `payables` the card is not shown (as today) | |
 | **Offline** | `msg.network` | `msg.network` in the form; what she typed stays |
-| **Biggest case** | a maker that does everything, for both products, three packs each: up to 2 × 3 × 13 = 78 lines. The table groups by product then pack, each group a `.na-fold` closed by default with its count (“Letterhead Paper · 5,000 sheets (13)”); at 360 the rows are cards (today's `.fin-table` phone form) | |
+| **Biggest case** | a maker that does everything, for both products, three packs each: 6 chips (one line that scrolls sideways on a phone, the chosen one in view), up to 13 lines in a group; at 360 the rows are today's phone cards, about 62 px each | six fields; the dialog scrolls inside itself |
 
 ### 7.3 Wording
 
@@ -674,26 +819,28 @@ pictures every amount is marked «عينة» / “sample” beside the frame.
 | `fin.fp.note` | One price for each finish and each foil colour, for the whole pack. A finish with no price here goes on their account at 0 until you set it. | سعر لكل تشطيب ولكل لون فويل، للكمية كلها. تشطيب من غير سعر هنا بينزل على حسابها بصفر لحد ما تحدده. |
 | `fin.fp.none` | No finish prices yet. Add what they charge for each finish they do. | لسه مفيش أسعار تشطيبات. ضيف سعر كل تشطيب بيعملوه. |
 | `fin.fp.noKinds` | They aren't set to do any finish yet. | لسه مش متحدد إنهم بيعملوا أي تشطيب. |
-| `fin.fp.c.pack` | Pack | الكمية |
+| `fin.fp.setKinds` (the link, `houses.edit` only) | Set what they do | حدد بيعملوا إيه |
+| `fin.fp.groups.aria` | Product and pack | المنتج والكمية |
+| `fin.fp.group` (a chip) | {product} · {pack} | {product} · {pack} |
 | `fin.fp.c.finish` | Finish | التشطيب |
 | `fin.fp.c.price` | Price for the pack | السعر للكمية كلها |
 | `fin.fp.c.days` | Extra working days | أيام شغل زيادة |
+| `fin.fp.anyColourShort` (in the table) | Any colour | أي لون |
 | `fin.fp.pack` | Pack | الكمية |
 | `fin.fp.finish` | Finish | التشطيب |
-| `fin.fp.anyColour` | Any colour (same price) | أي لون (نفس السعر) |
+| `fin.fp.anyColour` (in the form) | Any colour (same price) | أي لون (نفس السعر) |
 | `fin.fp.price` | Price for the whole pack | السعر للكمية كلها |
 | `fin.fp.days` | Extra working days (optional) | أيام شغل زيادة (اختياري) |
 | `fin.fp.days.help` | Only if their quote adds days for this finish. It shows when you send them a job. | بس لو عرض السعر بتاعهم بيزوّد أيام للتشطيب ده. بتظهر وإنت بتبعتلهم شغل. |
-| `fin.fp.group` | {product} · {pack} ({n}) | {product} · {pack} ({n}) |
 | `fin.fp.e.finish` | Choose the finish. | اختار التشطيب. |
 | `fin.fp.e.pack` | Choose the pack. | اختار الكمية. |
 | `fin.fp.e.price` | The price: a number like 1500 or 1500.50. | السعر: رقم زي ١٥٠٠ أو ١٥٠٠٫٥٠. |
 | `fin.fp.e.days` | Days: a whole number, or leave it empty. | الأيام: رقم صحيح، أو سيبه فاضي. |
 | `fin.fp.e.dup` | They already have a price for this finish and pack: change that line instead. | ليها سعر للتشطيب ده بالكمية دي خلاص: عدّل السطر بتاعه. |
 
-Reused: `fin.hp.title`, `fin.hp.note`, `fin.hp.c.product`, `fin.hp.product`, `fin.hp.e.product`, `fin.hp.save`,
-`fin.hp.saved`, `fin.hp.drop`, `foil.colour` and the colour names, the finish names, `fin.back`,
-`fin.loadFailed`, `msg.network`; server `badPrices`, `houseNotFound`.
+Reused: `fin.hp.title`, `fin.hp.note`, `fin.hp.product`, `fin.hp.e.product`, `fin.hp.save`, `fin.hp.saved`,
+`fin.hp.drop`, `foil.colour` (the colour column and the form's field) and the colour names, the finish names
+(`fin.hp.m.<kind>`, 5.6), `fin.back`, `fin.loadFailed`, `msg.network`; server `badPrices`, `houseNotFound`.
 
 ---
 
@@ -714,15 +861,17 @@ Added:
 
 1. In the parts line, one more part in today's pattern: « + تشطيبات {v}» / “ + finishes {v}” (the sum of the
    passes).
-2. Under the item's line, a small folded list (`.na-fold`, closed by default, opened by its title «تكلفة
-   التشطيبات (٥)»): **one read-only line per pass**: the full pass name · the maker · the amount · a small tag
-   saying where the amount came from:
-   - sent: “what the printer or workshop charged” (the job's charge; in today's `acc.src.house` sense);
-   - not sent yet: “from their price list (not sent yet)”, or nothing at all if no maker is picked yet (“no
-     printer or workshop yet”);
-   - sent with no price in the list: today's tag «من غير سعر: حدده» (`fin.j.noPrice`), which opens the maker's
-     job to set it;
-   - remade free: «اتعادت: مش محسوبة تاني» (`fin.j.redo`); remade at our cost: “Remade at our cost: {amount}”.
+2. Right under the item's line, as its sibling, a fold (`details.na-fold`, closed by default; its summary is
+   «تكلفة التشطيبات (٥)»): **one read-only line per pass** (`ol.pass-lines`): the mark and the full pass name ·
+   the maker (its name isolated, `<bdi>`) · the amount at the line's end. Where the amount came from is **plain
+   text** in the secondary ink after the maker, as today's `(acc.src.*)`, not a tag:
+   - sent: “what the printer or workshop charged”;
+   - not sent yet: “from their price list (not sent yet)”; no maker picked yet: one line, “No printer or workshop
+     yet: the finishes' cost shows after it is sent.”
+   The line's **states are today's tags**: «من غير سعر: حدده» (`.na-tag.amber`, `fin.j.noPrice`), «اتعادت: مش
+   محسوبة تاني» (`.na-tag.red`, `fin.j.redo`), «اتعادت» (`.na-tag`, `fin.j.redoCharged`, with “Remade at our
+   cost: {amount}”). A tag is a state, never the button: the way in to set a missing price is a separate
+   `.link-btn` beside the tag, «حدد سعره», which opens the maker's job (8.2).
 3. On a black folder, today's «طباعة {print}» part reads «تقطيع وتطبيق {v}» / “cutting and folding {v}”
    (there is no printing), and the blank part is the black card at what it cost.
 
@@ -731,13 +880,19 @@ places.
 
 ### 8.2 On the maker's account (its jobs)
 
-Today: one charge per trip, a row in the maker's jobs with the amount, tags «اتعادت: مش محسوبة تاني» /
-«اتعادت» / «من غير سعر: حدده», and a form to put the amount right (Finance's change waits for Management's
-approval, as today).
+Today: one charge per trip, a row in the maker's jobs (`button.na-row.fin-jrow`) with the amount, tags «اتعادت:
+مش محسوبة تاني» / «اتعادت» / «من غير سعر: حدده», and **the row's tap opens the job's own dialog** to put the
+amount right (Finance's change waits for Management's approval, as today).
 
-Proposed: **still one charge per trip** (one row, one total, one entry in the books), and the row opens
-(`.na-fold`) into its lines: printing, then one line per pass, each with its amount and, in the form, its own
-field. The total is the sum. A line with no price shows «من غير سعر: حدده».
+Proposed: **still one charge per trip** (one row, one total, one entry in the books).
+- **The row** gains one more `small`: what the job was (“printing + 5 finishes”; on a black folder “3 finishes”).
+  It does not open into a fold: it is a button, and one tap cannot mean two things.
+- **The lines per pass live in the job's dialog**, which the row already opens (`jobDialog`): the read lines in
+  today's `dl.fin-dl` (printing, then one line per pass with the mark and the full name), **one amount field a
+  line** (`.fin-in`), and the total in the dialog's live line (`.fin-live`, read out as it changes). A line with no
+  price shows «من غير سعر: حدده» beside its empty field. Saving is today's (one save for the job; Finance's change
+  waits for approval).
+
 Whether the main chat stores it as one charge with lines (our recommendation: fewer rows, one total to match the
 maker's bill) or one charge per pass is its decision (12.1 point 3); the picture is the same either way.
 
@@ -757,9 +912,10 @@ charges' lines without touching the chart of accounts. The main chat confirms (1
 
 ### 8.4 A remake (today's rules, followed)
 
-- **At the maker's cost** (the default, `house.paysHouse`): the second trip is written with amount 0 and the tag
-  «اتعادت: مش محسوبة تاني»; every pass line of it shows 0. If the black card was ours and was spoiled, it goes on
-  the maker's account as today («والخامة السادة اللي اتبوّظت على حسابها»).
+- **At the maker's cost** (the default): the second trip is written with amount 0 and the tag «اتعادت: مش محسوبة
+  تاني»; every pass line of it shows 0. If a blank of ours was spoiled (item B's black card), it goes on the
+  maker's account as today (`house.paysHouse`); where no blank of ours is in it (item A: the paper is the
+  printer's), the sentence is #337's `house.paysHouseNoBlank`, with no word about a blank.
 - **At our cost** (Management only, `house.paysUs`): the second trip is charged as a new trip, tag «اتعادت»,
   with its lines per pass; what was spoiled goes to waste (5400) as today.
 - **One pass wrong on sheets that are otherwise fine** (e.g. the wrong foil colour): the sheets cannot be used
@@ -769,19 +925,19 @@ charges' lines without touching the chart of accounts. The main chat confirms (1
 
 ### 8.5 Screens × states
 
-| State | The order's cost box | The maker's job row |
+| State | The order's cost box | The maker's job (row and dialog) |
 |---|---|---|
-| **Empty** (no finish) | today's line, no fold | today's row |
+| **Empty** (no finish) | today's line, no fold | today's row and dialog |
 | **Loading** | today's | today's |
 | **Partly loaded** | the item's line first; the fold's count appears with the lines | |
-| **Not ready: not sent yet** | lines from the price list of the maker picked in the plan, tagged “from their price list (not sent yet)”; no maker yet: one line “No printer or workshop yet: the finishes' cost shows after it is sent.” | no row yet |
-| **No price** | the pass's line: «من غير سعر: حدده» | the same tag on the line; the total counts it as 0 |
-| **Success** | all lines from the charge; the parts line's « + تشطيبات» equals their sum | saved: today's toast; Finance: `pr.sentForApproval`-style wait for Management as today's job-cost change |
-| **Error** | today's `fin.loadFailed`; saving the real cost: today's `badAmount` | `badAmount`, `jobChargeGone` |
+| **Not ready: not sent yet** | lines from the price list of the maker picked in the plan, each followed by “from their price list (not sent yet)”; no maker yet: one line “No printer or workshop yet: the finishes' cost shows after it is sent.” | no row yet |
+| **No price** | the pass's line: the tag «من غير سعر: حدده» and the link «حدد سعره» | the row's tag as today; in the dialog that line's field is empty with the tag beside it; the total counts it as 0 |
+| **Success** | all lines from the charge; the parts line's « + تشطيبات» equals their sum | saved: today's toast; Finance: the wait for Management's approval, as today's job-cost change |
+| **Error** | today's `fin.loadFailed`; saving the real cost: today's `badAmount` | in the dialog, today's place: `badAmount`, `jobChargeGone` |
 | **Remake** | the remade trip's lines under the first's, with their tag | the second row with its tag |
 | **No permission** | without `costs.edit` / amounts: the box is not shown (as today) | not shown |
-| **Offline** | `msg.network` | `msg.network` |
-| **Biggest case** | item A in two steps and one remake: 5 pass lines + 5 remade lines in the fold; at 360 each line wraps to two (name and maker · amount and tag) | a row with 6 lines |
+| **Offline** | `msg.network` | `msg.network`; what she typed stays |
+| **Biggest case** | item A in two steps and one remake: 5 pass lines + 5 remade lines in the fold (closed by default); at 360 each line is two lines (name and maker · amount and tag) | the dialog with 6 lines and 6 fields, scrolling inside itself; the total always in view above the buttons |
 
 ### 8.6 Wording
 
@@ -797,13 +953,19 @@ charges' lines without touching the chart of accounts. The main chat confirms (1
 | `acc.fin.src.list` | from their price list (not sent yet) | من قايمة أسعارها (لسه ما اتبعتش) |
 | `acc.fin.noHouse` | No printer or workshop yet: the finishes' cost shows after it is sent. | لسه مفيش مطبعة أو ورشة: تكلفة التشطيبات هتظهر بعد الإرسال. |
 | `acc.fin.redoUs` | Remade at our cost: {amount} | اتعادت على حسابنا: {amount} |
+| `acc.fin.setPrice` | Set its price | حدد سعره |
+| `fin.j.made.one` | printing + 1 finish | طباعة + تشطيب واحد |
+| `fin.j.made.two` | printing + 2 finishes | طباعة + تشطيبين |
+| `fin.j.made.few` | printing + {n} finishes | طباعة + {n} تشطيبات |
+| `fin.j.made.many` | printing + {n} finishes | طباعة + {n} تشطيب |
 | `fin.j.lines` | What this job is made of | تفاصيل الشغلانة |
 | `fin.j.linePrint` | Printing | الطباعة |
 | `fin.j.total` | Total | الإجمالي |
 
 Reused: `acc.making`, `acc.parts`, `acc.partsEmb`, `acc.partsSupply`, `acc.partsPack`, `acc.realCostItem`,
 `acc.src.*`, `fin.j.redo`, `fin.j.redoCharged`, `fin.j.noPrice`, `fin.j.redoNote`, `fin.j.noPriceNote`,
-`house.paysWho`, `house.paysHouse`, `house.paysUs`; server `badAmount`, `jobChargeGone`.
+`finish.count.*` (a black folder's job: “3 finishes”), `house.paysWho`, `house.paysHouse`,
+`house.paysHouseNoBlank` (#337), `house.paysUs`; server `badAmount`, `jobChargeGone`.
 
 ---
 
