@@ -1,0 +1,35 @@
+/* Shared mock (designer G, #337): the piece rows «أنهي قطع؟» / «أنهي قطع تتعمل تاني؟», per ds-check.md 2a and ruling 9.
+   New part `.ask-pieces` (an askForm field type `pieces`); the stepper reuses the shop's `.qty-step` look (styles.css
+   1654-1657). Tokens only: --line, --ink, --ink-2, --ink-3, #eceef3 (.na-note). Logical properties only (RTL/LTR). */
+.ask-pieces { border: 0; padding: 0; margin: 10px 0 12px; min-width: 0; display: grid; gap: 6px; }
+.ask-pieces > legend { padding: 0; margin-bottom: 2px; font-weight: 600; color: var(--ink); }
+.ask-pieces .ap-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+/* The rows scroll by themselves, so the dialog's title, «على حساب مين؟» and its buttons stay in view (the one change to
+   the dialog's behaviour, ds-check 3.5). */
+.ask-pieces .ap-rows { max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 0 12px; }
+.ask-pieces .ap-head { position: sticky; top: 0; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; padding: 8px 0 6px; background: #fff; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 700; color: var(--ink-2); }
+.ask-pieces .ap-head .ap-h-of { display: none; }
+.ask-pieces .ap-head .ap-h-again { min-width: 128px; text-align: center; }
+.ask-pieces .ap-grp { display: flex; align-items: center; gap: 6px; padding: 10px 0 2px; font-weight: 700; color: var(--ink); }
+.ask-pieces .ap-grp + .ap-row { border-top: 0; }
+.ask-pieces .ap-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; min-height: 44px; padding: 4px 0; border-top: 1px solid var(--line); }
+.ask-pieces .ap-grp ~ .ap-grp { border-top: 1px solid var(--line); margin-top: 4px; }
+.ask-pieces .ap-line { min-width: 0; overflow-wrap: anywhere; line-height: 1.35; color: var(--ink); }
+.ask-pieces .ap-line b { font-weight: 700; }
+.ask-pieces .ap-of { display: block; font-size: 13px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ask-pieces .ap-row.is-on .ap-line b { color: var(--ink); }
+/* the stepper: the shop's .qty-step, 44 × 44 at every width here (not only ≤ 820), the number an <output> */
+.ask-pieces .qty-step { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 10px; gap: 0; background: #fff; }
+.ask-pieces .qty-step .btn { min-width: 44px; min-height: 44px; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: inline-grid; place-items: center; font-size: 20px; font-weight: 700; line-height: 1; color: var(--ink); }
+.ask-pieces .qty-step .btn:disabled { opacity: .3; cursor: default; }
+.ask-pieces .qty-step .qty-n { display: inline-grid; place-items: center; min-width: 40px; height: 44px; border-inline: 1px solid var(--line); font-weight: 700; font-size: 16px; font-variant-numeric: tabular-nums; color: var(--ink); }
+.ask-pieces .ap-row:not(.is-on) .qty-n { color: var(--ink-3); font-weight: 400; }
+.ask-pieces .ap-total { font-weight: 700; color: var(--ink); }
+.ask-pieces .ap-total.na-note { color: var(--ink); }
+.ask-pieces .ap-after { margin: 0; }
+/* On a computer «من ٤» sits in its own column beside the line (on a phone it is under the line's name). */
+@media (min-width: 821px) {
+  .ask-pieces .ap-row, .ask-pieces .ap-head { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .ask-pieces .ap-head .ap-h-of { display: block; min-width: 48px; text-align: center; }
+  .ask-pieces .ap-of { display: inline-block; min-width: 48px; text-align: center; }
+}

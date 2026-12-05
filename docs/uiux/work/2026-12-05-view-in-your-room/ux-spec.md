@@ -221,3 +221,41 @@ The file:line references above; plus `preview.js:1066,1083,1145-1157,1501`, `pre
 | `ar.thing.pencil` | Pencil: 17.5 cm long | «قلم رصاص: طوله ١٧٫٥ سم» | length, lying |
 
 **Ruled by the chief of staff.** On phones the room drawing keeps a fixed height of about 420 px; the window scrolls under it and the footer stays at the bottom, so a small piece stays readable. The height ruler shows in the bedroom too (section 5 updated).
+
+## 12. Changes after the QA verdict (5 Dec; wins over every earlier section)
+
+**1. Gender** (QA M2, accepted). The piece agrees with the masculine button «شوفه»; «افتحها» (the page) and «اسحبها… مقاسها» inside the camera («القطعة») stay.
+- `ar.inapp.title` · Open in Safari to see it in your room · «افتحها في Safari عشان تشوفه في مكانك»
+- `ar.inapp.titleAndroid` · Open in Chrome to see it in your room · «افتحها في Chrome عشان تشوفه في مكانك»
+- `ar.failed` · The camera didn't open. If your browser asked about the camera, allow it and try again, or see it in a room. · «الكاميرا مافتحتش. لو المتصفح سألك عن الكاميرا اسمح بيها وجرّب تاني، أو شوفه في أوضة.»
+Whole key table checked: no other «شوفها / تشوفها».
+
+**2. States with words but no frame** (M7). None is drawn. Reason for Management: they use the camera-error frame's layout with other words and change nothing she can do.
+- `ar.camera` is the loading line (v5) for a moment, just before the phone's own question.
+- `ar.prepFailed` now also offers «شوفه في أوضة», like `ar.failed`.
+- Offline (`msg.network`) keeps «جرّب تاني» only.
+
+**3. The 440 ml mug in the camera.** Until it is measured, the camera is for 325 ml only: with 440 ml chosen the button reads «شوفه في أوضة», the room shows `ar.mug440`, and the camera's size chips for the mug show 325 ml only. New line under the button: `ar.mug440cam` · The camera view is for the 325 ml mug for now. Choose 325 ml to see it on your table. · «الكاميرا متاحة لمج الـ ٣٢٥ مل دلوقتي. اختار ٣٢٥ مل عشان تشوفه على ترابيزتك.» With `ar.mug440`, `ar.roomNote` is dropped (QA S8). Management is told: “Until the 440 ml mug is measured, the camera shows the 325 ml one only; choosing 440 ml shows the room with a line that says so.”
+
+**4. Hanging rule, as drawn** (M4): the piece is centred over the sofa or bed with its middle at 150 cm from the floor (eye height); if that leaves less than 25 cm above the sofa back or headboard, it goes up until there are 25 cm. So small pieces sit higher than 25 cm above the furniture.
+
+**5. One line each.**
+- `ar.loading` loses `{p}`: · Getting your piece ready at its real size… · «بنجهّز قطعتك بمقاسها الحقيقي…». The percentage is its own `<bdi>` after the bar, which has `role="progressbar"` and `aria-valuenow`.
+- The QR code is `role="img"`, named by the panel's title (`ar.qr.title` or its floor / table form).
+- In-app sheet: focus goes to its title on open and back to the button that opened it on close; Escape and the phone's Back close it.
+
+**6. Question 3 for Management, now a choice** (QA judgement).
+- **a. Flat drawn rooms, calm wall** (as drawn): exact sizes, free, works on every phone; looks like a plan next to the site's photos.
+- **b. The same, warmer wall** (v14-warm): equally exact and free; reads more like a home. **Recommended now.**
+- **c. Real-looking room photos** in the site's lifestyle style (light oak, soft daylight), made once with Creative Claw: four pictures (living room, bedroom, prayer corner, desk), the piece laid on the wall to scale from a known size in the photo (the sofa's width).
+  - Cost: paid credits, so his approval of an estimate first (the chief of staff brings it).
+  - Exactness: the piece is to scale on that wall but less exact than a drawing, because photo depth bends sizes.
+  - Upkeep and weight: four pictures to make and keep, and more weight on the page.
+  - Labels and ruler stay, drawn on top; they are exact only on the wall itself, so furniture labels become stated sizes, not measured lines.
+- **Path “b now, c later”:** build b. If he later approves c's estimate, the photos replace only the drawn background; the piece, size lines, labels and choices stay. The drawing remains the fallback if a photo doesn't load.
+- **Not drawn, for the card** (M8): real-looking materials (canvas weave and edges, frame moulding, wood grain, the mat's fabric, the mug's glaze, contact shadow) and the sharpest print are build quality on today's 3D models; the pictures don't show them yet.
+
+**7. Other should-fix items for the UX designer.**
+- S9: on Android `ar.inapp.how` uses ⋮: · Tap ⋮ at the top, then “Open in browser”. Or copy the link and paste it there. · «دوس على ⋮ فوق واختار «Open in browser»، أو انسخ الرابط وحطه هناك.» (iPhone keeps ⋯; Arabic quotes «…».)
+- S10: on the product page the button and its sub-line go under the thumbnails, so the gallery stays with its photo.
+- S11: the prayer mat has nothing to choose, so it shows no choices row (section 4's “design note” line is dropped).

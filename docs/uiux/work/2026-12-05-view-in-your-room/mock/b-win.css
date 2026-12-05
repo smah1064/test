@@ -17,11 +17,14 @@
   #pv .pv-sides .side-tab { min-height: 44px; }
 }
 
-/* every button and tick inside the window at least 44 px tall, computers too (coordinator, fix round) */
-#pv.b-roomtab .side-tab, #pv.b-roomtab .pv-foot .btn, #pv.b-roomtab .pv-foot .check, #pv.b-roomtab .chip { min-height: 44px; }
-#pv.b-roomtab .side-tab, #pv.b-roomtab .chip { display: inline-flex; align-items: center; justify-content: center; }
-#pv.b-roomtab #pv-close { width: 44px; height: 44px; flex: none; }
-#pv.b-roomtab #pv-colors .swatch { width: 40px; height: 40px; flex: none; }
-#pv.b-roomtab #pv-colors .swatch:not(.sold-out)::before { content: ""; position: absolute; display: block; inset: calc(50% - 22px); }
+/* every button and tick inside the window at least 44 px tall up to 820 px wide (the site-wide rule's width, as A's
+   win-shared.css); at 1366 the window keeps today's computer sizes (QA S6). gap keeps the space before the price note. */
+@media (max-width: 820px) {
+  #pv.b-roomtab .side-tab, #pv.b-roomtab .pv-foot .btn, #pv.b-roomtab .pv-foot .check, #pv.b-roomtab .chip { min-height: 44px; }
+  #pv.b-roomtab .side-tab, #pv.b-roomtab .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+  #pv.b-roomtab #pv-close { width: 44px; height: 44px; flex: none; }
+  #pv.b-roomtab #pv-colors .swatch { width: 40px; height: 40px; flex: none; }
+  #pv.b-roomtab #pv-colors .swatch:not(.sold-out)::before { content: ""; position: absolute; display: block; inset: calc(50% - 22px); }
+}
 /* the warmer wall, for Management to compare (ds-consistency item 7): proposed alias --room-wall */
 #pv.b-roomtab.b-warm { --room-wall: var(--tone-warn-note); }
