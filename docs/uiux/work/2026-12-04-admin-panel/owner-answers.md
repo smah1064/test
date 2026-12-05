@@ -177,3 +177,9 @@ Told that the main chat's reply on #286 said it was still waiting for the second
 were already on that issue, and asked: "shall I add a short note on that issue pointing the main chat to cards 21
 and 23? I recommend yes". **Management, his word: "Yes".** Posted on #286 at 02:35 Cairo: the two comments' links,
 and that its answers 3, 4 and 5 concern cases not drawn yet (not to be built from that issue).
+
+## 5 Dec, about 03:28 Cairo: the stop on the weekly gauge moves to 95%
+
+After the news (twelve cards live; the new request #306; "the weekly gauge reads 86%, and I stop at 90% as promised"), his words: **"Dont stop at 90%, you can stop at 95%"**.
+
+So the stop is now **95% on the weekly gauge**, whatever happens. It replaces the 90% promised on 4 Dec. The gauge resets 5 Dec 15:00 Cairo.
