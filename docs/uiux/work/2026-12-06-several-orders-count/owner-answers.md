@@ -22,3 +22,8 @@ Asked at 00:37 (questions 17 and 18), with the sheet `sheet-count.png`. His word
 - **18. Send the pack-count fault to the main chat: yes.** Posted on #286 at 00:41.
 - **10. The order of the seven new design requests: yes to the recommended order**: #353 first, then #350, then
   the editor's three (#342, #343, #344), and #351 with #352 last.
+
+## 6 Dec 2026, 00:42 Cairo time
+
+Asked (question 19): "When that note is written and I've checked it, send it to the main chat on #286?" His word:
+"Yes". So the short build note goes to the main chat as a comment on #286 once it is written and checked.
