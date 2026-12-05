@@ -20,7 +20,7 @@ function inject(cfg) {
 (async () => {
   const b = await F.chromium.launch();
   const ticks = [2, 17, 0, 5, 9, 13, 20];
-  const C = { ar: { productWord: 'كروت دعوة', label: 'الأسامي:', line: 'بنعمل تاني: {l}', note: 'الطباعة باهتة في ٧ أسامي. الباقي تمام.' },
+  const C = { ar: { productWord: 'كروت دعوة', label: 'الأسماء:', line: 'بنعمل تاني: {l}', note: 'الطباعة باهتة في ٧ أسماء. الباقي تمام.' },
     en: { productWord: 'Invitation', label: 'Names:', line: 'Making again: {l}', note: 'The print is faint on 7 names. The rest is fine.' } };
   for (const [lang, w] of [['ar', 360]]) {
     const p = await F.open(b, { lang, w, h: 800, srv: 'r2b' });

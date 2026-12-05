@@ -6,6 +6,7 @@
    4. Under the picked item, so it is visually part of that item's choice. */
 .help-sheet .ask-pieces { margin: 0; padding: 12px 0 0; display: grid; gap: 6px; }
 .help-sheet .ask-pieces legend { padding: 0; margin: 0 0 4px; }
+/* KEEP: counter fields (ruling 14) need this no-scroll rule. A tick list is scrolled by G's `.help-sheet .ask-pieces:has(.ap-tick) .ap-rows` (50vh, pieces-shared.css), which beats this line only by specificity: do not remove either, and do not raise this one. */
 .help-sheet .ask-pieces .ap-rows { max-height: none; overflow: visible; }
 .help-sheet .ask-pieces .help-err { margin: 2px 0 4px; }
 .help-sheet .ask-pieces.has-err .ap-rows { border-color: var(--bad); }

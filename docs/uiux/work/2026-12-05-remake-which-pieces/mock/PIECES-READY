@@ -7,3 +7,6 @@
    names rows: [{ key, no, name, details: 'M، أسود' | '', cells: [...], pack: '100 كارت' | null }]; photo rows: [{ key, n, size, copies, thumb: url | null }].
    Returns { el, counts(), total(), ticked(), of, reveal(), set(k, n), search(q), showMore(), words }. Search shows above 10 rows; 50 rows then «اعرض {n} كمان».
    Her sheet: the tick list's rows scroll by themselves at 50vh (pieces-shared.css, last rule); add nothing for that in f-pieces.css. Error lines stay yours (.help-err).
+7. R2b (fix round): buildTicks({ …, noteClass: 'help-about' }) gives her sheet's boxed note (default 'na-note', the dashboard's). Names in the note are each a <bdi>, the list on its own line.
+   «شيل الكل» is --ink now. Words in PiecesMock.ticksWords[lang]: whichNames «أنهي أسماء فيها المشكلة؟», remakeWhichNames / remakeWhichPhotos, photosList, namesLabel «الأسماء: {list}», photosLabel, checkNames.* / checkPhotos.*.
+   PiecesMock.photosPick({ 7: 1, 12: 1 }, 'ar') → «الصور ٧، ١٢ (نسختين)».

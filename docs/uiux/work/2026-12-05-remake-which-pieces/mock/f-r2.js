@@ -14,7 +14,7 @@ function inject(cfg) {
     thumb: p.n === cfg.failed ? 'data:image/jpeg;base64,AAAA' : `/files/designs/${item.designId}/photos/${p.n}.jpg` }));
   const dg = (s) => (lang === 'ar' ? String(s).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]) : s);
   rows.forEach((r) => { if (r.size) r.size = dg(r.size); });
-  const m = PiecesMock.buildTicks({ kind: cfg.kind, rows, ticks: cfg.ticks, lang, note: 'chosen', hints: [] });
+  const m = PiecesMock.buildTicks({ kind: cfg.kind, rows, ticks: cfg.ticks, lang, note: 'chosen', noteClass: 'help-about', hints: [] });
   const lab = document.querySelector('.help-pick-item:has(input:checked)');
   lab.insertAdjacentElement('afterend', m.el);
   window.__m = m;
@@ -42,7 +42,7 @@ async function frame(b, { lang, w, kind, ticks, failed, shots, then }) {
   const T = [];
   if (only === 'all' || only === 'r20') T.push(() => frame(b, { lang: 'ar', w: 360, kind: 'names', ticks: { 2: 1, 17: 1 }, shots: [{ name: 'r20-ar-360' }, { name: 'r20-ar-360-scrolled', body: 'chosen' }] }));
   if (only === 'all' || only === 'r21') T.push(() => frame(b, { lang: 'en', w: 360, kind: 'names', ticks: { 2: 1, 17: 1 }, shots: [{ name: 'r21-en-360' }, { name: 'r21-en-360-scrolled', body: 'chosen' }] }));
-  if (only === 'all' || only === 'r22') T.push(() => frame(b, { lang: 'ar', w: 360, kind: 'photos', ticks: { 7: 1, 12: 2 }, failed: 9, shots: [{ name: 'r22-ar-360', body: 'chosen', box: 8 }, { name: 'r22-ar-360-scrolled', body: 'chosen', box: 28 }] }));
+  if (only === 'all' || only === 'r22') T.push(() => frame(b, { lang: 'ar', w: 360, kind: 'photos', ticks: { 7: 1, 12: 1 }, failed: 9, shots: [{ name: 'r22-ar-360', body: 'chosen', box: 8 }, { name: 'r22-ar-360-scrolled', body: 'chosen', box: 28 }] }));
   for (const t of T) await t();
   await b.close();
 })();
