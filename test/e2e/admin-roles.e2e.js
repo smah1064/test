@@ -233,7 +233,8 @@ test('Operations: its own tabs, no amounts anywhere, shipping work without "Mark
     assert.doesNotMatch(text, /EGP|ج\.م|NaN|undefined/, 'no amounts in the orders');
     assert.strictEqual(await page.locator('.ship-box a[href^="/invoice"], .ship-box a[href^="/order"]').count(), 0, 'the invoice and the order page have the amounts');
     assert.strictEqual(await page.locator('.ship-box [data-pay]').count(), 0, 'no "Mark paid" without payments');
-    assert.strictEqual(await page.locator('.ship-box [data-ship-shipped]').count(), 1, 'shipping work');
+    // (Shipping work: its button, or, while a piece isn't checked yet on a paid order, the grey line saying so: #290.)
+    assert.strictEqual(await page.locator('.ship-box [data-ship-shipped], .ship-box [data-ship-wait]').count(), 1, 'shipping work');
     assert.strictEqual(await page.isHidden('#notify-card'), true, 'the notifications setup is the owner\'s');
     assert.strictEqual(await overflow(page), 0, `${lang} ${width}: orders`);
     await shot(page, `ops-orders-${lang}-${width}`);
@@ -374,7 +375,7 @@ test('Owner: Approvals (approve → live, approve → failed with the reason, re
   for (const [lang, width] of [['en', 1366], ['ar', 360], ['ar', 1366], ['en', 360]]) {
     const { ctx, page, log } = await signIn(browser, srv, 'owner', { lang, width });
     const tabs = await visibleTabs(page);
-    assert.deepStrictEqual(tabs, ['today', 'queue', 'housejobs', 'review', 'orders', 'problems', 'customers', 'stats', 'film', 'houses', 'warehouse', 'products', 'library', 'marketing', 'coupons', 'accounts', 'parties', 'cash', 'approvals', 'staff', 'activity', 'rights', 'preview', 'backup']); // wh: (W-19)
+    assert.deepStrictEqual(tabs, ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'rights', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'products', 'library', 'marketing', 'coupons', 'stats', 'houses', 'staff', 'activity', 'preview', 'backup']); // (one menu order: #293) wh: (W-19)
     assert.strictEqual(await page.textContent('#ap-tab-label'), lang === 'en' ? 'Approvals' : 'الموافقات');
     assert.strictEqual(await page.textContent('#ap-count'), lang === 'en' ? '3' : '٣');
     await openTab(page, 'approvals', '.apv-card');
