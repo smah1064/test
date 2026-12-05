@@ -106,7 +106,7 @@ function bandInPage(a) {
   const T = a.T; const row = document.querySelector(a.queued ? '.queue-row' : '.queue-row.is-making'); if (!row) return 'no row';
   // only the remade copies on the chip (×٢), as H's r13 / r16 do for the counter field
   const tw = document.createTreeWalker(row.querySelector('.qty-sum') || row, NodeFilter.SHOW_TEXT); let tn; while ((tn = tw.nextNode())) { if (/×\s*[٠-٩0-9]+\s*$/.test(tn.nodeValue)) tn.nodeValue = tn.nodeValue.replace(/×\s*[٠-٩0-9]+\s*$/, '×' + POD.num(2)); else if (/^\s*[٠-٩0-9]+\s*$/.test(tn.nodeValue) && tn.parentElement.closest('.qty-chip')) tn.nodeValue = POD.num(2); }
-  if (a.queued) { const r = row.querySelector('.jl-redo'); if (r) r.innerHTML = T.row; return r ? 'row ok' : 'no jl-redo'; }
+  if (a.queued) { const r = row.querySelector('.jl-redo'); if (r) { r.innerHTML = T.row; r.style.display = 'block'; const nx = r.nextElementSibling; if (nx && nx.classList.contains('jl-sep')) nx.remove(); } /* the names on their own line; today's «، » after it would start the next line */ return r ? 'row ok' : 'no jl-redo'; }
   const pill = 'class="pill" style="background:var(--tone-info-bg);color:var(--tone-info-ink);white-space:normal;max-width:100%;overflow-wrap:anywhere;line-height:1.4"';
   const band = document.createElement('div'); band.className = 'na-note'; band.setAttribute('role', 'note'); band.style.cssText = 'display:grid;gap:6px;margin:8px 0 4px;max-width:560px';
   band.innerHTML = `<div style="font-weight:700;color:var(--ink);line-height:1.4">${esc(T.check)}</div><div style="color:var(--ink);line-height:1.5">${T.line}</div>`

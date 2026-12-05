@@ -34,16 +34,33 @@ exports.shoot = async function (browser, { shop, lang, img }) {
     const t = (k, v) => W.t(k, lang, v);
     const main = D.letterhead.cases.main;
     // 1. a design is on the sheet now: today's "start here" hint leaves
-    ['start-here', 'stage-hint'].forEach((id) => { const e = document.getElementById(id); if (e) e.hidden = true; });
+    document.head.insertAdjacentHTML('beforeend', '<style>#start-here, #stage-hint { display: none !important; }</style>');
     // 2. the pill, on the Finishes layer
     const pill = document.getElementById('method-pill');
     pill.innerHTML = '<button type="button" class="side-tab" aria-pressed="false">' + t('emb.print') + '</button><button type="button" class="side-tab active" aria-pressed="true">' + t('finish.layer') + '</button>';
     pill.hidden = false;
     // 3. the room a pill takes on a phone: 108 px above and below the product instead of 56 (editor.js pillRoom(), fit())
-    const stage = document.getElementById('stage');
-    E.st.zoom = (stage.clientHeight - 24 - 216) / (stage.clientHeight - 24 - 112);
-    window.dispatchEvent(new Event('resize'));
-    await new Promise((r) => setTimeout(r, 600));
+        // (fit() is the editor's own; its zoom-out button calls it with the zoom times 0.8, so 1 goes in as 1 / 0.8)
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    // pillRoom() gives that room to a product with a pill (today: embroidery or gloss). For this one fit() the letterhead is
+    // marked as such, then the mark is taken off again; nothing else reads it in between and nothing is saved.
+    const had = E.st.product.embroidery;
+    E.st.product.embroidery = true;
+    E.st.zoom = 1 / 0.8;
+    document.getElementById('zoom-out').click();
+    await wait(450);
+    E.st.product.embroidery = had;
+    // Today's fit() centres the product by scrolling the design area, and a letterhead's canvas has too little above the sheet
+    // to scroll to once the sheet is this small: it would sit 49 px high, under the pill. The frame shows it where it belongs
+    // (the middle of the room), by a top margin on the canvas's own box. A build note for the «editor» chat (notes-fa.md).
+    {
+      const stage = document.getElementById('stage').getBoundingClientRect();
+      const vt = c.viewportTransform, R = E.rects().trim, cr = c.lowerCanvasEl.getBoundingClientRect();
+      const mid = cr.top + (R.y + R.h / 2) * vt[3] + vt[5];
+      const by = Math.round(stage.top + stage.height / 2 - mid);
+      if (by > 0) c.wrapperEl.style.marginTop = by + 'px';
+      window.__faShift = by;
+    }
     // 4. the design and its finishes on the real canvas, at the sheet's own place and size
     const passes = {};
     Object.keys(main.partsOf).forEach((pass) => main.partsOf[pass].forEach((id) => { passes[id] = pass; }));
@@ -62,7 +79,7 @@ exports.shoot = async function (browser, { shop, lang, img }) {
     };
     c.on('after:render', paintAll);
     c.requestRenderAll();
-    await new Promise((r) => setTimeout(r, 300));
+    await wait(300);
     // 5. the chip in the pill's row, the check chip's word, the sample numbers
     document.querySelector('.stage-bar').insertAdjacentHTML('beforeend', '<button type="button" class="finish-chip">' + t('finish.chip', { count: D.finishCount(main.passes.length, lang), price: D.money(main.total - main.pack, lang) }) + '</button>');
     const chip = document.getElementById('check-chip');
@@ -79,7 +96,7 @@ exports.shoot = async function (browser, { shop, lang, img }) {
     const tiers = {};
     Object.keys(res || {}).forEach((id) => { if (res[id]) tiers[id] = res[id].tier + ' ' + Math.round(res[id].short * 10) / 10; });
     const pr = pill.getBoundingClientRect(), fr = document.querySelector('.finish-chip').getBoundingClientRect();
-    return { sheet, tiers, wide: document.documentElement.scrollWidth - window.innerWidth, pill: [Math.round(pr.left), Math.round(pr.top), Math.round(pr.width), Math.round(pr.height)], chip: [Math.round(fr.left), Math.round(fr.top), Math.round(fr.width), Math.round(fr.height)] };
+    return { sheet, tiers, shift: window.__faShift, wide: document.documentElement.scrollWidth - window.innerWidth, pill: [Math.round(pr.left), Math.round(pr.top), Math.round(pr.width), Math.round(pr.height)], chip: [Math.round(fr.left), Math.round(fr.top), Math.round(fr.width), Math.round(fr.height)] };
   }, lang);
   await page.waitForTimeout(500);
   await page.screenshot({ path: path.join(img, 'f15-editor-' + lang + '-360.png') });

@@ -72,7 +72,7 @@ async function sheet(browser, { page: name, out, lang, width, height, crops }) {
     if (r.skipped) { say(false, 'the local shop at ' + SHOP + ' did not answer: real-editor frame not shot (' + r.skipped + ')'); continue; }
     say(r.errors.length === 0, 'no console errors' + (r.errors.length ? ': ' + r.errors.join(' | ').slice(0, 300) : ''));
     say(r.wide <= 0, 'nothing wider than the screen');
-    console.log('       the sheet on screen: ' + r.sheet.w + ' x ' + r.sheet.h + ' px (' + r.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.tiers));
+    console.log('       the sheet on screen: ' + r.sheet.w + ' x ' + r.sheet.h + ' px (' + r.sheet.mm + ' px per mm); tiers: ' + JSON.stringify(r.tiers) + '; moved down ' + r.shift + ' px to the middle of the room');
     // two phones of 360 side by side (colour | grey scale): the picture is 736 wide; each phone is also saved alone
     await sheet(browser, { page: 'fa-f15-key-phone.html', out: 'f15-' + lang + '-360', lang, width: 736, height: 780,
       crops: [{ sel: '#pair-colour', out: 'f15-' + lang + '-360-colour' }, { sel: '#pair-grey', out: 'f15-' + lang + '-360-grey' }] });

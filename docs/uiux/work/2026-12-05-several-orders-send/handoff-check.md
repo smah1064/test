@@ -180,3 +180,65 @@ goes to the main chat.
 The mixed send itself cannot be run until the refusal is removed, so nothing here was seen working. Context7 did not
 connect in this session; no library fact was needed. I did not open the remaining English and 1366 frames one by one
 (the first QA verdict did).
+
+---
+
+## Re-confirmation after the fixes (5 Dec 2026, evening)
+
+**Verdict: confirmed ready.** All 14 points are met as ruled (rulings A to F at the end of `rulings.md`). Nothing new
+and wrong came in with the edits. Three small touch-ups are listed at the end; none holds the post.
+
+Read: `handoff.md` at 54,252 characters (it fits one GitHub comment, limit 65,536), ending with "Changes after the
+check". `src/` and `public/` are still the same as the live branch at `61318fa5`.
+
+### The 14 points
+
+| # | Ruled | In the note | Met |
+|---|---|---|---|
+| 1 | A: Arabic «،» next to a number, on the dashboard and in the new several-orders message; the express tag as the row's pill | "Changed after the pictures" (a), lines 86-92; step 2 lines 168-169, 184, 187; step 5 lines 254, 263, 274, 284; step 6 line 302; reading 4; the frames named on line 418; test 19 | yes |
+| 2 | C: the limit is 20 | change (b), line 94; the table row on line 113; lines 152, 308, 370, 380; states table lines 407-408; the biggest case and test 21; points 1 and 3 | yes |
+| 3 | D: the card quoted, our reading labelled, every fallback case | line 382 has the card's sentence word for word; reading 1 has the A1, A2, B1 example; six cases on lines 304-309; the mix in test 15 | yes |
+| 4 | E: labelled as ours | lines 386-399 (the card's one item apart from our list), line 343 and reading 8 (the activity line), line 217 and reading 7 (no day), reading 9 | yes |
+| 5 | accepted | lines 418-425: `s7` (the blanks block, the long day), the English headings and tag, `s7b` "as it will look" (also line 329), `s6b` English names, the sample pairings | yes |
+| 6 | accepted | line 170 (where the second line sits, 14 px / 600, the group's name), line 191, line 223 (`role="status"` on the two new sentences only) | yes |
+| 7 | accepted | line 443 (`:5`, `:80`, `:107-108` inside `:97-115`), line 453 (`send-batch-286.e2e.js` at `:89`, `:155`, `:197`, `:216`), seven cases added (tests 7, 11, 13, 15, 19, 20, 21) | yes |
+| 8 | accepted | `itemNotFound` on line 354; the planned-piece refusals on line 361 | yes |
+| 9 | F: the OK line and the card in full | line 3 is the placeholder; card S1 quoted on lines 23-80; #286's full title on line 489 | yes |
+| 10 | accepted | line 272 (the total counts the «القطعة … من …» blocks) and reading 3 (many copies) | yes |
+| 11 | accepted | line 343: today's one-order activity line "known and left" | yes |
+| 12 | accepted | line 342 (`dispatch.js:431`), point 9 (`admin.js:1518`) | yes |
+| 13 | accepted | line 397 (English «Close» on a second row) | yes |
+| 14 | B: not in this note | no "outside this design" part exists; lines 92 and 277 say only that the one-order message is not touched; line 243 no longer quotes the faulty line | yes |
+
+### What I checked again
+
+- **The card quote.** Lines 23-80 of the note against `cards.md:16-73`, compared by script after removing the quote
+  marks: 58 lines, identical.
+- **New "today" facts, each opened:** `src/warehouse-routes.js:1608-1614` (the comment says "20 at most", the refusal
+  is on `:1614`); `src/app.js:12321` (`itemNotFound`, words on `src/i18n.js:334`), `:12344` (`planJob`), `:12347`
+  (`jobMoved` / `planBefore`); `admin.js:1326` (a planned piece has no tick), `:1372-1380`, `:1444`, `:1446`, `:1460`,
+  `:1518`; `dispatch.js:416`, `:431`; `test/send-batch-286.test.js:5`, `:80`, `:97-115`, `:107-108`;
+  `test/e2e/send-batch-286.e2e.js:89`, `:155`, `:197`, `:216`; `mock/s-more.js:13-20`. All true. No button but
+  «ابعتهم مع بعض» uses `aria-disabled` in the dashboard, as point 9 says.
+- **The six fallback cases** against `pickSlipMode` (`admin.js:1369-1381`): each is in the code.
+- **The R2 sentence** quoted on line 310 matches `pq.pick.alone`.
+- **Words:** no «مورد» for a maker, no plain «خامات», no «محل», nothing in house, prepayment only. No « · » is left
+  next to a number in anything to be built in Arabic; the only Arabic « · » kept is today's «على الواتساب · هتبقى
+  جاهزة …» (between two words, not built by this note).
+- **Secrets:** none. No link, phone number, sign-in name, token or customer's name in the note.
+
+### Small touch-ups (optional, UX)
+
+1. Line 306, case 3: "Management, or a storekeeper at that place". A storekeeper has no `production` right and so no
+   ticks (the note's own roles table, line 124). It is Management, or an Operations member who covers the storekeeper
+   there (`wh.workshop`, `src/roles.js:60-65`).
+2. Line 361: `:12344` and `:12347` follow `src/i18n.js` references; write `src/app.js:12344`.
+3. Lines 182-183: the Arabic count forms are separated by " · " in the table cells, right under the rule that bans
+   that mark. A "/" between forms avoids a builder copying it.
+
+### Before it is posted (the chief of staff's, not the note's)
+
+- Line 3 is filled in with Management's words and their time.
+- He is told the two changes to what he saw, as rulings A and C say: «،» in place of « · » in Arabic, and 20 not 50.
+- The one-order message's «· ٣ قطع» (ruling B) still waits for his OK as its own fault. Until it is fixed the
+  one-order message says « · » and the several-orders message «،»; the note says so and test 3 keeps the first as it is.
