@@ -183,3 +183,9 @@ and that its answers 3, 4 and 5 concern cases not drawn yet (not to be built fro
 After the news (twelve cards live; the new request #306; "the weekly gauge reads 86%, and I stop at 90% as promised"), his words: **"Dont stop at 90%, you can stop at 95%"**.
 
 So the stop is now **95% on the weekly gauge**, whatever happens. It replaces the 90% promised on 4 Dec. The gauge resets 5 Dec 15:00 Cairo.
+
+## 5 Dec, about 03:45 Cairo: "Yes" (the six small differences of the re-check go to #282)
+
+Shown to him: the twelve live cards match what he approved; six small differences worth passing on (the late job's place on a printer's or workshop's page; the express tag's pop-up label; the hover tint and the focus outline on his «اليوم» lines; thin focus outlines on three new buttons; 20 px for 16 above «المخزن»). The question: "shall I add these six to the main chat's faults list (#282)? I recommend yes, as one short list." His word: **"Yes"**.
+
+Done at 03:48 Cairo: comment 7429616689 on #282. It says plainly that two of the six are gaps in our own build files (the jobs' order; no focus ring named).

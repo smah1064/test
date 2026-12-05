@@ -66,21 +66,20 @@
     const labels = [];
     // edge band: trim to safe line (the product's own), not on the fold side
     if (cfg.edge) {
-      let d = pathRect(T) + pathRect(S_);
-      svg += `<path d="${d}" fill="url(#gn)" fill-rule="evenodd"/>`;
+      let inner = S_;
+      if (cfg.fold) { const l = cfg.fold.side === 'left'; inner = { x: l ? T.x : S_.x, y: S_.y, w: l ? S_.x + S_.w - T.x : T.x + T.w - S_.x, h: S_.h }; }
+      svg += `<path d="${pathRect(T)}${pathRect(inner)}" fill="url(#gn)" fill-rule="evenodd"/>`;
     }
     if (cfg.fold) {
       const w = cfg.fold.mm * g.upm; const left = cfg.fold.side === 'left';
       const fb = { x: left ? T.x : T.x + T.w - w, y: T.y, w, h: T.h };
-      // the edge band under the fold band is replaced by it: cover it first, then draw the fold band
-      svg += `<rect x="${P(fb.x)}" y="${P(fb.y)}" width="${P(fb.w)}" height="${P(fb.h)}" fill="#fff" fill-opacity=".92"/>`;
       svg += `<rect x="${P(fb.x)}" y="${P(fb.y)}" width="${P(fb.w)}" height="${P(fb.h)}" fill="url(#gn)"/>`;
       // the band's inner edge (6 mm from the fold edge): a solid ink line, the fold edge itself a heavier one
       const ix = left ? fb.x + fb.w : fb.x;
       svg += `<line x1="${P(ix)}" y1="${P(fb.y)}" x2="${P(ix)}" y2="${P(fb.y + fb.h)}" stroke="rgba(70,74,82,.9)" stroke-width="1.5"/>`;
       const fx = left ? T.x : T.x + T.w;
       svg += `<line x1="${P(fx)}" y1="${P(fb.y)}" x2="${P(fx)}" y2="${P(fb.y + fb.h)}" stroke="#171a21" stroke-width="2.5"/>`;
-      labels.push({ text: t('fold'), x: fb.x + fb.w / 2, y: T.y + T.h / 2, rot: true });
+      labels.push({ text: t('fold'), x: fb.x + fb.w / 2, y: T.y + T.h * (cfg.fold.labelAt || .72), rot: true });
     }
     for (const it of cfg.tints || []) {
       let shape = '';
@@ -92,23 +91,28 @@
         const th = (it.t || 1.2) * g.upm; const o = { x: it.x, y: it.y, w: it.w, h: it.h }; const inn = { x: it.x + th, y: it.y + th, w: it.w - 2 * th, h: it.h - 2 * th };
         shape += `<path d="${pathRect(o)}${pathRect(inn)}" fill="url(#gv)" fill-rule="evenodd"/>`;
         shape += `<path d="${pathRect(o)}${pathRect(inn)}" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="3.5"/><path d="${pathRect(o)}${pathRect(inn)}" fill="none" stroke="#6b2fb3" stroke-width="1.5"/>`;
-      } else if (it.shape === 'heart') {
-        shape += `<path d="${it.d}" transform="translate(${P(it.x)} ${P(it.y)}) scale(${z})" fill="url(#gv)"/><path d="${it.d}" transform="translate(${P(it.x)} ${P(it.y)}) scale(${z})" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="${3.5 / z}"/><path d="${it.d}" transform="translate(${P(it.x)} ${P(it.y)}) scale(${z})" fill="none" stroke="#6b2fb3" stroke-width="${1.5 / z}"/>`;
+      } else if (it.shape === 'path') {
+        const m = it.m.map((v, i) => (i < 4 ? v * z : v * z)); const tr = `matrix(${m.join(' ')}) translate(${-it.off[0]} ${-it.off[1]})`;
+        shape += `<path d="${it.d}" transform="${tr}" fill="url(#gv)"/><path d="${it.d}" transform="${tr}" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="${3.5 / z}"/><path d="${it.d}" transform="${tr}" fill="none" stroke="#6b2fb3" stroke-width="${1.5 / z}"/>`;
       } else {
         shape += `<rect x="${P(it.x)}" y="${P(it.y)}" width="${P(it.w)}" height="${P(it.h)}" rx="3" fill="url(#gv)"/>`;
         shape += `<rect x="${P(it.x)}" y="${P(it.y)}" width="${P(it.w)}" height="${P(it.h)}" rx="3" fill="none" stroke="rgba(255,255,255,.95)" stroke-width="3.5"/><rect x="${P(it.x)}" y="${P(it.y)}" width="${P(it.w)}" height="${P(it.h)}" rx="3" fill="none" stroke="#6b2fb3" stroke-width="1.5"/>`;
       }
       svg += shape;
-      if (it.mark !== false && P(it.w) >= 28) marks.push({ x: P(it.x), y: P(it.y), noink: it.noink });
+      if (it.mark !== false && P(it.w) >= 28) {
+        if (it.shape === 'circle') { const r = it.w / 2, k = Math.SQRT1_2; marks.push({ x: P(it.x + r - r * k), y: P(it.y + it.h / 2 - r * k), noink: it.noink }); } else marks.push({ x: P(it.x), y: P(it.y), noink: it.noink });
+      }
     }
     svg += '</svg>';
     ov.innerHTML = svg;
     for (const m of marks) { const d = document.createElement('span'); d.className = 'gloss-mark'; d.style.left = m.x - 8 + 'px'; d.style.top = m.y - 8 + 'px'; d.innerHTML = m.noink ? NOINK : SPARK; ov.appendChild(d); }
+    if (cfg.edge && cfg.edgeLabel) labels.push({ text: t('edge'), x: cfg.edgeLabel.x, y: cfg.edgeLabel.y });
     for (const l of [...labels, ...(cfg.labels || [])]) { const d = document.createElement('span'); d.className = 'zone-label' + (l.rot ? ' rot' : ''); d.textContent = l.text; d.style.left = P(l.x) + 'px'; d.style.top = P(l.y) + 'px'; ov.appendChild(d); }
     cont.appendChild(ov);
     return { zoom: z, pxPerMm: mm };
   }
 
+  function pathTint(o) { const m = o.calcTransformMatrix(); return { shape: 'path', d: o.path.map((c) => c.join(' ')).join(' '), m, off: [o.pathOffset.x, o.pathOffset.y] }; }
   function ghost(a) { const e = E(); e.canvas.getObjects().forEach((o) => { if (o.name !== '__cropper') o.set('opacity', a); }); e.canvas.requestRenderAll(); }
 
   // ---- panel pieces ----
@@ -121,7 +125,7 @@
     f.innerHTML = `<label>${esc(t('name'))}</label><span class="gloss-sub">${esc(t('sub'))}</span>
       <div class="chips">${chipsHtml(list)}</div>
       ${cfg.help ? `<p class="muted small" style="margin:6px 0 0;line-height:1.5;color:var(--ink-2)">${esc(t('help'))}</p>` : ''}
-      ${cfg.on ? `<p class="gloss-days">${esc(t('days', { days: AR ? t('days3') : t('days3') }))}</p>` : ''}`;
+      ${cfg.on ? `<p class="gloss-days">${esc(t('days', { days: '\u0001' })).replace('\u0001', '<b>' + esc(t('days3')) + '</b>')}</p>` : ''}`;
     host.appendChild(f); return f;
   }
   function greyLamination() {
@@ -141,6 +145,10 @@
   }
   function methodField(cfg) {
     const f = document.getElementById('method-field'); f.hidden = false;
+    // the switch and the meter share one panel-section just above the checks (the dock scrolls; they stay together)
+    let sec = document.getElementById('gloss-layer-sec');
+    if (!sec) { sec = document.createElement('section'); sec.className = 'panel-section'; sec.id = 'gloss-layer-sec'; document.getElementById('sec-check').before(sec); }
+    sec.appendChild(f); f.style.marginBottom = '12px';
     f.querySelector('label').textContent = t('layerName', { side: cfg.sideName });
     document.getElementById('method-chips').innerHTML = [['print', t('print')], ['gloss', t('layer')]].map(([k, l]) => `<button type="button" class="chip${cfg.layer === k ? ' active' : ''}" aria-pressed="${cfg.layer === k}">${esc(l)}</button>`).join('');
     const n = document.getElementById('method-note');
@@ -151,13 +159,14 @@
     // cfg: { pct, level:'ok'|'warn'|'stop', side, warnAt, stopAt }
     const lv = cfg.level;
     const tag = { ok: t('ok'), warn: t('warnTag'), stop: t('warnTag') }[lv];
-    return `<div class="gloss-meter" role="group"><div class="gm-row"><span class="gm-text">${esc(t('meter', { pct: num(cfg.pct), side: cfg.side }))}</span><span class="gm-tag ${lv === 'ok' ? '' : lv}">${esc(tag)}</span></div>
+    return `<div class="gloss-meter ${lv === 'ok' ? '' : lv}" role="group"><div class="gm-row"><span class="gm-text">${esc(t('meter', { pct: num(cfg.pct), side: cfg.side }))}</span><span class="gm-tag ${lv === 'ok' ? '' : lv}">${esc(tag)}</span></div>
       <div class="gm-track"><i class="gm-fill ${lv === 'ok' ? '' : lv}" style="width:${cfg.pct}%"></i><b class="gm-tick" style="inset-inline-start:${cfg.warnAt}%"></b><b class="gm-tick" style="inset-inline-start:${cfg.stopAt}%"></b></div>
       ${lv === 'warn' ? `<p class="gm-msg">${esc(t('warnMsg'))}</p>` : ''}</div>`;
   }
   function meterSection(cfg) {
-    const s = document.createElement('section'); s.className = 'panel-section'; s.id = 'gloss-meter-sec'; s.innerHTML = meterHtml(cfg);
-    document.getElementById('sec-check').before(s); return s;
+    let sec = document.getElementById('gloss-layer-sec');
+    if (!sec) { sec = document.createElement('section'); sec.className = 'panel-section'; sec.id = 'gloss-layer-sec'; document.getElementById('sec-check').before(sec); }
+    const d = document.createElement('div'); d.id = 'gloss-meter-sec'; d.innerHTML = meterHtml(cfg); sec.appendChild(d); return d;
   }
   function legend() {
     const l = document.getElementById('check-legend');
@@ -166,5 +175,5 @@
   function chip(level, html) { const c = document.getElementById('check-chip'); c.className = 'check-chip ' + level; c.innerHTML = html; }
   function checkList(items) { document.getElementById('check-list').innerHTML = items.map((i) => `<li class="${i.level}"><span>${i.level === 'error' ? '⛔' : i.level === 'warn' ? '⚠' : '✓'}</span><span>${esc(i.text)}</span></li>`).join(''); }
   function clean() { const e = E(); e.st.guides = null; ['sample-note', 'stage-hint', 'start-here'].forEach((id) => { const x = document.getElementById(id); if (x) x.hidden = true, x.style.display = 'none'; }); }
-  window.G = { t, S, esc, num, money, geo, box, overlay, ghost, optionField, greyLamination, greySwatches, addWhyAfter, methodField, meterHtml, meterSection, legend, chip, checkList, clean, AR };
+  window.G = { pathTint, t, S, esc, num, money, geo, box, overlay, ghost, optionField, greyLamination, greySwatches, addWhyAfter, methodField, meterHtml, meterSection, legend, chip, checkList, clean, AR };
 })();

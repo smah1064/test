@@ -9,7 +9,7 @@ const T={
 };
 async function open(lang){
   const b=await chromium.launch();
-  const c=await b.newContext({viewport:{width:360,height:780},deviceScaleFactor:2,hasTouch:true,isMobile:true});
+  const c=await b.newContext({viewport:{width:360,height:780},deviceScaleFactor:2,hasTouch:true,isMobile:true,bypassCSP:true});
   const p=await c.newPage();
   const errs=[];p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});p.on('pageerror',e=>errs.push(String(e)));
   await p.addInitScript(l=>{try{localStorage.setItem('lang',l)}catch(e){}},lang);
@@ -44,8 +44,8 @@ async function build(lang,opts={}){
   const ar=lang==='ar';
   const right=410;
   const place=(o)=>ar?Object.assign({},o,{right}):o;
-  await addText(p,0,'name',{set:{text:tx.name,fontSize:36,textAlign:ar?'right':'left'},left:ar?210:206,top:254,right:ar?right:null});
-  await addText(p,1,'title',{set:{text:tx.title,fontSize:18,textAlign:ar?'right':'left'},left:ar?210:206,top:304,right:ar?right:null});
+  await addText(p,0,'name',{set:{text:tx.name,fontSize:ar?36:26,textAlign:ar?'right':'left'},left:ar?210:206,top:254,right:ar?right:null});
+  await addText(p,1,'title',{set:{text:tx.title+'\u200b',fontSize:18,textAlign:ar?'right':'left'},left:ar?210:206,top:304,right:ar?right:null});
   await addText(p,2,'phone',{set:{text:tx.phone,fontSize:17,direction:'ltr',textAlign:ar?'right':'left'},left:ar?210:206,top:388,right:ar?right:null});
   await addFile(p,'logo.png','logo',{w:84,left:100,top:250});
   await addFile(p,'photo.jpg','photo',{w:70,left:100,top:350});

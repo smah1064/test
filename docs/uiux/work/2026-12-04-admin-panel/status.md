@@ -253,3 +253,9 @@ What the other chats wrote on our work:
 - The live branch was merged into `uiux/design-work` (merge `3680981`).
 - The re-check of what went live against the approved designs is not done yet: it is the regular review's work, and the weekly gauge reads 86% (stop at 90%; it resets 5 Dec 15:00 Cairo).
 - A new `[DESIGN]` request arrived at 02:57 Cairo: **#306, 3D raised gloss in the editor** (Research chat, at Management's request; build request #307 waits for the picture). Its work folder is `docs/uiux/work/2026-12-05-raised-gloss/`.
+
+## Re-check of what went live at `a848553` (5 Dec, 03:30 to 03:48 Cairo)
+
+- Two QA helpers checked the twelve live cards on a local copy: reports `recheck/live-a848553-A.md` and `-B.md`. All match; no high or medium finding; fifteen low, six of them sent to #282 with his "Yes" (comment 7429616689).
+- The stop on the weekly gauge is now 95% (his word, 03:28 Cairo).
+- #306 (raised gloss): brief, UX spec, rulings and design-system check are in `docs/uiux/work/2026-12-05-raised-gloss/`; two UI designers are drawing the 12 pictures.

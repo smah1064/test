@@ -1,14 +1,14 @@
 const L = require('./b-lib');
 (async () => {
   const b = await L.chromium.launch();
-  const page = await L.newPage(b, { lang: 'ar', w: 360, h: 780, dsf: 2 });
+  const page = await L.newPage(b, { lang: 'en', w: 1366, h: 768, dsf: 1 });
   await L.openEditor(page, 'foldedcards');
-  const r = await page.evaluate(() => {
-    const out = [];
-    const f = (e, d) => { if (d > 3) return; const r = e.getBoundingClientRect(); const cs = getComputedStyle(e); out.push('  '.repeat(d) + e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + (e.className && typeof e.className === 'string' ? '.' + e.className.split(' ').join('.') : '') + ` [${Math.round(r.x)},${Math.round(r.y)} ${Math.round(r.width)}x${Math.round(r.height)}] ${cs.position}`); [...e.children].forEach((c) => f(c, d + 1)); };
-    f(document.querySelector('.editor-grid') || document.body.querySelector('main') || document.body, 0);
-    return out.join('\n');
-  });
-  console.log(r.slice(0, 5000));
+  await page.addStyleTag({ content: L.CSS });
+  await page.evaluate(() => document.querySelector('#prod-options [data-opt=fold][data-choice=left]').click());
+  await page.waitForTimeout(800);
+  const r = await L.addCover(page, 'en', 0);
+  await page.waitForTimeout(600);
+  console.log(JSON.stringify(r), await page.evaluate(() => { const E = window.__editor, g = E.canvas.getZoom(); const sd = E.st.product.sides[0]; return JSON.stringify({ z: g, w: E.rects('front').trim, wi: sd.printWidthIn, safe: E.rects('front').sf, up: E.rects('front').u }); }));
+  await page.screenshot({ path: '/tmp/claude-0/s/648517087483/scratchpad/gloss/b/f1.png' });
   await b.close();
 })();

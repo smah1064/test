@@ -25,7 +25,16 @@ async function openEditor(page, product) {
 const W = {
   name: ['3D raised gloss', 'لمعة بارزة 3D'], sub: ['Raised spot UV', 'سبوت يو في بارز'],
 };
-module.exports = { newPage, openEditor, BASE, HERE, IMG, CSS, chromium, fs, path, W };
+const sharp = require('/home/user/test/node_modules/sharp');
+async function save(page, name, opts = {}) {
+  const buf = await page.screenshot({ type: 'png', fullPage: !!opts.fullPage });
+  const out = path.join(IMG, name + '.webp');
+  await sharp(buf).webp({ quality: opts.q || 85 }).toFile(out);
+  const kb = Math.round(fs.statSync(out).size / 1024);
+  console.log('saved', name, kb + ' KB', 'errors:', JSON.stringify(page.errors));
+  return out;
+}
+module.exports = { save, newPage, openEditor, BASE, HERE, IMG, CSS, chromium, fs, path, W };
 
 // ---- the sample business card, added through the editor's own canvas (fabric objects, as the editor makes them)
 async function addCard(page, lang, side) {
@@ -61,3 +70,25 @@ async function addCard(page, lang, side) {
   }, { lang, side });
 }
 module.exports.addCard = addCard;
+
+// ---- the sample folded card cover: title and a small heart
+async function addCover(page, lang, titleDx) {
+  return page.evaluate(async ({ lang, titleDx }) => {
+    const E = window.__editor, c = E.canvas, R = E.rects(E.st.side), a = R.trim, bl = R.bleed;
+    const ar = lang === 'ar';
+    for (const f of ['700 30px Cairo', '700 30px Montserrat']) await document.fonts.load(f);
+    const K = {};
+    K.bg = new fabric.Rect({ name: ar ? 'الخلفية' : 'Background', left: bl.x, top: bl.y, width: bl.w, height: bl.h, fill: '#f7f4ec', selectable: false }); c.add(K.bg);
+    const fam = ar ? 'Cairo' : 'Montserrat';
+    K.title = new fabric.IText(ar ? 'شكراً من القلب' : 'Thank you', { name: ar ? 'شكراً من القلب' : 'Thank you', fontFamily: fam, fontWeight: '700', fontSize: ar ? 38 : 34, fill: '#1b1f27', originX: 'left', originY: 'top', direction: ar ? 'rtl' : 'ltr' });
+    c.add(K.title); K.title.initDimensions();
+    K.title.set({ left: a.x + a.w / 2 - K.title.getScaledWidth() / 2 + (titleDx || 0), top: a.y + a.h * 0.30 }); K.title.setCoords();
+    // heart: one path, 40 units wide
+    const d = 'M20 36 C-8 16 4 -2 20 10 C36 -2 48 16 20 36 Z';
+    K.heart = new fabric.Path(d, { name: ar ? 'قلب' : 'Heart', fill: '#0b7285', originX: 'left', originY: 'top', left: a.x + a.w / 2 - 20, top: K.title.top + K.title.getScaledHeight() + 22 }); c.add(K.heart); K.heart.setCoords();
+    c.requestRenderAll(); window.__card = K;
+    const bx = (o) => { const q = o.getBoundingRect(true, true); return { x: q.left, y: q.top, w: q.width, h: q.height }; };
+    return { title: bx(K.title), heart: bx(K.heart), trim: a, d };
+  }, { lang, titleDx });
+}
+module.exports.addCover = addCover;

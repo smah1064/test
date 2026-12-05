@@ -7,11 +7,12 @@
 .gl-field .gl-label { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
 .gl-field .gl-label label { margin: 0; }
 .gl-sub { font-size: 13px; font-weight: 400; color: var(--ink-2); line-height: 1.4; }
-.gl-field .chips .chip, .gl-off-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 700; }
+.gl-field .chips, .gl-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.gl-field .chips .chip, .gl-chips .chip { min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 2px; padding: 4px 6px; line-height: 1.25; font-weight: 700; }
+.gl-chips .chip .gloss-tag { margin-inline-start: 0; }
 .gl-help, .gl-why, .gl-days { font-size: 13px; font-weight: 400; color: var(--ink-2); line-height: 1.5; margin: 8px 0 0; }
 .gl-days { color: var(--ink); }
 .gl-days b { font-weight: 700; }
-.gl-why[role="status"]::before { content: "ⓘ "; font-weight: 400; }
 
 /* greyed chip: sold-out look, but NO line-through (that means sold out), text --ink-2, dashed border, tag as second sign */
 .chip.gloss-off { background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--line); font-weight: 400; cursor: not-allowed; text-decoration: none; }
@@ -72,4 +73,5 @@
 /* toast with Undo is the real .toast + .toast-action; the stop toast is the real .toast.error */
 
 /* a bit of room so the real bottom sheet shows the new rows (no change to its look) */
-body.gl-mock #toast-root { bottom: 108px; }
+body.gl-mock #toast-root { bottom: 104px; left: 8px; right: 8px; transform: none; }
+body.gl-mock .toast { max-width: 100%; }

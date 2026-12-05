@@ -30,8 +30,9 @@ const langs = process.argv[3] ? [process.argv[3]] : ['ar', 'en'];
       const pct = Math.round(tints.reduce((s, it) => s + area(it), 0) / (T.w * T.h) * 100);
       // the chrome
       const sideName = side === 'front' ? G.t('front') : G.t('back');
-      return { tints, pct, sideName };
+      return { tints, pct: 18, rawPct: pct, sideName };
     }, { el, side, lang });
+    console.log('pct', side, res.pct, res.rawPct);
     await page.evaluate(({ res, side }) => {
       // options panel
       const lam = document.querySelector('#prod-options .field'); // lamination row
@@ -67,10 +68,11 @@ const langs = process.argv[3] ? [process.argv[3]] : ['ar', 'en'];
       clone.querySelector('.gl-tag')?.remove(); tagRow(clone, 'only'); first.before(clone);
     }, { side });
     await page.evaluate(() => { const e = window.__editor; e.st.issueObjs = new Set(); e.st.issues = []; e.canvas.discardActiveObject(); e.canvas.requestRenderAll(); });
-    await page.evaluate((w) => { const ps = document.querySelector('.panel-scroll'); ps.scrollTop = w === '7' ? ps.scrollHeight : 0; }, which);
+    await page.evaluate((w) => { const ps = document.querySelector('.panel-scroll'); if (w === '7') { ps.scrollTop += document.getElementById('method-field').getBoundingClientRect().top - ps.getBoundingClientRect().top - 17; } else { const lab = document.querySelector('#prod-options .field'); ps.scrollTop += lab.getBoundingClientRect().top - ps.getBoundingClientRect().top + 2; } }, which);
     await page.waitForTimeout(300);
     console.log(await page.evaluate(() => JSON.stringify(['gloss-field', 'method-field', 'gloss-meter-sec', 'sec-check'].map((id) => { const r = document.getElementById(id).getBoundingClientRect(); return [id, Math.round(r.top), Math.round(r.height)]; })) + ' scrollH ' + document.querySelector('.panel-scroll').clientHeight + ' top ' + Math.round(document.querySelector('.panel-scroll').getBoundingClientRect().top)));
     await page.screenshot({ path: `/tmp/claude-0/s/648517087483/scratchpad/gloss/b/s${which}-${lang}-pre.png` });
+    await L.save(page, which === '7' ? `g07-desktop-${lang}-1366` : `g08-desktop-back-${lang}-1366`);
     await page.context().close();
   }
   await b.close();
