@@ -81,3 +81,4 @@
 .proof-sides:has(.gloss-proof) { grid-template-columns: 1fr; }
 .gloss-proof .proof-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
 @media (max-width: 560px) { .gloss-proof .proof-pics { grid-template-columns: 1fr; } }
+.layers li .lname { text-align: start; }

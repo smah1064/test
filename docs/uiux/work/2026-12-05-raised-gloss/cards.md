@@ -61,7 +61,7 @@ confused with the dashboard's cards 1 to 26. Everything between the two lines be
 - **Not covered:** the other 17 products that can take gloss (they come in two later waves, each with its own
   picture), and everything listed under "Not drawn yet" below.
 - **Changes something you approved?** It adds to the editor; nothing is removed. The switch «طباعة | لمعة» works like
-  the Print / Embroidery switch you approved on 26 Nov; embroidery does not change. One thing is new: a choice (gloss)
+  the Print / Embroidery switch the editor already has; embroidery does not change. One thing is new: a choice (gloss)
   changes and greys out other choices (paper, lamination). The proof page gains a second tick, on gloss items only.
 - **We recommend:** yes. It reuses what customers already know (the switch, the checks, the proof), and it stops a
   bad gloss design before payment, not at the printer.
