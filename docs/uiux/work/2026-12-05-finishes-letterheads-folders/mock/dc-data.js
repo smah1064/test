@@ -45,7 +45,7 @@
     // item B's black card as the blank part of the cost: 1,000 cards at the seller's price a card
     blankCost: 1500,
     // the day each job went (the maker's jobs list)
-    sentA: '2026-12-01', sentB: '2026-11-30', redoA: '2026-12-04',
+    sentA: '2026-12-06', sentB: '2026-11-30', redoA: '2026-12-07',
     // the second trip of item A in d44 / d57, remade at our cost (Management chose «علينا إحنا»): charged again, whole
     redoUs: true,
 

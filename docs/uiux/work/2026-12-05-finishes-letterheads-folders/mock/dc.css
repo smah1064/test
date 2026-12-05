@@ -54,7 +54,7 @@
 
 /* the job dialog's fixed foot (16.3 point 18; same idea as today's `.gift-dlg .acts`): «الإجمالي» and the two buttons stay in
    view while the lines scroll above. The dialog has 20 px of padding, so the foot reaches its edges with negative margins. */
-.dc-jfoot { position: sticky; bottom: 0; z-index: 2; margin: 12px -20px -20px; padding: 10px 20px calc(14px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.dc-jfoot { position: sticky; bottom: -20px; z-index: 2; margin: 12px -20px -20px; padding: 10px 20px calc(34px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid var(--line); display: grid; gap: 10px; }
 .dc-jfoot .fin-live { margin: 0; }
 .dc-jfoot .fin-totals { margin: 0; }
 .dc-jfoot .acts .btn { flex: 1 1 0; }

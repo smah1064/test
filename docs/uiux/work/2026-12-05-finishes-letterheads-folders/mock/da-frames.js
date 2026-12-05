@@ -160,10 +160,10 @@
       if (refChip) ff.append(ticks);
       const prev = !!refChip && refChip.querySelector('input').checked;
       const n = going.length + 1 + (prev ? 1 : 0);
-      ff.append(d(el('<p class="small da-count">' + esc(S.counted('send.count', n, { split: S.t(prev ? 'send.count.splitBlack' : 'send.count.splitBlackNoPrev', { f: S.num(going.length) }) })) + '</p>'), 'count'));
+      ff.append(d(el('<p class="small da-count">' + esc(S.counted('send.count', n, { split: S.t(prev ? 'send.count.splitBlack' : 'send.count.splitBlackNoPrev', { f: S.counted('send.unit.fin', going.length) }) })) + '</p>'), 'count'));
     } else {
       const n = printN + going.length;
-      ff.append(d(el('<p class="small da-count">' + esc(n > 2 ? S.counted('send.count', n, { split: S.t('send.count.split', { p: S.num(printN), f: S.num(going.length) }) }) : S.counted('send.count', n)) + '</p>'), 'count'));
+      ff.append(d(el('<p class="small da-count">' + esc(n > 2 ? S.counted('send.count', n, { split: S.t('send.count.split', { p: S.counted('send.unit.print', printN), f: S.counted('send.unit.fin', going.length) }) }) : S.counted('send.count', n)) + '</p>'), 'count'));
     }
     // the day: the picked maker's finish prices add working days (a hint; the day is still the one agreed and typed)
     if (o.days) {
@@ -220,6 +220,9 @@
       list.append(r);
     });
     p.querySelector('.na-panel-body').prepend(card);
+    // the job has already come back: "will be sent as a whole" is in the future, so the plan card's default line goes (final review row 11)
+    const fut = p.querySelector('.plan-card > p.muted.small[data-d="plan"]');
+    if (fut && !st) fut.remove();
     return it;
   }
 

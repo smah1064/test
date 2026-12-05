@@ -181,9 +181,9 @@
     "send.count.few": ["{n} files will go: {split}","{n} ملفات هتتبعت: {split}"],
     "send.count.many": ["{n} files will go: {split}","{n} ملف هيتبعت: {split}"],
     "send.count.one": ["1 file will go","ملف واحد هيتبعت"],
-    "send.count.split": ["{p} print + {f} finish","{p} طباعة + {f} تشطيب"],
-    "send.count.splitBlack": ["{f} finish + the guide and the preview","{f} تشطيب + الدليل والمعاينة"],
-    "send.count.splitBlackNoPrev": ["{f} finish + the guide","{f} تشطيب + الدليل"],
+    "send.count.split": ["{p} + {f}","{p} + {f}"],
+    "send.count.splitBlack": ["{f} + the guide and the preview","{f} + الدليل والمعاينة"],
+    "send.count.splitBlackNoPrev": ["{f} + the guide","{f} + الدليل"],
     "send.count.two": ["2 files will go","ملفين هيتبعتوا"],
     "send.doneStep": ["Done in step {n}","اتعمل في المرحلة {n}"],
     "send.finDays.few": ["Their list adds {n} working days for the finishes","قايمة أسعارها بتزوّد {n} أيام شغل للتشطيبات"],
@@ -195,6 +195,14 @@
     "send.grp.print": ["Print files","ملفات الطباعة"],
     "send.grp.ref": ["The customer's design (for reference)","تصميم العميل (للمرجع)"],
     "send.otherStep": ["Goes with step {n}","بيتبعت مع المرحلة {n}"],
+    "send.unit.fin.few": ["{n} finish files","{n} ملفات تشطيب"],
+    "send.unit.fin.many": ["{n} finish files","{n} ملف تشطيب"],
+    "send.unit.fin.one": ["1 finish file","ملف تشطيب واحد"],
+    "send.unit.fin.two": ["2 finish files","ملفين تشطيب"],
+    "send.unit.print.few": ["{n} print files","{n} ملفات طباعة"],
+    "send.unit.print.many": ["{n} print files","{n} ملف طباعة"],
+    "send.unit.print.one": ["1 print file","ملف طباعة واحد"],
+    "send.unit.print.two": ["2 print files","ملفين طباعة"],
     "wh.blackcard.foil": ["The foil is the printer's or workshop's: it isn't kept or counted here.","الفويل بتاع المطبعة/الورشة: مش بيتخزّن ولا بيتعدّ هنا."],
     "wh.blackcard.for": ["For “{product}” on black card only","لـ «{product}» على كارت أسود بس"],
     "wh.blackcard.name": ["Black folder card","كارت أسود للفولدرات"],
@@ -261,7 +269,7 @@
     }
     const work = w.map((x) => {
       const file = x.pass ? x.file || fileName(orderNo, it.design, x.n, x.pass) : null;
-      return { n: x.n, kind: x.pass ? 'pass' : 'step', step: x.step || null, pass: x.pass || null, name: x.pass ? [D.passName(x.pass, 'en'), D.passName(x.pass, 'ar')] : x.name, coverage: x.coverage || null, file, tail: file ? tailOf(file) : null, makerPrice: x.makerPrice == null ? null : x.makerPrice };
+      return { n: x.n, kind: x.pass ? 'pass' : 'step', step: x.step || null, pass: x.pass || null, name: x.pass ? [D.passName(x.pass, 'en'), D.passName(x.pass, 'ar')] : x.name, coverage: (orderNo === 1042 && x.pass === 'raisedgloss') ? { front: 5, back: 5 } : (x.coverage || null), file, tail: file ? tailOf(file) : null, makerPrice: x.makerPrice == null ? null : x.makerPrice };
     });
     return { order, item: it, design: it.design, productId: PRODUCT_ID[it.design], caseId: it.case, black, partsOf, passes: work.filter((x) => x.pass).map((x) => x.pass), work, def,
       qty: it.qty, unit: def.unit, qtyText: num(it.qty) + ' ' + pair(def.unit) };

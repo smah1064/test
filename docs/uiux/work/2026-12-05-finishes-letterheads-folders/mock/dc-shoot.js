@@ -140,8 +140,8 @@ const jobsPatch = () => (url, json) => {
   if (!json.party || !Array.isArray(json.jobs)) return;
   const base = { partyId: 'h-' + ALNOUR, houseId: ALNOUR, itemId: 'dc-item-a', orderId: O47, orderNo: 'POD-1047', productId: 'letterhead', text: '', priced: true, amount: TOTAL_A, late: 0 };
   json.jobs = [
-    Object.assign({}, base, { id: 'dc-job-2', date: C.redoA, createdAt: C.redoA + 'T09:00:00.000Z', redo: true, itemStatus: 'printing', houseState: 'away', due: '2026-12-09' }),
-    Object.assign({}, base, { id: 'dc-job-1', date: C.sentA, createdAt: C.sentA + 'T09:00:00.000Z', itemStatus: 'printing', houseState: 'back', due: '2026-12-04' })
+    Object.assign({}, base, { id: 'dc-job-2', date: C.redoA, createdAt: C.redoA + 'T09:00:00.000Z', redo: true, itemStatus: 'printing', houseState: 'away', due: '2026-12-11' }),
+    Object.assign({}, base, { id: 'dc-job-1', date: C.sentA, createdAt: C.sentA + 'T09:00:00.000Z', itemStatus: 'printing', houseState: 'back', due: '2026-12-09' })
   ];
   if (json.summary) json.summary.balance = TOTAL_A * 2;
 };

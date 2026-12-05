@@ -380,7 +380,11 @@
       n, money, sep,
       part: (id) => { const p = design().parts.find((q) => q.id === id); return P.quote(D.t(p.label, lang), lang); },
       /** A part's name as today's layers list writes a long text (editor.js layerName: 27 characters, then "…"). */
-      raw: (id) => { const p = design().parts.find((q) => q.id === id), all = Array.from(D.t(p.label, lang)); return all.length > 28 ? all.slice(0, 27).join('').trim() + '…' : all.join(''); },
+      raw: (id) => { const p = design().parts.find((q) => q.id === id), all = Array.from(D.t(p.label, lang)); if (all.length <= 28) return all.join('');
+      let cut = all.slice(0, 27).join('');
+      const lri = cut.lastIndexOf('\u2066'); // cut inside a left-to-right isolate (the phone number): drop the isolate, so the Arabic sentence stays in order
+      if (lri > cut.lastIndexOf('\u2069')) cut = cut.slice(0, lri);
+      return cut.trim().replace(/[،,\s]+$/, '') + '…'; },
       name: (id) => P.quote(FB.words.raw(id), lang),
       quote: (s) => P.quote(s, lang),
       paper: (id) => D.t(D.papers[id].name, lang),

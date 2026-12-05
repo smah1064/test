@@ -83,10 +83,10 @@ async function reviewList(lang) {
     delete proof.color; delete proof.size;   // (the card then reads the item's own, where da-lib.js puts the sample order's facts)
     const sample = D.orders[no].items.find((x) => (x.design === 'folder' ? 'folders' : x.design) === productId);
     const accepted = sample.accepted || [];
-    // the seal's word is 13 pt in the sample design (finish-art.js); 14 pt as the printer's number for hot foil is a SAMPLE
+    // the seal's word is 9 pt on the sheet and "best 10 pt or more" is a SAMPLE until the printer's quote (ruling 31 b, as f28)
     const checks = accepted.map((id) => (id === 'pf.finishCover'
       ? { id: 'finishCover', level: 'warn', side: 'front', params: { finish: D.passName('spotuv', lang) } }
-      : { id: 'finishText', level: 'warn', side: 'front', params: { name: quote(D.t(D.letterhead.parts.find((p) => p.id === 'seal').label, lang), lang), pt: pt(13), finish: D.passName('hotfoil-holo', lang), min: pt(14) } }));
+      : { id: 'finishText', level: 'warn', side: 'front', params: { name: quote(D.t(D.letterhead.parts.find((p) => p.id === 'seal').label, lang), lang), pt: pt(9), finish: D.passName('hotfoil-holo', lang), min: pt(10) } }));
     const preflight = { status: checks.length ? 'warn' : 'pass', checks };
     items.push(Object.assign({}, it, { status: 'review', history: [{ status: 'review', at: it.orderedAt }], review: { needed: true, reasons: ['finish'].concat(checks.length ? ['accepted'] : []), status: 'pending', note: null },
       preflight, proof: Object.assign(proof, { preflight, review: { needed: true, reasons: [] } }), proofLink: null, reviseLink: null, filesMatchApproval: true, paid: true }));

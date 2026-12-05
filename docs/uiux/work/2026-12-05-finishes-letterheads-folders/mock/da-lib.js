@@ -72,6 +72,18 @@ function walk(v, lang, shown) {
  * fake: (url) => json | undefined (an answer made whole, for a state the local copy has no data for) }.
  * page.errors collects console errors; page.setPatch(fn) changes the frame's patch later.
  */
+/** Final review row 15: the code under the order of work carries its own order's number (the scratch site's product codes start with another number). */
+function ownCodes(v) {
+  if (!v || typeof v !== 'object') return;
+  if (Array.isArray(v)) { v.forEach(ownCodes); return; }
+  const m = typeof v.orderNumber === 'string' && /(\d{4})$/.exec(v.orderNumber);
+  if (m) {
+    const fix = (c) => (typeof c === 'string' ? c.replace(/^\d+(?=-)/, m[1]) : c);
+    if (v.sku) v.sku = fix(v.sku);
+    if (Array.isArray(v.skuLines)) v.skuLines.forEach((l) => { if (l && l.sku) l.sku = fix(l.sku); });
+  }
+  Object.keys(v).forEach((k) => { if (v[k] && typeof v[k] === 'object') ownCodes(v[k]); });
+}
 async function open(browser, o) {
   const { lang, w, role = 'ops' } = o;
   const h = o.h || (w < 500 ? 780 : 768);
@@ -102,6 +114,7 @@ async function open(browser, o) {
     page.seen[short.split('?')[0]] = JSON.parse(JSON.stringify(json));
     note(page, json);
     json = walk(json, lang, WHO[role]);
+    ownCodes(json);
     if (patch) { const out = patch(req.url().replace(BASE, ''), json); if (out !== undefined) json = out; }
     const headers = Object.assign({}, res.headers()); delete headers.etag; delete headers['content-length'];
     return route.fulfill({ status: 200, headers, body: JSON.stringify(json) });

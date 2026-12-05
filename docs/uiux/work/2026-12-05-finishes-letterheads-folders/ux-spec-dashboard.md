@@ -79,7 +79,7 @@ so no print file.
 | # | Pass (id) | Arabic · English | Coverage, front · back (sample) | Maker's price for the pack of 1,000 (sample) |
 |---|---|---|---|---|
 | 1 | lamination | السلوفان المط · Matte lamination (set with 3D raised gloss on folders, the #306 rule; a sample until the printer's test) | | in the making price |
-| 2 | `raisedgloss` | لمعة بارزة 3D · 3D raised gloss (the band of petals) | 9% · 9% | EGP 1,800 |
+| 2 | `raisedgloss` | لمعة بارزة 3D · 3D raised gloss (the band of petals) | 5% · 5% | EGP 1,800 |
 | 3 | `hotfoil-gold` | بصمة فويل ذهبي · Hot foil, gold (logo, name, address) | 5% · 2% | EGP 1,700 |
 | 4 | `hotfoil-white` | بصمة فويل أبيض · Hot foil, white (the tagline) | 1% · 0% | EGP 1,700 |
 | 5 | cutting and folding | التقطيع والتطبيق · Cutting and folding | | EGP 6,000 for the making (sample; see 12.1 point 7) |
@@ -450,9 +450,17 @@ count is the customer's-side `finish.count.*` (تشطيب واحد، تشطيب�
 | `send.count.two` | 2 files will go | ملفين هيتبعتوا |
 | `send.count.few` | {n} files will go: {split} | {n} ملفات هتتبعت: {split} |
 | `send.count.many` | {n} files will go: {split} | {n} ملف هيتبعت: {split} |
-| `send.count.split` | {p} print + {f} finish | {p} طباعة + {f} تشطيب |
-| `send.count.splitBlack` | {f} finish + the guide and the preview | {f} تشطيب + الدليل والمعاينة |
-| `send.count.splitBlackNoPrev` | {f} finish + the guide | {f} تشطيب + الدليل |
+| `send.count.split` | {p} + {f} | {p} + {f} |
+| `send.count.splitBlack` | {f} + the guide and the preview | {f} + الدليل والمعاينة |
+| `send.count.splitBlackNoPrev` | {f} + the guide | {f} + الدليل |
+| `send.unit.print.one` | 1 print file | ملف طباعة واحد |
+| `send.unit.print.two` | 2 print files | ملفين طباعة |
+| `send.unit.print.few` | {n} print files | {n} ملفات طباعة |
+| `send.unit.print.many` | {n} print files | {n} ملف طباعة |
+| `send.unit.fin.one` | 1 finish file | ملف تشطيب واحد |
+| `send.unit.fin.two` | 2 finish files | ملفين تشطيب |
+| `send.unit.fin.few` | {n} finish files | {n} ملفات تشطيب |
+| `send.unit.fin.many` | {n} finish files | {n} ملف تشطيب |
 | `send.grp.ref` | The customer's design (for reference) | تصميم العميل (للمرجع) |
 | `send.otherStep` | Goes with step {n} | بيتبعت مع المرحلة {n} |
 | `send.doneStep` | Done in step {n} | اتعمل في المرحلة {n} |
@@ -1549,7 +1557,7 @@ d49, d51; db- d15, d25, d24, d31, d52, d56, d20; dc- d33, d32, d35, d38, d40, d5
    التشطيب.» The «ماسك PDF» button stays the filled one. **Re-shoot d02, d07.**
 9. **«قطعة» against «كارت».** The send panel's blanks block is today's and the Warehouse chat's: it says «قطعة»
    (`wh.ws.pc`); we do not change it. «كارت» stays on the warehouse item's own page and in the message. No change.
-10. The Arabic cover line is «وش الفولدر ٩٪، ضهر الفولدر ٩٪» (`job.finFile.cover2`, table changed). No re-shoot.
+10. The Arabic cover line is «وش الفولدر ٥٪، ضهر الفولدر ٥٪» (`job.finFile.cover2`, table changed). No re-shoot.
 
 ### 16.2 Lot B (plan, Review, forms, messages)
 
