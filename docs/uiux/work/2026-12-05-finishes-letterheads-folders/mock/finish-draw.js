@@ -275,7 +275,8 @@
   function markHtml(passId, o) {
     const p = passOf(passId);
     if (!p) return '';
-    return '<span class="finish-mark' + (o && o.on === 'black' ? ' on-black' : '') + '" data-pass="' + p.id + '" aria-hidden="true"></span>';
+    // (An <i>, not a <span>: the site has rules such as `.layers li span` that would stretch and clip a span.)
+    return '<i class="finish-mark' + (o && o.on === 'black' ? ' on-black' : '') + '" data-pass="' + p.id + '" aria-hidden="true"></i>';
   }
   function mark(passId, o) {
     const t = document.createElement('template');

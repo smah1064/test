@@ -26,7 +26,7 @@
 [data-pass$="-glitter"], [data-foil="glitter"] { --foil-fill: var(--foil-glitter); }
 [data-pass$="-white"], [data-foil="white"] { --foil-fill: var(--foil-white); }
 
-/* ---- 2. The finish mark (ds-check 2.1): 16 px, one element, the same everywhere. <span class="finish-mark" data-pass="…">
+/* ---- 2. The finish mark (ds-check 2.1): 16 px, one element, the same everywhere. <i class="finish-mark" data-pass="…"></i> (FINISH_DRAW.markHtml writes it)
    The glyph says the material (sparkle = clear gloss, dot = foil in its fill); the disc says the height (ring only = flat,
    a crescent at the lower right = raised). It never mirrors (a picture of the product). No text is ever set on it. ---- */
 .finish-mark {
@@ -34,7 +34,7 @@
   --finish-lift: rgba(23, 26, 33, .6);
   display: inline-block; position: relative; flex: none; box-sizing: border-box; width: 16px; height: 16px;
   border: 1.5px solid var(--finish-ring); border-radius: 50%; background: #fff; vertical-align: middle; direction: ltr;
-  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  font-style: normal; -webkit-print-color-adjust: exact; print-color-adjust: exact;
 }
 .finish-mark::before { content: ""; position: absolute; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 /* clear gloss: the approved four-point sparkle, violet (editor.js glossMark) */
