@@ -74,7 +74,7 @@ itself never mirrors.
 | Button `finish.go` | `.btn` (not primary: the sheet's primary is the buy bar) | styles.css 93 | 44 px on phones (the editor is outside the shop's P4 rule at styles.css 128, so the height is set on this button). |
 | «بينتج مخصوص ليك.» | `.gloss-days` | styles.css 2535 | Existing key `gloss.days`. |
 | Total line `finish.sum` | `.price-line` values | styles.css 259-260 | |
-| Under 1,000 | The same rows; the price is replaced by `.gloss-tag` «من ١٬٠٠٠». Reason: `.gloss-why` (13 px `--ink-2`). Button: `.btn`, full width | styles.css 2534, 2552 | Never struck through (that is "sold out", styles.css 1554-1559). Reason text in `--ink-2`, never `--ink-3` (3.81 : 1). |
+| Under 1,000 | The same rows; the price is replaced by `.gloss-tag` «من ١٬٠٠٠». Reason: `.gloss-why` (13 px `--ink-2`). Button: `.btn`, full width | styles.css 2534, 2552 | Never struck through (that is "sold out", styles.css 1554-1559). Reason text in `--ink-2` (`--ink-3` is `#646b7a` since 4 Dec, 5.35 : 1 on white, so it passes too; `--ink-2` stays the rule for reasons). |
 | `finish.kept` with its two buttons | `.notice` (styles.css 279) with two `.btn`, one of them `.btn-primary` (`finish.kept.back`) | | This is a decision, so it gets the one primary. At 360 the buttons stack, each full width and 44 px, as on sheet c01b of #306. |
 | Greyed black swatch | `.swatch.gloss-off` (2 px dashed `--ink-3` ring) + the word in the name line `#color-name` | styles.css 2555; editor.html 328-330 | As approved for papers on #306. |
 | Greyed lamination chips | `.chip.gloss-off` + `.gloss-tag` (`finish.tag.not`) | styles.css 2550-2552 | As approved. |
@@ -219,7 +219,7 @@ Proposed `dialog.move-ask`, a native `<dialog>` in that look:
 | Part | Use | Note |
 |---|---|---|
 | The card on the canvas | Surface `#1d1d1d` (the existing black-paper value, `src/products.js` 1073-1076), proposed as token `--card-black` | The page, the panel and every sheet stay light (D1). Only the canvas is black. |
-| Marks and lines on black | The dark-paper values approved in `ds-check-2.md`: lilac `#b07cf0` for the clear-gloss outline (5.61 : 1 on the card), white at .8 for the hatch; band fill `#e3e6ec` at .85 (10 : 1) | The code already switches on `luminance < 0.3` (editor.js 1067, 5511). |
+| Marks and lines on black | The dark-paper values approved in `ds-check-2.md`: lilac `#b07cf0` for the clear-gloss outline **and hatch** (5.61 : 1 on the card) over the tint `rgba(176,124,240,.35)`; white at .8 for the no-finish hatch only; fold band `#e3e6ec` at full strength (13.5 : 1), as today's code (corrected 5 Dec, review A1 and A7) | The code already switches on `luminance < 0.3` (editor.js 1067, 5511). |
 | No pill | `black.layerNote` in `.gloss-inside-note`, in the pill's slot | Ruling 22. |
 | `black.noInk` where the colour tools were | A `.gloss-why` line (13 px `--ink-2`) at the top of the properties, above the finish row | |
 | «عادي» greyed in the row | `.finish-opt` greyed + `.gloss-tag` (`black.tag`) | 1.3. |
@@ -277,7 +277,7 @@ with the legend dropped.
 
 | Page | Use | File | Note |
 |---|---|---|---|
-| Cart | `.cart-item` with `.meta` (13 px) then `.finish-lines` | styles.css 270-275; `public/cart.html` 507-545 | The `.meta` line is `--ink-3` today (3.81 : 1): a known gap. The block's own text is `--ink-2`. |
+| Cart | `.cart-item` with `.meta` (13 px) then `.finish-lines` | styles.css 270-275; `public/cart.html` 507-545 | The `.meta` line is `--ink-3` (`#646b7a` since 4 Dec, 5.35 : 1: passes). The block's own text is `--ink-2`. |
 | Order page | The same block, names only | `public/order.html` 545-551 | |
 | Proof, summary | A row of `dl.proof-spec` spanning the full width: `dt` «التشطيبات», `dd` the lines | `public/css/proof.css` 6-11 | **Never folded:** she signs for these. |
 | Proof, views | `.gloss-views` / `.gloss-box` (three columns; one column at 560 px and under) with the filter chips of 1.9 above them | proof.css 160-175 | |
@@ -322,19 +322,20 @@ page. (Found by the dashboard's check, its section 2.5, and settled here.)
 | | **Flat** | **Raised** |
 |---|---|---|
 | **Clear** (the print shows through) | Flat gloss «لمعة مسطّحة»: the approved violet look, unchanged | 3D raised gloss «لمعة بارزة 3D»: the same look **plus the lift edge** |
-| **Metal** (the print does not show) | Hot foil «بصمة فويل»: solid foil fill, outline, a thin pressed-in line inside | Raised foil «فويل بارز»: solid foil fill, outline, a light rim **plus the lift edge** |
+| **Metal** (the print does not show) | Hot foil «بصمة فويل»: solid foil fill, outline, a pressed-in shade at the top and left | Raised foil «فويل بارز»: solid foil fill, outline, a light rim **plus the lift edge** |
 
 - **The fill says the material.** Clear: `GLOSS_LOOK` exactly as approved (editor.js 5192; gloss-draw.js 24):
   tint `rgba(107,47,179,.16)`, hatch at 45° in `#6b2fb3`, line 1.5 px every 5.5 px, outline 1.5 px, white halo
   2.5 px at .95. Metal: the foil's fill (2.2), opaque.
 - **The edge says the height.** Flat: nothing more. Raised: the **lift edge**, the shape's own outline drawn
   once more 2 px to the right and 2 px down, under the shape, in `rgba(23,26,33,.6)` (`--ink` at 60%); on the
-  black card in `rgba(255,255,255,.7)`. It is on the same side as the approved shine's shadow (rim at −1, −1
+  black card in `rgba(255,255,255,.35)` (corrected 5 Dec, review A2: at .7 it merged with the metal). It is on the same side as the approved shine's shadow (rim at −1, −1
   and shadow at +1, +1 in `gloss-draw.js` 199-233), so the editor and the preview agree. The canvas never
   mirrors, so the lift is at the lower right in Arabic and in English.
-- Hot foil's pressed-in line: 1 px, 1.5 px inside the outline, `rgba(23,26,33,.35)`; on black
-  `rgba(0,0,0,.5)`. Raised foil's rim: 1 px `rgba(255,255,255,.9)` inside the top and left edge (the approved
-  `SHINE.rim`).
+- Hot foil's pressed-in shade (corrected 5 Dec, review A9): on light papers a 1 px line just inside the **top and
+  left** edges only, `rgba(23,26,33,.35)`; on the black card nothing (the solid metal is the look). Raised foil's
+  rim is the same 1 px band in light, `rgba(255,255,255,.9)` (the approved `SHINE.rim`): light when raised, dark
+  when pressed in.
 - **One change to an approved look:** raised gloss gains the lift edge. Without it flat gloss and raised gloss
   are the same picture. This replaces the spec's idea of "a different hatch" (section 5 of the spec): two
   hatches of one colour at 5 px are not told apart on a 7 px word. Ours to rule; it is said on the sheet.
@@ -415,7 +416,7 @@ Papers: white `#ffffff`, cream `#efe6d2`, kraft `#c8a77a`, black card `#1d1d1d`.
 | **Outline `--ink-2` `#4a5160`** | **7.96** | **6.42** | **3.51** | 2.12 |
 | Gloss violet `#6b2fb3` | 7.83 | 6.31 | 3.45 | 2.15 |
 | Gloss lilac `#b07cf0` (dark papers) | 3.01 | 2.42 | 1.33 | **5.61** |
-| Lift edge `rgba(23,26,33,.6)` | 4.55 | 4.23 | 3.35 | (white .7: 8.78) |
+| Lift edge `rgba(23,26,33,.6)` | 4.55 | 4.23 | 3.35 | (white .35: 3.21) |
 | No-finish hatch `rgba(70,74,82,.6)` (today) | 3.11 | **2.85** | **2.17** | |
 | The same at alpha .9 (proposed on cream and kraft) | 6.70 | 5.58 | 3.38 | |
 
@@ -426,7 +427,7 @@ What follows.
    fill: 3.79 against gold, 4.54 against silver, 3.54 against rose gold. One outline colour for every foil:
    the earlier idea of a tinted edge per metal was dropped (the gold edge `#7a5a10` is 2.81 on kraft).
 2. **On the black card every foil carries itself** (base colours 7.5 to 16.9 : 1; the deepest stop of any gradient 5.18). No outline there; `--ink-2` would be
-   2.12 and is not used. The clear glosses use the lilac and white-hatch values approved in `ds-check-2.md`.
+   2.12 and is not used. The clear glosses use the lilac outline and hatch approved in `ds-check-2.md`.
 3. **White foil on white or cream** is the outline and the hatch-free white fill only: 1.00 and 1.24. The
    picture shows it honestly (it "hardly shows"), and the spec's warning says so. On kraft it is 2.27 with the
    outline carrying it; on black it is the strongest of all.
@@ -452,7 +453,7 @@ Per finish, the same parts switched on or off, so the editor's two cues carry in
 |---|---|---|---|
 | Flat gloss | None | Yes (soft) | The print |
 | 3D raised gloss | Yes (as approved) | Yes | The print |
-| Hot foil | None; a 1 px inner dark line | Yes; the fill goes from deep to light as the band passes | The foil |
+| Hot foil | None; on light papers the 1 px shade inside the top and left edges | Yes; the fill goes from deep to light as the band passes | The foil |
 | Raised foil | Yes | The same | The foil |
 | Holographic | As its foil | The bands slide with the angle | |
 | Glitter | As its foil | Grains light one by one under the band | |
@@ -633,5 +634,224 @@ To add once the pictures are approved and built: the six foil tokens and `--card
 `.finish-opt`, `.foil-sw`, `.finish-row`, `.finish-lines`, `.pv-legend`, `dialog.move-ask`, the greyed `.side-tab`;
 the rule "a finish is always named by its mark, drawn by one script"; the rule "the offer of an action that
 changes the order is a dialog, never a toast". Known gaps to record now: the line numbers in `design-system.md`
-have drifted; `.cart-item .meta` is `--ink-3`; the red, green and blue canvas lines fail on kraft; the
-no-finish hatch fails on cream and kraft; `.swatch` border is 1.61 : 1 on white.
+have drifted; the red, green and blue canvas lines fail on kraft; the no-finish hatch fails on cream and kraft;
+`.swatch` border is 1.61 : 1 on white; the dashed border of `.chip.gloss-off` is `--line` (1.25 : 1 on white).
+
+---
+
+## 7. Review of the shared look (Lot A step 1)
+
+5 Dec 2026. Reviewed: `mock/finish.css`, `finish-draw.js`, `finish-data.js`, `finish-words.js`, `finish-art.js`,
+`finish-parts.js`, `notes-fa.md`, and the pictures `img/fa-00-parts-*`, `f14-*`, `f15-*`. Against sections 1 and 2
+above, `rulings.md` 1 to 16, and the approved #306 look (`2026-12-05-raised-gloss/ds-check-2.md` and
+`ds-consistency-2.md`).
+
+**How.** The files were read. The parts sheet was opened in Chromium (Playwright) at 360 in Arabic and English
+and measured (sizes, colours, targets, roles). Every colour pair was computed (WCAG). The questions about hot
+foil and the lift on black were tried in a scratch copy of `finish-draw.js` (outside the repository; the mock
+files were not touched) and looked at in colour and in grey scale: `img/ds-review-hotfoil-lift.png` shows today's
+drawing beside the proposed one. The preview look (`still()`), which no picture of the designer's shows yet, was
+drawn the same way and looked at. **Not done:** Safari and Firefox; the dashboard's use of the files; Context7
+(proxy 403), so nothing was checked against library documentation.
+
+### 7.1 Verdict: use after fixes
+
+The parts, the tokens, the names and the two cues are right and can be built on. **Three fixes change the
+drawing and must go in before Lots B, C, D and the dashboard shoot anything**, because every one of their
+pictures carries it: F1 (hot foil), F2 (the lift on the black card), F3 (the same two in the preview look). They
+are a few lines in one file. The rest (F4 to F12) are small and can ride with step 2. After F1 to F3 Lot A
+re-shoots f14 and f15; I look at those two again, not the whole set.
+
+Two of the three are my own check's values, which the designer followed faithfully: the pressed-in line and the
+lift colour on black were wrong in section 2.1. They are corrected there now.
+
+What passed, measured:
+
+| Thing | Result |
+|---|---|
+| Tokens | `--foil-gold`, `--foil-silver`, `--foil-rose`, `--foil-white`, `--foil-holo`, `--foil-glitter`, `--card-black`: the values of section 2.2, the same in the CSS and the script (the shoot checks it) |
+| Names | Prefix `finish-` and `foil-`; no `fin-`. None of the new classes or custom properties exists in `public/css` or the pages (`.is-open`, `.on-dark`, `.on-black` exist only joined to other classes: no clash) |
+| Size tiers | 28 px and more: full look and mark; 12 to 27: full look; under 12: outline and flat fill, 1 px lift. As section 2.1 |
+| Clear gloss, light papers | Today's numbers unchanged (`#6b2fb3`, tint .16, hatch 1.5 / 5.5 at 45°, outline 1.5, halo 2.5 at .95) |
+| Fit at 360 | No sideways scroll in either language; no name, price or tag cut; cards 109.3 × 56 px |
+| Targets | Every control 44 px or more (cards 109 × 56, back link 44, fold button 44, bin 44 × 44, chip 44, pill halves 44, dialog buttons 152 × 48) |
+| Text | 12 px or more everywhere; weights 400 and 700 only |
+| Direction | Logical properties, except F8; the mark and the canvas do not mirror; prices at the line's end |
+| Contrast, text | `--ink` and `--ink-2` on white and on `#f3f4f6`: 7.2 or more. Tags `#2b3140` on `#eef1f6`: 11.48. Links `--accent` on white: 5.01 |
+| Contrast, signs | Dashed `--ink-3` line of a greyed card: 5.35 on white, 4.86 on its own ground. Mark rings: 7.8 and 8.0. Lift on white: 4.55. Disc ring `--ink-3`: 5.35. Lilac on the card: 5.61. No-finish hatch: 3.11 white, 5.58 cream, 3.38 kraft, 11.15 black |
+| Roles | Radio groups named; every card's name carries its price state; "in use" is in the swatch's name; marks are `aria-hidden` |
+| Rulings 1 to 16 | 2 (prefix), 3 (one mark, no page's own dot), 4 (orders #1042 and #1047 in one file), 6 (`black.help` in no part), 11 (`fx.gold.print`), 12 (samples marked on the sheet, not inside a screen), 13 to 16 («عادي» greyed on black with hot foil chosen; gold preselected in the move dialog; photos "hidden"): met |
+| Wording rules | No "supplier" for a printer or workshop, no plain «خامات», no team offer, no days line in the data, words or parts |
+
+### 7.2 Answers to the designer's eleven points
+
+**A1. Clear gloss on the black card: the lilac stands. Accept.** `#b07cf0` outline and hatch over
+`rgba(176,124,240,.35)`, with the white halo, is what Management approved on #306 (`ds-check-2.md` section 1).
+My row in 1.7 said "white at .8 for the hatch" and meant the no-finish hatch; it read as the gloss hatch. Row
+corrected. White .8 is the no-finish band only.
+
+**A2. Raised clear gloss on black, "the lift is the halo once more, shifted": accept the construction, change
+the colour (F2).** The halo is the outermost edge there, so the lift has to come from it. But at
+`rgba(255,255,255,.7)` (my value) the lift is `#bbbbbb`: 1.75 : 1 against the halo, and against a foil it is
+worse: 1.09 against silver, 1.10 against gold. It passes against the card (8.78) and fails against the very
+shape it belongs to, so in grey scale a raised silver word on black is only a fatter word. Rule: **on the black
+card the lift is `rgba(255,255,255,.35)`** (`#6c6c6c`): 3.21 : 1 on the card, 4.77 against the halo, 2.99
+against silver, 2.50 against gold. It reads as a hard grey shadow, the same idea as on light papers. .35 is the
+floor: anything dimmer drops under 3 : 1 on the card. One rule for raised gloss and raised foil.
+
+**A3. The mark as one CSS-drawn `<i>`: accept.** It takes the tokens, prints (`print-color-adjust`), has no ids
+to clash, and the reason for `<i>` is real (`.layers li span`, styles.css 253, stretches a span). The site's
+rules on a bare `i` are all scoped (`.laser-swatch i`, `.ed-saved i`, `.send-panel .sc-g i`): none reaches it.
+Two conditions: it stays `aria-hidden` with the name beside it, always (met); and F7 (forced colours).
+
+**A4. A greyed card with a reason; the tag alone on the second line; the row grows to 65 px: accept, with one
+request to the UX designer.** Never clip and never shrink the text, so growing is the right fallback, and the
+grid keeps the row's cards the same height (measured 64.8 px, in both languages). Leaving the mark out of a
+greyed card is right: tag (87 px) and mark do not fit 97 px, and the name is there. But on a black folder
+«عادي» is greyed **every** time the row opens, so there this is the normal state, not a rare one. A tag that fits
+one line keeps the row at 56: at most 85 px of text at 12 px («مش على الأسود» / "Not on black" would do; the
+words are the UX designer's). The paper tag («مش مع كرافت») already fits one line. The slot name `{finish}`
+holding a paper's name is the UX designer's to fix with a key of its own.
+
+**A5. The legend's band swatch on cream, kraft and black (`.lg.lg-nogloss.on-tint`, `.on-dark`): accept.** It is
+a variant of today's `.lg-nogloss` (styles.css 2620) that shows the band as it is on her paper: the paper's
+colour inline from the product (as every swatch gets its colour), hatch .9 on cream and kraft, white .8 on
+black, a 1 px `--card-black` edge so the black swatch has an edge on the white page. Added to the list of
+proposed parts (1.11, row 8 b). Folder frames also need today's `.lg.lg-fold` entry for the spine band.
+
+**A6. The tick on a colour in use, a dark badge (`--ink`) with a white tick and a 1 px white ring: accept.** It
+is the better of the two readings: it shows on every disc (white, silver, gold) and on a greyed card. 12 px,
+tick 17.4 : 1 on the badge. It sits at the inline end and mirrors, which is right (it is interface, not a
+picture of the product). The full sentence is in the accessible name (measured: «فضي, مستخدم، من غير زيادة»).
+
+**A7. The folder's spine band as today's fold band; a light bar on black: accept.** Today's code draws `#e3e6ec`
+at full strength with the dash-dot fold lines (`editor.js` 5522), and section 1.1 says "as built". My ".85" in
+1.7 was an old number; corrected. On black the bar is 13.5 : 1 and is the brightest thing on the canvas,
+brighter than her foils. It is a guide and leaves in the preview. It is first seen whole in f38: if it is too
+heavy there, the question comes back to me before anyone changes it.
+
+**A8. Three more shared files: fine as shared, and all Lot A's (customer's side).** They are exactly what ruling
+5 is for: one copy of the words, the two designs and the markup. Ownership:
+
+| File | Owner | Who may change it |
+|---|---|---|
+| `finish-words.js` | Lot A owns the generator; **the words are the UX designer's** | Never typed by hand. A wording change goes into the spec, then Lot A runs `fa-words-build.js` |
+| `finish-art.js`, `finish-parts.js` | Lot A | Lot A only; others ask |
+| `finish-data.js` | Lot A | Lot A only; the dashboard sends its order #1047 to Lot A |
+| `fa-fonts.css` | Lot A | Every lot may link it as it is (the site's font by relative path) |
+
+The chief of staff should add the three names to ruling 5 so nobody reads it as "three files only".
+
+**A9. Hot foil: yes, there is a better cue (F1).** The fault is mine: a line 1.5 px *inside* the edge, all the
+way round, is a second contour, so thin letters look double-lined, and on black (no outline) the dark line eats
+the letter. Tried four ways (`img/ds-review-hotfoil-lift.png`): today's; nothing; a shade on one side; a shade
+and a light on opposite sides. The rule, inside the two-cue rule:
+
+- **Hot foil is the foil's fill to its edge.** On light papers: the 1.5 px `--ink-2` outline every foil has,
+  and **one** 1 px shade just inside the **top and left** edges only, `rgba(23,26,33,.35)`. It is the very band
+  raised foil's rim uses (the shape minus itself moved 1 px right and down), dark where the rim is light: lit
+  from the top left, a pressed-in shape is shaded inside its top-left edge and a raised one is lit there.
+- **On the black card: the fill alone. No shade, no line.** A dark line on a black card cannot show; it only
+  thins the letter. Solid metal on black is the strongest look on the sheet, and hot foil is what every word on
+  a black folder gets.
+- Under 12 px: flat fill, no shade (as now).
+- Against raised foil in grey scale: raised has the lift outside the lower right (and the light rim); hot foil
+  has nothing outside. That is the same difference that tells flat gloss from raised gloss, which the designer
+  found readable from 12 px.
+
+The shade-and-light version was rejected: on black its light edge is mistaken for the raised lift.
+
+**A10. Under 12 px: the tier is honest and stays; "must show well" is not met by the fit-size phone canvas
+alone, and the pictures must say so.** At 10 px a word cannot carry a hatch, a rim and a lift; drawing them
+would be noise. What the canvas shows at fit size is where a finish is and whether it is gloss or metal (and
+gold or rose gold); it cannot show flat from raised, nor silver from holographic from glitter.
+
+What the editor offers today, nothing invented:
+
+| Today | Where | Enough? |
+|---|---|---|
+| Pinch to zoom, up to 800% | `editor.js` 3035-3077; `setZoom` 801 | At 200% the name is 20 px (full look); at 300% it has its mark. But two fingers only, and nothing on screen says so |
+| Zoom buttons (− + fit) | `.zoom-group`, styles.css 350-354 | Desk only: hidden on a phone's design area (styles.css 1795) |
+| "Zoom to the print area" in the ⋯ menu | `editor.html` 94; `zoomToPrint`, `editor.js` 833 | No use here: a letterhead's print area is the whole sheet |
+| The close-up while a part is chosen | The lantern only: `syncPlaque`, `editor.js` 851-864, made because "the name was about 12 px tall" | The nearest precedent: the same problem, already solved once |
+| The finish row, the list, the layers list | Sections 1.3 and 1.5 | They **name** a part's finish; they do not show it |
+| The preview: Realistic, 3D, the «التشطيبات» tab; the proof's views | Section 1.9 | Shows the look, but the letterhead is about 219 × 310 px there too |
+
+So on a phone "shows well" rests on zooming, and there is no one-finger way to zoom and no hint. **Questions for
+the UX designer** (a behaviour, so theirs, then Management's on the sheet):
+
+1. On the Finishes layer on a phone, when a part is chosen and the finish row is open, should the design come
+   close up on that part, as the lantern's plaque does today (at most 300%, back to the whole sheet when
+   nothing is chosen), so the part she is deciding on is drawn in its full look?
+2. Does the Finishes layer on a phone need a one-finger zoom (today's `.zoom-group` buttons, which a phone
+   hides), since pinch has no single-finger equal?
+
+**For the pictures now (Lot A, step 2):** f07 and f15 show the phone at fit size **and** the same letterhead at
+300% beside it (pinch, today's feature), captioned as such. Without the second picture the sheet undersells the
+look; without the first it oversells it.
+
+**A11. Silver, holographic and glitter the same under 12 px: accept.** 3 px bands and 1 px grains on a 2 px
+stroke are noise, and a pale flat tone in their place would be a difference of colour alone at about 1.1 : 1.
+The name tells them (finish row, list, legend, cart), the 28 px disc and the mark keep the texture, and zoom
+brings it back on the canvas. Condition: nowhere is a holographic or glitter part identified by the canvas
+alone; the list's row is always one tap away. (It is so in the spec.)
+
+### 7.3 Fixes, with file and line
+
+Must go in before the other lots and the dashboard build on the files:
+
+| # | File and line | Now | Change to |
+|---|---|---|---|
+| **F1** | `mock/finish-draw.js` 353-356 (the `else` of `if (p.raised)` in `paint()`) | `ring = minus(eroded(ink, …, pressIn), eroded(ink, …, pressIn + pressLine))`, filled `pressDark` or `press` | `if (!dark) x.drawImage(filled(minus(ink, shifted(ink, w, h, k, 1, 1), w, h, k), w, h, k, LOOK.press), 0, 0, w, h);` and nothing on black. Line 41: drop `pressDark`, `pressIn`, `pressLine`; keep `press: 'rgba(23,26,33,.35)'` |
+| **F2** | `mock/finish-draw.js` 39; `mock/finish.css` 55 | `liftDark: 'rgba(255,255,255,.7)'`; `.finish-mark.on-black { --finish-lift: rgba(255, 255, 255, .7); }` | `.35` in both. (Lines 312, 319 and 243 then follow by themselves.) |
+| **F3** | `mock/finish-draw.js` 394 (`still()`, hot foil) | a 1 px ring all round, `pressDark` on black | The same rule as F1: the top-left band on light papers, nothing on black |
+
+Small, with step 2:
+
+| # | File and line | What | Change to |
+|---|---|---|---|
+| F4 | `mock/finish-draw.js` 48 | `bandAlphaDark: 0.55`, citing `ds-check-2.md` | `0.70`: the .55 cap was withdrawn on #306 as too faint (`ds-consistency-2.md` row 7). .70 is the ceiling (section 2.5) |
+| F5 | `mock/finish-draw.js`, `still()`; for Lot D | Flat gloss on the black card is **invisible** when `light` is null (seen in my render) | Realistic is always drawn with the band at rest (`light: SHINE.bandAt`), never null. Whether flat gloss on black also needs a faint body is decided on f42's first picture, by me, before the value is fixed. **`still()` is not approved by this review**: no picture of the designer's shows it yet |
+| F6 | `mock/finish.css` 33 and 43 | `#6b2fb3` typed twice | One custom property at the top, proposed `--finish-gloss: #6b2fb3`, used by both. (Not `--tone-review-ink`, styles.css 37: same value, another meaning.) |
+| F7 | `mock/finish.css` after 39 | In forced-colours mode the mark, the discs and the tick lose their fills | `.finish-mark, .finish-mark::before, .foil-sw .fs-disc, .fs-disc::after, .foil-disc { forced-color-adjust: none; }` (pictures of the product) |
+| F8 | `mock/finish.css` 134-135 | `.finish-bin` margin by side, then a `[dir="rtl"]` twin | `margin-block: -4px; margin-inline: 0 -6px;` and drop line 135. Note: inside `.layers li` the bin's colour is `--ink-3`, from `.layers li button` (styles.css 254), not the `--ink-2` written here; 5.35 : 1, fine, but line 134's colour is dead there |
+| F9 | `mock/finish-parts.js` 107 | The block's heading typed as a pair | The key `finish.words` from `finish-words.js` |
+| F10 | `mock/finish-parts.js` 52-55 | The delete card sits inside `role="radiogroup"` | Outside the group's element (section 1.3: "outside the radio group"), same grid by a wrapper |
+| F11 | `mock/fa-shoot.js` 40 | The check compares the foil tokens only | Also `--finish-lift` against `LOOK.lift` and `LOOK.liftDark`, and `--finish-gloss` against `LOOK.violet` |
+| F12 | `mock/fa-key.js` 15 and 55 (Lot A's own) | "Rawafed" fills its tile edge to edge; the halo and the lift are cut at the edge | English, 360: one column for this section (or a 6 px inset): the look must not touch the tile |
+
+For the build files, not the mock (noted so they are not lost): the radios are all tab stops (one stop and
+arrows in the build); `.finish-more` needs `aria-controls`; a colour greyed by the limit needs its reason in
+its name; `.finish-opts` could take `repeat(auto-fill, minmax(100px, 1fr))` so the columns follow the panel's
+width (three in the phone strip, two in the 300 px dock) without the 821 px rule, which guesses at widths
+between 821 and 1199.
+
+### 7.4 Rules this review adds to sections 1 and 2
+
+1. **A foil named without a colour shows the gold dot** (the finish card and the product sheet's row before any
+   colour is in use); once a colour is in use the mark shows that colour (the first in the names file's order).
+2. **A greyed card's dashed line is `--ink-3`**, as `.swatch.gloss-off`, not `--line` as `.chip.gloss-off` has
+   today (1.25 : 1): the dashed line is the sign, so it has to be seen.
+3. **A card may grow, never clip**: a row of cards takes the height of its tallest card.
+4. **1.11, row 8 b (proposed):** `.lg.lg-nogloss.on-tint` and `.on-dark`, the legend's band swatch on the
+   paper. States: white (today's), cream and kraft, black. Does not mirror. No dark mode.
+
+### 7.5 Corrections made to this check in the same pass
+
+| Where | Was | Now |
+|---|---|---|
+| 1.7, marks on black | "white at .8 for the hatch"; fold band ".85" | Lilac outline and hatch; white .8 for the no-finish hatch only; fold band at full strength |
+| 2.1, the lift on black | `rgba(255,255,255,.7)` | `rgba(255,255,255,.35)` |
+| 2.1 and 2.5, hot foil | A 1 px line 1.5 px inside the outline, all round | A 1 px shade inside the top and left edges on light papers; nothing on black |
+| 2.3, table | "white .7: 8.78" | "white .35: 3.21" |
+| 1.2, 1.10, section 6 | `--ink-3` as 3.81 : 1 | `--ink-3` is `#646b7a` since 4 Dec (#258): 5.35 : 1 on white. The cart's `.meta` line is no longer a gap |
+
+### 7.6 For the UX designer (from this review)
+
+1. A shorter `black.tag` for the card: one line, at most 85 px at 12 px (A4).
+2. A key of its own for a card greyed by the paper (today `finish.tag.not` is used with a paper's name in a slot
+   named `{finish}`).
+3. The two zoom questions of A10.
+4. The designer's note 16: a used finish's row in the product sheet reads «مستخدم، من غير زيادة» beside its real
+   price; the two contradict each other on one line.
+

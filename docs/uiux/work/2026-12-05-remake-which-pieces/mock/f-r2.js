@@ -42,7 +42,7 @@ async function frame(b, { lang, w, kind, ticks, failed, shots, then }) {
   const T = [];
   if (only === 'all' || only === 'r20') T.push(() => frame(b, { lang: 'ar', w: 360, kind: 'names', ticks: { 2: 1, 17: 1 }, shots: [{ name: 'r20-ar-360' }, { name: 'r20-ar-360-scrolled', body: 'chosen' }] }));
   if (only === 'all' || only === 'r21') T.push(() => frame(b, { lang: 'en', w: 360, kind: 'names', ticks: { 2: 1, 17: 1 }, shots: [{ name: 'r21-en-360' }, { name: 'r21-en-360-scrolled', body: 'chosen' }] }));
-  if (only === 'all' || only === 'r22') T.push(() => frame(b, { lang: 'ar', w: 360, kind: 'photos', ticks: { 7: 1, 12: 1 }, failed: 9, shots: [{ name: 'r22-ar-360', body: 'chosen', box: 8 }, { name: 'r22-ar-360-scrolled', body: 'chosen', box: 28 }] }));
+  if (only === 'all' || only === 'r22') T.push(() => frame(b, { lang: 'ar', w: 360, kind: 'photos', ticks: { 7: 1, 12: 1 }, failed: 21, shots: [{ name: 'r22-ar-360', body: 'chosen', box: 8 }, { name: 'r22-ar-360-scrolled', body: 'chosen', box: 19 }, { name: 'r22-ar-360-unticked', body: 'chosen', box: 28 }] }));
   for (const t of T) await t();
   await b.close();
 })();

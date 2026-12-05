@@ -1,4 +1,4 @@
-// F, R2 (#337) r23: her report card with «الأسامي: …» and the item's order-page line «بنعمل تاني: …», the first three names then «و٤ كمان».
+// F, R2 (#337) r23: her report card with «الأسماء: …» and the item's order-page line «بنعمل تاني: …», the first three names then «و٤ كمان».
 process.env.MOCK_ORDER_FILE = process.env.MOCK_ORDER_FILE || '/tmp/claude-0/s/648517087483/scratchpad/remake/f/seed-r2.json';
 const F = require('./f-lib.js'); const FF = require('./f-form.js');
 const SEED = JSON.parse(F.fs.readFileSync(process.env.MOCK_ORDER_FILE, 'utf8'));
@@ -13,6 +13,13 @@ function inject(cfg) {
   p.innerHTML = `<span class="muted">${cfg.label}</span> <strong><bdi>${list.replace(/(و\S+ كمان|and \d+ more)$/, '<span style="white-space:nowrap">$1</span>')}</bdi></strong>`;
   kind.insertAdjacentElement('beforebegin', p);
   const note = card.querySelector('.help-text'); if (note) note.textContent = cfg.note;
+  // her report at its «بتتعمل تاني» step (as r12-report): sent, looking and remaking, the last current
+  const lis = card.querySelectorAll('.help-steps li');
+  lis.forEach((li, i) => { li.classList.add('done'); li.classList.toggle('current', i === 2); if (i === 2) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current'); });
+  lis[2].querySelector('.help-step-lbl').textContent = cfg.remaking;
+  const when = (li, txt) => { let w = li.querySelector('.help-step-when'); if (!w) { w = document.createElement('span'); w.className = 'help-step-when'; li.querySelector('.help-step-text').appendChild(w); } w.textContent = txt; };
+  when(lis[1], cfg.t2); when(lis[2], cfg.t3);
+  const res = document.createElement('span'); res.className = 'help-step-res'; res.textContent = cfg.res; lis[2].querySelector('.help-step-lbl').insertAdjacentElement('afterend', res);
   const st = document.querySelectorAll('.status-label')[0]; st.textContent = cfg.line.replace('{l}', list);
   st.className = 'status-label st-queued';
   return list;
@@ -20,7 +27,7 @@ function inject(cfg) {
 (async () => {
   const b = await F.chromium.launch();
   const ticks = [2, 17, 0, 5, 9, 13, 20];
-  const C = { ar: { productWord: 'كروت دعوة', label: 'الأسماء:', line: 'بنعمل تاني: {l}', note: 'الطباعة باهتة في ٧ أسماء. الباقي تمام.' },
+  const C = { ar: { productWord: 'كروت دعوة', label: 'الأسماء:', line: 'بنعمل تاني: {l}', remaking: 'بتتعمل تاني', res: 'بنعملهم تاني دلوقتي', t2: '٥ ديسمبر ٢٠٢٦، ٤:٥٢ م', t3: '٥ ديسمبر ٢٠٢٦، ٥:١٠ م', note: 'الطباعة باهتة في ٧ أسماء. الباقي تمام.' },
     en: { productWord: 'Invitation', label: 'Names:', line: 'Making again: {l}', note: 'The print is faint on 7 names. The rest is fine.' } };
   for (const [lang, w] of [['ar', 360]]) {
     const p = await F.open(b, { lang, w, h: 800, srv: 'r2b' });
