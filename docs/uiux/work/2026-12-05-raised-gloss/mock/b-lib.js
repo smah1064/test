@@ -38,7 +38,8 @@ module.exports = { save, newPage, openEditor, BASE, HERE, IMG, CSS, chromium, fs
 
 // ---- the sample business card, added through the editor's own canvas (fabric objects, as the editor makes them)
 async function addCard(page, lang, side) {
-  return page.evaluate(async ({ lang, side }) => {
+  const imgs = { logo: 'data:image/png;base64,' + fs.readFileSync(path.join(HERE, 'logo.png')).toString('base64'), photo: 'data:image/jpeg;base64,' + fs.readFileSync(path.join(HERE, 'photo.jpg')).toString('base64') };
+  return page.evaluate(async ({ lang, side, imgs }) => {
     const E = window.__editor, c = E.canvas, R = E.rects(E.st.side), a = R.trim, bl = R.bleed;
     const ar = lang === 'ar';
     for (const f of ['700 30px Cairo', '400 20px Cairo', '700 30px Montserrat', '400 20px Montserrat']) await document.fonts.load(f);
@@ -48,26 +49,26 @@ async function addCard(page, lang, side) {
     K.bg = mk(new fabric.Rect({ name: ar ? 'الخلفية' : 'Background', left: bl.x, top: bl.y, width: bl.w, height: bl.h, fill: '#f7f4ec', selectable: false })); K.bg.set({ originX: 'left', originY: 'top', left: bl.x, top: bl.y }); K.bg.setCoords();
     const tx = (txt, o) => { const t = new fabric.IText(txt, Object.assign({ fontFamily: fam, fill: '#1b1f27', originX: 'left', originY: 'top', direction: ar ? 'rtl' : 'ltr' }, o)); c.add(t); t.initDimensions(); return t; };
     const place = (o, left, top, rightAlign) => { o.set({ left: rightAlign ? left - o.getScaledWidth() : left, top }); o.setCoords(); };
-    const logoMk = (r) => { const circle = new fabric.Circle({ radius: r, fill: '#1b1f27', originX: 'center', originY: 'center', left: 0, top: 0 }); const mh = new fabric.IText('MH', { fontFamily: 'Montserrat', fontWeight: '700', fontSize: r * 0.78, fill: '#f7f4ec', originX: 'center', originY: 'center', left: 0, top: 0 }); return new fabric.Group([circle, mh], { name: ar ? 'اللوجو' : 'Logo', originX: 'left', originY: 'top', objectCaching: false }); };
+    const img = (url, nm, w, left, top) => new Promise((res) => fabric.Image.fromURL(url, (im) => { im.set({ name: nm, originX: 'left', originY: 'top' }); im.scaleToWidth(w); c.add(im); im.set({ left, top }); im.setCoords(); res(im); }));
+    // the same sample card as designer A (logo top left, photo bottom left, name, job and phone), same numbers
     if (side === 'front') {
-      const r = 34; K.logo = logoMk(r); c.add(K.logo); K.logo.set({ left: ar ? a.x + a.w - 30 - 2 * r : a.x + 30, top: a.y + 36 }); K.logo.setCoords();
-      const colEdge = ar ? a.x + a.w - 30 - 2 * r - 22 : a.x + 30 + 2 * r + 22;
-      K.name = tx(ar ? 'منة حسن' : 'Menna Hassan', { name: ar ? 'منة حسن' : 'Menna Hassan', fontSize: ar ? 31 : 26, fontWeight: '700' });
-      K.job = tx(ar ? 'مصممة جرافيك' : 'Graphic designer', { name: ar ? 'مصممة جرافيك' : 'Graphic designer', fontSize: 16, fontWeight: '400', fill: '#3a4150' });
-      K.phone = tx('0100 000 0000', { name: '0100 000 0000', fontSize: 15, fontWeight: '400', fill: '#3a4150', direction: 'ltr' });
-      place(K.name, colEdge, a.y + 38, ar); place(K.job, colEdge, a.y + 38 + K.name.getScaledHeight() + 2, ar);
-      place(K.phone, ar ? a.x + a.w - 30 : a.x + 30, a.y + a.h - 58, ar);
+      K.logo = await img(imgs.logo, ar ? 'اللوجو' : 'Logo', 84, 100, 250);
+      K.photo = await img(imgs.photo, ar ? 'صورة' : 'Photo', 70, 100, 350);
+      K.name = tx(ar ? 'منة حسن' : 'Menna Hassan', { name: ar ? 'منة حسن' : 'Menna Hassan', fontSize: ar ? 36 : 26, fontWeight: '700' });
+      K.job = tx(ar ? 'مصممة جرافيك' : 'Graphic designer', { name: ar ? 'مصممة جرافيك' : 'Graphic designer', fontSize: 18, fontWeight: '400', fill: '#3a4150' });
+      K.phone = tx('0100 000 0000', { name: '0100 000 0000', fontSize: 17, fontWeight: '400', fill: '#3a4150', direction: 'ltr' });
+      place(K.name, ar ? 398 : 206, 254, ar); place(K.job, ar ? 398 : 206, 304, ar); place(K.phone, ar ? 398 : 206, 388, ar);
     } else {
-      const r = 46; K.logo = logoMk(r); c.add(K.logo); K.logo.set({ left: a.x + a.w / 2 - r, top: a.y + 34 }); K.logo.setCoords();
-      K.name = tx(ar ? 'منة حسن' : 'Menna Hassan', { name: ar ? 'منة حسن' : 'Menna Hassan', fontSize: ar ? 20 : 16, fontWeight: '700' });
-      place(K.name, a.x + a.w / 2 - K.name.getScaledWidth() / 2, a.y + 34 + 2 * r + 12, false);
+      K.logo = await img(imgs.logo, ar ? 'اللوجو' : 'Logo', 84, 203, 236);
+      K.name = tx(ar ? 'منة حسن' : 'Menna Hassan', { name: ar ? 'منة حسن' : 'Menna Hassan', fontSize: ar ? 30 : 24, fontWeight: '700' });
+      place(K.name, 245 - K.name.getScaledWidth() / 2, 336, false);
     }
     c.requestRenderAll();
     window.__card = K;
     const bx = (o) => { const q = o.getBoundingRect(true, true); return { x: q.left, y: q.top, w: q.width, h: q.height }; };
     const out = {}; for (const k in K) if (k !== 'bg') out[k] = bx(K[k]);
     return out;
-  }, { lang, side });
+  }, { lang, side, imgs });
 }
 module.exports.addCard = addCard;
 

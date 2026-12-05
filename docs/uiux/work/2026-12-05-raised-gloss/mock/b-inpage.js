@@ -34,6 +34,17 @@
     proofOk: ["I've previewed the design and the gloss, and I approve where the gloss goes.", 'شفت التصميم واللمعة في المعاينة ووافقت على مكان اللمعة.'],
     cardFront: ['Front', 'الأمام'], cardBack: ['Back', 'الخلف'],
   };
+  Object.assign(S, {
+    sFront: ['front', 'الوش الأمامي'], sBack: ['back', 'الوش الخلفي'], sCover: ['cover', 'الغلاف'],
+    checkFold: ['{name} is on the fold. Keep {mm} mm next to the fold free of gloss.', '{name} على الطيّة. سيب {mm} مم جنب الطيّة من غير لمعة.'],
+    whyInside: ['it is the inside page', 'ده الوش اللي من جوه'],
+    whyPaperBiz: ["Glossy white and kraft don't work with gloss: the shine shows best, and sticks best, on a matte surface.", 'الأبيض اللامع والكرافت مش مع اللمعة: اللمعة بتبان وبتلزق أحسن على السطح المط.'],
+    whyPaperFold: ["Pearl shimmer and kraft don't work with gloss: the shine shows best, and sticks best, on a matte surface.", 'اللؤلؤي والكرافت مش مع اللمعة: اللمعة بتبان وبتلزق أحسن على السطح المط.'],
+    big: ['Printers advise against big solid gloss areas ({w} × {h} mm). Split it up or add a pattern.', 'المطابع بتنصح تتجنّب مساحات اللمعة الكبيرة المصمتة ({w} × {h} مم). قسّمها أو اعمل فيها شكل.'],
+    foldLegend: ['Fold: no gloss', 'طيّة: ممنوع اللمعة'],
+    otherSide: ['This side is fine · check: {sides}', 'الوجه ده تمام · راجع: {sides}'],
+    only: ['Gloss-only shape', 'شكل لمعة بس'],
+  });
   const t = (k, p = {}) => { let s = S[k][AR ? 1 : 0]; for (const x in p) s = s.replace('{' + x + '}', p[x]); return s; };
 
   // ---- canvas geometry ----
@@ -46,7 +57,7 @@
 
   const svgNS = 'http://www.w3.org/2000/svg';
   const SPARK = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M5 0 6.2 3.8 10 5 6.2 6.2 5 10 3.8 6.2 0 5 3.8 3.8Z" fill="#6b2fb3"/></svg>';
-  const NOINK = '<svg viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="3.6" fill="none" stroke="#6b2fb3" stroke-width="1.3"/><path d="M2.6 7.4 7.4 2.6" stroke="#6b2fb3" stroke-width="1.3" stroke-linecap="round"/></svg>';
+  const NOINK = '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.6 8.4 8.4 1.6" stroke="#6b2fb3" stroke-width="1.3" stroke-linecap="round"/></svg>';
 
   /**
    * The overlay on the canvas: edge band, fold band, gloss tint with outline, gloss marks, zone labels.
@@ -70,15 +81,16 @@
       if (cfg.fold) { const l = cfg.fold.side === 'left'; inner = { x: l ? T.x : S_.x, y: S_.y, w: l ? S_.x + S_.w - T.x : T.x + T.w - S_.x, h: S_.h }; }
       svg += `<path d="${pathRect(T)}${pathRect(inner)}" fill="url(#gn)" fill-rule="evenodd"/>`;
     }
+    let foldPx = 0;
     if (cfg.fold) {
       const w = cfg.fold.mm * g.upm; const left = cfg.fold.side === 'left';
       const fb = { x: left ? T.x : T.x + T.w - w, y: T.y, w, h: T.h };
-      svg += `<rect x="${P(fb.x)}" y="${P(fb.y)}" width="${P(fb.w)}" height="${P(fb.h)}" fill="url(#gn)"/>`;
-      // the band's inner edge (6 mm from the fold edge): a solid ink line, the fold edge itself a heavier one
-      const ix = left ? fb.x + fb.w : fb.x;
-      svg += `<line x1="${P(ix)}" y1="${P(fb.y)}" x2="${P(ix)}" y2="${P(fb.y + fb.h)}" stroke="rgba(70,74,82,.9)" stroke-width="1.5"/>`;
+      foldPx = P(w);
+      // one look (ds-check addendum 1): the card's own colour under a flat #e3e6ec at 85% (hides the safe line and print-edge dashes there), a dash-dot fold line on the trim side
+      svg += `<rect x="${P(fb.x) - (left ? 2 : 0)}" y="${P(fb.y) - 2}" width="${P(fb.w) + 2}" height="${P(fb.h) + 4}" fill="${cfg.fold.under || '#f7f4ec'}"/>`;
+      svg += `<rect x="${P(fb.x)}" y="${P(fb.y)}" width="${P(fb.w)}" height="${P(fb.h)}" fill="rgba(227,230,236,.85)"/>`;
       const fx = left ? T.x : T.x + T.w;
-      svg += `<line x1="${P(fx)}" y1="${P(fb.y)}" x2="${P(fx)}" y2="${P(fb.y + fb.h)}" stroke="#171a21" stroke-width="2.5"/>`;
+      svg += `<line x1="${P(fx)}" y1="${P(fb.y)}" x2="${P(fx)}" y2="${P(fb.y + fb.h)}" stroke="#4a5160" stroke-width="1.5" stroke-dasharray="8 3 2 3" stroke-linecap="butt"/>`;
       if (cfg.fold.red) svg += `<rect x="${P(fb.x)}" y="${P(fb.y)}" width="${P(fb.w)}" height="${P(fb.h)}" fill="none" stroke="rgba(224,49,49,.95)" stroke-width="2" stroke-dasharray="4 3"/>`;
       labels.push({ text: t('fold'), x: fb.x + fb.w / 2, y: T.y + T.h * (cfg.fold.labelAt || .72), rot: true });
     }
@@ -110,11 +122,11 @@
     if (cfg.edge && cfg.edgeLabel) labels.push({ text: t('edge'), x: cfg.edgeLabel.x, y: cfg.edgeLabel.y });
     for (const l of [...labels, ...(cfg.labels || [])]) { const d = document.createElement('span'); d.className = 'zone-label' + (l.rot ? ' rot' : ''); d.textContent = l.text; d.style.left = P(l.x) + 'px'; d.style.top = P(l.y) + 'px'; ov.appendChild(d); }
     cont.appendChild(ov);
-    return { zoom: z, pxPerMm: mm };
+    return { zoom: z, pxPerMm: mm, foldPx, edgePx: (R.safe.x - T.x) * z };
   }
 
   function pathTint(o) { const m = o.calcTransformMatrix(); return { shape: 'path', d: o.path.map((c) => c.join(' ')).join(' '), m, off: [o.pathOffset.x, o.pathOffset.y] }; }
-  function ghost(a) { const e = E(); e.canvas.getObjects().forEach((o) => { if (o.name !== '__cropper') o.set('opacity', a); }); e.canvas.requestRenderAll(); }
+  function ghost(a) { a = .5; const e = E(); e.canvas.getObjects().forEach((o) => { if (o.name !== '__cropper') o.set('opacity', a); }); e.canvas.requestRenderAll(); }
 
   // ---- panel pieces ----
   const chipsHtml = (list) => list.map((c) => `<button type="button" class="chip${c.active ? ' active' : ''}${c.off ? ' gloss-off' : ''}"${c.off ? ' aria-disabled="true"' : ''}>${esc(c.label)}${c.price ? ` <span style="opacity:.7">+${esc(money(c.price))}</span>` : ''}${c.off ? ` <span class="gloss-tag">${esc(t('tag'))}</span>` : ''}</button>`).join('');
@@ -133,7 +145,7 @@
     document.querySelectorAll('#prod-options .chip[data-choice]').forEach((b) => {
       const id = b.dataset.choice; const keep = id === 'matte';
       b.classList.toggle('active', keep); b.classList.remove('gloss-off'); b.removeAttribute('aria-disabled');
-      if (!keep) { b.classList.add('gloss-off'); b.setAttribute('aria-disabled', 'true'); b.insertAdjacentHTML('beforeend', ` <span class="gloss-tag">${esc(t('tag'))}</span>`); }
+      if (keep) { [...b.children].forEach((c) => { if (/[+]|\u0660-\u0669|\d/.test(c.textContent) && c.children.length === 0) c.remove(); }); } else { b.classList.add('gloss-off'); b.setAttribute('aria-disabled', 'true'); b.insertAdjacentHTML('beforeend', ` <span class="gloss-tag">${esc(t('tag'))}</span>`); }
     });
   }
   function greySwatches(ids) {
@@ -150,7 +162,7 @@
     let sec = document.getElementById('gloss-layer-sec');
     if (!sec) { sec = document.createElement('div'); sec.className = 'field'; sec.id = 'gloss-layer-sec'; const anchor = document.getElementById('gloss-field'); if (anchor) anchor.after(sec); else document.getElementById('sec-check').before(sec); }
     sec.appendChild(f); f.style.marginBottom = '12px';
-    f.querySelector('label').textContent = t('layerName', { side: cfg.sideName });
+    f.querySelector('label').textContent = t('layerName', { side: AR ? cfg.sideName : cfg.sideName.charAt(0).toUpperCase() + cfg.sideName.slice(1) });
     document.getElementById('method-chips').innerHTML = [['print', t('print')], ['gloss', t('layer')]].map(([k, l]) => `<button type="button" class="chip${cfg.layer === k ? ' active' : ''}" aria-pressed="${cfg.layer === k}">${esc(l)}</button>`).join('');
     const n = document.getElementById('method-note');
     n.style.color = 'var(--ink-2)'; n.style.fontSize = '13px';
@@ -169,9 +181,9 @@
     if (!sec) { sec = document.createElement('div'); sec.className = 'field'; sec.id = 'gloss-layer-sec'; const anchor = document.getElementById('gloss-field'); if (anchor) anchor.after(sec); else document.getElementById('sec-check').before(sec); }
     const d = document.createElement('div'); d.id = 'gloss-meter-sec'; d.innerHTML = meterHtml(cfg); sec.appendChild(d); return d;
   }
-  function legend() {
+  function legend(fold) {
     const l = document.getElementById('check-legend');
-    l.insertAdjacentHTML('beforeend', `<li><i class="lg lg-gloss"></i>${esc(t('layer'))}</li><li><i class="lg lg-nogloss"></i>${esc(t('legend'))}</li>`);
+    l.insertAdjacentHTML('beforeend', `<li><i class="lg lg-gloss"></i>${esc(t('layer'))}</li><li><i class="lg lg-nogloss"></i>${esc(t('legend'))}</li>${fold ? `<li><i class="lg lg-fold"></i>${esc(t('foldLegend'))}</li>` : ''}`);
   }
   function chip(level, html) { const c = document.getElementById('check-chip'); c.className = 'check-chip ' + level; c.innerHTML = html; }
   function checkList(items) { document.getElementById('check-list').innerHTML = items.map((i) => `<li class="${i.level}"><span>${i.level === 'error' ? '⛔' : i.level === 'warn' ? '⚠' : '✓'}</span><span>${esc(i.text)}</span></li>`).join(''); }
@@ -185,15 +197,18 @@
   const { t, esc } = window.G;
   /** The raster of the glossy parts (name, logo, border), solid black on transparent, T.w*k by T.h*k. */
   window.G.glossMask = function (names, k) {
-    const E = window.__editor, g = window.G.geo(), T = g.R.trim; const K = window.__card;
-    const cv = document.createElement('canvas'); cv.width = Math.round(T.w * k); cv.height = Math.round(T.h * k); const cx = cv.getContext('2d');
-    for (const n of names) {
-      const o = K[n]; const cp = o.clipPath; o.clipPath = null; const el = o.toCanvasElement({ multiplier: k }); o.clipPath = cp; const b = o.getBoundingRect(true, true);
-      const tmp = document.createElement('canvas'); tmp.width = el.width; tmp.height = el.height; const tc = tmp.getContext('2d'); tc.drawImage(el, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = '#000'; tc.fillRect(0, 0, tmp.width, tmp.height);
-      // placement: the raster's centre sits on the object's centre
-      const cxs = (b.left + b.width / 2 - T.x) * k, cys = (b.top + b.height / 2 - T.y) * k;
-      cx.drawImage(tmp, cxs - el.width / 2, cys - el.height / 2);
-    }
+    // The glossed objects drawn alone, with the same call that draws the artwork, so the mask sits on the print exactly.
+    const E = window.__editor, g = window.G.geo(), T = g.R.trim, K = window.__card, c = E.canvas;
+    const objs = c.getObjects(); const keep = names.map((n) => K[n]);
+    const vis = objs.map((o) => o.visible), clips = objs.map((o) => o.clipPath);
+    const bgI = c.backgroundImage, ovI = c.overlayImage, vt = c.viewportTransform.slice();
+    objs.forEach((o) => { o.visible = keep.includes(o); o.clipPath = null; o.dirty = true; });
+    c.backgroundImage = null; c.overlayImage = null; c.setViewportTransform([1, 0, 0, 1, 0, 0]); E.st.exporting = true;
+    const el = c.toCanvasElement(k, { left: T.x, top: T.y, width: T.w, height: T.h });
+    c.backgroundImage = bgI; c.overlayImage = ovI; c.setViewportTransform(vt); E.st.exporting = false;
+    objs.forEach((o, i) => { o.visible = vis[i]; o.clipPath = clips[i]; o.dirty = true; });
+    const cv = document.createElement('canvas'); cv.width = el.width; cv.height = el.height; const cx = cv.getContext('2d');
+    cx.drawImage(el, 0, 0); cx.globalCompositeOperation = 'source-in'; cx.fillStyle = '#000'; cx.fillRect(0, 0, cv.width, cv.height); cx.globalCompositeOperation = 'source-over';
     // the gloss-only border (4.6 mm in, 1.2 mm thick)
     const inset = 4.6 * g.upm * k, th = 1.2 * g.upm * k; cx.fillStyle = '#000'; cx.beginPath(); cx.rect(inset, inset, cv.width - 2 * inset, cv.height - 2 * inset); cx.rect(inset + th, inset + th, cv.width - 2 * (inset + th), cv.height - 2 * (inset + th)); cx.fill('evenodd');
     return cv.toDataURL('image/png');
@@ -225,7 +240,14 @@
       <linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${W * (sheenAt - .30)}" y1="0" x2="${W * (sheenAt + .20)}" y2="${H}"><stop offset=".22" stop-color="#fff" stop-opacity="0"/><stop offset=".44" stop-color="#fff" stop-opacity=".42"/><stop offset=".56" stop-color="#fff" stop-opacity=".42"/><stop offset=".78" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
     if (mode === 'only') svg += `<rect width="${W}" height="${H}" fill="#fff"/><g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}v)"/></g><image href="${mask}" width="${W}" height="${H}" filter="url(#${id}o)"/>`;
     if (mode === 'over') svg += `<g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}v)"/></g><image href="${mask}" width="${W}" height="${H}" filter="url(#${id}o)"/>`;
-    if (mode === 'sheen') svg += `<g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="#fff" opacity=".04"/><rect width="${W}" height="${H}" fill="url(#${id}g)"/></g>`;
+    if (mode === 'sheen') {
+      // ds-check addendum 3: the colours stay 100%; a rim (top-left) and a soft shadow (bottom-right) on every glossed shape, one white band at 30 deg from vertical, 8% of the card's width, centred at 58%
+      const u = 1.3, bw = W * .08, cx0 = W * .58, cy0 = H / 2, ca = Math.cos(Math.PI / 6), sa = Math.sin(Math.PI / 6);
+      svg = svg.replace('</defs>', `<filter id="${id}r" x="-4%" y="-4%" width="108%" height="108%"><feOffset in="SourceAlpha" dx="${u}" dy="${u}" result="sh"/><feComposite in="SourceAlpha" in2="sh" operator="out" result="rim"/><feFlood flood-color="#fff" flood-opacity=".9"/><feComposite in2="rim" operator="in" result="rimW"/>
+        <feGaussianBlur in="sh" stdDeviation=".4" result="sb"/><feComposite in="sb" in2="SourceAlpha" operator="out" result="so"/><feFlood flood-color="#000" flood-opacity=".15"/><feComposite in2="so" operator="in" result="shd"/><feMerge><feMergeNode in="shd"/><feMergeNode in="rimW"/></feMerge></filter>
+        <linearGradient id="${id}b" gradientUnits="userSpaceOnUse" x1="${cx0 - bw / 2 * ca}" y1="${cy0 - bw / 2 * sa}" x2="${cx0 + bw / 2 * ca}" y2="${cy0 + bw / 2 * sa}"><stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fff" stop-opacity=".7"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`);
+      svg += `<image href="${mask}" width="${W}" height="${H}" filter="url(#${id}r)"/><g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}b)"/></g>`;
+    }
     svg += '</svg>'; d.innerHTML = svg; (host || document.body).appendChild(d); return d;
   };
 })();
