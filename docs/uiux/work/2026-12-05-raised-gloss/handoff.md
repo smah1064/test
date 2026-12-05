@@ -184,7 +184,7 @@ Drawn: `bizcards` (Front and Back) and `foldedcards` (Cover only; the Inside nev
 | Sample price (not a real price) | per 100 cards: Front +180, both sides +230, matte lamination included | per 25 cards: Cover +90 |
 | Wave in the research | 1 | 2 |
 
-**Prices are samples, never real prices.** Business cards, 100, both sides designed: 200 today; with gloss on both sides 200 + 230 = **430** (matte lamination, +60 today, is inside the 230, so the gloss itself is +120 / +170). Folded cards, 25: 480; with cover gloss **570**. Only these two packs were drawn; the other packs have no sample. Real prices per pack come from the printer's quote and Management. For tests, any numbers.
+**Prices are samples, never real prices.** Business cards, 100, both sides designed: 200 today; with gloss on both sides 200 + 230 = **430** (matte lamination, +60 today, is inside the 230, so the gloss itself is +120 / +170). Folded cards, 25: 480; with cover gloss **570**. Only these packs were drawn. Real prices per pack come from the printer's quote and Management; for tests, any numbers.
 
 Price rules (drawn): priced per pack like lamination (`price: { 100: … }`, `src/products.js:1084`). The «الوجهين» chip shows the **total** for both sides, not the second side alone. While gloss is on, the lamination's own price is not added (included), so the total is base + gloss price. The total in the top bar or buy bar updates at once.
 
@@ -205,15 +205,14 @@ One settings object (research build list point 2). Values are the placeholders u
 | Folders: stop above | 10% of the front panel | later products |
 | Big solid area: warn above | 25 × 25 mm | request and research |
 | Prices per pack | samples above | ruling 6 (ours; samples) |
-| Mask format | K100 page per glossed side | research |
 | Same kind of check listed before "and {n} more" | 3 | UX spec §4.4 |
 | Gloss mark hidden on elements narrower than | 28 px (phone) | ds-check C |
 
-Text sizes are measured as `fontSize × |scaleY|` in mm through the side's `printWidthIn` (research, "Four details").
+Text size = `fontSize × |scaleY|` in mm via `printWidthIn` (research, "Four details").
 
 ## What to build, point by point
 
-Phone means 820 px or less (`MOBILE`, `editor.js:79`); computer with the docked panel means 1200 px or more. Pictures were drawn at 360 and 1366.
+Phone: 820 px or less (`MOBILE`, `editor.js:79`); computer with the docked panel: 1200 px or more. Drawn at 360 and 1366.
 
 1. **The option row** (`g01`, `g02`). In `#prod-options`, above the lamination row: the label «لمعة بارزة 3D», under it «سبوت يو في بارز» (13 px / 400 `--ink-2`), the chips, and one line under them. Off: «من غير لمعة» chosen and the help line `gloss.help`. On: the chosen chip and `gloss.days` («بينتج مخصوص ليك.»). On a phone the gloss row's chips are three columns, name over price, 44 px high; **every other row keeps today's flow** (price on the same line), and the lamination row looks the same before and after gloss is on (ds-consistency 5). On a computer the gloss row is plain `.chips`, price inline.
 2. **Turning it on** (`g02`, `g02b`, `g08`, `g10`, `g10b`). At once: price on the chip and in the total; matte lamination chosen with no price on its chip, then `gloss.why` and `gloss.included` under the lamination group; «بدون سلوفان» and «سلوفان لامع» greyed with the tag «مش مع اللمعة» and **no price**; the greyed papers get the dashed ring and `gloss.whyPaper` under the paper group, naming them as the page does («أبيض لامع وكرافت…», «لؤلؤي لامع وكرافت…»). If paper or lamination had to change, the toast `gloss.changed` («خلّينا السلوفان مط عشان اللمعة.») with «تراجع»: undo restores the option, the paper and the lamination together. Tapping a greyed chip or swatch changes nothing and shows the why-line as a toast (as sold-out does, `editor.js:4828`). On a phone, while the product sheet is open, the toast sits just above the sheet (designer A's choice; it would cover the greyed chips above the buy bar).
@@ -221,14 +220,14 @@ Phone means 820 px or less (`MOBILE`, `editor.js:79`); computer with the docked 
 4. **The Gloss layer** (`g02c-2`, `g03`). The print is drawn as a ghost at **50%** opacity, glossed or not (today's ghost is full strength, `editor.js:1640`: this fade is for gloss only; embroidery keeps today's). Nothing glossed yet: meter text with 0% and an empty bar, **no tag**; `gloss.empty` and `gloss.follows`; the check chip «لسه مفيش حاجة تتفحص» (`check.nothing`).
 5. **Choosing what shines** (`g03`, `g06a`, `g06b`). Tapping a text, shape or logo on the Gloss layer turns gloss on or off for it. A glossed element is a **linked twin**: edit the text, move or resize the element, and the gloss follows; deleting the element removes its gloss, and Undo brings both back. The selected element gets a 44 px tick row «اللمعة على ده» in `#el-strip` under the element bar (not in `.float-bar`). A **photo**: the row disabled (50% opacity, `aria-disabled`) and `gloss.photo` under it. A **logo with a transparent background**: tick on, `gloss.logo` under it, and its whole solid shape shines. Any picture without a transparent background counts as a photo and uses `gloss.photo` (our reading; the spec's separate `gloss.notLogo` line is not drawn). Shapes added with today's Shapes tool while the Gloss layer is open are **gloss-only** (no ink): tinted, the "no ink" mark, the layer tag «شكل لمعة بس» (`g03`, `g07`).
 6. **How gloss shows** (ds-check C and addendum): violet 45° hatch, 1.5 px lines every 5.5 px over `rgba(107,47,179,.16)`; a solid 1.5 px `#6b2fb3` outline hugging the glyphs or the logo's solid shape; a white halo `rgba(255,255,255,.95)` 1 px outside it; a 16 px sparkle mark (white disc, 1.5 px violet ring) at the element's top-left canvas corner. Gloss-only shapes: the same tint, and a "no ink" mark (one ring, one diagonal slash). On the Print layer with gloss on, glossed parts keep the tint, so the customer sees where the shine goes. The canvas never mirrors in Arabic.
-7. **The coverage meter** (`g03`, `g04`, `g05`, `g10`). «اللمعة على {pct}٪ من {side}» with a bar; ticks at the warn and stop values. 0%: no tag. Above 0 up to 30%: green, «تمام». Above 30 up to 50%: amber, «لمعة كتير» and the line `gloss.meter.warn`. Above 50%: red, «لمعة كتير أوي» and `gloss.meter.stop`. While drawing: «—» and an empty bar. Counted per side over the trim area as the union of all gloss shapes (designer A rasterised it; any exact method is fine); the folded card counts the cover only. **Phone:** at the foot of the stage (`inset-inline: 8px; bottom: 72px`), never over the canvas. **Computer:** a section of the docked panel, and the meter of the side shown must be visible **without scrolling** (QA 36; `g08` shows it below the fold).
-8. **No-gloss zones** (`g02c-2`, `g09`, `g10`). Edge band: grey −45° hatch, 1 px `rgba(70,74,82,.6)`, 6 px period, from the trim to the edge value; label «حافة» (white pill) that shows when the Gloss layer opens, then fades (0.2 s; none under reduced motion). Fold band (foldedcards): 6 mm from the fold edge at the canvas's true scale, **replacing** the edge band on that side; a flat fill (see "Look" for the value), a dash-dot fold line 1.5 px `--ink-2` (`8 3 2 3`) along the fold edge, no hatch; the green safe line is clipped out of it; the label «طيّة», rotated −90°, **stays on screen** while the Gloss layer is open. Changing «بيتفتح» moves the band to the other edge; gloss now inside it turns red; nothing is moved for the customer. Legend (`#check-legend`): «لمعة», «ممنوع اللمعة هنا», and on folded cards «طيّة: ممنوع اللمعة».
+7. **The coverage meter** (`g03`, `g04`, `g05`, `g10`). `gloss.meter` with a bar; ticks at the warn and stop values. 0%: no tag. Above 0 up to 30%: green «تمام». Above 30 up to 50%: amber «لمعة كتير» + `gloss.meter.warn`. Above 50%: red «لمعة كتير أوي» + `gloss.meter.stop`. While drawing: «—» and an empty bar. Counted per side over the trim area as the union of all gloss shapes; the folded card counts the cover only. **Phone:** at the foot of the stage (`inset-inline: 8px; bottom: 72px`), never over the canvas. **Computer:** a section of the docked panel, and the meter of the side shown must be visible **without scrolling** (QA 36; `g08` shows it below the fold).
+8. **No-gloss zones** (`g02c-2`, `g09`, `g10`). Edge band (look below) from the trim to the edge value; label «حافة» that shows when the Gloss layer opens, then fades (0.2 s; none under reduced motion). Fold band (foldedcards): 6 mm from the fold edge at the canvas's true scale, **replacing** the edge band on that side: a flat fill (see "Look"), a dash-dot fold line 1.5 px `--ink-2` (`8 3 2 3`) along the fold edge, no hatch; the green safe line is clipped out of it; the label «طيّة», rotated −90°, **stays on screen** while the Gloss layer is open. Changing «بيتفتح» moves the band to the other edge; gloss now inside it turns red; nothing is moved for the customer. Legend (`#check-legend`): «لمعة», «ممنوع اللمعة هنا», and on folded cards «طيّة: ممنوع اللمعة».
 9. **Checks drawn** (`g04`, `g04b`, `g05`, `g05b`, `g09b`, `g10`), in today's `checkIssues()` list (⛔ error, ⚠ warn; tapping an item selects its element): gloss text below the stop size (stop) and between stop and warn sizes (warn); gap between two gloss areas (warn, names both); gloss in the edge band (stop) and in the fold band (stop: element and band outlined red dashed, `editor.js:1048-1056`); coverage (warn / stop); big solid area (warn). More than three of one kind: three lines, then `gloss.check.more`. The check sheet on a phone shows **meter, then list, then legend** while gloss is on (QA 21; today the legend comes first, `editor.html:371-372`).
 10. **Add to cart** (`g04`, `g05`). **A stop blocks.** Today only `stops` blocks (`editor.js:8240-8312`); other `error` items only reach the "please check" dialog. So every gloss stop must enter `stops`. On a stop: no dialog; the editor jumps to the first side with a stop, selects its first red element, the chip turns red, and a red toast `gloss.stop.*` names the side. **The toast counts stops only; the chip counts stops and warnings**, so they may differ (`g04`: chip ٤, toast ٣; QA 60). Warnings only: today's dialog «من فضلك راجع قبل الطلب» (`editor.js:8033-8039`) with each gloss line starting with the side's tab name («الأمام: …» / "Front: …"), then «ارجع أصلّح» / «أضف للسلة برضه» as today. The warnings go with the design in `clientChecks` (capped at 50, `editor.js:8329`).
 11. **Preview** (`g11a`, `g11b`). A new tab «اللمعة» in `.pv-tabs`, only when gloss is on, with view tabs التصميم · اللمعة بس · اللمعة فوق التصميم and the side tabs (the two lower strips start-aligned like the top one), and the line `gloss.pv.note`. In 3D, Realistic and On a model: the glossed parts keep 100% of their colours and get the addendum's highlight (white band at 30° from vertical, about 8% of the card's width, soft edges, 70% at its core), **clipped to the gloss mask** so every glossed part lights at some angle while the card turns (QA 59); a 1 px light rim top-left and a 1 px soft shadow bottom-right on each glossed shape; gloss-only shapes show by rim, shadow and highlight only. **No violet in the preview.** Hint `gloss.pv.turn`. A browser that cannot draw 3D keeps today's behaviour; the three flat views still work. `g11b` is a drawing of the intended look (two bands, because logo and name sit apart), not renderer output.
 12. **Proof** (`g12`): see "The proof page and the printer's file".
 13. **Server.** Store each gloss layer as a side, as embroidery is stored (`{ id: 'gloss-front', name, on: 'front', widthIn, heightIn, bleedIn: 0, process: 'spot-uv' }`, research point 6). Refuse with `badOption`: the switch off; a product without gloss data; a side the product does not allow; a greyed paper; a lamination other than matte. Price from the server's own table, never from the page.
-14. **What customers read.** «بينتج مخصوص ليك» (never "we print"); prepayment only (Vodafone Cash or InstaPay; no cash on delivery anywhere); the gloss is made at a printer, and we check, pack and ship it (no printing in house); a printer or workshop is «المطبعة / الورشة», never «مورد» / "supplier" (none of the new strings names one). Arabic digits through `POD.num` / `POD.money`, with ٪. Names and phone numbers inside Arabic sentences go in a left-to-right isolate. In English, element names in messages are in “…”; in Arabic in «…».
+14. **What customers read.** «بينتج مخصوص ليك» (never "we print"); prepayment only (Vodafone Cash or InstaPay; no cash on delivery anywhere); made at a printer; we check, pack and ship it (no printing in house); a printer or workshop is «المطبعة / الورشة», never «مورد» / "supplier". Arabic digits through `POD.num` / `POD.money`, with ٪. Names and phone numbers inside Arabic sentences go in a left-to-right isolate. In English, element names in messages are in “…”; in Arabic in «…».
 
 ## Ready for a dark paper (G3 comes later)
 
@@ -239,7 +238,7 @@ Do not add «أسود مط». Build the canvas marks so a dark paper can be adde
 **What the customer approves** (`g12`), on items with gloss only:
 - Each glossed side shows three views: «التصميم» (no gloss signs), «اللمعة بس» (**solid** violet `#6b2fb3` shapes on white, nothing hatched, the photo absent; ruling 9, ours), «اللمعة فوق التصميم» (the editor's tint, outline hugging the glyphs, halo). Captions `.proof-cap`. Under them `gloss.pv.note`. Group title «بروفة اللمعة».
 - With a gloss group the sides **stack in one column** (`.proof-sides:has(.gloss-proof) { grid-template-columns: 1fr }`; today `proof.css:30` auto-fits 300 px); the three views in one row, one column at 560 px or less; the side's name **above** its group.
-- The summary gets two rows: «لمعة بارزة 3D» with the choice («الوجهين», «الأمام», «الغلاف»), and «السلوفان» with «مط (داخل في السعر)». Do not add a `proof.process.spot-uv` key: the "Printing" row stays «طباعة على الورق» (`proof-ui.js:143-145` lists any process that has a key).
+- The summary gets two rows: «لمعة بارزة 3D» with the choice («الوجهين», «الأمام», «الغلاف»), and «السلوفان» with «مط (داخل في السعر)». Add no `proof.process.spot-uv` key, so the "Printing" row stays as today (`proof-ui.js:143-145` lists every process that has a key).
 - Ticks: today's «راجعت البروفة دي…» (`proof.ok`), then a **second tick** `gloss.proof.ok` «شفت التصميم واللمعة في المعاينة ووافقت على مكان اللمعة.», same look, each row 44 px high. Then «موافق، اطبعوه» as today. Both ticks are needed to approve. Items without gloss: unchanged, one tick.
 - The second tick left empty is not drawn (second sheet). Until then, our reading: refuse as today (`proof-page.js:194-198`), show today's `proofPage.needOk`, and move focus to the first unticked box.
 
@@ -251,7 +250,7 @@ Values are binding; class names are suggestions (one set: B's names). Existing t
 
 | Part | Value |
 |---|---|
-| Sub-name, help, days line | A's values; `.gloss-sub` 13 px / 400 `--ink-2`; `.gloss-help`, `.gloss-why` 13 px / 400 `--ink-2`, line-height 1.5, `role="status"`, no ⓘ; `.gloss-days` 13 px `--ink` |
+| Sub-name, help, line under the option | A's values; `.gloss-sub` 13 px / 400 `--ink-2`; `.gloss-help`, `.gloss-why` 13 px / 400 `--ink-2`, line-height 1.5, `role="status"`, no ⓘ; `.gloss-days` 13 px `--ink` |
 | Gloss chips | phone: 3 columns, name over price, `min-height: 44px` (A); computer: today's `.chips` |
 | Greyed chip `.chip.gloss-off` | bg `#f3f4f6`, text `--ink-2` weight 400, border 1 px dashed `--line`, `cursor: not-allowed`, `aria-disabled="true"`, **no line-through**, no price; hugs its content; tag may drop under the label |
 | Tag `.gloss-tag` | 12 px / 400, line-height 1.5, padding 2 × 8, radius 999, `#eef1f6` / `#2b3140`, `white-space: nowrap`, `flex: none`, `vertical-align: middle` |
@@ -264,8 +263,7 @@ Values are binding; class names are suggestions (one set: B's names). Existing t
 | Layer tags `.gloss-ltag` | «لمعة» on twins, «شكل لمعة بس» on gloss-only; 12 px / 700, `#f3e8ff` / `#6b2fb3`, on **its own line under the name**; the name keeps at least 10 characters before the ellipsis; row `min-height: 44px` on phones (ds-check addendum 5) |
 | Legend swatches | 22 × 10, radius 2, `margin-inline-end: 8px`, `flex: none`; gloss: violet hatch with 1.5 px violet border; no-gloss: grey hatch, 1 px grey border; fold: `#e3e6ec`, 1 px grey border |
 | "and {n} more" row | `.check-list li.gl-more`: `#f3f4f6`, `--ink-2` |
-| Inside-page line | `.gloss-inside-note`, the pill's slot (`top: 60px`), 13 px `--ink-2`; the check chip sits on its own row under the tabs, never over a tab (`g09c`) |
-| Preview | `.pv-views` view tabs; on a phone the title and close on the first row, tabs on their own row |
+| Inside-page line; preview | `.gloss-inside-note` in the pill's slot (`top: 60px`), 13 px `--ink-2`, the check chip on its own row under the tabs (`g09c`); preview on a phone: title and close on row one, tabs on their own row |
 | Toast | `#toast-root` `left: 8px; right: 8px; transform: none` in both languages; the toast full width |
 
 ## Accessibility the build must meet
@@ -277,7 +275,7 @@ Values are binding; class names are suggestions (one set: B's names). Existing t
   - the proof's tick rows (`.approve-check`, no height today) → 44;
   - layer rows → 44 (the buttons in them already are, `styles.css:1959`);
   - the new tick row, gloss chips, preview and view tabs → 44 (the phone rule `styles.css:1641` gives `.side-tab` 44 px; check it reaches the new view tabs). The pill halves and the swatches' hit area are 44 already.
-- **Contrast:** reasons and help never in `--ink-3`; greyed chip text `--ink-2` on `#f3f4f6` (7.3:1); tags 11:1; meter tags about 7:1; fills on the track at least 3:1; swatch ring at least 3:1; violet on white 7.8:1; the fold band per "Look".
+- **Contrast:** reasons and help never in `--ink-3`; greyed chip text 7.3:1; tags 11:1; meter tags about 7:1; fills and the swatch ring at least 3:1; violet on white 7.8:1; the fold band per "Look".
 - **Nothing by colour alone:** greyed = dashed border + the word «مش مع اللمعة» (papers: the why-line names them, the tag in `aria-label`); meter = words in the tag; gloss = hatch + outline + mark; zones = hatch or fill + label + legend; problems = dashed red outline + ⛔ / ⚠ + text.
 - **Focus order:** the gloss row comes right after the row before it in the sheet, before lamination; the tick row right after the element bar; pill halves Print then Gloss; after a stop, the first red element is selected and the list's first item names it; on the proof: tick 1, tick 2, approve. The meter is not focusable (not a control). Greyed chips are reachable and say why.
 - **The tint's halo on dark art:** the 1 px white halo outside the violet outline is required everywhere, so a glossed part reads on dark ink and, later, on black paper.
@@ -315,7 +313,7 @@ All on branch `uiux/design-work`, in `docs/uiux/work/2026-12-05-raised-gloss/img
 | ★ `g11b-preview-3d-ar-360.webp` | 3D: the shine on glossed parts only (a drawing of the intended look) |
 | ★ `g12-proof-ar-1366.webp` | Proof: three views per side, stacked, summary rows, two ticks |
 
-The pictures are the real editor and proof page with the new parts injected; everything else in them is today's site. Sample card on every picture: «منة حسن» / “Menna Hassan”, «مصممة جرافيك» / “Graphic designer”, 0100 000 0000, a round "MH" logo, a small photo.
+The pictures are the real editor and proof page with the new parts injected; the rest is today's site.
 
 ## What stays as today
 
@@ -325,29 +323,20 @@ Embroidery and its switch; the ghost for embroidery (full strength); the sold-ou
 
 | Part | State | What it shows |
 |---|---|---|
+| All drawn states | See points 1 to 12 | As drawn |
 | Option row | Switch off, or product without gloss data | No row. Not drawn (nothing to draw) |
-| Option row | Off (drawn, `g01`) | «من غير لمعة» chosen, `gloss.help` |
 | Option row | On, nothing had to change | Chip chosen, prices, `gloss.days`, greyed chips and why-lines; no toast |
 | Option row | On, paper or lamination changed (drawn, `g02`) | As above + toast `gloss.changed` with «تراجع» |
 | Option row | Turned off, nothing glossed | Off at once; greyed chips return; paper and lamination stay matte. Not drawn |
 | Option row | Turned off with parts glossed, or «الوجهين» → «الأمام» with a glossed back | Not drawn (second sheet). Until then, our reading: turn off at once, keep the gloss twins **hidden, never deleted**, no new message; Undo restores |
-| Layer | Print, gloss on, nothing glossed (`g02c-1`) | Pill + `gloss.printNote` |
-| Layer | Gloss, nothing glossed (`g02c-2`) | Ghost, «حافة», meter 0% no tag, `gloss.empty`, `gloss.follows` |
 | Layer | Loading | Meter «—»; "Add to cart" while loading: today's `ed.designLoading` |
 | Element | Photo, picture without transparency (`g06a`) | Tick row disabled + `gloss.photo` |
 | Element | Logo with transparent background (`g06b`) | Tick on + `gloss.logo` |
-| Element | Narrower than 28 px (phone) | No sparkle mark; tint and outline stay |
-| Meter | 0% / ok / warn / stop | As point 7 |
-| Zones | Element in the edge or fold band | Stop: outlines, ⛔ line; nothing moved |
 | Zones | «بيتفتح» changed after glossing | Band moves; gloss inside it turns red. Not drawn |
-| Checks | Warnings only (`g05`) | Today's dialog with side-prefixed lines |
-| Checks | A stop (`g04`) | Jump, select, red toast (stops only), chip red |
-| Checks | More than three of one kind | Three lines + `gloss.check.more` |
 | Preview | Gloss on, nothing glossed | Views without gloss + `gloss.pv.none` (spec text; not drawn) |
 | Proof | Gloss item (`g12`) / item without gloss | Three views, two ticks / unchanged |
 | Server | Gloss refused (switch off, bad side, greyed paper, non-matte lamination) | Today's red toast `badOption`; the editor stays as it is |
-| Network | Offline or a failed save | Today's `msg.requestFailed` |
-| Staff | Staff editing a customer's design | Works the same |
+| Network, staff | Offline or failed save; staff editing | Today's `msg.requestFailed`; works the same |
 | Biggest case | Long Arabic name glossed small, 1,000 cards, both sides | Not drawn (second sheet). Grouping (point 9), prices with thousands separators and Arabic digits, `clientChecks` cap 50 already hold |
 
 ## Forced choices the designers report, and notes for the build
@@ -359,15 +348,12 @@ From `notes-A.md`, `notes-B.md`, `ds-consistency.md` and `qa-verdict.md`:
 - Meter on a phone: under the card where there is room, above the stage buttons and the buy bar.
 - Warned items get the red dashed outline too: that is what the editor does for every issue (`issueObjs`); kept.
 - Zone label «حافة»: drawn only where nothing is selected (it covered the selection's rotate stem); on the real page it fades after a moment. «طيّة» stays.
-- `g02`'s product sheet was fitted to its content for the picture; the real sheet is 36dvh and scrolls.
 - The DPI badge was left out of `g06a` / `g06b`; the real editor draws it: keep it clear of gloss borders.
-- An invisible character kept the sample title from triggering "Still says…": picture-only.
-- Fold band at true scale: 11.9 px against an edge band of 7.6 px at 360; 16.9 against 10.7 px at 1366 (the cover is 105 mm wide).
+- Fold band at true scale: 11.9 px against 7.6 px edge at 360; 16.9 against 10.7 px at 1366 (105 mm cover).
 - `g10` has no gloss frame: a 5 mm frame would cross the fold band.
-- `g07`'s quantity row cut at the dock's edge is today's editor.
+- `g07`'s quantity row cut at the dock's edge, and `g02`'s sheet fitted to its content, are picture-only.
 - QA 62: in `g05b` English the gloss rectangle touches the logo disc (0 mm) with no gap line. Picture fault: the build must warn there.
-- QA 64: the photo's gap to the border is a little smaller in B's pictures than A's (1.1 to 2 mm against 2.4). Use real geometry; nothing to copy.
-- QA 63 and 65 (sheet text and crops) were for the sheet; nothing to build.
+- QA 64: B's photo sits 1.1 to 2 mm from the border, A's 2.4: use real geometry. QA 63 and 65 were sheet text only.
 - QA 35 («موافق، اطبعوه» reads as if we print) and QA 58 (the chip says «الوجه ده تمام» while the line under it says «الوش ده») are changes to **today's** text: not in this file; each needs Management's OK, raised separately. Build today's strings.
 
 ## Wording
@@ -385,7 +371,7 @@ Keys checked by grep in `public/js/i18n*.js`: no `gloss.*` key exists today. Cou
 | `gloss.days` | بينتج مخصوص ليك. | Produced for you. |
 | `gloss.why` | اللمعة بتبان وبتلزق أحسن على السطح المط. | The shine shows best, and sticks best, on a matte surface. |
 | `gloss.whyPaper` | {papers} مش مع اللمعة: اللمعة بتبان وبتلزق أحسن على السطح المط. | {papers} don't work with gloss: the shine shows best, and sticks best, on a matte surface. |
-| `{papers}` | business cards: أبيض لامع وكرافت · folded cards: لؤلؤي لامع وكرافت | Glossy white and kraft · Pearl shimmer and kraft |
+| `{papers}` | أبيض لامع وكرافت (bizcards) · لؤلؤي لامع وكرافت (folded) | Glossy white and kraft · Pearl shimmer and kraft |
 | `gloss.tag` | مش مع اللمعة | Not with gloss |
 | `gloss.included` | السلوفان المط داخل في السعر. | Matte lamination is included in the price. |
 | `gloss.changed` | خلّينا {what} عشان اللمعة. | We changed {what} for the gloss. |
@@ -447,7 +433,7 @@ Marked as ours on the sheet he read:
 3. **Proof views** (ruling 9): "Gloss only" as solid shapes; "Gloss over the artwork" with the editor's tint; the sides stacked in one column.
 4. **The state "gloss on, nothing glossed yet"** drawn as `g02c` (ruling 10), and the check "gloss over a photo" as a stop (ruling 10; not built now: second sheet).
 
-Also ours: the sample prices (ruling 6), and matte lamination included in the gloss price on business cards (the request says gloss "sets matte lamination"; the research builds it into the price only where there is no lamination option).
+Also ours: the sample prices (ruling 6); matte lamination included in the gloss price on business cards.
 
 ## Request and research differ (nothing picked)
 
@@ -466,13 +452,13 @@ The research's "Build list for the main chat" (points 1 to 11) stands; this file
 - **Gate:** the research starts building only after a printer is confirmed. This design: build now, switched off; Management decides go-live (G7's text, his yes).
 - **1 Product data:** add the greyed papers per product (pearl, ours), the paper to switch to, the "included" line for products without lamination, the fold side from the `fold` option.
 - **2 Settings:** no days setting (his "B"); the Arabic floor and the edge rule stay open.
-- **3 Editor layer:** add the 50% ghost for gloss only, the layer type kept on a side change, the tick row, the photo / logo rule, gloss-only shapes from the Shapes tool, no «لمعة» half on a side without gloss.
+- **3 Editor layer:** adds the 50% ghost, the layer kept on a side change, the tick row, gloss-only shapes from the Shapes tool.
 - **4 Checks:** gloss stops must enter `stops` to block (point 10 above); toast and chip count differently; side-prefixed dialog lines; three per kind; only the checks drawn are built now.
-- **5 Preview and proof:** the «اللمعة» preview tab; highlight clipped to the mask, no violet; proof summary rows; second tick on gloss items only, our wording; stacked sides.
+- **5 Preview and proof:** adds the «اللمعة» tab, the summary rows, stacked sides; second tick on gloss items only.
 - **7 Mask file:** theirs, unchanged.
 - **8 Job sheet, 10 Return check:** not designed here (see questions).
 - **9 Customer text:** this file's wording replaces theirs, without the days.
-- **11 Tests:** add tests for this file's states.
+- **11 Tests:** also for this file's states.
 
 ## Questions for the main chat
 
