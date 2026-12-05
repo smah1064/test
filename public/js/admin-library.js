@@ -493,7 +493,7 @@ window.AdminLibrary = (() => {
     const waiting = WAIT.ids.has(d.id) ? `<span class="na-tag blue rd-pill-wait">${esc(t(forApproval() ? 'rd.tagWaitTeam' : 'rd.tagWaitMine'))}</span>` : '';
     return `<article class="rd-tile rd-is-${st}${LIB.picked.has(d.id) ? ' is-picked' : ''}" data-rd-row="${id}"${need ? ' data-rd-need' : ''}>
         ${edit ? `<label class="rd-tick"><input type="checkbox" class="rd-pick" data-rd-pick="${id}" ${LIB.picked.has(d.id) ? 'checked' : ''} aria-label="${esc(t('rd.pick', { name }))}"><span aria-hidden="true"></span></label>` : ''}
-        <button type="button" class="rd-thumb" data-rd-view="${id}" aria-label="${esc(t('rd.bigger', { name }))}">${libPicHtml(d)}</button>
+        <button type="button" class="rd-thumb" data-rd-view="${id}" data-rd-on="${esc(libShownOn(d) || '')}" aria-label="${esc(t('rd.bigger', { name }))}">${libPicHtml(d)}</button>
         <div class="rd-main">
           <div class="rd-title"><strong dir="auto">${esc(name)}</strong></div>
           <span class="rd-line2" title="${esc(libMeta(d))}">${esc(libCatName(d.category))}</span>
@@ -629,7 +629,12 @@ window.AdminLibrary = (() => {
   const libPics = new Map(); // picture key -> promise of { crop, full } (URLs), or null
   const libPicDone = new Map(); // the same, once drawn
   // Where a design is shown can change with the text-only rule (product, colour).
-  const libPicKey = (d) => `${d.id}|${d.product}|${d.color}`;
+  /**
+   * The product a tile shows the design on: the product the list is filtered by, when the design is offered on it (owner,
+   * 5 Dec 2026: «ألبوم صور» picked, the designs were still shown on a T-shirt); else the design's own product.
+   */
+  const libShownOn = (d) => (LIB.prod && (d.products || []).includes(LIB.prod) ? LIB.prod : d.product);
+  const libPicKey = (d) => `${d.id}|${libShownOn(d)}|${libShownOn(d) === d.product ? d.color : ''}`;
   const libBlobUrl = (cv) => new Promise((resolve, reject) => cv.toBlob((b) => (b ? resolve(URL.createObjectURL(b)) : reject(new Error('export'))), 'image/webp', 0.86));
   async function drawLibPic(d) {
     await loadLibRenderer();
@@ -639,10 +644,11 @@ window.AdminLibrary = (() => {
       if (LIB.drawn && onScreen()) patchLibRows(); // product names in the tiles' notes
     }
     const products = libCatalog.products.filter((p) => !p.kind);
-    const product = products.find((p) => p.id === d.product) || products.find((p) => (d.products || []).includes(p.id));
+    const want = libShownOn(d);
+    const product = products.find((p) => p.id === want) || products.find((p) => p.id === d.product) || products.find((p) => (d.products || []).includes(p.id));
     if (product) {
       try {
-        const color = product.colors.find((c) => c.id === d.color && POD.canPick(c)) || POD.firstPick(product.colors);
+        const color = (product.id === d.product && product.colors.find((c) => c.id === d.color && POD.canPick(c))) || POD.firstPick(product.colors);
         const st = await POD_RENDER.stage(d, product, product.sides[0], color);
         try {
           const a = st.R.trim;

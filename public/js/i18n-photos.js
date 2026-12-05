@@ -25,6 +25,7 @@ Object.assign(window.POD_STRINGS, {
   'photos.skipped.few': ['{n} files were not added:', '{n} ملفات ماتضافتش:'],
   'photos.skipped.many': ['{n} files were not added:', '{n} ملف ماتضافوش:'],
   'photos.skipHeic': ['iPhone photo (HEIC)', 'صورة آيفون (HEIC)'],
+  'photos.heicConverting': ['Opening an iPhone photo…', 'بنفتح صورة الآيفون…'],
   'photos.skipNotImage': ['not a photo', 'مش صورة'],
   'photos.skipBroken': ['could not be opened', 'مقدرناش نفتحها'],
   'photos.tipHeic': [

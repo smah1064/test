@@ -297,6 +297,8 @@ test('Management, Arabic, computer: the toolbar, chips, the product filter over 
     assert.strictEqual(await page.locator('#lib-list .rd-tile').count(), on('jersey'));
     assert.strictEqual(plain(await page.textContent('#lib-count')), designsAr(on('jersey')), 'all of them are drawn: just how many');
     assert.deepStrictEqual((await tileIds(page)).sort(), live.filter((d) => d.products.includes('jersey')).map((d) => d.id).sort());
+    // (Owner, 5 Dec 2026: «ألبوم صور» picked, the designs were drawn on a T-shirt.) Each tile is drawn on the product picked.
+    assert.deepStrictEqual([...new Set(await page.$$eval('#lib-list .rd-tile .rd-thumb', (els) => els.map((e) => e.dataset.rdOn)))], ['jersey']);
     // …with the theme and the search; nothing left offers «شيل البحث والفلاتر».
     await page.fill('#lib-q', 'zzzz-nothing');
     await page.waitForSelector('#lib-list .rd-empty');

@@ -140,7 +140,6 @@ window.POD_STRINGS = {
   'home.noMatchHint': ['Try another word, or look through all the products.', 'جرّب كلمة تانية، أو شوف كل المنتجات.'],
   'home.noMatchTry': ['Try another word, or pick one of these:', 'جرّب كلمة تانية، أو اختار من دول:'],
   'home.searchDesigns': ['Search ready designs for "{q}"', 'دوّر على "{q}" في التصميمات الجاهزة'],
-  'home.priceNote': ['Prices include printing on one side', 'الأسعار تشمل الطباعة على وجه واحد'],
   'home.from': ['From {price}', 'يبدأ من {price}'],
   'cat.all': ['All', 'الكل'],
 
