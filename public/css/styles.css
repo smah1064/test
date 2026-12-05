@@ -15,6 +15,36 @@
   /* #255 (owner's OK, 4 Dec): two names used but never set, so the colour was dropped or fell back to three reds. */
   --muted: var(--ink-3);
   --danger: var(--bad);
+  /* #255 items 1-2 (owner's OK, 4 Dec; docs/uiux/reference/design-system.md §1.2 and §5 row 18): names for the
+     colours already in use, today's values unchanged. One tag tint, one note tint, one text and one border per tone. */
+  --tone-neutral-bg: #eef1f6;
+  --tone-neutral-ink: #2b3140;
+  --tone-warn-bg: #fff1c2;
+  --tone-warn-note: #fff8e6;
+  --tone-warn-ink: #6b4a00;
+  --tone-warn-line: #f1d28a;
+  --tone-ok-bg: #dcf3e4;
+  --tone-ok-note: #eaf7ef;
+  --tone-ok-ink: #0f5c2e;
+  --tone-ok-line: #a9dcbc;
+  --tone-bad-bg: #fde4e1;
+  --tone-bad-note: #fde9e6;
+  --tone-bad-ink: #9b1c12;
+  --tone-bad-line: #f0b8b1;
+  --tone-info-bg: #e7ecff;
+  --tone-info-ink: #1f3a8a;
+  --tone-review-bg: #f3e8ff;
+  --tone-review-ink: #6b2fb3;
+  --bg-admin: #f3f4f7;
+  --scrim: rgba(16, 24, 40, .38);
+  --whatsapp: #25d366;
+  --whatsapp-hover: #1ebe5b;
+  /* (Radii in use: 8, 10 (buttons, fields), 14 (dashboard cards), 16, pill. --radius stays 12 px, .card's, until the
+     design team settles its name: their proposal gives --radius 10.) */
+  --radius-sm: 8px;
+  --radius-lg: 14px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
   --radius: 12px;
   --shadow: 0 1px 2px rgba(16, 24, 40, 0.06), 0 4px 16px rgba(16, 24, 40, 0.06);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
