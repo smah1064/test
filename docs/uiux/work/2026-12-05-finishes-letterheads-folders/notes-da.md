@@ -160,6 +160,16 @@ the black card's 1,000 / 400 / 600, the dates, the item codes and the pixel size
 - **The small picture shows hair lines one thumbnail pixel wide** (a 1 mm line on an A4 sheet is a sixth of a pixel at
   52 px); the file and the large picture are the true mask.
 
+### Today's own things seen beside the new parts (not this design's; say them beside the frames)
+
+- **«الكود: 1042-01-03» on the letterhead's card (d01 to d04, d49, d50, d60) is today's product code of letterheads**,
+  not an order number: it only happens to start like the sample order #1042. The folder's is «1079-01-06».
+- **The size row is out of order in Arabic on a phone** (d02, d07: «+ 3 مم هامش قص، × 2598 1830 px», «،21 × 29.7 cm»):
+  today's mixed-direction text with no isolation. A fix for the main chat, not part of this design.
+- **The date in the send panel reads 12/09/2026** (9 December, month first): the browser's own date field in this test
+  browser; on a real phone it follows the phone's language.
+- Today's buttons carry their own picture signs (the send button, the blanks block's heading); none was added.
+
 ## Asked of Lot A (the customer's side's shared files)
 
 Nothing blocks; drawn with what exists.
