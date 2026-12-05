@@ -24,12 +24,12 @@ once you say "send it".**
   «بيظهر للعميل على اختيار «سيب فريقنا يحط اللمعة». مبلغ واحد للقطعة الواحدة، من غير علاقة بالكمية أو عدد الأوجه.»
   After saving: «اتحفظ الأجر، والموقع بيستخدمه دلوقتي.» / "The fee is saved: the site uses it now."
   1. **A Finance member** types 60 and presses «ابعت للموافقة» / "Send for approval"; the form then shows «فيه تغيير
-     مستني موافقة الإدارة: أجر اللمعة: ٥٠ ← ٦٠» with «اسحب الطلب» / "Withdraw" (rule: Q4).
+     مستني موافقة الإدارة: أجر اللمعة: ٥٠ ج.م. ← ٦٠ ج.م.» / "A change waits for Management: Gloss fee: EGP 50 → EGP 60" with «اسحب الطلب» / "Withdraw" (rule: Q4).
   2. **Someone who may only look** sees the number, greyed, with no button.
   3. **Wrong values:** an empty box says «اكتب الأجر (٠ لو مفيش)» / "Type the fee (0 if there is none)"; a negative
      number says «اكتب ٠ أو أكتر» / "Type 0 or more". A fee of 0 asks first: «شغل فريقنا في اللمعة يبقى ببلاش؟» with «احفظ وهو ببلاش» /
-     "Save: it is free" and «سيبه» / "Leave it" (rule: Q3).
-  4. **On a phone** the same form sits under the payment card, with a full-width button.
+     "Save: it is free" and «إلغاء» / "Cancel" (rule: Q3).
+  4. **On a phone** the same form sits under the delivery prices and above the payment settings, with a full-width button.
 - **Your yes also covers:** after a change, the customer's choice shows the new fee at once («سيب فريقنا يحط اللمعة
   +٥٠ ج.م.»). A cart holding the old fee is repriced, with today's line «الأسعار اتحدّثت لأسعار النهارده.» / "Prices
   were updated to today’s prices." Orders already placed keep their fee. Every change is written in the activity log.
@@ -96,9 +96,8 @@ once you say "send it".**
 
 - The times on the delivery choices («خلال ٥ أيام عمل», «خلال يومين عمل») and their prices are the site's own; nothing
   is added for gloss.
-- The email is redrawn by hand from its template, not sent. In the express email only the delivery line changes; its
-  totals still show the standard figures.
-- The Finance frames change only the form's part; the tabs and side menu around them are Management's view.
+- The email is redrawn by hand from its template, not sent.
+- In the Finance frames the side menu around the form is still the test copy's Management menu; the form and its tab are as a Finance member sees them.
 - No upper limit for the fee is built from this sheet (it was not drawn).
 - The test copy: the customer and orders are test ones.
 
