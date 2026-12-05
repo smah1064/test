@@ -4,7 +4,7 @@ const S = require('./s-lib.js'); const { T } = S; const fs = require('fs');
 const lang = process.argv[2], w = Number(process.argv[3]);
 (async () => {
   const b = await T.chromium.launch();
-  const h = w === 360 ? 780 : 900;
+  const h = 1500;
   const p = await T.open(b, { lang, w, h, role: 'ops' }); const msgs = [];
   p.on('response', async (r) => { if (/\/items\/(send-batch|[^/]+\/send)$/.test(r.url()) && r.request().method() === 'POST') { try { const j = await r.json(); msgs.push(j.whatsappUrl); } catch (e) {} } });
   const due = '2026-12-05';
@@ -22,7 +22,7 @@ const lang = process.argv[2], w = Number(process.argv[3]);
   await p.evaluate(S.tick(['POD-1029'])); await p.waitForTimeout(400);
   await p.evaluate(() => document.querySelector('[data-pick-send]').click()); await p.waitForTimeout(2500);
   console.log('panel B:', await p.evaluate(() => document.querySelector('#na-panel-h').textContent));
-  await p.evaluate(() => [...document.querySelectorAll('.sc-list label.sc')].find((l) => /النخبة/.test(l.textContent)).querySelector('input').click()); await p.waitForTimeout(1200);
+  await p.evaluate(() => { const r = document.querySelector('.sc-list input[type=radio]'); if (r) r.click(); }); await p.waitForTimeout(1200);
   await setDue(); await p.evaluate(() => document.querySelector('[data-send-go]').click()); await p.waitForTimeout(3500);
   console.log('B sent:', msgs.length);
   msgs.forEach((u, i) => fs.writeFileSync(`/tmp/claude-0/s/648517087483/scratchpad/several/msg-${lang}-${i}.txt`, decodeURIComponent((u || '').split('text=')[1] || '')));

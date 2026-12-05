@@ -13,10 +13,10 @@ async function prep(lang) {
   await p.evaluate(() => document.querySelectorAll('.flyout .fly-close').forEach((e) => e.click()));
   await H.P.inject(p); await p.addScriptTag({ path: path.join(L.OLD, 'a-parts.js') });
   await p.addStyleTag({ content: H.COUNTER_CSS + FIX });
-  await p.evaluate(() => { document.getElementById('toast-root').innerHTML = ''; });
+  await p.evaluate(() => { { const tr = document.getElementById('toast-root'); if (tr) tr.innerHTML = ''; } });
   return R;
 }
-const clearToast = (p) => p.evaluate(() => { document.getElementById('toast-root').innerHTML = ''; });
+const clearToast = (p) => p.evaluate(() => { const tr = document.getElementById('toast-root'); if (tr) tr.innerHTML = ''; });
 async function chooseBoth(p) { await p.evaluate(() => document.querySelector('.gloss-chip[data-choice=both]').click()); await p.waitForTimeout(800); await clearToast(p); }
 async function noPill(p) { await p.evaluate(() => { const e = document.getElementById('method-pill'); if (e) { e.hidden = true; e.style.display = 'none'; } document.querySelectorAll('.gloss-inside-note').forEach((n) => n.remove()); }); }
 (async () => {
@@ -27,7 +27,7 @@ async function noPill(p) { await p.evaluate(() => { const e = document.getElemen
       const R = await prep(lang); const { p } = R;
       await chooseBoth(p);
       if (!wide) { await p.evaluate(() => document.querySelector('#ed-prod').click()); await p.waitForTimeout(700); }
-      await H.teamGroup(p, lang, { text: { ar: 'الاسم واللوجو بس، من غير الصورة.', en: 'The name and the logo only, not the photo.' }[lang], count: 'normal', sides: X.front });
+      await H.teamGroup(p, lang, { text: { ar: 'الاسم واللوجو بس، من غير الصورة.', en: 'The name and the logo only, not the photo.' }[lang], count: 'none', sides: X.front });
       await H.setPrice(p, 480); await H.fitCard(p);
       await p.evaluate(() => { const sc = document.querySelector('.panel-scroll'); sc.style.scrollBehavior = 'auto'; sc.scrollTop += document.getElementById('gt-field').getBoundingClientRect().top - sc.getBoundingClientRect().top - 2; });
       await p.waitForTimeout(1500); if (wide) await H.teamChip(p, lang); await p.waitForTimeout(400);
