@@ -1,16 +1,2 @@
-/* Designer H (#337): the remake band on the check card (ds-check.md 2b) and the queue's second line.
-   Only existing tokens: .na-note neutral box (#eceef3, 1px --line, radius 10), --ink, --ink-2, --ink-3, info-tone pill tokens.
-   Logical properties only. No new colour, no new token. */
-.remake-band { display: grid; gap: 6px; margin: 8px 0 4px; max-width: 560px; text-align: start; }
-.remake-band .rb-title { font-weight: 700; color: var(--ink); line-height: 1.4; }
-.remake-band .rb-pieces { color: var(--ink); line-height: 1.5; overflow-wrap: anywhere; }
-.remake-band .rb-why { color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
-.remake-band .rb-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
-.remake-band .rb-pill { background: var(--tone-info-bg); color: var(--tone-info-ink); white-space: normal; max-width: 100%; overflow-wrap: anywhere; line-height: 1.4; }
-.rb-of { margin: 2px 0 0; }
-.rb-rest { margin: 2px 0 0; color: var(--ink-2); }
-/* r18 only (ds-check.md 3.5, second way): the dialog is never taller than the phone, its body scrolls and its buttons stay.
-   Not in the live code (known gap): a new rule that belongs with .ask-pieces when the main chat builds it. */
-dialog.ask-form.h-fit { max-height: calc(100dvh - 24px); overflow-y: auto; }
-dialog.ask-form.h-fit .ask-pieces .ap-rows { max-height: 30vh; }
-dialog.ask-form.h-fit .ask-form-btns { position: sticky; bottom: -20px; background: #fff; padding-block: 10px; margin-bottom: -10px; }
+/* Designer H (#337): nothing left here after the consistency check. The remake band is the existing .na-note + .pill
+   (info tone tokens), styled inline in h-r16.js / h-r18b.js; the dialog rule is G's `pieces-fit` (pieces-shared.css). */

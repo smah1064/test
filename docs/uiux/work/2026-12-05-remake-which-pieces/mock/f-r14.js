@@ -13,9 +13,9 @@ const real = (lang) => D.whatsappText({ house: { name: 'Cairo Print House' }, or
   files: [{ label: lang === 'ar' ? 'ملف الطباعة PNG (خلفية شفافة)' : 'Print file PNG (transparent background)', url: 'https://x' }, { label: lang === 'ar' ? 'معاينة العميل PDF' : 'Customer preview PDF', url: 'https://x' }] });
 const W = {
   ar: { redo: '🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد. القطع دي بس:', why: (r) => `المشكلة: ${r}`, free: 'على حسابكم زي ما اتفقنا: من غير حساب جديد.', reason: 'وصلت مكسورة أو فيها عيب', line: 'أسود، M ×١', qty: '١', time: '٣:٣٢ م',
-    leg: ['العلامات بتوضّح السطور الجديدة والمتغيّرة بس، مش جزء من الرسالة.', 'مثال: إعادة قطعة واحدة (أسود، M) من ٢٣ في الطلب، والمطبعة هي اللي بتتحمل.'], legB: ['الرسالة النهارده لو اتعملت إعادة لقطعة واحدة: كل السطور (٢٣ قطعة)، ومفيش كلمة إن ده إعادة.', 'من غير أي علامات: دي الرسالة الحقيقية كما هي.'] },
+    leg: ['العلامات بتوضّح السطور الجديدة والمتغيّرة بس، مش جزء من الرسالة.', 'مثال: إعادة قطعة واحدة (أسود، M) من ٢٣ في الطلب، والمطبعة / الورشة هي اللي بتتحمل.'], legB: ['الرسالة النهارده لو اتعملت إعادة لقطعة واحدة: كل السطور (٢٣ قطعة)، ومفيش كلمة إن ده إعادة.', 'من غير أي علامات: دي الرسالة الحقيقية كما هي.'] },
   en: { redo: '🔁 Remake of a job made before, not a new order. Only these pieces:', why: (r) => `What was wrong: ${r}`, free: 'At your cost, as agreed: no new charge.', reason: 'Arrived broken or damaged', line: 'Black · M ×1', qty: '1', time: '3:32 pm',
-    leg: ['The marks show the new and changed lines only; they are not part of the message.', 'Sample: a remake of one piece (black M) of 23 in the order, at the printer’s cost.'], legB: ['Today’s message for a remake of one piece: every line (23 pieces), and no word that it is a remake.', 'No marks: this is the real message as it is.'] },
+    leg: ['The marks show the new and changed lines only; they are not part of the message.', 'Sample: a remake of one piece (black M) of 23 in the order, at the printer / workshop’s cost.'], legB: ['Today’s message for a remake of one piece: every line (23 pieces), and no word that it is a remake.', 'No marks: this is the real message as it is.'] },
 };
 const skuOf = item.quantities[3].sku;
 function build(lang, after) {

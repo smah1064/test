@@ -7,13 +7,8 @@
 .help-sheet .ask-pieces { margin: 0; padding: 12px 0 0; display: grid; gap: 6px; }
 .help-sheet .ask-pieces legend { padding: 0; margin: 0 0 4px; }
 .help-sheet .ask-pieces .ap-rows { max-height: none; overflow: visible; }
-.help-sheet .ask-pieces .ap-hint { font-size: 13px; color: var(--ink-3); }
 .help-sheet .ask-pieces .help-err { margin: 2px 0 4px; }
 .help-sheet .ask-pieces.has-err .ap-rows { border-color: var(--bad); }
-.help-sheet .ask-pieces .qty-step .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.help-sheet .ask-pieces .qty-dot { flex: none; }
-/* the colour dot is quantities.css's own (it is not loaded on the order page): same rule */
-.help-sheet .ask-pieces .qty-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .22); vertical-align: middle; }
 /* tighter head, and on a computer «من ٤» stays beside the line's name (the sheet is 560 wide, not a 288 dialog), the stepper at the row end */
 .help-sheet .ask-pieces { display: block; }
 .help-sheet .ask-pieces .ap-hint { margin: 0 0 8px; }
@@ -21,6 +16,8 @@
   .help-sheet .ask-pieces .ap-row { grid-template-columns: minmax(0, 1fr) auto; }
   .help-sheet .ask-pieces .ap-line { display: flex; align-items: baseline; gap: 10px; }
   .help-sheet .ask-pieces .ap-of { display: inline; min-width: 0; text-align: start; }
+  /* cap the rows' width on the 560 px dialog so the stepper does not sit at the far end of the sheet */
+  .help-sheet .ask-pieces .ap-rows { max-width: 380px; }
 }
 /* a single row has no line above it */
 .help-sheet .ask-pieces .ap-rows > .ap-row:first-child { border-top: 0; }
