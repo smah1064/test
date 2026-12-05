@@ -39,14 +39,14 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 <style>body{margin:0;background:#efeae2;font-family:"Cairo",sans-serif;color:#111b21}
 .top{background:#f0f2f5;border-bottom:1px solid #d1d7db;padding:12px 16px;font-weight:700;font-size:15px}
 .chat{padding:14px 10px 18px}.bub{background:#fff;border-radius:10px;border-start-start-radius:2px;padding:8px 10px 6px;margin-inline-end:28px;font-size:14px;line-height:1.55;box-shadow:0 1px .5px rgba(11,20,26,.13)}
-.ln{white-space:pre-wrap;overflow-wrap:anywhere}.lk{color:#027eb5}.t{font-size:11px;color:#667781;text-align:end;margin-top:2px}</style></head>
-<body><div class="top">إبداع</div><div class="chat"><div class="bub">${lines.map(fmt).join('')}<div class="t">${lang === 'ar' ? '٣:٣٢ م' : '3:32 pm'}</div></div></div></body></html>`;
+.ln{white-space:pre-wrap;overflow-wrap:anywhere}.lk{color:#027eb5}.leg{margin:6px 14px 18px;padding:10px 12px;border:2px dashed #111;border-radius:12px;background:#fff;font-size:13px;line-height:1.5}.leg p{margin:0}.leg p+p{margin-top:4px;color:#3a4350}.t{font-size:11px;color:#667781;text-align:end;margin-top:2px}</style></head>
+<body><div class="top">إبداع</div><div class="chat"><div class="bub">${lines.map(fmt).join('')}<div class="t">${lang === 'ar' ? '٣:٣٢ م' : '3:32 pm'}</div></div></div><div class="leg"><p>${lang === 'ar' ? 'العلامات بتوضّح السطور الجديدة بس، مش جزء من الرسالة.' : 'The marks show the new lines only; they are not part of the message.'}</p><p>${lang === 'ar' ? 'الرسالة دي مثال: ٤ قطع من طلبين (POD-1010، POD-1029).' : 'This sample message has 4 pieces from 2 orders (POD-1010, POD-1029).'}</p></div></body></html>`;
     const ctx = await b.newContext({ viewport: { width: 360, height: 800 }, deviceScaleFactor: 2 }); const page = await ctx.newPage(); const errs = []; page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
     await page.setContent(html, { waitUntil: 'networkidle' }); await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(800);
     let H = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height)); await page.setViewportSize({ width: 360, height: H }); await page.waitForTimeout(300); H = await page.evaluate(() => Math.ceil(document.body.getBoundingClientRect().height)); await page.setViewportSize({ width: 360, height: H }); await page.waitForTimeout(300);
     const marks = await page.evaluate(() => [...document.querySelectorAll('.mark')].map((e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
     const png = await page.screenshot({ clip: { x: 0, y: 0, width: 360, height: H } });
-    const svg = `<svg width="720" height="${H * 2}" xmlns="http://www.w3.org/2000/svg">${marks.map((r) => `<rect x="${(r.x - 4) * 2}" y="${(r.y - 2) * 2}" width="${(r.w + 8) * 2}" height="${(r.h + 4) * 2}" rx="12" fill="none" stroke="#1d4ed8" stroke-width="5"/>`).join('')}</svg>`;
+    const svg = `<svg width="720" height="${H * 2}" xmlns="http://www.w3.org/2000/svg">${marks.map((r) => `<rect x="${(r.x - 4) * 2}" y="${(r.y - 2) * 2}" width="${(r.w + 8) * 2}" height="${(r.h + 4) * 2}" rx="12" fill="none" stroke="#111" stroke-width="4" stroke-dasharray="14 9"/>`).join('')}</svg>`;
     fs.writeFileSync(path.join(IMG, `s5-message-${lang}-360.png`), await sharp(png).composite([{ input: Buffer.from(svg) }]).png().toBuffer());
     console.log(lang, 'H', H, errs); await ctx.close();
   }
