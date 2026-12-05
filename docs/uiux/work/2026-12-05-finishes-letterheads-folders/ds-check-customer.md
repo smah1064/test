@@ -1006,3 +1006,81 @@ No library documentation (Context7: proxy 403); the `display: contents` answer r
 Firefox were not run: everything here was seen in Playwright's Chromium. f15 was not shot again by me (no server
 started; I read Lot A's pictures). The words on the cards were not judged (they were being generated again). The
 finish row open on a phone, with the corner card, was not measured.
+
+## 8. Consistency of the four lots (6 Dec 2026)
+
+### 8.1 The preview: what `still()` must do (ruling 25)
+
+**Decision: today's `still()` is replaced.** It does not pass Management's test on white, for one plain reason: it
+shows gloss by adding white light, and white light on white paper is nothing. The proposed look below was drawn
+in a scratch copy of `finish-draw.js` (nothing in `mock/` touched) and shot beside today's. The whole function,
+ready for Lot A, is `ds-still-proposed.js` in this folder (checked: it drops into `finish-draw.js` in place of
+today's `still()` and the file parses).
+
+Proof pictures (today's above, proposed below, three places of the light):
+
+| Picture | Shows |
+|---|---|
+| `img/ds-still-key-white.png` | Every finish on white: a 28 px word, a 12 px word, a 14 px bar; light away, at rest, on the part |
+| `img/ds-still-key-black.png` | The same on the black card |
+| `img/ds-still-white.png` | The sample letterhead whole, 270 px wide (f18's size) |
+| `img/ds-still-white-close.png` | The same letterhead at 280%, as a 360 px phone shows its head and its foot |
+| `img/ds-still-white-biggest.png` | The biggest case, 310 px wide (f19's size), with the holographic seal and the raised silver line |
+| `img/ds-still-black.png` | The black folder whole, 310 px wide (f42's size), and its front at 200% |
+
+**The rules** (all numbers are screen pixels at the size shown, as today):
+
+| Thing | Today | Proposed |
+|---|---|---|
+| **The light** | One narrow band (8% of the piece's width) at 30°. A part it does not cross shows nothing | **A row of three lamps**: the same band at `light`, and again at `light` − 0.42 and + 0.42 of the piece's width at 0.6 strength, so every part lies in or beside a sweep wherever the light is, and any part wider than 0.42 of the sheet always carries a streak. Each lamp is a **wide soft sweep** (34% of the width, at least 48 px) with the **narrow streak** (8%, at least 12 px; 1.6 times wider on a foil) in its middle |
+| **Where the light comes from** | Fixed: lit edge up-left, shadow down-right | **Follows `light`**: under 0.34 from the left (lit edge up-left, shadow 1.2 px right and 1 px down); 0.34 to 0.66 from above (lit edge on top, shadow 1.2 px straight down); over 0.66 from the right (mirror of the first). This is what makes the three stills differ |
+| **Clear gloss on light papers, the body** | Nothing | **A wet film**: `rgba(31,42,68, a)` running from the corner that faces the light to the far corner, flat .05 to .13, raised .08 to .18 (it shows on blank paper and pale print); and a white sheen from the lit corner fading out at 60% of the way, flat .14, raised .10 (it shows on dark ink) |
+| **Clear gloss on the black card, the body** | White .10, even | White, brighter toward the light: flat .16 to .05, raised .24 to .07 |
+| **Clear gloss, the light on it** | Streak .45 flat, .70 raised | Sweep white .30 flat, .42 raised (black card .14, .20); streak .60 flat, .65 raised (black card .45, .75). The streak is held under .7 on light papers so it never wipes out small text in the still at rest |
+| **Flat against raised gloss** | A 1 px rim and a 15% shadow | Flat has **no edge at all**: the film, the sheen and the light. Raised adds the three things in the "raised" row. That is the whole difference, as in the editor (edge = height) |
+| **Raised, any material** | Rim white .9 up-left; shadow `rgba(0,0,0,.15)`, 1 px, blur .5 (on black a pale rim .25 on the far side) | **Shadow** on the far side, light papers only: `rgba(16,24,40,.38)`, 1.2 px, blur .6. **Lit rim** outside the edge that faces the light, 1 px: white .9 (black card .5). **Bevel inside**, only when the part's shorter side is 20 px or more: 1 px lit (white .75 on gloss, .9 on foil) on the light's side and 1 px shade on the far side (`rgba(16,24,40,.28)`; on the black card `rgba(0,0,0,.4)`). Under 20 px the inside is left alone, so small text keeps its ink |
+| **Hot foil** | 1 px shade `rgba(23,26,33,.35)` inside the top and left edges on light papers; nothing on black | The same shade, on the edge that faces the light. No shadow, no rim: pressed in, where raised is lifted |
+| **A metal (gold, silver, rose gold)** | Fill mid to dark; streak in the metal's light tone at .85 | The same fill. Under each lamp: the light tone at .55 (sweep) and .90 (streak), with **a dark flank each side** (`rgba(16,24,40,.16)` at 0.2 and 0.8 of one and a half sweeps). Light beside dark is what makes silver read as metal on white and not as grey ink |
+| **Holographic** | Hard pastel bands every 3 px, alternating with silver: at the seal's size it is a silver ring | **A smooth run of five stronger tints**, `#f4a39a`, `#f2cf5b`, `#7fd3a0`, `#8fa6f5`, `#c39af0`, one full run every 30 px along 60°, sliding one and a half runs as `light` goes from 0 to 1; streak white .60. **Proposed token `--foil-holo-shine`** (preview only; the editor keeps `--foil-holo`) |
+| **Glitter** | Grains turn into 2 px white points inside the band | The same, inside the wide sweep of each lamp |
+| **White foil** | Flat white | Unchanged; no light on it |
+| **Kraft** | Foil keeps the editor's outline (`previewLine`) | Unchanged |
+
+**Can the four be told apart without the key?** At 28 px and at 12 px, on white and on black: yes, see the two
+key pictures. Flat gloss is a film with a streak and no edge; raised gloss has a shadow (white) or a lit rim
+(black); hot foil is flat metal; raised foil is metal with a shadow or rim, and a bevel from 20 px.
+
+**What it does not solve, said plainly.** On a whole A4 at 270 px the sample's parts are small: the company name
+is 11 px high and the silver line is 1.3 px thick. The proposed look makes the name's raised gloss a shadow and a
+passing streak, the band at the foot a glossy strip, the silver line a line with light and dark along it, and the
+seal a ring of colours; the gold logo is clear. That is better than today and the three stills now differ, but a
+1.3 px line cannot be made to look like foil by any drawing, and flat gloss on small dark text away from a lamp
+is only a faint sheen. So ruling 25 d is needed as well: the 3D view should open nearer the finished parts or
+offer the close-up. `img/ds-still-white-close.png` shows that at 280% all four read at a glance.
+
+**Change list for Lot A** (`mock/finish-draw.js`, one pass):
+
+1. Replace `still()` (374 to 456) with `ds-still-proposed.js`. Its `ST` table holds every number
+   above; put it beside `SHINE`.
+2. `SHINE`: keep `bandDeg` (30) and `bandAt` (0.58). `rim`, `shadow`, `rimDark`, `edge`, `blur`, `bandWidth`,
+   `bandAlpha`, `bandAlphaFlat`, `bandAlphaDark` and `sheenDark` are no longer read by `still()`; remove the ones
+   nothing else reads.
+3. `finish.css`: add `--foil-holo-shine` (the five tints) beside `--foil-holo`, and let `fa-shoot.js` check it
+   against `ST.holoShine` as it does the other foils.
+4. The function's comment: `light` is the middle lamp's place at mid-height of the piece; the streaks lean 30°, so
+   at the head of a sheet they sit further along and at the foot further back (Lot D found this by trial); the
+   side the light comes from changes at 0.34 and 0.66. Remove "NOT APPROVED YET" once the re-shot f18 and f42 have
+   been looked at.
+5. Then Lot D shoots f17 to f21 and f42 again. For f18 pick three places of the light on three sides (for example
+   0.2, 0.5, 0.8), so the shadow is seen to turn.
+
+**For the build file (a fault of today's site, not of the design):** today's 3D model of a letterhead lies back
+and small, draws no shine of its own, and lights the design's picture 1.82 times brighter (a flat grey of 110
+comes out 145; the folder's scene 1.18), so foils wash out (Lot D's measure, `notes-fd.md`). Lot D's stills tilt
+the sheet to the eye and darken the picture by that measure. The build needs a real shine in that scene and a
+pose that brings the sheet to the eye; a baked picture alone will not "show well". Today's Realistic picture is
+1,000 px wide, soft when zoomed on a phone at 2x: fine foil lines need more.
+
+Not checked for 8.1: the proposed look was not put through the real preview (no server started; Lot D's stills
+map the picture on today's 3D model, mine are flat pictures at the same sizes). Cream and kraft were not shot
+with it. Drawn in Playwright's Chromium only.

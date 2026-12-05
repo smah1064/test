@@ -6,7 +6,7 @@
  * SHINE.bandDeg and SHINE.bandAt are still used; SHINE's other numbers and sheenDark are no longer read by still().
  * Proof pictures: img/ds-still-*.png.
  */
-  const ST = Object.assign({
+  const ST = {
     sweepWidth: 0.34, sweepMin: 48,          // the wide soft light: part of the card's width (and at least this many px)
     bandWidth: 0.08, bandMin: 12,            // the narrow bright streak inside it (today's band)
     glaze: '31,42,68',                       // clear gloss on light papers: the print's ink tone, as a wet film
@@ -21,8 +21,8 @@
     bevelShade: 'rgba(16,24,40,.28)', bevelShadeBlack: 'rgba(0,0,0,.4)',
     lamps: [[-0.42, 0.6], [0, 1], [0.42, 0.6]],   // the light is a row of lamps: the streak comes back every .42 of the card's width, weaker
     sheenFlat: 0.14, sheenRaised: 0.10, sheenReach: 0.6,   // clear gloss on light papers: a white sheen from the lit end (shows on the ink)
-        holoShine: ['#f4a39a', '#f2cf5b', '#7fd3a0', '#8fa6f5', '#c39af0'], holoPeriod: 30
-  });
+    holoShine: ['#f4a39a', '#f2cf5b', '#7fd3a0', '#8fa6f5', '#c39af0'], holoPeriod: 30
+  };
   function still(ctx, mask, passId, o) {
     o = o || {};
     const p = passOf(passId);
