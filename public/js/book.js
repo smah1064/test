@@ -354,10 +354,15 @@
     drawPhoto(g, 720 / w, crop.x, crop.y, 360, 450);
     return out.toDataURL('image/jpeg', 0.9);
   }
-  $('bk-file').addEventListener('change', (e) => {
-    const file = e.target.files && e.target.files[0];
+  $('bk-file').addEventListener('change', async (e) => {
+    let file = e.target.files && e.target.files[0];
     e.target.value = '';
     if (!file) return;
+    // (#338: an iPhone photo from the Files app (.heic) is turned into a JPEG by the server first.)
+    if (POD.isHeic(file)) {
+      if (file.size > 25e6) return POD.toast(t('book.photoTooBig'), 'error');
+      try { file = await POD.heicToJpeg(file); } catch (err) { return POD.toast(err.message && err.message !== 'heic' ? err.message : t('book.badPhoto'), 'error'); }
+    }
     if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return POD.toast(t('book.badPhoto'), 'error');
     // (Too big is said as that: a 30 MB JPG was told "choose a JPG or PNG". QA 26 Nov.)
     if (file.size > 25e6) return POD.toast(t('book.photoTooBig'), 'error');

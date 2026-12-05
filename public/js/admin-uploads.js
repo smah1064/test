@@ -12,7 +12,7 @@ window.AdminUploads = (() => {
   const { t, tr, esc } = POD;
   const $ = (id) => document.getElementById(id);
   const BASE = '/api/admin/library/uploads';
-  const MAX_BYTES = 600 * 2 ** 20; // (the server's limit too)
+  const MAX_BYTES = 5 * 1024 * 2 ** 20; // (the server's limit too: 5 GB, Management 5 Dec 2026)
   const PIECES_FROM = 8 * 2 ** 20; // bigger zips go up in pieces
   const SHOWN = 10; // suggestions shown before "More suggestions"
   const STRIP = 3; // previews per design

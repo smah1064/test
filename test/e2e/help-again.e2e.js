@@ -3,7 +3,7 @@
 // Get help → «اعملها تاني» after delivery (QA #80), in the browser against a real server: the customer follows the new
 // piece (a «القطعة الجديدة» card near the top of the order page, the item's own state, the report "being made again"
 // rather than "solved"); the team marks it shipped from the order panel (courier and tracking number, the customer
-// told) and then delivered; the report ends «عملناهالك تاني ووصلتلك», and «مشاكل العملاء» says where the piece is.
+// told) and then delivered; the report ends «اتعملت تاني ووصلتلك», and «مشاكل العملاء» says where the piece is.
 // Arabic 1366 for the dashboard, Arabic and English phones for the customer; never a sideways scroll.
 const test = require('node:test');
 const assert = require('node:assert');
@@ -97,16 +97,24 @@ test('the team (Arabic, computer): the order panel\'s «القطعة الجدي�
   await page.fill('#password', 'secret');
   await page.click('#login button[type=submit]');
   await page.waitForSelector('#tab-today:not([hidden]) .na-hello h1');
+  // QA #332: shipped from «الإنتاج» → «طلبات جاهزة للشحن», the new piece's own card (its button did nothing there).
+  await goTab(page, 'queue');
+  const card = page.locator(`.gather-card[data-gather="${S.order.id}"]`);
+  await card.locator('[data-again-ship]').waitFor();
+  assert.match(await card.textContent(), /القطعة الجديدة/);
+  assert.strictEqual(await card.locator('.gather-top .pill.gather-ok').count(), 0, 'no «قطعة واحدة: جاهز» on a made-again card');
+  await card.locator('[data-again-ship]').click();
+  await page.waitForSelector('dialog.ask-form[open]');
+  assert.match(await page.textContent('dialog.ask-form[open]'), /مج/, 'the dialog names the piece');
+  await page.fill('dialog.ask-form [name="courier"]', 'Bosta');
+  await page.fill('dialog.ask-form [name="trackingNumber"]', 'B-77');
+  await page.click('dialog.ask-form [value="ok"]');
+  await page.waitForFunction((id) => !document.querySelector(`.gather-card[data-gather="${id}"] [data-again-ship]`), S.order.id);
+  // Then the order panel: shipped, with its number; delivered from there.
   await goTab(page, 'orders');
   await page.click(`[data-ship-toggle="${S.order.id}"]`);
   const box = page.locator(`[data-ship-box="${S.order.id}"] [data-again-box]`);
   await box.waitFor();
-  assert.match(await box.textContent(), /القطعة الجديدة[\s\S]*خلصت وجاهزة للشحن/);
-  await box.locator('[data-again-ship]').click();
-  await page.waitForSelector('dialog.ask-form[open]');
-  await page.fill('dialog.ask-form [name="courier"]', 'Bosta');
-  await page.fill('dialog.ask-form [name="trackingNumber"]', 'B-77');
-  await page.click('dialog.ask-form [value="ok"]');
   await page.waitForFunction(() => /اتشحنت يوم/.test((document.querySelector('[data-again-box]') || {}).textContent || ''));
   assert.match(await page.textContent('[data-again-box]'), /B-77/);
   await page.click('[data-again-box] [data-again-deliver]');
@@ -130,7 +138,7 @@ test('the customer (English, phone): the new piece arrived: no card, the report 
   const { ctx, page } = await customerPage('en', 360);
   assert.strictEqual(await page.locator('[data-help-again]').count(), 0);
   assert.strictEqual(await page.locator('[data-item-again]').count(), 0);
-  assert.match(await page.textContent(`#help-report-${S.pid}`), /We made it again and it reached you/);
+  assert.match(await page.textContent(`#help-report-${S.pid}`), /Made again and delivered to you/);
   const o = await (await fetch(`${srv.base}/api/orders/${S.order.id}`, { headers: { 'x-order-key': S.order.key } })).json();
   assert.deepStrictEqual([o.items[0].again.state, o.items[0].again.courier, o.items[0].again.trackingNumber], ['delivered', 'Bosta', 'B-77']);
   assert.strictEqual(o.help.open, true);

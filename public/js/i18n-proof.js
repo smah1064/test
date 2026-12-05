@@ -172,10 +172,10 @@ Object.assign(window.POD_STRINGS, {
   'item.awaiting_approval': ['Waiting for your approval', 'مستني موافقتك'],
   'item.changes_requested': ['Changes needed', 'محتاج تعديلات'],
   'item.reviewHint': ['We check this design before printing and will contact you if anything needs changing.', 'بنراجع التصميم ده قبل الطباعة وهنكلمك لو فيه حاجة محتاجة تتغير.'],
-  'item.awaitingHint': ['We made a new proof for you. Please check it and approve it so printing can start.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان الطباعة تبدأ.'],
+  'item.awaitingHint': ['A new proof is ready for you. Please check it and approve it so printing can start.', 'بروفة جديدة جاهزة ليك. من فضلك راجعها ووافق عليها علشان الطباعة تبدأ.'],
   // (A piece that is made, not printed: an engraved lantern. QA #99, L-4.)
   'item.reviewHint.make': ['We check this design before making it and will contact you if anything needs changing.', 'بنراجع التصميم ده قبل التنفيذ وهنكلمك لو فيه حاجة محتاجة تتغير.'],
-  'item.awaitingHint.make': ['We made a new proof for you. Please check it and approve it so it can be made.', 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان تتنفّذ.'],
+  'item.awaitingHint.make': ['A new proof is ready for you. Please check it and approve it so it can be made.', 'بروفة جديدة جاهزة ليك. من فضلك راجعها ووافق عليها علشان تتنفّذ.'],
   'item.awaitingLinkSent': ['We sent you a link by email or WhatsApp to check and approve it. Can’t find it? Message us.', 'بعتنالك لينك على الإيميل أو الواتساب علشان تراجعها وتوافق عليها. مش لاقيه؟ كلّمنا.'],
   'item.openProof': ['Check and approve the proof', 'راجع البروفة ووافق عليها'],
   'item.editHint': ['You can make the change yourself: open the design, fix it and send the new version. We check it and send you its proof.', 'تقدر تعمل التعديل بنفسك: افتح التصميم، عدّله وابعت النسخة الجديدة. هنراجعها ونبعتلك البروفة بتاعتها.'],

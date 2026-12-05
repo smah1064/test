@@ -757,8 +757,13 @@ if (typeof window !== 'undefined' && window.POD) (async () => {
     update();
     while (queue.length) {
       status(t('photos.preparing', { i: POD.num(prepared + 1), n: POD.num(prepared + queue.length) }));
-      const file = queue.shift();
+      let file = queue.shift();
       try {
+        // (#338: an iPhone photo from the Files app (.heic) is turned into a JPEG by the server first.)
+        if (POD.isHeic(file)) {
+          status(t('photos.heicConverting'));
+          file = await POD.heicToJpeg(file).catch((err) => { POD.toast(err.message && err.message !== 'heic' ? err.message : t('photos.skipHeic'), 'error'); return file; });
+        }
         const p = await loadPhoto(file);
         state.photos.push(p);
         appendCard(p);

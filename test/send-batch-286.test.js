@@ -2,7 +2,8 @@
 
 // #286 (approved design, cards 4, 21 and 23): several pieces of one order ticked in «الإنتاج» and sent together to one
 // printer or workshop: one WhatsApp message (the order once, then «القطعة ١ من ٢»… each with its own files), one day,
-// one sample tick, one hand-over slip for all their blanks. All or nothing; one order only; WhatsApp only for now.
+// one sample tick, one hand-over slip for all their blanks. All or nothing; WhatsApp only for now. Since #286 S1
+// (Management's yes, 5 Dec): pieces of several orders too, in ascending order number, each order under its own line.
 const test = require('node:test');
 const assert = require('node:assert');
 const fs = require('fs');
@@ -81,7 +82,11 @@ test('the message: the order once, then each piece «القطعة ١ من ٢» w
   const o = { number: 'EB-1001', items: [{ position: 1 }, { position: 2 }], delivery: { speed: 'normal' } };
   const piece = (n) => ({ item: { productName: { en: `Mug ${n}`, ar: `مج ${n}` }, position: n, quantity: 1, options: {} }, design: {}, files: [{ label: `file-${n}.pdf`, url: `https://x/${n}` }] });
   const ar = dispatch.whatsappTextMany({ house: { name: 'النور' }, order: o, pieces: [piece(1), piece(2)], note: 'بسرعة', lang: 'ar', expires: '2026-12-12T00:00:00Z', due: '2026-12-07', needsSample: true });
-  assert.match(ar, /\*الطلب:\* EB-1001 · قطعتين/);
+  assert.match(ar, /\*الطلب:\* EB-1001، قطعتين/);
+  // #345: a « · » beside Arabic-Indic digits reads as «٠» («٣ · قطع» as «٣٠ قطع»): never one in the Arabic message.
+  const three = dispatch.whatsappTextMany({ house: { name: 'النور' }, order: o, pieces: [piece(1), piece(2), piece(3)], note: '', lang: 'ar', expires: '2026-12-12T00:00:00Z', due: '2026-12-07' });
+  assert.match(three, /\*الطلب:\* EB-1001، ٣ قطع/);
+  for (const msg of [ar, three]) assert.doesNotMatch(msg, /[\u0660-\u0669]\s*·|·\s*[\u0660-\u0669]/, 'no « · » next to an Arabic-Indic digit');
   assert.match(ar, /\*القطعة ١ من ٢: مج ١\*/);
   assert.match(ar, /\*القطعة ٢ من ٢: مج ٢\*/);
   assert.ok(ar.indexOf('file-1.pdf') < ar.indexOf('القطعة ٢ من ٢') && ar.indexOf('file-2.pdf') > ar.indexOf('القطعة ٢ من ٢'), 'each piece with its own files');
@@ -94,7 +99,7 @@ test('the message: the order once, then each piece «القطعة ١ من ٢» w
   assert.doesNotMatch(en, /Sample first/);
 });
 
-test('refused: one piece, the e-mail way, pieces of two orders, no day; nothing sent', async () => {
+test('refused: one piece, the e-mail way, no day; nothing sent', async () => {
   const a = await order(2);
   const b = await order(1);
   let r = await batch([a.items[0]]);
@@ -104,8 +109,6 @@ test('refused: one piece, the e-mail way, pieces of two orders, no day; nothing 
   r = await batch(a.items, { channel: 'email', houseId: mailHouse });
   assert.strictEqual(r.status, 400, r.text);
   assert.match(r.json.error, /WhatsApp|واتساب/);
-  r = await batch([a.items[0], b.items[0]]);
-  assert.strictEqual(r.status, 400, r.text);
   r = await batch(a.items, { due: '' });
   assert.strictEqual(r.status, 400, r.text);
   for (const id of [...a.items, ...b.items]) {
@@ -163,4 +166,67 @@ test('one hand-over slip for all their blanks (card 23)', async () => {
   assert.strictEqual(notes.length, 1);
   assert.strictEqual(stock.stockOf(db(), mat, { variantId: vid, placeId: 'main' }).qty, before - 2);
   assert.strictEqual(stock.stockOf(db(), mat, { variantId: vid, placeId: `h-${houseId}` }).qty >= 2, true);
+});
+
+test('#286 S1: pieces of two orders in one send: ascending order numbers, a total line, each order under its own line; each piece its own charge and trip', async () => {
+  const a = await order(2);
+  const b = await order(1);
+  // Sent in descending order: the message comes out ascending.
+  const r = await batch([b.items[0], a.items[1], a.items[0]]);
+  assert.strictEqual(r.status, 200, r.text);
+  assert.strictEqual(r.json.pieces, 3);
+  const text = decodeURIComponent(r.json.whatsappUrl.split('text=')[1]);
+  assert.match(text, /\*المجموع:\* ٣ قطع من طلبين/);
+  const ia = text.indexOf(`*الطلب:* ${a.number}، قطعتين`);
+  const ib = text.indexOf(`*الطلب:* ${b.number}، قطعة واحدة`);
+  assert.ok(ia > 0 && ib > ia, 'each order under its own line, ascending');
+  assert.ok(text.indexOf('القطعة ٣ من ٣') > ib, 'the pieces counted through the whole message');
+  assert.ok(text.indexOf('المجموع') < text.indexOf('مطلوب تبقى جاهزة'), 'the total before the day');
+  assert.doesNotMatch(text, /[٠-٩]\s*·|·\s*[٠-٩]/);
+  assert.deepStrictEqual(r.json.items.map((x) => x.id), [a.items[1], a.items[0], b.items[0]], 'by order number, then as sent');
+  const charges = db().jobCharges.filter((c) => [...a.items, ...b.items].includes(c.itemId));
+  assert.strictEqual(charges.length, 3, 'one charge per piece');
+  assert.deepStrictEqual(new Set(charges.map((c) => c.orderNo)), new Set([a.number, b.number]), 'each charge with its own order');
+  for (const id of [...a.items, ...b.items]) {
+    assert.strictEqual(itemOf(id).status, 'printing');
+    assert.strictEqual(itemOf(id).house.due, today());
+  }
+  const lines = fs.readFileSync(path.join(dataDir, 'activity.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const log = lines.reverse().find((x) => x.summary && /orders \(/.test(x.summary.en || ''));
+  assert.ok(log, 'the activity line names the orders');
+  assert.match(log.summary.en, new RegExp(`3 pieces of 2 orders \\(#${a.number}, #${b.number}\\)`));
+  assert.match(log.summary.ar, /اتبعت ٣ قطع من طلبين/);
+});
+
+test('#286 S1: the message: one order unchanged; counted forms of the total line', () => {
+  const ord = (number, express) => ({ id: number, number, items: [{ position: 1 }], delivery: { speed: express ? 'express' : 'normal', by: '2026-12-09' } });
+  const piece = (o, n) => ({ order: o, item: { productName: { en: `Mug ${n}`, ar: `مج ${n}` }, position: 1, quantity: 1, options: {} }, design: {}, files: [{ label: `f${n}.pdf`, url: `https://x/${n}` }] });
+  const msg = (pieces, lang = 'ar') => dispatch.whatsappTextMany({ house: { name: 'النور' }, order: pieces[0].order, pieces, note: '', lang, expires: '2026-12-12T00:00:00Z', due: '2026-12-07' });
+  const A = ord('POD-1010', true);
+  const B = ord('POD-1029');
+  // One order: no total line, the order line at its place, as before.
+  const one = msg([piece(A, 1), piece(A, 2)]);
+  assert.doesNotMatch(one, /المجموع/);
+  assert.match(one, /\*الطلب:\* POD-1010، قطعتين/);
+  // Two orders: the express line under its own order only.
+  const two = msg([piece(A, 1), piece(A, 2), piece(A, 3), piece(B, 4)]);
+  assert.match(two, /\*المجموع:\* ٤ قطع من طلبين/);
+  assert.match(two, /\*الطلب:\* POD-1010، ٣ قطع\n\*⚡ طلب سريع/);
+  assert.match(two, /\*الطلب:\* POD-1029، قطعة واحدة\n\n/);
+  assert.strictEqual(two.match(/طلب سريع/g).length, 1);
+  const en = msg([piece(A, 1), piece(B, 2)], 'en');
+  assert.match(en, /\*Total:\* 2 pieces from 2 orders/);
+  assert.match(en, /\*Order:\* POD-1010 · 1 piece/);
+  // Counted forms: 5 from 3, 12 from 11.
+  const many = (np, no) => { const os = Array.from({ length: no }, (_, i) => ord(`POD-${2000 + i}`)); return msg(Array.from({ length: np }, (_, i) => piece(os[i % no], i))); };
+  assert.match(many(5, 3), /\*المجموع:\* ٥ قطع من ٣ طلبات/);
+  assert.match(many(12, 11), /\*المجموع:\* ١٢ قطعة من ١١ طلب/);
+  // #345: a calendar whose size was stored with its year after « · » (orders placed before the fix): never « · » beside
+  // a digit in the Arabic message, one piece or several.
+  const cal = (o) => ({ order: o, item: { productName: { en: 'Wall calendar', ar: 'نتيجة حائط' }, color: { name: { en: 'Matte card', ar: 'كارت مطفي' } }, size: { label: { en: '1 calendar · 2027', ar: 'نتيجة واحدة · 2027' } }, position: 1, quantity: 1, options: {} }, design: {}, files: [{ label: 'cal.pdf', url: 'https://x/c' }] });
+  for (const text of [msg([cal(A), cal(B)]), dispatch.whatsappText({ house: { name: 'النور' }, order: A, item: cal(A).item, design: {}, files: cal(A).files, note: '', lang: 'ar', expires: '2026-12-12T00:00:00Z', due: '2026-12-07' })]) {
+    assert.doesNotMatch(text, /[0-9٠-٩]\s*·|·\s*[0-9٠-٩]/, text);
+    assert.match(text, /نتيجة واحدة، ٢٠٢٧/);
+  }
+  assert.match(msg([cal(A), cal(B)], 'en'), /1 calendar · 2027/, 'English keeps its dot');
 });
