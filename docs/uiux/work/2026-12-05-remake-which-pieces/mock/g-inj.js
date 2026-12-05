@@ -61,7 +61,7 @@ function pageInject(cfg) {
     function paintCost(n) {
       if (!cfg.amounts) { cost.remove(); return; }
       const us = (form.querySelector('[name=pays]:checked') || {}).value === 'us';
-      cost.innerHTML = us ? fill(N['remake.cost.us'], { amount: POD.money(n * cfg.price), n: POD.num(n), price: POD.money(cfg.price) }) : fill(N['remake.cost.house'], { house: `<bdi>⁨${cfg.house}⁩</bdi>` });
+      cost.innerHTML = us ? fill(N['remake.cost.us'].replace('+{amount}', `<bdi dir="${POD.lang === 'ar' ? 'rtl' : 'ltr'}">+{amount}</bdi>`), { amount: POD.money(n * cfg.price), n: POD.num(n), price: POD.money(cfg.price) }) : fill(N['remake.cost.house'], { house: `<bdi>⁨${cfg.house}⁩</bdi>` });
       if (!cost.isConnected && (radios || field)) (radios || field.el).insertAdjacentElement('afterend', cost);
     }
     form.querySelectorAll('[name=pays]').forEach((r) => r.addEventListener('change', () => paintCost(field.total())));
