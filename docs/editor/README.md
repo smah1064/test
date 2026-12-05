@@ -14,3 +14,4 @@ other parts rely on) is the «editor» chat's brief: `docs/handoff/editor.md`.
 | Feature | Note | Issue | State |
 |---|---|---|---|
 | 3D raised gloss («لمعة بارزة 3D») | [raised-gloss.md](raised-gloss.md) | #306 (design), #307 (build request) | Built switched off for customers |
+| iPhone photos (.heic) in the photo box | [iphone-photos.md](iphone-photos.md) | #338 | Built (fix, no picture needed); to be checked on a real iPhone once live |

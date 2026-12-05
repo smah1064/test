@@ -106,7 +106,8 @@ straight and re-curved (1690). Text presets (1952–2034), sample words on first
 colour or bold single words `wordColour` / `boldRange` (3960–4094). Arabic and Persian digits are read in number
 boxes (4299). Fonts, shapes, presets and templates: `templates.js`.
 
-**Images and uploads.** `addImageFile` (2310); big files are downscaled (2261); print resolution `dpiLimits` /
+**Images and uploads.** `addImageFile` (2350); big files are downscaled (2261); an iPhone photo (`.heic`) is turned
+into a JPEG first by the server (`POD.heicToJpeg` → `/api/images/heic-to-jpeg`, #338, `docs/editor/iphone-photos.md`); print resolution `dpiLimits` /
 `imageDpi` (2605). AI / EPS files: `convertVectorFile` → `POST /api/artwork` (`src/artwork.js`). PDF pages onto
 booklet pages: `addPdfPages` → `/api/artwork/pages` (2448–2605). Import from a link `/api/import/link`,
 `/api/import/image` (2389, `src/importer.js`), with the rights question `confirmRights` (2427). Background removal
