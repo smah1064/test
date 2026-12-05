@@ -72,9 +72,13 @@ exports.shoot = async function (browser, { shop, lang, img }) {
       const cx = c.getContext(), r = c.getRetinaScaling();
       cx.save();
       cx.setTransform(r, 0, 0, r, 0, 0);
-      res = A.draw(cx, art, { view: 'finishes', passes, paper: 'white', x, y, marks: true });
+      const drawn = A.draw(cx, art, { view: 'finishes', passes, paper: 'white', x, y, marks: true });
       A.bands(cx, art, { paper: 'white', x, y });
       cx.restore();
+      // (zoomed in, the editor also renders this canvas small for its own "whole piece" card: the design is painted there too,
+      // but the numbers reported are the design area's)
+      if (w < 100) return;
+      res = drawn;
       sheet = { w: Math.round(w * 10) / 10, h: Math.round(R.h * vt[3] * 10) / 10, mm: Math.round((w / D.letterhead.size.wMm) * 100) / 100 };
     };
     c.on('after:render', paintAll);
@@ -118,7 +122,7 @@ exports.shoot = async function (browser, { shop, lang, img }) {
     const stage = document.getElementById('stage'), sr = stage.getBoundingClientRect();
     const vt = c.viewportTransform, R = E.rects().trim, cr = c.lowerCanvasEl.getBoundingClientRect();
     const top = cr.top + R.y * vt[3] + vt[5], left = cr.left + R.x * vt[0] + vt[4], right = left + R.w * vt[0];
-    stage.scrollTop += top - (sr.top + 112); // the sheet's head just under the pill's row
+    stage.scrollTop += top - (sr.top + 240); // the sheet's head under the editor's own "whole piece" card (as far as it scrolls)
     stage.scrollLeft += lang === 'en' ? left - (sr.left + 10) : right - (sr.right - 10); // the logo's side in view
     await wait(500);
     return Object.assign({ zoom: Math.round(E.st.zoom * 100) }, window.__fa.now());

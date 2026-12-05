@@ -126,3 +126,12 @@ c. **Packs in the charge line** (`{n}` = packs, `{price}` = one pack's price) is
 d. The plural and dual forms the author added (`help.again.shippedMany`, `help.again.deliveredMany`,
    `again.titleMany`, `qty.piecesTwo`, «؛ » between two colours) are forced forms of approved words and stay,
    marked "ours, not drawn".
+
+## 24. The same step in the other two dialogs (ux-spec.md section 12; 5 Dec 2026, 19:54 Cairo time)
+
+a. The two new notes in the «عند المطابع والورش» dialog (`hj.bad.notePieces`, `hj.bad.notePlanPieces`) are accepted
+   as forced words: today's note says the whole job goes back, which stops being true. They are marked "forced, new"
+   in the spec and the note, drawn (r30, r33, r38) and shown to Management in the picture of these two places.
+   Titles, buttons, labels and toasts of both dialogs stay as today.
+b. The who-pays radio reaching that dialog's module is a builder point for the build note, not a question.
+c. Frames r30 to r38 as the spec lists them, by designer G; then the design-system consistency look and QA, as R2.

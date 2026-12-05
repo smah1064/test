@@ -47,7 +47,7 @@ FA.ready(async function () {
   const none = '<p class="fa-shot-none">' + p(['The editor pictures are taken from a local copy of the shop: run fa-shoot.js with the shop running.', 'صور المحرر بتتاخد من نسخة محلية من المتجر: شغّل fa-shoot.js والمتجر شغّال.']) + '</p>';
   const caps = {
     fit: ['The phone at fit size: the whole sheet. The name is 10 px high here, so it is drawn as an outline and a flat fill.', 'الموبايل والصفحة كاملة: اسم الشركة هنا ارتفاعه 10 px، فبيترسم خط وتعبئة سادة.'],
-    close: ['The same letterhead at 300% (zoom with two fingers, as the editor does today): every finish in its full look, with its mark.', 'نفس الليترهيد مكبّر 300% (تكبير بإصبعين، زي المحرر النهارده): كل تشطيب بشكله الكامل وعلامته.']
+    close: ['The same letterhead at 300% (zoom with two fingers, as the editor does today): the logo and the name in their full look, each with its mark.', 'نفس الليترهيد مكبّر 300% (تكبير بإصبعين، زي المحرر النهارده): اللوجو والاسم بشكلهم الكامل، وكل واحد بعلامته.']
   };
   const shot = (src, cap, alt) => '<figure class="fa-phone-fig">' + (ok ? '<img class="fa-shot" src="' + src + '" width="360" height="780" alt="' + p(alt) + '">' : none) + '<figcaption>' + p(cap) + '</figcaption></figure>';
   // 1 and 2. the two phones, in colour and then the same in grey scale

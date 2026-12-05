@@ -640,7 +640,7 @@ only when more than 1 («١٢ (١٣ × ١٨ سم، نسختين)»).
 ## 12. The same step in the other two dialogs (R1, R0 box (c); ruling 23a)
 Management said yes to R1 (the piece step at the check, at «عند المطابع والورش», and in a work plan's part) and to
 R0 (c) («عند المطابع والورش» asks who pays). Only the check card in «الإنتاج» was drawn (r18). These are the same parts
-in today's two other dialogs, with today's own titles and buttons kept. Code read in /home/user/test (b597b661), read only.
+in today's two other dialogs, with today's own titles and buttons kept. Code read in /home/user/test (d7ff4104), read only.
 
 ### 12.1 Today
 **A. «عند المطابع والورش» → «فيها مشكلة»** (`public/js/admin-house-jobs.js:844-856`; button `553`, `hj.a.bad`
@@ -654,7 +654,7 @@ in today's two other dialogs, with today's own titles and buttons kept. Code rea
   `paysField` (`public/js/admin.js:5385`).
 - Toasts: `hj.done.redo` «رجعت للإنتاج تتعمل تاني.», `hj.done.jobRedo` «هتتبعت تاني من خطة الشغل.» (`210`, `213`).
 
-**B. A work plan's part in «الإنتاج» → «فيها مشكلة»** (`public/js/admin.js:2636`, dialog `2807-2810`, toast `2814`;
+**B. A work plan's part in «الإنتاج» → «فيها مشكلة»** (`public/js/admin.js:2636`, dialog `2808`, sent `2810`, toast `2814`;
 who: `production`).
 - Dialog: title and OK `plan.redo` «فيها مشكلة»; note `plan.redoAsk` «فيها إيه؟ هتتبعت تاني.»; one text field
   `plan.redoLabel` «المشكلة»; then `paysField` (today's «على حساب مين؟» radio). Empty reason: `plan.redoAsk` again.
@@ -717,4 +717,4 @@ Sample plan (scratch only): the 23-shirt item split into part A (white and black
 ### 12.6 Open
 None from the cards and rulings. One builder point, not Management's: a plain item's «فيها مشكلة» at A today sends no
 `redoPays`; with R0 (c) it sends the radio's answer, and the server already refuses «علينا إحنا» from anyone but
-Management (`src/app.js`, `ownerOnly`).
+Management (`src/app.js:6839`, `ownerOnly`).
