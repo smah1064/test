@@ -138,6 +138,35 @@ async function freeze(page) {
   await page.evaluate(() => { const top = setTimeout(() => {}, 0); for (let i = 0; i <= top + 50; i++) { clearInterval(i); } });
 }
 
+/**
+ * One picture of the whole side panel: the viewport grows until the panel's body does not scroll (its head and its foot stay
+ * where they are on a phone, at the top and at the bottom). The true phone screen is the same page at 360 x 780.
+ */
+async function tall(page, min) {
+  const need = await page.evaluate(() => { const p = document.querySelector('#na-panel'), b = p.querySelector('.na-panel-body'); b.scrollTop = 0; return Math.ceil(p.getBoundingClientRect().height - b.clientHeight + b.scrollHeight) + 1; });
+  await page.setViewportSize({ width: page.w, height: Math.max(need, min || 0) });
+  await page.waitForTimeout(150);
+}
+/** The panel with one of its cards filling the body (as if scrolled to it): the head, that card, the foot. sel: the card. */
+async function focusOn(page, sel, extra) {
+  const need = await page.evaluate(({ sel, extra }) => {
+    const p = document.querySelector('#na-panel'), b = p.querySelector('.na-panel-body'), c = p.querySelector(sel);
+    const more = extra ? [...p.querySelectorAll(extra)].reduce((n, x) => n + x.getBoundingClientRect().height + 12, 0) : 0;
+    return Math.ceil(p.getBoundingClientRect().height - b.clientHeight + c.getBoundingClientRect().height + more + 26);
+  }, { sel, extra: extra || '' });
+  await page.setViewportSize({ width: page.w, height: need });
+  await page.waitForTimeout(120);
+  await page.evaluate((sel) => { const p = document.querySelector('#na-panel'), b = p.querySelector('.na-panel-body'), c = p.querySelector(sel); b.scrollTop += c.getBoundingClientRect().top - b.getBoundingClientRect().top - 12; }, sel);
+  await page.waitForTimeout(120);
+}
+/** The true phone screen (360 x 780) or desk screen (1366 x 768), the panel's body scrolled so that `sel` is at its top. */
+async function screen(page, sel) {
+  await page.setViewportSize({ width: page.w, height: page.w < 500 ? 780 : 768 });
+  await page.waitForTimeout(120);
+  await page.evaluate((sel) => { const p = document.querySelector('#na-panel'), b = p.querySelector('.na-panel-body'); b.scrollTop = 0; const c = sel && p.querySelector(sel); if (c) b.scrollTop = c.getBoundingClientRect().top - b.getBoundingClientRect().top - 12; }, sel || '');
+  await page.waitForTimeout(120);
+}
+
 // ---------- the checks (run on every picture) ----------
 /**
  * Looks at the mock's own parts (everything under an element marked [data-d]) and at the page as a whole:
@@ -154,7 +183,7 @@ async function check(page, o = {}) {
     const want = (window.POD && window.POD.lang) === 'en' ? 'ltr' : 'rtl';
     if (de.dir !== want) fails.push('direction ' + de.dir + ', wanted ' + want);
     const phone = window.innerWidth < 1000;
-    const roots = [...document.querySelectorAll('[data-d]')].filter((r) => r.getClientRects().length);
+    const roots = [...document.querySelectorAll('[data-d]')].filter((r) => getComputedStyle(r).display !== 'none');
     const seen = new Set();
     const lum = (c) => { const a = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * a[0] + 0.7152 * a[1] + 0.0722 * a[2]; };
     const rgba = (s) => { const m = /rgba?\(([^)]+)\)/.exec(s); if (!m) return null; const p = m[1].split(/[,\s/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1]; };
@@ -220,4 +249,4 @@ async function save(page, name, o = {}) {
 }
 const failures = () => failed;
 
-module.exports = { chromium, open, tab, openJob, inject, freeze, check, save, failures, seed, itemId, WHO, BASE, SCRATCH, HERE, IMG, D, fs, path };
+module.exports = { chromium, open, tab, openJob, tall, focusOn, screen, inject, freeze, check, save, failures, seed, itemId, WHO, BASE, SCRATCH, HERE, IMG, D, fs, path };

@@ -99,6 +99,8 @@
     // today's own switch drawn once (the pill and the panel's switch appear with the option)
     E.setGlossLayer(true); await wait(150); E.setGlossLayer(false);
     numbers(lh.cases.main.pack);
+    // (the editor writes its bars again a moment after many actions: the sample numbers follow each time)
+    ['ed-prod-sub', 'buy-sum', 'price', 'qty-chip'].forEach((id) => { const e = $(id); if (e) new MutationObserver(() => numbers(S.total)).observe(e, { childList: true, characterData: true, subtree: true }); });
     await wait(200);
   }
 
@@ -126,10 +128,11 @@
 
   /** The sample pack in the top bar and the total in the buy bar (1,000 sheets is not a pack today). */
   function numbers(total, qty) {
-    const price = $('price'); if (price) price.textContent = D.money(total, S.lang);
+    S.total = total;
+    const price = $('price'); if (price && price.textContent !== D.money(total, S.lang)) price.textContent = D.money(total, S.lang);
     const now = D.num(qty || 1000, S.lang);
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    const re = new RegExp('(^|[^0-9٠-٩٬,.])(' + [100, 250, 500].map((n) => D.num(n, S.lang)).join('|') + ')(?=\\s)');
+    const re = new RegExp('(^|[^0-9٠-٩٬,.])(' + [100, 250, 500].map((n) => D.num(n, S.lang)).join('|') + ')(?=\\s|$)');
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
       if (n.parentElement.closest('script, style, #stage, .el-strip, .finish-rows, .flyout, #toast-root, #prod-options, #sec-check, .layers')) continue;
       if (re.test(n.textContent)) n.textContent = n.textContent.replace(re, '$1' + now);

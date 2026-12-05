@@ -307,11 +307,13 @@
 
   // ---------- the masks' pictures (the customer's side's drawing: FINISH_ART.passMask, FINISH_DRAW.maskPicture) ----------
   const arts = {};
-  /** The sample design of an item, drawn once a language (FINISH_ART). Call after the page's fonts are in (D_SHARED.fonts()). */
+  /** The language the two sample designs were made in: the customer's own (an English dashboard shows the same Arabic design). */
+  const ART_LANG = 'ar';
+  /** The sample design of an item, drawn once (FINISH_ART). Call after the page's fonts are in (D_SHARED.fonts()). */
   function artOf(orderNo, key) {
     const it = item(orderNo, key);
-    const id = it.design + '|' + it.caseId + '|' + lang();
-    if (!arts[id]) arts[id] = FA[ART_OF[it.design]]({ lang: lang(), w: it.design === 'folder' ? 660 : 420, k: 2, caseId: it.caseId });
+    const id = it.design + '|' + it.caseId;
+    if (!arts[id]) arts[id] = FA[ART_OF[it.design]]({ lang: ART_LANG, w: it.design === 'folder' ? 660 : 420, k: 2, caseId: it.caseId });
     return arts[id];
   }
   /** One pass's mask: a canvas the size of the whole piece whose alpha is where the pass goes (what its file holds). */
@@ -363,5 +365,5 @@
     try { await Promise.all(['400 13px Cairo', '700 13px Cairo'].map((f) => document.fonts.load(f, 'روافد Rawafed ١٢٣'))); await document.fonts.ready; } catch (e) { /* the fallback font */ }
   }
 
-  root.D_SHARED = { WORDS, t, num, money, list, q, esc, lang, ar, pair, passName, counted, item, work, fileName, tailOf, coverText, named, fileHtml, tailHtml, passLines, pills, checksField, artOf, maskOf, thumb, maskPage, fonts };
+  root.D_SHARED = { WORDS, t, num, money, list, q, esc, lang, ar, pair, passName, counted, item, work, fileName, tailOf, coverText, named, fileHtml, tailHtml, passLines, pills, checksField, artOf, maskOf, thumb, maskPage, fonts, ART_LANG };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -355,6 +355,7 @@
     /** The site's own toast (POD.toast). kind: '' | 'error'. undo: true for «تراجع». above: 'sheet' = just above the open product sheet (as built for #306). */
     toast(key, vars, kind, undo, above, own) {
       document.querySelectorAll('#toast-root .toast').forEach((e) => e.remove());
+      document.body.classList.add('gloss-page'); // (today's code takes the class off a product with no #306 layer each time it draws the sheet)
       POD.toast(own ? site(key, vars) : t(key, vars), kind || '', undo ? { label: t('cp.undo'), run() {} } : undefined);
       const root = $('toast-root'), panel = document.querySelector('.panel');
       root.style.bottom = above === 'sheet' && panel ? Math.round(window.innerHeight - panel.getBoundingClientRect().top + 8) + 'px' : '';
