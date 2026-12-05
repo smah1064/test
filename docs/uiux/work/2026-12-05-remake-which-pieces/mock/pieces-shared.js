@@ -94,5 +94,147 @@
   }
   /** A dashboard askForm dialog that holds the field: keeps to the screen, sticky foot, buttons sized to their words. */
   const fit = (dlg) => { if (dlg) dlg.classList.add('pieces-fit'); return dlg; };
-  window.PiecesMock = { build, count, fit, pickText, words: W, HEX };
+  // ==== R2: names lists and photo sets (ux-spec §11.5 words, ds-check "R2", ruling 18) ====
+  const T = {
+    ar: { whichNames: 'أنهي أسامي فيها المشكلة؟', whichPhotos: 'أنهي صور فيها المشكلة؟', copiesBad: 'كام نسخة فيها المشكلة؟',
+      searchNames: 'دوّر على اسم', searchPhotos: 'دوّر برقم الصورة', noNameMatch: 'مفيش اسم بالكلام ده.', noPhotoMatch: 'مفيش صورة بالرقم ده.',
+      showMore: 'اعرض {n} كمان', ticked: 'اخترت {count} من {of}: {list}', tickedAll: 'اخترت الـ{of} كلهم', tickAll: 'كلهم فيهم المشكلة',
+      untickAll: 'شيل الكل', rowNo: '#{n}', photoNo: 'الصورة {n}', pickNames: 'اختار اسم واحد على الأقل.', pickPhotos: 'اختار صورة واحدة على الأقل.',
+      andMore: 'و{n} كمان', noneNames: 'لسه ما اخترتش ولا اسم من {of}', nonePhotos: 'لسه ما اخترتش ولا صورة من {of}',
+      totalAll: 'هتتعمل تاني: الـ{of} كلهم', ofN: 'من {n}', packWords: 'باكو {copies}', sep: '، ',
+      names: { one: 'اسم واحد', two: 'اسمين', few: '{n} أسماء', many: '{n} اسم' },
+      photos: { one: 'صورة واحدة', two: 'صورتين', few: '{n} صور', many: '{n} صورة' },
+      copies: { one: 'نسخة واحدة', two: 'نسختين', few: '{n} نسخ', many: '{n} نسخة' } },
+    en: { whichNames: 'Which names have the problem?', whichPhotos: 'Which photos have the problem?', copiesBad: 'How many copies have the problem?',
+      searchNames: 'Look for a name', searchPhotos: 'Look for a photo number', noNameMatch: 'No name matches that.', noPhotoMatch: 'No photo has that number.',
+      showMore: 'Show {n} more', ticked: 'You chose {count} of {of}: {list}', tickedAll: 'You chose all {of}', tickAll: 'They all have the problem',
+      untickAll: 'Clear all', rowNo: '#{n}', photoNo: 'Photo {n}', pickNames: 'Choose at least one name.', pickPhotos: 'Choose at least one photo.',
+      andMore: 'and {n} more', noneNames: 'No name chosen yet, of {of}', nonePhotos: 'No photo chosen yet, of {of}',
+      totalAll: 'To be made again: all {of}', ofN: 'of {n}', packWords: 'Pack of {copies}', sep: ', ',
+      names: { one: '1 name', two: '2 names', few: '{n} names', many: '{n} names' },
+      photos: { one: '1 photo', two: '2 photos', few: '{n} photos', many: '{n} photos' },
+      copies: { one: '1 copy', two: '2 copies', few: '{n} copies', many: '{n} copies' } },
+  };
+  const counted = (n, lang, kind) => fill(T[lang][kind][form(n)], { n: num(n, lang) });
+  /** Search text: Arabic digits → Latin, hamza forms / ta marbuta / alef maqsura folded, marks dropped, lower case. */
+  const fold = (s) => String(s || '').replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660)).replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x6F0))
+    .replace(/[ً-ْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').toLowerCase().replace(/\s+/g, ' ').trim();
+  /**
+   * buildTicks(opts) → { el, counts(), total(), of, ticked(), reveal(), set(key, n), search(q), showMore(), error(on) }
+   * opts.kind   'names' | 'photos'
+   * opts.rows   names:  [{ key, name, no, details: 'M، أسود' | '', cells: [all the row's cells, for the search], pack: '100 كارت' | null }]
+   *             photos: [{ key, n, size: '١٠ × ١٥ سم', copies, thumb: url | null }]          (key = the row index / photo number)
+   * opts.ticks  { [key]: copies }  preset (her pick; a name is 1)     opts.lang 'ar' | 'en'
+   * opts.note   'total' (Management, default: one note «هتتعمل تاني: اسمين من ٦٠ (…)» + «شيل الكل») | 'chosen' (her form: «اخترت …», hidden at none)
+   * opts.total  fn(n, of, lang, kindWord) → the note's lead text (e.g. remake.totalRemade); default remake.total in names/photos
+   * opts.legend / opts.hints [..]   opts.searchFrom (default 10: a search above 10 rows)   opts.page (default 50)
+   * opts.onChange(total, counts, ticked)
+   * Ticks live here, not in the DOM: filtering and paging never lose them.
+   */
+  function buildTicks(opts) {
+    const lang = opts.lang || langOf(); const L = T[lang]; const kind = opts.kind === 'photos' ? 'photos' : 'names';
+    const rows = opts.rows; const of = rows.length; const page = opts.page || 50; const noteMode = opts.note || 'total';
+    const ticks = new Map(); rows.forEach((r) => { const v = Number((opts.ticks || {})[r.key]) || 0; if (v > 0) ticks.set(String(r.key), kind === 'photos' ? Math.min(v, r.copies || 1) : 1); });
+    const byKey = new Map(rows.map((r) => [String(r.key), r]));
+    // a name that appears more than once is told apart by its row number in every list («أحمد علي #١٢»)
+    const twice = new Set(); if (kind === 'names') { const seen = {}; rows.forEach((r) => { const k = fold(r.name); seen[k] = (seen[k] || 0) + 1; }); rows.forEach((r) => { if (seen[fold(r.name)] > 1) twice.add(String(r.key)); }); }
+    const label = (r) => (kind === 'photos' ? num(r.n, lang) : twice.has(String(r.key)) ? `${r.name} ${fill(L.rowNo, { n: num(r.no, lang) })}` : r.name);
+    const hay = rows.map((r) => (kind === 'photos' ? String(r.n) : fold([r.name, ...(r.cells || []), r.details || ''].join(' '))));
+    let q = ''; let shown = page;
+    const uid = 'apt' + Math.random().toString(36).slice(2, 8);
+    const el = document.createElement('fieldset'); el.className = 'field ask-pieces'; el.setAttribute('data-ask-pieces', ''); el.dataset.apKind = kind;
+    const hints = opts.hints !== undefined ? opts.hints : [W[lang].whichHint];
+    const withSearch = of > (opts.searchFrom == null ? 10 : opts.searchFrom);
+    el.innerHTML = `<legend>${esc(opts.legend || (kind === 'photos' ? L.whichPhotos : L.whichNames))}</legend>${hints.map((h) => `<p class="ap-hint">${esc(h)}</p>`).join('')}`
+      + (withSearch ? `<div class="ap-search"><label for="${uid}-q">${esc(kind === 'photos' ? L.searchPhotos : L.searchNames)}</label>`
+        + `<input id="${uid}-q" type="text" autocomplete="off" enterkeyhint="search" inputmode="${kind === 'photos' ? 'numeric' : 'search'}" aria-controls="${uid}-rows">`
+        + `<button type="button" class="btn ap-all">${esc(L.tickAll)}</button></div>` : '')
+      + `<p class="na-note ap-chosen" role="status" aria-live="polite"><span class="ap-chosen-t"></span><button type="button" class="ap-clear">${esc(L.untickAll)}</button></p>`
+      + `<div class="ap-rows" id="${uid}-rows" tabindex="-1"></div>`;
+    const box = el.querySelector('.ap-rows'); const note = el.querySelector('.ap-chosen'); const input = el.querySelector('.ap-search input'); const allBtn = el.querySelector('.ap-all');
+    const listOf = (keys, max) => {
+      const items = keys.map((k) => { const r = byKey.get(k); const c = ticks.get(k);
+        return kind === 'photos' && c > 1 ? `${label(r)} (${counted(c, lang, 'copies')})` : label(r); });
+      const head = items.slice(0, max); const more = items.length - head.length;
+      return head.join(L.sep) + (more > 0 ? `${lang === 'ar' ? ' ' : ', '}${fill(L.andMore, { n: num(more, lang) })}` : '');
+    };
+    const total = () => [...ticks.values()].reduce((s, n) => s + n, 0);
+    function rowHtml(r, i) {
+      const k = String(r.key); const on = ticks.has(k); const id = `${uid}-${i}`;
+      const name = kind === 'photos' ? fill(L.photoNo, { n: num(r.n, lang) }) : r.name;
+      const bits = kind === 'photos' ? [r.size, (r.copies || 1) > 1 ? counted(r.copies, lang, 'copies') : '']
+        : [r.details, r.pack ? fill(L.packWords, { copies: r.pack }) : ''];
+      const no = kind === 'names' ? `<span class="ap-no">${esc(fill(L.rowNo, { n: num(r.no, lang) }))}</span>` : '';
+      const det = [no, ...bits.filter(Boolean).map((b) => `<bdi>${esc(b)}</bdi>`)].filter(Boolean).join(' · ');
+      const thumb = kind === 'photos' ? (r.thumb ? `<span class="ap-thumb"><img alt="" src="${esc(r.thumb)}" loading="lazy" decoding="async"></span>` : '<span class="ap-thumb is-none"></span>') : '';
+      let h = `<div class="ap-row ap-tick${on ? ' is-on' : ''}" data-ap-key="${esc(k)}"><label for="${id}"${kind === 'names' ? ` title="${esc(r.name)}"` : ''}><input id="${id}" type="checkbox"${on ? ' checked' : ''}>${thumb}`
+        + `<span class="ap-line"><b class="ap-name"><bdi dir="auto">${esc(name)}</bdi></b><span class="ap-of">${det}</span></span></label>`;
+      if (kind === 'photos' && (r.copies || 1) > 1) {
+        const c = ticks.get(k) || 1; const say = fill(L.photoNo, { n: num(r.n, lang) });
+        h += `<div class="ap-copies"><span class="ap-copies-t">${esc(L.copiesBad)}<span class="ap-of">${esc(fill(L.ofN, { n: num(r.copies, lang) }))}</span></span>`
+          + `<span class="qty-step" dir="ltr" role="group" aria-label="${esc(say)}"><button type="button" class="btn" data-ap-less aria-label="${esc(fill(W[lang].less, { line: say }))}"${c <= 1 ? ' disabled' : ''}>−</button>`
+          + `<output class="qty-n" aria-live="polite">${esc(num(c, lang))}</output><button type="button" class="btn" data-ap-more aria-label="${esc(fill(W[lang].more, { line: say }))}"${c >= r.copies ? ' disabled' : ''}>+</button></span></div>`;
+      }
+      return h + '</div>';
+    }
+    function matches() { if (!q) return rows.map((r, i) => i); const f = fold(q); return rows.map((r, i) => i).filter((i) => (kind === 'photos' ? hay[i].startsWith(f.replace(/\D/g, '')) && f.replace(/\D/g, '') : hay[i].includes(f))); }
+    function paintRows() {
+      const idx = matches(); const vis = idx.slice(0, shown);
+      let h = vis.map((i) => rowHtml(rows[i], i)).join('');
+      if (!idx.length) h = `<p class="ap-hint">${esc(kind === 'photos' ? L.noPhotoMatch : L.noNameMatch)}</p>`;
+      const rest = idx.length - vis.length;
+      if (rest > 0) h += `<button type="button" class="btn btn-block ap-more">${esc(fill(L.showMore, { n: num(Math.min(page, rest), lang) }))}</button>`;
+      box.innerHTML = h;
+    }
+    function paintNote() {
+      const keys = rows.map((r) => String(r.key)).filter((k) => ticks.has(k)); const n = keys.length; const t = note.querySelector('.ap-chosen-t');
+      const kindWord = (x) => counted(x, lang, kind);
+      let lead; let list = '';
+      if (noteMode === 'chosen') {
+        note.hidden = n === 0;
+        lead = n === of && of > 1 ? fill(L.tickedAll, { of: num(of, lang) }) : fill(L.ticked, { count: kindWord(n), of: num(of, lang), list: '\u0000' });
+        if (lead.includes('\u0000')) { const [a] = lead.split('\u0000'); lead = a; list = listOf(keys, 3); }
+        t.innerHTML = esc(lead) + (list ? `<span class="ap-chosen-list"><bdi>${esc(list)}</bdi></span>` : '');
+      } else {
+        note.hidden = false;
+        const copies = total();
+        if (n === 0) lead = fill(kind === 'photos' ? L.nonePhotos : L.noneNames, { of: num(of, lang) });
+        else if (typeof opts.total === 'function') lead = opts.total(n, of, lang, kindWord(n) + (kind === 'photos' ? ` (${counted(copies, lang, 'copies')})` : ''));
+        else if (n === of && of > 1) lead = fill(L.totalAll, { of: num(of, lang) });
+        else lead = fill(W[lang].total, { pieces: kindWord(n) + (kind === 'photos' ? ` (${counted(copies, lang, 'copies')})` : ''), of: num(of, lang) });
+        if (n && !(n === of && of > 1)) list = listOf(keys, 3);
+        t.innerHTML = `<b>${esc(lead)}</b>` + (list ? ` <span class="ap-chosen-list">(<bdi>${esc(list)}</bdi>)</span>` : '');
+      }
+      note.querySelector('.ap-clear').hidden = n === 0;
+      if (allBtn) allBtn.disabled = !!q || n === of;
+      if (opts.onChange) opts.onChange(total(), counts(), n);
+    }
+    const counts = () => { const o = {}; ticks.forEach((v, k) => { o[k] = v; }); return o; };
+    function paintRow(k) { const i = rows.findIndex((r) => String(r.key) === k); const cur = box.querySelector(`[data-ap-key="${CSS.escape(k)}"]`); if (cur) { const tmp = document.createElement('div'); tmp.innerHTML = rowHtml(rows[i], i); const fresh = tmp.firstElementChild; cur.replaceWith(fresh); return fresh; } return null; }
+    el.addEventListener('change', (e) => {
+      const cb = e.target.closest('.ap-tick input[type=checkbox]'); if (!cb) return; const k = cb.closest('[data-ap-key]').dataset.apKey;
+      if (cb.checked) ticks.set(k, kind === 'photos' && ticks.get(k) ? ticks.get(k) : 1); else ticks.delete(k);
+      const fresh = paintRow(k); if (fresh) fresh.querySelector('input').focus(); paintNote();
+    });
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-ap-less],[data-ap-more]');
+      if (b && !b.disabled) { const k = b.closest('[data-ap-key]').dataset.apKey; const r = byKey.get(k); const v = (ticks.get(k) || 1) + (b.hasAttribute('data-ap-more') ? 1 : -1); ticks.set(k, Math.max(1, Math.min(r.copies, v)));
+        const fresh = paintRow(k); if (fresh) fresh.querySelector(b.hasAttribute('data-ap-more') ? '[data-ap-more]' : '[data-ap-less]').focus(); paintNote(); return; }
+      if (e.target.closest('.ap-more')) { showMore(); return; }
+      if (e.target.closest('.ap-clear')) { ticks.clear(); paintRows(); paintNote(); (input || box).focus(); return; }
+      if (e.target.closest('.ap-all') && !q) { rows.forEach((r) => ticks.set(String(r.key), kind === 'photos' ? (r.copies || 1) : 1)); paintRows(); paintNote(); }
+    });
+    if (input) input.addEventListener('input', () => { q = input.value; shown = page; paintRows(); paintNote(); });
+    // a thumbnail that did not load: the same empty 52 px box (help-pic-none), still tickable; the number is in the row's text
+    el.addEventListener('error', (e) => { const img = e.target; if (img && img.tagName === 'IMG' && img.parentElement && img.parentElement.classList.contains('ap-thumb')) { img.parentElement.classList.add('is-none'); img.remove(); } }, true);
+    function showMore() { const btn = box.querySelector('.ap-more'); const first = box.querySelectorAll('.ap-tick').length; shown += page; paintRows(); const nb = box.querySelector('.ap-more'); const nr = box.querySelectorAll('.ap-tick')[first]; if (nb) nb.focus(); else if (nr) nr.querySelector('input').focus(); return !!btn; }
+    paintRows(); paintNote();
+    /** Once in the page: the rows open at the first ticked row. */
+    function reveal() { const on = box.querySelector('.ap-tick.is-on'); if (on) box.scrollTop = Math.max(0, on.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - 4); }
+    return { el, counts, total, of, ticked: () => ticks.size, reveal, showMore,
+      search: (s) => { if (input) { input.value = s; input.dispatchEvent(new Event('input', { bubbles: true })); } },
+      set: (k, n) => { k = String(k); if (n > 0) ticks.set(k, kind === 'photos' ? Math.min(n, byKey.get(k).copies || 1) : 1); else ticks.delete(k); paintRow(k); paintNote(); },
+      words: L };
+  }
+  window.PiecesMock = { build, buildTicks, count, fit, pickText, words: W, ticksWords: T, HEX };
 })();

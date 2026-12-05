@@ -50,3 +50,57 @@ body.na dialog.ask-form.pieces-fit .ask-form-btns, dialog.ask-form.pieces-fit .a
    any other askForm dialog with the class `ask-btns-words`. */
 body.na dialog.ask-form.pieces-fit .ask-form-btns .btn, body.na dialog.ask-form.ask-btns-words .ask-form-btns .btn,
 dialog.ask-form.pieces-fit .ask-form-btns .btn, dialog.ask-form.ask-btns-words .ask-form-btns .btn { flex: 1 1 auto; white-space: nowrap; }
+
+/* ==== R2: names lists and photo sets (designer G, ds-check.md "R2", ruling 18). Tick lists in the same .ask-pieces field,
+   built by PiecesMock.buildTicks(). Tokens only (--accent, --accent-soft, --ink, --ink-2, --ink-3, --line, #f1f3f6 as
+   help.css:108); weights 400 / 700; logical properties only. Markup:
+   fieldset.ask-pieces > legend, p.ap-hint, div.ap-search (label + input + button.ap-all), p.na-note.ap-chosen (+ button.ap-clear),
+   div.ap-rows > div.ap-row.ap-tick (> label [input, span.ap-thumb, span.ap-line > b.ap-name + span.ap-of] + div.ap-copies), button.ap-more */
+
+/* -- the search, ABOVE and outside the rows box (ds-check R2 §2): a visible label (not only a placeholder), 44 px, 16 px text
+   (no iOS zoom), no type=search (its clear icon mirrors badly in RTL). «كلهم فيهم المشكلة» beside it on a computer, under it on a phone. */
+.ask-pieces .ap-search { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 8px; align-items: end; }
+.ask-pieces .ap-search > label { grid-column: 1 / -1; margin: 0; font-size: 14px; font-weight: 700; color: var(--ink); }
+.ask-pieces .ap-search > input { min-height: 44px; font-size: 16px; margin: 0; }
+.ask-pieces .ap-all { min-height: 44px; justify-self: start; }
+@media (min-width: 821px) {
+  .ask-pieces .ap-search { grid-template-columns: minmax(0, 1fr) auto; }
+  .ask-pieces .ap-all { justify-self: stretch; }
+}
+/* -- what is ticked: one .na-note (role=status). Management: the total + the names, muted; her form: «اخترت …». «شيل الكل» on it. */
+.ask-pieces .ap-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding-block: 4px; min-height: 44px; color: var(--ink); line-height: 1.5; }
+.ask-pieces .ap-chosen .ap-chosen-t { flex: 1 1 12em; min-width: 0; padding-block: 6px; overflow-wrap: anywhere; }
+.ask-pieces .ap-chosen .ap-chosen-t b { font-weight: 700; }
+.ask-pieces .ap-chosen .ap-chosen-list { color: var(--ink-2); }
+.ask-pieces .ap-clear { min-height: 44px; display: inline-flex; align-items: center; padding: 0 2px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
+.ask-pieces .ap-clear:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+/* -- the tick row: the whole row is the target (≥ 44 px), box 22 px at its start (.q-tick / .na-form's look) */
+.ask-pieces .ap-row.ap-tick { display: block; padding: 0; margin-inline: -12px; padding-inline: 12px; }
+.ask-pieces .ap-tick > label { display: grid; grid-template-columns: 22px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 44px; margin: 0; padding: 6px 0; font-size: 15px; font-weight: 400; color: var(--ink); cursor: pointer; }
+.ask-pieces .ap-tick:has(.ap-thumb) > label { grid-template-columns: 22px 52px minmax(0, 1fr); min-height: 64px; }
+.ask-pieces .ap-tick input[type=checkbox] { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+.ask-pieces .ap-tick input[type=checkbox]:focus-visible { outline: none; }
+.ask-pieces .ap-tick:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 8px; }
+.ask-pieces .ap-tick.is-on { background: var(--accent-soft); }
+/* the name: two lines then «…» until ticked; ticked = bold and in full (ruling 18 c). The full name is always the label's text. */
+.ask-pieces .ap-tick .ap-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 400; color: var(--ink); overflow-wrap: anywhere; }
+.ask-pieces .ap-tick.is-on .ap-name { display: block; -webkit-line-clamp: unset; overflow: visible; font-weight: 700; }
+.ask-pieces .ap-tick .ap-of { margin-top: 1px; }
+.ask-pieces .ap-tick .ap-no { unicode-bidi: isolate; }
+/* -- the thumbnail, 52 px (help.css:108 copied: the dashboard does not load help.css); a failed one is the same empty box */
+.ask-pieces .ap-thumb { display: block; width: 52px; height: 52px; border-radius: 8px; background: #f1f3f6; overflow: hidden; }
+.ask-pieces .ap-thumb img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.ask-pieces .ap-thumb.is-none { border: 1px solid var(--line); }
+/* -- a ticked photo with copies > 1: the shared stepper on a second line, under the text (starts at 1, ruling 18 f) */
+.ask-pieces .ap-tick .ap-copies { display: none; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 0 0 8px; padding-inline-start: 32px; }
+.ask-pieces .ap-tick.is-on .ap-copies { display: grid; }
+.ask-pieces .ap-copies .ap-copies-t { font-size: 14px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+.ask-pieces .ap-tick.is-on .ap-copies .qty-step { border-color: var(--ink-3); }
+.ask-pieces .ap-tick.is-on .ap-copies .qty-n { border-inline-color: var(--ink-3); color: var(--ink); }
+/* -- «اعرض ٥٠ كمان»: the rows box's last item (.btn.btn-block, neutral); the no-match line inside the box */
+.ask-pieces .ap-more { min-height: 44px; margin: 8px 0 10px; }
+.ask-pieces .ap-rows > .ap-hint { padding: 12px 0; }
+.ask-pieces .ap-rows > .ap-tick:first-child { border-top: 0; }
+/* -- her sheet (F): a tick list scrolls by itself, at most 50vh (ruling 18 a); counter fields keep ruling 14 (f-pieces.css).
+   This is the only .help-sheet override in this file; it wins over f-pieces.css's `max-height: none` by its :has(). */
+.help-sheet .ask-pieces:has(.ap-tick) .ap-rows { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }

@@ -358,7 +358,7 @@
   }
   function captionText(o) { return caption(o).replace(/<[^>]+>/g, ''); }
 
-  const api = { bRoom, caption, captionText, sizeWords, SIZES, THING, num };
+  const api = { bRoom, caption, captionText, sizeWords, SIZES, THING, num, label, fill };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.B_ROOM = api;
 })(this);

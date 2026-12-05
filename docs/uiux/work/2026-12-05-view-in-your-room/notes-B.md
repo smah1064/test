@@ -225,3 +225,43 @@ Checks:
 - v21 and v26 decode in both languages.
 - No console errors, and no sideways scroll at 360 or 1366.
 - I looked at every re-shot frame: no pill touches another pill, the piece or the furniture; numbers read in the right order; nothing is cut at 360.
+
+## Photo room sample (V3 option c, for comparison only)
+
+**Frames.**
+- `img/v14-photo-ar-360.png` and `img/v14-photo-en-360.png`, each with its -whole twin.
+- `img/v14-compare-ar-360.png`: b (v14-warm) above c, each tagged.
+
+Script: `mock/b-photo.js`. The only picture used is `img/photo-room/living-sample-try1.jpg`. Nothing was generated or fetched.
+
+**Placement and scale.** I measured the 2048 px photo again:
+- ceiling line at y 140; wall meets floor at y 1859;
+- so 270 cm = 1719 px, which is 6.37 px per cm on the wall plane;
+- at 360 css the whole square photo is shown, so k = 1.119 css px per cm (the drawn rooms: 1.228).
+
+The photo stays whole, not cropped: the light switch, the table and the whole sofa all show. In Arabic the photo is mirrored, as the drawn room is: table, switch and ruler sit on the same sides as in v14-warm. The photo has no text, and its light then comes from the front right.
+
+The poster:
+- 30 × 40 cm with its 2 cm frame band, laid on the wall at k;
+- centred over the sofa's wall-plane middle (x 1280), its middle at 150 cm;
+- that leaves its bottom 53 cm above the back's top as the photo shows it, so the 25 cm rule holds;
+- a soft shadow falls down and away from the light (two drop shadows, a warm dark tone at .28 and .18).
+
+The size lines and pills follow the drawn rule. The height line is on the inline-start side. The 30 cm pill sits beside its line, because the line is short. The ruler 0–270 cm has white haloes so it reads on the photo. The pills are today's `.ar-pill` (white .94).
+
+**What does not line up, and what I did.**
+- **Sofa width.** Its front corners measure about 212 cm, but the front is about 90 cm nearer the camera: the feet sit 97 px below the wall line, so it shows about 1.10 times bigger. At the wall, the arms' back corners measure x 640 to 1920, which is 201 cm.
+  - So «الكنبة: عرض ٢٠٠ سم» is true there, and its line runs just above the back cushions between those corners.
+  - It therefore looks a little narrower than the sofa's front. That is correct, not a mistake.
+- **Light switch.** It is at about 113 cm on the wall, not 120. «على ارتفاع ١٢٠ سم» would be untrue next to the ruler (8 px off), so I left the switch's label off. The switch still shows in the photo.
+- **Sofa back.** About 75–77 cm by the wall's scale, not 85.
+- **Seat.** About 41 cm, not 45.
+- Those two labels would be untrue, so I left them off too. (The QA note's "87 cm from its own feet" mixes the front plane and the wall plane.)
+- **Side table.** About 47–50 cm, which holds, so «الترابيزة: ارتفاع ٥٠ سم» stays. At 360 there is no free wall or floor between the ruler and the sofa's arm for its pill. So it sits in a 40 px `--line` band under the photo, as in the drawn rooms' floor band.
+- An option if c is ever chosen: show the photo's own measured numbers (113, 77, 41). That would change the fixed words, so it needs the UX designer.
+
+**Words.** The caption keeps `ar.roomCaption`. Its last sentence is a proposed new key, `ar.roomNotePhoto`, written on the `ar.roomNote` pattern:
+- «صورة أوضة نموذج والقطعة بمقاسها الحقيقي، مش صورة لبيتك.»
+- "A sample room photo with the piece at its real size, not a photo of your home."
+
+`ar.noAr` above it still says «فرسمنالك أوضة» ("so we drew you a room"), which is not true of a photo. If c were chosen, the UX designer would need a photo form of it.

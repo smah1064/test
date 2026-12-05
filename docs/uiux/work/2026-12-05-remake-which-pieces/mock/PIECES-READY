@@ -3,3 +3,7 @@
 3. Put f.el where the field goes (it is a <fieldset class="field ask-pieces">: legend, hints, the scrolling rows, the total .na-note), then call f.reveal() to open the rows at the first picked line.
 4. Customer side: build({ …, legend: 'أنهي قطع؟', hints: ['اختار كام واحدة من كل نوع فيها المشكلة.'], total: false or fn(total, of, lang) → text, counts: {} }); head: false hides the column words.
 5. f.counts(), f.total(), f.set(key, n); onChange(total, counts) fires on every − / +; PiecesMock.count(n, lang, unit) gives «قطعة واحدة» / «٣ قطع» / «باكو واحد».
+6. R2 tick lists (names / photos): const f = PiecesMock.buildTicks({ kind: 'names' | 'photos', rows, ticks: { [key]: copies }, lang, note: 'chosen' (her form) | 'total' (Management, default), legend, hints, onChange(total, counts, ticked) }).
+   names rows: [{ key, no, name, details: 'M، أسود' | '', cells: [...], pack: '100 كارت' | null }]; photo rows: [{ key, n, size, copies, thumb: url | null }].
+   Returns { el, counts(), total(), ticked(), of, reveal(), set(k, n), search(q), showMore(), words }. Search shows above 10 rows; 50 rows then «اعرض {n} كمان».
+   Her sheet: the tick list's rows scroll by themselves at 50vh (pieces-shared.css, last rule); add nothing for that in f-pieces.css. Error lines stay yours (.help-err).
