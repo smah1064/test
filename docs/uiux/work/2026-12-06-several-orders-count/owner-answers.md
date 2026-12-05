@@ -27,3 +27,6 @@ Asked at 00:37 (questions 17 and 18), with the sheet `sheet-count.png`. His word
 
 Asked (question 19): "When that note is written and I've checked it, send it to the main chat on #286?" His word:
 "Yes". So the short build note goes to the main chat as a comment on #286 once it is written and checked.
+
+**Sent on 6 Dec 2026, 00:42 Cairo time:** the short build note (`handoff.md`) is on #286 for the main chat
+(`#issuecomment-7446993371`). The pack-count fault is there too (`#issuecomment-7446976722`).
