@@ -1245,6 +1245,32 @@ approved; the "Test" lines are filled in as each stage is built.
   - «🖨️ اطبع» sits on its own row under the slip's sentence.
   - English: "the storekeeper at {place}", not "{place}'s storekeeper".
 
+### W-102. «صرف» is for packing only (#300, F4, W4)
+- **Date / who:** 4 Dec 2026, #300 (no printing in house: a made job's blanks leave only on the hand-over slip), in the
+  batch Management OK'd with "Yes go ahead". Built by the «Warehouse» chat.
+- **The rule:** a made job (anything made at a printer or workshop) is never issued from «صرف»: its blanks leave on the
+  hand-over slip with «إرسال للمطبعة/الورشة». `whIssue.madeJob(db, item)` says which: everything but a plain item (a
+  blank sold as it is). A «لزقها لي» wrap is its own made line; the glass it goes on is a plain line, issued to packing.
+- **Server:** `POST …/warehouse/issue` refuses a made job (`whIssueMade`, or `whIssueMadeOrder` on a note of several
+  orders), always issues to 'packing' and no longer reads `takenBy`. `GET …/warehouse/out` lists plain items in
+  `toIssue` and made jobs in `toSend` (only for the production card's «مستني الخامة السادة» line, with no button);
+  `takers` is gone; house rows carry `made`. The home's `todo.toIssue` counts plain items and returned ready pieces,
+  `waitingStock` plain items only; the «صرف» badge follows.
+- **Screens:** «صرف» is headed «رايحين للتغليف» («القطع السادة والقطع الجاهزة المرتجعة بس»), with the rule that made
+  work isn't here and a link to «المطابع والورش». The note says «لفين: ترابيزة التغليف عندنا», with no «استلم».
+  F4: a made job's card in «الإنتاج» never has «اصرف», even after a spoiled blank; short, it says only «مستني الخامة
+  السادة»; with its blank on the shelf it has no warehouse line. W4: «مستني الطباعة» and «بيتطبع دلوقتي» are gone.
+  W2: «استخدمها بدل ما تتبعت لمطبعة أو ورشة».
+- **Jobs issued from «صرف» before this change and not sent yet:** they go out on the send with no blank lines on the
+  slip (a slip line for them is refused, `whIssued`), take nothing more when done, and are not flagged «من غير
+  إيصال». Not counted twice. Their blank isn't tracked as at the printer (it has no slip).
+- **Kept as they were:** returned ready pieces keep their own «استخدم القطعة الجاهزة» button (the returns picture
+  approved later); the bulk card keeps «صرف مستلزمات إنتاج» to printers and workshops (W-95, the owner's rule of 3 Dec:
+  supplies handed to a printer or workshop count as spent that day).
+- **Open:** the tick «يصرف للإنتاج» (`wh.issue`, src/roles.js) now gives «صرف» for packing; its new name is asked of
+  Management (picture ni-w7b says «يصرف للتغليف», a word W-95's bulk tick already uses).
+- **Tests:** `test/wh-issue-packing.test.js` (#300's three checks), and the «صرف» tests updated.
+
 ## Questions asked along the way (each says when it was answered)
 
 ### W-22. Packaging used in bulk: its own cost account, or under 5100?
