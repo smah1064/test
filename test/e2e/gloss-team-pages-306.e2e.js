@@ -96,7 +96,8 @@ async function clean(page, where) {
   const text = await page.locator('#content').innerText();
   const raw = text.match(/\b[a-z]+\.[a-zA-Z.]+\b/g) || [];
   assert.deepStrictEqual(raw, [], `${where}: raw keys ${raw}`);
-  assert.ok(!/gloss\.|proofPage\.|item\.|pay\./.test(text), `${where}: a key on screen`);
+  const key = text.match(/\b(?:gloss|proofPage|proof|item|pay|track|delivery|order)\.[a-zA-Z]/);
+  assert.ok(!key, `${where}: a key on screen ${key && text.slice(Math.max(0, key.index - 40), key.index + 40)}`);
   const sw = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
   assert.ok(sw[0] <= sw[1], `${where}: sideways scroll ${sw}`);
   assert.deepStrictEqual(page.errors, [], `${where}: page errors`);
@@ -123,7 +124,7 @@ async function orderState(o, s, check) {
     }
   }
 }
-const label = (page) => page.locator('.order-items .status-label').first().innerText();
+const label = async (page) => (await page.locator('.order-items .status-label').first().textContent()).trim(); // (the words, not the shown case: English labels are in capitals by CSS)
 const box = (page) => page.locator('.item-proof-state').innerText();
 const line = (page) => page.locator('[data-team-line]').innerText();
 
