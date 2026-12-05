@@ -62,7 +62,7 @@ is not sent back («مش محتاج ترجّع القطعة», `i18n-help.js:19`
    × steppers, filled in from her pick), the total «هتتعمل تاني: قطعة واحدة من ٢٣», «على حساب مين؟» (today's), the charge
    line (amounts only), a blank line when short, and the button «اعمل قطعة واحدة تاني» + «إلغاء».
 5. Saved: toast «رجعت للإنتاج: قطعة واحدة، والمشكلة اتحلت ✓». The customer gets today's e-mail, in the right number.
-6. «الإنتاج» → «مستني يتبعت»: «يتعاد: أسود M ×١ من ٢٣» with the reason and who pays.
+6. «الإنتاج» → «مستني يتبعت»: «يتعاد: أسود M ×١ من ٢٣» with the reason (who pays: superseded, §10.10: on the check band only).
 7. «📤 إرسال للمطبعة/الورشة»: the slip of blanks has 1 shirt; the WhatsApp names the one shirt and says remake (Q3).
 8. Back → J3. Shipped → «القطعة الجديدة» on her page and e-mail, singular here.
 - Way back: «إلغاء», Escape or the phone's Back; nothing saved. No undo after saving (as today). Operations: the same
@@ -99,10 +99,10 @@ is not sent back («مش محتاج ترجّع القطعة», `i18n-help.js:19`
 ### Customer form and pages (`public/js/i18n-help.js`)
 | Key | English | Arabic |
 |---|---|---|
-| `help.pieces` | Which pieces? | أنهي قطع؟ |
-| `help.piecesHint` | Choose how many of each have the problem. | اختار كام واحدة من كل نوع فيها المشكلة. |
-| `help.howMany` | How many? | كام واحدة؟ |
-| `help.howManyPacks` | How many packs? | كام باكو؟ |
+| `help.pieces` | ~~Which pieces?~~ | ~~أنهي قطع؟~~ (superseded, §10.6) |
+| `help.piecesHint` | Choose how many of each have the problem. | اختار كام واحدة من كل نوع فيها المشكلة. (superseded, §10.6) |
+| `help.howMany` | How many? | كام واحدة؟ (superseded, §10.6) |
+| `help.howManyPacks` | How many packs? | كام باكو؟ (superseded, §10.6) |
 | `help.ofN` | of {n} | من {n} |
 | `help.less` | One less: {line} | واحدة أقل: {line} |
 | `help.more` | One more: {line} | واحدة كمان: {line} |
@@ -118,10 +118,10 @@ is not sent back («مش محتاج ترجّع القطعة», `i18n-help.js:19`
 | `help.res.remadeDoneMany` | We made them again and they reached you | عملناهملك تاني ووصلولك |
 
 {pieces}/{list}: today's `qty.pieces.*`, `qtyText`. «Many» keys: more than one piece. Server `problemPieces` (and
-`remakePieces`): “Choose at least one piece.” / «اختار قطعة واحدة على الأقل.»
+`remakePieces`; the dashboard shows `remake.refused` instead, §10.3): “Choose at least one piece.” / «اختار قطعة واحدة على الأقل.»
 
 ### E-mails (`src/notify.js`, no keys today; the main chat names them)
-- Remade, several (problemAnswered): “We are making {pieces} of your {product} again ({list}). Your order page shows where
+- (Superseded, §10.8.) Remade, several (problemAnswered): “We are making {pieces} of your {product} again ({list}). Your order page shows where
   they are.” / «هنعملك {pieces} من {product} من جديد ({list}). هتلاقي هم فين في صفحة طلبك.»
 - Shipped, several (againShipped), subject “Order no. {n}: your new pieces are on their way · ebda3” / «طلبك رقم {n}: القطع
   الجديدة في الطريق»; text “We made {pieces} of your {product} again, and they have shipped.” / «عملنالك {pieces} من
@@ -132,7 +132,7 @@ is not sent back («مش محتاج ترجّع القطعة», `i18n-help.js:19`
 |---|---|---|
 | `prb.d.pieces` | With the problem | فيها المشكلة |
 | `prb.piecesNone` | The customer didn't say which: read the note. | العميل ماحددش أنهي قطع: اقرا الملاحظة. |
-| `prb.remakeNotePieces` | The pieces you choose go back to Production, their spoiled blanks are recorded as waste, and the problem is marked solved. | القطع اللي هتختارها هترجع للإنتاج، وخامتها السادة اللي باظت هتتسجل هالك، والمشكلة هتتعلّم إنها اتحلت. |
+| `prb.remakeNotePieces` (superseded, §10.9) | The pieces you choose go back to Production, their spoiled blanks are recorded as waste, and the problem is marked solved. | القطع اللي هتختارها هترجع للإنتاج، وخامتها السادة اللي باظت هتتسجل هالك، والمشكلة هتتعلّم إنها اتحلت. |
 | `prb.remakeOkN` | Make {pieces} again | اعمل {pieces} تاني |
 | `prb.done.remadeN` | Back to Production: {pieces}; the problem is solved ✓ | رجعت للإنتاج: {pieces}، والمشكلة اتحلت ✓ |
 
@@ -143,15 +143,15 @@ Kept: `prb.remakeAsk`, `prb.remakeNote` (one piece), `prb.remakeOk`, `house.pays
 |---|---|---|
 | `remake.which` | Which pieces to make again? | أنهي قطع تتعمل تاني؟ |
 | `remake.whichHint` | Only these go back to Production and to the printer or workshop. | دول بس اللي هيرجعوا للإنتاج وللمطبعة/الورشة. |
-| `remake.fromCustomer` | Filled in from the customer's choice; you can change it. | متعبّية من اختيار العميل، وتقدر تغيّرها. |
+| `remake.fromCustomer` (superseded, §10.8) | Filled in from the customer's choice; you can change it. | متعبّية من اختيار العميل، وتقدر تغيّرها. |
 | `remake.col.ordered` | Ordered | اتطلب |
 | `remake.col.again` | Again | تتعمل تاني |
 | `remake.all` | Make all of it again | اعملها كلها تاني |
-| `remake.total` | Made again: {pieces} of {of} | هتتعمل تاني: {pieces} من {of} |
+| `remake.total` (superseded, §10.4) | Made again: {pieces} of {of} | هتتعمل تاني: {pieces} من {of} |
 | `remake.onePack` | The whole pack is made again ({copies}). | الباكو كله هيتعمل تاني ({copies}). |
 | `remake.packsOnly` | Packs are made again whole. | الباكو بيتعمل تاني كله. |
 | `remake.pickOne` | Choose at least one piece. | اختار قطعة واحدة على الأقل. |
-| `remake.cost.house` | Charge: none, {house} makes them again free | الحساب: مفيش، {house} هتعملهم تاني ببلاش |
+| `remake.cost.house` (superseded, §10.8) | Charge: none, {house} makes them again free | الحساب: مفيش، {house} هتعملهم تاني ببلاش |
 | `remake.cost.us` | Charge, at our cost: +{amount} ({n} × {price}) | الحساب علينا: +{amount} ({n} × {price}) |
 | `remake.cost.noPrice` | {house} has no price for this yet: it is charged once it is priced. | {house} مالهاش سعر للقطعة دي لسه: الحساب بيتسجل لما تتسعّر. |
 | `remake.costing` | Working out the charge… | بنحسب الحساب… |
@@ -192,13 +192,13 @@ After `T.redo`, «اللون / المقاس» and «الكمية» list only the
    work plan's «فيها مشكلة»)? Today each sends back the whole item or the whole part. *Recommendation: yes.* Effort:
    medium. *Your yes also covers:* the pieces checked fine count as done and wait on the shelf («سليم ٢١ من ٢٣، والباقي
    بيتعاد»); «عند المطابع والورش» asks «على حساب مين؟» too (today it never asks, so it is always the printer's).
-2. **Names lists and photo sets** (every piece different): a) the customer and Management tick the names or photos
+2. (Superseded, §10.1.) **Names lists and photo sets** (every piece different): a) the customer and Management tick the names or photos
    (with a search over 10); b) for now the number only, and which names in the note. *Recommendation: a.* Effort: a
    large, b small. *Your yes also covers:* the printer's message lists those names only (as a part's names today).
 3. **The printer's or workshop's WhatsApp says it is a remake**, lists only those pieces, the problem, and «على حسابكم:
    من غير حساب جديد» when they pay? *Recommendation: yes.* Effort: small. *Your yes also covers:* the same lines in the
    e-mail to a printer or workshop.
-4. **Show the charge in the step** before pressing (+٧٠ ج.م. «علينا إحنا», nothing when the printer or workshop pays),
+4. (Superseded, §10.11: Management only.) **Show the charge in the step** before pressing (+٧٠ ج.م. «علينا إحنا», nothing when the printer or workshop pays),
    to Management and Finance only? *Recommendation: yes.* Effort: small. *Your yes also covers:* «بنحسب…» while it is worked
    out, and «مالهاش سعر لسه» when the price list has none.
 
@@ -236,3 +236,172 @@ Not asked: who picks (both, owner 5 Dec); who pays (#277); packs whole (brief); 
 Reused: `askForm` + radios (`admin.js:3168`), `paysField`, the plan editor's line rows (`plan-ed-table`, `qtyLineWords`,
 `admin.js:2564`, `2698`), `.qty-step` (`styles.css:1654-1697`), `qty-grp`, `prb-failed`, `house-line` + `pill pay-check`,
 `wh.sd.*`. **New:** the remake band on the check card; a stepper inside the dashboard dialog (design-system decides).
+
+## 10. Changes after the QA verdict (qa-verdict.md, 5 Dec)
+Numbered as the chief of staff's rulings. Where a line above says "superseded", this section wins.
+
+### 10.1 Q2, recast as yes/no (QA 1)
+**Q2. Names lists and photo sets** (every piece is different): do the customer and Management tick the names or photos
+themselves? (No = for now the number only, and which names go in the note.) *Recommendation: yes.* Effort: yes large,
+no small. *Your yes also covers:* a search when there are more than 10 names or photos, and the printer's or
+workshop's message lists only those names (as a part's names do today). **No frame shows a names list yet: if you say
+yes, a picture comes first, before any code.**
+
+### 10.2 A remake found faulty again at the check (QA 2)
+When the piece being checked is itself a remake, the piece step shows **only the remade lines**, each capped at its
+remade count: black M «من ١», not «من ٤». The item's other lines are not shown. At the check of a first making (no
+remake on it), the step shows every line of the item (or of the plan's part) capped at its ordered count.
+- **Frames:** r18 is re-shot to be exactly this case (the second-remake story, §10.12), so r17 and r18 tell one story.
+- **One reason for a small extra frame:** the faulty-again case has one piece, so it cannot show Q1's main point, the
+  first making's check where 21 of 23 are fine and 2 go back («سليم ٢١ من ٢٣، والباقي بيتعاد»). I recommend **r18b**
+  (ar 360 only), captioned «لو ده حصل في أول فحص» / "if this happened at the first check", no dates on it. If you prefer
+  one frame, drop r18b and Q1's "your yes also covers" stays words only.
+
+### 10.3 Server refusal (QA 3)
+| Key | English | Arabic |
+|---|---|---|
+| `remake.refused` | Not made again: the pieces you chose don't match the order any more. Someone may have changed it or remade them meanwhile. Press “Make it again” and choose again. | ماتعملتش تاني: القطع اللي اخترتها مابقتش زي اللي في الطلب. ممكن حد عدّله أو عملها تاني في نفس الوقت. دوس «اعملها تاني» واختار من جديد. |
+
+Today's place: the dialog closes, the line shows above the buttons (`prb-failed`, `role="alert"`). If the problem was
+closed meanwhile, the list is drawn again and the button is gone; the line stays. «اختار قطعة واحدة على الأقل.» stays
+only for an empty list inside the open dialog.
+
+### 10.4 Total, English tense (QA 4)
+| `remake.total` | To be made again: {pieces} of {of} | هتتعمل تاني: {pieces} من {of} |
+|---|---|---|
+
+### 10.5 The customer's page while a remake runs (QA 5, 17)
+The item's status line names the pieces; it never says the whole item is being made again. The report card keeps
+«القطع: …» (`help.piecesLabel`). {list} is her remade lines («أسود M ×١»; «أسود M ×١، XL ×٢»). Two, few and many use the
+same words as each other.
+
+| Key | English | Arabic |
+|---|---|---|
+| `help.again.lineMaking` | Making again: {list} | بنعمل تاني: {list} |
+| `help.again.lineReady.one` | Your new piece is ready and ships soon: {list} | القطعة الجديدة جاهزة وهتتشحن قريب: {list} |
+| `help.again.lineReady.two/few/many` | Your new pieces are ready and ship soon: {list} | القطع الجديدة جاهزة وهتتشحن قريب: {list} |
+| `help.again.lineShipped.one` | Your new piece shipped on {date}: {list} | القطعة الجديدة اتشحنت يوم {date}: {list} |
+| `help.again.lineShipped.two/few/many` | Your new pieces shipped on {date}: {list} | القطع الجديدة اتشحنت يوم {date}: {list} |
+| `help.again.row` | {name} ({list}): {state} | {name} ({list}): {state} |
+
+`help.again.row` is the «القطعة الجديدة» / «القطع الجديدة» card's row (`againHtml`): «تيشيرت كلاسيك (أسود M ×١، XL ×٢):
+بنعملهم تاني دلوقتي». One piece: «تيشيرت كلاسيك (أسود M ×١): بنعملها تاني دلوقتي» (today's `help.again.making`).
+
+### 10.6 The customer's form: one family of headings (QA 6)
+Under «أنهي قطعة؟» the second question is always "how many have the problem", in the item's own unit:
+
+| Case | Key | English | Arabic | Agreement |
+|---|---|---|---|---|
+| Several size × colour lines | `help.howManyBad` | How many have the problem? | كام واحدة فيها المشكلة؟ | «واحدة» = «قطعة» (fem.), «فيها» |
+| One line of several | `help.howManyBad` | (same) | (same) | (same) |
+| Packs | `help.howManyPacksBad` | How many packs have the problem? | كام باكو فيه المشكلة؟ | «باكو» (masc.), «فيه» |
+| Hint, several lines only | `help.howManyHint` | Choose from each colour and size. | اختار من كل لون ومقاس. | |
+
+`help.pieces`, `help.piecesHint`, `help.howMany`, `help.howManyPacks` are dropped. One piece or one pack: no question.
+
+### 10.7 Box for the sheet: "Follows from your decision of 5 Dec; say if not"
+**Arabic:** «ده ماشي مع قرارك يوم ٥ ديسمبر (التعديل بالقطعة). قولّنا لو مش كده:
+(أ) اللي بيتسجل هالك ويتصرف تاني من المخزن هو نصيب القطع اللي بتتعاد بس. النهارده بيتسجل هالك كل اللي القطعة خدته
+من المخزن، من أي نوع (٢٣ تيشيرت سادة عشان تيشيرت واحد).
+(ب) الحاجات اللي بالباكو (كروت، استيكرز…) بتتعاد باكو كامل، مش جزء من باكو.
+(ج) لو قلت أيوه للسؤال ١: «عند المطابع والورش» هتسأل «على حساب مين؟» لما شغلانة ترجع فيها مشكلة. النهارده مابتسألش،
+وكله بيتحسب على المطبعة/الورشة.»
+**English:** "This follows from your decision of 5 Dec (remakes by piece). Tell us if not:
+(a) Only the remade pieces' share of what the item took from stock is recorded as waste and taken again. Today
+everything the item took, of any kind, is recorded as waste (23 blank T-shirts for one shirt).
+(b) Things sold in packs (cards, stickers…) are remade as whole packs, never part of a pack.
+(c) If you say yes to question 1: «عند المطابع والورش» asks “Who pays?” when a job comes back with a problem. Today it
+never asks, and the printer or workshop always pays."
+
+### 10.8 Words (QA 8, 9, 10, 16, 24)
+| Key | English | Arabic |
+|---|---|---|
+| `remake.none` | None chosen yet, of {of} | لسه ما اخترتش ولا قطعة من {of} |
+| `remake.cost.house.one` | Charge: none, {house} makes it again free | الحساب: مفيش، {house} هتعملها تاني ببلاش |
+| `remake.cost.house.two/few/many` | Charge: none, {house} makes them again free | الحساب: مفيش، {house} هتعملهم تاني ببلاش |
+| `remake.packLine` | Pack of {copies} | باكو {copies} |
+| `remake.ofPacks.one` | of 1 pack | من باكو واحد |
+| `remake.ofPacks.two` | of 2 packs | من باكوين |
+| `remake.ofPacks.few` | of {n} packs | من {n} باكوهات |
+| `remake.ofPacks.many` | of {n} packs | من {n} باكو |
+| `remake.customerPick` | The customer chose: {list} | العميل اختار: {list} |
+
+- `remake.none` replaces the total at zero (no «٠ قطعة»); the button stays today's «اعملها تاني» (ruling 13).
+- Packs rows read «باكو ١٠٠ كارت» with «من باكوين» / "Pack of 100 cards", "of 2 packs" (Management's step and the
+  customer's form both).
+- `remake.customerPick` is a fixed hint line that does not change when Management changes the counts. With no pick
+  from her: `prb.piecesNone`. It replaces `remake.fromCustomer`. Not shown at the check (no customer pick there).
+- E-mail, remade, several: “We are making {pieces} of your {product} again ({list}). You can follow them on your order
+  page, and we will write to you when they ship.” / «هنعملك {pieces} من {product} من جديد ({list}). تقدر تتابعهم من صفحة
+  طلبك، وهنبعتلك لما يتشحنوا.»
+
+### 10.9 Blanks or production supplies: the note and «على حساب مين؟» (QA 11)
+A product's recipe takes blanks only; production supplies handed to a printer or workshop count as spent the day they
+are handed over, on that house's work (`src/material-kinds.js:7-10`). So a remake touches the item's blanks only, never
+its supplies. **The screen knows from the server:** the item carries `blanksOurs: true` when its recipe takes a blank of
+ours (or it has blank moves of its own). No blank of ours (business cards on the printer's paper, stickers, books): the
+words without «خامة سادة». Supplies are never named in this step; a new hand-over goes through the send panel as today.
+
+| Key | When | English | Arabic |
+|---|---|---|---|
+| `prb.remakeNotePieces` | blanks of ours | The pieces you choose go back to Production, their spoiled blanks are recorded as waste, and the problem is marked solved. | القطع اللي هتختارها هترجع للإنتاج، وخامتها السادة اللي باظت هتتسجل هالك، والمشكلة هتتعلّم إنها اتحلت. |
+| `prb.remakeNoteNoBlank` | no blank of ours | The pieces you choose go back to Production, and the problem is marked solved. | القطع اللي هتختارها هترجع للإنتاج، والمشكلة هتتعلّم إنها اتحلت. |
+| `house.paysHouse` | blanks of ours (today's) | The printer or workshop ({house}): made again free, our spoiled blank on its account | على حساب المطبعة/الورشة ({house}): تتعاد ببلاش، والخامة السادة اللي باظت على حسابهم |
+| `house.paysHouseNoBlank` | no blank of ours | The printer or workshop ({house}): made again free | على حساب المطبعة/الورشة ({house}): تتعاد ببلاش |
+
+One piece: `prb.remakeNote` (today) with blanks; `prb.remakeNoteNoBlank` without.
+
+### 10.10 Who pays at the check
+Operations cannot choose «علينا إحنا» in the step and never sees a charge or any amount. The check band shows who pays
+as a label with no amount («على حساب Cairo Print House» or «علينا إحنا») to whoever checks, because the brief asks for it
+there. The queue row does not show who pays (J2.6 corrected). The intro over «رجعت ومستنية الفحص» changes, since a
+remake can be at our cost:
+
+| `q.help.back` | Check each piece: the good ones go to packing, and one with a problem is made again. | افحص كل قطعة: السليمة تروح للتغليف، واللي فيها مشكلة تتعاد. |
+|---|---|---|
+
+### 10.11 Q4
+Q4 reads "to Management only" (Finance has no `orders.work` and never opens the step). The charge line shows in the
+check's step too (r18), to Management only, as in r3.
+
+### 10.12 One sample story for every frame
+Order POD-1001 (ruling 11). The first remake is at the printer's cost (the default, r3); r4 is the same moment drawn as
+"if Management chose «علينا إحنا»".
+
+| When (Cairo) | What | Frames |
+|---|---|---|
+| Thu 3 Dec | Shirts back from Cairo Print House, checked fine (23) | r15 (before), r18b |
+| Sat 5 Dec, 12:10 pm | Order delivered (received) | r1, r2 |
+| Sat 5 Dec, 4:37 pm | She reports: black M ×1 with a hole | r2, r10, r11 |
+| Sat 5 Dec, 5:30 pm | Remake no. 1: black M ×1, at Cairo Print House's cost, blank short at the sending place | r3, r3b, r4, r5, r7, r9, r12 (making) |
+| Sat 5 Dec, 5:45 pm | WhatsApp to Cairo Print House | r13, r14 |
+| Mon 7 Dec, 2:00 pm | Back; check: print faint on the chest → remake no. 2 of black M ×1 («من ١»), at Cairo Print House's cost (their mistake), «بعد الفحص» | r16 (band: remake no. 1), r18 |
+| Tue 8 Dec, 1:00 pm | Back again; check card «إعادة رقم ٢», black M ×1, «على حساب Cairo Print House», «بعد الفحص» | r17 |
+| Tue 8 Dec / Wed 9 Dec | Checked fine; shipped 8 Dec, delivered 9 Dec | r12 (shipped) |
+| Thu 10 Dec, 11:20 am | She reports the new black M again; Management's step shows «اتعملت تاني قبل كده مرتين، آخرهم: ٧ ديسمبر، الطباعة باهتة على الصدر» | r8 |
+
+- r8 moves the blank-short line to this 10 Dec moment too (one step shows both); r9 keeps only the errors.
+- **"Several pieces" frames** (r12 …-many, r11 several): her pick is black M ×1 and XL ×2, and her note reads «٣ تيشيرتات
+  وصلت فيها خروم: أسود M واحد وXL اتنين.» / "Three shirts arrived with holes: one black M and two XL." Captioned
+  «عينة: ٣ قطع» / "Sample: three pieces".
+- English reasons after a comma start lower-case ("…, the print is faint on the chest").
+
+### 10.13 What each frame changes
+| Frame | What changes | Designer |
+|---|---|---|
+| r3, r3b, r4, r7, r8, r9 (English) | "To be made again: …" (§10.4) | G |
+| r3, r7 | `remake.cost.house.one` «هتعملها» (§10.8) | G |
+| r3b | fixed hint «العميل اختار: أسود M ×١» (§10.8) | G |
+| r4 | caption "if Management chose «علينا إحنا»" (§10.12) | G |
+| r7 | pack rows «باكو ١٠٠ كارت» «من باكوين» (§10.8); for cards, `prb.remakeNoteNoBlank` and `house.paysHouseNoBlank` (§10.9) | G |
+| r8 | 10 Dec moment, «مرتين، آخرهم: ٧ ديسمبر…», blank short; English lower-case reason (§10.12) | G |
+| r9-none | total → `remake.none` (§10.8) | G |
+| r9-refused | `remake.refused` (§10.3) | G |
+| r11 (all) | headings `help.howManyBad` / `help.howManyPacksBad` + hint (§10.6); pack rows (§10.8); r11-one-line: card shows «٥ قطع» | F |
+| r12 (all) | status line `help.again.line*` with the pieces; report card keeps «القطع: …»; card row with the list (§10.5); many e-mail words (§10.8); dates 5/8/9 Dec; sample note and caption (§10.12) | F |
+| r14 | stamped 5 Dec, 5:45 pm (§10.12) | F |
+| r13 | no change (who pays not on the row, §10.10); `.jl-redo` colour is the design-system specialist's | — |
+| r16 | drop «٢٣ قطعة» from the order line (keep «من أصل ٢٣ قطعة»); new `q.help.back` intro (§10.10); 7 Dec | H |
+| r17 | black M ×1, «على حساب Cairo Print House», faint print, «بعد الفحص», «إعادة رقم ٢», 8 Dec (§10.12) | H |
+| r18 | re-shot to the faulty-again case: one row black M «من ١», ×1, `remake.total` English, charge line «الحساب: مفيش، Cairo Print House هتعملها تاني ببلاش» (Management), no «سليم ٢١ من ٢٣» (§10.2, §10.11) | H |
+| r18b (new, if agreed) | first check: 2 of 23 faint, «سليم ٢١ من ٢٣، والباقي بيتعاد», ar 360, caption «لو ده حصل في أول فحص» (§10.2) | H |
