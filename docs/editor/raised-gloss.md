@@ -66,9 +66,8 @@ One setting, read at start, **off by default**: `RAISED_GLOSS=on` in the server'
 `createApp({ raisedGloss: true })` in tests (`src/gloss.js` `enabled()`). No dashboard control: that would be a new
 screen, which needs a picture first (build file question 1, answered on #306).
 
-- **Off:** `/api/products` sends the products without the `gloss` option, without `raisedGloss` and without the team's
-  gloss fee (`glossTeamFee`, `glossTeamFeeDefault`: the main chat's M7, second sheet), so no page can show any word or
-  price of it (`gloss.forShop`). The design route and the share route refuse a gloss choice (`badOption`) and
+- **Off:** `/api/products` sends the products without the `gloss` option and without `raisedGloss`, so no page can show
+  any word or price of it (`gloss.forShop`; the team's gloss fee it also hid was removed everywhere on 5 Dec 2026, #339). The design route and the share route refuse a gloss choice (`badOption`) and
   any gloss layer (`unknownSide`), so an old link or a hand-made request cannot order it. Old designs and orders are
   byte-for-byte unchanged: the option has no `keepDefault`, so «من غير لمعة» is never saved.
 - **On:** the editor shows the option on the products that have it (the editor itself has no switch: if the served

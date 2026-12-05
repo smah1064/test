@@ -39,11 +39,10 @@ function enabled(appOptions) {
 
 /**
  * The product as customers' pages get it. Switch off, or a product without gloss data (since 5 Dec 2026 business and folded
- * cards outside the tests, #339): a copy without the `gloss` option, the `raisedGloss` marker and the
- * team's gloss fee (`glossTeamFee`, and the `glossTeamFeeDefault` src/app.js keeps beside it: #306 second sheet, F3), so no
- * page can show any word or price of it; on, for a product with gloss data: the product unchanged (a test-only one marked
- * `glossTest: true`). (#306, Management 5 Dec: hidden everywhere while off;
- * the fee is part of gloss, the main chat asked on #306 that it hide with the option.)
+ * cards outside the tests, #339): a copy without the `gloss` option and the `raisedGloss` marker, so no page can show any
+ * word or price of it; on, for a product with gloss data: the product unchanged (a test-only one marked `glossTest: true`).
+ * (#306, Management 5 Dec: hidden everywhere while off. The team's gloss fee it also hid is gone: "let our team place it"
+ * was removed everywhere on 5 Dec 2026, #339, live at 07f9a20e.)
  */
 function forShop(product, on) {
   if (!product) return product;
@@ -51,8 +50,8 @@ function forShop(product, on) {
   // the test products on too: gloss-rules.js useTestProducts). A product without gloss data loses it as when switched off:
   // business and folded cards still carry the option in src/products.js, but the owner took gloss off them (5 Dec 2026, #339).
   if (on && rules.config(product.id)) return rules.isTestProduct(product.id) ? { ...product, glossTest: true } : product;
-  if (!product.raisedGloss && !(product.options || []).some((o) => o.id === 'gloss') && !('glossTeamFee' in product)) return product;
-  const { raisedGloss, glossTeamFee, glossTeamFeeDefault, ...rest } = product; // eslint-disable-line no-unused-vars
+  if (!product.raisedGloss && !(product.options || []).some((o) => o.id === 'gloss')) return product;
+  const { raisedGloss, ...rest } = product; // eslint-disable-line no-unused-vars
   if (rest.options) rest.options = rest.options.filter((o) => o.id !== 'gloss');
   return rest;
 }
