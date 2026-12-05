@@ -162,7 +162,9 @@
         return kind === 'photos' && c > 1 ? `${label(r)} (${counted(c, lang, 'copies')})` : label(r); });
       const head = items.slice(0, max); const more = items.length - head.length;
       // each name its own <bdi> (an Arabic name in an English line never breaks across it, consistency fix 3)
-      return head.map((x) => `<bdi>${esc(x)}</bdi>`).join(L.sep) + (more > 0 ? `${lang === 'ar' ? ' ' : ', '}${esc(fill(L.andMore, { n: num(more, lang) }))}` : '');
+      // Arabic names are joined by «، » in an English line too (QA R2 issue 6): the comma of the names' own script
+      const sep = head.some((x) => /[\u0600-\u06FF]/.test(x)) && !head.every((x) => /^[\d\u0660-\u0669 ()]+$/.test(x)) ? '، ' : L.sep;
+      return head.map((x) => `<bdi>${esc(x)}</bdi>`).join(sep) + (more > 0 ? `${lang === 'ar' ? ' ' : ', '}${esc(fill(L.andMore, { n: num(more, lang) }))}` : '');
     };
     const total = () => [...ticks.values()].reduce((s, n) => s + n, 0);
     function rowHtml(r, i) {
@@ -242,8 +244,9 @@
       set: (k, n) => { k = String(k); if (n > 0) ticks.set(k, kind === 'photos' ? Math.min(n, byKey.get(k).copies || 1) : 1); else ticks.delete(k); paintRow(k); paintNote(); },
       words: L };
   }
-  /** «الصور ٧، ١٢ (نسختين)» (remake.photosList + the copies as the total line counts them) from { n: copies } */
+  /** «الصور ٧، ١٢» / «الصور ٧، ١٢ (نسختين)» (remake.photosList) from { n: copies }. Ruling 21a: a bracket after a photo's
+   *  number is THAT photo's copies, only when more than 1; the total of copies is the total line's alone. */
   function photosPick(pick, lang) { lang = lang || langOf(); const L = T[lang]; const ks = Object.keys(pick || {}).map(Number).sort((a, b) => a - b);
-    const copies = ks.reduce((s, k) => s + Number(pick[k]), 0); return fill(L.photosList, { list: ks.map((k) => num(k, lang)).join(L.sep) }) + ` (${counted(copies, lang, 'copies')})`; }
+    return fill(L.photosList, { list: ks.map((k) => num(k, lang) + (Number(pick[k]) > 1 ? ` (${counted(Number(pick[k]), lang, 'copies')})` : '')).join(L.sep) }); }
   window.PiecesMock = { build, buildTicks, photosPick, counted, count, fit, pickText, words: W, ticksWords: T, HEX };
 })();

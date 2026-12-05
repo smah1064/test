@@ -2,7 +2,7 @@ Build notes for #323, part 2 of 3: for the «editor» chat (Part E, with the sta
 
 Part 1 (`handoff-1-head.md`) is the head for both chats: Management's decisions, the six products, who builds what, what his yes covers, the measurements and the pictures. Part 3 (`handoff-3-main.md`) is for the main chat: Part M.
 
-**Where things named here are.** Steps M1 to M8 are in part 3. In part 1: "The six pilot products", "Which phone gets what" (with what [R] and [S] mean), "Who builds what", "Two sizes to measure with a tape before the build", "Pictures" (with "Pictures that differ from this file"), "Our readings (not on the cards)" and "Open technical points". Pictures are in `docs/uiux/work/2026-12-05-view-in-your-room/img/` on the branch `uiux/design-work`. Line numbers are today's live code (`ccr-ca2b0d23-u6zfx5` at `61318fa5`).
+**Where things named here are.** Steps M1 to M8 are in part 3. In part 1: "The six pilot products", "Which phone gets what" (with what [R] and [S] mean), "Who builds what", "Three numbers to measure with a tape before the build", "Pictures" (with "Pictures that differ from these notes"), "Our readings (not on the cards)" and "Open technical points". Pictures are in `docs/uiux/work/2026-12-05-view-in-your-room/img/` on the branch `uiux/design-work`. Line numbers are today's live code (`ccr-ca2b0d23-u6zfx5` at `61318fa5`).
 
 # Part E, for the «editor» chat
 
@@ -13,15 +13,15 @@ Part 1 (`handoff-1-head.md`) is the head for both chats: Management's decisions,
 **New** (`v4-ar-360.png`, `v4-en-360.png`, `v4-ar-1366.png`, `v4-en-1366.png`, `v4-tabs7-ar-360.png`):
 1. **A tab «في أوضة»** (`ar.roomTab`) right after «ثلاثي الأبعاد» (E9). The editor has six tabs today (three of them hidden unless the product has them), so it can show seven: they wrap onto two rows at 360 (`v4-tabs7`; that picture un-hides tabs only to show the wrap).
 2. **In the footer, on the «ثلاثي الأبعاد» tab only:** a tick «خطوط المقاس» (`ar.lines`) beside «دوران تلقائي», on by default; the button (E2), with the same 16 px cube icon `#dp-preview` has (`design.html:76`); «حفظ الصورة». The hint stays `pv.drag`.
-   - Phone: the hint on its own line; the two ticks on one line (each 44 px high); then the button (it fills the row) beside «حفظ الصورة». On `/product` a fourth row: «اطلبه بالمقاس ده», full width (M4).
+   - Phone: the hint on its own line; the two ticks on one line (each 44 px high); then the button (it fills the row) beside «حفظ الصورة». On `/product` a fourth row: «اطلبه بالمقاس ده», full width (M4, part 3).
    - Computer: one row, as today, with the new tick and button.
 3. **Under the view, in this order:** the view, a strip when one shows (E7), the colour note, the choices row, the footer.
-4. **The colour note** (`ar.colourNote`): a small grey line under the view on the 3D tab and the room tab: «ده بيوريك المقاس والمكان. النور بيغيّر الألوان، فشوف الألوان في «ألوان الطباعة».», the tab's name in bold. The name is the tab's real name on that page: `pv.proof`, or `pv.proof.make` «الألوان النهائية» for the panel (today `POD.setMade` picks it; it is called only in `editor.js` and `design.js`). It hides while a strip shows, while loading, and on an error. On `/product` see "Our readings" 1.
+4. **The colour note** (`ar.colourNote`): a small grey line under the view on the 3D tab and the room tab: «ده بيوريك المقاس والمكان. النور بيغيّر الألوان، فشوف الألوان في «ألوان الطباعة».», the tab's name in bold. The name is the tab's real name on that page: `pv.proof`, or `pv.proof.make` «الألوان النهائية» for the panel (today `POD.setMade` picks it; it is called only in `editor.js` and `design.js`). It hides while a strip shows, while loading, and on an error. On `/product` see "Our readings" 1 (part 1).
 5. **The choices row** `#pv-choices`: size chips, then the product's colour swatches, built exactly as `/design` builds them today (`public/js/design.js:441-464`: label `design.size`; label `design.color` or the product's `colorLabel`, followed by the chosen colour's name; the chip is the size's label plus `POD.sizeNote`, `public/js/common.js:492-497`, **not** `size.extra`; sold-out chips and swatches as the page shows them). The prayer mat shows no choices row. No canvas depth choice exists (always 4 cm).
    - A tap changes the piece in the view at once, and **is the page's choice**: the page's own size or colour changes, and its price with it (E12 says how the page is told). In the editor that means the editor's own size and colour change (`changeSize`, `editor.js:6364`, and its colour change), with everything they already do.
 6. **Phone header:** the title and «✕» share the first line; the tabs take their own line and wrap.
 7. **Small phones:** the view keeps at least 240 px; when what is under it does not fit, the window's box scrolls under the view and the footer stays at the bottom (`v12-scrolled-ar-360.png`).
-8. **44 px:** up to 820 px wide every button, tick line, chip, tab and the «✕» inside the window is at least 44 px high (swatches 40 px with a 44 px touch area). The editor page is left out of the site-wide rule today (`public/css/styles.css:128`), so the window needs its own rule there. The phone rules for chips and swatches are tied to the pages' ids today (`#dp-sizes .chip` `:2074`; `#pp-swatches, #dp-colors` `:2062-2069`): give the window's own ids the same values.
+8. **44 px:** up to 820 px wide every button, tick line, chip, tab and the «✕» inside the window is at least 44 px high (swatches 40 px with a 44 px touch area). The editor page is left out of the site-wide rule today (`public/css/styles.css:128`), so the window needs its own rule there. The phone rules for chips and swatches are tied to the pages' ids today (`#dp-sizes .chip` `:2074`; `#pp-swatches, #dp-colors` `:2062-2069`): give the window's own ids the same values, in the window's own rules (the pages' rules are not edited).
 
 **One copy, not three (our advice):** the window's markup is copied per page today. Let `preview.js` add the new parts itself, so the three pages cannot drift and the main chat adds no window markup for this.
 
@@ -31,12 +31,12 @@ Part 1 (`handoff-1-head.md`) is the head for both chats: Management's decisions,
 
 **Screen:** the window's footer on «ثلاثي الأبعاد», opened by «معاينة حية» (`#preview-open` `editor.html:172`, `#preview-open-m` `:402`; handlers `editor.js:9711-9803`, `:9805`). The editor page itself gets no button: the window's footer is the place.
 **Today:** no such button. The editor opens the window without the chosen size (`editor.js:9802` sends `viewScale` but no `sizeId`).
-**New:** the editor passes the chosen size. The button is the window's one primary button (accent), named by the table in "Which phone gets what":
+**New:** the editor passes the chosen size. The button is the window's one primary button (accent), named by the table in "Which phone gets what" (part 1):
 - «شوفه في مكانك» (`ar.btn`): starts E4 (loading), then E5 (Android) or E6 (iPhone).
 - «شوفه في أوضة» (`ar.btnRoom`): opens the tab «في أوضة» (E9).
 - In an in-app browser: reads «شوفه في مكانك» and opens the sheet (E8).
 - **440 ml mug chosen:** reads «شوفه في أوضة», with the line `ar.mug440cam` «الكاميرا متاحة لمج الـ ٣٢٥ مل دلوقتي. اختار ٣٢٥ مل عشان تشوفه على ترابيزتك.» under the buttons, full width, small grey; no size lines and no «خطوط المقاس» tick (`v4-mug440-ar-360.png`, `v4-mug440-en-360.png`). Choosing 325 ml brings the camera name back at once.
-- On `/product` the button is plain white, because «اطلبه بالمقاس ده» is that window's one primary (M4).
+- On `/product` the button is plain white, because «اطلبه بالمقاس ده» is that window's one primary (M4, part 3).
 
 **Pictures:** before `v1-ar-360.png`; after `v4-ar-360.png` (phone, camera name), `v4-ar-1366.png` (computer, room name).
 
@@ -47,7 +47,7 @@ Part 1 (`handoff-1-head.md`) is the head for both chats: Management's decisions,
 - The two canvases and the panel already follow the chosen size (`buildCanvas` `:666`, `printSize` `:1424-1430`): the panel measured 80 and 120 cm high, and the posed canvas's box grows with each size (about 47, 63 and 94 cm high for 45, 60 and 90).
 - The mug is the same model for both sizes (the catalogue's 8.3 cm body and 9.7 cm height; the same box measured for `11oz` and `15oz`). The mat has one size.
 - The models are **posed** for the turning view: the mat is tilted (`:300-310`), the mug and the canvases are turned, and the scene has our own shadow plane (`contactShadow` `:2988`). Units are inches.
-- These builders are shared with products outside the pilot (`pad`: mouse pad, coasters, desk mat and others; `mug`: the magic mug, the couple's mugs, the tumbler; `frame`: the engraved frame; `src/products.js:3585-3672`). **They must look exactly as today.**
+- These builders are shared with products outside the pilot (`pad`: mouse pad, coasters, desk mat and others; `mug`: the magic mug, the couple's mugs, the tumbler; `src/products.js:3585-3672`). `buildFrame` itself draws the poster only: the engraved frame is also `type: 'frame'` but it is a laser product (`src/products.js:3587`), so `buildLaser` draws it (`preview3d.js:3035`), as it draws the calligraphy panel and the other laser products. **All of them must look exactly as today.**
 
 **New:**
 1. **The model is the chosen size** for all six. Poster: the picture is 30 × 40 or 45 × 60; until the frame is measured keep a band of about 2 cm round it (as the room draws it) and today's depth. Never label the frame.
@@ -55,9 +55,9 @@ Part 1 (`handoff-1-head.md`) is the head for both chats: Management's decisions,
    - **Poster:** the lines measure the **picture** (its 45 and 60 cm edges), not the frame. `v4` draws them round the frame's outer edge: build them on the picture's edges, because the label is the picture's size.
    - **Mug, 325 ml:** width across the body (8.3 cm), height of the body (9.7 cm). **440 ml: no lines, no tick.**
    - A line shorter than its label plus 16 px: the label moves off the line, outward, 6 px clear, so both ends of the line show.
-   - Look: lines 1.5 px `--ink-2` over a 3 px white under-stroke, 6 px end ticks; labels are the label pill (N2 below), each dimension inside `<bdi>`, digits through `POD.num`.
+   - Look: lines 1.5 px `--ink-2` over a 3 px white under-stroke, 6 px end ticks; labels are the label pill (N2, under "Parts and tokens", part 2), each dimension inside `<bdi>`, digits through `POD.num`.
    - The designers measured the model through the window's test handle (`container.__pod3d`, `preview3d.js:3141`); the build should expose what it needs properly.
-3. **The piece's file for the camera** is made in her browser from this same model, with her design on it: **un-posed** (wall pieces upright with their back flat on the wall; the mat flat on the floor; the mug standing on its base), in metres (inches × 0.0254), without our shadow plane. The file's own box must equal the table in "The six pilot products" to the millimetre: test the file's numbers, not the look.
+3. **The piece's file for the camera** is made in her browser from this same model, with her design on it: **un-posed** (wall pieces upright with their back flat on the wall; the mat flat on the floor; the mug standing on its base), in metres (inches × 0.0254), without our shadow plane. The file's own box must equal the real-size table in "The six pilot products" (part 1) to the millimetre: test the file's numbers, not the look.
 4. **"Best quality and rich" (his words):** real-looking materials on today's models (canvas weave and wrapped edges, the frame's moulding, the panel's wood grain and the raised letters, the mat's fabric, the mug's glaze, a soft shadow on the wall or floor) and the sharpest print the phone can take. The cards told him this is build work that the pictures do not show yet. Today the poster's face is drawn 1400 px wide (`preview3d.js:285`). Before the `[MERGE]`, post screenshots of the six pieces (3D tab, and the camera view on a real phone) on #323 so we can show Management what was built. If a material changes how an approved picture reads, it comes as a picture first.
 
 ## E4. Getting the piece ready (loading)
@@ -74,14 +74,14 @@ Part 1 (`handoff-1-head.md`) is the head for both chats: Management's decisions,
 
 ## E5. The camera view on Android (Chrome), with the size change (V2)
 
-**Screen:** the camera, full screen, inside our page. Over it only our dark see-through layer (N1 below): never a white card, a bare chip or grey text on the camera picture. The pictures are a **drawn stand-in** for the camera, not a real camera picture.
+**Screen:** the camera, full screen, inside our page. Over it only our dark see-through layer (N1, under "Parts and tokens", part 2): never a white card, a bare chip or grey text on the camera picture. The pictures are a **drawn stand-in** for the camera, not a real camera picture.
 **Today:** nothing.
 **New, in order:**
 1. **Looking for the surface** (`v6-ar-360.png` wall, `v7-ar-360.png` floor, `v8-en-360.png` table): at the top the size pill (`ar.sizeNow`, the size words in "Words"), and «✕» at the top inline-end (44 px round, `aria-label` = `bar.close`). At the bottom a pill with a moving-phone icon and `ar.hint.wall` «حرّك موبايلك ببطء ووجّهه على الحيطة» (`ar.hint.floor` for the mat, `ar.hint.table` for the mug). No piece yet. With reduced motion the icon is still.
 2. **Placed** (`v9-ar-360.png`, `v9-en-360.png`): the piece appears at the chosen size. A pill `ar.placed` «اسحبها بصباعك عشان تحركها. ده مقاسها الحقيقي.» sits above the size buttons until she has moved the piece once (our reading). She drags it along the surface. No pinch resize.
 3. **Size buttons (V2):** a dark bar at the bottom with the product's sizes as chips, each with its price note as on `/design` («٤٠ × ٦٠ سم +٣٠٠ ج.م.»). The chosen chip is dark with a 2 px white ring (the ring is what shows "chosen" on the dark bar: never drop it). A tap changes the piece on the wall at once, the size pill on top with it, and the page's choice and price. Three sizes at most: the bar wraps two and one. A sold-out size looks and behaves as on the page. **The mat has one size: no bar. The mug shows the 325 ml chip only** until the 440 ml mug is measured.
 4. **Surface lost** (`v10a-ar-360.png`): the piece fades, the size bar stays, and a pill with an amber edge on its inline-start side and «⚠» first says `ar.lost.wall` «تهنا عن الحيطة. رجّع الموبايل عليها ببطء.» (`ar.lost.floor`, `ar.lost.table`). Found again: the pill goes, the piece is solid.
-5. **No wall after 15 seconds** (`v10b-ar-360.png`): the hint pill changes to `ar.hard` «الحيطة السادة صعب نلاقيها. نوّر الأوضة أكتر أو وجّه على برواز أو مفتاح نور.» **Wall pieces only.** For the mat and the mug the moving hint stays (no words were approved for them; see "Our readings" 3).
+5. **No wall after 15 seconds** (`v10b-ar-360.png`): the hint pill changes to `ar.hard` «الحيطة السادة صعب نلاقيها. نوّر الأوضة أكتر أو وجّه على برواز أو مفتاح نور.» **Wall pieces only.** For the mat and the mug the moving hint stays (no words were approved for them; see "Our readings" 3, part 1).
 6. **Leaving:** «✕» or the phone's Back ends the camera view and returns to the window with the strip of E7. One Back is one step: it must not also close the window (today the window closes on Back through `POD.backStep`, `preview.js:722-731`, `:1436`).
 7. **Other choices** (frame colour, edges, board): not inside the camera. One tap out, change, «بصّ تاني».
 
@@ -119,7 +119,7 @@ Errors are never toasts here: they stay until she acts.
 **New:** the look of today's share box (`.share-dialog`, `styles.css:659-663`; it sits above the window: z-index 70 over 60). Built by the window's code so all three pages get the same sheet.
 - Title: `ar.inapp.title` «افتحها في Safari عشان تشوفه في مكانك» on iPhone; `ar.inapp.titleAndroid` «افتحها في Chrome عشان تشوفه في مكانك» on Android.
 - How: `ar.inapp.how` «دوس على ⋯ فوق واختار «Open in browser»، أو انسخ الرابط وحطه هناك.» on iPhone; `ar.inapp.howAndroid` with ⋮ on Android. In Arabic the «…» marks and the English words are one unbreakable unit, with only the English words isolated left to right, so the marks face the right way.
-- **On `/design` and `/product`:** the link in a field (left to right) with «نسخ الرابط» (`share.copy`), the sheet's one primary. The link is the page's own with the design, product, colour and size (M3, M4). Copied: the toast `share.copied` «الرابط اتنسخ».
+- **On `/design` and `/product`:** the link in a field (left to right) with «نسخ الرابط» (`share.copy`), the sheet's one primary. The link is the page's own with the design, product, colour and size (M3 and M4, part 3). Copied: the toast `share.copied` «الرابط اتنسخ».
 - **In the editor (V4):** no field; one primary «انسخ رابط تصميمك» (`ar.inapp.copyDesign`). It saves the private link (E11), then copies it. While saving: the button busy with today's `share.creating` «بنعمل الرابط…». If the phone refuses to copy, show the link in the field with «نسخ الرابط», as the share box does today (`editor.js:9121-9129`).
 - Under it, a plain full-width «شوفه في أوضة»: closes the sheet and opens the room.
 - Focus goes to the title on open and back to the button that opened it on close. Escape and the phone's Back close the sheet (and only the sheet).
@@ -133,7 +133,7 @@ Errors are never toasts here: they stay until she acts.
 **New:** the piece at true scale in a flat drawing, next to things of known size, each labelled. Flat on purpose: one scale, no perspective, no shadows on furniture, so sizes compare exactly. It needs no 3D (it works where «ثلاثي الأبعاد» says `pv.no3d`: `v18-ar-360.png`).
 
 1. **The drawing code exists:** `mock/b-room.js` (`bRoom({ product, sizeId, room, lang, width, height, colour, flat, lines })` returns one SVG; `caption()` returns the caption). Ship it as a module of the window. Its checks are in `mock/` too (`b-scale-check.js`, `b-contrast.js`).
-2. **The wall is cream:** `--room-wall: var(--tone-warn-note)` (`#fff8e6`, `styles.css:23`), a named alias so the drawing never uses a `--warn-*` name. Always on: option a's grey wall is **not** built, and there is no switch between them. Wherever a drawing shows a wall it is cream; floors, tiles and furniture stay as drawn. **Only the living room was drawn with the cream wall:** every other room picture (`v14`, `v14b`, `v14c`, `v15`, `v16`, `v17`, `v17b`, `v18`, `v21`, `v22a` to `c`, `v26`) shows the grey wall and is right in everything else.
+2. **The wall is cream:** `--room-wall: var(--tone-warn-note)` (`#fff8e6`, `styles.css:23`), a named alias so the drawing never uses a `--warn-*` name. It is set on the window's own selector `.pv-modal` (`styles.css:548`), not in `:root` (ruling 30 c). Always on: option a's grey wall is **not** built, and there is no switch between them. Wherever a drawing shows a wall it is cream; floors, tiles and furniture stay as drawn. **Only the living room was drawn with the cream wall:** every other room picture (`v14`, `v14b`, `v14c`, `v15`, `v16`, `v17`, `v17b`, `v18`, `v21`, `v22a` to `c`, `v26`) shows the grey wall and is right in everything else.
 3. **One scale per drawing** (px per cm, from the height so heights are never cut; the sides are cropped on narrow phones): wall rooms height ÷ 342 (the 270 cm wall, the ceiling slab, a 60 cm floor band that holds two rows of labels); prayer corner height ÷ 204; desk the smaller of height ÷ 46 and width ÷ 52.
 4. **Rooms and what is in them** (labels are the label pill; every number in the page's digits, every dimension inside `<bdi>`):
 
@@ -200,11 +200,11 @@ Errors are never toasts here: they stay until she acts.
 
 The main chat's pages must be able to: (a) ask which name the button gets, for a product and size, before showing it; (b) call one function when a page button is tapped (it decides: the sheet, the window on «ثلاثي الأبعاد» with loading started, or the window on «في أوضة»); (c) be told when she changes the size or colour inside the window, and answer with the new pictures; (d) give the window the page's link for the code and the sheet; (e) on `/product`, give the link for «اطلبه بالمقاس ده»; (f) limit the tabs to «ثلاثي الأبعاد» and «في أوضة» on `/product`.
 
-Today `POD_PREVIEW.open(data)` takes `product`, `color`, `sides`, `startSide`, `viewScale`, and for some products `options` and `sizeId` (`preview.js:1420-1438`); the export is `preview.js:1510`. **Please post the names you choose as a comment on #323 before the main chat starts M3 and M4.** A marker for links was not named in the design: we suggest `see=room` on `/design`, `/product` and `/editor`; choose one name with the main chat.
+Today `POD_PREVIEW.open(data)` takes `product`, `color`, `sides`, `startSide`, `viewScale`, and for some products `options` and `sizeId` (`preview.js:1420-1438`); the export is `preview.js:1510`. **Please post the names you choose as a comment on #323 before the main chat starts M3 and M4 (part 3).** A marker for links was not named in the design: we suggest `see=room` on `/design`, `/product` and `/editor`; choose one name with the main chat.
 
 ## E13. Wiring for the main chat to review (`// ed:`)
 
-Expected, each in a "Wiring (main chat to review): …" commit: the `ar.*` words if they go in `public/js/i18n.js` (question E-Q2); anything in `public/js/common.js`; nothing in `src/` unless the open points below need it. `public/design.html`, `public/js/design.js`, `public/product.html` and `public/js/product.js` are the main chat's (Part M).
+Expected, each in a "Wiring (main chat to review): …" commit: the `ar.*` words if they go in `public/js/i18n.js` (question E-Q2); anything in `public/js/common.js`; nothing in `src/` unless the "Open technical points" (part 1) need it. `public/design.html`, `public/js/design.js`, `public/product.html` and `public/js/product.js` are the main chat's (Part M, part 3).
 
 ## States, screen by screen
 
@@ -325,7 +325,7 @@ Notes on the words:
 - **The size words** (the size pill in the camera view, `ar.sizeNow`): the product's own size label, then for the canvases `ar.depth` and for the panel `ar.thick`, joined by a comma: «٤٠ × ٦٠ سم، عمق ٤ سم» (`v9`). Poster: the picture's size only («٤٥ × ٦٠ سم»). Mat: «٦٥ × ١١٥ سم». Mug: `ar.size.mug325`. In the caption `{size}` is the dimensions only («٣٠ × ٤٠ سم»; «٣٢٥ مل» for the mug) and `{product}` is the product's own name.
 - **The mug's English chip** reads “11 oz (325 ml)” (the catalogue's label, `src/products.js:303`) while the size pill and the caption say “325 ml”: both are the product's own words; nothing to change.
 - **Customers read «بتتعمل مخصوص ليك» / “made just for you”** here (ruling 1): «بينتج» stays in the five texts of #246 only.
-- `ar.colourNote` in English uses “…” round the tab's name (the spec's table showed «…» there; the writing guide forbids that in English). `ar.colourNote.short` is ours, for the product page only ("Our readings" 1): the first two sentences of the approved line.
+- `ar.colourNote` in English uses “…” round the tab's name (the spec's table showed «…» there; the writing guide forbids that in English). `ar.colourNote.short` is ours, for the product page only ("Our readings" 1, part 1): the first two sentences of the approved line.
 - The four caption keys replace the spec's one key with `{thing}` and `{thingSize}`: same words, whole sentences, so no gender is built in code.
 - Three dots are the one character “…”.
 
@@ -335,11 +335,13 @@ Notes on the words:
 
 From `ds-check.md` and `ds-consistency.md`. No new colour and no new size: four new combinations of what the site already has, to be added to `design-system.md` as "proposed (task 2026-12-05-view-in-your-room)".
 
-- **N1, the camera layer** (only this may sit on the camera picture): pills and the size bar on `rgba(22,24,29,.82)` (the value of `.stage-hint`, `styles.css:198`; proposed name `--scrim-cam`), white 14 px 700; text pills radius 12, the one-line size pill fully round (radius 12 when it wraps to two lines), max width `calc(100% - 128px)` so it clears the «✕»; «✕» 44 px round on the same dark; the "lost" pill with a 4 px `#ffd27a` inline-start border (proposed `--amber-on-dark`; the toast's action colour, `:153`) and «⚠» first; chips white with ink text, the chosen one ink with a 2 px white ring; everything placed with `env(safe-area-inset-*)`, never over the piece's middle. Never the accent on the dark (2.01:1). White on the dark is at least 10:1 over any picture; never let the dark go below .72.
+- **Where the new look lives (ruling 30 c):** everything new stays inside the window. The three new names `--room-wall`, `--scrim-cam` and `--amber-on-dark` are set on the window's own selector `.pv-modal` (`styles.css:548`), **not in `:root`**; the neutral note is `.pv-modal .notice.is-neutral`; the progress bar is the window's own rule. So the «editor» chat edits no shared block for the look, and needs no wiring for it. The camera layer and the room drawing must sit inside `.pv-modal` so the names reach them. If the main chat later wants any of these site-wide, that is theirs.
+
+- **N1, the camera layer** (only this may sit on the camera picture): pills and the size bar on `rgba(22,24,29,.82)` (the value of `.stage-hint`, `styles.css:198`; proposed name `--scrim-cam`, set on `.pv-modal`), white 14 px 700; text pills radius 12, the one-line size pill fully round (radius 12 when it wraps to two lines), max width `calc(100% - 128px)` so it clears the «✕»; «✕» 44 px round on the same dark; the "lost" pill with a 4 px `#ffd27a` inline-start border (proposed `--amber-on-dark`, set on `.pv-modal`; the toast's action colour, `:153`) and «⚠» first; chips white with ink text, the chosen one ink with a 2 px white ring; everything placed with `env(safe-area-inset-*)`, never over the piece's middle. Never the accent on the dark (2.01:1). White on the dark is at least 10:1 over any picture; never let the dark go below .72.
 - **N2, the label pill:** white at .94, 12 px 700, `--ink-2` (7.9:1), for size-line labels and the labels of known-size things. The customer's own piece label may be accent text, only on a white pill.
-- **N3, the room drawing:** tokens only: wall `--room-wall` (= `--tone-warn-note`), floor `--line`, furniture `--tone-neutral-bg` with a 2 px `--ink-3` outline, soft parts `--card`, rulers and lines `--ink-2`; ruler numbers plain 12 px 700 `--ink-2` on the wall. On the cream wall: `--ink-2` 7.52:1, `--ink-3` 5.05:1. Never grey text on the floor band.
-- **N4, the progress bar:** the photo page's bar (`public/css/photos.css:121-122`) moved into the shared styles: 10 px, round, fill accent, width `min(240px, 70%)`; on the loading veil the empty track is `var(--line)` with a 1 px inner edge.
-- **`.notice.is-neutral`** (proposed): the strip of E7: `--tone-neutral-bg`, `--tone-neutral-ink`, 1 px `--line` border. Pink `.notice` stays for errors only.
+- **N3, the room drawing:** tokens only: wall `--room-wall` (= `--tone-warn-note`; set on `.pv-modal`), floor `--line`, furniture `--tone-neutral-bg` with a 2 px `--ink-3` outline, soft parts `--card`, rulers and lines `--ink-2`; ruler numbers plain 12 px 700 `--ink-2` on the wall. On the cream wall: `--ink-2` 7.52:1, `--ink-3` 5.05:1. Never grey text on the floor band.
+- **N4, the progress bar:** the window copies the values of the photo page's bar (`public/css/photos.css:121-122`) into a rule of its own inside `.pv-modal`; `photos.css` is left alone: 10 px, round, fill accent, width `min(240px, 70%)`; on the loading veil the empty track is `var(--line)` with a 1 px inner edge.
+- **`.pv-modal .notice.is-neutral`** (proposed; inside the window only, because `.notice` is site-wide, `styles.css:279`): the strip of E7: `--tone-neutral-bg`, `--tone-neutral-ink`, 1 px `--line` border. Pink `.notice` stays for errors only.
 - Reused as they are: `.btn`, `.btn-primary`, `.btn-sm`, `.btn-block`, `.chip`, `.swatch`, `.side-tab`, `.check`, `.muted.small`, `.share-dialog`, `.share-link-row`, `.card`, `.spinner-sm`, `POD.toast`.
 - One primary button per decision: the camera / room button in the window (plain on `/product`), «اطلبه بالمقاس ده» in the `/product` window, «اعمل الكود» in the code card, the copy button in the sheet, «جرّب تاني» on an error. On the `/design` and `/product` pages the new button is plain.
 - A busy button is never dimmed: full colour, spinner, label, `aria-busy="true"`, no taps.
@@ -361,8 +363,8 @@ Real phones are needed: none of the camera view can be proved on a computer. Tes
 
 **Every phone and computer**
 - All six products, every size, Arabic and English, 360 px and 1366 px; Arabic digits; no sideways scroll.
-- The piece's file: its own box equals the real size table to the millimetre, for every size.
-- A product outside the six, and the products that share the builders (mouse pad, coasters, magic mug, tumbler, engraved frame): exactly as today.
+- The piece's file: its own box equals the real-size table ("The six pilot products", part 1) to the millimetre, for every size.
+- A product outside the six, and the products that share the builders (mouse pad, coasters, magic mug, tumbler; and the engraved frame, which shares the laser builder with the panel): exactly as today.
 - Poster 30 × 40 and 45 × 60 really differ in the 3D view, the room and the camera.
 - The mat: no choices row anywhere. The mug: 440 ml in every place (button, line, 3D, room, camera bar).
 - A sold-out size and a sold-out colour.
@@ -381,7 +383,7 @@ Real phones are needed: none of the camera view can be proved on a computer. Tes
 - Slow mobile data: the bar moves; cancel in the middle leaves no error. Aeroplane mode at the tap.
 - The mat on a patterned carpet and on shiny tiles; the mug on a glass or glossy table.
 - A design with a large photo, and one with small Arabic text: sharp at arm's length.
-- With today's `camera=()` header, and after any change to it (M2).
+- With today's `camera=()` header, and after any change to it (M2, part 3).
 
 **Android that cannot** (no camera feature; Huawei without Google; Samsung Internet, Firefox)
 - The button reads «شوفه في أوضة» from the first paint: never the camera name, not even for a moment.
@@ -412,4 +414,4 @@ Real phones are needed: none of the camera view can be proved on a computer. Tes
 - **E-Q1.** The window's interface (E12) and the marker's name: post them on #323.
 - **E-Q2.** Where the `ar.*` words live: your own file loaded by the three pages (our advice), or `// ed:` in `public/js/i18n.js`?
 - **E-Q3.** Can the code and the copied link carry the size and colour without a new save (E11 point 6)?
-- **E-Q4.** Open technical points 2 to 14: tell us which change what she sees. Anything she would see differently from the pictures comes back to us as a picture first.
+- **E-Q4.** "Open technical points" 2 to 14 (part 1): tell us which change what she sees. Anything she would see differently from the pictures comes back to us as a picture first.

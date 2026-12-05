@@ -1,0 +1,227 @@
+# Check of the build note (handoff.md) before it goes to the main chat: «اعملها تاني» by piece (#337)
+
+Design QA reviewer, UI/UX account, 5 Dec 2026 (evening). Checked: `handoff.md` as it stood at 17:25 UTC (59,830
+characters, 64,670 bytes, 431 lines) against `cards.md`, `owner-answers.md`, `ux-spec.md` (section 10 over 1 to 9;
+section 11 left out), `rulings.md` 1 to 19, `qa-verdict.md`, `ds-check.md`, `ds-consistency.md`, `notes-G/F/H.md`,
+`img/`, `mock/pieces-shared.css/.js`, and today's `src/` and `public/` (last change `231ff6aa`). Nothing was edited,
+committed, pushed or posted.
+
+## Verdict: READY WITH FIXES
+
+The note is faithful to the four cards and to the "say if not" box, its words match the spec's keys and the pictures,
+and its "today" statements are true in today's code apart from four small slips (fix 15). It is not ready to send as it
+is, for three reasons: two rules contradict each other inside the note (fixes 1 and 2), two things in it are not covered
+by Management's yes and need his word first (fix 3), and a builder with only this note would hit several undefined
+places (fixes 4 to 12). All are changes to the text; none needs a new picture.
+
+**Size:** 170 characters are left under 60,000. The fixes add about 3,200. Cuts that pay for them are in fix 17.
+
+## The eight checks, in short
+
+| # | Check | Result |
+|---|---|---|
+| 1 | Only what Management approved, nothing left out | Every line of R0, R1, R3, R4 and the box's (a), (b), (c) is built somewhere in the note. R2 is kept out by words, but no rule keeps it out (fix 1). Open point 5 and the section "Outside this design" go beyond his yes (fix 3). Our readings are labelled, except three (fixes 5, 9, 10) |
+| 2 | "Today" statements | About 100 file-and-line citations read in today's tree; all true except 4 line or attribution slips (fix 15) and one missing fact (fix 4). The seven named points are all true (below) |
+| 3 | Words | Tables equal the spec's keys (script compare) and the 28 pictures opened. No «مورد», no plain «خامات» / "materials", no « · » inside an Arabic string. Gaps: fixes 5, 8, 9, 10, 11 |
+| 4 | Rights | Right as written: charge line Management only; «اعملها تاني» for Operations and Management (`orders.work` on the button, `production` on the route); Finance reads only. The storekeeper is not mentioned (fix 12) |
+| 5 | Pictures | All 99 cited frames exist as `.png`. The 28 opened show what the note says, including (b), (f), (g) and "r5-ops = r3-step" (same md5) |
+| 6 | States, refusals, `blanksOurs`, tests | `blanksOurs` is well defined. Four biggest cases present. Missing: fixes 1, 2, 6, 7, 13, 14 |
+| 7 | Warehouse chat's files, open points | Every open point has a recommendation. Who owns which stock change is not said file by file (fix 12) |
+| 8 | Secrets and customers' data | None: no sign-in words, keys, links, phone or real name in the note; `mock/` reads sign-ins from the environment only |
+
+The seven points asked for by name, all true today:
+- `stock.itemBack` (`src/stock.js:459`): turns every `use` move of the item that is not undone and not `custBack` into
+  waste (`:484-486`); takes no pieces; does not look at who pays. Called at `src/app.js:10382`.
+- `useForItem` (`:325`) returns nothing while `tookFor` is true (`:326`). `tookFor` is at `:320`, not `:321`.
+- `if (status === 'printed') delete it.redo` at `src/app.js:10438`.
+- `remakeCharge` at `src/accounting.js:276-281`, used at `:313-318`, `src/ledger.js:1193`, `src/wh-control.js:473`.
+- `REDO_KINDS` and `redoWhy` at `src/app.js:380-388`; the client's at `admin.js:4699`.
+- The shipped e-mail is passive (`src/notify.js:1029-1030`) and `test/notify-shipped.test.js:150` refuses
+  «عملنالك», «عملنا», "We made".
+- The remade piece's «طلبات جاهزة للشحن» card sends the item's full `quantities` (`src/app.js:9865-9877`).
+
+## Fixes
+
+Severity: high = fix before sending; medium = a builder would stop or build it wrong; low = small.
+"Note" = whoever writes handoff.md. Where a ruling is needed first, the owner of the ruling is named.
+
+### High
+
+1. **Names lists and photo sets are not kept out by any rule.** *Where:* part 2 ("when the picked item has more than
+   one piece, a field opens"), part 6, part 10, Server 1 ("required when the item has more than one piece") against
+   "Does not cover: until then a names list or a photo set keeps today's flow". *Problem:* 60 invitations with a names
+   list, or 36 photo prints, have more than one piece, so a builder opens the counters on them and the server demands
+   `pieces`; a names list with a size or colour column even has several lines (`src/app.js:2228-2235`), and a photo
+   set is priced from `item.photos`, not from line keys (`jobListCost`, `:12064`). *Change:* one sentence in part 2,
+   part 6, part 10 and Server 1 and 2: an item with a names list (`item.merge`) or a photo set (`kind: 'photoset'`)
+   gets no field and no `pieces`; today's whole-item flow, until R2. Add it to the test list. *Who:* note.
+
+2. **What the server does without `redoPieces`, and when the item has already moved, is not said; two test lines
+   contradict each other.** *Where:* Server 2; test list 12, 13 and 15. *Problem (a):* test 12 says the server refuses
+   "no pieces", and test 15 says `test/qa-5dec-pm.test.js` still passes; that test remakes a 5-piece item (M ×2,
+   L ×3) with no `redoPieces` (`:113`). Both cannot hold. *Problem (b):* "two people pressing together: the second is
+   refused" has no rule behind it. The listed checks (a line of the item, not more than ordered) all pass on the second
+   press. Today «مشاكل العملاء» sends no `from` (`admin-problems.js:639`), so the server changes nothing and answers
+   OK when the item is already back in the queue, and the problem is then marked solved; «عند المطابع والورش» sends no
+   `from` either (`admin-house-jobs.js:856`). *Change:* in Server 2 say (i) a request with no `redoPieces` for an item
+   of several pieces: refused, or the whole item as today; pick one, say it is our choice, and say which existing
+   tests then change; (ii) from «مشاكل العملاء» the item must still be finished or shipped, and at a check its job
+   must still be "back"; otherwise 409 and nothing changes. I recommend refusing in (i): a dashboard tab left open
+   from before the release would otherwise remake all 23 again, which is #330 itself. *Who:* note; chief of staff
+   for the choice.
+
+3. **Two things in the note are not covered by his yes and need his word before they reach the main chat.**
+   - *Open point 5* recommends that a piece remade while its order is shipped but not delivered becomes a new piece
+     of its own, and says "this changes QA #80's rule, so judge it". QA #80's rule is Management's (29 Nov), no card
+     asked him about it, and it changes what the customer sees. *Change:* say it is Management's to decide, not the
+     main chat's, and what the build does until he answers (today's rule, with the pieces named in today's lines).
+     One yes/no question to him when asking "send it?".
+   - *"Outside this design, found on the way"* (the split brackets, the amber at 4.2:1, the spoiled blank not charged
+     to the printer or workshop in the books) are new requests to the main chat. Ruling 15 (h) already says the first
+     goes "only with Management's OK", and his rule of 28 Nov covers the other two. *Change:* either name the three
+     in the "send it?" question so his OK covers them, or take the section out of the note (it also frees 1,060
+     characters).
+   - The same question carries the one line ruling 19 (a) promised him: the shipped e-mail for several pieces is
+     passive, not as the picture he saw.
+   *Who:* chief of staff.
+
+### Medium
+
+4. **`tookFor` blocks more than `useForItem`.** *Where:* Server 4, "What stands in the way today". *Problem:* after a
+   by-piece write-off 22 `use` moves are left, so `tookFor` stays true. It also gates the hand-over slip to the
+   printer or workshop (`src/warehouse-routes.js:1594` answers `whIssued`; `slipOpen`, `:1625`), the reserve
+   (`src/wh-issue.js:97`) and the issue (`:227`, `:258`), and `src/wh-control.js:656`, `:677`. So the slip of one
+   blank (part 8, point 1) and the "to buy" line he approved (the reserve feeds it) would not happen either.
+   *Change:* name these five places beside `useForItem`. *Who:* note.
+
+5. **`{list}` has no recipe, and the one given does not match the pictures.** *Where:* "Wording", first paragraph
+   ("`{list}` is the dashboard's line words (`qtyLineWords`)"); States table ("the colour once per group").
+   *Problem:* `qtyLineWords` joins colour and size with `SEP()` (`admin.js:11`): «أسود، M» and "Black · M". The
+   approved pictures read «أسود M ×١» and "Black M ×1" (r3, r13, r16, r12). The mock's `pickText` repeats the colour
+   on every line; the pictures' «أسود M ×١، XL ×٢» is a typed string. Nothing says what separates two colours
+   («أسود M ×١، XL ×٢، كحلي M ×١» reads as if XL and navy belong together). *Change:* give the recipe once: colour,
+   a space, size, « ×n»; lines joined by «، » / ", "; the colour said once for its lines; and the separator between
+   colours. Say it is ours. *Who:* UX designer for the rule, then note.
+
+6. **A second report on an item whose first remake is still being made has no state.** *Where:* part 6 States;
+   Server 2. *Problem:* the brief asked for "a remake of some pieces while others of the same item are still being
+   made". Her help stays open while a new piece is not delivered (`helpOf`, `src/app.js:514-515`) and a solved report
+   lets her open another. Management then presses «اعملها تاني» while the item is in the queue or at the printer or
+   workshop. Read in today's code, not run: the item's status is set back to "queued" or left as it is, no redo is
+   recorded (`:10410` needs "printed" or "shipped"), and the problem is still marked solved with the "we are making it
+   again" e-mail. With whole-item remakes that was harmless; by piece, her XL ×2 would never be made.
+   `remake.refused` does not fit ("press and choose again" cannot work until the first remake is checked).
+   *Change:* a ruling and one line: either the new pieces join the running remake while it is not sent yet, or the
+   step is refused with words that say why. Label it ours. *Who:* UX designer and chief of staff, then note.
+
+7. **"The 21 good ones count as done and wait on the shelf" has no server side.** *Where:* part 10, "A first
+   making"; Server. *Problem:* the item stays unfinished until the 2 come back, and an order's shelf is taken only
+   when one of its items is finished (`settleShelf`, `src/app.js:6621-6631`). Nothing says where the 21 are recorded
+   as fine, whether the order takes its shelf then, or that the first trip's charge for 23 stays. *Change:* an open
+   point with a recommendation (mine: the item is finished only when every piece is fine, as today; the good count is
+   kept on the item for `remake.rest`; the order takes its shelf at that first check). *Who:* note; chief of staff.
+
+8. **Part 10 describes one dialog; there are three, each with its own words, and two were not drawn.** *Where:*
+   part 10 "New" and "States"; the line under the `remake` word table. *Problem:* "today's reason box
+   (`house.redoWhy`)", "today's `house.redoNeed`" and "the button keeps «فيه مشكلة: يتعاد»" are true only for the
+   check card in «الإنتاج» (r18). «عند المطابع والورش» has `hj.bad.title`, `hj.bad.note` / `hj.bad.notePlan`,
+   `hj.bad.label`, `hj.bad.empty` and the buttons «رجّعها للإنتاج» / «رجّعها تتبعت تاني»
+   (`i18n-admin-house-jobs.js:198-204`); a plan's part has `plan.redo` «فيها مشكلة» and `plan.redoAsk`
+   (`i18n.js:1866-1868`). The toasts are not mentioned at all (`house.redoSaid`, `hj.done.redo`, `hj.done.jobRedo`).
+   The refusal names the button to press again: on the report it is `prb.a.remake` (`admin-problems.js:241`), not
+   `prb.remakeOk`; at «عند المطابع والورش» it is `hj.a.bad` «فيها مشكلة»; at a plan's part `plan.redo`. *Change:* a
+   three-row table (screen, today's title, label, empty-reason words, button, toast, the button named in the
+   refusal), and one line that only the first was drawn. *Who:* note.
+
+9. **The remade piece's shipping card: a wrong quote, a packing list that is not there, and singular words.**
+   *Where:* "Changed since the pictures" (c); part 11. *Problem:* the comment "so the packer packs them all" is at
+   `src/app.js:9892`, on the ordinary order's card, not at `:9863-9878`. The remade piece's card has no packing-list
+   button today (`admin.js:2043` shows only «سجّل إنها اتشحنت»), so "its packing list" would be new. The dashboard's
+   own words are singular («القطعة الجديدة (اتعملت تاني بعد مشكلة)», «سجّل إنها اتشحنت», `i18n.js:2416-2420`) and the
+   order panel's row has no place for a list (`admin.js:3284`). *Change:* correct the line; drop "its packing list"
+   or say it is new and not drawn; say whether `again.*` stays singular for several pieces (ours) and where the list
+   goes in the panel's row. *Who:* note; UX designer for the words.
+
+10. **Her «القطع الجديدة» card has no words for "shipped" and "delivered" with several pieces.** *Where:* part 3,
+    point 3 and "States: delivered". *Problem:* the row is `{name} ({list}): {state}`; the note gives
+    `help.again.makingMany` and `readyMany`, then falls back to today's `help.again.shipped` / `help.again.delivered`,
+    which say «القطعة الجديدة اتشحنت يوم…» under the heading «القطع الجديدة». Only `r12-card-shipped-one` was drawn.
+    *Change:* two keys in the pattern he approved for the item's line («القطع الجديدة اتشحنت يوم {date}» / «القطع
+    الجديدة وصلت يوم {date}»), labelled ours and not drawn; or say plainly that the singular stays. *Who:* UX
+    designer, then note.
+
+11. **Two pieces on her page read «٢ قطعة».** *Where:* "Wording", first paragraph. *Problem:* the note promises
+    «قطعة واحدة / قطعتين / ٣ قطع / ١١ قطعة» from `PODAftercare.piecesText`, which has three forms and no dual
+    (`i18n-aftercare.js:233-237`, keys at `:128-130`). `track.now.againMakingMany` «بنعمل القطع الجديدة ({pieces})»
+    would say «(٢ قطعة)». The writing guide asks for all four forms. *Change:* say her page needs the dual for
+    `{pieces}` (a fourth key, or `POD.plural`). The e-mails are fine (`arCount`, `src/notify.js:93`). *Who:* note.
+
+12. **Who owns which stock change, and what the storekeeper sees, is not said.** *Where:* the first paragraph; open
+    point 7; "Today, in short". *Problem:* "the stock change is in the Warehouse chat's files" covers four different
+    places: `src/stock.js` (`itemBack`, `useForItem`, `tookFor`: a shared file the Warehouse chat may edit with care,
+    `docs/handoff/warehouse.md:64`, also named in the Accounting brief); the Warehouse chat's own `src/wh-issue.js`,
+    `src/wh-house.js`, `src/wh-control.js`, `src/warehouse-routes.js` (reserve, issue, slip, return note, and the
+    blank-short answer of Server 6); `whUseArgs` / `whJobArgs`, which sit in the main chat's `src/app.js` marked
+    `// wh:`; and `src/accounting.js`, `src/ledger.js`. *Change:* list them by owner in open point 7, and add one line
+    on rights: the storekeeper has no access to «مشاكل العملاء» or the step and sees only the smaller counts on the
+    reserve, the issue note, the hand-over slip and the "to buy" list. *Who:* note.
+
+### Low
+
+13. **Three small states of the charge line.** Nothing chosen: the line is hidden (r9-noneend; designer G's call,
+    notes-G). No printer or workshop known (`madeBy` null): `{house}` is `house.paysHouseAny`, as `paysField` does.
+    Packs at our cost: say whether `{n}` counts packs or copies (`jobListCost` counts copies). *Where:* part 6,
+    point 7. *Who:* note.
+
+14. **The maker's message when the kind says nothing.** Kind `other` gives «المشكلة: حاجة تانية», and her note may
+    not go. A remake from «مشاكل العملاء» recorded before #334 has no kind, only a reason that holds her note.
+    *Change:* say `T.redoWhy` is left out in both cases (ours). *Where:* part 8, point 3. *Who:* note.
+
+15. **Line and reference slips.** `tookFor` is `src/stock.js:320` (note: `:321`). `qty.piece` is
+    `i18n-aftercare.js:130` (note: `:128-129`). `formHtml` ends at `:354` (note: `:357`). "rulings.md (1 to 17)" in
+    the order of authority leaves out ruling 19, which the note cites three times: write "1 to 17 and 19". "Branch at
+    `c3dd0b7e`" is several commits old: put the commit of the day it is sent. In (e), "1,380" is the test's typed
+    first making (23 × 60), while the note's own story prices a shirt at 70 (1,610): say so in four words. Her page
+    already has `.qty-dot` (`public/css/aftercare.css:95`), so the field need not bring its own. "What must not
+    change" keeps QA #326's statement line while open point 11 recommends changing it for a remake: add "except open
+    point 11". *Who:* note.
+
+16. **The hand-over format asks for the QA verdict in one line** (`docs/uiux/reference/handoff-to-main.md`). Add to
+    "Checked before sending": design QA pass with fixes, all fixed (spec section 10, ruling 17); consistent after
+    fixes (ruling 14). Also say where `remake.refused` lives: today the dashboard shows the server's own sentence
+    (`admin-problems.js:587`), and the `remakePieces` row is empty. *Who:* note.
+
+17. **Size: cuts that pay for the fixes (about 3,300 characters).** "Outside this design" if fix 3 takes it out
+    (1,060). "Wording rules this file keeps" (290; CLAUDE.md says it). The quoted "Your decision also covers"
+    paragraph in "The cards as he read them" replaced by "cards.md, lines 50 to 62; each item is built in parts 2 to
+    10" (about 950). The card table's third column, which the next section repeats (about 500). The first paragraph of
+    "Pictures", already said in "The cards as he read them" (about 250). "Not built (dropped after QA): …" (110).
+    Count again after editing: `wc -m` must stay under 60,000. The file is 64,670 bytes; GitHub's limit is 65,536, so
+    if it turns out to count bytes there are about 860 left for the footer. *Who:* note.
+
+## Pack words (not a fix; for the UX designer to look at once)
+
+In one step `remake.ofPacks.few` reads «من ٣ باكوهات» while the total and the button take `gift.unit.pack.few`
+«٣ باكو» (`i18n-gifts.js:54-57`: «٢ باكو», not «باكوين»). Both are as the spec has them; one plural would read better.
+
+## What I checked and how
+
+- **Against the cards:** each line of R0 (six steps, the three boxed points, the nine "also covers" lines), R1
+  (four steps, three "also covers"), R3 (four lines and the e-mail), R4 (two lines, three "also covers") and "Not
+  drawn" traced to a part of the note. Nothing approved is missing.
+- **Words:** a script compared every row of the note's word tables with `ux-spec.md` sections 5 and 10. All equal;
+  the only differences are the four added keys of (g) and (h), which the note labels as ours, and the dropped keys.
+  A second script looked for « · » inside Arabic strings, «مورد», "supplier", plain «خامات», "materials", «محل»,
+  cash on delivery, links, e-mail addresses and phone numbers: none.
+- **Code:** about 100 citations read with the files open: `src/app.js` (33 places), `src/stock.js`,
+  `src/accounting.js`, `src/ledger.js`, `src/wh-control.js`, `src/roles.js`, `src/plans.js`, `src/dispatch.js`,
+  `src/notify.js`, `public/js/admin.js` (18), `admin-problems.js`, `admin-house-jobs.js`, `i18n-help.js`,
+  `i18n.js`, `order.html`, `admin.html`, three style files, and the three tests named. Extra reading for fixes 2, 4,
+  6, 7: `src/warehouse-routes.js`, `src/wh-issue.js`, `settleShelf`, `test/qa-5dec-pm.test.js:85-140`.
+- **Pictures:** a script checked all 99 cited names in `img/`. Opened 28: r2-report, r3-step, r3-stepend, r4-usend,
+  r5-opsend, r6-mug, r7-packs, r8-short, r8-shortend, r9-noneend, r9-refused, r11-error, r11-packs, r12-card-many,
+  r12-card-shipped-one, r12-item-many, r12-email-answered-many (en), r12-email-shipped-many (ar), r13, r14-message
+  (ar, en), r16-check (ar, en), r17-second, r18-step, r18-card, r18b, r18b-step. The other frames were not opened.
+- **Not done:** nothing was run (no server, no tests); the statements in fixes 2 and 6 about what the server does
+  today are from reading the code. No Playwright measuring: this is a check of the note, and the design itself was
+  measured in `qa-verdict.md`. Context7 could not connect (proxy 403) and no library fact was needed.

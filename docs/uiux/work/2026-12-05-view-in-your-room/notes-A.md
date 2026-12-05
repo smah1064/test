@@ -220,3 +220,20 @@ The camera frames (v6–v10) were not touched in this round: nothing in them cha
   - `addProgress` now reads `ar.loading` and `ar.pct` (same call);
   - `addSizeLines` has the S3 pill rule (same call).
 - `win-shared.css`: one new rule, `#ar-loading .ar-progress { background: var(--line); box-shadow: inset 0 0 0 1px #c9ced8; }`.
+
+## The button on /product on a computer (ruling 30a, 5 Dec 2026)
+
+- **Frames:** `img/v1-ar-1366.png`, `img/v1-en-1366.png` (script: `mock/a-window.js v1pp`). Today's `/product?id=poster`
+  (the framed poster, the same product as v1-ar-360), nothing else changed. The button is the approved one from card
+  V1 / v24: `.btn.btn-block` (plain, white), the cube icon, 44 px high, the full width of the photo column, placed
+  right after `#pp-gallery` (the small photos), 20 px under them (the column's 10 px gap + 10 px, as v24). **No sub-line**
+  (phones only). The words are `ar.btnRoom`: «شوفه في أوضة» / "See it in a room", because a computer has no camera
+  view (V1 step 8, QA M1); the phone name «شوفه في مكانك» never shows on a computer.
+- **Measured at 1366 × 768:** photo 79–753, small photos 763–851, button 871–915 (44 px). The page is 1366 wide
+  (no sideways scroll), no console errors. Text #171a21 on white: about 17 : 1.
+- **What I saw:** nothing collides, but on the first view of a 1366 × 768 screen the small photos already sit at the
+  fold (763) and the button is below it (871); in a real browser, with its own bars, the view is shorter still.
+  So both frames are shown scrolled by 171 px to the button (the header stays on top, the title under it).
+- **The one alternative (not approved, for the coordinator):** `img/v1-alt-ar-1366.png` (`v1alt`): the same button
+  in the text column, 12 px under the two choices («صمّم من الصفر», «اختار تصميم جاهز»), 551–595, so it is seen on the
+  first view; the gallery stays whole with its photo. Phones keep v24 (under the small photos) either way.

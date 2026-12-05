@@ -71,3 +71,18 @@ again (`remake.whichNames`, `remake.whichPhotos`), the photos hint names them (�
 - **The plural is «أسماء» / «الأسماء» everywhere, as the site says today** (`buy.names.*`, the maker's message, the
   file labels), never «أسامي» beside it on one screen. So: «أنهي أسماء فيها المشكلة؟», «أنهي أسماء تتعمل تاني؟»,
   «الأسماء: …». The frames that show the word are re-shot in the same round as the legend change.
+
+## 21. After the QA verdict on R2 (qa-verdict-r2.md: pass with fixes; 5 Dec 2026, about 19:45 Cairo time)
+
+a. **One rule for copies.** A bracket after a photo's number means that photo's copies, and shows only when it is
+   more than 1 («١٢ (نسختين)» = two copies of photo 12). The total of copies appears only in the total line
+   («هتتعمل تاني: صورتين (نسختين) من ٣٦»). So the hint in r25 and r29-thumb reads «العميل اختار: الصور ٧، ١٢».
+b. **«أسماء» in the spec's key tables too** (§11.5 and "Wording after the frames"): ruling 20 covers the tables the
+   main chat builds from, not only the frames.
+c. **Pre-fill stays.** Management's ticks and copies start from what the customer chose (she saw the print). "Starts
+   at 1" applies only to a photo Management ticks newly, and at the check. The build note says so.
+d. **The build note for R2 must say:** today the dashboard gets no names at all once an item has shipped (not only
+   "the first 200"), so the names of a shipped item have to reach it.
+e. The five should-fixes are done as the verdict says (names never break mid-name; «، » between Arabic names in the
+   English line too; r23's report at its «بتتعمل تاني» step; one failed thumbnail, photo 21; r27-end re-shot as its
+   own frame).

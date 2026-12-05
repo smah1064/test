@@ -1,6 +1,6 @@
 Build notes for #323, part 1 of 3: the head and what both chats share
 
-Part 2 (`handoff-2-editor.md`) is for the «editor» chat: Part E with the states, the words, the parts and the tests. Part 3 (`handoff-3-main.md`) is for the main chat: Part M.
+Part 2 (`handoff-2-editor.md`) is for the «editor» chat: Part E with the states, the words, the parts and the tests. Part 3 (`handoff-3-main.md`) is for the main chat: Part M. Steps E1 to E13 are in part 2 and steps M1 to M8 in part 3; the shared tables ("States, screen by screen", "Words", "Parts and tokens", "Accessibility the build must meet", "Test list, with the hardest cases per phone family") are in part 2, once.
 
 **Management's OK to send:** [to be filled in when given]
 
@@ -10,21 +10,21 @@ Part 2 (`handoff-2-editor.md`) is for the «editor» chat: Part E with the state
 
 **Approved by Management:** "A. Yes for all and make the sample photo room" (5 Dec 2026, 19:02 Cairo), in answer to cards V1 to V4 (`docs/uiux/work/2026-12-05-view-in-your-room/sheets/`, 33 pages; their text is `cards.md`), each with our recommendation. The question put to him: "V1, V2, V4 yes or no; V3 a, b or c", recommended "Yes to all three; b for V3".
 
-| Card | Management's decision | What it means for this file |
+| Card | Management's decision | What it means for the build |
 |---|---|---|
 | V1 | Yes: two names for the button | «شوفه في مكانك» / “View in your room” where the phone can show the piece through its camera; «شوفه في أوضة» / “See it in a room” everywhere else |
 | V2 | Yes: change the size inside the camera view on Android | Size buttons inside the camera view (Android with Chrome only); other choices one tap out |
 | V3 | **b**: the drawn rooms with the warmer cream wall | Build the drawn rooms with the cream wall. **"b now, c later" stays open:** c (photo rooms) is **not approved** |
 | V4 | Yes: the editor's code and «انسخ رابط تصميمك» save a private link, like «مشاركة» | A second way into today's «مشاركة» link; «مشاركة» itself unchanged |
-| "make the sample photo room" | One sample picture approved (the living room, up to three tries, up to 36 credits, that batch only) | **Nothing to build.** It was made for him to look at (`photo-room-sample.md`, 1 try, 12 credits). See "What his yes does not cover" |
+| "make the sample photo room" | One sample picture approved (the living room, up to three tries, up to 36 credits, that batch only) | **Nothing to build.** It was made for him to look at (`photo-room-sample.md`, 1 try, 12 credits). See "What his yes does not cover" (part 1) |
 
 His earlier words on #323, which this design answers: "1. Yes build it in house , but need it to be best quality and rich. 2.keep the 6 pilot products for now, will add more later. 3. Yes" and "Yes include all 5" (the five rich items: size lines, change and look again, a room for every phone, the code for computers, the product page).
 
-**Task:** 2026-12-05-view-in-your-room · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-view-in-your-room/` (pictures `img/`, the sheet he read `sheets/`, the drawing code `mock/`). Order of authority: this file > `cards.md` (as he read it) > `owner-answers.md` > `rulings.md` (1 to 29) > `ux-spec.md` section 12, then 11, then 1 to 10 > `qa-verdict.md` > `ds-consistency.md` > `ds-check.md` > `notes-A.md`, `notes-B.md` (in each, the latest "Fixes after…" section wins) > `mock/`. Where a picture and this file differ, see "Pictures that differ from this file".
+**Task:** 2026-12-05-view-in-your-room · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-view-in-your-room/` (pictures `img/`, the sheet he read `sheets/`, the drawing code `mock/`). Order of authority: `handoff.md` and its three parts > `cards.md` (as he read it) > `owner-answers.md` > `rulings.md` (1 to 30) > `ux-spec.md` section 12, then 11, then 1 to 10 > `qa-verdict.md` > `ds-consistency.md` > `ds-check.md` > `notes-A.md`, `notes-B.md` (in each, the latest "Fixes after…" section wins) > `mock/`. Where a picture and these notes differ, see "Pictures that differ from these notes" (part 1).
 
 **What changes for whom.** A customer deciding on a wall piece, a prayer mat or a mug can see it at its real size before paying in advance for a piece made only for her: through her phone's camera where the phone can do it, and in a drawn room at true scale on every other phone and on computers. She can change the size and look again, and a computer shows a code that opens the same piece on her phone. Nothing changes for staff, the dashboard, the cart, checkout, prices or emails.
 
-**QA verdict:** pass with fixes (`qa-verdict.md`); every must-fix and should-fix item was done and re-confirmed (the verdict's own M1 to M8, S1 to S12 and R1 to R4, ruling 28; those are not the steps of Part M below).
+**QA verdict:** pass with fixes (`qa-verdict.md`); every must-fix and should-fix item was done and re-confirmed (the verdict's own M1 to M8, S1 to S12 and R1 to R4, ruling 28; those are not the steps M1 to M8 of Part M, part 3).
 
 ## The six pilot products
 
@@ -43,17 +43,17 @@ Real sizes the model and the room must show (cm):
 
 | Piece | Width × height × depth |
 |---|---|
-| `poster` | the **picture** is 30 × 40 or 45 × 60. The frame's outside size and depth are **not measured** (see "Two sizes to measure") |
+| `poster` | the **picture** is 30 × 40 or 45 × 60. The frame's outside size and depth are **not measured** (see "Three numbers to measure with a tape before the build", part 1) |
 | `canvas` | 30 × 45, 40 × 60, 60 × 90; 4 cm deep (`CANVAS_DEPTH_IN`, `src/products.js:3580`) |
 | `canvaswide` | 45 × 30, 60 × 40, 90 × 60; 4 cm deep |
 | `calligraphypanel` | 40 × 80, 60 × 120; 1.8 cm thick (`depthIn: 0.71`, `:3697`) |
 | `prayermat` | 65 × 115; 0.8 cm thick (`depthIn: 0.3`, `:3634`) |
 | `mug`, 325 ml | body 8.3 wide, 9.7 tall, without the handle (`diameterIn: 3.25, heightIn: 3.8`, `:3603`) |
-| `mug`, 440 ml | **not measured** (see "Two sizes to measure") |
+| `mug`, 440 ml | **not measured** (see "Three numbers to measure with a tape before the build", part 1) |
 
 ## Which phone gets what
 
-One button, two names, never a promise the phone can't keep. Library facts in this table were checked on 5 Dec 2026 against the current documentation by the Research chat (their report on #323) and by us for `ux-spec.md` section 7; they are marked [R] and [S]. Anything else about a library or a browser in this file is **to confirm against current documentation by the builder (Context7)**: we could not reach Context7 while writing this.
+One button, two names, never a promise the phone can't keep. Library facts in this table were checked on 5 Dec 2026 against the current documentation by the Research chat (their report on #323) and by us for `ux-spec.md` section 7; they are marked [R] and [S]. Anything else about a library or a browser in these notes is listed under "Open technical points" (part 1) and is **to confirm against current documentation by the builder (Context7)**: we could not reach Context7 while writing this.
 
 | Where she is | The button reads | What it opens |
 |---|---|---|
@@ -76,18 +76,18 @@ Rules behind the table:
 
 | Part | Who | Files |
 |---|---|---|
-| Everything inside the window, on all three pages: the button in the footer, loading, the camera view and its layer, the strips, the errors, size lines, the choices row, the tab «في أوضة» and the rooms, the colour note, the code panel, the in-app sheet | **«editor» chat** | `public/js/preview.js`, `public/js/preview3d.js`, its own new modules, the window's part of `public/css/styles.css`, `public/editor.html` |
+| Everything inside the window, on all three pages: the button in the footer, loading, the camera view and its layer, the strips, the errors, size lines, the choices row, the tab «في أوضة» and the rooms, the colour note, the code panel, the in-app sheet | **«editor» chat** | `public/js/preview.js`, `public/js/preview3d.js`, its own new modules, the window's part of `public/css/styles.css` (the new colours, the neutral note and the progress bar are all set inside the window's own selector `.pv-modal`: no shared block is edited, ruling 30 c), `public/editor.html` |
 | The 3D models at their real size, and the piece's file for the camera | **«editor» chat** | `public/js/preview3d.js` (#323 said "the main chat fixes" the poster's size: that file is now the editor's) |
 | The editor: passing the size to the window; «اعمل الكود»; «انسخ رابط تصميمك»; opening the window from a scanned code | **«editor» chat** | `public/js/editor.js` |
-| The words (`ar.*`) | **«editor» chat** writes them; where they live is question E-Q2 | an editor-owned file, or `// ed:` in `public/js/i18n.js` |
+| The words (`ar.*`) | **«editor» chat** writes them; where they live is question E-Q2 (part 2) | an editor-owned file, or `// ed:` in `public/js/i18n.js` |
 | The camera library stored on the site; the page's security rules; the camera permission | **main chat** | `public/vendor/`, `src/security.js` |
 | `/design`: the second button, the sub-line, feeding the window, the link | **main chat** | `public/design.html`, `public/js/design.js`, page CSS |
 | `/product`: the button, the window for the first time, the design used, «اطلبه بالمقاس ده» | **main chat** | `public/product.html`, `public/js/product.js`, page CSS |
-| The private link on the server | **main chat** (nothing new is needed if today's route is reused as designed: M5) | `src/app.js` |
-| The switch that keeps it off until it is tested on real phones | **main chat** (M7; our recommendation, the design has none) | `src/app.js` |
+| The private link on the server | **main chat** (nothing new is needed if today's route is reused as designed: M5, part 3) | `src/app.js` |
+| The switch that keeps it off until it is tested on real phones | **main chat** (M7, part 3; our recommendation, the design has none) | `src/app.js` |
 | Measuring the poster's frame and the 440 ml mug | Management / staff | a tape measure |
 
-Suggested order, so nobody waits: (1) main: M1, M2 and M7 (the library, the security rules, the camera test, the switch); (2) editor: E1 to E3 and E8 to E11 (the window's new parts, real size, the sheet, the rooms, the code, the private link: nothing in them needs the library); (3) editor: E4 to E7 (loading, the two camera views, coming back, errors); (4) main: M3 and M4 once the editor chat has posted the window's interface (E12) on #323.
+Suggested order, so nobody waits (steps E1 to E13 are Part E, in part 2; steps M1 to M8 are Part M, in part 3): (1) main: M1, M2 and M7 (the library, the security rules, the camera test, the switch); (2) editor: E1 to E3 and E8 to E11 (the window's new parts, real size, the sheet, the rooms, the code, the private link: nothing in them needs the library); (3) editor: E4 to E7 (loading, the two camera views, coming back, errors); (4) main: M3 and M4 once the editor chat has posted the window's interface (E12) on #323.
 
 ## What his yes also covers
 
@@ -110,7 +110,7 @@ From the cards as he read them (`cards.md`, "Your yes also covers"):
 - **How high pieces hang:** centred over the sofa or the bed, the piece's middle at about 150 cm from the floor, never less than 25 cm above the sofa's back or the headboard.
 - **Size lines stay on the piece in the room; a size or colour change redraws the room at once.**
 - **On a phone the drawing keeps a fixed height** so a small poster stays readable; the words and choices scroll under it.
-- **Two sizes need a tape measure before the build** (next section).
+- **Two sizes need a tape measure before the build** (his card's words; with the frame's depth they are three numbers: "Three numbers to measure with a tape before the build", part 1).
 - **The private link works like «مشاركة»:** only someone with the link can open it; a guest gets the same robot check; too fast or a failed check shows today's messages; the phone opens the same piece, size and colour, and a phone that can't show the camera view shows the room.
 
 ## What his yes does not cover
@@ -123,16 +123,16 @@ From the cards as he read them (`cards.md`, "Your yes also covers"):
 - **Anything of ours inside Apple's screen.**
 - **A choice of canvas depth** (there is none: always 4 cm).
 - **A dashboard control, a help text, an email:** none designed.
-- **Not drawn, told to him as such:** Apple's own screen; a real camera picture; the mug placed on a table in the camera view; the three messages `ar.camera`, `ar.prepFailed` and no internet (they use the camera-error layout); the real-looking materials and the sharpest print (E3 point 4).
+- **Not drawn, told to him as such:** Apple's own screen; a real camera picture; the mug placed on a table in the camera view; the three messages `ar.camera`, `ar.prepFailed` and no internet (they use the camera-error layout); the real-looking materials and the sharpest print (E3 point 4, part 2).
 
-## Two sizes to measure with a tape before the build
+## Three numbers to measure with a tape before the build
 
-Management was told once (ruling 8, card V3). Nobody has measured them; do not invent centimetres.
+Two things, three numbers: the poster frame's outside size, the poster frame's depth, and the 440 ml mug. Management was told once about the two things (ruling 8, card V3); the frame's depth was added by ruling 29 f. Nobody has measured them; do not invent centimetres.
 
 | Not measured | Until it is measured, the build shows | When the number arrives |
 |---|---|---|
-| **The poster frame's outside size** (the frame's width round the picture), **and its depth from the wall** (added by ruling 29 f: today's depth is a placeholder too) | "Real size" is the **picture's** size everywhere: the size lines, the size pill and the caption say 30 × 40 or 45 × 60. The frame is a band of about 2 cm with no label, in the 3D view, the camera view and the room | Enter it as data: the frame is drawn at its true width and depth. Whether the outside size is then also said in words is a wording change: ask us |
-| **The 440 ml mug** (body width, height without the handle) | The camera view is for the 325 ml mug only: with 440 ml chosen the button reads «شوفه في أوضة» with `ar.mug440cam`; the 3D tab shows the mug with no size lines and no tick; the desk draws the 325 ml mug with `ar.mug440`; the camera's size bar shows 325 ml only | Enter it as data: the 440 ml mug is drawn, captioned and shown in the camera like the 325 ml one, and `ar.mug440`, `ar.mug440cam` are no longer shown |
+| **1. The poster frame's outside size** (the frame's width round the picture) and **2. the poster frame's depth** from the wall (added by ruling 29 f: today's depth is a placeholder too) | "Real size" is the **picture's** size everywhere: the size lines, the size pill and the caption say 30 × 40 or 45 × 60. The frame is a band of about 2 cm with no label, in the 3D view, the camera view and the room | Enter it as data: the frame is drawn at its true width and depth. Whether the outside size is then also said in words is a wording change: ask us |
+| **3. The 440 ml mug** (body width, height without the handle) | The camera view is for the 325 ml mug only: with 440 ml chosen the button reads «شوفه في أوضة» with `ar.mug440cam`; the 3D tab shows the mug with no size lines and no tick; the desk draws the 325 ml mug with `ar.mug440`; the camera's size bar shows 325 ml only | Enter it as data: the 440 ml mug is drawn, captioned and shown in the camera like the 325 ml one, and `ar.mug440`, `ar.mug440cam` are no longer shown |
 
 ## Pictures
 
@@ -141,6 +141,7 @@ All in `img/`, PNG, scale 2. Phones 360 wide, computers 1366. (`cards.md` names 
 | File | Shows |
 |---|---|
 | `v1-ar-360` | BEFORE: the editor's window, 3D tab, poster |
+| `v1-ar-1366`, `v1-en-1366` | AFTER: `/product` on a computer: the button under the small photos, no sub-line (drawn after his yes, ruling 30 a) |
 | `v2-ar-1366` | BEFORE: `/design`, poster |
 | `v3-ar-360` | BEFORE: `/product`, canvas |
 | `v4-ar-360`, `v4-en-360`, `v4-ar-1366`, `v4-en-1366` | The 3D tab: size lines, tick, button, colour note, choices |
@@ -168,31 +169,31 @@ All in `img/`, PNG, scale 2. Phones 360 wide, computers 1366. (`cards.md` names 
 | `v25-ar-360`, `v25-en-360`, `v25-ar-1366`, `v25-en-1366` | `/product`: the window, «اطلبه بالمقاس ده» |
 | `v26-ar-1366`, `v26-en-1366` | `/product` on a computer: room and code |
 
-**Pictures that differ from this file (build what this file says):**
+**Pictures that differ from these notes (build what the notes say):**
 1. Every room picture except `v14-warm` shows the grey wall. He chose the cream wall for all rooms.
-2. `v4`: the 3D size lines run round the frame's outer edge. Build them on the picture's edges (E3).
+2. `v4`: the 3D size lines run round the frame's outer edge. Build them on the picture's edges (E3, part 2).
 3. The camera pictures are drawn stand-ins; the codes point to a test copy; `v4-tabs7` un-hides tabs.
-4. `v25`, `v26`: the colour note names «ألوان الطباعة», a tab the product page's window does not have ("Our readings" 1).
+4. `v25`, `v26`: the colour note names «ألوان الطباعة», a tab the product page's window does not have ("Our readings" 1, part 1).
 5. `v14-photo-ar-360`, `v14-photo-en-360` (+ `-whole`), `v14-compare-ar-360` and `img/photo-room/living-sample-try1.jpg` are the **sample of option c, made for him to look at only. Do not build from them.**
 
 ## Our readings (not on the cards)
 
-Things the cards did not say, or that today's code made us settle. **They are ours, not Management's.** Six of them were put to the chief of staff and ruled on 5 Dec 2026 (`rulings.md`, ruling 29, a to f): each is marked below. The rest are small build readings. Tell us on #323 if any is wrong.
+Things the cards did not say, or that today's code made us settle. **They are ours, not Management's.** Six of them were put to the chief of staff and ruled on 5 Dec 2026 (`rulings.md`, ruling 29, a to f), and two more (8 and 14) after the notes were checked (ruling 30, a and b): each is marked in the list. The rest are small build readings. Tell us on #323 if any is wrong.
 
 1. **The colour note on the product page.** That window has only «ثلاثي الأبعاد» and «في أوضة», so "check them in «ألوان الطباعة»" would point to a tab that is not there. There the note is its first two sentences only: «ده بيوريك المقاس والمكان. النور بيغيّر الألوان.» / "This shows the size and the place. Light changes colours." (`ar.colourNote.short`). The full line shows on `/design` and in the editor. `v25` and `v26` show the full line. No tab is added to that window. *Ruled by the chief of staff, ruling 29 a.*
 2. **The button's name is decided once per page view** (1 second at most, then «شوفه في أوضة»). *Ruled by the chief of staff, ruling 29 d.*
 3. **`ar.hard` is for the four wall pieces.** Its words are about walls; for the mat and the mug the moving hint stays. *Ruled by the chief of staff, ruling 29 c.*
 4. **`ar.placed` shows until she has moved the piece once.** *Ruled by the chief of staff, ruling 29 d.* The "back" strip stays until she taps «بصّ تاني», changes tab or closes the window (a build reading, not ruled).
 5. **Thirty seconds with nothing arriving** counts as "could not get your piece ready". *Ruled by the chief of staff, ruling 29 d.*
-6. **The product page's sample design** is one fixed design per pilot product, kept as data, falling back to the first design in the page's ready grid (M4 point 5): "its own main photo's design" does not resolve for three of the six products in today's catalogue. *Ruled by the chief of staff, ruling 29 b.*
+6. **The product page's sample design** is one fixed design per pilot product, kept as data, falling back to the first design in the page's ready grid (M4 point 5, part 3): "its own main photo's design" does not resolve for three of the six products in today's catalogue. *Ruled by the chief of staff, ruling 29 b.*
 7. **A link from a code or the sheet opens the window by itself**, never the camera; one marker name on the three pages.
-8. **`/product` on a computer:** the button under the small photos, no sub-line (the spec gives the sub-line to phones only; no picture of that page at 1366 shows the button).
+8. **`/product` on a computer:** the same approved button, under the small photos, with no sub-line (the spec gives the sub-line to phones only). It has its picture: `img/v1-ar-1366.png` and `img/v1-en-1366.png`, drawn after his yes; it is the computer's view of the button he approved on a phone in card V1, and he is shown it when he is asked for his OK to send. *Ruled by the chief of staff, ruling 30 a.*
 9. **The editor's code is made again when the design, size or colour changed.** *Ruled by the chief of staff, ruling 29 d.*
 10. **Other answers of the share route** are shown in the server's own words.
 11. **`ar.noAr` shows only on a phone that cannot open the camera view**, not on computers and not for the 440 ml mug. *Ruled by the chief of staff, ruling 29 d.*
 12. **The poster's size lines sit on the picture's edges** (a build reading, not ruled). **The frame's depth joins the two tape measurements.** *Ruled by the chief of staff, ruling 29 f.*
 13. **The scanned phone opens a copy** in the editor, with today's toast `share.loaded` under the window, and keeps it as a draft there, as «مشاركة»'s link does today. No new words.
-14. **A switch, built off** (M7): the design has none.
+14. **A switch, built off** (M7, part 3): our recommendation to the main chat. It is not on the cards. Management is told when he is asked for his OK to send ("it is built switched off until it passes the tests on real phones; you say when it goes live"). If he says no switch, M7 is dropped. *Ruled by the chief of staff, ruling 30 b.*
 15. **A phone with no 3D** gets «شوفه في أوضة»: the piece's file for the camera is made from the 3D model, so without 3D there is no camera view. The spec says only that the room still works there. *Ruled by the chief of staff, ruling 29 d.*
 16. **Key changes that keep the approved words:** four whole-sentence caption keys (`ar.roomCaption.living`, `.bedroom`, `.prayer`, `.desk`) in place of one key with `{thing}`; the new key `ar.size.mug325` for the mug's size words; “…” round the tab's name in the English `ar.colourNote`. *Ruled by the chief of staff, ruling 29 e.*
 
@@ -200,9 +201,9 @@ Things the cards did not say, or that today's code made us settle. **They are ou
 
 Each is **to confirm against current documentation by the builder (Context7)** unless marked [R] (checked by the Research chat on 5 Dec) or [S] (checked for the spec on 5 Dec). We state none of the unmarked ones as fact.
 
-1. **Does `Permissions-Policy: camera=()` stop the in-page camera view on Android?** Unknown [S]; a real-phone test (M2). Does the camera view need any other feature allowed in that header?
+1. **Does `Permissions-Policy: camera=()` stop the in-page camera view on Android?** Unknown [S]; a real-phone test (M2, part 3). Does the camera view need any other feature allowed in that header?
 2. **The library and three.js.** 4.4.0 asks for three ^0.183; the site stores r160 [R]. Does the library's file carry its own copy (so two load side by side), or must the site's three.js move up? Moving it touches every 3D model on the site: a decision for the two chats, with the full test gate.
-3. **Under `script-src 'self'` with no `eval` and no WebAssembly allowance:** does the library, and anything it loads, run? What does it fetch from other sites by default, and can each be stored here or turned off?
+3. **Under `script-src 'self'` with no `eval` and no WebAssembly allowance** (on `/editor`, plus the robot check's own host): does the library, and anything it loads, run? Do its decoders need `wasm-unsafe-eval` (if so, the main chat decides)? What does it fetch from other sites by default, and can each be stored here or turned off?
 4. **From our model to the camera.** The research's route: make a GLB in the browser from the three.js scene (three's `GLTFExporter`; r160 has it but the site does not store it [R]) and hand it to the library; on iPhone the library makes Apple's file itself when the button is pressed, from what is on screen [R]. Confirm it carries her design, the wrapped mug and the two-layer panel, and that a colour laid over a picture is kept (the research notes one case that is not [R]).
 5. **Sharpness on iPhone:** three's own Apple-file exporter cuts pictures to 1024 px by default; the library's own setting has no limit by default [R]. Confirm which applies and what size is safe on older iPhones.
 6. **Real size:** the camera views take 1 unit as 1 metre [R]; our models are in inches. Confirm the piece arrives at its real size in both camera views, and that `ar-scale="fixed"` stops resizing in both [R].
@@ -212,14 +213,14 @@ Each is **to confirm against current documentation by the builder (Context7)** u
 10. **Knowing the name before the button shows,** without loading the whole library with the page, and without trusting a phone that says yes wrongly (Instagram and Facebook on iPhone [R]). How each in-app browser is recognised.
 11. **Starting the camera needs her tap** (we assume so): a scanned code can open the window, not the camera.
 12. **Back on Android** ends the camera view first: confirm, and that it does not also fire the window's own Back step.
-13. **A shadow under the piece** in the camera views, and whether ours must be left out of the file (E3).
+13. **A shadow under the piece** in the camera views, and whether ours must be left out of the file (E3, part 2).
 14. **Memory on cheap phones:** the largest picture and file a low-end Android can open without the tab reloading.
 
-## Not in this file (comes to Management as a picture first)
+## Not in these notes (comes to Management as a picture first)
 
 - Photo rooms (c), if he asks for them after seeing the sample.
 - The 440 ml mug in the camera view and the poster's true frame, once measured, if the words change.
 - More products (clothing and the others).
 - Anything a builder finds that changes what she sees.
 
-**Checked before sending:** the cards are quoted from `cards.md` and his words from `owner-answers.md` and `source-issue-323.md`; every file:line above was read on 5 Dec 2026 in the working tree, whose `src/` and `public/` equal the live branch `ccr-ca2b0d23-u6zfx5` at `61318fa5` (last change to them `231ff6aa`); the models' sizes were measured on a local copy of that code; every picture named exists in `img/` (checked on the design branch `uiux/design-work` when it stood at `c3dd0b7e`); library facts are marked [R] or [S] where they were checked on 5 Dec, and everything else about a library or a browser is listed under "Open technical points". Context7 could not be reached while writing this file.
+**Checked before sending:** the cards are quoted from `cards.md` and his words from `owner-answers.md` and `source-issue-323.md`; every file:line in these notes was read on 5 Dec 2026 in the working tree, whose `src/` and `public/` equal the live branch `ccr-ca2b0d23-u6zfx5` at `61318fa5` (last change to them `231ff6aa`); the models' sizes were measured on a local copy of that code; every picture named exists in `img/`, `v1-ar-1366.png` and `v1-en-1366.png` included (checked on the design branch `uiux/design-work` when it stood at `c3dd0b7e`); library facts are marked [R] or [S] where they were checked on 5 Dec, and everything else about a library or a browser is listed under "Open technical points". Context7 could not be reached while writing these notes.

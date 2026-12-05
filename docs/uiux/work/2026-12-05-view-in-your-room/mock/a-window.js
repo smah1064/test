@@ -182,9 +182,10 @@ async function designButtons(page, lang, width = 360) {
     }
   }, { w: { btn: t(lang, width < 641 ? 'ar.btn' : 'ar.btnRoom'), sub: t(lang, 'ar.btnSub'), cube: CUBE }, phone: width < 641 }); // a computer: «شوفه في أوضة»
 }
-async function productButton(page, lang) {
+async function productButton(page, lang, opts = {}) {
+  const computer = !!opts.computer; // a computer: «شوفه في أوضة» and no sub-line (spec: the line is for phones only; ruling 30a)
   await extra(page);
-  await page.evaluate(({ w }) => {
+  await page.evaluate(({ w, computer }) => {
     const card = document.querySelector('.pp-photo');
     const b = document.createElement('button');
     b.type = 'button';
@@ -196,8 +197,9 @@ async function productButton(page, lang) {
     p.textContent = w.sub;
     // under the thumbnails (spec 12.7, S10), so the gallery stays with its photo
     const gal = document.getElementById('pp-gallery');
-    (gal && !gal.hidden ? gal : card).after(b, p);
-  }, { w: { btn: t(lang, 'ar.btn'), sub: t(lang, 'ar.btnSub'), cube: CUBE } });
+    if (computer) (gal && !gal.hidden ? gal : card).after(b);
+    else (gal && !gal.hidden ? gal : card).after(b, p);
+  }, { w: { btn: t(lang, computer ? 'ar.btnRoom' : 'ar.btn'), sub: t(lang, 'ar.btnSub'), cube: CUBE }, computer });
 }
 
 // ---------- room + QR (v22): B's room drawing and QR panel inside the editor window ----------
@@ -427,6 +429,46 @@ const frames = {
       await shot(page, 'v24', lang, 360);
       await ctx.close();
     }
+  },
+  // ---------- v1 at 1366 (ruling 30a): today's /product for the poster (as v1-ar-360), the button under the small photos ----------
+  async v1pp(b) {
+    for (const lang of ['ar', 'en']) {
+      const { ctx, page } = await ctxFor(b, lang, 1366);
+      const errs = []; page.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); }); page.on('pageerror', (e) => errs.push(e.message));
+      await page.goto(W.BASE + '/product?id=poster', { waitUntil: 'networkidle' });
+      await page.waitForTimeout(1000);
+      await productButton(page, lang, { computer: true });
+      await page.evaluate(() => document.fonts.ready);
+      const m = await page.evaluate(() => {
+        const r = (el) => { if (!el) return null; const x = el.getBoundingClientRect(); return { x: Math.round(x.x), y: Math.round(x.y), w: Math.round(x.width), h: Math.round(x.height), b: Math.round(x.bottom) }; };
+        const btn = document.querySelector('.ar-pp-btn'); const cs = getComputedStyle(btn);
+        return { btn: r(btn), gal: r(document.getElementById('pp-gallery')), photo: r(document.querySelector('.pp-photo')), info: r(document.querySelector('.pp-info') || document.querySelector('.pp-pics')?.nextElementSibling), color: cs.color, bg: cs.backgroundColor, border: cs.borderColor, vh: innerHeight, sw: document.documentElement.scrollWidth };
+      });
+      console.log('v1pp', lang, JSON.stringify(m), 'console errors:', errs.length, errs.slice(0, 3).join(' | '));
+      // at 1366 x 768 the small photos (and so the button) sit below the first view: the page is shown scrolled just
+      // enough to see the photo's lower part, the small photos and the button (first view: see notes-A.md)
+      await page.evaluate((y) => window.scrollTo(0, y), m.btn.b + 24 - m.vh);
+      await shot(page, 'v1', lang, 1366);
+      await ctx.close();
+    }
+  },
+  // the one alternative (hand-back only, not approved): the same button in the text column, under the two choices,
+  // so it is seen on the first view at 1366 x 768
+  async v1alt(b) {
+    const { ctx, page } = await ctxFor(b, 'ar', 1366);
+    await page.goto(W.BASE + '/product?id=poster', { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1000);
+    await productButton(page, 'ar', { computer: true });
+    const m = await page.evaluate(() => {
+      const btn = document.querySelector('.ar-pp-btn');
+      document.querySelector('.pp-info .pp-choices').after(btn);
+      btn.style.cssText = 'margin-top:12px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:8px';
+      const r = btn.getBoundingClientRect();
+      return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), b: Math.round(r.bottom), vh: innerHeight };
+    });
+    console.log('v1alt', JSON.stringify(m));
+    await shot(page, 'v1-alt', 'ar', 1366);
+    await ctx.close();
   },
   // ---------- v25: /product window: 3D and room tabs only, choices, «اطلبه بالمقاس ده» ----------
   // /product has no window today: the window is built on /design (same markup, same size) and its picture is laid,
