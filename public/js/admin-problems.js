@@ -635,7 +635,8 @@ window.AdminProblems = (() => {
     if (!sure) return;
     await act(async () => {
       // (Back to Production; the first try's materials were spoiled: recorded as waste by the server.)
-      await send(`/api/admin/items/${enc(item.id)}`, 'PATCH', { status: 'queued', redoReason: redoReason(kindLabel(p.kind), p.note), redoPays: sure.pays === 'us' ? 'us' : 'house' });
+      // (QA #334: the kind as a key and her note apart, so each reader sees the kind in their own language.)
+      await send(`/api/admin/items/${enc(item.id)}`, 'PATCH', { status: 'queued', redoReason: redoReason(kindLabel(p.kind), p.note), redoKind: KINDS.includes(p.kind) ? p.kind : 'other', redoNote: String(p.note || ''), redoPays: sure.pays === 'us' ? 'us' : 'house' });
       await patchProblem(p, { status: 'solved', resolution: 'remade' });
     }, 'prb.done.remade');
   }
