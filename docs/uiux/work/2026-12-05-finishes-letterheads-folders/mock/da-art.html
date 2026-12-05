@@ -24,14 +24,17 @@
       Object.keys(c.partsOf || {}).forEach((pass) => c.partsOf[pass].forEach((part) => { out[part] = pass; }));
       return out;
     },
-    /** design: 'letterhead' | 'folder'; view: FINISH_ART's ('art', 'print', 'only'); w: the piece's width in px; frame: { w, h, bg } puts it on a backdrop. */
-    picture({ design, caseId, lang, view, paper, w, k, frame }) {
-      const art = FINISH_ART[design]({ lang, w, k: k || 1, caseId });
+    /** design: 'letterhead' | 'folder'; view: FINISH_ART's ('art', 'print', 'only'); w: the piece's width (the finishes' looks are
+        drawn for that width on screen); scale: the picture's pixels a unit of w; frame: { w, h, bg } puts it on a backdrop. */
+    picture({ design, caseId, lang, view, paper, w, k, frame, scale }) {
+      const sc = scale || 1;
+      const art = FINISH_ART[design]({ lang, w, k: k || sc, caseId });
       const passes = this.passesOf(design, caseId);
       const W = frame ? frame.w : art.w, H = frame ? frame.h : art.h;
       const cv = document.createElement('canvas');
-      cv.width = W; cv.height = H;
+      cv.width = Math.round(W * sc); cv.height = Math.round(H * sc);
       const cx = cv.getContext('2d');
+      cx.scale(sc, sc);
       const x = Math.round((W - art.w) / 2), y = Math.round((H - art.h) / 2);
       if (frame) {
         cx.fillStyle = frame.bg || '#eef0f3'; cx.fillRect(0, 0, W, H);

@@ -1,0 +1,1 @@
+exports.shoot = async () => {};

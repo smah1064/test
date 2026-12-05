@@ -103,13 +103,14 @@ async function approveAll(T, orderId) {
     const n = Number(phase);
     const pics = await pictures(n === 1042 ? [
       { as: 'lhPrint', design: 'letterhead', caseId: 'main', lang: 'ar', view: 'art', w: 1240, k: 1 },
-      { as: 'lhPreview', design: 'letterhead', caseId: 'main', lang: 'ar', view: 'print', w: 560, k: 2, frame: { w: 800, h: 960 } },
+      { as: 'lhPreview', design: 'letterhead', caseId: 'main', lang: 'ar', view: 'print', w: 300, scale: 2.5, k: 3, frame: { w: 400, h: 480 } },
       // the black folder: no ink, so its "print" picture is the black card with its finishes (what the proof showed her)
-      { as: 'foPrint', design: 'folder', caseId: 'black', lang: 'ar', view: 'print', paper: 'black', w: 1300, k: 1 },
-      { as: 'foPreview', design: 'folder', caseId: 'black', lang: 'ar', view: 'print', paper: 'black', w: 840, k: 2, frame: { w: 960, h: 800 } }
+      // (the folder's page is 17.32 in wide: 2,598 px at the site's 150 DPI)
+      { as: 'foPrint', design: 'folder', caseId: 'black', lang: 'ar', view: 'print', paper: 'black', w: 433, scale: 6, k: 6 },
+      { as: 'foPreview', design: 'folder', caseId: 'black', lang: 'ar', view: 'print', paper: 'black', w: 420, scale: 2.5, k: 3, frame: { w: 480, h: 400 } }
     ] : [
       { as: 'lhPrint', design: 'letterhead', caseId: 'biggest', lang: 'ar', view: 'art', w: 1240, k: 1 },
-      { as: 'lhPreview', design: 'letterhead', caseId: 'biggest', lang: 'ar', view: 'print', w: 560, k: 2, frame: { w: 800, h: 960 } }
+      { as: 'lhPreview', design: 'letterhead', caseId: 'biggest', lang: 'ar', view: 'print', w: 300, scale: 2.5, k: 3, frame: { w: 400, h: 480 } }
     ]);
     const ids = [await design({ productId: 'letterhead', color: 'white', size: '500' }, { print: pics.lhPrint, preview: pics.lhPreview })];
     if (n === 1042) ids.push(await design({ productId: 'folders', color: 'matte', size: '250' }, { print: pics.foPrint, preview: pics.foPreview }));

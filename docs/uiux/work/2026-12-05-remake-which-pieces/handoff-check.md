@@ -317,3 +317,24 @@ Line numbers: `handoff.md` first, then the part. For either answer, open point 5
 4. **Part 3, States** (`:95`; part 1 `:99`): one more state: a remake before delivery has no «القطع الجديدة» card and none of the `help.again.line…` lines; her page and her e-mail are the order's own, as today (the order reads as not yet shipped, and "Your order has shipped" goes again when the pieces leave: read in the code, not run).
 5. **Test list:** test 16 (`:425`; part 2 `:263`) adds the case: the order is un-shipped as today (`test/problems-close.test.js:240-250` still passes) and only the remade pieces are on the card and the packing list.
 6. No change: "Server", the words.
+
+---
+
+# Last confirmation (ruling 25) (5 Dec 2026, 20:10 Cairo time)
+
+**Verdict: CONFIRMED READY TO SEND.** Nothing left to fix. The only placeholder is "Management's OK to send" (part 1 line 5; part 2 line 5 repeats it as "(in part 1)").
+
+Checked the note as it stands at `ca6752d3` (`handoff.md` 485 lines, `handoff-1-customer.md`, `handoff-2-management.md`) against the version I re-checked (`0c322957`), change by change, and each newly cited line against today's code (`src/` and `public/` still as last changed by `231ff6aa`; read, not run). `handoff-r2.md` not opened.
+
+| Asked | Result |
+|---|---|
+| "If yes" 1: open point 5 as a rule | In (`handoff.md:464`; part 2 `:302`): "Decided by Management (5 Dec 2026, 19:56 Cairo time): yes", his words "1 to 7 do all the recommended" (as `owner-answers.md` records them), `it.again` from `o.shipment.shippedAt`, the un-ship kept only for an item set back by mistake. Lines true: `src/app.js:10387`, `:10389-10390`. `test/problems-close.test.js:240-250` named as the main chat's test that changes (also in "Server" point 9 and test 30) |
+| "If yes" 2: open point 3's last sentence | Gone; replaced by "`again.pieces` covers every remake from «مشاكل العملاء»" (`:462`; part 2 `:300`) |
+| "If yes" 3: her page while the first parcel is on its way | In as ruling 25 b, marked **not drawn**, no new words: part 3 point 4 and "States" (`:91`, `:95`; part 1 `:95`, `:99`), the states table, reading 12. `public/order.html:288-291` true |
+| "If yes" 4: (c)'s clause | In (`:33`; part 1 `:37`); `src/app.js:9865` true |
+| "If yes" 5: the extra test | Test 16's added sentence and new test 30 (`:435`, `:456`) |
+| L1 to L7 | All in: `:10389-10390`; `adminItemBase` `718-763` (763 is right: my "762" was one short); the old tab answers `badRequest` (`src/i18n.js:31`, true) in "Server" point 2, test 20 and open point 14; open point 12's sentence "need Management's yes before they are built", inner quotes ‘…’; an empty line after each of the five test sub-heads; part 1's lead in the order of the numbers, with "Pictures" and "Wording rules"; "Checked before sending" names the re-check and ruling 25 |
+| The two parts against `handoff.md` | Script compare again: part 1's 15 sections and part 2's 22 are text-equal to the same sections; nothing in neither |
+| Sizes | Part 1: 29,966 characters, 31,950 bytes (33,586 bytes of room). Part 2: 53,369 characters, 57,157 bytes (8,379 bytes of room). Both fit with the footer |
+| Nothing new unapproved | The one new block is "Server" point 9: what his yes of 19:56 needs in today's code (`orderStatus` `:360-368`, `notMadeYet` `:7063-7064` and `:7076`, `markShipped` `:6970-6977`, `sendAgainShipped` `:6987`, `orderTimeline` `:607-625`: all true). It adds no screen and no words. Everything else added is marked ours or not drawn |
+| Secrets, customers' data, wording rules | None; scans clean |
