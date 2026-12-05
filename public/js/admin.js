@@ -1340,8 +1340,19 @@
       <button type="button" class="btn" data-pick-clear>${esc(t('pq.pick.clear'))}</button>
       <button type="button" class="btn btn-primary" data-pick-send>${esc(t('pq.pick.send'))}</button>` : '';
   }
+  /**
+   * A piece's colour and size as its row says them: «أبيض، S». Several colour × size lines (#312): every colour, and the
+   * size only when there is one («أبيض، أسود»), never the first line's alone.
+   */
+  const pieceVariant = (item) => {
+    const lines = qtyLines(item);
+    const list = (xs) => [...new Set(xs.filter(Boolean))];
+    const colors = lines.length > 1 ? list(lines.map((l) => l.color && tr(l.color.name))) : [item.color && tr(item.color.name)].filter(Boolean);
+    const sizes = lines.length > 1 ? list(lines.map((l) => l.size && tr(l.size.label))) : [item.size && tr(item.size.label)].filter(Boolean);
+    return [...colors, ...(sizes.length === 1 ? sizes : [])].join(POD.lang === 'ar' ? '، ' : ', ');
+  };
   /** Product · colour، size, as the piece's row says it. */
-  const pieceSaid = (item) => [tr(item.productName), [item.color && tr(item.color.name), item.size && tr(item.size.label)].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', ')].filter(Boolean).join(SEP());
+  const pieceSaid = (item) => [tr(item.productName), pieceVariant(item)].filter(Boolean).join(SEP());
   /**
    * The blanks of the ticked pieces (c04c): 'none' (no warehouse access: no block, as today), 'nothing' (none goes on a
    * slip: one line per piece), 'slip' (every piece's blanks on one slip, from one place, waiting for the storekeeper),
@@ -1399,7 +1410,7 @@
     const of = ps.items[0].of;
     const sub = orders.length === 1 ? [orders[0], t(of > 10 ? 'pq.pick.ofMany' : 'pq.pick.of', { k: POD.num(n), m: POD.num(of) })].join(SEP()) : orders.join(SEP());
     const house = findHouse(ps.houseId);
-    const list = `<section class="na-card"><h3>${esc(t('pq.pick.list'))}</h3><div class="na-list">${ps.items.map((i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([[i.color && tr(i.color.name), i.size && tr(i.size.label)].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', '), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span><span class="na-sku">${esc(i.orderNumber)}</span></div>`).join('')}</div></section>`;
+    const list = `<section class="na-card"><h3>${esc(t('pq.pick.list'))}</h3><div class="na-list">${ps.items.map((i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span><span class="na-sku">${esc(i.orderNumber)}</span></div>`).join('')}</div></section>`;
     const head = `<header class="na-panel-head na-job-head">
         <div class="na-job-h"><h2 id="na-panel-h">${esc(POD.plural('pq.pick.title', n))}</h2></div>
         ${panelX()}

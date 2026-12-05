@@ -289,4 +289,7 @@ body.na #tab-materials .na-list > .na-row:nth-child(even of .na-row):not(.is-ope
   .na-res:has(.na-res-no) .na-res-who { order: 3; flex: 1 1 100%; white-space: normal; overflow: visible; }
   .na-res-who small[dir="ltr"] { white-space: nowrap; }
   .na-results { min-width: 0; }
+  /* (QA re-test: a long name made the answer wider than the box, a grid item's own width: kept inside it, the name cut
+     with «…» on its line, the stage on the first line.) */
+  .na-results > .na-res { min-width: 0; max-width: 100%; }
 }
