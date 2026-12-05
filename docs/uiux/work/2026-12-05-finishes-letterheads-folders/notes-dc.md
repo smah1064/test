@@ -184,5 +184,4 @@ is deleted); those marked “looked at” were checked by eye, the others only b
 - English: none of the seven key frames is English (d34, d37, d41 exist from before the change; d47 was not shot).
 - Dark mode: the dashboard has none.
 - The pictures marked “not looked at” above.
-- The one command was not run from start to end after the change of plan: each of the seven was shot and came out
-  clean in its own run (d32, d33, d35, d38 before the last additions to `dc.css`, which touch other parts only).
+- (Checked: the one command was run from start to end after the change of plan: 7 frames, all clean.)

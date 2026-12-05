@@ -86,3 +86,15 @@ c. The design-system specialist decides what `still()` must do so each of the fo
 d. The UX designer says whether the 3D view should open nearer the finished parts, or offer a close-up of them
    (as «كبّر على التصميم» does in the real view), so a finish on a small part is not lost on a whole A4 at 360.
 e. No new question for Management comes from this: it is his requirement, and we meet it before he sees it.
+
+## 26. Lean from here, and the lots' loose ends (6 Dec 2026, 00:34 Cairo time)
+
+a. Management's rule of 6 Dec (docs/uiux/reference/how-we-work-lean.md): key screens only, cheaper model for
+   mechanical work, short build notes. The dashboard lots `db-` and `dc-` stop at about seven key frames each;
+   frames already shot stay on disk and are used only if the sheet needs them.
+b. Dashboard Lot B's two M1 frames (d56 the plan card, d20 the plan editor) stay, marked M1: they go on the sheet
+   only beside question M1 and change or go on his no.
+c. The UX designer's section 16 stands as written (no new question for Management). Its re-shoot list is cut to
+   the frames that go on Management's sheet; the rest is carried in words in the build file.
+d. The empty tick chips on a phone (`styles.css:578` hides the chip's words at 820 px and below) is a fact for
+   the build file; the mock's three-line glue stays in `db.css`.

@@ -11,13 +11,16 @@ const SWAPS = [
   ['ابعت قطعتين لمطبعة أو ورشة واحدة', 'ابعت شغلانتين لمطبعة أو ورشة واحدة'],
   ['القطع المتعلّمة', 'الشغلانات المتعلّمة'],
   ['اتبعتت قطعتين', 'اتبعتت شغلانتين'],
+  // the clock of this machine is already 6 Dec (Cairo): the day sent is 6 Dec, shown as the before picture's 5 Dec so the pair differs only in the counted words
+  ['WS-0004', 'WS-0005'], // (the slip's own number: this copy is one send behind the review's)
+  ['هتبقى جاهزة الأحد، ٦ ديسمبر', 'هتبقى جاهزة السبت، ٥ ديسمبر'],
 ];
 const swap = (page, orderHeads) => page.evaluate(([S, heads]) => {
   const P = document.querySelector('.na-panel'); const wk = document.createTreeWalker(P, NodeFilter.SHOW_TEXT); let n;
   while ((n = wk.nextNode())) {
     let v = n.nodeValue;
     S.forEach(([a, b]) => { v = v.split(a).join(b); });
-    if (heads) v = v.replace(/(POD-\d+)،\s*قطعة واحدة/, '$1، شغلانة واحدة'); // order headings
+    if (n.parentElement.closest('.q-pick-order h4') && /^[،,]\s*قطعة واحدة\s*$/.test(v)) v = v.replace('قطعة واحدة', 'شغلانة واحدة'); // order headings
     // hide the signed-in first name
     v = v.replace(/حسن/g, 'أمين المخزن');
     if (v !== n.nodeValue) n.nodeValue = v;
@@ -48,7 +51,7 @@ async function open(b, pods) {
   await swap(p, true); await p.waitForTimeout(250);
   fs.writeFileSync(path.join(OUT, 'count-panel-ar-360.png'), await p.screenshot());
   await p.evaluate(() => { const l = [...document.querySelectorAll('.sc-list label')].find((l) => /الأمل/.test(l.textContent)); (l.querySelector('input') || l).click(); }); await p.waitForTimeout(1500);
-  await p.evaluate((d) => { const e = document.getElementById('pick-due'); e.value = d; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, process.env.DUE || '2026-12-05'); await p.waitForTimeout(700);
+  await p.evaluate((d) => { const e = document.getElementById('pick-due'); e.value = d; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, process.env.DUE || '2026-12-06'); await p.waitForTimeout(700);
   // nothing leaves the machine: window.open is replaced, the address is never followed
   await p.evaluate(() => { window.__o = []; window.open = (u) => { window.__o.push(String(u || '').slice(0, 25)); return { location: { set href(v) { window.__o.push('loc'); } }, close() {}, document: { write() {}, title: '' }, closed: false, focus() {} }; }; });
   await p.evaluate(() => document.querySelector('[data-pick-go]').click()); await p.waitForTimeout(4000);
