@@ -1,0 +1,31 @@
+# Rulings by the chief of staff (#340, finishes on letterheads and folders)
+
+5 Dec 2026, 18:59 Cairo time, after the two UX specs and the two design-system checks.
+
+1. **Where the design-system checks and the UX specs differ, the checks stand** until the specs are corrected. The
+   UX designers apply the numbered spec fixes (17 on the customer's side, 14 on the dashboard's side) before the
+   frames those fixes touch are drawn.
+2. **Class prefix `finish-`**, never `fin-` (that is the finance screens' prefix and `.fin-opt` exists today).
+3. **One finish mark everywhere** (the 16 px mark of ds-check-customer 2.4). No page draws its own dot.
+4. **Two sample orders in one shared file** (`mock/finish-data.js`): the customer's spec's order, and the dashboard's
+   biggest case under its own order number. The same names, prices and makers on both sides.
+5. **Shared files:** `mock/finish.css`, `mock/finish-draw.js`, `mock/finish-data.js` and the parts sheet belong to
+   the customer's Lot A alone. The dashboard's `d-shared.css` / `d-shared.js` belong to the dashboard's Lot A alone.
+   Everyone else links them and asks the owner of the file for a change.
+6. **The line under the paper choices on black (`black.help`, UX question 8): not drawn and not asked.** Management
+   removed a line in that place on #306; the toast, the pill's slot and `black.noInk` already say it.
+7. **Questions Management has not answered are drawn as recommended** and asked on the sheet with their pictures:
+   words on black may take any finish (hot foil preselected); folders take finishes on the outside front and back
+   at one price, never the spine, nothing inside; the price follows use; a white design moved onto black becomes
+   one hot foil colour she picks, photos hidden not deleted.
+8. **The black folder card is drawn as a blank («خامة سادة»)**, as `docs/finishes/plan.md` says, with one question
+   on the sheet (blank or production supply), because the plan's line is the main chat's wording, not his own.
+9. **A finish at a different workshop than the printing (dashboard question M1)** decides nine frames (d12's way
+   out, d18 to d23, the "what is made again" half of d53 and d54). They are drawn last.
+10. **The work plan:** the smaller change stands (ds-check-dashboard, section 5): passes are more entries in a step's
+    existing list, one new kind «تشطيبات», five steps stay enough. «تقطيع وتطبيق» is not drawn as a second new kind.
+11. **New question for the sheet (ds-check-customer, conflict 7):** on these two products the text style «ذهبي» is
+    renamed «تدرّج ذهبي (طباعة)» / "Gold gradient (print)", so a printed gold is never taken for foil. Drawn as
+    recommended.
+12. **Management's sheet stays short:** only the frames the checks mark for the sheet; the rest are for the build
+    files. All prices and packs above 1,000 are marked as samples in every picture.
