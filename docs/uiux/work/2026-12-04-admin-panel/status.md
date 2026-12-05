@@ -300,3 +300,9 @@ Management: "Yes for all except that the team work is only for 50 egp not 100 (o
 - Management: "Yes for all" (P1, P2, Q1 to Q4), then "Yes for 1 and 2" (send it; the payment-confirmed email of a team order uses the same approved line). Build note `../2026-12-05-team-fee-and-date/handoff.md`, checked (`check.md`, 11 rows applied), posted on #306 (comment 7437583261) with a pointer on #307. For the main chat.
 - Live branch merged into `uiux/design-work` at `d0ec0fbe` before the note was written.
 - Next, after the usage resets at 15:00 Cairo: the «مستني الدفع» tile picture (#282 "Seen 4"), and the two #286 notes that need a picture (why the send panel opens for one piece; the refusals shown earlier).
+
+## 5 Dec, 14:31 Cairo: regular review (written 14:46 Cairo)
+
+- Live branch at `0147036` (raised gloss #306 first build file, switched off; the 3D back fix), merged into `uiux/design-work`. #252 unchanged. No new `[DESIGN]` issue.
+- Re-check of the live gloss build on local copies with gloss switched on: reports `../2026-12-05-raised-gloss/recheck/live-0147036-A.md` (editor) and `-B.md` (preview, proof, cart, dashboard). Matches; no high; 3 medium (all the «editor» chat's: dialog buttons under 44 px at 360, check sheet order meter/legend/list, the selection bar over the meter); 10 low. Management asked whether to send them on #306; nothing sent yet.
+- Three small dashboard pictures (`../2026-12-05-three-small-pictures/`): Management said "Dont wait for the reset" and "Dont stop" (no stop at 95%). Spec, design-system check, first drawing, consistency check, QA verdict (pass with fixes), rulings 1 to 10, cards drafted; one combined redraw is running.
