@@ -110,13 +110,13 @@ function glossParts(t) {
  * white band (30 degrees from vertical, leaning right in both languages; 8% of the card's width across; 70% white at its core)
  * ONLY where the mask has gloss, and whose centre follows the angle between the face and the camera, so turning the card (auto
  * spin or drag) sweeps it across the WHOLE card and every glossed part lights at some angle (QA 59). Takes the card's size in
- * inches (w, h), the corner radius r (0 = a plain plane), the mask canvas (the card's trim part), the renderer, `mirror` (true
- * for a back face, whose u runs the other way) and `lift` (inches in front of the face). Returns the Mesh (the caller adds it as
+ * inches (w, h), the corner radius r (0 = a plain plane), the mask canvas (the card's trim part), the renderer and `lift`
+ * (inches in front of the face; its u runs with the face's own x, as every face's picture does). Returns the Mesh (the caller adds it as
  * a child of the face, so it turns with it). No z-fighting: it is lifted off the face, writes no depth, and has a polygon
  * offset; nothing is drawn where the mask is empty (discard). Its mask texture is reached by dispose() through the material's
  * uniforms (see mount). `mesh.userData.glossBand` = the uniform holding the centre (0..1 of the width), for tests.
  */
-function glossOverlay(w, h, r, mask, renderer, mirror, lift) {
+function glossOverlay(w, h, r, mask, renderer, lift) {
   const SH = window.POD_GLOSS_DRAW.SHINE; // (glossParts made sure the module is there)
   const tx = new THREE.CanvasTexture(mask);
   tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -149,7 +149,7 @@ function glossOverlay(w, h, r, mask, renderer, mirror, lift) {
     geo = new THREE.ShapeGeometry(roundedRect(w, h, r), 24);
     const uv = geo.attributes.uv;
     const pos = geo.attributes.position;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, mirror ? 1 - (pos.getX(i) / w + 0.5) : pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
   } else geo = new THREE.PlaneGeometry(w, h);
   const mesh = new THREE.Mesh(geo, material);
   mesh.position.z = lift;
@@ -165,7 +165,7 @@ function glossOverlay(w, h, r, mask, renderer, mirror, lift) {
   /** The camera's angle round the face, as described below. Takes the camera. Returns radians. */
   const angleOf = (camera) => {
     mesh.worldToLocal(local.copy(camera.position));
-    return Math.atan2(mirror ? -local.x : local.x, local.z);
+    return Math.atan2(local.x, local.z);
   };
   // mount() calls this right after it places the camera (the card's world position is final then), so the opening view is
   // exact even when auto-spin has turned the card a little before the face's first draw.
@@ -177,7 +177,7 @@ function glossOverlay(w, h, r, mask, renderer, mirror, lift) {
   // they look at it), turned into the band's centre. The opening view puts it at SHINE.bandAt, 58% of the card's width, as the
   // approved picture g11b (the 3D tab as it opens; ds-check addendum section 3); turning the card +-55 degrees from there
   // carries it past both edges, so every glossed part lights at some angle (QA 59). A face that does not face the camera when
-  // first drawn (the card's back) counts from straight on instead. A back face reads its u the other way round, so its angle flips.
+  // first drawn (the card's back) counts from straight on instead.
   mesh.onBeforeRender = (rend, scene, camera) => {
     if (open === null) mesh.userData.glossOpen(camera);
     const theta = angleOf(camera);
@@ -364,7 +364,7 @@ function buildBlock(color, tex, renderer, product) {
     : mat('paper', { color: m.edge || '#f4f4f2' });
   const mesh = slab(w, h, r, m.depthIn || 0.5, face, edge, m.material || 'plastic');
   // The shine's band over the front face: on the face's plane (depth/2 + the bevel), lifted a hair so it never z-fights.
-  if (gl) mesh.add(glossOverlay(w, h, r, gl.mask, renderer, false, (m.depthIn || 0.5) / 2 + Math.min(0.06, (m.depthIn || 0.5) / 4) + 0.004));
+  if (gl) mesh.add(glossOverlay(w, h, r, gl.mask, renderer, (m.depthIn || 0.5) / 2 + Math.min(0.06, (m.depthIn || 0.5) / 4) + 0.004));
   const back = product.sides[1];
   if (!back && (m.plainBack || m.stand)) {
     // Paper items printed on one side (envelopes, books, banners): a plain back,
@@ -399,11 +399,14 @@ function buildBlock(color, tex, renderer, product) {
   const backFace = new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(w, h, r), 24), mat(m.material || 'plastic', { map: bf }));
   const uv = backFace.geometry.attributes.uv;
   const pos = backFace.geometry.attributes.position;
-  // Seen from behind, so mirror u to read the right way round.
-  for (let i = 0; i < uv.count; i++) uv.setXY(i, 1 - (pos.getX(i) / w + 0.5), pos.getY(i) / h + 0.5);
+  // The shape's own uv are its x and y in inches: set them to 0..1 across the card. The face is turned round below
+  // (rotation.y = PI) so it faces backwards; seen from behind, its own +x is then the viewer's right, so u runs WITH x and
+  // the back reads the right way round. (Until 5 Dec 2026 u was also mirrored here, and the two turns together showed every
+  // two-sided card's back mirrored in 3D: the editor chat's bug fix, found while checking the raised gloss, #306.)
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
   backFace.rotation.y = Math.PI;
   backFace.position.z = -(m.depthIn || 0.5) / 2 - Math.min(0.06, (m.depthIn || 0.5) / 4) - 0.002;
-  if (bgl) backFace.add(glossOverlay(w, h, r, bgl.mask, renderer, true, 0.004)); // (a child of the back face: its local +z faces out, and its u is mirrored the same way)
+  if (bgl) backFace.add(glossOverlay(w, h, r, bgl.mask, renderer, 0.004)); // (a child of the back face: its local +z faces out, and its u runs as the face's)
   g.add(mesh, backFace);
   g.rotation.y = -0.3;
   return g;
@@ -759,8 +762,8 @@ function buildFoldCard(color, tex, renderer, product) {
   const plain = (shade) => paper({ color: shade, emissive: '#2a2a28' });
   const cover = panel(paper({ map: face, emissive: '#141412' }), plain('#f7f7f4'));
   if (gl) {
-    // The band over the cover's front plane (the panel's first child), lifted a hair; the cover's plane is unmirrored, even when the card opens from the right.
-    const band = glossOverlay(w, h, 0, gl.mask, renderer, false, 0.004);
+    // The band over the cover's front plane (the panel's first child), lifted a hair (the cover's picture is never mirrored, even when the card opens from the right).
+    const band = glossOverlay(w, h, 0, gl.mask, renderer, 0.004);
     cover.children[0].add(band);
   }
   const backPanel = panel(plain('#f4f4f1'), plain('#f1f1ee'));

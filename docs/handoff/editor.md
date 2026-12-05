@@ -192,7 +192,9 @@ the server (`src/calendar-grid.js`, `calendar-holidays.js`).
 it must not save it as the customer's design (#138).
 
 **Preview, 3D, proof.** Live preview (8430–8525) through `preview.js`: photo mock-ups, 3D (`preview3d*.js`, three.js),
-a CMYK proof `/api/proof`. The customer's approval: proofs at checkout and on `/proof` (`proof-ui.js`,
+a CMYK proof `/api/proof`. In 3D, a face seen from behind is a mesh turned round (`rotation.y = Math.PI`) with its
+picture NOT mirrored: turning it is what makes it read right from behind (`buildBlock`'s back face mirrored both ways
+until 5 Dec 2026 and showed every two-sided card's back mirrored; `test/e2e/card-back-3d.e2e.js` guards it). The customer's approval: proofs at checkout and on `/proof` (`proof-ui.js`,
 `proof-page.js`; routes `/api/designs/:id/proof`, `/api/proofs/:token`). Shop edit `?shopEdit` (`askShopEdit`, 8056)
 and the customer's revision `?revise`.
 
