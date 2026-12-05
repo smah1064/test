@@ -8,6 +8,7 @@ const frames = [['q1a-before', null], ['q1b-after', { u: 1, c: 1 }], ['q1b2-afte
 (async () => {
   const b = await T.chromium.launch();
   for (const lang of langs) for (const w of [1366, 360]) for (const [name, o] of frames) {
+    if (process.env.ONLY && !process.env.ONLY.split(',').includes(name)) continue;
     if (o && o.first && w > 500) continue;
     const page = await T.open(b, { lang, w, h: w > 500 ? 820 : 780, role: 'ops' });
     await page.evaluate(() => document.querySelector('[data-tab="queue"]').click()); await page.waitForTimeout(2200);
@@ -20,7 +21,7 @@ const frames = [['q1a-before', null], ['q1b-after', { u: 1, c: 1 }], ['q1b2-afte
       const isChk = (r) => { const p = r.querySelector('.pay-check'); return Boolean(p && W.pill.test(p.textContent)); };
       const chkRows = rows.filter(isChk); const unpaidRows = rows.filter((r) => !isChk(r));
       // second group: a copy of the first with its own heading and lead line
-      const g2 = g1.cloneNode(true); g2.id = 'awaiting-check'; g2.querySelector('#awaiting-pay-list').id = 'awaiting-check-list';
+      const g2 = g1.cloneNode(true); /* keeps the group's own styles (they are keyed to #awaiting-pay in admin-orders.css:197-203); the build uses the same part */ g2.querySelector('#awaiting-pay-list').id = 'awaiting-check-list';
       g2.querySelector('h2').textContent = W.title; g2.querySelector('p.muted').textContent = W.help;
       g1.after(g2);
       const l2 = g2.querySelector('#awaiting-check-list'); const l1 = g1.querySelector('#awaiting-pay-list');
