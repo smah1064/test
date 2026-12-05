@@ -289,7 +289,9 @@ test('Today counts every open report and how many waited more than a working day
   const maybe = mins.filter((m) => Math.abs(m - 24 * 60) <= 5).length;
   const late = t.problemsLate - before.problemsLate - 1; // (the one only the customer wrote on: eight days, always late)
   assert.ok(late >= sure && late <= sure + maybe, `late ${late}, by the slow count ${sure} (+${maybe} on the line): ${JSON.stringify(mins)}`);
-  assert.ok(sure >= 15 && mins.filter((m) => m < 24 * 60 - 5).length >= 4, `some of each: ${JSON.stringify(mins)}`);
+  // (At least 10 late: run on a Friday or Saturday, no working hours pass, so fewer than on a weekday: 14 at 05:48 on a
+  // Saturday, Cairo. The check is that there are some of each, not how many.)
+  assert.ok(sure >= 10 && mins.filter((m) => m < 24 * 60 - 5).length >= 4, `some of each: ${JSON.stringify(mins)}`);
   assert.ok(mins[0] < 24 * 60 && mins[mins.length - 1] > 24 * 60, 'an hour ago is never late; eight days ago always is');
   // The list (what the menu's badge reads) counts the same open reports.
   const list = (await call('/api/admin/problems', 'GET', undefined, as(owner))).json;
