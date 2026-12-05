@@ -13,3 +13,8 @@
 8. QA's must-fix is done in the redraw: Picture 2 and Picture 3A frames show the ticked pieces themselves (the list scrolled to «مستني يتبعت», ticks visible beside the panel or above the bar), and the "3 ticked, first opened alone" state is drawn.
 9. Picture 3A: the bar's sentence is announced (`role="status"`); the UX designer decides whether a short second sentence names the way out; no new control.
 10. Picture 3B: the reason sits outside the dimmed chip (ds-consistency high 2), so it reads at full `.muted` contrast.
+
+## Rulings on the build note's check (5 Dec)
+
+11. Check row 7: accepted. The new CSS rules go in `admin-orders.css`; `styles.css` is left alone.
+12. All ten rows of `check.md` are applied to `handoff.md`.

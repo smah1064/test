@@ -22,7 +22,7 @@ Build note: three small fixes on «الإنتاج» (R1, R2, R3a with R3b), Mana
 
 **Today in the code**
 - One group, `section#awaiting-pay` with `#awaiting-pay-list` (`public/admin.html:212-216`), filled by `renderAwaitingPay` (`public/js/admin.js:2288-2303`).
-- Each row has the pill «تحويل للمراجعة» or «مستني موافقة الإدارة» (`:2296`).
+- Each row has the pill «تحويل للمراجعة» or «مستني موافقة الإدارة» (`:2297`).
 - The tile counts every unpaid order: `pay: new Set(...).size` (`:2328`). Its label is `admin.now.pay` (`i18n.js:1822`). It is shown only above 0 or while its filter is on (`:2336`).
 - The filter line is built at `:2354-2360`. The group is hidden by filter at `:2366`. `Q_PARTS` is at `:2314`.
 - The server sends every item of an unpaid prepaid order as `awaitingPayment` (`src/app.js:9730`). Each row's `payment` carries `status` and `approval: true` when an overpayment waits for Management (`:9721`).
@@ -41,7 +41,7 @@ Build note: three small fixes on «الإنتاج» (R1, R2, R3a with R3b), Mana
    - After `#awaiting-pay`, add a second section with the same markup: `section#awaiting-check` > `h2.q-h` `pay.checkTitle` > `p.muted.small` `pay.checkHelp` > `div.queue-list#awaiting-check-list`.
    - `renderAwaitingPay` fills each list with its own orders, in the same row markup.
    - A group with no rows is hidden, heading and lead line included, as `#awaiting-pay` is today (`:2290`).
-   - With filter `pay`, only the first group shows; with filter `check`, only the second; with «الكل», both.
+   - With filter `pay`, only the first group shows; with filter `check`, only the second; with «الكل», both. Extend `:2366`: `#awaiting-pay` is hidden unless `parts` includes `pay` and it has rows; `#awaiting-check` unless `parts` includes `check` and it has rows; any other filter hides both.
    - The «راجع الدفع» click handler (`:2304-2307`) is attached to both lists.
 5. **Rows.**
    - The first group keeps «مستني موافقة الإدارة» where it applies.
@@ -56,7 +56,7 @@ body.na .q-pay-group { display: grid; gap: 8px; }                               
 body.na .q-pay-group[hidden] { display: none; }
 body.na .q-pay-group > p { margin: 0; color: var(--ink-2); font-size: 14px; }
 body.na .q-pay-group .queue-list { gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
-body.na .q-pay-group .pay-row { /* the rest of today's :201 rule, unchanged */ }
+body.na .q-pay-group .pay-row { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 12px 16px; }
 body.na .q-pay-group .pay-row:first-child { border-top: 0; }
 body.na .q-pay-group .btn { min-height: 40px; }
 /* :302, inside the max-width: 999px block */ body.na #tab-queue .notice .btn, body.na .q-pay-group .btn { min-height: 44px; }
@@ -93,7 +93,7 @@ Kept as they are: `admin.now.pay`, `pay.waitingTitle`, `pay.waitingHelp`, `q.wha
 - The other tiles, and the rule that an unpaid order offers nothing to start making it.
 
 **Test:**
-- With 3 unpaid orders, 2 transfers to check and 1 overpayment waiting for approval: the tiles read 4 and 2, and «كل الطلبات» says the same (`pay.check` 2, `waiting` 4).
+- With 3 orders nobody paid, 2 transfers to check and 1 overpayment waiting for approval (6 unpaid orders): the tiles read 4 and 2, and «كل الطلبات» says the same (`pay.check` 2, `waiting` 4).
 - Each tile filters to its own group.
 - A group at 0 is gone.
 - Operations sees no amounts or buttons.
@@ -163,14 +163,14 @@ Kept: `pq.pick.count.*` («قطعة واحدة متعلّمة», «قطعتين 
 - The server refuses on «إرسال» with `sendManyOrders` (`src/app.js:12397`; words `src/i18n.js:176`).
 
 **Build:**
-- When the ticked pieces span 2 or more `orderId`s:
+- When the ticked pieces span 2 or more `orderId`s (`renderPickBar` also toggles the class `q-pick-two` on `#pick-bar`, so the phone rules below apply only then and today's one-row bar stays as it is for one order):
   - the bar gets a first child `<p class="na-note q-pick-why" id="pick-why" role="status">` holding both sentences, `pq.pick.oneOrder` then `pq.pick.oneOrderWay`;
   - «ابعتهم مع بعض» gets `aria-disabled="true"` and `aria-describedby="pick-why"`. Do not use `disabled`, so it stays in the tab order and is read with its reason.
-- The click handler at `:1505-1506` returns while `aria-disabled="true"`, as it does for `disabled`. Keep `data-pick-send`.
+- The click handler at `:1505-1507` returns while `aria-disabled="true"`, as it does for `disabled`. Keep `data-pick-send`.
 - Nothing is unticked. «شيل العلامات» works as today.
 - When the ticks are back to one order, the bar is redrawn as today: no line, button on. That moment is not drawn; nothing extra to build.
 
-**CSS to add (exact)** in `public/css/admin-orders.css` beside `:511`; the first two go before or beside `styles.css:102`'s `.btn:disabled`:
+**CSS to add (exact)** in `public/css/admin-orders.css` beside `:511`; all four go there (the first two repeat the values of `styles.css:102`'s `.btn:disabled`; `styles.css` itself is not edited):
 ```css
 .btn[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 .btn[aria-disabled="true"]:focus-visible { opacity: .75; outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -180,9 +180,9 @@ Kept: `pq.pick.count.*` («قطعة واحدة متعلّمة», «قطعتين 
 **The two-row bar under 1000 px** (q3a-after-360): row 1 is the count with the sentences under it as plain small muted text (no box); row 2 is «شيل العلامات» and «ابعتهم مع بعض» side by side at equal width, 44 px high. The English «Send them together» wraps inside its button. Our reading of `ds-consistency.md` finding 3 and `notes.md`, in today's tokens:
 ```css
 @media (max-width: 999px) {
-  .q-pickbar .q-pick-n { flex: 1 1 100%; order: 0; }
-  .q-pickbar .q-pick-why { order: 1; padding: 0; background: none; border: 0; color: var(--ink-3); font-size: 13px; }
-  .q-pickbar .btn { order: 2; flex: 1 1 0; white-space: normal; }
+  .q-pickbar.q-pick-two .q-pick-n { flex: 1 1 100%; order: 0; }
+  .q-pickbar.q-pick-two .q-pick-why { order: 1; padding: 0; background: none; border: 0; color: var(--ink-3); font-size: 13px; }
+  .q-pickbar.q-pick-two .btn { order: 2; flex: 1 1 0; white-space: normal; }
 }
 ```
 At 1366 the line stays boxed (`.na-note`), above the count and buttons, in two rows.
@@ -223,7 +223,7 @@ The first sentence matches the server's `sendManyOrders` word for word.
 - The server refuses e-mail with `sendManyEmail` (`src/app.js:12404`; `src/i18n.js:178`).
 
 **Build (pick panel only):**
-- When the place has an e-mail, the e-mail chip is `label.chip-radio.is-off` with its input `disabled`.
+- When the place has an e-mail, the e-mail chip is `label.chip-radio.is-off` with its input `disabled` and without today's «(مفيش إيميل)» inside it (that text stays only for a place with no e-mail, as today).
 - The reason `<span class="muted">` with `pq.pick.emailOne` goes **after `</label>`**, outside the dimmed chip and beside it, not at the far side of the row.
 - `ps.channel` stays `whatsapp` whatever the place prefers: at `:1484`, take the place's preference only if it is WhatsApp.
 - Under the chips: `<p class="muted small">` with `pq.pick.waOnly`.
@@ -260,7 +260,7 @@ The second matches the server's `sendManyEmail` word for word. Kept: `houses.via
 ## Where the design and today's code pull against each other
 
 1. **The two groups' look is keyed to the id** `#awaiting-pay` (`admin-orders.css:129`, `:197-203`, `:302`). The class `q-pay-group` above gives the second group the same look without a duplicate id.
-2. **Expired orders.** «الإنتاج» takes every prepaid order not yet paid (`waitsForPayment`, `src/app.js:4950`). «كل الطلبات» also leaves out `status === 'expired'` (`:9809`). If an expired order is ever not cancelled, the two screens would differ by it. Check that, and count it the same way on both.
+2. **Expired orders: no difference.** An order's payment becomes `expired` only together with `cancelled` (`src/app.js:5849`), and both screens skip cancelled orders (`:9718`, `:9809`). Nothing to change.
 3. **«(مفيش إيميل)»** (`houses.noEmail`) in today's single and pick panels still sits inside the dimmed chip (about 2.2:1). It is not touched here. R3b's new reason sits outside.
 
 ## Not in this file (picture first)
