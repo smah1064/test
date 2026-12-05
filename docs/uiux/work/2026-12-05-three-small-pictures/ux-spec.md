@@ -153,3 +153,47 @@ The panel's parts and order; the files, day, sample tick, blanks block and the n
 
 ## What I checked in the code
 `public/js/admin.js:1323-1345, 1400-1432, 1470-1530, 2288-2300, 2326-2340, 3393`; `public/js/i18n.js:1822, 1897-1915, 2076, 2322-2336`; `public/js/i18n-admin-tools.js:108-125`; `src/i18n.js:176-178`; `src/app.js:4950, 9720-9730, 9805-9814, 12397-12404`; `src/roles.js:66-76`; `public/css/admin-orders.css:509-513`. Not walked in a browser: this is a lean spec, the pictures come next.
+
+---
+
+## Changes after the first drawing
+
+These win over what is above (rulings 5 to 10 of `rulings.md`, `qa-verdict.md`, `ds-consistency.md`). Everything not named here stays.
+
+### Picture 1 (ruling 7): two groups, not one group and a split line
+- In «الكل» the page has two groups, in this order: «مستني الدفع» (orders nobody paid; first, as card 16) and right after it «تحويلات للمراجعة» (the customer sent a transfer, nobody has confirmed it yet). No group holds the other kind. **The split line is dropped** (and with it the order question of ruling 5); `dpay.lineWaiting` and `dpay.lineCheck` stay used only by «كل الطلبات».
+- Which group a row is in: transfer to check = payment status `checking` and not waiting for Management's approval (`src/app.js:9812`); everything else unpaid, an overpayment waiting for Management's approval included, is in «مستني الدفع». Same rule as the tiles.
+- A group with nothing in it is not shown (heading and lead line included), as `#awaiting-pay` is today (`public/js/admin.js:2290`). Unpaid 0 and transfers 2: only the second group. Both 0: neither; the page opens with «مستني يتبعت».
+
+| key | English | Arabic | Where |
+|---|---|---|---|
+| `pay.checkTitle` NEW | Transfers to check | تحويلات للمراجعة | heading of the second group (same look as `pay.waitingTitle`); same words as the tile `admin.now.check` |
+| `pay.checkHelp` NEW | The customer sent a transfer and Finance has not confirmed it yet: it is not sent to a printer or workshop until it is confirmed. | العميل بعت التحويل والحسابات لسه ماأكّدتوش: مش هيتبعت لمطبعة أو ورشة غير لما يتأكّد. | the group's lead line (muted small, under the heading), in the shape of `pay.waitingHelp` |
+| `pay.waitingHelp` (kept) | Paid in advance and not paid yet: not sent to a printer or workshop until you mark the money received. | طلبات بالدفع المقدّم لسه ماتدفعتش: مش هتتبعت لمطبعة أو ورشة غير لما تعلّم إن الفلوس وصلت. | first group's lead line. **No word needs changing now**: it was never about transfers (its words are "not paid yet"), and "mark the money received" is still what ends the wait. Management and Finance can also confirm a transfer; the new line names Finance as the usual one, as `role.finance.does.transfers` does |
+| `q.what.check` NEW | transfers to check only | التحويلات اللي للمراجعة بس | the «بتعرض:» line when the new tile is on |
+
+- **Tile pressed.** «مستني الدفع» shows only its own group (the second group hidden); «تحويلات للمراجعة» shows only its own group (the first hidden). «الإنتاج» has the line `q.showing` + `q.what.<filter>` + count + «اعرض الكل ✕» (`public/js/admin.js:2354-2358`), so for the new tile: «بتعرض: **التحويلات اللي للمراجعة بس** (طلبين)» / "Showing: **transfers to check only** (2 orders)". The count uses `q.orders.*` (`public/js/i18n.js:1912-1915`): 1 «طلب واحد», 2 «طلبين», 3–10 «{n} طلبات», 11+ «{n} طلب»; English "1 order", "2 orders", "{n} orders". The existing line for «مستني الدفع» (`q.what.pay`) now counts only unpaid orders; its words stay.
+- **Rows.** The first group keeps its pill «مستني موافقة الإدارة» where it applies (it is the only thing that tells that row apart). The second group **drops** the amber pill «تحويل للمراجعة»: every row in it is one, and the heading says so; keeping it would repeat the same tag on every row. (This also means `dpay.pill.check` is no longer drawn in «الإنتاج»; it stays in «الطلبات» and the order's panel.) Rows otherwise as card 16: number, customer's name, way of paying, amount for those who may see it, «مستني لحد …», «راجع الدفع» for those who may check payments.
+- **States to redraw:** «الكل» with both groups (3 and 2); unpaid 0 (only the second group); transfers 0 (only the first); each tile on, with its own line; 360 and 1366, Arabic and English; Operations (no amount, no button) and Management.
+
+### Picture 2: does the note say the next step?
+Yes, add a clause: QA is right that a person may close the panel and look for the other row's own button. One sentence for every count (no count forms): «ابعتهم مع بعض» is the button's name, so it reads right whether one or several are left, and «الباقي» ("the rest") is one piece or many.
+
+| key | English | Arabic | Where |
+|---|---|---|---|
+| `pq.pick.alone` (replaces the first text) | Opened “{product}” on its own: the blanks of these pieces can't go in one send yet. The rest stay ticked: after this one, press “Send them together” again. | فتحنا «{product}» لوحدها: الخامة السادة بتاعة القطع دي مش بتتبعت مع بعض دلوقتي. الباقي لسه متعلّم: بعد دي اضغط «ابعتهم مع بعض» تاني. | same place: top of the single panel, only when 2+ were ticked, `role="status"` |
+
+Frames: 2 ticked (line, one left) and 3 ticked, first opened alone (same line, two left; the list behind with the ticks visible).
+
+### Picture 3A (ruling 9): a second sentence for the way out
+Yes, one short second sentence, in the same line (one `role="status"` element, so both are announced); the first sentence stays word for word. It names the action; no new control.
+
+| key | English | Arabic | Where |
+|---|---|---|---|
+| `pq.pick.oneOrder` (kept) | Pieces of one order only can be sent together for now. | دلوقتي بس قطع طلب واحد تتبعت مع بعض. | first sentence (unchanged) |
+| `pq.pick.oneOrderWay` NEW | Untick the pieces of the other orders to go on. | شيل علامات قطع الطلبات التانية عشان تكمّل. | straight after the first, same line and style |
+
+I did not point to «شيل العلامات»: it clears every tick, which is not "go on". At 360 (count with the sentences under it as small muted text, then the two buttons side by side): the two sentences are about 90 characters and wrap to two or three short lines under the count; they still read in order (rule, then what to do), because each stands on its own and the buttons come after them. No change to the focus rule for the greyed button.
+
+### Picture 3B (ruling 10)
+No change in the words. The reason «(واحدة واحدة بس)» only moves outside the dimmed chip (markup, no wording).
