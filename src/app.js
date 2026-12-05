@@ -73,6 +73,7 @@ const oauth = require('./oauth');
 const importer = require('./importer');
 const assets = require('./assets');
 const embroidery = require('./embroidery');
+const gloss = require('./gloss'); // ed: raised gloss (#306): the switch and the server's gloss rules live in src/gloss.js
 let laserModule = null;
 const laserFiles = new Proxy({}, { get: (_, key) => (laserModule ||= require('./laser'))[key] });
 
@@ -143,7 +144,7 @@ const MAX_EDITOR_JSON_BYTES = 40 * 1024 * 1024;
 // merge: a name list's pictures, one per copy (up to 1,000 of them).
 const UPLOAD_LIMITS = { print: 60 * 1024 * 1024, preview: 8 * 1024 * 1024, svg: 40 * 1024 * 1024, source: 60 * 1024 * 1024, merge: 150 * 1024 * 1024, photo: 15 * 1024 * 1024, thumb: 300 * 1024 };
 // Sides: front/back, and the two mugs of the couple mugs set.
-const FILE_RE = /^(front|back|mug1|mug2|emb|p\d{1,2})-(print|preview)\.png$|^(front|back|p\d{1,2})-overlay\.png$|^(front|back|mug1|mug2)-merge-base\.png$|^(front|back|mug1|mug2|emb|p\d{1,2})-design\.svg$|^(front|back|mug1|mug2)-merge\.bin$|^src-\d{1,2}\.(png|jpg|webp)$|^(photo|thumb)-\d{3}\.jpg$/;
+const FILE_RE = /^(front|back|mug1|mug2|emb|p\d{1,2})-(print|preview)\.png$|^gloss-(front|back)-print\.png$|^(front|back|p\d{1,2})-overlay\.png$|^(front|back|mug1|mug2)-merge-base\.png$|^(front|back|mug1|mug2|emb|p\d{1,2})-design\.svg$|^(front|back|mug1|mug2)-merge\.bin$|^src-\d{1,2}\.(png|jpg|webp)$|^(photo|thumb)-\d{3}\.jpg$/; // ed: raised gloss (#306): a gloss layer uploads only its mask, gloss-<side>-print.png
 const SIGNATURES = {
   png: (b) => b.subarray(0, 8).equals(PNG_SIGNATURE),
   jpg: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff,
@@ -270,7 +271,7 @@ function decoratedSides(d) {
   // Printed sides only: embroidery is its own price (the product's embroidery surcharge, set in the dashboard), so a
   // side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159: front embroidery + back print
   // is one printed side + embroidery, 600, not 700).
-  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery').map((sd) => sd.on || sd.id)).size);
+  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery' && sd.process !== 'spot-uv').map((sd) => sd.on || sd.id)).size); // ed: raised gloss (#306): a gloss layer is no printed side
 }
 /** The side that is embroidered (the others print as usual); null for printed designs. Older designs had only that side. */
 function embSideOf(d) {
@@ -380,7 +381,7 @@ function publicItem(item) {
     // A pack's copies with its size («٣٢ صفحة × ١٠٠ نسخة» is 100 copies), from the product as it is now, so every
     // screen counts the copies, not "1 piece" (QA #147).
     size: sizeWithPack(item.productId, item.size),
-    sides: item.sides.map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s) })),
+    sides: item.sides.filter((s) => !gloss.isGlossSide(s)).map((s) => ({ id: s.id, name: s.name, previewUrl: sidePreview(item, s) })), // ed: raised gloss (#306): a gloss mask has no picture to show
     price: item.price,
     status: item.status,
     history: item.history,
@@ -703,7 +704,7 @@ function adminItemBase(order, item, index) {
     ...(item.gift ? { gift: item.gift } : {}),
     sides: item.sides.map((s) => ({
       ...s,
-      previewUrl: sidePreview(item, s),
+      previewUrl: gloss.isGlossSide(s) ? null : sidePreview(item, s), // ed: raised gloss (#306): a gloss mask has no mock-up (its address would be a broken picture); its files stay
       printUrl: `/api/admin/files/${item.designId}/${s.id}`,
     })),
     orderId: order.id,
@@ -836,10 +837,11 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED }) {
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment: in advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: cash on delivery
   // is gone, before the launch too). (`prepayOnly` stays in what the pages are told, for pages loaded before this.)
+  const glossOn = gloss.enabled({ raisedGloss }); // ed: raised gloss (#306, Management 5 Dec): ONE switch, off by default until a printer is confirmed
   const PAYMENT = Object.freeze({ prepayOnly: true });
   const payFor = () => PAYMENT;
   // Tests only (never set by server.js): an order sent without a way to pay arrives as paid in advance and confirmed,
@@ -1359,7 +1361,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // says one is left unfilled, as the server does.
       fields: templateFields(),
       // Hidden, removed and sold-out products aren't in the shop (admin → Products).
-      products: PRODUCTS.filter(catalog.visible).map((p) => publicProduct(catalog.forShop(p))),
+      products: PRODUCTS.filter(catalog.visible).map((p) => publicProduct(gloss.forShop(catalog.forShop(p), glossOn))), // ed: raised gloss (#306): switched off, no page gets the gloss option or any word of it
     });
   });
 
@@ -1437,7 +1439,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return d.preflight;
     }
     try {
-      let result = await mod.preflight(d, { readFile: (name) => fs.readFileSync(store.designFile(d.id, name)), product: getProduct(d.productId) });
+      let result = await mod.preflight(gloss.withoutGlossSides(d), { // ed: raised gloss (#306): the print-file checks look at printed sides, not at a gloss mask
+         readFile: (name) => fs.readFileSync(store.designFile(d.id, name)), product: getProduct(d.productId) });
       if (d.clientChecks && mod.mergeClientChecks) result = mod.mergeClientChecks(result, d.clientChecks);
       d.preflight = { ...result, at: new Date().toISOString() };
     } catch (e) {
@@ -1493,6 +1496,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         artworkUrl: d.kind === 'gangsheet' ? `/files/designs/${d.id}/front-preview.png?v=${d.version || 1}` : `/files/designs/${d.id}/${sd.id}-proof.png?v=${d.version || 1}`,
         previewUrl: d.kind === 'book' ? `/files/designs/${d.id}/book-preview.png?v=${d.version || 0}`
           : d.replaced && d.replaced[sd.id] ? null : `/files/designs/${d.id}/${sd.id}-preview.png`,
+        ...gloss.proofSide(d, sd, (g) => `/files/designs/${d.id}/${g.id}-proof.png?v=${d.version || 1}`), // ed: raised gloss (#306): the gloss on this side, approved with it (its mask's picture and coverage)
       };
     };
     return {
@@ -1504,7 +1508,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (An ordered item's method: the shop may have switched it between DTG and DTF. QA 26 Nov.)
       method: d.method || 'print', process: (item && item.process && item.process !== 'embroidery' && d.method !== 'embroidery' ? item.process : null) || d.process || (product && product.process) || null,
       ...(embSideOf(d) ? { embSide: embSideOf(d) } : {}),
-      sides: d.kind === 'book' ? [] : d.sides.map(side),
+      sides: d.kind === 'book' ? [] : gloss.proofSides(d).map(side), // ed: raised gloss (#306): a gloss layer is no side of the proof (it shows on its printed side)
+      ...(gloss.proofSummary(d) ? { gloss: gloss.proofSummary(d, { product, urlOf: (g) => `/files/designs/${d.id}/${g.id}-proof.png?v=${d.version || 1}` }) } : {}), // ed: raised gloss (#306): the summary's gloss and lamination rows, and a side with gloss and no print
       ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}&${pagesQuery(d)}`) } : {}),
       ...(list ? { merge: { count: d.merge.count, columns: list.columns, sample: list.rows.slice(0, 3) } } : {}),
       ...(d.kind === 'photoset' ? { photos: d.photos.map((p) => ({ n: p.n, size: p.size, copies: p.copies, orientation: p.orientation, dpi: p.dpi, url: `/files/designs/${d.id}/photos/${p.n}.jpg?v=${d.version || 1}` })), options: d.options || null } : {}),
@@ -2355,7 +2360,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (!sizeDef) throw new HttpError(400, 'unknownSize');
     if (!sides || typeof sides !== 'object' || Array.isArray(sides)) throw new HttpError(400, 'sidesRequired');
     // Hidden by the product manager, or this colour / size / side not offered now.
-    const why = catalog.unavailable(product, { colorId: colorDef.id, sizeId: sizeDef.id, sideIds: Object.keys(sides).filter((id) => id !== EMB) });
+    const why = catalog.unavailable(product, { colorId: colorDef.id, sizeId: sizeDef.id, sideIds: Object.keys(sides).filter((id) => id !== EMB && !gloss.isGlossId(id)) }); // ed: raised gloss (#306): a gloss layer is no product side
     if (why) throw new HttpError(409, why, { name: product.name[langOf(req)] || product.name.en });
 
     // Pages from before embroidery was a layer sent the stitched design as the front itself.
@@ -2365,7 +2370,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     const sideIds = Object.keys(sides);
     if (sideIds.length === 0) throw new HttpError(400, 'designAtLeastOne');
-    const unknown = sideIds.filter((id) => !product.sides.some((s) => s.id === id) && !(id === EMB && product.embroidery && (req.body || {}).method === 'embroidery'));
+    const unknown = sideIds.filter((id) => !product.sides.some((s) => s.id === id) && !gloss.isGlossId(id) && !(id === EMB && product.embroidery && (req.body || {}).method === 'embroidery')); // ed: raised gloss (#306): gloss layers are checked against the choice just below
     if (unknown.length) throw new HttpError(400, 'unknownSide', { side: unknown.join(', ') });
 
     // Embroidery instead of print on one area (left chest, cap front...), stitched from the print file;
@@ -2374,6 +2379,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Product options (business-card lamination…).
     const picked = cleanOptions(product, (req.body || {}).options);
     if (picked.error) throw new HttpError(400, 'badOption');
+    if (gloss.problem(product, { color: colorDef.id, options: (req.body || {}).options }, glossOn)) throw new HttpError(400, 'badOption'); // ed: raised gloss (#306): switch off, wrong paper or lamination: refused (the raw choice is checked, so a product with no gloss data refuses it too)
+    // Only the gloss layers the chosen gloss covers; none sent at all is fine (the editor warns, the server does not). // ed: raised gloss (#306): no other gloss layer is accepted
+    const glossIds = gloss.glossSides(product, picked.options).map(gloss.sideIdOf); // ed: raised gloss (#306): the gloss layers this choice allows
+    const badGloss = sideIds.filter((id) => gloss.isGlossId(id) && !glossIds.includes(id)); // ed: raised gloss (#306): refused like any unknown side
+    if (badGloss.length) throw new HttpError(400, 'unknownSide', { side: badGloss.join(', ') }); // ed: raised gloss (#306): same error as an unknown side
+    if (sideIds.every((id) => gloss.isGlossId(id))) throw new HttpError(400, 'designAtLeastOne'); // ed: raised gloss (#306): a gloss layer alone is no design
     if (emb && !sideIds.includes(EMB)) throw new HttpError(400, 'embEmpty');
     // Booklets: only the pages this size prints (an 8-page booklet has no page 12).
     if (product.paged) {
@@ -2404,6 +2415,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       return s.editor;
     };
+    const glossRecs = []; // ed: raised gloss (#306): the gloss layers, stored after all printed sides
     for (const side of product.sides) {
       // The embroidery on this side (after its print, if it has one): its own area, stitched from its own print file.
       const embHere = () => {
@@ -2416,8 +2428,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const cm = (v) => (Math.sign(v) * Math.round(Math.abs(v / perCm) * 2)) / 2 || 0;
         storedSides.push({ id: EMB, name, on: side.id, widthIn: emb.widthIn, heightIn: emb.heightIn, bleedIn: 0, process: 'embroidery', ...(eo ? { offsetCm: { x: cm(eo.dx), y: cm(eo.dy) } } : {}) });
       };
+      // ed: raised gloss (#306): the gloss layer on this side: a mask for the printer's spot-UV pass, stored like embroidery's layer but AFTER every printed side
+      // ed: (research: Print Front, Print Back, Gloss Front, Gloss Back, Route 1 Print's order): the records wait in glossRecs, pushed after the loop.
+      const glossHere = () => { const rec = sideIds.includes(gloss.sideIdOf(side.id)) && gloss.sideRecord(product, side.id, sizeDef.id); if (rec) { editor[rec.id] = editorOf(rec.id, rec.name); glossRecs.push(rec); } }; // ed: raised gloss (#306): never a printed side, so no side charge; kept apart so the masks come last
       if (!sideIds.includes(side.id)) {
         embHere();
+        glossHere(); // ed: raised gloss (#306): a gloss layer on a side with no print
         continue;
       }
       const ed = editorOf(side.id, side.name);
@@ -2438,7 +2454,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         ...(side.fan ? { fan: side.fan } : {}),
       });
       embHere();
+      glossHere(); // ed: raised gloss (#306): collected after the side's print
     }
+    storedSides.push(...glossRecs); // ed: raised gloss (#306): page order Print Front, Print Back, Gloss Front, Gloss Back
     const editorJson = JSON.stringify(editor);
     if (Buffer.byteLength(editorJson) > MAX_EDITOR_JSON_BYTES) throw new HttpError(413, 'designTooLarge');
     // Name list: one printed copy per row, the {Column} fields filled in per copy.
@@ -2525,7 +2543,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const unfilled = (tx) => [...tx.matchAll(FIELD_RE)].some((m) => known.has(fieldKey(m[0])));
       if (known.size && Object.values(editor).some((ed) => texts(ed && ed.objects).some(unfilled))) throw new HttpError(400, 'fieldsUnfilled');
     }
-    const files = storedSides.flatMap((sd) => [`${sd.id}-print.png`, `${sd.id}-preview.png`, `${sd.id}-design.svg`, ...(sd.vector && sd.vector.overlay ? [`${sd.id}-overlay.png`] : [])]);
+    const files = storedSides.flatMap((sd) => gloss.isGlossSide(sd) ? [`${sd.id}-print.png`] : [`${sd.id}-print.png`, `${sd.id}-preview.png`, `${sd.id}-design.svg`, ...(sd.vector && sd.vector.overlay ? [`${sd.id}-overlay.png`] : [])]); // ed: raised gloss (#306): a gloss layer uploads only its mask (no preview, no svg)
     if (mergeList) for (const sd of Object.keys(mergeList.sides)) files.push(`${sd}-merge-base.png`, `${sd}-merge.bin`);
     design.expectedFiles = files;
     store.createDesign(design, { 'editor.json': editorJson, ...pdfCopies, ...(mergeList ? { 'merge.json': JSON.stringify({ columns: mergeList.columns, rows: mergeList.rows }) } : {}) });
@@ -2602,7 +2620,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       const checked = new Map(); // side -> the print file as checked
       for (const side of design.sides) {
-        for (const name of [`${side.id}-print.png`, `${side.id}-preview.png`]) {
+        for (const name of gloss.isGlossSide(side) ? [`${side.id}-print.png`] : [`${side.id}-print.png`, `${side.id}-preview.png`]) { // ed: raised gloss (#306): a gloss layer has only its mask
           if (!fs.existsSync(store.designFile(design.id, name))) throw new HttpError(400, 'sideEmpty', { side: side.name });
         }
         const file = store.designFile(design.id, `${side.id}-print.png`);
@@ -2610,7 +2628,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // Size straight from the PNG header, so this works even without the image library.
         const info = { width: raw.readUInt32BE(16), height: raw.readUInt32BE(20) };
         // A small file that claims a huge picture would use gigabytes when made into a PDF.
-        const pv = fs.readFileSync(store.designFile(design.id, `${side.id}-preview.png`));
+        const pv = gloss.isGlossSide(side) ? Buffer.alloc(24) : fs.readFileSync(store.designFile(design.id, `${side.id}-preview.png`)); // ed: raised gloss (#306): no preview file for a gloss mask
         const pvW = pv.readUInt32BE(16);
         const pvH = pv.readUInt32BE(20);
         if (!info.width || !info.height || info.width > 20000 || info.height > 20000 || info.width * info.height > 120e6 || pvW > 4000 || pvH > 4000) {
@@ -2619,13 +2637,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const dpi = Math.round(info.width / (side.widthIn + 2 * side.bleedIn));
         // A print file far too small for the print (a broken upload) can't be printed or converted.
         if (dpi < 20 || info.width < 16 || info.height < 16) throw new HttpError(400, 'printTooSmall');
+        // A gloss mask must have the print page's shape (its bleed box): one of another shape would be stretched onto the page and the // ed: raised gloss (#306)
+        // gloss would miss the print. The editor always sends it so; anything else is a broken or hand-made upload. // ed: raised gloss (#306)
+        if (gloss.isGlossSide(side) && Math.abs(info.width / info.height / ((side.widthIn + 2 * side.bleedIn) / (side.heightIn + 2 * side.bleedIn)) - 1) > 0.01) throw new HttpError(400, 'badImage'); // ed: raised gloss (#306): the mask's shape, within 1%
         try {
-          store.writeDesignFile(design.id, `${side.id}-print.png`, await printfiles.finalizePrintPng(raw, dpi));
+          store.writeDesignFile(design.id, `${side.id}-print.png`, gloss.isGlossSide(side) ? raw : await printfiles.finalizePrintPng(raw, dpi)); // ed: raised gloss (#306): a one-colour mask is kept as sent (no sRGB profile)
         } catch (err) {
           // Never block an order over the colour-profile step; the PNG is still print-ready.
           console.error('Could not embed colour profile/DPI:', err.message);
         }
         Object.assign(side, { widthPx: info.width, heightPx: info.height, dpi, hasSvg: fs.existsSync(store.designFile(design.id, `${side.id}-design.svg`)) });
+        if (gloss.isGlossSide(side)) { // ed: raised gloss (#306): the share of the trim the gloss covers, counted from OUR copy of the mask (the return check reads it)
+          try { side.coveragePct = await printfiles.glossCoverage(raw, side); } catch (err) { throw new HttpError(400, 'printTooSmall'); } // ed: raised gloss (#306): a mask that cannot be read cannot be printed
+        } // ed: raised gloss (#306)
         checked.set(side.id, fileHash(file));
       }
       if (design.merge) checkMergeFiles(design);
@@ -2645,7 +2669,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       store.save();
       // (cartKey: the visitor's anonymous daily key for «التسويق»; it never leaves the server, #175.)
       const { uploadTokenHash, listKeyHash, cartKeyHash, cartKey, ...pub } = design; // eslint-disable-line no-unused-vars
-      res.json({ ...pub, previewUrl: `/files/designs/${design.id}/${design.sides[0].id}-preview.png` });
+      res.json({ ...pub, previewUrl: `/files/designs/${design.id}/${(design.sides.find((sd) => !gloss.isGlossSide(sd)) || design.sides[0]).id}-preview.png` }); // ed: raised gloss (#306): the picture is a printed side's
     } catch (e) {
       next(e);
     }
@@ -3045,6 +3069,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // Its options (a booklet's binding...), so "Open a copy" starts from the same ones. Unknown ones are
     // left out: a share is not an order.
     const picked = cleanOptions(product, b.options);
+    if (gloss.problem(product, { color: color.id, options: b.options }, glossOn)) throw new HttpError(400, 'badOption'); // ed: raised gloss (#306): a shared link cannot carry a gloss choice the shop refuses
     const share = {
       id, createdAt: new Date().toISOString(), productId: product.id,
       // (No size chosen yet: the shared copy opens on the first one, but the share page doesn't name it, QA 25 Nov.)
@@ -9668,7 +9693,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     };
     const pieces = lines.reduce((n, l) => n + (Number(l.qty) || 0) * packCopies(l.size), 0);
     const atHouse = (store.db.jobCharges || []).some((c) => c.itemId === it.id && !c.void);
-    return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length, atHouse };
+    return { pieces: Math.max(1, pieces), sides: (it.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !gloss.isGlossSide(sd)).length, atHouse }; // ed: raised gloss (#306): a gloss mask is no printed side (no side charge)
   }
   /** wh: stage 4, the library design an item's ready design was added from, unchanged, for a ready-made piece (W-52). */
   function whReadyOf(o, it) {
@@ -10324,6 +10349,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     svg: { file: (sd) => `${sd}-design.svg`, ext: 'svg', type: 'image/svg+xml' },
     pdf: { file: (sd) => `${sd}-print.pdf`, ext: 'pdf', type: 'application/pdf' },
     'pdf-marks': { file: (sd) => `${sd}-print-marks.pdf`, ext: 'pdf', type: 'application/pdf' },
+    // ed: raised gloss (#306): the printer's black K100 mask page of a gloss layer. Made by makeFile's gloss branch (which also serves
+    // ed: pdf / pdf-marks / png of a gloss side), never from a printed side; no SUFFIX (its name ends _GLOSS).
+    'gloss-pdf': { file: (sd) => `${sd}-mask.pdf`, ext: 'pdf', type: 'application/pdf' }, // ed: raised gloss (#306): a known send format
     // UV (print production, 28 Nov): the same PDF mirrored, for a clear sticker stuck inside the glass; and the
     // white-ink layer of a white-backed piece.
     'pdf-mirror': { file: (sd) => `${sd}-print-mirrored.pdf`, ext: 'pdf', type: 'application/pdf', mirror: true },
@@ -10410,6 +10438,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   function sideProcess(side, design, item, product = getProduct(design.productId)) {
     if (side && side.process === 'embroidery') return 'embroidery';
+    if (gloss.isGlossSide(side)) return 'spot-uv'; // ed: raised gloss (#306): a gloss mask is always the spot-UV pass, whatever the item's method
     if (item && item.process && item.process !== 'embroidery') return item.process;
     return (side && side.process) || design.process || (product && product.process) || null;
   }
@@ -10426,6 +10455,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (ordered && !['preview-pdf', 'merge-csv', 'proof'].includes(format || 'png')) {
       if (REVIEW_STATUSES.includes(ordered.status) || !approvedFilesMatch(ordered, design)) throw new HttpError(409, 'notApproved');
     }
+    // ed: raised gloss (#306): a gloss layer has only its mask. The mask PDF (black K100, the print page's size and boxes, no marks or
+    // ed: slug: glossMaskPdf) serves 'gloss-pdf', 'pdf' and 'pdf-marks' (no marks on a mask: any black is read as gloss), cached as
+    // ed: <side>-mask.pdf; 'png' (or none) is the mask as stored; anything else is not found. Names end _GLOSS (research point 7).
+    // 'gloss-pdf' on a printed side is not found. // ed: raised gloss (#306): the printer's file
+    if (side && gloss.isGlossSide(side)) { // ed: raised gloss (#306): the gloss branch
+      const gbase = `${order ? order.number : 'design'}-${design.productId}-${side.on}_GLOSS`; // ed: raised gloss (#306): 1042-bizcards-front_GLOSS
+      if (!format || format === 'png') return { path: store.designFile(designId, `${sideId}-print.png`), name: `${gbase}.png` }; // ed: raised gloss (#306): the mask as stored
+      if (!['gloss-pdf', 'pdf', 'pdf-marks'].includes(format)) throw new HttpError(404, 'notFound'); // ed: raised gloss (#306): no other format of a mask
+      const target = store.designFile(designId, `${sideId}-mask.pdf`); // ed: raised gloss (#306): cached next to the original
+      if (!fs.existsSync(target)) store.writeDesignFile(designId, `${sideId}-mask.pdf`, await printfiles.glossMaskPdf(fs.readFileSync(store.designFile(designId, `${sideId}-print.png`)), side, { title: gbase })); // ed: raised gloss (#306): made on first request
+      return { path: target, name: `${gbase}.pdf` }; // ed: raised gloss (#306): download name
+    } // ed: raised gloss (#306)
+    if (format === 'gloss-pdf') throw new HttpError(404, 'notFound'); // ed: raised gloss (#306): a printed side has no gloss mask
     if (format === 'preview-pdf') {
       // What the customer designed (all sides, or every book page), as one PDF.
       const target = store.designFile(designId, design.kind === 'book' ? 'book-preview.pdf' : `preview-v${design.version || 0}.pdf`);
@@ -11851,7 +11893,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // A paged product (booklets) prints all its pages, designed or not: the size's pages (32), not the 6 designed
     // ones (QA #154). Other products: the sides with something printed on them.
     const zPaged = getProduct(item.productId) && getProduct(item.productId).paged ? sizeDefOf(item, item.size) : null;
-    const sides = step ? Math.max(1, step.sides.length) : zPaged && zPaged.pages ? zPaged.pages : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery').length);
+    const sides = step ? Math.max(1, step.sides.filter((id) => !gloss.isGlossId(id)).length) : zPaged && zPaged.pages ? zPaged.pages : Math.max(1, (item.sides || []).filter((sd) => sd && sd.process !== 'embroidery' && !gloss.isGlossSide(sd)).length); // ed: raised gloss (#306): printed sides only, also in a planned step (its side ids with no gloss layer): the job cost counts printed sides only
     const partLines = job ? plans.partLines(item, plan, job.part, copiesOf(item)) : null;
     // Each size at its own price (12 M at 50 and one 2XL at 80 is 680, not 13 × 50. Review, 29 Nov). A pack counts its
     // copies: 100 booklets at 25 each is 2,500, not 25 (QA #154); a names list of 100 × a pack of 100 cards is 10,000.
@@ -11899,6 +11941,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ONCE = new Set(['workshop-zip', 'fold-pdf', 'book-cover', 'preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
   const SEND_FORMATS = new Set([...Object.keys(FORMATS), ...ONCE]);
   const FILE_LABELS = {
+    'gloss-pdf': t('Raised gloss mask (black K100 PDF)', 'ماسك اللمعة البارزة (PDF أسود K100)'), // ed: raised gloss (#306): the printer's mask file
     'fold-pdf': t('Flat sheet with fold marks (PDF)', 'الفرخ مفرود بعلامات الطي (PDF)'), 'book-cover': t('Book cover spread (PDF)', 'غلاف الكتاب مفرود (PDF)'),
     'cut-shape-svg': t('Cut line: product shape (SVG)', 'خط القص: شكل المنتج (SVG)'), 'cut-contour-svg': t('Cut line: around the artwork (SVG)', 'خط القص: حوالين التصميم (SVG)'),
     'pdf-mirror': t('Print PDF (mirrored)', 'ملف الطباعة PDF (معكوس)'), 'uv-white': t('UV white layer', 'طبقة الأبيض لطباعة UV'),
@@ -12160,6 +12203,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             : design.sides.map((sd) => sd.id);
       // (A step: its own sides only, e.g. the embroidered chest, not the printed back.)
       if (step) sideIds = sideIds.filter((id) => step.sides.includes(id));
+      sideIds = format === 'gloss-pdf' ? [] : sideIds.filter((id) => !gloss.isGlossId(id)); // ed: raised gloss (#306): the formats are for the printed sides; each gloss layer goes once, below
       for (const sideId of sideIds) {
         let f;
         try {
@@ -12179,6 +12223,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${partLabel || (FILE_LABELS[format] ? FILE_LABELS[format][lang] : format)}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
       }
     }
+    for (const sideId of gloss.sendSides(design, step)) { // ed: raised gloss (#306): every gloss layer (of this step) as its black K100 mask PDF, once, whatever formats were ticked
+      const f = await makeFile(design, sideId, 'gloss-pdf'); // ed: raised gloss (#306)
+      const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format: 'gloss-pdf' }); // ed: raised gloss (#306)
+      expires = link.expires; // ed: raised gloss (#306)
+      const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name); // ed: raised gloss (#306): «لمعة الأمام» / "Front gloss"
+      files.push({ format: 'gloss-pdf', side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${FILE_LABELS['gloss-pdf'][lang]} · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}`, url: `${siteUrl}/dl/${link.token}` }); // ed: raised gloss (#306)
+    } // ed: raised gloss (#306)
     if (!files.length) throw new HttpError(400, 'houseNoFiles');
     let view = adminItem(order, item, order.items.indexOf(item));
     let msgDesign = design;

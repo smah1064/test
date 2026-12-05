@@ -267,6 +267,89 @@ async function enhancePhoto(buf, scale) {
 }
 
 
+// ---------- Raised gloss (#306) ----------
+/**
+ * Reads a gloss mask PNG into the printer's rule (#306, research point 7, build file "The printer's file"): a pixel is GLOSS
+ * when it is opaque enough (alpha >= 128) AND dark (mean of R, G, B < 128); everything else is empty. Every pixel in the
+ * bleed (outside the trim box) is forced empty, whatever the file holds ("No gloss in the bleed").
+ * Takes the mask PNG (600 ppi, the size of the print page's bleed box) and the side's spec { widthIn, heightIn, bleedIn }.
+ * Returns { width, height, bits, trimPx, glossPx }: `bits` is the 1-bit stencil data (MSB first, each row padded
+ * to a whole byte; bit 0 = paint, 1 = leave empty: the PDF's /Decode [0 1] reading), glossPx = gloss pixels (only the
+ * trim box can hold any), trimPx = the trim box's pixel count. Shared by glossMaskPdf and glossCoverage so the PDF
+ * and the coverage figure can never disagree about what is gloss.
+ */
+async function glossBits(png, spec) {
+  const { data, info } = await sharp(png, { limitInputPixels: 80e6 }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  const bleedIn = spec.bleedIn || 0;
+  const ppi = width / (spec.widthIn + 2 * bleedIn); // the mask's own resolution
+  const bleedPx = Math.round(bleedIn * ppi);
+  const rowBytes = Math.ceil(width / 8);
+  const bits = Buffer.alloc(rowBytes * height, 0xff); // all 1 = nothing painted
+  let glossPx = 0;
+  const x0 = bleedPx, x1 = width - bleedPx, y0 = bleedPx, y1 = height - bleedPx;
+  for (let y = y0; y < y1; y++) {
+    for (let x = x0; x < x1; x++) {
+      const i = (y * width + x) * channels;
+      if (data[i + 3] >= 128 && data[i] + data[i + 1] + data[i + 2] < 384) { // mean of R,G,B < 128
+        bits[y * rowBytes + (x >> 3)] &= ~(0x80 >> (x & 7)); // bit 0 = paint
+        glossPx++;
+      }
+    }
+  }
+  return { width, height, bits, trimPx: Math.max(0, x1 - x0) * Math.max(0, y1 - y0), glossPx, };
+}
+
+/**
+ * How much of the side's trim area the gloss covers, in percent with one decimal (0 to 100), counted from the server's own
+ * copy of the mask with the same rule as glossMaskPdf. Stored as `coveragePct` on the gloss side and read by the return check
+ * (more than SETTINGS.coverageWarnPct means "put a sheet between the pieces"). (#306, research point 10.)
+ */
+async function glossCoverage(png, spec) {
+  const g = await glossBits(png, spec);
+  return g.trimPx ? Math.round((g.glossPx / g.trimPx) * 1000) / 10 : 0;
+}
+
+/**
+ * The printer's mask page for ONE glossed side (#306, research point 7 "one 100% K page per glossed side"; build file
+ * "The printer's file"). Page size, BleedBox, TrimBox and ArtBox are exactly those of the side's print PDF without marks
+ * (printPdfHere with marks = false), so the two pages stack. The only content is one 1-bit STENCIL IMAGE MASK
+ * (/ImageMask true) painted in DeviceCMYK 0 0 0 1: pure 100% K, hard edges, no grey, no transparency, no slug, no marks,
+ * no label (on a mask any black is read as gloss). It is a stencil mask in K100 and not an RGB picture because RGB black
+ * is turned by a printer's RIP into a four-colour mix (src/pdf-slug.js says the same for marks), and spot-UV machines
+ * (MOO "0/0/0/100", Duplo, MGI) read a one-colour mask.
+ * Takes the stored mask PNG (600 ppi, bleed box size, black where gloss goes, transparent elsewhere), the side's spec
+ * { widthIn, heightIn, bleedIn } and { title }. Returns a Promise of the PDF Buffer. Gloss pixels: see glossBits.
+ */
+async function glossMaskPdf(maskPng, spec, { title = '' } = {}) {
+  const g = await glossBits(maskPng, spec);
+  const pt = 72;
+  const b = (spec.bleedIn || 0) * pt;
+  const W = spec.widthIn * pt + 2 * b;
+  const H = spec.heightIn * pt + 2 * b;
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ size: [W, H], margin: 0, autoFirstPage: true, info: { Title: title, Creator: 'ebda3' } });
+    const chunks = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    // The same boxes printPdfHere sets with marks = false (margin 0).
+    doc.page.dictionary.data.BleedBox = [0, 0, W, H];
+    doc.page.dictionary.data.TrimBox = [b, b, W - b, H - b];
+    doc.page.dictionary.data.ArtBox = [b, b, W - b, H - b];
+    // The stencil (pdfkit 0.21: doc.ref + ref.end deflates it; placed like doc.image does: transform(w,0,0,-h,x,y+h) then Do).
+    const ref = doc.ref({ Type: 'XObject', Subtype: 'Image', Width: g.width, Height: g.height, ImageMask: true, BitsPerComponent: 1, Decode: [0, 1] });
+    ref.end(g.bits);
+    doc.page.xobjects.GlossMask = ref;
+    doc.fillColor(K100);
+    doc.save();
+    doc.transform(W, 0, 0, -H, 0, H);
+    doc.addContent('/GlossMask Do');
+    doc.restore();
+    doc.end();
+  });
+}
+
 /**
  * A PDF of what the customer designed, to show or send them: one A4 page per
  * picture, with the order details at the top. `pages` = [{ img, label }].
@@ -419,4 +502,4 @@ function imagesPdf(pngs, W, H) {
   });
 }
 
-module.exports = { imagesPdf, bookletPdf, previewPdf, repeatPreview, enhancePhoto, finalizePrintPng, pngInfo, mirroredPng, cmykTiff, cmykProof, printPdf, printPdfMirrored, uvWhite, hardAlpha, dtfFilmPng, dtgUnderbase, filmPdf, _printPdfHere: printPdfHere, _filmDoc: filmDoc };
+module.exports = { imagesPdf, bookletPdf, previewPdf, repeatPreview, enhancePhoto, finalizePrintPng, pngInfo, mirroredPng, cmykTiff, cmykProof, printPdf, printPdfMirrored, uvWhite, hardAlpha, glossMaskPdf, glossCoverage, dtfFilmPng, dtgUnderbase, filmPdf, _printPdfHere: printPdfHere, _filmDoc: filmDoc };

@@ -2,6 +2,7 @@
 (async () => {
   'use strict';
   const { esc, t, tr } = POD;
+  const GP = window.PODGlossProof || { needsSecondTick: () => false, tickHtml: () => '' }; // ed: raised gloss (#306): the second tick lives in public/js/gloss-proof.js
   const content = document.getElementById('content');
   const token = new URLSearchParams(location.search).get('t') || '';
   // The customer's proof link carries the order's key (the shop's own copy doesn't).
@@ -68,6 +69,7 @@
     }
     return `
       <label class="approve-check" for="ok"><input type="checkbox" id="ok"${st.ok ? ' checked' : ''} aria-describedby="form-err"><span>${esc(t('proof.ok'))}</span></label>
+      ${GP.tickHtml(st.data.proof, st.ok2)}${'' /* ed: raised gloss (#306): the second tick (st.ok2), only for a proof with gloss */}
       <p class="form-err" id="form-err" role="alert">${esc(st.formError)}</p>
       <div class="decide-actions">
         <button class="btn btn-ok btn-lg" type="button" data-act="approve"${st.sending ? ' disabled' : ''}>${esc(tm(st.sending ? 'proofPage.sending' : 'proofPage.approve'))}</button>
@@ -191,10 +193,10 @@
       return;
     }
     if (b.dataset.act === 'approve') {
-      if (!st.ok) {
+      if (!st.ok || (GP.needsSecondTick(st.data.proof) && !st.ok2)) { // ed: raised gloss (#306): both ticks are needed
         st.formError = t('proofPage.needOk');
         render();
-        document.getElementById('ok').focus();
+        document.getElementById(st.ok ? 'ok2' : 'ok').focus(); // ed: raised gloss (#306): focus the first unticked box
         return;
       }
       send('approve');
@@ -222,6 +224,7 @@
     }
   }
   content.addEventListener('change', (e) => {
+    if (e.target.id === 'ok2') { st.ok2 = e.target.checked; if (st.ok && st.ok2 && st.formError) { st.formError = ''; document.getElementById('form-err').textContent = ''; } } // ed: raised gloss (#306): the second tick
     if (e.target.id === 'ok') {
       st.ok = e.target.checked;
       if (st.ok && st.formError) { st.formError = ''; document.getElementById('form-err').textContent = ''; }

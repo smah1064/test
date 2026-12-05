@@ -244,7 +244,7 @@ function itemCostFrom(costs, item) {
   const all = item.sides || [];
   const legacyEmb = item.process === 'embroidery' && !all.some((sd) => sd && sd.process);
   const stitched = legacyEmb || all.some((sd) => sd && sd.process === 'embroidery');
-  const printed = item.kind === 'book' ? 1 : legacyEmb ? all.length - 1 : all.filter((sd) => sd && sd.process !== 'embroidery').length;
+  const printed = item.kind === 'book' ? 1 : legacyEmb ? all.length - 1 : all.filter((sd) => sd && sd.process !== 'embroidery' && sd.process !== 'spot-uv').length; // ed: raised gloss (#306): a gloss mask is no printed side (no side cost; the process name is src/gloss.js's 'spot-uv')
   // (A plain item («خامة سادة», kind 'blank') is sold as it is: no printer's or workshop's part, whatever is typed. #305)
   const plain = item.kind === 'blank';
   const print = !plain && printed > 0 ? round2((c.printFirst || 0) + (printed - 1) * (c.printExtra || 0)) : 0;
