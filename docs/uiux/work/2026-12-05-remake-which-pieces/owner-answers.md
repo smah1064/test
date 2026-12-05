@@ -35,3 +35,7 @@ Asked on 5 Dec at 20:10 (questions 8 and 9), repeated at 23:50. His words: "Yes 
   قطع تانية من {item} لسه بتتعمل تاني. لما ترجع وتتفحص، دوس «اعملها تاني».» / "Not made again yet: other pieces of
   {item} are still being made again. When they are back and checked, press 'Make it again'." The server refuses,
   the problem stays open and no e-mail goes (open point 12 of the note, now approved).
+
+**Sent on 6 Dec 2026, 00:12 Cairo time:** the first build note (R0, R1, R3, R4) is on #337 as two comments
+(`#issuecomment-7446463705` part 1, `#issuecomment-7446464025` part 2), after the checker's confirmation against the
+live merge (`handoff-check.md`, "Confirmation after the live merge (6 Dec)").
