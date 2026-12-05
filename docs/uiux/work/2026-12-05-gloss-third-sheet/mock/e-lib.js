@@ -38,3 +38,15 @@ async function save(page, name, opts = {}) {
   console.log('saved', name, 'errors:', JSON.stringify(page.errors));
 }
 module.exports = { newPage, openEditor, uploadCard, save, BASE, HERE, IMG, SCR, chromium, fs, path, sharp };
+// dashboard sign-in (Management, shared local password)
+async function adminPage(browser, lang, w = 1366, h = 768, dsf = 2) {
+  const ctx = await browser.newContext({ bypassCSP: true, viewport: { width: w, height: h }, deviceScaleFactor: dsf, hasTouch: w < 500, isMobile: w < 500, locale: lang === 'ar' ? 'ar-EG' : 'en-US', timezoneId: 'Africa/Cairo' });
+  await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); localStorage.setItem('lang', l); } catch (e) {} }, lang);
+  const page = await ctx.newPage(); page.errors = [];
+  page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text().slice(0, 200)); }); page.on('pageerror', (e) => page.errors.push(String(e).slice(0, 200)));
+  await page.goto(BASE + '/admin', { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('#login:not([hidden]) #password'); await page.fill('#password', 'pw'); await page.click('#login button[type=submit]');
+  await page.waitForSelector('#login', { state: 'hidden' }); await page.waitForTimeout(2000);
+  return page;
+}
+module.exports.adminPage = adminPage;

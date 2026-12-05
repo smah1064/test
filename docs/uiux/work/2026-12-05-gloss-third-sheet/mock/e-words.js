@@ -1,0 +1,31 @@
+// Words of the third sheet, letter for letter from ux-spec.md (sections 1, 3, 6). Arabic digits in Arabic, Latin in English.
+module.exports = {
+  ar: {
+    gloss: 'لمعة بارزة 3D', front: 'الأمام', both: 'الوجهين', team: 'فريقنا هيحطها', teamSideFront: 'فريقنا هيحط الوش الأمامي',
+    proofLineTeam: 'فريقنا هيحط اللمعة ويبعتلك بروفة', passTeam: 'الفحص تمام',
+    todayAwait: 'عملنالك بروفة جديدة. من فضلك راجعها ووافق عليها علشان الطباعة تبدأ.',
+    hintTeam: 'فريقنا حط اللمعة على تصميمك. راجع البروفة ووافق عليها. بعدها الطلب بيروح للمطبعة أو الورشة.',
+    hintAgain: 'عدّلنا اللمعة زي ما طلبت. راجع البروفة الجديدة ووافق عليها.',
+    btn: 'راجع البروفة ووافق عليها', yours: 'طلبك: ', reqWords: 'الاسم بس من غير اللوجو.',
+    changeNote: 'اللي العميل عايز يتغيّر',
+    round2: 'ده التعديل التاني على اللمعة. الأجر بيشمل تعديل واحد: كلّم العميل قبل ما تكمّل.',
+    waitPay: 'لسه ما اتدفعش: ابدأ لما التحويل يتأكد.',
+    noApprove: 'العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول.',
+    reasonChip: 'العميل طلب إن فريقنا يحط اللمعة', waitingPill: 'مستنية الدفع', paidPill: 'مدفوع', editBtn: 'عدّل التصميم في المحرر',
+    role: 'الإدارة', team1: 'متوسط', qty: '١٠٠ كارت',
+  },
+  en: {
+    gloss: '3D raised gloss', front: 'Front', both: 'Both sides', team: 'our team places it', teamSideFront: 'our team places the front',
+    proofLineTeam: 'Our team places the gloss and sends you a proof', passTeam: 'Checks passed',
+    todayAwait: 'We made a new proof for you. Please check it and approve it so printing can start.',
+    hintTeam: 'Our team placed the gloss on your design. Check the proof and approve it. Your order then goes to the printer or workshop.',
+    hintAgain: 'We changed the gloss as you asked. Check the new proof and approve it.',
+    btn: 'Check and approve the proof', yours: 'You asked: ', reqWords: 'The name only, without the logo.',
+    changeNote: 'What the customer asks to change',
+    round2: 'This is the second change to the gloss. The fee covers one change: talk to the customer before you go on.',
+    waitPay: 'Not paid yet: start when the transfer is confirmed.',
+    noApprove: "The customer hasn't seen the gloss yet. Place it and send the proof first.",
+    reasonChip: 'The customer asked our team to place the gloss', waitingPill: 'Waiting for payment', paidPill: 'Paid', editBtn: 'Edit the design in the editor',
+    role: 'Management',
+  },
+};

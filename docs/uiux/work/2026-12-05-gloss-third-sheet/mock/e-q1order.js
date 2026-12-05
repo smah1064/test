@@ -1,0 +1,54 @@
+// h1e (order page item line), h2d (first proof's hint), h2e (after a change). Real order page of a paid local order.
+const P = require('./e-parts.js'); const { L, WD } = P; const O = require(L.SCR + '/orders.json');
+async function open(b, lang, w) {
+  const o = O[lang]; const page = await L.newPage(b, { lang, w, h: w > 500 ? 900 : 780, dsf: 2 });
+  await page.goto(`${L.BASE}/order?id=${o.id}&k=${o.k}`, { waitUntil: 'networkidle' }); await page.waitForTimeout(1200);
+  await page.evaluate(() => { document.querySelectorAll('div, p').forEach((e) => { if (e.children.length < 3 && /ADMIN_PASSWORD|emergency/i.test(e.textContent) && e.textContent.length < 250) e.style.display = 'none'; }); });
+  return page;
+}
+const toTeamNums = (page) => P.feePrices(page);
+async function toItem(page, off = 130) { await P.scrollTo(page, '.order-items .cart-item', off); }
+// the proof-state box of the item (recipe of the approved t03c/t03d), with the given paragraphs
+async function proofState(page, lang, o) {
+  await page.evaluate(({ o }) => {
+    ['.track-card', '.order-actions', '.dlv-top'].forEach((s) => { const e = document.querySelector(s); if (e) e.style.display = 'none'; });
+    document.querySelectorAll('main *').forEach((e) => { if (e.children.length <= 1 && /🚚|الاستلام المتوقع|expected by|Expected/i.test(e.textContent) && e.textContent.length < 160) e.style.display = 'none'; });
+    const item = document.querySelector('.order-items .cart-item'); const st = item.querySelector('.item-approved');
+    const html = `<div class="item-proof-state awaiting_approval">${o.body}</div>`;
+    if (st) st.outerHTML = html; else item.querySelector('div:nth-child(2)').insertAdjacentHTML('beforeend', html);
+    const lab = item.querySelector('.status-label'); if (lab) lab.textContent = o.label;
+    const ps = document.querySelector('.pay-state'); const p = ps && ps.querySelector('p'); if (p) p.textContent = o.placed;
+  }, { o });
+}
+const T = {
+  ar: { label: 'في بروفة مستنياك', placed: 'راجع البروفة ووافق عليها.', waitOld: 'الطلب بيروح للمطبعة أو الورشة بعد ما توافق على البروفة.' },
+  en: { label: 'A proof is waiting for you', placed: 'Check the proof and approve it.', waitOld: 'Your order goes to the printer or workshop after you approve the proof.' },
+};
+(async () => {
+  const b = await L.chromium.launch();
+  for (const lang of (process.argv[2] ? [process.argv[2]] : ['ar', 'en'])) {
+    const w = WD[lang], t = T[lang];
+    for (const width of lang === 'en' ? [360, 1366] : [360]) {
+      const page = await open(b, lang, width);
+      await toItem(page); await L.save(page, `h1e-order-before-${lang}-${width}`);
+      console.log('relabel', await P.relabel(page, lang, 'plain'));
+      await L.save(page, `h1e-order-after-${lang}-${width}`);
+      await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(900);
+      console.log('relabel', await P.relabel(page, lang, 'team')); await toTeamNums(page);
+      await toItem(page); await L.save(page, `h1f-order-team-after-${lang}-${width}`);
+      await page.context().close();
+    }
+    // first proof: before (today's hint) / after; and after a change
+    const mk = async (name, body) => {
+      const page = await open(b, lang, 360);
+      await P.relabel(page, lang, 'team'); await P.feePrices(page);
+      await proofState(page, lang, { body, label: t.label, placed: t.placed });
+      await toItem(page, 110); await L.save(page, name); console.log(name, 'sw', await page.evaluate(() => document.documentElement.scrollWidth)); await page.context().close();
+    };
+    const btn = `<a class="btn btn-sm btn-primary" href="#" style="min-height:44px;display:inline-flex;align-items:center">${w.btn}</a>`;
+    await mk(`h2d-first-proof-before-${lang}-360`, `<p>${w.todayAwait}</p><p>${t.waitOld}</p>${btn}`);
+    await mk(`h2d-first-proof-after-${lang}-360`, `<p>${w.hintTeam}</p>${btn}`);
+    await mk(`h2e-after-change-after-${lang}-360`, `<p>${w.hintAgain}</p>${btn}`);
+  }
+  await b.close();
+})();

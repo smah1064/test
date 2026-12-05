@@ -1,0 +1,76 @@
+// h5: the mixed card. Front = the team's side (one picture, uploaded card), back = hers (built shapes).
+// a = sheet (help + helpSides), b = front tab (printNote in the pill's slot), c = back tab (pill, tint, meter), d = reset toast. 360 AR/EN; a/b also at 1366.
+const W_ = +(process.argv[4] || 360); process.env.VW = String(W_); process.env.VH = W_ < 500 ? '780' : '768';
+const B = require('./h-build.js'); const H = require('./h-parts.js'); const { L, T } = H;
+const ATX = require(L.OLD + '/a-text.js'); const path = require('path');
+const which = process.argv[2] || 'abcd'; const langs = process.argv[3] && process.argv[3] !== 'all' ? [process.argv[3]] : ['ar', 'en'];
+const FIX = 'body.editor-page.gloss-page .toast-action{min-height:44px;min-width:44px;white-space:nowrap;flex:none}';
+const BACK = { ar: 'الوش الخلفي', en: 'back' };
+async function prep(lang) {
+  const R = await B.build(lang); const { p } = R; p.errors = [];
+  await p.evaluate(() => { const c = __editor.canvas; c.getObjects().slice().forEach((o) => c.remove(o)); c.discardActiveObject(); c.requestRenderAll(); });
+  await L.uploadCard(p, lang);
+  await p.evaluate(() => document.querySelectorAll('.flyout .fly-close').forEach((e) => e.click()));
+  await H.P.inject(p); await p.addScriptTag({ path: path.join(L.OLD, 'a-parts.js') });
+  await p.addStyleTag({ content: H.COUNTER_CSS + FIX });
+  await p.evaluate(() => { document.getElementById('toast-root').innerHTML = ''; });
+  return R;
+}
+const clearToast = (p) => p.evaluate(() => { document.getElementById('toast-root').innerHTML = ''; });
+async function chooseBoth(p) { await p.evaluate(() => document.querySelector('.gloss-chip[data-choice=both]').click()); await p.waitForTimeout(800); await clearToast(p); }
+async function noPill(p) { await p.evaluate(() => { const e = document.getElementById('method-pill'); if (e) { e.hidden = true; e.style.display = 'none'; } document.querySelectorAll('.gloss-inside-note').forEach((n) => n.remove()); }); }
+(async () => {
+  for (const lang of langs) {
+    const X = T[lang], W2 = H.P.W2[lang], A = ATX[lang];
+    const wide = W_ >= 500;
+    if (which.includes('a')) {
+      const R = await prep(lang); const { p } = R;
+      await chooseBoth(p);
+      if (!wide) { await p.evaluate(() => document.querySelector('#ed-prod').click()); await p.waitForTimeout(700); }
+      await H.teamGroup(p, lang, { text: { ar: 'الاسم واللوجو بس، من غير الصورة.', en: 'The name and the logo only, not the photo.' }[lang], count: 'normal', sides: X.front });
+      await H.setPrice(p, 480); await H.fitCard(p);
+      await p.evaluate(() => { const sc = document.querySelector('.panel-scroll'); sc.style.scrollBehavior = 'auto'; sc.scrollTop += document.getElementById('gt-field').getBoundingClientRect().top - sc.getBoundingClientRect().top - 2; });
+      await p.waitForTimeout(1500); if (wide) await H.teamChip(p, lang); await p.waitForTimeout(400);
+      console.log(lang, 'a', JSON.stringify(await p.evaluate(() => ({ help: [...document.querySelectorAll('.gt-help')].map((e) => e.textContent), hs: document.documentElement.scrollWidth > innerWidth }))));
+      await L.save(p, `h5a-mixed-sheet-${lang}-${W_}`); await R.c.close(); await R.b.close();
+    }
+    if (which.includes('b')) {
+      const R = await prep(lang); const { p } = R;
+      await chooseBoth(p); await H.setPrice(p, 480); await p.waitForTimeout(1800); await noPill(p);
+      await p.evaluate(({ t }) => { const p_ = document.createElement('p'); p_.className = 'gloss-inside-note'; p_.setAttribute('role', 'status'); p_.textContent = t; const sw = document.querySelector('.stage-wrap'); sw.appendChild(p_);
+        const c = document.getElementById('check-chip'); c.style.top = '66px'; p_.style.top = '118px'; }, { t: W2.printNote });
+      await H.teamChip(p, lang); await H.fitCard(p);
+      await p.evaluate(() => { const c = document.getElementById('check-chip'), n = document.querySelector('.gloss-inside-note'), sw = document.querySelector('.stage-wrap'); n.style.top = Math.round(c.getBoundingClientRect().bottom - sw.getBoundingClientRect().top + 8) + 'px'; });
+      await p.waitForTimeout(400);
+      await L.save(p, `h5b-mixed-front-${lang}-${W_}`); await R.c.close(); await R.b.close();
+    }
+    if (which.includes('c')) {
+      const R = await prep(lang); const { p } = R;
+      await chooseBoth(p); await H.setPrice(p, 480);
+      await p.evaluate(() => [...document.querySelectorAll('#side-tabs button')][1].click()); await p.waitForTimeout(1800); await noPill(p);
+      await p.evaluate(() => { const c = __editor.canvas; c.getObjects().forEach((o) => { o.__id = o.type === 'image' ? 'logo' : 'name'; }); c.discardActiveObject(); c.requestRenderAll(); });
+      await H.teamChip(p, lang);
+      await p.evaluate(({ W }) => { const e = document.getElementById('method-pill'); e.hidden = false; e.style.display = '';
+        e.innerHTML = ['print', 'gloss'].map((m) => `<button type="button" class="side-tab ${m === 'gloss' ? 'active' : ''}" data-method="${m}" aria-pressed="${m === 'gloss'}">${m === 'print' ? W.printTab : W.glossTab}</button>`).join(''); }, { W: H.plain(A) });
+      await p.evaluate(() => document.querySelector('.stage-wrap').insertAdjacentHTML('beforeend', '<div class="gl-meter ok gl-on-stage" role="group"><div class="gl-meter-row"><b></b><span class="gl-meter-tag"></span></div><div class="gl-bar"><i style="width:0"></i><u style="inset-inline-start:30%"></u><u style="inset-inline-start:50%"></u></div></div>'));
+      await p.waitForTimeout(500);
+      await p.evaluate(() => { GL.placeMeter(); GL.measure(['name', 'logo']); GL.ghost(true); });
+      await p.evaluate(() => { GL.edgeBand(12.2); GL.tint('name', {}); GL.tint('logo', { shape: 'ellipse', pad: 2 }); });
+      const r = await p.evaluate(({ tpl, tags }) => GL.finishMeter(tpl, tags), { tpl: A.meter('{pct}', BACK[lang]), tags: H.plain({ ok: A.ok, warn: A.warnTag, stop: A.stopTag }) });
+      console.log(lang, 'c meter', JSON.stringify(r));
+      await p.waitForTimeout(400);
+      await L.save(p, `h5c-mixed-back-${lang}-${W_}`); await R.c.close(); await R.b.close();
+    }
+    if (which.includes('d')) {
+      const R = await prep(lang); const { p } = R;
+      await chooseBoth(p);
+      await B.addText(p, 2, 'url', { set: { text: 'menna.example', fontSize: 15, fill: '#1a1d24', textAlign: 'left' }, left: 215, top: 346 });
+      await p.evaluate(() => { const c = __editor.canvas; c.discardActiveObject(); c.requestRenderAll(); document.querySelectorAll('.flyout .fly-close').forEach((e) => e.click()); });
+      await p.waitForTimeout(1800); await clearToast(p); await H.setPrice(p, 430);
+      await p.evaluate(({ m, u }) => { POD.toast(m, null, { label: u, run() {} }); }, { m: X.resetSide.replace('{side}', X.front === 'Front' ? 'The front' : X.front), u: X.undo });
+      await p.waitForTimeout(500);
+      console.log(lang, 'd', JSON.stringify(await p.evaluate(() => { const t = document.querySelector('#toast-root .toast'), r = t.getBoundingClientRect(), a = document.querySelector('#toast-root .toast-action').getBoundingClientRect(); return { text: t.textContent, toast: [Math.round(r.top), Math.round(r.width), Math.round(r.height)], act: [Math.round(a.width), Math.round(a.height)] }; })));
+      await L.save(p, `h5d-reset-toast-${lang}-${W_}`); await R.c.close(); await R.b.close();
+    }
+  }
+})();
