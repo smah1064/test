@@ -36,6 +36,7 @@ const RED = (m) => `<span style="color:var(--danger, #c0392b)">${m}</span>`;
       let p = await go('p3a'); await openPanel(p);
       await p.evaluate(() => { const r = document.querySelector('.sc-list input[type=radio]'); if (r) r.click(); }); await p.waitForTimeout(1200);
       await p.evaluate(`(function(){var m=document.querySelector('[data-pick-msg]'); m.innerHTML=${JSON.stringify(RED(L.one))}; m.scrollIntoView({block:'center'});})()`);
+      await p.evaluate(`(function(){var R=${JSON.stringify(lang==='ar'?'أمين المخزن':'the storekeeper')};var re=/حسن|Hassan|Hasan|Hussein/g;document.querySelectorAll('.whm input').forEach(function(i){if(re.test(i.value)){re.lastIndex=0;i.value=i.value.replace(re,R);}re.lastIndex=0;});var w=document.createTreeWalker(document.querySelector('.na-panel-body')||document.body,NodeFilter.SHOW_TEXT);var n;while(n=w.nextNode()){if(re.test(n.nodeValue)){re.lastIndex=0;n.nodeValue=n.nodeValue.replace(re,R);}re.lastIndex=0;}})()`);
       await shot(p, 'q3a-before');
       for (const kf of [false, true]) {
         p = await go('p3a');
