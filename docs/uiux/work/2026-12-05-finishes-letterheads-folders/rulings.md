@@ -109,3 +109,11 @@ b. With it goes the UX designer's close-up (ux-spec-customer.md section 16): a f
    brings the view close to that finish. On a whole A4 at 360 the look alone is not enough.
 c. The fix lists per lot (ds-check-customer.md 8.3; ux-spec-customer.md 16; ux-spec-dashboard.md 16) are applied
    to the key screens only, by one helper on the cheaper model, Lot A's shared files first.
+
+## 28. After the dashboard's fix round (6 Dec 2026, about 01:00 Cairo time; new chat)
+
+a. The seven dashboard key frames are re-shot with section 16's corrections (`notes-fix-dashboard.md`); d55 too.
+b. d58 does not write «٤٠٠ من ١٬٠٠٠»: the spec gives no word for it, and held ٤٠٠ with «ناقص ٦٠٠ للطلبات
+   المدفوعة» says the same. It stays as drawn; the build file says it in words.
+c. The English twins (d03, d04, d08, d11) and the older money frames (d39 to d46) are not re-shot (lean rule):
+   they stay off Management's sheet, and the build file carries their changes in words.
