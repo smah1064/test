@@ -85,7 +85,8 @@ meter and zones, the checks and stops at add to cart, the preview's «اللمع
 - `options.gloss` = `{ id: 'front' | 'both' | 'cover', name, … }` (absent when none was chosen).
 - Each glossed side gets a **gloss layer**, stored like embroidery's layer:
   `{ id: 'gloss-front', name: { en: 'Front gloss', ar: 'لمعة الأمام' }, on: 'front', widthIn, heightIn, bleedIn,
-  process: 'spot-uv' }` (`src/gloss.js` `sideRecord`). Its size and bleed are the printed side's own (not the
+  process: 'spot-uv' }` (`src/gloss.js` `sideRecord`), plus `folds: true` when the product folds, and `coveragePct`
+  (the gloss share of the trim, counted by the server at `/complete`). Its size and bleed are the printed side's own (not the
   research's `bleedIn: 0`), because the mask page must be the print page's exact size and boxes; nothing is drawn in
   the bleed.
 - A gloss layer is **no printed side**: it adds no side charge, is not in the cart's or the customer's list of sides,
@@ -96,11 +97,43 @@ meter and zones, the checks and stops at add to cart, the preview's «اللمع
 - On the canvas *(stage B1, being built)*: a glossed element carries `gloss: true`, a shape that only shines carries
   `glossOnly: true`, on the same object (so editing, moving, deleting and Undo carry the gloss with it).
 
-## The printer's files *(stage C, being built)*
+## The printer's files
 
-One black (K100) mask page per glossed side, the print page's exact size and boxes, no crop marks and no slug (any
-black is read as gloss), file names ending `_GLOSS`; the job text says the order of work (print → matte lamination →
-gloss on the flat sheet → cut, fold). Details are filled in when stage C is committed.
+The research's spec (#306, "The printer gets one black mask page per glossed side"), unchanged by the design:
+
+- **The mask page** (`src/printfiles.js` `glossMaskPdf`): one page per glossed side, exactly the print page's size and
+  boxes (BleedBox, TrimBox, ArtBox as the print PDF without marks), so the two pages stack. Its only content is a 1-bit
+  **stencil image painted in DeviceCMYK 0 0 0 1**: pure 100 % K, hard edges, no grey, no transparency. Not an RGB
+  picture, because a printer turns RGB black into a four-colour mix (`src/pdf-slug.js` says the same for crop marks).
+  **No crop marks, no slug, no label**: on a mask any black is read as gloss. Ghostscript reads it as C = M = Y = 0.
+- **Which pixels are gloss** (`glossBits`, shared by the PDF and the coverage figure): alpha ≥ 128 and dark (mean of
+  R, G, B < 128). Everything in the bleed is forced empty, whatever the file holds. A mask whose shape is not the print
+  page's (more than 1 % off) is refused at upload (`badImage`): it would be stretched and miss the print.
+- **Coverage**: `/complete` counts the gloss share of the trim from the server's own copy of the mask and stores it as
+  `coveragePct` on the gloss layer.
+- **Page order**: gloss layers are stored after every printed side (Print Front, Print Back, Gloss Front, Gloss Back:
+  the research's order).
+- **Downloads** (`makeFile`, dashboard buttons): a gloss layer's `gloss-pdf` (also `pdf` and `pdf-marks`: a mask never
+  has marks) is the mask PDF, cached as `gloss-<side>-mask.pdf`; `png` is the mask as uploaded; any other format is
+  "not found". Names end `_GLOSS`: `1042-bizcards-front_GLOSS.pdf`. The dashboard shows a gloss layer's buttons as
+  «ماسك اللمعة PDF» (recommended) and PNG (`FORMATS_BY_METHOD['spot-uv']`). The production files still need the
+  customer's approval, as for any item.
+- **The printer's job text** (`src/gloss.js` `jobText`, called by `src/dispatch.js` for the WhatsApp and e-mail text): a line «لمعة بارزة 3D (سبوت يو في)»
+  after the options: the glossed sides; one K100 mask page per side named `_GLOSS`, the same size and position as the
+  print page; the order of work: print → matte lamination (only where the product has it: folded cards have none) →
+  raised gloss on the flat sheet → then cut (and fold); standard height, about 50 µm; no gloss within 3 mm of the edges
+  (and 6 mm of the fold). "Print areas" no longer lists the masks.
+- **Sending to a printer**: a gloss layer always goes as its mask PDF, once, whatever formats were chosen.
+  *(Being wired into the new send code of #286 after the merge with the live branch.)*
+- **The return check** (dashboard, when the item is back from the printer: plain lines, no new control):
+  «اللمعة: في مكانها بالظبط (±٠٫٢ مم)، مفيش شروخ على الطية، مفيش لمعة على الحواف المقصوصة، والقطع مش لازقة في بعض.», and
+  when the piece folds (the stored layer's `folds`) or a side's gloss covers more than 30 %: «في التغليف: حط ورقة بين
+  القطع عشان اللمعة ماتلزقش.» (research point 10).
+- **Counts**: a gloss layer is no printed side anywhere money or work is counted: the side charge, the staff's job cost
+  (also inside a planned step), the books' printed-side count (`src/accounting.js`), the order e-mails' list of sides.
+- **No separate plan step.** The gloss goes on the flat sheet before cutting, so the same printer prints, laminates,
+  glosses and cuts; a step of its own would bring the sheets back to us cut or uncut between steps. The order of work is
+  in the job text instead (research point 8, read as a job-sheet step).
 
 ## Not built (each needs its picture first)
 
@@ -114,14 +147,19 @@ view-only share link shows the design as printed, without the tint, until it has
 | File | What it holds |
 |---|---|
 | `public/js/gloss-rules.js` | Every number (`SETTINGS`), the per-product data (`PRODUCTS`), and the pure rules shared by the editor and the server: `config`, `sidesFor`, `edgeMm`, `foldEdge`, `zones`, `textPt`, `coverageLevel`, `checkElements`, `group` |
-| `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`) |
+| `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`) |
 | `src/products.js` | The option and its sample prices; `raisedGloss: true`; lamination not added while gloss is on (`// ed:` wiring) |
-| `src/app.js` | The switch in `createApp`; the product list; the design, complete and share routes (`// ed:` wiring) |
+| `src/app.js` | The switch in `createApp`; the product list; the design, complete and share routes; the mask downloads (`makeFile`), the side counts (`// ed:` wiring) |
+| `src/printfiles.js` | The printer's mask page (`glossMaskPdf`), the coverage (`glossCoverage`), their shared pixel rule (`glossBits`) |
+| `src/dispatch.js` | Calls `gloss.jobText` for the printer's gloss line; "Print areas" without the masks (`// ed:` wiring) |
+| `src/accounting.js`, `src/notify.js` | Printed-side count and the order e-mails' sides without the masks (`// ed:` wiring) |
+| `public/js/admin.js`, `public/js/i18n.js` | The dashboard's mask buttons and the return-check lines (`glossCheckLines`) (`// ed:` wiring) |
 
 ## How it is tested
 
 | Test file | What it guards |
 |---|---|
 | `test/gloss-rules.test.js` | Every rule and number of `gloss-rules.js` (16 tests) |
-| `test/gloss-server.test.js` | Switched off: nothing served, everything refused; on: the stored layers, the prices, the refusals (4 tests) |
+| `test/gloss-server.test.js` | Switched off: nothing served, everything refused; on: the stored layers (and `folds`), the prices, the refusals, a mask of the wrong shape, the order e-mails' sides (5 tests) |
+| `test/gloss-printer.test.js` | The mask PDF (size, boxes, one K100 stencil, nothing in the bleed, Ghostscript: black ink only and not flipped), the coverage, the page order, the downloads and their names, the job text (Arabic and English, with and without a fold), the counts, the return-check lines (12 tests) |
 | `test/options.test.js` | Lamination's own prices are unchanged (it now finds lamination by id) |

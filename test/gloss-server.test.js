@@ -23,7 +23,17 @@ async function start(extra) {
   const post = (u, b) => fetch(base + u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
   const big = await sharp({ create: { width: 1200, height: 800, channels: 4, background: '#cc3333' } }).png().toBuffer();
   const small = await sharp({ create: { width: 60, height: 40, channels: 4, background: '#cc3333' } }).png().toBuffer();
-  const mask = await sharp({ create: { width: 1200, height: 800, channels: 3, background: '#000000' } }).greyscale().png().toBuffer();
+  // A gloss mask has the print page's shape (trim + 2 x bleed, 600 ppi): the server refuses any other shape (#306). Sized from the
+  // product's side as served, like test/gloss-printer.test.js.
+  const products = (await (await fetch(`${base}/api/products`)).json()).products;
+  const maskFor = async (productId, name) => {
+    const sd = products.find((p) => p.id === productId).sides.find((x) => x.id === name.replace(/^gloss-/, '').replace(/-print\.png$/, ''));
+    const bleed = sd.bleedIn || 0;
+    const wIn = sd.printWidthIn || sd.printWidthCm / 2.54;
+    const w = Math.round((wIn + 2 * bleed) * 600);
+    const h = Math.round(((wIn * sd.printArea.h) / sd.printArea.w + 2 * bleed) * 600);
+    return sharp({ create: { width: w, height: h, channels: 3, background: '#000000' } }).greyscale().png().toBuffer();
+  };
   const SIDE = { editor: { objects: [{ type: 'i-text', text: 'Sara' }] } };
   /** Creates a design; returns the response (not uploaded). */
   const create = (body) => post('/api/designs', body);
@@ -33,7 +43,7 @@ async function start(extra) {
     assert.strictEqual(r.status, 201, await r.clone().text());
     const { id, uploadToken, files } = await r.json();
     for (const name of files) {
-      const b = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>') : name.startsWith('gloss-') ? mask : name.includes('print') ? big : small;
+      const b = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>') : name.startsWith('gloss-') ? await maskFor(body.productId, name) : name.includes('print') ? big : small;
       await fetch(`${base}/api/designs/${id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': uploadToken }, body: b });
     }
     const done = await fetch(`${base}/api/designs/${id}/complete`, { method: 'POST', headers: { 'x-upload-token': uploadToken } });
@@ -117,6 +127,9 @@ test('switched on: the option is served, both sides priced base + 230, layers st
     const fcover = await s.make(foldBody({ options: { gloss: 'cover' }, sides: { front: s.SIDE, back: s.SIDE, 'gloss-front': s.SIDE } }));
     assert.strictEqual(fcover.price - fplain.price, 90);
     assert.strictEqual(fcover.design.sides.filter((x) => x.process === 'spot-uv').length, 1);
+    // A folded piece's gloss layer says it folds (the return check asks for a sheet between the pieces); a business card's does not.
+    assert.strictEqual(fcover.design.sides.find((x) => x.process === 'spot-uv').folds, true);
+    assert.ok(both.design.sides.filter((x) => x.process === 'spot-uv').every((x) => !('folds' in x)));
   } finally {
     s.stop();
   }
@@ -169,4 +182,34 @@ test('a design without gloss is priced and stored as before, with the switch off
     off.stop();
     on.stop();
   }
+});
+
+// The two refusals and filters added while reviewing stage C (#306): a mask whose shape is not the print page's (it would be
+// stretched onto the page and miss the print) is refused at /complete with the existing badImage error; and the order e-mails
+// (src/notify.js itemLine) name only the printed sides, as the cart and the order page do.
+test('a mask of another shape than the print page is refused; the order e-mails list only printed sides', { timeout: 180000 }, async () => {
+  const s = await start({ raisedGloss: true });
+  try {
+    const r = await s.create(bizBody({ options: { gloss: 'front', lamination: 'matte' }, sides: { front: s.SIDE, 'gloss-front': s.SIDE } }));
+    assert.strictEqual(r.status, 201, await r.clone().text());
+    const { id, uploadToken, files } = await r.json();
+    const wrong = await sharp({ create: { width: 1200, height: 1200, channels: 3, background: '#000000' } }).png().toBuffer(); // square: not a card's shape
+    const art = await sharp({ create: { width: 1200, height: 800, channels: 4, background: '#cc3333' } }).png().toBuffer();
+    for (const name of files) {
+      const b = name.startsWith('gloss-') ? wrong : name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>') : art;
+      await fetch(`${s.base}/api/designs/${id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': uploadToken }, body: b });
+    }
+    const done = await fetch(`${s.base}/api/designs/${id}/complete`, { method: 'POST', headers: { 'x-upload-token': uploadToken } });
+    assert.strictEqual(done.status, 400, 'a square mask on a card is refused');
+    assert.strictEqual((await done.json()).code, 'badImage');
+  } finally {
+    s.stop();
+  }
+  const { itemLine } = require('../src/notify');
+  const item = { productId: 'bizcards', productName: { en: 'Business cards', ar: 'كروت' }, size: { id: '100', label: { en: '100 cards', ar: '١٠٠ كارت' } }, color: { id: 'matte', name: { en: 'Matte', ar: 'مط' } }, copies: 1,
+    sides: [{ id: 'front', name: { en: 'Front', ar: 'الأمام' } }, { id: 'back', name: { en: 'Back', ar: 'الخلف' } }, { id: 'gloss-front', name: { en: 'Front gloss', ar: 'لمعة الأمام' }, process: 'spot-uv' }, { id: 'gloss-back', name: { en: 'Back gloss', ar: 'لمعة الخلف' }, process: 'spot-uv' }] };
+  assert.match(itemLine(item, 'en'), /Front \+ Back$/);
+  assert.doesNotMatch(itemLine(item, 'en'), /gloss/i);
+  assert.match(itemLine(item, 'ar'), /الأمام \+ الخلف$/);
+  assert.doesNotMatch(itemLine(item, 'ar'), /لمعة/);
 });

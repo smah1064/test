@@ -91,7 +91,9 @@ const isGlossSide = (sd) => Boolean(sd) && sd.process === 'spot-uv';
  * The stored side of a gloss layer, like embroidery's (research point 6): { id: 'gloss-<side>', name, on: <side>, widthIn,
  * heightIn, bleedIn, process: 'spot-uv' }. Size and bleed are the printed side's (for the chosen size when `sizeId` is given);
  * name is "Front gloss" / «لمعة الأمام». null for a side the product does not have. It is made as a one-colour mask
- * (SETTINGS.maskFormat) for the printer's spot-UV pass.
+ * (SETTINGS.maskFormat) for the printer's spot-UV pass. `folds: true` when the product folds (its gloss data has a `fold`):
+ * the dashboard's return check then asks for a sheet between the pieces (research point 10), read from the stored layer so
+ * the dashboard needs no product id and no rules file.
  */
 function sideRecord(product, sideId, sizeId) {
   const side = product.sides.find((s) => s.id === sideId);
@@ -104,6 +106,7 @@ function sideRecord(product, sideId, sizeId) {
     heightIn: round2(printHeightFor(product, side, sizeId)),
     bleedIn: side.bleedIn || 0,
     process: 'spot-uv',
+    ...((rules.config(product.id) || {}).fold ? { folds: true } : {}),
   };
 }
 
@@ -115,4 +118,39 @@ function withoutGlossSides(design) {
   return Array.isArray(design && design.sides) && design.sides.some(isGlossSide) ? { ...design, sides: design.sides.filter((sd) => !isGlossSide(sd)) } : design;
 }
 
-module.exports = { enabled, forShop, problem, glossSides, sideRecord, sideIdOf, isGlossId, isGlossSide, withoutGlossSides };
+/**
+ * The printer's job-sheet line for a design with raised gloss (#306 build file, research point 8 "Job sheet and plan"):
+ * which sides, one black K100 mask page per side named _GLOSS, the order of work (print, matte lamination where the product
+ * has it, gloss on the flat sheet, then cut and fold), the standard height and the no-gloss bands. Lives here, not in the
+ * shared src/dispatch.js, so the job sheet only calls it (the brief's wiring rule: "logic goes in your own modules").
+ * Takes the design ({ sides, productId }), the language ('ar' | 'en') and dispatch's own helpers { pick, digits, next }
+ * (bilingual pick, Arabic digits, the language's arrow) so the line reads exactly like the rest of the job sheet.
+ * Returns the text, or '' when the design has no gloss side.
+ * - The side names are the PRINTED sides' names (each gloss side's `on`), e.g. «الأمام + الضهر».
+ * - Matte lamination is named only where the product has it (gloss-rules config().lamination): folded cards have none.
+ * - The edge band is SETTINGS.edgeMm (3 mm), the least the printer needs; the editor may keep a wider one on screen.
+ * - The fold band is the product's own (config().fold.bandMm, 6 mm on folded cards), never the edge's 3 mm.
+ */
+function jobText(design, lang, { pick, digits, next }) {
+  const masks = ((design && design.sides) || []).filter(isGlossSide);
+  if (!masks.length) return '';
+  const names = masks.map((m) => (design.sides.find((s) => s.id === m.on) || m).name);
+  const list = names.map((n) => digits(pick(n, lang), lang)).join(' + ');
+  const cfg = rules.config(design.productId);
+  const fold = Boolean(cfg && cfg.fold);
+  const lam = Boolean(cfg && cfg.lamination);
+  const edge = rules.SETTINGS.edgeMm;
+  const band = fold ? cfg.fold.bandMm : 0;
+  if (lang === 'ar') {
+    return `${list} · صفحة ماسك سودا K100 لكل وش (الملفات اللي آخرها _GLOSS)، بنفس مقاس ومكان صفحة الطباعة`
+      + ` · الترتيب: طباعة${next}${lam ? `سلوفان مط${next}` : ''}اللمعة البارزة على الفرخ المفرود${next}وبعدين القص${fold ? ' والطي' : ''}`
+      + ` · ارتفاع عادي (حوالي ${digits(50, lang)} ميكرون)`
+      + ` · مفيش لمعة أقرب من ${digits(edge, lang)} مم من الحواف${fold ? ` ولا أقرب من ${digits(band, lang)} مم من الطية` : ''}`;
+  }
+  return `${list} · one black K100 mask page per side (files ending _GLOSS), same size and position as the print page`
+    + ` · order: print${next}${lam ? `matte lamination${next}` : ''}raised gloss on the flat sheet${next}then cut${fold ? ', fold' : ''}`
+    + ' · standard height (about 50 µm)'
+    + ` · no gloss within ${edge} mm of the edges${fold ? ` or ${band} mm of the fold` : ''}`;
+}
+
+module.exports = { enabled, forShop, problem, glossSides, sideRecord, sideIdOf, isGlossId, isGlossSide, withoutGlossSides, jobText };
