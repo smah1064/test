@@ -1,4 +1,5 @@
-// Dashboard Lot B (db-), #340: shoots the lot's 21 frames, one command:
+// Dashboard Lot B (db-), #340: shoots the lot's frames, one command (the seven key frames and the ones shot before the
+// change of plan of 6 Dec; the four frames never drawn are marked `skip` and are shot only when named):
 //
 //   cd /home/user/test && S=<the lot's scratch folder> && . $S/env.sh && DA_BASE=http://127.0.0.1:4705 DA_SCRATCH=$S \
 //     NODE_PATH=/opt/node-tools/node_modules node docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/db-shoot.js
@@ -288,14 +289,14 @@ const FRAMES = [
   { id: 'd19', lang: 'ar', w: 1366, role: 'ops', kind: 'plan', it: A, plan: { steps: 'two', states: ['done', 'ready'] }, m1: true },
   { id: 'd20', lang: 'ar', w: 360, role: 'ops', kind: 'editor', it: A, plan: { steps: 'two', states: ['ready', 'wait'] }, m1: true,
     editor: { steps: [{ kind: 'paper', on: PLANS.two[0].passes, free: ['hotfoil-holo'] }, { kind: 'finishes', on: [], free: ['hotfoil-holo'] }], left: ['hotfoil-holo'] } },
-  { id: 'd21', lang: 'en', w: 360, role: 'ops', kind: 'editor', it: A, plan: { steps: 'two', states: ['ready', 'wait'] }, m1: true, focus: 'hotfoil-holo',
+  { id: 'd21', skip: true, lang: 'en', w: 360, role: 'ops', kind: 'editor', it: A, plan: { steps: 'two', states: ['ready', 'wait'] }, m1: true, focus: 'hotfoil-holo',
     editor: { steps: [{ kind: 'paper', on: PLANS.two[0].passes }, { kind: 'finishes', on: ['hotfoil-holo'] }] } },
   { id: 'd23', lang: 'ar', w: 360, kind: 'message', it: A, msg: 'S2-ar', step: { n: 2, of: 2, passes: ['hotfoil-holo'] }, m1: true },
   { id: 'd56', lang: 'ar', w: 360, role: 'ops', kind: 'plan', it: A, plan: { steps: 'two', states: ['done', 'ready'] }, m1: true },
-  { id: 'd59', lang: 'ar', w: 360, role: 'ops', kind: 'plan', it: A, plan: { steps: 'three', states: ['done', 'sent', 'wait'] }, m1: true },
-  { id: 'd53', lang: 'ar', w: 360, role: 'ops', kind: 'problem', it: A, plan: { steps: 'two', states: ['done', 'back'] }, m1: true,
+  { id: 'd59', skip: true, lang: 'ar', w: 360, role: 'ops', kind: 'plan', it: A, plan: { steps: 'three', states: ['done', 'sent', 'wait'] }, m1: true },
+  { id: 'd53', skip: true, lang: 'ar', w: 360, role: 'ops', kind: 'problem', it: A, plan: { steps: 'two', states: ['done', 'back'] }, m1: true,
     problem: { step: { n: 2, passes: ['hotfoil-holo'], print: false, last: true }, scope: 'all', error: true } },
-  { id: 'd54', lang: 'en', w: 360, role: 'ops', kind: 'problem', it: A, plan: { steps: 'two', states: ['done', 'back'] }, m1: true,
+  { id: 'd54', skip: true, lang: 'en', w: 360, role: 'ops', kind: 'problem', it: A, plan: { steps: 'two', states: ['done', 'back'] }, m1: true,
     problem: { step: { n: 2, passes: ['hotfoil-holo'], print: false, last: true }, scope: 'all', on: ['hotfoil-holo'] } }
 ];
 
@@ -308,7 +309,7 @@ async function shoot(browser, f) {
 
 (async () => {
   const want = process.argv.slice(2);
-  const list = FRAMES.filter((f) => !want.length || want.includes(f.id));
+  const list = FRAMES.filter((f) => (want.length ? want.includes(f.id) : !f.skip));   // (skip: not drawn after the change of plan; never looked at)
   const browser = await L.chromium.launch();
   for (const f of list) {
     try { await shoot(browser, f); } catch (e) { console.log('FAIL ' + name(f) + '  ' + String(e.message || e).split('\n')[0]); process.exitCode = 1; }
