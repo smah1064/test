@@ -91,7 +91,7 @@ FA.ready(async function () {
   // 5. the info rows of the product sheet
   FA.section(page, ['The rows in the product sheet: information, not switches', 'الصفوف في شيت المنتج: معلومات، مش مفاتيح'], '.finish-rows · .finish-row', [
     { cap: ['1,000 sheets, nothing used', '١٬٠٠٠ ورقة، مفيش تشطيب مستخدم'], body: P.rows({ prices: prices1 }) },
-    { cap: ['Some used: “In your design: …” under the name, the price as it stands in her total; a foil names its colours and shows their sum', 'في تشطيبات مستخدمة: «في تصميمك: …» تحت الاسم، والسعر زي ما هو في الإجمالي؛ والفويل بيسمّي ألوانه وبيجمع سعرها'], body: P.rows({ prices: prices1, used: { raisedgloss: { price: 900, parts: 2 }, raisedfoil: { price: 2200, colours: ['gold', 'silver'] } } }) + '<p class="gloss-sub" style="margin:6px 0 0;font-weight:700;color:var(--ink)">' + t('finish.sum', { count: n(3), price: D.money(3100, L) }) + '</p>' },
+    { cap: ['Some used: “In your design: …” under the name, the price as it stands in her total; a foil names its colours and shows their sum', 'في تشطيبات مستخدمة: «في تصميمك: …» تحت الاسم، والسعر زي ما هو في الإجمالي؛ والفويل بيسمّي ألوانه وبيجمع سعرها'], body: P.rows({ prices: prices1, used: { raisedgloss: { price: 900, parts: 2 }, raisedfoil: { price: 2200, colours: ['gold', 'silver'] } } }) + P.sum({ lang: L, count: 3, price: 3100 }) },
     { cap: ['Under 1,000: the tag stands where the price was; never struck through', 'أقل من ١٬٠٠٠: العلامة مكان السعر؛ من غير شطب'], body: P.rows({ prices: prices1, min: D.min }) + why(t('finish.minWhy.sheets', { n: n(1000) })) },
     { cap: ['A pack with no price for one finish', 'كمية مالهاش سعر لتشطيب واحد'], body: P.rows({ prices: prices1, none: ['raisedfoil'] }) }
   ]);

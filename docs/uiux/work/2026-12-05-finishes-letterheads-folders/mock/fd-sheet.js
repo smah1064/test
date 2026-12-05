@@ -26,8 +26,8 @@
       lang: 'en', stack: true, title: ['f19 · Preview, 3D, the biggest case: five finishes, with holographic', 'f19 · المعاينة، ثلاثي الأبعاد، أكبر حالة: خمس تشطيبات ومنهم الهولوجرام'], note: [DRAWN],
       strip: [
         { img: 'f19-en-1366-1.png', w: 1366, b: ['1 · The band of light crosses', '١ · شريط النور بيعدّي'], cap: ['The light is on the company name (3D raised gloss) and the silver raised-foil line.', 'النور على اسم الشركة (لمعة بارزة 3D) وعلى خط الفويل البارز الفضي.'] },
-        { img: 'f19-en-1366-2.png', w: 1366, b: ['2 · The foil catches the light', '٢ · الفويل بيلمع في النور'], cap: ['Turned a little: the light is near the logo; the gold foil is brighter where it falls. The holographic seal at the foot shows its bands of colour.', 'الورقة لفّت شوية: النور قريب من اللوجو والفويل الذهبي أفتح في مكانه. وختم الهولوجرام تحت باين بألوانه.'] },
-        { img: 'f19-en-1366-3.png', w: 1366, b: ['3 · Raised parts keep their edge', '٣ · الأجزاء البارزة ليها حرف وضل'], cap: ['The light has moved off the head: raised foil and raised gloss keep a light edge and a small shadow; the flat gloss band and the holographic seal have the light.', 'النور بعد عن رأس الورقة: الفويل البارز واللمعة البارزة ليهم حرف فاتح وضل صغير؛ والنور على شريط اللمعة المسطّحة وختم الهولوجرام.'] }
+        { img: 'f19-en-1366-2.png', w: 1366, b: ['2 · The foil catches the light', '٢ · الفويل بيلمع في النور'], cap: ['Turned a little: the light is near the logo; the gold foil is brighter where it falls.', 'الورقة لفّت شوية: النور قريب من اللوجو والفويل الذهبي أفتح في مكانه.'] },
+        { img: 'f19-en-1366-3.png', w: 1366, b: ['3 · Raised parts keep their edge', '٣ · الأجزاء البارزة ليها حرف وضل'], cap: ['The light has moved off the head: raised foil and raised gloss keep a light edge and a small shadow; the light is now at the end of the flat gloss band at the foot.', 'النور بعد عن رأس الورقة: الفويل البارز واللمعة البارزة ليهم حرف فاتح وضل صغير؛ والنور دلوقتي على آخر شريط اللمعة المسطّحة تحت.'] }
       ]
     },
     f21: {

@@ -130,5 +130,5 @@ async function shootOne(browser, id, s) {
   }
   await browser.close();
   console.log(bad ? bad + ' to look at' : 'all clean');
-  process.exit(0);
+  process.exit(bad ? 1 : 0);
 })();

@@ -1,0 +1,19 @@
+/* Dashboard Lot B (db-), #340: the lot's own spacing over today's dashboard styles (mock only). No new look and no new
+   colour on a dashboard page: tokens only (--ink, --ink-2, --ink-3, --line, --tone-bad-ink, --accent). The shared parts are
+   in d-shared.css (ol.pass-lines, the `checks` field) and the customer's side's finish.css (the finish mark). Logical
+   properties only. The one place with colours of its own is the picture of the maker's phone (the WhatsApp bubble): that is
+   another app's look, drawn as card 21 and #337's r14 were, not a dashboard part. */
+
+/* ---- the message as the maker's phone shows it (d15 to d17, d23): a bubble of the real text, the new lines marked ---- */
+body.db-wa { margin: 0; background: #efeae2; color: #111b21; font-family: "Cairo", system-ui, sans-serif; }
+.db-wa-top { background: #f0f2f5; border-bottom: 1px solid #d1d7db; padding: 12px 16px; font-weight: 700; font-size: 15px; }
+.db-wa-chat { padding: 14px 10px 18px; }
+.db-wa-bub { background: #fff; border-radius: 10px; border-start-start-radius: 2px; padding: 8px 10px 6px; margin-inline-end: 28px; font-size: 14px; line-height: 1.55; box-shadow: 0 1px .5px rgba(11, 20, 26, .13); }
+.db-wa-ln { white-space: pre-wrap; overflow-wrap: anywhere; min-height: 1.55em; }
+.db-wa-ln .lk { color: #02628f; }
+.db-wa-t { font-size: 12px; color: #54656f; text-align: end; margin-top: 2px; }
+/* the marks: a dashed box round the new lines; not part of the message */
+.db-wa-mark { margin: 5px -5px; padding: 3px 5px; border: 2px dashed #111; border-radius: 8px; }
+.db-wa-leg { margin: 6px 14px 18px; padding: 10px 12px; border: 1px solid #9aa4b0; border-radius: 12px; background: #fff; font-size: 13px; line-height: 1.5; display: flex; gap: 10px; align-items: center; }
+.db-wa-leg i { flex: none; width: 26px; height: 16px; border: 2px dashed #111; border-radius: 5px; }
+.db-wa-leg p { margin: 0; }

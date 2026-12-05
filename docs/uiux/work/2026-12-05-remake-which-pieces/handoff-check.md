@@ -338,3 +338,74 @@ Checked the note as it stands at `ca6752d3` (`handoff.md` 485 lines, `handoff-1-
 | Sizes | Part 1: 29,966 characters, 31,950 bytes (33,586 bytes of room). Part 2: 53,369 characters, 57,157 bytes (8,379 bytes of room). Both fit with the footer |
 | Nothing new unapproved | The one new block is "Server" point 9: what his yes of 19:56 needs in today's code (`orderStatus` `:360-368`, `notMadeYet` `:7063-7064` and `:7076`, `markShipped` `:6970-6977`, `sendAgainShipped` `:6987`, `orderTimeline` `:607-625`: all true). It adds no screen and no words. Everything else added is marked ours or not drawn |
 | Secrets, customers' data, wording rules | None; scans clean |
+
+---
+
+# Confirmation after the live merge (6 Dec)
+
+**Verdict: CONFIRMED READY.** No must-fixes. Four optional one-clause tidy-ups at the end; none changes what is built.
+
+Checked by reading only: `handoff.md` (488 lines, read in full), `handoff-1-customer.md`, `handoff-2-management.md`, rulings 28, `owner-answers.md` (last two sections). Code: the working tree, which is the merged live tree (merge `8dc1446c` is in HEAD; `src/` and `public/` last changed by `77bc0b44`). Nothing run. Nothing edited but this file; no commit, push or post.
+
+## 1. The code places after the merge
+
+I opened every cited place in the eleven files asked for, not a sample: about 125 places. Each holds what the note says.
+
+| File | Places opened | Result |
+|---|---|---|
+| `src/app.js` | 44 (among them `:381-389`, `:502-516`, `:519-524`, `:526-537`, `:720-765`, `:748`, `:5582-5607`, `:5655-5676`, `:6564-6574`, `:6775-6805`, `:6800-6802`, `:6941-6973`, `:7488`, `:9738-9753`, `:9760-9766`, `:9804-9819`, `:9806`, `:9833`, `:10254`, `:10321-10323`, `:10325`, `:10339-10350`, `:10351-10378`, `:10359-10360`, `:10362`, `:10370-10375`, `:10379`, `:10380-10389`, `:10413`, `:11969-11994`, `:12265`, `:12314-12331`, `:12332-12355`, `:12348-12354`) | All true |
+| "Server" point 9 and open point 5 | `:10326-10331` (`it.again` at `:10328` asks for `deliveredAt`; the comment `:10330`, the un-ship `:10331`), `orderStatus` `:361-369`, `notMadeYet` `:7006-7007` and `:7019`, `markShipped` `:6913-6920`, `sendAgainShipped` `:6930`, `orderTimeline` `:606-624`, `:9806`, `:6941-6973`, `helpOf` `:502-516`; `test/problems-close.test.js:240-250` | All true |
+| Open point 12 | `helpOf` `:502-516`; the branch at `:10351` (needs `printed` or `shipped`); the answer e-mail is today's passive one (`src/notify.js:1047`) | All true |
+| Part 10: `paysField`, `inBrackets` | `admin.js:3224-3225` (`inBrackets`), `:3226-3232` (`paysField`, `role === 'owner'`, `house.paysHouseAny` inside the brackets), `:5350` (the title with `inBrackets`), `:5371-5380`, `:5384`; the key `house.redoAsk` is «إيه المشكلة فيه؟ {house}» (`i18n.js:1989`), `house.paysHouse` takes `{house}` with its brackets (`:1993`) | All true |
+| `public/js/admin.js` (the rest) | `:11`, `:790`, `:1988-1993`, `:1991`, `:2027-2030`, `:2073`, `:2291`, `:2626-2630`, `:2681`, `:2838`, `:3233-3265`, `:3314-3317`, `:3316`, `:3570-3571`, `:4731`, `:5405` | All true |
+| `src/notify.js` | `:93`, `:1010-1029`, `:1037-1065`, `:1047` | All true; both quoted sentences are letter for letter today's |
+| `src/dispatch.js` | `T` `:107`, `whatsappTextMany` `:421-478` (several orders since #286: true), `emailBody` `:480` | All true |
+| `src/i18n.js` | `badRequest` `:29`, the sentence as quoted | True |
+| `src/accounting.js` | `:276-281`, `:313-318`, `:527-529` | All true |
+| `public/js/i18n.js` | `:1813`, `:1861-1863`, `:2411-2416` | All true |
+| `public/js/i18n-aftercare.js` | `:128-130`, `:223-227` | True |
+| `public/order.html` | `:28`, `:120`, `:256-259` (the choice at `:258-259`), `:752` | All true |
+| `public/css/styles.css`, `admin-orders.css` | `:1699`, `:2330-2337`, `:2334`; `:209-213`, `:498` | All true |
+| Also opened | `src/stock.js`, `src/wh-issue.js`, `src/warehouse-routes.js`, `src/wh-control.js`, `src/ledger.js`, `src/roles.js`, `src/plans.js`, `i18n-help.js`, `admin-problems.js`, `admin-house-jobs.js`, `i18n-admin-house-jobs.js`, `i18n-gifts.js`, `help.css`, `aftercare.css`, `admin.html:571-611`, `test/qa-5dec-pm.test.js:113` | All true |
+
+**What the note says the live build already did:**
+- **#332:** the «سجّل إنها اتشحنت» button works from «الإنتاج» (`admin.js:3570-3571`), carries the piece's name (`data-name`, `:2073`), and the card of a remade piece shows no state pill (`g.again ? ''`): true.
+- **#333 and commit `2035c412`:** today's one-piece words are exactly as quoted: `help.again.making`, `track.now.againMaking`, `help.res.remade`, `help.res.remadeDone` (`i18n-help.js:83`, `:88`, `:91`, `:94`), the answer e-mail (`notify.js:1047`) and the shipped e-mail (`:1021`); `test/notify-shipped.test.js:150` still refuses «عملنالك», «عملنا», “We made”.
+- **#346:** «الحسابات» keeps such an order "shipped" (`accounting.js:527-529`): true.
+- **#347:** `--tone-warn-ink` on `.jl-redo` (`admin-orders.css:498`) and `inBrackets`: true.
+
+## 2. `remake.stillOut` (ruling 28 b)
+
+- **His words:** the Arabic in the "Wording" row is letter for letter the line in `owner-answers.md`; the English is the same words, with the button's name in “…” as `remake.refused` writes it (the answers file has it in plain quote marks).
+- **The seven places say one thing:** part 6 "States" (`handoff.md:134`), "Server" point 2 (`:190-191`, `:195`), "States and edge cases" (`:232`), "Our readings" 11 (`:405`), test 19 (`:444`), test 31 (`:459`), the "Wording" row and its paragraph (`:342`, `:362`), open point 12 (`:474`). Other pieces while a remake of that item is out: 409 `remakeStillOut`, `remake.stillOut` in the report's failure place, the problem stays open, no e-mail, the button stays. Every chosen piece already in that remake: 409 `remakePieces`, `remake.refused`. A request that mixes both, or asks for more of a line than the remake holds, is "other pieces" by "Server" point 2, and the sentence is then true. What is ours is marked ours (telling the two apart by `redo.pieces`; the line shown without opening the step; one parcel for two lots).
+- **The two parts:** all of it sits in part 2; part 1 does not mention it and does not need to.
+
+## 3. The six passive lines (ruling 28 a)
+
+| Line | Reads right? |
+|---|---|
+| `help.again.lineMaking`: “Being made again: {list}” / «بتتعمل تاني: {list}» | Yes. It has no counted forms, and «بتتعمل» is right for one piece and for several (the pieces as a group) |
+| `help.again.makingMany`: “They are being made again” / «بيتعملوا تاني دلوقتي» | Yes. Same plural as the approved `help.again.readyMany` «اتعملوا تاني وهيتشحنوا قريب» in the same row |
+| `help.res.remadeMany`: “They will be made again and sent to you” / «هيتعملوا تاني ونبعتهملك» | Yes. The plural of today's «هتتعمل تاني ونبعتهالك» |
+| `help.res.remadeDoneMany`: “Made again and delivered to you” / «اتعملوا تاني ووصلولك» | Yes. The plural of today's «اتعملت تاني ووصلتلك» |
+| `track.now.againMakingMany`: “Your new pieces are being made ({pieces})” / «القطع الجديدة بتتعمل ({pieces})» | Yes. As today's «القطعة الجديدة بتتعمل» and the approved «القطع الجديدة اتعملت…» |
+| The answer e-mail: “{pieces} of your {product} are being made again just for you ({list}). …” / «{pieces} من {product} بيتعملوا من جديد مخصوص ليك ({list}). …» | Yes. `{pieces}` carries the verb, as in the shipped sentence («… اتعملوا … واتشحنوا …») |
+
+- **No active form is left in a customer line.** Searched both parts for «بنعمل», «هنعمل», «عملنا», «نعمل», “We make / made / are making / will make”: the only hits are the note describing what the pictures still show ("Changed since the pictures" (b); part 3 "Pictures"), the test's refused words, and the dashboard's own title `prb.remakeAsk` «نعمل … تاني؟» (the team's, today's).
+- **Every quote elsewhere matches:** part 3 point 3 («… بيتعملوا تاني دلوقتي»), point 4 and "States" («القطع الجديدة بتتعمل (…)»), open point 12 (the "being made again" e-mail).
+
+## The rest
+
+- **The OK line:** filled, with the same facts in all three files (6 Dec 2026, 00:00 Cairo time; question 8; "Yes for 8 and 9"); part 2 adds "(in part 1)". No placeholder is left in either part.
+- **The three R2 lines** (the table's row, "Not part of this file", "Approved, not in this note"): each says the picture is approved (5 Dec 2026, 19:56) and the build note follows once he says "send it".
+- **The two parts against `handoff.md`:** script compare again: part 1's 15 sections and part 2's 22 are text-equal to the same sections; nothing of `handoff.md` is in neither. Each lead maps the other part.
+- **Sizes:** part 1: 32,170 characters, 34,404 bytes. Part 2: 57,909 characters, 61,765 bytes. Both under 60,000 characters and 62,000 bytes; part 2 has 235 bytes to spare under 62,000 (3,771 under GitHub's 65,536), so the tidy-ups below must stay short.
+- **Secrets and customers' data:** none (no sign-in words, web addresses, order links, phone numbers or e-mail addresses).
+- **CLAUDE.md wording:** «المطبعة/الورشة» and "printer or workshop" throughout; «الخامة السادة» only for blanks, production supplies never named; prepayment only ("a remake never asks the customer for money"); nothing in house.
+
+## Optional (not blocking; the author's, one clause each)
+
+1. **The OK line** (`handoff.md:3`; part 1 `:5`; part 2 `:5`) quotes the question as "Send the remake build note (R1, R3, R4) to the main chat?"; `owner-answers.md:31` records it as "(R0, R1, R3, R4)". Only the chief of staff knows the words put to him: make the quote match them.
+2. **The order of authority** (`handoff.md:23`; part 1 `:27`) lists rulings "1 to 17, 19, 22, 23 and 25", but the text now cites ruling 28 (a and b). "Checked before sending" (`:485`; part 2 `:323`) also stops at ruling 25.
+3. **Part 6 "States"** (`handoff.md:133`; part 2 `:35`): "a tab left open from before the release: the server refuses the same way". Same place, but its sentence is `badRequest`, not `remake.refused` ("Server" point 2, test 20).
+4. **Test 31** (`handoff.md:459`; part 2 `:297`) says the press is answered 409 `remakeStillOut`; part 6 says that in this very case the screen shows the line at once, without opening the step. Both hold (the server answers 409 whenever it is asked), but "asked directly" in the test would stop a tester looking for a 409 the screen never sent.

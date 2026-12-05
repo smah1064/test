@@ -23,7 +23,7 @@ const SETS = [
 
 (async () => {
   if (!(await L.shopUp())) { console.log('The local copy at ' + L.SHOP + ' does not answer. Start it as lots-brief.md says.'); process.exit(1); }
-  const word = fs.readFileSync(path.join(L.SCRATCH, 'admin-word.txt'), 'utf8').trim() + 'Zx9!';
+  const word = fs.readFileSync(path.join(L.SCRATCH, 'admin-word.txt'), 'utf8').trim();
   const signIn = await fetch(L.SHOP + '/api/admin/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password: word }) });
   const tok = (await signIn.json()).token;
   if (!tok) { console.log('Could not sign in to the local copy\'s dashboard (' + signIn.status + ').'); process.exit(1); }

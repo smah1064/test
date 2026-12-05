@@ -23,7 +23,7 @@
 
 /* ---- 2. The cart and the order page: the finishes block under the item's meta line (ds-check 1.10) ---- */
 /* (the block is the shared .finish-lines; here only its place in today's item) */
-.cart-item .finish-lines, .order-item .finish-lines { max-width: 420px; }
+.cart-item .finish-lines, .order-item .finish-lines { max-width: 340px; }
 
 /* ---- 3. The proof (S9): the row «التشطيبات» across the full width of dl.proof-spec; the chips over the three views ---- */
 dl.proof-spec > .fd-spec-wide { grid-column: 1 / -1; }

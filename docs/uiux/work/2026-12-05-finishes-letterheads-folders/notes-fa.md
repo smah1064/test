@@ -1,76 +1,179 @@
-# Lot A (`fa-`), #340 finishes: step 1 notes
+# Lot A (`fa-`), #340 finishes: notes after step 2
 
-Step 1: the shared look, the parts sheet and the two key frames (f14, f15), **with the design-system review's
-fixes F1 to F12 and ruling 19 applied** (ds-check-customer.md section 7, rulings.md 17 to 21). Frames f02 to f07,
-f09 to f13 and f16 are step 2 and are not started. Nothing outside this folder was edited; nothing was committed,
-pushed or posted.
+Step 1 was the shared look, the parts sheet and the two key frames (f14, f15). Step 2 adds the frames on today's real
+editor: **f02 to f07, f09 to f13 and f16**, the corner button, the `still()` fixes, the words of spec section 15, and
+what Lot B asked. Nothing outside this folder was edited; nothing was committed, pushed or posted. My local server is
+stopped (by its own process number).
 
-`mock/FINISH-READY` exists: F1, F2 and F3 are in and f14 shoots clean, so the other lots and the dashboard can
-start from the shared files.
+## Shoot everything again (one command)
 
+```
+FA_SHOP=http://localhost:<port> NODE_PATH=/opt/node-tools/node_modules node docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/fa-shoot.js
+```
 
+- Run from the repo root. An optional word filters by picture name (`… fa-shoot.js f07`).
+- The parts sheet and f14 open straight from `mock/` (no server). **Every other frame is taken on today's real editor**
+  and needs a local copy of the shop, started as `lots-brief.md` says (your own scratch `DATA_DIR`, port and admin word;
+  I used `RAISED_GLOSS=on PREVIEW_LOCK=off`). Pass it with `FA_SHOP` (default `http://localhost:4677`). Stop it by its own
+  process number only. Without the shop the script says so and keeps the earlier pictures.
+- Every picture is checked while it is shot: no console error, nothing wider than the screen, no name, price or tag cut
+  in a card, targets at least 44 px, direction right for the language, the CSS tokens equal to the script's values. The
+  script also prints the sheet's size on screen, each finished part's size tier, the finish row's height and the corner
+  card's size. Last full run (6 Dec, after the merge of 5 Dec 23:45): **229 checks, all passed.**
+- After a change to the spec's words: `node docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/fa-words-build.js`.
+  Run again after section 15 and after the merge: 257 keys, no difference between the two runs.
 
-## For Lot D: `still()` changed after the second look (ds-check-customer 7.7.5 point 3). Shoot f17 to f20 and f42 again once.
+## What I drew in step 2 (all on today's real editor, a local copy; `mock/fa-editor.js` + `mock/fa-editor-page.js`)
 
-Only `mock/finish-draw.js` changed, only inside `still()` (the preview's look) and its two settings; `paint()` (the editor's
-look) is untouched, so no editor, cart, proof or dashboard picture changes.
+| Frame | Pictures in `img/` | What it shows |
+|---|---|---|
+| Strip S1 | `s1-ar-360.png` (the strip); `f02-ar-360.png`, `f03-ar-360.png`, `f16-ar-360.png`, `f16-ar-360-fx.png`, `f16-ar-360-fxoff.png` | f02 Print layer with the pill and `finish.printNote`; f03 Finishes layer with nothing used (ghost, edge band and its label, `finish.empty`, no chip, no meter); f16 Print layer with four finishes; its two crops for question 12: the text-style row with «تدرّج ذهبي (طباعة)», and the same row greyed with `finish.fxOff` for a word in foil |
+| Strip S2 | `s2-ar-360.png`; `f04-ar-360.png`, `f05-ar-360.png`, `f06-ar-360.png`, `f04-ar-360-640.png` | f04 the logo chosen, five cards three by two; f05 raised foil's five colours in the cards' place with `foil.pick`; f06 gold applied (toast with «تراجع», total 2,600, the chip, `finish.logoFoil`); the 360 × 640 crop marked "needs the room rule changed" |
+| f07 | `f07-ar-360-pair.png` (fit beside 300%); `f07-ar-360.png`, `f07-ar-360-300.png` | Four finishes placed: the chip «٤ تشطيبات، +٣٬٤٠٠ ج.م.», the one worst meter row; the same letterhead at 300% beside it (ruling 19) |
+| f07, question 13 | `f07-ar-360-q13.png` ((a) beside (b)); `f07-ar-360-a.png`, `f07-ar-360-b.png` | The company name chosen, the finish row open. (a) fit size with `finish.zoomHint`; (b) the design close on the name, with the corner picture and «شوف القطعة كلها» |
+| f09 | `f09-en-360-pair.png`, `f09-en-360-q13.png`; `f09-en-360.png`, `-300.png`, `-a.png`, `-b.png` | English twin of f07, by script |
+| f10 | `f10-en-360.png` (the pair); `f10-en-360-1.png`, `f10-en-360-2.png` | English twin of f04 + f05 with foils in use: the cards say "In use"; hot foil's six colours, silver just applied, a tick on gold, `foil.tickNote` |
+| f11 | `f11-ar-1366.png`; `f11-ar-1366-rows.png`, `f11-ar-1366-check.png` (the panel scrolled) | The computer: the cards in two columns with raised foil's colours open under them in the dock; in the panel the worst meter row sticky at the top, the switch, the list with prices; scrolled: the four information rows «في تصميمك: …» with `finish.sum`; the check section with all four meter rows and the legend |
+| f12 | `f12-en-1366.png`, `-rows.png`, `-check.png` | English twin of f11, by script |
+| f13 | `f13-ar-360.png` (the pair); `f13-ar-360-a.png`, `f13-ar-360-b.png` | (a) a photo chosen: the whole grid greyed (dashed) with `finish.photo`; (b) today's layers list with the finish-only line tagged «تشطيب بس» and a small part (the address) picked from it |
+| f15 (again) | `f15-<lang>-360.png`, `-colour.png`, `-grey.png`, `-key-colour.png`, `-key-grey.png`, `f15-editor-<lang>-360.png`, `-360-300.png` | The key at phone scale. Its two editor pictures are now frame f07 without the meter, so the corner picture is honest (see "After the second look") |
+| Parts, key (again) | `fa-00-parts-<lang>-360.png`, `f14-*.png` | Re-shot with the new words, the 56 px greyed cards, the row in use, the 12 px tile tag |
+
+Not drawn: nothing of my list is missing. Dark mode: the editor has none.
+
+**What is today's and what is the mock's, in these frames.** Today's, untouched: the page, the top bar, tools, design
+area, canvas, the pill's element and CSS, the note's slot, the edge band and its «حافة» label, the element bar, the
+strip's box, the layers list, the toast, the check chip, undo and preview buttons, the buy bar, the zoom, the corner
+card's box, the docked panel and its sections. The mock's, in page memory only: the letterhead allowed on the gloss
+layer; the pill's second word; the design (real, unseen objects, one per part, so selection, the element bar and the
+layers list are the editor's own; the look is painted over them by `FINISH_DRAW.paint()`); the finish row's content
+(`FINISH_PARTS`); the chip; the meter's row; the numbers (1,000 sheets, sample prices); the room the sheet keeps; the
+1,000 / 2,000 / 5,000 pack chips on the computer (samples); the photo in f13 (a sample added for that frame only).
+
+## What looks different underneath after the merge of 5 Dec, 23:45 Cairo
+
+Nothing in my frames. I restarted my local copy on the merged code and shot everything again: f04 and f13 give the
+same sizes as before the merge, and the words file is the same. In the code: `gloss-rules.js` now has an empty
+`PRODUCTS` (business and folded cards are test products), which my frames do not depend on: they put their own
+letterhead entry in page memory. «خلّي فريقنا يحطها» and the black business card are not on any page I draw.
+
+## After the second look (ds-check-customer 7.7): what I did with the five leftovers
+
+1. **The corner button on a phone** (`finish.css` section 12, inside `max-width: 900px`): `.overview { gap: 4px }`,
+   `.overview-all { min-height: 44px; padding: 0 8px; font-size: 12px; font-weight: 700; white-space: nowrap }`, the
+   site's focus ring. The picture is at most 80 px. Measured: card 127 × 138 px in Arabic, 137 × 138 in English; button
+   117 × 44 and 127 × 44; one line; same place. **The corner picture shows the sheet with its design** (the design is
+   now painted on whatever canvas the editor renders, so its own small picture gets it too). The chosen part and its
+   mark stand 8 px clear of the card (f07 (b)); at 300% the sheet's head and its label sit under the card (f07, f15).
+2. `fa.css` 34: the tile tag is 12 px. f14 re-shot.
+3. `still()`: see "For Lot D" below.
+4. `display: contents`: see "For the build file".
+5. The "change paper" link: see "For the build file".
+
+## For Lot D: `still()` changed after the second look (7.7.5 point 3). Shoot f17 to f20 and f42 again once.
+
+Only `mock/finish-draw.js` changed, only inside `still()` (the preview's look) and its two settings; `paint()` (the
+editor's look) is untouched, so no editor, cart, proof or dashboard picture changes.
 
 1. **Clear gloss on the black card** (flat gloss and 3D raised gloss): the shape now carries a faint sheen all over,
-   `SHINE.sheenDark = rgba(255,255,255,.10)` (1.3 : 1 on the card), drawn under the band. Before, a flat gloss part the band
-   did not cross was not drawn at all. The band is as it was (flat .40, raised .70 on black), so it still reads at rest, and
-   the sheen stays far under it and under any foil ("not brighter than real gloss on black").
+   `SHINE.sheenDark = rgba(255,255,255,.10)` (1.3 : 1 on the card), drawn under the band. Before, a flat gloss part the
+   band did not cross was not drawn at all. The band is as it was (flat .40, raised .70 on black).
 2. **A foil on kraft** (raised and hot, every colour): the shape keeps the editor's outline in the preview too, 1.5 px
-   `#4a5160` (`--ink-2`), set by `PAPERS.kraft.previewLine`. Before, hot foil in gold (1.08 : 1) and rose gold (1.01 : 1) held
-   only by a 1 px shade. White, cream and the black card are unchanged: no outline in the preview.
+   `#4a5160` (`--ink-2`), set by `PAPERS.kraft.previewLine`. White, cream and the black card are unchanged.
 
-Not changed, for the reviewer to see on f42: on the light papers a **flat** gloss part away from the band still shows nothing
-in Realistic (raised gloss has its rim and shadow). `still()` stays "not approved yet" (ruling 20).
+Not changed, for the reviewer to see on f42: on the light papers a **flat** gloss part away from the band still shows
+nothing in Realistic. `still()` stays "not approved yet" (ruling 20).
+
+## What Lot B asked of Lot A (notes-fb.md), and what I did
+
+| # | Asked | Done |
+|---|---|---|
+| 1 | `finish.sum` as a shared part | **Added**: `FINISH_PARTS.sum({ lang, count, price })`, class `.finish-sum` (`finish.css` section 14, Lot B's own values from `.fb-sum`: hairline above, 14 px / 700, at the line's end). Additive: nothing the lots link changes. f11 / f12 use it |
+| 2 | The meter's row as a shared part | **Added**: `FINISH_PARTS.meterRow({ lang, finish, pass, pct, side, warnPct, stopPct, level })`, today's `.gm-row` / `.gm-track` classes, Lot B's markup and its rule that a finish in use under 1% reads 1% (mine read «٠٪» before). Its text wrapper has its own class `.gm-named`, so no other lot's meter moves. All my frames use it |
+| 3 | The list as a shared part | **Added**: `FINISH_PARTS.list({ lang, pack: { words, price }, rows: [{ pass, parts, price }], active, total, extra })`: the pack's line, the rows with the bin, the total. The title and the box round it stay the caller's. f11 / f12 use it. Lots B and C keep their own copies of the same markup (`fb-stage.js`, `fc-parts.js`): same classes, so the pictures agree; **for the design-system specialist's consistency look**: move them to the shared part at their next shoot |
+| 4 | A `border` part in `FINISH_ART.folder` | **Added, only when asked for**: `FINISH_ART.folder({ …, border: true })` adds a finish-only frame `border` on the front (196 × 48 mm, 1.6 mm thick, 12 mm in from the fold: Lot B's second position); `border: { x, y, w, h, t }` places it elsewhere (across the fold for the red state). It is then counted in the coverage like any part. Not added to `FINISH_DATA.folder.parts` (lots index that list), so no existing picture changes |
+| 5 | The "marked" outline when a row of the list is tapped | **I follow Lot B** (the selection's own line, 1.5 px `#ca3d1a`, no handles). f11 does not show a tapped row: its logo is *chosen* (the editor's own selection, with handles), so I took out the highlight I had put on the chosen part's row. A highlighted row now means one thing: tapped |
+| 6 | The sample address with « · » | **Changed** in `finish-data.js`: «١٢ شارع النهضة، القاهرة، 0100 000 0000، rawafed.example» and the folder's the same way (English: commas). **Must re-shoot: Lot B's f28 and f29** (the check lines name the address). Every other picture only draws the address as 9 to 11 pt text on the design (a few pixels differ): it changes by itself at each lot's next shoot, no shoot needed for it alone. Mine are re-shot |
+
+`notes-fc.md`, `notes-fd.md` and `notes-da.md` were not in the folder when I finished: nothing read from them.
+
+## For the other lots: what changed in the shared files in step 2
+
+- `finish-words.js`: generated again (257 keys). New or changed: `black.tag`, `finish.tag.paper.*`, `finish.inDesign`,
+  `finish.zoomHint`, `bar.wholeItem`.
+- `FINISH_PARTS.opts({ off })`: a card greyed **by the paper** is `off: { raisedfoil: { paper: 'kraft' } }`, and «عادي» on
+  the black card `off: { plain: { paper: 'black' } }`; the part takes the paper's one-line tag itself
+  (`FINISH_PARTS.paperTag(paperId, lang)`). A plain string still works. These cards are 56 px high again.
+- `FINISH_PARTS.rows({ used })`: `used: { raisedgloss: { price: 900, parts: 2 }, raisedfoil: { price: 2200, colours:
+  ['gold', 'silver'] } }` gives «في تصميمك: جزئين» / «في تصميمك: ذهبي، فضي» with the price at the line's end.
+- New, additive: `FINISH_PARTS.sum`, `.meterRow`, `.list`; `FINISH_ART.folder({ border })`.
+- `finish.css`: section 12 (the corner button on phones), 13 (`.fx-chip[aria-disabled="true"]`: the greyed text-style
+  chip, dashed, and the reason line under a strip), 14 (`.finish-sum`, `.gm-named`).
+- `finish-data.js`: the two sample addresses (above).
+- `finish-draw.js`: `still()` only (above).
+
+## Where I differ from the spec or the check, and what the pictures found
+
+1. **Question 13, the numbers.** With the finish row open the letterhead at fit size is 94 to 115 px wide (0.45 to 0.55
+   px per mm), not 235: the company name is **4 px** high in (a), not 10. To bring it to 28 px, (b) needs 3.2 px per mm,
+   which the editor calls about **600%** of that fit (measured 605% in Arabic). The spec's "280%" is right counted from
+   the fit without the row (1.12 px per mm). For the UX designer: say which fit the percent is counted from, or give
+   the rule as "the part's shorter side reaches 28 px".
+2. **(b) in English:** the name is 137 mm long, so the rule "its longer side at most the screen less 48 px" stops the
+   zoom at 2.77 px per mm: the name is 20.5 px high (full look, no mark). In Arabic it reaches 28.5 px with its mark.
+3. **The strip is not the same height in f04 and f05.** The cards are 171 px (the check says about 158), the colours 197
+   px: the back link and title replace the title, and the line `foil.pick` adds 26 px. The sheet steps from 115 × 162
+   to 98 × 138 px when she taps a foil. To hold it still the cards' state would keep a line's room too (design-system
+   specialist's or UX designer's call). In English with `finish.zoomHint` or `foil.tickNote` (two lines) it is 216 px.
+4. **At 360 × 640** (the marked crop): with today's rule the sheet is 36 × 51 px. With the pill's room above only, it
+   is 88 × 124 px, **and its foot sits under the undo, more-products and preview buttons**, which float over the foot of
+   the design area. Kept clear of them it would be about 42 × 60 px. So the room rule alone does not rescue that
+   screen; the buttons would have to step aside with the meter. For the «editor» chat through the chief of staff.
+5. **`finish.empty` takes three lines at 360** (79 px) where the editor keeps 64 px for the note: f03 keeps 204 px above
+   the sheet and 140 under it (my numbers), or the note covers the «حافة» label.
+6. **The «حافة» label lands on the print-area label** («منطقة الطباعة، ٢١ × ٢٩٫٧ سم») for the seconds it shows (f03): the
+   letterhead's print area is the whole sheet. Today's code; for the «editor» chat.
+7. **Today's DPI badge covers the end of the print-area label** when the logo at the sheet's corner is chosen (f04 to
+   f06, f11). Today's code.
+8. **While the finish row is open** the note and the meter are off the design area (the check's sums), and today's
+   floating bar beside the chosen part is left out: at this size it would cover the sheet.
+9. **f06:** the chosen gold has the card's ring, no tick (a tick means "in use elsewhere", spec 4.3). The chip and the
+   meter are kept on the Print layer (f16).
+10. **f11 / f12:** the switch's label reads "Sheet finishes" with a capital (the words give "sheet finishes"; a label
+    starts with a capital in English: a build note). The sticky meter let the panel's text show through the panel's
+    top padding above it; the mock puts a white band there (a build note).
+11. **A finish that covers under 1%** read «على ٠٪» in my first pictures; now 1%, as Lot B (shared `meterRow`). The spec
+    says nothing for it: for the UX designer to confirm.
+12. **New variants I drew without a ruling**, both in `finish.css` and both small: the greyed text-style chip
+    (`.fx-chip[aria-disabled="true"]`, the same dashed look as a greyed finish card) and the corner button's phone
+    size (the design-system specialist's own values, 7.7.6). The first is for the design-system specialist to pass.
 
 ## For the build file
 
-- **The radio group has its own box** (ds-check-customer 7.7.4). The mock keeps `display: contents` on `.finish-group`
-  (`mock/finish.css`); the build uses these three rules instead, and the page looks the same:
+- **The radio group has its own box** (ds-check-customer 7.7.4). The mock keeps `display: contents` on `.finish-group`;
+  the build uses these three rules instead, and the page looks the same:
   ```css
   .finish-opts > .finish-group { display: grid; grid-template-columns: inherit; gap: inherit; grid-column: 1 / -1; grid-row: 1; min-width: 0; }
   .finish-opts > .finish-group > :first-child { grid-column-start: 2; }   /* the first cell is the delete card's */
   .finish-opts > .finish-opt.is-delete { grid-column: 1; grid-row: 1; align-self: start; position: relative; z-index: 1; }
   ```
-  Test with VoiceOver on an iPhone and TalkBack on Android that the group is announced with its name and "1 of 4". One limit:
-  if a card in the first row grows (a tag that wraps), the delete card stays 56 px.
-- **The "change paper" link** (`finish.changePaper`) is a plain `.link-btn` with a 44 px target and no `aria-expanded`. On the
-  parts sheet it borrows `.finish-more` only for its 44 px height; it folds nothing.
+  Test with VoiceOver on an iPhone and TalkBack on Android that the group is announced with its name and "1 of 4". One
+  limit: if a card in the first row grows (a tag that wraps), the delete card stays 56 px.
+- **The "change paper" link** (`finish.changePaper`) is a plain `.link-btn` with a 44 px target and no `aria-expanded`.
+- **The corner picture** must be drawn from the design with its finishes (today's `drawOverview` copies the canvas, so
+  it follows once the finishes are painted on the canvas itself).
+- From the first review: one tab stop and arrows for the radios; `aria-controls` on `.finish-more`; a colour greyed by
+  the limit says why in its name; `.finish-opts` could take `repeat(auto-fill, minmax(100px, 1fr))`.
 
-## For the other lots: what changed in the shared files after spec section 15 (rulings 22 to 24)
+## For the «editor» chat, when this is built (through the chief of staff)
 
-- `mock/finish-words.js` was generated again (257 keys). New or changed: `black.tag` («مش على الأسود» / "Not on black"),
-  `finish.tag.paper.white|cream|matte|gloss|kraft`, `finish.inDesign`, `finish.zoomHint`, `bar.wholeItem`.
-- `FINISH_PARTS.opts({ off })`: a card greyed **by the paper** is now written `off: { raisedfoil: { paper: 'kraft' } }`, and
-  «عادي» on the black card `off: { plain: { paper: 'black' } }`; the part takes the paper's one-line tag itself
-  (`FINISH_PARTS.paperTag(paperId, lang)` gives the same words). A plain string still works. All these cards are 56 px
-  high again. `finish.tag.not` is never set on a finish card.
-- `FINISH_PARTS.rows({ used })`: a finish in use is `used: { raisedgloss: { price: 900, parts: 2 }, raisedfoil: { price: 2200,
-  colours: ['gold', 'silver'] } }`; the row reads «في تصميمك: جزئين» / «في تصميمك: ذهبي، فضي» under the name, with the price as
-  it stands in her total at the line's end (a foil: the sum of its colours). `finish.inUse` is no longer in a row. The total
-  line `finish.sum` under the rows is the frame's own (`.gloss-sub`), not part of `rows()`.
-
-## Shoot everything again (one command)
-
-```
-NODE_PATH=/opt/node-tools/node_modules node docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/fa-shoot.js
-```
-
-- Run from the repo root. An optional word filters by picture name (`… fa-shoot.js f14`).
-- The parts sheet and f14 open straight from `mock/` (no server). **f15's two editor pictures need a local copy of
-  the shop**: start one as the brief says (your own scratch `DATA_DIR` and port), then pass it with
-  `FA_SHOP=http://localhost:<port>` (default port 4671). Stop it by its own process number only. Without the shop
-  the script says so, keeps the earlier editor pictures if they are there, and still shoots the page round them.
-- Every page is checked while it is shot: no console error, nothing wider than the screen, no name, price or tag
-  cut in a card, targets at least 44 px, direction right for the language, the CSS tokens equal to the script's
-  values (the six foils, the lift on light papers and on black, the gloss violet), and every sample of the key
-  drawn in the size tier it stands for.
-  Last full run (with the shop): all checks passed.
-- After a change to the spec's words: `node docs/uiux/work/2026-12-05-finishes-letterheads-folders/mock/fa-words-build.js`
-  (writes `finish-words.js` again from the spec's tables and the site's own word files).
+- Points 4 to 8 above.
+- Today's `fit()` centres the product by scrolling the design area. With the pill's room a letterhead is too small to
+  scroll to; the frames move the canvas's own box (`position: relative; top`) to the middle of the room.
+- 1,000 sheets is not a pack today, and `#method-pill` is hidden on a letterhead.
+- Zoom buttons zoom round the middle of the print area; (b) needs the zoom to keep the chosen part in view, clear of
+  the corner card (250 px down the design area on a phone).
+- Proposed hatch strength for the no-finish band on cream and kraft: alpha .9 (the check's point).
 
 ## What is in `mock/`
 
@@ -78,131 +181,79 @@ Shared, all Lot A's (ruling 18); every lot and the dashboard link these and ask 
 
 | File | What it is |
 |---|---|
-| `finish.css` | Tokens (`--foil-gold`, `--foil-silver`, `--foil-rose`, `--foil-white`, `--foil-holo`, `--foil-glitter`, `--card-black`, `--finish-gloss`), the 16 px mark (`.finish-mark`), the finish card and its grid (`.finish-opts`, `.finish-opt`, `.finish-group`), the named foil swatch (`.foil-sws`, `.foil-sw`, `.foil-disc`), the info rows (`.finish-rows`, `.finish-row`), the finishes block under an item (`.finish-lines`, `.finish-line`, `.finish-more`), the list's bin (`.finish-list`, `.finish-bin`), the chip (`.finish-chip`), the pill's greyed half, the legend (`.pv-legend`, and the band swatch on the paper: `.lg.lg-nogloss.on-tint`, `.on-dark`), the move dialog (`dialog.move-ask`). Prefix `finish-` and `foil-`, never `fin-`. Greyed states are a dashed `--ink-3` line and `#f3f4f6`, never 50% opacity. Load after `public/css/styles.css`. |
-| `finish-draw.js` | `FINISH_DRAW`: `paint()` (the editor look of any of the thirteen passes on white, cream, kraft or the black card, with the size floor and the mark), `still()` (the preview look: **not approved yet**, ruling 20, until its first picture f42 is seen), `maskPicture()` (a pass's mask as a small picture, for the dashboard), `markHtml()` / `mark()` / `markOn()`, `band()`, `cssFill()`, `wordMask()`, `shapeMask()`, `sample()`. A part is a mask (a canvas whose alpha is the shape), as today's `gloss-draw.js`. |
-| `finish-data.js` | `FINISH_DATA`: names, the thirteen passes, papers, sample prices and packs (marked as samples: `sampleNote`, `isSample`), the two designs' facts, order #1042 with its two items, and order #1047 as the place the dashboard's designers add to (they send it to Lot A). |
-| `finish-words.js` | `FINISH_WORDS`: the spec's words by key, both languages. Generated by `fa-words-build.js`; never typed by hand. The words are the UX designer's. |
-| `finish-art.js` | `FINISH_ART`: the two sample designs drawn once (Rawafed letterhead, Bayt Al Yasmin folder), in the views print, finishes, still, only, art; the bands; one mask per pass; coverage counted from the drawing. |
-| `finish-parts.js` | `FINISH_PARTS`: the markup of the shared parts written once (`opts`, `colours`, `rows`, `lines`, `legend`, `named`, `mark`). |
+| `finish.css` | Tokens, the mark, the finish card and its grid, the foil swatch, the info rows, the finishes block, the list and its bin, the chip, the pill's greyed half, the legend, the move dialog; sections 12 to 14 are step 2's (above). Prefix `finish-` and `foil-`. Load after `public/css/styles.css`. |
+| `finish-draw.js` | `FINISH_DRAW`: `paint()` (the editor look), `still()` (the preview look: **not approved yet**, ruling 20), `maskPicture()`, the marks, `band()`, `cssFill()`, `wordMask()`, `shapeMask()`, `sample()`. |
+| `finish-data.js` | `FINISH_DATA`: names, the thirteen passes, papers, sample prices and packs (marked as samples), the two designs' facts, the sample orders. |
+| `finish-words.js` | `FINISH_WORDS`: the spec's words by key, both languages. Generated by `fa-words-build.js`; never typed by hand. |
+| `finish-art.js` | `FINISH_ART`: the two sample designs drawn once, the views, the bands, one mask per pass, the coverage. |
+| `finish-parts.js` | `FINISH_PARTS`: `opts`, `colours`, `rows`, `lines`, `legend`, `named`, `mark`, `paperTag`, `sum`, `meterRow`, `list`. |
 | `FINISH-READY` | Empty. It says F1 to F3 are in. |
 
 Lot A's own:
 
 | File | What it is |
 |---|---|
-| `fa-00-parts.html` | The parts sheet: every shared part in every state. `?lang=en` for English. |
-| `fa-f14-key.html` + `fa-key.js` | f14, the key. `?lang=en`, `?grey=1`. 360 first; three columns from 1000 px. |
-| `fa-f15-key-phone.html` + `fa-f15-editor.js` | f15: today's real editor on a phone at fit size beside the same letterhead at 300%, in colour and in grey scale; under them the key, colour beside grey scale. |
-| `fa.css`, `fa-lib.js`, `fa-fonts.css` | The sheets' own layout, language switch and the site's Cairo font by relative path (any lot may link `fa-fonts.css` as it is). |
-| `fa-shoot.js`, `fa-words-build.js` | The shoot and its checks; the words generator. |
-
-## The pictures (`img/`)
-
-| Picture | What it shows |
-|---|---|
-| `fa-00-parts-ar-360.png`, `fa-00-parts-en-360.png` | The parts sheet. |
-| `f14-ar-360.png`, `f14-en-360.png` | The key, whole. Sections alone: `f14-<lang>-360-1-four.png` (the four finishes on each paper), `-2-colours.png` (the six foil colours, hot and raised, on white and black), `-3-sizes.png` (plain and the thirteen passes on the four papers at 12 to 27 px and under 12 px), `-4-legend.png` (marks, legend, the no-finish band on each paper with its legend entry). |
-| `f14-ar-1366.png` | The same key at the spec's width. |
-| `f15-ar-360.png`, `f15-en-360.png` | The whole of f15 (736 wide: two phones of 360 side by side). |
-| `f15-<lang>-360-colour.png` | In colour: the phone at fit size, and the same letterhead at 300% beside it. |
-| `f15-<lang>-360-grey.png` | The same two phones in grey scale. |
-| `f15-<lang>-360-key-colour.png`, `-key-grey.png` | The key under them: in colour, and the same in grey scale. |
-| `f15-editor-<lang>-360.png`, `f15-editor-<lang>-360-300.png` | The two real-editor pictures by themselves (360 x 780): fit size, and 300%. |
-| `ds-review-hotfoil-lift.png` | The reviewer's own trial of F1 and F2 (not mine). |
+| `fa-00-parts.html` | The parts sheet. `?lang=en` for English. |
+| `fa-f14-key.html` + `fa-key.js` | f14, the key. `?lang=en`, `?grey=1`. |
+| `fa-f15-key-phone.html` | f15: the two phones in colour and grey scale, the key under them. |
+| `fa-editor.js` | The frames on today's real editor (`FRAMES`: f02 to f07, f07q, f10, f11, f13a, f13b, f16) and their shooter. |
+| `fa-editor-page.js` | What those frames put into the editor's page (`window.FAE`). Its top comment says what is today's and what is the mock's. |
+| `fa-strips.html` | The strips and pairs (`?set=s1|s2|f07|q13|f10|f13`), made of the pictures in `img/`. Its captions are mine, not words of the site. |
+| `fa-f15-editor.js` | Step 1's own driver for f15's two editor pictures. **No longer used** (f15 now takes frame f07 without the meter); kept, not deleted. |
+| `fa.css`, `fa-lib.js`, `fa-fonts.css` | The sheets' layout, language switch and the site's font by relative path. |
+| `fa-shoot.js`, `fa-words-build.js` | The one-command shoot with its checks; the words generator. |
 
 ## Which parts and tokens each thing uses
 
-- **Marks:** `.finish-mark` only, one `<i>`, drawn by CSS from the tokens, always `aria-hidden` with the name
-  beside it. On a canvas `FINISH_DRAW.markOn()` draws the same mark from the same numbers.
-- **Canvas looks:** clear gloss is today's approved look, numbers unchanged (`#6b2fb3`, tint .16, hatch 1.5 px
-  every 5.5 px at 45 degrees, outline 1.5 px, white halo 2.5 px at .95); on the black card the #306 values (lilac
-  `#b07cf0`, tint `rgba(176,124,240,.35)`; ruling 20). Foil is its token's fill to its edge, with a 1.5 px
-  `--ink-2` outline on light papers and none on black. Raised adds the lift edge (2 px right and down,
-  `rgba(23,26,33,.6)`; on the black card `rgba(255,255,255,.35)`). Raised foil has a 1 px light rim inside its top
-  and left edges; hot foil has a 1 px shade in the very same band on light papers and nothing on the black card.
-- **Finish card, swatch, rows, lines, chip, dialog:** new parts as the check proposes them; they sit on today's
-  `--ink`, `--ink-2`, `--ink-3`, `--line`, `--accent`, `--radius`, `.gloss-tag`, `.gloss-why`, `.gloss-sub`,
-  `.layers li`, `.summary`, `.side-tabs`, `.side-tab`, `.method-pill`, `.btn`, `.link-btn`, `.lg`.
-- **f15's editor pictures:** today's page from a local copy. Today's, untouched: the top bar, tools, design area
-  and canvas, check chip, undo and preview buttons, buy bar, the pill's own element and CSS, the zoom, and at 300%
-  the editor's own "see the whole item" card. The mock's: the pill's two halves, the room it takes, the chip, the
-  design painted on the real canvas, the sample numbers (1,000 sheets, 4,900).
+- **Marks:** `.finish-mark` only, drawn by CSS from the tokens, `aria-hidden` with the name beside it; on a canvas
+  `FINISH_DRAW.markOn()`.
+- **Canvas looks:** `FINISH_DRAW.paint()` for every finished part in every editor frame, with the size floor (28 px and
+  more: full look and mark; 12 to 27: full look; under 12: outline and flat fill).
+- **The finish row** (f04 to f07, f10, f11, f13): `FINISH_PARTS.opts` and `.colours` in today's `#el-strip` (phone) and
+  at the top of today's `#props` (computer); the lines under them are today's `.gloss-why`.
+- **The pill, the note, the chip:** today's `.method-pill`, `.side-tab`, `.gloss-inside-note`; the chip is `.finish-chip`.
+- **The meter:** today's `#gloss-meter` node and classes with `FINISH_PARTS.meterRow`.
+- **The panel on a computer:** today's `.field`, `.gloss-field`, `.chip`, `.summary`, `.layers li`, `.btn`, with
+  `FINISH_PARTS.rows`, `.sum`, `.list`; the legend's entries are today's `#check-legend` rows with the marks.
+- **The layers list:** today's rows; the tag is today's `.gloss-ltag`.
+- **The corner picture:** today's `.overview` card and button with `finish.css` section 12.
 
 ## What changed from today's screen (before / after)
 
 - Before: a letterhead's editor has no pill, no finishes, packs of 100, 250 and 500.
-- After (f15): the pill «طباعة | تشطيبات» at the top of the design area, the chip «٤ تشطيبات، +٣٬٤٠٠ ج.م.» at the
-  row's far end, the sheet smaller to give the pill its room, the finished parts in their looks, the no-finish
-  band round the edge.
+- After: the pill «طباعة | تشطيبات» at the top of the design area with the chip at the row's far end; on the Finishes
+  layer the print fades and each chosen part offers five finish cards (a foil's colours take their place); the meter's
+  worst row at the foot; on a computer the cards in the dock and the list, rows and meters in the panel; on a phone the
+  design comes close on a small chosen part, with the whole sheet in the corner (question 13, recommended (b)).
 
-## What changed after the design-system review
+## The measures (from the last run)
 
-| Fix | What I did | Where |
+| Picture | Sheet on screen | Sizes of the finished parts |
 |---|---|---|
-| F1 | Hot foil: the pressed-in ring is gone. One 1 px shade inside the top and left edges on light papers; the fill alone on the black card. `pressDark`, `pressIn`, `pressLine` and the unused `eroded()` removed. | `finish-draw.js` (`LOOK`, `paint()`) |
-| F2 | The lift on the black card: `.7` to `.35`, in the script and in the mark's CSS. | `finish-draw.js` (`LOOK.liftDark`), `finish.css` (`.finish-mark.on-black`) |
-| F3 | The preview's hot foil follows F1. | `finish-draw.js` (`still()`) |
-| F4 | The preview's band on the black card: `.55` to `.70`. | `finish-draw.js` (`SHINE.bandAlphaDark`) |
-| F5 | `still()` always draws the band: with `light` left out it rests at `SHINE.bandAt`. Marked "not approved yet" in its comment. | `finish-draw.js` (`still()`) |
-| F6 | `--finish-gloss: #6b2fb3`, used by the mark's ring and its sparkle. | `finish.css` |
-| F7 | `forced-color-adjust: none` on the mark, the discs and the tick. | `finish.css` |
-| F8 | The bin's margins are logical; the `[dir="rtl"]` twin is gone. A note says its colour inside `.layers li` is the site's `--ink-3`. | `finish.css` |
-| F9 | The finishes block's heading comes from the key `finish.words`. | `finish-parts.js` (`lines()`) |
-| F10 | The delete card is outside the radio group: `.finish-opts` is then only the grid, and the four finishes sit in `.finish-group` (`role="radiogroup"`, `display: contents`). | `finish-parts.js` (`opts()`), `finish.css` |
-| F11 | The shoot also checks `--finish-lift` (light and black) and `--finish-gloss` against the script. | `fa-shoot.js` |
-| F12 | The English key's first section is one column, so the look never touches its tile. | `fa-key.js`, `fa.css` |
-| Ruling 19 | f15 shows the phone at fit size and the same letterhead at 300% beside it, in colour and in grey scale; the key follows under them. The same pattern is kept for f07 in step 2. | `fa-f15-editor.js`, `fa-f15-key-phone.html` |
+| f07 / f16 (fit, meter on) | 193 × 272 px, 0.92 px per mm | logo 22 (full), name 8 (flat), line 1.5, band 11.5 (flat) |
+| f07 at 300% | 580 × 819 px, 2.76 px per mm (the editor's figure: 247% of the pill-only fit) | logo 65.5 and band 33.5 with marks, name 24.5 (full; English 20.5), line 3.5 |
+| f15 (fit, no meter) | 235 × 332 px, 1.12 px per mm | logo 26.5, name 10 (English 8.5), band 13.5 |
+| f15 at 300% | 706 × 997 px, 3.36 px per mm | logo 79.5, name 29.5 with its mark (English 25, no mark), band 41 |
+| f04 / f10 (cards open) | 115 × 162 px, 0.55 px per mm | logo 13.5 |
+| f05 / f06 / f13 (a) (colours or a reason line) | 98 × 138 px, 0.46 px per mm | logo 11 (flat) |
+| f07 (a) | 94 × 133 px (English 84 × 119) | name 4 (English 3.5) |
+| f07 (b) | 677 × 956 px, 3.22 px per mm (English 2.77) | name 28.5 with its mark (English 20.5) |
+| f11 / f12 | 382 × 540 px, 1.82 px per mm | logo 43.5 with its mark, name 16 (English 14), band 22 |
 
-## What the pictures show now
+## Not checked
 
-1. **The four finishes are told apart at 12 px and more, in colour and in grey scale**, on all four papers: the
-   two glosses by the lift edge, the two foils by the lift edge and the rim against the plain fill, gloss against
-   foil by hatch against metal. On the black card hot foil is now a solid metal word, and a raised foil's lift
-   reads as a grey shadow. My reading of my own pictures; the reviewer looks at f14 and f15 again.
-2. **At fit size on a phone most of the letterhead is under the floor.** The sheet is 234.8 x 331.6 px (1.12 px
-   per mm): the logo 26.5 px (full look, no mark), the company name 10 px (outline and flat fill), the line
-   1.5 px, the band 13.5 px.
-3. **At 300% the looks are whole.** The sheet is 704 x 995 px (3.35 px per mm): the logo 79.5 px and the band
-   40.5 px with their marks; the Arabic name 29 px with its mark; the English name 25 px (full look, no mark);
-   the line 3.5 to 4 px (still an outline and a flat fill).
-4. **Under 12 px silver, holographic and glitter are the same picture** (accepted: the name tells them).
-5. **White foil on white and cream** is the outline only, as the check says. The key says so in one line.
-
-## Still open
-
-1. **F10 uses `display: contents` on the radio group.** Whether the group's role survives it in every supported
-   browser is not checked (Context7 unreachable; seen in Playwright's Chromium only). For the build file.
-2. **The greyed «عادي» card on the black folder is still two lines** (about 65 px) until the UX designer gives a
-   one-line `black.tag` (review 7.6, point 1). The paper tag still uses `finish.tag.not` with a paper's name
-   (7.6, point 2). The used row's «مستخدم، من غير زيادة» beside a price is unchanged (7.6, point 4).
-3. **At 300% the editor's own "see the whole item" card shows an empty sheet**: it is today's card with its own
-   small canvas, and the mock paints only the design area. It also sits where an Arabic letterhead's logo is, so
-   the picture is scrolled to put the sheet's head under it.
-4. **"+EGP 17,000" on a finish card** is not measured: the sample data's biggest price for one finish is
-   +EGP 4,200, which fits. By the measured width of "+EGP 1,100" it should take about 91 of the 97 px.
-5. **Not drawn in step 1:** the computer's two-column cards (the CSS is there), the preview look in a frame
-   (`still()` is written and not approved; its first picture is f42, Lot D's).
-6. **Not checked:** Safari and Firefox (`clip-path: polygon()`, two-position colour stops, `inset`,
-   `:focus-visible`, `<dialog>`, `forced-color-adjust`, `display: contents`); no library documentation (Context7,
-   proxy 403). The two made-up company names were not searched for real companies.
-7. **The sheets' captions are mine**, not words of the product (titles and one-line explanations on the parts
-   sheet, the key and f15). The product's words all come from `finish-words.js`.
-
-## For the «editor» chat, when this is built
-
-- Today's `fit()` centres the product by scrolling the design area. With the pill's room a letterhead is too
-  small to scroll to: it would sit 49 to 50 px high and the pill would cover its top. The frame moves it to the
-  middle with a top margin on the canvas's box.
-- 1,000 sheets is not a pack today, and `#method-pill` is hidden on a letterhead.
-- Proposed hatch strength for the no-finish band on cream and kraft: alpha .9 (the check's point).
-- From the review, for the build files: one tab stop and arrows for the radios; `aria-controls` on
-  `.finish-more`; a colour greyed by the limit says why in its name; `.finish-opts` could take
-  `repeat(auto-fill, minmax(100px, 1fr))` instead of the 821 px rule.
+- Safari and Firefox (`clip-path: polygon()`, two-position colour stops, `inset`, `:focus-visible`, `<dialog>`,
+  `forced-color-adjust`, `display: contents`); seen in Playwright's Chromium only.
+- No library documentation: Context7's server fails here (proxy 403). I read the vendored fabric 5.3.0 and
+  `public/js/editor.js` instead.
+- A screen reader on the frames (they are pictures of states; the names and roles are in the markup).
+- The other lots' pictures after my shared changes: I did not run their shoots. `still()` on f42 is Lot D's to shoot.
+- "+EGP 17,000" on a finish card is not measured (the sample data's biggest price for one finish is +EGP 4,200).
+- The two made-up company names were not searched for real companies.
 
 ## Local servers
 
-Two local copies of the shop were used, each on its own port and scratch data folder, and each was stopped by its
-own process number. The second one's recorded number was its shell's, so I found the server itself by its port
-and data folder before stopping it; another server running on a different port (not mine) was left alone.
-Earlier, a command of mine that would have started a home-made file server over the repo was refused by the
-permission system; nothing in it ran and I did not try it another way.
+Step 2 used one local copy at a time, each on its own port and scratch data folder: port 4676 before the usage stop
+(it was no longer running when I came back: nothing to stop), then port 4677 on the merged code, stopped by its own
+process number after checking that number's port. Earlier, a command of mine that would have started a home-made file
+server over the repo was refused by the permission system; nothing in it ran and I did not try it another way.

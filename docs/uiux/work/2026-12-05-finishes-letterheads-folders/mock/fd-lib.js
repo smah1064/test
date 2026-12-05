@@ -3,7 +3,7 @@
 //
 //   FD_SHOP     the local copy (default http://localhost:4703), started as lots-brief.md says, on its own scratch DATA_DIR
 //   FD_SCRATCH  the scratch folder (default /tmp/claude-0/s/648517087483/scratchpad/fd): state.json, the pictures given to the
-//               real editor, admin-word.txt (the made-up word the local copy was started with, followed by "Zx9!")
+//               real editor, admin-word.txt (the made-up word the local copy was started with)
 const path = require('path');
 const fs = require('fs');
 const { chromium } = require('playwright');
