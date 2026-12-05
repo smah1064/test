@@ -301,13 +301,13 @@ Under «أنهي قطعة؟» the second question is always "how many have the p
 
 ### 10.7 Box for the sheet: "Follows from your decision of 5 Dec; say if not"
 **Arabic:** «ده ماشي مع قرارك يوم ٥ ديسمبر (التعديل بالقطعة). قولّنا لو مش كده:
-(أ) اللي بيتسجل هالك ويتصرف تاني من المخزن هو نصيب القطع اللي بتتعاد بس. النهارده بيتسجل هالك كل اللي القطعة خدته
+(أ) (superseded, §10.14) اللي بيتسجل هالك ويتصرف تاني من المخزن هو نصيب القطع اللي بتتعاد بس. النهارده بيتسجل هالك كل اللي القطعة خدته
 من المخزن، من أي نوع (٢٣ تيشيرت سادة عشان تيشيرت واحد).
 (ب) الحاجات اللي بالباكو (كروت، استيكرز…) بتتعاد باكو كامل، مش جزء من باكو.
 (ج) لو قلت أيوه للسؤال ١: «عند المطابع والورش» هتسأل «على حساب مين؟» لما شغلانة ترجع فيها مشكلة. النهارده مابتسألش،
 وكله بيتحسب على المطبعة/الورشة.»
 **English:** "This follows from your decision of 5 Dec (remakes by piece). Tell us if not:
-(a) Only the remade pieces' share of what the item took from stock is recorded as waste and taken again. Today
+(a) (superseded, §10.14) Only the remade pieces' share of what the item took from stock is recorded as waste and taken again. Today
 everything the item took, of any kind, is recorded as waste (23 blank T-shirts for one shirt).
 (b) Things sold in packs (cards, stickers…) are remade as whole packs, never part of a pack.
 (c) If you say yes to question 1: «عند المطابع والورش» asks “Who pays?” when a job comes back with a problem. Today it
@@ -405,3 +405,22 @@ Order POD-1001 (ruling 11). The first remake is at the printer's cost (the defau
 | r17 | black M ×1, «على حساب Cairo Print House», faint print, «بعد الفحص», «إعادة رقم ٢», 8 Dec (§10.12) | H |
 | r18 | re-shot to the faulty-again case: one row black M «من ١», ×1, `remake.total` English, charge line «الحساب: مفيش، Cairo Print House هتعملها تاني ببلاش» (Management), no «سليم ٢١ من ٢٣» (§10.2, §10.11) | H |
 | r18b (new, if agreed) | first check: 2 of 23 faint, «سليم ٢١ من ٢٣، والباقي بيتعاد», ar 360, caption «لو ده حصل في أول فحص» (§10.2) | H |
+
+### 10.14 After the QA re-confirmation (R9, R10)
+**R9, the total when the piece being checked is itself a remake** (§10.2). Used in place of `remake.total` when the
+rows are the remade lines only. {pieces} is today's counted text (`adminQty.n.*`: «قطعة واحدة / قطعتين / ٣ قطع / ١١
+قطعة»), so the key needs no count forms of its own; one of one has its own words.
+
+| Key | When | English | Arabic |
+|---|---|---|---|
+| `remake.totalRemade.oneOfOne` | 1 came back, 1 chosen | To be made again: this piece | هتتعمل تاني: القطعة دي |
+| `remake.totalRemade` | any other count | To be made again: {pieces} of the {of} that came back | هتتعمل تاني: {pieces} من الـ{of} اللي رجعوا |
+
+Nothing chosen: `remake.none` as before («لسه ما اخترتش ولا قطعة من {of}»). r18 (one of one) shows «هتتعمل تاني: القطعة
+دي» / "To be made again: this piece".
+
+**R10, the box's item (a)** (§10.7), blanks only; it replaces (a) there:
+- Arabic: «(أ) الخامات السادة اللي بتتسجل هالك وتتصرف تاني من المخزن هي بتاعة القطع اللي بتتعاد بس. النهارده بتتسجل
+  هالك كل الخامات السادة بتاعة القطعة (٢٣ تيشيرت سادة عشان تيشيرت واحد).»
+- English: "(a) Only the remade pieces' blanks are recorded as waste and taken again from stock. Today all the item's
+  blanks are written off (23 blank T-shirts for one shirt)."

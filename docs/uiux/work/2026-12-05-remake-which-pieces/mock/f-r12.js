@@ -11,9 +11,10 @@ function edit(cfg) {
   const { d, many, shipped } = cfg; const list = many ? d.many : d.one;
   const row = document.querySelector('.help-again-row');
   if (many) document.querySelector('.help-again h2').textContent = d.title;
-  const state = row.textContent.replace(/^[^:]*:\s*/, '').trim();            // today's state words (the card's own)
+  const stateNode = [...row.childNodes].find((n) => n.nodeType === 3 && /\S/.test(n.nodeValue));   // today's state words only (the courier line is a separate span)
+  const state = stateNode.nodeValue.replace(/^[^:]*:\s*/, '').trim();
   const stateTxt = many ? d.makingMany : state;
-  row.innerHTML = `<strong>${d.product}</strong> (<bdi>${list}</bdi>): ${shipped ? state : stateTxt}`.replace(/<\/strong> \(/, '</strong> (') + (row.querySelector('.muted') ? '' : '');
+  row.innerHTML = `<strong>${d.product}</strong> (<bdi>${list}</bdi>): ${shipped ? state : stateTxt}`.replace(/<\/strong> \(/, '</strong> (');
   // keep the courier lines of the shipped card (they were part of the row)
   if (cfg.extra) row.insertAdjacentHTML('beforeend', cfg.extra);
   const now = document.querySelector('.track-hint'); if (many) now.textContent = d.nowMany;

@@ -56,6 +56,7 @@ FR.r3 = async (b, P) => {
   await dlgFrame(b, P, 'r3-step-en-1366', 'en', 1366, {});
   await dlgFrame(b, P, 'r3b-step-ar-360', 'ar', 360, { counts: { 3: 1, 4: 2 }, rowsAt: 3 }, { end: 'r3b-stepend-ar-360' });
 };
+FR.r4ar = async (b, P) => { await dlgFrame(b, P, 'r4-usar-tmp', 'ar', 360, { pays: 'us' }, { end: 'r4-usend-ar-360' }); };
 FR.r4 = async (b, P) => {
   await dlgFrame(b, P, 'r4-us-ar-1366', 'ar', 1366, { pays: 'us' }, { endMain: true });
   await dlgFrame(b, P, 'r4-us-en-360', 'en', 360, { pays: 'us' }, { end: 'r4-usend-en-360' });
