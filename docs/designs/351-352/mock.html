@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#351 + #352 picture</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<style>
+:root{--ink:#171a21;--ink-2:#4a5160;--ink-3:#646b7a;--line:#e3e6ec;--bg:#f3f4f7;--card:#fff;--accent:#ca3d1a;--accent-soft:#fff0eb;--ok:#138a4a;
+--warn-bg:#fff8e6;--warn-ink:#6b4a00;--warn-line:#f1d28a;--ok-bg:#eaf7ef;--ok-ink:#0f5c2e;--ok-line:#a9dcbc;--bad-bg:#fde9e6;--bad-ink:#9b1c12;--bad-line:#f0b8b1;--info-bg:#e7ecff;--info-ink:#1f3a8a;--r:12px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 Cairo,system-ui,sans-serif}
+.page{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+.board{margin:0 0 28px}
+.board-tag{display:inline-block;background:#171a21;color:#fff;border-radius:999px;padding:2px 12px;font-size:12.5px;font-weight:700;margin-bottom:8px}
+.board-note{color:var(--ink-3);font-size:12.5px;margin:-4px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+h2{font-size:17px;margin:0 0 4px} h3{font-size:15px;margin:0 0 6px} h4{font-size:13.5px;margin:0 0 6px}
+.muted{color:var(--ink-3)} .small{font-size:12.5px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:5px 12px;font:inherit;font-size:13px;font-weight:700;color:var(--ink);white-space:nowrap}
+.btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn-dark{background:#171a21;border-color:#171a21;color:#fff}
+.btn-quiet{border-color:transparent;background:#f1f3f6}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tag{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.t-ok{background:var(--ok-bg);color:var(--ok-ink)} .t-warn{background:#fff1c2;color:var(--warn-ink)} .t-info{background:var(--info-bg);color:var(--info-ink)} .t-bad{background:var(--bad-bg);color:var(--bad-ink)} .t-n{background:#eef1f6;color:#2b3140}
+.note{border-radius:10px;padding:9px 12px;font-size:13px;line-height:1.6}
+.note b{font-weight:800}
+.n-warn{background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink)}
+.n-ok{background:var(--ok-bg);border:1px solid var(--ok-line);color:var(--ok-ink)}
+.n-bad{background:var(--bad-bg);border:1px solid var(--bad-line);color:var(--bad-ink)}
+.n-info{background:var(--info-bg);color:var(--info-ink)}
+.note ul{margin:4px 0 0;padding-inline-start:18px}
+select,.inp{font:inherit;font-size:13px;border:1px solid #cfd4dd;border-radius:8px;padding:4px 8px;background:#fff;color:var(--ink);max-width:100%}
+.field label{display:block;font-size:12.5px;font-weight:700;color:var(--ink-2);margin-bottom:2px}
+.field .inp{width:100%}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ltr{direction:ltr;unicode-bidi:isolate}
+/* progress */
+.track{height:10px;border-radius:999px;background:#e3e6ec;overflow:hidden;margin:8px 0}
+.fill{height:100%;width:42%;background:var(--accent);border-radius:999px}
+.sum-list{display:grid;gap:6px;margin:10px 0 0;padding:0;list-style:none}
+.sum-list li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+/* design card */
+.dcard{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px 18px}
+.dhead{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.dhead .path{font-weight:700;overflow-wrap:anywhere}
+.dhead .acts{margin-inline-start:auto;display:flex;flex-wrap:wrap;gap:6px}
+.sides{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:start}
+.side{border:1px solid var(--line);border-radius:10px;padding:6px;text-align:center}
+.side .lbl{font-size:12px;font-weight:800;color:var(--ink-2);margin-top:4px}
+.side svg{display:block;width:100%;height:auto;border-radius:6px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;font-size:12px;font-weight:700;margin:6px auto 0}
+.seg span{padding:2px 10px} .seg .on{background:#171a21;color:#fff}
+.layers{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.layers .lh{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:#f7f8fa;font-weight:800;font-size:13px}
+.lrow{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:7px 12px;border-top:1px solid var(--line)}
+.lrow .ic{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-weight:800;font-size:13px;background:#eef1f6;color:#2b3140}
+.lrow .ic.txt{background:#e7ecff;color:#1f3a8a;font-family:Georgia,serif}
+.lrow .nm{min-width:0;overflow-wrap:anywhere}
+.lrow .nm small{display:block;color:var(--ink-3);font-size:12px}
+.lrow .rt{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end;align-items:center}
+.lsub{padding:4px 12px;background:#fafbfc;font-size:12px;font-weight:800;color:var(--ink-2);border-top:1px solid var(--line)}
+.repl{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px}
+.repl s{color:var(--ink-3)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px;font-weight:700;background:#fff}
+.chip.on{background:#171a21;color:#fff;border-color:#171a21}
+.stack{display:grid;gap:10px;min-width:0;align-content:start;align-self:start}
+svg{direction:ltr}
+.files{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.files li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;padding:6px 10px;border:1px solid var(--line);border-radius:10px;font-size:13px}
+.ext{font-family:ui-monospace,monospace;font-weight:800;font-size:11.5px;border-radius:6px;padding:1px 6px;background:#171a21;color:#fff}
+.roles{display:grid;gap:6px}
+.role{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:13px}
+.sw{width:20px;height:20px;border-radius:5px;border:1px solid rgba(0,0,0,.15)}
+.checks{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.checks li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:13px;padding:7px 10px;border-radius:10px}
+.checks .ok{background:var(--ok-bg);color:var(--ok-ink)} .checks .wa{background:var(--warn-bg);color:var(--warn-ink)}
+.size{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;font-size:13px}
+.size .arrow{font-weight:800}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+table.tb{width:100%;border-collapse:collapse;font-size:13px}
+.tb th,.tb td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:start}
+.tb th{font-size:12px;color:var(--ink-2)}
+.phone{width:330px;max-width:100%;margin:0 auto;border:10px solid #171a21;border-radius:30px;background:#fff;overflow:hidden}
+.phone .bar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-weight:800;font-size:13px}
+.phone .canvas{background:#eef0f3;padding:14px;position:relative}
+.sel{position:absolute;border:1.5px dashed var(--accent)}
+.sel i{position:absolute;width:9px;height:9px;background:#fff;border:1.5px solid var(--accent);border-radius:2px}
+.bubble{margin:10px 12px 12px;border-radius:12px;padding:9px 12px;font-size:12.5px;background:var(--warn-bg);border:1px solid var(--warn-line);color:var(--warn-ink)}
+.toolrow{display:flex;gap:6px;padding:8px 12px;border-top:1px solid var(--line);overflow:hidden}
+.toolrow span{flex:none;border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+.check-line{display:flex;gap:8px;align-items:flex-start;font-size:13px}
+.box{flex:none;width:18px;height:18px;border:2px solid #9aa1ad;border-radius:4px;display:grid;place-items:center;font-size:12px;font-weight:900;margin-top:2px}
+.box.on{background:#171a21;border-color:#171a21;color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--ink-2);margin-top:6px}
+.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-inline-end:4px}
+@media (max-width:760px){
+  .dcard{grid-template-columns:minmax(0,1fr)}
+  .two,.grid2{grid-template-columns:minmax(0,1fr)}
+  .dhead .acts{margin-inline-start:0;width:100%}
+  .page{padding:14px 12px 30px}
+  .lrow{grid-template-columns:28px minmax(0,1fr)}
+  .lrow .rt{grid-column:2;justify-content:flex-start}
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- ============ 1. Reading the zip ============ -->
+<section class="board" id="b1">
+  <span class="board-tag">١ · رفع تصميمات (zip): وهو بيتقري، وبعد ما يخلص</span>
+  <p class="board-note">التصميمات الجاهزة ← رفع تصميمات (zip). نفس المكان اللي النهارده، بس بيقرا PSD وملفات الليزر كمان.</p>
+  <div class="two">
+    <div class="card">
+      <h2>رفع تصميمات (zip)</h2>
+      <p class="muted small" style="margin:0 0 6px">بيقبل: PNG، JPG، WEBP، SVG، <b>PSD</b> (بالطبقات)، <b>DXF</b>، <b>AI</b>، <b>PDF</b>، <b>EPS</b>. ملف CDR بيتحفظ مع ملفات نفس التصميم بس.</p>
+      <div style="font-weight:700;font-size:13.5px">بيتقري <bdi class="ltr">business-cards.zip</bdi>: ملف ٥ من ١٢</div>
+      <div class="track"><div class="fill"></div></div>
+      <div class="muted small">دلوقتي: <bdi class="ltr">ahmed-front.psd</bdi> (١٢٠ ميجا، ١٤ طبقة). ملفات PSD الكبيرة بتاخد وقت؛ ممكن تقفل الصفحة وترجعلها من «رفع مفتوح».</div>
+      <div class="row" style="margin-top:8px"><button class="btn">وقّف</button></div>
+    </div>
+    <div class="card">
+      <h3>اتقرا <bdi class="ltr">business-cards.zip</bdi>: ١٢ ملف ← ٧ تصميمات</h3>
+      <ul class="sum-list">
+        <li><span class="tag t-ok">٤ تصميمات بوشين</span> <span class="small">٨ ملفات PSD اتربطوا وش وضهر بالاسم</span></li>
+        <li><span class="tag t-ok">تصميم بوشين</span> <span class="small">ملف PSD واحد فيه لوحتين (وش وضهر)</span></li>
+        <li><span class="tag t-info">تصميم ليزر</span> <span class="small"><bdi class="ltr">gold-sign</bdi>: ٤ ملفات (SVG، DXF، AI، CDR) اتجمعوا تصميم واحد</span></li>
+        <li><span class="tag t-warn">ملف من غير شريكه</span> <span class="small"><bdi class="ltr">sara-front.psd</bdi>: مالوش ضهر، اربطه أو خليه وش واحد</span></li>
+        <li><span class="tag t-bad">مش هيتقري</span> <span class="small"><bdi class="ltr">old-logo.cdr</bdi>: CDR لوحده مش بيتقري؛ ابعته مع SVG أو DXF أو AI بنفس الاسم</span></li>
+      </ul>
+      <div class="row" style="margin-top:10px"><button class="btn btn-dark">راجع التصميمات</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 2. PSD two-sided design ============ -->
+<section class="board" id="b2">
+  <span class="board-tag">٢ · تصميم PSD بوشين: الطبقات والكلام والخطوط</span>
+  <p class="board-note">كارت تصميم واحد في المراجعة. كل صورة في الـ PSD قطعة لوحدها، وكل كلام بيتعدّل.</p>
+  <article class="card dcard">
+    <div class="dhead">
+      <span class="path ltr">cards/ahmed-front.psd + cards/ahmed-back.psd</span>
+      <span class="tag t-ok">وشين · اتربطوا بالاسم</span>
+      <span class="tag t-n">١١ طبقة</span>
+      <div class="acts">
+        <button class="btn">⇄ بدّل الوش والضهر</button>
+        <button class="btn">افصلهم</button>
+        <label class="btn btn-quiet"><span class="box"></span> متنزلش</label>
+      </div>
+    </div>
+    <div class="stack">
+      <div class="sides">
+        <div class="side">
+          <svg viewBox="0 0 170 100"><rect width="170" height="100" fill="#0f2d4a"/><circle cx="28" cy="22" r="13" fill="#e8b84a"/><text x="156" y="46" text-anchor="end" fill="#fff" font-family="Cairo" font-weight="700" font-size="15">أحمد علي</text><text x="156" y="62" text-anchor="end" fill="#c9d6e6" font-family="Cairo" font-size="9">مدير المبيعات</text><text x="156" y="86" text-anchor="end" fill="#e8b84a" font-family="Montserrat,Cairo" font-size="8">0100 000 0000</text></svg>
+          <div class="lbl">الوش</div>
+        </div>
+        <div class="side">
+          <svg viewBox="0 0 170 100"><rect width="170" height="100" fill="#e8b84a"/><circle cx="85" cy="40" r="17" fill="#0f2d4a"/><text x="85" y="80" text-anchor="middle" fill="#0f2d4a" font-family="Montserrat,Cairo" font-size="9" font-weight="700">www.example.com</text></svg>
+          <div class="lbl">الضهر</div>
+        </div>
+      </div>
+      <div style="text-align:center"><span class="seg"><span>زي ملف PSD</span><span class="on">زي ما هيظهر في المحرر</span></span></div>
+      <div class="note n-info small">الاتنين جنب بعض عشان تشوف الفرق: «زي ملف PSD» هي الصورة الأصلية، و«زي ما هيظهر في المحرر» بالخطوط اللي على الموقع.</div>
+    </div>
+    <div class="stack">
+      <div class="note n-warn">
+        <b>خطين مش على الموقع، اتغيروا لأقرب خط:</b>
+        <ul>
+          <li><bdi class="ltr">Helvetica Neue Bold</bdi> ← Cairo عريض</li>
+          <li><bdi class="ltr">GE SS Two</bdi> ← Tajawal</li>
+        </ul>
+        <div class="row" style="margin-top:6px"><button class="btn">＋ ضيف ملف الخط</button><span class="small">لو عندك ملف الخط وحق استخدامه، الكلام يرجع بخطه الأصلي.</span></div>
+      </div>
+      <div class="note n-warn"><b>تأثيرات مش هتتنقل زي ما هي:</b> الظل على «أحمد علي» اتشال. الحد (outline) على الموقع اتنقل بأقرب شكل. الكلام فاضل بيتعدّل.</div>
+      <div class="layers">
+        <div class="lh"><span>الطبقات (١١)</span><span class="muted small">من فوق لتحت</span></div>
+        <div class="lsub">الوش</div>
+        <div class="lrow"><span class="ic txt">T</span><div class="nm"><b>أحمد علي</b><small>كلام · ٢٤ نقطة · أبيض</small></div><div class="rt"><span class="repl"><s class="ltr">Helvetica Neue Bold</s> ←</span><select><option>Cairo عريض</option></select></div></div>
+        <div class="lrow"><span class="ic txt">T</span><div class="nm"><b>مدير المبيعات</b><small>كلام · ١٢ نقطة</small></div><div class="rt"><span class="repl"><s class="ltr">GE SS Two</s> ←</span><select><option>Tajawal</option></select></div></div>
+        <div class="lrow"><span class="ic txt">T</span><div class="nm"><b class="ltr">0100 000 0000</b><small>كلام · ١١ نقطة</small></div><div class="rt"><span class="tag t-ok">Montserrat موجود</span></div></div>
+        <div class="lrow"><span class="ic">▣</span><div class="nm"><b>لوجو</b><small>صورة · ٤٢٠×٤٢٠</small></div><div class="rt"><span class="muted small">قطعة لوحدها</span></div></div>
+        <div class="lrow"><span class="ic">▣</span><div class="nm"><b>خلفية</b><small>صورة · مقاس الكارت كله</small></div><div class="rt"><span class="muted small">قطعة لوحدها</span></div></div>
+        <div class="lsub">الضهر</div>
+        <div class="lrow"><span class="ic txt">T</span><div class="nm"><b class="ltr">www.example.com</b><small>كلام · ١٠ نقط</small></div><div class="rt"><span class="tag t-ok">Montserrat موجود</span></div></div>
+        <div class="lrow"><span class="ic">▣</span><div class="nm"><b>دايرة اللوجو</b><small>صورة</small></div><div class="rt"><span class="muted small">قطعة لوحدها</span></div></div>
+        <div class="lrow"><span class="ic">⋯</span><div class="nm muted small">٤ طبقات كمان</div><div class="rt"><button class="btn btn-quiet">اعرضهم</button></div></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>الاسم بالعربي</label><input class="inp" value="كارت أحمد كحلي ودهبي"></div>
+        <div class="field"><label>الاسم بالإنجليزي</label><input class="inp ltr" value="Navy and gold card"></div>
+      </div>
+      <div><div class="small" style="font-weight:700;margin-bottom:4px">المنتجات <span class="muted">(منتجات بوشين بس)</span></div><div class="chips"><span class="chip on">✓ كروت شخصية</span><span class="chip">كروت شخصية فاخرة</span><span class="chip">كارت مطوي</span></div></div>
+    </div>
+  </article>
+</section>
+
+<!-- ============ 3. Pairs ============ -->
+<section class="board" id="b3">
+  <span class="board-tag">٣ · الربط: ملف من غير شريكه، والربط باليد</span>
+  <div class="two">
+    <article class="card">
+      <div class="row" style="justify-content:space-between"><b class="ltr">cards/sara-front.psd</b><span class="tag t-warn">مالوش ضهر</span></div>
+      <p class="small muted" style="margin:6px 0">الاسم فيه «front» بس مفيش ملف «back» بنفس الاسم.</p>
+      <div class="row">
+        <label class="small" style="font-weight:700">اربطه بـ:</label>
+        <select><option>اختار ملف من الرفع ده…</option><option>sara-b.psd</option><option>sara2-back.psd</option></select>
+        <span class="muted small">أو</span>
+        <button class="btn">خليه وش واحد</button>
+      </div>
+    </article>
+    <article class="card">
+      <div class="row" style="justify-content:space-between"><b class="ltr">cards/omar.psd</b><span class="tag t-ok">ملف واحد · لوحتين</span></div>
+      <p class="small muted" style="margin:6px 0">الملف فيه لوحتين (artboards) اسمهم «وش» و«ضهر»، فبقوا وش وضهر نفس التصميم. ينفع تبدّلهم أو تفصلهم زي أي ربط.</p>
+      <div class="row"><button class="btn">⇄ بدّل الوش والضهر</button><button class="btn">افصلهم</button></div>
+      <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+      <div class="small"><b>بيتربطوا لوحدهم بالاسم:</b> <bdi class="ltr">-front / -back</bdi>، <bdi class="ltr">_front / _back</bdi>، <bdi class="ltr">-f / -b</bdi>، «وش» / «ضهر».</div>
+    </article>
+  </div>
+</section>
+
+<!-- ============ 4. Vector laser design ============ -->
+<section class="board" id="b4">
+  <span class="board-tag">٤ · تصميم ليزر من ملفات فيكتور (#352)</span>
+  <p class="board-note">ملفات نفس الاسم بتتجمع تصميم واحد. الرسم بيفضل فيكتور، وملف الورشة بيتعمل من جديد بتغييرات العميل.</p>
+  <article class="card dcard">
+    <div class="dhead">
+      <span class="path ltr">signs/gold-sign.*</span>
+      <span class="tag t-info">ليزر · قص وحفر</span>
+      <span class="tag t-n">٤ ملفات</span>
+      <div class="acts"><label class="btn btn-quiet"><span class="box"></span> متنزلش</label></div>
+    </div>
+    <div class="stack">
+      <div class="side" style="padding:10px">
+        <svg viewBox="0 0 300 160"><rect width="300" height="160" fill="#f7efe1"/>
+          <path d="M20 20 H280 V140 H20 Z" fill="none" stroke="#e02020" stroke-width="1.4"/>
+          <path d="M150 34 c-14 -18 -40 -6 -30 14 l30 26 l30 -26 c10 -20 -16 -32 -30 -14z" fill="#222"/>
+          <text x="150" y="118" text-anchor="middle" font-family="Montserrat,Cairo" font-size="30" font-weight="700" fill="none" stroke="#e02020" stroke-width="1.2">Ahmed</text>
+          <path d="M40 130 H260" stroke="#1f4fd6" stroke-width="1.2" stroke-dasharray="5 3"/>
+        </svg>
+        <div class="legend"><span><i style="background:#e02020"></i>قص</span><span><i style="background:#222"></i>حفر</span><span><i style="background:#1f4fd6"></i>تحزيز</span></div>
+      </div>
+      <ul class="files">
+        <li><span class="ext">SVG</span><span>اتقرا منه الرسم والمعاينة</span><span class="tag t-ok">الأساس</span></li>
+        <li><span class="ext">DXF</span><span>اتحفظ</span><select><option>اقرا منه بدل SVG</option></select></li>
+        <li><span class="ext">AI</span><span>اتحفظ</span><span></span></li>
+        <li><span class="ext">CDR</span><span>اتحفظ. بيتبعت للورشة بس لو العميل ما غيّرش حاجة</span><span></span></li>
+      </ul>
+    </div>
+    <div class="stack">
+      <div>
+        <h4>دور كل لون</h4>
+        <div class="roles">
+          <div class="role"><span class="sw" style="background:#e02020"></span><span>أحمر · ١٢ خط</span><select><option>قص</option></select></div>
+          <div class="role"><span class="sw" style="background:#222"></span><span>أسود ومليان · ٣ أشكال</span><select><option>حفر</option></select></div>
+          <div class="role"><span class="sw" style="background:#1f4fd6"></span><span>أزرق · خط واحد</span><select><option>تحزيز</option></select></div>
+          <div class="role"><span class="sw" style="background:#16a34a"></span><span>أخضر · ٢ خط <span class="tag t-warn">لونه مش معروف</span></span><select><option>اختار…</option><option>قص</option><option>حفر</option><option>تحزيز</option><option>متتعملش</option></select></div>
+        </div>
+      </div>
+      <div class="note n-warn">
+        <b>المقاس:</b>
+        <div class="size"><span>الرسم <bdi class="ltr">400 × 200 mm</bdi></span><span class="arrow">←</span><span>مساحة المنتج <bdi class="ltr">300 × 150 mm</bdi></span></div>
+        <div class="small">هيتصغّر لـ <bdi class="ltr">300 × 150 mm</bdi> بنفس الشكل.</div>
+        <div class="row" style="margin-top:6px"><button class="btn btn-dark">موافق على المقاس الجديد</button><button class="btn">ارفض</button></div>
+      </div>
+      <div>
+        <h4>فحص القص</h4>
+        <ul class="checks">
+          <li class="ok"><span>✓</span><span>الحروف اللي جواها فتحة (A، e، d): اتعملها كباري عشان الجوّة ميقعش.</span></li>
+          <li class="wa"><span>⚠</span><span>اللوحة هتتفرق ٣ قطع، والمنتج قطعة واحدة: حرف «A» مش متوصل بالإطار.</span></li>
+          <li class="wa"><span>⚠</span><span>خط أرفع من <bdi class="ltr">0.3 mm</bdi> في الزخرفة اللي تحت (<bdi class="ltr">0.15 mm</bdi>): ممكن يتحرق أو يتكسر.</span></li>
+          <li class="ok"><span>✓</span><span>عرض شعاع الليزر (kerf) بتظبطه الورشة في برنامجها؛ الموقع مبيغيّرش المقاسات.</span></li>
+        </ul>
+      </div>
+      <div>
+        <h4>العميل يقدر يغيّر</h4>
+        <div class="layers">
+          <div class="lrow"><span class="ic txt">T</span><div class="nm"><b class="ltr">Ahmed</b><small>كلام مش متحوّل لأشكال · <bdi class="ltr">Montserrat</bdi></small></div><div class="rt"><span class="chip on">✓ يتكتب</span><span class="chip on">✓ يتحرك ويكبر</span></div></div>
+          <div class="lrow"><span class="ic">♥</span><div class="nm"><b>القلب</b><small>شكل · حفر</small></div><div class="rt"><span class="chip">يتكتب</span><span class="chip on">✓ يتحرك ويكبر</span></div></div>
+          <div class="lrow"><span class="ic">▭</span><div class="nm"><b>الإطار</b><small>قص · ثابت</small></div><div class="rt"><span class="muted small">ثابت</span></div></div>
+        </div>
+      </div>
+    </div>
+  </article>
+</section>
+
+<!-- ============ 5. Fonts ============ -->
+<section class="board" id="b5">
+  <span class="board-tag">٥ · الخطوط: ضيف خط (#351)</span>
+  <p class="board-note">الكتالوج ← الخطوط. الإدارة بتضيف على طول؛ الكتالوج بيبعته للموافقات. الخط بعد الموافقة بيبان في المحرر لكل العملاء.</p>
+  <div class="two">
+    <div class="card">
+      <div class="row" style="justify-content:space-between"><h3 style="margin:0">خطوط الموقع (٤٠)</h3><button class="btn btn-primary">＋ ضيف خط</button></div>
+      <table class="tb" style="margin-top:8px">
+        <thead><tr><th>الخط</th><th>عربي / إنجليزي</th><th>الحالة</th></tr></thead>
+        <tbody>
+          <tr><td><b>Helvetica Neue</b></td><td>إنجليزي</td><td><span class="tag t-warn">مستني موافقة الإدارة</span></td></tr>
+          <tr><td><b>Cairo</b></td><td>الاتنين</td><td><span class="tag t-ok">في المحرر</span></td></tr>
+          <tr><td><b>Tajawal</b></td><td>الاتنين</td><td><span class="tag t-ok">في المحرر</span></td></tr>
+          <tr><td colspan="3" class="muted small">… ٣٧ خط كمان</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card">
+      <h3>ضيف خط</h3>
+      <div class="stack">
+        <div class="field"><label>ملف الخط</label><div class="row"><button class="btn">اختار ملف</button><span class="small ltr">HelveticaNeue-Bold.otf</span></div><div class="muted small">TTF أو OTF أو WOFF2. كل وزن (عادي، عريض…) ملف لوحده.</div></div>
+        <div class="grid2">
+          <div class="field"><label>الاسم بالعربي</label><input class="inp" value="هيلفتيكا"></div>
+          <div class="field"><label>الاسم بالإنجليزي</label><input class="inp ltr" value="Helvetica Neue"></div>
+        </div>
+        <div class="row small"><b>بيكتب:</b><span class="chip">عربي</span><span class="chip on">✓ إنجليزي</span></div>
+        <div class="check-line"><span class="box on">✓</span><span><b>عندنا حق استخدام الخط ده</b> على منتجات بتتباع (رخصة تجارية).</span></div>
+        <div class="note n-ok small">بعد ما يتضاف: الكلام اللي كان بالخط ده في تصميمات PSD يرجع بخطه الأصلي.</div>
+        <div class="row"><button class="btn btn-primary">ابعته للموافقات</button><button class="btn">إلغاء</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 6. Workshop + sending ============ -->
+<section class="board" id="b6">
+  <span class="board-tag">٦ · المطبعة / الورشة: الملفات اللي بتاخدها، والإرسال (#352)</span>
+  <div class="two">
+    <div class="card">
+      <h3>ورشة النور للليزر</h3>
+      <div class="small" style="font-weight:700;margin:6px 0 4px">الملفات اللي بتاخدها</div>
+      <div class="stack" style="gap:6px">
+        <div class="check-line"><span class="box on">✓</span><span>SVG (LightBurn)</span></div>
+        <div class="check-line"><span class="box on">✓</span><span>DXF</span></div>
+        <div class="check-line"><span class="box"></span><span>AI / PDF</span></div>
+      </div>
+      <p class="muted small" style="margin:8px 0 0">دول اللي بيتعلم عليهم لوحدهم لما تبعتلها شغل.</p>
+    </div>
+    <div class="card">
+      <h3>ابعت لورشة النور للليزر</h3>
+      <div class="stack" style="gap:6px;margin-top:6px">
+        <div class="check-line"><span class="box on">✓</span><span><bdi class="ltr">POD-1021-gold-sign.svg</bdi> <span class="tag t-info">متعدّل: فيه اسم العميل</span></span></div>
+        <div class="check-line"><span class="box on">✓</span><span><bdi class="ltr">POD-1021-gold-sign.dxf</bdi> <span class="tag t-info">متعدّل</span></span></div>
+        <div class="check-line"><span class="box"></span><span><bdi class="ltr">POD-1021-gold-sign.pdf</bdi></span></div>
+      </div>
+      <div class="note n-info small" style="margin-top:8px">الملف الأصلي (CDR) مش هيتبعت: العميل غيّر الاسم، فالأصلي بقى قديم. لو العميل ما غيّرش حاجة، الأصلي بيظهر هنا كمان.</div>
+      <div class="note n-ok small" style="margin-top:6px">الكلام في الملفات متحوّل لأشكال، فالورشة مش محتاجة الخطوط.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ 7. Customer (editor chat) ============ -->
+<section class="board" id="b7">
+  <span class="board-tag">٧ · عند العميل في المحرر (شغل شات «المحرر»)</span>
+  <p class="board-note">نفس المحرر النهارده. اللي جديد: كل طبقة بتتختار لوحدها، والكلام بيتعدّل بخطه، وتنبيه لو تغيير العميل هيبوّظ القص.</p>
+  <div class="two">
+    <div class="phone">
+      <div class="bar"><span>كارت شخصي</span><span class="tag t-n">الوش ⇄ الضهر</span></div>
+      <div class="canvas">
+        <svg viewBox="0 0 170 100" style="width:100%;display:block;border-radius:6px"><rect width="170" height="100" fill="#0f2d4a"/><circle cx="28" cy="22" r="13" fill="#e8b84a"/><text x="156" y="46" text-anchor="end" fill="#fff" font-family="Cairo" font-weight="700" font-size="15">محمد سامي</text><text x="156" y="62" text-anchor="end" fill="#c9d6e6" font-family="Cairo" font-size="9">مدير المبيعات</text><text x="156" y="86" text-anchor="end" fill="#e8b84a" font-family="Montserrat,Cairo" font-size="8">0100 000 0000</text></svg>
+        <div class="sel" style="right:9%;left:40%;top:27%;bottom:47%"></div>
+      </div>
+      <div class="toolrow"><span>الخط: Cairo</span><span>المقاس</span><span>اللون</span><span>اللوجو ⇄ غيّر الصورة</span></div>
+    </div>
+    <div class="phone">
+      <div class="bar"><span>لوحة ليزر</span><span class="muted small">قص وحفر</span></div>
+      <div class="canvas">
+        <svg viewBox="0 0 300 160" style="width:100%;display:block;border-radius:6px"><rect width="300" height="160" fill="#f7efe1"/><path d="M20 20 H280 V140 H20 Z" fill="none" stroke="#b08a4a" stroke-width="2"/><path d="M150 34 c-14 -18 -40 -6 -30 14 l30 26 l30 -26 c10 -20 -16 -32 -30 -14z" fill="#5b3b16"/><text x="150" y="118" text-anchor="middle" font-family="Montserrat,Cairo" font-size="30" font-weight="700" fill="#b08a4a">Yasmine</text></svg>
+      </div>
+      <div class="bubble">⚠ الاسم ده هيخلّي حرف «Y» يقع لوحده لما اللوحة تتقص. كبّر الاسم شوية أو قرّبه من الإطار.</div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>
