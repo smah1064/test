@@ -69,3 +69,30 @@ The reason for the fail: **one state is not drawn.** `p1d-empty` shows the box h
   - "Leave it", the phone sentence and the waiting line are fixed by issues 2 to 4.
   - The Finance note is fixed by issue 5.
   - The p1d-empty caption is true once the picture is redrawn (issue 1).
+
+## Re-confirmation (5 Dec)
+
+I checked only the five must-fixes, in the current img/ files, cards.md and sheets/card-P1-a/b/c and card-P2-b.
+
+1. **Empty box: fixed.**
+   - `p1d-empty`, Arabic and English: the box is empty, with the red ring and the bubble «اكتب الأجر (٠ لو مفيش)» / "Type the fee (0 if there is none)".
+   - The same frame shows in card-P1-b.
+2. **Waiting line: fixed.**
+   - cards.md P1, point 1 now reads «… أجر اللمعة: ٥٠ ج.م. ← ٦٠ ج.م.» / "Gloss fee: EGP 50 → EGP 60".
+   - It is rendered that way in card-P1-a, and the frame in card-P1-b matches it.
+3. **Zero dialog: fixed.**
+   - cards.md P1, point 3 now reads «إلغاء» / "Cancel".
+   - card-P1-b shows it, and the dialog in card-P1-c has «إلغاء».
+4. **Phone sentence: fixed.**
+   - cards.md P1, point 4 now reads "under the delivery prices and above the payment settings".
+   - card-P1-c shows it above the phone frame, where the form is under the delivery card.
+5. **Finance frames: fixed.**
+   - `p1c-finance-send`, `p1c-finance-waiting` and `p1c-view-only`, Arabic and English, all show:
+     - the tab «أسعار التوصيل» / "Delivery prices";
+     - the team line «أي تعديل منك … أسعار البيع للإدارة بس.» / "Your changes to costs …";
+     - the fee card under the delivery card.
+   - The Management-only tabs are gone.
+   - The card's note now says only that the side menu is Management's, which is true.
+- **Extra, from the recommended fixes:** `p2d-email-express` (in card-P2-b) now follows the template. Shipping is «الشحن (⚡ توصيل سريع)» ١٧٥ ج.م., the total is ٥٥٥, and both languages agree.
+
+**Ready for Management.**
