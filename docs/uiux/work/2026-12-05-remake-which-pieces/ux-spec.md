@@ -424,3 +424,150 @@ Nothing chosen: `remake.none` as before («لسه ما اخترتش ولا قط�
   هالك كل الخامات السادة بتاعة القطعة (٢٣ تيشيرت سادة عشان تيشيرت واحد).»
 - English: "(a) Only the remade pieces' blanks are recorded as waste and taken again from stock. Today all the item's
   blanks are written off (23 blank T-shirts for one shirt)."
+
+## 11. R2: names lists and photo sets
+Management's yes, 5 Dec 2026 (owner-answers.md, card R2): the customer and Management tick the exact names or photos to
+make again; a search above 10; the maker's message lists only those. No picture exists yet: this section is for it.
+Code read in the working tree after this afternoon's merge (QA #334 `redoKind`/`redoNote`/`redoWhy`, `src/app.js:379-388`,
+`10418-10419`; QA #330 point 2 `remakeCharge`, `src/accounting.js:276`). Nothing here changes how those work.
+
+### 11.1 What the code does today
+- **Names lists** («قائمة أسماء»): ten products only, all paper (`MERGE_PRODUCTS`: invitations, certificates, greeting
+  cards, ID cards, business cards, name labels, sticker sheets, flyers, table numbers, place cards; `src/products.js:3943-3944`),
+  up to 1,000 rows (`src/app.js:786`). The rows live in the design's `merge.json` (`{ columns, rows }`, `src/app.js:2638`);
+  the item keeps `merge: { count, columns, sides, variantCols }` (`2597`). A row is one copy (or one pack of a pack size);
+  a Size / Colour column gives a row its own size and colour, counted into `quantities` (`2228-2235`). A row's name is its
+  first two cells other than size and colour, cut at 60 characters (`876-884`).
+- **Who can read the names:** the customer with her order's key (`listOpenFor`, `1624-1632`; `GET /api/designs/:id`,
+  `3320-3339`); the dashboard gets `mergeNames` only while the item is not shipped, and only the first 200 (`881`, `911`).
+  A remake after delivery needs them again, all of them (build note).
+- **Photo sets** («طباعة الصور», `kind: 'photoset'`, `src/products.js:1310`): `photos: [{ n, size, copies, orientation }]`,
+  up to 100 photos × 50 copies (`photo.maxPhotos/maxCopies`); thumbnails at `/files/designs/:id/photos/:n.jpg`
+  (`src/app.js:3556-3562`), sent on the item (`412`, `1556`).
+- **A part of such a job to the maker today:** a work plan's part of a names list is a **range of rows** in order
+  (`plans.partRows`, `src/plans.js:120`); the message says «📋 الأسماء ١–٣ من ٥ (الدفعة دي بس): …» with up to 10 names
+  and «و٤ كمان» (`src/dispatch.js:124`, `141`), and the files are cut to that range («الأسماء ١–٣ من ٥ (PDF، صفحة لكل
+  نسخة)», `MERGE_PART_LABELS`, `src/app.js:12122-12129`). A photo set is sent whole («كل الصور (ZIP، فولدر لكل مقاس)»,
+  `12117`). **Ticked names are not a range**, so the files must take a list of rows, and the photo ZIP a list of photo
+  numbers (build note).
+
+### 11.2 Her form (J1, these products only)
+Under «أنهي قطعة؟», in place of the counters (§10.6), one question of the same family:
+- **Names list:** «أنهي أسامي فيها المشكلة؟» (each row a tick box). **Photo set:** «أنهي صور فيها المشكلة؟».
+- **A names row:** the name as typed (`<bdi dir="auto">`, wraps to two lines, then «…»; the full name is its accessible
+  name and shows when tapped), its row number muted («#١٢»), and its size and colour when the list has them («M، أسود»).
+  A pack size adds the pack in words («باكو ١٠٠ كارت»): a ticked name is its whole pack (R0 (b)).
+- **A photo row:** a 64 px thumbnail, «الصورة ٧», its size («١٠ × ١٥ سم») and copies. A photo with more than one copy shows,
+  once ticked, the shared stepper «كام نسخة فيها المشكلة؟» «من ٣», starting at 1. Photos show as a list, not a grid (the
+  tick, the number and the stepper need the row's width at 360).
+- **Over 10 rows:** a search box above the list: «دوّر على اسم» (names: matches any cell, also the size), «دوّر برقم
+  الصورة» (photos, `inputmode="numeric"`). Ticks stay while the list is filtered. No match: «مفيش اسم بالكلام ده.» /
+  «مفيش صورة بالرقم ده.»
+- **Long lists:** the first 50 rows, then «اعرض ٥٠ كمان»; the search covers all rows. Ticked rows never hide behind it:
+  a line above the list says what is ticked («اخترت اسمين من ٦٠: منى سامي، يوسف عادل») and «شيل الكل» clears them.
+- **All:** «كلهم فيهم المشكلة» ticks every row (with the search empty). The line then reads «اخترت الـ٦٠ كلهم».
+- **Same name twice:** both rows show, told apart by «#١٢» / «#٤٠» and their size or colour; she ticks the one she means.
+- **A thumbnail that did not load:** a plain box with «الصورة ٧» and its size; still tickable.
+- **Send:** at least one tick (`help.pickNames` / `help.pickPhotos`), focus to the search box or the first tick box.
+- **Afterwards:** her report card says «الأسامي: منى سامي، يوسف عادل» or «الصور: ٧، ١٢ (نسختين)», the first 3 then «و٤
+  كمان». While the remake runs, the item's line on her order page: «بنعمل تاني: منى سامي، يوسف عادل» / «بنعمل تاني: الصور
+  ٧ و١٢» (`help.again.line*`, §10.5, {list} filled as here); the «القطع الجديدة» card and the e-mails use the same {list}.
+
+### 11.3 Management's step, the check and the plan's part (J2, J3, R1)
+- **«اعملها تاني»:** the same dialog; the names or photos field in place of the counters, her ticks filled in and
+  changeable; the fixed hint «العميل اختار: …» (§10.8); search and «اعرض ٥٠ كمان» as hers, inside the rows box
+  (`pieces-fit`, 40vh). Total: «هتتعمل تاني: اسمين من ٦٠» / «هتتعمل تاني: صورتين (٣ نسخ) من ٣٦». Nothing ticked:
+  `remake.noneNames` / `remake.nonePhotos`. Charge line to Management only (R4), as before.
+- **At the check** («فيه مشكلة: يتعاد», «عند المطابع والورش», R1): the same field, all rows of the item, none ticked.
+- **A work plan's part:** only that part's names (its rows) or photos.
+- **Faulty again:** only the remade names or photos (§10.2), none ticked at first, as at any check; the total uses
+  `remake.totalRemade` (§10.14), counted in names or photos («هتتعمل تاني: الاسم ده» for one of one is not needed: the
+  counted text reads «اسم واحد من الـ٢ اللي رجعوا»; one of one keeps «القطعة دي»).
+- **The queue row:** «يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)» / «يتعاد: صورتين من ٣٦ (٧، ١٢)», the first 3 then «و٤ كمان».
+- **The check band:** today's band (§3 J3) with its pieces line replaced by «الأسامي: …» / «الصور: …».
+- **The maker's message (R3):** after `T.redo`, one line in place of «اللون / المقاس» and the part line:
+  names «📋 الأسامي اللي تتعاد بس ({n} من {of}): منى سامي، يوسف عادل.» (the first 10, then «و{more} كمان»); photos
+  «📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم ×١)، ١٢ (١٣ × ١٨ سم ×٢).» The files hold only those («الأسامي اللي تتعاد (PDF،
+  صفحة لكل نسخة)», «الصور اللي تتعاد (ZIP، فولدر لكل مقاس)»).
+
+### 11.4 States
+| Screen | None ticked | All ticked | Same name twice | Very long name | 60 names (or 100 photos) | Thumbnail failed | Error | No permission / offline |
+|---|---|---|---|---|---|---|---|---|
+| Her form | line hidden; send → `help.pickNames` | «اخترت الـ٦٠ كلهم» | «#١٢» / «#٤٠» + size | 2 lines then «…», full on tap | search, 50 then «اعرض ٥٠ كمان» | plain box «الصورة ٧» | `help.namesGone` (list can't be read) + «حاول تاني» | as today, ticks kept |
+| Management's step | `remake.noneNames` | total «…الـ٦٠ كلهم» | same | same | same, in the rows box | same | `remake.refused` (§10.3) | as §4 |
+| Check / plan part / faulty again | none ticked (start) | same | same | same | same | same | today's | today's |
+| Queue row, band, message | n/a | «الـ٦٠ كلهم» | names with «#١٢» | cut at 60 (today) | first 3 / 10 + «و… كمان» | n/a | n/a | n/a |
+
+### 11.5 Words (key · English · Arabic)
+Counts reuse `buy.names.*` («اسم واحد / اسمين / ٣ أسماء / ١١ اسم»), `admin.photos.*`, `qty.copies.*`.
+
+| Key | English | Arabic |
+|---|---|---|
+| `help.whichNames` | Which names have the problem? | أنهي أسامي فيها المشكلة؟ |
+| `help.whichPhotos` | Which photos have the problem? | أنهي صور فيها المشكلة؟ |
+| `help.copiesBad` | How many copies have the problem? | كام نسخة فيها المشكلة؟ |
+| `help.searchNames` | Look for a name | دوّر على اسم |
+| `help.searchPhotos` | Look for a photo number | دوّر برقم الصورة |
+| `help.noNameMatch` | No name matches that. | مفيش اسم بالكلام ده. |
+| `help.noPhotoMatch` | No photo has that number. | مفيش صورة بالرقم ده. |
+| `help.showMore` | Show {n} more | اعرض {n} كمان |
+| `help.ticked` | You chose {count} of {of}: {list} | اخترت {count} من {of}: {list} |
+| `help.tickedAll` | You chose all {of} | اخترت الـ{of} كلهم |
+| `help.tickAll` | They all have the problem | كلهم فيهم المشكلة |
+| `help.untickAll` | Clear all | شيل الكل |
+| `help.rowNo` | #{n} | #{n} |
+| `help.photoNo` | Photo {n} | الصورة {n} |
+| `help.pickNames` | Choose at least one name. | اختار اسم واحد على الأقل. |
+| `help.pickPhotos` | Choose at least one photo. | اختار صورة واحدة على الأقل. |
+| `help.namesGone` | We couldn't open the names list. Try again. | معرفناش نفتح قائمة الأسامي. حاول تاني. |
+| `help.namesLabel` | Names: {list} | الأسامي: {list} |
+| `help.photosLabel` | Photos: {list} | الصور: {list} |
+| `help.andMore` | and {n} more | و{n} كمان |
+| `remake.noneNames` | No name chosen yet, of {of} | لسه ما اخترتش ولا اسم من {of} |
+| `remake.nonePhotos` | No photo chosen yet, of {of} | لسه ما اخترتش ولا صورة من {of} |
+| `remake.namesLine` | Names: {list} | الأسامي: {list} |
+| `remake.photosLine` | Photos: {list} | الصور: {list} |
+| `T.redoNames` | 📋 Only these names are remade ({n} of {of}): {list} | 📋 الأسامي اللي تتعاد بس ({n} من {of}): {list} |
+| `T.redoPhotos` | 📷 Only these photos are remade: {list} | 📷 الصور اللي تتعاد بس: {list} |
+| `file.redoNames` | Names to remake (PDF, one page per copy) | الأسامي اللي تتعاد (PDF، صفحة لكل نسخة) |
+| `file.redoPhotos` | Photos to remake (ZIP, a folder per size) | الصور اللي تتعاد (ZIP، فولدر لكل مقاس) |
+
+{count} is `buy.names.*` or `admin.photos.*`; a photo's copies follow in brackets with `qty.copies.*` («(نسختين)»).
+`remake.total`, `remake.totalRemade`, `remake.check.*` and the e-mails take the same counted texts. Search boxes have a
+visible label (the key above), not only a placeholder.
+
+### 11.6 Parts
+Reused: the pieces field `.ask-pieces` (dialog and customer sheet, `pieces-shared.css/.js`, `PiecesMock`), its rows box
+`pieces-fit`, the shared stepper (photo copies), the total and error lines, `prb-failed`, the check band, `qtyLineWords`
+for size and colour. **New:** a tick-box row (name or thumbnail + number + muted details) inside `.ask-pieces`; the search
+box over the rows with «اعرض ٥٠ كمان»; the "you chose" line with «شيل الكل». The design-system specialist names them.
+
+### 11.7 Build note (main chat, only after the owner's yes and "send it")
+Store her ticks on the report (`rows: [i]` / `photos: [{ n, copies }]`) and Management's on `redo`; give the dashboard all
+names of a shipped item; make the merge files from a list of rows and the photo ZIP from a list of photo numbers; waste
+and new blanks: none for these products today (paper, no blank of ours, §10.9), so nothing changes there.
+
+### 11.8 Sample data
+Made-up order POD-1003, received Sat 5 Dec: 60 birthday invitations with a names list (made-up names such as «منى سامي»,
+«يوسف عادل», «كريم حسن», «سلمى فؤاد»; one repeated «أحمد علي» at #١٢ and #٤٠; one very long «عبد الرحمن محمد إبراهيم
+السيد الشرقاوي»), and 36 photo prints from the site's own sample pictures (`public/img/lifestyle/`), photo 12 with 3
+copies, photo 21's thumbnail made to fail. Her report 4:37 pm: names #٣ and #١٨ printed faint; photos 7 and 12 (one copy)
+scratched. No Marvel art, no real customers.
+
+### 11.9 Frames to draw (r20–r29)
+| Id | What it shows | Lang × width | Use |
+|---|---|---|---|
+| r20 | Her form, names list of 60: search, 2 ticked, "you chose" line, «اعرض ٥٠ كمان» | ar 360 | sheet |
+| r21 | The same | en 360 | sheet |
+| r22 | Her form, 36 photos: list rows, photo 12 ticked with «كام نسخة…؟» «من ٣», photo 21 failed thumbnail | ar 360 | sheet |
+| r23 | Her report card «الأسامي: …» and the order-page line «بنعمل تاني: منى سامي، يوسف عادل» | ar 360 | sheet |
+| r24 | Management's step, names, her ticks filled in, search, total, charge line | ar 1366 | sheet |
+| r25 | Management's step, photos, total «صورتين (نسختين) من ٣٦» | ar 360 | sheet |
+| r26 | The maker's WhatsApp, names and photos (two messages) | ar (text), en (text) | sheet |
+| r27 | Check (faulty again): only the 2 remade names, none ticked, `remake.totalRemade` | ar 360 | build file only |
+| r28 | Queue row and check band with names | ar 360 | build file only |
+| r29 | States: same name twice (#١٢/#٤٠), very long name, none ticked error, no search match | ar 360 | build file only |
+
+### 11.10 Questions
+None open. Checked: CLAUDE.md, #337, #330, rulings.md, owner-answers.md (R0–R4 all yes). One choice I made, not his:
+a ticked photo with several copies starts at 1 copy (a scratch is usually on one print); the chief of staff may ask him.
