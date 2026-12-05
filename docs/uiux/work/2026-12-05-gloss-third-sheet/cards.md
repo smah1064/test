@@ -194,8 +194,8 @@ the editor's parts, the main chat builds the rest.**
   1. **Not paid yet:** «مستنية الدفع»; «عدّل التصميم في المحرر» is off, with «لسه ما اتدفعش: ابدأ لما التحويل
      يتأكد.» / "Not paid yet: start when the transfer is confirmed." It turns on when the card says «مدفوع».
   2. **She asks for a change:** her words under «اللي العميل عايز يتغيّر» / "What the customer asks to change";
-     «وافق على الطباعة» stays off with «العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول.» / "The customer
-     hasn't seen the gloss yet. Place it and send the proof first."
+     «وافق على الطباعة» stays off with «العميل لسه ما شافش اللمعة بعد التعديل. عدّلها وابعتله البروفة الجديدة
+     الأول.» / "The customer hasn't seen the changed gloss yet. Change it and send the new proof first."
   3. **Her second change:** a line at the top of «القرار»: «ده التعديل التاني على اللمعة. الأجر بيشمل تعديل واحد:
      كلّم العميل قبل ما تكمّل.» / "This is the second change to the gloss. The fee covers one change: talk to the
      customer before you go on."

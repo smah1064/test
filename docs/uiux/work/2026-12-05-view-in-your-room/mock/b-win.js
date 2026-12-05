@@ -58,9 +58,10 @@ async function roomTab(page, o) {
   const room = o.room || ROOMS[product][0];
   await inject(page);
   await W.addRoomTab(page, { lang, active: true });
-  await page.evaluate(({ rooms, room, w, phone, roomH }) => {
+  await page.evaluate(({ rooms, room, w, phone, roomH, warm }) => {
     const pv = document.getElementById('pv');
     pv.classList.add('b-roomtab');
+    pv.classList.toggle('b-warm', !!warm);
     if (roomH) pv.style.setProperty('--b-room-h', roomH + 'px');
     const body = document.getElementById('pv-body');
     [...body.children].forEach((c) => { c.style.display = 'none'; });
@@ -71,7 +72,7 @@ async function roomTab(page, o) {
       sides.innerHTML = rooms.map((r) => `<button type="button" class="side-tab ${r === room ? 'active' : ''}" aria-pressed="${r === room}">${w[r]}</button>`).join('');
       sides.hidden = false;
     } else sides.hidden = true;
-  }, { rooms: ROOMS[product], room, phone, roomH: o.roomH, w: { living: W.t(lang, 'ar.room.living'), bedroom: W.t(lang, 'ar.room.bedroom'), prayer: W.t(lang, 'ar.room.prayer'), desk: W.t(lang, 'ar.room.desk') } });
+  }, { rooms: ROOMS[product], room, phone, warm: !!o.warm, roomH: o.roomH, w: { living: W.t(lang, 'ar.room.living'), bedroom: W.t(lang, 'ar.room.bedroom'), prayer: W.t(lang, 'ar.room.prayer'), desk: W.t(lang, 'ar.room.desk') } });
   // the parts A draws: choices, colour note, footer (room mode: hint + «حفظ الصورة», plus /product's «اطلبه بالمقاس ده»)
   await W.addChoices(page, { product, size, colour, lang });
   await W.addColourNote(page, { lang, product });

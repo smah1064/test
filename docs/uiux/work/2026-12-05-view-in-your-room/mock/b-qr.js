@@ -39,7 +39,7 @@ function panel({ lang, titleKey = 'ar.qr.title', url, state = 'ready', error, co
     const size = Math.round(codePx * (1 + 8 / 41));
     parts.push(`<div class="ar-qr-empty" style="width:${size}px;height:${size}px" aria-hidden="true"></div>`);
     const busy = state === 'making';
-    parts.push(`<button type="button" class="btn btn-primary" ${busy ? 'disabled aria-busy="true"' : ''}>${busy ? SPIN + esc(t('ar.qr.making')) : esc(t('ar.qr.make'))}</button>`);
+    parts.push(`<button type="button" class="btn btn-primary" ${busy ? 'aria-busy="true" aria-disabled="true"' : ''}>${busy ? SPIN + esc(t('ar.qr.making')) : esc(t('ar.qr.make'))}</button>`);
     parts.push(`<p>${esc(t('ar.qr.makeNote'))}</p>`);
     if (state === 'error') parts.push(`<p class="notice" role="alert">${esc(error || t('tooFast'))}</p>`);
   }

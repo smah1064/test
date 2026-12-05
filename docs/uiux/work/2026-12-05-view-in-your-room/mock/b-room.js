@@ -25,7 +25,7 @@
     canvaswide: { '30x45': [45, 30], '40x60': [60, 40], '60x90': [90, 60] },
     calligraphypanel: { '40x80': [40, 80], '60x120': [60, 120] },
     prayermat: { '65x115': [65, 115] },
-    mug: { '11oz': [8.3, 9.7], '15oz': [8.3 * 1.12, 9.7 * 1.12] }, // 15 oz: the site's print scale 1.12, NOT a measured size (ruling 8)
+    mug: { '11oz': [8.3, 9.7], '15oz': [8.3, 9.7] }, // 15 oz is not measured: the 325 ml mug is drawn for both (section 11)
   };
   const FRAME = { black: '#1d1d1f', white: '#f6f6f4', oak: '#b9895a', walnut: '#5b3b26' }; // poster frame hex, src/products.js
   const PRODUCT = {
@@ -33,57 +33,60 @@
     poster: ['Framed Poster', 'بوستر بإطار'], canvas: ['Canvas Print (portrait)', 'لوحة كانفاس (طولية)'], canvaswide: ['Canvas Print (landscape)', 'لوحة كانفاس (عرضية)'],
     calligraphypanel: ['Tall Calligraphy Wall Panel', 'لوحة كاليجرافي طولية خشب'], prayermat: ['Personalised Prayer Mat', 'سجادة صلاة باسمك'], mug: ['Ceramic Mug', 'مج سيراميك'],
   };
-  // Labels of the known-size things (new words: see notes-B.md, for the UX designer to confirm).
+  // Labels of the known-size things: ux-spec.md section 11, ar.thing.* letter for letter. {n} etc. are the page's
+  // digits; every dimension is wrapped in <bdi> by label().
   const L = {
-    ceiling: ['Ceiling {n} cm', 'السقف {n} سم'],
-    sofa: ['Sofa {n} cm', 'كنبة {n} سم'], back: ['Back {n} cm', 'الضهر {n} سم'], seat: ['Seat {n} cm', 'القعدة {n} سم'],
-    sideTable: ['Side table {n} cm', 'ترابيزة {n} سم'], switch: ['Light switch {n} cm', 'مفتاح النور {n} سم'],
-    bed: ['Bed {n} cm', 'سرير {n} سم'], headboard: ['Headboard {n} cm', 'ضهر السرير {n} سم'], mattress: ['Mattress {n} cm', 'المرتبة {n} سم'],
-    bedside: ['Bedside table {n} cm', 'كومودينو {n} سم'], lamp: ['Lamp {n} cm', 'أباجورة {n} سم'],
-    tile: ['Tile {a} × {b} cm', 'بلاطة {a} × {b} سم'], slippers: ['Slippers {n} cm', 'شبشب {n} سم'],
-    can: ['Can 330 ml, {a} × {b} cm', 'كانز ٣٣٠ مل، {a} × {b} سم'], pencil: ['Pencil {n} cm', 'قلم رصاص {n} سم'],
-    cm: ['{n} cm', '{n} سم'], ml: ['{n} ml', '{n} مل'],
+    sofa: ['Sofa: {n cm} wide', 'الكنبة: عرض {n cm}'], back: ['Back: {n cm} high', 'الضهر: ارتفاع {n cm}'], seat: ['Seat: {n cm} high', 'القعدة: ارتفاع {n cm}'],
+    sideTable: ['Side table: {n cm} high', 'الترابيزة: ارتفاع {n cm}'], switch: ['Light switch: {n cm} up', 'مفتاح النور: على ارتفاع {n cm}'],
+    bed: ['Bed: {n cm} wide', 'السرير: عرض {n cm}'], headboard: ['Headboard: {n cm} high', 'ضهر السرير: ارتفاع {n cm}'], mattress: ['Mattress: {n cm} high', 'المرتبة: ارتفاع {n cm}'],
+    bedside: ['Bedside table: {n cm} high', 'الكومودينو: ارتفاع {n cm}'], lamp: ['Lamp: {n cm} tall', 'الأباجورة: طولها {n cm}'],
+    tile: ['Floor tile: {a × b cm}', 'البلاطة: {a × b cm}'], slippers: ['Slippers: {n cm} long', 'الشبشب: طوله {n cm}'],
+    can: ['{c ml} can: {a cm} wide, {b cm} tall', 'كانز {c ml}: عرض {a}، طول {b cm}'], pencil: ['Pencil: {n cm} long', 'قلم رصاص: طوله {n cm}'],
+    cm: ['{n cm}', '{n cm}'], ml: ['{n ml}', '{n ml}'],
   };
-  // The thing the caption compares with (ar.roomCaption's {thing} and {thingSize}).
+  // ar.roomCaption's {thing} and {thingSize} (section 11: fixed per room, so the gender is fixed too).
   const THING = {
-    living: [['sofa', 'الكنبة'], 200], bedroom: [['bed', 'السرير'], 160],
-    prayer: [['floor tiles', 'البلاط'], '60x60'], desk: [['can', 'الكانز'], '6.6x11.5'],
+    living: [['sofa', 'الكنبة'], ['{200 cm} wide', 'عرضها {200 cm}']], bedroom: [['bed', 'السرير'], ['{160 cm} wide', 'عرضه {160 cm}']],
+    prayer: [['floor tiles', 'البلاط'], ['{60 × 60 cm}', '{60 × 60 cm}']], desk: [['can', 'الكانز'], ['{6.6 × 11.5 cm}', '{6.6 × 11.5 cm}']],
   };
 
   const num = (lang, n) => new Intl.NumberFormat(lang === 'ar' ? 'ar-EG' : 'en-GB', { maximumFractionDigits: 1 }).format(n);
   const word = (lang, pair) => pair[lang === 'ar' ? 1 : 0];
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-  /** A label with its numbers in <bdi>: L key, params {n} or {a,b}. */
-  function label(lang, key, p) {
-    let s = esc(word(lang, L[key]));
-    for (const [k, v] of Object.entries(p)) s = s.split('{' + k + '}').join(num(lang, v));
-    // put the dimension part (digits, ×, unit) inside <bdi>
-    return s.replace(/([0-9٠-٩][0-9٠-٩.,٫\s×]*\s?(?:cm|ml|سم|مل))/g, '<bdi>$1</bdi>');
+  /** Fills {…} groups: a group is a dimension (names or numbers, ×, unit cm / ml), written in the page's digits and
+   *  units inside one <bdi>. Params: { n, a, b, c }. */
+  function fill(lang, tpl, p = {}) {
+    return esc(tpl).replace(/\{([^}]+)\}/g, (m, g) => {
+      const out = g.replace(/[a-z]\b(?!\w)|[0-9.]+/g, (t) => {
+        if (/^[0-9.]+$/.test(t)) return num(lang, Number(t));
+        return t in p ? num(lang, p[t]) : t;
+      }).replace(/\bcm\b/, lang === 'ar' ? 'سم' : 'cm').replace(/\bml\b/, lang === 'ar' ? 'مل' : 'ml');
+      return '<bdi>' + out + '</bdi>';
+    });
   }
+  function label(lang, key, p) { return fill(lang, word(lang, L[key]), p); }
   /** "45 × 60 cm" in the page's digits (the size words of ux-spec.md section 3). */
   function sizeWords(lang, product, sizeId) {
     const [w, h] = SIZES[product][sizeId];
-    if (product === 'mug') {
-      const ml = sizeId === '15oz' ? 440 : 325;
-      if (sizeId === '15oz') return num(lang, ml) + (lang === 'ar' ? ' مل' : ' ml');
-      return lang === 'ar' ? `٣٢٥ مل، عرض ${num(lang, 8.3)} سم، طول ${num(lang, 9.7)} سم من غير الودن` : '325 ml, 8.3 cm wide, 9.7 cm tall without the handle';
-    }
-    let s = `${num(lang, w)} × ${num(lang, h)} ${lang === 'ar' ? 'سم' : 'cm'}`;
-    if (product === 'canvas' || product === 'canvaswide') s += lang === 'ar' ? '، عمق ٤ سم' : ', 4 cm deep';
-    if (product === 'calligraphypanel') s += lang === 'ar' ? '، سُمك ١٫٨ سم' : ', 1.8 cm thick';
-    return s;
+    // ux-spec section 11: {size} is the dimensions only (no depth / thickness in the caption)
+    if (product === 'mug') return `${num(lang, sizeId === '15oz' ? 440 : 325)} ${lang === 'ar' ? 'مل' : 'ml'}`;
+    return `${num(lang, w)} × ${num(lang, h)} ${lang === 'ar' ? 'سم' : 'cm'}`;
   }
-  /** ar.roomCaption, letter for letter: {product} {size}, drawn to the same scale as the {thing} ({thingSize}). */
+  /** ar.roomCaption (section 11), letter for letter: «{product} {size}، بنفس مقياس {thing} ({thingSize}).»
+   *  The 440 ml mug (not measured yet) gets ar.mug440 instead. ar.roomNote follows in the same paragraph (b-win.js). */
   function caption({ product, sizeId, room, lang, productName }) {
-    const [thingPair, ts] = THING[room];
+    if (product === 'mug' && sizeId === '15oz') {
+      return lang === 'ar' ? 'الرسم بيوري مج الـ <bdi>٣٢٥ مل</bdi>، ومج الـ <bdi>٤٤٠ مل</bdi> أكبر منه شوية.'
+        : 'The drawing shows the <bdi>325 ml</bdi> mug; the <bdi>440 ml</bdi> one is a little bigger.';
+    }
+    const [thingPair, tsPair] = THING[room];
     const thing = word(lang, thingPair);
-    const cmU = lang === 'ar' ? 'سم' : 'cm';
-    const thingSize = typeof ts === 'number' ? `${num(lang, ts)} ${cmU}` : ts.split('x').map((v) => num(lang, Number(v))).join(' × ') + ' ' + cmU;
+    const thingSize = fill(lang, word(lang, tsPair));
     const name = productName || word(lang, PRODUCT[product]);
     const size = sizeWords(lang, product, sizeId);
     return lang === 'ar'
-      ? `${esc(name)} <bdi>${size}</bdi>، مرسومة بنفس مقياس ${thing} (<bdi>${thingSize}</bdi>).`
-      : `${esc(name)} <bdi>${size}</bdi>, drawn to the same scale as the ${thing} (<bdi>${thingSize}</bdi>).`;
+      ? `${esc(name)} <bdi>${size}</bdi>، بنفس مقياس ${thing} (${thingSize}).`
+      : `${esc(name)} <bdi>${size}</bdi>, to the same scale as the ${thing} (${thingSize}).`;
   }
 
   function bRoom(o) {
@@ -105,7 +108,8 @@
     const line = (x0, y0, x1, y1, attrs) => `<line x1="${r1(X(x0))}" y1="${r1(Y(y0))}" x2="${r1(X(x1))}" y2="${r1(Y(y1))}" ${attrs}/>`;
     /** N2 pill centred on (x cm, y cm), kept inside the drawing (est = estimated px width). */
     let ZONE = 4; // px kept free on the inline-start side (the ruler and its numbers)
-    const pill = (x, y, html, { own = false, est, free = false } = {}) => {
+    const pill = (x, y, html, { own = false, est, free = false, wrap = 0 } = {}) => {
+      if (wrap) return pill2(x, y, html, wrap, { own, free });
       const estW = est || Math.max(36, html.replace(/<[^>]+>/g, '').length * 6.9 + 22);
       let cx = X(x);
       const zs = free ? 4 : ZONE;
@@ -115,6 +119,15 @@
       const fw = estW + 40;
       F.push(`<foreignObject x="${r1(cx - fw / 2)}" y="${r1(cy - 14)}" width="${r1(fw)}" height="28"><div xmlns="http://www.w3.org/1999/xhtml" class="b-room-lbl" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><span class="ar-pill${own ? ' is-own' : ''}">${html}</span></div></foreignObject>`);
     };
+    /** a two-line label (radius 12, as ds-consistency item 6), at most maxW px wide, centred on (x, y). */
+    function pill2(x, y, html, maxW, { own, free }) {
+      const zs = free ? 4 : ZONE;
+      let cx = X(x);
+      const lo = (s > 0 ? zs : 4) + maxW / 2, hi = W - (s > 0 ? 4 : zs) - maxW / 2;
+      cx = Math.min(Math.max(cx, lo), hi);
+      const cy = Y(y);
+      F.push(`<foreignObject x="${r1(cx - maxW / 2)}" y="${r1(cy - 24)}" width="${maxW}" height="48"><div xmlns="http://www.w3.org/1999/xhtml" class="b-room-lbl is-two" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"><span class="ar-pill${own ? ' is-own' : ''}">${html}</span></div></foreignObject>`);
+    }
     /** a dimension line with 6 px end ticks (white under-stroke), horizontal or vertical, in cm. */
     const dim = (x0, y0, x1, y1) => {
       const hz = y0 === y1;
@@ -162,7 +175,7 @@
       Y = (y) => (TOP + WALL - y) * k;
       const V = W / k; // visible width in cm
       const half = V / 2;
-      P.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--bg)"/>`);
+      P.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--room-wall, var(--bg))"/>`);
       P.push(`<rect x="0" y="0" width="${W}" height="${r1(TOP * k)}" fill="var(--line)"/>`, line(-half - 5, WALL, half + 5, WALL, OUT));
       P.push(`<rect x="0" y="${r1(Y(0))}" width="${W}" height="${r1(FLOOR * k)}" fill="var(--line)"/>`);
       P.push(R(-half - 5, half + 5, 0, 8, 'fill="var(--card)" ' + SEAM)); // skirting board 8 cm
@@ -206,7 +219,7 @@
         pill(0, 64, label(lang, 'back', { n: 85 }));
         pill(0, 37, label(lang, 'seat', { n: 45 }));
         pill((t0 + t1) / 2, -25, label(lang, 'sideTable', { n: 50 }));
-        pill(sx, Math.max(85 + 12 / k, 116 - 14 / k), label(lang, 'switch', { n: 120 })); // under the switch, above the sofa
+        pill(sx, 85 + 26 / k, label(lang, 'switch', { n: 120 }), { wrap: 120 }); // two lines, under the switch, just above the sofa's back
       } else {
         topOf = 110;
         const bw = 80;
@@ -227,10 +240,10 @@
           + `<path d="M${r1(X(tc - 13))},${r1(Y(76))} L${r1(X(tc + 13))},${r1(Y(76))} L${r1(X(tc + 9))},${r1(Y(95))} L${r1(X(tc - 9))},${r1(Y(95))} Z" fill="var(--card)" ${OUT}/>` + '</g>');
         P.push(dim(-bw, -10, bw, -10));
         pill(0, -10, label(lang, 'bed', { n: 160 }));
-        pill(0, 90, label(lang, 'headboard', { n: 110 }));
+        pill(0, 80, label(lang, 'headboard', { n: 110 }));
         pill(0, 39, label(lang, 'mattress', { n: 55 }));
         pill(tc, -25, label(lang, 'bedside', { n: 55 }));
-        pill(tc, 95 + 14 / k, label(lang, 'lamp', { n: 40 }));
+        pill(tc, 95 + 26 / k, label(lang, 'lamp', { n: 40 }), { wrap: 110 });
       }
       // the piece: centred, bottom 25 cm above the furniture, centre never below 150 cm
       const bottom = Math.max(topOf + 25, 150 - ph / 2);
@@ -249,7 +262,7 @@
       for (let x = -30 - 60 * 4; x <= 30 + 60 * 4; x += 60) t.push(`M${r1(X(x))},${r1(Y(0))} V${H}`);
       for (let d = 60; d <= DEPTH; d += 60) t.push(`M0,${r1(Y(D(d)))} H${W}`);
       P.push(`<path id="b-tiles" data-cm="60×60" d="${t.join(' ')}" stroke="var(--ink-2)" stroke-width="1" fill="none"/>`);
-      P.push(`<rect x="-4" y="-2" width="${W + 8}" height="${r1(WALLT * k + 2)}" fill="var(--bg)" ${OUT}/>`); // the wall, seen from above
+      P.push(`<rect x="-4" y="-2" width="${W + 8}" height="${r1(WALLT * k + 2)}" fill="var(--room-wall, var(--bg))" ${OUT}/>`); // the wall, seen from above
       // the mat: short side to the wall, 8 cm from it
       const m0 = 8;
       const left = Math.min(X(-pw / 2), X(pw / 2)), top = Y(D(m0));
@@ -284,7 +297,7 @@
       X = (x) => W / 2 + s * x * k;
       Y = (y) => oy + (ABOVE - y) * k;
       const half = W / k / 2;
-      P.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--bg)"/>`);
+      P.push(`<rect x="0" y="0" width="${W}" height="${H}" fill="var(--room-wall, var(--bg))"/>`);
       P.push(R(-half - 2, half + 2, -(H / k), -3, FURN, 0)); // the desk's front, to the bottom of the drawing
       P.push(R(-half - 2, half + 2, -3, 0, FURN, 0)); // desk top, 3 cm
       // ruler 0..25 cm, every 1 cm, numbers every 5
@@ -293,7 +306,7 @@
       for (let y = 0; y <= 25; y += 1) tk.push(`M${r1(X(rx))},${r1(Y(y))} h${r1(s * (y % 5 === 0 ? 8 : 4))}`);
       P.push(`<path data-ruler="25" d="M${r1(X(rx))},${r1(Y(0))} V${r1(Y(25))} ${tk.join(' ')}" stroke="var(--ink-2)" stroke-width="1.5" stroke-linecap="round" fill="none"/>`);
       for (let y = 5; y <= 20; y += 5) P.push(rnum(rx, y, y));
-      const t25 = label(lang, 'cm', { n: 25 });
+      const t25 = fill(lang, '{25 cm}');
       pill(rx + (12 + 27) / k, 25, t25, { est: 54, free: true });
       ZONE = 8 + 12 + 22;
       // can 6.6 × 11.5, inline-start side
@@ -303,7 +316,8 @@
       const p0 = 7.6, p1 = p0 + 17.5, ph2 = 0.8;
       P.push(`<g id="b-pencil" data-cm="17.5×0.8">` + R(p0, p0 + 1.4, 0, ph2, `fill="var(--card)" ${SEAM}`, 0.3) + R(p0 + 1.4, p1 - 2.2, 0, ph2, FURN, 0) + `<path d="M${r1(X(p1 - 2.2))},${r1(Y(0))} L${r1(X(p1))},${r1(Y(ph2 / 2))} L${r1(X(p1 - 2.2))},${r1(Y(ph2))} Z" fill="var(--card)" ${SEAM}/>` + '</g>');
       // the mug: its own picture on a white body, the handle on the inline-end side
-      const mw = pw, mh = ph, m0 = -mw / 2, m1 = mw / 2;
+      const [mw, mh] = SIZES.mug['11oz']; // section 11: the desk always draws the measured 325 ml mug
+      const m0 = -mw / 2, m1 = mw / 2;
       const body = `M${r1(X(m0))},${r1(Y(mh))} L${r1(X(m1))},${r1(Y(mh))} L${r1(X(m1))},${r1(Y(0.7))} Q${r1(X(m1))},${r1(Y(0))} ${r1(X(m1 - 0.7))},${r1(Y(0))} L${r1(X(m0 + 0.7))},${r1(Y(0))} Q${r1(X(m0))},${r1(Y(0))} ${r1(X(m0))},${r1(Y(0.7))} Z`;
       const hs = mw / 8.3; // the handle grows with the mug
       const handle = `M${r1(X(m1 - 0.2))},${r1(Y(mh * 0.8))} C${r1(X(m1 + 3.6 * hs))},${r1(Y(mh * 0.86))} ${r1(X(m1 + 3.6 * hs))},${r1(Y(mh * 0.2))} ${r1(X(m1 - 0.2))},${r1(Y(mh * 0.26))}`;
@@ -315,18 +329,15 @@
       P.push(`<image href="${flat}" x="${r1(dl)}" y="${r1(Y(mh / 2 + dh / 2))}" width="${r1(dw * k)}" height="${r1(dh * k)}" preserveAspectRatio="none"/>`);
       P.push(line(m0 + 0.15, mh - 0.35, m1 - 0.15, mh - 0.35, 'stroke="rgba(0,0,0,.12)" stroke-width="1"'));
       const g = 8 / k;
-      if (sizeId === '15oz') {
-        // capacity only, no centimetres (ruling 8)
-        pill(0, mh + g + 2.2, label(lang, 'ml', { n: 440 }), { own: true });
-      } else if (lines) {
+      if (lines) {
         P.push(dim(m0, mh + g, m1, mh + g));
         pill(0, mh + g, cmText(8.3));
         P.push(dim(m0 - g, 0, m0 - g, mh));
         pill(m0 - g, mh / 2, cmText(9.7), { free: true });
       }
       // the can's and the pencil's labels sit on the desk's front, under each
-      pill((c0 + c1) / 2, -3 - 16 / k, label(lang, 'can', { a: 6.6, b: 11.5 }), { free: true });
-      pill((p0 + p1) / 2, -3 - 16 / k, label(lang, 'pencil', { n: 17.5 }), { free: true });
+      pill((c0 + c1) / 2, -3 - 28 / k, label(lang, 'can', { a: 6.6, b: 11.5, c: 330 }), { free: true, wrap: 150 });
+      pill((p0 + p1) / 2, -3 - 28 / k, label(lang, 'pencil', { n: 17.5 }), { free: true });
     }
 
     const defs = `<defs><filter id="b-sh" x="-20%" y="-20%" width="140%" height="150%"><feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="rgb(16,24,40)" flood-opacity=".06"/><feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="rgb(16,24,40)" flood-opacity=".06"/><feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="rgb(16,24,40)" flood-opacity=".10"/></filter></defs>`;

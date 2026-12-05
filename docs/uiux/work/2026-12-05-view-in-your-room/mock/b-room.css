@@ -2,3 +2,8 @@
 .b-room { display: block; max-width: none; }
 .b-room-lbl { width: 100%; height: 28px; display: flex; align-items: center; justify-content: center; }
 .b-room-lbl .ar-pill { box-shadow: 0 1px 4px rgba(20, 16, 10, .16); }
+/* a two-line label where the room is short (the light switch, the lamp, the can): radius 12 as a text pill
+   (ds-consistency item 6), never the 999 lozenge */
+.b-room-lbl.is-two { height: 48px; }
+.b-room-lbl.is-two .ar-pill { white-space: normal; border-radius: 12px; text-align: center; max-width: 100%; box-sizing: border-box; }
+.b-room-lbl .ar-pill bdi { white-space: nowrap; } /* a dimension never breaks across the two lines */

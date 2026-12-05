@@ -8,5 +8,6 @@
 .ar-qr .ar-qr-empty { display: grid; place-items: center; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: #fff; color: var(--ink-3); }
 .ar-qr p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
 .ar-qr .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.ar-qr .btn[aria-busy="true"] { opacity: .75; cursor: progress; }
+/* busy: not dimmed (ds-consistency item 5): full accent, white 5.01:1, spinner + label; it just cannot be pressed again */
+.ar-qr .btn[aria-busy="true"] { opacity: 1; pointer-events: none; cursor: progress; }
 .ar-qr .notice { width: 100%; box-sizing: border-box; text-align: start; }

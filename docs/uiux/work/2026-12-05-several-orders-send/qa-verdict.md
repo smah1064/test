@@ -41,3 +41,36 @@ Drawn: today's refusal (s1a), the bar without the greyed state (s1b), panel top 
 
 ## Ready for Management?
 Yes, after items 1, 2, 3, 4, 5, 6, 7, 9, 10 and 11 are dealt with (they are small and none changes what Management is asked); the s7 buttons are the main chat's call (judgement 1).
+
+---
+
+## Re-confirmation after the fixes
+
+**Verdict: pass with fixes.** All ten should-fix items of the first verdict are fixed (or accepted by ruling). Two small things remain, both on the card and the sheet, neither in the pictures themselves. No must-fix.
+
+### 1. The first verdict's items
+- Item 1 (s7b, a real mixed send): **fixed.** s7b-at-houses-ar-1366 shows POD-1029 and POD-1030 under one workshop (ورشة الأمل), same sent time («النهارده ٣:٣١ م») and same agreed day («الثلاثاء ٨ ديسمبر»); the 360 frames (ar and en) show the same two rows. At 360 the workshop name is above the fold (the notes say so); it is seen at 1366.
+- Item 2 (chosen day with its warning): **fixed.** s4c-day-warn and s8b-express-late-day, ar and en, 360: the date box with the chosen day, the day line and the warning are in one frame; the button reads «إرسال» / "Send" and is cut by the fold (accepted, said in notes.md). The warning words match the spec and the order number stays whole.
+- Item 3 (late order always warns): **fixed in words**: the card says it twice ("A late order always warns; it does not stop the send"), and the spec has it (ruling 12).
+- Item 4 (count-only sub line): **fixed** (card: «٤ طلبات» / "4 orders"; s2b frames unchanged and consistent).
+- Item 5 (screen-reader structure): **accepted as a spec change** (ruling 13 sends it to the UX designer); nothing to see in a picture.
+- Item 6 (equal order headings): **fixed.** s2, s2b, s3, s4a, s4b, s4c, s6, s6b, s7, s8, s8b (ar and en, 360): number, muted count, then the day or the express tag on its own line, in every two-order frame.
+- Item 7 (s5 markers and legend): **fixed.** s5-message-ar/en-360: dashed dark outlines (no link blue) and a legend plus the sample note under the phone, in both languages. The dashed outline touches the bubble's left edge in English (cosmetic, no action).
+- Items 9, 10, 11 (spec/rulings/card gaps): **fixed**: the "Not drawn" page (notes-a) lists the three states with reasons; the card says blanks at two places still go one order at a time.
+- Judgement 1 (s7 buttons) and the rest of the notes: unchanged, as I advised; the card says nothing about the buttons.
+
+### 2. The card against the frames
+Every quoted sentence on the card is on a frame, word for word in both languages: the English sub line "2 orders: POD-1029 · POD-1030" (frames and card agree, ruling 14), «أقرب معاد للعميل…», the warning, «من طلبين: POD-1029، POD-1030», the message total line, and the "four orders" count. The captions describe their frames (BEFORE refusal, AFTER button works, panel, four orders, same day, different days, warning, message, sent, «عند المطابع والورش»). No promise is made that no frame shows.
+
+Remaining:
+- **R1. Sample days differ between the frame families, and nothing on the card says each is its own sample. Should fix, UX designer (card small print) or UI designer (same data).** On the sheet, step 2 (s2) has POD-1029 express by 8 December and POD-1030 by Thursday 10 December; step 3's "the same day for both orders" (s4a) shows Thursday 10 December as the earliest, which contradicts s2's express day of 8 December; s4b's POD-1030 is Monday 7 December; s4c is the same case as s4b; s8 and s8b have POD-1030 on Thursday 3 December. A careful reader comparing parts 2 to 6 sees one order with four different days. The sheet does not read clearly as "each case is its own sample": the captions do not say so. Fix: add to the card's small print "Each picture of the day (same, different, warning, late) uses its own sample days", or give s4a a day that fits s2.
+- **R2. The card's opening block still says "each has an English twin and a computer twin" (card-00).** s2b and s5 are phone only, as the card's own notes say. Should fix (small), UX designer: "…each has an English twin, and all but two have a computer twin." (Same point as in the earlier sheet.)
+
+### 3. The sheet pages
+Nothing cut: card-S1-a to h and notes-a are whole; each BEFORE/AFTER tag is right (s1a is the only BEFORE; all others AFTER); each picture sits under its step (bar and panel under 1 and 2, s4a/b/c under 3, s5 under 4, s7 and s7b under 5, the rest under "More pictures"). Note only: in the English text of the cards the Arabic quotes («…») sit in a left-to-right line and their quote marks and full stops render in odd places (for example around «مستني يتبعت» in part 1); it reads, but the UI designer may want the Arabic quotes wrapped in an isolating span.
+
+### 4. The owner's rules
+Held in the card and all frames: «المطبعة / الورشة» (printer or workshop) for every maker, no «مورد» for a maker; «الخامة السادة» / "blank" for blanks, never mixed with production supplies; prepayment only (nothing offers cash on delivery; the pieces in the send belong to paid orders); no in-house printing implied (the slip waits for the storekeeper; every piece goes to a printer or workshop); the sign-in name reads as the role; customers are made-up samples.
+
+### Ready for Management?
+**Yes, once R1 and R2 are applied** (one sentence each on the card; no picture changes unless the designer prefers to change s4a's day).

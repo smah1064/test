@@ -25,7 +25,9 @@ const FRAMES = [
   ['v14c', 'canvaswide', '60x90', 'living', ['ar'], 360],
   ['v15', 'calligraphypanel', '60x120', 'bedroom', ['en', 'ar'], 360],
   ['v16', 'prayermat', '65x115', 'prayer', ['ar', 'en'], 360],
-  ['v17', 'mug', '15oz', 'desk', ['ar', 'en'], 360],
+  ['v14-warm', 'poster', '30x40', 'living', ['ar'], 360, { warm: true }],
+  ['v17', 'mug', '11oz', 'desk', ['ar', 'en'], 360],
+  ['v17b', 'mug', '15oz', 'desk', ['ar'], 360],
   ['v18', 'canvas', '40x60', 'living', ['ar'], 360, { noGL: true }],
   ['v21', 'poster', '45x60', 'living', ['ar', 'en'], 1366, { qr: true }],
   ['v26', 'canvas', '30x45', 'living', ['en', 'ar'], 1366, { qr: true, productPage: true }],
@@ -53,9 +55,9 @@ const FRAMES = [
       await B.roomTab(page, {
         lang, product, size, colour: COL[product], room, phone, noAr: phone,
         qr: x.qr ? qrUrl : null, order: !!x.productPage, hint: (phone ? ZOOM_TAP : ZOOM_HOVER)[lang === 'ar' ? 1 : 0],
-        capHtml: B.captionHtml({ product, size, room, lang }), roomH: 420,
+        capHtml: B.captionHtml({ product, size, room, lang }), roomH: 420, warm: !!x.warm,
       });
-      const file = `${id}-${lang}-${width}.png`;
+      const file = `${id}-${lang}-${width}.png`; // v14-warm -> v14-warm-ar-360.png
       await page.screenshot({ path: path.join(IMG, file) });
       if (phone) {
         // the whole window at once (the phone scrolls it under the drawing): a taller viewport, same layout
@@ -72,7 +74,7 @@ const FRAMES = [
         const svg = document.querySelector('#b-room-view svg.b-room');
         const k = Number(svg.dataset.k);
         const bb = (sel) => { const e = svg.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { w: +r.width.toFixed(2), h: +r.height.toFixed(2) }; };
-        const small = [...document.querySelectorAll('#pv button, #pv a.btn, #pv .swatch, #pv label.check')].filter((e) => e.offsetParent && !e.closest('[hidden]')).map((e) => { const r = e.getBoundingClientRect(); return { t: (e.textContent || e.getAttribute('aria-label') || e.className).trim().slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((r) => r.h < 44 || r.w < 44);
+        const small = [...document.querySelectorAll('#pv button:not(.swatch), #pv a.btn, #pv label.check')].filter((e) => e.offsetParent && !e.closest('[hidden]')).map((e) => { const r = e.getBoundingClientRect(); return { t: (e.textContent || e.getAttribute('aria-label') || e.className).trim().slice(0, 24), w: Math.round(r.width), h: Math.round(r.height) }; }).filter((r) => r.h < 44 || r.w < 44);
         const box = document.querySelector('#pv .pv-box');
         const qr = document.querySelector('.ar-qr-code');
         return {

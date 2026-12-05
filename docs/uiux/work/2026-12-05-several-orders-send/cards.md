@@ -11,7 +11,7 @@ two lines below is what the owner reads.
 or workshop. You said "Do them".**
 **Reply with "yes", or "no" (S1).**
 **A yes approves the design only. It goes to the main chat for building only after you also say "send it".**
-**The pictures are in Arabic on a phone; each has an English twin and a computer twin.**
+**The pictures are in Arabic on a phone; each has an English twin, and all but two have a computer twin.**
 
 ## S1. Send ticked pieces of several orders to one printer or workshop in one go?
 
@@ -59,8 +59,9 @@ or workshop. You said "Do them".**
   words, the message and the refusal.
 - **Effort:** medium.
 - **Small print:** the dashed outlines in the message picture only mark the new lines; they are not part of the message.
-  The message picture uses other sample orders (4 pieces) than the panel pictures (2 pieces). The customers are
-  made-up samples.
+  The message picture uses other sample orders (4 pieces) than the panel pictures (2 pieces). Each picture of the
+  day (same day, different days, the warning, the late order) uses its own sample days. The customers are made-up
+  samples.
 - **Pictures:** `s1a-before-ar-360.webp` BEFORE: refused after send · `s1b-after-ar-360.webp` AFTER: two orders ticked,
   the button works · `s2-panel-ar-360.webp` AFTER: the panel, one list per order · `s2b-panel-four-orders-ar-360.webp`
   AFTER: four orders, the count only · `s4a-day-same-ar-360.webp` AFTER: the same day for both orders ·

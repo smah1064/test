@@ -320,8 +320,12 @@ const frames = {
       await strip(page, lang, 'back');
       await sizeLines(page, lang, 'canvas', '40x60');
       await shot(page, 'v12', lang, 360);
-      if (lang === 'ar') { // the window scrolled to its end: the footer stays, the view goes up (fix round 2)
-        await page.evaluate(() => { const bx = document.querySelector('#pv .pv-box'); bx.scrollTop = bx.scrollHeight; });
+      if (lang === 'ar') { // a shorter phone (360 x 640): the view keeps 240 px, the window scrolls under it, the footer stays
+        await page.setViewportSize({ width: 360, height: 640 });
+        await page.waitForTimeout(900);
+        await sizeLines(page, lang, 'canvas', '40x60');
+        await page.evaluate(() => { const bx = document.querySelector('#pv .pv-box'); bx.scrollTop = 150; });
+        await page.waitForTimeout(300);
         await shot(page, 'v12-scrolled', lang, 360);
       }
       await ctx.close();

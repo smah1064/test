@@ -19,12 +19,15 @@ async function proofState(page, lang, o) {
     ['.track-card', '.order-actions', '.dlv-top'].forEach((s) => { const e = document.querySelector(s); if (e) e.style.display = 'none'; });
     document.querySelectorAll('main *').forEach((e) => { if (e.children.length <= 1 && /🚚|الاستلام المتوقع|expected by|Expected/i.test(e.textContent) && e.textContent.length < 160) e.style.display = 'none'; });
     const item = document.querySelector('.order-items .cart-item'); const st = item.querySelector('.item-approved');
-    const html = `<div class="item-proof-state awaiting_approval">${o.body}</div>`;
+    const html = `<div class="item-proof-state ${o.cls || 'awaiting_approval'}">${o.body}</div>`;
     if (st) st.outerHTML = html; else item.querySelector('div:nth-child(2)').insertAdjacentHTML('beforeend', html);
     const lab = item.querySelector('.status-label'); if (lab) lab.textContent = o.label;
     const ps = document.querySelector('.pay-state'); const p = ps && ps.querySelector('p'); if (p) p.textContent = o.placed;
   }, { o });
 }
+const W3 = { // approved t03b words (second sheet): the team is placing the gloss, before her first proof
+  ar: { work: 'فريقنا بيحط اللمعة. هنبعتلك بروفة توافق عليها.', item: 'فريقنا بيحط اللمعة', placed: 'استلمنا طلبك. فريقنا بيحط اللمعة الأول.' },
+  en: { work: "Our team is placing your gloss. We'll send you a proof to approve.", item: 'Our team is placing the gloss', placed: "We've got your order. Our team is placing the gloss first." } };
 const T = {
   ar: { label: 'في بروفة مستنياك', placed: 'راجع البروفة ووافق عليها.', waitOld: 'الطلب بيروح للمطبعة أو الورشة بعد ما توافق على البروفة.' },
   en: { label: 'A proof is waiting for you', placed: 'Check the proof and approve it.', waitOld: 'Your order goes to the printer or workshop after you approve the proof.' },
@@ -40,10 +43,12 @@ const T = {
       await L.save(page, `h1e-order-after-${lang}-${width}`);
       await page.reload({ waitUntil: 'networkidle' }); await page.waitForTimeout(900);
       console.log('relabel', await P.relabel(page, lang, 'team')); await toTeamNums(page);
+      await proofState(page, lang, { cls: 'review', body: `<p>${W3[lang].work}</p>`, label: W3[lang].item, placed: W3[lang].placed });
       await hideDates(page); await toItem(page); await L.save(page, `h1f-order-team-after-${lang}-${width}`);
       await page.context().close();
     }
     // first proof: before (today's hint) / after; and after a change
+    if (process.env.ONLY_H1F) continue;
     const mk = async (name, body) => {
       const page = await open(b, lang, 360);
       await P.relabel(page, lang, 'team'); await P.feePrices(page);
