@@ -52,7 +52,7 @@ Severity: high = fix before sending; medium = a builder would stop or build it w
    "Does not cover: until then a names list or a photo set keeps today's flow". *Problem:* 60 invitations with a names
    list, or 36 photo prints, have more than one piece, so a builder opens the counters on them and the server demands
    `pieces`; a names list with a size or colour column even has several lines (`src/app.js:2228-2235`), and a photo
-   set is priced from `item.photos`, not from line keys (`jobListCost`, `:12064`). *Change:* one sentence in part 2,
+   set is priced from `item.photos`, not from line keys (`jobListCost`, `:12065`). *Change:* one sentence in part 2,
    part 6, part 10 and Server 1 and 2: an item with a names list (`item.merge`) or a photo set (`kind: 'photoset'`)
    gets no field and no `pieces`; today's whole-item flow, until R2. Add it to the test list. *Who:* note.
 
@@ -63,7 +63,7 @@ Severity: high = fix before sending; medium = a builder would stop or build it w
    refused" has no rule behind it. The listed checks (a line of the item, not more than ordered) all pass on the second
    press. Today «مشاكل العملاء» sends no `from` (`admin-problems.js:639`), so the server changes nothing and answers
    OK when the item is already back in the queue, and the problem is then marked solved; «عند المطابع والورش» sends no
-   `from` either (`admin-house-jobs.js:856`). *Change:* in Server 2 say (i) a request with no `redoPieces` for an item
+   `from` either (`admin-house-jobs.js:855`). *Change:* in Server 2 say (i) a request with no `redoPieces` for an item
    of several pieces: refused, or the whole item as today; pick one, say it is our choice, and say which existing
    tests then change; (ii) from «مشاكل العملاء» the item must still be finished or shipped, and at a check its job
    must still be "back"; otherwise 409 and nothing changes. I recommend refusing in (i): a dashboard tab left open
@@ -191,13 +191,15 @@ Severity: high = fix before sending; medium = a builder would stop or build it w
     fixes (ruling 14). Also say where `remake.refused` lives: today the dashboard shows the server's own sentence
     (`admin-problems.js:587`), and the `remakePieces` row is empty. *Who:* note.
 
-17. **Size: cuts that pay for the fixes (about 3,300 characters).** "Outside this design" if fix 3 takes it out
-    (1,060). "Wording rules this file keeps" (290; CLAUDE.md says it). The quoted "Your decision also covers"
-    paragraph in "The cards as he read them" replaced by "cards.md, lines 50 to 62; each item is built in parts 2 to
-    10" (about 950). The card table's third column, which the next section repeats (about 500). The first paragraph of
-    "Pictures", already said in "The cards as he read them" (about 250). "Not built (dropped after QA): …" (110).
-    Count again after editing: `wc -m` must stay under 60,000. The file is 64,670 bytes; GitHub's limit is 65,536, so
-    if it turns out to count bytes there are about 860 left for the footer. *Who:* note.
+17. **Size: cuts that pay for the fixes (about 3,600 characters, measured).** "Outside this design" if fix 3 takes
+    it out (1,060). "Wording rules this file keeps" (290; CLAUDE.md says it). The quoted "Your decision also covers"
+    paragraph in "The cards as he read them" (853) replaced by "cards.md, lines 50 to 62; each item is built in parts
+    2 to 10" (saves about 760). The card table's third column, which the next section repeats (480). The first
+    paragraph of "Pictures", already said in "The cards as he read them" (about 250). "Not built (dropped after QA):
+    …" (110). Open points 1 and 2, which only repeat (a) and (b) (160). The rows of "States and edge cases" that
+    repeat a part's own states: one piece, old report, loading (about 500). Count again after editing: `wc -m` must
+    stay under 60,000. The file is 64,670 bytes; GitHub's limit is 65,536, so if it turns out to count bytes there are
+    about 860 left for the footer. *Who:* note.
 
 ## Pack words (not a fix; for the UX designer to look at once)
 
