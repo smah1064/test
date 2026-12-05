@@ -42,7 +42,7 @@ module.exports={open,addText,addFile,T,DIR};
 async function build(lang,opts={}){
   const R=await open(lang);const {p}=R;const tx=T[lang];
   const ar=lang==='ar';
-  const right=410;
+  const right=398;
   const place=(o)=>ar?Object.assign({},o,{right}):o;
   await addText(p,0,'name',{set:{text:tx.name,fontSize:ar?36:26,textAlign:ar?'right':'left'},left:ar?210:206,top:254,right:ar?right:null});
   await addText(p,1,'title',{set:{text:tx.title+'\u200b',fontSize:18,textAlign:ar?'right':'left'},left:ar?210:206,top:304,right:ar?right:null});

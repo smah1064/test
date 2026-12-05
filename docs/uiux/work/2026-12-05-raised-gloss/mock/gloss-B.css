@@ -60,3 +60,16 @@
 .stage-wrap > .gloss-meter.on-stage { position: absolute; inset-inline: 8px; bottom: 72px; z-index: 4; }
 /* the one-line reason under the tabs (Inside page): the same slot as the pill, text in --ink-2 */
 .gloss-inside-note { position: absolute; top: 60px; inset-inline: 8px; z-index: 5; margin: 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); }
+
+/* ---- H. preview window: the new «لمعة» tab and the three-view row (44 px on the phone) ---- */
+.pv-views { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; margin: 0 auto 8px; }
+@media (max-width: 820px) { .pv-tabs .side-tab, .pv-sides .side-tab, .pv-views .side-tab { min-height: 44px; } .pv-views .side-tab { padding-inline: 10px; } }
+.pv-foot .gloss-pv-note { color: var(--ink-2); }
+
+/* preview head on a phone with a fourth tab: title and close on the first row, tabs under them on their own row */
+@media (max-width: 820px) { .pv-head h3 { order: 0; flex: 1 1 auto; } .pv-head #pv-close { order: 1; } .pv-head .pv-tabs { order: 2; flex: 1 1 100%; } }
+
+/* ---- Picture 12: proof page. With a gloss group the sides stack, so each view is wide enough to read. ---- */
+.proof-sides:has(.gloss-proof) { grid-template-columns: 1fr; }
+.gloss-proof .proof-pics { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+@media (max-width: 560px) { .gloss-proof .proof-pics { grid-template-columns: 1fr; } }

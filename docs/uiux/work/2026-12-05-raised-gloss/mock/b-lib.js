@@ -45,7 +45,7 @@ async function addCard(page, lang, side) {
     const fam = ar ? 'Cairo' : 'Montserrat';
     const mk = (o) => { c.add(o); o.setCoords(); return o; };
     const K = {};
-    K.bg = mk(new fabric.Rect({ name: ar ? 'الخلفية' : 'Background', left: bl.x, top: bl.y, width: bl.w, height: bl.h, fill: '#f7f4ec', selectable: false }));
+    K.bg = mk(new fabric.Rect({ name: ar ? 'الخلفية' : 'Background', left: bl.x, top: bl.y, width: bl.w, height: bl.h, fill: '#f7f4ec', selectable: false })); K.bg.set({ originX: 'left', originY: 'top', left: bl.x, top: bl.y }); K.bg.setCoords();
     const tx = (txt, o) => { const t = new fabric.IText(txt, Object.assign({ fontFamily: fam, fill: '#1b1f27', originX: 'left', originY: 'top', direction: ar ? 'rtl' : 'ltr' }, o)); c.add(t); t.initDimensions(); return t; };
     const place = (o, left, top, rightAlign) => { o.set({ left: rightAlign ? left - o.getScaledWidth() : left, top }); o.setCoords(); };
     const logoMk = (r) => { const circle = new fabric.Circle({ radius: r, fill: '#1b1f27', originX: 'center', originY: 'center', left: 0, top: 0 }); const mh = new fabric.IText('MH', { fontFamily: 'Montserrat', fontWeight: '700', fontSize: r * 0.78, fill: '#f7f4ec', originX: 'center', originY: 'center', left: 0, top: 0 }); return new fabric.Group([circle, mh], { name: ar ? 'اللوجو' : 'Logo', originX: 'left', originY: 'top', objectCaching: false }); };
@@ -78,14 +78,14 @@ async function addCover(page, lang, titleDx) {
     const ar = lang === 'ar';
     for (const f of ['700 30px Cairo', '700 30px Montserrat']) await document.fonts.load(f);
     const K = {};
-    K.bg = new fabric.Rect({ name: ar ? 'الخلفية' : 'Background', left: bl.x, top: bl.y, width: bl.w, height: bl.h, fill: '#f7f4ec', selectable: false }); c.add(K.bg);
+    K.bg = new fabric.Rect({ name: ar ? 'الخلفية' : 'Background', left: bl.x, top: bl.y, width: bl.w, height: bl.h, fill: '#f7f4ec', selectable: false }); c.add(K.bg); K.bg.set({ originX: 'left', originY: 'top', left: bl.x, top: bl.y }); K.bg.setCoords();
     const fam = ar ? 'Cairo' : 'Montserrat';
-    K.title = new fabric.IText(ar ? 'شكراً من القلب' : 'Thank you', { name: ar ? 'شكراً من القلب' : 'Thank you', fontFamily: fam, fontWeight: '700', fontSize: ar ? 38 : 34, fill: '#1b1f27', originX: 'left', originY: 'top', direction: ar ? 'rtl' : 'ltr' });
+    K.title = new fabric.IText(ar ? 'شكراً من القلب' : 'Thank you', { name: ar ? 'شكراً من القلب' : 'Thank you', fontFamily: fam, fontWeight: '700', fontSize: ar ? 26 : 30, fill: '#1b1f27', originX: 'left', originY: 'top', direction: ar ? 'rtl' : 'ltr' });
     c.add(K.title); K.title.initDimensions();
     K.title.set({ left: a.x + a.w / 2 - K.title.getScaledWidth() / 2 + (titleDx || 0), top: a.y + a.h * 0.30 }); K.title.setCoords();
     // heart: one path, 40 units wide
     const d = 'M20 36 C-8 16 4 -2 20 10 C36 -2 48 16 20 36 Z';
-    K.heart = new fabric.Path(d, { name: ar ? 'قلب' : 'Heart', fill: '#0b7285', originX: 'left', originY: 'top', left: a.x + a.w / 2 - 20, top: K.title.top + K.title.getScaledHeight() + 22 }); c.add(K.heart); K.heart.setCoords();
+    K.heart = new fabric.Path(d, { name: ar ? 'قلب' : 'Heart', fill: '#0b7285', originX: 'left', originY: 'top', left: a.x + a.w / 2 - 20, top: K.title.top + K.title.getScaledHeight() + (window.__heartGap || 22) }); c.add(K.heart); K.heart.setCoords();
     c.requestRenderAll(); window.__card = K;
     const bx = (o) => { const q = o.getBoundingRect(true, true); return { x: q.left, y: q.top, w: q.width, h: q.height }; };
     return { title: bx(K.title), heart: bx(K.heart), trim: a, d };

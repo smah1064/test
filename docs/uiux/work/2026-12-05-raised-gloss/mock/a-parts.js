@@ -7,7 +7,9 @@ window.GL = (function () {
   function map() {
     const c = __editor.canvas, v = c.viewportTransform;
     const el = c.upperCanvasEl.getBoundingClientRect(), w = wrap().getBoundingClientRect();
-    return { z: v[0], pt: (x, y) => [el.left - w.left + x * v[0] + v[4], el.top - w.top + y * v[3] + v[5]] };
+    // pt: canvas units -> pixels inside the canvas element (the SVG lives in the canvas container, under the selection);
+    // ptw: canvas units -> pixels inside .stage-wrap (labels).
+    return { z: v[0], pt: (x, y) => [x * v[0] + v[4], y * v[3] + v[5]], ptw: (x, y) => [el.left - w.left + x * v[0] + v[4], el.top - w.top + y * v[3] + v[5]] };
   }
   function svg() {
     let s = document.getElementById('gl-over');
@@ -19,7 +21,8 @@ window.GL = (function () {
       <pattern id="gl-h" width="5.5" height="5.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5.5" height="5.5" fill="rgba(107,47,179,.16)"/><line x1="0" y1="0" x2="0" y2="5.5" stroke="${V}" stroke-width="1.5"/></pattern>
       <pattern id="gl-n" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><line x1="0" y1="0" x2="0" y2="6" stroke="rgba(70,74,82,.6)" stroke-width="1"/></pattern>
     </defs>`;
-    wrap().appendChild(s);
+    const cc = __editor.canvas.upperCanvasEl.parentElement;
+    cc.insertBefore(s, __editor.canvas.upperCanvasEl);
     return s;
   }
   function add(tag, attrs, parent) {
@@ -28,10 +31,27 @@ window.GL = (function () {
     (parent || svg()).appendChild(e);
     return e;
   }
+  // the tight box of the ink in canvas units: scanned (dark pixels) from the real canvas BEFORE the ghost fades the print
+  const cache = {};
+  function measure(ids) {
+    const c = __editor.canvas, v = c.viewportTransform, cv = c.lowerCanvasEl, k = cv.width / cv.clientWidth;
+    const cx = cv.getContext('2d');
+    ids.forEach((id) => {
+      const o = c.getObjects().find((x) => x.__id === id);
+      const r = o.getBoundingRect(true, true), e = 8;
+      const X0 = Math.max(0, Math.floor((r.left - e) * v[0] * k)), Y0 = Math.max(0, Math.floor((r.top - e) * v[3] * k));
+      const W = Math.min(cv.width - X0, Math.ceil((r.width + 2 * e) * v[0] * k)), H = Math.min(cv.height - Y0, Math.ceil((r.height + 2 * e) * v[3] * k));
+      const d = cx.getImageData(X0, Y0, W, H).data;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4; if (d[i + 3] > 200 && d[i] < 90 && d[i + 1] < 90 && d[i + 2] < 100) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+      cache[id] = { left: (X0 + x0) / k / v[0] - v[4] / v[0], top: (Y0 + y0) / k / v[3] - v[5] / v[3], width: (x1 - x0 + 1) / k / v[0], height: (y1 - y0 + 1) / k / v[3] };
+    });
+    return cache;
+  }
   function box(id, pad) {
     const m = map();
     const o = __editor.canvas.getObjects().find((x) => x.__id === id);
-    const r = o.getBoundingRect(true, true);
+    const r = cache[id] || o.getBoundingRect(true, true);
     const [x, y] = m.pt(r.left, r.top);
     pad = pad || 0;
     return { x: x - pad, y: y - pad, w: r.width * m.z + 2 * pad, h: r.height * m.z + 2 * pad };
@@ -51,7 +71,7 @@ window.GL = (function () {
   // tint on an element: hatching over a flat tint, solid 1.5 px violet outline, white halo 1 px outside it
   function tint(id, o) {
     o = o || {};
-    const b = box(id, o.pad == null ? 1 : o.pad);
+    const b = box(id, o.pad == null ? 3 : o.pad);
     const shape = o.shape || 'rect';
     const mk = (extra) => {
       if (shape === 'ellipse') return add('ellipse', Object.assign({ cx: b.x + b.w / 2, cy: b.y + b.h / 2, rx: b.w / 2, ry: b.h / 2 }, extra));
@@ -77,6 +97,15 @@ window.GL = (function () {
     add('path', { d, fill: 'url(#gl-h)', stroke: V, 'stroke-width': 1.5, 'fill-rule': 'evenodd' });
     if (o.mark !== false) mark(ox + 2, oy + 2, true);
     return { x: ox, y: oy, w: ox2 - ox, h: oy2 - oy };
+  }
+  // a solid gloss-only shape (canvas units)
+  function panel(x1, y1, x2, y2, o) {
+    const m = map();
+    const [a, b] = m.pt(x1, y1), [c, d] = m.pt(x2, y2);
+    add('rect', { x: a - 1.75, y: b - 1.75, width: c - a + 3.5, height: d - b + 3.5, rx: 4.5, fill: 'none', stroke: 'rgba(255,255,255,.95)', 'stroke-width': 2.5 });
+    add('rect', { x: a, y: b, width: c - a, height: d - b, rx: 3, fill: 'url(#gl-h)', stroke: V, 'stroke-width': 1.5 });
+    mark(a + 2, b + 2, true);
+    return { x: a, y: b, w: c - a, h: d - b };
   }
   // no-gloss edge band: the strip between the trim and the margin, -45 degree grey hatching, no tint
   function edgeBand(mmUnits, labels) {
@@ -118,5 +147,13 @@ window.GL = (function () {
     c.getObjects().forEach((o) => { if (o.__id && !o.__glOnly) o.set({ opacity: on ? 0.35 : 1 }); });
     c.requestRenderAll();
   }
-  return { map, svg, add, box, mark, tint, band, edgeBand, red, redRect, label, clear, ghost, V };
+    // phone: the meter sits directly under the card, in the free space of the stage (never over the canvas)
+  function placeMeter() {
+    const m = map(), el = document.querySelector('.gl-meter.gl-on-stage');
+    if (!el) return;
+    const [, y] = m.ptw(0, 448);
+    el.style.bottom = 'auto';
+    el.style.top = Math.round(y + 12) + 'px';
+  }
+  return { placeMeter, panel, measure, map, svg, add, box, mark, tint, band, edgeBand, red, redRect, label, clear, ghost, V };
 })();

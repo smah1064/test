@@ -79,6 +79,7 @@
       svg += `<line x1="${P(ix)}" y1="${P(fb.y)}" x2="${P(ix)}" y2="${P(fb.y + fb.h)}" stroke="rgba(70,74,82,.9)" stroke-width="1.5"/>`;
       const fx = left ? T.x : T.x + T.w;
       svg += `<line x1="${P(fx)}" y1="${P(fb.y)}" x2="${P(fx)}" y2="${P(fb.y + fb.h)}" stroke="#171a21" stroke-width="2.5"/>`;
+      if (cfg.fold.red) svg += `<rect x="${P(fb.x)}" y="${P(fb.y)}" width="${P(fb.w)}" height="${P(fb.h)}" fill="none" stroke="rgba(224,49,49,.95)" stroke-width="2" stroke-dasharray="4 3"/>`;
       labels.push({ text: t('fold'), x: fb.x + fb.w / 2, y: T.y + T.h * (cfg.fold.labelAt || .72), rot: true });
     }
     for (const it of cfg.tints || []) {
@@ -145,9 +146,9 @@
   }
   function methodField(cfg) {
     const f = document.getElementById('method-field'); f.hidden = false;
-    // the switch and the meter share one panel-section just above the checks (the dock scrolls; they stay together)
+    // the switch and the meter sit right under the option row, so the three gloss things stay together
     let sec = document.getElementById('gloss-layer-sec');
-    if (!sec) { sec = document.createElement('section'); sec.className = 'panel-section'; sec.id = 'gloss-layer-sec'; document.getElementById('sec-check').before(sec); }
+    if (!sec) { sec = document.createElement('div'); sec.className = 'field'; sec.id = 'gloss-layer-sec'; const anchor = document.getElementById('gloss-field'); if (anchor) anchor.after(sec); else document.getElementById('sec-check').before(sec); }
     sec.appendChild(f); f.style.marginBottom = '12px';
     f.querySelector('label').textContent = t('layerName', { side: cfg.sideName });
     document.getElementById('method-chips').innerHTML = [['print', t('print')], ['gloss', t('layer')]].map(([k, l]) => `<button type="button" class="chip${cfg.layer === k ? ' active' : ''}" aria-pressed="${cfg.layer === k}">${esc(l)}</button>`).join('');
@@ -165,7 +166,7 @@
   }
   function meterSection(cfg) {
     let sec = document.getElementById('gloss-layer-sec');
-    if (!sec) { sec = document.createElement('section'); sec.className = 'panel-section'; sec.id = 'gloss-layer-sec'; document.getElementById('sec-check').before(sec); }
+    if (!sec) { sec = document.createElement('div'); sec.className = 'field'; sec.id = 'gloss-layer-sec'; const anchor = document.getElementById('gloss-field'); if (anchor) anchor.after(sec); else document.getElementById('sec-check').before(sec); }
     const d = document.createElement('div'); d.id = 'gloss-meter-sec'; d.innerHTML = meterHtml(cfg); sec.appendChild(d); return d;
   }
   function legend() {
@@ -175,5 +176,56 @@
   function chip(level, html) { const c = document.getElementById('check-chip'); c.className = 'check-chip ' + level; c.innerHTML = html; }
   function checkList(items) { document.getElementById('check-list').innerHTML = items.map((i) => `<li class="${i.level}"><span>${i.level === 'error' ? '⛔' : i.level === 'warn' ? '⚠' : '✓'}</span><span>${esc(i.text)}</span></li>`).join(''); }
   function clean() { const e = E(); e.st.guides = null; ['sample-note', 'stage-hint', 'start-here'].forEach((id) => { const x = document.getElementById(id); if (x) x.hidden = true, x.style.display = 'none'; }); }
-  window.G = { pathTint, t, S, esc, num, money, geo, box, overlay, ghost, optionField, greyLamination, greySwatches, addWhyAfter, methodField, meterHtml, meterSection, legend, chip, checkList, clean, AR };
+  function setPrice(n) { document.querySelectorAll('.price-line .amount, #top-price, .amount').forEach((e) => { if (/[\d\u0660-\u0669]/.test(e.textContent) && e.closest('.panel-foot')) e.textContent = money(n); }); }
+  window.G = { setPrice, pathTint, t, S, esc, num, money, geo, box, overlay, ghost, optionField, greyLamination, greySwatches, addWhyAfter, methodField, meterHtml, meterSection, legend, chip, checkList, clean, AR };
+})();
+
+// ---- preview + proof helpers (second part) ----
+(function () {
+  const { t, esc } = window.G;
+  /** The raster of the glossy parts (name, logo, border), solid black on transparent, T.w*k by T.h*k. */
+  window.G.glossMask = function (names, k) {
+    const E = window.__editor, g = window.G.geo(), T = g.R.trim; const K = window.__card;
+    const cv = document.createElement('canvas'); cv.width = Math.round(T.w * k); cv.height = Math.round(T.h * k); const cx = cv.getContext('2d');
+    for (const n of names) {
+      const o = K[n]; const cp = o.clipPath; o.clipPath = null; const el = o.toCanvasElement({ multiplier: k }); o.clipPath = cp; const b = o.getBoundingRect(true, true);
+      const tmp = document.createElement('canvas'); tmp.width = el.width; tmp.height = el.height; const tc = tmp.getContext('2d'); tc.drawImage(el, 0, 0); tc.globalCompositeOperation = 'source-in'; tc.fillStyle = '#000'; tc.fillRect(0, 0, tmp.width, tmp.height);
+      // placement: the raster's centre sits on the object's centre
+      const cxs = (b.left + b.width / 2 - T.x) * k, cys = (b.top + b.height / 2 - T.y) * k;
+      cx.drawImage(tmp, cxs - el.width / 2, cys - el.height / 2);
+    }
+    // the gloss-only border (4.6 mm in, 1.2 mm thick)
+    const inset = 4.6 * g.upm * k, th = 1.2 * g.upm * k; cx.fillStyle = '#000'; cx.beginPath(); cx.rect(inset, inset, cv.width - 2 * inset, cv.height - 2 * inset); cx.rect(inset + th, inset + th, cv.width - 2 * (inset + th), cv.height - 2 * (inset + th)); cx.fill('evenodd');
+    return cv.toDataURL('image/png');
+  };
+  function homography(src, dst) { // 4 points each -> 3x3 (array of 9), solving 8 equations
+    const A = [], b = [];
+    for (let i = 0; i < 4; i++) { const [x, y] = src[i], [u, v] = dst[i]; A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); b.push(u); A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); b.push(v); }
+    const n = 8; for (let i = 0; i < n; i++) { let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(A[r][i]) > Math.abs(A[p][i])) p = r; [A[i], A[p]] = [A[p], A[i]]; [b[i], b[p]] = [b[p], b[i]]; for (let r = i + 1; r < n; r++) { const f = A[r][i] / A[i][i]; for (let c = i; c < n; c++) A[r][c] -= f * A[i][c]; b[r] -= f * b[i]; } }
+    const h = new Array(n); for (let i = n - 1; i >= 0; i--) { let s = b[i]; for (let c = i + 1; c < n; c++) s -= A[i][c] * h[c]; h[i] = s / A[i][i]; }
+    return [...h, 1];
+  }
+  /**
+   * The gloss layer over a card picture. quad = [[x,y]x4] (tl, tr, br, bl) in page px; mask = glossMask url.
+   * mode: 'only' (white card + hatched gloss), 'over' (artwork kept, hatch + outline over it), 'sheen' (raised shine, 3D)
+   */
+  window.G.cardLayer = function ({ quad, mask, mode, W, H, host, sheenAt = .55 }) {
+    const h = homography([[0, 0], [W, 0], [W, H], [0, H]], quad);
+    const m3 = `matrix3d(${h[0]},${h[3]},0,${h[6]},${h[1]},${h[4]},0,${h[7]},0,0,1,0,${h[2]},${h[5]},0,${h[8]})`;
+    const d = document.createElement('div'); d.className = 'gloss-card-layer'; d.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;transform-origin:0 0;transform:${m3};pointer-events:none;z-index:2147483000;`;
+    const id = 'gl' + Math.random().toString(36).slice(2, 6);
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="overflow:visible"><defs>
+      <pattern id="${id}v" width="5.5" height="5.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="5.5" height="5.5" fill="rgba(107,47,179,.16)"/><rect width="1.5" height="5.5" fill="#6b2fb3"/></pattern>
+      <mask id="${id}m" style="mask-type:alpha" maskUnits="userSpaceOnUse" x="0" y="0" width="${W}" height="${H}"><image href="${mask}" width="${W}" height="${H}"/></mask>
+      <filter id="${id}o" x="-5%" y="-5%" width="110%" height="110%"><feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="d"/><feComposite in="d" in2="SourceAlpha" operator="out" result="ring"/><feFlood flood-color="#6b2fb3"/><feComposite in2="ring" operator="in" result="vr"/><feMorphology in="SourceAlpha" operator="dilate" radius="2.1" result="d2"/><feComposite in="d2" in2="d" operator="out" result="halo"/><feFlood flood-color="#fff" flood-opacity=".95"/><feComposite in2="halo" operator="in" result="wr"/><feMerge><feMergeNode in="wr"/><feMergeNode in="vr"/></feMerge></filter>
+      <filter id="${id}s" x="-6%" y="-6%" width="112%" height="112%"><feOffset in="SourceAlpha" dx="1.2" dy="1.5" result="o1"/><feGaussianBlur in="o1" stdDeviation=".9" result="b1"/><feFlood flood-color="#000" flood-opacity=".38"/><feComposite in2="b1" operator="in" result="shadow"/>
+        <feMorphology in="SourceAlpha" operator="dilate" radius=".7" result="dl"/><feComposite in="dl" in2="SourceAlpha" operator="out" result="edge"/><feFlood flood-color="#000" flood-opacity=".22"/><feComposite in2="edge" operator="in" result="edgeD"/>
+        <feOffset in="SourceAlpha" dx="1.5" dy="1.7" result="o2"/><feComposite in="SourceAlpha" in2="o2" operator="out" result="rim"/><feFlood flood-color="#fff" flood-opacity="1"/><feComposite in2="rim" operator="in" result="rimW"/>
+        <feMerge><feMergeNode in="shadow"/><feMergeNode in="edgeD"/><feMergeNode in="rimW"/></feMerge></filter>
+      <linearGradient id="${id}g" gradientUnits="userSpaceOnUse" x1="${W * (sheenAt - .30)}" y1="0" x2="${W * (sheenAt + .20)}" y2="${H}"><stop offset=".30" stop-color="#fff" stop-opacity="0"/><stop offset=".47" stop-color="#fff" stop-opacity=".92"/><stop offset=".53" stop-color="#fff" stop-opacity=".92"/><stop offset=".70" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>`;
+    if (mode === 'only') svg += `<rect width="${W}" height="${H}" fill="#fff"/><g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}v)"/></g><image href="${mask}" width="${W}" height="${H}" filter="url(#${id}o)"/>`;
+    if (mode === 'over') svg += `<g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="url(#${id}v)"/></g><image href="${mask}" width="${W}" height="${H}" filter="url(#${id}o)"/>`;
+    if (mode === 'sheen') svg += `<image href="${mask}" width="${W}" height="${H}" filter="url(#${id}s)"/><g mask="url(#${id}m)"><rect width="${W}" height="${H}" fill="#fff" opacity=".07"/><rect width="${W}" height="${H}" fill="url(#${id}g)"/></g>`;
+    svg += '</svg>'; d.innerHTML = svg; (host || document.body).appendChild(d); return d;
+  };
 })();

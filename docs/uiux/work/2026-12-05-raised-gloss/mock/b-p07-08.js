@@ -44,6 +44,7 @@ const langs = process.argv[3] ? [process.argv[3]] : ['ar', 'en'];
       G.methodField({ layer: 'gloss', sideName: res.sideName });
       G.meterSection({ pct: res.pct, level: 'ok', side: res.sideName, warnAt: 30, stopAt: 50 });
       G.legend();
+      G.setPrice(420);
       G.chip('ok', '✓ <span>' + POD.t('check.ok') + '</span>');
       G.checkList([{ level: 'ok', text: POD.t('check.allGood') }]);
     }, { res, side });
