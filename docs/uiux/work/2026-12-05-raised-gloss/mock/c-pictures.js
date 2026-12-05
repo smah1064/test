@@ -47,9 +47,8 @@ const pics={
  async b01a(R,lang){const {p}=R;const W=TX[lang];await inject(p,lang);await sheetOpen(p);
    await p.evaluate(({W})=>{
      document.getElementById('color-name').innerHTML=`${W.blackName} <span style="opacity:.7">+${POD.money(40)}</span>`;
-     document.getElementById('swatches').insertAdjacentHTML('afterend',`<p class="gl-why" id="b-help">${W.blackHelp}</p>`);
      const sc=document.querySelector('.panel-scroll');sc.style.scrollBehavior='auto';sc.style.maxHeight='none';
-     const lab=document.getElementById('color-label').getBoundingClientRect(),h=document.getElementById('b-help').getBoundingClientRect();
+     const lab=document.getElementById('color-label').getBoundingClientRect(),h=document.getElementById('swatches').getBoundingClientRect();
      sc.style.maxHeight=Math.ceil(h.bottom-lab.top+14)+'px';
      },{W:plain(W)});
    await p.waitForTimeout(300);

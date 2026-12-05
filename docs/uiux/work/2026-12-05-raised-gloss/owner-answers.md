@@ -50,3 +50,16 @@ What was done the same hour (about 05:55 Cairo):
 - `docs/handoff/editor.md` was not on the live branch at `a132f9ab` when checked (05:52 Cairo). Read it when it lands.
 
 For every build file from now on: the editor's own parts are addressed to the «editor» chat; dashboard, shop, warehouse, order and proof pages to the main chat. A feature that has both (the second sheet here: the black card and the gloss marks are the editor's; the team's Review screen, the order page and the proof page are not) gets one build file with each part marked for its chat.
+
+## Management on the black card, while the second sheet was being finished (5 Dec 2026, about 06:27 Cairo)
+
+He sent a screenshot of the line under the paper choices on the black-card picture («بيتطبع أسود على كارت أبيض. أي تصميم ينفع. حواف الكارت بعد القص ممكن يبان فيها خط أبيض رفيع.») with these words:
+
+> It will be black card printed on white paper . But i dont need this sentence
+
+What it settles:
+
+- **The black card is made as black printed on white card.** (The spec's F1; card B1a is no longer a question.)
+- **The line under the paper choices is not shown.** Nothing replaces it: the paper row shows the name line and the price only.
+
+What it does not settle (asked on the sheet, not assumed): the proof page's own short line «حواف الكارت ممكن يبان فيها خط أبيض رفيع بعد القص.» (`black.edge`), which he did not mention; and the card black all through as a later choice (not asked now: moved to "later").
