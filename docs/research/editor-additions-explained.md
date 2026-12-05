@@ -8,7 +8,7 @@
 2. **QR code:** a new tool that turns a location, a WhatsApp number, a contact card or a link into a QR code on the card.
 3. **Type or paste names:** a box where the customer types or pastes a list of names, instead of having to upload an Excel file.
 
-Saying yes only opens the three design requests. Nothing is coded until you approve each picture.
+> **Update, 5 Dec 2026: you said yes to all three.** The design requests are open for the UI/UX account: [#342 fill-in form](https://github.com/smah1064/test/issues/342), [#343 QR code](https://github.com/smah1064/test/issues/343) and [#344 type or paste names](https://github.com/smah1064/test/issues/344). For long names you chose **shrink with a warning**; that is in #342. Nothing is coded until you approve each picture.
 
 ## 1. Fill-in form for ready designs
 
@@ -158,7 +158,7 @@ ebda3's name lists are otherwise strong. They take up to 1,000 names (Print.App 
 
 **Effort (estimate):** small, a few days after the picture is approved.
 
-## What happens if you say yes
+## What happens next
 
 1. I open three `[DESIGN] Editor: …` issues for the UI/UX account, one per addition. Each carries your words and the details above.
 2. The UI/UX account draws each one, in Arabic and English, for phone and computer, and you approve or change the picture on its issue.
