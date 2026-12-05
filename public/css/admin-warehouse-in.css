@@ -1,0 +1,150 @@
+/*
+ * Admin → «المخزن» → «استلام» (with «مرتجع من عميل») and «قائمة الشراء»: the parts' own styles, on top of
+ * css/admin-warehouse.css (pictures wh-3 and wh-7, approved by Management on 3 Dec 2026, #202). Every rule is under
+ * .whm or #wh-root, so nothing leaks to other screens.
+ */
+
+/* ---------- The receipt note ---------- */
+.whm .in-top{align-items:start}
+.whm select.in-sel{width:100%;appearance:auto;font:inherit;font-size:14.5px;color:var(--ink);cursor:pointer;min-width:0}
+.whm .win.in-in{width:100%;font:inherit;font-size:14.5px;color:var(--ink);min-width:0}
+.whm .win.in-in:focus,.whm select.in-sel:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .in-by{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.whm .in-item{margin:14px 0 6px}
+.whm .in-ih{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.whm .in-ih>span{min-width:0}
+.whm .in-x{flex:none;width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink2);cursor:pointer;font-size:14px}
+.whm .in-x:hover{border-color:#e0786b;color:var(--red)}
+.whm table.vg td.inp input.in-q{display:block;width:100%;min-height:40px;border:1px solid #cfd4dc;border-radius:8px;font:inherit;font-weight:800;font-size:16px;text-align:center;background:#fff;color:var(--ink);padding:0 2px;min-width:0}
+.whm table.vg td.inp input.in-q::placeholder{color:#b9bfca;font-weight:400}
+.whm table.vg td.inp input.in-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .in-q.bad,.whm .win.in-in.bad,.whm .buy-q.bad{border-color:#e0786b!important;background:#fff7f6!important}
+.whm table.vg td.in-sum b{font-size:18px}
+.whm table.in-vg caption.in-cap{display:none}
+.whm .in-cols{margin-top:10px}
+.whm .in-cols .wchips{margin:0}
+.whm .in-col .sw{margin-inline-end:0}
+.whm .in-one{display:flex;align-items:center;gap:10px}
+.whm .in-one input.in-q{width:120px;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;font:inherit;font-weight:800;font-size:18px;text-align:center;background:#fff;color:var(--ink)}
+.whm .in-one input.in-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .in-none{margin:12px 0}
+.whm .in-add{margin-top:12px}
+.whm .in-find{flex:1;min-width:0;border:0;outline:none;background:transparent;font:inherit;font-size:14.5px;color:var(--ink);min-height:42px}
+.whm .in-found{margin:-4px 0 12px;max-height:280px;overflow:auto}
+.whm .in-found .wh-pick{width:100%;text-align:start;font:inherit;cursor:pointer}
+.whm .in-found .wh-pick.in-off{opacity:.6}
+.whm .in-photos{margin:6px 0 14px;flex-wrap:wrap}
+.whm .in-ph{position:relative;background-size:cover;background-position:center}
+.whm .in-ph-x{position:absolute;top:-8px;inset-inline-end:-8px;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:11px;line-height:1;cursor:pointer;display:grid;place-items:center;padding:0}
+.whm .phot.add{cursor:pointer}
+.whm .in-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:12px}
+.whm .in-foot b{color:var(--ink)}
+.whm .in-saved{align-items:center}
+.whm .in-saved>.wacts{margin-inline-start:auto}
+.whm .in-racts{justify-content:flex-end;flex-wrap:nowrap}
+.whm .in-labels{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.whm .in-p{margin:0 0 10px;line-height:1.6}
+.whm .in-ret-entry .btn{width:100%}
+.whm .in-match table.wt td .btn{white-space:nowrap}
+.whm .in-mrule{margin:12px 0 0}
+
+/* ---- #294 and card 22 (Management, 4 Dec 2026): «الغي الإذن», «اطلب تصحيح», «اسحب الطلب» under a row's 🖨️ and 🏷️ ---- */
+.whm table.wt td.in-acts{vertical-align:top}
+.whm .in-nacts{display:flex;flex-direction:column;align-items:stretch;gap:8px;margin-top:8px;min-width:150px;white-space:normal}
+.whm .in-nacts .btn{width:100%;font-weight:700}
+.whm .in-why{display:block;font-size:13.5px;line-height:1.5;color:var(--ink2)}
+/* (A cancelled note stays in the list, quieter, its quantity struck through.) */
+.whm table.wt tr.in-void td{color:var(--ink2)}
+.whm table.wt tr.in-void .in-qty{text-decoration:line-through}
+/* The question and the correction form: the dashboard's own .ask-form, with «المخزن»'s words and boxes. */
+.whm.in-ask .in-ask-q{margin:2px 0 4px;font-size:17px;line-height:1.6;font-weight:600}
+.whm.in-ask .muted{margin:0 0 6px;line-height:1.6}
+.whm.in-ask .field{margin:14px 0 0}
+.whm.in-ask .field>span{font-weight:700;line-height:1.5}
+.whm.in-ask .in-fix-q,.whm.in-ask textarea{display:block;width:100%;min-height:48px;border:1px solid #cfd4dc;border-radius:12px;padding:10px 14px;font:inherit;font-size:16px;color:var(--ink);background:#fff}
+.whm.in-ask .in-fix-q{font-weight:800}
+.whm.in-ask textarea{min-height:96px;resize:vertical;line-height:1.6}
+.whm.in-ask .in-fix-q:focus,.whm.in-ask textarea:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm.in-ask .in-fix-hint{margin:10px 0 0;line-height:1.6}
+.whm.in-ask .ask-form-msg:not([hidden]){margin:10px 0 0;font-weight:600}
+.whm.in-ask .ask-form-btns{margin-top:16px}
+.whm.in-ask .ask-form-btns .btn{font-weight:700}
+
+/* ---------- «مرتجع من عميل» ---------- */
+.whm .in-ret-find{display:flex;gap:8px}
+.whm .in-ret-find .win{flex:1}
+.whm .in-ret-items{display:grid;gap:8px;margin-bottom:12px}
+.whm .in-ret-it{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;cursor:pointer;background:#fff}
+.whm .in-ret-it.on{border-color:var(--ink);box-shadow:0 0 0 2px rgba(23,26,33,.08)}
+.whm .in-ret-it small{display:block;color:var(--ink2);font-size:12.5px;margin-top:2px}
+.whm .in-ret-body h3{margin-top:4px}
+.whm .in-ret-body table.wt td .win{min-height:40px}
+.whm .in-rq{max-width:110px;text-align:center;font-weight:800;margin-inline-start:auto}
+.whm .in-to{min-width:150px}
+.whm .in-ret-body label.f{margin-top:12px}
+.whm .in-ret-body .in-foot{margin-top:14px}
+
+/* ---------- «قائمة الشراء» ---------- */
+.whm .buy-tool .wchips{margin:0}
+.whm .buy-sp{flex:1}
+.whm .buy-group .whead h2{min-width:0}
+.whm .buy-qcell{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+.whm .win.buy-q{width:100%;max-width:220px;min-width:64px;min-height:40px;justify-content:center;text-align:center;font:inherit;font-weight:800;font-size:15px;color:var(--ink);padding:0 6px}
+.whm .win.buy-q:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .buy-group table.wt td small .tg,.whm .buy-group table.wt td>.tg{margin-bottom:2px}
+.whm .buy-rule{margin-top:4px}
+/* #217: a product code (on its labels, typed in the scan box, sent to the supplier) never breaks over two lines
+   («1001-01-» / «01»): the code under an item's name, here and in «مرتجع من عميل». */
+.whm .buy-group td small bdi.l,.whm .in-ret-body td small bdi.l{white-space:nowrap}
+/* ---- «قائمة الشراء» over several places (stage 4, picture pl-5b): the rule on top, «لمين», «مش في القايمة» ---- */
+.whm .rule.buy-all{flex-wrap:nowrap;align-items:flex-start}
+.whm .rule.buy-all>span:last-child{min-width:0}
+.whm .buy-trlink{font:inherit;font-weight:700;color:#ca3d1a;text-underline-offset:3px;white-space:nowrap}
+.whm .buy-why{display:block;min-width:0}
+.whm .buy-why small.buy-tr{color:#5b2ab8;font-weight:600}
+.whm .buy-pl{display:inline-block;padding:1px 8px;border-radius:999px;background:#eef1f6;color:#3d4452;font-size:12.5px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.whm .buy-group table.wt td.buy-for{white-space:nowrap}
+.whm .buy-cov .wrow>div>b{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.whm .buy-cov .wrow small{overflow-wrap:anywhere}
+
+/* ---------- Phones ---------- */
+@media (max-width:700px){
+  .whm .in-x{width:32px;height:32px}
+  .whm table.vg td.inp input.in-q{min-height:38px;font-size:15px;border-radius:7px}
+  .whm table.vg td.in-sum b{font-size:15px}
+  /* (Six sizes on a phone: the colour's name goes above its grid, so every box keeps its room.) */
+  .whm table.in-vg caption.in-cap{display:table-caption;caption-side:top;text-align:start;font-weight:700;font-size:13px;padding:4px 3px 0;white-space:nowrap}
+  .whm table.in-vg th.c{display:none}
+  .whm table.in-vg th{font-size:10.5px;white-space:nowrap;overflow:visible}
+  .whm .in-foot .wacts{width:100%}
+  .whm .in-foot .wacts .btn{flex:1}
+  .whm .in-ret-body table.wt.stack td{align-items:center}
+  .whm .in-rq{max-width:96px}
+  .whm .in-to{min-width:0;width:auto;flex:0 1 170px}
+  .whm .in-match table.wt.stack td:empty{display:none}
+  /* F23 (#282): a matching line's words wrap inside the screen («٢٥ لسه عند المورد» under its tag), and the totals
+     line keeps a space between its numbers and goes on a second line when it must. */
+  .whm .in-match table.wt.stack td{flex-wrap:wrap;row-gap:2px}
+  .whm .in-match table.wt.stack td>small{flex:1 1 100%;min-width:0;white-space:normal;text-align:end}
+  .whm .in-match table.wt.stack tfoot tr{flex-wrap:wrap;gap:4px 14px;background:var(--soft)}
+  .whm .in-match table.wt.stack tfoot td{width:auto;display:block;background:none}
+  /* #294 / card 22: under the 🖨️ and 🏷️, a thin line, then the buttons the whole width (pictures a3, b2). */
+  .whm table.wt.stack td.in-acts{flex-wrap:wrap}
+  .whm .in-fixw .tg{white-space:normal}
+  .whm table.wt.stack td.in-acts>.in-nacts{flex:1 1 100%;min-width:0;margin-top:6px;padding-top:12px;border-top:1px solid var(--line);text-align:start}
+  .whm.in-ask:not(.in-fix) .ask-form-btns{flex-direction:column;align-items:stretch}
+  .whm .buy-group .whead{flex-wrap:wrap}
+  .whm .buy-group .whead .wacts,.whm .buy-group .whead .wacts .btn{width:100%}
+  .whm .buy-group table.wt.stack td{align-items:center}
+  .whm .buy-group table.wt.stack td:empty{display:none}
+  .whm .buy-group table.wt.stack .buy-qcell{width:auto;justify-content:flex-end}
+  .whm .buy-group table.wt.stack .win.buy-q{width:110px}
+  .whm .buy-group table.wt.stack td .buy-why{flex:1 1 auto;text-align:start}
+  .whm .buy-trlink{display:inline-flex;align-items:center;min-height:44px}
+  .whm .buy-cov .wrow>.wacts{justify-content:flex-start}
+}
+/* W-95: a printed piece back from a customer: «ترجع خامة سادة» not possible, «تستنى قرار الإدارة» (picture returns.html step 1). */
+.whm .in-to-made{display:flex;flex-direction:column;gap:4px;font-size:13.5px}
+.whm .in-to-made .off{color:#9aa1ad;text-decoration:line-through}
+.whm .in-to-made .off small{text-decoration:none;display:inline-block}
+.whm .in-to-made .on{color:#0f5c2e}

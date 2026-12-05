@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>إبداع · ebda3</title>
+  <link rel="icon" href="/favicon.svg?v=ebda3" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v=ebda3" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=ebda3">
+  <link rel="manifest" href="/site.webmanifest?v=ebda3">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="إبداع">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#FAFAF7">
+  <script>(function(){var l;try{l=localStorage.getItem('pod-lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/review.css">
+  <link rel="stylesheet" href="/css/admin-products.css">
+  <link rel="stylesheet" href="/css/admin-photo-product.css">
+  <link rel="stylesheet" href="/css/admin-library.css">
+  <link rel="stylesheet" href="/css/admin-uploads.css">
+  <link rel="stylesheet" href="/css/admin-preview.css">
+  <link rel="stylesheet" href="/css/admin-rights.css">
+  <link rel="stylesheet" href="/css/admin-roles.css">
+  <link rel="stylesheet" href="/css/admin-order-filters.css">
+  <link rel="stylesheet" href="/css/admin-shell.css">
+  <link rel="stylesheet" href="/css/admin-orders.css">
+  <link rel="stylesheet" href="/css/admin-problems.css">
+  <link rel="stylesheet" href="/css/admin-house-jobs.css">
+  <link rel="stylesheet" href="/css/admin-stats.css">
+  <link rel="stylesheet" href="/css/admin-marketing.css">
+  <link rel="stylesheet" href="/css/admin-gifts.css">
+  <link rel="stylesheet" href="/css/admin-finance.css">
+  <link rel="stylesheet" href="/css/admin-accounts.css">
+  <link rel="stylesheet" href="/css/admin-books.css"><!-- acct: -->
+  <link rel="stylesheet" href="/css/admin-warehouse.css"><!-- wh: «المخزن» (#202) -->
+  <link rel="stylesheet" href="/css/admin-warehouse-items.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-warehouse-in.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-warehouse-out.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-warehouse-ws.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-warehouse-count.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-warehouse-qr.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-warehouse-places.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-warehouse-tr.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-warehouse-noslip.css"><!-- wh: -->
+  <link rel="stylesheet" href="/css/admin-tools.css">
+  <link rel="stylesheet" href="/css/admin-coupons-customers.css">
+  <link rel="stylesheet" href="/css/admin-approvals.css">
+  <link rel="stylesheet" href="/css/admin-activity.css">
+  <link rel="stylesheet" href="/css/admin-backup.css">
+  <style>
+    /* Orders: shipping, delivery and payment */
+    .pill.delivered { background: #138a4a; color: #fff; }
+    .pill.pay-paid { background: #e3f5ea; color: var(--ok); }
+    .pill.pay-pending { background: #eef1f6; color: var(--ink-2); }
+    .order-state { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+    .order-state .ship-note { flex-basis: 100%; font-size: 12px; color: var(--ink-3); }
+    .ship-toggle { margin-top: 8px; white-space: nowrap; }
+    .ship-toggle[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
+    tr.ship-row > td { background: #fafbfc; padding: 12px; }
+    .ship-box { display: grid; gap: 14px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; }
+    .ship-head { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+    .ship-head h3 { margin: 0; font-size: 16px; }
+    .ship-head .ship-links { margin-inline-start: auto; display: flex; gap: 6px; flex-wrap: wrap; }
+    .ship-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .ship-steps li { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; min-width: 0; }
+    .ship-steps li b { display: block; font-size: 13px; }
+    .ship-steps li span { color: var(--ink-3); font-size: 12px; }
+    .ship-steps li.done { border-color: #b7e2c8; background: #f1faf4; }
+    .ship-steps li.done span { color: var(--ok); }
+    .ship-fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .ship-fields .field { margin: 0; min-width: 0; }
+    .ship-fields input { width: 100%; }
+    .ship-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .ship-pay { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line); }
+    .ship-msg { font-size: 13px; font-weight: 600; }
+    .ship-msg.ok { color: var(--ok); }
+    .ship-msg.bad { color: var(--bad); }
+    /* Embroidery with a printed side: both ways it's made, each with its instructions. */
+    .method-step { margin-top: 4px; }
+    /* Number boxes ([data-num]) with something that isn't a number in them. An empty box that must be filled (an
+       expense's amount) only once the admin tried to send it, not red from the start or after an expense is added. */
+    #dash input[data-num]:not([required]):invalid, #dash input[data-num][required]:user-invalid { border-color: var(--bad); }
+    @media (max-width: 960px) { .ship-fields { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 700px) {
+      #tab-orders .orders-card { overflow: visible !important; background: transparent; border: 0; box-shadow: none; }
+      #tab-orders table.orders, #tab-orders table.orders tbody, #tab-orders table.orders tr, #tab-orders table.orders td { display: block; width: 100%; }
+      #tab-orders table.orders thead { display: none; }
+      #tab-orders table.orders tr.order-row { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); margin-top: 10px; padding: 4px 0; }
+      #tab-orders table.orders tr.order-row > td { border: 0; padding: 6px 14px; }
+      #tab-orders table.orders tr.order-row > td[data-label]::before { content: attr(data-label); display: block; font-size: 11px; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; margin-bottom: 2px; }
+      #tab-orders table.orders tr.ship-row > td { padding: 0; background: transparent; border: 0; }
+      #tab-orders table.orders tr.ship-row .ship-box { border-top: 0; border-radius: 0 0 var(--radius) var(--radius); margin-top: -8px; }
+      #tab-orders table.orders tr.order-row.open { border-radius: var(--radius) var(--radius) 0 0; }
+      .ship-steps { grid-template-columns: 1fr 1fr; }
+      .ship-fields { grid-template-columns: 1fr; }
+      .ship-actions .btn { flex: 1 1 auto; }
+      .ship-head .ship-links { margin-inline-start: 0; }
+    }
+  </style>
+</head>
+<body data-title-key="admin.pageTitle">
+  <header class="site-header">
+    <div class="container inner">
+      <a class="brand" href="/" aria-label="إبداع · ebda3"><img class="brand-logo brand-ar" data-logo-lang="ar" data-logo-src="/img/logo-ar-header.svg" alt="إبداع" width="61" height="40"><img class="brand-logo brand-en" data-logo-lang="en" data-logo-src="/img/logo-en-header.svg" alt="ebda3" width="98" height="40"></a><script>(function(){var l=document.documentElement.lang==='en'?'en':'ar';document.querySelectorAll('.brand img[data-logo-src]').forEach(function(i){if(i.getAttribute('data-logo-lang')===l)i.src=i.getAttribute('data-logo-src')})})()</script>
+      <span class="muted small" data-i18n="admin.production"></span>
+      <nav>
+        <button class="btn btn-sm lang-toggle" data-lang-toggle data-i18n="lang.other"></button>
+      </nav>
+    </div>
+  </header>
+  <aside class="na-side" id="na-side" hidden>
+    <!-- The logo opens the website; «لوحة التحكم» opens the dashboard's home, Today (Management, 30 Nov). -->
+    <div class="na-brand"><a class="na-brand-site" href="/" data-i18n-aria="sh.toSite"><img class="na-brand-logo" alt="" width="55" height="36"></a><a class="na-brand-home" href="/admin" id="na-home"><span data-i18n="sh.dashboard"></span></a></div>
+    <nav class="na-nav" id="na-nav" data-i18n-aria="sh.menu">
+      <!-- One order for every role (#293, approved design card 11, option A; the phone «المزيد» list follows it, card 26):
+           «اليوم», then «الموافقات» / «طلباتي للموافقة» with no heading, then the groups. A heading shows only over an entry
+           the person may open (admin.js applyShell). «المخزن» is a group of one with no heading: a 16 px gap above it. -->
+      <button type="button" class="na-link" data-tab="today" data-icon="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg><span data-i18n="sh.today"></span></button>
+      <button type="button" class="na-link" data-tab="approvals" hidden data-icon="shield"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg><span data-i18n="sh.approvals" id="ap-tab-label"></span><span class="na-badge ap-count" id="ap-count" hidden></span></button>
+      <div class="na-group" data-group="orders" data-i18n="sh.group.orders"></div>
+      <button type="button" class="na-link" data-tab="orders" data-icon="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/></svg><span data-i18n="sh.orders"></span></button>
+      <button type="button" class="na-link" data-tab="review" data-icon="eye"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span data-i18n="sh.review"></span><span class="na-badge" id="rv-count" hidden></span></button>
+      <button type="button" class="na-link" data-tab="queue" data-icon="printer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg><span data-i18n="sh.queue"></span></button>
+      <button type="button" class="na-link" data-tab="housejobs" data-icon="stopwatch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 1.8"/><path d="M10 2.5h4M12 2.5v3.5"/></svg><span data-i18n="sh.housejobs"></span><span class="na-badge" id="hj-count" hidden></span></button>
+      <button type="button" class="na-link" data-tab="film" data-icon="film"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M17 3v18M3 8h4M3 16h4M17 8h4M17 16h4"/></svg><span data-i18n="sh.film"></span></button>
+      <div class="na-group" data-group="customers" data-i18n="sh.group.customers"></div>
+      <button type="button" class="na-link" data-tab="problems" data-icon="help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/></svg><span data-i18n="sh.problems"></span></button>
+      <button type="button" class="na-link" data-tab="rights" data-icon="flag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4"/><path d="M4 4h13l-2 4 2 4H4"/></svg><span data-i18n="sh.rights"></span><span class="na-badge" id="tk-count" hidden></span></button>
+      <button type="button" class="na-link" data-tab="customers" data-icon="users"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 4a4 4 0 010 8"/><path d="M19 15c2 1 3 3 3 6"/></svg><span data-i18n="sh.customers"></span></button>
+      <div class="na-group na-gap" data-group="store" aria-hidden="true"></div>
+      <!-- wh: «المخزن» (Management, #202); «الخامات والمخزون» moves into it (W-19): hidden wherever «المخزن» shows. -->
+      <button type="button" class="na-link" data-tab="warehouse" data-icon="warehouse"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21V9l9-6 9 6v12"/><path d="M7 21v-8h10v8"/><path d="M7 17h10"/></svg><span data-i18n="sh.warehouse"></span></button>
+      <button type="button" class="na-link" data-tab="materials" data-icon="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span data-i18n="sh.materials"></span></button>
+      <div class="na-group" data-group="money" data-i18n="sh.group.money"></div>
+      <button type="button" class="na-link" data-tab="accounts" data-icon="wallet"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="6" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M16 15h2"/></svg><span data-i18n="sh.accounts"></span></button>
+      <button type="button" class="na-link" data-tab="cash" data-icon="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="12" cy="12" r="3.5"/><path d="M12 8.5V7M12 17v-1.5M7 20v1M17 20v1"/></svg><span data-i18n="sh.cash"></span></button>
+      <button type="button" class="na-link" data-tab="parties" data-icon="truck"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 4h13v12H1z"/><path d="M14 9h4l4 4v3h-8z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="17.5" cy="18.5" r="2"/></svg><span data-i18n="sh.parties"></span></button>
+      <div class="na-group" data-group="catalogue" data-i18n="sh.group.catalogue"></div>
+      <button type="button" class="na-link" data-tab="products" data-icon="box"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg><span data-i18n="sh.products"></span></button>
+      <button type="button" class="na-link" data-tab="library" data-icon="image"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg><span data-i18n="sh.library"></span></button>
+      <!-- «التسويق» (Management's decision 7, 1 Dec 2026, #139): Marketing, and «الكوبونات» moved here from «الفلوس». -->
+      <div class="na-group" data-group="marketing" data-i18n="sh.group.marketing"></div>
+      <button type="button" class="na-link" data-tab="marketing" data-icon="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg><span data-i18n="sh.marketing"></span></button>
+      <button type="button" class="na-link" data-tab="coupons" data-icon="tag"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.6 13.4l-7.2 7.2a2 2 0 01-2.8 0L2 12V2h10l8.6 8.6a2 2 0 010 2.8z"/><path d="M7 7h.01"/></svg><span data-i18n="sh.coupons"></span></button>
+      <div class="na-group" data-group="reportsSetup" data-i18n="sh.group.reportsSetup"></div>
+      <button type="button" class="na-link" data-tab="stats" data-icon="chart"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg><span data-i18n="sh.stats"></span></button>
+      <button type="button" class="na-link" data-tab="houses" data-icon="building"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V5l8-2v18"/><path d="M12 9l8 2v10"/><path d="M2 21h20"/><path d="M8 9v.01M8 13v.01M8 17v.01M16 13v.01M16 17v.01"/></svg><span data-i18n="sh.houses"></span></button>
+      <button type="button" class="na-link" data-tab="staff" hidden data-icon="team"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0114 0v2"/></svg><span data-i18n="sh.staff"></span></button>
+      <button type="button" class="na-link" data-tab="activity" hidden data-icon="clock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span data-i18n="sh.activity"></span></button>
+      <button type="button" class="na-link" data-tab="preview" data-icon="lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><span data-i18n="sh.preview"></span></button>
+      <button type="button" class="na-link" data-tab="backup" hidden data-icon="db"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"/><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg><span data-i18n="sh.backup"></span></button>
+    </nav>
+    <details class="me-menu na-me-menu" id="me-menu">
+      <summary class="na-me" id="me-btn" data-i18n-title="me.menu"><span class="na-avatar" id="na-avatar" aria-hidden="true"></span><span><b id="na-name"></b><small id="na-role"></small></span><span class="visually-hidden" id="admin-who"></span></summary>
+      <div class="card me-pop">
+        <p class="small me-who" id="me-who"></p>
+        <button class="btn btn-sm btn-block" type="button" id="me-pw" hidden data-i18n="me.changePw"></button>
+      </div>
+    </details>
+  </aside>
+
+  <main class="container">
+    <form class="card login" id="login" hidden>
+      <h2 id="login-title" data-i18n="login.title"></h2>
+      <p class="muted small" id="login-text" data-i18n="login.text"></p>
+      <div class="field" id="username-field"><label for="username" data-i18n="login.username"></label><input type="text" id="username" autocomplete="username" dir="ltr" autocapitalize="off" spellcheck="false" maxlength="30" aria-describedby="login-hint"><p class="muted small login-hint" id="login-hint" data-i18n="login.hint"></p></div>
+      <div class="field"><label for="password" data-i18n="admin.password"></label><input type="password" id="password" autocomplete="current-password" dir="ltr" required></div>
+      <button class="btn btn-dark btn-block" type="submit" data-i18n="admin.signIn"></button>
+    </form>
+
+    <form class="card login" id="setup" hidden novalidate>
+      <h2 data-i18n="setup.title"></h2>
+      <p class="muted small" data-i18n="setup.text"></p>
+      <div class="field"><label for="setup-pw" data-i18n="setup.pw"></label><input type="password" id="setup-pw" autocomplete="new-password" dir="ltr" minlength="10" maxlength="200" required></div>
+      <div class="field"><label for="setup-pw2" data-i18n="setup.again"></label><input type="password" id="setup-pw2" autocomplete="new-password" dir="ltr" minlength="10" maxlength="200" required></div>
+      <p class="ro-err" id="setup-err" role="alert" hidden></p>
+      <button class="btn btn-dark btn-block" type="submit" data-i18n="setup.save"></button>
+    </form>
+    <div class="card login" id="setup-done" hidden>
+      <h2 data-i18n="setup.title"></h2>
+      <p class="ro-ok" id="setup-done-text" role="status"></p>
+      <a class="btn btn-dark btn-block" href="/admin" id="setup-go" data-i18n="setup.signIn"></a>
+    </div>
+
+    <div id="dash" data-screen="today" hidden>
+      <div class="na-top" id="na-top">
+        <img class="na-logo" alt="" width="49" height="32">
+        <div class="na-search" role="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="na-q" autocomplete="off" spellcheck="false" maxlength="80" data-i18n-placeholder="sh.search" data-i18n-aria="sh.searchShort" aria-controls="na-results" aria-expanded="false"><div class="na-results" id="na-results" role="listbox" hidden></div></div>
+        <span class="na-spacer"></span>
+        <button class="btn btn-sm na-lang" type="button" data-lang-toggle data-i18n="lang.other"></button>
+        <button class="btn btn-sm na-out" id="logout" hidden data-i18n="sh.signOut"></button>
+      </div>
+      <p class="notice me-emergency" id="emergency-bar" role="note" hidden data-i18n="me.emergency"></p>
+      <p class="notice" id="weak-pw" hidden data-i18n="admin.weakPw" style="margin:0 0 12px"></p>
+      <div class="page-head">
+        <h1 style="margin:0" id="dash-title" data-i18n="sh.today"></h1>
+      </div>
+      <section id="tab-today"></section>
+
+      <!-- Production (QA #67, owner's approved redesign): the counts as one line of chips, the orders waiting for their
+           money first, each with its customer's name (Management, 4 Dec 2026, #299: replaces "at the end" of 29 Nov; its
+           count stays a filter at the top), then what waits and what is being made as rows (the job card opens beside
+           them), the review line under the waiting list, gather and ship. -->
+      <section id="tab-queue" hidden>
+        <!-- The buttons filter the screen (Management, 30 Nov): the one pressed stays marked, only its work shows. -->
+        <div class="stats" id="stats" role="group" data-i18n-aria="q.filters"></div>
+        <div class="q-showing" id="q-showing" role="status" hidden></div>
+        <section id="awaiting-pay" class="q-pay-group" hidden>
+          <h2 class="q-h" data-i18n="pay.waitingTitle"></h2>
+          <p class="muted small" data-i18n="pay.waitingHelp"></p>
+          <div class="queue-list" id="awaiting-pay-list"></div>
+        </section>
+        <!-- #329 R1 (Management's yes, 5 Dec): the transfers to check, apart from the orders nobody paid. -->
+        <section id="awaiting-check" class="q-pay-group" hidden>
+          <h2 class="q-h" data-i18n="pay.checkTitle"></h2>
+          <p class="muted small" data-i18n="pay.checkHelp"></p>
+          <div class="queue-list" id="awaiting-check-list"></div>
+        </section>
+        <!-- No printing in house (Management, 3 Dec 2026, #240): three groups by where each job is. -->
+        <h2 class="q-h" data-i18n="admin.now.print" data-q-part="print"></h2>
+        <p class="muted small q-help" data-i18n="q.help.print" data-q-part="print"></p>
+        <div class="queue-list" id="up-next" data-q-part="print"></div>
+        <div id="rv-queue-note" data-q-part="print"></div>
+        <h2 class="q-h" data-i18n="admin.now.printing" data-q-part="printing"></h2>
+        <p class="muted small q-help" data-q-part="printing"><span data-i18n="q.help.printing"></span> <button type="button" class="link-btn" data-go-tab="housejobs" data-i18n="q.help.printingAll"></button></p>
+        <div class="queue-list" id="current" data-q-part="printing"></div>
+        <h2 class="q-h" data-i18n="admin.now.back" data-q-part="back"></h2>
+        <p class="muted small q-help" data-i18n="q.help.back" data-q-part="back"></p>
+        <div class="queue-list" id="back-list" data-q-part="back"></div>
+        <!-- Gather and ship orders: orders, not items, with their shelf (owner's design, QA #42) -->
+        <div class="gather-head" data-q-part="ship"><h2 class="q-h" data-i18n="gather.title"></h2><span class="muted small" id="shelves-info"></span></div>
+        <div id="gather-notes" data-q-part="ship"></div>
+        <div class="queue-list" id="to-ship" data-q-part="ship"></div>
+      </section>
+
+      <!-- Review (QA #67): «مستنية مراجعتك» first, then «مستنية العميل», each with its heading and its one line (the intro
+           card's useful sentence); each proof keeps its own "screen proof" note. -->
+      <section id="tab-review" hidden>
+        <div class="rv-list" id="rv-list"></div>
+      </section>
+
+      <section id="tab-film" hidden>
+        <div class="tl-mod">
+          <div class="na-toolbar">
+            <p class="tl-lead" id="film-lead"></p>
+            <!-- No printing in house (#240): the film is looked at here, then sent to a DTF printer from the card beside the list. -->
+            <button type="button" class="btn" id="film-build"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 00-2 2v14a2 2 0 002 2h12a2 2 0 002-2V9z"/><path d="M14 3v6h6"/></svg><span id="film-build-text" data-i18n="film.preview"></span></button>
+          </div>
+          <div id="film-sent" hidden></div>
+          <div class="film-grid">
+          <section class="tl-sec" id="film-sec">
+            <h2 class="na-h2"><span data-i18n="tl.film.waiting"></span><small class="tl-count" id="film-count"></small><button type="button" class="tl-linkish" id="film-all"></button></h2>
+            <p class="na-note ok" id="film-msg" role="status" hidden></p>
+            <div id="film-list"></div>
+          </section>
+          <aside class="na-card film-send" id="film-send" hidden></aside>
+          </div>
+          <div id="film-empty" hidden></div>
+          <details class="tl-fold" id="film-how"><summary data-i18n="tl.film.how"></summary><p data-i18n="admin.filmText"></p></details>
+        </div>
+      </section>
+
+      <section id="tab-library" hidden>
+        <!-- Ready designs, the approved redesign (QA #67, stage 4): drawn by public/js/admin-library.js. One toolbar
+             (search and the two ways to add, each opening its own form under it), the state chips, the filters, then
+             the gallery. Styles: public/css/admin-library.css. -->
+        <div id="lib-mine"></div>
+        <div class="na-toolbar rd-toolbar">
+          <label class="na-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="lib-q" autocomplete="off" maxlength="60" data-i18n-placeholder="rd.search" data-i18n-aria="rd.search"></label>
+          <button type="button" class="btn rd-second" id="lib-zip-btn" data-rd-fold="lib-zip" aria-expanded="false" aria-controls="lib-zip" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></svg><span class="rd-wide" data-i18n="rd.zipBtn"></span><span class="rd-narrow" data-i18n="rd.zipBtnShort"></span></button>
+          <button type="button" class="btn btn-primary na-main" id="lib-new-btn" data-rd-fold="lib-new" aria-expanded="false" aria-controls="lib-new" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="rd.newBtn"></span></button>
+        </div>
+        <!-- The two forms and Management's display setting: one open at a time, under the toolbar. -->
+        <section class="rd-fold" id="lib-zip" aria-labelledby="lib-zip-h" hidden>
+          <div class="rd-fold-head"><h2 id="lib-zip-h" data-i18n="rd.zipBtn"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
+          <div id="lib-up"></div>
+        </section>
+        <section class="rd-fold" id="lib-new" aria-labelledby="lib-new-h" hidden>
+          <div class="rd-fold-head"><h2 id="lib-new-h" data-i18n="lib.addTitle"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
+          <form class="lib-add" id="lib-add">
+            <p class="muted small rd-fold-help" data-i18n="lib.addHelp"></p>
+            <div class="lib-form">
+              <div class="field"><label for="lib-share" data-i18n="lib.share"></label><input type="url" id="lib-share" dir="ltr" placeholder="https://…/s/…" required></div>
+              <div class="field"><label for="lib-name-ar" data-i18n="lib.nameAr"></label><input type="text" id="lib-name-ar" maxlength="60" dir="rtl"></div>
+              <div class="field"><label for="lib-name-en" data-i18n="lib.nameEn"></label><input type="text" id="lib-name-en" maxlength="60" dir="ltr"></div>
+              <div class="field"><label for="lib-cat" data-i18n="lib.category"></label><select id="lib-cat"></select></div>
+            </div>
+            <div class="row rd-fold-btns">
+              <button class="btn btn-primary shrink" type="submit" data-i18n="lib.add"></button>
+              <a class="btn shrink" href="/designs" target="_blank" rel="noopener" data-i18n="lib.viewShop"></a>
+              <span class="small" id="lib-msg" role="status"></span>
+            </div>
+          </form>
+        </section>
+        <section class="rd-fold" id="lib-set" aria-labelledby="lib-set-h" hidden>
+          <div class="rd-fold-head"><h2 id="lib-set-h" data-i18n="rd.setting"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
+          <div class="rd-rule" id="lib-rule" hidden>
+            <label class="rd-switch">
+              <input type="checkbox" id="lib-limit" role="switch">
+              <span class="rd-switch-ui" aria-hidden="true"></span>
+              <span class="rd-switch-text"><b data-i18n="rd.rule"></b><span class="muted small" data-i18n="rd.ruleHelp"></span><span class="small rd-rule-now" id="lib-rule-now"></span></span>
+            </label>
+          </div>
+        </section>
+        <div class="na-chips rd-chips" id="lib-chips" role="group" data-i18n-aria="rd.filter"></div>
+        <div class="rd-filters">
+          <select id="lib-fcat" class="rd-select" data-i18n-aria="rd.category"></select>
+          <select id="lib-fprod" class="rd-select" data-i18n-aria="rd.product"></select>
+          <select id="lib-fart" class="rd-select" data-i18n-aria="rd.art"><option value="" data-i18n="rd.art.any"></option><option value="yes" data-i18n="rd.art.yes"></option><option value="no" data-i18n="rd.art.no"></option></select>
+          <select id="lib-sort" class="rd-select" data-i18n-aria="rd.sort"><option value="new" data-i18n="rd.sort.new"></option><option value="old" data-i18n="rd.sort.old"></option><option value="name" data-i18n="rd.sort.name"></option></select>
+          <button type="button" class="btn rd-setbtn" id="lib-set-btn" data-rd-fold="lib-set" aria-expanded="false" aria-controls="lib-set" data-i18n="rd.setting" hidden></button>
+        </div>
+        <div class="rd-shown">
+          <p class="rd-count" id="lib-count" aria-live="polite"></p>
+          <div class="rd-shown-acts" id="lib-all"></div>
+        </div>
+        <div class="rd-gallery" id="lib-list"></div>
+        <div class="rd-bar" id="lib-bar" hidden></div>
+      </section>
+
+      <section id="tab-houses" hidden>
+        <div class="tl-mod">
+          <div class="na-toolbar">
+            <p class="tl-lead" data-i18n="tl.h.lead"></p>
+            <button type="button" class="btn btn-primary na-main" id="house-add" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="houses.addTitle"></span></button>
+          </div>
+          <p class="na-note warn" id="houses-email-off" hidden></p>
+          <form class="na-card tl-form-card" id="house-form" hidden novalidate>
+            <h2 id="house-form-title" data-i18n="houses.addTitle"></h2>
+            <input type="hidden" id="house-id">
+            <div class="na-form">
+              <div class="two">
+                <label><span data-i18n="houses.name"></span><input type="text" id="house-name" dir="auto" maxlength="80"></label>
+                <label><span data-i18n="houses.prefer"></span><select id="house-prefer"><option value="whatsapp" data-i18n="houses.byWhatsApp"></option><option value="email" data-i18n="houses.byEmail"></option></select></label>
+              </div>
+              <div class="two">
+                <label><span data-i18n="houses.whatsapp"></span><input type="tel" id="house-wa" maxlength="24" dir="ltr" placeholder="01012345678"></label>
+                <label><span data-i18n="houses.email"></span><input type="email" id="house-email" maxlength="120" dir="ltr" placeholder="name@example.com"></label>
+              </div>
+              <label><span><span data-i18n="tl.h.notes"></span> <span class="hint" data-i18n="tl.h.notesHint"></span></span><input type="text" id="house-notes" dir="auto" maxlength="300"></label>
+              <p class="na-note bad" id="house-msg" role="alert" hidden></p>
+            </div>
+            <div class="tl-form-acts">
+              <button class="btn btn-primary" type="submit" id="house-save" data-i18n="houses.save"></button>
+              <button class="btn" type="button" id="house-cancel" data-i18n="houses.cancel"></button>
+            </div>
+          </form>
+          <section class="tl-sec">
+            <h2 class="na-h2"><span data-i18n="houses.tab"></span><small id="house-n"></small></h2>
+            <div id="house-list"></div>
+          </section>
+          <section class="tl-sec" id="house-map-sec">
+            <h2 class="na-h2"><span data-i18n="houses.mapTitle"></span><small id="house-map-n"></small></h2>
+            <div id="house-map"></div>
+          </section>
+        </div>
+      </section>
+
+      <section id="tab-accounts" hidden>
+        <!-- Accounts (stage 3 of the redesign, #67): four parts; the lists are drawn by js/admin-accounts.js. -->
+        <p class="acc-lead" data-i18n="acc.lead"></p>
+        <!-- acct: the two rows of tabs (Management, #142: «الحسابات» is one menu item; row 2 «الدفاتر» is js/admin-books.js). -->
+        <div class="ac-rows">
+          <div class="ac-prow"><span class="ac-plabel" data-i18n="bk.row1"></span>
+          <div class="acc-parts" role="tablist" id="acc-parts">
+            <button type="button" role="tab" class="acc-part on" aria-selected="true" data-acc-view="overview"><span class="full" data-i18n="acc.overview"></span><span class="short" data-i18n="acc.part.overview"></span></button>
+            <button type="button" role="tab" class="acc-part" aria-selected="false" data-acc-view="prices"><span class="full" data-i18n="acc.prices"></span><span class="short" data-i18n="acc.part.prices"></span></button>
+            <button type="button" role="tab" class="acc-part" aria-selected="false" data-acc-view="expenses"><span class="full" data-i18n="acc.expenses"></span><span class="short" data-i18n="acc.part.expenses"></span></button>
+            <button type="button" role="tab" class="acc-part" aria-selected="false" data-acc-view="settings" hidden><span class="full" id="acc-settings-full" data-i18n="acc.settings"></span><span class="short" id="acc-settings-short" data-i18n="acc.part.settings"></span></button>
+          </div></div>
+          <div class="ac-prow" id="bk-row" hidden><span class="ac-plabel"><span data-i18n="bk.row2"></span> <span class="na-tag blue" data-i18n="bk.new"></span></span><div class="acc-parts bk-parts" role="tablist" id="bk-parts"></div></div>
+        </div>
+        <p class="na-note acc-team-note" id="acc-team-note" data-i18n="acc.teamNote" hidden></p>
+        <div id="bk-root" hidden></div><!-- acct: «الدفاتر», drawn by js/admin-books.js -->
+
+        <!-- The period: profit and orders, and expenses -->
+        <div class="acc-period" id="acc-period">
+          <div class="na-toolbar acc-tools">
+            <div class="na-chips" id="acc-periods"></div>
+            <button class="btn na-main acc-csv" type="button" id="acc-csv"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6 11l6 6 6-6"/><path d="M5 20h14"/></svg><span data-i18n="acc.excel"></span></button>
+            <button class="btn btn-primary na-main acc-exp-open" type="button" id="acc-exp-open" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="acc.exp.title"></span></button>
+          </div>
+          <div class="acc-custom" id="acc-custom" hidden>
+            <label><span data-i18n="acc.from"></span> <input type="date" id="acc-from"></label>
+            <label><span data-i18n="acc.to"></span> <input type="date" id="acc-to"></label>
+          </div>
+          <p class="notice small acc-range-msg" id="acc-range-msg" role="alert" hidden><span data-i18n="acc.rangeBackwards"></span> <button class="btn btn-sm" type="button" id="acc-range-swap" data-i18n="acc.swapDates"></button></p>
+        </div>
+
+        <div id="acc-overview">
+          <div class="acc-over" id="acc-over"></div>
+          <h2 class="na-h2 acc-h"><span data-i18n="acc.ordersTitle"></span> <small data-i18n="acc.formula"></small></h2>
+          <div id="acc-orders"></div>
+          <div id="acc-gone"></div>
+          <div class="na-toolbar acc-csv-foot"><button class="btn na-main acc-csv" type="button" data-acc-csv><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v12"/><path d="M6 11l6 6 6-6"/><path d="M5 20h14"/></svg><span data-i18n="acc.excel"></span></button></div>
+        </div>
+
+        <div id="acc-prices" hidden>
+          <label class="na-find acc-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="acc-price-q" autocomplete="off" data-i18n-placeholder="acc.priceSearch" data-i18n-aria-label="acc.priceSearch"></label>
+          <label class="acc-courier" for="acc-ship-cost"><span data-i18n="acc.courier"></span><input type="text" inputmode="decimal" autocomplete="off" id="acc-ship-cost" data-num data-need data-min="0" dir="ltr"><i data-i18n="acc.egp"></i></label>
+          <div class="na-chips acc-pchips" id="acc-price-chips"></div>
+          <p class="acc-help" id="acc-prices-help" data-i18n="acc.helpOwner"></p>
+          <div class="acc-plist" id="acc-price-list"></div>
+          <div class="na-savebar acc-savebar" id="acc-savebar" role="status"></div>
+        </div>
+
+        <div id="acc-expenses" hidden>
+          <form class="na-card acc-exp-form" id="acc-exp-form">
+            <h2 class="na-h2" data-i18n="acc.exp.title"></h2>
+            <div class="acc-exp-grid">
+              <label for="exp-date"><span data-i18n="acc.date"></span><input type="date" id="exp-date" required></label>
+              <label for="exp-cat"><span data-i18n="acc.category"></span><select id="exp-cat"></select></label>
+              <!-- «التسويق» stage 3 (picture m5): an advertising expense's channel and campaign or influencer; drawn and shown
+                   only for «إعلانات» by admin-marketing.js, sent by admin-accounts.js -->
+              <fieldset class="w mk-exp" id="exp-ad" hidden><legend data-i18n="mkt.exp.channel"></legend><div class="mk-exp-chips" id="exp-ad-ch"></div>
+                <label for="exp-ad-camp"><span data-i18n="mkt.exp.campaign"></span><input type="text" id="exp-ad-camp" dir="auto" maxlength="60" list="exp-ad-names" autocomplete="off"><datalist id="exp-ad-names"></datalist></label></fieldset>
+              <label for="exp-desc" class="w"><span data-i18n="acc.description"></span><input type="text" id="exp-desc" dir="auto" maxlength="200" data-i18n-placeholder="acc.exp.ph"></label>
+              <label for="exp-amount"><span data-i18n="acc.amount"></span><input type="text" inputmode="decimal" autocomplete="off" id="exp-amount" data-num data-min="0.01" data-max="10000000" required dir="ltr"></label>
+              <label for="exp-place"><span data-i18n="acc.paidFrom"></span><select id="exp-place"><option value="" data-i18n="acc.paidFromNone"></option></select></label>
+              <div class="acc-exp-btns"><button class="btn btn-primary" type="submit" id="exp-submit" data-i18n="acc.exp.add"></button><button class="btn acc-exp-cancel" type="button" id="exp-cancel" data-i18n="me.cancel"></button></div>
+            </div>
+            <p class="muted small acc-exp-note" id="exp-cat-note" data-i18n="acc.expCatNote" hidden></p>
+            <p class="small acc-exp-msg" id="exp-msg" role="status"></p>
+          </form>
+          <p class="acc-exp-total" id="acc-exp-period"></p>
+          <div id="acc-exp-list"></div>
+        </div>
+
+        <div id="acc-settings" hidden>
+          <div class="acc-two">
+            <form class="na-card na-form acc-dlv" id="acc-dlv">
+              <div><h2 class="na-h2" data-i18n="dlvp.title"></h2><p class="acc-sub" id="dlvp-help" data-i18n="acc.dlv.lead"></p></div>
+              <div id="dlvp-wait" hidden></div>
+              <label for="dlvp-flat"><span data-i18n="dlvp.flat"></span><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-flat" data-num data-need data-min="0" data-max="2000" dir="ltr"></label>
+              <label for="dlvp-free"><span data-i18n="dlvp.freeOver"></span><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-free" data-num data-need data-need-msg="dlvp.freeEmpty" data-min="0" data-max="100000" dir="ltr" aria-describedby="dlvp-free-hint"><span class="hint" id="dlvp-free-hint" data-i18n="acc.dlv.freeHint"></span></label>
+              <label for="dlvp-express"><span data-i18n="dlvp.express"></span><input type="text" inputmode="decimal" autocomplete="off" id="dlvp-express" data-num data-need data-min="0" data-max="2000" dir="ltr"></label>
+              <div class="acc-form-end"><button class="btn btn-primary" type="submit" id="dlvp-save" data-i18n="acc.save"></button></div>
+            </form>
+            <form class="na-card na-form acc-pay" id="acc-pay" hidden>
+              <div><h2 class="na-h2" data-i18n="acc.pay.title"></h2><p class="acc-sub" data-i18n="acc.pay.lead"></p></div>
+              <p class="na-note warn" id="payset-none" data-i18n="acc.pay.none" hidden></p>
+              <label for="payset-wallet"><span data-i18n="acc.pay.wallet"></span><input type="text" inputmode="tel" autocomplete="off" id="payset-wallet" maxlength="20" dir="ltr" placeholder="01xxxxxxxxx"></label>
+              <label for="payset-instapay"><span data-i18n="acc.pay.instapay"></span><input type="text" autocomplete="off" id="payset-instapay" maxlength="80" dir="ltr" placeholder="name@instapay"></label>
+              <label for="payset-hold"><span data-i18n="acc.pay.hold"></span><input type="text" inputmode="numeric" autocomplete="off" id="payset-hold" class="acc-narrow" data-num data-need data-whole data-min="1" data-max="240" dir="ltr"></label>
+              <p class="na-note" data-i18n="acc.pay.sees"></p>
+              <div class="acc-form-end"><button class="btn btn-primary" type="submit" id="payset-save" data-i18n="acc.save"></button></div>
+              <div class="acc-rules">
+                <h3 data-i18n="acc.pay.who"></h3>
+                <p data-i18n="acc.pay.whoText"></p>
+                <p data-i18n="acc.pay.over"></p>
+                <button class="btn" type="button" data-acc-go="staff" data-i18n="acc.pay.team"></button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <section id="tab-preview" hidden></section>
+
+      <section id="tab-rights" hidden></section>
+
+      <section id="tab-staff" hidden></section>
+
+      <section id="tab-approvals" hidden></section>
+
+      <section id="tab-activity" hidden></section>
+      <section id="tab-backup" hidden></section>
+
+      <!-- The finance panel (owner's plan, 29 Nov): drawn by admin-finance.js -->
+      <section id="tab-parties" hidden></section>
+      <section id="tab-cash" hidden></section>
+      <section id="tab-materials" hidden></section>
+      <section id="tab-warehouse" hidden><div id="wh-root"></div></section><!-- wh: drawn by js/admin-warehouse.js -->
+      <!-- Customers' problem reports after delivery (Get help, owner's option B, 29 Nov): drawn by admin-problems.js -->
+      <section id="tab-problems" hidden></section>
+      <!-- «عند المطابع والورش»: every job at a printing house or workshop (Management's design, 30 Nov): drawn by admin-house-jobs.js -->
+      <section id="tab-housejobs" hidden></section>
+      <!-- «الإحصائيات»: totals, four lists, every product, one product (Management's approved picture, 30 Nov): drawn by admin-stats.js -->
+      <section id="tab-stats" hidden></section>
+      <!-- «التسويق»: overview, visitors and sources, tools (Management's approved pictures m1, m2, m7, 1 Dec 2026): drawn by admin-marketing.js -->
+      <section id="tab-marketing" hidden></section>
+
+      <section id="tab-coupons" hidden>
+        <!-- Coupons (QA #67 stage 3, owner's approved redesign): the list first, with its chips; «+ كوبون» opens a short form
+             (code, kind, value, Save) and everything else is folded under «حدود وشروط». Drawn by renderCoupons in admin.js. -->
+        <p class="cc-lead" id="cp-lead"></p>
+        <div class="na-toolbar cp-toolbar">
+          <div class="na-chips" id="cp-chips" role="group" data-i18n-aria="cp.chips"></div>
+          <button class="btn btn-primary na-main" type="button" id="cp-new" hidden data-i18n-aria="cp.addTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="cp.new"></span></button>
+        </div>
+        <div id="cp-form-wrap" hidden>
+        <form class="na-card cp-form" id="cp-form">
+          <h2 class="na-h2" id="cp-form-title" data-i18n="cp.addTitle"></h2>
+          <input type="hidden" id="cp-id">
+          <div class="na-form cp-grid">
+            <label for="cp-code"><span data-i18n="cp.code"></span><input type="text" id="cp-code" maxlength="24" dir="ltr" required autocomplete="off" style="text-transform:uppercase" placeholder="EID20"></label>
+            <label for="cp-type"><span data-i18n="cp.type"></span><select id="cp-type"><option value="percent" data-i18n="cp.percent"></option><option value="fixed" data-i18n="cp.fixed"></option><option value="freeship" data-i18n="cp.freeship"></option></select></label>
+            <label for="cp-value" id="cp-value-f"><span id="cp-value-l" data-i18n="cp.valuePercent"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-value" data-num data-min="0.01" data-page-digits dir="ltr"></label>
+            <div class="cp-btns">
+              <button class="btn btn-primary" type="submit" id="cp-save"></button>
+              <button class="btn" type="button" id="cp-cancel" data-i18n="houses.cancel"></button>
+            </div>
+          </div>
+          <p class="small cp-msg" id="cp-msg" role="status"></p>
+          <!-- Limits and conditions: folded (two boxes are needed for a coupon: admin review A22). -->
+          <details class="na-fold cp-limits" id="cp-limits">
+            <summary><span class="cp-fold-t"><span data-i18n="cp.limits"></span><small data-i18n="cp.limitsHint"></small></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <div class="in">
+              <p class="cc-hint" data-i18n="cp.help"></p>
+              <div class="na-form cp-lim">
+                <label for="cp-max" id="cp-max-f"><span data-i18n="cp.maxDiscount"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-max" data-num data-min="0" data-page-digits dir="ltr"></label>
+                <label for="cp-min"><span data-i18n="cp.minOrder"></span><input type="text" inputmode="decimal" autocomplete="off" id="cp-min" data-num data-min="0" data-page-digits dir="ltr"></label>
+                <label for="cp-uses"><span data-i18n="cp.maxUses"></span><input type="text" inputmode="numeric" autocomplete="off" id="cp-uses" data-num data-min="1" data-whole data-page-digits dir="ltr"></label>
+                <label for="cp-per"><span data-i18n="cp.perCustomer"></span><input type="text" inputmode="numeric" autocomplete="off" id="cp-per" data-num data-min="1" data-whole data-page-digits dir="ltr"></label>
+                <label for="cp-start"><span data-i18n="cp.startsOn"></span><input type="date" id="cp-start"></label>
+                <label for="cp-end"><span data-i18n="cp.endsOn"></span><input type="date" id="cp-end"></label>
+              </div>
+              <div class="cp-cats-f"><b id="cp-cats-l" data-i18n="cp.appliesTo"></b><div class="chip-row" id="cp-cats" role="group" aria-labelledby="cp-cats-l"></div><p class="cc-hint" data-i18n="cp.appliesHelp"></p></div>
+              <label class="cc-check"><input type="checkbox" id="cp-auto"> <span><span data-i18n="cp.auto"></span><small data-i18n="cp.autoHelp"></small></span></label>
+              <label class="cc-check"><input type="checkbox" id="cp-active" checked> <span data-i18n="cp.active"></span></label>
+              <div class="na-form"><label for="cp-note"><span data-i18n="cp.note"></span><input type="text" id="cp-note" dir="auto" maxlength="200" autocomplete="off"></label></div>
+            </div>
+          </details>
+        </form>
+        </div>
+        <div id="cp-list"></div>
+      </section>
+
+      <section id="tab-customers" hidden>
+        <!-- Customer accounts (QA #67 stage 3): who is listed, the search, and a row per account with its wallet open on it.
+             Drawn by public/js/admin-customers.js; Finance reads the wallets, credit and the reset link are Management's. -->
+        <p class="cc-lead" id="cu-help" data-i18n="cu.help"></p>
+        <div class="na-toolbar cu-toolbar">
+          <label class="na-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="cu-q" autocomplete="off" maxlength="80" data-i18n-placeholder="cu.search" data-i18n-aria="cu.search"></label>
+          <span class="cc-count" id="cu-count" role="status"></span>
+        </div>
+        <div id="cu-list"></div>
+      </section>
+
+      <section id="tab-products" hidden>
+        <div id="pm-root"></div>
+      </section>
+
+      <section id="tab-orders" hidden>
+        <p class="notice pay-line" id="pay-line" hidden></p>
+        <div id="order-filters"></div>
+        <div class="card orders-card" style="overflow-x:auto">
+          <table class="orders">
+            <thead><tr><th data-i18n="admin.col.order"></th><th data-i18n="admin.col.customer"></th><th data-i18n="admin.col.items"></th><th data-i18n="admin.col.total" id="orders-total-col"></th><th data-i18n="admin.col.status"></th></tr></thead>
+            <tbody id="orders"></tbody>
+          </table>
+          <datalist id="ship-couriers"></datalist>
+        </div>
+        <div id="orders-more" hidden></div>
+        <div class="card notify-card" id="notify-card">
+          <div class="notify-head">
+            <h2 style="font-size:16px;margin:0" data-i18n="notify.title"></h2>
+            <button class="btn btn-sm" id="notify-test" data-i18n="notify.test"></button>
+          </div>
+          <div class="notify-list" id="notify-status"></div>
+          <p class="muted small" id="notify-msg" style="margin:6px 0 0"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/i18n-admin-shipping.js"></script>
+  <script src="/js/i18n-review.js"></script>
+  <script src="/js/i18n-gloss.js"></script> <!-- ed: raised gloss (#306): the words of the gloss warnings in an item's checks (pf.gloss*) -->
+  <script src="/js/i18n-admin-products.js"></script>
+  <script src="/js/i18n-admin-photo-product.js"></script>
+  <script src="/js/i18n-admin-library.js"></script>
+  <script src="/js/i18n-admin-preview.js"></script>
+  <script src="/js/i18n-admin-uploads.js"></script>
+  <script src="/js/i18n-admin-rights.js"></script>
+  <script src="/js/i18n-admin-threads.js"></script>
+  <script src="/js/i18n-admin-more.js"></script>
+  <script src="/js/i18n-admin-roles.js"></script>
+  <script src="/js/i18n-admin-backup.js"></script>
+  <script src="/js/i18n-admin-activity.js"></script>
+  <script src="/js/i18n-admin-shell.js"></script>
+  <script src="/js/i18n-admin-finance.js"></script>
+  <script src="/js/i18n-admin-accounts.js"></script>
+  <script src="/js/i18n-admin-books.js"></script><!-- acct: -->
+  <script src="/js/i18n-admin-warehouse.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-items.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-in.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-buy.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-out.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-ws.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-send.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-count.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-qr.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-rep.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-places.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-tr.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-warehouse-noslip.js"></script><!-- wh: -->
+  <script src="/js/i18n-admin-problems.js"></script>
+  <script src="/js/i18n-admin-house-jobs.js"></script>
+  <script src="/js/i18n-admin-stats.js"></script>
+  <script src="/js/i18n-marketing.js"></script>
+  <script src="/js/i18n-admin-marketing.js"></script>
+  <script src="/js/i18n-admin-tools.js"></script>
+  <script src="/js/i18n-gifts.js"></script>
+  <script src="/js/i18n-admin-gifts.js"></script>
+  <script src="/js/i18n-admin-approvals.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/admin-roles.js"></script>
+  <script src="/js/pack-prices.js"></script>
+  <script src="/js/amount-text.js"></script>
+  <script src="/js/drinkware-geom.js"></script>
+  <script src="/js/calib-card-layout.js"></script>
+  <script src="/js/calib-detect.js"></script>
+  <script src="/js/drinkware-measure.js"></script>
+  <script src="/js/admin-photo-product.js"></script>
+  <script src="/js/admin-products.js"></script>
+  <script src="/js/admin-preview.js"></script>
+  <script src="/js/admin-uploads.js"></script>
+  <script src="/js/admin-rights.js"></script>
+  <script src="/js/admin-staff.js"></script>
+  <script src="/js/admin-approvals.js"></script>
+  <script src="/js/admin-activity.js"></script>
+  <script src="/js/admin-backup.js"></script>
+  <script src="/js/admin-order-filters.js"></script>
+  <script src="/js/admin-today.js"></script>
+  <script src="/js/admin-search.js"></script>
+  <script src="/js/admin-bill-reader.js"></script>
+  <script src="/js/admin-finance.js"></script>
+  <script src="/js/admin-accounts.js"></script>
+  <script src="/js/admin-books.js"></script><!-- acct: -->
+  <script src="/js/admin-books-boxes.js"></script><!-- acct: stage 2 -->
+  <script src="/js/admin-books-receipts.js"></script><!-- acct: stage 2 -->
+  <script src="/js/admin-books-cheques.js"></script><!-- acct: stage 3 -->
+  <script src="/js/admin-books-payroll.js"></script><!-- acct: stage 4 -->
+  <script src="/js/admin-books-partners.js"></script><!-- acct: stage 5 -->
+  <script src="/js/admin-warehouse.js"></script><!-- wh: «المخزن»; its parts follow (js/admin-warehouse-*.js) -->
+  <script src="/vendor/qrcode-generator-1.4.4.js"></script><!-- wh: the QR on stock labels (MIT, vendor/qrcode-generator-LICENSE.txt) -->
+  <script src="/js/admin-warehouse-items.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-in.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-buy.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-out.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-ws.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-send.js"></script><!-- wh: the send panel's «الخامة اللي رايحة معاها» (picture ni-w1a) -->
+  <script src="/js/admin-warehouse-count.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-decide.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-qr.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-rep.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-places.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-tr.js"></script><!-- wh: -->
+  <script src="/js/admin-warehouse-noslip.js"></script><!-- wh: done with no slip (picture ni-w2) -->
+  <script src="/js/admin-problems.js"></script>
+  <script src="/js/admin-house-jobs.js"></script>
+  <script src="/js/admin-stats.js"></script>
+  <script src="/js/admin-marketing.js"></script>
+  <script src="/js/admin-gifts.js"></script>
+  <script src="/js/admin-coupons.js"></script>
+  <script src="/js/admin-tools.js"></script>
+  <script src="/js/admin-printers.js"></script>
+  <script src="/js/admin-customers.js"></script>
+  <script src="/js/admin-library.js"></script>
+  <script src="/js/admin.js"></script>
+</body>
+</html>
