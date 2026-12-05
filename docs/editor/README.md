@@ -1,0 +1,16 @@
+# The editor's feature notes
+
+One short note per editor feature, written by the «editor» chat (second Claude account) when the feature is built.
+Owner's rule (Management, 5 Dec 2026): "document everything really well". Whoever opens the editor next must
+understand what was done and why without asking.
+
+Each note says: what the customer sees; the rules and limits; the data saved in the design; the print files it
+changes; the approved `[DESIGN]` issue; the owner's decisions with their dates; what is switched off and who turns it
+on; what is still waiting for a picture; and how it is tested (the test files).
+
+The map of the whole editor (where each part lives in `public/js/editor.js`, what calls what, and the design format
+other parts rely on) is the «editor» chat's brief: `docs/handoff/editor.md`.
+
+| Feature | Note | Issue | State |
+|---|---|---|---|
+| 3D raised gloss («لمعة بارزة 3D») | [raised-gloss.md](raised-gloss.md) | #306 (design), #307 (build request) | Built switched off for customers |

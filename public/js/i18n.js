@@ -1981,6 +1981,8 @@ window.POD_STRINGS = {
   'house.back': ['Back from the printer or workshop: needs checking', 'رجع من المطبعة/الورشة: محتاج فحص'],
   'house.backSaid': ['Back from the printer or workshop: check it, then press "Fine ✓".', 'رجعت من المطبعة أو الورشة: افحصها، وبعدين دوس «سليمة ✓».'],
   'house.checkedOk': ['Fine ✓', 'سليمة ✓'],
+  'house.glossCheck': ['Gloss: exactly in place (±0.2 mm), no cracks on the fold, no gloss on the cut edges, pieces not stuck together.', 'اللمعة: في مكانها بالظبط (±٠٫٢ مم)، مفيش شروخ على الطية، مفيش لمعة على الحواف المقصوصة، والقطع مش لازقة في بعض.'], // ed: raised gloss (#306): the return check's gloss line (research point 10)
+  'house.glossSheets': ['Packing: put a sheet between the pieces so the gloss does not stick.', 'في التغليف: حط ورقة بين القطع عشان اللمعة ماتلزقش.'], // ed: raised gloss (#306): shown for folded cards or gloss over 30%
   'house.redo': ['Problem: redo it', 'فيه مشكلة: يتعاد'],
   'house.redoAsk': ['What was wrong with it? ({house})', 'إيه المشكلة فيه؟ ({house})'],
   'house.redoWhy': ['What was wrong (kept with the job)', 'المشكلة (بتتسجّل مع الشغلانة)'],
@@ -2149,6 +2151,7 @@ window.POD_STRINGS = {
   'fmt.fan-mirror': ['Fan PNG · mirrored', 'ملف المروحة PNG · معكوس'],
   'fmt.pdf': ['PDF · print-ready', 'PDF · جاهز للطباعة'],
   'fmt.pdf-marks': ['PDF · crop marks', 'PDF · علامات القص'],
+  'fmt.gloss-pdf': ['Gloss mask PDF', 'ماسك اللمعة PDF'], // ed: raised gloss (#306): the printer's mask button
   'fmt.svg': ['SVG · vector', 'SVG · متجه'],
   'fmt.tiff': ['TIFF · CMYK', 'TIFF · CMYK'],
   'admin.artArea': ['The customer\'s picture area', 'مساحة تصميم العميل'],

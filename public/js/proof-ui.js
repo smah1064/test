@@ -5,6 +5,7 @@
 (function () {
   'use strict';
   const { esc, t, tr } = POD;
+  const GP = window.PODGlossProof || { nameHtml: () => '', groupHtml: () => '', summaryRows: () => [], bareSides: () => [] }; // ed: raised gloss (#306): the gloss views and rows live in public/js/gloss-proof.js; bareSides: no-gloss fallback
   const cm = (inches) => POD.num(Math.round(inches * 2.54 * 10) / 10);
   // An engraved, laser-cut or CNC piece is made, not printed: its proof takes the '.make' wording of a text, per proof,
   // as the cart lists printed and made items together (QA #99, L-4a: «اللي هيتطبع» under an engraved lantern).
@@ -87,7 +88,7 @@
   function checksHtml(proof) {
     const pf = proof.preflight || { status: 'pass', checks: [] };
     const status = ['pass', 'warn', 'fail'].includes(pf.status) ? pf.status : 'pass';
-    const sideNames = Object.fromEntries((proof.sides || []).map((s) => [s.id, tr(s.name)]));
+    const sideNames = Object.fromEntries([...(proof.sides || []), ...GP.bareSides(proof)].map((s) => [s.id, tr(s.name)])); // ed: raised gloss (#306): a check about a gloss-only side (no print) also gets its name
     // 'skipped': nothing to check for this kind of product (books, DTF sheets).
     const checks = (Array.isArray(pf.checks) ? pf.checks : []).filter((c) => c && c.id !== 'skipped');
     const problems = checks.filter((c) => c.level === 'warn' || c.level === 'fail');
@@ -143,6 +144,7 @@
     const procs = [...new Set([proof.method === 'embroidery' ? 'embroidery' : proof.process, ...(proof.sides || []).map((s) => s.process)].filter(Boolean))]
       .map((p) => 'proof.process.' + p).filter((k) => t(k) !== k);
     if (procs.length) rows.push([tm(proof, 'proof.method'), esc(procs.map((k) => t(k)).join(' + '))]);
+    rows.push(...GP.summaryRows(proof)); // ed: raised gloss (#306): the choice and lamination rows (none without gloss)
     return `<dl class="proof-spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
   }
 
@@ -228,6 +230,7 @@
     const dark = artBg.get(s.artworkUrl) === 'dark';
     return `
       <figure class="proof-side">
+        ${GP.nameHtml(proof, s)}${'' /* ed: raised gloss (#306): the side's name above its gloss group */}
         <div class="proof-pics">
           ${s.previewUrl ? `<div class="proof-pic"><span class="proof-cap">${esc(t('proof.onProduct'))}</span><div class="proof-mock"><img src="${esc(s.previewUrl)}" alt="${esc(t('proof.mockupAlt', { product, side: name }))}" loading="lazy"></div></div>` : ''}
           ${s.artworkUrl ? `<div class="proof-pic"><div class="proof-cap-row"><span class="proof-cap">${esc(tm(proof, 'proof.printFile'))}</span>
@@ -236,6 +239,7 @@
               <img src="${esc(s.artworkUrl)}" alt="${esc(tm(proof, 'proof.artAlt', { side: name }))}" loading="lazy">${guides}
             </a></div></div>` : ''}
         </div>
+        ${GP.groupHtml(proof, s)}${'' /* ed: raised gloss (#306): the three gloss views under the two pictures */}
         <figcaption>
           <strong>${esc(name)}</strong>
           ${sizeText ? `<span class="proof-dim" dir="auto">${esc(sizeText)}</span>` : ''}
@@ -287,7 +291,7 @@
         ${checksHtml(proof)}
         ${pages ? pagesHtml(pages) : `
           <h4 class="proof-h">${esc(tm(proof, 'proof.sides'))}</h4>
-          <div class="proof-sides">${sides.map((s) => sideHtml(proof, s)).join('')}</div>
+          <div class="proof-sides">${[...sides, ...GP.bareSides(proof)].map((s) => sideHtml(proof, s)).join('')}${'' /* ed: raised gloss (#306): gloss-only sides (no print) are drawn after the printed ones, same figure */}</div>
           ${proof.photos ? '' : `<p class="proof-legend"><span class="proof-chk" aria-hidden="true"></span>${esc(tm(proof, 'proof.checker'))}${anyBleed ? ` ${esc(t('proof.trimLegend'))}` : ''}</p>`}`}
         ${mergeHtml(proof.merge)}
       </div>`;

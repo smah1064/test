@@ -152,6 +152,9 @@
           <button class="btn btn-sm page-nav" id="page-next" type="button" hidden data-i18n-title="ed.pageNext" data-i18n-aria="ed.pageNext"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
           <button class="check-chip ok" id="check-chip"></button>
           <div class="side-tabs method-pill" id="method-pill" role="group" hidden></div>
+          <!-- Raised gloss (#306): the line under the pill (what is on, what to do) and, on the folded Inside, why it has no gloss. -->
+          <p class="gloss-note" id="gloss-note" role="status" hidden></p>
+          <p class="gloss-inside-note" id="gloss-inside-note" role="status" hidden></p>
           <div class="spacer"></div>
           <div class="zoom-group">
             <button id="zoom-out" data-i18n-title="bar.zoomOut" data-i18n-aria="bar.zoomOut">−</button>
@@ -190,6 +193,8 @@
         <div class="stage-hint" id="stage-hint" data-i18n="editor.hint" hidden></div>
         <button type="button" class="start-here" id="start-here" hidden><span class="start-plus" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><b data-i18n="ed.start"></b><small data-i18n="ed.startNote"></small></button>
         <div class="float-bar" id="float-bar" role="toolbar" hidden></div>
+        <!-- Raised gloss (#306 B2): the coverage meter. One node, moved by public/js/editor.js: the foot of this stage on a phone, the check sheet when that is open, the top of the docked panel on a computer. -->
+        <div class="gloss-meter" id="gloss-meter" role="group" hidden></div>
 
         <!-- Computer (editor redesign stage 7): the chosen element's settings in a panel docked beside the tools, so the
              right-hand column always shows the product and the order. -->
@@ -322,6 +327,7 @@
             <div class="field">
               <label><span id="color-label" data-i18n="panel.colour"></span> <span id="color-name" class="muted"></span></label>
               <div class="swatches" id="swatches"></div>
+              <p class="gloss-why" id="gloss-paper-why" role="status" hidden></p>
             </div>
             <div class="field" style="margin-bottom:0">
               <div class="label-line"><label data-i18n="panel.size"></label><span class="size-note" id="size-note"></span><span id="size-guide-link"></span></div>
@@ -447,11 +453,13 @@
           <button class="side-tab" data-pv-tab="flip" data-i18n="pv.flip" hidden></button>
           <button class="side-tab" data-pv-tab="3d" data-i18n="pv.3d"></button>
           <button class="side-tab" data-pv-tab="proof" data-i18n="pv.proof"></button>
+          <button class="side-tab" data-pv-tab="gloss" data-i18n="gloss.pv.tab" hidden></button><!-- raised gloss (#306): shown only when a side has gloss -->
         </div>
         <button class="fly-close" id="pv-close" data-i18n-aria="bar.close">✕</button>
       </div>
       <div class="side-tabs pv-sides" id="pv-sides" hidden></div>
       <div class="side-tabs pv-sides" id="pv-models" hidden></div>
+      <div class="side-tabs pv-sides" id="pv-gviews" hidden></div><!-- raised gloss (#306): التصميم · اللمعة بس · اللمعة فوق التصميم -->
       <div class="pv-body" id="pv-body"></div>
       <div class="pv-foot">
         <span class="muted small" id="pv-hint"></span>
@@ -518,6 +526,8 @@
   <script src="/vendor/fabric-5.3.0.min.js"></script>
   <script src="/js/i18n.js"></script>
   <script src="/js/i18n-more-products.js"></script>
+  <script src="/js/i18n-gloss.js"></script> <!-- ed: raised gloss (#306): the editor's gloss words -->
+  <script src="/js/gloss-rules.js"></script> <!-- ed: raised gloss (#306): window.POD_GLOSS, the rules shared with the server -->
   <script src="/js/common.js"></script>
   <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
   <script src="/js/i18n-marketing.js"></script>
@@ -528,6 +538,7 @@
   <script src="/js/stickers.js"></script>
   <script src="/js/logo-check.js"></script>
   <script src="/js/photo-mockups.js"></script>
+  <script src="/js/gloss-draw.js"></script> <!-- ed: raised gloss (#306): the shared gloss drawing, before the preview -->
   <script src="/js/preview.js"></script>
   <script src="/js/i18n-size-guide.js"></script>
   <script src="/js/size-guide.js"></script>
