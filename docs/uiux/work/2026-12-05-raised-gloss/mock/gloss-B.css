@@ -55,3 +55,8 @@
 .gloss-proof h4 { margin: 0 0 8px; font-size: 14px; }
 .gloss-proof .proof-art-box.gloss-art { background: #f1f3f6; }
 .gloss-proof .proof-art-box canvas, .gloss-proof .proof-art-box img { display: block; max-width: 100%; max-height: 100%; }
+
+/* ---- phone: the meter sits at the foot of the stage, above the stage controls and the buy bar (same place as designer A) ---- */
+.stage-wrap > .gloss-meter.on-stage { position: absolute; inset-inline: 8px; bottom: 72px; z-index: 4; }
+/* the one-line reason under the tabs (Inside page): the same slot as the pill, text in --ink-2 */
+.gloss-inside-note { position: absolute; top: 60px; inset-inline: 8px; z-index: 5; margin: 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); }
