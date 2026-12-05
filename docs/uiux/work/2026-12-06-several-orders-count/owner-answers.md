@@ -10,3 +10,15 @@ Asked with the evening review (questions 11 and 12, put at 00:14). His words: "1
 - **12. The send panel counts "pieces" two ways (number 2 of the review): yes**, the designer proposes the words and
   he is shown a small before-and-after picture. Nothing is sent for building before his yes on that picture and
   his "send it".
+
+## 6 Dec 2026, 00:40 Cairo time
+
+Asked at 00:37 (questions 17 and 18), with the sheet `sheet-count.png`. His words: "17. Yes. 18. Yes. 10. Yes".
+
+- **17. The count picture is right: yes.** A yes on the picture only. It covers what the question listed: one
+  order with several rows gets the same words; the words of cards 4, 21 and S1 change in the panel's title and
+  list heading; the activity log, the refusal `sendManyFew` and one word of the e-mail sentence follow the rule.
+  It goes for building only after his "send it".
+- **18. Send the pack-count fault to the main chat: yes.** Posted on #286 at 00:41.
+- **10. The order of the seven new design requests: yes to the recommended order**: #353 first, then #350, then
+  the editor's three (#342, #343, #344), and #351 with #352 last.
