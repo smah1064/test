@@ -469,7 +469,8 @@ function houseCostOf(db, item) {
   if (!(used > 0)) return { perUnit: 0, account };
   // (As D-75 in src/ledger.js: a priced whole job or print job ends the print estimate; a priced whole or embroidery job, the embroidery one.)
   const kind = (j) => (!j.jobId ? 'whole' : j.process === 'embroidery' ? 'emb' : 'print');
-  const priced = new Set(charges.filter((j) => Number(j.amount) > 0).map(kind));
+  // (QA #330: a remake at our cost comes on top of the first making: it ends no estimate.)
+  const priced = new Set(charges.filter((j) => Number(j.amount) > 0 && !require('./accounting').remakeCharge(item, j)).map(kind));
   const c = require('./accounting').itemCost(db.costs || {}, { ...item, actualCost: undefined });
   const est = round2((priced.has('whole') || priced.has('print') ? 0 : Number(c.print) || 0) + (priced.has('whole') || priced.has('emb') ? 0 : Number(c.embroidery) || 0));
   return { perUnit: round2((charged + Math.max(0, est)) / used), account, ...(est > 0 ? { estimate: true } : {}) };

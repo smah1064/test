@@ -1825,6 +1825,7 @@ window.POD_STRINGS = {
   'admin.now.review': ['Waiting for your review', 'مستني مراجعتك'],
   'admin.now.late': ['Late', 'متأخر'],
   'admin.now.pay': ['Waiting for payment', 'مستني الدفع'],
+  'admin.now.check': ['Transfers to check', 'تحويلات للمراجعة'], // (#329 R1)
   // The kind of job on each queue row (owner's yes, 29 Nov: QA #4).
   'proc.print': ['Print', 'طباعة'],
   'proc.engrave': ['Engraving', 'حفر'],
@@ -1905,6 +1906,7 @@ window.POD_STRINGS = {
   'q.nothingNow': ['Nothing here now.', 'مفيش حاجة هنا دلوقتي.'],
   'q.what.late': ['late work only', 'الشغل المتأخر بس'],
   'q.what.pay': ['orders waiting for payment only', 'الطلبات المستنية الدفع بس'],
+  'q.what.check': ['transfers to check only', 'التحويلات اللي للمراجعة بس'], // (#329 R1)
   'q.what.print': ['work not sent yet only', 'الشغل اللي لسه ما اتبعتش بس'],
   'q.what.back': ['work back and waiting to be checked only', 'الشغل اللي رجع ومستني الفحص بس'],
   'q.what.printing': ['work at printers & workshops only', 'الشغل اللي عند المطابع والورش بس'],
@@ -2080,6 +2082,9 @@ window.POD_STRINGS = {
   'pay.checkingText': ['Your order starts as soon as we see the money.', 'طلبك هيبدأ أول ما الفلوس توصل.'],
   'pay.waitingTitle': ['Waiting for payment', 'مستني الدفع'],
   'pay.waitingHelp': ['Paid in advance and not paid yet: not sent to a printer or workshop until you mark the money received.', 'طلبات بالدفع المقدّم لسه ماتدفعتش: مش هتتبعت لمطبعة أو ورشة غير لما تعلّم إن الفلوس وصلت.'],
+  // #329 R1 (Management's yes, 5 Dec): the transfers to check, their own group on «الإنتاج».
+  'pay.checkTitle': ['Transfers to check', 'تحويلات للمراجعة'],
+  'pay.checkHelp': ['The customer sent a transfer and Finance has not confirmed it yet: it is not sent to a printer or workshop until it is confirmed.', 'العميل بعت التحويل والحسابات لسه ماأكّدتوش: مش هيتبعت لمطبعة أو ورشة غير لما يتأكّد.'],
   'pay.way.wallet': ['Vodafone Cash', 'فودافون كاش'],
   'pay.way.instapay': ['InstaPay', 'إنستاباي'],
   'wallet.title': ['Your wallet', 'محفظتك'],

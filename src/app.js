@@ -384,6 +384,19 @@ function governorate(id) {
   return GOVERNORATES.find((g) => g.id === id) || null;
 }
 
+/**
+ * QA #334: a remake from «مشاكل العملاء» keeps the customer's problem kind as a key and her note apart, so each reader sees
+ * the kind in their own language (the same words as the dashboard's «prb.kind.*»).
+ */
+const REDO_KINDS = {
+  print: { en: 'The print doesn\'t match the design', ar: 'الطباعة مش زي التصميم' },
+  damaged: { en: 'Arrived broken or damaged', ar: 'وصلت مكسورة أو فيها عيب' },
+  wrong: { en: 'Wrong size or colour', ar: 'مقاس أو لون غلط' },
+  missing: { en: 'A piece is missing', ar: 'قطعة ناقصة' },
+  other: { en: 'Something else', ar: 'حاجة تانية' },
+};
+/** Why it is made again, in `lang`: «the kind: her note» for a remake with a kind, else the reason as typed. */
+const redoWhy = (r, lang) => (r && r.kind && REDO_KINDS[r.kind] ? `${REDO_KINDS[r.kind][lang] || REDO_KINDS[r.kind].en}${r.note ? `: ${r.note}` : ''}` : (r && r.reason) || '');
 function publicItem(item) {
   return {
     id: item.id,
@@ -7180,7 +7193,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   };
   const shopNeeds = (designs) => [...addNeeds(designs).values()].filter((x) => x.n > 0).map((x) => ({ pid: x.pid, combo: x.combo || null, n: x.n }));
   const giftsSaid = (o, g, lang) => {
-    const name = g.name || (g.productName && (g.productName[lang] || g.productName.en)) || '';
+    // (QA #324: an extra's name is { en, ar } since #317; a stock piece keeps its warehouse name.)
+    const nm = g.stockName || g.name;
+    const name = (nm && typeof nm === 'object' ? nm[lang] || nm.en : nm) || (g.productName && (g.productName[lang] || g.productName.en)) || '';
     return lang === 'ar' ? `هدية على الطلب \u2066#${o.number}\u2069: ${name}${g.gift && g.gift.surprise ? ' (مفاجأة)' : ''}` : `Gift on order #${o.number}: ${name}${g.gift && g.gift.surprise ? ' (surprise)' : ''}`;
   };
   app.post('/api/admin/orders/:orderId/gifts', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
@@ -7646,7 +7661,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   // What daily work was about, for the activity log: the order and item, and what was set.
   const WORK_WORDS = {
-    queued: ['queued', 'في الانتظار'], printing: ['printing', 'بيتطبع'], printed: ['printed', 'اتطبع'], shipped: ['shipped', 'اتشحن'], delivered: ['delivered', 'اتسلم'],
+    // (QA #335: nothing is printed in house (#240): the words «الإنتاج» uses.)
+    queued: ['not sent yet', 'مستني يتبعت'], printing: ['being made', 'في الشغل'], printed: ['finished', 'خلص'], shipped: ['shipped', 'اتشحن'], delivered: ['delivered', 'اتسلم'],
     paid: ['paid', 'اتدفع'], pending: ['not paid yet', 'لسه متدفعش'], approve: ['approved', 'اتوافق عليه'], changes: ['changes asked', 'اتطلب تعديلات'], reopen: ['sent back to Review after approval', 'رجع للمراجعة بعد الموافقة'],
     dtf: ['print method: DTF', 'طريقة الطباعة: DTF'], dtg: ['print method: DTG', 'طريقة الطباعة: DTG'], embroidery: ['embroidery', 'تطريز'],
     done: ['handled', 'اتعمل'], new: ['open again', 'اتفتح تاني'], whatsapp: ['WhatsApp', 'واتساب'], email: ['email', 'إيميل'],
@@ -9862,7 +9878,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // (wh: a job back and waiting for the storekeeper's count of our blanks is neither to check yet nor out: it shows
     // once counted. W-103.)
     const counting = (i) => jobsOf(i).length > 0 && jobsOf(i).every((h) => h.state !== 'back' || h.countFirst) && jobsOf(i).some((h) => h.countFirst) && !jobsOf(i).some((h) => h.state === 'away');
-    const back = making.filter((i) => jobsOf(i).some((h) => h.state === 'back' && !h.countFirst)).sort(byAge);
+    // (QA #327: a piece made in steps, every step back and checked: it waits for «خلصت», with the pieces back to check,
+    // not among those not sent yet.)
+    const planDone = (i) => Boolean(i.plan && plans.allDone(i.plan));
+    const back = making.filter((i) => planDone(i) || jobsOf(i).some((h) => h.state === 'back' && !h.countFirst)).sort(byAge);
     const printing = making.filter((i) => !back.includes(i) && !counting(i) && jobsOf(i).length).sort(byDue);
     const waiting = making.filter((i) => !back.includes(i) && !jobsOf(i).length).sort(byDue);
     const toShip = all.filter((i) => i.status === 'printed').sort(byAge);
@@ -9871,7 +9890,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // nothing shipped yet: complete (every item finished: one ship button) or waiting for an item (no ship button).
     const gather = [];
     for (const order of store.listOrders()) {
-      if (order.cancelled || (order.shipment && order.shipment.shippedAt)) continue;
+      // QA #332: an order already shipped can still have a remade piece («اعملها تاني») finished and checked: it is
+      // shipped on its own («سجّل إنها اتشحنت», as in the order panel), so it gets its own card here.
+      if (!order.cancelled && order.shipment && order.shipment.shippedAt) {
+        order.items.forEach((x, i) => {
+          if (!x.again || x.again.shippedAt || x.status !== 'printed') return;
+          const a = adminItemBase(order, x, i);
+          gather.push({
+            orderId: order.id, orderNumber: order.number, orderedAt: order.createdAt, delivery: null, again: true,
+            customer: adminCustomer(order.customer), shelf: null, shelfWanted: false, done: 1, of: 1, complete: true,
+            since: (x.history || []).filter((h) => h.status === 'printed').map((h) => h.at).pop() || x.again.at,
+            items: [{ id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(Array.isArray(a.quantities) && a.quantities.length ? { quantities: a.quantities } : {}), ...(x.kind ? { kind: x.kind } : {}) }],
+            extras: [], giftMessages: [],
+          });
+        });
+        continue;
+      }
+      if (order.cancelled) continue;
       const its = order.items;
       const done = its.filter((x) => x.status === 'printed');
       if (!done.length || its.some((x) => x.status === 'shipped')) continue;
@@ -9884,7 +9919,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         since: lastDone[0],
         items: its.map((x, i) => {
           const a = adminItemBase(order, x, i);
-          return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(x.gift ? { gift: x.gift } : {}) };
+          return { id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(Array.isArray(a.quantities) && a.quantities.length ? { quantities: a.quantities } : {}), ...(x.kind ? { kind: x.kind } : {}), ...(x.gift ? { gift: x.gift } : {}) }; // (QA #326: the size lines and copies, so the packer packs them all)
         }),
         // Gifts packed with it (a plain extra from stock), and every gift's message for the card in the box.
         extras: (order.extras || []).map((x) => ({ id: x.id, name: x.stockName || x.name, unit: x.unit, qty: x.qty, gift: x.gift })),
@@ -10020,13 +10055,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       Object.assign(counts, {
         late: r.counts.late || 0,
         fresh: r.counts.received || 0,
-        ready: r.counts.ready || 0,
+        // (QA #332: plus a remade piece of an order already shipped, finished and checked: it ships on its own.)
+        ready: (r.counts.ready || 0) + live.reduce((n, o) => n + (o.shipment && o.shipment.shippedAt ? o.items.filter((x) => x.again && !x.again.shippedAt && x.status === 'printed').length : 0), 0),
         waitingCustomer: r.counts.customer || 0,
         // «الإنتاج»'s groups (no printing in house, #240): not sent yet, and at printers & workshops (not back yet).
-        toMake: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && !tripsOut(x.it).length).length,
+        toMake: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && !tripsOut(x.it).length && !(x.it.plan && plans.allDone(x.it.plan))).length, // (QA #327: all steps checked is not "to send")
         printing: items.filter((x) => ['queued', 'printing'].includes(x.it.status) && !x.unpaid && tripsOut(x.it).length && !tripsOut(x.it).some((h) => h.state === 'back')).length,
         // (wh: a job waiting for the storekeeper's count isn't to check yet: W-103.)
-        houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back' && !h.countFirst).length,
+        houseBack: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'back' && !h.countFirst).length
+          + items.filter((x) => ['queued', 'printing'].includes(x.it.status) && x.it.plan && plans.allDone(x.it.plan)).length, // (QA #327)
         // («عند المطابع والورش»: past the day agreed with the printing house, and not ready yet.)
         houseLate: items.flatMap((x) => tripsOut(x.it)).filter((h) => h.state === 'away' && h.step !== 'ready' && h.due && h.due < finToday()).length,
         // (#123 1.1: out at a printer or workshop for a day after the customer's; 1.2: a sample photo waiting for our check.)
@@ -10407,20 +10444,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // is charged as any other, so the remake's cost reaches «الأرباح والطلبات» and the books.
         const last = houseBefore && houseBefore.houseId ? houseBefore : it.houseDone && it.houseDone.houseId ? it.houseDone : (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0] || null;
         const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+        // (QA #334: the problem's kind as a key and her note apart: each reader sees the kind in their language.)
+        const kindIn = (req.body || {}).redoKind;
+        const told = typeof kindIn === 'string' && REDO_KINDS[kindIn] ? { kind: kindIn, note: String((req.body || {}).redoNote || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 280) } : {};
         const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
         if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
         const by = (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner';
         const at = new Date().toISOString();
         const made = last ? [] : planMakers(it);
         if (last) {
-          it.redo = { at, by, houseName: last.houseName || null, houseId: last.houseId, reason: why, pays, after: prevStatus };
+          it.redo = { at, by, houseName: last.houseName || null, houseId: last.houseId, reason: why, ...told, pays, after: prevStatus };
           it.redos = [...(it.redos || []), it.redo].slice(-10);
           redone = it.redo;
         } else if (made.length) {
           // (#277 re-test: a piece made in steps: each job is made again at its own printer or workshop, who pays as
           // answered (a job's charge reads its own redos), and the item says who made it, all of them.)
-          for (const m of made) m.job.redos = [...(m.job.redos || []), { at, by, houseId: m.houseId, houseName: m.houseName, reason: why, pays }].slice(-10);
-          it.redo = { at, by, houseName: makersName(made), houseId: made[made.length - 1].houseId, reason: why, pays, after: prevStatus, plan: true };
+          for (const m of made) m.job.redos = [...(m.job.redos || []), { at, by, houseId: m.houseId, houseName: m.houseName, reason: why, ...told, pays }].slice(-10);
+          it.redo = { at, by, houseName: makersName(made), houseId: made[made.length - 1].houseId, reason: why, ...told, pays, after: prevStatus, plan: true };
           it.redos = [...(it.redos || []), it.redo].slice(-10);
           redone = it.redo;
         }
@@ -10459,7 +10499,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     if (first) sendShipped(cur.order, req);
     if (againOut) sendAgainShipped(cur.order, cur.item, req);
-    if (redone) res.locals.summary = enAr(`Printer or workshop ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redone.reason}`, `المطبعة/الورشة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redone.reason}`);
+    if (redone) res.locals.summary = enAr(`Printer or workshop ${redone.houseName || ''}: redo #${cur.order.number} · ${(cur.item.productName && cur.item.productName.en) || ''}: ${redoWhy(redone, 'en')}`, `المطبعة/الورشة ${redone.houseName || ''}: يتعاد #${cur.order.number}، ${(cur.item.productName && cur.item.productName.ar) || ''}: ${redoWhy(redone, 'ar')}`);
     const o = cur.order;
     const done = o.items.filter((x) => x.status === 'printed' || x.status === 'shipped').length;
     // "Finished": where it goes and how far the order is (said with the way back. QA #42).
@@ -12419,7 +12459,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
         const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
         const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
-        const size = item.size && (item.size.id || item.size);
+        // (QA #326: an item of several sizes names none here, never its first line's size as if all were that size.)
+        const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size);
         charges.push({
           id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
           date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
@@ -12683,7 +12724,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           job.house = trip;
           houseLog(trip, req, { kind: 'sent', channel, files: [`DTF film ${batchId}`], due });
           const { amount, price } = jobListCost(item, house.id, item.plan, job, step);
-          const size = item.size && (item.size.id || item.size);
+          const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size); // (QA #326)
           (db.jobCharges ||= []).push({
             id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
             date: finance.dayOf(at), amount, priced: Boolean(price),
