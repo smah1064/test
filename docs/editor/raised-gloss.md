@@ -308,52 +308,6 @@ The research's spec (#306, "The printer gets one black mask page per glossed sid
   glosses and cuts; a step of its own would bring the sheets back to us cut or uncut between steps. The order of work is
   in the job text instead (research point 8, read as a job-sheet step).
 
-## The matte black card (#306 second sheet, E1–E5)
-
-The owner's words (5 Dec 2026, #306 second sheet): the business card gets a fourth paper, «أسود مطفي» / "Matte black", and a black card is black on both faces, even a face the customer leaves empty. This stage is the editor's part (E1, E2) and its server rules; the paper's data is the catalog's.
-
-### What it does
-
-- **E1, the swatch and the name line.** Black is the fourth swatch after kraft, only once Management has turned it on (it is served off: `startsOff`). The name line reads «الورق: أسود مطفي +٤٠ ج.م.» / "Paper: Matte black +EGP 40", the price in a span at opacity .7 and following the pack (`paperPrice(sizeId)`). A paper with no price shows no span. No line under the paper row. The editor's total adds the paper's price per pack exactly as the server does (`paperPrice`, `embExtra`).
-- **E2, the locked layer «خلفية سودا» (`black.layer`).** Choosing black adds one fabric Rect in the paper's hex, covering the trim and the bleed (plus a 2-unit overscan), at the bottom of the stack, on BOTH faces. It is flagged `blackCard: true` (in `EXTRA_PROPS`, so it is saved), not selectable and not evented, so taps fall through it. It is never deleted, cleared, moved, grouped, glossed or reordered; Delete, select-all, "clear the side" and the layer drag all skip it.
-- **The layers list.** Its row is last, class `locked black-layer`, a closed lock in the accent colour, no × and no handle. A tap anywhere on it shows `black.locked`.
-- **The toasts.** `black.bgOn` on choosing black and `black.bgOff` on leaving it, both with «تراجع» (`pickColour(..., { quiet: true })` to the other paper, so the Undo itself shows no second toast).
-- **The empty back.** A face with only the layer shows `black.back` under the side tabs on a phone and just above the card on a computer (`positionBlackNote`, from the card's on-screen rect, held under the bar's rows when zoomed in), and the start-designing prompt stays.
-- **Charging.** A face with only the black layer is printed but not charged as an extra side; a design with only black layers is empty and is stopped like an empty design (client: `hasDesign`, `chargedSides`; server: below).
-
-- **E3, the dark-ink warning.** On the black paper the words test of `check.inkOnColour` runs against the PAPER's hex (`ratio(word, paperHex) < 1.6`; the text's own colour and any word coloured on its own; an outline of enough contrast saves it; a word on a solid picture or shape is skipped, as today). The new key is `black.check.ink` (`{name}`), shown as a warning in the chip, the list and the red dashed outline on the word. Only words: a dark logo or photo and a drawing (group) are not warned ("Not covered"); the black layer is never checked; white and kraft paper get nothing new. Accepted («أضف للسلة برضه»), it travels as the existing check id `inkOnColour` with `params: { name, colour: <the paper's name> }` (`reportChecks`), so the proof and the dashboard word it with `pf.inkOnColour`: no new server id, no new proof words.
-- **E4, the marks on black.** When the card's surface is dark (the editor's own test, `inkFor(surfaceHex()) === '#ffffff'`: `glossDark()`) the tint is drawn from `GLOSS_LOOK_DARK`: outline and hatch `#b07cf0` (never `#6b2fb3`, 2.2:1 on black), fill `rgba(176,124,240,.35)`, the white halo unchanged; the no-gloss edge hatch is the white −45° 1 px `rgba(255,255,255,.8)` (period 6). Everything else is unchanged on black (trim edge, sparkle, «حافة», selection frame, safe / bleed / red lines; the print ghost at 50 % makes white ink `#8c8c8c`). The black background itself is the paper, not print to be judged: whenever gloss is on, the canvas draws it first and at full strength, under the no-gloss bands (`canvas._renderObjects`); dimmed like the print it showed as a grey frame in the bleed, and drawn over the bands it hid their white hatch. On a light paper nothing changes. The print-area size label (6 px above the print area) is `--ink-2` (`#4a5160`) wherever it sits on the light stage: a card on a phone, where the thin bleed leaves it outside the card (the old `#f1f2f4` was 1.04:1 there). The build file asks for `#4a5160` "on every paper and product" for that reason, but the reason does not hold everywhere: on a computer the card's bleed is 9 screen px or more and the label lands inside it (`#4a5160` on the black bleed is 2.4:1), and on a garment or gift (no bleed) it sits on the product photo (a black T-shirt). There the colour follows the product's colour, as before E4 (`labelOnProduct`: light `#f1f2f4` on a dark product). Our reading, listed for the owner in the [MERGE].
-- **E5, the preview on black.** `public/js/gloss-draw.js` has `SHINE.dark` (rim top-left `rgba(255,255,255,.9)`, a pale `rimFar` `rgba(255,255,255,.25)` at the bottom-right INSTEAD of the 15 % black shadow, band core 70 % white, 10 % of the card across, 30° from vertical, only inside the glossed shapes, no violet) and `LOOK.dark` (the lilac set). `shine(…, dark)` and `overView(…, dark)` take the flag; the proof never passes it (the proof on black is the main chat's part). `preview.js` decides `darkCard()` with the same luminance test (the product's fixed surface or the chosen colour, below 0.45) and uses it in Realistic, in the «اللمعة فوق التصميم» view and in 3D (`gloss.dark` on the side's texture; `preview3d.js` `glossParts` / `glossOverlay`). On a black card with gloss the 3D tab's hint is `black.pv.note` instead of `gloss.pv.turn`, on its own full-width row above «دوران تلقائي» and «حفظ الصورة» (`#pv-hint.gloss-pv-note`: `flex: 1 1 100%; order: -1`, the foot wraps). Without gloss, or on a light card, the foot is as before. Nothing of this runs on a page without gloss data (admin, design, coming-soon).
-
-### Why
-
-A black card with a white back looks like a mistake, and the printer needs the black file for the back. A face with nothing else on it is not a second design, so it must not cost a second side.
-
-### The data
-
-- `st.designs[side]` and the canvas both hold the layer; `loadObjects()` (the single funnel for boot, side switch, Undo, template and product switch) drops any stored black layer and inserts a fresh one first when the paper is black, so it is always exactly once and always matches the paper. `commit()` keeps it at the bottom (`blackKeepBottom`); `blackSetSide` patches the current history step when the paper changes.
-- A saved side is marked `blackOnly: true` by the server when the paper is `black` and every object of that side is a rect with `blackCard` (`blackOnlySide` in `src/app.js`, `// ed:`). A client-sent `blackOnly` is ignored. `decoratedSides` skips such a side (keeping `Math.max(1, …)`); if every printed side is `blackOnly` the design is refused with `sideEmpty`.
-- The print file of each face is black into the bleed (the layer is part of the export).
-
-### Where the code is
-
-| File | What |
-|---|---|
-| `public/js/editor.js` (section "The matte black card") | `blackPaper`, `blackCardPage`, `makeBlackRect`, `blackStrip`, `blackKeepBottom`, `blackSync`, `blackSyncDesigns`, `blackPaperChanged`, `blackLockedToast`, `paintColourName`; `isDesign` / `designObjects` / `hasDesign` / `chargedSides`; the layers row; the note in `renderGlossNote` |
-| `public/js/editor.js` (E3, E4) | the `blackP` branch of the ink check in `checkIssues`, the `black.check.ink` case in `reportChecks`, `GLOSS_LOOK_DARK`, `glossDark`, `glossLook`, `glossSilhouette`, `glossPaintBands`, the size label's colour |
-| `public/js/gloss-draw.js`, `public/js/preview.js`, `public/js/preview3d.js` (E5) | `SHINE.dark`, `LOOK.dark`, `shine` / `tint` / `overView` with `dark`; `darkCard()`, the 3D hint, `glossParts` / `glossOverlay` with `dark` |
-| `public/js/i18n-gloss.js` | `black.layer`, `black.locked`, `black.bgOn`, `black.bgOff`, `black.back`, `black.check.ink`, `black.pv.note` |
-| `public/css/styles.css` (end blocks) | The preview foot's own row for `black.pv.note` (E5); the locked row, the toast lift and 44 px Undo on a phone, the empty-back note on a phone and a computer |
-| `src/app.js` | `blackOnlySide`, `decoratedSides`, the `sideEmpty` refusal (`// ed:`) |
-
-### How it is tested
-
-| Test file | What it guards |
-|---|---|
-| `test/black-back-306.test.js` | Front designed with a black-only back charged as one side (190), both designed (240), matte paper not `blackOnly`, every side black-only refused `sideEmpty`, a client `blackOnly` ignored (5 tests) |
-| `test/e2e/black-card.e2e.js` | Arabic phone 360 and English computer 1366: the swatch and name line with its price and pack, the toast and Undo, the layer on both faces and at the bottom, the locked row, Delete / select-all / clear keep it, the empty back's note, the cart price equal to the quote, the print files black into the bleed on both faces, reopening once, another paper removing it, other products unchanged, gloss on black (mask only the name, 470), and on a computer at five widths (1024, 1366, 1920 English; 900, 1280 Arabic) the empty back's line above the card, touching no button, above the print-area label, on the card's start edge, also zoomed in (4 tests) |
-| `test/e2e/black-card-look.e2e.js` | E3: the exact warning words, chip, red dashed outline, none for a white word / a white-outlined word / a word on a shape / a photo / a drawing / matte, kraft or glossy paper, `inkOnColour` with the paper's name in `clientChecks` and the proof's words; E4: lilac outline and white halo and bright white hatch on black, the bleed black (not a grey frame) on the Gloss layer, violet on white, the size label readable on what is behind it (3:1 measured beside its text; `#4a5160` on the stage and light products, `#f1f2f4` in a black card's bleed on a computer and on a black T-shirt, 7 cases); E5: `black.pv.note` on its own row above the spin box (3D, black with gloss), the old hint on white, none without gloss, the dark shine set in the module, a pale rim (nothing darker) in Realistic on black and a shadow on white (Arabic phone and English computer) |
-
 ## Not built
 
 **Approved, next (the second build file, #306 comment "Approved design for #306, second sheet…", owner's yes 5 Dec):**

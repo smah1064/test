@@ -273,18 +273,7 @@ function decoratedSides(d) {
   // Printed sides only: embroidery is its own price (the product's embroidery surcharge, set in the dashboard), so a
   // side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159: front embroidery + back print
   // is one printed side + embroidery, 600, not 700).
-  // ed: matte black card (#306 second sheet, E2): a side that is only the black background is printed but not charged as a second side (owner's reading: "the price covers both faces"); Math.max(1, …) keeps the base price.
-  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery' && sd.process !== 'spot-uv' && !sd.blackOnly).map((sd) => sd.on || sd.id)).size); // ed: raised gloss (#306): a gloss layer is no printed side
-}
-/**
- * ed: matte black card (#306 second sheet, E2): is this side's editor JSON ONLY the black background («خلفية سودا»)? True when the
- * design's paper is the black card and every object of the side is a rect flagged `blackCard` (read from the JSON itself, never
- * from a flag the client sends). Such a side is printed (all black into the bleed: its print file is made and sent) but not
- * charged as a second side, and a design whose every printed side is like that is an empty design.
- */
-function blackOnlySide(paperId, editor) {
-  const objs = editor && Array.isArray(editor.objects) ? editor.objects : [];
-  return paperId === 'black' && objs.length > 0 && objs.every((o) => o && typeof o === 'object' && o.type === 'rect' && o.blackCard === true);
+  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery' && sd.process !== 'spot-uv').map((sd) => sd.on || sd.id)).size); // ed: raised gloss (#306): a gloss layer is no printed side
 }
 /** The side that is embroidered (the others print as usual); null for printed designs. Older designs had only that side. */
 function embSideOf(d) {
@@ -2548,7 +2537,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         id: side.id, name: side.name, widthIn: printWidthFor(product, side, sizeDef.id), heightIn: round2(printHeightFor(product, side, sizeDef.id)), bleedIn: side.bleedIn || 0,
         // With embroidery: this side is printed (DTF / DTG files, not stitches).
         ...(emb ? { process: product.process } : {}),
-        ...(blackOnlySide(colorDef.id, ed) ? { blackOnly: true } : {}), // ed: matte black card (#306 second sheet, E2): printed, not charged as a second side
         ...(offset ? { offsetCm: offsetCm(product, side, sizeDef.id, offset) } : {}),
         // A tapered cup: its fan, kept with the design (an order keeps its geometry if the cup is measured again).
         ...(side.fan ? { fan: side.fan } : {}),
@@ -2556,8 +2544,6 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       embHere();
       glossHere(); // ed: raised gloss (#306): collected after the side's print
     }
-    // ed: matte black card (#306 second sheet, E2): a design whose every printed side is only the black background is an empty design (the same refusal as a side with nothing on it)
-    if (storedSides.length && storedSides.every((sd) => sd.blackOnly)) throw new HttpError(400, 'sideEmpty', { side: storedSides[0].name });
     storedSides.push(...glossRecs); // ed: raised gloss (#306): page order Print Front, Print Back, Gloss Front, Gloss Back
     const editorJson = JSON.stringify(editor);
     if (Buffer.byteLength(editorJson) > MAX_EDITOR_JSON_BYTES) throw new HttpError(413, 'designTooLarge');

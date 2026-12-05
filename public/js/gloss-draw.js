@@ -25,14 +25,6 @@
   // The shine (ds-check addendum section 3, copied): rim and shadow are 1 screen px; the band leans 30 degrees from vertical,
   // is 8% of the card's width across and soft (transparent, 70% white at its core, transparent).
   const SHINE = { rim: 'rgba(255,255,255,.9)', shadow: 'rgba(0,0,0,.15)', edge: 1, blur: 0.5, bandDeg: 30, bandWidth: 0.08, bandAlpha: 0.7, bandAt: 0.58 };
-  // #306 second sheet, E4/E5 (ds-check-2 §1; pictures b03 and b04a; the build file's tables "Marks on black" and "Shine on black"):
-  // the sets for a DARK card (the editor's own test: its ink is white). Settings, not code: the printer's sample may change them.
-  //  - LOOK.dark: the tint's lilac, 5.8:1 on black where the violet is 2.2:1 (same sizes). The PROOF does not read it (the proof on black is the
-  //    main chat's part); the preview's «اللمعة فوق التصميم» does.
-  //  - SHINE.dark: the top-left rim stays; the 15% black shadow vanishes on black, so a pale rim `rimFar` takes its place at the bottom-right;
-  //    the band core is 70% white and 10% of the card across (the picture he approved; ds-check-2 asked .55 and 8%); no violet.
-  LOOK.dark = { violet: '#b07cf0', tint: 'rgba(176,124,240,.35)' };
-  SHINE.dark = { rim: 'rgba(255,255,255,.9)', rimFar: 'rgba(255,255,255,.25)', bandWidth: 0.1, bandAlpha: 0.7 };
   const ZERO = { w: 0, h: 0, b: 0 }; // "no trim geometry": the whole picture is the box (a canvas that is already the trim)
 
   /** A scratch canvas of a css size, drawn at k pixels per css pixel. Takes w, h, k. Returns { cv, cx }. Why: the tint is built in layers, as the editor does (point 6). */
@@ -104,26 +96,25 @@
 
   /**
    * The editor's tint of the shape: halo and outline outside it, violet hatch over the wash inside it. Takes the shape
-   * canvas, size, k and `dark` (true on a dark card: the lilac set, E4). Returns a canvas to lay over the artwork. Why: view «اللمعة فوق التصميم» (#306, point 6 "How gloss
+   * canvas, size, k. Returns a canvas to lay over the artwork. Why: view «اللمعة فوق التصميم» (#306, point 6 "How gloss
    * shows"; same drawing as editor.js glossSilhouette, minus the zoom handling).
    */
-  function tint(ink, w, h, k, dark) {
-    const L = dark ? { ...LOOK, ...LOOK.dark } : LOOK; // (E4: lilac on a dark card; the proof never passes `dark`)
+  function tint(ink, w, h, k) {
     const hatch = scratch(w, h, k);
-    hatch.cx.fillStyle = L.tint;
+    hatch.cx.fillStyle = LOOK.tint;
     hatch.cx.fillRect(0, 0, w, h);
-    hatch.cx.strokeStyle = L.violet;
-    hatch.cx.lineWidth = L.hatchLine;
+    hatch.cx.strokeStyle = LOOK.violet;
+    hatch.cx.lineWidth = LOOK.hatchLine;
     hatch.cx.beginPath();
-    for (let c = -h; c < w; c += L.hatchStep * Math.SQRT2) { hatch.cx.moveTo(c, 0); hatch.cx.lineTo(c + h, h); } // 45 degrees, top-left to bottom-right
+    for (let c = -h; c < w; c += LOOK.hatchStep * Math.SQRT2) { hatch.cx.moveTo(c, 0); hatch.cx.lineTo(c + h, h); } // 45 degrees, top-left to bottom-right
     hatch.cx.stroke();
     hatch.cx.globalCompositeOperation = 'destination-in';
     hatch.cx.drawImage(ink, 0, 0, w, h);
     const out = scratch(w, h, k);
-    out.cx.globalAlpha = L.haloAlpha;
-    out.cx.drawImage(grown(filled(ink, w, h, k, '#ffffff'), w, h, k, L.halo), 0, 0, w, h);
+    out.cx.globalAlpha = LOOK.haloAlpha;
+    out.cx.drawImage(grown(filled(ink, w, h, k, '#ffffff'), w, h, k, LOOK.halo), 0, 0, w, h);
     out.cx.globalAlpha = 1;
-    out.cx.drawImage(grown(filled(ink, w, h, k, L.violet), w, h, k, L.outline), 0, 0, w, h);
+    out.cx.drawImage(grown(filled(ink, w, h, k, LOOK.violet), w, h, k, LOOK.outline), 0, 0, w, h);
     out.cx.globalCompositeOperation = 'destination-out';
     out.cx.drawImage(ink, 0, 0, w, h);
     out.cx.globalCompositeOperation = 'source-over';
@@ -181,11 +172,11 @@
    * the size of the design layer. Why: point 11 (the preview's «اللمعة» tab). LOOK's numbers are screen pixels at the size
    * the card is shown, so the tint is drawn at k.
    */
-  function overView(design, mask, box, k, dark) {
+  function overView(design, mask, box, k) {
     const out = copy(design);
     const w = box.w / k;
     const h = box.h / k;
-    out.getContext('2d').drawImage(tint(shape(part(mask, box), ZERO, w, h, k), w, h, k, dark), box.x, box.y, box.w, box.h);
+    out.getContext('2d').drawImage(tint(shape(part(mask, box), ZERO, w, h, k), w, h, k), box.x, box.y, box.w, box.h);
     return out;
   }
 
@@ -210,12 +201,11 @@
    * white band at 30 degrees from vertical (leaning right in both languages), 8% of the card's width across, soft edges,
    * 70% white at its core, painted ONLY inside the shapes. Takes the design layer, the mask (same size), the box (the card
    * in layer pixels), k (layer pixels per pixel on screen) and centre (0..1 of the card's width at mid-height, or null for
-   * no band) and `dark` (true on a dark card: SHINE.dark, E5). Returns a new canvas the size of the layer. Why: point 11 / point 6. Realistic bakes it with centre 0.58 (g11b);
+   * no band). Returns a new canvas the size of the layer. Why: point 11 / point 6. Realistic bakes it with centre 0.58 (g11b);
    * 3D bakes the rim and shadow (centre null) and draws the band as a moving overlay (preview3d.js).
    */
-  function shine(design, mask, box, k, centre, dark) {
+  function shine(design, mask, box, k, centre) {
     const out = copy(design);
-    const SD = dark ? { ...SHINE, ...SHINE.dark } : SHINE; // (E5: on a dark card the shadow is a pale rim and the band is wider)
     const m = part(mask, box);
     const layer = document.createElement('canvas');
     layer.width = box.w;
@@ -226,7 +216,7 @@
     // transform, and drawing the shape itself would put ink on the layer), then the rim at the opposite corner.
     const far = box.w + box.h + 2000;
     lx.save();
-    lx.shadowColor = dark ? SD.rimFar : SHINE.shadow; // (E5: black on black cannot be seen: a pale 25% rim at the bottom-right instead)
+    lx.shadowColor = SHINE.shadow;
     lx.shadowBlur = SHINE.blur * k;
     lx.shadowOffsetX = far + o;
     lx.shadowOffsetY = o;
@@ -236,7 +226,7 @@
     rim.width = box.w;
     rim.height = box.h;
     const rx = rim.getContext('2d');
-    rx.fillStyle = SD.rim;
+    rx.fillStyle = SHINE.rim;
     rx.fillRect(0, 0, box.w, box.h);
     rx.globalCompositeOperation = 'destination-in';
     rx.drawImage(m, -o, -o);
@@ -254,12 +244,12 @@
       const a = (SHINE.bandDeg * Math.PI) / 180;
       const nx = Math.cos(a); // the band's normal (across it); the band itself runs (sin a, -cos a): up and to the right
       const ny = Math.sin(a);
-      const hw = (SD.bandWidth * box.w) / 2;
+      const hw = (SHINE.bandWidth * box.w) / 2;
       const cx0 = centre * box.w;
       const cy0 = box.h / 2;
       const g = bx.createLinearGradient(cx0 - nx * hw, cy0 - ny * hw, cx0 + nx * hw, cy0 + ny * hw);
       g.addColorStop(0, 'rgba(255,255,255,0)');
-      g.addColorStop(0.5, `rgba(255,255,255,${SD.bandAlpha})`);
+      g.addColorStop(0.5, `rgba(255,255,255,${SHINE.bandAlpha})`);
       g.addColorStop(1, 'rgba(255,255,255,0)');
       bx.fillStyle = g;
       bx.fillRect(0, 0, box.w, box.h);

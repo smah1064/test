@@ -796,17 +796,6 @@
   }
 
   /**
-   * Is the card this preview shows dark (black paper)? Takes nothing (reads the open preview). Returns true or false. Why: #306 second
-   * sheet, E5: on a dark card the shine uses SHINE.dark (a pale rim instead of the shadow, a wider band) and the tint its lilac set. The
-   * test is the editor's own `inkFor(surfaceHex())`: luminance of the product's fixed surface or the chosen colour below 0.45.
-   * False on every page without gloss data (nothing reaches it) and when the colour is unknown.
-   */
-  function darkCard() {
-    const hex = state && ((state.product && state.product.surface) || (state.color && state.color.hex));
-    return Boolean(hex && window.POD && POD.luminance && POD.luminance(hex) < 0.45);
-  }
-
-  /**
    * The design layer for one look of a glossed side. Takes the entry, the look ('shine' | 'art' | 'only' | 'over') and k.
    * Returns a canvas (the entry's own layer for 'art', and for everything when nothing is glossed; a blank layer for 'only'
    * then). Why: build file point 11. 'shine' is the Realistic look (rim, shadow and the band at 58% of the card's width, no
@@ -823,8 +812,8 @@
     }
     const box = glossBox(entry);
     if (look === 'only') return D.onlyView(entry.gloss.mask, box, k);
-    if (look === 'over') return D.overView(entry.design, entry.gloss.mask, box, k, darkCard());
-    if (look === 'shine') return D.shine(entry.design, entry.gloss.mask, box, k, D.SHINE.bandAt, darkCard());
+    if (look === 'over') return D.overView(entry.design, entry.gloss.mask, box, k);
+    if (look === 'shine') return D.shine(entry.design, entry.gloss.mask, box, k, D.SHINE.bandAt);
     return entry.design;
   }
 
@@ -1091,11 +1080,7 @@
       state.turnFrames = null;
     }
     const zoomHint = t(window.matchMedia('(hover: hover)').matches ? 'pv.zoomHover' : 'pv.zoomTap');
-    // #306 second sheet, E5: on a black card with gloss the 3D hint is `black.pv.note` (the gloss shows when the card moves in the light),
-    // on its own full-width row above the spin box and the save button (the .gloss-pv-note class; picture b04a). Anywhere else the hint is as before.
-    const blackNote = tab === '3d' && darkCard() && state.sides.some(glossHas);
-    $('pv-hint').classList.toggle('gloss-pv-note', blackNote);
-    $('pv-hint').textContent = tab === 'flip' ? t('pv.flipNote') : tab === '3d' ? (blackNote ? t('black.pv.note') : state.sides.some(glossHas) ? t('gloss.pv.turn') : t('pv.drag')) : tab === 'gloss' ? t(glossHas(state.sides.find((s) => s.side.id === sideId)) ? 'gloss.pv.note' : 'gloss.pv.none') : tab === 'proof' ? t('pv.proofNote') : tab === 'model' ? (turning ? t('pv.turnNote') : `${t('pv.modelNote')} · ${zoomHint}`) : zoomHint;
+    $('pv-hint').textContent = tab === 'flip' ? t('pv.flipNote') : tab === '3d' ? (state.sides.some(glossHas) ? t('gloss.pv.turn') : t('pv.drag')) : tab === 'gloss' ? t(glossHas(state.sides.find((s) => s.side.id === sideId)) ? 'gloss.pv.note' : 'gloss.pv.none') : tab === 'proof' ? t('pv.proofNote') : tab === 'model' ? (turning ? t('pv.turnNote') : `${t('pv.modelNote')} · ${zoomHint}`) : zoomHint;
     if (three && tab !== '3d') {
       three.dispose();
       three = null;
@@ -1157,7 +1142,7 @@
           textures[s.side.id] = {
             design: s.design, wrap: s.wrap || null, pattern: s.pattern || null, designScale: s.designScale, rects: s.rects, hasDesign: s.hasDesign,
             real: await realisticFor(s.side.id), plain: await plainFor(s.side.id), baseImg: await loadImg(s.base), layers: s.layers || null,
-            gloss: glossHas(s) ? { mask: s.gloss.mask, shown: cardShown3d(), has: true, dark: darkCard() } : null, // (#306 D2: the 3D shine; null = nothing to add)
+            gloss: glossHas(s) ? { mask: s.gloss.mask, shown: cardShown3d(), has: true } : null, // (#306 D2: the 3D shine; null = nothing to add)
           };
         }
         if (token !== state.token) return;

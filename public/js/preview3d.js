@@ -102,7 +102,7 @@ function glossParts(t) {
   const box = { x: 0, y: 0, w: mask.width, h: mask.height };
   if (!D.inked(mask, box)) return null;
   const k = mask.width / Math.max(60, t.gloss.shown || mask.width); // (mask pixels per pixel on screen, so 1 px is 1 px as shown)
-  return { crop: D.shine(designCrop(t), mask, box, k, null, Boolean(t.gloss.dark)), mask, dark: Boolean(t.gloss.dark) }; // (#306 second sheet, E5: `dark` = a black card: a pale bottom-right rim, a wider band)
+  return { crop: D.shine(designCrop(t), mask, box, k, null), mask };
 }
 
 /**
@@ -116,8 +116,8 @@ function glossParts(t) {
  * offset; nothing is drawn where the mask is empty (discard). Its mask texture is reached by dispose() through the material's
  * uniforms (see mount). `mesh.userData.glossBand` = the uniform holding the centre (0..1 of the width), for tests.
  */
-function glossOverlay(w, h, r, mask, renderer, lift, dark) {
-  const SH = dark ? { ...window.POD_GLOSS_DRAW.SHINE, ...window.POD_GLOSS_DRAW.SHINE.dark } : window.POD_GLOSS_DRAW.SHINE; // (glossParts made sure the module is there; E5: SHINE.dark on a black card)
+function glossOverlay(w, h, r, mask, renderer, lift) {
+  const SH = window.POD_GLOSS_DRAW.SHINE; // (glossParts made sure the module is there)
   const tx = new THREE.CanvasTexture(mask);
   tx.anisotropy = renderer.capabilities.getMaxAnisotropy();
   const centre = { value: SH.bandAt };
@@ -364,7 +364,7 @@ function buildBlock(color, tex, renderer, product) {
     : mat('paper', { color: m.edge || '#f4f4f2' });
   const mesh = slab(w, h, r, m.depthIn || 0.5, face, edge, m.material || 'plastic');
   // The shine's band over the front face: on the face's plane (depth/2 + the bevel), lifted a hair so it never z-fights.
-  if (gl) mesh.add(glossOverlay(w, h, r, gl.mask, renderer, (m.depthIn || 0.5) / 2 + Math.min(0.06, (m.depthIn || 0.5) / 4) + 0.004, gl.dark));
+  if (gl) mesh.add(glossOverlay(w, h, r, gl.mask, renderer, (m.depthIn || 0.5) / 2 + Math.min(0.06, (m.depthIn || 0.5) / 4) + 0.004));
   const back = product.sides[1];
   if (!back && (m.plainBack || m.stand)) {
     // Paper items printed on one side (envelopes, books, banners): a plain back,
@@ -406,7 +406,7 @@ function buildBlock(color, tex, renderer, product) {
   for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / w + 0.5, pos.getY(i) / h + 0.5);
   backFace.rotation.y = Math.PI;
   backFace.position.z = -(m.depthIn || 0.5) / 2 - Math.min(0.06, (m.depthIn || 0.5) / 4) - 0.002;
-  if (bgl) backFace.add(glossOverlay(w, h, r, bgl.mask, renderer, 0.004, bgl.dark)); // (a child of the back face: its local +z faces out, and its u runs as the face's)
+  if (bgl) backFace.add(glossOverlay(w, h, r, bgl.mask, renderer, 0.004)); // (a child of the back face: its local +z faces out, and its u runs as the face's)
   g.add(mesh, backFace);
   g.rotation.y = -0.3;
   return g;
@@ -763,7 +763,7 @@ function buildFoldCard(color, tex, renderer, product) {
   const cover = panel(paper({ map: face, emissive: '#141412' }), plain('#f7f7f4'));
   if (gl) {
     // The band over the cover's front plane (the panel's first child), lifted a hair (the cover's picture is never mirrored, even when the card opens from the right).
-    const band = glossOverlay(w, h, 0, gl.mask, renderer, 0.004, gl.dark);
+    const band = glossOverlay(w, h, 0, gl.mask, renderer, 0.004);
     cover.children[0].add(band);
   }
   const backPanel = panel(plain('#f4f4f1'), plain('#f1f1ee'));
