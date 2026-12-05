@@ -53,6 +53,7 @@
     "acc.fin.title.two": ["The finishes' cost (2)","تكلفة التشطيبين (٢)"],
     "acc.partsCutFold": ["cutting and folding {v}","تقطيع وتطبيق {v}"],
     "acc.partsFinish": ["+ finishes {v}","+ تشطيبات {v}"],
+    "acc.src.houseFin": ["Printing and finishes at what the printer or workshop charged us","الطباعة والتشطيبات باللي المطبعة أو الورشة حاسبتنا عليه"],
     "fin.fp.anyColour": ["Any colour (same price)","أي لون (نفس السعر)"],
     "fin.fp.anyColourShort": ["Any colour","أي لون"],
     "fin.fp.c.days": ["Extra working days","أيام شغل زيادة"],
@@ -286,13 +287,14 @@
   /**
    * `ol.pass-lines`. lines: [{ n (a number, or null for a line with none), pass (a pass id: mark + full name) or name (text,
    * for printing, lamination, cutting, a file with no number), sub (a second line, HTML), end (the end slot, HTML), muted }].
-   * o: { cls, label (aria-label) }. The number is text in the page's digits, never a CSS counter.
+   * o: { cls, noNum (true: no number column), label (aria-label) }. The number is text in the page's digits, never a CSS counter.
    */
   function passLines(lines, o) {
     o = o || {};
-    return '<ol class="pass-lines' + (o.cls ? ' ' + o.cls : '') + '"' + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '>' + lines.map((l) =>
+    // o.noNum: the number-less variant (a list that is not the order of work, e.g. the cost fold: no number column at all)
+    return '<ol class="pass-lines' + (o.noNum ? ' no-n' : '') + (o.cls ? ' ' + o.cls : '') + '"' + (o.label ? ' aria-label="' + esc(o.label) + '"' : '') + '>' + lines.map((l) =>
       '<li' + (l.muted ? ' class="is-muted"' : '') + (l.pass ? ' data-pass="' + esc(l.pass) + '"' : '') + '>' +
-      '<span class="pl-n">' + (l.n == null ? '' : esc(num(l.n)) + '.') + '</span><span class="pl-mark">' + (l.pass ? FP.mark(l.pass) : '') + '</span>' +
+      (o.noNum ? '' : '<span class="pl-n">' + (l.n == null ? '' : esc(num(l.n)) + '.') + '</span>') + '<span class="pl-mark">' + (l.pass ? FP.mark(l.pass) : '') + '</span>' +
       '<span class="pl-body"><span class="pl-name">' + esc(l.pass ? passName(l.pass) : l.name) + (l.sub ? '<span class="pl-sub">' + l.sub + '</span>' : '') + '</span>' +
       (l.end ? '<span class="pl-end">' + l.end + '</span>' : '') + '</span></li>').join('') + '</ol>';
   }

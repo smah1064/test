@@ -256,7 +256,7 @@ module.exports = [
         document.querySelectorAll('#toast-root .toast').forEach((e) => e.remove());
         await FB.select(null);
         FB.strip(null);
-        await FB.scene({ design: 'letterhead', view: 'finishes', bands: true, more: [{ id: 'new', x: 70, y: 130, w: 70, h: 70 }], stop: ['new'] });
+        await FB.scene({ design: 'letterhead', view: 'finishes', bands: true, more: [{ id: 'new', x: 70, y: 130, w: 70, h: 70 }], stop: ['new'], waiting: ['new'] });
         FB.chip(null);
         await FB.select('new');
         FB.floatBar(false);

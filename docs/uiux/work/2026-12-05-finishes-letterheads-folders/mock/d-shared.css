@@ -20,6 +20,10 @@ ol.pass-lines > li:first-child { border-top: 0; padding-top: 2px; }
 ol.pass-lines > li:last-child { padding-bottom: 2px; }
 ol.pass-lines .pl-n { color: var(--ink-2); font-weight: 400; font-variant-numeric: tabular-nums; }
 ol.pass-lines .pl-mark { display: flex; align-items: center; height: 1.5em; }
+/* the number-less variant (`ol.pass-lines.no-n`, D_SHARED.passLines {noNum}): for a list that is not the order of work (a cost
+   list: a list that starts at 2 reads as a missing line). Two columns: mark · name and end slot. A line with no mark keeps
+   the mark's empty place so the names still start on one line. */
+ol.pass-lines.no-n > li { grid-template-columns: 16px minmax(0, 1fr); }
 /* the name and the end slot side by side; the end slot drops under the name when it does not fit (a phone) */
 ol.pass-lines .pl-body { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 12px; min-width: 0; }
 ol.pass-lines .pl-name { min-width: 0; font-weight: 700; color: var(--ink); }

@@ -48,10 +48,13 @@
     const method = dts.find((x) => x.textContent.trim() === S.t('admin.method'));
     if (method) {
       const dd = method.nextElementSibling;
-      if (it.black) { dd.textContent = S.t('process.finishOnly'); d(dd, 'method'); }
+      if (it.black) { method.textContent = S.t('job.method.fin'); d(method, 'method'); dd.textContent = S.t('process.finishOnly'); d(dd, 'method'); }
       else dd.append(' ', d(el('<span>' + esc(S.t('process.withFinish')) + '</span>'), 'method'));
     }
     if (it.black) {
+      // a piece with no ink: its size row keeps the values (size, pixels, DPI) and says what the size is (16.1 point 3)
+      const sizeDt = dts.find((x) => /px|dpi/i.test((x.nextElementSibling || {}).textContent || '') && x !== method);
+      if (sizeDt) { sizeDt.textContent = S.t('job.size.noInk'); d(sizeDt, 'size'); }
       const cdd = dts[0].nextElementSibling;
       cdd.append(d(el('<div class="muted small">' + esc(S.t('paper.blackcard.help')) + '</div>'), 'paper'));
       cdd.after(...row(S.t('job.blank'), esc(S.t('job.blank.name')) + '<div class="muted small">' + esc(S.t('job.blank.ours')) + '</div>', 'blank'));
@@ -134,9 +137,15 @@
     const going = o.step ? o.step.going : it.passes;
     const lines = it.work.filter((w) => w.pass).map((w) => (going.includes(w.pass) ? { n: w.n, pass: w.pass, end: S.tailHtml(w.tail) } : { n: w.n, pass: w.pass, muted: true, end: esc(S.t('send.doneStep', { n: S.num(o.step.done) })) }));
     let printN = 0;
+    let refChip = null;
     if (it.black || o.step) {
       // a black folder (no ink) or a finishes step: no print ticks. On a black folder the guide is the list's first line.
-      ticks.remove();
+      // The customer's design preview stays: one tick chip (today's own) under its own small heading (16.1 point 2).
+      if (it.black) {
+        refChip = [...ticks.querySelectorAll('label')].find((l) => /preview/.test(l.querySelector('input').value)) || null;
+        if (refChip) refChip.querySelector('input').checked = !o.noPreview;
+      }
+      if (refChip) { ticks.innerHTML = ''; ticks.append(refChip); } else ticks.remove();
       if (it.black) lines.unshift({ n: null, name: S.t('job.foldGuide') });
       ff.append(d(el('<p class="q-pick-fh">' + esc(S.t(it.black ? 'send.grp.always' : 'send.grp.finish')) + '</p>'), 'grp'));
     } else {
@@ -145,8 +154,14 @@
       ff.append(d(el('<p class="q-pick-fh da-grp2">' + esc(S.t('send.grp.finish')) + '</p>'), 'grp'));
     }
     ff.append(d(el(S.passLines(lines, { label: S.t(it.black ? 'send.grp.always' : 'send.grp.finish') })), 'files'));
-    // (no count line on a black folder: the spec's count words split “print + finish” and have no word for the guide: notes-da.md)
-    if (!it.black) {
+    if (it.black) {
+      // under the list: the preview chip with its small heading, then the count (the guide and the preview count as files)
+      ff.append(d(el('<p class="q-pick-fh da-grp2">' + esc(S.t('send.grp.ref')) + '</p>'), 'grp'));
+      if (refChip) ff.append(ticks);
+      const prev = !!refChip && refChip.querySelector('input').checked;
+      const n = going.length + 1 + (prev ? 1 : 0);
+      ff.append(d(el('<p class="small da-count">' + esc(S.counted('send.count', n, { split: S.t(prev ? 'send.count.splitBlack' : 'send.count.splitBlackNoPrev', { f: S.num(going.length) }) })) + '</p>'), 'count'));
+    } else {
       const n = printN + going.length;
       ff.append(d(el('<p class="small da-count">' + esc(n > 2 ? S.counted('send.count', n, { split: S.t('send.count.split', { p: S.num(printN), f: S.num(going.length) }) }) : S.counted('send.count', n)) + '</p>'), 'count'));
     }

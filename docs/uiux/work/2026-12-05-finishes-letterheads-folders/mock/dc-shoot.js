@@ -311,8 +311,9 @@ const KINDS = {
     await page.waitForTimeout(500);
     await page.evaluate((o) => window.DC.jobDialog(o), { orderNo: 1047, key: 'A' });
     if (f.w < 500) {
-      // the true phone screen: the dialog scrolls inside itself; shown at its end, the total above the buttons
-      await page.evaluate(() => { const d = document.querySelector('dialog[open]'); d.scrollTop = d.scrollHeight; });
+      // the true phone screen: the dialog scrolls inside itself; shown from its top, so that the fixed foot (the total and the
+      // two buttons) is seen staying in view while the lines run on under it (16.3 point 18)
+      await page.evaluate(() => { const d = document.querySelector('dialog[open]'); d.scrollTop = 0; });
       await save(page, name(f), { need: ['[data-d="job-lines"]', '[data-d="job-total"]'] });
       // and the whole dialog in one picture (the screen grown until it does not scroll)
       if (ALL) {
@@ -338,10 +339,10 @@ const KINDS = {
   },
   /** The item's page (and, for the roles that have them, today's form where the suppliers' prices are). */
   async whPage(browser, f) {
-    const page = await L.open(browser, { lang: f.lang, w: f.w, role: f.role, patch: whPatch({ reserved: C.card.need, mode: f.mode || '', en: f.lang === 'en' }) });
+    const page = await L.open(browser, { lang: f.lang, w: f.w, role: f.role, patch: whPatch({ reserved: Math.min(C.card.need, C.card.shelfQty), mode: f.mode || '', en: f.lang === 'en' }) });   // held = what the shelf can hold (16.3 point 17)
     await openCard(page);
     await ready(page);
-    await page.evaluate((o) => window.DC.whPage(o), { shelf: f.mode ? 0 : C.card.shelfQty, product: 'folder' });
+    await page.evaluate((o) => window.DC.whPage(o), { shelf: f.mode ? 0 : C.card.shelfQty, product: 'folder', short: f.mode ? 0 : Math.max(0, C.card.need - C.card.shelfQty) });
     await whole(page);
     await save(page, name(f), { need: ['[data-d="card-for"]', '[data-d="card-foil"]'] });
     if (f.form && ALL) {

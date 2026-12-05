@@ -271,9 +271,9 @@
     if (halves[1]) halves[1].textContent = t('finish.layer');
     // the note slot
     const note = $('gloss-note');
-    const words = o.note === 'print' ? [t('finish.printNote'), ''] : o.note === 'empty' ? [t('finish.empty'), t('finish.follows')] : null;
+    const words = o.note === 'print' ? [t('finish.printNote'), ''] : o.note === 'empty' ? [t('finish.empty'), window.innerWidth <= 900 ? '' : t('finish.follows')] : null;   // ux 16.1: finish.follows on a computer only
     note.hidden = !words;
-    note.innerHTML = words ? (o.note === 'print' ? P.esc(words[0]) : '<b>' + P.esc(words[0]) + '</b><br>' + P.esc(words[1])) : '';
+    note.innerHTML = words ? (o.note === 'print' ? P.esc(words[0]) : '<b>' + P.esc(words[0]) + '</b>' + (words[1] ? '<br>' + P.esc(words[1]) : '')) : '';
     // the chip in the pill's row
     document.querySelectorAll('.finish-chip').forEach((x) => x.remove());
     if (o.chip) document.querySelector('.stage-bar').insertAdjacentHTML('beforeend', '<button type="button" class="finish-chip">' + P.esc(t('finish.chip', { count: D.finishCount(o.chip.count, S.lang), price: D.money(o.chip.price, S.lang) })) + '</button>');

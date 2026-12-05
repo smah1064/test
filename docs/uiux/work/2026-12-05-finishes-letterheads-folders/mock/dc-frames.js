@@ -156,7 +156,8 @@
     const P = root.POD;
     let parts = P.t('acc.parts', { blank: money(o.parts.blank), print: '\u0001', other: money(o.parts.other) });
     parts = o.black ? parts.replace(/\S+ \u0001/, t('acc.partsCutFold', { v: money(o.parts.print) })) : parts.replace('\u0001', money(o.parts.print));
-    const src = small.textContent.slice(small.textContent.lastIndexOf('('));
+    // sent and charged: the printing and the finishes are one charge, so the source reads so (16.3 point 16)
+    const src = o.state === 'charged' && !o.black ? '(' + t('acc.src.houseFin') + ')' : small.textContent.slice(small.textContent.lastIndexOf('('));
     small.innerHTML = esc(P.t('acc.realCostItem') + sep() + parts) + ' <span data-d="finish-part">' + esc(t('acc.partsFinish', { v: money(sum) })) + '</span> ' + esc(src);
     // the fold
     const who = '<bdi>' + esc(makerName(o.maker)) + '</bdi>';
@@ -166,7 +167,7 @@
       end: none.includes(w.pass) ? tag('amber', 'fin.j.noPrice') + ' <button type="button" class="link-btn">' + esc(t('acc.fin.setPrice')) + '</button>' : '<span class="dc-amt">' + esc(money(w.makerPrice)) + '</span>' }));
     if (o.redo === 'house') passes.forEach((w) => lines.push({ n: w.n, pass: w.pass, sub: who, end: tag('red', 'fin.j.redo') + ' <span class="dc-amt">' + esc(money(0)) + '</span>' }));
     const fold = html('<details class="na-fold dc-cost-fold" data-d="finish-costs"' + (o.open ? ' open' : '') + '><summary>' + esc(S.counted('acc.fin.title', passes.length)) + '</summary><div class="in">' +
-      S.passLines(lines, { cls: 'dc-cost-lines', label: S.counted('acc.fin.title', passes.length) }) + '</div></details>');
+      S.passLines(lines, { cls: 'dc-cost-lines', noNum: true, label: S.counted('acc.fin.title', passes.length) }) + '</div></details>');
     line.insertAdjacentElement('afterend', fold);
     return { sum, lines: lines.length };
   }
@@ -198,6 +199,11 @@
     const live = $('[data-live]', f);
     live.setAttribute('data-d', 'job-total');
     live.innerHTML = '<div class="fin-totals"><div class="t"><span>' + esc(t('fin.j.total')) + '</span><b class="fin-amt">' + esc(money(total)) + '</b></div></div>';
+    // the fixed foot (16.3 point 18): the total and the two buttons stay in view; the lines scroll above them
+    const acts = $('.acts', f);
+    const foot = html('<div class="dc-jfoot" data-d="job-foot"></div>');
+    live.before(foot);
+    foot.append(live, acts);
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     return { total, lines: work.length };
   }
@@ -235,6 +241,11 @@
     const nums = $('.wnums', page) || $('.whead', page);
     const lines = rule('🔗', t('wh.blackcard.for', { product: productName(o.product || 'folder') }), 'card-for') + rule('ℹ️', t('wh.blackcard.foil'), 'card-foil');
     if ($('.wnums', page)) nums.insertAdjacentHTML('beforebegin', lines); else nums.insertAdjacentHTML('afterend', lines);
+    // the held count never reads negative: the shelf holds what it can, and one line says how many the paid orders still lack
+    if (o.short) {
+      const n = $('.wnums', page) || nums;
+      n.insertAdjacentHTML('afterend', '<p class="dc-short" data-d="card-short" role="status">' + esc(t('wh.items.short', { n: num(o.short) })) + '</p>');
+    }
     return page;
   }
   /** Today's «عدّل» form of the item (where the suppliers' prices live today): the unit's choice reads the card. */

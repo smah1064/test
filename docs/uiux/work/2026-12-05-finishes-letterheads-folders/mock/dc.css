@@ -51,3 +51,12 @@
    for a long `.whm .rule` (admin-warehouse-in.css:100, admin-warehouse-count.css:30), which the item's page lacks ---- */
 .whm .rule[data-d] { flex-wrap: nowrap; align-items: flex-start; }
 .whm .rule[data-d] > span:last-child { min-width: 0; }
+
+/* the job dialog's fixed foot (16.3 point 18; same idea as today's `.gift-dlg .acts`): «الإجمالي» and the two buttons stay in
+   view while the lines scroll above. The dialog has 20 px of padding, so the foot reaches its edges with negative margins. */
+.dc-jfoot { position: sticky; bottom: 0; z-index: 2; margin: 12px -20px -20px; padding: 10px 20px calc(14px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid var(--line); display: grid; gap: 10px; }
+.dc-jfoot .fin-live { margin: 0; }
+.dc-jfoot .fin-totals { margin: 0; }
+.dc-jfoot .acts .btn { flex: 1 1 0; }
+/* the held-card shortage line (16.3 point 17): today's neutral small ink, no new colour */
+.dc-short { margin: 8px 0 0; font-size: 14px; color: var(--ink); font-weight: 600; }

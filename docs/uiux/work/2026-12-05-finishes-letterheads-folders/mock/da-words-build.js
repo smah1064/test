@@ -26,6 +26,9 @@ for (const c of rows) {
   if (words[key] && (words[key][0] !== en || words[key][1] !== ar)) console.warn('two wordings for ' + key + ': kept the first');
   if (!words[key]) words[key] = [en, ar];
 }
+// words the spec gives in a sentence of section 16, not in a table: read from the sentence, never typed here
+const prose = /`acc\.src\.house` with finishes in the same charge: \u201c([^\u201d]+)\u201d \/ \u00ab([^\u00bb]+)\u00bb/.exec(spec.replace(/\s*\n\s*/g, ' '));
+if (prose) words['acc.src.houseFin'] = [prose[1], prose[2]]; else console.warn('acc.src.houseFin: the spec sentence was not found');
 const keys = Object.keys(words).sort();
 const block = '  const WORDS = {\n' + keys.map((k) => '    ' + JSON.stringify(k) + ': ' + JSON.stringify(words[k]).replace(/\u200e/g, '\\u200e')).join(',\n') + '\n  };';
 const file = path.join(HERE, 'd-shared.js');

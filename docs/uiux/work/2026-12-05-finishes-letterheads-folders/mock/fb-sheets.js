@@ -51,8 +51,7 @@
       title: ['f29: A stop at add to cart; a part waiting for its finish; warnings only', 'f29: حاجة لازم تتصلّح قبل السلة، جزء مستنّي تشطيبه، وتنبيهات بس'],
       shots: [
         { img: 'f29-ar-360-1-stop', cap: ['1. A stop: no dialog. The Finishes layer opens, the part is selected in the red dashed outline, the red toast, the chip red.', '١. حاجة لازم تتصلّح: من غير سؤال. طبقة التشطيبات بتفتح، والجزء متحدّد بالخط الأحمر المتقطّع، رسالة حمرا، والشارة حمرا.'] },
-        { img: 'f29-ar-360-2-waiting', cap: ['2a. As the spec has it: a new finish-only shape waits in the same outline, the row open, the line in the note slot (it lies over the head of the design).', '٢أ. زي المواصفة: شكل جديد تشطيب بس مستنّي بنفس الخط، الصف مفتوح، والسطر في مكان الملاحظة (بيغطّي راس التصميم).'] },
-        { img: 'f29-ar-360-2b-waiting-line', cap: ['2b. Not in the spec, for the UX designer to choose: the same line as the one line under the cards.', '٢ب. مش في المواصفة، اقتراح لمصمّم التجربة: نفس السطر تحت الكروت.'] },
+        { img: 'f29-ar-360-2b-waiting-line', cap: ['2. A new finish-only shape waits in the same outline, with a light fill; the line is the one under the cards.', '٢. شكل جديد تشطيب بس مستنّي بنفس الخط ومعاه تعبئة خفيفة، والسطر هو اللي تحت الكروت.'] },
         { img: 'f29-ar-360-3-ask', cap: ['3. Warnings only: today\'s “please check” dialog with the finish lines.', '٣. تنبيهات بس: سؤال «من فضلك راجع قبل الطلب» بتاع النهارده وفيه سطور التشطيبات.'] }
       ]
     },

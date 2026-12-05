@@ -53,7 +53,7 @@ const twoSteps = (state) => (item, house) => ({
 });
 
 // ---------- the frames ----------
-const NOUR_A = { sum: 11200, print: 4500, fin: 6700, missing: ['raisedfoil-silver', 'hotfoil-holo'] };   // 4,500 + 1,500 + 2,300 + 2,900; two passes with no price
+const NOUR_A = { sum: 14100, print: 4500, fin: 9600, missing: ['hotfoil-holo'] };   // 4,500 + (1,500 + 2,300 + 2,900 + 2,900); one pass with no price (spec 16.1 point 6)
 const OTHERS = [{ maker: 'alsalam', kinds: ['hotfoil'] }];
 const FRAMES = [
   // (a) the job card

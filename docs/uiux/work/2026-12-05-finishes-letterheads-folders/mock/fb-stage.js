@@ -82,7 +82,8 @@
     };
     // the stop outline: today's own numbers (editor.js, "Elements with print problems get a red outline")
     cx.setLineDash([4, 3]); cx.lineWidth = 2; cx.strokeStyle = 'rgba(224, 49, 49, .95)';
-    (S.stop || []).forEach((id) => { const b = boxOf(id); if (b) cx.strokeRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6); });
+    (S.stop || []).forEach((id) => { const b = boxOf(id); if (!b) return; if ((S.waiting || []).indexOf(id) >= 0) { cx.save(); cx.fillStyle = 'rgba(214,69,31,.08)'; cx.fillRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6); cx.restore(); }   // a part waiting for its finish: a fill inside the outline (ds-check 8.2, no new colour)
+      cx.strokeRect(b.x - 3, b.y - 3, b.w + 6, b.h + 6); });
     // a finish's parts marked from the list: the selection's own line (the editor's borderColor, 1.5 px), without handles
     cx.setLineDash([]); cx.lineWidth = 1.5; cx.strokeStyle = '#ca3d1a';
     (S.marked || []).forEach((id) => { const b = boxOf(id); if (b) cx.strokeRect(b.x - 5, b.y - 5, b.w + 10, b.h + 10); });
@@ -218,16 +219,16 @@
       const cs = d.cases.under;
       let html = '<div class="field gloss-field fb-finish-field"><label id="fb-finish-label">' + esc(t('finish.words')) + '</label>';
       if (o.state === 'min') {
-        html += P.rows({ lang, prices, min }) +
-          '<p class="gloss-why" role="status">' + esc(t('finish.minWhy.' + u, { n: n(min) })) + (o.kept ? ' ' + esc(t('finish.kept', { count: D.finishCount(o.kept.count, lang) })) : '') + '</p>' +
-          '<button type="button" class="btn btn-block fb-wide">' + esc(t('finish.minGo.' + u, { n: n(cs.goTo), price: money(cs.goPrice) })) + '</button>';
+        // what she can do comes first (ux 16.2): the reason and the button to the minimum, then the rows
+        html += '<p class="gloss-why" role="status">' + esc(t('finish.minWhy.' + u, { n: n(min) })) + (o.kept ? ' ' + esc(t('finish.kept', { count: D.finishCount(o.kept.count, lang) })) : '') + '</p>' +
+          '<button type="button" class="btn btn-block fb-wide">' + esc(t('finish.minGo.' + u, { n: n(cs.goTo), price: money(cs.goPrice) })) + '</button>' + P.rows({ lang, prices, min });
       } else {
         if (o.kept) html += '<div class="notice fb-kept" role="status"><p>' + esc(t('finish.kept', { count: D.finishCount(o.kept.count, lang) })) + '</p>' +
           '<button type="button" class="btn btn-primary">' + esc(t('finish.kept.back', { price: money(o.kept.price) })) + '</button><button type="button" class="btn">' + esc(t('finish.kept.drop')) + '</button></div>';
-        html += P.rows({ lang, prices, used: o.used }) +
-          (o.used ? '<p class="fb-sum">' + esc(t('finish.sum', { count: n(o.sum.count), price: money(o.sum.price) })) + '</p>' : '') +
+        html += '<button type="button" class="btn fb-wide">' + esc(t('finish.go')) + '</button>' + P.rows({ lang, prices, used: o.used }) +
+          (o.used ? P.sum({ lang, count: o.sum.count, price: o.sum.price }) : '') +
           '<p class="gloss-help">' + esc(t('finish.rowHelp')) + '</p>' +
-          '<button type="button" class="btn fb-wide">' + esc(t('finish.go')) + '</button><p class="gloss-days" role="status">' + esc(t('gloss.days')) + '</p>';
+          '<p class="gloss-days" role="status">' + esc(t('gloss.days')) + '</p>';
       }
       $('prod-options').insertAdjacentHTML('beforeend', html + '</div>');
     },
@@ -281,13 +282,7 @@
       const rows = where === 'sheet' ? all : all.slice().sort((a, b) => rank[b.level] - rank[a.level] || b.pct - a.pct).slice(0, 1);
       const m = D.letterhead.meter;
       const worst = rows.reduce((w, r) => (rank[r.level] > rank[w] ? r.level : w), 'none');
-      const html = rows.map((r) => {
-        const shown = r.pct > 0 && r.pct < 1 ? 1 : Math.round(r.pct);
-        const text = t('finish.meter', { finish: D.t(D.finishes[r.finish].name, lang), pct: POD.num(shown), side: r.side });
-        const tag = r.level === 'ok' ? t('gloss.meter.ok') : r.level === 'warn' ? t('finish.meter.warnTag') : r.level === 'stop' ? t('finish.meter.stopTag') : '';
-        return '<div class="gm-row"><span class="finish-named">' + P.mark(r.pass) + '<span class="gm-text">' + esc(text) + '</span></span>' + (tag ? '<span class="gm-tag ' + (r.level === 'ok' ? '' : r.level) + '">' + esc(tag) + '</span>' : '') + '</div>' +
-          '<div class="gm-track" aria-hidden="true"><span class="gm-fill ' + (r.level === 'ok' || r.level === 'none' ? '' : r.level) + '" style="width:' + Math.min(100, r.pct) + '%"></span><i class="gm-tick" style="inset-inline-start:' + m.warnPct + '%"></i><i class="gm-tick" style="inset-inline-start:' + m.stopPct + '%"></i></div>';
-      }).join('');
+      const html = rows.map((r) => P.meterRow({ lang, finish: r.finish, pass: r.pass, pct: r.pct, side: r.side, warnPct: m.warnPct, stopPct: m.stopPct, level: r.level })).join('');   // the shared row (ds-check 8.2 row 1)
       const el = document.createElement('div');
       el.id = 'fb-meter';
       el.className = 'gloss-meter ' + (worst === 'none' || worst === 'ok' ? '' : worst + ' ') + (where === 'sheet' ? 'in-sheet' : where === 'panel' ? 'in-panel' : 'on-stage');
