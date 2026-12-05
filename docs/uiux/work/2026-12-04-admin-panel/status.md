@@ -306,3 +306,8 @@ Management: "Yes for all except that the team work is only for 50 egp not 100 (o
 - Live branch at `0147036` (raised gloss #306 first build file, switched off; the 3D back fix), merged into `uiux/design-work`. #252 unchanged. No new `[DESIGN]` issue.
 - Re-check of the live gloss build on local copies with gloss switched on: reports `../2026-12-05-raised-gloss/recheck/live-0147036-A.md` (editor) and `-B.md` (preview, proof, cart, dashboard). Matches; no high; 3 medium (all the «editor» chat's: dialog buttons under 44 px at 360, check sheet order meter/legend/list, the selection bar over the meter); 10 low. Management asked whether to send them on #306; nothing sent yet.
 - Three small dashboard pictures (`../2026-12-05-three-small-pictures/`): Management said "Dont wait for the reset" and "Dont stop" (no stop at 95%). Spec, design-system check, first drawing, consistency check, QA verdict (pass with fixes), rulings 1 to 10, cards drafted; one combined redraw is running.
+
+## 5 Dec, 14:54 Cairo: the gloss re-check sent; the three small pictures approved
+
+- Management: "Yes for all" to the three-picture sheet (R1, R2, R3a, R3b; sent to him 14:50 Cairo) and to sending the 13 gloss re-check notes. The notes are on #306 (comment 7438302930).
+- The build note for the three small pictures is being written (`../2026-12-05-three-small-pictures/handoff.md`), then checked, then he is asked "send it?". For the main chat.
