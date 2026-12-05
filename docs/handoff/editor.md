@@ -325,6 +325,11 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    the owner approves the picture on #306; meanwhile read the research and plan how the gloss layer fits the editor
    (it follows the embroidery layer's pattern: a Print / Gloss switch per side, a linked twin per object, a black mask
    page per glossed side in the print files). It stays switched off for customers until the owner confirms a printer.
+   *Status (5 Dec 2026, the «editor» chat):* the first build file is built on `claude/intelligent-davinci-ku8fg7` and
+   goes out with its `[MERGE]` (`docs/editor/raised-gloss.md`). The second build file (#306 comment "Approved design
+   for #306, second sheet…": the matte black card, "let our team place the gloss", C1 and C2) is approved; its editor
+   parts E1 to E10 come next. The main chat built its M7 and M9 (black's data and switch, the team's fee) and waits for
+   the first `[MERGE]` before M1 to M6.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

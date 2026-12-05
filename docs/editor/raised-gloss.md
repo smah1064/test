@@ -20,8 +20,8 @@ Management decides when it goes live; until then customers see nothing of it and
 | Extra days | **"B"** (about 05:25 Cairo): no extra days | The line under the option says only «بينتج مخصوص ليك.»; no days setting exists |
 | Name (G6) | «لمعة بارزة 3D», with «سبوت يو في بارز» under it | Option name and its second line |
 | Soft-touch lamination (G5) | later, after the printer's test | Matte only now; the allowed laminations are data (`gloss-rules.js`) |
-| Matte black card (G3) | "from launch", but its picture comes first | **Not built.** Waiting for its picture |
-| "Let our team place the gloss" (G4) | yes, picture first | **Not built.** Waiting for its picture |
+| Matte black card (G3) | "from launch", but its picture comes first; then (second sheet, B1) "It will be black card printed on white paper . But i dont need this sentence" | Picture approved (second sheet). The main chat built its data, switched off (M7, M9: `BIZCARD_PAPERS`, `paperPrice`, the colour switch in «المنتجات»). The editor's parts (E1 to E5) are **not built yet**: next, after this feature's first `[MERGE]` |
+| "Let our team place the gloss" (G4) | yes, picture first; then (second sheet) "Yes for all except that the team work is only for 50 egp not 100 (ofcourse can be changed from admin panel)" | Picture approved (second sheet). The main chat built the fee as data (`glossTeamFee`, EGP 50, Management's stored amount wins); `src/gloss.js` `forShop` hides it while gloss is off. The editor's parts (E6 to E8) are **not built yet** |
 | Switched off until a printer is confirmed | (comments before the build file) | One switch, off by default (below) |
 | Editor features are coded by the «editor» chat | his rule of 5 Dec (about 05:50 Cairo) | Shared files come as `// ed:` wiring for the main chat to review |
 
@@ -31,8 +31,9 @@ One setting, read at start, **off by default**: `RAISED_GLOSS=on` in the server'
 `createApp({ raisedGloss: true })` in tests (`src/gloss.js` `enabled()`). No dashboard control: that would be a new
 screen, which needs a picture first (build file question 1, answered on #306).
 
-- **Off:** `/api/products` sends the products without the `gloss` option and without `raisedGloss`, so no page can
-  show any word of it (`gloss.forShop`). The design route and the share route refuse a gloss choice (`badOption`) and
+- **Off:** `/api/products` sends the products without the `gloss` option, without `raisedGloss` and without the team's
+  gloss fee (`glossTeamFee`, `glossTeamFeeDefault`: the main chat's M7, second sheet), so no page can show any word or
+  price of it (`gloss.forShop`). The design route and the share route refuse a gloss choice (`badOption`) and
   any gloss layer (`unknownSide`), so an old link or a hand-made request cannot order it. Old designs and orders are
   byte-for-byte unchanged: the option has no `keepDefault`, so «من غير لمعة» is never saved.
 - **On:** the editor shows the option on the products that have it (the editor itself has no switch: if the served
@@ -307,12 +308,19 @@ The research's spec (#306, "The printer gets one black mask page per glossed sid
   glosses and cuts; a step of its own would bring the sheets back to us cut or uncut between steps. The order of work is
   in the job text instead (research point 8, read as a job-sheet step).
 
-## Not built (each needs its picture first)
+## Not built
 
-The matte black card (G3); "let our team place the gloss" (G4); everything under "Not drawn yet" in the build file
-(a ready design with gloss placed; turning gloss off with parts glossed; gloss-only text; the thin-line, shadow and
-"gloss over a photo" checks; holes, tassels, staples, spines; folders; soft-touch; the other 17 products); the
-view-only share link shows the design as printed, without the tint, until it has its own picture (answered on #306).
+**Approved, next (the second build file, #306 comment "Approved design for #306, second sheet…", owner's yes 5 Dec):**
+the editor's parts E1 to E10: the black swatch and its price (E1), the locked black background (E2), the dark-ink
+warning on cards (E3), the gloss marks on black (E4), the 3D preview on black (E5), "Who places the gloss?" (E6), the
+one-picture box (E7), the team's shop-edit session (E8), the ready-design tag and banner (C1, E9), the turn-off and
+both-to-front dialogs (C2, E10). Built after this feature's first `[MERGE]`; the main chat waits for that `[MERGE]` before
+its own parts (M1 to M6).
+
+**Each needs its picture first:** everything else under "Not drawn yet" in the first build file (gloss-only text; the
+thin-line, shadow and "gloss over a photo" checks; holes, tassels, staples, spines; folders; soft-touch; the other 17
+products); the view-only share link shows the design as printed, without the tint, until it has its own picture
+(answered on #306).
 
 ## Where the code is
 
