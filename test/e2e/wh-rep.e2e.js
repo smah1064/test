@@ -245,3 +245,43 @@ test('the storekeeper: no stock value and no money; on a phone nothing goes side
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });
+
+test('#282 F23: in English at 1366 every report fits the screen for Management (nothing sideways), with one place and with three; the item card at 360 too', async () => {
+  const sideways = async (page, where) => {
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const culprits = wide > 1 ? await page.$$eval('#wh-root *', (els) => els.filter((e) => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1).slice(0, 5).map((e) => `${e.tagName}.${e.className}`)) : [];
+    assert.ok(wide <= 1, `${where}: ${wide}px sideways (${culprits.join(', ')})`);
+  };
+  for (const more of [false, true]) {
+    if (more) {
+      // Two more places with long English names, and pieces on the way between two of them: the value report's
+      // columns (a column per place, «في الطريق», «عند المطابع والورش», the total) were 103 px wider than 1366.
+      const a = await asOwner('/api/admin/warehouse/places', 'POST', { name: 'Nasr City branch store and showroom', address: '12 Abbas El Akkad St' });
+      await asOwner('/api/admin/warehouse/places', 'POST', { name: 'Sheikh Zayed warehouse number two', address: 'Beverly Hills' });
+      const main = a.list.find((x) => x.production).id;
+      await asOwner('/api/admin/warehouse/transfers', 'POST', { from: main, to: a.added, lines: [{ materialId: ids.tee.id, variantId: 'white|M', qty: 2 }] });
+    }
+    const { ctx, page } = await open({ lang: 'en' });
+    for (const id of ['value', 'moves', 'ws', 'slow', 'sheet']) {
+      if (!(await page.$(`#wh-root [data-wh-rep="${id}"]`))) continue;
+      await report(page, id);
+      await sideways(page, `${more ? 'three places' : 'one place'}, ${id}`);
+    }
+    if (more) {
+      // (The table fits first: a column's name breaks between its words; it scrolls inside its card only past that.)
+      await report(page, 'value');
+      const fits = await page.$$eval('#wh-root [data-wh-rep-card="value"] .wh-rep-sec table.wt', (ts) => ts.map((x) => Math.round(x.getBoundingClientRect().width - x.parentElement.clientWidth)));
+      assert.ok(fits.length === 2 && fits.every((d) => d <= 1), `the value tables fit their card: ${fits}`);
+    }
+    assert.deepStrictEqual(page.errors, []);
+    await ctx.close();
+  }
+  // The item card on a phone, in English, with the three places.
+  const { ctx, page } = await open({ lang: 'en', width: 360 });
+  await page.click('#wh-root [data-wh-view="items"]');
+  await page.click(`#wh-root [data-wh-item="${ids.tee.id}"]`);
+  await page.waitForSelector('#wh-root .itp-pcards');
+  await sideways(page, 'the item card at 360');
+  assert.deepStrictEqual(page.errors, []);
+  await ctx.close();
+});

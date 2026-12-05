@@ -18,7 +18,8 @@
  * Stage 1: the warehouse's home and its stock items (GET), adding and changing a stock item and its supply mode,
  * Management's ticks for the storekeeper and the Operations cover, the first count.
  * Stage 2: receipt notes and matching a bill to one (src/wh-receive.js); what paid orders reserve, «مستني الخامة السادة», issue
- * to production and «اتصرف بدون إذن», bulk issue, the «to buy» list (src/wh-issue.js).
+ * to packing (#300: plain items only; a made job's blanks leave on the hand-over slip) and «اتصرف بدون إذن», bulk issue,
+ * the «to buy» list (src/wh-issue.js).
  *
  * Stage 2 deps: orders () (store.listOrders), waitsForPayment (order), useArgsOf (order, item) ({ pieces, sides,
  * atHouse }: what an item takes, as when it is done).
@@ -121,7 +122,6 @@ const WORDS = {
   whItemCode: { en: 'An item\'s code is up to 24 letters, digits, dots or dashes, e.g. S-DTF-60.', ar: 'كود الصنف لحد ٢٤ حرف إنجليزي أو رقم أو نقطة أو شرطة، مثلًا S-DTF-60.' },
   whItemCodeUsed: { en: 'Another stock item has that code.', ar: 'فيه صنف تاني بالكود ده.' },
   whIssueMany: { en: 'Choose the pieces to issue (50 at most on one note).', ar: 'اختار القطع اللي هتتصرف (٥٠ بالكتير في إذن واحد).' },
-  whTaker: { en: 'Choose who takes the pieces from the production people.', ar: 'اختار مين هيستلم القطع من ناس الإنتاج.' },
   whJob: { en: 'That job isn\'t one of this item\'s work plan.', ar: 'الشغلانة دي مش من خطة الشغل بتاعة القطعة دي.' },
   whPhotoNote: { en: 'Photos go with a receipt, a return from a printer or workshop or a waste note.', ar: 'الصور بتتحط على إذن استلام أو استلام من مطبعة أو ورشة أو إذن هالك.' },
   whTooManyPhotos: { en: 'Six photos at most on one note.', ar: 'ست صور بالكتير على الإذن الواحد.' },
@@ -201,12 +201,14 @@ const WORDS = {
   whTrCountSum: { en: '«{name}»: good, damaged and missing add up to what was sent ({sent}).', ar: '«{name}»: السليم والتالف والناقص لازم مجموعهم يساوي اللي اتبعت ({sent}).' },
   whTrGone: { en: 'That transfer isn\'t there any more.', ar: 'التحويل ده مش موجود.' },
   // (Phase 2, stage 3: every flow at its own place.)
+  // (#300: «صرف» is for packing only; a made job's blanks leave on the hand-over slip with the send.)
+  whIssueMade: { en: 'It is made at a printer or workshop: its blanks leave on the hand-over slip with “Send to printer or workshop”, not from “Issue”.', ar: 'دي بتتعمل عند مطبعة أو ورشة: خامتها السادة بتخرج على إيصال التسليم مع «إرسال للمطبعة/الورشة»، مش من «صرف».' },
   whIssueTwoPlaces: { en: 'These orders are issued from two different places. Issue each place\'s orders on their own note.', ar: 'الطلبات دي بتتصرف من مكانين مختلفين. اصرف طلبات كل مكان في إذن لوحده.' },
   whReadyElsewhere: { en: 'The ready-made piece is at {place}. Transfer it here first.', ar: 'القطعة الجاهزة في {place}. حوّلها هنا الأول.' },
   whPlacesRole: { en: 'Places are ticked for the storekeeper and the Operations cover only.', ar: 'الأماكن بتتعلّم لأمين المخزن وبديله من التشغيل بس.' },
 };
 // (Several orders on one issue note: the error names the order, W-67.)
-for (const k of ['whItemGone', 'whOrderCancelled', 'whNotPaid', 'whIssued', 'whNothingToIssue', 'whHandedOver']) WORDS[`${k}Order`] = { en: `Order {no}: ${WORDS[k].en}`, ar: `طلب {no}: ${WORDS[k].ar}` };
+for (const k of ['whItemGone', 'whOrderCancelled', 'whNotPaid', 'whIssued', 'whNothingToIssue', 'whHandedOver', 'whIssueMade']) WORDS[`${k}Order`] = { en: `Order {no}: ${WORDS[k].en}`, ar: `طلب {no}: ${WORDS[k].ar}` };
 const i18n = require('./i18n');
 Object.assign(i18n.MESSAGES, WORDS);
 
@@ -429,13 +431,21 @@ function mount(app, deps) {
     };
     // (Stage 3: the orders reserved at the places shown.)
     // (No printing in house, stage 2: an item whose blanks are on a slip waiting for «سلّم» is not one to issue.)
-    const here = { ...held, items: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length) };
+    // (#300: «صرف» is for packing only: plain items, and the returned ready-made pieces matching an order; a made job's
+    // blanks leave on the hand-over slip, so it is never counted here.)
+    const here = { ...held, items: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length && !whOut.madeJob(db, x.item)) };
+    const readyHere = readyItems(db, scope.at).filter((r) => !here.items.some((x) => x.item.id === r.itemId));
     const opened = wh.openedIds(db);
+    // (#282 F16: the number on «المطابع والورش»: the slips waiting there, each once: due back by today, waiting for
+    // «سلّم», or holding blanks of a job that came back (card 6, to count: F5).)
+    const today = day(new Date().toISOString());
+    const wsBack = backSlips(db, scope.at).map((x) => x.ho.id);
+    const wsTab = new Set([...whHouse.openHandovers(db).filter(inScope(scope.at)).filter((n) => n.due && n.due <= today).map((n) => n.id), ...whHouse.pendingSlips(db).filter(inScope(scope.at)).map((n) => n.id), ...wsBack]).size;
     res.json(view(req, {
       // (Stage 2: today's to-dos on the home screen.)
       todo: {
         toReceive: whIn.toReceive(db).length, waitingBill: whIn.waitingNotes(db).length,
-        toIssue: here.items.length, usedWithoutNote: whOut.usedWithoutNote(db).filter((x) => scope.at.includes(x.placeId || wh.MAIN)).length,
+        toIssue: here.items.length + readyHere.length, usedWithoutNote: whOut.usedWithoutNote(db).filter((x) => scope.at.includes(x.placeId || wh.MAIN)).length,
         // (No printing in house, picture ni-w2: jobs done with no slip at the places shown, and their pieces.)
         ...noSlipTodo(db, scope.at),
         waitingStock: [...whOut.waitingItems(db, held).keys()].filter((id) => here.items.some((x) => x.item.id === id)).length, toBuy: buy.lines.length,
@@ -446,6 +456,7 @@ function mount(app, deps) {
         workshopsDue: whHouse.openHandovers(db).filter(inScope(scope.at)).filter((n) => n.due && n.due <= day(new Date().toISOString())).length, gapsWaiting: whHouse.waitingGaps(db).length,
         // (No printing in house, stage 2, proposals 4 and 15: slips made with a send, waiting for this place's «سلّم».)
         toHand: whHouse.pendingSlips(db).filter(inScope(scope.at)).length,
+        wsBack: wsBack.length, wsTab,
         // (Stage 4: the counts open, what waits for Management, and the month's full count from 3 days before its end.
         // Phase 2: of the places shown.)
         ...countsTodo(db, scope.at),
@@ -916,7 +927,19 @@ function mount(app, deps) {
     res.json(view(req, {
       me: mine(req),
       where: whereFor(req, scope),
-      notes: notes.slice(-200).reverse().map((n) => ({ ...whIn.receiptView(db, n), partyName: partyName(n.partyId) })),
+      // (#294, card 22: what the row may offer this person: their own note, today's, matched, used, a correction open.)
+      notes: (() => {
+        const ix = whIn.noteIndex(db);
+        const fixes = openFixes(db);
+        const today = day(new Date().toISOString());
+        return notes.slice(-200).reverse().map((n) => {
+          const f = whIn.noteFacts(db, n, ix);
+          const own = ownNote(req, n);
+          const fx = own ? fixes.get(n.id) : null;
+          return { ...whIn.receiptView(db, n), partyName: partyName(n.partyId), own, sameDay: n.date === today, billMatched: f.billMatched, used: f.used,
+            ...(fx ? { fix: { id: fx.id, at: fx.at, summary: fx.summary } } : {}) };
+        });
+      })(),
       toReceive: whIn.toReceive(db).map(billRow),
       waitingBill: whIn.waitingNotes(db).filter(inScope(scope.at)).map((n) => ({ ...n, partyName: partyName(n.partyId) })),
       // (The bills a note may be counted against: this supplier's with pieces still on the way.)
@@ -935,7 +958,7 @@ function mount(app, deps) {
       const placeId = actAt(req, db, b.place);
       const r = whIn.cleanReceipt(db, b, { parties: parties(), productOf });
       if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
-      return whIn.applyReceipt(db, { ...r, date, at, by: whoName(req), newId: () => crypto.randomUUID(), placeId });
+      return whIn.applyReceipt(db, { ...r, date, at, by: whoName(req), byId: (req.adminWho && req.adminWho.id) || null, newId: () => crypto.randomUUID(), placeId });
     });
     const early = n.lines.reduce((x, l) => x + l.early, 0);
     const who = partyName(n.partyId);
@@ -961,6 +984,129 @@ function mount(app, deps) {
     const q = out.matched.reduce((x, l) => x + l.qty, 0);
     res.locals.summary = L(`Bill ${out.bill.no || ''} from ${who.en} matched to ${out.note.no}: ${q} piece${q === 1 ? '' : 's'}`, `فاتورة ${out.bill.no || ''} من ${who.ar} اتطابقت مع ${out.note.no}: ${arNum(q)} قطعة`);
     res.json(view(req, { note: { ...whIn.receiptView(store.db, out.note), partyName: who }, matched: out.matched }));
+  });
+
+  // ---------- #294 and card 22 (Management, 4 Dec 2026): a receipt note cancelled the same day, or corrected after ----------
+  // «الغي الإذن»: the person who recorded a receipt note cancels it the same day (Cairo's), while Finance hasn't matched
+  // a bill to it and none of its pieces was used: the quantities go back to what they were. «اطلب تصحيح»: on their own
+  // note from another day (not matched, nothing used), the right numbers and what went wrong go to Management as a
+  // team request («الموافقات», src/roles.js `approve: true`); his yes cancels the note and records a new one with the
+  // right numbers in their name (same supplier, same bill). The refusals' own words wait for their picture (card 22):
+  // until then today's generic line (`badRequest`), with the reason in `refused` for the tests.
+  const FIX_ACTION = 'POST /api/admin/warehouse/receipts/:id/fix';
+  const FIX_PATH = /^\/api\/admin\/warehouse\/receipts\/([^/?#]+)\/fix(?:[/?#]|$)/;
+  /** Each receipt note's correction still open in «الموافقات» (waiting, being applied, or approved and failed). */
+  const openFixes = (db = store.db) => {
+    const out = new Map();
+    for (const a of db.approvals || []) {
+      if (a.action !== FIX_ACTION || !['pending', 'applying', 'failed'].includes(a.status)) continue;
+      const m = FIX_PATH.exec(String(a.path || ''));
+      if (m) out.set(m[1], a);
+    }
+    return out;
+  };
+  /** The person's own note: recorded by them (their id; a note from before the id was kept: their name). */
+  const ownNote = (req, n) => {
+    const w = req.adminWho || {};
+    if (n.byId) return n.byId === w.id;
+    return Boolean(n.by) && n.by === whoName(req);
+  };
+  const refused = (reason) => Object.assign(new HttpError(409, 'badRequest'), { extra: { refused: reason } });
+  /** The receipt note asked about, when it is this person's own: 404, or 403 (another place, someone else's). */
+  const ownReceipt = (req, db) => {
+    const n = whIn.noteOf(db, String(req.params.id || ''));
+    if (!n) throw new HttpError(404, 'whReceiptGone');
+    seesPlace(req, notePlace(n));
+    if (!ownNote(req, n)) throw new HttpError(403, 'noPermission');
+    return n;
+  };
+  const MONTHS = {
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+  };
+  /** A day as people read it: "27 November" / «٢٧ نوفمبر» (the year only when it isn't this one). */
+  const dayWords = (d, l) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+    if (!m) return String(d || '');
+    const s = `${Number(m[3])} ${MONTHS[l][Number(m[2]) - 1]}${m[1] === day(new Date().toISOString()).slice(0, 4) ? '' : ` ${m[1]}`}`;
+    return l === 'ar' ? arNum(s) : s;
+  };
+  // (Data inside a line of the other language keeps its own order: the code left to right, a name in its own direction.)
+  const isoL = (s) => `⁦${s}⁩`;
+  const isoF = (s) => `⁨${s}⁩`;
+  /** «IN-0004، مورد المجات والزجاج، ٢٧ نوفمبر»: what a correction is about (the card's title after the label). */
+  const fixAbout = (n) => {
+    const who = partyName(n.partyId);
+    return L(`${isoL(n.no)}, ${isoF(who.en)}, ${dayWords(n.date, 'en')}`, `${isoL(n.no)}، ${isoF(who.ar)}، ${dayWords(n.date, 'ar')}`);
+  };
+  /** A line of a note for Management's card: «زمزمية مياه سادة · أبيض 750 مل» (as the warehouse's pages name it). */
+  const fixLineName = (x, l) => {
+    const m = stock.materialOf(store.db, x.materialId);
+    if (!m) return x.materialId;
+    const full = lineName(m, x.variantId, l);
+    if (full === m.name) return m.name;
+    const part = full.slice(m.name.length + 1);
+    return `${m.name}${l === 'ar' && (/[٠-٩]$/.test(m.name) || /^[٠-٩]/.test(part)) ? '، ' : ' · '}${part}`;
+  };
+  /**
+   * A correction checked (card 22): this person's own note, from another day, not cancelled, not matched, nothing of it
+   * used, no other correction of it open, and the numbers as cleanFix takes them. `already`: the same request sent
+   * again while it waits passes (the approvals queue answers it «مستني الإدارة بالفعل»).
+   */
+  const fixPlan = (req, db, { already = false } = {}) => {
+    // (Blind receiving can't be shown what was recorded: no correction until its own label is shown to the owner.)
+    if (!perms(req).has('wh.qty')) throw new HttpError(403, 'noPermission');
+    const n = ownReceipt(req, db);
+    const block = whIn.fixBlock(db, n, { today: day(new Date().toISOString()) });
+    if (block) throw refused(block);
+    const open = openFixes(db).get(n.id);
+    const w = req.adminWho || {};
+    if (open && open.id !== w.approvalId) {
+      const same = already && open.status === 'pending' && open.by && open.by.id === w.id && open.path === req.originalUrl.slice(0, 500)
+        && open.sameHash === crypto.createHash('sha256').update(JSON.stringify(req.body === undefined ? null : req.body)).digest('hex');
+      if (!same) throw refused('fixWaiting');
+    }
+    const r = whIn.cleanFix(db, n, req.body);
+    if (r.error) throw refused(r.reason);
+    return { n, lines: r.lines, why: r.why };
+  };
+  app.post('/api/admin/warehouse/receipts/:id/cancel', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const today = day(at);
+    lockCheck(today);
+    const n = store.mutate((db) => {
+      const note = ownReceipt(req, db);
+      const block = whIn.cancelBlock(db, note, { today });
+      if (block) throw refused(block);
+      return whIn.cancelReceipt(db, note, { at, date: today, by: whoName(req) });
+    });
+    const who = partyName(n.partyId);
+    res.locals.summary = L(`Cancelled receipt note ${n.no} from ${who.en}${atSaid(n, 'en')}, the quantities went back: ${linesSaid(n.lines, 'en')}`, `لغى إذن الاستلام ${n.no} من ${who.ar}${atSaid(n, 'ar')}، والكميات رجعت زي ما كانت: ${linesSaid(n.lines, 'ar')}`);
+    res.json(view(req, { note: { ...whIn.receiptView(store.db, n), partyName: who } }));
+  });
+  // A correction ({ no, lines: [{ materialId, variantId, qty }] (every line of the note), why }): it waits for Management
+  // (APPROVAL_CHECKS below); his yes runs it here. Management's own: at once.
+  app.post('/api/admin/warehouse/receipts/:id/fix', guard, express.json({ limit: '64kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const today = day(at);
+    lockCheck(today);
+    const w = req.adminWho || {};
+    const out = store.mutate((db) => {
+      const p = fixPlan(req, db);
+      // (Its pieces with no bill leave the books from the note's day: never in a closed month. The new note keeps the
+      // old one's day, unless that month is closed: then today.)
+      if (whIn.noteFacts(db, p.n).books) lockCheck(p.n.date);
+      let newDate = p.n.date;
+      try { lockCheck(newDate); } catch (e) { newDate = today; }
+      const about = fixAbout(p.n);
+      const r = whIn.applyFix(db, p.n, { lines: p.lines, why: p.why, at, date: today, newDate, by: whoName(req), byId: w.id || null,
+        approvedBy: w.approvalId ? String(w.approvedBy || 'owner') : null, approvalId: w.approvalId || null, newId: () => crypto.randomUUID() });
+      return { ...r, about };
+    });
+    const label = (roles.routeOf('POST', '/api/admin/warehouse/receipts/:id/fix') || {}).label || L('Correction of a receipt note', 'تصحيح إذن استلام');
+    res.locals.summary = L(`${label.en}: ${out.about.en}${out.made ? `; ${out.made.no} recorded in its place` : '; no new note'}`, `${label.ar}: ${out.about.ar}${out.made ? `؛ واتسجل مكانه ${out.made.no}` : '؛ ومفيش إذن جديد'}`);
+    const who = partyName(out.old.partyId);
+    res.json(view(req, { note: { ...whIn.receiptView(store.db, out.old), partyName: who }, made: out.made ? { ...whIn.receiptView(store.db, out.made), partyName: who } : null }));
   });
 
   // W-76: «المورد هيبعت الباقي» on a bill's shortage ({ materialId }): it leaves the books' «مستني منك»; the bill stays
@@ -989,18 +1135,22 @@ function mount(app, deps) {
     // (Phase 2, W-84: the orders reserved at the places shown; each says its place when there are several.)
     const scope = scopeFor(req);
     const several = places.several(db);
+    const row = (x) => ({ itemId: x.item.id, orderNo: x.order.number, orderedAt: x.order.createdAt, status: x.item.status, productName: itemName(x.order, x.item), lines: x.lines.map((l) => ({ materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty })), ...(several ? { placeId: x.place } : {}), ...(waiting.has(x.item.id) ? { waiting: waiting.get(x.item.id) } : {}) });
+    const here = held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length);
     res.json(view(req, {
       me: mine(req),
       where: whereFor(req, scope),
-      // (Paid items not issued yet, oldest order first; «مستني الخامة» when their share isn't on the shelf, with
-      // `elsewhere` when another of our places has it.)
-      toIssue: held.items.filter((x) => scope.at.includes(x.place) && !whHouse.pendingFor(db, x.item.id).length).map((x) => ({ itemId: x.item.id, orderNo: x.order.number, orderedAt: x.order.createdAt, status: x.item.status, productName: itemName(x.order, x.item), lines: x.lines.map((l) => ({ materialId: l.materialId, variantId: typeof l.variantId === 'string' ? l.variantId : '', qty: l.qty })), ...(several ? { placeId: x.place } : {}), ...(waiting.has(x.item.id) ? { waiting: waiting.get(x.item.id) } : {}) })),
+      // (Paid plain items not issued yet, oldest order first (#300: «صرف» is for packing only); «مستني الخامة» when
+      // their share isn't on the shelf, with `elsewhere` when another of our places has it.)
+      toIssue: here.filter((x) => !whOut.madeJob(db, x.item)).map(row),
+      // (#300: the made jobs holding blanks for their hand-over slip, never issued here: the production card says
+      // «مستني الخامة السادة» when their share isn't on the shelf, with no button.)
+      toSend: here.filter((x) => whOut.madeJob(db, x.item)).map(row),
       usedWithoutNote: whOut.usedWithoutNote(db).filter(inScope(scope.at)),
       noSlip: noSlipRows(db, scope.at), // (picture ni-w2: done with no slip, its own flag)
       // (The workshop brings their blank: nothing to issue for those lines, said on the card; W-67.)
-      house: whOut.houseBrings(db, openItems()).map((x) => { const f = store.findItem(x.itemId); return { ...x, productName: f ? itemName(f.order, f.item) : { en: '', ar: '' } }; }),
-      // (Who may take the pieces «استلم»: the production people; W-67.)
-      takers: takers(db).map((u) => ({ id: u.id, name: u.name || u.username })),
+      // (#300: `made`, a made job's: said on its production card, not on «صرف».)
+      house: whOut.houseBrings(db, openItems()).map((x) => { const f = store.findItem(x.itemId); return { ...x, productName: f ? itemName(f.order, f.item) : { en: '', ar: '' }, ...(f && whOut.madeJob(db, f.item) ? { made: true } : {}) }; }),
       notes: (db.stockNotes || []).filter((n) => n.type === 'issue' || n.type === 'bulk').filter(inScope(scope.at)).slice(-200).reverse().map(noteRow),
       bulkTo: whOut.BULK_TO,
       // (W-95: the printers and workshops production supplies go to, and what each holds from us now, to give back.)
@@ -1008,8 +1158,6 @@ function mount(app, deps) {
       suppliesOut: whOut.suppliesOut(db),
     }));
   });
-  /** Who may take issued pieces: the active staff who work in production (Operations). */
-  const takers = (db) => (db.staff || []).filter((u) => u.active !== false && roles.rolesOf(u).includes('operations'));
   const openItemFor = (itemId) => {
     const f = store.findItem(String(itemId || ''));
     if (!f) throw new HttpError(404, 'whItemGone');
@@ -1017,8 +1165,9 @@ function mount(app, deps) {
     if (waitsForPayment(f.order)) throw new HttpError(409, 'whNotPaid');
     return f;
   };
-  // Issue to production «إذن صرف»: { itemId } (from the production card) or { itemIds: [..] } (several orders on one
-  // note, the warehouse's list; W-67), with { to: 'printing'|'packing', takenBy: staff id } when said.
+  // Issue to packing «إذن صرف» (#300): { itemId } or { itemIds: [..] } (several orders on one note, the warehouse's
+  // list; W-67): plain items only, to our packing table. A made job is refused ('whIssueMade'): its blanks leave on the
+  // hand-over slip with the send. No «استلم» from production people any more (`takenBy` is not read).
   app.post('/api/admin/warehouse/issue', guard, express.json({ limit: '4kb' }), (req, res) => {
     const at = new Date().toISOString();
     const date = day(at);
@@ -1035,19 +1184,16 @@ function mount(app, deps) {
         throw new HttpError(e.status, `${e.key}Order`, { no: f ? f.order.number : id });
       }
     });
-    let takenBy = null;
-    if (b.takenBy) {
-      const u = takers(store.db).find((x) => x.id === String(b.takenBy));
-      if (!u) throw new HttpError(400, 'whTaker');
-      takenBy = u.name || u.username;
-    }
-    const to = whOut.ISSUE_TO.includes(b.to) ? b.to : '';
+    // (#300, F4: a made job's blank is never issued here, whatever was sent.)
+    const made = found.find((f) => whOut.madeJob(store.db, f.item));
+    if (made) throw many ? new HttpError(409, 'whIssueMadeOrder', { no: made.order.number }) : new HttpError(409, 'whIssueMade');
+    const to = 'packing';
     // (Phase 2, W-84: issued from the place the orders are reserved at, by someone who works there; one note, one place.)
     const from = new Set(found.map((f) => places.orderPlace(store.db, f.order)));
     if (from.size > 1) throw new HttpError(409, 'whIssueTwoPlaces');
     const r = store.mutate((db) => {
       worksHere(req, db, places.orderPlace(db, found[0].order));
-      const x = whOut.issueItems(db, { entries: found.map((f) => ({ order: f.order, item: f.item, args: useArgsOf(f.order, f.item) })), date, at, by: whoName(req), newId: () => crypto.randomUUID(), to, takenBy, productOf });
+      const x = whOut.issueItems(db, { entries: found.map((f) => ({ order: f.order, item: f.item, args: useArgsOf(f.order, f.item) })), date, at, by: whoName(req), newId: () => crypto.randomUUID(), to, productOf });
       // (#222: pieces held by waste waiting for Management: the message names the line and the notes.)
       if (x.error === 'whWasteHeld') throw fail(req, 409, x);
       if (x.error) throw many ? new HttpError(409, `${x.error}Order`, { no: x.orderNo }) : new HttpError(409, x.error);
@@ -1373,11 +1519,18 @@ function mount(app, deps) {
     // (Phase 2: the slips that went out from the places shown, and what came back to them.)
     const scope = scopeFor(req);
     const shown = inScope(scope.at);
+    // (Card 25, c06b: the jobs a slip's count can send on to the check, for the form's two lines; never for a blind
+    // count, which they would tell whether it is short.)
+    const goes = (n) => {
+      if (!perms(req).has('wh.qty')) return {};
+      const g = goesOf(db, n);
+      return g.length ? { goes: g } : {};
+    };
     res.json(view(req, {
       me: mine(req),
       where: whereFor(req, scope),
       // (Out now, the one due first first; «متأخر» once its day has passed.)
-      out: whHouse.openHandovers(db).filter(shown).map((n) => ({ ...hoRow(n), ...(n.due && n.due < today ? { overdue: true } : {}), ...(n.due === today ? { dueToday: true } : {}) }))
+      out: whHouse.openHandovers(db).filter(shown).map((n) => ({ ...hoRow(n), ...goes(n), ...(n.due && n.due < today ? { overdue: true } : {}), ...(n.due === today ? { dueToday: true } : {}) }))
         .sort((a, b) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || String(a.at).localeCompare(String(b.at))),
       gaps: whHouse.waitingGaps(db).map(backRow),
       // (Stage 2, proposals 4 and 15: slips made with a send, waiting for «سلّم» at the places shown; `canHand` when this
@@ -1475,7 +1628,8 @@ function mount(app, deps) {
    * (the place the blanks leave from: by default the place the first order is reserved at when the person works there,
    * else their own). Answers whether this person hands over (`canHand`: «wh.workshop» and the place is theirs) and who
    * (`hander`), the places (several only), and each job's lines: what it still takes (`need`), what the place's shelf has
-   * free (`shelf`: less waste waiting), what is reserved for it there (`reserved`), what goes on the slip by default
+   * (`shelf`, as the item's line shows it) and what of it waste waiting for Management holds (`wasteHeld`, #222: never on
+   * a slip; #282 point 6), what is reserved for it there (`reserved`), what goes on the slip by default
    * (`onSlip`: the shelf going to the jobs in the order sent), and when short (`short`), our other places that have it
    * free (`elsewhere`: a transfer or that place's own slip; proposal 4 is stage 2).
    * Stage 2 (proposals 4 and 15): whoever sends without the tick (or not working at that place) sees the block too: the
@@ -1495,11 +1649,14 @@ function mount(app, deps) {
     const res0 = reservedNow();
     const reservedBy = new Map(res0.items.map((x) => [x.item.id, x]));
     const heldAt = new Map();
-    const freeAt = (p, m, vid) => {
+    // (#282 point 6: the place's shelf as «المخزن» and the job's row in «الإنتاج» show it (the item's line: waste waiting
+    // included, #222); what waste waiting holds of it is said apart, and only the rest (`freeAt`) goes on a slip.)
+    const shelfAt = (p, m, vid) => stock.stockOf(db, m.id, { variantId: stock.byVariant(m) ? vid : undefined, placeId: p }).qty;
+    const heldOn = (p, m, vid) => {
       if (!heldAt.has(p)) heldAt.set(p, whHouse.wasteHeld(db, p));
-      const shelf = stock.stockOf(db, m.id, { variantId: stock.byVariant(m) ? vid : undefined, placeId: p }).qty;
-      return Math.round((shelf - ((heldAt.get(p).get(whHouse.keyOf(m.id, vid)) || {}).qty || 0)) * 1000) / 1000;
+      return (heldAt.get(p).get(whHouse.keyOf(m.id, vid)) || {}).qty || 0;
     };
+    const freeAt = (p, m, vid) => Math.round((shelfAt(p, m, vid) - heldOn(p, m, vid)) * 1000) / 1000;
     const left = new Map();
     // (Stage 3, proposal 13, picture ni-w6b: the printer or workshop chosen (`house`) holds free pieces of ours: they are
     // counted first, set aside for the job with the send, and only the rest goes on the slip.)
@@ -1526,7 +1683,8 @@ function mount(app, deps) {
           const theirs = reservedLines(p).get(k) || 0;
           return { placeId: p, name: placeLabel(p), free: Math.round((freeAt(p, m, l.variantId) - theirs) * 1000) / 1000, keepers: keepersAt(db, p) };
         }).filter((x) => x.free > 1e-9) : [];
-        return { materialId: l.materialId, variantId: l.variantId, ...lineInfo(l.materialId, l.variantId), need: l.qty, shelf: freeAt(from, m, l.variantId), reserved: rl ? Math.min(rl.qty, l.qty) : 0, onSlip,
+        const held = heldOn(from, m, l.variantId);
+        return { materialId: l.materialId, variantId: l.variantId, ...lineInfo(l.materialId, l.variantId), need: l.qty, shelf: shelfAt(from, m, l.variantId), ...(held > 1e-9 ? { wasteHeld: held } : {}), reserved: rl ? Math.min(rl.qty, l.qty) : 0, onSlip,
           ...(short > 1e-9 ? { short } : {}), ...(elsewhere.length ? { elsewhere } : {}),
           ...(fromHouse > 1e-9 ? { takesHouse: true } : {}),
           ...(freeShown.get(k) > 1e-9 ? { houseFree: freeShown.get(k), fromHouse, fromOrders: [...new Map(takes.map((x) => [x.orderNo, { orderNo: x.orderNo, hoNo: x.hoNo, cancelledAt: x.cancelledAt }])).values()] } : {}) };
@@ -1699,6 +1857,188 @@ function mount(app, deps) {
     worksHere(req, db, to);
     return to;
   };
+  // ---------- Count first (card 25, #288, handoff c06b, owner's yes of 4 Dec) ----------
+  // A parcel with our blanks comes to the storekeeper first: their «سجّل الاستلام» sends the job on to Operations'
+  // check once nothing of that job's blanks is still out at that printer or workshop; a job Operations marked back
+  // first («استلمناها», src/app.js) waits for that count (`countFirst` on its trip, set by the main chat).
+  /** A job's trip at a printer or workshop now (the item's own, or its work plan's job's), and its trips kept. */
+  const tripsOf = (item, jobId) => {
+    if (item && item.plan) {
+      const job = (item.plan.jobs || []).find((j) => j.id === jobId) || null;
+      return { now: (job && job.house) || null, past: (job && job.trips) || [] };
+    }
+    return { now: (item && item.house) || null, past: (item && item.houseTrips) || [] };
+  };
+  /** Marked «محتاج عينة» and its sample photo not yet checked as fine (as src/app.js sampleWaits). */
+  const sampleWaits = (h) => Boolean(h && h.needsSample && !(h.sample && h.sample.ok));
+  /**
+   * A job the storekeeper's count sends on to the check: its trip is at the slip's printer or workshop and out (not
+   * waiting for its sample, unless its order was cancelled: as «استلمناها»), or back and waiting for the count.
+   */
+  const movable = (f, t, ho) => Boolean(f && t && `h-${t.houseId}` === ho.partyId && ((t.state === 'away' && !(sampleWaits(t) && !f.order.cancelled)) || (t.state === 'back' && t.countFirst)));
+  /** One line of the job's story («اللي حصل»), as src/app.js houseLog writes them. */
+  const tripLog = (t, req, at, entry) => { t.log = [...(t.log || []), { at, by: whoName(req), ...entry }].slice(-80); };
+  /**
+   * After a return (WR) is saved on a slip: for each job it counted whose trip is at that printer or workshop, a line
+   * in its story (`counted`: the note and its good, spoiled, missing, unused); a job with nothing of its blanks still
+   * out there goes on to the check (`back`, as «استلمناها» does) with today's «رجعت عندنا، مستنية الفحص» line. In the
+   * return's own save. Returns the jobs sent on: [{ itemId, jobId?, orderNo }].
+   */
+  const countedOn = (req, db, ho, n, at) => {
+    const moved = [];
+    for (const own of whHouse.slipOwners(ho)) {
+      const lines = (n.lines || []).filter((l) => whHouse.sameJob(whHouse.ownerOf(ho, l), own.itemId, own.jobId));
+      if (!lines.length) continue;
+      const f = store.findItem(own.itemId);
+      const t = f ? tripsOf(f.item, own.jobId).now : null;
+      if (!t || `h-${t.houseId}` !== ho.partyId || !(t.state === 'away' || t.state === 'back')) continue;
+      const sum = (k) => Math.round(lines.reduce((x, l) => x + (Number(l[k]) || 0), 0) * 1000) / 1000;
+      tripLog(t, req, at, { kind: 'counted', no: n.no, noteId: n.id, good: sum('good'), spoiled: sum('spoiled'), missing: sum('missing'), unused: sum('unused') });
+      if (!movable(f, t, ho) || whHouse.jobOut(db, { itemId: own.itemId, jobId: own.jobId, partyId: ho.partyId }).length) continue;
+      if (t.state === 'away') Object.assign(t, { state: 'back', step: 'back', backAt: at });
+      delete t.countFirst;
+      tripLog(t, req, at, { kind: 'step', step: 'back' });
+      moved.push({ itemId: own.itemId, ...(own.jobId ? { jobId: own.jobId } : {}), orderNo: f.order.number });
+    }
+    return moved;
+  };
+  /**
+   * For the return form (c06b's two lines): the jobs of an open slip its count can send on to the check, each with
+   * whether more of its blanks are out on another slip at the same printer or workshop: [{ itemId, jobId?, orderNo,
+   * moreOut }].
+   */
+  const goesOf = (db, ho) => whHouse.slipOwners(ho).map((own) => {
+    const f = store.findItem(own.itemId);
+    if (!f || !movable(f, tripsOf(f.item, own.jobId).now, ho)) return null;
+    return { itemId: own.itemId, ...(own.jobId ? { jobId: own.jobId } : {}), orderNo: f.order.number, moreOut: whHouse.jobOut(db, { itemId: own.itemId, jobId: own.jobId, partyId: ho.partyId, except: ho.id }).length > 0 };
+  }).filter(Boolean);
+  /**
+   * Open slips at the places `at` with blanks still out for a job that came back (card 6's «رجعت من المطابع والورش:
+   * عِدّ خاماتنا السادة», #282 F5): its trip back with us, or over (checked) since the slip went. [{ ho, own }], the
+   * oldest first; `own`: the first such job of the slip.
+   */
+  const backSlips = (db, at) => {
+    const out = [];
+    for (const ho of whHouse.openHandovers(db).filter(inScope(at))) {
+      const left = whHouse.linesLeft(db, ho).filter((r) => r.left > 1e-9);
+      const own = whHouse.slipOwners(ho).find((o) => {
+        if (!left.some((r) => whHouse.sameJob(whHouse.ownerOf(ho, r), o.itemId, o.jobId))) return false;
+        const f = store.findItem(o.itemId);
+        return Boolean(f && whHouse.cameBack(ho, tripsOf(f.item, o.jobId)));
+      });
+      if (own) out.push({ ho, own });
+    }
+    return out;
+  };
+  /** A job's key in the maps below: `${itemId}|${jobId or ''}`. */
+  const jobKey = (itemId, jobId) => `${itemId}|${jobId || ''}`;
+  /**
+   * For «استلمناها» (src/app.js, POST /api/admin/items/:itemId/house-back, in its save): whether the job waits for the
+   * storekeeper's count. Null when it goes to the check as today: none of our blanks out for it at the trip's printer
+   * or workshop on a slip handed over, or nobody to count them (nobody but Management works at the slip's place with
+   * «يسلّم للمطابع والورش ويستلم منها»). Else { who: { en, ar } (their names, for hj.done.backCount / hj.waitsCount),
+   * keepers: [names], slips: [{ id, no }] }.
+   */
+  const countFirst = (db, itemId, jobId = null) => {
+    const f = store.findItem(String(itemId || ''));
+    const t = f ? tripsOf(f.item, jobId || null).now : null;
+    if (!t || !t.houseId) return null;
+    const out = whHouse.jobOut(db, { itemId: f.item.id, jobId: jobId || null, partyId: `h-${t.houseId}` });
+    if (!out.length) return null;
+    const keepers = [...new Set(out.flatMap((x) => keepersAt(db, whHouse.fromOf(x.ho))))];
+    if (!keepers.length) return null;
+    return { who: { en: keepers.join(' or '), ar: keepers.join(' أو ') }, keepers, slips: out.map((x) => ({ id: x.ho.id, no: x.ho.no })) };
+  };
+  /** A job back with us waiting for the storekeeper's count: { who, keepers, slips } (as countFirst), or null. */
+  const countWait = (db, itemId, jobId = null) => {
+    const f = store.findItem(String(itemId || ''));
+    const t = f ? tripsOf(f.item, jobId || null).now : null;
+    if (!t || t.state !== 'back' || !t.countFirst) return null;
+    const out = whHouse.jobOut(db, { itemId: f.item.id, jobId: jobId || null, partyId: `h-${t.houseId}` });
+    if (!out.length) return null;
+    const keepers = [...new Set(out.flatMap((x) => keepersAt(db, whHouse.fromOf(x.ho))))];
+    const at = places.nameOf(db, whHouse.fromOf(out[0].ho), 'en');
+    const atAr = places.nameOf(db, whHouse.fromOf(out[0].ho), 'ar');
+    // (Nobody there any more: still waiting, said as «أمين {place}», wh.ws.keeperOf.)
+    return { who: keepers.length ? { en: keepers.join(' or '), ar: keepers.join(' أو ') } : { en: `${at}’s storekeeper`, ar: `أمين ${atAr}` }, keepers, slips: out.map((x) => ({ id: x.ho.id, no: x.ho.no })) };
+  };
+  /** Every job waiting for the count now: Map(jobKey → as countWait). For the lists and counts of jobs to check. */
+  const countWaits = (db) => {
+    const out = new Map();
+    for (const o of orders()) {
+      for (const it of o.items || []) {
+        const jobs = it.plan ? (it.plan.jobs || []).map((j) => j.id) : [null];
+        for (const jobId of jobs) {
+          const t = tripsOf(it, jobId).now;
+          if (!t || t.state !== 'back' || !t.countFirst) continue;
+          const w = countWait(db, it.id, jobId);
+          if (w) out.set(jobKey(it.id, jobId), w);
+        }
+      }
+    }
+    return out;
+  };
+  /**
+   * The count's gap of each job back with us now (c06b's «في العدّ: …» line): Map(jobKey → { spoiled, missing, house:
+   * { en, ar }, charged }) for the jobs whose returns at their trip's printer or workshop, since it was sent, found
+   * pieces spoiled or missing. `charged`: the printer or workshop still pays the whole gap (hj.countGap); else
+   * Management moved some or all of it to us, or it waits for Management (hj.countGapOnly).
+   */
+  const countGaps = (db) => {
+    const out = new Map();
+    const backs = (db.stockNotes || []).filter((n) => n.type === 'back');
+    for (const o of orders()) {
+      for (const it of o.items || []) {
+        const jobs = it.plan ? (it.plan.jobs || []).map((j) => j.id) : [null];
+        for (const jobId of jobs) {
+          const t = tripsOf(it, jobId).now;
+          if (!t || t.state !== 'back' || !t.houseId) continue;
+          const g = { spoiled: 0, missing: 0, house: partyName(`h-${t.houseId}`), charged: true };
+          for (const n of backs) {
+            if (n.partyId !== `h-${t.houseId}` || String(n.at || '') < String(t.at || '')) continue;
+            const ho = whHouse.noteOf(db, n.handoverId, 'handover');
+            if (!ho) continue;
+            const mine = (n.lines || []).filter((l) => whHouse.sameJob(whHouse.ownerOf(ho, l), it.id, jobId));
+            const lost = mine.reduce((x, l) => x + (Number(l.spoiled) || 0) + (Number(l.missing) || 0), 0);
+            if (!(lost > 1e-9)) continue;
+            g.spoiled += mine.reduce((x, l) => x + (Number(l.spoiled) || 0), 0);
+            g.missing += mine.reduce((x, l) => x + (Number(l.missing) || 0), 0);
+            if (n.status !== 'done' || !n.decision || (n.decision.lines || []).some((l) => Number(l.wasted) > 1e-9)) g.charged = false;
+          }
+          if (g.spoiled + g.missing > 1e-9) out.set(jobKey(it.id, jobId), { ...g, spoiled: Math.round(g.spoiled * 1000) / 1000, missing: Math.round(g.missing * 1000) / 1000 });
+        }
+      }
+    }
+    return out;
+  };
+  /**
+   * The storekeeper's «اليوم» (card 6, handoff c06; the main chat's /api/admin/today and its cards): what waits for this
+   * person in «المخزن», at every place they work in, each count with its oldest one (for the hint and to open it). A
+   * count the person's ticks don't allow is 0. Null without «المخزن».
+   */
+  const todayCounts = (db, who) => {
+    const p = (who && who.perms) || new Set();
+    if (!p.has('wh')) return null;
+    const r = places.resolve(db, who, 'all');
+    const at = r.error ? [] : r.at;
+    const shown = inScope(at);
+    const ws = p.has('wh.workshop');
+    const slipSaid = (ho, orderNo) => ({ id: ho.id, no: ho.no, orderNo: orderNo || ho.orderNo || '', house: partyName(ho.partyId) });
+    const pending = ws ? whHouse.pendingSlips(db).filter(shown) : [];
+    const back = ws ? backSlips(db, at) : [];
+    const bills = p.has('wh.receive') ? whIn.toReceive(db) : [];
+    const trs = p.has('wh.receive') && places.several(db) ? trans.onTheWay(db).filter((n) => at.includes(n.to)) : [];
+    const spot = p.has('wh.count') ? at.filter((pl) => countsTodo(db, [pl]).spotDue) : [];
+    const place = (id) => ({ en: places.nameOf(db, id, 'en'), ar: places.nameOf(db, id, 'ar') });
+    return {
+      whSlips: { n: pending.length, ...(pending.length ? { oldest: slipSaid(pending[0]) } : {}) },
+      whBack: { n: back.length, ...(back.length ? { oldest: slipSaid(back[0].ho, back[0].own.orderNo) } : {}) },
+      whReceive: { n: bills.length, ...(bills.length ? { oldest: { id: bills[0].id } } : {}) },
+      whTransfers: { n: trs.length, ...(trs.length ? { oldest: { id: trs[0].id, no: trs[0].no, from: place(trs[0].from), to: place(trs[0].to) } } : {}) },
+      whCount: { n: spot.length, ...(spot.length ? { place: place(spot[0]) } : {}) },
+      whShort: { n: buyNow(db, reservedNow()).lines.length },
+    };
+  };
   // A hand-over made by mistake (nothing came back yet): its pieces back on our shelf.
   app.post('/api/admin/warehouse/handovers/:id/cancel', guard, (req, res) => {
     const at = new Date().toISOString();
@@ -1735,15 +2075,17 @@ function mount(app, deps) {
       if (r.error) throw fail(req, r.error === 'whHandoverCancelled' || r.error === 'whNotAtHouse' ? 409 : 400, r);
       const n = whHouse.applyBack(db, ho, { ...r, date, at, by: whoName(req), newId: uuid, to });
       takeBackFor(db, ho, r.lines.filter((l) => l.unused > 0).map((l) => ({ ...(l.itemId ? { itemId: l.itemId } : {}), materialId: l.materialId, variantId: l.variantId, qty: l.unused })), { date, at, by: whoName(req), placeId: to });
-      return { ho, n };
+      // (Card 25, c06b: the count and the job's move to the check are one save.)
+      return { ho, n, moved: countedOn(req, db, ho, n, at) };
     });
-    const { ho, n } = out;
+    const { ho, n, moved } = out;
     const who = partyName(n.partyId);
     const sum = (k) => n.lines.reduce((x, l) => x + (l[k] || 0), 0);
     const gap = n.gap ? n.gap.pieces : 0;
-    res.locals.summary = L(`Back from ${who.en} ${n.no} (${ho.no})${atSaid(n, 'en')}: ${sum('good')} good, ${sum('spoiled')} spoiled, ${sum('missing')} missing${sum('unused') ? `, ${sum('unused')} unused` : ''}${gap ? `; the gap is charged to ${who.en}: EGP ${n.decision ? n.decision.chargedCost : 0}` : ''}`,
-      `استلام من ${who.ar} ${n.no} (${ho.no})${atSaid(n, 'ar')}: ${arNum(sum('good'))} سليم، ${arNum(sum('spoiled'))} بايظ، ${arNum(sum('missing'))} ناقص${sum('unused') ? `، ${arNum(sum('unused'))} ما اتستخدمش` : ''}${gap ? `؛ الفرق على ${who.ar}: ${arNum(n.decision ? n.decision.chargedCost : 0)} ج.م.` : ''}`);
-    res.status(201).json(view(req, { note: backRow(n), handover: hoRow(ho) }));
+    const went = [...new Set(moved.map((x) => x.orderNo))];
+    res.locals.summary = L(`Back from ${who.en} ${n.no} (${ho.no})${atSaid(n, 'en')}: ${sum('good')} good, ${sum('spoiled')} spoiled, ${sum('missing')} missing${sum('unused') ? `, ${sum('unused')} unused` : ''}${gap ? `; the gap is charged to ${who.en}: EGP ${n.decision ? n.decision.chargedCost : 0}` : ''}${went.map((o) => `; the work for ${o} went to Production to be checked`).join('')}`,
+      `استلام من ${who.ar} ${n.no} (${ho.no})${atSaid(n, 'ar')}: ${arNum(sum('good'))} سليم، ${arNum(sum('spoiled'))} بايظ، ${arNum(sum('missing'))} ناقص${sum('unused') ? `، ${arNum(sum('unused'))} ما اتستخدمش` : ''}${gap ? `؛ الفرق على ${who.ar}: ${arNum(n.decision ? n.decision.chargedCost : 0)} ج.م.` : ''}${went.map((o) => `؛ شغل ${o} راح للإنتاج يتفحص`).join('')}`);
+    res.status(201).json(view(req, { note: backRow(n), handover: hoRow(ho), moved }));
   });
   // Management's decision on a workshop's gap (always Management's, W-10): { pays: 'house'|'waste' } or { lines: [{
   // materialId, variantId, house, waste }] }.
@@ -2267,6 +2609,16 @@ function mount(app, deps) {
         changes: rows,
       };
     },
+    // Card 22: a receipt note's correction always waits for Management, with each changed line (from → to) and what
+    // went wrong; refused here when it can't be done (src/app.js holdForApproval answers the same one sent again).
+    [FIX_ACTION]: (req) => {
+      const p = fixPlan(req, store.db, { already: true });
+      const changes = p.lines.filter((x) => Math.abs(x.qty - x.was) > 1e-9).map((x) => ({
+        field: L(fixLineName(x, 'en'), fixLineName(x, 'ar')), from: L(String(x.was), arNum(x.was)), value: L(String(x.qty), arNum(x.qty)),
+      }));
+      changes.push({ field: L('What went wrong', 'الغلط'), value: L(p.why, p.why) });
+      return { about: fixAbout(p.n), changes };
+    },
   };
 
   /** What waits for Management's decision in «الموافقات» (count differences, workshop gaps, waste): one each. */
@@ -2275,7 +2627,8 @@ function mount(app, deps) {
     // (With the transfers waiting too, as «الموافقات» itself counts them: the badge read ٦, then ٧ once opened. #282 F20.)
     return whControl.waitingCounts(db).length + whControl.waitingWaste(db).length + whHouse.waitingGaps(db).length + whControl.returnsWaiting(db) + trans.waitingGaps(db).length;
   };
-  return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend, noSlipOf, noSlipAll };
+  // (Card 25 and card 6, #288: for the main chat's «استلمناها», checks, lists, counts and «اليوم»; see each above.)
+  return { approvalChecks, view, waitingMap, waitingDecisions, handOverForSend, noSlipOf, noSlipAll, todayCounts, countFirst, countWait, countWaits, countGaps };
 }
 
 module.exports = { mount, WORDS, QTY_KEYS, MONEY_KEYS, strip };

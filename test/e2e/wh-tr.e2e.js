@@ -175,7 +175,7 @@ test('Main\'s storekeeper sends TR-0001 from the screen (Arabic, 1366): scan and
   await page.fill(box(ids.mug, ids.v11), '12');
   assert.match(await text(page, '#wh-root [data-tr-live]'), /المخزن هيفضل فوق حده في كل السطور|فوق حده/);
   await page.click('#wh-root [data-tr-send]');
-  await toast(page, /TR-0001 اتبعت لـمدينة نصر: الإذن بيتطبع/);
+  await toast(page, /TR-0001 اتبعت لـ\s?مدينة نصر: الإذن بيتطبع/);
   await page.waitForSelector('#wh-root [data-tr-slip="TR-0001"]');
   await page.waitForFunction(() => { const f = document.querySelector('iframe.wh-print-frame'); return f && /TR-0001/.test(f.contentDocument.body.textContent); });
   const printed = await page.evaluate(() => { const b = document.querySelector('iframe.wh-print-frame').contentDocument.body; return { text: b.textContent, qr: Boolean(b.querySelector('svg.tr-qrsvg path, svg.tr-qrsvg rect')) }; });
@@ -193,7 +193,7 @@ test('Main\'s storekeeper sends TR-0001 from the screen (Arabic, 1366): scan and
   assert.match(list, /🚚 في الطريق/);
   assert.match(list, /TR-0001 📍 المخزن ?← ?📍 مدينة نصر/);
   assert.match(list, /اتبعت النهارده/);
-  assert.match(await text(page, '#wh-root .tr-nums'), /١٨ قطعة ?في الطريق ?TR-0001، من المخزن لـمدينة نصر/);
+  assert.match(await text(page, '#wh-root .tr-nums'), /١٨ قطعة ?في الطريق ?TR-0001، من المخزن لـ\s?مدينة نصر/);
   await shot(page, 'tr-list-ar-1366');
   await noSideways(page, 'list, 1366');
   const line = await lineAt(ids.mug, ids.v11, 'main');
@@ -329,7 +329,7 @@ test('Management: the list\'s value; the gap in «الموافقات» with its 
   await page.waitForSelector('#apv-wh .whd-card[data-whd-tr]');
   const card = await text(page, '#apv-wh [data-whd-tr]');
   for (const re of [/^فرق تحويل ?الإدارة بس ?قرار كل فرق للإدارة دايمًا/, /📍 المخزن ?← ?📍 مدينة نصر، ?TR-0001/, /📍 اتعدّ في مدينة نصر، النهارده/, /اتبعت ١٨، ووصل ١٧ سليم، ١ بايظ \(بالصور\)، ٠ ناقص. الفرق: قطعة واحدة، ٣٦ ج\.م\./,
-    /هالك علينا ?٣٦ ج\.م\. بتتسجل هالك \(٥٤٠٠\)/, /مفيش «المطبعة\/الورشة تتحمّل» هنا/, /لحد ما تقرر، الفرق محسوب «في الطريق» من المخزن لـمدينة نصر، ولسه في ١٣٠٠/, /اعتمد: هالك علينا$/]) assert.match(card, re);
+    /هالك علينا ?٣٦ ج\.م\. بتتسجل هالك \(٥٤٠٠\)/, /مفيش «المطبعة\/الورشة تتحمّل» هنا/, /لحد ما تقرر، الفرق محسوب «في الطريق» من المخزن لـ\s?مدينة نصر، ولسه في ١٣٠٠/, /اعتمد: هالك علينا$/]) assert.match(card, re);
   await page.waitForFunction(() => { const i = document.querySelector('#apv-wh [data-whd-tr] img[data-whd-photo]'); return i && i.src.startsWith('blob:') && i.naturalWidth > 0; });
   assert.strictEqual(await page.locator('#apv-wh [data-whd-tr] button:not([data-whd-zoom])').count(), 1, 'one decision');
   await shot(page, 'tr-decide-ar-1366');

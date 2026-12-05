@@ -367,6 +367,8 @@ const ROUTES = {
   'GET /api/admin/warehouse/receipts': { perm: 'wh' },
   'POST /api/admin/warehouse/receipts': { perm: 'wh.receive', limit: '64kb', label: L('Goods received (receipt note)', 'استلام بضاعة (إذن استلام)') },
   'POST /api/admin/warehouse/receipts/:id/match': { perm: 'wh.receive', limit: '1kb', label: L('A bill matched to a receipt note', 'مطابقة فاتورة مع إذن استلام') },
+  'POST /api/admin/warehouse/receipts/:id/cancel': { perm: 'wh.receive', limit: '1kb', label: L('Cancelled a receipt note', 'لغى إذن استلام') }, // wh: #294, one's own note the same day
+  'POST /api/admin/warehouse/receipts/:id/fix': { perm: 'wh.receive', approve: true, limit: '64kb', label: L('Correction of a receipt note', 'تصحيح إذن استلام') }, // wh: card 22, waits for Management
   'POST /api/admin/warehouse/bills/:id/wait': { perm: 'payables', limit: '1kb', label: L('A bill\'s shortage: the supplier sends the rest', 'نقص فاتورة: المورد هيبعت الباقي') }, // wh: W-76, whoever keeps the bills
   'GET /api/admin/warehouse/out': { perm: 'wh' },
   'POST /api/admin/warehouse/issue': { perm: 'wh.issue', limit: '1kb', label: L('Issue to production', 'إذن صرف للتشغيل') },

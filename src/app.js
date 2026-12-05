@@ -11577,6 +11577,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!c) throw new HttpError(404, 'jobChargeGone');
       c.was = c.was == null ? c.amount : c.was;
       Object.assign(c, { amount, priced: true, editedAt: new Date().toISOString(), editedBy: whoName(req) });
+      require('./wh-control').settleHouseCost(db, c.itemId); // wh: #267, a made piece back from a customer that took the estimate takes the real charge
       // (A note sent empty clears it.)
       if ('note' in b) { if (note) c.note = note; else delete c.note; }
       return c;

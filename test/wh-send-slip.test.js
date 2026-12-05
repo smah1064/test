@@ -169,3 +169,41 @@ test('a storekeeper who doesn\'t see quantities (W-14): the slip starts at what 
     assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on })).status, 200);
   }
 });
+
+// #282 point 6 (the UI/UX account, 4 Dec): the job's row in «الإنتاج» said «على الرف ٣٠» and the block «على الرف ٢٩» for
+// the same blank: the block took off a piece held by the storekeeper's waste waiting for Management (#222), the row (the
+// item's line in «المخزن») didn't. Now both say the shelf; the block says what waste holds of it, and only the rest goes on
+// the slip, by default and when sent.
+test('#282 point 6: the block\'s shelf is the item line\'s, as the job\'s row says it; waste waiting is said apart and never goes on the slip', async () => {
+  const o = await mugOrder();
+  const itemId = o.items[0].id;
+  const before = shelf();
+  assert.ok(before >= 2, `${before} on the shelf`);
+  const w = await call('/api/admin/warehouse/waste', 'POST', { lines: [{ materialId: mat, variantId: vid, qty: before }], reason: 'cracked in the box' }, keeper);
+  assert.strictEqual(w.status, 201, w.text);
+  assert.strictEqual(w.json.note.status, 'waiting', 'the storekeeper\'s waste waits for Management');
+  try {
+    const line = (await call('/api/admin/warehouse', 'GET', undefined, keeper)).json.items.find((m) => m.id === mat).lines.find((l) => l.id === vid);
+    const r = await call(`/api/admin/warehouse/send-slip?jobs=${itemId}`, 'GET', undefined, keeper);
+    assert.strictEqual(r.status, 200, r.text);
+    const l = r.json.jobs[0].lines[0];
+    assert.deepStrictEqual([l.shelf, l.wasteHeld], [line.shelf, line.wasteHeld], 'the same shelf as the job\'s row (the item\'s line)');
+    assert.deepStrictEqual([l.shelf, l.wasteHeld, l.onSlip, l.short], [before, before, 0, 1], 'all held: nothing on the slip by default, short by what it needs');
+    // Sent with a piece the waste holds: refused, as before (#222).
+    const s = await send(itemId, { slip: { lines: [{ materialId: mat, variantId: vid, qty: 1 }] } });
+    assert.deepStrictEqual([s.status, s.json.code], [409, 'whWasteHeld'], s.text);
+    // A storekeeper who doesn't see quantities: neither number (W-14).
+    const on = (await call('/api/admin/warehouse/ticks')).json.ticks.filter((t) => t.on).map((t) => t.id);
+    assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on: on.filter((x) => x !== 'wh.qty') })).status, 200);
+    try {
+      const b = (await call(`/api/admin/warehouse/send-slip?jobs=${itemId}`, 'GET', undefined, keeper)).json.jobs[0].lines[0];
+      assert.deepStrictEqual([b.shelf, b.wasteHeld], [undefined, undefined]);
+    } finally {
+      assert.strictEqual((await call('/api/admin/warehouse/ticks', 'PUT', { on })).status, 200);
+    }
+  } finally {
+    assert.strictEqual((await call(`/api/admin/warehouse/waste/${w.json.note.id}/decide`, 'POST', { approve: false, why: 'test' })).status, 200);
+  }
+  const l2 = (await call(`/api/admin/warehouse/send-slip?jobs=${itemId}`, 'GET', undefined, keeper)).json.jobs[0].lines[0];
+  assert.deepStrictEqual([l2.shelf, l2.wasteHeld, l2.onSlip], [before, undefined, 1], 'nothing held: no word about it');
+});

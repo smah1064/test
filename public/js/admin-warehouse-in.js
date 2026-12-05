@@ -531,15 +531,173 @@ window.AdminWarehouseIn = (() => {
     const { t, esc } = k;
     const notes = d.notes || [];
     const shown = st.allNotes ? notes : notes.slice(0, 8);
-    const cols = [[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [k.seesQty() ? t('wh.col.qty') : '', 'n'], ['', 'n']];
+    const cols = [[t('wh.col.note')], [t('wh.col.what')], [t('wh.col.by')], [t('wh.col.when')], [k.seesQty() ? t('wh.col.qty') : '', 'n'], ['', 'n in-acts']];
     const rows = shown.map((n) => {
       const pieces = (n.lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0);
-      return { cells: [`${k.noteNo(n.no)}${n.waiting ? ` ${k.tag(k.seesQty() ? t('wh.in.lWaitingN', { n: k.num(n.noBill) }) : t('wh.in.lWaiting'), 'amber')}` : ''}`,
-        esc(`${partyLabel(k, d, n.partyId)}${sep(k)}${k.seesQty() ? k.linesSaid(n.lines, 2) : namesOf(k, n.lines)}`), esc(k.who(n.by)), esc(k.when(n.at)), k.seesQty() ? `<span class="n">+${esc(k.num(pieces))}</span>` : '',
-        `<span class="wacts in-racts"><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}" aria-label="${esc(t('wh.in.printNo', { no: n.no }))}">🖨️</button>${labelsBtn(k, n, { icon: true })}</span>`] };
+      // (#294: a cancelled note stays in the list with the neutral «اتلغى», nothing to print or label.)
+      const off = n.status === 'cancelled';
+      const tag = off ? ` ${k.tag(t('wh.tr.st.cancelled'))}` : n.waiting ? ` ${k.tag(k.seesQty() ? t('wh.in.lWaitingN', { n: k.num(n.noBill) }) : t('wh.in.lWaiting'), 'amber')}` : '';
+      // (#282, seen while drawing item 5: «+١٢» read left to right, its plus before the number in Arabic too.)
+      return { cls: off ? 'in-void' : '', attrs: `data-in-row="${esc(n.id)}"`, cells: [`${k.noteNo(n.no)}${tag}`,
+        esc(`${partyLabel(k, d, n.partyId)}${sep(k)}${k.seesQty() ? k.linesSaid(n.lines, 2) : namesOf(k, n.lines)}`), esc(k.who(n.by)), esc(k.when(n.at)), k.seesQty() ? `<bdi class="n in-qty" dir="ltr">+${esc(k.num(pieces))}</bdi>` : '',
+        `${off ? '' : `<span class="wacts in-racts"><button type="button" class="btn btn-sm" data-in-print="${esc(n.id)}" aria-label="${esc(t('wh.in.printNo', { no: n.no }))}">🖨️</button>${labelsBtn(k, n, { icon: true })}</span>`}${noteActs(k, n)}`] };
     });
     return `<div class="wcard in-latest"><div class="whead"><h2>${esc(t('wh.in.lTitle'))}</h2>${notes.length > 8 ? `<button type="button" class="btn btn-sm" data-in-all>${esc(t(st.allNotes ? 'wh.in.lLess' : 'wh.in.lAll', { n: k.num(notes.length) }))}</button>` : ''}</div>
       ${rows.length ? k.table(cols, rows) : k.empty(t('wh.in.lNone'))}</div>`;
+  }
+
+  // ---------- #294 and card 22 (Management, 4 Dec 2026): «الغي الإذن» the same day, «اطلب تصحيح» after ----------
+  /**
+   * Under a receipt row's print and labels buttons, for the person who recorded it (and records receipts): «الغي الإذن»
+   * the same day while Finance hasn't matched it, else greyed with its reason (the matched one first); on their older
+   * note, not matched and nothing of it used, «اطلب تصحيح», or while one waits the amber «التصحيح مستني الإدارة» with
+   * «اسحب الطلب». Not for Management (his own change needs no approval: no picture of it) nor for whoever doesn't see
+   * quantities (the form shows what was recorded; its blind label waits for its picture). A cancelled note: nothing.
+   */
+  function noteActs(k, n) {
+    const { t, esc } = k;
+    if (!k.has('wh.receive') || !n.own || n.status === 'cancelled') return '';
+    const can = Boolean(n.sameDay && !n.billMatched);
+    const why = n.billMatched ? t('wh.note.matched') : !n.sameDay ? t('wh.note.oldDay') : '';
+    const parts = [`<button type="button" class="btn in-nbtn" data-in-cancel="${esc(n.id)}"${can ? '' : ' disabled'}>${esc(t('wh.note.cancel'))}</button>`];
+    if (!can && why) parts.push(`<small class="in-why">${esc(why)}</small>`);
+    if (n.fix) parts.push(`<span class="in-fixw">${k.tag(t('wh.note.fixWaiting'), 'amber')}</span>`, `<button type="button" class="btn in-nbtn" data-in-withdraw="${esc(n.fix.id)}" data-note="${esc(n.id)}">${esc(t('apv.withdraw'))}</button>`);
+    else if (!n.sameDay && !n.billMatched && !n.used && k.seesQty() && !k.owner()) parts.push(`<button type="button" class="btn in-nbtn" data-in-fix="${esc(n.id)}">${esc(t('wh.note.fix'))}</button>`);
+    return `<div class="in-nacts">${parts.join('')}</div>`;
+  }
+  let asking = false;
+  /** A value from the data inside a sentence, kept in its own direction (an Arabic name in an English line). */
+  const iso = (s) => `⁨${s}⁩`;
+  /** The page's own question or small form (dialog.ask-form), with «المخزن»'s buttons; gone once closed. */
+  function sheet(html, labelId) {
+    const dlg = document.createElement('dialog');
+    dlg.className = 'ask-form whm in-ask';
+    dlg.setAttribute('aria-labelledby', labelId);
+    dlg.innerHTML = html;
+    document.body.appendChild(dlg);
+    return dlg;
+  }
+  const backTo = (sel) => { const b = document.querySelector(`#wh-root ${sel}`); if (b && !b.disabled) b.focus({ preventScroll: true }); };
+  /** «الغي الإذن»: one question («لا، سيبه» has the keyboard); a refusal is said inside it, nothing changed. */
+  function cancelNote(k, d, id) {
+    const { t, esc } = k;
+    const n = (d.notes || []).find((x) => x.id === id);
+    if (!n || asking) return Promise.resolve();
+    asking = true;
+    return new Promise((resolve) => {
+      const dlg = sheet(`<form method="dialog">
+        <p class="in-ask-q" id="in-ask-q">${esc(t('wh.note.cancelAsk', { no: k.ltr(n.no) }))}</p>
+        <p class="ask-form-msg small" role="alert" hidden></p>
+        <div class="row ask-form-btns"><button class="btn btn-primary" type="button" data-in-ask-ok>${esc(t('wh.tr.cancelOk'))}</button><button class="btn" type="button" data-in-ask-no>${esc(t('apv.keep'))}</button></div>
+      </form>`, 'in-ask-q');
+      const msg = dlg.querySelector('.ask-form-msg');
+      const ok = dlg.querySelector('[data-in-ask-ok]');
+      let sending = false;
+      const end = (focus) => { try { dlg.close(); } catch (e) { /* closed */ } dlg.remove(); asking = false; resolve(); if (focus) backTo(`[data-in-cancel="${CSS.escape(id)}"]`); };
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (!sending) end(true); });
+      dlg.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-in-ask-no]')) { if (!sending) end(true); return; }
+        if (!e.target.closest('[data-in-ask-ok]') || sending) return;
+        sending = true;
+        ok.disabled = true;
+        msg.hidden = true;
+        try {
+          await k.api(`/api/admin/warehouse/receipts/${encodeURIComponent(id)}/cancel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          end(false);
+          k.toast(t('wh.note.cancelled', { no: k.ltr(n.no) }));
+          await k.reloadHome();
+          await k.refresh();
+        } catch (err) {
+          sending = false;
+          ok.disabled = false;
+          if (err && err.status === 401) return void end(false);
+          msg.textContent = (err && err.message) || '';
+          msg.hidden = false;
+        }
+      });
+      dlg.showModal();
+      dlg.querySelector('[data-in-ask-no]').focus();
+    });
+  }
+  /**
+   * «اطلب تصحيح» (card 22): «تصحيح IN-…», the supplier and the day, one box per line of the note in its order (what was
+   * recorded in it), «إيه الغلط؟» and its hint; «ابعت للإدارة» sends it to «الموافقات» (the dashboard's «اتبعت للإدارة
+   * للموافقة: …»). The server checks it all; a refusal or a failed send is said inside, and what was typed stays.
+   */
+  function fixNote(k, d, id) {
+    const { t, esc } = k;
+    const n = (d.notes || []).find((x) => x.id === id);
+    if (!n || asking) return Promise.resolve();
+    asking = true;
+    const lines = n.lines || [];
+    // (The number as the page's boxes show it: its digits, no thousands mark, which a box doesn't read back.)
+    const fmt = new Intl.NumberFormat(k.ar() ? 'ar-EG' : 'en-US', { useGrouping: false, maximumFractionDigits: 3 });
+    return new Promise((resolve) => {
+      const dlg = sheet(`<form method="dialog" novalidate>
+        <h3 id="in-fix-t">${esc(t('wh.fix.title', { no: k.ltr(n.no) }))}</h3>
+        <p class="muted">${esc(t('wh.fix.note', { party: iso(partyLabel(k, d, n.partyId)), day: k.day(n.date) }))}</p>
+        ${lines.map((l, i) => `<label class="field" for="in-fix-${i}"><span>${esc(t('wh.fix.line', { name: iso(k.lineName(l.materialId, l.variantId) || l.materialId), n: k.num(l.qty) }))}</span><input id="in-fix-${i}" class="in-fix-q" data-in-fix-q="${i}" type="text" inputmode="${keypad((k.itemOf(l.materialId) || {}).unit)}" autocomplete="off" maxlength="20" value="${esc(fmt.format(Number(l.qty) || 0))}"></label>`).join('')}
+        <label class="field" for="in-fix-why"><span>${esc(t('wh.fix.why'))}</span><textarea id="in-fix-why" rows="3" maxlength="300" dir="auto"></textarea></label>
+        <p class="muted small in-fix-hint">${esc(t('wh.fix.zeroHint'))}</p>
+        <p class="ask-form-msg small" role="alert" hidden></p>
+        <div class="row ask-form-btns"><button class="btn btn-primary" type="submit" data-in-fix-send>${esc(t('wh.fix.send'))}</button><button class="btn" type="button" data-in-ask-no>${esc(t('me.cancel'))}</button></div>
+      </form>`, 'in-fix-t');
+      dlg.classList.add('in-fix');
+      const msg = dlg.querySelector('.ask-form-msg');
+      const send = dlg.querySelector('[data-in-fix-send]');
+      let sending = false;
+      const end = (focus) => { try { dlg.close(); } catch (e) { /* closed */ } dlg.remove(); asking = false; resolve(); if (focus) backTo(`[data-in-fix="${CSS.escape(id)}"]`); };
+      dlg.addEventListener('cancel', (e) => { e.preventDefault(); if (!sending) end(true); });
+      dlg.querySelector('[data-in-ask-no]').addEventListener('click', () => { if (!sending) end(true); });
+      dlg.querySelector('form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (sending) return;
+        // (A number as any box reads it, else what was typed: the server refuses it, and says so.)
+        const body = { no: n.no, lines: lines.map((l, i) => {
+          const raw = dlg.querySelector(`[data-in-fix-q="${i}"]`).value;
+          const q = k.qtyOf(raw);
+          return { materialId: l.materialId, variantId: l.variantId || '', qty: q === undefined ? String(raw) : q };
+        }), why: dlg.querySelector('#in-fix-why').value.trim() };
+        sending = true;
+        send.disabled = true;
+        msg.hidden = true;
+        try {
+          await k.api(`/api/admin/warehouse/receipts/${encodeURIComponent(id)}/fix`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+          end(false);
+          await k.reloadHome();
+          await k.refresh();
+        } catch (err) {
+          // (Sent: the dashboard said «اتبعت للإدارة للموافقة: …», or «مستني الإدارة بالفعل» for the same one again.)
+          if (k.sentForApproval(err)) { end(false); await k.refresh(); return; }
+          sending = false;
+          send.disabled = false;
+          if (err && err.status === 401) return void end(false);
+          msg.textContent = (err && err.message) || '';
+          msg.hidden = false;
+        }
+      });
+      dlg.showModal();
+      const first = dlg.querySelector('[data-in-fix-q]') || dlg.querySelector('textarea');
+      if (first) { first.focus(); if (first.select) first.select(); }
+    });
+  }
+  /** «اسحب الطلب»: today's question for a team request, then the request is withdrawn and the row is back as it was. */
+  async function withdrawFix(k, d, approvalId, noteId) {
+    const { t } = k;
+    const n = (d.notes || []).find((x) => x.id === noteId);
+    if (!n || !n.fix || asking || !(window.AdminCoupons && window.AdminCoupons.ask)) return;
+    asking = true;
+    try {
+      const yes = await window.AdminCoupons.ask({ title: t('apv.withdrawAsk'), text: t('apv.withdrawText', { summary: k.tr(n.fix.summary) }), ok: t('apv.withdrawOk'), cancel: t('apv.keep') });
+      if (yes !== 'ok') return void backTo(`[data-in-withdraw="${CSS.escape(approvalId)}"]`);
+      await k.api(`/api/admin/approvals/${encodeURIComponent(approvalId)}`, { method: 'DELETE' });
+      k.toast(t('apv.done.cancelled'));
+    } catch (err) {
+      if (!err || err.status !== 401) k.toast((err && err.message) || '', 'error');
+    } finally {
+      asking = false;
+    }
+    await k.refresh();
   }
 
   // ---------- «مرتجع من عميل» ----------
@@ -859,6 +1017,9 @@ window.AdminWarehouseIn = (() => {
       }
       return true;
     }
+    if ((b = el('[data-in-cancel]'))) { if (!b.disabled) await cancelNote(k, d, b.dataset.inCancel); return true; }
+    if ((b = el('[data-in-fix]'))) { await fixNote(k, d, b.dataset.inFix); return true; }
+    if ((b = el('[data-in-withdraw]'))) { await withdrawFix(k, d, b.dataset.inWithdraw, b.dataset.note); return true; }
     if ((b = el('[data-in-print]'))) { printNote(k, d, b.dataset.inPrint); return true; }
     if ((b = el('[data-in-labels]'))) { k.open('qr', { noteId: b.dataset.inLabels, noteNo: b.dataset.no || '' }); return true; }
     if (el('[data-in-all]')) { st.allNotes = !st.allNotes; k.render(); return true; }
@@ -999,7 +1160,7 @@ window.AdminWarehouseIn = (() => {
       if (next) { next.focus(); next.select(); }
     }
   }
-  const busy = (k) => { const st = S(k); return Boolean(st.saving || st.found.length || (st.ret && (st.ret.looking || st.ret.saving))); };
+  const busy = (k) => { const st = S(k); return Boolean(asking || st.saving || st.found.length || (st.ret && (st.ret.looking || st.ret.saving))); };
   function reset() { clearTimeout(findTimer); findSeq += 1; }
 
   /**

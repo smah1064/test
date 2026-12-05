@@ -9,9 +9,12 @@
  *    time, never stored, so it can't drift. Available = on our shelf − reserved.
  *  - «مستني الخامة» (waiting for stock): the shelf is given to the oldest orders first; an item whose share isn't on
  *    the shelf waits. Never a block (decision 21): it is shown, and the item can still be made.
- *  - Issue to production «إذن صرف» (OUT-…): the storekeeper (or the Operations cover) gives an item its materials before
- *    it is made, in their name. When it is done nothing more is taken. An item done with nothing issued is still taken
- *    (printing never stops) and shows as «اتصرف بدون إذن» until the storekeeper confirms it (an OUT note after the fact).
+ *  - Issue to packing «إذن صرف» (OUT-…, #300, no printing in house): the storekeeper (or the Operations cover) gives a
+ *    plain item (a blank sold as it is) its pieces for our packing table, in their name. A made job (anything with a
+ *    design: it is made at a printer or workshop) is never issued: its blanks leave on the hand-over slip with «إرسال
+ *    للمطبعة/الورشة» (src/wh-house.js); the route refuses it ('whIssueMade'). When an item is done nothing more is
+ *    taken. An item done with nothing issued is still taken (work never stops) and shows as «اتصرف بدون إذن» until
+ *    the storekeeper confirms it (an OUT note after the fact).
  *  - Bulk issue (BLK-…), W-95 (the owner's rule and answers of 3 Dec 2026, #202; there is no printing in house, so no
  *    printing room): «صرف مستلزمات إنتاج», production supplies (thread, paper rolls, film, ink…) handed to a printer or
  *    workshop by name, count as spent that day on that house's work, at their first in, first out cost, on the used
@@ -54,6 +57,17 @@ const ISSUE_TO = ['packing'];
  */
 const BULK_ACCOUNT = { supply: kinds.usedAccount('supply'), packaging: kinds.usedAccount('packaging') }; // (for reading only: the books pick it by kind)
 
+/**
+ * #300 (no printing in house): is an order item a made job (made at a printer or workshop, so its blanks leave on the
+ * hand-over slip, never from «صرف»)? Everything but a plain item: a blank sold as it is (`kind`/`process` 'blank', or a
+ * design of kind 'blank', src/app.js /api/blanks).
+ */
+function madeJob(db, item) {
+  if (!item) return false;
+  if (item.kind === 'blank' || item.process === 'blank') return false;
+  const d = item.designId ? (db.designs || {})[item.designId] : null;
+  return !(d && d.kind === 'blank');
+}
 /** Has an item taken its materials (issued, or done)? (Not the good pieces a workshop gave back: src/stock.js tookFor.) */
 const taken = stock.tookFor;
 /** The line a plan's piece is kept under: its size × colour, or '' (an item not kept per size × colour). */
@@ -185,7 +199,7 @@ function waitingItems(db, res) {
   return out;
 }
 
-// ---------- Issue to production (OUT) ----------
+// ---------- Issue to packing (OUT, #300) ----------
 /**
  * An item's materials issued (inside store.mutate): the same as when it is done (src/stock.js useForItem), now, with a
  * note in the person's name. Returns { note, moves } or { error } ('whIssued': already taken; 'whNothingToIssue';
@@ -198,8 +212,9 @@ function issueItem(db, { order, item, args, date, at, by = null, newId, to = '',
  * Several items on one note «إذن صرف» (the picture's OUT note for three orders; W-67): every item checked before
  * anything changes (store.mutate keeps no copy to undo), then each takes its share, all under one note. Returns
  * { note, moves } or { error, itemId, orderNo } for the first item that can't be issued. `to`: our packing table (W-95:
- * no printing room); `takenBy`: who took the pieces (their name, as `by`). `productOf`: the catalogue's product (to
- * name a size × colour in a refusal).
+ * no printing room); `takenBy`: who took the pieces (their name, as `by`; notes before #300 only: the route no longer
+ * asks). `productOf`: the catalogue's product (to name a size × colour in a refusal). The route refuses made jobs
+ * before this (#300, madeJob); this stays as it was, so notes from before #300 read and test the same.
  */
 function issueItems(db, { entries, date, at, by = null, newId, to = '', takenBy = null, productOf = null }) {
   const plans = [];
@@ -501,4 +516,4 @@ function toBuy(db, rows, res, more = null) {
   return out;
 }
 
-module.exports = { BULK_TO, BULK_KIND, ISSUE_TO, BULK_ACCOUNT, houseParty, givenTo, suppliesOut, cleanBulkBack, applyBulkBack, taken, reservations, reservedAt, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };
+module.exports = { BULK_TO, BULK_KIND, ISSUE_TO, BULK_ACCOUNT, houseParty, givenTo, suppliesOut, cleanBulkBack, applyBulkBack, taken, madeJob, reservations, reservedAt, waitingItems, issueItem, issueItems, houseBrings, openedAt, usedWithoutNote, confirmUsed, cleanBulk, applyBulk, usualSupplier, toBuy };

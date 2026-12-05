@@ -128,7 +128,7 @@ test('stage 2\'s words: both languages, the same {names}, printers & workshops n
     assert.ok(!/"|«|»/.test(en), `${key}: English quotes with “…”`);
   }
   assert.strictEqual(WORDS['wh.sd.notYourPlace'], undefined, 'stage 2: whoever doesn’t work at the place sends, and the slip waits there');
-  assert.deepStrictEqual(plain(WORDS['wh.sd.coverStock']), ['Transfer them to {here} first', 'تحويل لـ{here} الأول']);
+  assert.deepStrictEqual(plain(WORDS['wh.sd.coverStock']), ['Transfer them to {here} first', 'تحويل لـ {here} الأول']);
   assert.deepStrictEqual(plain(WORDS['wh.sd.coverThere']), ['{place} hands them to the printer or workshop', '{place} تسلّمهم للمطبعة/الورشة']);
   assert.deepStrictEqual(plain(WORDS['wh.ws.hand']), ['Hand over', 'سلّم']);
 });
@@ -150,4 +150,57 @@ test('free at the printer: what is set aside there comes off what the line still
   assert.deepStrictEqual(plain(S.shortLines(half, {}, qtyOf)).map((l) => l.missing), [1]);
   for (const key of ['wh.sd.col.house', 'wh.sd.houseFree', 'wh.sd.fromOrder', 'wh.sd.takes', 'wh.sd.fromHouse', 'wh.sd.asideNote', 'wh.sd.noSlipHouse', 'wh.sd.asideMade', 'wh.ws.tagAside', 'wh.ws.tagFree']) assert.ok(WORDS[key], key);
   assert.deepStrictEqual(plain(WORDS['wh.sd.noSlipHouse']), ['No slip: the pieces are already there.', 'مفيش إيصال: القطع عندهم أصلًا.']);
+});
+
+// #282 (the UI/UX account's faults, 4 Dec, points 1 to 8) and #265: the slip block's words and numbers.
+test('#282 point 1: «لـ» never glued to a name, an order or a count (a no-break space keeps it beside what follows)', () => {
+  const keys = Object.keys(WORDS).filter((x) => x.startsWith('wh.sd.'));
+  for (const key of keys) assert.ok(!/لـ[^ «]/.test(WORDS[key][1]), `${key}: ${WORDS[key][1]}`);
+  for (const key of ['wh.sd.oneSlip', 'wh.sd.oneSlipNoQty', 'wh.sd.made', 'wh.sd.madeNoQty', 'wh.sd.madeWait', 'wh.sd.madeWaitNoQty']) assert.ok(WORDS[key][1].includes('لـ {house}'), key);
+  assert.strictEqual(WORDS['wh.sd.oneSlip'][1], 'إيصال تسليم واحد لـ {house}: {pieces}، من غير أسعار.');
+  assert.strictEqual(WORDS['wh.sd.asideMade'][1], 'اتخصص {pieces} لـ {order} عند {house}، على {no}: مفيش حاجة اتحركت.');
+});
+
+test('#282 point 4: reserved for it (and held by waste) counted by the number: «قطعة واحدة / قطعتين / ٣ قطع / ١١ قطعة»', () => {
+  assert.strictEqual(WORDS['wh.sd.reserved'], undefined, 'the one-form word is gone');
+  assert.deepStrictEqual([1, 2, 3, 10, 11, 0, 1.5].map(S.formOf), ['one', 'two', 'few', 'few', 'many', 'many', 'many']);
+  const AR = (n) => String(n).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+  const said = (base, n, lang) => WORDS[`${base}.${S.formOf(n)}`][lang === 'ar' ? 1 : 0].replace('{n}', lang === 'ar' ? AR(n) : String(n));
+  assert.deepStrictEqual([1, 2, 3, 11].map((n) => said('wh.sd.reserved', n, 'ar')), ['قطعة واحدة منهم محجوزة ليه', 'قطعتين منهم محجوزين ليه', '٣ قطع منهم محجوزين ليه', '١١ قطعة منهم محجوزين ليه']);
+  assert.deepStrictEqual([1, 2, 3, 11].map((n) => said('wh.sd.reserved', n, 'en')), ['1 of them reserved for it', '2 of them reserved for it', '3 of them reserved for it', '11 of them reserved for it']);
+  assert.deepStrictEqual([1, 2, 5].map((n) => said('wh.sd.held', n, 'ar')), ['قطعة واحدة منهم هالك مستني الإدارة', 'قطعتين منهم هالك مستني الإدارة', '٥ قطع منهم هالك مستني الإدارة']);
+  assert.ok(!/'wh\.sd\.reserved'/.test(read('admin-warehouse-send.js')), 'never the one form');
+});
+
+test('#282 point 5: the box starts with the page\'s digits (Arabic-Indic in Arabic), which the kit reads back', () => {
+  assert.deepStrictEqual([1, 12, 100, 1000, 2.5, 0].map((n) => S.digitsOf(n, true)), ['١', '١٢', '١٠٠', '١٠٠٠', '٢٫٥', '٠']);
+  assert.deepStrictEqual([1, 1000, 2.5].map((n) => S.digitsOf(n, false)), ['1', '1000', '2.5']);
+  assert.deepStrictEqual([S.digitsOf(null, true), S.digitsOf('', true)], ['', '']);
+  for (const n of [1, 100, 1000, 2.5]) assert.strictEqual(qtyOf(S.digitsOf(n, true), { min: 0 }), n, 'read back as the same number (never grouped)');
+});
+
+test('#282 point 6: the shelf as «المخزن» shows it; what waste waiting holds never goes on the slip', () => {
+  assert.strictEqual(S.freeOf({ shelf: 30, wasteHeld: 1 }), 29);
+  assert.strictEqual(S.freeOf({ shelf: 30 }), 30);
+  assert.strictEqual(S.freeOf({}), null, 'not seen: nothing to check against');
+  assert.strictEqual(WORDS['wh.sd.overHeld'][1], 'أكتر من المتاح');
+});
+
+test('#282 point 8: in English the place\'s storekeeper is “the storekeeper at {place}”, never “Warehouse’s storekeeper”', () => {
+  assert.deepStrictEqual(plain(WORDS['wh.sd.keeperOf']), ['the storekeeper at {place}', 'أمين {place}']);
+  assert.strictEqual(WORDS['wh.sd.tickKeeper'][0], 'Send the blanks’ slip with it, for the storekeeper at {place} to hand over');
+  for (const key of Object.keys(WORDS).filter((x) => x.startsWith('wh.sd.'))) assert.ok(!/\{place\}[’']s/.test(WORDS[key][0]), key);
+});
+
+test('#282 points 2, 3 and 7, #265: the block\'s styles: codes and order numbers whole, a box for 4 digits, «اطبع» on its own row', () => {
+  const css = fs.readFileSync(path.join(__dirname, '../public/css/admin-warehouse-ws.css'), 'utf8');
+  assert.match(css, /\.whm \.whs-block bdi\.l\{white-space:nowrap\}/);
+  assert.match(css, /\.whm table\.wt\.whs-t td\.whs-o\{white-space:nowrap\}/);
+  const box = css.match(/\.whm input\.whs-q\{([^}]*)\}/)[1];
+  assert.match(box, /min-width:64px/);
+  assert.match(box, /(^|;)width:72px/, 'its own width, never the squeezed cell\'s');
+  assert.match(css, /\.whm \.whs-print\{display:flex/);
+  const src = read('admin-warehouse-send.js');
+  assert.ok(src.includes('<div class="whs-print">${k.btn(`🖨️'), 'the print button after the sentence, not inside it');
+  assert.ok(src.includes("[t('wh.col.order'), 'whs-o']"));
 });

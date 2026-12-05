@@ -13,6 +13,7 @@ const path = require('path');
 const sharp = require('sharp');
 const { createApp } = require('../src/app');
 const { madeOutside } = require('./made-outside');
+const { issuedBefore300 } = require('./issued-before-300');
 const ledger = require('../src/ledger');
 const stock = require('../src/stock');
 
@@ -29,6 +30,7 @@ let vid;
 let nasr;
 let sup;
 let house;
+let store;
 const ids = {};
 const call = async (url, method = 'GET', body, token = owner) => {
   const r = await fetch(base + url, { method, headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -60,6 +62,15 @@ async function mugOrder() {
   const order = await o.json();
   return db().orders.find((x) => x.number === order.number);
 }
+/** #300: a plain glass sold unprinted (what «صرف» issues, to packing); its blank is made in the test that uses it. */
+async function glassOrder(glass) {
+  const made = await (await post('/api/blanks', { productId: glass.id, qty: 1 })).json();
+  const q = await (await post('/api/cart/quote', { designIds: [made.id] })).json();
+  const o = await post('/api/orders', { customer: CUSTOMER, designIds: [made.id], expectedTotal: q.total });
+  assert.strictEqual(o.status, 201, await o.clone().text());
+  const order = await o.json();
+  return db().orders.find((x) => x.number === order.number);
+}
 const at = (placeId) => stock.stockOf(db(), mat, { variantId: vid, placeId }).qty;
 const books = () => { ledger._clearCache(); const d = db(); const t = ledger.totals(ledger.build(d)); const v = (c) => Math.round((((t.get(c) || {}).after) || 0) * 100) / 100; return { b1300: v('1300'), value: Math.round(d.materials.reduce((s, m) => s + stock.stockOf(d, m.id).value, 0) * 100) / 100 }; };
 const balanced = () => { const b = books(); assert.strictEqual(b.b1300, b.value, '1300 = the stock value'); };
@@ -68,7 +79,8 @@ const note = (id) => db().stockNotes.find((n) => n.id === id);
 
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-wh-plflow-'));
-  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], orders: [OPEN], mergeParse: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', limits: { designs: [OPEN], designsAll: [OPEN], orders: [OPEN], mergeParse: [OPEN] }, cleanupEvery: 0, requireApproval: false });
+  store = app.locals.store;
   server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   owner = (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' }, null)).json.token;
@@ -193,24 +205,48 @@ test('each place is counted on its own (W-88): Karim counts Nasr City, Mahmoud c
 });
 
 test('orders: reserved and issued at the production place of the day they were paid (W-84, W-90 point 2)', async () => {
+  // (#300: «صرف» issues plain items only, to packing: a plain glass at each place; the mugs are made jobs, reserved for
+  // their slips.)
+  const glass = (await (await fetch(`${base}/api/products`)).json()).products.find((x) => x.blank);
+  const gi = await call('/api/admin/warehouse/items', 'POST', { name: 'Plain glass', unit: 'piece', kind: 'blank', productId: glass.id, suppliers: [{ partyId: sup, price: 20 }] });
+  assert.strictEqual(gi.status, 201, gi.text);
+  assert.strictEqual((await call(`/api/admin/recipes/${glass.id}`, 'PUT', { recipe: [{ materialId: gi.json.item.id, qty: 1 }] })).status, 200);
   const first = await mugOrder();
-  // The production place moves to Nasr City: the first order stays at Main, the next goes to Nasr City.
+  const g1 = await glassOrder(glass);
+  // The production place moves to Nasr City: the first orders stay at Main, the next go to Nasr City.
   assert.strictEqual((await call(`/api/admin/warehouse/places/${nasr}/production`, 'POST')).status, 200);
   const second = await mugOrder();
-  const toIssue = async (t) => (await call('/api/admin/warehouse/out', 'GET', undefined, t)).json.toIssue.map((x) => [x.orderNo, x.placeId]);
-  assert.deepStrictEqual(await toIssue(mahmoud), [[first.number, 'main']]);
-  assert.deepStrictEqual(await toIssue(karim), [[second.number, nasr]]);
-  assert.deepStrictEqual((await toIssue(owner)).map((x) => x[0]), [first.number, second.number]);
+  const g2 = await glassOrder(glass);
+  const list = async (t, k) => (await call('/api/admin/warehouse/out', 'GET', undefined, t)).json[k].map((x) => [x.orderNo, x.placeId]);
+  assert.deepStrictEqual(await list(mahmoud, 'toSend'), [[first.number, 'main']]);
+  assert.deepStrictEqual(await list(karim, 'toSend'), [[second.number, nasr]]);
+  assert.deepStrictEqual((await list(owner, 'toSend')).map((x) => x[0]), [first.number, second.number]);
+  assert.deepStrictEqual(await list(mahmoud, 'toIssue'), [[g1.number, 'main']]);
+  assert.deepStrictEqual(await list(karim, 'toIssue'), [[g2.number, nasr]]);
+  assert.deepStrictEqual((await list(owner, 'toIssue')).map((x) => x[0]), [g1.number, g2.number]);
+  // (A glass on each place's shelf, counted in there, so nothing is owed.)
+  const gl = (await call('/api/admin/warehouse/out')).json.toIssue[0].lines[0];
+  assert.strictEqual((await call('/api/admin/warehouse/opening', 'POST', { lines: gi.json.item.lines.map((l) => ({ materialId: gl.materialId, variantId: l.id, counted: 0 })) })).status, 200);
+  for (const t of [mahmoud, karim]) assert.strictEqual((await call('/api/admin/warehouse/receipts', 'POST', { partyId: sup, lines: [{ ...gl, qty: 1 }] }, t)).status, 201);
   // Reserved where they are: Main's available 10 (11 − 1), Nasr City's 2 (3 − 1).
   const avail = async (place) => (await call(`/api/admin/warehouse/items/${mat}?place=${place}`)).json.item.lines.find((l) => l.id === vid);
   assert.deepStrictEqual([(await avail('main')).reserved, (await avail('main')).available], [1, 10]);
   assert.deepStrictEqual([(await avail(nasr)).reserved, (await avail(nasr)).available], [1, 2]);
-  // Karim can't issue Main's order; Mahmoud issues it from Main.
+  // Karim can't issue Main's order; one note is one place's; Mahmoud issues it from Main, Karim Nasr City's.
   const itemOf = (o) => o.items[0].id;
-  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId: itemOf(first) }, karim)).status, 403);
-  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemIds: [itemOf(first), itemOf(second)] })).status, 409, 'one note, one place');
-  let r = await call('/api/admin/warehouse/issue', 'POST', { itemId: itemOf(first) }, mahmoud);
+  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId: itemOf(g1) }, karim)).status, 403);
+  let r = await call('/api/admin/warehouse/issue', 'POST', { itemIds: [itemOf(g1), itemOf(g2)] });
+  assert.deepStrictEqual([r.status, r.json.code], [409, 'whIssueTwoPlaces'], 'one note, one place');
+  r = await call('/api/admin/warehouse/issue', 'POST', { itemId: itemOf(g1) }, mahmoud);
   assert.strictEqual(r.status, 201, r.text);
+  assert.deepStrictEqual([note(r.json.note.id).placeId, note(r.json.note.id).to], [undefined, 'packing']);
+  r = await call('/api/admin/warehouse/issue', 'POST', { itemId: itemOf(g2) }, karim);
+  assert.strictEqual(r.status, 201, r.text);
+  assert.deepStrictEqual([note(r.json.note.id).placeId, note(r.json.note.id).to], [nasr, 'packing']);
+  // (#300: the mugs never: their blanks leave on their slips. Issued before #300, the first took its mug from Main.)
+  assert.strictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId: itemOf(first) }, mahmoud)).json.code, 'whIssueMade');
+  r = issuedBefore300(store, itemOf(first));
+  assert.strictEqual(r.status, 201, JSON.stringify(r.json));
   assert.deepStrictEqual([at('main'), at(nasr)], [10, 3]);
   // The second, done with nothing issued, takes its mug from Nasr City.
   assert.strictEqual((await madeOutside(call, itemOf(second))).status, 200); // (made at a printer, back and checked: #240)
@@ -232,10 +268,11 @@ test('orders: reserved and issued at the production place of the day they were p
 test('«مستني الخامة» at the production place names another place that has the piece (W-89); a transfer, never a block', async () => {
   // Nasr City holds 2; three orders want 3: the third waits, and Main has 10 free.
   const orders = [await mugOrder(), await mugOrder(), await mugOrder()];
-  const out = (await call('/api/admin/warehouse/out', 'GET', undefined, karim)).json.toIssue;
+  const out = (await call('/api/admin/warehouse/out', 'GET', undefined, karim)).json.toSend;
   const last = out.find((x) => x.orderNo === orders[2].number);
   assert.deepStrictEqual(last.waiting.map((w) => [w.short, w.elsewhere]), [[1, [{ placeId: 'main', free: 10 }]]]);
-  assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, karim)).json.todo.waitingStock, 1);
+  // (#300: the home's «مستني الخامة» is the part of «صرف»'s count not on the shelf: made jobs are never in it.)
+  assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, karim)).json.todo.waitingStock, 0);
   assert.strictEqual((await call('/api/admin/warehouse', 'GET', undefined, mahmoud)).json.todo.waitingStock, 0);
   ids.waiting = orders;
 });

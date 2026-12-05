@@ -109,6 +109,30 @@ test('the workshop\'s blanks: the server\'s «house» list, not already a card; 
   assert.deepStrictEqual(plain(H.ordersOf({ type: 'bulk' })), []);
 });
 
+// (A kit just big enough to draw a card's line and buttons: words as their keys.)
+const KIT = { t: (key) => key, esc: (x) => String(x), has: () => true, tag: (x) => `[${x}]`, btn: (x, a) => `<button ${a}>${x}</button>`, seesQty: () => false, itemOf: () => null, lineOf: () => null, num: String, dots: (a) => a.join(' · '), code: String, tr: (x) => (x && x.en) || x, linePart: () => '', lineName: () => '', ourName: () => '', ar: () => false };
+
+test('#300, F4: a made job (the server\'s «toSend») is on the production card only: no «اصرف», «مستني الخامة السادة» only when its blank isn\'t on the shelf, never on the note', () => {
+  const list = H.entriesOf({ toIssue: [OUT.toIssue[0]] }, READY);
+  const out = { toSend: [
+    { itemId: 's1', orderNo: 'POD-1400', lines: [{ materialId: 'tee', variantId: 'white|M', qty: 1 }] },
+    { itemId: 's2', orderNo: 'POD-1401', lines: [{ materialId: 'tee', variantId: 'white|M', qty: 1 }], waiting: [{ materialId: 'tee', variantId: 'white|M', short: 1 }] },
+    { itemId: 'i9', orderNo: 'POD-1330', lines: [{ materialId: 'mug', variantId: 'white|11oz', qty: 1 }] },
+  ] };
+  const send = H.sendOf(out, list);
+  assert.deepStrictEqual(plain(send.map((e) => [e.itemId, e.send, H.stateOf(e)])), [['s1', true, null], ['s2', true, 'sendWaiting']], 'one with a ready piece keeps its ready card');
+  assert.deepStrictEqual(plain(H.sendOf({}, list)), [], 'an older server: none');
+  assert.deepStrictEqual(plain(H.sendOf(null, null)), []);
+  assert.deepStrictEqual(plain(H.noteRows(['s1', 's2'], [...list, ...send]).rows), [], 'never on the issue note');
+  // (Drawn: nothing for a made job on the shelf; the waiting tag alone for one that isn't; no button for either.)
+  assert.strictEqual(O.lineHtml(send[0], KIT), '');
+  assert.match(O.lineHtml(send[1], KIT), /wh\.out\.waiting/);
+  for (const e of send) assert.strictEqual(O.actionsHtml(e, KIT), '', `${e.itemId}: no «اصرف»`);
+  // (A plain piece keeps its «اصرف»; a ready piece its «استخدم القطعة الجاهزة».)
+  assert.match(O.actionsHtml(list[0], KIT), /data-wh-out-issue="i1"/);
+  assert.match(O.actionsHtml(list.find((e) => e.itemId === 'i9'), KIT), /data-wh-out-ready="i9"/);
+});
+
 test('the issue note: each chosen piece line by line, oldest order first, its order named once, the orders and the pieces counted', () => {
   const list = H.entriesOf(OUT, READY);
   const unit = (id) => (id === 'film' ? 'sqm' : 'piece');
@@ -167,7 +191,7 @@ test('the card\'s picture: light or dark behind the icon, and the icon from the 
   assert.strictEqual(H.isLight('#ffffff'), true);
   assert.strictEqual(H.isLight('#1f2023'), false);
   assert.strictEqual(H.isLight(''), true, 'no colour: light');
-  assert.deepStrictEqual(plain(['tshirt', 'hoodie', 'mug', 'cap', 'tote', 'cushion'].map((p) => H.iconOf(p))), ['👕', '👕', '☕', '🧢', '👜', '📦']);
+  assert.deepStrictEqual(plain(['tshirt', 'hoodie', 'mug', 'cap', 'tote', 'cushion', 'glasscan16', 'glasstumbler20'].map((p) => H.iconOf(p))), ['👕', '👕', '☕', '🧢', '👜', '📦', '🥛', '🥛']);
   assert.strictEqual(H.iconOf('', 'packaging'), '📦');
 });
 
@@ -190,7 +214,11 @@ test('the words: every key the part uses has them, in both languages with the sa
     assert.ok(!/محل|المتجر|الزبون/.test(ar), `${k}: «العميل», «الموقع»`);
     assert.ok(!/مورد/.test(ar) && !/supplier/i.test(en), `${k}: nobody here is a supplier`);
     assert.ok(!/cash on delivery|\bCOD\b/i.test(en) && !/الدفع عند الاستلام/.test(ar), `${k}: prepayment only`);
+    // (#282 W4: nothing is printed at our place: no print queue's words on «صرف».)
+    assert.ok(!/مستني الطباعة|بيتطبع/.test(ar) && !/waiting to print|printing now/i.test(en), `${k}: no printing at our place`);
   }
+  // (#282 W2: any printer or workshop, not only a printer.)
+  assert.deepStrictEqual(plain(MINE['wh.out.readySame']), ['Use it instead of sending it to a printer or workshop: {pcs}', 'استخدمها بدل ما تتبعت لمطبعة أو ورشة: {pcs}']);
   assert.ok(!Object.keys(MINE).some((k) => k in (() => { const w = { POD_STRINGS: {} }; vm.runInNewContext(read('i18n-admin-warehouse.js'), { window: w }); return w.POD_STRINGS; })()), 'no shared word written twice');
 });
 

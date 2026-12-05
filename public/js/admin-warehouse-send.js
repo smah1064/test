@@ -8,7 +8,8 @@
  *  - «سلّم الخامة مع الإرسال، على إيصال واحد», ticked by itself; the place the blanks leave from (several places only;
  *    by default the order's sending place) and who hands them over (the person sending).
  *  - Each line the job still takes from our shelf: its order, the blank and its code, how many it needs, what the
- *    place's shelf has free and what of it is reserved for it, and «على الإيصال» (typed; by default what the shelf has).
+ *    place's shelf has (as the job's row says it, #282) and what of it is reserved for it or held by waste waiting for
+ *    Management, and «على الإيصال» (typed; by default what the shelf has free).
  *  - Short at the place: said, never a stop (the job goes now, and the slip carries what the place has), with our other
  *    places that have it free. Stage 2 (proposal 4): two choices then, «{place} تسلّمهم بنفسها» (by default: that
  *    place's own slip, waiting for its storekeeper) or «تحويل لـ{here} الأول» (a slip here waiting for the transfer).
@@ -61,6 +62,15 @@ window.AdminWarehouseSend = (() => {
   }
   /** What a line still takes from our shelf: what it needs less what is set aside for it at the printer or workshop. */
   const restOf = (l) => round3((Number(l.need) || 0) - (Number(l.fromHouse) || 0));
+  /**
+   * #282 point 6: what of the place's shelf may go on a slip: the shelf («على الرف», as «المخزن» and the job's row show it)
+   * less what waste waiting for Management holds (#222). null when the shelf isn't seen.
+   */
+  const freeOf = (l) => (l.shelf == null ? null : round3(Number(l.shelf) - (Number(l.wasteHeld) || 0)));
+  /** #282 point 4: a count's form in Arabic and English (as wh.lines.* / wh.ws.pc.*): 1, 2, 3–10, else. */
+  const formOf = (n) => (n === 1 ? 'one' : n === 2 ? 'two' : Number.isInteger(n) && n >= 3 && n <= 10 ? 'few' : 'many');
+  /** #282 point 5: a number put in a box, in the page's digits (Arabic-Indic in Arabic), never grouped (qtyOf reads it). */
+  const digitsOf = (n, ar) => (n == null || n === '' ? '' : ar ? String(n).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]).replace('.', '٫') : String(n));
   /** The lines short at the place (typed less than needed), each with what is missing and where else it is free. */
   function shortLines(data, typed, qtyOf) {
     return allLines(data).map((l) => ({ ...l, missing: round3(restOf(l) - (qtyOf(onSlipOf(l, typed), { min: 0 }) || 0)) })).filter((l) => l.missing > 1e-9);
@@ -87,7 +97,7 @@ window.AdminWarehouseSend = (() => {
   }
   /** The slips the send made (stage 2: the sending place's, then the other places'), from its answer. */
   const madeOf = (answer) => (answer && answer.slip ? [answer.slip, ...(Array.isArray(answer.slipsMore) ? answer.slipsMore : [])] : []);
-  const helpers = { keyOf, allLines, onSlipOf, slipLines, totals, restOf, shortLines, takesHouse, coverPlan, coverBody, madeOf };
+  const helpers = { keyOf, allLines, onSlipOf, slipLines, totals, restOf, freeOf, formOf, digitsOf, shortLines, takesHouse, coverPlan, coverBody, madeOf };
 
   if (typeof document === 'undefined') return { helpers };
 
@@ -99,7 +109,7 @@ window.AdminWarehouseSend = (() => {
   const K = () => (window.AdminWarehouse && window.AdminWarehouse.kit ? window.AdminWarehouse.kit() : null);
   const sepOf = (k) => (k.ar() ? '، ' : ' · ');
   const iso = (v) => (v ? `⁨${v}⁩` : '');
-  const pieces = (k, n) => k.t(`wh.ws.pc.${n === 1 ? 'one' : n === 2 ? 'two' : Number.isInteger(n) && n >= 3 && n <= 10 ? 'few' : 'many'}`, { n: k.num(n) });
+  const pieces = (k, n) => k.t(`wh.ws.pc.${formOf(n)}`, { n: k.num(n) });
 
   /** The jobs this block asks about: "itemId" or "itemId~jobId". */
   const wantOf = (item, job) => `${item.id}${job ? `~${job.id}` : ''}`;
@@ -144,30 +154,40 @@ window.AdminWarehouseSend = (() => {
     const take = l.takesHouse ? k.tag(k.seesQty() && l.fromHouse != null ? t('wh.sd.takes', { n: k.num(l.fromHouse) }) : t('wh.sd.takesNoQty'), 'green') : '';
     return `${free}${from ? `<small>${esc(from)}</small>` : ''}${take ? ` ${take}` : ''}`;
   }
-  /** A line's state as typed: { over (more than the shelf), missing (under what it needs) }. */
+  /**
+   * A line's state as typed: { over (more than the shelf has free), held (still on the shelf, but held by waste waiting),
+   * missing (under what it needs) }.
+   */
   function lineState(k, s, l) {
     const v = k.qtyOf(onSlipOf(l, s.typed), { min: 0 });
-    return { over: v !== undefined && l.shelf != null && v > Number(l.shelf) + 1e-9, missing: v === undefined ? 0 : round3(restOf(l) - v) };
+    const free = freeOf(l);
+    const over = v !== undefined && free != null && v > free + 1e-9;
+    return { over, held: over && v <= Number(l.shelf) + 1e-9, missing: v === undefined ? 0 : round3(restOf(l) - v) };
   }
-  /** The mark beside «على الإيصال»: «أكتر من الرف», «ناقص ٦» or ✓ (only for whoever sees quantities). */
+  /** The mark beside «على الإيصال»: «أكتر من الرف» («أكتر من المتاح»), «ناقص ٦» or ✓ (only for whoever sees quantities). */
   function markOf(k, x) {
     if (!k.seesQty()) return '';
-    return x.over ? k.tag(k.t('wh.sd.over'), 'red') : x.missing > 1e-9 ? k.tag(k.t('wh.sd.short', { n: k.num(x.missing) }), 'amber') : k.tag('✓', 'green');
+    return x.over ? k.tag(k.t(x.held ? 'wh.sd.overHeld' : 'wh.sd.over'), 'red') : x.missing > 1e-9 ? k.tag(k.t('wh.sd.short', { n: k.num(x.missing) }), 'amber') : k.tag('✓', 'green');
   }
   function lineRow(k, s, l, i) {
     const { esc, t } = k;
     const q = k.seesQty();
-    const typed = onSlipOf(l, s.typed);
-    const { over, missing } = lineState(k, s, l);
-    const mark = `<span data-whs-mark="${esc(s.key)}|${i}">${markOf(k, { over, missing })}</span>`;
-    const at = q ? `${esc(t('wh.sd.onShelf', { n: k.num(l.shelf) }))}${l.reserved > 1e-9 ? `<small>${esc(t('wh.sd.reserved', { n: k.num(l.reserved) }))}</small>` : ''}` : '—';
+    // (#282 point 5: what the box starts with, in the page's digits; what is typed stays as typed.)
+    const typed = s.typed[keyOf(l)] !== undefined ? s.typed[keyOf(l)] : digitsOf(l.onSlip, k.ar());
+    const state = lineState(k, s, l);
+    const { over, missing } = state;
+    const mark = `<span data-whs-mark="${esc(s.key)}|${i}">${markOf(k, state)}</span>`;
+    // (#282 points 4 and 6: «على الرف ٣٠» as the job's row says it; «قطعة واحدة منهم محجوزة ليه»; what waste holds.)
+    const counted = (key, n) => `<small>${esc(t(`wh.sd.${key}.${formOf(n)}`, { n: k.num(n) }))}</small>`;
+    const at = q ? `<span class="whs-c">${esc(t('wh.sd.onShelf', { n: k.num(l.shelf) }))}${l.reserved > 1e-9 ? counted('reserved', round3(l.reserved)) : ''}${l.wasteHeld > 1e-9 ? counted('held', round3(l.wasteHeld)) : ''}</span>` : '—';
     const box = `<input class="ws-in whs-q${over ? ' bad' : ''}" data-whs-q="${esc(s.key)}|${i}" inputmode="${!l.unit || l.unit === 'piece' ? 'numeric' : 'decimal'}" autocomplete="off" dir="auto" value="${esc(typed)}" aria-label="${esc(`${t('wh.sd.col.on')}: ${k.tr(l.name)}`)}" ${s.on ? '' : 'disabled'}>`;
     // (Stage 3, proposal 13, picture ni-w6b: ours free at the printer or workshop, counted first.)
     const house = hasHouse(s.data) ? [houseCell(k, l)] : [];
     return {
       cls: over ? 'bad' : missing > 1e-9 ? 'flag' : '',
       attrs: `data-whs-row="${esc(s.key)}|${i}"`,
-      cells: [k.code(l.orderNo), `${esc(k.tr(l.name))}${l.code ? `<small>${k.code(l.code)}</small>` : ''}`, q ? k.num(l.need) : '—', ...house, at, `<span class="whs-on">${box}${mark}</span>`],
+      // (#282 points 2 and 3, #265: an order number and a code never break; the blank's name and code one block.)
+      cells: [k.code(l.orderNo), `<span class="whs-c">${esc(k.tr(l.name))}${l.code ? `<small>${k.code(l.code)}</small>` : ''}</span>`, q ? k.num(l.need) : '—', ...house, at, `<span class="whs-on">${box}${mark}</span>`],
     };
   }
   function shortRule(k, s) {
@@ -191,8 +211,10 @@ window.AdminWarehouseSend = (() => {
   }
   /** A place's name from the panel's own list (the warehouse's list may not be loaded in «الإنتاج»). */
   const placeNameOf = (k, d, id) => k.tr((((d && d.places) || []).find((p) => p.id === id) || {}).name) || (d && id === d.place ? k.tr(d.placeName) : '') || k.tr(k.placeName(id)) || '';
-  /** Who hands a place's slip over: its storekeepers by name, else «أمين {place}». */
+  /** Who hands a place's slip over: its storekeepers by name, else «أمين {place}» / "the storekeeper at {place}". */
   const keepersSaid = (k, names, placeName) => namesSaid(k, names) || k.t('wh.sd.keeperOf', { place: iso(placeName) });
+  /** Words standing alone in a field: "The storekeeper at …" (English only; Arabic has no capitals). */
+  const capital = (k, x) => (k.ar() || !x ? x : x[0].toUpperCase() + x.slice(1));
   /**
    * Stage 2 (proposal 4, picture 1a): the place is short and another of ours has it free: «{place} تسلّمهم للمطبعة»
    * (by default: its own slip, waiting for its storekeeper) or «تحويل لـ{here} الأول» (a slip here, waiting for the
@@ -258,7 +280,8 @@ window.AdminWarehouseSend = (() => {
         const said = n.status === 'pending'
           ? t(k.seesQty() ? 'wh.sd.madeWait' : 'wh.sd.madeWaitNoQty', { no: k.ltr(n.no), house, pieces: p, who: keepersSaid(k, n.keepers, at), place: iso(at) })
           : k.seesQty() ? t('wh.sd.made', { no: k.ltr(n.no), house, pieces: p }) : t('wh.sd.madeNoQty', { no: k.ltr(n.no), house });
-        return k.rule(n.status === 'pending' ? '⏳' : '✓', `${esc(said)} ${k.btn(`🖨️ ${t('wh.ws.print')}`, `data-whs-print="${esc(key)}|${i}"`)}`, n.status === 'pending' ? 'warn' : 'ok');
+        // (#282 point 7: «🖨️ اطبع» on its own row under the sentence, never in the middle of it.)
+        return `${k.rule(n.status === 'pending' ? '⏳' : '✓', esc(said), n.status === 'pending' ? 'warn' : 'ok')}<div class="whs-print">${k.btn(`🖨️ ${t('wh.ws.print')}`, `data-whs-print="${esc(key)}|${i}"`)}</div>`;
       });
       return `<div class="whm" data-whs="${esc(key)}"><div class="whs-block">${head}${asides.join('')}${rules.join('')}</div></div>`;
     }
@@ -274,7 +297,7 @@ window.AdminWarehouseSend = (() => {
       : `<span class="whs-ro">${esc(k.tr(d.placeName))}</span>`;
     const atHouse = hasHouse(d);
     const hName = k.tr(d.house && d.house.name) || houseName;
-    const cols = [[t('wh.col.order')], [t('wh.sd.col.blank')], [t('wh.sd.col.need'), 'n'], ...(atHouse ? [[t('wh.sd.col.house', { house: hName })]] : []), [t('wh.sd.col.at', { place: k.tr(d.placeName) })], [t('wh.sd.col.on'), 'n']];
+    const cols = [[t('wh.col.order'), 'whs-o'], [t('wh.sd.col.blank')], [t('wh.sd.col.need'), 'n'], ...(atHouse ? [[t('wh.sd.col.house', { house: hName })]] : []), [t('wh.sd.col.at', { place: k.tr(d.placeName) })], [t('wh.sd.col.on'), 'n']];
     const foot = [esc(t('wh.ws.total')), '', q ? k.num(tot.need) : '—', ...(atHouse ? [q && tot.house > 1e-9 ? k.num(tot.house) : ''] : []), '', q ? `<span data-whs-total="${esc(key)}">${k.num(tot.on)}</span>` : '—'];
     // (Stage 3, proposal 13, picture ni-w6b: «من: ورشة الفن · عندهم ٦ فاضيين», and the moves say it; nothing moves.)
     const houseRule = atHouse && s.on ? `${k.rule('🏭', esc(q && d.house && d.house.houseFree != null ? t('wh.sd.fromHouse', { house: iso(hName), n: k.num(d.house.houseFree) }) : t('wh.sd.fromHouseNoQty', { house: iso(hName) })), 'ok')}${takesHouse(d) ? k.rule('📝', esc(t('wh.sd.asideNote', { house: iso(hName), order: k.ltr([...new Set(allLines(d).filter((l) => l.takesHouse).map((l) => l.orderNo))].join(k.ar() ? '، ' : ', ')) })), '') : ''}` : '';
@@ -283,7 +306,7 @@ window.AdminWarehouseSend = (() => {
         <label class="whs-tick"><input type="checkbox" data-whs-on="${esc(key)}" ${s.on ? 'checked' : ''}> ${esc(d.canHand ? t('wh.sd.tick') : t('wh.sd.tickKeeper', { place: iso(k.tr(d.placeName)) }))}</label>
         <div class="whs-who">
           <div class="field"><label>${esc(t('wh.sd.from'))}</label>${placePick}</div>
-          <div class="field"><label>${esc(t('wh.sd.by'))}</label><span class="whs-ro">${esc(d.canHand ? k.who(d.hander) || '' : keepersSaid(k, d.keepers, k.tr(d.placeName)))}</span></div>
+          <div class="field"><label>${esc(t('wh.sd.by'))}</label><span class="whs-ro">${esc(d.canHand ? k.who(d.hander) || '' : capital(k, keepersSaid(k, d.keepers, k.tr(d.placeName))))}</span></div>
         </div>
         ${houseRule}
         ${s.on ? k.table(cols, lines.map((l, i) => lineRow(k, s, l, i)), foot, 'stack whs-t') : `<p class="muted small">${esc(t('wh.sd.off'))}</p>`}

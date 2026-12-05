@@ -112,10 +112,11 @@ test('proposal 15: Operations sends without the tick; the slip waits for Main\'s
   const s = r.json.slip;
   assert.deepStrictEqual([s.status, s.waits, s.by, s.keepers, s.placeId, r.json.slipsMore, r.json.slipError], ['pending', 'keeper', 'OMAR', ['MAHMOUD', 'AHMED'], undefined, undefined, undefined]);
   assert.match(s.no, /^WS-\d{4}$/);
-  // Nothing left the shelf; the mug stays reserved at Main for the order; it isn't one to issue.
+  // Nothing left the shelf; the mug stays reserved at Main for the order; it isn't one to issue (#300: a made job never
+  // is: its blanks leave on this slip).
   assert.deepStrictEqual([at('main'), atHouse()], [1, 0]);
   assert.strictEqual(await reservedAt(itemId, 'main'), 1);
-  assert.deepStrictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId })).json.code, 'whSlipWaiting');
+  assert.deepStrictEqual((await call('/api/admin/warehouse/issue', 'POST', { itemId })).json.code, 'whIssueMade');
   // «مطلوب النهارده»: Mahmoud's, not Karim's.
   assert.deepStrictEqual([(await home(who.mahmoud.token)).toHand, (await home(who.karim.token)).toHand], [1, 0]);
   const list = (await call('/api/admin/warehouse/workshops', 'GET', undefined, who.mahmoud.token)).json;

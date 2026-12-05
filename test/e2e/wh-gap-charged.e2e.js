@@ -316,6 +316,8 @@ test('3. Management in «الموافقات»: the charged cards in Arabic and E
   // («الفرق كله مرة واحدة» goes back to the two choices.)
   await page.click(`#apv-wh [data-whd-charged="${ids.wr2.id}"] [data-whd-ch-per="0"]`);
   await page.waitForSelector(`#apv-wh [data-whd-charged="${ids.wr2.id}"] [data-whd-ch-ours]`);
+  // (#282 F11: both buttons outlined, as on the approved picture ni-w4a: «خليها علينا» is not the dark, main one.)
+  assert.strictEqual(await page.getAttribute(`#apv-wh [data-whd-charged="${ids.wr2.id}"] [data-whd-ch-ours]`, 'class'), 'btn');
   assert.deepStrictEqual([page.errors, page.boxes], [[], []]);
   await ctx.close();
 

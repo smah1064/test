@@ -260,7 +260,7 @@ window.AdminWarehouseDecide = (() => {
           <div class="on"><b>✓ ${esc(t('wh.dec.ch.house'))} ${tag(t('wh.dec.ch.byDefault'), 'dark')}</b>${esc(t('wh.dec.ch.houseSub', { money: money(charged), party, screen: t('sh.parties') }))}</div>
           <div><b>${esc(t('wh.dec.ch.ours'))}</b>${esc(t('wh.dec.ch.oursSub', { money: money(charged) }))}</div>
         </div>
-        <div class="wacts whd-go"><button type="button" class="btn" data-whd-ch-per="1" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.perPiece'))}</button><button type="button" class="btn btn-dark" data-whd-ch-ours data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.ch.makeOurs'))}</button></div>`;
+        <div class="wacts whd-go"><button type="button" class="btn" data-whd-ch-per="1" data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.gap.perPiece'))}</button><button type="button" class="btn" data-whd-ch-ours data-whd-id="${esc(n.id)}" ${dis}>${esc(t('wh.dec.ch.makeOurs'))}</button></div>`;
     }
     return `<div class="wcard whd-card" data-whd-charged="${esc(n.id)}">
       <div class="whead"><h2>${esc(t(where === 'approvals' ? 'wh.dec.ch.title' : 'wh.dec.ch.inAp'))} <span class="mg">${esc(t('wh.dec.mgOnly'))}</span><small>${esc(t('wh.dec.ch.sub'))}</small></h2>${tag(t('wh.dec.ch.tag'), 'green')}</div>
