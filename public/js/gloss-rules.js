@@ -13,9 +13,14 @@
  * PER-PRODUCT SETTINGS ARE DATA (build file, "First products"): to add a product, add an entry to PRODUCTS here, the
  * gloss option to the product in src/products.js, and its approved picture. Never a new code path per product.
  * (Management 5 Dec 2026: switched off for customers until a printer is confirmed; the switch is in src/gloss.js.)
+ * Since the owner's rule of 5 Dec 2026 (#339) PRODUCTS is empty: business and folded cards are TEST_PRODUCTS, never offered,
+ * kept so the engine stays tested until letterheads and folders get finishes (#340).
  *
  *   SETTINGS                         every number in one place
- *   PRODUCTS                         per-product data
+ *   PRODUCTS                         per-product data (the products that offer gloss)
+ *   TEST_PRODUCTS                    business and folded cards: for the tests only (#339)
+ *   useTestProducts(on)              lets config() see TEST_PRODUCTS (tests only)
+ *   isTestProduct(id)                whether a product is a test-only one
  *   config(id)                       the product's entry, or null
  *   sidesFor(id, choiceId)           the side ids a gloss choice covers
  *   edgeMm(product, sideId?)         the no-gloss edge band
@@ -62,7 +67,21 @@
    * sets, and the only choices allowed with gloss (null: nothing to choose). fold: where the fold option lives and its band.
    * coverage: what the 30%/50% meter counts ('side' each side, 'cover' the cover only).
    */
-  const PRODUCTS = {
+  // The products that offer gloss: NONE since 5 Dec 2026. The owner's general rule (#339, docs/finishes/plan.md) takes raised
+  // gloss off business cards ("None of the three") and folded cards ("Remove"); only letterheads and folders will take
+  // finishes, from 1,000 copies, once the UI/UX account's pictures (#340) are approved. Their entries come here then.
+  const PRODUCTS = {};
+
+  /*
+   * TEST-ONLY PRODUCTS: business cards and folded cards, where raised gloss was first built (#306) and tested. NEVER offered:
+   * the owner took gloss off them on 5 Dec 2026 (#339). They stay here only so the gloss engine (the layer, the checks, the
+   * print masks, the proof, the preview) keeps being tested until finishes reach letterheads and folders, and then the tests
+   * move to those products (the owner's answer the same day, in the «editor» chat: "Keep, test-only product").
+   * config() sees them only after useTestProducts(true). The server calls it only for an app created with `raisedGloss: true`,
+   * which only tests do: the shop's server.js never passes it, and RAISED_GLOSS=on does not turn it on (src/gloss.js
+   * enabled()). The editor calls it only for a product the server served with `glossTest: true` (src/gloss.js forShop()).
+   */
+  const TEST_PRODUCTS = {
     // Business cards: Front or Both sides from day one (Management 5 Dec: both sides drawn and approved). Matte lamination only
     // (G5: soft-touch may be added later as data).
     bizcards: {
@@ -93,9 +112,24 @@
   const r1 = (v) => Math.round(v * 10) / 10;
   const EPS = 1e-6;
 
-  /** The product's gloss data, or null for a product without any (adding a product later is data only). (#306 build file) */
+  // Whether config() also sees TEST_PRODUCTS (off unless a test turns it on: see TEST_PRODUCTS).
+  let testProducts = false;
+  /** Lets config() see the test-only products (true) or not (false). Only for tests: see TEST_PRODUCTS for who calls it. */
+  function useTestProducts(on) {
+    testProducts = on === true;
+  }
+  /** Whether the product is one of the test-only ones (business and folded cards since 5 Dec 2026, #339). */
+  function isTestProduct(productId) {
+    return has(TEST_PRODUCTS, productId);
+  }
+
+  /**
+   * The product's gloss data, or null for a product without any (adding a product later is data only). (#306 build file)
+   * A test-only product's data only while useTestProducts(true) is on (#339: never offered to customers).
+   */
   function config(productId) {
-    return has(PRODUCTS, productId) ? PRODUCTS[productId] : null;
+    if (has(PRODUCTS, productId)) return PRODUCTS[productId];
+    return testProducts && has(TEST_PRODUCTS, productId) ? TEST_PRODUCTS[productId] : null;
   }
 
   /**
@@ -278,5 +312,5 @@
     return out;
   }
 
-  return { SETTINGS, PRODUCTS, config, sidesFor, edgeMm, foldEdge, zones, textPt, coverageLevel, checkElements, group };
+  return { SETTINGS, PRODUCTS, TEST_PRODUCTS, useTestProducts, isTestProduct, config, sidesFor, edgeMm, foldEdge, zones, textPt, coverageLevel, checkElements, group };
 }));
