@@ -206,6 +206,8 @@ The camera frames (v6–v10) were not touched in this round: nothing in them cha
   | ticks (`.check`) | 22 px line, 14 px 500 |
   | footer | 65 px high, padding 12/16 |
 
+- **R2, «…» around “Open in browser” (v19, v20-ar):** the marks rendered the wrong way. `«` sat alone at a line end, apart from its words, and did not match the site's «…». The marks and the words are now one unbreakable unit (`white-space: nowrap`, isolated, in the page's direction), with only the English words isolated LTR inside. Measured against the site's «ألوان الطباعة» on the same page: the opening « is now at the right, the closing » at the left, with the same glyph shapes. Re-shot `v19-ar-360`, `v20-ar-360` and `v20-en-360`. The English twin was fine; it was re-shot in the same run and is unchanged. Change in `a-window.js` (`sheet()`) only; the shared files are untouched.
+
 **What changed in the shared files this round (B: keep in step)**
 - `win-shared.js` WORDS:
   - `ar.loading` loses `{p}` (both languages);

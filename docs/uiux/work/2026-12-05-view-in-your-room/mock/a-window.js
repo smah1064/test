@@ -125,7 +125,16 @@ async function sheet(page, { lang, os, editor }) {
     const how = d.querySelector('.ar-how');
     // only the English words are isolated; the quotes stay in the sentence's own direction («…» in Arabic, “…” in English)
     const m = w.how.match(/^(.*?[«“])(Open in browser)([»”].*)$/);
-    if (m) { how.append(document.createTextNode(m[1])); const bi = document.createElement('bdi'); bi.textContent = m[2]; how.append(bi, document.createTextNode(m[3])); } else how.textContent = w.how;
+    // R2: the marks and the words are one unit that never breaks, in the page's own direction, with only the English words
+    // isolated LTR inside it, so «…» render as every other «…» on the site (opening « at the right in Arabic).
+    if (m) {
+      const q = document.createElement('span');
+      q.dir = document.documentElement.dir || 'ltr';
+      q.style.cssText = 'unicode-bidi:isolate;white-space:nowrap';
+      const bi = document.createElement('bdi'); bi.dir = 'ltr'; bi.textContent = m[2];
+      q.append(m[1].slice(-1), bi, m[3].slice(0, 1));
+      how.append(document.createTextNode(m[1].slice(0, -1)), q, document.createTextNode(m[3].slice(1)));
+    } else how.textContent = w.how;
     if (editor) d.querySelector('.ar-copy-design').textContent = w.copyDesign;
     else { d.querySelector('input').value = link; d.querySelector('.ar-copy').textContent = w.copy; }
     const room = d.querySelector('.ar-room');
