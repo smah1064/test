@@ -44,3 +44,22 @@ Swatch hit area 44 x 44 (real `::before`, chosen ring real); toast «تراجع�
 - b03: the white edge hatch, white halo and lilac hatch together are busy at 360 (contrast is right, calm is not).
 - b02a shows an empty back, not the designed one (the sample card has both sides; the note belongs to an empty back).
 - No dark word frame on the back, no way-2 frames (not requested).
+
+## Redraw of 5 Dec (after ds-consistency-2 part 1, ux-spec-2 "Changes after the first drawing" and rulings 19 to 24)
+All b*/c* files redrawn under the same names (both languages); no g* file touched. New files: `b04b-1-summary`, `-2-front`, `-3-back`, `-4-decision` (`-ar-360.webp`, `-en-360.webp`); the full `b04b-proof-black` frame is kept (360 x 3100).
+| # | What changed | Measured |
+|---|---|---|
+| 1 | b04b: the three views sit in `.proof-art-box.is-dark` (`#1f2329`) boxes 128 px high, the card contained (`max-height: 100%`); "Gloss only" on white with the whole frame visible; the side's name once (the caption's name is hidden, the one above the group stays). | no sideways scroll (scrollWidth 360) |
+| 3 | Print-area label drawn in `--ink-2` (`#4a5160`) in every black picture (I patch the canvas text colour in the page only; the build must do it for any paper). | 7.96:1 on the stage |
+| 4 | EN card text starts at 222 (was 206) so the name's tint keeps its distance from the logo's tint. | gap name tint to logo tint: EN 6.8 mm, AR 12.9 mm (rule 2 mm) |
+| 5 / ruling 22 | b02a: `black.back` is the first sheet's inside note: `.gloss-inside-note` (top 60 px, 13 px / 400, `--ink-2`, no box), same rule as g09c. c01b keeps the white card of the meter (named here: "card on the stage": meter, banner). | |
+| 6 | See 5: c01b stays the white card, as ruling 22 says. | |
+| 7 | b04a: band core 70%, width 10% (two bands), rims 1 px .9 and .25; glossed shapes are the border and the logo disc only (name and phone stay plain). The proof (b04b) and b03 gloss name and logo as before. | |
+| 8 | b00: way 2's zoomed edge is black to the rim (no strip). | |
+| 9 | b03: one number, 26% in both languages (the border's thickness is solved so the drawn shapes count 25.9%): AR border 4.75 units, EN 6.3 units (about 0.4 mm thicker in English). | 25.9% / 25.9% |
+| 10 | b02b: the locked row is a real `li.locked` row: closed lock in the accent colour, same lock column as the other rows; grip and ✕ spaces empty. | |
+| 11 | c02a/c02c buttons: `styles.css:2471-2475` gives `.pod-ask-btns .btn { flex: 1 1 140px }` in a 288 px box (dialog 328 minus padding 40): two buttons need 290 px, so they wrap and stack at 360. Kept as drawn (the real part's behaviour; g05 shows them side by side only because its labels are shorter at the same flex basis in its width). | 288 px available, 2 x 140 + 10 gap = 290 |
+| 12 | c01a: the tag is under the card's name, in the flow, never over the thumbnail. | |
+| 13 | b04b four crops, each at most 360 x 780: summary 488, front 776, back 777, decision 599 (the group's dimensions caption is outside the front and back crops). | |
+| ux-spec-2 §1 | c02c: title «نشيل لمعة الوش الخلفي؟» / "Remove the back's gloss?", body `gloss.front.body.two` (AR) / `.other` (EN) with the front sentence and «السعر هيبقى ٣٨٠ ج.م.» / "The price becomes EGP 380." (200 + 180), first button «شيل لمعة الوش الخلفي» / "Remove the back's gloss", second «سيبها» / "Keep it". Behind it the page still shows 430 (the change is not made yet). | |
+Not fixed: none. 14 (b03 busy) left as accepted; 15 to 22 are build-file or sheet notes.
