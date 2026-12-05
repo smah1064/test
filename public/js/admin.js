@@ -1017,9 +1017,9 @@
     canvas: ['pdf', 'tiff', 'png', 'pdf-marks'],
     textile: ['png', 'tiff', 'pdf'],
     embroidery: ['dst', 'stitches', 'png', 'pdf'],
-    engrave: ['laser-svg', 'engrave-png', 'cut-svg', 'png'],
-    lasercut: ['laser-svg', 'cut-svg', 'png'],
-    cnc: ['laser-svg', 'cut-svg', 'engrave-png', 'png'],
+    engrave: ['laser-svg', 'laser-dxf', 'laser-pdf', 'engrave-png', 'cut-svg', 'png'],
+    lasercut: ['laser-svg', 'laser-dxf', 'laser-pdf', 'cut-svg', 'png'],
+    cnc: ['laser-svg', 'laser-dxf', 'laser-pdf', 'cut-svg', 'engrave-png', 'png'],
   };
   const isDark = (hex) => {
     const n = parseInt(String(hex || '#ffffff').slice(1), 16);
@@ -1158,7 +1158,8 @@
     const sent = procs.includes('uv') ? uvFormats(item, all).filter((f) => !(item.mirrored && f === 'svg')) : all;
     // A folded item: its flat sheet first; a cut item: its cut lines too (print production, 28 Nov); a lantern: its whole
     // workshop pack first (#84).
-    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f))
+    // (#352: a laser design's own files, CDR / AI…, offered only while the customer changed nothing: item.vecOrig.)
+    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.vecOrig ? ['laser-orig'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f))
       // (An engraving with no cut line, a lantern's plaque: no cut-lines file to send, as on its job card. QA #99, L-4.)
       .filter((f) => !(item.noCutLines && f === 'cut-svg'));
   }

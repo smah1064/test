@@ -80,9 +80,46 @@ window.UpTwo = (() => {
     }
     return out;
   }
+  // ---------- #352: a laser / CNC design from vector files (board 4) ----------
+  const ROLES = ['cut', 'engrave', 'score', 'skip'];
+  const mm = (v) => POD.num(Math.round(v * 10) / 10);
+  function vecHtml(item, E) {
+    const e = E(item);
+    const v = item.vector;
+    const firstPid = e.products[0];
+    const fit = firstPid && v.fitFor ? v.fitFor[firstPid] : null;
+    const files = v.files.map((f) => `<li><span class="up2-ext">${esc(f.ext.toUpperCase())}</span><span>${esc(t(f.ext === v.primary ? 'up2.v.read' : f.ext === 'cdr' ? 'up2.v.keptCdr' : 'up2.v.kept'))}</span>${f.ext === v.primary ? `<span class="na-tag green">${esc(t('up2.v.main'))}</span>` : '<span></span>'}</li>`).join('');
+    const roles = v.roles.map((r) => {
+      const now = e.roles[r.key] || (r.role === 'unknown' ? '' : r.role);
+      return `<div class="up2-role"><span class="up2-sw" style="background:${esc(r.colour)}"></span><span>${esc(t(r.kind === 'fill' ? 'up2.v.filled' : 'up2.v.lines', { n: POD.num(r.count) }))}${r.role === 'unknown' && !e.roles[r.key] ? ` <span class="na-tag amber">${esc(t('up2.v.unknown'))}</span>` : ''}</span>
+        <select data-up2-role="${esc(r.key)}" aria-label="${esc(t('up2.v.roleFor', { colour: r.colour }))}">${r.role === 'unknown' && !e.roles[r.key] ? `<option value="">${esc(t('up2.v.pick'))}</option>` : ''}${ROLES.map((x) => `<option value="${x}"${x === now ? ' selected' : ''}>${esc(t(`up2.v.role.${x}`))}</option>`).join('')}</select></div>`;
+    }).join('');
+    const sizeBox = fit && fit.changed ? `<div class="na-note ${e.sizeOk ? 'ok' : 'warn'} up2-note"><b>${esc(t('up2.v.size'))}</b>
+        <div>${esc(t('up2.v.sizeLine', { w: mm(v.size.w), h: mm(v.size.h), pw: mm(fit.w), ph: mm(fit.h) }))}</div>
+        <div class="small">${esc(t('up2.v.sizeNew', { w: mm(v.size.w * fit.scale), h: mm(v.size.h * fit.scale) }))}</div>
+        ${e.sizeOk ? `<div class="small"><b>${esc(t('up2.v.sizeAgreed'))}</b></div>` : `<div class="up2-row"><button type="button" class="btn btn-sm btn-dark" data-up2-size="ok">${esc(t('up2.v.sizeYes'))}</button><button type="button" class="btn btn-sm" data-up2-size="no">${esc(t('up2.v.sizeNo'))}</button></div>`}</div>` : '';
+    const c = v.checks;
+    const checks = [];
+    if (c && c.islands) checks.push(['ok', t('up2.v.bridges', { n: POD.num(c.islands) })]);
+    if (c && c.pieces > 1 && fit && fit.onePiece) checks.push(['warn', t('up2.v.apart', { n: POD.num(c.pieces) })]);
+    if (c && c.thin) checks.push(['warn', t('up2.v.thin', { w: c.thinMin != null ? POD.num(Math.round(c.thinMin * 100) / 100) : '' })]);
+    checks.push(['ok', t('up2.v.kerf')]);
+    if (!v.unitsKnown) checks.push(['warn', t('up2.v.units')]);
+    const can = [...v.texts.map((x) => `<div class="up2-lrow"><span class="up2-ic is-text" aria-hidden="true">T</span><div class="up2-nm"><b dir="auto">${esc(x.text)}</b><small>${esc(t('up2.v.textCan'))}</small></div><div class="up2-rt"></div></div>`),
+      `<div class="up2-lrow"><span class="up2-ic" aria-hidden="true">✦</span><div class="up2-nm"><b>${esc(t('up2.v.shapes', { n: POD.num(v.shapes) }))}</b><small>${esc(t('up2.v.shapesCan'))}</small></div><div class="up2-rt"></div></div>`].join('');
+    return `<div class="up2 up2-vec" data-up2>
+        <div class="up2-row"><span class="na-tag blue">${esc(t('up2.v.tag'))}</span><span class="na-tag">${esc(POD.plural('up2.v.nFiles', v.files.length))}</span></div>
+        <ul class="up2-files">${files}</ul>
+        <div><h4 class="up2-h">${esc(t('up2.v.roles'))}</h4><div class="up2-roles">${roles}</div></div>
+        ${sizeBox}
+        <div><h4 class="up2-h">${esc(t('up2.v.checks'))}</h4><ul class="up2-checks">${checks.map(([k, x]) => `<li class="is-${k}"><span aria-hidden="true">${k === 'ok' ? '✓' : '⚠'}</span><span>${esc(x)}</span></li>`).join('')}</ul></div>
+        <div><h4 class="up2-h">${esc(t('up2.v.canChange'))}</h4><div class="up2-layers">${can}</div></div>
+      </div>`;
+  }
   /** The two-sided / layered block of a card ('' for a plain one-sided picture with no side word). */
   function html(item, batch, E) {
     const e = E(item);
+    if (item.vector) return vecHtml(item, E);
     const k = backOf(item, batch, E);
     const sides = sidesOf(item, batch, E);
     const lonely = !item.psd && !k && SIDE_WORD.test(String(item.path || '').replace(/\.[a-z0-9]+$/i, '')) && !e.oneSided && !isBackWord(item.path);
@@ -121,6 +158,7 @@ window.UpTwo = (() => {
     if (el.matches('[data-up2-unpair]')) { e.backSet = true; e.back = null; e.swap = false; return true; }
     if (el.matches('[data-up2-one]')) { e.oneSided = true; return true; }
     if (el.matches('[data-up2-look]')) { e.look = el.dataset.up2Look; return true; }
+    if (el.matches('[data-up2-size]')) { if (el.dataset.up2Size === 'ok') e.sizeOk = true; else e.skip = true; return true; }
     if (el.matches('[data-up2-addfont]')) {
       const f = document.getElementById('lib-fonts');
       if (f) { f.scrollIntoView({ behavior: 'smooth', block: 'start' }); const b = f.querySelector('[data-font-add]'); if (b) b.click(); }
@@ -131,12 +169,14 @@ window.UpTwo = (() => {
   function change(el, item, batch, E) {
     const e = E(item);
     if (el.matches('[data-up2-pair]') && el.value) { e.backSet = true; e.back = el.value; e.oneSided = false; return true; }
+    if (el.matches('[data-up2-role]')) { if (el.value) e.roles[el.dataset.up2Role] = el.value; return true; }
     if (el.matches('[data-up2-font]')) { e.fonts[el.dataset.up2Font] = { family: el.value, weight: Number(el.dataset.weight) || 400 }; e.layersOpen = true; return true; }
     return false;
   }
   /** What publishing sends for this item, beside its names and products. */
   function body(item, E) {
     const e = E(item);
+    if (item.vector) return { ...(Object.keys(e.roles).length ? { roles: e.roles } : {}), ...(e.sizeOk ? { sizeOk: true } : {}) };
     return { ...(e.backSet ? { back: e.back || null } : {}), ...(e.swap ? { swap: true } : {}), ...(Object.keys(e.fonts).length ? { fonts: e.fonts } : {}) };
   }
   /** "As in the editor": each side drawn from its layers, the words in their (chosen) site font. */

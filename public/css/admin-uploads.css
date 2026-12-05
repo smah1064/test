@@ -235,3 +235,16 @@
   .up2-lrow { grid-template-columns: 28px minmax(0, 1fr); }
   .up2-lrow .up2-rt { grid-column: 2; justify-content: flex-start; }
 }
+/* #352: the laser card */
+.up2-h { font-size: 13px; margin: 0 0 6px; }
+.up2-files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.up2-files li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 10px; align-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; font-size: 13px; }
+.up2-ext { font-family: ui-monospace, monospace; font-weight: 800; font-size: 11.5px; border-radius: 6px; padding: 1px 6px; background: #171a21; color: #fff; }
+.up2-roles { display: grid; gap: 6px; }
+.up2-role { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
+.up2-role select { min-height: 36px; }
+.up2-sw { width: 20px; height: 20px; border-radius: 5px; border: 1px solid rgba(0, 0, 0, .15); }
+.up2-checks { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.up2-checks li { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 8px; font-size: 13px; padding: 7px 10px; border-radius: 10px; }
+.up2-checks .is-ok { background: var(--tone-ok-note); color: var(--tone-ok-ink); }
+.up2-checks .is-warn { background: var(--tone-warn-note); color: var(--tone-warn-ink); }

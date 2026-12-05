@@ -192,4 +192,32 @@ function siteFontsFor(family, bold) {
   return [open(pick(faces.filter((f) => !f.arabic))), open(pick(faces.filter((f) => f.arabic)))].filter(Boolean);
 }
 
-module.exports = { PX, VECTOR_EXT, groupByStem, pickPrimary, toObjects, rebuild, siteFontsFor, boxOf };
+/**
+ * True when the customer changed nothing on a side made from a vector design: every piece still there, all moved and
+ * sized together (the editor fitting the design to the product), none turned, the words as they were, nothing added.
+ * Then the design's original files (CDR, AI…) may go to the workshop (Management, 5 Dec 2026).
+ */
+function isUnchanged(model, roleOf, objects) {
+  const vec = (objects || []).filter((o) => o && o.vecId);
+  const want = model.items.filter((it) => !['skip', 'unknown'].includes(roleOf(it)));
+  if (vec.length !== want.length) return false;
+  const words = (objects || []).filter((o) => o && ['i-text', 'textbox', 'text'].includes(o.type));
+  if (words.some((o) => !o.vecText)) return false;
+  for (const o of words) { const t = (model.texts || []).find((x) => x.id === o.vecText); if (!t || t.text !== o.text) return false; }
+  if ((objects || []).some((o) => o && !o.vecId && !o.vecText && o.type !== 'rect')) return false;
+  const s0 = vec[0] ? vec[0].scaleX || 1 : 1;
+  const ok = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
+  for (const o of vec) {
+    if (!ok(o.scaleX || 1, s0) || !ok(o.scaleY || 1, s0) || Math.abs(o.angle || 0) > 1e-6 || o.flipX || o.flipY) return false;
+  }
+  // (Their places, one from another, as in the design, at that scale.)
+  const a = vec[0];
+  for (const o of vec.slice(1)) {
+    const dx = (o.vecBox.cx - a.vecBox.cx) * PX * s0;
+    const dy = (o.vecBox.cy - a.vecBox.cy) * PX * s0;
+    if (Math.abs(o.left - a.left - dx) > 0.5 || Math.abs(o.top - a.top - dy) > 0.5) return false;
+  }
+  return true;
+}
+
+module.exports = { PX, VECTOR_EXT, groupByStem, pickPrimary, toObjects, rebuild, siteFontsFor, boxOf, isUnchanged };

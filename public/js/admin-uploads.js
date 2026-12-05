@@ -115,6 +115,8 @@ window.AdminUploads = (() => {
         // back swapped, the site font chosen for a PSD's words ('<item>:<side>:<layer>' → { family, weight }), no back
         // wanted, the layers list open, and "as the PSD" / "as in the editor".
         backSet: false, back: null, swap: false, fonts: {}, oneSided: false, layersOpen: false, look: 'psd',
+        // (#352: a laser design's colour roles changed by hand, and its new size agreed.)
+        roles: {}, sizeOk: false,
       });
     }
     return ed.get(item.id);
@@ -129,7 +131,7 @@ window.AdminUploads = (() => {
     const out = {};
     for (const it of b.items) {
       const e = ed.get(it.id);
-      if (e) out[it.id] = { name: e.name, category: e.category, products: e.products, extra: e.extra, color: e.color, skip: e.skip, backSet: e.backSet, back: e.back, swap: e.swap, fonts: e.fonts, oneSided: e.oneSided };
+      if (e) out[it.id] = { name: e.name, category: e.category, products: e.products, extra: e.extra, color: e.color, skip: e.skip, backSet: e.backSet, back: e.back, swap: e.swap, fonts: e.fonts, oneSided: e.oneSided, roles: e.roles, sizeOk: e.sizeOk };
     }
     try { localStorage.setItem(STORE + b.id, JSON.stringify(out)); } catch (err) { /* not kept */ }
   }
@@ -156,6 +158,8 @@ window.AdminUploads = (() => {
       e.swap = s.swap === true;
       e.oneSided = s.oneSided === true;
       if (s.fonts && typeof s.fonts === 'object') e.fonts = s.fonts;
+      if (s.roles && typeof s.roles === 'object') e.roles = s.roles;
+      e.sizeOk = s.sizeOk === true;
     }
   }
   function forget(id) {

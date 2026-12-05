@@ -592,6 +592,10 @@ class Library {
     }
     return d;
   }
+  /** #352: a laser design's drawing (mm), as read from its vector file. */
+  vectorPath(id) {
+    return path.join(this.dir, `${id}.vec.json`);
+  }
   previewPath(id) {
     return path.join(this.dir, `${id}.png`);
   }
@@ -628,14 +632,14 @@ class Library {
    * PSD's pixels; the editor fits the area to the product's), `back` the back side's ({ objects, area }) or null.
    * Offered on the products picked in the review (`products`).
    */
-  addLayered({ id, name, category, product, color, products, objects, area, back = null, preview = null, by = null, from = 'psd', fonts = [] }) {
+  addLayered({ id, name, category, product, color, products, objects, area, back = null, preview = null, by = null, from = 'psd', fonts = [], extra = {} }) {
     return this.withLock(() => {
       fs.writeFileSync(path.join(this.dir, `${id}.json`), JSON.stringify(objects));
       if (back) fs.writeFileSync(path.join(this.dir, `${id}.back.json`), JSON.stringify(back.objects));
       if (preview) fs.writeFileSync(this.previewPath(id), preview);
       const meta = {
         id, category, name, kind: 'objects', product, color, area, products, layered: from, artwork: objectsHavePicture(objects) || Boolean(back && objectsHavePicture(back.objects)),
-        ...(back ? { back: { area: back.area } } : {}), ...(fonts.length ? { fonts } : {}), createdAt: new Date().toISOString(), ...(by ? { by } : {}),
+        ...(back ? { back: { area: back.area } } : {}), ...(fonts.length ? { fonts } : {}), ...extra, createdAt: new Date().toISOString(), ...(by ? { by } : {}),
       };
       this.index.custom.push(meta);
       this.save();

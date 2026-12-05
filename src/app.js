@@ -910,7 +910,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return new Set(codes.map((l) => l.sku)).size > 1 ? { sku: codes[0].sku, skuLines: codes } : { sku: codes[0].sku };
   };
   const adminItem = (order, item, index) => {
-    const base = { ...adminItemBase(order, item, index, coverLink), ...printHints(item, store), ...itemSkus(item),
+    const vo = (getProduct(item.productId) || {}).laser ? vecOrigOf(store.getDesign(item.designId)) : null; // (#352)
+    const base = { ...adminItemBase(order, item, index, coverLink), ...printHints(item, store), ...itemSkus(item), ...(vo ? { vecOrig: vo.files } : {}),
       // (A kids book's files are made from the child's photos, deleted after shipping: its card says so instead of
       // offering downloads that can't be made any more.)
       ...(item.kind === 'book' && ((store.db.designs || {})[item.designId] || {}).photoRemoved ? { filesGone: true } : {}) };
@@ -9426,6 +9427,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // (/fonts/custom.css, /api/fonts/custom) and keep a PSD's words in their own font.
   const { CustomFonts } = require('./custom-fonts');
   const psdDesign = require('./psd-design');
+  const vectorDesign = require('./vector-design');
+  const vectorRead = require('./vector-read');
+  const vcut = require('./vector-cut');
   const customFonts = new CustomFonts(path.join(dataDir, 'fonts'));
   /** The font's details from the upload's address (the file itself is the body). */
   const fontAsk = (req) => ({
@@ -9517,7 +9521,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const ZIP_MAX_MB = LIMITS.zipMaxMB || 5 * 1024;
   const ZIP_MAX = ZIP_MAX_MB * 2 ** 20;
   const WAIT_READING = LIMITS.zipWaitMs ?? 20000;
-  const SKIP_REASONS = new Set(['notPicture', 'tooSmall', 'tooBig', 'badPicture', 'blankPicture', 'psdUnreadable', 'psdUnsupported']);
+  const SKIP_REASONS = new Set(['notPicture', 'tooSmall', 'tooBig', 'badPicture', 'blankPicture', 'psdUnreadable', 'psdUnsupported', 'cdrAlone', 'vectorUnreadable', 'vectorEmpty', 'dxfBinary', 'pdfEncrypted']);
   // (From a folder or file name like "ramadan/…"; otherwise "Painted art": these are pictures, not phrases.)
   const uploadCategory = (p) => {
     const c = designUpload.guessCategory(p);
@@ -9536,11 +9540,101 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { sides, fonts: psd.fonts, effects: psd.effects, warnings: psd.warnings.slice(0, 20) };
   }
   /**
+   * #352: one laser / CNC design from its vector files (the group of one name): the drawing read from the best file
+   * (SVG, DXF, PDF, AI, EPS; a CDR is only kept), each colour's role, the cut checks, a preview, the laser products it
+   * suits and how it fits each. A lone SVG with no red cut lines is a picture like any other ({ picture: true }).
+   */
+  const VEC_SKIP = { dxfBinary: 'dxfBinary', pdfEncrypted: 'pdfEncrypted' };
+  async function readVectorGroup(batchId, group, zip, products) {
+    const files = group.map((f) => ({ ...f, ent: zip.entries[f.i] }));
+    const primary = vectorDesign.pickPrimary(files);
+    const lone = files.length === 1 && files[0].ext === 'svg';
+    if (!primary) return { skip: { path: String(files[0].path).slice(0, 200), reason: 'cdrAlone' } };
+    let model;
+    try {
+      model = await vectorRead.readVector(primary.ent.load(), primary.ext);
+    } catch (e) {
+      if (lone) return { picture: true };
+      return { skip: { path: String(primary.path).slice(0, 200), reason: VEC_SKIP[e.code] || 'vectorUnreadable' } };
+    }
+    const roles = vcut.colourRoles(model);
+    if (lone && !roles.some((r) => r.role === 'cut')) return { picture: true };
+    if (!model.items.length && !(model.texts || []).length) return { skip: { path: String(primary.path).slice(0, 200), reason: 'vectorEmpty' } };
+    const roled = vcut.applyRoles(model, {});
+    const checks = await vcut.cutChecks(roled, { onePiece: true }).catch(() => null);
+    const png = await vectorPreview(roled);
+    let a = await designUpload.analyze(png, `${primary.path}.png`).catch(() => ({ ok: false }));
+    if (!a.ok) {
+      const m = await sharp()(png).metadata();
+      a = { ok: true, w: m.width, h: m.height, web: png, print: png, printExt: 'png', printPx: Math.max(m.width, m.height), transparent: false, ink: 'dark', colors: [] };
+    }
+    const itemId = crypto.randomBytes(6).toString('hex');
+    const dir = batchDir(batchId);
+    fs.writeFileSync(path.join(dir, `${itemId}.png`), a.web);
+    fs.writeFileSync(path.join(dir, `${itemId}.print.png`), png);
+    fs.writeFileSync(path.join(dir, `${itemId}.vec.json`), JSON.stringify(model));
+    // (Every file of the design kept as it came, a CDR too, for the workshop when the customer changes nothing.)
+    const kept = [];
+    for (const f of files) {
+      const buf = f.ent.load();
+      if (buf.length > 50 * 2 ** 20) continue;
+      fs.writeFileSync(path.join(dir, `${itemId}.orig.${f.ext}`), buf);
+      kept.push({ ext: f.ext, path: String(f.path).slice(0, 200), bytes: buf.length });
+    }
+    const laser = products.filter((p) => p.laser);
+    const suggestions = designUpload.suggest(a, laser, { path: primary.path });
+    const color = {};
+    for (const x of suggestions) { const p = laser.find((q) => q.id === x.productId); if (p) color[p.id] = designUpload.analysisColor(a, p); }
+    const fitFor = {};
+    for (const p of laser) {
+      const side = (p.sides || [])[0];
+      const size = (p.sizes || [])[0];
+      if (!side) continue;
+      const w = printWidthFor(p, side, size && size.id) * 25.4;
+      const h = printHeightFor(p, side, size && size.id) * 25.4;
+      if (!(w > 0 && h > 0)) continue;
+      const f = vcut.fitToArea(model, { w, h });
+      fitFor[p.id] = { w: Math.round(w * 10) / 10, h: Math.round(h * 10) / 10, scale: Math.round(f.scale * 1000) / 1000, changed: f.changed, onePiece: Boolean(p.laser.pieces === 'one' || p.laser.kind === 'cut') };
+    }
+    const stem = String(primary.path).replace(/\.[a-z0-9]+$/i, '');
+    return {
+      item: {
+        id: itemId, path: (files.length > 1 ? `${stem}.*` : String(primary.path)).slice(0, 200), name: designUpload.nameFrom(primary.path),
+        w: a.w, h: a.h, transparent: Boolean(a.transparent), ink: a.ink, colors: a.colors || [], printPx: a.printPx, printExt: 'png',
+        textLike: false, background: null, suggestions, picked: designUpload.pickProducts(suggestions, 8), color,
+        dpiFor: Object.fromEntries(suggestions.map((x) => [x.productId, x.dpi])), category: uploadCategory(primary.path),
+        vector: {
+          primary: primary.ext, files: kept, roles, size: { w: Math.round(model.width * 10) / 10, h: Math.round(model.height * 10) / 10 }, unitsKnown: model.unitsKnown !== false,
+          warnings: (model.warnings || []).map((x) => x.code).slice(0, 20),
+          checks: checks ? { pieces: checks.pieces, islands: checks.islands.length, thin: checks.thin.length, thinMin: checks.thin.length ? Math.min(...checks.thin.map((x) => x.w)) : null } : null,
+          texts: (model.texts || []).map((x) => ({ id: x.id, text: String(x.text).slice(0, 80), font: x.font || null })).slice(0, 30),
+          shapes: model.items.length, fitFor,
+        },
+      },
+    };
+  }
+  /** A laser design's picture for the review and the shop: cut lines red, engraving black, scores blue, on white. */
+  async function vectorPreview(model) {
+    const W = model.width;
+    const H = model.height;
+    const hair = Math.max(W, H) / 400;
+    const paths = model.items.filter((it) => it.role !== 'skip').map((it) => {
+      const d = vectorRead.toSvgPath(it.d);
+      if (it.role === 'cut') return `<path d="${d}" fill="none" stroke="#d62828" stroke-width="${hair}"/>`;
+      if (it.role === 'score') return `<path d="${d}" fill="none" stroke="#1f4fd6" stroke-width="${hair}" stroke-dasharray="${hair * 4} ${hair * 2}"/>`;
+      if (it.role === 'unknown') return `<path d="${d}" fill="none" stroke="#16a34a" stroke-width="${hair}"/>`;
+      return it.fill ? `<path d="${d}" fill="#222222" fill-rule="${it.fillRule === 'evenodd' ? 'evenodd' : 'nonzero'}"/>` : `<path d="${d}" fill="none" stroke="#222222" stroke-width="${Math.max(hair, it.strokeWidth || 0)}"/>`;
+    }).join('');
+    const pad = Math.max(W, H) * 0.03;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad} ${W + 2 * pad} ${H + 2 * pad}" width="${Math.round((W + 2 * pad) * 8)}" height="${Math.round((H + 2 * pad) * 8)}"><rect x="${-pad}" y="${-pad}" width="${W + 2 * pad}" height="${H + 2 * pad}" fill="#ffffff"/>${paths}</svg>`;
+    return sharp()(Buffer.from(svg), { limitInputPixels: 2e8 }).resize(1600, 1600, { fit: 'inside', withoutEnlargement: false }).png().toBuffer();
+  }
+  /**
    * #351: front and back files of one design, paired by their names (src/design-upload.js pairByName): the front item
    * keeps `pair` (the back item's id), the back one `pairOf`. A PSD that already has two sides is never paired again.
    */
   function pairItems(b) {
-    const free = b.items.filter((x) => !(x.psd && x.psd.sides.length > 1));
+    const free = b.items.filter((x) => !(x.psd && x.psd.sides.length > 1) && !x.vector); // (#352: laser designs are one-sided)
     for (const { front, back } of designUpload.pairByName(free.map((x) => ({ id: x.id, path: x.path }))).pairs) {
       const f = b.items.find((x) => x.id === front);
       const k = b.items.find((x) => x.id === back);
@@ -9572,10 +9666,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     const products = liveProducts();
     let saved = Date.now();
+    // #352: vector files grouped by name (gold.svg + gold.dxf + gold.cdr → one laser design); each group read once.
+    const vecGroupOf = new Map();
+    for (const g of vectorDesign.groupByStem(zip.entries.map((e, i) => ({ path: e.path, i }))).values()) for (const f of g) vecGroupOf.set(f.i, g);
+    const vecRead = new Set();
     try {
       for (let i = b.done || 0; i < zip.entries.length && b.items.length < 300; i++) {
         if (!here()) return;
         const ent = zip.entries[i];
+        const vg = vecGroupOf.get(i);
+        if (vg) {
+          if (vecRead.has(vg)) { b.done = i + 1; continue; }
+          vecRead.add(vg);
+          const r = await readVectorGroup(id, vg, zip, products);
+          if (r.skip) b.skipped.push(r.skip);
+          else if (r.item && here()) b.items.push(r.item);
+          if (!r.picture) { b.done = i + 1; continue; }
+        }
         let a;
         // #351: a PSD is read with its layers; its front, as the PSD looks, is checked and suggested like any picture.
         let psd = null;
@@ -9869,6 +9976,42 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
     return { designId, backId: back ? back.id : null };
   }
+  /**
+   * #352: a laser / CNC design from vector files: on laser products only; each colour's role as the admin left it
+   * (ask.roles { key: role }); a drawing that doesn't fit the first product's area keeps its shape and is scaled, once
+   * the admin agreed (ask.sizeOk). Its pieces are kept as vectors, the files it came in as they were.
+   */
+  const VEC_ROLES = new Set(['cut', 'engrave', 'score', 'skip']);
+  async function publishVector(req, b, { it, products, en, ar, category, color, ask }) {
+    const live = new Map(liveProducts().map((p) => [p.id, p]));
+    const prods = products.filter((pid) => live.get(pid) && live.get(pid).laser);
+    if (!prods.length) return { skip: 'pickLaser' };
+    const fit = (it.vector.fitFor || {})[prods[0]];
+    if (fit && fit.changed && !(ask && ask.sizeOk === true)) return { skip: 'vectorSize' };
+    const asked = ask && ask.roles && typeof ask.roles === 'object' ? ask.roles : {};
+    const roleMap = Object.fromEntries(Object.entries(asked).filter(([k, v]) => /^(stroke|fill):#[0-9a-f]{6}$/.test(k) && VEC_ROLES.has(v)).slice(0, 50));
+    if (it.vector.roles.some((r) => r.role === 'unknown' && !roleMap[r.key])) return { skip: 'vectorRoles' };
+    const dir0 = batchDir(b.id);
+    const model = JSON.parse(fs.readFileSync(path.join(dir0, `${it.id}.vec.json`), 'utf8'));
+    const roled = vcut.applyRoles(model, roleMap);
+    const designId = `c-${crypto.randomBytes(6).toString('hex')}`;
+    const objects = vectorDesign.toObjects(roled, (x) => x.role).map((o) => ({ ...o, vecDesign: designId }));
+    const dir = library.artDir(designId);
+    fs.mkdirSync(dir, { recursive: true });
+    for (const f of it.vector.files) {
+      const src = path.join(dir0, `${it.id}.orig.${f.ext}`);
+      if (fs.existsSync(src)) fs.copyFileSync(src, path.join(dir, `orig.${f.ext}`));
+    }
+    fs.writeFileSync(library.vectorPath(designId), JSON.stringify(model));
+    const P = vectorDesign.PX;
+    library.addLayered({
+      id: designId, name: { en, ar }, category, product: prods[0], color: prods[0] === products[0] ? color : ((live.get(prods[0]).colors || [])[0] || {}).id,
+      products: prods, objects, area: { x: 0, y: 0, w: model.width * P, h: model.height * P }, preview: fs.readFileSync(path.join(dir0, `${it.id}.png`)),
+      by: req.adminWho.shown || req.adminWho.name, from: 'vector',
+      extra: { vector: { roles: roleMap, files: it.vector.files.map((f) => f.ext), primary: it.vector.primary, size: it.vector.size } },
+    });
+    return { designId };
+  }
   app.post('/api/admin/library/uploads/:batch/publish', requireCatalog, express.json({ limit: '256kb' }), async (req, res) => {
     const b = readBatch(req.params.batch);
     if (!b) throw new HttpError(404, 'uploadGone');
@@ -9888,6 +10031,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const usedAsBack = new Set([...backOf.values()].map((k) => k.id));
     for (const { it, products, first, en, ar, category, color, ask } of plan) {
       if (usedAsBack.has(it.id)) continue;
+      if (it.vector) {
+        const r = await publishVector(req, b, { it, products, en, ar, category, color, ask });
+        if (r.skip) { skipped.push({ itemId: it.id, code: r.skip }); continue; }
+        published.push({ itemId: it.id, designId: r.designId });
+        done.add(it.id);
+        continue;
+      }
       if (it.psd || backOf.has(it.id)) {
         const r = await publishLayered(req, b, { it, back: backOf.get(it.id) || null, products, en, ar, category, color, ask });
         if (r.skip) { skipped.push({ itemId: it.id, code: r.skip }); continue; }
@@ -10640,7 +10790,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'dtf-pdf': { file: (sd) => `${sd}-dtf-film.pdf`, ext: 'pdf', type: 'application/pdf', make: async (buf, side) => printfiles.printPdf(await printfiles.dtfFilmPng(buf, side.dpi), side, { title: 'DTF film' }) },
     'dtg-white': { file: (sd) => `${sd}-dtg-white.png`, ext: 'png', type: 'image/png', make: (buf, side) => printfiles.dtgUnderbase(buf, side.dpi, Math.max(1, Math.round(side.dpi / 150))) },
     // CO2 laser: one LightBurn file (engraving image + red cut lines), or the two parts on their own.
-    'laser-svg': { file: (sd) => `${sd}-laser.svg`, ext: 'svg', type: 'image/svg+xml', laser: true, make: (buf, side, design) => laserFiles.laserSvg(buf, laserSpec(side, design)) },
+    // #352: a design made from a vector laser design (its pieces remember it): rebuilt from the vectors with the customer's
+    // changes, the words as outlines; any other laser design: traced from its print picture, as before.
+    'laser-svg': { file: (sd) => `${sd}-laser.svg`, ext: 'svg', type: 'image/svg+xml', laser: true, make: async (buf, side, design) => {
+      const v = await vectorJob(side, design);
+      return v ? vcut.toLightBurnSvg(v.model) : laserFiles.laserSvg(buf, laserSpec(side, design));
+    } },
+    // (#352: the other files a workshop may take, Management 5 Dec 2026: DXF and AI / PDF.)
+    'laser-dxf': { file: (sd) => `${sd}-laser.dxf`, ext: 'dxf', type: 'application/dxf', laser: true, make: async (buf, side, design) => {
+      const v = await vectorJob(side, design);
+      if (v) return vcut.toDxf(v.model);
+      // (A traced design: its cut lines, from the cut file; the engraving is a picture, which DXF can't carry.)
+      const svg = await laserFiles.cutSvg(buf, laserSpec(side, design));
+      return vcut.toDxf(vcut.applyRoles(await vectorRead.readVector(Buffer.from(String(svg)), 'svg'), {}));
+    } },
+    'laser-pdf': { file: (sd) => `${sd}-laser.pdf`, ext: 'pdf', type: 'application/pdf', laser: true, make: async (buf, side, design) => {
+      const v = await vectorJob(side, design);
+      return v ? vcut.toPdf(v.model) : printfiles.printPdf(buf, side, { title: 'Laser' });
+    } },
     'engrave-png': { file: (sd) => `${sd}-engrave.png`, ext: 'png', type: 'image/png', laser: true, make: (buf, side, design) => laserFiles.engravePng(buf, laserSpec(side, design)) },
     'cut-svg': { file: (sd) => `${sd}-cut.svg`, ext: 'svg', type: 'image/svg+xml', laser: true, make: (buf, side, design) => laserFiles.cutSvg(buf, laserSpec(side, design)) },
     // A raised layer (calligraphy board's gold words; owner, 28 Nov: offer both ways): the design's own outlines to cut
@@ -10666,13 +10833,70 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return [];
     }
   }
+  /**
+   * #352: a side made from a vector laser design (its pieces carry vecDesign): the workshop's drawing rebuilt from the
+   * design's vectors with the customer's changes (moved / resized pieces, the words as outlines in their font), cut
+   * checked and, on cut-out products, its letters' insides bridged. Null for any other side (traced as before).
+   */
+  async function vectorJob(side, design) {
+    let ed;
+    try { ed = JSON.parse(fs.readFileSync(store.designFile(design.id, 'editor.json'), 'utf8')); } catch (e) { return null; }
+    const sd = ed && ed[side.id];
+    const objects = (sd && Array.isArray(sd.objects) && sd.objects) || [];
+    const libId = (objects.find((o) => o && typeof o.vecDesign === 'string') || {}).vecDesign;
+    if (!libId || !/^c-[0-9a-f]{12}$/.test(libId)) return null;
+    let model;
+    try { model = JSON.parse(fs.readFileSync(library.vectorPath(libId), 'utf8')); } catch (e) { return null; }
+    const meta = library.all().find((d) => d.id === libId);
+    const roled = vcut.applyRoles(model, (meta && meta.vector && meta.vector.roles) || {});
+    const roleById = new Map(roled.items.map((x) => [x.id, x.role]));
+    const product = getProduct(design.productId);
+    const area = placedAreaFor(product, side.id, (design.size && design.size.id) || design.sizeId, sd);
+    const spec = laserSpec(side, design);
+    const fontsFor = (family, bold) => {
+      const own = customFonts.fontkitFor(family, bold ? 700 : 400);
+      return own ? [own] : vectorDesign.siteFontsFor(family, bold);
+    };
+    const { model: out, changed } = vectorDesign.rebuild({ model, roleOf: (it) => roleById.get(it.id) || 'engrave', objects, area, mm: { w: spec.widthMm, h: spec.heightMm }, fontsFor });
+    const cutOut = spec.laser.kind === 'cut';
+    const checks = await vcut.cutChecks(out, { onePiece: cutOut && spec.laser.pieces === 'one', bridgeMm: spec.laser.bridgeMm || 0.8 }).catch(() => null);
+    return { model: cutOut && checks && checks.islands.length ? checks.bridged : out, changed, checks, libId };
+  }
+  /**
+   * #352: a design made from a vector laser design that the customer didn't change: { libId, files: [ext…] } (the
+   * original files kept with it), else null. Remembered by the design's version.
+   */
+  const vecOrigCache = new Map();
+  function vecOrigOf(design) {
+    if (!design || !(getProduct(design.productId) || {}).laser) return null;
+    const key = `${design.id}:${design.version || 0}`;
+    if (vecOrigCache.has(key)) return vecOrigCache.get(key);
+    let out = null;
+    try {
+      const ed = JSON.parse(fs.readFileSync(store.designFile(design.id, 'editor.json'), 'utf8'));
+      const sd = ed[(design.sides[0] || {}).id];
+      const objects = (sd && sd.objects) || [];
+      const libId = (objects.find((o) => o && typeof o.vecDesign === 'string') || {}).vecDesign;
+      if (libId && /^c-[0-9a-f]{12}$/.test(libId)) {
+        const meta = library.all().find((d) => d.id === libId);
+        const model = JSON.parse(fs.readFileSync(library.vectorPath(libId), 'utf8'));
+        const roled = vcut.applyRoles(model, (meta && meta.vector && meta.vector.roles) || {});
+        const roleById = new Map(roled.items.map((x) => [x.id, x.role]));
+        const files = ((meta && meta.vector && meta.vector.files) || []).filter((ext) => fs.existsSync(path.join(library.artDir(libId), `orig.${ext}`)));
+        if (files.length && vectorDesign.isUnchanged(model, (it) => roleById.get(it.id) || 'engrave', objects)) out = { libId, files };
+      }
+    } catch (e) { out = null; }
+    if (vecOrigCache.size > 2000) vecOrigCache.clear();
+    vecOrigCache.set(key, out);
+    return out;
+  }
   /** A laser side's physical size and the product's laser settings. */
   function laserSpec(side, design) {
     const product = getProduct(design.productId);
     return { widthMm: Math.round(side.widthIn * 25.4 * 100) / 100, heightMm: Math.round(side.heightIn * 25.4 * 100) / 100, laser: (product && product.laser) || { kind: 'engrave' }, dpi: 254 };
   }
   // (Laser files each their own name: the LightBurn file, the cut lines and the plain SVG were all "…-front.svg". QA 25 Nov.)
-  const SUFFIX = { 'cut-shape-svg': '-cut-shape', 'cut-contour-svg': '-cut-contour', 'png-mirror': '-mirrored', 'pdf-mirror': '-mirrored', 'uv-white': '-uv-white', 'pdf-marks': '-cropmarks', tiff: '-cmyk', 'dtf-film': '-dtf-film', 'dtf-pdf': '-dtf-film', 'dtg-white': '-dtg-white-underbase', 'sheet-pdf': '-film-mirrored', 'sheet-pdf-plain': '', proof: '-proof', 'laser-svg': '-laser-lightburn', 'engrave-png': '-engrave', 'cut-svg': '-cut-lines', 'letters-svg': '-raised-letters-cut', 'layers-svg': '-both-layers-lightburn', 'fan-png': '-fan', 'fan-mirror': '-fan-mirrored', 'fan-pdf': '-fan' };
+  const SUFFIX = { 'cut-shape-svg': '-cut-shape', 'cut-contour-svg': '-cut-contour', 'png-mirror': '-mirrored', 'pdf-mirror': '-mirrored', 'uv-white': '-uv-white', 'pdf-marks': '-cropmarks', tiff: '-cmyk', 'dtf-film': '-dtf-film', 'dtf-pdf': '-dtf-film', 'dtg-white': '-dtg-white-underbase', 'sheet-pdf': '-film-mirrored', 'sheet-pdf-plain': '', proof: '-proof', 'laser-svg': '-laser-lightburn', 'laser-dxf': '-laser', 'laser-pdf': '-laser', 'engrave-png': '-engrave', 'cut-svg': '-cut-lines', 'letters-svg': '-raised-letters-cut', 'layers-svg': '-both-layers-lightburn', 'fan-png': '-fan', 'fan-mirror': '-fan-mirrored', 'fan-pdf': '-fan' };
 
   /** Pieces of a customer's gang sheet, laid out exactly as they saw it. */
   async function gangSheetPdf(design, mirror) {
@@ -10774,6 +10998,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (format && format.startsWith('merge-')) return makeMergeFile(design, format, base.replace(`-${sideId}`, ''), rows);
     // A lantern's whole workshop pack (#84): its drawings, the assembly sheet, the slot test and this order's name
     // (LightBurn, SVG and DXF outlines), named with the order number. Made again when the design changes.
+    // #352 (Management, 5 Dec 2026): the laser design's own files (CDR, AI, DXF…), only while the customer changed nothing.
+    if (format === 'laser-orig') {
+      const v = vecOrigOf(design);
+      if (!v) throw new HttpError(404, 'notFound');
+      const entries = v.files.map((ext) => ({ name: `${order ? order.number : 'design'}-original.${ext}`, data: fs.readFileSync(path.join(library.artDir(v.libId), `orig.${ext}`)) }));
+      const target = store.designFile(designId, `laser-original-v${design.version || 0}.zip`);
+      if (!fs.existsSync(target)) store.writeDesignFile(designId, path.basename(target), lanternPack.zip(entries));
+      return { path: target, name: `${order ? order.number : 'design'}-${design.productId}-original-files.zip` };
+    }
     if (format === 'workshop-zip') {
       if (!lanternPack.hasPack(design.productId)) throw new HttpError(404, 'notFound');
       const sd = design.sides[0];
@@ -12208,7 +12441,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     });
   }
   // Formats made once per item (not once per side).
-  const ONCE = new Set(['workshop-zip', 'fold-pdf', 'book-cover', 'preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
+  const ONCE = new Set(['laser-orig', 'workshop-zip', 'fold-pdf', 'book-cover', 'preview-pdf', 'book-pdf', 'booklet-pdf', 'booklet-imposed', 'source-pdf', 'proof', 'sheet-pdf', 'sheet-pdf-plain', 'repeat', 'dst', 'stitches', 'photos-zip', 'merge-pdf', 'merge-pdf-marks', 'merge-zip', 'merge-csv', 'merge-names-zip']);
   const SEND_FORMATS = new Set([...Object.keys(FORMATS), ...ONCE]);
   const FILE_LABELS = {
     'gloss-pdf': t('Raised gloss mask (black K100 PDF)', 'ماسك اللمعة البارزة (PDF أسود K100)'), // ed: raised gloss (#306): the printer's mask file
@@ -12219,9 +12452,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     'letters-svg': t('Raised letters: cut lines', 'الحروف البارزة: خطوط القص'), 'layers-svg': t('Both layers: LightBurn (carving + board + raised letters)', 'الطبقتين: LightBurn (الحفر + اللوح + الحروف البارزة)'),
     'fan-png': t('Fan print file PNG (tapered cup)', 'ملف المروحة PNG (كوباية بتضيق)'), 'fan-mirror': t('Fan print file PNG (mirrored)', 'ملف المروحة PNG (معكوس)'), 'fan-pdf': t('Fan print file PDF (true size)', 'ملف المروحة PDF بالمقاس الحقيقي'),
     tiff: t('Print TIFF (CMYK)', 'ملف الطباعة TIFF (CMYK)'), svg: t('Vector SVG', 'ملف فيكتور SVG'), 'dtf-film': t('DTF film PNG', 'فيلم DTF بصيغة PNG'), 'dtf-pdf': t('DTF film PDF', 'فيلم DTF بصيغة PDF'), 'dtg-white': t('DTG white underbase', 'طبقة الأبيض لطباعة DTG'),
-    'laser-svg': t('Laser file for LightBurn (SVG)', 'ملف الليزر لـ LightBurn (SVG)'), 'engrave-png': t('Engraving bitmap (PNG)', 'صورة الحفر (PNG)'), 'cut-svg': t('Cut lines (SVG)', 'خطوط القص (SVG)'),
+    'laser-svg': t('Laser file for LightBurn (SVG)', 'ملف الليزر لـ LightBurn (SVG)'), 'laser-dxf': t('Laser file (DXF)', 'ملف الليزر (DXF)'), 'laser-pdf': t('Laser file (PDF, for AI)', 'ملف الليزر (PDF، لـ AI)'), 'engrave-png': t('Engraving bitmap (PNG)', 'صورة الحفر (PNG)'), 'cut-svg': t('Cut lines (SVG)', 'خطوط القص (SVG)'),
     'preview-pdf': t('Preview PDF (customer design)', 'معاينة PDF (تصميم العميل)'), repeat: t('Repeat preview (whole fabric piece)', 'معاينة التكرار (قطعة القماش كاملة)'), dst: t('Embroidery file (DST)', 'ملف التطريز (DST)'), stitches: t('Stitch preview', 'معاينة الغرز'), 'book-pdf': t('Book print PDF', 'ملف طباعة الكتاب PDF'), 'booklet-pdf': t('Booklet PDF (all pages in order)', 'الكتيب PDF (كل الصفحات بالترتيب)'), 'booklet-imposed': t('Booklet imposed for saddle stitching', 'الكتيب مترتب للطباعة والتدبيس'), 'source-pdf': t('Customer\'s original PDF', 'ملف الـ PDF الأصلي من العميل'), proof: t('Preview image', 'صورة المعاينة'), 'sheet-pdf': t('Gang sheet PDF (mirrored)', 'شيت DTF بصيغة PDF (معكوس)'), 'sheet-pdf-plain': t('Gang sheet PDF', 'شيت DTF بصيغة PDF'),
     'photos-zip': t('All photos (ZIP, a folder per size)', 'كل الصور (ZIP، فولدر لكل مقاس)'),
+    'laser-orig': t('The design’s original files (ZIP: CDR, AI…; nothing changed by the customer)', 'ملفات التصميم الأصلية (ZIP: CDR وAI…؛ العميل ما غيّرش حاجة)'),
     'workshop-zip': t('Workshop pack (ZIP): drawings, assembly and the name', 'ملف الورشة كامل (ZIP): الرسومات والتركيب والاسم'),
     'merge-pdf': t('All names (PDF, one page per copy)', 'كل الأسماء (PDF، صفحة لكل نسخة)'), 'merge-pdf-marks': t('All names (PDF with crop marks)', 'كل الأسماء (PDF بعلامات القص)'), 'merge-zip': t('One PDF per name (ZIP)', 'ملف PDF لكل اسم (ZIP)'), 'merge-csv': t('Names list (CSV)', 'قائمة الأسماء (CSV)'), 'merge-names-zip': t('Names only (ZIP of PNGs)', 'الأسماء بس (ZIP صور PNG)'),
   };

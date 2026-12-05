@@ -209,3 +209,48 @@ test('#351: «خطوط الموقع» on a phone; Management adds a font and it 
     await ctx.close();
   }
 });
+
+test('#352: a laser design from SVG + DXF + CDR in the review: its files, colour roles, size, checks; published', async () => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160mm" height="220mm" viewBox="0 0 160 220">
+    <rect x="5" y="5" width="150" height="210" rx="4" fill="none" stroke="#ff0000" stroke-width="0.1"/>
+    <path d="M80 60 C65 40 40 55 55 75 L80 100 L105 75 C120 55 95 40 80 60 Z" fill="#000000"/>
+    <path d="M20 190 L140 190" stroke="#00aa00" stroke-width="0.3" fill="none"/>
+    <text x="80" y="150" font-size="16" font-family="Montserrat" text-anchor="middle" fill="#000000">Ahmed</text></svg>`;
+  const dxf = ['0', 'SECTION', '2', 'ENTITIES', '0', 'LINE', '8', '0', '62', '1', '10', '0', '20', '0', '11', '160', '21', '0', '0', 'ENDSEC', '0', 'EOF'].join('\n');
+  const laserZip = makeZip([{ name: 'signs/gold.svg', data: Buffer.from(svg) }, { name: 'signs/gold.dxf', data: Buffer.from(dxf) }, { name: 'signs/gold.cdr', data: Buffer.from('CDR fake') }]);
+  const { ctx, page } = await signIn({ width: 360 });
+  try {
+    await page.click('#lib-zip-btn');
+    await page.waitForSelector('#lib-up [data-up-choose]');
+    await page.setInputFiles('#up-file', { name: 'laser.zip', mimeType: 'application/zip', buffer: laserZip });
+    await page.waitForSelector('#lib-up .up-items [data-up-item]', { timeout: 60000 });
+    assert.strictEqual(await cards(page).count(), 1, 'three files, one design');
+    let card = cards(page).first();
+    assert.match(plain(await card.locator('[data-up2]').textContent()), /ليزر · فيكتور/);
+    assert.strictEqual(await card.locator('.up2-files li').count(), 3);
+    assert.match(plain(await card.locator('.up2-files').textContent()), /CDR ?اتحفظ\. بيتبعت للورشة بس لو العميل ما غيّرش حاجة/);
+    // The green line's colour isn't known: chosen by hand.
+    assert.match(plain(await card.locator('.up2-roles').textContent()), /لونه مش معروف/);
+    await card.locator('select[data-up2-role="stroke:#00aa00"]').selectOption('score');
+    card = cards(page).first();
+    assert.doesNotMatch(plain(await card.locator('.up2-roles').textContent()), /لونه مش معروف/);
+    assert.match(plain(await card.locator('.up2-checks').textContent()), /عرض شعاع الليزر \(kerf\) بتظبطه الورشة/);
+    // The plaque: its size asks to be agreed.
+    const chip = card.locator('[data-up-prod="engrplaque"]');
+    if (await chip.count()) { if ((await chip.getAttribute('aria-pressed')) !== 'true') await chip.click(); }
+    else await card.locator('[data-up-add]').selectOption('engrplaque');
+    // (Products other than the plaque off, so the plaque comes first.)
+    for (const b of await cards(page).first().locator('[data-up-prod][aria-pressed="true"]').all()) if ((await b.getAttribute('data-up-prod')) !== 'engrplaque') await b.click();
+    await page.click('#lib-up [data-up-publish]');
+    card = cards(page).first();
+    await card.locator('[data-up2-size="ok"]').waitFor();
+    assert.match(plain(await card.locator('[data-up2]').textContent()), /الرسم ١٦٠ × ٢٢٠ مم ← مساحة المنتج/);
+    await card.locator('[data-up2-size="ok"]').click();
+    await page.click('#lib-up [data-up-publish]');
+    await page.waitForFunction(() => !document.querySelector('#lib-up .up-items [data-up-item]'), null, { timeout: 30000 });
+    assert.ok((await sideways(page)) <= 1);
+    assert.deepStrictEqual(page.errors, []);
+  } finally {
+    await ctx.close();
+  }
+});
