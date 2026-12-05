@@ -10,6 +10,9 @@ const pods = process.argv.slice(2);
   await c.route((u) => !/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//.test(u.toString()), (r) => r.abort());
   await c.addInitScript(() => { try { localStorage.setItem('pod-lang', 'ar'); localStorage.setItem('lang', 'ar'); } catch (e) {} });
   const page = await c.newPage();
+  // The several-rows panel does not open for products without blanks (the page falls back to the single send). To look only at how the
+  // panel's row counts a pack, the stock check's ANSWER is replaced here (a screenshot aid only; nothing is written on the copy).
+  await page.route(/\/api\/admin\/warehouse\/send-slip/, (r) => { const ids = decodeURIComponent(new URL(r.request().url()).searchParams.get('jobs') || '').split(','); r.fulfill({ contentType: 'application/json', body: JSON.stringify({ canHand: false, jobs: ids.map((id) => ({ itemId: id, lines: [{ need: 1, onSlip: 1, fromHouse: 0, takesHouse: false, name: 'x' }] })) }) }); });
   await page.goto('http://localhost:' + (process.env.PORT || 4711) + '/admin', { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#login:not([hidden]) #password');
   await page.fill('#username', 'ahmed'); await page.fill('#password', TEAM); await page.click('#login button[type=submit]');
