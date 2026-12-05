@@ -20,7 +20,7 @@ async function open(lang){
 async function snapshot(p){return p.evaluate(()=>{__editor.canvas.getObjects().forEach((o,i)=>{if(!o.__id)o.__id=Math.random().toString(36).slice(2)});return __editor.canvas.getObjects().map(o=>o.__id)});}
 async function tagNew(p,before,tag,o){
   return p.evaluate(({before,tag,o})=>{const c=__editor.canvas;const ob=c.getObjects().find(x=>!x.__id||!before.includes(x.__id));ob.__id=tag;
-    if(o){ob.set(o.set||{});if(o.w)ob.scaleToWidth(o.w);ob.set({left:o.left,top:o.top,originX:'left',originY:'top'});ob.setCoords();}
+    if(o){ob.set(o.set||{});if(o.w)ob.scaleToWidth(o.w);ob.set({left:o.left,top:o.top,originX:'left',originY:'top'});if(o.right!=null){ob.set({left:o.right-ob.getScaledWidth()});}ob.setCoords();}
     c.setActiveObject(ob);c.requestRenderAll();return ob.type;},{before,tag,o});
 }
 async function addText(p,presetIdx,tag,o){
@@ -37,3 +37,25 @@ async function addFile(p,file,tag,o){
   return tagNew(p,before,tag,o);
 }
 module.exports={open,addText,addFile,T,DIR};
+
+// Builds the sample card (Menna Hassan) through the real editor. lang: 'ar' | 'en'
+async function build(lang,opts={}){
+  const R=await open(lang);const {p}=R;const tx=T[lang];
+  const ar=lang==='ar';
+  const right=410;
+  const place=(o)=>ar?Object.assign({},o,{right}):o;
+  await addText(p,0,'name',{set:{text:tx.name,fontSize:36,textAlign:ar?'right':'left'},left:ar?210:206,top:254,right:ar?right:null});
+  await addText(p,1,'title',{set:{text:tx.title,fontSize:18,textAlign:ar?'right':'left'},left:ar?210:206,top:304,right:ar?right:null});
+  await addText(p,2,'phone',{set:{text:tx.phone,fontSize:17,direction:'ltr',textAlign:ar?'right':'left'},left:ar?210:206,top:388,right:ar?right:null});
+  await addFile(p,'logo.png','logo',{w:84,left:100,top:250});
+  await addFile(p,'photo.jpg','photo',{w:70,left:100,top:350});
+  await p.evaluate(()=>{
+    const c=__editor.canvas;
+    c.getObjects().forEach(o=>{ if(o.placeholder) o.placeholder=null; if(o.type==='i-text'){o.fill='#1a1d24';} });
+    document.querySelectorAll('.flyout .fly-close').forEach(e=>e.click());
+    c.discardActiveObject();c.requestRenderAll();
+  });
+  await p.waitForTimeout(600);
+  return R;
+}
+module.exports.build=build;

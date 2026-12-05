@@ -1,0 +1,75 @@
+/* 3D raised gloss (#306): the new parts of ds-check section 2, drawn by designer A (pictures 1-6).
+   Loaded on top of the real editor (public/css/styles.css). Tokens only; no new colour code except the ones
+   ds-check names (violet #6b2fb3 / #f3e8ff, tag pairs of section 1.2). Weights 400 and 700 only.
+   Logical properties everywhere on the page chrome; the canvas marks are drawn in an SVG that never mirrors. */
+
+/* ---- A. option row (chips are the real .chip; this only gives the new row its two-line label and 44 px chips) */
+.gl-field .gl-label { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.gl-field .gl-label label { margin: 0; }
+.gl-sub { font-size: 13px; font-weight: 400; color: var(--ink-2); line-height: 1.4; }
+.gl-field .chips .chip, .gl-off-chip { min-height: 44px; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-weight: 700; }
+.gl-help, .gl-why, .gl-days { font-size: 13px; font-weight: 400; color: var(--ink-2); line-height: 1.5; margin: 8px 0 0; }
+.gl-days { color: var(--ink); }
+.gl-days b { font-weight: 700; }
+.gl-why[role="status"]::before { content: "ⓘ "; font-weight: 400; }
+
+/* greyed chip: sold-out look, but NO line-through (that means sold out), text --ink-2, dashed border, tag as second sign */
+.chip.gloss-off { background: #f3f4f6; color: var(--ink-2); border: 1px dashed var(--line); font-weight: 400; cursor: not-allowed; text-decoration: none; }
+.chip.gloss-off .gloss-tag { font-weight: 400; }
+.gloss-tag { display: inline-block; font-size: 12px; font-weight: 400; line-height: 1.5; padding: 2px 8px; border-radius: 999px; background: #eef1f6; color: #2b3140; margin-inline-start: 6px; white-space: nowrap; }
+/* swatch version (paper colours): dashed ring, no stroke, no tag on the swatch */
+.swatch.gloss-off { opacity: 1; cursor: not-allowed; border: 2px dashed #9aa1b0; background-clip: padding-box; }
+.swatch.gloss-off::before { content: none !important; }
+.swatch.gloss-off::after { content: "" !important; position: absolute; inset: -5px; border: 1px dashed var(--line); border-radius: 50%; }
+.swatch.gloss-off > i { position: absolute; inset: 0; border-radius: 50%; background: rgba(243,244,246,.55); }
+.gl-sw-row { display: flex; align-items: flex-start; gap: 12px; }
+.gl-sw-row .gl-sw-tag { display: block; margin-top: 4px; }
+
+/* ---- E. coverage meter */
+.gl-meter { background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.12); padding: 8px 12px; display: grid; gap: 6px; }
+.gl-meter-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.gl-meter-row b { font-size: 13px; font-weight: 700; color: var(--ink); line-height: 1.35; }
+.gl-meter-tag { flex: none; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.gl-meter.ok .gl-meter-tag { background: #dcf3e4; color: #0f5c2e; }
+.gl-meter.warn .gl-meter-tag { background: #fff1c2; color: #6b4a00; }
+.gl-meter.stop .gl-meter-tag { background: #fde4e1; color: #9b1c12; }
+.gl-bar { position: relative; height: 10px; border-radius: 999px; background: #e3e6ec; }
+.gl-bar > i { position: absolute; inset-block: 0; inset-inline-start: 0; border-radius: 999px; background: var(--ok); }
+.gl-meter.warn .gl-bar > i { background: var(--warn); }
+.gl-meter.stop .gl-bar > i { background: var(--bad); }
+.gl-bar > u { position: absolute; top: -2px; height: 14px; width: 1px; background: var(--ink-3); text-decoration: none; }
+.gl-meter-line { font-size: 13px; font-weight: 400; line-height: 1.45; color: var(--ink-2); margin: 0; }
+.gl-meter.warn .gl-meter-line { color: #6b4a00; }
+.gl-meter.stop .gl-meter-line { color: #9b1c12; }
+/* phone: the meter sits at the foot of the stage, above the stage controls and the buy bar, never over the canvas */
+.stage-wrap > .gl-meter.gl-on-stage { position: absolute; inset-inline: 8px; bottom: 72px; z-index: 4; }
+#sec-check > .gl-meter { margin-bottom: 10px; box-shadow: none; border: 1px solid var(--line); }
+
+/* ---- F. switch row on the selected element: the shop's tick line (.check) in a 44 px row */
+.gl-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.gl-switch input { width: 20px; height: 20px; accent-color: var(--ok); flex: none; margin: 0; }
+.gl-switch.is-off { opacity: .5; cursor: not-allowed; }
+.gl-switch-line { font-size: 13px; font-weight: 400; color: var(--ink-2); line-height: 1.5; margin: 0; padding-inline-start: 30px; }
+.el-strip.gl-strip { padding: 4px 12px 8px; }
+
+/* ---- G. layer-row tags (kept for the layer list; same violet pair as the canvas tint) */
+.gl-ltag { display: inline-block; font-size: 12px; font-weight: 700; line-height: 1.5; padding: 2px 8px; border-radius: 999px; background: #f3e8ff; color: #6b2fb3; }
+
+/* ---- pill: the existing #method-pill, halves Print | Gloss (nothing to add) */
+
+/* ---- legend items for the check sheet (D, C): same 22 px swatch as the real .lg */
+.lg.lg-gloss, .lg.lg-nogloss { width: 22px; height: 10px; border-radius: 2px; border: 1.5px solid #6b2fb3; display: inline-block; vertical-align: middle; margin-inline-end: 8px; }
+.lg.lg-gloss { background: repeating-linear-gradient(45deg, #6b2fb3 0 1.5px, rgba(107,47,179,.16) 1.5px 5.5px); }
+.lg.lg-nogloss { border: 1px solid rgba(70,74,82,.6); background: repeating-linear-gradient(-45deg, rgba(70,74,82,.6) 0 1px, transparent 1px 6px); }
+
+/* ---- canvas overlay (tint, no-gloss band, outlines): an SVG over the canvas, never mirrored */
+#gl-over { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; direction: ltr; overflow: hidden; }
+.gl-zone-label { position: absolute; z-index: 3; background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; color: var(--ink); line-height: 1.5; white-space: nowrap; pointer-events: none; direction: ltr; }
+
+/* the checked-gloss rows in the real check list reuse .check-list li.warn / .error */
+.check-list li.gl-more { background: #f3f4f6; color: var(--ink-2); }
+
+/* toast with Undo is the real .toast + .toast-action; the stop toast is the real .toast.error */
+
+/* a bit of room so the real bottom sheet shows the new rows (no change to its look) */
+body.gl-mock #toast-root { bottom: 108px; }
