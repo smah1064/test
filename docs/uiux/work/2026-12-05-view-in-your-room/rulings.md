@@ -11,3 +11,13 @@
 9. **Drawing is split in two.** Designer A: the window and camera frames (v1–v13, v19, v20, v22–v25). Designer B: the rooms and the QR panel (v14–v18, v21, v26). Both use the same sample designs and the same window parts; B draws the room component first and A reuses it where a frame needs it (v25 does not).
 10. **Frame ids `v…`, names `<id>-ar|en-360|1366.png`, scale 2.** Phone frames of the camera view are full screen (the browser's own bars are not drawn).
 11. **Who builds later** (section 10) is kept for the build notes only; it is not a question for Management.
+
+## Rulings after my look at the room frames (5 Dec, evening)
+
+12. **On phones the room drawing keeps a fixed height (about 420 px)** and the window scrolls under it, the footer staying at the bottom, so a 30 × 40 poster is still readable. Kept as the designer drew it.
+13. **The height ruler shows in the bedroom too**, not only the living room.
+14. **The desk frame shows the 325 ml mug** (its size is measured), with the 440 ml chip available; the 440 ml mug is never drawn with centimetres until it is measured (ruling 8). v17 is re-shot that way; the line shown for 440 ml comes from the UX designer.
+15. **The room caption needs no gender in Arabic** («مرسومة» was wrong for «بوستر» and «مج»); the UX designer rewrites it and confirms the labels of the known-size things (`ar.thing.*`).
+16. **The prayer mat's sample design is the site's own «بتصميم جاهز» picture** for that product (a gift design), as the spec's rule picks it; kept. The calligraphy panel shows the template's own sample family name, not a customer's.
+17. **The rooms stay calm and neutral on purpose** (line drawings in the site's neutral tokens) so the customer's piece is the only colour; the reviewer is asked whether that reads as "best quality and rich" or needs more warmth.
+18. **Checked by me on the Arabic room frames:** one scale per drawing (the designer's numbers are in notes-B.md), labels readable, no real names, the QR panel beside the room on a computer.

@@ -1,4 +1,4 @@
-# Raised gloss, third sheet: the text of cards T1 to T6
+# Raised gloss, third sheet: the text of cards U1 to U6
 
 UX designer, 5 Dec 2026. Written against `brief.md`, `rulings.md` (1 to 22; the rulings win), `ux-spec.md`,
 `qa-verdict.md` (its last section gives each card's "your yes also covers"), `notes-E.md` and `notes-C.md`. Some frames
@@ -10,12 +10,12 @@ is what the owner reads.
 
 **The third raised-gloss sheet (#306): the states the first two sheets did not draw. You said "Do them": the line
 that names the gloss in the cart and order, and the rest of the second sheet's undrawn states.**
-**Reply with "yes" or "no" for each (T1 to T6).**
+**Reply with "yes" or "no" for each (U1 to U6).**
 **A yes approves the design only. It goes for building only after you also say "send it": the «editor» chat builds
 the editor's parts, the main chat builds the rest.**
 **The pictures are in Arabic on a phone; each has an English twin, and most have a computer twin.**
 
-## T1. Name the gloss in the item's line: «لمعة بارزة 3D · الأمام»?
+## U1. Name the gloss in the item's line: «لمعة بارزة 3D · الأمام»?
 
 - **Today:** the item's line shows the gloss choice as a bare «الأمام» / "Front": «أبيض مطفي، ١٠٠ كارت · الأمام ·
   سلوفان مط». Nothing says it is the gloss. On the English order page "Front" shows twice (the gloss, then the print
@@ -54,7 +54,7 @@ the editor's parts, the main chat builds the rest.**
   `h1g-dash-after-ar-1366.webp` the dashboard (computer) · `h1h-email-before-ar-360.webp` and
   `h1h-email-after-ar-360.webp` the order email.
 
-## T2. When our team places the gloss, never say «جاهز للطباعة» before her proof?
+## U2. When our team places the gloss, never say «جاهز للطباعة» before her proof?
 
 - **Today:** a design whose gloss our team will place still reads «جاهز للطباعة» / "Ready to print" on the design,
   «✓ جاهز للطباعة» in the cart and «جاهز للطباعة» at the top of the proof, though the gloss is not on it yet. Her
@@ -75,22 +75,22 @@ the editor's parts, the main chat builds the rest.**
   - The line on the design and the cart line have no tick, on purpose: a tick means "ready".
   - The top of the proof reads «الفحص تمام» for a team item.
   - Her first proof names «المطبعة أو الورشة» once only.
-  - If the gloss goes back to her (T5), the design says «جاهز للطباعة» again.
+  - If the gloss goes back to her (U5), the design says «جاهز للطباعة» again.
 - **Not covered:** the order email's first words (see "Not drawn").
 - **Changes something you approved?** It changes the words in the second sheet's pictures of the team choice (T2
   and T3 of that sheet): «جاهز للطباعة» gives way to the words above for a team item.
 - **We recommend:** yes.
 - **Effort:** small. Built by the «editor» chat (the line on the design) and the main chat (the rest).
-- **Small print:** the "before" pictures of the cart, the proof and the first proof already carry T1's new line and
+- **Small print:** the "before" pictures of the cart, the proof and the first proof already carry U1's new line and
   the EGP 50 team fee, so that only this card's change differs.
 - **Pictures:** `h2a-chip-before-ar-360.webp` BEFORE: the design, «جاهز للطباعة» · `h2b-chip-after-ar-360.webp`
-  AFTER: «تمام. فريقنا هيحط اللمعة» · `h2a-cart-before-ar-360.webp` BEFORE (with T1's line): the cart ·
-  `h2b-cart-after-ar-360.webp` AFTER: the cart · `h2d-first-proof-before-ar-360.webp` BEFORE (with T1's line): her
+  AFTER: «تمام. فريقنا هيحط اللمعة» · `h2a-cart-before-ar-360.webp` BEFORE (with U1's line): the cart ·
+  `h2b-cart-after-ar-360.webp` AFTER: the cart · `h2d-first-proof-before-ar-360.webp` BEFORE (with U1's line): her
   first proof · `h2d-first-proof-after-ar-360.webp` AFTER: her first proof.
 - **More pictures:** `h2c-proof-before-ar-360.webp` and `h2c-proof-after-ar-360.webp` the top of the proof ·
   `h2e-after-change-after-ar-360.webp` the proof after a change.
 
-## T3. The black card: a message when she taps the black background, and a warning for a dark logo?
+## U3. The black card: a message when she taps the black background, and a warning for a dark logo?
 
 - **Today:** tapping «خلفية سودا» in the layers list does nothing and says nothing. A dark logo on the black card is
   not warned; it can nearly vanish.
@@ -120,7 +120,7 @@ the editor's parts, the main chat builds the rest.**
   `h3b-dark-logo-ar-360.webp` AFTER: a dark logo, the warning.
 - **More pictures:** none.
 
-## T4. Four small editor messages for the gloss?
+## U4. Four small editor messages for the gloss?
 
 - **Today:** none of these exist. After she changes «الوجهين» to «الأمام», nothing tells her the back's gloss went.
   When the team saves a design with an empty note, the line asks why it «ينفع يتطبع من غير ما نسأل» ("can print
@@ -154,7 +154,7 @@ the editor's parts, the main chat builds the rest.**
 - **More pictures:** `h4a-front-done-ar-1366.webp`, `h4c-count-ar-1366.webp`, `h4d-count-limit-ar-1366.webp` the
   computer twins.
 
-## T5. One side placed by our team, the other by her?
+## U5. One side placed by our team, the other by her?
 
 - **Today:** not drawn. The team choice works for a design that is one picture; a card with a one-picture front and
   a back with her own words has no picture.
@@ -186,7 +186,7 @@ the editor's parts, the main chat builds the rest.**
   `h5d-reset-toast-ar-360.webp` AFTER: words added, the gloss back to her, 430.
 - **More pictures:** `h5a-mixed-sheet-ar-1366.webp` and `h5b-mixed-front-ar-1366.webp` the computer twins.
 
-## T6. The team's card: while she has not paid, and after she asks for a change?
+## U6. The team's card: while she has not paid, and after she asks for a change?
 
 - **Today:** not drawn. On the Review card, «عدّل التصميم في المحرر» / "Edit the design in the editor" is always on,
   even before she pays, and her change request has no place of its own.
@@ -232,22 +232,22 @@ the editor's parts, the main chat builds the rest.**
 
 ## Notes for the chief of staff
 
-1. **Ids clash:** this sheet's T1 to T6 share letters with the second sheet's T1 to T5. The cards always say "the
+1. **Ids clash:** this sheet's cards were renamed U1 to U6 by the chief of staff; they first share letters with the second sheet's T1 to T5. The cards always say "the
    second sheet's T…" for the old ones; rename this sheet's ids (e.g. U1 to U6) if the builder or the owner could mix
    them up.
 2. **Re-shot frames, what I saw (5 Dec, evening):** `h1h-email-team-after-ar-360` already shows the approved
    delivery line; `h6a/h6c-ar-360` show «نسخة ١» and «نسخة ٣». `h5b-mixed-front-ar-1366` still shows «لمعة الوش
    الأمامي: طباعة | لمعة» in the side panel (ruling 18 not yet applied): it is cited under "More pictures" only, and
-   T5 says it will not be there. Check it, h5a 1366, h6b and h4a 1366 after the re-shoot.
+   U5 says it will not be there. Check it, h5a 1366, h6b and h4a 1366 after the re-shoot.
 3. **File names:** the pictures are `.png`; the cards name them `.webp`, as the earlier sheets did.
 4. **Add-to-cart words:** the editor frames read «أضف إلى السلة» (the spec says «أضف للسلة»); the cards quote the
    frames.
-5. **T1's email line:** I put the approved delivery line (ruling 17) under "your yes also covers", since the team
-   email picture is on the card; drop it if you want T1 to stay on the line's words only.
+5. **U1's email line:** I put the approved delivery line (ruling 17) under "your yes also covers", since the team
+   email picture is on the card; drop it if you want U1 to stay on the line's words only.
 6. **"Printing starts soon"** (ruling 21) is named once under "Not drawn" so the owner knows it was not forgotten;
    remove that bullet if it should not be mentioned at all on this sheet.
 7. **The count example:** the Arabic frame shows «٣٢ من ٥٠٠», the English "42 of 500" (QA); the card gives
    "32 of 500" in English to match the Arabic. Check the English frame.
 8. **Frames I opened (Arabic):** h1b, h1h-email-team-after, h2b-chip, h3a, h4a (360), h5b (1366), h5d, h6a, h6c
    (360). The rest are described from the notes, the verdict and the rulings.
-9. **T2 "today":** follows ruling 8 (the real cart reads «✓ جاهز للطباعة»), not the spec's «⚠ فريقنا هيراجعه…».
+9. **U2 "today":** follows ruling 8 (the real cart reads «✓ جاهز للطباعة»), not the spec's «⚠ فريقنا هيراجعه…».
