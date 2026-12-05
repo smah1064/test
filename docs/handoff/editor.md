@@ -226,6 +226,32 @@ Before every `[MERGE]`:
 Never skip, weaken or delete a test to make it pass. A test that was right before and fails now is a bug in your
 change; a test that pinned something the owner changed is updated, and the `[MERGE]` says which and why.
 
+## Documenting (the owner's explicit request, 5 Dec 2026: document everything really well)
+
+Whoever opens the editor after you, another chat or you next month with no memory of today, must understand what
+you did and why without asking. So every change comes with its documentation, in the same commit as the code:
+
+1. **In the code.** Each new function gets a short comment above it: what it does, what it takes and returns, and
+   the decision behind it, with the issue number and the owner's words or the date (as the code already does:
+   "(#306, Management 5 Dec: no extra days)"). Each rule that isn't obvious (a size, a limit, a colour rule, an
+   Arabic/English difference, why a case is refused) says why, where it is. Comments explain *why*; the code says
+   *what*. When you change old code, update its comment too: a comment that no longer matches the code is a bug.
+2. **In this brief.** When you add or move a part of the editor, update "How the editor works today (map)" above:
+   the new function names, where they are, what calls them. When you change "The editor's output", update that
+   section and say which other part (cart, print files, dashboard) reads the new field. Keep "Your files" true.
+3. **A feature's own file.** For each new feature, a short note in `docs/editor/<feature>.md` (start the folder):
+   what the customer sees, the rules and limits, the data saved in the design, the print files it changes, the
+   approved `[DESIGN]` issue, the owner's decisions with dates, what is switched off and who turns it on, what is
+   still waiting for a picture, and how it is tested (the test files' names).
+4. **In the commit message.** One line on what changed for the customer, then the issue numbers. Not "fix" or
+   "update" alone.
+5. **In the `[MERGE]` issue.** Everything listed under "Getting the code and sending your work" below, plus the
+   documentation you added or changed (file names), so the main chat can check it is there.
+6. **Words.** New wording goes in the editor's i18n file with its key, in both languages, as approved; a comment
+   names the `[DESIGN]` issue it came from.
+
+A `[MERGE]` without its documentation goes back to you, the same as one without its tests.
+
 ## Getting the code and sending your work
 
 - The live code is on `ccr-ca2b0d23-u6zfx5`, not `main`. Start your assigned branch from it:
@@ -237,7 +263,7 @@ change; a test that pinned something the owner changed is updated, and the `[MER
   (and for the team, if the dashboard or print files change); the approved `[DESIGN]` issue each feature follows;
   the wiring commits in shared files (what and why); the test results (unit and browser counts, which tests you added
   or changed, anything that fails only under load); what you looked at on screen; anything the owner still has to
-  decide. The main chat reviews, merges, runs the full gate on everything together, deploys and posts "Live at".
+  decide; the documentation you added or changed. The main chat reviews, merges, runs the full gate on everything together, deploys and posts "Live at".
   Re-read your `[MERGE]` issue's comments: the main chat may ask for changes there.
 - **Questions:** check `CLAUDE.md`, this brief and the issue's comments first (the owner may have answered). A design
   question goes on its `[DESIGN]` issue for the UI/UX account; a question only the owner can answer is asked in your
