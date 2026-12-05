@@ -6,3 +6,10 @@
 4. Card 4's rule for pieces of several orders is still undrawn; Picture 3A only says so earlier. That stays on the list of owed pictures.
 5. The split line in Picture 1 keeps today's order from «كل الطلبات» (`admin.js:3393`): the transfers first, then the orders waiting for payment («تحويلين للمراجعة، ٣ طلبات مستنية الدفع»). Same words, same order on both screens; nothing new to build for it. The frames are redrawn to match.
 6. Every high and medium finding of `ds-consistency.md` is fixed in the redraw: the disabled button's focus (opacity .75 at focus), the reason outside the dimmed chip, the two-row bar at 360, the note box full width at 360.
+
+## After the consistency check and the QA verdict (pass with fixes)
+
+7. Picture 1 changes: in «الكل» the one group «مستني الدفع» becomes two groups, each matching its tile and its count: «مستني الدفع» (orders nobody paid; first, as card 16 approved) and right after it «تحويلات للمراجعة» (the customer sent a transfer, Finance has not checked it yet). No group ever holds the other kind. The split line under the group is dropped (the two groups and their own lead lines say it), so ruling 5 no longer applies. A group with nothing in it is not shown, as today. The UX designer writes the second group's lead line; the filter-on state of the new tile is drawn.
+8. QA's must-fix is done in the redraw: Picture 2 and Picture 3A frames show the ticked pieces themselves (the list scrolled to «مستني يتبعت», ticks visible beside the panel or above the bar), and the "3 ticked, first opened alone" state is drawn.
+9. Picture 3A: the bar's sentence is announced (`role="status"`); the UX designer decides whether a short second sentence names the way out; no new control.
+10. Picture 3B: the reason sits outside the dimmed chip (ds-consistency high 2), so it reads at full `.muted` contrast.
