@@ -119,10 +119,12 @@
     return part;
   }
   /** A maker's chip in the product's row: what it does for this product, the finishes after today's kind. */
-  function makerChip(houseId, finishes) {
+  function makerChip(houseId, finishes, only) {
     const k = $('[data-pr-chip$="|' + houseId + '"] .pr-k');
     if (!k || !finishes.length) return;
-    k.insertAdjacentHTML('beforeend', '<span data-d="finish-kinds">' + esc(sep() + finishes.map(finishName).join(sep())) + '</span>');
+    // only: a finishing workshop that prints nothing (the copy holds it under today's printing kind; the sample says finishes only)
+    if (only) k.innerHTML = '<span data-d="finish-kinds">' + esc(finishes.map(finishName).join(sep())) + '</span>';
+    else k.insertAdjacentHTML('beforeend', '<span data-d="finish-kinds">' + esc(sep() + finishes.map(finishName).join(sep())) + '</span>');
   }
 
   // ============================================================================================================ (e)

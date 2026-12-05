@@ -26,6 +26,7 @@ let failed = 0;
 const KNOWN = [
   [/^dimmed by opacity \(0\.70\): small /, 'today\'s `.na-chip small` (the count in a chip) is drawn at opacity .7'],
   [/^text under 12 px \(11\.6667\): small /, 'today\'s `.na-chip small` (the count in a chip) is 11.67 px'],
+  [/^target under 44 px: (\.check-chip|input) .* \d+x42$/, 'today\'s `.pr-kinds label.check-chip` is 42 px high on a phone (today\'s own tick beside them is the same)'],
   [/^target under 40 px: \.na-chip/, 'today\'s `.na-chip` is 36 px high at desk width'],
   [/^target under 40 px: \.btn\.btn-sm/, 'today\'s `.btn.btn-sm` in a card\'s head at desk width'],
   [/^target under 4[04] px: .*\.fin-link/, 'today\'s `.fin-link` (32 px; 44 px on a phone by d-shared.css)']
@@ -263,10 +264,10 @@ const KINDS = {
     await page.waitForSelector('.pr-form');
     await page.waitForTimeout(400);
     await ready(page);
-    await page.evaluate((o) => { window.DC.makers({ on: o.nour }); window.DC.makerChip(o.a, o.nour); window.DC.makerChip(o.b, o.salam); if (document.activeElement) document.activeElement.blur(); },
+    await page.evaluate((o) => { window.DC.makers({ on: o.nour }); window.DC.makerChip(o.a, o.nour); window.DC.makerChip(o.b, o.salam, true); if (document.activeElement) document.activeElement.blur(); },
       { a: ALNOUR, b: ALSALAM, nour: D.makers.alnour.does.filter((x) => x !== 'print'), salam: D.makers.alsalam.does.filter((x) => x !== 'print') });
     await whole(page);
-    await save(page, name(f), { need: ['[data-d="finish-ticks"]'], clipTo: { to: '.pr-row[data-pr-row="letterhead"]', pad: 24 } });
+    await save(page, name(f), { need: ['[data-d="finish-ticks"]'], clipTo: { from: '[data-pr-q]', to: '.pr-row[data-pr-row="letterhead"]', pad: 24 } });
     await page.context().close();
   },
   /** «الحسابات»: an order's cost box, the fold «تكلفة التشطيبات» open. */
