@@ -927,7 +927,19 @@ function mount(app, deps) {
     res.json(view(req, {
       me: mine(req),
       where: whereFor(req, scope),
-      notes: notes.slice(-200).reverse().map((n) => ({ ...whIn.receiptView(db, n), partyName: partyName(n.partyId) })),
+      // (#294, card 22: what the row may offer this person: their own note, today's, matched, used, a correction open.)
+      notes: (() => {
+        const ix = whIn.noteIndex(db);
+        const fixes = openFixes(db);
+        const today = day(new Date().toISOString());
+        return notes.slice(-200).reverse().map((n) => {
+          const f = whIn.noteFacts(db, n, ix);
+          const own = ownNote(req, n);
+          const fx = own ? fixes.get(n.id) : null;
+          return { ...whIn.receiptView(db, n), partyName: partyName(n.partyId), own, sameDay: n.date === today, billMatched: f.billMatched, used: f.used,
+            ...(fx ? { fix: { id: fx.id, at: fx.at, summary: fx.summary } } : {}) };
+        });
+      })(),
       toReceive: whIn.toReceive(db).map(billRow),
       waitingBill: whIn.waitingNotes(db).filter(inScope(scope.at)).map((n) => ({ ...n, partyName: partyName(n.partyId) })),
       // (The bills a note may be counted against: this supplier's with pieces still on the way.)
@@ -946,7 +958,7 @@ function mount(app, deps) {
       const placeId = actAt(req, db, b.place);
       const r = whIn.cleanReceipt(db, b, { parties: parties(), productOf });
       if (r.error) throw fail(req, r.error === 'materialGone' ? 404 : 400, r);
-      return whIn.applyReceipt(db, { ...r, date, at, by: whoName(req), newId: () => crypto.randomUUID(), placeId });
+      return whIn.applyReceipt(db, { ...r, date, at, by: whoName(req), byId: (req.adminWho && req.adminWho.id) || null, newId: () => crypto.randomUUID(), placeId });
     });
     const early = n.lines.reduce((x, l) => x + l.early, 0);
     const who = partyName(n.partyId);
@@ -972,6 +984,129 @@ function mount(app, deps) {
     const q = out.matched.reduce((x, l) => x + l.qty, 0);
     res.locals.summary = L(`Bill ${out.bill.no || ''} from ${who.en} matched to ${out.note.no}: ${q} piece${q === 1 ? '' : 's'}`, `فاتورة ${out.bill.no || ''} من ${who.ar} اتطابقت مع ${out.note.no}: ${arNum(q)} قطعة`);
     res.json(view(req, { note: { ...whIn.receiptView(store.db, out.note), partyName: who }, matched: out.matched }));
+  });
+
+  // ---------- #294 and card 22 (Management, 4 Dec 2026): a receipt note cancelled the same day, or corrected after ----------
+  // «الغي الإذن»: the person who recorded a receipt note cancels it the same day (Cairo's), while Finance hasn't matched
+  // a bill to it and none of its pieces was used: the quantities go back to what they were. «اطلب تصحيح»: on their own
+  // note from another day (not matched, nothing used), the right numbers and what went wrong go to Management as a
+  // team request («الموافقات», src/roles.js `approve: true`); his yes cancels the note and records a new one with the
+  // right numbers in their name (same supplier, same bill). The refusals' own words wait for their picture (card 22):
+  // until then today's generic line (`badRequest`), with the reason in `refused` for the tests.
+  const FIX_ACTION = 'POST /api/admin/warehouse/receipts/:id/fix';
+  const FIX_PATH = /^\/api\/admin\/warehouse\/receipts\/([^/?#]+)\/fix(?:[/?#]|$)/;
+  /** Each receipt note's correction still open in «الموافقات» (waiting, being applied, or approved and failed). */
+  const openFixes = (db = store.db) => {
+    const out = new Map();
+    for (const a of db.approvals || []) {
+      if (a.action !== FIX_ACTION || !['pending', 'applying', 'failed'].includes(a.status)) continue;
+      const m = FIX_PATH.exec(String(a.path || ''));
+      if (m) out.set(m[1], a);
+    }
+    return out;
+  };
+  /** The person's own note: recorded by them (their id; a note from before the id was kept: their name). */
+  const ownNote = (req, n) => {
+    const w = req.adminWho || {};
+    if (n.byId) return n.byId === w.id;
+    return Boolean(n.by) && n.by === whoName(req);
+  };
+  const refused = (reason) => Object.assign(new HttpError(409, 'badRequest'), { extra: { refused: reason } });
+  /** The receipt note asked about, when it is this person's own: 404, or 403 (another place, someone else's). */
+  const ownReceipt = (req, db) => {
+    const n = whIn.noteOf(db, String(req.params.id || ''));
+    if (!n) throw new HttpError(404, 'whReceiptGone');
+    seesPlace(req, notePlace(n));
+    if (!ownNote(req, n)) throw new HttpError(403, 'noPermission');
+    return n;
+  };
+  const MONTHS = {
+    en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+    ar: ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'],
+  };
+  /** A day as people read it: "27 November" / «٢٧ نوفمبر» (the year only when it isn't this one). */
+  const dayWords = (d, l) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+    if (!m) return String(d || '');
+    const s = `${Number(m[3])} ${MONTHS[l][Number(m[2]) - 1]}${m[1] === day(new Date().toISOString()).slice(0, 4) ? '' : ` ${m[1]}`}`;
+    return l === 'ar' ? arNum(s) : s;
+  };
+  // (Data inside a line of the other language keeps its own order: the code left to right, a name in its own direction.)
+  const isoL = (s) => `⁦${s}⁩`;
+  const isoF = (s) => `⁨${s}⁩`;
+  /** «IN-0004، مورد المجات والزجاج، ٢٧ نوفمبر»: what a correction is about (the card's title after the label). */
+  const fixAbout = (n) => {
+    const who = partyName(n.partyId);
+    return L(`${isoL(n.no)}, ${isoF(who.en)}, ${dayWords(n.date, 'en')}`, `${isoL(n.no)}، ${isoF(who.ar)}، ${dayWords(n.date, 'ar')}`);
+  };
+  /** A line of a note for Management's card: «زمزمية مياه سادة · أبيض 750 مل» (as the warehouse's pages name it). */
+  const fixLineName = (x, l) => {
+    const m = stock.materialOf(store.db, x.materialId);
+    if (!m) return x.materialId;
+    const full = lineName(m, x.variantId, l);
+    if (full === m.name) return m.name;
+    const part = full.slice(m.name.length + 1);
+    return `${m.name}${l === 'ar' && (/[٠-٩]$/.test(m.name) || /^[٠-٩]/.test(part)) ? '، ' : ' · '}${part}`;
+  };
+  /**
+   * A correction checked (card 22): this person's own note, from another day, not cancelled, not matched, nothing of it
+   * used, no other correction of it open, and the numbers as cleanFix takes them. `already`: the same request sent
+   * again while it waits passes (the approvals queue answers it «مستني الإدارة بالفعل»).
+   */
+  const fixPlan = (req, db, { already = false } = {}) => {
+    // (Blind receiving can't be shown what was recorded: no correction until its own label is shown to the owner.)
+    if (!perms(req).has('wh.qty')) throw new HttpError(403, 'noPermission');
+    const n = ownReceipt(req, db);
+    const block = whIn.fixBlock(db, n, { today: day(new Date().toISOString()) });
+    if (block) throw refused(block);
+    const open = openFixes(db).get(n.id);
+    const w = req.adminWho || {};
+    if (open && open.id !== w.approvalId) {
+      const same = already && open.status === 'pending' && open.by && open.by.id === w.id && open.path === req.originalUrl.slice(0, 500)
+        && open.sameHash === crypto.createHash('sha256').update(JSON.stringify(req.body === undefined ? null : req.body)).digest('hex');
+      if (!same) throw refused('fixWaiting');
+    }
+    const r = whIn.cleanFix(db, n, req.body);
+    if (r.error) throw refused(r.reason);
+    return { n, lines: r.lines, why: r.why };
+  };
+  app.post('/api/admin/warehouse/receipts/:id/cancel', guard, express.json({ limit: '1kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const today = day(at);
+    lockCheck(today);
+    const n = store.mutate((db) => {
+      const note = ownReceipt(req, db);
+      const block = whIn.cancelBlock(db, note, { today });
+      if (block) throw refused(block);
+      return whIn.cancelReceipt(db, note, { at, date: today, by: whoName(req) });
+    });
+    const who = partyName(n.partyId);
+    res.locals.summary = L(`Cancelled receipt note ${n.no} from ${who.en}${atSaid(n, 'en')}, the quantities went back: ${linesSaid(n.lines, 'en')}`, `لغى إذن الاستلام ${n.no} من ${who.ar}${atSaid(n, 'ar')}، والكميات رجعت زي ما كانت: ${linesSaid(n.lines, 'ar')}`);
+    res.json(view(req, { note: { ...whIn.receiptView(store.db, n), partyName: who } }));
+  });
+  // A correction ({ no, lines: [{ materialId, variantId, qty }] (every line of the note), why }): it waits for Management
+  // (APPROVAL_CHECKS below); his yes runs it here. Management's own: at once.
+  app.post('/api/admin/warehouse/receipts/:id/fix', guard, express.json({ limit: '64kb' }), (req, res) => {
+    const at = new Date().toISOString();
+    const today = day(at);
+    lockCheck(today);
+    const w = req.adminWho || {};
+    const out = store.mutate((db) => {
+      const p = fixPlan(req, db);
+      // (Its pieces with no bill leave the books from the note's day: never in a closed month. The new note keeps the
+      // old one's day, unless that month is closed: then today.)
+      if (whIn.noteFacts(db, p.n).books) lockCheck(p.n.date);
+      let newDate = p.n.date;
+      try { lockCheck(newDate); } catch (e) { newDate = today; }
+      const about = fixAbout(p.n);
+      const r = whIn.applyFix(db, p.n, { lines: p.lines, why: p.why, at, date: today, newDate, by: whoName(req), byId: w.id || null,
+        approvedBy: w.approvalId ? String(w.approvedBy || 'owner') : null, approvalId: w.approvalId || null, newId: () => crypto.randomUUID() });
+      return { ...r, about };
+    });
+    const label = (roles.routeOf('POST', '/api/admin/warehouse/receipts/:id/fix') || {}).label || L('Correction of a receipt note', 'تصحيح إذن استلام');
+    res.locals.summary = L(`${label.en}: ${out.about.en}${out.made ? `; ${out.made.no} recorded in its place` : '; no new note'}`, `${label.ar}: ${out.about.ar}${out.made ? `؛ واتسجل مكانه ${out.made.no}` : '؛ ومفيش إذن جديد'}`);
+    const who = partyName(out.old.partyId);
+    res.json(view(req, { note: { ...whIn.receiptView(store.db, out.old), partyName: who }, made: out.made ? { ...whIn.receiptView(store.db, out.made), partyName: who } : null }));
   });
 
   // W-76: «المورد هيبعت الباقي» on a bill's shortage ({ materialId }): it leaves the books' «مستني منك»; the bill stays
@@ -2473,6 +2608,16 @@ function mount(app, deps) {
           `${arNum(plan.items.length)} صنف، ${arNum(plan.lines.length)} سطر (${short.map(([x, m]) => `${lineName(m, x.variantId, 'ar')}: ${arNum(x.counted)}`).join('، ')}${plan.lines.length > 3 ? '…' : ''})`),
         changes: rows,
       };
+    },
+    // Card 22: a receipt note's correction always waits for Management, with each changed line (from → to) and what
+    // went wrong; refused here when it can't be done (src/app.js holdForApproval answers the same one sent again).
+    [FIX_ACTION]: (req) => {
+      const p = fixPlan(req, store.db, { already: true });
+      const changes = p.lines.filter((x) => Math.abs(x.qty - x.was) > 1e-9).map((x) => ({
+        field: L(fixLineName(x, 'en'), fixLineName(x, 'ar')), from: L(String(x.was), arNum(x.was)), value: L(String(x.qty), arNum(x.qty)),
+      }));
+      changes.push({ field: L('What went wrong', 'الغلط'), value: L(p.why, p.why) });
+      return { about: fixAbout(p.n), changes };
     },
   };
 
