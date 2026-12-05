@@ -2,6 +2,8 @@ Approved design for #323: «شوفه في مكانك» / “View in your room”
 
 **This is the complete single file for the folder.** For posting on #323 the same text is split into three comments, each under 60,000 characters: `handoff-1-head.md` (the head and what both chats share), `handoff-2-editor.md` (Part E and the states, words, parts and tests) and `handoff-3-main.md` (Part M). Shared tables appear once in the parts. Where a line names another section it also names the posting part it is in: part 1 is the head, part 2 is Part E with the shared tables, part 3 is Part M.
 
+**Management's OK to send:** given on 5 Dec 2026, 19:56 Cairo time. Asked "Send the view-in-your-room notes?" (question 4 of 7), his words: "1 to 7 do all the recommended".
+
 **Addressed to two chats.** **Part E** is for the «editor» chat (second Claude account). **Part M** is for the main chat. Management's rule of 5 Dec 2026, his words: "I want any features regarding the editor to be coded with the 2nd claude account new chat named "editor", as always when it is introduced, it will be designed first with the 3rd account." The live preview window is the editor's own (`public/js/preview.js`, `public/js/preview3d.js`; `docs/handoff/editor.md`), and the ready-design page and the product page open that same window, so most of this build is Part E. Changes the editor needs in a shared file go as `// ed:` wiring in a commit titled "Wiring (main chat to review): …"; everything goes live through a `[MERGE]` issue, as that brief says.
 
 **Approved by Management:** "A. Yes for all and make the sample photo room" (5 Dec 2026, 19:02 Cairo), in answer to cards V1 to V4 (`docs/uiux/work/2026-12-05-view-in-your-room/sheets/`, 33 pages; their text is `cards.md`), each with our recommendation. The question put to him: "V1, V2, V4 yes or no; V3 a, b or c", recommended "Yes to all three; b for V3".
@@ -13,6 +15,8 @@ Approved design for #323: «شوفه في مكانك» / “View in your room”
 | V3 | **b**: the drawn rooms with the warmer cream wall | Build the drawn rooms with the cream wall. **"b now, c later" stays open:** c (photo rooms) is **not approved** |
 | V4 | Yes: the editor's code and «انسخ رابط تصميمك» save a private link, like «مشاركة» | A second way into today's «مشاركة» link; «مشاركة» itself unchanged |
 | "make the sample photo room" | One sample picture approved (the living room, up to three tries, up to 36 credits, that batch only) | **Nothing to build.** It was made for him to look at (`photo-room-sample.md`, 1 try, 12 credits). See "What his yes does not cover" (part 1) |
+
+**Three more answers, the same evening (5 Dec 2026, 19:56 Cairo).** Asked with our recommendation for each, his words: "1 to 7 do all the recommended". (1) **The button on the product page on a computer goes under the two choices** («صمّم من الصفر», «اختار تصميم جاهز»), where it is seen at once (`img/v1-alt-ar-1366.png`, `img/v1-alt-en-1366.png`); phones stay as he approved, under the small photos. (2) **Built switched off at first: yes.** It stays hidden from customers until it passes the tests on real phones; he says when it goes live. (3) **Send the build notes: yes.**
 
 His earlier words on #323, which this design answers: "1. Yes build it in house , but need it to be best quality and rich. 2.keep the 6 pilot products for now, will add more later. 3. Yes" and "Yes include all 5" (the five rich items: size lines, change and look again, a room for every phone, the code for computers, the product page).
 
@@ -80,7 +84,7 @@ Rules behind the table:
 | `/design`: the second button, the sub-line, feeding the window, the link | **main chat** | `public/design.html`, `public/js/design.js`, page CSS |
 | `/product`: the button, the window for the first time, the design used, «اطلبه بالمقاس ده» | **main chat** | `public/product.html`, `public/js/product.js`, page CSS |
 | The private link on the server | **main chat** (nothing new is needed if today's route is reused as designed: M5, part 3) | `src/app.js` |
-| The switch that keeps it off until it is tested on real phones | **main chat** (M7, part 3; our recommendation, the design has none) | `src/app.js` |
+| The switch that keeps it off until it is tested on real phones | **main chat** (M7, part 3; Management's yes, 5 Dec 2026, 19:56) | `src/app.js` |
 | Measuring the poster's frame and the 440 ml mug | Management / staff | a tape measure |
 
 Suggested order, so nobody waits (steps E1 to E13 are Part E, in part 2; steps M1 to M8 are Part M, in part 3): (1) main: M1, M2 and M7 (the library, the security rules, the camera test, the switch); (2) editor: E1 to E3 and E8 to E11 (the window's new parts, real size, the sheet, the rooms, the code, the private link: nothing in them needs the library); (3) editor: E4 to E7 (loading, the two camera views, coming back, errors); (4) main: M3 and M4 once the editor chat has posted the window's interface (E12) on #323.
@@ -325,7 +329,7 @@ Expected, each in a "Wiring (main chat to review): …" commit: the `ar.*` words
 
 **Today:** photos only: the photo card with «✏️ عدّل التصميم ده» (`public/product.html:75`), the small photos under it (`:76`), sizes as text (`:83`), colour swatches (`:90`). The page loads no window, no 3D and no import map (`:139-154`). It reads only `id` and `color` from the address, and its price is "from".
 **New:**
-1. **The button** under the small photos (so the gallery stays with its photo): one plain full-width button, 44 px, same cube, named by the window; under it, on phones, the sub-line `ar.btnSub`, centred, small grey (`v24-ar-360.png`, `v24-en-360.png`; before `v3-ar-360.png`). On a computer: the same button, 44 px, reading «شوفه في أوضة» / “See it in a room”, with no sub-line, in the place Management picks of the two drawn: under the small photos (`v1-ar-1366.png`, `v1-en-1366.png`) or in the text column, 12 px under the two choices (`v1-alt-ar-1366.png`). His pick is recorded under "Our readings" 8 (part 1).
+1. **The button.** On phones, the button under the small photos (so the gallery stays with its photo): one plain full-width button, 44 px, same cube, named by the window; under it the sub-line `ar.btnSub`, centred, small grey (`v24-ar-360.png`, `v24-en-360.png`; before `v3-ar-360.png`). On a computer, in the text column, 12 px under «صمّم من الصفر» and «اختار تصميم جاهز» (`v1-alt-ar-1366`, `v1-alt-en-1366`): the same button, 44 px, the full width of that column, reading «شوفه في أوضة» / “See it in a room”, with no sub-line. That is Management's pick of 5 Dec 2026, 19:56 ("Our readings" 8, part 1). The two choices are the block `#pp-choices` (`public/product.html:103`). One width rule in the page's own CSS (your file, so no wiring) says which place shows: we take the page's own two-column rule, wider than 760 px (`public/css/styles.css:945-946`); at 760 px and narrower the page is one column and the button is under the small photos with its sub-line.
 2. **The window, for the first time on this page** (`v25-ar-360.png`, `v25-en-360.png`, `v25-ar-1366.png`, `v25-en-1366.png`, `v26-ar-1366.png`, `v26-en-1366.png`): only the tabs «ثلاثي الأبعاد» and «في أوضة»; the choices row; the footer with a last row «اطلبه بالمقاس ده» (`ar.orderThis`), full width, **the window's one primary** (so the camera / room button is plain white here). Load the window's code and 3D only when she taps, so the page stays as light as today.
 3. **What it shows:** the first size (30 × 45 for the portrait canvas), the colour of the page's main photo, and a sample design (point 5).
 4. **«اطلبه بالمقاس ده»** is a link to `/design` with that design, the product, the colour and the size she chose in the window (a size in the address counts as chosen there: `design.js:143`). A colour change in the window changes the page's swatch and picture as a swatch tap does. The page has no size choice, so the size lives in the window and in that link only; the page's "from" price does not change.
@@ -345,7 +349,7 @@ All new keys are `ar.*` (the "Words" table, part 2). They are used on three page
 
 ## M7. The switch
 
-**Our recommendation, not on the cards (ruling 30 b).** The approved design has no switch. Management is told when he is asked for his OK to send ("it is built switched off until it passes the tests on real phones; you say when it goes live"); **if he says no switch, this step is dropped.** He was told the camera permission "is tested on a real phone before it goes live", and three numbers wait for a tape (part 1). We recommend building it **switched off for customers**: one switch, read by the server at start and sent to the pages, off by default, as the raised-gloss one is (`src/app.js:861`); no dashboard control (that would be a new screen: picture first). Off hides the buttons, the tab and everything else on all three pages. On in a test copy and for the phone tests; Management says when it goes live. Tell us on #323 if you choose otherwise.
+**Management's yes (5 Dec 2026, 19:56 Cairo; ruling 30 f).** The cards had no switch; we recommended one, and asked, he answered "1 to 7 do all the recommended": it is built switched off, it stays hidden from customers until it passes the tests on real phones, and he says when it goes live. He had also been told that the camera permission "is tested on a real phone before it goes live", and three numbers wait for a tape (part 1). Build it **switched off for customers**. How it is built is our advice: one switch, read by the server at start and sent to the pages, off by default, as the raised-gloss one is (`src/app.js:861`); no dashboard control (that would be a new screen: picture first). Off hides the buttons, the tab and everything else on all three pages. On in a test copy and for the phone tests; Management says when it goes live. Tell us on #323 if you build the switch another way.
 
 ## M8. Emails and other pages
 
@@ -513,8 +517,8 @@ All in `img/`, PNG, scale 2. Phones 360 wide, computers 1366. (`cards.md` names 
 | File | Shows |
 |---|---|
 | `v1-ar-360` | BEFORE: the editor's window, 3D tab, poster |
-| `v1-ar-1366`, `v1-en-1366` | AFTER: `/product` on a computer, the poster: «شوفه في أوضة» under the small photos, no sub-line (drawn after his yes, ruling 30 a; shown scrolled to the button) |
-| `v1-alt-ar-1366` | AFTER, the other place: the same button in the text column, under the two choices (ruling 30 a; Management picks one of the two) |
+| `v1-alt-ar-1366`, `v1-alt-en-1366` | AFTER, **the pictures to build:** `/product` on a computer, the poster: «شوفه في أوضة» / “See it in a room” in the text column, under the two choices, no sub-line (Management's pick, 5 Dec 2026, 19:56) |
+| `v1-ar-1366`, `v1-en-1366` | **Not chosen for the computer: do not build.** The same button under the small photos (shown scrolled to the button). `v1-1366-compare-ar` is the side-by-side he was shown |
 | `v2-ar-1366` | BEFORE: `/design`, poster |
 | `v3-ar-360` | BEFORE: `/product`, canvas |
 | `v4-ar-360`, `v4-en-360`, `v4-ar-1366`, `v4-en-1366` | The 3D tab: size lines, tick, button, colour note, choices |
@@ -547,7 +551,8 @@ All in `img/`, PNG, scale 2. Phones 360 wide, computers 1366. (`cards.md` names 
 2. `v4`: the 3D size lines run round the frame's outer edge. Build them on the picture's edges (E3, part 2).
 3. The camera pictures are drawn stand-ins; the codes point to a test copy; `v4-tabs7` un-hides tabs.
 4. `v25`, `v26`: the colour note names «ألوان الطباعة», a tab the product page's window does not have ("Our readings" 1, part 1).
-5. `v14-photo-ar-360`, `v14-photo-en-360` (+ `-whole`), `v14-compare-ar-360` and `img/photo-room/living-sample-try1.jpg` are the **sample of option c, made for him to look at only. Do not build from them.**
+5. `v1-ar-1366`, `v1-en-1366` show the computer's button under the small photos: **not chosen for the computer.** He picked the place under the two choices (`v1-alt-ar-1366`, `v1-alt-en-1366`). `v1-1366-compare-ar` only sets the two side by side.
+6. `v14-photo-ar-360`, `v14-photo-en-360` (+ `-whole`), `v14-compare-ar-360` and `img/photo-room/living-sample-try1.jpg` are the **sample of option c, made for him to look at only. Do not build from them.**
 
 ## What his yes also covers
 
@@ -667,7 +672,7 @@ Each is **to confirm against current documentation by the builder (Context7)** u
 
 ## Our readings (not on the cards)
 
-Things the cards did not say, or that today's code made us settle. **They are ours, not Management's.** Six of them were put to the chief of staff and ruled on 5 Dec 2026 (`rulings.md`, ruling 29, a to f), and two more (8 and 14) after the notes were checked (ruling 30, a and b): each is marked in the list. The rest are small build readings. Tell us on #323 if any is wrong.
+Things the cards did not say, or that today's code made us settle. **They are ours, not Management's, except 8 and 14,** which were put to Management and answered on 5 Dec 2026 at 19:56 (ruling 30 f). Six others were put to the chief of staff and ruled the same day (`rulings.md`, ruling 29, a to f): each is marked in the list. The rest are small build readings. Tell us on #323 if any is wrong.
 
 1. **The colour note on the product page.** That window has only «ثلاثي الأبعاد» and «في أوضة», so "check them in «ألوان الطباعة»" would point to a tab that is not there. There the note is its first two sentences only: «ده بيوريك المقاس والمكان. النور بيغيّر الألوان.» / "This shows the size and the place. Light changes colours." (`ar.colourNote.short`). The full line shows on `/design` and in the editor. `v25` and `v26` show the full line. No tab is added to that window. *Ruled by the chief of staff, ruling 29 a.*
 2. **The button's name is decided once per page view** (1 second at most, then «شوفه في أوضة»). *Ruled by the chief of staff, ruling 29 d.*
@@ -676,13 +681,13 @@ Things the cards did not say, or that today's code made us settle. **They are ou
 5. **Thirty seconds with nothing arriving** counts as "could not get your piece ready". *Ruled by the chief of staff, ruling 29 d.*
 6. **The product page's sample design** is one fixed design per pilot product, kept as data, falling back to the first design in the page's ready grid (M4 point 5, part 3): "its own main photo's design" does not resolve for three of the six products in today's catalogue. *Ruled by the chief of staff, ruling 29 b.*
 7. **A link from a code or the sheet opens the window by itself**, never the camera; one marker name on the three pages.
-8. **`/product` on a computer.** *Ruled, ruling 30 a: drawn in both places; Management's pick: [to be filled in].* It is the computer's view of the button he approved on a phone in card V1: the same plain white button with the cube, 44 px high, the full width of its column, with no sub-line (the spec gives the sub-line to phones only). On a computer its words are «شوفه في أوضة» / “See it in a room” (card V1 step 8: a computer has no camera view); «شوفه في مكانك» never shows on a computer. The two places drawn, on a 1366 × 768 screen: **under the small photos** (`img/v1-ar-1366.png`, `img/v1-en-1366.png`), where it sits at 871 to 915 px, below the first view; or **in the text column, 12 px under the two choices** «صمّم من الصفر» and «اختار تصميم جاهز» (`img/v1-alt-ar-1366.png`), where it sits at 551 to 595 px, in the first view. Phones keep the place under the small photos (`v24`) either way. Build the place he picks.
+8. **`/product` on a computer.** **Management's pick (5 Dec 2026, 19:56 Cairo; his words "1 to 7 do all the recommended"): under the two choices.** Drawn in both places (ruling 30 a) and put to him (rulings 30 e and 30 f). It is the computer's view of the button he approved on a phone in card V1: the same plain white button with the cube, 44 px high, the full width of its column, with no sub-line (the spec gives the sub-line to phones only). On a computer its words are «شوفه في أوضة» / “See it in a room” (card V1 step 8: a computer has no camera view); «شوفه في مكانك» never shows on a computer. Its place: **in the text column, 12 px under the two choices** «صمّم من الصفر» and «اختار تصميم جاهز» (`img/v1-alt-ar-1366.png`, `img/v1-alt-en-1366.png`), where it is in the first view of a 1366 × 768 screen (551 to 595 px in Arabic, 526 to 570 px in English). Phones keep the place under the small photos (`v24`). Which width counts as a computer is a build reading: we take the page's own two-column rule (wider than 760 px, `public/css/styles.css:945-946`).
 9. **The editor's code is made again when the design, size or colour changed.** *Ruled by the chief of staff, ruling 29 d.*
 10. **Other answers of the share route** are shown in the server's own words.
 11. **`ar.noAr` shows only on a phone that cannot open the camera view**, not on computers and not for the 440 ml mug. *Ruled by the chief of staff, ruling 29 d.*
 12. **The poster's size lines sit on the picture's edges** (a build reading, not ruled). **The frame's depth joins the two tape measurements.** *Ruled by the chief of staff, ruling 29 f.*
 13. **The scanned phone opens a copy** in the editor, with today's toast `share.loaded` under the window, and keeps it as a draft there, as «مشاركة»'s link does today. No new words.
-14. **A switch, built off** (M7, part 3): our recommendation to the main chat. It is not on the cards. Management is told when he is asked for his OK to send ("it is built switched off until it passes the tests on real phones; you say when it goes live"). If he says no switch, M7 is dropped. *Ruled by the chief of staff, ruling 30 b.*
+14. **A switch, built off** (M7, part 3). **Management's yes (5 Dec 2026, 19:56 Cairo):** it stays hidden from customers until it passes the tests on real phones, and he says when it goes live. It was not on the cards: we recommended it and he was asked (rulings 30 b and 30 f), so it is no longer only our reading.
 15. **A phone with no 3D** gets «شوفه في أوضة»: the piece's file for the camera is made from the 3D model, so without 3D there is no camera view. The spec says only that the room still works there. *Ruled by the chief of staff, ruling 29 d.*
 16. **Key changes that keep the approved words:** four whole-sentence caption keys (`ar.roomCaption.living`, `.bedroom`, `.prayer`, `.desk`) in place of one key with `{thing}`; the new key `ar.size.mug325` for the mug's size words; “…” round the tab's name in the English `ar.colourNote`. *Ruled by the chief of staff, ruling 29 e.*
 
@@ -695,7 +700,7 @@ Things the cards did not say, or that today's code made us settle. **They are ou
 - **E-Q4.** "Open technical points" 2 to 14 (part 1): tell us which change what she sees. Anything she would see differently from the pictures comes back to us as a picture first.
 
 **main chat**
-- **M-Q1.** The switch (M7): agreed, and where it lives?
+- **M-Q1.** The switch (M7): where does it live?
 - **M-Q2.** The camera header (M2): the result of the phone test, and the change if one is needed.
 - **M-Q3.** The library and three.js ("Open technical points" 2, part 1): your decision with the «editor» chat.
 - **M-Q4.** The product page's sample designs (M4 point 5): agreed as data?
@@ -708,4 +713,4 @@ Things the cards did not say, or that today's code made us settle. **They are ou
 - More products (clothing and the others).
 - Anything a builder finds that changes what she sees.
 
-**Checked before sending:** the cards are quoted from `cards.md` and his words from `owner-answers.md` and `source-issue-323.md`; every file:line in these notes was read on 5 Dec 2026 in the working tree, whose `src/` and `public/` equal the live branch `ccr-ca2b0d23-u6zfx5` at `61318fa5` (last change to them `231ff6aa`); the models' sizes were measured on a local copy of that code; every picture named exists in `img/`, `v1-ar-1366.png`, `v1-en-1366.png` and `v1-alt-ar-1366.png` included (checked on the design branch `uiux/design-work` when it stood at `c3dd0b7e`); library facts are marked [R] or [S] where they were checked on 5 Dec, and everything else about a library or a browser is listed under "Open technical points". Context7 could not be reached while writing these notes.
+**Checked before sending:** the cards are quoted from `cards.md` and his words from `owner-answers.md` and `source-issue-323.md`; every file:line in these notes was read on 5 Dec 2026 in the working tree, whose `src/` and `public/` equal the live branch `ccr-ca2b0d23-u6zfx5` at `61318fa5` (last change to them `231ff6aa`); the models' sizes were measured on a local copy of that code; every picture named exists in `img/`, the five `v1-…-1366` pictures included (checked on the design branch `uiux/design-work` when it stood at `c3dd0b7e`); library facts are marked [R] or [S] where they were checked on 5 Dec, and everything else about a library or a browser is listed under "Open technical points". Context7 could not be reached while writing these notes.
