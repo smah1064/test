@@ -117,3 +117,17 @@ b. d58 does not write «٤٠٠ من ١٬٠٠٠»: the spec gives no word for it,
    المدفوعة» says the same. It stays as drawn; the build file says it in words.
 c. The English twins (d03, d04, d08, d11) and the older money frames (d39 to d46) are not re-shot (lean rule):
    they stay off Management's sheet, and the build file carries their changes in words.
+
+## 29. After the customer's fix round (6 Dec 2026, about 01:10 Cairo time; new chat)
+
+a. The key screens are re-shot (`notes-fix-customer.md`). I looked at f18 myself: on the white letterhead the gold
+   logo reads, the flat-gloss band reads a little, **the raised gloss on the name reads as grey words with a
+   shadow, not as shine, and the silver hot-foil line reads as a printed grey rule.** The close-up of the name
+   (`img/f18-ar-360-4-close-name.png`) is soft and shows no gloss at all. Management's test is not met: f18 does
+   not go to him like this.
+b. Back to the design-system specialist (ruling 25 c): the look is proven on the real f18 frame at 360 this time,
+   not on flat pictures. The close-ups are drawn sharp (a scaled-up scene is not a close-up).
+c. A mixed order (a letterhead and a black folder): the order page keeps the print words at the order's level and
+   the "made" words on the black folder's own line (the black card has no ink; CLAUDE.md). In words in the build
+   file; f50 stays.
+d. f37 is not re-shot (not a key screen).
