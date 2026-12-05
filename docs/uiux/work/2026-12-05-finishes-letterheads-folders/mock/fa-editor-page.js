@@ -103,7 +103,7 @@
   }
 
   /** f13 only: a photo on the letterhead (a drawn street, not a real picture; the sample design itself has none). */
-  const PHOTO = { x: 0, y: 62, w: 70, h: 46 };
+  const PHOTO = { x: 0, y: 96, w: 70, h: 46 };
   function photo(cx, x0, y0, mm, alpha) {
     const ar = S.lang !== 'en', px = (ar ? lh.size.wMm - 14 - PHOTO.w : 14) * mm + x0, py = PHOTO.y * mm + y0, w = PHOTO.w * mm, h = PHOTO.h * mm;
     cx.save(); cx.globalAlpha = alpha;
@@ -298,7 +298,8 @@
   async function last() {
     S.seen = (st.issues || []).map((i) => i.key || i.type || i.id || '?');
     st.issues = [];
-    if (S.keep) { numbers(S.dressed.total); const h = $('method-pill').querySelectorAll('.side-tab'); if (h[1]) h[1].textContent = t('finish.layer'); c.requestRenderAll(); await wait(150); return; }
+    if (S.keep) { numbers(S.dressed.total); $('gloss-meter').classList.add('fae-off'); // (a sheet is open: the meter is not on the design area)
+      const h = $('method-pill').querySelectorAll('.side-tab'); if (h[1]) h[1].textContent = t('finish.layer'); c.requestRenderAll(); await wait(150); return; }
     dress(S.dressed);
     if (!$('overview').hidden) { await wait(450); S.corner = corner(); }
     else { c.requestRenderAll(); await wait(150); }

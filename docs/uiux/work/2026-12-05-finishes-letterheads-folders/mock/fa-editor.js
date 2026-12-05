@@ -142,6 +142,8 @@ async function shoot(browser, { shop, lang, img, frame, out, height, arg, cropTo
   await o.page.evaluate(f.run, Object.assign({ main }, arg || {}));
   await o.page.waitForTimeout(700);
   await o.page.evaluate(() => window.FAE.last());
+  await o.page.waitForTimeout(450);
+  await o.page.evaluate(() => window.FAE.last()); // (once more: the editor redraws its bars a moment after a sheet opens)
   const report = await o.page.evaluate(() => window.FAE.report());
   const checks = await o.page.evaluate(() => {
     const cut = [], small = [];

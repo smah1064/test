@@ -44,6 +44,28 @@ async function to3d(page, dx, dy, spinShown, zoom) {
   await page.waitForTimeout(900);
   await page.evaluate((on) => { document.getElementById('pv-spin').checked = on; }, spinShown !== false);
 }
+/**
+ * How much today's 3D scene lights a design's picture (its lamps add up to more than 1, so a design's mid tones come out
+ * lighter and a gold turns yellow): measured once per product with a plain grey picture, in linear light.
+ */
+const gains = {};
+async function gainOf(browser, page, o) {
+  const key = o.product + (o.width < 500 ? '-phone' : '-computer');
+  if (gains[key]) return gains[key];
+  const tone = 110;
+  await L.swapDesign(page, await L.artCall(browser, 'flat', tone));
+  await pvOpen(page);
+  await to3d(page, 0, o.turn ? o.turn[1] : 0, false, o.zoom);
+  const box = await page.evaluate(() => { const r = document.getElementById('pv-3d').getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2 - 8), y: Math.round(r.top + r.height / 2 - 8), width: 16, height: 16 }; });
+  const png = await page.screenshot({ clip: box });
+  const got = await L.artCall(browser, 'mean', 'data:image/png;base64,' + png.toString('base64'));
+  await pvClose(page);
+  const dec = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+  const g = dec((got[0] + got[1] + got[2]) / 3) / dec(tone);
+  gains[key] = g;
+  L.out('       today\'s 3D scene lights the ' + o.product + '\'s picture x' + g.toFixed(2) + ' (grey ' + tone + ' came out ' + got.map((v) => Math.round(v)).join(',') + '); the picture is darkened by that much');
+  return g;
+}
 const chrome = (page, o) => page.evaluate((o) => {
   const F = window.FD;
   const hint = (o.hintKeys || []).map((k) => F.t(k)).join(' ');
@@ -73,8 +95,9 @@ async function one(browser, o, after) {
   const measured = await page.evaluate((dark) => window.FD.pieceBox(dark), dark);
   const w = o.tab === '3d' ? o.piece : measured.w;
   await pvClose(page);
+  const gain = o.tab === '3d' ? await gainOf(browser, page, o) : 1;
   // 2. the design drawn for that width (still()'s and paint()'s numbers are screen pixels), and the preview again
-  await L.swapDesign(page, o.tab === 'finish' ? await pic(w, { view: o.view === 'only' ? 'only' : o.view === 'art' ? 'art' : 'print', only: o.chosen === 'all' ? undefined : [o.chosen], marks: true }) : await pic(w));
+  await L.swapDesign(page, o.tab === 'finish' ? await pic(w, { view: o.view === 'only' ? 'only' : o.view === 'art' ? 'art' : 'print', only: o.chosen === 'all' ? undefined : [o.chosen], marks: true }) : await pic(w, { gain }));
   await pvOpen(page);
   if (o.tab === '3d') {
     await to3d(page, o.turn ? o.turn[0] : 0, o.turn ? o.turn[1] : 0, o.spin, o.zoom);

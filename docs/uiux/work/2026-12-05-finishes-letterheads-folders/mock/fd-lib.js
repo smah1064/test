@@ -51,6 +51,7 @@ async function art(browser, o) {
   }
   return artPage.evaluate((o) => window.FD_ART.picture(o), o);
 }
+async function artCall(browser, fn, arg) { await art(browser, { design: 'letterhead', caseId: 'main', lang: 'ar', view: 'art', w: 40, k: 1 }); return artPage.evaluate(([fn, arg]) => window.FD_ART[fn](arg), [fn, arg]); }
 /** The picture as a file in the scratch folder (the real editor takes a file). Returns its path. */
 async function artFile(browser, name, o) {
   const f = path.join(SCRATCH, 'art', name + '.png');
@@ -184,4 +185,4 @@ async function crops(page, name, tops, width) {
 }
 const state = () => { try { return JSON.parse(fs.readFileSync(path.join(SCRATCH, 'state.json'), 'utf8')); } catch (e) { return null; } };
 
-module.exports = { chromium, fs, path, HERE, IMG, SHOP, SCRATCH, say, out, lines, failedCount: () => failed, shopUp, context, newPage, art, artFile, openEditor, giveDesign, swapDesign, inject, check, words, shot, crops, state };
+module.exports = { chromium, fs, path, HERE, IMG, SHOP, SCRATCH, say, out, lines, failedCount: () => failed, shopUp, context, newPage, art, artCall, artFile, openEditor, giveDesign, swapDesign, inject, check, words, shot, crops, state };

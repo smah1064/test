@@ -1,0 +1,39 @@
+/* Dashboard Lot A (da-), #340: the lot's own spacing over today's dashboard styles (mock only). No new look, no new colour:
+   tokens only (--ink-2, --tone-bad-ink, --tone-warn-ink). The shared parts are in d-shared.css. Logical properties only. */
+
+/* ---- the job card: «ملفات التشطيب» (a .print-files-block holding a .na-list of .na-row rows) ---- */
+.da-fin-files .da-help { margin: 0 0 8px; }
+.da-fin-files .na-row { align-items: start; }
+.da-fin-files .na-row b { display: flex; flex-wrap: wrap; align-items: center; gap: 0 6px; }
+.da-fin-files .na-row small + small { margin-top: 2px; }
+.da-fin-files .na-row .na-acts { align-self: center; margin: 0; }
+/* a row's state in its buttons' place, at the buttons' height: “Making the file…”, “This file wasn't made.” */
+.da-fstate { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; font-size: 14px; color: var(--ink-2); }
+.da-fstate.is-bad { color: var(--tone-bad-ink); font-weight: 600; }
+.da-fstate .spinner { margin: 0; flex: none; }
+@media (max-width: 999px) { .da-fstate { min-height: 44px; flex: 1 1 auto; } .da-fin-files .na-row .na-acts .da-fstate + .btn { flex: 0 0 auto; } }
+/* the note in the print block's place on a black folder */
+.na-job-files .da-noprint { margin: 0 0 14px; }
+
+/* ---- the send panel ---- */
+/* the split and the missing price: one full-width line each under the card's grid, 13 px (ds-check ruling 6) */
+.send-panel .sc .da-sc-line { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-2); }
+.send-panel .sc .da-sc-line + .da-sc-line { margin-top: 2px; }
+.send-panel .sc .da-sc-line.is-warn { color: var(--tone-warn-ink); font-weight: 600; }
+.send-panel [data-send-others] { margin: 4px 0 0; }
+.send-panel .da-grp2, .send-panel .send-files + .q-pick-fh { margin-top: 10px; }
+.send-panel .da-count { margin: 8px 0 0; color: var(--ink-2); }
+.send-panel .da-none-act { margin: 0 0 8px; }
+.send-panel .send-custday + .send-custday { margin-top: 2px; }
+
+/* ---- the check card (first in the panel's body): plain lines and one .na-row a pass ---- */
+.da-check > p { margin: 0 0 8px; font-size: 14.5px; line-height: 1.6; }
+.da-check > p:last-child { margin-bottom: 0; }
+.da-check > .na-list { margin: 2px 0 10px; }
+.da-check .na-row { align-items: start; }
+.da-check .na-row b { display: block; }
+.da-check .da-check-who { margin-top: -4px; }
+.da-check .da-check-to { margin: 4px 0 0; }
+
+/* ---- the large viewer: the file's name on a line of its own under the picture ---- */
+.na-zoom .more .da-zoom-file { flex: 1 1 100%; text-align: center; font: 600 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; overflow-wrap: anywhere; }

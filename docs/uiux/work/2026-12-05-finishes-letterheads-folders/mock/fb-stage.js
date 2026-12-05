@@ -107,6 +107,8 @@
       document.head.insertAdjacentHTML('beforeend', '<style>#start-here, #stage-hint, #sample-note { display: none !important; }</style>');
       document.body.classList.add('gloss-page'); // (as a product with a finish layer has today: the phone's toast is full width with a 44 px action)
       c.on('after:render', paintAll);
+      // handles for the shoot's scrolling (ids on today's own labels, in this page only)
+      [['sizes', 'fb-sizes-label'], ['swatches', 'fb-colour-label']].forEach((x) => { const f = $(x[0]) && $(x[0]).closest('.field'), l = f && f.querySelector('label'); if (l) l.id = x[1]; });
     },
     t, site,
     /** What is painted on the canvas from now on (see S above). o.case: a case id of the design's data, for its passes. */
@@ -136,14 +138,15 @@
     async room(px) {
       const stage = $('stage');
       c.wrapperEl.style.marginTop = '';
-      const emb = st.product.embroidery;
-      st.product.embroidery = true;
+      const emb = st.product.embroidery, pill = $('method-pill'), keep = { html: pill.innerHTML, hidden: pill.hidden };
+      st.product.embroidery = { side: st.product.sides[0].id }; // (for this one fit() only; a draft save in the same moment reads its side)
       const H = stage.clientHeight;
       st.zoom = (px > 108 ? Math.min(1, (H - 24 - 2 * px) / (H - 24 - 216)) : 1) / 0.8;
       $('zoom-out').disabled = false;
       $('zoom-out').click();
       await wait(450);
       st.product.embroidery = emb;
+      pill.innerHTML = keep.html; pill.hidden = keep.hidden;
       const sr = stage.getBoundingClientRect(), vt = c.viewportTransform, R = E.rects().trim, cr = c.lowerCanvasEl.getBoundingClientRect();
       const by = Math.round(sr.top + sr.height / 2 - (cr.top + (R.y + R.h / 2) * vt[3] + vt[5]));
       if (Math.abs(by) > 1) c.wrapperEl.style.marginTop = Math.max(0, by) + 'px';
@@ -354,7 +357,7 @@
       document.querySelectorAll('#toast-root .toast').forEach((e) => e.remove());
       POD.toast(own ? site(key, vars) : t(key, vars), kind || '', undo ? { label: t('cp.undo'), run() {} } : undefined);
       const root = $('toast-root'), panel = document.querySelector('.panel');
-      if (above === 'sheet' && panel) root.style.bottom = Math.round(window.innerHeight - panel.getBoundingClientRect().top + 8) + 'px';
+      root.style.bottom = above === 'sheet' && panel ? Math.round(window.innerHeight - panel.getBoundingClientRect().top + 8) + 'px' : '';
     },
     /** Today's "please check" dialog (#check-ask) with warnings only: the finish lines, as text (as built). */
     checkAsk(lines) {
@@ -368,7 +371,8 @@
       n, money, sep,
       part: (id) => { const p = design().parts.find((q) => q.id === id); return P.quote(D.t(p.label, lang), lang); },
       /** A part's name as today's layers list writes a long text (editor.js layerName: 27 characters, then "…"). */
-      name: (id) => { const p = design().parts.find((q) => q.id === id), all = Array.from(D.t(p.label, lang)); return P.quote(all.length > 28 ? all.slice(0, 27).join('').trim() + '…' : all.join(''), lang); },
+      raw: (id) => { const p = design().parts.find((q) => q.id === id), all = Array.from(D.t(p.label, lang)); return all.length > 28 ? all.slice(0, 27).join('').trim() + '…' : all.join(''); },
+      name: (id) => P.quote(FB.words.raw(id), lang),
       quote: (s) => P.quote(s, lang),
       paper: (id) => D.t(D.papers[id].name, lang),
       pass: (id) => D.passName(id, lang),

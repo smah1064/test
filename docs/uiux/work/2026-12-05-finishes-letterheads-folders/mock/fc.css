@@ -1,0 +1,44 @@
+/* Lot C (prefix fc-) only: what its frames add over today's editor page and the layout of its own sheet pages.
+   Not a shared part, not the site's. Colours and sizes are today's tokens and finish.css's; nothing new is named here. */
+
+/* ---- over today's editor page (body.fc-page) ---- */
+body.fc-page #start-here, body.fc-page #stage-hint, body.fc-page #sample-note, .fc-off { display: none !important; }
+
+/* black.layerNote in the pill's slot (ds-check 1.7): today's .gloss-inside-note (13 px, --ink-2), at the pill's place
+   (top 60 px, the row's start); the chip finish.chip keeps the row's far end. The check chip stays where it is. */
+@media (max-width: 820px) {
+  body.fc-page .stage-bar .gloss-inside-note.fc-slot { top: 60px; inset-inline: 8px 8px; z-index: 5; }
+  body.fc-page .stage-bar:has(.finish-chip) .gloss-inside-note.fc-slot { inset-inline-end: calc(var(--fc-chip, 0px) + 20px); }
+  body.fc-page .stage-bar:not(:has(.side-tabs.pages)):has(.gloss-inside-note.fc-slot:not([hidden])) .check-chip { top: 8px; }
+}
+
+/* the greyed black swatch's name and tag, at the end of the paper's name line (spec 4.6) */
+.fc-paper-off { float: inline-end; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 400; color: var(--ink-2); }
+/* a pack greyed by the black card: today's greyed chip (styles.css 2551, written there for #prod-options) */
+#sizes .chip.gloss-off { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; height: auto; padding: 4px 12px; }
+.fc-pack-why { margin: 8px 0 0; }
+
+/* the finish row on black: black.noInk at the top of the properties, above the row (a .gloss-why line) */
+.el-strip .fc-noink { margin: 0 4px 6px; }
+.el-strip .fc-line { margin: 6px 4px 0; }
+
+/* the list in the docked panel */
+.fc-list-field > label { display: block; }
+.summary.fc-sum { position: static; padding: 0; background: none; border: 0; box-shadow: none; }
+.fc-lam { margin: 6px 0 0; }
+
+/* ---- the lot's own sheet pages (body.fc-sheet): phone shots side by side, each with its caption ---- */
+body.fc-sheet { margin: 0; background: var(--bg, #f4f5f7); color: var(--ink, #171a21); font-size: 14px; line-height: 1.5; }
+.fc-wrap { box-sizing: border-box; padding: 16px 16px 24px; width: max-content; min-width: 100%; }
+.fc-title { margin: 0 0 2px; font-size: 16px; font-weight: 800; line-height: 1.4; }
+.fc-sub { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--ink-2, #4a5160); max-width: 720px; }
+.fc-phones { display: flex; gap: 16px; align-items: flex-start; }
+.fc-phones figure { margin: 0; width: 360px; flex: none; }
+.fc-phones figure.fc-wide { width: 1366px; }
+.fc-phones img { display: block; width: 100%; height: auto; border-radius: 8px; box-shadow: 0 0 0 1px var(--line, #e3e6ec); background: #fff; }
+.fc-phones figcaption { margin: 8px 2px 0; font-size: 13px; line-height: 1.5; color: var(--ink, #171a21); }
+.fc-phones figcaption b { font-weight: 700; }
+.fc-phones figcaption small { display: block; font-size: 12px; color: var(--ink-2, #4a5160); }
+.fc-live { margin: 20px 0 0; max-width: 360px; }
+.fc-live h2 { margin: 0 0 6px; font-size: 14px; font-weight: 700; }
+dialog.move-ask.fc-inline { position: static; margin: 0; width: 100%; max-width: none; max-height: none; border-radius: 18px 18px 0 0; box-shadow: 0 0 0 1px var(--line, #e3e6ec); }

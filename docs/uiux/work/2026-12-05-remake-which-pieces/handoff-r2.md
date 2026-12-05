@@ -2,7 +2,7 @@ Approved design for #337, card R2: names lists and photo sets. The customer tick
 
 **Management's OK to send:** [to be filled in when given]
 
-**For the main chat.** This is the second build note for #337. It builds on the first one (`handoff.md`, posted as two comments: `handoff-1-customer.md`, `handoff-2-management.md`), called "the first note" below, and uses its parts, its server rules and its words wherever it says "as the first note". It lifts one rule of the first note: "an item with a names list or a photo set gets no counters and no `pieces`" (its part 1, "Server" point 2, tests 3 and 21) holds only until this note is built. Everything here is the main chat's to build, except one file of the «editor» chat (open point 3). Nothing here touches the editor's screens.
+**For the main chat.** This is the second build note for #337. It builds on the first one (`handoff.md`, posted as two comments: `handoff-1-customer.md`, `handoff-2-management.md`), called "the first note" below, and uses its parts, its server rules and its words wherever it says "as the first note". It lifts one rule of the first note: "an item with a names list or a photo set gets no counters and no `pieces`" (its part 1, "Server" point 2, tests 3 and 21) holds only until this note is built. This note is addressed to the main chat: it is the dashboard, the order page and the server, not an editor feature. One piece of it sits in a file of the «editor» chat: the names files are cut in `src/merge.js`, so that change is work the main chat asks of the «editor» chat with an issue, as the owner's rule of 5 Dec says (open point 3). The note has two parts: names lists and photo sets (card R2), then **Part B**, the same piece step in the two other dialogs (card R1).
 
 **Approved by the owner.** Card R2 on the first sheet (5 Dec 2026, 19:02 Cairo: "A. Yes for all and make the sample photo room") was a yes to the idea, with no picture. Its picture (`sheet-r2.png`; the same sheet in two halves, `sheet-r2-part1.png` and `sheet-r2-part2.png`; text in `cards-r2.md`) was put to him as question 7 of 7 with our recommendation, and he wrote (5 Dec 2026, 19:56 Cairo):
 
@@ -10,7 +10,7 @@ Approved design for #337, card R2: names lists and photo sets. The customer tick
 
 A yes approves the picture only: this note goes to the main chat when he also says "send it" (the line above).
 
-**Task:** 2026-12-05-remake-which-pieces · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-remake-which-pieces/`. Order of authority: this file > `cards-r2.md` (quoted below) > `rulings.md` 18, 20, 21 (and 19 b, 25 where they touch) > `ux-spec.md` section 11 ("Copies rule", "For the build note" and "Wording after the frames" before the rest of the section) > `ds-consistency.md` "R2 frames" > `ds-check.md` "R2" > `qa-verdict-r2.md` (with its re-confirmation) > `notes-G.md` and `notes-F.md` (their R2 parts) > `mock/` (the block "==== R2" at the end of `pieces-shared.css`, and `PiecesMock.buildTicks()` in `pieces-shared.js`).
+**Task:** 2026-12-05-remake-which-pieces · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-remake-which-pieces/`. Order of authority: this file > `cards-r2.md` (quoted below) > `rulings.md` 18, 20, 21 and 27 (and 19, 25 where they touch) > `ux-spec.md` section 11 ("Settled for the build note", "Copies rule", "For the build note" and "Wording after the frames" before the rest of the section) > `ds-consistency.md` "R2 frames" > `ds-check.md` "R2" > `qa-verdict-r2.md` (with its re-confirmation) > `notes-G.md` and `notes-F.md` (their R2 parts) > `mock/` (the block "==== R2" at the end of `pieces-shared.css`, and `PiecesMock.buildTicks()` in `pieces-shared.js`). Part B has its own sources, named at its head.
 
 ## Changed since the picture (read this first)
 
@@ -102,7 +102,16 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 - **New:** the same places as the first note's part 3, with the list of names or photos where it puts the pieces:
   1. The report card: `help.namesLabel` «الأسماء: منى سامي، يوسف عادل» or `help.photosLabel` «الصور: ٧، ١٢», the first 3 then `help.andMore` «و٤ كمان».
   2. Under the item while a remake runs: `help.again.lineMaking` «بنعمل تاني: سلمى فؤاد، منى سامي، كريم حسن و٤ كمان»; for photos «بنعمل تاني: الصور ٧، ١٢» (`remake.photosList`). Then the first note's `help.again.lineReady.*` and `help.again.lineShipped.*` with the same list. These name Management's pick.
-  3. The card «القطعة الجديدة» / «القطع الجديدة», the report's answer (`help.res.remadeMany`…), the tracking line and both e-mails: the first note's words. "One" is one name, or one photo with one copy; anything more is "many". Where those words carry `{pieces}`, it is counted in names or photos (`buy.names.*`, `admin.photos.*`), and `{list}` is the list above (ours, not drawn).
+  3. The card «القطعة الجديدة» / «القطع الجديدة», the report's answer (`help.res.remadeMany`…), the tracking line and both e-mails: **the first note's keys and words, nothing new.** Where they carry `{pieces}`, it is counted in names (`buy.names.*`) or photos (`admin.photos.*`) in place of pieces; the card's row (`help.again.row`) and the item's line take `{list}` only. "One" (today's single-piece words, «القطعة الجديدة») is one name, or one photo with one copy. One photo with several copies takes the "many" keys with `{pieces}` «صورة واحدة (نسختين)» / “1 photo (2 copies)”; several photos give the photo count only, and each photo's copies show in `{list}`.
+
+     | Count | Names (`track.now.againMakingMany`) | Photos |
+     |---|---|---|
+     | one | today's single-piece words | the same (one copy) |
+     | two | بنعمل القطع الجديدة (اسمين) · We are making your new pieces (2 names) | بنعمل القطع الجديدة (صورتين) · … (2 photos) |
+     | few | بنعمل القطع الجديدة (٣ أسماء) · … (3 names) | بنعمل القطع الجديدة (٣ صور) · … (3 photos) |
+     | many | بنعمل القطع الجديدة (١١ اسم) · … (11 names) | بنعمل القطع الجديدة (١١ صورة) · … (11 photos) |
+
+     The answer e-mail: «هنعملك اسمين من {product} من جديد (منى سامي، يوسف عادل). تقدر تتابعهم من صفحة طلبك، وهنبعتلك لما يتشحنوا.» / “We are making 2 names of your {product} again (Mona Samy, Youssef Adel). You can follow them on your order page, and we will write to you when they ship.”; photos «هنعملك صورتين من {product} من جديد (٧، ١٢).» / “We are making 2 photos of your {product} again (7, 12).” The shipped e-mail is the first note's passive sentence with the same `{pieces}`: «اسمين من {product} اتعملوا من جديد مخصوص ليك، واتشحنوا ودلوقتي في الطريق ليك.» The e-mails and the tracking line were not drawn for names (as r12 drew them for pieces).
 - **States:** as the first note's part 3, with its state "the first parcel is still on its way" · a report from before this build: today's card.
 - **Pictures:** `r23-ar-360` (her report at its «بتتعمل تاني» step, «بنعملهم تاني دلوقتي»), `r23-ar-360-scrolled` (the item's line).
 
@@ -138,20 +147,20 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 - **Pictures:** `r24-ar-360`, `r24-ar-1366`, `r24-rowsend-ar-360` («اعرض ١٠ كمان»), `r24-end-ar-360` (who pays, the charge line, the buttons) · `r25-ar-360`, `r25-end-ar-360` · states in Management's step: `r29-twice-ar-360`, `r29-longoff-ar-360` and `r29-long-ar-360`, `r29-thumb-ar-360`, `r29-nomatch-ar-360`, `r29-none-ar-360` and `r29-noneend-ar-360`, `r29-more-ar-360` and `r29-moreend-ar-360`.
 
 ### 7. The queue row in «الإنتاج»
-- **New:** the amber words are `remake.rowTicks`: «يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)» / «يتعاد: صورتين من ٣٦ (٧، ١٢)», the first 3 then «و٤ كمان»; all remade: today's `house.toRedo`. The process, the maker and `redoWhy` stay; the chip counts the remade ones («×٢»); the order's own line keeps «٦٠ قطعة».
+- **New:** the amber words are `remake.rowTicks`: «يتعاد: اسمين من ٦٠ (منى سامي، يوسف عادل)» / «يتعاد: صورتين من ٣٦ (٧، ١٢)», the **first 3** then «و{n} كمان» (the row is one line; photos the same); all remade: today's `house.toRedo`. The process, the maker and `redoWhy` stay; the chip counts the remade ones («×٢»); the order's own line keeps «٦٠ قطعة».
 - **Picture:** `r28-row-ar-360`.
 
 ### 8. The send: only those names or photos (R3)
 - **Today:** `sendFiles` and `sendRecord` as the first note's part 8; (c) above for the files.
 - **New:**
-  1. **The message**, in the first note's order: `T.redo` → the job's lines as today → **one line in place of «اللون / المقاس» and of a part's names line:** `T.redoNames` «📋 الأسماء اللي تتعاد بس (٢ من ٦٠): منى سامي، يوسف عادل.» (the first 10, then «و{n} كمان», as today's `T.names` does) or `T.redoPhotos` «📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم).» → «الكمية» for the remade ones only (the number of names, or of copies) → `T.redoWhy` with the kind's words only, never her note → `T.redoFree` when the maker pays → the files. The same in the e-mail to a printer or workshop and in a message for several pieces together.
-  2. **The names files hold only those names.** Every names file the maker gets today (`admin.js:1115`), cut to the ticked rows, in the list's order, each row with its own number from the list. Label `file.redoNames` «الأسماء اللي تتعاد (PDF، صفحة لكل نسخة)»; the other formats keep the same lead with today's own bracket (`MERGE_PART_LABELS`, `src/app.js:12126-12127`: «(PDF بعلامات القص)», «(ZIP، ملف PDF لكل اسم)», «(قائمة CSV)», «(الأسماء بس، ZIP صور PNG)»): forced, only the first was drawn.
+  1. **The message**, in the first note's order: `T.redo` → the job's lines as today → **one line in place of «اللون / المقاس» and of a part's names line:** `T.redoNames` «📋 الأسماء اللي تتعاد بس (٢ من ٦٠): منى سامي، يوسف عادل.» (the **first 10**, then «و{n} كمان», as today's `T.names` does; photos the same) or `T.redoPhotos` «📷 الصور اللي تتعاد بس: ٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم).» → «الكمية» for the remade ones only (the number of names, or of copies) → `T.redoWhy` with the kind's words only, never her note → `T.redoFree` when the maker pays → the files. The same in the e-mail to a printer or workshop and in a message for several pieces together.
+  2. **The names files hold only those names.** The cut is made in `src/merge.js`, the «editor» chat's file: the main chat asks that chat for it with an issue (open point 3). Every names file the maker gets today (`admin.js:1115`), cut to the ticked rows, in the list's order, each row with its own number from the list. Label `file.redoNames` «الأسماء اللي تتعاد (PDF، صفحة لكل نسخة)»; the other formats keep the same lead with today's own bracket (`MERGE_PART_LABELS`, `src/app.js:12126-12127`: «(PDF بعلامات القص)», «(ZIP، ملف PDF لكل اسم)», «(قائمة CSV)», «(الأسماء بس، ZIP صور PNG)»): forced, only the first was drawn.
   3. **The photo ZIP holds only those photos, a folder per size,** each file named as today with the remade copies in its name, and its list and totals for those only. Label `file.redoPhotos` «الصور اللي تتعاد (ZIP، فولدر لكل مقاس)».
   4. The charge and the slip: "Stock and charge".
 - **Pictures:** `r26-names-ar-360`, `r26-names-en-360`, `r26-photos-ar-360`, `r26-photos-en-360`.
 
 ### 9. The check: the band, and «فيه مشكلة: يتعاد» (R1, the check card in «الإنتاج»)
-- **The band** (the first note's part 9): the title `remake.checkNames.*` / `remake.checkPhotos.*` «إعادة: افحص الاسمين دول بس»; the pieces line is `remake.namesLine` «الأسماء: منى سامي، يوسف عادل» / `remake.photosLine` «الصور: ٧، ١٢»; `remake.why`, the pills and `remake.ofTotal` «من أصل ٦٠ قطعة» as the first note. The band is the checker's list: it shows the first 10 names, then «و{n} كمان» (ours; two names were drawn).
+- **The band** (the first note's part 9): the title `remake.checkNames.*` / `remake.checkPhotos.*` «إعادة: افحص الاسمين دول بس»; the pieces line is `remake.namesLine` «الأسماء: منى سامي، يوسف عادل» / `remake.photosLine` «الصور: ٧، ١٢»; `remake.why`, the pills and `remake.ofTotal` «من أصل ٦٠ قطعة» as the first note. The band is the checker's list: it shows the **first 10** names or photos, then «و{n} كمان» (the check dialog has them all); two names were drawn.
 - **«فيه مشكلة: يتعاد»** (the first note's part 10): today's title and reason box, then the tick list with `remake.whichNames` / `remake.whichPhotos` and `remake.whichHint`, no «العميل اختار» line, **nothing ticked at first**, and **a photo ticked here starts at 1 copy**. The note reads `remake.noneNames` «لسه ما اخترتش ولا اسم من ٢» until something is ticked. Then «على حساب مين؟», the charge line for Management only and today's button «فيه مشكلة: يتعاد», as the first note's part 10.
   - **A remake found faulty again:** only the remade names or photos show, a photo up to its remade copies. The total is `remake.totalRemade` counted in names or photos: «هتتعمل تاني: اسم واحد من الـ٢ اللي رجعوا (منى سامي)»; one of one keeps the first note's `remake.totalRemade.oneOfOne`.
   - **A first making:** every row of the item, none ticked; the row then adds the first note's `remake.rest` «سليم ٥٨ من ٦٠، والباقي بيتعاد». Not drawn for names (the first note's r18b shows it for pieces).
@@ -172,7 +181,7 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 
    A failed check changes nothing and answers 409 with `remake.refused`, as the first note.
 3. **The rows for the screens** (part 1): to the customer with her order's key (the rule `listOpenFor` already holds, `src/app.js:1630-1631`); to the dashboard for everyone who gets the item today. **All the names of a shipped item, up to 1,000.** Recommended as an answer of its own, asked when a form or a step opens, not added to every item of every list. The 200 cut may stay for the plan grid.
-4. **The files.** The names files from a list of rows and the photo ZIP from a list of photo numbers with their remade copies (part 8). A remake's file must not be served from the whole set's kept file or from a range's (`src/app.js:2329`, `:3565`): it needs a name of its own. The list file numbers its rows by position today (`src/merge.js:279`): a remake's list must keep each row's own number.
+4. **The files.** The names files from a list of rows (cut in `src/merge.js`, the «editor» chat's file: asked of that chat with an issue, open point 3) and the photo ZIP from a list of photo numbers with their remade copies (`photosZip`, yours; part 8). A remake's file must not be served from the whole set's kept file or from a range's (`src/app.js:2329`, `:3565`): it needs a name of its own. The list file numbers its rows by position today (`src/merge.js:279`): a remake's list must keep each row's own number.
 5. **For the screens.** The dashboard's item and the problem carry the ticks with their words (the name; the photo's number, size and copies), so no screen reads the list again to show a line; `againOf` carries them for her page.
 6. **What must not change:** the first note's "Server" point 8, all of it. Also: the names are the customer's data: the maker gets only the ticked names, and no screen or message shows more of a row than today (the name, its size and colour).
 
@@ -184,7 +193,7 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 | All ticked | «اخترت الـ٦٠ كلهم» / «هتتعمل تاني: الـ٦٠ كلهم»; on the server today's whole-item remake |
 | The same name twice | Both rows, told apart by «#١٢» / «#٤٠»; in every list the name carries its number (`r29-twice`) |
 | A very long name | Two lines then «…» until ticked; in full when ticked; cut at 60 characters as today (`r29-long`, `r29-longoff`) |
-| 60 names (1,000 at most), 36 photos (100 at most) | Search above 10 rows; 50 rows, then «اعرض {n} كمان»; lists cut to 3 on screens and 10 in the band and the message, then «و{n} كمان» |
+| 60 names (1,000 at most), 36 photos (100 at most) | Search above 10 rows; 50 rows, then «اعرض {n} كمان»; lists show the first 3 (her pages, the step's note, the queue row) or the first 10 (the check band, the maker's message), then «و{n} كمان» |
 | A thumbnail failed | The empty 52 px box; still tickable (`r29-thumb`, `r22-ar-360-scrolled`) |
 | No search match | `help.noNameMatch` / `help.noPhotoMatch`; ticks kept; «كلهم فيهم المشكلة» off (`r29-nomatch`) |
 | A photo with several copies | The stepper shows when ticked: at her pick in Management's step, at 1 when newly ticked, at 1 on her form and at the check |
@@ -196,7 +205,7 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 | A remake found faulty again | Only the remade names or photos, none ticked (`r27`) |
 | A second report while the first remake is still being made | The first note's open point 12 |
 | The first parcel still on its way | The first note's "Server" point 9 and its part 3 |
-| A work plan | Part B (below) |
+| A work plan's part; «عند المطابع والورش» | Part B (below) |
 | Old reports and remakes (no ticks) | Every screen shows today's words |
 | No permission, offline, loading | As the first note |
 
@@ -204,7 +213,7 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 
 Counts: `buy.names.*` («اسم واحد / اسمين / ٣ أسماء / ١١ اسم», `public/js/i18n.js:1017`), `admin.photos.*` («صورة واحدة / صورتين / ٣ صور / ١١ صورة», `:2180`), `qty.copies.*` («نسخة واحدة / نسختين / ٣ نسخ / ١١ نسخة», `:486`). The plural is «أسماء» / «الأسماء» everywhere, never «أسامي» (ruling 20). The server needs the same counts for the e-mails and the maker's message.
 
-**`{list}` of names:** each name as part 1 gives it; «، » between Arabic names, also in an English line; ", " between Latin names; a name that appears twice carries «#١٢»; the first 3, then `help.andMore` (10 in the band and in the maker's message).
+**`{list}` of names:** each name as part 1 gives it; «، » between Arabic names, also in an English line; ", " between Latin names; a name that appears twice carries «#١٢»; the first 3 on her pages, in the step's note and in the queue row, the first 10 in the check band and in the maker's message, then `help.andMore`. Photos the same.
 
 **The copies rule (ruling 21 a).** A bracket right after a photo's number is **that photo's** copies and shows only when it is more than 1: «١٢ (نسختين)» / “12 (2 copies)”. The total of copies appears **only in Management's total line**: «هتتعمل تاني: صورتين (نسختين) من ٣٦ (٧، ١٢)» / “To be made again: 2 photos (2 copies) of 36 (7, 12)”. Everywhere else a photo with one copy is its bare number: her chosen line «اخترت صورتين من ٣٦: ٧، ١٢», her card «الصور: ٧، ١٢», the hint «العميل اختار: الصور ٧، ١٢». Numbers stand bare after a «الصور:» label or a counted «صورتين»; anywhere else they are named with `remake.photosList`. The maker's message always gives each photo's size in its bracket and adds the copies only when more than 1: «١٢ (١٣ × ١٨ سم، نسختين)» / “12 (13 × 18 cm, 2 copies)”; never «×١».
 
@@ -247,7 +256,7 @@ The dashboard does not load `public/js/i18n-help.js` (only `public/order.html:12
 | `remake.totalAll` | To be made again: all {of} | هتتعمل تاني: الـ{of} كلهم |
 | `remake.namesLine` | Names: {list} | الأسماء: {list} |
 | `remake.photosLine` | Photos: {list} | الصور: {list} |
-| `remake.rowTicks` (the key is named here; the words are r28's) | To redo: {count} of {of} ({list}) | يتعاد: {count} من {of} ({list}) |
+| `remake.rowTicks` | To redo: {count} of {of} ({list}) | يتعاد: {count} من {of} ({list}) |
 | `remake.checkNames.one` | Remake: check this name only | إعادة: افحص الاسم ده بس |
 | `remake.checkNames.two` | Remake: check these 2 names only | إعادة: افحص الاسمين دول بس |
 | `remake.checkNames.few` | Remake: check these {n} names only | إعادة: افحص الـ{n} أسماء دول بس |
@@ -304,16 +313,14 @@ All in `img/`, PNG at 2x, light theme. **Her side:** `r20-ar-360`, `r20-ar-360-s
 
 ## Our readings and forced choices (ours, not his words)
 
+Settled in the spec and no longer ours alone ("Settled for the build note", ruling 27 a): how many names show before «و{n} كمان»; `remake.rowTicks`; the counted forms for her tracking line, card and e-mails; one list form for photos («الصور ٧، ١٢») everywhere. What stays ours (ruling 27 b), each not drawn:
+
 1. The field shows for more than one piece: more than one name; more than one photo, or one photo with several copies.
-2. `remake.rowTicks` is a key named here for r28's words.
-3. The band shows up to 10 names (the spec's states table gave "3 / 10" for the row, the band and the message together).
-4. The other names files keep `file.redoNames`'s lead with today's brackets (part 8).
-5. `{pieces}` in her tracking line, her card and her e-mails counted in names or photos; "one" is one name or one photo with one copy (part 3).
-6. Her order-page line for photos reads «بنعمل تاني: الصور ٧، ١٢», one list form everywhere (the spec's older example had «٧ و١٢»).
-7. «مشاكل العملاء»'s facts row and the new parcel's card and box (parts 4 and 10) carry the same lists; not drawn.
-8. `help.namesGone` also in Management's step when the names cannot be read.
-9. The server's refusals and the two request shapes ("Server" points 1 and 2).
-10. A remake keeps the name as it read on the day it was ticked.
+2. The other names files keep `file.redoNames`'s lead with today's brackets (part 8).
+3. «مشاكل العملاء»'s facts row with names, and the new parcel's card and box (parts 4 and 10).
+4. `help.namesGone` also in Management's step when the names cannot be read.
+5. A first check of a names list (part 9).
+6. The server's refusals and the two request shapes ("Server" points 1 and 2); a remake keeps the name as it read on the day it was ticked.
 
 ## Test list
 
@@ -348,7 +355,7 @@ All in `img/`, PNG at 2x, light theme. **Her side:** `r20-ar-360`, `r20-ar-360-s
 
 1. **The request's field names** (`rows` / `photos`, `redoRows` / `redoPhotos`) are yours. *We recommend one shape for her report and for the remake.*
 2. **Where the rows come from** ("Server" point 3). *We recommend a small answer of its own per item, asked when the form or the step opens: adding 1,000 names to every item of every dashboard list would be heavy, and the editor's route carries far more than the names.*
-3. **The names files from a list of rows** ((c) above). `makeMergeFile` is in `src/app.js`, but the range is cut in `src/merge.js` (`rangeOf`, `:128-132`; `writePdf`, `:135-138`; `writeZipOfPdfs`, `:231-232`; `writeZipOfNames`, `:247-255`; the list's numbers, `:279`), which is the «editor» chat's file (`docs/handoff/editor.md:60`). *We recommend asking that chat with an issue for one change: `rows` / `only` also take a list of row indexes.*
+3. **The names files from a list of rows: work for the «editor» chat** ((c) above). `makeMergeFile` is in `src/app.js`, but the rows are cut in `src/merge.js` (`rangeOf`, `:128-132`; `writePdf`, `:135-138`; `writeZipOfPdfs`, `:231-232`; `writeZipOfNames`, `:247-255`; the list's numbers, `:279`), which is the «editor» chat's file (`docs/handoff/editor.md:60`; the owner's rule of 5 Dec: the main chat no longer edits it and asks with an issue). *We recommend one issue to that chat for one change: `rows` / `only` also take a list of row indexes, and the list file keeps each row's own number. Everything else in this note stays the main chat's.*
 4. **A list corrected after the order** is a new design version (`src/app.js:870-871`), and a row's index may then be another name. *We recommend storing the design's version with the ticks and refusing a remake (with `remake.refused`) when it changed since her report; her card keeps the names as they read.*
 5. **A planned names list** is split by ranges of rows, and today a remake from «مشاكل العملاء» resets every job (`src/app.js:10384`). *We recommend each job gets only the ticked rows inside its own range, as the first note's open point 6; the rest is Part B.*
 6. **The dashboard's search over every cell.** The team can already download the whole list (`merge-csv`, `admin.js:1115`), so nothing new is shown. *If you would rather not put every cell in the page, search on the server; the result must be the same.*
@@ -357,7 +364,7 @@ All in `img/`, PNG at 2x, light theme. **Her side:** `r20-ar-360`, `r20-ar-360-s
 
 ## What it does not cover
 
-- **The same step at «عند المطابع والورش» and in a work plan's part:** Part B below.
+- **The same step at «عند المطابع والورش» and in a work plan's part** is not in the sections above: it is Part B below.
 - Clothing and every product without a names list: the first note.
 - Anything in the editor, the names list's upload, or the photo product's own pages.
 - A change to what a remake costs, to who pays, or to the customer's 7 days.

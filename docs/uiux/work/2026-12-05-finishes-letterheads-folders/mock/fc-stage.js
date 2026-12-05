@@ -367,5 +367,16 @@
 
   const report = () => { const o = {}; Object.keys(S.res || {}).forEach((id) => { if (S.res[id]) o[id] = S.res[id].tier + ' ' + Math.round(S.res[id].short * 10) / 10; }); return { fit: S.fit, issues: S.seen, sheet: S.sheet, tiers: o, wide: document.documentElement.scrollWidth - window.innerWidth, blackTag: t('black.tag') }; };
 
-  window.FC = { S, init, scene, select, strip, noInkBar, fit, pill, note, chip, checkChip, total, coverage, worst, meter, openSheet, closeSheet, sheetDress, scrollTo, askMin, askMove, toast, last, report, tapPaper, tapPack, label, paperName, packLabel, t, site, num, money, plus, wait };
+  /** The states of the sample folder (ux-spec-customer 9.2; finish-data.js cases `moved` and `black`). */
+  const gold = { logo: 'hotfoil-gold', name: 'hotfoil-gold', tagline: 'hotfoil-gold', band: 'hotfoil-gold', address: 'hotfoil-gold', logoSmall: 'hotfoil-gold' };
+  const CASES = {
+    under: { paper: 'matte', qty: 250, view: 'print' },
+    white: { paper: 'matte', qty: 1000, view: 'print' },
+    moved: { paper: 'black', qty: 1000, view: 'finishes', passes: gold, hide: ['photo'], bands: true, labels: { fold: true } },
+    two: { paper: 'black', qty: 1000, view: 'finishes', passes: Object.assign({}, gold, { tagline: 'hotfoil-white' }), hide: ['photo'], bands: true, labels: { fold: true } },
+    black: { paper: 'black', qty: 1000, view: 'finishes', passes: Object.assign({}, gold, { tagline: 'hotfoil-white', band: 'raisedgloss' }), hide: ['photo'], bands: true, labels: { fold: true } },
+    back: { paper: 'matte', qty: 1000, view: 'print', passes: Object.assign({}, gold, { tagline: 'hotfoil-white', band: 'raisedgloss' }), solid: ['band'] }
+  };
+
+  window.FC = { CASES, S, init, scene, select, strip, noInkBar, fit, pill, note, chip, checkChip, total, coverage, worst, meter, openSheet, closeSheet, sheetDress, scrollTo, askMin, askMove, toast, last, report, tapPaper, tapPack, label, paperName, packLabel, t, site, num, money, plus, wait };
 })();

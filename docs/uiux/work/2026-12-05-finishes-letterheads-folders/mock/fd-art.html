@@ -27,7 +27,9 @@
     /**
      * One picture of a sample design. o: { design: 'letterhead' | 'folder', caseId, lang, view (FINISH_ART's), w (the piece's
      * width in screen px: still()'s and paint()'s numbers are screen px at the size shown), k (picture px per screen px),
-     * light (0..1, the band's place; left out = at rest), only: [pass ids] (the other finished parts are drawn as print) }.
+     * light (0..1, the band's place; left out = at rest), only: [pass ids] (the other finished parts are drawn as print),
+     * gain: today's 3D scene lights a design's picture this many times over (measured by fd-preview.js); the picture is
+     * darkened by exactly that much, so on the screen the tones are still()'s own again (the look itself is not changed) }.
      * Returns a PNG data URL.
      */
     picture(o) {
@@ -37,8 +39,20 @@
       const paper = FINISH_DATA.papers[FINISH_DATA[o.design].cases[o.caseId].paper || FINISH_DATA[o.design].paper || 'white'].draw;
       const s = FINISH_DRAW.scratch(art.w, art.h, art.k);
       FINISH_ART.draw(s.cx, art, { view: o.view, passes, paper: o.paper || paper, bg: true, light: o.light, marks: o.marks === true, hide: paper === 'black' ? ['photo'] : [] });
+      if (o.gain && o.gain !== 1) {
+        const dec = (v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
+        const enc = (v) => Math.round(255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055));
+        const lut = new Uint8ClampedArray(256);
+        for (let i = 0; i < 256; i++) lut[i] = enc(Math.min(1, dec(i) / o.gain));
+        const im = s.cx.getImageData(0, 0, s.cv.width, s.cv.height), d = im.data;
+        for (let i = 0; i < d.length; i += 4) { d[i] = lut[d[i]]; d[i + 1] = lut[d[i + 1]]; d[i + 2] = lut[d[i + 2]]; }
+        s.cx.putImageData(im, 0, 0);
+      }
       return s.cv.toDataURL('image/png');
-    }
+    },
+    /** A plain picture of one tone (the measure of the 3D scene's light), and the mean colour of a picture. */
+    flat(v) { const c = document.createElement('canvas'); c.width = 400; c.height = 566; const x = c.getContext('2d'); x.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; x.fillRect(0, 0, 400, 566); return c.toDataURL('image/png'); },
+    mean(url) { return new Promise((done) => { const im = new Image(); im.onload = () => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d'); x.drawImage(im, 0, 0); const d = x.getImageData(0, 0, c.width, c.height).data; let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; } const n = d.length / 4; done([r / n, g / n, b / n]); }; im.src = url; }); }
   };
 </script>
 </body>
