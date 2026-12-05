@@ -636,3 +636,85 @@ only when more than 1 («١٢ (١٣ × ١٨ سم، نسختين)»).
   the check and the queue row.
 - **First 200 only before shipping:** `mergeNames` reads `merge.json` and keeps `rows.slice(0, 200)` (`src/app.js:873-886`,
   the cut at `881`); a list holds up to 1,000 rows (`MERGE_MAX_ROWS`, `src/app.js:786`). The step needs every row.
+
+## 12. The same step in the other two dialogs (R1, R0 box (c); ruling 23a)
+Management said yes to R1 (the piece step at the check, at «عند المطابع والورش», and in a work plan's part) and to
+R0 (c) («عند المطابع والورش» asks who pays). Only the check card in «الإنتاج» was drawn (r18). These are the same parts
+in today's two other dialogs, with today's own titles and buttons kept. Code read in /home/user/test (b597b661), read only.
+
+### 12.1 Today
+**A. «عند المطابع والورش» → «فيها مشكلة»** (`public/js/admin-house-jobs.js:844-856`; button `553`, `hj.a.bad`
+«فيها مشكلة» beside «سليمة ✓»; who: `production`, i.e. Operations and Management, `593`).
+- Dialog (`askForm`): title `hj.bad.title` «إيه المشكلة؟»; note `hj.bad.note` «الشغلانة هترجع للإنتاج تتعمل تاني، والسبب
+  ده هيتسجل.» (a plan's job: `hj.bad.notePlan`); one textarea `hj.bad.label` «المشكلة» (300); OK `hj.bad.ok` «رجّعها
+  للإنتاج» (plan: `hj.bad.okPlan` «رجّعها تتبعت تاني»); empty reason `hj.bad.empty` «اكتب المشكلة الأول.»
+  (`i18n-admin-house-jobs.js:198-204`).
+- Sent: a plain item `PATCH … {status:'queued', redoReason}` (`855`), a plan's job `POST …/jobs/:jobId/check {ok:false,
+  reason}` (`854`; `src/app.js:6832`). **No `redoPays`**, so it is always the printer's or workshop's; the module gets no
+  `paysField` (`public/js/admin.js:5385`).
+- Toasts: `hj.done.redo` «رجعت للإنتاج تتعمل تاني.», `hj.done.jobRedo` «هتتبعت تاني من خطة الشغل.» (`210`, `213`).
+
+**B. A work plan's part in «الإنتاج» → «فيها مشكلة»** (`public/js/admin.js:2636`, dialog `2807-2810`, toast `2814`;
+who: `production`).
+- Dialog: title and OK `plan.redo` «فيها مشكلة»; note `plan.redoAsk` «فيها إيه؟ هتتبعت تاني.»; one text field
+  `plan.redoLabel` «المشكلة»; then `paysField` (today's «على حساب مين؟» radio). Empty reason: `plan.redoAsk` again.
+  (`public/js/i18n.js:1866-1868`.)
+- Sent: `POST …/jobs/:jobId/check {ok:false, reason, redoPays}`. Toast `plan.toRedo` «هتتبعت تاني.» (`1873`).
+
+### 12.2 After: where the parts go
+In both, the order is today's title and note, today's reason field, then **the pieces field** (`.ask-pieces`, as r18:
+`remake.which` «أنهي قطع تتعمل تاني؟», rows capped at the job's count, `remake.total` / `remake.none`), then **«على حساب
+مين؟»** (`paysField`: the printer's or workshop's by default; «علينا إحنا» for Management only), then the charge line
+(`remake.cost.*`, Management only, R4), then today's buttons. A: the dialog gains `paysField` (R0 (c)); the module must be
+given it as «مشاكل العملاء» is. B: already has it.
+- **Rows:** A, a plain item: every line of the item. A or B, a plan's job: only that part's lines (`plans.partLines`),
+  capped at the part's counts. Faulty again (the job is itself a remake): only the remade lines (§10.2).
+- **Names lists and photo sets:** R2's ticks (§11.3: «at the check, the same field, none ticked»), because R1 and R2
+  were both approved for the check and a part of a names list is its own rows. A part shows only its rows' names.
+- **Who pays, two makers:** a plan's job names its own printer or workshop (`job.house`), as B does today.
+
+### 12.3 Words
+Untouched: `hj.a.bad`, `hj.bad.title`, `hj.bad.label`, `hj.bad.ok`, `hj.bad.okPlan`, `hj.bad.empty`, `hj.done.redo`,
+`hj.done.jobRedo`; `plan.redo`, `plan.redoAsk`, `plan.redoLabel`, `plan.toRedo`. Reused from the step: `remake.which`,
+`remake.whichNames`, `remake.whichPhotos`, `remake.total`, `remake.totalRemade`, `remake.totalAll`, `remake.none`,
+`remake.noneNames`, `remake.nonePhotos`, `remake.pickOne`, `help.pickNames`/`help.pickPhotos` texts, `remake.cost.*`,
+`house.paysWho`, `house.paysHouse` / `house.paysHouseNoBlank`, `house.paysUs`, `remake.refused`.
+
+**Forced (ours, to draw):** A's note says the whole job goes back, untrue once only the chosen pieces do (the rest count
+as checked fine, R1 "your yes also covers"). Shown only when the pieces field is shown; one piece keeps today's note.
+| Key | English | Arabic |
+|---|---|---|
+| `hj.bad.notePieces` | The pieces you choose go back to Production to be made again, with this reason. The rest count as fine. | القطع اللي هتختارها هترجع للإنتاج تتعمل تاني، والسبب ده هيتسجل. الباقي يتحسب سليم. |
+| `hj.bad.notePlanPieces` | The pieces you choose from this part go back to the work plan to be sent again, with this reason. The rest of the plan stays as it is. | القطع اللي هتختارها من الدفعة دي هترجع لخطة الشغل عشان تتبعت تاني، والسبب ده هيتسجل. باقي الخطة زي ما هو. |
+B's note «فيها إيه؟ هتتبعت تاني.» stays (it does not say "all").
+
+### 12.4 States
+| State | A «عند المطابع والورش» | B a plan's part |
+|---|---|---|
+| One piece (a mug, one pack) | no pieces field; today's note; «على حساب مين؟» added | today's dialog |
+| Nothing chosen | `remake.none`; OK keeps today's words; pressing it: `remake.pickOne` inline (with `hj.bad.empty` too if the reason is empty) | same; with `plan.redoAsk` if the reason is empty |
+| All chosen | `remake.total` «… ٢٣ قطعة من ٢٣»; the whole job goes back, as today | the whole part, as today |
+| Names list / photo set | R2 ticks, none ticked; search above 10 | that part's rows only |
+| Faulty again | only the remade lines, «من ١» | same |
+| Operations | radio with the maker only; no charge | same |
+| Server refusal | today's place (the screen's error toast and line); `remake.refused` | same |
+
+### 12.5 Frames for designer G (story: the first check, 3 Dec, captioned «لو ده حصل في أول فحص», as r18b)
+| Id | What it shows | Lang × width |
+|---|---|---|
+| r30 | A, plain 23-shirt item: reason typed, black M ×2 chosen, `hj.bad.notePieces`, top of the dialog | ar 360 |
+| r31 | A, the same scrolled to its foot: «على حساب مين؟» (maker chosen), Management's charge line, «رجّعها للإنتاج» | ar 360 |
+| r32 | A as Operations: no «علينا إحنا», no charge line | ar 360 |
+| r33 | A, a plan's job (part B, navy/red/heather lines only), `hj.bad.notePlanPieces`, «رجّعها تتبعت تاني» | ar 360 |
+| r34 | B, a plan's part in «الإنتاج»: part A's lines only, «فيها مشكلة» title and button | ar 360 |
+| r35 | B at 1366 | ar 1366 |
+| r36 | A, one mug: today's dialog with «على حساب مين؟» only | ar 360 |
+| r37 | A, nothing chosen and no reason: both errors | ar 360 |
+| r38 | A, the two forced notes | en 360 |
+Sample plan (scratch only): the 23-shirt item split into part A (white and black lines) at Cairo Print House and part B
+(navy, red, heather) at a made-up second workshop.
+
+### 12.6 Open
+None from the cards and rulings. One builder point, not Management's: a plain item's «فيها مشكلة» at A today sends no
+`redoPays`; with R0 (c) it sends the radio's answer, and the server already refuses «علينا إحنا» from anyone but
+Management (`src/app.js`, `ownerOnly`).
