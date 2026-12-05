@@ -74,3 +74,91 @@ Nothing that Management did not approve is asked for, and nothing he approved is
 | 9 | Part 1 line 5 "Management's OK to send" | Fill it in with his words and the time before part 3 is posted to the main chat (and fix 5's line goes in that same request) | His rule of 28 Nov: nothing goes to the main chat before he says so | Before posting | Chief of staff |
 
 Re-check after the fixes: the same section-by-section script comparison (parts against `handoff.md`), and the four cited lines of fixes 3, 4 and 7.
+
+## Re-check after the fixes (5 Dec 2026, evening)
+
+### Verdict: confirmed ready, with two small additions for reading 8 (A and B below)
+
+All nine fixes are in. The two placeholders (his OK to send, and his pick for reading 8) are the chief of staff's to fill.
+
+### How I checked
+
+- **Sizes.** `handoff.md` is 99,215 characters. The parts are 30,754, 58,389 and 12,499 characters, each under 60,000.
+  - The coordinator's figures (29,859 / 53,920 / 12,193) are character counts. Mine are `wc -c` bytes, which come out larger because Arabic letters take two bytes each.
+- **Section-by-section comparison, by script.** Every section in the three parts is identical to the same section in `handoff.md`. The only differences are the dropped `---` separators, the title lines, and the questions split per chat.
+  - Nothing from `handoff.md` is missing from the parts, apart from the "For both chats" header and the combined questions.
+  - Fixes 1 to 8 are therefore the same in the whole file and in the parts.
+- **Fix 3: right, and the author's line is the correct one.**
+  - `preview3d.js:3035` is the line `if (m.material === 'laser' || product.laser) obj = buildLaser(…)`. My `:3034` was the comment above it.
+  - Part 2 E3 (line 50) and the test list (line 367) now say the engraved frame is drawn by `buildLaser`.
+- **Fix 4: right.** Part 3 M4 now cites `product.html:90`.
+- **Fix 7: right.**
+  - Part 3 M1 names Turnstile on the captcha pages, `/editor` among them (`app.js:12979`), and says the window runs under both sets of rules.
+  - "Open technical points" **3** is the right pointer. Point 3 is the one about `script-src 'self'` / WebAssembly / `wasm-unsafe-eval`; point 2 is about three.js versions. My fix text said "open point 2", which was wrong.
+- **Fixes 1 and 2: read correctly in part 2 standing alone.**
+  - "Parts and tokens" opens with "Where the new look lives (ruling 30 c)": the three tokens go on `.pv-modal`, not `:root`.
+  - The neutral note is `.pv-modal .notice.is-neutral`.
+  - N4 copies the progress bar's values into the window and leaves `photos.css` alone.
+  - N1, N3 and E9 each repeat "set on `.pv-modal`".
+  - Part 1's "Who builds what" row says the same.
+- **Fix 5.**
+  - Reading 14 stands as a recommendation (ruling 30 b, M7). The line to Management is the chief of staff's, in the OK-to-send message.
+  - Reading 8 is now a picture (ruling 30 a / e) and waits for his pick.
+- **Fix 6: read correctly in each part.** "steps M1 to M8 of Part M, part 3", "Open technical points … (part 1)", "the 'Words' table, part 2", and "`handoff.md` and its three parts >" in the order of authority. The parts no longer use "this file"; they say "these notes".
+- **Fix 8: right.** The heading is "Three numbers to measure with a tape before the build", and the pointers to it in parts 1, 2 and 3 use the new name.
+
+### Reading 8: can a builder pick a place before he answers?
+
+Mostly no, with two small gaps.
+
+What already guards it:
+- Reading 8 (part 1, line 191) ends "Build the place he picks".
+- M4 point 1 (part 3, line 41) says "in the place Management picks of the two drawn … His pick is recorded under 'Our readings' 8".
+- Both pictures are labelled AFTER (part 1, lines 144–145), and line 145 says "Management picks one of the two".
+
+**A. (low; UX designer).** M4 point 1 opens "**The button** under the small photos (so the gallery stays with its photo)". A builder reading only that first sentence takes it as the place for every width.
+- Change the opening to "On phones, the button under the small photos…", so the open choice applies only to the computer.
+- Also add one sentence to reading 8 and M4 point 1: "Until his pick is filled in, do not build the computer place; phones can go ahead."
+
+**B. (low; UI designer).** Only the Arabic picture exists for the second place (`v1-alt-ar-1366.png`; there is no `v1-alt-en-1366`).
+- If he picks it, the English page has no picture. The English is a mirror plus the same words as `v1-en-1366`, so this is not blocking.
+- Still, draw `v1-alt-en-1366.png`, or state "English mirrors `v1-alt-ar-1366`, words as `v1-en-1366`".
+
+### Lines that change for each of his answers
+
+Each change applies in part 1 or part 3, and the same text in `handoff.md`.
+
+**If he picks "under the small photos" (`v1-ar/en-1366`):**
+1. Reading 8 (part 1 line 191; handoff.md 679):
+   - fill in "Management's pick: under the small photos (his words, date)";
+   - delete the clause "or in the text column, 12 px under the two choices … in the first view" and the sentence "Build the place he picks".
+2. Pictures table (part 1 line 145; handoff.md 517): mark `v1-alt-ar-1366` "not chosen: do not build". Add it to "Pictures that differ from these notes" (part 1 line 173 and below; handoff.md about 541+).
+3. Pictures table (part 1 line 144; handoff.md 516): drop "(… Management picks one of the two)", if it is there, and keep the row as the place to build.
+4. M4 point 1 (part 3 line 41; handoff.md 328): replace "in the place Management picks of the two drawn: under the small photos (…) or in the text column, 12 px under the two choices (`v1-alt-ar-1366.png`). His pick is recorded…" with "under the small photos, as on phones (`v1-ar-1366.png`, `v1-en-1366.png`)".
+
+**If he picks "under the two choices" (`v1-alt-ar-1366`, the recommendation):**
+1. Reading 8 (part 1 line 191; handoff.md 679):
+   - fill in "Management's pick: under the two choices (his words, date)";
+   - keep "Phones keep the place under the small photos (`v24`)";
+   - delete the "under the small photos (`img/v1-ar-1366.png`, `img/v1-en-1366.png`) … below the first view" alternative and "Build the place he picks".
+2. Pictures table (part 1 lines 144–145; handoff.md 516–517):
+   - row 145 becomes the AFTER to build, adding the English picture (B above);
+   - mark row 144 (`v1-ar/en-1366`) "not chosen for the computer: do not build", and add it to "Pictures that differ".
+3. M4 point 1 (part 3 line 41; handoff.md 328):
+   - the opening becomes "On phones, the button under the small photos …";
+   - the computer sentence becomes "On a computer: the same button … in the text column, 12 px under the two choices «صمّم من الصفر» and «اختار تصميم جاهز» (`v1-alt-ar-1366.png`, English mirrored)";
+   - delete the "under the small photos (`v1-ar-1366.png`, `v1-en-1366.png`) or" alternative.
+   
+   The page CSS needs one width rule (computer versus phone place). That is the main chat's own file, so no wiring is needed.
+
+Nothing else depends on the pick:
+- `v25` / `v26` at 1366 show the window over the page, and neither button place is visible behind it.
+- The states table, the Words table and the test list name no place.
+
+### Still to do before posting
+
+- His OK to send, with the line about the switch (ruling 30 b).
+- His pick for reading 8, with lines 1–4 or 1–3 above applied.
+- A and B (low).
+
+Nothing else is left.
