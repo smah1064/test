@@ -4,7 +4,7 @@ UX designer, 5 Dec 2026. Reading and writing only. Source: `brief.md` (Managemen
 
 ---
 
-## Picture 1: the fee in «الأسعار والتكاليف»
+## Picture 1: the fee in «إعدادات التوصيل والدفع»
 
 ### Users
 Finance and Management open Accounts (`accounts.view`, roles.js:294). Both may change it (`costs.edit`, roles.js:20, :73); Management saves at once, a Finance member's change waits for Management (`approve: true`, roles.js:295). Others who may see Accounts see the number and cannot change it. Mostly on a computer; the page also works on a phone, so 360 px is drawn.
@@ -32,7 +32,7 @@ It needs one more setting and one more pair of routes (GET and PUT, copies of `/
 | `gfee.zeroNote` | The fee is 0: customers pay nothing for our team's time. | الأجر مكتوب فيه صفر: العميل مش هيدفع حاجة مقابل وقت فريقنا. |
 | `gfee.zeroOk` | Save: it is free | احفظ وهو ببلاش |
 | `gfee.waiting` | A change waits for Management: {what} | فيه تغيير مستني موافقة الإدارة: {what} |
-| `gfee.log` (activity line, same mechanism as :10843) | Gloss fee: EGP {old} → {new} | أجر اللمعة: {old} ← {new} |
+| `gfee.log` (activity line, same mechanism as :10843) | Gloss fee: EGP {old} → EGP {new} | أجر اللمعة: {old} ج.م. ← {new} ج.م. |
 
 Reused as they are: `acc.save` / `acc.send` (i18n-admin-accounts.js:117-119), `acc.wd.btn` (:153), `num.bad`, `num.min` (i18n.js:1592-1597). The first number is the default **EGP 50**, shown before anything is saved (the way `defaults` are returned for delivery, app.js:10835).
 
@@ -41,9 +41,8 @@ Reused as they are: `acc.save` / `acc.send` (i18n-admin-accounts.js:117-119), `a
 |---|---|
 | Never saved | Box holds ٥٠ (the default); button «حفظ» |
 | Empty | Box empty, red message `gfee.empty` under it; nothing sent |
-| Zero | Allowed, but asked first (`H.ask`, as `acc.dlv.zeroTitle`, admin-accounts.js:880): `gfee.zeroTitle`, `gfee.zeroNote`, buttons `gfee.zeroOk` / «سيبه» |
+| Zero | Allowed, but asked first (`H.ask`, as `acc.dlv.zeroTitle`, admin-accounts.js:880): `gfee.zeroTitle`, `gfee.zeroNote`, buttons `gfee.zeroOk` / «إلغاء» (the dialog's default, as the delivery zero dialog) |
 | Negative or not a number | Existing messages (`num.min` «اكتب ٠ أو أكتر» / `num.bad`); no request. The server refuses too (400 with the field, like `cleanDeliveryPrices`, app.js:10825) |
-| Too big | Limit `{max}` (placeholder; recommend 1,000); `num.max` |
 | Saved by Management | Toast `gfee.saved`; box shows the saved value |
 | Member with `costs.edit` | Button «ابعت للموافقة»; `gfee.helpTeam`; after sending the waiting line `gfee.waiting` with «اسحب الطلب» |
 | May see, not change | Box disabled, no button, `gfee.help` only |
@@ -56,7 +55,7 @@ Reused as they are: `acc.save` / `acc.send` (i18n-admin-accounts.js:117-119), `a
 ### Frames (Arabic and English twins)
 | # | Width | Frame |
 |---|---|---|
-| p1a | 1366 | BEFORE: Accounts → «الأسعار والتكاليف», delivery form only |
+| p1a | 1366 | BEFORE: Accounts → «إعدادات التوصيل والدفع», delivery form only |
 | p1b | 1366 | AFTER: new card under it, Management, box ٥٠, «حفظ» |
 | p1c | 1366 | AFTER, Finance: «ابعت للموافقة», then the waiting line with «اسحب الطلب»; and a view-only member (disabled, no button) |
 | p1d | 1366 | Errors: empty, negative (`num.min`), and the zero dialog |
@@ -123,3 +122,14 @@ Key `mail.deliveryAfterApproval`, with the same Arabic count forms as `deliveryA
 
 ## What I checked
 `public/admin.html:430-435`; `public/js/admin-accounts.js:469-479`, `:861-899`; `src/app.js:10765-10813`, `:10825-10848`, `:541`; `src/roles.js:20`, `:73`, `:289-295`; `public/js/i18n.js:373`, `:1316`, `:1592-1597`, `:1650-1658`, `:2067`; `public/js/i18n-admin-accounts.js:117-167`; `public/cart.html:240-244`, `:918-928`, `:1487-1491`, `:1684-1692`, `:1992`, `:2026`; `public/order.html:443-444`; `src/notify.js:97`, `:121`, `:202-210`; `src/i18n.js:45`. Not verified: that the dispatch screen packs one parcel per order; that the editor's chip reads a setting at load.
+
+---
+
+## Changes after the drawing (5 Dec)
+
+1. **The tab.** The delivery-prices form is in Accounts → «إعدادات التوصيل والدفع» (`acc.settings`, i18n-admin-accounts.js:16; section `#acc-settings` holding `#acc-dlv`, public/admin.html:426-429). Every "الأسعار والتكاليف" for the fee above now reads «إعدادات التوصيل والدفع». That tab is where the fee is built; the product table's tab is not touched. (A member without the full tab sees it as `acc.settingsTeam` «أسعار التوصيل», :17; the fee card shows there too.)
+2. **Two wordings, checked against the delivery form.**
+   - Zero dialog, second button: the delivery zero dialog passes no `cancel` text (admin-accounts.js:895), so the dialog's default shows: **«إلغاء» / "Cancel"** (`me.cancel`, i18n-admin-roles.js:27; admin.js:3152). **Not «سيبه» / "Leave it".** Use «إلغاء» / "Cancel". First button stays `gfee.zeroOk`.
+   - Activity line: the delivery route writes `Delivery prices: delivery 50 → 60` / `أسعار التوصيل: التوصيل ٥٠ ← ٦٠` with money in the site's format (`moneyIn`, app.js:10838-10843). Same pattern for the fee: **«أجر اللمعة: ٥٠ ج.م. ← ٦٠ ج.م.» / "Gloss fee: EGP 50 → EGP 60"** (the money written on both sides, as `moneyIn` does). The table's `gfee.log` is corrected.
+3. **Layout.** The fee card is stacked under the delivery-prices card in the same column: **one wrapper `<div>` around the two cards inside `.acc-two`** (so the grid still has two children: that wrapper and the payment card), not a third grid child. For Finance (no payment card) the wrapper is simply the first column.
+4. **"Too big"** row removed: no upper limit is built from this sheet. The box checks only empty, not a number, and below 0.

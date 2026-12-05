@@ -2,8 +2,8 @@ const F = require('./f-lib.js');
 const args = process.argv.slice(2); const langs = args.find((a) => /^(ar|en)$/.test(a)) ? [args.find((a) => /^(ar|en)$/.test(a))] : ['ar', 'en'];
 const only = args.find((a) => /^p1/.test(a));
 const TX = {
-  ar: { title: 'شغل فريقنا في اللمعة', help: 'بيظهر للعميل على اختيار «سيب فريقنا يحط اللمعة». مبلغ واحد للقطعة الواحدة، من غير علاقة بالكمية أو عدد الأوجه.', helpTeam: 'بيظهر للعميل على اختيار «سيب فريقنا يحط اللمعة». مبلغ واحد للقطعة الواحدة، من غير علاقة بالكمية أو عدد الأوجه. أي تغيير منك بيستنى موافقة الإدارة.', label: 'أجر وضع اللمعة (ج.م)', empty: 'اكتب الأجر (٠ لو مفيش)', saved: 'اتحفظ الأجر، والموقع بيستخدمه دلوقتي.', zT: 'شغل فريقنا في اللمعة يبقى ببلاش؟', zN: 'الأجر مكتوب فيه صفر: العميل مش هيدفع حاجة مقابل وقت فريقنا.', zOk: 'احفظ وهو ببلاش', zNo: 'سيبه', wait: 'فيه تغيير مستني موافقة الإدارة: أجر اللمعة: ٥٠ ← ٦٠', dlvLeadTeam: 'اللي العميل بيدفعه في الطلب، لكل المحافظات. أي تغيير منك بيستنى موافقة الإدارة.', send: 'ابعت للموافقة', save: 'حفظ', wd: 'اسحب الطلب', min: 'اكتب ٠ أو أكتر', v: '٥٠', v60: '٦٠', v0: '٠', neg: '-٥' },
-  en: { title: "The team's gloss work", help: 'Shown to the customer on “Let our team place the gloss”. One amount per item, whatever the quantity or the number of sides.', helpTeam: 'Shown to the customer on “Let our team place the gloss”. One amount per item, whatever the quantity or the number of sides. A change from you waits for Management\'s approval.', label: 'Fee for placing the gloss (EGP)', empty: 'Type the fee (0 if there is none)', saved: 'The fee is saved: the site uses it now.', zT: "Make the team's gloss work free?", zN: "The fee is 0: customers pay nothing for our team's time.", zOk: 'Save: it is free', zNo: 'Leave it', wait: 'A change waits for Management: Gloss fee: EGP 50 → 60', dlvLeadTeam: "What the customer pays at checkout, for every governorate. A change from you waits for Management's approval.", send: 'Send for approval', save: 'Save', wd: 'Withdraw', min: 'Type 0 or more', v: '50', v60: '60', v0: '0', neg: '-5' }
+  ar: { title: 'شغل فريقنا في اللمعة', help: 'بيظهر للعميل على اختيار «سيب فريقنا يحط اللمعة». مبلغ واحد للقطعة الواحدة، من غير علاقة بالكمية أو عدد الأوجه.', helpTeam: 'بيظهر للعميل على اختيار «سيب فريقنا يحط اللمعة». مبلغ واحد للقطعة الواحدة، من غير علاقة بالكمية أو عدد الأوجه. أي تغيير منك بيستنى موافقة الإدارة.', label: 'أجر وضع اللمعة (ج.م)', empty: 'اكتب الأجر (٠ لو مفيش)', saved: 'اتحفظ الأجر، والموقع بيستخدمه دلوقتي.', zT: 'شغل فريقنا في اللمعة يبقى ببلاش؟', zN: 'الأجر مكتوب فيه صفر: العميل مش هيدفع حاجة مقابل وقت فريقنا.', zOk: 'احفظ وهو ببلاش', zNo: 'إلغاء', wait: 'فيه تغيير مستني موافقة الإدارة: أجر اللمعة: ٥٠ ج.م. ← ٦٠ ج.م.', dlvLeadTeam: 'اللي العميل بيدفعه في الطلب، لكل المحافظات. أي تغيير منك بيستنى موافقة الإدارة.', send: 'ابعت للموافقة', save: 'حفظ', wd: 'اسحب الطلب', min: 'اكتب ٠ أو أكتر', v: '٥٠', v60: '٦٠', v0: '٠', neg: '-٥' },
+  en: { title: "The team's gloss work", help: 'Shown to the customer on “Let our team place the gloss”. One amount per item, whatever the quantity or the number of sides.', helpTeam: 'Shown to the customer on “Let our team place the gloss”. One amount per item, whatever the quantity or the number of sides. A change from you waits for Management\'s approval.', label: 'Fee for placing the gloss (EGP)', empty: 'Type the fee (0 if there is none)', saved: 'The fee is saved: the site uses it now.', zT: "Make the team's gloss work free?", zN: "The fee is 0: customers pay nothing for our team's time.", zOk: 'Save: it is free', zNo: 'Cancel', wait: 'A change waits for Management: Gloss fee: EGP 50 → EGP 60', dlvLeadTeam: "What the customer pays at checkout, for every governorate. A change from you waits for Management's approval.", send: 'Send for approval', save: 'Save', wd: 'Withdraw', min: 'Type 0 or more', v: '50', v60: '60', v0: '0', neg: '-5' }
 };
 const PREP = async (page, tx, o) => {
   await page.evaluate(({ tx, o }) => {
@@ -13,7 +13,7 @@ const PREP = async (page, tx, o) => {
     if (!o.after) return;
     const grid = document.querySelector('#acc-settings .acc-two');
     const staff = o.role === 'finance' || o.role === 'view';
-    if (staff) { document.getElementById('acc-pay').hidden = true; }
+    if (staff) { document.getElementById('acc-pay').hidden = true; document.querySelectorAll('.acc-part').forEach((b) => { if (/الإدارة بس|Management only/.test(b.textContent)) b.style.display = 'none'; }); }
     const f = document.createElement('form'); f.className = 'na-card na-form acc-dlv'; f.id = 'acc-gfee'; f.noValidate = true;
     f.innerHTML = `<div><h2 class="na-h2">${tx.title}</h2><p class="acc-sub">${o.role === 'finance' ? tx.helpTeam : tx.help}</p></div>
       <div id="gfee-wait" ${o.wait ? '' : 'hidden'}>${o.wait ? `<p class="na-note warn acc-wait-line"><span>${tx.wait}</span> <button class="btn btn-sm" type="button">${tx.wd}</button></p>` : ''}</div>
@@ -38,13 +38,13 @@ const toast = (txt) => `(() => { const t = document.createElement('div'); t.clas
       ['p1a-before', { after: false }, 1366, 900],
       ['p1b-after', { after: true, role: 'owner', toast: true }, 1366, 1330],
       ['p1b-stacked', { after: true, role: 'owner', stack: true, toast: true }, 1366, 1100],
-      ['p1c-finance-send', { after: true, role: 'finance', val: tx.v60 }, 1366, 900],
-      ['p1c-finance-waiting', { after: true, role: 'finance', val: tx.v60, wait: true }, 1366, 900],
-      ['p1c-view-only', { after: true, role: 'view' }, 1366, 900],
-      ['p1d-empty', { after: true, role: 'owner', val: '', err: tx.empty }, 1366, 1250],
-      ['p1d-negative', { after: true, role: 'owner', val: tx.neg, err: tx.min }, 1366, 1250],
-      ['p1d-zero', { after: true, role: 'owner', val: tx.v0, zero: true }, 1366, 1250],
-      ['p1e-phone', { after: true, role: 'owner' }, 360, 780]
+      ['p1c-finance-send', { stack: true, after: true, role: 'finance', val: tx.v60 }, 1366, 900],
+      ['p1c-finance-waiting', { stack: true, after: true, role: 'finance', val: tx.v60, wait: true }, 1366, 900],
+      ['p1c-view-only', { stack: true, after: true, role: 'view' }, 1366, 900],
+      ['p1d-empty', { stack: true, after: true, role: 'owner', val: '', err: tx.empty }, 1366, 1250],
+      ['p1d-negative', { stack: true, after: true, role: 'owner', val: tx.neg, err: tx.min }, 1366, 1250],
+      ['p1d-zero', { stack: true, after: true, role: 'owner', val: tx.v0, zero: true }, 1366, 1250],
+      ['p1e-phone', { stack: true, after: true, role: 'owner' }, 360, 780]
     ];
     for (const [name, o, w, h] of frames) {
       if (only && !name.startsWith(only)) continue;
