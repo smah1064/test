@@ -73,7 +73,7 @@
   background: #fff; font: inherit; color: var(--ink); text-align: center; cursor: pointer;
 }
 .finish-opt .fo-name { max-width: 100%; font-size: 12px; font-weight: 700; line-height: 1.4; white-space: nowrap; }
-.finish-opt .fo-state { display: flex; align-items: center; justify-content: center; gap: 4px; max-width: 100%; font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--ink-2); white-space: nowrap; }
+.finish-opt .fo-state { display: flex; align-items: center; justify-content: center; gap: 6px; max-width: 100%; font-size: 12px; font-weight: 400; line-height: 1.4; color: var(--ink-2); white-space: nowrap; }
 /* a greyed card's reason: the tag has the second line to itself (no mark beside it) and may take two lines («مش على الكارت الأسود») */
 .finish-opt .fo-state.is-tag { white-space: normal; }
 .finish-opt .fo-state .gloss-tag { flex: 0 1 auto; min-width: 0; padding: 0 6px; border-radius: 10px; white-space: normal; text-align: center; }
