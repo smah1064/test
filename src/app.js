@@ -10727,9 +10727,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const extra = p.extraSidePrice != null ? p.extraSidePrice : EXTRA_SIDE_PRICE;
     // (Unit cost and profit for the first regular pack, not a 1-copy one: those cost more per copy.)
     const ref = p.sizes.find((sz) => !sz.smallPack) || p.sizes[0];
-    const unit = accounting.itemCostFrom(store.db.costs, { productId: p.id, size: ref, sides: [p.sides[0]] });
+    const unit = accounting.itemCostFrom(store.db.costs, { productId: p.id, size: ref, sides: [p.sides[0]], ...(p.blank ? { kind: 'blank' } : {}) });
     return {
       id: p.id, name: p.name, category: p.category, kind: p.kind || 'product', sideCount: p.sides.length,
+      // (Sold plain, never made at a printer or workshop: no making boxes, «—». #305)
+      ...(p.blank ? { plain: true } : {}),
       basePrice: p.basePrice, extraSidePrice: extra,
       sizes: p.sizes.map((sz) => ({ id: sz.id, label: sz.label, surcharge: sz.surcharge || 0, costExtra: (c.sizes && c.sizes[sz.id]) || 0, ...(sz.smallPack ? { smallPack: true, ownPrice: Boolean(sz.ownPrice) } : {}), ...(sz.off ? { off: true } : {}) })),
       refSize: ref.id,

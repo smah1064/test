@@ -245,8 +245,10 @@ function itemCostFrom(costs, item) {
   const legacyEmb = item.process === 'embroidery' && !all.some((sd) => sd && sd.process);
   const stitched = legacyEmb || all.some((sd) => sd && sd.process === 'embroidery');
   const printed = item.kind === 'book' ? 1 : legacyEmb ? all.length - 1 : all.filter((sd) => sd && sd.process !== 'embroidery').length;
-  const print = printed > 0 ? round2((c.printFirst || 0) + (printed - 1) * (c.printExtra || 0)) : 0;
-  const embroidery = stitched ? round2(c.embroidery || 0) : 0;
+  // (A plain item («خامة سادة», kind 'blank') is sold as it is: no printer's or workshop's part, whatever is typed. #305)
+  const plain = item.kind === 'blank';
+  const print = !plain && printed > 0 ? round2((c.printFirst || 0) + (printed - 1) * (c.printExtra || 0)) : 0;
+  const embroidery = !plain && stitched ? round2(c.embroidery || 0) : 0;
   const other = round2(c.other || 0);
   // A size's cost can take something off the blank (small packs); an item never costs less than nothing
   // (whatever is taken off beyond that comes off the blank, so the parts still add up to the total).
@@ -261,6 +263,8 @@ function itemCostFrom(costs, item) {
 function itemCost(costs, item, houseCost, materialCost) {
   if (item.actualCost != null) return { total: item.actualCost, source: 'actual' };
   let base = item.costAtOrder ? { ...item.costAtOrder, source: 'order' } : { ...itemCostFrom(costs, item), source: 'current' };
+  // (A plain item copied at order time with a print part (before #305): that part never applied.)
+  if (item.kind === 'blank' && ((base.print || 0) || (base.embroidery || 0))) base = { ...base, total: round2(Math.max(0, (base.total || 0) - (base.print || 0) - (base.embroidery || 0))), print: 0, embroidery: 0 };
   // Its stock taken when it was done (the finance panel, part 3): its blank's real cost, instead of the blank cost typed
   // for the product. (D-73, Management 3 Dec 2026, #202: only a blank (an old ready-made piece too) is the piece's «الخامة
   // السادة». A production supply or packaging taken for the item (old data: a recipe takes blanks only now) is its own
