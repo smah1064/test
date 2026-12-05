@@ -157,14 +157,15 @@
       + `<p class="${esc(opts.noteClass || 'na-note')} ap-chosen" role="status" aria-live="polite"><span class="ap-chosen-t"></span><button type="button" class="ap-clear">${esc(L.untickAll)}</button></p>`
       + `<div class="ap-rows" id="${uid}-rows" tabindex="-1"></div>`;
     const box = el.querySelector('.ap-rows'); const note = el.querySelector('.ap-chosen'); const input = el.querySelector('.ap-search input'); const allBtn = el.querySelector('.ap-all');
-    const listOf = (keys, max) => {
+    const listOf = (keys, max, br) => { // br: the note's brackets, kept glued to the first and last name (never a «)» alone on a line)
       const items = keys.map((k) => { const r = byKey.get(k); const c = ticks.get(k);
         return kind === 'photos' && c > 1 ? `${label(r)} (${counted(c, lang, 'copies')})` : label(r); });
       const head = items.slice(0, max); const more = items.length - head.length;
       // each name its own <bdi> (an Arabic name in an English line never breaks across it, consistency fix 3)
       // Arabic names are joined by «، » in an English line too (QA R2 issue 6): the comma of the names' own script
       const sep = head.some((x) => /[\u0600-\u06FF]/.test(x)) && !head.every((x) => /^[\d\u0660-\u0669 ()]+$/.test(x)) ? '، ' : L.sep;
-      return head.map((x) => `<bdi>${esc(x)}</bdi>`).join(sep) + (more > 0 ? `${lang === 'ar' ? ' ' : ', '}${esc(fill(L.andMore, { n: num(more, lang) }))}` : '');
+      const bits = head.map((x, i) => `<bdi>${br && i === 0 ? '(' : ''}${esc(x)}${br && i === head.length - 1 && !(more > 0) ? ')' : ''}</bdi>`);
+      return bits.join(sep) + (more > 0 ? `${lang === 'ar' ? ' ' : ', '}<bdi>${esc(fill(L.andMore, { n: num(more, lang) }))}${br ? ')' : ''}</bdi>` : '');
     };
     const total = () => [...ticks.values()].reduce((s, n) => s + n, 0);
     function rowHtml(r, i) {
@@ -210,8 +211,8 @@
         else if (typeof opts.total === 'function') lead = opts.total(n, of, lang, kindWord(n) + (kind === 'photos' ? ` (${counted(copies, lang, 'copies')})` : ''));
         else if (n === of && of > 1) lead = fill(L.totalAll, { of: num(of, lang) });
         else lead = fill(W[lang].total, { pieces: kindWord(n) + (kind === 'photos' ? ` (${counted(copies, lang, 'copies')})` : ''), of: num(of, lang) });
-        if (n && !(n === of && of > 1)) list = listOf(keys, 3);
-        t.innerHTML = `<b>${esc(lead)}</b>` + (list ? ` <span class="ap-chosen-list">(${list})</span>` : '');
+        if (n && !(n === of && of > 1)) list = listOf(keys, 3, true);
+        t.innerHTML = `<b>${esc(lead)}</b>` + (list ? ` <span class="ap-chosen-list">${list}</span>` : '');
       }
       note.querySelector('.ap-clear').hidden = n === 0;
       if (allBtn) allBtn.disabled = !!q || n === of;

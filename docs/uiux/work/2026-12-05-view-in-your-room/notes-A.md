@@ -237,3 +237,5 @@ The camera frames (v6–v10) were not touched in this round: nothing in them cha
 - **The one alternative (not approved, for the coordinator):** `img/v1-alt-ar-1366.png` (`v1alt`): the same button
   in the text column, 12 px under the two choices («صمّم من الصفر», «اختار تصميم جاهز»), 551–595, so it is seen on the
   first view; the gallery stays whole with its photo. Phones keep v24 (under the small photos) either way.
+- **English twin of the alternative:** `img/v1-alt-en-1366.png` (`v1alt` now shoots ar and en): "See it in a room" in
+  the text column, 12 px under the two choices, 526–570 (44 px), first view, not scrolled, page 1366 wide.

@@ -455,10 +455,11 @@ const frames = {
   // the one alternative (hand-back only, not approved): the same button in the text column, under the two choices,
   // so it is seen on the first view at 1366 x 768
   async v1alt(b) {
-    const { ctx, page } = await ctxFor(b, 'ar', 1366);
+    for (const lang of ['ar', 'en']) {
+    const { ctx, page } = await ctxFor(b, lang, 1366);
     await page.goto(W.BASE + '/product?id=poster', { waitUntil: 'networkidle' });
     await page.waitForTimeout(1000);
-    await productButton(page, 'ar', { computer: true });
+    await productButton(page, lang, { computer: true });
     const m = await page.evaluate(() => {
       const btn = document.querySelector('.ar-pp-btn');
       document.querySelector('.pp-info .pp-choices').after(btn);
@@ -466,9 +467,10 @@ const frames = {
       const r = btn.getBoundingClientRect();
       return { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height), b: Math.round(r.bottom), vh: innerHeight };
     });
-    console.log('v1alt', JSON.stringify(m));
-    await shot(page, 'v1-alt', 'ar', 1366);
+    console.log('v1alt', lang, JSON.stringify(m), 'scrollY', await page.evaluate(() => scrollY));
+    await shot(page, 'v1-alt', lang, 1366);
     await ctx.close();
+    }
   },
   // ---------- v25: /product window: 3D and room tabs only, choices, «اطلبه بالمقاس ده» ----------
   // /product has no window today: the window is built on /design (same markup, same size) and its picture is laid,
