@@ -324,7 +324,9 @@ test('3. Management in «الموافقات»: the charged cards in Arabic and E
     ({ ctx, page } = await open({ tab: 'approvals', lang: 'en', width }));
     await cards(page, 2);
     const all = await text(page, '#apv-wh');
-    for (const re of [/^Warehouse: nothing waits for you ?Gaps at printers & workshops are charged to them already; you can change any of them here\./,
+    // (#284: no «Warehouse: …» head over them; they sit in the fold “For the record only (2)”.)
+    await page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
+    for (const re of [/For the record only \(2\)/,
       /A printer’s or workshop’s gap ?Management only ?Not waiting for a decision: charged to the printer or workshop, and Management can change it ?Booked: the printer or workshop pays/,
       new RegExp(`${NOUR} · WR-0001 · POD-|${NOUR}, WR-0001, POD-`), /Sent 3 pieces; 1 good back, 1 spoiled \(with photos\), 1 missing\./,
       new RegExp(`✓ The printer or workshop pays ?By default ?EGP\\s?72 came off what we owe ${NOUR}, on its statement in “Suppliers, printers & workshops”\\.`),
