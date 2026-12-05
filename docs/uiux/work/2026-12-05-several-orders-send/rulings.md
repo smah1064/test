@@ -12,3 +12,10 @@
 7. An order number never breaks across lines: `<bdi class="na-sku">` in `pq.pick.custEarliest`, `pq.pick.afterOrder`, `pq.pick.doneFrom.*`.
 8. The empty date field's «mm/dd/yyyy» is the browser's own and stays as today.
 9. Customers' names in the pictures are the local copy's made-up sample customers; the signed-in name is replaced by the role in every frame (checked by me on the Arabic frames).
+
+## Rulings after the QA verdict (pass with fixes, no must-fix; 5 Dec, evening)
+
+10. **Not drawn, on purpose** (QA item 10): Management handing blanks over (single sends, unchanged from card 23); a piece refused as today (`sendManyAway`: nothing is sent, today's message, unchanged); the one-order message (exactly today's). None is new, so none has a frame.
+11. **s7 at 360 stays as drawn** (three buttons side by side): it is today's real card. The card for Management says nothing about how those buttons sit; the build note offers full-width buttons on phones to the main chat as a suggestion only.
+12. **A late order always warns and never blocks** (QA item 3): the spec and the card say so in one sentence each.
+13. **QA items 1, 2, 6, 7 go to the UI designer** (the «عند المطابع والورش» frame after a mixed send; the chosen day visible with its warning; equal headings in two-order frames; the message's markers with a legend). **Items 3, 4, 5, 9, 11 go to the UX designer** (spec edits).
