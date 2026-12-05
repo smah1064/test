@@ -77,6 +77,9 @@ Object.assign(window.POD_STRINGS, {
   'sh.signOut': ['Sign out', 'خروج'],
   'sh.close': ['Close', 'إغلاق'],
   // The menu's groups.
+  // (#293, approved design card 11.)
+  'sh.group.customers': ['Customers', 'العملاء'],
+  'sh.group.reportsSetup': ['Reports and set-up', 'التقارير والإعداد'],
   'sh.group.orders': ['Orders', 'الطلبات'],
   'sh.group.tools': ['Production tools', 'أدوات الإنتاج'],
   'sh.group.catalogue': ['Catalogue', 'الكتالوج'],
@@ -112,6 +115,10 @@ Object.assign(window.POD_STRINGS, {
   'sh.shortcuts': ['Shortcuts', 'اختصارات'],
   'sh.nothingNow': ['Nothing right now', 'مفيش حاجة دلوقتي'],
   // (The cards with nothing right now, folded into one line under the others: issue #90.)
+  // (#289, approved design card 7: Management's «اليوم».)
+  'sh.blk.team': ["The team's work", 'شغل الفريق'],
+  'sh.blk.stockMoney': ['Stock and money', 'المخزن والفلوس'],
+  'sh.needsNone': ['Nothing waits for your decision. ✓', 'مفيش حاجة مستنية قرارك. ✓'],
   'sh.allClear': ['All clear right now ({n})', 'كل ده تمام دلوقتي ({n})'],
   'sh.noOrdersYet': ['No orders yet.', 'لسه مفيش طلبات.'],
   'sh.myLatest': ['Your latest changes', 'آخر تعديلاتك'],
@@ -120,7 +127,7 @@ Object.assign(window.POD_STRINGS, {
   'sh.n.review': ['Designs waiting for your review', 'تصميمات مستنية مراجعتك'],
   'sh.n.reviewHint': ['The customer is waiting before work starts', 'العميل مستني ردّك قبل التنفيذ'],
   'sh.n.late': ['Late orders', 'طلبات متأخرة'],
-  'sh.n.lateHint': ['Past their expected day', 'عدّت ميعاد الاستلام المتوقع'],
+  'sh.n.lateHint': ['Past the customer\'s day', 'فات معاد العميل'], // (#291)
   'sh.n.fresh': ['New orders', 'طلبات جديدة'],
   'sh.n.freshHint': ['No work started yet', 'لسه ما بدأش فيها شغل'],
   'sh.n.toMake': ['Waiting to be sent', 'مستني يتبعت'],

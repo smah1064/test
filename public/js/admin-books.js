@@ -84,6 +84,9 @@ window.AdminBooks = (() => {
   function amountProblem(v) {
     if (amountOf(v) > 0) return '';
     const A = (typeof window !== 'undefined' && window.POD_AMOUNT) || null;
+    // ("1,5": its own message, never «اكتب مبلغ أكبر من صفر»: the comma is asked about, as Management's rule on QA #76
+    // says. #282 F6.)
+    if (A && A.commaAsDecimal && A.commaAsDecimal(v)) return 'comma';
     const s = v === '' || v == null ? '' : A ? A.amountText(v) : String(v).trim().replace(/,/g, '');
     const n = s === null || s === '' ? NaN : Number(s);
     return Number.isFinite(n) && n > MAX_AMOUNT ? 'big' : 'bad';
@@ -187,7 +190,7 @@ window.AdminBooks = (() => {
   const monthName = (ym) => (/^\d{4}-\d{2}$/.test(ym || '') ? new Date(`${ym}-15T12:00:00Z`).toLocaleDateString(ar() ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : '');
   const mgmtTag = () => `<span class="ac-mgmt">${esc(t('bk.mgmtOnly'))}</span>`;
   /** An amount's problem as words for a form's check (#188): '' when it is fine. */
-  const amountErr = (v) => { const p = amountProblem(v); return p === 'big' ? t('bk.e.amountBig', { v: money(MAX_AMOUNT) }) : p ? t('bk.e.amount') : ''; };
+  const amountErr = (v) => { const p = amountProblem(v); return p === 'big' ? t('bk.e.amountBig', { v: money(MAX_AMOUNT) }) : p === 'comma' ? t('bk.e.amountComma', { v: money(Number(window.POD_AMOUNT.amountText(String(v).replace(',', '.')))) }) : p ? t('bk.e.amount') : ''; };
   /** Who recorded something: the name, or «الإدارة» / "Management" for the shared password (#185). */
   const whoName = (n) => (n && typeof n === 'object' ? tr(n) : n === 'owner' ? t('bk.byMgmt') : n || '');
   /**

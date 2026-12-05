@@ -248,11 +248,15 @@ test('the styles stay inside «المخزن»', () => {
 test('«الموافقات» shows the warehouse\'s cards (Management only), drawn by the warehouse\'s own file', () => {
   const ap = read('js/admin-approvals.js');
   assert.match(ap, /const whOn = \(\) => owner\(\) && Boolean\(window\.AdminWarehouseDecide\);/);
-  assert.match(ap, /\$\{whOn\(\) \? '<div id="apv-wh" hidden><\/div>' : ''\}/);
-  assert.match(ap, /window\.AdminWarehouseDecide\.draw\(b, \{ api: cfg\.api, onChange: whAfter \}, \{ where: 'approvals' \}\)/);
-  // (Its cards count on the tab's badge; «مفيش حاجة مستنية موافقتك» hides while they show.)
+  // (#284: three boxes, one under the other inside #apv-wh, under the team's requests: the returned pieces, the
+  // warehouse block, and the gaps booked to their printer or workshop in the «للعلم بس» fold.)
+  assert.match(ap, /const wh = whOn\(\) \? `<div id="apv-wh" class="apv-stack">/);
+  for (const id of ['apv-wh-r', 'apv-wh-s', 'apv-wh-c']) assert.ok(ap.includes(`<div id="${id}" hidden></div>`), id);
+  assert.match(ap, /const host = \{ api: cfg\.api, onChange: whAfter \};/);
+  assert.match(ap, /window\.AdminWarehouseDecide\.draw\(b, host, \{ where: 'approvals', \.\.\.opts \}\)/);
+  // (Its cards count on the tab's badge; «مفيش حاجة مستنية موافقتك» shows only when nothing waits there either.)
   assert.match(ap, /const waitingCount = \(\) => all\(\)\.filter\(open\)\.length \+ whWaiting\(\);/);
-  assert.match(ap, /empty\.hidden = Boolean\(b && !b\.hidden && b\.innerHTML\.trim\(\)\)/);
+  assert.match(ap, /set\('\[data-ap-empty="pending"\]', g === 'all' && S\.list && known && !team && !returns && !stock\);/);
   assert.match(ap, /if \(auto && JSON\.stringify\(S\.list\) === S\.sig\) \{ whDraw\(\); return; \}/);
   assert.match(ap, /if \(window\.AdminWarehouseDecide\) window\.AdminWarehouseDecide\.reset\(\);/);
   // (The decisions go to the warehouse's routes, not to the held requests.)

@@ -2,7 +2,8 @@
 
 // Shipping only once every piece is done (#245; no printing in house, #240). On the order's panel, «Mark shipped» and
 // «Mark delivered» on an order with a piece still at its printer say which piece isn't done and ship nothing (once
-// «ship anyway?»); once the piece is back and checked («Good ✓»), the same button ships the order.
+// «ship anyway?»); once the piece is back and checked («Good ✓»), the same button ships the order, without a reload
+// (#279: the page's copy of the order is read again before saying "not done yet").
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
@@ -78,39 +79,27 @@ for (const [lang, viewport] of [['en', { width: 1366, height: 900 }], ['ar', { w
     let { ctx, page } = await signIn(lang, viewport);
     try {
       await openOrder(page, o.id);
-      await page.fill(`#ship-courier-${o.id}`, 'Bosta');
-      await page.fill(`#ship-trackingNumber-${o.id}`, 'BX245');
-      // (The pieces numbered as on the order: the T-shirt is the second.)
-      const expected = await page.evaluate((n) => POD.t('ship.notPrintedList', { list: `${POD.num(2)}. ${POD.tr(n)} (${POD.t('admin.status.printing')})` }), o.items[1].productName);
-      const shirtName = await page.evaluate((n) => POD.tr(n), o.items[1].productName);
-      const mugName = await page.evaluate((n) => POD.tr(n), o.items[0].productName);
-      const why = await page.evaluate(() => POD.t('ship.notReadyWhy'));
-      // «Mark shipped»: the not-done line, naming the T-shirt (not the mug), and why.
-      await page.click(`#na-panel [data-ship-shipped="${o.id}"]`);
-      await page.waitForFunction((w) => ((document.querySelector('#na-panel .ship-msg') || {}).textContent || '').includes(w), why);
-      let text = await msg(page);
-      assert.ok(text.startsWith(lang === 'en' ? 'Not done yet:' : 'لسه ما خلصش:'), text);
-      assert.ok(text.includes(shirtName), `names the T-shirt: ${text}`);
-      assert.ok(!text.includes(mugName), `not the mug, which is done: ${text}`);
-      assert.ok(text.startsWith(expected.replace(/\s+/g, ' ').trim()), `${text} / ${expected}`);
-      assert.strictEqual(await page.locator('dialog.ask-form[open]').count(), 0, 'nothing asked: it doesn\'t ship anyway');
-      // «Mark delivered»: the same.
-      await page.evaluate(() => { const m = document.querySelector('#na-panel .ship-msg'); if (m) m.textContent = ''; });
-      await page.click(`#na-panel [data-ship-delivered="${o.id}"][data-value="1"]`);
-      await page.waitForFunction((w) => ((document.querySelector('#na-panel .ship-msg') || {}).textContent || '').includes(w), why);
-      text = await msg(page);
-      assert.ok(text.includes(shirtName), text);
-      // Nothing shipped or delivered, nothing saved.
+      // (A paid order with a piece not checked: the shipping fields and buttons fold to one grey line that counts the
+      // pieces done, #290; the server still refuses to ship it, as #245 says.)
+      const wait = await page.evaluate(() => POD.t('ship.waitPieces', { done: POD.num(1), n: POD.num(2) }));
+      await page.waitForSelector(`#na-panel [data-ship-wait="${o.id}"]`);
+      assert.strictEqual((await page.textContent(`#na-panel [data-ship-wait="${o.id}"]`)).trim(), wait);
+      assert.strictEqual(await page.locator(`#na-panel [data-ship-shipped], #na-panel [data-ship-delivered], #ship-courier-${o.id}`).count(), 0, 'nothing to press that can only fail');
+      const refused = await fetch(`${srv.base}/api/admin/orders/${o.id}/shipment`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ownerToken}` }, body: JSON.stringify({ shipped: true }) });
+      assert.strictEqual(refused.status, 409, 'the server refuses it anyway');
       let now = await orderOf(o.id);
       assert.ok(!(now.shipment && (now.shipment.shippedAt || now.shipment.deliveredAt)), JSON.stringify(now.shipment));
       assert.deepStrictEqual(now.items.map((i) => i.status), ['printed', 'printing']);
       assert.deepStrictEqual([page.errors, page.boxes], [[], []]);
-      await ctx.close();
 
-      // The T-shirt back and checked: the same button ships the order.
+      // The T-shirt back and checked (as with «سليمة ✓» in «الإنتاج», which doesn't change this page's copy of the
+      // order): the same button, on the same page with no reload, ships the order. QA #279 point 1.
       await madeOutside(asOwner, shirt);
-      ({ ctx, page } = await signIn(lang, viewport));
-      await openOrder(page, o.id);
+      // (Opened again, the panel reads its order: the fields and buttons are back. #290)
+      await page.click('#na-panel [data-panel-close]');
+      await page.waitForSelector(`#na-panel [data-ship-box="${o.id}"]`, { state: 'detached' });
+      await page.click(`[data-ship-toggle="${o.id}"]`);
+      await page.waitForSelector(`#ship-courier-${o.id}`);
       await page.fill(`#ship-courier-${o.id}`, 'Bosta');
       await page.fill(`#ship-trackingNumber-${o.id}`, 'BX245');
       const done = await page.evaluate(() => POD.t('ship.shippedDone'));

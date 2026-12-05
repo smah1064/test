@@ -12,26 +12,31 @@
 window.AdminCoupons = (() => {
   'use strict';
 
-  /** live | paused | expired | usedUp, on the shop's day (YYYY-MM-DD, Cairo). */
+  /** live | paused | expired | usedUp | later, on the shop's day (YYYY-MM-DD, Cairo). `later`: on, but it starts on a
+   *  later day, and customers are refused until then (Management, 4 Dec 2026, #302): never shown as «شغال». */
   function state(c, today) {
     if (!c || !c.active) return 'paused';
     if (c.endsOn && c.endsOn < today) return 'expired';
     if (c.maxUses && Number(c.uses) >= Number(c.maxUses)) return 'usedUp';
+    if (c.startsOn && c.startsOn > today) return 'later';
     return 'live';
   }
-  const CHIPS = ['all', 'live', 'off'];
+  // («لسه ما بدأتش»: its own chip, shown only while some coupon hasn't started yet: Management, 5 Dec 2026, #302.)
+  const CHIPS = ['all', 'live', 'later', 'off'];
   /** Whether a coupon in state `s` shows under the chip. */
-  const inChip = (chip, s) => chip === 'all' || (chip === 'live' ? s === 'live' : s !== 'live');
-  /** { all, live, off } for a list of coupons. */
+  const inChip = (chip, s) => chip === 'all' || (chip === 'live' ? s === 'live' : chip === 'later' ? s === 'later' : s !== 'live' && s !== 'later');
+  /** { all, live, later, off } for a list of coupons. */
   function counts(list, today) {
-    const out = { all: 0, live: 0, off: 0 };
+    const out = { all: 0, live: 0, later: 0, off: 0 };
     for (const c of list || []) {
       const s = state(c, today);
       out.all += 1;
-      out[s === 'live' ? 'live' : 'off'] += 1;
+      out[s === 'live' || s === 'later' ? s : 'off'] += 1;
     }
     return out;
   }
+  /** The chips to draw: «لسه ما بدأتش» only while some coupon hasn't started. */
+  const chipsFor = (n) => CHIPS.filter((c) => c !== 'later' || n.later > 0);
   /** A coupon request waiting for Management that makes a new coupon (it is not in the coupons list yet). */
   const isNewCouponRequest = (a) => Boolean(a && a.status !== 'cancelled' && String(a.method || '').toUpperCase() === 'POST' && /^\/api\/admin\/coupons\/?(?:[?#]|$)/.test(String(a.path || '')));
 
@@ -99,5 +104,5 @@ window.AdminCoupons = (() => {
     });
   }
 
-  return { state, CHIPS, inChip, counts, isNewCouponRequest, pageDigits, digitBoxes, ask };
+  return { state, CHIPS, chipsFor, inChip, counts, isNewCouponRequest, pageDigits, digitBoxes, ask };
 })();

@@ -90,6 +90,7 @@ const { Backups } = require('./backup');
 let designUploadMod = null;
 const designUpload = new Proxy({}, { get: (t, k) => (designUploadMod ||= require('./design-upload'))[k] });
 const security = require('./security');
+const ledger = require('./ledger'); // (#298: what an item has really used)
 const books = require('./books');
 const cartoon = require('./cartoon');
 const billReader = require('./bill-reader');
@@ -5568,8 +5569,17 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       withinDays: h.open,
       // (A refund needs a paid order: said on the report itself, also when it is about the whole order. QA #104.)
       orderPaid: Boolean(o.payment && o.payment.status === 'paid'),
+      // (Whether a refund's email really goes now: its confirm says so, #278.)
+      emailsCustomer: Boolean(o.customer && String(o.customer.email || '').trim() && notify.emailReady()),
       item: idx >= 0 ? adminItem(o, o.items[idx], idx) : null,
+      // (The printer or workshop that made the piece last: named in «اعملها تاني»'s «على حساب مين؟». #277.)
+      madeBy: idx >= 0 ? lastMaker(o.items[idx]) : null,
     };
+  };
+  /** The printer or workshop that made an item last ({ houseId, houseName }), or null. */
+  const lastMaker = (it) => {
+    const t = (it.house && it.house.houseId && it.house) || (it.houseDone && it.houseDone.houseId && it.houseDone) || (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0];
+    return t ? { houseId: t.houseId, houseName: t.houseName || null } : null;
   };
   app.get('/api/admin/problems', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     const list = [];
@@ -7196,23 +7206,31 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       order = o;
     });
     res.locals.summary = enAr(`Refund on order #${order.number}: ${moneyIn(r.amount, 'en')}`, `استرجاع على الطلب #${order.number}: ${moneyIn(r.amount, 'ar')}`);
-    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
+    // (Its email's sending kept on the refund: removing it later offers the customer a correction. #278.)
+    notify.refundRecorded(forCustomer(order), r, { origin: linkBase(req) }).then((sent) => {
+      if (!sent || sent.email !== 'sent') return;
+      store.mutate((db) => { const o = db.orders.find((x) => x.id === order.id); const kept = o && (o.refunds || []).find((x) => x.id === r.id); if (kept) kept.emailedAt = new Date().toISOString(); });
+    }).catch((e) => console.warn('[notify] refund', e.message)); // (QA #61)
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   // A refund recorded by mistake: taken back by Management (kept in the Activity log: QA #44).
   app.delete('/api/admin/orders/:orderId/refunds/:refundId', (req, res, next) => requireAdmin(req, res, next), (req, res) => {
     let order = orderFor(req);
     let gone;
+    let correct = false;
     store.mutate(() => {
       const o = store.getOrder(order.id);
       gone = (o.refunds || []).find((r) => r.id === req.params.refundId);
       if (!gone) throw new HttpError(404, 'notFound');
       if (gone.at) acct.lockCheck(finance.dayOf(gone.at)); // (month lock, #181 review)
       o.refunds = o.refunds.filter((r) => r.id !== gone.id);
-      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req) }].slice(-20);
+      // (An emailed refund taken back: the customer is sent a correction when the box's tick is on, #278 option B.)
+      correct = Boolean(gone.emailedAt) && String(req.query.correct || '') === '1';
+      o.refundsRemoved = [...(o.refundsRemoved || []), { ...gone, removedAt: new Date().toISOString(), removedBy: whoName(req), ...(gone.emailedAt ? { correction: correct } : {}) }].slice(-20);
       order = o;
     });
-    res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}`);
+    res.locals.summary = enAr(`Removed a refund of ${moneyIn(gone.amount, 'en')} from order #${order.number}${correct ? ' (the customer emailed a correction)' : ''}`, `شال استرجاع ${moneyIn(gone.amount, 'ar')} من الطلب #${order.number}${correct ? ' (واتبعت للعميل إيميل تصحيح)' : ''}`);
+    if (correct) notify.refundCorrected(forCustomer(order), gone, { origin: linkBase(req) }).catch((e) => console.warn('[notify] refund correction', e.message));
     res.json({ refunds: order.refunds, refunded: refundedOf(order) });
   });
   app.post('/api/admin/orders/:orderId/notes', (req, res, next) => requireAdmin(req, res, next), express.json({ limit: '2kb' }), (req, res) => {
@@ -8126,7 +8144,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     ids: enAr('designs', 'التصميمات'), hidden: enAr('paused', 'متوقف'), deleted: enAr('deleted', 'ممسوح'), share: enAr('share link', 'لينك المشاركة'),
     nameEn: enAr('English name', 'الاسم بالإنجليزي'), nameAr: enAr('Arabic name', 'الاسم بالعربي'), items: enAr('designs', 'التصميمات'),
     // The finance panel's requests (QA, 29 Nov: the card showed "placeId cash").
-    placeId: enAr('place', 'المكان'), partyId: enAr('account', 'الحساب'), materialId: enAr('material', 'الخامة'), qty: enAr('quantity', 'الكمية'),
+    placeId: enAr('place', 'المكان'), partyId: enAr('account', 'الحساب'), materialId: enAr('stock item', 'الصنف'), // (never plain «خامة»: #282 W3) qty: enAr('quantity', 'الكمية'),
     kind: enAr('which', 'النوع'), from: enAr('from', 'من'), to: enAr('to', 'لـ'), fee: enAr('fee on the way', 'رسوم التحويل'), counted: enAr('money found', 'الفلوس اللي اتعدت'),
     paidNow: enAr('paid now', 'اتدفع منها دلوقتي'), lines: enAr('lines', 'البنود'), no: enAr('bill number', 'رقم الفاتورة'), dueDate: enAr('due on', 'ميعاد الدفع'),
     text: enAr('details', 'البيان'), ref: enAr('reference', 'المرجع'), reopen: enAr('open it again', 'يتفتح تاني'),
@@ -8175,7 +8193,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (fin) return fin;
     // (Expense categories by name: looked up when used, the list being defined further down. A product's category
     // by the shop's own name for it.)
-    const words = field === 'category' ? EXPENSE_NAMES : VALUE_WORDS[field];
+    // (An expense type by its name in the books' list: the form's fourteen types, not only the first nine. #282 F15.)
+    if (field === 'category' && typeof v === 'string' && (ledger.categoriesOf(store.db).some((c) => c.id === v) || EXPENSE_NAMES[v])) return expenseName(v);
+    const words = VALUE_WORDS[field];
     if (typeof v === 'string' && words && words[v]) return words[v];
     const cat = field === 'category' && typeof v === 'string' && CATEGORIES.find((c) => c.id === v);
     if (cat) return enAr(cat.name.en, cat.name.ar);
@@ -8412,7 +8432,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const kept = bodyOf(a);
     // (An expense as it will be saved: the amount read as a number, the category one of the list.)
     const body = a.action === 'POST /api/admin/expenses' && kept && typeof kept === 'object'
-      ? { ...(accounting.cleanExpense(kept).expense || kept), ...(typeof kept.placeId === 'string' && kept.placeId ? { placeId: kept.placeId } : {}) } : kept;
+      ? { ...(accounting.cleanExpense(kept, { categories: acct.categoryIds() }).expense || kept), ...(typeof kept.placeId === 'string' && kept.placeId ? { placeId: kept.placeId } : {}) } : kept;
     if (!body || typeof body !== 'object' || Array.isArray(body)) return [];
     // (The shop's edit: its two versions are the pictures on the card, not their ids. QA 25 Nov.)
     // (A held count's expected difference is the server's own check, not something asked for.)
@@ -8434,6 +8454,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     blanks: enAr('Blanks', 'خامات سادة'), supplies: enAr('Production supplies', 'مستلزمات إنتاج'), materials: enAr('Blanks', 'خامات سادة'), printing: enAr('Printing', 'طباعة'), shipping: enAr('Shipping', 'شحن'),
     marketing: enAr('Marketing & ads', 'تسويق وإعلانات'), rent: enAr('Rent & bills', 'إيجار وفواتير'), salaries: enAr('Salaries', 'مرتبات'),
     equipment: enAr('Equipment', 'معدات'), other: enAr('Other', 'أخرى'),
+  };
+  /** An expense type's name: the books' list of types (the form's), else an old type's own name, else «أخرى». #282 F15. */
+  const expenseName = (id) => {
+    const c = ledger.categoriesOf(store.db).find((x) => x.id === id);
+    if (c && c.name) return enAr(c.name.en || c.name.ar, c.name.ar || c.name.en);
+    return EXPENSE_NAMES[id] || EXPENSE_NAMES.other;
   };
   /** An amount as the site shows it ("٣٥٠ ج.م." / "EGP 350"). */
   const moneyIn = (n, lang) => {
@@ -8538,12 +8564,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     // (Each language on its own: its digits, its currency and its words.)
     const expense = (e) => {
-      const cat = EXPENSE_NAMES[e.category] || EXPENSE_NAMES.other;
+      const cat = expenseName(e.category);
       const desc = String(e.description || e.note || '').trim().slice(0, 80);
       return enAr([moneyIn(e.amount, 'en'), cat.en, desc].filter(Boolean).join(' — '), [moneyIn(e.amount, 'ar'), cat.ar, desc ? `\u2068${desc}\u2069` : ''].filter(Boolean).join(' — '));
     };
     // (From the cleaned values, as they will be saved: "0x2710" is 10,000.)
-    if (key === 'POST /api/admin/expenses') return expense(accounting.cleanExpense(b).expense || b);
+    if (key === 'POST /api/admin/expenses') return expense(accounting.cleanExpense(b, { categories: acct.categoryIds() }).expense || b);
     if (key === 'DELETE /api/admin/expenses/:id') {
       const e = (store.db.expenses || []).find((x) => x.id === p.id);
       return e ? expense(e) : enAr('', '');
@@ -8826,7 +8852,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!store.getOrder(req.params.orderId)) throw new HttpError(404, 'notFound');
     },
     'POST /api/admin/expenses': (req) => {
-      const { error } = accounting.cleanExpense(req.body || {});
+      const { error } = accounting.cleanExpense(req.body || {}, { categories: acct.categoryIds() });
       if (error) throw new HttpError(400, error);
     },
     'DELETE /api/admin/expenses/:id': (req) => { if (!(store.db.expenses || []).some((e) => e.id === req.params.id && !e.void /* acct: */)) throw new HttpError(404, 'notFound'); },
@@ -9607,7 +9633,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (order.cancelled) continue; // (a cancelled order's jobs are not made: QA #9)
       // (Paid in advance and not paid yet: waits apart, never printed. QA #24.)
       const unpaid = waitsForPayment(order);
-      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null } } : {}), ...(whWait.has(item.id) ? { waitingStock: whWait.get(item.id) } : {}) })); // wh: «مستني الخامة»
+      order.items.forEach((item, i) => all.push({ ...adminItem(order, item, i), delivery: order.delivery || null, ...(unpaid ? { unpaid: true, payment: { method: order.payment.method, status: order.payment.status, dueAt: order.payment.dueAt || null, claim: order.payment.claim || null, ...(paymentWaitingFor(order) ? { approval: true } : {}) } } : {}), ...(whWait.has(item.id) ? { waitingStock: whWait.get(item.id) } : {}) })); // wh: «مستني الخامة»
     }
     // Oldest first. Several items can be on the presses at once, in any order.
     const byAge = (a, b) => a.orderedAt.localeCompare(b.orderedAt) || a.position - b.position;
@@ -9693,7 +9719,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     delete win.POD;
     // The payments line over the list (QA #30): transfers to check, orders waiting for their money.
     const open = all.filter((o) => o.payment && o.payment.method && o.payment.method !== 'cod' && !o.cancelled && o.payment.status !== 'paid' && o.payment.status !== 'expired');
-    const check = open.filter((o) => o.payment.status === 'checking' || o.payment.approvalWaiting).length;
+    // (A transfer recorded and waiting for Management's approval of an overpayment is not one to check: it reads
+    // «مستني موافقة الإدارة» everywhere. #282 F14.)
+    const check = open.filter((o) => o.payment.status === 'checking' && !o.payment.approvalWaiting).length;
     return { orders: r.list.slice(0, F.limit), view: { allOrders: all.length, matching: r.list.length, counts: r.counts, choices, pay: { check, waiting: open.length - check } } };
   }
   /** Every order as the team sees it, newest first (amounts are taken out by the route for people not allowed them). */
@@ -9712,6 +9740,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     cancelled: o.cancelled || null,
     refunds: o.refunds || [],
     teamNotes: o.teamNotes || [],
+    // (Whether a customer email really goes now: the refund boxes say so, #278.)
+    emailsCustomer: Boolean(o.customer && String(o.customer.email || '').trim() && notify.emailReady()),
   }));
   };
   app.get('/api/admin/orders', requireAdmin, (req, res) => {
@@ -10152,6 +10182,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
+      } else if (status === 'queued' && ['printed', 'shipped'].includes(prevStatus) && String((req.body || {}).redoReason || '').trim()) {
+        // Made again after it was finished, shipped or delivered («اعملها تاني» in «مشاكل العملاء»): the same question as
+        // Production's redo, about the printer or workshop that made it last (Management, 4 Dec 2026, #277 option A).
+        // The printer pays by default (sent to it again: no new charge); «علينا إحنا», Management only: the next trip there
+        // is charged as any other, so the remake's cost reaches «الأرباح والطلبات» and the books.
+        const last = houseBefore && houseBefore.houseId ? houseBefore : it.houseDone && it.houseDone.houseId ? it.houseDone : (it.houseTrips || []).filter((x) => x && x.houseId).slice(-1)[0] || null;
+        const why = String((req.body || {}).redoReason || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 300);
+        const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
+        if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+        if (last) {
+          it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: last.houseName || null, houseId: last.houseId, reason: why, pays, after: prevStatus };
+          it.redos = [...(it.redos || []), it.redo].slice(-10);
+          redone = it.redo;
+        }
       }
       if (status === 'printed') delete it.redo;
       // Done: its product's materials come out of stock, once (the finance panel, part 3). Never blocked: with none in
@@ -10848,7 +10892,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json(stats.productDetail({ productId: req.params.productId, report: p.report, orders: p.orders, allOrders: p.live, dayOf: finance.dayOf, today: finToday(), houseNames }));
   });
   // (With the cash book's places: an expense can say where it was paid from, and comes off that place.)
-  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...reportFor(req), categories: acct.categoryList().filter((c) => !c.archived).map((c) => c.id), categoryList: acct.categoryList() /* acct: categories as data (§3) */, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
+  // (Each item with what it has really used so far: a typed cost below it is asked about first, #298.)
+  const withReal = (r) => { const ev = ledger.realEvents(store.db); for (const o of r.orders || []) for (const i of o.items || []) i.realUsed = Math.round((ev.get(i.id) || []).reduce((n, e) => n + e.cost, 0) * 100) / 100; return r; };
+  app.get('/api/admin/accounts', requireAdmin, (req, res) => res.json({ ...withReal(reportFor(req)), categories: acct.categoryList().filter((c) => !c.archived).map((c) => c.id), categoryList: acct.categoryList() /* acct: categories as data (§3) */, places: finance.placesOf(store.db).filter((x) => !x.archived) }));
   app.get('/api/admin/accounts.csv', requireAdmin, (req, res) => {
     const r = reportFor(req);
     res.set('Content-Disposition', `attachment; filename="accounts-${r.from || 'start'}-to-${r.to || 'today'}.csv"`);
@@ -11036,7 +11082,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       else db.parties.push(next);
       return next;
     });
-    res.locals.summary = enAr(`Supplier details: ${cur.name}`, `بيانات مورد: ${cur.name}`);
+    // (A printer or workshop is never «مورد»: Management's wording rule of 30 Nov. #282.)
+    res.locals.summary = cur.kind === 'house' ? enAr(`Printer / workshop details: ${cur.name}`, `بيانات مطبعة/ورشة: ${cur.name}`) : enAr(`Supplier details: ${cur.name}`, `بيانات مورد: ${cur.name}`);
     res.json(finance.partyOf(store.db, saved.id));
   });
   /** One account: its numbers, its open bills, and the statement for the period asked (from / to, else 3 months). */
@@ -11046,7 +11093,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const to = day(q.to) || today;
     const from = day(q.from) || finance.addDays(today, -90);
     const entries = finance.entriesOf(store.db, p.id);
-    return { party: p, summary: finance.partySummary(store.db, p, today), open: finance.openItems(entries, today, p.termsDays || 0), statement: finance.statement(entries, from, to), today };
+    return { party: p, summary: finance.partySummary(store.db, p, today), open: finance.openItemsFor(entries, today, p), statement: finance.statement(entries, from, to), today };
   }
   app.get('/api/admin/parties/:id', requireAdmin, (req, res) => {
     const p = partyFor(req.params.id);
@@ -11055,11 +11102,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     v.bills = (store.db.bills || []).filter((b) => b.partyId === p.id && !b.void).slice(-200).reverse();
     // A printing house: the jobs sent to it, newest first (each with where it is now), and its price list.
     if (p.kind === 'house') {
-      v.jobs = (store.db.jobCharges || []).filter((c) => c.partyId === p.id && !c.void).slice(-300).reverse().map((c) => {
-        const f = store.findItem(c.itemId);
-        return { ...c, itemStatus: f ? f.item.status : null, houseState: f && f.item.house ? f.item.house.state : null };
-      });
+      v.jobs = finance.houseJobs(store.db, p, v.today);
       v.prices = (store.db.housePrices || {})[p.houseId] || [];
+      // (#292: what it makes, set in «المطابع والورش» → «مين يطبع كل منتج».)
+      printersOnce();
+      v.makes = finance.houseMakes(store.db, p.houseId);
     }
     res.json({ ...v, places: finance.placesOf(store.db), payLimit: finSettings().payLimit, pending: pendingForParty(p.id) });
   });
@@ -11626,7 +11673,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (kind === 'count') {
       const counted = stock.qtyOf(b.counted, { min: 0 });
       if (counted === undefined) throw new HttpError(400, 'badQty');
-      const out = store.mutate((db) => stock.countStock(db, { materialId: m.id, counted, date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note }));
+      // (The count of the whole material, as this screen shows it: every place. #282 F2.)
+      const out = store.mutate((db) => stock.countStock(db, { materialId: m.id, counted, date: finance.dayOf(at), at, id: crypto.randomUUID(), by, note, whole: true }));
       res.locals.summary = enAr(`Count of ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`, `جرد ${m.name}: ${counted} (${out.diff > 0 ? '+' : ''}${out.diff})`);
       return res.status(201).json({ diff: out.diff, material: materialRow(stock.materialOf(store.db, m.id)) });
     }
@@ -11655,7 +11703,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const c = store.mutate((db) => stock.undoCount(db, req.params.id, new Date().toISOString()));
     if (!c) throw new HttpError(404, 'notFound');
     const m = stock.materialOf(store.db, c.materialId);
-    res.locals.summary = enAr(`Took back a stock count: ${m ? m.name : ''} (${dayWords(c.date, 'en')})`, `شال جرد خامة: ${m ? m.name : ''} (${dayWords(c.date, 'ar')})`);
+    res.locals.summary = enAr(`Took back a stock count: ${m ? m.name : ''} (${dayWords(c.date, 'en')})`, `شال جرد صنف: ${m ? m.name : ''} (${dayWords(c.date, 'ar')})`);
     res.json({ ok: true });
   });
 
@@ -12313,6 +12361,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   const dtfOpen = () => {
     const list = [];
     for (const order of store.listOrders()) {
+      // Never a piece of a cancelled order, nor of one not paid yet (prepayment only; nothing is made without a
+      // customer's paid order): they are neither listed, nor in «شوف الفيلم PDF», nor sent. QA #279 point 2.
+      if (order.cancelled || waitsForPayment(order)) continue;
       order.items.forEach((item, i) => {
         const method = item.process || getProduct(item.productId)?.process;
         if (item.kind === 'gangsheet' || !(item.status === 'queued' || item.status === 'printing')) return;

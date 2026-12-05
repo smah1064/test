@@ -7542,7 +7542,7 @@
     }
   }
   function showAiLeft(n) {
-    $('ai-left').textContent = Number.isFinite(n) ? t('ai.left', { n: POD.num ? POD.num(n) : n }) : '';
+    $('ai-left').textContent = Number.isFinite(n) ? (POD.plural ? POD.plural('ai.left', n) : t('ai.left', { n })) : '';
   }
   async function aiRequest(url, body) {
     if (aiState.busy) return null;

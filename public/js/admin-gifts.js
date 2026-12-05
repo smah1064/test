@@ -53,8 +53,17 @@ window.AdminGifts = (() => {
    * The stock items that can be given: ticked «ينفع هدية», still used, and blanks (W-95, the owner's rule of 3 Dec 2026:
    * never production supplies or packaging; an item not sorted into a kind yet stays offered until it is); by name.
    */
-  const giftable = (list) => (list || []).filter((m) => m && m.gift === true && !m.archived && !['supply', 'packaging'].includes(m.kind))
+  const giftable = (list) => (list || []).filter((m) => m && m.gift === true && !m.archived && !['supply', 'packaging'].includes(m.kind)
+    && !(readyPiece(m) && readyLeft(m) < 1))
     .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  /**
+   * A kept customer return («منتج جاهز (مرتجع)»): a real piece, given once. With none left it isn't offered, and the
+   * count stops at what is left (Management, 4 Dec 2026, #274). A blank is never a block: up to 20 (#269).
+   */
+  function readyPiece(m) { return Boolean(m && m.kind === 'ready' && m.returned); }
+  function readyLeft(m) { return Math.max(0, Math.floor((Number(m && m.stock) || 0) + 1e-9)); }
+  /** The most pieces one gift of this stock item takes: 20, or what is left of a returned piece. */
+  const mostOf = (m) => (readyPiece(m) ? Math.min(MAX_PIECES, readyLeft(m)) : MAX_PIECES);
   /** What was typed as a number (any digits, thousands marks dropped), or undefined. */
   function numOf(v) {
     if (typeof v !== 'number' && typeof v !== 'string') return undefined;
@@ -67,10 +76,10 @@ window.AdminGifts = (() => {
    * A quantity as typed (any digits): the number, or undefined. `piece`: a whole number from 1 to 20 (as the server
    * counts pieces); else more than 0, up to 3 decimals (0.5 m of ribbon), at most 10,000.
    */
-  function qtyOf(v, { piece = true } = {}) {
+  function qtyOf(v, { piece = true, most = MAX_PIECES } = {}) {
     const n = numOf(v);
     if (n === undefined || n <= 0) return undefined;
-    if (piece) return Number.isInteger(n) && n <= MAX_PIECES ? n : undefined;
+    if (piece) return Number.isInteger(n) && n <= most ? n : undefined;
     if (n > MAX_QTY || Math.abs(round3(n) - n) > 1e-9) return undefined;
     return round3(n);
   }
@@ -79,11 +88,16 @@ window.AdminGifts = (() => {
   /** The words for a count of pieces that can't be sent. */
   const piecesError = (v) => (overMost(v) ? 'giftDlg.e.most' : 'giftDlg.e.pieces');
   /** The stepper's next quantity: one more or one less, within what may be sent (else the quantity as it was). */
-  function stepQty(v, dir, { piece = true } = {}) {
-    const n = qtyOf(v, { piece });
-    if (n === undefined) return piece ? '1' : String(v == null ? '' : v);
+  function stepQty(v, dir, { piece = true, most = MAX_PIECES } = {}) {
+    const n = qtyOf(v, { piece, most });
+    if (n === undefined) {
+      // (More than a returned piece has left, typed: «−» brings it back to what is left.)
+      const typed = numOf(v);
+      if (piece && dir < 0 && typed !== undefined && typed > most && most >= 1) return String(most);
+      return piece ? '1' : String(v == null ? '' : v);
+    }
     const next = round3(n + dir);
-    return qtyOf(next, { piece }) === undefined ? String(n) : String(next);
+    return qtyOf(next, { piece, most }) === undefined ? String(n) : String(next);
   }
   /** The message as the server keeps it: control characters as spaces, trimmed. */
   const cleanMessage = (v) => String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
@@ -109,7 +123,9 @@ window.AdminGifts = (() => {
     const m = materialOf(materials, d.materialId);
     if (!m) return { error: 'giftDlg.e.material', field: 'materialId' };
     const piece = m.unit === 'piece';
-    const qty = qtyOf(d.qtyExtra, { piece });
+    const most = mostOf(m);
+    const qty = qtyOf(d.qtyExtra, { piece, most });
+    if (qty === undefined && readyPiece(m) && piece && Number.isInteger(numOf(d.qtyExtra)) && numOf(d.qtyExtra) > most) return { error: 'giftDlg.e.readyLeft', field: 'qtyExtra', n: most };
     if (qty === undefined) return { error: piece ? piecesError(d.qtyExtra) : 'giftDlg.e.qty', field: 'qtyExtra' };
     if (message.length > MSG_MAX) return { error: 'giftDlg.e.message', field: 'message' };
     return { body: { kind: 'extra', materialId: m.id, qty, ...tail } };
@@ -142,7 +158,7 @@ window.AdminGifts = (() => {
     return its.length > 0 && its.every((i) => MADE.includes(i.status));
   }
 
-  const helpers = { MAX_PIECES, MSG_MAX, KINDS, SOON, latin, copyable, inReview, copyNow, tooLate, canGift, giftable, qtyOf, overMost, stepQty, cleanMessage, checkGift, estimateUrl, fieldOf, firstChoice, allMade };
+  const helpers = { MAX_PIECES, MSG_MAX, KINDS, SOON, latin, copyable, inReview, copyNow, tooLate, canGift, giftable, readyPiece, readyLeft, mostOf, qtyOf, overMost, stepQty, cleanMessage, checkGift, estimateUrl, fieldOf, firstChoice, allMade };
 
   // ==================== The dialog ====================
   let o = null; // { api, ask, toast, can, access, go }
@@ -258,6 +274,8 @@ window.AdminGifts = (() => {
       <span class="gift-card-text"><b><bdi>${esc(m.name)}</bdi></b><small class="${neg ? 'gift-neg' : ''}" data-gift-left>${esc(leftText(m))}</small></span>
     </label>`;
   }
+  /** «من ١ لـ ٢٠»; a returned piece: up to what is left («من ١ لـ ١»). */
+  const qtyHintOf = (m, piece) => (!piece ? t('giftDlg.qtyHintDec') : m && readyPiece(m) ? t('giftDlg.qtyHintLeft', { n: P().num(mostOf(m)) }) : t('giftDlg.qtyHint'));
   function extraHtml(st) {
     if (st.mats === null) {
       if (st.matsErr) return `<div class="na-note bad gift-matserr" data-gift-matserr><span>${esc(t('giftDlg.matsFailed'))} ${esc(st.matsErr)}</span> <button type="button" class="btn btn-sm" data-gift-retry>${esc(t('giftDlg.retry'))}</button></div>`;
@@ -273,7 +291,7 @@ window.AdminGifts = (() => {
     return `<fieldset class="gift-set"><legend>${esc(t('giftDlg.material'))}</legend>
         <div class="gift-cards gift-mats" data-gift-mats>${list.map((x) => matCard(x, m && x.id === m.id)).join('')}</div>
       </fieldset>
-      <div class="gift-qty"><label for="${id}-in">${esc(t('giftDlg.qtyExtra'))} <span class="hint" data-gift-qtyhint>${esc(t(piece ? 'giftDlg.qtyHint' : 'giftDlg.qtyHintDec'))}</span></label>${stepper('qtyExtra', st.qtyExtra, { id: `${id}-in`, piece, unit: m ? unitName(m.unit) : '' })}</div>`;
+      <div class="gift-qty"><label for="${id}-in">${esc(t('giftDlg.qtyExtra'))} <span class="hint" data-gift-qtyhint>${esc(qtyHintOf(m, piece))}</span></label>${stepper('qtyExtra', st.qtyExtra, { id: `${id}-in`, piece, unit: m ? unitName(m.unit) : '' })}</div>`;
   }
   // (Every text that says when the customer sees the gift follows «مفاجأة»: unticked, the message's hint still said
   // "after delivery". QA #99, G-10.)
@@ -406,11 +424,13 @@ window.AdminGifts = (() => {
     box.hidden = !msg;
     const f = st.dlg.querySelector('form');
     f.querySelectorAll('[aria-invalid]').forEach((x) => x.removeAttribute('aria-invalid'));
-    if (!field) return;
+    if (!field) { if (msg && box.scrollIntoView) box.scrollIntoView({ block: 'center' }); return; }
     const el = field === 'kind' || field === 'itemId' || field === 'materialId'
       ? f.querySelector(`[name="${field}"]:checked`) || f.querySelector(`[name="${field}"]:not(:disabled)`)
       : f.querySelector(`[name="${field}"]`);
-    if (el) { el.setAttribute('aria-invalid', 'true'); el.focus(); }
+    if (el) { el.setAttribute('aria-invalid', 'true'); el.focus({ preventScroll: true }); }
+    // (Where it can be read: the dialog's foot sits over the end of its body, and a phone's screen ends before it. #274.)
+    if (msg && box.scrollIntoView) box.scrollIntoView({ block: 'center' });
   }
 
   // ---------- Where the keyboard goes back ----------
@@ -497,7 +517,7 @@ window.AdminGifts = (() => {
         if (!input) return;
         const m = materialOf(st.mats, st.materialId);
         const piece = input.name === 'qtyCopy' || !m || m.unit === 'piece';
-        input.value = stepQty(input.value, Number(step.dataset.step), { piece });
+        input.value = stepQty(input.value, Number(step.dataset.step), { piece, most: input.name === 'qtyExtra' && m ? mostOf(m) : MAX_PIECES });
         read(st);
         clearErr();
         refreshCost(st);
@@ -516,7 +536,7 @@ window.AdminGifts = (() => {
       if (tooLate(st.order)) { showErr(st, t('giftDlg.tooLate')); return; }
       showErr(st, '');
       const c = checkGift(read(st), ctxOf(st));
-      if (c.error) { showErr(st, t(c.error, { n: P().num(MAX_PIECES) }), c.field); return; }
+      if (c.error) { showErr(st, t(c.error, { n: P().num(c.n || MAX_PIECES) }), c.field); return; }
       st.busy = true;
       const btn = okBtn();
       btn.disabled = true;

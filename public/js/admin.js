@@ -440,7 +440,7 @@
   // ---------- The new layout (owner's approved redesign: QA #67, stage 1) ----------
   // A side menu by groups on a computer; on a phone a bottom bar with the role's main screens and «المزيد» for the
   // rest; one search box at the top; Today first. The screens themselves are the ones the old tabs opened.
-  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'], warehouse: ['today', 'warehouse', 'queue'] }; // wh: the storekeeper's bar
+  const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'], warehouse: ['today', 'warehouse'] }; // wh: the storekeeper's bar (only what that role opens: «الإنتاج» isn't, #282)
   // (The phone bar's shorter words for two of them.)
   const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
   const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count', housejobs: 'hj-count' };
@@ -475,17 +475,10 @@
   }
   /** The menu's group names only over a group with something this person may open; who is signed in; the phone bar. */
   function applyShell(name) {
-    // «الخامات والمخزون» under «الفلوس» for those who see money, under «أدوات الإنتاج» for those who don't
-    // (Operations counts stock without prices: a «الفلوس» heading over it misled them. Issue #74.)
+    // (One menu order for every role: #293, approved design card 11. «الخامات والمخزون» sits right after «المخزن» and
+    // is hidden wherever «المخزن» shows: W-19.)
     const mat = document.querySelector('#na-nav [data-tab="materials"]');
-    const seesMoney = ['orders.amounts', 'payments', 'accounts.view', 'payables', 'cash'].some((p) => can(p));
-    const after = document.querySelector(`#na-nav [data-tab="${seesMoney ? 'cash' : 'houses'}"]`);
-    if (mat && after && after.nextElementSibling !== mat) after.after(mat);
-    // wh: «المخزن» under the production tools, after the printers & workshops (picture wh-1); «الخامات والمخزون» moves
-    // into it (W-19): its menu item is hidden for whoever opens «المخزن» (the older screen stays a link inside it).
     const whLink = document.querySelector('#na-nav [data-tab="warehouse"]');
-    const houses = document.querySelector('#na-nav [data-tab="houses"]');
-    if (whLink && houses && houses.nextElementSibling !== whLink) houses.after(whLink);
     if (mat && whLink && !whLink.hidden) mat.hidden = true;
     document.querySelectorAll('#na-nav .na-group').forEach((g) => {
       let n = g.nextElementSibling;
@@ -543,7 +536,8 @@
     const parts = [];
     let group = '';
     for (const el of document.querySelectorAll('#na-nav > *')) {
-      if (el.classList.contains('na-group')) { group = el.hidden ? '' : `<div class="na-group">${esc(el.textContent)}</div>`; continue; }
+      // («المخزن»'s group of one has no heading: a 16 px gap instead, so it doesn't read as part of «العملاء». #293)
+      if (el.classList.contains('na-group')) { group = el.hidden ? '' : el.classList.contains('na-gap') ? '<div class="na-gap" aria-hidden="true"></div>' : `<div class="na-group">${esc(el.textContent)}</div>`; continue; }
       if (el.hidden || onBar.has(el.dataset.tab)) continue;
       if (group) { parts.push(group); group = ''; }
       parts.push(`<button type="button" class="na-link${el.dataset.tab === tab ? ' on' : ''}" data-go="${el.dataset.tab}">${navIcon(el.dataset.tab)}<span>${esc(navWords(el.dataset.tab))}</span>${badgeOf(el.dataset.tab)}</button>`);
@@ -620,6 +614,10 @@
       else if (g.chip || g.pay) AdminOrderFilters.preset({ chip: g.chip, pay: g.pay });
     }
     if (g.tab === 'customers' && g.q != null) $('cu-q').value = g.q;
+    // («عند المطابع والورش» from a card: on that card's chip, never the one last pressed there. #282 F19.)
+    if (g.tab === 'housejobs' && window.AdminHouseJobs && AdminHouseJobs.chip) AdminHouseJobs.chip(g.chip || 'all');
+    // («الإنتاج» from a card with a filter (#283): pressed before the list is drawn.)
+    if (g.tab === 'queue' && g.qf && Q_PARTS[g.qf] !== undefined) qFilter = g.qf;
     scrollTo(0, 0);
     if (!(await openTab(g.tab))) return;
     // (An order: All orders filtered to it, and the order itself open beside the list: QA #67.)
@@ -638,6 +636,15 @@
         if (row) row.scrollIntoView({ block: 'center' });
       }
     }
+    if (g.tab === 'queue' && g.qf) {
+      // (The pressed filter in view, the filter line slid sideways to it on a phone, and the page at the filters, so
+      // the first item is on the first screen: #283.)
+      if (lastQueue) renderQueue(lastQueue);
+      const on = document.querySelector(`#stats [data-q-filter="${CSS.escape(g.qf)}"]`);
+      if (on) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+      const top = $('stats');
+      if (top) top.scrollIntoView({ block: 'start' });
+    }
     if (at === 'gather') { const h = document.querySelector('#tab-queue .gather-head'); if (h) h.scrollIntoView({ block: 'start' }); }
     else if (at === 'search') focus($('of-q'));
     else if (at === 'new' && g.tab === 'coupons' && can('coupons.edit')) { $('cp-new').click(); focus($('cp-code')); }
@@ -650,7 +657,7 @@
   $('tab-today').addEventListener('click', (e) => {
     const b = e.target.closest('[data-go]');
     if (!b) return;
-    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder, orderId: b.dataset.goId });
+    goTo({ tab: b.dataset.go, chip: b.dataset.goChip, pay: b.dataset.goPay, at: b.dataset.goAt, order: b.dataset.goOrder, orderId: b.dataset.goId, qf: b.dataset.goQf });
   });
   // ---------- The one search box ----------
   if (window.AdminSearch) {
@@ -1180,7 +1187,9 @@
   // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)
   const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
   function sendHistory(item) {
-    const list = (item.sends || []).slice(-3).reverse();
+    // (To be made again: the earlier trip's sends aren't shown, or it read as already at the printer. #277.)
+    const since = item.redo && item.status === 'queued' ? String(item.redo.at || '') : '';
+    const list = (item.sends || []).filter((x) => !since || String(x.at) > since).slice(-3).reverse();
     if (!list.length) return '';
     // (The printing house's name in its own direction: "Print Co." keeps its dot on an Arabic page.)
     return `<div class="send-history">${list.map((x) => `<div>📤 ${tIsolated('houses.sentLine', { channel: t(x.channel === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'), date: when(x.at) }, { house: x.houseName })}</div>`).join('')}</div>`;
@@ -1289,7 +1298,7 @@
   // wh: «الخامة اللي رايحة معاها» (picture ni-w1a): the blanks go with the send, on one slip; the button says so.
   const whSendBlock = (key, item, job, house) => (window.AdminWarehouseSend ? AdminWarehouseSend.html(key, { item, job, houseName: house ? house.name : '', houseId: house ? house.id : '' }) : ''); // wh: (houseId: its free pieces of ours count first, stage 3)
   const whSendLabel = (key) => (window.AdminWarehouseSend ? AdminWarehouseSend.label(key) : ''); // wh:
-  if (window.AdminWarehouseSend) AdminWarehouseSend.onRedraw(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(true); }); // wh:
+  if (window.AdminWarehouseSend) AdminWarehouseSend.onRedraw(() => { rerenderQueue(); if (panel.kind === 'job') drawPanel(true, true); }); // wh:
   const rerenderQueue = () => lastQueue && renderQueue(lastQueue);
   const itemById = (id) => lastQueue && [...lastQueue.printing, ...lastQueue.waiting, ...(lastQueue.back || []), ...lastQueue.toShip].find((i) => i.id === id);
   /** An item of any order loaded in the dashboard (a past one too), else from the work lists. */
@@ -1403,8 +1412,9 @@
     else st.formats.delete(el.value);
     st.msg = '';
     rerenderQueue();
-    // (A choice made, a day or a place: drawn at once even with the cursor still in that box, so «إرسال» is ready.)
-    if (panel.kind === 'job') drawPanel(true);
+    // (A choice made, a day or a place: drawn at once even with the cursor still in that box, so «إرسال» is ready;
+    // and where the person is in the card, not back at its top. QA #279 point 3.)
+    if (panel.kind === 'job') drawPanel(true, true);
   });
   document.addEventListener('input', (e) => {
     const id = e.target.dataset && e.target.dataset.sendNote;
@@ -2001,10 +2011,11 @@
     $('awaiting-pay-list').innerHTML = [...byOrder.values()].map((it) => {
       const p = it.payment || {};
       // (The amount is checked in the order's payment box, never one click here: owner, 28 Nov: QA #30.)
-      const shot = p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
+      // (Recorded and waiting for Management's approval of an overpayment: said as «كل الطلبات» says it. #282 F14)
+      const shot = p.approval ? ` <span class="pill pay-check">${esc(t('dpay.pill.approval'))}</span>` : p.status === 'checking' ? ` <span class="pill pay-check">${esc(t('dpay.pill.check'))}</span>` : '';
       // (Still in Review: said, so the job is looked at there too. QA #46.)
       const inReview = items.some((x) => x.orderId === it.orderId && ['review', 'awaiting_approval', 'changes_requested'].includes(x.status)) ? ` ${pill('review')}` : '';
-      return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${shot}${inReview}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
+      return `<div class="card pay-row" data-pay-row="${esc(it.orderId)}"><div class="pay-row-main"><strong>${esc(it.orderNumber)}</strong>${it.customer && it.customer.name ? `<div class="muted small pay-row-who"><bdi>${esc(it.customer.name)}</bdi></div>` : ''}${shot}${inReview}<div class="small">${esc(PAY_WAY(p.method))}${AdminRoles.isAmount(it.orderTotal) ? `${SEP()}${esc(money(it.orderTotal))}` : ''}</div>${p.dueAt ? `<div class="muted small">${esc(t('pay.dueBy', { date: POD.date(p.dueAt) }))}</div>` : ''}</div>
         ${can('payments') ? `<button class="btn btn-sm btn-primary" type="button" data-pay-open="${esc(it.orderId)}" data-number="${esc(it.orderNumber)}">${esc(t('dpay.open'))}</button>` : ''}</div>`;
     }).join('');
   }
@@ -2169,7 +2180,7 @@
     if (to) to.focus({ preventScroll: true });
   }
   /** Draw the panel's job or order again (fresh: just opened, from the top); closed when it is gone. */
-  function drawPanel(fresh = false) {
+  function drawPanel(fresh = false, keepPlace = false) {
     if (!panel.kind) return;
     const html = panel.kind === 'job' ? jobPanelHtml(panel.id) : panel.kind === 'files' ? filesPanelHtml(panel.id) : orderPanelHtml(panel.id);
     if (!html) {
@@ -2196,8 +2207,10 @@
       document.body.append(sc, el);
     }
     const body = el.querySelector('.na-panel-body');
-    const y = body && !fresh ? body.scrollTop : 0;
-    const focusKey = !fresh && a && el.contains(a) ? keyOf(a) : '';
+    // (keepPlace: drawn again at once, typing or not, but where the person is: the send form's blanks block redraws
+    // after each choice, and the card jumped back to its top every time. QA #279 point 3.)
+    const y = body && (!fresh || keepPlace) ? body.scrollTop : 0;
+    const focusKey = (!fresh || keepPlace) && a && el.contains(a) ? keyOf(a) : '';
     el.className = `na-panel na-panel-${panel.kind}`;
     el.innerHTML = html;
     const nb = el.querySelector('.na-panel-body');
@@ -2573,7 +2586,7 @@
     const o = orderById(id);
     if (!o) return '';
     return `<header class="na-panel-head na-order-head">
-        <div class="na-job-h"><h2 id="na-panel-h">${esc(o.number)}</h2> ${statusPill(orderState(o))} ${payPill(o)}${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}</div>
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(o.number)}</h2> ${orderPill(o)} ${payPill(o)}${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}</div>
         ${panelX()}
       </header>
       <div class="na-panel-body">${shipBox(o)}</div>`;
@@ -2581,6 +2594,19 @@
   /** Open an order beside the list, wherever the button is (the cursor in "Courier" when asked: «سجّل الشحن»). */
   function openOrderPanel(orderId, from, focusField) {
     openPanel('order', orderId, from);
+    // (Read again as it opens: a piece checked in «الإنتاج» meanwhile unfolds its shipping part at once. #290)
+    const had = orderById(orderId);
+    if (had) {
+      adminApi('/api/admin/orders?ids=' + encodeURIComponent(orderId)).then((r) => {
+        const o = ((r && r.orders) || [])[0];
+        if (!o) return;
+        const changed = JSON.stringify(o.items.map((i) => i.status)) !== JSON.stringify(had.items.map((i) => i.status));
+        orderCache.set(o.id, o);
+        const k = lastOrders ? lastOrders.findIndex((x) => x.id === o.id) : -1;
+        if (k >= 0) lastOrders[k] = o;
+        if (changed && panel.kind === 'order' && panel.id === orderId) drawPanel(false, true);
+      }).catch(() => {});
+    }
     if (!focusField) return;
     let tries = 0;
     const focus = () => {
@@ -2641,12 +2667,25 @@
   let emailReady = null; // email sending set up (from the session: the team can't read the notifications card)
   const shipDraft = {}; // order id -> unsaved field values
   const shipMsg = {}; // order id -> { text, ok }
+  // After Finance records a transfer that makes an order paid: the next transfer waiting to be checked, in the same panel
+  // (#285, approved design card 3). order id -> transfers still waiting after it (0: «مفيش تحويلات تانية مستنية»).
+  const payNext = {};
+  /** The transfers waiting to be checked, oldest first: only those whose row reads «تحويل للمراجعة» (not waiting for
+   * Management's approval of an overpayment, not cancelled, not expired: #285 point 1). */
+  async function transfersToCheck(except) {
+    const view = JSON.stringify({ pay: 'check', sort: 'old', limit: 2000 });
+    const r = await adminApi('/api/admin/orders?view=' + encodeURIComponent(view));
+    return (r.orders || []).filter((o) => o.id !== except && !o.cancelled && o.payment && payState(o) === 'check' && prepaid(o));
+  }
   const SHIP_FIELDS = ['courier', 'trackingNumber', 'trackingUrl', 'eta'];
   const COURIERS = () => ['Bosta', 'Aramex', t('ship.courier.egyptPost'), 'Mylerz', 'J&T Express', 'SMSA', 'DHL', t('ship.courier.own')];
   const isDelivered = (o) => o.status === 'delivered' || Boolean(o.shipment && o.shipment.deliveredAt);
   const isShipped = (o) => isDelivered(o) || o.status === 'shipped' || Boolean(o.shipment && o.shipment.shippedAt);
   const orderState = (o) => (isDelivered(o) ? 'delivered' : o.status);
   // (A cancelled order said "Ship.Status.Cancelled": admin review fault 1, QA #43.)
+  // (Every piece done and not shipped yet: «جاهزة للشحن», the chip's own words, not «قيد التنفيذ». #282 F14)
+  const readyToShip = (o) => !o.cancelled && !isShipped(o) && (o.items || []).length > 0 && o.items.every((i) => i.status === 'printed' || i.status === 'shipped');
+  const orderPill = (o) => (readyToShip(o) ? `<span class="pill delivered">${esc(t('of.chip.ready'))}</span>` : statusPill(orderState(o)));
   const statusPill = (s) => `<span class="pill ${s === 'delivered' ? 'delivered' : s === 'shipped' ? 'shipped' : s === 'received' ? 'queued' : s === 'in_review' ? 'review' : s === 'cancelled' ? 'cancelled' : 'printing'}">${esc(t('ship.status.' + s))}</span>`;
   const isPaid = (o) => Boolean(o.payment && o.payment.status === 'paid');
   // (Paid in advance: the transfer's own states, as the owner approved them, 28 Nov: QA #30.)
@@ -2659,7 +2698,8 @@
     if (p.status === 'checking') return 'check';
     return 'waiting';
   };
-  const payPill = (o) => (prepaid(o)
+  // (A cancelled order waits for no money: no «مستنية الدفع» beside «اتلغى». #282.)
+  const payPill = (o) => (o.cancelled && !isPaid(o) ? '' : prepaid(o)
     ? `<span class="pill ${{ paid: 'pay-paid', check: 'pay-check', approval: 'pay-check', expired: 'pay-off', waiting: 'pay-pending' }[payState(o)]}">${esc(t('dpay.pill.' + payState(o)))}</span>`
     : `<span class="pill ${isPaid(o) ? 'pay-paid' : 'pay-pending'}">${esc(t(isPaid(o) ? 'ship.paid' : 'ship.unpaid'))}</span>`);
   const sumReceived = (p) => Math.round(((p && p.received) || []).reduce((n, r) => n + (Number(r.amount) || 0), 0) * 100) / 100;
@@ -2709,14 +2749,18 @@
     const hasAmt = AdminRoles.isAmount(p.amount);
     const got = sumReceived(p);
     const may = can('payments');
-    const shots = (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
+    // (The screenshots are for people who check payments: for the others (Operations) the server refuses them, and the
+    // box showed a broken picture. #282 F22.)
+    const shots = !may ? '' : (p.proofs || []).map((x) => `<button type="button" class="dpay-shot" data-proof="${id}" data-n="${x.n}" title="${esc(t('dpay.shot'))}"><img alt="" data-proof-src="/api/admin/orders/${id}/proofs/${x.n}"><span class="small">${esc(POD.date(x.at))}</span></button>`).join('');
     // (Management can take back a transfer recorded by mistake: QA #58.)
-    const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))}${SEP()}${esc(t('dpay.confirmedBy', { who: whoName(r.name), date: POD.date(r.at) }))}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
+    const lines = (p.received || []).map((r, i) => `<li>${esc(money(r.amount))}${SEP()}${tIsolated('dpay.confirmedBy', { date: POD.date(r.at) }, { who: whoName(r.name) }) /* (the name in its own direction: #282 F28) */}${role === 'owner' ? ` <button class="link-btn small" type="button" data-dpay-unrecord="${id}" data-n="${i}" data-amount="${esc(String(r.amount))}">${esc(t('dpay.unrecord'))}</button>` : ''}</li>`).join('');
     if (st === 'paid') {
       return `<div class="dpay dpay-paid" data-dpay="${id}"><b>✓ ${esc(hasAmt ? t('dpay.paid', { amount: money(due) }) : `${t('admin.paidPill')}${SEP()}${way}`)}</b>
-        ${o.delivery && o.delivery.by ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
+        ${o.delivery && o.delivery.by && !isShipped(o) && !o.cancelled ? `<p class="small">${esc(t('dpay.paidFrom', { date: day(o.delivery.by) }))}</p>` : ''}
         ${got > due + 0.004 ? `<p class="small">${esc(t('dpay.extraSaved', { extra: money(got - due) }))}</p>` : ''}
-        <ul class="small dpay-lines">${lines}</ul>${shots ? `<div class="dpay-shots">${shots}</div>` : ''}</div>`;
+        <ul class="small dpay-lines">${lines}</ul>${may && typeof payNext[o.id] === 'number' ? (payNext[o.id] > 0
+          ? `<p class="dpay-next"><button class="btn btn-primary" type="button" data-dpay-next="${id}">${esc(t('dpay.next', { n: POD.num(payNext[o.id]) }))} <span aria-hidden="true">${POD.lang === 'ar' ? '←' : '→'}</span></button></p>`
+          : `<p class="muted dpay-next-none">${esc(t('dpay.nextNone'))}</p>`) : ''}${shots ? `<div class="dpay-shots">${shots}</div>` : ''}</div>`;
     }
     const field = (reopen) => (may ? `<div class="dpay-amount"><label for="dpay-amt-${id}">${esc(t('dpay.amount'))}</label><span class="row"><input type="text" inputmode="decimal" autocomplete="off" dir="ltr" id="dpay-amt-${id}" data-dpay-amt="${id}" placeholder="${esc(String(Math.max(0, Math.round((due - got) * 100) / 100)))}"> <span class="muted">${esc(t('dpay.egp'))}</span></span>
         <p class="small dpay-hint" data-dpay-hint="${id}" aria-live="polite"></p>
@@ -2728,8 +2772,8 @@
         ${field(true)}${role === 'owner' ? `<button class="btn btn-sm" type="button" data-dpay-credit="${id}">${esc(t('dpay.saveCredit'))}</button>` : ''}</div>`;
     }
     return `<div class="dpay" data-dpay="${id}">
-      <p><b>${esc(t(st === 'check' ? 'dpay.checkTitle' : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
-      ${shots ? `<div class="dpay-shots">${shots}</div>${shotReads(o, may)}` : `<p class="small muted">${esc(t('dpay.noShot'))}</p>`}
+      <p><b>${esc(t(st === 'check' ? (may ? 'dpay.checkTitle' : 'dpay.checkOthers') : st === 'approval' ? 'dpay.approvalTitle' : 'dpay.waitTitle'))}</b></p>
+      ${shots ? `<div class="dpay-shots">${shots}</div>${shotReads(o, may)}` : may ? `<p class="small muted">${esc(t('dpay.noShot'))}</p>` : ''}
       <dl class="spec small">
         <dt>${esc(t('dpay.payingBy'))}</dt><dd>${esc(way)}${SEP()}<bdi dir="ltr">${esc(p.payTo || '')}</bdi></dd>
         ${hasAmt ? `<dt>${esc(t('dpay.due'))}</dt><dd><b>${esc(money(due))}</b>${got ? `${SEP()}${esc(t('dpay.gotSoFar', { got: money(got), left: money(Math.max(0, due - got)) }))}` : ''}</dd>` : ''}
@@ -2764,7 +2808,9 @@
    * "Bosta بوسطة", "7788-AB" and the date ran into each other: "AB · Delivered … 11:15-٧٧٨٨ · Bosta بوسطة").
    */
   /** The day the customer expects it: the one the shop set (as their order page shows it), else the promised one (QA 26 Nov). */
-  const dueDay = (o) => (o.shipment && /^\d{4}-\d{2}-\d{2}/.test(o.shipment.eta || '') && !(o.shipment && o.shipment.deliveredAt) ? o.shipment.eta : o.delivery ? o.delivery.by : '');
+  const dueDay = (o) => (dueIsCourier(o) ? o.shipment.eta : o.delivery ? o.delivery.by : '');
+  /** The day shown is the courier's (typed in the shipping form, not delivered yet), not the one promised to the customer. */
+  const dueIsCourier = (o) => Boolean(o.shipment && /^\d{4}-\d{2}-\d{2}/.test(o.shipment.eta || '') && !o.shipment.deliveredAt);
   function shipNote(o) {
     const sh = o.shipment || {};
     const bits = [];
@@ -2834,19 +2880,19 @@
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
     return { key: 'pays', label: t('house.paysWho'), type: 'select', value: 'house', options };
   }
-  function askForm({ title, note = '', fields, ok, danger = false, check = null }) {
+  function askForm({ title, note = '', fields, ok, danger = false, check = null, cancel = '' }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'ask-form';
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
+        ${fields.map((f, i) => (f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"${f.value === true ? ' checked' : ''}> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
           ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
           : f.type === 'textarea'
           ? `<textarea id="askf-${i}" name="${esc(f.key)}" rows="3" maxlength="${Number(f.maxlength) || 500}" dir="auto">${esc(f.value || '')}</textarea>`
           : `<input id="askf-${i}" name="${esc(f.key)}" type="text" autocomplete="off" maxlength="200" ${f.inputmode ? `inputmode="${esc(f.inputmode)}"` : ''} dir="${esc(f.dir || 'auto')}"${f.value ? ` value="${esc(f.value)}"` : ''}>`}</label>`)).join('')}
         <p class="ask-form-msg small" role="alert" hidden></p>
-        <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(t('me.cancel'))}</button></div>
+        <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(cancel || t('me.cancel'))}</button></div>
       </form>`;
       document.body.appendChild(dlg);
       const done = (v) => { dlg.close(); dlg.remove(); resolve(v); };
@@ -2930,12 +2976,16 @@
     const field = (k, type, extra = '') => `<div class="field"><label for="ship-${k}-${id}">${esc(t('ship.' + k))}</label><input type="${type}" id="ship-${k}-${id}" data-ship-field="${k}" data-order="${id}" value="${esc(shipValue(o, k))}" ${extra}${work ? '' : ' disabled'}></div>`;
     const steps = timelineOf(o).map((s) => `<li class="${s.at ? 'done' : ''}"><b>${esc(t('ship.step.' + s.step))}</b><span>${esc(s.at ? POD.date(s.at) : t('ship.notYet'))}</span></li>`).join('');
     const m = shipMsg[o.id];
+    // (#290, approved design card 8: a paid order with pieces not yet checked: its shipping fields, their note and
+    // buttons fold to one grey line until every piece is done (as the server checks before it ships). Not paid,
+    // shipped, delivered and cancelled orders stay as they were.)
+    const waitPieces = isPaid(o) && !o.cancelled && !isShipped(o) ? o.items.filter((i) => i.status !== 'printed' && i.status !== 'shipped').length : 0;
     const email = o.customer && o.customer.email;
     const hint = isShipped(o) ? '' : `<p class="muted small" style="margin:0">${esc(!email ? t('ship.noEmailHint') : (notifySt ? !notifySt.customerEmail : emailReady === false) ? t('ship.emailOffHint', { email }) : t('ship.emailHint', { email }))}</p>`;
     return `<div class="ship-box" data-ship-box="${id}">
       <div class="ship-head">
         <h3>${esc(t('ship.title', { number: o.number }))}</h3>
-        ${statusPill(orderState(o))}
+        ${orderPill(o)}
         <div class="ship-links">
           ${can('orders.amounts') ? `<button class="btn btn-sm" type="button" data-team-view="invoice" data-order="${id}">${esc(t('ship.invoice'))}</button>` : ''}
           <button class="btn btn-sm" type="button" data-team-view="order" data-order="${id}" title="${esc(t('ship.orderPageHint'))}">${esc(t('ship.orderPage'))}</button>
@@ -2945,7 +2995,7 @@
       ${orderFacts(o)}
       ${againBox(o)}
       <div><div class="muted small" style="margin-bottom:6px">${esc(t('ship.timeline'))}</div><ol class="ship-steps">${steps}</ol></div>
-      <div class="ship-fields">
+      ${waitPieces ? `<p class="na-note ship-wait" data-ship-wait="${id}">${esc(t('ship.waitPieces', { done: POD.num(o.items.length - waitPieces), n: POD.num(o.items.length) }))}</p>${m ? `<p class="ship-msg ${m.wait ? 'wait' : m.ok ? 'ok' : 'bad'}" aria-live="polite">${esc(m.text)}</p>` : ''}` : `<div class="ship-fields">
         ${field('courier', 'text', `list="ship-couriers" maxlength="60" autocomplete="off" placeholder="${esc(t('ship.courierPh'))}"`)}
         ${field('trackingNumber', 'text', 'maxlength="80" dir="ltr" autocomplete="off"')}
         ${field('trackingUrl', 'url', 'maxlength="500" dir="ltr" placeholder="https://…"')}
@@ -2959,7 +3009,7 @@
           ? `<button class="btn btn-sm" data-ship-delivered="${id}" data-value="">${esc(t('ship.undoDelivered'))}</button>`
           : `<button class="btn btn-sm ${isShipped(o) ? 'btn-primary' : ''}" data-ship-delivered="${id}" data-value="1">${esc(t('ship.markDelivered'))}</button>`}` : ''}
         <span class="ship-msg ${m ? (m.wait ? 'wait' : m.ok ? 'ok' : 'bad') : ''}" aria-live="polite">${m ? esc(m.text) : ''}</span>
-      </div>
+      </div>`}
       ${orderExtras(o)}
     </div>`;
   }
@@ -3016,13 +3066,13 @@
     $('orders-total-col').hidden = !totals;
     $('orders').innerHTML = shown.length ? shown.map((o) => `
       <tr class="order-row ${panel.kind === 'order' && panel.id === o.id ? 'open' : ''}">
-        <td class="oc-order" data-label="${col('order')}"><strong>${esc(o.number)}</strong>${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}<div class="muted small">${esc(POD.date(o.createdAt))}</div>${dueDay(o) ? `<div class="muted small">${esc(t('delivery.by', { date: POD.day(dueDay(o)) }))}</div>` : ''}</td>
+        <td class="oc-order" data-label="${col('order')}"><strong>${esc(o.number)}</strong>${o.delivery && o.delivery.speed === 'express' ? ` <span class="pill dlv-express-pill">${esc(t('delivery.express'))}</span>` : ''}<div class="muted small">${esc(POD.date(o.createdAt))}</div>${dueDay(o) ? `<div class="muted small">${esc(t(dueIsCourier(o) ? 'delivery.by' : 'ord.custDay', { date: POD.day(dueDay(o)) }))}</div>` : ''}</td>
         <td class="oc-customer" data-label="${col('customer')}">${line(o.customer.name)}<div class="muted small"><bdi dir="ltr">${esc(o.customer.phone || o.customer.email || '')}</bdi></div><div class="muted small">${esc(tr(o.customer.governorateName) || '')}</div></td>
         <td class="oc-items" data-label="${col('items')}"><div class="mini-items">${o.items.map((i) => IN_REVIEW.has(i.status)
           ? `<span class="rv-mini" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}"><img src="${esc(i.sides[0].previewUrl)}" alt="" ${zoomAttr(i)}><span class="rv-mini-flag" aria-hidden="true">!</span></span>`
           : `<img src="${esc(i.sides[0].previewUrl)}" title="${esc(tr(i.productName))}: ${esc(t('admin.status.' + i.status))}" alt="" ${zoomAttr(i)}>`).join('')}</div><p class="mini-names">${o.items.map((i) => `<bdi>${esc(tr(i.productName))}</bdi>`).join(POD.lang === 'ar' ? '، ' : ', ')}</p>${listMatch(o)}${orderReview(o)}${orderQty(o)}</td>
         ${totals ? `<td class="oc-total" data-label="${col('total')}">${AdminRoles.isAmount(o.total) ? esc(money(o.total)) : '—'}</td>` : ''}
-        <td class="oc-state" data-label="${col('status')}"><div class="order-state">${statusPill(orderState(o))} ${payPill(o)}${shipNote(o)}</div>
+        <td class="oc-state" data-label="${col('status')}"><div class="order-state">${orderPill(o)} ${payPill(o)}${shipNote(o)}</div>
           <button class="btn btn-sm ship-toggle" type="button" data-ship-toggle="${esc(o.id)}" aria-haspopup="dialog" aria-expanded="${panel.kind === 'order' && panel.id === o.id}">${esc(t('ord.open'))}</button></td>
       </tr>`).join('') : `<tr><td colspan="${cols}" class="muted">${(lastView ? lastView.allOrders : orders.length) ? AdminOrderFilters.emptyHtml() : esc(t('admin.noOrders'))}</td></tr>`;
     renderPayLine();
@@ -3116,8 +3166,16 @@
    * (#245, no printing in house: each piece comes back from its printer or workshop and is checked before it ships;
    * once «ship anyway?», QA 25 Nov). Items still in review: the server refuses by itself.
    */
-  function shipReady(o) {
+  async function shipReady(o) {
     if (!o || o.items.some((i) => IN_REVIEW.has(i.status))) return true;
+    if (!unprintedList(o)) return true;
+    // (This page's copy of the order can be older than the pieces: «سليمة ✓» in «الإنتاج» changes them, not this copy.
+    // So it is read again before saying "not done yet", and never refused on an old copy. QA #279 point 1.)
+    try {
+      const fresh = ((await adminApi('/api/admin/orders?ids=' + encodeURIComponent(o.id))).orders || []).find((x) => x.id === o.id);
+      if (fresh) { Object.assign(o, fresh); orderCache.set(o.id, o); }
+    } catch (e) { if (e.status === 401) throw e; }
+    if (o.items.some((i) => IN_REVIEW.has(i.status))) return true;
     const list = unprintedList(o);
     if (!list) return true;
     shipMsg[o.id] = { text: `${t('ship.notPrintedList', { list })} ${t('ship.notReadyWhy')}`, ok: false };
@@ -3190,7 +3248,7 @@
     if (save) return saveShipment(save.dataset.shipSave, {}, 'ship.saved', save);
     const shipped = e.target.closest('[data-ship-shipped]');
     if (shipped) {
-      if (!shipReady(orderById(shipped.dataset.shipShipped))) return;
+      if (!(await shipReady(orderById(shipped.dataset.shipShipped)))) return;
       // No tracking number: asked first (the customer is told "on its way" with nothing to follow: A1, QA #43).
       const sid = shipped.dataset.shipShipped;
       const typed = (k) => ((document.getElementById(`ship-${k}-${sid}`) || {}).value || '').trim();
@@ -3201,7 +3259,7 @@
     if (del) {
       const on = Boolean(del.dataset.value);
       // Delivered also marks every item shipped and sends the "on its way" email: asked first like "Mark shipped".
-      if (on && !shipReady(orderById(del.dataset.shipDelivered))) return;
+      if (on && !(await shipReady(orderById(del.dataset.shipDelivered)))) return;
       return saveShipment(del.dataset.shipDelivered, { delivered: on }, on ? 'ship.deliveredDone' : 'ship.undeliveredDone', del);
     }
     // Cancel, refund, notes (QA #9).
@@ -3253,11 +3311,30 @@
       try {
         const out = await adminApi(`/api/admin/orders/${encodeURIComponent(id)}/payments`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify({ amount: n, ...(ok.placeId ? { placeId: ok.placeId } : {}), ...(rec.dataset.reopen ? { reopen: true } : {}) }) });
         shipMsg[id] = { text: t(out.status === 'paid' ? 'dpay.done.paid' : 'dpay.done.partial', { left: money(out.left || 0) }), ok: true };
+        // (Paid now: how many transfers still wait to be checked, for the button to the next one. #285)
+        if (out.status === 'paid') { try { payNext[id] = (await transfersToCheck(id)).length; } catch (e) { delete payNext[id]; } }
       } catch (err) {
         shipMsg[id] = { text: sentForApproval(err) ? t('dpay.done.approval') : err.message, ok: false, wait: sentForApproval(err) };
       }
       await fetchOrders();
       rerenderOrders();
+      return;
+    }
+    // «التحويل اللي بعده»: the next one is worked out now, not when the box was drawn (someone else may have taken it). #285
+    const nextBtn = e.target.closest('[data-dpay-next]');
+    if (nextBtn) {
+      const id = nextBtn.dataset.dpayNext;
+      nextBtn.disabled = true;
+      let list;
+      try { list = await transfersToCheck(id); } catch (err) { nextBtn.disabled = false; return void toast(err.message, 'error'); }
+      if (!list.length) {
+        payNext[id] = 0;
+        rerenderOrders();
+        return;
+      }
+      delete payNext[id];
+      for (const o of list) orderCache.set(o.id, o);
+      openOrderPanel(list[0].id, nextBtn);
       return;
     }
     const unrec = e.target.closest('[data-dpay-unrecord]');
@@ -3302,10 +3379,12 @@
       const o = orderById(unref.dataset.ordUnrefund);
       const r = o && (o.refunds || []).find((x) => x.id === unref.dataset.refund);
       if (!r) return;
-      const sure = await askForm({ title: t('ord.unrefundSure', { amount: money(r.amount), n: POD.orderNo(o.number) }), fields: [], ok: t('ord.unrefund'), danger: true });
+      // (A refund the customer was emailed about: a correction offered, ticked by default. #278 option B.)
+      const emailed = Boolean(r.emailedAt);
+      const sure = await askForm({ title: t('ord.unrefundSure', { amount: money(r.amount), n: POD.orderNo(o.number) }), fields: emailed ? [{ key: 'correct', label: t('ord.unrefundCorrect'), type: 'check', value: true }] : [], ok: t('ord.unrefund'), danger: true });
       if (!sure) return;
       try {
-        await adminApi(`/api/admin/orders/${encodeURIComponent(o.id)}/refunds/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+        await adminApi(`/api/admin/orders/${encodeURIComponent(o.id)}/refunds/${encodeURIComponent(r.id)}${emailed && sure.correct ? '?correct=1' : ''}`, { method: 'DELETE' });
         await fetchOrders();
         rerenderOrders();
       } catch (err) { toast(err.message, 'error'); }
@@ -3425,7 +3504,8 @@
         if (!got) return;
         // The amount said once more before it is saved; "Back" at any step saves nothing (QA #44).
         const amt = exactAmount(got.amount);
-        const sure = await askForm({ title: t('ord.refundSure', { amount: money(amt), n: o ? POD.orderNo(o.number) : '' }), fields: [], ok: t('ord.refundOk') });
+        // (When an email really goes, said here: a typo is caught before the customer reads it. #278 option A.)
+        const sure = await askForm({ title: `${t('ord.refundSure', { amount: money(amt), n: o ? POD.orderNo(o.number) : '' })}${o && o.emailsCustomer ? ` ${t('ord.refundEmailed')}` : ''}`, fields: [], ok: t('ord.refundOk') });
         if (!sure) return;
         url = 'refunds';
         body = { amount: amt, note: got.note || '', ...(got.placeId ? { placeId: got.placeId } : {}) };
@@ -3732,7 +3812,8 @@
     if (Number(c.discountGiven) > 0) parts.push(t('cp.given', { v: money(c.discountGiven) }));
     return parts.join(SEP());
   }
-  const cpTag = (s) => `<span class="na-tag${s === 'live' ? ' green' : ''}">${esc(t('cp.state.' + s))}</span>`;
+  // (A coupon that starts later: «هيبدأ يوم ٦ ديسمبر», not green: customers can't use it yet. #302.)
+  const cpTag = (s, c) => `<span class="na-tag${s === 'live' ? ' green' : ''}">${esc(s === 'later' ? t('cp.state.later', { day: day(c.startsOn, true) }) : t('cp.state.' + s))}</span>`;
   const cpWaitTag = () => `<span class="na-tag amber">${esc(t('cp.waiting'))}</span>`;
   /** The coupons, and this person's waiting requests (a team member: from the approvals list), drawn. */
   async function loadCoupons() {
@@ -3760,7 +3841,9 @@
     const today = ymd(new Date());
     const list = d.coupons.slice().reverse();
     const n = AdminCoupons.counts(list, today);
-    $('cp-chips').innerHTML = AdminCoupons.CHIPS.map((c) => `<button type="button" class="na-chip${cpChip === c ? ' on' : ''}" aria-pressed="${cpChip === c}" data-cp-chip="${c}">${esc(t('cp.chip.' + c))}<small>${esc(POD.num(n[c]))}</small></button>`).join('');
+    // (The chip «لسه ما بدأتش» emptied while chosen (its coupon started today): back to «الكل». #302)
+    if (cpChip === 'later' && !n.later) cpChip = 'all';
+    $('cp-chips').innerHTML = AdminCoupons.chipsFor(n).map((c) => `<button type="button" class="na-chip${cpChip === c ? ' on' : ''}" aria-pressed="${cpChip === c}" data-cp-chip="${c}">${esc(t('cp.chip.' + c))}<small>${esc(POD.num(n[c]))}</small></button>`).join('');
     const mineIds = new Set(cpMine.map((a) => a.id));
     const withdraw = (id, code) => `<button class="btn btn-sm" type="button" data-cp-withdraw="${esc(id)}" data-code="${esc(code || '')}">${esc(t('cp.withdraw'))}</button>`;
     // New coupons waiting for Management: not in the list yet (under «الكل» only).
@@ -3774,7 +3857,7 @@
     const rows = list.map((c) => ({ c, s: AdminCoupons.state(c, today) })).filter((x) => AdminCoupons.inChip(cpChip, x.s)).map(({ c, s }) => `
       <div class="na-row cp-row${s === 'live' ? '' : ' off'}" data-cp-row="${esc(c.id)}">
         <div class="cp-main">
-          <div class="cp-head"><b class="cp-code" dir="ltr">${esc(c.code)}</b> ${cpTag(s)}${(c.waiting || []).length ? ` ${cpWaitTag()}` : ''}</div>
+          <div class="cp-head"><b class="cp-code" dir="ltr">${esc(c.code)}</b> ${cpTag(s, c)}${(c.waiting || []).length ? ` ${cpWaitTag()}` : ''}</div>
           ${(c.waiting || []).map((w) => `<small class="cp-waiting" data-cp-waiting>${esc(tr(w.summary))}${!mgmt && mineIds.has(w.id) ? ` ${withdraw(w.id, c.code)}` : ''}</small>`).join('')}
           <small>${esc(couponSummary(c))}</small>
           <small>${esc(couponUsage(c))}${c.note ? `${SEP()}${line(c.note)}` : ''}</small>
@@ -3869,7 +3952,9 @@
         $('cp-msg').textContent = '';
         await adminApi(id ? `/api/admin/coupons/${encodeURIComponent(id)}` : '/api/admin/coupons', { method: id ? 'PUT' : 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang }, body: JSON.stringify(body) });
         resetCouponForm();
-        toast(t(!id && live ? 'cp.savedLive' : 'cp.saved'));
+        // (Starting on a later day: said so, never «شغال دلوقتي». #302.)
+        const later = Boolean(body.startsOn && body.startsOn > ymd(new Date()));
+        toast(!id && live && later ? t('cp.savedLater', { day: day(body.startsOn, true) }) : t(!id && live ? 'cp.savedLive' : 'cp.saved'));
         await loadCoupons();
       } catch (err) {
         // (Sent for Management's approval: the form keeps what was typed, and the list shows the request waiting.)
@@ -4969,7 +5054,7 @@
   if (window.AdminWarehouse) AdminWarehouse.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), sentForApproval }); // wh:
   // «التسويق» (#139, stage 1).
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
-  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
+  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), paysField });
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
   AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? AdminLibrary.goToDesign(id, o) : undefined) });

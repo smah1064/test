@@ -184,7 +184,7 @@ test('Management: a new slip from the job\'s panel, «سلّم», print and What
   await page.click('#wh-root tr.ws-click:has-text("WR-0001")');
   await page.click('#wh-root [data-ws-gap="WR-0001"] [data-wh-approvals]');
   await page.waitForSelector('#tab-approvals:not([hidden])');
-  await page.waitForSelector(`#apv-wh [data-whd-charged="${wr.id}"]`);
+  await page.waitForSelector(`#apv-wh [data-whd-charged="${wr.id}"]`, { state: 'attached' }); // (in the closed fold «للعلم بس»: #284)
   assert.deepStrictEqual(page.errors, []);
   await ctx.close();
 });

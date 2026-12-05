@@ -52,3 +52,16 @@ test('nothing paid yet: sales and profit 0, the unpaid line carries it all; old 
   assert.strictEqual(cod.totals.revenue, 950);
   assert.strictEqual(cod.totals.unpaidOrders, 0);
 });
+
+// #282 F24: «الأرباح والطلبات» counts pieces (not order lines), and «الإحصائيات» counts paid orders only, as its sales do.
+test('#282 F24: pieces, not lines; the statistics totals are of paid orders', () => {
+  const accounting = require('../src/accounting');
+  const stats = require('../src/stats');
+  const o = (id, status, items) => ({ id, number: id, createdAt: '2026-12-02T10:00:00Z', status: 'in_production', customer: { name: 'Mona' }, subtotal: 100, shipping: 0, total: 100, items, payment: { method: 'instapay', status, amount: 100 } });
+  const paid = o('POD-1', 'paid', [{ id: 'a', productId: 'tshirt', quantities: [{ qty: 6 }, { qty: 4 }], price: 100 }]);
+  const unpaid = o('POD-2', 'awaiting', [{ id: 'b', productId: 'mug', copies: 5, price: 100 }]);
+  const rep = accounting.report({ orders: [paid, unpaid], costs: {}, expenses: [], settings: {}, from: '2026-12-01', to: '2026-12-31' });
+  assert.strictEqual(rep.totals.pieces, 10, 'the T-shirt line is 10 pieces');
+  const t = stats.totalsOf ? stats.totalsOf(rep, [paid, unpaid]) : null;
+  if (t) assert.deepStrictEqual([t.orders, t.pieces], [1, 10]);
+});

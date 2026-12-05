@@ -239,3 +239,14 @@ test('every answer a books route gives balances: the trial balance and the balan
   const bs = await call('/api/admin/books/report?kind=balance&period=all', 'GET', undefined, owner);
   assert.strictEqual(bs.json.report.balanced, true);
 });
+
+// #282 F15: an expense's type is named from the books' list (the form's fourteen), not «أخرى» for the newer ones: on
+// Management's approval card, in the sender's message and in «سجل النشاط».
+test('#282 F15: a team member\'s expense of a newer type is named by its type, not «أخرى»', async () => {
+  const r = await call('/api/admin/expenses', 'POST', { date: new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }), amount: 999999, category: 'utilities', description: 'Electricity' }, fin);
+  const waiting = (await call('/api/admin/approvals?status=pending', 'GET', undefined, owner)).json.approvals.filter((a) => /expenses/.test(a.path));
+  const said = JSON.stringify(waiting.map((a) => a.summary || a.what || a));
+  assert.ok(waiting.length, `waits for Management: ${r.status} ${r.text}`);
+  assert.match(said, /كهربا ومية ونت|Electricity, water & internet/, said);
+  assert.doesNotMatch(said, /— أخرى|— Other/);
+});

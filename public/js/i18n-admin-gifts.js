@@ -37,6 +37,7 @@ Object.assign(window.POD_STRINGS, {
   'giftDlg.leftNeg': ['Below zero: {qty}', 'بالسالب: {qty}'],
   'giftDlg.qtyExtra': ['How many?', 'الكمية'],
   'giftDlg.qtyHintDec': ['A number like 1 or 0.5', 'رقم زي ١ أو ٠٫٥'],
+  'giftDlg.qtyHintLeft': ['From 1 to {n}', 'من ١ لـ {n}'],
   // (W-95, the owner's rule of 3 Dec 2026: a gift from stock is a blank, never production supplies or packaging.)
   'giftDlg.noMats': ['Nothing can be given from stock yet. In Stock, tick “Can be given as a gift” on the blanks you give.', 'لسه مفيش حاجة من المخزون تنفع هدية. من «المخزون» علّم على «ينفع هدية» في الخامات السادة اللي بتديها.'],
   'giftDlg.goMats': ['Open Stock', 'افتح «المخزون»'],
@@ -67,6 +68,7 @@ Object.assign(window.POD_STRINGS, {
   'giftDlg.e.material': ['Choose what to give.', 'اختار هتدي إيه.'],
   'giftDlg.e.pieces': ['How many: a whole number from 1 to 20.', 'العدد رقم صحيح من ١ لـ ٢٠.'],
   // (More than 20: the server's own words for it, giftQtyMost. QA #99, G-10.)
+  'giftDlg.e.readyLeft': ['Only {n} of this returned piece is left.', 'فاضل {n} بس من القطعة المرتجعة دي.'],
   'giftDlg.e.most': ['A gift takes {n} pieces at most. For more, add it again.', 'الهدية الواحدة أقصاها {n} قطعة. لو عايز أكتر، ضيفها مرة تانية.'],
   'giftDlg.e.qty': ['The quantity is a number like 1 or 0.5 (up to 3 decimals).', 'الكمية رقم زي ١ أو ٠٫٥ (لحد ٣ أرقام بعد العلامة).'],
   'giftDlg.e.message': ['The message can be up to 200 characters.', 'الرسالة لحد ٢٠٠ حرف.'],

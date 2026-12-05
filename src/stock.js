@@ -215,8 +215,32 @@ function stockOf(db, materialId, slot = null) {
  * A count: the stock found. A shortage is waste (oldest first); a surplus comes in at the zero-stock price.
  * Returns { diff, move?, lot? }.
  */
-function countStock(db, { materialId, counted, date, at, id, by = null, note = '', variantId, placeId = MAIN, extra = null }) {
+function countStock(db, { materialId, counted, date, at, id, by = null, note = '', variantId, placeId = MAIN, extra = null, whole = false }) {
   const m = materialOf(db, materialId);
+  // The whole material, wherever it is (the books' screen «المخزون» counts what it shows: every place). Counting it
+  // against the main warehouse only added the pieces kept elsewhere a second time, and their money (#282 F2).
+  if (whole) {
+    const diff = round3(counted - stockOf(db, materialId).qty);
+    db.stockCounts ||= [];
+    db.stockCounts.push({ id, materialId, counted: round3(counted), diff, date, createdAt: at, whole: true, ...(by ? { by } : {}), ...(note ? { note } : {}), ...(extra || {}) });
+    if (diff > 1e-9) return { diff, lot: addLot(db, { materialId, qty: diff, unitCost: zeroStockCost(db, m || { id: materialId }), date, source: 'count', at, id: `${id}-in` }) };
+    if (diff < -1e-9) {
+      // (A shortage taken from our warehouse first, then from the other places that hold some.)
+      let need = -diff;
+      const moves = [];
+      const places = [MAIN, ...new Set((db.stockLots || []).filter((l) => l.materialId === materialId && !l.void && l.left > 1e-9).map(placeOf))].filter((p, i, a) => a.indexOf(p) === i);
+      for (const p of places) {
+        if (need <= 1e-9) break;
+        const take = round3(Math.min(need, Math.max(0, stockOf(db, materialId, { placeId: p }).qty)));
+        if (take <= 1e-9) continue;
+        moves.push(consume(db, { materialId, qty: take, kind: 'count', date, at, id: `${id}-out${moves.length ? `-${moves.length}` : ''}`, note, by, placeId: p }));
+        need = round3(need - take);
+      }
+      if (need > 1e-9) moves.push(consume(db, { materialId, qty: need, kind: 'count', date, at, id: `${id}-out-${moves.length}`, note, by }));
+      return { diff, move: moves[0], moves };
+    }
+    return { diff: 0 };
+  }
   // (wh: one size × colour at one place when named; without a size × colour, the whole material at that place.)
   const diff = round3(counted - stockOf(db, materialId, { variantId, placeId }).qty);
   db.stockCounts ||= [];

@@ -91,11 +91,7 @@
 .fin-allpaid { margin: 0; }
 .fin-bills .na-row { grid-template-columns: auto minmax(0, 1fr) auto; } .fin-bills .na-acts { align-items: center; } .fin-left { white-space: nowrap; }
 
-/* ---- a printing house: its price list and the jobs sent to it, side by side ---- */
-.fin-two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; align-items: start; }
-.fin-two.one { grid-template-columns: minmax(0, 1fr); }
-.fin-two > .na-card { min-width: 0; }
-.fin-two .fin-st-head .btn { min-height: 40px; }
+/* ---- a printing house: its price list and the jobs sent to it (stacked since #292) ---- */
 .fin-card-note { margin: 0 0 8px; }
 .fin-jobs-card .na-note.fin-card-note { margin: 12px 0 0; }
 .fin-prices th:nth-child(n+3), .fin-prices td:nth-child(n+3) { white-space: nowrap; text-align: end; }
@@ -109,6 +105,39 @@
 .fin-job-head b { font-size: 15px; }
 .fin-jrow small { overflow-wrap: anywhere; }
 .fin-jrow .fin-amt { font-size: 15.5px; }
+
+/* ---- a printer's or workshop's page (#292, cards 10 and 24, Management 4 Dec 2026): stacked at full width, jobs with
+   them first, then the folds «رجع منهم», «بيعملوا إيه» and «الأسعار», then «الحساب» ---- */
+.fin-house .fin-wa { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding-inline: 16px; font-weight: 700; text-decoration: none; }
+.fin-house .fin-jobs-card { margin-bottom: 14px; }
+.fin-jobs-part { margin-bottom: 14px; }
+.fin-jobs-part .fin-jobs-card { margin-bottom: 0; }
+.fin-jobs-part > .fin-fold { margin-top: 14px; }
+.fin-house > .fin-fold { margin-bottom: 14px; }
+.fin details.na-fold > summary { list-style: none; }
+.fin details.na-fold > summary::-webkit-details-marker { display: none; }
+.fin details.na-fold > summary > .na-h2 { margin: 0; }
+/* (the arrow right after the title, as in the side panel's folds: admin-orders.css scopes it to .na-panel) */
+.fin details.na-fold > summary::after { content: "▾"; margin-inline-start: 8px; color: var(--ink-2); }
+.fin details.na-fold[open] > summary::after { content: "▴"; }
+.fin details.na-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 14px; }
+.fin-fold .fin-jobs .fin-jrow:first-child { border-top: 0; }
+.fin-fold .na-note.fin-card-note { margin: 12px 0 0; }
+/* the price list's card inside its fold: the fold is the card */
+.fin-fold .fin-prices-card { border: 0; box-shadow: none; padding: 0; margin: 0; background: none; }
+.fin-fold .fin-st-head .btn { min-height: 44px; }
+.fin-makes { margin: 0 0 4px; font-size: 15.5px; line-height: 1.9; overflow-wrap: anywhere; }
+.fin-page-link { margin: 8px 0 0; }
+.fin-page-link .link-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font: inherit; font-size: 14.5px; font-weight: 600; text-align: start; }
+.fin-jrow .fin-due-day.late { color: #9b1c12; font-weight: 700; }
+.fin-acct-h { margin: 18px 0 10px; }
+/* «أيام الآجل»: plain text, the value bold; not set, an amber tag on the value, the hint and «حددها» in one row */
+.fin-terms { margin: -4px 0 14px; font-size: 15px; color: var(--ink-2); }
+.fin-terms b { color: var(--ink); }
+.fin-terms > p { margin: 0; }
+.fin-terms-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.fin-terms-hint small { font-size: 13.5px; color: var(--ink-2); }
+.fin-terms-hint .fin-terms-set { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; padding: 0 8px; font: inherit; font-size: 14.5px; font-weight: 700; }
 
 /* ---- a new purchase bill ---- */
 .fin-bill { gap: 14px; }
@@ -303,9 +332,8 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-statement .fin-close td:nth-child(3), .fin-statement .fin-close td:nth-child(4) { display: none; }
   .fin-statement .fin-close { border-top: 2px solid var(--ink); margin-top: 4px; }
   .fin-statement .fin-none { display: block; } .fin-statement .fin-none td { display: block; }
-  /* a house's price list and jobs on a phone: one under the other; each price a short row (product and size, then
-     the first side's price and each extra side's, each with its label) */
-  .fin-two { grid-template-columns: minmax(0, 1fr); }
+  /* a house's price list on a phone: each price a short row (product and size, then the first side's price and each
+     extra side's, each with its label) */
   .fin-prices thead { display: none; }
   .fin-prices tbody { display: block; }
   .fin-prices tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
@@ -316,7 +344,6 @@ dialog.fin-dlg::backdrop { background: rgba(16, 24, 40, .38); }
   .fin-prices td:nth-child(4) { grid-area: 2 / 2; font-size: 13px; }
   .fin-prices td[data-l]::before { content: attr(data-l) " "; color: var(--ink-2); font-size: 12.5px; font-weight: 400; }
   .fin-jrow { grid-template-columns: minmax(0, 1fr) auto; padding: 12px; }
-  .fin-two .fin-st-head .btn { min-height: 44px; }
   .fin-st-head .na-chips { order: 3; width: 100%; } .fin-share { width: 100%; flex-wrap: nowrap; } .fin-share .btn { flex: 1 1 0; min-height: 44px; justify-content: center; padding-inline: 6px; }
   .fin-tiles { grid-template-columns: 1fr 1fr; }
   .fin-period-in label { flex: 1 1 140px; }

@@ -127,7 +127,8 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   // Today: «مشاكل من العملاء» with the one open report; it opens the tab.
   const card = page.locator('#tab-today [data-need="problemsOpen"]');
   await card.waitFor();
-  assert.match(await card.textContent(), /١[\s\S]*مشاكل من العملاء/);
+  // (Management's «اليوم»: one line, the title then its count: #289.)
+  assert.match(await card.textContent(), /مشاكل من العملاء[\s\S]*١/);
   await card.click();
   await page.waitForSelector(`#tab-problems:not([hidden]) [data-prb-open="${S.first}"]`);
   assert.strictEqual((await page.textContent('#tab-problems [data-prb-chip="open"] small')).trim(), '١');
@@ -194,6 +195,10 @@ test('Management (Arabic, computer): Today\'s card, the report beside the list, 
   await page.click('#tab-problems [data-prb="remake"]');
   await page.waitForSelector('dialog.ask-form[open]');
   assert.match(await page.textContent('dialog.ask-form h3'), /نعمل مج سيراميك من الطلب .*تاني؟/);
+  // «على حساب مين؟» as in Production (#277): the printer or workshop by default; «علينا إحنا» for Management.
+  assert.match(await page.textContent('dialog.ask-form'), /على حساب مين؟/);
+  assert.strictEqual(await page.inputValue('dialog.ask-form select[name="pays"]'), 'house');
+  assert.deepStrictEqual(await page.$$eval('dialog.ask-form select[name="pays"] option', (os) => os.map((x) => x.value)), ['house', 'us']);
   await page.click('dialog.ask-form [value="ok"]');
   await waitToast(page, /رجعت للإنتاج/);
   assert.strictEqual(await itemStatus(), 'queued');

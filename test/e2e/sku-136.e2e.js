@@ -152,7 +152,7 @@ for (const lang of ['ar', 'en']) {
       const { ctx, page } = await signIn('owner', { lang, width, scale: lang === 'ar' && width > 1000 ? 2 : 1 });
       await goTab(page, 'products');
       await page.waitForSelector('#pm-rows .pm-row[data-id="tshirt"]');
-      await page.click('#pm-rows .pm-row[data-id="tshirt"] [data-pm-act="edit"].btn');
+      await page.click('#pm-rows .pm-row[data-id="tshirt"] .pm-row-title strong');
       await page.waitForSelector('#pm-sku');
       // In the first group, under the code line.
       assert.ok(await page.isVisible('#pm-sec-basics #pm-sku'));
@@ -195,7 +195,7 @@ test('2b. fewer than 16 codes: no button; one colour (the mug): still three part
   const { ctx, page } = await signIn('karim', { lang: 'ar' });
   await goTab(page, 'products');
   await page.waitForSelector('#pm-rows .pm-row[data-id="mug"]');
-  await page.click('#pm-rows .pm-row[data-id="mug"] [data-pm-act="edit"].btn');
+  await page.click('#pm-rows .pm-row[data-id="mug"] .pm-row-title strong');
   await page.waitForSelector('#pm-sku');
   const want = C.mug.colors.flatMap((c) => C.mug.sizes.map((z) => codeOf(C.mug, c.id, z.id)));
   assert.strictEqual(C.mug.colors.length, 1);
@@ -289,7 +289,7 @@ test('6. the job card (Production → «التفاصيل والملفات») and
   await page.waitForSelector('#na-panel-scrim', { state: 'hidden' }).catch(() => {});
   await goTab(page, 'products');
   await page.waitForSelector('#pm-rows .pm-row[data-id="tshirt"]');
-  await page.click('#pm-rows .pm-row[data-id="tshirt"] [data-pm-act="edit"].btn');
+  await page.click('#pm-rows .pm-row[data-id="tshirt"] .pm-row-title strong');
   await page.waitForSelector('#pm-sku');
   const boxes = await page.$$eval('.pm-vs .pm-vs-cellw', (els) => els.map((w) => ({ c: w.querySelector('input').dataset.c, z: w.querySelector('input').dataset.z, code: (w.querySelector('[data-pm-vs-sku]') || {}).textContent })));
   assert.ok(boxes.length >= 4);

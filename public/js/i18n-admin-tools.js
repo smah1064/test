@@ -13,7 +13,7 @@ Object.assign(window.POD_STRINGS, {
   // Printing houses
   'tl.h.lead': ['The printers & workshops we send work to, and who makes each product.', 'المطابع والورش اللي بنبعتلها شغل، ومين بيعمل كل منتج.'],
   'tl.h.sentBy': ['Sent by {how}', 'الإرسال: {how}'],
-  'tl.h.prints': ['Prints {n}', 'بتطبع {n}'],
+  'tl.h.prints': ['Makes {n}', 'بيعمل {n}'],
   'tl.h.noProducts': ['No products yet', 'مفيش منتجات عليها'],
   'tl.h.notes': ['Notes', 'ملاحظات'],
   'tl.h.notesHint': ['Only the team sees these', 'الفريق بس اللي بيشوفها'],
@@ -82,7 +82,7 @@ Object.assign(window.POD_STRINGS, {
   'pr.dropAria': ['Remove {what}', 'شيل {what}'],
   'pr.picked': ['{n} products chosen', 'اخترت {n} منتج'],
   'pr.bulkAdd': ['Add a printer or workshop to all', 'ضيف مطبعة أو ورشة لكلهم'],
-  'pr.bulkRemove': ['Remove a printer from all', 'شيل مطبعة من كلهم'],
+  'pr.bulkRemove': ['Remove a printer or workshop from all', 'شيل مطبعة أو ورشة من كلهم'],
   'pr.unpick': ['Clear the choice', 'شيل الاختيار'],
   'pr.f.add': ['A printer or workshop for “{product}”', 'مطبعة أو ورشة لـ «{product}»'],
   'pr.f.edit': ['What {house} does for “{product}”', 'الشغل اللي بتعمله {house} لـ «{product}»'],

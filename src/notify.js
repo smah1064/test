@@ -983,6 +983,28 @@ function refundRecorded(order, refund, { origin } = {}) {
   });
 }
 
+/**
+ * A refund recorded by mistake and taken back (Management, 4 Dec 2026, #278 option B): the customer, who was emailed
+ * the amount, is told it was a mistake and what has really come back from the order so far (`order` already without it).
+ */
+function refundCorrected(order, refund, { origin } = {}) {
+  return customerEmail('refund correction', order, origin, (lang, links) => {
+    const n = custNo(order.number, lang);
+    const ar = lang === 'ar';
+    const amount = round2(refund && refund.amount);
+    const left = round2((order.refunds || []).reduce((s, r) => s + (Number(r && r.amount) || 0), 0));
+    return customerCard(order, lang, {
+      subject: ar ? `إبداع: تصحيح على استرجاع طلبك رقم ${n}` : `A correction about the refund on your order no. ${n} · ebda3`,
+      paras: [
+        ar ? `استرجاع ${money(amount, lang)} على طلبك رقم ${n} اتسجّل بالغلط. اللي رجعلك من الطلب ده لحد دلوقتي: ${money(left, lang)}.`
+          : `The refund of ${money(amount, lang)} on your order no. ${n} was recorded by mistake. What you've had back from this order so far: ${money(left, lang)}.`,
+        ar ? 'لو عندك أي سؤال، رد على الإيميل ده.' : 'If you have any question, just reply to this email.',
+      ],
+      buttons: [[links.track, W[lang].track], [links.invoice, W[lang].invoice]],
+    });
+  });
+}
+
 /** A piece made again after a problem is on its way (Get help → "Make it again": QA #80), with its tracking if any. */
 function againShipped(order, item, { origin } = {}) {
   return customerEmail('newPiece', order, origin, (lang, links) => {
@@ -1040,4 +1062,4 @@ function problemAnswered(order, what, { origin } = {}) {
   });
 }
 
-module.exports = { paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, refundCorrected, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

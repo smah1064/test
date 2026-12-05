@@ -36,8 +36,8 @@ window.AdminRoles = (() => {
     owner: PERMS.slice(),
     finance: ['accounts.view', 'costs.edit', 'expenses.edit', 'coupons.view', 'coupons.edit', 'orders.view', 'orders.amounts', 'payments', 'payables', 'cash', 'stock', 'customers.view', 'books.view', 'books.edit',
       'wh', 'wh.qty', 'wh.prices', 'wh.items', 'wh.mode', 'wh.labels', 'wh.count', 'wh.waste'],
-    operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'rights', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
-    catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
+    operations: ['production', 'files', 'houses.view', 'houses.edit', 'review.view', 'review.work', 'orders.view', 'orders.work', 'customers.view', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'], // (rights: Catalogue's, #297)
+    catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads', 'rights'],
     marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
     // (wh: the storekeeper's starting ticks; Management's own, once saved, come from the server: GET /api/admin/staff.)
     warehouse: ['wh', 'wh.count', 'wh.waste', 'wh.qty', 'wh.receive', 'wh.receiveEarly', 'wh.issue', 'wh.bulk', 'wh.workshop', 'wh.returns', 'wh.labels', 'wh.countNeedsOk', 'wh.wasteNeedsOk'],

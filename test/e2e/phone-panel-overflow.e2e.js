@@ -147,7 +147,8 @@ for (const lang of ['ar', 'en']) {
         assert.ok(seen.sideways <= 0, `no sideways page scroll, ${where}`);
         assert.ok(seen.bodyScroll <= 0, `nothing wider than the panel, ${where}`);
         // What was cut off is there: the email, the copies, the gift's «remove».
-        assert.ok(seen.text.replace(/\s+/g, '').includes(EMAIL), 'the email in the note');
+        // (A paid order with pieces not checked folds its shipping part, the e-mail note with it: #290.)
+        if (!(await page.locator(`[data-ship-wait="${S.long.id}"]`).count())) assert.ok(seen.text.replace(/\s+/g, '').includes(EMAIL), 'the email in the note');
         assert.match(seen.text, lang === 'ar' ? /×\s*٢/ : /×\s*2/, 'the booklet\'s copies');
         assert.strictEqual(await page.isVisible('#na-panel .gift-off'), true, '«شيل الهدية» shows');
         // On a narrow phone the products sit under their label, the whole card wide.

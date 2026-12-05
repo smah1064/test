@@ -74,9 +74,10 @@ const ROLE_PERMS = {
     'wh', 'wh.qty', 'wh.prices', 'wh.items', 'wh.mode', 'wh.labels', 'wh.count', 'wh.waste'],
   // (A customer's password-reset link is the owners' alone: whoever holds it can sign in as the customer.)
   // (wh: «المخزن» to read the quantities, count and report waste, as they did in «الخامات والمخزون»; never the prices.)
-  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'rights', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
+  // (Rights requests are Catalogue's, who look after the designs; Management still sees every one: #297, 4 Dec 2026.)
+  operations: ['orders.view', 'orders.work', 'review.view', 'review.work', 'production', 'files', 'houses.view', 'houses.edit', 'customers.view', 'stock', 'wh', 'wh.qty', 'wh.count', 'wh.waste'],
   // (Each role only what its work needs: customers' files and proofs are operations' work.)
-  catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads'],
+  catalogue: ['catalog.view', 'catalog.edit', 'library.view', 'library.edit', 'uploads', 'rights'],
   // («التسويق», Management's decision 4, 1 Dec 2026: the Marketing tab and coupons (a coupon's change waits for
   // Management, as for everyone outside it); not costs, profit, the books or the settings in «الأدوات».)
   marketing: ['marketing.view', 'coupons.view', 'coupons.edit'],
@@ -216,6 +217,8 @@ const ROUTES = {
   'PUT /api/admin/shelves': { perm: 'owner-only', limit: '1kb', label: L('Number of shelves', 'عدد الرفوف') },
   'GET /api/admin/dtf-items': { perm: 'production' },
   'POST /api/admin/dtf-film': { perm: 'production', label: L('Made a DTF film sheet', 'عمل شيت DTF') },
+  // (Operations sends a film themselves, as every other job: Management, 4 Dec 2026, #296.)
+  'POST /api/admin/dtf-film/send': { perm: 'production', label: L('Sent a DTF film to a printer', 'بعت فيلم DTF لمطبعة') },
   'GET /api/admin/houses': { perm: 'houses.view' },
   'POST /api/admin/houses': { perm: 'houses.edit', label: L('Added a printer or workshop', 'أضاف مطبعة/ورشة') },
   'PUT /api/admin/houses/:id': { perm: 'houses.edit', label: L('Changed a printer or workshop', 'عدّل مطبعة/ورشة') },
@@ -299,7 +302,7 @@ const ROUTES = {
   'GET /api/admin/parties/:id': { perm: 'payables' },
   'GET /api/admin/parties/:id/statement.csv': { perm: 'payables' },
   'POST /api/admin/parties': { perm: 'payables', limit: '4kb', label: L('New supplier', 'مورد جديد') },
-  'PUT /api/admin/parties/:id': { perm: 'payables', limit: '4kb', label: L('Supplier details', 'بيانات مورد') },
+  'PUT /api/admin/parties/:id': { perm: 'payables', limit: '4kb', label: L('Supplier, printer or workshop details', 'بيانات مورد أو مطبعة/ورشة') },
   'POST /api/admin/parties/:id/statement-link': { perm: 'payables', label: L('Shared a statement', 'بعت كشف حساب') },
   'POST /api/admin/bills': { perm: 'payables', approve: true, limit: '64kb', label: L('Purchase bill', 'فاتورة شراء') },
   'POST /api/admin/bills/read': { perm: 'payables', limit: '30mb', label: L('Read a bill from its photo', 'قرا فاتورة بالصورة') },

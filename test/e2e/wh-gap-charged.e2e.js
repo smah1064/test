@@ -278,9 +278,11 @@ test('3. Management in «الموافقات»: the charged cards in Arabic and E
   // Arabic, 1366: only the two charged gaps: nothing waits, said on top; the badge has nothing.
   let { ctx, page } = await open({ tab: 'approvals' });
   await cards(page, 2);
+  await page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
   assert.strictEqual(await page.locator('#apv-wh [data-whd-charged]').count(), 2);
   assert.strictEqual(await page.locator('#apv-wh [data-whd-gap]').count(), 0, 'no gap waiting for a decision');
-  assert.match(await text(page, '#apv-wh .whd-head'), /^المخزن: مفيش حاجة مستنياك ?فروق المطابع والورش اتسجلت عليهم خلاص، وتقدر تغيّر أي واحد منهم من هنا\.$/);
+  assert.match(await text(page, '#tab-approvals [data-ap-empty="pending"]'), /مفيش حاجة مستنية موافقتك/); // (#284: the charged ones in the fold «للعلم بس (٢)»)
+  assert.match(await text(page, '#tab-approvals [data-apv-fold="fyi"] > summary'), /للعلم بس \(٢\)/);
   await badge(page, '');
   const c1 = await text(page, `#apv-wh [data-whd-charged="${ids.wr1.id}"]`);
   for (const re of [/^فرق مطبعة\/ورشة ?الإدارة بس ?مش مستني قرار: اتسجل على المطبعة\/الورشة، والإدارة تقدر تغيّره ?اتسجل: المطبعة\/الورشة تدفع/,
@@ -304,6 +306,7 @@ test('3. Management in «الموافقات»: the charged cards in Arabic and E
   await photosIn(page, `#apv-wh [data-whd-charged="${ids.wr1.id}"]`);
   await apFits(page, 'ar 360');
   await shot(page, 'gap-charged-approvals-ar-360');
+  await page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
   await page.click(`#apv-wh [data-whd-charged="${ids.wr2.id}"] [data-whd-ch-per="1"]`);
   await page.waitForSelector(`#apv-wh [data-whd-charged="${ids.wr2.id}"] .whd-split`);
   assert.deepStrictEqual(await page.$$eval(`#apv-wh [data-whd-charged="${ids.wr2.id}"] .whd-split [data-whd-key]`, (els) => els.map((e) => e.value)), ['٢', '٣']);
@@ -321,7 +324,9 @@ test('3. Management in «الموافقات»: the charged cards in Arabic and E
     ({ ctx, page } = await open({ tab: 'approvals', lang: 'en', width }));
     await cards(page, 2);
     const all = await text(page, '#apv-wh');
-    for (const re of [/^Warehouse: nothing waits for you ?Gaps at printers & workshops are charged to them already; you can change any of them here\./,
+    // (#284: no «Warehouse: …» head over them; they sit in the fold “For the record only (2)”.)
+    await page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
+    for (const re of [/For the record only \(2\)/,
       /A printer’s or workshop’s gap ?Management only ?Not waiting for a decision: charged to the printer or workshop, and Management can change it ?Booked: the printer or workshop pays/,
       new RegExp(`${NOUR} · WR-0001 · POD-|${NOUR}, WR-0001, POD-`), /Sent 3 pieces; 1 good back, 1 spoiled \(with photos\), 1 missing\./,
       new RegExp(`✓ The printer or workshop pays ?By default ?EGP\\s?72 came off what we owe ${NOUR}, on its statement in “Suppliers, printers & workshops”\\.`),
@@ -385,6 +390,7 @@ test('5. Management changes them: «خليها علينا» (the books, the prin
   assert.strictEqual((await call(`/api/admin/warehouse/gaps/${ids.wr1.id}/change`, 'POST', { pays: 'house' })).json.code, 'whGapSame', 'it is Al Nour\'s already');
 
   // «خليها علينا» on Al Nour's: the whole EGP 72 is our waste.
+  await page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
   await page.click(`#apv-wh [data-whd-charged="${ids.wr1.id}"] [data-whd-ch-ours]`);
   await page.waitForFunction(() => document.querySelector('#apv-wh .whd-flash'));
   assert.strictEqual(await flashes(page), 'WR-0001: ٧٢ ج.م. هالك علينا.');
@@ -406,6 +412,7 @@ test('5. Management changes them: «خليها علينا» (the books, the prin
   assert.strictEqual((await call(`/api/admin/warehouse/gaps/${ids.wr1.id}/change`, 'POST', { pays: 'waste' })).json.code, 'whGapSame');
 
   // «كل قطعة لوحدها» on Al Salam's: the mugs 1 theirs and 1 ours, the cartons all 3 theirs.
+  await page.evaluate(() => { const d = document.querySelector('#tab-approvals [data-apv-fold="fyi"]'); if (d && !d.open) d.open = true; }); // («للعلم بس» is a fold now: #284)
   const card = `#apv-wh [data-whd-charged="${ids.wr2.id}"]`;
   await page.click(`${card} [data-whd-ch-per="1"]`);
   await page.waitForSelector(`${card} .whd-split [data-whd-key]`);

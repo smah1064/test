@@ -145,11 +145,22 @@ const row = (page, id) => page.locator(`#pm-rows .pm-row[data-id="${id}"]`);
 const rowIds = (page) => page.$$eval('#pm-rows .pm-row', (els) => els.map((e) => e.dataset.id));
 const group = async (page, id) => { await page.click(`#pm-groups [data-pm-grp="${id}"]`); await page.waitForSelector(`.pm-edit[data-grp="${id}"]`); };
 const shownSecs = (page) => page.$$eval('.pm-edit > .pm-sec', (els) => els.filter((e) => e.offsetParent !== null).map((e) => e.id.replace('pm-sec-', '')));
+/** Open a product from the list: a tap on its row (its name), #295. */
 async function openProduct(page, id) {
   await page.fill('#pm-q', id);
-  await page.click(`#pm-rows .pm-row[data-id="${id}"] .pm-row-acts [data-pm-act="edit"]`);
+  await page.click(`#pm-rows .pm-row[data-id="${id}"] .pm-row-title strong`);
   await page.waitForSelector('#pm-sec-basics');
 }
+/** A row's «⋯» list: open it and pick an item (Pause, Show in the shop, Sell again, Stop selling…), #295. */
+async function menuAct(page, id, act) {
+  await row(page, id).locator('.pm-dots').click();
+  await row(page, id).locator(`.pm-menu [data-pm-act="${act}"]`).click();
+}
+/** What the keyboard is on: its row and its class. */
+const focusAt = (page) => page.evaluate(() => {
+  const a = document.activeElement;
+  return { row: a && a.closest('.pm-row') ? a.closest('.pm-row').dataset.id : null, dots: Boolean(a && a.matches('.pm-dots')) };
+});
 const noKeys = async (page) => assert.doesNotMatch(await page.textContent('#tab-products'), /\bpm\.[a-z]|\bdw\.[a-z]|\bap\.[a-z]|undefined|NaN/, 'no raw keys');
 async function done(page, ctx, label) {
   assert.deepStrictEqual(page.boxes, [], `${label}: no browser boxes`);
@@ -180,16 +191,23 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     assert.strictEqual((await rowIds(page)).length, 50);
     assert.strictEqual(plain(await page.textContent('#pm-count')), `ظاهر ٥٠ من ${ar(N.selling)} منتج`);
     assert.strictEqual(plain(await page.textContent('#pm-more button')), `اعرض ٥٠ كمان (فاضل ${ar(N.selling - 50)})`);
-    // A row: one line. Picture, name and category, the price in its own column, the state tag, then three buttons.
+    // A row: one line. Picture, name and category, the price in its own column, tags only for what is not normal, and
+    // «⋯» (#295: the row opens the product; «تعديل», «إيقاف مؤقت» and the green «على الموقع» left the row).
     const tee = row(page, 'tshirt');
     // (The name, then the product's number in its grey chip, #136; not the link's code «tshirt».)
     assert.strictEqual(plain(await tee.locator('.pm-row-title strong').textContent()), 'تيشيرت كلاسيك');
     assert.strictEqual(plain(await tee.locator('.pm-row-title').textContent()), `تيشيرت كلاسيك${(await product('tshirt')).sku.n}`, 'the product number, not the link code');
     assert.strictEqual(plain(await tee.locator('.pm-line2').textContent()), 'ملابس');
     assert.match(plain(await tee.locator('.pm-price').textContent()), /^من ٤٥٠ ج\.م\.?$/);
-    assert.deepStrictEqual((await tee.locator('.pm-pills .na-tag').allTextContents()).map(plain), ['على الموقع']);
-    assert.deepStrictEqual((await tee.locator('.pm-row-acts > *').allTextContents()).map(plain), ['تعديل', 'إيقاف مؤقت', '⋯']);
+    assert.deepStrictEqual((await tee.locator('.pm-pills .na-tag').allTextContents()).map(plain), [], 'in the shop is normal: no tag');
+    assert.deepStrictEqual((await tee.locator('.pm-row-acts > *').allTextContents()).map(plain), ['⋯']);
     assert.strictEqual(await tee.locator('.pm-dots').getAttribute('aria-label'), 'المزيد: تيشيرت كلاسيك');
+    // The row's one real control, for the keyboard and screen readers: its picture, named «تعديل: …».
+    assert.strictEqual(await tee.locator('.pm-thumb').getAttribute('aria-label'), 'تعديل: تيشيرت كلاسيك');
+    assert.strictEqual(await page.locator('#pm-rows .pm-row .btn:not(.pm-dots)').count(), 0, 'no button on a row but «⋯»');
+    assert.strictEqual(await page.locator('#pm-rows .pm-pill-live').count(), 0, 'no row says «على الموقع»');
+    assert.strictEqual(await tee.evaluate((e) => getComputedStyle(e).cursor), 'pointer');
+    assert.deepStrictEqual(await tee.locator('.pm-dots').evaluate((e) => [Math.round(e.getBoundingClientRect().width), Math.round(e.getBoundingClientRect().height)]), [44, 44]);
     const box = await tee.boundingBox();
     assert.ok(box.height < 80, `a row is one line (${box.height})`);
     assert.doesNotMatch(plain(await tee.textContent()), /آخر تعديل|متعدّل|tshirt/);
@@ -209,11 +227,19 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
     await shot(page, 'list-owner-1366-ar');
 
-    // "⋯": the shop's page, a new product from this one, Stop selling. One open at a time; Esc and a click outside close it.
+    // "⋯": the shop's page, a new product from this one, Pause, Stop selling (red, last); each a finger high (#295).
+    // One open at a time; Esc and a click outside close it; neither «⋯» nor its list opens the product.
     await tee.locator('.pm-dots').click();
     const menu = tee.locator('.pm-menu');
     await menu.waitFor({ state: 'visible' });
-    assert.deepStrictEqual((await menu.locator('.pm-menu-item').allTextContents()).map(plain), ['شوفه على الموقع ↗', 'منتج جديد من ده', 'وقف البيع']);
+    assert.deepStrictEqual((await menu.locator('.pm-menu-item').allTextContents()).map(plain), ['شوفه على الموقع ↗', 'منتج جديد من ده', 'إيقاف مؤقت', 'وقف البيع']);
+    assert.strictEqual(plain(await menu.locator('.pm-menu-item:last-child').textContent()), 'وقف البيع');
+    assert.strictEqual(await menu.locator('.pm-menu-item:last-child').evaluate((e) => getComputedStyle(e).color), 'rgb(179, 38, 30)');
+    assert.ok((await menu.locator('.pm-menu-item').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))).every((h) => h >= 43.5), 'items a finger high');
+    await menu.evaluate((m) => m.click());
+    assert.strictEqual(await page.locator('#pm-sec-basics').count(), 0, 'a tap on the list itself does not open the product');
+    if (!(await menu.isVisible())) await tee.locator('.pm-dots').click();
+    await menu.waitFor({ state: 'visible' });
     assert.strictEqual(await menu.locator('a').getAttribute('href'), '/product?id=tshirt');
     assert.strictEqual(await tee.locator('.pm-dots').getAttribute('aria-expanded'), 'true');
     await shot(page, 'list-owner-1366-ar-menu');
@@ -226,6 +252,22 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     await tee.locator('.pm-dots').click();
     await page.click('#dash-title');
     assert.strictEqual(await page.locator('#pm-rows .pm-menu:visible').count(), 0);
+    // With a list open, a tap on another row only closes the list.
+    await tee.locator('.pm-dots').click();
+    await row(page, 'cap').locator('.pm-price').click();
+    assert.strictEqual(await page.locator('#pm-rows .pm-menu:visible').count(), 0);
+    assert.strictEqual(await page.locator('#pm-sec-basics').count(), 0, 'the list closed; the product did not open');
+    // A tap anywhere on the row opens the product, as «تعديل» did (here its price); the keyboard opens it from its picture.
+    await row(page, 'cap').locator('.pm-price').click();
+    await page.waitForSelector('#pm-sec-basics');
+    assert.match(plain(await page.textContent('#pm-ehead')), /كاب/);
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    await page.waitForSelector('#pm-rows .pm-row');
+    await row(page, 'cap').locator('.pm-thumb').focus();
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('#pm-sec-basics');
+    await page.click('#pm-ehead [data-pm-act="back"]');
+    await page.waitForSelector('#pm-rows .pm-row');
 
     // The next 50.
     await page.click('#pm-more button');
@@ -237,7 +279,7 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     assert.deepStrictEqual((await rowIds(page)).sort(), [...NO_COSTS, 'kids-cap', 'steel-tumbler'].sort());
     assert.strictEqual(plain(await page.textContent('#pm-count')), 'ظاهر ٦ من ٦ منتج');
     assert.strictEqual(await page.getAttribute('#pm-miss [data-pm-need="cost"]', 'aria-pressed'), 'true');
-    assert.deepStrictEqual((await row(page, 'mug').locator('.pm-pills .na-tag').allTextContents()).map(plain), ['على الموقع', 'من غير تكاليف']);
+    assert.deepStrictEqual((await row(page, 'mug').locator('.pm-pills .na-tag').allTextContents()).map(plain), ['من غير تكاليف']);
     const cap = (await row(page, 'kids-cap').locator('.pm-pills .na-tag').allTextContents()).map(plain);
     assert.deepStrictEqual(cap, ['جديد: لسه مش على الموقع', 'من غير صورة', 'من غير تكاليف', 'تعديل مستني موافقتك']);
     assert.match(plain(await row(page, 'kids-cap').locator('.pm-line2').textContent()), /^ملابس، معمول من كاب$/);
@@ -254,10 +296,19 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     assert.strictEqual((await rowIds(page)).length, N.apparel);
     await page.selectOption('#pm-state', 'paused');
     assert.deepStrictEqual((await rowIds(page)).sort(), ['kids-cap', 'sweatshirt']);
-    assert.deepStrictEqual((await row(page, 'sweatshirt').locator('.pm-row-acts > *').allTextContents()).map(plain), ['تعديل', 'اظهره على الموقع', '⋯']);
+    // A paused product: today's amber tag and words; «اظهره على الموقع» in Pause's place behind «⋯».
+    assert.deepStrictEqual((await row(page, 'sweatshirt').locator('.pm-row-acts > *').allTextContents()).map(plain), ['⋯']);
+    assert.match(plain(await row(page, 'sweatshirt').locator('.pm-pill-hidden.amber').textContent()), /^موقوف مؤقتًا، /);
+    await row(page, 'sweatshirt').locator('.pm-dots').click();
+    assert.deepStrictEqual((await row(page, 'sweatshirt').locator('.pm-menu-item').allTextContents()).map(plain), ['منتج جديد من ده', 'اظهره على الموقع', 'وقف البيع']);
+    await page.keyboard.press('Escape');
     await page.selectOption('#pm-state', 'archived');
     assert.deepStrictEqual(await rowIds(page), ['polo']);
-    assert.deepStrictEqual((await row(page, 'polo').locator('.pm-row-acts > *').allTextContents()).map(plain), ['تعديل', 'رجّعه للبيع', '⋯']);
+    // A stopped one: «رجّعه للبيع» behind «⋯», where Pause is; no «وقف البيع».
+    assert.deepStrictEqual((await row(page, 'polo').locator('.pm-row-acts > *').allTextContents()).map(plain), ['⋯']);
+    await row(page, 'polo').locator('.pm-dots').click();
+    assert.deepStrictEqual((await row(page, 'polo').locator('.pm-menu-item').allTextContents()).map(plain), ['منتج جديد من ده', 'رجّعه للبيع']);
+    await page.keyboard.press('Escape');
     await page.fill('#pm-q', 'مفيش منتج بالاسم ده');
     assert.strictEqual(plain(await page.textContent('#pm-rows .pm-empty')), 'مفيش منتج مطابقجرّب كلمة تانية، أو شيل البحث والفلاتر.شيل البحث والفلاتر');
     assert.strictEqual(await page.isHidden('#pm-more'), true);
@@ -269,21 +320,35 @@ test('Management, Arabic, 1366 px: the list as approved (toolbar, chips, 50 at a
     assert.ok((await rowIds(page)).includes('hoodie'));
     await page.fill('#pm-q', '');
 
-    // Pause: today's own dialog; the answer carries «تراجع», which puts the product back in the shop.
-    await row(page, 'hoodie').locator('[data-pm-act="pause"]').click();
+    // Pause, from «⋯» (#295): today's own dialog; the answer carries «تراجع», which puts the product back in the shop.
+    // The keyboard goes back to the row's «⋯».
+    await menuAct(page, 'hoodie', 'pause');
     await page.waitForSelector('dialog.pm-dlg[open]');
+    assert.strictEqual(await page.locator('#pm-sec-basics').count(), 0, '«⋯» never opens the product');
     await shot(page, 'list-owner-1366-ar-pause');
     await page.click('dialog.pm-dlg [data-dlg-ok]');
     await waitToast(page, /هودي اتوقف مؤقتًا/);
     assert.strictEqual(plain(await page.textContent('#toast-root .toast .toast-action')), 'تراجع');
-    await row(page, 'hoodie').locator('[data-pm-act="show"]').waitFor();
+    await row(page, 'hoodie').locator('.pm-menu [data-pm-act="show"]').waitFor({ state: 'attached' });
+    await page.waitForFunction(() => document.activeElement && document.activeElement.matches('#pm-rows .pm-row[data-id="hoodie"] .pm-dots'));
+    assert.match(plain(await row(page, 'hoodie').locator('.pm-pill-hidden').textContent()), /^موقوف مؤقتًا/);
     assert.strictEqual((await product('hoodie')).status, 'hidden');
     await shot(page, 'list-owner-1366-ar-paused');
     await page.click('#toast-root .toast .toast-action');
     await waitToast(page, /رجع زي ما كان/);
-    await row(page, 'hoodie').locator('[data-pm-act="pause"]').waitFor();
+    await row(page, 'hoodie').locator('.pm-menu [data-pm-act="pause"]').waitFor({ state: 'attached' });
     assert.strictEqual((await product('hoodie')).status, 'live');
-    // Stop selling is one tap further, behind "⋯"; it answers with «تراجع» too.
+    // Paused again, then «اظهره على الموقع» from «⋯» (no question); the keyboard is back on «⋯».
+    await menuAct(page, 'hoodie', 'pause');
+    await page.click('dialog.pm-dlg [data-dlg-ok]');
+    await row(page, 'hoodie').locator('.pm-menu [data-pm-act="show"]').waitFor({ state: 'attached' });
+    await menuAct(page, 'hoodie', 'show');
+    await waitToast(page, /هودي رجع للموقع/);
+    await row(page, 'hoodie').locator('.pm-menu [data-pm-act="pause"]').waitFor({ state: 'attached' });
+    assert.strictEqual((await product('hoodie')).status, 'live');
+    await page.waitForFunction(() => document.activeElement && document.activeElement.matches('#pm-rows .pm-row[data-id="hoodie"] .pm-dots'));
+    assert.deepStrictEqual(await focusAt(page), { row: 'hoodie', dots: true });
+    // Stop selling is behind "⋯", red and last; it answers with «تراجع» too.
     assert.strictEqual(await row(page, 'hoodie').locator('.pm-row-acts [data-pm-act="stop"]').count(), 0);
     await row(page, 'hoodie').locator('.pm-dots').click();
     await row(page, 'hoodie').locator('.pm-menu [data-pm-act="stop"]').click();
@@ -533,10 +598,13 @@ test('Catalogue, Arabic, 1366 px: its own view (no costs, locked prices, «اب�
     assert.deepStrictEqual((await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain), ['من غير صورة٢', 'مقاسات محتاجة مراجعة١'], 'Catalogue never sees costs');
     assert.doesNotMatch(plain(await page.textContent('#tab-products')), /من غير تكاليف/);
     assert.ok((await row(page, 'kidstee').locator('.pm-pill-wait.blue').allTextContents()).map(plain).includes('تعديلك مستني الإدارة'));
-    assert.deepStrictEqual((await row(page, 'tshirt').locator('.pm-row-acts > *').allTextContents()).map(plain), ['تعديل', 'إيقاف مؤقت', '⋯']);
+    // The same rows (#295): only «⋯» on a row; Pause behind it, above Stop selling.
+    assert.deepStrictEqual((await row(page, 'tshirt').locator('.pm-row-acts > *').allTextContents()).map(plain), ['⋯']);
+    assert.strictEqual(await row(page, 'tshirt').locator('.pm-thumb').getAttribute('aria-label'), 'تعديل: تيشيرت كلاسيك');
+    assert.strictEqual(await page.locator('#pm-rows .pm-row .btn:not(.pm-dots)').count(), 0);
     await shot(page, 'list-catalogue-1366-ar');
     await row(page, 'tshirt').locator('.pm-dots').click();
-    assert.deepStrictEqual((await row(page, 'tshirt').locator('.pm-menu-item').allTextContents()).map(plain), ['شوفه على الموقع ↗', 'منتج جديد من ده', 'وقف البيع']);
+    assert.deepStrictEqual((await row(page, 'tshirt').locator('.pm-menu-item').allTextContents()).map(plain), ['شوفه على الموقع ↗', 'منتج جديد من ده', 'إيقاف مؤقت', 'وقف البيع']);
     await shot(page, 'list-catalogue-1366-ar-menu');
     await page.keyboard.press('Escape');
     await page.click('#pm-miss [data-pm-need="check"]');
@@ -607,6 +675,20 @@ test('Catalogue, Arabic, 1366 px: its own view (no costs, locked prices, «اب�
     await page.fill('#pm-q', '');
     assert.strictEqual(plain(await page.textContent('#pm-mine')), '٣ تعديلات مستنية موافقة الإدارة.شوف طلباتي');
     assert.ok((await row(page, 'tshirt').locator('.pm-pill-wait').allTextContents()).map(plain).includes('تعديلك مستني الإدارة'));
+    // Pause from «⋯» (#295): still goes to Management for approval, as today; nothing changes in the shop yet.
+    await searchFor(page, 'cushion');
+    await menuAct(page, 'cushion', 'pause');
+    await page.waitForSelector('dialog.pm-dlg[open]');
+    await page.click('dialog.pm-dlg [data-dlg-ok]');
+    await waitToast(page, /اتبعت للإدارة للموافقة/);
+    await page.waitForSelector('dialog.pm-dlg', { state: 'detached' });
+    assert.strictEqual((await product('cushion')).status, 'live', 'nothing changed in the shop yet');
+    await page.waitForFunction(() => [...document.querySelectorAll('#pm-rows .pm-row[data-id="cushion"] .pm-pill-wait')].some((x) => /تعديلك مستني الإدارة/.test(x.textContent)));
+    await page.waitForFunction(() => document.activeElement && document.activeElement.matches('#pm-rows .pm-row[data-id="cushion"] .pm-dots'));
+    const sent = (await asOwner('/api/admin/approvals')).approvals.filter((a) => a.path === '/api/admin/catalog/cushion');
+    assert.strictEqual(sent.length, 1);
+    for (const a of sent) await asOwner(`/api/admin/approvals/${a.id}/reject`, 'POST', {});
+    await page.fill('#pm-q', '');
     await done(page, ctx, 'Catalogue');
   } catch (e) {
     await shot(page, 'FAILED-catalogue');
@@ -630,11 +712,14 @@ test('English, 1366 px: Management and Catalogue read the same screens in Englis
       assert.deepStrictEqual((await page.$$eval('#pm-miss button', (els) => els.map((e) => e.textContent))).map(plain), mgmt ? ['No photo2', 'No costs6', 'Dimensions to check1'] : ['No photo2', 'Dimensions to check1']);
       assert.match(plain(await page.textContent('#pm-mine')), mgmt ? /^\d changes are waiting for your approval\.Open approvals$/ : /^\d changes are waiting for Management\.My requests$/);
       const tee = row(page, 'tshirt');
-      assert.deepStrictEqual((await tee.locator('.pm-row-acts > *').allTextContents()).map(plain), ['Edit', 'Pause', '⋯']);
+      assert.deepStrictEqual((await tee.locator('.pm-row-acts > *').allTextContents()).map(plain), ['⋯']);
       assert.strictEqual(await tee.locator('.pm-dots').getAttribute('aria-label'), 'More: Classic T-Shirt');
+      assert.strictEqual(await tee.locator('.pm-thumb').getAttribute('aria-label'), 'Edit: Classic T-Shirt');
+      // (No «In the shop» on rows: a tag only for what's not normal. An earlier step's change waiting to be approved may show.)
+      assert.ok(!(await tee.locator('.pm-pills .na-tag').allTextContents()).map(plain).includes('In the shop'), 'no «In the shop» on rows');
       assert.ok((await tee.boundingBox()).height < 80, 'a row is one line');
       await tee.locator('.pm-dots').click();
-      assert.deepStrictEqual((await tee.locator('.pm-menu-item').allTextContents()).map(plain), ['View in the shop ↗', 'New product from this', 'Stop selling']);
+      assert.deepStrictEqual((await tee.locator('.pm-menu-item').allTextContents()).map(plain), ['View in the shop ↗', 'New product from this', 'Pause', 'Stop selling']);
       await page.keyboard.press('Escape');
       assert.ok((await row(page, 'kidstee').locator('.pm-pill-wait').allTextContents()).map(plain).includes(mgmt ? 'Change to approve' : 'Waiting for Management'));
       await page.click('#pm-miss [data-pm-need="check"]');
@@ -690,14 +775,33 @@ test('Arabic, 360 px phone: Management and Catalogue, the row as a card, chips t
       });
       assert.ok(bar.q < bar.state && Math.abs(bar.state - bar.add) < 4, JSON.stringify(bar));
       assert.ok(bar.catsH < 60, `the category chips are one row (${bar.catsH})`);
-      // A row is a card: picture, name and price; its tags; then three 44 px buttons side by side.
-      const card = await page.evaluate(() => {
-        const r = document.querySelector('#pm-rows .pm-row[data-id="tshirt"]');
+      // A row (#295): the picture; the name, the price under it, the tags under that; «⋯» (44 × 44) at the row's end.
+      // A row without a tag about 76 px high, with one tag about 95 px.
+      const card = (id) => page.evaluate((x) => {
+        const r = document.querySelector(`#pm-rows .pm-row[data-id="${x}"]`);
         const b = (s) => r.querySelector(s).getBoundingClientRect();
-        const acts = [...r.querySelectorAll('.pm-row-acts > *')].map((x) => x.getBoundingClientRect());
-        return { price: b('.pm-price').top < b('.pm-pills').top, tags: b('.pm-pills').top < acts[0].top, oneLine: acts.every((a) => Math.abs(a.top - acts[0].top) < 2), n: acts.length, line2: getComputedStyle(r.querySelector('.pm-line2')).display };
-      });
-      assert.deepStrictEqual(card, { price: true, tags: true, oneLine: true, n: 3, line2: 'none' });
+        const rtl = document.documentElement.dir === 'rtl';
+        const acts = [...r.querySelectorAll('.pm-row-acts > *')];
+        return {
+          priceUnder: b('.pm-price').top >= b('.pm-row-title').bottom - 1, tagsUnder: b('.pm-pills').top >= b('.pm-price').bottom - 1,
+          dotsAtEnd: rtl ? b('.pm-dots').left < b('.pm-price').left : b('.pm-dots').right > b('.pm-price').right,
+          dots: [Math.round(b('.pm-dots').width), Math.round(b('.pm-dots').height)], acts: acts.length,
+          line2: getComputedStyle(r.querySelector('.pm-line2')).display, h: Math.round(r.getBoundingClientRect().height), tags: r.querySelectorAll('.pm-pills .na-tag').length,
+        };
+      }, id);
+      const tee = await card('tshirt');
+      // (No «على الموقع» tag; an earlier step's change waiting to be approved may show one.)
+      assert.deepStrictEqual({ ...tee, h: undefined, tags: undefined }, { priceUnder: true, tagsUnder: true, dotsAtEnd: true, dots: [44, 44], acts: 1, line2: 'none', h: undefined, tags: undefined });
+      assert.ok(tee.tags ? tee.h >= 88 && tee.h <= 102 : tee.h >= 72 && tee.h <= 82, `a row with ${tee.tags} tag(s) (${tee.h})`);
+      if (who === 'owner') {
+        await searchFor(page, 'mug');
+        const mug = await card('mug');
+        assert.strictEqual(mug.tags, 1, '«من غير تكاليف»');
+        assert.ok(mug.h >= 88 && mug.h <= 102, `a row with one tag (${mug.h})`);
+        await page.fill('#pm-q', '');
+        await page.waitForFunction(() => document.querySelectorAll('#pm-rows .pm-row').length === 50);
+      }
+      assert.strictEqual(await page.locator('#pm-rows .pm-row .btn:not(.pm-dots)').count(), 0);
       assert.deepStrictEqual(await small(page), []);
       assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
       await shot(page, `list-${label}-360-ar`);
@@ -728,9 +832,9 @@ test('Arabic, 360 px phone: Management and Catalogue, the row as a card, chips t
       await page.keyboard.press('Escape');
       await page.evaluate(() => scrollTo(0, 0));
       if (who === 'owner') {
-        // Pause from the phone: today's dialog with finger-size buttons, then «تراجع».
+        // Pause from the phone, behind «⋯» (#295): today's dialog with finger-size buttons, then «تراجع».
         await page.fill('#pm-q', 'cushion');
-        await row(page, 'cushion').locator('[data-pm-act="pause"]').click();
+        await menuAct(page, 'cushion', 'pause');
         await page.waitForSelector('dialog.pm-dlg[open]');
         assert.deepStrictEqual(await small(page), []);
         assert.deepStrictEqual(await overflow(page), { scroll: 0, out: [] });
@@ -911,7 +1015,7 @@ test('#124, computer, Arabic and English: "⋯" on its own button, «آخر تع
       assert.strictEqual(await need('check'), n(1));
 
       // 8. «اظهره على الموقع» on the tumbler whose dimensions aren't checked: Management is offered the check.
-      await row(page, 'steel-tumbler').locator('[data-pm-act="show"]').click();
+      await menuAct(page, 'steel-tumbler', 'show');
       const q = await answer(page, true);
       assert.match(q, lang === 'ar' ? /^راجع المقاسات الأولمقاسات المنتج ده لسه ما اتراجعتش\. أول ما تراجعها، يقدر يظهر على الموقع\. ?إلغاءافتح المراجعة$/
         : /^Check the dimensions firstThis product's dimensions aren't checked yet\. Once you check them, it can be shown in the shop\. ?CancelOpen the check$/);
@@ -949,7 +1053,7 @@ test('#124, computer, Arabic and English: "⋯" on its own button, «آخر تع
       if (lang === 'ar') {
         for (const id of ['cushion', 'poster']) {
           await searchFor(page, id);
-          await row(page, id).locator('[data-pm-act="pause"]').click();
+          await menuAct(page, id, 'pause');
           await page.click('dialog.pm-dlg [data-dlg-ok]');
           await page.waitForSelector('dialog.pm-dlg', { state: 'detached' });
           await waitToast(page, new RegExp(`${(await product(id)).name.ar}.*اتوقف مؤقتًا`));
@@ -985,7 +1089,7 @@ test('#124, Catalogue: «اظهره على الموقع» on unchecked dimension
   const { ctx, page } = await signIn('karim');
   try {
     await searchFor(page, 'tumbler', 'steel-tumbler');
-    await row(page, 'steel-tumbler').locator('[data-pm-act="show"]').click();
+    await menuAct(page, 'steel-tumbler', 'show');
     await waitToast(page, /الإدارة بس اللي تقدر تراجعها/);
     assert.strictEqual(await page.locator('dialog.pm-ask').count(), 0);
     await done(page, ctx, '#124 catalogue');
@@ -1031,7 +1135,8 @@ test('#124, Arabic, 360 px phone: "⋯" on its own button above the bottom bar, 
       await page.evaluate(() => scrollTo(0, 0));
       await row(page, 'tshirt').locator('.pm-dots').click();
       const under = await menuAt(page, 'tshirt');
-      assert.ok(!under.up && Math.abs(under.gapUnder - 5) <= 1 && Math.abs(under.edge) <= 1, JSON.stringify(under));
+      // (Under its button when the list fits there; with the 44 px items of #295 it may not, and opens up: 5 px either way.)
+      assert.ok((under.up ? Math.abs(under.gapAbove - 5) <= 1 : Math.abs(under.gapUnder - 5) <= 1) && Math.abs(under.edge) <= 1, JSON.stringify(under));
       await page.keyboard.press('Escape');
       // 9. The needs chips follow the search.
       await page.fill('#pm-q', 'mug');

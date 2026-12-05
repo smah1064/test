@@ -256,7 +256,7 @@ window.AdminAccounts = (() => {
     const toRefund = tt.refundDue > 0 ? `<p class="na-note warn acc-refund"><b>${esc(t('acc.refundDue'))}: ${money(tt.refundDue)}</b><span>${esc(t('acc.refundDueSub'))}</span></p>` : '';
     const sales = [
       // (#260: sales count paid orders only; the unpaid ones are on their own line under it.)
-      [tt.unpaidOrders ? P().plural('acc.nPaidOrders', tt.orders) : P().plural('acc.nOrders', tt.orders), P().plural('acc.nItems', tt.items)].join(SEP()),
+      [tt.unpaidOrders ? P().plural('acc.nPaidOrders', tt.orders) : P().plural('acc.nOrders', tt.orders), P().plural('acc.nItems', tt.pieces != null ? tt.pieces : tt.items)].join(SEP()),
       // (Refunds taken off it and the orders cancelled in the period, said where the sales are. QA #52.)
       tt.refunds > 0 ? t('acc.refundsOff', { v: money(tt.refunds) }) : '',
       tt.cancelled > 0 ? P().plural('acc.cancelledCount', tt.cancelled) : '',
@@ -393,6 +393,22 @@ window.AdminAccounts = (() => {
     acc.redrawOrders = false;
     $('acc-orders').innerHTML = ordersHtml();
   }
+  /**
+   * Management's rule on QA #76 (29 Nov): an amount typed like "1,5" is never saved without «قصدك ١٫٥٠ ج.م.؟». True when
+   * none of the boxes has such an amount, or the question was answered «أيوه، سجّلها»; false with the cursor in the first
+   * one. (#282 F6: the expense form, an order's real delivery cost and «أسعار التوصيل» saved it as 1.50 silently.)
+   */
+  async function sureOfCommas(els) {
+    const A = window.POD_AMOUNT;
+    const doubts = (els || []).filter((el) => el && A && A.commaAsDecimal(el.value));
+    if (!doubts.length) return true;
+    const amounts = doubts.map((el) => money(Number(H.numValue(el))));
+    const ok = await H.ask({ title: doubts.length === 1 ? t('fin.cm.title', { amount: amounts[0] }) : t('fin.cm.titleMany'), note: `${doubts.length > 1 ? `${amounts.join(ar() ? '، ' : ', ')}. ` : ''}${t('fin.cm.note')}`, fields: [], ok: t('fin.cm.yes'), cancel: t('fin.cm.change') });
+    if (!ok) doubts[0].focus();
+    return Boolean(ok);
+  }
+  /** What an item has really used so far (from the report: `realUsed`), or 0. */
+  const realUsedOf = (id) => { for (const o of (acc.report && acc.report.orders) || []) { const i = (o.items || []).find((x) => x.id === id); if (i) return Number(i.realUsed) || 0; } return 0; };
   /** A real cost or the real shipping of an order, saved when its box is left (empty: the estimate again). */
   async function saveRealCost(el) {
     const itemId = el.dataset.accItemCost;
@@ -407,6 +423,14 @@ window.AdminAccounts = (() => {
     const typed = H.numValue(el);
     const value = typed === '' ? null : Number(typed);
     const typedKey = itemId ? 'item:' + itemId : 'ship:' + orderId;
+    if (!(await sureOfCommas([el]))) return;
+    // Below what the piece has really used already (its stock and its printers' charges, as the books take them off,
+    // D-76): asked first; «صحّحها» saves nothing and keeps the typed number (Management, 4 Dec 2026, #298).
+    const used = itemId ? realUsedOf(itemId) : 0;
+    if (itemId && value != null && used > value + 0.004) {
+      const go = await H.ask({ title: t('acc.lowCost', { used: money(used), typed: money(value) }), fields: [], ok: t('acc.lowCostSave'), cancel: t('acc.lowCostFix') });
+      if (!go) { el.focus(); return; }
+    }
     costSaving++;
     let saved = false;
     let reset = false;
@@ -640,6 +664,7 @@ window.AdminAccounts = (() => {
   async function saveShip() {
     const el = $('acc-ship-cost');
     if (!H.checkNum(el)) { el.reportValidity(); return 'error'; }
+    if (!(await sureOfCommas([el]))) return 'error';
     try {
       const st = await H.api('/api/admin/accounts/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: JSON.stringify({ shippingCost: Number(H.numValue($('acc-ship-cost'))) }) });
       acc.shipEdit = null;
@@ -863,6 +888,7 @@ window.AdminAccounts = (() => {
   const listed = (s) => (ar() ? String(s || '').replace(/ [·—] /g, '، ') : String(s || ''));
   async function saveDelivery() {
     for (const id of Object.values(DLVP)) if (!H.checkNum($(id))) return void $(id).reportValidity();
+    if (!(await sureOfCommas(Object.values(DLVP).map((id) => $(id))))) return;
     const body = Object.fromEntries(Object.entries(DLVP).map(([k, id]) => [k, Number(H.numValue($(id)))]));
     // (0 in "Free from" is free delivery on every order: said and asked first, in the page. QA #47.)
     if (body.freeOver === 0 && !(await H.ask({ title: t('acc.dlv.zeroTitle'), note: t('acc.dlv.zeroNote'), fields: [], ok: t('acc.dlv.zeroOk') }))) return;
@@ -1061,6 +1087,7 @@ window.AdminAccounts = (() => {
           [$('exp-date').value, $('exp-cat').value, $('exp-place').value] = keep;
           expCatNote();
         };
+        if (!(await sureOfCommas([$('exp-amount')]))) return;
         try {
           await H.api('/api/admin/expenses', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-lang': P().lang }, body: JSON.stringify({ date: $('exp-date').value, category: $('exp-cat').value, description: $('exp-desc').value, amount: Number(H.numValue($('exp-amount'))), ...($('exp-place').value ? { placeId: $('exp-place').value } : {}),
             // («التسويق» stage 3: an advertising expense's channel and campaign or influencer, picture m5.)

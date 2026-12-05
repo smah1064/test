@@ -71,8 +71,8 @@ test('a salary below zero is not approved', async () => {
   const ap = await call(`/api/admin/books/payroll/${month}/approve`, 'POST', {}, owner);
   assert.strictEqual(ap.status, 400, ap.text);
   assert.strictEqual(ap.json.code, 'payrollNegative');
-  // Put right: approved and paid.
-  assert.strictEqual((await call(`/api/admin/books/payroll/${month}`, 'PUT', { typed: {} }, owner)).status, 200);
+  // Put right (the deduction emptied: only the boxes sent change, #282 F1): approved and paid.
+  assert.strictEqual((await call(`/api/admin/books/payroll/${month}`, 'PUT', { typed: { [e.json.id]: { otherDeduct: '', otherWhy: '' } } }, owner)).status, 200);
   assert.strictEqual((await call(`/api/admin/books/payroll/${month}/approve`, 'POST', {}, owner)).status, 200);
 });
 

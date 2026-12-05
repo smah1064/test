@@ -39,12 +39,13 @@
     ready: { key: 'ready', title: 'sh.n.ready', hint: 'sh.n.readyHint', go: { tab: 'queue', at: 'gather' } },
     readyOps: { key: 'ready', title: 'sh.n.ready', hint: 'sh.n.readyHintOps', go: { tab: 'queue', at: 'gather' } },
     approvals: { key: 'approvals', title: 'sh.n.approvals', hint: 'sh.n.approvalsHint', go: { tab: 'approvals' } },
-    transfers: { key: 'transfers', title: 'sh.n.transfers', hint: 'sh.n.transfersHint', go: { tab: 'orders', pay: 'unpaid' }, look: 'urgent' },
-    houseBack: { key: 'houseBack', title: 'sh.n.houseBack', hint: 'sh.n.houseBackHint', go: { tab: 'queue' }, look: 'warn' },
-    houseLate: { key: 'houseLate', title: 'sh.n.houseLate', hint: 'sh.n.houseLateHint', go: { tab: 'housejobs' }, look: 'urgent' },
+    transfers: { key: 'transfers', title: 'sh.n.transfers', hint: 'sh.n.transfersHint', go: { tab: 'orders', pay: 'check' }, look: 'urgent' },
+    // (Opens «الإنتاج» with its filter «رجعت ومستنية الفحص» pressed and the first item in view: #283, Management 4 Dec.)
+    houseBack: { key: 'houseBack', title: 'sh.n.houseBack', hint: 'sh.n.houseBackHint', go: { tab: 'queue', qf: 'back' }, look: 'warn' },
+    houseLate: { key: 'houseLate', title: 'sh.n.houseLate', hint: 'sh.n.houseLateHint', go: { tab: 'housejobs', chip: 'late' }, look: 'urgent' },
     // (#123: a printer's day after the customer's; a sample photo waiting for our check. Shown only when there is one.)
-    houseAfterCustomer: { key: 'houseAfterCustomer', title: 'sh.n.houseAfterCustomer', hint: 'sh.n.houseAfterCustomerHint', go: { tab: 'housejobs' }, look: 'urgent', hideZero: true },
-    sampleArrived: { key: 'sampleArrived', title: 'sh.n.sampleArrived', hint: 'sh.n.sampleArrivedHint', go: { tab: 'housejobs' }, hideZero: true },
+    houseAfterCustomer: { key: 'houseAfterCustomer', title: 'sh.n.houseAfterCustomer', hint: 'sh.n.houseAfterCustomerHint', go: { tab: 'housejobs', chip: 'all' }, look: 'urgent', hideZero: true },
+    sampleArrived: { key: 'sampleArrived', title: 'sh.n.sampleArrived', hint: 'sh.n.sampleArrivedHint', go: { tab: 'housejobs', chip: 'sampleIn' }, hideZero: true },
     waitingItem: { key: 'waitingItem', title: 'sh.n.waitingItem', hint: 'sh.n.waitingItemHint', go: { tab: 'queue', at: 'gather' }, look: 'warn' },
     unpaid: { key: 'unpaidOrders', title: 'sh.n.unpaid', hint: 'sh.n.unpaidHint', go: { tab: 'orders', pay: 'unpaid' }, look: 'warn' },
     noCosts: { key: 'noCosts', title: 'sh.n.noCosts', hint: 'sh.n.noCostsHint', go: { tab: 'accounts' }, look: 'warn' },
@@ -60,9 +61,10 @@
     // Returned made pieces waiting for Management's decision: kept as ready-made, or waste (owner, 3 Dec, picture
     // docs/blanks-supplies/returns.html step 2). The cards themselves are in «الموافقات» (AdminWarehouseDecide).
     returnsWaiting: { key: 'returnsWaiting', title: 'sh.n.returnsWaiting', hint: 'sh.n.returnsWaitingHint', go: { tab: 'approvals' }, look: 'urgent', hideZero: true },
-    lowBlanks: { key: 'lowBlanks', title: 'sh.n.lowBlanks', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
-    lowSupplies: { key: 'lowSupplies', title: 'sh.n.lowSupplies', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn' },
-    lowPackaging: { key: 'lowPackaging', title: 'sh.n.lowPackaging', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, look: 'warn', hideZero: true },
+    // (Who can open «المخزن» goes there, not to the older «المخزون» with the three kinds mixed: #282 F17.)
+    lowBlanks: { key: 'lowBlanks', title: 'sh.n.lowBlanks', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, whGo: { tab: 'warehouse' }, look: 'warn' },
+    lowSupplies: { key: 'lowSupplies', title: 'sh.n.lowSupplies', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, whGo: { tab: 'warehouse' }, look: 'warn' },
+    lowPackaging: { key: 'lowPackaging', title: 'sh.n.lowPackaging', hint: 'sh.n.lowStockHint', go: { tab: 'materials', chip: 'low' }, whGo: { tab: 'warehouse' }, look: 'warn', hideZero: true },
     // Customers' problem reports about a delivered order (Get help, 29 Nov), for whoever sees the orders: every open one
     // (new and being looked at: issue #90), the line under it saying how many have waited more than a working day with
     // no reply («٢، واحدة فاتها يوم»). Shown only while there are some (`hideZero`); it opens «مشاكل العملاء»
@@ -102,7 +104,8 @@
     product: { icon: 'box', label: 'sh.q.product', go: { tab: 'products', at: 'new' } },
     member: { icon: 'team', label: 'sh.q.member', go: { tab: 'staff', at: 'add' } },
     film: { icon: 'film', label: 'sh.q.film', go: { tab: 'film' } },
-    house: { icon: 'building', label: 'sh.q.house', go: { tab: 'houses' } },
+    // («ابعت شغل لمطبعة أو ورشة»: sending is done from «الإنتاج», not from the list of printers and workshops: #282 F21.)
+    house: { icon: 'building', label: 'sh.q.house', go: { tab: 'queue' } },
     find: { icon: 'list', label: 'sh.q.find', go: { tab: 'orders', at: 'search' } },
     expense: { icon: 'plus', label: 'sh.q.expense', go: { tab: 'accounts', at: 'expense' } },
     couponTag: { icon: 'tag', label: 'sh.q.coupon', go: { tab: 'coupons', at: 'new' } },
@@ -112,11 +115,16 @@
   };
   const SETS = {
     // (Management also sees the finance warnings Finance sees: jobs without a price and materials running low.)
-    owner: { needs: ['review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'returnsWaiting', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging'], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    // (#289, approved design card 7: Management's «اليوم» has his decisions first as cards; the team's queues and the
+    // stock and money as one line each, in the order of the work. `needs` is the three together, in that order.)
+    owner: { decide: ['approvals', 'returnsWaiting'], team: ['fresh', 'transfers', 'review', 'toMake', 'sampleArrived', 'houseLate', 'houseAfterCustomer', 'houseBack', 'ready', 'late', 'problems'], stockMoney: ['lowBlanks', 'lowSupplies', 'lowPackaging', 'billsOverdue', 'jobsUnpriced'], needs: [], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
     operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'readyOps', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies', 'lowPackaging'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
     finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },
   };
+  SETS.owner.needs = [...SETS.owner.decide, ...SETS.owner.team, ...SETS.owner.stockMoney];
+  // A queue line's count is red when something is late or a problem (#289); the others neutral.
+  const RED_LINE = new Set(['houseLate', 'houseAfterCustomer', 'late', 'problems', 'billsOverdue'].map((k) => NEED[k].key));
   const count = (d, k) => (d.counts && Number.isInteger(d.counts[k]) ? num(d.counts[k]) : null);
   const money = (d, k) => (d.money && typeof d.money[k] === 'number' ? P().money(d.money[k]) : null);
 
@@ -125,6 +133,7 @@
     const list = roles && roles.includes('owner') ? ['owner'] : ['operations', 'finance', 'catalogue'].filter((r) => roles && roles.includes(r));
     const out = { needs: [], nums: [], quick: [] };
     for (const r of list) for (const k of Object.keys(out)) for (const x of SETS[r][k]) if (!out[k].includes(x)) out[k].push(x);
+    if (list[0] === 'owner') Object.assign(out, { decide: [...SETS.owner.decide], team: [...SETS.owner.team], stockMoney: [...SETS.owner.stockMoney] });
     return out;
   }
   // The quiet cards' fold: open or not, for this person (kept while Today is drawn again with new numbers).
@@ -199,7 +208,7 @@
       window.AdminProducts.preset(kind === 'product' ? { id: value } : kind === 'need' ? { need: value } : { filter: value });
     }, true);
   }
-  const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}`;
+  const goAttrs = (go) => `data-go="${esc(go.tab)}"${go.chip ? ` data-go-chip="${esc(go.chip)}"` : ''}${go.pay ? ` data-go-pay="${esc(go.pay)}"` : ''}${go.at ? ` data-go-at="${esc(go.at)}"` : ''}${go.qf ? ` data-go-qf="${esc(go.qf)}"` : ''}`;
 
   /** The day as people say it, in Cairo: «الأحد، ٢٩ نوفمبر ٢٠٢٦» / "Sunday 29 November 2026". */
   function dayText() {
@@ -282,7 +291,7 @@
     const name = d.name || (ctx.name || '');
     // Needs: the cards with something (in the set's order); the ones at 0 folded into one line under them.
     // (A card that is only for when there is something, e.g. customers' open problems, isn't drawn at 0.)
-    const cards = S.needs.map((k) => NEED[k]).filter((n) => d.counts && Number.isInteger(d.counts[n.key]) && can(n.go.tab) && !(n.hideZero && !(d.counts[n.key] > 0)));
+    const cards = S.needs.map((k) => NEED[k]).map((n) => (n.whGo && can(n.whGo.tab) ? { ...n, go: n.whGo } : n)).filter((n) => d.counts && Number.isInteger(d.counts[n.key]) && can(n.go.tab) && !(n.hideZero && !(d.counts[n.key] > 0)));
     const live = cards.filter((n) => d.counts[n.key] > 0);
     const zero = cards.filter((n) => !(d.counts[n.key] > 0));
     const needHtml = (n, odd) => {
@@ -290,12 +299,27 @@
       if (!(v > 0)) return `<div class="na-need zero" data-need="${esc(n.key)}"><span class="n" aria-hidden="true">✓</span><b>${esc(t(n.title))}</b><small>${esc(t('sh.nothingNow'))}</small></div>`;
       return `<button type="button" class="na-need ${n.look || ''}${odd ? ' odd' : ''}" data-need="${esc(n.key)}" ${goAttrs(n.go)}><span class="n">${esc(num(v))}</span><b>${esc(t(n.title))}</b><small>${esc(typeof n.hint === 'function' ? n.hint(d) : t(n.hint))}</small></button>`;
     };
-    const liveCards = live.map((n, i) => needHtml(n, live.length % 2 === 1 && i === live.length - 1)).join('');
+    // Management (#289): only his decisions are cards; each queue with something is one line (title, count, ‹) in its
+    // block, opening what its card opened; the hint lines are not shown on a line.
+    const lined = S.team ? new Set([...S.team, ...S.stockMoney].map((k) => NEED[k].key)) : new Set();
+    const lineHtml = (n) => {
+      const v = num(d.counts[n.key]);
+      const red = RED_LINE.has(n.key);
+      return `<button type="button" class="na-qline" data-need="${esc(n.key)}" ${goAttrs(n.go)} aria-label="${esc(`${t(n.title)}${P().lang === 'ar' ? '، ' : ', '}${v}`)}"><b>${esc(t(n.title))}</b><span class="na-tag${red ? ' red' : ''}" aria-hidden="true">${esc(v)}</span><span class="chev" aria-hidden="true">${P().lang === 'ar' ? '‹' : '›'}</span></button>`;
+    };
+    const block = (keys, title) => {
+      const rows = live.filter((n) => keys.some((k) => NEED[k].key === n.key)).sort((a, b) => keys.findIndex((k) => NEED[k].key === a.key) - keys.findIndex((k) => NEED[k].key === b.key));
+      return rows.length ? `<div class="na-qblock"><h2 class="na-h2">${esc(t(title))}</h2><div class="na-list na-qlines">${rows.map(lineHtml).join('')}</div></div>` : '';
+    };
+    const cardsLive = live.filter((n) => !lined.has(n.key));
+    const liveCards = cardsLive.map((n, i) => needHtml(n, cardsLive.length % 2 === 1 && i === cardsLive.length - 1)).join('');
     // The quiet ones: one line (a button) with their names; under it the cards themselves, shown while it is open.
     const who = (ctx.roles || []).join();
     if (fold.who !== who) Object.assign(fold, { open: false, who });
     const quiet = zero.length ? `<button type="button" class="na-allgood" data-quiet-toggle aria-expanded="${fold.open}" aria-controls="na-quiet"><span class="ok" aria-hidden="true">✓</span><span class="txt"><b>${esc(t('sh.allClear', { n: num(zero.length) }))}</b><small>${zero.map((n) => esc(t(n.title))).join(' · ')}</small></span><span class="chev" aria-hidden="true">${icon('down')}</span></button><div class="na-needs na-quiet" id="na-quiet" data-quiet${fold.open ? '' : ' hidden'}>${zero.map((n) => needHtml(n)).join('')}</div>` : '';
-    const needs = `${liveCards ? `<div class="na-needs">${liveCards}</div>` : ''}${quiet}`;
+    const needs = S.team ? `${liveCards ? `<div class="na-needs">${liveCards}</div>` : `<div class="na-needs"><div class="na-need zero" data-need-none><span class="n" aria-hidden="true">✓</span><b>${esc(t('sh.needsNone'))}</b></div></div>`}${quiet}`
+      : `${liveCards ? `<div class="na-needs">${liveCards}</div>` : ''}${quiet}`;
+    const lines = S.team ? `${block(S.team, 'sh.blk.team')}${block(S.stockMoney, 'sh.blk.stockMoney')}` : '';
     // (Catalogue's «الأرقام» card has the products and designs: «نظرة سريعة» doesn't say them again. 1 Dec.)
     const nums = S.nums.filter((k) => !(d.catalogue && (k === 'productsLive' || k === 'designs'))).map((k) => {
       const v = NUM[k].from(d);
@@ -341,6 +365,7 @@
       <div class="bk-today" data-bk-today><div data-bk-today-box hidden></div><div data-bk-today-slips hidden></div></div>
       ${numbers}
       ${needs ? `<div><h2 class="na-h2">${esc(t('sh.needs'))}</h2>${needs}</div>` : ''}
+      ${lines}
       ${nums ? `<div><h2 class="na-h2">${esc(t('sh.glance'))}</h2><div class="na-nums">${nums}</div></div>` : ''}
       ${left || quick ? `<div class="na-cols">${left || '<div></div>'}${quick ? `<div class="na-card"><h2 class="na-h2">${esc(t('sh.shortcuts'))}</h2><div class="na-quick">${quick}</div></div>` : ''}</div>` : ''}`;
     wire(box);

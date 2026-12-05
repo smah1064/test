@@ -788,7 +788,7 @@
         const status = document.getElementById('approve-status');
         status.classList.toggle('blocked', stuck.length > 0);
         status.innerHTML = stuck.length
-          ? `${esc(stuck.length === 1 ? t('checkout.blockedOne') : t('checkout.blockedMany', { n: POD.num(stuck.length) }))} <button type="button" class="link-btn" data-next-blocked>${esc(t('checkout.blockedGo'))}</button>`
+          ? `${esc(stuck.length === 1 ? t('checkout.blockedOne') : POD.plural('checkout.blocked', stuck.length))} <button type="button" class="link-btn" data-next-blocked>${esc(t('checkout.blockedGo'))}</button>`
           : failed ? `${esc(t('proof.loadFailed'))} <button type="button" class="link-btn" data-next-proof>${esc(t('checkout.approveGo'))}</button>` : '';
         document.querySelectorAll('[data-proof-for]').forEach((el) => {
           const ok = isApproved(el.dataset.proofFor);

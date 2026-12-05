@@ -628,11 +628,14 @@ window.AdminProblems = (() => {
     const item = p && p.item;
     if (!item || !isOpen(p) || !can('orders.work') || busy) return;
     const n = orderRef(p.orderNo);
-    const sure = await o.ask({ title: t('prb.remakeAsk', { item: P().tr(item.productName), n }), note: t('prb.remakeNote'), fields: [], ok: t('prb.remakeOk') });
+    // «على حساب مين؟» as in Production's redo (Management, 4 Dec 2026, #277 option A): the printer or workshop that made it
+    // (the default), or «علينا إحنا» for Management only.
+    const pays = o.paysField ? o.paysField((p.madeBy && p.madeBy.houseName) || '') : null;
+    const sure = await o.ask({ title: t('prb.remakeAsk', { item: P().tr(item.productName), n }), note: t('prb.remakeNote'), fields: pays ? [pays] : [], ok: t('prb.remakeOk') });
     if (!sure) return;
     await act(async () => {
       // (Back to Production; the first try's materials were spoiled: recorded as waste by the server.)
-      await send(`/api/admin/items/${enc(item.id)}`, 'PATCH', { status: 'queued', redoReason: redoReason(kindLabel(p.kind), p.note) });
+      await send(`/api/admin/items/${enc(item.id)}`, 'PATCH', { status: 'queued', redoReason: redoReason(kindLabel(p.kind), p.note), redoPays: sure.pays === 'us' ? 'us' : 'house' });
       await patchProblem(p, { status: 'solved', resolution: 'remade' });
     }, 'prb.done.remade');
   }
@@ -674,7 +677,7 @@ window.AdminProblems = (() => {
     if (!got) return;
     const amount = exactAmount(got.amount);
     // (The amount said once more before it is saved; "Cancel" at any step saves nothing.)
-    const sure = await o.ask({ title: t('ord.refundSure', { amount: money(amount), n }), fields: [], ok: t('ord.refundOk') });
+    const sure = await o.ask({ title: `${t('ord.refundSure', { amount: money(amount), n })}${p.emailsCustomer ? ` ${t('ord.refundEmailed')}` : ''}`, fields: [], ok: t('ord.refundOk') });
     if (!sure) return;
     await act(async () => {
       // (A team member's refund waits for Management: 202, thrown as "pending"; the report stays open until it's saved.)

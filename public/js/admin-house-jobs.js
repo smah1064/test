@@ -986,6 +986,8 @@ window.AdminHouseJobs = (() => {
     init,
     show,
     count,
+    /** Opened on this chip (from «اليوم»'s cards: #282 F19). */
+    chip(c) { S.chip = CHIPS.includes(c) ? c : 'all'; S.q = ''; drawnSig = ''; },
     onLang(isOpen) {
       badge();
       const box = root();

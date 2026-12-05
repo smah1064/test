@@ -143,6 +143,17 @@ test('Management only: employees, an advance, the month typed, approved and paid
   assert.strictEqual(put.status, 200, put.text);
   const m = put.json.lines.find((l) => l.employeeId === ids.mahmoud);
   assert.deepStrictEqual([m.units, m.base], [24, 6000]);
+  // #282 F1: a later save with one box only (the page came back to the month) keeps the others' saved boxes; an
+  // emptied box clears that box only.
+  const again = await call(`/api/admin/books/payroll/${month}`, 'PUT', { typed: { [ids.salma]: { otherDeduct: '50' } } }, owner);
+  assert.strictEqual(again.status, 200, again.text);
+  const line = (r, id) => r.json.lines.find((l) => l.employeeId === id);
+  assert.strictEqual(line(again, ids.mahmoud).units, 24, 'the days typed before are kept');
+  assert.strictEqual(line(again, ids.karim).extra, 500, 'the extra typed before is kept');
+  assert.strictEqual(line(again, ids.salma).otherDeduct, 50);
+  const cleared = await call(`/api/admin/books/payroll/${month}`, 'PUT', { typed: { [ids.salma]: { otherDeduct: '' } } }, owner);
+  assert.ok(!line(cleared, ids.salma).otherDeduct, 'emptied: cleared');
+  assert.strictEqual(line(cleared, ids.mahmoud).units, 24);
   assert.strictEqual((await call(`/api/admin/books/payroll/${month}/pay`, 'POST', { all: true }, owner)).json.code, 'payrollNotApproved');
   const ap = await call(`/api/admin/books/payroll/${month}/approve`, 'POST', {}, owner);
   assert.strictEqual(ap.status, 200, ap.text);

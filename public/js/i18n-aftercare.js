@@ -250,6 +250,9 @@
       if (!groups) return '';
       const sizes = (g) => g.lines.map((l) => {
         const label = l.size ? tr(l.size.label) : '';
+        // (A pack's label can end in a year or a binding, «نتيجة واحدة · ٢٠٢٧»: its count in words after it, never
+        // glued on as "2027×2". QA #276.)
+        if (this.isPackLine(l)) return `<span class="qty-size"><bdi>${esc(label)}</bdi><span class="qty-x">${esc(window.POD.lang === 'ar' ? '، ' : ' · ')}${esc(this.packCount(l))}</span></span>`;
         return `<span class="qty-size" dir="ltr">${label ? `<bdi>${esc(label)}</bdi>` : ''}<span class="qty-x">×${esc(num(l.qty))}</span></span>`;
       }).join(`<span class="qty-sep">${window.POD.lang === 'ar' ? '، ' : ' · '}</span>`); // (in Arabic "·" next to ١٢٣ looks like ٠)
       const rows = groups.map((g) => {
@@ -260,7 +263,8 @@
       const n = this.pieces(item);
       // Packs (100 cards × 2 + 1000 cards): the copies, never "3 pieces" (QA 25 Nov).
       const copies = window.POD.packCopies ? window.POD.packCopies(item.quantities) : null;
-      const total = this.isNameList(item) ? '' : `<span class="qty-total">${esc(copies != null ? window.POD.plural(window.POD.packWord ? window.POD.packWord(item.quantities) : 'qty.copies', copies) : this.piecesText(n))}</span>`;
+      const onePack = groups.length === 1 && groups[0].lines.length === 1 && this.isPackLine(groups[0].lines[0]);
+      const total = this.isNameList(item) || onePack ? '' : `<span class="qty-total">${esc(copies != null ? window.POD.plural(window.POD.packWord ? window.POD.packWord(item.quantities) : 'qty.copies', copies) : this.piecesText(n))}</span>`;
       return `<div class="qty-break${inline ? ' qty-inline' : ''}" aria-label="${esc(t('qty.breakdown'))}">${rows}${total}</div>`;
     },
     /** A free gift from Management (another copy of an item, price 0): the server sends `gift: { message }` on it. */
@@ -296,12 +300,27 @@
       }
       return parts.filter(Boolean).join(window.POD.lang === 'ar' ? '، ' : ' · ');
     },
-    /** The same as plain text (WhatsApp messages): "Black: S×2, M×5 / White: M×2". */
+    /** A quantity line of a pack (cards, calendars, booklets: its size says how many it holds). */
+    isPackLine(l) {
+      return Boolean(l && l.size && l.size.pack);
+    },
+    /** A pack line's count in words, as the cart says it («نسختين», "200 copies", «٣ قطع»). */
+    packCount(l) {
+      const P = window.POD;
+      return P.plural(P.packWord ? P.packWord([l]) : 'qty.copies', Number(l.qty) * (Number(l.size.copies) || 1));
+    },
+    /** Whether every quantity line already says its count in words (all packs): no pieces count is added after it. */
+    countsSaid(item) {
+      const groups = this.qtyGroups(item);
+      return Boolean(groups) && groups.every((g) => g.lines.every((l) => this.isPackLine(l)));
+    },
+    /** The same as plain text (WhatsApp messages): "Black: S×2, M×5 / White: M×2"; a pack: «نتيجة واحدة · ٢٠٢٧، نسختين». */
     qtyText(item) {
       const { tr, num } = window.POD;
       const groups = this.qtyGroups(item);
       if (!groups) return '';
-      return groups.map((g) => `${g.color ? tr(g.color.name) + ': ' : ''}${g.lines.map((l) => `${l.size ? tr(l.size.label) : ''}×${num(l.qty)}`).join(', ')}`).join(' / ');
+      const sep = window.POD.lang === 'ar' ? '، ' : ' · ';
+      return groups.map((g) => `${g.color ? tr(g.color.name) + ': ' : ''}${g.lines.map((l) => (this.isPackLine(l) ? `${l.size ? tr(l.size.label) : ''}${sep}${this.packCount(l)}` : `${l.size ? tr(l.size.label) : ''}×${num(l.qty)}`)).join(', ')}`).join(' / ');
     },
     /** One line per item that could not be copied, in the shopper's language. */
     skippedLines(skipped) {

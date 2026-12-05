@@ -8,6 +8,17 @@
 .apv-loading { margin: 0; }
 .apv-load-error { margin: 0 0 12px; }
 
+/* Management's page (#284): the team's requests, the returned pieces, the warehouse block and two folds, one under
+   the other; the chips show one group or all of them. */
+.apv-page, .apv-stack { display: grid; gap: 14px; min-width: 0; }
+.apv-page [hidden] { display: none; }
+.apv-h { margin-bottom: 10px; }
+.apv-fold > summary { list-style: none; color: var(--ink); }
+.apv-fold > summary::-webkit-details-marker { display: none; }
+.apv-fold > summary::after { content: "▾"; margin-inline-start: 8px; }
+.apv-fold[open] > summary::after { content: "▴"; }
+.apv-in { display: grid; gap: 12px; min-width: 0; }
+
 .apv-list { display: grid; gap: 12px; }
 .apv-card { display: grid; gap: 10px; min-width: 0; }
 .apv-card, .apv-card * { overflow-wrap: anywhere; min-width: 0; }
