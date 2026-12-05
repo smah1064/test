@@ -1264,8 +1264,8 @@
     const cell = (label, value, note = '') => `<div><small>${esc(label)}</small><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ''}</div>`;
     const facts = c.all ? '' : `<div class="sc-g">
       ${'price' in c && !noPrice ? cell(t('pr.s.price'), c.price === null ? '—' : esc(POD.money(c.price)), c.price === null ? t('pr.s.noPrice') : c.unitPrice ? `${POD.num(c.pieces)} × ${POD.money(c.unitPrice)}` : '') : ''}
-      ${cell(t('pr.s.out'), esc(c.out ? t('pr.s.jobs', { n: POD.num(c.out) }) : t('pr.s.noJobs')))}
-      ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? t('pr.s.onTimeOf', { n: POD.num(c.timed) }) : '')}
+      ${cell(t('pr.s.out'), esc(c.out ? POD.plural('pr.s.jobs', c.out) : t('pr.s.noJobs')))}
+      ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? POD.plural('pr.s.onTimeOf', c.timed) : '')}
       ${cell(t('pr.s.last'), esc(c.lastAt ? day(String(c.lastAt).slice(0, 10)) : t('pr.s.never')))}
     </div>`;
     return `<label class="sc" data-send-card="${esc(c.id)}"><input type="radio" name="${esc(name)}" ${attr} value="${esc(c.id)}"${on ? ' checked' : ''}>
@@ -1451,7 +1451,7 @@
       : orders.length <= 3 ? esc(t(orders.length === 2 ? 'pq.pick.orders.two' : 'pq.pick.orders.few', { n: POD.num(orders.length), list: '\u0001' })).replace('\u0001', orders.map((x) => `<bdi>${esc(x)}</bdi>`).join(esc(SEP())))
         : esc(POD.plural('q.orders', orders.length));
     const house = findHouse(ps.houseId);
-    const row = (i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span>${many ? '' : `<span class="na-sku">${esc(i.orderNumber)}</span>`}</div>`;
+    const row = (i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), countText(i)].filter(Boolean).join(SEP()))}</small></span>${many ? '' : `<span class="na-sku">${esc(i.orderNumber)}</span>`}</div>`;
     // (One group per order: its number and ticked pieces, then its express tag or its customer's day.)
     const group = (num, k) => {
       const mine = ps.items.filter((i) => i.orderNumber === num);
