@@ -69,3 +69,6 @@ Not fixed: none. 14 (b03 busy) left as accepted; 15 to 22 are build-file or shee
 - Finding 4: English `black.help.print` is "Black printed on white card. Any design works. The cut edges may show a thin white line." Redrawn: b00-en, b01a-en. The old line is not in any other picture or script (searched `mock/c-*.js`).
 - Finding 5: b04a ar/en: the name is in the shine mask again (glossed like b03 and b04b); one band crosses it (AR centre .74, EN .56, width 10%, core 70%). Over white ink it hardly shows, as the finding expects; the border and logo disc still carry the glints.
 - Finding 7: b04b spec rows: «الورق: أسود مطفي» / "Paper: Matte black" (the item's own name), lamination row «السلوفان» / "Lamination". Full frame and the four crops redrawn.
+
+## Ruling 30 (Management: no help line under the paper choices)
+b01a ar/en redrawn: only the name line with the price and the four swatches; the sheet closes up under the swatches. `black.help.print` is shown nowhere else in a customer's screen (only b00, which is an explaining picture).
