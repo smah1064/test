@@ -90,7 +90,7 @@ f. **The maker's photo message follows the copies rule too** (the UX designer's 
    with its size in the bracket, copies added only when more than 1: «٧ (١٠ × ١٥ سم)، ١٢ (١٣ × ١٨ سم)»; with two
    copies «١٢ (١٣ × ١٨ سم، نسختين)». No «×١». r26's photo messages are re-shot.
 
-## 22. After the build note's check (handoff-check.md: ready with fixes, 17 points; 5 Dec 2026, 19:50 Cairo time)
+## 22. After the build note's check (handoff-check.md: ready with fixes, 17 points; 5 Dec 2026, 19:41 Cairo time)
 
 a. **Fix 1:** yes. One sentence: an item with a names list (`item.merge`) or a photo set (`kind: 'photoset'`) gets
    no counters and no `pieces` until R2's note; today's flow stays for them.
