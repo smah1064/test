@@ -132,7 +132,7 @@ c. A mixed order (a letterhead and a black folder): the order page keeps the pri
    file; f50 stays.
 d. f37 is not re-shot (not a key screen).
 
-## 30. The preview on white after three more rounds (6 Dec 2026, about 02:15 Cairo time)
+## 30. The preview on white after three more rounds (6 Dec 2026, about 01:40 Cairo time)
 
 a. The design-system specialist's new look (ds-check-customer.md section 9 and 9.1) stands: the sheet falls to a
    soft grey under the light, the foot band and the silver line swing with it, the gold logo reads. I looked at
@@ -145,7 +145,7 @@ c. Tuning the drawing stops here. The sheet says honestly that this is a drawing
    file carries section 9's rules and says that a real 3D scene must give a true shine, not this drawing's band.
 d. f19 is not re-shot; its light places are re-chosen in the build (section 9.1).
 
-## 31. After the final review (`qa-final.md`: pass with fixes; 6 Dec 2026, about 03:40 Cairo time)
+## 31. After the final review (`qa-final.md`: pass with fixes; 6 Dec 2026, 01:50 Cairo time)
 
 a. The four must-fix rows are fixed and re-shot before Management sees anything (rows 1 to 4).
 b. Fixed in the same round, because they are on his sheet: rows 5 (the band's close-up centred; a close-up of the
