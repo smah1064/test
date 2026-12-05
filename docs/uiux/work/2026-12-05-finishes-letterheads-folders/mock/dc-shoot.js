@@ -286,9 +286,10 @@ const KINDS = {
       });
     }
     await whole(page);
+    // framed on the order: the page's own figures above it are the local copy's, not the sample's
     const box = f.w < 500 ? '.acc-oitem.open' : '.acc-costs';
-    const from = f.w < 500 ? '.acc-oitem.open' : await page.evaluate((id) => { const b = document.querySelector('[data-acc-order="' + id + '"]'); const tr = b && b.closest('tr'); if (tr) { tr.setAttribute('data-dc-row', '1'); return '[data-dc-row]'; } return '.acc-costs'; }, orderId);
-    await save(page, name(f), { need: ['[data-d="finish-costs"]', '[data-d="finish-part"]'], clipTo: { from, to: box, pad: 20 } });
+    const from = f.w < 500 ? '.acc-oitem.open' : await page.evaluate((id) => { const b = document.querySelector('[data-acc-order="' + id + '"]'); const tb = b && b.closest('table'); if (tb) { tb.setAttribute('data-dc-table', '1'); return '[data-dc-table]'; } return '.acc-costs'; }, orderId);
+    await save(page, name(f), { need: ['[data-d="finish-costs"]', '[data-d="finish-part"]'], clipTo: { from, to: box, pad: 8 } });
     await page.context().close();
   },
   /** Al Nour's jobs: the rows, and item A's job dialog with its lines. */

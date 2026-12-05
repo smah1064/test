@@ -24,9 +24,14 @@
 /* ---- (e) the fold «تكلفة التشطيبات» under an item's line in the order's cost box ---- */
 .dc-cost-fold { font-size: 14.5px; font-weight: 400; }
 .dc-cost-fold > summary { font-size: 14.5px; }
+/* the fold's arrow, right after its title: the job card's own (`.na-panel details.na-fold > summary::after`, admin-orders.css),
+   which a bare details.na-fold outside the side panel does not have yet (known gap, notes-dc.md) */
+.dc-cost-fold > summary::after { content: "\25BE"; margin-inline-start: 8px; color: var(--ink-2); }
+.dc-cost-fold[open] > summary::after { content: "\25B4"; }
 .dc-cost-fold .dc-none { margin: 0; }
 /* the amount is the line's own figure: the page's ink, one unbroken run, at the line's end */
-.dc-cost-lines .pl-end { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+/* amounts sit at the line's end in both directions (the check's ruling 27), also when the end slot drops under the name */
+.dc-cost-lines .pl-end { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; margin-inline-start: auto; }
 .dc-cost-lines .dc-amt { color: var(--ink); font-weight: 600; white-space: nowrap; }
 .dc-cost-lines .link-btn { min-height: 40px; }
 @media (max-width: 999px) { .dc-cost-lines .link-btn { min-height: 44px; } }

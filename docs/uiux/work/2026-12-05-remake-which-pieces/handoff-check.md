@@ -454,3 +454,44 @@ One figure has no place cited and I could not place it at first: Part B "Server"
 - Numbering continues and nothing collides: Part A parts 1–10, "Server" 1–6, readings 1–6, tests 1–21, open points 1–8; Part B "Server" 7–15, readings 7–11, tests 22–38, open points 9–15. The first note's own numbers that the second cites (its parts 1–11, "Server" 1–9, tests 1–31, open points 1–15) exist as cited.
 - The two refusals (ruling 28b) read the same as the posted note: 409 `remakePieces` → `remake.refused`, 409 `remakeStillOut` → `remake.stillOut`, told apart by the running remake's pieces; Part B says `remakeStillOut` never comes from the two dialogs.
 - `badRequest` for a request with no `redoPieces` from an old tab: same in both.
+
+## More that was compared (points 1 and 3)
+
+- The note's 43 table rows against the mock's own word table (`mock/pieces-shared.js:99-118`, `mock/g-r26.js:17-23`, `mock/g-r30.js`): equal letter for letter, Arabic and English. `help.namesGone` is in the spec's table only (no frame). `remake.rowTicks`, `T.redoNames` and `T.redoPhotos` are drawn as filled-in samples, and the samples equal the note's.
+- Today's words Part B says are untouched (`hj.bad.*`, `plan.redo*`, `house.redo`, `house.redoAsk`, `house.pays*`) equal `public/js/i18n.js` and `public/js/i18n-admin-house-jobs.js` as they stand.
+- The names files' other brackets («(PDF بعلامات القص)», «(ZIP، ملف PDF لكل اسم)», «(قائمة CSV)», «(الأسماء بس، ZIP صور PNG)») equal `src/app.js:12040-12041`.
+- The passive lines (ruling 28 a) are the first note's words letter for letter: `help.again.lineMaking`, `help.again.makingMany`, `track.now.againMakingMany`, the answer e-mail and the shipped e-mail. The active words stay only where the card and the pictures are quoted (card step 6, `r23`), and both places say so ((f); "Pictures that differ" 11).
+- Every cross-reference to the first note holds as posted: its part 6 points 6 and 7, parts 7 to 11, "Server" points 2, 4 (second line), 6, 8 and 9, reading 5, tests 3, 21 and 30, open points 5, 6, 8, 9, 10, 12, 13, 14 and 15, "Changed since the pictures" (b), and the second line of "Approved, not in this note" (the one Part B lifts).
+- `qa-verdict-r2.md` (15 issues, re-confirmed pass), `qa-verdict-r30.md` (3 issues, re-confirmed pass) and `ds-consistency.md` (R2 frames; r30–r38): each fix that touches the build is in the note (the copies rule; «أسماء»; the pre-fill and "starts at 1"; the names gap; names never break mid-name; «، » between Arabic names in an English line; «شيل الكل» in `--ink`; her note in `.help-about`; «كلهم» on photos gives every copy; the three families of titles; the charge line only with the pieces field; the hint hidden in A for a plan's job; the "Not drawn" list).
+- The frames `r29-noneend-ar-360` and `r30-ar-360` were opened to settle two points below.
+- The date and time of the first note's posting (6 Dec 2026, 00:12 Cairo time) is as `owner-answers.md:39` records it. The `remake.stillOut` answer (6 Dec, 00:00) is as recorded.
+
+## Scans (point 4)
+
+Both parts: the only placeholder is "Management's OK to send" (part 2 points to part 1). No links, e-mail addresses, phone numbers, keys or sign-in words. The only order number is the made-up POD-1003. «مورد» appears only in the wording rule; no plain «خامات»; no «محل»; no cash on delivery; nothing made in house or ahead of an order; no «·» beside Arabic digits; «أسامي» only in "never «أسامي»". No customer line says we make it, in either language, outside the quoted card and the descriptions of `r23`.
+
+## Must-fixes (two, one clause each; both also in `handoff-r2-1.md`)
+
+**M1. "States and edge cases", row "Nothing ticked": the step's sentence is said two ways.**
+- What is wrong: the row says "The step: `remake.noneNames` / `remake.nonePhotos`; the button keeps «اعملها تاني» and pressing it shows the same sentence (`r29-none`)". "The same sentence" reads as `remake.noneNames`. Part 6 point 6 says the press shows `help.pickNames` / `help.pickPhotos` above the buttons, and that is what is drawn: in `r29-noneend-ar-360` the note line reads «لسه ما اخترتش ولا اسم من ٦٠» and the red line above the buttons reads «اختار اسم واحد على الأقل.» (`mock/g-r2.js:47`).
+- It should say: "The step: the note reads `remake.noneNames` / `remake.nonePhotos`; the button keeps «اعملها تاني»; pressing it shows `help.pickNames` / `help.pickPhotos` above the buttons and the dialog stays open (`r29-none`, `r29-noneend`)".
+
+**M2. Part 2 (her form), "States", first line: "with today's retry" names something that does not exist.**
+- What is wrong: "`help.namesGone` … in the field's place with today's retry". Her sheet has no retry for a list today. Its only retry is for a photo that failed to upload (`help.retryOne` «ابعت الصورة تاني», `help.retryMany`, `public/js/i18n-help.js:68-69`, used at `:308`). The spec's row says "`help.namesGone` … + «حاول تاني»" (`ux-spec.md:500`) and gives no key for a button; the sentence itself already ends «حاول تاني.».
+- It should say one of two things, and say it is ours and not drawn: (a) no button: "in the field's place; picking the item again asks for the list again" (no new word; my recommendation); or (b) a button, with its own key and words, which then joins the list of words Management has not seen. The same line is needed for Management's step (part 6 "States": "the button is off"): say how the team tries again (closing and opening the step).
+
+## Should-fixes
+
+**S1. Part 3, the tracking-line table: the one passive line with no mark at its own place.** The rows «القطع الجديدة بتتعمل (اسمين)» … are passive (ruling 28 a) and (f) names the key, but the table itself carries no mark, while the item's line and the answer e-mail beside it do ("passive: (f) above"). The spec's "Settled for the build note" still shows the active «بنعمل القطع الجديدة (اسمين)» for these rows. Add "(passive: (f) above; the spec's example is the earlier active form)" to the table's lead.
+
+**S2. "Server" point 1: the refusal of her pick has no name.** It says "Refused with 400" and that the sentence carries the words of `help.pickNames` / `help.pickPhotos`, "as `problemPieces` carries its words in the first note". Say whether the answer is the first note's `problemPieces` with these words for a names list or a photo set, or a new answer whose name is the main chat's. As written the main chat cannot tell.
+
+**S3. Part B, "Server" point 13 and the "States" row "The biggest case": "80 lines" has no place and no "not drawn".** It is true: `src/app.js:2199` refuses more than 80 quantity lines (`qtyBad`). Add that place to point 13 (every other figure in the note has one). In "States", say the case is not drawn at 80: the frames show the 23-shirt order's 10 lines (`r32-top`, `r37-top`), and the spec's section 12.4 has no such row.
+
+**S4. Part B, "Pictures", first paragraph: "each frame carries the caption «لو ده حصل في أول فحص» … outside the screen".** No frame carries it (`r30-ar-360` opened; `notes-G.md:264`: "for the card writer, not drawn in the frame"). It is on the card, once (`cards-r1b.md`, the "After" line and the sheet builder's caption line). Say: "the frames carry no caption; the card and its sheet say «لو ده حصل في أول فحص» / “If this happened at the first check”". Point 7 below it ("The caption is not part of any screen") then stands.
+
+**S5. Part 6 point 4 and part 9: the brackets round the list are the field's, not a key's.** «هتتعمل تاني: اسمين من ٦٠ (منى سامي، يوسف عادل)» is given as `remake.total`, whose words (the first note's) end at «من {of}». Add "the list follows in brackets, added by the field (`listOf`, `mock/pieces-shared.js`), as drawn". The same for `remake.totalRemade` in part 9.
+
+**S6. Sizes after the fixes.** Part A has 1,473 bytes to spare under 62,000. The filled OK line adds about 115 bytes over the placeholder (the first note's was 189 bytes), and M1, M2, S1, S2 and S5 add a few hundred more. Count Part A again after the edits, characters and bytes.
+
+Nothing else: no claim of a new yes for cards-r1b; nothing approved is left out; nothing unapproved is given as approved.

@@ -36,3 +36,9 @@ body.db-wa { margin: 0; background: #efeae2; color: #111b21; font-family: "Cairo
 /* room for the ring inside the scrolling line (a phone's one line clips an outside ring) */
 .db-fin .na-chips { padding: 4px; margin: -4px -4px 4px; }
 .na-chip.db-focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ---- the plan editor (5.2): the passes' row and the "in other steps" line take the step's full width, under today's
+   «على:» row; the chips are today's label.check-chip of the plan editor (its own rules: 40 px, 44 px at <= 999 px) ---- */
+dialog.plan-dlg .db-ed-passes { flex: 1 1 100%; }
+dialog.plan-dlg .db-ed-else { flex: 1 1 100%; margin: 0; }
+dialog.plan-dlg .plan-ed-step:has(.db-ed-passes) { padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }

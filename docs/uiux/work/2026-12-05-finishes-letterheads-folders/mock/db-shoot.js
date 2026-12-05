@@ -159,6 +159,111 @@ async function shootReview(browser, f) {
   await page.context().close();
 }
 
+// ---------- the plan card, its editor, and the problem form (5, 10.1): today's real job card ----------
+const OWN_JOB = ['da.css', 'da-frames.js', 'db.css', 'db-frames.js'];   // (da-: dashboard Lot A's own additions to the job card, linked, not copied)
+const houses = () => L.seed().houses;
+const day = (n) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+/** Item A's plans (5.2; question M1): who does what in each step. Passes in the order of work. */
+const PLANS = {
+  two: [{ kind: 'paper', maker: 'alnour', passes: ['spotuv', 'raisedgloss', 'raisedfoil-gold', 'raisedfoil-silver'] }, { kind: 'finishes', maker: 'alsalam', passes: ['hotfoil-holo'] }],
+  three: [{ kind: 'paper', maker: 'alnour', passes: ['spotuv', 'raisedgloss'] }, { kind: 'finishes', maker: 'alnour', passes: ['raisedfoil-gold', 'raisedfoil-silver'] }, { kind: 'finishes', maker: 'alsalam', passes: ['hotfoil-holo'] }]
+};
+const findItem = (json, it) => ['waiting', 'printing', 'back'].flatMap((k) => json[k] || []).find((x) => String(x.orderNumber).endsWith(String(it.no)) && x.productId === it.product);
+const houseOf = (id, lang, state) => ({ state: state === 'back' ? 'back' : 'out', step: state === 'back' ? 'back' : 'sent', houseId: houses()[id], houseName: L.D.makers[id].name[lang === 'en' ? 0 : 1],
+  at: new Date(Date.now() - 4 * 864e5).toISOString(), backAt: state === 'back' ? new Date().toISOString() : null, due: day(state === 'back' ? 0 : 3), needsSample: false });
+/**
+ * The item's answer with a plan in it (the local copy has no such plan; nothing is saved on it). f.plan: { steps: 'two' | 'three',
+ * states: one a step: 'done' (back and checked) | 'back' (back, waiting for its check) | 'sent' | 'ready' | 'wait' }.
+ * Today's own step kind stands in for «تشطيبات» (no such kind exists yet); the page's words for it are put in by DB.planCard.
+ */
+const withPlan = (f) => (url, json) => {
+  if (!/\/api\/admin\/queue/.test(url)) return;
+  const item = findItem(json, f.it);
+  if (!item) return;
+  const steps = PLANS[f.plan.steps];
+  const sug = (item.planSuggest && item.planSuggest.parts && item.planSuggest.parts[0]) || {};
+  const side = ((item.sides || [])[0] || {}).id || 'front';
+  item.house = null;
+  item.plan = {
+    done: false,
+    parts: [Object.assign({ id: 'A', lines: [{ key: 0, qty: 1 }], pieces: 1, show: [{ size: item.size, color: item.color, qty: 1 }] }, sug, { id: 'A' })],
+    steps: steps.map((st, i) => ({ id: 's' + (i + 1), process: 'paper', sides: [side] })),
+    jobs: steps.map((st, i) => {
+      const s = f.plan.states[i];
+      return { id: 's' + (i + 1) + ':A', step: 's' + (i + 1), part: 'A', done: s === 'done', canSend: s === 'ready', house: s === 'back' || s === 'sent' ? houseOf(st.maker, f.lang, s) : null,
+        trips: s === 'done' ? [{ houseName: L.D.makers[st.maker].name[f.lang === 'en' ? 0 : 1] }] : [] };
+    })
+  };
+  if (process.env.DB_SAY) console.log(JSON.stringify(item.planSuggest), JSON.stringify(item.sides));
+};
+/** The item back from its maker, waiting for its check (today's own state; as dashboard Lot A's frames d49 to d51). */
+const backFrom = (f) => (url, json) => {
+  if (!/\/api\/admin\/queue/.test(url)) return;
+  const item = findItem(json, f.it);
+  if (!item) return;
+  item.house = houseOf('alnour', f.lang, 'back');
+  json.waiting = (json.waiting || []).filter((x) => x !== item);
+  json.back = [item].concat((json.back || []).filter((x) => x !== item));
+};
+/** #337's who-pays words for an item with no blank of ours (its own table: handoff-2-management.md), read from its file. */
+function noBlankWords(lang) {
+  const md = fs.readFileSync(path.join(L.HERE, '..', '..', '2026-12-05-remake-which-pieces', 'handoff-2-management.md'), 'utf8');
+  const row = md.split('\n').find((l) => /^\| `house\.paysHouseNoBlank`/.test(l));
+  if (!row) throw new Error('house.paysHouseNoBlank is not in #337\'s words table');
+  const cells = row.split('|').map((c) => c.trim());
+  return cells[lang === 'en' ? 2 : 3];
+}
+/** The dialog whole in one picture (the viewport grown until it does not scroll), or the true phone screen. */
+async function fitDialog(page, sel, min) {
+  for (let i = 0; i < 3; i++) {
+    const need = await page.evaluate((sel) => { const g = document.querySelector(sel); g.scrollTop = 0; return Math.ceil(g.scrollHeight + (window.innerHeight - g.clientHeight)); }, sel);
+    await page.setViewportSize({ width: page.w, height: Math.max(need, min || 0) });
+    await page.waitForTimeout(150);
+  }
+}
+async function shootJob(browser, f) {
+  const patch = f.kind === 'problem' ? backFrom(f) : f.plan ? withPlan(f) : undefined;
+  const page = await L.open(browser, { lang: f.lang, w: f.w, role: f.role, patch });
+  const id = await L.openJob(page, f.it.no, f.it.product);
+  await L.inject(page, OWN_JOB);
+  await page.addStyleTag({ path: path.join(L.HERE, '..', '..', '2026-12-05-remake-which-pieces', 'mock', 'pieces-shared.css') });   // (#337's dialog rule, linked)
+  await L.freeze(page);
+  await page.evaluate(([no, key]) => window.DA.job(no, key, {}), [f.it.no, f.it.key]);
+  if (f.plan) await page.evaluate((steps) => window.DB.planCard(steps), PLANS[f.plan.steps]);
+  if (f.kind === 'plan') {
+    await L.focusOn(page, '.plan-card');
+    await save(page, name(f), { need: f.plan ? ['.plan-card .plan-step[data-d]'] : ['.plan-card [data-d]'] });
+    return page.context().close();
+  }
+  if (f.kind === 'editor') {
+    await page.evaluate(() => document.querySelector('#na-panel [data-plan-edit][data-plan-mode="edit"]').click());
+    await page.waitForSelector('dialog.plan-dlg[open]');
+    await page.evaluate((o) => window.DB.planEditor(o), f.editor);
+    if (f.focus) {
+      // the dashboard's ring on a pass chip (a real keyboard focus: Tab from the control before it)
+      await page.evaluate((p) => { const x = document.querySelector('dialog.plan-dlg [data-db-pass][value="' + p + '"]'); const all = [...document.querySelectorAll('dialog.plan-dlg select, dialog.plan-dlg input, dialog.plan-dlg button')]; all[all.indexOf(x) - 1].focus(); }, f.focus);
+      await page.keyboard.press('Tab');
+    } else await page.evaluate(() => document.activeElement && document.activeElement.blur());
+    await fitDialog(page, 'dialog.plan-dlg');
+    await save(page, name(f), { need: ['dialog.plan-dlg .db-ed-passes label.check-chip'].concat(f.editor.left ? ['dialog.plan-dlg [data-pe-msg]:not([hidden])'] : []) });
+    return page.context().close();
+  }
+  // the problem form
+  if (f.plan) await page.evaluate(() => document.querySelector('#na-panel [data-plan-redo]').click());
+  else await page.evaluate((id) => document.querySelector('#na-panel [data-redo][data-item="' + id + '"]').click(), id);
+  await page.waitForSelector('dialog.ask-form[open]');
+  await page.evaluate((o) => window.DB.problem(o), Object.assign({ orderNo: f.it.no, key: f.it.key, noBlank: noBlankWords(f.lang) }, f.problem));
+  await fitDialog(page, 'dialog.ask-form', 640);
+  await save(page, name(f), { need: ['dialog.ask-form fieldset.ask-checks label.check-chip'] });
+  if (f.screen) {
+    // the true screen of a small phone (640 px high): the dialog keeps to it and scrolls, its two buttons at its foot
+    await page.setViewportSize({ width: page.w, height: 640 });
+    await page.waitForTimeout(200);
+    await save(page, name(f, '-screen'), {});
+  }
+  await page.context().close();
+}
+
 // ---------- the frames ----------
 const FRAMES = [
   // (a) the message to the maker
@@ -175,12 +280,28 @@ const FRAMES = [
   { id: 'd30', lang: 'ar', w: 360, role: 'ops', kind: 'review', it: A, states: [{ o: { state: 'loading' }, as: '-1-loading' }, { o: { state: 'failed' }, as: '-2-failed' }] },
   { id: 'd31', lang: 'ar', w: 360, role: 'ops', kind: 'review-list', it: A },
   // drawn last: they depend on question M1 (a finish done at a second workshop), drawn as the spec recommends (rulings 7 and 9)
-  { id: 'd23', lang: 'ar', w: 360, kind: 'message', it: A, msg: 'S2-ar', step: { n: 2, of: 2, passes: ['hotfoil-holo'] }, m1: true }
+  // (g) the problem form on #337's dialog
+  { id: 'd52', lang: 'ar', w: 360, role: 'mgmt', kind: 'problem', it: A, problem: { on: ['raisedfoil-gold', 'cut'] }, screen: true },
+  // drawn last: they depend on question M1 (a finish done at a second workshop), drawn as the spec recommends (rulings 7 and 9)
+  { id: 'd18', lang: 'ar', w: 360, role: 'ops', kind: 'plan', it: A, m1: true },
+  { id: 'd19', lang: 'ar', w: 1366, role: 'ops', kind: 'plan', it: A, plan: { steps: 'two', states: ['done', 'ready'] }, m1: true },
+  { id: 'd20', lang: 'ar', w: 360, role: 'ops', kind: 'editor', it: A, plan: { steps: 'two', states: ['ready', 'wait'] }, m1: true,
+    editor: { steps: [{ kind: 'paper', on: PLANS.two[0].passes, free: ['hotfoil-holo'] }, { kind: 'finishes', on: [], free: ['hotfoil-holo'] }], left: ['hotfoil-holo'] } },
+  { id: 'd21', lang: 'en', w: 360, role: 'ops', kind: 'editor', it: A, plan: { steps: 'two', states: ['ready', 'wait'] }, m1: true, focus: 'hotfoil-holo',
+    editor: { steps: [{ kind: 'paper', on: PLANS.two[0].passes }, { kind: 'finishes', on: ['hotfoil-holo'] }] } },
+  { id: 'd23', lang: 'ar', w: 360, kind: 'message', it: A, msg: 'S2-ar', step: { n: 2, of: 2, passes: ['hotfoil-holo'] }, m1: true },
+  { id: 'd56', lang: 'ar', w: 360, role: 'ops', kind: 'plan', it: A, plan: { steps: 'two', states: ['done', 'ready'] }, m1: true },
+  { id: 'd59', lang: 'ar', w: 360, role: 'ops', kind: 'plan', it: A, plan: { steps: 'three', states: ['done', 'sent', 'wait'] }, m1: true },
+  { id: 'd53', lang: 'ar', w: 360, role: 'ops', kind: 'problem', it: A, plan: { steps: 'two', states: ['done', 'back'] }, m1: true,
+    problem: { step: { n: 2, passes: ['hotfoil-holo'], print: false, last: true }, scope: 'all', error: true } },
+  { id: 'd54', lang: 'en', w: 360, role: 'ops', kind: 'problem', it: A, plan: { steps: 'two', states: ['done', 'back'] }, m1: true,
+    problem: { step: { n: 2, passes: ['hotfoil-holo'], print: false, last: true }, scope: 'all', on: ['hotfoil-holo'] } }
 ];
 
 async function shoot(browser, f) {
   if (f.kind === 'message') return shootMessage(browser, f);
   if (f.kind === 'review' || f.kind === 'review-list') return shootReview(browser, f);
+  if (f.kind === 'plan' || f.kind === 'editor' || f.kind === 'problem') return shootJob(browser, f);
   throw new Error('no such kind: ' + f.kind);
 }
 
