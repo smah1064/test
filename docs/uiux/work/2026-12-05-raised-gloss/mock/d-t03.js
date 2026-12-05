@@ -19,7 +19,7 @@ const T = {
       await P.inject(page);
       await page.evaluate(({ t, fr }) => {
         const lang0 = document.documentElement.lang === 'ar' ? 'ar' : 'en';
-        const walk = (n) => { if (n.nodeType === 3) { n.textContent = n.textContent.replace(/(٢٢٥|225)/g, lang0 === 'ar' ? '٥٠٥' : '505').replace(/(١٥٠|150)/g, lang0 === 'ar' ? '٤٣٠' : '430'); } else [...n.childNodes].forEach(walk); };
+        const walk = (n) => { if (n.nodeType === 3) { n.textContent = n.textContent.replace(/(٢٢٥|225)/g, lang0 === 'ar' ? '٥٠٥' : '505').replace(/(١٥٠|150)/g, lang0 === 'ar' ? '٤٣٠' : '430').replace(/1005/g, '1003'); } else [...n.childNodes].forEach(walk); };
         walk(document.querySelector('main'));
         // no tracking card, no order actions, no delivery line with a date (ruling 19)
         ['.track-card', '.order-actions', '.dlv-top'].forEach((s) => { const e = document.querySelector(s); if (e) e.style.display = 'none'; });

@@ -27,10 +27,10 @@ const L_BASE='http://localhost:4493';const lang=process.argv[3],which=process.ar
     await p.evaluate(()=>{const s=document.getElementById('pv-spin');if(s&&s.checked)s.click();});await p.waitForTimeout(700);
     await p.evaluate((t)=>{const h=document.getElementById('pv-hint');h.textContent=t;h.classList.add('gloss-pv-note');},W.blackPv);
     await p.waitForTimeout(400);
-    const mask=await p.evaluate(()=>G.glossMask(['logo'],4));
+    const mask=await p.evaluate(()=>G.glossMask(['name','logo'],4));
     const {q,n}=await quadOf(p,2);console.log('quad',JSON.stringify(q),n);
     await p.screenshot({path:out.replace('.png','-raw.png')});
-    await p.evaluate(({q,mask,lang})=>{G.cardLayer({quad:q,mask,mode:'sheen',W:360,H:220,bands:[{c:.70,w:.10},{c:.20,w:.10}]});},{q,mask,lang});
+    await p.evaluate(({q,mask,lang})=>{G.cardLayer({quad:q,mask,mode:'sheen',W:360,H:220,bands:[{c:lang==='ar'?.74:.56,w:.10},{c:.20,w:.10}]});},{q,mask,lang});
     await p.waitForTimeout(300);
     await p.screenshot({path:out});
   }
@@ -92,7 +92,7 @@ const L_BASE='http://localhost:4493';const lang=process.argv[3],which=process.ar
       first.querySelector('input').checked=true;second.querySelector('input').checked=true;
       const fe=document.getElementById('form-err');if(fe)box.after(fe);
       window.scrollTo(0,0);
-    },{V,W:{glossProof:W.glossProof,viewArt:W.viewArt,viewOnly:W.viewOnly,viewOver:W.viewOver,blackEdge:W.blackEdge,ok2:W.ok2,glName:W.name,glBoth:W.both,lamName:W.lamName,lamMatte:lang==='ar'?'مط (داخل في السعر)':'Matte (included)'},lang});
+    },{V,W:{glossProof:W.glossProof,viewArt:W.viewArt,viewOnly:W.viewOnly,viewOver:W.viewOver,blackEdge:W.blackEdge,ok2:W.ok2,glName:W.name,glBoth:W.both,lamName:lang==='ar'?'السلوفان':'Lamination',lamMatte:lang==='ar'?'مط (داخل في السعر)':'Matte (included)'},lang});
     await page.waitForTimeout(500);
     console.log(JSON.stringify(await page.evaluate(()=>({sw:document.documentElement.scrollWidth,cw:document.documentElement.clientWidth,h:document.documentElement.scrollHeight}))),JSON.stringify(errs));
     await page.screenshot({path:out,fullPage:true});

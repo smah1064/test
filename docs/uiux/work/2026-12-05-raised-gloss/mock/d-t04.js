@@ -1,7 +1,7 @@
 const P = require('./d-parts.js'); const L = P.L;
 const langs = process.argv[2] ? [process.argv[2]] : ['ar', 'en'];
-const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: 'العميل طلب إن فريقنا يحط اللمعة', note: 'إيه اللي يلمع', side: 'الأمام', words: 'الاسم واللوجو بس، من غير الصورة.', staff: 'العميل عايز يلمع: «{n}»', order: 'POD-1003', send: 'ابعته للعميل يوافق', noApprove: 'العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول.', helpG: 'بيفتح تصميم العميل في تاب جديد. لما تحفظ، ابعته للعميل يوافق عليه.', lab: 'غيّرت إيه (للعميل)', meter: 'اللمعة على {n}٪ من الوش الأمامي', ok: 'تمام' },
-            en: { nm: { left: 211, top: 258, width: 176, height: 34 }, reason: 'The customer asked our team to place the gloss', note: 'What should shine', side: 'Front', words: 'The name and the logo only, not the photo.', staff: 'The customer wants shining: “{n}”', order: 'POD-1005', send: 'Send to the customer to approve', noApprove: "The customer hasn't seen the gloss yet. Place it and send the proof first.", helpG: "Opens the customer's design in a new tab. When you save, send it to the customer to approve.", lab: 'What you changed (for the customer)', meter: 'Gloss covers {n}% of the front', ok: 'Good' } };
+const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: 'العميل طلب إن فريقنا يحط اللمعة', note: 'إيه اللي يلمع', side: 'الأمام', words: 'الاسم واللوجو بس، من غير الصورة.', staff: 'العميل عايز يلمع: «{n}»', order: 'POD-1003', send: 'ابعته للعميل يوافق', noApprove: 'العميل لسه ما شافش اللمعة. حطها وابعتله البروفة الأول.', helpG: 'بيفتح تصميم العميل في تاب جديد. لما تحفظ، ابعته للعميل يوافق عليه.', lab: 'غيّرت إيه (للعميل)', meter: 'اللمعة على {n}٪ من الوش الأمامي', ok: 'تمام', layerLab: 'لمعة الوش الأمامي', printL: 'طباعة', glossL: 'لمعة' },
+            en: { nm: { left: 211, top: 258, width: 176, height: 34 }, reason: 'The customer asked our team to place the gloss', note: 'What should shine', side: 'Front', words: 'The name and the logo only, not the photo.', staff: 'The customer wants shining: “{n}”', order: 'POD-1005', send: 'Send to the customer to approve', noApprove: "The customer hasn't seen the gloss yet. Place it and send the proof first.", helpG: "Opens the customer's design in a new tab. When you save, send it to the customer to approve.", lab: 'What you changed (for the customer)', meter: 'Gloss covers {n}% of the front', ok: 'Good', layerLab: 'Front gloss', printL: 'Print', glossL: 'Gloss' } };
 (async () => {
   const b = await L.chromium.launch();
   for (const lang of langs) {
@@ -30,6 +30,8 @@ const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: '
         const hp = c.querySelector('.rv-shopedit p'); if (hp) hp.textContent = s.helpG; }
       [...c.querySelectorAll('.card, .rv-box, section, div')].forEach((e) => { const h = e.firstElementChild && e.firstElementChild.textContent || ''; if (/فحص ملف الطباعة|Print (file )?checks?|سجل الموافقات|Approvals? (log|history)/.test(h) && e.children.length < 5) e.style.display = 'none'; });
       c.querySelectorAll('p, div, small, span').forEach((e) => { if (e.children.length === 0 && /(أو اطبعه|or print it)/.test(e.textContent)) e.textContent = e.textContent.replace(/[،,]\s*(أو اطبعه|or print it).*$/, '.'); });
+      { const wk = (n) => { if (n.nodeType === 3) n.textContent = n.textContent.replace(/POD-1005/g, 'POD-1003'); else [...n.childNodes].forEach(wk); }; wk(c); }
+      { const me = [...document.querySelectorAll('aside *, nav *')].filter((e) => e.children.length === 0 && /الإدارة \(دخول الطوارئ\)|Management \(emergency|emergency sign-in/i.test(e.textContent)); me.forEach((e) => { const r = e.closest('a, button, div') || e; r.style.visibility = 'hidden'; }); }
       const y = c.getBoundingClientRect().top + scrollY - 84; window.scrollTo(0, y);
     }, { s, idx });
     await page.waitForTimeout(500);
@@ -49,7 +51,7 @@ const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: '
     await ed.evaluate(({ s }) => {
       // the team's gloss-only shapes over the faded picture: the logo disc and the name
       GL.cache.logo = { left: 105.4, top: 255.4, width: 82.8, height: 82.8 }; GL.cache.name = s.nm;
-      GL.tint('logo', { shape: 'ellipse', pad: 3 }); GL.tint('name', { pad: 4 });
+      GL.tint('logo', { shape: 'ellipse', pad: 3, noInk: true }); GL.tint('name', { pad: 4, noInk: true });
       const mt = document.querySelector('.gl-meter'); const r = GL.finishMeter('{pct}', { ok: '', warn: '', stop: '' }); window.__pct = r; mt.remove();
     }, { s }).catch((e) => console.log('tint', e.message));
     await ed.evaluate(({ s, lang }) => {
@@ -57,9 +59,10 @@ const S = { ar: { nm: { left: 262, top: 273, width: 148, height: 42 }, reason: '
       const g = document.getElementById('gt-field'); g.classList.remove('gt-field'); g.style.marginTop = ''; g.querySelectorAll('.chip').forEach((c) => { c.style.cssText += ';flex:1 1 0;min-width:0;justify-content:center;text-align:center'; });
       const sec = document.createElement('div'); sec.className = 'field'; sec.id = 'gloss-layer-sec';
       sec.innerHTML = `<div class="gloss-meter" role="group"><div class="gm-row"><span class="gm-text">${s.meter.replace('{n}', n)}</span><span class="gm-tag">${s.ok}</span></div><div class="gm-track"><i class="gm-fill" style="width:${pct}%"></i><b class="gm-tick" style="inset-inline-start:30%"></b><b class="gm-tick" style="inset-inline-start:50%"></b></div></div>`;
-      g.after(sec);
+      const lay = document.createElement('div'); lay.className = 'field'; lay.id = 'gloss-layer-field'; lay.innerHTML = `<label>${s.layerLab}</label><div class="chips" id="method-chips" role="group"><button type="button" class="chip" aria-pressed="false">${s.printL}</button><button type="button" class="chip active" aria-pressed="true">${s.glossL}</button></div>`;
+      g.after(lay); lay.after(sec);
       const bar = document.querySelector('#shop-edit-bar span'); bar.insertAdjacentHTML('beforeend', `<br><b style="font-weight:700;font-size:13px">${s.staff.replace('{n}', s.words)}</b>`);
-      const sc = document.querySelector('.panel-scroll'); if (sc) sc.scrollTop += document.querySelector('.gl-field').getBoundingClientRect().top - sc.getBoundingClientRect().top - 4;
+      const sc = document.querySelector('.panel-scroll'); if (sc) sc.scrollTop += document.querySelector('.gl-field').getBoundingClientRect().top - sc.getBoundingClientRect().top + 56;
     }, { s, lang });
     await ed.waitForTimeout(500);
     await L.save(ed, `t04b-editor-${lang}-1366`);

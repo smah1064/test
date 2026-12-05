@@ -168,7 +168,7 @@ Object.assign(pics,{
    await p.waitForTimeout(500);return {price:260};},
  async c02c(R,lang){const {p}=R;const W=TX[lang];await inject(p,lang);await sheetOpen(p);await optionRow(p,lang,true);await fitSheet(p);
    const price=await p.evaluate(()=>POD.money(380));
-   const body=lang==='ar'?`اللمعة على الوش الخلفي (حاجتين) هتتشال من طلبك بس هنحتفظ بيها. لو رجّعت «الوجهين» هترجع زي ما كانت. لمعة الوش الأمامي والورق والسلوفان المط هيفضلوا زي ما هم. السعر هيبقى ${price}.`:`The gloss on the back (2 parts) leaves your order but is kept. Choose “Both sides” again and it comes back as it was. The front's gloss and the matte paper and lamination stay. The price becomes ${price}.`;
+   const body=lang==='ar'?`اللمعة على الوش الخلفي (حاجتين) هتتشال من طلبك بس هنحتفظ بيها. لو رجّعت «الوجهين» هترجع زي ما كانت. لمعة الوش الأمامي والورق والسلوفان المط هيفضلوا زي ما هم. السعر هيبقى ${price}`:`The gloss on the back (2 parts) leaves your order but is kept. Choose “Both sides” again and it comes back as it was. The front's gloss and the matte paper and lamination stay. The price becomes ${price}.`;
    const title=lang==='ar'?'نشيل لمعة الوش الخلفي؟':"Remove the back's gloss?",yes=lang==='ar'?'شيل لمعة الوش الخلفي':"Remove the back's gloss";
    await ask(p,{title,text:body,yes,no:W.offKeep});await p.waitForTimeout(500);return {price:430};},});
 

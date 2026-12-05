@@ -97,7 +97,7 @@ You said: "I would add matte black card from launch, time is the same like all p
   2. **Preview:** the turned card shows the shine on the border and the logo (over the white name it hardly shows; see below), with the line «على الكارت الأسود اللمعة بتبان لما الكارت يتحرك
      قدام الضوء. الصورة دي تقريبية.» / "On a black card the gloss shows when the card moves in the light. This
      picture is a guide."
-  3. **Proof:** three views per side on black, the rows «لمعة بارزة 3D» «الوجهين» and «سلوفان» «مط (داخل في السعر)»,
+  3. **Proof:** three views per side on black, the rows «لمعة بارزة 3D» «الوجهين» and «السلوفان» «مط (داخل في السعر)»,
      the white-edge line, and the same two ticks as on white cards.
 - **What the designer found:** raised gloss over white ink on black shows only faintly in the preview; it shows best
   on the dark parts (the border, the logo). The real effect must be judged on a printed sample.

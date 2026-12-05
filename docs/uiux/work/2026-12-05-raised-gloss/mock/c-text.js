@@ -27,7 +27,7 @@ module.exports={
  en:Object.assign({},A.en,{
   made:'Produced for you.',
   blackName:'Matte black',
-  blackHelp:'Black printed on white card, then laminated. Any design works. The cut edges may show a thin white line.',
+  blackHelp:'Black printed on white card. Any design works. The cut edges may show a thin white line.',
   blackHelpSolid:'A card that is black all through. The edges are black, but printed colours show only faintly. It suits designs made of gloss.',
   blackBack:'The back is black too, even if you leave it empty.',
   blackLayer:'Black background',

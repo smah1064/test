@@ -63,3 +63,9 @@ All b*/c* files redrawn under the same names (both languages); no g* file touche
 | 13 | b04b four crops, each at most 360 x 780: summary 488, front 776, back 777, decision 599 (the group's dimensions caption is outside the front and back crops). | |
 | ux-spec-2 §1 | c02c: title «نشيل لمعة الوش الخلفي؟» / "Remove the back's gloss?", body `gloss.front.body.two` (AR) / `.other` (EN) with the front sentence and «السعر هيبقى ٣٨٠ ج.م.» / "The price becomes EGP 380." (200 + 180), first button «شيل لمعة الوش الخلفي» / "Remove the back's gloss", second «سيبها» / "Keep it". Behind it the page still shows 430 (the change is not made yet). | |
 Not fixed: none. 14 (b03 busy) left as accepted; 15 to 22 are build-file or sheet notes.
+
+## After the QA verdict (5 Dec)
+- Finding 3: c02c AR body now ends «السعر هيبقى ٣٨٠ ج.م.» (one full stop; the template no longer adds its own). English unchanged.
+- Finding 4: English `black.help.print` is "Black printed on white card. Any design works. The cut edges may show a thin white line." Redrawn: b00-en, b01a-en. The old line is not in any other picture or script (searched `mock/c-*.js`).
+- Finding 5: b04a ar/en: the name is in the shine mask again (glossed like b03 and b04b); one band crosses it (AR centre .74, EN .56, width 10%, core 70%). Over white ink it hardly shows, as the finding expects; the border and logo disc still carry the glints.
+- Finding 7: b04b spec rows: «الورق: أسود مطفي» / "Paper: Matte black" (the item's own name), lamination row «السلوفان» / "Lamination". Full frame and the four crops redrawn.
