@@ -78,3 +78,6 @@ r18b-step-ar-360 (the step, bonus). Scripts: mock/h-band.js (shared band), h-r16
 5. **Band:** shows who pays as a label only (10.10); r13 unchanged (no payer on the row).
 Could not do: a visible date on the check card (no key); the data was not truly remade twice (r16/r17/r18 text is injected on the same
 item). Server stopped by PID; passwords only from `MOCK_MGMT_PW` / `MOCK_OPS_PW`.
+- **Total reworded (ux-spec 10.14):** r18-step-ar-360 and r18-step-en-1366 now read «هتتعمل تاني: القطعة دي» / "To be made again: this piece"
+  (`remake.totalRemade.oneOfOne`), passed from h-r18.js through the field's `total` option; G's files untouched. New English phone twin:
+  r18-step-en-360.png. r18b-step-ar-360 keeps `remake.total`. All three opened; scrollWidth = width; no console errors. No process of mine is left running.
