@@ -13,3 +13,15 @@ b or c", recommended "Yes to all three; **b** for V3", with "'Yes for all' works
 
 A yes approves the design only. It goes to the «editor» chat and the main chat only after he also says "send it".
 Still to measure before the build: the poster frame's outside size and the 440 ml mug.
+
+## 5 Dec 2026, 19:56 Cairo time: three answers and "send it"
+
+Asked four things about view in your room (questions 2, 3 and 4 of 7 put to him at 19:56, each with our
+recommendation). His words: "1 to 7 do all the recommended".
+
+- **The button on a computer: B**, under the two choices («صمّم من الصفر», «اختار تصميم جاهز»), seen at once
+  (`img/v1-alt-ar-1366.png`, `img/v1-alt-en-1366.png`). Phones stay as he approved (under the small photos).
+- **Built switched off at first: yes.** It stays hidden from customers until it passes the tests on real phones;
+  he says when it goes live.
+- **Send the build notes: yes** (three comments on issue #323: the head for both chats, the «editor» chat's part,
+  the main chat's part).

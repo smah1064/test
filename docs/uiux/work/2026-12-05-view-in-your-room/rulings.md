@@ -75,3 +75,5 @@ e. **Added after the drawing (19:40):** on a computer the button reads «شوف�
    view there). Under the small photos it falls below the first view at 1366 × 768, so designer A also drew it
    under the two choices (`img/v1-alt-ar-1366.png`). Both places are in the notes; Management picks one (asked
    19:40, with `img/v1-1366-compare-ar.png`; our recommendation: under the two choices). Phones stay as approved.
+f. **Management's answers (19:56):** the computer's button goes under the two choices (B); the switch, built off,
+   is his yes (reading 14 is no longer only our recommendation); the notes are sent.
