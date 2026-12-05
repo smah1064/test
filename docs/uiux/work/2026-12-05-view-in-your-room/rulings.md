@@ -35,3 +35,24 @@
 27. "Best quality and rich": question 3 becomes a / b / c (calm wall, warmer wall, real-looking photo rooms made with Creative Claw). The UX designer recommends b now. Credits checked on 5 Dec without spending any: about 12 a picture, balance 9,381; four rooms with up to three tries is about 144; one sample room (up to three tries) is up to 36. Nothing is generated without Management's approval in the chat (the credits rule); the approval would cover only that batch.
 
 28. **After the QA re-confirmation (5 Dec, about 17:00 Cairo).** R1: on the sheet, v21, v22a, v22b and v22c are now shown as two large cuts (the code panel, then the room) instead of the whole window; v22b shows the code panel only, since its room is the same as v22a. The whole frames stay in `img/`. R2: the «…» marks around "Open in browser" in v19 and v20 (Arabic) fixed by designer A. R3: card V3 says that replying "c" is not the OK to spend credits and that the balance is as of 5 Dec. R4: picture descriptions in `index.html` no longer cut at a quote. The can label stays as designer B drew it (the reviewer confirmed the order is right).
+
+## 29. The build notes (handoff.md): the author's six readings, ruled (5 Dec 2026, 19:28 Cairo time)
+
+Management's answers: V1 yes, V2 yes, V3 = b, V4 yes (owner-answers.md). On the six points the build notes' author
+left to me, all stand as written and are labelled "ours" in the notes:
+
+a. On the product page the colour note is its first two sentences (`ar.colourNote.short`): that window has only
+   «ثلاثي الأبعاد» and «في أوضة», so it must not point to a tab it does not have. No tab is added.
+b. The product page's sample design is one fixed design per pilot product, kept as data, falling back to the grid's
+   first: "its own main photo's design" does not resolve for three of the six products in today's catalogue.
+   Management is told in one line.
+c. `ar.hard` shows for the four wall pieces only; the mat and the mug keep the moving hint.
+d. The timings and state rules the author set (name decided once per page view, 30 seconds for `ar.prepFailed`,
+   `ar.placed` until her first move, `ar.noAr` only where the camera view cannot open, a phone with no 3D gets
+   «شوفه في أوضة», the editor's code made again when the design, size or colour changed).
+e. The key changes that keep the approved words (four whole-sentence caption keys, `ar.size.mug325`, English quotes).
+f. The poster frame's depth joins the two tape measurements.
+
+Also: the poster's size fix in `preview3d.js` is the «editor» chat's (the file is theirs since this morning), not the
+main chat's as #323 first said. The sample photo room (option c) is not approved and nothing is built from it.
+The notes are posted as separate comments (head and shared parts, part E, part M), each under 60,000 characters.
