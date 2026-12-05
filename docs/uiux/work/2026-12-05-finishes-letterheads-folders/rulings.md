@@ -144,3 +144,21 @@ c. Tuning the drawing stops here. The sheet says honestly that this is a drawing
    moves as the page turns, and the build is tested on real phones before it goes live (his own test). The build
    file carries section 9's rules and says that a real 3D scene must give a true shine, not this drawing's band.
 d. f19 is not re-shot; its light places are re-chosen in the build (section 9.1).
+
+## 31. After the final review (`qa-final.md`: pass with fixes; 6 Dec 2026, about 03:40 Cairo time)
+
+a. The four must-fix rows are fixed and re-shot before Management sees anything (rows 1 to 4).
+b. Fixed in the same round, because they are on his sheet: rows 5 (the band's close-up centred; a close-up of the
+   silver line added), 6 (the label's contrast only; its word is the UX designer's, for the build file), 7, 11, 15,
+   16, 17, and the sample figures of rows 8 and 9 made one: the letterhead's band is 4% everywhere on the
+   customer's side; the black folder's raised gloss is 5% of the front on d07 as on f38; small text in hot foil
+   is "best 10 pt or more" on both sides (a sample until the printer's quote), so d25 shows a 9 pt word.
+c. Row 10, the counted words, as the reviewer wrote them: «٧ ملفات هتتبعت: ملفين طباعة + ٥ ملفات تشطيب» and
+   «٥ ملفات هتتبعت: ٣ ملفات تشطيب + الدليل والمعاينة» (the spec's `send.count.split*` rows follow).
+d. Not changed, for the build file in words: row 8's "34%" of flat gloss on order 1047 (the Review warning needs
+   a large cover; the thumbnail is a sample); row 12 (the chips scroll with a sliver of the next one showing, as
+   ux-spec-dashboard.md 16 point 14 says); row 14; rows 18 to 22.
+e. The sheet (rows 3, 13 and the reviewer's three conditions): section 9 leads with the close-ups and the black
+   folder; the whole-page frames are shown as "all a whole A4 can show on a phone"; it says plainly that silver
+   hot foil on white and gloss on thin words are the weak cases of this drawing, that the clear gloss on black is
+   clear, not silver, and that the built preview is tested on real phones before it goes live.
