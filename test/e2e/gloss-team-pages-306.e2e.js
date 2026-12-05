@@ -205,18 +205,28 @@ test('order page and proof page through a team item: not paid, working, proof wa
       assert.strictEqual(await page.locator('#form-err').innerText(), w.needOk, `${where}: the second tick left empty`);
       assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'ok2');
       await clean(page, where);
-      if (lang === 'ar' && width === 360) {
-        await page.click('[data-act="reject"]');
-        await page.fill('#comment', 'خلّي اللمعة على اللوجو كمان');
-        await page.click('#reject-form button[type=submit]');
-        await page.waitForSelector('#done');
-        assert.strictEqual(await page.locator('#done h2').innerText(), w.doneReject, `${where}: her thanks`);
-        const links = await page.locator('#done a').evaluateAll((as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
-        assert.strictEqual(links.length, 1, `${where}: only «شوف طلبك» ${JSON.stringify(links)}`);
-        assert.strictEqual(links[0][0], w.toOrder);
-        assert.ok(!/editor/.test(links[0][1]), 'no edit link');
-        await clean(page, `${where} done`);
-      }
+    } finally {
+      await page.context().close();
+    }
+  }
+
+  // Asking a change (t05c, t05d), in Arabic at 360, after the views above (the proof stops waiting once she answers).
+  {
+    const w = W.ar;
+    const where = 'proof ar 360 reject';
+    const page = await open('ar', 360, url1);
+    try {
+      await page.waitForSelector('.proof-sides');
+      await page.click('[data-act="reject"]');
+      await page.fill('#comment', 'خلّي اللمعة على اللوجو كمان');
+      await page.click('#reject-form button[type=submit]');
+      await page.waitForSelector('#done');
+      assert.strictEqual(await page.locator('#done h2').innerText(), w.doneReject, `${where}: her thanks`);
+      const links = await page.locator('#done a').evaluateAll((as) => as.map((a) => [a.textContent.trim(), a.getAttribute('href')]));
+      assert.strictEqual(links.length, 1, `${where}: only «شوف طلبك» ${JSON.stringify(links)}`);
+      assert.strictEqual(links[0][0], w.toOrder);
+      assert.ok(!/editor/.test(links[0][1]), 'no edit link');
+      await clean(page, `${where} done`);
     } finally {
       await page.context().close();
     }

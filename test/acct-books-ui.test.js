@@ -134,9 +134,10 @@ test('#188 an amount too large has its own words («المبلغ كبير أوي
   // #282 F6: "1,5" has its own answer (the comma is asked about), never «اكتب مبلغ أكبر من صفر».
   assert.strictEqual(H.amountProblem('1,5'), 'comma');
   assert.strictEqual(H.amountProblem('12,50'), 'comma');
-  // And «الحسابات» asks «قصدك …؟» before saving one: the expense, an order's delivery cost, «أسعار التوصيل», a real cost.
+  // And «الحسابات» asks «قصدك …؟» before saving one: the expense, an order's delivery cost, «أسعار التوصيل», a real cost,
+  // the team's gloss fee (#306 P1).
   const accSrc = fs.readFileSync(path.join(__dirname, '../public/js/admin-accounts.js'), 'utf8');
-  assert.strictEqual((accSrc.match(/await sureOfCommas\(/g) || []).length, 4);
+  assert.strictEqual((accSrc.match(/await sureOfCommas\(/g) || []).length, 5);
   assert.strictEqual(H.MAX_AMOUNT, 1e8, 'the server\'s own limit (src/finance.js MAX)');
   assert.match(WORDS['bk.e.amountBig'][1], /كبير/);
   // Every books form checks an amount through it: none says «أكبر من صفر» for a number that is too large.
