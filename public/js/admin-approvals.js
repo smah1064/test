@@ -149,6 +149,15 @@ window.AdminApprovals = (() => {
           : t('apv.pay.owner', { amount: POD.money(amount) });
     return `<p class="na-note warn apv-pay" role="note">${esc(text)}</p>`;
   }
+  // wh: card 22 (Management, 4 Dec 2026): a receipt note's correction says what his yes does, in grey, to Management only.
+  // (Every number 0: that line's words wait for their picture, so none is shown.)
+  const WH_FIX = 'POST /api/admin/warehouse/receipts/:id/fix'; // wh:
+  function whFixHtml(a) { // wh:
+    if (a.action !== WH_FIX || !open(a) || !owner()) return ''; // wh:
+    const d = a.details && typeof a.details === 'object' ? a.details : {}; // wh:
+    if (typeof d.no !== 'string' || !Array.isArray(d.lines) || !d.lines.some((l) => l && typeof l.qty === 'number' && l.qty > 0)) return ''; // wh:
+    return `<p class="na-note apv-whfix" role="note">${esc(t('wh.fix.yesMeans', { no: `⁦${d.no}⁩`, name: iso((a.by && a.by.name) || '') }))}</p>`; // wh:
+  } // wh:
   function decidedHtml(a) {
     const st = stateOf(a);
     const status = t('apv.st.' + st);
@@ -203,6 +212,7 @@ window.AdminApprovals = (() => {
           ${thumb}${pics}${changes}
           ${details ? `<div class="apv-details" dir="${dirOf(details)}">${esc(details)}</div>` : ''}
           ${payNoteHtml(a)}
+          ${whFixHtml(a) /* wh: card 22 */}
           ${st !== 'pending' ? decidedHtml(a) : ''}
         </div>
         ${actsHtml(a)}
