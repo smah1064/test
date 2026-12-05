@@ -294,3 +294,9 @@ Management: "Yes for all except that the team work is only for 50 egp not 100 (o
 - QA reported F26 still breaks with a long customer name (their note on #282); it is with the main chat.
 - Re-check result (both reports in `recheck/`): every card matches or differs as the builder explained. No high finding. One medium: Operations' «اليوم» numbers line reads «٣ رجعت ومستنية الفحص» while the card and the board chip read ٢ (a job waiting for the storekeeper's count is still counted; for the main chat). Ten low (4 in A, 6 in B). Nothing sent to the main chat: asked Management first.
 - Sent (13:41 Cairo, 5 Dec) with Management's "1. Yes": the wrong count and the ten small notes, as a comment on #282 (comment 7437370100). Not sent, waiting for a picture first: why the send panel opens for one piece only; stopping the two refusals earlier.
+
+## 5 Dec, 13:58 Cairo: the two small pictures approved and sent
+
+- Management: "Yes for all" (P1, P2, Q1 to Q4), then "Yes for 1 and 2" (send it; the payment-confirmed email of a team order uses the same approved line). Build note `../2026-12-05-team-fee-and-date/handoff.md`, checked (`check.md`, 11 rows applied), posted on #306 (comment 7437583261) with a pointer on #307. For the main chat.
+- Live branch merged into `uiux/design-work` at `d0ec0fbe` before the note was written.
+- Next, after the usage resets at 15:00 Cairo: the «مستني الدفع» tile picture (#282 "Seen 4"), and the two #286 notes that need a picture (why the send panel opens for one piece; the refusals shown earlier).

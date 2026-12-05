@@ -4,7 +4,7 @@ Build note for #306: the team's gloss fee in the dashboard, and the checkout's d
 
 ## What Management approved
 
-On 5 Dec 2026, to the sheet of two pictures (P1, P2) and four questions (Q1 to Q4), each recommended yes, his answer word for word: "Yes for all". His yes approves the design only; he is asked "send it?" before this goes to the main chat.
+On 5 Dec 2026, to the sheet of two pictures (P1, P2) and four questions (Q1 to Q4), each recommended yes, his answer word for word: "Yes for all". Asked "Send it to the main chat?", his answer: "Yes for 1 and 2" (5 Dec).
 
 | Card | Approved |
 |---|---|
@@ -113,12 +113,18 @@ Reused as they are: `acc.save` «حفظ», `acc.send` «ابعت للموافق�
 8. Order email (and the plain-text email) for a team order, standard and express, Arabic and English: one shipping row, the approval line; an order without a team item unchanged.
 9. Gloss switched off: the fee card still shows (no picture hides it) and saves; customers see no team choice, so no checkout line changes.
 
+## The payment-confirmed email for a team order (Management's yes, 5 Dec)
+
+Asked with "send it?": "The "payment confirmed" email for a team order: use the same line there?" His answer, word for word: "Yes for 1 and 2".
+
+- The payment-confirmed email (`notify.js:850`) for a team order uses the same approved line as the order email (`deliveryAfterApproval`, the words on `p2d-email` and `p2d-email-express`). Today's text would say "of confirmed payment", which is untrue for a team order.
+- Nothing else in that email changes.
+
 ## Not in this file (picture first)
 
 - An upper limit for the fee and its message (ruling 3).
 - The summary line `delivery.afterApproval` from `ux-spec.md`: the checkout has no summary line for it (`delivery.line` is not used in `cart.html`), and it is on no picture.
 - The order page's date before and after her approval (already approved in the second sheet's T3).
-- The payment-confirmed email and the WhatsApp text also use `deliveryText` (`notify.js:245`, `:307`, `:850`); not drawn. Our recommendation: the same approval line there, since the date would otherwise be untrue; confirm with Management.
 - The order email's opening «هنبدأ نعمل كل قطعة مخصوص ليك» (today's text) for a team order.
 - A fee per product.
 - How the editor's chip reads when the fee is 0.

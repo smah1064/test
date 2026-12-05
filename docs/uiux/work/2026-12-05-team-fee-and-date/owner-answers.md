@@ -16,3 +16,11 @@ The sheet (`index.html`, pages in `sheets/`) went to him at 07:52 Cairo with six
 His yes approves the design only. Nothing has gone to the main chat: the build note is written and checked first, then he is asked "send it?".
 
 The same message also covered my other open point (the «مستني الدفع» tile picture is drawn after the usage resets at 15:00 Cairo).
+
+## 5 Dec 2026, 13:58 Cairo: "Yes for 1 and 2"
+
+Asked: 1. "Send it to the main chat?" (recommended yes). 2. "The "payment confirmed" email for a team order: use the same line there?" (recommended yes; today it would say the delivery is counted from confirmed payment, untrue for a team item). His answer, word for word: "Yes for 1 and 2".
+
+So: the build note goes to the main chat on #306, and the payment-confirmed email for a team order carries the approved line «توصيل عادي خلال ٥ أيام عمل من موافقتك على بروفة اللمعة» (express: its own approved line).
+
+Sent (5 Dec 2026, 13:58 Cairo): the build note as a comment on #306 (7437583261), and a pointer on #307.
