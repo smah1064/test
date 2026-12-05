@@ -2574,7 +2574,7 @@ dialog.pod-ask p { margin: 6px 0 16px; line-height: 1.65; }
 .gloss-note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); background: #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(16,24,40,.12); padding: 8px 14px; }
 .gloss-note b { color: var(--ink); font-weight: 700; }
 .gloss-inside-note { margin: 0; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--ink-2); }
-@media (min-width: 821px) { .gloss-note, .gloss-inside-note { display: none !important; } }
+@media (min-width: 821px) { .gloss-note, .gloss-inside-note:not(.placed) { display: none !important; } }
 @media (max-width: 820px) {
   .stage-bar:not(:has(.side-tabs.pages)) .gloss-note { top: 112px; inset-inline: 8px; z-index: 5; }
   .stage-bar:not(:has(.side-tabs.pages)) .gloss-inside-note { top: 116px; inset-inline: 8px; z-index: 5; }
@@ -2637,4 +2637,30 @@ dialog.pod-ask p { margin: 6px 0 16px; line-height: 1.65; }
   .pv-head:has([data-pv-tab="gloss"]:not([hidden])) #pv-close { order: 1; }
   .pv-head:has([data-pv-tab="gloss"]:not([hidden])) .pv-tabs { order: 2; flex: 1 1 100%; margin-inline-start: 0; }
   .pv-head .pv-tabs .side-tab[data-pv-tab="gloss"] { min-height: 44px; }
+}
+
+/* ==========================================================================================================================
+   The matte black card (#306 second sheet, E1 and E2): the locked «خلفية سودا» layers row, the toast and the empty back's line.
+   Editor selectors only; the classes are added by the black-card code in public/js/editor.js (nothing here applies to a product
+   without the black paper). The row itself is today's `.layers li.locked` (name at 60%, closed lock in the accent colour from
+   `.layers li button.on`); it has no grip and no ×. Picture b02a / b02b.
+   ========================================================================================================================== */
+.layers li.black-layer { cursor: default; }
+.layers li.black-layer .lname { flex: 1; min-width: 0; text-align: start; }
+@media (max-width: 820px) {
+  /* The toasts of the black card (we added / removed a black background): full width, «تراجع» a 44 px target, as the gloss toasts. */
+  body.editor-page.black-page #toast-root { left: 8px; right: 8px; transform: none; align-items: stretch; }
+  body.editor-page.black-page #toast-root .toast { max-width: none; }
+  body.editor-page.black-page .toast-action { min-height: 44px; min-width: 44px; padding: 0 8px; }
+  /* «ظهر الكارت أسود برضه…»: the inside-note slot, 13 px / 400 / --ink-2, no box (ruling 22), 60 px from the top: right under the side tabs
+     (44 px high, 8 px from the top). The check chip stays in the tabs' row (picture b02a), unlike the folded Inside's reason. */
+  .stage-bar:not(:has(.side-tabs.pages)) .gloss-inside-note.black-back { top: 60px; inset-inline: 8px; z-index: 5; }
+  .stage-bar:not(:has(.side-tabs.pages)):has(.gloss-inside-note.black-back:not([hidden])) .check-chip { top: 8px; }
+  /* With the Print | Gloss pill on the face (gloss on a black card) the line goes under the pill, as the gloss note does. */
+  .stage-bar:not(:has(.side-tabs.pages)):has(.method-pill:not([hidden])) .gloss-inside-note.black-back { top: 112px; }
+}
+/* A computer: the same line sits just above the card (placed by positionBlackNote() in editor.js: left / top / width in px, from the card's
+   on-screen rect; the print-area label is below it). The slot is hidden on a computer by an older rule, so it is shown here. */
+@media (min-width: 821px) {
+  .gloss-inside-note.black-back.placed { display: block; position: absolute; z-index: 5; margin: 0; text-align: start; pointer-events: none; }
 }

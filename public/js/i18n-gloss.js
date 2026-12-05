@@ -118,5 +118,14 @@
     'pf.glossGap': ['The gap between the gloss on “{a}” and “{b}” is small ({mm} mm). {min} mm or more keeps the two shines apart.', 'الفاصل بين لمعة «{a}» و«{b}» صغير ({mm} مم). {min} مم على الأقل عشان اللمعتين ما يلزقوش في بعض.'],
     'pf.glossBig': ['A big solid gloss area ({w} × {h} mm): printers advise against it.', 'مساحة لمعة كبيرة مصمتة ({w} × {h} مم): المطابع بتنصح تتجنّبها.'],
     'pf.glossCover': ['A lot of gloss ({percent}% of the side): the cards can stick together.', 'لمعة كتير ({percent}٪ من الوش): الكروت ممكن تلزق في بعض.'],
+
+    // ---- Second sheet (#306): the matte black card (build file "Wording", the [e] keys for E2; owner's yes 5 Dec 2026) ----
+    // (Management, 5 Dec: "It will be black card printed on white paper". `black.help.print` and `black.edge` are NOT built: he did not
+    // want those two lines. `black.name` is the product's data (src/products.js), not here.)
+    'black.layer': ['Black background', 'خلفية سودا'],
+    'black.locked': ['The black background is part of the black card. Change the paper to remove it.', 'الخلفية السودا جزء من الكارت الأسود. غيّر الورق لو عايز تشيلها.'],
+    'black.bgOn': ['We added a black background behind your design.', 'ضفنا خلفية سودا ورا التصميم.'],
+    'black.bgOff': ['We removed the black background because the paper changed.', 'شيلنا الخلفية السودا لأن الورق اتغيّر.'],
+    'black.back': ['The back is black too, even if you leave it empty.', 'ظهر الكارت أسود برضه، حتى لو سبته فاضي.'],
   });
 })();

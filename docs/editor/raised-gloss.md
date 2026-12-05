@@ -308,6 +308,45 @@ The research's spec (#306, "The printer gets one black mask page per glossed sid
   glosses and cuts; a step of its own would bring the sheets back to us cut or uncut between steps. The order of work is
   in the job text instead (research point 8, read as a job-sheet step).
 
+## The matte black card (#306 second sheet, E1–E2)
+
+The owner's words (5 Dec 2026, #306 second sheet): the business card gets a fourth paper, «أسود مطفي» / "Matte black", and a black card is black on both faces, even a face the customer leaves empty. This stage is the editor's part (E1, E2) and its server rules; the paper's data is the catalog's.
+
+### What it does
+
+- **E1, the swatch and the name line.** Black is the fourth swatch after kraft, only once Management has turned it on (it is served off: `startsOff`). The name line reads «الورق: أسود مطفي +٤٠ ج.م.» / "Paper: Matte black +EGP 40", the price in a span at opacity .7 and following the pack (`paperPrice(sizeId)`). A paper with no price shows no span. No line under the paper row. The editor's total adds the paper's price per pack exactly as the server does (`paperPrice`, `embExtra`).
+- **E2, the locked layer «خلفية سودا» (`black.layer`).** Choosing black adds one fabric Rect in the paper's hex, covering the trim and the bleed (plus a 2-unit overscan), at the bottom of the stack, on BOTH faces. It is flagged `blackCard: true` (in `EXTRA_PROPS`, so it is saved), not selectable and not evented, so taps fall through it. It is never deleted, cleared, moved, grouped, glossed or reordered; Delete, select-all, "clear the side" and the layer drag all skip it.
+- **The layers list.** Its row is last, class `locked black-layer`, a closed lock in the accent colour, no × and no handle. A tap anywhere on it shows `black.locked`.
+- **The toasts.** `black.bgOn` on choosing black and `black.bgOff` on leaving it, both with «تراجع» (`pickColour(..., { quiet: true })` to the other paper, so the Undo itself shows no second toast).
+- **The empty back.** A face with only the layer shows `black.back` under the side tabs on a phone and just above the card on a computer (`positionBlackNote`, from the card's on-screen rect, held under the bar's rows when zoomed in), and the start-designing prompt stays.
+- **Charging.** A face with only the black layer is printed but not charged as an extra side; a design with only black layers is empty and is stopped like an empty design (client: `hasDesign`, `chargedSides`; server: below).
+
+### Why
+
+A black card with a white back looks like a mistake, and the printer needs the black file for the back. A face with nothing else on it is not a second design, so it must not cost a second side.
+
+### The data
+
+- `st.designs[side]` and the canvas both hold the layer; `loadObjects()` (the single funnel for boot, side switch, Undo, template and product switch) drops any stored black layer and inserts a fresh one first when the paper is black, so it is always exactly once and always matches the paper. `commit()` keeps it at the bottom (`blackKeepBottom`); `blackSetSide` patches the current history step when the paper changes.
+- A saved side is marked `blackOnly: true` by the server when the paper is `black` and every object of that side is a rect with `blackCard` (`blackOnlySide` in `src/app.js`, `// ed:`). A client-sent `blackOnly` is ignored. `decoratedSides` skips such a side (keeping `Math.max(1, …)`); if every printed side is `blackOnly` the design is refused with `sideEmpty`.
+- The print file of each face is black into the bleed (the layer is part of the export).
+
+### Where the code is
+
+| File | What |
+|---|---|
+| `public/js/editor.js` (section "The matte black card") | `blackPaper`, `blackCardPage`, `makeBlackRect`, `blackStrip`, `blackKeepBottom`, `blackSync`, `blackSyncDesigns`, `blackPaperChanged`, `blackLockedToast`, `paintColourName`; `isDesign` / `designObjects` / `hasDesign` / `chargedSides`; the layers row; the note in `renderGlossNote` |
+| `public/js/i18n-gloss.js` | `black.layer`, `black.locked`, `black.bgOn`, `black.bgOff`, `black.back` |
+| `public/css/styles.css` (end block) | The locked row, the toast lift and 44 px Undo on a phone, the empty-back note on a phone and a computer |
+| `src/app.js` | `blackOnlySide`, `decoratedSides`, the `sideEmpty` refusal (`// ed:`) |
+
+### How it is tested
+
+| Test file | What it guards |
+|---|---|
+| `test/black-back-306.test.js` | Front designed with a black-only back charged as one side (190), both designed (240), matte paper not `blackOnly`, every side black-only refused `sideEmpty`, a client `blackOnly` ignored (5 tests) |
+| `test/e2e/black-card.e2e.js` | Arabic phone 360 and English computer 1366: the swatch and name line with its price and pack, the toast and Undo, the layer on both faces and at the bottom, the locked row, Delete / select-all / clear keep it, the empty back's note, the cart price equal to the quote, the print files black into the bleed on both faces, reopening once, another paper removing it, other products unchanged, gloss on black (mask only the name, 470), and on a computer at five widths (1024, 1366, 1920 English; 900, 1280 Arabic) the empty back's line above the card, touching no button, above the print-area label, on the card's start edge, also zoomed in (4 tests) |
+
 ## Not built
 
 **Approved, next (the second build file, #306 comment "Approved design for #306, second sheet…", owner's yes 5 Dec):**

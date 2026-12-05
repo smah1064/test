@@ -22,11 +22,19 @@
   // (Raised gloss, #306: `gloss` = true means this printed text, shape or logo also shines; `glossOnly` = true is a shape that only
   // shines and prints no ink. Both are flags ON THE SAME OBJECT, so editing, moving, resizing, deleting and Undo carry the gloss
   // with it; never a copy. They are saved with the design only when set (never `false`): an old design stays byte for byte the same.)
-  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile', 'gloss', 'glossOnly'];
+  const EXTRA_PROPS = ['name', 'selectable', 'evented', 'curve', 'mask', 'maskBorder', 'maskBorderColor', 'lockRatio', 'bgShape', 'textFx', 'fxBase', 'boosted', 'importSource', 'mergeFit', 'pdfSrc', 'printSrc', 'printPx', 'wordsFill', 'artSrc', 'artDark', 'artLight', 'artRecoloured', 'artColour', 'artTrim', 'fieldSrc', 'fitFrom', 'fitAt', 'photoShare', 'tplPiece', 'logoFile', 'gloss', 'glossOnly', 'blackCard'];
   const $ = (id) => document.getElementById(id);
   const { esc, money, toast, t, tr } = POD;
   const D = window.POD_DESIGN;
   const isText = (o) => o && (o.type === 'i-text' || o.type === 'text' || o.type === 'textbox');
+  // (The matte black card, #306 second sheet, E2: the paper's id as business cards' own list writes it (src/products.js BIZCARD_PAPERS),
+  // the locked layer's own name (NOT 'Background': tools act on a 'Background' piece), and how far it reaches past the bleed so no
+  // edge pixel of the print file is ever half-covered. `blackCard: true` is saved on the layer (EXTRA_PROPS) and read by the server.)
+  const BLACK_PAPER_ID = 'black';
+  const BLACK_LAYER_NAME = 'BlackCard';
+  const BLACK_OVERSCAN = 2; // mockup units past the bleed on every edge (clipped away on screen, outside the print file's box)
+  /** Is this object (or its saved JSON) the locked black background of the black card? */
+  const isBlackLayer = (o) => Boolean(o) && o.blackCard === true;
   /** The words a text preset starts with, in both languages (the sample a customer is meant to replace). */
   let sampleTexts = null;
   let sampleDetails = null;
@@ -505,6 +513,13 @@
   // (A gloss-only shape (#306) prints nothing, so a side with only those has no print: no side sent, no side charge, "nothing to check".)
   const shows = (o) => Boolean(o) && !o.glossOnly && !(/text/i.test(o.type || '') && !String(o.text == null ? '' : o.text).replace(/[\s\u200b-\u200f\u2060\ufeff]/g, ''));
   const shownOn = (id) => (id === st.side ? canvas.getObjects() : st.designs[id] || []).filter(shows).length;
+  // (The black card, #306 second sheet, E2: the black background «prints» (a face that has only it is a printed face: its print file is
+  // made and sent) but it is nobody's design: it is not charged as a second side and an order of nothing else is an empty design.
+  // `shows` therefore counts it (the files, the side tabs' dots); `isDesign` / `designOn` / `hasDesign` do not (the price, "something designed").)
+  const isDesign = (o) => shows(o) && !isBlackLayer(o);
+  const designOn = (id) => (id === st.side ? canvas.getObjects() : st.designs[id] || []).filter(isDesign).length;
+  /** What the customer put on the face shown: everything but the black background. */
+  const designObjects = () => canvas.getObjects().filter((o) => !isBlackLayer(o));
   const usesEmb = () => Boolean(emb()) && shownOn(EMB) > 0;
   if (params.get('method') === 'embroidery' && emb()) st.side = EMB;
   else if (!st.product.sides.some((s) => (st.designs[s.id] || []).length) && (st.designs[EMB] || []).length && emb()) st.side = EMB;
@@ -742,7 +757,7 @@
   // (Raised gloss, #306 B2: with the coverage meter at the foot of the stage (inset-inline 8, bottom 72, about 56 px high) the design area keeps
   // 72 + 56 + a gap of 16 = 144 px free below it, so the meter is never over the canvas; the room is kept above too, as fit() keeps it equal.)
   const GLOSS_METER_ROOM = 144;
-  const pillRoom = () => (st.product.paged ? 0 : MOBILE.matches ? (st.sheet ? 0 : Math.max(glossMeterOnStage() ? GLOSS_METER_ROOM : 0, st.product.embroidery || glossPillOn() ? 108 + (glossNoteOn() ? 64 : 0) : glossInsideOn() ? 136 : 56)) : DESK.matches ? 64 : 0);
+  const pillRoom = () => (st.product.paged ? 0 : MOBILE.matches ? (st.sheet ? 0 : Math.max(glossMeterOnStage() ? GLOSS_METER_ROOM : 0, blackBackNoteOn() ? (glossPillOn() ? 160 : 112) : 0, st.product.embroidery || glossPillOn() ? 108 + (glossNoteOn() ? 64 : 0) : glossInsideOn() ? 136 : 56)) : DESK.matches ? 64 : 0);
   function fit() {
     const stage = $('stage');
     // With the phone panel open there is little room: zoom in on the print area instead of the whole product.
@@ -1368,7 +1383,7 @@
     // ...and to the centres and edges of the other elements.
     const moving = new Set(o.type === 'activeSelection' ? o.getObjects() : [o]);
     for (const other of canvas.getObjects()) {
-      if (moving.has(other) || other.name === '__cropper' || other.visible === false) continue;
+      if (moving.has(other) || other.name === '__cropper' || other.visible === false || isBlackLayer(other)) continue; // (the black background is no snap target)
       const q = other.getBoundingRect(true, true);
       const qc = { x: q.left + q.width / 2, y: q.top + q.height / 2 };
       tryX(c.x, qc.x);
@@ -1683,8 +1698,16 @@
         st.silent = true;
         canvas.discardActiveObject();
         canvas.remove(...canvas.getObjects());
+        // (The black card, #306 second sheet, E2: every load ends with the face's black background exactly as the paper says: one fresh
+        // layer at the very bottom on the black paper, none otherwise. So a saved design, an autosave, Undo, a template, a product switch
+        // and a reload can never leave two, or one on a white card. The other face's saved objects are put right too.)
+        const def = blackPaper();
+        const own = enlivened.filter((o) => !isBlackLayer(o));
+        enlivened.length = 0;
+        enlivened.push(...(def ? [makeBlackRect(st.side, def.hex)] : []), ...own);
         enlivened.forEach((o) => canvas.add(o));
         st.silent = false;
+        blackSyncDesigns();
         canvas.requestRenderAll();
         resolve();
       });
@@ -1800,6 +1823,7 @@
   function commit() {
     clearTimeout(commitTimer);
     if (st.silent || crop || st.mergePreview) return;
+    blackKeepBottom(); // (#306 second sheet, E2: a "send to back" or a template's background never goes under the black layer)
     // Laser: nothing gets a colour of its own (photos keep their engraving filter from when they were added).
     if (laser()) {
       canvas.getObjects().forEach((o) => laserTone(o, { images: false }));
@@ -1818,7 +1842,7 @@
     }
     st.designs[st.side] = JSON.parse(snap).o;
     // Everything taken off: a side kept from an earlier product goes too (a new start).
-    if (!st.switching && st.parked && !Object.values(st.designs).some((d) => (d || []).length)) st.parked = null;
+    if (!st.switching && st.parked && !Object.values(st.designs).some((d) => blackStrip(d || []).length)) st.parked = null;
     measureCut();
     refreshChrome();
     schedulePatternPreview();
@@ -3094,7 +3118,7 @@
   // ---------- Object actions ----------
   const active = () => canvas.getActiveObject();
   function removeSelected() {
-    const objs = canvas.getActiveObjects();
+    const objs = canvas.getActiveObjects().filter((o) => !isBlackLayer(o)); // (#306 second sheet, E2: the black background is never deleted, by Delete, Backspace, the bin or cut)
     if (!objs.length) return;
     st.silent = true;
     canvas.discardActiveObject();
@@ -3259,7 +3283,7 @@
    * selection: on a phone a box can't be dragged round several things, and a tap picks one (Management, 30 Nov: "I
    * need to resize the whole block"). On a computer, Ctrl/⌘ + A does the same.
    */
-  const pickable = () => canvas.getObjects().filter((o) => o.selectable !== false && o.evented !== false && o.visible !== false && o.name !== 'Background' && o.name !== '__cropper' && !o.excludeFromExport);
+  const pickable = () => canvas.getObjects().filter((o) => o.selectable !== false && o.evented !== false && o.visible !== false && o.name !== 'Background' && o.name !== '__cropper' && !o.excludeFromExport && !isBlackLayer(o));
   function selectEverything() {
     const objs = pickable();
     if (!objs.length) return;
@@ -3562,9 +3586,10 @@
    * foot of the screen: editor redesign stage 3). A tap opens the Text tool.
    */
   function positionStartHere() {
+    positionBlackNote(); // (E2: the empty black back's line above the card)
     const btn = $('start-here');
     if (!btn) return;
-    const show = !st.preview && !st.exporting && canvas.getObjects().length === 0 && !crop && !st.shopEdit && !(MOBILE.matches && st.sheet) && !st.product.paged;
+    const show = !st.preview && !st.exporting && designObjects().length === 0 && !crop && !st.shopEdit && !(MOBILE.matches && st.sheet) && !st.product.paged;
     btn.hidden = !show;
     const hint = $('stage-hint');
     if (hint && show) hint.hidden = true;
@@ -3585,6 +3610,40 @@
     const x = cv.left + a.x * vt[0] + vt[4] + w / 2 - bw / 2;
     const y = cv.top + a.y * vt[3] + vt[5] + h / 2 - bh / 2;
     btn.style.transform = `translate(${Math.round(x - wrap.left)}px, ${Math.round(y - wrap.top)}px)`;
+  }
+  /**
+   * #306 second sheet, E2 (review of F1a): on a computer «The back is black too, even if you leave it empty.» sits just ABOVE THE CARD,
+   * not in the stage bar (the bar has one or two rows by width, so a fixed spot lay on its buttons). Its bottom is above the print-area
+   * label (drawn 6 px above the area's top edge, 11 px high), its start edge lines up with the card's start edge (left in English, right
+   * in Arabic), it wraps within the card's width, and when zoom pushes the card up under the bar it is held just under the bar's last
+   * row. Worked out from the area's on-screen rect like positionStartHere(); called from it (fit, zoom, scroll, side change). A phone
+   * keeps the CSS placement (picture b02a).
+   */
+  function positionBlackNote() {
+    const n = $('gloss-inside-note');
+    if (!n) return;
+    const on = !MOBILE.matches && n.classList.contains('black-back') && !n.hidden;
+    n.classList.toggle('placed', on);
+    if (!on) { n.style.left = n.style.top = n.style.maxWidth = n.style.width = ''; return; }
+    const a = area();
+    const vt = canvas.viewportTransform;
+    const cv = canvas.upperCanvasEl.getBoundingClientRect();
+    const host = (n.offsetParent || n.parentElement).getBoundingClientRect();
+    const w = Math.max(120, Math.round(a.w * vt[0]));
+    const left = cv.left + a.x * vt[0] + vt[4];
+    n.style.maxWidth = `${w}px`;
+    n.style.width = 'max-content';
+    const nw = n.offsetWidth;
+    const nh = n.offsetHeight;
+    let barBottom = 0;
+    for (const c of n.parentElement.querySelectorAll('button, .side-tabs, .check-chip')) { // (not the zoom pill and the preview button: they sit at the stage's foot)
+      const r = c.getBoundingClientRect();
+      if (c.offsetParent !== null && r.height && !c.closest('.zoom-group') && c.id !== 'preview-toggle') barBottom = Math.max(barBottom, r.bottom);
+    }
+    const top = Math.max(barBottom + 8, cv.top + a.y * vt[3] + vt[5] - 24 - nh);
+    const x = POD.lang === 'ar' ? left + a.w * vt[0] - nw : left;
+    n.style.left = `${Math.round(x - host.left)}px`;
+    n.style.top = `${Math.round(top - host.top)}px`;
   }
   // (A heading ready to type on every screen: on the computer it only clicked Text, whose list was already showing.
   // QA 26 Nov.)
@@ -4625,6 +4684,176 @@
     if (act === 'reset-adjust') { applyFilterState(o, { ...filterState(o), brightness: 0, contrast: 0, saturation: 0, gray: false, sepia: false }, { now: true }); renderProps(); }
   }));
 
+  // ==========================================================================================================================
+  // The matte black card («أسود مطفي», #306 second sheet, E1 and E2; owner's yes 5 Dec 2026; docs/editor/raised-gloss.md).
+  //
+  // Management, 5 Dec: "It will be black card printed on white paper". So the black is PRINTED: choosing the black paper adds ONE
+  // locked layer «خلفية سودا» to every face of the card (a fabric.Rect in the paper's own hex, from the served product), trim + bleed
+  // and a hair more on every edge, at the very bottom of the stack (under any template or user 'Background' piece). Without it the
+  // screen would show a black card and the printer would send a white one.
+  //
+  // WHAT IS SAVED: the layer is an ordinary rect in each side's objects with `blackCard: true` (EXTRA_PROPS, name 'BlackCard', never
+  // 'Background': tools act on a 'Background' piece). Nothing else is stored: the paper (colorId) says whether a face must have it.
+  // WHO KEEPS IT RIGHT: loadObjects() ends every canvas load with exactly one fresh layer on the black paper and none otherwise;
+  // blackSyncDesigns() does the same for the faces not shown (st.designs); commit() keeps it at the bottom. So a saved design, an
+  // autosave, Undo, a template, a product switch and a reload cannot leave two, or one on a white card, and no tool can recolour, move,
+  // resize, rotate, delete, duplicate, group or reorder it: it is not selectable and not evented (taps fall through as on an empty card),
+  // and every list that acts on objects skips it (isBlackLayer).
+  // A FACE LEFT EMPTY STILL PRINTS BLACK: a face with only this layer is a printed face (its print file is made and sent: all black into
+  // the bleed) but is not charged as a second side ("an empty back is printed but not charged: our reading of 'the price covers both
+  // faces'"), and a card of only black backgrounds is an empty design (hasDesign(); the server refuses it too, `sideEmpty`).
+  // ==========================================================================================================================
+
+  /** The black paper if it is the one chosen (its served colour: hex, price, name), else null. A garment called 'black' has no `blankOf`. */
+  function blackPaper(colorId = st.colorId, product = st.product) {
+    const c = product && (product.colors || []).find((x) => x.id === colorId);
+    return c && c.id === BLACK_PAPER_ID && c.blankOf ? c : null;
+  }
+  /** Does this product have the black paper at all (shown on the page)? Used for the phone toast rules. */
+  const blackCardPage = () => Boolean(st.product && (st.product.colors || []).some((c) => blackPaper(c.id)));
+  /**
+   * The black background of a face as a fabric.Rect: the paper's hex, the bleed box (trim + bleed on every edge, rounded like the card)
+   * plus BLACK_OVERSCAN past it, so the cut never shows white and no edge pixel of the print file is half covered. Not selectable, not
+   * evented (taps fall through), no handles. `sideId` is the face; `hex` the chosen paper's colour from the served product.
+   */
+  function makeBlackRect(sideId = st.side, hex = (blackPaper() || {}).hex) {
+    const b = rects(sideId).bleed;
+    const x = BLACK_OVERSCAN;
+    const r = b.rx ? b.rx + x : 0;
+    return new fabric.Rect({
+      name: BLACK_LAYER_NAME, blackCard: true, originX: 'left', originY: 'top',
+      left: b.x - x, top: b.y - x, width: b.w + 2 * x, height: b.h + 2 * x, rx: r, ry: r,
+      fill: hex, stroke: null, strokeWidth: 0, objectCaching: false,
+      selectable: false, evented: false, hasControls: false, hasBorders: false,
+      lockMovementX: true, lockMovementY: true, lockScalingX: true, lockScalingY: true, lockRotation: true,
+    });
+  }
+  /** The same layer as saved JSON, for a face that is not on the canvas (st.designs). */
+  function blackJson(sideId, hex) {
+    const o = makeBlackRect(sideId, hex).toObject(EXTRA_PROPS);
+    delete o.clipPath;
+    return o;
+  }
+  /** A design's objects without the black background (a product switch fits only what the customer designed). */
+  const blackStrip = (objects) => (Array.isArray(objects) ? objects.filter((o) => !isBlackLayer(o)) : objects);
+  /** The black layer goes back to the bottom if anything was sent under it (a "send to back", a template's background). */
+  function blackKeepBottom() {
+    const objs = canvas.getObjects();
+    const i = objs.findIndex(isBlackLayer);
+    if (i > 0) canvas.moveTo(objs[i], 0);
+  }
+  /**
+   * Makes the canvas's black layer match the paper: one fresh layer at the bottom on the black paper, none on another. Silent (no
+   * history step of its own). Returns true when something changed.
+   */
+  function blackSyncCanvas() {
+    const def = blackPaper();
+    const have = canvas.getObjects().filter(isBlackLayer);
+    if (!def && !have.length) return false;
+    const fresh = def ? makeBlackRect(st.side, def.hex) : null;
+    if (fresh && have.length === 1 && canvas.getObjects()[0] === have[0] && JSON.stringify(have[0].toObject(EXTRA_PROPS)) === JSON.stringify(fresh.toObject(EXTRA_PROPS))) return false;
+    const was = st.silent;
+    st.silent = true;
+    try {
+      have.forEach((o) => canvas.remove(o));
+      if (fresh) {
+        canvas.add(fresh);
+        canvas.moveTo(fresh, 0);
+      }
+    } finally {
+      st.silent = was;
+    }
+    canvas.requestRenderAll();
+    return true;
+  }
+  /** Sets a stored face's objects, and the current step of its history with them (so Undo never meets a step that only differs by this layer). */
+  function blackSetSide(sideId, objects) {
+    st.designs[sideId] = objects;
+    const h = st.history[sideId];
+    if (h && h.stack.length && h.stack[h.i]) {
+      const snap = JSON.parse(h.stack[h.i]);
+      snap.o = objects;
+      h.stack[h.i] = JSON.stringify(snap);
+    }
+  }
+  /**
+   * The same for every face NOT on the canvas (their saved objects): on the black paper each has exactly one fresh layer first, even a
+   * face never opened; on another paper none (a design saved on black, opened after black was turned off, loses it quietly).
+   */
+  function blackSyncDesigns() {
+    const def = blackPaper();
+    let changed = false;
+    for (const sd of st.product.sides) {
+      if (sd.id === st.side) continue; // (the canvas is the truth for the face shown)
+      const list = st.designs[sd.id];
+      if (!def) {
+        if (Array.isArray(list) && list.some(isBlackLayer)) { blackSetSide(sd.id, blackStrip(list)); changed = true; }
+        continue;
+      }
+      const next = [blackJson(sd.id, def.hex), ...blackStrip(list || [])];
+      if (JSON.stringify(next) !== JSON.stringify(list)) { blackSetSide(sd.id, next); changed = true; }
+    }
+    return changed;
+  }
+  /** The face shown as it is now becomes its saved objects and the current history step (no step of its own for the layer). */
+  function blackSettle() {
+    const snap = snapshot();
+    const h = hist();
+    if (h.stack.length) h.stack[h.i] = snap;
+    st.designs[st.side] = JSON.parse(snap).o;
+  }
+  /** Brings every face's black background in line with the paper. Returns true when something changed. */
+  function blackSync() {
+    const c = blackSyncCanvas();
+    if (c) blackSettle();
+    const d = blackSyncDesigns();
+    if (c || d) st.dirty = true;
+    return c || d;
+  }
+  /**
+   * The paper changed to or from black (pickColour): the layers come or go on both faces at once, the list, the checks and the price
+   * follow, and a toast says so with «تراجع», which puts back the paper chosen before (and so the layers). `quiet` is that undo itself
+   * (no toast about it). Black fills at once: the card's paper picture is already in the new colour, the layer is added in the same step.
+   */
+  function blackPaperChanged(fromColor, quiet) {
+    const nowBlack = Boolean(blackPaper());
+    blackSync();
+    renderLayers();
+    renderCheck();
+    refreshChrome();
+    canvas.requestRenderAll();
+    if (quiet) return;
+    if (nowBlack) toast(t('black.bgOn'), undefined, { label: t('cp.undo'), run: () => pickColour(fromColor, { quiet: true }) });
+    else toast(t('black.bgOff'), undefined, { label: t('cp.undo'), run: () => pickColour(BLACK_PAPER_ID, { quiet: true }) });
+    glossToastLift(); // (above the product sheet on a phone, where the swatches are)
+  }
+  /** A tap on the black layer's row or lock: it stays, and why (`black.locked`). */
+  function blackLockedToast() {
+    toast(t('black.locked'));
+    glossToastLift();
+  }
+  /**
+   * The paper's name line under the swatches (#306 second sheet, E1): «الورق: أسود مطفي +٤٠ ج.م.», the price in a <span> at opacity .7 as an
+   * option's price is, for the CURRENT size (100 cards +40, 200 cards +70…). A paper with no price shows the name alone, exactly as before.
+   * No line under the row (Management: "But i dont need this sentence"). Called by renderOptions() and refreshChrome() (a size change).
+   */
+  function paintColourName() {
+    const c = color();
+    const el = $('color-name');
+    if (!c || !el) return;
+    const pr = choicePrice(c, st.sizeId);
+    const key = `${tr(c.name)}|${pr}|${POD.lang}`;
+    if (el.dataset.key === key) return;
+    el.dataset.key = key;
+    el.textContent = tr(c.name);
+    if (pr) {
+      const sp = document.createElement('span');
+      sp.style.opacity = '.7';
+      sp.textContent = `+${money(pr)}`;
+      el.append(' ', sp);
+    }
+  }
+
   // ---------- Layers ----------
   function shapeName(o) {
     if (o.name === 'Background') return t('layers.background');
@@ -4639,6 +4868,7 @@
     return def ? tr(def.name) : o.name || t('panel.shape');
   }
   function layerName(o) {
+    if (isBlackLayer(o)) return t('black.layer'); // (#306 second sheet, E2: «خلفية سودا»)
     if (isText(o)) {
       // (Cut by whole characters, with "…" when it's longer: "100%" isn't shown as "1". QA 25 Nov.)
       const all = Array.from(o.text.replace(/\s+/g, ' '));
@@ -4688,6 +4918,14 @@
     $('layers').innerHTML = objs.length
       ? objs.map((o, i) => {
           const locked = o.selectable === false;
+          // (The black card's background, #306 second sheet, E2 (pictures b02b, notes-C row 10): the last row, its name, a closed lock in the
+          // accent colour, no × and no drag handle (a locked row, class `locked`); a tap on the row or its lock says why it stays.)
+          if (isBlackLayer(o)) {
+            return `<li data-i="${objs.length - 1 - i}" class="locked black-layer" data-black-layer>
+              <span dir="auto" class="lname">${esc(layerName(o))}</span>
+              <button data-lock class="on" title="${esc(t('black.locked'))}" aria-label="${esc(t('black.layer'))}: ${esc(t('black.locked'))}">${LOCK_ICON}</button>
+            </li>`;
+          }
           return `<li data-i="${objs.length - 1 - i}" class="${sel.includes(o) ? 'active' : ''} ${locked ? 'locked' : ''}">
             <span class="grip" data-grip title="${esc(t('layers.drag'))}" aria-label="${esc(t('layers.drag'))}">⋮⋮</span>
             ${glossLayerTag(o) ? `<span class="l-name"><span dir="auto" class="lname">${esc(layerName(o))}</span>${glossLayerTag(o)}</span>` : `<span dir="auto" class="lname">${esc(layerName(o))}</span>`}
@@ -4704,7 +4942,7 @@
     const li = grip.closest('li');
     const list = $('layers');
     const items = [...list.querySelectorAll('li[data-i]')];
-    if (items.length < 2) return;
+    if (items.length < 2 || li.hasAttribute('data-black-layer')) return;
     e.preventDefault();
     grip.setPointerCapture(e.pointerId);
     const from = items.indexOf(li);
@@ -4729,7 +4967,8 @@
       // The list shows the top layer first; canvas order is the reverse.
       const o = canvas.getObjects()[Number(li.dataset.i)];
       const n = canvas.getObjects().length;
-      canvas.moveTo(o, n - 1 - to);
+      // (#306 second sheet, E2: nothing goes under the black background, the bottom of the stack is its own.)
+      canvas.moveTo(o, Math.max(canvas.getObjects().some(isBlackLayer) ? 1 : 0, n - 1 - to));
       canvas.requestRenderAll();
       commit();
       renderLayers();
@@ -4744,6 +4983,7 @@
     if (!li) return;
     const o = canvas.getObjects()[Number(li.dataset.i)];
     if (!o) return;
+    if (isBlackLayer(o)) return blackLockedToast(); // (the row, its lock: the same answer; it cannot be unlocked, moved or removed)
     const locked = o.selectable === false;
     if (e.target.closest('[data-lock]')) return setLocked(o, !locked);
     if (e.target.closest('[data-del]')) {
@@ -4807,6 +5047,11 @@
   /** Is the one-line reason for the Inside page on screen? (phones; picture g09c). Used by pillRoom(). */
   const glossInsideOn = () => Boolean(glossNoSideKey());
   /**
+   * #306 second sheet, E2: is «ظهر الكارت أسود برضه، حتى لو سبته فاضي.» wanted (under the side tabs on a phone, beside them on a computer)? While the face shown has
+   * nothing but the black background, no sheet is open and no gloss note is in the way. Used by renderGlossNote() and pillRoom().
+   */
+  const blackBackNoteOn = () => Boolean(!(MOBILE.matches && st.sheet) && !st.preview && blackPaper() && canvas.getObjects().some(isBlackLayer) && !designObjects().length && !glossNoteOn());
+  /**
    * The words for a side inside a sentence ("the front", «الوش الأمامي»). A product whose gloss choices include «الغلاف» (the
    * folded card) calls its first side the cover and its second the inside; others use front and back. Data-driven: no product id here.
    */
@@ -4847,10 +5092,15 @@
     note.innerHTML = showNote ? `${bold ? `<b>${esc(bold)}</b>` : ''}${bold && plain ? '<br>' : ''}${plain ? esc(plain) : ''}` : '';
     const why = glossNoSideKey();
     const showInside = Boolean(MOBILE.matches && !st.sheet && why);
-    inside.hidden = !showInside;
-    inside.textContent = showInside ? t('gloss.noSide', { why: t(why.startsWith('gloss.') ? why : 'gloss.sideWhy.' + why) }) : '';
-    const key = `${showNote}|${showInside}|${glossPillOn()}`;
+    // (#306 second sheet, E2: the same slot carries «ظهر الكارت أسود برضه…» under the side tabs while the face shown has only the black
+    // background. A reason of the folded Inside, or the gloss notes, come first: they never happen on the same face.)
+    const blackBack = !showInside && blackBackNoteOn();
+    inside.hidden = !(showInside || blackBack);
+    inside.classList.toggle('black-back', blackBack);
+    inside.textContent = showInside ? t('gloss.noSide', { why: t(why.startsWith('gloss.') ? why : 'gloss.sideWhy.' + why) }) : blackBack ? t('black.back') : '';
+    const key = `${showNote}|${showInside}|${blackBack}|${glossPillOn()}`;
     if (key !== glossRoomKey) { glossRoomKey = key; requestAnimationFrame(() => fit()); }
+    if (typeof positionBlackNote === 'function') positionBlackNote();
   }
 
   /**
@@ -4964,7 +5214,7 @@
     const root = document.getElementById('toast-root');
     if (!root) return;
     const panel = document.querySelector('.panel');
-    const lift = glossCfg() && MOBILE.matches && st.sheet === 'product' && panel ? Math.round(window.innerHeight - panel.getBoundingClientRect().top + 8) : 0;
+    const lift = (glossCfg() || blackCardPage()) && MOBILE.matches && st.sheet === 'product' && panel ? Math.round(window.innerHeight - panel.getBoundingClientRect().top + 8) : 0;
     root.style.bottom = lift > 0 ? lift + 'px' : '';
     // (the sheet's height settles a moment after an option is chosen or the sheet opens, so measure again once it has)
     if (!glossToastLift.again) { glossToastLift.again = true; setTimeout(() => { glossToastLift.again = false; glossToastLift(); }, 350); }
@@ -5413,7 +5663,7 @@
    * is not a photo (a photo never shines, build file point 5). Hidden objects and the crop box do not count. The one rule for the
    * tint, the meter, the checks and the mask, so the four can never disagree about what shines. Takes a Fabric object, returns a boolean.
    */
-  const glossCounts = (o) => Boolean(o) && o.visible !== false && o.name !== '__cropper' && Boolean(o.glossOnly || (o.gloss && glossKindOf(o) !== 'photo'));
+  const glossCounts = (o) => Boolean(o) && o.visible !== false && o.name !== '__cropper' && !isBlackLayer(o) && Boolean(o.glossOnly || (o.gloss && glossKindOf(o) !== 'photo')); // (never the black card's background: #306 second sheet, E2)
 
   /** The objects that shine on the side shown (live canvas order, bottom first). Used by the meter, the checks and the mask. */
   const glossLive = () => canvas.getObjects().filter(glossCounts);
@@ -5910,6 +6160,7 @@
     glossDropIfNeeded(); // (#306: the Gloss layer ends with the gloss on this side, before anything below reads it)
     const G = glossCfg(); // (null when the product, as served, has no gloss option: then nothing below changes)
     document.body.classList.toggle('gloss-page', Boolean(G)); // (#306: the phone toast rules in the css block are only for a product with gloss)
+    document.body.classList.toggle('black-page', blackCardPage()); // (#306 second sheet, E1/E2: the same full-width toast with a 44 px «تراجع» for the black card's toasts)
     // (#306, build file point 3 and pictures g07/g08: the Print | Gloss chips sit before the quantity box on a gloss product (a phone's
     // sheet) and, on a computer, right under the gloss row (B2); every other product keeps the field where it always was, after the
     // quantity box.)
@@ -5922,7 +6173,7 @@
     $('product-select').disabled = Boolean(st.shopEdit || st.revise);
     $('swatches').innerHTML = p.colors.map((c) => `<button class="swatch ${c.id === st.colorId ? 'active' : ''}${c.soldOut ? ' sold-out' : ''}" data-color="${c.id}"${c.soldOut ? ' aria-disabled="true"' : ''} title="${esc(tr(c.name))}${c.soldOut ? ` · ${esc(tEd('ed.soldOut'))}` : ''}" aria-label="${esc(tr(c.name))}${c.soldOut ? ` · ${esc(tEd('ed.soldOut'))}` : ''}" style="background:${c.hex}"></button>`).join('');
     glossPaperMarks(G); // (#306: the papers that do not work with gloss are greyed, with the line that names them; hides the line when there is no gloss)
-    $('color-name').textContent = tr(color().name);
+    paintColourName();
     $('color-label').textContent = p.colorLabel ? `${tr(p.colorLabel)}:` : t('panel.colour');
     // Options such as lamination (business cards), with what each adds to the chosen size.
     $('prod-options').innerHTML = (p.options || []).map((opt) => {
@@ -6050,10 +6301,12 @@
    * so the gloss option can change the paper too (#306: turning gloss on from a glossy paper sets matte, and Undo sets the old one
    * back) with exactly the same steps as a tap. Serialised like every async editor step: never call it from another serial() step.
    */
-  const pickColour = serial(async (colorId) => {
+  const pickColour = serial(async (colorId, { quiet = false } = {}) => {
     if (!colorId || colorId === st.colorId) return;
     const oldInk = inkFor(surfaceHex());
     const fromColor = st.colorId;
+    const wasBlack = Boolean(blackPaper()); // (#306 second sheet, E2: leaving or entering the black card adds or takes away its background)
+    const paperBefore = paperPrice(st.sizeId); // (E1: a paper with a price changes the total at once)
     const fromSize = st.sizeId; // (before a sold-out size is switched below: the pieces follow from here)
     st.colorId = colorId;
     noteColour();
@@ -6069,6 +6322,7 @@
     const newInk = inkFor(surfaceHex());
     renderOptions();
     await applyMockup();
+    if (wasBlack !== Boolean(blackPaper())) blackPaperChanged(fromColor, quiet); // (before the ink swap below: its commit then holds the layer)
     // A ready design's near-black words on a product that became dark (or back): its own rule, as when the design is
     // opened on that colour; a word the customer recoloured stays as they chose (QA 26 Nov). Before the default ink
     // swap, so they go back to their own colour, not the default ink.
@@ -6088,6 +6342,7 @@
     if (oldInk !== newInk) await swapArtCopies();
     retoneAll();
     schedulePatternPreview(0);
+    if (paperPrice(st.sizeId) !== paperBefore) refreshChrome();
   });
   /** Text and shapes in the default ink colour follow the product: dark on light, white on dark. */
   function swapInk(from, to) {
@@ -6182,7 +6437,7 @@
    *  else is in it, else the clear rectangle of the print area where a drawing of this shape (w/h) shows biggest. */
   function clearSpot(o, box, aspect) {
     const area = rects().safe;
-    const others = canvas.getObjects().filter((x) => x !== o && !x.excludeFromExport && x.visible !== false).map((x) => x.getBoundingRect(true, true));
+    const others = canvas.getObjects().filter((x) => x !== o && !x.excludeFromExport && x.visible !== false && !isBlackLayer(x)).map((x) => x.getBoundingRect(true, true));
     const hit = (r) => others.some((q) => q.left < r.x + r.w && q.left + q.width > r.x && q.top < r.y + r.h && q.top + q.height > r.y);
     const own = { x: box.cx - box.w / 2, y: box.cy - box.h / 2, w: box.w, h: box.h };
     if (!hit(own)) return { cx: box.cx, cy: box.cy, w: box.w, h: box.h };
@@ -6389,6 +6644,7 @@
         st.designs[sd.id] = remap(st.designs[sd.id], from, to);
       }
     }
+    blackSyncDesigns(); // (#306 second sheet, E2: the other faces' black background fits the new size's bleed)
     // Undo works within one size: the history starts again at the new size (from what's on screen now).
     st.history = {};
     if (!remapped) seedHistory();
@@ -6429,7 +6685,8 @@
     // The design's sides, in order: the ones on the product it was (first) placed on, then any side kept from an earlier
     // switch that had no room for it («محفوظ لو رجعت لمنتج فيه مكان ليه», #97: it was lost at the first edit).
     const parked = st.parked || {};
-    const mine = src.product.sides.filter((s) => (src.designs[s.id] || []).length).map((s) => ({ id: s.id, name: s.name, objects: src.designs[s.id], area: src.areas[s.id] }));
+    // (#306 second sheet, E2: only what the customer designed travels; the black background belongs to the black paper and is made again, fitted, where that paper is chosen.)
+    const mine = src.product.sides.filter((s) => blackStrip(src.designs[s.id] || []).length).map((s) => ({ id: s.id, name: s.name, objects: blackStrip(src.designs[s.id]), area: src.areas[s.id] }));
     const kept = Object.values(parked.sides || {}).filter((k) => !mine.some((m) => m.id === k.id && src.product.sides.length > 1));
     // Which side goes on which side of the new product, and what has no room there: known (and asked about) before
     // anything changes, so the page stays as it was while the question is open (the price lost its lamination behind it).
@@ -6583,7 +6840,7 @@
     const o = st.origin || originNow();
     const copy = (x) => JSON.parse(JSON.stringify(x));
     const sides = {};
-    for (const sd of o.product.sides) if ((o.designs[sd.id] || []).length) sides[sd.id] = { objects: copy(o.designs[sd.id]), area: { ...o.areas[sd.id] } };
+    for (const sd of o.product.sides) if (blackStrip(o.designs[sd.id] || []).length) sides[sd.id] = { objects: copy(blackStrip(o.designs[sd.id])), area: { ...o.areas[sd.id] } }; // (#306 second sheet, E2: not the black background)
     const embroidery = o.product.embroidery && (o.designs[EMB] || []).length ? { objects: copy(o.designs[EMB]), area: { ...o.areas[EMB] } } : null;
     return {
       productId: o.product.id,
@@ -6618,7 +6875,8 @@
     const fcy = from.y + from.h / 2;
     const tcx = to.x + to.w / 2;
     const tcy = to.y + to.h / 2;
-    return objects.map((o) => (o.name === 'Background' && o.type === 'rect'
+    return objects.map((o) => (isBlackLayer(o) ? o // (the black card's layer is never scaled: blackSyncDesigns() / loadObjects() fit it to the bleed again)
+      : o.name === 'Background' && o.type === 'rect'
       // A full-area background fill should keep filling the new print area.
       ? { ...o, left: tcx, top: tcy, width: to.w, height: to.h, scaleX: 1, scaleY: 1, angle: 0, rx: to.rx || 0, ry: to.rx || 0 }
       : { ...o, left: tcx + (o.left - fcx) * s, top: tcy + (o.top - fcy) * s, scaleX: (o.scaleX || 1) * s, scaleY: (o.scaleY || 1) * s }));
@@ -6714,11 +6972,12 @@
   $('undo').addEventListener('click', serial(() => stepHistory(-1)));
   $('redo').addEventListener('click', serial(() => stepHistory(1)));
   $('clear-side').addEventListener('click', () => {
-    if (!canvas.getObjects().length) return;
+    const mine = designObjects(); // (#306 second sheet, E2: clearing a face keeps the black background of a black card)
+    if (!mine.length) return;
     if (!confirm(t('msg.clearConfirm', { side: tr(sideDef().name) }))) return;
     st.silent = true;
     canvas.discardActiveObject();
-    canvas.remove(...canvas.getObjects());
+    canvas.remove(...mine);
     st.silent = false;
     commit();
     renderProps();
@@ -6853,7 +7112,7 @@
     const edge = R.b ? R.bleed : R.trim;
     const issues = [];
     for (const o of canvas.getObjects()) {
-      if (o.name === '__cropper' || o.visible === false || o.glossOnly) continue; // (a gloss-only shape prints nothing, #306: no print check applies; its own gloss checks come with stage B2)
+      if (o.name === '__cropper' || o.visible === false || o.glossOnly || isBlackLayer(o)) continue; // (the black card's background is the paper itself, #306 second sheet, E2: never "outside", "cut" or "unsafe"); (a gloss-only shape prints nothing, #306: no print check applies; its own gloss checks come with stage B2)
       const r = absRect(o);
       const name = layerName(o);
       const covers = r.left <= R.trim.x + 1 && r.top <= R.trim.y + 1 && r.left + r.width >= R.trim.x + R.trim.w - 1 && r.top + r.height >= R.trim.y + R.trim.h - 1;
@@ -6884,7 +7143,7 @@
       }
     }
     // Text covered by a picture above it (the picture is solid there): it would not show in print.
-    const objs = canvas.getObjects().filter((o) => o.name !== '__cropper' && o.visible !== false);
+    const objs = canvas.getObjects().filter((o) => o.name !== '__cropper' && o.visible !== false && !isBlackLayer(o)); // (not the black background: a word on it is not "on something")
     objs.forEach((o, i) => {
       if (!isText(o)) return;
       // Pictures (solid where their pixels are) and shapes / stickers with a fill (solid inside their outline).
@@ -6989,7 +7248,7 @@
     if (ghostSideOf() && ghost.el && ghost.boxes && ghost.boxes.length) {
       const own = area();
       for (const o of canvas.getObjects()) {
-        if (o.name === '__cropper' || o.visible === false) continue;
+        if (o.name === '__cropper' || o.visible === false || isBlackLayer(o)) continue;
         const r = absRect(o);
         const x = Math.max(r.left, own.x);
         const y = Math.max(r.top, own.y);
@@ -7061,7 +7320,7 @@
   function blankPages() {
     if (!st.product.paged) return null;
     const pages = activeSides();
-    const has = (sd) => (sd.id === st.side ? canvas.getObjects().some((o) => o.name !== '__cropper' && o.name !== 'Background') : (st.designs[sd.id] || []).length > 0);
+    const has = (sd) => (sd.id === st.side ? canvas.getObjects().some((o) => o.name !== '__cropper' && o.name !== 'Background' && !isBlackLayer(o)) : blackStrip(st.designs[sd.id] || []).length > 0);
     const empty = pages.map((sd, i) => (has(sd) ? 0 : i + 1)).filter(Boolean);
     if (!empty.length || empty.length === pages.length) return null;
     const runs = [];
@@ -7094,7 +7353,7 @@
     const chip = $('check-chip');
     // Nothing designed yet: no "Ready to print" (UX review 26 Nov): a neutral "Nothing to check yet".
     // (Raised gloss, #306 build file point 4: on the Gloss layer with nothing glossed yet it reads «لسه مفيش حاجة تتفحص» too, picture g02c-2.)
-    const nothing = !issues.length && !elsewhere.length && (!designedSides().length || Boolean(glossCfg() && st.glossLayer && glossHere() && !glossAny()));
+    const nothing = !issues.length && !elsewhere.length && (!hasDesign() || Boolean(glossCfg() && st.glossLayer && glossHere() && !glossAny()));
     chip.className = 'check-chip ' + (nothing ? 'idle' : issues.length ? (issues.some((i) => i.level === 'error') ? 'bad' : 'warn') : elsewhere.length ? 'warn' : 'ok');
     // (The blank pages' line counts as one to check, as the list shows it. QA 26 Nov.)
     const named = elsewhere.filter(Boolean);
@@ -7267,7 +7526,13 @@
    * How many sides of the product are printed, as the shop prices it. Embroidery is its own price (the product's
    * embroidery surcharge), so a side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159).
    */
-  const printedHosts = () => new Set(designedSides().filter((s) => s.id !== EMB).map((s) => hostOf(s.id)));
+  // (#306 second sheet, E2: the sides the SHOP CHARGES for are the ones with something the customer designed. A face that is only the black
+  // background is printed (designedSides() has it: its print file is made and sent) but is not a charged side: owner's reading, "the
+  // price covers both faces"; the server does the same (blackOnly, decoratedSides in src/app.js).)
+  const chargedSides = () => allSides().filter((s) => designOn(s.id) > 0);
+  /** Has the customer designed anything at all? A card of only black backgrounds is an empty design (as the server also decides). */
+  const hasDesign = () => chargedSides().length > 0;
+  const printedHosts = () => new Set(chargedSides().filter((s) => s.id !== EMB).map((s) => hostOf(s.id)));
   const decoratedCount = () => printedHosts().size;
   /**
    * More copies never cost less than fewer (owner, 27 Nov: 900 envelopes as 500 + 4 × 100 were 2,450 while 1,000 were
@@ -7383,8 +7648,10 @@
     if (bootDone) scheduleDraft();
     renderPlacement();
     glossRefresh(); // (#306: the notes under the switch follow "something is glossed"; a no-op without gloss)
+    paintColourName(); // (#306 second sheet, E1: the paper's price follows the size)
+    if (blackPaper() || ($('gloss-inside-note') && $('gloss-inside-note').classList.contains('black-back'))) renderGlossNote(); // (E2: the empty black back's line follows what is on the face)
     const hint = $('stage-hint');
-    if (hint) hint.hidden = st.preview || canvas.getObjects().length > 0;
+    if (hint) hint.hidden = st.preview || designObjects().length > 0;
     positionStartHere();
     const p = st.product;
     const size = p.sizes.find((s) => s.id === st.sizeId);
@@ -7525,7 +7792,17 @@
   function optionsPrice(sizeId) {
     const G = glossCfg();
     const lamId = G && G.on && G.rules.lamination ? G.rules.lamination.option : null;
-    return (st.product.options || []).reduce((sum, opt) => sum + (opt.id === lamId ? 0 : choicePrice(chosenOption(opt), sizeId)), 0);
+    return (st.product.options || []).reduce((sum, opt) => sum + (opt.id === lamId ? 0 : choicePrice(chosenOption(opt), sizeId)), 0) + paperPrice(sizeId);
+  }
+  /**
+   * What the chosen PAPER adds to one pack of a size (#306 second sheet, E1: «أسود مطفي» +EGP 40 per 100 cards). A paper's `price` is a
+   * number or { sizeId: n } exactly as an option's (so `choicePrice` reads it), served already scaled; most papers have none (0).
+   * It is added with the options: the server's totals add the same figure (`paperPrice` in src/products.js, `embExtra` in src/app.js),
+   * so the total here is the total in the cart. Used by optionsPrice() and the name line under the swatches.
+   */
+  function paperPrice(sizeId) {
+    const c = color();
+    return c ? choicePrice(c, sizeId) : 0;
   }
   /** "1 piece in total", "6 قطع", "12 قطعة" (Arabic: 3–10 take the plural). */
   /** A count with its Arabic form: key.one / key.two / key.few when the strings have them, else key. */
@@ -8969,7 +9246,7 @@
     }
   }
   async function sendView() {
-    if (!viewable() || !designedSides().length) return null;
+    if (!viewable() || !hasDesign()) return null;
     const pages = await viewPages();
     if (!pages.length) return null;
     const data = { productId: st.product.id, options: st.options || {}, pages };
@@ -9069,7 +9346,7 @@
   /** The link where friends approve or suggest a change (a copy as it is now). */
   async function opinionShareNow() {
     const sides = designedSides();
-    if (!sides.length) return toast(t('msg.addFirst'), 'error');
+    if (!hasDesign()) return toast(t('msg.addFirst'), 'error');
     $('view-share').hidden = true;
     $('opinion-share').hidden = false;
     const sig = designSignature();
@@ -9227,7 +9504,7 @@
     const mark = $('ed-saved');
     if (!mark) return;
     // (Not while an opened design waits for a first change: nothing of it is saved yet, #138.)
-    const show = draftMode && !st.shopEdit && !st.revise && st.editingCartIndex === null && designedSides().length > 0 && state !== 'failed' && state !== 'waiting';
+    const show = draftMode && !st.shopEdit && !st.revise && st.editingCartIndex === null && hasDesign() && state !== 'failed' && state !== 'waiting';
     mark.hidden = !show;
     if (show) $('ed-saved-text').textContent = t('ed.saved');
   }
@@ -9427,7 +9704,7 @@
     commit();
     canvas.discardActiveObject();
     const sides = designedSides();
-    if (!sides.length) {
+    if (!hasDesign()) { // (#306 second sheet, E2: only the black background on every face is an empty design, stopped as any empty one)
       toast(t('msg.addFirst'), 'error');
       return;
     }
@@ -9513,7 +9790,7 @@
         // Nothing of this side would print (everything on it is outside its area): counted, and a piece with nothing to
         // print at all is not added, not asked (QA #25: one OK put a blank T-shirt in the cart).
         const outside = new Set(issues.filter((i) => i.key === 'check.outside' && i.obj).map((i) => i.obj));
-        const shown = canvas.getObjects().filter((o) => o.visible !== false && !o.excludeFromExport);
+        const shown = canvas.getObjects().filter((o) => o.visible !== false && !o.excludeFromExport && !isBlackLayer(o)); // (#306 second sheet, E2: a face of only the black background is not a "nothing would print" face)
         if (shown.length && shown.every((o) => outside.has(o))) blankSides++;
         // A name plaque (Ramadan lanterns): the name must fit inside it, in no more lines than it holds (owner, via the
         // CNC & Laser chat, 28 Nov).
@@ -9833,7 +10110,7 @@
     // Drafts are off here (the browser blocks site data, or a shared design): say so, keep the customer here.
     if (!draftMode) return toast(t('draft.saveOff'), 'error');
     // Nothing on it yet: nothing to keep (it said "saved in My saved designs", and nothing was there. QA 26 Nov).
-    if (!designedSides().length) return toast(t('msg.addFirst'), 'error');
+    if (!hasDesign()) return toast(t('msg.addFirst'), 'error');
     busy(true, t('busy.saving'));
     let ok = false;
     try {
