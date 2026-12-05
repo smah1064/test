@@ -14,7 +14,7 @@ const cases = mode === 'again' ? [['ar', 360], ['en', 1366]] : [['ar', 360]];
     await p.clock.setFixedTime(new Date('2026-12-07T14:00:00+02:00'));
     await p.evaluate(() => document.querySelector('[data-tab="queue"]').click()); await p.waitForTimeout(2500);
     await p.addStyleTag({ content: CSS }); await p.addScriptTag({ content: SHARED });
-    if (mode === 'again') await p.evaluate(applyBand, { T: W[lang], pays: 'house', src: 'customer', nth: 0, reason: 'x', intro: INTRO[lang] }); // the card behind the dialog is r16's (before its chips are read below)
+    if (mode === 'again') await p.evaluate(applyBand, { T: W[lang], pays: 'house', src: 'customer', nth: 0, reason: 'وصلت مكسورة أو فيها عيب: تيشيرت واحد أسود مقاس M وصل فيه خرم، والباقي سليم.', intro: INTRO[lang] }); // the card behind the dialog is r16's (before its chips are read below)
     await p.evaluate(() => document.querySelector('.queue-row.is-making [data-redo]').click()); await p.waitForTimeout(800);
     await p.fill('dialog.ask-form[open] textarea', mode === 'again' ? REASON[lang] : (lang === 'ar' ? 'الطباعة باهتة على الصدر في قطعتين' : 'print is faint on the chest on two pieces'));
     await p.evaluate(({ mode, cost }) => {

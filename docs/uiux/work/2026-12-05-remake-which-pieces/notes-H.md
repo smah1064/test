@@ -55,3 +55,26 @@ Nothing new in colour or token; h-check.css only sets display/gap and applies th
    The «سليم ٢١ من ٢٣…» line is a plain `.jl.small.muted`.
 4. Queue row unchanged (`.jl-where` / `.jl-redo`). r13, r15 and r18-before are unchanged (not re-shot).
 Sign-in: passwords only from `MOCK_MGMT_PW` / `MOCK_OPS_PW` (h-lib.js); none in any file of mock/. Every re-shot frame: scrollWidth = its width, no console errors. Server stopped by PID.
+
+## Fixes after the QA verdict (ux-spec 10, rulings 15 and 16)
+Re-shot (same names; each opened; scrollWidth = width; no console errors): r16-check-{ar,en}-{360,1366}, r17-second-en-1366,
+r17-second-ar-360, r18-step-ar-360, r18-step-en-1366, r18-card-ar-360, r18-card-en-1366. New: r18b-ar-360 (the row afterwards) and
+r18b-step-ar-360 (the step, bonus). Scripts: mock/h-band.js (shared band), h-r16.js, h-r18.js, h-r18b.js.
+1. **r16:** «٢٣ قطعة» removed from the order line (only «من أصل ٢٣ قطعة» remains); the intro is `q.help.back`: «افحص كل قطعة: السليمة تروح
+   للتغليف، واللي فيها مشكلة تتعاد.» / "Check each piece: the good ones go to packing, and one with a problem is made again."
+   The band says remake no. 1 (no nth pill), house pays, «بعد مشكلة من العميل». **Dating:** the card prints no date; I set the
+   dashboard's clock to Mon 7 Dec 2:00 pm (Cairo) for r16, r18 and r18b, and Tue 8 Dec 1:00 pm for r17, so nothing contradicts the
+   timeline. A date on the card itself would need a new key; none is in the spec.
+2. **r17:** black M ×1, «على حساب Cairo Print House» (a house's mistake is the house's), reason «الطباعة باهتة على الصدر» / "print is faint on
+   the chest", «بعد الفحص», «إعادة رقم ٢».
+3. **r18 (step and card):** the faulty-again case: one row, black M «من ١» ×1; English total "To be made again: 1 piece of 1"; hint
+   only `remake.whichHint` (no `customerPick`); Management's charge line «الحساب: مفيش، Cairo Print House هتعملها تاني ببلاش» /
+   "Charge: none, Cairo Print House makes it again free" (neutral `.na-note` under the total; Operations would not see it);
+   `pieces-fit`; the card behind is r16's. The card frame: «يتعاد: أسود M ×١ من ٢٣» with no «سليم …» line. Decision: «من ٢٣» there is the
+   item's total, as in r13; the spec gives no other number for a remade row. The English frame shows the reason typed in English.
+4. **r18b (ar 360), caption for the card writer (not in the frame):** «لو ده حصل في أول فحص» / "if this happened at the first check".
+   Shows «يتعاد: أسود M ×٢ من ٢٣» and «سليم ٢١ من ٢٣، والباقي بيتعاد». r18b-step-ar-360 is the step with every line capped at its ordered count,
+   black M ×٢, total «هتتعمل تاني: قطعتين من ٢٣», charge line for two pieces. No English twin.
+5. **Band:** shows who pays as a label only (10.10); r13 unchanged (no payer on the row).
+Could not do: a visible date on the check card (no key); the data was not truly remade twice (r16/r17/r18 text is injected on the same
+item). Server stopped by PID; passwords only from `MOCK_MGMT_PW` / `MOCK_OPS_PW`.

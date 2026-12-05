@@ -1,8 +1,8 @@
 // F: the customer's form with «أنهي قطع؟» injected into the REAL sheet (opened by the real page), and her report card's new line.
 const F = require('./f-lib.js'); const path = require('path');
 const W = {
-  ar: { pieces: 'أنهي قطع؟', hint: 'اختار كام واحدة من كل نوع فيها المشكلة.', howMany: 'كام واحدة؟', howManyPacks: 'كام باكو؟', needed: 'اختار قطعة واحدة على الأقل.', label: 'القطع: {list}' },
-  en: { pieces: 'Which pieces?', hint: 'Choose how many of each have the problem.', howMany: 'How many?', howManyPacks: 'How many packs?', needed: 'Choose at least one piece.', label: 'Pieces: {list}' },
+  ar: { pieces: 'كام واحدة فيها المشكلة؟', hint: 'اختار من كل لون ومقاس.', howMany: 'كام واحدة فيها المشكلة؟', howManyPacks: 'كام باكو فيه المشكلة؟', needed: 'اختار قطعة واحدة على الأقل.', label: 'القطع: {list}' },
+  en: { pieces: 'How many have the problem?', hint: 'Choose from each colour and size.', howMany: 'How many have the problem?', howManyPacks: 'How many packs have the problem?', needed: 'Choose at least one piece.', label: 'Pieces: {list}' },
 };
 async function addAssets(page) {
   await page.addStyleTag({ path: path.join(F.HERE, 'pieces-shared.css') });

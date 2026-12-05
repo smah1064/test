@@ -10,6 +10,7 @@ const F = require('./f-lib.js'); const fs = require('fs');
     if (route) { await p.route(`**/api/orders/${F.ID}?*`, async (r) => { const res = await r.fetch(); const j = await res.json(); route(j); await r.fulfill({ response: res, json: j }); }); await p.reload({ waitUntil: 'load' }); await p.waitForTimeout(1800); }
     await F.openForm(p, { pick: itemId });
     await p.evaluate(() => document.getElementById('help-kind-damaged').click()); await p.waitForTimeout(300);
+    if (kind === 'one') await p.evaluate((l) => { const sp = document.querySelector('.help-pick-item:has(input:checked) .help-pick-text span'); const t = l === 'ar' ? '٥ قطع' : '5 pieces'; sp.textContent = sp.textContent + ' · ' + t; }, lang);
     await X.addAssets(p); await X.loadOrder(p);
     await p.evaluate(`(${X.inject.toString()})(${JSON.stringify({ W: X.W[lang], kind, counts, itemId })})`);
     await p.waitForTimeout(300);
