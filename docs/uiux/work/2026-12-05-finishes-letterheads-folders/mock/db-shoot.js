@@ -33,9 +33,9 @@ async function shootMessage(browser, f) {
   page.errors = []; page.bad = []; page.w = f.w;
   page.on('console', (m) => { if (m.type() === 'error') page.errors.push(m.text().slice(0, 200)); });
   page.on('pageerror', (e) => page.errors.push(String(e).slice(0, 200)));
-  // a bare page of the local copy (so the site's own font files load), then the picture's own document
-  await page.goto(L.BASE + '/fonts/fonts.css');
-  await page.setContent('<!doctype html><html lang="' + f.lang + '" dir="' + (f.lang === 'ar' ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><link rel="stylesheet" href="/fonts/fonts.css"></head><body></body></html>', { waitUntil: 'load' });
+  // a bare page on the local copy's own address (so the site's own font files load): the picture's own document, answered here
+  await page.route('**/db-blank', (r) => r.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: '<!doctype html><html lang="' + f.lang + '" dir="' + (f.lang === 'ar' ? 'rtl' : 'ltr') + '"><head><meta charset="utf-8"><title>db</title><link rel="stylesheet" href="/fonts/fonts.css"></head><body></body></html>' }));
+  await page.goto(L.BASE + '/db-blank');
   await page.evaluate((l) => { window.POD = { lang: l }; }, f.lang);
   await L.inject(page, OWN);
   const said = await page.evaluate((o) => window.DB.message(o), { text: fs.readFileSync(file, 'utf8'), block: specBlocks()[f.msg], orderNo: f.it.no, key: f.it.key, step: f.step || null, time: f.lang === 'ar' ? '٣:٣٢ م' : '3:32 pm' });

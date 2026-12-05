@@ -2,7 +2,7 @@ Approved design for #337, card R2: names lists and photo sets. The customer tick
 
 **Management's OK to send:** [to be filled in when given]
 
-**For the main chat.** This is the second build note for #337. It builds on the first one (`handoff.md`, posted as two comments: `handoff-1-customer.md`, `handoff-2-management.md`), called "the first note" below, and uses its parts, its server rules and its words wherever it says "as the first note". It lifts one rule of the first note: "an item with a names list or a photo set gets no counters and no `pieces`" (its part 1, "Server" point 2, tests 3 and 21) holds only until this note is built. This note is addressed to the main chat: it is the dashboard, the order page and the server, not an editor feature. One piece of it sits in a file of the «editor» chat: the names files are cut in `src/merge.js`, so that change is work the main chat asks of the «editor» chat with an issue, as the owner's rule of 5 Dec says (open point 3). The note has two parts: names lists and photo sets (card R2), then **Part B**, the same piece step in the two other dialogs (card R1).
+**For the main chat.** This is the second build note for #337. It builds on the first one (`handoff.md`, posted on #337 on 6 Dec 2026 at 00:12 Cairo time as two comments: `handoff-1-customer.md`, `handoff-2-management.md`), called "the first note" below; it is "the next note" that one's "Approved, not in this note" names, and uses its parts, its server rules and its words wherever it says "as the first note". It lifts one rule of the first note: "an item with a names list or a photo set gets no counters and no `pieces`" (its part 1, "Server" point 2, tests 3 and 21) holds only until this note is built. This note is addressed to the main chat: it is the dashboard, the order page and the server, not an editor feature. One piece of it sits in a file of the «editor» chat: the names files are cut in `src/merge.js`, so that change is work the main chat asks of the «editor» chat with an issue, as the owner's rule of 5 Dec says (open point 3). The note has two parts: names lists and photo sets (card R2), then **Part B**, the same piece step in the two other dialogs (card R1).
 
 **Approved by the owner.** Card R2 on the first sheet (5 Dec 2026, 19:02 Cairo: "A. Yes for all and make the sample photo room") was a yes to the idea, with no picture. Its picture (`sheet-r2.png`; the same sheet in two halves, `sheet-r2-part1.png` and `sheet-r2-part2.png`; text in `cards-r2.md`) was put to him as question 7 of 7 with our recommendation, and he wrote (5 Dec 2026, 19:56 Cairo):
 
@@ -10,7 +10,7 @@ Approved design for #337, card R2: names lists and photo sets. The customer tick
 
 A yes approves the picture only: this note goes to the main chat when he also says "send it" (the line above).
 
-**Task:** 2026-12-05-remake-which-pieces · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-remake-which-pieces/`. Order of authority: this file > `cards-r2.md` (quoted below) > `rulings.md` 18, 20, 21 and 27 (and 19, 25 where they touch) > `ux-spec.md` section 11 ("Settled for the build note", "Copies rule", "For the build note" and "Wording after the frames" before the rest of the section) > `ds-consistency.md` "R2 frames" > `ds-check.md` "R2" > `qa-verdict-r2.md` (with its re-confirmation) > `notes-G.md` and `notes-F.md` (their R2 parts) > `mock/` (the block "==== R2" at the end of `pieces-shared.css`, and `PiecesMock.buildTicks()` in `pieces-shared.js`). Part B has its own sources, named at its head.
+**Task:** 2026-12-05-remake-which-pieces · branch `uiux/design-work` · folder `docs/uiux/work/2026-12-05-remake-which-pieces/`. Order of authority: this file > `cards-r2.md` (quoted below) > `rulings.md` 18, 20, 21, 27 and 28 (and 19, 25 where they touch) > `ux-spec.md` section 11 ("Settled for the build note", "Copies rule", "For the build note" and "Wording after the frames" before the rest of the section) > `ds-consistency.md` "R2 frames" > `ds-check.md` "R2" > `qa-verdict-r2.md` (with its re-confirmation) > `notes-G.md` and `notes-F.md` (their R2 parts) > `mock/` (the block "==== R2" at the end of `pieces-shared.css`, and `PiecesMock.buildTicks()` in `pieces-shared.js`). Part B has its own sources, named at its head.
 
 ## Changed since the picture (read this first)
 
@@ -24,7 +24,7 @@ A yes approves the picture only: this note goes to the main chat when he also sa
 
 **(e) Her order page has no names of her own list today.** `publicItem` sends `merge: { count, columns }` only (`src/app.js:433`) and, for a photo set, `photos` (`:413`); every item carries its `designId` (`:393`). The only route that gives the rows is the editor's `GET /api/designs/:id` (`:3272-3292`), which also carries the whole editor file. Her form needs the rows (part 1).
 
-**(f) Her words are passive now (Management's rule of 5 Dec, live since the evening: no customer text says we make it ourselves).** The card says «بنعمل تاني: …» and picture r23 shows «بنعملهم تاني دلوقتي»; both are kept as he saw them. Build the passive words the first note now gives for these keys (its "Changed since the pictures" (b)): `help.again.lineMaking` «بتتعمل تاني: {list}» / “Being made again: {list}”, `help.again.makingMany` «بيتعملوا تاني دلوقتي», `track.now.againMakingMany` «القطع الجديدة بتتعمل ({pieces})», and the answer e-mail «{pieces} من {product} بيتعملوا من جديد مخصوص ليك ({list}). …». Forced by that rule, by the reasoning of ruling 19 a; our wording, not drawn.
+**(f) Her words are passive now (Management's rule of 5 Dec, live since the evening: no customer text says we make it ourselves).** The card says «بنعمل تاني: …» and picture r23 shows «بنعملهم تاني دلوقتي»; both are kept as he saw them. Build the passive words the first note now gives for these keys (its "Changed since the pictures" (b)): `help.again.lineMaking` «بتتعمل تاني: {list}» / “Being made again: {list}”, `help.again.makingMany` «بيتعملوا تاني دلوقتي», `track.now.againMakingMany` «القطع الجديدة بتتعمل ({pieces})», and the answer e-mail «{pieces} من {product} بيتعملوا من جديد مخصوص ليك ({list}). …». They were made passive by Management's rule as the live build applies it (rulings 19 a and 28 a). The spec's e-mail example in "Settled for the build note" still shows the earlier active words: this note's passive sentences stand over it (ruling 28 f).
 
 **Four things this note says plainly:**
 - **Pre-fill.** Management's step opens with the customer's names and photos ticked and her copies set. Management changes them only when they disagree.
@@ -144,7 +144,7 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
   5. **The rows open with her names and photos ticked and her copies set** (she saw the print); Management changes them only when they disagree. **A photo Management ticks newly starts at 1 copy.** «كلهم فيهم المشكلة» on photos sets every photo to all its copies; «شيل الكل» clears everything.
   6. `remake.before.*`, «على حساب مين؟», the charge line for Management only, the blank-short line and the buttons: as the first note's part 6. The button is `prb.remakeOkN` counted in names or photos: «اعمل اسمين تاني», «اعمل صورتين تاني». Nothing ticked: `help.pickNames` / `help.pickPhotos` above the buttons, the dialog stays open.
 - **After saving:** the first note's toast `prb.done.remadeN`, counted the same way («رجعت للإنتاج: اسمين، والمشكلة اتحلت ✓»).
-- **States:** the names cannot be read: the field's place says `help.namesGone` and the button is off (ours, not drawn) · the server refuses: `remake.refused`, as the first note · Operations: no «علينا إحنا», no charge line, no amount · Finance: no button · way back: «إلغاء», Escape, the phone's Back: nothing saved.
+- **States:** the names cannot be read: the field's place says `help.namesGone` and the button is off (ours, not drawn) · the server refuses: `remake.refused`; or, for names or photos outside a remake of that item that is still out, `remake.stillOut`, shown as the first note's part 6 shows it (also at once, without opening the step) ("Server" point 2) · Operations: no «علينا إحنا», no charge line, no amount · Finance: no button · way back: «إلغاء», Escape, the phone's Back: nothing saved.
 - **Biggest case:** 1,000 names at 360 px: the search, the note and the buttons stay in view; the rows box holds 50 at a time.
 - **Pictures:** `r24-ar-360`, `r24-ar-1366`, `r24-rowsend-ar-360` («اعرض ١٠ كمان»), `r24-end-ar-360` (who pays, the charge line, the buttons) · `r25-ar-360`, `r25-end-ar-360` · states in Management's step: `r29-twice-ar-360`, `r29-longoff-ar-360` and `r29-long-ar-360`, `r29-thumb-ar-360`, `r29-nomatch-ar-360`, `r29-none-ar-360` and `r29-noneend-ar-360`, `r29-more-ar-360` and `r29-moreend-ar-360`.
 
@@ -177,11 +177,13 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 2. **Management's pick.** The first note's `redoPieces` is keyed by the item's lines (`plans.linesOf`, `src/plans.js:27-30`), and a names list without sizes, or a photo set, is one line: it cannot say which name or photo. So for these items the request carries the ticks: `redoRows: [i, …]` or `redoPhotos: [{ n, copies }]` (the field names are yours), in both branches of `PATCH /api/admin/items/:itemId` (`src/app.js:10339-10350`, `:10351-10378`). Stored as `redo.rows` / `redo.photos` (and in `redos`, and for a planned item on each job's `redos`), each row with its name; kept on `again` too. From them the server works out the first note's `redo.pieces` (a count per size and colour line; a photo set: its copies), so the slip, the stock and the charge read one shape. Checked on the server, whatever the screen sent, with the first note's rules:
    - every row is a row of the list and every photo a photo of the set; copies from 1 to that photo's copies; at least one;
    - when what is checked is itself a remake: within `redo.rows` / `redo.photos`, a photo up to its remade copies;
-   - the item has not moved; names or photos already being made again are refused;
+   - the item has not moved;
+   - names or photos already being made again are refused (a second press, two people pressing together): every ticked row is in the remake that is out (`redo.rows`), and every ticked photo is in it with no more copies than it holds (`redo.photos`);
+   - other names or photos of an item whose remake is still out are refused with the first note's own answer for that, 409 `remakeStillOut` (Management, 6 Dec 2026, 00:00 Cairo time; the first note's open point 12): nothing changes, the problem stays open and no e-mail goes to her. The running remake's own rows and photos tell the two refusals apart (ruling 28 b);
    - no ticks at all from «مشاكل العملاء» for an item of more than one piece: refused with today's `badRequest`, as the first note's "Server" point 2;
    - all ticked = today's whole-item remake.
 
-   A failed check changes nothing and answers 409 with `remake.refused`, as the first note.
+   Any other failed check changes nothing and answers 409 `remakePieces` with `remake.refused`, as the first note.
 3. **The rows for the screens** (part 1): to the customer with her order's key (the rule `listOpenFor` already holds, `src/app.js:1601-1602`); to the dashboard for everyone who gets the item today. **All the names of a shipped item, up to 1,000.** Recommended as an answer of its own, asked when a form or a step opens, not added to every item of every list. The 200 cut may stay for the plan grid.
 4. **The files.** The names files from a list of rows (cut in `src/merge.js`, the «editor» chat's file: asked of that chat with an issue, open point 3) and the photo ZIP from a list of photo numbers with their remade copies (`photosZip`, yours; part 8). A remake's file must not be served from the whole set's kept file or from a range's (`src/app.js:2284`, `:3520`): it needs a name of its own. The list file numbers its rows by position today (`src/merge.js:279`): a remake's list must keep each row's own number.
 5. **For the screens.** The dashboard's item and the problem carry the ticks with their words (the name; the photo's number, size and copies), so no screen reads the list again to show a line; `againOf` carries them for her page.
@@ -205,7 +207,7 @@ One sample story runs through every picture: made-up order POD-1003, received Sa
 | She named none (an old report) | `prb.piecesNone`; nothing ticked |
 | One name, or one photo with one copy | No field anywhere; today's flow |
 | A remake found faulty again | Only the remade names or photos, none ticked (`r27`) |
-| A second report while the first remake is still being made | The first note's open point 12 |
+| A second report while the first remake is still out | Other names or photos: refused with `remake.stillOut`; the problem stays open; no e-mail to her (Management, 6 Dec). The same ones again: `remake.refused` ("Server" point 2) |
 | The first parcel still on its way | The first note's "Server" point 9 and its part 3 |
 | A work plan's part; «عند المطابع والورش» | Part B (below) |
 | Old reports and remakes (no ticks) | Every screen shows today's words |
@@ -268,7 +270,7 @@ The dashboard does not load `public/js/i18n-help.js` (only her pages do: `public
 | `remake.checkPhotos.few` | Remake: check these {n} photos only | إعادة: افحص الـ{n} صور دول بس |
 | `remake.checkPhotos.many` | Remake: check these {n} photos only | إعادة: افحص الـ{n} صورة دول بس |
 
-From the first note, with `{pieces}` counted in names or photos: `remake.total`, `remake.totalRemade`, `remake.customerPick`, `remake.whichHint`, `remake.ofN`, `remake.packLine`, `remake.before.*`, `remake.cost.*`, `remake.refused`, `remake.why`, the pills, `remake.ofTotal`, `remake.rest`, `prb.remakeOkN`, `prb.done.remadeN`, `prb.d.pieces`, `prb.piecesNone`, `prb.remakeNoteNoBlank`, `house.paysHouseNoBlank`.
+From the first note, with `{pieces}` counted in names or photos: `remake.total`, `remake.totalRemade`, `remake.customerPick`, `remake.whichHint`, `remake.ofN`, `remake.packLine`, `remake.before.*`, `remake.cost.*`, `remake.refused`, `remake.stillOut`, `remake.why`, the pills, `remake.ofTotal`, `remake.rest`, `prb.remakeOkN`, `prb.done.remadeN`, `prb.d.pieces`, `prb.piecesNone`, `prb.remakeNoteNoBlank`, `house.paysHouseNoBlank`. `remake.stillOut` keeps Management's approved words for names and photos too («قطع تانية» / “other pieces”): no new form.
 
 ### The printer's or workshop's message and files (`src/dispatch.js`, table `T`; the file labels in `src/app.js`)
 
@@ -324,11 +326,11 @@ Settled in the spec and no longer ours alone ("Settled for the build note", ruli
 3. «مشاكل العملاء»'s facts row with names, and the new parcel's card and box (parts 4 and 10).
 4. `help.namesGone` also in Management's step when the names cannot be read.
 5. A first check of a names list (part 9).
-6. The server's refusals and the two request shapes ("Server" points 1 and 2); a remake keeps the name as it read on the day it was ticked.
+6. The server's refusals and the two request shapes ("Server" points 1 and 2); telling the two refusals apart by `redo.rows` / `redo.photos` (ruling 28 b); `remake.stillOut` unchanged for names and photos; a remake keeps the name as it read on the day it was ticked.
 
 ## Test list
 
-**Her side**
+### Her side
 
 1. A names list of 60 at 360 px and 1366 px, Arabic and English: tick two, search, «اعرض ١٠ كمان», «كلهم فيهم المشكلة», «شيل الكل»; ticks survive the search and the paging; no sideways scroll; every target 44 px; «ابعت لإبداع» reachable.
 2. **The biggest case:** 1,000 names; 100 photos; a photo with 50 copies (the stepper stops at 1 and at 50).
@@ -339,12 +341,12 @@ Settled in the spec and no longer ours alone ("Settled for the build note", ruli
 7. Her report card, the item's line, the card, the tracking line and the e-mails, for one and for several; the first 3 then «و٤ كمان»; a report from before this build.
 8. One name; one photo with one copy: no field.
 
-**Management's side, the server and the books**
+### Management's side, the server and the books
 
 9. **A delivered item: the step shows all its names** (60, and 1,000), not none and not 200.
 10. The step opens with her ticks and her copies; Management adds a photo: it starts at 1; «كلهم» on photos gives every copy; «شيل الكل» clears.
 11. The total, the button and the toast in all four count forms, for names and photos; the copies rule in every place it names.
-12. The server refuses, and nothing changes ("Server" point 2): each case; a tab left open from before the release gets `badRequest`.
+12. The server refuses, and nothing changes ("Server" point 2): each case; a tab left open from before the release gets `badRequest`. The same two names asked again while they are out: `remake.refused`. Other names of that item while they are out: `remake.stillOut`, the problem stays open, no e-mail (as the first note's tests 19 and 31).
 13. The message and the maker's e-mail: only those names (10 then «و{n} كمان») or photos with sizes, copies only above 1; the kind only; `T.redoFree` only when the maker pays.
 14. **The files: only those names, each with its own row number; only those photos, a folder per size, the remade copies.** The whole set's kept file is never served for a remake; a first making still gets the whole files.
 15. The charge: two names at the maker's cost add nothing; at our cost they add two names' price, not 60; two photos of two sizes are priced each at its size; a pack size by its pack. The step's line equals what the send records. `test/acct-remake-330.test.js` still passes.
@@ -364,7 +366,7 @@ Settled in the spec and no longer ours alone ("Settled for the build note", ruli
 5. **A planned names list** is split by ranges of rows, and today a remake from «مشاكل العملاء» resets every job (`src/app.js:10325`). *We recommend each job gets only the ticked rows inside its own range, as the first note's open point 6; the rest is Part B.*
 6. **The dashboard's search over every cell.** The team can already download the whole list (`merge-csv`, `admin.js:1115`), so nothing new is shown. *If you would rather not put every cell in the page, search on the server; the result must be the same.*
 7. **Counted names, photos and copies on the server** (her e-mails, the maker's message). *We recommend the four Arabic forms written as `orderPieces` writes them for pieces (`src/dispatch.js:141`, through `arPieces`, `:203`), with the words of `buy.names.*`, `admin.photos.*` and `qty.copies.*`.*
-8. The first note's open points 5 (decided), 8, 9, 10, 12, 13 and 14 apply here as written.
+8. The first note's open points 5 and 12 (both decided by Management), 8, 9, 10, 13 and 14 apply here as written.
 
 ## What it does not cover
 
@@ -382,14 +384,15 @@ Plain English. «المطبعة / الورشة» (“the printer or workshop”)
 
 - **Design QA:** `qa-verdict-r2.md`: pass with fixes, then its re-confirmation: **pass** (rulings 20 and 21 applied). Design system: `ds-check.md` "R2" before drawing (ruling 18), `ds-consistency.md` "R2 frames": consistent with fixes, all fixed.
 - **Tree:** the design is on `uiux/design-work` (its head when posted). The live code read is `src/` and `public/` as they stand after the live branch was merged into `uiux/design-work` on 5 Dec 2026 at 23:45 Cairo time (merge `8dc1446c`; the site code last changed by `77bc0b44`). Every file and line in this note was read again in that tree after the merge, each by its content.
+- **Against the first note as posted** (#337, 6 Dec 2026, 00:12 Cairo time): the same keys, the same server answers (`remakePieces`, `remakeStillOut`, `badRequest`), its parts, "Server" points, tests and open points by their numbers there.
 - **Not run:** what the server does is from reading the code. Context7 could not connect (proxy 403); nothing here depends on a library.
 - No sign-in words, keys, links or customers' data: POD-1003, the names, “Cairo Print House” and the photos are made up or the site's own samples. Nothing was posted, committed or pushed; `src/` and `public/` were not edited.
 
 ## Part B: the same step at «عند المطابع والورش» and in a work plan's part (card R1)
 
-**For the main chat.** This part puts the piece step of the first note (`handoff.md`, posted as `handoff-1-customer.md` and `handoff-2-management.md`; "the first note" below) into the two other dialogs where a job that came back is refused: **dialog A**, «عند المطابع والورش» → «فيها مشكلة», and **dialog B**, a work plan's part in «الإنتاج» → «فيها مشكلة». It also gives dialog A the question «على حساب مين؟» (R0's box (c)). It lifts the second line of the first note's "Approved, not in this note". It uses the first note's field `.ask-pieces`, its dialog rule `pieces-fit`, its `redoPieces`, its `remake.*` words and its "Server" points 2 to 8 as they are, and, for a names list or a photo set, the tick list of R2's note (`handoff-r2.md`, "names lists and photo sets"; "R2's note" below). Nothing here is the editor's.
+**For the main chat.** This part puts the piece step of the first note (`handoff.md`, posted on #337 on 6 Dec 2026 at 00:12 Cairo time as `handoff-1-customer.md` and `handoff-2-management.md`; "the first note" below) into the two other dialogs where a job that came back is refused: **dialog A**, «عند المطابع والورش» → «فيها مشكلة», and **dialog B**, a work plan's part in «الإنتاج» → «فيها مشكلة». It also gives dialog A the question «على حساب مين؟» (R0's box (c)). It lifts the second line of the first note's "Approved, not in this note". It uses the first note's field `.ask-pieces`, its dialog rule `pieces-fit`, its `redoPieces`, its `remake.*` words and its "Server" points 2 to 8 as they are, and, for a names list or a photo set, the tick list of names lists and photo sets (card R2: the first part of this note, `handoff-r2-1.md`; "R2's note" below). Nothing here is the editor's.
 
-**Approved by the owner.** On the first sheet (5 Dec 2026, 19:02 Cairo: "A. Yes for all and make the sample photo room") he said yes to card R1, the piece step at the check, at «عند المطابع والورش» and in a work plan's part, and to R0's box (c), «عند المطابع والورش» asks who pays (ruling 23 a). Only the check card was drawn then. The picture of the other two places (`sheet-r1b.html`; `sheet-r1b-part1.png`, `sheet-r1b-part2.png`; text in `cards-r1b.md`, quoted below) was shown to him on 5 Dec 2026 at 20:10 Cairo time, not as a question: "Drawn as you approved. Say if anything here is not what you meant." **That showing is not a new yes, and no answer to it is recorded** (`owner-answers.md`). The two new notes in it are forced words (ruling 24 a, 26 c); he has seen them in that picture.
+**Approved by the owner.** On the first sheet (5 Dec 2026, 19:02 Cairo: "A. Yes for all and make the sample photo room") he said yes to card R1, the piece step at the check, at «عند المطابع والورش» and in a work plan's part, and to R0's box (c), «عند المطابع والورش» asks who pays (ruling 23 a). Only the check card was drawn then. The picture of the other two places (`sheet-r1b.html`; `sheet-r1b-part1.png`, `sheet-r1b-part2.png`; text in `cards-r1b.md`, quoted below) was shown to him on 5 Dec 2026 at 20:10 Cairo time, not as a question: "Drawn as you approved. Say if anything here is not what you meant." **That showing is not a new yes, and no answer to it is recorded** (`owner-answers.md`, read on 6 Dec after his answers of 00:00). The two new notes in it are forced words (ruling 24 a, 26 c); he has seen them in that picture.
 
 **Sources, in order of authority:** this part > `cards-r1b.md` > `rulings.md` 23 a, 24, 26 and 27 d > `ux-spec.md` section 12 (12.1 to 12.7) > `ds-consistency.md` "r30–r38" (consistent) > `qa-verdict-r30.md` (pass with fixes, re-confirmed: pass) > `mock/`. The frames are `img/r30*` to `img/r38*`.
 
@@ -462,7 +465,7 @@ Plain English. «المطبعة / الورشة» (“the printer or workshop”)
 3. The pieces field: `remake.which`, `remake.whichHint`, that part's lines only, up to the part's counts: «هتتعمل تاني: قطعتين من ١٥».
 4. Today's `paysField`, then the charge line (Management only, only with the pieces field).
 5. The button `plan.redo`, as today. An empty reason shows `plan.redoAsk`, then `remake.pickOne`, as B1 point 9.
-6. Saved: today's toast `plan.toRedo`. The cell keeps today's `plan.redoneFor` line and can be sent again; beside it the chosen pieces and the good ones are said with the first note's `remake.row` and `remake.rest` (ours, not drawn: open point 5).
+6. Saved: today's toast `plan.toRedo`. The cell keeps today's `plan.redoneFor` line and can be sent again; beside it the chosen pieces and the good ones are said with the first note's `remake.row` and `remake.rest` (ours, not drawn: open point 13).
 
 **In both dialogs, for a plan's part:** the pieces not chosen count as checked fine. Only the chosen ones go back to the plan to be sent again, to that step's printer or workshop; the plan's other parts stay as they are.
 
@@ -479,15 +482,17 @@ Plain English. «المطبعة / الورشة» (“the printer or workshop”)
 
 ### Server
 
-1. **An item with no plan** (dialog A): nothing beyond the first note. Its `PATCH` check branch already takes `redoPays`; `redoPieces` there is the first note's "Server" point 2.
-2. **A plan's job** (`POST …/jobs/:jobId/check`, both dialogs) takes `redoPieces: [{ key, qty }]`, keyed by the item's lines as in the first note. Checked on the server, whatever the screen sent: every key is a line of **this job's part**; each `qty` is a whole number, at most the part's count for that line (packs: whole packs); at least one piece; when the job is itself a remake of some pieces, the keys are within them and each `qty` at most its remade count. A check that fails changes nothing and answers 409 `remakePieces` with `remake.refused`, as the first note; today's `redoReason`, `ownerOnly`, `jobMoved` and `waitsCount` stay as they are and come first.
-3. **Stored** on the job's own `redos` entry as `pieces`, beside `reason` and `pays`, and sent to the dashboard with the job, so the cell, the queue row and the next check can read them.
-4. **The next send of that job is cut to those pieces:** the message's lines and `T.redo` lines (the first note's part 8), the files as today, the storekeeper's hand-over slip (`whJobArgs`) and the charge (`jobListCost` over those pieces when «علينا إحنا»; the same maker paying: amount 0 with `redo: true`, as today).
-5. **The good pieces of the part** are kept as checked fine. When the remade ones come back, the check shows only them (the first note's part 9 band; faulty again: its part 10), and a fine check finishes the job for the whole part. The part's next step goes for the whole part then, not before (open point 3).
-6. **No `redoPieces`** in a request for a part of more than one piece: the whole of what came back, as today (the first note's "Server" point 2, last line): a tab left open from before the release must go on working at the check.
-7. **The request's size.** The route reads 2 kb today (`src/app.js:6775`; `src/roles.js:209`). An item may have up to 80 lines, and a 300-character Arabic reason alone is about 600 bytes: `redoPieces` for many lines does not fit, and R2's note's `redoRows` for a long names list never does. Give this route the 8 kb her report's route has (`src/app.js:5582`).
-8. **Stock.** At a check the blanks handed over are settled by the storekeeper's return note, as today (the first note's "Server" point 4, second line). Only the new hand-over changes: it counts the remade pieces.
-9. **Rights:** `production` on both routes, as today. «علينا إحنا» stays Management's alone on both (`ownerOnly`); dialog A now sends `redoPays`, so that refusal can reach it: show it where A shows a refusal today.
+Points 7 to 15: the numbers go on from the first part's "Server" (1 to 6), and so do "Our readings" (7 to 11), the tests (22 to 38) and the open points (9 to 15) below.
+
+7. **An item with no plan** (dialog A): nothing beyond the first note. Its `PATCH` check branch already takes `redoPays`; `redoPieces` there is the first note's "Server" point 2, with its rule "the item has not moved" (dialog A sends no `from` today).
+8. **A plan's job** (`POST …/jobs/:jobId/check`, both dialogs) takes `redoPieces: [{ key, qty }]`, keyed by the item's lines as in the first note. Checked on the server, whatever the screen sent: every key is a line of **this job's part**; each `qty` is a whole number, at most the part's count for that line (packs: whole packs); at least one piece; when the job is itself a remake of some pieces, the keys are within them and each `qty` at most its remade count. A check that fails changes nothing and answers 409 `remakePieces` with `remake.refused`, as the first note (`remakeStillOut` never comes from these two dialogs: it is «مشاكل العملاء»'s); today's `redoReason`, `ownerOnly`, `jobMoved` and `waitsCount` stay as they are and come first.
+9. **Stored** on the job's own `redos` entry as `pieces`, beside `reason` and `pays`, and sent to the dashboard with the job, so the cell, the queue row and the next check can read them.
+10. **The next send of that job is cut to those pieces:** the message's lines and `T.redo` lines (the first note's part 8), the files as today, the storekeeper's hand-over slip (`whJobArgs`) and the charge (`jobListCost` over those pieces when «علينا إحنا»; the same maker paying: amount 0 with `redo: true`, as today).
+11. **The good pieces of the part** are kept as checked fine. When the remade ones come back, the check shows only them (the first note's part 9 band; faulty again: its part 10), and a fine check finishes the job for the whole part. The part's next step goes for the whole part then, not before (open point 11).
+12. **No `redoPieces`** in a request for a part of more than one piece: the whole of what came back, as today (the first note's "Server" point 2, last line): a tab left open from before the release must go on working at the check.
+13. **The request's size.** The route reads 2 kb today (`src/app.js:6775`; `src/roles.js:209`). An item may have up to 80 lines, and a 300-character Arabic reason alone is about 600 bytes: `redoPieces` for many lines does not fit, and R2's note's `redoRows` for a long names list never does. Give this route the 8 kb her report's route has (`src/app.js:5582`).
+14. **Stock.** At a check the blanks handed over are settled by the storekeeper's return note, as today (the first note's "Server" point 4, second line). Only the new hand-over changes: it counts the remade pieces.
+15. **Rights:** `production` on both routes, as today. «علينا إحنا» stays Management's alone on both (`ownerOnly`); dialog A now sends `redoPays`, so that refusal can reach it: show it where A shows a refusal today.
 
 ### Names lists and photo sets in these two dialogs
 
@@ -561,41 +566,41 @@ All in `img/`. Sample: the first note's 23-shirt order at Cairo Print House, tol
 
 ### Our readings and forced choices (ours, not his words)
 
-1. The two notes `hj.bad.notePieces` and `hj.bad.notePlanPieces`: forced, accepted by rulings 24 a and 26 c, shown to him in the picture.
-2. No charge line for one piece (ruling 26 a). A one-piece charge line for Management when «علينا إحنا» is chosen was suggested in the design-system look; it is **not part of this design**.
-3. Names lists and photo sets in these two dialogs follow from R1 and R2 together and were not drawn again (ruling 26 e).
-4. The six states with no frame, each built from the frame it borrows (ruling 26 d).
-5. After saving in dialog B, the cell says the chosen pieces and the good ones with `remake.row` and `remake.rest`: our reading of "the cell shows the chosen pieces waiting to be sent again and the rest checked"; not drawn.
+7. The two notes `hj.bad.notePieces` and `hj.bad.notePlanPieces`: forced, accepted by rulings 24 a and 26 c, shown to him in the picture.
+8. No charge line for one piece (ruling 26 a). A one-piece charge line for Management when «علينا إحنا» is chosen was suggested in the design-system look; it is **not part of this design**.
+9. Names lists and photo sets in these two dialogs follow from R1 and R2 together and were not drawn again (ruling 26 e).
+10. The six states with no frame, each built from the frame it borrows (ruling 26 d).
+11. After saving in dialog B, the cell says the chosen pieces and the good ones with `remake.row` and `remake.rest`: our reading of "the cell shows the chosen pieces waiting to be sent again and the rest checked"; not drawn.
 
 ### Test list
 
-1. A, an item of 23 pieces in several lines: the field shows every line at 0; `remake.none`; choosing black M ×2 gives «هتتعمل تاني: قطعتين من ٢٣»; the note is `hj.bad.notePieces`; the button still reads «رجّعها للإنتاج».
-2. A sends `redoPays` and `redoPieces`; only 2 go back; the queue row reads `remake.row` with `remake.rest` «سليم ٢١ من ٢٣، والباقي بيتعاد».
-3. A, one mug: today's note, no field, no charge line, «على حساب مين؟» shown; the request has `redoPays` and no `redoPieces`.
-4. A as Operations: the radio has one choice, no charge line; a forged `redoPays: 'us'` answers 403 `ownerOnly` on both routes and nothing changes.
-5. A as Management, «علينا إحنا»: the charge line shows the amount for the chosen pieces only, and the next send records the same amount.
-6. A, both empty: `hj.bad.empty` first, then `remake.pickOne`, in one message line; the focus is on the reason box.
-7. A, a plan's job: only that part's lines; no hint under the legend; the note is `hj.bad.notePlanPieces`; the button reads «رجّعها تتبعت تاني»; the radio names that job's own printer or workshop.
-8. B: the title and button read «فيها مشكلة»; the note is today's; that part's lines only; `plan.redoAsk` then `remake.pickOne` when both are empty.
-9. The job's route refuses, with 409 and nothing changed: a key outside the part; more than the part's count; more than the remade count when faulty again; part of a pack; no piece at all. `jobMoved` and `waitsCount` still answer as today.
-10. A plan's job with 1 of 8 chosen: the next send's message, hand-over slip and charge count 1, not 8; the same maker paying: amount 0 with `redo: true`; «علينا إحنا»: one piece's price.
-11. The 7 good pieces stay checked; when the 1 comes back the check shows only it; checked fine, the job is done and the next step can go for all 8.
-12. Faulty again in A and in B: only the remade lines show, with `remake.totalRemade`.
-13. A request with no `redoPieces` for a part of 8: the whole part goes back, as today.
-14. A names list split into two parts, in A and in B: only that part's names, none ticked; ticking 2 sends `redoRows`; a list of 1,000 rows fits the request.
-15. All chosen in A and in B: the same as today's whole job or whole part.
-16. Today's tests of both dialogs, of the job check route and `test/acct-remake-330.test.js` still pass; the three families of titles and buttons read exactly as today.
-17. At 360 px and at 1366 px, Arabic and English: the dialog scrolls, its buttons stay in view, every target is 44 px, nothing overflows sideways.
+22. A, an item of 23 pieces in several lines: the field shows every line at 0; `remake.none`; choosing black M ×2 gives «هتتعمل تاني: قطعتين من ٢٣»; the note is `hj.bad.notePieces`; the button still reads «رجّعها للإنتاج».
+23. A sends `redoPays` and `redoPieces`; only 2 go back; the queue row reads `remake.row` with `remake.rest` «سليم ٢١ من ٢٣، والباقي بيتعاد».
+24. A, one mug: today's note, no field, no charge line, «على حساب مين؟» shown; the request has `redoPays` and no `redoPieces`.
+25. A as Operations: the radio has one choice, no charge line; a forged `redoPays: 'us'` answers 403 `ownerOnly` on both routes and nothing changes.
+26. A as Management, «علينا إحنا»: the charge line shows the amount for the chosen pieces only, and the next send records the same amount.
+27. A, both empty: `hj.bad.empty` first, then `remake.pickOne`, in one message line; the focus is on the reason box.
+28. A, a plan's job: only that part's lines; no hint under the legend; the note is `hj.bad.notePlanPieces`; the button reads «رجّعها تتبعت تاني»; the radio names that job's own printer or workshop.
+29. B: the title and button read «فيها مشكلة»; the note is today's; that part's lines only; `plan.redoAsk` then `remake.pickOne` when both are empty.
+30. The job's route refuses, with 409 `remakePieces` (`remake.refused`) and nothing changed: a key outside the part; more than the part's count; more than the remade count when faulty again; part of a pack; no piece at all. `jobMoved` and `waitsCount` still answer as today.
+31. A plan's job with 1 of 8 chosen: the next send's message, hand-over slip and charge count 1, not 8; the same maker paying: amount 0 with `redo: true`; «علينا إحنا»: one piece's price.
+32. The 7 good pieces stay checked; when the 1 comes back the check shows only it; checked fine, the job is done and the next step can go for all 8.
+33. Faulty again in A and in B: only the remade lines show, with `remake.totalRemade`.
+34. A request with no `redoPieces` for a part of 8: the whole part goes back, as today.
+35. A names list split into two parts, in A and in B: only that part's names, none ticked; ticking 2 sends `redoRows`; a list of 1,000 rows fits the request.
+36. All chosen in A and in B: the same as today's whole job or whole part.
+37. Today's tests of both dialogs, of the job check route and `test/acct-remake-330.test.js` still pass; the three families of titles and buttons read exactly as today.
+38. At 360 px and at 1366 px, Arabic and English: the dialog scrolls, its buttons stay in view, every target is 44 px, nothing overflows sideways.
 
 ### Open technical points for the main chat (ours, with a recommendation)
 
-1. **`paysField` reaches «عند المطابع والورش»** only if `AdminHouseJobs.init` is given it (`public/js/admin.js:5405`). *Pass it as `AdminProblems.init` gets it (`:5413`).*
-2. **The route's 2 kb** ("Server" point 7). *Raise it to 8 kb.*
-3. **A part's next step while some of its pieces are made again.** *We recommend it waits: the good pieces stay with us, and the whole part goes to its next step together once the remade ones are checked fine. Sending the good ones ahead would split the part, which was not designed.* How the server keeps "checked fine" for some pieces of a job is yours (the first note's open point 13 is the same question for an item with no plan).
-4. **A photo set cut into parts** has no photos of its own per part (a part is a count of a line, not a list of photos). *We recommend the dialog shows every photo of the set, and the server holds the ticked copies to the part's count.* A names list has `plans.partRows`.
-5. **The cell after saving in dialog B** ("Our readings" 5). *Recommended; not drawn.*
-6. **No undo** in either dialog today, and none here. *If the check card's undo is kept by piece (the first note's open point 9), the same could come here later; not part of this design.*
-7. **A refusal in dialog A** closes the dialog today and shows on the list. *Keep that; the words are the server's.*
+9. **`paysField` reaches «عند المطابع والورش»** only if `AdminHouseJobs.init` is given it (`public/js/admin.js:5405`). *Pass it as `AdminProblems.init` gets it (`:5413`).*
+10. **The route's 2 kb** ("Server" point 13). *Raise it to 8 kb.*
+11. **A part's next step while some of its pieces are made again.** *We recommend it waits: the good pieces stay with us, and the whole part goes to its next step together once the remade ones are checked fine. Sending the good ones ahead would split the part, which was not designed.* How the server keeps "checked fine" for some pieces of a job is yours (the first note's open point 13 is the same question for an item with no plan).
+12. **A photo set cut into parts** has no photos of its own per part (a part is a count of a line, not a list of photos). *We recommend the dialog shows every photo of the set, and the server holds the ticked copies to the part's count.* A names list has `plans.partRows`.
+13. **The cell after saving in dialog B** ("Our readings" 11). *Recommended; not drawn.*
+14. **No undo** in either dialog today, and none here. *If the check card's undo is kept by piece (the first note's open point 9), the same could come here later; not part of this design.*
+15. **A refusal in dialog A** closes the dialog today and shows on the list. *Keep that; the words are the server's.*
 
 ### What this part does not cover
 

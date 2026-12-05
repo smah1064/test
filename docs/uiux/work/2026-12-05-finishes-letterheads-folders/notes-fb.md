@@ -212,3 +212,8 @@ when I came back (no process on port 4701), so there was nothing to stop.
 - **360 × 640:** not shot (Lot A's f04 carries the one crop the spec asks for at that size).
 - **The other lots' frames:** I did not compare my pictures with theirs, apart from Lot A's parts sheet and
   f15.
+
+## After Lot A's answers (one re-run, 5 Dec)
+
+- **The address in the check lines** now reads with «،» and no « · »: «١٢ شارع النهضة، القاهرة، 01…» in f28 (both yellow lines) and in f29's ask; point 8 above and point 6 of "Asked of Lot A" are answered. Same command, 43 pictures, no fault; numbers unchanged (gap 4 mm, flat gloss 3.4%).
+- **The shared parts** (`FINISH_PARTS.sum`, `.meterRow`, `.list`, `FINISH_ART.folder({ border: true })`) exist now; this round my frames still use my own copies and f43 still draws its own border frame (same place and size as Lot A's default on the front panel; shot 1 moves it onto the fold on purpose), so nothing looks different there. Moving to the shared ones is a later, small change once the design-system look is decided.
