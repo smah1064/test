@@ -152,6 +152,9 @@
           <button class="btn btn-sm page-nav" id="page-next" type="button" hidden data-i18n-title="ed.pageNext" data-i18n-aria="ed.pageNext"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
           <button class="check-chip ok" id="check-chip"></button>
           <div class="side-tabs method-pill" id="method-pill" role="group" hidden></div>
+          <!-- Raised gloss (#306): the line under the pill (what is on, what to do) and, on the folded Inside, why it has no gloss. -->
+          <p class="gloss-note" id="gloss-note" role="status" hidden></p>
+          <p class="gloss-inside-note" id="gloss-inside-note" role="status" hidden></p>
           <div class="spacer"></div>
           <div class="zoom-group">
             <button id="zoom-out" data-i18n-title="bar.zoomOut" data-i18n-aria="bar.zoomOut">−</button>
@@ -322,6 +325,7 @@
             <div class="field">
               <label><span id="color-label" data-i18n="panel.colour"></span> <span id="color-name" class="muted"></span></label>
               <div class="swatches" id="swatches"></div>
+              <p class="gloss-why" id="gloss-paper-why" role="status" hidden></p>
             </div>
             <div class="field" style="margin-bottom:0">
               <div class="label-line"><label data-i18n="panel.size"></label><span class="size-note" id="size-note"></span><span id="size-guide-link"></span></div>
@@ -518,6 +522,8 @@
   <script src="/vendor/fabric-5.3.0.min.js"></script>
   <script src="/js/i18n.js"></script>
   <script src="/js/i18n-more-products.js"></script>
+  <script src="/js/i18n-gloss.js"></script> <!-- ed: raised gloss (#306): the editor's gloss words -->
+  <script src="/js/gloss-rules.js"></script> <!-- ed: raised gloss (#306): window.POD_GLOSS, the rules shared with the server -->
   <script src="/js/common.js"></script>
   <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
   <script src="/js/i18n-marketing.js"></script>

@@ -75,10 +75,48 @@ them without changing the design.
 | Thin lines (0.5 / 1 mm) | in SETTINGS, **check not built yet** (not drawn) | request and research |
 | Mask file | 600 ppi, one colour (K100) | research |
 
-## What the customer sees *(stages B1, B2 and D, being built)*
+## What the customer sees
 
-Filled in when the editor stages are committed: the option row, the Print | Gloss switch, choosing what shines, the
-meter and zones, the checks and stops at add to cart, the preview's «اللمعة» tab and the proof's second tick.
+### The option, the layer and the tint *(stage B1, built)*
+
+All in `public/js/editor.js`, section "Raised gloss (#306)"; words in `public/js/i18n-gloss.js`; look in the CSS block
+`/* Raised gloss (#306) */` of `public/css/styles.css`. Pictures: g01-g03, g06a, g06b, g07, g08, g09c, g10b.
+
+- **The option row** (`glossRowHtml`, point 1): in the product options, above lamination (after «بيتفتح» on the folded
+  card): «لمعة بارزة 3D», «سبوت يو في بارز» under it, the chips, one line under them: the help line while off,
+  «بينتج مخصوص ليك.» while on (Management's "B": no extra days are named). Phone: three columns, name over price, 44 px;
+  computer: today's inline chips. «الوجهين» shows the TOTAL for both sides.
+- **Turning it on** (`glossChoose`, point 2): matte lamination is chosen and shows no price (included); «بدون سلوفان» and
+  «سلوفان لامع» are greyed with «مش مع اللمعة» (dashed, `aria-disabled`; a tap shows why and changes nothing); the papers
+  that do not work with gloss get a dashed ring and one line naming them (`glossPaperMarks`). If the paper or lamination
+  had to change, a toast with «تراجع» says so; Undo puts the option, paper and lamination back together. On a phone the
+  toast sits just above the product sheet (`glossToastLift`). Turning it off keeps the paper and lamination and keeps the
+  glossed flags on the objects (hidden, never deleted).
+- **The Print | Gloss switch** (`renderGlossSwitch`, point 3): the phone's pill and the computer's chips (moved before the
+  quantity box on a gloss product) get «طباعة» · «لمعة», only on a side that takes gloss. Under the pill, after the sheet
+  closes: «اللمعة شغالة على الوش الأمامي…» (`renderGlossNote`). The folded Inside shows no «لمعة» half and says why.
+- **The Gloss layer** (`setGlossLayer`, point 4): view state only (`st.glossLayer`, never saved). The print is drawn at
+  50 % (a render-time multiplier: `opacity` is never touched). Printed elements are locked (no move, resize, rotate or
+  typing: `glossLock`, flags kept in the non-saved `__gloss0` and given back), so the gloss can never drift from the
+  print. The layer stays when the side tab changes to another gloss side, drops to Print otherwise, and ends when the
+  option is turned off (`glossDropIfNeeded`).
+- **Choosing what shines** (`toggleGloss`, point 5): a tap (pointer moved under 8 px, so a scroll or pinch never toggles)
+  on a text, shape or logo turns its gloss on or off and selects it; the tick row «اللمعة على ده» (`glossTickHtml`, 44 px,
+  under the element bar on a phone, at the top of the properties on a computer) does the same. A **photo** never shines
+  (the box is disabled, with the reason). A picture is a **logo** when at least 60 % of its outer 2 px ring is
+  transparent (alpha ≤ 10, on a copy ≤ 256 px: our answer to the build file's question 2); any other picture is a photo.
+  On the Gloss layer the Shapes tool adds **gloss-only** shapes (no ink, only shine).
+- **The tint** (`glossPaint`, `glossSilhouette`, the `canvas._renderObjects` override, point 6): violet 45° hatch over a
+  light violet tint, a 1.5 px outline hugging the real shape (glyphs, a logo's solid pixels) with a white halo, and a
+  16 px mark at the top-left (a sparkle; a slashed ring for gloss-only). Drawn on the main canvas only and never while
+  exporting, so no print file can contain it; a gloss-only shape is not drawn on the print at all. Each tint is cached
+  per object by its content and the zoom. The layers list tags glossed rows «لمعة» and gloss-only rows «شكل لمعة بس»
+  (`glossLayerTag`).
+- **Undo**: the flags are on the objects, so every toggle is one history step.
+
+### The meter, zones, checks and stops *(stage B2, being built)*
+
+### The preview and the proof *(stage D, being built)*
 
 ## The data saved in a design
 
@@ -94,8 +132,9 @@ meter and zones, the checks and stops at add to cart, the preview's «اللمع
   design (`designAtLeastOne`).
 - Its only file is `gloss-<side>-print.png`: the mask (600 ppi, the bleed-box size, solid black where the gloss goes).
   The server keeps it as sent, without the colour profile printed sides get.
-- On the canvas *(stage B1, being built)*: a glossed element carries `gloss: true`, a shape that only shines carries
-  `glossOnly: true`, on the same object (so editing, moving, deleting and Undo carry the gloss with it).
+- On the canvas: a glossed element carries `gloss: true`, a shape that only shines carries `glossOnly: true`, on the
+  same object (`EXTRA_PROPS`, so editing, moving, deleting, Undo and reopening carry the gloss with it). Turned off, the
+  key is deleted (never `false`), so a design that never used gloss saves exactly as before.
 
 ## The printer's files
 
@@ -147,6 +186,9 @@ view-only share link shows the design as printed, without the tint, until it has
 | File | What it holds |
 |---|---|
 | `public/js/gloss-rules.js` | Every number (`SETTINGS`), the per-product data (`PRODUCTS`), and the pure rules shared by the editor and the server: `config`, `sidesFor`, `edgeMm`, `foldEdge`, `zones`, `textPt`, `coverageLevel`, `checkElements`, `group` |
+| `public/js/editor.js` (section "Raised gloss (#306)") | The option row, the lamination and paper greying, the switch, the Gloss layer, the tap and tick row, the tint and its render override, the layers tags (B1). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`, `glossObjects`, `setGlossLayer`, `toggleGloss` |
+| `public/js/i18n-gloss.js` | Every gloss word of the editor (Arabic and English), loaded by `public/editor.html` after `i18n-more-products.js` |
+| `public/editor.html`, `public/css/styles.css` (block `/* Raised gloss (#306) */`) | The note lines (`#gloss-note`, `#gloss-inside-note`, `#gloss-paper-why`), the scripts, the look |
 | `src/gloss.js` | The switch (`enabled`), the shop's copy (`forShop`), the refusals (`problem`), the sides a choice covers (`glossSides`), the stored layer (`sideRecord`, `sideIdOf`, `isGlossId`, `isGlossSide`, `withoutGlossSides`), the printer's job-text line (`jobText`) |
 | `src/products.js` | The option and its sample prices; `raisedGloss: true`; lamination not added while gloss is on (`// ed:` wiring) |
 | `src/app.js` | The switch in `createApp`; the product list; the design, complete and share routes; the mask downloads (`makeFile`), the side counts (`// ed:` wiring) |
@@ -162,4 +204,5 @@ view-only share link shows the design as printed, without the tint, until it has
 | `test/gloss-rules.test.js` | Every rule and number of `gloss-rules.js` (16 tests) |
 | `test/gloss-server.test.js` | Switched off: nothing served, everything refused; on: the stored layers (and `folds`), the prices, the refusals, a mask of the wrong shape, the order e-mails' sides (5 tests) |
 | `test/gloss-printer.test.js` | The mask PDF (size, boxes, one K100 stencil, nothing in the bleed, Ghostscript: black ink only and not flipped), the coverage, the page order, the downloads and their names, the job text (Arabic and English, with and without a fold), the counts, the return-check lines (12 tests) |
+| `test/e2e/gloss-editor.e2e.js` | In the browser (Arabic phone 360, English computer 1366): switched off nothing shows and nothing is saved; turning on (matte, toast and Undo, price, greyed choices); the «لمعة» half only where gloss goes (the folded Inside says why); the Gloss layer (tap, photo refused, print locked, gloss-only shape, Undo); the cart (flags saved, accepted by the server) (7 tests) |
 | `test/options.test.js` | Lamination's own prices are unchanged (it now finds lamination by id) |
