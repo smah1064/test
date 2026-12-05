@@ -1341,12 +1341,10 @@
     for (const id of [...pick]) if (!now.some((i) => i.id === id)) pick.delete(id);
     const parts = Q_PARTS[qFilter];
     bar.hidden = !now.length || Boolean(parts && !parts.includes('print'));
-    // (#329 R3a: pieces of two orders or more: said at once, «ابعتهم مع بعض» held with its reason, nothing unticked.)
-    const two = new Set(now.map((i) => i.orderId)).size > 1;
-    bar.classList.toggle('q-pick-two', two);
-    bar.innerHTML = now.length ? `${two ? `<p class="na-note q-pick-why" id="pick-why" role="status">${esc(t('pq.pick.oneOrder'))} ${esc(t('pq.pick.oneOrderWay'))}</p>` : ''}<span class="q-pick-n" role="status">${esc(POD.plural('pq.pick.count', now.length))}</span>
+    // (#286 S1, Management's yes 5 Dec: pieces of several orders go together too, so #329 R3a's held button is gone.)
+    bar.innerHTML = now.length ? `<span class="q-pick-n" role="status">${esc(POD.plural('pq.pick.count', now.length))}</span>
       <button type="button" class="btn" data-pick-clear>${esc(t('pq.pick.clear'))}</button>
-      <button type="button" class="btn btn-primary" data-pick-send${two ? ' aria-disabled="true" aria-describedby="pick-why"' : ''}>${esc(t('pq.pick.send'))}</button>` : '';
+      <button type="button" class="btn btn-primary" data-pick-send>${esc(t('pq.pick.send'))}</button>` : '';
   }
   /**
    * A piece's colour and size as its row says them: «أبيض، S». Several colour × size lines (#312): every colour, and the
@@ -1361,6 +1359,14 @@
   };
   /** Product · colour، size, as the piece's row says it. */
   const pieceSaid = (item) => [tr(item.productName), pieceVariant(item)].filter(Boolean).join(SEP());
+  /** #286 S1: an order number as a number (POD-999 before POD-1000). */
+  const orderNo = (n) => { const m = /(\d+)\s*$/.exec(String(n || '')); return m ? Number(m[1]) : Infinity; };
+  /** The ticked pieces in ascending order number, then in the list's order: the panel's one order for everything. */
+  const byOrderNo = (items) => items.map((x, k) => [x, k]).sort((a, b) => orderNo(a[0].orderNumber) - orderNo(b[0].orderNumber) || String(a[0].orderNumber).localeCompare(String(b[0].orderNumber)) || a[1] - b[1]).map((x) => x[0]);
+  /** An order number as a chip that never breaks at its hyphen. */
+  const orderChip = (n) => `<bdi class="na-sku">${esc(n)}</bdi>`;
+  /** A sentence with an order chip in it ({order}), its other values plain. */
+  const tOrder = (key, params, order) => esc(listed(t(key, { ...params, order: '\u0001' }))).replace('\u0001', orderChip(order));
   /**
    * The blanks of the ticked pieces (c04c): 'none' (no warehouse access: no block, as today), 'nothing' (none goes on a
    * slip: one line per piece), 'slip' (every piece's blanks on one slip, from one place, waiting for the storekeeper),
@@ -1398,7 +1404,8 @@
       const jobs = (ps.slip && ps.slip.jobs) || [];
       return `<div class="whm" data-whs="${PICK_KEY}"><div class="whs-block"><p class="whs-h">📦 ${esc(t('wh.sd.title'))}</p>${ps.items.map((i) => {
         const j = jobs.find((x) => x.itemId === i.id) || {};
-        return `<p class="muted small" data-pick-blank="${esc(i.id)}">${esc(t(j.issued ? 'wh.sd.issuedFor' : 'wh.sd.nothingFor', { product: tr(i.productName) }))}</p>`;
+        const many = new Set(ps.items.map((x) => x.orderNumber)).size > 1; // (#286 S1: the order number first)
+        return `<p class="muted small" data-pick-blank="${esc(i.id)}">${many ? `${orderChip(i.orderNumber)}${esc(SEP())}` : ''}${esc(t(j.issued ? 'wh.sd.issuedFor' : 'wh.sd.nothingFor', { product: tr(i.productName) }))}</p>`;
       }).join('')}</div></div>`;
     }
     if (ps.mode === 'slip') return AdminWarehouseSend.html(PICK_KEY, { item: ps.items[0], want: ps.ids.join(','), houseName: house ? house.name : '', houseId: house ? house.id : '' });
@@ -1415,14 +1422,28 @@
     }
     const n = ps.items.length;
     const orders = [...new Set(ps.items.map((i) => i.orderNumber))];
+    const many = orders.length > 1;
     const of = ps.items[0].of;
-    const sub = orders.length === 1 ? [orders[0], t(of > 10 ? 'pq.pick.ofMany' : 'pq.pick.of', { k: POD.num(n), m: POD.num(of) })].join(SEP()) : orders.join(SEP());
+    // (#286 S1: several orders: two or three named, four and more the count only; each number in its own <bdi>.)
+    const subHtml = !many ? esc([orders[0], t(of > 10 ? 'pq.pick.ofMany' : 'pq.pick.of', { k: POD.num(n), m: POD.num(of) })].join(SEP()))
+      : orders.length <= 3 ? esc(t(orders.length === 2 ? 'pq.pick.orders.two' : 'pq.pick.orders.few', { n: POD.num(orders.length), list: '\u0001' })).replace('\u0001', orders.map((x) => `<bdi>${esc(x)}</bdi>`).join(esc(SEP())))
+        : esc(POD.plural('q.orders', orders.length));
     const house = findHouse(ps.houseId);
-    const list = `<section class="na-card"><h3>${esc(t('pq.pick.list'))}</h3><div class="na-list">${ps.items.map((i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span><span class="na-sku">${esc(i.orderNumber)}</span></div>`).join('')}</div></section>`;
+    const row = (i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span>${many ? '' : `<span class="na-sku">${esc(i.orderNumber)}</span>`}</div>`;
+    // (One group per order: its number and ticked pieces, then its express tag or its customer's day.)
+    const group = (num, k) => {
+      const mine = ps.items.filter((i) => i.orderNumber === num);
+      const d = deliveryOf(mine[0]) || {};
+      const second = d.speed === 'express' ? `<span class="na-tag amber">${esc(d.by ? listed(t('admin.expressBy', { date: day(d.by) })) : t('delivery.express'))}</span>`
+        : d.by ? esc(t('houses.custDay', { date: day(d.by) })) : '';
+      return `<div class="q-pick-order" data-pick-order="${esc(num)}"><h4 class="q-pick-fh"><span id="pick-o-${k}">${orderChip(num)}<span class="muted">${esc(SEP())}${esc(POD.plural('wh.ws.pc', mine.length))}</span></span>${second ? `<span class="muted q-pick-day">${second}</span>` : ''}</h4>
+        <div class="na-list" role="group" aria-labelledby="pick-o-${k}">${mine.map(row).join('')}</div></div>`;
+    };
+    const list = `<section class="na-card"><h3>${esc(t('pq.pick.list'))}</h3>${many ? orders.map(group).join('') : `<div class="na-list">${ps.items.map(row).join('')}</div>`}</section>`;
     const head = `<header class="na-panel-head na-job-head">
         <div class="na-job-h"><h2 id="na-panel-h">${esc(POD.plural('pq.pick.title', n))}</h2></div>
         ${panelX()}
-        <div class="na-job-sub"><span>${esc(sub)}</span></div>
+        <div class="na-job-sub"><span>${subHtml}</span></div>
       </header>`;
     if (!housesData || !housesData.houses.length) {
       return `${head}<div class="na-panel-body">${list}<section class="na-card"><p class="muted small" style="margin:0 0 8px">${esc(t('houses.none'))}</p><button class="btn btn-sm" type="button" data-go-tab="houses">${esc(t('houses.goSetup'))}</button></section></div>`;
@@ -1432,16 +1453,23 @@
       const one = k === 'email' && ok;
       return `<label class="chip-radio ${ok && !one ? '' : 'is-off'}"><input type="radio" name="pick-ch" value="${k}" data-pick-channel ${ps.channel === k && !one ? 'checked' : ''} ${ok && !one ? '' : 'disabled'}> ${esc(t(k === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(k === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>${one ? ` <span class="muted" data-pick-email-one>${esc(t('pq.pick.emailOne'))}</span>` : ''}`;
     };
-    const files = ps.items.map((i) => `<div class="q-pick-files" data-pick-files="${esc(i.id)}"><p class="q-pick-fh">${esc(pieceSaid(i))}</p>
+    const files = ps.items.map((i) => `<div class="q-pick-files" data-pick-files="${esc(i.id)}"><p class="q-pick-fh">${many ? `${orderChip(i.orderNumber)} ` : ''}${esc(pieceSaid(i))}</p>
         <div class="send-files">${sendFormats(i).map((f) => `<label class="check-chip"><input type="checkbox" data-pick-format="${esc(i.id)}" value="${f}" ${ps.formats[i.id].has(f) ? 'checked' : ''}> ${esc(sendFileWords(i, null, f))}</label>`).join('')}</div></div>`).join('');
-    const custDay = ps.items.map((i) => ((deliveryOf(i) || {}).by || '').slice(0, 10)).filter(Boolean).sort()[0] || '';
+    // (#286 S1: each order's customer day; when they differ, the earliest and its order (the lower number on a tie).)
+    const days = orders.map((num) => ({ num, by: ((deliveryOf(ps.items.find((i) => i.orderNumber === num)) || {}).by || '').slice(0, 10) })).filter((x) => x.by);
+    const earliest = days.slice().sort((a, b) => a.by.localeCompare(b.by) || orderNo(a.num) - orderNo(b.num))[0] || null;
+    const differ = new Set(days.map((x) => x.by)).size > 1;
+    const custDay = earliest ? earliest.by : '';
     const tooLate = Boolean(ps.due && custDay && ps.due > custDay);
+    const custLine = !custDay ? '' : differ ? `<small class="muted send-custday" role="status" data-pick-earliest>${tOrder('pq.pick.custEarliest', { date: day(custDay) }, earliest.num)}</small>` : `<small class="muted send-custday">${esc(t('houses.custDay', { date: day(custDay) }))}</small>`;
+    const lateLine = !tooLate ? '' : differ ? `<p class="notice warn small" style="margin:0 0 8px" role="status" data-send-too-late>${tOrder('pq.pick.afterOrder', { date: day(custDay) }, earliest.num)}</p>` : `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>`;
     const noFiles = ps.items.some((i) => !sendFormats(i).some((f) => ps.formats[i.id].has(f)));
     const label = house ? (ps.mode === 'slip' && whSendLabel(PICK_KEY)) || t('houses.sendNow') : t('pr.s.pickFirst');
     const done = ps.done;
     const result = done ? `<div class="na-card film-done" role="status" data-pick-done>
         <b>${tIsolated('pq.pick.done', { pieces: POD.plural('wh.ws.pc', done.n) }, { house: done.house })}</b>
         <small class="muted">${esc(t('film.sentWa', { date: day(done.due) }))}</small>
+        ${done.orders && done.orders.length > 1 ? `<small class="muted" data-pick-done-orders>${esc(t(done.orders.length === 2 ? 'pq.pick.doneFrom.two' : done.orders.length <= 10 ? 'pq.pick.doneFrom.few' : 'pq.pick.doneFrom.many', { n: POD.num(done.orders.length), list: '\u0001' })).replace('\u0001', done.orders.map(orderChip).join(esc(SEP())))}</small>` : ''}
         <span class="small">${tIsolated('houses.sentWhatsApp', {}, { house: done.house })}</span>
         ${ps.mode === 'slip' ? pickBlanks(ps, house) : ''}
         <div class="row"><button type="button" class="btn btn-primary" data-go-tab="housejobs">${esc(t('film.seeHouses'))}</button><a class="btn" href="${esc(done.url)}" target="_blank" rel="noopener">${esc(t('houses.openWhatsApp'))}</a><button type="button" class="btn" data-panel-close>${esc(t('rd.close'))}</button></div>
@@ -1454,13 +1482,13 @@
           <div class="send-grid"><div class="field"><label>${esc(t('houses.via'))}</label><div class="chip-row">${ch('email', Boolean(house && house.email))}${ch('whatsapp', Boolean(house && house.whatsapp))}</div>${house && house.email ? `<p class="muted small" data-pick-wa-only>${esc(t('pq.pick.waOnly'))}</p>` : ''}</div></div>
           <div class="field"><label>${esc(t('houses.files'))}</label>${files}</div>
           <div class="send-grid">
-            <div class="field"><label for="pick-due">${esc(t('houses.due'))}</label><input type="date" id="pick-due" data-pick-due value="${esc(ps.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday">${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
+            <div class="field"><label for="pick-due">${esc(t('houses.due'))}</label><input type="date" id="pick-due" data-pick-due value="${esc(ps.due)}" min="${ymd(new Date())}" required>${custLine}</div>
             <div class="field"><label class="check-chip send-sample"><input type="checkbox" data-pick-sample ${ps.needsSample ? 'checked' : ''}> ${esc(t('houses.needsSample'))}</label></div>
           </div>
           ${done ? '' : pickBlanks(ps, house)}
           <div class="field"><label for="pick-note">${esc(t('houses.note'))}</label><textarea id="pick-note" rows="2" maxlength="500" dir="auto" data-pick-note>${esc(ps.note)}</textarea></div>
           ${!ps.due ? `<p class="muted small" style="margin:0 0 8px" data-send-due-hint>${esc(t(ps.duePast ? 'houses.duePast' : 'houses.dueNeeded'))}</p>` : ''}
-          ${tooLate ? `<p class="notice warn small" style="margin:0 0 8px" data-send-too-late>${esc(t('houses.afterCustomer', { date: day(custDay) }))}</p>` : ''}
+          ${lateLine}
           ${done ? '' : `<div class="row" style="flex-wrap:wrap;gap:10px;align-items:center">
             <button class="btn btn-primary shrink" type="button" data-pick-go ${ps.busy || !house || noFiles || !ps.due ? 'disabled' : ''}>${esc(ps.busy ? t('houses.sending') : label)}</button>
             <span class="small send-msg" data-pick-msg>${ps.msg || ''}</span>
@@ -1515,14 +1543,16 @@
     if (e.target.closest('[data-pick-clear]')) { pick.clear(); rerenderQueue(); return; }
     const open = e.target.closest('[data-pick-send]');
     if (open) {
-      if (open.disabled || open.getAttribute('aria-disabled') === 'true') return;
+      if (open.disabled) return;
       const items = pickedNow();
       if (!items.length) return;
       open.disabled = true;
       try {
         if (!housesData) housesData = await adminApi('/api/admin/houses').catch(() => null);
         // (One ticked, or a blanks case not drawn for several: today's single send, for the first ticked piece.)
-        const slip = items.length > 1 ? await pickSlipMode(items.map((i) => i.id)) : { mode: 'single' };
+        // (#286 S1: the panel's copy in ascending order number; the single send keeps the list's first, the one due first.)
+        const sorted = byOrderNo(items);
+        const slip = items.length > 1 ? await pickSlipMode(sorted.map((i) => i.id)) : { mode: 'single' };
         if (slip.mode === 'single') {
           sendOpen.add(items[0].id);
           // (#329 R2: opened alone while others are ticked: the panel says why and what to do next.)
@@ -1532,9 +1562,9 @@
         }
         if (window.AdminWarehouseSend) AdminWarehouseSend.forget(PICK_KEY);
         pickSend = {
-          ids: items.map((i) => i.id), items, mode: slip.mode, slip: slip.data || null, houseId: '', channel: 'whatsapp',
-          formats: Object.fromEntries(items.map((i) => [i.id, sendDefaults(i).formats])), due: '', duePast: false,
-          needsSample: items.some((i) => i.sample), note: '', busy: false, msg: '', cmps: {}, done: null,
+          ids: sorted.map((i) => i.id), items: sorted, mode: slip.mode, slip: slip.data || null, houseId: '', channel: 'whatsapp',
+          formats: Object.fromEntries(sorted.map((i) => [i.id, sendDefaults(i).formats])), due: '', duePast: false,
+          needsSample: sorted.some((i) => i.sample), note: '', busy: false, msg: '', cmps: {}, done: null,
         };
         loadPickCompare(pickSend);
         openPanel('pick', PICK_KEY, open);
@@ -1566,7 +1596,7 @@
       });
       if (ps.mode === 'slip') AdminWarehouseSend.after(PICK_KEY, r);
       if (win) { win.opener = null; win.location.href = r.whatsappUrl; }
-      ps.done = { url: r.whatsappUrl, house: house ? house.name : (r.house || {}).name || '', due: r.due, n: r.pieces };
+      ps.done = { url: r.whatsappUrl, house: house ? house.name : (r.house || {}).name || '', due: r.due, n: r.pieces, orders: [...new Set(ps.items.map((i) => i.orderNumber))] };
       for (const i of ps.items) pick.delete(i.id);
       refresh();
     } catch (err) {

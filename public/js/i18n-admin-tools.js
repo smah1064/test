@@ -116,8 +116,14 @@ Object.assign(window.POD_STRINGS, {
   'pq.pick.send': ['Send them together', 'ابعتهم مع بعض'],
   // #329 (Management's yes for R2, R3a, R3b, 5 Dec): told before «إرسال», not after.
   'pq.pick.alone': ['Opened “{product}” on its own: the blanks of these pieces can\'t go in one send yet. The rest stay ticked: after this one, press “Send them together” again.', 'فتحنا «{product}» لوحدها: الخامة السادة بتاعة القطع دي مش بتتبعت مع بعض دلوقتي. الباقي لسه متعلّم: بعد دي اضغط «ابعتهم مع بعض» تاني.'],
-  'pq.pick.oneOrder': ['Pieces of one order only can be sent together for now.', 'دلوقتي بس قطع طلب واحد تتبعت مع بعض.'],
-  'pq.pick.oneOrderWay': ['Untick the pieces of the other orders to go on.', 'شيل علامات قطع الطلبات التانية عشان تكمّل.'],
+  // (#286 S1, Management's yes 5 Dec 2026: pieces of several orders in one send.)
+  'pq.pick.orders.two': ['2 orders: {list}', 'طلبين: {list}'],
+  'pq.pick.orders.few': ['{n} orders: {list}', '{n} طلبات: {list}'],
+  'pq.pick.custEarliest': ['The earliest the customer needs it: {date} (order {order})', 'أقرب معاد للعميل: {date} (طلب {order})'],
+  'pq.pick.afterOrder': ['This day is after order {order} must reach the customer ({date}).', 'المعاد ده بعد ما لازم طلب {order} يوصل للعميل ({date}).'],
+  'pq.pick.doneFrom.two': ['From 2 orders: {list}', 'من طلبين: {list}'],
+  'pq.pick.doneFrom.few': ['From {n} orders: {list}', 'من {n} طلبات: {list}'],
+  'pq.pick.doneFrom.many': ['From {n} orders: {list}', 'من {n} طلب: {list}'],
   'pq.pick.emailOne': ['(one at a time only)', '(واحدة واحدة بس)'],
   'pq.pick.waOnly': ['Several pieces go by WhatsApp for now; by e-mail, send them one at a time.', 'القطع مع بعض بتتبعت على الواتساب دلوقتي؛ على الإيميل ابعتهم واحدة واحدة.'],
   'pq.pick.title.one': ['Send 1 piece to one printer or workshop', 'ابعت قطعة واحدة لمطبعة أو ورشة واحدة'],
