@@ -114,6 +114,12 @@ Object.assign(window.POD_STRINGS, {
   'pq.pick.count.many': ['{n} ticked', '{n} متعلّمين'],
   'pq.pick.clear': ['Untick all', 'شيل العلامات'],
   'pq.pick.send': ['Send them together', 'ابعتهم مع بعض'],
+  // #329 (Management's yes for R2, R3a, R3b, 5 Dec): told before «إرسال», not after.
+  'pq.pick.alone': ['Opened “{product}” on its own: the blanks of these pieces can\'t go in one send yet. The rest stay ticked: after this one, press “Send them together” again.', 'فتحنا «{product}» لوحدها: الخامة السادة بتاعة القطع دي مش بتتبعت مع بعض دلوقتي. الباقي لسه متعلّم: بعد دي اضغط «ابعتهم مع بعض» تاني.'],
+  'pq.pick.oneOrder': ['Pieces of one order only can be sent together for now.', 'دلوقتي بس قطع طلب واحد تتبعت مع بعض.'],
+  'pq.pick.oneOrderWay': ['Untick the pieces of the other orders to go on.', 'شيل علامات قطع الطلبات التانية عشان تكمّل.'],
+  'pq.pick.emailOne': ['(one at a time only)', '(واحدة واحدة بس)'],
+  'pq.pick.waOnly': ['Several pieces go by WhatsApp for now; by e-mail, send them one at a time.', 'القطع مع بعض بتتبعت على الواتساب دلوقتي؛ على الإيميل ابعتهم واحدة واحدة.'],
   'pq.pick.title.one': ['Send 1 piece to one printer or workshop', 'ابعت قطعة واحدة لمطبعة أو ورشة واحدة'],
   'pq.pick.title.two': ['Send 2 pieces to one printer or workshop', 'ابعت قطعتين لمطبعة أو ورشة واحدة'],
   'pq.pick.title.few': ['Send {n} pieces to one printer or workshop', 'ابعت {n} قطع لمطبعة أو ورشة واحدة'],
