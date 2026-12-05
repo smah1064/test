@@ -12,7 +12,7 @@ and F so they are not confused with G1 to G8. Everything between the two lines b
 **Reply with "yes for all", or a no for any of them by its number (B1a to C2, F3 to F8).**
 **A yes approves the design only. After your yes, the build file goes to the «editor» chat for the editor's parts and
 to the main chat for the rest (the team's Review screen, the order page, the proof page), once you say "send it".**
-**No days are shown or promised anywhere, as you said ("B"). The pictures are in Arabic; each has an English twin.**
+**Gloss adds no days, and no extra days are shown or promised for it, as you said ("B"). The checkout keeps today's delivery choices (see F8). The pictures are in Arabic; each has an English twin.**
 
 ## The matte black card (B1 to B4)
 
@@ -94,10 +94,10 @@ You said: "I would add matte black card from launch, time is the same like all p
   1. **Editor:** a lighter violet marks the gloss on black (the usual violet does not show on black), with a white
      outline; the edge where gloss is not allowed gets white hatching and its label «حافة». The bar reads «اللمعة على
      ٢٦٪ من الوش الأمامي» with «تمام». Total with gloss on both sides: 200 + 40 + 230 = 470 ج.م.
-  2. **Preview:** the turned card shows the shine, with the line «على الكارت الأسود اللمعة بتبان لما الكارت يتحرك
+  2. **Preview:** the turned card shows the shine on the border and the logo (over the white name it hardly shows; see below), with the line «على الكارت الأسود اللمعة بتبان لما الكارت يتحرك
      قدام الضوء. الصورة دي تقريبية.» / "On a black card the gloss shows when the card moves in the light. This
      picture is a guide."
-  3. **Proof:** three views per side on black, the lines «لمعة بارزة 3D: الوجهين» and «السلوفان: مط (داخل في السعر)»,
+  3. **Proof:** three views per side on black, the rows «لمعة بارزة 3D» «الوجهين» and «سلوفان» «مط (داخل في السعر)»,
      the white-edge line, and the same two ticks as on white cards.
 - **What the designer found:** raised gloss over white ink on black shows only faintly in the preview; it shows best
   on the dark parts (the border, the logo). The real effect must be judged on a printed sample.
@@ -106,8 +106,8 @@ You said: "I would add matte black card from launch, time is the same like all p
 - **We recommend:** yes, and ask the chosen printer for a printed sample on black before launch.
 - **Effort:** small (on top of B3).
 - **Pictures:** `b03-gloss-on-black-ar-360.webp` AFTER: choosing what shines on black ·
-  `b04a-preview-black-ar-360.webp` AFTER: the preview · `b04b-proof-black-ar-360.webp` AFTER: the proof (shown in four
-  parts, b04b-1 to b04b-4).
+  `b04a-preview-black-ar-360.webp` AFTER: the preview · `b04b-1-summary-ar-360.webp` · `b04b-2-front-ar-360.webp` · `b04b-3-back-ar-360.webp` ·
+  `b04b-4-decision-ar-360.webp` AFTER: the proof in four parts (summary, front, back, your decision).
 
 ## "Let our team place the gloss" (T1 to T5)
 
@@ -157,7 +157,7 @@ You said yes to the idea (G4): for designs uploaded as one picture, with staff t
 ### T3. Is this what her order page says, step by step?
 
 - **Today:** the order page says printing starts soon and shows a delivery date, which would not be true here.
-- **After:** four moments, each with its own line, and no date and no tracking until she approves:
+- **After:** four moments, each with its own line, and no delivery date and no tracking until she approves:
   1. **Not paid:** «أول ما التحويل يتأكد، فريقنا هيحط اللمعة ويبعتلك بروفة.» and «استلمنا طلبك. فريقنا هيبدأ في
      اللمعة أول ما التحويل يتأكد.»
   2. **Team working:** «فريقنا بيحط اللمعة» and «استلمنا طلبك. فريقنا بيحط اللمعة الأول.»
@@ -207,7 +207,7 @@ You said yes to the idea (G4): for designs uploaded as one picture, with staff t
 - **Changes something you approved?** No: it is G1's proof with the team's note.
 - **We recommend:** yes.
 - **Effort:** small.
-- **Pictures:** `t05a-proof-ar-360.webp` AFTER: the proof (shown in four parts, t05a-1 to t05a-4) ·
+- **Pictures:** `t05a-1-ar-360.webp` · `t05a-2-ar-360.webp` · `t05a-3-ar-360.webp` · `t05a-4-ar-360.webp` AFTER: the proof in four parts ·
   `t05b-second-tick-empty-ar-360.webp` AFTER: second tick empty · `t05c-ask-change-ar-360.webp` AFTER: asking a change ·
   `t05d-thanks-ar-360.webp` AFTER: the thank-you.
 
@@ -232,7 +232,7 @@ You said yes to the idea (G4): for designs uploaded as one picture, with staff t
      kept, with «اقفل اللمعة» and «سيبها». Then «اللمعة اتقفلت. هنفتكر اختياراتك لو شغّلتها تاني.» with «تراجع». Total
      430 becomes 260 (200 + 60: the matte lamination stays and costs its own 60).
   2. **Both sides to front, with gloss on the back:** «نشيل لمعة الوش الخلفي؟» / "Remove the back's gloss?", saying the
-     back's gloss is kept, the front's stays, and the new price; «شيل لمعة الوش الخلفي» and «سيبها».
+     back's gloss is kept, the front's stays, and the new price (430 becomes 380 = 200 + 180); «شيل لمعة الوش الخلفي» and «سيبها».
 - **Changes something you approved?** No.
 - **We recommend:** yes. It is the one step that could lose her work, so it asks first and can be undone.
 - **Effort:** small.
@@ -246,26 +246,32 @@ F1 and F2 are asked in B1a and B1b.
 ### F3. Should the team's fee be one flat amount per item (not per side, not per quantity)?
 
 - **We recommend:** yes, counted from the staff time; look at it again after 30 days. +EGP 100 is a sample.
+- **Effort:** none (a price rule).
 
 ### F4. Should one change round be included in the fee, and any more be agreed with her by message?
 
 - **We recommend:** yes.
+- **Effort:** none (a rule for the team).
 
 ### F5. Should the team start only after her payment is confirmed?
 
 - **We recommend:** yes. No staff time on unpaid orders; an unpaid order is cancelled at the end of its hold, as today.
+- **Effort:** small (part of T3 and T4).
 
 ### F6. For team-placed gloss, should "print without asking the customer" be switched off, and «وافق على الطباعة» wait until she has seen the gloss?
 
 - **We recommend:** yes. Her yes on where the gloss goes is the point.
+- **Effort:** small (part of T4).
 
 ### F7. Should she see one plain line, with no number, saying the order goes to the printer or workshop after she approves?
 
 - **We recommend:** yes. It is drawn in T3 and T5; with a no, it comes out.
+- **Effort:** tiny.
 
 ### F8. At checkout the site shows a delivery date, as today. For a team item, should that date count from her approval of the proof?
 
 - **We recommend:** yes, and until then her order page shows no date (as drawn in T3).
+- **Effort:** medium (the checkout's date for one kind of item).
 
 ## What these pictures cannot tell you
 
@@ -284,10 +290,10 @@ F1 and F2 are asked in B1a and B1b.
 - The Review screen as Operations sees it (drawn as Management; the card is the same, without amounts).
 - Black on other products (postcards, bookmarks, notebooks), and the card black all through (B1b).
 - The message after "both sides" becomes "front" (C2).
-- The cart's label for a team item: today it says «جاهز للطباعة», which is not true before her proof.
+- The check label for a team item, on the design and in the cart: today it says «جاهز للطباعة», which is not true before her proof (it shows in T2's pictures).
 - A card with one side as one picture and the other placed by her; the choice going back to her when she adds words.
-- The team's card while she has not paid yet.
-- A dark logo or photo on black.
+- The team's card while she has not paid yet, and after she asks for a change.
+- A dark logo or photo on black; the message when she taps the locked black background (B3).
 - The rest of the first sheet's list (holes and spines, folders, a stop on both sides, the biggest case).
 
 ---

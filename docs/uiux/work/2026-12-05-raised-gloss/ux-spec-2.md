@@ -218,7 +218,7 @@ Egyptian Arabic; «…» in Arabic, “…” in English; Arabic digits through 
 | `gloss.made` (replaces `gloss.days`) | Produced for you. | بينتج مخصوص ليك. |
 | `gloss.ready.banner` (days part removed) | This design has raised gloss ({price} extra). Turn it on? | التصميم ده معمول فيه لمعة بارزة ({price} زيادة). تشغّلها؟ |
 | `black.name` | Matte black | أسود مطفي |
-| `black.help.print` | Black printed on white card, then laminated. Any design works. The cut edges may show a thin white line. | بيتطبع أسود على كارت أبيض. أي تصميم ينفع. حواف الكارت بعد القص ممكن يبان فيها خط أبيض رفيع. |
+| `black.help.print` | Black printed on white card. Any design works. The cut edges may show a thin white line. | بيتطبع أسود على كارت أبيض. أي تصميم ينفع. حواف الكارت بعد القص ممكن يبان فيها خط أبيض رفيع. |
 | `black.help.solid` (way 2 only) | A card that is black all through. The edges are black, but printed colours show only faintly. It suits designs made of gloss. | كارت أسود كله من جوه. حوافه سودا، بس الألوان المطبوعة عليه بتبان بالعافية. مناسب للتصميمات اللي كلها لمعة. |
 | `black.edge` | The cut edges may show a thin white line. | حواف الكارت ممكن يبان فيها خط أبيض رفيع بعد القص. |
 | `black.both` | The paper is the same for both faces. | الورق واحد للوشّين. |
