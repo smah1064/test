@@ -22,3 +22,11 @@ His words: **"Yes and do recommended for all"**.
   printer's quote for now, a screen later as its own picture; a finish may be done at a different printer or
   workshop, as a step in the work plan).
 - **35: yes.** The editor's fault is reported to the «editor» chat.
+
+## 6 Dec 2026, 02:46 Cairo time: his OK to send
+
+Told: the build files are being written (one for the «editor» chat, two for the main chat) and "When the build
+files are written and checked, I'll ask you 'send it?' before anything goes to the builders." His words:
+**"Send it when finished and checked"**. So the build files go on #340 once written and checked, without asking
+again: the editor's file addressed to the «editor» chat, the others to the main chat. This OK covers the
+finishes' build files only.
