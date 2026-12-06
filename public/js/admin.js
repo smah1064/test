@@ -2666,7 +2666,7 @@
   // is finished when every box is checked. Saved on the server (PUT …/plan) before anything is sent.
   const STEP_KEYS = ['dtf', 'dtg', 'sublimation', 'embroidery', 'uv', 'paper', 'canvas', 'textile', 'engrave', 'lasercut', 'cnc', 'photo', 'book'];
   // (#123 3.2: the methods that fit the item, not all 13 for a mug: its own, and the others of its kind of product.)
-  const STEP_FAMILIES = [['dtf', 'dtg', 'embroidery', 'textile'], ['sublimation', 'uv'], ['engrave', 'lasercut', 'cnc', 'uv'], ['paper', 'photo', 'canvas', 'book']];
+  const STEP_FAMILIES = [['dtf', 'dtg', 'embroidery', 'textile'], ['sublimation', 'uv'], ['engrave', 'lasercut', 'cnc', 'uv'], ['paper', 'photo', 'canvas', 'book', 'uv']];
   function stepKeysFor(item, keep = []) {
     const own = [...new Set([item.process, ...(item.sides || []).map((sd) => sd.process), item.method === 'embroidery' ? 'embroidery' : null].filter(Boolean).map((p) => String(p).toLowerCase()))];
     const cloth = own.some((p) => ['dtf', 'dtg', 'textile', 'embroidery'].includes(p));

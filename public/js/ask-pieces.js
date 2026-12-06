@@ -19,7 +19,8 @@
   const t = (k, p) => (window.POD && POD.t ? POD.t(k, p) : k);
   const num = (n) => (window.POD && POD.num ? POD.num(n) : String(n));
   const lang = () => (window.POD && POD.lang) || ((document.documentElement.lang || '').startsWith('ar') ? 'ar' : 'en');
-  const tr = (v) => (v && typeof v === 'object' ? v[lang()] || v.en || v.ar || '' : String(v == null ? '' : v));
+  // (The shop's own tr when there: Arabic digits in Arabic words, «١٠٠ كارت».)
+  const tr = (v) => (window.POD && POD.tr ? POD.tr(v) : v && typeof v === 'object' ? v[lang()] || v.en || v.ar || '' : String(v == null ? '' : v));
   const form = (n) => (n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many');
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const colorName = (l) => (l.color ? tr(l.color.name) : '');
