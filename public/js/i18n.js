@@ -2161,7 +2161,7 @@ window.POD_STRINGS = {
   'fmt.fan-mirror': ['Fan PNG · mirrored', 'ملف المروحة PNG · معكوس'],
   'fmt.pdf': ['PDF · print-ready', 'PDF · جاهز للطباعة'],
   'fmt.pdf-marks': ['PDF · crop marks', 'PDF · علامات القص'],
-  'fmt.gloss-pdf': ['Gloss mask PDF', 'ماسك اللمعة PDF'], // ed: raised gloss (#306): the printer's mask button
+  'fmt.gloss-pdf': ['Finish mask PDF', 'ماسك التشطيب PDF'], // ed: #340: the printer's mask button of a finish layer (the format id 'gloss-pdf' is internal, kept from #306)
   'fmt.svg': ['SVG · vector', 'SVG · متجه'],
   'fmt.tiff': ['TIFF · CMYK', 'TIFF · CMYK'],
   'admin.artArea': ['The customer\'s picture area', 'مساحة تصميم العميل'],
