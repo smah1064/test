@@ -16,3 +16,13 @@ These answers approve the decisions, not a design: the picture comes next, and s
 
 **Done for 73, 6 Dec 2026, 14:49 Cairo time:** the comment is on #382:
 https://github.com/smah1064/test/issues/382#issuecomment-7457657722
+
+## The design sheet, questions 74 and 75 (sent 6 Dec 2026, 15:21 Cairo time)
+
+**His words, 6 Dec 2026, 15:32 Cairo time:** "Yes for 74 and 75"
+
+- **74, yes:** the design is approved as drawn, with the words in "Words for your approval" and the eight "Decided for
+  you" choices on the sheet.
+- **75, yes:** when the build files are written and checked, they are posted on #344: the feature for the «editor»
+  chat, and the few words for a numbered list (cart, order page, e-mails, team's panel) for the main chat. This OK
+  covers these files on #344 only.
