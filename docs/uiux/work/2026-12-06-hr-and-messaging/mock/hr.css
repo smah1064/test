@@ -21,7 +21,9 @@
 .hr-pname { min-width: 0; }
 .hr-pname h2 { margin: 0; font-size: 20px; line-height: 1.35; overflow-wrap: anywhere; }
 .hr-pname small { display: block; color: var(--ink-2); font-size: 14px; }
-.hr-dlg.hr-bottom { height: auto; max-height: 100%; margin-block-start: auto; border-radius: 16px 16px 0 0; }
+dialog.fin-dlg.fin-sheet.hr-dlg.hr-bottom { height: auto; max-height: 100%; inset-block: auto 0; border-radius: 16px 16px 0 0; }
+.hr-bottom .fin-sheet-acts { flex-direction: column; }
+.hr-bottom .fin-sheet-acts .btn { flex: 0 0 auto; width: 100%; }
 .hr-dlg .fin-sheet-acts p { flex: 1 1 100%; margin: 0; }
 .hr-dlg .fin-sheet-body > p { margin: 0; }
 
@@ -53,7 +55,7 @@
 .hr-form .hr-days span { font-weight: 700; font-size: 15px; }
 .hr-form .hr-days input { text-align: center; }
 .hr-ltr { direction: ltr; unicode-bidi: isolate; display: inline-flex; gap: 4px; }
-.hr-form .hr-ltr-in { direction: ltr; text-align: end; }
+.hr-form .hr-ltr-in { direction: ltr !important; text-align: end !important; unicode-bidi: plaintext; }
 
 /* ---- «الموظفين»: page, list, rows ---- */
 #tab-hr { padding-bottom: 28px; display: grid; gap: 12px; align-content: start; }
@@ -199,7 +201,7 @@
 .hr-wa .apv-details { font-size: 15px; }
 .hr-wa-acts { display: grid; gap: 8px; }
 .btn.btn-whatsapp { min-height: 48px; }
-.hr-quiet { margin: 0; }
+.hr-quiet { margin: 12px 0 0; }
 .hr-quiet bdi { font-weight: 700; }
 .hr-owed b { color: #9b1c12; }
 
@@ -209,3 +211,7 @@
 
 /* the own card on «اليوم» */
 .bk-mycard small.hr-new { color: var(--tone-ok-ink); font-weight: 700; }
+
+/* the count in every chip: a readable size (the site's own count is 11.6 px at 70 % opacity) */
+[data-hr] .na-chip small, .apv-toolbar .na-chip small { font-size: 13px; opacity: 1; }
+[data-hr] .na-chip:not(.on) small, .apv-toolbar .na-chip:not(.on) small { color: var(--ink-2); }

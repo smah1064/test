@@ -47,7 +47,7 @@
   var role = function (k) { return window.POD.t(R[k]); };
 
   // ---------- small builders ----------
-  function avatar(init, cls) { return '<span class="na-avatar lg ' + (cls || '') + '" aria-hidden="true">' + (cls === 'team' ? I.people : esc(init)) + '</span>'; }
+  function avatar(init, cls) { return '<span class="na-avatar big ' + (cls || '') + '" aria-hidden="true">' + (cls === 'team' ? I.people : esc(init)) + '</span>'; }
   function tagH(text, cls) { return '<span class="na-tag ' + (cls || '') + '">' + text + '</span>'; }
   function chips(list, on) {
     return '<div class="na-chips" role="group">' + list.map(function (c) { return '<button type="button" class="na-chip' + (c[0] === on ? ' on' : '') + '" aria-pressed="' + (c[0] === on) + '">' + c[1] + (c[2] !== undefined ? '<small>' + num(c[2]) + '</small>' : '') + '</button>'; }).join('') + '</div>';
@@ -78,7 +78,7 @@
     var h = '';
     if (o.menu) h += '<div class="mg-menu" role="menu"><button type="button" class="na-res" role="menuitem">' + I.clip + '<span>' + T('msg.attach') + '</span></button><button type="button" class="na-res" role="menuitem">' + I.order + '<span>' + T('msg.attach.order') + '</span></button></div>';
     if (o.pick) h += o.pick;
-    h += '<div class="mg-comp">' + (o.attach === false ? '' : '<button type="button" class="btn plus" aria-label="' + esc(T('msg.attach')) + '">' + I.plus + '</button>') +
+    h += '<div class="mg-comp' + (o.send === 'note' ? ' note' : '') + '">' + (o.attach === false ? '' : '<button type="button" class="btn plus" aria-label="' + esc(T('msg.attach')) + '">' + I.plus + '</button>') +
       '<textarea rows="1" dir="auto" placeholder="' + esc(o.ph || T('msg.ph')) + '" aria-label="' + esc(o.ph || T('msg.ph')) + '">' + esc(o.value || '') + '</textarea>' +
       '<button type="button" class="btn btn-primary send"' + (o.value ? '' : ' disabled') + '>' + lab + '</button></div>';
     if (o.mentionHint) h += '<p class="mg-hint">' + T('msg.mention.hint') + '</p>';
@@ -150,12 +150,13 @@
     if (o.mgmt) {
       var act = $('[data-tab="activity"]', nav);
       var all = mkLink(['data-tab', 'chatsAll'], I.group, T('sh.chatsAll')); act.after(all);
-      if (o.on === 'all') all.classList.add('active');
+      if (o.on === 'all') { all.classList.add('active'); setTimeout(function () { nav.scrollTop = all.offsetTop - 200; }, 0); }
     }
   }
   // B1 right: «اليوم»
   function todayCard(o) {
-    var needs = $('#tab-today .na-needs'); if (!needs) throw new Error('no needs');
+    var needs = $('#tab-today .na-needs:not(.na-quiet)');
+    if (!needs) { var h = $$('#tab-today h2').filter(function (e) { return /محتاج منك/.test(e.textContent); })[0]; if (!h) throw new Error('no needs'); needs = document.createElement('div'); needs.className = 'na-needs'; h.after(needs); }
     var none = $('[data-need-none]', needs); if (none) none.remove();
     var c = document.createElement('button'); c.type = 'button'; c.className = 'na-need urgent'; c.setAttribute('data-mg', '');
     c.innerHTML = '<span class="n">' + num(o.n) + '</span><b>' + T('msg.card.title') + '</b><small>' + (o.m ? pl('msg.mentioned', o.m) : pl('msg.news', o.n)) + '</small>';
@@ -201,7 +202,7 @@
     h += '<div class="na-list">' + ROWS.map(row).join('') + '</div>';
     return h;
   }
-  function list(o) { return stage(window.POD.t('sh.messages') || T('sh.messages'), listHtml(o)); }
+  function list(o) { return stage(T('sh.messages'), listHtml(o)); }
   function empty(o) {
     o = o || {};
     var h = '<p class="mg-lead">' + T('msg.list.help') + '</p>' +
@@ -251,7 +252,7 @@
       div(T('msg.day.yesterday')) +
       msgs([
         bub({ own: true, html: 'الأكواب البيضاء وصلت؟', time: hm(16, 20) }),
-        bub({ html: 'لسه. المورد قال بكرة الصبح.', time: hm(16, 32) }),
+        bub({ html: 'لسه. الشحنة هتوصل بكرة الصبح.', time: hm(16, 32) }),
         bub({ html: 'هبلغك أول ما توصل.', time: hm(16, 33) })
       ]) + div(T('msg.day.today')) +
       msgs([bub({ html: 'الشحنة وصلت. اتعدّت واتخزنت.', time: hm(12, 5) })]) +
@@ -279,7 +280,7 @@
     var body = div(T('msg.day.today')) + msgs([
       bub({ who: 'رنا', role: ops, html: 'نتفق على معاد الاستلام بعد الضهر؟ أنا أقدر الساعة ' + num(3) + '.', time: hm(13, 5) }),
       bub({ who: 'طارق', role: ops, html: num(3) + ' مناسبة. مين معاه العربية؟', time: hm(13, 12) }),
-      bub({ who: 'هبة', role: ops, html: 'ده جدول الاستلام.', extra: pdf('جدول-الاستلام.pdf', num(240) + ' KB'), time: hm(13, 20) }),
+      bub({ who: 'هبة', role: ops, html: 'ده جدول الاستلام.', extra: pdf('pickup-schedule.pdf', num(240) + ' KB'), time: hm(13, 20) }),
       bub({ own: true, who: 'منى', role: ops, html: 'تمام، أنا جاية معاكم. ' + mention('طارق') + ' خلّي بالك من الكراتين.', time: hm(13, 30) })
     ]) + div(T('msg.divider.one'), true) + msgs([
       bub({ who: 'سامح', role: ops, html: mention('منى', true) + ' ابعتي رقم الشغلانة لأمينة.', time: hm(13, 40) })
@@ -408,7 +409,7 @@
     var rows = ROWS.map(function (r, i) { var c = Object.assign({}, r); if (i === 0) c.open = true; return c; });
     var body = '<button type="button" class="btn mg-older">' + T('msg.older') + '</button>' + div(T('msg.day.yesterday')) + msgs([
         bub({ own: true, html: 'الأكواب البيضاء وصلت؟', time: hm(16, 20) }),
-        bub({ html: 'لسه. المورد قال بكرة الصبح.', time: hm(16, 32) })
+        bub({ html: 'لسه. الشحنة هتوصل بكرة الصبح.', time: hm(16, 32) })
       ]) + div(T('msg.day.today')) + msgs([bub({ html: 'الشحنة وصلت. اتعدّت واتخزنت.', time: hm(12, 5) })]) +
       div(pl('msg.divider', 2), true) + msgs([
         bub({ extra: photo(P_SHELF, 'shelf-white-mugs.jpg'), time: hm(13, 48) }),

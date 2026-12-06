@@ -57,7 +57,7 @@ function inPage(opt) {
       if (!r.width || !r.height || r.width <= 2 || r.height <= 2) continue;
       if (el.closest('[data-skip]')) continue;
       // inside a scrolling body only what is in view counts for position; widths always count
-      if (r.right > window.innerWidth + 0.5 || r.left < -0.5) { if (!el.closest('.na-chips')) out.push('outside the screen sideways: ' + label(el)); }
+      if (r.right > window.innerWidth + 0.5 || r.left < -0.5) { if (!el.closest('.na-chips, .nm-scroll')) out.push('outside the screen sideways: ' + label(el)); }
       if (el.matches('button, a[href], select, textarea, summary, input:not([type=hidden]):not([type=file]):not([type=radio]), label.btn, label:has(> input[type=radio])')) {
         const min = phone ? 44 : (el.matches('.na-link, .na-chip') ? 36 : 40); // on a computer the side menu's rows and the chips keep their neighbours' size (38 and 36)
         const dis = el.disabled || el.getAttribute('aria-disabled') === 'true';
@@ -129,7 +129,7 @@ async function save(page, name, o = {}) {
 // make the viewport as tall as the form's content (a phone's scrolling body shown whole)
 async function fitForm(page) {
   await page.setViewportSize({ width: page.w, height: 4000 }); await page.waitForTimeout(150);
-  const need = await page.evaluate(() => { const d = document.querySelector('dialog.hr-dlg'); const b = d.querySelector('.fin-sheet-body'); const tabs = d.querySelector('.hr-tabs'); return Math.ceil(d.querySelector('.fin-sheet-head').offsetHeight + (tabs ? tabs.offsetHeight : 0) + b.scrollHeight + d.querySelector('.fin-sheet-acts').offsetHeight) + 1; });
+  const need = await page.evaluate(() => { const d = document.querySelector('dialog.hr-dlg'); const b = d.querySelector('.fin-sheet-body'); const tabs = d.querySelector('.hr-tabs'); const last = b.lastElementChild.getBoundingClientRect().bottom - b.getBoundingClientRect().top; return Math.ceil(d.querySelector('.fin-sheet-head').offsetHeight + (tabs ? tabs.offsetHeight : 0) + last + 18 + d.querySelector('.fin-sheet-acts').offsetHeight) + 1; });
   await page.setViewportSize({ width: page.w, height: need }); await page.waitForTimeout(200);
 }
 async function growPage(page) {
@@ -168,15 +168,15 @@ const frames = {
     await fitForm(p); await save(p, 'hr-a6-ar-360-overlap', { need: ['.na-note.warn', 'button.btn-primary[disabled]'] }); await p.context().close();
   },
   async a7(b) {
-    let p = await open(b, { role: 'mgmt' }); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); });
+    let p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); });
     await p.waitForTimeout(200); await save(p, 'hr-a7-ar-360', { need: ['.hr-apv .apv-decide'] }); await p.context().close();
-    p = await open(b, { role: 'mgmt' }); await p.evaluate(() => { window.HR.top(); window.HR.approvals({ refuse: true }); });
+    p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.approvals({ refuse: true }); });
     await growPage(p); await save(p, 'hr-a7-ar-360-refuse', { full: true, need: ['.hr-ask'] }); await p.context().close();
   },
   async a8(b) {
-    let p = await open(b, { role: 'mgmt' }); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); window.HR.prepared(); });
+    let p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); window.HR.prepared(); });
     await save(p, 'hr-a8-ar-360', { need: ['.btn-whatsapp', '.apv-details'] }); await p.context().close();
-    p = await open(b, { role: 'mgmt' }); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); window.HR.prepared({ nophone: true }); });
+    p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); window.HR.prepared({ nophone: true }); });
     await save(p, 'hr-a8-ar-360-nophone', { need: ['.na-note.warn'] }); await p.context().close();
   },
   async a9(b) {
@@ -200,7 +200,7 @@ const frames = {
     await p.waitForTimeout(200); await save(p, 'hr-a12-ar-360-card', { need: ['.bk-mycard .hr-new'] }); await p.context().close();
   },
   async a13(b) {
-    const p = await open(b, { role: 'mgmt', w: 1366, h: 1250 }); await p.evaluate(() => { window.HR.top(); window.HR.side(); window.HR.deskList(); });
+    const p = await open(b, { role: 'mgmt', w: 1366, h: 1750 }); await p.evaluate(() => { window.HR.top(); window.HR.side(); window.HR.deskList(); });
     await p.waitForTimeout(200); await save(p, 'hr-a13-ar-1366', { need: ['.hr-cols .hr-page', '[data-tab=hr].on'] }); await p.context().close();
   },
   async a14(b) {
