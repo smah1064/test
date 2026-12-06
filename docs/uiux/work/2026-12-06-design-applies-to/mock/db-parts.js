@@ -217,7 +217,7 @@
   function tile(el, o) {
     const main = el.querySelector('.rd-main'); const pills = el.querySelector('.rd-pills');
     const line2 = el.querySelector('.rd-line2');
-    const l = document.createElement('span'); l.className = 'rd-line2'; l.textContent = nProd(o.products); line2.after(l);
+    const l = document.createElement('span'); l.className = 'rd-line2'; l.textContent = 'على ' + nProd(o.products); line2.after(l);
     const status = pills.querySelector('.rd-pill');
     pills.innerHTML = '';
     const list = [];

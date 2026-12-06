@@ -32,3 +32,20 @@ lot `db-` = the subject, the product's side, many at once, the list, «المو�
   compact two-line summary in the footer; a segmented control, not tabs).
 - **The bulk bar at 360:** as ds.md §3 point 6 (three buttons at most on row 2; pause and show fold into «⋯» when four would show).
 - The UX designer corrects the spec for all of the above before drawing starts; the words follow the spec.
+
+## Ruling 3 (6 Dec 2026, 05:33 Cairo time): after my look at lot `da-` (the design's own screen)
+
+The lot is close. Back to the UI designer, one round:
+- a) **The group tick is a dash whenever some but not all of the group's products are on** (the count is under the
+  total), also when the ones left are greyed: a full tick beside «٤ من ٥» reads as a fault. A tap on a dash turns on
+  every product that can be turned on; when none is left to turn on, it turns the group off.
+- b) **S5 shows the case with a suggestion** (his answer 7: the colour check suggests): the spec's second sample,
+  `ce-18-kebert` on «هودي», with «مقترح: …» and «استخدم الألوان المقترحة». The all-colours-fine case is words only.
+- c) **S4: a design of a draft collection does not carry «على الموقع»**: today's `rd.st.none` («مش ظاهر على الموقع»).
+- d) **The amber dot on a group** (unsaved changes inside) is never the only sign: it has a name for a screen reader
+  and the footer's «● ٣ تغييرات» is its legend; kept as drawn.
+Accepted as drawn (notes-da.md): ✕ in the header (the panel's own close); the shop's real group names («هدايا
+ومناسبات», «طباعة صور»): both lots use them and the spec's tables are corrected; no «من القسم» tag on plain rows (a
+tag only where a row differs from its subject); «تمام» closes S6a; S6b as the Catalogue variant; S7 as drawn; at 1366
+the colours line under the name (the columns are 310 px); the accent link on tinted grounds (4.51 to 4.73, passes);
+names at 700; the stand-in picture on S4 (the repository holds no official art; said on the sheet).

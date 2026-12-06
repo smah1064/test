@@ -166,5 +166,79 @@
    "rgb(255,255,255) on rgb(202,61,26) 5.01"
   ],
   "fails": []
+ },
+ "db-s11-ar-360": {
+  "files": [
+   "db-s11-ar-360"
+  ],
+  "cssHeight": 1180,
+  "parts": [
+   0,
+   1180
+  ],
+  "scrollWidth": 360,
+  "vw": 360,
+  "roots": 4,
+  "targets": 4,
+  "minTarget": 44,
+  "minFont": 12.5,
+  "minRatio": 5.35,
+  "pairs": [
+   "rgb(23,26,33) on rgb(255,255,255) 17.41",
+   "rgb(100,107,122) on rgb(255,255,255) 5.35"
+  ],
+  "fails": []
+ },
+ "db-s11-ar-360-b": {
+  "files": [
+   "db-s11-ar-360-b"
+  ],
+  "cssHeight": 1180,
+  "parts": [
+   0,
+   1180
+  ],
+  "scrollWidth": 360,
+  "vw": 360,
+  "roots": 4,
+  "targets": 4,
+  "minTarget": 44,
+  "minFont": 12.5,
+  "minRatio": 5.35,
+  "pairs": [
+   "rgb(23,26,33) on rgb(255,255,255) 17.41",
+   "rgb(43,49,64) on rgb(238,241,246) 11.48",
+   "rgb(100,107,122) on rgb(255,255,255) 5.35"
+  ],
+  "fails": []
+ },
+ "db-s12-ar-360": {
+  "files": [
+   "db-s12-ar-360-1",
+   "db-s12-ar-360-2",
+   "db-s12-ar-360-3"
+  ],
+  "cssHeight": 2609,
+  "parts": [
+   0,
+   773,
+   1771,
+   2609
+  ],
+  "scrollWidth": 360,
+  "vw": 360,
+  "roots": 4,
+  "targets": 13,
+  "minTarget": 44,
+  "minFont": 12,
+  "minRatio": 5.01,
+  "pairs": [
+   "rgb(23,26,33) on rgb(255,255,255) 17.41",
+   "rgb(74,81,96) on rgb(255,255,255) 7.96",
+   "rgb(255,255,255) on rgb(202,61,26) 5.01",
+   "rgb(202,61,26) on rgb(255,255,255) 5.01",
+   "rgb(107,74,0) on rgb(255,248,230) 7.61"
+  ],
+  "fails": []
  }
 }

@@ -121,3 +121,4 @@ dialog.da-sheet::backdrop { background: rgba(16, 24, 40, .38); }
 .da-panel, .da-sheet { --rd-live: #138a4a; }
 .da-panel .na-panel-body, .da-sheet-body { grid-auto-rows: max-content; }
 .na-panel .na-actions .btn:not(.da-main):not(.btn-primary) { flex: 0 0 auto; white-space: nowrap; padding-inline: 16px; }
+.db-subjrow.na-qlines { overflow: hidden; }

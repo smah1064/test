@@ -88,7 +88,7 @@ const S = {
   },
   async s11(b) {
     const p = await prepLibrary(b);
-    await grabTiles(p, [['sq-not-lazy', 'funny'], ['cnc2-panel-alhamdulillah', 'islamic'], ['kora-hayaty', 'football'], ['fa-ram-neon-nights', 'ramadan'], ['fa-ram-shahr-el-kheir', 'ramadan']]);
+    await grabTiles(p, [['sq-not-lazy', 'funny'], ['cnc2-panel-alhamdulillah', 'islamic'], ['kora-hayaty', 'football'], ['fa-ram-neon-nights', 'ramadan']]);
     // a: no category chosen: the row «شوف منتجات كل قسم», the new chips (the row slides to them), the tiles with their new line and tags
     await p.evaluate(() => { const s = document.getElementById('lib-fcat'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); });
     await p.waitForTimeout(1500);
@@ -109,13 +109,28 @@ const S = {
     await p.evaluate(() => {
       const gal = document.getElementById('lib-list');
       const mk = (id, o) => { const tpl = document.createElement('template'); tpl.innerHTML = window.__tiles[id]; return DB.tile(tpl.content.firstElementChild, o); };
-      const els = ['fa-ram-neon-nights', 'fa-ram-shahr-el-kheir'].map((id) => mk(id, { products: DBD.designs[id].n }));
+      const els = ['fa-ram-neon-nights'].map((id) => mk(id, { products: DBD.designs[id].n }));
       gal.querySelectorAll(els.map((e) => '[data-rd-row="' + e.dataset.rdRow + '"]').join(',')).forEach((e) => e.remove());
       els.reverse().forEach((e) => gal.prepend(e));
       DB.chips(true); DB.subjRow({ name: DBD.subjects.find((s) => s.id === 'ramadan').name, n: 64 }); window.scrollTo(0, 0);
     });
     await p.waitForTimeout(500);
     await save(p, 'db-s11-ar-360-b', { need: ['.db-subjrow', '.rd-tile'] });
+    await p.context().close();
+  },
+  async s12(b) {
+    const p = await L.open(b, { w: 360 }); await L.tab(p, 'approvals'); await L.freeze(p); await L.inject(p, SCRIPTS);
+    await p.evaluate(() => {
+      const sec = document.querySelector('[data-apv-sec="team"]'); sec.hidden = false;
+      document.querySelectorAll('.apv-empty').forEach((e) => { e.hidden = true; });
+      const cards = DB.s12();
+      sec.innerHTML = '<h2 class="na-h2 apv-h">' + DB.esc(POD.t('apv.f.team')) + '</h2><div class="apv-list">' + cards.join('') + '</div>';
+      document.querySelectorAll('[data-ap-group="all"] small, [data-ap-group="team"] small').forEach((s) => { s.textContent = POD.num(4); s.hidden = false; });
+    });
+    await p.waitForTimeout(400);
+    let H = await p.evaluate(() => document.documentElement.scrollHeight); await p.setViewportSize({ width: 360, height: H }); await p.waitForTimeout(300);
+    H = await p.evaluate(() => document.documentElement.scrollHeight); await p.setViewportSize({ width: 360, height: H }); await p.waitForTimeout(300);
+    await save(p, 'db-s12-ar-360', { cut: '.apv-card', need: ['.apv-card'] });
     await p.context().close();
   },
   async s10(b) {
