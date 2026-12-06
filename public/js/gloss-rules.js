@@ -1,35 +1,32 @@
 /*
- * 3D raised gloss («لمعة بارزة 3D», issue #306): the rules, shared by the browser (window.POD_GLOSS) and Node.
+ * Finishes on letterheads and folders (#340; the engine was built for 3D raised gloss, #306): the rules, shared by the
+ * browser (window.POD_GLOSS) and Node.
  *
- * WHAT IT IS FOR: a clear raised shine (spot UV) on the parts of a card the customer chooses (a name, a logo, a border).
- * This file holds the numbers, the per-product data and the pure functions that decide where gloss may go and what is
- * wrong with it. No DOM, no network: both sides run the same code, so the editor's warning and the server's refusal
- * can never disagree.
+ * WHAT IT IS FOR: the numbers, the per-product data (where on the paper a finish may NOT go) and the pure checks for the
+ * finish layers: flat spot UV, 3D raised gloss, raised foil and hot foil. No DOM, no network: the editor and the server run
+ * the same code, so the editor's warning and the server's refusal can never disagree.
  *
- * WHO USES IT: the editor (public/js/editor.js: zones, the checks list, the meter) and the server (src/gloss.js: which
- * sides a choice covers, which papers and laminations are refused). Later stages (the printer's mask file, the
- * preview, the proof) read the same SETTINGS.
+ * WHICH PASSES EXIST is NOT listed here (Management, 5-6 Dec 2026: finishes only on letterheads and folders, none on business
+ * cards, from 1,000 copies). The list of the 13 passes, their names, the papers and the prices live ONLY in src/finishes.js and
+ * reach the editor as `product.finishes` (src/finishes.js productInfo). This file only reads a pass id (passKind, passColour)
+ * and mirrors the price rule (passPrice) so the editor can show a price the server then confirms.
  *
- * PER-PRODUCT SETTINGS ARE DATA (build file, "First products"): to add a product, add an entry to PRODUCTS here, the
- * gloss option to the product in src/products.js, and its approved picture. Never a new code path per product.
- * (Management 5 Dec 2026: switched off for customers until a printer is confirmed; the switch is in src/gloss.js.)
- * Since the owner's rule of 5 Dec 2026 (#339) PRODUCTS is empty: business and folded cards are TEST_PRODUCTS, never offered,
- * kept so the engine stays tested until letterheads and folders get finishes (#340).
+ * WHO USES IT: the editor (public/js/editor.js: zones, the checks list, the meter) and the server (src/gloss.js,
+ * src/finishes.js is the other way: it never reads this file). Adding a product is data here (PRODUCTS) plus its entry in
+ * src/finishes.js, never a new code path per product.
  *
- *   SETTINGS                         every number in one place
- *   PRODUCTS                         per-product data (the products that offer gloss)
- *   TEST_PRODUCTS                    business and folded cards: for the tests only (#339)
- *   useTestProducts(on)              lets config() see TEST_PRODUCTS (tests only)
- *   isTestProduct(id)                whether a product is a test-only one
- *   config(id)                       the product's entry, or null
- *   sidesFor(id, choiceId)           the side ids a gloss choice covers
- *   edgeMm(product, sideId?)         the no-gloss edge band
- *   foldEdge(id, options)            'right' | 'left' | null
- *   zones(product, sideId, options)  no-gloss zones, mm, in the side's trim coordinates
- *   textPt(fontSize, scaleY, ppi)    a text's size in points
- *   coverageLevel(pct)               'none' | 'ok' | 'warn' | 'stop'
- *   checkElements(elements, ctx)     the issues list
- *   group(issues)                    "first 3 of a kind, then 'and n more'"
+ *   SETTINGS                          every number in one place
+ *   PRODUCTS                          per-product data (letterhead, folders)
+ *   config(id)                        the product's entry, or null
+ *   edgeMm(product, sideId?)          the no-finish edge band
+ *   zones(product, sideId)            no-finish zones, mm, in the side's trim coordinates (edge band, folders' spine band)
+ *   passKind(pass) / passColour(pass) 'raisedfoil-gold' -> 'raisedfoil' / 'gold' (the id only, no list of passes)
+ *   passPrice(prices, sizes, pass, copies, min)   the editor's mirror of the server's price rule
+ *   lamIncluded(finishInfo, passesUsed)           whether the matte lamination is inside the price of what is used
+ *   textPt(fontSize, scaleY, ppi)     a text's size in points
+ *   coverageLevel(pct)                'none' | 'ok' | 'warn' | 'stop'
+ *   checkElements(elements, ctx)      the issues list
+ *   group(issues)                     "first 3 of a kind, then 'and n more'"
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -50,6 +47,7 @@
     gapWarnMm: 2, // two gloss areas closer than this warn: they would join (request and research)
     // OPEN POINT: edge band 3 mm (request) or the product's own safe line when that is larger (research); we use the larger.
     edgeMm: 3, // the no-gloss band along the trim (request; see edgeMm())
+    lookFlatUnderPx: 12, // under this size on screen a part shows only its outline and flat fill, no shine (#340 part 1, the size floor)
     foldBandMm: 6, // no gloss within this of a card's fold (build file, ruling 1: ours)
     coverageWarnPct: 30, // gloss over this share of a side warns: the cards can stick together (request and research)
     coverageStopPct: 50, // ...over this it stops (request and research)
@@ -61,49 +59,15 @@
   };
 
   /*
-   * Per-product gloss data (build file, "First products"). choices: choice id -> the side ids it covers (the chip's price is
-   * the TOTAL for those sides). sides: the sides that can take gloss. greyPapers: `colors` ids that do not work with gloss.
-   * setPaper: the paper chosen when gloss is turned on from a greyed paper. lamination: the lamination option, what gloss
-   * sets, and the only choices allowed with gloss (null: nothing to choose). fold: where the fold option lives and its band.
-   * coverage: what the 30%/50% meter counts ('side' each side, 'cover' the cover only).
+   * Per-product data (#340, Management 5-6 Dec 2026: finishes only on letterheads and folders). sides: the sides that can take
+   * a finish. spine: where a fold line crosses the side, as shares of the trim's width plus the no-finish band on each side of
+   * it (null: no fold). coverage: what the 30%/50% meter counts ('side' each side, 'panel' the panel the finish is on).
+   * The folder's outside is 44 cm wide: FOLDER is x 30..470 in src/products.js, and its spine fold lines are at 246 and 254, so
+   * 216 and 224 mm from the trim's left edge (216 / 440 and 224 / 440 of the width). The band is 6 mm beyond each fold line.
    */
-  // The products that offer gloss: NONE since 5 Dec 2026. The owner's general rule (#339, docs/finishes/plan.md) takes raised
-  // gloss off business cards ("None of the three") and folded cards ("Remove"); only letterheads and folders will take
-  // finishes, from 1,000 copies, once the UI/UX account's pictures (#340) are approved. Their entries come here then.
-  const PRODUCTS = {};
-
-  /*
-   * TEST-ONLY PRODUCTS: business cards and folded cards, where raised gloss was first built (#306) and tested. NEVER offered:
-   * the owner took gloss off them on 5 Dec 2026 (#339). They stay here only so the gloss engine (the layer, the checks, the
-   * print masks, the proof, the preview) keeps being tested until finishes reach letterheads and folders, and then the tests
-   * move to those products (the owner's answer the same day, in the «editor» chat: "Keep, test-only product").
-   * config() sees them only after useTestProducts(true). The server calls it only for an app created with `raisedGloss: true`,
-   * which only tests do: the shop's server.js never passes it, and RAISED_GLOSS=on does not turn it on (src/gloss.js
-   * enabled()). The editor calls it only for a product the server served with `glossTest: true` (src/gloss.js forShop()).
-   */
-  const TEST_PRODUCTS = {
-    // Business cards: Front or Both sides from day one (Management 5 Dec: both sides drawn and approved). Matte lamination only
-    // (G5: soft-touch may be added later as data).
-    bizcards: {
-      choices: { none: [], front: ['front'], both: ['front', 'back'] },
-      sides: ['front', 'back'],
-      greyPapers: ['gloss', 'kraft'], // papers (`colors` ids) that do not work with gloss
-      setPaper: 'matte', // the paper chosen when gloss is turned on from a greyed paper
-      lamination: { option: 'lamination', set: 'matte', allowed: ['matte'] },
-      fold: null,
-      coverage: 'side',
-    },
-    // Folded cards: the Cover only; the Inside never takes gloss because it is the inside page (ruling 2 for the papers: ours).
-    foldedcards: {
-      choices: { none: [], cover: ['front'] },
-      sides: ['front'],
-      noSide: { back: 'fold' }, // the Inside never takes gloss (reason key gloss.sideWhy.fold)
-      greyPapers: ['pearl', 'kraft'],
-      setPaper: 'matte',
-      lamination: null, // none to choose: the line gloss.included shows
-      fold: { option: 'fold', bandMm: 6 },
-      coverage: 'cover',
-    },
+  const PRODUCTS = {
+    letterhead: { sides: ['front'], spine: null, coverage: 'side' },
+    folders: { sides: ['front'], spine: { x0: 216 / 440, x1: 224 / 440, bandMm: 6 }, coverage: 'panel' },
   };
 
   // Small helpers: own-property test (so 'constructor' is not a product), rounding to 1 decimal, and a tolerance for
@@ -112,40 +76,16 @@
   const r1 = (v) => Math.round(v * 10) / 10;
   const EPS = 1e-6;
 
-  // Whether config() also sees TEST_PRODUCTS (off unless a test turns it on: see TEST_PRODUCTS).
-  let testProducts = false;
-  /** Lets config() see the test-only products (true) or not (false). Only for tests: see TEST_PRODUCTS for who calls it. */
-  function useTestProducts(on) {
-    testProducts = on === true;
-  }
-  /** Whether the product is one of the test-only ones (business and folded cards since 5 Dec 2026, #339). */
-  function isTestProduct(productId) {
-    return has(TEST_PRODUCTS, productId);
-  }
-
-  /**
-   * The product's gloss data, or null for a product without any (adding a product later is data only). (#306 build file)
-   * A test-only product's data only while useTestProducts(true) is on (#339: never offered to customers).
-   */
+  /** The product's finish data, or null for a product without any (adding a product later is data only). */
   function config(productId) {
-    if (has(PRODUCTS, productId)) return PRODUCTS[productId];
-    return testProducts && has(TEST_PRODUCTS, productId) ? TEST_PRODUCTS[productId] : null;
-  }
-
-  /**
-   * The side ids a gloss choice covers: sidesFor('bizcards', 'both') -> ['front','back']. [] for 'none', an unknown choice or a
-   * product without gloss data. (#306: "both" is the TOTAL for both sides, priced as one chip.)
-   */
-  function sidesFor(productId, choiceId) {
-    const c = config(productId);
-    return c && c.choices && has(c.choices, choiceId) ? c.choices[choiceId].slice() : [];
+    return has(PRODUCTS, productId) ? PRODUCTS[productId] : null;
   }
 
   /**
    * The width of the no-gloss edge band, in mm: the larger of SETTINGS.edgeMm and the product's own safe line. `product` is
    * the product as /api/products serves it; its safe line (inches) is on each side (side.safeIn), or product.safeIn if given;
    * `sideId` (optional) picks one side, else the largest. (#306 request: 3 mm; research: the safe line;
-   * both are open, so we take the larger: bizcards 0.12 in = 3.05 mm, folded cards 0.15 in = 3.81 mm.)
+   * both are open, so we take the larger; folders' safe line is 0.25 in = 6.35 mm.)
    */
   function edgeMm(product, sideId) {
     if (!product) return SETTINGS.edgeMm;
@@ -153,14 +93,6 @@
     const sides = (product.sides || []).filter((s) => !sideId || s.id === sideId);
     const safeIn = Math.max(product.safeIn || 0, ...sides.map((s) => s.safeIn || 0));
     return Math.max(SETTINGS.edgeMm, safeIn * 25.4);
-  }
-
-  function foldEdge(productId, options) {
-    const c = config(productId);
-    if (!c || !c.fold) return null;
-    const v = options && options[c.fold.option];
-    const id = v && typeof v === 'object' ? v.id : v;
-    return id === 'left' ? 'left' : 'right'; // missing: the option's first choice
   }
 
   // Not exported: The side's trim size in mm: its print width and the print area's aspect.
@@ -171,30 +103,75 @@
   }
 
   /**
-   * The no-gloss zones of a side, in mm, in the side's TRIM coordinates (0,0 = top-left of the trim):
-   * [{ kind: 'edge', rects }, { kind: 'fold', rect, edge }]. The edge band is the trim's four edges, EXCEPT that on a folded
-   * cover the fold band (6 mm from the fold edge) REPLACES the edge band on that one edge. [] for a side that takes no gloss
-   * (the folded Inside). Trim size = printWidthIn and the print area's aspect. (#306 build file point 8, ruling 1.)
+   * The no-finish zones of a side, in mm, in the side's TRIM coordinates (0,0 = top-left of the trim):
+   * [{ kind: 'edge', rects }] and, for a product with a spine (folders), { kind: 'fold', rect, edge: 'spine' }: the band from
+   * x0 * width - bandMm to x1 * width + bandMm, the full height (#340: "or 6 mm of the spine folds"). The edge band is on all
+   * four sides (no fold replaces an edge any more). [] for a side that takes no finish or a product without data. Trim size =
+   * printWidthIn and the print area's aspect.
    */
-  function zones(product, sideId, options) {
+  function zones(product, sideId) {
     const c = product && config(product.id);
     if (!c || !c.sides.includes(sideId)) return [];
     const side = (product.sides || []).find((s) => s.id === sideId);
     if (!side || !(side.printWidthIn > 0)) return [];
     const { w, h } = trimOf(product, side);
     const e = edgeMm(product, sideId);
-    const fold = c.fold ? foldEdge(product.id, options) : null;
-    const rects = [];
-    rects.push({ x: 0, y: 0, w, h: e }); // top
-    rects.push({ x: 0, y: h - e, w, h: e }); // bottom
-    if (fold !== 'left') rects.push({ x: 0, y: 0, w: e, h }); // left
-    if (fold !== 'right') rects.push({ x: w - e, y: 0, w: e, h }); // right
-    const out = [{ kind: 'edge', rects }];
-    if (fold) {
-      const b = c.fold.bandMm == null ? SETTINGS.foldBandMm : c.fold.bandMm;
-      out.push({ kind: 'fold', rect: fold === 'right' ? { x: w - b, y: 0, w: b, h } : { x: 0, y: 0, w: b, h }, edge: fold });
+    const out = [{ kind: 'edge', rects: [{ x: 0, y: 0, w, h: e }, { x: 0, y: h - e, w, h: e }, { x: 0, y: 0, w: e, h }, { x: w - e, y: 0, w: e, h }] }];
+    if (c.spine) {
+      const x0 = c.spine.x0 * w - c.spine.bandMm;
+      const x1 = c.spine.x1 * w + c.spine.bandMm;
+      out.push({ kind: 'fold', rect: { x: x0, y: 0, w: x1 - x0, h }, edge: 'spine' });
     }
     return out;
+  }
+
+  /**
+   * A pass id read as { kind, colour } (#340): 'raisedfoil-gold' -> 'raisedfoil' / 'gold', 'spotuv' -> 'spotuv' / null.
+   * It reads the id only; the list of valid passes lives in src/finishes.js. Anything that is not text of the shape
+   * <kind> or <kind>-<colour> gives null.
+   */
+  function parseId(pass) {
+    const m = typeof pass === 'string' ? /^([a-z]+)(?:-([a-z]+))?$/.exec(pass) : null;
+    return m ? { kind: m[1], colour: m[2] || null } : null;
+  }
+  function passKind(pass) {
+    const p = parseId(pass);
+    return p ? p.kind : null;
+  }
+  function passColour(pass) {
+    const p = parseId(pass);
+    return p ? p.colour : null;
+  }
+
+  const round2 = (v) => Math.round(v * 100) / 100;
+
+  /**
+   * One pass's price for `copies` copies, the editor's mirror of src/finishes.js passPrice (#340). `prices` is
+   * product.finishes.prices ({ <pass>: { <sizeId>: price } }), `sizes` the product's sizes (each with .copies), `min` the
+   * product's finishes.min. null when copies is below min or no pack up to `copies` has a price; an exact pack gives its price;
+   * otherwise the largest pack not above `copies` at its rate per copy.
+   */
+  function passPrice(prices, sizes, pass, copies, min) {
+    if (!(copies >= min)) return null;
+    const row = (prices && prices[pass]) || {};
+    let best = null;
+    for (const z of sizes || []) {
+      const n = Number(z && z.copies);
+      if (!(n > 0) || n > copies || row[z.id] == null) continue;
+      if (!best || n > best.copies) best = { copies: n, price: row[z.id] };
+    }
+    if (!best) return null;
+    return round2(best.copies === copies ? best.price : (best.price / best.copies) * copies);
+  }
+
+  /**
+   * Is the matte lamination inside the price of what is used (#340, Management's question 28)? True when the product's
+   * finishes carry a lamination and a used pass's kind is one of its `kinds`.
+   */
+  function lamIncluded(finishInfo, passesUsed) {
+    const lam = finishInfo && finishInfo.lamination;
+    if (!lam || !Array.isArray(lam.kinds)) return false;
+    return (passesUsed || []).some((p) => lam.kinds.includes(passKind(p)));
   }
 
   /**
@@ -312,5 +289,5 @@
     return out;
   }
 
-  return { SETTINGS, PRODUCTS, TEST_PRODUCTS, useTestProducts, isTestProduct, config, sidesFor, edgeMm, foldEdge, zones, textPt, coverageLevel, checkElements, group };
+  return { SETTINGS, PRODUCTS, config, edgeMm, zones, passKind, passColour, passPrice, lamIncluded, textPt, coverageLevel, checkElements, group };
 }));
