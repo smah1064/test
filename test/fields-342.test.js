@@ -8,6 +8,11 @@ const { writePsdBuffer, initializeCanvas } = require('ag-psd');
 const F = require('../src/fields');
 const { readPsdItem } = require('../src/psd-design');
 const { siteFonts } = require('../src/font-match');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const zlib = require('zlib');
+const { createApp } = require('../src/app');
 
 initializeCanvas(() => { throw new Error('no canvas'); }, (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }));
 
@@ -58,4 +63,80 @@ test('a PSD invitation: each text layer gets its field; the ones it cannot tell 
   assert.deepStrictEqual(texts.map((l) => l.field && l.field.key), [null, 'bride', 'groom', 'date', 'time', 'place', null]);
   assert.deepStrictEqual(out.asks.map((a) => a.text), ['دعوة فرح', 'بكل الحب ندعوكم']);
   assert.ok(out.asks.every((a) => a.side === 0 && Number.isInteger(a.layer)));
+});
+
+const layer = (name, left, top, w, h, rgba) => ({ name, left, top, right: left + w, bottom: top + h, imageData: img(w, h, rgba) });
+function makeZip(files) {
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+  for (const f of files) {
+    const name = Buffer.from(f.name, 'utf8');
+    const raw = f.data;
+    const packed = zlib.deflateRawSync(raw);
+    const crc = zlib.crc32(raw);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0); local.writeUInt16LE(20, 4); local.writeUInt16LE(0x800, 6); local.writeUInt16LE(8, 8);
+    local.writeUInt32LE(crc, 14); local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(raw.length, 22); local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0); central.writeUInt16LE(20, 4); central.writeUInt16LE(20, 6); central.writeUInt16LE(0x800, 8); central.writeUInt16LE(8, 10);
+    central.writeUInt32LE(crc, 16); central.writeUInt32LE(packed.length, 20); central.writeUInt32LE(raw.length, 24); central.writeUInt16LE(name.length, 28); central.writeUInt32LE(offset, 42);
+    locals.push(local, name, packed);
+    centrals.push(central, name);
+    offset += 30 + name.length + packed.length;
+  }
+  const cd = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...locals, cd, end]);
+}
+
+
+// The upload: each text's field kept with the batch, the texts it couldn't tell listed; with the fill-in form switched on a
+// design with an unanswered text is not published; the team's answers (and the guesses) land on the design's texts.
+test('the admin\'s zip of PSDs: fields recognised, the rest asked; answered, they are on the published design', async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-fields342-'));
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret-owner-pass', cleanupEvery: 0, requireApproval: false, readyForms: true });
+  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const call = (url, method, body, token, headers = {}) => fetch(base + url, {
+    method,
+    headers: { ...(Buffer.isBuffer(body) ? { 'Content-Type': 'application/zip' } : { 'Content-Type': 'application/json' }), ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+    body: body === undefined ? undefined : Buffer.isBuffer(body) ? body : JSON.stringify(body),
+  });
+  try {
+    const owner = (await (await call('/api/admin/login', 'POST', { password: 'secret-owner-pass' })).json()).token;
+    const text = (name, words, y) => ({ name, text: { text: words, transform: [1, 0, 0, 1, 100, y], style: { font: { name: 'Arial' }, fontSize: 40, fillColor: { r: 0, g: 0, b: 0 } } } });
+    const bg = { name: 'bg', left: 0, top: 0, right: 600, bottom: 800, imageData: { width: 600, height: 800, data: (() => { const d = new Uint8ClampedArray(600 * 800 * 4); for (let i = 0; i < 600 * 800; i++) d.set(i % 600 < 300 ? [232, 184, 74, 255] : [15, 45, 74, 255], i * 4); return d; })() } }; // (two colours: a plain white page is skipped as a blank picture)
+    const psd = writePsdBuffer({ width: 600, height: 800, children: [bg, text('Layer 2', 'دعوة فرح', 100), text('اسم العروسة', 'سارة', 250), text('Layer 4', 'الجمعة ١٢ ديسمبر ٢٠٢٦', 400)] });
+    const up = await call('/api/admin/library/uploads', 'POST', makeZip([{ name: 'cards/sara.psd', data: psd }]), owner, { 'x-file-name': 'wedding.zip' });
+    assert.ok([201, 202].includes(up.status), await up.clone().text());
+    let batch = (await up.json()).batch;
+    for (let i = 0; batch.status === 'reading' && i < 100; i++) {
+      await new Promise((r) => setTimeout(r, 200));
+      batch = (await (await call(`/api/admin/library/uploads/${batch.id}`, 'GET', undefined, owner)).json()).batch;
+    }
+    assert.strictEqual(batch.status, 'ready', JSON.stringify(batch.skipped));
+    const it = batch.items[0];
+    assert.deepStrictEqual(it.psd.sides[0].layers.filter((l) => l.kind === 'text').map((l) => l.field && l.field.key), [null, 'bride', 'date']);
+    assert.deepStrictEqual(it.psd.asks.map((a) => [a.side, a.layer, a.text]), [[0, 1, 'دعوة فرح']]);
+    const publish = (extra) => call(`/api/admin/library/uploads/${batch.id}/publish`, 'POST', { items: [{ id: it.id, name: { en: 'Sara', ar: 'سارة' }, products: ['invitations'], ...extra }] }, owner);
+    // Not answered: not published.
+    let r = await (await publish({})).json();
+    assert.deepStrictEqual([r.published.length, r.skipped.map((x) => x.code)], [0, ['fieldsAsk']]);
+    // A wrong answer is refused.
+    r = await (await publish({ fields: { [`${it.id}:0:1`]: { kind: 'colour' } } })).json();
+    assert.deepStrictEqual(r.skipped.map((x) => x.code), ['badField']);
+    // «دعوة فرح» is fixed text; the date's guess is corrected to a required date with a limit.
+    r = await (await publish({ fields: { [`${it.id}:0:1`]: 'fixed', [`${it.id}:0:3`]: { kind: 'date', label: { ar: 'تاريخ الفرح' }, max: 40 } } })).json();
+    assert.strictEqual(r.published.length, 1, JSON.stringify(r.skipped));
+    const one = await (await fetch(`${base}/api/library/${r.published[0].designId}`)).json();
+    const d = one.design || one;
+    const texts = d.objects.filter((o) => o.type === 'i-text');
+    assert.deepStrictEqual(texts.map((o) => o.field ? [o.field.key, o.field.kind, o.field.label.ar] : null), [null, ['bride', 'name', 'اسم العروسة'], ['date', 'date', 'تاريخ الفرح']]);
+  } finally {
+    if (server.closeAllConnections) server.closeAllConnections();
+    server.close();
+    fs.rmSync(dataDir, { recursive: true, force: true });
+  }
 });

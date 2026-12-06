@@ -78,6 +78,7 @@ const gloss = require('./gloss'); // ed: #340 (was #306): the server's side of t
 // Finishes on letterheads and folders (#340): the passes, prices and refusals; built switched off (FINISHES=on).
 const finishesMod = require('./finishes');
 const finishWork = require('./finish-work'); // (#340 F3: the order of work and the finish files' names)
+const readyFields = require('./fields'); // (#342: ready designs' fields, recognised in uploaded PSDs)
 // #337: «اعملها تاني» by piece (the customer's pick, Management's, the check's).
 const remakePieces = require('./remake-pieces');
 const remakeTicks = require('./remake-ticks');
@@ -975,12 +976,14 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false, finishes = false }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false, finishes = false, readyForms = false }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment: in advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: cash on delivery
   // is gone, before the launch too). (`prepayOnly` stays in what the pages are told, for pages loaded before this.)
   // (#340: finishes on letterheads and folders, the packs of 1,000 and more and the black card: one switch, off until tested.)
   const finishesOn = finishesMod.enabled({ finishes });
+  // #342: the fill-in form for ready designs (Management, 5–6 Dec 2026): off until its screens are approved and built.
+  const readyFormsOn = readyForms === true || process.env.READY_FORMS === 'on';
   const PAYMENT = Object.freeze({ prepayOnly: true });
   const payFor = () => PAYMENT;
   // Tests only (never set by server.js): an order sent without a way to pay arrives as paid in advance and confirmed,
@@ -9909,7 +9912,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       s.files.forEach((png, n) => fs.writeFileSync(path.join(dir, `${itemId}.s${si}.L${n}.png`), png));
       return { key: s.key, name: s.name, w: s.w, h: s.h, layers: s.layers };
     });
-    return { sides, fonts: psd.fonts, effects: psd.effects, warnings: psd.warnings.slice(0, 20) };
+    // (#342: `asks`, the texts whose field the upload couldn't tell, for the team to answer before publishing.)
+    return { sides, fonts: psd.fonts, effects: psd.effects, warnings: psd.warnings.slice(0, 20), asks: (psd.asks || []).slice(0, 200) };
   }
   /**
    * #352: one laser / CNC design from its vector files (the group of one name): the drawing read from the best file
@@ -10314,6 +10318,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     else if (back) sides.push({ item: back, side: back.psd ? 0 : null });
     if (ask && ask.swap === true && sides.length === 2) sides = [sides[1], sides[0]];
     const fontsAsked = ask && ask.fonts && typeof ask.fonts === 'object' ? ask.fonts : {};
+    // #342 (Management, 6 Dec 2026): the team's answers for the texts' fields, checked; with the fill-in form switched on
+    // (`readyForms`), a design whose texts aren't all answered or recognised is not published.
+    const fieldsAsked = {};
+    for (const [k, v] of Object.entries(ask && ask.fields && typeof ask.fields === 'object' ? ask.fields : {}).slice(0, 400)) {
+      const c = readyFields.clean(v);
+      if (c.error) return { skip: 'badField' };
+      fieldsAsked[k] = c.field;
+    }
+    if (readyFormsOn) {
+      const open = sides.flatMap((sd) => (sd.item.psd && sd.side !== null ? (sd.item.psd.asks || []).filter((q) => q.side === sd.side).map((q) => `${sd.item.id}:${sd.side}:${q.layer}`) : []));
+      if (open.some((k) => !Object.prototype.hasOwnProperty.call(fieldsAsked, k))) return { skip: 'fieldsAsk' };
+    }
     const known = new Set(allFonts().map((f) => f.family));
     const designId = `c-${crypto.randomBytes(6).toString('hex')}`;
     const dir = library.artDir(designId);
@@ -10337,7 +10353,13 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const f = fontsAsked[`${sd.item.id}:${sd.side}:${i}`];
         return f && known.has(String(f.family)) ? { family: String(f.family), weight: Number(f.weight) >= 600 ? 700 : 400 } : null;
       };
-      built.push({ objects: psdDesign.sideObjects(side, { srcFor: src, fontFor }), area: { x: 0, y: 0, w: side.w, h: side.h } });
+      // #342: each text's field, the team's answer (ask.fields { '<item>:<side>:<layer>': field | 'fixed' }) over the guess.
+      const fieldFor = (i) => {
+        const k = `${sd.item.id}:${sd.side}:${i}`;
+        if (Object.prototype.hasOwnProperty.call(fieldsAsked, k)) return fieldsAsked[k];
+        return side.layers[i].field || undefined;
+      };
+      built.push({ objects: psdDesign.sideObjects(side, { srcFor: src, fontFor, fieldFor }), area: { x: 0, y: 0, w: side.w, h: side.h } });
     }
     const preview = fs.readFileSync(path.join(dir0, `${it.id}.png`));
     const fonts = [...new Set(built.flatMap((x) => x.objects.filter((o) => o.type === 'i-text').map((o) => o.fontFamily)))];

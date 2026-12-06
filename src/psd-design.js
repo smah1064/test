@@ -66,7 +66,7 @@ async function readPsdItem(buffer, { fonts = [], maxLayers = 300, maxPixels = 12
  * One side's pieces as editor objects. `srcFor(fileIndex)` gives each picture layer's address; `fontFor(layerIndex)`
  * an admin's choice of site font ({ family, weight }) or null for the matched one.
  */
-function sideObjects(side, { srcFor, fontFor = () => null } = {}) {
+function sideObjects(side, { srcFor, fontFor = () => null, fieldFor = () => undefined } = {}) {
   return side.layers.map((l, i) => {
     if (l.kind === 'image') {
       return {
@@ -84,6 +84,8 @@ function sideObjects(side, { srcFor, fontFor = () => null } = {}) {
       charSpacing: l.rtl ? 0 : round((l.letterSpacing || 0) * 1000, 0), direction: l.rtl ? 'rtl' : 'ltr',
       stroke: l.stroke ? l.stroke.color : null, strokeWidth: l.stroke ? round(l.stroke.width) : 0, paintFirst: 'stroke', strokeUniform: true,
       opacity: l.opacity, scaleX: 1, scaleY: 1, angle: 0, name: 'Text',
+      // (#342: the text's field for the fill-in form; none for a fixed text. `fieldFor(i)`: the team's answer or the guess.)
+      ...((f2) => (f2 ? { field: f2 } : {}))(fieldFor(i)),
     };
   });
 }

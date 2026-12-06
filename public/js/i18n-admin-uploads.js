@@ -171,6 +171,9 @@ Object.assign(window.POD_STRINGS, {
   'up.code.notFound': ['This picture isn\'t in the upload any more.', 'الصورة دي مبقتش موجودة في الملف.'],
   'up.code.other': ['Couldn\'t publish this one. Try again.', 'معرفناش ننشر ده. جرّب تاني.'],
   // #351: PSDs and two-sided designs in the review (admin-uploads-two.js).
+  // #342: a text whose field the upload couldn't tell must be answered before the design is published (fill-in form on).
+  'up.code.fieldsAsk': ['Some texts on this design weren\'t recognised: say what each one is (or "fixed text") before publishing.', 'فيه نصوص على التصميم ده ماتعرفتش: قول كل واحد فيهم إيه (أو «نص ثابت») قبل النشر.'],
+  'up.code.badField': ['One of the texts\' answers isn\'t a known kind of field. Choose again.', 'إجابة من إجابات النصوص مش نوع خانة معروف. اختار تاني.'],
   'up.code.pickTwoSided': ['A two-sided design goes on products with a back only (business cards, T-shirts…): tick one.', 'التصميم اللي بوشين بيتعرض على منتجات ليها ضهر بس (كروت شخصية، تيشيرتات…): علّم على واحد منهم.'],
   'up2.front': ['Front', 'الوش'],
   'up2.back': ['Back', 'الضهر'],
