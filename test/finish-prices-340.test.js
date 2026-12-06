@@ -321,7 +321,7 @@ test('a black folder\'s send: the guide always goes, never a print file', { time
     assert.strictEqual(r.status, 200, JSON.stringify(r.json));
     const sent = (await admin(s.base, '/api/admin/orders')).json.orders.find((x) => x.id === o.id).items[0].sends.slice(-1)[0];
     // The guide first, the design for reference, the finish mask; no print file («PDF جاهز للطباعة») of the black card.
-    assert.deepStrictEqual(sent.files, ['الفرخ مفرود بعلامات الطي (PDF)', 'معاينة PDF (تصميم العميل)', 'ماسك التشطيب (PDF أسود K100) · بصمة فويل ذهبي (من بره)']);
+    assert.deepStrictEqual(sent.files, ['دليل التقطيع والتطبيق: القطعة كلها مفرودة (PDF)', 'معاينة PDF (تصميم العميل)', 'ماسك التشطيب (PDF أسود K100) · بصمة فويل ذهبي (من بره)']);
   } finally { s.stop(); }
 });
 
