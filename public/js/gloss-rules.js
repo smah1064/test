@@ -25,7 +25,7 @@
  *   passPrice(prices, sizes, pass, copies, min)   the editor's mirror of the server's price rule
  *   lamIncluded(finishInfo, passesUsed)           whether the matte lamination is inside the price of what is used
  *   textPt(fontSize, scaleY, ppi)     a text's size in points
- *   coverageLevel(pct)                'none' | 'ok' | 'warn' | 'stop'
+ *   coverageLevel(pct, kind)          'none' | 'ok' | 'warn' | 'stop' (the numbers are the kind's own: coverageNumbers)
  *   checkElements(elements, ctx)      the issues list
  *   group(issues)                     "first 3 of a kind, then 'and n more'"
  */
@@ -199,11 +199,25 @@
    * How much of the side the gloss covers: 'none' (0), 'ok' (up to the warn share, 30), 'warn' (up to 50), 'stop' (over 50).
    * Edges are inclusive of the lower level: exactly 30 is ok, exactly 50 is warn. (#306 request and research.)
    */
-  function coverageLevel(pct) {
+  function coverageLevel(pct, kind) {
     if (!(pct > 0)) return 'none';
-    if (pct <= SETTINGS.coverageWarnPct) return 'ok';
-    if (pct <= SETTINGS.coverageStopPct) return 'warn';
+    const n = coverageNumbers(kind);
+    if (pct <= n.warn) return 'ok';
+    if (pct <= n.stop) return 'warn';
     return 'stop';
+  }
+
+  /*
+   * The warn and stop shares of the side per KIND of finish (#340 F6a, Part 5 and 6.1: "the warning and stop numbers are the printer's
+   * numbers, per finish"). F1 gave one pair for every finish (SETTINGS.coverageWarnPct / coverageStopPct: the spot UV ones, Management's
+   * samples 30 and 50, "the same for the foils, said to be samples"), so this map is empty until a printer quotes a different pair for a
+   * kind: { spotuv: { warn, stop }, raisedgloss: …, raisedfoil: …, hotfoil: … }. A kind with no entry reads the spot UV pair.
+   */
+  const COVERAGE_BY_KIND = {};
+  /** { warn, stop } for a kind ('spotuv' | 'raisedgloss' | 'raisedfoil' | 'hotfoil'); a kind with no pair of its own gets the spot UV one. */
+  function coverageNumbers(kind) {
+    const k = has(COVERAGE_BY_KIND, kind) ? COVERAGE_BY_KIND[kind] : null;
+    return { warn: k && k.warn != null ? k.warn : SETTINGS.coverageWarnPct, stop: k && k.stop != null ? k.stop : SETTINGS.coverageStopPct };
   }
 
   // Not exported: Two rects overlap by an area (touching does not count).
@@ -302,5 +316,5 @@
     return out;
   }
 
-  return { SETTINGS, SOFT_FX, LETTER_FX, PRODUCTS, config, edgeMm, zones, passKind, passColour, passPrice, lamIncluded, textPt, coverageLevel, checkElements, group };
+  return { SETTINGS, SOFT_FX, LETTER_FX, PRODUCTS, config, edgeMm, zones, passKind, passColour, passPrice, lamIncluded, textPt, coverageLevel, coverageNumbers, COVERAGE_BY_KIND, checkElements, group };
 }));

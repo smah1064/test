@@ -70,11 +70,11 @@
    approved design's (ds-check-customer): 44 px targets, the chip's 14 px text, the row's 16 px name and 13 px trade name.
    ========================================================================================================================== */
 
-/* ---- The chip: what the finishes add, at the far end of the pill's row (a phone); a status line, not a control. ---- */
+/* ---- The chip: what the finishes add, at the far end of the pill's row (a phone). F6a: a button, a tap opens the list «التشطيبات في تصميمك». ---- */
 .finish-chip[hidden] { display: none !important; }
 @media (min-width: 821px) { .finish-chip { display: none !important; } }
 @media (max-width: 820px) {
-  .stage-bar:not(:has(.side-tabs.pages)) .finish-chip { position: absolute; top: 60px; inset-inline-end: 8px; z-index: 5; display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(16,24,40,.12); font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+  .stage-bar:not(:has(.side-tabs.pages)) .finish-chip { position: absolute; top: 60px; inset-inline-end: 8px; z-index: 5; display: flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(16,24,40,.12); font-size: 14px; font-weight: 700; color: var(--ink); white-space: nowrap; border: 0; font-family: inherit; cursor: pointer; }
 }
 
 /* ---- The greyed Finishes half under the minimum: still focusable (aria-disabled), tagged «من ١٬٠٠٠». ---- */
@@ -182,3 +182,42 @@ html[dir="rtl"] .finish-back svg { transform: scaleX(-1); }
    picture (`drawOverview` adds .finish-close on the Finishes layer on a phone): text 12 px and a 44 px target, as the build file asks
    (styles.css makes it 11 px and about 24 px high on a phone). Same width as styles.css's phone rule for .overview. */
 @media (max-width: 900px) { .overview.finish-close .overview-all { font-size: 12px; min-height: 44px; padding: 4px 8px; } }
+
+/* ==========================================================================================================================
+   #340 F6a (Management's approval, 6 Dec 2026, "Yes and do recommended for all"): the list «التشطيبات في تصميمك». A phone: a bottom sheet
+   (at most 62dvh: its head, a body that scrolls, the total at its foot) opened from the chip; a computer: a section of the panel under
+   the Print | Finishes switch. A row of a finish is a button (a tap pulses its parts) with, at its end, one 44 px bin button. There is no
+   current picture of the sheet (f08 is out of date): built from Part 5's words in the style of the editor's other bottom sheets.
+   ========================================================================================================================== */
+.finish-list-box[hidden], .finish-list-sheet[hidden] { display: none !important; }
+.finish-list-box { margin-top: 12px; }
+.finish-list-h { margin: 0 0 4px; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+.finish-list-rows { list-style: none; margin: 0; padding: 0; }
+.finish-list-row { display: flex; align-items: center; gap: 4px; min-height: 44px; }
+.finish-list-plain { justify-content: space-between; gap: 12px; padding: 8px 0; }
+.finish-list-row .finish-list-name { flex: 1; min-width: 0; display: flex; flex-direction: column; text-align: start; }
+.finish-list-row .finish-list-name b { font-size: 15px; font-weight: 700; line-height: 1.35; }
+.finish-list-row .finish-list-name small { font-size: 13px; color: var(--ink-3, #6b7280); line-height: 1.4; }
+.finish-list-price { flex: none; font-size: 15px; font-weight: 700; white-space: nowrap; }
+.finish-list-incl .finish-list-name b { font-weight: 400; color: var(--ink-2); }
+.finish-list-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 6px 8px; margin: 0; border: 0; border-radius: 10px; background: none; font: inherit; color: inherit; text-align: start; cursor: pointer; }
+.finish-list-main:hover { background: #f6f7f9; }
+.finish-list-fin.marked .finish-list-main { background: #f1ecfa; box-shadow: inset 0 0 0 1.5px #6b2fb3; }
+.finish-list-del { flex: none; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; color: var(--ink-2); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.finish-list-del:hover { background: #fde4e1; color: #9b1c12; }
+.finish-list-main:focus-visible, .finish-list-del:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+.finish-list-total { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 0 0; border-top: 1px solid var(--line); font-size: 16px; }
+.finish-list-total .finish-list-price { font-size: 16px; }
+.finish-list-empty { margin: 8px 0; font-size: 14px; line-height: 1.5; color: var(--ink-2); }
+/* The phone's sheet: over everything but the toasts (z 100), above the buy bar; the rest of the screen stays visible (a faint scrim, a tap on it closes). */
+@media (min-width: 821px) { .finish-list-sheet { display: none !important; } }
+.finish-list-sheet { position: fixed; inset: 0; z-index: 90; }
+.finish-list-scrim { position: absolute; inset: 0; background: rgba(16, 24, 40, .12); }
+.finish-list-card { position: absolute; inset-inline: 0; bottom: 0; max-height: 62vh; max-height: 62dvh; display: flex; flex-direction: column; background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -4px 24px rgba(16, 24, 40, .2); padding-bottom: env(safe-area-inset-bottom); }
+.finish-list-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px 0 16px; }
+.finish-list-head strong { font-size: 16px; }
+.finish-list-head .finish-list-x { width: 44px; height: 44px; padding: 0; }
+.finish-list-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 8px; }
+.finish-list-foot { flex: none; padding: 0 16px 12px; }
+.finish-list-foot[hidden] { display: none; }
+.finish-list-foot .finish-list-total { padding-top: 12px; }

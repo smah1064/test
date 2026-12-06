@@ -66,7 +66,7 @@ black card; every finish is refused (`finishOff`).
 | F3 | Looks: the finish's tint per kind and colour, the one finish mark, text styles (parts 1 and 7) | Done |
 | F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | Done |
 | F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit (part 4); the close-up on a small part (part 8) | Done |
-| F6 | The list, the chip, the meter, the checks before the cart, the server's recheck `finishCheck` (parts 5, 6) | |
+| F6 | The list, the chip, the meter (part 5: F6a); the checks before the cart, the server's recheck `finishCheck` (part 6: F6b) | F6a done |
 | F7 | The black folder card (part 11) | |
 | F8 | The live preview: Realistic, the 3D shine, the chips, the finishes tab (part 9) | |
 | F9 | The proof's views, after payment, the full gate; `[MERGE 2]` (part 10) | |
@@ -399,6 +399,78 @@ company name, the corner picture with «شوف القطعة كلها»). All of 
   lantern's plaque close-up keeps it as before. `autoFocusPrint` runs only at load, on a product or side change and after
   a sheet closes, never on a selection, and does nothing on a print area as big as a letterhead's or a folder's.
 
+## F6a, part 5: the list «التشطيبات في تصميمك», the chip that opens it, the meter per finish (done)
+
+Management's approval (6 Dec 2026, on the #340 pictures): "Yes and do recommended for all". The spec: the build file's Part 5,
+its Part 14 words and Part 6's "Faults to fix with it" (the meter's three faults), the UX spec's 4.4 (the list's states) and
+6.1 (the meter), and the pictures `f07-ar-360` (four finishes, the chip, one meter row), `f11-ar-1366` and `f12-en-1366` (the
+computer's panel). There is no current picture of the phone's sheet (`f08` is out of date): it is built from Part 5's words
+in the style of the editor's other bottom sheets. All of it is in `editor.js`, section "F6a (#340 part 5)" after F5's cards,
+and next to #306's meter.
+
+- **The list's rows** (`finListModel` → `finListParts` → `finishListHtml`): the pack and its price («١٬٠٠٠ ورقة ١٬٥٠٠ ج.م.»,
+  `finHave`); a paper with its own price right under it (the black card's, from the product's paper prices: `paperPriceOf`);
+  one row per finish or foil colour in the fixed order of `finishes.passes` (flat gloss, raised gloss, raised foil colours,
+  hot foil colours), each with its mark (`POD_FINISH_MARK.html`, hidden from screen readers: the name beside it is read
+  once), its name, `finish.parts.*` and its price; on a folder whose finishes use the matte lamination, `gloss.included`; the
+  total (`finish.total`). At most 13 rows (2 + 5 + 6). With nothing used, `finish.empty` (the sheet's foot goes).
+- **The sums** (`finListSums`): the same sums `refreshPrice()` makes (`cappedTotal(qtyLines())` + `finishTotal()`), so the
+  total is the price on the page and, with the server's own rule for the finishes, the cart's quote (tested on letterheads
+  and folders). The paper row is what the chosen paper adds; the pack row is the rest, so the rows add up to the total.
+  *Review:* `unitPrice(size, colour)` now prices each quantity line with ITS OWN paper, as the server's `unit(size, colour)`
+  does (src/app.js); before, a line on another paper was priced with the design's (only the black card has a paper price,
+  so it can only matter once F7 makes the black folder orderable; the pack-saving hints still use the design's paper: F7).
+- **Where it lives** (`finListEnsure`, `renderFinishList`): a computer, a section of the panel under the Print | Finishes
+  switch (`#finish-list-box` in `#method-field`), only while a finish is used (the layer's own note says what to do when none
+  is); a phone, a bottom sheet (`#finish-list-sheet`: a faint scrim, a dialog card with its head and ✕, a body that scrolls,
+  a foot with the total that stays), at most 62dvh. It is redrawn on every change of the design (from `glossRefresh`) and of
+  the language, and closes by itself when there is nothing to show it for (a computer's width, under 1,000).
+- **The chip** (F4's `#finish-chip`, now a `<button aria-haspopup="dialog">`): a tap opens the sheet (`finOpenList`). The
+  sheet holds the focus (Tab goes round its own buttons), Escape, ✕, the scrim and the phone's Back close it
+  (`POD.backStep`, as the other sheets), and the focus goes back to the chip (`finCloseList`). On a computer the same hook
+  brings the panel's section into view (the chip is a phone's part).
+- **A row's tap** (`finPulseRow`): its parts on the side shown pulse twice on the canvas (`FIN_PULSE = { pulses: 2, ms: 600,
+  calmMs: 1500, colour }`, the build file's "settings you may tune"; an outline in the finish violet over a white halo, drawn
+  `after:render`, never in a file or the preview), and the row stays marked (`st.finListMark`, `aria-current`). Under
+  "reduce motion" the outline simply stays for 1.5 s, with no movement.
+- **The bin** (`finRemoveEverywhere` → `finTakeOff`): one 44 px button at each finish row's end, named `finish.removeAll` and
+  the finish. It takes that finish off every part on every side (a printed part goes back to plain; a finish-only part is
+  removed), as ONE history step (one `commit()`), and shows `finish.removedAll` with «تراجع» (`finUndoStep`, as F5's toasts:
+  the inverse, saved as one more step); the main Undo takes the one step back too. The sheet stays open (the row goes; with
+  the last one it says `finish.empty`) and the focus moves to the next bin. While the sheet is open its toast goes above the
+  sheet's card (`finListToast`), so it covers no row (tested).
+- **The meter per finish** (`finishCoverage(sideId)`, which replaces #306's one number; `glossCoverage()` now returns the
+  worst share, for the old callers): `{ [kind]: { raw, pct, panel } }` for the kinds in use on the side, each kind's colours
+  counted TOGETHER (all raised foil colours are one union) and two parts over each other once; on a folder each panel by
+  itself (the outside sheet's halves; the front is the right half, on an Arabic page the left, as `newThingArea`), the worse
+  one named; `pct` is the whole percent, never 0 for a kind in use (a sliver reads 1%). The numbers are each part's real
+  drawing at 4 px per mm over the trim, as #306's. **F6b's checks call `finishCoverage(sideId)` per side for the numbers**
+  (only the side shown has live parts; letterheads and folders have one side).
+- **The warn and stop numbers per kind** (`gloss-rules.js`, `coverageNumbers(kind)` and `coverageLevel(pct, kind)`; the map
+  `COVERAGE_BY_KIND` is empty): F1 gave one pair for every finish (30 and 50, Management's samples, "the same for the foils,
+  said to be samples"), so every kind reads the spot UV pair until a printer quotes another; a kind's own pair goes in the
+  map, and the server reads the same file.
+- **The meter's rows** (`finMeterRows`, `finMeterWorst`, `finMeterRowHtml`, `renderGlossMeter`): one row per finish in use,
+  starting with its mark: «لمعة مسطّحة على ٤٪ من الورقة» (`finish.meter`; on a folder «وش الفولدر» / «ضهر الفولدر», the
+  worse panel); no tag at 0, «تمام» up to the warn number, `finish.meter.warnTag` («كتير») over it, `finish.meter.stopTag`
+  («كتير أوي») over the stop number (a share just over the line never reads the line's own number: 30.4% reads 31%, «كتير»);
+  «—» and an empty bar while a part is dragged or a kind is not counted yet (`finish.meter.busy`). A computer's line under a
+  warning or a stop: `finish.meter.warn.gloss` for the two clear glosses (the copies can stick together),
+  `finish.meter.warn` for the foils, `finish.meter.stop` (sheets and folders: the old `gloss.meter.*` words said «الكروت»).
+  A phone's stage and a computer's panel show the WORST row only (a stop, then a warning, then the highest share); the
+  check sheet shows every row. With nothing used there is no meter (`glossMeterOn` needs a finish in use; picture `f03`:
+  the empty layer shows only the note).
+- **Part 6's three faults of the meter, fixed:** (1) the computer's sticky row stuck 16 px under the panel's top and the
+  panel showed through above it: a white strip as tall as the padding is painted above it (`styles.css`,
+  `.gloss-meter.in-panel::before`); (2) a toast covered the meter row on a phone: the meter is `data-toast-clear`, so the
+  toasts go above it (`common.js`'s rule, unchanged); (3) the card words, above.
+- **Words** (`i18n.js`, after `finish.pick`, each line `// ed:`, in the wiring commit; copied from Part 14): `finish.list`,
+  `finish.meter`, `.busy`, `.stop`, `.stopTag`, `.warn`, `.warn.gloss`, `.warnTag`, `finish.removeAll`, `finish.removedAll`,
+  `finish.total`. Existing ones used: `finish.parts.*`, `finish.empty`, `finish.side.*`, `gloss.included`, `gloss.meter.ok`,
+  `cp.undo`, `bar.close`.
+- **Hooks** on `window.__editor`: `finishCoverage`, `finMeterRows`, `finMeterWorst`, `finishListHtml`, `finListSums`,
+  `openFinishList`, `closeFinishList`, `removeFinishEverywhere`, `pulseFinishRow`, `finPulseState`.
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
@@ -409,8 +481,9 @@ company name, the corner picture with «شوف القطعة كلها»). All of 
   pixels, and a part with a clip path renders through its own cache in Fabric, whose edges can be softer, so the look's
   edge can land one pixel off the box Fabric reports. The 1.5 px outline covers it; nothing of it reaches a file (files
   never draw looks). Tests read the 1 px bands (the pressed-in line, the rim) on a grid-aligned shape instead.
-- **A small phone with the note and the meter** (360 × 640, the Finishes layer with nothing used): the room above and
-  below leaves the page small (about 80 px tall), as it was before F4. Once a part is used the note goes and the page grows.
+- **A small phone with the note** (360 × 640, the Finishes layer with nothing used): the room above leaves the page small,
+  as it was before F4. Since F6a there is no meter with nothing used (picture `f03`), so the room below is the buttons' row
+  only; F4 also counted the meter's room there (about 80 px of page then). Once a part is used the note goes and the page grows.
 - **F5: a paper change and kept parts.** `finPaperAsk` looks at the finishes in use, not at parts kept from a bigger order
   (`finishKept`); one brought back later onto a paper its finish does not go on is caught by the checks before the cart
   (F6) and the server (`finishPaper`).
@@ -424,6 +497,18 @@ company name, the corner picture with «شوف القطعة كلها»). All of 
   row; with the row open the page is smaller, so a part of the sample can fall on the other side of a floor from the
   spec's numbers. The rule is the same, as the spec says ("with the row open they are smaller and the rule is the same");
   the numbers in `CLOSE_UP` can be tuned if the owner's phone test asks for it.
+- **F6a: a row's pulse under the open sheet.** On a phone the sheet covers the lower part of the screen (up to 62dvh with
+  13 rows; about half with four), and a part under it pulses out of sight; the UX spec's story (step 12) has the pulse with
+  the sheet open, and no picture of the sheet exists. To see it there she closes the sheet (the row stays marked). A way to
+  move the page above the sheet, or to lower the sheet, is a design question for the owner's phone test.
+- **F6a: the black card's list against the cart.** The list's sums are tested against the server's quote on white paper
+  (letterheads and folders). The black folder cannot reach the cart yet (the server refuses a black-card design with ink,
+  `blackInk`, and a finish-only part alone counts as an empty design): F7 builds its add to cart and tests its list (the
+  paper row, mixed papers in one order, the pack-saving hints) against the quote.
+- **The price line under the price** (`#price-note`, older than #340): on a pack product it can say «١٠٠٠ ورقة +١٬٢٠٠ ج.م.»
+  (the size's surcharge over the base price) next to the list's «١٬٠٠٠ ورقة ١٬٥٠٠ ج.م.»; its comment says packs show their
+  price on the chips with no add-on note, but its condition does not test for packs. Not changed here (it is the price
+  area's, shared by every pack product); noted for a later fix with a picture if the owner wants it.
 - **A foil on a group:** a text style is switched off for a foil TEXT on the canvas's top level. A text inside a group
   that has a foil keeps its style (groups are rare on letterheads; F5's cards decide what a group's finish offers).
 
@@ -485,6 +570,18 @@ company name, the corner picture with «شوف القطعة كلها»). All of 
   `finish-layer.e2e.js` now choose with the cards (the phone story waits for the first use's toast to go before its next
   tap: with the row open the page reaches the toast's place, as f06 shows; and, since F5's part 8, the small name comes
   close, so it taps «شوف القطعة كلها» first, as the UX spec's "one more tap" to reach a part out of view).
+- `finish-list.e2e.js` (F6a, part 5; 6 tests, Arabic phone 360 × 740 and English computer 1366 × 768, the biggest case: four
+  finishes, two raised foil colours; letterheads and folders): the list (the fixed order, marks, full names, parts, prices,
+  the pack row «١٬٠٠٠ ورقة», `gloss.included` on folders only, no paper row on plain paper, the rows adding up to the total
+  and the total the price on the page; the sheet at most 62dvh with the total at its foot, no sideways scroll at 360, 44 px
+  bins, Escape closing it and the focus back on the chip); the total against the server's cart quote (letterhead and
+  folders) and the empty state; a row's two pulses (one still outline under "reduce motion") and the row kept marked; the
+  bin (every part on every side, one step, printed parts left plain, finish-only parts removed, the toast above the open
+  sheet, its «تراجع» and the main Undo each bringing back exactly what was there); the meter (per kind, a foil's colours
+  together, 1% for a sliver, the tags at the numbers, «—» while dragging, a folder's worse panel); its place (a phone's one
+  row, the worst, away while the finish row is open; the computer's sticky row with nothing above it; no toast over it);
+  every new word in both languages. `F6_SHOTS=<folder>` writes `list-ar-360`, `meter-ar-360`, `panel-en-1366`,
+  `meter-en-1366`. `finish-checks.e2e.js` now reads the meter's new words, and has no meter on the empty layer (`f03`).
 - **Mutation checks:** each guard taken out in turn makes its test fail (see each stage's commit message). F4: copies from
   the first line only, the gate without the dialog, the button keeping her other lines, Undo restoring one colour,
   finish-only parts printed after "yes", each review fix undone, the page's room turned off; and for F3's reads: no

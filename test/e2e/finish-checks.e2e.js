@@ -127,14 +127,15 @@ test('#340 (#306 B2) the meter: the union share, Good / A lot / Too much, and a 
     assert.ok(Math.abs(two - one) < 0.6, // (a little slack: the soft edge pixels of two shapes drawn over each other add up)
        `two shapes over each other count once: ${one} then ${two}`);
     assert.ok(await page.isVisible('#gloss-meter'), 'the meter shows on the Gloss layer');
-    assert.match(await page.textContent('#gloss-meter'), /اللمعة على/);
+    // (#340 F6a, Part 5/14: the meter names the finish («لمعة مسطّحة على ٢٠٪ من الورقة»), not «اللمعة»; its tags are «كتير» / «كتير أوي».)
+    assert.match(await page.textContent('#gloss-meter'), /لمعة مسطّحة على/);
     assert.match(await page.textContent('#gloss-meter'), /تمام/);
     await rect(page, { x: 0.05, y: 0.05, w: 0.6, h: 0.6 }, 'C'); // 36% union at least: a warning
     await settle(page);
-    assert.match(await page.textContent('#gloss-meter'), /لمعة كتير/);
+    assert.match(await page.textContent('#gloss-meter'), /كتير(?! أوي)/);
     await rect(page, { x: 0.05, y: 0.05, w: 0.9, h: 0.9 }, 'D'); // far over 50%: a stop
     await settle(page);
-    assert.match(await page.textContent('#gloss-meter'), /لمعة كتير أوي/);
+    assert.match(await page.textContent('#gloss-meter'), /كتير أوي/);
     const box = await page.locator('#gloss-meter').boundingBox();
     const cv = await page.evaluate(() => { // (the card itself on the page: its bleed box through the canvas's transform)
       const E = window.__editor; const r = E.rects().bleed; const v = E.canvas.viewportTransform; const b = E.canvas.upperCanvasEl.getBoundingClientRect();
@@ -158,8 +159,8 @@ test('#340 (#306 B2) zones, text size in points and the checks, letterhead (Engl
     const z = await page.evaluate(() => window.__editor.glossZones());
     assert.ok(z.some((x) => x.kind === 'edge'), 'the edge band is a zone');
     assert.ok(!z.some((x) => x.kind === 'fold'), 'a letterhead has no spine band');
-    assert.ok(await page.isVisible('#gloss-meter'));
-    assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById('gloss-meter')).position), 'sticky', 'the meter is a sticky strip in the panel on a computer');
+    // (#340 F6a: one meter row per finish IN USE, so with nothing finished there is no meter; it is checked below, once a part has its finish.)
+    assert.strictEqual(await page.isVisible('#gloss-meter'), false, 'no finish in use: no meter row');
     // The text gets a stop at 8 pt and a warning at 11 pt; at 40 pt there is nothing. (#340: the size is given in points and turned into the
     // editor's units with the side's own pixels per inch, since a letterhead is not a card.)
     const pt = async (size) => {
@@ -171,6 +172,8 @@ test('#340 (#306 B2) zones, text size in points and the checks, letterhead (Engl
       return page.evaluate(() => window.__editor.glossIssues().issues.filter((i) => /text/.test(i.key)).map((i) => [i.key, i.stop]));
     };
     assert.deepStrictEqual(await pt(8), [['gloss.check.textStop', true]]);
+    assert.ok(await page.isVisible('#gloss-meter'), 'a finish in use: its meter row');
+    assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById('gloss-meter')).position), 'sticky', 'the meter is a sticky strip in the panel on a computer');
     assert.deepStrictEqual(await pt(11), [['gloss.check.textWarn', false]]);
     assert.deepStrictEqual(await pt(40), []);
     // A shape on the trim line: the edge stop; two shapes 1 mm apart: the gap warning.

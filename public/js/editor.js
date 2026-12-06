@@ -5333,11 +5333,12 @@
     if (onNow !== glossOnWas) { glossOnWas = onNow; renderOptions(); renderLayers(); renderProps(); }
     const lamNow = String(finLamLock());
     if (lamNow !== finLamWas) { finLamWas = lamNow; renderOptions(); } // (the main Undo can put a finish back or take it away without a word from us)
-    if (!G) { if ($('gloss-note') && !$('gloss-note').hidden) renderGlossNote(); renderFinishChip(); renderFinishRow(); return; }
+    if (!G) { if ($('gloss-note') && !$('gloss-note').hidden) renderGlossNote(); renderFinishChip(); renderFinishRow(); renderFinishList(); return; }
     renderGlossNote();
     if (st.glossLayer && glossHere() && !$('method-field').hidden) $('method-note').textContent = finLayerNote();
     renderFinishChip();
     renderFinishRow();
+    renderFinishList();
   }
   /** The computer's text under the switch on the Finishes layer: what to do (nothing used yet / something used) and that a finish follows its part. */
   const finLayerNote = () => `${glossAny() ? t('finish.layerNote') : t('finish.empty')} ${t('finish.follows')}`;
@@ -5386,7 +5387,9 @@
   function finHave(n) {
     const z = (st.product.sizes || []).find((x) => counted(x) && x.copies === n);
     if (!z) return POD.plural(packWordHere(), n);
-    return tr(z.label).replace(/[\d,٬.]+/, POD.num(n));
+    // (#340 F6a review: `tr` gives an Arabic page the label in Arabic digits («١٠٠٠ ورقة»), which `\d` does not match, so the number
+    // stayed ungrouped there while English read "1,000 sheets"; the approved list reads «١٬٠٠٠ ورقة» (f11, ux-spec 4.4).)
+    return tr(z.label).replace(/[\d\u0660-\u0669,٬.]+/, POD.num(n));
   }
   /** The pack that is exactly the minimum, in the chosen colour (the pack she is sent to when she goes to 1,000), or null. */
   const finMinPack = () => (st.product.sizes || []).find((z) => counted(z) && z.copies === finMin() && sizeOk(st.product, st.colorId, z)) || null;
@@ -5721,6 +5724,311 @@
     }));
   }
   MOBILE.addEventListener('change', () => { renderFinishChip(); });
+
+  // ==========================================================================================================================
+  // F6a (#340 part 5): the list «التشطيبات في تصميمك», the chip that opens it, the bin that takes a finish off every part.
+  // Management's approval (6 Dec 2026, "Yes and do recommended for all"). The spec: the build file's Part 5 and Part 14 words, the UX spec's
+  // 4.4 (its states table) and the pictures f07, f11 and f12. There is no current picture of the phone's sheet (f08 is out of date), so it
+  // is built from Part 5's words in the style of the editor's other bottom sheets (a head with ✕, a body that scrolls, a foot that stays).
+  // ==========================================================================================================================
+
+  /**
+   * What the item costs, in the parts the list adds up (the same sums refreshPrice() makes, so the list's total is the price on the page and,
+   * with the server's own rule for the finishes, the cart's quote): `paper` (what the chosen paper adds on its own, the black card), `fin`
+   * (the finishes), `pack` (everything else: the pack and its options) and `total`. null when a finish has no price for the copies.
+   */
+  function finListSums() {
+    const fin = finishTotal();
+    if (fin.total == null) return null;
+    const lines = qtyLines();
+    const paper = lines.reduce((n, l) => n + paperPriceOf(l.size, l.color) * l.qty, 0);
+    const base = cappedTotal(lines);
+    return { paper, fin: fin.total, pack: base - paper, total: base + fin.total };
+  }
+  /** The list's rows as data, in the fixed order (flat gloss, raised gloss, raised foil colours, hot foil colours: the order of `finishes.passes`), or null when there is no list now. */
+  function finListModel() {
+    const G = glossCfg();
+    if (!G || !G.on || st.revise || !window.POD_FINISH_MARK) return null;
+    const sums = finListSums();
+    if (!sums) return null;
+    const used = finPassesRaw();
+    const passes = finPassesUsed();
+    const c = color();
+    return {
+      pack: finHave(finCopies()),
+      packPrice: sums.pack,
+      paper: sums.paper > 0 ? { name: tr(c.name), price: sums.paper } : null,
+      rows: passes.map((pass) => {
+        const line = finishTotal().lines.find((l) => l.pass === pass);
+        return { pass, parts: used.get(pass) || 0, price: line ? line.price : 0 };
+      }),
+      included: Boolean(G.fin.lamination && POD_GLOSS.lamIncluded(G.fin, passes)),
+      total: sums.total,
+    };
+  }
+  /** One static row of the list: its words at the start, its price at the end. */
+  const finListStatic = (cls, text, price) => `<li class="finish-list-row finish-list-plain ${cls}"><span class="finish-list-name"><b>${esc(text)}</b></span>${price == null ? '' : `<span class="finish-list-price">${esc(money(price))}</span>`}</li>`;
+  /**
+   * The list's HTML in its parts: `rows` (the pack, a paper with its own price right under it, one row per finish or foil colour, the folder's
+   * «سلوفان مط داخل في السعر»), `total` (the last row, bold) and `empty` (nothing used). A finish row is a button (the row: a tap pulses
+   * its parts) and, at its end, one 44 px bin button named `finish.removeAll` and the finish. The mark of a foil is its colour: no second dot.
+   */
+  function finListParts() {
+    const M = finListModel();
+    if (!M) return null;
+    if (!M.rows.length) return { rows: '', total: '', empty: `<p class="finish-list-empty">${esc(t('finish.empty'))}</p>` };
+    const FM = POD_FINISH_MARK;
+    const rows = [finListStatic('finish-list-pack', M.pack, M.packPrice)];
+    if (M.paper) rows.push(finListStatic('finish-list-paper', M.paper.name, M.paper.price).replace('<span class="finish-list-price">', '<span class="finish-list-price">+'));
+    for (const r of M.rows) {
+      const name = FM.name(r.pass, POD.lang);
+      const mark = FM.html(r.pass, POD.lang).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"'); // (the name beside it is read once)
+      const marked = st.finListMark === r.pass;
+      rows.push(`<li class="finish-list-row finish-list-fin${marked ? ' marked' : ''}" data-fl-pass="${esc(r.pass)}"><button type="button" class="finish-list-main" data-fl-row="${esc(r.pass)}"${marked ? ' aria-current="true"' : ''}>${mark}<span class="finish-list-name"><b>${esc(name)}</b><small>${esc(plural('finish.parts', r.parts))}</small></span><span class="finish-list-price">+${esc(money(r.price))}</span></button>`
+        + `<button type="button" class="finish-list-del" data-fl-del="${esc(r.pass)}" aria-label="${esc(`${t('finish.removeAll')}: ${name}`)}" title="${esc(t('finish.removeAll'))}">${ICON.del}</button></li>`);
+    }
+    if (M.included) rows.push(finListStatic('finish-list-incl', t('gloss.included')));
+    return { rows: rows.join(''), total: `<div class="finish-list-total"><b>${esc(t('finish.total'))}</b><b class="finish-list-price">${esc(money(M.total))}</b></div>`, empty: '' };
+  }
+  /** The list as a section of the computer's panel (heading, rows, total), or '' when there is none. Also what the phone's sheet shows, without the heading (it has its own head). */
+  function finishListHtml() {
+    const P = finListParts();
+    if (!P || !P.rows) return '';
+    return `<div class="finish-list finish-list--panel" data-finish-list><h4 class="finish-list-h">${esc(t('finish.list'))}</h4><ul class="finish-list-rows">${P.rows}</ul>${P.total}</div>`;
+  }
+
+  // ---- The two places it lives: the computer's section (under the Print | Finishes switch) and the phone's sheet (opened from the chip) ----
+  let finListBox = null;
+  let finListSheet = null;
+  function finListEnsure() {
+    const mf = $('method-field');
+    if (mf && !finListBox) {
+      finListBox = document.createElement('div');
+      finListBox.className = 'finish-list-box';
+      finListBox.id = 'finish-list-box';
+      finListBox.hidden = true;
+      mf.appendChild(finListBox);
+    }
+    if (!finListSheet) {
+      finListSheet = document.createElement('div');
+      finListSheet.className = 'finish-list-sheet';
+      finListSheet.id = 'finish-list-sheet';
+      finListSheet.hidden = true;
+      finListSheet.innerHTML = `<div class="finish-list-scrim" data-fl-close></div><div class="finish-list-card" role="dialog" aria-modal="true" aria-labelledby="finish-list-title" data-finish-list><div class="finish-list-head"><strong id="finish-list-title"></strong><button type="button" class="fly-close finish-list-x" data-fl-close></button></div><div class="finish-list-body"></div><div class="finish-list-foot"></div></div>`;
+      document.body.appendChild(finListSheet);
+      finListSheet.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finCloseList(); return; }
+        if (e.key !== 'Tab') return; // (the sheet holds the focus: Tab goes round its own buttons)
+        const f = [...finListSheet.querySelectorAll('button')].filter((b) => b.offsetParent !== null);
+        if (!f.length) return;
+        const at = f.indexOf(document.activeElement);
+        if (e.shiftKey && at <= 0) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && at === f.length - 1) { e.preventDefault(); f[0].focus(); }
+      });
+    }
+  }
+  /** Draws the list where it lives. Called after every change of the design (glossRefresh), a language change and when it opens. */
+  let finListHtmlWas = '';
+  function renderFinishList() {
+    if (!window.POD_FINISH_MARK) return;
+    finListEnsure();
+    const P = finListParts();
+    // A computer: the section of the panel, only while finishes are used (the layer's own note says what to do when none is).
+    if (finListBox) {
+      const html = !MOBILE.matches && P && P.rows ? finishListHtml() : '';
+      finListBox.hidden = !html;
+      if (finListBox.dataset.html !== html) { finListBox.dataset.html = html; finListBox.innerHTML = html; }
+    }
+    // A phone: the sheet, while it is open (closed on its own when there is nothing to show it for).
+    if (!st.finList) return;
+    if (!MOBILE.matches || !P) { finCloseList({ quiet: true }); return; }
+    const sig = `${POD.lang}|${P.rows}|${P.total}|${P.empty}`;
+    if (sig === finListHtmlWas) return;
+    finListHtmlWas = sig;
+    finListSheet.querySelector('#finish-list-title').textContent = t('finish.list');
+    const x = finListSheet.querySelector('.finish-list-x');
+    x.textContent = '✕';
+    x.setAttribute('aria-label', t('bar.close'));
+    finListSheet.querySelector('.finish-list-body').innerHTML = P.rows ? `<ul class="finish-list-rows">${P.rows}</ul>` : P.empty;
+    finListSheet.querySelector('.finish-list-foot').innerHTML = P.total;
+    finListSheet.querySelector('.finish-list-foot').hidden = !P.total;
+  }
+  /** «٤ تشطيبات، +٣٬٤٠٠ ج.م.»: a tap opens the list. A phone: the sheet; a computer: the list's section comes into view (the chip is a phone's part, but the hook is the same). */
+  function finOpenList() {
+    const P = finListParts();
+    if (!P) return false;
+    if (!MOBILE.matches) {
+      renderFinishList();
+      if (finListBox && !finListBox.hidden) revealInPanel(finListBox);
+      return true;
+    }
+    finListEnsure();
+    if (st.finList) return true;
+    cancelCrop();
+    st.finList = true;
+    st.finListFrom = document.activeElement;
+    finListHtmlWas = '';
+    renderFinishList();
+    finListSheet.hidden = false;
+    document.body.classList.add('finish-list-open');
+    if (window.POD && POD.backStep && !finOpenList.step) finOpenList.step = POD.backStep(() => { finOpenList.step = null; finCloseList({ quiet: true, back: true }); });
+    const first = finListSheet.querySelector('.finish-list-main') || finListSheet.querySelector('.finish-list-x');
+    if (first) first.focus({ preventScroll: true });
+    return true;
+  }
+  /** Closes the sheet; the focus goes back to the chip. `back`: the phone's Back already took the step; `quiet`: no focus move (the sheet is going because there is nothing to show). */
+  function finCloseList({ quiet = false, back = false } = {}) {
+    if (!st.finList) return;
+    st.finList = false;
+    if (finListSheet) finListSheet.hidden = true;
+    document.body.classList.remove('finish-list-open');
+    if (finOpenList.step && !back) { const done = finOpenList.step; finOpenList.step = null; done(); }
+    if (back) finOpenList.step = null;
+    finListHtmlWas = '';
+    if (!quiet) { const chip = $('finish-chip'); const to = chip && !chip.hidden ? chip : st.finListFrom; if (to && to.isConnected && to.focus) to.focus({ preventScroll: true }); }
+    st.finListFrom = null;
+  }
+  $('finish-chip').addEventListener('click', () => finOpenList());
+  document.addEventListener('click', (e) => {
+    const t0 = e.target;
+    if (!t0 || !t0.closest) return;
+    if (t0.closest('[data-fl-close]')) { finCloseList(); return; }
+    const del = t0.closest('[data-fl-del]');
+    if (del) { finRemoveEverywhere(del.dataset.flDel); return; }
+    const row = t0.closest('[data-fl-row]');
+    if (row) finPulseRow(row.dataset.flRow);
+  });
+  MOBILE.addEventListener('change', () => { finCloseList({ quiet: true }); renderFinishList(); });
+  document.addEventListener('pod:langchange', () => { finListHtmlWas = ''; renderFinishList(); });
+
+  // ---- A tap on a row: its parts pulse twice on the canvas (only an outline under «reduce motion») ----
+  /**
+   * The settings of the pulse (the build file's "settings you may tune"): two pulses of 600 ms, outlined in the finish violet over a white
+   * halo so it shows on any colour; under prefers-reduced-motion the outline simply stays for 1.5 s, with no movement.
+   */
+  const FIN_PULSE = { pulses: 2, ms: 600, calmMs: 1500, colour: '107, 47, 179' };
+  const finReduceMotion = () => Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /** The parts that use a pass on the side shown (a finish kept aside is not on the page). */
+  const finPartsOf = (pass) => canvas.getObjects().filter((o) => o.visible !== false && o.name !== '__cropper' && o.finish === pass);
+  function finPulseRow(pass) {
+    st.finListMark = pass; // (the row stays marked)
+    finListHtmlWas = '';
+    renderFinishList();
+    const keep = finListSheet && !finListSheet.hidden ? finListSheet.querySelector(`[data-fl-row="${pass}"]`) : null;
+    if (keep) keep.focus({ preventScroll: true });
+    const parts = finPartsOf(pass);
+    if (!parts.length) return;
+    const f = { pass, parts, t0: performance.now(), calm: finReduceMotion(), alpha: finReduceMotion() ? 1 : 0, beats: 0, peak: false, raf: 0 };
+    if (st.finPulse && st.finPulse.raf) cancelAnimationFrame(st.finPulse.raf);
+    st.finPulse = f;
+    const step = (now) => {
+      if (st.finPulse !== f) return;
+      const e = now - f.t0;
+      const total = f.calm ? FIN_PULSE.calmMs : FIN_PULSE.pulses * FIN_PULSE.ms;
+      if (e >= total) { st.finPulseLast = { pass: f.pass, beats: f.beats, calm: f.calm }; st.finPulse = null; canvas.requestRenderAll(); return; }
+      // (calm: a still outline. Otherwise `pulses` humps of a sine, each from nothing to full and back.)
+      f.alpha = f.calm ? 1 : Math.sin(Math.PI * ((e / FIN_PULSE.ms) % 1));
+      if (!f.calm && f.alpha > 0.95 && !f.peak) { f.peak = true; f.beats++; } else if (f.alpha < 0.5) f.peak = false;
+      canvas.requestRenderAll();
+      f.raf = requestAnimationFrame(step);
+    };
+    f.raf = requestAnimationFrame(step);
+  }
+  canvas.on('after:render', (opt) => {
+    const f = st.finPulse;
+    if (!f || f.alpha <= 0 || st.preview || st.exporting || overview.busy) return;
+    const ctx = (opt && opt.ctx) || canvas.contextContainer;
+    const vt = canvas.viewportTransform;
+    const px = 1 / vt[0];
+    ctx.save();
+    ctx.transform(vt[0], vt[1], vt[2], vt[3], vt[4], vt[5]);
+    for (const o of f.parts) {
+      if (!canvas.contains(o)) continue;
+      const r = o.getBoundingRect(true, true);
+      const g = 3 * px; // (a little outside the part, so the outline never hides its edge)
+      ctx.globalAlpha = f.alpha;
+      ctx.fillStyle = `rgba(${FIN_PULSE.colour}, .14)`;
+      ctx.fillRect(r.left - g, r.top - g, r.width + 2 * g, r.height + 2 * g);
+      ctx.lineWidth = 5 * px;
+      ctx.strokeStyle = '#fff';
+      ctx.strokeRect(r.left - g, r.top - g, r.width + 2 * g, r.height + 2 * g);
+      ctx.lineWidth = 2.5 * px;
+      ctx.strokeStyle = `rgb(${FIN_PULSE.colour})`;
+      ctx.strokeRect(r.left - g, r.top - g, r.width + 2 * g, r.height + 2 * g);
+    }
+    ctx.restore();
+  });
+
+  // ---- The bin: the finish off every part of the design, one step ----
+  /**
+   * Takes a pass off every part on every side (a printed part goes back to plain: its `finish` is removed; a finish-only part is removed
+   * altogether) and returns { n (the parts), undo }, where undo() puts back exactly what was taken: the finish on the printed parts, the
+   * removed parts at their places in the stack, the other sides' designs as they were. Does not commit: the caller does, once.
+   */
+  function finTakeOff(pass) {
+    let n = 0;
+    const gone = [];
+    const plain = [];
+    st.silent = true;
+    try {
+      canvas.getObjects().slice().forEach((o, i) => {
+        if (o.finish !== pass) return;
+        n++;
+        if (o.finishOnly) { if (canvas.getActiveObjects().includes(o)) canvas.discardActiveObject(); gone.push({ o, i }); canvas.remove(o); } else { plain.push(o); delete o.finish; o.dirty = true; }
+      });
+    } finally { st.silent = false; }
+    const others = {};
+    for (const [sid, list] of Object.entries(st.designs)) {
+      if (sid === st.side || !Array.isArray(list) || !list.some((o) => o && o.finish === pass)) continue;
+      others[sid] = list;
+      n += list.filter((o) => o && o.finish === pass).length;
+      st.designs[sid] = list.filter((o) => !(o && o.finish === pass && o.finishOnly)).map((o) => { if (o && o.finish === pass) { const { finish, ...rest } = o; return rest; } return o; });
+    }
+    const undo = () => {
+      st.silent = true;
+      try {
+        gone.forEach(({ o, i }) => canvas.insertAt(o, Math.min(i, canvas.getObjects().length), false));
+      } finally { st.silent = false; }
+      plain.forEach((o) => { o.finish = pass; o.dirty = true; });
+      Object.assign(st.designs, others);
+    };
+    return { n, undo };
+  }
+  /** The toast of the list's actions: while the sheet is open it goes above the sheet, so it never covers the total at the sheet's foot. */
+  function finListToast(message, action) {
+    toast(message, undefined, action);
+    const root = document.getElementById('toast-root');
+    if (root && st.finList && finListSheet && !finListSheet.hidden) {
+      const card = finListSheet.querySelector('.finish-list-card').getBoundingClientRect();
+      root.style.bottom = `${Math.round((window.innerHeight || 0) - card.top + 10)}px`;
+    }
+  }
+  /**
+   * The bin at the end of a finish's row: that finish off every part of the design, ONE history step (one commit), the toast
+   * `finish.removedAll` with «تراجع» (finUndoStep: the inverse, saved as one more step), and the price drops. Returns the number of parts.
+   * The sheet stays open on a phone (the row goes; with the last one it says `finish.empty`); the focus moves to the next bin.
+   */
+  function finRemoveEverywhere(pass) {
+    const G = glossCfg();
+    if (!G || st.revise || !pass) return 0;
+    const done = finTakeOff(pass);
+    if (!done.n) return 0;
+    if (st.finListMark === pass) st.finListMark = null;
+    if (st.finPulse && st.finPulse.pass === pass) st.finPulse = null;
+    commit();
+    canvas.requestRenderAll();
+    renderLayers();
+    renderProps();
+    renderElBar();
+    renderOptions();
+    finListHtmlWas = '';
+    renderFinishList();
+    if (st.finList && finListSheet) {
+      const next = finListSheet.querySelector('.finish-list-del') || finListSheet.querySelector('.finish-list-x');
+      if (next) next.focus({ preventScroll: true });
+    }
+    finListToast(t('finish.removedAll', { finish: POD_FINISH_MARK.name(pass, POD.lang), parts: plural('finish.parts', done.n) }), { label: t('cp.undo'), run: finUndoStep(done.undo, null) });
+    return done.n;
+  }
 
 
   // ---------- The Gloss layer ----------
@@ -6425,45 +6733,87 @@
   const glossLive = () => canvas.getObjects().filter(glossCounts);
 
   /**
-   * The share of the side's trim that shines, 0 to 100 (#306 build file point 7): the UNION of all gloss shapes (two shapes over each
-   * other count once), from what each element really draws (glyphs, a logo's solid pixels, a shape's fill or line), never from boxes.
-   * It draws the gloss objects at 4 pixels per mm over the trim only (a fixed low resolution in trim coordinates, so the number does
-   * not change with the zoom), at full opacity, and counts the pixels that are at least half solid (the same 50% rule as the mask
-   * file). Returns a number (not rounded); 0 when nothing shines. Called by glossIssues() (the checks) on every check, so it is
-   * kept cheap: a 90 x 55 mm card is a 360 x 220 picture, a folded cover 420 x 592.
+   * The share of the side's trim each KIND of finish covers (#340 F6a, Part 5 and ux-spec 6.1; Management 6 Dec 2026, "Yes and do
+   * recommended for all"): `{ [kind]: { pct, raw, panel } }` for the kinds in use on the side (flat gloss `spotuv`, `raisedgloss`,
+   * `raisedfoil`, `hotfoil`), or {} when none is. It replaces #306's one number for "gloss":
+   *  - a kind's colours are counted TOGETHER (all gold and silver raised foil parts are one union: the printer's sheet between the
+   *    pieces sees the foil, not each colour), and two parts over each other count once;
+   *  - on a folder each panel is counted by itself (the outside is one 44 cm sheet, the front and the back are its halves, the front the
+   *    right one and, on an Arabic page, the left one: the same rule as newThingArea), so a full front is not hidden by an empty back; the
+   *    worse panel is the row's, named in `panel` ('front' | 'back'); a letterhead has one count over the sheet (`panel` null);
+   *  - `raw` is the share, 0 to 100, not rounded; `pct` is the whole percent the meter shows: rounded, and NEVER 0 for a kind in use (a
+   *    sliver reads 1%, ux-spec 6.1, confirmed in 16.1), so 0% means "not in use" and has no row;
+   *  - the numbers are the shape each part really draws (glyphs, a logo's solid pixels, a shape's fill or line), never boxes: each part is
+   *    drawn at 4 pixels per mm over the trim only (a fixed resolution in trim coordinates, so the number does not change with the zoom), at
+   *    full opacity, and the pixels at least half solid count (the same 50% rule as the mask file).
+   * `sideId` defaults to the side shown. Only the side shown has live parts to draw: for another side it returns {} (letterheads and folders
+   * have one side; a second side would need its saved parts brought to life first, which the checks (F6b) can add if a product ever needs it).
+   * The checks of F6b call this per side for the numbers. Cheap enough to run on every check: a 210 x 297 mm sheet is an 840 x 1188 picture.
    */
-  function glossCoverage() {
-    const objs = glossLive();
-    if (!objs.length) return 0;
+  function finishCoverage(sideId = st.side) {
+    const G = glossCfg();
+    if (!G || sideId !== st.side) return {};
+    const byKind = new Map();
+    for (const o of glossLive()) {
+      const kind = POD_GLOSS.passKind(o.finish);
+      if (!kind) continue;
+      if (!byKind.has(kind)) byKind.set(kind, []);
+      byKind.get(kind).push(o);
+    }
+    if (!byKind.size) return {};
     const R = rects();
     const k = GLOSS_METER_PPMM;
     const w = Math.max(1, Math.round((R.trim.w / R.u) * 25.4 * k));
     const h = Math.max(1, Math.round((R.trim.h / R.u) * 25.4 * k));
-    const cv = document.createElement('canvas');
-    cv.width = w;
-    cv.height = h;
-    const cx = cv.getContext('2d', { willReadFrequently: true });
     const sx = w / R.trim.w;
     const sy = h / R.trim.h;
-    cx.setTransform(sx, 0, 0, sy, -R.trim.x * sx, -R.trim.y * sy); // canvas units -> trim pixels (nothing outside the trim is kept: the picture ends there)
+    const panels = G.rules.coverage === 'panel';
+    const half = Math.floor(w / 2);
+    const frontRight = POD.lang !== 'ar';
+    const out = {};
     // (Fabric skips an object outside the screen's view (canvas.skipOffscreen): zoomed in on a phone, a shape out of view would count as
-    // nothing and a stop could pass. Every gloss shape is drawn here, wherever the view is.)
+    // nothing and a stop could pass. Every finished shape is drawn here, wherever the view is.)
     const skip = canvas.skipOffscreen;
     canvas.skipOffscreen = false;
     try {
-      for (const o of objs) {
-        const op = o.opacity;
-        o.opacity = 1; // (a faded element still shines fully: the print's opacity is not the gloss's)
-        try { o.render(cx); } catch (e) { /* an element that cannot draw counts as nothing */ }
-        o.opacity = op;
+      for (const [kind, objs] of byKind) {
+        const cv = document.createElement('canvas');
+        cv.width = w;
+        cv.height = h;
+        const cx = cv.getContext('2d', { willReadFrequently: true });
+        cx.setTransform(sx, 0, 0, sy, -R.trim.x * sx, -R.trim.y * sy); // canvas units -> trim pixels (nothing outside the trim is kept: the picture ends there)
+        for (const o of objs) {
+          const op = o.opacity;
+          o.opacity = 1; // (a faded element still shines fully: the print's opacity is not the finish's)
+          try { o.render(cx); } catch (e) { /* an element that cannot draw counts as nothing */ }
+          o.opacity = op;
+        }
+        const d = cx.getImageData(0, 0, w, h).data;
+        const count = (x0, x1) => { let on = 0; for (let y = 0; y < h; y++) for (let x = x0, i = (y * w + x0) * 4 + 3; x < x1; x++, i += 4) if (d[i] >= 128) on++; return (on / ((x1 - x0) * h)) * 100; };
+        let raw;
+        let panel = null;
+        if (panels) {
+          const left = count(0, half);
+          const right = count(half, w);
+          const front = frontRight ? right : left;
+          const back = frontRight ? left : right;
+          panel = back > front ? 'back' : 'front'; // (a tie names the front)
+          raw = Math.max(front, back);
+        } else raw = count(0, w);
+        out[kind] = { raw, pct: Math.max(1, Math.round(raw)), panel };
       }
     } finally {
       canvas.skipOffscreen = skip;
     }
-    const d = cx.getImageData(0, 0, w, h).data;
-    let on = 0;
-    for (let i = 3; i < d.length; i += 4) if (d[i] >= 128) on++;
-    return (on / (w * h)) * 100;
+    return out;
+  }
+  /**
+   * The number the checks stop on, as #306 had it ("how much of the side shines"): the largest share any ONE kind covers (the kinds are
+   * separate runs at the printer, each with its own sheet between the pieces). Kept under its old name for the hooks and the checks of
+   * F6b, which will use finishCoverage() per kind. 0 when nothing is finished.
+   */
+  function glossCoverage() {
+    return Object.values(finishCoverage()).reduce((m, c) => Math.max(m, c.raw), 0);
   }
   const GLOSS_METER_PPMM = 4; // counting resolution of the meter: 0.25 mm per pixel is far finer than the 1 % steps it reports
 
@@ -6648,13 +6998,13 @@
    * canvas (id, name, kind, whether Arabic, text size in points from the PRINT size via textPt, its box in mm in trim coordinates,
    * whether it is a solid area), counts the coverage, runs the shared rules, groups them (three of a kind, then "and n more") and turns
    * them into editor issues: { level 'error' | 'warn', key, text (the words, ready), obj / objs (the elements to outline and select),
-   * gloss: true, stop: true for a stop }. Also sets st.glossPct (the number the meter shows) and st.glossBandHits (the bands to
+   * gloss: true, stop: true for a stop }. Also sets st.finCov (the numbers the meter shows, per kind) and st.glossBandHits (the bands to
    * outline red). Returns { issues, stops } where `stops` counts the stops BEFORE grouping (the red toast counts stops only,
    * point 10). [] / 0 when gloss is not on for this side. Called by checkIssues().
    */
   function glossIssues() {
     st.glossBandHits = [];
-    st.glossPct = null;
+    st.finCov = null;
     const G = glossCfg();
     if (!G || !glossHere()) return { issues: [], stops: 0 };
     const R = rects();
@@ -6670,8 +7020,11 @@
       byId.set(id, o);
       return { id, name: glossName(o), kind, arabic: text && D.ARABIC_RE.test(o.text || ''), pt: text ? POD_GLOSS.textPt(o.fontSize, o.scaleY, R.u) : undefined, rectMm: { x: (r.left - R.trim.x) * mm, y: (r.top - R.trim.y) * mm, w: r.width * mm, h: r.height * mm }, solid: kind === 'shape' && glossSolid(o) };
     });
-    const pct = glossCoverage();
-    st.glossPct = pct;
+    // (#340 F6a: the meter counts each kind of finish on its own; `st.finCov` is what the last check counted, and the check's coverage number
+    // is the worst kind's share, so a stop is a stop for whichever kind it is. F6b gives each kind its own check.)
+    st.finCov = finishCoverage();
+    const pct = Object.values(st.finCov).reduce((m, c) => Math.max(m, c.raw), 0);
+    const worstKind = finMeterWorst(finMeterRows(st.finCov));
     const zones = glossZones();
     const raw = POD_GLOSS.checkElements(els, { trimMm, zones, coveragePct: pct, side: st.side });
     // The bands an element is in: outlined red dashed with it (the same dashed red as an element out of bounds).
@@ -6695,7 +7048,11 @@
       else if (is.key === 'gloss.check.big') { params.w = POD.num(v.w); params.h = POD.num(v.h); }
       else if (is.key === 'gloss.check.more' || is.key === 'gloss.meter.warn' || is.key === 'gloss.meter.stop') { if ('n' in v) params.n = POD.num(v.n); if ('pct' in v) params.pct = POD.num(v.pct); }
       const objs = (is.ids || []).map((id) => byId.get(id)).filter(Boolean);
-      return { level: is.level === 'stop' ? 'error' : 'warn', key: is.key, gloss: true, stop: is.level === 'stop', obj: objs[0] || null, objs, params: { ...v }, text: t(is.key, params) };
+      // (#340 F6a, Part 6's fault: the coverage sentence said «الكروت ممكن تلزق» ("the cards can stick together"); these are sheets and folders, and the
+      // finish is named. Part 14's finish.meter.warn / .warn.gloss / .stop, for the kind that is over.)
+      let text = t(is.key, params);
+      if (worstKind && (is.key === 'gloss.meter.warn' || is.key === 'gloss.meter.stop')) text = finMeterMessage(worstKind, is.key === 'gloss.meter.stop' ? 'stop' : 'warn');
+      return { level: is.level === 'stop' ? 'error' : 'warn', key: is.key, gloss: true, stop: is.level === 'stop', obj: objs[0] || null, objs, params: { ...v }, text };
     });
     // (The warnings again, before grouping, for what goes with the design: glossCollect sends each one, not "and 2 more like this".)
     return { issues, stops, warns: raw.filter((x) => x.level === 'warn') };
@@ -6730,15 +7087,63 @@
    * Gloss layer or once something shines; never over the preview. A phone with a sheet other than the check sheet open has no room
    * for it on the stage, and the sheet covers it anyway.
    */
-  const glossMeterOn = () => Boolean(glossCfg() && glossHere() && !st.preview && (st.glossLayer || glossAny()));
+  const glossMeterOn = () => Boolean(glossCfg() && glossHere() && !st.preview && glossAny()); // (#340 F6a: one row per finish in USE, so with nothing used there is no row and no meter; on the empty layer the note says what to do)
   /** Does the meter sit on the stage of a phone now (so the design area keeps its room)? Used by pillRoom(). */
   const glossMeterOnStage = () => Boolean(MOBILE.matches && !st.sheet && !st.finRowOpen && glossMeterOn()); // (#340 fact 1: away while the finish row is open)
   /**
-   * Draws the meter (#306 point 7) from st.glossPct (set by the last check): the sentence "Gloss covers 21% of the front", a tag
-   * (Good / A lot of gloss / Too much gloss; none at 0), a 10 px bar filled from the start edge with ticks at 30 and 50, and on
-   * a computer the line under it for amber and red. `busy` (a drag or resize in progress) shows «—» and an empty bar: the number
-   * is not counted while a shape moves. Hides itself when it should not show. Called by renderCheck(), setSheet(), renderOptions()
-   * and the drag events; needs no arguments.
+   * The meter's rows (#340 F6a, Part 5 and ux-spec 6.1): one per KIND of finish in use on the side shown, from what the last check counted
+   * (`cov` = finishCoverage()); a kind with no number yet (just added, the check not run) has none and reads «—». Each row: { kind, pass
+   * (the first pass of that kind in use: its mark), pct (whole, never 0), raw, panel, level ('ok' | 'warn' | 'stop'), warn, stop (the
+   * kind's numbers: POD_GLOSS.coverageNumbers; a kind with none of its own reads the spot UV pair, the samples), busy }. The level is read
+   * from the unrounded share, so nothing over the stop number can pass as «كتير»; and the whole percent shown never sits at or under the
+   * number its tag says it is over (30.2% reads 31% with «كتير», not 30% with it): a rounded-down figure beside a warning confused her.
+   */
+  function finMeterRows(cov = st.finCov) {
+    const passes = new Map(); // kind -> first pass in use (the live canvas: the side shown)
+    for (const o of glossLive()) { const kind = POD_GLOSS.passKind(o.finish); if (kind && !passes.has(kind)) passes.set(kind, o.finish); }
+    return FIN_KINDS.filter((kind) => passes.has(kind)).map((kind) => {
+      const c = cov && cov[kind];
+      const n = POD_GLOSS.coverageNumbers(kind);
+      if (!c) return { kind, pass: passes.get(kind), pct: null, raw: null, panel: null, level: 'none', warn: n.warn, stop: n.stop, busy: true };
+      const level = POD_GLOSS.coverageLevel(Math.max(c.raw, 1e-6), kind); // (a kind in use is never «none»: a sliver that counts no pixel is still «تمام», 1%)
+      const pct = level === 'warn' ? Math.max(c.pct, n.warn + 1) : level === 'stop' ? Math.max(c.pct, n.stop + 1) : c.pct;
+      return { kind, pass: passes.get(kind), pct, raw: c.raw, panel: c.panel, level, warn: n.warn, stop: n.stop, busy: false };
+    });
+  }
+  const FIN_LEVEL_RANK = { none: 0, ok: 1, warn: 2, stop: 3 };
+  /** The row with the worst level (a stop, then a warning, then the highest share), or null: the one row a phone's stage and a computer's panel show. */
+  function finMeterWorst(rows) {
+    return rows.slice().sort((a, b) => (FIN_LEVEL_RANK[b.level] - FIN_LEVEL_RANK[a.level]) || ((b.raw || 0) - (a.raw || 0)) || (FIN_KINDS.indexOf(a.kind) - FIN_KINDS.indexOf(b.kind)))[0] || null;
+  }
+  /** «الورقة» on a letterhead; on a folder the panel it counted: «وش الفولدر» / «ضهر الفولدر». */
+  const finMeterSide = (row) => t('finish.side.' + (st.product.id === 'letterhead' ? 'sheet' : row.panel || 'front'));
+  /** The sentence of a warning or a stop for a row (the two clear glosses keep the reason that the copies stick together; a foil's reason is the printer's to give). */
+  function finMeterMessage(row, level) {
+    const finish = t('finish.' + row.kind);
+    if (level === 'stop') return t('finish.meter.stop', { finish, pct: POD.num(row.stop) });
+    return row.kind === 'spotuv' || row.kind === 'raisedgloss' ? t('finish.meter.warn.gloss', { finish }) : t('finish.meter.warn', { finish, side: finMeterSide(row) });
+  }
+  /** One meter row's HTML: its mark, the sentence, the tag, the bar with the kind's two ticks, and (a computer) the line for amber and red. */
+  function finMeterRowHtml(row, { busy, line }) {
+    const FM = window.POD_FINISH_MARK;
+    const dash = busy || row.busy;
+    const finish = t('finish.' + row.kind);
+    const text = dash ? t('finish.meter.busy', { finish, side: finMeterSide(row) }) : t('finish.meter', { finish, pct: POD.num(row.pct), side: finMeterSide(row) });
+    const level = dash ? 'none' : row.level;
+    const tag = level === 'ok' ? t('gloss.meter.ok') : level === 'warn' ? t('finish.meter.warnTag') : level === 'stop' ? t('finish.meter.stopTag') : '';
+    const msg = line && (level === 'warn' || level === 'stop') ? finMeterMessage(row, level) : '';
+    const mark = FM ? FM.html(row.pass, POD.lang).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"') : ''; // (the sentence names the finish: the mark is the picture beside it)
+    return `<div class="gm-item ${level === 'none' || level === 'ok' ? '' : level}" data-gm-kind="${row.kind}"><div class="gm-row">${mark}<span class="gm-text">${esc(text)}</span>${tag ? `<span class="gm-tag ${level === 'ok' ? '' : level}">${esc(tag)}</span>` : ''}</div>
+        <div class="gm-track" aria-hidden="true"><span class="gm-fill ${level === 'ok' || level === 'none' ? '' : level}" style="width:${dash ? 0 : Math.min(100, row.pct)}%"></span><i class="gm-tick" style="inset-inline-start:${row.warn}%"></i><i class="gm-tick" style="inset-inline-start:${row.stop}%"></i></div>${msg ? `<p class="gm-msg" role="status">${esc(msg)}</p>` : ''}</div>`;
+  }
+  /**
+   * Draws the meter (#306 point 7, #340 F6a) from what the last check counted (st.finCov): a phone's stage and a computer's panel show the
+   * WORST row only (a stop, then a warning, then the highest share: room for one; four sticky rows would take about 190 px of a 487 px
+   * panel), the check sheet shows every row. A row: the finish's mark, "Hot foil covers 21% of the sheet", a tag (Good / A lot / Too much;
+   * none at 0), a 10 px bar filled from the start edge with the kind's two ticks, and on a computer the line under it for amber and red.
+   * `busy` (a drag or resize in progress, or a kind not counted yet) shows «—» and an empty bar: the number is not counted while a shape
+   * moves. Hides itself when it should not show (nothing finished, the preview, the finish row open on a phone). Called by renderCheck(),
+   * setSheet(), renderOptions() and the drag events; needs no arguments.
    */
   let glossMeterKey = '';
   function renderGlossMeter(busy = Boolean(st.dragging)) {
@@ -6748,19 +7153,15 @@
     glossPlaceMeter();
     m.hidden = !on || Boolean(MOBILE.matches && st.finRowOpen); // (#340 fact 1: away while the finish row is open)
     if (on) {
-      const S = POD_GLOSS.SETTINGS;
-      const pct = busy || st.glossPct == null ? null : st.glossPct;
-      const level = pct == null ? 'none' : POD_GLOSS.coverageLevel(pct);
-      const shown = pct == null ? null : pct > 0 && pct < 1 ? 1 : Math.round(pct); // (a sliver shows 1 %, not 0 %: 0 % means "nothing shines", with no tag)
-      const side = glossSideWord();
-      const text = pct == null ? t('gloss.meter.busy', { side }) : t('gloss.meter', { pct: POD.num(shown), side });
-      const tag = level === 'ok' ? t('gloss.meter.ok') : level === 'warn' ? t('gloss.meter.warnTag') : level === 'stop' ? t('gloss.meter.stopTag') : '';
+      const all = finMeterRows();
+      const inSheet = MOBILE.matches && st.sheet === 'check';
+      const worst = finMeterWorst(all);
+      const rows = inSheet ? FIN_KINDS.map((k) => all.find((r) => r.kind === k)).filter(Boolean) : worst ? [worst] : [];
       const panel = !MOBILE.matches;
-      const msg = panel && level === 'warn' ? t('gloss.meter.warn') : panel && level === 'stop' ? t('gloss.meter.stop', { pct: POD.num(S.coverageStopPct) }) : '';
-      m.className = `gloss-meter ${level === 'none' ? '' : level} ${m.className.match(/\b(on-stage|in-panel|in-sheet)\b/g) || ''}`.replace(/\s+/g, ' ').trim();
-      m.innerHTML = `<div class="gm-row"><span class="gm-text">${esc(text)}</span>${tag ? `<span class="gm-tag ${level === 'ok' ? '' : level}">${esc(tag)}</span>` : ''}</div>
-        <div class="gm-track" aria-hidden="true"><span class="gm-fill ${level === 'ok' || level === 'none' ? '' : level}" style="width:${pct == null ? 0 : Math.min(100, pct)}%"></span><i class="gm-tick" style="inset-inline-start:${S.coverageWarnPct}%"></i><i class="gm-tick" style="inset-inline-start:${S.coverageStopPct}%"></i></div>${msg ? `<p class="gm-msg" role="status">${esc(msg)}</p>` : ''}`;
-      m.setAttribute('aria-label', text);
+      const worstLevel = busy || !worst || worst.busy ? 'none' : worst.level;
+      m.className = `gloss-meter ${worstLevel === 'none' || worstLevel === 'ok' ? '' : worstLevel} ${m.className.match(/\b(on-stage|in-panel|in-sheet)\b/g) || ''}`.replace(/\s+/g, ' ').trim();
+      m.innerHTML = rows.map((r) => finMeterRowHtml(r, { busy, line: panel })).join('');
+      m.setAttribute('aria-label', rows.map((r) => (busy || r.busy ? t('finish.meter.busy', { finish: t('finish.' + r.kind), side: finMeterSide(r) }) : t('finish.meter', { finish: t('finish.' + r.kind), pct: POD.num(r.pct), side: finMeterSide(r) }))).join('. '));
     }
     // (the design area keeps its room at the foot on a phone; fit() reads pillRoom())
     const key = `${on}|${glossMeterOnStage()}`;
@@ -8337,16 +8738,16 @@
     const groups = new Map();
     for (const l of lines) {
       const z = p.sizes.find((x) => x.id === l.size);
-      const u = unitPrice(l.size) * l.qty;
+      const u = unitPrice(l.size, l.color) * l.qty; // (#340 F6a review: each line at its own paper's price, as the server's `unit(size, colour)`)
       if (!isPack(z)) { total += u; continue; }
       const k = `${l.color}|${z.family || ''}`;
-      const gr = groups.get(k) || { family: z.family, copies: 0, sum: 0 };
+      const gr = groups.get(k) || { family: z.family, color: l.color, copies: 0, sum: 0 };
       gr.copies += z.copies * l.qty;
       gr.sum += u;
       groups.set(k, gr);
     }
     for (const gr of groups.values()) {
-      const cover = packCover(p.sizes.filter((x) => isPack(x) && x.family === gr.family && !x.off).map((x) => ({ copies: x.copies, price: unitPrice(x.id) })), gr.copies);
+      const cover = packCover(p.sizes.filter((x) => isPack(x) && x.family === gr.family && !x.off).map((x) => ({ copies: x.copies, price: unitPrice(x.id, gr.color) })), gr.copies);
       total += cover != null && cover < gr.sum ? cover : gr.sum;
     }
     return total;
@@ -8551,12 +8952,24 @@
     if (size && size.pack && size.surcharge < 0 && p.basePrice > 0 && perSide > 0) return Math.max(1, Math.round((perSide * Math.max(0, p.basePrice + size.surcharge)) / p.basePrice));
     return perSide;
   }
-  function unitPrice(sizeId) {
+  function unitPrice(sizeId, colorId = st.colorId) {
     const p = st.product;
     const size = p.sizes.find((s) => s.id === sizeId) || p.sizes[0];
     const n = decoratedCount();
     const perSide = sidePrice(p, size);
-    return p.basePrice + size.surcharge + Math.max(0, n - 1) * perSide + (usesEmb() ? emb().surcharge : 0) + optionsPrice(size.id);
+    return p.basePrice + size.surcharge + Math.max(0, n - 1) * perSide + (usesEmb() ? emb().surcharge : 0) + optionsPrice(size.id) + paperPriceOf(size.id, colorId);
+  }
+  /**
+   * What the paper itself adds to one piece (one pack) of a size: a paper's `price` is a number or { sizeId: n } (the black folder card: +2,000
+   * per 1,000, src/products.js `paperPrice`, which the server adds beside the options). Most papers have none (0). (#340 F6a: the editor did not
+   * add it, so the price on the page was short of the cart's by the black card's price; the list's total must equal both. Review: the paper
+   * of each quantity line, as the server's `unit(size, colour)` prices it: unitPrice(size, colour) from cappedTotal. The pack-saving hints
+   * still price with the design's own paper: a black-card line beside another paper is F7's to settle.)
+   */
+  function paperPriceOf(sizeId, colorId = st.colorId) {
+    const c = (st.product.colors || []).find((x) => x.id === colorId);
+    if (!c || !c.price) return 0;
+    return typeof c.price === 'number' ? c.price : c.price[sizeId] || 0;
   }
   /** Product options (business-card lamination…): what the chosen ones add to one piece of a size. */
   function chosenOption(opt) {
@@ -11296,5 +11709,5 @@
     const o = typeof which === 'number' ? canvas.getObjects()[which] : which;
     return chooseFinish(o, pass); // (#340 F5: the same function a tap on a card runs, with its toasts and rules)
   }
-  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, setFinishLayer, beforeCopiesChange, renderQty, finRowKinds, finKeptMap, finPlaced, glossCoverage, glossZones, glossIssues, exportFinishMask, renderGlossMeter, glossMarkPoint, sideDef, area, finState, setFinish, chooseFinish, finishCardsHtml, finLamLock }; // (finishes, #306/#340: the hooks for the tests; exportFinishMask(side, pass) is the printer's mask of one finish; area: #361's) // handy for debugging in the console
+  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, setFinishLayer, beforeCopiesChange, renderQty, finRowKinds, finKeptMap, finPlaced, glossCoverage, glossZones, glossIssues, exportFinishMask, renderGlossMeter, glossMarkPoint, sideDef, area, finState, setFinish, chooseFinish, finishCardsHtml, finLamLock, finishCoverage, finMeterRows, finMeterWorst, finishListHtml, finListSums, openFinishList: finOpenList, closeFinishList: finCloseList, removeFinishEverywhere: finRemoveEverywhere, pulseFinishRow: finPulseRow, finPulseState: () => (st.finPulse ? { on: true, pass: st.finPulse.pass, alpha: st.finPulse.alpha, calm: st.finPulse.calm, beats: st.finPulse.beats } : { on: false, ...(st.finPulseLast || {}) }) }; // (#340 F6a: finishCoverage(sideId) is what the checks of F6b call per side for the numbers) // (finishes, #306/#340: the hooks for the tests; exportFinishMask(side, pass) is the printer's mask of one finish; area: #361's) // handy for debugging in the console
 })();

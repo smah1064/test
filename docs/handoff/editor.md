@@ -202,8 +202,15 @@ drawn plain, `finPlain` / `finPlainSwap` (screen) and `finPlainAll` (`withArtwor
 is printed matches the screen), its style row greyed (`finTextFoil`, `textFxGroup`, the phone `fx` strip) and `fx.gold`
 named `fx.gold.print` (`fxName`); layers tags `glossLayerTag` (a finish-only part `finish.only.short`; a printed one its
 finish's mark and short name); the «حافة» tag starts at the trim line and steps off the DPI badge and size label
-(`st.edgeTagBox`, #340 F4 fact 2); the meter `renderGlossMeter` / `glossCoverage`
-(`GLOSS_METER_ROOM` in `pillRoom`); the bands `glossZones` / `glossPaintBands` (the edge hatch; the folder's spine as a
+(`st.edgeTagBox`, #340 F4 fact 2); the meter `renderGlossMeter` (#340 F6a: one row per finish in use from
+`finishCoverage(sideId)`, each kind's colours together, a folder's worse panel; `finMeterRows` / `finMeterWorst` /
+`finMeterRowHtml`; the worst row on a phone's stage and a computer's panel, every row in the check sheet; `glossCoverage`
+is now the worst share; `GLOSS_METER_ROOM` in `pillRoom`); F6a's section "F6a (#340 part 5)" after F5's cards: the list
+«التشطيبات في تصميمك» `finListModel` / `finListParts` / `finishListHtml` (sums `finListSums`, each quantity line at its own
+paper's price `unitPrice(size, colour)` / `paperPriceOf`), its two places `finListEnsure` / `renderFinishList` (a computer's
+`#finish-list-box` in `#method-field`; a phone's `#finish-list-sheet` opened from the chip `finOpenList` / `finCloseList`),
+a row's pulse `finPulseRow` (`FIN_PULSE`, drawn `after:render`), the bin `finRemoveEverywhere` / `finTakeOff` (one step,
+`finListToast` above the open sheet); the bands `glossZones` / `glossPaintBands` (the edge hatch; the folder's spine as a
 middle band between its two dash-dot fold lines); the checks `glossIssues` (joined in `checkIssues`; a stop is
 `level: 'error'` plus `stop: true`), "Add to cart" `glossCollect` / `glossJump`, and the save `glossAddSide`: per pass used
 on a side, in `finishes.passes` order, `sides['fin-<pass>-<side>'] = { parts }` and the K100 mask
@@ -212,8 +219,11 @@ Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, 
 `blackHidden` are listed for F6/F7). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`,
 `glossObjects`, `setGlossLayer`, `glossCoverage`, `glossZones`, `glossIssues`, `exportFinishMask`,
 `renderGlossMeter`, `glossMarkPoint`, `finState` (`{ copies, passes: [{ pass, parts, price }], total }`), `setFinish`,
-from F4 `setFinishLayer`, `beforeCopiesChange`, `renderQty`, `finRowKinds`, `finKeptMap`, `finPlaced`, and from F5
-`chooseFinish`, `finishCardsHtml`, `finLamLock` (`toggleGloss` is gone).
+from F4 `setFinishLayer`, `beforeCopiesChange`, `renderQty`, `finRowKinds`, `finKeptMap`, `finPlaced`, from F5
+`chooseFinish`, `finishCardsHtml`, `finLamLock` (`toggleGloss` is gone), and from F6a `finishCoverage`, `finMeterRows`,
+`finMeterWorst`, `finishListHtml`, `finListSums`, `openFinishList`, `closeFinishList`, `removeFinishEverywhere`,
+`pulseFinishRow`, `finPulseState`. `gloss-rules.js` gives each kind its warn and stop shares: `coverageNumbers(kind)`
+(`COVERAGE_BY_KIND`, empty: every kind reads the spot UV pair) and `coverageLevel(pct, kind)`.
 The preview: `glossPreviewData` gives each side `gloss: { mask }` (the union of its passes) at `POD_PREVIEW.open`;
 `public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds the drawing (`LOOK`, `SHINE`, `overView` / `onlyView` / `shine`, and
 `paintFinish`, the one entry point for a part's look per kind and colour, #340 F3);
@@ -400,7 +410,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    stages F1–F9 (`docs/editor/finishes.md`), switched off. Stage 1 (F1–F2) is live at `cb8639da` ([MERGE] #375);
    F3 (the looks, the one mark, text styles under a foil) and F4 (the layer and pill, the sheet's row and packs, under
    1,000, kept parts) and F5 (the finish cards and foil colours, paper, lamination, limit; the close-up on a small part)
-   are done on the branch; F6 (the list, the chip, the meter, the checks before the cart) is next.
+   and F6a (the list «التشطيبات في تصميمك», the chip that opens it, the meter per finish) are done on the branch;
+   F6b (the checks before the cart, the server's recheck) is next.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

@@ -154,7 +154,7 @@
           <button class="btn btn-sm page-nav" id="page-next" type="button" hidden data-i18n-title="ed.pageNext" data-i18n-aria="ed.pageNext"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
           <button class="check-chip ok" id="check-chip"></button>
           <div class="side-tabs method-pill" id="method-pill" role="group" hidden></div>
-          <div class="finish-chip" id="finish-chip" role="status" hidden></div> <!-- ed: #340 F4: what the finishes add, at the far end of the pill's row (phone) -->
+          <button type="button" class="finish-chip" id="finish-chip" aria-haspopup="dialog" hidden></button> <!-- ed: #340 F4: what the finishes add, at the far end of the pill's row (phone); F6a: a tap opens the list -->
           <!-- Raised gloss (#306): the line under the pill (what is on, what to do) and, on the folded Inside, why it has no gloss. -->
           <p class="gloss-note" id="gloss-note" role="status" hidden></p>
           <p class="gloss-inside-note" id="gloss-inside-note" role="status" hidden></p>
@@ -197,7 +197,7 @@
         <button type="button" class="start-here" id="start-here" hidden><span class="start-plus" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><b data-i18n="ed.start"></b><small data-i18n="ed.startNote"></small></button>
         <div class="float-bar" id="float-bar" role="toolbar" hidden></div>
         <!-- Raised gloss (#306 B2): the coverage meter. One node, moved by public/js/editor.js: the foot of this stage on a phone, the check sheet when that is open, the top of the docked panel on a computer. -->
-        <div class="gloss-meter" id="gloss-meter" role="group" hidden></div>
+        <div class="gloss-meter" id="gloss-meter" role="group" data-toast-clear hidden></div> <!-- ed: #340 F6a: a toast goes above the meter, never over it -->
 
         <!-- Computer (editor redesign stage 7): the chosen element's settings in a panel docked beside the tools, so the
              right-hand column always shows the product and the order. -->
