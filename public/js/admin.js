@@ -2850,7 +2850,15 @@
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.peCancel !== undefined) return close();
-      if (b.dataset.peAddstep !== undefined) { st.steps.push({ process: 'embroidery', sides: [(sides[0] || {}).id].filter(Boolean) }); return draw(); }
+      if (b.dataset.peAddstep !== undefined) {
+        // (#369: a new step starts with one of the item's own methods, one not used yet; embroidery only on cloth, as in
+        // Management's example: print, then embroidery.)
+        const keys = stepKeysFor(item);
+        const used = st.steps.map((x) => x.process);
+        const next = keys.includes('embroidery') && !used.includes('embroidery') ? 'embroidery' : keys.find((k) => !used.includes(k)) || keys[0];
+        st.steps.push({ process: next, sides: [(sides[0] || {}).id].filter(Boolean) });
+        return draw();
+      }
       if (b.dataset.peRmstep !== undefined) { st.steps.splice(Number(b.dataset.peRmstep), 1); return draw(); }
       if (b.dataset.peAddpart !== undefined) { if (st.parts.length < 10) st.parts.push(lines.map(() => 0)); return draw(); }
       if (b.dataset.peRmpart !== undefined) { st.parts.splice(Number(b.dataset.peRmpart), 1); if (st.parts.length === 1) st.parts[0] = lines.map((l) => l.all); return draw(); }

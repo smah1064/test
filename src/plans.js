@@ -53,6 +53,20 @@ function suggest(item, copies) {
 const bad = (code) => Object.assign(new Error(code), { code });
 
 /**
+ * The methods a step of this item may use (#123 3.2, #369; the dashboard's stepKeysFor): its own, and the others of its
+ * kind of product. Embroidery only on cloth: a mug never gets an embroidery step.
+ */
+const STEP_FAMILIES = [['dtf', 'dtg', 'embroidery', 'textile'], ['sublimation', 'uv'], ['engrave', 'lasercut', 'cnc', 'uv'], ['paper', 'photo', 'canvas', 'book']];
+function stepMethods(item) {
+  const own = [...new Set([...processesOf(item), item.process, ...(item.sides || []).map((sd) => sd && sd.process)].filter(Boolean).map((p) => String(p).toLowerCase()))];
+  const cloth = own.some((p) => ['dtf', 'dtg', 'textile', 'embroidery'].includes(p));
+  const fam = STEP_FAMILIES.filter((f) => own.some((p) => f.includes(p)) && (cloth || !f.includes('embroidery'))).flat();
+  const ok = new Set([...own, ...fam]);
+  const list = STEP_PROCESSES.filter((k) => ok.has(k));
+  return list.length ? list : STEP_PROCESSES;
+}
+
+/**
  * What the page sends, checked against the item: { parts: [{ lines: [{ key, qty }] }], steps: [{ process, sides }] }.
  * Every line's quantity is split exactly between the parts (any numbers), each part has something, steps are known
  * methods on the item's own sides. Returns { parts, steps, jobs } with fresh jobs, or throws { code }.
@@ -77,10 +91,11 @@ function cleanPlan(item, body, copies) {
   });
   // Every line split exactly: nothing lost, nothing made twice.
   for (const l of lines) if (parts.reduce((n, p) => n + p.lines.find((x) => x.key === l.key).qty, 0) !== l.qty) throw bad('planSplit');
+  const fits = stepMethods(item);
   const steps = b.steps.map((s, i) => {
     const process = String((s && s.process) || '');
     const on = [...new Set(Array.isArray(s && s.sides) ? s.sides.map(String) : [])];
-    if (!STEP_PROCESSES.includes(process) || !on.length || on.some((id) => !sides.includes(id))) throw bad('planSteps');
+    if (!STEP_PROCESSES.includes(process) || !fits.includes(process) || !on.length || on.some((id) => !sides.includes(id))) throw bad('planSteps');
     return { id: `s${i + 1}`, process, sides: on };
   });
   const jobs = [];
@@ -128,4 +143,4 @@ function partRows(plan, partId) {
   return null;
 }
 
-module.exports = { partName, STEP_PROCESSES, MAX_PARTS, MAX_STEPS, linesOf, suggest, cleanPlan, jobOf, before, canSend, started, allDone, partLines, partPieces, partRows, stepIndex };
+module.exports = { partName, STEP_PROCESSES, stepMethods, MAX_PARTS, MAX_STEPS, linesOf, suggest, cleanPlan, jobOf, before, canSend, started, allDone, partLines, partPieces, partRows, stepIndex };
