@@ -211,8 +211,8 @@ async function main() {
     const f = (show) => form(
       live({ code, k, lineHtml: fill('qr.opens.wifi', {}, { name: bdi(S.wifiName) }) }) +
       field({ id: 'wf-n', label: w('qr.wifi.name'), input: input({ type: 'text', dir: 'auto', value: S.wifiName, max: 32 }) }) +
-      `<div class="field"><label for="wf-p">${esc(w('qr.wifi.pass'))}</label><div class="secret-row"><input id="wf-p" type="${show ? 'text' : 'password'}" dir="ltr" value="${S.wifiPass}" maxlength="63" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="wf-p-h"${show ? ' class="is-focus"' : ''}><button class="btn btn-sm" type="button" aria-pressed="${show}">${esc(w(show ? 'qr.wifi.hide' : 'qr.wifi.show'))}</button></div><p class="help" id="wf-p-h">${esc(w('qr.wifi.passHelp'))}</p></div>` +
-      warnRow('qr.wifi.warn') + mainBtn('qr.add'));
+      `<div class="field"><label for="wf-p">${esc(w('qr.wifi.pass'))}</label><div class="secret-row"><input id="wf-p" type="${show ? 'text' : 'password'}" dir="ltr" value="${S.wifiPass}" maxlength="63" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="wf-p-h"${show ? ' class="is-focus"' : ''}><button class="btn btn-sm" type="button" aria-pressed="${show}">${esc(w(show ? 'qr.wifi.hide' : 'qr.wifi.show'))}</button></div>${warnRow('qr.wifi.warn').replace('<ul class="check-list">', '<ul class="check-list" style="margin:8px 0 0">')}<p class="help" id="wf-p-h">${esc(w('qr.wifi.passHelp'))}</p></div>` +
+      mainBtn('qr.add'));
     await phoneForm('qa-s6', 'qrstand', CAFE, f(false));
     await phoneForm('qa-s6-shown', 'qrstand', CAFE, f(true)); }
 
