@@ -271,6 +271,7 @@
         <div id="lib-mine"></div>
         <div class="na-toolbar rd-toolbar">
           <label class="na-find"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg><input type="search" id="lib-q" autocomplete="off" maxlength="60" data-i18n-placeholder="rd.search" data-i18n-aria="rd.search"></label>
+          <button type="button" class="btn rd-second" id="lib-fonts-btn" data-rd-fold="lib-fonts-f" aria-expanded="false" aria-controls="lib-fonts-f" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l6-16h4l6 16"/><path d="M7 14h10"/></svg><span data-i18n="rd.fontsBtn"></span></button>
           <button type="button" class="btn rd-second" id="lib-zip-btn" data-rd-fold="lib-zip" aria-expanded="false" aria-controls="lib-zip" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 20h16"/></svg><span class="rd-wide" data-i18n="rd.zipBtn"></span><span class="rd-narrow" data-i18n="rd.zipBtnShort"></span></button>
           <button type="button" class="btn btn-primary na-main" id="lib-new-btn" data-rd-fold="lib-new" aria-expanded="false" aria-controls="lib-new" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="rd.newBtn"></span></button>
         </div>
@@ -278,6 +279,11 @@
         <section class="rd-fold" id="lib-zip" aria-labelledby="lib-zip-h" hidden>
           <div class="rd-fold-head"><h2 id="lib-zip-h" data-i18n="rd.zipBtn"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
           <div id="lib-up"></div>
+        </section>
+        <!-- #351: the site's fonts and «ضيف خط» (public/js/admin-fonts.js). -->
+        <section class="rd-fold" id="lib-fonts-f" aria-labelledby="lib-fonts-h" hidden>
+          <div class="rd-fold-head"><h2 id="lib-fonts-h" data-i18n="rd.fontsBtn"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
+          <div id="lib-fonts"></div>
         </section>
         <section class="rd-fold" id="lib-new" aria-labelledby="lib-new-h" hidden>
           <div class="rd-fold-head"><h2 id="lib-new-h" data-i18n="lib.addTitle"></h2><button type="button" class="rd-fold-x" data-rd-fold-close data-i18n-aria="rd.close">✕</button></div>
@@ -341,6 +347,12 @@
                 <label><span data-i18n="houses.whatsapp"></span><input type="tel" id="house-wa" maxlength="24" dir="ltr" placeholder="01012345678"></label>
                 <label><span data-i18n="houses.email"></span><input type="email" id="house-email" maxlength="120" dir="ltr" placeholder="name@example.com"></label>
               </div>
+              <fieldset class="house-takes" id="house-takes">
+                <legend><span data-i18n="houses.takes"></span> <span class="hint" data-i18n="houses.takesHint"></span></legend>
+                <label class="check-chip"><input type="checkbox" value="svg" data-house-takes> <span data-i18n="houses.takes.svg"></span></label>
+                <label class="check-chip"><input type="checkbox" value="dxf" data-house-takes> DXF</label>
+                <label class="check-chip"><input type="checkbox" value="pdf" data-house-takes> AI / PDF</label>
+              </fieldset>
               <label><span><span data-i18n="tl.h.notes"></span> <span class="hint" data-i18n="tl.h.notesHint"></span></span><input type="text" id="house-notes" dir="auto" maxlength="300"></label>
               <p class="na-note bad" id="house-msg" role="alert" hidden></p>
             </div>
@@ -577,6 +589,7 @@
   <script src="/js/i18n-admin-library.js"></script>
   <script src="/js/i18n-admin-preview.js"></script>
   <script src="/js/i18n-admin-uploads.js"></script>
+  <script src="/js/i18n-admin-fonts.js"></script>
   <script src="/js/i18n-admin-rights.js"></script>
   <script src="/js/i18n-admin-threads.js"></script>
   <script src="/js/i18n-admin-more.js"></script>
@@ -620,7 +633,9 @@
   <script src="/js/admin-photo-product.js"></script>
   <script src="/js/admin-products.js"></script>
   <script src="/js/admin-preview.js"></script>
+  <script src="/js/admin-uploads-two.js"></script>
   <script src="/js/admin-uploads.js"></script>
+  <script src="/js/admin-fonts.js"></script>
   <script src="/js/admin-rights.js"></script>
   <script src="/js/admin-staff.js"></script>
   <script src="/js/admin-approvals.js"></script>

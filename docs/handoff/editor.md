@@ -106,7 +106,8 @@ straight and re-curved (1690). Text presets (1952–2034), sample words on first
 colour or bold single words `wordColour` / `boldRange` (3960–4094). Arabic and Persian digits are read in number
 boxes (4299). Fonts, shapes, presets and templates: `templates.js`.
 
-**Images and uploads.** `addImageFile` (2310); big files are downscaled (2261); print resolution `dpiLimits` /
+**Images and uploads.** `addImageFile` (2350); big files are downscaled (2261); an iPhone photo (`.heic`) is turned
+into a JPEG first by the server (`POD.heicToJpeg` → `/api/images/heic-to-jpeg`, #338, `docs/editor/iphone-photos.md`); print resolution `dpiLimits` /
 `imageDpi` (2605). AI / EPS files: `convertVectorFile` → `POST /api/artwork` (`src/artwork.js`). PDF pages onto
 booklet pages: `addPdfPages` → `/api/artwork/pages` (2448–2605). Import from a link `/api/import/link`,
 `/api/import/image` (2389, `src/importer.js`), with the rights question `confirmRights` (2427). Background removal
@@ -333,7 +334,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    5 Dec (#339, `docs/finishes/plan.md`) replaced the second build file: raised gloss is off business and folded cards
    (test-only products now), the matte black business card is removed (it was built on the branch, never sent: reverted
    in `1f5bd4d4`), "let our team place the gloss" is removed (never built in the editor), and C1/C2 with the re-check
-   fixes are set aside on the branch (`a9ee4463`; reverting it brings them back for the finishes build). Next: the
+   fixes are set aside on the branch (`a9ee4463`; reverting it brings them back for the finishes build). That removal
+   step went live at `807c4c89` ([MERGE] #341, with the main chat's own removal at `07f9a20e`). Next: the
    finishes on letterheads and folders and the black folder, after the UI/UX account's pictures (#340) and the owner's
    yes.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
