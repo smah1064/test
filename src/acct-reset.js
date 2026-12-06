@@ -30,7 +30,7 @@ const KEEP = {
   shotReads: 'product photos', coupons: 'coupons', staff: 'the team', revokedSessions: 'sign-ins', signedOut: 'sign-ins',
   approvals: 'the approvals\' history', nextOrderNumber: 'order numbers', nextFilmNumber: 'film numbers', orderId: 'order numbers',
   materials: 'the list of materials', recipes: 'recipes', parties: 'suppliers', printHouses: 'printers & workshops',
-  housePrices: 'printers\' prices', groupHouses: 'printers & workshops', houseGroupsTidied: 'printers & workshops',
+  housePrices: 'printers\' prices', houseFinishPrices: 'printers\' finish prices (#340)', groupHouses: 'printers & workshops', houseGroupsTidied: 'printers & workshops',
   billAliases: 'learned names on bills', billUnits: 'learned units on bills', cashPlaces: 'cash places',
   employees: 'employees', expenseCategories: 'expense categories', boxes: 'the sub-boxes (closed, empty)',
   accountSettings: 'settings', finSettings: 'settings', paySettings: 'settings', deliveryPrices: 'settings', pricing: 'settings',
