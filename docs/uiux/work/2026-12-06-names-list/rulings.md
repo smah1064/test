@@ -61,3 +61,27 @@ The pictures are accepted, with one fix and these rulings on the designer's poin
 - Long names wrap in the list so the whole spelling shows.
 - On a phone a row's remove button shows when the name is tapped; on a computer it shows on every row.
 - N12 (small states) stays in words.
+
+## Ruling 8 (6 Dec 2026, after the final review: pass with fixes)
+
+Fixes before the sheet:
+1. `merge.cols.found` gets its forms: two columns «لقينا عمودين من جدول», three and more «لقينا {n} أعمدة من جدول».
+   N10 is re-shot.
+2. Ruling 7 named the numbered list's header `merge.num.count` by mistake: that key stays «كام رقم». The header gets
+   its own key `merge.num.list` with the forms of the main chat's numbered words («نسخة مرقّمة واحدة»، «نسختين
+   مرقّمتين»، «{n} نسخ مرقّمة»، «{n} نسخة مرقّمة»).
+3. Every count sentence gets its forms for one, two, 3 to 10, and 11 and more: `merge.check.body`,
+   `merge.replace.ask`, `merge.lead.done`, `merge.priceNote.packs`.
+4. After «استخدم الأسامي دي» the box stays on top as the place to change names, and its button changes to an update
+   button that is off until the box differs from the list (the UX designer writes its words and the rule). N3-top is
+   re-shot in that state.
+5. The row-number links in the repeat and long-name warnings get a 44 px touch target and a spoken name; the checks
+   file covers every picture. The undo message is today's own toast and stays as today's.
+6. The greyed «رقّم النسخ» (N9-greyed) is drawn as today's disabled button, not as an empty box.
+7. N10's sample data shows different tables (1, 1, 2, 2, 3…). The title-row switch stays a tick box.
+Ruled as they are:
+- One computer picture is enough (lean rule); the sheet says the paste box and the last check are the same parts
+  there.
+- English stays in words (both languages are written for the builders), as on our other sheets.
+- A list with no names keeps today's behaviour and today's sentence.
+- Steps 1 and 2 are marked by the sheet's Part A and Part B.
