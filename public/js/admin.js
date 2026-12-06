@@ -319,6 +319,7 @@
     if (window.AdminBooks) AdminBooks.reset(); // acct: «الدفاتر» (#142)
     if (window.AdminWarehouse) AdminWarehouse.reset(); // wh: «المخزن» (#202)
     if (window.AdminProblems) AdminProblems.reset();
+    if (window.AdminReports) AdminReports.reset(); // (#386)
     if (window.AdminHouseJobs) AdminHouseJobs.reset();
     if (window.AdminStats) AdminStats.reset();
     if (window.AdminMarketing) AdminMarketing.reset();
@@ -443,7 +444,7 @@
   const BAR = { owner: ['today', 'queue', 'review', 'orders'], operations: ['today', 'queue', 'review', 'orders'], finance: ['today', 'orders', 'accounts', 'cash'], catalogue: ['today', 'products', 'library'], marketing: ['today', 'marketing', 'coupons'], warehouse: ['today', 'warehouse'] }; // wh: the storekeeper's bar (only what that role opens: «الإنتاج» isn't, #282)
   // (The phone bar's shorter words for two of them.)
   const BAR_WORDS = { orders: 'sh.ordersShort', library: 'sh.libraryShort' };
-  const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count', housejobs: 'hj-count' };
+  const BADGES = { review: 'rv-count', approvals: 'ap-count', rights: 'tk-count', housejobs: 'hj-count', myreports: 'rep-count', reportsall: 'rpl-count' }; // (#386: «بلاغاتي», «بلاغات الفريق»)
   /** Signed in: the dashboard with its menu; signed out (or setting a password): neither. */
   function showDash(on) {
     $('dash').hidden = !on;
@@ -498,6 +499,12 @@
     const logo = `/img/logo-${POD.lang === 'en' ? 'en' : 'ar'}-header.svg`;
     for (const img of document.querySelectorAll('.na-brand-logo, .na-top .na-logo')) if (img.getAttribute('src') !== logo) img.setAttribute('src', logo);
     drawBar();
+    // (Phones: the search box's short word «دوّر», so the report icon fits beside it at 360 and 320: #386 rule 2.)
+    const q = $('na-q');
+    if (q) {
+      q.dataset.i18nPlaceholder = matchMedia('(max-width: 999px)').matches ? 'sh.searchShort' : 'sh.search';
+      q.placeholder = t(q.dataset.i18nPlaceholder);
+    }
     if (tab === 'today') renderToday();
   }
   function drawBar() {
@@ -527,7 +534,13 @@
     bar.setAttribute('aria-label', t('sh.menu'));
     bar.style.gridTemplateColumns = `repeat(${list.length + 1}, 1fr)`;
     bar.innerHTML = list.map((tb) => `<button type="button" data-go="${tb}"${tb === tab ? ' class="on"' : ''}>${navIcon(tb)}<span>${esc(BAR_WORDS[tb] ? t(BAR_WORDS[tb]) : navWords(tb))}</span>${badgeOf(tb)}</button>`).join('')
-      + `<button type="button" data-more aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>${esc(t('sh.more'))}</span></button>`;
+      + `<button type="button" data-more aria-haspopup="dialog">${moreBadge(list)}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>${esc(t('sh.more'))}</span></button>`;
+  }
+  /** «المزيد»'s number: my reports with news (#386, rule 4: the same number on the bar button and «بلاغاتي»). */
+  function moreBadge(list) {
+    if ((list || []).includes('myreports')) return '';
+    const el = $('rep-count');
+    return el && !el.hidden && el.textContent ? `<span class="na-badge">${esc(el.textContent)}</span>` : '';
   }
   /** «المزيد» on a phone: every other screen this person may open, by group, then the language and signing out. */
   function openSheet() {
@@ -538,13 +551,19 @@
     for (const el of document.querySelectorAll('#na-nav > *')) {
       // («المخزن»'s group of one has no heading: a 16 px gap instead, so it doesn't read as part of «العملاء». #293)
       if (el.classList.contains('na-group')) { group = el.hidden ? '' : el.classList.contains('na-gap') ? '<div class="na-gap" aria-hidden="true"></div>' : `<div class="na-group">${esc(el.textContent)}</div>`; continue; }
-      if (el.hidden || onBar.has(el.dataset.tab)) continue;
+      if (el.hidden || onBar.has(el.dataset.tab) || el.dataset.tab === 'myreports' || el.classList.contains('na-rep-gap')) continue;
       if (group) { parts.push(group); group = ''; }
       parts.push(`<button type="button" class="na-link${el.dataset.tab === tab ? ' on' : ''}" data-go="${el.dataset.tab}">${navIcon(el.dataset.tab)}<span>${esc(navWords(el.dataset.tab))}</span>${badgeOf(el.dataset.tab)}</button>`);
     }
     const who = $('na-name').textContent;
     const roleLine = $('na-role').textContent;
     parts.push(`<div class="na-group">${esc(roleLine ? `${who}${POD.lang === 'ar' ? '، ' : ', '}${roleLine}` : who)}</div>`);
+    // («بلّغ الفريق التقني» and «بلاغاتي» right after the name line: #386, rule 5.)
+    if (access && access.system) {
+      const repIcon = navIcon('myreports');
+      parts.push(`<button type="button" class="na-link" data-sheet="report">${repIcon}<span>${esc(t('sh.report'))}</span></button>`);
+      parts.push(`<button type="button" class="na-link${tab === 'myreports' ? ' on' : ''}" data-go="myreports">${repIcon}<span>${esc(t('sh.myReports'))}</span>${badgeOf('myreports')}</button>`);
+    }
     if (!$('me-pw').hidden) parts.push(`<button type="button" class="na-link" data-sheet="pw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg><span>${esc(t('me.changePw'))}</span></button>`);
     parts.push(`<button type="button" class="na-link" data-sheet="lang"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg><span>${esc(t('lang.other'))}</span></button>`);
     parts.push(`<button type="button" class="na-link" data-sheet="out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4"/><path d="M10 17l-5-5 5-5"/><path d="M5 12h12"/></svg><span>${esc(t('sh.signOut'))}</span></button>`);
@@ -566,6 +585,7 @@
       if (!a) return;
       closeSheet();
       if (a.dataset.sheet === 'pw') passwordDialog();
+      else if (a.dataset.sheet === 'report' && window.AdminReports) AdminReports.open();
       else if (a.dataset.sheet === 'lang') document.querySelector('.na-top [data-lang-toggle]').click();
       else if (a.dataset.sheet === 'out') $('logout').click();
     });
@@ -582,6 +602,7 @@
     if (back && fromBack !== true) back();
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('na-sheet')) { closeSheet(); const m = document.querySelector('#na-bottom [data-more]'); if (m) m.focus(); } });
+  matchMedia('(max-width: 999px)').addEventListener('change', () => { const q = $('na-q'); if (q && access) { q.dataset.i18nPlaceholder = matchMedia('(max-width: 999px)').matches ? 'sh.searchShort' : 'sh.search'; q.placeholder = t(q.dataset.i18nPlaceholder); } });
   // The phone bar's numbers follow the menu's (Review, Approvals, Rights requests are counted by their own screens).
   {
     const watch = new MutationObserver(() => { if ($('na-bottom')) drawBar(); });
@@ -748,6 +769,8 @@
     $('tab-materials').hidden = tab !== 'materials';
     if ($('tab-warehouse')) $('tab-warehouse').hidden = tab !== 'warehouse'; // wh:
     $('tab-problems').hidden = tab !== 'problems';
+    if ($('tab-myreports')) $('tab-myreports').hidden = tab !== 'myreports'; // (#386)
+    if ($('tab-reportsall')) $('tab-reportsall').hidden = tab !== 'reportsall';
     $('tab-housejobs').hidden = tab !== 'housejobs';
     $('tab-stats').hidden = tab !== 'stats';
     if ($('tab-marketing')) $('tab-marketing').hidden = tab !== 'marketing';
@@ -2814,7 +2837,7 @@
     if (e.key !== 'Escape' || !panel.kind || document.querySelector('dialog[open], .na-zoom, #na-sheet')) return;
     closePanel();
   });
-  const panelX = () => `<button type="button" class="btn btn-sm na-x" data-panel-close aria-label="${esc(t('sh.close'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
+  const panelX = () => `<button type="button" class="btn btn-sm na-x na-rep-in" data-report-open aria-label="${esc(t('sh.report'))}" title="${esc(t('sh.report'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 01-11.6 7.1L4 20l1-4.4A8 8 0 1121 12z"/><path d="M12 8v4.5"/><path d="M12 16h.01"/></svg></button><button type="button" class="btn btn-sm na-x" data-panel-close aria-label="${esc(t('sh.close'))}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>`;
 
   /**
    * A job's card (QA #67, approved «التفاصيل والملفات»): the design large (opens larger), what to make, the print files
@@ -4375,6 +4398,8 @@
     }
     else if (tab === 'warehouse' && window.AdminWarehouse) await AdminWarehouse.show({ auto }); // wh: «المخزن»
     else if (tab === 'problems' && window.AdminProblems) await AdminProblems.show({ auto });
+    else if (tab === 'myreports' && window.AdminReports) await AdminReports.showMine({ auto }); // (#386)
+    else if (tab === 'reportsall' && window.AdminReports) await AdminReports.showAll({ auto });
     else if (tab === 'housejobs' && window.AdminHouseJobs) await AdminHouseJobs.show({ auto });
     else if (tab === 'stats' && window.AdminStats) await AdminStats.show({ auto });
     else if (tab === 'marketing' && window.AdminMarketing) await AdminMarketing.show({ auto });
@@ -4406,6 +4431,8 @@
     if (tab !== 'problems' && window.AdminProblems && AdminRoles.tabAllowed(access, 'problems')) AdminProblems.count().catch(() => {});
     // «عند المطابع والورش»'s badge: the jobs late at a printing house (its own screen counts them while it is open).
     if (tab !== 'housejobs' && window.AdminHouseJobs && AdminRoles.tabAllowed(access, 'housejobs')) AdminHouseJobs.count().catch(() => {});
+    // «بلّغ الفريق التقني» (#386, rule 4): my reports with news, on the top-bar button, «المزيد» and «بلاغاتي».
+    if (tab !== 'myreports' && window.AdminReports && access && access.system) AdminReports.count().catch(() => {});
   }
 
   document.addEventListener('pod:langchange', () => {
@@ -4415,6 +4442,7 @@
     if (tab === 'backup' && window.AdminBackup) AdminBackup.onLang();
     if ((tab === 'parties' || tab === 'cash' || tab === 'materials') && window.AdminFinance) AdminFinance.onLang(tab);
     if (tab === 'problems' && window.AdminProblems) AdminProblems.onLang();
+    if (window.AdminReports) AdminReports.onLang(); // (#386)
     if (window.AdminHouseJobs) AdminHouseJobs.onLang(tab === 'housejobs');
     if (window.AdminStats) AdminStats.onLang(tab === 'stats');
     if (window.AdminMarketing) AdminMarketing.onLang(tab === 'marketing');
@@ -5891,6 +5919,24 @@
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
   if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), paysField, role: () => role, money }); // (#337: who sees the charge, and its amount)
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
+  // «بلّغ الفريق التقني» (#386): the report button, «بلاغاتي», «بلاغات الفريق». The screen a report comes from is the open
+  // tab's own name in both languages; the open order's number as the dashboard shows it, never the customer (rule 6).
+  if (window.AdminReports) {
+    const both = (key) => { const v = (window.POD_STRINGS || {})[key]; return Array.isArray(v) ? { en: v[0], ar: v[1] } : { en: key, ar: key }; };
+    AdminReports.init({
+      api: adminApi, access: () => access, go: (tb) => openTab(tb), zoom: (urls, i, title) => openZoom(urls, i, title),
+      screen: () => { const b = document.querySelector(`#na-nav [data-tab="${tab}"] [data-i18n]`); return { key: tab, name: both(b ? b.dataset.i18n : 'sh.today') }; },
+      ref: () => { const p = $('na-panel'); if (!p) return ''; const so = p.querySelector('[data-show-order]'); if (so && so.dataset.number) return so.dataset.number; return panel.kind === 'order' && $('na-panel-h') ? $('na-panel-h').textContent.trim() : ''; },
+      put: async (url, blob) => {
+        let r;
+        try { r = await fetch(url, { method: 'PUT', headers: { ...authHeader(), 'Content-Type': blob.type || 'application/octet-stream', 'x-lang': POD.lang }, body: blob }); } catch (e) { const err = new Error(t('msg.network')); err.network = true; throw err; }
+        const body = await r.json().catch(() => null);
+        if (!r.ok) { const err = new Error((body && body.error) || t('msg.requestFailed', { status: r.status })); err.status = r.status; err.code = body && body.code; if (r.status === 401) signOut(err.message); throw err; }
+        return body;
+      },
+      blob: async (url) => { const r = await fetch(url, { headers: authHeader() }); if (!r.ok) throw new Error(String(r.status)); return URL.createObjectURL(await r.blob()); },
+    });
+  }
   // ("Find it in Ready designs" only for those who see that tab.)
   AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? AdminLibrary.goToDesign(id, o) : undefined) });
   AdminStaff.init({ api: adminApi, access: () => access });

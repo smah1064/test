@@ -141,6 +141,16 @@ const ROUTES = {
   'GET /api/admin/activity': { perm: null },
   // The dashboard's "Today" and its one search box (QA #67): each part only for the people its screen is for.
   'GET /api/admin/today': { perm: null },
+  // «بلّغ الفريق التقني» (#386, build must 1): every login may report and read its own reports (the emergency login
+  // too); Management's list «بلاغات الفريق» is Management's only. Pictures: the report's own person or Management.
+  'POST /api/admin/reports': { perm: null, limit: '64kb', label: L('Sent a report to the tech team', 'بعت بلاغ للفريق التقني') },
+  'PUT /api/admin/reports/:no/pics/:n': { perm: null, quiet: true },
+  'GET /api/admin/reports/mine': { perm: null },
+  'GET /api/admin/reports/mine/:no': { perm: null },
+  'POST /api/admin/reports/mine/:no/seen': { perm: null, quiet: true },
+  'GET /api/admin/reports/pics/:no/:n': { perm: null },
+  'GET /api/admin/reports': { perm: 'owner-only' },
+  'GET /api/admin/reports/all/:no': { perm: 'owner-only' },
   'GET /api/admin/search': { perm: null },
   'PUT /api/admin/me/password': { perm: null, noBody: true, label: L('Changed own password', 'غيّر كلمة السر بتاعته') },
 

@@ -74,7 +74,7 @@ async function addMember(role) {
 // The menu's screens in its order, the phone bar's, Today's cards ([data-need]), numbers ([data-num]), shortcuts.
 const EXPECT = {
   owner: {
-    screens: ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'rights', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'products', 'library', 'marketing', 'coupons', 'stats', 'houses', 'staff', 'activity', 'preview', 'backup'], // (one order for every role: #293, card 11) wh: «المخزن»; «الخامات والمخزون» inside it (W-19)
+    screens: ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'rights', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'products', 'library', 'marketing', 'coupons', 'stats', 'houses', 'staff', 'activity', 'preview', 'reportsall', 'backup', 'myreports'], // («بلاغات الفريق» Management's, «بلاغاتي» everyone's at the account end: #386) (one order for every role: #293, card 11) wh: «المخزن»; «الخامات والمخزون» inside it (W-19)
     bar: ['today', 'queue', 'review', 'orders'],
     needs: ['review', 'late', 'houseLate', 'fresh', 'toMake', 'houseBack', 'ready', 'approvals', 'transfers', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies'], // (houseBack: Management sees «رجعت ومستنية الفحص» too, #240)
     nums: ['last24', 'paid', 'unpaid', 'printing'],
@@ -82,7 +82,7 @@ const EXPECT = {
     live: ['review', 'fresh', 'toMake', 'ready', 'approvals'],
   },
   operations: {
-    screens: ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'customers', 'warehouse', 'stats', 'houses', 'activity'], // (#293; rights requests went to Catalogue: #297) wh: (W-19)
+    screens: ['today', 'approvals', 'orders', 'review', 'queue', 'housejobs', 'film', 'problems', 'customers', 'warehouse', 'stats', 'houses', 'activity', 'myreports'], // (#293; rights requests went to Catalogue: #297) wh: (W-19) (#386)
     bar: ['today', 'queue', 'review', 'orders'],
     needs: ['toMake', 'review', 'late', 'houseLate', 'ready', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies'],
     nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'],
@@ -90,7 +90,7 @@ const EXPECT = {
     live: ['toMake', 'review', 'ready'],
   },
   finance: {
-    screens: ['today', 'approvals', 'orders', 'housejobs', 'problems', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'coupons', 'stats', 'activity'], // (#293) (customers: decision 6, #67) wh: (W-19)
+    screens: ['today', 'approvals', 'orders', 'housejobs', 'problems', 'customers', 'warehouse', 'accounts', 'cash', 'parties', 'coupons', 'stats', 'activity', 'myreports'], // (#293) (customers: decision 6, #67) wh: (W-19) (#386)
     bar: ['today', 'orders', 'accounts', 'cash'], // (owner, 29 Nov: «الخزنة والبنوك» instead of Coupons, #75)
     needs: ['transfers', 'unpaidOrders', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'noCosts', 'myPending'],
     nums: ['paid', 'unpaid', 'expenses', 'net'],
@@ -98,7 +98,7 @@ const EXPECT = {
     live: ['noCosts'],
   },
   catalogue: {
-    screens: ['today', 'approvals', 'rights', 'products', 'library', 'activity'], // (#293; «طلبات الحقوق» under «العملاء»: #297)
+    screens: ['today', 'approvals', 'rights', 'products', 'library', 'activity', 'myreports'], // (#293; «طلبات الحقوق» under «العملاء»: #297) (#386)
     bar: ['today', 'products', 'library'],
     needs: ['myPending', 'noPhoto', 'pausedDesigns'],
     // (Their «الأرقام» card has the products and designs; «نظرة سريعة» doesn't repeat them: Management, 1 Dec.)
@@ -275,7 +275,7 @@ async function checkMenu(page, role, width) {
   assert.ok(sheet.followed, 'every title has a link under it');
   assert.ok(sheet.storeGap, '«المخزن»: a gap above it, no heading');
   assert.ok(sheet.firstTop >= 46, `the first entry clear of the ✕ (${sheet.firstTop})`);
-  assert.deepStrictEqual(sheet.sheetButtons, ['pw', 'lang', 'out']);
+  assert.deepStrictEqual(sheet.sheetButtons, ['report', 'pw', 'lang', 'out'], '«بلّغ الفريق التقني» first under the name line (#386)');
   assert.ok(sheet.inside, 'the sheet fits the screen');
   assert.strictEqual(await noSideScroll(page), true, 'no sideways scrolling with the sheet open');
 }

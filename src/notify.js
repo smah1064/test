@@ -536,6 +536,27 @@ async function rightsRequest(t, { origin } = {}) {
   return result;
 }
 
+/**
+ * «بلّغ الفريق التقني» (#386, rule 17): a team member's report says it is stopping their work. One short WhatsApp line
+ * to Management only: the report's number and who is stopped (display name and role), no details of the report.
+ */
+async function teamReportStop(r, { origin } = {}) {
+  const cfg = config();
+  const st = status();
+  const lang = cfg.adminLang;
+  const base = cfg.siteUrl || origin || '';
+  const no = lang === 'en' ? String(r.no) : String(r.no).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
+  const who = `${r.who || ''}${r.role ? ` (${r.role})` : ''}`;
+  const text = [
+    lang === 'en' ? `🛑 Report ${no} to the tech team: work is stopped for ${who}` : `🛑 بلاغ ${no} للفريق التقني: الشغل واقف عند ${who}`,
+    base ? `${lang === 'en' ? 'Admin → Team reports' : 'لوحة التحكم ← بلاغات الفريق'}: ${base}/admin#reportsall` : '',
+  ].filter(Boolean).join('\n');
+  const result = {};
+  if (!st.adminWhatsApp) { result.adminWhatsApp = 'off'; return result; }
+  try { await sendWhatsApp(cfg, text); result.adminWhatsApp = 'sent'; } catch (e) { result.adminWhatsApp = 'failed'; console.warn(`[notify] adminWhatsApp (team report) failed: ${e.message}`); }
+  return result;
+}
+
 /** A transfer's screenshot came in: Management is told, like a new order (owner, 28 Nov: QA #30). */
 async function transferWaiting(order, { origin } = {}) {
   const cfg = config();
@@ -1157,4 +1178,4 @@ function problemAnswered(order, what, { origin } = {}) {
   });
 }
 
-module.exports = { againPieces, paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, refundCorrected, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };
+module.exports = { teamReportStop, againPieces, paymentReminder, problemAnswered, itemLine, orderLink, payNowText, status, transferWaiting, problemReported, orderPlaced, orderShipped, againShipped, proofMessage, paymentConfirmed, paymentPartial, orderCancelled, refundRecorded, refundCorrected, adminTest, revisionSent, rightsRequest, revisionText, emailReady, emailTo, shopWhatsApp: () => config().shopWhatsApp, siteUrl: () => config().siteUrl };

@@ -50,6 +50,8 @@ window.AdminRoles = (() => {
     today: null, queue: 'production', housejobs: 'orders.view', review: 'review.view', orders: 'orders.view', film: 'production', library: 'library.view',
     houses: 'houses.view', warehouse: 'wh', accounts: 'accounts.view', parties: 'payables', cash: 'cash', materials: 'stock', coupons: 'coupons.view', customers: 'customers.view', problems: 'orders.view', stats: 'orders.view', marketing: 'marketing.view',
     products: 'catalog.view', preview: 'preview', rights: 'rights', staff: 'staff', approvals: null, activity: null, backup: 'backup',
+    // «بلّغ الفريق التقني» (#386): «بلاغاتي» for every login, «بلاغات الفريق» Management's only.
+    myreports: null, reportsall: 'approvals',
   };
   const TABS = Object.keys(TAB_PERM);
 
@@ -97,7 +99,8 @@ window.AdminRoles = (() => {
   /** May this person see the tab? Staff, Approvals, Activity log and Backups need the server with roles. */
   function tabAllowed(acc, tab) {
     if (!acc || !(tab in TAB_PERM)) return false;
-    if (tab === 'approvals' || tab === 'activity' || tab === 'today') return acc.system;
+    if (tab === 'approvals' || tab === 'activity' || tab === 'today' || tab === 'myreports') return acc.system;
+    if (tab === 'reportsall') return acc.system && acc.owner;
     if (tab === 'staff' || tab === 'backup' || tab === 'parties' || tab === 'cash' || tab === 'materials' || tab === 'warehouse' || tab === 'problems' || tab === 'housejobs' || tab === 'stats' || tab === 'marketing') return acc.system && can(acc, TAB_PERM[tab]); // (routes of the server with roles)
     return can(acc, TAB_PERM[tab]);
   }

@@ -70,6 +70,9 @@
     // no reply («٢، واحدة فاتها يوم»). Shown only while there are some (`hideZero`); it opens «مشاكل العملاء»
     // (public/js/admin-problems.js), whose menu item carries the same number.
     problems: { key: 'problemsOpen', title: 'prb.today.title', hint: (d) => problemsHint(d), go: { tab: 'problems' }, look: 'urgent', hideZero: true },
+    // «بلاغات الفريق» (#386, rule 35): a card only while a report stops someone's work (the open count, and how many stop
+    // work under it); otherwise the open count is a quiet number in «نظرة سريعة».
+    teamReports: { key: 'reportsUrgent', title: 'rpl.today.title', hint: (d) => `${P().plural('rpl.today.open', d.counts.reportsOpen || 0)}${P().lang === 'ar' ? '، ' : ', '}${P().plural('rpl.today.stop', (d.reports && d.reports.stop) || 0)}`, go: { tab: 'reportsall' }, look: 'urgent', hideZero: true },
   };
   /** The line under «مشاكل من العملاء»: how many of the open reports have waited more than a working day, if any. */
   function problemsHint(d) {
@@ -96,6 +99,8 @@
     designs: { from: (d) => count(d, 'designs'), label: 'sh.g.designs' },
     // (The cash book's places together, once it has started.)
     cashNow: { from: (d) => (typeof d.cashNow === 'number' ? P().money(d.cashNow) : null), label: 'sh.g.cashNow', go: { tab: 'cash' } },
+    // (#386: the team's open reports, while none stops work: the card above says it otherwise.)
+    reportsOpen: { from: (d) => (d.counts && d.counts.reportsOpen > 0 && !(d.counts.reportsUrgent > 0) ? num(d.counts.reportsOpen) : null), label: 'rpl.today.title', go: { tab: 'reportsall' } },
   };
   // A shortcut: its icon, words and where it goes (only drawn when this person can open that screen).
   const QUICK = {
@@ -117,7 +122,7 @@
     // (Management also sees the finance warnings Finance sees: jobs without a price and materials running low.)
     // (#289, approved design card 7: Management's «اليوم» has his decisions first as cards; the team's queues and the
     // stock and money as one line each, in the order of the work. `needs` is the three together, in that order.)
-    owner: { decide: ['approvals', 'returnsWaiting'], team: ['fresh', 'transfers', 'review', 'toMake', 'sampleArrived', 'houseLate', 'houseAfterCustomer', 'houseBack', 'ready', 'late', 'problems'], stockMoney: ['lowBlanks', 'lowSupplies', 'lowPackaging', 'billsOverdue', 'jobsUnpriced'], needs: [], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow'], quick: ['coupon', 'price', 'product', 'member'] },
+    owner: { decide: ['approvals', 'returnsWaiting', 'teamReports'], team: ['fresh', 'transfers', 'review', 'toMake', 'sampleArrived', 'houseLate', 'houseAfterCustomer', 'houseBack', 'ready', 'late', 'problems'], stockMoney: ['lowBlanks', 'lowSupplies', 'lowPackaging', 'billsOverdue', 'jobsUnpriced'], needs: [], nums: ['last24', 'paid', 'unpaid', 'printing', 'cashNow', 'reportsOpen'], quick: ['coupon', 'price', 'product', 'member'] },
     operations: { needs: ['toMakeOps', 'review', 'problems', 'late', 'houseLate', 'houseAfterCustomer', 'sampleArrived', 'readyOps', 'houseBack', 'waitingItem', 'lowBlanks', 'lowSupplies', 'lowPackaging'], nums: ['printing', 'waitingCustomer', 'shippedToday', 'shelves'], quick: ['film', 'house', 'find'] },
     finance: { needs: ['transfers', 'problems', 'unpaid', 'billsOverdue', 'jobsUnpriced', 'lowBlanks', 'lowSupplies', 'lowPackaging', 'noCosts', 'myPending'], nums: ['paid', 'unpaid', 'expenses', 'net', 'cashNow'], quick: ['expense', 'couponTag', 'find'] },
     catalogue: { needs: ['myPending', 'noPhoto', 'paused'], nums: ['productsLive', 'designs'], quick: ['newProduct', 'newDesign', 'zip'] },

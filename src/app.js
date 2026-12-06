@@ -61,6 +61,7 @@ const stats = require('./stats');
 const thumbs = require('./thumbs');
 const ai = require('./ai');
 const notify = require('./notify');
+const teamReports = require('./team-reports'); // («بلّغ الفريق التقني», #386)
 const dispatch = require('./dispatch');
 const accounting = require('./accounting');
 const finance = require('./finance');
@@ -976,7 +977,7 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false, finishes = false, readyForms = false, mainOnce = [] }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false, finishes = false, readyForms = false, mainOnce = [], techReportsKey = process.env.TECH_REPORTS_KEY || '' }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment: in advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: cash on delivery
   // is gone, before the launch too). (`prepayOnly` stays in what the pages are told, for pages loaded before this.)
@@ -9665,6 +9666,168 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.json({ entries, more, ...(more && last ? { next: `${last.at}|${last.id}` } : {}) });
   });
 
+  // ---------- «بلّغ الفريق التقني» (#385, #386): a team member's report to the tech team ----------
+  // Every login sends and reads its own (the emergency login's show as «الإدارة (دخول الطوارئ)»); Management reads them
+  // all and writes nothing (answer 78 A); the tech team reads and answers with its private key (TECH_REPORTS_KEY, kept
+  // in the chats' cloud settings, never in the code). Pictures are kept as JPEGs without their metadata; they and the
+  // saved actions and errors go 90 days after the last answer or the fix (answer 77 A), the words stay.
+  const reportsDir = path.join(dataDir, 'team-reports');
+  const reportPic = (no, n) => path.join(reportsDir, `${Number(no)}-${Number(n)}.jpg`);
+  const reportByNo = (no) => (store.db.teamReports || []).find((r) => r.no === Number(no));
+  const mineOf = (who) => (r) => r.whoId === who.id && Boolean(r.emergency) === Boolean(who.emergency);
+  const reportMine = (req) => {
+    const r = reportByNo(req.params.no);
+    if (!r || !mineOf(req.adminWho)(r)) throw new HttpError(404, 'notFound');
+    return r;
+  };
+  app.post('/api/admin/reports', adminGate, express.json({ limit: '64kb' }), (req, res) => {
+    const who = req.adminWho;
+    const c = teamReports.clean(req.body);
+    if (c.error) throw new HttpError(400, c.error);
+    if (limiter.hit(`teamReport:${who.emergency ? 'emergency' : who.id}`, [{ max: teamReports.LIMITS.perWindow, ms: teamReports.LIMITS.windowMin * 60e3 }])) throw new HttpError(429, 'reportMany');
+    const d = teamReports.deviceOf(req.get('user-agent'));
+    // (The person's last actions, as names only: build must 2.)
+    const actions = teamReports.actionsFrom(activity.list({ who: who.id, limit: 120 }).filter((e) => Boolean(e.emergency) === Boolean(who.emergency)));
+    const now = new Date().toISOString();
+    const r = store.mutate((db) => {
+      db.teamReports ||= [];
+      db.teamReportNo = Math.max(Number(db.teamReportNo) || 0, ...db.teamReports.map((x) => x.no)) + 1;
+      const rec = {
+        no: db.teamReportNo, id: crypto.randomBytes(6).toString('hex'), at: now, whoId: who.id, who: who.emergency ? null : who.shown || who.name,
+        roles: who.roles || [], ...(who.emergency ? { emergency: true } : {}), ...d, ...c.report, version: assetVersion,
+        actions, pics: [], status: 'received', live: false, answers: [], changedAt: null, seenAt: now,
+      };
+      db.teamReports.push(rec);
+      return rec;
+    });
+    res.locals.summary = enAr(`Sent report ${r.no} to the tech team`, `بعت بلاغ ${r.no} للفريق التقني`);
+    // (Rule 17: only when it stops work; one line, the number and who, no details.)
+    if (r.stop) {
+      const role = (r.roles || []).map((x) => roles.ROLE_NAMES && roles.ROLE_NAMES[x] ? roles.ROLE_NAMES[x][notify.status().adminLang === 'en' ? 'en' : 'ar'] : x).join('، ');
+      const shown = r.emergency ? (notify.status().adminLang === 'en' ? 'Management (emergency sign-in)' : 'الإدارة (دخول الطوارئ)') : r.who;
+      notify.teamReportStop({ no: r.no, who: shown, role: r.emergency ? '' : role }, { origin: linkBase(req) }).catch((e) => console.warn('[reports] alert failed:', e.message));
+    }
+    res.status(201).json({ no: r.no, pics: r.picsWanted, whatsapp: Boolean(r.stop) });
+  });
+  app.put('/api/admin/reports/:no/pics/:n', adminGate, express.raw({ type: () => true, limit: `${teamReports.LIMITS.picMb + 1}mb` }), async (req, res, next) => {
+    try {
+      const r = reportMine(req);
+      const n = Number(req.params.n);
+      if (!Number.isInteger(n) || n < 1 || n > r.picsWanted) throw new HttpError(400, 'reportPics');
+      // (Pictures go with their report: within an hour of sending it.)
+      if (Date.now() - Date.parse(r.at) > 3600e3) throw new HttpError(409, 'reportLate');
+      const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      if (buf.length > teamReports.LIMITS.picMb * 2 ** 20) throw new HttpError(413, 'reportBig', { n, mb: teamReports.LIMITS.picMb });
+      let out;
+      try {
+        out = await sharp()(buf, { limitInputPixels: 80e6 }).rotate().resize(2400, 2400, { fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 82, mozjpeg: true }).toBuffer({ resolveWithObject: true });
+      } catch (e) {
+        throw new HttpError(400, 'reportType', { n });
+      }
+      fs.mkdirSync(reportsDir, { recursive: true });
+      fs.writeFileSync(reportPic(r.no, n), out.data);
+      store.mutate(() => {
+        const cur = reportByNo(r.no);
+        cur.pics = (cur.pics || []).filter((p) => p.n !== n).concat({ n, w: out.info.width, h: out.info.height }).sort((a, b) => a.n - b.n);
+      });
+      res.json({ ok: true, n });
+    } catch (e) { next(e); }
+  });
+  app.get('/api/admin/reports/mine', adminGate, (req, res) => {
+    const list = (store.db.teamReports || []).filter(mineOf(req.adminWho)).sort(teamReports.mineOrder).map(teamReports.row);
+    res.json({ reports: list, news: list.filter((x) => x.news).length });
+  });
+  app.get('/api/admin/reports/mine/:no', adminGate, (req, res) => {
+    res.json({ report: teamReports.card(reportMine(req)) });
+  });
+  app.post('/api/admin/reports/mine/:no/seen', adminGate, (req, res) => {
+    const r = reportMine(req);
+    store.mutate(() => { reportByNo(r.no).seenAt = new Date().toISOString(); });
+    res.json({ ok: true });
+  });
+  app.get('/api/admin/reports/pics/:no/:n', adminGate, (req, res) => {
+    const r = reportByNo(req.params.no);
+    const who = req.adminWho;
+    if (!r || !(mineOf(who)(r) || who.role === 'owner') || r.purgedAt) throw new HttpError(404, 'notFound');
+    const f = reportPic(r.no, req.params.n);
+    if (!(r.pics || []).some((p) => p.n === Number(req.params.n)) || !fs.existsSync(f)) throw new HttpError(404, 'notFound');
+    res.type('jpg').sendFile(f);
+  });
+  app.get('/api/admin/reports', adminGate, (req, res) => {
+    const all = (store.db.teamReports || []).slice().sort(teamReports.allOrder);
+    const people = [...new Map(all.map((r) => [`${r.emergency ? 'e' : 'u'}:${r.whoId}`, { id: `${r.emergency ? 'e' : 'u'}:${r.whoId}`, who: r.who, emergency: Boolean(r.emergency), roles: r.roles || [] }])).values()];
+    res.json({ reports: all.map(teamReports.row), people, open: all.filter((r) => teamReports.OPEN.has(r.status)).length, stop: all.filter(teamReports.stopping).length });
+  });
+  app.get('/api/admin/reports/all/:no', adminGate, (req, res) => {
+    const r = reportByNo(req.params.no);
+    if (!r) throw new HttpError(404, 'notFound');
+    res.json({ report: teamReports.card(r, { full: true }) });
+  });
+  // The tech team's side (#385: read in the hourly check, answered here): its key in the x-tech-key header.
+  const techGate = (req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    const key = String(techReportsKey || '');
+    if (key.length < 24) throw new HttpError(404, 'notFound');
+    if (!sameText(String(req.get('x-tech-key') || ''), key)) throw new HttpError(403, 'noPermission');
+    next();
+  };
+  app.get('/api/tech/reports', techGate, (req, res) => {
+    const since = String(req.query.since || '');
+    const all = (store.db.teamReports || []).filter((r) => !since || r.at > since || (r.changedAt && r.changedAt > since));
+    res.json({ reports: all.map((r) => ({ ...teamReports.card(r, { full: true }), picUrls: (r.purgedAt ? [] : r.pics || []).map((p) => `/api/tech/reports/${r.no}/pics/${p.n}`) })) });
+  });
+  app.get('/api/tech/reports/:no/pics/:n', techGate, (req, res) => {
+    const r = reportByNo(req.params.no);
+    const f = r && reportPic(r.no, req.params.n);
+    if (!r || r.purgedAt || !fs.existsSync(f)) throw new HttpError(404, 'notFound');
+    res.type('jpg').sendFile(f);
+  });
+  app.post('/api/tech/reports/:no/answer', techGate, express.json({ limit: '16kb' }), (req, res) => {
+    const c = teamReports.cleanAnswer(req.body);
+    if (c.error) throw new HttpError(400, c.error);
+    const out = store.mutate(() => {
+      const r = reportByNo(req.params.no);
+      if (!r) throw new HttpError(404, 'notFound');
+      const now = new Date().toISOString();
+      if (c.change.text) r.answers = [...(r.answers || []), { id: crypto.randomBytes(5).toString('hex'), at: now, who: 'tech', text: c.change.text }];
+      const status = c.change.status || (c.change.text && teamReports.OPEN.has(r.status) ? 'answered' : null);
+      if (status) {
+        r.status = status;
+        if (status === 'fixed') r.fixedAt = now;
+      }
+      if (c.change.live != null) r.live = c.change.live;
+      // (A new answer or status is news for the person; "looking" too: rule 22.)
+      r.changedAt = now;
+      return teamReports.card(r, { full: true });
+    });
+    res.json({ report: out });
+  });
+  /**
+   * Answer 77 A: the pictures and the saved actions and errors of a report go 90 days after the later of its last answer
+   * and its fix (a new answer moves the day); its words and the answers stay. Run at start and every 6 hours.
+   */
+  function purgeReports(now = Date.now()) {
+    const due = (store.db.teamReports || []).filter((r) => !r.purgedAt && teamReports.deleteOn(r) && Date.parse(teamReports.deleteOn(r)) <= now);
+    if (!due.length) return 0;
+    for (const r of due) for (const p of r.pics || []) fs.rmSync(reportPic(r.no, p.n), { force: true });
+    store.mutate(() => {
+      for (const d of due) {
+        const r = reportByNo(d.no);
+        if (!r) continue;
+        r.purgedAt = new Date(now).toISOString();
+        r.actions = [];
+        r.errors = [];
+      }
+    });
+    return due.length;
+  }
+  app.locals.purgeReports = purgeReports;
+  if (cleanupEvery > 0) {
+    setImmediate(() => { try { purgeReports(); } catch (e) { console.warn('[reports] clean-up failed:', e.message); } });
+    const t = setInterval(() => { try { purgeReports(); } catch (e) { console.warn('[reports] clean-up failed:', e.message); } }, 6 * 3600e3);
+    if (t.unref) t.unref();
+  }
+
   // ---------- Backups (owners): the whole data folder as one file, made in the background ----------
   const backups = new Backups(dataDir);
   app.get('/api/admin/backups', adminGate, (req, res) => {
@@ -10742,6 +10905,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const has = (perm) => who.perms.has(perm);
     const counts = {};
     const out = { date: accounting.localDay(new Date().toISOString()), name: who.emergency ? null : who.shown || who.name || null, counts };
+    // «بلّغ الفريق التقني» (#386, rule 35): Management's card, the open reports and how many stop someone's work.
+    if (who.role === 'owner') {
+      const reps = store.db.teamReports || [];
+      out.reports = { open: reps.filter((r) => teamReports.OPEN.has(r.status)).length, stop: reps.filter(teamReports.stopping).length };
+      // (A card in «محتاج منك دلوقتي» only while one stops someone's work; otherwise a quiet number.)
+      counts.reportsUrgent = out.reports.stop > 0 ? out.reports.open : 0;
+      counts.reportsOpen = out.reports.open;
+    }
     // wh: the storekeeper's «اليوم» (#288, card 6): what waits for them in «المخزن», by their ticks and places.
     if ((who.roles || []).includes('warehouse')) { const w = whRoutes.todayCounts(store.db, who); if (w) out.wh = w; }
     if (has('orders.view')) {
