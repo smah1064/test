@@ -112,9 +112,9 @@ const calendarGrid = require('./calendar-grid');
 const captchaMod = require('./captcha');
 let sharpModule = null;
 const sharp = () => (sharpModule ||= require('sharp'));
-// (heic-convert, owner's OK 5 Dec 2026, #338: loaded on the first iPhone photo only; its decoder is plain JavaScript.)
+// (heic-convert, owner's OK 5 Dec 2026, #338: its decoder is plain JavaScript, so it runs in a thread of its own, #360.)
 let heicModule;
-const heicConvert = (o) => (heicModule ||= require('heic-convert'))(o);
+const heicWorker = () => (heicModule ||= require('./heic-convert-worker'));
 let printfilesModule = null;
 const printfiles = new Proxy({}, { get: (_, key) => (printfilesModule ||= require('./printfiles'))[key] });
 const artwork = require('./artwork');
@@ -2848,8 +2848,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!isHeic(buf)) { console.warn('[heic] not a HEIC:', buf.length ? buf.toString('latin1', 4, 12).replace(/[^\x20-\x7e]/g, '?') : 'empty', `(${Math.round(buf.length / 1024)} KB, ${req.get('content-type') || '-'})`); throw new HttpError(400, 'heicBad'); }
       rateLimit(req, 'heic');
       rateLimit(req, 'heicAll', '*');
+      // (#360: a photo far bigger than any iPhone's, 48 MP, is refused before it is decoded.)
+      const size = heicWorker().heicSize(buf);
+      if (size && size.w * size.h > 100e6) { console.warn('[heic] too big:', `${size.w}×${size.h}`); throw new HttpError(400, 'heicBad'); }
       const job = heicChain.then(async () => {
-        const jpeg = await heicConvert({ buffer: buf, format: 'JPEG', quality: 0.92 });
+        const jpeg = await heicWorker().convert(buf);
         return sharp()(Buffer.from(jpeg)).rotate().resize({ width: 4096, height: 4096, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
       });
       heicChain = job.catch(() => {});

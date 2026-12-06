@@ -49,3 +49,33 @@ test('a HEIC photo comes back as a JPEG; not kept; anything else refused; limite
   assert.strictEqual((await send(heic)).status, 429);
   assert.deepStrictEqual(fs.readdirSync(dataDir).filter((f) => /\.(jpe?g|heic)$/i.test(f)), [], 'nothing kept');
 });
+
+test('#360: the photo is decoded off the shop’s thread; one far bigger than any iPhone’s (over 100 MP) is refused unread', async () => {
+  const { heicSize } = require('../src/heic-convert-worker');
+  const heic = fs.readFileSync(path.join(__dirname, 'fixtures/iphone-sample.heic'));
+  assert.deepStrictEqual(heicSize(heic), { w: 1280, h: 854 });
+  // The same file saying it is 20,000 × 20,000 px.
+  const big = Buffer.from(heic);
+  for (let i = 4; i < Math.min(big.length - 20, 256 * 1024); i++) {
+    if (big.toString('latin1', i, i + 4) === 'ispe') { big.writeUInt32BE(20000, i + 8); big.writeUInt32BE(20000, i + 12); }
+  }
+  const app = createApp({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'pod-heic-big-')), adminPassword: 'secret', cleanupEvery: 0, captcha: null });
+  const s = await new Promise((resolve) => { const x = app.listen(0, () => resolve(x)); });
+  try {
+    const r = await fetch(`http://127.0.0.1:${s.address().port}/api/images/heic-to-jpeg`, { method: 'POST', headers: { 'Content-Type': 'image/heic' }, body: big });
+    assert.strictEqual(r.status, 400);
+    // While a photo is decoded, the shop still answers at once (the decoder has its own thread).
+    const port = s.address().port;
+    const conv = fetch(`http://127.0.0.1:${port}/api/images/heic-to-jpeg`, { method: 'POST', headers: { 'Content-Type': 'image/heic' }, body: heic });
+    let lag = 0;
+    const t0 = Date.now();
+    await new Promise((resolve) => {
+      let last = Date.now();
+      const iv = setInterval(() => { const now = Date.now(); lag = Math.max(lag, now - last - 10); last = now; if (now - t0 > 400) { clearInterval(iv); resolve(); } }, 10);
+    });
+    assert.strictEqual((await conv).status, 200);
+    assert.ok(lag < 250, `the shop's thread stayed free (longest pause ${lag} ms)`);
+  } finally {
+    s.close();
+  }
+});
