@@ -27,12 +27,12 @@ Task 2026-12-06-names-list. Inputs: `source-issue-344.md`, `study.md`, `question
 **Tidying (step 1)**
 6. Empty lines and extra spaces (inside a name, at its ends) are removed, and **the panel says so**: «اتشالت ٣ سطور فاضية» and «اتشالت المسافات الزيادة» (each shown only when it happened).
 7. **Repeated names** are pointed out (count and row numbers, tappable like today's rows) with one button «شيل المكرر» that keeps the first of each. Never blocked: two guests can share a name, and every copy is paid for (the note says so).
-8. **Long names**: today's rule (shrinks to the width set in «عرض أطول اسم»; below 70 percent it is flagged). In the list the long name carries a small mark «هيتصغر» next to it, and today's line `merge.small` stays under the list.
-9. **Removing a name**: each name in the list has a remove button (44 px). It shows «اتشال الاسم» with «رجّعه» for 8 seconds.
+8. **Long names**: today's rule (shrinks to the width set in «عرض أطول اسم»; below 70 percent it is flagged). In the list on very long lists the marks are found in batches so the panel stays quick; the long name carries a small mark «هيتصغر» next to it, and today's line `merge.small` stays under the list.
+9. **Removing a name**: each name in the list has a remove button (44 px). It shows «اتشال الاسم» with «رجّعه» for 6 seconds (today's toast).
 10. **Changing a name (step 1)**: in the text box, then press «استخدم الأسامي دي» again. The list below follows. Fixing one name in the list itself is step 2 (rule 35).
 11. **Tapping a name** in the list shows it on the card (today's preview, same row-by-row preview, same «ارجع للتعديل»), and shows its remove button.
 12. **The preview flipping stays exactly as today** (‹ › and «١ من ٥: أحمد علي»).
-13. **Size of the list on a phone**: the list shows 20 names at first and a button «اعرض الباقي» (20 more at a time); the count, the price and «أضف إلى السلة» stay in view.
+13. **Size of the list on a phone**: the list shows the first 10 names and a button «اعرض الباقي» (10 more at a time); the count, the price and «أضف إلى السلة» stay in view. The list's header and the box count say "names" («اسم»); the price line says copies or packs. Small buttons, chips, tabs and row numbers in this panel are 44 px high to touch.
 
 **Price and the last check (step 1)**
 14. The price line, the chip «٥ أسماء ✎» and the quantity box follow the list as today.
@@ -43,7 +43,7 @@ Task 2026-12-06-names-list. Inputs: `source-issue-344.md`, `study.md`, `question
     Shown once per version of the list: not again until the list changes.
 
 **Not losing a list (step 1)**
-18. **Switching between the two ways**: both ways make the same list. A pasted list is kept when she opens the file tab; opening the file tab and uploading while a list exists asks «تستبدل الـ٢٥ اسم بالملف ده؟» («استبدل» / «سيب اللي عندي»). **«شيل القائمة» (and every replace) can be undone for 8 seconds** («رجّعها»).
+18. **Switching between the two ways**: both ways make the same list. A pasted list is kept when she opens the file tab; opening the file tab and uploading while a list exists asks «تستبدل الـ٢٥ اسم بالملف ده؟» («استبدل» / «سيب اللي عندي»). **«شيل القائمة» (and every replace) can be undone for 6 seconds** («رجّعها»).
 19. A list loaded from a file with **one column** is shown in the paste box as text and can be edited. A list with several columns is shown in the file panel as today (no text box), until step 2.
 20. **Switching the product**: the list stays kept. On a product without lists the panel disappears with the list kept, and one line says «القائمة محفوظة، هترجع لو رجعت لمنتج بيقبل قوايم أسماء». (Code today keeps the list in memory; `editor.js:491-494`.)
 21. **Coming back to a saved design**: on the same phone the list is back (draft). On another phone the list is not shown (private): today's sentence `ed.listAgain` stays.
@@ -52,7 +52,7 @@ Task 2026-12-06-names-list. Inputs: `source-issue-344.md`, `study.md`, `question
 **WhatsApp leftovers and phones (step 1)**
 23. When most lines (7 of 10) begin with a number, dot, dash or bullet (`١-`, `1.`, `-`, `•`), the panel **offers** «شيل الأرقام من أول السطور» **showing the effect first** («١- أحمد علي» تبقى «أحمد علي»). Nothing is cleaned silently; «سيبها» keeps them.
 24. Time stamps, «@» mentions and emoji are **not** cleaned (they may be part of a real name). She edits them in the box.
-25. **Keyboard open at 360**: the box sits at the top of the sheet, at least 4 lines high, the count and «استخدم الأسامي دي» stay visible above the keyboard; the price bar hides while the box has focus. Paste works with a long press and with the keyboard's clipboard; no special paste button.
+25. **Names mode of the sheet**: «المزيد» then «قائمة أسماء» opens the sheet showing only the names panel (the two ways in, the box, the count, the list), not the whole product sheet with the pack grid above it. **Keyboard open at 360**: the box starts at three lines and grows as she types; the count and «استخدم الأسامي دي» stay visible above the keyboard; the price bar hides while the box has focus. Paste works with a long press and with the keyboard's clipboard; no special paste button.
 
 **Errors, no permission, offline (step 1)**
 26. Empty box with «استخدم الأسامي دي»: the button is greyed, with the line «اكتب اسم واحد على الأقل».
@@ -76,7 +76,7 @@ Each: what it shows, **state**, step. Arabic 360 unless said.
 | # | Screen | State | Step | On it |
 |---|---|---|---|---|
 | N1 | The panel, nothing yet (table numbers, wedding) | empty | 1 | Title «اطبع قائمة أسماء», help line, the two choices «اكتب أو الصق» (chosen) and «ملف إكسل / CSV», under it the box with its hint and the greyed «استخدم الأسامي دي». On a no-field design the line `merge.needList`. |
-| N2 | The box with the keyboard open | typing | 1 | Box 4 lines tall at the top of the sheet, live count «٦ أسماء», the button above the keyboard, price bar hidden. Mona and Karim's six lines typed. |
+| N2 | The box with the keyboard open | typing | 1 | Sheet in names mode, box three lines tall and growing, live count «٦ أسماء», the button above the keyboard, price bar hidden. Mona and Karim's six lines typed. |
 | N3 | Just after pasting and pressing the button | tidy list | 1 | Count «٥ أسماء» (after removals), «اتشالت سطر فاضي واحد»، «اتشالت المسافات الزيادة»; the list; «منى حسن» marked as repeated with «شيل المكرر» and the note «ممكن اتنين اسمهم واحد، وكل نسخة بتتحسب»; a long name «ليلى عبد الرحمن محمد السيد» with «هيتصغر»; the price note. |
 | N4 | A name tapped | selected | 1 | The card shows «سارة»; the strip «٣ من ٥: سارة» with ‹ ›; its remove button; «ارجع للتعديل». After removing: toast «اتشال الاسم» with «رجّعه». |
 | N5 | WhatsApp leftovers offered | offer | 1 | A pasted list with «١- أحمد علي» lines; the card «أغلب السطور بتبدأ برقم أو شرطة. نشيلها؟» with the before and after and «شيلها» / «سيبها»; count and button wait. |
@@ -172,11 +172,7 @@ price per row; one list in the design's folder, private (`listOpenFor`); the pro
 
 ## 6. Open points for the chief of staff
 
-1. **Tabs in step 1.** Rule 3: step 1 reads the first cell and says nothing, keeping the other cells. Alternative: refuse tabbed text with «الصق أسامي بس». Recommend the first (nothing is promised or lost).
-2. **The 7 of 10 rule** for leading numbers (rule 23). Recommend keep; the builder can tune it.
-3. **Last check once per list version** (rule 17) rather than every time. Recommend as written.
-4. **«هيتصغر» next to the name** uses 70 percent, so it is real only after the card is measured (today's `mergeReport` loops all rows; at 1,000 rows it is slow). Recommend: measure in batches and show marks as they come.
-5. **Product switch** (rule 20): confirm in the code that the list survives a switch to a product without lists and returns. Recommend yes, same pattern as the editor's ask-and-keep.
+None open. The five earlier points are accepted (ruling 5) and are now rules: a tabbed paste uses the first cell and keeps the rest (rule 3); leading numbers are offered when most lines have them, 7 of 10, tunable (rule 23); the last check shows once per list version (rule 17); long names are marked in batches on very long lists (rule 8); a list survives a switch to a product without lists and comes back, which the builder confirms in code (rule 20). One check for the build file: names mode and the keyboard on a real phone (rule 25).
 
 ## 7. Build points for later (short)
 
