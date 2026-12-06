@@ -66,3 +66,11 @@
 #tab-housejobs .hj-row.wb-red { background: #fff7f7; }
 [data-d] bdi[dir=ltr], bdi[dir=ltr][data-d] { white-space: nowrap; }
 #tab-housejobs .hj-group .hj-rows .hj-row.wb-red { background: #fff7f7 !important; }
+
+/* Round 3: the red lines of the timeline, the day they gave on its own line, the maker's own red pill on a suggestion */
+.hj-tl li.wb-redline[data-d] { color: var(--tone-bad-ink); font-weight: 700; }
+.hj-tl li.wb-redline[data-d] small { font-weight: 400; }
+.wb-line { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--tone-bad-note, #fff7f7); color: var(--tone-bad-ink); font-size: 14.5px; line-height: 1.7; }
+.wb-own { display: flex; }
+.wb-alert .na-note { margin: 0; }
+@media (min-width: 700px) { #tab-housejobs .hj-act .btn[data-d] { white-space: nowrap; } }

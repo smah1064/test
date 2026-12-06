@@ -13,10 +13,13 @@ const IMG = path.join(HERE, '..', 'img');
 const BASE = process.env.WB_BASE || 'http://127.0.0.1:4811';
 const WHO = { mgmt: ['mgmt', 'MOCK_MGMT_PW', 'الإدارة'], ops: ['ops', 'MOCK_OPS_PW', 'التشغيل'] };
 // Today's counts for each role (sample numbers: the spec gives none; the ones that matter are the house ones).
+// One story for every picture (ux-spec.md section 7): 10 jobs out; no job past its agreed day; one sample waiting our check (J6).
+// The tiles that the story does not touch are 0, so nothing on a page contradicts it.
 const COUNTS = {
-  ops: { review: 2, toMake: 3, houseLate: 2, houseAfterCustomer: 1, sampleArrived: 1, houseBack: 0 },
-  mgmt: { review: 2, toMake: 3, houseLate: 2, houseAfterCustomer: 1, sampleArrived: 1, houseBack: 0, fresh: 1 }
+  ops: { review: 0, toMake: 0, houseLate: 0, houseAfterCustomer: 0, sampleArrived: 1, houseBack: 0, printing: DATA.JOBS.length },
+  mgmt: { review: 0, toMake: 0, houseLate: 0, houseAfterCustomer: 0, sampleArrived: 1, houseBack: 0, fresh: 0, printing: DATA.JOBS.length }
 };
+const STORY_PIECES = DATA.JOBS.reduce((n, j) => n + j.pieces, 0);
 
 async function open(browser, o) {
   const { lang = 'ar', w, role = 'ops', fake = true } = o;
@@ -44,7 +47,7 @@ async function open(browser, o) {
     const json = JSON.parse(await res.text());
     json.date = '2026-12-08';
     Object.assign(json.counts, COUNTS[role]);
-    json.numbers.now.atHouses = 8; json.numbers.now.atHouseJobs = 8;
+    Object.assign(json.numbers.now, { orders: DATA.JOBS.length, jobs: DATA.JOBS.length, pieces: STORY_PIECES, atHouses: DATA.JOBS.length, atHouseJobs: DATA.JOBS.length, toSend: 0, back: 0 });
     const headers = Object.assign({}, res.headers()); delete headers.etag; delete headers['content-length'];
     return route.fulfill({ status: 200, headers, body: JSON.stringify(json) });
   });
@@ -123,6 +126,22 @@ async function check(page, o = {}) {
     }
     // a word squeezed one letter a line: a text box narrower than 3 em with more than 3 lines
     for (const root of roots) for (const el of root.querySelectorAll('*')) { const cs = getComputedStyle(el); if ([...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim().length > 6)) { const r = el.getBoundingClientRect(); const fs = parseFloat(cs.fontSize); if (r.width > 0 && r.width < fs * 3 && r.height > fs * 4.5) fails.push('squeezed: ' + (el.textContent || '').trim().slice(0, 30)); } }
+    // a word or an order number broken across two lines (a text box with a hyphenless break inside one word)
+    for (const root of roots) {
+      const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const par = n.parentElement; if (!par || getComputedStyle(par).display === 'none') continue;
+        const fsz = parseFloat(getComputedStyle(par).fontSize);
+        const re = /\S+/g; let m;
+        while ((m = re.exec(n.nodeValue))) {
+          if (m[0].length < 3) continue;
+          const rg = document.createRange(); rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+          const rs = [...rg.getClientRects()].filter((q) => q.width > 0);
+          if (rs.length > 1 && Math.max(...rs.map((q) => q.top)) - Math.min(...rs.map((q) => q.top)) > fsz * 0.6) fails.push('a word breaks across lines: “' + m[0].slice(0, 24) + '”');
+        }
+      }
+      for (const b of root.querySelectorAll('bdi')) { const rs = [...b.getClientRects()]; if (rs.length > 1 && Math.max(...rs.map((q) => q.top)) - Math.min(...rs.map((q) => q.top)) > 6) fails.push('a name or order number breaks: “' + b.textContent.slice(0, 24) + '”'); }
+    }
     if (o.need) for (const sel of o.need) if (!document.querySelector(sel)) fails.push('missing: ' + sel);
     return { fails, roots: roots.length };
   }, o);

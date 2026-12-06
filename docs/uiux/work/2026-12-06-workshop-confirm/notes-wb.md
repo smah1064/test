@@ -60,3 +60,16 @@ Words re-read from the corrected spec (`wb-words-build.js`, 147 keys). Re-shot: 
 7. **w08 at 1366:** the list behind the card now shows the same new state as w13 (grey, late, red, grouped row).
 8. **Jobs out at الأمل: 5.** From the spec's table I counted J4, J6, J8, J9, J10; none is back. J6 (POD-1038, mugs with a sample, 40) is now on the board: its sample photo is a 1-pixel stand-in from the mock (today's «العينة وصلت» pill and «شوف العينة» button). Drawn «٥ شغلانات» on w10, w12 and w13's group head; the tile reads 9 jobs out.
 Not done / to know: J6's real row is today's blue sample pill, not one of the new tones; the grouped «افتح» is drawn, not its filtered list; English and the other states stay in words.
+
+## Round 3 (final-review fixes, QA 1 to 7, 10 to 13, 19, 20, 22, 26; rulings 5 and 6)
+- One story (ux-spec 7): 10 jobs out (الأمل 5, الندى 2, البدر 2, الشروق 1); grey 1 (J10); amber 3 jobs in 2 rows (J2, J8+J9); red 2 (J1, J5); no news 2 (J11 one day, J3 three days). Tiles, «الأرقام» (10 out, 892 pieces), «نظرة سريعة» (10 at makers), chips, counted rows and per-maker "jobs out" all come from `wb-data.js`; no typed numbers elsewhere. Today's tiles the story does not touch are 0.
+- w07: the three link lines sit after the expiry line, a blank line, then today's thanks (marked block).
+- w08: by-marker «من {house}» / «من الفريق»; no call tag or button; grey "opened the link" line on both cards; J5's red lines separate (reason, `hj.alert.theirDay` line, «الإدارة اتبلّغت»); no ready-day line (J5 gave none on or before its agreed day).
+- w09: «افتح» on every row; late list 3 jobs in 2 rows; no-news J3 then J11 (nearest agreed day first); grouped row has no piece total.
+- w10: J5 open card, J1 row with «افتح»; counted rows 3 and 2.
+- w11: only the maker's own ways (الندى: WhatsApp) plus «اقفل».
+- w12/w10 suggestions: maker with a red job last, red pill (`hj.alert.theirOwn`), plain button; primary on الأمل; `hj.alert.moveNote` on the card; «كلّمهم» only where the maker has WhatsApp (J5's البدر, w10). J1's maker (الشروق) is e-mail only, so w12 has no «كلّمهم».
+- w13: new chips right after «متأخر» at desk; at 360 they come first (the third is partly cut: the row scrolls); `hj.legend.colours`; the grey chip and tile count grey jobs only (1); reminder label one line at 1366.
+- w14: J5's one e-mail, both causes, `mail.alert.days`, `mail.alert.once`.
+- Averages: a fraction takes the singular everywhere («متوسط ٢٫١ / ٢٫٨ / ٣٫٢ يوم»).
+- New script check: no word or order number breaks across lines. All pictures pass. Context7 was not reachable.
