@@ -4,7 +4,7 @@
 // page the size and boxes of the print PDF (no marks) whose only content is a 1-bit stencil mask painted in CMYK 0 0 0 1 (no RGB or
 // grey, no text, no path, nothing in the bleed, white and transparent areas empty), and Ghostscript's ink coverage reads it as pure
 // K; (2) glossCoverage counts the finish share of the trim; (3) through the API: finish layers (`fin-<pass>-<side>`) are stored after
-// the printed sides with their coveragePct, the admin file route serves the mask as <order>-<product>-<side>_<PASS>.pdf / .png and
+// the printed sides with their coveragePct, the admin file route serves the mask as <order>-<product>-<side>_<nn>_<PASS>.pdf (#340 F3: nn its place in the order of work) / .png and
 // refuses other formats, the printed side's own files are unchanged; (4) a send to a printer always carries each mask PDF once, and
 // the job text has the finishes line (not in "Print areas"); (5) printed-side counts and job cost ignore finish layers; (6) switched
 // off, a normal letterhead order is unchanged. The dashboard's return-check lines are checked by reading admin.js and i18n.js (the
@@ -245,17 +245,17 @@ test('server: stored order, coveragePct, the mask files and their names (_<PASS>
     for (const format of ['pdf', 'gloss-pdf', 'pdf-marks']) {
       const r = await f('fin-raisedfoil-gold-front', format);
       assert.strictEqual(r.status, 200, format);
-      assert.strictEqual(cdOf(r), `${n}-letterhead-front_RAISEDFOIL-GOLD.pdf`, format);
+      assert.strictEqual(cdOf(r), `${n}-letterhead-front_02_RAISEDFOIL-GOLD.pdf`, format);
       assert.strictEqual(pageCount(r.buf), 1);
       assert.ok(!/\bBT\b/.test(r.text) && /ImageMask true/.test(r.text), 'the mask, with no marks or slug');
       assert.ok(r.buf.equals((await f('fin-raisedfoil-gold-front', 'pdf')).buf), 'the same file for every name');
     }
-    assert.strictEqual(cdOf(await f('fin-hotfoil-gold-front', 'gloss-pdf')), `${n}-letterhead-front_HOTFOIL-GOLD.pdf`);
+    assert.strictEqual(cdOf(await f('fin-hotfoil-gold-front', 'gloss-pdf')), `${n}-letterhead-front_03_HOTFOIL-GOLD.pdf`);
     const png = await f('fin-raisedfoil-gold-front', 'png');
     assert.strictEqual(png.status, 200);
-    assert.strictEqual(cdOf(png), `${n}-letterhead-front_RAISEDFOIL-GOLD.png`);
+    assert.strictEqual(cdOf(png), `${n}-letterhead-front_02_RAISEDFOIL-GOLD.png`);
     assert.strictEqual((await sharp(png.buf).metadata()).format, 'png');
-    assert.strictEqual(cdOf(await f('fin-raisedfoil-gold-front')), `${n}-letterhead-front_RAISEDFOIL-GOLD.png`, 'no format: the PNG');
+    assert.strictEqual(cdOf(await f('fin-raisedfoil-gold-front')), `${n}-letterhead-front_02_RAISEDFOIL-GOLD.png`, 'no format: the PNG');
     for (const format of ['tiff', 'svg', 'uv-white', 'preview-pdf']) assert.strictEqual((await f('fin-raisedfoil-gold-front', format)).status, 404, format);
     assert.strictEqual((await f('front', 'gloss-pdf')).status, 404, 'a printed side has no finish mask');
     // The printed front is as before: its crop-marks PDF has its marks and slug (text), and no stencil.
@@ -291,16 +291,17 @@ test('server: sending to a printer: the finishes line in the job text, "Print ar
     const sent = await send('en');
     assert.strictEqual(sent.status, 200, sent.buf.toString());
     const text = decodeURIComponent(new URL(sent.json.whatsappUrl).searchParams.get('text'));
-    assert.match(text, /\*Finishes \(K100 masks\):\* Flat gloss \(Front\) \+ Hot foil, gold \(Front\) · one black K100 mask page per finish \(the file ends with the finish's name, e\.g\. _HOTFOIL-GOLD\), same size and position as the print page · order: print → Flat gloss → Hot foil, gold → cut · no finish within 3 mm of the edges/);
+    // (#340 F3: the order of work, one line each, with each file's ending; the files' rule, the edge band, whose foil.)
+    assert.match(text, /\*Order of work:\*\n1\. Printing\n2\. Flat gloss \(spot UV\): the file ending _02_SPOTUV\n3\. Hot foil, gold \(foil stamping\): the file ending _03_HOTFOIL-GOLD\n4\. Cutting\nFinish files: each is one page, black K100, the same size and position as the print page\. Black = where the finish goes\.\nNo finish within 3 mm of the edges\.\nThe foil is yours: hot gold\./);
     const areas = text.split('\n').find((l) => l.startsWith('*Print areas:*'));
     assert.ok(areas && !/gloss|foil/i.test(areas), areas);
-    assert.ok(text.indexOf('*Finishes (K100 masks)') > 0 && text.indexOf('*Print areas:*') > text.indexOf('*Finishes (K100 masks)'));
+    assert.ok(text.indexOf('*Print areas:*') > 0 && text.indexOf('*Order of work:*') > text.indexOf('*Print areas:*'));
     // A link signed for a finish layer with format gloss-pdf serves the mask.
     const dl = await s.admin(`/api/admin/files/${item.designId}/fin-hotfoil-gold-front?format=gloss-pdf`);
     assert.strictEqual(dl.status, 200);
     assert.match(dl.text, /ImageMask true/);
     const ar = decodeURIComponent(new URL((await send('ar')).json.whatsappUrl).searchParams.get('text'));
-    assert.match(ar, /\*التشطيبات \(ماسكات K100\):\* لمعة مسطّحة \(الأمام\) \+ بصمة فويل ذهبي \(الأمام\) · صفحة ماسك سودا K100 لكل تشطيب/);
+    assert.match(ar, /\*ترتيب الشغل:\*\n١\. الطباعة\n٢\. لمعة مسطّحة \(سبوت يو في\): الملف اللي آخره \u200e_02_SPOTUV\n٣\. بصمة فويل ذهبي \(هوت فويل\): الملف اللي آخره \u200e_03_HOTFOIL-GOLD\n٤\. القص/);
     assert.ok(!/والطي|الكعب/.test(ar), 'letterheads do not fold');
   } finally {
     s.stop();

@@ -734,7 +734,8 @@ if (typeof window !== 'undefined' && window.POD) (async () => {
     // camera-settings tip only for a photo that really could not be read.)
     const later = list.filter((f) => f.kind === 'heicLater').length;
     const tips = {
-      heicLater: () => t('photos.tipHeicLater', { opened: counted('photos.openedN', state.photos.length), later: counted('photos.laterN', later), wait: counted('photos.minutes', state.waitMin || 1) }),
+      heicLater: () => (state.photos.length ? t('photos.tipHeicLater', { opened: counted('photos.openedN', state.photos.length), later: counted('photos.laterN', later), wait: counted('photos.minutes', state.waitMin || 1) })
+        : t('photos.tipHeicLaterNone', { wait: counted('photos.minutes', state.waitMin || 1) })),
       heic: () => t('photos.tipHeic'), notImage: () => t('photos.tipNotImage'), broken: () => t('photos.tipBroken'),
     };
     $('ph-skipped-tips').textContent = ['heicLater', 'heic', 'notImage', 'broken'].filter((k) => kinds.has(k)).map((k) => tips[k]()).join(' ');

@@ -54,7 +54,7 @@ test('lines with numbers join their parts with the page\'s separator, not a fixe
   // The invoice (its own SEP, as the order page and the cart) and the admin's zip uploads.
   const inv = read('js/invoice.js');
   assert.strictEqual(vm.runInNewContext(`${inv.match(/const SEP = \(\) => [^\n]+;/)[0]}\nSEP`, { POD: { lang: 'ar' } })(), '، ');
-  assert.strictEqual((inv.match(/\.filter\(Boolean\)\.join\(SEP\(\)\)/g) || []).length, 3);
+  assert.strictEqual((inv.match(/\.filter\(Boolean\)\.join\(SEP\(\)\)/g) || []).length, 4); // (#340: the paper and pack row too)
   const up = read('js/admin-uploads.js');
   assert.doesNotMatch(up, /join\(' · '\)|<\/strong> · /);
   assert.strictEqual((up.match(/join\(POD\.sep\(\)\)/g) || []).length, 5);

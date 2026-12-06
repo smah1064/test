@@ -33,7 +33,7 @@ test('#146: a 32-page booklet\'s email line counts its pages in both languages; 
   assert.strictEqual(notify.itemLine(shirt, 'ar'), 'تيشيرت، أبيض، L، الأمام + الضهر');
   // The customer's pages (cart, order page, invoice) all go through POD.sidesText, with no list of their own.
   for (const f of ['cart.html', 'order.html', 'js/invoice.js']) {
-    assert.match(read(f), /POD\.sidesText\(item\.sides\)/, f);
+    assert.match(read(f), /POD\.sidesText\((item\.sides|printedSides\(item\))\)/, f); // (#340: the cart leaves out the finish layers)
     assert.doesNotMatch(read(f), /sides\.map\([^)]*name[^)]*\)\.join\(' \+ '\)/, f);
   }
 });

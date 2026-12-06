@@ -18,6 +18,7 @@ const { PRODUCTS } = require('./products');
 const { threadName } = require('./embroidery');
 const calendarGrid = require('./calendar-grid');
 const gloss = require('./gloss'); // ed: raised gloss (#306): the printer's gloss line (gloss.jobText)
+const finishWork = require('./finish-work'); // (#340 F3: the order of work, in place of the one finishes line)
 
 const LINK_DAYS = 30;
 // (The same pattern as src/app.js: an address that can receive mail.)
@@ -110,6 +111,20 @@ function cleanHouse(input) {
 }
 
 // ---------- The message ----------
+/**
+ * #373 (Management, 6 Dec 2026): steps in a row done at one place, in one message: «المرحلتين ١ و٢ من ٢: DTG وبعدها
+ * تطريز، دفعة أ.», and that the pieces come back once, after the last of them.
+ */
+function stageWith(x, lang) {
+  const all = [{ n: x.n, method: x.method }, ...x.with];
+  if (lang === 'ar') {
+    const ns = all.map((s) => digits(s.n, 'ar')).join(' و');
+    return `🔁 ${all.length === 2 ? 'المرحلتين' : 'المراحل'} ${ns} من ${digits(x.of, 'ar')}: ${all.map((s) => s.method).join(' وبعدها ')}${x.part ? `، دفعة ${x.part}` : ''}. اعملوا المراحل دي ورا بعض عندكم، والقطع ترجع لنا مرة واحدة بعد آخر مرحلة.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`;
+  }
+  const ns = all.length === 2 ? `${all[0].n} and ${all[1].n}` : `${all.slice(0, -1).map((s) => s.n).join(', ')} and ${all[all.length - 1].n}`;
+  return `🔁 Steps ${ns} of ${x.of}: ${all.map((s) => s.method).join(', then ')}${x.part ? `, part ${x.part}` : ''}. Please do these steps one after the other at your place; the pieces come back to us once, after the last one.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`;
+}
+
 const T = {
   en: {
     dir: 'ltr', hello: (n) => `Hello ${n},`, intro: 'Please print the following job for ebda3:',
@@ -123,7 +138,10 @@ const T = {
     express: (d) => `⚡ Express order: the customer expects it by ${d}`,
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
     due: (d) => `📅 Needed ready by: ${d}`,
-    stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
+    stage: (x) => (x.with && x.with.length ? stageWith(x, 'en')
+      : `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`),
+    // (#373: steps in a row at one place: one finished piece as the sample, after all of them.)
+    sampleAll: '🧪 Sample first: make ONE piece through all these steps and send us a photo of the finished piece. Make the rest only after we confirm.',
     // (#337 R3: a remake, only these pieces, why, and at whose cost.)
     redo: (list) => `🔁 Remake of a job made before, not a new order.${list ? ' Only these pieces:' : ''}`,
     redoWhy: (r) => `What was wrong: ${r}`, redoFree: 'At your cost, as agreed: no new charge.',
@@ -149,7 +167,9 @@ const T = {
     express: (d) => `⚡ طلب سريع: لازم يوصل للعميل لحد ${d}`,
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
     due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
-    stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
+    stage: (x) => (x.with && x.with.length ? stageWith(x, 'ar')
+      : `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`),
+    sampleAll: '🧪 عينة الأول: اعملوا قطعة واحدة بس بكل المراحل دي وابعتولنا صورتها خلصانة، والباقي يتعمل بعد ما نأكد عليكم.',
     redo: (list) => `🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد.${list ? ' القطع دي بس:' : ''}`,
     redoWhy: (r) => `المشكلة: ${r}`, redoFree: 'على حسابكم زي ما اتفقنا: من غير حساب جديد.',
     redoNames: (x) => `📋 الأسماء اللي تتعاد بس (${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}): ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}.`,
@@ -277,6 +297,8 @@ function quantityText(item, lang) {
   const n = given ? lines.reduce((k, l) => k + qtyOf(l), 0) : item.copies || 1;
   if (!counted) return countDigits(n, lang);
   const each = perPack(lines[0]);
+  // (#380: a size of one copy (a wall calendar, a booklet «× نسخة واحدة») is no pack: «نسختين», not «باكوين، كل باكو ١».)
+  if (each === 1 && lines.every((l) => perPack(l) === 1)) return countText(total, unit(lines[0]), lang);
   const packsText = lang === 'ar'
     ? (n === 1 ? `${countText(1, 'pack', lang)} فيه ${countDigits(each, lang)}` : `${countText(n, 'pack', lang)}، كل باكو ${countDigits(each, lang)}`)
     : `${countText(n, 'pack', lang)} of ${each.toLocaleString('en-US')}`;
@@ -297,6 +319,8 @@ function packCountText(item, lang) {
   if (!lines.length || new Set(lines.map((l) => perPack(l))).size !== 1 || !perPack(lines[0])) return null;
   const unit = (((sizeOf(lines[0]) || {}).unit || (lines[0].size && lines[0].size.unit)) === 'piece') ? 'piece' : 'copy';
   const n = lines.reduce((k, l) => k + (Number(l.qty) || 0), 0);
+  // (#380: one copy a "pack": the copies only, «نسختين».)
+  if (perPack(lines[0]) === 1) return countText(n, unit, lang);
   return `${countText(n, 'pack', lang)} (${countText(n * perPack(lines[0]), unit, lang)})`;
 }
 const packCount = (item) => { const en = packCountText(item, 'en'); return en ? { en, ar: packCountText(item, 'ar') } : null; };
@@ -399,12 +423,23 @@ function jobLines(order, item, design, lang) {
       : colourSize(item.color, item.size, lang)],
     [t.method, methodName(item, lang)],
     [t.options, optionsText(design, lang)],
-    [t.gloss, gloss.jobText(design, lang, { pick, digits, next: t.next })], // ed: raised gloss (#306): the printer's gloss line, only when the design has gloss sides
+    // (#340 F3: the finishes are told in their own block, finishLines below, in the order of work.)
     [t.mirror, printsMirrored(item) ? t.mirrored : ''],
     [t.threads, threadsText(item, design, lang)],
     ...(sides ? [[t.sides, sides]] : []),
     [t.qty, quantityText(item, lang)],
   ].filter(([, v]) => v);
+}
+
+/**
+ * #340 F3 (the dashboard's build file 4.5): the order of work of an item with finishes, its files' endings, the files' rule, the
+ * edge band and whose foil it is; on the black card, the paper and who brings the card. [] without finishes.
+ */
+function finishLines(item, design, lang) {
+  if (!design || !(design.sides || []).some((sd) => sd && sd.process === 'finish')) return [];
+  const per = (item && item.size && Number(item.size.copies)) || 1;
+  const cards = per * ((item && Number(item.copies)) || 1);
+  return finishWork.messageLines(design, lang, { digits, card: item && item.blanksOurs ? 'ours' : item && item.blanksOurs === false ? 'theirs' : null, cards });
 }
 
 /**
@@ -427,13 +462,14 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     t.intro,
     '',
     ...(isExpress(order) ? [`*${t.express(dayText(order.delivery.by, lang))}*`, ''] : []),
-    ...(wantsSample(item) ? [`*${t.sample}*`, ''] : []),
+    ...(wantsSample(item) ? [`*${stage && stage.with ? t.sampleAll : t.sample}*`, ''] : []),
     // The day agreed with the printing house («عند المطابع والورش»: typed when sending, Management 30 Nov).
     ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
     // (One step of a job split between printers and workshops: which, Management 30 Nov.)
     ...(stage ? [`*${t.stage(stage)}*`, ...(stage.names ? [`*${t.names(stage.names)}*`] : []), ''] : []),
     ...(rm.head ? [`*${rm.head}*`] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
+    ...((fl) => (fl.length ? ['', ...fl.map((l, i) => (i === 0 || /^(ترتيب الشغل:|Order of work:)$/.test(l) ? `*${l}*` : l))] : []))(finishLines(item, design, lang)),
     ...(rm.ticks ? [`*${rm.ticks}*`] : []),
     ...(rm.why ? [rm.why] : []),
     ...(rm.free ? [`*${rm.free}*`] : []),
@@ -466,6 +502,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
     ...(p.stage ? [`${t.stage(p.stage)}`, ...(p.stage.names ? [t.names(p.stage.names)] : [])] : []),
     ...((rm) => (rm.head ? [`*${rm.head}*`] : []))(remakeLines(p.item, house, lang)), // (#337 R3: inside its own piece)
     ...jobLines(orderOf(p), p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
+    ...finishLines(p.item, p.design, lang),
     ...((rm) => [...(rm.ticks ? [`*${rm.ticks}*`] : []), ...(rm.why ? [rm.why] : []), ...(rm.free ? [`*${rm.free}*`] : [])])(remakeLines(p.item, house, lang)),
     `*${t.files}:*`,
     ...p.files.map((f) => `• ${f.label}: ${f.url}`),
@@ -521,12 +558,13 @@ function emailBody({ house, order, item, design, files, note, lang, expires, att
   const html = `<div dir="${t.dir}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111">
 <p>${esc(t.hello(house.name))}</p><p>${esc(t.intro)}</p>
 ${isExpress(order) ? `<p style="background:#fff3bf;color:#7a5800;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.express(dayText(order.delivery.by, lang)))}</p>` : ''}
-${wantsSample(item) ? `<p style="background:#e7f5ff;color:#0b4f71;padding:6px 10px;border-radius:6px;font-weight:700">${esc(t.sample)}</p>` : ''}
+${wantsSample(item) ? `<p style="background:#e7f5ff;color:#0b4f71;padding:6px 10px;border-radius:6px;font-weight:700">${esc(stage && stage.with ? t.sampleAll : t.sample)}</p>` : ''}
 ${due ? `<p style="font-weight:700">${esc(t.due(dayText(due, lang)))}</p>` : ''}
 ${stage ? `<p style="font-weight:700">${esc(t.stage(stage))}</p>` : ''}
 ${stage && stage.names ? `<p style="font-weight:700">${esc(t.names(stage.names))}</p>` : ''}
 ${rmE.head ? `<p style="font-weight:700">${esc(rmE.head)}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
+${((fl) => (fl.length ? `<p style="margin:0 0 14px">${fl.map((l) => esc(l)).join('<br>')}</p>` : ''))(finishLines(item, design, lang))}
 ${rmE.ticks ? `<p style="font-weight:700">${esc(rmE.ticks)}</p>` : ''}${rmE.why ? `<p>${esc(rmE.why)}</p>` : ''}${rmE.free ? `<p style="font-weight:700">${esc(rmE.free)}</p>` : ''}
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
@@ -534,11 +572,12 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
   const text = [
     t.hello(house.name), t.intro, '',
     ...(isExpress(order) ? [t.express(dayText(order.delivery.by, lang)), ''] : []),
-    ...(wantsSample(item) ? [t.sample, ''] : []),
+    ...(wantsSample(item) ? [stage && stage.with ? t.sampleAll : t.sample, ''] : []),
     ...(due ? [t.due(dayText(due, lang)), ''] : []),
     ...(stage ? [t.stage(stage), ...(stage.names ? [t.names(stage.names)] : []), ''] : []),
     ...(rmE.head ? [rmE.head] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
+    ...((fl) => (fl.length ? ['', ...fl] : []))(finishLines(item, design, lang)),
     ...(rmE.ticks ? [rmE.ticks] : []), ...(rmE.why ? [rmE.why] : []), ...(rmE.free ? [rmE.free] : []),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,

@@ -205,41 +205,44 @@ const fl = (pass, extra) => ({ id: `fin-${pass}-front`, name: F.passName(pass), 
 const printed = { id: 'front', name: { en: 'Front', ar: 'الأمام' }, widthIn: 8.27, heightIn: 11.69, bleedIn: 0 };
 const OUT = { id: 'front', name: { en: 'Outside', ar: 'من بره' }, widthIn: 17.32, heightIn: 12.2, bleedIn: 0.12 };
 
-test('job text: a folder with flat gloss and hot foil names both, the lamination, the cut and fold and the spine band', () => {
+// (#340 F3, the dashboard's build file 4.5: the one finishes line became the order of work, one numbered line per step with each
+// file's ending; these three checks read that block.)
+test('job text: a folder with flat gloss and hot foil: the order of work with the lamination, cutting and folding and the fold band', () => {
   const d = { productId: 'folders', sides: [OUT, fl('hotfoil-gold', { widthIn: 17.32 }), fl('spotuv', { widthIn: 17.32 })] };
   const en = lines(d, 'en');
-  assert.match(en, /Flat gloss \(Outside\) \+ Hot foil, gold \(Outside\) · one black K100 mask page per finish \(the file ends with the finish's name, e\.g\. _HOTFOIL-GOLD\), same size and position as the print page · order: print → matte lamination → Flat gloss → Hot foil, gold → cut and fold · no finish within 3 mm of the edges or 6 mm of the spine folds/);
+  assert.match(en, /\*Order of work:\*\n1\. Printing\n2\. Matte lamination\n3\. Flat gloss \(spot UV\): the file ending _03_SPOTUV\n4\. Hot foil, gold \(foil stamping\): the file ending _04_HOTFOIL-GOLD\n5\. Cutting and folding\nFinish files: each is one page, black K100, the same size and position as the print page\. Black = where the finish goes\.\nNo finish within 3 mm of the edges, or on the fold\.\nThe foil is yours: hot gold\./);
   assert.doesNotMatch(en, /50 µm|standard height/, 'the #306 height text is gone');
   const ar = lines(d, 'ar');
-  assert.match(ar, /لمعة مسطّحة \(من بره\) \+ بصمة فويل ذهبي \(من بره\) · صفحة ماسك سودا K100 لكل تشطيب \(الملف آخره اسم التشطيب، زي _HOTFOIL-GOLD\)، بنفس مقاس ومكان صفحة الطباعة · الترتيب: طباعة ← سلوفان مط ← لمعة مسطّحة ← بصمة فويل ذهبي ← القص والطي · مفيش تشطيب أقرب من ٣ مم من الحواف ولا أقرب من ٦ مم من خطوط الكعب/);
+  assert.match(ar, /\*ترتيب الشغل:\*\n١\. الطباعة\n٢\. السلوفان المط\n٣\. لمعة مسطّحة \(سبوت يو في\): الملف اللي آخره ‎_03_SPOTUV\n٤\. بصمة فويل ذهبي \(هوت فويل\): الملف اللي آخره ‎_04_HOTFOIL-GOLD\n٥\. التقطيع والتطبيق\n.*\nمن غير تشطيب في آخر ٣ مم من الحواف، ولا على الطيّة\./);
   const areas = en.split('\n').find((l) => l.startsWith('*Print areas:*'));
   assert.ok(areas && !/finish|gloss|foil/i.test(areas), areas);
   // Hot foil alone on a folder needs no lamination.
   assert.doesNotMatch(lines({ productId: 'folders', sides: [OUT, fl('hotfoil-gold')] }, 'en'), /lamination/);
 });
 
-test('job text: a letterhead with hot foil has no lamination, no spine band and no fold', () => {
+test('job text: a letterhead with hot foil has no lamination, no fold band and plain cutting', () => {
   const d = { productId: 'letterhead', sides: [printed, fl('hotfoil-gold')] };
   const en = lines(d, 'en');
-  assert.match(en, /Hot foil, gold \(Front\) · one black K100 mask page per finish .* · order: print → Hot foil, gold → cut · no finish within 3 mm of the edges$/m);
+  assert.match(en, /\*Order of work:\*\n1\. Printing\n2\. Hot foil, gold \(foil stamping\): the file ending _02_HOTFOIL-GOLD\n3\. Cutting\n.*\nNo finish within 3 mm of the edges\.$/m);
   assert.doesNotMatch(en, /lamination|spine|fold/);
   const ar = lines(d, 'ar');
-  assert.match(ar, /بصمة فويل ذهبي \(الأمام\) · .* · الترتيب: طباعة ← بصمة فويل ذهبي ← القص · مفيش تشطيب أقرب من ٣ مم من الحواف$/m);
-  assert.doesNotMatch(ar, /سلوفان|الطي|الكعب/);
+  assert.match(ar, /١\. الطباعة\n٢\. بصمة فويل ذهبي \(هوت فويل\): الملف اللي آخره ‎_02_HOTFOIL-GOLD\n٣\. القص\n/);
+  assert.doesNotMatch(ar, /سلوفان|الطيّة|الكعب/);
   // Flat gloss on a letterhead: still no lamination (the product has none).
   assert.doesNotMatch(lines({ productId: 'letterhead', sides: [printed, fl('spotuv')] }, 'en'), /lamination/);
-  // No finish layer: no line.
-  assert.doesNotMatch(lines({ productId: 'letterhead', sides: [printed] }, 'en'), /K100|finish/i);
+  // No finish layer: no block.
+  assert.doesNotMatch(lines({ productId: 'letterhead', sides: [printed] }, 'en'), /K100|finish|Order of work/i);
 });
 
-test('job text: the black card says "no print: black card"; the passes are in the order of the passes', () => {
+test('job text: the black card says so and has no printing step; the passes are in the order of the passes', () => {
   const d = { productId: 'folders', sides: [{ ...OUT, ink: false }, fl('raisedgloss', { widthIn: 17.32 }), fl('hotfoil-white', { widthIn: 17.32 })] };
   const en = lines(d, 'en');
-  assert.match(en, /order: no print: black card → matte lamination → 3D raised gloss → Hot foil, white → cut and fold/);
-  assert.match(lines(d, 'ar'), /الترتيب: من غير طباعة: كارت أسود ← سلوفان مط ← لمعة بارزة 3D ← بصمة فويل أبيض ← القص والطي/);
+  assert.match(en, /\*Paper: real black card \(not black printed on white\)\. No printing and no ink\.\*\n/);
+  assert.match(en, /\*Order of work:\*\n1\. Matte lamination\n2\. 3D raised gloss \(raised spot UV\): the file ending _02_RAISEDGLOSS\n3\. Hot foil, white \(foil stamping\): the file ending _03_HOTFOIL-WHITE\n4\. Cutting and folding: the file “The whole piece, flat”/);
+  assert.match(lines(d, 'ar'), /١\. السلوفان المط\n٢\. لمعة بارزة 3D \(سبوت يو في بارز\): الملف اللي آخره ‎_02_RAISEDGLOSS\n٣\. بصمة فويل أبيض \(هوت فويل\): الملف اللي آخره ‎_03_HOTFOIL-WHITE\n٤\. التقطيع والتطبيق/);
   // Stored in another order, told in the order of the passes.
   const swapped = { productId: 'letterhead', sides: [printed, fl('hotfoil-gold'), fl('raisedfoil-silver'), fl('spotuv')] };
-  assert.match(lines(swapped, 'en'), /Flat gloss \(Front\) \+ Raised foil, silver \(Front\) \+ Hot foil, gold \(Front\) ·/);
+  assert.match(lines(swapped, 'en'), /2\. Flat gloss \(spot UV\): the file ending _02_SPOTUV\n3\. Raised foil, silver \(3D foil\): the file ending _03_RAISEDFOIL-SILVER\n4\. Hot foil, gold \(foil stamping\): the file ending _04_HOTFOIL-GOLD/);
 });
 
 test('business cards and folded cards have no gloss option at all, switched on or off, and a gloss choice sent by hand is ignored (#340)', { timeout: 180000 }, async () => {

@@ -448,6 +448,8 @@ const MESSAGES = {
   jobMoved: { en: 'Someone else moved this job meanwhile: the list is up to date now.', ar: 'حد تاني غيّر حالة الشغلانة دي في نفس الوقت: القايمة اتحدّثت.' },
   planJob: { en: 'Choose which part of which step to send.', ar: 'اختار أنهي دفعة من أنهي مرحلة هتتبعت.' },
   planBefore: { en: 'The step before has to come back to us and be checked first.', ar: 'المرحلة اللي قبلها لازم ترجع عندنا وتتفحص الأول.' },
+  finishApprove: { en: 'Tick the second box to approve the finishes.', ar: 'علّم على المربع التاني علشان توافق على التشطيبات.' },
+  planWith: { en: 'The steps going with it have to be the next ones of its part, in order, each still to be sent. Open the plan again.', ar: 'المراحل اللي رايحة معاها لازم تكون اللي بعدها لنفس الدفعة، بالترتيب، ولسه ما اتبعتتش. افتح الخطة تاني.' },
   planNotDone: { en: 'Not every part of every step is back and checked yet.', ar: 'لسه فيه دفعات أو مراحل ما رجعتش أو ما اتفحصتش.' },
   // No printing in house (Management, 3 Dec 2026, #240): a made item is done only when it is back and checked.
   // wh: count first (W-103, card 25): the check waits for the storekeeper's count of our blanks.
@@ -461,6 +463,7 @@ const MESSAGES = {
   planParts: { en: 'Check the parts: whole numbers, each line once.', ar: 'راجع الدفعات: أرقام صحيحة، وكل سطر مرة واحدة.' },
   planPartEmpty: { en: 'Each part needs at least one piece.', ar: 'كل دفعة لازم يكون فيها قطعة واحدة على الأقل.' },
   planSplit: { en: 'The parts must add up to the quantity exactly.', ar: 'مجموع الدفعات لازم يساوي الكمية بالظبط.' },
+  planStepMethod: { en: 'One of the steps has a method this product can’t be made with (e.g. embroidery on a mug). Choose one of its own methods.', ar: 'فيه مرحلة نوعها مينفعش مع المنتج ده (زي تطريز على مج). اختار نوع من أنواعه.' },
   planSteps: { en: 'Each step needs its method and at least one part of the design.', ar: 'كل مرحلة محتاجة نوعها وجزء واحد من التصميم على الأقل.' },
   staffProtected: { en: 'This Management account is protected: it can\'t be changed, turned off or removed from the dashboard.', ar: 'حساب الإدارة ده محمي: ما ينفعش يتعدل أو يتوقف أو يتشال من لوحة التحكم.' },
   houseDue: { en: 'Choose the day the printer or workshop agreed to have it ready.', ar: 'اختار اليوم اللي المطبعة أو الورشة اتفقت إن الشغلانة تبقى جاهزة فيه.' },

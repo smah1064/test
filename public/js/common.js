@@ -138,7 +138,8 @@
   // with several items (the cart, an order, a proof) asks per item with tMade. Printed products keep their words.
   const MADE_PROCESSES = ['engrave', 'lasercut', 'cnc'];
   /** True for a product, an item or a process name that is made, not printed. */
-  const isMade = (x) => MADE_PROCESSES.includes(typeof x === 'string' ? x : (x && x.process) || '');
+  // (#340: a folder on the real black card is made too: nothing is printed on it, its finishes are foil and gloss.)
+  const isMade = (x) => MADE_PROCESSES.includes(typeof x === 'string' ? x : (x && x.process) || '') || Boolean(x && typeof x === 'object' && x.color && x.color.id === 'blackcard');
   let madeMode = false;
   /** The wording for one product: made (true) or printed (false). The texts already on the page change. */
   function setMade(on) {

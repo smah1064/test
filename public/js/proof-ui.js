@@ -9,7 +9,32 @@
   const cm = (inches) => POD.num(Math.round(inches * 2.54 * 10) / 10);
   // An engraved, laser-cut or CNC piece is made, not printed: its proof takes the '.make' wording of a text, per proof,
   // as the cart lists printed and made items together (QA #99, L-4a: «اللي هيتطبع» under an engraved lantern).
-  const tm = (proof, key, params) => POD.tMade(key, params, (proof && proof.process) || '');
+  // (#340: the proof itself, so a folder on the real black card takes the made words too: POD.isMade reads its colour.)
+  const tm = (proof, key, params) => POD.tMade(key, params, proof || '');
+  const FL = () => window.POD_FINISH_LIST || null; // public/js/finish-list.js (#340): the one list of finishes
+
+  /**
+   * #340: the finishes on this proof, one line per pass ({ pass, name }), from its sides' `finishes` (the server's order of the
+   * passes; a pass on two sides is listed once). [] without finishes.
+   */
+  function finishLines(proof) {
+    const seen = new Map();
+    for (const s of (proof && Array.isArray(proof.sides) ? proof.sides : [])) {
+      for (const f of (Array.isArray(s.finishes) ? s.finishes : [])) if (f && f.pass && !seen.has(f.pass)) seen.set(f.pass, { pass: f.pass, name: f.name });
+    }
+    return [...seen.values()];
+  }
+  /** A folder on the real black card (#340): nothing printed on it, its finishes are foil and gloss. */
+  const blackCard = (proof) => Boolean(proof && proof.color && proof.color.id === 'blackcard');
+  /**
+   * Does this folder use the matte lamination for its finishes (#340, question 28: its price inside the finish's)? The server's
+   * `lamination` when it sends it; else the rule it enforces: on folders flat gloss, 3D raised gloss and raised foil need it.
+   */
+  function finishLam(proof, lines) {
+    if (!lines.length || !proof.product || proof.product.id !== 'folders') return false;
+    if (proof.lamination != null) return (proof.lamination && proof.lamination.id ? proof.lamination.id : proof.lamination) === 'matte';
+    return lines.some((l) => /^(spotuv|raisedgloss|raisedfoil)/.test(l.pass));
+  }
 
   /** Total pieces: copies, or the sum of the colour/size lines, else 1. */
   function pieces(proof) {
@@ -107,8 +132,8 @@
       <div class="pf-box pf-${status}" role="group" aria-label="${esc(t('proof.checks'))}">
         ${icon(status)}
         <div>
-          <strong class="pf-head">${esc(POD.tMade('proof.st.' + status, null, proof.process || ''))}</strong>
-          ${status === 'pass' && !problems.length ? `<p>${esc(POD.tMade(lead, null, proof.process || ''))}</p>` : `<p>${esc(POD.tMade(lead, null, proof.process || ''))}</p>${list(problems)}`}
+          <strong class="pf-head">${esc(POD.tMade('proof.st.' + status, null, proof))}</strong>
+          ${status === 'pass' && !problems.length ? `<p>${esc(POD.tMade(lead, null, proof))}</p>` : `<p>${esc(POD.tMade(lead, null, proof))}</p>${list(problems)}`}
           ${list(infos)}
           ${status === 'fail' && review ? `<p class="pf-review-line">${esc(tm(proof, 'proof.review'))} ${reviewWhy(proof.review, proof)}</p>` : ''}
         </div>
@@ -143,9 +168,24 @@
     // Embroidered chest with a printed back: both ways are listed.
     const procs = [...new Set([proof.method === 'embroidery' ? 'embroidery' : proof.process, ...(proof.sides || []).map((s) => s.process)].filter(Boolean))]
       .map((p) => 'proof.process.' + p).filter((k) => t(k) !== k);
-    if (procs.length) rows.push([tm(proof, 'proof.method'), esc(procs.map((k) => t(k)).join(' + '))]);
+    // (#340: the black card is not printed: «تشطيبات على كارت أسود».)
+    if (blackCard(proof)) rows.push([tm(proof, 'proof.method'), esc(t('fin.p.blackMethod'))]);
+    else if (procs.length) rows.push([tm(proof, 'proof.method'), esc(procs.map((k) => t(k)).join(' + '))]);
     rows.push(...GP.summaryRows(proof)); // ed: raised gloss (#306): the choice and lamination rows (none without gloss)
-    return `<dl class="proof-spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
+    // #340 (part 6): the finishes she signs for, every one, never folded, in a row across the full width; on a folder its matte
+    // lamination, «داخل في السعر».
+    const fins = finishLines(proof);
+    if (fins.length && finishLam(proof, fins)) rows.push([t('fin.p.lam'), esc(t('fin.p.lamValue'))]);
+    const list = fins.length && FL() ? FL().html(fins, { fold: false, price: false }) : '';
+    const wide = list ? `<div class="proof-fin-row" data-proof-finishes><dt>${esc(t('fin.p.words'))}</dt><dd>${list}</dd></div>` : '';
+    return `<dl class="proof-spec">${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}${wide}</dl>`;
+  }
+  /** #340: under the summary, the guide line of a proof with finishes and, on the black card, what it is. */
+  function finishNotes(proof) {
+    const out = [];
+    if (blackCard(proof)) out.push(`<p class="proof-fin-note" data-proof-black-note>${esc(t('fin.p.blackNote'))}</p>`);
+    if (finishLines(proof).length) out.push(`<p class="proof-fin-note" data-proof-fin-note>${esc(t('fin.p.pvNote'))}</p>`);
+    return out.join('');
   }
 
   /*
@@ -288,6 +328,7 @@
           ${specHtml(proof)}
           ${/* (Only once there is a second version: «النسخة ١» alone told the customer nothing. Owner, 30 Nov.) */ ''}${Number(proof.version) > 1 ? `<span class="proof-ver">${esc(t('proof.version', { v: POD.num(proof.version) }))}</span>` : ''}
         </div>
+        ${finishNotes(proof)}
         ${checksHtml(proof)}
         ${pages ? pagesHtml(pages) : `
           <h4 class="proof-h">${esc(tm(proof, 'proof.sides'))}</h4>
@@ -302,5 +343,5 @@
     return `<p class="proof-screen-note">${icon('info')}<span>${esc(POD.tMade('proof.screenNote', null, Boolean(made)))}${printColours ? ` ${esc(POD.tMade('proof.printColoursNote', null, Boolean(made)))}` : ''}</span></p>`;
   }
 
-  window.PODProof = { html, screenNote, checksHtml, pieces };
+  window.PODProof = { html, screenNote, checksHtml, pieces, finishLines };
 })();

@@ -38,6 +38,11 @@ Object.assign(window.POD_STRINGS, {
     '{opened} added. Too many iPhone photos were opened at once: add the other {later} again in {wait}.',
     'اتضاف {opened}. اتفتح صور آيفون كتير مرة واحدة: ضيف الباقي ({later}) تاني بعد {wait}.',
   ],
+  // (#362 re-test: none went in: not «اتضاف ٠ صورة … ضيف الباقي».)
+  'photos.tipHeicLaterNone': [
+    'No photos were added: too many iPhone photos were opened at once. Add them again in {wait}.',
+    'مااتضافتش ولا صورة: اتفتح صور آيفون كتير مرة واحدة. ضيفهم تاني بعد {wait}.',
+  ],
   'photos.openedN.one': ['1 photo', 'صورة واحدة'],
   'photos.openedN.two': ['2 photos', 'صورتين'],
   'photos.openedN.few': ['{n} photos', '{n} صور'],

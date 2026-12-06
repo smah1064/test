@@ -342,7 +342,8 @@
   const photosList = (prints) => tk('photosList', { list: (prints || []).map((p) => num(p.n) + (Number(p.copies) > 1 ? ` (${counted(Number(p.copies), 'copies')})` : '')).join(lang() === 'ar' ? '، ' : ', ') });
   /** «منى سامي، يوسف عادل» (the first `max`, then «و{n} كمان») from [{ i, name }]. */
   const namesList = (rows, max = 3) => {
-    const list = (rows || []).slice(0, max).map((r) => r.name || tk('rowNo', { n: num(r.i + 1) }));
+    // (#378: each name isolated, so Arabic names keep their order inside an English line.)
+    const list = (rows || []).slice(0, max).map((r) => `\u2068${r.name || tk('rowNo', { n: num(r.i + 1) })}\u2069`);
     const more = (rows || []).length - list.length;
     return list.join(lang() === 'ar' ? '، ' : ', ') + (more > 0 ? `${lang() === 'ar' ? ' ' : ', '}${tk('andMore', { n: num(more) })}` : '');
   };
