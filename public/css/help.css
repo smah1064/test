@@ -175,3 +175,16 @@ html:has(dialog.help-sheet[open]) { overflow: hidden; }
   .help-sheet .help-pieces .ask-pieces .ap-of { display: inline; min-width: 0; text-align: start; }
   .help-sheet .help-pieces .ask-pieces .ap-rows { max-width: 380px; }
 }
+/* #337 card R2 (Management, 5 Dec 2026): a names list or a photo set: the tick list «أنهي أسماء / صور فيها المشكلة؟» in the same
+   field (css/ask-pieces.css, the approved mock's "==== R2"). Unlike the counters, its rows box scrolls by itself, at most 50vh
+   (ruling 18 a), so the search, «كلهم فيهم المشكلة», the line «اخترت …» and «ابعت لإبداع» stay reachable with 1,000 names; it
+   is as wide as the sheet; a row's details sit under its name. Tokens and logical properties only. */
+.help-sheet .help-ticks .ask-pieces .ap-search { margin: 0 0 8px; }
+.help-sheet .help-ticks .ask-pieces .ap-chosen { margin: 0 0 8px; }
+.help-sheet .help-ticks .ask-pieces .ap-chosen[hidden], .help-sheet .help-ticks .ask-pieces .ap-clear[hidden] { display: none; }
+.help-sheet .help-ticks .ask-pieces .ap-rows { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; max-width: none; }
+.help-sheet .help-ticks .ask-pieces .ap-tick .ap-line { display: block; }
+.help-sheet .help-ticks .ask-pieces .ap-tick .ap-of { display: block; text-align: start; }
+/* (her names list on its way: the box, empty; it could not be read: the sentence in the field's place) */
+.help-sheet .help-ticks .ask-pieces .ap-wait { min-height: 88px; background: var(--bg); }
+.help-sheet .help-ticks .ask-pieces .ap-gone { margin: 0 0 8px; }

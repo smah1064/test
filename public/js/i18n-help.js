@@ -128,6 +128,9 @@
     'track.now.againMakingMany': ['Your new pieces are being made ({pieces})', 'القطع الجديدة بتتعمل ({pieces})'],
     'track.now.againReadyMany': ['Your new pieces are made: they ship soon', 'القطع الجديدة اتعملت وهتتشحن قريب'],
     'track.now.againShippedMany': ['Your new pieces have shipped', 'القطع الجديدة اتشحنت'],
+    // #337 card R2 (Management, 5 Dec 2026): a names list or a photo set: she ticks which names or photos have the problem.
+    // The tick list's own words are `ticks.*` in js/i18n.js (Management's step reads them too); this one is her sheet's.
+    'help.namesGone': ["We couldn't open the names list. Try again.", 'معرفناش نفتح قائمة الأسماء. حاول تاني.'],
   });
 
   const KINDS = ['print', 'damaged', 'wrong', 'missing', 'other'];
@@ -168,10 +171,13 @@
     return STEPS.map((step, i) => ({ step, at: i <= reached ? at[i] || null : null, done: i <= reached, current: i === reached }));
   }
   /** What the new report's form still needs: a string key for the message, or null when it can be sent. */
-  function check({ itemCount, itemId, kind, note, item = null, pieces = null }) {
+  function check({ itemCount, itemId, kind, note, item = null, pieces = null, ticked = null }) {
     if (itemCount > 0 && idOf(itemId) == null) return 'help.pickItem';
     // (#337: an item of several pieces says how many have the problem: at least one.)
     if (item && takesPieces(item) && !(piecesCount(pieces) > 0)) return 'help.piecesNeeded';
+    // (#337 R2: a names list or a photo set says which names or photos: at least one.)
+    const tk = item ? ticksKind(item) : null;
+    if (tk && !(Number(ticked) > 0)) return tk === 'photos' ? 'ticks.pickPhotos' : 'ticks.pickNames';
     if (!KINDS.includes(kind)) return 'help.pickKind';
     if (kind === 'other' && !String(note || '').trim()) return 'help.noteNeeded';
     return null;
@@ -256,11 +262,105 @@
     if (single && !lines.every((l) => l.pack)) return window.AskPieces.listText(lines.map((l) => ({ ...l, color: null, size: null })), { of: lines[0].of });
     return window.AskPieces.listText(lines);
   }
-  /** A remake of several pieces named by Management (`again.pieces`); a report from before #337 has none: today's words. */
-  const manyOf = (a) => Boolean(a && Array.isArray(a.pieces) && a.pieces.length && Number(a.count) > 1);
-  const picked = (a) => Boolean(a && Array.isArray(a.pieces) && a.pieces.length);
-  /** «قطعتين» / «٣ قطع» (the dual: QA of the note), or packs «باكوين». */
+  // ---------- #337 card R2: names lists and photo sets (Management, 5 Dec 2026; approved build note, card R2 parts 2 and 3) ----------
+  const hasArabic = (s) => /[؀-ۿ]/.test(String(s == null ? '' : s));
+  /** Which ticks her form asks for (as src/remake-ticks.js `kindOf`): 'names' (a names list of more than one row), 'photos' (a photo set of more than one print), or null. */
+  function ticksKind(item) {
+    if (!item) return null;
+    if (item.merge) return (Number(item.merge.count) || 0) > 1 ? 'names' : null;
+    if (item.kind === 'photoset' && Array.isArray(item.photos)) return item.photos.reduce((n, p) => n + (Number(p && p.copies) || 1), 0) > 1 ? 'photos' : null;
+    return null;
+  }
+  const sizeWords = (z) => (z && z.label != null ? (typeof z.label === 'object' ? [z.label.en, z.label.ar] : [z.label]) : []).concat(z && z.id != null ? [z.id] : []).map((v) => String(v == null ? '' : v).trim().toLowerCase()).filter(Boolean);
+  /** A names row's pack in words («١٠٠ كارت»: a ticked name is its whole pack), or '' when the list has no pack size. */
+  function packWordsOf(item, sizeCell) {
+    const { tr } = window.POD;
+    const q = qLines(item);
+    const cell = String(sizeCell == null ? '' : sizeCell).trim().toLowerCase();
+    if (cell && q) {
+      const l = q.find((x) => x && x.size && sizeWords(x.size).includes(cell));
+      if (l) return packLine(l) ? tr(l.size.label) : '';
+    }
+    if (q && q.length === 1 && packLine(q[0])) return tr(q[0].size.label);
+    return packLine(item) ? tr(item.size.label) : '';
+  }
+  /**
+   * The rows of her tick list (js/ask-pieces.js `buildTicks`): a names list from GET /api/orders/:id/items/:itemId/names
+   * (`list`: { count, rows: [{ i, name, cells, size?, color? }] }); a photo set from the item's own `photos`, each with its
+   * 52 px thumbnail. Her number is the row's from 1; a row's size and colour «M، أسود»; a pack size its pack.
+   */
+  function tickRows(item, list) {
+    const { t, tr, num } = window.POD;
+    const sep = window.POD.lang === 'ar' ? '، ' : ', ';
+    if (ticksKind(item) === 'photos') {
+      return item.photos.filter((p) => p && Number.isInteger(Number(p.n))).map((p) => ({
+        key: Number(p.n), n: Number(p.n), size: p.size ? tr(p.size.label) : '', copies: Math.max(1, Number(p.copies) || 1),
+        thumb: item.designId ? `/files/designs/${encodeURIComponent(item.designId)}/photos/${encodeURIComponent(p.n)}.jpg` : null,
+      }));
+    }
+    const rows = list && Array.isArray(list.rows) ? list.rows : [];
+    return rows.filter((r) => r && Number.isInteger(Number(r.i))).map((r) => {
+      const i = Number(r.i);
+      const pack = packWordsOf(item, r.size);
+      return { key: i, name: String(r.name || '').trim() || t('ticks.rowNo', { n: num(i + 1) }), no: i + 1, details: [pack ? '' : r.size, r.color].filter(Boolean).join(sep), cells: Array.isArray(r.cells) ? r.cells : [], pack: pack || null };
+    });
+  }
+  /** The names or photos of a report (hers) or of a remake (`again`, Management's), or null (pieces, or none). */
+  function ticksOf(x) {
+    if (x && Array.isArray(x.rows) && x.rows.length) return { kind: 'names', rows: x.rows, n: x.rows.length, one: x.rows.length === 1 };
+    if (x && Array.isArray(x.prints) && x.prints.length) {
+      const copies = x.prints.reduce((n, p) => n + (Number(p && p.copies) || 1), 0);
+      return { kind: 'photos', prints: x.prints, n: x.prints.length, copies, one: x.prints.length === 1 && copies === 1 };
+    }
+    return null;
+  }
+  const counted = (n, kind) => window.POD.t(`ticks.${kind}.${formOf(n)}`, { n: window.POD.num(n) });
+  /** `{pieces}` counted in names or photos: «اسمين», «٣ صور»; one photo of several copies «صورة واحدة (نسختين)». */
+  function ticksWords(k) {
+    if (k.kind === 'names') return counted(k.n, 'names');
+    return k.n === 1 && k.copies > 1 ? `${counted(1, 'photos')} (${counted(k.copies, 'copies')})` : counted(k.n, 'photos');
+  }
+  /**
+   * The names or photos as her pages say them (build note "Wording"), the first `max` then «و{n} كمان»: names «منى سامي، يوسف
+   * عادل» (a name ticked twice carries its number: «أحمد علي #١٢»; «، » between Arabic names, also in an English line); photos
+   * named «الصور ٧، ١٢ (نسختين)» (one: «الصورة ١٢ (نسختين)»), or `bare` after a «الصور:» label or a counted «صورتين»: «٧، ١٢».
+   * A bracket after a photo is that photo's copies, above 1 only. `html`: each in its own <bdi>, escaped.
+   */
+  function ticksList(k, { bare = false, html = false, max = 3 } = {}) {
+    const { t, num, esc } = window.POD;
+    const ar = window.POD.lang === 'ar';
+    let items;
+    if (k.kind === 'names') {
+      const seen = {};
+      k.rows.forEach((r) => { const s = String((r && r.name) || '').trim(); seen[s] = (seen[s] || 0) + 1; });
+      items = k.rows.map((r) => {
+        const name = String((r && r.name) || '').trim();
+        const no = t('ticks.rowNo', { n: num(Number(r && r.i) + 1) });
+        return !name ? no : seen[name] > 1 ? `${name} ⁦${no}⁩` : name;
+      });
+    } else {
+      items = k.prints.map((p) => num(Number(p.n)) + (Number(p.copies) > 1 ?` (${counted(Number(p.copies), 'copies')})` : ''));
+    }
+    const head = items.slice(0, max);
+    const more = items.length - head.length;
+    const sep = ar || (k.kind === 'names' && head.some(hasArabic)) ? '، ' : ', ';
+    // (Text: each name isolated, so a Latin name in an Arabic line, or an Arabic one in English, keeps its place.)
+    const one = (s) => (html ? `<bdi>${esc(s)}</bdi>` : k.kind === 'names' ? `⁨${s}⁩` : s);
+    const tail = more > 0 ? `${ar ? ' ' : ', '}${html ? `<bdi>${esc(t('ticks.andMore', { n: num(more) }))}</bdi>` : t('ticks.andMore', { n: num(more) })}` : '';
+    const list = head.map(one).join(sep) + tail;
+    if (k.kind === 'names' || bare) return list;
+    // (Photos named: «الصور ٧، ١٢»; one photo «الصورة ١٢».)
+    const words = k.n === 1 ? t('ticks.photoNo', { n: '\u0000' }) : t('ticks.photosList', { list: '\u0000' });
+    return (html ? esc(words) : words).split('\u0000').join(list);
+  }
+
+  /** A remake of several pieces named by Management (`again.pieces`); a report from before #337 has none: today's words. R2: several names, or photos other than one photo with one copy. */
+  const manyOf = (a) => { const k = ticksOf(a); return k ? !k.one : Boolean(a && Array.isArray(a.pieces) && a.pieces.length && Number(a.count) > 1); };
+  const picked = (a) => Boolean(ticksOf(a) || (a && Array.isArray(a.pieces) && a.pieces.length));
+  /** «قطعتين» / «٣ قطع» (the dual: QA of the note), or packs «باكوين»; R2: «اسمين», «صورتين», «صورة واحدة (نسختين)». */
   function againCount(a) {
+    const k = ticksOf(a);
+    if (k) return ticksWords(k);
     const n = Number(a && a.count) || 0;
     if (a && Array.isArray(a.pieces) && a.pieces.length && a.pieces.every((p) => p && p.pack)) return window.POD.t(`remake.packs.${formOf(n)}`, { n: window.POD.num(n) });
     return window.PODAftercare.piecesText(n, true);
@@ -337,10 +437,16 @@
     const ag = p.resolution === 'remade' && p.again && typeof p.again === 'object' ? p.again : null;
     const remaking = Boolean(solved && ag && ag.state !== 'delivered');
     // (#337: several pieces made again: their own words; one piece, or a report from before: today's.)
-    const many = ag ? manyOf(ag) : piecesCount(p.pieces) > 1;
+    // (#337 R2: the names or photos she ticked.)
+    const herTicks = ticksOf(p);
+    const many = ag ? manyOf(ag) : herTicks ? !herTicks.one : piecesCount(p.pieces) > 1;
     const res = remaking ? againText(ag) : solved && ag ? t(many ? 'help.res.remadeDoneMany' : 'help.res.remadeDone') : solved && p.resolution === 'remade' ? t(many ? 'help.res.remadeMany' : 'help.res.remade') : solved && p.resolution === 'refunded' ? t('help.res.refunded') : '';
     // (#337: the pieces SHE said have the problem, always hers, also after Management changed them.)
-    const herList = item ? piecesList(item, p.pieces) : '';
+    const herList = item && !herTicks ? piecesList(item, p.pieces) : '';
+    // («الأسماء: منى سامي، يوسف عادل» / «الصور: ٧، ١٢»: the label muted, the list in bold, the first 3 then «و٤ كمان».)
+    const mutedLabel = (h) => h.replace(/^([^<]*)/, (m) => (m.trim() ? `<span class="muted">${m.trimEnd()}</span> ` : m));
+    const herLine = herTicks ? mutedLabel(tHtml(herTicks.kind === 'photos' ? 'ticks.photosLabel' : 'ticks.namesLabel', {}, { list: `<strong>${ticksList(herTicks, { bare: true, html: true })}</strong>` }))
+      : herList ? mutedLabel(tHtml('help.piecesLabel', {}, { list: `<strong>${esc(herList)}</strong>` })) : '';
     return `
       <section class="card help-report" id="help-report-${pid}" aria-labelledby="help-report-h-${pid}">
         <h2 id="help-report-h-${pid}" tabindex="-1">${esc(t('help.reportTitle'))}</h2>
@@ -349,7 +455,7 @@
           ${pic ? `<img src="${esc(pic)}" alt="">` : ''}
           <div><strong>${line ? line.name : esc(t('help.wholeOrder'))}</strong>${line && line.more ? `<span class="muted small">${line.more}</span>` : ''}</div>
         </div>
-        ${herList ? `<p class="help-report-kind help-report-pieces" data-help-pieces>${tHtml('help.piecesLabel', {}, { list: `<strong>${esc(herList)}</strong>` }).replace(/^([^<]*)/, (m) => (m.trim() ? `<span class="muted">${m.trimEnd()}</span> ` : m))}</p>` : ''}
+        ${herLine ? `<p class="help-report-kind help-report-pieces" data-help-pieces${herTicks ? ` data-help-ticks="${herTicks.kind}"` : ''}>${herLine}</p>` : ''}
         <p class="help-report-kind"><span class="muted">${esc(t('help.whatLabel'))}</span> <strong>${esc(kindText(p.kind, item))}</strong></p>
         ${p.note ? `<div class="help-msg by-customer"><span class="help-msg-who">${esc(t('help.yourNote'))}</span><p class="help-text" dir="auto">${esc(p.note)}</p></div>` : ''}
         ${photos.length ? `<ul class="help-thumbs">${photos.map((ph, i) => `<li><a href="${esc(ph.url)}" target="_blank" rel="noopener" aria-label="${esc(t('help.openPhoto', { n: i + 1 }))}"><img src="${esc(ph.url)}" alt="${esc(t('help.photoAlt', { n: i + 1 }))}" loading="lazy"></a></li>`).join('')}</ul>` : ''}
@@ -380,9 +486,11 @@
    */
   function againLine(a, item) {
     const { t, date } = window.POD;
-    const list = picked(a) ? piecesList(item, a.pieces) : '';
+    // (#337 R2: Management's names or photos: «بتتعمل تاني: سلمى فؤاد، منى سامي، كريم حسن و٤ كمان» / «… الصور ٧، ١٢».)
+    const k = ticksOf(a);
+    const list = k ? ticksList(k) : picked(a) ? piecesList(item, a.pieces) : '';
     if (!list || a.state === 'delivered') return againText(a);
-    const f = formOf(Number(a.count) || 1);
+    const f = k ? (k.one ? 'one' : formOf(Math.max(2, k.n))) : formOf(Number(a.count) || 1);
     if (a.state === 'shipped') return t(`help.again.lineShipped.${f}`, { date: date(a.shippedAt), list });
     if (a.state === 'ready') return t(`help.again.lineReady.${f}`, { list });
     return t('help.again.lineMaking', { list });
@@ -405,8 +513,10 @@
     const a = it.again;
     const more = [a.courier ? t('help.again.courier', { name: a.courier }) : '', a.trackingNumber ? t('help.again.tracking', { n: a.trackingNumber }) : ''].filter(Boolean);
     // (#337: the pieces being made again in brackets after the name: «تيشيرت كلاسيك (أسود M ×١، XL ×٢): بيتعملوا تاني دلوقتي».)
-    const pieces = picked(a) ? piecesList(it, a.pieces) : '';
-    const row = pieces ? tHtml('help.again.row', { list: pieces, state: againText(a) }, { name: `<strong>${line.name}</strong>` }) : `<strong>${line.name}</strong>: ${esc(againText(a))}`;
+    // (R2: the names or photos in its brackets: «كروت دعوة (منى سامي، يوسف عادل): بيتعملوا تاني دلوقتي», «(الصور ٧، ١٢)».)
+    const k = ticksOf(a);
+    const pieces = k ? ticksList(k, { html: true }) : picked(a) ? esc(piecesList(it, a.pieces)) : '';
+    const row = pieces ? tHtml('help.again.row', { state: againText(a) }, { name: `<strong>${line.name}</strong>`, list: pieces }) : `<strong>${line.name}</strong>: ${esc(againText(a))}`;
     return `<p class="help-again-row">${row}${more.length ? `<br><span class="muted small">${more.map((m) => `<bdi>${esc(m)}</bdi>`).join(window.POD.sep())}</span>` : ''}</p>`;
   }).join('')}
       </section>`;
@@ -451,7 +561,7 @@
       const pic = picOf(item);
       return `<label class="help-pick-item"><input type="radio" name="help-item" id="help-item-${i}" value="${esc(item.id)}"${String(st.itemId) === String(item.id) ? ' checked' : ''}${st.busy ? ' disabled' : ''}>
         ${pic ? `<img src="${esc(pic)}" alt="">` : '<span class="help-pic-none"></span>'}
-        <span class="help-pick-text"><strong>${esc(window.POD.num(i + 1))}. ${line.name}${giftTag(item)}</strong>${line.more ? `<span>${line.more}</span>` : ''}</span></label>${st.mode === 'new' && String(st.itemId) === String(item.id) && takesPieces(item) ? '<div class="help-pieces" id="help-pieces-slot"></div>' : ''}`;
+        <span class="help-pick-text"><strong>${esc(window.POD.num(i + 1))}. ${line.name}${giftTag(item)}</strong>${line.more ? `<span>${line.more}</span>` : ''}</span></label>${st.mode === 'new' && String(st.itemId) === String(item.id) && (takesPieces(item) || ticksKind(item)) ?'<div class="help-pieces" id="help-pieces-slot"></div>' : ''}`;
     }).join('');
     const kinds = KINDS.map((k) => `<label class="help-chip"><input type="radio" name="help-kind" id="help-kind-${k}" value="${k}"${st.kind === k ? ' checked' : ''}${st.busy ? ' disabled' : ''}><span data-help-kind="${k}">${esc(kindText(k, chosen))}</span></label>`).join('');
     const about = p ? `<div class="help-report-item help-about">${picOf(chosen) ? `<img src="${esc(picOf(chosen))}" alt="">` : ''}<div><strong>${chosen ? itemLine(chosen).name : esc(t('help.wholeOrder'))}</strong><span class="muted small">${esc(kindText(p.kind, chosen))}</span></div></div>` : '';
@@ -487,6 +597,8 @@
     boxHtml, itemLinkHtml, reportHtml, formHtml, photosHtml, openNoteHtml, noteLabel, sendLabel, againText, againHtml,
     // (#337: pieces.)
     takesPieces, itemLines, pieceLines, piecesLegend, piecesHints, piecesCount, piecesList, againLine, againNow, againCount, manyOf,
+    // (#337 R2: names lists and photo sets.)
+    ticksKind, tickRows, ticksOf, ticksWords, ticksList,
     /** The order page at its help box (the account's «مساعدة»). */
     link: (o) => `${window.POD.orderPath('order', o.id, o.key)}#help`,
     /** WhatsApp's words for "I have another problem with the order". */

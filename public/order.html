@@ -631,11 +631,14 @@
        * counts live in `hs.counts` (kept across a redraw, cleared when another item is picked). Adding to a report: no field.
        */
       function mountHelpPieces() {
+        // (A tick list remounted while she searched: her words stay in the search box; her ticks are in `hs.ticks`.)
+        const q = helpPieces && helpPieces.picks ? ((inHelp('#help-pieces-slot .ap-search input') || {}).value || '') : '';
         helpPieces = null;
         const old = inHelp('#help-pieces-slot');
         if (old) old.remove();
         if (!hs || hs.mode !== 'new' || !window.AskPieces) return;
         const item = H.itemOf(order, hs.itemId);
+        if (item && H.ticksKind(item)) { mountHelpTicks(item, q); return; }
         const lines = item && H.pieceLines(item);
         const input = lines && inHelp(`input[name="help-item"][value="${CSS.escape(String(item.id))}"]`);
         const label = input && input.closest('label');
@@ -656,11 +659,67 @@
         label.after(slot);
         helpPieces = f;
       }
-      /** «اختار قطعة واحدة على الأقل.» in the field (the rows' border red), the keyboard on its first stepper. */
-      function helpPiecesErr() {
+      /**
+       * #337 card R2: a names list or a photo set of more than one piece gets the tick list «أنهي أسماء فيها المشكلة؟» /
+       * «أنهي صور فيها المشكلة؟» (js/ask-pieces.js `buildTicks`) in the same place, in place of the counters: above 10 rows
+       * the search and «كلهم فيهم المشكلة», the line «اخترت …» in her sheet's own box with «شيل الكل», 50 rows at a time, the
+       * rows box scrolling by itself (50vh). Her ticks live in `hs.ticks` (kept across a redraw and the search, cleared when
+       * another item is picked). A names list is asked for when she picks the item (with her order's key), once per item;
+       * when it can't be read: «معرفناش نفتح قائمة الأسماء. حاول تاني.» in the field's place, and picking the item again
+       * asks again. A photo set needs nothing new: the item's photos and their thumbnails.
+       */
+      const helpNames = new Map(); // itemId → { state: 'loading' | 'ok' | 'failed', list }
+      function loadHelpNames(item) {
+        const id = String(item.id);
+        const have = helpNames.get(id);
+        // (A failed one stays failed until she asks again: picking the item again, or Send, drops it first.)
+        if (have) return have;
+        const entry = { state: 'loading', list: null };
+        helpNames.set(id, entry);
+        POD.api(`/api/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(item.id)}/names`, { headers: POD.orderHeaders(key) })
+          .then((list) => { entry.state = list && Array.isArray(list.rows) ? 'ok' : 'failed'; entry.list = list; })
+          .catch(() => { entry.state = 'failed'; })
+          .then(() => { if (hs && hs.mode === 'new' && String(hs.itemId) === id && helpNames.get(id) === entry) mountHelpPieces(); });
+        return entry;
+      }
+      function mountHelpTicks(item, q) {
+        const input = inHelp(`input[name="help-item"][value="${CSS.escape(String(item.id))}"]`);
+        const label = input && input.closest('label');
+        if (!label) return;
+        const kind = H.ticksKind(item);
+        const legend = t(kind === 'photos' ? 'ticks.whichPhotos' : 'ticks.whichNames');
+        const slot = document.createElement('div');
+        slot.className = 'help-pieces help-ticks';
+        slot.id = 'help-pieces-slot';
+        const names = kind === 'names' ? loadHelpNames(item) : null;
+        if (names && names.state !== 'ok') {
+          // (Loading: the field's legend and an empty box, busy; failed: the sentence in the field's place, the rest of the form kept.)
+          const gone = names.state === 'failed';
+          slot.innerHTML = `<fieldset class="field ask-pieces" data-ask-pieces data-names-${gone ? 'gone' : 'loading'}${gone ? '' : ' aria-busy="true"'}><legend>${esc(legend)}</legend>${gone ? `<p class="help-err ap-gone" role="alert">${esc(t('help.namesGone'))}</p>` : '<div class="ap-rows ap-wait"></div>'}</fieldset>`;
+          label.after(slot);
+          return;
+        }
+        const f = AskPieces.buildTicks({
+          kind, rows: H.tickRows(item, names && names.list), ticks: hs.ticks || {}, note: 'chosen', noteClass: 'help-about', hints: [], legend,
+          onChange: (total, counts) => { if (hs) hs.ticks = counts; },
+        });
+        // (Her error inside the field, above the rows box: a long list pushes the sheet's own one out of sight.)
+        const err = f.el.querySelector('.ap-err');
+        const rows = f.el.querySelector('.ap-rows');
+        if (err && rows) rows.before(err);
+        slot.appendChild(f.el);
+        label.after(slot);
+        helpPieces = f;
+        if (q) f.search(q);
+        if (hs.busy) f.el.querySelectorAll('input, button').forEach((b) => { b.disabled = true; });
+      }
+      /** The chosen names list could not be read (or is still on its way): asked again, the sentence in the field's place. */
+      const helpNamesWaiting = (item) => Boolean(item && H.ticksKind(item) === 'names' && (!helpNames.get(String(item.id)) || helpNames.get(String(item.id)).state !== 'ok'));
+      /** «اختار قطعة واحدة على الأقل.» in the field (the rows' border red), the keyboard on its first stepper; R2: «اختار اسم / صورة واحدة على الأقل.», the keyboard on the search box (or the first tick). */
+      function helpPiecesErr(why = 'help.piecesNeeded') {
         if (!helpPieces) return false;
         helpErr('');
-        helpPieces.error(true, t('help.piecesNeeded'));
+        helpPieces.error(true, t(helpPieces.picks ? (helpPieces.kind === 'photos' ? 'ticks.pickPhotos' : 'ticks.pickNames') : why));
         return true;
       }
       function helpErr(msg) {
@@ -719,13 +778,20 @@
         const rm = el.closest('[data-help-remove]');
         if (rm) { removeHelpPhoto(Number(rm.dataset.helpRemove)); return; }
         if (el.closest('[data-help-switch]')) switchHelpToOpen();
+        // (#337 R2: her names list could not be read: picking the item again asks for it again.)
+        const again = el.closest('input[name="help-item"]');
+        if (again && hs.mode === 'new' && String(again.value) === String(hs.itemId)) {
+          const entry = helpNames.get(String(hs.itemId));
+          if (entry && entry.state === 'failed') { helpNames.delete(String(hs.itemId)); mountHelpPieces(); }
+        }
       }
       function helpChange(e) {
         if (!hs) return;
         const el = e.target;
         if (el.name === 'help-item') {
           hs.itemId = el.value;
-          // (#337: another item: the counts clear, and its own field opens under it, if it takes one.)
+          // (#337: another item: the counts clear, and its own field opens under it, if it takes one. R2: the ticks clear too.)
+          hs.ticks = {};
           hs.counts = {};
           mountHelpPieces();
           inHelp('#help-open-slot').innerHTML = H.openNoteHtml(order, hs);
@@ -777,8 +843,19 @@
         const st = hs;
         st.note = (inHelp('#help-note') || {}).value || '';
         if (st.mode === 'new') {
-          const why = H.check({ itemCount: order.items.length, itemId: st.itemId, kind: st.kind, note: st.note, item: H.itemOf(order, st.itemId), pieces: helpPieces ? helpPieces.pieces() : null });
-          if (why === 'help.piecesNeeded' && helpPiecesErr()) return;
+          const chosen = H.itemOf(order, st.itemId);
+          // (#337 R2: her names list not read yet, or it failed: asked again; nothing goes without it.)
+          if (helpNamesWaiting(chosen)) {
+            const entry = helpNames.get(String(chosen.id));
+            // (Failed: asked again; if it fails again, its sentence comes back as an alert.)
+            if (entry && entry.state === 'failed') { helpNames.delete(String(chosen.id)); mountHelpPieces(); }
+            const first = inHelp('input[name="help-item"]:checked');
+            if (first) first.focus();
+            return;
+          }
+          const ticked = helpPieces && helpPieces.picks ? helpPieces.ticked() : null;
+          const why = H.check({ itemCount: order.items.length, itemId: st.itemId, kind: st.kind, note: st.note, item: chosen, pieces: helpPieces && !helpPieces.picks ? helpPieces.pieces() : null, ticked });
+          if ((why === 'help.piecesNeeded' || why === 'ticks.pickNames' || why === 'ticks.pickPhotos') && helpPiecesErr()) return;
           if (why) {
             helpErr(t(why));
             (why === 'help.pickItem' ? inHelp('input[name="help-item"]') : why === 'help.pickKind' ? inHelp('input[name="help-kind"]') : inHelp('#help-note')).focus();
@@ -799,9 +876,13 @@
         try {
           if (st.mode === 'new') {
             // (#337: the pieces she said have the problem, [{ key, qty }], for an item of several pieces.)
-            const pieces = helpPieces && H.takesPieces(H.itemOf(order, st.itemId)) ? helpPieces.pieces() : null;
+            const it = H.itemOf(order, st.itemId);
+            const pieces = helpPieces && !helpPieces.picks && H.takesPieces(it) ? helpPieces.pieces() : null;
+            // (#337 R2: the names she ticked, `rows` [i, …] from 0; or the photos, `prints` [{ n, copies }].)
+            const tk = helpPieces && helpPieces.picks ? H.ticksKind(it) : null;
             const r = pieces ? await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim(), pieces }))
-              : await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim() }));
+              : tk ? await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim(), [tk === 'photos' ? 'prints' : 'rows']: helpPieces.picks() }))
+                : await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim() }));
             order = r.order;
             st.pid = r.problemId;
             st.sent = 'help.sent';

@@ -1016,6 +1016,9 @@ function refundCorrected(order, refund, { origin } = {}) {
  * (the colour once, before its first line); one line of several «٢ من ٥» / "2 of 5"; packs «باكو واحد (١٠٠ كارت)».
  */
 function againPieces(item, lang) {
+  // (#337 R2: a names list or a photo set made again by name or by photo: counted in names or photos.)
+  const ticks = againTicks(item, lang);
+  if (ticks) return ticks;
   const pick = item && item.again && Array.isArray(item.again.pieces) ? item.again.pieces : null;
   if (!pick || !pick.length) return null;
   const ar = lang === 'ar';
@@ -1047,6 +1050,43 @@ function againPieces(item, lang) {
     list = groups.map((g) => g.lines.join(sep)).join(groupSep);
   }
   return { count, packs, list, words: packs ? packWord(count) : L[lang].pieces(count) };
+}
+
+/**
+ * #337 card R2 (Management, 5 Dec 2026): the names or photos of an item being made again (`again.rows` [{ i, name }],
+ * `again.prints` [{ n, copies }]), in the e-mail's language: { count, packs: false, list, words } or null. `words` is `{pieces}`
+ * counted in names or photos («اسمين», «٣ صور»; one photo of several copies «صورة واحدة (نسختين)»); `list` the first 3 names
+ * then «و{n} كمان» (a name ticked twice carries its number, «أحمد علي #١٢»; «، » between Arabic names, also in English), or
+ * the photos' numbers bare, each photo's copies in brackets above 1 («٧، ١٢ (نسختين)»). `count` > 1 means "many": several
+ * names, or photos other than one photo with one copy.
+ */
+function againTicks(item, lang) {
+  const a = item && item.again;
+  const ar = lang === 'ar';
+  const t = L[lang] || L.en;
+  const more = (n) => (ar ? ` و${num(n, 'ar')} كمان` : `, and ${num(n, 'en')} more`);
+  if (a && Array.isArray(a.rows) && a.rows.length) {
+    const seen = {};
+    a.rows.forEach((r) => { const s = String((r && r.name) || '').trim(); seen[s] = (seen[s] || 0) + 1; });
+    const names = a.rows.map((r) => {
+      const name = String((r && r.name) || '').trim();
+      const no = `#${num(Number(r && r.i) + 1, lang)}`;
+      return !name ? no : seen[name] > 1 ? `${name} ${no}` : name;
+    });
+    const head = names.slice(0, 3);
+    const sep = ar || head.some((s) => /[؀-ۿ]/.test(s)) ? '، ' : ', ';
+    const n = names.length;
+    return { count: n, packs: false, list: head.join(sep) + (n > head.length ? more(n - head.length) : ''), words: ar ? arCount(n, 'اسم واحد', 'اسمين', 'أسماء', 'اسم') : enCount(n, 'name') };
+  }
+  if (a && Array.isArray(a.prints) && a.prints.length) {
+    const prints = a.prints.map((p) => ({ n: Number(p && p.n), copies: Math.max(1, Number(p && p.copies) || 1) }));
+    const copies = prints.reduce((s, p) => s + p.copies, 0);
+    const shown = prints.slice(0, 3).map((p) => num(p.n, lang) + (p.copies > 1 && prints.length > 1 ? ` (${t.copies(p.copies)})` : ''));
+    const list = shown.join(ar ? '، ' : ', ') + (prints.length > 3 ? more(prints.length - 3) : '');
+    const words = prints.length === 1 && copies > 1 ? `${t.photos(1)} (${t.copies(copies)})` : t.photos(prints.length);
+    return { count: copies, packs: false, list, words };
+  }
+  return null;
 }
 
 /** A piece made again after a problem is on its way (Get help → "Make it again": QA #80), with its tracking if any. */

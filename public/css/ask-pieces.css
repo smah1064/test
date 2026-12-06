@@ -120,3 +120,5 @@ dialog.ask-form.pieces-fit .ask-form-btns .btn, dialog.ask-form.ask-btns-words .
    This is the only .help-sheet override in this file; it wins over f-pieces.css's `max-height: none` by its :has(). */
 .ask-pieces .ap-chosen.help-about { margin: 0; }
 .help-sheet .ask-pieces:has(.ap-tick) .ap-rows { max-height: 50vh; overflow-y: auto; overscroll-behavior: contain; }
+/* («شيل الكل» and the chosen line hidden while nothing is ticked: `hidden` wins over the rules above.) */
+.ask-pieces .ap-clear[hidden], .ask-pieces .ap-chosen[hidden] { display: none; }

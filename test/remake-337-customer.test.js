@@ -105,7 +105,9 @@ test('her form takes a pick for several pieces or packs only: never one piece, o
   assert.strictEqual(H.check({ ...base, item: shirt(), kind: null, pieces: [] }), 'help.piecesNeeded', 'the field comes before «حصل إيه؟»');
   assert.strictEqual(H.check({ ...base, item: shirt(), pieces: [{ key: 0, qty: 1 }] }), null);
   assert.strictEqual(H.check({ ...base, item: mugs(1) }), null);
-  assert.strictEqual(H.check({ ...base, item: { ...mugs(60), merge: { count: 60 } } }), null);
+  // (#337 R2, the build note's test 21: a names list now asks which names: test/remake-337-r2-customer.test.js.)
+  assert.strictEqual(H.check({ ...base, item: { ...mugs(60), merge: { count: 60 } } }), 'ticks.pickNames');
+  assert.strictEqual(H.check({ ...base, item: { ...mugs(60), merge: { count: 60 } }, ticked: 2 }), null);
   assert.strictEqual(H.check(base), null, 'called as before (no item): as before');
 });
 
