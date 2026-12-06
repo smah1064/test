@@ -2580,4 +2580,24 @@ window.POD_STRINGS = {
   // The cart's proof line and the checks under it said printing for an engraved lantern (QA #99, L-4a).
   'cart.proofLine.check.make': ['Our team checks it before making it', 'فريقنا هيراجعه قبل التنفيذ'],
   'pf.fieldText.make': ['{name} contains a name-list field in { } that would be made as it is.', '{name} فيه خانة بين { } هتتنفذ زي ما هي.'],
+  // #337 shared stepper words (customer side): the field «كام واحدة فيها المشكلة؟» on her sheet and Management's step use
+  // the same stepper (public/js/ask-pieces.js): its line's count, its buttons' names, packs, and the `{list}` recipe's counts.
+  'remake.ofN': ['of {n}', 'من {n}'],
+  'remake.less': ['One less: {line}', 'واحدة أقل: {line}'],
+  'remake.more': ['One more: {line}', 'واحدة كمان: {line}'],
+  'remake.packLine': ['Pack of {copies}', 'باكو {copies}'],
+  'remake.ofPacks.one': ['of 1 pack', 'من باكو واحد'],
+  'remake.ofPacks.two': ['of 2 packs', 'من باكوين'],
+  'remake.ofPacks.few': ['of {n} packs', 'من {n} باكو'],
+  'remake.ofPacks.many': ['of {n} packs', 'من {n} باكو'],
+  'remake.pieces.one': ['1 piece', 'قطعة واحدة'],
+  'remake.pieces.two': ['2 pieces', 'قطعتين'],
+  'remake.pieces.few': ['{n} pieces', '{n} قطع'],
+  'remake.pieces.many': ['{n} pieces', '{n} قطعة'],
+  'remake.packs.one': ['1 pack', 'باكو واحد'],
+  'remake.packs.two': ['2 packs', 'باكوين'],
+  'remake.packs.few': ['{n} packs', '{n} باكو'],
+  'remake.packs.many': ['{n} packs', '{n} باكو'],
+  'remake.nOf': ['{n} of {of}', '{n} من {of}'],
+  'remake.piecesWord': ['Pieces', 'القطع'],
 };

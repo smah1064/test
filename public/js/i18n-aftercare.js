@@ -128,6 +128,8 @@
     'qty.pieces': ['{n} pieces', '{n} قطعة'],
     'qty.piecesFew': ['{n} pieces', '{n} قطع'],
     'qty.piece': ['1 piece', 'قطعة واحدة'],
+    // (#337: the dual, for the new lines about pieces made again: «القطع الجديدة بتتعمل (قطعتين)», never «٢ قطعة».)
+    'qty.piecesTwo': ['2 pieces', 'قطعتين'],
     'qty.each': ['{price} each', '{price} للقطعة'],
     'qty.breakdown': ['Sizes and colours', 'المقاسات والألوان'],
   });
@@ -219,10 +221,11 @@
       return [...groups.values()];
     },
     /** Total pieces of an item (1 when nothing says otherwise). */
-    /** "1 piece", "6 قطع", "12 قطعة" (Arabic: 3–10 take the plural). */
-    piecesText(n) {
+    /** "1 piece", "6 قطع", "12 قطعة" (Arabic: 3–10 take the plural). `dual`: two reads «قطعتين» (#337's new lines only). */
+    piecesText(n, dual = false) {
       const { t, num } = window.POD;
       const k = n % 100;
+      if (dual && n === 2) return t('qty.piecesTwo');
       return n === 1 ? t('qty.piece') : t(k >= 3 && k <= 10 ? 'qty.piecesFew' : 'qty.pieces', { n: num(n) });
     },
     pieces(item) {

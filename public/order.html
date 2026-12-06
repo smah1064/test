@@ -27,6 +27,7 @@
   <link rel="stylesheet" href="/css/styles.css">
   <link rel="stylesheet" href="/css/aftercare.css">
   <link rel="stylesheet" href="/css/proof.css">
+  <link rel="stylesheet" href="/css/ask-pieces.css">
   <link rel="stylesheet" href="/css/help.css">
   <link rel="stylesheet" href="/css/gifts.css">
   <style>
@@ -120,6 +121,7 @@
   <script src="/js/i18n.js"></script>
   <script src="/js/i18n-aftercare.js"></script>
   <script src="/js/i18n-help.js"></script>
+  <script src="/js/ask-pieces.js"></script>
   <script src="/js/i18n-gifts.js"></script>
   <script src="/js/i18n-proof.js"></script>
   <script src="/js/common.js"></script>
@@ -254,9 +256,11 @@
       /** The "Now:" line: what the order waits for while items are checked or wait for the customer's approval. */
       function nowText(o, step) {
         // A piece being made again after delivery (Get help → "Make it again"): the line follows the new piece until
-        // it arrives, not "Delivered. Enjoy it!" (owner, 29 Nov: QA #80).
-        const again = (o.items || []).map((i) => i.again).find((a) => a && a.state !== 'delivered');
-        if (again) return t(again.state === 'shipped' ? 'track.now.againShipped' : again.state === 'ready' ? 'track.now.againReady' : 'track.now.againMaking');
+        // it arrives, not "Delivered. Enjoy it!" (owner, 29 Nov: QA #80). While the first parcel is still on its way, the
+        // order keeps its own "on its way" line (#337, Management 5 Dec: ruling 25 b); from its delivery on, the new pieces'.
+        const home = Boolean((o.shipment && o.shipment.deliveredAt) || o.status === 'delivered');
+        const again = home && (o.items || []).map((i) => i.again).find((a) => a && a.state !== 'delivered');
+        if (again) return PODHelp.againNow(again);
         if (['placed', 'production'].includes(step) && o.status !== 'delivered') {
           if (waitsPay(o)) return POD.tMade('track.now.payWait', {}, madeOrder(o));
           const waiting = o.items.filter((i) => i.status === 'awaiting_approval').length;
@@ -510,7 +514,7 @@
                   <h3>${POD.num(i + 1)}. ${esc(tr(item.productName))}${gift ? ` ${PODGifts.tagHtml()}` : ''}</h3>
                   <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc(POD.sidesText(item.sides))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
                   ${breakdown ? PODAftercare.qtyHtml(item) : ''}
-                  <div class="status-label st-${esc(status)}" style="margin-top:10px"${again ? ' data-item-again' : ''}>${esc(again ? PODHelp.againText(again) : POD.tMade(label, null, item))}</div>
+                  <div class="status-label st-${esc(status)}" style="margin-top:10px"${again ? ' data-item-again' : ''}>${esc(again ? PODHelp.againLine(again, item) : POD.tMade(label, null, item))}</div>
                   ${delivered || o.cancelled ? '' : proofStateHtml(item)}
                   ${approvalHtml(item)}
                   <div class="status-steps"${o.cancelled ? ' hidden' : ''}>${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>
@@ -556,6 +560,7 @@
       let hs = null; // the open form (PODHelp.formHtml's `st`), its photos as { blob, url, name }, and what opened it (`from`)
       let helpNote = null; // the green note on a report just sent or added to: { pid, key }
       let helpSheet = null; // the <dialog>, made the first time it opens
+      let helpPieces = null; // #337: the field «كام واحدة فيها المشكلة؟» (js/ask-pieces.js) under the chosen item, when it takes one
       let helpJumped = false; // opened at #help (the account's «مساعدة»): taken there once
       const helpUrl = (pid, part) => `/api/orders/${encodeURIComponent(orderId)}/problems${pid ? `/${encodeURIComponent(pid)}` : ''}${part ? `/${part}` : ''}`;
       const helpWa = (text) => `https://wa.me/${shopWa()}?text=${encodeURIComponent(text)}`;
@@ -616,8 +621,47 @@
         if (!helpSheet || !hs) return;
         const was = helpSheet.contains(document.activeElement) ? document.activeElement.id : '';
         helpSheet.innerHTML = H.formHtml(order, hs);
+        mountHelpPieces();
         const el = was && document.getElementById(was);
         if (el) el.focus();
+      }
+      /**
+       * #337: the chosen item of several pieces (not a names list or a photo set) gets the field «كام واحدة فيها المشكلة؟» under
+       * it, before «حصل إيه؟»: a − n + stepper per colour and size line, from 0 to the line's count (packs in whole packs). Her
+       * counts live in `hs.counts` (kept across a redraw, cleared when another item is picked). Adding to a report: no field.
+       */
+      function mountHelpPieces() {
+        helpPieces = null;
+        const old = inHelp('#help-pieces-slot');
+        if (old) old.remove();
+        if (!hs || hs.mode !== 'new' || !window.AskPieces) return;
+        const item = H.itemOf(order, hs.itemId);
+        const lines = item && H.pieceLines(item);
+        const input = lines && inHelp(`input[name="help-item"][value="${CSS.escape(String(item.id))}"]`);
+        const label = input && input.closest('label');
+        if (!label) return;
+        const f = AskPieces.build({
+          lines, counts: hs.counts || {}, legend: t(H.piecesLegend(lines)), hints: H.piecesHints(lines).map((k) => t(k)), head: false, total: false,
+          onChange: (n, counts) => { if (hs) hs.counts = counts; },
+        });
+        // (Her error sits inside the field, under the hint and above the rows: ten lines push the sheet's own one out of sight.)
+        const err = f.el.querySelector('.ap-err');
+        const rows = f.el.querySelector('.ap-rows');
+        if (err && rows) rows.before(err);
+        if (hs.busy) f.el.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        const slot = document.createElement('div');
+        slot.className = 'help-pieces';
+        slot.id = 'help-pieces-slot';
+        slot.appendChild(f.el);
+        label.after(slot);
+        helpPieces = f;
+      }
+      /** «اختار قطعة واحدة على الأقل.» in the field (the rows' border red), the keyboard on its first stepper. */
+      function helpPiecesErr() {
+        if (!helpPieces) return false;
+        helpErr('');
+        helpPieces.error(true, t('help.piecesNeeded'));
+        return true;
       }
       function helpErr(msg) {
         hs.err = msg || '';
@@ -681,6 +725,9 @@
         const el = e.target;
         if (el.name === 'help-item') {
           hs.itemId = el.value;
+          // (#337: another item: the counts clear, and its own field opens under it, if it takes one.)
+          hs.counts = {};
+          mountHelpPieces();
           inHelp('#help-open-slot').innerHTML = H.openNoteHtml(order, hs);
           // (An engraved or cut piece: "It doesn't match the design", not "the print".)
           const item = H.itemOf(order, hs.itemId);
@@ -700,6 +747,7 @@
         hs.busy = on;
         if (!on) hs.progress = null;
         helpSheet.querySelectorAll('input, textarea, button').forEach((el) => { if (el.id !== 'help-send') el.disabled = on; });
+        if (!on && helpPieces) mountHelpPieces();
         helpProgress();
       }
       function helpProgress() {
@@ -729,7 +777,8 @@
         const st = hs;
         st.note = (inHelp('#help-note') || {}).value || '';
         if (st.mode === 'new') {
-          const why = H.check({ itemCount: order.items.length, itemId: st.itemId, kind: st.kind, note: st.note });
+          const why = H.check({ itemCount: order.items.length, itemId: st.itemId, kind: st.kind, note: st.note, item: H.itemOf(order, st.itemId), pieces: helpPieces ? helpPieces.pieces() : null });
+          if (why === 'help.piecesNeeded' && helpPiecesErr()) return;
           if (why) {
             helpErr(t(why));
             (why === 'help.pickItem' ? inHelp('input[name="help-item"]') : why === 'help.pickKind' ? inHelp('input[name="help-kind"]') : inHelp('#help-note')).focus();
@@ -749,7 +798,10 @@
         setHelpBusy(true);
         try {
           if (st.mode === 'new') {
-            const r = await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim() }));
+            // (#337: the pieces she said have the problem, [{ key, qty }], for an item of several pieces.)
+            const pieces = helpPieces && H.takesPieces(H.itemOf(order, st.itemId)) ? helpPieces.pieces() : null;
+            const r = pieces ? await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim(), pieces }))
+              : await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim() }));
             order = r.order;
             st.pid = r.problemId;
             st.sent = 'help.sent';
@@ -760,6 +812,8 @@
         } catch (err) {
           if (hs !== st) return;
           setHelpBusy(false);
+          // (#337: the server refused her pieces: the same sentence in the same place.)
+          if (err.code === 'problemPieces' && helpPiecesErr()) return;
           helpErr(err.message);
           // (Closed, an open report already, five reports, solved meanwhile: the page catches up.)
           if (err.status === 409 || err.status === 429) {
