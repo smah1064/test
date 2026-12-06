@@ -1,0 +1,97 @@
+/* rb- lot (#386): only what ds.md says is new or what a mock needs; every value is a token or a value already in the dashboard's css.
+   Loaded on top of the real dashboard (public/css). Nothing here is code for the site except B1 (.na-msg). */
+
+/* the report button in the top bar: 44 on a phone (icon only), labelled on a computer (ds.md R1, R13) */
+.rb-rep { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0; }
+.rb-rep svg { width: 22px; height: 22px; flex: none; }
+.rb-rep .rb-rep-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rb-rep .na-badge { position: absolute; top: 2px; inset-inline-end: 2px; inset-inline-start: auto; margin: 0; min-width: 18px; padding: 0 5px; font-size: 11.5px; }
+@media (min-width: 1000px) {
+  .rb-rep { padding: 6px 12px; min-height: 40px; }
+  .rb-rep svg { width: 20px; height: 20px; }
+  .rb-rep .rb-rep-t { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+  .rb-rep .na-badge { position: static; margin-inline-start: 2px; }
+}
+.na-bottom [data-more] .na-badge { position: absolute; top: 4px; inset-inline-start: calc(50% + 6px); min-width: 18px; padding: 0 5px; font-size: 11.5px; }
+.na-link .na-badge { margin-inline-start: auto; }
+
+/* B1: the thread bubble, lifted out of «مشاكل العملاء» (ds.md 2): the same rules without the screen's scope */
+.na-msgs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.na-msg { justify-self: start; max-width: 92%; padding: 8px 12px; border-radius: 12px; background: #f1f3f6; }
+.na-msg.mine { justify-self: end; background: var(--accent-soft); }
+.na-msg-who small { margin-inline-start: 6px; color: var(--ink-2); font-size: 12.5px; }
+.na-msg p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* the form (dialog.fin-dlg.fin-sheet): the fields of this form are 16 px (an iPhone does not zoom) */
+.rb-form { gap: 12px; }
+.rb-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 2px; }
+.rb-form legend { padding: 0; margin-bottom: 4px; font-size: 15px; font-weight: 700; }
+.rb-form textarea { width: 100%; min-height: 96px; font-size: 16px; line-height: 1.6; resize: none; }
+.rb-form select { font-size: 16px; }
+.rb-form .hint { margin: 0; }
+.rb-form .rb-count { text-align: end; margin: 0; font-size: 13px; color: var(--ink-2); }
+.rb-form .rb-lab { font-size: 15px; font-weight: 700; }
+.rb-form .na-card { display: grid; gap: 8px; }
+.rb-from { grid-column: 1 / -1; margin: 0; }
+.rb-miss { flex: 1 1 100%; margin: 0; font-size: 14px; color: var(--ink-2); }
+.rb-acts-note { flex: 1 1 100%; margin: 0; }
+.fin-sheet-acts .btn-primary[disabled] { opacity: .5; }
+.rb-add { display: inline-flex; align-items: center; gap: 8px; justify-self: start; min-height: 44px; cursor: pointer; }
+.rb-add svg { width: 20px; height: 20px; }
+.rb-add input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.rb-pics { display: grid; gap: 8px; }
+.rb-pic.na-row { grid-template-columns: 52px minmax(0, 1fr) auto auto; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.rb-pic img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; border: 1px solid var(--line); }
+.rb-pic .rb-pn { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.rb-pic .btn { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.rb-pic .btn svg { width: 20px; height: 20px; }
+.rb-busy .fin-sheet-body { opacity: .6; }
+.rb-sentcard { display: grid; gap: 12px; }
+.rb-sentcard p { margin: 0; }
+.rb-sentcard .na-note b { font-size: 17px; color: inherit; }
+.rb-fold ul { margin: 6px 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: 14px; }
+.rb-fold p { margin: 8px 0 0; }
+
+/* «بلاغاتي» / «بلاغات الفريق» */
+.rb-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: 100ch; }
+.rb-tools { display: grid; gap: 10px; margin: 0 0 14px; }
+.rb-tools .na-chips { margin: 0; }
+.rb-sels { display: flex; flex-wrap: wrap; gap: 10px; }
+.rb-sels select { flex: 1 1 160px; font-size: 16px; }
+.rb-row.na-row { grid-template-columns: minmax(0, 1fr) auto; width: 100%; margin: 0; border: 0; border-top: 1px solid var(--line); background: #fff; color: inherit; font: inherit; text-align: start; cursor: pointer; align-items: start; }
+.rb-row.na-row:first-child { border-top: 0; }
+.rb-row.is-open { background: var(--accent-soft); }
+.rb-main { display: grid; gap: 4px; min-width: 0; }
+.rb-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.rb-top b { font-size: 15.5px; }
+.rb-said { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.55; }
+.rb-main small { display: block; }
+.rb-card { padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; margin: 0; }
+.rb-card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.rb-thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.rb-thumb { position: relative; width: 96px; height: 96px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #f1f3f6; cursor: zoom-in; }
+.rb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rb-actions { list-style: none; margin: 0; padding: 0; padding-inline-start: 0; display: grid; gap: 4px; font-size: 14px; counter-reset: a; }
+ol.rb-actions { list-style: decimal; padding-inline-start: 24px; }
+.rb-fade { position: relative; max-height: 190px; overflow: hidden; }
+.rb-fade::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 56px; background: linear-gradient(to bottom, rgba(255,255,255,0), #fff); }
+.rb-hbtns { display: flex; gap: 6px; align-items: flex-start; }
+.rb-hbtns .btn { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.rb-hbtns .btn svg { width: 22px; height: 22px; }
+.rb-panel .na-job-h h2 { font-size: 20px; }
+.rb-panel .na-actions .btn { white-space: normal; }
+.rb-ro { margin: 0; }
+
+/* the two columns on a computer (as #tab-problems) */
+.rb-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 16px; align-items: start; }
+.rb-report { position: sticky; top: 78px; display: flex; flex-direction: column; overflow: hidden; background: #f6f7f9; border: 1px solid var(--line); border-radius: 14px; }
+.rb-report .na-panel-body { overflow: visible; }
+.rb-report .na-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px 12px; border-top: 1px solid var(--line); background: #f6f7f9; }
+.rb-report dl.spec, .rb-panel dl.spec { margin: 0; display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 8px 12px; font-size: 14.5px; }
+.rb-report dl.spec dt, .rb-panel dl.spec dt { color: var(--ink-2); font-size: 13.5px; padding-top: 1px; }
+.rb-report dl.spec dd, .rb-panel dl.spec dd { margin: 0; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.rb-panel .na-card h3, .rb-report .na-card h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.rb-panel .na-card, .rb-report .na-card { margin: 0; }
+.rb-panel .na-note { margin: 0; }
+#tab-rb { padding-bottom: 28px; }
+.rb-main bdi, .rb-card bdi { unicode-bidi: isolate; }

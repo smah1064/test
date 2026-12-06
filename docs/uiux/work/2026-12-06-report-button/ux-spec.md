@@ -2,7 +2,7 @@
 
 Task 2026-12-06-report-button. Inputs: `source-issue-385.md`, `source-issue-386.md`, `study.md`, `questions.md`, `rulings.md` (1 and 2),
 `owner-answers.md`. Questions 77 and 78 are with Management: where a line depends on them it is written for the recommended option
-(A for both) and marked **[waits for 77]** (how long pictures and saved details are kept) or **[waits for 78]** (Management only reads).
+(A for both) and marked (how long pictures and saved details are kept) or (Management only reads).
 Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; computer screens only where they differ (R13, R14). Role names only. «…» Arabic, “…” English. Nothing is drawn yet.
 
 ## 1. Who and why
@@ -30,7 +30,7 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 8. **«حصل إيه؟», required:** one box that grows; its hint changes with the kind (rep.what.hint*); counter «٣٢ / ٢٠٠٠»; the text keeps its own direction (`dir="auto"`).
 9. **Screenshots (optional, up to 3):** phone: «ضيف صورة» opens the photos or the camera; computer: choose, drop or paste with Ctrl+V (a hint line only on computers). Each picture is a small tile with two 44 px buttons: open large and remove. There is no crop in the form. A pasted or added picture shows at once.
 10. **The line about pictures**, always in view under them: a picture shows everything on the screen, so it can show customers' names or numbers; crop it in your photos before adding it, or leave it out.
-11. **«شوف إيه اللي بيتبعت معاه»:** a folded line under the box. Opened, it lists in words, never as data: the screen and the open order or job (number only); language, phone or computer, browser, site version; the names of the last 30 actions (like «فتحت طلب»، «اترفض: مفيش صلاحية»); the errors that showed on the page. Then the line "never sent": passwords, customers' names, phones and addresses, amounts you can't see, set-up links. No tick to leave something out (#385 decided it goes). **[waits for 77]** a last line: pictures and these details are deleted 90 days after the report is closed.
+11. **«شوف إيه اللي بيتبعت معاه»:** a folded line under the box. Opened, it lists in words, never as data: the screen and the open order or job (number only); language, phone or computer, browser, site version; the names of the last 30 actions (like «فتحت طلب»، «اترفض: مفيش صلاحية»); the errors that showed on the page. Then the line "never sent": passwords, customers' names, phones and addresses, amounts you can't see, set-up links. No tick to leave something out (#385 decided it goes). a last line: pictures and these details are deleted 90 days after the report is closed.
 12. **«ابعت للفريق التقني»** is greyed until kind, stopping-or-not and text are filled; right above it one line says which is missing («اختار نوع البلاغ.»). It stays in view above the keyboard (a build check, section 7).
 13. **Closing with something typed keeps it** (no question asked). Opening again shows it with the line «رجّعنالك اللي كنت كتبته.» and «ابدأ من الأول». The draft is also kept if sending fails or the session ends, and comes back after the next sign-in (ruling 1.6). Sent reports clear it.
 
@@ -51,7 +51,7 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 
 **Management's list «بلاغات الفريق»**
 25. The same list parts: help line, chips by status with counts («الكل · وصل · بنبص عليه · فيه رد · اتصلح») and a chip «موقّفة الشغل», then two selects: kind and person (names with their roles; the emergency login as «الإدارة (دخول الطوارئ)»). Newest first, stopping-work first within a status. The menu entry carries the count of open reports.
-26. **The card:** number, kind, status, person and role, when; what they wrote; **what was sent by itself, in words**: the screen, the order or job number, language, device, browser, site version, the last actions as a numbered list of names (refusals with their reason), the errors (each one line) or «مفيش»; the screenshots (open large); the answers. **[waits for 78]** Management only reads: no reply box; a line says the tech team answers here and team messaging (#384) comes later. **[waits for 77]** a line: pictures and these details are deleted on {date}.
+26. **The card:** number, kind, status, person and role, when; what they wrote; **what was sent by itself, in words**: the screen, the order or job number, language, device, browser, site version, the last actions as a numbered list of names (refusals with their reason), the errors (each one line) or «مفيش»; the screenshots (open large); the answers. Management only reads: no reply box; a line says the tech team answers here and team messaging (#384) comes later. a line: pictures and these details are deleted on {date}.
 27. **On «اليوم» (Management):** a card «بلاغات الفريق» with the count of open reports and «{n} موقّف الشغل». It sits in «محتاج منك دلوقتي» (tinted) only when a report stops someone's work, and among the quiet numbers otherwise; nothing open shows the quiet dashed card «مفيش بلاغات مفتوحة».
 
 **Privacy: what the person is told, and what is never sent**
@@ -73,11 +73,11 @@ Rulings 3 and 4 are applied (`rulings.md`, `ds.md`). Arabic at 360 wide first; c
 | R9 | «بلاغاتي», three reports | normal, with news | 360 | The Operations member's: بلاغ ١٢ «بنبص عليه» «موقّف الشغل» «جديد»; بلاغ ٩ «فيه رد» (a question); بلاغ ٤ «اتصلح». Chips with counts. |
 | R10 | One report opened | answered | 360 | بلاغ ٩ (kind سؤال, status فيه رد): what was written, the answer from «الفريق التقني», «ابعت بلاغ جديد عن ده». A fixed one shows «اتصلح وبقى شغّال على الموقع». |
 | R11 | Management's list | filters, with and without matches | 360 | Chips with counts and «موقّفة الشغل», kind and person selects, cards 12 to 15 with the person's role, tags; the no-match state with «شيل الفلاتر»; the «اليوم» card inset. |
-| R12 | Management's report card | read only **[waits for 78]**, retention **[waits for 77]** | 360 | بلاغ ١٢: person (التشغيل), tags, text, what was sent by itself in words (screen، طلب، الجهاز، النسخة، ٣٠ حاجة، خطأ واحد)، the picture, the read-only line and the deletion date. |
+| R12 | Management's report card | read only, retention | 360 | بلاغ ١٢: person (التشغيل), tags, text, what was sent by itself in words (screen، طلب، الجهاز، النسخة، ٣٠ حاجة، خطأ واحد)، the picture, the read-only line and the deletion date. |
 | R13 | Computer top bar and the side sheet | normal, form open | 1366 | The labelled button before «English»; the form as the dashboard's side sheet (the same head, scrolling body and footer as on a phone) with the same fields, the Ctrl+V hint and the fold. |
 | R14 | Management's list on a computer | list beside the card | 1366 | The list on one side, the open card (R12's content) on the other; chips and selects in one toolbar row. |
 
-Not drawn, described: loading, sign-in at the end of a session (draft returns), offline, the emergency login's name on a card, a report with no pictures, a report whose pictures are deleted **[waits for 77]** («الصور اتمسحت بعد ٩٠ يوم»), long names in the other script (cut with «…»).
+Not drawn, described: loading, sign-in at the end of a session (draft returns), offline, the emergency login's name on a card, a report with no pictures, a report whose pictures are deleted («الصور اتمسحت بعد ٩٠ يوم»), long names in the other script (cut with «…»).
 
 ## 4. Words
 
@@ -130,7 +130,7 @@ Dropped by ruling 4: `rep.shots.crop`. Existing words reused: `sh.close` «إغ�
 | `rep.fold.actions` | The names of your last 30 actions, like “opened an order” or “refused: no right” | أسامي آخر ٣٠ حاجة عملتها، زي «فتحت طلب» أو «اترفض: مفيش صلاحية» |
 | `rep.fold.errors` | Errors that showed on this page | الأخطاء اللي ظهرت في الصفحة دي |
 | `rep.fold.never` | Never sent: passwords, customers' names, phones or addresses, amounts you can't see, set-up links. | عمرها ما بتتبعت: كلمات السر، أسماء العملاء وأرقامهم وعناوينهم، المبالغ اللي مش بتشوفها، لينكات التفعيل. |
-| `rep.fold.keep` **[waits for 77]** | Pictures and these details are deleted {days} days after the report is closed. | الصور والتفاصيل دي بتتمسح بعد {days} يوم من وقت ما البلاغ يتقفل. |
+| `rep.fold.keep` | Pictures and these details are deleted {days} days after the report is closed. | الصور والتفاصيل دي بتتمسح بعد {days} يوم من وقت ما البلاغ يتقفل. |
 | `rep.send` | Send to the tech team | ابعت للفريق التقني |
 | `rep.need.kind` | Choose the kind of report. | اختار نوع البلاغ. |
 | `rep.need.stop` | Say if it is stopping your work. | قول لو ده موقّف شغلك. |
@@ -189,7 +189,7 @@ Dropped by ruling 4: `rep.shots.crop`. Existing words reused: `sh.close` «إغ�
 | `rep.mine.start` | Report now | بلّغ دلوقتي |
 | `rep.loading` | Getting your reports… | بنجيب بلاغاتك… |
 | `rep.error` | Couldn't get your reports. Try again. | معرفناش نجيب بلاغاتك. جرّب تاني. |
-| `rep.gone` **[waits for 77]** | The pictures were deleted after {days} days. | الصور اتمسحت بعد {days} يوم. |
+| `rep.gone` | The pictures were deleted after {days} days. | الصور اتمسحت بعد {days} يوم. |
 
 **Management's list**
 | Key | English | Arabic |
@@ -207,8 +207,8 @@ Dropped by ruling 4: `rep.shots.crop`. Existing words reused: `sh.close` «إغ�
 | `rpl.actions` | Last actions (newest first) | آخر الحاجات اللي اتعملت (الأحدث الأول) |
 | `rpl.errors` / `rpl.errors.none` | Errors on the page / None | الأخطاء في الصفحة / مفيش |
 | `rpl.pics` | Pictures | الصور |
-| `rpl.readOnly` **[waits for 78]** | You can read it here. The tech team answers; team messaging comes later. | تقدر تقراه هنا. الفريق التقني هو اللي بيرد، والمحادثات بين الفريق جاية بعدين. |
-| `rpl.deleteOn` **[waits for 77]** | Pictures and details are deleted on {when}. | الصور والتفاصيل هتتمسح يوم {when}. |
+| `rpl.readOnly` | You can read it here. The tech team answers; team messaging comes later. | تقدر تقراه هنا. الفريق التقني هو اللي بيرد، والمحادثات بين الفريق جاية بعدين. |
+| `rpl.deleteOn` | Pictures and details are deleted on {when}. | الصور والتفاصيل هتتمسح يوم {when}. |
 | `rpl.today.title` | Team reports | بلاغات الفريق |
 | `rpl.today.open.one` / `.two` / `.few` / `.many` | 1 open report / 2 open reports / {n} open reports / {n} open reports | بلاغ واحد مفتوح / بلاغين مفتوحين / {n} بلاغات مفتوحة / {n} بلاغ مفتوح |
 | `rpl.today.stop.one` / `.two` / `.few` / `.many` | 1 stops work / 2 stop work / {n} stop work / {n} stop work | واحد موقّف الشغل / اتنين موقّفين الشغل / {n} موقّفين الشغل / {n} موقّف الشغل |
@@ -234,5 +234,5 @@ None now. The five earlier points are settled by rulings 3 and 4 and are in the 
 - A count on «المزيد» needs the bottom bar to count entries inside the sheet (today `badgeOf` counts only the bar's own screens); no bell exists, the new count rides on the 15 second refresh.
 - Build checks: form fields are 16 px so an iPhone does not zoom; the sheet's footer stays above the keyboard (test on a real Android phone and an iPhone). The form uses the dashboard's sheet (`dialog.fin-dlg.fin-sheet`) on both widths. On a computer «بلاغاتي» is a row between the menu and the name, not inside the menu list the phone sheet reads from.
 - The dashboard has no paste-an-image handler: new for computers. The draft is kept in the browser and returned after sign-in.
-- The WhatsApp nudge only when "stopping" is yes. **[waits for 77]** a clean-up that deletes pictures and details after the chosen days.
+- The WhatsApp nudge only when "stopping" is yes. a clean-up that deletes pictures and details after the chosen days.
 - The tech team's private read key lives in the chats' cloud settings: never in the code, the design or an issue.
