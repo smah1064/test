@@ -575,3 +575,20 @@ body.na #tab-queue .queue-row .btn:focus-visible, body.na #tab-queue .queue-row 
 .pass-lines .pl-acts { display: flex; flex-wrap: wrap; gap: 6px; }
 .pass-lines .pl-acts .btn { min-height: 44px; }
 .na-sku.is-file { overflow-wrap: anywhere; word-break: normal; unicode-bidi: isolate; text-align: start; font-size: .85em; }
+
+/* #340 F3 (part g): the check when it comes back, first in the job card's body: plain lines and one row per pass with its mask. */
+.fin-check h3 { margin: 0 0 8px; }
+.fin-check-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.fin-check-pass { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center; }
+.fin-check-pass .pl-body { display: grid; gap: 2px; min-width: 0; }
+.pass-thumb { width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; overflow: hidden; display: grid; place-items: center; cursor: zoom-in; }
+.pass-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.fin-check .link-btn { margin-top: 8px; min-height: 44px; }
+
+/* #340 F3 (part b point 8, part g point 5): «المشكلة في إيه؟», a `checks` field in the dashboard's question dialog. The shop's own
+   chips hide their words at 820 px and under (styles.css: `.check-chip span`), so these ones show them again. 44 px to tap. */
+dialog.ask-form .ask-checks { border: 0; padding: 0; margin: 0 0 10px; }
+dialog.ask-form .ask-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+dialog.ask-form label.check-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
+dialog.ask-form label.check-chip span, #house-map label.check-chip span { display: inline; }
+label.check-chip:focus-within { outline: 2px solid var(--brand, #2563eb); outline-offset: 2px; }

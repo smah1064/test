@@ -803,7 +803,7 @@ function planView(item) {
   const copies = item.merge ? item.merge.count : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.reduce((n, ph) => n + ph.copies, 0) : item.copies || 1;
   return {
     ...plan,
-    steps: plan.steps.map((st) => ({ ...st, name: dispatch.METHOD_NAMES[st.process] || { en: st.process, ar: st.process } })),
+    steps: plan.steps.map((st) => ({ ...st, name: dispatch.METHOD_NAMES[st.process] || (st.process === 'finish' ? { en: 'Finishes', ar: 'تشطيبات' } : { en: st.process, ar: st.process }) })),
     // (A names list split into parts: each part's own rows, #119.)
     parts: plan.parts.map((pt) => {
       const show = plans.partLines(item, plan, pt.id, copies);
@@ -7067,12 +7067,28 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       try {
         it.plan = plans.cleanPlan(it, req.body, copiesOf(it));
       } catch (e) {
+        // (#340 F3 b3: the passes left out of every step, named.)
+        if (e.code === 'planPassLeft') throw new HttpError(400, e.code, { list: (e.params.passes || []).map((p) => finishesMod.passName(p)[langOf(req) === 'ar' ? 'ar' : 'en']).join(langOf(req) === 'ar' ? '، ' : ', ') });
         if (e.code) throw new HttpError(400, e.code);
         throw e;
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
   });
+  /**
+   * #340 F3 (part b point 8, part g point 5): where the problem is on an item with finishes, «المشكلة في إيه؟», several at once:
+   * 'print' (not on the black card), each of its passes, 'cut', 'count'. Kept with the remake so the record and the charge can name
+   * the pass. Returns the cleaned list (in that order), or null for an item without finishes; refused when nothing is chosen.
+   */
+  function redoWhereOf(item, raw) {
+    const passes = finishWork.passesOf(item);
+    if (!passes.length) return null;
+    const allowed = [...(finishWork.isBlack(item) ? [] : ['print']), ...passes, 'cut', 'count'];
+    const got = new Set(Array.isArray(raw) ? raw.map(String) : []);
+    const out = allowed.filter((x) => got.has(x));
+    if (!out.length) throw new HttpError(400, 'redoWhere');
+    return out;
+  }
   // A job of a plan back with us, checked: fine (done; the next step of that part can go), or a problem (why; it goes to
   // be sent again). When every job is done the page marks the item finished, as for any job.
   // (#337 Part B: 8 kb, as her report's: `redoPieces` for many lines and a 300-character Arabic reason.)
@@ -7107,6 +7123,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           pick = wholePart ? null : c.pieces;
         } else pick = prev;
       }
+      // (#340 F3 b8, checked before anything changes: where the problem is, on an item with finishes; a later step that spoiled the
+      // printed sheets, «من أول مرحلة», reopens every earlier step of the same part.)
+      const where = ok ? null : redoWhereOf(cur.item, b.redoWhere);
+      const stepIx = cur.item.plan.steps.findIndex((x) => x.id === job.step);
+      const fromFirst = Boolean(!ok && where && stepIx > 0 && b.redoScope === 'all');
       const at = new Date().toISOString();
       const trip = { ...job.house, state: ok ? 'done' : 'redo', checkedAt: at, checkedBy: whoName(req), ...(ok ? {} : { reason: why }) };
       houseLog(trip, req, { kind: ok ? 'checkedOk' : 'checkedRedo', ...(ok ? {} : { text: why }) });
@@ -7114,7 +7135,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const riders = (job.house.withJobs || []).map((id) => plans.jobOf(cur.item.plan, id)).filter((j) => j && !j.done && !j.house);
       job.trips = [...(job.trips || []), trip].slice(-10);
       job.house = null;
-      const redo = ok ? null : { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}) };
+      const redo = ok ? null : { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}), ...(where ? { where } : {}), ...(fromFirst ? { scope: 'all' } : {}) };
       if (ok) {
         job.done = true;
         job.doneAt = at;
@@ -7127,6 +7148,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           r.done = true;
           r.doneAt = at;
         } else r.redos = [...(r.redos || []), { ...redo, with: job.id }].slice(-10);
+      }
+      if (fromFirst) {
+        for (const st of cur.item.plan.steps.slice(0, stepIx)) {
+          const e = plans.jobOf(cur.item.plan, `${st.id}:${job.part}`);
+          if (!e) continue;
+          e.done = false;
+          delete e.doneAt;
+          e.redos = [...(e.redos || []), { ...redo, from: job.id }].slice(-10);
+        }
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
@@ -7208,7 +7238,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             blanksOurs: Boolean(view.blanksOurs),
             ...(order.cancelled ? { cancelled: true } : {}),
             // (One job of a plan: which step of how many, its method, and its part.)
-            ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length, ...(riders.length ? { with: riders.map((r) => { const rs = plan.steps.find((x) => x.id === r.step); return { n: plan.steps.indexOf(rs) + 1, process: rs.process, name: dispatch.METHOD_NAMES[rs.process] || null }; }) } : {}) } } : {}),
+            ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || (step.process === 'finish' ? { en: 'Finishes', ar: 'تشطيبات' } : null), part: job.part, parts: plan.parts.length, ...(riders.length ? { with: riders.map((r) => { const rs = plan.steps.find((x) => x.id === r.step); return { n: plan.steps.indexOf(rs) + 1, process: rs.process, name: dispatch.METHOD_NAMES[rs.process] || null }; }) } : {}) } } : {}),
             ...(charge ? { cost: { amount: charge.amount, priced: charge.priced } } : {}),
             ...((w) => (w ? { countWait: { who: w.who } } : {}))(h.state === 'back' && cWaits.get(`${item.id}|${job ? job.id : ''}`)),
             ...((g) => (g ? { countGap: g } : {}))(h.state === 'back' && cGaps.get(`${item.id}|${job ? job.id : ''}`)),
@@ -11063,6 +11093,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const reasonGiven = Boolean(String((req.body || {}).redoReason || '').trim());
       const listNow = status === 'queued' && reasonGiven && it.merge ? listRows(it) : null;
       const tk = status === 'queued' && reasonGiven ? remakeTicks.kindOf(it, listNow ? listNow.length : undefined) : null;
+      // (#340 F3 g5, checked before anything changes: where the problem is, on an item with finishes back from its maker.)
+      const redoWhere = status === 'queued' && it.house && it.house.state === 'back' && reasonGiven ? redoWhereOf(it, (req.body || {}).redoWhere) : null;
       if (status === 'queued' && reasonGiven) {
         const rawPick = (req.body || {}).redoPieces;
         const atCheck = Boolean(it.house && it.house.state === 'back');
@@ -11156,7 +11188,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // charged as usual.
         const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
         if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
-        it.redo = { ...(redoPick ? { pieces: redoPick } : {}), ...(redoTicks || {}), src: 'check', at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
+        const where = redoWhere; // (#340 F3 g5: where the problem is, on an item with finishes; checked above)
+        it.redo = { ...(redoPick ? { pieces: redoPick } : {}), ...(redoTicks || {}), src: 'check', at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays, ...(where ? { where } : {}) };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
       } else if (status === 'queued' && ['printed', 'shipped'].includes(prevStatus) && String((req.body || {}).redoReason || '').trim()) {
@@ -13078,7 +13111,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // (#340 F3, part a point 4: an item with finishes goes to a maker that does all of its work: the printing (none on the black
     // card) and each of its finishes, per finish, never per foil colour.)
     const finKinds = [...new Set(finishWork.passesOf(item).map((p) => (finishesMod.parsePass(p) || {}).kind).filter(Boolean))];
-    const kinds = step ? [step.process] : [...(finKinds.length && finishWork.isBlack(item) ? [] : dispatch.processesOf(item)), ...finKinds];
+    // (A plan's step: its method (none for a «تشطيبات» step) and the kinds of the passes it carries.)
+    const stepKinds = step ? [...new Set((step.sides || []).map((id) => (finishesMod.parseLayerId(id) || {}).pass).filter(Boolean).map((p) => (finishesMod.parsePass(p) || {}).kind).filter(Boolean))] : [];
+    const kinds = step ? [...(step.process === 'finish' ? [] : [step.process]), ...stepKinds] : [...(finKinds.length && finishWork.isBlack(item) ? [] : dispatch.processesOf(item)), ...finKinds];
     const can = printers.forKinds(store.db, item.productId, kinds);
     const rec = houseRecords();
     const choices = can.map((x) => ({ x, h: findHouse(x.houseId) })).filter((c) => c.h).map(({ x, h }) => {
@@ -13297,7 +13332,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (Its own lines' product codes, #136.)
       if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
       msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
-      stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || {})[lang] || step.process };
+      stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || (step.process === 'finish' ? { en: 'Finishes', ar: 'تشطيبات' } : {}))[lang] || step.process };
       if (rows) {
         const list = readMergeList(design);
         const vc = design.merge.variantCols || {};

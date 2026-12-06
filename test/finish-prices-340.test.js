@@ -225,3 +225,77 @@ test('a charge with finishes: set line by line; the order\'s cost box lists the 
     assert.strictEqual(row.finishSum, 1250);
   } finally { s.stop(); }
 });
+
+// #340 F3 (part b, Management's answer 34; part g): a work plan of an item with finishes: the «تشطيبات» step, its rules (every pass
+// in one step, the printing first, the order of work, a finishes step with a pass), «لمين؟» for a step, and the remake that names
+// where the problem is («المشكلة في إيه؟») and can reopen the earlier steps («من أول مرحلة»).
+test('a plan with finishes: the «تشطيبات» step and its rules; a remake says where the problem is and may start from the first step', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    const nour = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
+    const foil = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'ورشة البصمة', whatsapp: '01112223355' })).json;
+    await admin(s.base, '/api/admin/product-printers/letterhead', 'PUT', { printers: [{ houseId: nour.id, kinds: ['paper', 'spotuv'] }, { houseId: foil.id, kinds: ['hotfoil'] }] });
+    const d = await s.make(letterhead(['spotuv', 'hotfoil-gold']));
+    const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
+    const o = await (await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total })).json();
+    const id = o.items[0].id;
+    const parts = [{ lines: [{ key: 0, qty: 1 }] }];
+    const plan = (steps) => admin(s.base, `/api/admin/items/${id}/plan`, 'PUT', { parts, steps });
+    // A pass in no step, named.
+    let r = await plan([{ process: 'paper', sides: ['front', 'fin-spotuv-front'] }]);
+    assert.strictEqual(r.json.code, 'planPassLeft');
+    assert.match(r.json.error, /بصمة فويل ذهبي|Hot foil, gold/);
+    // The printing after a finishes step; a finishes step with a printed side; a finishes step with no pass; the order broken.
+    assert.strictEqual((await plan([{ process: 'finish', sides: ['fin-spotuv-front', 'fin-hotfoil-gold-front'] }, { process: 'paper', sides: ['front'] }])).json.code, 'planPrintFirst');
+    assert.strictEqual((await plan([{ process: 'paper', sides: ['front', 'fin-spotuv-front', 'fin-hotfoil-gold-front'] }, { process: 'finish', sides: ['front'] }])).json.code, 'planSteps');
+    assert.strictEqual((await plan([{ process: 'paper', sides: ['front', 'fin-hotfoil-gold-front'] }, { process: 'finish', sides: ['fin-spotuv-front'] }])).json.code, 'planPassOrder');
+    // Printing with flat gloss at Al Nour, then hot foil at the foil workshop.
+    r = await plan([{ process: 'paper', sides: ['front', 'fin-spotuv-front'] }, { process: 'finish', sides: ['fin-hotfoil-gold-front'] }]);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual(r.json.plan.steps[1].name.ar, 'تشطيبات');
+    // «لمين؟» for each step: the step's work only.
+    let who = (await admin(s.base, `/api/admin/items/${id}/printers?job=s1:A`)).json;
+    assert.deepStrictEqual([who.kinds, who.choices.map((c) => c.id)], [['paper', 'spotuv'], [nour.id]]);
+    who = (await admin(s.base, `/api/admin/items/${id}/printers?job=s2:A`)).json;
+    assert.deepStrictEqual([who.kinds, who.choices.map((c) => c.id)], [['hotfoil'], [foil.id]]);
+    // Step 1 sent, back, fine; step 2 sent and back with a problem.
+    const send = (jobId, houseId) => admin(s.base, `/api/admin/items/${id}/send`, 'POST', { houseId, channel: 'whatsapp', formats: ['pdf'], due: day(3), jobId });
+    assert.strictEqual((await send('s1:A', nour.id)).status, 200);
+    assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/house-back?job=s1:A`, 'POST', {})).status, 200);
+    assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/jobs/s1:A/check`, 'POST', { ok: true })).status, 200);
+    r = await send('s2:A', foil.id);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/house-back?job=s2:A`, 'POST', {})).status, 200);
+    // Nothing chosen in «المشكلة في إيه؟»: refused; a pass of the item and «من أول مرحلة»: both steps open again.
+    assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/jobs/s2:A/check`, 'POST', { ok: false, reason: 'الفويل مقشّر والورق اتبوّظ' })).json.code, 'redoWhere');
+    r = await admin(s.base, `/api/admin/items/${id}/jobs/s2:A/check`, 'POST', { ok: false, reason: 'الفويل مقشّر والورق اتبوّظ', redoWhere: ['hotfoil-gold', 'nonsense'], redoScope: 'all' });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    const jobs = Object.fromEntries(r.json.plan.jobs.map((j) => [j.id, j]));
+    assert.deepStrictEqual(jobs['s2:A'].redos.slice(-1)[0].where, ['hotfoil-gold']);
+    assert.strictEqual(jobs['s2:A'].redos.slice(-1)[0].scope, 'all');
+    assert.strictEqual(jobs['s1:A'].done, false, 'step 1 is open again');
+    assert.strictEqual(jobs['s1:A'].redos.slice(-1)[0].from, 's2:A');
+  } finally { s.stop(); }
+});
+
+test('a whole item with finishes back from its maker: «فيه مشكلة: يتعاد» needs where the problem is, nothing changes when refused', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    const nour = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
+    await admin(s.base, '/api/admin/product-printers/letterhead', 'PUT', { printers: [{ houseId: nour.id, kinds: ['paper', 'spotuv'] }] });
+    const d = await s.make(letterhead(['spotuv']));
+    const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
+    const o = await (await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total })).json();
+    const id = o.items[0].id;
+    assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/send`, 'POST', { houseId: nour.id, channel: 'whatsapp', formats: ['pdf'], due: day(3) })).status, 200);
+    assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/house-back`, 'POST', {})).status, 200);
+    const status = async () => (await admin(s.base, '/api/admin/orders')).json.orders.find((x) => x.id === o.id).items[0];
+    const before = (await status()).status;
+    let r = await admin(s.base, `/api/admin/items/${id}`, 'PATCH', { status: 'queued', from: before, redoReason: 'اللمعة مش في مكانها' });
+    assert.strictEqual(r.json.code, 'redoWhere');
+    assert.strictEqual((await status()).status, before, 'nothing changed');
+    r = await admin(s.base, `/api/admin/items/${id}`, 'PATCH', { status: 'queued', from: before, redoReason: 'اللمعة مش في مكانها', redoWhere: ['spotuv', 'cut'] });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.deepStrictEqual((await status()).redo.where, ['spotuv', 'cut']);
+  } finally { s.stop(); }
+});

@@ -16,7 +16,10 @@
  */
 const { METHOD_NAMES, processesOf } = require('./dispatch');
 
-const STEP_PROCESSES = Object.keys(METHOD_NAMES);
+// (#340 F3, part b point 2: «تشطيبات», a step that carries finish passes only; a print step may carry passes too.)
+const STEP_PROCESSES = [...Object.keys(METHOD_NAMES), 'finish'];
+const isFinLayer = (id) => /^fin-/.test(String(id));
+const passOfLayer = (id) => { const m = /^fin-(.+)-[a-z0-9]+$/.exec(String(id)); return m ? m[1] : null; };
 const MAX_PARTS = 10;
 const MAX_STEPS = 5;
 const PART_IDS = 'ABCDEFGHIJ'.split('');
@@ -72,6 +75,38 @@ function stepMethods(item) {
  * Every line's quantity is split exactly between the parts (any numbers), each part has something, steps are known
  * methods on the item's own sides. Returns { parts, steps, jobs } with fresh jobs, or throws { code }.
  */
+/**
+ * #340 F3 (part b point 3): a plan of an item with finishes. Every finish layer is in exactly one step; a «تشطيبات» step has finish
+ * layers only, at least one; the printing is the first step (a black card has none: its first step is a «تشطيبات» one); the order of
+ * work is kept: a step can't take a pass that comes before the last step's passes. Throws { code } (planPassLeft with `list`,
+ * planPrintFirst, planPassOrder, planFinEmpty, planSteps).
+ */
+function finishRules(item, steps) {
+  const layers = (item.sides || []).map((s) => s.id).filter(isFinLayer);
+  if (!layers.length) {
+    if (steps.some((s) => s.process === 'finish')) throw bad('planSteps');
+    return;
+  }
+  const order = require('./finishes').PASSES;
+  const at = (id) => order.indexOf(passOfLayer(id));
+  const seen = new Map();
+  for (const s of steps) for (const id of s.sides.filter(isFinLayer)) { if (seen.has(id)) throw bad('planSteps'); seen.set(id, s.id); }
+  const left = layers.filter((id) => !seen.has(id));
+  if (left.length) { const e = bad('planPassLeft'); e.params = { passes: [...new Set(left.map(passOfLayer))] }; throw e; }
+  steps.forEach((s, i) => {
+    const printed = s.sides.filter((id) => !isFinLayer(id));
+    if (s.process === 'finish' && printed.length) throw bad('planSteps');
+    if (s.process === 'finish' && !s.sides.some(isFinLayer)) throw bad('planFinEmpty');
+    if (i > 0 && printed.length) throw bad('planPrintFirst');
+  });
+  let last = -1;
+  for (const s of steps) {
+    const mine = s.sides.filter(isFinLayer).map(at);
+    if (!mine.length) continue;
+    if (Math.min(...mine) < last) throw bad('planPassOrder');
+    last = Math.max(last, ...mine);
+  }
+}
 function cleanPlan(item, body, copies) {
   const b = body || {};
   const lines = linesOf(item, copies);
@@ -100,6 +135,7 @@ function cleanPlan(item, body, copies) {
     if (!STEP_PROCESSES.includes(process) || !on.length || on.some((id) => !sides.includes(id))) throw bad('planSteps');
     return { id: `s${i + 1}`, process, sides: on };
   });
+  finishRules(item, steps);
   const jobs = [];
   for (const s of steps) for (const p of parts) jobs.push({ id: `${s.id}:${p.id}`, step: s.id, part: p.id, house: null, done: false });
   return { parts, steps, jobs };
