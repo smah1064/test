@@ -171,20 +171,20 @@ test('#340 (#306 B2) zones, text size in points and the checks, letterhead (Engl
       }, size);
       return page.evaluate(() => window.__editor.glossIssues().issues.filter((i) => /text/.test(i.key)).map((i) => [i.key, i.stop]));
     };
-    assert.deepStrictEqual(await pt(8), [['gloss.check.textStop', true]]);
+    assert.deepStrictEqual(await pt(8), [['finish.check.textStop', true]]);
     assert.ok(await page.isVisible('#gloss-meter'), 'a finish in use: its meter row');
     assert.strictEqual(await page.evaluate(() => getComputedStyle(document.getElementById('gloss-meter')).position), 'sticky', 'the meter is a sticky strip in the panel on a computer');
-    assert.deepStrictEqual(await pt(11), [['gloss.check.textWarn', false]]);
+    assert.deepStrictEqual(await pt(11), [['finish.check.textWarn', false]]);
     assert.deepStrictEqual(await pt(40), []);
     // A shape on the trim line: the edge stop; two shapes 1 mm apart: the gap warning.
     await rect(page, { x: 0, y: 0.7, w: 0.2, h: 0.2 }, 'Edge');
     let r = await issues(page);
-    assert.ok(r.issues.some((i) => i.key === 'gloss.check.edge' && i.stop), 'the edge stop');
+    assert.ok(r.issues.some((i) => i.key === 'finish.check.edge' && i.stop), 'the edge stop');
     assert.ok(r.stops >= 1);
     await page.click('#check-chip').catch(() => {});
     await settle(page);
     assert.ok((await page.textContent('#sec-check')).includes('too close to the edge'), 'the list says so');
-    assert.ok((await page.textContent('#sec-check')).includes('No gloss here'), 'the legend explains the zone');
+    assert.ok((await page.textContent('#sec-check')).includes('No finishes here'), 'the legend explains the zone (finish.legend.none)');
     assert.ok(await noSideways(page));
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
@@ -203,7 +203,7 @@ test('#340 (#306 B2) add to cart: a stop blocks with the red toast', { timeout: 
     await settle(page);
     await page.click('#add-to-cart');
     await settle(page, 800);
-    assert.ok(/gloss/i.test(await page.textContent('#toast-root')), 'the red toast about the gloss');
+    assert.ok(/finishes on the sheet/i.test(await page.textContent('#toast-root')), 'the red toast about the finishes (finish.stop.*)');
     assert.ok(!/\/cart/.test(page.url()), 'nothing was added');
     assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pod-cart-v2') || '[]').length), 0);
     assert.deepStrictEqual(page.errors, []);
@@ -288,7 +288,7 @@ test('#340 (#306 B2) the folder: the spine band, a stop on a part in it, and the
     await rect(page, { x: 0.48, y: 0.6, w: 0.04, h: 0.2 }, 'OnSpine');
     await settle(page);
     const r = await issues(page);
-    assert.ok(r.issues.some((i) => i.key === 'gloss.check.fold' && i.stop), `a part on the spine stops: ${JSON.stringify(r.issues.map((i) => i.key))}`);
+    assert.ok(r.issues.some((i) => i.key === 'finish.check.fold' && i.stop), `a part on the spine stops: ${JSON.stringify(r.issues.map((i) => i.key))}`);
     const t = await page.evaluate(async () => {
       const E = window.__editor; const side = E.sideDef();
       const t0 = performance.now(); const b = await E.exportFinishMask(side, 'spotuv');
@@ -346,21 +346,23 @@ const sideTab = (page, id, phone) => page.click(`#side-tabs [data-side="${id}"]`
 const stripMarks = (s) => String(s).replace(/[⁦-⁩]/g, '');
 const DIG = '[\\d٠-٩.,٫٬]+';
 
-// (The sheet at "Add to cart" uses the editor's own sentences (gloss.check.* / gloss.meter.warn); the proof and the dashboard use the check words pf.gloss*.)
+// (The sheet at "Add to cart" uses the editor's own sentences (finish.check.*, #340 F6b); the proof and the dashboard use the check words pf.finish*.)
 const WARN_WORDS = {
   en: {
     front: 'Front', back: 'Back',
-    sheetText: /^Front: Gloss on [“"]?[^”]+[”"]? \([\d.]+ pt\) may look unclear\. 12 pt or more is best\.$/,
-    sheetGap: /^Front: The gap between .+ and .+ is small \([\d.]+ mm\)\. Leave 2 mm so the two shines don't join\.$/,
-    text: new RegExp(`^Front: Gloss on “([^”]+)” \\((${DIG}) pt\\) may look unclear\\. (${DIG}) pt or more is best\\.$`),
-    gap: new RegExp(`^Front: The gap between the gloss on “([^”]+)” and “([^”]+)” is small \\((${DIG}) mm\\)\\. (${DIG}) mm or more keeps the two shines apart\\.$`),
+    sheetText: /^Front: .+ \([\d.]+ pt\) may not come out clear in Flat gloss\. 12 pt or more is best\.$/,
+    sheetGap: /^Front: The gap between .+ and .+ is small \([\d.]+ mm\)\. Leave 2 mm so they don't join\.$/,
+    text: new RegExp(`^Front: “([^”]+)” \\((${DIG}) pt\\) may not come out clear in Flat gloss\\. (${DIG}) pt or more is best\\.$`),
+    gap: new RegExp(`^Front: The gap between “([^”]+)” and “([^”]+)” in Flat gloss is small \\((${DIG}) mm\\)\\. Leave (${DIG}) mm so they don't join\\.$`),
+    lineWords: /may not come out clear|gap between/,
   },
   ar: {
     front: 'الأمام', back: 'الخلف',
-    sheetText: /^الأمام: اللمعة على .+ \(.+\) ممكن تطلع مش واضحة\. الأفضل .+ أو أكتر\.$/,
-    sheetGap: /^الأمام: الفاصل بين .+ و.+ صغير \(.+ مم\)\. سيب .+ مم على الأقل عشان اللمعتين ما يلزقوش في بعض\.$/,
-    text: new RegExp(`^الأمام: اللمعة على «([^»]+)» \\((${DIG}) نقطة\\) ممكن تطلع مش واضحة\\. الأفضل (${DIG}) نقطة أو أكتر\\.$`),
-    gap: new RegExp(`^الأمام: الفاصل بين لمعة «([^»]+)» و«([^»]+)» صغير \\((${DIG}) مم\\)\\. (${DIG}) مم على الأقل عشان اللمعتين ما يلزقوش في بعض\\.$`),
+    sheetText: /^الأمام: .+ \(.+\) ممكن مايطلعش واضح بـ لمعة مسطّحة\. الأفضل .+ أو أكتر\.$/,
+    sheetGap: /^الأمام: الفاصل بين .+ و.+ صغير \(.+ مم\)\. سيب .+ مم على الأقل عشان ما يلزقوش في بعض\.$/,
+    text: new RegExp(`^الأمام: «([^»]+)» \\((${DIG}) نقطة\\) ممكن مايطلعش واضح بـ لمعة مسطّحة\\. الأفضل (${DIG}) نقطة أو أكتر\\.$`),
+    gap: new RegExp(`^الأمام: الفاصل بين «([^»]+)» و«([^»]+)» في لمعة مسطّحة صغير \\((${DIG}) مم\\)\\. سيب (${DIG}) مم على الأقل عشان ما يلزقوش في بعض\\.$`),
+    lineWords: /ممكن مايطلعش|الفاصل بين/,
   },
 };
 
@@ -388,7 +390,7 @@ for (const [lang, phone] of [['en', false], ['ar', true]]) {
       });
       const frontIssues = await issues(page);
       assert.strictEqual(frontIssues.stops, 0, 'no stop on the front');
-      assert.deepStrictEqual(frontIssues.issues.map((i) => [i.key, i.stop]).sort(), [['gloss.check.gap', false], ['gloss.check.textWarn', false]]);
+      assert.deepStrictEqual(frontIssues.issues.map((i) => [i.key, i.stop]).sort(), [['finish.check.gap', false], ['finish.check.textWarn', false]]);
       const sideNames = await page.evaluate(() => { const E = window.__editor; const l = localStorage.getItem('pod-lang'); return E.st.product.sides.map((s) => s.name[l] || s.name.en || s.name); });
       assert.deepStrictEqual(sideNames.slice(0, 1), [W.front], 'the tab name the words below expect');
 
@@ -420,26 +422,26 @@ for (const [lang, phone] of [['en', false], ['ar', true]]) {
       await page.click('#check-ask-add');
       await page.waitForURL(/\/cart/, { timeout: 90000 });
       assert.strictEqual(page.posts.length, 1);
-      const cc = page.posts[0].clientChecks.filter((c) => /^gloss/.test(c.id));
+      const cc = page.posts[0].clientChecks.filter((c) => /^finish/.test(c.id));
       const byId = Object.fromEntries(cc.map((c) => [c.id, c]));
-      assert.deepStrictEqual(cc.map((c) => c.id).sort(), ['glossGap', 'glossText'], JSON.stringify(cc));
+      assert.deepStrictEqual(cc.map((c) => c.id).sort(), ['finishGap', 'finishText'], JSON.stringify(cc));
       const quoted = /[“”«»⁦-⁩]/;
-      assert.strictEqual(byId.glossText.level, 'warn');
-      assert.strictEqual(byId.glossText.side, 'front');
-      assert.ok(typeof byId.glossText.params.pt === 'number' && byId.glossText.params.pt >= 10 && byId.glossText.params.pt < 12, `pt: ${JSON.stringify(byId.glossText.params)}`);
-      assert.strictEqual(byId.glossText.params.min, 12);
-      assert.ok(typeof byId.glossText.params.name === 'string' && byId.glossText.params.name.length > 0 && !quoted.test(byId.glossText.params.name), `name without quotes: ${byId.glossText.params.name}`);
-      assert.strictEqual(byId.glossGap.side, 'front');
-      assert.ok(typeof byId.glossGap.params.mm === 'number' && byId.glossGap.params.mm > 0 && byId.glossGap.params.mm < 2, JSON.stringify(byId.glossGap.params));
-      assert.strictEqual(byId.glossGap.params.min, 2);
-      assert.ok(['a', 'b'].every((k) => typeof byId.glossGap.params[k] === 'string' && byId.glossGap.params[k] && !quoted.test(byId.glossGap.params[k])), `names without quotes: ${JSON.stringify(byId.glossGap.params)}`);
+      assert.strictEqual(byId.finishText.level, 'warn');
+      assert.strictEqual(byId.finishText.side, 'front');
+      assert.ok(typeof byId.finishText.params.pt === 'number' && byId.finishText.params.pt >= 10 && byId.finishText.params.pt < 12, `pt: ${JSON.stringify(byId.finishText.params)}`);
+      assert.strictEqual(byId.finishText.params.min, 12);
+      assert.ok(typeof byId.finishText.params.name === 'string' && byId.finishText.params.name.length > 0 && !quoted.test(byId.finishText.params.name), `name without quotes: ${byId.finishText.params.name}`);
+      assert.strictEqual(byId.finishGap.side, 'front');
+      assert.ok(typeof byId.finishGap.params.mm === 'number' && byId.finishGap.params.mm > 0 && byId.finishGap.params.mm < 2, JSON.stringify(byId.finishGap.params));
+      assert.strictEqual(byId.finishGap.params.min, 2);
+      assert.ok(['a', 'b'].every((k) => typeof byId.finishGap.params[k] === 'string' && byId.finishGap.params[k] && !quoted.test(byId.finishGap.params[k])), `names without quotes: ${JSON.stringify(byId.finishGap.params)}`);
 
       // The stored design keeps them (the API), and the proof the server builds holds them as checks.
       const entry = await page.evaluate(() => JSON.parse(localStorage.getItem('pod-cart-v2') || '[]')[0]);
       const stored = await (await fetch(`${srv.base}/api/designs/${entry.designId}`)).json();
-      assert.deepStrictEqual((stored.clientChecks || []).filter((c) => /^gloss/.test(c.id)).map((c) => c.id).sort(), ['glossGap', 'glossText'], 'the stored design keeps the checks');
+      assert.deepStrictEqual((stored.clientChecks || []).filter((c) => /^finish/.test(c.id)).map((c) => c.id).sort(), ['finishGap', 'finishText'], 'the stored design keeps the checks');
       const proof = await (await fetch(`${srv.base}/api/designs/${entry.designId}/proof`)).json();
-      assert.deepStrictEqual(proof.preflight.checks.filter((c) => /^gloss/.test(c.id)).map((c) => c.id).sort(), ['glossGap', 'glossText'], 'the proof holds them');
+      assert.deepStrictEqual(proof.preflight.checks.filter((c) => /^finish/.test(c.id)).map((c) => c.id).sort(), ['finishGap', 'finishText'], 'the proof holds them');
       assert.strictEqual(proof.preflight.status, 'warn');
       assert.deepStrictEqual(page.errors, []);
 
@@ -476,7 +478,7 @@ for (const [lang, phone] of [['en', false], ['ar', true]]) {
       const rv = (await ap.locator(`#rv-${itemId} .rv-check-text`).allTextContents()).map((s) => stripMarks(s).replace(/\s+/g, ' ').trim());
       assert.ok(rv.some((l) => W.text.test(l.replace(/^[^:]+:/, `${W.front}:`))), `dashboard, text: ${JSON.stringify(rv)}`);
       assert.ok(rv.some((l) => W.gap.test(l.replace(/^[^:]+:/, `${W.front}:`))), `dashboard, gap: ${JSON.stringify(rv)}`);
-      assert.ok(rv.filter((l) => /Gloss on|gap between|اللمعة على|الفاصل بين/.test(l)).every((l) => l.startsWith(`${W.front}:`)), `the front's lines name the side: ${JSON.stringify(rv)}`);
+      assert.ok(rv.filter((l) => W.lineWords.test(l)).every((l) => l.startsWith(`${W.front}:`)), `the front's lines name the side: ${JSON.stringify(rv)}`);
       assert.ok(!rv.some((l) => /فحص تلقائي:|Automatic check:/.test(l)), `no unknown-check line: ${JSON.stringify(rv)}`);
       assert.ok(rv.every((l) => !/\{[a-z]+\}/.test(l)), 'no unfilled {holes}');
       assert.deepStrictEqual(ap.errors, []);
@@ -536,14 +538,14 @@ test('#306 B2 the count when zoomed in: a shape fully off screen still counts, t
       const E = window.__editor; const c = E.canvas; const R = E.rects();
       const o = c.getObjects().find((x) => x.name === 'Edge');
       c.setViewportTransform([4, 0, 0, 4, -(R.trim.x + R.trim.w * 0.7) * 4, -(R.trim.y + R.trim.h * 0.7) * 4]); // the lower right of the card fills the view
-      return { stops: E.glossIssues().stops, hasEdgeStop: E.glossIssues().issues.some((i) => i.key === 'gloss.check.edge' && i.stop), onScreen: o.isOnScreen(true) };
+      return { stops: E.glossIssues().stops, hasEdgeStop: E.glossIssues().issues.some((i) => i.key === 'finish.check.edge' && i.stop), onScreen: o.isOnScreen(true) };
     });
     assert.strictEqual(w.onScreen, false, 'the shape with the stop is off screen');
     assert.ok(w.stops >= 1 && w.hasEdgeStop, `the stop is found while zoomed in: ${JSON.stringify(w)}`);
     await page.click('#add-to-cart');
     await settle(page, 1000);
     assert.ok(!/\/cart/.test(page.url()), 'nothing was added');
-    assert.ok(/gloss/i.test(await page.textContent('#toast-root')), 'the red toast about the gloss');
+    assert.ok(/finishes on the sheet/i.test(await page.textContent('#toast-root')), 'the red toast about the finishes (finish.stop.*)');
     assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('pod-cart-v2') || '[]').length), 0);
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
@@ -690,7 +692,7 @@ test('#340 (#306 B2) an old design without finishes reopens with the switch on e
     assert.ok(!JSON.stringify(body.sides).includes('"finish'), 'no finish key in any object');
     assert.deepStrictEqual(shape(body.sides.front.editor.objects), shape(sentOff.sides.front.editor.objects), 'the printed side is saved unchanged');
     assert.deepStrictEqual(Object.keys(body.sides.front.editor.objects[0]).sort(), Object.keys(sentOff.sides.front.editor.objects[0]).sort(), 'with the same keys on its objects');
-    assert.deepStrictEqual((body.clientChecks || []).filter((c) => /^gloss/.test(c.id)), [], 'no finish check');
+    assert.deepStrictEqual((body.clientChecks || []).filter((c) => /^finish/.test(c.id)), [], 'no finish check');
     assert.deepStrictEqual(page.errors, []);
     await ctx.close();
   } finally { await browser.close(); if (on) await on.close(); await off.close(); }

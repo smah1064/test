@@ -221,3 +221,10 @@ html[dir="rtl"] .finish-back svg { transform: scaleX(-1); }
 .finish-list-foot { flex: none; padding: 0 16px 12px; }
 .finish-list-foot[hidden] { display: none; }
 .finish-list-foot .finish-list-total { padding-top: 12px; }
+
+/* ---- F6b (#340 part 6): the check sheet. Each finish line of the list starts with its mark (both for a pair of finishes); the legend's entries are a
+   mark and a finish's name. ---- */
+/* (F6b review, picture f28: the mark stands on the line's FIRST line, beside ⛔ / ⚠, not halfway down a sentence that wraps: the line is a flex row
+   that stretches its children, so the marks' box keeps to the top, one line high, with the mark centred in it.) */
+.check-list .finish-line-marks { display: inline-flex; gap: 2px; flex: none; align-items: center; align-self: flex-start; min-height: 1.4em; }
+.check-legend li.finish-legend-use { display: flex; align-items: center; gap: 8px; }

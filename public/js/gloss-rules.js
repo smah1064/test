@@ -26,7 +26,11 @@
  *   lamIncluded(finishInfo, passesUsed)           whether the matte lamination is inside the price of what is used
  *   textPt(fontSize, scaleY, ppi)     a text's size in points
  *   coverageLevel(pct, kind)          'none' | 'ok' | 'warn' | 'stop' (the numbers are the kind's own: coverageNumbers)
- *   checkElements(elements, ctx)      the issues list
+ *   numbers(kind)                     every number of the checks for one kind of finish (#340 F6b: NUMBERS_BY_KIND holds a kind's own)
+ *   softOf(part, kind)                what makes a part not solid under a finish: ['gradient', 'shadow', 'clear']
+ *   lightPaper(hex)                   white or cream (white foil would hardly show on it)
+ *   offReason(fin, pass, paper)       why a pass is not on offer now: 'gone' | 'paper' | null
+ *   checkElements(elements, ctx)      the issues list, per finish (keys finish.check.*, finish.meter.*)
  *   group(issues)                     "first 3 of a kind, then 'and n more'"
  */
 (function (root, factory) {
@@ -46,6 +50,8 @@
     lineStopMm: 0.5, // a gloss line thinner than this stops (request and research; the check is not built yet)
     lineWarnMm: 1, // ...and thinner than this warns (request and research; not built yet)
     gapWarnMm: 2, // two gloss areas closer than this warn: they would join (request and research)
+    mixGapMm: 2, // two areas of DIFFERENT finishes (or two foil colours) closer than this warn (#340 part 6: one number for every pair, the printer's to give; ours until then)
+    lightPaperLuma: 0.6, // a paper at least this bright (relative luminance, 0 to 1) is "white or cream": white foil on it hardly shows (#340 part 6; kraft is about 0.4)
     // OPEN POINT: edge band 3 mm (request) or the product's own safe line when that is larger (research); we use the larger.
     edgeMm: 3, // the no-gloss band along the trim (request; see edgeMm())
     // The size floor of a finish's look, by the part's SHORTER side on screen in CSS px (#340 part 1; ds-check-customer 2.1):
@@ -120,19 +126,23 @@
    * [{ kind: 'edge', rects }] and, for a product with a spine (folders), { kind: 'fold', rect, edge: 'spine' }: the band from
    * x0 * width - bandMm to x1 * width + bandMm, the full height (#340: "or 6 mm of the spine folds"). The edge band is on all
    * four sides (no fold replaces an edge any more). [] for a side that takes no finish or a product without data. Trim size =
-   * printWidthIn and the print area's aspect.
+   * printWidthIn and the print area's aspect. `finishKind` (optional, #340 F6b: 'spotuv' | 'raisedgloss' | 'raisedfoil' | 'hotfoil')
+   * widens the bands to that kind's own numbers where it has them (numbers(kind).edgeMm / .foldBandMm; none have yet, so every kind
+   * reads the same bands until a printer quotes one).
    */
-  function zones(product, sideId) {
+  function zones(product, sideId, finishKind) {
     const c = product && config(product.id);
     if (!c || !c.sides.includes(sideId)) return [];
     const side = (product.sides || []).find((s) => s.id === sideId);
     if (!side || !(side.printWidthIn > 0)) return [];
     const { w, h } = trimOf(product, side);
-    const e = edgeMm(product, sideId);
+    const own = finishKind ? numbers(finishKind) : null;
+    const e = Math.max(edgeMm(product, sideId), own && own.edgeMm != null ? own.edgeMm : 0);
     const out = [{ kind: 'edge', rects: [{ x: 0, y: 0, w, h: e }, { x: 0, y: h - e, w, h: e }, { x: 0, y: 0, w: e, h }, { x: w - e, y: 0, w: e, h }] }];
     if (c.spine) {
-      const x0 = c.spine.x0 * w - c.spine.bandMm;
-      const x1 = c.spine.x1 * w + c.spine.bandMm;
+      const band = own && own.foldBandMm != null ? own.foldBandMm : c.spine.bandMm;
+      const x0 = c.spine.x0 * w - band;
+      const x1 = c.spine.x1 * w + band;
       out.push({ kind: 'fold', rect: { x: x0, y: 0, w: x1 - x0, h }, edge: 'spine' });
     }
     return out;
@@ -220,6 +230,90 @@
     return { warn: k && k.warn != null ? k.warn : SETTINGS.coverageWarnPct, stop: k && k.stop != null ? k.stop : SETTINGS.coverageStopPct };
   }
 
+  /*
+   * Every number of the checks for ONE kind of finish (#340 F6b, Part 6: "each finish has its own numbers; settings in gloss-rules.js").
+   * Management's samples (SETTINGS) are the same for every kind until a printer quotes one, so NUMBERS_BY_KIND is empty; a kind's own
+   * number goes in it: { hotfoil: { textStopPt: 8, lineStopMm: 0.3 }, raisedgloss: { gapWarnMm: 3 } }. Anything it does not name reads
+   * SETTINGS (read at the moment of the call, so a change in SETTINGS is seen at once). The server reads this file too.
+   */
+  const NUMBERS_BY_KIND = {};
+  /** Every number the checks use for one kind ('spotuv' | 'raisedgloss' | 'raisedfoil' | 'hotfoil'); a kind with no entry reads SETTINGS. */
+  function numbers(kind) {
+    const own = has(NUMBERS_BY_KIND, kind) ? NUMBERS_BY_KIND[kind] : {};
+    const pick = (k, dflt) => (own[k] != null ? own[k] : dflt);
+    const cov = coverageNumbers(kind);
+    return {
+      textStopPt: pick('textStopPt', SETTINGS.textStopPt),
+      textWarnPt: pick('textWarnPt', SETTINGS.textWarnPt),
+      textStopPtArabic: pick('textStopPtArabic', SETTINGS.textStopPtArabic),
+      lineStopMm: pick('lineStopMm', SETTINGS.lineStopMm),
+      lineWarnMm: pick('lineWarnMm', SETTINGS.lineWarnMm),
+      gapWarnMm: pick('gapWarnMm', SETTINGS.gapWarnMm),
+      mixGapMm: pick('mixGapMm', SETTINGS.mixGapMm),
+      bigSolidMm: pick('bigSolidMm', SETTINGS.bigSolidMm),
+      edgeMm: own.edgeMm != null ? own.edgeMm : null, // (null: the product's own band, zones())
+      foldBandMm: own.foldBandMm != null ? own.foldBandMm : null, // (null: the product's own spine band)
+      warnPct: cov.warn,
+      stopPct: cov.stop,
+    };
+  }
+
+  /*
+   * What makes a part not solid under a finish (#340 Part 6, "a gradient, shadow or see-through part under a finish: a stop, for all
+   * four"), by what the text style does (the editor's TEXT_FX; a test keeps this map and SOFT_FX / LETTER_FX in step).
+   */
+  const FX_WHAT = { shadow: 'shadow', neon: 'shadow', extrude: 'shadow', retro: 'shadow', sunset: 'gradient', gold: 'gradient', ocean: 'gradient' };
+  /**
+   * What stops a part from being one flat colour under a finish of `kind`, as a list of 'gradient' | 'shadow' | 'clear' (in that order,
+   * [] when it is solid). `part`: { text (is it a text), textFx (its style id or null), gradient (its fill is a gradient), shadow (it casts
+   * one), opacity (0 to 1) }.
+   *  - Under a FOIL a text is drawn plain (F3, Part 7: its style, shadow and fill never reach the print), so only its see-through can
+   *    stop it; under a clear gloss a style that is letters only (LETTER_FX: outline, sticker) stays and a gradient or shadow style stops.
+   *  - Any other part (a shape, a logo, a drawing) is checked as it is.
+   */
+  function softOf(part, kind) {
+    const p = part || {};
+    const foil = kind === 'raisedfoil' || kind === 'hotfoil';
+    const out = [];
+    if (p.text) {
+      if (!foil) {
+        const fx = p.textFx && has(FX_WHAT, p.textFx) ? FX_WHAT[p.textFx] : null;
+        if (fx === 'gradient' || (p.gradient && !LETTER_FX.includes(p.textFx))) out.push('gradient');
+        if (fx === 'shadow' || (p.shadow && !LETTER_FX.includes(p.textFx))) out.push('shadow');
+      }
+    } else {
+      if (p.gradient) out.push('gradient');
+      if (p.shadow) out.push('shadow');
+    }
+    if (typeof p.opacity === 'number' && p.opacity < 0.995) out.push('clear');
+    return out;
+  }
+
+  /** Relative luminance of a colour given as #rrggbb (0 to 1), or null when it is not one. */
+  function luma(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
+    if (!m) return null;
+    const c = [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  }
+  /** Is the paper white or cream (bright enough that white foil hardly shows on it)? SETTINGS.lightPaperLuma; false for a colour it cannot read. */
+  function lightPaper(hex) {
+    const l = luma(hex);
+    return l != null && l >= SETTINGS.lightPaperLuma;
+  }
+
+  /**
+   * Why a pass is not on offer now, for a design opened later (an old draft, a part kept from a bigger order): 'gone' when the product no
+   * longer lists it, 'paper' when the paper chosen is one its kind does not go on (finishes.notOn), else null. `fin` is product.finishes.
+   */
+  function offReason(fin, pass, paper) {
+    if (!fin) return null;
+    if (Array.isArray(fin.passes) && !fin.passes.includes(pass)) return 'gone';
+    const kind = passKind(pass);
+    const not = fin.notOn && kind && has(fin.notOn, kind) ? fin.notOn[kind] : [];
+    return paper && Array.isArray(not) && not.includes(paper) ? 'paper' : null;
+  }
+
   // Not exported: Two rects overlap by an area (touching does not count).
   function overlaps(a, b) {
     return a.x < b.x + b.w - EPS && b.x < a.x + a.w - EPS && a.y < b.y + b.h - EPS && b.y < a.y + a.h - EPS;
@@ -233,69 +327,124 @@
   }
 
   /**
-   * What is wrong with the glossed elements of ONE side. elements: [{ id, name, kind: 'text'|'shape'|'logo', arabic, pt (texts),
-   * rectMm {x,y,w,h} in trim coordinates, solid (a filled area, not text) }]. ctx: { trimMm {w,h}, zones, coveragePct, side }.
-   * Returns [{ key, level: 'stop'|'warn', ids, vars }]; the keys are the editor's wording keys (build file "Wording"). A stop
-   * blocks "Add to cart" (build file point 10). Text under the stop size stops, up to the warn size warns; Arabic has its own
-   * floor (open point). Gloss in the edge or the fold band, or outside the trim, stops. Two separate areas closer than the gap
-   * (touching counts, overlapping does not) warn, one issue per pair. A big solid area warns. Coverage warns or stops.
-   * Millimetres are rounded to one decimal.
+   * What is wrong with the finished parts of ONE side, per kind of finish (#340 F6b, Part 6 and ux-spec 6.2; the same code runs in the
+   * editor and on the server, so the warning and the refusal cannot disagree).
+   * `elements`: [{ id, name, kind: 'text'|'shape'|'logo', pass (its finish, null while it waits for one), arabic, pt (texts), rectMm {x,y,w,h}
+   * in trim coordinates, solid (a filled area, not text), lineMm (a shape's thinnest side or stroke, mm), soft (softOf(), a list), overPhoto
+   * (a finish-only part over a photo), finishOnly }].
+   * `ctx`: { trimMm {w,h}, zones, zonesByKind ({ kind: zones } where a kind has its own bands), coverage ({ kind: { raw (0-100), panel } },
+   * the share each kind covers, or the legacy coveragePct for the flat gloss alone), overlaps ([[idA, idB]]: parts of two finishes drawn on
+   * the same pixels, from the editor's 4 px/mm pictures), paper (the paper's id), paperLight, paperName, fin (product.finishes: passes,
+   * notOn, maxPasses), side }.
+   * Returns [{ key, level: 'stop'|'warn', ids, vars, pass?, kind? }] in the order: each part's own checks, the finishes no longer on offer,
+   * too many finishes, each pair of parts (the same finish too close, two finishes too close, on top of each other), then the coverage per
+   * kind. `kind` is the finish's kind and `pass` its pass, for the sentence's {finish}; a pair names `passes` too. The keys are the
+   * editor's words (`finish.check.*`, `finish.meter.*`). A stop blocks "Add to cart". Millimetres are rounded to one decimal.
+   * A part still waiting for its finish (finishOnly, no pass) stops and has no other check: nothing is known of its finish.
    */
   function checkElements(elements, ctx) {
     const issues = [];
     const list = Array.isArray(elements) ? elements : [];
-    const zs = (ctx && ctx.zones) || [];
-    const trim = ctx && ctx.trimMm;
-    const edgeZone = zs.find((z) => z.kind === 'edge');
-    const foldZone = zs.find((z) => z.kind === 'fold');
-    const edgeBand = edgeZone && edgeZone.rects.length ? Math.min(edgeZone.rects[0].w, edgeZone.rects[0].h) : 0;
+    const c = ctx || {};
+    const trim = c.trimMm;
+    const zonesFor = (kind) => (c.zonesByKind && c.zonesByKind[kind]) || c.zones || [];
+    const at = (el) => ({ pass: el.pass, kind: passKind(el.pass) });
+    const edgeBandOf = (zs) => { const z = zs.find((q) => q.kind === 'edge'); return z && z.rects.length ? Math.min(z.rects[0].w, z.rects[0].h) : 0; };
 
     for (const el of list) {
       if (!el) continue;
       const name = el.name;
+      if (!el.pass) {
+        if (el.waiting || el.finishOnly) issues.push({ key: 'finish.check.waiting', level: 'stop', ids: [el.id], vars: { name } });
+        continue;
+      }
+      const kind = passKind(el.pass);
+      const n = numbers(kind);
+      const zs = zonesFor(kind);
+      const edgeZone = zs.find((z) => z.kind === 'edge');
+      const foldZone = zs.find((z) => z.kind === 'fold');
       if (el.kind === 'text' && typeof el.pt === 'number') {
-        const stop = el.arabic ? SETTINGS.textStopPtArabic : SETTINGS.textStopPt;
-        if (el.pt < stop) issues.push({ key: 'gloss.check.textStop', level: 'stop', ids: [el.id], vars: { name, pt: r1(el.pt), min: stop } });
-        else if (el.pt < SETTINGS.textWarnPt) issues.push({ key: 'gloss.check.textWarn', level: 'warn', ids: [el.id], vars: { name, pt: r1(el.pt), min: SETTINGS.textWarnPt } });
+        const stop = el.arabic ? n.textStopPtArabic : n.textStopPt;
+        if (el.pt < stop) issues.push({ key: 'finish.check.textStop', level: 'stop', ids: [el.id], vars: { name, pt: r1(el.pt), min: stop }, ...at(el) });
+        else if (el.pt < n.textWarnPt) issues.push({ key: 'finish.check.textWarn', level: 'warn', ids: [el.id], vars: { name, pt: r1(el.pt), min: n.textWarnPt }, ...at(el) });
+      }
+      if (typeof el.lineMm === 'number') {
+        if (el.lineMm < n.lineStopMm) issues.push({ key: 'finish.check.lineStop', level: 'stop', ids: [el.id], vars: { name, mm: r1(el.lineMm), min: n.lineStopMm }, ...at(el) });
+        else if (el.lineMm < n.lineWarnMm) issues.push({ key: 'finish.check.lineWarn', level: 'warn', ids: [el.id], vars: { name, mm: r1(el.lineMm), min: n.lineWarnMm }, ...at(el) });
       }
       const r = el.rectMm;
       if (r && zs.length) {
         const outside = trim && (r.x < -EPS || r.y < -EPS || r.x + r.w > trim.w + EPS || r.y + r.h > trim.h + EPS);
         if (outside || (edgeZone && edgeZone.rects.some((q) => overlaps(r, q)))) {
-          issues.push({ key: 'gloss.check.edge', level: 'stop', ids: [el.id], vars: { name, mm: r1(edgeBand) } });
+          issues.push({ key: 'finish.check.edge', level: 'stop', ids: [el.id], vars: { name, mm: r1(edgeBandOf(zs)) }, ...at(el) });
         }
         if (foldZone && overlaps(r, foldZone.rect)) {
-          issues.push({ key: 'gloss.check.fold', level: 'stop', ids: [el.id], vars: { name, mm: r1(Math.min(foldZone.rect.w, foldZone.rect.h)) } });
+          issues.push({ key: 'finish.check.fold', level: 'stop', ids: [el.id], vars: { name, mm: r1(Math.min(foldZone.rect.w, foldZone.rect.h)) }, ...at(el) });
         }
       }
-      if (el.solid && r && r.w > SETTINGS.bigSolidMm[0] && r.h > SETTINGS.bigSolidMm[1]) {
-        issues.push({ key: 'gloss.check.big', level: 'warn', ids: [el.id], vars: { w: r1(r.w), h: r1(r.h) } });
+      if (Array.isArray(el.soft) && el.soft.length) issues.push({ key: 'finish.check.soft', level: 'stop', ids: [el.id], vars: { name, what: el.soft.slice() }, ...at(el) });
+      // #340, Management's decision (6 Dec 2026, «editor» chat: "Gloss OK, foil stopped"): a finish-only part over a photo stops ONLY when its finish is a foil
+      // (raised foil or hot foil, any colour); flat gloss and 3D raised gloss over a photo are allowed, with no check and no warning.
+      if (el.overPhoto && el.finishOnly && /foil$/.test(passKind(el.pass))) issues.push({ key: 'finish.check.photo', level: 'stop', ids: [el.id], vars: { name }, ...at(el) });
+      if (passColour(el.pass) === 'white' && c.paperLight) issues.push({ key: 'finish.check.white', level: 'warn', ids: [el.id], vars: { name, paper: c.paperName || '' }, ...at(el) });
+      if (el.solid && r && r.w > n.bigSolidMm[0] && r.h > n.bigSolidMm[1]) {
+        issues.push({ key: 'finish.check.big', level: 'warn', ids: [el.id], vars: { w: r1(r.w), h: r1(r.h) }, ...at(el) });
       }
     }
 
-    // One issue per pair, in the order the elements are given.
+    // A pass no longer offered, or not on this paper (an old draft, a part kept from a bigger order): one stop per pass, naming its parts.
+    const used = new Map();
+    for (const el of list) if (el && el.pass) { if (!used.has(el.pass)) used.set(el.pass, []); used.get(el.pass).push(el); }
+    for (const [pass, els] of used) {
+      const why = offReason(c.fin, pass, c.paper);
+      if (why) issues.push({ key: 'finish.check.off', level: 'stop', ids: els.map((e) => e.id), vars: { parts: els.map((e) => e.name), why }, pass, kind: passKind(pass) });
+    }
+    // More finishes than the product takes in one design (each foil colour counts as one): the picker greys the extras; an old draft may hold more.
+    const max = c.fin && c.fin.maxPasses;
+    if (max && used.size > max) issues.push({ key: 'finish.check.tooMany', level: 'stop', ids: [], vars: { n: max } });
+
+    // One issue per pair, in the order the elements are given: the same finish too close warns (gap), two finishes too close warn (mixGap).
     for (let i = 0; i < list.length; i++) {
       for (let j = i + 1; j < list.length; j++) {
         const a = list[i];
         const b = list[j];
-        if (!a || !b || !a.rectMm || !b.rectMm) continue;
+        if (!a || !b || !a.pass || !b.pass || !a.rectMm || !b.rectMm) continue;
         const d = distance(a.rectMm, b.rectMm);
-        if (d !== null && d < SETTINGS.gapWarnMm) {
-          issues.push({ key: 'gloss.check.gap', level: 'warn', ids: [a.id, b.id], vars: { a: a.name, b: b.name, mm: r1(d), min: SETTINGS.gapWarnMm } });
+        if (d === null) continue;
+        if (a.pass === b.pass) {
+          const n = numbers(passKind(a.pass));
+          if (d < n.gapWarnMm) issues.push({ key: 'finish.check.gap', level: 'warn', ids: [a.id, b.id], vars: { a: a.name, b: b.name, mm: r1(d), min: n.gapWarnMm }, ...at(a) });
+        } else {
+          // (the stricter of the two kinds' numbers: the pair must keep the larger gap)
+          const min = Math.max(numbers(passKind(a.pass)).mixGapMm, numbers(passKind(b.pass)).mixGapMm);
+          if (d < min) issues.push({ key: 'finish.check.mixGap', level: 'warn', ids: [a.id, b.id], vars: { a: a.name, b: b.name, mm: r1(d), min }, passes: [a.pass, b.pass] });
         }
       }
     }
+    // Two finishes on the same pixels (the editor's pictures at 4 px/mm: a box over a box is not enough, a ring round a word is fine).
+    const byId = new Map(list.filter(Boolean).map((e) => [e.id, e]));
+    for (const [x, y] of Array.isArray(c.overlaps) ? c.overlaps : []) {
+      const a = byId.get(x);
+      const b = byId.get(y);
+      if (a && b && a.pass && b.pass && a.pass !== b.pass) issues.push({ key: 'finish.check.overlap', level: 'stop', ids: [a.id, b.id], vars: { a: a.name, b: b.name }, passes: [a.pass, b.pass] });
+    }
 
-    const level = coverageLevel(ctx && ctx.coveragePct);
-    if (level === 'warn') issues.push({ key: 'gloss.meter.warn', level: 'warn', ids: [], vars: { pct: SETTINGS.coverageWarnPct } });
-    if (level === 'stop') issues.push({ key: 'gloss.meter.stop', level: 'stop', ids: [], vars: { pct: SETTINGS.coverageStopPct } });
+    // Coverage, per kind: the kind's own warn and stop numbers (coverageNumbers). `coveragePct` alone (the old call) is the flat gloss's.
+    const cov = c.coverage || (typeof c.coveragePct === 'number' ? { spotuv: { raw: c.coveragePct } } : {});
+    for (const kind of Object.keys(cov)) {
+      const v = cov[kind];
+      const level = coverageLevel(v && v.raw, kind);
+      const n = coverageNumbers(kind);
+      if (level === 'warn') issues.push({ key: 'finish.meter.warn', level: 'warn', ids: [], vars: { pct: n.warn }, kind, ...(v.panel ? { panel: v.panel } : {}) });
+      if (level === 'stop') issues.push({ key: 'finish.meter.stop', level: 'stop', ids: [], vars: { pct: n.stop }, kind, ...(v.panel ? { panel: v.panel } : {}) });
+    }
     return issues;
   }
 
   /**
-   * Keeps the first SETTINGS.sameKindListed (3) issues of each kind and adds one 'gloss.check.more' { n } for the rest, so a
+   * Keeps the first SETTINGS.sameKindListed (3) issues of each kind of check and adds one 'gloss.check.more' { n } for the rest, so a
    * long list stays readable (UX spec 4.4, build file point 9). `more` has the worst level of what it hides and the hidden
-   * issues' ids, so a tap can still select them.
+   * issues' ids, so a tap can still select them. (The words are #306's `gloss.check.more`, reused by Part 6.)
    */
   function group(issues) {
     const order = [];
@@ -316,5 +465,5 @@
     return out;
   }
 
-  return { SETTINGS, SOFT_FX, LETTER_FX, PRODUCTS, config, edgeMm, zones, passKind, passColour, passPrice, lamIncluded, textPt, coverageLevel, coverageNumbers, COVERAGE_BY_KIND, checkElements, group };
+  return { SETTINGS, SOFT_FX, LETTER_FX, FX_WHAT, PRODUCTS, config, edgeMm, zones, passKind, passColour, passPrice, lamIncluded, textPt, coverageLevel, coverageNumbers, COVERAGE_BY_KIND, NUMBERS_BY_KIND, numbers, softOf, lightPaper, offReason, checkElements, group };
 }));

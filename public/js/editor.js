@@ -1367,6 +1367,8 @@
       for (const o of st.issueObjs) {
         if (!canvas.contains(o)) continue;
         const r = absRect(o);
+        // (#340 F6b: a part waiting for its finish has the stop outline with a light red fill, as any problem part: no dashed look of its own)
+        if (st.finWaiting && st.finWaiting.has(o)) { ctx.save(); ctx.fillStyle = 'rgba(214, 69, 31, .08)'; ctx.fillRect(r.left - 3 * px, r.top - 3 * px, r.width + 6 * px, r.height + 6 * px); ctx.restore(); }
         ctx.strokeRect(r.left - 3 * px, r.top - 3 * px, r.width + 6 * px, r.height + 6 * px);
       }
       // Print and embroidery on top of each other: the other layer's artwork is outlined too.
@@ -2097,7 +2099,9 @@
   });
   // Hide the floating bar while dragging, bring it back afterwards.
   ['object:moving', 'object:scaling', 'object:rotating'].forEach((ev) => canvas.on(ev, () => { st.dragging = true; document.body.classList.add('dragging'); hideFloatBar(); }));
-  canvas.on('mouse:up', () => { document.body.classList.remove('dragging'); if (st.dragging) { st.dragging = false; renderFloatBar(); canvas.requestRenderAll(); } });
+  // (#340 F6b review: the check that object:modified runs (commit -> refreshChrome) comes BEFORE this, still inside the drag, where the finish
+  // checks reuse their last pixel counts; so the check is run once more now that the finger is up.)
+  canvas.on('mouse:up', () => { document.body.classList.remove('dragging'); if (st.dragging) { st.dragging = false; renderFloatBar(); canvas.requestRenderAll(); scheduleCheck(); } });
   /** Nothing selected any more (Escape, or a click on the empty grey around the product). */
   function deselectAll() {
     if (!canvas.getActiveObject()) return;
@@ -6276,6 +6280,8 @@
     const bin = o.finishOnly ? `<button type="button" class="finish-card finish-card--del" data-fdel><span class="finish-del-i" aria-hidden="true">${ICON.del}</span><b class="finish-card-n">${esc(t('props.delete'))}</b></button>` : '';
     const greyPaper = photo ? null : model.kinds.find((k) => k.kind === ui.grey && k.paper) || model.kinds.find((k) => k.paper);
     const notes = [];
+    // (#340 F6b: a finish-only part still waiting for its finish: `finish.pickOne` is the first line under the cards, and the part has the stop outline)
+    if (o.finishOnly && !o.finish) notes.push(`<p class="finish-note finish-pickone" role="status">${esc(t('finish.pickOne'))}</p>`);
     if (photo) notes.push(`<p class="finish-note">${esc(t('finish.photo'))}</p>`);
     else {
       if (greyPaper) notes.push(`<div class="finish-paper"><p class="finish-note">${esc(t('finish.notWith', { finish: t('finish.' + greyPaper.kind), paper: tr(color().name) }))}</p><button type="button" class="finish-link" data-fpaper>${esc(t('finish.changePaper'))}</button></div>`);
@@ -6775,6 +6781,7 @@
     // nothing and a stop could pass. Every finished shape is drawn here, wherever the view is.)
     const skip = canvas.skipOffscreen;
     canvas.skipOffscreen = false;
+    const plainBack = finPlainAll(glossLive()); // (#340 F6b: a foil text is its plain letters here too, as in the mask: a style's shadow never counts as foil)
     try {
       for (const [kind, objs] of byKind) {
         const cv = document.createElement('canvas');
@@ -6803,6 +6810,7 @@
         out[kind] = { raw, pct: Math.max(1, Math.round(raw)), panel };
       }
     } finally {
+      plainBack();
       canvas.skipOffscreen = skip;
     }
     return out;
@@ -6993,24 +7001,110 @@
   /** Does a shape have a real fill (a solid area, for the "big solid area" check)? A group (a drawing) counts as solid. */
   const glossSolid = (o) => o.type === 'group' || (typeof o.fill === 'string' && o.fill !== '' && o.fill !== 'transparent' && o.fill !== 'none' && !/^rgba?\([^)]*,\s*0(\.0+)?\s*\)$/.test(o.fill));
 
+  // ==========================================================================================================================
+  // F6b (#340 part 6): the checks before the cart, per finish. Management, 6 Dec 2026: "Yes and do recommended for all". The rules are
+  // POD_GLOSS.checkElements (shared with the server); this builds its input from the live canvas and turns its answer into the list's
+  // lines, the red toast and the warnings that travel with the design.
+  // ==========================================================================================================================
+  const FIN_OVERLAP = { minPx: 3, maxPairs: 60 }; // (two finishes on at least 3 pixels at 4 px/mm, 0.2 mm²; at most 60 pairs looked at per check, so a phone never stalls)
+  /** The finish's full name in the page's language: «بصمة فويل ذهبي» / "Hot foil, gold" (one function for the mark's name everywhere). */
+  const finName = (pass) => (window.POD_FINISH_MARK ? POD_FINISH_MARK.name(pass, POD.lang) : String(pass));
+  /** Does a part's fill or stroke (or any part inside a group) hold a gradient? */
+  const finGradient = (o) => isGradient(o.fill) || isGradient(o.stroke) || (Array.isArray(o._objects) && o._objects.some(finGradient));
+  /** Does a part (or one inside a group) cast a shadow? */
+  const finShadow = (o) => Boolean(o.shadow && (o.shadow.blur > 0 || o.shadow.offsetX || o.shadow.offsetY)) || (Array.isArray(o._objects) && o._objects.some(finShadow));
+  /** A shape's thinnest side or its stroke, in mm (a line, a rule, a thin bar); undefined for a group (a drawing) and for anything that is not a plain shape. */
+  function finLineMm(o, mm) {
+    if (o.type === 'group' || o.type === 'image' || isText(o)) return undefined;
+    const sx = Math.abs(o.scaleX || 1);
+    const sy = Math.abs(o.scaleY || 1);
+    const stroked = o.stroke && o.strokeWidth > 0;
+    if (o.type === 'line' || (!glossSolid(o) && stroked)) return o.strokeWidth * (o.strokeUniform ? 1 : Math.min(sx, sy)) * mm;
+    return Math.min((o.width || 0) * sx, (o.height || 0) * sy) * mm;
+  }
   /**
-   * The gloss checks of the side shown (#306 build file point 9). Builds the elements list POD_GLOSS.checkElements needs from the live
-   * canvas (id, name, kind, whether Arabic, text size in points from the PRINT size via textPt, its box in mm in trim coordinates,
-   * whether it is a solid area), counts the coverage, runs the shared rules, groups them (three of a kind, then "and n more") and turns
-   * them into editor issues: { level 'error' | 'warn', key, text (the words, ready), obj / objs (the elements to outline and select),
-   * gloss: true, stop: true for a stop }. Also sets st.finCov (the numbers the meter shows, per kind) and st.glossBandHits (the bands to
-   * outline red). Returns { issues, stops } where `stops` counts the stops BEFORE grouping (the red toast counts stops only,
-   * point 10). [] / 0 when gloss is not on for this side. Called by checkIssues().
+   * The pairs of finished parts of two DIFFERENT finishes that sit on the same pixels (the `overlap` stop): from each part's real drawing
+   * at 4 pixels per mm (as the meter draws), only where the two boxes meet, so a ring round a word of another finish is fine and a box over
+   * a box is not enough. Only pairs of different passes whose boxes meet are drawn, and only the meeting area, so with one finish (or parts far
+   * apart) nothing is drawn at all. Returns [[idA, idB]] using the ids of `els`.
    */
-  function glossIssues() {
+  function finOverlaps(els, byId, R) {
+    const out = [];
+    const skip = canvas.skipOffscreen;
+    canvas.skipOffscreen = false;
+    let looked = 0;
+    const back = finPlainAll([...byId.values()]); // (a foil text is its plain letters, as on the mask)
+    try {
+      for (let i = 0; i < els.length && looked < FIN_OVERLAP.maxPairs; i++) {
+        for (let j = i + 1; j < els.length && looked < FIN_OVERLAP.maxPairs; j++) {
+          const a = els[i];
+          const b = els[j];
+          if (!a.pass || !b.pass || a.pass === b.pass) continue;
+          const oa = byId.get(a.id);
+          const ob = byId.get(b.id);
+          const ra = absRect(oa);
+          const rb = absRect(ob);
+          const x0 = Math.max(ra.left, rb.left);
+          const y0 = Math.max(ra.top, rb.top);
+          const x1 = Math.min(ra.left + ra.width, rb.left + rb.width);
+          const y1 = Math.min(ra.top + ra.height, rb.top + rb.height);
+          if (!(x1 > x0 && y1 > y0)) continue;
+          looked++;
+          const k = (GLOSS_METER_PPMM * 25.4) / R.u; // pixels per canvas unit
+          const w = Math.max(1, Math.ceil((x1 - x0) * k));
+          const h = Math.max(1, Math.ceil((y1 - y0) * k));
+          const alpha = (o) => {
+            const cv = document.createElement('canvas');
+            cv.width = w;
+            cv.height = h;
+            const cx = cv.getContext('2d', { willReadFrequently: true });
+            cx.setTransform(k, 0, 0, k, -x0 * k, -y0 * k);
+            const op = o.opacity;
+            o.opacity = 1;
+            try { o.render(cx); } catch (e) { /* a part that cannot draw counts as nothing */ }
+            o.opacity = op;
+            return cx.getImageData(0, 0, w, h).data;
+          };
+          const da = alpha(oa);
+          const db = alpha(ob);
+          let n = 0;
+          for (let p = 3; p < da.length && n < FIN_OVERLAP.minPx; p += 4) if (da[p] >= 128 && db[p] >= 128) n++;
+          if (n >= FIN_OVERLAP.minPx) out.push([a.id, b.id]);
+        }
+      }
+    } finally {
+      back();
+      canvas.skipOffscreen = skip;
+    }
+    return out;
+  }
+  /** «تدرّج وظل»: the whats of a soft part in a sentence, joined by the page's own "and". */
+  function finWhatText(list) {
+    const words = list.map((w) => t('finish.what.' + w));
+    try { return new Intl.ListFormat(POD.lang, { style: 'long', type: 'conjunction' }).format(words); } catch (e) { return words.join(POD.lang === 'ar' ? ' و' : ' and '); }
+  }
+  /**
+   * The finish checks of the side shown (#340 F6b, Part 6; before: glossIssues, kept as an alias). Builds the elements POD_GLOSS.checkElements
+   * needs from the live canvas (its finish, name, kind, whether Arabic, size in points, box in mm in trim coordinates, thinnest side, what
+   * makes it not solid, whether a finish-only part is over a photo, whether it waits for its finish), the per-kind zones and numbers, the
+   * coverage per kind (finishCoverage), the pairs on the same pixels, the paper and the product's finishes; runs the shared rules; groups them
+   * (three of a kind, then "and n more"); and turns them into editor issues: { level 'error' | 'warn', key, text (the words, ready), obj / objs
+   * (to outline and select), fin: true, gloss: true, stop: true for a stop, params }. A part of the black card's hidden photos (F7 sets
+   * `blackHidden`) is one more warning. Also sets st.finCov, st.glossBandHits (the bands to outline red) and st.finWaiting (the parts waiting
+   * for a finish: the stop outline with its light red fill). Returns { issues, stops (before grouping: the red toast counts them), warns
+   * (ungrouped, for clientChecks), raw }. Only the side shown has live parts: another side gives nothing. Called by checkIssues().
+   */
+  function finishIssues(sideId = st.side) {
     st.glossBandHits = [];
     st.finCov = null;
+    st.finWaiting = new Set();
     const G = glossCfg();
-    if (!G || !glossHere()) return { issues: [], stops: 0 };
+    if (!G || sideId !== st.side || !glossHere(sideId)) return { issues: [], stops: 0 }; // (switched off or another side: the old shape, so a design without finishes reads exactly as before)
     const R = rects();
     const mm = 25.4 / R.u;
     const trimMm = { w: R.trim.w * mm, h: R.trim.h * mm };
     const live = glossLive();
+    const parts = canvas.getObjects().filter((o) => o.visible !== false && o.name !== '__cropper' && !o.finishOnly && glossKindOf(o) === 'photo' && o.type === 'image');
     const byId = new Map();
     const els = live.map((o, i) => {
       const r = absRect(o);
@@ -7018,45 +7112,88 @@
       const text = kind === 'text';
       const id = String(i);
       byId.set(id, o);
-      return { id, name: glossName(o), kind, arabic: text && D.ARABIC_RE.test(o.text || ''), pt: text ? POD_GLOSS.textPt(o.fontSize, o.scaleY, R.u) : undefined, rectMm: { x: (r.left - R.trim.x) * mm, y: (r.top - R.trim.y) * mm, w: r.width * mm, h: r.height * mm }, solid: kind === 'shape' && glossSolid(o) };
+      const pass = o.finish || null;
+      const pk = POD_GLOSS.passKind(pass);
+      const box = { x: (r.left - R.trim.x) * mm, y: (r.top - R.trim.y) * mm, w: r.width * mm, h: r.height * mm };
+      // (#340, Management 6 Dec 2026, "Gloss OK, foil stopped": the rules stop it only under a foil; flat and raised gloss over a photo pass)
+      const over = Boolean(o.finishOnly) && parts.some((p) => { const q = absRect(p); return r.left < q.left + q.width && q.left < r.left + r.width && r.top < q.top + q.height && q.top < r.top + r.height; });
+      return {
+        id, name: glossName(o), kind, pass, finishOnly: Boolean(o.finishOnly), waiting: Boolean(o.finishOnly) && !pass, arabic: text && D.ARABIC_RE.test(o.text || ''),
+        pt: text ? POD_GLOSS.textPt(o.fontSize, o.scaleY, R.u) : undefined, rectMm: box, solid: kind === 'shape' && glossSolid(o),
+        lineMm: kind === 'shape' && pass ? finLineMm(o, mm) : undefined,
+        soft: pk ? POD_GLOSS.softOf({ text, textFx: o.textFx || null, gradient: finGradient(o), shadow: finShadow(o), opacity: o.opacity == null ? 1 : o.opacity }, pk) : [],
+        overPhoto: over,
+      };
     });
-    // (#340 F6a: the meter counts each kind of finish on its own; `st.finCov` is what the last check counted, and the check's coverage number
-    // is the worst kind's share, so a stop is a stop for whichever kind it is. F6b gives each kind its own check.)
-    st.finCov = finishCoverage();
-    const pct = Object.values(st.finCov).reduce((m, c) => Math.max(m, c.raw), 0);
+    // (#340 F6a: the meter counts each kind of finish on its own; `st.finCov` is what the last check counted, and each kind has its own warn and
+    // stop number, so a stop is a stop for whichever kind it is.)
+    // (#340 F6b review: the pixel work (the coverage per kind and the pairs on the same pixels) draws the parts over the whole sheet at 4 px/mm,
+    // and the check runs every frame while a part is dragged. While a finger is down it reuses the last numbers (the meter reads «—» then
+    // anyway); when she lets go, mouse:up clears st.dragging and runs the check again, which counts afresh. So a phone does not stall in a drag.)
+    const reuse = Boolean(st.dragging && st.finPixLast && st.finPixLast.side === st.side);
+    st.finCov = reuse ? st.finPixLast.cov : finishCoverage();
     const worstKind = finMeterWorst(finMeterRows(st.finCov));
+    const prod = { id: st.product.id, safeIn: st.product.safeIn, sides: st.product.sides.map((s) => sideDef(s.id)) };
+    const kinds = [...new Set(els.map((e) => POD_GLOSS.passKind(e.pass)).filter(Boolean))];
     const zones = glossZones();
-    const raw = POD_GLOSS.checkElements(els, { trimMm, zones, coveragePct: pct, side: st.side });
+    const zonesByKind = {};
+    kinds.forEach((k) => { zonesByKind[k] = POD_GLOSS.zones(prod, st.side, k); });
+    const used = new Set(els.map((e) => e.pass).filter(Boolean));
+    const pairsNow = () => (used.size > 1 ? finOverlaps(els, byId, R).map(([x, y]) => [byId.get(x), byId.get(y)]) : []);
+    const pairObjs = reuse ? st.finPixLast.pairs : pairsNow();
+    st.finPixLast = { side: st.side, cov: st.finCov, pairs: pairObjs }; // (the pairs kept as the parts themselves: the ids are this check's indexes)
+    const idOf = new Map([...byId].map(([id, o]) => [o, id]));
+    const overlaps = pairObjs.filter(([a, b]) => idOf.has(a) && idOf.has(b)).map(([a, b]) => [idOf.get(a), idOf.get(b)]);
+    const paper = color();
+    const raw = POD_GLOSS.checkElements(els, { trimMm, zones, zonesByKind, coverage: st.finCov, overlaps, paper: st.colorId, paperLight: POD_GLOSS.lightPaper(paper.hex), paperName: tr(paper.name), fin: G.fin, side: st.side });
+    // The black card's photos that were hidden (F7 marks them `blackHidden`): one warning with the count (`black.check.photos.*`).
+    const hidden = canvas.getObjects().filter((o) => o.blackHidden).length;
+    if (hidden) raw.push({ key: 'black.check.photos', level: 'warn', ids: [], vars: { n: hidden } });
     // The bands an element is in: outlined red dashed with it (the same dashed red as an element out of bounds).
     const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     for (const is of raw) {
-      if (is.key !== 'gloss.check.edge' && is.key !== 'gloss.check.fold') continue;
+      if (is.key !== 'finish.check.edge' && is.key !== 'finish.check.fold') continue;
       const el = els.find((e) => e.id === is.ids[0]);
       if (!el) continue;
-      const z = zones.find((q) => q.kind === (is.key === 'gloss.check.fold' ? 'fold' : 'edge'));
+      const zs = zonesByKind[is.kind] || zones;
+      const z = zs.find((q) => q.kind === (is.key === 'finish.check.fold' ? 'fold' : 'edge'));
       if (!z) continue;
       (z.rects || [z.rect]).filter((q) => meets(el.rectMm, q)).forEach((q) => st.glossBandHits.push(q));
     }
+    raw.filter((x) => x.key === 'finish.check.waiting').forEach((x) => x.ids.forEach((id) => byId.get(id) && st.finWaiting.add(byId.get(id))));
     const stops = raw.filter((x) => x.level === 'stop').length;
     const pt = (n) => plural('gloss.pt', n);
+    const num = (v) => POD.num(v);
     const issues = POD_GLOSS.group(raw).map((is) => {
       const v = is.vars || {};
-      const params = { ...v };
-      if (is.key === 'gloss.check.textStop' || is.key === 'gloss.check.textWarn') { params.pt = pt(v.pt); params.min = pt(v.min); }
-      else if (is.key === 'gloss.check.gap') { params.mm = POD.num(v.mm); params.min = POD.num(v.min); }
-      else if (is.key === 'gloss.check.edge' || is.key === 'gloss.check.fold') params.mm = POD.num(v.mm);
-      else if (is.key === 'gloss.check.big') { params.w = POD.num(v.w); params.h = POD.num(v.h); }
-      else if (is.key === 'gloss.check.more' || is.key === 'gloss.meter.warn' || is.key === 'gloss.meter.stop') { if ('n' in v) params.n = POD.num(v.n); if ('pct' in v) params.pct = POD.num(v.pct); }
+      const p = { ...v };
+      const fin = is.pass ? finName(is.pass) : '';
+      switch (is.key) {
+        case 'finish.check.textStop': case 'finish.check.textWarn': Object.assign(p, { finish: fin, pt: pt(v.pt), min: pt(v.min) }); break;
+        case 'finish.check.lineStop': case 'finish.check.lineWarn': Object.assign(p, { finish: fin, mm: num(v.mm), min: num(v.min) }); break;
+        case 'finish.check.gap': case 'finish.check.mixGap': Object.assign(p, { mm: num(v.mm), min: num(v.min) }); break;
+        case 'finish.check.edge': case 'finish.check.fold': p.mm = num(v.mm); break;
+        case 'finish.check.big': Object.assign(p, { finish: fin, w: num(v.w), h: num(v.h) }); break;
+        case 'finish.check.soft': p.what = finWhatText(v.what || []); break;
+        case 'finish.check.off': Object.assign(p, { finish: fin, parts: (v.parts || []).join(POD.lang === 'ar' ? '، ' : ', ') }); break;
+        case 'gloss.check.more': p.n = num(v.n); break;
+        default: break;
+      }
+      let key = is.key;
+      if (key === 'finish.check.tooMany') key = v.n <= 10 ? 'finish.check.tooMany.few' : 'finish.check.tooMany.many';
+      if (key === 'finish.check.tooMany.few' || key === 'finish.check.tooMany.many') p.n = num(v.n);
+      let text;
+      if (is.key === 'finish.meter.warn' || is.key === 'finish.meter.stop') {
+        const row = finMeterRows(st.finCov).find((r) => r.kind === is.kind) || worstKind;
+        text = row ? finMeterMessage(row, is.key === 'finish.meter.stop' ? 'stop' : 'warn') : t(is.key, { finish: t('finish.' + is.kind), pct: num(v.pct), side: finSideWord() });
+      } else if (is.key === 'black.check.photos') text = plural('black.check.photos', v.n);
+      else text = t(key, p);
       const objs = (is.ids || []).map((id) => byId.get(id)).filter(Boolean);
-      // (#340 F6a, Part 6's fault: the coverage sentence said «الكروت ممكن تلزق» ("the cards can stick together"); these are sheets and folders, and the
-      // finish is named. Part 14's finish.meter.warn / .warn.gloss / .stop, for the kind that is over.)
-      let text = t(is.key, params);
-      if (worstKind && (is.key === 'gloss.meter.warn' || is.key === 'gloss.meter.stop')) text = finMeterMessage(worstKind, is.key === 'gloss.meter.stop' ? 'stop' : 'warn');
-      return { level: is.level === 'stop' ? 'error' : 'warn', key: is.key, gloss: true, stop: is.level === 'stop', obj: objs[0] || null, objs, params: { ...v }, text };
+      return { level: is.level === 'stop' ? 'error' : 'warn', key: is.key, fin: true, gloss: true, stop: is.level === 'stop', obj: objs[0] || null, objs, params: { ...v }, pass: is.pass, passes: is.passes, kind: is.kind, panel: is.panel, text };
     });
-    // (The warnings again, before grouping, for what goes with the design: glossCollect sends each one, not "and 2 more like this".)
-    return { issues, stops, warns: raw.filter((x) => x.level === 'warn') };
+    return { issues, stops, warns: raw.filter((x) => x.level === 'warn'), raw };
   }
+  const glossIssues = finishIssues; // (the old name: the hooks and the older tests still call it)
 
   // ---------- The coverage meter ----------
   /**
@@ -7280,47 +7417,71 @@
   }
 
   // ---------- Add to cart: the stops and the warnings of the gloss ----------
+  /** The cart entry's finishes: [{ pass, name: { en, ar }, price }] in the fixed order of the passes, from finishTotal(); [] without finishes or a price. */
+  function cartFinishes() {
+    const f = finishTotal();
+    if (!f.lines.length || f.total == null || !window.POD_FINISH_MARK) return [];
+    return f.lines.map((l) => ({ pass: l.pass, name: { en: POD_FINISH_MARK.name(l.pass, 'en'), ar: POD_FINISH_MARK.name(l.pass, 'ar') }, price: l.price }));
+  }
   /**
-   * Collects what one side's gloss checks mean for "Add to cart" (#306 build file point 10), after the print checks of that side:
-   *  - a STOP adds its red toast line («في ٣ حاجات في اللمعة على الوش الأمامي…», counting the stops only) to acc.stops, which the caller
+   * Collects what one side's finish checks mean for "Add to cart" (#340 F6b, Part 6; before: glossCollect, #306 point 10), after the print
+   * checks of that side:
+   *  - a STOP adds its red toast line (`finish.stop.*`, «في ٣ حاجات في تشطيبات الورقة…», counting the stops only) to acc.stops, which the caller
    *    puts into `stops`, so it blocks like every other stop, with no dialog; acc.first remembers the first side with a stop;
-   *  - each WARNING (ungrouped, issues.glossWarns) goes to acc.checks, which ends up in `clientChecks` with the design, so the proof and
-   *    the dashboard show what the customer was warned about (point 10: "The warnings go with the design in clientChecks"). One id per
-   *    kind, as every other client check (src/preflight.js CLIENT_IDS; words `pf.gloss*` in i18n-gloss.js): glossText { name, pt, min },
-   *    glossGap { a, b, mm, min }, glossBig { w, h } (mm), glossCover { percent } (the side's coverage). Names without their quotes (the
-   *    sentence adds them), as reportChecks() sends them. The caller keeps the cap of 50.
+   *  - each WARNING (ungrouped, issues.glossWarns) goes to acc.checks, which ends up in `clientChecks` with the design, so the proof and the
+   *    dashboard show what the customer was warned about. One id per kind of warning, the finish named, numbers as numbers (src/preflight.js
+   *    CLIENT_IDS; words `pf.finish*` and `pf.blackPhotos` in i18n-gloss.js): finishText { finish, name, pt, min }, finishGap { finish, a, b, mm, min },
+   *    finishMix { a, b, mm, min }, finishBig { finish, w, h } (mm), finishCover { finish, percent, panel } (the kind's share, and the sheet or panel
+   *    named), finishWhite { name }, blackPhotos { n }; `finish` and `panel` are the words of the page's language, as `name` is. Names without
+   *    their quotes (the sentence adds them), as reportChecks() sends them. A thin line (a warning in the list and the dialog) has no id of its
+   *    own among the seven, so it is not sent. The caller keeps the cap of 50.
    * Takes the side definition, that side's issues (checkIssues() result) and the collector { stops, checks, first }; returns nothing.
    */
-  function glossCollect(s, issues, acc) {
-    if (!issues.some((i) => i.gloss)) return;
+  function finishCollect(s, issues, acc) {
+    if (!issues.some((i) => i.fin)) return;
     if (issues.glossStops) {
-      acc.stops.push(plural('gloss.stop', issues.glossStops, { side: glossSideWord(s.id) }));
+      acc.stops.push(plural('finish.stop', issues.glossStops, { side: finSideWord() }));
       if (!acc.first) acc.first = { side: s.id };
     }
     const name = (v) => String(v || '').replace(/[\u2066-\u2069]/g, '').replace(/^[“«]([\s\S]*)[”»]$/, '$1').slice(0, 60);
     const num = (v) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+    const fin = (pass) => finName(pass).slice(0, 60);
+    const push = (id, params) => acc.checks.push({ id, level: 'warn', side: s.id, params });
     for (const w of issues.glossWarns || []) {
       const v = w.vars || {};
-      if (w.key === 'gloss.check.textWarn') acc.checks.push({ id: 'glossText', level: 'warn', side: s.id, params: { name: name(v.name), pt: num(v.pt), min: num(v.min) } });
-      else if (w.key === 'gloss.check.gap') acc.checks.push({ id: 'glossGap', level: 'warn', side: s.id, params: { a: name(v.a), b: name(v.b), mm: num(v.mm), min: num(v.min) } });
-      else if (w.key === 'gloss.check.big') acc.checks.push({ id: 'glossBig', level: 'warn', side: s.id, params: { w: num(v.w), h: num(v.h) } });
-      else if (w.key === 'gloss.meter.warn') acc.checks.push({ id: 'glossCover', level: 'warn', side: s.id, params: { percent: Math.round(num(issues.glossPct)) } });
+      if (w.key === 'finish.check.textWarn') push('finishText', { finish: fin(w.pass), name: name(v.name), pt: num(v.pt), min: num(v.min) });
+      else if (w.key === 'finish.check.gap') push('finishGap', { finish: fin(w.pass), a: name(v.a), b: name(v.b), mm: num(v.mm), min: num(v.min) });
+      else if (w.key === 'finish.check.mixGap') push('finishMix', { a: name(v.a), b: name(v.b), mm: num(v.mm), min: num(v.min) });
+      else if (w.key === 'finish.check.big') push('finishBig', { finish: fin(w.pass), w: num(v.w), h: num(v.h) });
+      else if (w.key === 'finish.meter.warn') {
+        const c = (st.finCov || {})[w.kind] || {};
+        push('finishCover', { finish: t('finish.' + w.kind), percent: Math.round(num(c.raw)), panel: t('finish.side.' + (st.product.id === 'letterhead' ? 'sheet' : w.panel || 'front')) });
+      } else if (w.key === 'finish.check.white') push('finishWhite', { name: name(v.name) });
+      else if (w.key === 'black.check.photos') push('blackPhotos', { n: num(v.n) });
     }
   }
   /**
-   * After a gloss stop blocked "Add to cart" (point 10): shows the first side with a stop and selects its first red element (the list's
-   * first item names the same one: both go by the issues' order), so the customer lands on the thing to fix. A stop with no element
-   * of its own (too much gloss) selects nothing; the meter and the list say it. Takes a side id; returns a Promise.
+   * After a finish stop blocked "Add to cart" (#340 F6b, Part 6; before: glossJump): shows the first side with a stop, opens the Finishes layer
+   * and selects its first red part (the list's first red line names the same one: both go by the issues' order), so she lands on the thing to
+   * fix; its stop outline is drawn by the check. A stop with no part of its own (too much of a finish) selects nothing; the meter and the list say
+   * it. Takes a side id; returns a Promise.
    */
-  async function glossJump(sideId) {
+  async function finishJump(sideId) {
     if (sideId !== st.side) {
       await showSide(sideId);
       renderOptions();
       refreshChrome();
       renderProps();
     }
-    const hit = (st.issues || []).find((i) => i.gloss && i.stop && i.obj && canvas.contains(i.obj));
+    setFinishLayer(true);
+    renderCheck();
+    const hit = (st.issues || []).find((i) => i.fin && i.stop && i.obj && canvas.contains(i.obj));
     if (hit) {
+      // (#340 F6b review, picture f29: the jump shows the WHOLE page with the red part chosen, so she sees where it is. F5's close-up
+      // (finishCloseUp) came close onto a small part, and one in the edge band landed under the pill row, out of sight: the page looked
+      // empty. st.closeDone marks the rule as worked out for this part, so the close-up leaves it; a zoom from before goes back to the page.)
+      if (st.zoom > 1.01) { st.closeUp = null; setZoom(1); }
+      st.closeDone = hit.obj;
       canvas.setActiveObject(hit.obj);
       canvas.requestRenderAll();
       renderProps();
@@ -8486,7 +8647,7 @@
     }
     // Raised gloss (#306 build file point 9): the gloss checks join the list in today's look (⛔ / ⚠, tap to select). A gloss stop has
     // level 'error' like any ⛔ and ALSO `stop: true`, which is what makes "Add to cart" refuse (point 10: only `stops` blocks).
-    const gl = glossIssues();
+    const gl = finishIssues();
     issues.push(...gl.issues);
     issues.sort((x, y) => (x.level === y.level ? 0 : x.level === 'error' ? -1 : 1));
     const out = issues.map((i) => ({ ...i, side: sd }));
@@ -8520,6 +8681,15 @@
     if (checkFrame) return;
     checkFrame = requestAnimationFrame(() => { checkFrame = 0; renderCheck(); });
   }
+  /** Is the real black card the paper chosen (folders' finishes.blackCard)? Then nothing is printed: «جاهز للتنفيذ». */
+  const finBlackCard = () => { const G = glossCfg(); return Boolean(G && G.fin.blackCard && st.colorId === G.fin.blackCard); };
+  /** The marks that start a finish's line in the check list (#340 F6b: "each finish line starts with its mark"): its finish's, both for a pair, the meter row's for a share. '' for any other line. */
+  function finLineMarks(i) {
+    if (!i.fin) return '';
+    let passes = i.passes || (i.pass ? [i.pass] : []);
+    if (!passes.length && i.kind && (i.key === 'finish.meter.warn' || i.key === 'finish.meter.stop')) { const row = finMeterRows(st.finCov).find((r) => r.kind === i.kind); if (row) passes = [row.pass]; }
+    return passes.length ? `<span class="finish-line-marks">${[...new Set(passes)].map(finMarkHidden).join('')}</span>` : '';
+  }
   function renderCheck() {
     if (crop) return;
     const issues = checkIssues();
@@ -8542,7 +8712,7 @@
     const named = elsewhere.filter(Boolean);
     chip.innerHTML = issues.length ? `⚠ <span>${esc(t('check.issues', { n: POD.num(issues.length + (blank ? 1 : 0)) }))}</span>`
       : named.length && !blank ? `⚠ <span>${esc(t('check.otherSide', { sides: named.join(POD.lang === 'ar' ? '، ' : ', ') }))}</span>`
-        : blank ? `⚠ <span>${esc(t('check.issues', { n: POD.num(1 + (named.length ? 1 : 0)) }))}</span>` : nothing ? `<span>${esc(t('check.nothing'))}</span>` : `✓ <span>${esc(t('check.ok'))}</span>`;
+        : blank ? `⚠ <span>${esc(t('check.issues', { n: POD.num(1 + (named.length ? 1 : 0)) }))}</span>` : nothing ? `<span>${esc(t('check.nothing'))}</span>` : `✓ <span>${esc(t(finBlackCard() ? 'check.ok.make' : 'check.ok'))}</span>`;
     const R = rects();
     $('check-legend').innerHTML = `
       <li><i class="lg lg-trim"></i>${esc(t('check.legendTrim'))}</li>
@@ -8551,7 +8721,7 @@
     paintSampleNote(issues);
     const blankLi = blank ? `<li class="warn"><span>⚠</span><span>${esc(blank)}</span></li>` : '';
     $('check-list').innerHTML = issues.length
-      ? issues.map((i, k) => `<li class="${i.level}${i.key === 'gloss.check.more' ? ' gl-more' : ''}" data-issue="${k}"><span>${i.level === 'error' ? '⛔' : '⚠'}</span><span>${esc(i.text || t(i.key, { ...i.params, dpi: POD.num(i.params.dpi ?? 0), pt: POD.num(i.params.pt ?? 0) }))}</span></li>`).join('') + blankLi
+      ? issues.map((i, k) => `<li class="${i.level}${i.key === 'gloss.check.more' ? ' gl-more' : ''}" data-issue="${k}"><span>${i.level === 'error' ? '⛔' : '⚠'}</span>${finLineMarks(i)}<span>${esc(i.text || t(i.key, { ...i.params, dpi: POD.num(i.params.dpi ?? 0), pt: POD.num(i.params.pt ?? 0) }))}</span></li>`).join('') + blankLi
       : elsewhere.filter(Boolean).length ? `<li class="warn"><span>⚠</span><span>${esc(t('check.otherSideLong', { sides: elsewhere.filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', ') }))}</span></li>${blankLi}`
         : blankLi || (nothing
           // (Nothing designed: the list says so too, not "Everything will print sharp" under "Nothing to check yet". Tester 1, 26 Nov.)
@@ -8561,14 +8731,26 @@
     canvas.requestRenderAll();
   }
   /**
-   * The legend lines for gloss (#306 point 8): «لمعة», «ممنوع اللمعة هنا» and, on a folded cover, «طيّة: ممنوع اللمعة», each with its swatch
-   * (the same hatch and fill the canvas draws). Only while gloss is on for the side shown, else ''. Used by renderCheck().
+   * The finish legend of the check (#340 F6b, Part 6 and ux-spec 5 point 5): `finish.legend.none` («ممنوع التشطيبات هنا», the bands) with the
+   * band's swatch, the folder's spine line, then ONE entry per finish IN USE on the side (its mark and its full name; never the thirteen
+   * passes). Only while finishes are on for the side shown, else ''. Used by renderCheck().
    */
   function glossLegendHtml() {
     const zs = glossZones();
     if (!zs.length) return '';
-    return `<li><i class="lg lg-gloss"></i>${esc(t('gloss.legendGloss'))}</li><li><i class="lg lg-nogloss"></i>${esc(t('gloss.legend'))}</li>${zs.some((z) => z.kind === 'fold') ? `<li><i class="lg lg-fold"></i>${esc(t('gloss.legendFold'))}</li>` : ''}`;
+    const FM = window.POD_FINISH_MARK;
+    const inUse = G_PASSES_IN_USE();
+    return `<li><i class="lg lg-nogloss"></i>${esc(t('finish.legend.none'))}</li>${zs.some((z) => z.kind === 'fold') ? `<li><i class="lg lg-fold"></i>${esc(t('gloss.legendFold'))}</li>` : ''}${inUse.map((pass) => `<li class="finish-legend-use" data-legend-pass="${esc(pass)}">${FM ? finMarkHidden(pass) : ''}<span>${esc(finName(pass))}</span></li>`).join('')}`;
   }
+  /** The passes used on the side shown, in the product's order (the legend's entries). */
+  function G_PASSES_IN_USE() {
+    const G = glossCfg();
+    if (!G) return [];
+    const used = finPassesOn(st.side);
+    return G.fin.passes.filter((p) => used.has(p));
+  }
+  /** The finish's mark as HTML, hidden from screen readers (the name beside it is read once). */
+  const finMarkHidden = (pass) => (window.POD_FINISH_MARK ? POD_FINISH_MARK.html(pass, POD.lang).replace(/ role="img" aria-label="[^"]*"/, ' aria-hidden="true"') : '');
   /**
    * The note on the design while a text preset still says its sample words, with a button that selects it to
    * type over.
@@ -8662,6 +8844,7 @@
     const li = e.target.closest('[data-issue]');
     const issue = li && st.issues[Number(li.dataset.issue)];
     if (!issue || !canvas.contains(issue.obj) || issue.obj.selectable === false) return;
+    if (issue.fin) setFinishLayer(true); // (#340 F6b: a finish line's part is chosen on the Finishes layer, where its cards open)
     if (issue.key === 'check.outside') {
       bringInside(issue.obj);
       commit();
@@ -11092,7 +11275,7 @@
       const blankBefore = blankPages();
       if (blankBefore) problems.push(`• ${blankBefore}`);
       const clientChecks = []; // the same checks, kept with the design for the proof and the shop
-      const glossAcc = { stops: [], checks: [], first: null }; // (#306: what the gloss checks mean for this order, see glossCollect)
+      const glossAcc = { stops: [], checks: [], first: null }; // (#340 F6b: what the finish checks mean for this order, see finishCollect)
       const stops = []; // what can't be ordered as it is (more letters than the size is sold for, letters too small)
       let overlapAt = null; // print and embroidery on top of each other: not sent
       let blankSides = 0; // sides where everything is outside the area (nothing would print)
@@ -11102,8 +11285,8 @@
         if (!overlapAt && issues.some((i) => i.overlap)) overlapAt = s.id;
         // (Raised gloss, #306: a gloss STOP never reaches this dialog, it blocks below with its own toast; a gloss warning is listed with the
         // side's tab name in front, like every line here: «الأمام: …» / "Front: …".)
-        issues.forEach((i) => { if (!(i.gloss && i.stop)) problems.push(`• ${tr(s.name)}: ${i.text || t(i.key === 'check.outside' ? 'check.outsideList' : i.key, { ...i.params, dpi: i.params.dpi, pt: i.params.pt })}`); });
-        glossCollect(s, issues, glossAcc);
+        issues.forEach((i) => { if (!(i.fin && i.stop)) problems.push(`• ${tr(s.name)}: ${i.text || t(i.key === 'check.outside' ? 'check.outsideList' : i.key, { ...i.params, dpi: i.params.dpi, pt: i.params.pt })}`); });
+        finishCollect(s, issues, glossAcc);
         issues.filter((i) => i.key === 'check.tooManyPieces' || i.key === 'check.lettersSmall').forEach((i) => stops.push(t(i.key, i.params)));
         // Nothing of this side would print (everything on it is outside its area): counted, and a piece with nothing to
         // print at all is not added, not asked (QA #25: one OK put a blank T-shirt in the cart).
@@ -11173,7 +11356,7 @@
       stops.push(...glossAcc.stops); // (#306 point 10: every gloss stop is a stop)
       if (stops.length) {
         busy(false);
-        if (glossAcc.first) await glossJump(glossAcc.first.side); // (the first side with a stop, its first red element selected)
+        if (glossAcc.first) await finishJump(glossAcc.first.side); // (the first side with a stop, its first red element selected)
         toast([...new Set(stops)].join(' '), 'error');
         return;
       }
@@ -11247,6 +11430,11 @@
         productId: design.productId,
         productName: design.productName,
         colorName: design.color.name,
+        // (#340 F6b, promised to the main chat on #340: the design's colour id, which the cart reads to know the black card, and, for a design with
+        // finishes only (together with the colour id: nothing else changes on an item without finishes), one line per pass in the passes' fixed order as the editor priced them (finishTotal: the same rule as the server's, tested
+        // against the cart quote; /api/designs does not answer with priced lines): the shape the cart's finishesOf(item) reads. An item with no
+        // finishes has the entry it always had, byte for byte.)
+        ...(cartFinishes().length ? { color: { id: design.color && design.color.id ? design.color.id : st.colorId }, finishes: cartFinishes() } : {}),
         sizeLabel: design.size.label,
         sides: design.sides.map((s) => s.name),
         price: design.price,
@@ -11709,5 +11897,5 @@
     const o = typeof which === 'number' ? canvas.getObjects()[which] : which;
     return chooseFinish(o, pass); // (#340 F5: the same function a tap on a card runs, with its toasts and rules)
   }
-  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, setFinishLayer, beforeCopiesChange, renderQty, finRowKinds, finKeptMap, finPlaced, glossCoverage, glossZones, glossIssues, exportFinishMask, renderGlossMeter, glossMarkPoint, sideDef, area, finState, setFinish, chooseFinish, finishCardsHtml, finLamLock, finishCoverage, finMeterRows, finMeterWorst, finishListHtml, finListSums, openFinishList: finOpenList, closeFinishList: finCloseList, removeFinishEverywhere: finRemoveEverywhere, pulseFinishRow: finPulseRow, finPulseState: () => (st.finPulse ? { on: true, pass: st.finPulse.pass, alpha: st.finPulse.alpha, calm: st.finPulse.calm, beats: st.finPulse.beats } : { on: false, ...(st.finPulseLast || {}) }) }; // (#340 F6a: finishCoverage(sideId) is what the checks of F6b call per side for the numbers) // (finishes, #306/#340: the hooks for the tests; exportFinishMask(side, pass) is the printer's mask of one finish; area: #361's) // handy for debugging in the console
+  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, setFinishLayer, beforeCopiesChange, renderQty, finRowKinds, finKeptMap, finPlaced, glossCoverage, glossZones, glossIssues, finishIssues, finishCollect, finishJump, exportFinishMask, renderGlossMeter, glossMarkPoint, sideDef, area, finState, setFinish, chooseFinish, finishCardsHtml, finLamLock, finishCoverage, finMeterRows, finMeterWorst, finishListHtml, finListSums, openFinishList: finOpenList, closeFinishList: finCloseList, removeFinishEverywhere: finRemoveEverywhere, pulseFinishRow: finPulseRow, finPulseState: () => (st.finPulse ? { on: true, pass: st.finPulse.pass, alpha: st.finPulse.alpha, calm: st.finPulse.calm, beats: st.finPulse.beats } : { on: false, ...(st.finPulseLast || {}) }) }; // (#340 F6a: finishCoverage(sideId) is what the checks of F6b call per side for the numbers) // (finishes, #306/#340: the hooks for the tests; exportFinishMask(side, pass) is the printer's mask of one finish; area: #361's) // handy for debugging in the console
 })();

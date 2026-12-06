@@ -211,8 +211,12 @@ paper's price `unitPrice(size, colour)` / `paperPriceOf`), its two places `finLi
 `#finish-list-box` in `#method-field`; a phone's `#finish-list-sheet` opened from the chip `finOpenList` / `finCloseList`),
 a row's pulse `finPulseRow` (`FIN_PULSE`, drawn `after:render`), the bin `finRemoveEverywhere` / `finTakeOff` (one step,
 `finListToast` above the open sheet); the bands `glossZones` / `glossPaintBands` (the edge hatch; the folder's spine as a
-middle band between its two dash-dot fold lines); the checks `glossIssues` (joined in `checkIssues`; a stop is
-`level: 'error'` plus `stop: true`), "Add to cart" `glossCollect` / `glossJump`, and the save `glossAddSide`: per pass used
+middle band between its two dash-dot fold lines); the checks `finishIssues` (#340 F6b; `glossIssues` is its alias;
+joined in `checkIssues`; a stop is `level: 'error'` plus `stop: true`; the pairs on the same pixels `finOverlaps`, the
+waiting parts `st.finWaiting`, the pixel counts reused while a finger drags `st.finPixLast`), the check sheet's finish
+lines `finLineMarks` and legend `glossLegendHtml`, "Add to cart" `finishCollect` (the stop toast `finish.stop.*`, the
+warnings' `clientChecks` ids `finishText` … `blackPhotos`) / `finishJump` (the whole page, the first red part chosen),
+the cart entry's `color` and `finishes` (`cartFinishes`), and the save `glossAddSide`: per pass used
 on a side, in `finishes.passes` order, `sides['fin-<pass>-<side>'] = { parts }` and the K100 mask
 `fin-<pass>-<side>-print.png` (`withPassOnly(pass, …)`, `exportFinishMask(side, pass)`); loading skips `fin-…` sides.
 Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, never false or empty; `finishKept` and
@@ -222,8 +226,12 @@ Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, 
 from F4 `setFinishLayer`, `beforeCopiesChange`, `renderQty`, `finRowKinds`, `finKeptMap`, `finPlaced`, from F5
 `chooseFinish`, `finishCardsHtml`, `finLamLock` (`toggleGloss` is gone), and from F6a `finishCoverage`, `finMeterRows`,
 `finMeterWorst`, `finishListHtml`, `finListSums`, `openFinishList`, `closeFinishList`, `removeFinishEverywhere`,
-`pulseFinishRow`, `finPulseState`. `gloss-rules.js` gives each kind its warn and stop shares: `coverageNumbers(kind)`
-(`COVERAGE_BY_KIND`, empty: every kind reads the spot UV pair) and `coverageLevel(pct, kind)`.
+`pulseFinishRow`, `finPulseState`, and from F6b `finishIssues`, `finishCollect`, `finishJump`. `gloss-rules.js` gives each
+kind its warn and stop shares: `coverageNumbers(kind)` (`COVERAGE_BY_KIND`, empty: every kind reads the spot UV pair) and
+`coverageLevel(pct, kind)`, its other numbers `numbers(kind)` (`NUMBERS_BY_KIND`, empty), and the checks `checkElements`
+(per kind, shared with the server), `softOf`, `lightPaper`, `offReason`, `group`. The server repeats the clear stops in
+`src/gloss.js` `finishCheck` (one `// ed:` line in the design route) and keeps the accepted warnings' ids in
+`src/preflight.js` `CLIENT_IDS`.
 The preview: `glossPreviewData` gives each side `gloss: { mask }` (the union of its passes) at `POD_PREVIEW.open`;
 `public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds the drawing (`LOOK`, `SHINE`, `overView` / `onlyView` / `shine`, and
 `paintFinish`, the one entry point for a part's look per kind and colour, #340 F3);
@@ -410,8 +418,9 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    stages F1–F9 (`docs/editor/finishes.md`), switched off. Stage 1 (F1–F2) is live at `cb8639da` ([MERGE] #375);
    F3 (the looks, the one mark, text styles under a foil) and F4 (the layer and pill, the sheet's row and packs, under
    1,000, kept parts) and F5 (the finish cards and foil colours, paper, lamination, limit; the close-up on a small part)
-   and F6a (the list «التشطيبات في تصميمك», the chip that opens it, the meter per finish) are done on the branch;
-   F6b (the checks before the cart, the server's recheck) is next.
+   and F6 (F6a: the list «التشطيبات في تصميمك», the chip that opens it, the meter per finish; F6b: the checks before the
+   cart, the stop at add to cart, the cart entry, the server's recheck) are done on the branch; F7 (the black folder
+   card) is next.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

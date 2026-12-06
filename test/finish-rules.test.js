@@ -14,7 +14,7 @@ const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 0.01, `${msg || ''} ${a}
 
 test('SETTINGS holds the placeholder values of the build file', () => {
   assert.deepStrictEqual(G.SETTINGS, {
-    textStopPt: 10, textWarnPt: 12, textStopPtArabic: 10, lineStopMm: 0.5, lineWarnMm: 1, gapWarnMm: 2, edgeMm: 3, lookFlatUnderPx: 12, foldBandMm: 6,
+    textStopPt: 10, textWarnPt: 12, textStopPtArabic: 10, lineStopMm: 0.5, lineWarnMm: 1, gapWarnMm: 2, mixGapMm: 2, lightPaperLuma: 0.6, edgeMm: 3, lookFlatUnderPx: 12, foldBandMm: 6,
     coverageWarnPct: 30, coverageStopPct: 50, bigSolidMm: [25, 25], sameKindListed: 3, markHideUnderPx: 28, maskPpi: 600, maskFormat: 'k100',
   });
 });
@@ -136,47 +136,47 @@ test('coverageLevel boundaries', () => {
 const ZS = G.zones(getProduct('letterhead'), 'front');
 const TRIM = { w: 8.27 * 25.4, h: (8.27 * 25.4 * 339) / 240 };
 const ctx = (extra) => ({ trimMm: TRIM, zones: ZS, coveragePct: 10, side: 'front', ...extra });
-const text = (id, pt, extra) => ({ id, name: id, kind: 'text', arabic: false, pt, rectMm: { x: 20, y: 20, w: 20, h: 6 }, solid: false, ...extra });
+const text = (id, pt, extra) => ({ id, name: id, kind: 'text', pass: 'spotuv', arabic: false, pt, rectMm: { x: 20, y: 20, w: 20, h: 6 }, solid: false, ...extra });
 const keys = (list) => list.map((i) => i.key);
 
 test('text sizes: 9.9 stops, 10 and 11.9 warn, 12 is fine', () => {
-  assert.deepStrictEqual(keys(G.checkElements([text('a', 9.9)], ctx())), ['gloss.check.textStop']);
+  assert.deepStrictEqual(keys(G.checkElements([text('a', 9.9)], ctx())), ['finish.check.textStop']);
   const stop = G.checkElements([text('a', 9.9)], ctx())[0];
   assert.strictEqual(stop.level, 'stop');
   assert.deepStrictEqual(stop.ids, ['a']);
   assert.deepStrictEqual(stop.vars, { name: 'a', pt: 9.9, min: 10 });
-  assert.deepStrictEqual(keys(G.checkElements([text('a', 10)], ctx())), ['gloss.check.textWarn']);
+  assert.deepStrictEqual(keys(G.checkElements([text('a', 10)], ctx())), ['finish.check.textWarn']);
   assert.strictEqual(G.checkElements([text('a', 10)], ctx())[0].level, 'warn');
-  assert.deepStrictEqual(keys(G.checkElements([text('a', 11.9)], ctx())), ['gloss.check.textWarn']);
+  assert.deepStrictEqual(keys(G.checkElements([text('a', 11.9)], ctx())), ['finish.check.textWarn']);
   assert.deepStrictEqual(G.checkElements([text('a', 12)], ctx()), []);
 });
 
 test('Arabic text uses its own floor, a setting', () => {
   const ar = (pt) => text('ع', pt, { arabic: true });
-  assert.deepStrictEqual(keys(G.checkElements([ar(9.9)], ctx())), ['gloss.check.textStop']);
-  assert.deepStrictEqual(keys(G.checkElements([ar(11)], ctx())), ['gloss.check.textWarn']);
+  assert.deepStrictEqual(keys(G.checkElements([ar(9.9)], ctx())), ['finish.check.textStop']);
+  assert.deepStrictEqual(keys(G.checkElements([ar(11)], ctx())), ['finish.check.textWarn']);
   const before = G.SETTINGS.textStopPtArabic;
   try {
     G.SETTINGS.textStopPtArabic = 12;
-    assert.deepStrictEqual(keys(G.checkElements([ar(11)], ctx())), ['gloss.check.textStop']);
+    assert.deepStrictEqual(keys(G.checkElements([ar(11)], ctx())), ['finish.check.textStop']);
     assert.strictEqual(G.checkElements([ar(11)], ctx())[0].vars.min, 12);
-    assert.deepStrictEqual(keys(G.checkElements([text('a', 11)], ctx())), ['gloss.check.textWarn'], 'Latin text keeps its floor');
+    assert.deepStrictEqual(keys(G.checkElements([text('a', 11)], ctx())), ['finish.check.textWarn'], 'Latin text keeps its floor');
   } finally {
     G.SETTINGS.textStopPtArabic = before;
   }
 });
 
 test('edge: inside the band or outside the trim stops; a clear element is fine', () => {
-  const at = (x, y, w, h) => ({ id: 'e', name: 'E', kind: 'shape', arabic: false, rectMm: { x, y, w, h }, solid: false });
+  const at = (x, y, w, h) => ({ id: 'e', name: 'E', kind: 'shape', pass: 'spotuv', arabic: false, rectMm: { x, y, w, h }, solid: false });
   assert.deepStrictEqual(G.checkElements([at(20, 20, 20, 10)], ctx()), []);
   const edge = G.checkElements([at(1, 20, 20, 10)], ctx());
-  assert.deepStrictEqual(keys(edge), ['gloss.check.edge']);
+  assert.deepStrictEqual(keys(edge), ['finish.check.edge']);
   assert.strictEqual(edge[0].level, 'stop');
   assert.strictEqual(edge[0].vars.name, 'E');
   near(edge[0].vars.mm, 6.4);
   assert.strictEqual(edge[0].vars.mm, Math.round(G.edgeMm(getProduct('letterhead')) * 10) / 10);
-  assert.deepStrictEqual(keys(G.checkElements([at(20, 20, 200, 10)], ctx())), ['gloss.check.edge'], 'outside the trim');
-  assert.deepStrictEqual(keys(G.checkElements([at(-5, 20, 10, 10)], ctx())), ['gloss.check.edge']);
+  assert.deepStrictEqual(keys(G.checkElements([at(20, 20, 200, 10)], ctx())), ['finish.check.edge'], 'outside the trim');
+  assert.deepStrictEqual(keys(G.checkElements([at(-5, 20, 10, 10)], ctx())), ['finish.check.edge']);
   // A side that takes no gloss has no zones: nothing to compare with.
   assert.deepStrictEqual(G.checkElements([at(1, 1, 5, 5)], ctx({ zones: [] })), []);
 });
@@ -185,18 +185,18 @@ test('spine: a finish in the folder\'s spine band stops; the rest of the panel i
   const p = getProduct('folders');
   const trim = { w: 17.3228 * 25.4, h: (17.3228 * 25.4 * 310) / 440 };
   const zones = G.zones(p, 'front');
-  const el = (x) => ({ id: 'f', name: 'F', kind: 'shape', arabic: false, rectMm: { x, y: 40, w: 10, h: 10 }, solid: false });
+  const el = (x) => ({ id: 'f', name: 'F', kind: 'shape', pass: 'spotuv', arabic: false, rectMm: { x, y: 40, w: 10, h: 10 }, solid: false });
   const run = (x) => G.checkElements([el(x)], { trimMm: trim, zones, coveragePct: 5, side: 'front' });
-  assert.deepStrictEqual(keys(run(205)), ['gloss.check.fold'], 'ends 5 mm inside the band that starts at 210');
+  assert.deepStrictEqual(keys(run(205)), ['finish.check.fold'], 'ends 5 mm inside the band that starts at 210');
   assert.strictEqual(run(205)[0].vars.mm, 20, 'the band is 20 mm wide: 210 to 230');
-  assert.deepStrictEqual(keys(run(225)), ['gloss.check.fold']);
+  assert.deepStrictEqual(keys(run(225)), ['finish.check.fold']);
   assert.deepStrictEqual(run(150), []);
   assert.deepStrictEqual(run(240), []);
 });
 
 test('gap: touching and close warn once per pair, overlapping does not', () => {
-  const box = (id, x, y, w, h) => ({ id, name: id, kind: 'shape', arabic: false, rectMm: { x, y, w, h }, solid: false });
-  const gap = (a, b) => G.checkElements([a, b], ctx()).filter((i) => i.key === 'gloss.check.gap');
+  const box = (id, x, y, w, h) => ({ id, name: id, kind: 'shape', pass: 'spotuv', arabic: false, rectMm: { x, y, w, h }, solid: false });
+  const gap = (a, b) => G.checkElements([a, b], ctx()).filter((i) => i.key === 'finish.check.gap');
   const one = gap(box('a', 20, 20, 10, 10), box('b', 31, 20, 10, 10));
   assert.strictEqual(one.length, 1);
   assert.strictEqual(one[0].level, 'warn');
@@ -206,13 +206,13 @@ test('gap: touching and close warn once per pair, overlapping does not', () => {
   assert.strictEqual(gap(box('a', 20, 20, 10, 10), box('b', 32, 20, 10, 10)).length, 0, 'exactly 2 mm is fine');
   assert.strictEqual(gap(box('a', 20, 20, 10, 10), box('b', 25, 25, 10, 10)).length, 0, 'overlapping is one area');
   assert.strictEqual(gap(box('a', 20, 20, 10, 10), box('b', 31, 31, 10, 10))[0].vars.mm, 1.4, 'diagonal distance, one decimal');
-  assert.strictEqual(G.checkElements([box('a', 20, 20, 10, 10), box('b', 31, 20, 10, 10), box('c', 20, 31, 10, 10)], ctx()).filter((i) => i.key === 'gloss.check.gap').length, 3, 'a-b, a-c and the diagonal b-c');
+  assert.strictEqual(G.checkElements([box('a', 20, 20, 10, 10), box('b', 31, 20, 10, 10), box('c', 20, 31, 10, 10)], ctx()).filter((i) => i.key === 'finish.check.gap').length, 3, 'a-b, a-c and the diagonal b-c');
 });
 
 test('big solid area: over 25 x 25 mm in both directions warns', () => {
-  const solid = (w, h) => ({ id: 's', name: 'S', kind: 'shape', arabic: false, rectMm: { x: 10, y: 10, w, h }, solid: true });
+  const solid = (w, h) => ({ id: 's', name: 'S', kind: 'shape', pass: 'spotuv', arabic: false, rectMm: { x: 10, y: 10, w, h }, solid: true });
   const big = G.checkElements([solid(26, 26.04)], ctx());
-  assert.deepStrictEqual(keys(big), ['gloss.check.big']);
+  assert.deepStrictEqual(keys(big), ['finish.check.big']);
   assert.deepStrictEqual(big[0].vars, { w: 26, h: 26 });
   assert.deepStrictEqual(G.checkElements([solid(25, 30)], ctx()), []);
   assert.deepStrictEqual(G.checkElements([solid(30, 25)], ctx()), []);
@@ -223,23 +223,23 @@ test('coverage issues: warn above 30, stop above 50', () => {
   const cov = (pct) => G.checkElements([], ctx({ coveragePct: pct }));
   assert.deepStrictEqual(cov(0), []);
   assert.deepStrictEqual(cov(30), []);
-  assert.deepStrictEqual(keys(cov(30.1)), ['gloss.meter.warn']);
+  assert.deepStrictEqual(keys(cov(30.1)), ['finish.meter.warn']);
   assert.strictEqual(cov(30.1)[0].level, 'warn');
-  assert.deepStrictEqual(keys(cov(50)), ['gloss.meter.warn']);
-  assert.deepStrictEqual(keys(cov(50.1)), ['gloss.meter.stop']);
+  assert.deepStrictEqual(keys(cov(50)), ['finish.meter.warn']);
+  assert.deepStrictEqual(keys(cov(50.1)), ['finish.meter.stop']);
   assert.strictEqual(cov(50.1)[0].level, 'stop');
   assert.deepStrictEqual(cov(50.1)[0].vars, { pct: 50 });
 });
 
 test('group keeps three of a kind and counts the rest', () => {
   const issue = (key, n, level = 'warn') => ({ key, level, ids: [`${key}${n}`], vars: { n } });
-  const five = [1, 2, 3, 4, 5].map((n) => issue('gloss.check.gap', n, n === 5 ? 'stop' : 'warn'));
-  const out = G.group([...five, issue('gloss.check.big', 1)]);
-  assert.deepStrictEqual(keys(out), ['gloss.check.gap', 'gloss.check.gap', 'gloss.check.gap', 'gloss.check.more', 'gloss.check.big']);
+  const five = [1, 2, 3, 4, 5].map((n) => issue('finish.check.gap', n, n === 5 ? 'stop' : 'warn'));
+  const out = G.group([...five, issue('finish.check.big', 1)]);
+  assert.deepStrictEqual(keys(out), ['finish.check.gap', 'finish.check.gap', 'finish.check.gap', 'gloss.check.more', 'finish.check.big']);
   const more = out[3];
   assert.deepStrictEqual(more.vars, { n: 2 });
   assert.strictEqual(more.level, 'stop');
-  assert.deepStrictEqual(more.ids, ['gloss.check.gap4', 'gloss.check.gap5']);
+  assert.deepStrictEqual(more.ids, ['finish.check.gap4', 'finish.check.gap5']);
   assert.deepStrictEqual(G.group(five.slice(0, 3)).length, 3, 'three are listed in full');
   assert.deepStrictEqual(G.group([]), []);
 });

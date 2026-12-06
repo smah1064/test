@@ -118,5 +118,15 @@
     'pf.glossGap': ['The gap between the gloss on “{a}” and “{b}” is small ({mm} mm). {min} mm or more keeps the two shines apart.', 'الفاصل بين لمعة «{a}» و«{b}» صغير ({mm} مم). {min} مم على الأقل عشان اللمعتين ما يلزقوش في بعض.'],
     'pf.glossBig': ['A big solid gloss area ({w} × {h} mm): printers advise against it.', 'مساحة لمعة كبيرة مصمتة ({w} × {h} مم): المطابع بتنصح تتجنّبها.'],
     'pf.glossCover': ['A lot of gloss ({percent}% of the side): the cards can stick together.', 'لمعة كتير ({percent}٪ من الوش): الكروت ممكن تلزق في بعض.'],
+    // #340 F6b (Management, 6 Dec 2026: "Yes and do recommended for all"): the finish warnings she accepted, one id per kind, the finish named (words of the
+    // customer's page when she added to cart, as `name` is), numbers as numbers. The same sentences as the editor's `finish.check.*` / `finish.meter.*`. The four
+    // `pf.gloss*` above stay: an order saved before #340 keeps its line.
+    'pf.finishText': ['“{name}” ({pt} pt) may not come out clear in {finish}. {min} pt or more is best.', '«{name}» ({pt} نقطة) ممكن مايطلعش واضح بـ {finish}. الأفضل {min} نقطة أو أكتر.'],
+    'pf.finishGap': ['The gap between “{a}” and “{b}” in {finish} is small ({mm} mm). Leave {min} mm so they don\'t join.', 'الفاصل بين «{a}» و«{b}» في {finish} صغير ({mm} مم). سيب {min} مم على الأقل عشان ما يلزقوش في بعض.'],
+    'pf.finishMix': ['“{a}” and “{b}” have different finishes and are very close ({mm} mm). Leave {min} mm between them.', '«{a}» و«{b}» بتشطيبين مختلفين وقريبين أوي من بعض ({mm} مم). سيب {min} مم بينهم.'],
+    'pf.finishBig': ['A big solid area of {finish} ({w} × {h} mm): printers and workshops advise against it.', 'مساحة كبيرة مصمتة من {finish} ({w} × {h} مم): المطابع والورش بتنصح تتجنّبها.'],
+    'pf.finishCover': ['A lot of {finish} ({percent}% of the {panel}). Use less so it comes out well.', '{finish} كتير ({percent}٪ من {panel}). قلّل عشان يطلع مظبوط.'],
+    'pf.finishWhite': ['“{name}” is white foil on a white or cream paper: it will hardly show.', '«{name}» فويل أبيض على ورق أبيض أو كريمي: مش هيبان تقريبًا.'],
+    'pf.blackPhotos': ['Photos are not made on the black card: {n} hidden.', 'الصور مش بتتعمل على الكارت الأسود: {n} متخبّي.'],
   });
 })();

@@ -127,12 +127,124 @@ function proofSide(design, sd, urlOf) {
   };
 }
 
-/**
- * The geometry checks the server repeats before a design with finishes is accepted: text below its stop size, a part in the edge
- * or spine band, a finish-only part over a photo… Filled in stage F6 (#340); refusal key `finishCheck` (src/i18n.js).
- * Returns null (nothing to refuse) for now.
+/*
+ * The server's recheck of the editor's stops (#340, part 6, F6b; Management, 6 Dec 2026: "Yes and do recommended for all").
+ * The editor refuses to add a design to the cart while a finished part breaks a stop; the server repeats ONLY the clear cases, from
+ * the stored editor JSON, so a hand-made request cannot slip past. The stored JSON has no live canvas: rotation and groups are
+ * only approximated here, so every doubt passes (no false refusal): a part with no numbers to measure is skipped; a group is
+ * measured by its own box and its children never; a picture counts as a photo only when it is clearly one (a JPEG: it has no
+ * transparent edge, which is what makes a logo in the editor's glossKindOf); a rotated part is measured by its real rotated box
+ * (never by the larger box around it). Every number comes from public/js/gloss-rules.js, the file the editor reads too.
  */
-function finishCheck(product, editorBySide, { paper } = {}) { // eslint-disable-line no-unused-vars
+const EPS = 1e-6; // mm: touching is not overlapping (the editor's rule too)
+const ARABIC_RE = /[؀-ۿݐ-ݿࢠ-ࣿﭐ-﷿ﹰ-﻿]/;
+const isTextObj = (o) => o.type === 'i-text' || o.type === 'text' || o.type === 'textbox';
+const finite = (v) => typeof v === 'number' && Number.isFinite(v);
+
+/** The four corners of a part's box in mockup units (rotation, scale, origin and stroke applied), or null when it cannot be measured. */
+function cornersOf(o) {
+  if (!finite(o.left) || !finite(o.top) || !finite(o.width) || !finite(o.height)) return null;
+  const sx = finite(o.scaleX) ? o.scaleX : 1;
+  const sy = finite(o.scaleY) ? o.scaleY : 1;
+  const sw = finite(o.strokeWidth) && o.strokeWidth > 0 ? o.strokeWidth : 0;
+  const w = o.strokeUniform ? Math.abs(o.width * sx) + sw : (Math.abs(o.width) + sw) * Math.abs(sx);
+  const h = o.strokeUniform ? Math.abs(o.height * sy) + sw : (Math.abs(o.height) + sw) * Math.abs(sy);
+  const a = ((finite(o.angle) ? o.angle : 0) * Math.PI) / 180;
+  const cos = Math.cos(a);
+  const sin = Math.sin(a);
+  const rot = (x, y) => ({ x: x * cos - y * sin, y: x * sin + y * cos });
+  const frac = (v, d) => (v === 'center' ? 0.5 : v === 'right' || v === 'bottom' ? 1 : v === 'left' || v === 'top' ? 0 : d);
+  const off = rot((0.5 - frac(o.originX, 0)) * w, (0.5 - frac(o.originY, 0)) * h);
+  const c = { x: o.left + off.x, y: o.top + off.y };
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([kx, ky]) => { const p = rot((kx * w) / 2, (ky * h) / 2); return { x: c.x + p.x, y: c.y + p.y }; });
+}
+
+/** Do two convex polygons overlap by an area (separating-axis test; touching does not count)? */
+function overlapPoly(A, B) {
+  for (const poly of [A, B]) {
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i];
+      const q = poly[(i + 1) % poly.length];
+      const nx = q.y - p.y;
+      const ny = p.x - q.x;
+      const len = Math.hypot(nx, ny);
+      if (!len) continue;
+      const proj = (P) => { const v = P.map((z) => (z.x * nx + z.y * ny) / len); return [Math.min(...v), Math.max(...v)]; };
+      const [a0, a1] = proj(A);
+      const [b0, b1] = proj(B);
+      if (a1 <= b0 + EPS || b1 <= a0 + EPS) return false;
+    }
+  }
+  return true;
+}
+const rectPoly = (r) => [{ x: r.x, y: r.y }, { x: r.x + r.w, y: r.y }, { x: r.x + r.w, y: r.y + r.h }, { x: r.x, y: r.y + r.h }];
+
+const isGradient = (v) => Boolean(v) && typeof v === 'object' && (Array.isArray(v.colorStops) || v.type === 'linear' || v.type === 'radial');
+/** A clearly-a-photo picture: an `image` that is a JPEG and not marked as a logo file. */
+const isPhoto = (o) => o.type === 'image' && o.visible !== false && !o.logoFile && typeof o.src === 'string' && (/^data:image\/jpe?g/i.test(o.src) || /\.jpe?g(\?|#|$)/i.test(o.src));
+const partName = (o) => String(o.name || (isTextObj(o) ? o.text : '') || o.type || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+
+/**
+ * The stops the server repeats before it accepts a design with finishes. `product`: the product as src/products.js has it;
+ * `editorBySide`: { <side id>: the stored editor JSON { objects } }; `paper`: the colour id. Returns null, or `{ key, side, name }`
+ * of the first stop, key one of: `off` (a part's finish is not one this product offers, or not on this paper), `text` (a text
+ * under its stop size), `edge` (outside the trim or in the edge band), `spine` (a folder's spine band), `soft` (a gradient, a shadow,
+ * an opacity under 1 or a soft text style under a finish), `cover` (a finish-only FOIL part over a photo; gloss over a photo passes). Old designs and designs with
+ * no finish: null at once.
+ */
+function finishCheck(product, editorBySide, { paper } = {}) {
+  const sides = editorBySide && typeof editorBySide === 'object' ? Object.entries(editorBySide) : [];
+  const live = (o) => o && typeof o === 'object' && o.visible !== false && (typeof o.finish === 'string' || o.finish === true || o.finishOnly === true);
+  const objectsOf = (ed) => (ed && Array.isArray(ed.objects) ? ed.objects : []);
+  if (!sides.some(([id, ed]) => !isGlossId(id) && objectsOf(ed).some(live))) return null;
+  const cfg = product && finishes.config(product.id);
+  for (const [sideId, ed] of sides) {
+    if (isGlossId(sideId)) continue;
+    const def = product && (product.sides || []).find((x) => x.id === sideId);
+    const objs = objectsOf(ed);
+    const zones = def && def.printArea && def.printWidthIn > 0 ? rules.zones(product, sideId) : [];
+    const u = def && def.printArea && def.printWidthIn > 0 ? def.printArea.w / def.printWidthIn : 0; // mockup units per inch, as rects().u in the editor
+    const mm = u > 0 ? 25.4 / u : 0;
+    const toMm = (pts) => pts.map((p) => ({ x: (p.x - def.printArea.x) * mm, y: (p.y - def.printArea.y) * mm }));
+    const trim = u > 0 ? { w: def.printWidthIn * 25.4, h: (def.printWidthIn * 25.4 * def.printArea.h) / def.printArea.w } : null;
+    const edgeZone = zones.find((z) => z.kind === 'edge');
+    const foldZone = zones.find((z) => z.kind === 'fold');
+    const stop = (key, o) => ({ key, side: sideId, name: partName(o) });
+    const photos = objs.filter(isPhoto).map((o) => ({ o, box: cornersOf(o) })).filter((x) => x.box);
+    for (const o of objs) {
+      if (!live(o)) continue;
+      // off: a finish this product does not offer, or not on this paper (the layers are checked by finishes.problem; this is the parts)
+      const pass = typeof o.finish === 'string' ? o.finish : null;
+      if (o.finish === true || (pass !== null && !(cfg && cfg.passes.includes(pass)))) return stop('off', o);
+      if (pass !== null && paper && (cfg.notOn[rules.passKind(pass)] || []).includes(paper)) return stop('off', o);
+      const foil = pass !== null && /^(raisedfoil|hotfoil)$/.test(rules.passKind(pass) || '');
+      // text below its stop size
+      if (isTextObj(o) && u > 0 && finite(o.fontSize) && finite(o.scaleY)) {
+        const n = rules.numbers(rules.passKind(pass)); // (#340 F6b review: the kind's own numbers, as the editor's checkElements reads them; today every kind reads SETTINGS)
+        const floor = ARABIC_RE.test(String(o.text || '')) ? n.textStopPtArabic : n.textStopPt;
+        if (rules.textPt(o.fontSize, o.scaleY, u) < floor - EPS) return stop('text', o);
+      }
+      // the edge band, outside the trim, the spine band: by the rotated box
+      const box = def && u > 0 ? cornersOf(o) : null;
+      if (box && trim) {
+        const mmBox = toMm(box);
+        const outside = mmBox.some((p) => p.x < -EPS || p.y < -EPS || p.x > trim.w + EPS || p.y > trim.h + EPS);
+        if (outside || (edgeZone && edgeZone.rects.some((r) => overlapPoly(mmBox, rectPoly(r))))) return stop('edge', o);
+        if (foldZone && overlapPoly(mmBox, rectPoly(foldZone.rect))) return stop('spine', o);
+      }
+      // soft: a gradient, a shadow, a see-through part, a soft text style, read by the editor's own rule (`softOf` in gloss-rules.js), so
+      // the server never refuses what the editor let through (#340 F6b review: the first version stopped every text with a shadow, and
+      // the «ستيكر» style, which Part 7 keeps under a clear gloss, has one; and any opacity under 1, where the editor's line is 0.995).
+      // A text with a foil is drawn plain (its style is off while it has the foil, Part 7): softOf leaves its style's looks out. A shadow
+      // counts only when it shows (a blur or an offset), as the editor's finShadow; a shadow given as a string is a doubt and passes.
+      const shadow = Boolean(o.shadow && typeof o.shadow === 'object' && ((finite(o.shadow.blur) && o.shadow.blur > 0) || (finite(o.shadow.offsetX) && o.shadow.offsetX !== 0) || (finite(o.shadow.offsetY) && o.shadow.offsetY !== 0)));
+      const kind = pass !== null ? rules.passKind(pass) : null;
+      if (kind && rules.softOf({ text: isTextObj(o), textFx: typeof o.textFx === 'string' ? o.textFx : null, gradient: isGradient(o.fill) || isGradient(o.stroke), shadow, opacity: finite(o.opacity) ? o.opacity : 1 }, kind).length) return stop('soft', o);
+      // a finish-only part over a photo: only a FOIL is stopped (Management, 6 Dec 2026, in the «editor» chat: "Gloss OK, foil stopped");
+      // flat spot UV and 3D raised gloss over a photo pass.
+      if (foil && o.finishOnly === true && box && photos.some((x) => x.o !== o && overlapPoly(box, x.box))) return stop('cover', o);
+    }
+  }
   return null;
 }
 

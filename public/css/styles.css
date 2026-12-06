@@ -2625,6 +2625,9 @@ dialog.pod-ask p { margin: 6px 0 16px; line-height: 1.65; }
 #sec-check.gloss-order > .gloss-meter { order: 1; margin: 0 0 10px; }
 #sec-check.gloss-order > .check-list { order: 2; margin-bottom: 10px; }
 #sec-check.gloss-order > .check-legend { order: 3; }
+/* (#340 F6b, Part 6's fault: on a phone the legend showed BEFORE the list. The sheet's rule `body.sheet-check #sec-check { display: block }` (~1779) is
+   more specific than `#sec-check.gloss-order` above, so the flex column and its `order`s never applied; this one is as specific and later.) */
+body.sheet-check #sec-check.gloss-order { display: flex; flex-direction: column; }
 .gloss-meter.in-sheet { box-shadow: none; border: 1px solid var(--line); }
 /* Legend swatches (22 x 10): gloss = violet hatch with a violet border; no gloss = grey hatch; fold = flat grey. */
 .lg.lg-gloss, .lg.lg-nogloss, .lg.lg-fold { width: 22px; height: 10px; border-radius: 2px; display: inline-block; vertical-align: middle; flex: none; }

@@ -524,10 +524,16 @@ async function preflight(design, { readFile, product } = {}) {
 }
 
 // ---------- Checks reported by the editor ----------
+// (Finish warnings, #340 F6b: finishText { finish, name, pt, min }, finishGap { finish, a, b, mm, min }, finishMix { a, b, mm, min }, finishBig { finish, w, h },
+// finishCover { finish, percent, panel? }, finishWhite { name }, blackPhotos { n }. Their fields go through cleanParams like every id's: numbers stay
+// numbers, strings are cut at 100 characters or dropped, no nested objects.)
 // (Raised gloss, #306 build file point 10: the gloss warnings the customer accepted go with the design too, so the proof and the
 // dashboard show them: small glossed text, two shines too close, a big solid gloss area, a lot of gloss. Words: `pf.gloss*` in
 // public/js/i18n-gloss.js. A gloss STOP never gets here: the editor refuses to add to cart.)
-const CLIENT_IDS = new Set(['fontFallback', 'lowResImage', 'tinyText', 'outsideSafe', 'fileType', 'hiddenText', 'inkOnColour', 'fieldText', 'sampleText', 'cutPieces', 'cutPhoto', 'cutEdge', 'embSmallText', 'embColors', 'embPhoto', 'embGradient', 'glossText', 'glossGap', 'glossBig', 'glossCover']);
+const CLIENT_IDS = new Set(['fontFallback', 'lowResImage', 'tinyText', 'outsideSafe', 'fileType', 'hiddenText', 'inkOnColour', 'fieldText', 'sampleText', 'cutPieces', 'cutPhoto', 'cutEdge', 'embSmallText', 'embColors', 'embPhoto', 'embGradient', 'glossText', 'glossGap', 'glossBig', 'glossCover',
+  // #340 F6b (Management, 6 Dec 2026): the finish warnings the editor sends, per finish (words `pf.finish*`, public/js/i18n-gloss.js). The four
+  // `gloss*` ids stay: an order saved before #340 (or by #306's editor) keeps its line on the proof and the dashboard.
+  'finishText', 'finishGap', 'finishMix', 'finishBig', 'finishCover', 'finishWhite', 'blackPhotos']);
 const LEVELS = new Set(['info', 'warn', 'fail']);
 const MAX_CLIENT_CHECKS = 50;
 const MAX_STR = 100;

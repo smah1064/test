@@ -27,6 +27,10 @@ come next.
   spec and the rulings). Management in the «editor» chat: **"Yes and do recommended for all"**, i.e. the pictures as drawn,
   and the recommended answer to every open question in them.
 - **#340 only (6 Dec 2026):** "Post to #340 without asking me again." Any `[MERGE]` still waits for his OK.
+- **Finishes over a photo (6 Dec 2026, in the «editor» chat; posted on #340):** "Gloss OK, foil stopped". Part 6 stopped any
+  finish-only part over a photo, while Part 1's `finish.onePicture` tells a customer whose design is one picture to draw
+  the parts she wants finished, which always sit over it. So flat gloss and 3D raised gloss over a photo pass with no check
+  and no warning; raised foil and hot foil (any colour) over a photo are a stop, `finish.check.photo` as written.
 
 ## The switch and the data (agreed with the main chat on #340)
 
@@ -66,7 +70,7 @@ black card; every finish is refused (`finishOff`).
 | F3 | Looks: the finish's tint per kind and colour, the one finish mark, text styles (parts 1 and 7) | Done |
 | F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | Done |
 | F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit (part 4); the close-up on a small part (part 8) | Done |
-| F6 | The list, the chip, the meter (part 5: F6a); the checks before the cart, the server's recheck `finishCheck` (part 6: F6b) | F6a done |
+| F6 | The list, the chip, the meter (part 5: F6a); the checks before the cart, the server's recheck `finishCheck` (part 6: F6b) | Done |
 | F7 | The black folder card (part 11) | |
 | F8 | The live preview: Realistic, the 3D shine, the chips, the finishes tab (part 9) | |
 | F9 | The proof's views, after payment, the full gate; `[MERGE 2]` (part 10) | |
@@ -471,6 +475,104 @@ and next to #306's meter.
 - **Hooks** on `window.__editor`: `finishCoverage`, `finMeterRows`, `finMeterWorst`, `finishListHtml`, `finListSums`,
   `openFinishList`, `closeFinishList`, `removeFinishEverywhere`, `pulseFinishRow`, `finPulseState`.
 
+## F6b, part 6: the checks before the cart, the stop at add to cart, the cart entry, the server's recheck (done)
+
+Management's approval (6 Dec 2026, on the #340 pictures): "Yes and do recommended for all", and, the same day in the «editor»
+chat, **"Gloss OK, foil stopped"** for a finish over a photo (posted on #340). The spec: the build file's Part 6 (the checks
+table, the states, the faults), Part 1's states (the stop outline, a part waiting for its finish), Part 14's words, the UX
+spec's 4.5 and its checks table, and the pictures `f28-ar-360` (the check sheet) and `f29-ar-360` (a stop at add to cart).
+
+- **The rules, per kind** (`gloss-rules.js`, shared with the server): `checkElements(elements, ctx)` reads each kind's own
+  numbers (`numbers(kind)`, the map `NUMBERS_BY_KIND` empty: every kind reads `SETTINGS`, as F6a's `coverageNumbers`). Per
+  part: text under its stop size (`finish.check.textStop`, the Arabic floor for Arabic letters) or under the good size
+  (`.textWarn`); a shape's line under its stop or good width (`.lineStop` / `.lineWarn`); the edge band or out of the trim
+  (`.edge`) and a folder's spine (`.fold`), touching passes; soft looks (`.soft`, with `finish.what.*`: a gradient, a shadow,
+  see-through under 0.995; read by `softOf(part, kind)`: under a foil a text is drawn plain, so only its see-through counts;
+  under a clear gloss the letters-only styles «إطار» and «ستيكر» keep their looks, `FX_WHAT` names what each other style
+  adds); a FOIL finish-only part over a photo (`.photo`; flat and raised gloss over a photo pass with nothing said:
+  Management's decision); white foil on a light paper (`.white`, a warning: `lightPaper(hex)`); a big solid area (`.big`, a
+  warning). Then a finish no longer offered or not on this paper (`.off`, one stop per finish naming its parts:
+  `offReason`), more finishes than the limit (`.tooMany`), each pair: the same finish too close (`.gap`, a warning), two
+  finishes too close (`.mixGap`, a warning, the stricter kind's number), two finishes on the same pixels (`.overlap`, a
+  stop); then the coverage per kind (`finish.meter.warn` / `.stop`, F6a's numbers). A part **waiting** for its finish (a
+  finish-only part with no finish) is one stop, `finish.check.waiting`, and nothing else is checked on it. Where it comes
+  from (UX spec 4.6): on the black card, a text or shape added while no finish is in use yet waits for her choice (F7
+  builds that); today the Shapes tool gives a new shape flat gloss and the cards never leave a finish-only part without
+  one, so only an older or hand-made draft can hold one. `group()` keeps the first
+  three of a kind and adds `gloss.check.more`.
+- **The editor's side** (`editor.js`, after F6a's section): `finishIssues(sideId)` (the old `glossIssues` is an alias)
+  builds the elements from the canvas (its finish, name, kind, Arabic or not, points, box in mm, thinnest line `finLineMm`,
+  soft looks `finGradient` / `finShadow`, over a photo), the zones per kind, the coverage (`finishCoverage`) and the pairs on
+  the same pixels (`finOverlaps`: the two parts drawn at 4 px/mm over their boxes' overlap only, at most
+  `FIN_OVERLAP.maxPairs` pairs, only with two finishes or more in use), runs the rules, and gives the editor's issues
+  (`fin: true`, `stop: true` for a stop, the words ready). It also sets `st.finWaiting` (the waiting parts: the stop
+  outline with its light red fill, Part 1) and the bands to outline red. The black card's hidden photos (`blackHidden`,
+  set by F7) are one more warning, `black.check.photos.*`. *Review:* the pixel work runs on every check, and the check
+  runs every frame of a drag; while a finger is down it reuses the last counts (`st.finPixLast`), and `mouse:up` now runs the
+  check again once the drag is over (Fabric's `object:modified` runs one still inside the drag), so a part dragged onto
+  another finish is stopped as soon as she lets go (tested with a real mouse drag).
+- **The check sheet** (Part 6, picture f28): on a phone, the meter rows, then the list, then the legend (Part 6's fault: the
+  legend showed before the list; `styles.css` now gives `body.sheet-check #sec-check.gloss-order` its column, as the sheet's
+  own rule was more specific). Each finish line starts with its mark (`finLineMarks`: both marks for a pair, the meter row's
+  for a share), on the line's first line beside ⛔ / ⚠ (`finish.css`). The legend (`glossLegendHtml`): «ممنوع التشطيبات
+  هنا» (`finish.legend.none`), the spine line on a folder, then one entry per finish IN USE (mark and name). The chip's
+  words: `check.ok` («جاهز للطباعة»), on the black card `check.ok.make` («جاهز للتنفيذ»).
+- **Add to cart** (`finishCollect`, `finishJump`; before `glossCollect` / `glossJump`): a stop blocks it with a red toast
+  (`finish.stop.*`, counting the stops before grouping: «في حاجتين في تشطيبات الورقة لازم يتصلّحوا قبل ما تضيف للسلة.»),
+  the Finishes layer opens on the first side with a stop, its first red part is chosen (the list's first red line names the
+  same one), the chip red; a waiting part chosen shows `finish.pickOne` first under its cards. *Review (picture f29):* the
+  jump shows the WHOLE page with the part chosen (`st.closeDone` set, a zoom from before put back): F5's close-up came close
+  onto the small part and the page looked empty. Warnings go to today's dialog and, with «أضف للسلة برضه», to the design's
+  `clientChecks`, one id per kind, the finish named, numbers as numbers: `finishText`, `finishGap`, `finishMix`,
+  `finishBig`, `finishCover`, `finishWhite`, `blackPhotos` (words `pf.finish*`, `pf.blackPhotos` in `i18n-gloss.js`).
+- **The cart entry** (promised to the main chat on #340): an item with finishes gets `color: { id }` and `finishes: [{ pass,
+  name: { en, ar }, price }]` in the fixed order of the passes (`cartFinishes`, from `finishTotal().lines`: the design's
+  answer holds no priced lines); the lines equal the server's quote (`items[0].finishes`, tested). An item without finishes
+  gets neither key (byte for byte as before).
+- **Words** (`i18n.js`, each line `// ed:`, in the wiring commit; copied from Part 14): `finish.check.*` (17 keys with
+  `tooMany.few` / `.many`), `finish.stop.one` / `.two` / `.few` / `.many`, `finish.legend.none`, `finish.what.*` (3),
+  `finish.pickOne`, `black.check.photos.*` (4). `pf.finish*` and `pf.blackPhotos` (7) are in `i18n-gloss.js`, beside #306's
+  `pf.gloss*` (the proof and the dashboard read them from there).
+- **Hooks** on `window.__editor`: `finishIssues`, `finishCollect`, `finishJump` (with `glossIssues` kept).
+- **The server's recheck** (`src/gloss.js` `finishCheck(product, editorBySide, { paper })`, called by the design route in
+  `src/app.js` right after `finishesMod.problem`, with the switch on; one line, `// ed:`, in the wiring commit): it repeats,
+  from the stored editor JSON, only the stops that are clear cases (the code plan: the server only approximates rotation and
+  groups, so it keeps to what it can read for certain and never refuses what the editor let through). It returns `null` or
+  `{ key, side, name }` of the first stop, and the route answers `400 finishCheck` (words in `src/i18n.js`). A design with no
+  finished part returns at once (no cost; old designs are never touched). The stops:
+  - `off`: a part's `finish` that the product does not offer (or the old `finish: true`), or that does not go on the paper
+    (`finishes.notOn`). The layers themselves, and more finishes than `maxPasses`, are `finishes.problem`'s (F1).
+  - `text`: a finished text under its kind's stop size (`rules.numbers(kind)`: `textStopPt`, or `textStopPtArabic` for a text
+    with Arabic letters), its points from `fontSize × scaleY` and the side's own pixels per inch (`rules.textPt`).
+  - `edge` and `spine`: the part's ROTATED box (its four corners through `angle`, `scaleX/Y`, `originX/Y`; `cornersOf`) out of
+    the trim, or overlapping the edge band or a folder's spine band (`rules.zones`), by a separating-axis test
+    (`overlapPoly`); touching passes. The editor tests the part's upright bounding box, which is never smaller, so the editor
+    is the stricter of the two and a rotated part it lets through always passes here.
+  - `soft`: read by the editor's own rule, `rules.softOf(part, kind)`, so the two lines are the same: a gradient fill or
+    stroke, a shadow that shows (a blur or an offset; a shadow given as a string is a doubt and passes), an opacity under
+    0.995; a text's style is read as the editor reads it (the letters-only styles «إطار» and «ستيكر» keep their looks under a
+    clear gloss, Part 7; under a foil a text is drawn plain, so only its opacity counts). *Review:* the first version stopped
+    every shadow (the «ستيكر» style has one) and every opacity under 1; fixed, with tests at each line.
+  - `cover`: a finish-only part in a FOIL over a photo (an `image` with a JPEG source that is not a logo: `isPhoto`), by
+    their rotated boxes (Management, 6 Dec 2026, in the «editor» chat: **"Gloss OK, foil stopped"**: flat gloss and 3D raised
+    gloss over a photo pass, with nothing said; posted on #340). The editor's photos (any picture that is not a logo or a
+    drawing) are more than the server's (JPEG only), so the server never refuses one the editor let through.
+  - Left to the editor only (they need the parts' pixels or are warnings): two finishes on the same pixels (`overlap`), a
+    line's width, the coverage per kind, a part waiting for its finish (a finish-only part with no finish prints nothing on
+    the server's side, so it does no harm there), and every warning.
+- **The warnings the customer accepted** (`src/preflight.js` `CLIENT_IDS`): `finishText`, `finishGap`, `finishMix`,
+  `finishBig`, `finishCover`, `finishWhite`, `blackPhotos`, cleaned like every id (numbers stay numbers, strings cut at 100
+  characters). The four `gloss*` ids of #306 stay, so an order saved before #340 keeps its line on the proof and the
+  dashboard. Their words are `pf.finish*` and `pf.blackPhotos` in `public/js/i18n-gloss.js`.
+- **Tests (server):** `test/finish-checks.test.js` (each stop at its line: a text at the stop size passes and a hair under is
+  refused, the Arabic and Latin floors each their own; the edge band touching and a hair in; a 45° part whose corner enters
+  it; the spine; the soft looks and the same lines as the editor (the sticker style, a shadow that does not show, opacity
+  0.997 / 0.995 / 0.99); a foil and a gloss over a photo, beside it, a logo; an unknown pass and one not on the paper;
+  groups with no false refusal; through the route: a 6 pt hot foil text and a part on the spine give `400 finishCheck`, a
+  clean design 201, the switch off changes nothing; `clientChecks` with the new ids). Mutations, each caught: `>` for `>=`
+  at the edge band, the Arabic and Latin floors swapped, the rotation ignored, the switch-off guard removed, "any shadow
+  stops", "any opacity under 1 stops".
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
@@ -511,6 +613,19 @@ and next to #306's meter.
   area's, shared by every pack product); noted for a later fix with a picture if the owner wants it.
 - **A foil on a group:** a text style is switched off for a foil TEXT on the canvas's top level. A text inside a group
   that has a foil keeps its style (groups are rare on letterheads; F5's cards decide what a group's finish offers).
+- **F6b: a thin line is not sent with the design.** The approved ids for accepted warnings are seven (`pf.finishText`,
+  `.finishGap`, `.finishMix`, `.finishBig`, `.finishCover`, `.finishWhite`, `pf.blackPhotos`): a line a little thin for
+  its finish (`finish.check.lineWarn`) shows in the list and the dialog but has no id, so the proof and the dashboard do not
+  repeat it. An eighth id is a design question (a `pf.finishLine` sentence) if the owner wants it.
+- **F6b: the photo sentence.** `finish.check.photo` keeps Part 14's words («الصور مش بتاخد تشطيبات»), as posted on #340
+  with Management's decision; it now shows only for a foil (gloss over a photo passes), so a sentence that names the foil
+  would read more exactly. A word change for the UI/UX account if the owner wants it.
+- **F6b: the server's photos are JPEG pictures.** The server tells a photo from a logo by its stored source (a JPEG that is
+  not a logo file); a PNG photo is a photo to the editor (by its pixels) but not to the server. The editor is the stricter
+  of the two, so nothing it lets through is refused; a hand-made design with a foil over a PNG photo would pass the server.
+- **F6b: what waits for F7.** A part waiting for its finish (the black card's new parts, UX spec 4.6) and the black card's
+  hidden photos (`blackHidden`) are checked and worded now; F7 makes them happen. `finish.check.tooMany` reads its «few»
+  form up to 10 (no limit is set yet: `maxPasses` is null on both products).
 
 ## Notes for the main chat (said in the `[MERGE]`)
 
@@ -522,6 +637,11 @@ and next to #306's meter.
 - `FILE_RE` still accepts `gloss-(front|back)-print.png`.
 - `app.js` and `notify.js` test both `'spot-uv'` and `'finish'` (harmless).
 - A hand-made `options.gloss` is now ignored (201), not refused.
+- Since the main chat's F3a (`src/finish-work.js`), `gloss.jobText` and `gloss.fileTag` are not called: `src/dispatch.js`
+  still requires `./gloss` for `jobText` (its comment says so) and an `app.js` comment (~11429) still names `gloss.fileTag`.
+  The editor chat will remove the two functions from `src/gloss.js` once the main chat has dropped the require and the comment.
+- F6b's one line in the design route (`gloss.finishCheck`, after `finishesMod.problem`): a design with finishes whose parts
+  break a clear stop is refused `400 finishCheck` (its words are already in `src/i18n.js`).
 
 ## How it is tested
 
@@ -582,6 +702,17 @@ and next to #306's meter.
   row, the worst, away while the finish row is open; the computer's sticky row with nothing above it; no toast over it);
   every new word in both languages. `F6_SHOTS=<folder>` writes `list-ar-360`, `meter-ar-360`, `panel-en-1366`,
   `meter-en-1366`. `finish-checks.e2e.js` now reads the meter's new words, and has no meter on the empty layer (`f03`).
+- `finish-cart.e2e.js` (F6b, part 6; 11 tests, Arabic phone 360 × 740 and English computer 1366 × 768, letterheads and
+  folders): each check at its line per kind, its words in both languages and «first three, then more» (text in points with
+  the Arabic floor; line; gap; mixGap; overlap; edge, touching passes; the spine; big; soft, with the letters-only styles and
+  a foil text drawn plain; a foil over a photo stops, flat and raised gloss over it pass; white foil; `off` from an old draft
+  and on kraft; waiting); a stop at add to cart (the layer, the first red part, the whole page with it in sight, the red
+  toast, the chip, nothing sent; fixed, it goes through); the warnings' dialog and `clientChecks` with the `pf.finish*` ids
+  and numbers; the check sheet's order on a phone (meter rows, list, legend) and «جاهز للتنفيذ» on the black card; the cart
+  entry (`color.id`, `finishes` equal to the server's quote; an item without finishes unchanged); a drag (the last counts
+  reused while the finger is down, the overlap caught as she lets go, with a real mouse drag). `F6_SHOTS=<folder>` writes
+  `f28-ar-360` and `f29-ar-360`. `finish-checks.e2e.js` reads the new keys and words. Unit: `test/finish-check-rules.test.js`
+  (the shared rules per kind, 13) and `test/finish-checks.test.js` (the server's recheck and `clientChecks`, 14).
 - **Mutation checks:** each guard taken out in turn makes its test fail (see each stage's commit message). F4: copies from
   the first line only, the gate without the dialog, the button keeping her other lines, Undo restoring one colour,
   finish-only parts printed after "yes", each review fix undone, the page's room turned off; and for F3's reads: no
@@ -592,4 +723,8 @@ and next to #306's meter.
   F5 (part 8): the 1.25 rule dropped (test 2), the pinch's `st.closeUp = null` dropped (test 4: its tiny pinch catches it),
   the layer-and-row condition dropped (test 6); and the review's: the floors back to "under 28" alone (the 1 mm line came
   close), only the 28 px floor (the long name stayed), the plain centring (the name half under the corner picture).
+  F6b: the edge band's touching counted (editor and server), the Arabic and Latin floors swapped (both), `mixGap` off, a
+  warning sent as a stop, the foil condition of the photo stop taken out; on the server the rotation ignored, the switch-off
+  guard removed, "any shadow stops", "any opacity under 1 stops", the kind's floors swapped; and the review's: the jump's
+  close-up kept (the page empty in f29), the check after a drag left out (the overlap missed as she lets go).
 - Old designs: a letterhead or folder saved before #340 has none of the new keys and saves byte for byte as before (tested).
