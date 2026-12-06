@@ -63,3 +63,17 @@ Part B:
    chat's last message; a removed file shows «الصورة اتشالت بعد ٩٠ يوم».
 9. **Size of the design (lean):** two specs (`ux-spec-a.md`, `ux-spec-b.md`), each with 10 to 14 key screens,
    Arabic at 360 first and two computer screens each; the rest in words. One sheet for each part.
+
+## Ruling 4 (18:27 Cairo, 6 Dec 2026): part A, the spec's ten open points
+
+`ux-spec-a.md` (screens A1 to A14) is accepted. Its ten open points are ruled as it recommends:
+1. The holiday list starts with the fixed-date days only; the moving ones are typed by Management each year.
+2. «الموظفين» is for Management only, behind the new right `hr` (#383).
+3. The ID number is hidden until «اظهر»; the showing is logged without the number.
+4. Sick and casual days start empty in the settings box; annual starts at 21 (#383).
+5. A person cannot ask for days already past; Management can record them.
+6. A last day in the future turns the login off on that day, and can be taken back before it.
+7. A person sees only their own days on the calendar.
+8. One WhatsApp number per person, shared with payroll.
+9. Document size and count are the main chat's to set.
+10. The two protected accounts appear by role in every sample.
