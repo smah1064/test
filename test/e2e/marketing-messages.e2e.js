@@ -249,7 +249,8 @@ test('the carts\' «الرسائل» column (m3): the reminder sent, the team\'s
     const { ctx, page } = await admin({ sub: 'carts', lang, width });
     await page.click('[data-mk-period="quarter"]');
     await page.waitForFunction(() => document.querySelectorAll('[data-mk-cart="account"]').length === 2);
-    const rows = await page.$$eval('[data-mk-cart="account"]', (r) => r.map((x) => x.innerText.replace(/\s+/g, ' ').trim()));
+    // (Read once both rows are on screen: the tab's 15-second refresh can catch them mid-way, read as one run of text.)
+    const rows = await (await page.waitForFunction(() => { const r = [...document.querySelectorAll('[data-mk-cart="account"]')]; return r.length === 2 && r.every((x) => x.isConnected && x.getClientRects().length && /\s(موافق|agreed)\s/i.test(` ${x.innerText.replace(/\s+/g, ' ')} `)) ? r.map((x) => x.innerText.replace(/\s+/g, ' ').trim()) : null; })).jsonValue();
     const karim = rows.find((r) => /Karim/.test(r));
     const tamer = rows.find((r) => /تامر/.test(r));
     if (lang === 'ar') {

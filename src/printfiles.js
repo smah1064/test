@@ -267,11 +267,11 @@ async function enhancePhoto(buf, scale) {
 }
 
 
-// ---------- Raised gloss (#306) ----------
+// ---------- Finish masks (#340; built for raised gloss, #306) ----------
 /**
- * Reads a gloss mask PNG into the printer's rule (#306, research point 7, build file "The printer's file"): a pixel is GLOSS
+ * Reads a finish mask PNG (#340; the same engine as #306's gloss mask) into the printer's rule: a pixel is FINISH (gloss, foil)
  * when it is opaque enough (alpha >= 128) AND dark (mean of R, G, B < 128); everything else is empty. Every pixel in the
- * bleed (outside the trim box) is forced empty, whatever the file holds ("No gloss in the bleed").
+ * bleed (outside the trim box) is forced empty, whatever the file holds ("No finish in the bleed").
  * Takes the mask PNG (600 ppi, the size of the print page's bleed box) and the side's spec { widthIn, heightIn, bleedIn }.
  * Returns { width, height, bits, trimPx, glossPx }: `bits` is the 1-bit stencil data (MSB first, each row padded
  * to a whole byte; bit 0 = paint, 1 = leave empty: the PDF's /Decode [0 1] reading), glossPx = gloss pixels (only the
@@ -301,8 +301,8 @@ async function glossBits(png, spec) {
 }
 
 /**
- * How much of the side's trim area the gloss covers, in percent with one decimal (0 to 100), counted from the server's own
- * copy of the mask with the same rule as glossMaskPdf. Stored as `coveragePct` on the gloss side and read by the return check
+ * How much of the side's trim area a finish mask covers (#340), in percent with one decimal (0 to 100), counted from the server's own
+ * copy of the mask with the same rule as glossMaskPdf. Stored as `coveragePct` on the finish layer and read by the return check
  * (more than SETTINGS.coverageWarnPct means "put a sheet between the pieces"). (#306, research point 10.)
  */
 async function glossCoverage(png, spec) {
@@ -311,11 +311,11 @@ async function glossCoverage(png, spec) {
 }
 
 /**
- * The printer's mask page for ONE glossed side (#306, research point 7 "one 100% K page per glossed side"; build file
+ * The printer's mask page for ONE finish layer (a finish mask, #340; #306 research point 7 "one 100% K page per glossed side"; build file
  * "The printer's file"). Page size, BleedBox, TrimBox and ArtBox are exactly those of the side's print PDF without marks
  * (printPdfHere with marks = false), so the two pages stack. The only content is one 1-bit STENCIL IMAGE MASK
  * (/ImageMask true) painted in DeviceCMYK 0 0 0 1: pure 100% K, hard edges, no grey, no transparency, no slug, no marks,
- * no label (on a mask any black is read as gloss). It is a stencil mask in K100 and not an RGB picture because RGB black
+ * no label (on a mask any black is read as a finish). It is a stencil mask in K100 and not an RGB picture because RGB black
  * is turned by a printer's RIP into a four-colour mix (src/pdf-slug.js says the same for marks), and spot-UV machines
  * (MOO "0/0/0/100", Duplo, MGI) read a one-colour mask.
  * Takes the stored mask PNG (600 ppi, bleed box size, black where gloss goes, transparent elsewhere), the side's spec

@@ -1,15 +1,17 @@
 /*
- * #306, 3D raised gloss («لمعة بارزة 3D»), stage D1: the gloss on the PROOF (build file point 12 and "The proof page and the
- * printer's file"; picture g12). Used by public/js/proof-ui.js (every proof, at checkout and on /proof) and
- * public/js/proof-page.js (the second tick). Nothing here runs for a proof without `side.gloss` / `proof.gloss`: every other
- * proof is drawn exactly as before.
+ * #306 (3D raised gloss), stage D1, moved to #340's finishes (Management, 6 Dec 2026): the finishes on the PROOF (build file point 12
+ * and "The proof page and the printer's file"; picture g12). Used by public/js/proof-ui.js (every proof, at checkout and on /proof) and
+ * public/js/proof-page.js (the second tick). Nothing here runs for a proof whose sides carry no `finishes`: every other proof is
+ * drawn exactly as before.
  *
  * What it does:
- *  - three flat views for each glossed side, drawn with canvas from the side's print-file picture (`artworkUrl`) and the gloss
- *    mask picture (`side.gloss.maskUrl`, same box, black where the gloss goes): «التصميم» (the artwork alone), «اللمعة بس»
- *    (solid violet shapes on white) and «اللمعة فوق التصميم» (the editor's tint: violet 45 degree hatch over a light violet
- *    wash, a 1.5 px outline hugging the shapes, a white halo outside it). They show the TRIM area, so they line up;
- *  - the two summary rows (the choice, the lamination), and the second tick of the /proof page.
+ *  - three flat views for each side with finishes, drawn with canvas from the side's print-file picture (`artworkUrl`) and the
+ *    UNION of the side's finish masks (`side.finishes[].maskUrl`, same box, black where a finish goes; one picture per finish for
+ *    now, the later stages show each finish in its own look): «التصميم» (the artwork alone), «اللمعة بس» (solid violet shapes on
+ *    white) and «اللمعة فوق التصميم» (the editor's tint: violet 45 degree hatch over a light violet wash, a 1.5 px outline
+ *    hugging the shapes, a white halo outside it). They show the TRIM area, so they line up;
+ *  - the second tick of the /proof page. (#340: the server sends no `proof.gloss` summary any more, so the two summary rows and the
+ *    bare sides of #306 are gone: summaryRows() and bareSides() stay as empty lists for their callers.)
  * Same origin pictures only; a picture that fails to load leaves its view as an empty box, never a broken-image icon, and
  * nothing throws. Needs common.js (POD), i18n-gloss.js and gloss-draw.js (window.POD_GLOSS_DRAW, the shared canvas helpers). Loaded before proof-ui.js.
  *
@@ -26,26 +28,29 @@
   const VIEWS = ['art', 'only', 'over']; // the order the picture draws them (the first is on the start side)
 
   /**
-   * Does this proof have gloss on this side? Takes the side. Returns true when it carries a mask address.
-   * Why: every view and heading is drawn only for a glossed side, so a proof without gloss stays as it was (#306, point 12).
+   * The mask addresses of a side's finishes, in the server's order (the order of the passes). Takes the side. Returns a list of strings
+   * ([] when the side has no finishes). Why: #340 sends `finishes: [{ id, pass, name, maskUrl, parts, coveragePct? }]` per printed side.
+   */
+  const maskUrls = (s) => (s && Array.isArray(s.finishes) ? s.finishes.map((f) => f && f.maskUrl).filter((u) => typeof u === 'string' && u) : []);
+
+  /**
+   * Does this proof have finishes on this side? Takes the side. Returns true when at least one finish carries a mask address.
+   * Why: every view and heading is drawn only for a side with finishes, so a proof without them stays as it was (#306, point 12).
    */
   function glossy(s) {
-    return Boolean(s && s.gloss && typeof s.gloss.maskUrl === 'string' && s.gloss.maskUrl);
+    return maskUrls(s).length > 0;
   }
 
   /**
-   * The sides that have gloss and NO print at all (e.g. a card's back with only a gloss border). Takes the proof. Returns the
-   * server's `proof.gloss.bare` list ([] when absent or not a list). Why: such a side is not in `proof.sides` (no print file),
-   * but the customer must still see where its gloss goes before approving it (#306, point 12: every glossed side shows its
-   * three views, and the second tick confirms where the gloss goes). The server side is src/gloss.js `bareSides`.
+   * The sides that have a finish and NO print at all. Takes the proof. Returns [] always (#340): a letterhead or folder side is always
+   * printed (or the black card, which has its own picture), so no side exists only for its finishes. Kept for proof-ui.js, which spreads it.
    */
-  function bareSides(proof) {
-    const b = proof && proof.gloss && proof.gloss.bare;
-    return Array.isArray(b) ? b.filter((x) => x && typeof x === 'object') : [];
+  function bareSides() {
+    return [];
   }
 
-  /** Is this side one of the bare ones? Takes the proof and the side. Returns true/false. Why: its «التصميم» is blank paper (#306, point 12). */
-  const isBare = (proof, s) => Boolean(s) && bareSides(proof).some((b) => b.id === s.id);
+  /** Is this side one of the bare ones? Always false (#340, see bareSides). */
+  const isBare = () => false;
 
   /**
    * The side's name, drawn above its group. Takes the proof and the side. Returns the HTML ('' for a side without gloss).
@@ -67,7 +72,7 @@
     const name = tr(s.name);
     const label = (v) => t('gloss.view.' + v);
     return `
-        <div class="gloss-proof" role="group" aria-label="${esc(t('gloss.proof.title'))}"${isBare(proof, s) ? ' data-gp-bare="1"' : ''} data-gp-art="${esc(s.artworkUrl || '')}" data-gp-mask="${esc(s.gloss.maskUrl)}" data-gp-w="${Number(s.widthIn) || 0}" data-gp-h="${Number(s.heightIn) || 0}" data-gp-b="${Number(s.bleedIn) || 0}">
+        <div class="gloss-proof" role="group" aria-label="${esc(t('gloss.proof.title'))}"${isBare(proof, s) ? ' data-gp-bare="1"' : ''} data-gp-art="${esc(s.artworkUrl || '')}" data-gp-mask="${esc(JSON.stringify(maskUrls(s)))}" data-gp-w="${Number(s.widthIn) || 0}" data-gp-h="${Number(s.heightIn) || 0}" data-gp-b="${Number(s.bleedIn) || 0}">
           <h5 class="gloss-proof-title">${esc(t('gloss.proof.title'))}</h5>
           <div class="gloss-views">
             ${VIEWS.map((v) => `<div class="gloss-view"><span class="proof-cap">${esc(label(v))}</span><div class="gloss-box"><canvas hidden role="img" data-gp-view="${v}" aria-label="${esc(`${label(v)} — ${name}`)}"></canvas></div></div>`).join('')}
@@ -77,25 +82,19 @@
   }
 
   /**
-   * The summary rows of a gloss proof: «لمعة بارزة 3D» with the choice's own name, and «السلوفان» with «مط (داخل في السعر)»
-   * when the product has lamination. Takes the proof. Returns [[label, valueHtml], ...] ([] without gloss), the shape
-   * proof-ui.js `specHtml` uses. Why: point 12 / "The proof page": two rows, and no `proof.process.spot-uv` key so the
-   * "Printing" row stays as today.
+   * The summary rows of a proof with finishes. Takes the proof. Returns [] (#340: the server's `proof.gloss` summary, the choice and the
+   * lamination, is gone; the finishes are named by the later stages' own rows). Kept for proof-ui.js `specHtml`.
    */
-  function summaryRows(proof) {
-    const g = proof && proof.gloss;
-    if (!g || !g.choice) return [];
-    const rows = [[t('gloss.name'), esc(tr(g.choice.name))]];
-    if (g.lamination) rows.push([t('gloss.proof.lam'), esc(t('gloss.proof.lamValue'))]);
-    return rows;
+  function summaryRows() {
+    return [];
   }
 
   /**
-   * Does approving this proof need the second tick? Takes the proof. Returns true when it has gloss.
-   * Why: the customer must also confirm where the gloss goes (#306, point 12: "Both ticks are needed to approve").
+   * Does approving this proof need the second tick? Takes the proof. Returns true when a side has finishes.
+   * Why: the customer must also confirm where the finish goes (#306, point 12: "Both ticks are needed to approve").
    */
   function needsSecondTick(proof) {
-    return Boolean(proof && proof.gloss);
+    return Boolean(proof && (proof.sides || []).some(glossy));
   }
 
   /**
@@ -128,6 +127,25 @@
       }));
     }
     return pictures.get(url);
+  }
+
+  /**
+   * The union of the finishes' masks as one picture. Takes the loaded mask pictures (null for one that failed). Returns a canvas the size
+   * of the first one that loaded, with every mask drawn over it (they share one box, black where a finish goes), or null when none
+   * loaded. Why: #340, the three views show where ANY finish goes until the later stages give each finish its own look.
+   */
+  function union(list) {
+    const ok = list.filter(Boolean);
+    if (!ok.length) return null;
+    if (ok.length === 1) return ok[0];
+    const cv = document.createElement('canvas');
+    cv.width = ok[0].naturalWidth;
+    cv.height = ok[0].naturalHeight;
+    const cx = cv.getContext('2d');
+    ok.forEach((img) => cx.drawImage(img, 0, 0, cv.width, cv.height));
+    cv.naturalWidth = cv.width; // (drawView reads these two when a side has no geometry)
+    cv.naturalHeight = cv.height;
+    return cv;
   }
 
   /**
@@ -196,7 +214,9 @@
   function paint(root) {
     for (const g of (root || document).querySelectorAll('.gloss-proof:not([data-gp-ready])')) {
       g.dataset.gpReady = '1';
-      Promise.all([g.dataset.gpBare ? BLANK : load(g.dataset.gpArt), load(g.dataset.gpMask)]).then(([art, mask]) => {
+      let urls = [];
+      try { urls = JSON.parse(g.dataset.gpMask || '[]'); } catch (e) { urls = []; }
+      Promise.all([g.dataset.gpBare ? BLANK : load(g.dataset.gpArt), Promise.all((Array.isArray(urls) ? urls : []).map(load)).then(union)]).then(([art, mask]) => {
         g._gpPics = { art, mask };
         drawGroup(g);
         if (sizes) g.querySelectorAll('.gloss-box').forEach((b) => sizes.observe(b));
