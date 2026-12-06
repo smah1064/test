@@ -1,6 +1,6 @@
 # Build file for the «editor» chat: the ready-design picker's small part (#350)
 
-**For:** the «editor» chat (second account; `docs/handoff/editor.md` says what it owns). **Main chat's files:** `handoff-main-1.md`, `handoff-main-2.md`. **Branch:** `uiux/design-work`. **Folder:** `docs/uiux/work/2026-12-06-design-applies-to/`.
+**For:** the «editor» chat (second account; `docs/handoff/editor.md` says what it owns). **Main chat's files:** `handoff-main-1.md`, `handoff-main-2.md`, `handoff-main-3.md`. **Branch:** `uiux/design-work`. **Folder:** `docs/uiux/work/2026-12-06-design-applies-to/`.
 **Written:** 6 Dec 2026, UX designer, UI/UX account. Nothing here edits `src/` or `public/`. **Questions in this file are for the «editor» chat; questions about the main chat's part go on #350.**
 
 ## 1. What this is
@@ -11,33 +11,33 @@ The dashboard feature (#350) lets Catalogue and Management decide which products
 
 ## 2. Management's approval
 
-APPROVAL: (waiting: his words and the time go here)
+**Management approved this design on 6 Dec 2026 at 06:28 Cairo time.** Asked the sheet's three questions (54: the 52 products that take only their own designs are offered to no ordinary design and to no licensed one; 55: is this the design; 56: send the build file to the main chat on #350, with the editor's small part addressed to the «editor» chat), each with our recommendation "yes", his words: **"Ok for 54 to 56"**. The sheet he saw: `sheet-part1.png` to `sheet-part4.png` in the task folder (its box "Decided for you" has ten lines, the last on licensed designs keeping their own list).
 
 His answers that this part rests on, in his words:
 - **5 Dec 2026**, answer 8: "Who and enforcement: **Catalogue and Management** change it (Catalogue's changes go through «الموافقات», as other catalogue edits do). **The server enforces it:** a design can't be saved or ordered on a product (or colour) it isn't allowed on." (issue #350 records the day, not the hour.) Answer 7: colours yes, sizes no (per design and product, optional).
 - **5 Dec 2026**, on the editor: "I want any features regarding the editor to be coded with the 2nd claude account new chat named "editor", as always when it is introduced, it will be designed first with the 3rd account." The design is this note; the owner's yes on the design is the approval above.
 - **6 Dec 2026, 04:56 Cairo time**, "51. A": the shop checks again at checkout (carts and saved designs).
-- **Sent to him on the sheet, 6 Dec 2026, 06:17 Cairo time, answer waiting:** question 55 (is this the design) and 56 (send the build file, "with the editor's small part addressed to the «editor» chat").
+- **6 Dec 2026, 06:28 Cairo time, "Ok for 54 to 56":** 54 yes (the 52 own-design products are offered to no ordinary and no licensed design: rules 7 and 11 stand as written), 55 yes (this is the design), 56 yes (this file is sent with his OK). Each yes covers only its own thing.
 
 ## 3. What changes in the editor
 
-No screen is redrawn: the four points below reuse the editor's own parts. Four points (the spec's §7):
+No screen is redrawn: the four points below reuse the editor's own parts.
 
 1. **The picker's design is saved with the same `library` mark** a design opened from its page already carries. A customer's own drawing carries no mark and is never checked.
 2. **The picker and its search use the shared client function `POD.designFor`, which now also takes the colour.** The main chat builds that function and the server check; you only call it.
 3. **While a marked ready design is on the canvas, the colour choice offers only the colours allowed for that product.** A colour the design isn't allowed in is refused with the words `da.c.colourReason` (below); the server's answer `designNotOnColour` carries the same sense.
 4. **Opening the editor with a `?library=` for a product the design isn't on** shows `da.c.notOn` and the products it is on (the same line the design page shows).
 
-**What the editor shows when the server refuses** (`designNotOnProduct` 409, `designNotOnColour` 409): the server's own message in the editor's usual error line or toast; nothing is saved; the person stays where they are and can change the product or colour. These are the words (copied from the spec):
+**What the editor shows when the server refuses** (`designNotOnProduct` 409, `designNotOnColour` 409): the server's own message in the editor's usual error line or toast; nothing is saved; the person stays where they are and can change the product or colour. The words (copied from the spec):
 
 | key | English | Arabic |
 |---|---|---|
 | da.c.notOn | This design isn't offered on {product}. Pick one of the products below. | التصميم ده مش معروض على {product}. اختار منتج من اللي تحت. |
 | da.c.colourReason | This design is no longer offered in this colour on this product. | التصميم ده مبقاش معروض باللون ده على المنتج ده. |
-| designNotOnProduct (server, `src/i18n.js`) | This design isn't offered on this product. | التصميم ده مش معروض على المنتج ده. |
-| designNotOnColour (server, `src/i18n.js`) | This design isn't offered in this colour on this product. | التصميم ده مش معروض باللون ده على المنتج ده. |
+| designNotOnProduct (server) | This design isn't offered on this product. | التصميم ده مش معروض على المنتج ده. |
+| designNotOnColour (server) | This design isn't offered in this colour on this product. | التصميم ده مش معروض باللون ده على المنتج ده. |
 
-All four are new keys (checked: no clash with today's). `da.c.notOn` has `{product}`: the product's name.
+**Who adds these four new keys:** the **main chat** adds them in the shared string files (`public/js/i18n*.js` for the two `da.c.*` keys, `src/i18n.js` for the two server answers; see file 2 and file 3 §3); the «editor» chat only uses them and does not edit those shared files for them. `da.c.notOn` has `{product}`: the product's name. Checked: no clash with today's keys.
 
 ## 4. Rules (each testable)
 
@@ -55,9 +55,9 @@ All four are new keys (checked: no clash with today's). `da.c.notOn` has `{produ
 
 The editor is open to every customer; the check applies to everyone and changes nothing for a design with no mark. Only Catalogue and Management change the lists (the dashboard).
 
-## 7. Words
+## 7. The words
 
-Above (§3). Plural forms: none needed here.
+In §3 above. Plural forms: none needed here.
 
 ## 8. Parts and tokens
 
@@ -65,10 +65,10 @@ None new. Use the editor's existing error line or toast and its colour picker.
 
 ## 9. For the build
 
-- **Depends on the main chat's part** (`handoff-main-2.md`, rules 21 to 24 and S13): the server check on a design saved with the `library` mark, the answers `designNotOnProduct` and `designNotOnColour`, and the shared function `POD.designFor` with the colour. Wire to them only after the main chat has them; until then a design started from the picker is not checked (Management is told).
-- A change the editor needs in a shared file is written in its own commit marked `// ed:` and titled "Wiring (main chat to review)", and goes live only through a `[MERGE]` issue (`docs/handoff/editor.md`).
-- Test as your brief says; the cases to cover are in §10.
-- **Not checked:** the editor's code was not read by this account (the spec checked only that the picker does not tell the server which design it placed); the exact place of the mark in the editor's save call is yours to find.
+1. **Depends on the main chat's part** (`handoff-main-2.md`, rules 21 to 24 and S13): the server check on a design saved with the `library` mark, the answers `designNotOnProduct` and `designNotOnColour`, the shared function `POD.designFor` with the colour, and the four new keys. Wire to them only after the main chat has them; until then a design started from the picker is not checked (Management is told).
+2. A change the editor needs in a shared file is written in its own commit marked `// ed:` and titled "Wiring (main chat to review)", and goes live only through a `[MERGE]` issue (`docs/handoff/editor.md`).
+3. Test as your brief says; the cases are in §10.
+4. **Not checked:** the editor's code was not read by this account (the spec checked only that the picker does not tell the server which design it placed); the exact place of the mark in the editor's save call is yours to find.
 
 ## 10. Open points, decided, and acceptance
 

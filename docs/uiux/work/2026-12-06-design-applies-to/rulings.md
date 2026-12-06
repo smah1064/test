@@ -123,3 +123,8 @@ All must-fix and nice-to-fix items go to the UX designer as the reviewer routed 
 - **Told to Management as one more "decided for you" line:** a licensed design keeps its own product list, so it is
   changed from the design itself or with many at once, not from its subject's list or a product's subject switches.
   Added to the sheet's box (part 4 re-shot) and said to him in the chat.
+
+## Ruling 9 (6 Dec 2026, 06:31 Cairo time): the build files' fix round, accepted; sent
+
+The four files (`handoff-main-1.md` to `-3.md` for the main chat, `handoff-editor.md` for the «editor» chat) carry
+Management's "Ok for 54 to 56" (06:28) and go to #350 as four comments. No second check (the lean rule: one).
