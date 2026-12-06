@@ -67,3 +67,27 @@ tick rule of ruling 3, S5's sample, S4's pill, the plural forms, and a key for e
 **A correction owed to Management:** the "57 designs on no product" I told him about are text-only designs hidden by
 his own text-only switch, which is on in a fresh copy; with the switch off no design is on no product. Told plainly
 with the sheet.
+
+## Ruling 5 (6 Dec 2026, 05:54 Cairo time): after the one final review (`qa-final.md`: pass with fixes, 7 must fix)
+
+- **Issue 1 (S9, the licensed subject):** a subject whose designs all keep their own list has no switch on a product's
+  side: it is not in the switch list, and its designs sit under «تصميمات قايمتها لوحدها». The UX designer sets the
+  counts that follow (the tag "n of n" counts only subjects that have a list).
+- **Issue 2 (S13, answer 51):** a blocked item is never ticked, never in the total, and the order cannot be confirmed
+  with it: the cart and checkout follow what today's unavailable item already does, plus the reason line and
+  «غيّر المنتج». The checkout line names only actions the item offers. The UX designer reads today's behaviour and
+  writes it; lot `db-` redraws.
+- **Issue 3 (the summary before saving):** one rule everywhere: pressing the save button always opens the summary
+  sheet (6b) with the full rows and the final button; what a page shows before that (S8's card, S10's two lines in the
+  footer) is only a live preview. Lot `da-` draws one more picture: the sheet with every section («اتضاف», «اتشال»,
+  «الألوان», «تحذيرات»), Management's variant.
+- **Issues 4, 5, 6:** as the reviewer says (plurals; «معدّلة» only on a tile whose saved design has its own
+  differences; Arabic digits in «طقم كوستر (٤)»).
+- **Issue 7 (colours):** the last colour cannot be unticked (`da.col.min`, `colourNeeded`); to take a product off,
+  untick the product. Rule 12 is corrected.
+- **A single design on a product's side (his answer 2: "choose which subjects/designs show on it"):** it must be
+  possible there, not only from the design: a subject's row on S9 opens that subject's designs on this product, each
+  with a tick; unticking one is that design's own «اتشال يدوي». One more picture from lot `db-`.
+- **Question 54** is worded for the 52 products as a whole: they take only their own designs, so they are offered
+  to no ordinary design and to no licensed one.
+- The 13 build-note items go into the spec's build points (UX designer); the 4 notes stand.
