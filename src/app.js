@@ -2695,6 +2695,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // design that sends a print file is refused with blackInk.)
       const inkless = storedSides.filter((sd) => sd.ink === false);
       if (inkless.length && colorDef.id !== finishesMod.BLACK_CARD) throw new HttpError(400, 'badOption');
+      // (#340, the «editor» chat's F7b finding, 6 Dec 2026: the black card never mixes with another paper on one item: if the
+      // design's colour or any quantity line is the black card, every one of them is.)
+      const papers = [colorDef.id, ...(lines || []).map((l) => l.color && l.color.id).filter(Boolean)];
+      if (papers.includes(finishesMod.BLACK_CARD) && papers.some((c) => c !== finishesMod.BLACK_CARD)) throw new HttpError(400, 'badOption');
       const ink = colorDef.id === finishesMod.BLACK_CARD && storedSides.some((sd) => !isMaskSide(sd) && sd.process !== 'embroidery' && sd.ink !== false);
       const why = finishesMod.problem(product, { passes: finRecs.map((r) => r.pass), paper: colorDef.id, copies, options: picked.options, ink }, finishesOn);
       if (why) throw new HttpError(400, why, { n: finishesMod.MIN });
@@ -13436,6 +13440,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
           ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), ...(c.lead ? { withJob: c.lead } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
         });
+        // #340 F3 (part e point 5, Management's answer 31): sheets an earlier maker printed, spoiled by a later step and made again
+        // «من أول مرحلة» at that workshop's cost: the earlier maker is paid for its second run (above), and the same amount comes
+        // off what we owe the workshop that spoiled them, as one line on its account (no new account in the books).
+        const spoiler = !redoSame && lastRedo && lastRedo.from && lastRedo.scope === 'all' && lastRedo.pays !== 'us' && lastRedo.houseId && lastRedo.houseId !== house.id ? findHouse(lastRedo.houseId) : null;
+        const paid = charges[charges.length - 1];
+        if (spoiler && paid && paid.amount > 0) {
+          charges.push({
+            id: crypto.randomUUID(), partyId: `h-${spoiler.id}`, houseId: spoiler.id, itemId: item.id, orderId: order.id, orderNo: order.number,
+            date: paid.date, amount: -paid.amount, priced: true, spoiledFor: paid.id, spoiledJob: lastRedo.from,
+            text: `${paid.text}: ${house.name}`, productId: item.productId, sides: paid.sides, pieces: paid.pieces,
+            ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), createdAt: record.at, by: paid.by, byName: paid.byName,
+          });
+        }
       }
     }
   }

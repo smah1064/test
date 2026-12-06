@@ -324,3 +324,37 @@ test('a black folder\'s send: the guide always goes, never a print file', { time
     assert.deepStrictEqual(sent.files, ['الفرخ مفرود بعلامات الطي (PDF)', 'معاينة PDF (تصميم العميل)', 'ماسك التشطيب (PDF أسود K100) · بصمة فويل ذهبي (من بره)']);
   } finally { s.stop(); }
 });
+
+// #340 F3 (part e point 5, Management's answer 31): sheets the printer printed, spoiled at the foil workshop and made again «من
+// أول مرحلة» at the workshop's cost: the printer is paid for its second run, and the same amount comes off the workshop's account.
+test('a spoiled reprint is paid to the printer and taken off the workshop that spoiled the sheets', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    const nour = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
+    const foil = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'ورشة البصمة', whatsapp: '01112223355' })).json;
+    await admin(s.base, `/api/admin/houses/${nour.id}/prices`, 'PUT', { prices: [{ productId: 'letterhead', sizeId: '1000', first: 1.2 }] });
+    await admin(s.base, `/api/admin/houses/${foil.id}/finish-prices`, 'PUT', { prices: [{ productId: 'letterhead', sizeId: '1000', kind: 'hotfoil', amount: 700 }] });
+    await admin(s.base, '/api/admin/product-printers/letterhead', 'PUT', { printers: [{ houseId: nour.id, kinds: ['paper'] }, { houseId: foil.id, kinds: ['hotfoil'] }] });
+    const d = await s.make(letterhead(['hotfoil-gold']));
+    const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
+    const o = await (await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total })).json();
+    const id = o.items[0].id;
+    assert.strictEqual((await admin(s.base, `/api/admin/items/${id}/plan`, 'PUT', { parts: [{ lines: [{ key: 0, qty: 1 }] }], steps: [{ process: 'paper', sides: ['front'] }, { process: 'finish', sides: ['fin-hotfoil-gold-front'] }] })).status, 200);
+    const send = (jobId, houseId) => admin(s.base, `/api/admin/items/${id}/send`, 'POST', { houseId, channel: 'whatsapp', formats: ['pdf'], due: day(3), jobId });
+    assert.strictEqual((await send('s1:A', nour.id)).status, 200);
+    await admin(s.base, `/api/admin/items/${id}/house-back?job=s1:A`, 'POST', {});
+    await admin(s.base, `/api/admin/items/${id}/jobs/s1:A/check`, 'POST', { ok: true });
+    assert.strictEqual((await send('s2:A', foil.id)).status, 200);
+    await admin(s.base, `/api/admin/items/${id}/house-back?job=s2:A`, 'POST', {});
+    const r = await admin(s.base, `/api/admin/items/${id}/jobs/s2:A/check`, 'POST', { ok: false, reason: 'الفويل بوّظ الورق', redoWhere: ['hotfoil-gold'], redoScope: 'all' });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    // The printer prints again: paid again (1,200), and the same comes off the foil workshop's account.
+    assert.strictEqual((await send('s1:A', nour.id)).status, 200);
+    const nourJobs = (await admin(s.base, `/api/admin/parties/h-${nour.id}`)).json.jobs;
+    assert.deepStrictEqual(nourJobs.map((j) => j.amount).sort(), [1200, 1200]);
+    const foilAcc = (await admin(s.base, `/api/admin/parties/h-${foil.id}`)).json;
+    const amounts = foilAcc.jobs.map((j) => j.amount).sort((a, b) => a - b);
+    assert.deepStrictEqual(amounts, [-1200, 700], 'the hot foil charge, and the reprint taken off');
+    assert.strictEqual(foilAcc.summary.balance, -500);
+  } finally { s.stop(); }
+});

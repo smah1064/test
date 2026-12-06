@@ -198,3 +198,18 @@ test('several quantity lines: the minimum and the price are the item\'s total co
     s.stop();
   }
 });
+
+// The «editor» chat's F7b finding (6 Dec 2026, on #340): one item never mixes the black card with another paper; if the design's
+// colour or any quantity line is the black card, every one of them must be (else 400 badOption).
+test('the black card never mixes with another paper on one item', { timeout: 120000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    const post = (body) => s.post('/api/designs', body);
+    // A printed matte design with black-card lines, and a black design with a matte line: refused.
+    assert.strictEqual(await code(await post(folder(['hotfoil-gold'], { quantities: [{ color: 'matte', size: '1000', qty: 1 }, { color: 'blackcard', size: '1000', qty: 1 }] }))), '400 badOption');
+    assert.strictEqual(await code(await post({ productId: 'folders', color: 'blackcard', size: '1000', sides: { front: BLACK_SIDE, ...layers(['hotfoil-gold']) }, quantities: [{ color: 'blackcard', size: '1000', qty: 1 }, { color: 'matte', size: '1000', qty: 1 }] })), '400 badOption');
+    // The black card alone, in two lines: fine.
+    const r = await post({ productId: 'folders', color: 'blackcard', size: '1000', sides: { front: BLACK_SIDE, ...layers(['hotfoil-gold']) }, quantities: [{ color: 'blackcard', size: '1000', qty: 2 }] });
+    assert.strictEqual(r.status, 201, await r.clone().text());
+  } finally { s.stop(); }
+});
