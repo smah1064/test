@@ -34,3 +34,20 @@ how many minutes) are the main chat's to set, the spec's numbers are proposals; 
 team messaging (#384) and uses «ابعت بلاغ جديد عن ده»; «فيه رد» also covers a fault answered but not yet fixed, and
 «اتصلح» shows only when the fix is live. Kind and "is it stopping your work?" are both required with nothing chosen
 at the start.
+
+## Ruling 4 (6 Dec 2026, on `ds.md`)
+
+- `ds.md` is accepted: existing dashboard parts everywhere; one shared part B1 (the answer bubble, lifted from
+  «مشاكل العملاء»); the status tag tones as written (neutral «وصل», amber «بنبص عليه», blue «فيه رد», green «اتصلح»,
+  red «موقّف الشغل»).
+- The form is the dashboard's sheet on both widths: full screen on a phone, a side sheet on a computer (R13 changes
+  from a centred dialog).
+- No crop inside the form. Each picture has two buttons, open large and remove; `rep.shots.crop` is dropped and the
+  warning tells the person to crop the picture in their photos first, or leave it out.
+- On a phone the search box uses the short placeholder («دوّر») so the icon button fits at 360 and 320.
+- The report icon also sits in the head of the job panel, because the panel covers the top bar and that is where a
+  button often "does nothing". Inside a dialog there is no icon: the person closes the dialog and reports; the
+  report still names the screen.
+- Fields are 16 px so an iPhone does not zoom; the footer must stay above the keyboard (build check on a real
+  Android phone and an iPhone).
+- On a computer «بلاغاتي» sits at the account end of the side menu, outside the work groups.
