@@ -176,3 +176,17 @@ test('a plan\'s job: every piece of the part chosen is the whole part, as before
   assert.deepStrictEqual(r.json.redo.pieces, [{ key: 1, qty: 1 }]);
   assert.strictEqual(r.json.redo.src, 'check');
 });
+
+test('#377: an item sent whole and made again by piece: the printers\' board counts the remade piece only, marked a remake', async () => {
+  const h = await houseWith('مطبعة البورد 377', 30);
+  const o = await shirtOrder();
+  const id = o.items[0].id;
+  assert.strictEqual((await admin(`/api/admin/items/${id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(3) })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${id}/house-back`, 'POST', {})).status, 200);
+  let row = (await admin('/api/admin/house-jobs')).json.jobs.find((j) => j.itemId === id);
+  assert.deepStrictEqual([row.pieces, row.remake], [5, undefined], 'the first making: the whole item');
+  assert.strictEqual((await admin(`/api/admin/items/${id}`, 'PATCH', { status: 'queued', redoReason: 'خرم', redoPays: 'house', redoPieces: [{ key: 1, qty: 1 }] })).status, 200);
+  assert.strictEqual((await admin(`/api/admin/items/${id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(3) })).status, 200);
+  row = (await admin('/api/admin/house-jobs')).json.jobs.find((j) => j.itemId === id);
+  assert.deepStrictEqual([row.pieces, row.remake, row.quantities.map((l) => [l.size.id || l.size, l.qty])], [1, true, [['L', 1]]]);
+});

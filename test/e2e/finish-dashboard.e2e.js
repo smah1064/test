@@ -78,7 +78,7 @@ for (const [lang, phone] of [['ar', false], ['en', true]]) {
       const proof = await (await fetch(`${srv.base}/api/designs/${entry.designId}/proof`)).json();
       assert.deepStrictEqual(proof.sides.map((s) => s.id), ['front'], 'the finish layer is no printed side');
       assert.deepStrictEqual(proof.sides[0].finishes.map((f) => f.pass), ['spotuv'], 'it is on the printed side, as its finishes');
-      const o = await post('/api/orders', { customer: { name: 'Mona Adel', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [entry.designId], expectedTotal: q.total, approvals: { [entry.designId]: { proofHash: proof.proofHash } } });
+      const o = await post('/api/orders', { customer: { name: 'Mona Adel', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [entry.designId], expectedTotal: q.total, approvals: { [entry.designId]: { proofHash: proof.proofHash, finishes: true } } });
       assert.strictEqual(o.status, 201, await o.clone().text());
 
       // The team: the job panel.
@@ -107,7 +107,7 @@ for (const [lang, phone] of [['ar', false], ['en', true]]) {
         assert.deepStrictEqual(of(side).map((f) => [f.fmt, f.primary]), [['gloss-pdf', true], ['png', false]], `${side}: the mask PDF (recommended), then PNG, nothing else`);
         // (The dashboard downloads with its own sign-in header: click the button, as the team does.)
         const [dl] = await Promise.all([ap.waitForEvent('download', { timeout: 60000 }), ap.click(`#na-panel [data-download="${of(side)[0].url}"]`)]);
-        assert.match(dl.suggestedFilename(), /-letterhead-front_SPOTUV\.pdf$/, `${side}: the mask PDF downloads with its name`);
+        assert.match(dl.suggestedFilename(), /-letterhead-front_02_SPOTUV\.pdf$/, `${side}: the mask PDF downloads with its name`);
         const head = require('fs').readFileSync(await dl.path()).subarray(0, 5).toString();
         assert.strictEqual(head, '%PDF-', `${side}: it is a PDF`);
       }

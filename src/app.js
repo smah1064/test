@@ -77,6 +77,7 @@ const embroidery = require('./embroidery');
 const gloss = require('./gloss'); // ed: #340 (was #306): the server's side of the finish layers lives in src/gloss.js (the switch itself is src/finishes.js)
 // Finishes on letterheads and folders (#340): the passes, prices and refusals; built switched off (FINISHES=on).
 const finishesMod = require('./finishes');
+const finishWork = require('./finish-work'); // (#340 F3: the order of work and the finish files' names)
 // #337: «اعملها تاني» by piece (the customer's pick, Management's, the check's).
 const remakePieces = require('./remake-pieces');
 const remakeTicks = require('./remake-ticks');
@@ -486,6 +487,8 @@ function publicItem(item, book) {
     // One price per piece when every piece costs the same; null when sizes are priced differently (see quantities).
     unitPrice: item.unitPrice != null ? item.unitPrice : item.quantities && new Set(item.quantities.map((l) => l.unitPrice)).size > 1 ? null : round2(item.price / (item.copies || 1)),
     quantities: withPacks(item.productId, item.quantities),
+    // (#340: its finishes as priced at checkout, one line per pass: the order page, the invoice.)
+    ...(Array.isArray(item.finishes) && item.finishes.length ? { finishes: item.finishes } : {}),
     approval: item.approval ? (({ decidedBy, ...x }) => x)(item.approval) : null,
     // (The team's reason for sending an approved item back stays with the team: see adminItem.)
     // (The team's own words stay the team's: why a job was sent back, why the shop's edit prints without asking, and
@@ -809,7 +812,8 @@ function planView(item) {
       return { ...pt, pieces: plans.partPieces(item, plan, pt.id, copies), show, ...(packText ? { packText } : {}), ...(item.merge && plans.partRows(plan, pt.id) ? { rows: plans.partRows(plan, pt.id) } : {}) };
     }),
     // (#337 Part B: a job's pieces field, and the pieces being made again.)
-    jobs: plan.jobs.map((j) => ({ ...j, canSend: plans.canSend(plan, j), pieceLines: jobPieceLines(item, plan, j), redoPieces: jobRedoView(item, plan, j) })),
+    // (#373: a step gone with the one before to the same place: with which, and where.)
+    jobs: plan.jobs.map((j) => ({ ...j, canSend: plans.canSend(plan, j), pieceLines: jobPieceLines(item, plan, j), redoPieces: jobRedoView(item, plan, j), ...((l) => (l ? { rides: l.id, ridesHouse: l.house.houseName, ridesBack: l.house.state === 'back' } : {}))(plans.ridesWith(plan, j)), nextSteps: plans.nextSteps(plan, j).map((x) => x.id) })),
     done: plans.allDone(plan),
   };
 }
@@ -830,6 +834,13 @@ function adminItemBase(order, item, index, book) {
     ...(((getProduct(item.productId) || {}).model || {}).raised ? { raised: true } : {}),
     // The customer asked for one printed sample first (at checkout).
     sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)),
+    // (#340 F3: an item with finishes: its order of work and its finish files, as the printer's message names them.)
+    ...((w) => (w ? { finishJob: {
+      black: w.black,
+      order: w.steps.map((st) => ({ n: st.n, kind: st.kind, ...(st.pass ? { pass: st.pass, name: finishesMod.passName(st.pass) } : {}), ...(st.fold ? { fold: true } : {}) })),
+      files: (item.sides || []).filter((sd) => finishesMod.isFinishSide(sd)).map((sd) => ({ id: sd.id, on: sd.on, pass: sd.pass, n: (w.steps.find((st) => st.pass === sd.pass) || {}).n || null, name: finishesMod.passName(sd.pass), file: finishWork.fileBase(order.number, item, sd), ...(typeof sd.coveragePct === 'number' ? { cover: sd.coveragePct } : {}), printUrl: `/api/admin/files/${item.designId}/${sd.id}` }))
+        .sort((a, b) => (a.n || 99) - (b.n || 99) || String(a.on).localeCompare(String(b.on))),
+    } } : {}))(finishWork.workOf(item)),
     position: index + 1,
     of: order.items.length,
     // The order's progress and its shelf, on every row (owner's design, QA #42): how many of its items are finished.
@@ -1632,6 +1643,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (An ordered item's method: the shop may have switched it between DTG and DTF. QA 26 Nov.)
       method: d.method || 'print', process: (item && item.process && item.process !== 'embroidery' && d.method !== 'embroidery' ? item.process : null) || d.process || (product && product.process) || null,
       ...(embSideOf(d) ? { embSide: embSideOf(d) } : {}),
+      // (#340: a folder's lamination as chosen, for the proof's «السلوفان: مط (داخل في السعر)» row.)
+      ...(finishesMod.finishesOf(d).length && d.options && d.options.lamination ? { lamination: d.options.lamination } : {}),
       sides: d.kind === 'book' ? [] : gloss.proofSides(d).filter((sd) => !finishesMod.isFinishSide(sd)).map(side), // ed: #340: a finish layer is no side of the proof (it shows on its printed side; the black card's picture side stays)
       ...(d.kind === 'book' ? { pages: bookFor(d.bookId).pages.map((_, i) => `/api/books/designs/${d.id}/pages/${i}.jpg?v=${d.version || 0}&${pagesQuery(d)}`) } : {}),
       ...(list ? { merge: { count: d.merge.count, columns: list.columns, sample: list.rows.slice(0, 3) } } : {}),
@@ -1796,6 +1809,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const now = new Date().toISOString();
     if (b.decision === 'approve') {
       if (b.proofHash && b.proofHash !== proofHashOf(d)) throw new HttpError(409, 'proofChanged', { designId: d.id });
+      // (#340: its finishes approved with the second tick.)
+      if (d && finishesMod.finishesOf(d).length && b.finishes !== true) throw new HttpError(400, 'finishApprove', { designId: d.id });
       // A sample asked for at checkout stays asked for with the new approval.
       recordApproval(item, d, { via: 'proof-link', note: comment || null, sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)) });
       if (d.preflight && d.preflight.status === 'fail') {
@@ -5328,7 +5343,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (A plain item has nothing to approve.)
       if (!readyDesign(d) && d.kind !== 'blank') continue;
       const a = approvals[d.id];
-      approvals[d.id] = { proofHash: proofHashOf(d), ...(a && typeof a === 'object' && a.sample === true ? { sample: true } : {}) };
+      approvals[d.id] = { proofHash: proofHashOf(d), ...(a && typeof a === 'object' && a.sample === true ? { sample: true } : {}), finishes: true };
     }
     for (const d of designs) {
       const a = approvals[d.id];
@@ -5337,6 +5352,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         continue;
       }
       if (a.proofHash !== proofHashOf(d)) throw new HttpError(409, 'proofChanged', { designId: d.id });
+      // #340 (part 6 of the approved build file): a design with finishes is approved with the second tick too, «موافق على
+      // مكان كل تشطيب ولونه».
+      if (requireApproval && finishesMod.finishesOf(d).length && a.finishes !== true) throw new HttpError(400, 'finishApprove', { designId: d.id });
     }
 
     const now = new Date().toISOString();
@@ -7089,13 +7107,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const at = new Date().toISOString();
       const trip = { ...job.house, state: ok ? 'done' : 'redo', checkedAt: at, checkedBy: whoName(req), ...(ok ? {} : { reason: why }) };
       houseLog(trip, req, { kind: ok ? 'checkedOk' : 'checkedRedo', ...(ok ? {} : { text: why }) });
+      // (#373: the steps done there with it are checked with it: fine, all done; a problem, all go back there together.)
+      const riders = (job.house.withJobs || []).map((id) => plans.jobOf(cur.item.plan, id)).filter((j) => j && !j.done && !j.house);
       job.trips = [...(job.trips || []), trip].slice(-10);
       job.house = null;
+      const redo = ok ? null : { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}) };
       if (ok) {
         job.done = true;
         job.doneAt = at;
       } else {
-        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}) }].slice(-10);
+        job.redos = [...(job.redos || []), redo].slice(-10);
+      }
+      for (const r of riders) {
+        if (ok) {
+          r.trips = [...(r.trips || []), { houseId: trip.houseId, houseName: trip.houseName, at: trip.at, state: 'done', checkedAt: at, checkedBy: trip.checkedBy, with: job.id }].slice(-10);
+          r.done = true;
+          r.doneAt = at;
+        } else r.redos = [...(r.redos || []), { ...redo, with: job.id }].slice(-10);
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
@@ -7126,11 +7154,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const item of order.items) {
         for (const r of item.sends || []) if (r.houseId && monthOf(r.at) === month && r === (item.sends || []).find((x) => x.houseId === r.houseId && monthOf(x.at) === month)) of(r.houseId).sentMonth += 1;
         const plan = item.plan;
-        for (const r of [...(item.redos || []), ...(plan ? plan.jobs.flatMap((j) => j.redos || []) : [])]) if (r.houseId && monthOf(r.at) === month) of(r.houseId).redosMonth += 1;
+        for (const r of [...(item.redos || []), ...(plan ? plan.jobs.flatMap((j) => j.redos || []) : [])]) if (r.houseId && !r.with && monthOf(r.at) === month) of(r.houseId).redosMonth += 1;
         // (A plan's jobs: each trip counts, the ones checked and the ones out.)
         const trips = plan ? plan.jobs.flatMap((j) => [...(j.trips || []), ...(j.house ? [j.house] : [])]) : [item.house || item.houseDone].filter(Boolean);
         for (const trip of trips) {
-          if (!trip.houseId || trip.at < since) continue;
+          if (!trip.houseId || trip.with || trip.at < since) continue; // (#373: a step done with another is that trip)
           const doneAt = trip.readyAt || trip.backAt;
           const r = of(trip.houseId);
           if (doneAt) {
@@ -7149,18 +7177,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const view = adminItem(order, item, order.items.indexOf(item));
         for (const { job, h } of out) {
           const late = h.state === 'away' && h.step !== 'ready' && h.due && h.due < today ? daysBetween(h.due, today) : 0;
-          const charge = charges.filter((c) => c.itemId === item.id && c.houseId === h.houseId && !c.void && (c.jobId || null) === (job ? job.id : null)).slice(-1)[0];
+          const chargeOf = (jid) => charges.filter((c) => c.itemId === item.id && c.houseId === h.houseId && !c.void && (c.jobId || null) === jid).slice(-1)[0];
+          // (#373: the steps done there with it: one row, its cost theirs too.)
+          const riders = job && Array.isArray(h.withJobs) ? h.withJobs.map((id) => plans.jobOf(plan, id)).filter(Boolean) : [];
+          const charge = ((list) => (list.length ? { amount: finance.round2(list.reduce((n, c) => n + (Number(c.amount) || 0), 0)), priced: list.every((c) => c.priced) } : null))([chargeOf(job ? job.id : null), ...riders.map((r) => chargeOf(r.id))].filter(Boolean));
           const step = job ? plan.steps.find((x) => x.id === job.step) : null;
-          const lines = job ? jobLines(item, plan, job, copiesOf(item)) : null;
+          // (#377: an item sent whole and made again by piece, name or photo: the row counts what went back only.)
+          const rcut = !job && item.redo && (item.redo.pieces || item.redo.prints) && !['printed', 'shipped'].includes(item.status) ? cutForRedo(item, item.redo) : null;
+          const lines = job ? jobLines(item, plan, job, copiesOf(item)) : rcut && Array.isArray(rcut.quantities) && rcut.quantities.length ? rcut.quantities : null;
           jobs.push({
             itemId: item.id, orderId: order.id, orderNumber: order.number, customer: (view.customer || {}).name || '',
             productName: item.productName, color: item.color || null, size: item.size || null,
             // (Its product code, #136; a plan's part, its own lines' codes only.)
             ...(lines && item.quantities && item.quantities.length ? partSkus(item, lines) : { ...(view.sku ? { sku: view.sku } : {}), ...(view.skuLines ? { skuLines: view.skuLines } : {}) }),
             quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : view.quantities || null,
-            pieces: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item), preview: (view.sides[0] || {}).previewUrl || null, status: item.status,
+            pieces: lines ? lines.reduce((n, l) => n + l.qty, 0) : rcut ? copiesOf(rcut) : copiesOf(item), preview: (view.sides[0] || {}).previewUrl || null, status: item.status,
+            ...(rcut || (job && jobPick(job)) ? { remake: true } : {}),
             // (Packs: «٣ باكوهات (٣٠٠ نسخة)», the same words as the work plan's, #118.)
-            ...((pk) => (pk ? { packText: pk } : {}))(dispatch.packCount({ productId: item.productId, size: item.size, quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : item.quantities, copies: lines ? lines.reduce((n, l) => n + l.qty, 0) : copiesOf(item) })),
+            ...((pk) => (pk ? { packText: pk } : {}))(dispatch.packCount({ productId: item.productId, size: item.size, quantities: lines ? (item.quantities && item.quantities.length ? lines : null) : item.quantities, copies: lines ? lines.reduce((n, l) => n + l.qty, 0) : rcut ? copiesOf(rcut) : copiesOf(item) })),
             deliverBy: (order.delivery && order.delivery.by) || null, house: h, late, waitsSample: sampleWaits(h),
             // (#337 Part B: «فيها مشكلة» asks which pieces: the job's part's lines, or the remade ones; and whether we gave
             // the blanks, for «على حساب مين؟».)
@@ -7171,7 +7205,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             blanksOurs: Boolean(view.blanksOurs),
             ...(order.cancelled ? { cancelled: true } : {}),
             // (One job of a plan: which step of how many, its method, and its part.)
-            ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length } } : {}),
+            ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length, ...(riders.length ? { with: riders.map((r) => { const rs = plan.steps.find((x) => x.id === r.step); return { n: plan.steps.indexOf(rs) + 1, process: rs.process, name: dispatch.METHOD_NAMES[rs.process] || null }; }) } : {}) } } : {}),
             ...(charge ? { cost: { amount: charge.amount, priced: charge.priced } } : {}),
             ...((w) => (w ? { countWait: { who: w.who } } : {}))(h.state === 'back' && cWaits.get(`${item.id}|${job ? job.id : ''}`)),
             ...((g) => (g ? { countGap: g } : {}))(h.state === 'back' && cGaps.get(`${item.id}|${job ? job.id : ''}`)),
@@ -10385,7 +10419,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   function whUseArgs(o, it) {
     // (#337: made again by piece after it was done: only the remade pieces are handed over, reserved and taken again.)
-    const cut = it.redo && it.redo.pieces && it.redo.src === 'customer' ? remakePieces.cutLines(it, it.redo.pieces) : null;
+    // (#377 note: a photo set made again by photo: its remade prints only. A names list's remake carries its pieces already.)
+    const cut = it.redo && it.redo.src === 'customer' && Array.isArray(it.redo.prints) && it.redo.prints.length ? cutForRedo(it, it.redo).quantities
+      : it.redo && it.redo.pieces && it.redo.src === 'customer' ? remakePieces.cutLines(it, it.redo.pieces) : null;
     const lines = cut ? cut.map((l) => ({ qty: l.qty, size: l.size })) : it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: it.redo && it.redo.pieces && it.redo.src === 'customer' ? remakePieces.count(it.redo.pieces) : copiesOf(it), size: it.size }];
     // (The pack's size from the product: an item of one size keeps only its id and label.)
     const prodNow = getProduct(it.productId);
@@ -11392,7 +11428,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // ed: <side>-mask.pdf; 'png' (or none) is the mask as stored; anything else is not found. Names end _<PASS> (gloss.fileTag).
     // 'gloss-pdf' on a printed side is not found. // ed: #340: the printer's file
     if (side && gloss.isGlossSide(side)) { // ed: #340: the finish branch
-      const gbase = `${order ? order.number : 'design'}-${design.productId}-${side.on}_${gloss.fileTag(side.pass)}`; // ed: #340: 1047-letterhead-front_HOTFOIL-GOLD
+      const gbase = finishWork.fileBase(order ? order.number : 'design', design, side); // (#340 F3: 1047-letterhead-front_04_RAISEDFOIL-GOLD, the pass's place in the order of work; a folder's outside is `outside`)
       if (!format || format === 'png') return { path: store.designFile(designId, `${sideId}-print.png`), name: `${gbase}.png` }; // ed: raised gloss (#306): the mask as stored
       if (!['gloss-pdf', 'pdf', 'pdf-marks'].includes(format)) throw new HttpError(404, 'notFound'); // ed: raised gloss (#306): no other format of a mask
       const target = store.designFile(designId, `${sideId}-mask.pdf`); // ed: raised gloss (#306): cached next to the original
@@ -13227,9 +13263,40 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** Recorded, inside store.mutate: its charge on the printer's or workshop's account, its send, its trip. */
   function sendRecord(req, c, { house, channel, record, due, needsSample }) {
-    const { order, item, plan, job, step } = c;
+    const { item, job } = c;
     // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
     // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
+    // (#373: the steps going with it at the same place, each priced from that place's list on this one send.)
+    for (const x of [c, ...(c.with || [])]) sendCharge(req, x, { house, record });
+    item.sends = [...(item.sends || []), { ...record, ...(job ? { jobId: job.id } : {}), ...(c.with && c.with.length ? { withJobs: c.with.map((w) => w.job.id) } : {}) }].slice(-20);
+    // At the printing house until it comes back (QA #42); a job already finished is not sent away.
+    if (!['printed', 'shipped'].includes(item.status)) {
+      // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
+      const cur = job ? job.house : item.house;
+      const was = cur && cur.state === 'away' && cur.houseId === house.id ? cur : null;
+      const trip = {
+        state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
+        samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
+        // (#373: the next steps of its part done there too; it comes back once, after the last of them.)
+        ...(job && c.with && c.with.length ? { withJobs: c.with.map((w) => w.job.id) } : {}),
+      };
+      if (job) job.house = trip;
+      else {
+        // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
+        if (item.house && !was) keepTrip(item, item.house, 'moved');
+        item.house = trip;
+      }
+      houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}), ...(trip.withJobs ? { withJobs: trip.withJobs } : {}) });
+      // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
+      if (item.status === 'queued') {
+        item.status = 'printing';
+        item.history.push({ status: 'printing', at: record.at });
+      }
+    }
+  }
+  /** One job's (or the item's) charge on the printer's or workshop's account for a send, unless one is open already. */
+  function sendCharge(req, c, { house, record }) {
+    const { order, item, plan, job, step } = c;
     if (!['printed', 'shipped'].includes(item.status)) {
       const charges = (store.db.jobCharges ||= []);
       // (A plan's job has charges of its own; the item as a whole, those without a job.)
@@ -13249,33 +13316,27 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
           // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
           text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
-          ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+          ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), ...(c.lead ? { withJob: c.lead } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
         });
       }
     }
-    item.sends = [...(item.sends || []), { ...record, ...(job ? { jobId: job.id } : {}) }].slice(-20);
-    // At the printing house until it comes back (QA #42); a job already finished is not sent away.
-    if (!['printed', 'shipped'].includes(item.status)) {
-      // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
-      const cur = job ? job.house : item.house;
-      const was = cur && cur.state === 'away' && cur.houseId === house.id ? cur : null;
-      const trip = {
-        state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
-        samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
-      };
-      if (job) job.house = trip;
-      else {
-        // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
-        if (item.house && !was) keepTrip(item, item.house, 'moved');
-        item.house = trip;
-      }
-      houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
-      // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
-      if (item.status === 'queued') {
-        item.status = 'printing';
-        item.history.push({ status: 'printing', at: record.at });
-      }
-    }
+  }
+  /**
+   * #373 (Management, 6 Dec 2026): the next steps of a job's part sent with it to the same place, done there and back with
+   * us once. `raw`: [{ jobId, formats }], the next steps in order (step 2, then 3…), each still to be sent. Returns their
+   * send contexts (as sendCheck's), or [] when none.
+   */
+  function sendWith(c0, raw) {
+    const { item, plan, job } = c0;
+    if (!job || !Array.isArray(raw) || !raw.length || ['printed', 'shipped'].includes(item.status)) return [];
+    const next = plans.nextSteps(plan, job);
+    if (raw.length > next.length) throw new HttpError(409, 'planWith');
+    return raw.map((x, i) => {
+      if (!x || String(x.jobId || '') !== next[i].id) throw new HttpError(409, 'planWith');
+      const wanted = [...new Set(Array.isArray(x.formats) ? x.formats.map(String) : [])].filter((f) => SEND_FORMATS.has(f));
+      if (!wanted.length) throw new HttpError(400, 'houseNoFiles');
+      return { ...c0, job: next[i], step: plan.steps.find((st) => st.id === next[i].step), wanted, lead: job.id };
+    });
   }
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
     let held = null;
@@ -13287,6 +13348,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const needsSample = Boolean(req.body && req.body.needsSample);
       const c0 = sendCheck(req, { itemId: req.params.itemId, jobId: (req.body || {}).jobId, formats, due });
       const { order, item, job } = c0;
+      c0.with = sendWith(c0, (req.body || {}).with); // (#373: the next steps at the same place, with it)
       const house = findHouse(houseId);
       if (!house) throw new HttpError(404, 'houseNotFound');
       if (channel !== 'email' && channel !== 'whatsapp') throw new HttpError(400, 'houseChannel');
@@ -13306,7 +13368,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
       const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
       const c = await sendFiles(req, c0, { lang, siteUrl });
-      const { files, expires, view, msgDesign, stage } = c;
+      let { files, expires } = c;
+      const { view, msgDesign, stage } = c;
+      // (#373: each step's own files, named by their step; the message lists the steps and asks for one trip back.)
+      if (c0.with.length) {
+        const stepTag = (st) => (lang === 'ar' ? `المرحلة ${i18n.arabicDigits(String(st.n))} (${st.method})` : `Step ${st.n} (${st.method})`);
+        files = files.map((f) => ({ ...f, label: `${stepTag(stage)}: ${f.label}` }));
+        stage.with = [];
+        for (const w of c0.with) {
+          const m = await sendFiles(req, w, { lang, siteUrl });
+          files.push(...m.files.map((f) => ({ ...f, label: `${stepTag(m.stage)}: ${f.label}` })));
+          if (m.expires && (!expires || m.expires < expires)) expires = m.expires;
+          stage.with.push({ n: m.stage.n, method: m.stage.method });
+        }
+      }
       const msg = { house, order, item: needsSample ? { ...view, sample: true } : view, design: msgDesign, files, note: String(note || '').trim().slice(0, 500), lang, expires, due, stage };
       let result;
       if (channel === 'email') {

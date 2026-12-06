@@ -208,7 +208,7 @@ test('order page: "shipped, dated 10:18" is gone; the date is said to be when th
     assert.doesNotMatch(ar, /بتاريخ/, k);
   }
   const src = read('order.html');
-  assert.match(src, /POD\.tMade\(`order\.meta\.\$\{POD\.pluralForm\(o\.items\.length\)\}`, \{ status: t\('order\.' \+ shownStatus\(o\)\), date: placedOn\(o\.createdAt\), n: POD\.num\(o\.items\.length\) \}, o\.items\.some\(\(it\) => POD\.isMade\(it\)\)\)/);
+  assert.match(src, /POD\.tMade\(`order\.meta\.\$\{POD\.pluralForm\(o\.items\.length\)\}`, \{ status: t\('order\.' \+ shownStatus\(o\)\), date: placedOn\(o\.createdAt\), n: POD\.num\(o\.items\.length\) \}, madeOrder\(o\)\)/);
   const line = src.match(/const placedOn = \(iso\) => [^\n]+;/)[0];
   const placedOn = (lang) => vm.runInNewContext(`${line}\nplacedOn`, { POD: { lang } });
   // (Cairo time, as the shop's customers see it.)

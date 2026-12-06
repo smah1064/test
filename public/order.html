@@ -30,6 +30,7 @@
   <link rel="stylesheet" href="/css/ask-pieces.css">
   <link rel="stylesheet" href="/css/help.css">
   <link rel="stylesheet" href="/css/gifts.css">
+  <link rel="stylesheet" href="/css/finish-list.css"><!-- #340: an item's finishes under it -->
   <style>
     /* Just ordered: the delivery day and the way back to this page come first. */
     .placed { margin-bottom: 16px; padding: 16px 18px; border-color: #9fd6b6; background: #f6fbf8; }
@@ -124,8 +125,10 @@
   <script src="/js/ask-pieces.js"></script>
   <script src="/js/i18n-gifts.js"></script>
   <script src="/js/i18n-proof.js"></script>
+  <script src="/js/i18n-finish.js"></script><!-- #340: the finishes' words, after the other i18n files -->
   <script src="/js/common.js"></script>
   <script src="/js/site-search.js"></script>
+  <script src="/js/finish-list.js"></script><!-- #340: an item's finishes, folded past three -->
   <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
   <script src="/js/i18n-marketing.js"></script>
   <script src="/js/marketing-site.js"></script>
@@ -275,8 +278,34 @@
         }
         return POD.tMade('track.' + step + '.hint', {}, madeOrder(o));
       }
-      /** Something in it is engraved, laser-cut or CNC: the neutral words, right for its printed pieces too (QA #4). */
-      function madeOrder(o) { return (o.items || []).some((it) => POD.isMade(it)); }
+      /** Something in it is engraved, laser-cut or CNC: the neutral words, right for its printed pieces too (QA #4).
+       *  (#340, part 8 and ruling 29 c: a folder on the black card is made, not printed, but with a printed item beside it
+       *  the order keeps the print words; the made words go on the black folder's own line. Black folders only: made.) */
+      const blackCard = (it) => Boolean(it && ((it.color && it.color.id === 'blackcard') || (it.quantities || []).some((l) => l && l.color && l.color.id === 'blackcard')));
+      function madeOrder(o) {
+        const items = o.items || [];
+        return items.some((it) => POD.isMade(it) && !blackCard(it)) || (items.length > 0 && items.every((it) => POD.isMade(it) || blackCard(it)));
+      }
+      // #340: the folds of the finishes the customer opened stay open when the page is drawn again (every 30 seconds), and
+      // the button keeps the focus (finish-list.js toggles it first: its click listener came before this one).
+      const finOpen = new Set();
+      document.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('[data-fin-more]') : null;
+        const k = b && b.getAttribute('aria-controls');
+        if (!k) return;
+        if (b.getAttribute('aria-expanded') === 'true') finOpen.add(k); else finOpen.delete(k);
+      });
+      function reopenFins(root, focusKey) {
+        root.querySelectorAll('[data-fin-more]').forEach((b) => {
+          const k = b.getAttribute('aria-controls');
+          if (finOpen.has(k) && b.getAttribute('aria-expanded') !== 'true') {
+            b.closest('[data-fin-list]').querySelectorAll('[data-fin-extra]').forEach((li) => { li.hidden = false; });
+            b.setAttribute('aria-expanded', 'true');
+            b.textContent = b.dataset.finFewer;
+          }
+          if (focusKey && k === focusKey) b.focus({ preventScroll: true });
+        });
+      }
       function shipmentHtml(o) {
         const s = o.shipment;
         if (!s || !(s.courier || s.trackingNumber || s.trackingUrl || s.eta || s.deliveredAt)) return '';
@@ -453,6 +482,7 @@
         const isNew = !team && Boolean(params.get('new')) && !o.cancelled;
         const money$ = showMoney();
         const payBox = money$ && !team ? prepayBox(o) : '';
+        const finFocus = document.activeElement && document.activeElement.matches && document.activeElement.matches('#content [data-fin-more]') ? document.activeElement.getAttribute('aria-controls') : null;
         content.innerHTML = `
           ${team ? teamBanner(o) : ''}
           <div class="page-head">
@@ -472,7 +502,7 @@
             <h1>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</h1>
             <p class="muted">${esc(listed(allPlain(o)
               ? POD.plural('order.metaPlain', o.items.length, { status: shownStatus(o) === 'in_production' ? t('track.preparing') : t('order.' + shownStatus(o)), date: placedOn(o.createdAt) })
-              : POD.tMade(`order.meta.${POD.pluralForm(o.items.length)}`, { status: t('order.' + shownStatus(o)), date: placedOn(o.createdAt), n: POD.num(o.items.length) }, o.items.some((it) => POD.isMade(it)))))}</p>
+              : POD.tMade(`order.meta.${POD.pluralForm(o.items.length)}`, { status: t('order.' + shownStatus(o)), date: placedOn(o.createdAt), n: POD.num(o.items.length) }, madeOrder(o))))}</p>
             ${isNew ? '' : payBox}
             ${isNew || o.cancelled ? '' : arrives}
             ${o.refunded > 0 ? `<p class="notice" data-refunded>${esc(t('order.refunded', { amount: POD.money(o.refunded) }))}</p>` : ''}
@@ -506,14 +536,17 @@
               const plain = item.kind === 'blank';
               // A free gift from ebda3 (another copy of an item, price 0): tagged «هدية», «مجانًا» as its price.
               const gift = PODGifts.isGift(item);
+              // (#340, part 8: a folder on the black card has nothing printed on it: no sides text.)
+              const black = blackCard(item);
               const label = o.cancelled ? 'item.cancelled' : waitsPay(o) && ['queued', 'printing'].includes(status) ? (item.kind === 'book' ? 'item.payWaitBook' : 'item.payWait') : plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
               return `
               <div class="cart-item">
                 ${pic ? `<img src="${esc(pic)}" alt="">` : '<span></span>'}
                 <div>
                   <h3>${POD.num(i + 1)}. ${esc(tr(item.productName))}${gift ? ` ${PODGifts.tagHtml()}` : ''}</h3>
-                  <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : esc(POD.sidesText(item.sides))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
+                  <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${black ? '' : SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : black ? '' : esc(POD.sidesText(item.sides))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
                   ${breakdown ? PODAftercare.qtyHtml(item) : ''}
+                  ${window.POD_FINISH_LIST ? POD_FINISH_LIST.html(item.finishes, { fold: true, key: 'o-' + item.id }) : ''}
                   <div class="status-label st-${esc(status)}" style="margin-top:10px"${again ? ' data-item-again' : ''}>${esc(again ? PODHelp.againLine(again, item) : POD.tMade(label, null, item))}</div>
                   ${delivered || o.cancelled ? '' : proofStateHtml(item)}
                   ${approvalHtml(item)}
@@ -537,6 +570,7 @@
           ${!team && !o.cancelled ? guaranteeHtml(o) : ''}
           ${!team && (o.accountOffer || offerDone) ? '<div id="acct-offer-slot"></div>' : ''}
           ${shopWa() && !team ? `<div class="order-wa"><p>${esc(t('order.waText'))}</p><a class="btn btn-whatsapp" id="order-wa" target="_blank" rel="noopener" href="${esc(whatsappLink(o))}">${esc(t('order.waButton'))}</a></div>` : ''}`;
+        reopenFins(content, finFocus);
         placeOffer(o);
         helpAfterRender();
         showPayFile();

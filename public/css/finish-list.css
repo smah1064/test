@@ -1,0 +1,12 @@
+/* #340: an item's finishes under it (cart, order page, proof, invoice). The mark itself is finish.css's (.finish-mark). */
+.fin-block { margin: 6px 0 0; }
+.fin-head { display: block; font-size: .85rem; margin-bottom: 2px; }
+.fin-lines { list-style: none; margin: 0; padding: 0; }
+.fin-line { display: flex; align-items: flex-start; gap: 6px; font-size: .9rem; line-height: 1.5; padding: 1px 0; }
+.fin-line[hidden] { display: none; }
+.fin-line .finish-mark { flex: 0 0 auto; margin-top: .2em; }
+.fin-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.fin-price { flex: 0 0 auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fin-more { min-height: 44px; padding: 0 12px; margin-top: 2px; background: none; border: 0; color: var(--accent, #c0392b); font: inherit; font-weight: 600; cursor: pointer; }
+.fin-more:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+@media print { .fin-more { display: none; } .fin-line[hidden] { display: flex; } }

@@ -77,14 +77,79 @@
   /** A free gift item (another copy of an item, price 0): «هدية من إبداع: <name>», «مجانًا» as its amount. */
   const giftItem = (item) => Boolean(G() && G().isGift(item));
 
+  // ---------- #340 (part 7): an item with finishes ----------
+  /** A folder on the real black card: made, not printed (no sides text). */
+  const blackCard = (item) => Boolean(item && item.color && item.color.id === 'blackcard');
+  /**
+   * The finishes of an item as priced at checkout ([{ pass, name, price }]) and the paper and pack's own amount: the item's
+   * total minus the finishes, so the sub-rows add up to the item's row. null without finishes (or for a gift).
+   */
+  function finishSplit(item) {
+    const lines = Array.isArray(item.finishes) ? item.finishes.filter((l) => l && l.pass) : [];
+    if (!lines.length || giftItem(item)) return null;
+    const total = round2(lines.reduce((n, l) => n + (Number(l.price) || 0), 0));
+    return { lines, total, base: round2(Number(item.price) - total) };
+  }
+  /** The one finish mark (the «editor» chat's script, when the page has it) and the pass's full name, the name wrapping under itself. */
+  function finishName(l) {
+    const M = window.POD_FINISH_MARK;
+    let mark = '';
+    try { mark = M && M.html ? M.html(l.pass, POD.lang) : ''; } catch (e) { mark = ''; }
+    return `${mark}<span class="fin-name">${esc(tr(l.name) || l.pass)}</span>`;
+  }
+  /** One sub-row per finish, every finish (a bill is never folded), each with its amount. `last`: the item's last row. */
+  function finishRows(fin, last = true) {
+    return fin.lines.map((l, k) => `
+      <tr class="inv-sub inv-fin${last && k === fin.lines.length - 1 ? ' last' : ''}" data-inv-finish="${esc(l.pass)}">
+        <td class="n"></td>
+        <td><div class="qty-sub-item inv-fin-name">${finishName(l)}</div></td>
+        <td class="num opt"></td>
+        <td class="num opt"></td>
+        <td class="num">${esc(money(Number(l.price) || 0))}</td>
+      </tr>`).join('');
+  }
+  /** The small heading row «التشطيبات» between the pack lines and the finishes (several pack lines). */
+  const finishHead = () => `
+      <tr class="inv-sub inv-fin-head" data-inv-finish-head>
+        <td class="n"></td>
+        <td colspan="4"><div class="qty-sub-item"><b>${esc(t('fin.p.invHead'))}</b></div></td>
+      </tr>`;
+  /** One pack line with finishes: the item with its total in bold; the paper and pack with its amount; then each finish. */
+  function finishItemRows(item, i, fin, copies, sides, color, size) {
+    const paper = [color && tr(color.name), size && tr(size.label)].filter(Boolean).join(SEP());
+    return `
+      <tr class="qty-has-sub" data-inv-fin-item>
+        <td class="n">${esc(POD.num(i + 1))}</td>
+        <td>
+          <div class="prod">${esc(tr(item.productName))}</div>
+          ${sides ? `<div class="desc">${esc(sides)}</div>` : ''}
+        </td>
+        <td class="num opt">${esc(POD.num(copies))}</td>
+        <td class="num opt"></td>
+        <td class="num"><strong>${esc(money(item.price))}</strong></td>
+      </tr>
+      <tr class="inv-sub" data-inv-fin-paper>
+        <td class="n"></td>
+        <td><div class="qty-sub-item inv-fin-name">${color && color.hex ? `<span class="qty-dot" style="background:${esc(color.hex)}"></span>` : ''}<span class="inv-fin-text">${esc(paper)}</span></div></td>
+        <td class="num opt">${esc(POD.num(copies))}</td>
+        <td class="num opt"></td>
+        <td class="num">${esc(money(fin.base))}</td>
+      </tr>${finishRows(fin)}`;
+  }
+
   function itemRow(item, i) {
     const lines = qtyLines(item);
     const gift = giftItem(item);
     // (A gift copy of 2 carries one quantity line × 2 and no copies.)
     const copies = gift ? G().pieces(item) : Math.max(1, Number(item.copies) || lines.reduce((n, l) => n + Number(l.qty), 0) || 1);
-    // A plain item (sold unprinted) has no print side (QA 28 Nov).
-    const sides = item.kind === 'blank' ? '' : POD.sidesText(item.sides);
-    if (lines.length > 1) return mixedRows(item, i, lines, copies, sides);
+    // A plain item (sold unprinted) has no print side (QA 28 Nov); nor has a folder on the black card (#340: nothing printed on it).
+    const sides = item.kind === 'blank' || blackCard(item) ? '' : POD.sidesText(item.sides);
+    const fin = finishSplit(item);
+    if (lines.length > 1) return mixedRows(item, i, lines, copies, sides, fin);
+    if (fin) {
+      const one = lines[0];
+      return finishItemRows(item, i, fin, copies, sides, one && one.color ? one.color : item.color, one && one.size ? one.size : item.size);
+    }
     const unit = item.unitPrice != null ? Number(item.unitPrice) : round2(Number(item.price) / copies);
     const one = lines[0];
     const color = one && one.color ? one.color : item.color;
@@ -119,7 +184,7 @@
   }
 
   /** One artwork in several colours/sizes: the item with its total, then one sub-row per colour · size. */
-  function mixedRows(item, i, lines, copies, sides) {
+  function mixedRows(item, i, lines, copies, sides, fin = null) {
     const units = new Set(lines.map((l) => (l.unitPrice != null ? Number(l.unitPrice) : null)));
     const same = units.size === 1 && !units.has(null);
     // One price for every piece: show it on the item; otherwise each line carries its own (bigger sizes cost more).
@@ -134,7 +199,8 @@
     // pack of 500): the difference has its own line, so the lines under the item add up to its total. And packs of
     // one colour are not "in different colours/sizes" (QA #105).
     const packs = packCopies(lines) != null;
-    const saving = packs && !gift ? round2(lines.reduce((n, l) => n + lineUnit(l) * Number(l.qty), 0) - Number(item.price)) : 0;
+    // (#340: with finishes, the packs add up to the item's total without them; the finishes follow under their heading.)
+    const saving = packs && !gift ? round2(lines.reduce((n, l) => n + lineUnit(l) * Number(l.qty), 0) - (fin ? fin.base : Number(item.price))) : 0;
     const oneColour = new Set(lines.map((l) => (l.color && l.color.id) || '')).size === 1;
     const head = `
       <tr class="qty-has-sub${gift ? ' inv-gift' : ''}"${gift ? ' data-inv-gift' : ''}>
@@ -152,7 +218,7 @@
       const u = lineUnit(l);
       const label = [l.color && tr(l.color.name), l.size && tr(l.size.label)].filter(Boolean).join(SEP());
       return `
-      <tr class="inv-sub ${k === lines.length - 1 && !(saving > 0.004) ? 'last' : ''}">
+      <tr class="inv-sub ${k === lines.length - 1 && !(saving > 0.004) && !fin ? 'last' : ''}">
         <td class="n"></td>
         <td><div class="qty-sub-item">${l.color && l.color.hex ? `<span class="qty-dot" style="background:${esc(l.color.hex)}"></span>` : ''}<span>${esc(label)}</span><span class="qty-sub-ph">${esc(gift ? `× ${POD.num(Number(l.qty))}` : t('invoice.qty.line', { n: POD.num(Number(l.qty)), price: money(u) }))}</span></div></td>
         <td class="num opt">${esc(POD.num(Number(l.qty)))}</td>
@@ -160,13 +226,13 @@
         <td class="num">${gift ? '' : esc(money(round2(u * Number(l.qty))))}</td>
       </tr>`;
     }).join('') + (saving > 0.004 ? `
-      <tr class="inv-sub last" data-inv-pack-saving>
+      <tr class="inv-sub${fin ? '' : ' last'}" data-inv-pack-saving>
         <td class="n"></td>
         <td><div class="qty-sub-item"><span>${esc(t('invoice.qty.packSaving'))}</span></div></td>
         <td class="num opt"></td>
         <td class="num opt"></td>
         <td class="num">${esc(`−${money(saving)}`)}</td>
-      </tr>` : '');
+      </tr>` : '') + (fin ? finishHead() + finishRows(fin) : '');
   }
 
   /** A plain extra from ebda3 (sticker pack, keychain…): «هدية من إبداع: <name> × <qty>», «مجانًا» as its amount. */

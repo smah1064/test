@@ -170,7 +170,7 @@ test('L-4a: the cart and the proof page ask per item, with the proof\'s own proc
   const cart = read('public/cart.html');
   assert.match(cart, /POD\.tMade\('proof\.st\.pass', null, made\)/);
   assert.match(cart, /POD\.tMade\('cart\.proofLine\.check', null, made\)/);
-  assert.match(cart, /POD\.tMade\('proof\.sample', null, proof\.process \|\| ''\)/);
+  assert.match(cart, /POD\.tMade\('proof\.sample', null, POD\.isMade\(proof\)\)/); // (#340: the whole proof, so a black folder is made too)
   assert.match(cart, /made: prints\.every\(\(it\) => POD\.isMade\(proofOf\(it\.designId\)\)\)/);
   assert.doesNotMatch(cart, /t\((isReady\(id\) \? 'proof\.readyDesign' : )?'proof\.st\.pass'\)/, 'never the printed words for every item');
   const page = read('public/js/proof-page.js');

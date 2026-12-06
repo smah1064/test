@@ -166,3 +166,11 @@ a.proof-sub { color: var(--ink-2); width: fit-content; }
   .gloss-views { grid-template-columns: 1fr; } /* ed: raised gloss (#306): the three views one under the other */
   .gloss-box { height: 180px; } /* ed: raised gloss (#306): a little shorter, so three do not fill the screen */
 } /* ed: raised gloss (#306): end of the phone block */
+
+/* #340 (part 6): the finishes she signs for, a row across the full width of the summary (the list draws its own lines: its
+   heading is the row's <dt>), and the guide line / the black card's note under the summary. */
+.proof-spec > .proof-fin-row { grid-column: 1 / -1; }
+.proof-fin-row .fin-head { display: none; }
+.proof-fin-row .fin-block { margin: 0; }
+.proof-fin-row .fin-line { font-weight: 700; font-size: 14px; }
+.proof-fin-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }

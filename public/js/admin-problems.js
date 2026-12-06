@@ -734,7 +734,8 @@ window.AdminProblems = (() => {
       paint();
     };
     const sure = await o.ask({
-      title: t('prb.remakeAsk', { item: P().tr(item.productName), n }), note, fields, ok, ready,
+      // (#378: a non-breaking hyphen keeps «POD‑1001» on one line on a phone.)
+      title: t('prb.remakeAsk', { item: P().tr(item.productName), n: String(n).replace(/-/g, '\u2011') }), note, fields, ok, ready,
       check: (v) => (ticking && !(v.pieces && v.pieces.length) ? t(tkind === 'names' ? 'ticks.pickNames' : 'ticks.pickPhotos') : lines && P2 && !ticking && !(v.pieces && v.pieces.length) ? t('remake.pickOne') : ''),
     });
     if (!sure) return;

@@ -103,6 +103,8 @@
 .qty-size .qty-x { white-space: nowrap; }
 .qty-x { font-variant-numeric: tabular-nums; }
 .qty-sep { color: var(--ink-3); }
+/* #381: a size and its «،» never part at a line's end. */
+.qty-nb { white-space: nowrap; }
 .qty-total { font-weight: 700; color: var(--ink); }
 .qty-each { font-size: 12px; font-weight: 400; color: var(--ink-3); margin-top: 2px; }
 /* Account list: one compact line per item. */

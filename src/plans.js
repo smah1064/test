@@ -6,7 +6,8 @@
  *  - Parts («دفعات»): the item's quantity split any way, by size and colour lines or plain numbers (200 → 120 + 80),
  *    each part going to its own printer or workshop.
  *  - Steps («مراحل»): done in order, each by a printer or workshop, the pieces coming back to us and checked between
- *    two steps (e.g. DTF print on the back, then embroidery on the chest). No step is made in-house.
+ *    two steps at different places (e.g. DTF print on the back, then embroidery on the chest). Steps in a row at one
+ *    place go together and come back once (#373). No step is made in-house.
  *  - Each part of each step is a job: its own trip (sent, agreed day, sample, steps, cost), shown on «عند المطابع
  *    والورش». The item is finished when every job of every step is back and checked.
  *
@@ -95,7 +96,8 @@ function cleanPlan(item, body, copies) {
   const steps = b.steps.map((s, i) => {
     const process = String((s && s.process) || '');
     const on = [...new Set(Array.isArray(s && s.sides) ? s.sides.map(String) : [])];
-    if (!STEP_PROCESSES.includes(process) || !fits.includes(process) || !on.length || on.some((id) => !sides.includes(id))) throw bad('planSteps');
+    if (STEP_PROCESSES.includes(process) && !fits.includes(process)) throw bad('planStepMethod'); // (#369: said plainly)
+    if (!STEP_PROCESSES.includes(process) || !on.length || on.some((id) => !sides.includes(id))) throw bad('planSteps');
     return { id: `s${i + 1}`, process, sides: on };
   });
   const jobs = [];
@@ -116,6 +118,22 @@ function canSend(plan, job) {
   const prev = before(plan, job);
   return !prev || prev.done;
 }
+/**
+ * #373 (Management, 6 Dec 2026): steps in a row at one printer or workshop go together and come back once. The jobs that
+ * may go with this one: the next steps of the same part, in order, each not done and not out (up to the first that isn't).
+ */
+function nextSteps(plan, job) {
+  const out = [];
+  if (!plan || !job) return out;
+  for (let i = stepIndex(plan, job.step) + 1; i > 0 && i < plan.steps.length; i += 1) {
+    const j = jobOf(plan, `${plan.steps[i].id}:${job.part}`);
+    if (!j || j.done || j.house) break;
+    out.push(j);
+  }
+  return out;
+}
+/** The job this one went out with (its trip lists it in `withJobs`), or null. */
+const ridesWith = (plan, job) => ((plan && plan.jobs) || []).find((j) => j.house && Array.isArray(j.house.withJobs) && j.house.withJobs.includes(job.id)) || null;
 /** Started: something was sent or checked; the plan is then kept as it is. */
 const started = (plan) => Boolean(plan && (plan.jobs || []).some((j) => j.done || j.house || (j.trips || []).length || (j.redos || []).length));
 /** Every job of every step back and checked: the item is finished. */
@@ -143,4 +161,4 @@ function partRows(plan, partId) {
   return null;
 }
 
-module.exports = { partName, STEP_PROCESSES, stepMethods, MAX_PARTS, MAX_STEPS, linesOf, suggest, cleanPlan, jobOf, before, canSend, started, allDone, partLines, partPieces, partRows, stepIndex };
+module.exports = { partName, STEP_PROCESSES, stepMethods, MAX_PARTS, MAX_STEPS, linesOf, suggest, cleanPlan, jobOf, before, canSend, nextSteps, ridesWith, started, allDone, partLines, partPieces, partRows, stepIndex };

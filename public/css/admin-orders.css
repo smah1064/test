@@ -563,3 +563,15 @@ body.na #tab-queue .queue-row .btn:focus-visible, body.na #tab-queue .queue-row 
   .send-panel .send-msg { flex-basis: 100%; }
   .send-panel .send-msg .btn, .send-panel .send-msg a.btn { white-space: nowrap; }
 }
+
+/* #340 F3: the order of work and the finish files on the job card (`ol.pass-lines`: number, finish mark, name, an end slot). */
+.fin-order { margin: 10px 0 6px; }
+.pass-lines { list-style: none; margin: 4px 0 0; padding: 0; }
+.pass-lines > li { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 8px; padding: 6px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.pass-lines > li:first-child { border-top: 0; }
+.pass-lines .pl-n { flex: 0 0 auto; min-width: 1.6em; font-variant-numeric: tabular-nums; font-weight: 700; }
+.pass-lines .finish-mark { flex: 0 0 auto; margin-top: .2em; }
+.pass-lines .pl-body { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pass-lines .pl-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.pass-lines .pl-acts .btn { min-height: 44px; }
+.na-sku.is-file { overflow-wrap: anywhere; word-break: normal; unicode-bidi: isolate; text-align: start; font-size: .85em; }

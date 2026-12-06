@@ -112,6 +112,10 @@ Object.assign(window.POD_STRINGS, {
   'hj.badgeTitle': ['Late, or after the customer\'s day, at printers & workshops: {n}', 'متأخر أو بعد معاد العميل عند المطابع والورش: {n}'],
   // a job of a work plan (one part of one step of an item split between printers and workshops, Management 30 Nov)
   'hj.stage': ['Step {n} of {of}: {method}', 'المرحلة {n} من {of}: {method}'],
+  // (#373: steps in a row done at one place, one row: «المرحلتين ١ و٢ من ٢: DTG ثم تطريز».)
+  'hj.stageTwo': ['Steps {a} and {b} of {of}: {methods}', 'المرحلتين {a} و{b} من {of}: {methods}'],
+  'hj.stageMany': ['Steps {list} of {of}: {methods}', 'المراحل {list} من {of}: {methods}'],
+  'hj.then': [', then ', ' ثم '],
   'hj.part': ['Part {part}: {qty}', 'دفعة {part}: {qty}'],
 
   // ---------- One job ----------
@@ -195,6 +199,8 @@ Object.assign(window.POD_STRINGS, {
   'hj.note.label': ['The note', 'الملاحظة'],
   'hj.note.ok': ['Save', 'احفظ'],
   'hj.note.empty': ['Write the note first.', 'اكتب الملاحظة الأول.'],
+  // (#377: a remake on the board: only what went back is counted, and the row says so.)
+  'hj.remake': ['Remake', 'إعادة'],
   'hj.bad.title': ['What is the problem?', 'إيه المشكلة؟'],
   'hj.bad.note': ['The job goes back to Production to be made again, with this reason.', 'الشغلانة هترجع للإنتاج تتعمل تاني، والسبب ده هيتسجل.'],
   // (#337 Part B, forced (Management, 5 Dec 2026): only with the pieces field; one piece keeps the notes above.)

@@ -1025,8 +1025,35 @@
     const n = parseInt(String(hex || '#ffffff').slice(1), 16);
     return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 < 0.5;
   };
+  // ---------- #340 F3: finishes on the job card (the dashboard's build file, part a) ----------
+  const countWord = (base, n, more = {}) => t(`${base}.${n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many'}`, { n: POD.num(n), ...more });
+  /** The job card's pills for an item with finishes: «كارت أسود · من غير طباعة» on the black card, then the count of passes. */
+  function finishPills(item) {
+    const fj = item.finishJob;
+    if (!fj) return '';
+    const passes = fj.order.filter((x) => x.kind === 'pass').length;
+    return `${fj.black ? `<span class="pill" data-fin-black>${esc(t('job.blackcard'))}</span>` : ''}<span class="pill" data-fin-count>${esc(countWord('fj.count', passes))}</span>`;
+  }
+  /** One step of the order of work, in words. */
+  const workWord = (x) => (x.kind === 'print' ? t('job.order.print') : x.kind === 'lam' ? t('job.order.lam') : x.kind === 'cut' ? t(x.fold ? 'job.order.cutFold' : 'job.order.cut') : tr(x.name));
+  /**
+   * «ترتيب الشغل» and the finish files, per side: one numbered row per pass (its place in the order of work, the finish mark when the
+   * page has it, the full name, the file's whole name left to right, its coverage, «ماسك PDF» and «ماسك PNG»). Never folded.
+   */
+  function finishFilesCard(item) {
+    const fj = item.finishJob;
+    if (!fj) return '';
+    const mark = (pass) => (window.POD_FINISH_MARK && POD_FINISH_MARK.html ? POD_FINISH_MARK.html(pass, POD.lang) : '');
+    const sideName = (on) => tr(((item.sides || []).find((sd) => sd.id === on) || {}).name || on);
+    const order = `<div class="fin-order" data-fin-order><b class="small">${esc(t('job.order'))}</b><ol class="pass-lines">${fj.order.map((x) => `<li data-step="${esc(x.kind)}"${x.pass ? ` data-pass="${esc(x.pass)}"` : ''}><span class="pl-n">${esc(POD.num(x.n))}.</span>${x.pass ? mark(x.pass) : ''}<span>${esc(workWord(x))}</span></li>`).join('')}</ol></div>`;
+    const sides = [...new Set(fj.files.map((f) => f.on))];
+    const rows = sides.map((on) => `<div class="print-files-block fin-files" data-fin-files="${esc(on)}"><div class="small muted" style="font-weight:700;margin-bottom:2px">${esc(t('job.finFiles', { side: sideName(on) }))}</div><div class="small muted" style="margin-bottom:6px">${esc(t('job.finFiles.help'))}</div>
+      <ol class="pass-lines">${fj.files.filter((f) => f.on === on).map((f) => `<li data-fin-file="${esc(f.id)}"><span class="pl-n">${esc(POD.num(f.n || 0))}.</span>${mark(f.pass)}<span class="pl-body"><b>${esc(tr(f.name))}</b><span class="na-sku is-file" dir="ltr">${esc(f.file)}.pdf</span>${typeof f.cover === 'number' ? `<span class="muted small">${esc(t('job.finFile.cover', { pct: POD.num(Math.round(f.cover)), side: sideName(on) }))}</span>` : ''}</span>${can('files') ? `<span class="pl-acts"><button class="btn btn-sm btn-primary" type="button" data-download="${esc(f.printUrl)}?format=gloss-pdf">⬇ ${esc(t('fmt.mask-pdf'))}</button><button class="btn btn-sm" type="button" data-download="${esc(f.printUrl)}?format=png">⬇ ${esc(t('fmt.mask-png'))}</button></span>` : ''}</li>`).join('')}</ol></div>`).join('');
+    return `${order}${fj.black ? `<p class="notice small" data-fin-noprint>${esc(t('job.noPrint'))}</p>` : ''}${rows}`;
+  }
   function printFiles(item, s) {
     if (!can('files')) return '';
+    if (s && s.process === 'finish' && item.finishJob) return ''; // (#340 F3: a finish layer's files are in the finish files card)
     if (item.kind === 'book') {
       return `
         <div class="print-files-block"><div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(t('admin.bookFiles'))}</div><div class="print-files">
@@ -1206,7 +1233,10 @@
     // (A job of a plan: its method's files, everything of that method ticked; sent again: the same place.)
     const ticks = job ? offered.filter((f) => f !== 'svg') : [...main, 'preview-pdf'].filter((f) => offered.includes(f));
     const redo = job && (job.redos || []).slice(-1)[0];
-    return { houseId: (away && away.houseId) || (redo && findHouse(redo.houseId) ? redo.houseId : houseId), channel: house ? house.prefer : 'email', formats: new Set(ticks), note: '', msg: '', busy: false, due: (away && away.due) || '', needsSample: away ? Boolean(away.needsSample) : Boolean(item.sample) };
+    // (#373: the next steps done at the same place, ticked as they went last time: sent again, or after a redo.)
+    const lastTrip = away || (job && (job.trips || []).slice(-1)[0]);
+    const withN = job ? Math.min((job.nextSteps || []).length, ((lastTrip && lastTrip.withJobs) || []).length) : 0;
+    return { houseId: (away && away.houseId) || (redo && findHouse(redo.houseId) ? redo.houseId : houseId), channel: house ? house.prefer : 'email', formats: new Set(ticks), note: '', msg: '', busy: false, due: (away && away.due) || '', needsSample: away ? Boolean(away.needsSample) : Boolean(item.sample), withN };
   }
   // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)
   const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
@@ -1283,7 +1313,8 @@
     if (st.houseId && !findHouse(st.houseId)) Object.assign(st, sendDefaults(item, job), { formats: st.formats, cmp: undefined });
     const house = findHouse(st.houseId);
     if (st.cmp === undefined) loadCompare(item, job, key);
-    const ch = (key, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${key}" value="${key}" data-send-channel="${key}" ${st.channel === key ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(key === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(key === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
+    // (#379: the channel is `c`; `key` stays this item's or job's send state, read back by the change handler.)
+    const ch = (c, ok) => `<label class="chip-radio ${ok ? '' : 'is-off'}"><input type="radio" name="send-ch-${key}" value="${c}" data-send-channel="${key}" ${st.channel === c ? 'checked' : ''} ${ok ? '' : 'disabled'}> ${esc(t(c === 'email' ? 'houses.byEmail' : 'houses.byWhatsApp'))}${ok ? '' : ` <span class="muted">${esc(t(c === 'email' ? 'houses.noEmail' : 'houses.noWhatsApp'))}</span>`}</label>`;
     const emailOff = Boolean(house) && st.channel === 'email' && !housesData.email;
     // (#123 2.3: email not set up and no WhatsApp number for this place: the way out is its number, not Hostinger.)
     const noWay = emailOff && !(house && house.whatsapp);
@@ -1304,6 +1335,8 @@
         <div class="field"><label>${esc(t('houses.files'))}</label>
           <div class="send-files">${sendFormats(item, job).map((f) => `<label class="check-chip"><input type="checkbox" data-send-format="${key}" value="${f}" ${st.formats.has(f) ? 'checked' : ''}> ${esc(sendFileWords(item, job, f))}</label>`).join('')}</div>
         </div>
+        ${sendFinishFiles(item, job, st)}
+        ${dueAsked ? sendWithBlock(item, job, key, st, house) : ''}
         ${dueAsked ? `<div class="send-grid">
           <div class="field"><label for="send-due-${key}">${esc(t('houses.due'))}</label><input type="date" id="send-due-${key}" data-send-due="${key}" value="${esc(st.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday" data-send-custday>${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
           <div class="field"><label class="check-chip send-sample"><input type="checkbox" data-send-sample="${key}" ${st.needsSample ? 'checked' : ''}> ${esc(t('houses.needsSample'))}</label></div>
@@ -1320,6 +1353,47 @@
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
+  }
+  /**
+   * #340 F3 (part a, point 4): the finish files of this send, a list with no ticks (each always goes: leaving one out is the
+   * mistake to prevent), each with its file's ending; then one count line «٧ ملفات هتتبعت: ملفين طباعة + ٥ ملفات تشطيب».
+   * A step of a work plan: its own sides' finishes only. '' without finishes.
+   */
+  function sendFinishFiles(item, job, st) {
+    const fj = item.finishJob;
+    if (!fj) return '';
+    const step = job && item.plan ? item.plan.steps.find((x) => x.id === job.step) : null;
+    const files = fj.files.filter((f) => !step || step.sides.includes(f.id));
+    if (!files.length) return '';
+    const prints = [...st.formats].filter((f) => sendFormats(item, job).includes(f)).length;
+    const total = prints + files.length;
+    const split = `${countWord('send.unit.print', prints)} + ${countWord('send.unit.fin', files.length)}`;
+    const count = total === 1 ? t('send.count.one') : total === 2 ? t('send.count.two') : countWord('send.count', total, { split });
+    return `<div class="field" data-send-fin><label>${esc(t('send.grp.finish'))}</label>
+      <ol class="pass-lines">${files.map((f) => `<li><span class="pl-n">${esc(POD.num(f.n || 0))}.</span>${window.POD_FINISH_MARK && POD_FINISH_MARK.html ? POD_FINISH_MARK.html(f.pass, POD.lang) : ''}<span class="pl-body"><b>${esc(tr(f.name))}</b><span class="na-sku is-file" dir="ltr">${esc(f.file.slice(f.file.lastIndexOf('_', f.file.lastIndexOf('_') - 1)))}</span></span></li>`).join('')}</ol>
+      <p class="small muted" data-send-count style="margin:4px 0 0">${esc(count)}</p></div>`;
+  }
+  /**
+   * #373 (Management, 6 Dec 2026): a job's next steps (same part, in order, still to be sent) can be done at the same place:
+   * ticked, they go in this send with their own files, one day and one sample, and come back once. Ticking a later step
+   * ticks the ones before it; unticking one unticks those after.
+   */
+  function sendWithBlock(item, job, key, st, house) {
+    const plan = item.plan;
+    const next = job && plan ? (job.nextSteps || []).map((id) => plan.jobs.find((j) => j.id === id)).filter(Boolean) : [];
+    if (!next.length) return '';
+    const at = house ? isolate(house.name) : t('plan.withThere');
+    return `<div class="field send-with" data-send-with-box="${esc(key)}"><label>${esc(t('plan.withTitle'))}</label>
+      ${next.map((j, i) => { const n = plan.steps.findIndex((x) => x.id === j.step) + 1; return `<label class="check-chip"><input type="checkbox" data-send-with="${esc(key)}" value="${i}" ${i < st.withN ? 'checked' : ''}> ${esc(t('plan.withStep', { n: POD.num(n), name: stepWord(plan.steps[n - 1].process), house: at }))}</label>`; }).join('')}
+      <small class="muted" style="display:block;margin-top:4px" data-send-with-hint>${esc(t(st.withN ? 'plan.withOnce' : 'plan.withBack'))}</small></div>`;
+  }
+  /** The steps ticked to go with a job, for the send: [{ jobId, formats }], each with its own method's files. */
+  function sendWithBody(item, job, st) {
+    if (!job || !st.withN) return [];
+    return (job.nextSteps || []).slice(0, st.withN).map((id) => {
+      const j = item.plan.jobs.find((x) => x.id === id);
+      return j ? { jobId: id, formats: sendFormats(item, j).filter((f) => f !== 'svg') } : null;
+    }).filter(Boolean);
   }
   // wh: «📦 إيصال تسليم خامات» beside «ابعت»: the blanks from our shelf go with the job on a hand-over slip (picture wh-5);
   // wh: with the send panel's own block (picture ni-w1a, js/admin-warehouse-send.js) the slip is made with the send.
@@ -1699,7 +1773,7 @@
       const r = await adminApi(`/api/admin/items/${encodeURIComponent(item.id)}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ houseId: st.houseId, channel: st.channel, formats: [...st.formats].filter((f) => sendFormats(item, job).includes(f)), note: st.note, ...(job ? { jobId: job.id } : {}), ...(!['printed', 'shipped'].includes(item.status) ? { due: st.due, needsSample: st.needsSample, ...(window.AdminWarehouseSend ? AdminWarehouseSend.body(id) : {}) } : {}) }), // wh: the blanks' slip
+        body: JSON.stringify({ houseId: st.houseId, channel: st.channel, formats: [...st.formats].filter((f) => sendFormats(item, job).includes(f)), note: st.note, ...(job ? { jobId: job.id } : {}), ...(!['printed', 'shipped'].includes(item.status) ? { due: st.due, needsSample: st.needsSample, ...(sendWithBody(item, job, st).length ? { with: sendWithBody(item, job, st) } : {}), ...(window.AdminWarehouseSend ? AdminWarehouseSend.body(id) : {}) } : {}) }), // wh: the blanks' slip
       });
       if (window.AdminWarehouseSend) AdminWarehouseSend.after(id, r); // wh: the slip made with the send (or why not)
       item.sends = r.item.sends;
@@ -1725,7 +1799,7 @@
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    const id = el.dataset.sendHouse || el.dataset.sendChannel || el.dataset.sendFormat || el.dataset.sendDue || el.dataset.sendSample;
+    const id = el.dataset.sendHouse || el.dataset.sendChannel || el.dataset.sendFormat || el.dataset.sendDue || el.dataset.sendSample || el.dataset.sendWith;
     if (!id || !sendState[id]) return;
     const st = sendState[id];
     if (el.dataset.sendDue) {
@@ -1736,6 +1810,7 @@
       st.due = v && !st.duePast ? v : '';
     }
     else if (el.dataset.sendSample) st.needsSample = el.checked;
+    else if (el.dataset.sendWith) { const i = Number(el.value) || 0; st.withN = el.checked ? i + 1 : i; } // (#373: in order)
     else if (el.dataset.sendHouse) {
       st.houseId = el.value;
       const h = findHouse(el.value);
@@ -2699,6 +2774,12 @@
     const list = STEP_KEYS.filter((k) => ok.has(k));
     return list.length ? list : STEP_KEYS;
   }
+  /** A new step's method (#369): one of the item's own, not used yet; embroidery first on cloth (print, then embroidery). */
+  function nextStepProcess(item, steps) {
+    const keys = stepKeysFor(item);
+    const used = (steps || []).map((x) => x.process);
+    return keys.includes('embroidery') && !used.includes('embroidery') ? 'embroidery' : keys.find((k) => !used.includes(k)) || keys[0];
+  }
   const stepWord = (process) => t(`fin.hp.m.${process}`);
   const partLetter = (id) => (POD.lang === 'ar' ? 'أبجدهوزحطي'['ABCDEFGHIJ'.indexOf(id)] || id : id);
   /** A quantity line's words: colour and size (or «الكمية» for an item without sizes). */
@@ -2732,7 +2813,7 @@
   function planCell(item, job, plan) {
     const h = job.house;
     const last = (job.trips || []).slice(-1)[0] || (job.redos || []).slice(-1)[0] || null;
-    const where = h ? h.houseName : last ? last.houseName : '';
+    const where = h ? h.houseName : job.rides ? job.ridesHouse : last ? last.houseName : '';
     const key = sendKey(item, job);
     const mine = can('production');
     let state;
@@ -2748,6 +2829,11 @@
       state = `<span class="pill ${late ? 'late-pill' : 'house-step'}">${esc(late ? t('house.lateBy', { date: day(h.due) }) : h.step && h.step !== 'sent' ? t(`house.step.${h.step}`) : t('plan.sent'))}</span>${h.due && !late ? ` <span class="muted small">${esc(t('house.dueOn', { date: day(h.due) }))}</span>` : ''}`;
       cls = ' away';
       acts = `<button type="button" class="tl-linkish" data-go-tab="housejobs">${esc(t('house.track'))}</button>`;
+    } else if (job.rides) {
+      // (#373: gone with the step before to the same place; back and checked with it.)
+      const ln = plan.steps.findIndex((x) => x.id === String(job.rides).split(':')[0]) + 1;
+      state = `<span class="pill ${job.ridesBack ? 'pay-check' : 'house-step'}" data-plan-rides>${esc(t(job.ridesBack ? 'plan.ridesBack' : 'plan.rides', { n: POD.num(ln) }))}</span>`;
+      cls = job.ridesBack ? ' back' : ' away';
     } else if (job.canSend) {
       state = `<span class="pill plan-next">${esc(t('plan.ready'))}</span>`;
       cls = ' next';
@@ -2812,7 +2898,9 @@
     const st = { steps: base.steps, parts: base.parts.map((pt) => lines.map((l) => (pt.lines.find((x) => x.key === l.key) || { qty: 0 }).qty)) };
     const half = () => { const n = st.parts.length; st.parts = st.parts.map((_, i) => lines.map((l) => Math.floor(l.all / n) + (i < l.all % n ? 1 : 0))); };
     if (mode === 'split' && st.parts.length === 1) { st.parts.push(lines.map(() => 0)); half(); }
-    if (mode === 'step') st.steps.push({ process: st.steps.some((x) => x.process === 'embroidery') ? 'dtf' : 'embroidery', sides: [(item.sides[0] || {}).id].filter(Boolean) });
+    // (#369 re-test: the card's «＋ ضيف مرحلة» picks as the editor's own button does: one of the item's methods, not used yet;
+    // embroidery only on cloth.)
+    if (mode === 'step') st.steps.push({ process: nextStepProcess(item, st.steps), sides: [(item.sides[0] || {}).id].filter(Boolean) });
     const dlg = document.createElement('dialog');
     dlg.className = 'ask-form plan-dlg';
     dlg.setAttribute('aria-labelledby', 'plan-dlg-h');
@@ -2877,10 +2965,7 @@
       if (b.dataset.peAddstep !== undefined) {
         // (#369: a new step starts with one of the item's own methods, one not used yet; embroidery only on cloth, as in
         // Management's example: print, then embroidery.)
-        const keys = stepKeysFor(item);
-        const used = st.steps.map((x) => x.process);
-        const next = keys.includes('embroidery') && !used.includes('embroidery') ? 'embroidery' : keys.find((k) => !used.includes(k)) || keys[0];
-        st.steps.push({ process: next, sides: [(sides[0] || {}).id].filter(Boolean) });
+        st.steps.push({ process: nextStepProcess(item, st.steps), sides: [(sides[0] || {}).id].filter(Boolean) });
         return draw();
       }
       if (b.dataset.peRmstep !== undefined) { st.steps.splice(Number(b.dataset.peRmstep), 1); return draw(); }
@@ -2964,12 +3049,12 @@
     const many = shots.length > 4;
     const pages = many ? `<div class="na-pages"><button type="button" class="na-pages-cover" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="0" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))} (${esc(tr(shots[0].name))})"><img src="${esc(shots[0].previewUrl)}" alt=""><span class="cap">${zoomIcon}${esc(t('job.browse', { n: POD.num(shots.length) }))}</span></button>
       <div class="na-pages-grid" role="list">${shots.map((x, k) => `<button type="button" role="listitem" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(tr(x.name))}"><img src="${esc(x.previewUrl)}" alt="" loading="lazy"><span>${esc(POD.num(k + 1))}</span></button>`).join('')}</div></div>` : '';
-    const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
+    const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + finishFilesCard(item) + previewFile(item);
     const c = item.customer || {};
     const sent = item.house || item.plan ? '' : sendHistory(item);
     const actions = mainActions(item, true);
     return `<header class="na-panel-head na-job-head">
-        <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${item.finishJob && item.finishJob.black ? '' : procTag(item)}${finishPills(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
         ${panelX()}
         <div class="na-job-sub"><span>${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of })].join(SEP()))}</span> <button class="link-btn" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
         ${pickAlone === item.id ? `<p class="na-note na-pick-alone" role="status" data-pick-alone>${tIsolated('pq.pick.alone', {}, { product: title })}</p>` : ''}
@@ -3004,7 +3089,7 @@
       <div class="na-pages-grid" role="list">${shots.map((x, k) => `<button type="button" role="listitem" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(tr(x.name))}"><img src="${esc(x.previewUrl)}" alt="" loading="lazy"><span>${esc(POD.num(k + 1))}</span></button>`).join('')}</div></div>`
       : `<div class="na-shot">${shots.map((x, k) => `<button type="button" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))}${shots.length > 1 ? ` (${esc(tr(x.name))})` : ''}"><img src="${esc(x.previewUrl)}" alt=""><span class="cap">${esc(t('job.enlarge'))}</span></button>`).join('')}</div>`) : '';
     const files = item.filesGone ? (can('files') ? `<p class="notice small" data-files-gone>${esc(t('admin.filesGoneBook'))}</p>` : '')
-      : (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
+      : (item.sides || []).map((x) => printFiles(item, x)).join('') + finishFilesCard(item) + previewFile(item);
     const sent = (item.sends || []).length ? sendHistory(item) : '';
     return `<header class="na-panel-head na-job-head">
         <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${pill(item.status)}${procTag(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
