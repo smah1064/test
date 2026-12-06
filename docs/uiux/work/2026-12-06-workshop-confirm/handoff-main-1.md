@@ -17,7 +17,7 @@ off, no link line in any message and no public page.
 
 ## 2. Management's approval
 
-APPROVAL: (waiting: his words and the time go here)
+**Management approved this design on 6 Dec 2026 at 04:40 Cairo time.** Asked the sheet's four questions (47: is this the design; 48: a job just sent is grey, amber only after the time to confirm has passed; 49: report the arrows fault of today's «اليوم»; 50: send this build file to the main chat on #353), each with our recommendation "yes", his words: **"Yes for all"**. The sheet he saw: `sheet-part1.png` to `sheet-part7.png` in the task folder.
 
 His earlier answers, from `owner-answers.md` (6 Dec 2026):
 
@@ -32,7 +32,7 @@ His earlier answers, from `owner-answers.md` (6 Dec 2026):
   - **43, yes:** the link works until the job is back with us, stops if the job moves to another printer or workshop, never moves the agreed day, and every tap is logged.
   - **44, yes:** where we asked for a sample, they may upload the first piece's photo; our team still judges it.
   - **45, yes:** amber turns red after one more working day with no answer, at 10 am (file 2).
-- Answers 47 to 50 (the sheet: is this the design, grey instead of amber for a job just sent, the arrows fault, sending this file) are **not given yet**. Do not build before the line above is filled.
+- **47 to 50, yes** (04:40 Cairo time, "Yes for all"): this is the design; grey for a job just sent; the arrows fault is reported as #368; this file is sent with his OK. Each yes covers only its own thing.
 
 ## 3. The design, screen by screen
 

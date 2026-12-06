@@ -141,3 +141,13 @@ All seven must-fix items and the nice-to-fix list go to the UX designer; the pic
 - h) **Open points**: what is already ruled or told to Management is listed as "decided", not asked again.
 - i) **The sheet's sentence on the clock** was loose ("6 pm the next working day"). It is corrected to the rule of the
   spec and answer 37 (the same day when sent on a working day before 6 pm) and Management is told plainly.
+
+## Ruling 9 (chief of staff, 6 Dec 2026, 04:42 Cairo time): the build files' fix round, accepted
+
+- The new red «معاد العميل في خطر» replaces today's tag «بعد معاد العميل» (`hj.cust.after`) on the rows it covers: one
+  message, not two tags saying the same thing. Confirmed.
+- `hj.nn.more` is a new key (it does not exist today; my ruling 8 f was wrong on that one). Today's `hj.loading` and
+  `hj.loadFailed` are reused with today's words.
+- The e-mail's customer's-day sentence was corrected for Arabic grammar after Management saw the picture (same
+  meaning). The picture `w14` keeps the earlier wording; the build file says the words table wins. Management is told.
+- Management's "Yes for all" (04:40) is written into both files; they go to #353 as two comments.

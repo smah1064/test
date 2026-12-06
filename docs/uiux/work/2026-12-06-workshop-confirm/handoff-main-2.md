@@ -17,7 +17,7 @@ no grey, no new amber, no red alert, no new list, no e-mail, no new chip, and to
 
 ## 2. Management's approval
 
-APPROVAL: (waiting: his words and the time go here)
+**Management approved this design on 6 Dec 2026 at 04:40 Cairo time.** Asked the sheet's four questions (47: is this the design; 48: a job just sent is grey, amber only after the time to confirm has passed; 49: report the arrows fault of today's «اليوم»; 50: send this build file to the main chat on #353), each with our recommendation "yes", his words: **"Yes for all"**. The sheet he saw: `sheet-part1.png` to `sheet-part7.png` in the task folder.
 
 His earlier answers, from `owner-answers.md` (6 Dec 2026, 03:23 Cairo time, questions 37 to 45). His words: **"For ur
 questions, do all ur recommended excepf 37. For workshops only friday doesnt count."** (Question 36, 03:11: "Yes".)
@@ -31,7 +31,7 @@ questions, do all ur recommended excepf 37. For workshops only friday doesnt cou
 - **43, yes:** the link works until the job is back, stops if the job moves, never moves the agreed day, every tap is logged.
 - **44, yes:** a sample's first photo may be uploaded by them; our team still judges it.
 - **45, yes:** amber turns red after one more working day with no answer, at 10 am.
-- Answers 47 to 50 (is this the design; grey instead of amber for a job just sent; the arrows fault; sending this file) are **not given yet**. Do not build before the line above is filled.
+- **47 to 50, yes** (04:40 Cairo time, "Yes for all"): this is the design; grey for a job just sent; the arrows fault is reported as #368; this file is sent with his OK. Each yes covers only its own thing.
 
 ## 3. The design, screen by screen
 
@@ -134,7 +134,7 @@ Pictures: `docs/uiux/work/2026-12-06-workshop-confirm/img/w14-ar-360.png`
 Shows: one e-mail for J5 in a phone mail view: the subject names the most serious cause (they can't make it, then no answer, then the customer's day), the body one «what» line per cause known
 (here two: can't make it, and the customer's day; `mail.alert.what.cantNoDay` when they gave no day), then the agreed day and the customer's day (`mail.alert.days`), the suggestions line,
 the button `mail.alert.button` and `mail.alert.once`. **No customer name or phone.** The red cause is a bold line in `#9b1c12`, never red fill alone.
-Inline styles only (e-mail), the shell of `src/notify.js` (cream background, white card, accent button). Drawn in Cairo because the real e-mail is Tahoma. One language per e-mail, the one the site already uses for Management's e-mails (not checked).
+Inline styles only (e-mail), the shell of `src/notify.js` (cream background, white card, accent button). Drawn in Cairo because the real e-mail is Tahoma. **One sentence differs from the picture:** the picture shows the earlier wording of the customer's-day line; `mail.alert.what.customerTheirs` in the words table is the corrected Arabic (same meaning) and wins. One language per e-mail, the one the site already uses for Management's e-mails (not checked).
 
 ## 4. The rules (each can be tested)
 
@@ -329,7 +329,7 @@ Buttons in a table row: at 360 each is 44 px; at 1366 they follow today's size a
 - **At 1366 the new row buttons and chips follow today's size** (ruling 3, question 3): two sizes of «افتح» in one table read as a fault. The pictures show them at today's 36 px.
 - **Off buttons** are 3.90 : 1 (allowed for an off button).
 - **The e-mail** uses inline styles and the shell of `src/notify.js` (Tahoma); the picture is in Cairo.
-- **Arrows:** the small arrows on today's «اليوم» rows point the wrong way in Arabic (a fault of the live site, not of this design; the question was put to Management as 49). The new headings and rows use today's pattern; fix them with it, if he says yes.
+- **Arrows:** the small arrows on today's «اليوم» rows point the wrong way in Arabic: a fault of the live site, not of this design, reported with Management's OK as #368. The new headings and rows use today's row, so they are right once #368 is fixed.
 - **No word or order number may break across lines**; order numbers in LTR isolates; the pill «معاد العميل في خطر» takes its own line.
 - **Not checked:** a real phone; a screen reader; the English dashboard and every undrawn state (words only, by the lean rule); the language and the list of Management's e-mails (`src/notify.js`); what happens to the blank and the production supplies a first maker holds when a job is sent to another maker (today's slip and stock rules; this design adds none); Context7 (unreachable). Chromium only; the dashboard pictures were measured from their pixels.
 
@@ -338,7 +338,7 @@ Buttons in a table row: at 360 each is 44 px; at 1366 they follow today's size a
 1. **The link shape `ebda3.me/j/…` is made up** in w07, w11 and w14. Recommendation: a short route with an unguessable token; your choice.
 2. **The grouped row's «افتح»** opens «عند المطابع والورش» filtered to that message: that list has no such filter today. Recommendation: a filter by the message's id, cleared by the chips.
 3. **How often the server checks for the alert e-mail.** Recommendation: every 10 minutes (red at 10 am is mailed by 10:10), plus at once on «مش هنلحق»; the stored "alert e-mail sent" mark per job keeps it to one. At switch-on, jobs already red get no e-mail.
-4. **Build the colours in one place** (grey, amber, red), so that Management's answer to question 48 (grey for a job just sent; waiting) can change grey without touching the rest.
+4. **Build the colours in one place** (grey, amber, red). Recommendation: one helper that every list, pill and chip asks, so a later change of a colour's rule touches one place.
 
 ### Decided, for information (not asked again)
 - Nothing tells the first printer or workshop when a job is moved; the card only reminds the person (`hj.alert.moveNote`), the site sends nothing and their link stops (ruling 6).
