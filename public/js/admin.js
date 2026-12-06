@@ -1025,8 +1025,35 @@
     const n = parseInt(String(hex || '#ffffff').slice(1), 16);
     return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 < 0.5;
   };
+  // ---------- #340 F3: finishes on the job card (the dashboard's build file, part a) ----------
+  const countWord = (base, n, more = {}) => t(`${base}.${n === 1 ? 'one' : n === 2 ? 'two' : n % 100 >= 3 && n % 100 <= 10 ? 'few' : 'many'}`, { n: POD.num(n), ...more });
+  /** The job card's pills for an item with finishes: «كارت أسود · من غير طباعة» on the black card, then the count of passes. */
+  function finishPills(item) {
+    const fj = item.finishJob;
+    if (!fj) return '';
+    const passes = fj.order.filter((x) => x.kind === 'pass').length;
+    return `${fj.black ? `<span class="pill" data-fin-black>${esc(t('job.blackcard'))}</span>` : ''}<span class="pill" data-fin-count>${esc(countWord('fj.count', passes))}</span>`;
+  }
+  /** One step of the order of work, in words. */
+  const workWord = (x) => (x.kind === 'print' ? t('job.order.print') : x.kind === 'lam' ? t('job.order.lam') : x.kind === 'cut' ? t(x.fold ? 'job.order.cutFold' : 'job.order.cut') : tr(x.name));
+  /**
+   * «ترتيب الشغل» and the finish files, per side: one numbered row per pass (its place in the order of work, the finish mark when the
+   * page has it, the full name, the file's whole name left to right, its coverage, «ماسك PDF» and «ماسك PNG»). Never folded.
+   */
+  function finishFilesCard(item) {
+    const fj = item.finishJob;
+    if (!fj) return '';
+    const mark = (pass) => (window.POD_FINISH_MARK && POD_FINISH_MARK.html ? POD_FINISH_MARK.html(pass, POD.lang) : '');
+    const sideName = (on) => tr(((item.sides || []).find((sd) => sd.id === on) || {}).name || on);
+    const order = `<div class="fin-order" data-fin-order><b class="small">${esc(t('job.order'))}</b><ol class="pass-lines">${fj.order.map((x) => `<li data-step="${esc(x.kind)}"${x.pass ? ` data-pass="${esc(x.pass)}"` : ''}><span class="pl-n">${esc(POD.num(x.n))}.</span>${x.pass ? mark(x.pass) : ''}<span>${esc(workWord(x))}</span></li>`).join('')}</ol></div>`;
+    const sides = [...new Set(fj.files.map((f) => f.on))];
+    const rows = sides.map((on) => `<div class="print-files-block fin-files" data-fin-files="${esc(on)}"><div class="small muted" style="font-weight:700;margin-bottom:2px">${esc(t('job.finFiles', { side: sideName(on) }))}</div><div class="small muted" style="margin-bottom:6px">${esc(t('job.finFiles.help'))}</div>
+      <ol class="pass-lines">${fj.files.filter((f) => f.on === on).map((f) => `<li data-fin-file="${esc(f.id)}"><span class="pl-n">${esc(POD.num(f.n || 0))}.</span>${mark(f.pass)}<span class="pl-body"><b>${esc(tr(f.name))}</b><span class="na-sku is-file" dir="ltr">${esc(f.file)}.pdf</span>${typeof f.cover === 'number' ? `<span class="muted small">${esc(t('job.finFile.cover', { pct: POD.num(Math.round(f.cover)), side: sideName(on) }))}</span>` : ''}</span>${can('files') ? `<span class="pl-acts"><button class="btn btn-sm btn-primary" type="button" data-download="${esc(f.printUrl)}?format=gloss-pdf">⬇ ${esc(t('fmt.mask-pdf'))}</button><button class="btn btn-sm" type="button" data-download="${esc(f.printUrl)}?format=png">⬇ ${esc(t('fmt.mask-png'))}</button></span>` : ''}</li>`).join('')}</ol></div>`).join('');
+    return `${order}${fj.black ? `<p class="notice small" data-fin-noprint>${esc(t('job.noPrint'))}</p>` : ''}${rows}`;
+  }
   function printFiles(item, s) {
     if (!can('files')) return '';
+    if (s && s.process === 'finish' && item.finishJob) return ''; // (#340 F3: a finish layer's files are in the finish files card)
     if (item.kind === 'book') {
       return `
         <div class="print-files-block"><div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(t('admin.bookFiles'))}</div><div class="print-files">
@@ -1308,6 +1335,7 @@
         <div class="field"><label>${esc(t('houses.files'))}</label>
           <div class="send-files">${sendFormats(item, job).map((f) => `<label class="check-chip"><input type="checkbox" data-send-format="${key}" value="${f}" ${st.formats.has(f) ? 'checked' : ''}> ${esc(sendFileWords(item, job, f))}</label>`).join('')}</div>
         </div>
+        ${sendFinishFiles(item, job, st)}
         ${dueAsked ? sendWithBlock(item, job, key, st, house) : ''}
         ${dueAsked ? `<div class="send-grid">
           <div class="field"><label for="send-due-${key}">${esc(t('houses.due'))}</label><input type="date" id="send-due-${key}" data-send-due="${key}" value="${esc(st.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday" data-send-custday>${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
@@ -1325,6 +1353,25 @@
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
+  }
+  /**
+   * #340 F3 (part a, point 4): the finish files of this send, a list with no ticks (each always goes: leaving one out is the
+   * mistake to prevent), each with its file's ending; then one count line «٧ ملفات هتتبعت: ملفين طباعة + ٥ ملفات تشطيب».
+   * A step of a work plan: its own sides' finishes only. '' without finishes.
+   */
+  function sendFinishFiles(item, job, st) {
+    const fj = item.finishJob;
+    if (!fj) return '';
+    const step = job && item.plan ? item.plan.steps.find((x) => x.id === job.step) : null;
+    const files = fj.files.filter((f) => !step || step.sides.includes(f.id));
+    if (!files.length) return '';
+    const prints = [...st.formats].filter((f) => sendFormats(item, job).includes(f)).length;
+    const total = prints + files.length;
+    const split = `${countWord('send.unit.print', prints)} + ${countWord('send.unit.fin', files.length)}`;
+    const count = total === 1 ? t('send.count.one') : total === 2 ? t('send.count.two') : countWord('send.count', total, { split });
+    return `<div class="field" data-send-fin><label>${esc(t('send.grp.finish'))}</label>
+      <ol class="pass-lines">${files.map((f) => `<li><span class="pl-n">${esc(POD.num(f.n || 0))}.</span>${window.POD_FINISH_MARK && POD_FINISH_MARK.html ? POD_FINISH_MARK.html(f.pass, POD.lang) : ''}<span class="pl-body"><b>${esc(tr(f.name))}</b><span class="na-sku is-file" dir="ltr">${esc(f.file.slice(f.file.lastIndexOf('_', f.file.lastIndexOf('_') - 1)))}</span></span></li>`).join('')}</ol>
+      <p class="small muted" data-send-count style="margin:4px 0 0">${esc(count)}</p></div>`;
   }
   /**
    * #373 (Management, 6 Dec 2026): a job's next steps (same part, in order, still to be sent) can be done at the same place:
@@ -3002,12 +3049,12 @@
     const many = shots.length > 4;
     const pages = many ? `<div class="na-pages"><button type="button" class="na-pages-cover" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="0" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))} (${esc(tr(shots[0].name))})"><img src="${esc(shots[0].previewUrl)}" alt=""><span class="cap">${zoomIcon}${esc(t('job.browse', { n: POD.num(shots.length) }))}</span></button>
       <div class="na-pages-grid" role="list">${shots.map((x, k) => `<button type="button" role="listitem" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(tr(x.name))}"><img src="${esc(x.previewUrl)}" alt="" loading="lazy"><span>${esc(POD.num(k + 1))}</span></button>`).join('')}</div></div>` : '';
-    const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
+    const files = (item.sides || []).map((x) => printFiles(item, x)).join('') + finishFilesCard(item) + previewFile(item);
     const c = item.customer || {};
     const sent = item.house || item.plan ? '' : sendHistory(item);
     const actions = mainActions(item, true);
     return `<header class="na-panel-head na-job-head">
-        <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${procTag(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
+        <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${jobPill(item)}${item.finishJob && item.finishJob.black ? '' : procTag(item)}${finishPills(item)}${orderTag(item)}${latePill(item)}${expressPill(item)}${samplePill(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>
         ${panelX()}
         <div class="na-job-sub"><span>${esc([item.orderNumber, t('admin.spec.itemOf', { i: item.position, n: item.of })].join(SEP()))}</span> <button class="link-btn" type="button" data-show-order="${esc(item.orderId)}" data-number="${esc(item.orderNumber)}">${esc(t('admin.showOrder'))}</button></div>
         ${pickAlone === item.id ? `<p class="na-note na-pick-alone" role="status" data-pick-alone>${tIsolated('pq.pick.alone', {}, { product: title })}</p>` : ''}
@@ -3042,7 +3089,7 @@
       <div class="na-pages-grid" role="list">${shots.map((x, k) => `<button type="button" role="listitem" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(tr(x.name))}"><img src="${esc(x.previewUrl)}" alt="" loading="lazy"><span>${esc(POD.num(k + 1))}</span></button>`).join('')}</div></div>`
       : `<div class="na-shot">${shots.map((x, k) => `<button type="button" data-zoom-open="${esc(JSON.stringify(urls))}" data-zoom-at="${k}" data-zoom-title="${esc(title)}" aria-label="${esc(t('job.enlargeAria'))}${shots.length > 1 ? ` (${esc(tr(x.name))})` : ''}"><img src="${esc(x.previewUrl)}" alt=""><span class="cap">${esc(t('job.enlarge'))}</span></button>`).join('')}</div>`) : '';
     const files = item.filesGone ? (can('files') ? `<p class="notice small" data-files-gone>${esc(t('admin.filesGoneBook'))}</p>` : '')
-      : (item.sides || []).map((x) => printFiles(item, x)).join('') + previewFile(item);
+      : (item.sides || []).map((x) => printFiles(item, x)).join('') + finishFilesCard(item) + previewFile(item);
     const sent = (item.sends || []).length ? sendHistory(item) : '';
     return `<header class="na-panel-head na-job-head">
         <div class="na-job-h"><h2 id="na-panel-h">${esc(title)}</h2> ${pill(item.status)}${procTag(item)}${giftPill(item)}${importBadge(item)}${piecesPill(item)}</div>

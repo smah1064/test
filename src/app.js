@@ -834,6 +834,13 @@ function adminItemBase(order, item, index, book) {
     ...(((getProduct(item.productId) || {}).model || {}).raised ? { raised: true } : {}),
     // The customer asked for one printed sample first (at checkout).
     sample: Boolean(item.sampleWanted || (item.approval && item.approval.sample)),
+    // (#340 F3: an item with finishes: its order of work and its finish files, as the printer's message names them.)
+    ...((w) => (w ? { finishJob: {
+      black: w.black,
+      order: w.steps.map((st) => ({ n: st.n, kind: st.kind, ...(st.pass ? { pass: st.pass, name: finishesMod.passName(st.pass) } : {}), ...(st.fold ? { fold: true } : {}) })),
+      files: (item.sides || []).filter((sd) => finishesMod.isFinishSide(sd)).map((sd) => ({ id: sd.id, on: sd.on, pass: sd.pass, n: (w.steps.find((st) => st.pass === sd.pass) || {}).n || null, name: finishesMod.passName(sd.pass), file: finishWork.fileBase(order.number, item, sd), ...(typeof sd.coveragePct === 'number' ? { cover: sd.coveragePct } : {}), printUrl: `/api/admin/files/${item.designId}/${sd.id}` }))
+        .sort((a, b) => (a.n || 99) - (b.n || 99) || String(a.on).localeCompare(String(b.on))),
+    } } : {}))(finishWork.workOf(item)),
     position: index + 1,
     of: order.items.length,
     // The order's progress and its shelf, on every row (owner's design, QA #42): how many of its items are finished.
