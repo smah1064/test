@@ -54,6 +54,10 @@
       ${ctx.edit ? `<button type="button" class="pr-x" data-pr-drop="${esc(p.id)}|${esc(x.houseId)}" aria-label="${esc(t('pr.dropAria', { what: label }))}">✕</button>` : ''}</span>`;
   }
 
+  /** (#340 F3 b4) The finishes a maker does for letterheads and folders: ticked under their own «تشطيبات» label. */
+  const isFin = (k) => (data.finishKinds || []).includes(k);
+  const kindChip = (k) => `<label class="check-chip"><input type="checkbox" data-pr-kind value="${esc(k)}"${S.form.kinds.has(k) ? ' checked' : ''}> ${esc(kindName(k))}</label>`;
+
   /** The form to add a place (one product, or the ticked ones), or change what one does. */
   function form() {
     const f = S.form;
@@ -71,7 +75,9 @@
       ${f.mode === 'edit' ? '' : `<label class="pr-lbl" for="pr-house">${esc(t('pr.f.who'))}</label>
       <select id="pr-house" data-pr-house><option value="">${esc(t('pr.f.pick'))}</option>${options.map((h) => `<option value="${esc(h.id)}"${h.id === f.houseId ? ' selected' : ''}>${esc(ctx.isolate(h.name))}</option>`).join('')}</select>`}
       ${f.mode === 'bulk-remove' ? '' : `<div class="pr-lbl">${esc(t(many ? 'pr.f.kindsMany' : 'pr.f.kinds'))}</div>
-      <div class="pr-kinds">${kinds.map((k) => `<label class="check-chip"><input type="checkbox" data-pr-kind value="${esc(k)}"${f.kinds.has(k) ? ' checked' : ''}> ${esc(kindName(k))}</label>`).join('')}</div>
+      <div class="pr-kinds">${kinds.filter((k) => !isFin(k)).map(kindChip).join('')}</div>
+      ${kinds.some(isFin) ? `<div class="pr-lbl small" data-pr-fin-lbl>${esc(t('pr.f.kindsFinish'))}</div>
+      <div class="pr-kinds" data-pr-fin-kinds>${kinds.filter(isFin).map(kindChip).join('')}</div>` : ''}
       <p class="muted small">${esc(t(many ? 'pr.f.kindsManyHelp' : 'pr.f.kindsHelp'))}</p>`}
       ${S.msg ? `<p class="notice warn small" data-pr-msg>${esc(S.msg)}</p>` : ''}
       <div class="row" style="gap:8px;flex-wrap:wrap">

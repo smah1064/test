@@ -10,10 +10,19 @@
  * Kept in the store as db.productPrinters = { [productId]: [{ houseId, kinds: ['dtf', 'embroidery'] }] }.
  */
 const { HOUSE_PROCESSES } = require('./finance');
+const finishes = require('./finishes');
 
-/** The kinds of work a product is made with: its methods (a T-shirt: DTG, DTF), and embroidery when offered. */
-function kindsOf(product) {
+/**
+ * The kinds of work a product is made with: its methods (a T-shirt: DTG, DTF), and embroidery when offered. With
+ * `finishes` on (#340 F3, part b point 4, «بتعمل إيه للمنتج ده»): the four finishes too, on the products that take them
+ * (letterheads and folders): per finish, never per foil colour.
+ */
+function kindsOf(product, { finishes: on = false } = {}) {
   if (!product) return [];
+  const base = baseKinds(product);
+  return on && finishes.config(product.id) ? [...base, ...finishes.KINDS] : base;
+}
+function baseKinds(product) {
   const list = [...(Array.isArray(product.methods) && product.methods.length ? product.methods : [product.process]), ...(product.embroidery ? ['embroidery'] : [])];
   // (No printing in house, #240: a DTF transfer is pressed on at a workshop: «كبس» is a kind of work for it too.)
   if (list.map((k) => String(k).toLowerCase()).includes('dtf')) list.push('press');
@@ -27,18 +36,20 @@ const listOf = (db, productId) => ((db && db.productPrinters) || {})[productId] 
  * A list as sent for one product: each place once, each with at least one of the product's kinds. Returns
  * { list } or { error }.
  */
-function clean(list, product, houseIds) {
+function clean(list, product, houseIds, opts = {}) {
   if (!Array.isArray(list) || list.length > 30) return { error: 'badPrinters' };
-  const kinds = kindsOf(product);
+  const kinds = kindsOf(product, opts);
+  const base = baseKinds(product);
   const seen = new Set();
   const out = [];
   for (const x of list) {
     const houseId = x && typeof x.houseId === 'string' ? x.houseId : '';
     if (!houseId || !houseIds.has(houseId) || seen.has(houseId)) return { error: 'badPrinters' };
     seen.add(houseId);
-    const ks = Array.isArray(x.kinds) ? [...new Set(x.kinds.map((k) => String(k).toLowerCase()))] : [];
+    // (Finishes switched off: a finish ticked while they were on is left out, never refused.)
+    const ks = Array.isArray(x.kinds) ? [...new Set(x.kinds.map((k) => String(k).toLowerCase()))].filter((k) => opts.finishes || !finishes.KINDS.includes(k)) : [];
     // (A product made one way only: that way, without asking.)
-    const use = ks.length ? ks : kinds.length === 1 ? kinds : [];
+    const use = ks.length ? ks : base.length === 1 ? base : [];
     if (!use.length || !use.every((k) => kinds.includes(k))) return { error: 'badKinds' };
     out.push({ houseId, kinds: use });
   }

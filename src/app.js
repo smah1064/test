@@ -12983,9 +12983,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // Archived products only while a house is still set for them.
       products: adminProductList(new Set([...Object.keys(productHouses()), ...Object.keys(lists)])).map((p) => {
         const full = getProduct(p.id);
-        return { ...p, kinds: printers.kindsOf(full), photo: full ? productPhoto(full) : null, sku: full ? (skus.numbersOf(store.db, full) || {}).n || null : null };
+        return { ...p, kinds: printers.kindsOf(full, { finishes: finishesOn }), photo: full ? productPhoto(full) : null, sku: full ? (skus.numbersOf(store.db, full) || {}).n || null : null };
       }),
-      kindNames: Object.fromEntries(finance.HOUSE_PROCESSES.map((k) => [k, dispatch.METHOD_NAMES[k] || { en: k, ar: k }])),
+      kindNames: Object.fromEntries([...finance.HOUSE_PROCESSES.map((k) => [k, dispatch.METHOD_NAMES[k] || { en: k, ar: k }]), ...(finishesOn ? finishesMod.KINDS.map((k) => [k, finishesMod.KIND_NAMES[k]]) : [])]),
+      finishKinds: finishesOn ? finishesMod.KINDS : [], // (#340 F3 b4: shown under their own «تشطيبات» label)
       categories: CATEGORIES,
       email: notify.emailReady(),
     });
@@ -12995,7 +12996,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const product = getProduct(req.params.productId);
     if (!product) throw new HttpError(400, 'unknownProduct');
     printersOnce();
-    const { list, error } = printers.clean((req.body || {}).printers, product, new Set(houses().map((h) => h.id)));
+    const { list, error } = printers.clean((req.body || {}).printers, product, new Set(houses().map((h) => h.id)), { finishes: finishesOn });
     if (error) throw new HttpError(400, error);
     store.mutate((db) => {
       db.productPrinters ||= {};
@@ -13026,8 +13027,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const p of list) {
         const cur = (db.productPrinters[p.id] || []).filter((x) => x.houseId !== houseId);
         if (add) {
-          const own = printers.kindsOf(p);
-          const want = Array.isArray(add.kinds) && add.kinds.length ? add.kinds.map((k) => String(k).toLowerCase()).filter((k) => own.includes(k)) : own;
+          const own = printers.kindsOf(p, { finishes: finishesOn });
+          const want = Array.isArray(add.kinds) && add.kinds.length ? add.kinds.map((k) => String(k).toLowerCase()).filter((k) => own.includes(k)) : printers.kindsOf(p); // (none ticked: its own ways of making it, never a finish)
           if (!want.length) { skipped.push(p.id); if (cur.length) db.productPrinters[p.id] = [...(db.productPrinters[p.id] || [])]; continue; }
           db.productPrinters[p.id] = [...cur, { houseId, kinds: want }];
         } else if (cur.length) db.productPrinters[p.id] = cur;
@@ -13052,7 +13053,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const job = plan && req.query.job ? plan.jobs.find((j) => j.id === req.query.job) : null;
     if (req.query.job && !job) throw new HttpError(404, 'jobNotFound');
     const step = job ? plan.steps.find((x) => x.id === job.step) : null;
-    const kinds = step ? [step.process] : dispatch.processesOf(item);
+    // (#340 F3, part a point 4: an item with finishes goes to a maker that does all of its work: the printing (none on the black
+    // card) and each of its finishes, per finish, never per foil colour.)
+    const finKinds = [...new Set(finishWork.passesOf(item).map((p) => (finishesMod.parsePass(p) || {}).kind).filter(Boolean))];
+    const kinds = step ? [step.process] : [...(finKinds.length && finishWork.isBlack(item) ? [] : dispatch.processesOf(item)), ...finKinds];
     const can = printers.forKinds(store.db, item.productId, kinds);
     const rec = houseRecords();
     const choices = can.map((x) => ({ x, h: findHouse(x.houseId) })).filter((c) => c.h).map(({ x, h }) => {

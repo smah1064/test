@@ -93,6 +93,7 @@ Object.assign(window.POD_STRINGS, {
   'pr.f.kinds': ['What it does for this product', 'بتعمل إيه للمنتج ده'],
   'pr.f.kindsMany': ['What it does for them', 'بتعمل إيه ليهم'],
   'pr.f.kindsHelp': ['Only the work this product is made with is offered.', 'بيظهر بس الشغل اللي المنتج ده بيتعمل بيه.'],
+  'pr.f.kindsFinish': ['Finishes', 'تشطيبات'], // (#340 F3 b4: the four finishes, letterheads and folders only)
   'pr.f.kindsManyHelp': ['Each product keeps only the work it is made with.', 'كل منتج بياخد بس الشغل اللي هو بيتعمل بيه.'],
   'pr.f.save': ['Add', 'ضيف'],
   'pr.f.saveEdit': ['Save', 'احفظ'],

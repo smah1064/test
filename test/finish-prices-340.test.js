@@ -107,3 +107,61 @@ test('the finish price list: kept per maker, checked, the colour line wins over 
     assert.strictEqual(job.priced, false, 'a finish without a price: the job waits for its price');
   } finally { s.stop(); }
 });
+
+// #340 F3 (file 1, part b point 4 and part a point 4): «بتعمل إيه للمنتج ده» takes the four finishes on letterheads and folders
+// (per finish, never per foil colour), only while finishes are on; «لمين؟» lists the makers that do all of an item's work (the
+// printing and each of its finishes; a black card has no printing), the others line the ones that don't.
+test('the makers per product: the four finish ticks on letterheads and folders; «لمين؟» lists who does all of the work', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    const nour = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
+    const foil = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'ورشة البصمة', whatsapp: '01112223355' })).json;
+    const pr = (await admin(s.base, '/api/admin/houses')).json;
+    let r;
+    const lh = pr.products.find((p) => p.id === 'letterhead');
+    assert.deepStrictEqual(lh.kinds, ['paper', 'spotuv', 'raisedgloss', 'raisedfoil', 'hotfoil']);
+    assert.deepStrictEqual(pr.finishKinds, ['spotuv', 'raisedgloss', 'raisedfoil', 'hotfoil']);
+    assert.strictEqual(pr.kindNames.hotfoil.ar, 'بصمة فويل');
+    const biz = pr.products.find((p) => p.id === 'bizcards');
+    if (biz) assert.ok(!biz.kinds.includes('spotuv'), 'no finishes on business cards');
+    // Refused: a finish on a product without finishes; a foil colour is not a kind.
+    if (biz) assert.strictEqual((await admin(s.base, '/api/admin/product-printers/bizcards', 'PUT', { printers: [{ houseId: nour.id, kinds: ['paper', 'spotuv'] }] })).json.code, 'badKinds');
+    assert.strictEqual((await admin(s.base, '/api/admin/product-printers/letterhead', 'PUT', { printers: [{ houseId: nour.id, kinds: ['paper', 'hotfoil-gold'] }] })).json.code, 'badKinds');
+    // Al Nour prints and does flat gloss; the foil workshop does hot foil only.
+    r = await admin(s.base, '/api/admin/product-printers/letterhead', 'PUT', { printers: [{ houseId: nour.id, kinds: ['paper', 'spotuv'] }, { houseId: foil.id, kinds: ['hotfoil'] }] });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    const order = async (design) => {
+      const d = await s.make(design);
+      const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
+      return (await (await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total })).json()).items[0].id;
+    };
+    // Flat gloss only: Al Nour does all of it.
+    let who = (await admin(s.base, `/api/admin/items/${await order(letterhead(['spotuv']))}/printers`)).json;
+    assert.deepStrictEqual(who.kinds, ['paper', 'spotuv']);
+    assert.deepStrictEqual(who.choices.map((c) => c.id), [nour.id]);
+    assert.deepStrictEqual(who.others.map((c) => c.id), [foil.id]);
+    // Flat gloss + hot foil gold and silver (one kind, «بصمة فويل»): nobody does all of it; both are in the others line.
+    who = (await admin(s.base, `/api/admin/items/${await order(letterhead(['spotuv', 'hotfoil-gold', 'hotfoil-silver']))}/printers`)).json;
+    assert.deepStrictEqual(who.kinds, ['paper', 'spotuv', 'hotfoil']);
+    assert.deepStrictEqual(who.choices, []);
+    assert.deepStrictEqual(who.others.map((c) => c.id).sort(), [nour.id, foil.id].sort());
+    // A letterhead without finishes: printing only, as before.
+    who = (await admin(s.base, `/api/admin/items/${await order(letterhead([]))}/printers`)).json;
+    assert.deepStrictEqual(who.kinds, ['paper']);
+    assert.deepStrictEqual(who.choices.map((c) => c.id), [nour.id]);
+  } finally { s.stop(); }
+});
+
+test('the makers per product with finishes switched off: no finish ticks, and a finish ticked before is left out on saving', { timeout: 120000 }, async () => {
+  const s = await start({ finishes: false });
+  try {
+    const nour = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
+    const pr = (await admin(s.base, '/api/admin/houses')).json;
+    assert.deepStrictEqual(pr.products.find((p) => p.id === 'letterhead').kinds, ['paper']);
+    assert.deepStrictEqual(pr.finishKinds, []);
+    assert.ok(!('spotuv' in pr.kindNames));
+    const r = await admin(s.base, '/api/admin/product-printers/letterhead', 'PUT', { printers: [{ houseId: nour.id, kinds: ['paper', 'spotuv'] }] });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    assert.deepStrictEqual(r.json.printers.letterhead, [{ houseId: nour.id, kinds: ['paper'] }]);
+  } finally { s.stop(); }
+});
