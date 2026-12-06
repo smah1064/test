@@ -2,9 +2,9 @@
 
 /**
  * #360: iPhone photos (HEIC) are decoded in a worker thread (src/heic-thread.js), one at a time, so the shop keeps
- * answering everyone else meanwhile. A decode that runs past `timeoutMs` ends the thread (a new one starts for the next
+ * answering everyone else meanwhile. A decode that runs past `timeoutMs` (30 s) ends the thread (a new one starts for the next
  * photo). `heicSize` reads the photo's size from the file before decoding, so a photo far bigger than any iPhone's is
- * refused without decoding it. An idle thread ends after 20 s, so the decoder's memory is given back (#365).
+ * refused without decoding it. The thread ends after each photo, so the decoder's memory is given back (#365).
  */
 const path = require('path');
 const { Worker } = require('worker_threads');
@@ -13,40 +13,35 @@ let worker = null;
 let nextId = 1;
 const waiting = new Map(); // id -> { resolve, reject, timer }
 
-// (#365: the decoder's memory never shrinks while its thread lives, ~0.5 GB after a 24 MP photo. An idle thread is ended
-// after IDLE_MS, which gives all of it back; the next photo starts a new one, about 0.2 s.)
-const IDLE_MS = 20000;
-let idleTimer = null;
-function idleSoon() {
-  clearTimeout(idleTimer);
-  idleTimer = setTimeout(() => { if (!waiting.size) stop(); }, IDLE_MS);
-  idleTimer.unref();
-}
-
 function start() {
-  worker = new Worker(path.join(__dirname, 'heic-thread.js'));
-  worker.unref();
-  worker.on('message', ({ id, ok, jpeg, error }) => {
+  const me = new Worker(path.join(__dirname, 'heic-thread.js'));
+  worker = me;
+  me.unref();
+  me.on('message', ({ id, ok, jpeg, error }) => {
     const w = waiting.get(id);
     if (!w) return;
     waiting.delete(id);
     clearTimeout(w.timer);
     if (ok) w.resolve(Buffer.from(jpeg));
     else w.reject(new Error(error || 'heic'));
-    if (!waiting.size && worker) { worker.unref(); idleSoon(); } // (idle: it never keeps the shop, or a test, from closing)
+    // (#365, Management 6 Dec: the decoder's memory (WebAssembly) never shrinks while its thread lives, so the thread is
+    // thrown away after each photo and all of it is given back; the next photo starts a new one, about 0.2 s.)
+    if (!waiting.size) stop();
   });
+  // (A thread that crashed fails the photos waiting on it; one that was ended on purpose, after its photo, says nothing:
+  // the next photo's thread may already be running.)
   const fail = (e) => {
+    if (worker !== me) return;
     for (const [, w] of waiting) { clearTimeout(w.timer); w.reject(e instanceof Error ? e : new Error('heic worker stopped')); }
     waiting.clear();
     worker = null;
   };
-  worker.on('error', fail);
-  worker.on('exit', () => fail(new Error('heic worker stopped')));
+  me.on('error', fail);
+  me.on('exit', () => fail(new Error('heic worker stopped')));
 }
 
 /** The JPEG of a HEIC photo, decoded off the shop's thread. */
-function convert(buffer, { timeoutMs = 60000 } = {}) {
-  clearTimeout(idleTimer);
+function convert(buffer, { timeoutMs = 30000 } = {}) {
   if (!worker) start();
   const id = nextId++;
   return new Promise((resolve, reject) => {
@@ -110,7 +105,6 @@ function heicSize(buf) {
 }
 
 function stop() {
-  clearTimeout(idleTimer);
   if (worker) { const w = worker; worker = null; return w.terminate(); }
   return Promise.resolve();
 }

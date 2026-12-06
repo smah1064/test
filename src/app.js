@@ -2846,16 +2846,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   app.post('/api/images/heic-to-jpeg', express.raw({ type: ['image/heic', 'image/heif', 'application/octet-stream'], limit: '25mb' }), async (req, res, next) => {
     try {
       const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-      if (!isHeic(buf)) { console.warn('[heic] not a HEIC:', buf.length ? buf.toString('latin1', 4, 12).replace(/[^\x20-\x7e]/g, '?') : 'empty', `(${Math.round(buf.length / 1024)} KB, ${req.get('content-type') || '-'})`); throw new HttpError(400, 'heicBad'); }
+      if (!buf.length) { console.warn('[heic] not a HEIC: empty', `(${req.get('content-type') || '-'})`); throw new HttpError(400, 'heicBad'); }
+      // (#365: every non-empty try counts, a HEIC or not.)
       rateLimit(req, 'heic');
       rateLimit(req, 'heicAll', '*');
+      if (!isHeic(buf)) { console.warn('[heic] not a HEIC:', buf.toString('latin1', 4, 12).replace(/[^\x20-\x7e]/g, '?'), `(${Math.round(buf.length / 1024)} KB, ${req.get('content-type') || '-'})`); throw new HttpError(400, 'heicBad'); }
       // (#360: a photo far bigger than any iPhone's, 48 MP, is refused before it is decoded.)
       const size = heicWorker().heicSize(buf);
       // (#365: up to 50 MP, so every iPhone photo passes, the 48 MP mode too (8064 × 6048); a file declaring more, or no
       // size at all, is refused before it is decoded: a 58 KB file can declare 16000 × 16000 and cost 1.2 GB.)
       if (!size || size.w * size.h > 50e6) { console.warn('[heic] refused before decoding:', size ? `${size.w}×${size.h}` : 'no size declared', `(${Math.round(buf.length / 1024)} KB)`); throw new HttpError(400, 'heicBad'); }
       const job = heicChain.then(async () => {
-        const jpeg = await heicWorker().convert(buf);
+        const jpeg = await heicWorker().convert(buf, { timeoutMs: 30000 });
         return sharp()(Buffer.from(jpeg)).rotate().resize({ width: 4096, height: 4096, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
       });
       heicChain = job.catch(() => {});

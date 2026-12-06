@@ -16,7 +16,7 @@ let base;
 let dataDir;
 test.before(async () => {
   dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-heic-'));
-  const app = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, captcha: null, limits: { heic: [{ max: 3, ms: 60e3 }] } });
+  const app = createApp({ dataDir, adminPassword: 'secret', cleanupEvery: 0, captcha: null, limits: { heic: [{ max: 4, ms: 60e3 }] } });
   await new Promise((resolve) => { server = app.listen(0, resolve); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
@@ -44,7 +44,7 @@ test('a HEIC photo comes back as a JPEG; not kept; anything else refused; limite
   assert.match((await bad.json()).error, /iPhone|الآيفون/);
   const fake = Buffer.concat([heic.subarray(0, 32), Buffer.alloc(2000, 7)]);
   assert.strictEqual((await send(fake)).status, 400, 'a broken HEIC is refused, not a crash');
-  // The limit (3 in this test; the empty body is refused before it counts).
+  // The limit (4 in this test: two photos, the PNG and the broken one, #365; the empty body is refused before it counts).
   assert.strictEqual((await send(Buffer.alloc(0))).status, 400);
   assert.strictEqual((await send(heic)).status, 429);
   assert.deepStrictEqual(fs.readdirSync(dataDir).filter((f) => /\.(jpe?g|heic)$/i.test(f)), [], 'nothing kept');
