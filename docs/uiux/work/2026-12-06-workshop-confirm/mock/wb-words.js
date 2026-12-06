@@ -512,9 +512,17 @@ window.WB_WORDS = {
   "Call them",
   "كلّمهم"
  ],
- "hj.alert.theirOwn": [
-  "They have a red job: {reason}",
-  "عندهم شغلانة حمرا: {reason}"
+ "hj.alert.theirOwn.noAnswer": [
+  "No answer on another job",
+  "مردّوش على شغلانة تانية"
+ ],
+ "hj.alert.theirOwn.cant": [
+  "Can't make another job in time ({reason})",
+  "مش هيلحقوا شغلانة تانية ({reason})"
+ ],
+ "hj.alert.theirOwn.customer": [
+  "Another job puts a customer's day at risk",
+  "شغلانة تانية معاد العميل فيها في خطر"
  ],
  "hj.alert.moveNote": [
   "Call the first printer or workshop before you send: the site doesn't tell them, and their link stops. Ask them to send back our blank and production supplies.",

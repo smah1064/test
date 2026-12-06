@@ -60,7 +60,7 @@ window.WB = (() => {
     const amber = D.JOBS.filter((j) => D.STATE[j.itemId].tone === 'amber').length;
     const red = D.JOBS.filter((j) => D.STATE[j.itemId].tone === 'red').length;
     const noNews = D.JOBS.filter((j) => D.STATE[j.itemId].tone === 'noNews').length;
-    const tile = root.querySelector('.hj-tile.amber'); if (tile) { tile.classList.remove('amber'); tile.querySelector('b').textContent = num(grey); }
+    const tile = root.querySelector('.hj-tile.amber'); if (tile) { tile.classList.remove('amber'); }
     const chips = root.querySelector('[data-hj-chips]');
     const sentChip = chips.querySelector('[data-hj-chip="sent"]'); if (sentChip) sentChip.innerHTML = `${esc(t('hj.chip.sent'))} <span class="hj-n">(${esc(num(grey))})</span>`;
     const mk = (text) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'na-chip'; b.setAttribute('data-d', ''); b.textContent = text; return b; };
@@ -101,16 +101,14 @@ window.WB = (() => {
   // ---- the job card (w08) ----
   const byTags = (by, h) => (by ? `<span class="wb-by">${by === 'house' ? tag('grey', 'building', w('hj.by.house', { house: h })) : tag('grey', 'team', w('hj.by.team'))}</span>` : '');
   const li = (cls, text, iso, by, h) => `<li class="${cls}"><span dir="auto">${esc(text)}</span><small>${esc(whenOf(iso))}${byTags(by, h)}</small></li>`;
-  const liRed = (text, extra) => `<li class="now wb-redline"><span dir="auto">${esc(text)}</span>${extra ? `<small>${extra}</small>` : ''}</li>`;
+  const liRed = (text, extra, lines = []) => `<li class="now wb-redline"><span dir="auto">${esc(text)}</span>${extra ? `<small>${extra}</small>` : ''}${lines.map((x) => `<span class="wb-under" dir="auto">${esc(x)}</span>`).join('')}</li>`;
   const LOGS = {
     J5: (j, h) => [
       li('done', t('hj.log.sent', { house: h, channel: t('hj.ch.whatsapp') }), '2026-12-06T09:15:00Z', 'team', h),
       li('', w('hj.log.opened', { house: h }), '2026-12-07T07:05:00Z', null, h),
       li('done', t('hj.log.step.received', { house: h }), '2026-12-07T10:20:00Z', 'team', h),
       li('done', t('hj.log.step.working', { house: h }), '2026-12-07T13:00:00Z', 'house', h),
-      liRed(w('hj.log.cant', { house: h, reason: w('wk.cant.r4') }), `${esc(whenOf('2026-12-08T06:40:00Z'))}${byTags('house', h)}`),
-      liRed(w('hj.alert.theirDay', { day: dayOf('2026-12-12') })),
-      liRed(w('hj.mgmtTold'))
+      liRed(w('hj.log.cant', { house: h, reason: w('wk.cant.r4') }), `${esc(whenOf('2026-12-08T06:40:00Z'))}${byTags('house', h)}`, [w('hj.alert.theirDay', { day: dayOf('2026-12-12') }), w('hj.mgmtTold')])
     ],
     J10: (j, h) => [
       li('done', t('hj.log.sent', { house: h, channel: t('hj.ch.whatsapp') }), '2026-12-08T07:30:00Z', 'team', h),
@@ -172,13 +170,13 @@ window.WB = (() => {
   // The maker cards (ds.md 5.6), outside the send panel
   const SUG = {
     amal: { name: 'مطبعة الأمل', out: 5, onTime: 92, avg: 2.1, unit: 18 },
-    badr: { name: 'ورشة البدر', out: 2, onTime: 85, avg: 2.8, unit: 21, own: () => `${w('hj.red.cant')}: ${w('wk.cant.r4')}` },
-    shorouk: { name: 'مطبعة الشروق السريع', out: 1, onTime: 80, avg: 3.2, unit: null, own: () => w('hj.red.noAnswer') }
+    badr: { name: 'ورشة البدر', out: 2, onTime: 85, avg: 2.8, unit: 21, own: () => w('hj.alert.theirOwn.cant', { reason: w('wk.cant.r4') }) },
+    shorouk: { name: 'مطبعة الشروق السريع', out: 1, onTime: 80, avg: 3.2, unit: null, own: () => w('hj.alert.theirOwn.noAnswer') }
   };
   function sugCard(s, j, first) {
     const m = P().money;
     const price = s.unit && j.itemId === 'J1' ? `<div><small>${esc(t('pr.s.price'))}</small><b>${esc(m(s.unit * j.pieces))}</b><i>${esc(num(j.pieces))} × ${esc(m(s.unit))}</i></div>` : `<div><small>${esc(t('pr.s.price'))}</small><b>—</b><i>${esc(t('pr.s.noPrice'))}</i></div>`;
-    const own = s.own ? `<div class="wb-own">${tag('red', 'alert', w('hj.alert.theirOwn', { reason: s.own() }))}</div>` : '';
+    const own = s.own ? `<div class="wb-own">${tag('red', 'alert', s.own())}</div>` : '';
     return `<div class="wb-sc" data-d><div class="wb-sc-h"><bdi>${esc(s.name)}</bdi></div>${own}
       <div class="wb-sc-g">${price}<div><small>${esc(t('pr.s.out'))}</small><b>${esc(P().plural('pr.s.jobs', s.out))}</b></div>
       <div><small>${esc(t('pr.s.onTime'))}</small><b>${esc(num(s.onTime))}٪</b></div><div><small>&nbsp;</small><b>${esc(avgTxt(s.avg))}</b></div></div>
@@ -194,7 +192,7 @@ window.WB = (() => {
       [t('hj.d.order'), `${order(j)}${SEP}${esc(pTxt(j))}${SEP}${esc(qty(j))}`],
       [t('hj.d.due'), esc(dayOf(j.house.due))]
     ];
-    facts.push([t('hj.d.customer'), `${esc(dayOf(j.deliverBy))}${s.customer ? ' ' + tag('red', 'alert', w('hj.red.customer')) : ''}`]);
+    facts.push([t('hj.d.customer'), `${esc(dayOf(j.deliverBy))}${s.customer ? `<div style="margin-top:6px">${tag('red', 'alert', w('hj.red.customer'))}</div>` : ''}`]);
     const why = s.reason === 'cant' ? `<p class="wb-line" data-d><b>${esc(w('hj.alert.reason', { reason: w('wk.cant.r4') }))}</b><br>${esc(w('hj.alert.theirDay', { day: dayOf(s.theirDay) }))}</p>` : '';
     const sugg = (SUGS[id] || []).map((k, i) => sugCard(SUG[k], j, i === 0)).join('');
     const hasWa = !!j.house.houseId && D.HOUSES.find((x) => x.id === j.house.houseId).whatsapp;

@@ -74,3 +74,12 @@
 .wb-own { display: flex; }
 .wb-alert .na-note { margin: 0; }
 @media (min-width: 700px) { #tab-housejobs .hj-act .btn[data-d] { white-space: nowrap; } }
+
+/* Round 4: one mark for «مش هنلحق» with its lines under it; the reminder on one line with a narrow «افتح» beside it at 360 */
+.hj-tl li.wb-redline .wb-under { display: block; margin-top: 4px; font-weight: 700; }
+@media (max-width: 699px) {
+  #tab-housejobs .hj-act:has(.hj-wa) { display: flex; gap: 8px; align-items: stretch; }
+  #tab-housejobs .hj-act:has(.hj-wa) .btn[data-d] { width: auto; margin-top: 0; }
+  #tab-housejobs .hj-act:has(.hj-wa) .hj-wa { flex: 1 1 auto; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
+  #tab-housejobs .hj-act:has(.hj-wa) .btn:not(.hj-wa) { flex: 0 0 auto; padding-inline: 14px; }
+}

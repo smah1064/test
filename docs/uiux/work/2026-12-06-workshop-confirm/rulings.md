@@ -105,3 +105,17 @@ One round: the UX designer first, then the two UI designers. No second final rev
 3. No news is counted in full working days; J11 joins the sample so the list has two rows. Stands.
 Moving a job: sending it to another printer or workshop is today's own move (the first trip is kept as moved and its
 link stops); the site tells the first one nothing. The design adds only the one-line note on the card. Told on the sheet.
+
+## Ruling 7 (chief of staff, 6 Dec 2026, 04:24 Cairo time): after my look at the review round's pictures
+
+The workshop's page (lot `wa-`) is final. The dashboard (lot `wb-`) gets a last small pass, no new review:
+- a) The tile «لسه ما أكدوش الاستلام» keeps today's meaning: every job with no confirmation yet, whatever its colour
+  (5 in the sample: J10, J2, J8, J9, J1). The chips split them; the tile does not shrink to the grey ones.
+- b) The warning on a suggestion says what is wrong, not a colour («شغلانة حمرا» is our word, not the reader's): the UX
+  designer rewords `hj.alert.theirOwn`.
+- c) w10: the pill «معاد العميل في خطر» is never squeezed onto two lines: it takes its own line.
+- d) w13 at 360: the reminder button's label stays on one line, as in w09 («افتح» narrow beside it).
+- e) w08: «مش هنلحق» is one event on the timeline: one mark, with its lines under it (the reason, the day they gave,
+  «الإدارة اتبلّغت»), not three marks.
+- f) Accepted as drawn: no «كلّمهم» for an e-mail-only printer or workshop; no price where its list has none; the third
+  new chip partly off the screen at 360 (the row scrolls, as today); a fraction takes the singular («متوسط ٢٫١ يوم»).

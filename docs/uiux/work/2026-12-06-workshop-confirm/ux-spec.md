@@ -93,7 +93,7 @@ at once (alert, e-mail) and shows the reason and the day they gave on its own li
 2. «اليوم» (Management only) shows a red card at the top, under the heading «محتاج منك دلوقتي»: what happened, the customer's day, the job. «مفيش حاجة مستنية قرارك» does not show while an alert is on the page.
 3. The card suggests up to three other printers or workshops that make this product's kind of work (#143), each
    with price, jobs out now, on-time %. «ابعتها هناك» opens today's send panel with that maker chosen; the agreed day
-   is typed, never filled in. «سيبها عند {house}» keeps it and records that Management chose to wait. **Suggestion rule (ruling 5, issue 3):** a maker that has a red job of its own is never hidden (Management decides), but it comes last, carries its red pill with the reason (`hj.alert.theirOwn`), and its button is plain, never the primary one. The primary button is on the first maker without a red job.
+   is typed, never filled in. «سيبها عند {house}» keeps it and records that Management chose to wait. **Suggestion rule (ruling 5, issue 3):** a maker that has a red job of its own is never hidden (Management decides), but it comes last, carries a warning pill that says what is wrong in plain words (`hj.alert.theirOwn.noAnswer`, `.cant`, `.customer`), and its button is plain, never the primary one. The primary button is on the first maker without a red job.
 4. **What «ابعتها هناك» does (ruling 5, issue 18).** Read in the code: today there is no separate call-off of a job that is at a maker; sending it to another maker is the move: the first trip is kept as «moved», the new one starts, the first maker's link stops. Nothing is sent to the first maker by the site, and I did not read what happens to blanks or production supplies they hold. The sheet says it in two short sentences (`hj.alert.moveNote`): call the first printer or workshop before sending (the site doesn't tell them), their link stops, and ask them to send back our blank and production supplies. Nothing about who pays (an existing rule, not this screen's).
 
 ## 4. States, in words
@@ -134,6 +134,7 @@ at once (alert, e-mail) and shows the reason and the day they gave on its own li
 | Opened, no tap | A grey line «{house} فتحوا اللينك {time}» (grey, not the amber "now" step; so Operations knows it reached them). |
 | Their ready day | «هتبقى جاهزة يوم {day}» (`hj.log.theirDay`), only a day on or before the agreed day, on its own line beside the agreed day. |
 | «مش هنلحق» | Red lines: the reason, and **a separate line** for the day they gave with the words of `hj.alert.theirDay` («ممكن تبقى جاهزة عندهم {day}»), never «هتبقى جاهزة يوم»; «الإدارة اتبلّغت». |
+| «مش هنلحق» as one event | One mark on the timeline, with its lines under it (the reason, the day they gave, «الإدارة اتبلّغت»), not three marks (ruling 7 e). |
 | Undo | «{house} رجّعوا الخطوة». |
 | Sample photo from them | «{house} بعتوا صورة أول قطعة» (`hj.log.houseSamplePhoto`) with the photo and today's «سليمة / لأ» check. Today's team button «ضيف صورة العينة» (`hj.sample.add`) names the same photo: the dashboard keeps today's «العينة», the workshop's page says «صورة أول قطعة». |
 | Link ended | Line when the job came back or moved: «اللينك اتقفل». |
@@ -149,7 +150,8 @@ at once (alert, e-mail) and shows the reason and the day they gave on its own li
 | «اليوم», Management | Not the full list. The alerts «محتاجاك» sit under «محتاج منك دلوقتي» (nothing under «مفيش حاجة مستنية قرارك» while one is there). Late-to-confirm and no-news are two counted rows in «شغل الفريق» (today's pattern there), each opening its list in «عند المطابع والورش» through the chips «فات معاد التأكيد» and «من غير أخبار»: `hj.mgr.late`, `hj.mgr.nonews`. The list headings on Operations' «اليوم» lead the same way. |
 | Empty amber | The line is not shown (no "0" noise). |
 | «عند المطابع والورش» | Same pills on the rows (grey inside the time, amber after, red as decided). **Chips, right after today's «متأخر» and in this order:** «فات معاد التأكيد ({n})» (`hj.chip.pastConfirm`: amber jobs), «محتاجين الإدارة ({n})» (`hj.chip.needsMgmt`: red jobs, all three causes), «من غير أخبار ({n})» (`hj.chip.noNews`: the no-news list), then today's «مستني تأكيد» (`hj.chip.sent`: **grey jobs only**, inside the time, no tap yet) and the rest as today. A job is in exactly one of grey, amber, red; «متأخر» keeps today's meaning (past the agreed day). At 360 the new chips come first in the scrolling row so they are on the screen. **Legend:** today's «الأحمر = عدّى المعاد» is replaced by `hj.legend.colours`. |
-| The «الإنتاج» queue | Read in the code: yes, the «الإنتاج» queue's group «عند المطابع والورش» lists jobs at a printer or workshop as item cards, with today's late tag only. Recommendation, for the build: the same grey, amber and red pill on those cards (same words, no new picture). Needs the chief's ruling. |
+| The «الإنتاج» queue | Read in the code: yes, the «الإنتاج» queue's group «عند المطابع والورش» lists jobs at a printer or workshop as item cards, with today's late tag only. Decided (ruling 6): those cards get the same grey, amber and red pill (same words); no new picture, the build note says it. |
+| Tile «لسه ما أكدوش الاستلام» | Keeps today's meaning (ruling 7 a): every job with no confirmation yet, whatever its colour (5 in the sample: J10, J2, J8, J9, J1). The chips split them; the tile does not shrink to the grey ones. |
 | Loading / error | «بنجيب الشغلانات…» / «الشغلانات ماجتش. جرّب تاني.» |
 | Nothing allowed | A role without production sees none of it (as today). |
 | Biggest case | 60 jobs out at once, 15 amber: the card shows the 5 oldest, then «شوف الباقي ({n})»; amber of one message is one row. |
@@ -167,7 +169,7 @@ at once (alert, e-mail) and shows the reason and the day they gave on its own li
 - **Card (top of «اليوم», Management only):** red edge and word "needs you"; title by cause («محتاجاك»: `hj.alert.needsYou`); the job (maker, order
   number, product, quantity); the agreed day and the customer's day on their own lines; for «مش هنلحق»: the reason and, on **its own line** with `hj.alert.theirDay`, the day they gave (never «هتبقى جاهزة يوم»); then «انقلها لمطبعة أو ورشة تانية»: up to three suggestions (name, price per piece if their list has one,
   jobs out, on-time %, how many days on average). Buttons: «ابعتها هناك» per suggestion, «سيبها عند {house}»,
-  «كلّمهم» (`hj.alert.callThem`, WhatsApp). Suggestions follow the rule of 3.6 step 3 (a maker in trouble comes last with its red pill, plain button); the sheet carries the one line `hj.alert.moveNote` of 3.6 step 4.
+  «كلّمهم» (`hj.alert.callThem`, WhatsApp). Suggestions follow the rule of 3.6 step 3 (a maker in trouble comes last with its warning pill, plain button); the sheet carries the one line `hj.alert.moveNote` of 3.6 step 4.
 - **Several alerts at once:** ordered by cause («مش هنلحق» first, then no answer, then the customer's day), oldest first inside a cause. The first is a full card; the others are one-line rows with «افتح» that open in place; at most 3 rows, then «شوف الباقي ({n})».
 - **No other maker for the product:** «مفيش مطبعة أو ورشة تانية للمنتج ده. ضيف واحدة من «المطابع والورش».»
 - **After «سيبها»:** the card goes quiet (a record of who and when), and comes back only if a new cause appears.
@@ -333,7 +335,9 @@ Place in the message: after today's line about the download links (the expiry li
 | hj.alert.theirDay | They could have it ready {day} | ممكن تبقى جاهزة عندهم {day} |
 | hj.alert.needsYou | Needs you | محتاجاك |
 | hj.alert.callThem | Call them | كلّمهم |
-| hj.alert.theirOwn | They have a red job: {reason} | عندهم شغلانة حمرا: {reason} |
+| hj.alert.theirOwn.noAnswer | No answer on another job | مردّوش على شغلانة تانية |
+| hj.alert.theirOwn.cant | Can't make another job in time ({reason}) | مش هيلحقوا شغلانة تانية ({reason}) |
+| hj.alert.theirOwn.customer | Another job puts a customer's day at risk | شغلانة تانية معاد العميل فيها في خطر |
 | hj.alert.moveNote | Call the first printer or workshop before you send: the site doesn't tell them, and their link stops. Ask them to send back our blank and production supplies. | كلّم المطبعة أو الورشة الأولى قبل ما تبعت: الموقع مش بيبلّغهم، واللينك بتاعهم هيقف. اطلب منهم يرجّعوا الخامة السادة ومستلزمات الإنتاج بتاعتنا. |
 | hj.alert.suggest | Move it to another printer or workshop that makes this | انقلها لمطبعة أو ورشة تانية بتعمل المنتج ده |
 | hj.alert.sendThere | Send it there | ابعتها هناك |
@@ -406,10 +410,10 @@ Counts on Tuesday 8 Dec: jobs out 10 (J1 to J6, J8 to J11); grey 1 (J10); late t
 red 2 (J1, J5); no news 2 (J11, J3). The workshop-page frames: w01 and w02 are the one-job page of J10 (first open;
 then after «استلمت»); w03 is the message of J4, J8, J9; w05 is on «ورشة البدر»'s page (J5): machine problem, Sat 12 Dec.
 
-Suggestions (rule 3.6 step 3: a maker with a red job comes last, with its red pill and a plain button):
+Suggestions (rule 3.6 step 3: a maker with a job in trouble comes last, with its warning pill and a plain button):
 - J1 (أكواب): 1 الأمل (EGP 18 per piece, 5 jobs out: J4, J6, J8, J9, J10; on time 92%; 2.1 days), primary button.
-  2 البدر (EGP 21, 2 jobs out; on time 85%; 2.8 days), last, red pill «قالوا مش هيلحقوا: عطل في الماكينة», plain button.
-- J5 (posters): 1 الأمل, primary button. 2 الشروق السريع (1 job out; on time 80%), last, red pill «مردّوش لحد دلوقتي»,
+  2 البدر (EGP 21, 2 jobs out; on time 85%; 2.8 days), last, warning «مش هيلحقوا شغلانة تانية (عطل في الماكينة)», plain button.
+- J5 (posters): 1 الأمل, primary button. 2 الشروق السريع (1 job out; on time 80%), last, warning «مردّوش على شغلانة تانية»,
   plain button.
 
 ## 8. Frames for the UI designer (key screens only; Arabic at 360 first)
@@ -426,7 +430,7 @@ Suggestions (rule 3.6 step 3: a maker with a red job comes last, with its red pi
 | w09 | «اليوم», Operations' view: today's count tiles, then two new short lists under them: late to confirm, 3 jobs in 2 rows (J2 and the J8/J9 row, heading counts jobs; every row has «افتح»), with the reminder, and no-news (J11, J3) with «اسأل عن الشغلانة» and «افتح»; J10 is grey and not here (only on «عند المطابع والورش»); red rows under «محتاجين الإدارة». | computer twin |
 | w10 | «اليوم», Management's view: the red alert cards (J5 as the open card, J1 as a row with «افتح») under «محتاج منك دلوقتي» (no «مفيش حاجة مستنية قرارك»), «محتاجاك», and in «شغل الفريق» the two counted rows «فات معاد التأكيد» (3) and «من غير أخبار» (2), each opening its list. | none |
 | w11 | The reminder sheet: the ready text and its two ways (WhatsApp, drawn with readable words; e-mail), the "opened the link at …" line. | none |
-| w12 | The alert's "another printer or workshop" suggestions (J1: الأمل first with the primary button, البدر last with its red pill and plain button; price, jobs out, on-time %, «ابعتها هناك», «سيبها عند…», «كلّمهم», the line `hj.alert.moveNote`). | none |
+| w12 | The alert's "another printer or workshop" suggestions (J1: الأمل first with the primary button, البدر last with its warning pill and plain button; price, jobs out, on-time %, «ابعتها هناك», «سيبها عند…», «كلّمهم», the line `hj.alert.moveNote`). | none |
 | w13 | «الإنتاج» («عند المطابع والورش») rows with grey (J10, inside its time), amber and red pills, the three new chips right after «متأخر» and the new legend (`hj.legend.colours`); the grouped row shows «شغلانتين», no total of pieces. | computer twin |
 | w14 | The e-mail to Management (J5: the causes «مش هنلحق» and the customer's day in one e-mail, with the agreed day and the customer's day). | none |
 
