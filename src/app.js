@@ -809,7 +809,8 @@ function planView(item) {
       return { ...pt, pieces: plans.partPieces(item, plan, pt.id, copies), show, ...(packText ? { packText } : {}), ...(item.merge && plans.partRows(plan, pt.id) ? { rows: plans.partRows(plan, pt.id) } : {}) };
     }),
     // (#337 Part B: a job's pieces field, and the pieces being made again.)
-    jobs: plan.jobs.map((j) => ({ ...j, canSend: plans.canSend(plan, j), pieceLines: jobPieceLines(item, plan, j), redoPieces: jobRedoView(item, plan, j) })),
+    // (#373: a step gone with the one before to the same place: with which, and where.)
+    jobs: plan.jobs.map((j) => ({ ...j, canSend: plans.canSend(plan, j), pieceLines: jobPieceLines(item, plan, j), redoPieces: jobRedoView(item, plan, j), ...((l) => (l ? { rides: l.id, ridesHouse: l.house.houseName, ridesBack: l.house.state === 'back' } : {}))(plans.ridesWith(plan, j)), nextSteps: plans.nextSteps(plan, j).map((x) => x.id) })),
     done: plans.allDone(plan),
   };
 }
@@ -7089,13 +7090,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const at = new Date().toISOString();
       const trip = { ...job.house, state: ok ? 'done' : 'redo', checkedAt: at, checkedBy: whoName(req), ...(ok ? {} : { reason: why }) };
       houseLog(trip, req, { kind: ok ? 'checkedOk' : 'checkedRedo', ...(ok ? {} : { text: why }) });
+      // (#373: the steps done there with it are checked with it: fine, all done; a problem, all go back there together.)
+      const riders = (job.house.withJobs || []).map((id) => plans.jobOf(cur.item.plan, id)).filter((j) => j && !j.done && !j.house);
       job.trips = [...(job.trips || []), trip].slice(-10);
       job.house = null;
+      const redo = ok ? null : { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}) };
       if (ok) {
         job.done = true;
         job.doneAt = at;
       } else {
-        job.redos = [...(job.redos || []), { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}) }].slice(-10);
+        job.redos = [...(job.redos || []), redo].slice(-10);
+      }
+      for (const r of riders) {
+        if (ok) {
+          r.trips = [...(r.trips || []), { houseId: trip.houseId, houseName: trip.houseName, at: trip.at, state: 'done', checkedAt: at, checkedBy: trip.checkedBy, with: job.id }].slice(-10);
+          r.done = true;
+          r.doneAt = at;
+        } else r.redos = [...(r.redos || []), { ...redo, with: job.id }].slice(-10);
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
@@ -7126,11 +7137,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const item of order.items) {
         for (const r of item.sends || []) if (r.houseId && monthOf(r.at) === month && r === (item.sends || []).find((x) => x.houseId === r.houseId && monthOf(x.at) === month)) of(r.houseId).sentMonth += 1;
         const plan = item.plan;
-        for (const r of [...(item.redos || []), ...(plan ? plan.jobs.flatMap((j) => j.redos || []) : [])]) if (r.houseId && monthOf(r.at) === month) of(r.houseId).redosMonth += 1;
+        for (const r of [...(item.redos || []), ...(plan ? plan.jobs.flatMap((j) => j.redos || []) : [])]) if (r.houseId && !r.with && monthOf(r.at) === month) of(r.houseId).redosMonth += 1;
         // (A plan's jobs: each trip counts, the ones checked and the ones out.)
         const trips = plan ? plan.jobs.flatMap((j) => [...(j.trips || []), ...(j.house ? [j.house] : [])]) : [item.house || item.houseDone].filter(Boolean);
         for (const trip of trips) {
-          if (!trip.houseId || trip.at < since) continue;
+          if (!trip.houseId || trip.with || trip.at < since) continue; // (#373: a step done with another is that trip)
           const doneAt = trip.readyAt || trip.backAt;
           const r = of(trip.houseId);
           if (doneAt) {
@@ -7149,7 +7160,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const view = adminItem(order, item, order.items.indexOf(item));
         for (const { job, h } of out) {
           const late = h.state === 'away' && h.step !== 'ready' && h.due && h.due < today ? daysBetween(h.due, today) : 0;
-          const charge = charges.filter((c) => c.itemId === item.id && c.houseId === h.houseId && !c.void && (c.jobId || null) === (job ? job.id : null)).slice(-1)[0];
+          const chargeOf = (jid) => charges.filter((c) => c.itemId === item.id && c.houseId === h.houseId && !c.void && (c.jobId || null) === jid).slice(-1)[0];
+          // (#373: the steps done there with it: one row, its cost theirs too.)
+          const riders = job && Array.isArray(h.withJobs) ? h.withJobs.map((id) => plans.jobOf(plan, id)).filter(Boolean) : [];
+          const charge = ((list) => (list.length ? { amount: finance.round2(list.reduce((n, c) => n + (Number(c.amount) || 0), 0)), priced: list.every((c) => c.priced) } : null))([chargeOf(job ? job.id : null), ...riders.map((r) => chargeOf(r.id))].filter(Boolean));
           const step = job ? plan.steps.find((x) => x.id === job.step) : null;
           // (#377: an item sent whole and made again by piece, name or photo: the row counts what went back only.)
           const rcut = !job && item.redo && (item.redo.pieces || item.redo.prints) && !['printed', 'shipped'].includes(item.status) ? cutForRedo(item, item.redo) : null;
@@ -7174,7 +7188,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             blanksOurs: Boolean(view.blanksOurs),
             ...(order.cancelled ? { cancelled: true } : {}),
             // (One job of a plan: which step of how many, its method, and its part.)
-            ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length } } : {}),
+            ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length, ...(riders.length ? { with: riders.map((r) => { const rs = plan.steps.find((x) => x.id === r.step); return { n: plan.steps.indexOf(rs) + 1, process: rs.process, name: dispatch.METHOD_NAMES[rs.process] || null }; }) } : {}) } } : {}),
             ...(charge ? { cost: { amount: charge.amount, priced: charge.priced } } : {}),
             ...((w) => (w ? { countWait: { who: w.who } } : {}))(h.state === 'back' && cWaits.get(`${item.id}|${job ? job.id : ''}`)),
             ...((g) => (g ? { countGap: g } : {}))(h.state === 'back' && cGaps.get(`${item.id}|${job ? job.id : ''}`)),
@@ -13232,9 +13246,40 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   }
   /** Recorded, inside store.mutate: its charge on the printer's or workshop's account, its send, its trip. */
   function sendRecord(req, c, { house, channel, record, due, needsSample }) {
-    const { order, item, plan, job, step } = c;
+    const { item, job } = c;
     // The job's cost on the house's account (the finance panel, part 2): from its price list, once per trip; sent
     // again after a redo because of the same house: no second charge (it can be set if the mistake was ours).
+    // (#373: the steps going with it at the same place, each priced from that place's list on this one send.)
+    for (const x of [c, ...(c.with || [])]) sendCharge(req, x, { house, record });
+    item.sends = [...(item.sends || []), { ...record, ...(job ? { jobId: job.id } : {}), ...(c.with && c.with.length ? { withJobs: c.with.map((w) => w.job.id) } : {}) }].slice(-20);
+    // At the printing house until it comes back (QA #42); a job already finished is not sent away.
+    if (!['printed', 'shipped'].includes(item.status)) {
+      // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
+      const cur = job ? job.house : item.house;
+      const was = cur && cur.state === 'away' && cur.houseId === house.id ? cur : null;
+      const trip = {
+        state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
+        samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
+        // (#373: the next steps of its part done there too; it comes back once, after the last of them.)
+        ...(job && c.with && c.with.length ? { withJobs: c.with.map((w) => w.job.id) } : {}),
+      };
+      if (job) job.house = trip;
+      else {
+        // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
+        if (item.house && !was) keepTrip(item, item.house, 'moved');
+        item.house = trip;
+      }
+      houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}), ...(trip.withJobs ? { withJobs: trip.withJobs } : {}) });
+      // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
+      if (item.status === 'queued') {
+        item.status = 'printing';
+        item.history.push({ status: 'printing', at: record.at });
+      }
+    }
+  }
+  /** One job's (or the item's) charge on the printer's or workshop's account for a send, unless one is open already. */
+  function sendCharge(req, c, { house, record }) {
+    const { order, item, plan, job, step } = c;
     if (!['printed', 'shipped'].includes(item.status)) {
       const charges = (store.db.jobCharges ||= []);
       // (A plan's job has charges of its own; the item as a whole, those without a job.)
@@ -13254,33 +13299,27 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
           // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
           text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
-          ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
+          ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), ...(c.lead ? { withJob: c.lead } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
         });
       }
     }
-    item.sends = [...(item.sends || []), { ...record, ...(job ? { jobId: job.id } : {}) }].slice(-20);
-    // At the printing house until it comes back (QA #42); a job already finished is not sent away.
-    if (!['printed', 'shipped'].includes(item.status)) {
-      // Sent again to the same house while it is there (a corrected file): its story and sample photos go on.
-      const cur = job ? job.house : item.house;
-      const was = cur && cur.state === 'away' && cur.houseId === house.id ? cur : null;
-      const trip = {
-        state: 'away', houseId: house.id, houseName: house.name, at: was ? was.at : record.at, step: 'sent', due, needsSample,
-        samples: was ? was.samples || [] : [], sample: null, log: was ? was.log || [] : [],
-      };
-      if (job) job.house = trip;
-      else {
-        // (Sent to another printer or workshop while one had it: that trip is kept, as moved.)
-        if (item.house && !was) keepTrip(item, item.house, 'moved');
-        item.house = trip;
-      }
-      houseLog(trip, req, { kind: was ? 'resent' : 'sent', channel, files: record.files, ...(due ? { due } : {}), ...(needsSample ? { needsSample } : {}) });
-      // No printing in house (#240): sent = being made («بنجهّزه»), from the first send. Its step is kept in history.
-      if (item.status === 'queued') {
-        item.status = 'printing';
-        item.history.push({ status: 'printing', at: record.at });
-      }
-    }
+  }
+  /**
+   * #373 (Management, 6 Dec 2026): the next steps of a job's part sent with it to the same place, done there and back with
+   * us once. `raw`: [{ jobId, formats }], the next steps in order (step 2, then 3…), each still to be sent. Returns their
+   * send contexts (as sendCheck's), or [] when none.
+   */
+  function sendWith(c0, raw) {
+    const { item, plan, job } = c0;
+    if (!job || !Array.isArray(raw) || !raw.length || ['printed', 'shipped'].includes(item.status)) return [];
+    const next = plans.nextSteps(plan, job);
+    if (raw.length > next.length) throw new HttpError(409, 'planWith');
+    return raw.map((x, i) => {
+      if (!x || String(x.jobId || '') !== next[i].id) throw new HttpError(409, 'planWith');
+      const wanted = [...new Set(Array.isArray(x.formats) ? x.formats.map(String) : [])].filter((f) => SEND_FORMATS.has(f));
+      if (!wanted.length) throw new HttpError(400, 'houseNoFiles');
+      return { ...c0, job: next[i], step: plan.steps.find((st) => st.id === next[i].step), wanted, lead: job.id };
+    });
   }
   app.post('/api/admin/items/:itemId/send', requireAdmin, express.json(), async (req, res, next) => {
     let held = null;
@@ -13292,6 +13331,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const needsSample = Boolean(req.body && req.body.needsSample);
       const c0 = sendCheck(req, { itemId: req.params.itemId, jobId: (req.body || {}).jobId, formats, due });
       const { order, item, job } = c0;
+      c0.with = sendWith(c0, (req.body || {}).with); // (#373: the next steps at the same place, with it)
       const house = findHouse(houseId);
       if (!house) throw new HttpError(404, 'houseNotFound');
       if (channel !== 'email' && channel !== 'whatsapp') throw new HttpError(400, 'houseChannel');
@@ -13311,7 +13351,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const lang = req.get('x-lang') === 'en' ? 'en' : 'ar';
       const siteUrl = notify.siteUrl() || `${req.protocol}://${req.get('host')}`;
       const c = await sendFiles(req, c0, { lang, siteUrl });
-      const { files, expires, view, msgDesign, stage } = c;
+      let { files, expires } = c;
+      const { view, msgDesign, stage } = c;
+      // (#373: each step's own files, named by their step; the message lists the steps and asks for one trip back.)
+      if (c0.with.length) {
+        const stepTag = (st) => (lang === 'ar' ? `المرحلة ${i18n.arabicDigits(String(st.n))} (${st.method})` : `Step ${st.n} (${st.method})`);
+        files = files.map((f) => ({ ...f, label: `${stepTag(stage)}: ${f.label}` }));
+        stage.with = [];
+        for (const w of c0.with) {
+          const m = await sendFiles(req, w, { lang, siteUrl });
+          files.push(...m.files.map((f) => ({ ...f, label: `${stepTag(m.stage)}: ${f.label}` })));
+          if (m.expires && (!expires || m.expires < expires)) expires = m.expires;
+          stage.with.push({ n: m.stage.n, method: m.stage.method });
+        }
+      }
       const msg = { house, order, item: needsSample ? { ...view, sample: true } : view, design: msgDesign, files, note: String(note || '').trim().slice(0, 500), lang, expires, due, stage };
       let result;
       if (channel === 'email') {

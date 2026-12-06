@@ -311,7 +311,16 @@ window.AdminHouseJobs = (() => {
   function stageWords(j) {
     const s = isPlanned(j) && j.stage;
     if (!s) return '';
-    return t('hj.stage', { n: num(Number(s.n) || 1), of: num(Number(s.of) || 1), method: P().tr(s.name) || String(s.process || '').toUpperCase() });
+    const meth = (x) => P().tr(x.name) || String(x.process || '').toUpperCase();
+    // (#373: steps in a row done there: one row, «المرحلتين ١ و٢ من ٢: DTG ثم تطريز».)
+    if (Array.isArray(s.with) && s.with.length) {
+      const all = [s, ...s.with];
+      const methods = all.map(meth).join(t('hj.then'));
+      if (all.length === 2) return t('hj.stageTwo', { a: num(Number(s.n) || 1), b: num(Number(s.with[0].n) || 2), of: num(Number(s.of) || 1), methods });
+      const ns = all.map((x) => num(Number(x.n) || 1));
+      return t('hj.stageMany', { list: `${ns.slice(0, -1).join(lang() === 'ar' ? ' و' : ', ')}${lang() === 'ar' ? ' و' : ' and '}${ns[ns.length - 1]}`, of: num(Number(s.of) || 1), methods });
+    }
+    return t('hj.stage', { n: num(Number(s.n) || 1), of: num(Number(s.of) || 1), method: meth(s) });
   }
   /** Its part, when the quantity is split: «دفعة أ: ٣ قطع» / "Part A: 3 pieces" ('' otherwise). */
   function partWords(j) {

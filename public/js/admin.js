@@ -1206,7 +1206,10 @@
     // (A job of a plan: its method's files, everything of that method ticked; sent again: the same place.)
     const ticks = job ? offered.filter((f) => f !== 'svg') : [...main, 'preview-pdf'].filter((f) => offered.includes(f));
     const redo = job && (job.redos || []).slice(-1)[0];
-    return { houseId: (away && away.houseId) || (redo && findHouse(redo.houseId) ? redo.houseId : houseId), channel: house ? house.prefer : 'email', formats: new Set(ticks), note: '', msg: '', busy: false, due: (away && away.due) || '', needsSample: away ? Boolean(away.needsSample) : Boolean(item.sample) };
+    // (#373: the next steps done at the same place, ticked as they went last time: sent again, or after a redo.)
+    const lastTrip = away || (job && (job.trips || []).slice(-1)[0]);
+    const withN = job ? Math.min((job.nextSteps || []).length, ((lastTrip && lastTrip.withJobs) || []).length) : 0;
+    return { houseId: (away && away.houseId) || (redo && findHouse(redo.houseId) ? redo.houseId : houseId), channel: house ? house.prefer : 'email', formats: new Set(ticks), note: '', msg: '', busy: false, due: (away && away.due) || '', needsSample: away ? Boolean(away.needsSample) : Boolean(item.sample), withN };
   }
   // (Cairo time, as everywhere else in the dashboard: a laptop set to another zone showed other times. QA #64.)
   const when = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Cairo' });
@@ -1305,6 +1308,7 @@
         <div class="field"><label>${esc(t('houses.files'))}</label>
           <div class="send-files">${sendFormats(item, job).map((f) => `<label class="check-chip"><input type="checkbox" data-send-format="${key}" value="${f}" ${st.formats.has(f) ? 'checked' : ''}> ${esc(sendFileWords(item, job, f))}</label>`).join('')}</div>
         </div>
+        ${dueAsked ? sendWithBlock(item, job, key, st, house) : ''}
         ${dueAsked ? `<div class="send-grid">
           <div class="field"><label for="send-due-${key}">${esc(t('houses.due'))}</label><input type="date" id="send-due-${key}" data-send-due="${key}" value="${esc(st.due)}" min="${ymd(new Date())}" required>${custDay ? `<small class="muted send-custday" data-send-custday>${esc(t('houses.custDay', { date: day(custDay) }))}</small>` : ''}</div>
           <div class="field"><label class="check-chip send-sample"><input type="checkbox" data-send-sample="${key}" ${st.needsSample ? 'checked' : ''}> ${esc(t('houses.needsSample'))}</label></div>
@@ -1321,6 +1325,28 @@
           <span class="small send-msg">${st.msg || ''}</span>
         </div>
       </div>`;
+  }
+  /**
+   * #373 (Management, 6 Dec 2026): a job's next steps (same part, in order, still to be sent) can be done at the same place:
+   * ticked, they go in this send with their own files, one day and one sample, and come back once. Ticking a later step
+   * ticks the ones before it; unticking one unticks those after.
+   */
+  function sendWithBlock(item, job, key, st, house) {
+    const plan = item.plan;
+    const next = job && plan ? (job.nextSteps || []).map((id) => plan.jobs.find((j) => j.id === id)).filter(Boolean) : [];
+    if (!next.length) return '';
+    const at = house ? isolate(house.name) : t('plan.withThere');
+    return `<div class="field send-with" data-send-with-box="${esc(key)}"><label>${esc(t('plan.withTitle'))}</label>
+      ${next.map((j, i) => { const n = plan.steps.findIndex((x) => x.id === j.step) + 1; return `<label class="check-chip"><input type="checkbox" data-send-with="${esc(key)}" value="${i}" ${i < st.withN ? 'checked' : ''}> ${esc(t('plan.withStep', { n: POD.num(n), name: stepWord(plan.steps[n - 1].process), house: at }))}</label>`; }).join('')}
+      <small class="muted" style="display:block;margin-top:4px" data-send-with-hint>${esc(t(st.withN ? 'plan.withOnce' : 'plan.withBack'))}</small></div>`;
+  }
+  /** The steps ticked to go with a job, for the send: [{ jobId, formats }], each with its own method's files. */
+  function sendWithBody(item, job, st) {
+    if (!job || !st.withN) return [];
+    return (job.nextSteps || []).slice(0, st.withN).map((id) => {
+      const j = item.plan.jobs.find((x) => x.id === id);
+      return j ? { jobId: id, formats: sendFormats(item, j).filter((f) => f !== 'svg') } : null;
+    }).filter(Boolean);
   }
   // wh: «📦 إيصال تسليم خامات» beside «ابعت»: the blanks from our shelf go with the job on a hand-over slip (picture wh-5);
   // wh: with the send panel's own block (picture ni-w1a, js/admin-warehouse-send.js) the slip is made with the send.
@@ -1700,7 +1726,7 @@
       const r = await adminApi(`/api/admin/items/${encodeURIComponent(item.id)}/send`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ houseId: st.houseId, channel: st.channel, formats: [...st.formats].filter((f) => sendFormats(item, job).includes(f)), note: st.note, ...(job ? { jobId: job.id } : {}), ...(!['printed', 'shipped'].includes(item.status) ? { due: st.due, needsSample: st.needsSample, ...(window.AdminWarehouseSend ? AdminWarehouseSend.body(id) : {}) } : {}) }), // wh: the blanks' slip
+        body: JSON.stringify({ houseId: st.houseId, channel: st.channel, formats: [...st.formats].filter((f) => sendFormats(item, job).includes(f)), note: st.note, ...(job ? { jobId: job.id } : {}), ...(!['printed', 'shipped'].includes(item.status) ? { due: st.due, needsSample: st.needsSample, ...(sendWithBody(item, job, st).length ? { with: sendWithBody(item, job, st) } : {}), ...(window.AdminWarehouseSend ? AdminWarehouseSend.body(id) : {}) } : {}) }), // wh: the blanks' slip
       });
       if (window.AdminWarehouseSend) AdminWarehouseSend.after(id, r); // wh: the slip made with the send (or why not)
       item.sends = r.item.sends;
@@ -1726,7 +1752,7 @@
   });
   document.addEventListener('change', (e) => {
     const el = e.target;
-    const id = el.dataset.sendHouse || el.dataset.sendChannel || el.dataset.sendFormat || el.dataset.sendDue || el.dataset.sendSample;
+    const id = el.dataset.sendHouse || el.dataset.sendChannel || el.dataset.sendFormat || el.dataset.sendDue || el.dataset.sendSample || el.dataset.sendWith;
     if (!id || !sendState[id]) return;
     const st = sendState[id];
     if (el.dataset.sendDue) {
@@ -1737,6 +1763,7 @@
       st.due = v && !st.duePast ? v : '';
     }
     else if (el.dataset.sendSample) st.needsSample = el.checked;
+    else if (el.dataset.sendWith) { const i = Number(el.value) || 0; st.withN = el.checked ? i + 1 : i; } // (#373: in order)
     else if (el.dataset.sendHouse) {
       st.houseId = el.value;
       const h = findHouse(el.value);
@@ -2739,7 +2766,7 @@
   function planCell(item, job, plan) {
     const h = job.house;
     const last = (job.trips || []).slice(-1)[0] || (job.redos || []).slice(-1)[0] || null;
-    const where = h ? h.houseName : last ? last.houseName : '';
+    const where = h ? h.houseName : job.rides ? job.ridesHouse : last ? last.houseName : '';
     const key = sendKey(item, job);
     const mine = can('production');
     let state;
@@ -2755,6 +2782,11 @@
       state = `<span class="pill ${late ? 'late-pill' : 'house-step'}">${esc(late ? t('house.lateBy', { date: day(h.due) }) : h.step && h.step !== 'sent' ? t(`house.step.${h.step}`) : t('plan.sent'))}</span>${h.due && !late ? ` <span class="muted small">${esc(t('house.dueOn', { date: day(h.due) }))}</span>` : ''}`;
       cls = ' away';
       acts = `<button type="button" class="tl-linkish" data-go-tab="housejobs">${esc(t('house.track'))}</button>`;
+    } else if (job.rides) {
+      // (#373: gone with the step before to the same place; back and checked with it.)
+      const ln = plan.steps.findIndex((x) => x.id === String(job.rides).split(':')[0]) + 1;
+      state = `<span class="pill ${job.ridesBack ? 'pay-check' : 'house-step'}" data-plan-rides>${esc(t(job.ridesBack ? 'plan.ridesBack' : 'plan.rides', { n: POD.num(ln) }))}</span>`;
+      cls = job.ridesBack ? ' back' : ' away';
     } else if (job.canSend) {
       state = `<span class="pill plan-next">${esc(t('plan.ready'))}</span>`;
       cls = ' next';
