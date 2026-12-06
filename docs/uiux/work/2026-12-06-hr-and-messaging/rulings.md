@@ -77,3 +77,16 @@ Part B:
 8. One WhatsApp number per person, shared with payroll.
 9. Document size and count are the main chat's to set.
 10. The two protected accounts appear by role in every sample.
+
+## Ruling 5 (18:28 Cairo, 6 Dec 2026): part B, the spec's eight open points
+
+`ux-spec-b.md` (screens B1 to B14) is accepted. Its open points:
+1. On a computer «الرسايل» is the second entry of the side menu, right under «اليوم». It adds to the order approved
+   on #293; nothing else moves. The sheet says so under "Decided for you".
+2. The «المزيد» button on a phone carries one number: new answers on my reports (#386) plus new messages.
+3. No new groups made by team members for now: the team chats are one per role, plus one for everyone.
+4. An owner's reading leaves no «اتشافت» (ruling 3 point 6); the sheet says so and asks nothing.
+5. The existing "no right" line is reused.
+6. The job's small note form goes once the thread exists; old notes stay in the job's log.
+7. An @mention offers only people who may open that order or job.
+8. The 1,000 characters and 3 files a message are proposals; the limits are the main chat's to set.
