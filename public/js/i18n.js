@@ -1066,6 +1066,7 @@ window.POD_STRINGS = {
   'finish.check.white': ['{name} is white foil on {paper}: it will hardly show.', '{name} فويل أبيض على {paper}: مش هيبان تقريبًا.'], // ed:
   'finish.legend.none': ['No finishes here', 'ممنوع التشطيبات هنا'], // ed:
   'finish.pickOne': ['Pick a finish for this part.', 'اختار تشطيب للجزء ده.'], // ed:
+  'finish.onePicture': ['Your design is one picture, so its parts can\'t be tapped. Draw the shapes or type the words you want with a finish.', 'تصميمك صورة واحدة، فمش هينفع تدوس على أجزائه. ارسم الأشكال أو اكتب الكلام اللي عايزه بتشطيب.'], // ed: (#340 F7b: Part 1's state, copied from the approved build file)
   'finish.stop.few': ['{n} things about the finishes on the {side} must be fixed before you add to cart.', 'في {n} حاجات في تشطيبات {side} لازم يتصلّحوا قبل ما تضيف للسلة.'], // ed:
   'finish.stop.many': ['{n} things about the finishes on the {side} must be fixed before you add to cart.', 'في {n} حاجة في تشطيبات {side} لازم يتصلّحوا قبل ما تضيف للسلة.'], // ed:
   'finish.stop.one': ['One thing about the finishes on the {side} must be fixed before you add to cart.', 'في حاجة واحدة في تشطيبات {side} لازم تتصلّح قبل ما تضيف للسلة.'], // ed:
