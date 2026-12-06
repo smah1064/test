@@ -1488,9 +1488,9 @@ PRODUCTS.push(
       { id: 'micro', name: t('Microfibre', 'مايكروفايبر'), hex: '#fbfbfa' },
     ],
     sizes: [
-      { id: 'single', label: t('Single · 160 × 260 cm', 'فردي · 160 × 260 سم'), surcharge: 0, cm: [160, 260] },
-      { id: 'double', label: t('Double · 240 × 260 cm', 'مزدوج · 240 × 260 سم'), surcharge: 250, cm: [240, 260] },
-      { id: 'king', label: t('King · 270 × 280 cm', 'كينج · 270 × 280 سم'), surcharge: 400, cm: [270, 280] },
+      { id: 'single', label: t('Single · 160 × 260 cm', 'فردي، 160 × 260 سم'), surcharge: 0, cm: [160, 260] },
+      { id: 'double', label: t('Double · 240 × 260 cm', 'مزدوج، 240 × 260 سم'), surcharge: 250, cm: [240, 260] },
+      { id: 'king', label: t('King · 270 × 280 cm', 'كينج، 270 × 280 سم'), surcharge: 400, cm: [270, 280] },
     ],
     sides: [fabricSide()],
     pattern: { tiles: [20, 30, 45, 60], tile: 45, scene: bedScene(false) },
@@ -1506,9 +1506,9 @@ PRODUCTS.push(
       { id: 'micro', name: t('Microfibre', 'مايكروفايبر'), hex: '#fbfbfa' },
     ],
     sizes: [
-      { id: 'single', label: t('Single · 140 × 200 cm', 'فردي · 140 × 200 سم'), surcharge: 0, cm: [140, 200] },
-      { id: 'double', label: t('Double · 200 × 200 cm', 'مزدوج · 200 × 200 سم'), surcharge: 350, cm: [200, 200] },
-      { id: 'king', label: t('King · 220 × 240 cm', 'كينج · 220 × 240 سم'), surcharge: 550, cm: [220, 240] },
+      { id: 'single', label: t('Single · 140 × 200 cm', 'فردي، 140 × 200 سم'), surcharge: 0, cm: [140, 200] },
+      { id: 'double', label: t('Double · 200 × 200 cm', 'مزدوج، 200 × 200 سم'), surcharge: 350, cm: [200, 200] },
+      { id: 'king', label: t('King · 220 × 240 cm', 'كينج، 220 × 240 سم'), surcharge: 550, cm: [220, 240] },
     ],
     sides: [fabricSide()],
     pattern: { tiles: [20, 30, 45, 60], tile: 45, scene: bedScene(true) },
@@ -1525,9 +1525,9 @@ PRODUCTS.push(
       { id: 'voile', name: t('Sheer voile', 'فوال شفاف'), hex: '#ffffff' },
     ],
     sizes: [
-      { id: '140x250', label: t('2 panels · 140 × 250 cm each', 'ضلفتين · 140 × 250 سم للواحدة'), surcharge: 0, cm: [280, 250] },
-      { id: '140x270', label: t('2 panels · 140 × 270 cm each', 'ضلفتين · 140 × 270 سم للواحدة'), surcharge: 150, cm: [280, 270] },
-      { id: '200x270', label: t('2 panels · 200 × 270 cm each', 'ضلفتين · 200 × 270 سم للواحدة'), surcharge: 700, cm: [400, 270] },
+      { id: '140x250', label: t('2 panels · 140 × 250 cm each', 'ضلفتين، 140 × 250 سم للواحدة'), surcharge: 0, cm: [280, 250] },
+      { id: '140x270', label: t('2 panels · 140 × 270 cm each', 'ضلفتين، 140 × 270 سم للواحدة'), surcharge: 150, cm: [280, 270] },
+      { id: '200x270', label: t('2 panels · 200 × 270 cm each', 'ضلفتين، 200 × 270 سم للواحدة'), surcharge: 700, cm: [400, 270] },
     ],
     sides: [fabricSide()],
     pattern: { tiles: [20, 30, 45, 60], tile: 45, scene: curtainScene },
@@ -2285,7 +2285,7 @@ PRODUCTS.push(
     basePrice: 90,
     colorLabel: t('Paper', 'الورق'),
     colors: [C.white, C.cream],
-    sizes: qty([['A6-1', 'A6 · 1 pad', 'A6 · بلوك واحد', 0], ['A6-5', 'A6 · 5 pads', 'A6 · 5 بلوكات', 280], ['A6-10', 'A6 · 10 pads', 'A6 · 10 بلوكات', 530], ['A5-1', 'A5 · 1 pad', 'A5 · بلوك واحد', 40], ['A5-5', 'A5 · 5 pads', 'A5 · 5 بلوكات', 400], ['A5-10', 'A5 · 10 pads', 'A5 · 10 بلوكات', 780]]),
+    sizes: qty([['A6-1', 'A6 · 1 pad', 'A6، بلوك واحد', 0], ['A6-5', 'A6 · 5 pads', 'A6، 5 بلوكات', 280], ['A6-10', 'A6 · 10 pads', 'A6، 10 بلوكات', 530], ['A5-1', 'A5 · 1 pad', 'A5، بلوك واحد', 40], ['A5-5', 'A5 · 5 pads', 'A5، 5 بلوكات', 400], ['A5-10', 'A5 · 10 pads', 'A5، 10 بلوكات', 780]]),
     sides: [{ id: 'front', name: t('Sheet', 'الورقة'), svg: NOTEPAD_SVG, printArea: { ...NOTEPAD }, printWidthIn: cmIn(14.8) }],
     cardArt: '<rect x="139" y="120" width="222" height="315" fill="#ffffff"/><circle cx="178" cy="160" r="18" fill="#7048e8"/><rect x="206" y="152" width="110" height="10" rx="5" fill="#2b2d42"/>' +
       Array.from({ length: 9 }, (_, i) => `<path d="M160 ${210 + i * 24} H340" stroke="#d0bfff" stroke-width="2"/>`).join(''),
@@ -2391,7 +2391,7 @@ PRODUCTS.push(
       { id: 'matte', name: t('Matte white', 'أبيض مطفي'), hex: '#fbfbfa' },
       C.kraft,
     ],
-    sizes: [5, 10, 25, 50].map((n, i) => ({ id: String(n), label: t(`${n} sheets · 50 × 70 cm`, `${n} فرخ · 50 × 70 سم`), surcharge: [0, 150, 450, 950][i], cm: [50, 70] })),
+    sizes: [5, 10, 25, 50].map((n, i) => ({ id: String(n), label: t(`${n} sheets · 50 × 70 cm`, `${n} فرخ، 50 × 70 سم`), surcharge: [0, 150, 450, 950][i], cm: [50, 70] })),
     sides: [fabricSide()],
     pattern: {
       tiles: [5, 8, 10, 15, 20],
@@ -2464,7 +2464,7 @@ PRODUCTS.push(
     basePrice: 450,
     colorLabel: t('Cover', 'الغلاف'),
     colors: [{ id: 'matte', name: t('Matte cover', 'غلاف مطفي'), hex: '#ffffff' }, { id: 'gloss', name: t('Glossy cover', 'غلاف لامع'), hex: '#ffffff' }],
-    sizes: qty([['100', '100 photos · cover 20 × 25 cm', '100 صورة · غلاف 20 × 25 سم', 0], ['200', '200 photos · cover 24 × 30 cm', '200 صورة · غلاف 24 × 30 سم', 200]]),
+    sizes: qty([['100', '100 photos · cover 20 × 25 cm', '100 صورة، غلاف 20 × 25 سم', 0], ['200', '200 photos · cover 24 × 30 cm', '200 صورة، غلاف 24 × 30 سم', 200]]),
     sides: [{ id: 'front', name: t('Cover', 'الغلاف'), svg: ALBUM_SVG, overlay: ALBUM_HINGE, printArea: { ...ALBUM }, printWidthIn: cmIn(20) }],
     cardArt: withArt(photoArt(ALBUM), ALBUM_HINGE),
   },
@@ -2795,7 +2795,7 @@ PRODUCTS.push(
       WOOD('beech', 'Beech wood', 'خشب زان', '#e0c08f', '#6b4220'),
       WOOD('walnut', 'Walnut', 'خشب جوزي', '#7a5232', '#2b170a'),
     ],
-    sizes: [{ id: '30', label: t('30 cm stand · name panel 12 × 6 cm', 'رحل 30 سم · لوحة الاسم 12 × 6 سم'), surcharge: 0 }],
+    sizes: [{ id: '30', label: t('30 cm stand · name panel 12 × 6 cm', 'رحل 30 سم، لوحة الاسم 12 × 6 سم'), surcharge: 0 }],
     sides: [{
       id: 'front',
       name: t('Name panel', 'لوحة الاسم'),
@@ -3497,13 +3497,13 @@ const UV_CARE_EN = 'Peel off the backing, press it onto a clean, dry glass, rub 
 const UV_CARE_AR = 'قشّر الورقة اللي ورا، حطّه على كوباية نضيفة وناشفة، ادعكه كويس وبعدين شيل الفيلم اللي فوق بالراحة: من غير حرارة ولا أدوات. بيستحمل المية؛ والغسيل بالإيد بيحافظ عليه أطول (في غسالة الأطباق الرف اللي فوق بس، ومن غير نقع ولا ليفة خشنة).';
 const wrapCard = (bg, accent) => `<rect x="120" y="190" width="260" height="140" rx="10" fill="${bg}" opacity=".85"/><circle cx="175" cy="260" r="26" fill="${accent}"/><circle cx="250" cy="250" r="18" fill="#f783ac"/><circle cx="325" cy="262" r="24" fill="#74c0fc"/><path d="M150 305 h200" stroke="#2b2d42" stroke-width="8" stroke-linecap="round" opacity=".6"/>`;
 const WRAPS = [
-  ['uvwrap16', 'glasscan16', GLASSES.can16, 120, '16oz', ['UV DTF Wrap for a 16 oz Glass Can', 'ستيكر لف UV DTF لكوباية إزاز 16 أونصة'], ['For a 16 oz glass can · 21.5 × 11 cm', 'لكوباية إزاز 16 أونصة · 21.5 × 11 سم'],
+  ['uvwrap16', 'glasscan16', GLASSES.can16, 120, '16oz', ['UV DTF Wrap for a 16 oz Glass Can', 'ستيكر لف UV DTF لكوباية إزاز 16 أونصة'], ['For a 16 oz glass can · 21.5 × 11 cm', 'لكوباية إزاز 16 أونصة، 21.5 × 11 سم'],
     ['a 16 oz glass can (the Libbey-style can glass, about 7 cm across): 21.5 × 11 cm', 'كوباية الإزاز 16 أونصة (شكل الكانز، قطرها حوالي 7 سم): 21.5 × 11 سم'], ['16 oz glass can', 'كوباية إزاز 16 أونصة']],
-  ['uvwrap20', 'glasscan20', GLASSES.can20, 140, '20oz', ['UV DTF Wrap for a 20 oz Glass Can', 'ستيكر لف UV DTF لكوباية إزاز 20 أونصة'], ['For a 20 oz glass can · 23 × 13 cm', 'لكوباية إزاز 20 أونصة · 23 × 13 سم'],
+  ['uvwrap20', 'glasscan20', GLASSES.can20, 140, '20oz', ['UV DTF Wrap for a 20 oz Glass Can', 'ستيكر لف UV DTF لكوباية إزاز 20 أونصة'], ['For a 20 oz glass can · 23 × 13 cm', 'لكوباية إزاز 20 أونصة، 23 × 13 سم'],
     ['a 20 oz glass can (about 7.5 cm across): 23 × 13 cm', 'كوباية الإزاز 20 أونصة (قطرها حوالي 7.5 سم): 23 × 13 سم'], ['20 oz glass can', 'كوباية إزاز 20 أونصة']],
-  ['uvwraptumbler', 'glasstumbler20', GLASSES.tumbler20, 160, '20oz', ['UV DTF Wrap for a 20 oz Glass Tumbler', 'ستيكر لف UV DTF لتمبلر إزاز 20 أونصة'], ['For a 20 oz straight glass tumbler · 23 × 19 cm', 'لتمبلر إزاز مستقيم 20 أونصة · 23 × 19 سم'],
+  ['uvwraptumbler', 'glasstumbler20', GLASSES.tumbler20, 160, '20oz', ['UV DTF Wrap for a 20 oz Glass Tumbler', 'ستيكر لف UV DTF لتمبلر إزاز 20 أونصة'], ['For a 20 oz straight glass tumbler · 23 × 19 cm', 'لتمبلر إزاز مستقيم 20 أونصة، 23 × 19 سم'],
     ['a 20 oz straight glass tumbler with a lid and straw (about 7.5 cm across): 23 × 19 cm', 'تمبلر الإزاز المستقيم 20 أونصة بالغطا والشفاطة (قطره حوالي 7.5 سم): 23 × 19 سم'], ['20 oz glass tumbler', 'تمبلر إزاز 20 أونصة']],
-  ['uvwraptaper', 'glasstaper', GLASSES.taper12, 130, '12oz', ['UV DTF Wrap for a Tapered Glass Cup', 'ستيكر لف UV DTF لكوباية إزاز مسحوبة'], ['For a 12 oz tapered glass · 9 cm band', 'لكوباية إزاز مسحوبة 12 أونصة · شريط 9 سم'],
+  ['uvwraptaper', 'glasstaper', GLASSES.taper12, 130, '12oz', ['UV DTF Wrap for a Tapered Glass Cup', 'ستيكر لف UV DTF لكوباية إزاز مسحوبة'], ['For a 12 oz tapered glass · 9 cm band', 'لكوباية إزاز مسحوبة 12 أونصة، شريط 9 سم'],
     ['a 12 oz tapered glass cup (8.5 cm across the rim, 6.5 cm at the base): a 9 cm band, printed as a curved arc so it sits level on the tapered glass', 'كوباية الإزاز المسحوبة 12 أونصة (قطرها 8.5 سم من فوق و6.5 سم من تحت): شريط 9 سم، بيتطبع على شكل قوس عشان يلف مستوي على الكوباية المسحوبة'], ['12 oz tapered glass', 'كوباية إزاز مسحوبة 12 أونصة']],
 ];
 const BLANKS = [
