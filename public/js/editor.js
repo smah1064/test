@@ -6374,15 +6374,24 @@
     // Booklets: fewer pages than are designed: say which won't print (their designs are kept).
     const lost = b.dataset.size !== st.sizeId ? designedBeyond(b.dataset.size) : [];
     if (lost.length && !window.confirm(tPg('ed.pagesHidden', { pages: lost.map((sd) => tr(sd.name)).join(POD.lang === 'ar' ? '، ' : ', ') }))) return;
+    pickSize(b.dataset.size);
+  });
+  /**
+   * A size chosen: everything a tap on its chip does (a function of its own so the live preview window's size chips do exactly
+   * the same: #323 E1 point 5). Takes the size id. Returns a promise that settles once the design is redrawn at that size.
+   */
+  function pickSize(sizeId) {
     st.sizePicked = true;
-    if (b.dataset.size !== st.sizeId) {
+    let redrawn = Promise.resolve();
+    if (sizeId !== st.sizeId) {
       const fromSize = st.sizeId;
-      changeSize(b.dataset.size);
+      redrawn = changeSize(sizeId);
       qtyFollow(st.colorId, fromSize);
     }
     renderOptions();
     refreshChrome();
-  });
+    return redrawn;
+  }
   /** A different garment size: the print box changes size on the garment, and the design with it. */
   /** Returns a promise that settles once the design on screen has been redrawn for the new size. */
   function changeSize(sizeId) {
@@ -9140,6 +9149,119 @@
   // (From the view-only window's button: one action at a time, as the others. Inside "Share" itself, called directly:
   // the queue would wait for itself.)
   const makeOpinionShare = serial(opinionShareNow);
+
+  // ---------- «شوفه في مكانك» (#323 E11, V4): the live preview's private link («اعمل الكود», «انسخ رابط تصميمك») ----------
+  // Management's yes (5 Dec 2026): on a computer the code card makes a private link to her design, and inside Instagram,
+  // Facebook or TikTok «انسخ رابط تصميمك» makes the same link and copies it. It is the link «مشاركة» makes (POST /api/shares:
+  // the same route, robot check for a guest, limits and messages); the phone opens /editor?share=<id>, gets a copy of the design,
+  // and the window opens by itself (see=room). The size and the colour go in the address (E-Q3: fewer saves, fewer robot checks),
+  // so only a change to the design itself needs a new link: the card goes back to «اعمل الكود» then (point 6).
+  const roomLinkKey = () => 'pod-room-link:' + st.product.id;
+  const ROOM_LINK_DAYS = 100; // (links are removed after 120 days: src/security.js; an older one is made again)
+  /** The design without its colour and size (those travel in the address). */
+  function roomSignature() {
+    const designs = {};
+    for (const sd of allSides()) designs[sd.id] = sd.id === st.side ? serialize() : (st.designs[sd.id] || []);
+    return hashStr(JSON.stringify([st.product.id, designs, st.offsets, st.options || {}]));
+  }
+  /** The address the code or the copied link opens: the copy of her design, its size and colour, the window (see=room). */
+  function roomLinkUrl(id, choice) {
+    const q = new URLSearchParams({ share: id, size: choice.sizeId || st.sizeId, color: choice.colorId || st.colorId, see: 'room' });
+    if (POD.lang === 'en') q.set('lang', 'en');
+    return `${location.origin}/editor?${q}`;
+  }
+  // The robot check of these links shows in the code card or the sheet (the window covers the busy cover's own box).
+  const roomCapBox = Object.assign(document.createElement('div'), { className: 'captcha-box' });
+  const roomCap = POD.captcha && $('link-cap') ? POD.captcha(roomCapBox) : null;
+  /** Runs fn after the editor's other steps (as serial() does) but hands its error back instead of a toast: the card shows it. */
+  const queued = (fn) => new Promise((ok, no) => { chain = chain.then(() => fn().then(ok, no)); });
+  const roomLink = {
+    capBox: roomCapBox,
+    /** The address of the link made for this very design, or null (none yet, the design changed, or it is too old). */
+    made(choice) {
+      let last = null;
+      try { last = JSON.parse(localStorage.getItem(roomLinkKey()) || 'null'); } catch (e) { /* private mode */ }
+      if (!last || !last.id || last.sig !== roomSignature() || !(Date.now() - (last.at || 0) < ROOM_LINK_DAYS * 864e5)) return null;
+      return roomLinkUrl(last.id, choice);
+    },
+    /** Makes the link (or reuses the one made for this design). Returns its address. Throws with the words to show. */
+    async make(choice) {
+      const ready = roomLink.made(choice);
+      if (ready) return ready;
+      return queued(async () => {
+        cancelCrop();
+        commit();
+        const sides = designedSides();
+        if (!sides.length) throw new Error(t('msg.addFirst')); // (before any call to the server)
+        const sig = roomSignature();
+        const share = await saveShareCopy(sides, roomCap);
+        try { localStorage.setItem(roomLinkKey(), JSON.stringify({ id: share.id, sig, at: Date.now() })); } catch (e) { /* private mode */ }
+        return roomLinkUrl(share.id, choice);
+      });
+    },
+  };
+  /**
+   * Saves a copy of the design as a private link, as «مشاركة» does (opinionShareNow above, the same steps and payload), for the
+   * live preview's link. Takes the sides with a design and the robot check. Returns the share. Throws with the server's words.
+   */
+  async function saveShareCopy(sides, cap) {
+    canvas.discardActiveObject();
+    const prevZoom = st.zoom;
+    if (st.zoom !== 1) setZoom(1);
+    const wasPreview = st.preview;
+    if (wasPreview) togglePreview();
+    const original = st.side;
+    try {
+      const sidesPayload = {};
+      const previews = {};
+      for (const sd of sides) {
+        await showSide(sd.id);
+        sidesPayload[sd.id] = { objects: await inlineImages(st.designs[sd.id]), ...(st.offsets[sd.id] ? { offset: offsetOut(sd.id) } : {}), ...(st.pattern ? { pattern: { repeat: st.pattern.repeat, tileCm: st.pattern.tileCm } } : {}), area: xywh(baseArea(sd.id)) };
+        previews[sd.id] = await toDataUrl(URL.createObjectURL(await exportPreview()));
+      }
+      await showSide(original);
+      let token = {};
+      if (cap) {
+        const tok = await cap.token(); // (throws captcha.noLoad when Cloudflare's check cannot load)
+        if (tok) token = { captchaToken: tok };
+      }
+      return await POD.api('/api/shares', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ productId: st.product.id, color: st.colorId, size: st.sizeId, sizePicked: Boolean(st.sizePicked), options: st.options || {}, sides: sidesPayload, previews, ...token }),
+      });
+    } catch (err) {
+      await showSide(original).catch(() => {});
+      throw err;
+    } finally {
+      if (cap) cap.reset(); // (a token works once)
+      if (wasPreview && !st.preview) togglePreview();
+      if (st.zoom !== prevZoom) setZoom(prevZoom);
+      canvas.requestRenderAll();
+    }
+  }
+  /**
+   * A size or colour chosen in the live preview window's choices row (#323 E1 point 5): it is the editor's own choice, with
+   * everything a tap on the editor's chip or swatch does (price, quantities, the design redrawn). Returns the window's new data.
+   */
+  async function roomChoice(ask) {
+    if (ask.colorId) await pickColour(ask.colorId); // (serial itself)
+    if (ask.sizeId) await queued(() => pickSize(ask.sizeId));
+    return queued(previewData);
+  }
+  /** Opened from the window's code or link (see=room): the size and colour she had, then the window by itself (E11 point 5). */
+  async function roomArrive() {
+    const colour = params.get('color');
+    const size = params.get('size');
+    const c = st.product.colors.find((x) => x.id === colour);
+    if (c && c.id !== st.colorId && POD.colorOk(st.product, c)) await pickColour(c.id);
+    const z = st.product.sizes.find((x) => x.id === size);
+    if (z && sizeOk(st.product, st.colorId, z)) await queued(() => pickSize(z.id));
+    if (!window.POD_PREVIEW || !window.POD_PREVIEW.roomButton || !(await window.POD_PREVIEW.roomButton(st.product, st.sizeId))) return; // (the switch is off, or not one of the six)
+    // On «في أوضة», or on «ثلاثي الأبعاد» where the phone can show the camera view: she taps; it never opens by itself.
+    const data = await queued(previewData);
+    window.POD_PREVIEW.open({ ...data, ...roomData(), startTab: 'auto' });
+  }
   $('share-close').addEventListener('click', hideShareBox);
   $('share-dialog').addEventListener('click', (e) => { if (e.target === $('share-dialog')) hideShareBox(); });
   $('share-copy').addEventListener('click', async () => {
@@ -9732,7 +9854,12 @@
   }));
 
   // ---------- Live preview (realistic, 3D, print colours) ----------
-  $('preview-open').addEventListener('click', serial(async () => {
+  /**
+   * The live preview window's data (POD_PREVIEW.open): the product, the colour, each side's pictures, the size. A function of its
+   * own (it was the «معاينة حية» handler's body) so the window can ask again after a size or colour chosen inside it (#323).
+   * Returns the data. Serial steps only (it switches sides).
+   */
+  async function previewData() {
     cancelCrop();
     commit();
     canvas.discardActiveObject();
@@ -9823,7 +9950,14 @@
     requestAnimationFrame(() => positionStartHere());
     // (A card that opens from the right stands hinged on its right edge in 3D.)
     const shown = rightBound() && st.product.model && st.product.model.type === 'foldcard' ? { ...st.product, model: { ...st.product.model, hinge: 'right' } } : st.product;
-    window.POD_PREVIEW.open({ product: shown, color: color(), sides, startSide: hostOf(original), viewScale: POD.sizeView(st.product, st.sizeId), ...(flip ? { flip } : {}) });
+    // (#323 E2: the chosen size goes with it: the six pilot products are shown at that size, with its size lines.)
+    return { product: shown, color: color(), sides, startSide: hostOf(original), viewScale: POD.sizeView(st.product, st.sizeId), sizeId: st.sizeId, ...(flip ? { flip } : {}) };
+  }
+  // #323: what the window needs for «شوفه في مكانك» (used only for the six pilot products while the switch is on): the choices
+  // row is the editor's own size and colour, and the code / the in-app sheet use the private link (E11).
+  const roomData = () => ({ onChoice: roomChoice, privateLink: roomLink });
+  $('preview-open').addEventListener('click', serial(async () => {
+    window.POD_PREVIEW.open({ ...(await previewData()), ...roomData() });
   }));
 
   $('preview-open-m').addEventListener('click', () => $('preview-open').click());
@@ -9987,6 +10121,7 @@
     setSavedMark('saved'); // (it is the saved draft: the phone's "Saved" mark showed only after a change, tester 1, 26 Nov)
   }
   if (fromShare) { toast(t('share.loaded')); scheduleDraft(); }
+  if (fromShare && params.get('see') === 'room') roomArrive().catch((e) => toast(e.message, 'error')); // (#323 E11 point 5)
   /** What opens "send a new version": the order's key and/or the item's own edit link. */
   /**
    * The new version was sent from a browser that can't open the order (the link came by WhatsApp or email): a card that

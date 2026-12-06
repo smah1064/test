@@ -1,0 +1,130 @@
+/* «شوفه في مكانك» / "View in your room" (#323, Management's yes of 5 Dec 2026): the live preview window's new parts
+ * (public/js/view-room.js), for the six pilot products only. Loaded by public/js/preview.js only while the switch is on.
+ * Ruling 30 c: everything new stays inside the window. Every rule is under #pv.vr-on (the window opened for one of the six) or
+ * .vr-sheet (the in-app sheet the window builds); the three new names are set on .pv-modal, never in :root. No new colour and
+ * no new size: new combinations of what styles.css already has (the build notes' "Parts and tokens", from ds-check.md).
+ * Logical properties only. Light theme only. At 1366 the window keeps today's computer sizes. */
+
+/* The three names (N1, N3): the cream wall, the camera layer's dark, the "lost" amber. */
+.pv-modal { --room-wall: var(--tone-warn-note); --scrim-cam: rgba(22, 24, 29, .82); --amber-on-dark: #ffd27a; }
+
+/* ---------- Phone header (E1 point 6): the title and «✕» share the first line; the tabs (up to seven) wrap on their own ---------- */
+@media (max-width: 640px) {
+  #pv.vr-on .pv-head { row-gap: 8px; }
+  #pv.vr-on .pv-head .pv-tabs { flex-wrap: wrap; row-gap: 2px; order: 3; flex: 1 1 100%; margin-inline-start: 0; }
+  #pv.vr-on .pv-head #pv-close { margin-inline-start: auto; }
+  #pv.vr-on .side-tab { min-height: 44px; min-width: 52px; justify-content: center; }
+}
+
+/* ---------- Footer (E1 point 2): hint, «دوران تلقائي», «خطوط المقاس», «حفظ الصورة», the button ---------- */
+#pv.vr-on .pv-foot { flex-wrap: wrap; row-gap: 8px; }
+#pv.vr-on .pv-foot .ar-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#pv.vr-on .pv-foot .ar-btn svg { flex: none; }
+#pv.vr-on .pv-foot #pv-arline { flex: 1 1 100%; margin: 0; }
+#pv.vr-on .pv-foot .ar-order { flex: 0 0 auto; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+@media (max-width: 640px) {
+  #pv.vr-on .pv-foot { gap: 8px 12px; }
+  #pv.vr-on .pv-foot #pv-hint { flex: 1 1 100%; } /* the hint on its own line */
+  #pv.vr-on .pv-foot .check { min-height: 44px; } /* both ticks: one 44 px line */
+  #pv.vr-one-tick .pv-foot #pv-spin-wrap { flex: 1 1 100%; } /* one tick: its own line, so the button and «حفظ الصورة» share the next (v4-mug440) */
+  #pv.vr-on .pv-foot #pv-download { min-height: 44px; order: 5; }
+  #pv.vr-on .pv-foot .ar-btn { flex: 1 1 auto; min-height: 44px; order: 4; } /* the decision: first on the last row, filling it */
+  #pv.vr-on .pv-foot #pv-arline { order: 6; }
+  #pv.vr-on .pv-foot .ar-order { flex: 1 1 100%; order: 7; } /* /product: a fourth row, full width */
+}
+
+/* ---------- Under the view (E1 point 3): the room's words, the colour note, the choices row ---------- */
+#pv.vr-on .vr-under { flex: none; }
+#pv.vr-on .vr-room-text { padding: 10px 16px 0; display: flex; flex-direction: column; gap: 4px; }
+#pv.vr-on .vr-room-col .vr-room-text { padding: 0; }
+#pv.vr-on .vr-room-text[hidden] { display: none; }
+#pv.vr-on .vr-room-text p { margin: 0; font-size: 13px; line-height: 1.5; }
+#pv.vr-on .vr-room-text .vr-noar { color: var(--ink-2); }
+#pv.vr-on .vr-room-text .vr-cap { color: var(--ink-3); }
+#pv.vr-on .vr-room-text bdi { white-space: nowrap; } /* a size never breaks across lines */
+/* The colour note (ds-check 13): muted small, the tab's name bold. */
+#pv.vr-on .pv-colour-note { margin: 0; padding: 8px 16px 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+#pv.vr-on .pv-colour-note b { font-weight: 700; color: var(--ink-2); }
+/* The choices row: size chips (with POD.sizeNote), colour swatches, as on /design. */
+#pv.vr-on .pv-choices { display: flex; flex-wrap: wrap; gap: 10px 24px; padding: 12px 16px 4px; margin-top: 8px; border-top: 1px solid var(--line); }
+#pv.vr-on .pv-choices[hidden] { display: none; }
+#pv.vr-on .pv-choices .field { margin: 0; min-width: 0; }
+#pv.vr-on .pv-choices .field > label { display: block; font-size: 13px; font-weight: 700; color: var(--ink-2); margin-bottom: 6px; }
+#pv.vr-on .pv-choices .field > label .muted { font-weight: 500; }
+@media (max-width: 640px) {
+  #pv.vr-on .vr-room-text { padding: 8px 12px 0; }
+  #pv.vr-on .pv-colour-note { padding: 8px 12px 0; }
+  #pv.vr-on .pv-choices { padding: 10px 12px 2px; gap: 8px 16px; }
+  /* the phone rules of #dp-sizes / #dp-colors (styles.css), same values, the window's own ids (E1 point 8) */
+  #pv.vr-on #pv-sizes .chip { min-height: 44px; min-width: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; padding-inline: 12px; }
+  #pv.vr-on #pv-sizes.chips { gap: 8px; }
+  #pv.vr-on #pv-colors { gap: 8px; }
+  #pv.vr-on #pv-colors .swatch { width: 40px; height: 40px; flex: none; }
+  #pv.vr-on #pv-colors .swatch:not(.sold-out)::before, #pv.vr-on #pv-colors .swatch.sold-out::after { content: ""; position: absolute; display: block; border: 0; border-radius: 0; background: none; inset: calc(50% - 22px); }
+  #pv.vr-on #pv-colors .swatch.sold-out { overflow: visible; }
+}
+
+/* ---------- 44 px (E1 point 8): up to 820 px wide, every button, tick line, chip, tab and «✕» in the window (the editor page is
+   left out of the site-wide rule, so the window has its own) ---------- */
+@media (max-width: 820px) {
+  #pv.vr-on .pv-foot .btn, #pv.vr-on .pv-foot .check, #pv.vr-on .pv-choices .chip, #pv.vr-on .side-tab, #pv.vr-on #pv-close { min-height: 44px; }
+  #pv.vr-on .side-tab, #pv.vr-on .pv-choices .chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+  #pv.vr-on #pv-close { min-width: 44px; }
+  #pv.vr-on .ar-error .btn { min-height: 44px; }
+}
+
+/* ---------- Phones: the view keeps its place; the box scrolls under it and the footer stays at the bottom (E1 point 7, E9 point 14) ---------- */
+@media (max-width: 640px) {
+  #pv.vr-3d .pv-box, #pv.vr-room .pv-box { overflow-y: auto; overscroll-behavior: contain; }
+  #pv.vr-3d .pv-body { flex: 1 0 240px; min-height: 240px; }
+  #pv.vr-room .pv-body { flex: none; height: 420px; } /* a 30 × 40 poster is still readable */
+  #pv.vr-3d .pv-foot, #pv.vr-room .pv-foot { position: sticky; bottom: 0; background: #fff; z-index: 5; }
+}
+
+/* ---------- The tab «في أوضة» (E9): the drawing, and on computers the code card on the inline-end side ---------- */
+#pv.vr-on .vr-room-view { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 24px; background: var(--bg); overflow: hidden; }
+#pv.vr-on .vr-room-view.has-qr { padding: 16px 20px; justify-content: space-between; align-items: stretch; }
+#pv.vr-on .vr-room-col { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+/* The approved room pictures have no zoom button: the drawing zooms by a tap (phones) or the mouse (computers), as the hint says. */
+#pv.vr-room .pv-zoom-btn { display: none; }
+#pv.vr-on .vr-room-box { position: relative; flex: none; overflow: hidden; }
+#pv.vr-on .vr-room-box.pv-zoomable { cursor: zoom-in; transition: transform .12s ease-out; will-change: transform; }
+#pv.vr-on .vr-room-box.pv-zoomed { cursor: zoom-out; touch-action: none; }
+@media (prefers-reduced-motion: reduce) { #pv.vr-on .vr-room-box.pv-zoomable { transition: none; } }
+
+/* ---------- The code card (E10, ds-check 11): a .card; the code ink on white, never under 192 px, fixed (no zoom) ---------- */
+#pv.vr-on .ar-qr { width: 312px; flex: none; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; box-sizing: border-box; max-height: 100%; overflow: auto; }
+#pv.vr-on .ar-qr h4 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.45; color: var(--ink); text-wrap: balance; }
+#pv.vr-on .ar-qr .ar-qr-code { background: #fff; line-height: 0; flex: none; }
+#pv.vr-on .ar-qr .ar-qr-code svg { display: block; }
+#pv.vr-on .ar-qr .ar-qr-empty { flex: none; border: 1px dashed var(--line); border-radius: var(--radius-sm); background: #fff; }
+#pv.vr-on .ar-qr p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
+#pv.vr-on .ar-qr .btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#pv.vr-on .ar-qr .notice { width: 100%; box-sizing: border-box; text-align: start; margin: 0; }
+#pv.vr-on .ar-qr .captcha-box:empty { display: none; }
+
+/* ---------- A busy button is never dimmed: full colour, spinner, label, no taps ---------- */
+#pv.vr-on .btn[aria-busy="true"], .vr-sheet .btn[aria-busy="true"] { opacity: 1; pointer-events: none; cursor: progress; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#pv.vr-on .btn-primary[aria-busy="true"] .spinner-sm, .vr-sheet .btn-primary[aria-busy="true"] .spinner-sm { margin: 0; flex: none; border-color: rgba(255, 255, 255, .45); border-top-color: #fff; }
+
+/* ---------- An error in the view (ds-check 6): the words and «جرّب تاني» ---------- */
+#pv.vr-on .ar-error { text-align: center; padding: 24px; max-width: 420px; }
+#pv.vr-on .ar-error p { margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: var(--ink); }
+#pv.vr-on .ar-error .ar-error-btns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+
+/* ---------- The in-app sheet (E8): today's share box (.share-dialog, above the window), its own few lines ---------- */
+.vr-sheet .box { display: flex; flex-direction: column; gap: 10px; }
+.vr-sheet .head { margin-bottom: 0; }
+.vr-sheet .head h3:focus { outline: none; }
+.vr-sheet .vr-sheet-how { margin: 0; line-height: 1.6; }
+.vr-sheet .vr-nowrap { white-space: nowrap; }
+.vr-sheet .share-link-row { margin: 0; }
+.vr-sheet .share-link-row[hidden], .vr-sheet .notice[hidden] { display: none; }
+.vr-sheet .notice { margin: 0; }
+.vr-sheet #vr-sheet-room { display: flex; align-items: center; justify-content: center; gap: 8px; } /* the cube, as on the window's own button (v20) */
+.vr-sheet #vr-sheet-room svg { flex: none; }
+.vr-sheet .captcha-box:empty { display: none; }
+@media (max-width: 820px) {
+  .vr-sheet .btn, .vr-sheet .fly-close { min-height: 44px; }
+  .vr-sheet .fly-close { min-width: 44px; }
+}
