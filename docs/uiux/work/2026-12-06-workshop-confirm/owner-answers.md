@@ -52,3 +52,15 @@ The check of the build files found one loose sentence in the sheet's box "What c
 to confirm "ends at 6 pm Cairo the next working day". The rule in the spec and in his answer 37 is: 6 pm the same
 day when the job is sent on a working day before 6 pm; after 6 pm or on a Friday, 6 pm the next working day. The
 sentence is corrected, part 7 re-shot and sent to him again with one plain line. The design itself did not change.
+
+## 6 Dec 2026, 04:40 Cairo time: his answers to questions 47 to 50
+
+Asked: the sheet's four questions (47 to 50), after the corrected part 7 (the time to confirm ends at 6 pm the same
+day when the job is sent on a working day before 6 pm). His words: **"Yes for all"**.
+
+- **47, yes:** this is the design (as on the sheet's seven parts, with the corrected sentence on the clock).
+- **48, yes:** a job just sent is grey; amber only after the time to confirm has passed.
+- **49, yes:** report the wrong-way arrows on the live «اليوم» in Arabic to the main chat as a small fault.
+- **50, yes:** send the build file to the main chat on #353 (built switched off until tested).
+
+Each yes covers only its own thing. The next free question number is 51.
