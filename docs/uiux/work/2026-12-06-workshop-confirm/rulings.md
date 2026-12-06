@@ -34,3 +34,38 @@ c. The date field is drawn as a box; in the build it is the phone's own date fie
 d. The «مش هنلحق» sheet gets a cancel button with today's own word («إلغاء» / "Cancel", today's key), beside the ×.
 e. w01 shows a job that is truly at first open in the sample data (the sample data and the frame must agree).
 f. These two fixes (d, e) go to the UI designer together with the final review's, in one round.
+
+## Ruling 3 (chief of staff, 6 Dec 2026, 03:55 Cairo time): after my look at the dashboard's pictures (lot `wb-`)
+
+I looked at all 12 pictures. The lot stands, with one fix round before the final review.
+
+**The UI designer's three questions**
+1. Management's «اليوم» (w10) does not repeat the full list. Management's page keeps today's pattern: the alerts at the top,
+   and the late-to-confirm and no-news jobs as two counted rows in «شغل الفريق», like its other rows.
+2. Yes: «محتاجين الإدارة» heads the red rows on Operations' «اليوم».
+3. No: at 1366 the new buttons in a table row follow today's size and width (their neighbours'); 44 px stays at phone widths.
+   Two sizes of «افتح» in one table read as a fault.
+
+**For the UX designer (spec)**
+- a) **Late must be said in words.** Grey «مستني تأكيدهم» and amber «مستنيين تأكيد» differ by one letter, and at 1366 the
+  chips «مستني تأكيد (٥)» and «مستنيين تأكيد (٣)» sit side by side. The amber word (pill, chip, the «اليوم» heading, the
+  reminder sheet's title, both languages) must say that the time to confirm has passed. Today's grey words stay.
+- b) **The «اليوم» list holds late jobs only.** A job inside its time to confirm (grey) needs nothing from anyone: it is
+  not in the list and not in its count. (w09 counts 3 with one grey row.)
+- c) **Management's «اليوم»:** «مفيش حاجة مستنية قرارك» must not show while an alert «محتاجاك» is on the page; the alerts
+  belong to «محتاج منك دلوقتي». Plus the two counted rows of question 1.
+- d) **The grouped row** («شغلانتين») has only the reminder button at 360: say how its jobs are opened.
+
+**For the UI designer (lot `wb-`)**
+- e) w10's title breaks the order number ("POD-" / "1039"): an order number never breaks.
+- f) The by-marker «من الفريق» uses the ebda3 mark at 14 px and it is blotchy: a plain line glyph from today's set instead.
+- g) w13 at 1366: the red row is grey, at 360 it has the red tint: the same tint at both.
+- h) w08 at 1366: the list behind the card still shows today's amber and ungrouped rows: it must match w13.
+- i) Apply a) to d) once the spec has them.
+
+**Differences accepted as drawn:** «شغلانتين» (the spec's own counted word); الأمل with 4 jobs out (the spec's sample table
+wins over its sentence; the UX designer corrects the sentence); no «كلّمهم» for an e-mail-only maker; today's «شغالين عليها»
+as the last news; the by-marker as ds.md's tag; the tile «لسه ما أكدوش» without amber (ruling 1a); the reminder's WhatsApp
+button as today's `.hj-wa`.
+
+**Lot `wa-`:** ruling 2 d and e go in the same round.
