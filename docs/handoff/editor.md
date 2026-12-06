@@ -53,7 +53,9 @@ So:
   `public/css/more-products.css`. New with raised gloss (#306): `gloss-rules.js` (shared with the server: its numbers
   are the printer's rules), `i18n-gloss.js`, `gloss-proof.js` (the gloss on the proof, loaded by `proof.html` and
   `cart.html`) and `gloss-draw.js` (the gloss drawing shared by the proof and the preview, loaded by `editor.html`,
-  `proof.html` and `cart.html`).
+  `proof.html` and `cart.html`). New with «شوفه في مكانك» (#323): `view-room.js`, `room-draw.js`, `i18n-room.js`,
+  `public/css/view-room.css` and `public/css/room-draw.css` (loaded by `preview.js` only while the switch is on; the
+  `/design` and `/product` pages will use the same window).
 - The editor's parts of `public/css/styles.css` (roughly lines 159–1049, 1580, 1610–1982, 2156, 2473: the editor,
   editor v3, share, movable area, import, patterns, library, booklets, redesign stages 1–7). Keep your changes there
   inside the editor's own selectors.
@@ -203,6 +205,19 @@ picture NOT mirrored: turning it is what makes it read right from behind (`build
 until 5 Dec 2026 and showed every two-sided card's back mirrored; `test/e2e/card-back-3d.e2e.js` guards it). The customer's approval: proofs at checkout and on `/proof` (`proof-ui.js`,
 `proof-page.js`; routes `/api/designs/:id/proof`, `/api/proofs/:token`). Shop edit `?shopEdit` (`askShopEdit`, 8056)
 and the customer's revision `?revise`.
+
+**«شوفه في مكانك» / "View in your room" (#323, stage 1; built switched off).** Full note: `docs/editor/view-in-room.md`.
+For the six pilot products only (`PILOT` in `public/js/room-draw.js`), and only when the catalogue says `viewRoom: true`
+(the main chat's switch, M7). `preview.js` `vrModule()` checks the switch, then loads `view-room.js` (`window.POD_VR`), its
+words (`i18n-room.js`), the drawing (`room-draw.js`, `window.POD_ROOM`) and their styles; with the switch off, or for any
+other product, nothing of it loads and the window is as before. `POD_VR` adds the tab «في أوضة» (`renderRoom`), the size
+lines' tick, the button (`buttonInfo`: two names, V1; stage 1 always «شوفه في أوضة»), the choices row, the code card
+(`renderCard`, `codeSvg`) and the in-app sheet (`openSheet`). `preview.js` calls it at fixed points (`show()`,
+`update(next)` after a choice, `download()`). The 3D at real size and its size lines: `preview3d.js` `mount(…, { realSize })`,
+`sizeLinesPainter`, each builder's `userData.realFace`. In `editor.js`: `pickSize` (the size chip's steps),
+`previewData` (the window's data, now with `sizeId`), `roomChoice` (a choice in the window is the editor's own),
+`roomLink` / `saveShareCopy` (the private link, V4: today's `POST /api/shares`), `roomArrive` (`?share=…&see=room`).
+What the pages give the window (E12) is in the note. Stage 2 (the camera view, E4–E7) waits for the main chat's M1 and M2.
 
 **Checks (preflight).** Client: `checkIssues` (5620), `renderCheck` (5843), `reportChecks` (5543); keys
 `check.outside`, `safe`, `cut`, `lowres`, `tiny`, `fontNoArabic`, `lettersSmall`, `tooManyPieces`, `emb*`,

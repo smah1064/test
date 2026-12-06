@@ -15,3 +15,4 @@ other parts rely on) is the «editor» chat's brief: `docs/handoff/editor.md`.
 |---|---|---|---|
 | 3D raised gloss («لمعة بارزة 3D») | [raised-gloss.md](raised-gloss.md) | #306 (design), #307 (build request) | Built switched off for customers |
 | iPhone photos (.heic) in the photo box | [iphone-photos.md](iphone-photos.md) | #338 | Built (fix, no picture needed); to be checked on a real iPhone once live |
+| «شوفه في مكانك» / "View in your room", stage 1 (the window, the drawn rooms, the size lines, the code; no camera yet) | [view-in-room.md](view-in-room.md) | #323 | Built switched off (the main chat's switch `viewRoom`, M7); the camera view is stage 2 |
