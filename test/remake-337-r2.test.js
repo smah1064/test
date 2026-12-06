@@ -100,9 +100,19 @@ test('a names list: her ticked names, Management\'s, refusals; the message names
   assert.strictEqual(theirs.items[0].again.count, 1);
 
   // The send: only that name, said as a remake; «الكمية» one pack.
-  r = await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['merge-pdf'], due: day(3) });
+  r = await admin(`/api/admin/items/${itemId}/send`, 'POST', { houseId: house.id, channel: 'whatsapp', formats: ['merge-pdf', 'merge-csv'], due: day(3) });
   assert.strictEqual(r.status, 200, r.text);
   const text = textOf(r);
+  // The names files hold that name only, with its own number in the list (#371); labelled as a remake.
+  assert.match(text, /الأسماء اللي تتعاد \(قائمة CSV\)/);
+  assert.match(text, /الأسماء اللي تتعاد \(PDF، صفحة لكل نسخة\)/);
+  const links = text.match(/https?:\/\/\S+\/dl\/[A-Za-z0-9_.-]+/g) || [];
+  const bodies = await Promise.all(links.map(async (l) => Buffer.from(await (await fetch(`${base}${new URL(l).pathname}`)).arrayBuffer())));
+  const csvText = bodies.map((b) => b.toString('utf8')).find((x) => x.includes('#,Name'));
+  assert.ok(csvText, 'the CSV link downloads');
+  assert.deepStrictEqual(csvText.replace(/^\uFEFF/, '').trim().split(/\r?\n/), ['#,Name', '2,منى علي']);
+  const pdfBody = bodies.find((b) => b.slice(0, 4).toString() === '%PDF');
+  assert.strictEqual((pdfBody.toString('latin1').match(/\/Type \/Page\b/g) || []).length, 1, 'one page: the one name');
   assert.match(text, /📋 الأسماء اللي تتعاد بس \(١ من ٥\): منى علي\./);
   assert.doesNotMatch(text, /كريم عادل|Ahmed Samir/);
   assert.match(text, /🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد\./);

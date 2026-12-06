@@ -2427,18 +2427,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    * The name-list downloads: every copy in one PDF (with or without crop marks), one PDF per copy, the list. With
    * `rows` ({ from, to }), one part's names only: a names list split between printers and workshops (#119).
    */
-  async function makeMergeFile(design, format, base, rows = null) {
+  async function makeMergeFile(design, format, base, rows = null, { pick = null } = {}) {
     const files = { 'merge-pdf': 'merge-print.pdf', 'merge-pdf-marks': 'merge-print-marks.pdf', 'merge-zip': 'merge-copies.zip', 'merge-csv': 'merge-list.csv', 'merge-names-zip': 'merge-names.zip' };
     const list = design.merge && readMergeList(design);
     if (!list || !Object.hasOwn(files, format)) throw new HttpError(404, 'notFound');
     const n = design.merge.count;
-    const part = rows && Number.isInteger(rows.from) && Number.isInteger(rows.to) && rows.from >= 0 && rows.to <= n && rows.from < rows.to && !(rows.from === 0 && rows.to === n) ? rows : null;
-    // (A part's file has its rows in its name: «merge-print.r1-3.pdf», rows 1 to 3.)
-    const fileName = part ? files[format].replace(/\.(\w+)$/, `.r${part.from + 1}-${part.to}.$1`) : files[format];
+    // (#337 R2: a remake's ticked rows, a list of indexes: made by src/merge.js's rowsOf (#371), each row keeping its own
+    // number, in a file of its own named by their key; a link carries the key only (`pick`), served once made.)
+    const ticked = Array.isArray(rows) ? merge.rowsOf(rows, n) : null;
+    if (ticked && !ticked.length) throw new HttpError(404, 'notFound'); // (never an empty file: the remake always ticks one)
+    const tKey = ticked ? crypto.createHash('sha256').update(JSON.stringify(ticked)).digest('hex').slice(0, 12) : pick;
+    const part = !tKey && rows && Number.isInteger(rows.from) && Number.isInteger(rows.to) && rows.from >= 0 && rows.to <= n && rows.from < rows.to && !(rows.from === 0 && rows.to === n) ? rows : null;
+    // (A part's file has its rows in its name: «merge-print.r1-3.pdf», rows 1 to 3; a remake's, its key: «merge-print.redo-<key>.pdf».)
+    const fileName = tKey ? files[format].replace(/\.(\w+)$/, `.redo-${tKey}.$1`) : part ? files[format].replace(/\.(\w+)$/, `.r${part.from + 1}-${part.to}.$1`) : files[format];
     const target = store.designFile(design.id, fileName);
+    if (tKey && !ticked && !fs.existsSync(target)) throw new HttpError(404, 'linkExpired');
+    const only = ticked || part;
+    const named = (suffix, ext) => `${base}-${ticked || tKey ? 'names-remake' : part ? `names-${part.from + 1}-${part.to}-of-${n}` : `${n}-names`}${suffix}.${ext}`;
     if (!fs.existsSync(target)) {
       if (format === 'merge-csv') {
-        store.writeDesignFile(design.id, fileName, merge.csv(list.columns, part ? list.rows.slice(part.from, part.to) : list.rows));
+        store.writeDesignFile(design.id, fileName, ticked ? merge.csv(list.columns, ticked.map((r) => list.rows[r]), ticked.map((r) => r + 1)) : merge.csv(list.columns, part ? list.rows.slice(part.from, part.to) : list.rows));
       } else {
         const read = (name) => fs.readFileSync(store.designFile(design.id, name));
         const product = getProduct(design.productId);
@@ -2448,25 +2456,26 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const variant = (r) => [vc.size >= 0 ? (list.rows[r] || [])[vc.size] : '', vc.color >= 0 ? (list.rows[r] || [])[vc.color] : ''].filter(Boolean).join(' ');
         const label = (r) => [(list.rows[r] || []).filter((v, k) => v && k !== vc.size && k !== vc.color).slice(0, 2).join(' / '), variant(r)].filter(Boolean).join(' · ');
         if (format === 'merge-names-zip') {
-          await merge.writeZipOfNames(design, read, list.rows, target, { extra: variant, only: part });
-          return { path: target, name: `${base}-${part ? `names-${part.from + 1}-${part.to}-of-${n}` : `${n}-names`}-only.zip` };
+          await merge.writeZipOfNames(design, read, list.rows, target, { extra: variant, only });
+          return { path: target, name: named('-only', 'zip'), ...(tKey ? { pick: tKey } : {}) };
         }
         const lays = await merge.layers(design, read, { keepAlpha: garment });
         if (format === 'merge-zip') {
           try {
-            await merge.writeZipOfPdfs(lays, n, list.rows, target, { title: base, only: part });
+            await merge.writeZipOfPdfs(lays, n, list.rows, target, { title: base, only });
           } catch (e) {
             if (e.code === 'ZIP_TOO_BIG') throw new HttpError(413, 'mergeZipTooBig');
             throw e;
           }
         } else {
-          await merge.writePdf(lays, n, target, { marks: format === 'merge-pdf-marks', title: base, label, rows: part });
+          await merge.writePdf(lays, n, target, { marks: format === 'merge-pdf-marks', title: base, label, rows: only });
         }
       }
     }
     const ext = { 'merge-pdf': 'pdf', 'merge-pdf-marks': 'pdf', 'merge-zip': 'zip', 'merge-csv': 'csv', 'merge-names-zip': 'zip' }[format];
     const suffix = { 'merge-pdf': '', 'merge-pdf-marks': '-cropmarks', 'merge-zip': '-separate', 'merge-csv': '-list', 'merge-names-zip': '-only' }[format];
-    return { path: target, name: `${base}-${part ? `names-${part.from + 1}-${part.to}-of-${n}` : `${n}-names`}${suffix}.${ext}` };
+    if (format === 'merge-names-zip') return { path: target, name: named('-only', 'zip'), ...(tKey ? { pick: tKey } : {}) };
+    return { path: target, name: named(suffix, ext), ...(tKey ? { pick: tKey } : {}) };
   }
 
   /**
@@ -11424,7 +11433,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       return { path: target, name: `${order ? order.number : 'design'}-${design.productId}-preview.pdf` };
     }
-    if (format && format.startsWith('merge-')) return makeMergeFile(design, format, base.replace(`-${sideId}`, ''), rows);
+    if (format && format.startsWith('merge-')) return makeMergeFile(design, format, base.replace(`-${sideId}`, ''), rows, { pick });
     // A lantern's whole workshop pack (#84): its drawings, the assembly sheet, the slot test and this order's name
     // (LightBurn, SVG and DXF outlines), named with the order number. Made again when the design changes.
     // #352 (Management, 5 Dec 2026): the laser design's own files (CDR, AI, DXF…), only while the customer changed nothing.
@@ -13124,6 +13133,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const rows = job && design.merge ? plans.partRows(plan, job.part) : null;
     // (#337 R2: a photo set made again: the ZIP of the remade photos only.)
     const redoPrints = !job && item.redo && Array.isArray(item.redo.prints) && item.redo.prints.length && !['printed', 'shipped'].includes(item.status) ? item.redo.prints : null;
+    // (#337 R2: a names list made again: the names files of the ticked rows only, each with its own number, #371.)
+    const redoRows = !job && design.merge && item.redo && Array.isArray(item.redo.rows) && item.redo.rows.length && !['printed', 'shipped'].includes(item.status) ? item.redo.rows.map((r) => r.i) : null;
     // Make every file now, so problems show up here and not at the printing house.
     const files = [];
     let expires = '';
@@ -13142,19 +13153,21 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const sideId of sideIds) {
         let f;
         try {
-          f = await makeFile(design, sideId, format, { rows: format.startsWith('merge-') ? rows : null, prints: format === 'photos-zip' ? redoPrints : null });
+          f = await makeFile(design, sideId, format, { rows: format.startsWith('merge-') ? redoRows || rows : null, prints: format === 'photos-zip' ? redoPrints : null });
         } catch (e) {
           // A side without a vector file (e.g. a photo-only side): send the others.
           if (format === 'svg' && e.status === 404) continue;
           throw e;
         }
-        const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format, ...(rows && format.startsWith('merge-') ? { rows } : {}), ...(f.pick ? { pick: f.pick } : {}) });
+        const link = dispatch.signLink(auth.linkKey, { designId: design.id, side: sideId, format, ...(rows && !f.pick && format.startsWith('merge-') ? { rows } : {}), ...(f.pick ? { pick: f.pick } : {}) });
         expires = link.expires;
         // (A booklet's "صفحة 2" in the Arabic message: Arabic digits, as in its print-areas line. QA 26 Nov.)
         const sideName = (design.sides.find((sd) => sd.id === sideId).name || {})[lang] || pickEn(design.sides.find((sd) => sd.id === sideId).name);
         const sideLabel = !ONCE.has(format) && design.sides.length > 1 ? ` · ${lang === 'ar' ? i18n.arabicDigits(sideName) : sideName}` : '';
         // (A part's names: «الأسماء ١–٣ من ٥ (PDF، صفحة لكل نسخة)», not «كل الأسماء».)
-        const partLabel = rows && format.startsWith('merge-') && MERGE_PART_LABELS[format] ? MERGE_PART_LABELS[format](rows, design.merge.count, lang) : f.pick ? (lang === 'ar' ? 'الصور اللي تتعاد (ZIP، فولدر لكل مقاس)' : 'Photos to remake (ZIP, a folder per size)') : null;
+        const REDO_NAMES = { 'merge-pdf': ['Names to remake (PDF, one page per copy)', 'الأسماء اللي تتعاد (PDF، صفحة لكل نسخة)'], 'merge-pdf-marks': ['Names to remake (PDF with crop marks)', 'الأسماء اللي تتعاد (PDF بعلامات القص)'], 'merge-zip': ['Names to remake (ZIP, one PDF per name)', 'الأسماء اللي تتعاد (ZIP، ملف PDF لكل اسم)'], 'merge-csv': ['Names to remake (CSV list)', 'الأسماء اللي تتعاد (قائمة CSV)'], 'merge-names-zip': ['Names to remake (names only, ZIP of PNG pictures)', 'الأسماء اللي تتعاد (الأسماء بس، ZIP صور PNG)'] };
+        const partLabel = f.pick && format.startsWith('merge-') && REDO_NAMES[format] ? REDO_NAMES[format][lang === 'ar' ? 1 : 0]
+          : rows && format.startsWith('merge-') && MERGE_PART_LABELS[format] ? MERGE_PART_LABELS[format](rows, design.merge.count, lang) : f.pick ? (lang === 'ar' ? 'الصور اللي تتعاد (ZIP، فولدر لكل مقاس)' : 'Photos to remake (ZIP, a folder per size)') : null;
         files.push({ format, side: sideId, name: f.name, path: f.path, size: fs.statSync(f.path).size, label: `${partLabel || (FILE_LABELS[format] ? FILE_LABELS[format][lang] : format)}${sideLabel}`, url: `${siteUrl}/dl/${link.token}` });
       }
     }
