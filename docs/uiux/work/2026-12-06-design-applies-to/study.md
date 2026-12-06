@@ -44,15 +44,15 @@ Not checked: Context7 (unreachable from here; not needed for this study), the li
 |---|---|
 | Ready designs | **731** (all templates; 224 with picture art, 507 text-only) |
 | Subjects | **34** (smallest 6 designs, biggest «للأعمال» 67, «رمضان» 64, «جمل مضحكة» 54) |
-| Products | **121** in **11** product categories (ملابس 13, المنزل 28, إكسسوارات 5, أدوات مكتبية 3, مناسبات 16, المدرسة 5, للأعمال 23, كتب أطفال 2, صور 2, أقمشة 5, ليزر 19) |
+| Products | **121** in **11** product categories (ملابس 13, المنزل 28, إكسسوارات 5, أدوات مكتبية 3, هدايا ومناسبات 16, المدرسة 5, للأعمال 23, كتب أطفال 2, طباعة صور 2, أقمشة ومفروشات 5, حفر وقص ليزر 19) |
 | Products that take **no general designs** | **52**: laser 28, CNC / UV / lantern "own designs only" 11, fabric by the metre 6, blanks 4, books 2, photo set 1 |
-| Products that take designs | **69** in 8 categories (للأعمال 18, المنزل 14, ملابس 13, مناسبات 11, إكسسوارات 5, المدرسة 4, أدوات مكتبية 3, صور 1). **This is the longest tick list a phone must show.** |
+| Products that take designs | **69** in 8 categories (للأعمال 18, المنزل 14, ملابس 13, هدايا ومناسبات 11, إكسسوارات 5, المدرسة 4, أدوات مكتبية 3, طباعة صور 1). **This is the longest tick list a phone must show.** |
 | Designs with **their own fixed list** | **236** (146 laser, 37 CNC / UV / lantern, 53 on ordinary products; 220 of the 236 have exactly one product) |
 | Designs that add or remove products one by one | 35 add (`alsoProducts`), 26 remove (`notProducts`) |
 | Licensed (Marvel) designs | 13, each with its own one-product list, 12 different products (the collection's licence list) |
 | Subject lists | 12 to 31 products each |
 | Products per design today (without the text-only switch) | median 17, most 34, none with 0 |
-| Designs on **no product** (with the switch on) | 57, all text-only; the switch takes their products away (57 designs are also paused) |
+| Designs on **no product** (with the switch on) | 57, all text-only: hidden by Management's own text-only switch, which is **on** in a fresh copy; with the switch off no design is on no product (under answer 53 A the chip «مش على أي منتج» counts designs with nothing shown after the switch and hand ticks). The 57 are also paused |
 | Products with **no** design at all | 2 (`bookmarks`, `placecards`); the most-used T-shirt has 475 designs |
 | Colours | 69 products take designs; 54 of them have more than one colour (median 3, most 7), 216 colour cells in all |
 | Products made by a manager from a base | 0 in the fresh copy (the code lets a product follow its base's designs) |
