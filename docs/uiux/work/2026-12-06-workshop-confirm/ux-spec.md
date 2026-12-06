@@ -94,7 +94,7 @@ at once (alert, e-mail) and shows the reason and the day they gave on its own li
 3. The card suggests up to three other printers or workshops that make this product's kind of work (#143), each
    with price, jobs out now, on-time %. «ابعتها هناك» opens today's send panel with that maker chosen; the agreed day
    is typed, never filled in. «سيبها عند {house}» keeps it and records that Management chose to wait. **Suggestion rule (ruling 5, issue 3):** a maker that has a red job of its own is never hidden (Management decides), but it comes last, carries its red pill with the reason (`hj.alert.theirOwn`), and its button is plain, never the primary one. The primary button is on the first maker without a red job.
-4. **What «ابعتها هناك» does (ruling 5, issue 18).** Read in the code: today there is no separate call-off of a job that is at a maker; sending it to another maker is the move: the first trip is kept as «moved», the new one starts, the first maker's link stops. Nothing is sent to the first maker by the site, and I did not read what happens to blanks or production supplies they hold. The sheet says one line (`hj.alert.moveNote`): the move is today's send; call the first printer or workshop (the button «كلّمهم»); what they hold and who pays follow today's rules.
+4. **What «ابعتها هناك» does (ruling 5, issue 18).** Read in the code: today there is no separate call-off of a job that is at a maker; sending it to another maker is the move: the first trip is kept as «moved», the new one starts, the first maker's link stops. Nothing is sent to the first maker by the site, and I did not read what happens to blanks or production supplies they hold. The sheet says it in two short sentences (`hj.alert.moveNote`): call the first printer or workshop before sending (the site doesn't tell them), their link stops, and ask them to send back our blank and production supplies. Nothing about who pays (an existing rule, not this screen's).
 
 ## 4. States, in words
 
@@ -334,7 +334,7 @@ Place in the message: after today's line about the download links (the expiry li
 | hj.alert.needsYou | Needs you | محتاجاك |
 | hj.alert.callThem | Call them | كلّمهم |
 | hj.alert.theirOwn | They have a red job: {reason} | عندهم شغلانة حمرا: {reason} |
-| hj.alert.moveNote | Sending it there moves the job as today's send does. Call the first printer or workshop; what they hold and who pays follow today's rules. | الإرسال هناك بينقل الشغلانة زي الإرسال العادي. كلّم المطبعة أو الورشة الأولى. اللي عندهم وحساب مين يدفع زي ما هو النهارده. |
+| hj.alert.moveNote | Call the first printer or workshop before you send: the site doesn't tell them, and their link stops. Ask them to send back our blank and production supplies. | كلّم المطبعة أو الورشة الأولى قبل ما تبعت: الموقع مش بيبلّغهم، واللينك بتاعهم هيقف. اطلب منهم يرجّعوا الخامة السادة ومستلزمات الإنتاج بتاعتنا. |
 | hj.alert.suggest | Move it to another printer or workshop that makes this | انقلها لمطبعة أو ورشة تانية بتعمل المنتج ده |
 | hj.alert.sendThere | Send it there | ابعتها هناك |
 | hj.alert.keep | Keep it with {house} | سيبها عند {house} |

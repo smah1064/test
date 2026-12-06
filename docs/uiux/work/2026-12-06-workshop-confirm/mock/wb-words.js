@@ -44,6 +44,10 @@ window.WB_WORDS = {
   "Step {n} of {of}: {method}",
   "المرحلة {n} من {of}: {method}"
  ],
+ "wk.sizeLine": [
+  "{size}: {qty}",
+  "{size}: {qty}"
+ ],
  "wk.stagePrev": [
   "The pieces come to you already made in the step before.",
   "القطع جاية لكم متعملة من المرحلة اللي قبلها."
@@ -95,6 +99,10 @@ window.WB_WORDS = {
  "wk.btn.all": [
   "We received all",
   "استلمنا كله"
+ ],
+ "wk.btn.allN": [
+  "We received all ({n} waiting)",
+  "استلمنا كله ({n} مستنيين)"
  ],
  "wk.saved.received": [
   "Saved: you have it ✓",
@@ -232,6 +240,14 @@ window.WB_WORDS = {
   "Earliest day you could have it ready (optional)",
   "أقرب يوم تقدروا تسلّموها فيه (لو تحبوا)"
  ],
+ "wk.cant.needReason": [
+  "Pick a reason first.",
+  "اختاروا السبب الأول."
+ ],
+ "wk.cant.needOther": [
+  "Write a few words first.",
+  "اكتبوا كلمتين الأول."
+ ],
  "wk.cant.send": [
   "Tell ebda3",
   "بلّغوا إبداع"
@@ -272,6 +288,10 @@ window.WB_WORDS = {
   "This job was moved. Nothing to do here.",
   "الشغلانة اتنقلت لمكان تاني. مفيش حاجة تعملوها هنا."
  ],
+ "wk.moved.hold": [
+  "If you still have anything of ours, please call us.",
+  "لو لسه عندكم حاجة بتاعتنا كلمونا."
+ ],
  "wk.cancelled": [
   "The order was cancelled. Please stop the work and keep our things until we collect them.",
   "الطلب اتلغى. وقفوا الشغل وسيبوا حاجتنا لحد ما نستلمها."
@@ -298,7 +318,11 @@ window.WB_WORDS = {
  ],
  "msg.linkAsk": [
   "Please tap “Received” as soon as it reaches you.",
-  "من فضلكم دوسوا «استلمت» أول ما توصلكم."
+  "من فضلك دوس «استلمت» أول ما توصلكم."
+ ],
+ "msg.linkEnds": [
+  "This link works until the job is back with us.",
+  "اللينك ده شغال لحد ما الشغلانة ترجعلنا."
  ],
  "msg.remind": [
   "Hello {house}, we are still waiting for you to confirm job {order}: {product}. Please tap “Received” here: {url} Thank you.",
@@ -323,6 +347,34 @@ window.WB_WORDS = {
  "hj.chip.pastConfirm": [
   "Past time to confirm ({n})",
   "فات معاد التأكيد ({n})"
+ ],
+ "hj.chip.needsMgmt": [
+  "Needs Management ({n})",
+  "محتاجين الإدارة ({n})"
+ ],
+ "hj.chip.noNews": [
+  "No news ({n})",
+  "من غير أخبار ({n})"
+ ],
+ "hj.legend.colours": [
+  "Grey: inside the time to confirm. Amber: the time to confirm has passed. Red: needs Management (no answer, they can't make it, or the customer's day is at risk), or past the agreed day.",
+  "رمادي: لسه في وقت التأكيد. برتقالي: معاد التأكيد فات. أحمر: محتاج الإدارة (مردّوش، أو مش هيلحقوا، أو معاد العميل في خطر)، أو فات المعاد المتفق عليه."
+ ],
+ "hj.jobs.one": [
+  "1 job",
+  "شغلانة واحدة"
+ ],
+ "hj.jobs.two": [
+  "2 jobs",
+  "شغلانتين"
+ ],
+ "hj.jobs.few": [
+  "{n} jobs",
+  "{n} شغلانات"
+ ],
+ "hj.jobs.many": [
+  "{n} jobs",
+  "{n} شغلانة"
  ],
  "hj.remind.title": [
   "The time to confirm has passed: send a reminder",
@@ -372,6 +424,10 @@ window.WB_WORDS = {
   "Reminder opened ✓",
   "التذكير اتفتح ✓"
  ],
+ "hj.remind.close": [
+  "Close",
+  "اقفل"
+ ],
  "hj.remind.fail": [
   "The reminder wasn't sent. Try again.",
   "التذكير ماتبعتش. جرّب تاني."
@@ -379,14 +435,6 @@ window.WB_WORDS = {
  "hj.followup": [
   "Ask about the job",
   "اسأل عن الشغلانة"
- ],
- "hj.tapFor": [
-  "Mark it for them after a call",
-  "علّمها بدالهم بعد مكالمة"
- ],
- "hj.tapFor.ask": [
-  "Mark “{step}” for {house}?",
-  "تعلّم «{step}» لـ{house}؟"
  ],
  "hj.today.amber.one": [
   "1 job past its time to confirm",
@@ -456,6 +504,22 @@ window.WB_WORDS = {
   "They could have it ready {day}",
   "ممكن تبقى جاهزة عندهم {day}"
  ],
+ "hj.alert.needsYou": [
+  "Needs you",
+  "محتاجاك"
+ ],
+ "hj.alert.callThem": [
+  "Call them",
+  "كلّمهم"
+ ],
+ "hj.alert.theirOwn": [
+  "They have a red job: {reason}",
+  "عندهم شغلانة حمرا: {reason}"
+ ],
+ "hj.alert.moveNote": [
+  "Call the first printer or workshop before you send: the site doesn't tell them, and their link stops. Ask them to send back our blank and production supplies.",
+  "كلّم المطبعة أو الورشة الأولى قبل ما تبعت: الموقع مش بيبلّغهم، واللينك بتاعهم هيقف. اطلب منهم يرجّعوا الخامة السادة ومستلزمات الإنتاج بتاعتنا."
+ ],
  "hj.alert.suggest": [
   "Move it to another printer or workshop that makes this",
   "انقلها لمطبعة أو ورشة تانية بتعمل المنتج ده"
@@ -480,17 +544,13 @@ window.WB_WORDS = {
   "E-mail is off, so this card is the only alert.",
   "الإيميل مقفول، فالكارت ده هو التنبيه الوحيد."
  ],
- "hj.log.byHouse": [
-  "{text} (by {house})",
-  "{text} (من {house})"
+ "hj.by.house": [
+  "From {house}",
+  "من {house}"
  ],
- "hj.log.byTeam": [
-  "{text} (by the team)",
-  "{text} (من الفريق)"
- ],
- "hj.log.byTeamCall": [
-  "{text} (by {who}, after a call)",
-  "{text} ({who}، بعد مكالمة)"
+ "hj.by.team": [
+  "From the team",
+  "من الفريق"
  ],
  "hj.log.opened": [
   "{house} opened the link",
@@ -508,7 +568,7 @@ window.WB_WORDS = {
   "{house} went back one step",
   "{house} رجّعوا الخطوة"
  ],
- "hj.log.samplePhoto": [
+ "hj.log.houseSamplePhoto": [
   "{house} sent a photo of the first piece",
   "{house} بعتوا صورة أول قطعة"
  ],
@@ -548,6 +608,14 @@ window.WB_WORDS = {
   "The agreed day with {house} ({day}) is after the customer's day ({custDay}).",
   "المعاد مع {house} ({day}) بعد معاد العميل ({custDay})."
  ],
+ "mail.alert.what.customerTheirs": [
+  "The day {house} gave ({theirDay}) is after the customer's day ({custDay}).",
+  "اليوم اللي قالوه {house} ({theirDay}) بعد معاد العميل ({custDay})."
+ ],
+ "mail.alert.days": [
+  "Agreed day: {day}. The customer's day: {custDay}.",
+  "المعاد المتفق عليه: {day}. معاد العميل: {custDay}."
+ ],
  "mail.alert.suggest": [
   "Another printer or workshop that makes this: {names}.",
   "مطبعة أو ورشة تانية بتعمل ده: {names}."
@@ -557,12 +625,12 @@ window.WB_WORDS = {
   "افتح الشغلانة"
  ],
  "mail.alert.once": [
-  "You get this once for this job.",
-  "الرسالة دي بتوصلك مرة واحدة للشغلانة دي."
+  "You get one e-mail for this job. If something else happens, you will see it on the dashboard.",
+  "بتوصلك رسالة واحدة بس للشغلانة دي. أي حاجة تانية هتشوفها في «اليوم»."
  ],
  "by.workshop": [
   "",
-  "من الورشة"
+  null
  ],
  "by.team": [
   "",
@@ -570,7 +638,7 @@ window.WB_WORDS = {
  ],
  "by.call": [
   "",
-  "بعد مكالمة"
+  ""
  ],
  "chip.mgmt": [
   "",
@@ -586,6 +654,6 @@ window.WB_WORDS = {
  ],
  "their.date": [
   "",
-  "هتبقى جاهزة يوم"
+  ""
  ]
 };
