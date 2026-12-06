@@ -67,3 +67,24 @@ The pictures are accepted, with two fixes and these rulings on the designer's po
   come from the site's own labels (the activity log's). The spec lists them as such, with the two examples.
 - R13 is two pictures (the top bar, and the form as the side sheet): accepted. The extra picture `-nomatch` stays in
   the folder and is described in words on the sheet.
+
+## Ruling 6 (6 Dec 2026, after the final review: pass with fixes)
+
+1. **What "closed" means (his answer 77 A: "90 days after the report is fixed or answered").** There is no status
+   called closed. The pictures and saved details are deleted 90 days after the report's last answer or its fix,
+   whichever is later; a new answer starts the 90 days again. The sentence says exactly that and the word «يتقفل» is
+   dropped. The dated line shows once a report is «فيه رد» or «اتصلح».
+2. **"Open"** (the «مفتوحة» chip, Management's count, the card on «اليوم») means not yet answered or fixed: «وصل» or
+   «بنبص عليه». The red tag «موقّف الشغل» stays until the report is «اتصلح» for a fault, and until «فيه رد» for the
+   other kinds.
+3. **Sample data:** report numbers rise with time. Report 12 (6 Dec, 12:10) is the newest; the others get lower
+   numbers and earlier times.
+4. **Neutral Arabic where it is easy** (the UX designer rewords): the stopping answers become «أيوه، الشغل واقف» and
+   «لا، الشغل ماشي» or better; the hints and the help line avoid addressing a man only.
+5. One word for the fixed status everywhere: «اتصلح» on the tag and on the chip.
+6. On Management's list the kind and person selects sit in one row at 360 if they fit, each with a visible label.
+7. The letter counter reads in the order `ds.md` gives.
+8. The sample "last actions" of report 12 show taps and opens, not a refusal (the fault there is a server error).
+Ruled as they are: the computer form's paste hint and fold are below the picture's edge and stay in words; the
+English screens stay in words; the restored draft, loading and error states, the other refusals, a fixed report
+opened and the computer's «بلاغاتي» stay in words on the sheet.
