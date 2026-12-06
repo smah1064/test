@@ -12,6 +12,7 @@
  */
 const { readPsdLayers } = require('./psd-layers');
 const { matchFont } = require('./font-match');
+const fields = require('./fields'); // (#342: each text layer's field, recognised or asked)
 
 const round = (v, n = 2) => Math.round(Number(v || 0) * 10 ** n) / 10 ** n;
 
@@ -48,7 +49,17 @@ async function readPsdItem(buffer, { fonts = [], maxLayers = 300, maxPixels = 12
     });
     return { key: s.key, name: s.name || null, w: s.width, h: s.height, composite: s.composite, files, layers };
   });
-  return { sides, fonts: [...replaced.values()], effects, warnings: doc.warnings || [] };
+  // #342 (Management, 6 Dec 2026): each text layer's field, guessed from its layer name and its words; a text it can't
+  // tell is listed in `asks` (side, layer index, its words), and the upload asks the team before the design is published.
+  const all = [];
+  sides.forEach((s, si) => s.layers.forEach((l, li) => { if (l.kind === 'text') all.push({ si, li, l }); }));
+  const guessed = fields.uniqueKeys(all.map(({ l }) => fields.recognise(l.name, l.text)));
+  const asks = [];
+  all.forEach(({ si, li, l }, k) => {
+    l.field = guessed[k];
+    if (!l.field) asks.push({ side: si, layer: li, text: String(l.text || '').slice(0, 80) });
+  });
+  return { sides, fonts: [...replaced.values()], effects, warnings: doc.warnings || [], asks };
 }
 
 /**
