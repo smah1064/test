@@ -9,7 +9,7 @@ const SHOTS = [
   { page: 'nl-n2', out: 'nl-n2-ar-360', w: 360, h: 780 },
   { page: 'nl-n3', out: 'nl-n3-ar-360', w: 360, h: 780, anchor: 'sum', off: 0 },
   { page: 'nl-n3', out: 'nl-n3-ar-360-scrolled', w: 360, h: 780, endOf: 'price' },
-  { page: 'nl-n3', out: 'nl-n3-ar-360-top', w: 360, h: 780 },
+  { page: 'nl-n3', out: 'nl-n3-ar-360-top', w: 360, h: 780, by: 44 },
   { page: 'nl-n4', out: 'nl-n4-ar-360', w: 360, h: 780, anchor: 'nav', off: 0 },
   { page: 'nl-n4-removed', out: 'nl-n4-ar-360-removed', w: 360, h: 780, anchor: 'list', off: 40 },
   { page: 'nl-n5', out: 'nl-n5-ar-360', w: 360, h: 780, anchor: 'offer', off: 64 },
@@ -70,7 +70,7 @@ const CHECK = (desktop) => {
 function up() { return new Promise((r) => http.get(BASE + '/api/products', () => r(true)).on('error', () => r(false))); }
 (async () => {
   let srv = null; if (!(await up())) { srv = spawn('node', [path.join(__dirname, 'nl-serve.js'), String(PORT)], { stdio: 'ignore' }); await new Promise((r) => setTimeout(r, 800)); }
-  const browser = await chromium.launch(); const RES = {}; const only = process.argv.slice(2);
+  const browser = await chromium.launch(); const RES = (() => { try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'nl-checks.json'))); } catch (e) { return {}; } })(); const only = process.argv.slice(2);
   for (const s of SHOTS) {
     if (only.length && !only.includes(s.out)) continue;
     const ctx = await browser.newContext({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: 2, locale: 'ar-EG' });
@@ -81,13 +81,14 @@ function up() { return new Promise((r) => http.get(BASE + '/api/products', () =>
     page.on('response', (r) => { if (r.status() >= 400) bad.push('http ' + r.status() + ' ' + r.url()); });
     await page.goto(`${BASE}/mock/${s.page}.html`, { waitUntil: 'networkidle' });
     await page.evaluate(() => document.fonts.ready); await page.waitForTimeout(300);
-    await page.evaluate(({ anchor, off, endOf }) => {
+    await page.evaluate(({ anchor, off, endOf, by }) => {
       const sc = document.querySelector('.nl-panel').closest('.panel-scroll'); if (!sc) return;
       if (endOf) { const a = document.querySelector(`[data-nl-anchor="${endOf}"]`); sc.scrollTop = a.getBoundingClientRect().bottom - sc.getBoundingClientRect().top + sc.scrollTop - sc.clientHeight + 30; return; }
+      if (by) { sc.scrollTop = by; return; }
       if (!anchor) return;
       const a = document.querySelector(`[data-nl-anchor="${anchor}"]`); if (!a) return;
       sc.scrollTop = a.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop - (off || 0) - 4;
-    }, { anchor: s.anchor, off: s.off, endOf: s.endOf });
+    }, { anchor: s.anchor, off: s.off, endOf: s.endOf, by: s.by });
     await page.waitForTimeout(150);
     RESULTS = RES[s.out] = await page.evaluate(CHECK, !!s.desk);
     RES[s.out].console = bad;

@@ -15,25 +15,25 @@ const PLUS = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"
 const tabs = (active = 'paste') => `<div class="side-tabs nl-tabs" role="tablist"><button class="side-tab${active === 'paste' ? ' active' : ''}" role="tab" aria-selected="${active === 'paste'}" type="button">${esc(w('merge.tab.paste'))}</button><button class="side-tab${active === 'file' ? ' active' : ''}" role="tab" aria-selected="${active === 'file'}" type="button">${esc(w('merge.tab.file'))}</button></div>`;
 
 // the box area: label, box, live count, the button, (reason when greyed), help
-function boxArea({ text = '', rows = 3, focus = false, count = null, off = false, help = true, hint = true, extra = '', scrollEnd = false, id = 'nl-box' }) {
+function boxArea({ update = false, text = '', rows = 3, focus = false, count = null, off = false, help = true, hint = true, extra = '', scrollEnd = false, id = 'nl-box' }) {
   const n = count;
   return `${tabs('paste')}
   <div class="field"><label for="${id}">${esc(w('merge.paste.label'))}</label>
   <textarea id="${id}" dir="auto" rows="${rows}" ${hint ? `placeholder="${esc(w('merge.paste.hint'))}"` : ''} aria-describedby="${id}-c"${focus ? ' class="is-focus"' : ''}>${esc(text)}</textarea>
   <p class="nl-count" id="${id}-c" aria-live="polite">${n ? `<strong>${names(n)}</strong>` : ''}</p></div>
   ${extra}
-  <button class="btn btn-primary btn-block nl-use" type="button"${off ? ' disabled aria-disabled="true" aria-describedby="nl-none"' : ''}>${esc(w('merge.paste.use'))}</button>
-  ${off ? `<p class="nl-reason" id="nl-none">${esc(w('merge.paste.none'))}</p>` : ''}
+  <button class="btn btn-primary btn-block nl-use" type="button"${off || update ? ` disabled aria-disabled="true" aria-describedby="${update ? 'nl-same' : 'nl-none'}"` : ''}>${esc(w(update ? 'merge.paste.update' : 'merge.paste.use'))}</button>
+  ${off ? `<p class="nl-reason" id="nl-none">${esc(w('merge.paste.none'))}</p>` : ''}${update ? `<p class="nl-reason" id="nl-same">${esc(w('merge.paste.same'))}</p>` : ''}
   ${help ? `<p class="nl-help">${esc(w('merge.paste.help'))}</p>` : ''}`;
 }
 
 // M1: one row. cells = [name] or [name, table]; sel shows the remove button on phones; desk shows it always
 function row({ i, cells, sel = false, small = false, desk = false, name1 }) {
   const cs = cells.length > 1 ? cells.map((c) => `<span class="nl-cell">${bdi(c)}</span>`).join('') : `<span class="nl-name">${bdi(cells[0])}</span>`;
-  const rm = sel || desk ? `<button class="nl-rm" type="button" aria-label="${esc(w('merge.name.remove'))}: ${esc(cells[0])}">${TRASH}</button>` : '';
+  const rm = sel || desk ? `<button class="nl-rm" type="button" aria-label="${esc(w('merge.name.removeRow').replace('{i}', num(i + 1)).replace('{name}', cells[0]))}">${TRASH}</button>` : '';
   return `<li class="nl-row${sel ? ' sel' : ''}" data-row="${i}"><button class="nl-pick" type="button"${sel ? ' aria-current="true"' : ''}><span class="nl-n">${num(i + 1)}</span>${cs}${small ? `<span class="pill">${esc(w('merge.long.mark'))}</span>` : ''}</button>${rm}</li>`;
 }
-const rowLinks = (arr) => arr.map((i) => `<button class="link-btn" type="button">${num(i + 1)}</button>`).join('، ');
+const rowLinks = (arr, nm) => arr.map((i) => `<button class="link-btn" type="button" aria-label="${esc(w('merge.rowLink').replace('{i}', num(i + 1)).replace('{name}', nm ? nm[i] : ''))}">${num(i + 1)}</button>`).join('، ');
 
 // the preview strip (today's .merge-nav)
 function previewBlock({ i, n, label, on = true }) {
@@ -48,7 +48,7 @@ const chips = (cols, unusedIdx = -1) => `<div class="field"><label>${esc(w('merg
 // the numbering block (step 2)
 function numBlock({ state, first = 1, count = 25, pad = 2, digits = 'ar', what = 'كارت', c = 100 }) {
   if (state === 'greyed') {
-    return `<div class="nl-numrow" style="margin-top:14px"><button class="btn btn-block" type="button" disabled aria-disabled="true" aria-describedby="nl-numno" style="min-height:48px">${esc(w('merge.num.title'))}</button><p class="nl-reason" id="nl-numno">${fill('merge.num.no', { c: num(c), what })}</p></div>`;
+    return `<div class="nl-numrow" style="margin-top:14px"><button class="btn btn-primary btn-block" type="button" disabled aria-disabled="true" aria-describedby="nl-numno" style="min-height:48px">${esc(w('merge.num.title'))}</button><p class="nl-reason" id="nl-numno">${fill('merge.num.no', { c: num(c), what })}</p></div>`;
   }
   const D = (n) => (digits === 'ar' ? num(n) : String(n));
   const padN = (n) => String(n).padStart(pad, '0');

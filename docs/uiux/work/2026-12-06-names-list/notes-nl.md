@@ -32,3 +32,11 @@ Grey keyboard (N2), faked parse answers, the 6 s toast being static, scroll posi
 
 ## Ruling 7 fix
 Numbered list (N9, N9-list): the price bar count now reads «٢٥ نسخة مرقّمة» instead of «٢٥ اسم» (set in nl-build.js, flag numberedBar). No other picture shows a numbered list.
+
+## Ruling 8 changes (re-shot)
+- `nl-n3-ar-360-top`: box on top with the names, button «حدّث الأسامي» greyed, line «مفيش تغيير في الأسامي»; the count stays. Every picture with a list now shows this update state in its box area (scrolled out of view in most).
+- `nl-n10-ar-360`: «لقينا عمودين من جدول». N10 and `-list`: tables 1,1,2,2,3... (card row 1 still «أحمد علي - طاولة ١»).
+- `nl-n9-ar-360-greyed`: «رقّم النسخ» is the disabled primary button (`.btn:disabled`), reason line under it.
+- Row-number links: 44 px target (min-width and min-height 44, padding only), `aria-label` from `merge.rowLink`; remove buttons `aria-label` from `merge.name.removeRow`. N9 header uses `merge.num.list`.
+- `mock/nl-checks.json` now holds all 17 pictures (`nl-shoot.js` merges results when re-shooting one picture).
+- Opening the mock pages: they link the site's own CSS and fonts by absolute path (`/css/...`, `/fonts/...`), so file:// does not style them (tried, fonts break). Run `node mock/nl-serve.js` and open `http://127.0.0.1:4870/mock/nl-n3.html` (pages: nl-n1 ... nl-n11, nl-n4-removed, nl-n9-greyed).

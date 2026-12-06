@@ -14,7 +14,7 @@ const GUESTS = ['أحمد علي', 'منى حسن', 'سارة', 'Omar Khaled', '
   'يوسف محمود', 'نورهان السيد', 'مصطفى عبد الله', 'فاطمة الزهراء', 'كريم طارق', 'دينا سمير', 'Mariam Adel', 'خالد منصور', 'رنا حسام', 'محمد فتحي',
   'آية رضا', 'طارق سعيد', 'سلمى أشرف', 'حسن إبراهيم', 'جيهان نبيل', 'أمير وليد', 'بسمة عادل'];
 const STAFF = ['هالة منصور', 'طارق فؤاد', 'دعاء سالم', 'شريف نادر', 'ياسمين فتحي'];
-const TABLE = (i) => Math.floor(i / 5) + 1;
+const TABLE = (i) => Math.floor(i / 2) + 1;
 // the text as pasted: 3 empty lines and a few extra spaces (all tidied by the panel)
 const PASTED = (() => { const L = GUESTS.slice(); L[2] = 'سارة  '; L[6] = 'هدى   إبراهيم'; L[16] = ' رنا حسام'; L.splice(18, 0, ''); L.splice(10, 0, ''); L.splice(3, 0, ''); return L.join('\n'); })();
 const FIRST = ['أحمد', 'محمد', 'محمود', 'مصطفى', 'يوسف', 'عمر', 'خالد', 'كريم', 'طارق', 'حسن', 'منى', 'سارة', 'هدى', 'ليلى', 'دينا', 'رنا', 'سلمى', 'نورهان', 'فاطمة', 'آية'];
@@ -87,13 +87,13 @@ const keyboard = () => `<div class="nl-keyboard" aria-hidden="true">${KEYS.map((
 function listRegion(o) {
   const { list, cols = null, shown = 10, sel = null, smalls = [], dups = [], tidy = [], truncated = null, preview = null, desk = false, priceHtml = '', numbered = false, chipsHtml = '', chipsFirst = false, chipsTop = false, counted = null } = o;
   const n = counted != null ? counted : list.length;
-  const head = numbered ? fill(n === 1 ? 'buy.names.one' : 'buy.names.many', { n: num(n) }).replace(/.*/, `${num(n)} نسخة مرقّمة`) : names(n);
+  const head = numbered ? fill('merge.num.list', { n: num(n) }) : names(n);
   let h = chipsTop ? chipsHtml : '';
   h += `<div class="merge-sum nl-sum" data-nl-anchor="sum"><span><strong>${head}</strong></span><button class="btn btn-sm" type="button">${esc(w('merge.remove'))}</button></div>`;
   const notes = [];
   tidy.forEach((t) => notes.push(`<p class="nl-tidy">${t}</p>`));
-  if (dups.length) notes.push(`<p class="small merge-warn" data-nl-anchor="dup"><span class="row-line">${esc(w('merge.dup.one'))} ${P.rowLinks(dups)}</span><button class="btn btn-sm" type="button">${esc(w('merge.dup.remove'))}</button><span class="note">${esc(w('merge.dup.note'))}</span></p>`);
-  if (smalls.length) notes.push(`<p class="small merge-warn" data-nl-anchor="small"><span class="row-line">${esc(w('merge.small.one'))} ${P.rowLinks(smalls)}</span></p>`);
+  if (dups.length) notes.push(`<p class="small merge-warn" data-nl-anchor="dup"><span class="row-line">${esc(w('merge.dup.one'))} ${P.rowLinks(dups, list.map((c) => (Array.isArray(c) ? c[0] : c)))}</span><button class="btn btn-sm" type="button">${esc(w('merge.dup.remove'))}</button><span class="note">${esc(w('merge.dup.note'))}</span></p>`);
+  if (smalls.length) notes.push(`<p class="small merge-warn" data-nl-anchor="small"><span class="row-line">${esc(w('merge.small.one'))} ${P.rowLinks(smalls, list.map((c) => (Array.isArray(c) ? c[0] : c)))}</span></p>`);
   if (truncated) notes.push(`<p class="small merge-warn" data-nl-anchor="warn">${fill('merge.truncatedPaste', { n: num(truncated.n), max: num(truncated.max) })}</p>`);
   h += `<div data-nl-anchor="notes">${notes.join('')}</div>`;
   if (preview) h += P.previewBlock(preview).replace('class="field nl-prev"', 'class="field nl-prev" data-nl-anchor="nav"');
@@ -162,7 +162,7 @@ const listWedding = (o = {}) => Object.assign({ columns: ['الاسم'], rows: G
 const SMALLS = [7]; const DUPS = [1, 4];
 const tidyNotes = [fill('merge.tidy.empty.few', { n: num(3) }), esc(w('merge.tidy.spaces'))];
 const wedding = (extra = {}) => Object.assign({
-  panel: (S) => P.boxArea({ text: PASTED, rows: 3, count: 25 }) + listRegion({ list: GUESTS, sel: S.sel != null ? S.sel : 0, smalls: SMALLS, dups: DUPS, tidy: tidyNotes, preview: { i: S.preview != null ? S.preview : 0, n: 25, label: GUESTS[S.preview || 0] }, priceHtml: priceCopies(25), chipsHtml: P.chips(['الاسم']) })
+  panel: (S) => P.boxArea({ update: true, text: GUESTS.join('\n'), rows: 3, count: 25 }) + listRegion({ list: GUESTS, sel: S.sel != null ? S.sel : 0, smalls: SMALLS, dups: DUPS, tidy: tidyNotes, preview: { i: S.preview != null ? S.preview : 0, n: 25, label: GUESTS[S.preview || 0] }, priceHtml: priceCopies(25), chipsHtml: P.chips(['الاسم']) })
 }, extra);
 
 async function main() {
@@ -179,23 +179,23 @@ async function main() {
   SC.push(wedding({ page: 'nl-n4', out: 'nl-n4-ar-360', product: 'placecards', list: listWedding(), preview: 2, sel: 2 }));
   { const G = GUESTS.filter((_, i) => i !== 2);
     SC.push({ page: 'nl-n4-removed', out: 'nl-n4-ar-360-removed', product: 'placecards', list: { columns: ['الاسم'], rows: G.map((g) => [g]) }, toast: true,
-      panel: () => P.boxArea({ text: G.join('\n'), rows: 3, count: 24 }) + listRegion({ list: G, smalls: [6], dups: [1, 3], tidy: [], preview: { i: 0, n: 24, label: '', on: false }, priceHtml: priceCopies(24), chipsHtml: P.chips(['الاسم']) }) }); }
+      panel: () => P.boxArea({ update: true, text: G.join('\n'), rows: 3, count: 24 }) + listRegion({ list: G, smalls: [6], dups: [1, 3], tidy: [], preview: { i: 0, n: 24, label: '', on: false }, priceHtml: priceCopies(24), chipsHtml: P.chips(['الاسم']) }) }); }
   // N5: WhatsApp leftovers
   { const lines = GUESTS.map((g, i) => `${num(i + 1)}- ${g}`);
     SC.push({ page: 'nl-n5', out: 'nl-n5-ar-360', product: 'placecards',
       panel: () => P.boxArea({ text: lines.join('\n'), rows: 4, count: 25, help: false, extra: `<div class="small merge-warn nl-offer" data-nl-anchor="offer" role="group"><strong>${esc(w('merge.lead.ask'))}</strong><span class="nl-ex">${esc(w('merge.lead.example'))}</span><div class="grid-2"><button class="btn btn-primary btn-sm" type="button">${esc(w('merge.lead.yes'))}</button><button class="btn btn-sm" type="button">${esc(w('merge.lead.no'))}</button></div></div>` }) }); }
   // N6: more than 1000
   SC.push({ page: 'nl-n6', out: 'nl-n6-ar-360', product: 'placecards', list: { columns: ['الاسم'], rows: BIG.slice(0, 1000).map((g) => [g]), total: 1200, truncated: true }, preview: 0,
-    panel: () => P.boxArea({ text: BIG.join('\n'), rows: 3, count: 1000 }) + listRegion({ list: BIG.slice(0, 1000), sel: 0, truncated: { n: 1200, max: 1000 }, preview: { i: 0, n: 1000, label: BIG[0] }, priceHtml: priceCopies(1000), chipsHtml: P.chips(['الاسم']) }) });
+    panel: () => P.boxArea({ update: true, text: BIG.join('\n'), rows: 3, count: 1000 }) + listRegion({ list: BIG.slice(0, 1000), sel: 0, truncated: { n: 1200, max: 1000 }, preview: { i: 0, n: 1000, label: BIG[0] }, priceHtml: priceCopies(1000), chipsHtml: P.chips(['الاسم']) }) });
   // N7: last check (dialog over the N3 page)
   SC.push(wedding({ page: 'nl-n7', out: 'nl-n7-ar-360', product: 'placecards', list: listWedding(), preview: 0, sel: 0, dialog: null }));
   // N8: business cards, five names
   { const L = STAFF;
     SC.push({ page: 'nl-n8', out: 'nl-n8-ar-360', product: 'bizcards', company: 'مكتب النيل', list: { columns: ['الاسم'], rows: L.map((g) => [g]) }, preview: 0,
-      panel: () => P.boxArea({ text: L.join('\n'), rows: 3, count: 5 }) + P.numBlock({ state: 'greyed' }) + listRegion({ list: L, sel: 0, preview: { i: 0, n: 5, label: L[0] }, priceHtml: pricePacks(5), chipsHtml: P.chips(['الاسم']) }) });
+      panel: () => P.boxArea({ update: true, text: L.join('\n'), rows: 3, count: 5 }) + P.numBlock({ state: 'greyed' }) + listRegion({ list: L, sel: 0, preview: { i: 0, n: 5, label: L[0] }, priceHtml: pricePacks(5), chipsHtml: P.chips(['الاسم']) }) });
     // N9 greyed: same page, scrolled to the greyed button
     SC.push({ page: 'nl-n9-greyed', out: 'nl-n9-ar-360-greyed', product: 'bizcards', company: 'مكتب النيل', list: { columns: ['الاسم'], rows: L.map((g) => [g]) }, preview: 0,
-      panel: () => P.boxArea({ text: L.join('\n'), rows: 3, count: 5 }) + P.numBlock({ state: 'greyed' }).replace('<div class="nl-numrow"', '<div data-nl-anchor="numgrey" class="nl-numrow"') + listRegion({ list: L, sel: 0, preview: { i: 0, n: 5, label: L[0] }, priceHtml: pricePacks(5), chipsHtml: P.chips(['الاسم']) }) }); }
+      panel: () => P.boxArea({ update: true, text: L.join('\n'), rows: 3, count: 5 }) + P.numBlock({ state: 'greyed' }).replace('<div class="nl-numrow"', '<div data-nl-anchor="numgrey" class="nl-numrow"') + listRegion({ list: L, sel: 0, preview: { i: 0, n: 5, label: L[0] }, priceHtml: pricePacks(5), chipsHtml: P.chips(['الاسم']) }) }); }
   // N9: numbering on table numbers (0..25 padded to 2)
   { const NUMS = Array.from({ length: 25 }, (_, i) => num(String(i + 1).padStart(2, '0')));
     SC.push({ page: 'nl-n9', out: 'nl-n9-ar-360', product: 'tablenumbers', numberedBar: true, list: { columns: ['الرقم'], rows: NUMS.map((g) => [g]) }, preview: 6,
@@ -205,12 +205,12 @@ async function main() {
   { const G10 = GUESTS.map((g, i) => (i === 7 ? 'ليلى عبد الرحمن' : g)); const ROWS = G10.map((g, i) => [g, num(TABLE(i))]);
     const text = ['الاسم\tالطاولة'].concat(ROWS.map((r) => r.join('\t'))).join('\n');
     SC.push({ page: 'nl-n10', out: 'nl-n10-ar-360', product: 'placecards', list: { columns: ['الاسم', 'الطاولة'], rows: ROWS }, fieldText: '{الاسم} - طاولة {الطاولة}', preview: 0,
-      panel: () => P.boxArea({ text, rows: 3, count: 25, help: false, extra: '' }) +
-        `<p class="nl-found" data-nl-anchor="found" role="status">${fill('merge.cols.found', { n: num(2) })}</p><label class="check nl-hdr"><input type="checkbox" checked> <span>${esc(w('merge.cols.header'))}</span></label>` +
+      panel: () => P.boxArea({ update: true, text, rows: 3, count: 25, help: false, extra: '' }) +
+        `<p class="nl-found" data-nl-anchor="found" role="status">${esc(w('merge.cols.found.two'))}</p><label class="check nl-hdr"><input type="checkbox" checked> <span>${esc(w('merge.cols.header'))}</span></label>` +
         listRegion({ list: ROWS, cols: ['الاسم', 'الطاولة'], sel: 0, smalls: [], dups: [1, 4], tidy: [], preview: { i: 0, n: 25, label: 'أحمد علي - طاولة ١' }, priceHtml: priceCopies(25), chipsHtml: P.chips(['الاسم', 'الطاولة']), chipsTop: true }) }); }
   // N11: computer
   SC.push(wedding({ page: 'nl-n11', out: 'nl-n11-ar-1366', product: 'placecards', desk: true, list: listWedding(), preview: 0, sel: 0,
-    panel: () => P.boxArea({ text: PASTED, rows: 4, count: 25 }) + listRegion({ list: GUESTS, shown: 20, sel: 0, smalls: SMALLS, dups: DUPS, tidy: tidyNotes, desk: true, preview: { i: 0, n: 25, label: GUESTS[0] }, priceHtml: priceCopies(25), chipsHtml: P.chips(['الاسم']) }) }));
+    panel: () => P.boxArea({ update: true, text: GUESTS.join('\n'), rows: 4, count: 25 }) + listRegion({ list: GUESTS, shown: 20, sel: 0, smalls: SMALLS, dups: DUPS, tidy: tidyNotes, desk: true, preview: { i: 0, n: 25, label: GUESTS[0] }, priceHtml: priceCopies(25), chipsHtml: P.chips(['الاسم']) }) }));
 
   const only = process.argv.slice(2);
   for (const S of SC) {

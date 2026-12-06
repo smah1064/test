@@ -1,4 +1,214 @@
 {
+ "nl-n1-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n2-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 112.8,
+     "fs": 16
+    }
+   ],
+   "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n3-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [
+    12
+   ],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n3-ar-360-scrolled": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [
+    12
+   ],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n3-ar-360-top": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [
+    12
+   ],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n4-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [
+    12
+   ],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n4-ar-360-removed": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [
+    12
+   ],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n5-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 112.8,
+     "fs": 16
+    }
+   ],
+   "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n6-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n7-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [
+    12
+   ],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n8-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
  "nl-n9-ar-360": {
   "fails": [],
   "info": {
@@ -55,6 +265,80 @@
     }
    ],
    "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n9-ar-360-greyed": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n10-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n10-ar-360-list": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 89.6,
+     "fs": 16
+    }
+   ],
+   "pill": [],
+   "dirRtl": "rtl"
+  },
+  "console": []
+ },
+ "nl-n11-ar-1366": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 1366,
+   "innerWidth": 1366,
+   "dir": "rtl",
+   "minTargetH": 44,
+   "boxes": [
+    {
+     "h": 112.8,
+     "fs": 16
+    }
+   ],
+   "pill": [
+    12
+   ],
    "dirRtl": "rtl"
   },
   "console": []
