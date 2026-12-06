@@ -258,3 +258,7 @@ dialog.move-ask .ma-foot .btn { flex: 1 1 130px; min-height: 48px; }
 /* The reason under the greyed packs on the black card (f34, third panel): one plain line under #sizes. */
 .black-packwhy { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink-2); }
 .black-packwhy[hidden] { display: none; }
+/* #340 F7b (f35, f36): on a phone `black.noInk` is the first line of the strip, above the title: plain grey words on the strip's own side room, not the
+   panel's grey chip. `black.clearNote` is the one line under the cards of a clear finish (the note's own look). */
+#el-strip > .black-noink { margin: 8px 8px 0; padding: 0; background: none; border-radius: 0; }
+.finish-clearnote { margin-top: 8px; }

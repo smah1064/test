@@ -2326,6 +2326,10 @@
   function addObject(obj, { select = true, shrinkToFit = true, behindText = false } = {}) {
     // (#355 / #352, Management 6 Dec 2026: words only on a vector design: nothing but words is added there.)
     if (vecSide() && !vecWordOk(obj)) return vecRefuse();
+    // (#340 F7b, Management's rule of 5 Dec 2026 and his yes of 6 Dec: on the black card a photo is refused before anything is added, so no history step
+    // and no flash; a part that comes in takes the last hot foil in use (already priced), or none and waits for her tap: blackNewPart.)
+    if (finBlackCard() && glossCfg() && blackPhotoRefused(obj)) return false;
+    blackNewPart(obj);
     // Raised gloss (#306 build file point 5): on the Gloss layer a new text or picture goes back to Print first (gloss-only text is
     // not drawn yet, our reading); only a gloss-only shape (the Shapes tool, below) is added there.
     if (st.glossLayer && !obj.finishOnly) setGlossLayer(false);
@@ -2350,6 +2354,67 @@
     canvas.requestRenderAll();
     closeFlyouts();
     if (st.preview) togglePreview();
+    return obj;
+  }
+  /**
+   * #340 F7b (UX spec 4.6, "Text or shape added" and "Image tool"): a picture that is a PHOTO (the editor's own test, glossKindOf: a picture whose outer ring
+   * is not mostly transparent) never goes on the black card. Says `black.photo` and tells the caller nothing was added. A logo (transparent) is let in.
+   */
+  function blackPhotoRefused(obj) {
+    if (!obj || obj.type !== 'image' || glossKindOf(obj) !== 'photo') return false;
+    toast(t('black.photo'), 'error');
+    return true;
+  }
+  /**
+   * #340 F7b: the finish a part added on the black card starts with. Every part there is finish-only, so one without a finish is "waiting" (the stop
+   * outline, finish.check.waiting). The last hot foil colour used, if some hot foil is in use (it is already in the price: no new cost); with no hot foil
+   * in the design yet, null: nothing is chosen for her, so no cost is added silently (4.6). Called for what the tools add, never for a design that is
+   * loaded, undone, redone or switched (those keep what they hold).
+   */
+  function blackNewPass() {
+    const hot = [...finPassesRaw().keys()].filter((p) => POD_GLOSS.passKind(p) === 'hotfoil');
+    if (!hot.length) return null;
+    return st.lastHot && hot.includes(st.lastHot) ? st.lastHot : hot[hot.length - 1];
+  }
+  /** Gives a part the tools just made its starting finish on the black card (no-op on any other paper, or when the part has a finish: a copy keeps its own). */
+  function blackNewPart(obj) {
+    if (!obj || !finBlackCard() || !glossCfg() || obj.finish || obj.name === '__cropper') return;
+    const pass = blackNewPass();
+    if (pass) obj.finish = pass;
+  }
+  /**
+   * #340 F7b (UX spec 4.6, "A ready design opened on black": "converted the same way, with the dialog"): a template, a library design, a shared
+   * design or a ready-design link opened while the paper is the black card. `kinds` is one entry per incoming part: 'photo', 'kept' (it has a finish
+   * already) or 'word'. Nothing to ask when the paper is another one or the design has no parts: `{ ok: true, pass: null }`. Else the move dialog
+   * (askBlackMove, the same words and the same six colours); yes gives `{ ok: true, pass }`; «خلّيه {paper}», Escape, a tap outside and Back give
+   * `{ ok: false }`: our reading of "keep" is that black stays and the design is NOT opened (nothing changes, no step), because the dialog's own button
+   * says «keep it black» and the paper before black is not known here (the paper was set by a link or an earlier tap).
+   */
+  async function blackReadyAsk(kinds) {
+    if (!finBlackCard() || !glossCfg() || !kinds.length) return { ok: true, pass: null };
+    const n = (k) => kinds.filter((x) => x === k).length;
+    const pass = await askBlackMove({ words: n('word'), kept: n('kept'), photos: n('photo') });
+    if (!pass) return { ok: false, pass: null };
+    st.lastHot = pass;
+    return { ok: true, pass };
+  }
+  /** Gives the incoming part its place on the black card after a yes: a word, shape or logo without a finish takes `pass`, a photo is hidden, not deleted. */
+  function blackReadyApply(o, kind, pass) {
+    if (!pass) return;
+    if (kind === 'photo') { o.blackHidden = true; o.visible = false; } else if (kind === 'word') o.finish = pass;
+  }
+  /** The ready design's pieces as data (a library design, a shared one, a link): asks as above, and gives the list back with the answer written in. */
+  async function blackReadyJson(list) {
+    if (!finBlackCard() || !glossCfg() || !Array.isArray(list) || !list.length) return { ok: true, list };
+    const objs = await new Promise((res) => fabric.util.enlivenObjects(withStyles(list), res));
+    const kinds = list.map((x, i) => {
+      const o = objs.length === list.length ? objs[i] : null;
+      if (o ? glossKindOf(o) === 'photo' : x && x.type === 'image') return 'photo';
+      return x && x.finish ? 'kept' : 'word';
+    });
+    const a = await blackReadyAsk(kinds);
+    if (!a.ok) return { ok: false, list };
+    return { ok: true, list: list.map((x, i) => (kinds[i] === 'photo' && a.pass ? { ...x, blackHidden: true, visible: false } : kinds[i] === 'word' && a.pass ? { ...x, finish: a.pass } : x)) };
   }
 
   function renderPresets() {
@@ -2480,7 +2545,7 @@
     const obj = def.make(inkFor(surfaceHex()) === '#ffffff' ? '#ffffff' : D.ACCENT);
     obj.set({ name: def.name.en });
     // On the Gloss layer the Shapes tool adds gloss-only shapes: tinted, no ink (#306 build file point 5; "filled shapes").
-    if (st.glossLayer && glossHere()) { obj.finishOnly = true; obj.finish = 'spotuv'; } // (#340: a shape drawn on the layer is a finish-only part; spot UV until the cards choose a pass, a later stage)
+    if (st.glossLayer && glossHere() && !finBlackCard()) { obj.finishOnly = true; obj.finish = 'spotuv'; } // (#340: a shape drawn on the layer is a finish-only part; spot UV until the cards choose a pass, a later stage)
     addObject(obj);
   });
   $('fill-area').addEventListener('click', () => {
@@ -2618,7 +2683,12 @@
       renderProps();
       renderOptions();
     }
-    const here = back && st.side === BACK ? back : remap(full.objects || [], full.area || area(), area());
+    let here = back && st.side === BACK ? back : remap(full.objects || [], full.area || area(), area());
+    { // (#340 F7b: a ready design opened on the black card asks as the move does; «خلّيه» opens nothing)
+      const conv = await blackReadyJson(here);
+      if (!conv.ok) return;
+      here = conv.list;
+    }
     const other = back ? (st.side === BACK ? front : BACK) : null;
     const otherWas = other ? st.designs[other] || [] : null;
     // (#355 / #352, Management 6 Dec 2026, "words only": a vector design's pieces go like the earlier pick's; and a vector design
@@ -2672,6 +2742,19 @@
     const sampled = !st.mergeList && D.sampledTemplate ? D.sampledTemplate(tpl) : null;
     const objs = await D.buildTemplate(sampled ? sampled.tpl : tpl, foldZone() !== undefined ? { ...area(), zone: foldZone() } : area(), inkFor(ground || surfaceHex()), { inset: rects().sf });
     if (!objs.length) return;
+    // (#340 F7b: on the black card a design that comes in as a whole asks first, as the move does; an AI logo (`add`) comes in as any part added there.)
+    if (finBlackCard() && glossCfg()) {
+      if (add) objs.forEach((o) => { // (the AI tool's logos are text and shapes, drawn with no picture, so nothing opaque comes with them: they come in part by part, each as a part added there; a box behind a word is ink, so it is left off, as the properties offer no text background on black)
+        if (isText(o) && o.backgroundColor) o.set({ backgroundColor: '' });
+        blackNewPart(o);
+      });
+      else {
+        const kinds = objs.map((o) => (glossKindOf(o) === 'photo' ? 'photo' : o.finish ? 'kept' : 'word'));
+        const a = await blackReadyAsk(kinds);
+        if (!a.ok) return;
+        objs.forEach((o, i) => blackReadyApply(o, kinds[i], a.pass));
+      }
+    }
     // A second template replaces the first one's pieces (it landed on top of it: QA #26); what the customer added
     // themselves stays. One step back brings the earlier one back ("Undo" in the message).
     // (#355 / #352, Management 6 Dec 2026: a vector design's pieces go with it, as the earlier pick's do; one step back brings it.)
@@ -2846,7 +2929,7 @@
       fimg.set({ name: file.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Image', ...(source ? { importSource: source } : {}), ...(photoShare ? { photoShare } : {}), ...(logo ? { logoFile: true } : {}) });
       const a = area();
       fimg.scale(Math.min((a.w * 0.8) / fimg.width, (a.h * 0.8) / fimg.height));
-      addObject(fimg, { behindText: true });
+      if (addObject(fimg, { behindText: true }) === false) return; // (#340 F7b: a photo on the black card: refused with black.photo, nothing added)
       const dpi = imageDpi(fimg);
       if (dpi < dpiLimits().fail) toast(t('msg.lowResToast', { dpi: POD.num(dpi) }), 'error');
       // A logo in several colours: engraved in one tone, its colours merge.
@@ -3872,7 +3955,9 @@
     if (!strip) return;
     // (#340 F5: on the Finishes layer the finish cards sit at the top of this strip, under the element bar, whatever tool is open (and
     // alone when none is); #306's tick row is gone.)
-    const gl = st.sheet === 'props' ? '' : finishCardsHtml(o);
+    let gl = st.sheet === 'props' ? '' : finishCardsHtml(o);
+    // (#340 F7b, f35 and f36: on the black card the strip starts with `black.noInk`, above the title; on a computer the properties panel starts with it)
+    if (gl && finBlackCard()) gl = `<p class="black-noink" role="note">${esc(t('black.noInk'))}</p>${gl}`;
     if (!EL.tool || st.sheet === 'props') {
       strip.hidden = !gl;
       strip.innerHTML = gl;
@@ -5330,9 +5415,20 @@
    */
   function glossNoteText() {
     const G = glossCfg();
-    if (!G || !glossPillShown() || !G.on || st.finRowOpen || finBlackCard()) return ['', '']; // (#340 F7a: the black card says it in the pill's place; #340 fact 1: with the finish row open the room goes to the design)
-    if (st.glossLayer) return glossAny() ? ['', ''] : [t('finish.empty'), ''];
+    if (!G || !glossPillShown() || !G.on || st.finRowOpen) return ['', '']; // (#340 fact 1: with the finish row open the room goes to the design)
+    // (#340 F7a: the black card says its note in the pill's place; F7b: a design that is only a photo there says why nothing can be tapped, the photo's own line)
+    if (finBlackCard()) return finOnePicture() ? [t('black.photo'), ''] : ['', ''];
+    if (st.glossLayer) return glossAny() ? ['', ''] : [finOnePicture() ? t('finish.onePicture') : t('finish.empty'), ''];
     return st.glossPrintNote && !glossAny() ? [t('finish.printNote'), ''] : ['', ''];
+  }
+  /**
+   * #340 Part 1 (UX spec, "The whole design is one uploaded picture"): the design is ONE picture that is a photo (no other part, nothing finished):
+   * there is nothing to tap but the picture, so the line `finish.onePicture` says so and what to do (draw shapes or type words). On the black card the
+   * photo is hidden (blackHidden) and the line is the photo's own, `black.photo`. A logo is a part that takes a finish, so it is not this case.
+   */
+  function finOnePicture() {
+    const parts = canvas.getObjects().filter((o) => o.name !== '__cropper' && (o.visible !== false || o.blackHidden));
+    return parts.length === 1 && parts[0].type === 'image' && glossKindOf(parts[0]) === 'photo' && !glossAny();
   }
   /** Is the line under the pill shown? (phone, no sheet open.) Used by pillRoom(). */
   const glossNoteOn = () => Boolean(MOBILE.matches && !st.sheet && glossNoteText().some(Boolean));
@@ -5382,7 +5478,7 @@
     renderFinishList();
   }
   /** The computer's text under the switch on the Finishes layer: what to do (nothing used yet / something used) and that a finish follows its part. */
-  const finLayerNote = () => (finBlackCard() ? t('black.layerNote') : `${glossAny() ? t('finish.layerNote') : t('finish.empty')} ${t('finish.follows')}`);
+  const finLayerNote = () => (finBlackCard() ? (finOnePicture() ? `${t('black.layerNote')} ${t('black.photo')}` : t('black.layerNote')) : finOnePicture() ? t('finish.onePicture') : `${glossAny() ? t('finish.layerNote') : t('finish.empty')} ${t('finish.follows')}`);
   /** The tag on the greyed half: «من ١٬٠٠٠» (finish.from). */
   const finFromText = () => t('finish.from', { n: POD.num((glossCfg() || { fin: { min: 1000 } }).fin.min) });
   /**
@@ -6336,17 +6432,24 @@
     const colours = open ? finColoursHtml(o, open, model) : '';
     const title = t('finish.pick', { name: finPartName(o) });
     if (colours && MOBILE.matches) return `<div class="finish-pick finish-pick--colours" data-finish-row="pick">${colours}</div>`;
-    const plain = !o.finishOnly;
-    const onBlack = finBlackCard(); // (#340 F7a/F7b: «عادي» is offered greyed on the black card, never taken)
-    const stop = finStop([...(plain ? [!o.finish] : []), ...model.kinds.map((k) => Boolean(k.cur))]);
+    const onBlack = finBlackCard(); // (#340 F7a/F7b: «عادي» is offered greyed on the black card, never taken, with `black.tag` on its second line: f35, f36)
+    const plain = !o.finishOnly || onBlack; // (on the black card every part has the five cards of f35 and f36, a shape too: no bin card)
+    const plainOn = !o.finish && !onBlack; // (greyed «عادي» is never the chosen card)
+    // (#340 F7b: a part waiting for its finish on the black card: the hot foil card is the row's first focus stop, "hot foil preselected"; nothing is applied until she taps)
+    const waitHot = onBlack && !o.finish ? model.kinds.findIndex((k) => k.kind === 'hotfoil') : -1;
+    let stop = finStop([...(plain ? [plainOn] : []), ...model.kinds.map((k) => Boolean(k.cur))]);
+    if (waitHot >= 0) stop = waitHot + (plain ? 1 : 0);
     const cards = [];
-    if (plain) cards.push(`<button type="button" class="finish-card${o.finish ? '' : ' on'}${photo || onBlack ? ' off' : ''}" role="radio" aria-checked="${!o.finish}"${photo || onBlack ? ' aria-disabled="true"' : ''} tabindex="${stop === 0 ? 0 : -1}" data-fcard="plain" aria-label="${esc(t('finish.plain'))}"><b class="finish-card-n">${esc(t('finish.plain'))}</b></button>`);
+    const blackTag = esc(t('black.tag'));
+    if (plain) cards.push(`<button type="button" class="finish-card${plainOn ? ' on' : ''}${photo || onBlack ? ' off' : ''}" role="radio" aria-checked="${plainOn}"${photo || onBlack ? ' aria-disabled="true"' : ''} tabindex="${stop === 0 ? 0 : -1}" data-fcard="plain" aria-label="${esc(onBlack ? finJoin([t('finish.plain'), t('black.tag')]) : t('finish.plain'))}"><b class="finish-card-n">${esc(t('finish.plain'))}</b>${onBlack ? `<span class="finish-card-s"><span class="finish-card-tag">${blackTag}</span></span>` : ''}</button>`);
     model.kinds.forEach((k, i) => cards.push(finCardHtml(k, stop === i + (plain ? 1 : 0), photo)));
-    const bin = o.finishOnly ? `<button type="button" class="finish-card finish-card--del" data-fdel><span class="finish-del-i" aria-hidden="true">${ICON.del}</span><b class="finish-card-n">${esc(t('props.delete'))}</b></button>` : '';
+    const bin = o.finishOnly && !onBlack ? `<button type="button" class="finish-card finish-card--del" data-fdel><span class="finish-del-i" aria-hidden="true">${ICON.del}</span><b class="finish-card-n">${esc(t('props.delete'))}</b></button>` : '';
     const greyPaper = photo ? null : model.kinds.find((k) => k.kind === ui.grey && k.paper) || model.kinds.find((k) => k.paper);
     const notes = [];
     // (#340 F6b: a finish-only part still waiting for its finish: `finish.pickOne` is the first line under the cards, and the part has the stop outline)
-    if (o.finishOnly && !o.finish) notes.push(`<p class="finish-note finish-pickone" role="status">${esc(t('finish.pickOne'))}</p>`);
+    if (finOnly(o) && !o.finish) notes.push(`<p class="finish-note finish-pickone" role="status">${esc(t('finish.pickOne'))}</p>`);
+    // (#340 F7b, f36: a clear finish has no colour: on the black card the one line under the cards says when it shows)
+    if (onBlack && o.finish && !finIsFoil(POD_GLOSS.passKind(o.finish))) notes.push(`<p class="finish-note finish-clearnote">${esc(t('black.clearNote'))}</p>`);
     if (photo) notes.push(`<p class="finish-note">${esc(t('finish.photo'))}</p>`);
     else {
       if (greyPaper) notes.push(`<div class="finish-paper"><p class="finish-note">${esc(t('finish.notWith', { finish: t('finish.' + greyPaper.kind), paper: tr(color().name) }))}</p><button type="button" class="finish-link" data-fpaper>${esc(t('finish.changePaper'))}</button></div>`);
@@ -6389,6 +6492,7 @@
     const needLam = Boolean(pass && lam && G.lamOpt && lam.kinds.includes(kind) && chosenOption(G.lamOpt).id !== lam.value);
     const lamWas = needLam ? (st.options || {})[lam.option] : undefined;
     if (pass) o.finish = pass; else delete o.finish;
+    if (pass && kind === 'hotfoil') st.lastHot = pass; // (#340 F7b: the last hot foil colour used: what a part added on the black card takes)
     o.dirty = true;
     if (needLam) st.options = { ...(st.options || {}), [lam.option]: lam.value };
     commit();
@@ -7747,6 +7851,14 @@
     const G = glossCfg();
     const toBlack = Boolean(G && G.fin.blackCard === colorId);
     if (toBlack && !G.on) { await askBlackMin(); return; } // (#340 F7a: the black card is made from 1,000 up: the swatch is greyed, a tap asks)
+    // (#340 F7b, part 8: the black card is made in packs of 1,000 and more: the chips under 1,000 are greyed, so a row of small packs (40 packs of 25) is not taken onto it
+    // either, but refused with the reason, as a smaller quantity is; the server would cap that at the 1,000 pack's price, the editor keeps to what the chips show.
+    // Only the rows that follow are looked at: the black card keeps one row, the paper shown's.)
+    // (the rows that follow are the paper shown's: the other papers' rows go with the move, so only these are looked at)
+    if (toBlack) {
+      const follow = qtyLines().filter((l) => l.color === st.colorId);
+      if (follow.some((l) => blackOff(colorId, sizeById(l.size))) || copiesIn(follow) < G.fin.min) { toast(t('black.packWhy', { n: POD.num(G.fin.min) })); return; }
+    }
     if (!(await finPaperAsk(colorId))) return; // (#340 F5, C: finishes in use that this paper does not go with: asks first, before anything changes)
     if (toBlack) { await blackGo(colorId); return; }
     if (finBlackCard()) { await blackLeave(colorId); return; }
@@ -7938,7 +8050,7 @@
    * Gives back a state saved before a move onto black or off it (the snapshot string and the paper): the paper first (no ink swap: nothing was
    * recoloured), then the parts, then one more history step. This is the toast's «تراجع»; the main Undo does the same through stepHistory.
    */
-  const blackRestore = (snap, colorId) => serial(async () => {
+  const blackRestore = (snap, colorId, qtySnap = null) => serial(async () => {
     const was = JSON.parse(snap);
     cancelCrop();
     canvas.discardActiveObject();
@@ -7946,6 +8058,7 @@
     await loadObjects(was.o);
     st.designs[st.side] = was.o;
     if (was.a) st.offsets[st.side] = was.a; else delete st.offsets[st.side];
+    if (qtySnap) await finRestoreQty(qtySnap); // (#340 F7b: the other papers' rows the move took away come back)
     commit();
     blackRedraw();
   });
@@ -7956,8 +8069,12 @@
     commit(); // (what she has now is the step to come back to)
     const before = snapshot();
     const wasColor = st.colorId;
+    const qtyBefore = finQtySnap();
+    const shownRow = { ...(qtyGrid()[wasColor] || {}) }; // (#340 F7b: the black card keeps ONE row, the paper shown's copies; the other papers' rows go with the move)
     await setPaper(colorId, { swap: false }); // (no ink swap: nothing is recoloured, the fills stay as they are)
+    if (Object.keys(shownRow).length && qtyLines().some((l) => l.color !== colorId)) { st.qty = { [colorId]: shownRow }; renderQty({ force: true }); }
     if (pass) {
+      st.lastHot = pass;
       canvas.getObjects().forEach((o) => {
         if (o.name === '__cropper' || o.visible === false || o.finishKept) return;
         if (glossKindOf(o) === 'photo') { o.blackHidden = true; o.visible = false; } else if (!o.finish) o.finish = pass;
@@ -7967,7 +8084,7 @@
     canvas.getObjects().forEach(glossUnlock);
     commit();
     blackRedraw();
-    toast(t(pass ? 'black.moved' : 'black.on'), undefined, { label: t('cp.undo'), run: blackRestore(before, wasColor) });
+    toast(t(pass ? 'black.moved' : 'black.on'), undefined, { label: t('cp.undo'), run: blackRestore(before, wasColor, qtyBefore) });
   }
   /** The paper leaves the black card: no dialog; finishes stay, hidden photos come back, the pill and the ink tools return; no fill was ever changed. */
   async function blackLeave(colorId) {
@@ -9467,8 +9584,8 @@
    * What the paper itself adds to one piece (one pack) of a size: a paper's `price` is a number or { sizeId: n } (the black folder card: +2,000
    * per 1,000, src/products.js `paperPrice`, which the server adds beside the options). Most papers have none (0). (#340 F6a: the editor did not
    * add it, so the price on the page was short of the cart's by the black card's price; the list's total must equal both. Review: the paper
-   * of each quantity line, as the server's `unit(size, colour)` prices it: unitPrice(size, colour) from cappedTotal. The pack-saving hints
-   * still price with the design's own paper: a black-card line beside another paper is F7's to settle.)
+   * of each quantity line, as the server's `unit(size, colour)` prices it: unitPrice(size, colour) from cappedTotal. F7b: the pack-saving hints
+   * (cheapestPacks, packSwitch, the tips) price the paper of each line too, and never pick a pack the black card does not take: blackOff.)
    */
   function paperPriceOf(sizeId, colorId = st.colorId) {
     const c = (st.product.colors || []).find((x) => x.id === colorId);
@@ -9517,12 +9634,20 @@
   /** Copies of a print ("100 cards": qty.copies…) or pieces (pens, wallets: qty.unitPieces…). */
   const packWordHere = () => (st.product.sizes.some((z) => z.unit === 'piece') ? 'qty.unitPieces' : 'qty.copies');
   const sizeById = (id) => st.product.sizes.find((z) => z.id === id);
+  /**
+   * #340 F7b, part 8 (the pieces grid): the black card is made in packs of 1,000 and more (src/products.js prices it per pack of 1,000 and 2,000; the server
+   * caps a smaller-packs order at the 1,000 pack's price), so on it a pack of fewer copies is not offered anywhere, as the greyed chips (F7a): the grid's
+   * box for it is out and the pack-saving hints never pick it.
+   */
+  const blackOff = (colorId, z) => { const G = glossCfg(); return Boolean(G && colorId === G.fin.blackCard && window.POD_GLOSS && counted(z) && z.copies < G.fin.min); };
+  /** A pack the paper takes: today's `sizeOk` and, on the black card, only the packs of 1,000 and more. */
+  const packOk = (p, colorId, z) => sizeOk(p, colorId, z) && !blackOff(colorId, z);
   const copiesIn = (lines) => lines.reduce((n, l) => n + l.qty * ((sizeById(l.size) || {}).copies || 1), 0);
   const counted = (z) => z && typeof z.copies === 'number' && z.copies > 0;
   /** The cheapest packs of one family adding up to exactly `total` copies, as Map(sizeId → n), or null. */
-  function cheapestPacks(total, sizes) {
+  function cheapestPacks(total, sizes, colorId = st.colorId) { // (#340 F7b: the paper of the line is priced, not only the paper shown: the black card's price is per pack)
     if (!sizes.length || total < 1 || total > 20000) return null;
-    const price = sizes.map((z) => unitPrice(z.id));
+    const price = sizes.map((z) => unitPrice(z.id, colorId));
     const cost = new Float64Array(total + 1).fill(Infinity);
     const pick = new Int16Array(total + 1).fill(-1);
     cost[0] = 0;
@@ -9551,8 +9676,8 @@
     if (!packs() || p.kind === 'book' || (p.merge && st.mergeList)) return;
     const lines = qtyLines();
     if (!lines.length || !lines.every((l) => counted(sizeById(l.size)))) return;
-    const before = lines.reduce((a, l) => a + unitPrice(l.size) * l.qty, 0);
-    const fits = (c, z) => sizeOk(p, c, z) && !(POD.comboFew(p, c, z.id) > 0);
+    const before = lines.reduce((a, l) => a + unitPrice(l.size, l.color) * l.qty, 0);
+    const fits = (c, z) => packOk(p, c, z) && !(POD.comboFew(p, c, z.id) > 0);
     let next = null;
     let size = st.sizeId;
     // (Any mix of a family's packs, on every product: owner, 26 Nov. A product that doesn't mix sizes keeps its size
@@ -9563,7 +9688,7 @@
         const mine = lines.filter((l) => l.color === c);
         for (const fam of [...new Set(mine.map((l) => sizeById(l.size).family))]) {
           const typed = mine.filter((l) => sizeById(l.size).family === fam);
-          const best = cheapestPacks(copiesIn(typed), p.sizes.filter((z) => counted(z) && z.family === fam && fits(c, z)));
+          const best = cheapestPacks(copiesIn(typed), p.sizes.filter((z) => counted(z) && z.family === fam && fits(c, z)), c);
           for (const [z, n] of best || typed.map((l) => [l.size, l.qty])) (next[c] ||= {})[z] = (next[c][z] || 0) + n;
         }
       }
@@ -9576,7 +9701,7 @@
       }
     } else return;
     if (!next) return hintBiggerPack(lines, before);
-    const after = Object.values(next).reduce((a, row) => a + Object.entries(row).reduce((b, [z, n]) => b + unitPrice(z) * n, 0), 0);
+    const after = Object.entries(next).reduce((a, [c, row]) => a + Object.entries(row).reduce((b, [z, n]) => b + unitPrice(z, c) * n, 0), 0);
     if (!(after < before - 0.5)) return hintBiggerPack(lines, before);
     if (size !== st.sizeId) changeSize(size);
     st.qty = next;
@@ -9612,9 +9737,9 @@
     const picks = [];
     for (const g of groups) {
       const copies = copiesIn(g.lines);
-      const now = g.lines.reduce((a, l) => a + unitPrice(l.size) * l.qty, 0);
-      const best = p.sizes.filter((z) => counted(z) && z.family === g.family && z.copies >= copies && sizeOk(p, g.color, z))
-        .map((z) => ({ z, cost: unitPrice(z.id) })).filter((x) => x.cost < now - 0.5).sort((a, b) => a.cost - b.cost)[0];
+      const now = g.lines.reduce((a, l) => a + unitPrice(l.size, l.color) * l.qty, 0);
+      const best = p.sizes.filter((z) => counted(z) && z.family === g.family && z.copies >= copies && packOk(p, g.color, z))
+        .map((z) => ({ z, cost: unitPrice(z.id, g.color) })).filter((x) => x.cost < now - 0.5).sort((a, b) => a.cost - b.cost)[0];
       after += best ? best.cost : now;
       if (best) picks.push({ color: g.color, z: best.z });
     }
@@ -9638,20 +9763,20 @@
     if (groups.length !== 1) return;
     const p = st.product;
     const g = groups[0];
-    const fam = p.sizes.filter((z) => counted(z) && z.family === g.family && sizeOk(p, g.color, z));
+    const fam = p.sizes.filter((z) => counted(z) && z.family === g.family && packOk(p, g.color, z));
     if (!fam.length) return;
     const copies = copiesIn(g.lines);
     const step = Math.min(...fam.map((z) => z.copies));
     const biggest = Math.max(...fam.map((z) => z.copies));
     const costOf = (c) => {
       if (mix().sizes) {
-        const m = cheapestPacks(c, fam);
-        return m ? [...m].reduce((a, [id, n]) => a + unitPrice(id) * n, 0) : Infinity;
+        const m = cheapestPacks(c, fam, g.color);
+        return m ? [...m].reduce((a, [id, n]) => a + unitPrice(id, g.color) * n, 0) : Infinity;
       }
       let best = Infinity;
       for (const z of fam) {
         const n = c / z.copies;
-        if (Number.isInteger(n) && n >= 1 && n <= 1000) best = Math.min(best, unitPrice(z.id) * n);
+        if (Number.isInteger(n) && n >= 1 && n <= 1000) best = Math.min(best, unitPrice(z.id, g.color) * n);
       }
       return best;
     };
@@ -9676,7 +9801,7 @@
     const groups = lines.length ? packGroups(lines) : null;
     if (!groups || groups.length !== 1) return null;
     const g = groups[0];
-    const fam = p.sizes.filter((z) => counted(z) && z.family === g.family && sizeOk(p, g.color, z) && !z.off && !z.soldOut);
+    const fam = p.sizes.filter((z) => counted(z) && z.family === g.family && packOk(p, g.color, z) && !z.off && !z.soldOut);
     if (!fam.length) return null;
     const copies = copiesIn(g.lines);
     const now = cappedTotal(lines);
@@ -9685,13 +9810,13 @@
     // The packs that make c copies, at their price (sizes mixed, or one size n times).
     const picksFor = (c) => {
       if (mix().sizes) {
-        const m = cheapestPacks(c, fam);
-        return m ? { picks: [...m], cost: [...m].reduce((a, [id, n]) => a + unitPrice(id) * n, 0) } : null;
+        const m = cheapestPacks(c, fam, g.color);
+        return m ? { picks: [...m], cost: [...m].reduce((a, [id, n]) => a + unitPrice(id, g.color) * n, 0) } : null;
       }
       let best = null;
       for (const z of fam) {
         const n = c / z.copies;
-        if (Number.isInteger(n) && n >= 1 && n <= 1000 && (!best || unitPrice(z.id) * n < best.cost)) best = { picks: [[z.id, n]], cost: unitPrice(z.id) * n };
+        if (Number.isInteger(n) && n >= 1 && n <= 1000 && (!best || unitPrice(z.id, g.color) * n < best.cost)) best = { picks: [[z.id, n]], cost: unitPrice(z.id, g.color) * n };
       }
       return best;
     };
@@ -9773,8 +9898,14 @@
     const sizes = mix().sizes ? p.sizes.filter((z) => canPick(z) || z.id === st.sizeId)
       : p.sizes.filter((z) => z.id === st.sizeId || (famMixed && samePrintPack(z.id) && (canPick(z) || Object.values(g).some((row) => row[z.id]))));
     const colors = p.colors.filter((c) => g[c.id]);
+    // (#340 F7b, part 8; the coordinator's review: the black card is one row on its own, never beside another paper, so the select offers it on no paper and
+    // offers no other paper while the paper is the black card: nothing to offer, no select.)
+    const blackId0 = p.finishes && p.finishes.blackCard;
+    const addPapers = finBlackCard() ? [] : p.colors.filter((c) => !g[c.id] && !c.soldOut && c.id !== blackId0);
     const total = qtyTotal();
-    const cell = (c, z) => (comboOut(p, c.id, z.id) && !(g[c.id] && g[c.id][z.id])
+    const cell = (c, z) => (blackOff(c.id, z) // (#340 F7b: on the black card a pack of fewer than 1,000 copies has no box: it says why, as the greyed chips do)
+      ? `<span class="qty-out finish-grey" title="${esc(t('black.packWhy', { n: POD.num(glossCfg().fin.min) }))}" aria-label="${esc(t('black.packWhy', { n: POD.num(glossCfg().fin.min) }))}">—</span>`
+      : comboOut(p, c.id, z.id) && !(g[c.id] && g[c.id][z.id])
       ? `<span class="qty-out" title="${esc(tEd('ed.soldOut'))}">—</span>`
       : `<input type="text" inputmode="numeric" maxlength="4" autocomplete="off" class="qty-in${POD.comboFew(p, c.id, z.id) ? ' is-few' : ''}" data-qc="${c.id}" data-qz="${z.id}" value="${unpickedOne ? '' : (g[c.id] && g[c.id][z.id]) || ''}" placeholder="0" aria-label="${esc(`${tr(c.name)} ${tr(z.label)}`)}"${POD.comboFew(p, c.id, z.id) ? ` title="${esc(t('fewLeftCombo', { colour: tr(c.name), size: tr(z.label), n: POD.num(POD.comboFew(p, c.id, z.id)) }))}"` : ''}>`);
     const simple = !mix().sizes && !mix().colors && !famMixed;
@@ -9814,7 +9945,7 @@
             ${colors.length > 1 ? `<td><button type="button" class="qty-x" data-qdel="${c.id}" aria-label="${esc(t('qty.removeColour', { c: tr(c.name) }))}">×</button></td>` : ''}
           </tr>`).join('')}</tbody>
         </table></div>
-        ${mix().colors && colors.length < p.colors.length ? `<select class="qty-add" id="qty-add"><option value="">${esc(t('qty.addColour'))}</option>${p.colors.filter((c) => !g[c.id] && !c.soldOut).map((c) => `<option value="${c.id}">${esc(tr(c.name))}</option>`).join('')}</select>` : ''}`}
+        ${mix().colors && addPapers.length ? `<select class="qty-add" id="qty-add"><option value="">${esc(t('qty.addColour'))}</option>${addPapers.map((c) => `<option value="${c.id}">${esc(tr(c.name))}</option>`).join('')}</select>` : ''}`}
       <p class="small qty-sum">${esc(qtySumText())}</p>
       ${sameMoreHtml()}
       ${total > 1 ? `<p class="muted small" style="margin:2px 0 0;line-height:1.5">${esc(t(packs() ? 'qty.helpPacks' : mix().sizes || mix().colors ? 'qty.help' : 'qty.helpSame'))}</p>` : ''}`;
@@ -9846,6 +9977,7 @@
       // size is that size only, and that size is the one picked (an S nobody chose was ordered too: QA 25 Nov).
       // (Packs show their 1 under the first pack, so it stays as shown.)
       const unpicked = !st.sizePicked && mix().sizes && !packs() && qtyLines().length === 1 && qtyTotal() === 1;
+      if (blackOff(c, sizeById(z))) return; // (#340 F7b: never a pack the black card does not take, however it got to the box)
       const g = qtyGrid();
       if (unpicked && !(c === st.colorId && z === st.sizeId) && g[st.colorId]) delete g[st.colorId][st.sizeId];
       g[c] ||= {};
@@ -12162,13 +12294,15 @@
       else toast(t('revise.hint'));
     });
   }
+  let libraryDeclined = false;
   if (libraryDesign) {
     try {
       if (libraryDesign.kind === 'template') {
         await addTemplate({ id: libraryDesign.id, items: libraryDesign.items, aspect: libraryDesign.aspect });
         canvas.discardActiveObject();
       } else {
-        await loadObjects(remap(libraryDesign.objects || [], libraryDesign.area || area(), area()));
+        const conv = await blackReadyJson(remap(libraryDesign.objects || [], libraryDesign.area || area(), area())); // (#340 F7b: a ready-design link on the black card asks first)
+        if (conv.ok) await loadObjects(conv.list); else libraryDeclined = true;
         commit();
         // (#355: a two-sided design's back on the product's back side; it opens on the front, «الوش ⇄ الضهر».)
         const back = readyBack(libraryDesign);
@@ -12188,7 +12322,7 @@
     h.stack = [snapshot()];
     h.i = 0;
     refreshChrome();
-    toast(t('design.loaded'));
+    if (!libraryDeclined) toast(t('design.loaded'));
     scheduleDraft();
   }
   markDesignReady(); // (nothing to load, or loaded above)

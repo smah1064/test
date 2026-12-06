@@ -225,7 +225,12 @@ Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, 
 `blackLayerSync` keeps the Finishes layer open there; the swatch and packs in `renderOptions` (`askBlackMin`, the line
 `#black-pack-why`); `pickColour` → `blackGo` / `blackLeave` → `setPaper(id, { swap })` (the change of paper itself, no
 question); the move dialog `askBlackMove` (`dialog.move-ask`), `blackEnter`, `blackRestore` (the toast's undo); the
-history step's paper `c` (`snapshot`, `stepHistory`, `paperOnlyStep` in `commit`); effects off in the finish pictures
+history step's paper `c` (`snapshot`, `stepHistory`, `paperOnlyStep` in `commit`); (F7b) a part the tools add on black,
+in `addObject`: `blackPhotoRefused` (a photo refused, nothing added), `blackNewPart` / `blackNewPass` (the last hot foil in
+use, `st.lastHot`, or none: the part waits); a ready design opened on black `blackReadyAsk` / `blackReadyJson` /
+`blackReadyApply` (the move dialog; «keep» opens nothing); the colour rows `blackOff` / `packOk` (no pack under 1,000 on
+black, the black card never beside another paper in `#qty-add`, `finQtySnap()` for the toast's undo); `finOnePicture()`
+(the line `finish.onePicture`); effects off in the finish pictures
 `finBlackPlain`; the side sent `{ ink: false }` with no print file or svg. Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`,
 `glossObjects`, `setGlossLayer`, `glossCoverage`, `glossZones`, `glossIssues`, `exportFinishMask`,
 `renderGlossMeter`, `glossMarkPoint`, `finState` (`{ copies, passes: [{ pass, parts, price }], total }`), `setFinish`,
@@ -426,8 +431,9 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    1,000, kept parts) and F5 (the finish cards and foil colours, paper, lamination, limit; the close-up on a small part)
    and F6 (F6a: the list «التشطيبات في تصميمك», the chip that opens it, the meter per finish; F6b: the checks before the
    cart, the stop at add to cart, the cart entry, the server's recheck) and F7a (the black folder card: the paper, the
-   move dialog, the way back, save and add to cart) are done on the branch; F7b (new parts on black, the finish row, the
-   photo and AI tools, a ready design, dark mode, the biggest case) is next.
+   move dialog, the way back, save and add to cart) and F7b (new parts on black, the finish row on black, the photo and AI
+   tools, a ready design opened on black, the colour rows, `finish.onePicture`) are done on the branch; F8 (the preview:
+   F8a the 2D looks and chips, F8b the 3D shine) is next.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

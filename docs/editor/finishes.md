@@ -669,6 +669,53 @@ back to white: they are built from the words. The server's side was F1's (the co
   counted as empty; and, from the review, `paperOnlyStep` removed, the ink warning asked on black, the pack line not made,
   the note back at 14 px bold (the chip loses its price), the server's black-card skip of the soft check removed.
 
+## F7b, part 11: the black folder card, part two (done)
+
+Management's approval (6 Dec 2026, "Yes and do recommended for all") and his rule of 5 Dec: black paper is a real black card, folders only, from
+1,000, no ink on it: words and text in hot foil only (the other finishes allowed too). The spec: Part 11 and 14 of the build file, the UX spec's 4.6 and
+Part 1's states, pictures `f35`, `f36`, `f34`, `f38`. No picture exists of the photo and AI screens: built from the words.
+
+- **New parts on black** (`addObject`, the one place the tools add a part: text, shapes, upload, stickers, library art, AI slogans; a duplicate is a clone and
+  keeps its own finish): `blackNewPart(obj)` gives it `blackNewPass()`: the last hot foil colour used (`st.lastHot`, set by `chooseFinish` and the move) if some
+  hot foil is in use (already priced: no new cost), else the hot foil still in use, else NOTHING: the part waits (`finOnly(o) && !finish`, F6b's stop
+  `finish.check.waiting`, the stop outline, the row's line `finish.pickOne` now read for every finish-only part, not only the `finishOnly` flag) and the hot
+  foil card is the row's first focus stop; nothing is applied until she taps. Never on a load, an undo, a redo or a switch (they do not pass `addObject`).
+  The Shapes tool no longer makes a flat-gloss `finishOnly` shape on black (the paper is the switch; white would print it).
+- **The finish row on black** (`finishCardsHtml`): five cards, «عادي» greyed (dashed) with `black.tag` on its second line, never the chosen card; no bin card; a
+  clear finish (flat gloss, 3D raised gloss) shows `black.clearNote` as the line under the cards. On a phone `black.noInk` is the first line of the strip (`renderStrip`),
+  above the title; on a computer the panel already started with it. The bars: `elItems` already dropped colour and text styles; a shape, sticker, group and
+  logo have `['done','more']` (+ their own non-ink tools).
+- **The image tool**: `blackPhotoRefused` (the editor's own `glossKindOf(o) === 'photo'`) BEFORE `canvas.add`: toast `black.photo`, nothing added, no history step
+  (`addObject` returns false and the upload stops). A transparent logo is taken and takes rule 1.
+- **The AI tool** is not greyed. Slogans are text. *Reading:* its logos (`src/ai.js`: "built only from text and basic shapes", no picture, no opaque background) are
+  not a PNG: they are text and shapes, so the tab «لوجو من اسمك» is NOT greyed and its logos come in part by part, each as a part added on black (rule 1; the
+  box some of them draw behind a word, `backgroundColor`, is ink and is left off).
+- **A ready design opened on black** (`blackReadyAsk`, `blackReadyJson`, in `addTemplate`, `addReadyObjects` and the ready-design link): the move dialog with
+  the incoming parts counted; yes converts as the move does (one step). *Reading of «keep»:* black stays and the design is NOT opened (no change, no step, no
+  «loaded» toast), because the button says «keep it black» and the paper before black is not known (a link sets it). A shared design on black is the sender's own
+  black design (already converted): loaded as saved.
+- **The pieces grid** (folders mix colours and sizes; the black card is one row on its own, never beside another paper): the select «+ نفس التصميم بلون تاني»
+  (`#qty-add`) never offers the black card and is not shown at all while the paper is the black card. Choosing the black card with other papers' rows typed keeps
+  ONE row, the black card's, with the copies of the paper shown (as `qtyFollow` does); the toast's «تراجع» (`blackRestore`, given `finQtySnap()`) brings the rows back;
+  the small-pack check looks only at the rows that follow. The black card is made in packs of 1,000 and more (as the greyed chips show; the server caps a smaller-packs
+  order at the 1,000 pack's price), so `blackOff(colour, pack)`: a pack of fewer copies has no box in the grid (`black.packWhy` as its title), `pickColour` refuses
+  black over small packs or under 1,000 copies in the row that follows, and the pack-saving hints (`cheapestPacks(total, sizes, colour)`, `packSwitch`, `hintBiggerPack`,
+  `hintMoreCopies`, `sameMore`) price the paper of each line and never pick a small pack on black.
+- **`finish.onePicture`** (Part 1) was not built by F4 or F5: `finOnePicture()`, the line under the pill on a phone and the layer's note on a computer; on black
+  the photo is hidden and the line is `black.photo`.
+- **Words:** `finish.onePicture` (one line, `// ed:`). `black.tag`, `.clearNote`, `.noInk`, `.photo` were F7a's.
+- **Tests:** `test/e2e/finish-black2.e2e.js` (27 browser tests, each group in Arabic phone 360 x 740 and English computer 1366 x 768: new parts with and
+  without hot foil in use, a copy of a waiting part, nothing changed on load / undo / redo, the row's «عادي» with its tag at 56 px, the clear note, `black.noInk`
+  first, a shape's bar without colour, a photo refused with no step, a transparent logo taken, the AI tool, a ready design opened on black and kept, white foil
+  back on white warns, raised gloss sets matte lamination, the colour rows and the list total against `/api/cart/quote`, a phone set to dark, the biggest case
+  (2,000 folders, gold + white + raised gloss, a long Arabic name) at 360 x 640 with the dialog's buttons in view, old white folders and letterheads unchanged)
+  and `test/finish-black2.test.js` (5 source rules). Mutations, each caught in both languages: a new part left with no finish while hot foil is in use; a new
+  part given a finish while none is (a silent cost); a photo let in on black; «عادي» without its tag. *Review* (the «editor» chat): the first build read
+  "folders do not mix colours" (they do, `mix.colors`), so the colour rows could put the black card beside a printed white paper; the editor now never offers it,
+  and the main chat's server refuses such an item (`badOption`, #340, 6 Dec); a copy of a waiting part now waits too.
+- **Limits:** on a phone the Text tool opens the properties sheet while she types, so a waiting word's finish row shows once the sheet closes; the main Undo
+  does not give back other papers' rows removed by the move to black (the toast's «تراجع» does).
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
