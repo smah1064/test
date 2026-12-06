@@ -32,3 +32,34 @@ Also for the build file: a home-screen copy of the dashboard opens the shop toda
 the phone notice in the plan is new work (a dashboard home-screen entry, a "turn on notices" step, iPhone from 16.4).
 
 Questions 86 to 89 go to Management as written, with the recommendations A, together with 81 to 85.
+
+## Ruling 3 (6 Dec 2026, 18:24 Cairo): how his answers 81 to 89 are drawn
+
+Part A:
+1. **Leave settings box** (84, 85 "Set by the admins"): one box for Management with the yearly days of each kind
+   (#383), and three choices: days of a person who joins mid-year (earned by month / the full days from day one);
+   unused days at the year's end (they end / carry over up to a number); daily and by-the-piece workers (days off
+   only, no balance / the same days as the others). It starts on the first of each pair. The person's page shows
+   the result in plain words, never the rule's name.
+2. **Counting days** (82 B): Friday and official holidays are not counted; Saturday is. The request form shows the
+   count before sending («٣ أيام شغل»). The official holidays are a short list Management keeps in the same box.
+3. **Sick leave** (83 B): no paper upload anywhere and no health note field; the request has only the dates and an
+   optional short reason, with a hint not to write medical details.
+4. **Leave decision** (81 A): the notice in the dashboard is automatic; after deciding, Management sees a prepared
+   WhatsApp message and «ابعت على واتساب» (a link he taps). For a person without a login it is the only notice.
+
+Part B:
+5. **Owners' chats are private** (87): a one-to-one chat in which one of the two owners takes part is read only by
+   the two people in it. It is not in «كل المحادثات» for anyone. Its fixed line says it is private between the two;
+   every other one-to-one chat and every team chat carries the line that Management can read it. Notes on the work
+   (order, job and leave threads) are not chats: whoever may open the thing reads them, as ruling 2 says. A team
+   chat that an owner is in stays readable by Management (it is a team's chat, not his).
+6. **Seen marks** (89 B): «اتشافت» in one-to-one chats only, between team members. Reading through «كل المحادثات»
+   never leaves a mark, and an owner's reading leaves no mark in any chat (decided for him; the sheet says so).
+   No marks in team chats or in notes on the work.
+7. **No quiet hours** (88 B): no hours box. The "turn on notices on this phone" step stays, and each person can
+   turn their own phone's notices off there.
+8. **Keeping** (86 A): one line in a chat's details: words stay; photos and PDFs are removed 90 days after the
+   chat's last message; a removed file shows «الصورة اتشالت بعد ٩٠ يوم».
+9. **Size of the design (lean):** two specs (`ux-spec-a.md`, `ux-spec-b.md`), each with 10 to 14 key screens,
+   Arabic at 360 first and two computer screens each; the rest in words. One sheet for each part.
