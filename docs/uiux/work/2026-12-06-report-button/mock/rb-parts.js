@@ -32,22 +32,22 @@
   var R = {
     12: { no: 12, kind: 'broken', stop: true, st: 'looking', fresh: true, who: 'mona', at: '2026-12-06T10:10:00Z', pics: 1, screen: 'sh.orders', order: 'POD-1007',
       text: 'زرار «ابعت للمطبعة» مابيعملش حاجة لما أدوس عليه في الشغلانة. دوست كذا مرة ومفيش رسالة ولا حاجة.' },
-    13: { no: 13, kind: 'question', stop: false, st: 'answered', who: 'kareem', at: '2026-12-05T08:05:00Z', screen: 'sh.warehouse',
-      text: 'إزاي أسجّل جرد لرف فاضي؟',
-      ans: [{ at: '2026-12-05T09:30:00Z', text: 'افتح الجرد واختار الرف وسيب الكمية صفر.' }] },
-    14: { no: 14, kind: 'wrong', stop: false, st: 'received', who: 'hala', at: '2026-12-05T13:20:00Z', screen: 'sh.products',
+    11: { no: 11, kind: 'wrong', stop: false, st: 'received', who: 'hala', at: '2026-12-05T13:20:00Z', screen: 'sh.products',
       text: 'السعر المكتوب تحت الكوب الأبيض مش هو اللي في قايمة الأسعار.' },
-    15: { no: 15, kind: 'idea', stop: false, st: 'received', who: 'yasser', at: '2026-12-06T09:40:00Z', screen: 'sh.accounts',
-      text: 'ياريت نقدر نطلّع كشف الحساب لشهر كامل مرة واحدة.' },
-    9: { no: 9, kind: 'question', stop: false, st: 'answered', fresh: true, who: 'mona', at: '2026-12-03T10:05:00Z', pics: 1, screen: 'sh.queue', order: 'POD-1003',
+    10: { no: 10, kind: 'question', stop: false, st: 'answered', who: 'kareem', at: '2026-12-04T09:05:00Z', screen: 'sh.warehouse', del: '٤ مارس ٢٠٢٧',
+      text: 'إزاي أسجّل جرد لرف فاضي؟',
+      ans: [{ at: '2026-12-04T10:30:00Z', text: 'افتح الجرد واختار الرف وسيب الكمية صفر.' }] },
+    9: { no: 9, kind: 'question', stop: false, st: 'answered', fresh: true, who: 'mona', at: '2026-12-03T10:05:00Z', pics: 1, screen: 'sh.queue', order: 'POD-1003', del: '٣ مارس ٢٠٢٧',
       text: 'ينفع أغيّر المطبعة بعد ما الشغلانة تتبعت؟',
-      ans: [{ at: '2026-12-04T08:30:00Z', text: 'ينفع طالما المطبعة لسه ما أكدتش الاستلام. بعد كده كلّم الإدارة.' }] },
-    4: { no: 4, kind: 'broken', stop: false, st: 'fixed', live: true, who: 'mona', at: '2026-11-29T09:15:00Z', screen: 'sh.orders',
+      ans: [{ at: '2026-12-03T12:30:00Z', text: 'ينفع طالما المطبعة لسه ما أكدتش الاستلام. بعد كده كلّم الإدارة.' }] },
+    8: { no: 8, kind: 'idea', stop: false, st: 'received', who: 'yasser', at: '2026-12-02T10:20:00Z', screen: 'sh.accounts',
+      text: 'ياريت نقدر نطلّع كشف الحساب لشهر كامل مرة واحدة.' },
+    4: { no: 4, kind: 'broken', stop: false, st: 'fixed', live: true, who: 'mona', at: '2026-11-29T09:15:00Z', screen: 'sh.orders', del: '٢٨ فبراير ٢٠٢٧',
       text: 'البحث مابيلاقيش الطلب لما أكتب رقمه من غير POD.',
       ans: [{ at: '2026-11-30T10:00:00Z', text: 'اتصلح.' }] }
   };
   var MINE = [12, 9, 4];
-  var ALL = [12, 15, 14, 13, 9, 4]; // Management's order: open (stopping first, newest first), answered, fixed
+  var ALL = [12, 11, 8, 10, 9, 4]; // Management's order: open (stopping first, newest first), answered, fixed
 
   // ---------- small builders ----------
   function stTag(r) {
@@ -55,7 +55,7 @@
     return '<span class="na-tag ' + m[0] + '">' + T(m[1]) + '</span>';
   }
   function tags(r) {
-    return '<span class="na-tag">' + T('rep.kind.' + r.kind) + '</span>' + stTag(r) + (r.stop && (r.st === 'received' || r.st === 'looking') ? '<span class="na-tag red">' + T('rep.stop.tag') + '</span>' : '');
+    return '<span class="na-tag">' + T('rep.kind.' + r.kind) + '</span>' + stTag(r) + (r.stop && (r.kind === 'broken' ? r.st !== 'fixed' : (r.st === 'received' || r.st === 'looking')) ? '<span class="na-tag red">' + T('rep.stop.tag') + '</span>' : '');
   }
   function chips(list, on) {
     return '<div class="na-chips" role="group">' + list.map(function (c) {
@@ -124,7 +124,7 @@
       (o.stop === true ? '<p class="na-note warn" role="status">' + T('rep.stop.yesNote') + '</p>' : '') + '</div>';
     h += '<div class="na-card"><label for="rb-what" class="rb-lab">' + T('rep.what') + '</label>' + (o.kind ? '<p class="hint" id="rb-hint">' + hintFor(o.kind) + '</p>' : '') +
       '<textarea id="rb-what" dir="auto" maxlength="2000" rows="3"' + (o.kind ? ' aria-describedby="rb-hint"' : '') + (busy ? ' disabled' : '') + '>' + esc(o.text || '') + '</textarea>' +
-      '<p class="rb-count"><bdi dir="ltr">' + num(len) + ' / ' + num(2000) + '</bdi></p></div>';
+      '<p class="rb-count"><span class="rb-ctr"><span>' + num(len) + '</span><span>/</span><span>' + num(2000) + '</span></span></p></div>';
     var shots = o.shots || 0;
     h += '<div class="na-card"><fieldset><legend>' + T('rep.shots') + '</legend>' +
       '<label class="btn rb-add"' + (busy ? ' aria-disabled="true"' : '') + '>' + I.cam + T('rep.shots.add') + '<input type="file" accept="image/*" multiple hidden></label>' +
@@ -189,9 +189,9 @@
       chips([['all', T('rep.chip.all'), 3], ['open', T('rep.chip.open'), 1], ['answered', T('rep.chip.answered'), 1], ['fixed', T('rep.chip.fixed'), 1]], 'all') + '</div>' +
       '<div class="na-list">' + MINE.map(function (n) { return row(R[n]); }).join('') + '</div>');
   }
-  function selects() {
-    return '<div class="rb-sels"><select class="al-select" aria-label="' + esc(T('rpl.kind')) + '"><option>' + T('rpl.kind.all') + '</option></select>' +
-      '<select class="al-select" aria-label="' + esc(T('rpl.person')) + '"><option>' + T('rpl.person.all') + '</option></select></div>';
+  function selects(kindText, personText) {
+    return '<div class="rb-sels"><label>' + T('rpl.kind') + '<select class="al-select"><option>' + (kindText || T('rpl.kind.all')) + '</option></select></label>' +
+      '<label>' + T('rpl.person') + '<select class="al-select"><option>' + (personText || T('rpl.person.all')) + '</option></select></label></div>';
   }
   var MCHIPS = [['all', T('rep.chip.all'), 6], ['received', T('rep.st.received'), 2], ['looking', T('rep.st.looking'), 1], ['answered', T('rep.st.answered'), 2], ['fixed', T('rep.st.fixed'), 1], ['stop', T('rpl.chip.stop'), 1]];
   function mgmtChips(on) { return chips(MCHIPS, on); }
@@ -200,7 +200,7 @@
     var list = '<div class="na-list">' + ALL.map(function (n) { return row(R[n], { mgmt: true, open: o.open === n }); }).join('') + '</div>';
     var tools = '<div class="rb-tools">' + mgmtChips('all') + selects() + '</div>';
     if (o.none) {
-      tools = '<div class="rb-tools">' + chips(MCHIPS.map(function (c) { return c[0] === 'stop' ? [c[0], c[1], c[2]] : [c[0], c[1], c[2]]; }), 'stop') + '<div class="rb-sels"><select class="al-select" aria-label="' + esc(T('rpl.kind')) + '"><option>' + T('rep.kind.wrong') + '</option></select><select class="al-select" aria-label="' + esc(T('rpl.person')) + '"><option>' + T('rpl.person.all') + '</option></select></div></div>';
+      tools = '<div class="rb-tools">' + mgmtChips('stop') + selects(T('rep.kind.wrong')) + '</div>';
       list = '<div class="na-empty"><b>' + T('rpl.none') + '</b><div style="margin-top:14px"><button type="button" class="btn">' + T('rpl.clear') + '</button></div></div>';
     }
     var inner = '<p class="rb-lead">' + T('rpl.help') + '</p>' + tools;
@@ -216,7 +216,7 @@
       (inline ? '' : '<button type="button" class="btn btn-sm na-x" aria-label="' + esc(window.POD.t('sh.close')) + '">' + I.x + '</button>') +
       '<div class="na-job-sub">' + tags(r) + '</div><p style="grid-column:1/-1;margin:0;color:var(--ink-2);font-size:14.5px">' + (mgmt ? mgmtLine(r) + '، ' : '') + T('rep.sentOn', { when: when(r.at) }) + '</p></header>';
     var mineB = '<ul class="na-msgs"><li class="na-msg mine"><p dir="auto">' + esc(r.text) + '</p></li></ul>' + (r.pics ? '<div style="margin-top:10px">' + pics(r.pics) + '</div>' : '');
-    var body = '<div class="na-card"><h3>' + (mgmt ? 'اللي اتكتب في البلاغ' : T('rep.mine.yours')) + '</h3>' + mineB + '</div>';
+    var body = '<div class="na-card"><h3>' + (mgmt ? T('rpl.wrote') : T('rep.mine.yours')) + '</h3>' + mineB + '</div>';
     if (r.ans && r.ans.length) body += '<div class="na-card"><h3>' + T('rep.answers') + '</h3><ul class="na-msgs">' + r.ans.map(function (a) {
       return '<li class="na-msg"><div class="na-msg-who"><b>' + T('rep.team') + '</b><small>' + when(a.at) + '</small></div><p dir="auto">' + esc(a.text) + '</p></li>';
     }).join('') + '</ul></div>';
@@ -229,14 +229,14 @@
       d.push([T('rpl.device'), 'عربي، موبايل، <bdi dir="ltr">Chrome 131</bdi>'], [T('rpl.site'), '<span class="na-sku"><bdi dir="ltr">2026.12.06-a41</bdi></span>']);
       body += '<div class="na-card"><h3>' + T('rpl.auto') + '</h3>' + dl(d) + '</div>';
       if (r.no === 12) {
-        var acts = ['اترفض: مفيش صلاحية', 'فتحت طلب', 'فتحت طلب', 'اترفض: مفيش صلاحية', 'فتحت طلب', 'فتحت طلب'];
+        var acts = ['دوست: ابعت للمطبعة', 'دوست: ابعت للمطبعة', 'فتحت شغلانة', 'فتحت طلب', 'فتحت طلب', 'فتحت شغلانة'];
         body += '<details class="na-fold rb-actions-fold"' + (window.__rbOpenActions ? ' open' : '') + '><summary>' + T('rpl.actions') + ' (' + num(30) + ')</summary><div class="in"><div class="rb-fade"><ol class="rb-actions">' +
           acts.map(function (a) { return '<li>' + a + '</li>'; }).join('') + '</ol></div></div></details>';
         body += '<div class="na-card"><h3>' + T('rpl.errors') + '</h3><p class="na-sku" style="margin:0"><bdi dir="ltr">POST /api/admin/orders/:id/send 500</bdi></p></div>';
       } else {
         body += '<div class="na-card"><h3>' + T('rpl.errors') + '</h3><p style="margin:0">' + T('rpl.errors.none') + '</p></div>';
       }
-      body += '<p class="muted small rb-ro">' + T('rpl.readOnly') + '</p><p class="muted small rb-ro">' + (r.st === 'fixed' ? T('rpl.deleteOn', { when: '٦ مارس ٢٠٢٧' }) : T('rep.fold.keep', { days: num(90) })) + '</p>';
+      body += '<p class="muted small rb-ro">' + T('rpl.readOnly') + '</p><p class="muted small rb-ro">' + (r.st === 'received' || r.st === 'looking' ? T('rep.fold.keep', { days: num(90) }) : T('rpl.deleteOn', { when: r.del })) + '</p>';
       foot = '';
     } else {
       foot = r.st === 'answered' || r.st === 'fixed' ? '<div class="na-actions"><button type="button" class="btn">' + T('rep.again') + '</button></div>' : '';

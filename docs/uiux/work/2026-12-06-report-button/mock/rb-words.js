@@ -61,12 +61,12 @@ window.RW = {
   "ar": "ده موقّف شغلك؟"
  },
  "rep.stop.yes": {
-  "en": "Yes, I can't go on",
-  "ar": "أيوه، مش قادر أكمل"
+  "en": "Yes, work is stopped",
+  "ar": "أيوه، الشغل واقف"
  },
  "rep.stop.no": {
-  "en": "No, I can go on",
-  "ar": "لا، أقدر أكمل"
+  "en": "No, work goes on",
+  "ar": "لا، الشغل ماشي"
  },
  "rep.stop.yesNote": {
   "en": "Management gets a WhatsApp message right away.",
@@ -81,20 +81,20 @@ window.RW = {
   "ar": "حصل إيه؟"
  },
  "rep.what.hintBroken": {
-  "en": "Say where you were, what you tapped and what you expected.",
-  "ar": "قول كنت فين، دوست على إيه، وكنت مستني إيه."
+  "en": "Say where you were, what you tapped and what should have happened.",
+  "ar": "كنت فين، ودوست على إيه، وإيه اللي كان المفروض يحصل."
  },
  "rep.what.hintQuestion": {
-  "en": "What do you want to know?",
-  "ar": "عايز تعرف إيه؟"
+  "en": "What is your question?",
+  "ar": "إيه سؤالك؟"
  },
  "rep.what.hintWrong": {
   "en": "Where is the wrong text or number, and what should it say?",
   "ar": "فين الكلام أو الرقم الغلط، وكان المفروض يبقى إيه؟"
  },
  "rep.what.hintIdea": {
-  "en": "What would make your work easier?",
-  "ar": "إيه اللي هيسهّل شغلك؟"
+  "en": "What would make the work easier?",
+  "ar": "إيه اللي هيسهّل الشغل؟"
  },
  "rep.shots": {
   "en": "Pictures of the screen (optional)",
@@ -157,8 +157,8 @@ window.RW = {
   "ar": "عمرها ما بتتبعت: كلمات السر، أسماء العملاء وأرقامهم وعناوينهم، المبالغ اللي مش بتشوفها، لينكات التفعيل."
  },
  "rep.fold.keep": {
-  "en": "Pictures and these details are deleted {days} days after the report is closed.",
-  "ar": "الصور والتفاصيل دي بتتمسح بعد {days} يوم من وقت ما البلاغ يتقفل."
+  "en": "Pictures and these details are deleted {days} days after the report's last answer or fix. A new answer starts the {days} days again.",
+  "ar": "الصور والتفاصيل دي بتتمسح بعد {days} يوم من آخر رد أو إصلاح للبلاغ. ولو جه رد جديد، الأيام بتبدأ من الأول."
  },
  "rep.send": {
   "en": "Send to the tech team",
@@ -282,7 +282,7 @@ window.RW = {
  },
  "rep.chip.fixed": {
   "en": "Fixed",
-  "ar": "اتصلحت"
+  "ar": "اتصلح"
  },
  "rep.st.received": {
   "en": "Received",
@@ -377,8 +377,8 @@ window.RW = {
   "ar": "الصور اتمسحت بعد {days} يوم."
  },
  "rpl.help": {
-  "en": "Every report from the team. The tech team answers; you see everything here.",
-  "ar": "كل بلاغات الفريق. الفريق التقني هو اللي بيرد، وإنت شايف كل حاجة هنا."
+  "en": "Every report from the team. The tech team answers, and everything is shown here.",
+  "ar": "كل بلاغات الفريق. الفريق التقني هو اللي بيرد، وكل حاجة ظاهرة هنا."
  },
  "rpl.chip.stop": {
   "en": "Stopping work",
@@ -452,9 +452,13 @@ window.RW = {
   "en": "You can read it here. The tech team answers; team messaging comes later.",
   "ar": "تقدر تقراه هنا. الفريق التقني هو اللي بيرد، والمحادثات بين الفريق جاية بعدين."
  },
+ "rpl.wrote": {
+  "en": "What the report says",
+  "ar": "اللي اتكتب في البلاغ"
+ },
  "rpl.deleteOn": {
-  "en": "Pictures and details are deleted on {when}.",
-  "ar": "الصور والتفاصيل هتتمسح يوم {when}."
+  "en": "Pictures and details are deleted on {when}, unless a new answer comes.",
+  "ar": "الصور والتفاصيل هتتمسح يوم {when}، إلا لو جه رد جديد."
  },
  "rpl.today.title": {
   "en": "Team reports",

@@ -7,7 +7,7 @@ for (const line of src.split('\n')) {
   if (!/^\|\s*`/.test(line)) continue;
   const cells = line.replace(/^\||\|\s*$/g, '').split('|').map(s => s.trim());
   if (cells.length !== 3) continue;
-  const toks = [...cells[0].matchAll(/`([^`]+)`/g)].map(m => m[1]);
+  const toks = [...cells[0].replace(/\([^)]*\)/g, '').matchAll(/`([^`]+)`/g)].map(m => m[1]);
   let en = cells[1], ar = cells[2];
   if (toks.length === 1) { W[toks[0]] = { en, ar }; continue; }
   const E = en.split(' / '), A = ar.split(' / ');

@@ -236,8 +236,8 @@ const frames = {
     await save(p, 'rb-r13-ar-1366-bar', { need: ['.rb-rep .rb-rep-t'] }); await p.context().close();
   },
   async r14(b) {
-    const p = await open(b, { role: 'mgmt', w: 1366, h: 900 });
-    await p.evaluate(() => { window.RB.top({}); window.RB.side({ mgmt: true, on: true }); window.RB.mgmtList({ open: 13 }); });
+    const p = await open(b, { role: 'mgmt', w: 1366, h: 1300 });
+    await p.evaluate(() => { window.RB.top({}); window.RB.side({ mgmt: true, on: true }); window.RB.mgmtList({ open: 10 }); });
     await p.waitForTimeout(200);
     await save(p, 'rb-r14-ar-1366', { need: ['.rb-cols .rb-report', '[data-tab=reports].on', '[data-go=myreports]'] }); await p.context().close();
   }
