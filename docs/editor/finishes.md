@@ -126,8 +126,10 @@ cards (F5). The tests set any pass through the hook `setFinish`.
 - **Passes in use:** `finPassesOn(sideId)` (pass → top-level parts on that side; a group counts once; photos never),
   `finPassesUsed()` (every side: the canvas for the side shown, the saved design for the others).
 - **Price:** `finishTotal()` → `{ lines: [{ pass, price }], total }` (`total` is `null` if a price is missing);
-  `refreshPrice()` adds it once per item; `optionsPrice()` leaves the matte lamination out while
-  `POD_GLOSS.lamIncluded(...)`.
+  `refreshPrice()` adds it once per item. The matte lamination a finish needs is inside the finish's price (Management's
+  question 28): the main chat does that in the data (the lamination has no price on the packs of 1,000 and more), and the
+  editor's `optionsPrice()` adds every option exactly as the data says, like the server, with no rule of its own.
+  (`POD_GLOSS.lamIncluded` is not used by the price; it is there for the cards' "inside the price" line, F5.)
 - **Saving (add to cart):** `glossAddSide()` writes, per pass used on a side, in the passes' order,
   `sides['fin-<pass>-<side>'] = { parts }` and the file `fin-<pass>-<side>-print.png`, the K100 mask of that pass's parts
   only (`withPassOnly(pass, …)`, `exportFinishMask(side, pass)`: the same strips, 600 ppi cap, threshold, bleed box and
@@ -138,12 +140,24 @@ cards (F5). The tests set any pass through the hook `setFinish`.
 - **Removed (the #306 option, gone from the server in F1):** the option row and its chips (`glossRowHtml`,
   `glossChipHtml`, `glossChoose`, `glossUndoChoice`, `glossToastLift`, `glossPlaceChips`…), the greyed lamination and
   papers (`glossLaminationHtml`, `glossPaper*`), the folded card's Inside note, `st.options.gloss`.
+- **The mask's size:** 600 ppi, lowered so the picture stays under 16 million pixels (the most a phone's browser can draw in
+  one picture; `MAX_PRINT_PIXELS`): an A4 letterhead's mask is about **407 ppi**, a folder's about **271 ppi**. A mask that
+  is lowered is rounded down, so it is never over the cap. (Known limit, below.)
+- **The phone's note under the pill** (`pillRoom`): the room kept for it is its real height (at least 64 px), so a note that
+  wraps to three lines in Arabic on a 360 px letterhead no longer covers the top of the design.
 - **The preview** (`glossPreviewData`) gets the union of the side's passes, so it looks as before (F8 draws each kind).
 - **The proof** (`public/js/gloss-proof.js`) reads `side.finishes[]` and draws the union of its masks in the same three
   views; the summary rows and the bare-side drawing (from the removed `proof.gloss`) are gone; the second tick shows
   when any side has finishes (F9 redraws the proof per finish).
 - **Hooks for the tests** (`window.__editor`): `finState()` → `{ copies, passes: [{ pass, parts, price }], total }`,
   `setFinish(index | object, pass | null)` (one history step), `exportFinishMask(side, pass)`.
+
+## Known limits
+
+- **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
+  customer's browser, and one picture there can't pass about 16 million pixels on a phone. Fine for spot UV and foil on
+  words of a normal size; very thin lines or small text in foil would show it first. If a printer asks for 600 ppi, a
+  later stage can send the mask in two halves (each under the cap) for the server to join. Not decided; not built.
 
 ## Notes for the main chat (said in the `[MERGE]`)
 
@@ -165,7 +179,9 @@ cards (F5). The tests set any pass through the hook `setFinish`.
 - **Browser** (`PREVIEW_LOCK=off node --test test/e2e/<file>`, Arabic 360 × 780 and English 1366 × 768), moved from #306's
   business and folded cards (`git mv`, so their history stays): `finish-editor.e2e.js` (the switch off: nothing of it and
   old designs byte for byte; under 1,000 no pill; 500 + 500 offers it; the saved layers and masks; the price against the
-  cart quote; a finish-only shape not in the print file; an old draft loads and saves unchanged), `finish-checks.e2e.js`
+  cart quote; a finish-only shape not in the print file; an old draft loads and saves unchanged; two finishes on one side
+  (spot UV and hot foil gold): one layer and one mask each, each mask holding only its own parts, each finish priced once,
+  the server's quote the same), `finish-checks.e2e.js`
   (the zones, the meter and the checks), `finish-proof.e2e.js`, `finish-dashboard.e2e.js`, `finish-preview.e2e.js`
   (folders).
 - Old designs: a letterhead or folder saved before #340 has none of the new keys and saves byte for byte as before (tested).

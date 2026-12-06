@@ -168,7 +168,8 @@ In `editor.js`, section "Finishes (#340; the engine was built for #306's raised 
 #306's `gloss…` until a later stage renames them): `finCopies` (the item's copies, all quantity lines together),
 `glossCfg` → `{ fin, rules, lamOpt, sides, on }` (`on` from 1,000 copies; `glossSidesNow` is empty below that, so no pill
 and no layer), `finPassesOn` / `finPassesUsed` (pass → top-level parts; a group is one; photos never), `finishTotal` (each
-pass once per item; `refreshPrice` adds it, `optionsPrice` leaves the matte lamination out while `lamIncluded`);
+pass once per item; `refreshPrice` adds it; `optionsPrice` adds the lamination exactly as the data says, like the
+server: the main chat prices it 0 on the 1,000+ packs);
 `glossRefresh` redraws the options when the copies cross the minimum. The Print | Gloss halves `renderGlossSwitch` (the
 pill and `#method-field`, before the quantity box on a product with finishes: `glossParkChips`); the layer `setGlossLayer`
 (view state `st.glossLayer`, never saved; print faded 50% at render time; printed parts locked by `glossLock`); tap or
