@@ -43,3 +43,15 @@ test('#362: none added says so; #378: the order number keeps on one line, names 
   assert.match(read('public/js/admin-problems.js'), /n: String\(n\)\.replace\(\/-\/g, '\\u2011'\)/);
   assert.match(read('public/js/ask-pieces.js'), /`\\u2068\$\{r\.name/);
 });
+
+test('#381: on the order page each size keeps its «،» with it; #377 note: the hand-over counts a photo remake\'s prints only', () => {
+  global.window = { POD: { lang: 'ar', t: (k) => k, tr: (v) => (v && typeof v === 'object' ? v.ar || v.en : v), num: (n) => String(n), esc: (s) => String(s) } };
+  delete require.cache[require.resolve('../public/js/i18n-aftercare.js')];
+  require('../public/js/i18n-aftercare.js');
+  const A = global.window.PODAftercare || Object.values(global.window).find((v) => v && typeof v.qtyHtml === 'function');
+  const html = A.qtyHtml({ productId: 'tshirt', quantities: [{ size: { id: 'S', label: 'S' }, color: { id: 'black', name: 'أسود', hex: '#000000' }, qty: 2 }, { size: { id: 'M', label: 'M' }, color: { id: 'black', name: 'أسود', hex: '#000000' }, qty: 3 }] });
+  assert.match(html, /<span class="qty-nb"><span class="qty-size"[^]*?<\/span><span class="qty-sep">،<\/span><\/span> <span class="qty-size"/);
+  assert.match(read('public/css/aftercare.css'), /\.qty-nb \{ white-space: nowrap; \}/);
+  assert.match(read('src/app.js'), /it\.redo\.src === 'customer' && Array\.isArray\(it\.redo\.prints\) && it\.redo\.prints\.length \? cutForRedo\(it, it\.redo\)\.quantities/);
+  delete global.window;
+});

@@ -10388,7 +10388,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    */
   function whUseArgs(o, it) {
     // (#337: made again by piece after it was done: only the remade pieces are handed over, reserved and taken again.)
-    const cut = it.redo && it.redo.pieces && it.redo.src === 'customer' ? remakePieces.cutLines(it, it.redo.pieces) : null;
+    // (#377 note: a photo set made again by photo: its remade prints only. A names list's remake carries its pieces already.)
+    const cut = it.redo && it.redo.src === 'customer' && Array.isArray(it.redo.prints) && it.redo.prints.length ? cutForRedo(it, it.redo).quantities
+      : it.redo && it.redo.pieces && it.redo.src === 'customer' ? remakePieces.cutLines(it, it.redo.pieces) : null;
     const lines = cut ? cut.map((l) => ({ qty: l.qty, size: l.size })) : it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: it.redo && it.redo.pieces && it.redo.src === 'customer' ? remakePieces.count(it.redo.pieces) : copiesOf(it), size: it.size }];
     // (The pack's size from the product: an item of one size keeps only its id and label.)
     const prodNow = getProduct(it.productId);

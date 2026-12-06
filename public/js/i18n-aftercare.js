@@ -251,13 +251,19 @@
       const { t, tr, num, esc } = window.POD;
       const groups = this.qtyGroups(item);
       if (!groups) return '';
-      const sizes = (g) => g.lines.map((l) => {
+      // (#381: each size keeps its «،» with it on one piece; the line may break only at the space after it.)
+      const sep = window.POD.lang === 'ar' ? '،' : ' ·';
+      const sizes = (g) => g.lines.map((l, i, all) => {
+        const one = sizeHtml(l);
+        return i < all.length - 1 ? `<span class="qty-nb">${one}<span class="qty-sep">${sep}</span></span> ` : one;
+      }).join('');
+      const sizeHtml = (l) => {
         const label = l.size ? tr(l.size.label) : '';
         // (A pack's label can end in a year or a binding, «نتيجة واحدة · ٢٠٢٧»: its count in words after it, never
         // glued on as "2027×2". QA #276.)
         if (this.isPackLine(l)) return `<span class="qty-size"><bdi>${esc(label)}</bdi><span class="qty-x">${esc(window.POD.lang === 'ar' ? '، ' : ' · ')}${esc(this.packCount(l))}</span></span>`;
         return `<span class="qty-size" dir="ltr">${label ? `<bdi>${esc(label)}</bdi>` : ''}<span class="qty-x">×${esc(num(l.qty))}</span></span>`;
-      }).join(`<span class="qty-sep">${window.POD.lang === 'ar' ? '، ' : ' · '}</span>`); // (in Arabic "·" next to ١٢٣ looks like ٠)
+      }; // (in Arabic "·" next to ١٢٣ looks like ٠: «،» there)
       const rows = groups.map((g) => {
         const hex = g.color && /^#[0-9a-f]{3,8}$/i.test(g.color.hex || '') ? g.color.hex : null;
         const name = g.color ? tr(g.color.name) : '';
