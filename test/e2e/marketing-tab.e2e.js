@@ -171,7 +171,7 @@ test('«الأدوات»: Management saves Google Analytics; the consent message
 test('the «التسويق» role: the tab and coupons; the tools read only; no orders, accounts or money screens', async () => {
   const { ctx, page } = await open({ who: 'marketing' });
   const visible = await page.$$eval('#na-nav [data-tab]', (b) => b.filter((x) => !x.hidden).map((x) => x.dataset.tab));
-  assert.deepStrictEqual(visible.filter((x) => !['today', 'approvals', 'activity'].includes(x)), ['marketing', 'coupons']);
+  assert.deepStrictEqual(visible.filter((x) => !['today', 'approvals', 'activity', 'myreports'].includes(x)), ['marketing', 'coupons']);
   assert.match(await page.innerText('[data-mk-tile="sales"]'), /٧٥٠/, 'sales per channel: yes');
   await page.click('[data-mk-sub="tools"]');
   await page.waitForSelector('[data-mk-tool="ga4"]');
