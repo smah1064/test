@@ -317,8 +317,32 @@ window.WB_WORDS = {
   "مستنيين تأكيدكم: شغلانة {order}"
  ],
  "hj.amber": [
-  "Waiting for confirmation",
-  "مستنيين تأكيد"
+  "Past time to confirm",
+  "فات معاد التأكيد"
+ ],
+ "hj.chip.late": [
+  "Past time to confirm ({n})",
+  "فات معاد التأكيد ({n})"
+ ],
+ "hj.remind.title": [
+  "The time to confirm has passed: send a reminder",
+  "معاد التأكيد فات: ابعت تذكير"
+ ],
+ "hj.needsMgmt": [
+  "Needs Management",
+  "محتاجين الإدارة"
+ ],
+ "hj.mgr.late": [
+  "Past time to confirm",
+  "فات معاد التأكيد"
+ ],
+ "hj.mgr.nonews": [
+  "No news",
+  "من غير أخبار"
+ ],
+ "hj.grouped.open": [
+  "Open",
+  "افتح"
  ],
  "hj.red.noAnswer": [
   "No answer from them yet",
@@ -365,20 +389,20 @@ window.WB_WORDS = {
   "تعلّم «{step}» لـ{house}؟"
  ],
  "hj.today.amber.one": [
-  "1 job waiting for confirmation",
-  "شغلانة واحدة مستنيين تأكيدها"
+  "1 job past its time to confirm",
+  "شغلانة واحدة فات معاد تأكيدها"
  ],
  "hj.today.amber.two": [
-  "2 jobs waiting for confirmation",
-  "شغلانتين مستنيين تأكيدهم"
+  "2 jobs past their time to confirm",
+  "شغلانتين فات معاد تأكيدهم"
  ],
  "hj.today.amber.few": [
-  "{n} jobs waiting for confirmation",
-  "{n} شغلانات مستنيين تأكيدهم"
+  "{n} jobs past their time to confirm",
+  "{n} شغلانات فات معاد تأكيدهم"
  ],
  "hj.today.amber.many": [
-  "{n} jobs waiting for confirmation",
-  "{n} شغلانة مستنيين تأكيدهم"
+  "{n} jobs past their time to confirm",
+  "{n} شغلانة فات معاد تأكيدهم"
  ],
  "hj.nn.title": [
   "No news",
