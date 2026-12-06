@@ -28,7 +28,7 @@ const KEEP = {
   customers: 'customers', wallets: 'customers\' wallet credit', designs: 'designs', skus: 'products', catalog: 'products',
   catalogLog: 'products', product: 'products', productHouses: 'products', productPrinters: 'products', productShoots: 'products',
   shotReads: 'product photos', coupons: 'coupons', staff: 'the team', revokedSessions: 'sign-ins', signedOut: 'sign-ins',
-  approvals: 'the approvals\' history', nextOrderNumber: 'order numbers', nextFilmNumber: 'film numbers', orderId: 'order numbers',
+  approvals: 'the approvals\' history', teamReports: 'the team\'s reports to the tech team (#386)', teamReportNo: 'report numbers (#386)', nextOrderNumber: 'order numbers', nextFilmNumber: 'film numbers', orderId: 'order numbers',
   materials: 'the list of materials', recipes: 'recipes', parties: 'suppliers', printHouses: 'printers & workshops',
   housePrices: 'printers\' prices', houseFinishPrices: 'printers\' finish prices (#340)', groupHouses: 'printers & workshops', houseGroupsTidied: 'printers & workshops',
   billAliases: 'learned names on bills', billUnits: 'learned units on bills', cashPlaces: 'cash places',
