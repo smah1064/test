@@ -27,3 +27,9 @@ These answers approve the decisions, not a design: the picture comes next, and s
   for you" choices on the sheet.
 - **80, yes:** when the build file is written and checked, it is posted on #386 for the main chat. This OK covers
   that file on #386 only.
+
+## Posted (17:39 Cairo, 6 Dec 2026)
+
+The build file (`handoff-main.md`, checked: `qa-handoff.md`) is posted on #386 for the main chat, under his "80. Yes"
+of 17:33: https://github.com/smah1064/test/issues/386#issuecomment-7460038458
+Nothing else was sent.
