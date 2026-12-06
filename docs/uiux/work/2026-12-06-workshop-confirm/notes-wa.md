@@ -33,3 +33,9 @@ Loading, plan «Step n of m», not-fine sample (needs our note text), moved/canc
 - d: w05 sheet now has a plain «إلغاء» / "Cancel" button under the send button (today's key `bk.cancel`), × kept. Question 1 above is answered.
 - e: w01 (and the w05 backdrop, w06's no-connection page) now show J10 (POD-1047, mugs, 6; sent Tue 8 Dec 9:30, no news, agreed Thu 10 Dec). Difference 6 above no longer applies to w01.
 - Re-shot: w01 ar/en, w05 -1/-2 ar/en, w06 ar/en (the script re-shoots all 22; the others are unchanged). 22 pictures, 0 problems.
+
+## Round 3 (final review issues 8, 14, 22, 26; ruling 5)
+- 8: card heads wrap: the state pill goes under the product name when they do not fit; a word never breaks (the script now checks every word of every picture). 14: every closed row on w03 shows «رقم الطلب» / "Order" and the order number.
+- 22: «أكواب» (POD-1047, POD-1038), «نوت بوك» (POD-1043), «الاثنين». w01 and w02 now show the same job (J10, POD-1047, agreed Thu 10 Dec): the picker's last day is 10 Dec, the saved day 9 Dec, the refused day 11 Dec. w04 stays J6 (own job, sample); w03 stays the three-job message.
+- 26, for the build: (a) the first-open page needs an `aria-live="polite"` line (empty until the first tap) so the saved, error and "already saved" lines are read out. (b) Job details (order, quantity, size, agreed day, files) sit above the buttons at first open and under them from the first tap on, on purpose: before the first tap the job is what they check, after it the next step and the undo must stay in the thumb's reach. Also: off buttons are 3.90 : 1 (allowed for an off button); the reason line under them is 7.59 : 1.
+- Re-shot: all 20 pictures of w01 to w05 and both w06 (22 in total; w06 changed the job name only). Script: 22 pictures, 0 problems. I looked at all of them.

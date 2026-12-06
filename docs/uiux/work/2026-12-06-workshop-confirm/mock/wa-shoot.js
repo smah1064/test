@@ -44,6 +44,17 @@ function inPage(expectDir) {
     const a = lum(f) + .05, b = lum(bg) + .05, ratio = Math.max(a, b) / Math.min(a, b);
     if (ratio < 4.5) out.push('contrast ' + ratio.toFixed(2) + ': ' + label(e));
   }
+  // a word never breaks inside itself
+  const w2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n; (n = w2.nextNode());) {
+    if (n.parentElement.closest('script,style')) continue;
+    const re = /\S+/g; let m;
+    while ((m = re.exec(n.textContent))) {
+      const rg = document.createRange(); rg.setStart(n, m.index); rg.setEnd(n, m.index + m[0].length);
+      const rects = [...rg.getClientRects()].filter(r => r.width > 0);
+      if (rects.length > 1 && new Set(rects.map(r => Math.round(r.top))).size > 1) out.push('word broken: ' + m[0]);
+    }
+  }
   // tap targets
   for (const e of document.body.querySelectorAll('a[href],button,label.btn,label.chip-radio,input[type=date],input[type=text]')) {
     if (e.closest('[data-skip]')) continue;

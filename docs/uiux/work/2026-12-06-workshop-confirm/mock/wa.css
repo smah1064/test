@@ -121,3 +121,12 @@ main.container { grid-template-columns: minmax(0, 1fr); }
 .wa-date { display: flex; align-items: center; justify-content: space-between; min-height: 48px; padding: 9px 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
 .wa-date svg { color: var(--ink-2); flex: none; }
 .ask-form-btns { flex-direction: column; }
+/* final review issue 8, 14: a word never breaks; the pill goes under the name when they do not fit */
+.wa-head { flex-wrap: wrap; align-items: center; }
+.wa-head .wa-product { flex: 1 1 auto; overflow-wrap: normal; word-break: keep-all; }
+.wa-head .na-tag, .wa-row .na-tag { white-space: nowrap; max-width: none; }
+.wa-row { flex-wrap: wrap; row-gap: 4px; }
+.wa-row .t { flex: 1 1 auto; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.wa-row .t b { flex: none; overflow-wrap: normal; }
+.wa-row .m { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.wa-row .o { font-size: 13px; color: var(--ink-2); }

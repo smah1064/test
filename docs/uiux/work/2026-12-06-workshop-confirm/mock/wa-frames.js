@@ -18,19 +18,19 @@
     var f = AR ? (n === 1 ? 'one' : n === 2 ? 'two' : n <= 10 ? 'few' : 'many') : (n === 1 ? 'one' : n === 2 ? 'two' : n <= 10 ? 'few' : 'many');
     return T(base + '.' + f, { n: num(n) });
   }
-  var WD = { ar: ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
+  var WD = { ar: ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'], en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] };
   var MO = { ar: 'ديسمبر', en: 'Dec' };
   function day(iso) { var dt = new Date(iso + 'T12:00:00Z'); return WD[L][dt.getUTCDay()] + ' ' + num(dt.getUTCDate()) + ' ' + MO[L]; }
 
   var HOUSE = 'مطبعة الأمل';
   var JOBS = {
-    J4: { order: 'POD-1043', p: { ar: 'دفاتر', en: 'Notebooks' }, qty: 30, size: { ar: 'غلاف أزرق، A5', en: 'A5, blue cover' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-14',
+    J4: { order: 'POD-1043', p: { ar: 'نوت بوك', en: 'Notebooks' }, qty: 30, size: { ar: 'غلاف أزرق، A5', en: 'A5, blue cover' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-14',
       files: [['POD-1043-cover.pdf', '1.2'], ['POD-1043-inside.pdf', '3.4']] },
     J8: { order: 'POD-1045', p: { ar: 'ستيكرات', en: 'Stickers' }, qty: 200, size: { ar: '٥ سم، شفاف', en: '5 cm, clear' }, method: { ar: 'طباعة وقص', en: 'Printing and cutting' }, due: '2026-12-14',
       files: [['POD-1045-sheet.pdf', '0.8']] },
     J9: { order: 'POD-1046', p: { ar: 'ميداليات', en: 'Keyrings' }, qty: 50, size: { ar: 'مستطيل، أسود', en: 'Rectangle, black' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-14', files: [['POD-1046-art.pdf', '0.5']] },
-    J10: { order: 'POD-1047', p: { ar: 'مجات', en: 'Mugs' }, qty: 6, size: { ar: '٣٢٥ مل، أبيض', en: '325 ml, white' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-10', files: [['POD-1047-wrap.pdf', '1.6']] },
-    J6: { order: 'POD-1038', p: { ar: 'مجات', en: 'Mugs' }, qty: 40, size: { ar: '٣٢٥ مل، أبيض', en: '325 ml, white' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-09', files: [['POD-1038-wrap.pdf', '2.1']] }
+    J10: { order: 'POD-1047', p: { ar: 'أكواب', en: 'Mugs' }, qty: 6, size: { ar: '٣٢٥ مل، أبيض', en: '325 ml, white' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-10', files: [['POD-1047-wrap.pdf', '1.6']] },
+    J6: { order: 'POD-1038', p: { ar: 'أكواب', en: 'Mugs' }, qty: 40, size: { ar: '٣٢٥ مل، أبيض', en: '325 ml, white' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-09', files: [['POD-1038-wrap.pdf', '2.1']] }
   };
   function pn(j) { return j.p[L]; }
 
@@ -109,16 +109,17 @@
     return page(hello() + '<section class="card">' + head(j, 'sent') + steps(1) + spec(j) + files(j) + acts(['primary', 'plain', 'plain']) + '</section>');
   };
   F.w02 = function (p) {
-    var j = JOBS.J4, n, v = '';
+    var j = JOBS.J10, n, v = '';
     if (p === 1) n = note('ok', T('wk.saved.received'));
-    if (p === 2) { n = note('ok', T('wk.date.saved', { day: day('2026-12-12') })); v = '2026-12-12'; }
-    if (p === 3) { n = note('bad', T('wk.date.late', { day: day(j.due) })); v = '2026-12-16'; }
+    if (p === 2) { n = note('ok', T('wk.date.saved', { day: day('2026-12-09') })); v = '2026-12-09'; }
+    if (p === 3) { n = note('bad', T('wk.date.late', { day: day(j.due) })); v = '2026-12-11'; }
     return page(hello() + '<section class="card">' + head(j, 'received') + steps(2) + n + dateField(j, v) + acts(['done', 'primary', 'plain'], { undo: 8 }) + spec(j) + files(j) + '</section>');
   };
   F.w03 = function () {
     var a = JOBS.J8, b = JOBS.J9, c = JOBS.J4;
     function row(j, state, open) {
-      return '<button type="button" class="wa-row" aria-expanded="' + !!open + '"><b>' + pn(j) + '</b><span class="q">× ' + num(j.qty) + '</span>' + tag(state) + ICON.chev + '</button>';
+      return '<button type="button" class="wa-row" aria-expanded="' + !!open + '"><span class="t"><b>' + pn(j) + '</b><span class="q">× ' + num(j.qty) + '</span></span>' + ICON.chev +
+        '<span class="m"><span class="o">' + T('wk.order') + ' <bdi dir="ltr">' + j.order + '</bdi></span>' + tag(state) + '</span></button>';
     }
     var top = '<section class="card">' + hello() + '<button type="button" class="btn btn-lg btn-block btn-primary" data-main="1">' + T('wk.btn.all') + ' <span class="wa-count">' + plural('wk.jobs', 2) + '</span></button></section>';
     var open = '<section class="card" style="gap:12px">' + row(a, 'sent', true) + spec(a) + files(a) + acts(['plain', 'plain', 'plain']) + '</section>';
