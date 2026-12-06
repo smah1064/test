@@ -2012,12 +2012,39 @@
     return `<div class="muted small">${esc(t('house.glossCheck'))}</div>${sheets ? `<div class="muted small">${esc(t('house.glossSheets'))}</div>` : ''}`; // ed: raised gloss (#306)
   } // ed: raised gloss (#306): new function
   /** At an outside printing house: away since when, or back and waiting for its check. */
+  /** #337: the remade pieces' words («أسود M ×١») and how many of the item's pieces, or null for a whole-item remake. */
+  function redoPiecesInfo(item) {
+    const r = item && item.redo;
+    if (!r || !Array.isArray(r.piecesView) || !r.piecesView.length || !window.AskPieces) return null;
+    const n = r.piecesView.reduce((s2, l) => s2 + (Number(l.qty) || 0), 0);
+    const of = (item.pieceLines || r.piecesView).reduce((s2, l) => s2 + (Number(l.of) || 0), 0);
+    const packs = r.piecesView.every((l) => l.pack);
+    return { n, of, packs, list: AskPieces.listText(r.piecesView), lines: r.piecesView };
+  }
+  /**
+   * #337 (part 9): the remake band on the check card: «إعادة: افحص القطعة دي بس», the pieces, the reason, who pays (no amount),
+   * where it came from and, from the second remake, its number. A first making: none.
+   */
+  function redoBand(item) {
+    const r = item && item.redo;
+    if (!r || !item.house || item.house.state !== 'back') return '';
+    const info = redoPiecesInfo(item);
+    const n = info ? info.n : 0;
+    const title = info ? t(`remake.check.${AskPieces.form(n)}`, { n: POD.num(n) }) : t('remake.check.one');
+    const pills = [
+      `<span class="pill rm-pill">${esc(r.pays === 'us' ? t('remake.pays.us') : t('remake.pays.house', { house: r.houseName || t('house.paysHouseAny') }))}</span>`,
+      `<span class="pill rm-pill">${esc(t(r.src === 'customer' || r.after ? 'remake.src.customer' : 'remake.src.check'))}</span>`,
+      item.redoCount > 1 ? `<span class="pill rm-pill">${esc(t('remake.nth', { n: POD.num(item.redoCount) }))}</span>` : '',
+    ].join('');
+    return `<div class="na-note rm-band"><b>${esc(title)}</b>${info ? `<div><bdi dir="auto">${esc(info.list)}</bdi></div>` : ''}<div class="small">${esc(t('remake.why', { reason: '' }).trim())} <bdi dir="auto">${esc(redoWhy(r))}</bdi></div><div class="rm-pills">${pills}</div>${info ? `<div class="muted small">${esc(t('remake.ofTotal', { pieces: piecesText(info.of) }))}</div>` : ''}</div>`;
+  }
   function houseLine(item) {
     const h = item.house;
     // To be made again: it came back from a printing house with a problem (QA #66).
-    if (!h && item.redo && item.status === 'queued') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi></span></div>`;
+    // (#337: by piece, «يتعاد: أسود M ×١ من ٢٣».)
+    if (!h && item.redo && item.status === 'queued') { const pi = redoPiecesInfo(item); return `<div class="house-line"><span class="pill pay-check">${esc(pi ? t('remake.row', { list: pi.list, of: POD.num(pi.of) }) : t('house.toRedo'))}</span> <span class="muted small"><bdi>${esc(item.redo.houseName || '')}</bdi>${SEP()}<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi></span></div>`; }
     if (!h) return '';
-    if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span>${glossCheckLines(item)}</div>`; // ed: raised gloss (#306): what to check on the gloss when it is back
+    if (h.state === 'back') return `<div class="house-line"><span class="pill pay-check">${esc(t('house.back'))}</span>${glossCheckLines(item)}</div>${redoBand(item)}`; // ed: raised gloss (#306): what to check on the gloss when it is back (#337: the remake band)
     const d = daysSince(h.at);
     // (As approved, QA #68: the days out as a tag, and one line «مطبعة النور، اتبعت ٢٦ نوفمبر».)
     // («عند المطابع والورش»: where it is there, the agreed day, late, waiting for its sample; the screen has the rest.)
@@ -2315,7 +2342,8 @@
         h.needsSample && !(h.sample && h.sample.ok) ? P('house-sample', t('house.waitsSample')) : '',
       ];
     } else if (!h && item.redo && item.status === 'queued') {
-      second = [P('jl-redo', t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi>`];
+      const pi = redoPiecesInfo(item); // (#337: «يتعاد: أسود M ×١ من ٢٣»)
+      second = [P('jl-redo', pi ? t('remake.row', { list: pi.list, of: POD.num(pi.of) }) : t('house.toRedo')), proc, `<bdi>${esc(item.redo.houseName || '')}</bdi>`, `<bdi dir="auto">${esc(redoWhy(item.redo))}</bdi>`];
     } else second = [proc];
     second = second.filter(Boolean);
     // 3. Only when late, in red: the printer's or workshop's day and / or the customer's.
@@ -3250,20 +3278,29 @@
    */
   /** «(name)» kept whole in its own direction, brackets and all: on a phone the brackets split from a Latin name (#347). */
   const inBrackets = (name) => `\u2068(${name})\u2069`;
-  function paysField(house) {
+  function paysField(house, { noBlank = false } = {}) {
     // (The makers' names in their own direction inside the Arabic line: «(Cairo Print + …)» was mixed into it. #321)
-    const options = [{ value: 'house', label: t('house.paysHouse', { house: inBrackets(house || t('house.paysHouseAny')) }) }];
+    // (#337: with no blank of ours, the choice names no spoiled blank: house.paysHouseNoBlank.)
+    const options = [{ value: 'house', label: t(noBlank ? 'house.paysHouseNoBlank' : 'house.paysHouse', { house: inBrackets(house || t('house.paysHouseAny')) }) }];
     if (role === 'owner') options.push({ value: 'us', label: t('house.paysUs') });
     // (#321: choices whose words wrap, read in full on a phone; a closed list cut them mid-name.)
     return { key: 'pays', label: t('house.paysWho'), type: 'radio', value: 'house', options };
   }
-  function askForm({ title, note = '', fields, ok, danger = false, check = null, cancel = '' }) {
+  /**
+   * (#337: two more field types: `pieces`, the stepper field «أنهي قطع؟» (public/js/ask-pieces.js; `f.opts` its options; its
+   * value is the pick [{ key, qty }]; the dialog then keeps to the screen, `pieces-fit`), and `line`, a fixed line of text
+   * (`f.text`, `f.cls`; `f.hidden`) a caller may change while the dialog is open. `ready(dlg, widgets)` runs once it is open.)
+   */
+  function askForm({ title, note = '', fields, ok, danger = false, check = null, cancel = '', ready = null }) {
     return new Promise((resolve) => {
       const dlg = document.createElement('dialog');
       dlg.className = 'ask-form';
+      const widgets = {};
       dlg.innerHTML = `<form method="dialog">
         <h3>${esc(title)}</h3>${note ? `<p class="muted">${esc(note)}</p>` : ''}
-        ${fields.map((f, i) => (f.type === 'radio' ? `<fieldset class="field ask-radios"><legend>${esc(f.label)}</legend>${(f.options || []).map((x, k) => `<label class="check ask-radio" for="askf-${i}-${k}"><input id="askf-${i}-${k}" name="${esc(f.key)}" type="radio" value="${esc(x.value)}"${x.value === f.value ? ' checked' : ''}> <span>${esc(x.label)}</span></label>`).join('')}</fieldset>`
+        ${fields.map((f, i) => (f.type === 'pieces' ? `<div data-ask-slot="${i}"></div>`
+          : f.type === 'line' ? `<p class="${esc(f.cls || 'na-note')}" data-ask-line="${esc(f.key)}"${f.hidden || !f.text ? ' hidden' : ''}>${esc(f.text || '')}</p>`
+          : f.type === 'radio' ? `<fieldset class="field ask-radios"><legend>${esc(f.label)}</legend>${(f.options || []).map((x, k) => `<label class="check ask-radio" for="askf-${i}-${k}"><input id="askf-${i}-${k}" name="${esc(f.key)}" type="radio" value="${esc(x.value)}"${x.value === f.value ? ' checked' : ''}> <span>${esc(x.label)}</span></label>`).join('')}</fieldset>`
           : f.type === 'check' ? `<label class="check ask-check" for="askf-${i}"><input id="askf-${i}" name="${esc(f.key)}" type="checkbox"${f.value === true ? ' checked' : ''}> <span>${esc(f.label)}</span></label>` : `<label class="field" for="askf-${i}"><span>${esc(f.label)}</span>${f.type === 'select'
           ? `<select id="askf-${i}" name="${esc(f.key)}">${(f.options || []).map((x) => `<option value="${esc(x.value)}"${x.value === f.value ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>`
           : f.type === 'textarea'
@@ -3272,13 +3309,20 @@
         <p class="ask-form-msg small" role="alert" hidden></p>
         <div class="row ask-form-btns"><button class="btn ${danger ? 'btn-danger ask-danger' : 'btn-primary'}" value="ok" type="submit">${esc(ok)}</button><button class="btn" value="cancel" type="button" data-ask-close>${esc(cancel || t('me.cancel'))}</button></div>
       </form>`;
+      fields.forEach((f, i) => {
+        if (f.type !== 'pieces' || !window.AskPieces) return;
+        const w = AskPieces.build(f.opts || {});
+        widgets[f.key] = w;
+        dlg.querySelector(`[data-ask-slot="${i}"]`).replaceWith(w.el);
+        AskPieces.fit(dlg);
+      });
       document.body.appendChild(dlg);
       const done = (v) => { dlg.close(); dlg.remove(); resolve(v); };
       dlg.querySelector('[data-ask-close]').addEventListener('click', () => done(null));
       dlg.addEventListener('cancel', (e) => { e.preventDefault(); done(null); });
       dlg.querySelector('form').addEventListener('submit', (e) => {
         e.preventDefault();
-        const v = Object.fromEntries(fields.map((f) => { const el = dlg.querySelector(f.type === 'radio' ? `[name="${CSS.escape(f.key)}"]:checked` : `[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : f.type === 'radio' ? (el ? el.value : '') : el.value.trim()]; }));
+        const v = Object.fromEntries(fields.filter((f) => f.type !== 'line').map((f) => { if (f.type === 'pieces') return [f.key, widgets[f.key] ? widgets[f.key].pieces() : []]; const el = dlg.querySelector(f.type === 'radio' ? `[name="${CSS.escape(f.key)}"]:checked` : `[name="${CSS.escape(f.key)}"]`); return [f.key, f.type === 'check' ? el.checked : f.type === 'radio' ? (el ? el.value : '') : el.value.trim()]; }));
         const bad = check ? check(v) : '';
         if (bad) { const m = dlg.querySelector('.ask-form-msg'); m.textContent = bad; m.hidden = false; return; }
         done(v);
@@ -3286,6 +3330,8 @@
       dlg.showModal();
       const first = dlg.querySelector('input, textarea');
       if (first) first.focus();
+      Object.values(widgets).forEach((w) => w.reveal());
+      if (ready) ready(dlg, widgets);
     });
   }
   /**
@@ -3339,8 +3385,11 @@
     if (!list.length) return '';
     const work = can('orders.work') && !o.cancelled;
     const stateText = (a) => (a.state === 'shipped' ? t('again.shipped', { date: POD.date(a.shippedAt) }) : t(a.state === 'ready' ? 'again.ready' : 'again.making'));
-    return `<div class="notice again-box" data-again-box><strong>${esc(t('again.title'))}</strong>${list.map((i) => `
-        <div class="again-row" data-again="${esc(i.id)}"><span><bdi>${esc(tr(i.productName))}</bdi>: ${esc(stateText(i.again))}${i.again.trackingNumber ? ` <span class="muted small" dir="ltr">${esc(i.again.trackingNumber)}</span>` : ''}</span>
+    // (#337: the remade pieces in brackets after the item's name; «القطع الجديدة» when more than one.)
+    const many = list.some((i) => (Number(i.again.count) || 1) > 1);
+    const piecesOf = (i) => (Array.isArray(i.again.pieces) && i.again.pieces.length && window.AskPieces ? ` (${AskPieces.listText(i.again.pieces)})` : '');
+    return `<div class="notice again-box" data-again-box><strong>${esc(t(many ? 'again.titleMany' : 'again.title'))}</strong>${list.map((i) => `
+        <div class="again-row" data-again="${esc(i.id)}"><span><bdi>${esc(tr(i.productName) + piecesOf(i))}</bdi>: ${esc(stateText(i.again))}${i.again.trackingNumber ? ` <span class="muted small" dir="ltr">${esc(i.again.trackingNumber)}</span>` : ''}</span>
         ${work && i.again.state === 'ready' ? `<button class="btn btn-sm btn-primary" type="button" data-again-ship="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('again.ship'))}</button>` : ''}
         ${work && i.again.state === 'shipped' ? `<button class="btn btn-sm" type="button" data-again-deliver="${esc(i.id)}" data-order="${esc(o.id)}">${esc(t('again.deliver'))}</button>` : ''}</div>`).join('')}
       </div>`;
@@ -5374,11 +5423,26 @@
     let redoPays = '';
     if (btn.dataset.redo) {
       const it = itemById(btn.dataset.item);
-      const got = await askForm({ title: t('house.redoAsk', { house: it && it.house && it.house.houseName ? inBrackets(it.house.houseName) : '' }).trim(), fields: [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }, paysField((it && it.house && it.house.houseName) || '')], ok: t('house.redo'),
-        check: (v) => (v.reason ? '' : t('house.redoNeed')) });
+      delete btn.dataset.redoPieces;
+      // #337 (R1, part 10): which pieces are made again: every line of the item at a first making, each up to its count;
+      // a remake found faulty again: only its remade lines, each up to its remade count. All rows start at 0.
+      const pi = it && redoPiecesInfo(it);
+      const rows = it && window.AskPieces ? (pi ? pi.lines.map((l) => ({ ...l, of: l.qty })) : it.pieceLines) : null;
+      const packs = Boolean(rows && rows.every((l) => l.pack));
+      const fields = [{ key: 'reason', label: t('house.redoWhy'), type: 'textarea' }];
+      if (rows && rows.length) {
+        fields.push({ key: 'pieces', type: 'pieces', opts: {
+          lines: rows, head: true, legend: t(packs ? 'remake.whichPacks' : 'remake.which'), hints: [t(packs ? 'remake.packsOnly' : 'remake.whichHint')],
+          total: (k, all) => (pi ? (k === 1 && all === 1 ? t('remake.totalRemade.oneOfOne') : t('remake.totalRemade', { pieces: AskPieces.count(k, packs), of: POD.num(all) })) : k ? t('remake.total', { pieces: AskPieces.count(k, packs), of: POD.num(all) }) : t('remake.none', { of: AskPieces.count(all, packs) })),
+        } });
+      }
+      fields.push(paysField((it && it.house && it.house.houseName) || '', { noBlank: it && it.blanksOurs === false }));
+      const got = await askForm({ title: t('house.redoAsk', { house: it && it.house && it.house.houseName ? inBrackets(it.house.houseName) : '' }).trim(), fields, ok: t('house.redo'),
+        check: (v) => (!v.reason ? t('house.redoNeed') : rows && rows.length && !(v.pieces && v.pieces.length) ? t('remake.pickOne') : '') });
       if (!got) return;
       redoReason = got.reason;
       redoPays = got.pays === 'us' ? 'us' : 'house';
+      if (got.pieces && got.pieces.length) btn.dataset.redoPieces = JSON.stringify(got.pieces);
     }
     btn.disabled = true;
     try {
@@ -5389,7 +5453,7 @@
       const got = await adminApi('/api/admin/items/' + encodeURIComponent(itemId), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', 'x-lang': POD.lang },
-        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason, redoPays } : {}) }),
+        body: JSON.stringify({ status: to, ...(shown && shown.status ? { from: shown.status } : {}), ...(redoReason ? { redoReason, redoPays } : {}), ...(redoReason && btn.dataset.redoPieces ? { redoPieces: JSON.parse(btn.dataset.redoPieces) } : {}) }),
       });
       // Said, with the way back (the row vanished into another list with no word: admin review A6, QA #43).
       // Finished: where to put it and how far its order is (QA #42).
@@ -5437,7 +5501,7 @@
   if (window.AdminWarehouse) AdminWarehouse.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), sentForApproval }); // wh:
   // «التسويق» (#139, stage 1).
   if (window.AdminMarketing) AdminMarketing.init({ api: adminApi, toast, can, go: (g) => goTo(g) });
-  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), paysField });
+  if (window.AdminProblems) AdminProblems.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g), paysField, role: () => role, money }); // (#337: who sees the charge, and its amount)
   if (window.AdminGifts) AdminGifts.init({ api: adminApi, ask: askForm, toast, can, access: () => access, go: (g) => goTo(typeof g === 'string' ? { tab: g } : g) });
   // ("Find it in Ready designs" only for those who see that tab.)
   AdminRights.init({ api: adminApi, library: () => can('library.view'), goToDesign: (id, o) => (can('library.view') ? AdminLibrary.goToDesign(id, o) : undefined) });

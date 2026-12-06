@@ -942,7 +942,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const base = { ...adminItemBase(order, item, index, coverLink), ...printHints(item, store), ...itemSkus(item), ...(vo ? { vecOrig: vo.files } : {}),
       // (A kids book's files are made from the child's photos, deleted after shipping: its card says so instead of
       // offering downloads that can't be made any more.)
-      ...(item.kind === 'book' && ((store.db.designs || {})[item.designId] || {}).photoRemoved ? { filesGone: true } : {}) };
+      ...(item.kind === 'book' && ((store.db.designs || {})[item.designId] || {}).photoRemoved ? { filesGone: true } : {}),
+      // (#337 "Server" point 3: the item takes a blank of ours (its recipe, or blank moves of its own): the step's words then
+      // name the spoiled blank «الخامة السادة»; without one they don't.)
+      blanksOurs: (() => { try { return (store.db.stockMoves || []).some((m) => m.itemId === item.id && !m.undone) || stock.planForItem(store.db, item, { pieces: 1 }).length > 0; } catch (e) { return false; } })() };
     const names = item.merge && item.status !== 'shipped' && !(item.plan && plans.allDone(item.plan)) ? mergeNames(item) : null;
     return names ? { ...base, mergeNames: names } : base;
   };
@@ -10291,7 +10294,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             orderId: order.id, orderNumber: order.number, orderedAt: order.createdAt, delivery: null, again: true,
             customer: adminCustomer(order.customer), shelf: null, shelfWanted: false, done: 1, of: 1, complete: true,
             since: (x.history || []).filter((h) => h.status === 'printed').map((h) => h.at).pop() || x.again.at,
-            items: [{ id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: a.copies || null, ...(Array.isArray(a.quantities) && a.quantities.length ? { quantities: a.quantities } : {}), ...(x.kind ? { kind: x.kind } : {}) }],
+            items: [{ id: x.id, productName: a.productName, status: x.status, house: x.house || null, previewUrl: a.sides[0] && a.sides[0].previewUrl, color: a.color || null, size: a.size || null, quantity: a.quantity || null, copies: x.again.pieces && !(Array.isArray(a.quantities) && a.quantities.length) ? remakePieces.count(x.again.pieces) : a.copies || null, ...(Array.isArray(a.quantities) && a.quantities.length ? { quantities: x.again.pieces ? (remakePieces.cutLines(x, x.again.pieces) || a.quantities) : a.quantities } : {}), ...(x.kind ? { kind: x.kind } : {}) }], // (#337: the new parcel holds only the remade pieces)
             extras: [], giftMessages: [],
           });
         });

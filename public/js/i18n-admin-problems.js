@@ -76,6 +76,13 @@ Object.assign(window.POD_STRINGS, {
   'prb.remakeAsk': ['Make {item} of order {n} again?', 'نعمل {item} من الطلب {n} تاني؟'],
   'prb.remakeNote': ['It goes back to Production, the spoiled blanks are recorded as waste, and the problem is marked solved.', 'هترجع للإنتاج، والخامات السادة اللي باظت هتتسجل هالك، والمشكلة هتتعلّم إنها اتحلت.'],
   'prb.remakeOk': ['Make it again', 'اعملها تاني'],
+  // #337 «اعملها تاني» by piece (Management, 5 Dec 2026; the approved build note's words).
+  'prb.d.pieces': ['With the problem', 'فيها المشكلة'],
+  'prb.piecesNone': ['The customer didn\'t say which: read the note.', 'العميل ماحددش أنهي قطع: اقرا الملاحظة.'],
+  'prb.remakeNotePieces': ['The pieces you choose go back to Production, their spoiled blanks are recorded as waste, and the problem is marked solved.', 'القطع اللي هتختارها هترجع للإنتاج، وخامتها السادة اللي باظت هتتسجل هالك، والمشكلة هتتعلّم إنها اتحلت.'],
+  'prb.remakeNoteNoBlank': ['The pieces you choose go back to Production, and the problem is marked solved.', 'القطع اللي هتختارها هترجع للإنتاج، والمشكلة هتتعلّم إنها اتحلت.'],
+  'prb.remakeOkN': ['Make {pieces} again', 'اعمل {pieces} تاني'],
+  'prb.done.remadeN': ['Back to Production: {pieces}; the problem is solved ✓', 'رجعت للإنتاج: {pieces}، والمشكلة اتحلت ✓'],
   'prb.itemPrice': ['This item: {amount}', 'سعر القطعة دي: {amount}'],
   'prb.refundNote': ['Customer problem: {kind}', 'مشكلة عميل: {kind}'],
   'prb.done.reply': ['Reply sent ✓', 'الرد اتبعت ✓'],

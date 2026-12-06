@@ -541,7 +541,7 @@ body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax
   .q-pickbar .btn { flex: 1 1 0; min-height: 44px; padding-inline: 10px; }
 }
 /* The rows' buttons in «مستني يتبعت»: the dashboard's focus ring (2 px accent, offset 2), as the tick beside them. */
-body.na #tab-queue .queue-row .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.na #tab-queue .queue-row .btn:focus-visible, body.na #tab-queue .queue-row .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } /* (#282 re-test: the order number's link too) */
 
 /* #329 (Management's yes, 5 Dec 2026). R2: the single panel says why it opened alone. (R3a's held button went with
    #286 S1: pieces of several orders are sent together.) */

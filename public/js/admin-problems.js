@@ -166,7 +166,7 @@ window.AdminProblems = (() => {
       <span class="prb-thumb">${shot ? `<img src="${esc(shot.previewUrl)}" alt="" loading="lazy">` : I('box')}</span>
       <span class="prb-main">
         <span class="prb-top"><b class="prb-no">${esc(orderRef(p.orderNo))}</b> <bdi dir="auto" class="prb-name">${esc(name)}</bdi></span>
-        <small class="prb-said"><bdi dir="auto">${esc(itemWords(item))}</bdi>${esc(SEP())}${esc(kindLabel(p.kind))}</small>
+        <small class="prb-said"><bdi dir="auto">${esc(itemWords(item))}</bdi>${p.pieces && p.pieces.length && window.AskPieces ? `${esc(SEP())}<bdi dir="auto">${esc(AskPieces.listText(p.pieces))}</bdi>` : ''}${esc(SEP())}${esc(kindLabel(p.kind))}</small>
         <small class="prb-when">${esc(whenText(p.at, P().lang))}</small>
       </span>
       <span class="prb-state">${statusPill(p)}${end ? `<small class="prb-end">${esc(end)}</small>` : ''}</span>
@@ -192,6 +192,7 @@ window.AdminProblems = (() => {
         <dt>${esc(t('prb.d.order'))}</dt><dd><b>${esc(n)}</b>${ctx.go ? ` <button type="button" class="link-btn prb-link" data-prb="order">${esc(t('prb.openOrder'))}</button>` : ''}</dd>
         <dt>${esc(t('prb.d.customer'))}</dt><dd><bdi dir="auto">${esc(c.name || '')}</bdi>${c.phone ? `<br><a href="tel:${esc(latin(c.phone).replace(/[^\d+]/g, ''))}" dir="ltr" data-prb-phone>${esc(c.phone)}</a>` : ''}</dd>
         <dt>${esc(t('prb.d.item'))}</dt><dd><bdi dir="auto">${esc(what)}</bdi></dd>
+        ${p.pieces && p.pieces.length && window.AskPieces ? `<dt>${esc(t('prb.d.pieces'))}</dt><dd><bdi dir="auto">${esc(AskPieces.listText(p.pieces))}</bdi></dd>` : ''}
         <dt>${esc(t('prb.d.delivered'))}</dt><dd>${delivered}</dd>
       </dl></section>`;
     const happened = `<section class="prb-card" data-prb-what><h3>${esc(t('prb.what'))}</h3>
@@ -590,7 +591,7 @@ window.AdminProblems = (() => {
     if (failed && S.open) S.failed = { id: S.open, text: failed };
     render({ force: true });
     busy = false;
-    if (ok) toast(t(done));
+    if (ok) toast(Array.isArray(done) ? t(done[0], done[1]) : t(done)); // (#337: words with a count)
     else if (failed) toast(failed, 'error');
   }
   async function sendReply(btn) {
@@ -623,22 +624,99 @@ window.AdminProblems = (() => {
     busy = false;
     toast(t('prb.done.reply'));
   }
+  /**
+   * «اعملها تاني» (#337, Management 5 Dec 2026; approved build note part 6): for an item of several pieces or packs, which
+   * pieces are made again, filled in from her pick; the total; from the second remake a line with the last one; «على حساب
+   * مين؟»; the charge (Management only, R4); the button names the count. One piece or one pack: today's dialog (one pack
+   * adds «الباكو كله هيتعمل تاني»). A names list or a photo set: today's whole-item dialog (R2's note comes later).
+   */
   async function remake() {
     const p = current();
     const item = p && p.item;
     if (!item || !isOpen(p) || !can('orders.work') || busy) return;
     const n = orderRef(p.orderNo);
+    const owner = Boolean(o.role && o.role() === 'owner');
+    const house = (p.madeBy && p.madeBy.houseName) || '';
+    const noBlank = item.blanksOurs === false;
     // «على حساب مين؟» as in Production's redo (Management, 4 Dec 2026, #277 option A): the printer or workshop that made it
     // (the default), or «علينا إحنا» for Management only.
-    const pays = o.paysField ? o.paysField((p.madeBy && p.madeBy.houseName) || '') : null;
-    const sure = await o.ask({ title: t('prb.remakeAsk', { item: P().tr(item.productName), n }), note: t('prb.remakeNote'), fields: pays ? [pays] : [], ok: t('prb.remakeOk') });
+    const pays = o.paysField ? o.paysField(house, { noBlank }) : null;
+    const lines = Array.isArray(item.pieceLines) && item.pieceLines.length ? item.pieceLines : null;
+    const packs = Boolean(lines && lines.every((l) => l.pack));
+    const fields = [];
+    let ok = t('prb.remakeOk');
+    let note = t('prb.remakeNote');
+    const P2 = window.AskPieces;
+    if (lines && P2) {
+      note = t(noBlank ? 'prb.remakeNoteNoBlank' : 'prb.remakeNotePieces');
+      const her = Object.fromEntries((p.pieces || []).map((x) => [x.key, x.qty]));
+      const pick = p.pieces && p.pieces.length ? t('remake.customerPick', { list: P2.listText(p.pieces) }) : t('prb.piecesNone');
+      const of = lines.reduce((s2, l) => s2 + (Number(l.of) || 0), 0);
+      fields.push({
+        key: 'pieces', type: 'pieces',
+        opts: {
+          lines, counts: her, head: true,
+          legend: t(packs ? 'remake.whichPacks' : 'remake.which'), hints: [t(packs ? 'remake.packsOnly' : 'remake.whichHint'), pick],
+          total: (k, all) => (k ? t('remake.total', { pieces: P2.count(k, packs), of: P().num(all) }) : t('remake.none', { of: packs ? P().num(all) : P2.count(all, false) })),
+        },
+      });
+      // From the second remake: the last one's date and why.
+      const before = item.redoBefore;
+      if (before && item.redoCount > 0) {
+        const k = item.redoCount;
+        fields.push({ key: 'before', type: 'line', cls: 'muted small', text: t(`remake.before.${P2.form(k)}`, { n: P().num(k), date: P().date ? P().date(before.at) : String(before.at || '').slice(0, 10), reason: redoReason(before.kind ? kindLabel(before.kind) : before.reason || '', before.note || '') }) });
+      }
+    } else if (!lines && item.size && item.size.pack && !item.merge && item.kind !== 'photoset') {
+      // One pack: the whole pack is made again.
+      fields.push({ key: 'onePack', type: 'line', text: t('remake.onePack', { copies: P().tr(item.size.label) }) });
+    }
+    if (pays) fields.push(pays);
+    if (lines && P2 && owner) fields.push({ key: 'cost', type: 'line', cls: 'na-note', text: '', hidden: true });
+    const label = (k) => (k ? t('prb.remakeOkN', { pieces: P2.count(k, packs) }) : t('prb.remakeOk'));
+    // The charge (R4): asked of the server for the chosen pieces as they change, to Management only.
+    let costTimer = null;
+    let seq = 0;
+    const ready = (dlg, w) => {
+      const pw = w.pieces;
+      if (!pw) return;
+      const btn = dlg.querySelector('.ask-form-btns [value="ok"]');
+      const costEl = dlg.querySelector('[data-ask-line="cost"]');
+      const paint = () => {
+        const k = pw.total();
+        if (btn) btn.textContent = label(k);
+        if (!costEl) return;
+        const payUs = (dlg.querySelector('[name="pays"]:checked') || {}).value === 'us';
+        if (!k) { costEl.hidden = true; return; }
+        if (!payUs) { costEl.hidden = false; costEl.textContent = t(`remake.cost.house.${P2.form(k)}`, { house: house || t('house.paysHouseAny') }); return; }
+        costEl.hidden = false;
+        costEl.textContent = t('remake.costing');
+        clearTimeout(costTimer);
+        const mine = ++seq;
+        costTimer = setTimeout(async () => {
+          try {
+            const r = await send(`/api/admin/items/${enc(item.id)}/remake-cost`, 'POST', { pieces: pw.pieces() });
+            if (mine !== seq) return;
+            costEl.textContent = r.noPrice ? t('remake.cost.noPrice', { house: house || t('house.paysHouseAny') }) : t('remake.cost.us', { amount: o.money(r.amount), n: P().num(r.count), price: o.money(r.price) });
+          } catch (e) { if (mine === seq) costEl.hidden = true; }
+        }, 250);
+      };
+      dlg.addEventListener('ap-change', paint);
+      dlg.addEventListener('change', paint);
+      paint();
+    };
+    const sure = await o.ask({
+      title: t('prb.remakeAsk', { item: P().tr(item.productName), n }), note, fields, ok, ready,
+      check: (v) => (lines && P2 && !(v.pieces && v.pieces.length) ? t('remake.pickOne') : ''),
+    });
     if (!sure) return;
+    const chosen = sure.pieces && sure.pieces.length ? sure.pieces : null;
+    const count = chosen ? chosen.reduce((s2, x) => s2 + x.qty, 0) : 0;
     await act(async () => {
-      // (Back to Production; the first try's materials were spoiled: recorded as waste by the server.)
+      // (Back to Production; the remade pieces' blanks were spoiled: recorded as waste by the server.)
       // (QA #334: the kind as a key and her note apart, so each reader sees the kind in their own language.)
-      await send(`/api/admin/items/${enc(item.id)}`, 'PATCH', { status: 'queued', redoReason: redoReason(kindLabel(p.kind), p.note), redoKind: KINDS.includes(p.kind) ? p.kind : 'other', redoNote: String(p.note || ''), redoPays: sure.pays === 'us' ? 'us' : 'house' });
+      await send(`/api/admin/items/${enc(item.id)}`, 'PATCH', { status: 'queued', redoReason: redoReason(kindLabel(p.kind), p.note), redoKind: KINDS.includes(p.kind) ? p.kind : 'other', redoNote: String(p.note || ''), redoPays: sure.pays === 'us' ? 'us' : 'house', ...(chosen ? { redoPieces: chosen } : {}) });
       await patchProblem(p, { status: 'solved', resolution: 'remade' });
-    }, 'prb.done.remade');
+    }, chosen ? ['prb.done.remadeN', { pieces: P2.count(count, packs) }] : 'prb.done.remade');
   }
   /** The cash book's places, for "paid back from": read once; none (no access) and the server goes by how they paid. */
   async function cashPlaces() {
