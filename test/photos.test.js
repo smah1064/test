@@ -101,7 +101,7 @@ test('a finished set: price per photo and copies, contact sheet, proof with a lo
   assert.strictEqual(d.price, 125);
   assert.strictEqual(d.copies, 4);
   assert.strictEqual(d.size.label.en.startsWith('3 photos · 4 prints'), true);
-  assert.match(d.size.label.ar, /^٣ صور · ٤ نسخ/);
+  assert.match(d.size.label.ar, /^٣ صور، ٤ نسخ/);
   assert.match(d.size.label.en, /White border/);
   const sheet = await fetch(base + d.previewUrl);
   assert.strictEqual(sheet.status, 200);
@@ -182,7 +182,7 @@ test('a lost answer to "complete" can be asked again with the same token; Arabic
   const many = [{ size: '10x15', copies: 50, orientation: 'portrait', dpi: 300 }, { size: '10x15', copies: 50, orientation: 'portrait', dpi: 300 }, { size: '10x15', copies: 3, orientation: 'portrait', dpi: 300 }];
   const { created, done } = await makeSet({ photos: many });
   const d = await done.json();
-  assert.match(d.size.label.ar, /^٣ صور · ١٠٣ نسخ/);
+  assert.match(d.size.label.ar, /^٣ صور، ١٠٣ نسخ/);
   const again = await fetch(`${base}/api/designs/${created.id}/complete`, { method: 'POST', headers: { 'x-upload-token': created.uploadToken } });
   assert.strictEqual(again.status, 200);
   const d2 = await again.json();

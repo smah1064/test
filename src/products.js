@@ -1139,7 +1139,12 @@ PRODUCTS.push(
     description: t('A4 100 gsm paper with your logo and details; works in any office printer.', 'ورق A4 وزن 100 جرام بشعارك وبياناتك، يشتغل في أي طابعة مكتب.'),
     basePrice: 300,
     colors: [C.white, C.cream],
-    sizes: qty([['100', '100 sheets', '100 ورقة', 0], ['250', '250 sheets', '250 ورقة', 300], ['500', '500 sheets', '500 ورقة', 550]]),
+    // (#340: the packs of 1,000 and more exist for the finishes; shown only while FINISHES is on (src/finishes.js).
+    // SAMPLE prices until the printer's quote: 1,000 = EGP 1,500, 2,000 = 2,700, 5,000 = 6,000.)
+    sizes: [
+      ...qty([['100', '100 sheets', '100 ورقة', 0], ['250', '250 sheets', '250 ورقة', 300], ['500', '500 sheets', '500 ورقة', 550]]),
+      ...qty([['1000', '1000 sheets', '1000 ورقة', 1200], ['2000', '2000 sheets', '2000 ورقة', 2400], ['5000', '5000 sheets', '5000 ورقة', 5700]]).map((z) => ({ ...z, finishOnly: true })),
+    ],
     sides: [{ id: 'front', name: FRONT, svg: flat(130, 70, 240, 339), printArea: { x: 130, y: 70, w: 240, h: 339 }, printWidthIn: 8.27 }],
   },
   {
@@ -2297,12 +2302,19 @@ PRODUCTS.push(
     description: t('A4 folders (22 × 31 cm) with a pocket inside and a business-card slot, on thick 350 gsm card. You design the outside as one piece: the right half is the front and the left half the back (the other way round for Arabic folders).', 'فولدرات A4 (22 × 31 سم) بجيب من جوه ومكان لكارت شخصي، على كارت 350 جرام سميك. بتصمم البرّه كله حتة واحدة: النص اليمين هو الوش والنص الشمال هو الضهر (والعكس لو الفولدر عربي).'),
     basePrice: 750,
     colorLabel: t('Paper', 'الورق'),
-    colors: [{ id: 'matte', name: t('Matte white', 'أبيض مطفي'), hex: '#ffffff' }, { id: 'gloss', name: t('Glossy white', 'أبيض لامع'), hex: '#ffffff' }, C.kraft],
+    // (#340: the black card is a real black card, a blank («خامة سادة»), from 1,000 folders, finishes only, no ink; shown only
+    // while FINISHES is on. SAMPLE price until the printer's quote: +2,000 per 1,000.)
+    colors: [
+      { id: 'matte', name: t('Matte white', 'أبيض مطفي'), hex: '#ffffff' }, { id: 'gloss', name: t('Glossy white', 'أبيض لامع'), hex: '#ffffff' }, C.kraft,
+      { id: 'blackcard', name: t('Black card', 'كارت أسود'), hex: '#1b1b1d', price: { 1000: 2000, 2000: 4000 }, finishOnly: true },
+    ],
     options: [laminationOption(
       t('A thin film over the print that keeps the folders clean and stops the folds cracking.', 'طبقة رقيقة فوق الطباعة بتحافظ على الفولدر نضيف وبتمنع الطباعة تتشرخ عند الطيّة.'),
       { 1: 30, 10: 120, 25: 150, 50: 250, 100: 450, 250: 950 },
     )],
-    sizes: qty([['1', '1 folder', 'فولدر واحد', -600, SMALL], ['10', '10 folders', '10 فولدرات', -150, SMALL], ['25', '25 folders', '25 فولدر', 0], ['50', '50 folders', '50 فولدر', 450], ['100', '100 folders', '100 فولدر', 1200], ['250', '250 folders', '250 فولدر', 3200]]),
+    sizes: qty([['1', '1 folder', 'فولدر واحد', -600, SMALL], ['10', '10 folders', '10 فولدرات', -150, SMALL], ['25', '25 folders', '25 فولدر', 0], ['50', '50 folders', '50 فولدر', 450], ['100', '100 folders', '100 فولدر', 1200], ['250', '250 folders', '250 فولدر', 3200]])
+      // (#340: 1,000 = EGP 12,000 and 2,000 = 22,000, SAMPLES; only while FINISHES is on.)
+      .concat(qty([['1000', '1000 folders', '1000 فولدر', 11250], ['2000', '2000 folders', '2000 فولدر', 21250]]).map((z) => ({ ...z, finishOnly: true }))),
     sides: [{ id: 'front', name: t('Outside', 'من بره'), svg: FOLDER_SVG, overlay: FOLDER_SPINE, printArea: { ...FOLDER, ...FOLDER_ZONES }, printWidthIn: cmIn(44) }],
     cardArt: withArt(
       '<rect x="30" y="140" width="220" height="310" fill="#f1f3f5"/><rect x="250" y="140" width="220" height="310" fill="#343a40"/><circle cx="360" cy="260" r="40" fill="#fab005"/><rect x="305" y="330" width="110" height="14" rx="7" fill="#ffffff"/><rect x="100" y="380" width="80" height="10" rx="5" fill="#495057"/>',
@@ -2372,9 +2384,9 @@ PRODUCTS.push(
       ],
     }],
     sizes: qty([
-      ['50x30-100', '5 × 3 cm × 100', '5 × 3 سم × 100', 0], ['50x30-250', '5 × 3 cm × 250', '5 × 3 سم × 250', 150], ['50x30-500', '5 × 3 cm × 500', '5 × 3 سم × 500', 340], ['50x30-1000', '5 × 3 cm × 1000', '5 × 3 سم × 1000', 620],
-      ['75x45-100', '7.5 × 4.5 cm × 100', '7.5 × 4.5 سم × 100', 100], ['75x45-250', '7.5 × 4.5 cm × 250', '7.5 × 4.5 سم × 250', 340], ['75x45-500', '7.5 × 4.5 cm × 500', '7.5 × 4.5 سم × 500', 670],
-      ['100x60-100', '10 × 6 cm × 100', '10 × 6 سم × 100', 200], ['100x60-250', '10 × 6 cm × 250', '10 × 6 سم × 250', 570], ['100x60-500', '10 × 6 cm × 500', '10 × 6 سم × 500', 1070],
+      ['50x30-100', '100 labels, 5 × 3 cm', '100 ليبل، 5 × 3 سم', 0], ['50x30-250', '250 labels, 5 × 3 cm', '250 ليبل، 5 × 3 سم', 150], ['50x30-500', '500 labels, 5 × 3 cm', '500 ليبل، 5 × 3 سم', 340], ['50x30-1000', '1000 labels, 5 × 3 cm', '1000 ليبل، 5 × 3 سم', 620],
+      ['75x45-100', '100 labels, 7.5 × 4.5 cm', '100 ليبل، 7.5 × 4.5 سم', 100], ['75x45-250', '250 labels, 7.5 × 4.5 cm', '250 ليبل، 7.5 × 4.5 سم', 340], ['75x45-500', '500 labels, 7.5 × 4.5 cm', '500 ليبل، 7.5 × 4.5 سم', 670],
+      ['100x60-100', '100 labels, 10 × 6 cm', '100 ليبل، 10 × 6 سم', 200], ['100x60-250', '250 labels, 10 × 6 cm', '250 ليبل، 10 × 6 سم', 570], ['100x60-500', '500 labels, 10 × 6 cm', '500 ليبل، 10 × 6 سم', 1070],
     ]),
     sides: [{ id: 'front', name: t('Label', 'الليبل'), svg: LABEL_SVG, printArea: { ...LABEL }, printWidthIn: cmIn(5) }],
     cardArt: sampleArt(LABEL, { bg: '#fff3bf', accent: '#f08c00' }),
@@ -2488,9 +2500,9 @@ PRODUCTS.push(
       ],
     }],
     sizes: qty([
-      ['60x90-1', '6 × 9 cm', '6 × 9 سم', 0], ['60x90-100', '6 × 9 cm × 100', '6 × 9 سم × 100', 1450],
-      ['80x120-1', '8 × 12 cm', '8 × 12 سم', 25], ['80x120-100', '8 × 12 cm × 100', '8 × 12 سم × 100', 2150],
-      ['100x150-1', '10 × 15 cm', '10 × 15 سم', 50], ['100x150-100', '10 × 15 cm × 100', '10 × 15 سم × 100', 2950],
+      ['60x90-1', '6 × 9 cm', '6 × 9 سم', 0], ['60x90-100', '100 magnets, 6 × 9 cm', '100 مغناطيس، 6 × 9 سم', 1450],
+      ['80x120-1', '8 × 12 cm', '8 × 12 سم', 25], ['80x120-100', '100 magnets, 8 × 12 cm', '100 مغناطيس، 8 × 12 سم', 2150],
+      ['100x150-1', '10 × 15 cm', '10 × 15 سم', 50], ['100x150-100', '100 magnets, 10 × 15 cm', '100 مغناطيس، 10 × 15 سم', 2950],
     ]),
     sides: [{ id: 'front', name: FRONT, svg: MAGNET_SVG, printArea: { ...MAGNET }, printWidthIn: cmIn(6) }],
     cardArt: photoArt(MAGNET),

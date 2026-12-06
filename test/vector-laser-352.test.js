@@ -155,4 +155,15 @@ test('#352: SVG + DXF + CDR of one name → one laser design; published; the wor
   assert.strictEqual((await call(`/api/admin/files/${other}/front?format=laser-orig`)).status, 404);
   const svg2 = await (await call(`/api/admin/files/${other}/front?format=laser-svg`)).text();
   assert.ok(svg2.length > svg.length, 'the longer name, as outlines');
+
+  // Management, 6 Dec 2026 (#355): "words only, and turn off curved text on laser designs". Straight words of her own are
+  // fine; a picture, a shape or curved words are refused, so the proof never shows what the workshop's drawing leaves out.
+  const save = (objects) => fetch(`${base}/api/designs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ productId: 'engrplaque', color: 'clear', size: '13x18', sides: { front: { editor: { objects } } } }) });
+  const words = { type: 'i-text', text: 'Mabrook', left: 20, top: 20, fontSize: 20, fontFamily: 'Cairo' };
+  assert.strictEqual((await save([...place(L), words])).status, 201, 'straight words of her own');
+  for (const extra of [{ type: 'image', src: '/img/x.png', width: 10, height: 10 }, { type: 'rect', width: 10, height: 10 }, { ...words, curve: 40 }]) {
+    const r = await save([...place(L), extra]);
+    assert.strictEqual(r.status, 400, extra.type);
+    assert.strictEqual((await r.json()).code, 'vectorWordsOnly');
+  }
 });
