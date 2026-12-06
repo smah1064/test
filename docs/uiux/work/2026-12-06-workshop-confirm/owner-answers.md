@@ -45,3 +45,10 @@ with fixes) and its fix round (rulings 5 to 7). Questions asked on it, waiting f
 49. The small arrows on today's «اليوم» rows point the wrong way in Arabic: report to the main chat as a small fault? (yes)
 50. After his yes on 47: send the build file to the main chat on #353? (yes; built switched off until tested)
 The next free question number is 51.
+
+### Correction to the sheet (6 Dec 2026, 04:39 Cairo time)
+
+The check of the build files found one loose sentence in the sheet's box "What changes from today": it said the time
+to confirm "ends at 6 pm Cairo the next working day". The rule in the spec and in his answer 37 is: 6 pm the same
+day when the job is sent on a working day before 6 pm; after 6 pm or on a Friday, 6 pm the next working day. The
+sentence is corrected, part 7 re-shot and sent to him again with one plain line. The design itself did not change.

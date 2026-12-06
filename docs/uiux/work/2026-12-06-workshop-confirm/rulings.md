@@ -119,3 +119,25 @@ The workshop's page (lot `wa-`) is final. The dashboard (lot `wb-`) gets a last 
   «الإدارة اتبلّغت»), not three marks.
 - f) Accepted as drawn: no «كلّمهم» for an e-mail-only printer or workshop; no price where its list has none; the third
   new chip partly off the screen at 360 (the row scrolls, as today); a fraction takes the singular («متوسط ٢٫١ يوم»).
+
+## Ruling 8 (chief of staff, 6 Dec 2026, 04:38 Cairo time): after the one check of the build files (`qa-handoff.md`)
+
+All seven must-fix items and the nice-to-fix list go to the UX designer; the pictures do not change.
+- a) **What counts as confirmed** (issues 1, 2): a job is confirmed once the printer or workshop tapped «استلمنا», or
+  any later step was marked (by them or by the team). «مش هنلحق» alone and a sample photo alone do not confirm.
+  In the sample J5 and J6 confirmed earlier (their step now is past "sent"), as the pictures draw them; the sample
+  table gets a "step now" column. The tile «لسه ما أكدوش الاستلام» stays 5 (J10, J2, J8, J9, J1).
+- b) **The e-mail** (issue 3): the colours are computed when a screen opens, as the spec says; the e-mail needs a check
+  on the server and a stored "alert e-mail sent" mark per job (how often it checks is the builder's choice, asked as
+  an open point with our recommendation). Jobs already red on the day the feature is switched on get no e-mail:
+  they show on the dashboard.
+- c) **The public page has its own keys** (issue 4): no reuse of an admin file's key; `wk.cancel` with today's words.
+- d) **Each file stands alone** (issue 5): the «مش هنلحق» reasons are repeated in file 2.
+- e) **Words** (issues 6, 7): a variant of `mail.alert.what.cant` without the day; the grammar of
+  `mail.alert.what.customerTheirs` fixed. The spec's tables are corrected first, then the files copy them.
+- f) **Reuse today's keys** where the words are the same: `hj.loading`, `hj.loadFailed`, `hj.a.open`, `hj.nn.more`
+  (no `hj.new.*`, no `hj.grouped.open`).
+- g) **The legend**: nothing of today's explanation is lost; the colours line replaces only today's sentence about red.
+- h) **Open points**: what is already ruled or told to Management is listed as "decided", not asked again.
+- i) **The sheet's sentence on the clock** was loose ("6 pm the next working day"). It is corrected to the rule of the
+  spec and answer 37 (the same day when sent on a working day before 6 pm) and Management is told plainly.
