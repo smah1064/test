@@ -21,11 +21,12 @@ Editor pictures (S8, S9, S11, S12, S13) are today's REAL editor (local copy, rea
 |---|---|
 | `qb-s8-ar-360` | S8 business card (the other lot's card: «سارة أحمد», «مصممة جرافيك», «0100 123 4567», «sara@example.com»), ONE WhatsApp code selected at the left, 2.6 cm of dark squares (rule 11: 2 cm x 1.3, to scale on 9 x 5.5 cm), covering no text: strip «تم · غيّر الكود · لون الكود · المزيد», handles, dotted clear-zone outline (N3), copy / delete bar, plain-words line on the canvas; chip «جاهز للطباعة» |
 | `qb-s9-ar-360-colour` | S9 colour on the same card, one WhatsApp code in blue: palette dots (blue active) + the warning row `qr.check.faintWarn`; chip «⚠ ١ للمراجعة» |
-| `qb-s9-ar-360-checks` | S9 check sheet on a greeting card: stop (crosses the fold), stop (faint gold), warning (near the edge), red outlines, legend row for the clear zone |
+| `qb-s9-ar-360-checks` | S9 check sheet on a greeting card: stop (crosses the fold), stop (faint gold), warning (near the edge), red outlines, legend row for the clear zone; legend row «الحاشية الفاضية: سيبها فاضية» (`qr.legend.clear`) |
+| `qb-s9-ar-360-small` | NEW. S9 code too small: the S8 card, code selected at its minimum 2.0 cm, message `qr.check.small` (cm = ٢) in the dark line under the canvas (the spec's rule 11 says only «a short message»: same place as the plain-words line, my choice); chip «جاهز للطباعة». Re-shoot: `... qb-scenes-editor.js s9c` |
 | `qb-s11-ar-360` | S11 live preview (menu stand): picture + one card per code: Link with the line, «جرّبه قبل ما تطلب: امسحه بموبايل تاني…», «افتحه هنا»; Wi-Fi card without the button. Code 222 px = 6 px a square. Tall page (1560 css px) |
 | `qb-s12-ar-360`, `-ticked` | S12 the tick dialog on the rights dialog's markup: button off / on |
 | `qb-s13-ar-360` | S13 moving the card to a mug: today's `POD.ask` (the product switch's own question) with `qr.switch` |
-| `qb-s14-ar-360`, `-shown` | S14 job panel: pill «كود QR», card «الكود ده بيفتح»: Link + «افتح اللينك», Wi-Fi with «••••••» and «اظهر» / password shown and «اخفي»; tick date; «اطلب تعديل في الكود» |
+| `qb-s14-ar-360`, `-shown` | S14 job panel: pill «كود QR», card «الكود ده بيفتح»; each row = «كود ١ من ٢» tag + the line from `admin.qr.row.link` / `.wifi` (no separate type pill, the type is not said twice), «افتح اللينك»; Wi-Fi password exactly 8 dots «••••••••» / shown and «اخفي»; tick date; «اطلب تعديل في الكود» |
 | `qb-s15-ar-360`, `-shown` | S15 proof page: «الأكواد على تصميمك» above the tick, two codes, masked / shown password, tick with «والأكواد» |
 
 ## Checks (`mock/qb-checks.json`, run in the page before each shot)
@@ -49,3 +50,5 @@ Fail, and are today's parts, not new: the strip's labels «غيّر الكود �
 
 ## Shared snippets for the other lot
 `mock/qb-qr.js` (real code: `matrix`, `path`, `svg`; UTF-8 on, level M, node and browser), `qb-data.js` (the sample story), `qb-words-build.js` -> `qb-words.json` (spec table + site words), `qb-editor-parts.js` (`QBE.code`, `strip`, `floatBar`), `qb.css` (N3 legend swatch, S11 card, N2 display chip, `.qr-pill`, proof block, 44 px rules), icons for the strip: pencil = today's `FB.edit`.
+
+Round 2 (ruling 8): words rebuilt from the spec; S12 (new `qr.rights.text` / `.check`), S13 (`qr.switch` as at build time, re-read before shooting), S14, S15 (8 dots) and S9-checks re-shot. S15's rows still show the type heading above «الكود ده بيفتح: ...» as before (spec only changed S14 rows).

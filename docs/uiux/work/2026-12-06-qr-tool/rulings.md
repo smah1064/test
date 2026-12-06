@@ -87,3 +87,11 @@ business card; a selected shape swaps the row for «تم · اللون · الم
      a real Android phone and an iPhone with the keyboard open.
    - **11 is not a fault:** in today's real editor (`img/today-bizcards-shape-added.png`) the dark arrow after adding
      an item is the same one as in the pictures. No change.
+
+## Ruling 9 (chief of staff, after looking at the re-shot pictures, 6 Dec)
+
+- Lot qb's re-shoots (S9-checks, S9-small, S12, S12-ticked, S13, S14, S14-shown, S15, S15-shown) are accepted.
+- Lot qa's S6 is accepted: the Wi-Fi warning sits directly under the password box and is in view without scrolling.
+- To make it fit the picture, S6 alone was drawn with a smaller code tile (about 56 px, against 74 px on the other
+  forms). That is the picture's doing. The build file says: the live code tile is one size on every form (N1 in
+  `ds.md`); the form scrolls when the keyboard or the content needs the room.

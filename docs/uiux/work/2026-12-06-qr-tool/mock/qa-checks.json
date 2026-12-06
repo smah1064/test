@@ -1,4 +1,579 @@
 {
+ "qa-s1-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 44,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [],
+   "tiles": [],
+   "focusRings": [],
+   "existingUnder12": [
+    "أبيض مطفي، ١٠٠ 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "أدوات تانية",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "✕",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(246,247,249)",
+    "ratio": 7.43
+   },
+   {
+    "text": "كود QR",
+    "fg": "rgb(23, 26, 33)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 17.41
+   }
+  ]
+ },
+ "qa-s1-ar-360-hint": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 999,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [],
+   "tiles": [],
+   "focusRings": [],
+   "existingUnder12": [
+    "أبيض مطفي، ١٠٠ 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": []
+ },
+ "qa-s2-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 44,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [],
+   "tiles": [],
+   "focusRings": [],
+   "existingUnder12": [
+    "أبيض مطفي، ١٠٠ 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود يفتح إيه؟",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "✕",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(246,247,249)",
+    "ratio": 7.43
+   },
+   {
+    "text": "مكان على الخريطة",
+    "fg": "rgb(23, 26, 33)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 17.41
+   }
+  ]
+ },
+ "qa-s3-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wa-n"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wa-m"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 25,
+     "k": 2,
+     "px": 66
+    }
+   ],
+   "focusRings": [
+    "2px solid rgb(202, 61, 26)"
+   ],
+   "existingUnder12": [
+    "أبيض مطفي، ١٠٠ 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح: وا",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "اكتبه زي ما بتكتبه",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s3-ar-360-scrolled": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wa-n"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wa-m"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 25,
+     "k": 2,
+     "px": 66
+    }
+   ],
+   "focusRings": [],
+   "existingUnder12": [
+    "أبيض مطفي، ١٠٠ 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح: وا",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "اكتبه زي ما بتكتبه",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s3-ar-360-error": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wa-n"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wa-m"
+    }
+   ],
+   "tiles": [],
+   "focusRings": [],
+   "existingUnder12": [
+    "أبيض مطفي، ١٠٠ 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "رقم الواتساب بتاعك",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "⚠",
+    "fg": "rgb(198, 40, 40)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.62
+   },
+   {
+    "text": "الضيف بيلاقيها جاه",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s4-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "pl-l"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 29,
+     "k": 2,
+     "px": 74
+    }
+   ],
+   "focusRings": [
+    "2px solid rgb(202, 61, 26)"
+   ],
+   "existingUnder12": [
+    "أبيض مطفي 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح: خر",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "افتح المكان في خرا",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s5-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 44,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "ct-n"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "ct-p"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "ct-e"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 49,
+     "k": 1,
+     "px": 57
+    }
+   ],
+   "focusRings": [
+    "2px solid rgb(202, 61, 26)"
+   ],
+   "existingUnder12": [
+    "أبيض مطفي، ١٠٠ 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح: كا",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "املا من كلام الكار",
+    "fg": "rgb(23, 26, 33)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 17.41
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s5-ar-360-scrolled": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 44,
+   "otherSmallTargets": [
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "ct-n"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "ct-p"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "ct-e"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 49,
+     "k": 1,
+     "px": 57
+    }
+   ],
+   "focusRings": [],
+   "existingUnder12": [
+    "أبيض مطفي، ١٠٠ 11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح: كا",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "املا من كلام الكار",
+    "fg": "rgb(23, 26, 33)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 17.41
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s6-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [
+    "شوف القطعة كلها 21.9",
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wf-n"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wf-p"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 29,
+     "k": 1.5,
+     "px": 55.5
+    }
+   ],
+   "focusRings": [],
+   "existingUnder12": [
+    "شفاف كريستال،  11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5",
+    "شوف القطعة كله 11"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح: شب",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "اظهر",
+    "fg": "rgb(23, 26, 33)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 17.41
+   },
+   {
+    "text": "⚠",
+    "fg": "rgb(122, 74, 0)",
+    "bg": "rgb(255,248,235)",
+    "ratio": 7.08
+   },
+   {
+    "text": "سيبها فاضية لو الش",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
  "qa-s6-ar-360-scrolled": {
   "fails": [],
   "info": {
@@ -69,6 +644,275 @@
    },
    {
     "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s6-ar-360-shown": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [
+    "شوف القطعة كلها 21.9",
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wf-n"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wf-p"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 29,
+     "k": 1.5,
+     "px": 55.5
+    }
+   ],
+   "focusRings": [
+    "2px solid rgb(202, 61, 26)"
+   ],
+   "existingUnder12": [
+    "شفاف كريستال،  11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5",
+    "شوف القطعة كله 11"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح: شب",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "اخفي",
+    "fg": "rgb(23, 26, 33)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 17.41
+   },
+   {
+    "text": "⚠",
+    "fg": "rgb(122, 74, 0)",
+    "bg": "rgb(255,248,235)",
+    "ratio": 7.08
+   },
+   {
+    "text": "سيبها فاضية لو الش",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s7-ar-360": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [
+    "شوف القطعة كلها 21.9",
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "lk-u"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 49,
+     "k": 1,
+     "px": 57
+    }
+   ],
+   "focusRings": [
+    "2px solid rgb(202, 61, 26)"
+   ],
+   "existingUnder12": [
+    "شفاف كريستال،  11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5",
+    "شوف القطعة كله 11"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح:",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "الصق اللينك. هنضيف",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "⚠",
+    "fg": "rgb(122, 74, 0)",
+    "bg": "rgb(255,248,235)",
+    "ratio": 7.08
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s7-ar-360-long": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 360,
+   "innerWidth": 360,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [
+    "شوف القطعة كلها 21.9",
+    "type-catch 20"
+   ],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "lk-u"
+    }
+   ],
+   "tiles": [],
+   "focusRings": [],
+   "existingUnder12": [
+    "شفاف كريستال،  11",
+    "قوالب 10.5",
+    "نص 10.5",
+    "صورة 10.5",
+    "ملصقات 10.5",
+    "المزيد 10.5",
+    "شوف القطعة كله 11"
+   ],
+   "minFont": 10.5,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "اللينك",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "الصق اللينك. هنضيف",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "⚠",
+    "fg": "rgb(198, 40, 40)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.62
+   },
+   {
+    "text": "ضيف الكود",
+    "fg": "rgb(255, 255, 255)",
+    "bg": "rgb(202,61,26)",
+    "ratio": 5.01
+   }
+  ]
+ },
+ "qa-s10-ar-1366": {
+  "fails": [],
+  "info": {
+   "scrollWidth": 1366,
+   "innerWidth": 1366,
+   "dir": "rtl",
+   "minNewTargetH": 48,
+   "otherSmallTargets": [],
+   "boxes": [
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wa-n"
+    },
+    {
+     "h": 48,
+     "fs": 16,
+     "id": "wa-m"
+    }
+   ],
+   "tiles": [
+    {
+     "modules": 25,
+     "k": 3.5,
+     "px": 115.5
+    }
+   ],
+   "focusRings": [
+    "2px solid rgb(202, 61, 26)"
+   ],
+   "existingUnder12": [
+    "قوالب 11",
+    "نص 11",
+    "صورة 11",
+    "أشكال 11",
+    "كود QR 11",
+    "قائمة أسماء 11",
+    "مكتبة 11",
+    "ملصقات 11",
+    "الطبقات 11"
+   ],
+   "minFont": 11,
+   "latinOutsideLtr": []
+  },
+  "contrast": [
+   {
+    "text": "الكود ده بيفتح: وا",
+    "fg": "rgb(74, 81, 96)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 7.96
+   },
+   {
+    "text": "اكتبه زي ما بتكتبه",
+    "fg": "rgb(100, 107, 122)",
+    "bg": "rgb(255,255,255)",
+    "ratio": 5.35
+   },
+   {
+    "text": "احفظ الكود",
     "fg": "rgb(255, 255, 255)",
     "bg": "rgb(202,61,26)",
     "ratio": 5.01
