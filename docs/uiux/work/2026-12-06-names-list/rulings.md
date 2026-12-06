@@ -30,3 +30,16 @@ the offer to remove leading numbers shows when most lines have them (7 of 10, tu
 card shows once per version of the list; long names are marked in batches on very long lists; the builder confirms
 in code that a list survives a switch to a product without lists (it is kept and comes back, never lost silently).
 One list at a time, a confirm before replacing a list, and an undo after removing a name or a list are accepted.
+
+## Ruling 6 (6 Dec 2026, on `ds.md`)
+
+- `ds.md` is accepted: existing parts everywhere, one new part M1 (the names list row with a 44 px remove target).
+- **Names mode of the sheet:** «المزيد» → «قائمة أسماء» opens the sheet showing only the names panel (the two ways
+  in, the box, the count, the list), not the whole product sheet with the pack grid above it. The box starts at three
+  lines and grows; the count and «استخدم الأسامي دي» stay in view above the keyboard. Needs one check on a real phone
+  (build file).
+- The first 10 names show on a phone, then «اعرض الباقي» (rule 13 changes from 20).
+- The undo toast is today's toast: 6 seconds (rules 9 and 18 change from 8).
+- Counting words: "names" in the box and the list's header; copies or packs in the price line.
+- Small buttons, chips, tabs and row numbers in this panel get a 44 px touch height.
+A later ruling beats the spec; the UX designer updates `ux-spec.md` to match.
