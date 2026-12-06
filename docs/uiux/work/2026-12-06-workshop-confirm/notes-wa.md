@@ -1,0 +1,30 @@
+# Notes: lot wa- (the workshop's page, w01 to w06)
+
+**Re-shoot (all 22 pictures + checks):** `cd docs/uiux/work/2026-12-06-workshop-confirm/mock && NODE_PATH=/opt/node-tools/node_modules node wa-shoot.js`
+Words: `node wa-words-build.js` (rebuilds `wa-words.js` from ux-spec.md section 5.1). Preview: open `mock/wa-w01.html?lang=en&part=2` etc.
+
+## What was drawn (img/<frame>-<lang>-360[-part].png, ar and en)
+- w01 one job, first open (J4). w02 -1 after «استلمت» (picker, undo 8 min), -2 day chosen and saved, -3 a later day refused (`wk.date.late`).
+- w03 several jobs: «استلمنا كله» (the only primary) with "2 jobs", J8 open with plain buttons, J9 and J4 one-line rows.
+- w04 -1 sample block, off buttons with reason, «ضيفوا صورة أول قطعة» primary; -2 photo sent (local preview 96 px, second photo allowed); -3 «الصورة تمام» lifted.
+- w05 -1 reason «عطل في الماكينة» + a day after the agreed day; -2 «سبب تاني» with text line. w06 five closed pages stacked in one picture (back with us, moved, cancelled, wrong link with wa.me button, no connection).
+- Checks (script): no sideways scroll, nothing clipped, direction, taps >= 44 (main buttons >= 48), text >= 12 px, contrast >= 4.5 (disabled buttons and the dimmed page behind the sheet excluded), one primary at a time, no middle dot, no «مورد» or prices, no console error: 22 pictures, 0 problems. Every picture was read by eye.
+
+## Where I differ from the spec or ds.md
+1. Sample word: used `wk.sample.sent` «الصورة اتبعتت. هنشوفها.»; spec 4.1 says «...مستنيين نشوفها.». Table key wins.
+2. Picker is in the «received» state (as frame w02 says), not after «شغالين» (as 4.1 says).
+3. The date field is drawn as a styled box, not a real input: Chromium prints "mm/dd/yyyy" (English words not in the tables). Real build: `input[type=date]` with min/max. The OS date sheet is not drawn.
+4. w04: the photo button sits right under the block, before the three buttons (primary first, no scrolling).
+5. w05 close: no word for "cancel" exists in `wk.*`; drawn as a 44 px × only. Mock sheet is drawn full height, not scrolling inside.
+6. w01 uses J4 as "first open", but spec section 7 says J4 already «شغالين»; w03 shows J4 as working. Illustration only.
+7. Logo SVG (header) is the one image loaded; fonts linked by path from public/fonts. Step labels use the button words.
+
+## Data typed by me (not UI words)
+Arabic product names (دفاتر، ستيكرات، ميداليات، مجات), sizes, file names, weekday and month names, «مطبعة الأمل» in the English page too (stored name), the wa.me number (fake).
+
+## Not drawn / not checked
+Loading, plan «Step n of m», not-fine sample (needs our note text), moved/cancelled row inside w03, wk.moreJobs. Context7 unavailable (403): date-input and `capture` behaviour on phones not checked. No real phone, no slow-data timing, no screen reader. Chromium only.
+
+## Questions
+1. Add a word for the sheet's cancel (e.g. «رجوع / Back»)? Recommend yes.
+2. Date field hint: real input shows the phone's own format; accept? Recommend yes.
