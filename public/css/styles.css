@@ -379,6 +379,8 @@ details.font-picker[open] summary { border-bottom: 1px solid var(--line); }
 .check input { width: 16px; height: 16px; accent-color: var(--accent); }
 .layers li.locked span { opacity: .6; }
 .layers li button.on { color: var(--accent); }
+/* #355: a vector design's cut line: a lock that can't be opened (not a button), in the place of the lock and delete buttons. */
+.layers li .l-fixed { display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--ink-3); padding: 2px; min-width: 22px; }
 .pay-box { border: 2px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 12px 0; background: var(--accent-soft); }
 .pay-box strong { display: block; }
 .pay-box span { font-size: 13px; color: var(--ink-2); }
