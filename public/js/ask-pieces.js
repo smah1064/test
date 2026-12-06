@@ -191,8 +191,10 @@
       const more = items.length - head.length;
       const sep = head.some((x) => /[؀-ۿ]/.test(x)) && !head.every((x) => /^[\d٠-٩ ()]+$/.test(x)) ? '، ' : tk('sep');
       const bdir = (x) => (/[A-Za-zؠ-ي]/.test(x) ? '' : ` dir="${ar ? 'rtl' : 'ltr'}"`);
-      const bits = head.map((x, i) => `<bdi${bdir(x)}>${br && i === 0 ? '(' : ''}${esc(x)}${br && i === head.length - 1 && !(more > 0) ? ')' : ''}</bdi>`);
-      return bits.join(sep) + (more > 0 ? `${ar ? ' ' : ', '}<bdi>${esc(tk('andMore', { n: num(more) }))}${br ? ')' : ''}</bdi>` : '');
+      // (#378 point 3: the brackets outside the names' isolates, around the whole list: inside the first and last name's they
+      // showed in the middle of an English line.)
+      const bits = head.map((x) => `<bdi${bdir(x)}>${esc(x)}</bdi>`);
+      return `${br ? '(' : ''}${bits.join(sep)}${more > 0 ? `${ar ? ' ' : ', '}<bdi>${esc(tk('andMore', { n: num(more) }))}</bdi>` : ''}${br ? ')' : ''}`;
     };
     const total = () => [...ticks.values()].reduce((s, n) => s + n, 0);
     function rowHtml(r, i) {
