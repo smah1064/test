@@ -4,6 +4,7 @@
 const L = require('./db-lib.js');
 const { check } = require('./db-check.js');
 const { fs, path, IMG, HERE } = L;
+const DBW_REASON = JSON.parse('"' + require('fs').readFileSync(path.join(HERE, 'db-words.js'), 'utf8').match(/"da\.c\.cartReason": "([^"]*)"/)[1] + '"');
 const SCRIPTS = ['db.css', 'db-data.js', 'db-words.js', 'db-parts.js'];
 const MAXH = 1200;               // a picture taller than 2,400 px at scale 2 is cut into parts
 const measures = {};
@@ -32,13 +33,14 @@ async function grabPics(p, designs) {
 }
 /** Grows the viewport so the panel (or sheet) shows all of its body, then returns the height. */
 async function grow(p, sel, bodySel) {
+  await p.setViewportSize({ width: 360, height: 700 }); await p.waitForTimeout(250);
   const need = await p.evaluate(([sel, bodySel]) => { const el = document.querySelector(sel), b = el.querySelector(bodySel); b.scrollTop = 0; const lb = b.lastElementChild.getBoundingClientRect().bottom - b.getBoundingClientRect().top; return Math.ceil(el.getBoundingClientRect().height - b.clientHeight + Math.max(b.scrollHeight, lb + 18)) + 2; }, [sel, bodySel]);
   await p.setViewportSize({ width: 360, height: Math.max(need, 700) }); await p.waitForTimeout(250);
   return Math.max(need, 700);
 }
 /** Saves one picture (or parts of it, cut at the top of the given elements so no row is cut in two). */
 async function save(p, name, o = {}) {
-  await p.mouse.move(0, 0); await p.waitForTimeout(250);
+  await p.mouse.move(0, 0); await p.evaluate(() => { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); }); await p.waitForTimeout(250);
   const r = await check(p, o);
   const vp = p.viewportSize(); const H = o.fullPage ? await p.evaluate(() => Math.ceil(document.documentElement.scrollHeight)) : vp.height;
   let cuts = [0, H];
@@ -63,11 +65,13 @@ async function save(p, name, o = {}) {
 }
 /** Real tiles of some designs (cloned from the page's own list after it drew them), put first in the unfiltered list. */
 async function grabTiles(p, items) {
-  for (const [id, cat] of items) {
+  for (const [id, cat, qq] of items) {
+    if (qq) { await p.fill('#lib-q', qq); }
     await p.evaluate((cat) => { const s = document.getElementById('lib-fcat'); s.value = cat; s.dispatchEvent(new Event('change', { bubbles: true })); }, cat);
     await p.waitForTimeout(1200);
     for (let i = 0; i < 24; i++) { const ok = await p.evaluate((id) => { const im = document.querySelector('[data-rd-row="' + id + '"] .rd-thumb img'); return !!(im && im.complete && im.naturalWidth); }, id); if (ok) break; await p.waitForTimeout(500); }
     await p.evaluate((id) => { window.__tiles = window.__tiles || {}; const t = document.querySelector('[data-rd-row="' + id + '"]'); if (!t) throw new Error('tile not found: ' + id); window.__tiles[id] = t.outerHTML; }, id);
+    if (qq) { await p.fill('#lib-q', ''); await p.waitForTimeout(600); }
   }
 }
 const S = {
@@ -85,11 +89,20 @@ const S = {
     const pics = await grabPics(p, D);
     await p.evaluate((pics) => { DB.state.pics = pics; DB.s9(); }, pics); await grow(p, '#db-panel', '#db-body');
     await save(p, 'db-s9-ar-360', { cut: '.da-sub-row, .da-hand', need: ['.da-sub-row'] });
+    const r9 = await p.evaluate(() => ({ rows: document.querySelectorAll('.da-sub-row').length, tag: document.querySelector('.da-sec-h .na-tag').textContent, kids: document.querySelector('[data-sub="kids"] .na-tag').textContent, shown: document.querySelector('#db-body > p b').textContent, lines: [...document.querySelectorAll('.da-lines .na-note')].map((e) => e.textContent), foot: document.querySelector('.da-dirty').textContent }));
+    console.log('S9 text:', JSON.stringify(r9)); measures.s9text = r9;
+    await p.evaluate(() => DB.s9b()); await grow(p, '#db-panel', '#db-body');
+    await save(p, 'db-s9b-ar-360', { cut: '.da-row', need: ['.da-row'] });
+    const r9b = await p.evaluate(() => ({ title: document.querySelector('#db-h').textContent, count: document.querySelector('.da-sub-count').textContent, rows: document.querySelectorAll('.da-row').length, ticked: document.querySelectorAll('.da-row .da-pick[aria-checked="true"]').length, grey: [...document.querySelectorAll('.da-row.is-grey')].map((e) => e.textContent.replace(/\s+/g, ' ').trim()), removed: document.querySelector('.da-row .da-tags').textContent, foot: document.querySelector('.da-dirty').textContent, buttons: [...document.querySelectorAll('.na-actions .btn')].map((e) => e.textContent) }));
+    console.log('S9b text:', JSON.stringify(r9b)); measures.s9btext = r9b;
+    await p.evaluate(() => { document.querySelectorAll('.db-panel, .db-scrim').forEach((e) => e.remove()); DB.s9b(); DB.s9bsheet(); });
+    await p.setViewportSize({ width: 360, height: 520 }); await p.waitForTimeout(300);
+    await save(p, 'db-s9b-ar-360-sheet', { need: ['#db-sheet .da-sum'] });
     await p.context().close();
   },
   async s11(b) {
     const p = await prepLibrary(b);
-    await grabTiles(p, [['sq-not-lazy', 'funny'], ['cnc2-panel-alhamdulillah', 'islamic']]);
+    await grabTiles(p, [['sq-not-lazy', 'funny'], ['ramadan-fanous', 'ramadan', 'فانوس رمضان كريم'], ['cnc2-panel-alhamdulillah', 'islamic']]);
     // a: no category chosen: the row «شوف منتجات كل قسم», the new chips (the row slides to them), the tiles with their new line and tags
     await p.evaluate(() => { const s = document.getElementById('lib-fcat'); s.value = ''; s.dispatchEvent(new Event('change', { bubbles: true })); });
     await p.waitForTimeout(1500);
@@ -97,10 +110,10 @@ const S = {
     await p.evaluate(() => {
       const gal = document.getElementById('lib-list');
       const mk = (id, o) => { const tpl = document.createElement('template'); tpl.innerHTML = window.__tiles[id]; const el = tpl.content.firstElementChild; return DB.tile(el, o); };
-      const els = [mk('sq-not-lazy', { products: DBD.designs['sq-not-lazy'].n, wait: true, adjusted: true }), mk('cnc2-panel-alhamdulillah', { products: DBD.designs['cnc2-panel-alhamdulillah'].n, lock: true }), ];
+      const els = [mk('sq-not-lazy', { products: DBD.counts['sq-not-lazy'], wait: true }), mk('ramadan-fanous', { products: DBD.counts['ramadan-fanous'], adjusted: true }), mk('cnc2-panel-alhamdulillah', { products: DBD.counts['cnc2-panel-alhamdulillah'], lock: true })];
       const ids = els.map((e) => e.dataset.rdRow); gal.querySelectorAll(ids.map((i) => '[data-rd-row="' + i + '"]').join(',')).forEach((e) => e.remove());
       els.reverse().forEach((e) => gal.prepend(e));
-      [...gal.children].slice(2, 4).forEach((e) => DB.tile(e, { products: DBD.counts[e.dataset.rdRow] }));
+      [...gal.children].slice(3, 5).forEach((e) => DB.tile(e, { products: DBD.counts[e.dataset.rdRow] }));
       DB.chips(true); DB.subjRow(null); window.scrollTo(0, 0);
     });
     await p.waitForTimeout(500);
@@ -110,7 +123,7 @@ const S = {
     await p.waitForTimeout(1500);
     await p.evaluate(() => {
       const gal = document.getElementById('lib-list');
-      [...gal.children].slice(0, 2).forEach((e) => DB.tile(e, { products: DBD.counts[e.dataset.rdRow] }));
+      [...gal.children].slice(0, 2).forEach((e) => DB.tile(e, { products: DBD.counts[e.dataset.rdRow], adjusted: e.dataset.rdRow === 'ramadan-fanous' }));
       DB.chips(true); DB.subjRow({ name: DBD.subjects.find((s) => s.id === 'ramadan').name, n: 64 }); window.scrollTo(0, 0);
     });
     await p.waitForTimeout(500);
@@ -150,27 +163,53 @@ const S = {
     await p.setViewportSize({ width: 360, height: box }); await p.waitForTimeout(500);
     await save(p, 'db-s13-ar-360-a', { cut: '.dp-picture, .dp-panel .field, #dp-add', need: ['#dp-gone:not([hidden])'], fullPage: false });
     await p.context().close();
-    // b: the cart: the item of the magic mug (a real item made through the real design page) with the shop's own «مش متاح للطلب دلوقتي», the reason, the two buttons; and checkout's line with «وريني»
+    // b: the cart of two items, drawn by the real page: «مج سحري» (the product the shop stopped offering this design on) and «تيشيرت كلاسيك».
+    //    Both items are really added through the real design page. The shop's own price answer is the only thing replaced: for the mug it says
+    //    "can't be ordered" with the spec's reason (da.c.cartReason), and its sums are those the shop gives for the T-shirt alone (a second real quote
+    //    without the mug). Everything else (the badge, the red box, the hint, «مختار n من n», the sums, the order line) is today's page.
     const q = await L.openShop(b, { w: 360 });
-    await q.goto(L.BASE + '/design?id=sq-not-lazy', { waitUntil: 'networkidle' });
-    await q.waitForSelector('.dp-product'); await q.click('[data-product="magicmug"]'); await q.waitForTimeout(1500);
-    await q.click('#dp-add'); await q.waitForURL(/cart/, { timeout: 30000 }); await q.waitForTimeout(3500);
+    await q.route('**/api/cart/quote', async (route) => {
+      const cart = await q.evaluate(() => JSON.parse(localStorage.getItem('pod-cart-v2') || '[]')).catch(() => []);
+      const mug = (cart.find((x) => x.productId === 'magicmug') || {}).designId;
+      const body = JSON.parse(route.request().postData() || '{}');
+      if (!mug || !(body.designIds || []).includes(mug)) return route.continue();
+      const full = await (await route.fetch()).json();
+      const rest = Object.assign({}, body, { designIds: body.designIds.filter((x) => x !== mug) });
+      const res = await route.fetch({ postData: JSON.stringify(rest) }); const j = await res.json();
+      const why = DBW_REASON;
+      j.items = (j.items || []).concat((full.items || []).filter((x) => x.designId === mug).map((x) => Object.assign(x, { unavailable: 'designNotOnProduct', unavailableText: why })));
+      await route.fulfill({ response: res, json: j });
+    });
+    for (const prod of ['magicmug', 'tshirt']) {
+      await q.goto(L.BASE + '/design?id=sq-not-lazy', { waitUntil: 'networkidle' });
+      await q.waitForSelector('.dp-product'); await q.waitForTimeout(1500);
+      await q.click('[data-product="' + prod + '"]'); await q.waitForTimeout(1200);
+      if (prod === 'tshirt') { await q.click('#dp-sizes > *'); await q.waitForTimeout(500); }
+      await q.click('#dp-add'); await q.waitForURL(/cart/, { timeout: 30000 }); await q.waitForTimeout(3000);
+    }
+    await q.waitForSelector('.cart-entry.is-blocked'); await q.waitForTimeout(3500);
     await L.inject(q, SCRIPTS);
     await q.evaluate(() => {
-      const e = document.querySelector('.cart-entry'); e.classList.add('is-blocked');
-      const h = e.querySelector('.item-head h3'); h.insertAdjacentHTML('beforeend', ` <span class="saved-state blocked" data-d>${DB.esc(POD.t('cart.blocked'))}</span>`);
-      const qty = e.querySelector('.cart-qty'); if (qty) qty.remove();
-      const meta = e.querySelector('.meta');
-      meta.insertAdjacentHTML('afterend', `<div class="cart-unavail" role="alert" data-d><strong>${DB.esc(DB.w('da.c.cartReason'))}</strong></div><div class="db-cart-acts" data-d><button type="button" class="btn btn-primary">${DB.esc(DB.w('da.c.changeProduct'))}</button><button type="button" class="btn">${DB.esc(POD.t('cart.remove'))}</button></div>`);
-      e.querySelectorAll('.actions, .cart-proof, .mp-suggest').forEach((x) => x.remove());
-      const st = document.getElementById('approve-status'); st.classList.add('blocked'); st.dataset.d = '';
-      st.innerHTML = DB.esc(POD.t('checkout.blockedOne')) + ' <button type="button" class="link-btn" data-d>' + DB.esc(POD.t('checkout.blockedGo')) + '</button>';
-      document.querySelectorAll('.cart-entry ~ .cart-entry').forEach((x) => x.remove());
+      const e = document.querySelector('.cart-entry.is-blocked');
+      const acts = e.querySelector('.actions');
+      const edit = acts.querySelector('a.btn'); if (!edit) throw new Error('no edit link on the blocked item');
+      const ch = document.createElement('button'); ch.type = 'button'; ch.className = 'btn btn-sm'; ch.textContent = DB.w('da.c.changeProduct'); ch.dataset.d = '';
+      edit.replaceWith(ch);                                                  // «غيّر المنتج» in place of «تعديل التصميم», first
+      acts.querySelectorAll('.share-btn, .more-wrap').forEach((x) => x.remove());   // the spec's row: three buttons, no «⋯» menu
+      acts.querySelectorAll('.btn').forEach((x) => { x.dataset.d = ''; });
+      document.querySelectorAll('#pay-with, #pay-closed').forEach((x) => { x.hidden = true; x.style.display = 'none'; });   // the local copy has no way to pay set up: that notice is not part of this feature
     });
     await q.waitForTimeout(500);
     const H = await q.evaluate(() => document.documentElement.scrollHeight); await q.setViewportSize({ width: 360, height: H }); await q.waitForTimeout(500);
-    const r = await q.evaluate(() => { const e = document.querySelector('.cart-entry').getBoundingClientRect(); const s = document.getElementById('approve-status').getBoundingClientRect(); const bt = document.getElementById('place-order').getBoundingClientRect(); const top = document.querySelector('h1').getBoundingClientRect(); return { a0: Math.floor(top.top + scrollY - 12), a1: Math.ceil(e.bottom + scrollY + 14), b0: Math.floor(Math.min(s.top, bt.top) + scrollY - 70), b1: Math.ceil(Math.max(s.bottom, bt.bottom) + scrollY + 20) }; });
-    await save(q, 'db-s13-ar-360-b', { ranges: [[r.a0, r.a1], [r.b0, r.b1]], need: ['.cart-unavail', '.db-cart-acts'] });
+    const info = await q.evaluate(() => ({
+      chosen: document.getElementById('sel-sum').textContent, entries: [...document.querySelectorAll('.cart-entry')].map((e) => ({ name: e.querySelector('h3').textContent.trim(), price: e.querySelector('.price').textContent.trim(), blocked: e.classList.contains('is-blocked'), ticked: e.querySelector('[data-sel]').checked })),
+      subtotal: document.getElementById('subtotal').textContent, shipping: document.getElementById('shipping').textContent, total: document.getElementById('total').textContent,
+      status: document.getElementById('approve-status').innerText.replace(/\s+/g, ' '), place: document.getElementById('place-order').innerText,
+      box: document.querySelector('.cart-unavail').innerText.replace(/\s+/g, ' '), badge: document.querySelector('.saved-state.blocked').textContent, buttons: [...document.querySelector('.cart-entry.is-blocked .actions').querySelectorAll('.btn')].map((x) => x.textContent.trim()), edit: !!document.querySelector('.cart-entry.is-blocked a[href*="editor"]'),
+      inputs: [...document.querySelectorAll('#customer input[type=text], #customer input[type=tel], #customer input[type=email], #customer textarea, input[name=name], input[name=phone]')].map((i) => i.value).filter(Boolean) }));
+    console.log('S13 cart:', JSON.stringify(info)); measures.s13cart = info;
+    const r = await q.evaluate(() => { const ent = [...document.querySelectorAll('.cart-entry')]; const t = ent.find((e) => !e.classList.contains('is-blocked')), bl = ent.find((e) => e.classList.contains('is-blocked')); const top = document.querySelector('h1').getBoundingClientRect(); const sub = document.getElementById('subtotal').closest('.line').getBoundingClientRect(); const bt = document.getElementById('place-order').getBoundingClientRect(); const R = (el) => el.getBoundingClientRect(); return { a0: Math.floor(top.top + scrollY - 12), a1: Math.ceil(R(t).bottom + scrollY + 8), b0: Math.floor(R(bl).top + scrollY - 6), b1: Math.ceil(R(bl).bottom + scrollY + 10), c0: Math.floor(sub.top + scrollY - 14), c1: Math.ceil(bt.bottom + scrollY + 20) }; });
+    await save(q, 'db-s13-ar-360-b', { ranges: [[r.a0, r.a1], [r.b0, r.b1], [r.c0, r.c1]], need: ['.cart-unavail', '.cart-entry.is-blocked .actions'] });
     await q.context().close();
   },
   async s10(b) {

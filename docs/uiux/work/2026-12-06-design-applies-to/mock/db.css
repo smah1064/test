@@ -3,30 +3,32 @@
    Logical properties only. Colours are the pairs of ds.md section 0: no opacity, no new colour. */
 .da-box { flex: none; width: 24px; height: 24px; border-radius: 7px; border: 1.5px solid var(--ink-3); background: #fff; display: inline-grid; place-items: center; box-sizing: border-box; }
 .da-box::after { content: ""; display: none; }
-[aria-checked="true"] > .da-box, [aria-checked="true"].da-tick .da-box { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 16px no-repeat; border-color: var(--ink); }
-[aria-checked="mixed"] > .da-box, [aria-checked="mixed"].da-tick .da-box { background: var(--ink); border-color: var(--ink); }
-[aria-checked="mixed"] > .da-box::after, [aria-checked="mixed"].da-tick .da-box::after { display: block; width: 12px; height: 3px; border-radius: 2px; background: #fff; }
+[aria-checked="true"] .da-box, [aria-checked="true"].da-tick .da-box { background: var(--ink) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7'/%3E%3C/svg%3E") center / 16px no-repeat; border-color: var(--ink); }
+[aria-checked="mixed"] .da-box, [aria-checked="mixed"].da-tick .da-box { background: var(--ink); border-color: var(--ink); }
+[aria-checked="mixed"] .da-box::after, [aria-checked="mixed"].da-tick .da-box::after { display: block; width: 12px; height: 3px; border-radius: 2px; background: #fff; }
 .is-grey > .da-box, .is-grey .da-box { border-style: dashed; }
 .da-tick { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
 .da-tick:focus-visible, .da-pick:focus-visible, .da-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* N1 group header */
 .da-group { border-top: 1px solid var(--line); }
 .da-group:first-child { border-top: 0; }
-.da-group-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; min-height: 52px; padding-inline: 6px 12px; }
-.da-toggle { display: flex; align-items: center; gap: 10px; min-height: 52px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.da-group-head { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; min-height: 52px; padding-inline-start: 12px; }
+.da-toggle { display: flex; align-items: center; gap: 8px; min-height: 52px; width: 100%; padding: 4px 16px 4px 4px; padding-inline: 4px 16px; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
 .da-toggle .da-gname { font-size: 15.5px; font-weight: 700; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
 .da-toggle .chev { flex: none; font-size: 18px; line-height: 1; color: var(--ink-3); transition: transform .15s; }
 .da-toggle[aria-expanded="true"] .chev { transform: rotate(180deg); }
 .da-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #e0a100; flex: none; }
 .da-gbody[hidden] { display: none; }
 /* N2 product row */
-.da-row { border-top: 1px solid var(--line); padding-inline: 6px 16px; }
+.da-row { border-top: 1px solid var(--line); background: #fff; }
 .da-row.is-grey { background: var(--bg, #f6f7f9); }
 .da-row.is-forced { background: var(--tone-warn-note); }
-.da-pick { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; padding: 0 5px; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.da-boxwrap { flex: none; width: 44px; height: 44px; display: grid; place-items: center; }
+.da-pick { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 4px 16px 4px 12px; padding-inline: 12px 16px; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
 .da-pick .da-name { font-size: 15px; font-weight: 700; min-width: 0; overflow-wrap: normal; word-break: normal; }
 .is-grey .da-pick .da-name { color: var(--ink-2); }
-.da-meta { display: grid; gap: 4px; padding: 0 0 10px; margin-inline-start: 49px; justify-items: start; }
+.da-meta { display: grid; gap: 6px; padding: 0 16px 10px 16px; padding-inline: 66px 16px; justify-items: start; }
+.da-meta .rd-id { font-size: 12.5px; color: var(--ink-2); white-space: nowrap; overflow-wrap: normal; }
 .da-meta:empty { display: none; }
 .da-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .da-tags .na-tag { white-space: nowrap; overflow-wrap: normal; }
@@ -56,9 +58,10 @@ dialog.da-sheet::backdrop { background: rgba(16, 24, 40, .38); }
   dialog.da-sheet.is-full { height: 100vh; max-height: 100vh; border-radius: 0; }
 }
 @media (min-width: 1000px) { dialog.da-sheet { width: min(480px, calc(100vw - 32px)); margin: auto; max-height: 86vh; border-radius: 16px; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); } }
-.da-sheet .grab { width: 44px; height: 5px; border-radius: 3px; background: #d5d9e0; margin: 8px auto 0; flex: none; }
-.da-sheet-head { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 6px 16px 6px 8px; padding-inline: 16px 8px; }
-.da-sheet-head h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.4; }
+.da-sheet .grab { flex: none; width: 44px; height: 5px; margin: 8px auto 0; border-radius: 999px; background: #d5d9e0; }
+@media (min-width: 1000px) { .da-sheet .grab { display: none; } }
+.da-sheet-head { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 4px 16px 4px; }
+.da-sheet-head h3 { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.45; }
 .da-sheet-head .na-x { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
 .da-sheet-head .na-x svg { width: 18px; height: 18px; }
 .da-sheet-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 4px 16px 14px; display: grid; gap: 12px; align-content: start; }
@@ -130,3 +133,18 @@ dialog.da-sheet::backdrop { background: rgba(16, 24, 40, .38); }
 /* the fold arrow = lot da-'s chevron (da.css .da-gtoggle .chev); the row arrow points to the inline-end (left in Arabic), drawn as it will be once #368 is fixed */
 .da-toggle .chev { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .na-qline .chev { width: 20px; height: 20px; fill: none; stroke: var(--ink-3); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* round 3: the live summary card's heading is a bold h2 (same look as the sheet title of lot da-) */
+.da-sum > h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; line-height: 1.45; color: var(--ink); }
+/* S9 / S9b: a subject's row = two separate 44 px targets: the open area (name, count, arrow) and the switch */
+.da-sub-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px; min-height: 52px; padding: 0 16px 0 8px; padding-inline: 0 10px; border-top: 1px solid var(--line); font-size: 15px; }
+.da-sub-open { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 52px; padding: 4px 16px 4px 4px; padding-inline: 16px 4px; border: 0; background: none; font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.da-sub-open b { flex: 1 1 auto; min-width: 0; font-size: 15.5px; font-weight: 700; overflow-wrap: normal; }
+.da-sub-open .na-tag { flex: none; white-space: nowrap; }
+.da-sub-open .chev { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--ink-3); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.da-sub-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.da-sub-row .rd-switch { min-height: 44px; min-width: 44px; display: grid; place-items: center; }
+.da-sub-row .rd-switch-ui { margin-top: 0; }
+.da-lines { display: grid; gap: 8px; }
+.da-lines .na-note { margin: 0; }
+.da-sub-count { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 16px; margin: 0; font-size: 14.5px; }

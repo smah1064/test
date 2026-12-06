@@ -10,7 +10,7 @@ for (const line of spec.split('\n')) {
   const keys = m[1].split(/\s*\/\s*/); const ars = m[3].split(/\s*\/\s*/);
   if (keys.length === 1) { W[keys[0]] = m[3]; continue; }
   const base = keys[0].replace(/[^.]+$/, '');
-  keys.forEach((k, i) => { if (!/^da\./.test(k)) k = base + k; if (ars[i] !== undefined) W[k] = ars[i]; });
+  keys.forEach((k, i) => { if (!/^da\./.test(k)) k = base + k; if (ars[i] !== undefined) W[k] = (/^da\.sum\.resultD?\.$/.test(base) && !/^من/.test(ars[i])) ? 'من {a} ' + ars[i] : ars[i]; });
 }
 // 2. inline entries: `key` “English” «Arabic»   (5.7 to 5.10)
 for (const m of spec.matchAll(/`(da\.[a-zA-Z.]+|[a-zA-Z]+)`\s+“[^”]*”\s+«([^»]*)»/g)) if (!W[m[1]]) W[m[1]] = m[2];
@@ -21,12 +21,18 @@ const LIT = {
   'sj.follow3': '{what} بتتبع القايمة دي',
   'sj.effectWhy': 'مش هتبان على ألوانه',
   'ap.resultMany': 'هيتغيّر ٧، عندهم أصلًا ٤، اتخطّى ١',
-  'ap.resultSubject': 'بتتغيّر ٢٢ تصميم، ٢ مش هيتغيّروا',
+  'ap.resultSubject': 'بتتغيّر ٢٢ تصميم، وتصميمين مش هيتغيّروا',
   'ap.resultOne': 'من ٢٦ لـ٢٧ منتج',
   'ap.warnForced': 'شغّال رغم التحذير: بانر فليكس بحلقات (الشكل)',
   'ap.warnLicence': 'برّه قائمة الترخيص: ماوس باد كبير',
   'ap.colours': 'ألوان: تيشيرت كلاسيك ٤ من ٧',
-  'pr.joinOne': 'هينضم ١٥ تصميم. ١ مش مناسب وهيفضل مقفول: ضيفه من التصميم نفسه.',
+  'pr.join15': 'هينضم ١٥ تصميم.',
+  'pr.stay1': 'تصميم واحد مش مناسب وهيفضل مقفول: ضيفه من التصميم نفسه.',
+  'sj.effectFull': 'بتتغيّر ٢٢ تصميم، وتصميمين مش هيتغيّروا: مش هتبان على ألوانه',
+  'ap.noteMono': 'ملاحظة للمنتجات والتصميمات (لو حابب)',
+  'ap.resultD': 'من ١ لـ٣ منتجات',
+  'c.coaster': 'طقم كوستر (٤)',
+  'tile.adj': 'معدّلة يدوي',
   'sj.empty2': 'القسم ده مفيهوش منتجات',
   'pr.countLine': 'تصميم جاهز معروض',
   'sq.name': 'مش كسلان، أنا في وضع توفير الطاقة (كسلان)',
@@ -52,7 +58,7 @@ for (const [k, v] of Object.entries(LIT)) {
   if (!spec.includes(probe)) throw new Error('not in the spec: ' + k + ' = ' + v);
   L[k] = v;
 }
-const need = ['da.sj.title', 'da.sj.intro', 'da.sj.follow', 'da.sj.changed', 'da.sj.own', 'da.sj.moves', 'da.sj.effect', 'da.sj.see', 'da.pr.title', 'da.pr.sub', 'da.pr.count', 'da.pr.join', 'da.pr.byHand', 'da.pr.add', 'da.b.title', 'da.b.add', 'da.b.s1', 'da.b.k.already', 'da.b.k.skipped', 'da.b.k.misfit', 'da.b.go.add', 'da.b.force', 'da.b.more', 'da.f.adjusted', 'da.t.lock', 'da.e.subjectLine', 'da.e.allCats', 'da.ap.one', 'da.apf.design', 'da.apf.stay', 'da.c.notOn', 'da.c.cartReason', 'da.c.changeProduct', 'da.c.changeColour', 'da.tag.subject', 'da.tag.added', 'da.d.groupOf', 'da.sum.title', 'da.sum.added', 'da.sum.removed', 'da.sum.result', 'da.chg.one', 'da.chg.many', 'da.d.save', 'da.d.send', 'da.d.discard', 'da.sub.many', 'da.why.shape', 'da.why.licence', 'da.col.min'];
-for (const k of need) if (!W[k]) throw new Error('missing key from the spec tables: ' + k);
+const need = ['da.sj.title', 'da.sj.intro', 'da.sj.follow', 'da.sj.changed', 'da.sj.own', 'da.sj.moves', 'da.sj.effect', 'da.sj.see', 'da.pr.title', 'da.pr.sub', 'da.pr.count', 'da.pr.join.many', 'da.pr.stay.one', 'da.pr.openSub', 'da.pr.subTitle', 'da.pr.of', 'da.sum.resultD.one', 'da.sum.resultD.many', 'da.sum.result.few', 'da.sum.result.many', 'da.chg.one', 'da.t.on', 'da.t.lock', 'da.t.adjusted', 'da.sj.search', 'da.pr.byHand', 'da.pr.add', 'da.b.title', 'da.b.add', 'da.b.s1', 'da.b.k.already', 'da.b.k.skipped', 'da.b.k.misfit', 'da.b.go.add', 'da.b.force', 'da.b.more', 'da.f.adjusted', 'da.t.lock', 'da.e.subjectLine', 'da.e.allCats', 'da.ap.one', 'da.apf.design', 'da.apf.stay', 'da.c.notOn', 'da.c.cartReason', 'da.c.changeProduct', 'da.c.changeColour', 'da.tag.added', 'da.d.groupOf', 'da.sum.title', 'da.sum.added', 'da.sum.removed', 'da.chg.one', 'da.chg.many', 'da.d.save', 'da.d.send', 'da.d.discard', 'da.sub.many', 'da.why.shape', 'da.why.licence', 'da.col.min'];
+const miss = need.filter((k) => !W[k]); if (miss.length) throw new Error('missing keys: ' + miss.join(', '));
 fs.writeFileSync(path.join(__dirname, 'db-words.js'), '// made by db-words-build.js from ux-spec.md section 5 and the prose checks: do not edit by hand\n(function (g) { g.DBW = ' + JSON.stringify(W, null, 1) + '; g.DBL = ' + JSON.stringify(L, null, 1) + '; })(typeof window !== "undefined" ? window : globalThis);\n');
 console.log('db-words.js:', Object.keys(W).length, 'keys,', Object.keys(L).length, 'sentences');

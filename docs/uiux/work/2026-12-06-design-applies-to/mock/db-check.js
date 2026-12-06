@@ -34,7 +34,7 @@ async function check(page, o = {}) {
         texts++;
         const size = parseFloat(cs.fontSize); minFont = Math.min(minFont, size);
         if (size < 12 - 0.01) fails.push('text under 12 px (' + size + '): ' + what);
-        if (cs.overflow !== 'visible' && el.scrollWidth > el.clientWidth + 1 && cs.textOverflow !== 'ellipsis') fails.push('text cut: ' + what);
+        if (!el.classList.contains('visually-hidden') && cs.overflow !== 'visible' && el.scrollWidth > el.clientWidth + 1 && cs.textOverflow !== 'ellipsis') fails.push('text cut: ' + what);
         if (r.left < -0.5 || r.right > window.innerWidth + 0.5) { if (!el.closest('.na-chips')) fails.push('outside the screen: ' + what); }
         const fg = rgba(cs.color), bg = bgOf(el);
         if (fg) {
@@ -49,7 +49,7 @@ async function check(page, o = {}) {
           const [rr, gg, bb] = [fg[0], fg[1], fg[2]];
           const amber = rr > 120 && gg > 70 && bb < 70 && rr - bb > 80 && gg > bb + 40; const red = rr > 120 && gg < 80 && bb < 80;
           const ok = (rr === 107 && gg === 74 && bb === 0) || (rr === 155 && gg === 28 && bb === 18) || (rr === 179 && gg === 38 && bb === 30) || (rr === 202 && gg === 61 && bb === 26);
-          if ((amber || red) && !ok && !el.closest('.cart-unavail, .saved-state, .dp-gone, .approve-status')) fails.push('amber/red text not in its ink token rgb(' + rr + ',' + gg + ',' + bb + '): ' + what);
+          if ((amber || red) && !ok && !el.closest('.cart-unavail, .saved-state, .dp-gone, .approve-status, .btn-danger')) fails.push('amber/red text not in its ink token rgb(' + rr + ',' + gg + ',' + bb + '): ' + what);
         }
         for (const n of own) if (/[٠-٩٪]\s·\s|\s·\s[٠-٩]/.test(n.nodeValue)) fails.push('« · » beside Arabic-Indic digits: ' + what);
       }

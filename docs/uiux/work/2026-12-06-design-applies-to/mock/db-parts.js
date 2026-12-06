@@ -21,6 +21,14 @@
   const code = (s) => `<bdi class="rd-id" dir="ltr">${esc(s)}</bdi>`;
   const tag = (txt, cls = '') => `<span class="na-tag ${cls}">${esc(txt)}</span>`;
   const state = { pics: {} };
+  // Arabic-Indic digits inside names on Arabic screens («طقم كوستر (٤)»); codes like A3 / A5 stay Latin
+  const dg = (s) => String(s).replace(/(?<![A-Za-z0-9])[0-9]+(?![A-Za-z0-9])/g, (m) => num(parseInt(m, 10)));
+  D.groups.forEach((g) => g.products.forEach((p) => { p.name = dg(p.name); }));
+  D.subjects.forEach((x) => { x.name = dg(x.name); });
+  Object.values(D.designs).forEach((x) => { x.name = dg(x.name); });
+  D.kora.forEach((x) => { x.name = dg(x.name); });
+  const res = (a, b) => w('da.sum.result.' + POD.pluralForm(b), { a: num(a), b: num(b) });
+  const resD = (a, b) => w('da.sum.resultD.' + POD.pluralForm(b), { a: num(a), b: num(b) });
 
   // ---------- the pieces (N1, N2, N3, N4, N6) ----------
   const box = '<span class="da-box" aria-hidden="true"></span>';
@@ -30,8 +38,8 @@
     const reasons = (o.why || []).map((r) => `<p class="da-why"><span class="glyph" aria-hidden="true">⚠</span><span><span class="visually-hidden">تحذير: </span>${esc(r)}</span></p>`).join('');
     const tags = (o.tags || []).length ? `<div class="da-tags">${o.tags.join('')}</div>` : '';
     return `<div class="da-row${o.st === 'grey' ? ' is-grey' : ''}${o.st === 'forced' ? ' is-forced' : ''}" data-d data-prod="${esc(o.id)}">
-      <button type="button" class="da-pick${o.st === 'grey' ? ' is-grey' : ''}" role="checkbox" aria-checked="${on}">${box}<span class="da-name"><bdi dir="auto">${esc(o.name)}</bdi></span></button>
-      <div class="da-meta">${tags}${reasons}${o.colours || ''}</div></div>`;
+      <button type="button" class="da-pick${o.st === 'grey' ? ' is-grey' : ''}" role="checkbox" aria-checked="${on}"><span class="da-boxwrap">${box}</span><span class="da-name"><bdi dir="auto">${esc(o.name)}</bdi></span></button>
+      <div class="da-meta">${o.code ? code(o.code) : ''}${tags}${reasons}${o.colours || ''}</div></div>`;
   }
   /** N1: a group (header + folded or open body). */
   function group(g, a, b, open, rows, o = {}) {
@@ -39,7 +47,7 @@
     const countWord = w('da.d.groupOf', { a: num(a), b: num(b) });
     return `<div class="da-group" data-d data-group="${g.key}">
       <div class="da-group-head">
-        <button type="button" class="da-tick" role="checkbox" aria-checked="${chk}" aria-label="${esc(w('da.d.groupTick', { name: gname(g) }))}">${box}</button>
+        <button type="button" class="da-tick" role="checkbox" aria-checked="${chk}" aria-label="${esc(w('da.d.groupTick', { name: gname(g) }))}"><span class="da-boxwrap">${box}</span></button>
         <button type="button" class="da-toggle" aria-expanded="${open}" aria-controls="gb-${g.key}"><span class="da-gname">${esc(gname(g))}</span>${o.dot ? '<span class="da-dot" aria-hidden="true"></span>' : ''}<span class="na-tag" aria-label="${esc(countWord + (o.dot ? '، ' + w('da.chg.one') : ''))}">${esc(countWord)}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
       </div>
       <div class="da-gbody" id="gb-${g.key}" role="group" aria-labelledby="gb-${g.key}"${open ? '' : ' hidden'}>${open ? rows : ''}</div></div>`;
@@ -61,7 +69,7 @@
     document.querySelectorAll('dialog.da-sheet').forEach((e) => e.remove());
     const d = document.createElement('dialog'); d.className = 'da-sheet' + (o.full ? ' is-full' : ''); d.id = 'db-sheet';
     d.setAttribute('aria-labelledby', 'db-sh');
-    d.innerHTML = `${o.full ? '' : '<div class="grab" aria-hidden="true"></div>'}<div class="da-sheet-head" data-d><h3 id="db-sh">${o.title}</h3><button type="button" class="btn na-x" aria-label="${esc(t('rd.close'))}">${X}</button></div>
+    d.innerHTML = `<div class="grab" aria-hidden="true"></div><div class="da-sheet-head" data-d><h3 id="db-sh">${o.title}</h3><button type="button" class="btn na-x" aria-label="${esc(t('rd.close'))}">${X}</button></div>
       <div class="da-sheet-body" data-d>${o.body}</div><div class="da-sheet-foot" data-d>${o.foot}</div>`;
     document.body.append(d); d.showModal();
     return d;
@@ -78,7 +86,7 @@
     const rows = subs.map((s) => licensed(s)
       ? `<div class="na-row" data-d style="grid-template-columns:minmax(0,1fr)"><span><b dir="auto">${esc(s.name)}</b><small>${esc(L['lic.line'])}</small></span></div>`
       : `<button type="button" class="na-qline" data-d><b dir="auto">${esc(s.name)}</b><span class="na-tag" aria-hidden="true">${esc(nDes(s.n))}</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button>`).join('');
-    panel({ title: esc(w('da.sj.title')), body: `<p class="da-lead" data-d>${esc(w('da.sj.intro'))}</p>${find(t('rd.category'))}<div class="na-list na-qlines" data-d>${rows}</div>` });
+    panel({ title: esc(w('da.sj.title')), body: `<p class="da-lead" data-d>${esc(w('da.sj.intro'))}</p>${find(w('da.sj.search'))}<div class="na-list na-qlines" data-d>${rows}</div>` });
   }
 
   // ---------- S8b: one category, «رمضان» ----------
@@ -96,12 +104,13 @@
     const counts = [['da.sj.follow', 13], ['da.sj.changed', 11], ['da.sj.own', 40]].map(([k, n]) => `<div class="na-row" style="grid-template-columns:minmax(0,1fr)"><span>${fmtWhat(k, nDes(n))}</span></div>`).join('');
     const ok = (13 + 11 + 40 === 64);
     if (!ok) throw new Error('64 does not add up');
-    const effect = w('da.sj.effect', { a: nDes(22), b: num(2), why: '«' + L['sj.effectWhy'] + '»' });
-    const sum = `<div class="na-card da-sum" data-d role="status"><h3>${esc(w('da.sum.title'))}</h3><dl>
+    const effect = w('da.sj.effect', { a: nDes(22), b: nDes(2), why: L['sj.effectWhy'] });
+    if (effect !== L['sj.effectFull']) throw new Error('effect sentence differs from the spec: ' + effect);
+    const sum = `<div class="na-card da-sum" data-d role="status"><h2>${esc(w('da.sum.title'))}</h2><dl>
         <dt>${esc(w('da.sum.added', { n: num(1) }))}</dt><dd></dd><dd class="da-names" style="justify-self:start">${esc(L['p.desk'])}</dd>
         <dt><span class="glyph" aria-hidden="true">⚠ </span><span>${esc(L['sj.effectWhy'])}</span></dt><dd>${tag(nDes(2), 'amber')}</dd>
         <dt><span>${fmtWhat('da.sj.own', nDes(40))}</span></dt><dd></dd>
-        <dd class="da-res">${esc(w('da.sum.result', { a: num(D.ramadanList.length), b: num(totalNow) }))}</dd></dl></div>`;
+        <dd class="da-res">${esc(res(D.ramadanList.length, totalNow))}</dd></dl></div>`;
     panel({
       title: esc(L['c.ramadan']), sub: esc(nDes(64)),
       body: `<div class="na-list" data-d>${counts}</div>
@@ -115,28 +124,63 @@
   }
 
   // ---------- S9: a product's side, «مج سيراميك» ----------
+  const licensed = (x) => /^licensed/.test(x.id);
   function s9() {
-    const subs = D.subjects.slice().sort((a, b) => b.n - a.n);
-    const licensed = (s) => /^licensed/.test(s.id);
-    let onCount = 0;
-    const rows = subs.map((s) => {
-      const isKids = s.id === 'kids';
-      const a = isKids ? 15 : s.mug; const off = isKids ? false : false;
-      const swOn = isKids ? true : s.mug > 0 || true;
-      // 33 of 34 on in the saved state: «أطفال» is the one off; the picture's moment has it switched on
-      onCount += swOn ? 1 : 0;
-      return `<div class="da-sub-row${isKids ? ' da-changed' : ''}" data-d><b dir="auto">${esc(s.name)}</b>${tag(w('da.pr.count', { a: num(a), b: num(s.n) }))}<label class="rd-switch"><input type="checkbox" ${swOn ? 'checked' : ''} aria-label="${esc(s.name)}"><span class="rd-switch-ui" aria-hidden="true"></span></label></div>`;
+    // 33 subjects that have a list (the licensed one has no switch and is not in the list); the picture's moment: «أطفال» switched on
+    const subs = D.subjects.filter((x) => !licensed(x)).sort((a, b) => b.n - a.n);
+    const licMug = D.subjects.filter(licensed).reduce((n, x) => n + x.mug, 0);
+    const KIDS_ON = 15;
+    let onCount = 0, designs = licMug;
+    const rows = subs.map((x) => {
+      const isKids = x.id === 'kids';
+      const a = isKids ? KIDS_ON : x.mug; designs += a;
+      onCount += 1;                                   // every row is switched on at the picture's moment
+      const lbl = w('da.pr.openSub', { name: x.name });
+      return `<div class="da-sub-row${isKids ? ' da-changed' : ''}" data-d data-sub="${esc(x.id)}"><button type="button" class="da-sub-open" aria-label="${esc(lbl)}"><b dir="auto">${esc(x.name)}</b>${tag(w('da.pr.count', { a: num(a), b: num(x.n) }))}<svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></button><label class="rd-switch"><input type="checkbox" checked aria-label="${esc(x.name)}"><span class="rd-switch-ui" aria-hidden="true"></span></label></div>`;
     }).join('');
+    if (subs.length !== 33) throw new Error('33 rows expected, got ' + subs.length);
+    if (designs !== D.mugTotal + KIDS_ON) throw new Error('397 + 15 expected, got ' + designs);
     const hand = D.hand.map((d) => `<div class="da-hand" data-d>${state.pics[d.id] ? `<img class="th" alt="" src="${state.pics[d.id]}">` : '<span class="th"></span>'}<span><b dir="auto">${esc(d.name)}</b></span><button type="button" class="btn pm-dots" aria-label="${esc(d.name)}"><span aria-hidden="true">⋯</span></button>${code(d.id)}</div>`).join('');
     panel({
       title: esc(L['p.mug']), sub: esc(w('da.pr.title')),
-      body: `<p class="na-card" data-d style="font-size:15px"><b>${esc(num(D.mugTotal) + ' ' + L['pr.countLine'])}</b></p>
-        <div class="na-card" data-d style="padding:0;overflow:hidden"><div style="padding:14px 16px 6px" class="da-sec-h"><h3 style="margin:0 0 8px">${esc(w('da.pr.sub', { product: L['p.mug'] }))}</h3>${tag(w('da.d.groupOf', { a: num(subs.length), b: num(subs.length) }))}</div>${rows}</div>
-        <p class="na-note" data-d role="status">${esc(L['pr.joinOne'])}</p>
+      body: `<p class="na-card" data-d style="font-size:15px" role="status"><b>${esc(wpl('da.pr.shown', designs))}</b></p>
+        <div class="na-card" data-d style="padding:0;overflow:hidden"><div style="padding:14px 16px 6px" class="da-sec-h"><h3 style="margin:0 0 8px">${esc(w('da.pr.sub', { product: L['p.mug'] }))}</h3>${tag(w('da.pr.count', { a: num(onCount), b: num(subs.length) }))}</div>${rows}</div>
+        <div class="da-lines" data-d role="status"><p class="na-note">${esc(wpl('da.pr.join', KIDS_ON))}</p><p class="na-note">${esc(wpl('da.pr.stay', 1))}</p></div>
         <div class="na-card" data-d style="padding:0;overflow:hidden"><div style="padding:14px 16px 6px"><h3 style="margin:0 0 4px">${esc(w('da.pr.byHand', { n: num(D.hand.length) }))}</h3></div>${hand}<div style="padding:10px 16px;border-top:1px solid var(--line)"><button type="button" class="btn" style="min-height:44px">${esc(w('da.pr.add'))}</button></div></div>`,
       foot: `${dirty(1)}<button type="button" class="btn btn-primary da-main">${esc(w('da.d.save'))}</button><button type="button" class="btn">${esc(w('da.d.discard'))}</button>`
     });
-    return { rows: subs.length, on: onCount };
+    return { rows: subs.length, on: onCount, designs, tag: onCount + ' of ' + subs.length };
+  }
+
+  // ---------- S9b: one subject's designs on this product: «كورة» on «مج سيراميك» ----------
+  function s9b() {
+    const k = D.kora; const subj = D.subjects.find((x) => x.id === 'football');
+    const OFF = 'captain';                              // the picture's moment: «الكابتن» unticked by hand
+    let a = 0;
+    const rows = k.map((d) => {
+      if (!d.mug) return row({ id: d.id, name: d.name, st: 'grey', code: d.id, why: [L['sj.effectWhy']] });
+      const off = d.id === OFF; if (!off) a++;
+      return row({ id: d.id, name: d.name, st: off ? 'off' : 'on', code: d.id, tags: off ? [tag(w('da.tag.removed'))] : [] });
+    }).join('');
+    if (k.length !== 20 || a !== 17 || k.filter((d) => d.mug).length - 1 !== 17) throw new Error('S9b: 20 designs, 18 - 1 = 17 expected; got ' + k.length + ' / ' + a);
+    panel({
+      title: esc(w('da.pr.subTitle', { name: subj.name, product: L['p.mug'] })),
+      body: `<p class="da-sub-count na-card" data-d role="status">${tag(w('da.pr.count', { a: num(a), b: num(k.length) }))}<span>${esc(w('da.pr.of'))}</span></p>
+        <div class="na-list" data-d>${rows}</div>`,
+      foot: `${dirty(1)}<button type="button" class="btn btn-primary da-main">${esc(w('da.d.save'))}</button><button type="button" class="btn">${esc(w('da.d.discard'))}</button>`
+    });
+    return { rows: k.length, on: a, result: resD(18, a) };
+  }
+
+  /** S9b's «احفظ»: the summary sheet 6b (N6 + N4): اتشال (١): الكابتن and the result «من ١٨ لـ١٧ تصميم». */
+  function s9bsheet() {
+    const cap = D.kora.find((d) => d.id === 'captain');
+    sheet({
+      title: esc(w('da.sum.title')),
+      body: `<div class="na-card da-sum" data-d role="status"><dl><dt>${esc(w('da.sum.removed', { n: num(1) }))}</dt><dd></dd><dd class="da-names" style="justify-self:start">${esc(cap.name)}</dd><dd class="da-res">${esc(resD(18, 17))}</dd></dl></div>`,
+      foot: `<button type="button" class="btn btn-primary">${esc(w('da.d.save'))}</button><button type="button" class="btn">${esc(w('da.sum.back'))}</button>`
+    });
+    return resD(18, 17);
   }
 
   // ---------- S10: many at once ----------
@@ -197,7 +241,10 @@
     const chip = (txt, n) => `<button type="button" class="na-chip" data-d aria-pressed="false">${esc(txt)}<small class="rd-chip-n">${esc(num(n))}</small></button>`;
     box.insertAdjacentHTML('beforeend', chip(w('da.f.adjusted'), 57) + chip(t('rd.f.none'), 57) + chip(w('da.f.waiting'), 1));
     box.dataset.sig = 'db';
-    if (scrollToNew) box.scrollLeft = -box.scrollWidth;
+    if (scrollToNew) {                                  // slide so that the first new chip is whole, with the next ones after it
+      const first = box.querySelectorAll('.na-chip')[box.querySelectorAll('.na-chip').length - 3];
+      const bb = box.getBoundingClientRect(); const d = (bb.right - 12) - first.getBoundingClientRect().right; box.scrollLeft -= d; if (Math.abs(first.getBoundingClientRect().right - (bb.right - 12)) > 4) box.scrollLeft += 2 * d;
+    }
   }
   /** The row under the filters (today's .na-qline in a .na-list): «شوف منتجات كل قسم», or the chosen category's line with its count in a tag. */
   function subjRow(cat) {
@@ -217,14 +264,14 @@
   function tile(el, o) {
     const main = el.querySelector('.rd-main'); const pills = el.querySelector('.rd-pills');
     const line2 = el.querySelector('.rd-line2');
-    const l = document.createElement('span'); l.className = 'rd-line2'; l.textContent = 'على ' + nProd(o.products); line2.after(l);
+    const l = document.createElement('span'); l.className = 'rd-line2'; l.textContent = w('da.t.on', { what: nProd(o.products) }); line2.after(l);
     const status = pills.querySelector('.rd-pill');
     pills.innerHTML = '';
     const list = [];
     if (o.wait) list.push(`<span class="na-tag blue rd-pill-wait">${esc(t('rd.tagWaitMine'))}</span>`);
     list.push(status ? status.outerHTML : '');
     if (o.lock) list.push(tag(w('da.t.lock')));
-    if (o.adjusted) list.push(tag(w('da.f.adjusted')));
+    if (o.adjusted) list.push(tag(w('da.t.adjusted')));
     if (list.length > 3) throw new Error('more than three tags');
     pills.innerHTML = list.join('');
     return el;
@@ -237,29 +284,29 @@
       return list.length > 6 ? `<span class="da-list">${six} <button type="button" class="link-btn">${esc(t('rd.more', { n: num(list.length - 6) }))}</button></span>` : `<span class="da-list">${six}</span>`;
     };
     const dl = o.rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('');
-    const warns = (o.warns || []).map((x) => `<p class="na-note warn"><span aria-hidden="true">⚠ </span>${esc(x)}</p>`).join('');
+    const warns = (o.warns || []).map((x) => { const bad = typeof x === 'object'; return `<p class="na-note ${bad ? 'bad' : 'warn'}"><span aria-hidden="true">⚠ </span>${esc(bad ? x.t : x)}</p>`; }).join('');
     return `<article class="na-card apv-card apv-pending" data-d>
       <div class="apv-head"><b dir="auto">${esc(L['a.who'])}</b><span class="apv-when">${esc(t('apv.sentAt', { when: o.when }))}</span></div>
       <div class="apv-body"><p class="apv-sum" dir="auto">${esc(o.sum)}</p>${o.changed ? `<p class="na-note warn apv-changed" role="note">${esc(t('apv.changedSince'))}</p>` : ''}<dl class="da-dl">${dl}</dl>${warns}</div>
-      <div class="apv-decide"><input type="text" dir="auto" placeholder="${esc(t('apv.notePh', { name: L['a.who'] }))}" aria-label="${esc(t('apv.note', { name: L['a.who'] }))}"><button class="btn btn-primary" type="button">${CHECK}<span>${esc(t('apv.approve'))}</span></button><button class="btn" type="button">${X.replace('stroke-width="2"', 'stroke-width="2"')}<span>${esc(t('apv.reject'))}</span></button></div></article>`;
+      <div class="apv-decide"><input type="text" dir="auto" placeholder="${esc(L['ap.noteMono'])}" aria-label="${esc(t('apv.note', { name: L['a.who'] }))}"><button class="btn btn-primary" type="button">${CHECK}<span>${esc(t('apv.approve'))}</span></button><button class="btn" type="button">${X.replace('stroke-width="2"', 'stroke-width="2"')}<span>${esc(t('apv.reject'))}</span></button></div></article>`;
   }
   function s12() {
     const nm = (id) => D.designs[id].name;
     const six = ['kora-hayaty', 'captain', 'goooal', 'number-10', 'ev-el-shella', 'ev-sa7by-akhoya', 'ev-bff-best', 'ev-bff-friends', 'mesh-fady', 'coffee-first', 'sleep-best', 'cnc2-panel-alhamdulillah'].map(nm);
     const names = (list) => `<span class="da-list">${list.slice(0, 6).map((n) => `<bdi dir="auto">${esc(n)}</bdi>`).join(POD.sep())}${list.length > 6 ? ` <button type="button" class="link-btn">${esc(t('rd.more', { n: num(list.length - 6) }))}</button>` : ''}</span>`;
-    const A = card({ when: '٨ ديسمبر، ١٠:٣٠ ص', sum: `${w('da.ap.one')}: ${L['sq.name']}`,
+    const A = card({ when: '٥ ديسمبر، ١٠:٣٠ ص', sum: w('da.ap.one', { name: L['sq.name'] }),
       rows: [[w('da.apf.design'), `<bdi dir="auto">${esc(L['sq.name'])}</bdi> ${code('sq-not-lazy')}`], [w('da.sum.added', { n: num(2) }), esc([L['p.greeting'], L['p.postcards']].join(POD.sep()))], [w('da.sum.removed', { n: num(1) }), esc(L['p.magic'])], [w('da.apf.result'), esc(L['ap.resultOne'])]] });
-    const B = card({ when: '٨ ديسمبر، ١٠:٥٢ ص', sum: `${w('da.ap.many')}: ${nDes(12)}`,
+    const B = card({ when: '٥ ديسمبر، ١٠:٥٢ ص', sum: w('da.ap.many', { what: nDes(12) }),
       rows: [[w('da.apf.designs'), `${esc(nDes(12))}${names(six)}`], [w('da.sum.added', { n: num(1) }), esc(L['p.canvas'])], [w('da.apf.result'), esc(L['ap.resultMany'])]] });
-    const C = card({ when: '٨ ديسمبر، ١١:٠٥ ص', sum: `${w('da.ap.subject')}: ${L['c.ramadan']}`,
+    const C = card({ when: '٥ ديسمبر، ١١:٠٥ ص', sum: w('da.ap.subject', { name: L['c.ramadan'] }),
       rows: [[w('da.apf.subject'), esc(L['c.ramadan'])], [w('da.sum.added', { n: num(1) }), esc(L['p.desk'])], [w('da.apf.stay'), `${esc(nDes(2))}: ${esc([D.designs['fa-ram-neon-nights'].name, D.designs['fa-ram-shahr-el-kheir'].name].join(POD.sep()))}`], [w('da.apf.result'), esc(L['ap.resultSubject'])]],
       warns: [L['sj.effectWhy'] + ': ' + D.designs['fa-ram-neon-nights'].name + POD.sep() + D.designs['fa-ram-shahr-el-kheir'].name] });
     // not asked for, spec S12: a design with a licence warning, a forced warning and a colours row, and the «changedSince» mark
-    const Dd = card({ when: '٨ ديسمبر، ١١:٢٠ ص', sum: `${w('da.ap.one')}: ${D.designs['lic-sm-invitation'].name}`, changed: true,
-      rows: [[w('da.apf.design'), `<bdi dir="auto">${esc(D.designs['lic-sm-invitation'].name)}</bdi> ${code('lic-sm-invitation')}`], [w('da.sum.added', { n: num(2) }), esc([L['p.deskmat'], L['p.banner']].join(POD.sep()))], [w('da.apf.colours'), esc(L['ap.colours'].replace(/^ألوان:\s*/, ''))], [w('da.apf.result'), esc(w('da.sum.result', { a: num(1), b: num(3) }))]],
-      warns: [L['ap.warnLicence'], L['ap.warnForced']] });
+    const Dd = card({ when: '٥ ديسمبر، ١١:٢٠ ص', sum: w('da.ap.one', { name: D.designs['lic-sm-invitation'].name }), changed: true,
+      rows: [[w('da.apf.design'), `<bdi dir="auto">${esc(D.designs['lic-sm-invitation'].name)}</bdi> ${code('lic-sm-invitation')}`], [w('da.sum.added', { n: num(2) }), esc([L['p.deskmat'], L['p.banner']].join(POD.sep()))], [w('da.apf.colours'), esc(L['ap.colours'].replace(/^ألوان:\s*/, ''))], [w('da.apf.result'), esc(res(1, 3))]],
+      warns: [{ t: L['ap.warnLicence'] }, w('da.why.shape'), L['ap.warnForced']] });
     return [A, B, C, Dd];
   }
 
-  window.DB = { tile, panel, sheet, s8a, s8b, s9, s10sheet, bar, tickTiles, chips, subjRow, s12, card, state, row, group, nDes, w, num, L, D, esc, tag, code };
+  window.DB = { tile, panel, sheet, s8a, s8b, s9, s9b, s9bsheet, s10sheet, bar, tickTiles, chips, subjRow, s12, card, state, row, group, nDes, w, num, L, D, esc, tag, code };
 })();
