@@ -1,25 +1,24 @@
 'use strict';
 
 /*
- * #306 (3D raised gloss, «لمعة بارزة 3D»): what the TEAM sees of a gloss order in the dashboard, in a real browser (Arabic
- * computer 1366 x 900, English phone 360 x 780). The server side (the mask PDF, the downloads, the send, the job text) is
- * tested in test/gloss-printer.test.js; this guards the job panel drawn from it.
+ * #340 (#306's raised gloss moved onto the finishes of letterheads and folders): what the TEAM sees of an order with a finish in the
+ * dashboard, in a real browser (Arabic computer 1366 x 900, English phone 360 x 780). The server side (the mask PDF, the downloads, the
+ * send, the job text) is tested in test/finish-printer.test.js; this guards the job panel drawn from it.
  *
- * What this guards (stage C, "The printer's files"; build file "the dashboard"):
- *  - a business card with gloss on both sides (a glossed name on the front, a gloss-only border on a back with no print),
- *    made in the editor and ordered: the job panel lists the front's print files as before (the PDF with crop marks first and
- *    recommended) and, for each gloss layer, exactly «ماسك اللمعة PDF» (first, recommended) and PNG;
- *  - each mask PDF downloads as a PDF;
- *  - the specs say the print side's colour (sRGB) but not a mask's: a mask is black K100 for the printer, not a colour
- *    picture (fixed 5 Dec 2026);
+ * What this guards ("The printer's files"; build file "the dashboard"):
+ *  - a letterhead of 1,000 with a finished name (spot UV) and a finish-only bar, made in the editor and ordered: the job panel lists the
+ *    front's print files as before (the PDF with crop marks first and recommended) and, for the finish layer `fin-spotuv-front`, exactly
+ *    «ماسك التشطيب PDF» (first, recommended) and PNG;
+ *  - the mask PDF downloads as a PDF named `..._SPOTUV.pdf`;
+ *  - the specs say the print side's colour (sRGB) but not a mask's: a mask is black K100 for the printer, not a colour picture;
  *  - no page errors, nothing scrolls sideways on the phone.
- * Run: PREVIEW_LOCK=off node --test test/e2e/gloss-dashboard.e2e.js
+ * Run: PREVIEW_LOCK=off node --test test/e2e/finish-dashboard.e2e.js
  */
 const test = require('node:test');
 const assert = require('node:assert');
 const { loadPlaywright, startServer, goTab } = require('./helpers');
 
-/** The editor for a business card, answering today's "please check" sheet with «أضف للسلة برضه»; errors on `page.errors`. */
+/** The editor for a letterhead (1,000 copies), answering today's "please check" sheet with «أضف للسلة برضه»; errors on `page.errors`. */
 async function openEditor(browser, srv, lang) {
   const ctx = await browser.newContext({ viewport: { width: 1366, height: 900 }, deviceScaleFactor: 1 });
   await ctx.addInitScript((l) => {
@@ -33,13 +32,16 @@ async function openEditor(browser, srv, lang) {
   page.on('dialog', (d) => d.accept().catch(() => {}));
   page.errors = [];
   page.on('pageerror', (e) => page.errors.push(String(e)));
-  await page.goto(`${srv.base}/editor?product=bizcards`);
+  await page.goto(`${srv.base}/editor?product=letterhead`);
   await page.waitForFunction(() => window.__editor && window.__editor.st && window.__editor.st.product, null, { timeout: 30000 });
   await page.waitForTimeout(500);
+  await page.evaluate(() => { const b = document.querySelector('#sizes [data-size="1000"]'); if (b) b.click(); }); // (#340: finishes start at 1,000 copies)
+  await page.waitForFunction(() => window.__editor.st.sizeId === '1000');
+  await page.waitForTimeout(300);
   return { ctx, page };
 }
 
-/** The card: a glossed name on the front; on the back, no print, only a gloss-only border well inside the no-gloss band. */
+/** The letterhead: a name with spot UV and a finish-only bar well inside the no-finish band. */
 async function glossCard(page) {
   await page.evaluate(() => {
     const E = window.__editor; const r = E.rects().trim;
@@ -47,26 +49,20 @@ async function glossCard(page) {
     const o = new fabric.IText(ar ? 'منة حسن' : 'Menna Hassan', { left: r.x + r.w * 0.38, top: r.y + r.h * 0.12, fontSize: r.w * 0.07, fontWeight: 'bold', fontFamily: ar ? 'Cairo' : 'Montserrat', fill: '#1b2230', originX: 'left', originY: 'top', name: 'name' });
     E.canvas.add(o); E.canvas.discardActiveObject(); E.canvas.requestRenderAll();
   });
-  await page.click('.gloss-chip[data-choice="both"]');
-  await page.waitForTimeout(400);
-  await page.evaluate(() => document.querySelectorAll('#toast-root .toast').forEach((x) => x.remove()));
   await page.click('#method-chips [data-method="gloss"]');
   await page.waitForTimeout(300);
-  await page.evaluate(() => { const c = window.__editor.canvas; const o = c.getObjects().find((x) => x.name === 'name'); o.gloss = true; o.dirty = true; c.requestRenderAll(); c.fire('object:modified', { target: o }); });
-  await page.click('#side-tabs [data-side="back"]');
-  await page.waitForTimeout(400);
+  await page.evaluate(() => { const c = window.__editor.canvas; const o = c.getObjects().find((x) => x.name === 'name'); o.finish = 'spotuv'; o.dirty = true; c.requestRenderAll(); c.fire('object:modified', { target: o }); });
   await page.evaluate(() => {
     const E = window.__editor; const r = E.rects().trim; const mm = E.rects().u / 25.4;
-    const o = new fabric.Rect({ left: r.x + 6 * mm, top: r.y + 6 * mm, width: r.w - 12 * mm, height: r.h - 12 * mm, fill: '', stroke: '#000', strokeWidth: 1.2 * mm, originX: 'left', originY: 'top', name: 'Border' });
-    o.gloss = true; o.glossOnly = true; E.canvas.add(o); E.canvas.discardActiveObject(); E.canvas.requestRenderAll(); E.canvas.fire('object:modified', { target: o });
+    const o = new fabric.Rect({ left: r.x + 20 * mm, top: r.y + 250 * mm, width: r.w - 40 * mm, height: 12 * mm, fill: '#000', originX: 'left', originY: 'top', name: 'Bar' });
+    o.finish = 'spotuv'; o.finishOnly = true; E.canvas.add(o); E.canvas.discardActiveObject(); E.canvas.requestRenderAll(); E.canvas.fire('object:modified', { target: o });
   });
-  await page.click('#side-tabs [data-side="front"]');
-  await page.waitForTimeout(400);
+  await page.waitForTimeout(300);
 }
 
 for (const [lang, phone] of [['ar', false], ['en', true]]) {
-  test(`#306 the dashboard's job panel for a gloss order: the mask files, their downloads, no sRGB on a mask (${lang === 'ar' ? 'Arabic computer 1366' : 'English phone 360'})`, { timeout: 360000 }, async () => {
-    const srv = await startServer({ raisedGloss: true });
+  test(`#340 the dashboard's job panel for a finish order: the mask file, its download, no sRGB on a mask (${lang === 'ar' ? 'Arabic computer 1366' : 'English phone 360'})`, { timeout: 360000 }, async () => {
+    const srv = await startServer({ finishes: true });
     const browser = await loadPlaywright().chromium.launch();
     try {
       // The customer: design, add to cart (the real masks are made and uploaded by the editor), order.
@@ -80,8 +76,8 @@ for (const [lang, phone] of [['ar', false], ['en', true]]) {
       const post = (u, b) => fetch(srv.base + u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
       const q = await (await post('/api/cart/quote', { designIds: [entry.designId] })).json();
       const proof = await (await fetch(`${srv.base}/api/designs/${entry.designId}/proof`)).json();
-      assert.deepStrictEqual(proof.sides.map((s) => s.id), ['front'], 'the back has no print, so it is not a printed side');
-      assert.deepStrictEqual((proof.gloss.bare || []).map((s) => s.id), ['back'], 'it is the proof\'s side with gloss and no print');
+      assert.deepStrictEqual(proof.sides.map((s) => s.id), ['front'], 'the finish layer is no printed side');
+      assert.deepStrictEqual(proof.sides[0].finishes.map((f) => f.pass), ['spotuv'], 'it is on the printed side, as its finishes');
       const o = await post('/api/orders', { customer: { name: 'Mona Adel', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [entry.designId], expectedTotal: q.total, approvals: { [entry.designId]: { proofHash: proof.proofHash } } });
       assert.strictEqual(o.status, 201, await o.clone().text());
 
@@ -107,21 +103,23 @@ for (const [lang, phone] of [['ar', false], ['en', true]]) {
       const of = (side) => files.filter((f) => f.side === side);
       assert.strictEqual(of('front')[0].fmt, 'pdf-marks', 'the print side as before: the PDF with crop marks first');
       assert.ok(of('front')[0].primary);
-      for (const side of ['gloss-front', 'gloss-back']) {
+      for (const side of ['fin-spotuv-front']) {
         assert.deepStrictEqual(of(side).map((f) => [f.fmt, f.primary]), [['gloss-pdf', true], ['png', false]], `${side}: the mask PDF (recommended), then PNG, nothing else`);
         // (The dashboard downloads with its own sign-in header: click the button, as the team does.)
         const [dl] = await Promise.all([ap.waitForEvent('download', { timeout: 60000 }), ap.click(`#na-panel [data-download="${of(side)[0].url}"]`)]);
-        assert.match(dl.suggestedFilename(), /_GLOSS\.pdf$/, `${side}: the mask PDF downloads with its name`);
+        assert.match(dl.suggestedFilename(), /-letterhead-front_SPOTUV\.pdf$/, `${side}: the mask PDF downloads with its name`);
         const head = require('fs').readFileSync(await dl.path()).subarray(0, 5).toString();
         assert.strictEqual(head, '%PDF-', `${side}: it is a PDF`);
       }
       // The specs: the print side says sRGB, a mask does not (it is black K100 for the printer).
       const specs = await ap.$$eval('#na-panel dt', (dts) => dts.map((dt) => [dt.textContent.trim(), (dt.nextElementSibling && dt.nextElementSibling.textContent || '').replace(/\s+/g, ' ').trim()]));
-      const glossWord = lang === 'ar' ? 'لمعة' : 'gloss';
+      const glossWord = lang === 'ar' ? 'لمعة' : 'gloss'; // (the pass's name: «لمعة مسطّحة» / "Flat gloss")
       const maskSpecs = specs.filter(([k, v]) => k.toLowerCase().includes(glossWord) && /DPI/.test(v));
       const printSpecs = specs.filter(([k, v]) => !k.toLowerCase().includes(glossWord) && /DPI/.test(v));
-      assert.strictEqual(maskSpecs.length, 2, `a spec line per mask: ${JSON.stringify(specs)}`);
-      assert.ok(maskSpecs.every(([, v]) => !/sRGB/.test(v) && /600 DPI/.test(v)), `no sRGB on a mask: ${JSON.stringify(maskSpecs)}`);
+      assert.strictEqual(maskSpecs.length, 1, `a spec line per mask: ${JSON.stringify(specs)}`);
+      // (A letterhead's mask is made at 600 ppi lowered to the phone canvas limit of 16 million pixels: about 407 ppi on A4, so a range, not a fixed 600.)
+      const maskDpi = (v) => Number((/(\d+) DPI/.exec(v) || [])[1]);
+      assert.ok(maskSpecs.every(([, v]) => !/sRGB/.test(v) && maskDpi(v) >= 400 && maskDpi(v) <= 600), `no sRGB on a mask: ${JSON.stringify(maskSpecs)}`);
       assert.ok(printSpecs.length >= 1 && printSpecs.every(([, v]) => /sRGB/.test(v)), `the print side keeps sRGB: ${JSON.stringify(printSpecs)}`);
       if (phone) assert.ok(await ap.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'nothing scrolls sideways');
       assert.deepStrictEqual(ap.errors, []);

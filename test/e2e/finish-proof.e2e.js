@@ -1,31 +1,31 @@
 'use strict';
 
-// #306, 3D raised gloss («لمعة بارزة 3D»), stage D1: the gloss on the PROOF, in the browser (public/js/gloss-proof.js, used by
-// public/js/proof-ui.js and public/js/proof-page.js). Guards, in Arabic on a 360 px touch phone and in English on a 1366 px
+// #340 (#306's gloss proof moved onto the finishes of letterheads and folders), the PROOF in the browser (public/js/gloss-proof.js,
+// used by public/js/proof-ui.js and public/js/proof-page.js). Guards, in Arabic on a 360 px touch phone and in English on a 1366 px
 // computer:
-//  - /proof for a card glossed on both sides: one «بروفة اللمعة» group per side with three canvases and their captions; «اللمعة بس»
+//  - /proof for a letterhead of 1,000 with a finish layer: one «بروفة اللمعة» group with three canvases and their captions; «اللمعة بس»
 //    is violet where the mask is black and white elsewhere; «التصميم» has no violet; «اللمعة فوق التصميم» has violet only near or
-//    inside the mask; the three line up (same trim, same size); the summary rows (the choice, the lamination); TWO ticks, each
-//    row 44 px high; «موافق، اطبعوه» with one tick says `proofPage.needOk` and focuses the first empty box, with both it approves
+//    inside the mask; the three line up (same trim, same size); no summary rows (the server sends no `proof.gloss` any more); TWO ticks,
+//    each row 44 px high; «موافق، اطبعوه» with one tick says `proofPage.needOk` and focuses the first empty box, with both it approves
 //    and the server records it;
-//  - /proof for the front only: one group, the back as today;
-//  - a proof without gloss (switch off, or a mug): no gloss group, no gloss class anywhere in the proof, one tick, approval as before;
-//  - the cart: the gloss item's opened proof shows the three views, still ONE tick, and ordering works;
-//  - a card glossed on BOTH sides whose back has NO print, only a gloss border (proof.gloss.bare): the back is drawn after the front
-//    on the cart's proof and on /proof, with its name and size, no mockup and no print-file box, «التصميم» blank paper, «اللمعة بس»
-//    violet at the border only, «اللمعة فوق التصميم» violet near the border only, its check lines start with «الخلف:» / "Back:",
-//    two ticks still needed; a proof with gloss on the front only is unchanged (one figure);
-//  - no sideways scroll at 360, no page errors; a mask address that 404s leaves an empty box (caption kept) and no error.
-// The feature is off unless the server starts with `raisedGloss: true`; masks are made as test/gloss-printer.test.js does (the top
-// half of the print page black).
+//  - two finishes on one side (spot UV above, hot foil gold below) draw ONE group showing the UNION of their masks (the later stages give
+//    each finish its own look);
+//  - a mask address that 404s leaves an empty box (caption kept) and no error;
+//  - a proof without finishes (switch off, a letterhead under 1,000, or a mug with the switch on): no group, no gloss class anywhere in
+//    the proof, one tick, approval as before;
+//  - the cart: the item's opened proof shows the three views, still ONE tick, and ordering works;
+//  - no sideways scroll at 360, no page errors.
+//  REMOVED (#340): the #306 tests of a card glossed on both sides and of a BACK with gloss and no print (proof.gloss.bare): letterheads and
+//  folders have one printed side and the server sends no bare sides any more.
+// The feature is off unless the server starts with `finishes: true`; masks are made as test/finish-printer.test.js does (the top half
+// of the print page black).
 const test = require('node:test');
 const assert = require('node:assert');
 const sharp = require('sharp');
 const { loadPlaywright, startServer } = require('./helpers');
 
 const CUSTOMER = { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' };
-const BOTH = { productId: 'bizcards', color: 'matte', size: '100', options: { gloss: 'both', lamination: 'matte' } };
-const FRONT = { productId: 'bizcards', color: 'matte', size: '100', options: { gloss: 'front', lamination: 'matte' } };
+const FIN = { productId: 'letterhead', color: 'white', size: '1000' };
 const EDITOR = { editor: { objects: [{ type: 'i-text', text: 'Sara' }] } };
 const block = (w, h, c) => sharp({ create: { width: w, height: h, channels: 4, background: c } }).png().toBuffer();
 
@@ -47,11 +47,11 @@ async function makeDesign(base, body, maskOf) {
   const prod = (await (await fetch(`${base}/api/products`)).json()).products.find((p) => p.id === body.productId);
   for (const name of created.files) {
     let data;
-    if (name.startsWith('gloss-')) {
-      const sd = prod.sides.find((s) => s.id === name.replace(/^gloss-/, '').replace(/-print\.png$/, ''));
+    if (name.startsWith('fin-')) {
+      const sd = prod.sides.find((s) => s.id === /^fin-.+-([a-z0-9]+)-print\.png$/.exec(name)[1]);
       const bleed = sd.bleedIn || 0;
-      const w = Math.round(((sd.printWidthIn || sd.printWidthCm / 2.54) + 2 * bleed) * 600);
-      const h = Math.round((((sd.printWidthIn || sd.printWidthCm / 2.54) * sd.printArea.h) / sd.printArea.w + 2 * bleed) * 600);
+      const w = Math.round(((sd.printWidthIn || sd.printWidthCm / 2.54) + 2 * bleed) * 100); // (100 ppi: the server only needs the page's shape, test/finishes-340.test.js does the same)
+      const h = Math.round((((sd.printWidthIn || sd.printWidthCm / 2.54) * sd.printArea.h) / sd.printArea.w + 2 * bleed) * 100); // (100 ppi: the server only needs the page's shape, test/finishes-340.test.js does the same)
       data = maskOf ? await maskOf(name, w, h, bleed) : await sharp({ create: { width: w, height: h, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
         .composite([{ input: await block(w, Math.round(h / 2), { r: 0, g: 0, b: 0, alpha: 1 }), left: 0, top: 0 }]).png().toBuffer();
     } else if (name.endsWith('.svg')) data = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>');
@@ -63,7 +63,7 @@ async function makeDesign(base, body, maskOf) {
   assert.strictEqual(done.status, 200, await done.clone().text());
   return done.json();
 }
-const bothSides = { front: EDITOR, back: EDITOR, 'gloss-front': EDITOR, 'gloss-back': EDITOR };
+const finSides = { front: EDITOR, 'fin-spotuv-front': { parts: 1 } };
 
 /**
  * An ordered design whose proof the shop has sent: reopened, then approved from Review, which sends the customer the proof link
@@ -113,29 +113,26 @@ const WORDS = {
 };
 
 for (const lang of ['ar', 'en']) {
-  test(`/proof (${lang === 'ar' ? 'Arabic, 360 px touch' : 'English, 1366 px'}): gloss on both sides, three views each, the rows, two ticks`, { timeout: 240000 }, async () => {
+  test(`/proof (${lang === 'ar' ? 'Arabic, 360 px touch' : 'English, 1366 px'}): a letterhead with a finish layer, three views, no summary rows, two ticks`, { timeout: 240000 }, async () => {
     const { chromium } = loadPlaywright();
-    const env = await boot({ raisedGloss: true, requireApproval: false });
+    const env = await boot({ finishes: true, requireApproval: false });
     const browser = await chromium.launch();
     const w = WORDS[lang];
     try {
-      const sent = await sentProof(env, { ...BOTH, sides: bothSides });
+      const sent = await sentProof(env, { ...FIN, sides: finSides });
       const ctx = await context(browser, lang);
       const page = await openProof(ctx, env.srv.base, sent.token);
 
-      // Two sides, stacked in one column, each with its name above the group and the group's title.
-      assert.strictEqual(await page.locator('.gloss-proof').count(), 2);
-      assert.strictEqual(await page.locator('.gloss-side-name').count(), 2);
-      assert.deepStrictEqual(await page.locator('.gloss-proof-title').allTextContents(), [w.title, w.title]);
-      const boxes = await page.locator('.proof-side').evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return { l: Math.round(r.left), top: r.top, w: Math.round(r.width) }; }));
-      assert.strictEqual(boxes.length, 2);
-      assert.strictEqual(boxes[0].l, boxes[1].l, 'one column');
-      assert.ok(boxes[1].top > boxes[0].top);
+      // One side, one group, with its name above the group and the group's title.
+      assert.strictEqual(await page.locator('.gloss-proof').count(), 1);
+      assert.strictEqual(await page.locator('.gloss-side-name').count(), 1);
+      assert.deepStrictEqual(await page.locator('.gloss-proof-title').allTextContents(), [w.title]);
+      assert.strictEqual(await page.locator('.proof-side').count(), 1);
       const nameAbove = await page.locator('.proof-side').first().evaluate((f) => f.querySelector('.gloss-side-name').getBoundingClientRect().bottom <= f.querySelector('.proof-pics').getBoundingClientRect().top + 1);
       assert.ok(nameAbove, "the side's name is above its pictures and group");
 
       // Three canvases per group, with their captions, in this order; each named for screen readers with the side.
-      for (let g = 0; g < 2; g++) {
+      for (let g = 0; g < 1; g++) {
         const group = page.locator('.gloss-proof').nth(g);
         assert.deepStrictEqual(await group.locator('.proof-cap').allTextContents(), [w.art, w.only, w.over]);
         assert.strictEqual(await group.locator('canvas[role="img"]').count(), 3);
@@ -166,7 +163,7 @@ for (const lang of ['ar', 'en']) {
         }
         return o;
       }, [g, view]);
-      for (let g = 0; g < 2; g++) {
+      for (let g = 0; g < 1; g++) {
         const art = await read(g, 'art');
         assert.strictEqual(art.top.violet + art.bottom.violet, 0, 'no violet in the artwork view');
         const only = await read(g, 'only');
@@ -179,11 +176,9 @@ for (const lang of ['ar', 'en']) {
         assert.ok(over.top.violet < only.top.violet * 0.6, 'hatched, not solid');
       }
 
-      // Summary rows: the choice and the lamination (and no gloss word in the "Printing" row).
+      // No summary rows any more (#340: the server sends no proof.gloss), and no gloss word in the "Printing" row.
       const spec = await page.locator('.proof-spec > div').evaluateAll((els) => els.map((e) => [e.querySelector('dt').textContent, e.querySelector('dd').textContent.trim()]));
-      assert.ok(spec.some(([k, v]) => k === w.gloss && v === w.both), JSON.stringify(spec));
-      assert.ok(spec.some(([k, v]) => k === w.lamRow && v === w.lam), JSON.stringify(spec));
-      assert.ok(spec.every(([k, v]) => !/spot|UV/i.test(k + v)), 'no spot-uv process row');
+      assert.ok(spec.every(([k, v]) => k !== w.gloss && k !== w.lamRow && !/spot|UV/i.test(k + v)), JSON.stringify(spec));
 
       // Two ticks, 44 px high; approving needs both.
       assert.strictEqual(await page.locator('.approve-check input[type=checkbox]').count(), 2);
@@ -215,54 +210,75 @@ for (const lang of ['ar', 'en']) {
   });
 }
 
-test('/proof: front only has one group (front) and the back as today; a mask that 404s leaves an empty box and no error', { timeout: 240000 }, async () => {
+test('/proof: two finishes on one side draw one group with the union of their masks; a mask that 404s leaves an empty box and no error', { timeout: 240000 }, async () => {
   const { chromium } = loadPlaywright();
-  const env = await boot({ raisedGloss: true, requireApproval: false });
+  const env = await boot({ finishes: true, requireApproval: false });
   const browser = await chromium.launch();
   try {
-    const sent = await sentProof(env, { ...FRONT, sides: { front: EDITOR, back: EDITOR, 'gloss-front': EDITOR } });
+    // spot UV: the top half of the print page; hot foil gold: the bottom half.
+    const halves = async (name, w, h) => {
+      const clear = { r: 0, g: 0, b: 0, alpha: 0 };
+      const top = name.startsWith('fin-spotuv');
+      return sharp({ create: { width: w, height: h, channels: 4, background: clear } }).composite([{ input: await block(w, Math.round(h / 2), { r: 0, g: 0, b: 0, alpha: 1 }), left: 0, top: top ? 0 : Math.round(h / 2) }]).png().toBuffer();
+    };
+    const sent = await sentProof(env, { ...FIN, sides: { front: EDITOR, 'fin-spotuv-front': { parts: 1 }, 'fin-hotfoil-gold-front': { parts: 1 } } }, halves);
     const ctx = await context(browser, 'en');
     const page = await openProof(ctx, env.srv.base, sent.token);
-    assert.strictEqual(await page.locator('.gloss-proof').count(), 1);
-    assert.strictEqual(await page.locator('.proof-side').count(), 2);
-    assert.strictEqual(await page.locator('.proof-side').nth(1).locator('.gloss-proof, .gloss-side-name').count(), 0, 'the back has no gloss group');
-    assert.strictEqual(await page.locator('.proof-side').nth(0).locator('.gloss-proof').count(), 1);
-    const spec = await page.locator('.proof-spec').textContent();
-    assert.match(spec, /Front/);
+    assert.strictEqual(await page.locator('.gloss-proof').count(), 1, 'one group for the side');
+    assert.strictEqual(await page.locator('.proof-side').count(), 1);
+    const masks = await page.locator('.gloss-proof').getAttribute('data-gp-mask');
+    assert.strictEqual(JSON.parse(masks).length, 2, 'both masks are in the group');
+    const only = await page.locator('canvas[data-gp-view="only"]').evaluate((c) => {
+      const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let top = 0; let bottom = 0;
+      for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) { const i = (y * c.width + x) * 4; if (Math.abs(d[i] - 107) < 40 && Math.abs(d[i + 1] - 47) < 40 && Math.abs(d[i + 2] - 179) < 40) { if (y < c.height * 0.4) top++; else if (y >= c.height * 0.6) bottom++; } }
+      return { top, bottom, area: c.width * c.height * 0.4 };
+    });
+    assert.ok(only.top > only.area * 0.9 && only.bottom > only.area * 0.9, `violet in both halves: ${JSON.stringify(only)}`);
     assert.deepStrictEqual(page.errors, []);
 
-    // The mask's address answers 404: the views keep their captions and show an empty box; nothing throws.
+    // The first mask's address answers 404: the views keep their captions; the other mask still draws; nothing throws.
     const ctx2 = await context(browser, 'en');
     const p2 = await ctx2.newPage();
     p2.errors = [];
     p2.on('pageerror', (e) => p2.errors.push(String(e)));
-    await p2.route(/gloss-front-proof/, (r) => r.fulfill({ status: 404, body: 'gone' }));
+    await p2.route(/fin-spotuv-front-proof/, (r) => r.fulfill({ status: 404, body: 'gone' }));
     await p2.goto(`${env.srv.base}/proof?t=${sent.token}`);
     await p2.waitForSelector('.gloss-proof');
-    // The artwork view still draws; «Gloss only» and «Gloss over the artwork» need the mask, so they stay empty.
-    await p2.waitForFunction(() => document.querySelector('canvas[data-gp-view="art"]').dataset.gpDrawn);
-    await p2.waitForFunction(() => document.querySelector('canvas[data-gp-view="only"]').hidden && document.querySelector('canvas[data-gp-view="over"]').hidden);
+    await p2.waitForFunction(() => document.querySelector('canvas[data-gp-view="only"]').dataset.gpDrawn);
     assert.deepStrictEqual(await p2.locator('.gloss-proof .proof-cap').allTextContents(), ['Artwork', 'Gloss only', 'Gloss over the artwork']);
-    assert.strictEqual(await p2.locator('.gloss-box').count(), 3, 'three boxes');
-    assert.ok((await p2.locator('.gloss-box').evaluateAll((bs) => bs.every((b) => b.clientHeight > 100))), 'the boxes keep their size');
     assert.deepStrictEqual(p2.errors, []);
+    // Both masks 404: the artwork view still draws; the two views that need a mask stay empty.
+    const ctx3 = await context(browser, 'en');
+    const p3 = await ctx3.newPage();
+    p3.errors = [];
+    p3.on('pageerror', (e) => p3.errors.push(String(e)));
+    await p3.route(/fin-[a-z-]+-front-proof/, (r) => r.fulfill({ status: 404, body: 'gone' }));
+    await p3.goto(`${env.srv.base}/proof?t=${sent.token}`);
+    await p3.waitForSelector('.gloss-proof');
+    await p3.waitForFunction(() => document.querySelector('canvas[data-gp-view="art"]').dataset.gpDrawn);
+    await p3.waitForFunction(() => document.querySelector('canvas[data-gp-view="only"]').hidden && document.querySelector('canvas[data-gp-view="over"]').hidden);
+    assert.strictEqual(await p3.locator('.gloss-box').count(), 3, 'three boxes');
+    assert.ok((await p3.locator('.gloss-box').evaluateAll((bs) => bs.every((b) => b.clientHeight > 100))), 'the boxes keep their size');
+    assert.deepStrictEqual(p3.errors, []);
     await ctx.close();
     await ctx2.close();
+    await ctx3.close();
   } finally {
     await browser.close();
     await env.srv.close();
   }
 });
 
-test('/proof without gloss (switch off, and a mug with the switch on): no gloss group, no gloss class, one tick, approval as before', { timeout: 240000 }, async () => {
+test('/proof without finishes (switch off, a letterhead under 1,000 with the switch on, and a mug with the switch on): no gloss group, no gloss class, one tick, approval as before', { timeout: 240000 }, async () => {
   const { chromium } = loadPlaywright();
   const off = await boot({ requireApproval: false });
-  const on = await boot({ raisedGloss: true, requireApproval: false });
+  const on = await boot({ finishes: true, requireApproval: false });
   const browser = await chromium.launch();
   try {
     const cases = [
-      [off, { productId: 'bizcards', color: 'matte', size: '100', options: { lamination: 'matte' }, sides: { front: EDITOR } }],
-      [on, { productId: 'bizcards', color: 'matte', size: '100', options: { lamination: 'matte' }, sides: { front: EDITOR } }],
+      [off, { productId: 'letterhead', color: 'white', size: '500', sides: { front: EDITOR } }],
+      [on, { productId: 'letterhead', color: 'white', size: '500', sides: { front: EDITOR } }],
       [on, { productId: 'mug', color: 'white', size: '11oz', sides: { front: EDITOR } }],
     ];
     for (const [env, body] of cases) {
@@ -292,12 +308,12 @@ test('/proof without gloss (switch off, and a mug with the switch on): no gloss 
 });
 
 for (const lang of ['ar', 'en']) {
-  test(`cart (${lang === 'ar' ? 'Arabic, 360 px touch' : 'English, 1366 px'}): the gloss item's opened proof shows the three views, one tick, ordering works`, { timeout: 240000 }, async () => {
+  test(`cart (${lang === 'ar' ? 'Arabic, 360 px touch' : 'English, 1366 px'}): the finish item's opened proof shows the three views, one tick, ordering works`, { timeout: 240000 }, async () => {
     const { chromium } = loadPlaywright();
-    const env = await boot({ raisedGloss: true });
+    const env = await boot({ finishes: true });
     const browser = await chromium.launch();
     try {
-      const d = await makeDesign(env.srv.base, { ...BOTH, sides: bothSides });
+      const d = await makeDesign(env.srv.base, { ...FIN, sides: finSides });
       const item = { designId: d.id, productId: d.productId, productName: d.productName, colorName: d.color.name, sizeLabel: d.size.label, sides: d.sides.map((s) => s.name), price: d.price, previewUrl: d.previewUrl, addedAt: new Date().toISOString() };
       const ctx = await context(browser, lang);
       const page = await ctx.newPage();
@@ -309,13 +325,11 @@ for (const lang of ['ar', 'en']) {
       await page.waitForSelector('[data-proof-for] .proof-line', { timeout: 60000 });
       assert.strictEqual(await page.locator('.gloss-proof').count(), 0, 'folded away until opened');
       await page.click('#tog-0');
-      await page.waitForFunction(() => document.querySelectorAll('.gloss-proof canvas[data-gp-drawn]').length === 6, null, { timeout: 30000 });
-      assert.strictEqual(await page.locator('.gloss-proof').count(), 2);
+      await page.waitForFunction(() => document.querySelectorAll('.gloss-proof canvas[data-gp-drawn]').length === 3, null, { timeout: 30000 });
+      assert.strictEqual(await page.locator('.gloss-proof').count(), 1);
       assert.deepStrictEqual(await page.locator('.gloss-proof').first().locator('.proof-cap').allTextContents(), [WORDS[lang].art, WORDS[lang].only, WORDS[lang].over]);
       assert.strictEqual(await page.locator('#ok2').count(), 0, 'no second tick in the cart');
       assert.strictEqual(await page.locator('#proof-ok-box').count(), 1, 'the cart keeps its one tick');
-      const spec = await page.locator('.proof-spec').first().textContent();
-      assert.ok(spec.includes(WORDS[lang].both) && spec.includes(WORDS[lang].lam), spec);
       if (lang === 'ar') assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, 'no sideways scroll');
       await page.check('#proof-ok-box');
       await page.fill('#name', 'Mona Ali');
@@ -336,141 +350,3 @@ for (const lang of ['ar', 'en']) {
   });
 }
 
-// ---------- a side with gloss and NO print (#306, point 12: every glossed side shows its three views) ----------
-// The back has only a gloss border: black strips 0.4 in wide along the edges of the print page (bleed included), nothing else.
-const borderMask = async (name, w, h) => {
-  const clear = { r: 0, g: 0, b: 0, alpha: 0 };
-  const black = { r: 0, g: 0, b: 0, alpha: 1 };
-  if (!name.startsWith('gloss-back')) return sharp({ create: { width: w, height: h, channels: 4, background: clear } }).composite([{ input: await block(w, Math.round(h / 2), black), left: 0, top: 0 }]).png().toBuffer();
-  const t = 240;
-  return sharp({ create: { width: w, height: h, channels: 4, background: clear } }).composite([
-    { input: await block(w, t, black), left: 0, top: 0 }, { input: await block(w, t, black), left: 0, top: h - t },
-    { input: await block(t, h, black), left: 0, top: 0 }, { input: await block(t, h, black), left: w - t, top: 0 },
-  ]).png().toBuffer();
-};
-const COVER = { id: 'glossCover', level: 'warn', side: 'back', params: { percent: 42 } };
-const BARE_BODY = { ...BOTH, sides: { front: EDITOR, 'gloss-front': EDITOR, 'gloss-back': EDITOR }, clientChecks: [COVER] };
-const BARE_WORDS = {
-  // (The card's trim, 3.54 x 2.16 in, as the proof writes it: 'proof.size.cm', its numbers through POD.num.)
-  ar: { back: 'الخلف', size: /^٩ × ٥٫٥ سم$/, cover: /^الخلف: لمعة كتير/ },
-  en: { back: 'Back', size: /^9 × 5\.5 cm$/, cover: /^Back: A lot of gloss/ },
-};
-
-/** What a page shows for the card with a bare back; one list of asserts for the cart's proof and for /proof. */
-async function assertBare(page, lang, where) {
-  const w = WORDS[lang];
-  const b = BARE_WORDS[lang];
-  const figs = page.locator('.proof-side');
-  assert.strictEqual(await figs.count(), 2, `${where}: the front and the bare back`);
-  assert.strictEqual(await page.locator('.gloss-proof').count(), 2, `${where}: a group for each`);
-  const back = figs.nth(1);
-  assert.ok((await figs.nth(0).boundingBox()).y < (await back.boundingBox()).y, `${where}: the back is after the front`);
-  assert.strictEqual(await back.locator('.gloss-proof').getAttribute('data-gp-bare'), '1', `${where}: marked bare`);
-  assert.strictEqual(await figs.nth(0).locator('.gloss-proof').getAttribute('data-gp-bare'), null, `${where}: the front is not`);
-  assert.strictEqual(await back.locator('.gloss-side-name').textContent(), b.back, `${where}: name above`);
-  assert.ok(await back.evaluate((f) => f.querySelector('.gloss-side-name').getBoundingClientRect().bottom <= f.querySelector('.gloss-proof').getBoundingClientRect().top + 1), `${where}: the name is above the group`);
-  assert.strictEqual(await back.locator('figcaption strong').textContent(), b.back, `${where}: figcaption name`);
-  assert.match(await back.locator('figcaption .proof-dim').textContent(), b.size, `${where}: the size`);
-  assert.strictEqual(await back.locator('.proof-mock, .proof-art-box, .proof-art, .proof-bg-btn, img').count(), 0, `${where}: no mockup and no print-file box`);
-  assert.deepStrictEqual(await back.locator('.gloss-proof .proof-cap').allTextContents(), [w.art, w.only, w.over], `${where}: three views`);
-  // Pixels of the back's views: the middle 30-70 % (nothing there) and a strip of the left edge (the border).
-  const read = (view) => back.locator(`canvas[data-gp-view="${view}"]`).evaluate((c) => {
-    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
-    const o = { mid: { violet: 0, white: 0, n: 0 }, edge: { violet: 0, white: 0, n: 0 }, other: 0, W: c.width, H: c.height, hidden: c.hidden };
-    for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
-      const i = (y * c.width + x) * 4;
-      const part = x > c.width * 0.3 && x < c.width * 0.7 && y > c.height * 0.3 && y < c.height * 0.7 ? o.mid : x < c.width * 0.04 && y > c.height * 0.3 && y < c.height * 0.7 ? o.edge : null;
-      const violet = Math.abs(d[i] - 107) < 40 && Math.abs(d[i + 1] - 47) < 40 && Math.abs(d[i + 2] - 179) < 40;
-      const white = d[i] > 245 && d[i + 1] > 245 && d[i + 2] > 245;
-      if (!white) o.other++;
-      if (!part) continue;
-      part.n++;
-      if (violet) part.violet++;
-      if (white) part.white++;
-    }
-    return o;
-  });
-  const art = await read('art');
-  assert.strictEqual(art.hidden, false, `${where}: «${w.art}» is drawn`);
-  assert.strictEqual(art.other, 0, `${where}: «${w.art}» is blank paper: ${JSON.stringify(art)}`);
-  const only = await read('only');
-  assert.ok(only.edge.violet > only.edge.n * 0.9, `${where}: violet at the border: ${JSON.stringify(only)}`);
-  assert.ok(only.mid.white === only.mid.n, `${where}: white elsewhere: ${JSON.stringify(only)}`);
-  const over = await read('over');
-  assert.ok(over.edge.violet > 5, `${where}: the tint near the border: ${JSON.stringify(over)}`);
-  assert.strictEqual(over.mid.violet, 0, `${where}: no violet away from the border: ${JSON.stringify(over)}`);
-  assert.ok(over.mid.white === over.mid.n, `${where}: blank paper under the tint: ${JSON.stringify(over)}`);
-  assert.deepStrictEqual([art.W, art.H], [only.W, only.H], `${where}: the three line up`);
-  // Its check lines start with the side's name.
-  const lines = (await page.locator('.pf-box li').allTextContents()).map((x) => x.replace(/[\u200e\u200f\u2066-\u2069]/g, '').replace(/\s+/g, ' ').trim());
-  assert.ok(lines.some((l) => b.cover.test(l)), `${where}: the back's coverage line starts with «${b.back}:»: ${JSON.stringify(lines)}`);
-}
-
-for (const lang of ['ar', 'en']) {
-  test(`/proof (${lang === 'ar' ? 'Arabic, 360 px touch' : 'English, 1366 px'}): a back with gloss and NO print is drawn too; a front-only proof is unchanged`, { timeout: 240000 }, async () => {
-    const { chromium } = loadPlaywright();
-    const env = await boot({ raisedGloss: true, requireApproval: false });
-    const browser = await chromium.launch();
-    try {
-      const design = await makeDesign(env.srv.base, BARE_BODY, borderMask);
-      const proofJson = await (await fetch(`${env.srv.base}/api/designs/${design.id}/proof`)).json();
-      assert.deepStrictEqual(proofJson.sides.map((s) => s.id), ['front'], 'the back has no print');
-      assert.deepStrictEqual((proofJson.gloss.bare || []).map((s) => s.id), ['back'], 'and is in gloss.bare');
-      const sent = await sentProof(env, BARE_BODY, borderMask);
-      const ctx = await context(browser, lang);
-      const page = await openProof(ctx, env.srv.base, sent.token);
-      await assertBare(page, lang, '/proof');
-      // Both ticks are still needed.
-      assert.strictEqual(await page.locator('.approve-check input[type=checkbox]').count(), 2);
-      await page.check('#ok');
-      await page.click('[data-act="approve"]');
-      assert.strictEqual(await page.textContent('#form-err'), await page.evaluate(() => POD.t('proofPage.needOk')), 'one tick is not enough');
-      assert.strictEqual(await page.evaluate(() => document.activeElement.id), 'ok2');
-      if (lang === 'ar') assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, 'no sideways scroll');
-      assert.deepStrictEqual(page.errors, []);
-      await ctx.close();
-
-      // Gloss on the front only (the back is not printed either): one figure, one group, as before.
-      const front = await sentProof(env, { ...FRONT, sides: { front: EDITOR, 'gloss-front': EDITOR } });
-      const ctx2 = await context(browser, lang);
-      const p2 = await openProof(ctx2, env.srv.base, front.token);
-      assert.strictEqual(await p2.locator('.proof-side').count(), 1);
-      assert.strictEqual(await p2.locator('.gloss-proof').count(), 1);
-      assert.strictEqual(await p2.locator('.gloss-proof[data-gp-bare]').count(), 0);
-      assert.deepStrictEqual(p2.errors, []);
-      await ctx2.close();
-    } finally {
-      await browser.close();
-      await env.srv.close();
-    }
-  });
-
-  test(`cart (${lang === 'ar' ? 'Arabic, 360 px touch' : 'English, 1366 px'}): the opened proof draws a back with gloss and NO print`, { timeout: 240000 }, async () => {
-    const { chromium } = loadPlaywright();
-    const env = await boot({ raisedGloss: true });
-    const browser = await chromium.launch();
-    try {
-      const d = await makeDesign(env.srv.base, BARE_BODY, borderMask);
-      const item = { designId: d.id, productId: d.productId, productName: d.productName, colorName: d.color.name, sizeLabel: d.size.label, sides: d.sides.map((s) => s.name), price: d.price, previewUrl: d.previewUrl, addedAt: new Date().toISOString() };
-      const ctx = await context(browser, lang);
-      const page = await ctx.newPage();
-      const errors = [];
-      page.on('pageerror', (e) => errors.push(String(e)));
-      await page.goto(`${env.srv.base}/cart`);
-      await page.evaluate((list) => POD.setCart(list), [item]);
-      await page.goto(`${env.srv.base}/cart`);
-      await page.waitForSelector('[data-proof-for] .proof-line', { timeout: 60000 });
-      await page.click('#tog-0');
-      await page.waitForFunction(() => document.querySelectorAll('.gloss-proof canvas[data-gp-drawn]').length === 6, null, { timeout: 30000 });
-      await assertBare(page, lang, 'cart');
-      assert.strictEqual(await page.locator('#ok2').count(), 0, 'no second tick in the cart');
-      assert.strictEqual(await page.locator('#proof-ok-box').count(), 1, 'the cart keeps its one tick');
-      if (lang === 'ar') assert.ok((await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)) <= 0, 'no sideways scroll');
-      assert.deepStrictEqual(errors, []);
-      await ctx.close();
-    } finally {
-      await browser.close();
-      await env.srv.close();
-    }
-  });
-}
