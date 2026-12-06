@@ -23,6 +23,7 @@ async function open(browser, o) {
   const h = o.h || (w < 500 ? 780 : 768);
   const ctx = await browser.newContext({ bypassCSP: true, viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: w < 500, isMobile: w < 500, locale: lang === 'ar' ? 'ar-EG' : 'en-US', timezoneId: 'Africa/Cairo' });
   await ctx.addInitScript((l) => { try { localStorage.setItem('pod-lang', l); localStorage.setItem('lang', l); } catch (e) { /* private mode */ } }, lang);
+  await ctx.addInitScript(() => { const si = window.setInterval.bind(window); window.__iv = []; window.setInterval = (...a) => { const id = si(...a); window.__iv.push(id); return id; }; });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(new Date('2026-12-08T08:30:00.000Z'));
   page.errors = []; page.bad = []; page.lang = lang; page.role = role; page.w = w; page.h = h;
@@ -61,12 +62,12 @@ async function tab(page, id) {
 }
 /** Stops the page's own timers (its polling would draw the screens again and take the parts away). */
 async function freeze(page) {
-  await page.evaluate(() => { const top = setTimeout(() => {}, 0); for (let i = 0; i <= top + 50; i++) { clearInterval(i); } });
+  await page.evaluate(() => { (window.__iv || []).forEach((id) => clearInterval(id)); });
 }
 async function inject(page) {
   await page.addStyleTag({ path: path.join(HERE, 'wb.css') });
   for (const f of ['wb-words.js', 'wb-parts.js']) await page.addScriptTag({ path: path.join(HERE, f) });
-  await page.evaluate(() => window.WB.init());
+  await page.evaluate((d) => { window.WB.setData(d); window.WB.init(); }, { JOBS: DATA.JOBS, STATE: DATA.STATE, HOUSES: DATA.HOUSES });
 }
 
 // ---------- the checks ----------
@@ -129,11 +130,27 @@ async function check(page, o = {}) {
   if (errs.length) res.fails.push('console: ' + errs.join(' | ') + ((page.bad || []).length ? ' [' + page.bad.join(' | ') + ']' : ''));
   return res.fails;
 }
+/** Amber and red text only in the two ink tokens (ds.md section 0): any other amber-ish or red-ish text colour in the mock's parts fails. */
+async function colourRule(page) {
+  return page.evaluate(() => {
+    const fails = []; const seen = new Set();
+    for (const root of document.querySelectorAll('[data-d]')) for (const el of [root, ...root.querySelectorAll('*')]) {
+      if (seen.has(el)) continue; seen.add(el);
+      if (![...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim())) continue;
+      const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(getComputedStyle(el).color); if (!m) continue;
+      const [r, g, b] = [+m[1], +m[2], +m[3]];
+      const amber = r > 120 && g > 70 && b < 70 && r - b > 80 && g > b + 40; const red = r > 120 && g < 80 && b < 80;
+      const ok = (r === 107 && g === 74 && b === 0) || (r === 155 && g === 28 && b === 18);
+      if ((amber || red) && !ok) fails.push('amber/red text not in its ink token: rgb(' + r + ',' + g + ',' + b + ') “' + (el.textContent || '').trim().slice(0, 25) + '”');
+    }
+    return fails;
+  });
+}
 let failed = 0;
 /** The checks, then the picture. o: { fullPage, clip, need, skipCheck, maxH }. */
 async function save(page, name, o = {}) {
   await page.waitForTimeout(250);
-  const fails = o.skipCheck ? [] : await check(page, o);
+  const fails = o.skipCheck ? [] : [...(await check(page, o)), ...(await colourRule(page))];
   fs.mkdirSync(IMG, { recursive: true });
   const buf = await page.screenshot(Object.assign({ type: 'png', fullPage: !!o.fullPage }, o.clip ? { clip: o.clip } : {}));
   fs.writeFileSync(path.join(IMG, name + '.png'), buf);
