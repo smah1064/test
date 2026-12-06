@@ -47,6 +47,7 @@
     mgmt: { k: 'mgmt', n: 'الإدارة', ini: 'ا', job: '', c: null, login: true, prot: true },
     manal: { k: 'manal', n: 'منال', ini: 'م', job: 'مصممة', c: 'part', login: false, left: '2026-11-30' }
   };
+  function plDays(n) { return T('hr.days.' + (n === 1 ? 'one' : n === 2 ? 'two' : n <= 10 ? 'few' : 'many'), { n: num(n) }); }
   function kindWord(k) { return T('hr.lv.' + k); }
   function ctag(p) { return p.c ? '<span class="na-tag">' + T('hr.contract.' + p.c) + '</span>' : ''; }
   function loginTag(p, always) { return p.login ? (always ? '<span class="na-tag">' + T('hr.row.login') + '</span>' : '') : '<span class="na-tag">' + T('hr.row.noLogin') + '</span>'; }
@@ -147,19 +148,19 @@
   }
   function leaveRow(kind, from, to, days, st) {
     var tag = { wait: 'amber', ok: 'green', no: 'red', undone: '' }[st];
-    return '<div class="hr-lv-row"><div><b>' + T('hr.ap.card', { kind: kindWord(kind), from: rng(from, to)[0], to: rng(from, to)[1], days: pl('hr.lv.count', days) }) + '</b></div><span class="na-tag ' + tag + '">' + T('hr.lv.st.' + st) + '</span></div>';
+    return '<div class="hr-lv-row"><div><b>' + T(kind === 'off' ? 'hr.ap.cardOff' : 'hr.ap.card', { kind: kindWord(kind), from: rng(from, to)[0], to: rng(from, to)[1], days: pl('hr.lv.count', days) }) + '</b></div><span class="na-tag ' + tag + '">' + T('hr.lv.st.' + st) + '</span></div>';
   }
   function cardLeaveFull(p) {
     var nums = '<div class="na-nums three">' +
-      '<div class="na-num"><b>' + num(9) + '</b><span>' + T('hr.lv.annual') + '</span><small>' + T('hr.lv.left', { n: num(9), total: num(12) }) + '</small></div>' +
-      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.sick') + '</span><small>' + T('hr.lv.takenOnly', { n: num(0) }) + '</small></div>' +
-      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.casual') + '</span><small>' + T('hr.lv.takenOnly', { n: num(0) }) + '</small></div></div>';
+      '<div class="na-num"><b>' + num(11) + '</b><span>' + T('hr.lv.annual') + '</span><small>' + T('hr.lv.left', { n: num(11), total: num(14) }) + '</small></div>' +
+      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.sick') + '</span><small>' + T('hr.lv.takenOnly', { d: plDays(0) }) + '</small></div>' +
+      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.casual') + '</span><small>' + T('hr.lv.takenOnly', { d: plDays(0) }) + '</small></div></div>';
     return card(T('hr.lv.title'), nums + '<div class="hr-lv">' + leaveRow('annual', '2026-12-13', '2026-12-17', 5, 'wait') + leaveRow('annual', '2026-11-08', '2026-11-10', 3, 'ok') + '</div>');
   }
   function cardLeaveDaily(p) {
-    var nums = '<div class="na-nums one"><div class="na-num"><span>' + T('hr.lv.takenOnly', { n: num(3) }) + '</span></div></div>';
+    var nums = '<div class="na-nums one"><div class="na-num"><span>' + T('hr.lv.takenOnly', { d: plDays(3) }) + '</span></div></div>';
     return card(T('hr.lv.title'), nums + '<p class="hint">' + T('hr.lv.dailyNote') + '</p><div class="hr-lv">' +
-      leaveRow('casual', '2026-12-08', '2026-12-09', 2, 'ok') + leaveRow('annual', '2026-10-18', '2026-10-19', 2, 'ok') + '</div>' +
+      leaveRow('off', '2026-12-08', '2026-12-09', 2, 'ok') + leaveRow('off', '2026-10-18', '2026-10-19', 2, 'ok') + '</div>' +
       '<button type="button" class="btn">' + T('hr.lv.record') + '</button>');
   }
   function leaveBtnFor() { return ''; }
@@ -177,7 +178,7 @@
   // recording leave for someone with no login
   function recordForm() {
     var body = '<form class="na-form hr-form" onsubmit="return false"><p class="na-note">' + T('hr.lv.recordNote') + '</p>' +
-      '<div class="na-card">' + radios('hrk', T('hr.lv.kind'), ['annual', 'sick', 'casual'].map(function (k) { return [k, kindWord(k)]; }), 'annual') +
+      '<div class="na-card"><p class="na-note" style="margin:0">' + T('hr.lv.offNote') + '</p>' +
       '<div class="hr-two">' + date(T('hr.lv.from'), '2026-12-20') + date(T('hr.lv.to'), '2026-12-22') + '</div>' +
       '<p class="na-note ok" role="status">' + pl('hr.lv.count', 3) + '</p></div>' +
       '<div class="na-card"><label>' + T('hr.lv.reason') + '<textarea rows="3"></textarea></label><p class="hint">' + T('hr.lv.reasonHint') + '</p></div></form>';
@@ -211,9 +212,9 @@
   function ownLeave(friday) {
     var from = friday ? '2026-12-24' : '2026-12-13', to = friday ? '2026-12-27' : '2026-12-17', n = friday ? 3 : 5;
     var nums = '<div class="na-nums three">' +
-      '<div class="na-num"><b>' + num(9) + '</b><span>' + T('hr.lv.annual') + '</span><small>' + T('hr.lv.left', { n: num(9), total: num(12) }) + '</small></div>' +
-      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.sick') + '</span><small>' + T('hr.lv.takenOnly', { n: num(0) }) + '</small></div>' +
-      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.casual') + '</span><small>' + T('hr.lv.takenOnly', { n: num(0) }) + '</small></div></div>';
+      '<div class="na-num"><b>' + num(11) + '</b><span>' + T('hr.lv.annual') + '</span><small>' + T('hr.lv.left', { n: num(11), total: num(14) }) + '</small></div>' +
+      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.sick') + '</span><small>' + T('hr.lv.takenOnly', { d: plDays(0) }) + '</small></div>' +
+      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.casual') + '</span><small>' + T('hr.lv.takenOnly', { d: plDays(0) }) + '</small></div></div>';
     var form = '<form class="na-form hr-form" onsubmit="return false"><div class="na-card"><h3>' + T('hr.lv.ask') + '</h3>' +
       radios('hrk', T('hr.lv.kind'), ['annual', 'sick', 'casual'].map(function (k) { return [k, kindWord(k)]; }), 'annual') +
       '<div class="hr-two">' + date(T('hr.lv.from'), from) + date(T('hr.lv.to'), to) + '</div>' +
@@ -225,9 +226,9 @@
   }
   function ownLeaveOverlap() {
     var nums = '<div class="na-nums three">' +
-      '<div class="na-num"><b>' + num(9) + '</b><span>' + T('hr.lv.annual') + '</span><small>' + T('hr.lv.left', { n: num(9), total: num(12) }) + '</small></div>' +
-      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.sick') + '</span><small>' + T('hr.lv.takenOnly', { n: num(0) }) + '</small></div>' +
-      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.casual') + '</span><small>' + T('hr.lv.takenOnly', { n: num(0) }) + '</small></div></div>';
+      '<div class="na-num"><b>' + num(11) + '</b><span>' + T('hr.lv.annual') + '</span><small>' + T('hr.lv.left', { n: num(11), total: num(14) }) + '</small></div>' +
+      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.sick') + '</span><small>' + T('hr.lv.takenOnly', { d: plDays(0) }) + '</small></div>' +
+      '<div class="na-num"><b>' + num(0) + '</b><span>' + T('hr.lv.casual') + '</span><small>' + T('hr.lv.takenOnly', { d: plDays(0) }) + '</small></div></div>';
     var form = '<form class="na-form hr-form" onsubmit="return false"><div class="na-card"><h3>' + T('hr.lv.ask') + '</h3>' +
       radios('hrk', T('hr.lv.kind'), ['annual', 'sick', 'casual'].map(function (k) { return [k, kindWord(k)]; }), 'annual') +
       '<div class="hr-two">' + date(T('hr.lv.from'), '2026-12-14') + date(T('hr.lv.to'), '2026-12-15') + '</div>' +
@@ -309,35 +310,42 @@
 
   // ---------- A9: the calendar, phone ----------
   var WK = ['أح', 'اث', 'ثل', 'رب', 'خم', 'جم', 'سب'];
-  function calPhone() {
-    var days = []; for (var i = 6; i <= 12; i++) days.push(i);
-    var offDays = { 6: 1, 7: 1, 8: 2, 9: 2, 10: 1 };
-    var strip = '<div class="na-week" role="listbox" aria-label="' + esc(T('hr.cal.title')) + '">' + days.map(function (d, i) {
-      var iso = '2026-12-' + (d < 10 ? '0' + d : d), dow = new Date(iso + 'T12:00:00Z').getUTCDay();
-      var cnt = offDays[d];
-      return '<button type="button" role="option" class="' + (dow === 5 ? 'shade ' : '') + (d === 6 ? 'today' : '') + '" aria-selected="' + (d === 8) + '" aria-label="' + esc(WD.format(new Date(iso + 'T12:00:00Z')) + ' ' + num(d) + (cnt ? '، ' + (cnt === 1 ? T('hr.cal.off.one') : T('hr.cal.off.two')) : '') + (dow === 5 ? '، ' + T('hr.cal.friday') : '')) + '"><small>' + WK[dow] + '</small><b>' + num(d) + '</b>' + (cnt ? '<span class="dot"></span>' : '') + '</button>';
+  function calPhone(o) {
+    o = o || {};
+    var ym = o.jan ? '2027-01' : '2026-12', first = o.jan ? 3 : 6, chosen = o.jan ? 7 : 8, todayD = o.jan ? 0 : 6;
+    var hols = o.jan ? HOLS['2027-01'] : {};
+    var offDays = o.jan ? {} : { 6: 1, 7: 1, 8: 2, 9: 2, 10: 1 };
+    var days = []; for (var i = first; i < first + 7; i++) days.push(i);
+    var strip = '<div class="na-week" role="listbox" aria-label="' + esc(T('hr.cal.title')) + '">' + days.map(function (d) {
+      var iso = ym + '-' + (d < 10 ? '0' + d : d), dow = new Date(iso + 'T12:00:00Z').getUTCDay();
+      var cnt = offDays[d], hol = hols[d];
+      return '<button type="button" role="option" class="' + (dow === 5 ? 'shade ' : '') + (hol ? 'shade hol ' : '') + (d === todayD ? 'today' : '') + '" aria-selected="' + (d === chosen) + '" aria-label="' + esc(WD.format(new Date(iso + 'T12:00:00Z')) + ' ' + num(d) + (cnt ? '، ' + (cnt === 1 ? T('hr.cal.off.one') : T('hr.cal.off.two')) : '') + (dow === 5 ? '، ' + T('hr.cal.friday') : '') + (hol ? '، ' + T('hr.cal.holiday', { name: hol }) : '')) + '"><small>' + WK[dow] + '</small><b>' + num(d) + '</b>' + (cnt ? '<span class="dot"></span>' : '') + '</button>';
     }).join('') + '</div>';
-    var bar = '<div class="hr-monthbar"><button type="button" class="btn btn-icon" aria-label="' + esc(T('hr.cal.prev')) + '">' + I.right + '</button><b>' + MY.format(new Date('2026-12-08T12:00:00Z')) + '</b><button type="button" class="btn btn-icon" aria-label="' + esc(T('hr.cal.next')) + '">' + I.go + '</button></div>';
+    var bar = '<div class="hr-monthbar"><button type="button" class="btn btn-icon" aria-label="' + esc(T('hr.cal.prev')) + '">' + I.right + '</button><b>' + MY.format(new Date(ym + '-15T12:00:00Z')) + '</b><button type="button" class="btn btn-icon" aria-label="' + esc(T('hr.cal.next')) + '">' + I.go + '</button></div>';
     function prow(p, kind, wait) {
       return '<div class="na-row hr-row' + (wait ? ' hr-wait' : '') + '" style="cursor:default"><span class="na-avatar" aria-hidden="true">' + p.ini + '</span><span class="hr-main"><b><bdi>' + p.n + '</bdi></b><small>' + p.job + '</small></span>' +
-        '<span class="na-tag ' + (wait ? 'amber dashed' : 'blue') + '">' + (wait ? T('hr.lv.st.wait') + '، ' : '') + kindWord(kind) + '</span></div>';
+        '<span class="na-tag ' + (wait ? 'amber dashed' : kind === 'off' ? '' : 'blue') + '">' + (wait ? T('hr.lv.st.wait') + '، ' : '') + kindWord(kind) + '</span></div>';
     }
-    var html = '<div class="hr-tools"><div class="na-toolbar">' + viewChips('cal') + '</div></div>' + bar + strip +
-      '<p class="hr-daytitle">' + WD.format(new Date('2026-12-08T12:00:00Z')) + ' ' + dm('2026-12-08') + '</p>' +
-      '<p class="hr-group">' + T('hr.cal.off.two') + '</p><div class="na-list">' + prow(PP.samir, 'annual') + prow(PP.hassan, 'casual') + '</div>' +
+    var cid = ym + '-0' + chosen;
+    var legend = T('hr.cal.legend').split('، ');
+    var leg = '<ul class="hr-legend" aria-label="' + esc(T('hr.cal.legend')) + '"><li><span class="hr-sw fri"></span>' + legend[5] + '</li><li><span class="hr-sw hol"></span>' + legend[6] + '</li></ul>';
+    var list = o.jan ?
+      '<p class="na-note">' + T('hr.cal.holiday', { name: '<bdi>' + hols[7] + '</bdi>' }) + '</p><div class="na-empty"><b>' + T('hr.cal.none') + '</b></div>' :
+      '<p class="hr-group">' + T('hr.cal.off.two') + '</p><div class="na-list">' + prow(PP.samir, 'annual') + prow(PP.hassan, 'off') + '</div>' +
       '<p class="hr-group">' + T('hr.cal.waiting') + ' (' + num(1) + ')</p><div class="na-list">' + prow(PP.iman, 'casual', true) + '</div>';
+    var html = '<div class="hr-tools"><div class="na-toolbar">' + viewChips('cal') + '</div></div>' + bar + strip + leg +
+      '<p class="hr-daytitle">' + WD.format(new Date(cid + 'T12:00:00Z')) + ' ' + dm(cid) + '</p>' + list;
     return stage(T('hr.title'), html);
   }
 
-  // ---------- A14 (and a month): the grid, computer ----------
   var LEAVES = {
-    '2026-12': [['samir', 'annual', 3, 10, false], ['hassan', 'casual', 8, 9, false], ['iman', 'casual', 8, 9, true], ['laila', 'annual', 13, 17, true], ['hassan', 'annual', 20, 22, false]],
-    '2027-01': [['samir', 'annual', 12, 14, false], ['hassan', 'casual', 20, 20, false], ['iman', 'sick', 26, 27, false], ['laila', 'annual', 17, 21, true]]
+    '2026-12': [['samir', 'annual', 3, 10, false], ['hassan', 'off', 8, 9, false], ['iman', 'casual', 8, 9, true], ['laila', 'annual', 13, 17, true], ['hassan', 'off', 20, 22, false]],
+    '2027-01': [['samir', 'annual', 12, 14, false], ['hassan', 'off', 20, 20, false], ['iman', 'sick', 26, 27, false], ['laila', 'annual', 17, 21, true]]
   };
   var HOLS = { '2027-01': { 7: 'عيد الميلاد المجيد', 25: 'عيد الثورة' } };
   function monthGrid(ym) {
     var y = +ym.slice(0, 4), m = +ym.slice(5), n = new Date(Date.UTC(y, m, 0)).getUTCDate();
-    var letter = { annual: 'س', sick: 'م', casual: 'ع' };
+    var letter = { annual: 'س', sick: 'م', casual: 'ع', off: 'ج' };
     var today = ym === '2026-12' ? 6 : 0;
     function cells(head) {
       var h = '';
@@ -345,7 +353,7 @@
         var dow = new Date(Date.UTC(y, m - 1, d, 12)).getUTCDay(), hol = (HOLS[ym] || {})[d];
         var sh = dow === 5 || hol;
         var title = hol ? T('hr.cal.holiday', { name: hol }) : dow === 5 ? T('hr.cal.friday') : '';
-        h += '<div class="nm-c' + (sh ? ' shade' : '') + (d === today ? ' today' : '') + '" style="grid-column:' + (d + 1) + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + (head ? '<span>' + num(d) + '</span>' : '') + '</div>';
+        h += '<div class="nm-c' + (sh ? ' shade' : '') + (hol ? ' hol' : '') + (d === today ? ' today' : '') + '" style="grid-column:' + (d + 1) + '"' + (title ? ' title="' + esc(title) + '"' : '') + '>' + (head ? '<span>' + num(d) + '</span>' : '') + '</div>';
       }
       return h;
     }
@@ -359,7 +367,7 @@
       rows += '<div class="nm-row" style="--days:' + n + '"><div class="nm-name"><span class="na-avatar" aria-hidden="true">' + p.ini + '</span><b><bdi>' + p.n + '</bdi></b></div>' + cells(false) + bars + '</div>';
     });
     var legend = T('hr.cal.legend').split('، ');
-    var cls = ['annual', 'sick', 'casual', 'wait'], lt = ['س', 'م', 'ع', ''];
+    var cls = ['annual', 'sick', 'casual', 'off', 'wait', 'fri', 'hol'], lt = ['س', 'م', 'ع', 'ج', '', '', ''];
     var leg = '<ul class="hr-legend" aria-label="' + esc(T('hr.cal.legend')) + '">' + legend.map(function (l, i) { return '<li><span class="hr-sw ' + cls[i] + '">' + lt[i] + '</span>' + l + '</li>'; }).join('') + '</ul>';
     return { grid: '<div class="na-card na-month"><div class="nm-scroll" tabindex="0" role="region" aria-label="' + esc(T('hr.cal.title')) + '"><div class="nm-grid">' + rows + '</div></div></div>', legend: leg, label: MY.format(new Date(Date.UTC(y, m - 1, 15))) };
   }
@@ -420,7 +428,7 @@
     var name = 'ليلى';
     var card = '<article class="na-card apv-card hr-apv"><div class="apv-head"><span class="na-tag blue">' + T('hr.ap.group') + '</span><b><bdi>' + name + '</bdi></b><span class="apv-role">' + PP.laila.job + '</span><span class="apv-when">' + dm('2026-12-06') + '</span></div>' +
       '<div class="apv-body"><p class="apv-sum">' + T('hr.ap.card', { kind: kindWord('annual'), from: rng('2026-12-13', '2026-12-17')[0], to: rng('2026-12-13', '2026-12-17')[1], days: pl('hr.lv.count', 5) }) + '</p>' +
-      '<p class="apv-detail">' + T('hr.ap.after', { n: num(4) }) + '</p><p class="na-note">' + T('hr.ap.noneOff') + '</p></div>' +
+      '<p class="apv-detail">' + T('hr.ap.after', { d: plDays(6) }) + '</p><p class="na-note">' + T('hr.ap.noneOff') + '</p></div>' +
       (o.refuse ? '<div class="hr-ask" role="group" aria-labelledby="hr-ask-t"><h4 id="hr-ask-t">' + T('hr.ap.rejectTitle') + '</h4><p>' + T('hr.ap.rejectText', { name: '<bdi>' + name + '</bdi>' }) + '</p>' +
         '<input type="text" placeholder="' + esc(T('apv.noteAny')) + '" aria-label="' + esc(T('apv.noteAny')) + '"><div class="acts"><button type="button" class="btn">' + T('apv.reject') + '</button><button type="button" class="btn">' + T('bk.close') + '</button></div></div>'
         : '<div class="apv-decide"><button type="button" class="btn btn-primary">' + T('apv.approve') + '</button><button type="button" class="btn">' + T('apv.reject') + '</button></div>') + '</article>';
@@ -431,11 +439,13 @@
   }
   function prepared(o) {
     o = o || {};
-    var name = o.nophone ? 'حسن' : 'ليلى';
-    var text = T('hr.ap.waText.ok', { name: name, kind: kindWord('annual'), from: rng('2026-12-13', '2026-12-17')[0], to: rng('2026-12-13', '2026-12-17')[1] });
-    var body = '<p class="na-note ok" role="status">' + T('hr.ap.notified', { name: '<bdi>' + name + '</bdi>' }) + '</p><div class="hr-wa" style="display:grid;gap:10px"><h3 style="margin:0;font-size:15px">' + T('hr.ap.waTitle') + '</h3>' +
-      (o.nophone ? '<p class="na-note warn" role="status">' + T('hr.ap.waNoPhone', { name: '<bdi>' + name + '</bdi>' }) + '</p><div class="apv-details">' + text + '</div>' :
-        '<div class="apv-details">' + text + '</div>') + '</div>';
+    var name = o.nologin ? 'حسن' : 'ليلى';
+    var r = o.nologin ? rng('2026-12-20', '2026-12-22') : rng('2026-12-13', '2026-12-17');
+    var bn = '<bdi>' + name + '</bdi>';
+    var text = o.nologin ? T('hr.ap.waText.okOff', { name: name, from: r[0], to: r[1] }) : T('hr.ap.waText.ok', { name: name, kind: kindWord('annual'), from: r[0], to: r[1] });
+    var first = o.nologin ? '<p class="na-note" role="status">' + T('hr.ap.noLogin', { name: bn }) + '</p>' : '<p class="na-note ok" role="status">' + T('hr.ap.notified', { name: bn }) + '</p>';
+    var body = first + '<div class="hr-wa" style="display:grid;gap:10px"><h3 style="margin:0;font-size:15px">' + T('hr.ap.waTitle') + '</h3>' +
+      (o.nophone ? '<p class="na-note warn" role="status">' + T('hr.ap.waNoPhone', { name: bn }) + '</p>' : '') + '<div class="apv-details">' + text + '</div></div>';
     var acts = o.nophone ? '<button type="button" class="btn btn-primary">' + T('hr.ap.waAddPhone') + '</button><button type="button" class="btn">' + T('hr.ap.waCopy') + '</button><button type="button" class="btn">' + T('hr.ap.waLater') + '</button>' :
       '<button type="button" class="btn btn-whatsapp">' + T('hr.ap.waSend') + '</button><button type="button" class="btn">' + T('hr.ap.waCopy') + '</button><button type="button" class="btn">' + T('hr.ap.waLater') + '</button>';
     return frame({ title: T('hr.ap.done'), body: body, acts: acts, bottom: true });
@@ -463,7 +473,7 @@
       '<div class="na-card"><h3>' + T('hr.lf.holds') + '</h3><div class="hr-holds na-list" style="border:0;border-radius:0">' +
       '<div class="na-row"><span>' + T('hr.lf.adv', { v: '<b>' + money(2000) + '</b>' }) + '</span></div>' +
       '<div class="na-row"><span>' + T('hr.lf.owed', { v: '<b>' + money(350) + '</b>' }) + '</span></div>' +
-      '<div class="na-row"><span>' + T('hr.lf.box') + '</span></div>' +
+      '<div class="na-row"><span>' + T('hr.lf.box', { name: '<bdi>' + p.n + '</bdi>' }) + '</span></div>' +
       '<div class="na-row"><span>' + T('hr.lf.places', { places: '<bdi>مخزن التغليف</bdi>' }) + '</span></div></div></div>' +
       '<p class="na-note">' + T('hr.lf.noJobs') + '</p><p class="na-note warn">' + T('hr.lf.what') + '</p></form>';
     return frame({ head: '<header class="fin-sheet-head plain"><div class="fin-sheet-h"><h2 id="hr-h">' + T('hr.lf.title', { name: '<bdi>' + p.n + '</bdi>' }) + '</h2></div>' + xBtn() + '</header>', body: body,

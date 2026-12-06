@@ -73,8 +73,8 @@ window.MW = {
   "ar": "محادثة جديدة"
  },
  "msg.list.empty": {
-  "en": "No chats yet. Start with a colleague or your team.",
-  "ar": "لسه مفيش محادثات. ابدأ مع زميلك أو مع فريقك."
+  "en": "No chats yet. Start with someone from the team or with a team.",
+  "ar": "لسه مفيش محادثات. ابدأ مع حد من الفريق أو مع فريقك."
  },
  "msg.list.alone": {
   "en": "There is nobody else on the team yet.",
@@ -161,8 +161,8 @@ window.MW = {
   "ar": "فريق"
  },
  "msg.new.helpDirect": {
-  "en": "Pick a colleague.",
-  "ar": "اختار زميلك."
+  "en": "Pick someone from the team.",
+  "ar": "اختار حد من الفريق."
  },
  "msg.new.helpTeam": {
   "en": "Pick a team to open its chat.",

@@ -35,3 +35,6 @@ Method as #386: today's real dashboard (public/css, real fonts) with the new par
 6. The side menu entry «كل المحادثات» sits after «سجل النشاط» in «التقارير والإعداد» (B13 scrolls the menu to it).
 7. Order and job panels (B8, B9) are stand-ins (made-up fields), only the top short line is the design; B10's approvals card reuses part A's words (A7) as a stand-in.
 8. Not drawn (words only, as the spec says): loading/error of the list, the person who left, the team details sheet, refusals, offline, sending/failed. The line «اضغط على رسالتك عشان تخفيها» (ruling 7.4) has no home yet (details sheet).
+
+## Final QA changes (6 Dec 2026, see qa-final-b.md)
+Samples made to agree and re-shot (25 pictures, 0 problems): B2/B14 row «الإدارة» now «إنت: شكرًا.» ١٠:١٢ ص (as B6); team row badge 1 (as B7's «رسالة واحدة جديدة»); B5/B2/B14 «أمينة» news is 1 (a hidden message never counts, rule 5); B8 and B9: the old first note is the viewer's (منى), the new message comes from someone else; B10 box uses `msg.ph`; B11 view 5 names the person; B13 hidden message and row preview agree; words made neutral where easy («حد من الفريق» for «زميلك», no «جاية»/«ابعتي»/«محتاجة»). `ux-spec-b.md` aligned to section 4 (B8 short line, `msg.older`, «افتحها», «المحادثة موجودة», «اقفل الإشعارات», B11 has five views).

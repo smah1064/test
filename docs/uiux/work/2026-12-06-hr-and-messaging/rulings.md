@@ -152,3 +152,17 @@ I looked at all 22 `hr-*` pictures. Accepted, with these fixes:
    A3, A12 and A13 must agree with the rule; the notes give the sum.
 The designer's points: only «سجّل آخر يوم» is drawn (no «سيبه»); the device's date fields stay; A8 is a short
 bottom sheet. All accepted.
+
+## Ruling 10 (18:55 Cairo, 6 Dec 2026): part B final review
+
+`qa-final-b.md`: pass with fixes, all made. Its four points:
+1. The tag for a person who left becomes «(مش في الفريق)» / "(Left the team)" in both parts (it was «(سيب الشغل)»,
+   which makes the person a man). Part A's leaving screen title becomes neutral too.
+2. The iPhone steps under the notices step (B12), in words only:
+   «على الأيفون: ١. افتح لوحة التحكم من Safari. ٢. دوس على زرار المشاركة. ٣. اختار "إضافة إلى الشاشة الرئيسية"،
+   وبعدين افتح لوحة التحكم من الأيقونة الجديدة.» / "On an iPhone: 1. Open the dashboard in Safari. 2. Tap the Share
+   button. 3. Choose "Add to Home Screen", then open the dashboard from the new icon." Keys `msg.push.ios.1` to
+   `.3`, added to section 4.
+3. The @ list offers Management too, as one row «الإدارة» (by role); mentioning it notifies every Management
+   member. Drawn on B8's mention list.
+4. The sample times are made to agree with the mock's clock.

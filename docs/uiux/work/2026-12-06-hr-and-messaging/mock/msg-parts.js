@@ -182,10 +182,10 @@
       '<span class="mg-end"><small>' + o.time + '</small>' + (o.news ? '<span class="na-badge" aria-label="' + esc(pl('msg.divider', o.news)) + '">' + num(o.news) + '</span>' : '') + '</span></button>';
   }
   var ROWS = [
-    { init: 'أ', name: 'أمينة', tag: tagH(role('wh')), last: T('msg.row.hidden'), time: hm(13, 50), news: 2 },
-    { av: 'team', name: 'فريق ' + role('ops'), last: 'سامح: @منى ابعتي رقم الشغلانة لأمينة', time: hm(13, 40), news: 3 },
+    { init: 'أ', name: 'أمينة', tag: tagH(role('wh')), last: T('msg.row.hidden'), time: hm(13, 50), news: 1 },
+    { av: 'team', name: 'فريق ' + role('ops'), last: 'سامح: @منى رقم الشغلانة لأمينة لو سمحت', time: hm(13, 40), news: 1 },
     { init: 'ي', name: 'ياسر', tag: tagH(role('fin')), last: T('msg.row.photo'), time: hm(11, 30), news: 1 },
-    { init: 'إ', av: 'priv', name: role('own'), tag: tagH(T('msg.private.tag'), 'mg-tag-priv'), last: T('msg.row.you') + ' تمام', time: hm(10, 10) },
+    { init: 'إ', av: 'priv', name: role('own'), tag: tagH(T('msg.private.tag'), 'mg-tag-priv'), last: T('msg.row.you') + ' شكرًا.', time: hm(10, 12) },
     { av: 'team', name: T('msg.team.all'), last: 'هبة: اجتماع الفريق الأحد الساعة ' + num(10) + '.', time: T('msg.day.yesterday') },
     { init: 'ه', name: 'هالة', tag: tagH(role('cat')), last: T('msg.row.you') + ' تمام', time: num(4) + ' ديسمبر' },
     { init: 'م', av: 'gone', name: 'مريم', tag: tagH(T('msg.left'), 'mg-tag-gone'), last: 'شكرًا يا جماعة', time: num(28) + ' نوفمبر', gone: true }
@@ -255,7 +255,7 @@
         bub({ html: 'هبلغك أول ما توصل.', time: hm(16, 33) })
       ]) + div(T('msg.day.today')) +
       msgs([bub({ html: 'الشحنة وصلت. اتعدّت واتخزنت.', time: hm(12, 5) })]) +
-      div(pl('msg.divider', 2), true) +
+      div(pl('msg.divider', 1), true) +
       msgs([
         bub({ extra: photo(P_SHELF, 'shelf-white-mugs.jpg'), time: hm(13, 48) }),
         hid({ time: hm(13, 50) }),
@@ -297,9 +297,9 @@
       bub({ who: 'رنا', role: ops, html: 'نتفق على معاد الاستلام بعد الضهر؟ أنا أقدر الساعة ' + num(3) + '.', time: hm(13, 5) }),
       bub({ who: 'طارق', role: ops, html: num(3) + ' مناسبة. مين معاه العربية؟', time: hm(13, 12) }),
       bub({ who: 'هبة', role: ops, html: 'ده جدول الاستلام.', extra: pdf('pickup-schedule.pdf', num(240) + ' KB'), time: hm(13, 20) }),
-      bub({ own: true, who: 'منى', role: ops, html: 'تمام، أنا جاية معاكم. ' + mention('طارق') + ' خلّي بالك من الكراتين.', time: hm(13, 30) })
+      bub({ own: true, who: 'منى', role: ops, html: 'تمام، هاجي معاكم. ' + mention('طارق') + ' خلّي بالك من الكراتين.', time: hm(13, 30) })
     ]) + div(T('msg.divider.one'), true) + msgs([
-      bub({ who: 'سامح', role: ops, html: mention('منى', true) + ' ابعتي رقم الشغلانة لأمينة.', time: hm(13, 40) })
+      bub({ who: 'سامح', role: ops, html: mention('منى', true) + ' رقم الشغلانة لأمينة لو سمحت.', time: hm(13, 40) })
     ]);
     return panel({ label: 'فريق ' + ops, head: { init: '', avCls: 'team', name: 'فريق ' + ops, sub: tagH(pl('msg.members', 5)) }, line: line('read', T('msg.line.mgmt')), body: body, foot: composer({}) });
   }
@@ -330,10 +330,10 @@
     o = o || {};
     var ops = role('ops'), fin = role('fin');
     var body = msgs([
-      bub({ who: 'هبة', html: 'العميل كلمنا، التوصيل بعد ' + num(6) + ' المسا.', time: num(3) + ' ديسمبر' }),
+      bub({ who: 'منى', html: 'العميل كلمنا، التوصيل بعد ' + num(6) + ' المسا.', time: num(3) + ' ديسمبر' }),
       bub({ who: 'سامح', html: 'اتأكدنا من الكمية ' + num(24) + '.', time: num(4) + ' ديسمبر' })
     ]) + div(T('msg.divider.one'), true) + msgs([
-      bub({ own: true, who: 'منى', role: ops, html: mention('ياسر') + ' التحويل ده وصل؟ صورة الإشعار تحت.', extra: photo(P_MUG, 'transfer-notice.jpg'), time: hm(13, 25) })
+      bub({ who: 'سامح', role: ops, html: mention('ياسر') + ' التحويل ده وصل؟ صورة الإشعار تحت.', extra: photo(P_MUG, 'transfer-notice.jpg'), time: hm(13, 25) })
     ]);
     var pick = o.pick ? pickList([[fin, ['ياسر']], [ops, ['سامح', 'هبة', 'رنا']]]) : '';
     return panel({ label: T('msg.notes.head'), head: { x: true, thread: true, name: T('msg.notes.head') }, line: line('team', T('msg.notes.onlyOrder')), body: body,
@@ -342,7 +342,7 @@
   function jobThread() {
     var ops = role('ops');
     var body = msgs([
-      bub({ who: 'سامح', html: 'اتبعتت العينة.', time: num(3) + ' ديسمبر' })
+      bub({ who: 'منى', html: 'اتبعتت العينة.', time: num(3) + ' ديسمبر' })
     ]) + div(T('msg.divider.one'), true) + msgs([
       bub({ who: 'رنا', role: ops, html: 'العينة رجعت. الطباعة تمام.', extra: photo(P_MUG, 'sample.jpg'), time: hm(12, 40) })
     ]);
@@ -358,10 +358,10 @@
   }
   function leaveThread() {
     var body = msgs([
-      bub({ who: 'هالة', role: role('cat'), html: 'محتاجة الإجازة دي لظرف عائلي. هسلّم الشغل المفتوح قبلها.', time: num(5) + ' ديسمبر، ' + hm(9, 10) }),
-      bub({ own: true, who: role('own'), html: 'تمام. ابعتيلي قايمة اللي لسه مفتوح قبل الخميس.', time: num(5) + ' ديسمبر، ' + hm(11, 45) })
+      bub({ who: 'هالة', role: role('cat'), html: 'الإجازة دي لظرف عائلي. هسلّم الشغل المفتوح قبلها.', time: num(5) + ' ديسمبر، ' + hm(9, 10) }),
+      bub({ own: true, who: role('own'), html: 'تمام. القايمة اللي لسه مفتوحة تتبعت قبل الخميس.', time: num(5) + ' ديسمبر، ' + hm(11, 45) })
     ]);
-    return panel({ label: T('msg.notes.leaveHead'), head: { x: true, thread: true, name: T('msg.notes.leaveHead') }, line: line('team', T('msg.notes.onlyLeave')), body: body, foot: composer({ send: 'note', attach: false, ph: window.POD.t('ord.notePh'), hint: true }) });
+    return panel({ label: T('msg.notes.leaveHead'), head: { x: true, thread: true, name: T('msg.notes.leaveHead') }, line: line('team', T('msg.notes.onlyLeave')), body: body, foot: composer({ send: 'note', attach: false, ph: T('msg.ph'), hint: true }) });
   }
 
   // ---------- B11 hiding ----------
@@ -376,7 +376,7 @@
       '<section>' + anno('2  Author: the one-time question') + '<div class="na-dialog" role="alertdialog"><p style="color:var(--ink);font-size:16px;line-height:1.6">' + T('msg.hide.ask') + '</p><div class="acts"><button type="button" class="btn">' + T('msg.hide.cancel') + '</button><button type="button" class="btn btn-primary">' + T('msg.hide.ok') + '</button></div></div></section>' +
       '<section>' + anno('3  Author: own view afterwards') + '<ul class="na-msgs">' + bub({ own: true, cls: 'is-hid mine', html: esc(tx), time: hm(13, 30), extra: '' }).replace('<p dir="auto">', '<p dir="auto"><span class="na-tag hidtag" style="margin-inline:0 6px">' + T('msg.hidden.mine') + '</span>') + '</ul></section>' +
       '<section>' + anno('4  Other member') + '<ul class="na-msgs">' + hid({ who: 'منى', role: ops, time: hm(13, 30) }) + '</ul></section>' +
-      '<section>' + anno('5  Management reading') + '<ul class="na-msgs">' + bub({ who: 'منى', role: ops, cls: 'is-hid mgmt', html: esc(tx), time: hm(13, 30), hidby: T('msg.hidden.by', { who: 'عضو ' + ops, when: T('msg.day.today') + ' ' + hm(14, 15) }) }) + '</ul></section></div>';
+      '<section>' + anno('5  Management reading') + '<ul class="na-msgs">' + bub({ who: 'منى', role: ops, cls: 'is-hid mgmt', html: esc(tx), time: hm(13, 30), hidby: T('msg.hidden.by', { who: 'منى', when: T('msg.day.today') + ' ' + hm(14, 15) }) }) + '</ul></section></div>';
     var sec = stage(T('sh.messages'), h);
     return sec;
   }
@@ -403,14 +403,14 @@
   function allChats() {
     var sels = '<div class="mg-sels"><label>' + T('msg.all.person') + '<select class="al-select"><option>' + T('msg.all.anyone') + '</option></select></label></div>';
     var rows = [
-      { init: 'ي', name: T('msg.all.between', { a: 'ياسر', b: 'هالة' }), last: 'هبعتلك الفاتورة بكرة.', time: hm(12, 20), open: true },
-      { av: 'team', name: 'فريق ' + role('ops'), last: 'سامح: @منى ابعتي رقم الشغلانة لأمينة', time: hm(13, 40) },
+      { init: 'ي', name: T('msg.all.between', { a: 'ياسر', b: 'هالة' }), last: 'تمام.', time: hm(12, 20), open: true },
+      { av: 'team', name: 'فريق ' + role('ops'), last: 'سامح: @منى رقم الشغلانة لأمينة لو سمحت', time: hm(13, 40) },
       { init: 'أ', name: T('msg.all.between', { a: 'أمينة', b: 'كريم' }), last: 'الرف التالت اتجرد.', time: hm(11, 5) },
       { init: 'ر', name: T('msg.all.between', { a: 'رنا', b: 'طارق' }), last: 'تمام.', time: T('msg.day.yesterday') },
       { av: 'team', name: T('msg.team.all'), last: 'هبة: اجتماع الفريق الأحد الساعة ' + num(10) + '.', time: T('msg.day.yesterday') },
       { init: 'ه', name: T('msg.all.between', { a: 'هبة', b: 'سامح' }), last: T('msg.row.pdf'), time: num(4) + ' ديسمبر' }
     ];
-    var tx = 'الكمية اللي قلتها ' + num(30) + ' غلط، المقصود ' + num(24) + '.';
+    var tx = 'الفاتورة الأولى فيها غلطة، هبعت واحدة تانية.';
     var body = div(T('msg.day.today')) + msgs([
       bub({ who: 'ياسر', role: role('fin'), html: 'التحويل بتاع الطلب وصل. هبعتلك الفاتورة بكرة.', time: hm(12, 5) }),
       bub({ cls: 'is-hid mgmt', who: 'هالة', role: role('cat'), html: esc(tx), time: hm(12, 12), hidby: T('msg.hidden.by', { who: 'هالة', when: T('msg.day.today') + ' ' + hm(12, 14) }) }),
@@ -427,7 +427,7 @@
         bub({ own: true, html: 'الأكواب البيضاء وصلت؟', time: hm(16, 20) }),
         bub({ html: 'لسه. الشحنة هتوصل بكرة الصبح.', time: hm(16, 32) })
       ]) + div(T('msg.day.today')) + msgs([bub({ html: 'الشحنة وصلت. اتعدّت واتخزنت.', time: hm(12, 5) })]) +
-      div(pl('msg.divider', 2), true) + msgs([
+      div(pl('msg.divider', 1), true) + msgs([
         bub({ extra: photo(P_SHELF, 'shelf-white-mugs.jpg'), time: hm(13, 48) }),
         hid({ time: hm(13, 50) }),
         bub({ own: true, html: 'تمام. خلّي ' + num(24) + ' كوب على جنب للطلب ده.', extra: orderCard('POD-1007'), time: hm(14, 10), seen: hm(14, 15) })

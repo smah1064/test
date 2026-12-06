@@ -70,7 +70,7 @@ window.RW = {
  },
  "hr.row.login": {
   "en": "Has a login",
-  "ar": "حسابه شغال"
+  "ar": "الحساب شغال"
  },
  "hr.row.protected": {
   "en": "Protected account",
@@ -169,8 +169,8 @@ window.RW = {
   "ar": "أول يوم شغل"
  },
  "hr.f.manager": {
-  "en": "Manager",
-  "ar": "المسؤول عنه"
+  "en": "Reports to",
+  "ar": "تبع مين"
  },
  "hr.f.noManager": {
   "en": "No one",
@@ -202,11 +202,11 @@ window.RW = {
  },
  "hr.f.emName": {
   "en": "Emergency contact",
-  "ar": "اتصل بمين في الطوارئ"
+  "ar": "جهة الطوارئ"
  },
  "hr.f.emPhone": {
   "en": "Their number",
-  "ar": "رقمه"
+  "ar": "رقم التليفون"
  },
  "hr.e.nid": {
   "en": "The ID number must be 14 digits.",
@@ -237,8 +237,8 @@ window.RW = {
   "ar": "الشغل"
  },
  "hr.p.since": {
-  "en": "Working with us for {t}",
-  "ar": "بقاله {t} معانا"
+  "en": "With us for {t}",
+  "ar": "معانا من {t}"
  },
  "hr.p.show": {
   "en": "Show",
@@ -326,7 +326,7 @@ window.RW = {
  },
  "hr.d.remove": {
   "en": "Remove",
-  "ar": "شيله"
+  "ar": "شيلها"
  },
  "hr.d.removeAsk": {
   "en": "Remove this paper?",
@@ -369,16 +369,16 @@ window.RW = {
   "ar": "السنوية بتبدأ بـ ٢١ يوم، ولسه هتتراجع مع المحاسب. المرضي والعارضة فاضيين لحد ما تكتبهم."
  },
  "hr.s.join": {
-  "en": "Someone who joins during the year",
-  "ar": "اللي بيبدأ في نص السنة"
+  "en": "If the work starts during the year",
+  "ar": "لو الشغل بدأ في نص السنة"
  },
  "hr.s.join.month": {
-  "en": "Gets days month by month from the start day",
-  "ar": "بياخد أيامه شهر بشهر من أول يوم"
+  "en": "Days are counted month by month from the start day",
+  "ar": "الأيام بتتحسب شهر بشهر من أول يوم"
  },
  "hr.s.join.full": {
-  "en": "Gets all the year's days from the first day",
-  "ar": "بياخد كل أيام السنة من أول يوم"
+  "en": "All the year's days count from the first day",
+  "ar": "كل أيام السنة بتتحسب من أول يوم"
  },
  "hr.s.end": {
   "en": "Days not taken at the year's end",
@@ -393,8 +393,8 @@ window.RW = {
   "ar": "بتتنقل، لحد {n} يوم"
  },
  "hr.s.daily": {
-  "en": "Daily and by-the-piece workers",
-  "ar": "اللي بيشتغل يومية أو بالقطعة"
+  "en": "Daily and by-the-piece pay",
+  "ar": "الشغل يومية أو بالقطعة"
  },
  "hr.s.daily.off": {
   "en": "Days off only, no days left",
@@ -441,12 +441,20 @@ window.RW = {
   "ar": "اتاخد {n} من {total}"
  },
  "hr.lv.takenOnly": {
-  "en": "{n} days off this year",
-  "ar": "{n} يوم إجازة السنة دي"
+  "en": "{d} off this year",
+  "ar": "{d} إجازة السنة دي"
+ },
+ "hr.lv.off": {
+  "en": "Days off",
+  "ar": "إجازة"
+ },
+ "hr.lv.offNote": {
+  "en": "Days off with no balance. Only the days are recorded.",
+  "ar": "إجازة من غير رصيد. الأيام بس هي اللي بتتسجل."
  },
  "hr.lv.dailyNote": {
-  "en": "Paid for the days worked only.",
-  "ar": "بيتحسب له الأيام اللي اشتغلها بس."
+  "en": "Pay counts the days worked only.",
+  "ar": "الأجر بيتحسب عن أيام الشغل بس."
  },
  "hr.lv.mine": {
   "en": "My leave",
@@ -491,6 +499,22 @@ window.RW = {
  "hr.lv.count.many": {
   "en": "{n} working days",
   "ar": "{n} يوم شغل"
+ },
+ "hr.days.one": {
+  "en": "1 day",
+  "ar": "يوم واحد"
+ },
+ "hr.days.two": {
+  "en": "2 days",
+  "ar": "يومين"
+ },
+ "hr.days.few": {
+  "en": "{n} days",
+  "ar": "{n} أيام"
+ },
+ "hr.days.many": {
+  "en": "{n} days",
+  "ar": "{n} يوم"
  },
  "hr.lv.fridayOut": {
   "en": "Fridays and official holidays aren't counted.",
@@ -549,8 +573,8 @@ window.RW = {
   "ar": "+ سجّل إجازة"
  },
  "hr.lv.recordNote": {
-  "en": "They have no login, so this is approved at once.",
-  "ar": "ملوش حساب، فالإجازة بتتسجل موافق عليها على طول."
+  "en": "There is no login, so this is approved at once.",
+  "ar": "مفيش حساب، فالإجازة بتتسجل موافق عليها على طول."
  },
  "hr.lv.recorded": {
   "en": "Leave recorded ✓",
@@ -584,9 +608,13 @@ window.RW = {
   "en": "{kind} leave, {from} to {to}, {days}",
   "ar": "إجازة {kind}، من {from} لـ {to}، {days}"
  },
+ "hr.ap.cardOff": {
+  "en": "Days off, {from} to {to}, {days}",
+  "ar": "إجازة، من {from} لـ {to}، {days}"
+ },
  "hr.ap.after": {
-  "en": "{n} left after this",
-  "ar": "هيفضل له {n}"
+  "en": "{d} left after this",
+  "ar": "الباقي بعدها: {d}"
  },
  "hr.ap.noneOff": {
   "en": "No one else is off on these days.",
@@ -597,8 +625,8 @@ window.RW = {
   "ar": "ترفض الإجازة دي؟"
  },
  "hr.ap.rejectText": {
-  "en": "{name} will see it was refused, with your note if you write one.",
-  "ar": "{name} هيشوف إنها اترفضت، ومعاها ملاحظتك لو كتبت."
+  "en": "{name} will be told it was refused, with your note if you write one.",
+  "ar": "هيوصل لـ{name} إن الطلب اترفض، ومعاه ملاحظتك لو كتبت واحدة."
  },
  "hr.ap.done": {
   "en": "The leave was approved ✓",
@@ -609,12 +637,12 @@ window.RW = {
   "ar": "الإجازة اترفضت."
  },
  "hr.ap.notified": {
-  "en": "{name} got a notice in the dashboard.",
-  "ar": "{name} وصله إشعار في لوحة التحكم."
+  "en": "A notice was sent to {name} in the dashboard.",
+  "ar": "اتبعت إشعار لـ{name} في لوحة التحكم."
  },
  "hr.ap.waTitle": {
-  "en": "Tell them on WhatsApp",
-  "ar": "قول له على واتساب"
+  "en": "WhatsApp message",
+  "ar": "رسالة واتساب"
  },
  "hr.ap.waSend": {
   "en": "Send on WhatsApp",
@@ -632,6 +660,10 @@ window.RW = {
   "en": "There's no WhatsApp number for {name}.",
   "ar": "مفيش رقم واتساب لـ{name}."
  },
+ "hr.ap.noLogin": {
+  "en": "There is no login for {name}: WhatsApp is the only way to give the answer.",
+  "ar": "مفيش حساب لـ{name}: الواتساب هو الطريقة الوحيدة لتوصيل الرد."
+ },
  "hr.ap.waAddPhone": {
   "en": "Add the number",
   "ar": "ضيف الرقم"
@@ -639,6 +671,10 @@ window.RW = {
  "hr.ap.waText.ok": {
   "en": "Hello {name}, your {kind} leave from {from} to {to} was approved.",
   "ar": "أهلا {name}، إجازتك {kind} من {from} لـ {to} اتوافق عليها."
+ },
+ "hr.ap.waText.okOff": {
+  "en": "Hello {name}, your days off from {from} to {to} were approved.",
+  "ar": "أهلا {name}، إجازتك من {from} لـ {to} اتوافق عليها."
  },
  "hr.ap.waText.no": {
   "en": "Hello {name}, your {kind} leave from {from} to {to} was not approved. Please talk to us.",
@@ -689,8 +725,8 @@ window.RW = {
   "ar": "إجازة رسمية: {name}"
  },
  "hr.cal.legend": {
-  "en": "Annual, sick, casual, waiting",
-  "ar": "سنوية، مرضي، عارضة، مستنية"
+  "en": "Annual, sick, casual, days off, waiting, Friday, official holiday",
+  "ar": "سنوية، مرضي، عارضة، إجازة، مستنية، الجمعة، إجازة رسمية"
  },
  "hr.cal.prev": {
   "en": "Previous month",
@@ -733,36 +769,36 @@ window.RW = {
   "ar": "سيب الشغل"
  },
  "hr.lf.title": {
-  "en": "{name} is leaving",
-  "ar": "{name} هيسيب الشغل"
+  "en": "Last day of work: {name}",
+  "ar": "آخر يوم شغل لـ{name}"
  },
  "hr.lf.day": {
   "en": "Last day",
   "ar": "آخر يوم"
  },
  "hr.lf.holds": {
-  "en": "Still with them",
-  "ar": "لسه عنده"
+  "en": "Still open",
+  "ar": "لسه معلّق"
  },
  "hr.lf.adv": {
   "en": "Advances left: {v}",
   "ar": "سلف فاضلة: {v}"
  },
  "hr.lf.owed": {
-  "en": "Money owed to us: {v}",
-  "ar": "فلوس علينا له: {v}"
+  "en": "Money we owe: {v}",
+  "ar": "فلوس علينا: {v}"
  },
  "hr.lf.box": {
-  "en": "A cash box in their name",
-  "ar": "صندوق فلوس باسمه"
+  "en": "A cash box in the name of {name}",
+  "ar": "صندوق فلوس باسم {name}"
  },
  "hr.lf.places": {
-  "en": "Works in: {places}",
-  "ar": "بيشتغل في: {places}"
+  "en": "Places of work: {places}",
+  "ar": "أماكن الشغل: {places}"
  },
  "hr.lf.nothing": {
-  "en": "Nothing is held.",
-  "ar": "مفيش حاجة عنده."
+  "en": "Nothing is open.",
+  "ar": "مفيش حاجة معلّقة."
  },
  "hr.lf.noJobs": {
   "en": "Jobs and stock aren't recorded under a person, so they aren't listed here.",
@@ -773,8 +809,8 @@ window.RW = {
   "ar": "في آخر يوم الحساب بيتوقف. والملف والإجازات والورق والقسايم بيفضلوا على طول."
  },
  "hr.lf.noLoginWhat": {
-  "en": "They have no login. The file stays for good.",
-  "ar": "ملوش حساب. والملف بيفضل على طول."
+  "en": "There is no login. The file stays for good.",
+  "ar": "مفيش حساب. والملف بيفضل على طول."
  },
  "hr.lf.save": {
   "en": "Save the last day",
@@ -794,7 +830,7 @@ window.RW = {
  },
  "hr.lf.protected": {
   "en": "A protected account has no leaving action.",
-  "ar": "الحساب المحمي مفيش له سيب الشغل."
+  "ar": "مفيش سيب الشغل للحساب المحمي."
  },
  "hr.my.tab.slips": {
   "en": "Payslips",

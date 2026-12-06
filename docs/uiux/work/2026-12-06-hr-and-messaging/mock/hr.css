@@ -215,3 +215,15 @@ dialog.fin-dlg.fin-sheet.hr-dlg.hr-bottom { height: auto; max-height: 100%; inse
 /* the count in every chip: a readable size (the site's own count is 11.6 px at 70 % opacity) */
 [data-hr] .na-chip small, .apv-toolbar .na-chip small { font-size: 13px; opacity: 1; }
 [data-hr] .na-chip:not(.on) small, .apv-toolbar .na-chip:not(.on) small { color: var(--ink-2); }
+
+/* the neutral kind «إجازة» (daily and by-the-piece workers: no kind, no balance): white bar, solid outline, its own letter */
+.nm-bar.off { background: #fff; color: var(--ink); border: 2px solid var(--ink-2); }
+.hr-sw.off { background: #fff; color: var(--ink); border: 2px solid var(--ink-2); }
+/* official holidays: their own mark (a dotted shade) apart from Fridays (a plain shade) */
+.nm-c.hol, .na-week button.hol { background-color: var(--bg-admin); background-image: radial-gradient(var(--ink-2) 1.1px, transparent 1.6px); background-size: 7px 7px; }
+.hr-sw.fri { background: var(--bg-admin); border: 1px solid var(--line); width: 22px; height: 18px; }
+.hr-sw.hol { background-color: var(--bg-admin); background-image: radial-gradient(var(--ink-2) 1.1px, transparent 1.6px); background-size: 7px 7px; border: 1px solid var(--line); }
+.nm-c.hol:not(.today) span { font-weight: 700; }
+.na-week button.hol[aria-selected=true] { background-color: var(--ink); background-image: radial-gradient(#fff 1.1px, transparent 1.6px); }
+.na-week button.hol[aria-selected=true] { background-image: none; outline: 2px dotted #fff; outline-offset: -5px; }
+.nm-head .nm-c.hol span { background: var(--bg-admin); border-radius: 4px; padding: 0 3px; }

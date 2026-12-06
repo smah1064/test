@@ -178,10 +178,14 @@ const frames = {
     await save(p, 'hr-a8-ar-360', { need: ['.btn-whatsapp', '.apv-details'] }); await p.context().close();
     p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); window.HR.prepared({ nophone: true }); });
     await save(p, 'hr-a8-ar-360-nophone', { need: ['.na-note.warn'] }); await p.context().close();
+    p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); window.HR.prepared({ nologin: true }); });
+    await save(p, 'hr-a8-ar-360-nologin', { need: ['.btn-whatsapp', '.apv-details'] }); await p.context().close();
   },
   async a9(b) {
     const p = await open(b, { role: 'mgmt' }); await p.evaluate(() => { window.HR.top(); window.HR.calPhone(); });
-    await growPage(p); await save(p, 'hr-a9-ar-360', { full: true, need: ['.na-week', '.na-week .dot'] }); await p.context().close();
+    await growPage(p); await save(p, 'hr-a9-ar-360', { full: true, need: ['.na-week', '.na-week .dot', '.hr-sw.hol'] }); await p.context().close();
+    const q = await open(b, { role: 'mgmt' }); await q.evaluate(() => { window.HR.top(); window.HR.calPhone({ jan: true }); });
+    await growPage(q); await save(q, 'hr-a9-ar-360-holiday', { full: true, need: ['.na-week button.hol', '.na-empty'] }); await q.context().close();
   },
   async a10(b) {
     const p = await open(b, { role: 'mgmt' }); await p.evaluate(() => { window.HR.top(); window.HR.todayMgmt(); });
