@@ -9,8 +9,8 @@ Built by the «editor» chat in stages F1–F9 (below), on the same engine as 3D
 [raised-gloss.md](raised-gloss.md)), which this feature replaces wherever they differ.
 
 **State: being built, switched off for customers** (the main chat's one switch, `FINISHES=on` /
-`createApp({ finishes: true })`; production has it off). F1 is done; F2 is built and in its browser tests (its code lands
-on the branch once they pass); F3–F9 come next.
+`createApp({ finishes: true })`; production has it off). F1 and F2 are done (`601b7d37`, `9f54028a`, `7accefba`); F3–F9
+come next.
 
 ## Management's decisions
 
@@ -62,7 +62,7 @@ black card; every finish is refused (`finishOff`).
 | Stage | What | State |
 |---|---|---|
 | F1 | The server's side on the one switch: `src/gloss.js`, `gloss-rules.js`, the wiring (old raised-gloss option removed) | Done |
-| F2 | The editor on `product.finishes`: parts saved with `finish`, one mask per pass per side, the price; #306's tests moved to letterheads and folders | Built, in its browser tests |
+| F2 | The editor on `product.finishes`: parts saved with `finish`, one mask per pass per side, the price; #306's tests moved to letterheads and folders | Done |
 | F3 | Looks: the finish's tint per kind and colour, the one finish mark, text styles (parts 1 and 7) | Next |
 | F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | |
 | F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit; the close-up on a small part (parts 4, 8) | |
@@ -110,7 +110,7 @@ PDF)" / «ماسك التشطيب (PDF أسود K100)» (the format id stays `gl
 and the #306 lamination skip; `src/accounting.js`, `src/dispatch.js` and `public/js/admin.js` read `'finish'` where they
 read `'spot-uv'`; `public/js/i18n.js` `fmt.gloss-pdf` reads "Finish mask PDF" / «ماسك التشطيب PDF».
 
-## F2: the editor on `product.finishes` (built; in its browser tests)
+## F2: the editor on `product.finishes` (done)
 
 The #306 engine in `public/js/editor.js` (sections "Raised gloss (#306)") now reads `product.finishes` and saves #340's
 layers. **The look and the controls are still #306's** (the Print | Gloss pill, the tick row, the tint): F3–F5 replace
