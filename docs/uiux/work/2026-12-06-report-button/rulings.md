@@ -24,3 +24,13 @@ The helper's eight points in `questions.md` ("For the chief of staff to rule") a
 - The form says in one line that a screenshot shows whatever is on the screen, so the person can crop or skip it.
 - The report routes need a right every login holds; today a route not listed is Management-only.
 - The dashboard has no paste-an-image handler and no bell today; both are new work for the builder.
+
+## Ruling 3 (6 Dec 2026, on the spec's five open points)
+
+All accepted as recommended: the screenshot may be cropped with Review's crop dialog if the design-system specialist
+confirms it fits (otherwise remove and re-add only); the «اليوم» card sits in «محتاج منك دلوقتي» only when a report
+stops someone's work, and among the quiet numbers otherwise; the limits (letters, pictures, size, how many reports in
+how many minutes) are the main chat's to set, the spec's numbers are proposals; the person has no reply box until
+team messaging (#384) and uses «ابعت بلاغ جديد عن ده»; «فيه رد» also covers a fault answered but not yet fixed, and
+«اتصلح» shows only when the fix is live. Kind and "is it stopping your work?" are both required with nothing chosen
+at the start.
