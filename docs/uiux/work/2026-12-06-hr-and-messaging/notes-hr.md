@@ -10,13 +10,13 @@ Nothing outside this folder was touched. Re-shoot: `mock/hr-shoot.js [a1 a2 ...]
 | `hr-a1-ar-360` | A1 the list, whole page: help line, search, view switch + «+ ضيف حد», the four filter chips as one scrolling strip, count + «إعدادات الإجازات», five people, the folded «اللي سابوا ١». |
 | `hr-a2-ar-360` | A2 add a person, whole sheet: five contract rows, pay kind and amount, start date, manager, number, login, «بيانات شخصية» open with the error «الرقم القومي لازم يكون ١٤ رقم.» on the ID. |
 | `hr-a3-ar-360` | A3 a person's page (the Operations lead), whole sheet: head with tags and «عدّل», «الشغل», «الإجازات», «بيانات شخصية» (ID hidden «٢٩ •••• ٤٥» with «اظهر»), «المرتب», «الورق» (amber tag at 30 days or less), «سيب الشغل». |
-| `hr-a4-ar-360` | A4 the daily worker with no login: the no-login line, one number «٣ يوم إجازة السنة دي» and no balance, the note, his leaves, «+ سجّل إجازة». |
+| `hr-a4-ar-360` | A4 the daily worker with no login: the no-login line, one number «٤ أيام إجازة السنة دي» and no balance, the note, his leaves, «+ سجّل إجازة». |
 | `hr-a4-ar-360-record` | A4 the record-leave sheet for him (saves as approved), count line «٣ أيام شغل». |
 | `hr-a5-ar-360` | A5 leave settings, whole sheet: days a year (annual 21, sick and casual empty), the three choices, the holiday list with a typed one added (٧ يناير) and «+ ضيف يوم», the line about moving dates. |
 | `hr-a6-ar-360` | A6 the own sheet, tab «إجازاتي»: the three balances, the request filled (١٣ لـ ١٧ ديسمبر, «٥ أيام شغل»), «ابعت الطلب», «طلباتي». |
 | `hr-a6-ar-360-friday` | Same with a Friday inside (٢٤ لـ ٢٧ ديسمبر): «٣ أيام شغل» + «الجمعة والإجازات الرسمية مش بتتحسب.» |
 | `hr-a6-ar-360-overlap` | Same with «عندك إجازة في يوم من دول.» and the send button off, the reason beside it. |
-| `hr-a7-ar-360` | A7 «الموافقات» with the chip «إجازات ١» and the request card: «وافق» / «ارفض». |
+| `hr-a7-ar-360` | A7 «الموافقات» with the chip «إجازات ٢» and two request cards (the storekeeper's casual leave, then the Operations lead's): «وافق» / «ارفض». |
 | `hr-a7-ar-360-refuse` | The refusal asking inside the card: «ترفض الإجازة دي؟», the optional note. |
 | `hr-a8-ar-360` | A8 after approving: the sheet «الإجازة اتوافق عليها ✓», green notice line, the WhatsApp text in a draft box, «ابعت على واتساب» (primary), «انسخ الرسالة», «بعدين». |
 | `hr-a8-ar-360-nophone` | Same for a person with no number: amber «مفيش رقم واتساب لـحسن.» and «ضيف الرقم» as the main button. |
@@ -92,3 +92,7 @@ Left as they are: «من غير حساب», «اتوافق عليه / مستني
 **6. Balance of the operations lead** (21 days a year, earned month by month from 6 April 2026, whole days): 6 April to 6 December is 8 whole months, 8 x 21 / 12 = **14 days earned**; 3 taken (8 to 10 November); **11 left**, so A3, A6, A12, A13 show «فاضل ١١ من ١٤»; the waiting request of 5 days (13 to 17 December) leaves «الباقي بعدها: ٦ أيام» on A7. Spec text for rule 8, rule 15's example, A4, A7, A12 and `hr.my.file.nid` (now «٢٩ •••• ٤٥») was changed to match.
 
 **Ruling 10:** the left person's tag is «مش في الفريق من {d}» (A1, fold open); the leaving title is «آخر يوم شغل لـ{name}» (A11).
+
+## Final review (qa-final-a.md, 6 Dec 2026)
+
+Small fixes made by the QA reviewer: «لـ{name}» is joined in the pictures («لليلى», «لحسن»); A4's count is 4 days (2 + 2 approved this year); A7 now holds the two waiting requests (Iman's casual leave and Laila's), so A9 and A14 agree and A10 says «موافقات مستنياك ٢»; A14 no longer shows a 20 to 22 December bar for Hassan (that leave is the one being recorded in A4's sheet and A8's no-login picture); A14 January shows Laila's 17 to 21 January as approved. Re-shot: a4, a7, a8, a10, a11, a14. Spec lines changed to match.

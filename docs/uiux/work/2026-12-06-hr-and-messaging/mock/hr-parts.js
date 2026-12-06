@@ -10,7 +10,8 @@
     var w = W[k], s;
     if (w) s = w.ar; else if (X[k]) s = X[k]; else { s = window.POD.t(k); if (!s || s === k) throw new Error('missing word ' + k); }
     for (var x in (v || {})) s = s.split('{' + x + '}').join(v[x]);
-    return s;
+    // «لـ{name}» is written with a tatweel in the spec; a build joins it («لليلى», «لحسن»), so the pictures do too
+    return s.replace(/لـ(<bdi>)?(?=[\u0621-\u064A])/g, '$1ل');
   }
   function pl(base, n) { return T(base + '.' + (n === 1 ? 'one' : n === 2 ? 'two' : n <= 10 ? 'few' : 'many'), { n: num(n) }); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -158,7 +159,7 @@
     return card(T('hr.lv.title'), nums + '<div class="hr-lv">' + leaveRow('annual', '2026-12-13', '2026-12-17', 5, 'wait') + leaveRow('annual', '2026-11-08', '2026-11-10', 3, 'ok') + '</div>');
   }
   function cardLeaveDaily(p) {
-    var nums = '<div class="na-nums one"><div class="na-num"><span>' + T('hr.lv.takenOnly', { d: plDays(3) }) + '</span></div></div>';
+    var nums = '<div class="na-nums one"><div class="na-num"><span>' + T('hr.lv.takenOnly', { d: plDays(4) }) + '</span></div></div>';
     return card(T('hr.lv.title'), nums + '<p class="hint">' + T('hr.lv.dailyNote') + '</p><div class="hr-lv">' +
       leaveRow('off', '2026-12-08', '2026-12-09', 2, 'ok') + leaveRow('off', '2026-10-18', '2026-10-19', 2, 'ok') + '</div>' +
       '<button type="button" class="btn">' + T('hr.lv.record') + '</button>');
@@ -339,8 +340,8 @@
   }
 
   var LEAVES = {
-    '2026-12': [['samir', 'annual', 3, 10, false], ['hassan', 'off', 8, 9, false], ['iman', 'casual', 8, 9, true], ['laila', 'annual', 13, 17, true], ['hassan', 'off', 20, 22, false]],
-    '2027-01': [['samir', 'annual', 12, 14, false], ['hassan', 'off', 20, 20, false], ['iman', 'sick', 26, 27, false], ['laila', 'annual', 17, 21, true]]
+    '2026-12': [['samir', 'annual', 3, 10, false], ['hassan', 'off', 8, 9, false], ['iman', 'casual', 8, 9, true], ['laila', 'annual', 13, 17, true]],
+    '2027-01': [['samir', 'annual', 12, 14, false], ['hassan', 'off', 20, 20, false], ['iman', 'sick', 26, 27, false], ['laila', 'annual', 17, 21, false]]
   };
   var HOLS = { '2027-01': { 7: 'عيد الميلاد المجيد', 25: 'عيد الثورة' } };
   function monthGrid(ym) {
@@ -421,17 +422,21 @@
     var mo = $('.na-bottom [data-more]'); if (mo) mo.classList.add('on');
     var chips = $('.apv-toolbar .na-chips');
     var allLabel = chips.firstElementChild.firstChild.textContent;
-    chips.innerHTML = '<button type="button" class="na-chip on" aria-pressed="true">' + allLabel + '<small>' + num(1) + '</small></button>' +
-      '<button type="button" class="na-chip" aria-pressed="false">' + T('hr.ap.group') + '<small>' + num(1) + '</small></button>';
+    chips.innerHTML = '<button type="button" class="na-chip on" aria-pressed="true">' + allLabel + '<small>' + num(2) + '</small></button>' +
+      '<button type="button" class="na-chip" aria-pressed="false">' + T('hr.ap.group') + '<small>' + num(2) + '</small></button>';
     $$('.apv-empty').forEach(function (e) { e.hidden = true; });
     var team = $('[data-apv-sec="team"]'); team.hidden = false;
-    var name = 'ليلى';
-    var card = '<article class="na-card apv-card hr-apv"><div class="apv-head"><span class="na-tag blue">' + T('hr.ap.group') + '</span><b><bdi>' + name + '</bdi></b><span class="apv-role">' + PP.laila.job + '</span><span class="apv-when">' + dm('2026-12-06') + '</span></div>' +
-      '<div class="apv-body"><p class="apv-sum">' + T('hr.ap.card', { kind: kindWord('annual'), from: rng('2026-12-13', '2026-12-17')[0], to: rng('2026-12-13', '2026-12-17')[1], days: pl('hr.lv.count', 5) }) + '</p>' +
-      '<p class="apv-detail">' + T('hr.ap.after', { d: plDays(6) }) + '</p><p class="na-note">' + T('hr.ap.noneOff') + '</p></div>' +
-      (o.refuse ? '<div class="hr-ask" role="group" aria-labelledby="hr-ask-t"><h4 id="hr-ask-t">' + T('hr.ap.rejectTitle') + '</h4><p>' + T('hr.ap.rejectText', { name: '<bdi>' + name + '</bdi>' }) + '</p>' +
+    function mk(name, job, when, kind, from, to, n, extra, refuse) {
+      var r = rng(from, to);
+      return '<article class="na-card apv-card hr-apv"><div class="apv-head"><span class="na-tag blue">' + T('hr.ap.group') + '</span><b><bdi>' + name + '</bdi></b><span class="apv-role">' + job + '</span><span class="apv-when">' + dm(when) + '</span></div>' +
+      '<div class="apv-body"><p class="apv-sum">' + T('hr.ap.card', { kind: kindWord(kind), from: r[0], to: r[1], days: pl('hr.lv.count', n) }) + '</p>' + extra + '</div>' +
+      (refuse ? '<div class="hr-ask" role="group" aria-labelledby="hr-ask-t"><h4 id="hr-ask-t">' + T('hr.ap.rejectTitle') + '</h4><p>' + T('hr.ap.rejectText', { name: '<bdi>' + name + '</bdi>' }) + '</p>' +
         '<input type="text" placeholder="' + esc(T('apv.noteAny')) + '" aria-label="' + esc(T('apv.noteAny')) + '"><div class="acts"><button type="button" class="btn">' + T('apv.reject') + '</button><button type="button" class="btn">' + T('bk.close') + '</button></div></div>'
         : '<div class="apv-decide"><button type="button" class="btn btn-primary">' + T('apv.approve') + '</button><button type="button" class="btn">' + T('apv.reject') + '</button></div>') + '</article>';
+    }
+    // oldest first: the storekeeper's casual leave (5 Dec), then the Operations lead's annual leave (6 Dec); the refusal asks inside the Operations lead's card
+    var card = mk('إيمان', PP.iman.job, '2026-12-05', 'casual', '2026-12-08', '2026-12-09', 2, '<p class="na-note">' + T('hr.lv.clash', { names: '<bdi>سمير</bdi>، <bdi>حسن</bdi>' }) + '</p>', false) +
+      mk('ليلى', PP.laila.job, '2026-12-06', 'annual', '2026-12-13', '2026-12-17', 5, '<p class="apv-detail">' + T('hr.ap.after', { d: plDays(6) }) + '</p><p class="na-note">' + T('hr.ap.noneOff') + '</p>', !!o.refuse);
     team.innerHTML = '<div class="apv-list">' + card + '</div>';
     var fold = $('[data-apv-fold=done]'); if (fold) fold.hidden = false;
     var lead = $('.apv-lead'); if (lead) lead.hidden = false;
@@ -456,7 +461,7 @@
     hello('هدى');
     var needs = $('#tab-today .na-needs'); var none = $('[data-need-none]', needs); if (none) none.remove();
     var a = document.createElement('button'); a.type = 'button'; a.className = 'na-need urgent'; a.setAttribute('data-hr', '');
-    a.innerHTML = '<span class="n">' + num(3) + '</span><b>' + T('sh.n.approvals') + '</b><small>' + T('sh.n.approvalsHint') + '</small>';
+    a.innerHTML = '<span class="n">' + num(2) + '</span><b>' + T('sh.n.approvals') + '</b><small>' + T('sh.n.approvalsHint') + '</small>';
     var d = document.createElement('button'); d.type = 'button'; d.className = 'na-need warn'; d.setAttribute('data-hr', '');
     d.innerHTML = '<span class="n">' + num(2) + '</span><b>' + T('hr.td.docs') + '</b><small>' + T('hr.td.docsHint') + '</small>';
     needs.append(a, d);

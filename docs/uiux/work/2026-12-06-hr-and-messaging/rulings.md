@@ -166,3 +166,10 @@ bottom sheet. All accepted.
 3. The @ list offers Management too, as one row «الإدارة» (by role); mentioning it notifies every Management
    member. Drawn on B8's mention list.
 4. The sample times are made to agree with the mock's clock.
+
+## Ruling 11 (19:03 Cairo, 6 Dec 2026): part A final review
+
+`qa-final-a.md`: pass with fixes, all made. Its four low points: (1) zero days read «مفيش» / "None" (a zero form
+added to the count keys), not «٠ أيام»; (2) the line break before «دي» at 360 stays; (3) the no-login WhatsApp sheet
+(A8) sits over the packer's own page, not over another person's card; (4) the leaving sample (A11) gets plausible
+holdings for a part-time designer: an advance and money owed, no cash box and no warehouse.
