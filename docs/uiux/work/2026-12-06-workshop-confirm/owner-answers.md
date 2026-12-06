@@ -35,3 +35,13 @@ Asked (question 46): "Shall I report today's hard-to-read WhatsApp button to the
 recommend yes." His words: **"46. Yes"**. So the fault goes to the main chat as its own small issue.
 
 **Sent on 6 Dec 2026, 03:40 Cairo time:** issue #366 for the main chat.
+
+## The sheet (sent 6 Dec 2026, 04:27 Cairo time)
+
+Seven parts (`sheet-part1.png` to `sheet-part7.png`, from `sheet.html`), after the one final review (`qa-final.md`, pass
+with fixes) and its fix round (rulings 5 to 7). Questions asked on it, waiting for his answers:
+47. Is this the design? (my pick: yes)
+48. A job just sent turns grey instead of today's amber, amber only after the time to confirm has passed: OK? (yes)
+49. The small arrows on today's «اليوم» rows point the wrong way in Arabic: report to the main chat as a small fault? (yes)
+50. After his yes on 47: send the build file to the main chat on #353? (yes; built switched off until tested)
+The next free question number is 51.
