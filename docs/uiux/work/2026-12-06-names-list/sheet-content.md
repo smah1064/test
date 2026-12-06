@@ -19,7 +19,8 @@ English names can be mixed.
 
 **3. Just after pasting 25 guests.** Pictures: `nl-n3-ar-360-top.png`, `nl-n3-ar-360.png`, `nl-n3-ar-360-scrolled.png`
 Caption: The first name is already on the card, and the price follows the count (25 place cards, 300 ج.م.). The box
-stays at the top so names can be changed there (left). Under it, the tidy list: the count, a note that 3 empty lines
+stays at the top so names can be changed there; its button becomes «حدّث الأسامي» and stays off until something
+changes (left). Under it, the tidy list: the count, a note that 3 empty lines
 and extra spaces were removed, and a repeated name pointed out with its rows and one button to remove the repeat
 (middle). Repeats are never blocked: two guests can share a name. A name too long for the card is marked «هيتصغر»;
 the first 10 names show, then «اعرض الباقي» (right).
@@ -54,14 +55,15 @@ through them on the card, 25 numbered copies, 750 ج.م. (middle). On business c
 greyed and says why (your answer 71 A) (right).
 
 **10. Two columns pasted from a spreadsheet.** Pictures: `nl-n10-ar-360.png`, `nl-n10-ar-360-list.png`
-Caption: Pasting a name and a table number from Excel or Google Sheets is recognised as two columns. A tick says
+Caption: Pasting a name and a table number from Excel or Google Sheets is recognised as two columns («لقينا عمودين من جدول»). A tick says
 whether the first line is titles. Each column becomes a field to place on the card, as the file route does today
 (left). The list shows both columns (right).
 
 ## Part C: on a computer
 
 **11. The same panel on a computer.** Picture: `nl-n11-ar-1366.png` (wide)
-Caption: The names panel sits beside the card, in the place of today's panel. Every row shows its remove button.
+Caption: The names panel sits beside the card, in the place of today's panel. Every row shows its remove button. The
+paste box and the last check are the same parts there.
 
 ## Box: Your answers, as drawn
 - 71 A: numbering only on products sold as single pieces (invitations, greeting cards, certificates, name labels,

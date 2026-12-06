@@ -26,10 +26,10 @@ Task 2026-12-06-names-list. Inputs: `source-issue-344.md`, `study.md`, `question
 
 **Tidying (step 1)**
 6. Empty lines and extra spaces (inside a name, at its ends) are removed, and **the panel says so**: «اتشالت ٣ سطور فاضية» and «اتشالت المسافات الزيادة» (each shown only when it happened).
-7. **Repeated names** are pointed out (count and row numbers, tappable like today's rows) with one button «شيل المكرر» that keeps the first of each. Never blocked: two guests can share a name, and every copy is paid for (the note says so).
+7. **Repeated names** are pointed out (count and row numbers, tappable like today's rows, each a 44 px target with a spoken name «اعرض الصف ٣: منى حسن») with one button «شيل المكرر» that keeps the first of each. Never blocked: two guests can share a name, and every copy is paid for (the note says so).
 8. **Long names**: today's rule (shrinks to the width set in «عرض أطول اسم»; below 70 percent it is flagged). In the list on very long lists the marks are found in batches so the panel stays quick; the long name carries a small mark «هيتصغر» next to it, and today's line `merge.small` stays under the list.
-9. **Removing a name**: each name in the list has a remove button (44 px). It shows «اتشال الاسم» with «رجّعه» for 6 seconds (today's toast).
-10. **Changing a name (step 1)**: in the text box, then press «استخدم الأسامي دي» again. The list below follows. Fixing one name in the list itself is step 2 (rule 35).
+9. **Removing a name**: each name in the list has a remove button (44 px, spoken as «شيل الاسم ٣: منى حسن»). It shows «اتشال الاسم» with «رجّعه» for 6 seconds (today's toast).
+10. **Changing a name (step 1)**: in the text box, then press «استخدم الأسامي دي» again. The list below follows. Fixing one name in the list itself is step 2 (rule 35). **After the list is made the box stays on top as the place to change names**, and its button «استخدم الأسامي دي» becomes «حدّث الأسامي». The update button is **off until the box differs from the list** (greyed, with the line «مفيش تغيير في الأسامي»). Pressing it tidies again: the notes (empty lines, spaces) show again for this update, the count and the list follow, the card keeps the row on show (or row 1 if that row is gone), and a toast «اتحدّثت الأسامي» appears.
 11. **Tapping a name** in the list shows it on the card (today's preview, same row-by-row preview, same «ارجع للتعديل»), and shows its remove button.
 12. **The preview flipping stays exactly as today** (‹ › and «١ من ٥: أحمد علي»).
 13. **Size of the list on a phone**: the list shows the first 10 names and a button «اعرض الباقي» (10 more at a time); the count, the price and «أضف إلى السلة» stay in view. The list's header and the box count say "names" («اسم»); the price line says copies or packs. Small buttons, chips, tabs and row numbers in this panel are 44 px high to touch.
@@ -77,14 +77,14 @@ Each: what it shows, **state**, step. Arabic 360 unless said.
 |---|---|---|---|---|
 | N1 | The panel, nothing yet (table numbers, wedding) | empty | 1 | Title «اطبع قائمة أسماء», help line, the two choices «اكتب أو الصق» (chosen) and «ملف إكسل / CSV», under it the box with its hint and the greyed «استخدم الأسامي دي». On a no-field design the line `merge.needList`. |
 | N2 | The box with the keyboard open | typing | 1 | Sheet in names mode, box three lines tall and growing, live count «٦ أسماء», the button above the keyboard, price bar hidden. Mona and Karim's six lines typed. |
-| N3 | Just after pasting and pressing the button | tidy list | 1 | Count «٥ أسماء» (after removals), «اتشالت سطر فاضي واحد»، «اتشالت المسافات الزيادة»; the list; «منى حسن» marked as repeated with «شيل المكرر» and the note «ممكن اتنين اسمهم واحد، وكل نسخة بتتحسب»; a long name «ليلى عبد الرحمن محمد السيد» with «هيتصغر»; the price note. |
+| N3 | Just after pasting and pressing the button | tidy list | 1 | Count «٥ أسماء» (after removals), «اتشالت سطر فاضي واحد»، «اتشالت المسافات الزيادة»; the list; «منى حسن» marked as repeated with «شيل المكرر» and the note «ممكن اتنين اسمهم واحد، وكل نسخة بتتحسب»; a long name «ليلى عبد الرحمن محمد السيد» with «هيتصغر»; the price note. Top: the box stays above the list, its button now «حدّث الأسامي», greyed with «مفيش تغيير في الأسامي» until the text differs from the list. |
 | N4 | A name tapped | selected | 1 | The card shows «سارة»; the strip «٣ من ٥: سارة» with ‹ ›; its remove button; «ارجع للتعديل». After removing: toast «اتشال الاسم» with «رجّعه». |
 | N5 | WhatsApp leftovers offered | offer | 1 | A pasted list with «١- أحمد علي» lines; the card «أغلب السطور بتبدأ برقم أو شرطة. نشيلها؟» with the before and after and «شيلها» / «سيبها»; count and button wait. |
 | N6 | Over 1,000 | limit | 1 | Count «١٠٠٠ اسم»; the warning «القائمة فيها ١٢٠٠ اسم؛ هنستخدم أول ١٠٠٠…»; the list loads in pieces with «اعرض الباقي». |
 | N7 | The last check | confirm | 1 | Card «راجع الأسامي كويس»: «٥ أسماء. أولهم أحمد علي وآخرهم عمر خالد.» price, «الطلب بينتج مخصوص ليك بالأسامي دي بالظبط.» «أضف إلى السلة» / «ارجع للأسامي». No tick. |
 | N8 | Pack product: مكتب النيل business cards, 5 names | pack | 1 | List of five staff; price «٧٥٠ ج.م.»; note «هتدفع تمن ٥ باكو، باكو لكل اسم (١٠٠ كارت في الباكو)»; chip «٥ أسماء ✎»; the numbering row greyed with its reason when step 2 is on (drawn greyed). |
 | N9 | Numbering on table numbers | numbering | 2 | Start ١، عدد ٢٥، digits «١٢٣» / «123», padding ٢، the result «٠١ ... ٢٥»; the card shows «٠٧»; the list column «الرقم». With names already there: the numbers become a column on the same rows. |
-| N10 | Two columns from a spreadsheet | columns | 2 | «لقينا ٢ عمود»; switch «أول سطر عناوين»; the two chips «{الاسم}» «{الطاولة}»; the list as two columns; «مش مستخدم» on the unused one; the card shows «أحمد علي - طاولة ٣». |
+| N10 | Two columns from a spreadsheet | columns | 2 | «لقينا عمودين من جدول»; switch «أول سطر عناوين»; the two chips «{الاسم}» «{الطاولة}»; the list as two columns; «مش مستخدم» on the unused one; the card shows «أحمد علي - طاولة ٣». |
 | N11 | Computer, 1366 wide | all | 1 and 2 | Left panel as N3 with the list; the card large with the preview strip; the last-check card as a dialog. Twin only because the list beside the card is wider. |
 | N12 | States that matter | various | 1 | In words and small strips: empty box (N1), «اكتب اسم واحد على الأقل», a replace confirm, undo toast after «شيل القائمة», a list on another phone (`ed.listAgain`), product with no lists (rule 20), error from the server, offline. Draw only the replace confirm and the undo toast. |
 
@@ -104,6 +104,9 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.paste.hint` | Type or paste your names here, one on each line. | اكتب أو الصق الأسامي هنا، اسم في كل سطر. |
 | `merge.paste.help` | From WhatsApp or your notes: copy, then paste. | من واتساب أو النوتس: انسخ وبعدين الصق. |
 | `merge.paste.use` | Use these names | استخدم الأسامي دي |
+| `merge.paste.update` | Update names | حدّث الأسامي |
+| `merge.paste.same` | No change in the names | مفيش تغيير في الأسامي |
+| `merge.updated` | Names updated | اتحدّثت الأسامي |
 | `merge.paste.none` | Write at least one name. | اكتب اسم واحد على الأقل. |
 | `merge.paste.tooBig` | That paste is too big. Split the list into more than one order. | اللصق كبير. قسّم القائمة على أكتر من طلب. |
 | `merge.tidy.empty.one` | 1 empty line removed | اتشال سطر فاضي واحد |
@@ -119,11 +122,16 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.dup.remove` | Remove repeats (keep the first) | شيل المكرر (الأول بس يفضل) |
 | `merge.long.mark` | Will print smaller | هيتصغر |
 | `merge.name.remove` | Remove this name | شيل الاسم ده |
+| `merge.name.removeRow` | Remove name {i}: {name} (spoken) | شيل الاسم {i}: {name} |
+| `merge.rowLink` | Show row {i}: {name} (spoken) | اعرض الصف {i}: {name} |
 | `merge.name.removed` | Name removed | اتشال الاسم |
 | `merge.undo` | Undo | رجّعه |
 | `merge.undo.list` | Undo | رجّعها |
 | `merge.more` | Show more | اعرض الباقي |
-| `merge.replace.ask` | Replace your {n} names with this file? | تستبدل الـ{n} اسم بالملف ده؟ |
+| `merge.replace.ask.one` | Replace your 1 name with this file? | تستبدل الاسم الواحد بالملف ده؟ |
+| `merge.replace.ask.two` | Replace your 2 names with this file? | تستبدل الاسمين بالملف ده؟ |
+| `merge.replace.ask.few` | Replace your {n} names with this file? | تستبدل الـ{n} أسماء بالملف ده؟ |
+| `merge.replace.ask.many` | Replace your {n} names with this file? | تستبدل الـ{n} اسم بالملف ده؟ |
 | `merge.replace.yes` | Replace | استبدل |
 | `merge.replace.no` | Keep my list | سيب اللي عندي |
 | `merge.kept` | Your list is kept. It comes back on a product that takes name lists. | القائمة محفوظة، وهترجع لما تفتح منتج بيقبل قوايم أسماء. |
@@ -131,11 +139,20 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.lead.example` | “1- Ahmed Ali” becomes “Ahmed Ali” | «١- أحمد علي» تبقى «أحمد علي» |
 | `merge.lead.yes` | Remove them | شيلها |
 | `merge.lead.no` | Keep them | سيبها |
-| `merge.lead.done` | Removed from {n} lines | اتشالت من {n} سطر |
+| `merge.lead.done.one` | Removed from 1 line | اتشالت من سطر واحد |
+| `merge.lead.done.two` | Removed from 2 lines | اتشالت من سطرين |
+| `merge.lead.done.few` | Removed from {n} lines | اتشالت من {n} سطور |
+| `merge.lead.done.many` | Removed from {n} lines | اتشالت من {n} سطر |
 | `merge.truncatedPaste` | Your list has {n} names; the first {max} are used. Split bigger lists into more orders. | القائمة فيها {n} اسم؛ هنستخدم أول {max}. قسّم القوائم الأكبر على أكتر من طلب. |
-| `merge.priceNote.packs` | You pay for {n} packs of {c} {what}, one pack for each name. | هتدفع تمن {n} باكو، باكو لكل اسم ({c} {what} في الباكو). |
+| `merge.priceNote.packs.one` | You pay for 1 pack of {c} {what}, for 1 name. | هتدفع تمن باكو واحد، لاسم واحد ({c} {what} في الباكو). |
+| `merge.priceNote.packs.two` | You pay for 2 packs of {c} {what}, one pack for each name. | هتدفع تمن ٢ باكو، باكو لكل اسم ({c} {what} في الباكو). |
+| `merge.priceNote.packs.few` | You pay for {n} packs of {c} {what}, one pack for each name. | هتدفع تمن {n} باكو، باكو لكل اسم ({c} {what} في الباكو). |
+| `merge.priceNote.packs.many` | You pay for {n} packs of {c} {what}, one pack for each name. | هتدفع تمن {n} باكو، باكو لكل اسم ({c} {what} في الباكو). |
 | `merge.check.title` | Check your names | راجع الأسامي كويس |
-| `merge.check.body` | {n} names. First: {first}. Last: {last}. | {n} اسم. أولهم {first} وآخرهم {last}. |
+| `merge.check.body.one` | 1 name: {first}. | اسم واحد: {first}. |
+| `merge.check.body.two` | 2 names. First: {first}. Last: {last}. | اسمين. أولهم {first} وآخرهم {last}. |
+| `merge.check.body.few` | {n} names. First: {first}. Last: {last}. | {n} أسماء. أولهم {first} وآخرهم {last}. |
+| `merge.check.body.many` | {n} names. First: {first}. Last: {last}. | {n} اسم. أولهم {first} وآخرهم {last}. |
 | `merge.check.made` | Your order is made specially for you with these names, exactly. | الطلب بينتج مخصوص ليك بالأسامي دي بالظبط. |
 | `merge.check.back` | Back to the names | ارجع للأسامي |
 
@@ -148,6 +165,10 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.num.title` | Number the copies | رقّم النسخ |
 | `merge.num.from` | Start at | يبدأ من |
 | `merge.num.count` | How many | كام رقم |
+| `merge.num.list.one` | 1 numbered copy | نسخة مرقّمة واحدة |
+| `merge.num.list.two` | 2 numbered copies | نسختين مرقّمتين |
+| `merge.num.list.few` | {n} numbered copies | {n} نسخ مرقّمة |
+| `merge.num.list.many` | {n} numbered copies | {n} نسخة مرقّمة |
 | `merge.num.digits` | Digits | شكل الأرقام |
 | `merge.num.digits.ar` | ١٢٣ | ١٢٣ |
 | `merge.num.digits.en` | 123 | 123 |
@@ -156,7 +177,8 @@ Reuse (unchanged): `merge.title`, `merge.upload`, `merge.example`, `merge.row`, 
 | `merge.num.add` | Add the numbers | ضيف الأرقام |
 | `merge.num.column` | Number | الرقم |
 | `merge.num.no` | Numbering is not available here: each name takes a whole pack ({c} {what}). You can still type or paste names. | الترقيم مش متاح هنا: كل اسم بياخد باكو كامل ({c} {what}). تقدر تكتب أو تلصق أسامي. |
-| `merge.cols.found` | Found {n} columns from a table | لقينا {n} أعمدة من جدول |
+| `merge.cols.found.two` | Found 2 columns from a table | لقينا عمودين من جدول |
+| `merge.cols.found` | Found {n} columns from a table (3 or more) | لقينا {n} أعمدة من جدول |
 | `merge.cols.header` | First line is column titles | أول سطر عناوين |
 | `merge.cols.default` | Column {n} | عمود {n} |
 | `merge.cols.unused` | Not used | مش مستخدم |
