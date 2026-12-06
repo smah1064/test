@@ -1,0 +1,26 @@
+# Rulings by the chief of staff: #386 «بلّغ الفريق التقني»
+
+## Ruling 1 (6 Dec 2026, after the study)
+
+The helper's eight points in `questions.md` ("For the chief of staff to rule") are accepted as recommended:
+1. Placement: on a computer a labelled button in the top bar before «English»; on a phone an icon button (44 px) in
+   the top bar beside the search, and the full words with «بلاغاتي» in «المزيد». No floating button.
+2. A small count on «المزيد», on the top-bar button and on the «بلاغاتي» entry when one of my reports changed.
+3. «بلاغاتي» sits at the account end of the menu and the sheet for every role; Management's list «بلاغات الفريق» sits
+   in «التقارير والإعداد», with a count on «اليوم». Both add entries to the menu order approved on #293, so the
+   picture shows the menu and the sheet says so under "Decided for you".
+4. The emergency (shared password) login may report; its reports say «الإدارة (دخول الطوارئ)».
+5. A folded line "see what is sent" lists the items in words, with the "never sent" line. No tick to leave items
+   out (#385 decided they go with the report).
+6. A typed report is kept in the browser if sending fails or the session ends, and handed back after sign-in.
+7. Up to 3 screenshots; each can be removed and opened large before sending.
+8. «بلاغاتي» shows open reports first; fixed ones under a chip; the person cannot delete a report.
+
+## Ruling 2 (build notes that come from the study, not design decisions)
+
+- "Last actions" go as labels only (what was done and where, refusals with their reason): never typed values,
+  customers' names, phones, amounts or the person's IP.
+- The page address is stripped of any one-time token before it is saved.
+- The form says in one line that a screenshot shows whatever is on the screen, so the person can crop or skip it.
+- The report routes need a right every login holds; today a route not listed is Management-only.
+- The dashboard has no paste-an-image handler and no bell today; both are new work for the builder.
