@@ -168,12 +168,21 @@ words: `public/js/i18n-gloss.js` (the `gloss.*` keys for now). Off, the served p
 of it exists in the editor (`glossCfg()` is null everywhere; a design's `finish` parts are stripped by `glossStrip`).
 In `editor.js`, section "Finishes (#340; the engine was built for #306's raised gloss)" (~5000–6030; the names keep
 #306's `gloss…` until a later stage renames them): `finCopies` (the item's copies, all quantity lines together),
-`glossCfg` → `{ fin, rules, lamOpt, sides, on }` (`on` from 1,000 copies; `glossSidesNow` is empty below that, so no pill
-and no layer), `finPassesOn` / `finPassesUsed` (pass → top-level parts; a group is one; photos never), `finishTotal` (each
+`glossCfg` → `{ fin, rules, lamOpt, sides, on }` (`on` from 1,000 copies; `glossSidesNow` is empty below that, so no
+layer and no price; the pill still shows, greyed, by `glossPillShown`, #340 F4), `finPassesOn` / `finPassesUsed` (pass → top-level parts; a group is one; photos never), `finishTotal` (each
 pass once per item; `refreshPrice` adds it; `optionsPrice` adds the lamination exactly as the data says, like the
 server: the main chat prices it 0 on the 1,000+ packs);
-`glossRefresh` redraws the options when the copies cross the minimum. The Print | Gloss halves `renderGlossSwitch` (the
-pill and `#method-field`, before the quantity box on a product with finishes: `glossParkChips`); the layer `setGlossLayer`
+`glossRefresh` redraws the options when the copies cross the minimum. The Print | Finishes halves `renderGlossSwitch` (the
+pill and `#method-field`, before the quantity box on a product with finishes: `glossParkChips`; under 1,000 the Finishes
+half greyed with «من ١٬٠٠٠», a tap asks: `askFinishMin` → `finGoMin`); F4's section after `finSideWord` (#340 F4): the chip
+`renderFinishChip` (`#finish-chip`), the product sheet's «التشطيبات» row `finRowKinds` / `finRowHtml` / `renderFinishRow`
+(`#finish-row-box`, under the quantity box), one pack of 1,000 `finGoMin` / `finMinTotal`, the quantity's snapshot and Undo
+`finQtySnap` / `finRestoreQty` / `finUndoStep`, the gate for every lowering of the copies `beforeCopiesChange` (with
+`finNeedsAsk`, `finGate`, `finCopiesAfterPick`; called by the size chips, the steppers, a removed line and a typed box),
+the kept parts `finKeepAll(list)` / `finBringBack(list)` / `finDropKept()` (each returns what it moved, so each Undo is
+exact), `finKeptMap`, `finPlaced`; the page's room on a phone with the finishes pill `finRoom` (used by `fit()`, which
+moves the page inside the canvas when the scroll cannot place it); fact 1 `syncFinishRowOpen` (`finish-row-open`); the
+label over the packs `panel.packs`; the layer `setGlossLayer` (also `setFinishLayer`)
 (view state `st.glossLayer`, never saved; print faded 50% at render time; printed parts locked by `glossLock`); tap or
 tick row `toggleGloss` / `glossTickHtml` (sets `finish: 'spotuv'` until F5's cards); `glossKindOf` (a photo never takes a
 finish; a picture with a transparent edge is a logo); the Shapes tool adds `finishOnly` + `finish: 'spotuv'` shapes on
@@ -183,7 +192,9 @@ and zoom; drawn by `POD_GLOSS_DRAW.paintFinish`, the mark by `POD_FINISH_MARK.dr
 (`drawOverview`, no marks); the paper the looks know `finPaper` (the black card from `finishes.blackCard`); a foil text is
 drawn plain, `finPlain` / `finPlainSwap` (screen) and `finPlainAll` (`withArtworkOnly`, `exportPreview`, the overview: what
 is printed matches the screen), its style row greyed (`finTextFoil`, `textFxGroup`, the phone `fx` strip) and `fx.gold`
-named `fx.gold.print` (`fxName`); layers tags `glossLayerTag`; the meter `renderGlossMeter` / `glossCoverage`
+named `fx.gold.print` (`fxName`); layers tags `glossLayerTag` (a finish-only part `finish.only.short`; a printed one its
+finish's mark and short name); the «حافة» tag starts at the trim line and steps off the DPI badge and size label
+(`st.edgeTagBox`, #340 F4 fact 2); the meter `renderGlossMeter` / `glossCoverage`
 (`GLOSS_METER_ROOM` in `pillRoom`); the bands `glossZones` / `glossPaintBands` (the edge hatch; the folder's spine as a
 middle band between its two dash-dot fold lines); the checks `glossIssues` (joined in `checkIssues`; a stop is
 `level: 'error'` plus `stop: true`), "Add to cart" `glossCollect` / `glossJump`, and the save `glossAddSide`: per pass used
@@ -192,7 +203,8 @@ on a side, in `finishes.passes` order, `sides['fin-<pass>-<side>'] = { parts }` 
 Saved on the parts only: `finish: '<pass>'`, `finishOnly: true` (`EXTRA_PROPS`, never false or empty; `finishKept` and
 `blackHidden` are listed for F6/F7). Hooks on `window.__editor`: `glossCfg`, `glossSidesNow`, `glossKindOf`,
 `glossObjects`, `setGlossLayer`, `toggleGloss`, `glossCoverage`, `glossZones`, `glossIssues`, `exportFinishMask`,
-`renderGlossMeter`, `glossMarkPoint`, `finState` (`{ copies, passes: [{ pass, parts, price }], total }`), `setFinish`.
+`renderGlossMeter`, `glossMarkPoint`, `finState` (`{ copies, passes: [{ pass, parts, price }], total }`), `setFinish`,
+and from F4 `setFinishLayer`, `beforeCopiesChange`, `renderQty`, `finRowKinds`, `finKeptMap`, `finPlaced`.
 The preview: `glossPreviewData` gives each side `gloss: { mask }` (the union of its passes) at `POD_PREVIEW.open`;
 `public/js/gloss-draw.js` (`window.POD_GLOSS_DRAW`) holds the drawing (`LOOK`, `SHINE`, `overView` / `onlyView` / `shine`, and
 `paintFinish`, the one entry point for a part's look per kind and colour, #340 F3);
@@ -377,7 +389,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    finishes on letterheads and folders and the black folder, after the UI/UX account's pictures (#340) and the owner's
    yes. *Status (6 Dec 2026):* the pictures are approved ("Yes and do recommended for all"); the build is under way in
    stages F1–F9 (`docs/editor/finishes.md`), switched off. Stage 1 (F1–F2) is live at `cb8639da` ([MERGE] #375);
-   F3 (the looks, the one mark, text styles under a foil) is done on the branch.
+   F3 (the looks, the one mark, text styles under a foil) and F4 (the layer and pill, the sheet's row and packs, under
+   1,000, kept parts) are done on the branch; F5 (the cards) is next.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

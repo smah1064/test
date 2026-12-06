@@ -64,8 +64,8 @@ black card; every finish is refused (`finishOff`).
 | F1 | The server's side on the one switch: `src/gloss.js`, `gloss-rules.js`, the wiring (old raised-gloss option removed) | Done |
 | F2 | The editor on `product.finishes`: parts saved with `finish`, one mask per pass per side, the price; #306's tests moved to letterheads and folders | Done |
 | F3 | Looks: the finish's tint per kind and colour, the one finish mark, text styles (parts 1 and 7) | Done |
-| F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | Next |
-| F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit; the close-up on a small part (parts 4, 8) | |
+| F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | Done |
+| F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit; the close-up on a small part (parts 4, 8) | Next |
 | F6 | The list, the chip, the meter, the checks before the cart, the server's recheck `finishCheck` (parts 5, 6) | |
 | F7 | The black folder card (part 11) | |
 | F8 | The live preview: Realistic, the 3D shine, the chips, the finishes tab (part 9) | |
@@ -212,12 +212,95 @@ the spec; the numbers in the code are the approved design's (`mock/finish-draw.j
   `.sub`, `.short`; `finish.plain`, `finish.withColour`, `foil.<colour>`, `paper.blackcard`, `fx.gold.print`,
   `finish.fxOff`, `finish.only`, `finish.only.short` (the last two for F4's layers list).
 
+## F4: the Finishes layer and pill, the sheet's row and the packs, under 1,000, kept parts (done)
+
+Management's approval (6 Dec 2026, on the #340 pictures): "Yes and do recommended for all", with question 23 (under 1,000
+the Finishes half shows greyed) and question 24 (lowering under 1,000 with finishes placed asks first). The spec: the build
+file's Parts 1, 2, 3 (points 1 to 4; point 5 is the black card's, F7), 12 and 14, and the pictures `img/s1` (f02, f03,
+f16), `f01`, `f11`, `f22`, `f23`, `f24`, `fb-s3` and `f04`. All of it is in `editor.js`, section "F4 (#340)" after
+`finSideWord`, and around the pill (`renderGlossSwitch`) and the quantity box (`renderQty`'s listeners).
+
+- **The pill and the layer (Part 1).** `#method-pill` (phone) and `#method-chips` (computer) carry «طباعة | تشطيبات» /
+  "Print | Finishes"; the panel's heading is the layer's name per side (`finish.layerName` with `finSideWord`: «تشطيبات
+  الورقة» on a letterhead, the folder's side on a folder). The notes: `finish.printNote` once, right after the product
+  sheet closes, while nothing is used (`setSheet`; it goes when she picks something); `finish.empty` on the layer with
+  nothing used (alone on a phone; on a computer `finish.empty` or `finish.layerNote`, then `finish.follows`, under the
+  switch). `setFinishLayer` is the same function as `setGlossLayer` (the old name stays on `window.__editor` for the tests).
+- **Under 1,000** (`glossPillShown()`): the pill shows while the product has finishes, at any count; the Finishes half is
+  greyed (`finish-grey`, `aria-disabled="true"`, still focusable) with the tag «من ١٬٠٠٠» (`finish.from`). A tap asks
+  (`askFinishMin`, `POD.ask`: `finish.minAsk.title.*`, `finish.minWhy.*`, `finish.minGo.*` with the new total,
+  `finish.minAsk.no`); Escape, Back and a tap outside are «مش دلوقتي», and nothing changes by itself. No layer, no looks,
+  no price under 1,000 (`glossCfg().on` is false), as before.
+- **The chip** (`renderFinishChip`, `#finish-chip`, phone only): at the far end of the pill's row while finishes are used,
+  «٤ تشطيبات، +٣٬٤٠٠ ج.م.» (`finish.chip`, the count from `finish.count.*` and `finishTotal()`); the count alone when the
+  whole text does not fit beside the pill (the biggest case).
+- **The product sheet's row (Part 2)** (`finRowHtml` / `renderFinishRow`, in `#finish-row-box` under the quantity box): the
+  label «التشطيبات»; `finish.kept` when kept parts exist; the plain 44 px button `finish.go` (closes the sheet, opens the
+  layer); four information rows (not controls), one per kind (`finRowKinds`): the mark (`POD_FINISH_MARK.html`), the name
+  and its trade name, the price at the end (`POD_GLOSS.passPrice` on `product.finishes.prices`, one per kind; a foil's
+  «+{price} للّون»; `finish.noPrice`; under 1,000 the tag «من ١٬٠٠٠», never struck through). A kind in use shows
+  `finish.inDesign` (a foil: its colours) and what it adds now; then `finish.sum`, `finish.rowHelp`, `gloss.days`. Revise
+  after paying (`st.revise`): only the order's finishes, no prices, `finish.paid`, no pill. A view-only link: no row.
+- **The packs (Part 2's fault).** Six packs fit the table at 360 (`qty-many`: fixed layout, narrower cells); the label over
+  the packs of a product sold in packs reads `panel.packs` «الكمية» / "Quantity" (it said «المقاس» / "Size"; not
+  `qty.title` «العدد», the quantity box's own label right under it: a word of ours, as the build file names none).
+- **Under 1,000 in the row (Part 3, point 1).** The rows keep their look (names in regular weight, the tag lighter: f22),
+  then `finish.minWhy.*` and the full-width button `finish.minGo.*` with the new total (`finMinTotal`). It acts at once
+  (`finGoMin`): the quantity becomes ONE pack of 1,000 (her other lines are replaced), with the toast `finish.minDone.*` and
+  «تراجع» giving back every line (`finQtySnap` / `finRestoreQty`).
+- **Lowering asks first (Part 3, point 3).** One gate, `beforeCopiesChange(next, { from, snap })` (with `finNeedsAsk`, so a
+  change that needs no question stays immediate), called before the change from the size chips (`#sizes`), the steppers,
+  a removed line, and a typed box (when its number is finished; the count before is taken at every box entered). The pack
+  switch (`packSwitch` / `cheapestPacks`) keeps the copies exactly, so it never lowers them. The question: `finish.less.title`,
+  `finish.less.body.*` with `{have}` in the product's unit (`finHave`), `finish.less.only.*` when some parts are finish-only,
+  `finish.less.yes` / `finish.less.no.*`. Yes: every part's `finish` moves to `finishKept` (saved; `EXTRA_PROPS` lists it),
+  finish-only parts are hidden (places kept; never in a print file: `hideGlossOnly` hides every finish-only part anyway), the
+  price drops the finishes, the toast `finish.less.done` with «تراجع». No: nothing changes (a typed box gets its lines back).
+- **Kept parts (Part 3, point 4).** Back at 1,000 nothing returns by itself; the row shows `finish.kept` with
+  `finish.kept.back` (the one primary, «رجّعها +{price}») and `finish.kept.drop`, stacked at 360, 44 px each. Back:
+  `finishKept` → `finish`, finish-only parts shown (`finBringBack`); drop: the memory removed, finish-only parts deleted
+  (`finDropKept`); each with its toast and «تراجع». A saved draft or design reopens with them kept.
+  - **Each Undo acts on exactly what its step moved** (review): `finKeepAll(list)` and `finBringBack(list)` return the parts
+    they moved and take a list, and `finDropKept()` returns its own `undo` (the deleted parts back at their places in the
+    stack, the memory back on the others). Before: "go on without" brought back parts kept by an earlier order, «رجّعها»
+    kept aside parts placed since, and «امسحها» was the history's step back (it undoes whatever was done last, and the
+    history starts again after a pack change).
+- **The layers list (Part 1).** A finish-only part is tagged `finish.only.short`; a printed part with a finish shows its
+  finish's mark and short name («بصمة فويل ذهبي», `POD_FINISH_MARK.name(pass, lang, { short: true })`; the mark is hidden
+  from screen readers there, the name beside it is read once). Review: it read «لمعة» / "Gloss" even on a foil (names.md:
+  never a bare «لمعة» or «فويل»). A finish-only part kept aside has no row (it is hidden on the page).
+- **The page's room on a phone** (review; `finRoom` and the end of `fit()`). The pill sits under the check chip (top 60,
+  44 px) and its note under it (top 112), so #306's equal room above and below (`pillRoom`) left the page's top and its
+  size label under the pill row on the Print layer, and under the note on the Finishes layer. With the finishes pill on a
+  phone, the room above is the pill row's or the note's foot plus `FIN_LABEL_ROOM` (30 px, the label over the page and a
+  gap), the room below the meter's (`GLOSS_METER_ROOM`) or the buttons' row (64). Where the scroll cannot place the page
+  (a canvas shorter than the stage is centred whole; a scroll cannot go under 0), the page is moved inside the canvas by
+  what remains (`viewportTransform[5]`), never off it. Pictures s1, f03, f16 and f22 show it so.
+- **Fact 1** (`syncFinishRowOpen`, `finish-row-open` on `<body>`, `st.finRowOpen`): on a phone with the finish row open in
+  the strip (today's tick row; F5's cards take its place and keep this: anything with `data-finish-row` in the strip
+  counts), undo, redo, more-products, live preview and the meter step aside, the note goes, and `fit()` gives the design the
+  bottom's room (on 360 × 640 the page box is at least 120 px tall). They come back when the row closes.
+- **Fact 2** (the «حافة» tag, `st.edgeTagBox`): it starts at the trim line (it sat astride it, into the size label above
+  the page), keeps to the middle of a folder's left panel (never on the spine band), and steps down off the DPI badge and
+  the size label if they would meet.
+- **Fact 3** (wiring, `styles.css` ~580): the rule that hides the check chip's words at 820 px and below is
+  `button.check-chip span`; the dashboard's tick chips (labels with the same class) keep their words.
+- **Part 12:** nothing of "let our team place it" was left in the editor's files (searched).
+- **Words** (`i18n.js`, one block after `finish.only.short`, each line `// ed:`, in the wiring commit): the Part 14 keys
+  used here, and `panel.packs`.
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
   customer's browser, and one picture there can't pass about 16 million pixels on a phone. Fine for spot UV and foil on
   words of a normal size; very thin lines or small text in foil would show it first. If a printer asks for 600 ppi, a
   later stage can send the mask in two halves (each under the cap) for the server to join. Not decided; not built.
+- **The look can sit a pixel off its part on screen** (found in the F4 review): the look is drawn from the part's own
+  pixels, and a part with a clip path renders through its own cache in Fabric, whose edges can be softer, so the look's
+  edge can land one pixel off the box Fabric reports. The 1.5 px outline covers it; nothing of it reaches a file (files
+  never draw looks). Tests read the 1 px bands (the pressed-in line, the rim) on a grid-aligned shape instead.
+- **A small phone with the note and the meter** (360 × 640, the Finishes layer with nothing used): the room above and
+  below leaves the page small (about 80 px tall), as it was before F4. Once a part is used the note goes and the page grows.
 - **A foil on a group:** a text style is switched off for a foil TEXT on the canvas's top level. A text inside a group
   that has a foil keeps its style (groups are rare on letterheads; F5's cards decide what a group's finish offers).
 
@@ -245,13 +328,24 @@ the spec; the numbers in the code are the approved design's (`mock/finish-draw.j
   (spot UV and hot foil gold): one layer and one mask each, each mask holding only its own parts, each finish priced once,
   the server's quote the same), `finish-checks.e2e.js`
   (the zones, the meter and the checks), `finish-proof.e2e.js`, `finish-dashboard.e2e.js`, `finish-preview.e2e.js`
-  (folders), and `finish-look.e2e.js` (F3: each kind's look read from the canvas's pixels (lift edge, pressed-in line, rim,
-  bands, white with its outline), the size floor (flat silver under 12 px, no mark at 20 px, the mark at 30 px), both
+  (folders), and `finish-look.e2e.js` (F3: each kind's look read from the canvas's pixels (lift edge, bands, white with
+  its outline; the 1 px pressed-in line and rim on a grid-aligned shape drawn by `paintFinish`, see the known limits), the
+  size floor (flat silver under 12 px, no mark at 20 px, the mark at 30 px), both
   layers; nothing of the looks in the print file or the mask; text styles under a foil in each language (drawn plain,
   the row greyed with `finish.fxOff`, a tap ignored, the style back when the foil goes, the saved JSON unchanged); a foil
   text prints plain and its mask is the plain letters; the mark as HTML (rings, lift, 16 px in the layers list); the black
   card (no outline, a light lift); the corner overview; a pass change redraws the look). Unit: `test/finish-mark.test.js`
   (every pass's name in both languages, the SVG and HTML of each kind and colour, the CSS has a rule for each) and the
   floor settings and style lists in `test/finish-rules.test.js`.
-- **Mutation checks (F3):** each guard taken out in turn makes its test fail (see the stage's commit message).
+- `finish-layer.e2e.js` (F4, 16 tests): the switch off; every new word in both languages; under 1,000 (the greyed half, the
+  dialog, «مش دلوقتي» and Escape, the button leaving one pack of 1,000, Undo giving back both lines); 500 + 500; the row
+  (prices from the data, the sum against the price shown); the phone row and the packs (44 px button, four information
+  rows, six packs fit, «الكمية»); the pill's notes and the chip (the biggest case); lowering asks (no, Escape, yes: no
+  `fin-` layer in the cart, `finishKept` after a reload, the print file unchanged, Undo); the kept row (back, drop, each
+  Undo); a typed box; a box left with no change; each Undo exact; revise after paying; the page clear of the pill row,
+  its note, the meter and the buttons (letterhead and folders, three states); facts 1, 2, 3.
+- **Mutation checks:** each guard taken out in turn makes its test fail (see each stage's commit message). F4: copies from
+  the first line only, the gate without the dialog, the button keeping her other lines, Undo restoring one colour,
+  finish-only parts printed after "yes", each review fix undone, the page's room turned off; and for F3's reads: no
+  pressed-in line, no rim, a pressed-in line on the black card, the mark at every size.
 - Old designs: a letterhead or folder saved before #340 has none of the new keys and saves byte for byte as before (tested).
