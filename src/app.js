@@ -12655,6 +12655,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.locals.summary = enAr(`Price list of ${h.name}: ${prices.length} lines`, `قايمة أسعار ${h.name}: ${prices.length} سطر`);
     res.json({ prices });
   });
+  // (#340 F3, part d: the maker's finish prices, a second list beside its price list; letterheads and folders, their packs.)
+  const finishPriceProducts = () => priceProducts().filter((p) => finishesMod.config(p.id));
+  const finishKindsAll = ['spotuv', 'raisedgloss', 'raisedfoil', 'hotfoil'];
+  const foilsOfKind = (kind) => (kind === 'hotfoil' ? [...finishesMod.FOILS, 'white'] : kind === 'raisedfoil' ? finishesMod.FOILS : []);
+  app.get('/api/admin/houses/:id/finish-prices', requireAdmin, (req, res) => {
+    const h = findHouse(req.params.id);
+    if (!h) throw new HttpError(404, 'houseNotFound');
+    res.json({ on: finishesOn, house: { id: h.id, name: h.name }, prices: (store.db.houseFinishPrices || {})[h.id] || [], products: finishPriceProducts().map((p) => ({ id: p.id, name: p.name, sizes: (p.sizes || []).filter((z) => (Number(z.copies) || 0) >= finishesMod.MIN).map((z) => ({ id: z.id, label: z.label || z.name || { en: z.id, ar: z.id } })) })), kinds: finishKindsAll.map((k) => ({ kind: k, colours: foilsOfKind(k) })) });
+  });
+  app.put('/api/admin/houses/:id/finish-prices', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
+    const h = findHouse(req.params.id);
+    if (!h) throw new HttpError(404, 'houseNotFound');
+    const { prices, error } = finance.cleanFinishPrices((req.body || {}).prices, { products: finishPriceProducts(), finishKinds: finishKindsAll, foils: foilsOfKind });
+    if (error) throw new HttpError(400, error);
+    store.mutate((db) => { db.houseFinishPrices = { ...(db.houseFinishPrices || {}), [h.id]: prices }; });
+    res.locals.summary = enAr(`Finish prices of ${h.name}: ${prices.length} lines`, `أسعار تشطيبات ${h.name}: ${prices.length} سطر`);
+    res.json({ prices });
+  });
   /** A job's cost put right when it comes back (or set when the house had no price for it). */
   const jobChargeAmount = (req) => {
     const amount = finance.amountOf((req.body || {}).amount, { min: 0, max: 1e7 });
@@ -13311,15 +13329,40 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const { amount: listAmount, price, sides, pieces } = jobListCost(cutNow || item, house.id, plan, job, step);
         // (QA #326: an item of several sizes names none here, never its first line's size as if all were that size.)
         const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size);
+        // (#340 F3, part d: each finish of this send priced from the maker's finish list, one line per pass; a pass with no
+        // price there goes at 0 until set, as any job without a price.)
+        const fin = finishCharge(item, house.id, step);
         charges.push({
           id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
-          date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
+          date: finance.dayOf(record.at), amount: redoSame ? 0 : finance.round2(listAmount + fin.total), priced: redoSame || ((finishOnlySend(item, step) || Boolean(price)) && !fin.missing.length),
+          ...(fin.lines.length ? { finishes: fin.lines, printAmount: redoSame ? 0 : listAmount } : {}),
           // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
           text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
           ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), ...(c.lead ? { withJob: c.lead } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
         });
       }
     }
+  }
+  /**
+   * #340 F3 (part d): the finishes a send makes, priced from the maker's finish list per pass, for every pack line of the item:
+   * { lines: [{ pass, amount, priced }], total, missing: [pass] }. A step of a work plan: its own passes only.
+   */
+  /** A send with nothing printed: the black card, or a work plan's step with finish layers only. */
+  const finishOnlySend = (item, step) => (step ? step.sides.every((id) => finishesMod.isFinishId(id)) : finishWork.isBlack(item));
+  function finishCharge(item, houseId, step) {
+    const passes = finishWork.passesOf(item).filter((p) => !step || step.sides.some((id) => { const l = finishesMod.parseLayerId(id); return l && l.pass === p; }));
+    const packLines = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : [{ size: item.size, qty: item.copies || 1 }];
+    const lines = passes.map((pass) => {
+      let amount = 0;
+      let priced = true;
+      for (const l of packLines) {
+        const got = finance.finishPriceFor(store.db, houseId, { productId: item.productId, sizeId: l.size && (l.size.id || l.size) }, pass);
+        if (!got) { priced = false; continue; }
+        amount += got.amount * (Number(l.qty) || 1);
+      }
+      return { pass, amount: finance.round2(amount), priced };
+    });
+    return { lines, total: finance.round2(lines.reduce((n, l) => n + l.amount, 0)), missing: lines.filter((l) => !l.priced).map((l) => l.pass) };
   }
   /**
    * #373 (Management, 6 Dec 2026): the next steps of a job's part sent with it to the same place, done there and back with

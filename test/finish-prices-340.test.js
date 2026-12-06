@@ -1,0 +1,103 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const sharp = require('sharp');
+const { createApp } = require('../src/app');
+const F = require('../src/finishes');
+const open = [{ max: 1e6, ms: 1000 }];
+
+async function start(extra) {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'pod-fin340-'));
+  const app = createApp({ ordersArrivePaid: true, dataDir, adminPassword: 'secret', cleanupEvery: 0, requireApproval: false, limits: { designs: open, orders: open }, ...extra });
+  const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const post = (u, b) => fetch(base + u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) });
+  const big = await sharp({ create: { width: 1200, height: 800, channels: 4, background: '#cc3333' } }).png().toBuffer();
+  const small = await sharp({ create: { width: 60, height: 40, channels: 4, background: '#cc3333' } }).png().toBuffer();
+  const products = (await (await fetch(`${base}/api/products`)).json()).products;
+  // A finish mask has the print page's shape (trim + 2 x bleed), like #306's gloss mask.
+  const maskFor = async (productId, sideId) => {
+    const sd = products.find((p) => p.id === productId).sides.find((x) => x.id === sideId);
+    const bleed = sd.bleedIn || 0;
+    const wIn = sd.printWidthIn || sd.printWidthCm / 2.54;
+    const w = Math.round((wIn + 2 * bleed) * 100);
+    const h = Math.round(((wIn * sd.printArea.h) / sd.printArea.w + 2 * bleed) * 100);
+    return sharp({ create: { width: w, height: h, channels: 3, background: '#000000' } }).greyscale().png().toBuffer();
+  };
+  const make = async (body) => {
+    const r = await post('/api/designs', body);
+    assert.strictEqual(r.status, 201, await r.clone().text());
+    const { id, uploadToken, files } = await r.json();
+    for (const name of files) {
+      const fin = /^fin-.+-([a-z0-9]+)-print\.png$/.exec(name);
+      const b = name.endsWith('.svg') ? Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>') : fin ? await maskFor(body.productId, fin[1]) : name.includes('print') ? big : small;
+      const put = await fetch(`${base}/api/designs/${id}/files/${name}`, { method: 'PUT', headers: { 'x-upload-token': uploadToken }, body: b });
+      assert.ok(put.ok, `${name}: ${await put.clone().text()}`);
+    }
+    const done = await fetch(`${base}/api/designs/${id}/complete`, { method: 'POST', headers: { 'x-upload-token': uploadToken } });
+    assert.strictEqual(done.status, 200, `${files} ${await done.clone().text()}`);
+    const q = await (await post('/api/cart/quote', { designIds: [id] })).json();
+    return { id, files, design: await done.json(), price: q.subtotal };
+  };
+  const stop = () => { if (server.closeAllConnections) server.closeAllConnections(); server.close(); fs.rmSync(dataDir, { recursive: true, force: true }); };
+  return { base, post, make, stop, products };
+}
+const SIDE = { editor: { objects: [{ type: 'i-text', text: 'Sara' }] } };
+// (The black card has no print: its side says `ink: false` and sends its picture only, agreed with the «editor» chat on #340.)
+const BLACK_SIDE = { ink: false, editor: { objects: [{ type: 'i-text', text: 'Sara', finish: 'hotfoil-gold', finishOnly: true }] } };
+const LAYER = { parts: 1 };
+const layers = (passes, side = 'front') => Object.fromEntries(passes.map((p) => [`fin-${p}-${side}`, LAYER]));
+const letterhead = (passes, extra) => ({ productId: 'letterhead', color: 'white', size: '1000', sides: { front: SIDE, ...layers(passes) }, ...extra });
+const folder = (passes, extra) => ({ productId: 'folders', color: 'matte', size: '1000', options: { lamination: 'matte' }, sides: { front: SIDE, ...layers(passes) }, ...extra });
+const code = async (res) => { const j = await res.clone().json().catch(() => ({})); return `${res.status} ${j.code || ''}`; };
+
+
+// #340 F3 (the dashboard's build file, part d; Management's answer 33): a maker's price per finish (product, pack, finish, foil
+// colour or any colour, for the whole pack, extra days only when the quote adds some), and what a send of an item with finishes
+// puts on the maker's account: the printing from its price list plus one line per finish from this one; a finish with no price
+// at 0 until set.
+const admin = async (base, url, method = 'GET', body) => {
+  const login = await (await fetch(base + '/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: 'secret' }) })).json();
+  const r = await fetch(base + url, { method, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${login.token}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, json: await r.json().catch(() => null) };
+};
+const day = (d) => new Date(Date.now() + d * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+
+test('the finish price list: kept per maker, checked, the colour line wins over any colour; the send charges printing + each finish', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    const h = (await admin(s.base, '/api/admin/houses', 'POST', { name: 'مطبعة النور', whatsapp: '01112223344' })).json;
+    let r = await admin(s.base, `/api/admin/houses/${h.id}/finish-prices`);
+    assert.strictEqual(r.status, 200);
+    assert.deepStrictEqual(r.json.products.map((p) => p.id).sort(), ['folders', 'letterhead']);
+    assert.ok(r.json.products.every((p) => p.sizes.length && p.sizes.every((z) => !['100', '250', '500'].includes(z.id))), 'packs from 1,000 up only');
+    const put = (prices) => admin(s.base, `/api/admin/houses/${h.id}/finish-prices`, 'PUT', { prices });
+    // Refused: a colour a kind doesn't take, a colour on a gloss, a line twice, a product without finishes.
+    assert.strictEqual((await put([{ productId: 'letterhead', sizeId: '1000', kind: 'raisedfoil', colour: 'white', amount: 5 }])).json.code, 'badPrices');
+    assert.strictEqual((await put([{ productId: 'letterhead', sizeId: '1000', kind: 'spotuv', colour: 'gold', amount: 5 }])).json.code, 'badPrices');
+    assert.strictEqual((await put([{ productId: 'letterhead', sizeId: '1000', kind: 'spotuv', amount: 5 }, { productId: 'letterhead', sizeId: '1000', kind: 'spotuv', amount: 6 }])).json.code, 'badPrices');
+    assert.strictEqual((await put([{ productId: 'bizcards', sizeId: '1000', kind: 'spotuv', amount: 5 }])).json.code, 'badPrices');
+    r = await put([
+      { productId: 'letterhead', sizeId: '1000', kind: 'spotuv', amount: 500 },
+      { productId: 'letterhead', sizeId: '1000', kind: 'hotfoil', colour: null, amount: 700, days: 2 },
+      { productId: 'letterhead', sizeId: '1000', kind: 'hotfoil', colour: 'gold', amount: 750 },
+    ]);
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    // The printing from its price list (per piece: 1.20 × 1,000 sheets).
+    assert.strictEqual((await admin(s.base, `/api/admin/houses/${h.id}/prices`, 'PUT', { prices: [{ productId: 'letterhead', sizeId: '1000', first: 1.2 }] })).status, 200);
+    // A letterhead with flat gloss, hot foil gold and hot foil silver (silver from the "any colour" line), and raised gloss (no price).
+    const d = await s.make({ productId: 'letterhead', color: 'white', size: '1000', sides: { front: SIDE, 'fin-spotuv-front': { parts: 1 }, 'fin-hotfoil-gold-front': { parts: 1 }, 'fin-hotfoil-silver-front': { parts: 1 }, 'fin-raisedgloss-front': { parts: 1 } } });
+    const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
+    const o = await (await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total })).json();
+    const sent = await admin(s.base, `/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(5) });
+    assert.strictEqual(sent.status, 200, JSON.stringify(sent.json));
+    const acc = (await admin(s.base, `/api/admin/parties/h-${h.id}`)).json;
+    const job = acc.jobs[0];
+    // 1,200 printing + 500 flat gloss + 750 hot foil gold + 700 hot foil silver + 0 raised gloss (no price yet).
+    assert.strictEqual(job.amount, 3150);
+    assert.strictEqual(job.priced, false, 'a finish without a price: the job waits for its price');
+  } finally { s.stop(); }
+});

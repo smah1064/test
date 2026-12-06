@@ -484,6 +484,44 @@ function housePriceFor(db, houseId, item, process) {
   const pick = (lines) => lines.find((x) => x.sizeId && x.sizeId === size) || lines.find((x) => !x.sizeId) || null;
   return (how && pick(mine.filter((x) => x.process === how))) || pick(mine.filter((x) => !x.process));
 }
+/**
+ * #340 F3 (the dashboard's build file, part d; Management's answer 33): a maker's price per finish, typed by Finance from its quote.
+ * One line per product, pack (its size id), finish (kind) and foil colour (null: any colour), for the whole pack, with the extra
+ * working days only when the quote adds some. A line for one colour wins over the "any colour" line; each pass is priced on its
+ * own (gold and silver raised foil take two prices, even from one "any colour" line).
+ * `finishKinds`: the four kinds; `foils(kind)`: the colours a kind takes.
+ */
+function cleanFinishPrices(list, { products = [], finishKinds = [], foils = () => [] } = {}) {
+  if (!Array.isArray(list) || list.length > 500) return { error: 'badPrices' };
+  const seen = new Set();
+  const prices = [];
+  for (const x of list) {
+    const p = x && products.find((y) => y.id === x.productId);
+    if (!p) return { error: 'badPrices' };
+    const sizeId = x.sizeId == null ? '' : String(x.sizeId);
+    if (!(p.sizes || []).some((z) => z.id === sizeId)) return { error: 'badPrices' };
+    const kind = String(x.kind || '');
+    if (!finishKinds.includes(kind)) return { error: 'badPrices' };
+    const colour = x.colour == null || x.colour === '' ? null : String(x.colour);
+    if (colour !== null && !foils(kind).includes(colour)) return { error: 'badPrices' };
+    const amount = amountOf(x.amount, { min: 0, max: 1e7 });
+    if (amount === undefined) return { error: 'badAmount' };
+    const days = x.days == null || x.days === '' ? null : Number(x.days);
+    if (days !== null && !(Number.isInteger(days) && days >= 0 && days <= 60)) return { error: 'badPrices' };
+    const key = `${p.id}|${sizeId}|${kind}|${colour || '*'}`;
+    if (seen.has(key)) return { error: 'badPrices' };
+    seen.add(key);
+    prices.push({ productId: p.id, sizeId, kind, colour, amount, ...(days ? { days } : {}) });
+  }
+  return { prices };
+}
+/** A maker's price for one pass of an item (`pass` 'raisedfoil-gold'): { amount, days } or null when it has none. */
+function finishPriceFor(db, houseId, { productId, sizeId }, pass) {
+  const [kind, colour = null] = String(pass || '').split('-');
+  const mine = (((db.houseFinishPrices || {})[houseId]) || []).filter((x) => x.productId === productId && x.sizeId === String(sizeId || '') && x.kind === kind);
+  const line = (colour && mine.find((x) => x.colour === colour)) || mine.find((x) => !x.colour) || null;
+  return line ? { amount: line.amount, days: line.days || 0 } : null;
+}
 /** What a job costs from a price line: the first side and each extra side, for every piece. */
 const jobAmount = (price, sides, pieces) => round2((price.first + Math.max(0, sides - 1) * (price.extra || 0)) * Math.max(1, pieces));
 
@@ -517,6 +555,7 @@ function statementCsv(st, party, { lang = 'en', placeName = (id) => id } = {}) {
 }
 
 module.exports = {
+  cleanFinishPrices, finishPriceFor,
   round2, dayOf, isDay, addDays, amountOf, PLACE_KINDS, DEFAULT_PLACES, PARTY_FIELDS, MOVE_REASONS, PARTNER_IDS,
   cleanParty, partiesOf, partyOf, cleanBill, cleanPayment, cleanReturn, entriesOf, balanceOf, openItems, partySummary,
   termsUnset, openItemsFor, houseJobs, houseMakes,
