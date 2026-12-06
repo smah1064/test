@@ -1,0 +1,302 @@
+/*
+ * The dashboard's new layout (owner's approved redesign, 29 Nov 2026: QA #67, stage 1; drawn by the UI/UX chat in
+ * docs/uiux/admin-redesign-2026-11-29/shell.css). Same colours, fonts and buttons as before; a new structure: a side
+ * menu by groups on a computer, a bottom bar and a «المزيد» sheet on a phone, one search box at the top, and a
+ * "Today" screen per role. body.na is set once someone is signed in (the sign-in form keeps the site's header).
+ * The shared parts at the end (.na-toolbar, .na-list, .na-row, .na-tag…) are for the screens' own stages.
+ */
+body.na { --na-side: 236px; background: var(--bg-admin); }
+body.na .site-header { display: none !important; }
+body.na main.container { max-width: 1240px; padding-top: 0; }
+body.na #dash > .page-head { margin: 0 0 14px; padding: 0; }
+body.na #dash > .page-head h1 { font-size: 26px; }
+body.na #dash[data-screen="today"] > .page-head { display: none !important; }
+body.na #dash > .notice { margin: 0 0 12px; }
+
+/* ---- side menu (computers) ---- */
+.na-side { position: fixed; inset-block: 0; inset-inline-start: 0; width: var(--na-side); background: #fff; border-inline-end: 1px solid var(--line); display: flex; flex-direction: column; z-index: 30; }
+.na-brand { display: flex; align-items: center; gap: 10px; padding: 16px 18px 12px; color: inherit; }
+.na-brand a { color: inherit; text-decoration: none; display: inline-flex; align-items: center; }
+.na-brand a:hover span { text-decoration: underline; }
+.na-brand img { height: 36px; width: auto; }
+.na-brand span { font-size: 12.5px; color: var(--ink-2); font-weight: 600; }
+.na-nav { flex: 1 1 auto; overflow-y: auto; padding: 4px 10px 12px; display: grid; gap: 2px; align-content: start; }
+.na-group { margin: 10px 8px 2px; font-size: 12px; font-weight: 700; color: var(--ink-3); letter-spacing: .02em; }
+.na-link { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 38px; padding: 6px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--ink-2); font: inherit; font-size: 14.5px; font-weight: 600; text-align: start; cursor: pointer; }
+.na-link svg { flex: 0 0 auto; width: 19px; height: 19px; }
+.na-link:hover { background: var(--bg-admin); color: var(--ink); }
+.na-link.active, .na-link.on { background: var(--ink); color: #fff; }
+.na-link:focus-visible, .na-bottom button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.na-badge { margin-inline-start: auto; min-width: 22px; padding: 1px 7px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12.5px; font-weight: 700; text-align: center; line-height: 1.5; }
+.na-link.active .na-badge, .na-link.on .na-badge { background: #fff; color: var(--ink); }
+.na-me { border-top: 1px solid var(--line); padding: 12px 14px; display: flex; align-items: center; gap: 10px; min-width: 0; }
+.na-me > span:last-child { min-width: 0; }
+.na-avatar { flex: 0 0 auto; width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 800; }
+.na-me b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.na-me small { display: block; color: var(--ink-2); font-size: 12.5px; }
+
+/* ---- top bar ---- */
+.na-top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: 12px 0; margin-bottom: 14px; background: var(--bg-admin); }
+.na-search { position: relative; flex: 1 1 auto; max-width: 520px; }
+.na-search input { width: 100%; min-height: 44px; padding-inline: 42px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-size: 15px; }
+.na-search input:focus { border-color: var(--accent); } /* #256 fix 6 */
+.na-search > svg { position: absolute; inset-inline-start: 14px; top: 22px; transform: translateY(-50%); width: 18px; height: 18px; color: var(--ink-3); pointer-events: none; }
+.na-top .na-spacer { flex: 1 1 auto; }
+.na-top .btn { min-height: 40px; }
+.na-top .na-logo { display: none; }
+.na-results { position: absolute; inset-inline: 0; top: 50px; max-height: min(70vh, 560px); overflow-y: auto; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: 6px; display: grid; gap: 2px; z-index: 25; }
+.na-results h5 { margin: 6px 10px 2px; font-size: 12px; color: var(--ink-3); }
+.na-res { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 10px; border: 0; border-radius: 8px; background: transparent; color: inherit; font: inherit; font-size: 14.5px; text-align: start; cursor: pointer; }
+.na-res:hover, .na-res.on { background: var(--bg-admin); }
+.na-res small { color: var(--ink-2); }
+.na-res .pill, .na-res .na-res-end { margin-inline-start: auto; }
+.na-res .na-res-same { color: var(--tone-warn-ink); font-weight: 600; } /* guest orders with the same mobile (#57) */
+.na-res-all { color: var(--accent); font-weight: 700; }
+/* An order: its number on one line ("POD-" and "1007" were split on a 360 px phone); the name takes the space left and
+   is cut with "…". #72. */
+.na-res-no { white-space: nowrap; flex: none; }
+.na-res-who { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.na-results .na-none { margin: 0; padding: 12px 10px; color: var(--ink-2); font-size: 14.5px; }
+
+@media (min-width: 1000px) { body.na { padding-inline-start: var(--na-side); } .na-bottom, .na-sheet, .na-sheet-scrim { display: none !important; } }
+
+/* ---- Today ---- */
+/* (#256 fix 8: one column no wider than the page: a long English word never widens it.) */
+#tab-today { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding-bottom: 28px; }
+.na-hello { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+.na-hello h1 { margin: 0; font-size: 28px; } .na-hello span { color: var(--ink-2); font-size: 15px; }
+.na-h2 { margin: 0 0 10px; font-size: 18px; }
+.na-needs { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); gap: 12px; }
+.na-need { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; align-items: center; padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; text-align: start; font: inherit; color: inherit; cursor: pointer; min-height: 96px; }
+.na-need .n { grid-row: 1 / span 2; font-size: 34px; font-weight: 800; line-height: 1; min-width: 44px; text-align: center; color: var(--accent); }
+.na-need b { font-size: 15.5px; align-self: end; } .na-need small { color: var(--ink-2); font-size: 13.5px; align-self: start; line-height: 1.5; }
+.na-need.urgent { border-color: #f0b8a6; background: var(--accent-soft); }
+.na-need.warn { border-color: var(--tone-warn-line); background: var(--tone-warn-note); } .na-need.warn .n { color: #8a5a00; }
+.na-need.zero { background: transparent; border-style: dashed; cursor: default; } .na-need.zero .n { color: var(--ink-3); font-size: 26px; } .na-need.zero b { color: var(--ink-2); font-weight: 600; }
+.na-need:not(.zero):hover { border-color: var(--ink-3); }
+/* the cards with nothing right now, folded into one line under the others (a button, dashed like them): issue #90 */
+.na-allgood { display: flex; align-items: center; gap: 12px; width: 100%; margin: 12px 0 0; padding: 10px 16px; min-height: 52px; background: transparent; border: 1px dashed var(--line); border-radius: 14px; font: inherit; color: var(--ink-2); text-align: start; cursor: pointer; }
+.na-h2 + .na-allgood { margin-top: 0; }
+.na-allgood:hover { border-color: var(--ink-3); }
+.na-allgood .ok { flex: none; min-width: 44px; text-align: center; color: var(--ink-3); font-size: 22px; line-height: 1; }
+.na-allgood .txt { flex: 1; min-width: 0; display: grid; gap: 1px; line-height: 1.45; }
+.na-allgood b { font-size: 15px; font-weight: 600; color: var(--ink-2); }
+.na-allgood small { font-size: 13px; color: var(--ink-2); overflow-wrap: anywhere; }
+.na-allgood .chev { flex: none; display: grid; place-items: center; color: var(--ink-3); }
+.na-allgood .chev svg { width: 18px; height: 18px; transition: transform .15s; }
+.na-allgood[aria-expanded="true"] .chev svg { transform: rotate(180deg); }
+.na-allgood[aria-expanded="true"] small { display: none; }
+.na-quiet { margin-top: 12px; }
+.na-nums { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.na-num { padding: 14px 16px; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.na-num b { display: block; font-size: 22px; } .na-num span { color: var(--ink-2); font-size: 13.5px; }
+.na-cols { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.na-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; }
+.na-latest { display: grid; }
+.na-latest .row { display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center; width: 100%; min-height: 52px; padding: 0; border: 0; border-top: 1px solid var(--line); background: transparent; color: inherit; font: inherit; font-size: 14.5px; text-align: start; cursor: pointer; }
+.na-latest .row:first-of-type { border-top: 0; }
+.na-latest .row:hover b { text-decoration: underline; }
+.na-latest .row b { white-space: nowrap; } .na-latest .row small { color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A name in the other script (an Arabic name on the English page, an English one on the Arabic page) is cut at its own
+   end, not its beginning: the name's <bdi> takes its own direction (dir=auto), so it is the box that clips, with its
+   «…» after the last letter that fits (QA #152). Also the search results' names. */
+.na-latest .row small > bdi, .na-res-who > bdi { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: top; }
+.na-latest .row .amt { white-space: nowrap; }
+.na-mine { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.na-mine li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 14.5px; }
+.na-mine li:first-child { border-top: 0; padding-top: 0; }
+.na-mine li .na-tag { margin-inline-start: auto; }
+.na-quick { display: grid; gap: 8px; }
+.na-quick .btn { justify-content: flex-start; min-height: 44px; gap: 10px; display: flex; align-items: center; }
+.na-quick .btn svg { width: 18px; height: 18px; flex: 0 0 auto; }
+.na-loading { color: var(--ink-2); }
+
+/* ---- phones ---- */
+.na-scrim { position: fixed; inset: 0; background: var(--scrim); z-index: 40; }
+@media (max-width: 999px) {
+  .na-side { display: none; }
+  body.na { padding-bottom: calc(var(--na-bottom-h, 60px) + 16px); }
+  .na-top { padding: 10px 0; gap: 8px; }
+  .na-top .na-logo { display: block; height: 32px; width: auto; }
+  .na-top .na-lang, .na-top .na-out { display: none; }
+  .na-bottom { position: fixed; inset-inline: 0; bottom: 0; z-index: 30; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  .na-bottom button { position: relative; display: grid; justify-items: center; gap: 2px; min-height: 60px; padding: 8px 2px 6px; border: 0; background: transparent; font: inherit; font-size: 12px; font-weight: 700; color: var(--ink-2); cursor: pointer; }
+  .na-bottom button svg { width: 22px; height: 22px; } .na-bottom button.on { color: var(--accent); }
+  .na-bottom .na-badge { position: absolute; top: 4px; inset-inline-start: calc(50% + 6px); min-width: 18px; padding: 0 5px; font-size: 11.5px; }
+  .na-sheet { position: fixed; inset-inline: 0; bottom: 0; z-index: 42; max-height: 82vh; overflow-y: auto; background: #fff; border-radius: 18px 18px 0 0; padding: 8px 14px 20px; box-shadow: 0 -10px 40px rgba(16, 24, 40, .25); }
+  .na-sheet .grab { width: 44px; height: 5px; border-radius: 3px; background: #d5d9e0; margin: 4px auto 10px; }
+  .na-sheet .na-link { min-height: 48px; font-size: 15.5px; }
+  .na-hello h1 { font-size: 24px; }
+  .na-needs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .na-need { min-width: 0; overflow-wrap: break-word; }
+  .na-need { grid-template-columns: 1fr; padding: 12px; min-height: 0; gap: 2px; } .na-need .n { grid-row: auto; text-align: start; font-size: 30px; }
+  .na-need.zero { grid-column: 1 / -1; grid-template-columns: auto 1fr; align-items: center; padding: 8px 12px; min-height: 44px; } .na-need.zero .n { font-size: 18px; min-width: 0; } .na-need.zero small { display: none; }
+  .na-need.odd { grid-column: 1 / -1; grid-template-columns: auto 1fr; } .na-need.odd .n { grid-row: 1 / span 2; }
+  .na-allgood { margin-top: 10px; padding: 8px 12px; min-height: 48px; gap: 10px; } .na-allgood .ok { min-width: 0; font-size: 18px; }
+  .na-allgood small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .na-quiet { margin-top: 10px; }
+  .na-nums { grid-template-columns: 1fr 1fr; }
+  .na-cols { grid-template-columns: 1fr; }
+  .na-latest .row { grid-template-columns: auto 1fr auto; } .na-latest .row .amt { display: none; }
+  .na-quick .btn { min-height: 48px; }
+  body.na #toast-root { bottom: calc(76px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* today's stylesheet makes the title row sticky on phones; under the new layout it would cover the top bar */
+body.na #dash > .page-head { position: static !important; background: transparent !important; margin-inline: 0 !important; padding-inline: 0 !important; }
+
+/* ==================== shared parts for every screen (the screens' own stages use these) ==================== */
+.na-toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; }
+.na-find { position: relative; flex: 1 1 260px; max-width: 440px; }
+.na-find input { width: 100%; min-height: 44px; padding-inline: 40px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; font: inherit; font-size: 15px; }
+.na-find svg { position: absolute; inset-inline-start: 12px; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--ink-3); }
+.na-toolbar .na-main { margin-inline-start: auto; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; }
+.na-toolbar .na-main svg, .na-btn-ico svg { width: 18px; height: 18px; }
+.na-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.na-chip { min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.na-chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+.na-chip small { margin-inline-start: 6px; font-weight: 700; opacity: .7; }
+.na-list { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.na-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); font-size: 14.5px; }
+.na-row:first-child { border-top: 0; }
+.na-row > img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; }
+.na-row b { font-size: 15.5px; } .na-row small { display: block; color: var(--ink-2); font-size: 13.5px; }
+.na-row .na-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.na-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--tone-neutral-bg); color: var(--tone-neutral-ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.na-tag.amber { background: var(--tone-warn-bg); color: var(--tone-warn-ink); } .na-tag.green { background: var(--tone-ok-bg); color: var(--tone-ok-ink); } .na-tag.blue { background: var(--tone-info-bg); color: var(--tone-info-ink); } .na-tag.red { background: var(--tone-bad-bg); color: var(--tone-bad-ink); }
+.na-note { margin: 0; padding: 10px 12px; border-radius: 10px; background: #eceef3; border: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+.na-note.warn { background: var(--tone-warn-note); color: var(--tone-warn-ink); border-color: var(--tone-warn-line); } .na-note.ok { background: var(--tone-ok-note); color: var(--tone-ok-ink); border-color: var(--tone-ok-line); } .na-note.bad { background: var(--tone-bad-note); color: var(--tone-bad-ink); border-color: var(--tone-bad-line); }
+.na-empty { text-align: center; padding: 36px 16px; color: var(--ink-2); background: #fff; border: 1px dashed #c9ced8; border-radius: 14px; }
+.na-empty b { display: block; font-size: 17px; color: var(--ink); margin-bottom: 4px; }
+details.na-fold { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+details.na-fold > summary { cursor: pointer; padding: 12px 16px; font-weight: 700; min-height: 44px; display: flex; align-items: center; }
+details.na-fold > .in { padding: 0 16px 16px; }
+.na-form { display: grid; gap: 12px; } .na-form .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.na-form label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; } .na-form input, .na-form select, .na-form textarea { min-height: 44px; font: inherit; font-size: 15px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.na-form .hint { font-weight: 400; color: var(--ink-2); font-size: 13.5px; }
+.na-form label:has(> input[type="checkbox"]), .na-form label:has(> input[type="radio"]) { display: flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 600; }
+.na-form label > input[type="checkbox"], .na-form label > input[type="radio"] { min-height: 0; width: 22px; height: 22px; padding: 0; flex: 0 0 auto; }
+.na-savebar { position: sticky; bottom: 0; display: flex; gap: 10px; align-items: center; justify-content: flex-end; padding: 10px 0; background: var(--bg-admin); border-top: 1px solid var(--line); } .na-savebar .btn { min-height: 44px; }
+.na-danger { color: #b3261e; border-color: #e8b4ae; }
+/* a question or a short form over the screen (the shell's dialog), and a line said after an action, with a way back */
+.na-dialog { position: fixed; z-index: 45; inset: 0; margin: auto; width: min(520px, calc(100vw - 32px)); height: max-content; max-height: calc(100vh - 32px); overflow-y: auto; background: #fff; border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); display: grid; gap: 12px; }
+.na-dialog h3 { margin: 0; font-size: 18px; } .na-dialog p { margin: 0; color: var(--ink-2); }
+.na-dialog .acts { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; } .na-dialog .acts .btn { min-height: 44px; }
+.na-toast { position: fixed; bottom: 24px; inset-inline: 0; margin: 0 auto; width: max-content; max-width: calc(100vw - 32px); z-index: 50; display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14.5px; box-shadow: var(--shadow); }
+.na-toast button { min-height: 44px; padding: 4px 12px; border-radius: 8px; border: 1px solid rgba(255,255,255,.4); background: transparent; color: #fff; font: inherit; font-weight: 700; }
+@media (max-width: 999px) {
+  .na-find { max-width: none; flex-basis: 100%; }
+  .na-toolbar .na-main { margin-inline-start: 0; flex: 1 1 100%; justify-content: center; }
+  .na-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; } .na-chip { flex: 0 0 auto; min-height: 44px; }
+  .na-row { grid-template-columns: auto minmax(0, 1fr); padding: 12px; } .na-row .na-acts { grid-column: 1 / -1; justify-content: stretch; } .na-row .na-acts .btn { flex: 1 1 auto; min-height: 44px; }
+  .na-form .two { grid-template-columns: 1fr; }
+  /* (--na-bottom-h: the bottom bar's real height, set by admin.js; it is taller when a label takes two lines.) */
+  .na-savebar { bottom: var(--na-bottom-h, calc(60px + env(safe-area-inset-bottom, 0px))); z-index: 5; }
+}
+
+/* ---- an order's stage in Today's latest orders and the search box (the Orders chips' words) ---- */
+.pill.na-stage { background: var(--tone-neutral-bg); color: var(--ink-2); white-space: nowrap; }
+.pill.na-stage.review { background: var(--tone-review-bg); color: var(--tone-review-ink); }
+.pill.na-stage.customer { background: #fff1d6; color: #8a5300; }
+.pill.na-stage.in_production { background: #fff1d6; color: #8a5300; }
+.pill.na-stage.ready { background: #e4efff; color: #1d4fa8; }
+.pill.na-stage.shipped, .pill.na-stage.delivered { background: #e3f5ea; color: #0b6b37; }
+.pill.na-stage.cancelled { background: #fde2e1; color: #b42318; }
+
+/* ---- the account menu: the name under the side menu (who is signed in, changing one's password) ---- */
+.na-me-menu { position: relative; }
+.na-me-menu > summary { list-style: none; cursor: pointer; display: flex; max-width: none; }
+.na-me-menu > summary::-webkit-details-marker { display: none; }
+.na-me-menu > summary:hover { background: #f8f9fb; }
+.na-me-menu > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.na-me-menu .me-pop { position: absolute; inset-inline: 10px; top: auto; bottom: calc(100% + 6px); width: auto; z-index: 31; margin: 0; }
+
+/* ---------- Rows in two shades (owner, 29 Nov: "easier to the eyes, one row and one row with a different colour") ----------
+   Every other entry is shaded, so a long table reads straight across. Only entries count: an open order's cost row, a
+   warning under a product, the opening and closing lines of a statement keep their own look; an open row keeps its
+   highlight. Under the mouse a row is a little darker. */
+body.na #dash table.orders > tbody > tr:nth-child(even of :not(.acc-detail, .acc-pack-warn, [hidden])):not(.open):not(.is-open) > td,
+body.na #dash .fin-table > tbody > tr:nth-child(even of :not(.fin-open, .fin-close, .fin-none)) > td { background-color: #f5f6f8; }
+body.na #tab-parties .na-list > .na-row:nth-child(even of .na-row):not(.is-open),
+body.na #tab-cash .na-list > .na-row:nth-child(even of .na-row):not(.is-open),
+body.na #tab-materials .na-list > .na-row:nth-child(even of .na-row):not(.is-open) { background-color: #f5f6f8; }
+@media (hover: hover) {
+  body.na #dash table.orders > tbody > tr:not(.acc-detail):not(.acc-pack-warn):not(.open):not(.is-open):hover > td,
+  body.na #dash .fin-table > tbody > tr:not(.fin-open):not(.fin-close):not(.fin-none):hover > td { background-color: #eceff4; }
+}
+/* (Phones: an order in All orders is a card; the card itself is shaded, not its pieces.) */
+@media (max-width: 999px) {
+  body.na #tab-orders table.orders > tbody > tr.order-row > td { background-color: transparent !important; }
+  body.na #tab-orders table.orders > tbody > tr.order-row:nth-child(even of .order-row):not(.open) { background-color: #f5f6f8; }
+}
+
+/* ---------- Accounts' expenses on a phone (QA, 29 Nov: the amount and «حذف» were off-screen in a sideways table) ----
+   Each expense is a small card: the day and the amount on top, the kind and Delete under them, then what it was for
+   and where it was paid from across the whole width. */
+@media (max-width: 640px) {
+  body.na #acc-exp-list thead { display: none; }
+  body.na #acc-exp-list, body.na #acc-exp-list > tbody { display: block; width: 100%; }
+  body.na #acc-exp-list > tbody > tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  body.na #acc-exp-list > tbody > tr > td { display: block; padding: 0; border: 0; background-color: transparent !important; min-width: 0; overflow-wrap: anywhere; }
+  body.na #acc-exp-list > tbody > tr > td:nth-child(1) { grid-column: 1; grid-row: 1; color: var(--ink-2); }
+  body.na #acc-exp-list > tbody > tr > td:nth-child(4) { grid-column: 2; grid-row: 1; font-weight: 700; text-align: end; white-space: nowrap; }
+  body.na #acc-exp-list > tbody > tr > td:nth-child(2) { grid-column: 1; grid-row: 2; }
+  body.na #acc-exp-list > tbody > tr > td:nth-child(5) { grid-column: 2; grid-row: 2; text-align: end; }
+  body.na #acc-exp-list > tbody > tr > td:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+  body.na #acc-exp-list > tbody > tr > td:only-child { grid-column: 1 / -1; grid-row: 1; }
+  body.na #acc-exp-list > tbody > tr:nth-child(even) { background-color: #f5f6f8; }
+}
+/* #116: a long name (or «Management (emergency login)») stays inside the side menu, cut with «…», the whole name on hover. */
+.na-me > span:not(.na-avatar) { min-width: 0; flex: 1 1 auto; }
+.na-me small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.na-me-menu > summary { max-width: 100%; }
+
+/* ---------- Product codes (SKU, #136; the approved mock-up): one small grey chip wherever a code is shown ----------
+   Latin digits, left to right, kept in their own direction inside Arabic text (products, the printers' board, search). */
+.na-sku { display: inline-block; font: 600 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: var(--tone-neutral-bg); color: var(--tone-neutral-ink); border-radius: 6px; padding: 1px 7px; white-space: nowrap; vertical-align: baseline; }
+.na-res .na-sku { flex: none; }
+/* #150 point 4: under an order found by a product code, the item, colour, size and code that matched. */
+.na-res-match { display: block; margin-top: 2px; font-size: 12px; color: var(--ink-2, #555); white-space: normal; line-height: 1.5; }
+.na-res-match .na-sku { margin-inline-start: 2px; }
+.na-res-more { color: var(--ink-2, #555); font-weight: 700; }
+/* Management's «اليوم» (#289, approved design card 7): the team's queues and the stock and money as one line each. */
+.na-qblock { margin-top: 4px; }
+.na-qlines { display: block; }
+.na-qline { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; width: 100%; min-height: 44px; padding: 10px 12px; background: #fff; border: 0; border-top: 1px solid var(--line); font: inherit; color: var(--ink); text-align: start; cursor: pointer; }
+.na-qline:first-child { border-top: 0; }
+.na-qline b { font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.na-qline .na-tag { min-width: 26px; text-align: center; }
+.na-qline .chev { font-size: 22px; line-height: 1; color: var(--ink-3); }
+/* (No row tint; the line's own border on hover; focus 2 px --accent, offset 2: #282 re-check 3–4.) */
+.na-qlines { overflow: visible; }
+.na-qline:hover { box-shadow: 0 0 0 1px var(--ink-3); border-radius: 10px; position: relative; z-index: 1; }
+.na-qline:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; position: relative; z-index: 2; }
+@media (min-width: 600px) { .na-qline { padding: 10px 16px; } }
+/* One menu order (#293, approved design cards 11 and 26): «المخزن» is a group of one with no heading, 16 px of space
+   above it; in «المزيد» the first entry (no heading before it now) keeps clear of the «✕». */
+.na-group.na-gap { margin: 0; height: 12px; padding: 0; } /* (16 px with the links' own 2 px either side: #282 re-check 6) */
+.na-sheet .na-gap { height: 16px; }
+.na-sheet .na-sheet-x + .na-link { margin-top: 31px; }
+
+/* The dashboard's visible focus ring on three new buttons: «التحويل اللي بعده», «حددها», «⋯» (#282 re-check 5). */
+.dpay-next .btn:focus-visible, .fin-terms-set:focus-visible, .pm-dots:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* #282 F26: on a phone the search box is narrow: an order's answer goes on two lines (its number and stage, then the
+   name and the whole mobile number), never wider than the box, the stage never off screen, no digit cut. */
+@media (max-width: 640px) {
+  .na-res:has(.na-res-no) { flex-wrap: wrap; row-gap: 2px; }
+  .na-res:has(.na-res-no) .pill { flex: none; }
+  .na-res:has(.na-res-no) .na-res-who { order: 3; flex: 1 1 100%; white-space: normal; overflow: visible; }
+  .na-res-who small[dir="ltr"] { white-space: nowrap; }
+  .na-results { min-width: 0; }
+  /* (QA re-test: a long name made the answer wider than the box, a grid item's own width: kept inside it, the name cut
+     with «…» on its line, the stage on the first line.) */
+  .na-results > .na-res { min-width: 0; max-width: 100%; }
+}
+
+/* #321: a question's choices as radio rows whose words wrap («على حساب مين؟»): read in full on a phone. */
+.ask-form .ask-radios { border: 0; padding: 0; margin: 0 0 12px; min-width: 0; }
+.ask-form .ask-radios legend { padding: 0; margin-bottom: 4px; font-weight: 600; }
+.ask-form .ask-radio { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; padding: 8px 0; cursor: pointer; }
+.ask-form .ask-radio input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+.ask-form .ask-radio span { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.5; }

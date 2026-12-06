@@ -1,0 +1,104 @@
+/*
+ * Admin → «المخزن» → «الورش» (js/admin-warehouse-ws.js; picture wh-5 approved by Management on 3 Dec 2026, #202): what
+ * the shared styles (css/admin-warehouse.css) don't have: the fields typed on a slip and a return, the photos picked,
+ * the workshops' groups on the list. Every rule under .whm.
+ */
+.whm .ws-top{margin-bottom:12px}
+.whm .ws-in{width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;color:var(--ink);font:inherit;font-size:16px}
+.whm .ws-in:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .ws-in.bad{border-color:#e0786b;background:#fff7f6}
+.whm input.ws-q{text-align:center;font-weight:700;max-width:96px}
+.whm .ws-qcell{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
+.whm table.wt.ws-bt th.ws-k{white-space:normal;text-align:center;line-height:1.3}
+.whm table.wt.ws-bt td.ws-k{width:18%}
+.whm table.wt.ws-bt td.ws-k input.ws-q{max-width:none}
+.whm table.wt.ws-bt td small,.whm table.wt.ws-st td small{display:block;color:var(--ink2);font-size:12px}
+.whm .ws-sel{font-size:15px;margin-bottom:8px}
+.whm .ws-to{margin:8px 0}
+.whm .ws-due{margin:10px 0 0}
+.whm .ws-by{margin:6px 0 0}
+.whm .ws-pnote{margin:10px 0 0}
+.whm .ws-add{margin:8px 0 4px}
+.whm .ws-fields{margin:10px 0 0}
+.whm .ws-fields small{display:block;margin-top:4px;font-size:12px}
+.whm .ws-give{margin-top:12px}
+.whm .ws-new .paper{max-width:none}
+.whm .ws-slip .paper{max-width:none}
+.whm .ws-slip .wh-empty{margin:0}
+.whm .ws-cancel{margin-top:12px}
+.whm .ws-err{margin:12px 0 0}
+.whm .ws-back .gap{margin-bottom:12px}
+.whm .ws-phlabel{margin-top:12px}
+.whm .ws-photos{margin-bottom:12px}
+.whm .ws-ph{position:relative;overflow:visible;padding:0;background:#eef1f6}
+.whm .ws-ph img{width:100%;height:100%;object-fit:cover;border-radius:10px;display:block}
+.whm .ws-x{position:absolute;top:-8px;inset-inline-end:-8px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:13px;font-weight:800;display:grid;place-items:center;padding:0;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.whm .ws-qcell .ws-x{position:static;flex:none}
+.whm .ws-add-ph{cursor:pointer}
+.whm .ws-rest{margin:0 0 12px}
+.whm [data-ws-rule] .rule{margin-bottom:10px}
+.whm .ws-group+.ws-group{margin-top:16px}
+.whm .ws-group>.whead{margin-bottom:8px}
+.whm .ws-group h3{margin:0}
+.whm .ws-held{margin:0}
+.whm .ws-how{margin:12px 0 0}
+.whm .wrow[data-ws-open],.whm tr.ws-click{cursor:pointer}
+.whm tr.ws-click:hover td{background:#fbfcff}
+.whm .ws-gp{margin:0 0 4px}
+.whm .ws-gsaid{margin:0 0 10px}
+.whm .ws-gapcard .rule{margin-bottom:0}
+.whm .ws-gapgo{margin-top:12px;justify-content:flex-end}
+.whm .ws-returns h2{margin-bottom:10px}
+/* Card 5 (#287): the slip folded to one line beside the return form (details.na-fold, its arrow after the text), and
+   «كله رجع سليم», a plain full-width button with its hint under it. */
+.whm .ws-fold{align-self:start;margin:0 0 14px;min-width:0}
+.whm .ws-fold>summary{list-style:none;gap:8px;flex-wrap:wrap;font-weight:700;min-height:44px}
+.whm .ws-fold>summary::-webkit-details-marker{display:none}
+.whm .ws-fold>summary::after{content:"▾";color:var(--ink2,#5b6170)}
+.whm .ws-fold[open]>summary::after{content:"▴"}
+.whm .ws-fold>.in>.wcard{border:0;padding:0;margin:0;background:none;box-shadow:none}
+.whm .ws-allok{width:100%;font-weight:700;margin:0 0 12px}
+.whm .ws-allok-hint{margin:-4px 0 12px;flex-wrap:nowrap;align-items:flex-start}
+/* Card 25 (#288): what the save does to the job, under «اللي مش مكتوب…». */
+.whm .ws-goes{margin:-6px 0 12px}
+.whm .wrow.ws-focus{box-shadow:0 0 0 2px var(--ink) inset;border-radius:12px}
+/* #221: a note's number and its tags wrap together inside the cell; the number never breaks («WR-» / «0001»). */
+.whm .ws-noteid{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-width:0;max-width:100%}
+.whm .ws-noteid .note-no{white-space:nowrap}
+.whm .whs-block{border:1.5px solid var(--ink);border-radius:14px;padding:12px 14px;margin:0 0 12px;background:#fff}
+.whm .whs-h{margin:0 0 8px;font-weight:800;font-size:14.5px}
+.whm .whs-tick{display:flex;align-items:center;gap:8px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;margin:0 0 10px;font-size:14px;cursor:pointer}
+.whm .whs-tick input{width:18px;height:18px;margin:0}
+.whm .whs-who{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}
+.whm .whs-who .field{margin:0}
+.whm .whs-who select,.whm .whs-ro{display:flex;align-items:center;width:100%;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
+.whm .whs-ro{background:var(--soft);color:var(--ink2)}
+.whm .whs-on{display:inline-flex;align-items:center;gap:6px;justify-content:flex-end}
+/* #265: a box of its own width (not the cell's), so a squeezed table never leaves it 11 px for the digits: 4 digits fit. */
+.whm input.whs-q{flex:none;width:72px;min-width:64px;max-width:72px;padding:0 6px;text-align:center}
+/* #282 points 2 and 3, #265: an order number and a code stay whole («POD-» / «1034», «1001-01-» / «01» before). */
+.whm .whs-block bdi.l{white-space:nowrap}
+.whm table.wt.whs-t td.whs-o{white-space:nowrap}
+.whm .whs-block .rule{margin-bottom:10px}
+/* #282 point 7: «🖨️ اطبع» on its own row under the slip's sentence, next to the card's buttons. */
+.whm .whs-print{display:flex;margin:-4px 0 10px}
+/* Stage 2 (proposal 4, picture 1a): where the shortfall comes from: two cards, one chosen. */
+.whm .whs-cover{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 10px}
+.whm .whs-card{display:grid;grid-template-columns:auto 1fr;column-gap:8px;row-gap:2px;align-items:start;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;cursor:pointer;background:#fff}
+.whm .whs-card.on{border:2px solid var(--ink);padding:9px 11px}
+.whm .whs-card input{width:18px;height:18px;margin:1px 0 0;grid-row:span 2}
+.whm .whs-card b{font-size:14px}
+.whm .whs-card span{font-size:12.5px;color:var(--ink2)}
+@media (max-width:700px){
+  .whm .whs-who,.whm .whs-cover{grid-template-columns:1fr}
+  .whm table.wt.stack.whs-t .whs-c{min-width:0;text-align:end}
+  .whm .whs-print .btn{flex:1}
+ .whm .ws-top .btn{flex:1}
+ .whm table.wt.ws-bt td.ws-k{width:100%}
+ .whm table.wt.ws-bt td.ws-k input.ws-q{max-width:96px}
+ .whm table.wt.ws-bt td small{display:inline;margin-inline-start:6px}
+ .whm input.ws-q{max-width:72px;padding:0 6px}
+ .whm .paper .ws-st th,.whm .paper .ws-st td{padding:8px 6px}
+ .whm .ws-gapgo .btn,.whm .ws-cancel .btn{flex:1}
+ .whm table.wt.stack td .ws-noteid{justify-content:flex-end}
+}

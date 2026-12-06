@@ -1,0 +1,1383 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>إبداع · ebda3</title>
+  <link rel="icon" href="/favicon.svg?v=ebda3" type="image/svg+xml">
+  <link rel="icon" href="/favicon.ico?v=ebda3" sizes="any">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=ebda3">
+  <link rel="manifest" href="/site.webmanifest?v=ebda3">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="إبداع">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#FAFAF7">
+  <meta name="description" content="إبداع: اطبع تصميمك على تيشيرتات، مجات، كروت، هدايا وأكتر. قطعة واحدة أو كمية، وتوصيل لكل مصر.">
+  <meta property="og:site_name" content="إبداع · ebda3">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="إبداع · ebda3">
+  <meta property="og:description" content="اطبع تصميمك على تيشيرتات، مجات، كروت، هدايا وأكتر. قطعة واحدة أو كمية، وتوصيل لكل مصر.">
+  <meta property="og:image" content="https://ebda3.me/img/og-ebda3.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script>(function(){var l;try{l=localStorage.getItem('pod-lang')||new URLSearchParams(location.search).get('lang')}catch(e){}l=l==='en'?'en':'ar';var d=document.documentElement;d.lang=l;d.dir=l==='ar'?'rtl':'ltr'})()</script>
+  <link rel="stylesheet" href="/fonts/fonts.css">
+  <link rel="stylesheet" href="/css/styles.css">
+  <link rel="stylesheet" href="/css/aftercare.css">
+  <link rel="stylesheet" href="/css/proof.css">
+  <link rel="stylesheet" href="/css/ask-pieces.css">
+  <link rel="stylesheet" href="/css/help.css">
+  <link rel="stylesheet" href="/css/gifts.css">
+  <link rel="stylesheet" href="/css/finish-list.css"><!-- #340: an item's finishes under it -->
+  <style>
+    /* Just ordered: the delivery day and the way back to this page come first. */
+    .placed { margin-bottom: 16px; padding: 16px 18px; border-color: #9fd6b6; background: #f6fbf8; }
+    .placed h2 { font-size: 19px; margin: 0 0 6px; }
+    /* "Save your orders" (a guest's order kept on a new account): under the order, one line that opens on a tap. */
+    .acct-offer { margin: 16px 0; padding: 0; }
+    .acct-offer h2 { font-size: 16px; margin: 0; }
+    .acct-offer-open { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 52px; padding: 12px 18px; border: 0; border-radius: inherit; background: none; color: var(--ink); font: inherit; font-weight: 800; text-align: start; cursor: pointer; }
+    .acct-offer-open:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+    .acct-offer-chev { flex: none; width: 9px; height: 9px; border-right: 2.5px solid currentColor; border-bottom: 2.5px solid currentColor; transform: translateY(-2px) rotate(45deg); }
+    .acct-offer-open[aria-expanded="true"] .acct-offer-chev { transform: translateY(2px) rotate(-135deg); }
+    #acct-offer-body { padding: 0 18px 16px; }
+    #acct-offer-body[hidden] { display: none; }
+    .acct-offer > .acct-offer-ok { padding: 16px 18px; }
+    /* Just ordered: the order's number and total first, in the thank-you box. */
+    .placed .placed-sum { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin: 0 0 4px; font-size: 16px; }
+    .placed .placed-sum strong { font-size: 18px; }
+    .placed .placed-sum b { font-size: 18px; }
+    .acct-offer p { margin: 0 0 10px; line-height: 1.6; }
+    .acct-offer form { display: grid; gap: 6px; }
+    .acct-offer label { font-size: 14px; font-weight: 700; }
+    .acct-offer input { width: 100%; box-sizing: border-box; }
+    .acct-offer input[readonly] { background: #f6f7f9; }
+    .acct-offer-err { color: #b42318; font-size: 14px; min-height: 0; margin: 0; }
+    .acct-offer-err:empty { display: none; }
+    .acct-offer-ok { margin: 0; font-weight: 700; color: #15803d; }
+    .placed p { margin: 6px 0 0; line-height: 1.55; }
+    .placed-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .placed-actions .btn { flex: 1 1 220px; }
+    .dlv-top { margin: 8px 0 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+    .placed .dlv-top { font-size: 17px; }
+    /* Paying by transfer: the amount, the Vodafone Cash number and the InstaPay address, one box each with «انسخ» at
+       its end (#171, the owner's approved picture). A phone: the name over the value, the button beside both (44 px);
+       wider: one row. The value stays left to right and large enough to read; a long address wraps in its box. */
+    .pay-state .pm-to { display: grid; gap: 8px; margin: 8px 0 2px; }
+    /* (#301: on a phone the value has the whole width under the name and the button, so a handle stays on one line;
+       it is broken only if it is longer than that whole line: «shop.qa@instapa / y» was typed wrong from a second phone.) */
+    .pay-state .pm-to-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "k b" "v v"; align-items: center; gap: 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+    .pay-state .pm-to-k { grid-area: k; font-size: 13.5px; line-height: 1.4; }
+    .pay-state .pm-to-v { grid-area: v; justify-self: start; max-width: 100%; min-width: 0; font-size: 18px; line-height: 1.45; overflow-wrap: break-word; word-break: normal; }
+    .pay-state .pm-copy { grid-area: b; min-height: 44px; min-width: 76px; padding-inline: 14px; font-size: 15px; font-weight: 700; }
+    .pay-state .pm-copy.is-copied { background: #15803d; border-color: #15803d; color: #fff; }
+    @media (min-width: 560px) {
+      .pay-state .pm-to-line { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "k v b"; gap: 0 14px; padding: 8px 10px 8px 14px; }
+    }
+  </style>
+</head>
+<body data-title-key="order.pageTitle">
+  <header class="site-header">
+    <div class="container inner">
+      <a class="brand" href="/" aria-label="إبداع · ebda3"><img class="brand-logo brand-ar" data-logo-lang="ar" data-logo-src="/img/logo-ar-header.svg" alt="إبداع" width="61" height="40"><img class="brand-logo brand-en" data-logo-lang="en" data-logo-src="/img/logo-en-header.svg" alt="ebda3" width="98" height="40"></a><script>(function(){var l=document.documentElement.lang==='en'?'en':'ar';document.querySelectorAll('.brand img[data-logo-src]').forEach(function(i){if(i.getAttribute('data-logo-lang')===l)i.src=i.getAttribute('data-logo-src')})})()</script>
+      <nav>
+        <a href="/#products" data-i18n="nav.products"></a>
+        <a href="/designs"><span class="nav-long" data-i18n="nav.designs"></span><span class="nav-short" data-i18n="nav.designsShort"></span></a>
+        <a href="/photos"><span class="nav-long" data-i18n="nav.photos"></span><span class="nav-short" data-i18n="nav.photosShort"></span></a>
+        <a class="nav-books" href="/?cat=kids#products"><span class="nav-long" data-i18n="nav.books"></span><span class="nav-short" data-i18n="nav.booksShort"></span></a>
+        <button type="button" class="site-search-btn" data-site-search aria-expanded="false" aria-controls="site-search" aria-label="دوّر" data-i18n-aria="search.open"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
+        <a class="cart-link" href="/cart"><span data-i18n="nav.cart"></span> <span class="badge" data-cart-count hidden>0</span></a>
+        <button class="btn btn-sm lang-toggle" data-lang-toggle data-i18n="lang.other"></button>
+      </nav>
+    </div>
+    <nav class="nav-chips" data-i18n-aria="nav.sections">
+      <a href="/#products" data-chip="products" data-i18n="nav.products"></a>
+      <a href="/designs" data-chip="designs" data-i18n="nav.designs"></a>
+      <a href="/photos" data-chip="photos" data-i18n="nav.photos"></a>
+      <a class="nav-books" href="/?cat=kids#products" data-chip="books" data-i18n="nav.books"></a>
+      <a href="/product?id=tshirt" data-chip="tshirt" data-i18n="nav.tshirts"></a>
+      <a href="/product?id=mug" data-chip="mug" data-i18n="nav.mugs"></a>
+    </nav>
+    <div class="site-search" id="site-search" hidden>
+      <form class="container site-search-form" role="search" action="/" autocomplete="off" data-i18n-aria="search.label">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input type="search" name="q" maxlength="60" enterkeyhint="search" autocomplete="off" data-i18n-placeholder="search.placeholder" data-i18n-aria="search.label">
+        <button type="button" class="site-search-close" data-site-search-close data-i18n-aria="search.close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </form>
+      <div class="container site-search-results">
+        <ul class="site-search-list" data-i18n-aria="search.suggestions" hidden></ul>
+        <p class="site-search-none" role="status" data-i18n="search.none" hidden></p>
+      </div>
+    </div>
+  </header>
+
+  <main class="container" style="max-width: 820px;">
+    <div id="content"><div class="empty"><div class="spinner"></div></div></div>
+  </main>
+
+  <footer class="site-footer"><div class="container" data-i18n="footer"></div></footer>
+
+  <script src="/js/i18n.js"></script>
+  <script src="/js/i18n-aftercare.js"></script>
+  <script src="/js/i18n-help.js"></script>
+  <script src="/js/ask-pieces.js"></script>
+  <script src="/js/i18n-gifts.js"></script>
+  <script src="/js/i18n-proof.js"></script>
+  <script src="/js/i18n-finish.js"></script><!-- #340: the finishes' words, after the other i18n files -->
+  <script src="/js/common.js"></script>
+  <script src="/js/site-search.js"></script>
+  <script src="/js/finish-list.js"></script><!-- #340: an item's finishes, folded past three -->
+  <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
+  <script src="/js/i18n-marketing.js"></script>
+  <script src="/js/marketing-site.js"></script>
+  <script>
+    (async () => {
+      const { money, esc, t, tr } = POD;
+      const params = new URLSearchParams(location.search);
+      let remembered = false;
+      const content = document.getElementById('content');
+      const orderId = params.get('id') || '';
+      // The team's view (from the dashboard: a link that works for 30 minutes), or the customer's page and its key.
+      const team = /^[A-Za-z0-9_-]{20,600}\.[A-Za-z0-9_-]{43}$/.test(params.get('team') || '') ? params.get('team') : '';
+      let key = team ? '' : POD.orderKey(orderId, params.get('k'));
+      // Amounts on screen: the customer always; the team only when their role has them.
+      const showMoney = () => !(order && order.team && !order.team.amounts);
+      // Per-item print steps; the last one fills when the whole order is delivered.
+      const STEPS = ['queued', 'printing', 'printed', 'shipped', 'delivered'];
+      const TRACK = ['placed', 'production', 'printed', 'shipped', 'delivered'];
+      const ICONS = {
+        placed: '<path d="M6 2h9l5 5v15H6z"/><path d="M9 12h8M9 16h6"/>',
+        production: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+        printed: '<path d="M20 7 9 18l-5-5"/>',
+        shipped: '<path d="M2 6h12v10H2zM14 10h4l4 4v2h-8"/><circle cx="6" cy="18" r="2"/><circle cx="18" cy="18" r="2"/>',
+        // (A box: plain items are packed, not printed.)
+        preparing: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+        delivered: '<path d="M3 10 12 3l9 7v11H3z"/><path d="m8.5 14.5 2.5 2.5 4.5-5"/>',
+      };
+      let order = null;
+      let payFile = null; // the transfer's screenshot, chosen and not sent yet (QA #173)
+      let paySending = false;
+      let error = null;
+      // "Order again" state, kept across the auto-refresh re-renders.
+      const reo = { busy: false, added: 0, skipped: null, error: null };
+      // Only some items again: the list being ticked (item ids), or null when it isn't open.
+      let picking = null;
+      // The shop's details (its WhatsApp number): asked again with the order while they couldn't load.
+      let shop = null;
+      const shopWa = () => (shop && shop.contact && shop.contact.whatsapp) || '';
+      // Arabic: "·" next to Arabic-Indic digits reads as the zero "٠" ("٥:٠٧ ص · …"), so items with numbers are
+      // separated with the Arabic comma there. English keeps the dot.
+      const SEP = () => (POD.lang === 'ar' ? '، ' : ' · ');
+      const listed = (s) => (POD.lang === 'ar' ? String(s).replace(/ · /g, '، ') : String(s));
+      /** "3 names": Arabic takes the plural for 3–10 («٣ أسماء»), the singular otherwise («١١ اسم»). */
+      const namesText = (n) => t(n % 100 >= 3 && n % 100 <= 10 ? 'cart.copies.few' : 'cart.copies', { n: POD.num(n) });
+      /** A WhatsApp chat with the shop, the order details already typed. */
+      function whatsappLink(o) {
+        const A = PODAftercare;
+        const items = o.items.map((it, i) => {
+          const parts = [tr(it.productName)];
+          if (A.showBreakdown(it)) parts.push(A.qtyText(it));
+          else parts.push(tr(it.color.name), tr(it.size.label));
+          if (A.isNameList(it)) parts.push(namesText(A.pieces(it)));
+          else if (A.pieces(it) > 1 && !(A.showBreakdown(it) && A.countsSaid(it))) parts.push(A.piecesText(A.pieces(it)));
+          return `${POD.num(i + 1)}. ${parts.join(SEP())}`;
+        }).join('\n');
+        const text = t('order.waMessage', { n: POD.orderNo(o.number), items, total: money(o.total), name: o.customer.name });
+        return `https://wa.me/${shopWa()}?text=${encodeURIComponent(text)}`;
+      }
+      /** When the order was placed, for the line under its number: "25 November 2026 at 10:18" / "٢٥ نوفمبر ٢٠٢٦ في ١٠:١٨ ص"
+       *  (no comma inside, where the Arabic line's own commas part what it says). */
+      // (Cairo time, as the tracking steps: a customer abroad saw two times for one order. QA #64.)
+      const placedOn = (iso) => new Date(iso).toLocaleString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', dateStyle: 'long', timeStyle: 'short', timeZone: 'Africa/Cairo' });
+      /** 'YYYY-MM-DD' as a calendar day (no time-zone shift). */
+      function day(ymd) {
+        const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd || '');
+        if (!m) return '';
+        return new Date(+m[1], m[2] - 1, +m[3]).toLocaleDateString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+      }
+      /** The day the order is expected: the courier's (set when it ships) once there is one, else the day promised at checkout. */
+      const dueDay = (o) => (o.shipment && /^\d{4}-\d{2}-\d{2}$/.test(o.shipment.eta || '') ? o.shipment.eta : (o.delivery && o.delivery.by) || null);
+      /** The five tracking steps with their times; worked out from the status when the server sends none. */
+      function steps(o) {
+        let list = Array.isArray(o.timeline) && o.timeline.length ? TRACK.map((step) => ({ step, at: (o.timeline.find((s) => s.step === step) || {}).at || null })) : null;
+        let cur;
+        if (list) {
+          cur = list.reduce((m, s, i) => (s.at ? i : m), 0);
+        } else {
+          const printed = o.items.length && o.items.every((i) => ['printed', 'shipped'].includes(i.status));
+          cur = { received: 0, in_production: printed ? 2 : 1, shipped: 3, delivered: 4 }[o.status] || 0;
+          list = TRACK.map((step, i) => ({ step, at: i === 0 ? o.createdAt : null }));
+        }
+        if (o.status === 'delivered') cur = 4;
+        return list.map((s, i) => ({ ...s, done: i <= cur, current: i === cur }));
+      }
+      /** Nothing printed in the order (plain glasses only): its steps have no printing (QA 28 Nov). */
+      const allPlain = (o) => o.items.length > 0 && o.items.every((i) => i.kind === 'blank');
+      /** A cancelled order: said once, with no step, date or payment that promises work (QA #45). */
+      function cancelledHtml(o) {
+        const paid = o.payment && o.payment.status === 'paid' && showMoney();
+        const back = o.refunded > 0;
+        return `<section class="card track-card cancelled-card" aria-labelledby="track-h"><h2 id="track-h">${esc(t('order.cancelledTitle'))}</h2>
+          <p>${esc(t('order.cancelledText', { date: POD.date(o.cancelled.at) }))}</p>
+          ${paid ? `<p>${esc(back ? t('order.cancelledRefunded', { amount: money(o.refunded) }) : t('order.cancelledRefundSoon'))}</p>` : ''}</section>`;
+      }
+      function timelineHtml(o) {
+        if (o.cancelled && !(o.payment && o.payment.status === 'expired')) return cancelledHtml(o);
+        if (o.cancelled) return '';
+        let list = steps(o);
+        const plainOrder = allPlain(o);
+        if (plainOrder) {
+          // Placed → Being prepared → Shipped → Delivered ("Printed" folded into "Being prepared").
+          const printed = list.find((s) => s.step === 'printed');
+          list = list.filter((s) => s.step !== 'printed').map((s) => (s.step === 'production' && printed.current ? { ...s, current: true } : s));
+        }
+        const cur = list.find((s) => s.current);
+        return `
+          <section class="card track-card" aria-labelledby="track-h">
+            <h2 id="track-h">${esc(t('track.title'))}</h2>
+            <ol class="track">
+              ${list.map((s, i) => `
+              <li class="${s.done ? 'done' : ''}${s.current ? ' current' : ''}${list[i + 1] && list[i + 1].done ? ' lead' : ''}"${s.current ? ' aria-current="step"' : ''}>
+                <span class="track-dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[plainOrder && s.step === 'production' ? 'preparing' : s.step]}</svg></span>
+                <span class="track-text">
+                  <span class="track-lbl">${esc(POD.tMade(plainOrder && s.step === 'production' ? 'track.preparing' : 'track.' + s.step, {}, madeOrder(o)))}</span>
+                  <span class="track-when">${s.at ? esc(POD.date(s.at)) : s.done ? '' : s.step === 'delivered' && dueDay(o) ? esc(t('track.expected', { date: POD.day(dueDay(o)) })) : esc(t('track.pending'))}</span>
+                </span>
+              </li>`).join('')}
+            </ol>
+            ${cur ? `<p class="track-hint"><strong>${esc(t('track.now'))}:</strong> ${esc(nowText(o, cur.step))}</p>` : ''}
+            ${shipmentHtml(o)}
+          </section>`;
+      }
+      /**
+       * Paid in advance (a transfer) and not paid yet: nothing is made until the payment is confirmed (#107, Management
+       * 30 Nov: fix first). The "Now:" line and the items say so, not «الطباعة هتبدأ قريب» / «في قائمة الطباعة».
+       */
+      const waitsPay = (o) => Boolean(o && !o.cancelled && o.payment && o.payment.method && o.payment.method !== 'cod' && o.payment.status !== 'paid' && o.payment.status !== 'expired');
+      /** The "Now:" line: what the order waits for while items are checked or wait for the customer's approval. */
+      function nowText(o, step) {
+        // A piece being made again after delivery (Get help → "Make it again"): the line follows the new piece until
+        // it arrives, not "Delivered. Enjoy it!" (owner, 29 Nov: QA #80). While the first parcel is still on its way, the
+        // order keeps its own "on its way" line (#337, Management 5 Dec: ruling 25 b); from its delivery on, the new pieces'.
+        const home = Boolean((o.shipment && o.shipment.deliveredAt) || o.status === 'delivered');
+        const again = home && (o.items || []).map((i) => i.again).find((a) => a && a.state !== 'delivered');
+        if (again) return PODHelp.againNow(again);
+        if (['placed', 'production'].includes(step) && o.status !== 'delivered') {
+          if (waitsPay(o)) return POD.tMade('track.now.payWait', {}, madeOrder(o));
+          const waiting = o.items.filter((i) => i.status === 'awaiting_approval').length;
+          if (waiting) return waiting === 1 ? t('track.now.awaitingOne') : t('track.now.awaitingMany', { n: POD.num(waiting) });
+          // (A kids' book can't be changed by the customer, so not "edit it yourself and send it again". QA #101.)
+          const toChange = o.items.filter((i) => i.status === 'changes_requested');
+          if (toChange.length) return t(toChange.every((i) => i.kind === 'book') ? 'track.now.changesBook' : 'track.now.changes');
+          if (o.items.some((i) => i.status === 'review')) return t('track.now.review');
+          // Nothing printed in it (plain glasses only): no "printing starts soon" (QA 28 Nov).
+          if (step === 'placed' && o.items.length && o.items.every((i) => i.kind === 'blank')) return t('track.placed.hintStock');
+          if (step === 'production' && o.items.length && o.items.every((i) => i.kind === 'blank')) return t('track.preparing.hint');
+        }
+        return POD.tMade('track.' + step + '.hint', {}, madeOrder(o));
+      }
+      /** Something in it is engraved, laser-cut or CNC: the neutral words, right for its printed pieces too (QA #4).
+       *  (#340, part 8 and ruling 29 c: a folder on the black card is made, not printed, but with a printed item beside it
+       *  the order keeps the print words; the made words go on the black folder's own line. Black folders only: made.) */
+      const blackCard = (it) => Boolean(it && ((it.color && it.color.id === 'blackcard') || (it.quantities || []).some((l) => l && l.color && l.color.id === 'blackcard')));
+      function madeOrder(o) {
+        const items = o.items || [];
+        return items.some((it) => POD.isMade(it) && !blackCard(it)) || (items.length > 0 && items.every((it) => POD.isMade(it) || blackCard(it)));
+      }
+      // #340: the folds of the finishes the customer opened stay open when the page is drawn again (every 30 seconds), and
+      // the button keeps the focus (finish-list.js toggles it first: its click listener came before this one).
+      const finOpen = new Set();
+      document.addEventListener('click', (e) => {
+        const b = e.target && e.target.closest ? e.target.closest('[data-fin-more]') : null;
+        const k = b && b.getAttribute('aria-controls');
+        if (!k) return;
+        if (b.getAttribute('aria-expanded') === 'true') finOpen.add(k); else finOpen.delete(k);
+      });
+      function reopenFins(root, focusKey) {
+        root.querySelectorAll('[data-fin-more]').forEach((b) => {
+          const k = b.getAttribute('aria-controls');
+          if (finOpen.has(k) && b.getAttribute('aria-expanded') !== 'true') {
+            b.closest('[data-fin-list]').querySelectorAll('[data-fin-extra]').forEach((li) => { li.hidden = false; });
+            b.setAttribute('aria-expanded', 'true');
+            b.textContent = b.dataset.finFewer;
+          }
+          if (focusKey && k === focusKey) b.focus({ preventScroll: true });
+        });
+      }
+      function shipmentHtml(o) {
+        const s = o.shipment;
+        if (!s || !(s.courier || s.trackingNumber || s.trackingUrl || s.eta || s.deliveredAt)) return '';
+        const url = s.trackingUrl && /^https?:\/\//i.test(s.trackingUrl) ? s.trackingUrl : null;
+        const delivered = o.status === 'delivered' || s.deliveredAt;
+        const rows = [
+          s.courier && [t('track.courier'), `<bdi>${esc(s.courier)}</bdi>`],
+          s.trackingNumber && [t('track.number'), `<span class="ship-num"><code dir="ltr">${esc(s.trackingNumber)}</code><button class="btn btn-sm" type="button" data-act="copy">${esc(t('track.copy'))}</button></span>`],
+          delivered && s.deliveredAt ? [t('track.deliveredOn'), esc(POD.date(s.deliveredAt))] : null,
+          !delivered && s.eta && day(s.eta) ? [t('track.eta'), `<strong>${esc(day(s.eta))}</strong>`] : null,
+        ].filter(Boolean);
+        return `
+          <div class="ship-box">
+            <h3>${esc(t('track.shipment'))}</h3>
+            ${rows.length ? `<dl>${rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>` : ''}
+            ${url ? `<a class="btn btn-sm btn-dark" href="${esc(url)}" target="_blank" rel="noopener">${esc(t('track.link'))} <span aria-hidden="true">↗</span></a>` : ''}
+          </div>`;
+      }
+      function reorderNotice() {
+        if (reo.error) return `<p class="notice reo-notice reo-bad" role="alert">${esc(reo.error)}</p>`;
+        if (!reo.skipped) return '';
+        return `
+          <div class="notice reo-notice${reo.added ? '' : ' reo-bad'}" role="status">
+            <p>${esc(reo.added ? POD.plural('track.reorderPartial', reo.added) : t('track.reorderNone'))}</p>
+            <ul>${PODAftercare.skippedLines(reo.skipped).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+            ${reo.added ? `<a class="btn btn-sm btn-primary" href="/cart?added=1">${esc(t('track.goCart'))}</a>` : ''}
+          </div>`;
+      }
+
+      // Items the shop checks first, or that wait for the customer's OK on a new proof.
+      const REVIEW_STATES = ['review', 'awaiting_approval', 'changes_requested'];
+      /** The newest note about changes: the shop's request or the customer's own. */
+      function changesNote(item) {
+        const hist = Array.isArray(item.approvals) ? item.approvals : [];
+        for (let k = hist.length - 1; k >= 0; k--) {
+          const h = hist[k];
+          if (h && (h.action === 'changes' || h.action === 'rejected')) return h.note ? { note: h.note, mine: h.by === 'customer' } : null;
+        }
+        return item.review && item.review.note ? { note: item.review.note, mine: false } : null;
+      }
+      function proofStateHtml(item) {
+        if (!REVIEW_STATES.includes(item.status)) return '';
+        let body = '';
+        if (item.status === 'review') {
+          body = `<p>${esc(POD.tMade('item.reviewHint', null, item))}</p>`;
+        } else if (item.status === 'awaiting_approval') {
+          const url = item.proofUrl || item.proofLink;
+          const link = typeof url === 'string' && /^\/proof\?t=[\w-]+$/.test(url) ? url : null;
+          // (The proof page's "back to my order" then works on any phone: the link carries the order's key.)
+          body = `<p>${esc(POD.tMade('item.awaitingHint', null, item))}</p>${team ? '' : link ? `<a class="btn btn-sm btn-primary" href="${esc(link + (key ? `&k=${encodeURIComponent(key)}` : ''))}">${esc(t('item.openProof'))}</a>` : `<p>${esc(t('item.awaitingLinkSent'))}</p>`}`;
+        } else {
+          const n = changesNote(item);
+          // Editor-made items: the customer can make the change and send the new version themselves.
+          const editable = !team && item.kind === 'product' && /^[0-9a-f-]{36}$/i.test(item.designId || '');
+          const edit = editable ? `<p>${esc(t('item.editHint'))}</p><a class="btn btn-sm btn-primary" href="/editor?design=${encodeURIComponent(item.designId)}&revise=${encodeURIComponent(order.id + '.' + item.id)}${key ? `&k=${encodeURIComponent(key)}` : ''}">${esc(t('item.editResend'))}</a>` : '';
+          // (A kids' book: the team gets in touch and makes the change. QA #101.)
+          const book = item.kind === 'book' ? `<p>${esc(t('item.changesBook'))}</p>` : '';
+          body = `${n ? `<p><strong>${esc(t(n.mine ? 'item.yourNote' : 'item.shopNote', { note: '\u2063' })).replace('\u2063', () => `<bdi>${esc(n.note)}</bdi>`)}</strong></p>` : ''}${edit}${book}<p class="${editable ? 'muted small' : ''}">${esc(t(editable ? 'item.changesOrWait' : 'item.changesHint'))}</p>`;
+        }
+        return `<div class="item-proof-state ${item.status}">${body}</div>`;
+      }
+      /** The order's status as the customer reads it: "Waiting for you" while an item needs their answer
+       *  (the shop still counts the order as being checked). */
+      /**
+       * Paid in advance and not paid yet (launch; QA #24 / #30): what to pay, how, to where and by when, with the order
+       * number to write on the transfer; then "I've paid" (with the transfer's reference). Once said: being checked.
+       */
+      /**
+       * Paying in advance by transfer, in the states the owner approved (28 Nov, QA #30): waiting for the transfer
+       * (where to send it, a screenshot of it), part received (the rest), not found yet, being checked, paid (and any
+       * extra kept as credit), cancelled after the hold. The first thing in the thank-you card, and at the top after.
+       */
+      function prepayBox(o) {
+        const p = o.payment || {};
+        if (!p.method || p.method === 'cod') return '';
+        const h = POD.num(p.holdHours || 24);
+        // (One transfer card: both the wallet number and the InstaPay address, whichever the shop has set.)
+        const all = p.payToAll && (p.payToAll.wallet || p.payToAll.instapay) ? Object.entries(p.payToAll) : [[p.method, p.payTo]];
+        // The amount, the Vodafone Cash number and the InstaPay address, each with «انسخ» at its end (#171, the owner's
+        // approved picture, 2 Dec): one tap copies the value as a wallet app wants it (the amount a plain number in
+        // Latin digits, no «ج.م.»). Only the lines that are set; after a part payment, the amount left.
+        const plainAmount = (n) => String(Math.round((Number(n) || 0) * 100) / 100);
+        const copyLine = (label, value) => `<span class="pm-to-line"><span class="pm-to-k muted">${esc(label)}</span> <bdi dir="ltr" class="pm-to-v"><b>${esc(value)}</b></bdi> <button class="btn btn-sm pm-copy" type="button" data-pay-copy="${esc(value)}" aria-label="${esc(t('payCopy.copyWhat', { what: label }))}">${esc(t('payCopy.copy'))}</button></span>`;
+        const toLines = (amount, rest) => [
+          ...(Number(amount) > 0 ? [copyLine(t(rest ? 'payCopy.left' : 'payCopy.amount'), plainAmount(amount))] : []),
+          ...all.filter(([, v]) => v).map(([k, v]) => copyLine(t('pay.way.' + k), String(v))),
+        ];
+        const to = (amount, rest = false) => `<span class="pm-to">${toLines(amount, rest).join('')}<span class="visually-hidden" role="status" data-pay-copied></span></span>`;
+        const upload = (again) => `<span class="pm-up"><input type="file" accept="image/*" id="pay-shot" hidden><button class="btn" type="button" data-pay-pick>${esc(t('pay.pick'))}</button><span class="pm-picked muted small" id="pay-picked"></span><button class="btn btn-primary" type="button" data-pay-send disabled>${esc(t(again ? 'pay.sentRest' : 'pay.sent'))}</button></span>`;
+        if (p.status === 'paid') {
+          // (Paid from the wallet, in all or in part, says so: "Paid EGP 0 by transfer" did not. QA #63.)
+          const paidLine = p.method === 'credit' || !(Number(p.amount) > 0) ? t('pay.paidCredit', { amount: money(p.credit || 0) })
+            : p.credit > 0 ? t('pay.paidMix', { amount: money(p.amount), credit: money(p.credit) }) : t('pay.paidTransfer', { amount: money(p.amount) });
+          // Once the order is being made (the first job sent to a printer or workshop) or later: «بدأنا نجهّز طلبك»,
+          // not "Printing starts soon" (Management, 3 Dec 2026).
+          // Once it has shipped (shipped or delivered): the payment line only; the tracking card says where the order is
+          // (Management, 4 Dec 2026, #275 option A).
+          const left = ['shipped', 'delivered'].includes(o.status);
+          const started = o.status === 'in_production';
+          return `<div class="pay-state paid" data-prepay-box><h3>✓ ${esc(paidLine)}</h3>${p.extra > 0 ? `<p>${esc(t('pay.extraCredit', { sent: money(p.received), extra: money(p.extra) }))}</p>` : ''}${left ? '' : `<p>${esc(t(started ? 'pay.started' : 'pay.printingSoon'))}</p>`}</div>`;
+        }
+        if (o.cancelled || p.status === 'expired') {
+          if (p.status !== 'expired') return '';
+          return `<div class="pay-state off" data-prepay-box><h3>${esc(t('pay.expiredTitle'))}</h3><p>${esc(t(p.toCredit ? 'pay.expiredPartText' : 'pay.expiredText', { h }))}</p>${p.toCredit ? `<p>${esc(t('pay.expiredCredit', { amount: money(p.toCredit) }))}</p>` : ''}<span class="pm-ref"><button type="button" class="btn btn-primary" data-act="reorder">${esc(t('pay.orderAgain'))}</button></span></div>`;
+        }
+        if (p.notFound) {
+          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.notFoundTitle'))}</h3><p>${esc(t('pay.notFoundText', { amount: money(p.left || p.amount) }))}</p><ol><li>${esc(t('pay.numberTo'))} ${to(p.left || p.amount)}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.stillHeld', { h }))}</p></div>`;
+        }
+        if (p.status === 'partial') {
+          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.partialTitle', { got: money(p.received), left: money(p.left) }))}</h3><ol><li>${esc(t('pay.sendRest'))} ${to(p.left, true)}</li><li>${esc(t('pay.uploadSecond'))} ${upload(true)}</li></ol><p class="small">${esc(t('pay.partialHold', { h }))}${p.dueAt ? ` ${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}` : ''}</p></div>`;
+        }
+        if (p.status === 'checking') {
+          return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.checking'))}</h3><p>${esc(t('pay.checkingHours'))}</p><p class="small">${esc(t('pay.anotherShot'))} ${upload(false)}</p></div>`;
+        }
+        return `<div class="pay-state" data-prepay-box><h3>${esc(t('pay.waitingFor', { amount: money(p.amount != null ? p.amount : o.total) }))}</h3><ol><li>${esc(t('pay.sendBy'))} ${to(p.amount != null ? p.amount : o.total)}</li><li>${esc(t('pay.upload'))} ${upload(false)}</li></ol><p class="small">${esc(t('pay.held', { h }))} ${esc(t('pay.checkingHours'))}${p.dueAt ? ` ${esc(t('pay.payBy', { date: POD.date(p.dueAt) }))}` : ''}</p></div>`;
+      }
+      function shownStatus(o) {
+        if (o.status === 'in_review' && o.items.some((i) => i.status === 'awaiting_approval' || i.status === 'changes_requested')) return 'waiting_you';
+        return o.status;
+      }
+      function approvalHtml(item) {
+        const a = item.approval;
+        // A plain item has no proof to approve (QA 28 Nov).
+        if (!a || !a.at || item.kind === 'blank') return '';
+        // A new version waits for its own approval (or for changes): the old version's approval would mislead.
+        if (item.status === 'awaiting_approval' || item.status === 'changes_requested') return '';
+        if (item.status === 'review' && (item.approvals || []).some((h) => h && h.action === 'revised' && h.at > a.at)) return '';
+        // (The shop's own edit printed without asking: approved by the shop, not "you approved it". QA 25 Nov.)
+        // QA #101: a kids' book whose pages are still being drawn (item.redraw, when the site sends it): "approved",
+        // then «مستني موافقتك» seconds later, came as a surprise. Said under the approval.
+        const drawing = item.kind === 'book' && item.redraw && ['queued', 'running', 'waiting'].includes(item.redraw.status);
+        return `<div class="item-approved"><span>✓ ${esc(a.via === 'ready' ? t('item.readyDesign') : t(a.via === 'shop-edit' ? 'item.approvedByShop' : 'item.approvedOn', { date: POD.date(a.at), v: POD.num(a.version || 1) }))}</span>${a.sample ? `<span class="item-sample">${esc(POD.tMade('item.sampleFirst', null, item))}</span>` : ''}</div>${drawing ? `<p class="muted small item-book-drawing">${esc(t('book.afterOrder'))}</p>` : ''}`;
+      }
+
+      function render() {
+        if (error && error.offline) {
+          // No signal, or the site busy: not "order not found". "Try again" (it is also tried again every 30 seconds).
+          content.innerHTML = `<div class="card empty" role="alert" style="margin:40px auto;max-width:560px"><h2>${esc(t('net.title'))}</h2><p class="muted">${esc(t('net.text'))}</p><button class="btn btn-primary" type="button" data-act="retry">${esc(t('net.retry'))}</button></div>`;
+          return;
+        }
+        if (error && error.code === 'orderLinkNeeded') {
+          // The order's number without its key (a forwarded or typed link): where the customer finds the right one.
+          content.innerHTML = `<div class="card empty" role="alert" style="margin:40px auto;max-width:560px"><h2>${esc(t('order.linkNeededTitle'))}</h2><p class="muted">${esc(error.message)}</p><div class="row" style="justify-content:center;gap:8px;flex-wrap:wrap"><a class="btn btn-primary" href="/account">${esc(t('order.toAccount'))}</a><a class="btn" href="/">${esc(t('order.back'))}</a></div></div>`;
+          return;
+        }
+        if (error && team && error.status === 401) {
+          content.innerHTML = `<div class="card empty" role="alert" style="margin:40px auto;max-width:560px"><h2>${esc(t('team.overTitle'))}</h2><p class="muted">${esc(error.message)}</p><a class="btn btn-primary" href="/admin">${esc(t('team.toAdmin'))}</a></div>`;
+          return;
+        }
+        if (error) {
+          // A missing order: the heading already says so; other refusals show their message.
+          content.innerHTML = `<div class="card empty" style="margin:40px auto;max-width:560px"><h2>${esc(t('order.notFound'))}</h2>${error.status === 404 ? '' : `<p class="muted">${esc(error.message)}</p>`}<a class="btn" href="/">${esc(t('order.back'))}</a></div>`;
+          return;
+        }
+        const o = order;
+        // The name and city as the customer typed them (Arabic, English or both): each in its own direction, so they are never scrambled.
+        const place = [o.customer.city ? `<bdi>${esc(o.customer.city)}</bdi>` : '', esc(tr(o.customer.governorate))].filter(Boolean).join(POD.lang === 'ar' ? '، ' : ', ');
+        const deliverTo = esc(t('order.deliverTo', { name: '\u2063', place: '\u2064' }))
+          .replace('\u2063', () => `<bdi>${esc(o.customer.name)}</bdi>`)
+          .replace('\u2064', () => place);
+        const delivered = o.status === 'delivered' || Boolean(o.shipment && o.shipment.deliveredAt);
+        // The promised day (express or standard), shown at the top until the order is delivered.
+        // («⚡ توصيل سريع: خلال يومين عمل…», as the cart and the email say it: the ⚡ before the line, the count in its
+        // Arabic form. #303.)
+        const fast = Boolean(o.delivery && o.delivery.speed === 'express');
+        const speedWord = o.delivery ? t(fast ? 'delivery.speed.express' : 'delivery.speed.standard') : '';
+        const icon = fast ? '⚡' : '🚚';
+        const arrives = o.delivery && o.delivery.afterPayment && !o.cancelled
+          ? `<p class="dlv-top">${icon} ${esc(t('delivery.afterPayment', { speed: speedWord, days: POD.plural('delivery.days', Number(o.delivery.days) || 5) }))}</p>`
+          : o.delivery && dueDay(o) && !delivered
+            ? `<p class="dlv-top">${icon} ${esc(t('delivery.line', { speed: speedWord, date: POD.day(dueDay(o)) }))}</p>` : '';
+        // (A cancelled order: no "Thanks! Your order is registered" and no money-back guarantee, whatever link opened it;
+        // the cancelled box, «اطلبه تاني» and the invoice stay. #72.)
+        const isNew = !team && Boolean(params.get('new')) && !o.cancelled;
+        const money$ = showMoney();
+        const payBox = money$ && !team ? prepayBox(o) : '';
+        const finFocus = document.activeElement && document.activeElement.matches && document.activeElement.matches('#content [data-fin-more]') ? document.activeElement.getAttribute('aria-controls') : null;
+        content.innerHTML = `
+          ${team ? teamBanner(o) : ''}
+          <div class="page-head">
+            ${isNew ? `
+            <section class="card placed" aria-labelledby="placed-h">
+              <h2 id="placed-h">${esc(t('order.placedTitle'))}</h2>
+              <p class="placed-sum"><strong>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</strong>${money$ ? `<span>${esc(t('checkout.total'))}: <b>${esc(money(o.total))}</b></span>` : ''}</p>
+              ${payBox}
+              ${arrives}
+              <p>${esc(t('order.keepLink'))}</p>
+              <div class="placed-actions">
+                <a class="btn btn-whatsapp" target="_blank" rel="noopener" href="${esc(selfWhatsapp(o))}">${esc(t('order.sendWa'))}</a>
+                <button class="btn" type="button" data-act="copy-link">${esc(t('order.copyLink'))}</button>
+              </div>
+              <p class="muted small">${esc(t('order.emailWhy'))}</p>
+            </section>` : ''}
+            <h1>${esc(t('order.title', { n: POD.orderNo(o.number) }))}</h1>
+            <p class="muted">${esc(listed(allPlain(o)
+              ? POD.plural('order.metaPlain', o.items.length, { status: shownStatus(o) === 'in_production' ? t('track.preparing') : t('order.' + shownStatus(o)), date: placedOn(o.createdAt) })
+              : POD.tMade(`order.meta.${POD.pluralForm(o.items.length)}`, { status: t('order.' + shownStatus(o)), date: placedOn(o.createdAt), n: POD.num(o.items.length) }, madeOrder(o))))}</p>
+            ${isNew ? '' : payBox}
+            ${isNew || o.cancelled ? '' : arrives}
+            ${o.refunded > 0 ? `<p class="notice" data-refunded>${esc(t('order.refunded', { amount: POD.money(o.refunded) }))}</p>` : ''}
+            ${team ? (money$ ? `<div class="order-actions"><a class="btn" href="/invoice?id=${encodeURIComponent(o.id)}&team=${encodeURIComponent(team)}">${esc(t('track.invoice'))}</a></div>` : '') : `
+            <div class="order-actions">
+              <a class="btn" href="${esc(POD.orderPath('invoice', o.id, key))}">${esc(t('track.invoice'))}</a>
+              <button class="btn" type="button" data-act="reorder" aria-expanded="${picking ? 'true' : 'false'}"${reo.busy ? ' disabled' : ''}>${esc(t(reo.busy ? 'track.reordering' : 'track.reorder'))}</button>
+              <span class="muted small">${esc(t('track.reorderNote'))}</span>
+            </div>
+            ${picking ? pickHtml(o) : ''}
+            ${reorderNotice()}`}
+          </div>
+          ${PODGifts.cardHtml(o)}
+          ${PODHelp.againHtml(o)}
+          ${timelineHtml(o)}
+          ${helpHtml(o)}
+          <div class="card order-items" style="margin-top:16px">
+            ${o.items.map((item, i) => {
+              // (A piece made again after a problem: its own way, until it arrives. QA #80.)
+              const again = item.again && item.again.state !== 'delivered' ? item.again : null;
+              const status = again ? (again.state === 'shipped' ? 'shipped' : again.state === 'ready' ? 'printed' : item.status) : delivered ? 'delivered' : item.status;
+              // (A plain item's bar has no printing step: queued or "printing" is being prepared, then ready. QA 28 Nov.)
+              const itemSteps = item.kind === 'blank' ? ['queued', 'printed', 'shipped', 'delivered'] : STEPS;
+              const reached = itemSteps.indexOf(item.kind === 'blank' && status === 'printing' ? 'queued' : status);
+              const pic = item.sides && item.sides[0] && item.sides[0].previewUrl;
+              // One design in several sizes / colours / quantities, or a name list.
+              const breakdown = PODAftercare.showBreakdown(item);
+              const names = PODAftercare.isNameList(item);
+              const pieces = PODAftercare.pieces(item);
+              // Plain items: no print side, "3 pieces", and prepared rather than printed (QA 28 Nov).
+              const plain = item.kind === 'blank';
+              // A free gift from ebda3 (another copy of an item, price 0): tagged «هدية», «مجانًا» as its price.
+              const gift = PODGifts.isGift(item);
+              // (#340, part 8: a folder on the black card has nothing printed on it: no sides text.)
+              const black = blackCard(item);
+              const label = o.cancelled ? 'item.cancelled' : waitsPay(o) && ['queued', 'printing'].includes(status) ? (item.kind === 'book' ? 'item.payWaitBook' : 'item.payWait') : plain && ['queued', 'printing'].includes(status) ? 'item.preparing' : plain && status === 'printed' ? 'item.ready' : 'item.' + status;
+              return `
+              <div class="cart-item">
+                ${pic ? `<img src="${esc(pic)}" alt="">` : '<span></span>'}
+                <div>
+                  <h3>${POD.num(i + 1)}. ${esc(tr(item.productName))}${gift ? ` ${PODGifts.tagHtml()}` : ''}</h3>
+                  <div class="meta">${breakdown ? '' : `${esc(tr(item.color.name))}${SEP()}${esc(tr(item.size.label))}${black ? '' : SEP()}`}${plain ? `<span class="cart-copies">${esc(PODAftercare.piecesText(pieces))}</span>` : black ? '' : esc(POD.sidesText(item.sides))}${names ? `${SEP()}<span class="cart-copies">${esc(namesText(pieces))}</span>` : ''}</div>
+                  ${breakdown ? PODAftercare.qtyHtml(item) : ''}
+                  ${window.POD_FINISH_LIST ? POD_FINISH_LIST.html(item.finishes, { fold: true, key: 'o-' + item.id }) : ''}
+                  <div class="status-label st-${esc(status)}" style="margin-top:10px"${again ? ' data-item-again' : ''}>${esc(again ? PODHelp.againLine(again, item) : POD.tMade(label, null, item))}</div>
+                  ${delivered || o.cancelled ? '' : proofStateHtml(item)}
+                  ${approvalHtml(item)}
+                  <div class="status-steps"${o.cancelled ? ' hidden' : ''}>${itemSteps.map((s, k) => `<div class="${k <= reached ? 'done' : ''}" title="${esc(POD.tMade(plain && s === 'queued' ? 'item.preparing' : plain && s === 'printed' ? 'item.ready' : 'item.' + s, null, item))}"></div>`).join('')}</div>
+                  ${!team && PODHelp.canReport(o) ? PODHelp.itemLinkHtml(item) : ''}
+                  ${o.items.length > 1 && !team ? `<button class="btn btn-sm reo-one" type="button" data-act="reorder-item" data-item="${esc(item.id)}"${reo.busy ? ' disabled' : ''}>${esc(t('track.reorderItem'))}</button>` : ''}
+                </div>
+                <div class="price">${money$ && gift ? PODGifts.freeHtml() : money$ ? `${esc(money(item.price))}${pieces > 1 && item.unitPrice && POD.packCopies(item.quantities) == null ? `<div class="qty-each">${esc(t('qty.each', { price: money(item.unitPrice) }))}</div>` : ''}` : ''}</div>
+              </div>`;
+            }).join('')}
+          </div>
+          <div class="card summary" style="margin-top:16px;position:static">
+            ${money$ ? `
+            <div class="line"><span>${esc(t('checkout.subtotal'))}</span><span>${esc(money(o.subtotal))}</span></div>
+            ${o.discount || o.coupon ? `<div class="line discount-line"><span>${esc(t('coupon.discount'))} <bdi dir="ltr">${esc(o.coupon || '')}</bdi></span><span>${o.discount ? '-' + esc(money(o.discount)) : esc(t('coupon.freeShipping'))}</span></div>` : ''}
+            ${shippingLines(o)}
+            <div class="line total"><span>${esc(t('checkout.total'))}</span><span>${esc(money(o.total))}</span></div>` : ''}
+            ${o.delivery && dueDay(o) && !delivered && !o.cancelled ? `<p class="dlv-expected">${o.delivery.speed === 'express' ? '⚡' : '🚚'} ${esc(t('delivery.line', { speed: t(o.delivery.speed === 'express' ? 'delivery.speed.express' : 'delivery.speed.standard'), date: POD.day(dueDay(o)) }))}</p>` : ''}
+            <p class="muted small" style="margin-bottom:0;overflow-wrap:anywhere">${deliverTo}</p>
+          </div>
+          ${!team && !o.cancelled ? guaranteeHtml(o) : ''}
+          ${!team && (o.accountOffer || offerDone) ? '<div id="acct-offer-slot"></div>' : ''}
+          ${shopWa() && !team ? `<div class="order-wa"><p>${esc(t('order.waText'))}</p><a class="btn btn-whatsapp" id="order-wa" target="_blank" rel="noopener" href="${esc(whatsappLink(o))}">${esc(t('order.waButton'))}</a></div>` : ''}`;
+        reopenFins(content, finFocus);
+        placeOffer(o);
+        helpAfterRender();
+        showPayFile();
+      }
+
+      // ---------- The money-back guarantee (owner's decision, 26 Nov) ----------
+      // How to use it: a photo and the order number on WhatsApp or by email, within 7 days of delivery.
+      function guaranteeHtml(o) {
+        return `<div class="card guar-card">
+            <strong>🛡️ ${esc(t('guar.badge'))}</strong>
+            <p>${esc(t('guar.orderText', { n: POD.orderNo(o.number) }))}</p>
+            <a href="/guarantee">${esc(t('guar.more'))}</a>
+          </div>`;
+      }
+
+      // ---------- Get help (owner's option B, 29 Nov): the help box, the report form and the reports' cards ----------
+      // Once shipped or delivered: "I have a problem with an item" (the form, within 7 days of delivery) and "I have
+      // another problem with the order" (WhatsApp). The form is a <dialog> of its own, outside #content, so the 30-second
+      // refresh never touches what is being typed or picked. Words, checks and HTML: js/i18n-help.js (PODHelp).
+      const H = PODHelp;
+      let hs = null; // the open form (PODHelp.formHtml's `st`), its photos as { blob, url, name }, and what opened it (`from`)
+      let helpNote = null; // the green note on a report just sent or added to: { pid, key }
+      let helpSheet = null; // the <dialog>, made the first time it opens
+      let helpPieces = null; // #337: the field «كام واحدة فيها المشكلة؟» (js/ask-pieces.js) under the chosen item, when it takes one
+      let helpJumped = false; // opened at #help (the account's «مساعدة»): taken there once
+      const helpUrl = (pid, part) => `/api/orders/${encodeURIComponent(orderId)}/problems${pid ? `/${encodeURIComponent(pid)}` : ''}${part ? `/${part}` : ''}`;
+      const helpWa = (text) => `https://wa.me/${shopWa()}?text=${encodeURIComponent(text)}`;
+      const helpJson = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', ...POD.orderHeaders(key) }, body: JSON.stringify(body) });
+      /** The help box (customers only) and a card per report, newest first. */
+      function helpHtml(o) {
+        const box = !team && H.offered(o) ? H.boxHtml(o, { wa: helpWa(H.waText(o)) }) : '';
+        const cards = H.problems(o).slice().reverse().map((p) => H.reportHtml(o, p, { team: Boolean(team), note: helpNote && helpNote.pid === p.id ? helpNote.key : null, wa: team ? '' : helpWa(H.waReportText(o, p)) })).join('');
+        return box || cards ? `<div class="help-wrap" id="help">${box}${cards}</div>` : '';
+      }
+      /** Opened at #help: the page is drawn after it loads, so the browser couldn't scroll there itself. */
+      function helpAfterRender() {
+        if (helpJumped || location.hash !== '#help') return;
+        const box = document.getElementById('help');
+        if (!box) return;
+        helpJumped = true;
+        box.scrollIntoView({ block: 'start' });
+        const h = box.querySelector('h2');
+        if (h) h.focus({ preventScroll: true });
+      }
+      const helpRoom = () => (hs.mode === 'add' ? H.photosLeft(H.problems(order).find((p) => p.id === hs.pid)) : H.MAX_PHOTOS);
+      const inHelp = (sel) => helpSheet && helpSheet.querySelector(sel);
+      function helpDialog() {
+        if (helpSheet) return helpSheet;
+        const d = document.createElement('dialog');
+        d.className = 'help-sheet';
+        d.setAttribute('aria-labelledby', 'help-sheet-h');
+        document.body.appendChild(d);
+        // Esc closes it (not while sending); closing puts the keyboard back where it was.
+        d.addEventListener('cancel', (e) => { if (hs && hs.busy) e.preventDefault(); });
+        d.addEventListener('close', helpClosed);
+        d.addEventListener('click', helpClick);
+        d.addEventListener('change', helpChange);
+        d.addEventListener('input', (e) => { if (hs && e.target.id === 'help-note') hs.note = e.target.value; });
+        d.addEventListener('submit', (e) => { e.preventDefault(); sendHelp(); });
+        helpSheet = d;
+        return d;
+      }
+      /** A new report (for `itemId`, or the order's only item), or more for report `pid`. `from`: a selector for what opened it. */
+      function openHelp({ itemId = null, pid = null, from = null } = {}) {
+        if (!order || team || hs) return;
+        const only = order.items.length === 1 ? order.items[0].id : null;
+        hs = pid ? { mode: 'add', pid, photos: [], note: '' } : { mode: 'new', itemId: itemId || only, kind: null, photos: [], note: '' };
+        hs.from = from;
+        helpDialog();
+        drawHelp();
+        helpSheet.showModal();
+        focusHelpStart();
+      }
+      /** Into the form: the first thing still to answer. */
+      function focusHelpStart() {
+        const el = hs.mode === 'add' ? (hs.failed && hs.failed.length ? inHelp('#help-send') : inHelp('#help-pick') || inHelp('#help-note'))
+          : hs.itemId == null ? inHelp('input[name="help-item"]')
+            : inHelp('#help-switch') || inHelp('input[name="help-kind"]:checked') || inHelp('input[name="help-kind"]');
+        (el || inHelp('#help-x')).focus();
+      }
+      function drawHelp() {
+        if (!helpSheet || !hs) return;
+        const was = helpSheet.contains(document.activeElement) ? document.activeElement.id : '';
+        helpSheet.innerHTML = H.formHtml(order, hs);
+        mountHelpPieces();
+        const el = was && document.getElementById(was);
+        if (el) el.focus();
+      }
+      /**
+       * #337: the chosen item of several pieces (not a names list or a photo set) gets the field «كام واحدة فيها المشكلة؟» under
+       * it, before «حصل إيه؟»: a − n + stepper per colour and size line, from 0 to the line's count (packs in whole packs). Her
+       * counts live in `hs.counts` (kept across a redraw, cleared when another item is picked). Adding to a report: no field.
+       */
+      function mountHelpPieces() {
+        // (A tick list remounted while she searched: her words stay in the search box; her ticks are in `hs.ticks`.)
+        const q = helpPieces && helpPieces.picks ? ((inHelp('#help-pieces-slot .ap-search input') || {}).value || '') : '';
+        helpPieces = null;
+        const old = inHelp('#help-pieces-slot');
+        if (old) old.remove();
+        if (!hs || hs.mode !== 'new' || !window.AskPieces) return;
+        const item = H.itemOf(order, hs.itemId);
+        if (item && H.ticksKind(item)) { mountHelpTicks(item, q); return; }
+        const lines = item && H.pieceLines(item);
+        const input = lines && inHelp(`input[name="help-item"][value="${CSS.escape(String(item.id))}"]`);
+        const label = input && input.closest('label');
+        if (!label) return;
+        const f = AskPieces.build({
+          lines, counts: hs.counts || {}, legend: t(H.piecesLegend(lines)), hints: H.piecesHints(lines).map((k) => t(k)), head: false, total: false,
+          onChange: (n, counts) => { if (hs) hs.counts = counts; },
+        });
+        // (Her error sits inside the field, under the hint and above the rows: ten lines push the sheet's own one out of sight.)
+        const err = f.el.querySelector('.ap-err');
+        const rows = f.el.querySelector('.ap-rows');
+        if (err && rows) rows.before(err);
+        if (hs.busy) f.el.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+        const slot = document.createElement('div');
+        slot.className = 'help-pieces';
+        slot.id = 'help-pieces-slot';
+        slot.appendChild(f.el);
+        label.after(slot);
+        helpPieces = f;
+      }
+      /**
+       * #337 card R2: a names list or a photo set of more than one piece gets the tick list «أنهي أسماء فيها المشكلة؟» /
+       * «أنهي صور فيها المشكلة؟» (js/ask-pieces.js `buildTicks`) in the same place, in place of the counters: above 10 rows
+       * the search and «كلهم فيهم المشكلة», the line «اخترت …» in her sheet's own box with «شيل الكل», 50 rows at a time, the
+       * rows box scrolling by itself (50vh). Her ticks live in `hs.ticks` (kept across a redraw and the search, cleared when
+       * another item is picked). A names list is asked for when she picks the item (with her order's key), once per item;
+       * when it can't be read: «معرفناش نفتح قائمة الأسماء. حاول تاني.» in the field's place, and picking the item again
+       * asks again. A photo set needs nothing new: the item's photos and their thumbnails.
+       */
+      const helpNames = new Map(); // itemId → { state: 'loading' | 'ok' | 'failed', list }
+      function loadHelpNames(item) {
+        const id = String(item.id);
+        const have = helpNames.get(id);
+        // (A failed one stays failed until she asks again: picking the item again, or Send, drops it first.)
+        if (have) return have;
+        const entry = { state: 'loading', list: null };
+        helpNames.set(id, entry);
+        POD.api(`/api/orders/${encodeURIComponent(orderId)}/items/${encodeURIComponent(item.id)}/names`, { headers: POD.orderHeaders(key) })
+          .then((list) => { entry.state = list && Array.isArray(list.rows) ? 'ok' : 'failed'; entry.list = list; })
+          .catch(() => { entry.state = 'failed'; })
+          .then(() => { if (hs && hs.mode === 'new' && String(hs.itemId) === id && helpNames.get(id) === entry) mountHelpPieces(); });
+        return entry;
+      }
+      function mountHelpTicks(item, q) {
+        const input = inHelp(`input[name="help-item"][value="${CSS.escape(String(item.id))}"]`);
+        const label = input && input.closest('label');
+        if (!label) return;
+        const kind = H.ticksKind(item);
+        const legend = t(kind === 'photos' ? 'ticks.whichPhotos' : 'ticks.whichNames');
+        const slot = document.createElement('div');
+        slot.className = 'help-pieces help-ticks';
+        slot.id = 'help-pieces-slot';
+        const names = kind === 'names' ? loadHelpNames(item) : null;
+        if (names && names.state !== 'ok') {
+          // (Loading: the field's legend and an empty box, busy; failed: the sentence in the field's place, the rest of the form kept.)
+          const gone = names.state === 'failed';
+          slot.innerHTML = `<fieldset class="field ask-pieces" data-ask-pieces data-names-${gone ? 'gone' : 'loading'}${gone ? '' : ' aria-busy="true"'}><legend>${esc(legend)}</legend>${gone ? `<p class="help-err ap-gone" role="alert">${esc(t('help.namesGone'))}</p>` : '<div class="ap-rows ap-wait"></div>'}</fieldset>`;
+          label.after(slot);
+          return;
+        }
+        const f = AskPieces.buildTicks({
+          kind, rows: H.tickRows(item, names && names.list), ticks: hs.ticks || {}, note: 'chosen', noteClass: 'help-about', hints: [], legend,
+          onChange: (total, counts) => { if (hs) hs.ticks = counts; },
+        });
+        // (Her error inside the field, above the rows box: a long list pushes the sheet's own one out of sight.)
+        const err = f.el.querySelector('.ap-err');
+        const rows = f.el.querySelector('.ap-rows');
+        if (err && rows) rows.before(err);
+        slot.appendChild(f.el);
+        label.after(slot);
+        helpPieces = f;
+        if (q) f.search(q);
+        if (hs.busy) f.el.querySelectorAll('input, button').forEach((b) => { b.disabled = true; });
+      }
+      /** The chosen names list could not be read (or is still on its way): asked again, the sentence in the field's place. */
+      const helpNamesWaiting = (item) => Boolean(item && H.ticksKind(item) === 'names' && (!helpNames.get(String(item.id)) || helpNames.get(String(item.id)).state !== 'ok'));
+      /** «اختار قطعة واحدة على الأقل.» in the field (the rows' border red), the keyboard on its first stepper; R2: «اختار اسم / صورة واحدة على الأقل.», the keyboard on the search box (or the first tick). */
+      function helpPiecesErr(why = 'help.piecesNeeded') {
+        if (!helpPieces) return false;
+        helpErr('');
+        helpPieces.error(true, t(helpPieces.picks ? (helpPieces.kind === 'photos' ? 'ticks.pickPhotos' : 'ticks.pickNames') : why));
+        return true;
+      }
+      function helpErr(msg) {
+        hs.err = msg || '';
+        const box = inHelp('#help-err');
+        if (box) box.textContent = hs.err;
+      }
+      /** The photos part again, the keyboard kept near where it was (`focusAt`: the photo removed, or after the last). */
+      function drawHelpPhotos(focusAt) {
+        const slot = inHelp('#help-photos-slot');
+        if (!slot) return;
+        slot.innerHTML = H.photosHtml(hs, helpRoom());
+        if (focusAt == null) return;
+        const n = hs.photos.length;
+        const next = (focusAt < n && inHelp(`#help-rm-${focusAt}`)) || inHelp('#help-pick') || (n && inHelp(`#help-rm-${n - 1}`)) || inHelp('#help-note');
+        if (next) next.focus();
+      }
+      async function addHelpPhotos(list) {
+        const files = Array.from(list || []);
+        const msgs = [];
+        const st = hs;
+        for (const f of files) {
+          if (st.photos.length >= helpRoom()) { msgs.push(t('help.photosFull')); break; }
+          let blob = f;
+          let why = H.photoProblem(f);
+          // (A photo over 12 MB: made smaller first; refused only if it still is.)
+          if (why === 'help.photoTooBig') { blob = await H.shrink(f, H.MAX_BYTES); why = blob.size > H.MAX_BYTES ? why : null; }
+          if (hs !== st) return;
+          if (why) { msgs.push(t(why, { name: f.name })); continue; }
+          st.photos.push({ blob, name: f.name, url: URL.createObjectURL(blob) });
+        }
+        helpErr(msgs.join(' '));
+        drawHelpPhotos(st.photos.length);
+      }
+      function removeHelpPhoto(i) {
+        const [ph] = hs.photos.splice(i, 1);
+        if (ph) URL.revokeObjectURL(ph.url);
+        drawHelpPhotos(i);
+      }
+      /** The chosen item already has a report not solved yet: this form becomes "add to it", keeping the photos and note. */
+      function switchHelpToOpen() {
+        const p = H.openProblem(order, hs.itemId);
+        if (!p) return;
+        const keep = hs.photos.slice(0, H.photosLeft(p));
+        hs.photos.slice(keep.length).forEach((ph) => URL.revokeObjectURL(ph.url));
+        hs = { mode: 'add', pid: p.id, photos: keep, note: hs.note, from: hs.from };
+        drawHelp();
+        focusHelpStart();
+      }
+      function helpClick(e) {
+        if (!hs) return;
+        const el = e.target;
+        if (el.closest('[data-help-close]')) { if (!hs.busy) helpSheet.close(); return; }
+        if (hs.busy) return;
+        if (el.closest('[data-help-pick]')) { inHelp('#help-file').click(); return; }
+        const rm = el.closest('[data-help-remove]');
+        if (rm) { removeHelpPhoto(Number(rm.dataset.helpRemove)); return; }
+        if (el.closest('[data-help-switch]')) switchHelpToOpen();
+        // (#337 R2: her names list could not be read: picking the item again asks for it again.)
+        const again = el.closest('input[name="help-item"]');
+        if (again && hs.mode === 'new' && String(again.value) === String(hs.itemId)) {
+          const entry = helpNames.get(String(hs.itemId));
+          if (entry && entry.state === 'failed') { helpNames.delete(String(hs.itemId)); mountHelpPieces(); }
+        }
+      }
+      function helpChange(e) {
+        if (!hs) return;
+        const el = e.target;
+        if (el.name === 'help-item') {
+          hs.itemId = el.value;
+          // (#337: another item: the counts clear, and its own field opens under it, if it takes one. R2: the ticks clear too.)
+          hs.ticks = {};
+          hs.counts = {};
+          mountHelpPieces();
+          inHelp('#help-open-slot').innerHTML = H.openNoteHtml(order, hs);
+          // (An engraved or cut piece: "It doesn't match the design", not "the print".)
+          const item = H.itemOf(order, hs.itemId);
+          helpSheet.querySelectorAll('[data-help-kind]').forEach((s) => { s.textContent = H.kindText(s.dataset.helpKind, item); });
+          helpErr('');
+        } else if (el.name === 'help-kind') {
+          hs.kind = el.value;
+          inHelp('#help-note-lbl').textContent = H.noteLabel(hs);
+          helpErr('');
+        } else if (el.id === 'help-file') {
+          addHelpPhotos(el.files);
+          el.value = '';
+        }
+      }
+      /** While sending: nothing changes under the customer's finger; the button says what is being sent. */
+      function setHelpBusy(on) {
+        hs.busy = on;
+        if (!on) hs.progress = null;
+        helpSheet.querySelectorAll('input, textarea, button').forEach((el) => { if (el.id !== 'help-send') el.disabled = on; });
+        if (!on && helpPieces) mountHelpPieces();
+        helpProgress();
+      }
+      function helpProgress() {
+        const send = inHelp('#help-send');
+        if (!send) return;
+        send.textContent = H.sendLabel(hs);
+        send.setAttribute('aria-disabled', String(Boolean(hs.busy)));
+        if (hs.busy) send.setAttribute('aria-busy', 'true'); else send.removeAttribute('aria-busy');
+      }
+      /** One photo to a report (raw image body, up to 12 MB): the order as it is now. */
+      async function uploadHelpPhoto(pid, ph) {
+        const blob = await H.shrink(ph.blob);
+        if (blob.size > H.MAX_BYTES) throw new Error(t('help.photoTooBig', { name: ph.name }));
+        let res;
+        try {
+          res = await fetch(helpUrl(pid, 'photos'), { method: 'POST', headers: { 'Content-Type': /^image\//i.test(blob.type) ? blob.type : 'application/octet-stream', 'x-lang': POD.lang, ...POD.orderHeaders(key) }, body: blob });
+        } catch (e) {
+          throw new Error(t('msg.network'));
+        }
+        const body = await res.json().catch(() => null);
+        if (!res.ok) throw Object.assign(new Error((body && body.error) || t('msg.requestFailed', { status: res.status })), { code: body && body.code });
+        return body;
+      }
+      /** Send: the report (or the note added to one), then each photo; a photo that fails leaves the report sent. */
+      async function sendHelp() {
+        if (!hs || hs.busy) return;
+        const st = hs;
+        st.note = (inHelp('#help-note') || {}).value || '';
+        if (st.mode === 'new') {
+          const chosen = H.itemOf(order, st.itemId);
+          // (#337 R2: her names list not read yet, or it failed: asked again; nothing goes without it.)
+          if (helpNamesWaiting(chosen)) {
+            const entry = helpNames.get(String(chosen.id));
+            // (Failed: asked again; if it fails again, its sentence comes back as an alert.)
+            if (entry && entry.state === 'failed') { helpNames.delete(String(chosen.id)); mountHelpPieces(); }
+            const first = inHelp('input[name="help-item"]:checked');
+            if (first) first.focus();
+            return;
+          }
+          const ticked = helpPieces && helpPieces.picks ? helpPieces.ticked() : null;
+          const why = H.check({ itemCount: order.items.length, itemId: st.itemId, kind: st.kind, note: st.note, item: chosen, pieces: helpPieces && !helpPieces.picks ? helpPieces.pieces() : null, ticked });
+          if ((why === 'help.piecesNeeded' || why === 'ticks.pickNames' || why === 'ticks.pickPhotos') && helpPiecesErr()) return;
+          if (why) {
+            helpErr(t(why));
+            (why === 'help.pickItem' ? inHelp('input[name="help-item"]') : why === 'help.pickKind' ? inHelp('input[name="help-kind"]') : inHelp('#help-note')).focus();
+            return;
+          }
+          if (H.openProblem(order, st.itemId)) {
+            // (Its notice may not be there yet: the report came in on another device and the page caught up.)
+            inHelp('#help-open-slot').innerHTML = H.openNoteHtml(order, st);
+            inHelp('#help-switch').focus();
+            return;
+          }
+        } else {
+          const why = H.checkAdd({ note: st.note, photos: st.photos.length });
+          if (why) { helpErr(t(why)); (inHelp('#help-pick') || inHelp('#help-note')).focus(); return; }
+        }
+        helpErr('');
+        setHelpBusy(true);
+        try {
+          if (st.mode === 'new') {
+            // (#337: the pieces she said have the problem, [{ key, qty }], for an item of several pieces.)
+            const it = H.itemOf(order, st.itemId);
+            const pieces = helpPieces && !helpPieces.picks && H.takesPieces(it) ? helpPieces.pieces() : null;
+            // (#337 R2: the names she ticked, `rows` [i, …] from 0; or the photos, `prints` [{ n, copies }].)
+            const tk = helpPieces && helpPieces.picks ? H.ticksKind(it) : null;
+            const r = pieces ? await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim(), pieces }))
+              : tk ? await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim(), [tk === 'photos' ? 'prints' : 'rows']: helpPieces.picks() }))
+                : await POD.api(helpUrl(), helpJson({ itemId: st.itemId, kind: st.kind, note: st.note.trim() }));
+            order = r.order;
+            st.pid = r.problemId;
+            st.sent = 'help.sent';
+          } else if (st.note.trim()) {
+            order = (await POD.api(helpUrl(st.pid, 'notes'), helpJson({ text: st.note.trim() }))).order;
+            st.sent = st.sent || 'help.added';
+          }
+        } catch (err) {
+          if (hs !== st) return;
+          setHelpBusy(false);
+          // (#337: the server refused her pieces: the same sentence in the same place.)
+          if (err.code === 'problemPieces' && helpPiecesErr()) return;
+          helpErr(err.message);
+          // (Closed, an open report already, five reports, solved meanwhile: the page catches up.)
+          if (err.status === 409 || err.status === 429) {
+            await load();
+            if (hs !== st) return;
+            if (st.mode === 'new') inHelp('#help-open-slot').innerHTML = H.openNoteHtml(order, st);
+            // (An open report for that item: its notice and "Add to that report" say it, once.)
+            if (err.code === 'problemOpen' && inHelp('#help-switch')) helpErr('');
+          }
+          (inHelp('#help-switch') || inHelp('#help-send')).focus();
+          return;
+        }
+        st.note = '';
+        render();
+        const failed = [];
+        for (let i = 0; i < st.photos.length; i++) {
+          st.progress = { i: i + 1, n: st.photos.length };
+          if (hs === st) helpProgress();
+          try {
+            order = (await uploadHelpPhoto(st.pid, st.photos[i])).order;
+          } catch (err) {
+            failed.push({ ph: st.photos[i], n: i + 1, msg: err.message });
+          }
+        }
+        const done = st.sent || 'help.added';
+        helpNote = { pid: st.pid, key: done };
+        render();
+        if (hs !== st) return;
+        if (!failed.length) {
+          st.toCard = st.pid;
+          helpSheet.close();
+          return;
+        }
+        // The report is in; these photos aren't: the form stays open on it, with them to send again (or Done).
+        st.photos.filter((ph) => !failed.some((f) => f.ph === ph)).forEach((ph) => URL.revokeObjectURL(ph.url));
+        hs = { mode: 'add', pid: st.pid, photos: failed.map((f) => f.ph), note: '', sent: done, toCard: st.pid, from: st.from, failed: failed.map((f) => t('help.photoFailed', { n: f.n, msg: f.msg })) };
+        drawHelp();
+        focusHelpStart();
+      }
+      function helpClosed() {
+        const st = hs;
+        hs = null;
+        if (!st) return;
+        st.photos.forEach((ph) => URL.revokeObjectURL(ph.url));
+        if (helpSheet) helpSheet.innerHTML = '';
+        // Sent: to the report's card (its green note). Otherwise back to what opened the form.
+        const card = st.toCard && document.getElementById(`help-report-h-${st.toCard}`);
+        if (card) {
+          card.scrollIntoView({ block: 'center' });
+          card.focus({ preventScroll: true });
+          return;
+        }
+        const back = (st.from && content.querySelector(st.from)) || document.getElementById('help-h');
+        if (back) back.focus();
+      }
+      content.addEventListener('click', (e) => {
+        if (team) return;
+        const add = e.target.closest('[data-help-add]');
+        if (add) { openHelp({ pid: add.dataset.helpAdd, from: `[data-help-add="${CSS.escape(add.dataset.helpAdd)}"]` }); return; }
+        const neu = e.target.closest('[data-help-new]');
+        if (!neu) return;
+        const item = neu.dataset.item || null;
+        openHelp({ itemId: item, from: item ? `[data-help-new][data-item="${CSS.escape(item)}"]` : '[data-help-new]:not([data-item])' });
+      });
+      // A language switch while the form is open: its words follow, what is typed and picked stays.
+      document.addEventListener('pod:langchange', () => { if (hs) drawHelp(); });
+
+      // ---------- "Save your orders": a guest's order kept on a new account (owner's OK, UX item 8, 26 Nov) ----------
+      // The mobile and name come from the order; only a password is typed. The card is one element kept across the
+      // 30-second refresh (put back in its place each time), so what is being typed stays, and so does the focus.
+      let offerEl = null;
+      let offerDone = false;
+      function offerHtml(o) {
+        if (offerDone) {
+          return `<p class="acct-offer-ok" role="status">${esc(t('offer.done'))} <a href="/account">${esc(t('offer.toAccount'))}</a></p>`;
+        }
+        // One line under the order until tapped; then why, and the password to choose (owner, 26 Nov).
+        return `<h2 id="acct-offer-h"><button type="button" class="acct-offer-open" id="acct-offer-open" aria-expanded="false" aria-controls="acct-offer-body"><span>${esc(t('offer.title'))}</span><span class="acct-offer-chev" aria-hidden="true"></span></button></h2>
+          <div id="acct-offer-body" hidden>
+          <p>${esc(t('offer.text'))}</p>
+          <form id="acct-offer-form" novalidate>
+            <label for="offer-phone">${esc(t('checkout.phone'))}</label>
+            <input id="offer-phone" type="tel" dir="ltr" value="${esc(POD.lang === 'ar' ? POD.arabicDigits(o.accountOffer.phone) : o.accountOffer.phone)}" readonly>
+            <label for="offer-pass">${esc(t('offer.password'))}</label>
+            <input id="offer-pass" type="password" autocomplete="new-password" minlength="8" required aria-describedby="offer-err">
+            <p class="acct-offer-err" id="offer-err" role="alert"></p>
+            <button class="btn btn-primary btn-block" type="submit">${esc(t('offer.save'))}</button>
+          </form>
+          </div>`;
+      }
+      /** "Save your orders" opened (true) or folded to its one line. */
+      function openOffer(el, open) {
+        const btn = el.querySelector('#acct-offer-open');
+        const body = el.querySelector('#acct-offer-body');
+        if (!btn || !body) return;
+        body.hidden = !open;
+        btn.setAttribute('aria-expanded', String(open));
+      }
+      document.addEventListener('click', (e) => {
+        const btn = e.target.closest && e.target.closest('#acct-offer-open');
+        if (!btn || !offerEl) return;
+        const open = btn.getAttribute('aria-expanded') !== 'true';
+        openOffer(offerEl, open);
+        if (open) offerEl.querySelector('#offer-pass').focus();
+      });
+      function placeOffer(o) {
+        const slot = document.getElementById('acct-offer-slot');
+        if (!slot) return;
+        const lang = POD.lang;
+        if (!offerEl || offerEl.dataset.lang !== lang || (offerDone && !offerEl.querySelector('.acct-offer-ok'))) {
+          const typed = offerEl && offerEl.querySelector('#offer-pass') ? offerEl.querySelector('#offer-pass').value : '';
+          const wasOpen = Boolean(offerEl && offerEl.querySelector('#acct-offer-open[aria-expanded="true"]'));
+          offerEl = document.createElement('section');
+          offerEl.className = 'card acct-offer';
+          offerEl.setAttribute('aria-labelledby', 'acct-offer-h');
+          offerEl.dataset.lang = lang;
+          offerEl.innerHTML = offerHtml(o);
+          const pass = offerEl.querySelector('#offer-pass');
+          if (pass) pass.value = typed;
+          // (A language switch keeps it open, as what is typed is kept.)
+          openOffer(offerEl, wasOpen || Boolean(typed));
+        }
+        const focused = offerEl.contains(document.activeElement) ? document.activeElement : null;
+        slot.replaceWith(offerEl);
+        if (focused && document.activeElement !== focused) focused.focus();
+      }
+      document.addEventListener('submit', async (e) => {
+        if (e.target.id !== 'acct-offer-form') return;
+        e.preventDefault();
+        const form = e.target;
+        const pass = form.querySelector('#offer-pass');
+        const err = form.querySelector('#offer-err');
+        const btn = form.querySelector('button[type="submit"]');
+        err.textContent = '';
+        if (pass.value.length < 8) { err.textContent = t('acct.passwordShort'); pass.focus(); return; }
+        btn.disabled = true;
+        try {
+          await POD.api('/api/orders/' + encodeURIComponent(orderId) + '/account', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', ...POD.orderHeaders(key) },
+            body: JSON.stringify({ password: pass.value }),
+          });
+          offerDone = true;
+          render();
+          const ok = document.querySelector('.acct-offer-ok');
+          if (ok) { ok.tabIndex = -1; ok.focus(); }
+        } catch (ex) {
+          err.textContent = ex.message;
+          btn.disabled = false;
+        }
+      });
+
+      /** Shipping, then the express fee on its own line. */
+      function shippingLines(o) {
+        const fee = o.delivery && o.delivery.speed === 'express' ? Number(o.delivery.fee) || 0 : 0;
+        const base = Math.max(0, Math.round(((Number(o.shipping) || 0) - fee) * 100) / 100);
+        return `<div class="line"><span>${esc(t('checkout.shipping'))}</span><span>${base ? esc(money(base)) : esc(t('free'))}</span></div>
+          ${fee ? `<div class="line"><span>${esc(t('delivery.expressFee'))}</span><span>${esc(money(fee))}</span></div>` : ''}`;
+      }
+      const pageLink = (o) => `${location.origin}${POD.orderPath('order', o.id, key)}`;
+      /** The team's view: what it is, until when it works, and (owners) the customer's own link to pass on. */
+      function teamBanner(o) {
+        const until = o.team && o.team.expiresAt ? new Date(o.team.expiresAt).toLocaleTimeString(POD.lang === 'ar' ? 'ar-EG' : 'en-GB', { hourCycle: 'h12', hour: 'numeric', minute: '2-digit', timeZone: 'Africa/Cairo' }) : '';
+        return `
+          <div class="notice team-view" role="status" style="margin:16px 0">
+            <p style="margin:0"><strong>${esc(t('team.banner'))}</strong>${o.team && !o.team.amounts ? ` ${esc(t('team.noAmounts'))}` : ''}${until ? ` ${esc(t('team.until', { time: until }))}` : ''}</p>
+            ${o.customerLink ? `<button class="btn btn-sm" type="button" data-act="copy-customer" style="margin-top:8px">${esc(t('team.copyCustomer'))}</button>` : ''}
+          </div>`;
+      }
+      async function copyCustomerLink() {
+        const link = order && order.customerLink;
+        if (!link) return;
+        try {
+          await navigator.clipboard.writeText(/^https?:/.test(link) ? link : location.origin + link);
+          POD.toast(t('team.customerCopied'));
+        } catch (e) {
+          POD.toast(t('order.linkCopyFailed'));
+        }
+      }
+      /** WhatsApp with the order link typed in: the customer picks their own chat ("Message yourself"). */
+      const selfWhatsapp = (o) => `https://wa.me/?text=${encodeURIComponent(t('order.waSelf', { n: POD.orderNo(o.number), link: pageLink(o) }))}`;
+      async function copyLink() {
+        try {
+          await navigator.clipboard.writeText(pageLink(order));
+          POD.toast(t('order.linkCopied'));
+        } catch (e) {
+          POD.toast(t('order.linkCopyFailed'));
+        }
+      }
+      /** "Which items do you want again?": every item ticked to start with. A gift from Management is tagged «هدية»
+       *  and starts unticked; while it is ticked, the line under it says it is charged at its price (QA #91). */
+      function pickHtml(o) {
+        const n = picking.size;
+        return `
+          <div class="card reo-pick" role="group" aria-labelledby="reo-pick-title">
+            <h3 id="reo-pick-title">${esc(t('track.reorderPick'))}</h3>
+            <ul>${o.items.map((item, i) => {
+              const gift = PODGifts.isGift(item);
+              return `
+              <li><label><input type="checkbox" data-pick="${esc(item.id)}"${gift ? ` aria-describedby="reo-gift-note-${i}"` : ''}${picking.has(item.id) ? ' checked' : ''}>
+                <span>${POD.num(i + 1)}. <bdi>${esc(PODAftercare.pickText(item))}</bdi>${gift ? ` ${PODGifts.tagHtml()}` : ''}</span></label>${gift ? `
+                <p class="reo-gift-note" id="reo-gift-note-${i}" data-gift-note="${esc(item.id)}" aria-live="polite">${picking.has(item.id) ? esc(t('gift.reorderNote')) : ''}</p>` : ''}</li>`;
+            }).join('')}</ul>
+            ${n ? '' : `<p class="muted small" role="status">${esc(t('track.reorderPickNone'))}</p>`}
+            <div class="row">
+              <button class="btn btn-primary" type="button" data-act="reorder-picked"${n ? '' : ' disabled'}>${esc(t('track.reorderAdd', { n: POD.num(n) }))}</button>
+              <button class="btn" type="button" data-act="reorder-cancel">${esc(t('track.reorderCancel'))}</button>
+            </div>
+          </div>`;
+      }
+      async function reorder(itemIds) {
+        if (reo.busy || !order || team) return;
+        // Several items: first the list to tick (unless a single item's own button was used).
+        if (!itemIds && order.items.length > 1 && !picking) {
+          // (A gift from us starts unticked: ordering it again means buying it.)
+          picking = new Set(order.items.filter((it) => !it.gift).map((it) => it.id));
+          render();
+          const first = content.querySelector('[data-pick]');
+          if (first) first.focus();
+          return;
+        }
+        picking = null;
+        Object.assign(reo, { busy: true, added: 0, skipped: null, error: null });
+        render();
+        try {
+          const r = await PODAftercare.reorder(order.id, itemIds && (itemIds.length < order.items.length || order.items.some((it) => it.gift)) ? itemIds : undefined, key);
+          if (r.added && !r.skipped.length) {
+            location.href = '/cart?added=1';
+            return;
+          }
+          Object.assign(reo, { added: r.added, skipped: r.skipped });
+        } catch (e) {
+          reo.error = e.message;
+        }
+        reo.busy = false;
+        render();
+      }
+      async function copyNumber(btn) {
+        const n = order.shipment.trackingNumber;
+        try {
+          await navigator.clipboard.writeText(n);
+          POD.toast(t('track.copied'));
+        } catch (e) {
+          // No clipboard access (http, old browser): select the number for a manual copy.
+          const code = btn.parentElement.querySelector('code');
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          POD.toast(t('track.copyFailed'));
+        }
+      }
+      // A preview whose file is gone: keep the grey box, not a broken-image icon.
+      content.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.src = 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1 1%22/%3E'; }, true);
+      content.addEventListener('change', (e) => {
+        const box = e.target.closest('[data-pick]');
+        if (!box || !picking) return;
+        if (box.checked) picking.add(box.dataset.pick);
+        else picking.delete(box.dataset.pick);
+        // (Only the count and the button change: the ticks stay under the finger.)
+        // A gift's line: «الهدية هتتحسب بسعرها» while it is ticked.
+        const note = box.closest('li').querySelector('[data-gift-note]');
+        if (note) note.textContent = box.checked ? t('gift.reorderNote') : '';
+        const add = content.querySelector('[data-act="reorder-picked"]');
+        if (add) {
+          add.textContent = t('track.reorderAdd', { n: POD.num(picking.size) });
+          add.disabled = !picking.size;
+        }
+      });
+      // «انسخ» beside the amount, the number and the address (#171): copied, the button says «اتنسخ ✓» in green for two
+      // seconds (and the box's status line tells a screen reader). Where copying is refused (an old browser, a page
+      // without permission) the value is selected instead, for the phone's own Copy, and the button stays as it was.
+      const payCopyTimers = new WeakMap();
+      async function copyPay(btn) {
+        const value = btn.dataset.payCopy || '';
+        const line = btn.closest('.pm-to-line');
+        try {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) throw new Error('no clipboard');
+          await navigator.clipboard.writeText(value);
+        } catch (err) {
+          const shown = line && line.querySelector('.pm-to-v b');
+          if (shown) {
+            const range = document.createRange();
+            range.selectNodeContents(shown);
+            getSelection().removeAllRanges();
+            getSelection().addRange(range);
+          }
+          return;
+        }
+        const box = btn.closest('.pm-to');
+        // (One green button at a time: the one just tapped.)
+        if (box) {
+          box.querySelectorAll('.pm-copy.is-copied').forEach((b) => {
+            if (b === btn) return;
+            clearTimeout(payCopyTimers.get(b));
+            b.classList.remove('is-copied');
+            b.textContent = t('payCopy.copy');
+          });
+        }
+        btn.classList.add('is-copied');
+        btn.textContent = t('payCopy.copied');
+        const said = box && box.querySelector('[data-pay-copied]');
+        if (said) {
+          said.textContent = '';
+          requestAnimationFrame(() => { said.textContent = t('payCopy.copied'); });
+        }
+        clearTimeout(payCopyTimers.get(btn));
+        payCopyTimers.set(btn, setTimeout(() => {
+          btn.classList.remove('is-copied');
+          btn.textContent = t('payCopy.copy');
+          if (said) said.textContent = '';
+        }, 2000));
+      }
+      content.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-pay-copy]');
+        if (b) copyPay(b);
+      });
+      // The transfer's screenshot (owner, 28 Nov: QA #30): chosen, then sent with "I have sent it".
+      content.addEventListener('click', (e) => {
+        if (team) return;
+        if (e.target.closest('[data-pay-pick]')) { const f = document.getElementById('pay-shot'); if (f) f.click(); }
+      });
+      // The picture chosen is kept here, not only in the box: switching the language (or the 30-second refresh) draws
+      // the box again, and the choice stays, its name shown and «بعتّ التحويل» ready (QA #173). (payFile: with `order`.)
+      function showPayFile() {
+        const input = document.getElementById('pay-shot');
+        const send = content.querySelector('[data-pay-send]');
+        if (!input || !send) return;
+        if (payFile && !(input.files && input.files[0])) {
+          try { const dt = new DataTransfer(); dt.items.add(payFile); input.files = dt.files; } catch (err) { /* kept in payFile: sent from there */ }
+        }
+        const label = document.getElementById('pay-picked');
+        if (label) label.textContent = payFile ? payFile.name : '';
+        send.disabled = !payFile || paySending;
+      }
+      content.addEventListener('change', (e) => {
+        if (e.target.id !== 'pay-shot') return;
+        payFile = (e.target.files && e.target.files[0]) || null;
+        showPayFile();
+      });
+      content.addEventListener('click', async (e) => {
+        const send = e.target.closest('[data-pay-send]');
+        if (!send || team) return;
+        const input = document.getElementById('pay-shot');
+        const f = (input && input.files && input.files[0]) || payFile;
+        if (!f) return;
+        if (f.size > 12 * 1024 * 1024) return POD.toast(t('pay.tooBig'), 'error');
+        send.disabled = true;
+        paySending = true;
+        try {
+          const res = await fetch('/api/orders/' + encodeURIComponent(orderId) + '/proof', { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream', 'x-lang': POD.lang, ...POD.orderHeaders(key) }, body: f });
+          const body = await res.json().catch(() => null);
+          if (!res.ok) throw new Error((body && body.error) || t('msg.requestFailed', { status: res.status }));
+          order = body;
+          payFile = null;
+          paySending = false;
+          POD.toast(t('pay.thanks'));
+          render();
+        } catch (err) {
+          paySending = false;
+          // (The page may have been drawn again meanwhile: the button now on it.)
+          const now = content.querySelector('[data-pay-send]');
+          if (now) now.disabled = !f;
+          POD.toast(err.message, 'error');
+        }
+      });
+      content.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-act]');
+        if (!b) return;
+        if (b.dataset.act === 'reorder') {
+          if (picking) { picking = null; render(); } else reorder();
+        }
+        if (b.dataset.act === 'reorder-item') reorder([b.dataset.item]);
+        if (b.dataset.act === 'reorder-picked' && picking && picking.size) reorder([...picking]);
+        if (b.dataset.act === 'reorder-cancel') {
+          picking = null;
+          render();
+          const back = content.querySelector('[data-act="reorder"]');
+          if (back) back.focus();
+        }
+        if (b.dataset.act === 'copy') copyNumber(b);
+        if (b.dataset.act === 'copy-link') copyLink();
+        if (b.dataset.act === 'copy-customer') copyCustomerLink();
+        if (b.dataset.act === 'retry') retry();
+      });
+      let retrying = false;
+      async function retry() {
+        if (retrying) return;
+        retrying = true;
+        await load();
+        retrying = false;
+        // Still no connection: said, and the keyboard stays on "Try again".
+        if (error && error.offline) {
+          POD.toast(t('net.still'), 'error');
+          const b = content.querySelector('[data-act="retry"]');
+          if (b) b.focus();
+        }
+      }
+
+      async function load() {
+        if (!shop) shop = await POD.loadCatalog().catch(() => null);
+        try {
+          order = team
+            ? await POD.api('/api/orders/' + encodeURIComponent(orderId) + '/team', { headers: { 'x-team-view': team } })
+            : await POD.api('/api/orders/' + encodeURIComponent(orderId), { headers: POD.orderHeaders(key) });
+          error = null;
+          // The ways to pay (paid in advance only): whether the transfer details are saved.
+          if (order.shop) POD.payment.set(order.shop.payment);
+          if (!team && order.key && order.key !== key) key = order.key;
+          // The link in the address bar carries the key (copied from there, it still opens the order).
+          if (!team && key && new URLSearchParams(location.search).get('k') !== key) {
+            const u = new URL(location.href);
+            u.searchParams.set('k', key);
+            history.replaceState(null, '', u.toString());
+          }
+          // Just placed here: remembered on this device (the cart does it too; this covers every way in).
+          // (Read from the address as it is now, not as the page opened: the 30-second refresh said "sent" again every
+          // time. QA 25 Nov.)
+          const nowParams = new URLSearchParams(location.search);
+          if (!team && nowParams.get('new') && !remembered) { remembered = true; PODAftercare.rememberOrder(order); }
+          // Back from the editor with a new version of an item.
+          if (nowParams.get('revised')) {
+            POD.toast(t('item.revisedSent'));
+            const u = new URL(location.href);
+            u.searchParams.delete('revised');
+            history.replaceState(null, '', u.toString());
+          }
+        } catch (e) {
+          // A failed refresh (weak signal) keeps showing the order already loaded (not an ended team link).
+          if (order && e.status !== 404 && !(team && e.status === 401)) return;
+          if (team && e.status === 401) order = null;
+          const stillOffline = Boolean(error && error.offline);
+          error = { status: e.status, code: e.code, message: e.message, offline: !e.status || e.status >= 500 };
+          // Refused (no key, or an ended team link): asking again every 30 seconds changes nothing, and the
+          // message would be read out again each time.
+          if (e.code === 'orderLinkNeeded' || (team && e.status === 401)) clearInterval(poll);
+          // (Still no connection: the message on screen stays as it is, not read out again every 30 seconds.)
+          if (stillOffline && error.offline) return;
+        }
+        render();
+      }
+      const poll = setInterval(load, 30000);
+      await load();
+      // (The site's own message about a refusal comes in the language it was asked in: asked again in the new one.)
+      document.addEventListener('pod:langchange', () => {
+        if (!order && error && error.status && error.status !== 404) load();
+        else render();
+      });
+    })();
+  </script>
+</body>
+</html>

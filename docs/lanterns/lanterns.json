@@ -1,0 +1,933 @@
+{
+  "generator": "scripts/lantern-drawings.js",
+  "prototype": true,
+  "warning": {
+    "en": "PROTOTYPE – not for production until the workshop confirms material thickness, joint fit and LED dimensions",
+    "ar": "نموذج أولي – ليس للإنتاج قبل تأكيد الورشة لسُمك الخامة وتركيب الوصلات ومقاس الـ LED"
+  },
+  "params": {
+    "thicknessMm": 3,
+    "slotMm": 3.1,
+    "kerfMm": 0.15,
+    "minWebMm": 3,
+    "ledDiaMm": 40,
+    "ledHeightMm": 20,
+    "ledPocketMm": 41
+  },
+  "models": {
+    "familyfanous": {
+      "title": "Family Fanous",
+      "overallMm": {
+        "W": 134,
+        "D": 134,
+        "H": 300
+      },
+      "bodyMm": {
+        "W": 116,
+        "D": 116,
+        "H": 194
+      },
+      "stackMm": {
+        "base": 24,
+        "body": 194,
+        "cap": 3,
+        "dome": 46,
+        "collar": 3,
+        "ringStem": 4,
+        "ringOD": 26
+      },
+      "heightCheckMm": 300,
+      "plaqueMm": {
+        "w": 96,
+        "h": 133,
+        "kind": "scallop"
+      },
+      "nameAreaMm": {
+        "w": 65,
+        "h": 45,
+        "fromPlaqueTopMm": 62
+      },
+      "led": {
+        "pocketDiaMm": 41,
+        "access": "bayonet hatch under the base (turn 60°)",
+        "bayonetDiaMm": 50
+      },
+      "sheetMm": {
+        "w": 600,
+        "h": 662
+      },
+      "parts": 36,
+      "roofTiers": 4
+    },
+    "arabesquelantern": {
+      "title": "Arabesque Arch Lantern",
+      "overallMm": {
+        "W": 142,
+        "D": 142,
+        "H": 300
+      },
+      "bodyMm": {
+        "W": 122,
+        "D": 122,
+        "H": 188
+      },
+      "stackMm": {
+        "base": 26,
+        "body": 188,
+        "cap": 6,
+        "dome": 52,
+        "collar": 3,
+        "ringStem": 3,
+        "ringOD": 22
+      },
+      "heightCheckMm": 300,
+      "plaqueMm": {
+        "w": 85,
+        "h": 70,
+        "kind": "cartouche"
+      },
+      "nameAreaMm": {
+        "w": 68,
+        "h": 20,
+        "fromPlaqueTopMm": 25
+      },
+      "led": {
+        "pocketDiaMm": 41,
+        "access": "bayonet hatch under the base (turn 60°)",
+        "bayonetDiaMm": 50
+      },
+      "sheetMm": {
+        "w": 600,
+        "h": 882
+      },
+      "parts": 39,
+      "roofTiers": 4
+    },
+    "mashrabiyalantern": {
+      "title": "Mashrabiya Lantern",
+      "overallMm": {
+        "W": 100,
+        "D": 100,
+        "H": 300
+      },
+      "bodyMm": {
+        "W": 90,
+        "D": 90,
+        "H": 176
+      },
+      "stackMm": {
+        "base": 17,
+        "body": 176,
+        "lid": 3,
+        "plainRings": 6,
+        "drum": 15,
+        "onion": 33,
+        "pinStem": 6,
+        "crescent": 44
+      },
+      "heightCheckMm": 300,
+      "plaqueMm": {
+        "w": 62,
+        "h": 62,
+        "kind": "scallop8",
+        "backingMm": 68
+      },
+      "nameAreaMm": {
+        "w": 44,
+        "h": 30,
+        "fromPlaqueTopMm": 16
+      },
+      "led": {
+        "pocketDiaMm": 41,
+        "access": "bayonet hatch under the base (turn 60°)",
+        "bayonetDiaMm": 50
+      },
+      "sheetMm": {
+        "w": 600,
+        "h": 748
+      },
+      "acrylicSheetMm": {
+        "w": 420,
+        "h": 208
+      },
+      "parts": 37,
+      "acrylicParts": 8,
+      "woodParts": [
+        {
+          "id": "mashrabiyalantern-wall-front",
+          "label": "Wall FRONT (plaque)",
+          "qty": 1,
+          "wMm": 90,
+          "hMm": 182
+        },
+        {
+          "id": "mashrabiyalantern-wall-back",
+          "label": "Wall BACK",
+          "qty": 1,
+          "wMm": 90,
+          "hMm": 182
+        },
+        {
+          "id": "mashrabiyalantern-wall-left",
+          "label": "Wall LEFT",
+          "qty": 1,
+          "wMm": 90,
+          "hMm": 182
+        },
+        {
+          "id": "mashrabiyalantern-wall-right",
+          "label": "Wall RIGHT",
+          "qty": 1,
+          "wMm": 90,
+          "hMm": 182
+        },
+        {
+          "id": "mashrabiyalantern-plaque",
+          "label": "Plaque (wood, glued on the gold backing)",
+          "qty": 1,
+          "wMm": 62,
+          "hMm": 62
+        },
+        {
+          "id": "mashrabiyalantern-lid",
+          "label": "Lid (cord hole at the front right)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 96
+        },
+        {
+          "id": "mashrabiyalantern-base-plate",
+          "label": "Base top plate",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 96
+        },
+        {
+          "id": "mashrabiyalantern-pocket-1",
+          "label": "LED pocket ring (on the base plate)",
+          "qty": 1,
+          "wMm": 53,
+          "hMm": 53
+        },
+        {
+          "id": "mashrabiyalantern-skirt-front",
+          "label": "Base skirt FRONT (plain, glued under the plate)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 14
+        },
+        {
+          "id": "mashrabiyalantern-skirt-back",
+          "label": "Base skirt BACK (plain, glued under the plate)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 14
+        },
+        {
+          "id": "mashrabiyalantern-skirt-left",
+          "label": "Base skirt LEFT (plain, glued under the plate)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 14
+        },
+        {
+          "id": "mashrabiyalantern-skirt-right",
+          "label": "Base skirt RIGHT (plain, glued under the plate)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 14
+        },
+        {
+          "id": "mashrabiyalantern-bay-space",
+          "label": "Bayonet lug-space layer (under the base plate, laser side UP)",
+          "qty": 1,
+          "wMm": 74,
+          "hMm": 74
+        },
+        {
+          "id": "mashrabiyalantern-bay-lock",
+          "label": "Bayonet lock layer (under the lug-space layer)",
+          "qty": 1,
+          "wMm": 74,
+          "hMm": 74
+        },
+        {
+          "id": "mashrabiyalantern-hatch-lugs",
+          "label": "Hatch 1: lug disc (top, the LED sits on it)",
+          "qty": 1,
+          "wMm": 55.4,
+          "hMm": 53.5
+        },
+        {
+          "id": "mashrabiyalantern-hatch-core",
+          "label": "Hatch 2: core disc",
+          "qty": 1,
+          "wMm": 49.6,
+          "hMm": 49.6
+        },
+        {
+          "id": "mashrabiyalantern-hatch-grip",
+          "label": "Hatch 3: grip disc (engraving faces DOWN; arrow = lock)",
+          "qty": 1,
+          "wMm": 65.8,
+          "hMm": 65.8
+        },
+        {
+          "id": "mashrabiyalantern-ring-1",
+          "label": "Plain ring 1 of 2 (on the lid) Ø72",
+          "qty": 1,
+          "wMm": 72,
+          "hMm": 72
+        },
+        {
+          "id": "mashrabiyalantern-ring-2",
+          "label": "Plain ring 2 of 2 (on ring 1) Ø72",
+          "qty": 1,
+          "wMm": 72,
+          "hMm": 72
+        },
+        {
+          "id": "mashrabiyalantern-drum-strip",
+          "label": "Lattice drum strip, bend round Ø70 (seam = the two ends) – TEST FIRST: bend",
+          "qty": 1,
+          "wMm": 210.5,
+          "hMm": 15
+        },
+        {
+          "id": "mashrabiyalantern-locator-1",
+          "label": "Locating ring 1 of 2 (inside the drum, bottom; tabs into the strip notches)",
+          "qty": 1,
+          "wMm": 67.8,
+          "hMm": 69.6
+        },
+        {
+          "id": "mashrabiyalantern-locator-2",
+          "label": "Locating ring 2 of 2 (inside the drum, top; tabs into the strip notches)",
+          "qty": 1,
+          "wMm": 67.8,
+          "hMm": 69.6
+        },
+        {
+          "id": "mashrabiyalantern-onion-01",
+          "label": "Onion ring 1 of 11 (1 = bottom) Ø66",
+          "qty": 1,
+          "wMm": 66,
+          "hMm": 66
+        },
+        {
+          "id": "mashrabiyalantern-onion-02",
+          "label": "Onion ring 2 of 11 (1 = bottom) Ø69.5",
+          "qty": 1,
+          "wMm": 69.5,
+          "hMm": 69.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-03",
+          "label": "Onion ring 3 of 11 (1 = bottom) Ø72",
+          "qty": 1,
+          "wMm": 72,
+          "hMm": 72
+        },
+        {
+          "id": "mashrabiyalantern-onion-04",
+          "label": "Onion ring 4 of 11 (1 = bottom) Ø71",
+          "qty": 1,
+          "wMm": 71,
+          "hMm": 71
+        },
+        {
+          "id": "mashrabiyalantern-onion-05",
+          "label": "Onion ring 5 of 11 (1 = bottom) Ø70",
+          "qty": 1,
+          "wMm": 70,
+          "hMm": 70
+        },
+        {
+          "id": "mashrabiyalantern-onion-06",
+          "label": "Onion ring 6 of 11 (1 = bottom) Ø64",
+          "qty": 1,
+          "wMm": 64,
+          "hMm": 64
+        },
+        {
+          "id": "mashrabiyalantern-onion-07",
+          "label": "Onion ring 7 of 11 (1 = bottom) Ø59.5",
+          "qty": 1,
+          "wMm": 59.5,
+          "hMm": 59.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-08",
+          "label": "Onion ring 8 of 11 (1 = bottom) Ø48.5",
+          "qty": 1,
+          "wMm": 48.5,
+          "hMm": 48.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-09",
+          "label": "Onion ring 9 of 11 (1 = bottom) Ø39.5",
+          "qty": 1,
+          "wMm": 39.5,
+          "hMm": 39.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-10",
+          "label": "Onion ring 10 of 11 (1 = bottom) Ø29.5",
+          "qty": 1,
+          "wMm": 29.5,
+          "hMm": 29.5
+        },
+        {
+          "id": "mashrabiyalantern-onion-11",
+          "label": "Onion ring 11 of 11 (1 = bottom) Ø17.5",
+          "qty": 1,
+          "wMm": 17.5,
+          "hMm": 17.5
+        },
+        {
+          "id": "mashrabiyalantern-alt-ring-1",
+          "label": "ALT drum plain ring 1 of 3 (alternative if the strip does not bend)",
+          "qty": 1,
+          "wMm": 70,
+          "hMm": 70,
+          "alternative": true
+        },
+        {
+          "id": "mashrabiyalantern-alt-ring-2",
+          "label": "ALT drum plain ring 2 of 3 (alternative if the strip does not bend)",
+          "qty": 1,
+          "wMm": 70,
+          "hMm": 70,
+          "alternative": true
+        },
+        {
+          "id": "mashrabiyalantern-alt-ring-3",
+          "label": "ALT drum plain ring 3 of 3 (alternative if the strip does not bend)",
+          "qty": 1,
+          "wMm": 70,
+          "hMm": 70,
+          "alternative": true
+        },
+        {
+          "id": "mashrabiyalantern-alt-segment",
+          "label": "ALT drum segment, cut 28, 14 per gapped layer (alternative if the strip does not bend)",
+          "qty": 28,
+          "wMm": 6.3,
+          "hMm": 9.8,
+          "alternative": true
+        }
+      ],
+      "acrylicPartList": [
+        {
+          "id": "mashrabiyalantern-plaque-backing",
+          "label": "Plaque backing (gold acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 68,
+          "hMm": 68
+        },
+        {
+          "id": "mashrabiyalantern-base-strip-front",
+          "label": "Gold base strip FRONT (acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 100,
+          "hMm": 17
+        },
+        {
+          "id": "mashrabiyalantern-base-strip-back",
+          "label": "Gold base strip BACK (acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 100,
+          "hMm": 17
+        },
+        {
+          "id": "mashrabiyalantern-base-strip-left",
+          "label": "Gold base strip LEFT (acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 17
+        },
+        {
+          "id": "mashrabiyalantern-base-strip-right",
+          "label": "Gold base strip RIGHT (acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 96,
+          "hMm": 17
+        },
+        {
+          "id": "mashrabiyalantern-crescent-1",
+          "label": "Crescent layer 1 of 3 (gold acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 43.7,
+          "hMm": 44
+        },
+        {
+          "id": "mashrabiyalantern-crescent-2",
+          "label": "Crescent layer 2 of 3 (gold acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 43.7,
+          "hMm": 44
+        },
+        {
+          "id": "mashrabiyalantern-crescent-3",
+          "label": "Crescent layer 3 of 3 (gold acrylic 2 mm)",
+          "qty": 1,
+          "wMm": 43.7,
+          "hMm": 44
+        }
+      ],
+      "onion": {
+        "rings": 11,
+        "diametersMm": [
+          66,
+          69.5,
+          72,
+          71,
+          70,
+          64,
+          59.5,
+          48.5,
+          39.5,
+          29.5,
+          17.5
+        ],
+        "heightMm": 33
+      },
+      "drum": {
+        "outerDiaMm": 70,
+        "meanDiaMm": 67,
+        "heightMm": 15,
+        "stripLengthMm": 210.49,
+        "diamonds": 14,
+        "status": "TEST FIRST: bend; alternative = stacked rings (alt parts)"
+      },
+      "crescent": {
+        "heightMm": 44,
+        "layers": 3,
+        "material": "gold mirror acrylic 2 mm"
+      },
+      "materials": {
+        "wood": "3 mm plywood or MDF, painted sage green after cutting and before gluing",
+        "acrylic": "gold mirror acrylic 2 mm (base strips, plaque backing, crescent layers), cut separately"
+      },
+      "boughtParts": [
+        "Ø3 mm brass rod or wooden dowel, 47 mm",
+        "tassel with cord",
+        "2 wooden beads"
+      ]
+    },
+    "mihrablantern": {
+      "title": "Mihrab Lantern",
+      "overallMm": {
+        "W": 140,
+        "D": 140,
+        "H": 300
+      },
+      "bodyMm": {
+        "W": 130,
+        "D": 130,
+        "H": 150
+      },
+      "stackMm": {
+        "base": 22,
+        "body": 150,
+        "roof": 3,
+        "locatingRing": 3,
+        "ball": 67.88,
+        "rodStem": 9.12,
+        "crescent": 45
+      },
+      "heightCheckMm": 300,
+      "plaqueMm": {
+        "w": 86,
+        "h": 26,
+        "kind": "bracket-ends",
+        "scoreBorderMm": 2
+      },
+      "nameAreaMm": {
+        "w": 70,
+        "h": 16,
+        "fromPlaqueTopMm": 5
+      },
+      "led": {
+        "kind": "battery LED pillar candle (bought)",
+        "candleDiaMm": 50,
+        "candleHeightMm": 75,
+        "access": "in and out through the arch (no hatch, no hanging)",
+        "archOpeningMm": {
+          "w": 66,
+          "sidesH": 100,
+          "frontH": 93.4,
+          "minW": 62
+        },
+        "railMm": 12,
+        "locatingRingInnerDiaMm": 52
+      },
+      "sheetMm": {
+        "w": 600,
+        "h": 503
+      },
+      "acrylicSheetMm": {
+        "w": 420,
+        "h": 125
+      },
+      "parts": 17,
+      "acrylicParts": 2,
+      "woodParts": [
+        {
+          "id": "mihrablantern-wall-front",
+          "label": "Wall FRONT (plaque above the arch)",
+          "qty": 1,
+          "wMm": 130,
+          "hMm": 156
+        },
+        {
+          "id": "mihrablantern-wall-back",
+          "label": "Wall BACK",
+          "qty": 1,
+          "wMm": 130,
+          "hMm": 156
+        },
+        {
+          "id": "mihrablantern-wall-left",
+          "label": "Wall LEFT",
+          "qty": 1,
+          "wMm": 130,
+          "hMm": 156
+        },
+        {
+          "id": "mihrablantern-wall-right",
+          "label": "Wall RIGHT",
+          "qty": 1,
+          "wMm": 130,
+          "hMm": 156
+        },
+        {
+          "id": "mihrablantern-plaque",
+          "label": "Name plaque (wood, glued on the front wall above the arch)",
+          "qty": 1,
+          "wMm": 86,
+          "hMm": 26
+        },
+        {
+          "id": "mihrablantern-base-plate",
+          "label": "Base top plate (candle ring goes inside the blue circle)",
+          "qty": 1,
+          "wMm": 138,
+          "hMm": 138
+        },
+        {
+          "id": "mihrablantern-candle-ring",
+          "label": "Candle locating ring (on the base plate) Ø52 inside",
+          "qty": 1,
+          "wMm": 60,
+          "hMm": 60
+        },
+        {
+          "id": "mihrablantern-skirt-front",
+          "label": "Base skirt FRONT (plain, feet at the ends, glued under the plate)",
+          "qty": 1,
+          "wMm": 132,
+          "hMm": 19
+        },
+        {
+          "id": "mihrablantern-skirt-back",
+          "label": "Base skirt BACK (plain, feet at the ends, glued under the plate)",
+          "qty": 1,
+          "wMm": 132,
+          "hMm": 19
+        },
+        {
+          "id": "mihrablantern-skirt-left",
+          "label": "Base skirt LEFT (plain, feet at the ends, glued under the plate)",
+          "qty": 1,
+          "wMm": 132,
+          "hMm": 19
+        },
+        {
+          "id": "mihrablantern-skirt-right",
+          "label": "Base skirt RIGHT (plain, feet at the ends, glued under the plate)",
+          "qty": 1,
+          "wMm": 132,
+          "hMm": 19
+        },
+        {
+          "id": "mihrablantern-mosque-left",
+          "label": "Mosque shape LEFT",
+          "qty": 1,
+          "wMm": 60,
+          "hMm": 83
+        },
+        {
+          "id": "mihrablantern-mosque-right",
+          "label": "Mosque shape RIGHT + crescent on its tip",
+          "qty": 1,
+          "wMm": 60,
+          "hMm": 97.1
+        },
+        {
+          "id": "mihrablantern-brace-left",
+          "label": "Brace LEFT (behind the left mosque shape)",
+          "qty": 1,
+          "wMm": 25,
+          "hMm": 31
+        },
+        {
+          "id": "mihrablantern-brace-right",
+          "label": "Brace RIGHT (behind the right mosque shape)",
+          "qty": 1,
+          "wMm": 25,
+          "hMm": 31
+        },
+        {
+          "id": "mihrablantern-roof",
+          "label": "Roof (cord hole at the front right; ball ring goes inside the blue circle)",
+          "qty": 1,
+          "wMm": 140,
+          "hMm": 140
+        },
+        {
+          "id": "mihrablantern-ball-ring",
+          "label": "Ball locating ring (glued at the roof centre) Ø30 / Ø20",
+          "qty": 1,
+          "wMm": 30,
+          "hMm": 30
+        }
+      ],
+      "acrylicPartList": [
+        {
+          "id": "mihrablantern-crescent-1",
+          "label": "Crescent layer 1 of 2 (silver mirror acrylic 2 mm, star in the horns)",
+          "qty": 1,
+          "wMm": 46.9,
+          "hMm": 45
+        },
+        {
+          "id": "mihrablantern-crescent-2",
+          "label": "Crescent layer 2 of 2 (silver mirror acrylic 2 mm, star in the horns)",
+          "qty": 1,
+          "wMm": 46.9,
+          "hMm": 45
+        }
+      ],
+      "arch": {
+        "openingWidthMm": 66,
+        "openingHeightSidesMm": 100,
+        "openingHeightFrontMm": 93.4,
+        "bandMm": 6,
+        "frameMm": 8,
+        "railMm": 12,
+        "frontPointLoweredMm": 6.6
+      },
+      "mosque": {
+        "widthMm": 60,
+        "bodyHeightMm": 80,
+        "rightHeightWithCrescentMm": 94.1,
+        "tabs": 2,
+        "brace": "triangle behind each shape, tab into the roof and tab through the plinth",
+        "positions": "left shape front left, right shape back right (both face the front)",
+        "crescentNeckMm": 5
+      },
+      "ball": {
+        "diameterMm": 70,
+        "holeMm": 4,
+        "flatMm": 24,
+        "heightMm": 67.88,
+        "laserPart": false,
+        "note": "NOT a laser part: CNC-carved in two halves or a bought wooden ball",
+        "bandMm": {
+          "h": 5,
+          "proud": 1
+        },
+        "decorations": {
+          "stars": 16,
+          "crescents": 6,
+          "sizeMm": 8,
+          "depthMm": 1,
+          "positions": [
+            {
+              "id": "C1",
+              "kind": "crescent",
+              "lonDeg": 0,
+              "latDeg": 25
+            },
+            {
+              "id": "C2",
+              "kind": "crescent",
+              "lonDeg": 60,
+              "latDeg": 25
+            },
+            {
+              "id": "C3",
+              "kind": "crescent",
+              "lonDeg": 120,
+              "latDeg": 25
+            },
+            {
+              "id": "C4",
+              "kind": "crescent",
+              "lonDeg": 180,
+              "latDeg": 25
+            },
+            {
+              "id": "C5",
+              "kind": "crescent",
+              "lonDeg": 240,
+              "latDeg": 25
+            },
+            {
+              "id": "C6",
+              "kind": "crescent",
+              "lonDeg": 300,
+              "latDeg": 25
+            },
+            {
+              "id": "S1",
+              "kind": "star",
+              "lonDeg": 30,
+              "latDeg": -25
+            },
+            {
+              "id": "S2",
+              "kind": "star",
+              "lonDeg": 90,
+              "latDeg": -25
+            },
+            {
+              "id": "S3",
+              "kind": "star",
+              "lonDeg": 150,
+              "latDeg": -25
+            },
+            {
+              "id": "S4",
+              "kind": "star",
+              "lonDeg": 210,
+              "latDeg": -25
+            },
+            {
+              "id": "S5",
+              "kind": "star",
+              "lonDeg": 270,
+              "latDeg": -25
+            },
+            {
+              "id": "S6",
+              "kind": "star",
+              "lonDeg": 330,
+              "latDeg": -25
+            },
+            {
+              "id": "S7",
+              "kind": "star",
+              "lonDeg": 0,
+              "latDeg": 58
+            },
+            {
+              "id": "S8",
+              "kind": "star",
+              "lonDeg": 72,
+              "latDeg": 58
+            },
+            {
+              "id": "S9",
+              "kind": "star",
+              "lonDeg": 144,
+              "latDeg": 58
+            },
+            {
+              "id": "S10",
+              "kind": "star",
+              "lonDeg": 216,
+              "latDeg": 58
+            },
+            {
+              "id": "S11",
+              "kind": "star",
+              "lonDeg": 288,
+              "latDeg": 58
+            },
+            {
+              "id": "S12",
+              "kind": "star",
+              "lonDeg": 36,
+              "latDeg": -52
+            },
+            {
+              "id": "S13",
+              "kind": "star",
+              "lonDeg": 108,
+              "latDeg": -52
+            },
+            {
+              "id": "S14",
+              "kind": "star",
+              "lonDeg": 180,
+              "latDeg": -52
+            },
+            {
+              "id": "S15",
+              "kind": "star",
+              "lonDeg": 252,
+              "latDeg": -52
+            },
+            {
+              "id": "S16",
+              "kind": "star",
+              "lonDeg": 324,
+              "latDeg": -52
+            }
+          ]
+        },
+        "locatingRingMm": {
+          "outer": 30,
+          "inner": 20
+        }
+      },
+      "crescent": {
+        "heightMm": 45,
+        "layers": 2,
+        "material": "silver mirror acrylic 2 mm",
+        "star": true,
+        "footSlotMm": {
+          "w": 4.2,
+          "depth": 8
+        },
+        "visibleRodMm": 9.12
+      },
+      "materials": {
+        "wood": "3 mm plywood or MDF, painted warm white after cutting and before gluing",
+        "acrylic": "silver mirror acrylic 2 mm (the two crescent layers only), cut separately",
+        "ball": "wooden ball, CNC-carved in two halves or bought (not in the cut sheet)"
+      },
+      "boughtParts": [
+        "battery LED pillar candle about Ø50 × 75 mm",
+        "Ø4 mm brass rod or wooden dowel, 91 mm",
+        "wooden ball Ø70 mm with a Ø4 mm hole (or carved in two halves)",
+        "tassel with cord"
+      ]
+    }
+  },
+  "files": [
+    "familyfanous-body.svg",
+    "familyfanous-body.dxf",
+    "familyfanous-assembly.svg",
+    "arabesquelantern-body.svg",
+    "arabesquelantern-body.dxf",
+    "arabesquelantern-assembly.svg",
+    "mashrabiyalantern-body.svg",
+    "mashrabiyalantern-body.dxf",
+    "mashrabiyalantern-acrylic.svg",
+    "mashrabiyalantern-acrylic.dxf",
+    "mashrabiyalantern-assembly.svg",
+    "mihrablantern-body.svg",
+    "mihrablantern-body.dxf",
+    "mihrablantern-acrylic.svg",
+    "mihrablantern-acrylic.dxf",
+    "mihrablantern-ball.svg",
+    "mihrablantern-assembly.svg",
+    "slot-fit-test.svg",
+    "slot-fit-test.dxf",
+    "lanterns.json",
+    "README.md"
+  ]
+}

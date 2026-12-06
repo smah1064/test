@@ -1,0 +1,47 @@
+/*
+ * Admin → Private preview (public/js/admin-preview.js), the approved redesign (QA #67 stage 5: drawn in
+ * docs/uiux/admin-redesign-2026-11-29/money/mod.css). The shared parts (.na-card, .na-toolbar, .na-find, .na-list /
+ * .na-row, .na-tag, .na-empty, the in-page question) come from admin-shell.css; here only what this screen adds.
+ */
+/* ---- the screen's one-line purpose under its title ---- */
+body.na #dash[data-screen="preview"] > .page-head { margin-bottom: 2px; }
+.pv-lead { margin: 0 0 14px; color: var(--ink-2); font-size: 15px; line-height: 1.6; max-width: 100ch; text-wrap: pretty; }
+#tab-preview { padding-bottom: 28px; }
+#tab-preview .na-empty > span { display: block; max-width: 52ch; margin: 0 auto; line-height: 1.6; }
+
+/* ---- the state, in big letters, and the switch ---- */
+.pv-state { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+.pv-state-text { flex: 1 1 auto; display: grid; gap: 2px; min-width: 0; }
+.pv-state-l { color: var(--ink-2); font-size: 14px; font-weight: 700; }
+.pv-state-v { font-size: 20px; }
+.pv-state small { color: var(--ink-2); font-size: 14px; line-height: 1.6; text-wrap: pretty; }
+.pv-state .btn { flex: 0 0 auto; min-height: 44px; }
+
+/* ---- inviting: one line ---- */
+.pv-n { font-size: 13.5px; font-weight: 400; color: var(--ink-2); margin-inline-start: 8px; }
+.pv-add { margin-bottom: 8px; }
+.pv-add .pv-in { flex: 0 1 320px; }
+.pv-add .pv-own { flex: 0 1 300px; }
+.na-find.pv-in input { padding-inline: 12px; }
+.pv-own input { text-transform: uppercase; letter-spacing: .06em; }
+.pv-own input::placeholder { text-transform: none; letter-spacing: 0; }
+html[dir="rtl"] .pv-own input:placeholder-shown { direction: rtl; }
+.pv-own-open { min-height: 44px; font: inherit; font-size: 14.5px; font-weight: 700; }
+.pv-msg { margin: 0 0 10px; font-weight: 600; color: var(--ok); }
+.pv-msg:empty { display: none; }
+.pv-msg.bad { color: var(--bad); }
+#pv-list { margin-top: 10px; }
+
+/* ---- a row per invited person ---- */
+.pv-info { min-width: 0; overflow-wrap: anywhere; }
+.pv-info code { font-size: 13px; letter-spacing: .04em; background: none; padding: 0; color: inherit; }
+.pv-tag { vertical-align: 1px; }
+.pv-row.is-off .pv-info b { color: var(--ink-2); }
+.pv-row.is-new { box-shadow: 0 0 0 2px var(--accent) inset; }
+
+@media (max-width: 999px) {
+  .pv-state { flex-direction: column; align-items: stretch; gap: 12px; }
+  .pv-add .pv-in, .pv-add .pv-own { flex: 1 1 100%; max-width: none; }
+  .pv-add .pv-own-open { order: 5; margin-top: -6px; }
+  #tab-preview .pv-row .pv-actions { display: grid; grid-template-columns: 1fr 1fr; }
+}

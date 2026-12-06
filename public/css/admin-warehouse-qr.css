@@ -1,0 +1,105 @@
+/*
+ * Admin → «المخزن»: «ملصقات QR» (js/admin-warehouse-qr.js, picture wh-9) and «التقارير» (js/admin-warehouse-rep.js).
+ * Every rule under .whm or #wh-root; the shared classes (.sheet, .lab, .phone, .wchips, .wt…) are in admin-warehouse.css.
+ */
+/* ---------- «ملصقات QR»: the sheet ---------- */
+.whm .wh-qr .lab{min-width:0;background:#fff}
+.whm .wh-qr .lab>div{min-width:0}
+.whm .wh-qr .lab b{overflow-wrap:anywhere}
+.whm .wh-qr .lab code{display:block;margin:2px 0 1px}
+.whm .wh-qr .sheet{margin-inline:auto}
+.whm .wh-qr .sheet.roll{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.whm .wh-qr .sheet.roll .lab{border-style:solid;border-radius:10px}
+.whm .wh-qr .btn.on{background:var(--soft);border-color:var(--ink)}
+/* ---------- «اختار الأصناف» ---------- */
+.whm .wh-qr-pick .wtool{margin-bottom:10px}
+.whm .wh-qr-pick .wfind input{flex:1;min-width:0;min-height:42px;border:0;outline:0;background:transparent;font:inherit;color:var(--ink)}
+.whm .wh-qr-pick .wfind:focus-within{border-color:var(--ink);box-shadow:0 0 0 3px rgba(23,26,33,.12)}
+.whm .wh-qr-pick .wrows{max-height:520px;overflow-y:auto}
+.whm .wh-qr-it{grid-template-columns:44px minmax(0,1fr) auto}
+.whm .wh-qr-it.on{background:#fbfcff}
+.whm .wh-qr-it small .tg{font-size:11.5px}
+.whm .wh-qr-tick{width:44px;height:44px;border-radius:10px;border:1.5px solid #b9bfca;background:#fff;color:#fff;font-weight:900;font-size:18px;display:grid;place-items:center;padding:0;cursor:pointer}
+.whm .wh-qr-tick.on{background:var(--ink);border-color:var(--ink)}
+.whm .wh-qr-n{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.whm .wh-qr-n input{width:58px;min-height:44px;border:1px solid #cfd4dc;border-radius:10px;text-align:center;font-family:inherit;font-size:16px;font-weight:800;background:#fff;color:var(--ink)}
+.whm .wh-qr-n input.bad{border-color:#e0786b;background:#fff7f6}
+.whm .wh-qr-n-lab{color:var(--ink);font-weight:700}
+.whm .wh-qr-lines{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px 12px;border-top:1px solid var(--line);background:var(--soft)}
+.whm .wh-qr-lines .wchip small{font-size:11.5px}
+.whm .wh-qr-msg{color:var(--red);margin:6px 0 0;min-height:1em}
+.whm .wh-qr-msg:empty{display:none}
+.whm .wh-qr-foot{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:12px}
+/* ---------- «المسح من الموبايل» ---------- */
+.whm .wh-qr-phone{display:flex;justify-content:center}
+.whm .phone .lbl .qr.big{width:92px;height:92px}
+.whm .phone .res .btn{pointer-events:none}
+.whm .wh-qr-try{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:12px}
+.whm .wh-qr-try .muted{flex:1 1 220px}
+
+/* ---------- «التقارير» ---------- */
+.whm .wh-rep-chips{margin-bottom:14px}
+.whm .wh-rep .rule{flex-wrap:nowrap;align-items:flex-start}
+.whm .wh-rep-tool{align-items:flex-end}
+.whm .wh-rep-f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--ink2);min-width:0}
+.whm .wh-rep-f input,.whm .wh-rep-f select{min-height:44px;border:1px solid #cfd4dc;border-radius:10px;padding:0 10px;background:#fff;font:inherit;font-weight:400;color:var(--ink);max-width:100%}
+.whm .wh-rep-item{flex:1 1 240px}
+/* #282 F23: a report with many columns (several places, printers & workshops; English's longer words) scrolls inside
+   its card, never the page. (On a phone the tables stack, and printing keeps the whole table.) */
+/* A column's name may break between its words (a place's long name), so the table fits first. */
+.whm :is(.wh-rep,.wh-rep-print) table.wt th{white-space:normal}
+@media screen and (min-width:701px){
+ .whm .wh-rep-body,.whm .wh-rep-sec{overflow-x:auto}
+}
+.whm .wh-rep-item select{width:100%}
+.whm .wh-rep .wnum b small.wh-rep-u{display:inline;font-size:12.5px;font-weight:400;color:var(--ink2)}
+.whm .wh-rep-kinds .wchip{min-height:36px;font-weight:700}
+.whm table.wt tr.wh-rep-sub td{background:#fbfcff;font-size:13px}
+.whm table.wt tr.wh-rep-sub td:first-child{padding-inline-start:26px}
+.whm table.wt tr.wh-rep-void td{color:var(--ink2)}
+.whm table.wt tr.wh-rep-void td b{text-decoration:line-through}
+.whm .wh-rep-in{color:var(--green)}.whm .wh-rep-out{color:var(--red)}
+.whm .wh-rep-dec{display:inline-flex;flex-wrap:wrap;gap:4px 6px;align-items:center}
+.whm .wh-rep-dec small{display:inline!important}
+.whm .wh-rep-blank{display:inline-block;min-width:80px;height:26px;border-bottom:1px solid #8a90a0}
+.whm .wh-rep-body .btn-link{background:none;border:0;padding:0;min-height:0;font-size:12.5px;cursor:pointer}
+/* #218: quantities per unit («٢٬١٦١ قطعة، ٤ لتر، ٢٧ متر»): one unit's never split, the units may wrap (a number column too). */
+.whm .wh-rep .wh-rep-units{white-space:normal}
+.whm .wh-rep .wh-rep-uq{white-space:nowrap}
+/* #217: a product code never breaks over two lines. */
+.whm .wh-rep td bdi.l{white-space:nowrap}
+/* Phase 2, several places (pictures pl-6a, pl-6b): the place(s) a report covers, its sections, a sheet per place. */
+.whm .wh-rep .wh-rep-scope{display:inline-flex;align-items:center;gap:4px;min-height:34px;padding:4px 12px;border-radius:999px;background:#eef1f6;color:#3d4452;font-size:13px;font-weight:700;max-width:100%;overflow-wrap:anywhere}
+.whm .wh-rep h2 small.wh-rep-for{color:var(--ink)}
+.whm .wh-rep .wh-rep-h3{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px;font-size:15.5px;margin:16px 0 8px}
+.whm .wh-rep .wh-rep-h3 small{font-size:12.5px;font-weight:400;color:var(--ink2)}
+.whm .wh-rep .wh-rep-place+.wh-rep-place{margin-top:6px}
+.whm .wh-rep .wh-rep-shelf{white-space:nowrap}
+.whm .wh-rep .wh-rep-note{margin:8px 0 0}
+
+@media (max-width:700px){
+ .whm .wh-qr-it{grid-template-columns:44px minmax(0,1fr)}
+ .whm .wh-qr-it>.wacts{grid-column:1/-1;justify-content:flex-start;flex-wrap:wrap}
+ .whm .wh-qr-it>.wacts .btn{flex:1}
+ .whm .wh-qr-pick .wrows{max-height:none}
+ .whm .wh-qr-foot .wacts{width:100%}
+ .whm .wh-qr-foot .wacts .btn{flex:1}
+ .whm .wh-rep-tool{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+ .whm .wh-rep-tool .wh-rep-item{grid-column:1/-1}
+ .whm .wh-rep-f input,.whm .wh-rep-f select{width:100%}
+ .whm .wh-rep .whead>.wacts{width:100%}
+ .whm .wh-rep .whead>.wacts .btn{flex:1}
+ .whm table.wt.stack tr.wh-rep-sub{margin-inline-start:14px}
+ .whm table.wt.stack td .wh-rep-blank{min-width:60px}
+ /* #211: the total a card like the rows above it (the core lays a foot's cells side by side), each number under its label. */
+ .whm .wh-rep table.wt.stack tfoot tr{display:block;border:2px solid var(--ink);border-radius:12px;margin-bottom:8px;padding:6px 10px;background:var(--soft)}
+ .whm .wh-rep table.wt.stack tfoot td{background:none}
+ .whm .wh-rep table.wt.stack tfoot td:empty{display:none}
+ /* #212: a cell's name, its tags and the rest in one flow beside the label, so a tag stays a small pill (a flex
+    item stretches to the cell's height). */
+ .whm .wh-rep table.wt.stack td>.wh-rep-it{min-width:0;text-align:end}
+ .whm .wh-rep table.wt.stack td>.tg{align-self:center}
+ .whm .wh-rep table.wt.stack td>.wh-rep-units,.whm .wh-rep table.wt.stack td>.wh-rep-tq{min-width:0;text-align:end}
+ /* Phase 2: the place covered beside «اطبع», on one line while it fits. */
+ .whm .wh-rep .whead>.wacts .wh-rep-scope{flex:0 1 auto;min-width:0}
+}

@@ -1,0 +1,81 @@
+/*
+ * Production tools in the approved redesign (QA #67, stage 5): DTF film and Printing houses.
+ * The shell's own parts (.na-toolbar, .na-list, .na-row, .na-tag, .na-note, .na-empty, .na-card, .na-form) are in
+ * admin-shell.css; these are the few parts the two screens add.
+ */
+.tl-mod { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; padding-bottom: 28px; }
+.tl-mod .na-toolbar { margin: 0; }
+.tl-lead { margin: 0; color: var(--ink-2); font-size: 15px; flex: 1 1 260px; text-wrap: pretty; }
+.tl-sec { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
+.tl-sec[hidden] { display: none; }
+.tl-sec > .na-h2 { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.tl-sec > .na-h2 small { font-size: 14.5px; font-weight: 400; color: var(--ink-2); }
+.tl-sec > .na-h2 small.tl-count { font-weight: 700; color: var(--ink); }
+.tl-txt { min-width: 0; display: grid; gap: 4px; }
+.tl-l1 { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.tl-l1 .pill { text-transform: none; font-size: 12.5px; }
+.tl-mod .na-row .na-acts .btn { white-space: nowrap; }
+.tl-linkish { border: 0; background: none; padding: 0; min-height: 36px; color: var(--accent); font: inherit; font-size: 14.5px; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.tl-fold { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.tl-fold > summary { list-style: none; display: flex; align-items: center; min-height: 44px; padding: 8px 16px; font-weight: 700; cursor: pointer; }
+.tl-fold > summary::-webkit-details-marker { display: none; }
+.tl-fold > summary::after { content: "▾"; margin-inline-start: 8px; color: var(--ink-2); }
+.tl-fold[open] > summary::after { content: "▴"; }
+.tl-fold > p { margin: 0; padding: 0 16px 14px; color: var(--ink-2); line-height: 1.7; }
+
+/* ---- DTF film: rows with a tick ---- */
+.na-row.tl-tick { grid-template-columns: auto auto minmax(0, 1fr); cursor: pointer; font-weight: 400; }
+.tl-tick > input { width: 22px; height: 22px; margin: 11px; accent-color: var(--accent); }
+.tl-tick > img { width: 56px; height: 67px; object-fit: cover; border-radius: 8px; }
+#film-msg[hidden] { display: none; }
+
+/* ---- Printing houses: the houses, then who prints each group, with single products set apart ---- */
+.na-row.tl-plain { grid-template-columns: minmax(0, 1fr) auto; }
+.tl-sel { width: auto; min-height: 40px; min-width: 190px; max-width: 100%; font: inherit; font-size: 14.5px; font-weight: 600; padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+.tl-map-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 8px 16px; font-size: 13px; font-weight: 700; color: var(--ink-2); background: #f6f7f9; }
+.tl-map-in { border-top: 1px solid var(--line); background: #fafbfc; padding: 12px 16px 16px; display: grid; gap: 12px 16px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.tl-map-in > p { grid-column: 1 / -1; margin: 0 0 2px; font-size: 13.5px; color: var(--ink-2); }
+.tl-map-p { display: grid; gap: 4px; align-content: start; font-size: 14px; font-weight: 600; min-width: 0; }
+.tl-map-p .tl-sel { min-width: 0; width: 100%; font-weight: 400; color: var(--ink-2); }
+.tl-map-p.exc .tl-sel { color: var(--ink); font-weight: 700; border-color: #e2b93b; background: #fffaf0; }
+.tl-form-card { display: grid; gap: 14px; }
+.tl-form-card[hidden] { display: none; }
+.tl-form-card h2 { margin: 0; font-size: 18px; }
+.tl-form-card .na-form input, .tl-form-card .na-form select { width: 100%; font-weight: 400; }
+.tl-form-acts { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.tl-form-acts .btn { min-height: 44px; }
+#houses-email-off small { display: block; margin-top: 4px; font-size: 12.5px; }
+#houses-email-off[hidden] { display: none; }
+@media (max-width: 1100px) { .tl-map-in { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 999px) {
+  .tl-mod { gap: 18px; }
+  .tl-linkish { min-height: 44px; }
+  .tl-sel { min-height: 44px; width: 100%; }
+  .na-row.tl-plain { grid-template-columns: minmax(0, 1fr); }
+  .na-row.tl-plain .na-acts { grid-column: 1 / -1; }
+  .na-row.tl-plain.tl-group .na-acts { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .tl-map-head { display: none; }
+  .tl-map-in { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .na-row.tl-tick { padding-inline-start: 4px; }
+  .tl-tick > input { margin: 11px 7px; }
+}
+
+/* «فيلم DTF» sent to a DTF printer (no printing in house, Management 3 Dec 2026, #240): the pieces and, beside them,
+   the card that sends the film; one column on a phone (the card under the list). */
+.film-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 16px; align-items: start; }
+.film-grid > .tl-sec { margin: 0; }
+.film-send { display: grid; gap: 12px; position: sticky; top: 12px; }
+.film-send h2 { margin: 0; font-size: 18px; }
+.film-send .film-what { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; background: var(--bg-soft, #f6f7f9); border-radius: 12px; padding: 10px 12px; }
+.film-send .film-houses { display: grid; gap: 8px; }
+.film-send .film-house { display: flex; gap: 10px; align-items: center; min-height: 44px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.film-send .film-house:has(input:checked) { border-color: var(--ink, #111); box-shadow: 0 0 0 1px var(--ink, #111); }
+.film-send .film-chan { display: flex; gap: 8px; flex-wrap: wrap; }
+.film-send .film-chan label { display: inline-flex; gap: 6px; align-items: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer; }
+.film-send input[type=date], .film-send textarea { width: 100%; min-height: 44px; box-sizing: border-box; }
+.film-send .film-note { margin: 0; padding: 10px 12px; border-radius: 12px; background: #eef4ff; color: #1d3f8f; font-weight: 600; }
+.film-send .btn-primary { min-height: 48px; width: 100%; }
+#film-sent .film-done { display: grid; gap: 10px; margin-bottom: 14px; }
+#film-sent .film-press { background: #eef4ff; border: 1px solid #c9d8ff; }
+#film-sent .row { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 900px) { .film-grid { grid-template-columns: minmax(0, 1fr); } .film-send { position: static; } }

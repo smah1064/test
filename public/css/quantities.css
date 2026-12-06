@@ -1,0 +1,121 @@
+/* One artwork in several colours / sizes / quantities: cart, invoice and admin views. */
+
+.qty-dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .22); flex: none; vertical-align: middle; }
+.qty-chip { display: inline-block; white-space: nowrap; unicode-bidi: isolate; }
+.qty-pieces { display: inline-block; background: #eef4ff; color: #2b4a8b; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+
+/* ---------- Cart ---------- */
+.qty-break { display: grid; gap: 4px; margin: 6px 0 4px; }
+.qty-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; color: var(--ink-2); line-height: 1.5; }
+.qty-line .qty-cname { font-weight: 700; color: var(--ink); margin-inline-end: 2px; }
+.qty-line .qty-chip { background: #f1f3f6; border-radius: 6px; padding: 0 7px; font-size: 12.5px; }
+.qty-line .qty-chip b { font-weight: 800; color: var(--ink); }
+.cart-item .price .qty-each { display: block; font-size: 12px; font-weight: 500; color: var(--ink-3); white-space: nowrap; }
+
+/* ---------- Invoice: one sub-row per colour/size line ---------- */
+.inv-table tr.qty-has-sub > td { border-bottom: 0; padding-bottom: 6px; }
+.inv-table tr.inv-sub > td { padding-top: 3px; padding-bottom: 3px; border-bottom: 0; font-size: 12.5px; color: var(--ink-2); }
+.inv-table tr.inv-sub.last > td { border-bottom: 1px solid var(--line); padding-bottom: 10px; }
+.inv-table tr.inv-sub .qty-sub-item { display: flex; align-items: center; gap: 6px; padding-inline-start: 10px; border-inline-start: 2px solid var(--line); }
+.inv-table tr.inv-sub .qty-sub-ph { display: none; color: var(--ink-3); white-space: nowrap; }
+@media screen and (max-width: 560px) {
+  .inv-table tr.inv-sub .qty-sub-item { flex-wrap: wrap; }
+  .inv-table tr.inv-sub .qty-sub-ph { display: inline; }
+}
+@media print {
+  .qty-dot { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .inv-table tr.inv-sub { break-inside: avoid; page-break-inside: avoid; }
+}
+
+/* ---------- Admin: what blanks to take off the shelf ---------- */
+.qty-prod { border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; max-width: 560px; background: #fff; }
+.qty-prod table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.qty-prod th { background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; padding: 6px 10px; text-align: start; white-space: nowrap; }
+.qty-prod td { padding: 8px 10px; border-top: 1px solid var(--line); vertical-align: middle; }
+.qty-prod .qty-color { white-space: nowrap; font-weight: 700; }
+.qty-prod .qty-color .qty-dot { width: 18px; height: 18px; margin-inline-end: 6px; }
+.qty-prod .qty-sizes { display: flex; flex-wrap: wrap; gap: 6px; }
+.qty-prod .qty-size { display: inline-flex; align-items: stretch; border: 1px solid #c9ced8; border-radius: 7px; overflow: hidden; font-weight: 700; white-space: nowrap; unicode-bidi: isolate; }
+.qty-prod .qty-size span { padding: 2px 8px; background: #f1f3f6; color: var(--ink-2); }
+.qty-prod .qty-size b { padding: 2px 9px; font-size: 16px; color: var(--ink); }
+/* #150: each size with its own code under it (the approved picture: «S ×٣» over «1001-01-01»). */
+.qty-prod .qty-size.has-sku { flex-direction: column; align-items: stretch; }
+.qty-prod .qty-size.has-sku .qty-size-top { display: flex; align-items: stretch; padding: 0; background: none; }
+.qty-prod .qty-size.has-sku .qty-size-top span { flex: 0 0 auto; }
+.qty-prod .qty-size.has-sku .qty-size-top b { flex: 1 1 auto; }
+.qty-sku { display: block; font: 600 11.5px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--ink-2); letter-spacing: .02em; text-align: center; direction: ltr; unicode-bidi: isolate; }
+.qty-prod .qty-size.has-sku .qty-sku { border-top: 1px solid #e2e5ea; padding: 1px 8px; background: #fafbfc; }
+.qty-sum .qty-chip.has-sku { display: inline-flex; flex-direction: column; align-items: center; padding: 1px 6px; }
+.qty-sum .qty-chip.has-sku .qty-sku { font-size: 10.5px; }
+.qty-prod .qty-n { text-align: end; font-size: 18px; font-weight: 800; white-space: nowrap; }
+.qty-prod th.qty-n { font-size: 12px; }
+.qty-prod tfoot td { background: #f1f3f6; font-weight: 800; border-top: 2px solid var(--ink); }
+.qty-prod tfoot .qty-n { font-size: 20px; }
+.spec dd .qty-prod { margin-top: 2px; }
+.qty-names-note { margin-top: 6px; font-size: 13px; color: var(--ink-2); font-weight: 600; }
+
+/* Short form in queue rows and the orders table */
+.qty-sum { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: 13px; }
+.qty-sum .qty-grp { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.qty-sum .qty-grp > b { color: var(--ink); }
+.qty-sum .qty-chip { background: #f1f3f6; border-radius: 6px; padding: 0 6px; color: var(--ink-2); font-weight: 600; }
+.qty-sum .qty-chip b { color: var(--ink); font-weight: 800; }
+/* A long size (a booklet's «٣٢ صفحة × نسخة واحدة · من الشمال (إنجليزي) ×٢») wraps inside its column instead of running
+   past the card: the group and its chips can be as narrow as the column (QA #163). */
+.qty-sum .qty-grp { min-width: 0; max-width: 100%; }
+.qty-sum .qty-grp > * { min-width: 0; }
+.qty-sum .qty-chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+/* The job card's «القطع المطلوبة» table fits its card on a phone (QA #169): a booklet's long size
+   («٣٢ صفحة × نسخة واحدة · من الشمال (إنجليزي)») wraps inside its chip, with the «×٢» kept whole beside it, so the
+   «العدد» column and the total stay in view (511 px in a 298 px box before; an English «100 cards» chip and its
+   headers 330 px). Anything still wider scrolls sideways inside the box instead of being cut off. */
+.qty-prod { overflow-x: auto; overflow-y: hidden; }
+.qty-prod .qty-sizes { min-width: 0; }
+.qty-prod .qty-size { white-space: normal; min-width: 0; max-width: 100%; }
+.qty-prod .qty-size span { min-width: 0; overflow-wrap: normal; word-break: normal; }
+/* Words stay whole (QA #177: «(إنجلي/زي)», "cop/y", "Blac/k" on a computer and a phone): a label wraps only between
+   words, the colour column is as narrow as its longest word, and the sizes column gets the rest of the width. */
+.qty-prod .qty-color { width: 1%; white-space: normal; overflow-wrap: normal; word-break: normal; }
+.qty-prod th { overflow-wrap: normal; word-break: normal; }
+.qty-prod .qty-size b { flex: none; display: flex; align-items: center; white-space: nowrap; }
+/* (The cart's and the proof's chips too: the same long size, one line per colour.) */
+.qty-line .qty-chip { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.qty-line .qty-chip b { white-space: nowrap; }
+.qty-orders { display: grid; gap: 6px; margin-top: 6px; }
+.qty-orders .qty-oi { font-size: 12.5px; line-height: 1.45; }
+.qty-orders .qty-oi > strong { font-size: 12.5px; }
+/* Phones: the table takes the full width under its label. */
+@media (max-width: 640px) {
+  .spec dd.qty-dd { grid-column: 1 / -1; }
+  .qty-prod th, .qty-prod td { padding-inline: 7px; }
+  /* («المقاس × العدد» / "Size × pieces" and a long colour name on two lines rather than past the card: QA #169.) */
+  .qty-prod th, .qty-prod .qty-color { white-space: normal; }
+}
+
+/* #229 point 3: on a phone the colour and count columns stay as narrow as their content (the dot over the colour's
+   name), so two size chips fit on a line in English too, as in Arabic. Words stay whole (#177).
+   #232: the same whenever the table itself is narrow (the job card on a computer puts the picture beside it: a 300 px
+   table), so the rule follows the table's width (a container query), with the phone rule kept for older browsers. */
+.qty-prod { container: qtyprod / inline-size; }
+@container qtyprod (width < 440px) {
+  .qty-prod th, .qty-prod td { padding-left: 6px; padding-right: 6px; }
+  .qty-prod th { white-space: normal; }
+  .qty-prod .qty-color { width: 1%; white-space: normal; text-align: center; overflow-wrap: normal; word-break: keep-all; }
+  .qty-prod .qty-color .qty-dot { display: block; margin: 0 auto 3px; }
+  .qty-prod .qty-n, .qty-prod th.qty-n { width: 1%; }
+  .qty-prod .qty-sizes { gap: 5px; }
+  .qty-prod .qty-size span { padding: 2px 6px; }
+  .qty-prod .qty-size b { padding: 2px 7px; }
+  .qty-prod .qty-size.has-sku .qty-sku { padding: 1px 5px; font-size: 10.5px; letter-spacing: 0; }
+}
+@media (max-width: 600px) {
+  .qty-prod th, .qty-prod td { padding-left: 6px; padding-right: 6px; }
+  .qty-prod th { white-space: normal; }
+  .qty-prod .qty-color { width: 1%; white-space: normal; text-align: center; overflow-wrap: normal; word-break: keep-all; }
+  .qty-prod .qty-color .qty-dot { display: block; margin: 0 auto 3px; }
+  .qty-prod .qty-n, .qty-prod th.qty-n { width: 1%; }
+  .qty-prod .qty-sizes { gap: 5px; }
+  .qty-prod .qty-size span { padding: 2px 6px; }
+  .qty-prod .qty-size b { padding: 2px 7px; }
+  .qty-prod .qty-size.has-sku .qty-sku { padding: 1px 5px; font-size: 10.5px; letter-spacing: 0; }
+}

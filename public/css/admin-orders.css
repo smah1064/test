@@ -1,0 +1,595 @@
+/*
+ * The dashboard's Orders group in the new layout (owner's approved redesign, 29 Nov 2026: QA #67, stage 2): Production
+ * with the job card, Review, All orders and one order. Drawn by the UI/UX chat in docs/uiux/admin-redesign-2026-11-29
+ * (production/mod.css, orders/mod.css); here on the page's own markup. Same colours, fonts and buttons as before.
+ * Added after admin-shell.css; every rule is under body.na (signed in) or belongs to the side panel / large picture.
+ */
+
+/* ==================== the side panel: a job's card or one order, beside the list ==================== */
+.na-panel { position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 41; width: min(620px, 100vw); display: flex; flex-direction: column; background: #f6f7f9; box-shadow: 0 0 40px rgba(16, 24, 40, .25); }
+.na-panel-scrim { z-index: 40; }
+.na-panel-head { flex: 0 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 10px; padding: 14px 16px 10px; border-bottom: 1px solid var(--line); background: #f6f7f9; }
+.na-panel-head h2 { margin: 0; font-size: 20px; line-height: 1.3; }
+.na-panel-head .pill { text-transform: none; margin: 0; }
+.na-panel-head .na-x { min-width: 44px; min-height: 44px; padding: 0; display: inline-grid; place-items: center; }
+.na-panel-head .na-x svg { width: 18px; height: 18px; }
+.na-job-h { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-height: 44px; }
+.na-job-sub { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 14.5px; color: var(--ink-2); }
+.na-job-sub .link-btn { min-height: 36px; font-size: 14.5px; }
+.na-panel-head .house-line, .na-panel-head .sample-note, .na-panel-head .job-sample-note { grid-column: 1 / -1; margin: 0; }
+.na-panel-body { flex: 1 1 auto; overflow-y: auto; overscroll-behavior: contain; padding: 14px 16px 18px; display: grid; gap: 12px; align-content: start; }
+.na-panel .na-actions { flex: 0 0 auto; position: static; display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); margin: 0; border-top: 1px solid var(--line); background: #f6f7f9; }
+.na-panel .na-actions .btn { min-height: 44px; flex: 1 1 auto; }
+.na-panel .na-actions .btn-primary { flex-grow: 2; }
+.na-panel .na-card { margin: 0; }
+.na-panel .na-card h3, .na-panel .na-job-spec h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.na-panel .pill { text-transform: none; }
+
+/* ---- a job's card ---- */
+.na-job-top { display: grid; gap: 14px; }
+.na-job-top.one { grid-template-columns: 240px minmax(0, 1fr); align-items: start; }
+.na-shot { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.na-shot button { position: relative; border: 0; padding: 0; background: #f1f3f6; border-radius: 10px; overflow: hidden; cursor: zoom-in; display: block; }
+.na-shot img { width: 100%; height: 300px; object-fit: contain; display: block; }
+.na-job-top.one .na-shot img { height: 288px; object-fit: cover; }
+.na-shot .cap { position: absolute; inset-inline-end: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(23, 26, 33, .74); color: #fff; font-size: 13px; font-weight: 600; }
+.na-shot .cap svg { width: 15px; height: 15px; }
+.na-shot button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.na-pages { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 14px; align-items: start; }
+.na-pages button { border: 0; padding: 0; background: #f1f3f6; border-radius: 8px; overflow: hidden; cursor: zoom-in; display: block; position: relative; }
+.na-pages button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.na-pages-cover img { width: 100%; height: 300px; object-fit: contain; display: block; }
+.na-pages-cover .cap { position: absolute; inset-inline-end: 8px; bottom: 8px; display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; background: rgba(23, 26, 33, .74); color: #fff; font-size: 13px; font-weight: 600; }
+.na-pages-cover .cap svg { width: 15px; height: 15px; }
+.na-pages-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; max-height: 300px; overflow-y: auto; padding: 2px; }
+.na-pages-grid img { width: 100%; aspect-ratio: 3 / 4; object-fit: contain; display: block; background: #fff; }
+details.pages-files { margin-top: 10px; border: 1px solid #e3e6ec; border-radius: 10px; padding: 8px 12px; }
+details.pages-files > summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 0; }
+.na-pages-grid span { display: block; font-size: 12px; font-weight: 700; color: #4a5160; padding: 2px 0; text-align: center; }
+.na-panel dl.spec { margin: 0; display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 8px 12px; font-size: 14.5px; }
+.na-panel dl.spec dt { color: var(--ink-2); font-size: 13.5px; padding-top: 1px; }
+.na-panel dl.spec dd { margin: 0; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.na-panel dl.spec dd .muted, .na-panel dl.spec dd .small, .na-panel dl.spec dd .method-step { font-weight: 400; color: var(--ink-2); font-size: 13.5px; }
+.na-job-top.one dl.spec { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.na-job-top.one dl.spec dt { margin-top: 9px; } .na-job-top.one dl.spec dt:first-child { margin-top: 0; }
+.na-panel dl.spec .btn-group { max-width: 200px; margin-bottom: 6px; }
+.na-panel dl.spec .btn-group .btn { min-height: 40px; }
+.na-job-files .print-files-block { margin: 0 0 14px; }
+.na-job-files .print-files-block:last-child { margin-bottom: 0; }
+.na-job-files .print-files { margin: 0; gap: 8px; }
+.na-job-files .print-files .btn { min-height: 40px; }
+.na-panel details.na-fold > summary::after { content: "▾"; margin-inline-start: 8px; color: var(--ink-2); }
+.na-panel details.na-fold[open] > summary::after { content: "▴"; }
+.na-panel details.na-fold > .in { display: grid; gap: 8px; font-size: 14.5px; }
+.na-panel details.na-fold > .in a { display: inline-flex; align-items: center; min-height: 44px; }
+.na-panel .back-review { margin: 0 !important; }
+.na-panel .back-review > .btn { min-height: 44px; width: 100%; justify-content: flex-start; border-radius: 14px; padding-inline: 16px; font-size: 14.5px; background: #fff; }
+.na-panel .back-review textarea, .na-panel .send-panel textarea { min-height: 72px; font: inherit; font-size: 15px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.na-panel .send-panel { margin: 0; border: 0; padding: 0; background: transparent; }
+.na-panel .send-history { margin: 0 0 8px; font-size: 13.5px; color: #0f5c2e; }
+.na-panel .send-panel .check-chip, .na-panel .send-panel .chip-radio { min-height: 40px; padding-inline: 12px; font-weight: 600; }
+.na-panel .send-panel select, .na-panel .send-panel .btn { min-height: 44px; }
+.na-panel input[type="checkbox"], .na-panel input[type="radio"] { accent-color: var(--accent); }
+
+/* ---- one order: the page's own order box, each part in its own card ---- */
+.na-panel-order .na-panel-body { padding-top: 12px; }
+.na-panel-order .ship-box { border: 0; background: transparent; padding: 0; margin: 0; display: grid; gap: 12px; box-shadow: none; }
+.na-panel-order .ship-head { display: flex; gap: 8px; justify-content: flex-start; margin: 0; }
+.na-panel-order .ship-head h3, .na-panel-order .ship-head > .pill { display: none; }
+.na-panel-order .ship-head .ship-links { margin: 0; display: flex; gap: 8px; flex-wrap: wrap; }
+.na-panel-order .ship-head .btn { min-height: 44px; }
+.na-panel-order .ship-box > div:not(.ship-head):not(.ship-fields), .na-panel-order .ship-box > dl, .na-panel-order .ship-box > p, .na-panel-order .ship-box > form, .na-panel-order .ship-box > .dpay, .na-panel-order .ship-fields { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin: 0; }
+.na-panel-order .ship-box > .dpay { border-color: #f3d38a; background: #fffaf0; }
+.na-panel-order .ship-box > .dpay.dpay-paid { border-color: #9fd8b3; background: #f2fbf5; }
+.na-panel-order .ship-box > .dpay.dpay-off { border-color: var(--line); background: #f4f5f7; }
+.na-panel-order .ship-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin: 0; padding: 0; }
+.na-panel-order .ship-steps li { padding: 8px 6px; font-size: 12.5px; }
+.na-panel-order .ship-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.na-panel-order .ship-fields .field { margin: 0; }
+.na-panel-order .ship-fields input { min-height: 44px; }
+.na-panel-order .ship-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.na-panel-order .btn { min-height: 44px; }
+.na-panel-order .ord-extras .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
+.na-panel-order .ord-notes-box input { min-height: 44px; }
+/* Nothing in the panel wider than the panel (QA #151, #163): a grid's own column was as wide as its widest unbreakable
+   line (a long email in the shipping note made the order 414 px on a 360 px phone and cut the address off; a booklet's
+   quantity chip pushed «المنتجات» past the card). One column that can shrink, every card in it too, and long words
+   (emails, links, names) broken where they must be. */
+.na-panel-body, .na-panel-order .ship-box { grid-template-columns: minmax(0, 1fr); }
+.na-panel-body > *, .na-panel-order .ship-box > * { min-width: 0; }
+.na-panel-order .ship-box, .na-panel-order .ship-box p, .na-panel-order .ship-box .small, .na-panel-order .ship-msg { overflow-wrap: anywhere; }
+/* (…but never inside a button, a label or a field: «ضيف ملاحظة» was squeezed to one letter a line on a phone, its row
+   letting it shrink once any word could break. Management, 2 Dec 2026. They wrap between words only, and a field gives
+   way to its button.) */
+.na-panel-order .ship-box button, .na-panel-order .ship-box .btn, .na-panel-order .ship-box label, .na-panel-order .ship-box select { overflow-wrap: normal; word-break: normal; }
+.na-panel-order .ship-box .row > .btn, .na-panel-order .ship-box .row > button { flex: 0 0 auto; max-width: 100%; }
+.na-panel-order .ship-box .row > input, .na-panel-order .ship-box .row > select { min-width: 0; }
+.na-panel-order .ship-steps li { min-width: 0; }
+.na-panel-order .ship-fields > * { min-width: 0; }
+.na-panel-order .ord-items, .na-panel-order .ord-items > li { min-width: 0; max-width: 100%; }
+.na-panel-order .gift-card-msg, .na-panel-order .again-row > span { overflow-wrap: anywhere; }
+/* On a phone the products take the card's whole width, under their label (QA #163). */
+@media (max-width: 560px) { .na-panel dl.ord-facts > dt:first-of-type, .na-panel dl.ord-facts > dd:first-of-type { grid-column: 1 / -1; } }
+
+/* ==================== a picture opened large ==================== */
+.na-zoom { position: fixed; inset: 0; z-index: 60; background: #10141c; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+.na-zoom .bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; color: #fff; font-size: 14.5px; }
+.na-zoom .bar b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.na-zoom .bar button, .na-zoom .more button { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, .35); background: transparent; color: #fff; font: inherit; font-weight: 700; padding: 4px 12px; cursor: pointer; }
+.na-zoom button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.na-zoom .view { overflow: auto; display: grid; place-items: center; }
+.na-zoom .view img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; cursor: zoom-in; background: #fff; }
+.na-zoom.big .view { place-items: start; }
+.na-zoom.big .view img { max-width: none; max-height: none; width: 200%; cursor: zoom-out; }
+.na-zoom .more { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 10px; padding: 8px 12px 12px; color: #d9dde5; font-size: 13.5px; }
+
+/* ==================== Production ==================== */
+body.na #tab-queue { display: flex; flex-direction: column; gap: 10px; padding-bottom: 28px; }
+body.na #tab-queue[hidden] { display: none; }
+body.na #tab-queue .q-h, body.na .q-pay-group .q-h { margin: 12px 0 0; font-size: 18px; }
+body.na #tab-queue .gather-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+body.na #tab-queue .gather-head .muted { color: var(--ink-2); font-size: 14px; font-weight: 600; }
+body.na #tab-queue .gather-head .link-btn { min-height: 36px; }
+body.na #tab-queue #rv-queue-note:empty, body.na #tab-queue #gather-notes:empty { display: none; }
+/* what needs the shop: one line of chips, each jumping to its list */
+body.na #tab-queue #stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+body.na #tab-queue #stats .stat { min-width: 0; min-height: 36px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; box-shadow: none; display: inline-flex; flex-direction: row-reverse; align-items: center; gap: 6px; flex: 0 0 auto; margin: 0; }
+body.na #tab-queue #stats .stat b { display: inline; font-size: 14px; font-weight: 700; color: var(--ink-2); }
+body.na #tab-queue #stats .stat.has b { color: var(--accent); }
+body.na #tab-queue #stats .stat span { font-size: 14px; font-weight: 600; color: var(--ink); }
+body.na #tab-queue #stats .stat:not(.has) span { color: var(--ink-2); }
+body.na #tab-queue #stats .pay-noway { margin: 0; }
+/* The buttons as filters (Management, 30 Nov): the one pressed dark with a ring; at 0 faded; «الكل» first. */
+body.na #tab-queue #stats .stat.on { background: var(--ink, #171a21); border-color: var(--ink, #171a21); box-shadow: 0 0 0 3px #e64980; }
+body.na #tab-queue #stats .stat.on span, body.na #tab-queue #stats .stat.on b { color: #fff; }
+body.na #tab-queue #stats .stat.zero:disabled { opacity: .55; cursor: default; }
+body.na #tab-queue #stats .stat .stat-go { font-style: normal; font-size: 12px; opacity: .7; }
+body.na #tab-queue .q-showing { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 12px 0 4px; padding: 10px 14px; background: #fff; border: 1px solid var(--line); border-inline-start: 5px solid var(--ink, #171a21); border-radius: 12px; font-size: 15px; }
+body.na #tab-queue .q-showing .q-all { margin-inline-start: auto; color: var(--accent); font-weight: 700; min-height: 44px; }
+body.na #tab-queue[data-q-showing="late"] .queue-row, body.na #tab-queue[data-q-showing="late"] .queue-list > .queue-row:first-child { border: 2px solid #c92a2a; border-radius: 12px; margin-bottom: 8px; background: #fff; }
+/* the lists: one white box, rows divided by a line */
+body.na #tab-queue #current, body.na #tab-queue #up-next { display: block; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+body.na #tab-queue #current:has(> .card.empty) { background: transparent; border: 0; overflow: visible; }
+body.na #tab-queue .queue-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; margin: 0; padding: 12px 16px; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; background: transparent; font-size: 14.5px; }
+body.na #tab-queue .queue-list > .queue-row:first-child, body.na #up-next > .queue-express + .queue-row { border-top: 0; }
+body.na #tab-queue .queue-row.is-open { background: var(--accent-soft); }
+body.na #tab-queue .queue-row > img { width: 56px; height: 67px; object-fit: cover; border-radius: 8px; background: #f1f3f6; cursor: zoom-in; }
+body.na #tab-queue .queue-row strong { font-size: 15.5px; margin-inline-end: 2px; }
+body.na #tab-queue .queue-row .pill { text-transform: none; font-size: 12.5px; margin-block: 2px; }
+body.na #tab-queue .queue-row .muted { color: var(--ink-2); font-size: 13.5px; }
+body.na #tab-queue .queue-row > div:nth-child(2) > .muted { margin-top: 4px; }
+body.na #tab-queue .queue-row .send-history { margin: 4px 0 0; font-size: 13.5px; color: #0f5c2e; }
+body.na #tab-queue .queue-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+body.na #tab-queue .queue-actions .btn { white-space: nowrap; min-height: 40px; }
+body.na #up-next > .queue-express { display: block; margin: 0; padding: 10px 16px; background: #fff8e6; color: #6b4a00; font-size: 14px; font-weight: 600; border-bottom: 1px solid #f1d28a; line-height: 1.6; }
+/* the order's progress and shelf on a row: amber, green once the order is complete (the approved look) */
+body.na #tab-queue .pill.ord-tag, .na-panel .pill.ord-tag { background: #fff1c2; color: #6b4a00; font-size: 13px; }
+body.na #tab-queue .pill.ord-tag.is-complete, .na-panel .pill.ord-tag.is-complete { background: #dcf3e4; color: #0f5c2e; }
+/* nothing here */
+body.na #tab-queue #current > .card.empty { text-align: center; padding: 28px 16px; background: #fff; border: 1px dashed #c9ced8; border-radius: 14px; box-shadow: none; margin: 0; }
+body.na #tab-queue #current > .card.empty h3 { font-size: 17px; margin: 0 0 4px; }
+body.na #tab-queue #current > .card.empty p { margin: 0; color: var(--ink-2); }
+body.na #up-next > p.muted, body.na #to-ship > p.muted { margin: 0; padding: 20px 16px; text-align: center; color: var(--ink-2); }
+body.na #to-ship:has(> p.muted) { display: block; background: #fff; border: 1px dashed #c9ced8; border-radius: 14px; }
+/* notes on this screen */
+body.na #tab-queue .notice { margin: 0; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: #eceef3; color: var(--ink-2); font-size: 14px; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; }
+body.na #tab-queue #gather-notes { display: grid; gap: 8px; }
+body.na #tab-queue #gather-notes .notice { background: #fff8e6; border-color: #f1d28a; color: #6b4a00; justify-content: flex-start; }
+/* gather and ship: green when complete, amber while it waits, two columns on a computer */
+body.na #to-ship { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+body.na #tab-queue .gather-card { margin: 0; padding: 14px 16px; border: 1.5px solid #e2b93b; border-radius: 14px; background: #fffaf0; box-shadow: none; min-width: 0; }
+body.na #tab-queue .gather-card.is-complete { border-color: #7fc79b; background: #f3fbf6; }
+body.na #tab-queue .gather-top strong { font-size: 17px; margin-inline-end: 2px; }
+body.na #tab-queue .gather-top .pill { text-transform: none; font-size: 13px; }
+body.na #tab-queue .pill.gather-shelf { background: #fff1c2; color: #6b4a00; }
+body.na #tab-queue .gather-card > .small { font-size: 14px; color: var(--ink-2); }
+body.na #tab-queue .gather-items { margin: 0; }
+body.na #tab-queue .gather-items li { padding: 6px 0; border-top: 1px solid rgba(23, 26, 33, .08); font-size: 14.5px; }
+body.na #tab-queue .gather-items li:first-child { border-top: 0; }
+body.na #tab-queue .gather-items img { width: 48px; height: 48px; border-radius: 8px; border: 0; cursor: zoom-in; }
+body.na #tab-queue .gather-item-name bdi { font-weight: 700; font-size: 15.5px; }
+body.na #tab-queue .gather-item-name .muted { display: block; color: var(--ink-2); font-size: 13.5px; }
+body.na #tab-queue .gather-items .pill { text-transform: none; }
+body.na #tab-queue .gather-wait-line { margin: 0; font-size: 14px; }
+body.na #tab-queue .gather-btns { gap: 8px; }
+body.na #tab-queue .gather-btns .btn { min-height: 44px; }
+/* waiting for payment: at the end of the screen */
+body.na .q-pay-group { display: grid; gap: 8px; }
+body.na .q-pay-group[hidden] { display: none; }
+body.na .q-pay-group > p { margin: 0; color: var(--ink-2); font-size: 14px; }
+body.na .q-pay-group .queue-list { gap: 0; background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+body.na .q-pay-group .pay-row { margin: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; box-shadow: none; padding: 12px 16px; }
+body.na .q-pay-group .pay-row:first-child { border-top: 0; }
+body.na .q-pay-group .btn { min-height: 40px; }
+
+/* ==================== the page's own toast, small forms and packing list, in the shell's look ==================== */
+body.na #toast-root { left: 0; right: 0; transform: none; padding-inline: 16px; }
+body.na #toast-root .toast { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; font-size: 14.5px; line-height: 1.5; max-width: min(640px, calc(100vw - 32px)); text-align: start; }
+body.na #toast-root .toast-action { flex: 0 0 auto; min-height: 44px; margin: 0; padding: 4px 12px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 8px; color: #fff; font-weight: 700; text-decoration: none; }
+body.na dialog.pack-list, body.na dialog.ask-form { width: min(460px, calc(100vw - 32px)); max-width: none; border: 0; border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(16, 24, 40, .35); }
+body.na dialog.pack-list::backdrop, body.na dialog.ask-form::backdrop { background: rgba(16, 24, 40, .38); }
+body.na dialog.ask-form h3 { margin: 0 0 6px; font-size: 18px; line-height: 1.45; }
+body.na dialog.ask-form .ask-form-btns { gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
+body.na dialog.ask-form .ask-form-btns .btn { min-height: 44px; }
+body.na dialog.pack-list h2 { font-size: 18px; margin: 0 0 4px; }
+body.na dialog.pack-list > p { margin: 0; color: var(--ink-2); }
+body.na dialog.pack-list .pack-to { margin: 10px 0 4px; padding: 10px 12px; border-radius: 10px; background: #f3f4f7; font-size: 14.5px; }
+body.na dialog.pack-list .pack-items { margin: 6px 0 12px; }
+body.na dialog.pack-list .pack-items li { border-top: 1px solid var(--line); }
+body.na dialog.pack-list .pack-items li:first-child { border-top: 0; }
+body.na dialog.pack-list .check { gap: 10px; min-height: 48px; }
+body.na dialog.pack-list .check input { width: 22px; height: 22px; flex: 0 0 auto; }
+body.na dialog.pack-list .pack-btns { gap: 10px; justify-content: flex-end; }
+body.na dialog.pack-list .pack-btns .btn { min-height: 44px; flex: 0 0 auto; }
+
+/* ==================== Review ==================== */
+body.na #rv-list { display: flex; flex-direction: column; gap: 12px; padding-bottom: 28px; }
+body.na #rv-list > .rv-part-h { margin: 4px 0 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 18px; }
+body.na #rv-list > .rv-part-h[data-rv-part="theirs"] { margin-top: 10px; }
+body.na #rv-list > .rv-part-h small { font-size: 14px; font-weight: 600; color: var(--ink-2); }
+body.na #rv-list .rv-item { border-radius: 14px; box-shadow: none; margin: 0; }
+body.na #rv-list .rv-item.is-open { box-shadow: 0 0 0 2px var(--accent-soft); }
+body.na #rv-list .rv-head { padding: 12px 16px; align-items: center; }
+body.na #rv-list .rv-thumb { width: 56px; height: 67px; object-fit: cover; }
+body.na #rv-list .rv-line .muted, body.na #rv-list .rv-sum > .muted { color: var(--ink-2); }
+body.na #rv-list .rv-line .pill { text-transform: none; }
+body.na #rv-list .rv-toggle { min-height: 36px; align-self: center; }
+body.na #rv-list .rv-detail { padding: 16px; }
+body.na #rv-list .rv-proof, body.na #rv-list .rv-box { border-radius: 14px; }
+body.na #rv-list .rv-btns .btn { min-height: 44px; }
+body.na #rv-list .rv-decide textarea { min-height: 72px; font: inherit; font-size: 15px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
+body.na #rv-list > .rv-empty { margin: 0; text-align: center; padding: 22px 16px; background: #fff; border: 1px dashed #c9ced8; border-radius: 14px; box-shadow: none; }
+body.na #rv-list > .rv-empty p { margin: 0; }
+
+/* ==================== All orders ==================== */
+/* one toolbar: the search, more filters and the order on one line, the status chips under it */
+body.na #order-filters .of-card { background: transparent; border: 0; box-shadow: none; padding: 0; margin: 0 0 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; }
+body.na #order-filters .of-search label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+body.na #order-filters .of-search input { width: 100%; min-height: 44px; border-radius: 12px; background: #fff; font-size: 15px; }
+body.na #order-filters .of-bar { grid-column: 2; grid-row: 1; display: flex; gap: 8px; align-items: center; margin: 0; }
+body.na #order-filters .of-bar .btn, body.na #order-filters .of-bar select { min-height: 44px; }
+body.na #order-filters .of-chips { grid-column: 1 / -1; margin: 0; }
+body.na #order-filters .of-more { grid-column: 1 / -1; }
+/* the payments line, when payments need someone */
+body.na #tab-orders .pay-line { margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1.5px solid #e2b93b; background: #fff8e1; color: var(--ink); display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; font-size: 15px; }
+body.na #tab-orders .pay-line[hidden] { display: none; }
+body.na #tab-orders .pay-line .btn { min-height: 40px; }
+/* calmer rows: the state and «افتح الطلب» together at the end */
+body.na #tab-orders .orders-card { border-radius: 14px; box-shadow: none; }
+body.na #tab-orders table.orders td { padding: 12px 14px; vertical-align: middle; }
+body.na #tab-orders table.orders tr.order-row.open { background: var(--accent-soft); }
+/* #256 fix 9: on a computer the order and customer columns are wide enough for a date and a name on one or two lines
+   (they were 144 and 125 px beside a mostly empty products column). */
+@media (min-width: 1000px) {
+  body.na #tab-orders table.orders td.oc-order { min-width: 220px; }
+  body.na #tab-orders table.orders td.oc-customer { min-width: 200px; }
+}
+body.na #tab-orders table.orders td .order-state { display: inline-flex; flex-wrap: wrap; gap: 6px; vertical-align: middle; margin-inline-end: 10px; }
+body.na #tab-orders .ship-toggle { min-height: 40px; }
+body.na #tab-orders .mini-items img { width: 44px; height: 44px; border-radius: 8px; cursor: zoom-in; }
+
+/* ==================== phones ==================== */
+@media (max-width: 999px) {
+  /* the panel fills the screen */
+  .na-panel { width: 100vw; }
+  body.na-panel-open { overflow: hidden; }
+  .na-panel-head { padding: 10px 12px; }
+  .na-panel-body { padding: 12px 12px 16px; }
+  .na-panel .na-actions { padding-inline: 12px; }
+  .na-panel .na-actions .btn { flex: 1 1 0; white-space: normal; line-height: 1.3; padding-inline: 8px; }
+  .na-job-top.one { grid-template-columns: minmax(0, 1fr); }
+  .na-pages { grid-template-columns: minmax(0, 1fr); }
+  .na-pages-grid { grid-auto-flow: column; grid-auto-columns: 64px; grid-template-columns: none; max-height: none; overflow-x: auto; overflow-y: hidden; }
+  .na-shot img, .na-job-top.one .na-shot img { height: 300px; object-fit: contain; }
+  .na-panel dl.spec, .na-job-top.one dl.spec { grid-template-columns: 92px minmax(0, 1fr); gap: 8px 12px; }
+  .na-job-top.one dl.spec dt { margin-top: 0; }
+  .na-job-files .print-files .btn { min-height: 44px; }
+  .na-panel .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
+  .na-panel-order .ship-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .na-panel-order .ship-fields { grid-template-columns: minmax(0, 1fr); }
+  /* Production */
+  body.na #tab-queue #stats { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  body.na #tab-queue #stats::-webkit-scrollbar { display: none; }
+  body.na #tab-queue #stats .stat { min-height: 44px; }
+  body.na #tab-queue .queue-row { grid-template-columns: auto minmax(0, 1fr); align-items: start; padding: 12px; }
+  body.na #tab-queue .queue-actions { grid-column: 1 / -1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  body.na #tab-queue .queue-actions:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.na #tab-queue .queue-actions .btn { white-space: normal; line-height: 1.3; padding-inline: 6px; min-height: 48px; }
+  body.na #tab-queue .queue-row .link-btn, body.na #tab-queue .gather-head .link-btn { min-height: 44px; display: inline-flex; align-items: center; }
+  body.na #to-ship { grid-template-columns: minmax(0, 1fr); }
+  body.na #tab-queue .gather-card { padding: 12px; }
+  body.na #tab-queue .gather-btns .btn { flex: 1 1 100%; white-space: normal; }
+  body.na #tab-queue .notice .btn, body.na .q-pay-group .btn { min-height: 44px; }
+  /* Review: compact rows; an open item fills the screen, the check's verdict first, the two decisions fixed at the bottom */
+  body.na #rv-list .rv-head { grid-template-columns: 56px minmax(0, 1fr); padding: 12px; align-items: start; position: relative; }
+  body.na #rv-list .rv-sum > .rv-line:first-child { padding-inline-end: 84px; min-height: 44px; align-content: center; }
+  body.na #rv-list .rv-toggle { position: absolute; inset-inline-end: 12px; top: 12px; width: auto; min-height: 44px; min-width: 72px; }
+  body.na #rv-list .rv-item.is-open { position: fixed; inset: 0; z-index: 41; overflow-y: auto; overscroll-behavior: contain; border: 0; border-radius: 0; background: #f6f7f9; box-shadow: none; padding-bottom: 86px; }
+  body.na #rv-list .rv-item.is-open .rv-head { position: sticky; top: 0; z-index: 3; background: #f6f7f9; border-bottom: 1px solid var(--line); grid-template-columns: minmax(0, 1fr); }
+  body.na #rv-list .rv-item.is-open .rv-thumb, body.na #rv-list .rv-item.is-open .rv-reasons, body.na #rv-list .rv-item.is-open .rv-sum > .muted, body.na #rv-list .rv-item.is-open .rv-sum > .rv-line.small { display: none; }
+  body.na #rv-list .rv-item.is-open .rv-detail { border-top: 0; background: transparent; padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+  body.na #rv-list .rv-item.is-open .rv-grid, body.na #rv-list .rv-item.is-open .rv-aside { display: contents; }
+  body.na #rv-list .rv-item.is-open .rv-aside > * { order: 5; }
+  body.na #rv-list .rv-item.is-open .rv-aside > .rv-checks-box { order: 1; }
+  body.na #rv-list .rv-item.is-open .rv-proof { order: 2; }
+  body.na #rv-list .rv-item.is-open .rv-decide { order: 3; }
+  body.na #rv-list .rv-item.is-open .rv-btns { position: fixed; inset-inline: 0; bottom: 0; z-index: 4; margin: 0; padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px)); background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 20px rgba(16, 24, 40, .08); display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  body.na #rv-list .rv-item.is-open .rv-btns .btn { min-height: 48px; white-space: normal; line-height: 1.3; padding-inline: 8px; }
+  body.na #rv-list .rv-btns [data-short] .rv-btn-long { display: none; }
+  body.na #rv-list .rv-btns [data-short]::after { content: "✎ " attr(data-short); }
+  body.na #rv-list .rv-mockups img { width: 150px; height: 180px; }
+  body.na #rv-list .rv-link .btn, body.na #rv-list .rv-file, body.na #rv-list .rv-shopedit .btn, body.na #rv-list .rv-box > .btn, body.na #rv-list .rv-link input { min-height: 44px; }
+  body.na.rv-open:has(#tab-review:not([hidden])) { overflow: hidden; }
+  /* All orders: the toolbar in two lines; each order a short card */
+  body.na #order-filters .of-card { grid-template-columns: 1fr; }
+  body.na #order-filters .of-bar { grid-column: 1; grid-row: auto; flex-wrap: nowrap; }
+  body.na #order-filters .of-bar > * { flex: 1 1 0; min-width: 0; }
+  body.na #order-filters .of-bar label { display: none; }
+  body.na #order-filters .of-chips { flex-wrap: nowrap; overflow-x: auto; min-width: 0; scrollbar-width: none; }
+  body.na #tab-orders .pay-line .btn { min-height: 44px; flex: 1 1 100%; }
+  body.na #tab-orders table.orders tr.order-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; padding: 12px; }
+  body.na #tab-orders table.orders tr.order-row > td { padding: 0; width: auto; border: 0; }
+  body.na #tab-orders table.orders tr.order-row > td[data-label]::before { display: none; }
+  body.na #tab-orders table.orders tr.order-row > td.oc-order { grid-area: 1 / 1 / auto / span 2; }
+  body.na #tab-orders table.orders tr.order-row > td.oc-customer { grid-area: 2 / 1 / auto / span 2; }
+  body.na #tab-orders table.orders tr.order-row > td.oc-items { grid-area: 3 / 1; }
+  body.na #tab-orders table.orders tr.order-row > td.oc-total { grid-area: 3 / 2; align-self: center; font-weight: 800; font-size: 16px; }
+  body.na #tab-orders table.orders tr.order-row:not(:has(> .oc-total)) > td.oc-items { grid-column: 1 / -1; }
+  body.na #tab-orders table.orders tr.order-row > td.oc-state { grid-area: 4 / 1 / auto / span 2; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; text-align: start; }
+  body.na #tab-orders table.orders td .order-state { margin: 0; }
+  body.na #tab-orders table.orders tr.order-row > td.oc-order strong { font-size: 16px; }
+  body.na #tab-orders table.orders tr.order-row > td.oc-order > .muted:first-of-type { display: inline; margin-inline-start: 8px; }
+  body.na #tab-orders .ship-toggle { min-height: 44px; }
+}
+
+/* The work plan (Management, 30 Nov): parts × steps, each box a job of its own. */
+body.na .plan-card h3 { margin: 0; }
+body.na .plan-card .plan-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 10px; }
+body.na .plan-card .plan-tools { margin-inline-start: auto; display: flex; gap: 6px; }
+body.na .plan-card .plan-start { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+body.na .plan-grid { display: grid; grid-template-columns: minmax(110px, .7fr) repeat(var(--parts), minmax(0, 1fr)); gap: 8px; }
+body.na .plan-grid .plan-h { font-size: 13.5px; } body.na .plan-grid .plan-h small, body.na .plan-grid .plan-step small { display: block; color: var(--ink-2); font-weight: 400; }
+body.na .plan-grid .plan-step { border: 1px dashed var(--line); border-radius: 10px; padding: 8px; font-size: 13.5px; background: #fafbfc; }
+body.na .plan-cell { border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff; font-size: 13.5px; min-width: 0; }
+body.na .plan-cell .plan-state { margin: 4px 0; } body.na .plan-cell .plan-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+body.na .plan-cell.done { border-color: #9bd3a8; background: #f6fcf7; } body.na .plan-cell.away { border-color: #9cc0f0; }
+body.na .plan-cell.next { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft, #fff0eb); } body.na .plan-cell.wait { opacity: .65; }
+body.na .plan-cell.back { border-color: #e0b44c; }
+body.na .pill.plan-ok { background: #e6f4ea; color: #1e6b34; } body.na .pill.plan-next { background: #fff4d6; color: #8a5a00; }
+body.na .plan-send { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; } body.na .plan-send h4 { margin: 0 0 6px; }
+body.na .plan-alldone { margin: 10px 0 0; }
+dialog.plan-dlg { width: min(720px, calc(100vw - 24px)); }
+dialog.plan-dlg fieldset { border: 1px solid var(--line); border-radius: 12px; margin: 0 0 12px; padding: 10px 12px; }
+dialog.plan-dlg .plan-ed-step { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-bottom: 8px; }
+dialog.plan-dlg .plan-ed-sides { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+dialog.plan-dlg .plan-ed-table { overflow-x: auto; }
+dialog.plan-dlg .plan-ed-row { display: grid; grid-template-columns: minmax(100px, 1.4fr) 48px repeat(var(--n, 2), minmax(64px, 1fr)) 40px; gap: 6px; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); font-size: 14px; }
+dialog.plan-dlg .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+dialog.plan-dlg .plan-ed-step label { display: inline-flex; width: auto; margin: 0; }
+dialog.plan-dlg .plan-ed-step select { min-height: 44px; }
+dialog.plan-dlg label.check-chip { display: inline-flex; align-items: center; gap: 6px; width: auto; min-height: 40px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; white-space: nowrap; }
+dialog.plan-dlg input[type=checkbox] { width: 18px; height: 18px; min-height: 0; margin: 0; flex: none; }
+dialog.plan-dlg .plan-ed-row.head { border-top: 0; color: var(--ink-2); font-size: 13px; }
+dialog.plan-dlg .plan-ed-row input { width: 100%; min-height: 40px; text-align: center; font-weight: 700; }
+dialog.plan-dlg .plan-ed-row .ok { color: #2b8a3e; } dialog.plan-dlg .plan-ed-row .bad { color: #c92a2a; }
+@media (max-width: 700px) { body.na .plan-grid { grid-template-columns: 1fr; } body.na .plan-grid > div:first-child { display: none; } }
+/* #123 2.4: on a phone the send form's channel and file chips are 44 px to tap; the customer's day under the date. */
+@media (max-width: 999px) {
+  .na-panel .send-panel .check-chip, .na-panel .send-panel .chip-radio, dialog.plan-dlg label.check-chip { min-height: 44px; }
+}
+.send-panel .send-custday { display: block; margin-top: 4px; }
+.send-panel .notice.warn { border-color: #e7a59a; background: #fff3f0; color: #8a2312; }
+/* #123 3.1 / #118: each plan box says its part and step (needed where the grid stacks, on a phone). */
+.plan-cell .plan-cell-tag { display: block; color: var(--muted, #6b7280); font-size: 12px; margin-bottom: 2px; }
+@media (min-width: 1000px) { .plan-cell .plan-cell-tag { display: none; } }
+/* #121: on a phone the split table scrolls inside its own box (a fieldset grows to fit its content by default, so the
+   rows ran off the screen where nothing could reach them). */
+dialog.plan-dlg fieldset { min-width: 0; }
+dialog.plan-dlg .plan-ed-table { max-width: 100%; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row { min-width: max-content; }
+dialog.plan-dlg .plan-ed-parts .row { flex-wrap: wrap; }
+
+/* A product code (#136): Latin digits, left to right, in a small grey chip. */
+.ord-sku { font: 600 12.5px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; direction: ltr; unicode-bidi: isolate; background: #eef1f6; color: #2b3140; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
+
+/* #121 (QA, 1 Dec): the split table is one grid (the heading and every line share its columns), so each part's box
+   sits under its own heading; the boxes are about four digits wide; the line's name stays in view while the parts
+   scroll sideways on a phone. */
+dialog.plan-dlg .plan-ed-table { display: grid; grid-template-columns: minmax(7em, max-content) minmax(3em, max-content) repeat(var(--n, 2), minmax(4.8em, max-content)) minmax(2.6em, max-content); gap: 0 8px; align-items: stretch; overflow-x: auto; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row { display: contents; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row > * { display: flex; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); min-width: 0; font-size: 14px; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row.head > * { border-top: 0; color: var(--ink-2); font-size: 13px; white-space: nowrap; gap: 4px; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row > :first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--card, #fff); padding-inline-end: 6px; }
+dialog.plan-dlg .plan-ed-table .plan-ed-row input { width: 4.8em; max-width: none; }
+/* #140: the product codes on the job card. */
+.na-job-sku { margin: 8px 0 0; font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+
+/* «مين يطبع كل منتج»: several printers / workshops per product (#143, the approved pictures). */
+#house-map .pr-lead { background: #f3f4f7; border-radius: 12px; padding: 10px 14px; font-size: 14px; line-height: 1.8; margin: 0 0 12px; }
+#house-map .pr-bar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+#house-map .pr-q { flex: 1 1 220px; min-height: 44px; }
+#house-map .pr-c { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+#house-map .pr-bulk .btn, #house-map .pr-bulk .link-btn, #house-map .pr-form .btn, #house-map .pr-form select { min-height: 44px; }
+#house-map .pr-warn-chip { background: #fff4d6; border-color: #f0d58a; color: #8a5a00; }
+#house-map .pr-warn-chip.on { background: #8a5a00; color: #fff; border-color: #8a5a00; }
+#house-map .pr-bulk { background: #fff8e6; border: 1px solid #f3d9a4; border-radius: 12px; padding: 8px 12px; margin-bottom: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 14px; }
+#house-map .pr-list { background: #fff; border: 1px solid var(--line, #e3e6ec); border-radius: 14px; }
+#house-map .pr-row { display: grid; grid-template-columns: auto 56px minmax(150px, 210px) 1fr; gap: 10px; align-items: center; padding: 10px 14px; border-top: 1px solid #f0f1f4; }
+#house-map .pr-row:first-child { border-top: 0; }
+#house-map .pr-row.sel { background: #fbfcff; }
+#house-map .pr-c input { width: 18px; height: 18px; }
+#house-map .pr-pic { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; background: #eef1f6; display: block; }
+#house-map .pr-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+#house-map .pr-n a { color: inherit; text-decoration: none; }
+#house-map .pr-n a:hover b { text-decoration: underline; }
+#house-map .pr-n small { display: block; color: #6b7280; font-size: 12.5px; }
+#house-map .pr-n small a { color: #2563eb; }
+#house-map .pr-l { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#house-map .pr-p { display: inline-flex; align-items: center; border: 1px solid #d5d9e1; border-radius: 12px; background: #fff; }
+#house-map .pr-p-main { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; font: inherit; font-size: 13.5px; padding: 6px 4px 6px 10px; padding-inline: 10px 4px; cursor: pointer; color: inherit; min-height: 44px; }
+#house-map .pr-p-main[disabled] { cursor: default; }
+#house-map .pr-k { background: #eef1f6; border-radius: 6px; padding: 1px 7px; font-size: 12px; font-weight: 600; }
+#house-map .pr-x { border: 0; background: none; color: #9aa0ab; padding: 6px 12px; min-height: 44px; min-width: 44px; cursor: pointer; font: inherit; }
+#house-map .pr-x:hover { color: #b42318; }
+#house-map .pr-add { border: 1px dashed #b9bfcb; background: none; border-radius: 12px; padding: 6px 10px; font: inherit; font-size: 13px; color: #4a5160; min-height: 44px; cursor: pointer; }
+#house-map .pr-warn { background: #fde2e1; color: #b42318; border-radius: 10px; padding: 5px 10px; font-size: 13px; font-weight: 600; }
+#house-map .pr-form { grid-column: 1 / -1; border: 1px solid #d5d9e1; border-radius: 14px; padding: 12px 14px; background: #fff; box-shadow: 0 8px 24px rgba(16, 24, 40, .08); margin: 4px 0 6px; max-width: 520px; }
+#house-map .pr-bulk + .pr-form { margin: 0 0 10px; }
+#house-map .pr-form h4 { margin: 0 0 6px; }
+#house-map .pr-lbl { display: block; font-weight: 700; font-size: 13px; margin: 8px 0 4px; }
+#house-map .pr-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+#house-map .pr-kinds .check-chip { min-height: 44px; } /* (#340 F3 b4: the finish ticks too; 44 px to tap) */
+@media (max-width: 700px) {
+  #house-map .pr-row { grid-template-columns: auto 48px 1fr; }
+  #house-map .pr-pic { width: 48px; height: 48px; }
+  #house-map .pr-l { grid-column: 1 / -1; }
+}
+/* Folded by group (#158, Management 2 Dec 2026): «محتاجين مطبعة أو ورشة» first, then a line per group that opens. */
+#house-map .pr-fold-note { margin: -2px 0 12px; font-size: 13.5px; color: #6b7280; }
+#house-map .pr-need { background: #fff8e6; border: 1px solid #f3d9a4; border-radius: 14px; padding: 10px 10px 6px; margin-bottom: 16px; }
+#house-map .pr-need-h { margin: 2px 4px 10px; font-size: 16px; font-weight: 800; color: #8a5a00; }
+#house-map .pr-need .pr-list { border-color: #f0dfb5; }
+#house-map .pr-more { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 700; color: var(--accent, #ca3d1a); cursor: pointer; margin-top: 4px; }
+#house-map .pr-more:hover { text-decoration: underline; }
+#house-map .pr-groups-h { margin: 0 4px 8px; font-size: 14px; font-weight: 700; color: #4a5160; }
+#house-map .pr-grp { background: #fff; border: 1px solid var(--line, #e3e6ec); border-radius: 14px; margin-bottom: 8px; overflow: hidden; }
+#house-map .pr-grp > summary { list-style: none; display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 14px; font-size: 16px; cursor: pointer; }
+#house-map .pr-grp > summary::-webkit-details-marker { display: none; }
+#house-map .pr-grp > summary:focus-visible { outline: 2px solid var(--accent, #ca3d1a); outline-offset: -2px; border-radius: 14px; }
+#house-map .pr-chev { width: 20px; height: 20px; flex: none; color: #6b7280; transition: transform .15s; }
+html[dir=rtl] #house-map .pr-chev { transform: scaleX(-1); }
+#house-map .pr-grp[open] .pr-chev, html[dir=rtl] #house-map .pr-grp[open] .pr-chev { transform: rotate(90deg); }
+#house-map .pr-g-t { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 8px; min-width: 0; }
+#house-map .pr-g-name { font-weight: 800; }
+#house-map .pr-g-n { color: #6b7280; }
+#house-map .pr-g-st { margin-inline-start: auto; font-size: 14px; font-weight: 700; border-radius: 10px; padding: 4px 10px; }
+#house-map .pr-g-st.ok { background: #e3f6ea; color: #15803d; }
+#house-map .pr-g-st.warn { background: #fff4d6; color: #8a5a00; border: 1px solid #f0d58a; }
+#house-map .pr-grp[open] > summary { border-bottom: 1px solid #f0f1f4; background: #fafbfc; }
+#house-map .pr-grp .pr-list { border: 0; border-radius: 0; }
+#house-map .pr-grp .pr-list:empty { display: none; }
+@media (max-width: 700px) {
+  /* (On a phone the state goes under the group's name, lined up with it.) */
+  #house-map .pr-need { padding: 8px 5px 4px; }
+  #house-map .pr-grp > summary { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 4px 8px; }
+  #house-map .pr-g-st { grid-column: 2; justify-self: start; margin-inline-start: 0; }
+}
+
+/* The send panel's comparison (#143): the product's printers / workshops for this kind of work, side by side. */
+.send-panel .sc-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.send-panel .sc { display: flex; gap: 8px; border: 1.5px solid #d5d9e1; border-radius: 14px; padding: 10px 12px; cursor: pointer; background: #fff; }
+.send-panel .sc:has(input:checked) { border-color: #171a21; box-shadow: 0 0 0 2px #171a21 inset; }
+.send-panel .sc input[type=radio] { width: 18px; height: 18px; margin-top: 3px; flex: none; }
+.send-panel .sc-h { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.send-panel .sc-g { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+.send-panel .sc-g small { display: block; color: #6b7280; font-size: 12px; }
+.send-panel .sc-g b { font-size: 15px; }
+.send-panel .sc-g i { display: block; font-style: normal; color: #9aa0ab; font-size: 11.5px; }
+.send-panel .sc-t { font-size: 11.5px; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: #eceef3; color: #4a5160; }
+.send-panel .sc-t.g { background: #e6f4ea; color: #1e6b34; }
+.send-panel .sc-t.a { background: #fff4d6; color: #8a5a00; }
+
+/* #251 (owner, 4 Dec 2026): a job row's plain lines under its name (two tags at most beside it). */
+.queue-row .job-lines { display: grid; gap: 2px; margin-top: 4px; }
+.queue-row .job-lines .jl { line-height: 1.55; overflow-wrap: anywhere; }
+.queue-row .job-lines .jl-where { color: var(--ink-2); }
+.queue-row .job-lines .jl-late { color: var(--bad, #c62828); font-weight: 700; }
+.queue-row .job-lines .link-btn { display: inline-flex; align-items: center; min-height: 28px; padding: 0; font-weight: 700; }
+.queue-row .job-lines .ord-tag.is-complete { color: var(--ok, #138a4a); font-weight: 700; }
+.queue-row .job-lines .jl-redo { color: var(--tone-warn-ink, #6b4a00); font-weight: 700; } /* (#347: #b26b00 was 4.2:1 on white, under the 4.5:1 text keeps) */
+/* (Plain words in the line, not tags: the gift, the pieces, the sample, imported.) */
+.queue-row .job-lines :is(.gift-tag, .qty-pieces, .sample-pill, .import-pill, .proc-tag, .house-step, .house-days, .house-sample) { display: inline; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; font-weight: inherit; white-space: normal; }
+.queue-row .job-lines .gift-tag { color: #9f2f12; font-weight: 700; }
+/* (A link inside a sentence of the line, the order number or the printer's name: 24 px, the inline exception of WCAG
+   2.5.8, so the line keeps its own height; the buttons below stay 44.) */
+body.na #tab-queue .queue-row .job-lines .link-btn { min-height: 24px; }
+@media (max-width: 999px) { body.na #tab-queue .queue-row .job-lines .jl { line-height: 1.45; } body.na #tab-queue .queue-row .job-lines .jl-late { font-weight: 600; } }
+
+/* ---- #286: several pieces ticked in «مستني يتبعت» and sent together (cards 4, 21, 23) ---- */
+body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax(0, 1fr) auto; }
+.q-tick { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: 0; cursor: pointer; }
+.q-tick > input { width: 22px; height: 22px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+.q-pickbar { justify-content: flex-start; padding-inline: 4px; z-index: 5; }
+.q-pickbar[hidden] { display: none; }
+.q-pickbar .q-pick-n { margin-inline-end: auto; font-weight: 700; white-space: nowrap; }
+.na-panel-pick [data-pick-done] { display: grid; gap: 10px; }
+.na-panel-pick [data-pick-done] .row { display: flex; flex-wrap: wrap; gap: 10px; }
+.q-pick-row { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+.q-pick-row img { width: 44px; height: 52px; object-fit: cover; border-radius: 6px; background: #f1f3f6; }
+.q-pick-row b, .q-pick-row small { display: block; }
+.q-pick-files + .q-pick-files { margin-top: 10px; }
+.q-pick-fh { margin: 0 0 4px; font-size: 14px; font-weight: 600; }
+/* #286 S1: one group per order: «POD-1029، قطعة واحدة» then its express tag or its customer's day, on its own line. */
+.q-pick-order + .q-pick-order { margin-top: 10px; }
+.q-pick-order .q-pick-day { display: block; }
+.q-pick-order .q-pick-day .na-tag { font-size: 13px; font-weight: 700; }
+.q-pick-form { border: 0; margin: 0; padding: 0; min-width: 0; }
+@media (max-width: 999px) {
+  body.na #tab-queue .queue-row.has-tick { grid-template-columns: 44px auto minmax(0, 1fr); }
+}
+
+/* #316: an order's refund lines take the whole width of their row (they were squeezed into the gap between «إلغاء
+   الطلب» and «سجّل استرجاع فلوس», 39 px on a phone, words broken mid-word); the buttons sit on their own line. */
+.ord-refunds { flex: 1 1 100%; min-width: 0; margin: 0; padding-inline-start: 18px; overflow-wrap: break-word; word-break: normal; }
+.ord-refunds li { margin: 2px 0; }
+
+/* #282 re-check of 2ad8f8a: on a phone the bar's buttons stay on one line each (44 px, as drawn): the count above them
+   when the three don't fit side by side. */
+.q-pickbar { flex-wrap: wrap; row-gap: 6px; }
+.q-pickbar .btn { white-space: nowrap; }
+@media (max-width: 999px) {
+  .q-pickbar .q-pick-n { flex: 1 1 100%; }
+  .q-pickbar .btn { flex: 1 1 0; min-height: 44px; padding-inline: 10px; }
+}
+/* The rows' buttons in «مستني يتبعت»: the dashboard's focus ring (2 px accent, offset 2), as the tick beside them. */
+body.na #tab-queue .queue-row .btn:focus-visible, body.na #tab-queue .queue-row .link-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; } /* (#282 re-test: the order number's link too) */
+
+/* #329 (Management's yes, 5 Dec 2026). R2: the single panel says why it opened alone. (R3a's held button went with
+   #286 S1: pieces of several orders are sent together.) */
+.na-job-head .na-pick-alone { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; }
+
+/* #352: the files a printer / workshop takes (laser and CNC), on its form. */
+.house-takes { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin: 0; padding: 0; border: 0; min-width: 0; }
+.house-takes legend { width: 100%; padding: 0; margin-bottom: 4px; font-weight: 600; font-size: 13px; }
+/* (Each chip is the box to tap, 44 px on a phone: the real tick box covers it, see-through; a drawn box shows it.) */
+.house-takes .check-chip { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; min-width: 44px; padding: 6px 14px; padding-inline-start: 38px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; }
+#house-form .house-takes .check-chip input { position: absolute; inset: -1px; width: calc(100% + 2px); height: calc(100% + 2px); margin: 0; opacity: 0; cursor: pointer; }
+.house-takes .check-chip::before { content: ''; position: absolute; inset-inline-start: 12px; top: 50%; width: 18px; height: 18px; margin-top: -9px; border: 2px solid #9aa1ad; border-radius: 4px; background: #fff; }
+.house-takes .check-chip:has(input:checked) { border-color: #171a21; background: #f4f5f7; }
+.house-takes .check-chip:has(input:checked)::before { background: #171a21 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E") center / 14px no-repeat; border-color: #171a21; }
+.house-takes .check-chip:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* #370: after a send on a phone, the message «اتفتح واتساب برسالة…» takes its own full line under the buttons, and
+   «افتح واتساب تاني» stays on one line. */
+@media (max-width: 600px) {
+  .send-panel .send-msg { flex-basis: 100%; }
+  .send-panel .send-msg .btn, .send-panel .send-msg a.btn { white-space: nowrap; }
+}
+
+/* #340 F3: the order of work and the finish files on the job card (`ol.pass-lines`: number, finish mark, name, an end slot). */
+.fin-order { margin: 10px 0 6px; }
+.pass-lines { list-style: none; margin: 4px 0 0; padding: 0; }
+.pass-lines > li { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 6px 8px; padding: 6px 0; border-top: 1px solid var(--line, #e5e7eb); }
+.pass-lines > li:first-child { border-top: 0; }
+.pass-lines .pl-n { flex: 0 0 auto; min-width: 1.6em; font-variant-numeric: tabular-nums; font-weight: 700; }
+.pass-lines .finish-mark { flex: 0 0 auto; margin-top: .2em; }
+.pass-lines .pl-body { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pass-lines .pl-acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.pass-lines .pl-acts .btn { min-height: 44px; }
+.na-sku.is-file { overflow-wrap: anywhere; word-break: normal; unicode-bidi: isolate; text-align: start; font-size: .85em; }
+
+/* #340 F3 (part g): the check when it comes back, first in the job card's body: plain lines and one row per pass with its mask. */
+.fin-check h3 { margin: 0 0 8px; }
+.fin-check-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 14px; }
+.fin-check-pass { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 10px; align-items: center; }
+.fin-check-pass .pl-body { display: grid; gap: 2px; min-width: 0; }
+.pass-thumb { width: 52px; height: 52px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; overflow: hidden; display: grid; place-items: center; cursor: zoom-in; }
+.pass-thumb img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.fin-check .link-btn { margin-top: 8px; min-height: 44px; }
+
+/* #340 F3 (part b point 8, part g point 5): «المشكلة في إيه؟», a `checks` field in the dashboard's question dialog. The shop's own
+   chips hide their words at 820 px and under (styles.css: `.check-chip span`), so these ones show them again. 44 px to tap. */
+dialog.ask-form .ask-checks { border: 0; padding: 0; margin: 0 0 10px; }
+dialog.ask-form .ask-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+dialog.ask-form label.check-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; }
+dialog.ask-form label.check-chip span, #house-map label.check-chip span { display: inline; }
+label.check-chip:focus-within { outline: 2px solid var(--brand, #2563eb); outline-offset: 2px; }
