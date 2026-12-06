@@ -92,6 +92,12 @@ test('the finish price list: kept per maker, checked, the colour line wins over 
     const d = await s.make({ productId: 'letterhead', color: 'white', size: '1000', sides: { front: SIDE, 'fin-spotuv-front': { parts: 1 }, 'fin-hotfoil-gold-front': { parts: 1 }, 'fin-hotfoil-silver-front': { parts: 1 }, 'fin-raisedgloss-front': { parts: 1 } } });
     const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
     const o = await (await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total })).json();
+    // The send panel's card for this maker: printing + finishes, the pass with no price, the days its list adds.
+    const kinds = (await admin(s.base, `/api/admin/items/${o.items[0].id}/printers`)).json.kinds;
+    assert.strictEqual((await admin(s.base, '/api/admin/product-printers/letterhead', 'PUT', { printers: [{ houseId: h.id, kinds }] })).status, 200);
+    const card = (await admin(s.base, `/api/admin/items/${o.items[0].id}/printers`)).json.choices.find((c) => c.id === h.id);
+    assert.deepStrictEqual(card.fin, { cost: { print: 1200, finishes: 1950 }, missing: ['raisedgloss'], days: 2 });
+    assert.strictEqual(card.price, 3150);
     const sent = await admin(s.base, `/api/admin/items/${o.items[0].id}/send`, 'POST', { houseId: h.id, channel: 'whatsapp', formats: ['pdf'], due: day(5) });
     assert.strictEqual(sent.status, 200, JSON.stringify(sent.json));
     const acc = (await admin(s.base, `/api/admin/parties/h-${h.id}`)).json;

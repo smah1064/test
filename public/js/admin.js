@@ -1298,8 +1298,13 @@
       ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? POD.plural('pr.s.onTimeOf', c.timed) : '')}
       ${cell(t('pr.s.last'), esc(c.lastAt ? day(String(c.lastAt).slice(0, 10)) : t('pr.s.never')))}
     </div>`;
+    // (#340 F3, part a point 4: an item with finishes: «طباعة … + تشطيبات …», then the passes with no price in its list, in the
+    // warning ink, and the days its finish prices add.)
+    const f = c.fin;
+    const passWord = (p) => { const k = String(p).split('-'); return `${t(`fin.hp.m.${k[0]}`) === `fin.hp.m.${k[0]}` ? k[0] : t(`fin.hp.m.${k[0]}`)}${k[1] ? ` ${t(`fin.fp.foil.${k[1]}`)}` : ''}`; };
+    const finLine = f && !c.all ? `${f.cost ? `<div class="small" data-sc-split>${esc(f.cost.print === null ? t('pr.s.priceFin') : t('pr.s.priceSplit', { print: POD.money(f.cost.print), fin: POD.money(f.cost.finishes) }))}</div>` : ''}${(f.missing || []).length ? `<div class="small" style="color:var(--warn)" data-sc-noprice>${esc(t('pr.s.noPricePass', { list: f.missing.map(passWord).join(POD.lang === 'ar' ? '، ' : '; ') }))}</div>` : ''}${f.days ? `<div class="small muted" data-sc-days>${esc(countWord('send.finDays', f.days))}</div>` : ''}` : '';
     return `<label class="sc" data-send-card="${esc(c.id)}"><input type="radio" name="${esc(name)}" ${attr} value="${esc(c.id)}"${on ? ' checked' : ''}>
-      <div class="sc-b"><div class="sc-h"><b>${esc(isolate(c.name))}</b>${tags}</div>${facts}</div></label>`;
+      <div class="sc-b"><div class="sc-h"><b>${esc(isolate(c.name))}</b>${tags}</div>${facts}${finLine}</div></label>`;
   }
   /** The send form, for the item as a whole or for one job of its work plan (a key of its own: item~job). */
   function sendPanel(item, job = null) {

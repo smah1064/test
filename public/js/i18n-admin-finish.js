@@ -29,4 +29,11 @@ Object.assign(window.POD_STRINGS, {
   'send.unit.fin.two': ['2 finish files', 'ملفين تشطيب'],
   'send.unit.fin.few': ['{n} finish files', '{n} ملفات تشطيب'],
   'send.unit.fin.many': ['{n} finish files', '{n} ملف تشطيب'],
+  'pr.s.priceSplit': ['printing {print} + finishes {fin}', 'طباعة {print} + تشطيبات {fin}'],
+  'pr.s.priceFin': ['finishes only', 'تشطيبات بس'],
+  'pr.s.noPricePass': ['No price in their list for: {list}', 'مفيش سعر في قايمتها لـ: {list}'],
+  'send.finDays.one': ['Their list adds 1 working day for the finishes', 'قايمة أسعارها بتزوّد يوم شغل واحد للتشطيبات'],
+  'send.finDays.two': ['Their list adds 2 working days for the finishes', 'قايمة أسعارها بتزوّد يومين شغل للتشطيبات'],
+  'send.finDays.few': ['Their list adds {n} working days for the finishes', 'قايمة أسعارها بتزوّد {n} أيام شغل للتشطيبات'],
+  'send.finDays.many': ['Their list adds {n} working days for the finishes', 'قايمة أسعارها بتزوّد {n} يوم شغل للتشطيبات'],
 });

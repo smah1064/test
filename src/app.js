@@ -13058,7 +13058,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const choices = can.map((x) => ({ x, h: findHouse(x.houseId) })).filter((c) => c.h).map(({ x, h }) => {
       const r = rec[h.id] || {};
       const cost = jobListCost(item, h.id, plan, job, step);
-      return { id: h.id, name: h.name, price: cost.priced ? cost.amount : null, ...(cost.unit ? { unitPrice: cost.unit, pieces: cost.pieces } : {}), out: r.out || 0, onTime: r.timed ? Math.round((r.onTime / r.timed) * 100) : null, timed: r.timed || 0, lastAt: r.lastAt || null, kinds: x.kinds || [] };
+      // (#340 F3, part a point 4: an item with finishes: printing + finishes, the passes with no price in its list, the days its
+      // finish prices add; the sum stands for the card's price.)
+      const fin = finishWork.passesOf(item).length ? finishCharge(item, h.id, step) : null;
+      const finOnly = fin && finishOnlySend(item, step);
+      const priceNow = fin ? ((finOnly || cost.priced) ? finance.round2((finOnly ? 0 : cost.amount) + fin.total) : null) : cost.priced ? cost.amount : null;
+      return { id: h.id, name: h.name, price: priceNow, ...(cost.unit && !fin ? { unitPrice: cost.unit, pieces: cost.pieces } : {}), ...(fin ? { fin: { cost: { print: finOnly ? null : cost.priced ? cost.amount : null, finishes: fin.total }, missing: fin.missing, days: fin.days } } : {}), out: r.out || 0, onTime: r.timed ? Math.round((r.onTime / r.timed) * 100) : null, timed: r.timed || 0, lastAt: r.lastAt || null, kinds: x.kinds || [] }; // (fin.cost: hidden from roles that see no amounts)
     });
     const others = printers.listOf(store.db, item.productId).filter((x) => !can.includes(x)).map((x) => ({ id: x.houseId, name: (findHouse(x.houseId) || {}).name || '', kinds: x.kinds })).filter((x) => x.name);
     res.json({ kinds, choices, others, orderNumber: order.number });
@@ -13355,14 +13360,16 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const lines = passes.map((pass) => {
       let amount = 0;
       let priced = true;
+      let days = 0;
       for (const l of packLines) {
         const got = finance.finishPriceFor(store.db, houseId, { productId: item.productId, sizeId: l.size && (l.size.id || l.size) }, pass);
         if (!got) { priced = false; continue; }
         amount += got.amount * (Number(l.qty) || 1);
+        days = Math.max(days, got.days || 0);
       }
-      return { pass, amount: finance.round2(amount), priced };
+      return { pass, amount: finance.round2(amount), priced, ...(days ? { days } : {}) };
     });
-    return { lines, total: finance.round2(lines.reduce((n, l) => n + l.amount, 0)), missing: lines.filter((l) => !l.priced).map((l) => l.pass) };
+    return { lines: lines.map(({ days, ...l }) => l), total: finance.round2(lines.reduce((n, l) => n + l.amount, 0)), missing: lines.filter((l) => !l.priced).map((l) => l.pass), days: lines.reduce((n, l) => Math.max(n, l.days || 0), 0) };
   }
   /**
    * #373 (Management, 6 Dec 2026): the next steps of a job's part sent with it to the same place, done there and back with
