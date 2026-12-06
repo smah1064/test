@@ -20,3 +20,10 @@ Each yes covers that one thing only.
   between the size lines in Arabic).
 - Chief of staff's note: our own #337 note counts a names list as «من أصل ٦٠ قطعة» in the check band
   (`handoff-r2-1.md`, point 7 of its list). Same family; to look at when #382 is built.
+
+## Question 63: asked 6 Dec 2026, 13:29 Cairo time; answered 13:30 Cairo time
+
+Asked: "May I add both to #382 as one comment?" (the photo-prints line on the same sheet: «قطعة» where the site says
+«نسخة», and a Latin comma between the size lines in Arabic). His words: **"63 yes"**.
+
+Done at 13:32 Cairo time: one comment on #382 (the link is in the handover note).
