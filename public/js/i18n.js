@@ -995,6 +995,19 @@ window.POD_STRINGS = {
   'finish.paperAsk.yes': ['Change the paper anyway', 'غيّر الورق برضه'], // ed:
   'finish.photo': ['Photos can\'t take a finish. Use a logo with a transparent background, or a shape.', 'الصور مش بتاخد تشطيبات. استخدم لوجو بخلفية شفافة أو شكل.'], // ed:
   'finish.pick': ['Finish for {name}', 'تشطيب {name}'], // ed:
+  // (#340 F6a, Part 5 and Part 14: the list «التشطيبات في تصميمك», the meter's sentences per finish. `finish.meter.warn.gloss` is for the two clear
+  // glosses, `finish.meter.warn` for the foils: the old `gloss.meter.*` words say «الكروت» and «لمعة», which are neither on sheets nor on foils.)
+  'finish.list': ['Finishes on your design', 'التشطيبات في تصميمك'], // ed:
+  'finish.meter': ['{finish} covers {pct}% of the {side}', '{finish} على {pct}٪ من {side}'], // ed:
+  'finish.meter.busy': ['{finish} covers — of the {side}', '{finish} على — من {side}'], // ed:
+  'finish.meter.stop': ['Too much {finish}. It must be under {pct}% to go on.', '{finish} كتير أوي. لازم أقل من {pct}٪ عشان تكمّل.'], // ed:
+  'finish.meter.stopTag': ['Too much', 'كتير أوي'], // ed:
+  'finish.meter.warn': ['A lot of {finish} on the {side}. Use less so it comes out well.', '{finish} كتير على {side}. قلّل عشان يطلع مظبوط.'], // ed:
+  'finish.meter.warn.gloss': ['A lot of {finish}: the copies can stick together. Use less.', '{finish} كتير: النسخ ممكن تلزق في بعض. قلّل منها.'], // ed:
+  'finish.meter.warnTag': ['A lot', 'كتير'], // ed:
+  'finish.removeAll': ['Remove from every part', 'شيله من كل الأجزاء'], // ed:
+  'finish.removedAll': ['We removed {finish} from {parts}.', 'شيلنا {finish} من {parts}.'], // ed:
+  'finish.total': ['Total', 'الإجمالي'], // ed:
   'finish.tag.max': ['Limit reached', 'وصلت للحد'], // ed:
   'finish.tag.not': ['Not with {finish}', 'مش مع {finish}'], // ed:
   'finish.tag.paper.cream': ['Not on cream', 'مش على كريمي'], // ed:
