@@ -1,0 +1,285 @@
+# UX spec: which products each ready design applies to (#350)
+
+Task 2026-12-06-design-applies-to. Inputs: `source-issue-350.md` (his 8 answers, 5 Dec), `owner-answers.md` (51 A, 52 yes, 53 A),
+`study.md`, `questions.md`. Draw Arabic at 360 first; only screen 1 has a 1366 twin. Every number marked **[real]** was computed from the
+shop's own data on the local copy (starter designs, `src/library.js` and `src/products.js` as they are today, no customer data);
+**[sum]** adds up by hand. Words in `«…»` Arabic, “…” English. Role names only: Catalogue («المنتجات والتصميمات»), Management («الإدارة»).
+
+## 1. Users and goals
+- **Catalogue** does this daily, on a phone first: set where a design shows, quickly, for one design or many. Their change waits in «الموافقات».
+- **Management** does the same (goes live at once) and approves Catalogue's changes: wants to see what a card really changes, and the warnings.
+- **The customer** (screen 13 only) sees only designs on products and colours that are allowed, and a clear line if something in the cart no longer is.
+- Nobody else (Operations, Finance, Marketing, Warehouse) has these screens: they have no library access (`roles.js`).
+- The biggest case: 731 designs, 34 categories (design subjects), 69 products that take designs in 8 product groups, a category of 64 to 67 designs.
+
+## 2. The rules (numbered, each testable)
+
+**What a design's product list is**
+1. A design **follows** its categories. Its list = (union of its categories' lists + products added by hand) minus products removed by hand.
+2. A category's list starts as today's code table (`FITS`: list, `cats`, `not`). From day one it is data that Catalogue and Management edit (screen 8).
+3. **Several categories** (answer 4): the design shows under each and gets the union. The first one is the main one: it decides the product the design is pictured on (first product of the main category's `shownOn`, else the T-shirt, else the first on).
+4. A design remembers **only its own differences**, per product (added by hand / removed by hand). Everything else keeps following the categories when their lists change (answer 1). «رجّعه لقائمة القسم» deletes all of that design's product differences (not its colours).
+5. A removal by hand beats every category. An addition by hand beats the automatic checks and the text-only switch.
+6. **Automatic checks** (shape, colour, name lists: the library's `fitsShape`, `fitsColour`, `hasNameFields`) never remove a product silently any more: a product that fails shows **greyed with its reasons**, starts off, and can be turned on after one warning (answer 3). A product turned on stays on even if the checks change later; it carries the tag «شغّال رغم التحذير».
+7. **Products that take no general designs (52)** never appear in an ordinary design's list. They appear only as candidates for an exact-shape design (rule 9).
+8. **Text-only switch** (answer 53 A): the switch removes only products nobody ticked. A product added by hand always shows. A product that comes from a category and is cut by the switch shows the tag «مخفي بسبب إعداد العرض» and a tick turns it into "added by hand" (it then shows).
+9. **Exact-shape designs** (answers 5 and 52): the 223 starter-pack designs with their own list that are not licensed (183 laser, CNC, UV, lantern; 40 others: 5x7 cards, mouse pads, business cards, letterhead, folder, envelopes, banner, cap, polo…) **[real]**, and any design made by the laser / vector upload. Their list is their own and never follows a category. **Candidates** = products with the same making way (`process`, shown with the `pm.proc.*` words) whose shape passes the same shape test, plus the design's own product(s). Any other product is not shown at all. Greyed reasons still apply inside the candidates. Their categories can change (for finding them in the shop) without changing their products.
+10. **Own-list designs that are not exact-shape** (the 13 licensed ones, and zip-uploaded designs on the live shop): the list is the design's own and does **not** follow its category (day one stays as it is); the screen says so and offers «خليه يتبع القسم» (not for licensed: their category has no list).
+11. **Licensed designs** (answer 6): not locked. Any product that takes general designs can be turned on. A product outside the collection's product list (`COLLECTIONS[...].products`, 12 products today) carries the warning «برّه قائمة الترخيص» **in addition to** any shape or colour reason. The other licence rules stay (official art unchanged, © lines, draft until Management says "publish"; the design page still offers only name and age).
+12. **Colours** (answer 7): per design and per product, optional. Default = every colour (as today). A limit is a list of at least one colour; unticking all colours means unticking the product. A product's limit is dropped when the product is unticked. The colour check offers a suggestion (one tap), never applies it alone. Sizes are never limited.
+13. **A design on no product** (all unticked, or a category list empty): it leaves the shop (list, design page, editor picker, search) and the dashboard shows «مش ظاهر على الموقع» / «مش على أي منتج» (existing `rd.st.none`, `rd.f.none`). Saving it that way asks once (`da.x.noProducts`).
+14. **A manager-made product** (it has a base product) follows its base's designs as today. Its product screen says so (`da.pr.follows`). Detaching it is **not** in this build (open point 4).
+15. **Day one changes nothing** for customers: category lists = today's `FITS`; the 57 designs with `alsoProducts` / `notProducts` **[real]** get them as hand differences; own lists stay own (rules 9 and 10); the licensed category's list is empty (each licensed design keeps its own product).
+
+**Who and how it is approved**
+16. Catalogue and Management may change a design's products, categories and colours, a category's list, a product's categories and designs, and many designs at once. No other role.
+17. **Management:** goes live at once, toast with «تراجع» (`rd.undo`). **Catalogue:** one save = **one request = one card** in «الموافقات» (all or nothing); nothing changes until Management approves. Three kinds: one design, many designs, one category. A product's side (screen 9) is saved as a category change plus design changes in **one** request.
+18. The request is kept as sent and run again unchanged on approval (as every catalogue change today). The card shows the effect **counted when it is sent**; when Management opens it and it is no longer true, the existing «اتغير بعد ما الطلب ده اتبعت» mark (`apv.changedSince`) shows.
+19. While a Catalogue request on a design waits, that design's screen is read-only for the person who asked, with the banner `rd.tagWaitTeam` and «اسحب الطلب» (`apv.withdraw`). Management is never blocked.
+20. Existing limits stay: 50 waiting requests per person (`tooManyMine`), the same request pressed twice is one, a bulk may hold up to 2000 designs. The new routes need bigger body limits than today's 1 KB (builders).
+
+**What the server refuses** (words in section 5.10)
+21. Saving a design from a ready design (`library` mark) on a product that is not in its list: `designNotOnProduct` (409). On a colour not allowed: `designNotOnColour` (409). Adding a product to an exact-shape design that is not a candidate: `designLocked` (400). A product that takes only its own designs for an ordinary design: `productTakesOwnOnly` (400). A colour list with none left: `colourNeeded` (400). A change based on an older state: `designChanged` (409). Unknown design or product: `notFound`. Not allowed: `noPermission`. Too many waiting: `tooManyMine`.
+22. The server recomputes the list; the screen's greying is advice, the server never trusts the client's idea of a reason. A product turned on after a warning is accepted (rule 6); one that is not a candidate (rule 9) is not.
+23. Placed orders never change (answer 51 A). Carts and saved designs are checked again (rule 25).
+
+**What the shop does** (every place; `POD.designFor` is the one client function four pages share and now also takes the colour)
+24. Offers a design only where it is allowed: product page's ready-design grid and its «designed» photo (`product.js:70, 174`); `/designs` product filter (`designs.js:85`); the design page's product switcher (`design.js:78`) and its colour dots (only allowed colours, never greyed); the editor's ready-design picker and search (`editor.js:2197, 2911`) and, while a ready design is on the canvas, the editor's colour choice; search "designs to try" (`site-search.js:334`); the dashboard filters and counts. A design on no product is not listed. **The design page no longer falls back to every ordinary product** (`design.js:79`).
+25. **Checkout re-check (51 A):** every cart item and saved design made from a ready design (`fromLibrary`) is checked again when the cart or checkout opens and when paying. An item that is no longer allowed gets the existing badge «مش متاح للطلب دلوقتي» (`cart.blocked`), a reason line and a button «غيّر المنتج» (or «غيّر اللون»); it cannot be paid until changed or removed; the other items can (`checkout.blocked*`). Orders already placed are untouched.
+26. An old link `?product=…` to a product a design is no longer on shows a calm line (`da.c.notOn`) and the products it is on.
+
+## 3. Journeys
+**J1 Per design.** 1 List → tile «⋯» → «المنتجات…» (also «المنتجات…» in the bigger picture). 2 Screen 1 opens full screen; phone Back closes it (asks if there are unsaved changes). 3 Open a group, tick or untick products or the whole group; greyed ones ask once (screen 2). 4 Optional: «الألوان» of a ticked product (screen 5); «غيّر الأقسام» (screen 6). 5 The bar shows the number of changes; «احفظ» (Management) or «ابعت للموافقة» (Catalogue); a summary sheet lists what changes (screen 6b) before the first save. 6 Management: toast «اتحفظ ✓» with «تراجع»; Catalogue: «اتبعت للموافقة ✓», banner and tile tag. 7 Way back: «سيب التغييرات», Back, close. 8 Entry also from «اليوم» approvals link and from search (the design opens in the list first, then step 1).
+**J2 Per category.** 1 List, with a category chosen in the filter, shows `da.e.subjectLine`; or the row «شوف منتجات كل قسم» under the chips. 2 Screen 8: 34 categories with counts → one category. 3 Tick or untick products (same groups as screen 1; each shows how many designs it would change). 4 Summary sheet: "changes 22 designs, 2 stay (why), 40 have their own list". 5 Save as in J1.
+**J3 Per product.** 1 «المنتجات» → a product's «⋯» → «تصميماته الجاهزة» (or the list with a product filter: `da.e.productLine`). 2 Screen 9: its categories with "n of m", a switch each; «ضيف تصميم»; designs with a list of their own. 3 Switching a category on shows how many designs join and how many stay off (don't fit). 4 Save as in J1. Products that take only their own designs show one line and nothing else.
+**J4 Many at once.** 1 Tick tiles (or «علّم على الكل») → the bottom bar → «المنتجات…». 2 Screen 10 sheet: «ضيف» / «شيل» / «الأقسام»; pick products. 3 The summary updates as you pick. 4 «ضيف على ٧ تصميم» / «ابعت للموافقة»; the list shows the result and the ticks stay for another action.
+**Biggest case.** 731 designs selected → one request of about 731 ids, one card with counts and a list opened on demand (first 30, then «كمان»). 69 products on a phone: eight folded groups, never one flat list; a group of 18 (للأعمال) scrolls inside the page, not inside the group; colours open only inside a ticked product. A category of 67 designs: the effect sheet shows counts first, design names only on tap.
+
+## 4. Screens (360, Arabic first)
+Common: one main column, 16 px sides, tap targets ≥ 44 px, nothing sideways. Product rows are a tick + name (+ tag + reason lines). A tick is a button with `aria-pressed`; a greyed row is **not** `disabled` (it must be tappable to be warned) but looks lighter and always carries ⚠ and its words; meaning is never colour alone. The sticky bar sits above the phone's bottom bar. Product-group headers are the existing category names.
+
+### S1 Design screen (ordinary design) — sample `sq-not-lazy`
+Top to bottom: **Header** back arrow, name (`dir=auto`), state pill (`rd.st.live`). **Identity**: small picture of the design on its pictured product, code line (`rd.code`), «القسم: جمل مضحكة» with chips for several categories (screen 6) and «غيّر الأقسام». **Summary** `da.d.on` («معروض على ٢٦ منتج من ٦٩»). **Tools row**: product search «دوّر على منتج», switch «المعروضة بس». **Eight folded groups**; header = group name, «٨ من ١٣» (`da.d.groupOf`), group tick (tri-state with a dash; the ticks skip greyed rows), chevron. First group closed on open; groups holding the tags stay as the person left them. **Rows** inside a group: tick, product name, tag (`da.tag.*`), reason lines when greyed, and for a ticked product with more than one colour a line «الألوان: كلها (٧)» (opens S5). **Footer**: «رجّعه لقائمة القسم» only when the design has differences. **Sticky bar**: «٣ تغييرات» + «احفظ» / «ابعت للموافقة» + «سيب التغييرات».
+Actions: tick, group tick, search, open colours, subjects, back-to-category (asks, `da.d.backAsk`), save, discard.
+States (words only): **loading** `rd.loading` with the header already shown; **partly loaded** (list ready, one picture not): the picture shows `rd.picCant`; **error on open** «مقدرناش نفتح التصميم ده. جرّب تاني.» (`da.x.openFail`); **save failing** `da.x.fail`, nothing lost; **offline** `da.x.offline`; **stale** `da.x.stale`; **waiting for approval** banner (rule 19), ticks read-only, bar replaced by «اسحب الطلب»; **no permission** the screen is not reachable (the tile has no «المنتجات…»); **design deleted or paused**: allowed, the pill says so; **no product** `da.x.noProducts` line under the summary; **text-only design hit by the switch**: tag «مخفي بسبب إعداد العرض» (rule 8); **own list** notice with «خليه يتبع القسم» (rule 10); **exact-shape**: screen 3; **empty search** `rd.none`.
+Numbers: 8 groups; ملابس 8/13, المنزل 9/14, إكسسوارات 4/5, أدوات مكتبية 2/3, مناسبات 0/11, المدرسة 3/4, للأعمال 0/18, صور 0/1 **[real, sum 26 / 69]**. Picture's moment: three unsaved changes: + «كارت تهنئة», + «كروت بوستال وكروت شكر», − «مج سحري» → «معروض على ٢٧ منتج من ٦٩» (26 + 2 − 1 **[sum]**), bar «٣ تغييرات»; «مناسبات ٢ من ١١» and «المنزل ٨ من ١٤» **[sum]** (the magic mug is in المنزل; the greeting and post cards in مناسبات).
+
+### S2 A group with greyed products and the one-time warning
+Group «للأعمال» open, 18 rows: 3 greyed, 15 plain off **[real]**. Greyed rows (sample): «ظروف شركات DL», «كوبونات هدايا (جيفت فاوتشر)», «بانر فليكس بحلقات», each «⚠ شكلها مش مناسب للمنتج ده». A greyed row in another group: «ماوس باد كبير (ديسك مات)» (إكسسوارات), «فواصل كتب» (أدوات مكتبية), «كروت أسامي المعازيم (ستاند)» (مناسبات): six greyed in all **[real]**. Tapping «بانر فليكس بحلقات» opens a bottom sheet: title `da.w.title`, product name, the reasons as lines (each with ⚠), buttons «شغّله برضه» (primary) / «سيبه مقفول». After yes the row is ticked, tag «شغّال رغم التحذير», reasons stay under it, the bar count +1 (→ «٤ تغييرات» if started from S1's three). A second warning is asked again for each product (never remembered). The group tick never turns a greyed row on. A colour reason uses `up.why.inkClash`; a names reason `da.why.names`. Several reasons = several lines. States in words: **warning on the phone Back**: closes the sheet only; **a licensed design**: the licence line joins (S4).
+
+### S3 Exact-shape design — sample `cnc2-panel-alhamdulillah` («لوحة طولية: الحمد لله باسم العيلة», category «عبارات إسلامية», aspect 0.5)
+Header and identity as S1. **Notice card** (`da.d.lock`): «التصميم ده مرسوم لشكل واحد: تقدر تغيّر منتجاته بس بين المنتجات اللي بنفس طريقة الصنع (حفر وقص CNC) وشكلها مناسب.» **Flat list, no groups**: «لوحة كاليجرافي طولية خشب» ticked, tag «منتجه الأساسي»; «لوحة كاليجرافي خشب طبقات» and «علّاقة باب مدوّرة بالاسم» offered (unticked) **[real]**. Footer line `da.d.lockHidden`: «٦ منتجات CNC تانية شكلها مختلف: مش معروضة.» (9 CNC products − 1 own − 2 offered = 6 **[sum]**). No «رجّعه لقائمة القسم» (not applicable). Summary: «معروض على منتج واحد من ٣».
+Colours per product as S1 (4 wood colours each, **[real]**). States in words: **no other candidate** (e.g. a pen design, aspect 7): the list shows the own product only and `da.d.lockNone` «مفيش منتج تاني بنفس الشكل وطريقة الصنع.»; **unticking the only product** asks once (rule 13); **a candidate that fails the colour check** is greyed as S2; the rest as S1.
+
+### S4 Licensed design — sample `lic-sm-invitation` («دعوة عيد ميلاد سبايدر مان», category «عيد ميلاد سبايدر مان (مرخّص)», own product «كروت دعوة»)
+As S1 plus: **draft banner** (`dp.licensed.draft`, existing) while the collection is a draft; **licence card** `da.d.licence` («الترخيص بيغطي منتجات معينة. أي منتج برّها بتتحط عليه علامة «برّه قائمة الترخيص»، والإدارة بتشوفها وهي بتوافق.»). The category has no list: «كروت دعوة» is "added by hand" (own list notice rule 10 not shown for licensed; instead the licence card). Rows (sample, the groups are the same eight): «كروت دعوة» ticked; «مج سيراميك» (in the licence list, shape fits) plain off with no warning; «تيشيرت كلاسيك» off with one line «⚠ برّه قائمة الترخيص»; «ماوس باد كبير (ديسك مات)» off with **two** lines «⚠ شكلها مش مناسب للمنتج ده» and «⚠ برّه قائمة الترخيص» **[real: aspect 0.71; the desk mat's ratio 3.19 is outside 0.5 to 2.25]**. Turning one on: the S2 sheet with the licence sentence `da.w.licence` on top, in the same style as other reasons but first. Summary on save lists "outside the licence list: 1" in the sheet and on the approval card. The 52 products that take no general designs are not offered (rule 7, open point 1). A licensed design in a Catalogue request: nothing else differs. States in words as S1.
+
+### S5 Colours of one product (bottom sheet over S1) — sample «تيشيرت كلاسيك» for `sq-not-lazy`
+Title `da.col.title`; hint line «التصميم ده اتعمل على أبيض.»; **suggestion line**: for this design all 7 colours suit it (`da.col.allFine`), so no suggestion button; rows: swatch + name + tick: أبيض, أسود, رمادي, كحلي, أحمر, أخضر غامق, بيج **[real]**; toggle «كل الألوان» on top (on = no limit). Picture's moment: four ticked (أبيض, أسود, رمادي, كحلي), line «٤ من ٧» (`da.d.colours`), «تمام» closes. Never fewer than one: unticking the last shows `da.col.min` and keeps it. Rows have a swatch **and** a name; a sold-out colour (stock) is still listed as a colour. Another design shows the suggestion: `ce-18-kebert` on «هودي» (6 colours): «مقترح: أسود، كحلي، نبيتي، زيتي» (4 dark of 6 **[real]**) and «استخدم الألوان المقترحة». States in words: **product with one colour** (mug, deskmat): the line is not shown; **loading** none (local); **error** at save as S1.
+
+### S6 Categories of a design, and the summary before saving — sample `sq-not-lazy`, from the saved state
+**6a sheet «أقسام التصميم»:** chips «جمل مضحكة (الأساسي)»; «ضيف قسم» opens a searchable list of the other 33 categories (with their design counts); picking «تحفيز» adds a chip with × (aria-label «شيل قسم تحفيز»). A live line `da.sb.effect`: «بالقسم ده هيبقى على ٣٢ منتج بدل ٢٦: كارت تهنئة، بلاك أكريليك للصور، لوحة كانفاس (طولية)، لوحة كانفاس (عرضية)، كروت بوستال وكروت شكر، نتيجة مكتب (ستاند)» (+6 **[real]**). The main one can be changed (tap a chip → «خليه الأساسي»). Removing the last category: refused `da.sb.last`.
+**6b summary sheet** (shown before every save, from S1, S8, S9, S10; one screen): title `da.sum.title`; sections only when non-empty: **اتضاف (٢)** names; **اتشال (١)**; **الألوان** «تيشيرت كلاسيك: ٤ من ٧»; **الأقسام**; **تحذيرات** (greyed ones turned on, licence); result line «من ٢٦ لـ٢٧ منتج»; buttons «احفظ» / «ابعت للموافقة» and «ارجع». For Catalogue the line `rd.askTeam` sits above the button. Nothing hidden: more than 6 names fold behind «كمان».
+
+### S7 After saving
+Management: back on S1 with no bar, toast `da.ok.saved` («اتحفظ ✓: اتضاف ٢ واتشال ١») and «تراجع» (`rd.undo`, 10 seconds; undone toast `rd.undone`). Catalogue: banner (rule 19) «تعديلك مستني موافقة الإدارة»; toast `da.ok.sent` «اتبعت للموافقة ✓»; the tile in the list gets `rd.tagWaitTeam`. States in words: **same request again** the existing "already waiting" answer → «الطلب ده مستني فعلًا»; **too many waiting** `tooManyMine`; **someone approved meanwhile** the banner goes and the screen reloads.
+
+### S8 Categories: list and one category — sample «رمضان» (64 designs)
+**List:** title `da.sj.title`, one line `da.sj.intro`, search, 34 rows (name, «٦٤ تصميم»), no groups. The licensed category shows «التصميمات المرخّصة قايمتها لوحدها.» and no list. **One category:** header with name and counts; **three count lines** (rd.n words): «١٣ تصميم بتتبع القايمة دي», «١١ تصميم ليها تعديلاتها لوحدها», «٤٠ تصميم قايمتها لوحدها (مش هتتأثر)» (13 + 11 + 40 = 64 **[real]**); the same eight product groups (27 products ticked of the 69, all 27 takers **[real]**); each row shows after a change how many designs it moves («هيظهر على ٢٢ تصميم»); sticky bar; summary 6b. Sample change: add «نتيجة مكتب (ستاند)»: «بتتغيّر ٢٢ تصميم، و٢ مش هيتغيّروا: «مش هتبان على ألوانه» (`up.why.inkClash`)» (the 2 are `fa-ram-neon-nights`, `fa-ram-shahr-el-kheir`; 12 of 13 followers and 10 of 11 with own changes change **[real]**). The list becomes 28 products **[sum]**. «شوف التصميمات اللي هتتأثر» opens the first 30 names. States in words: **a removal** counts the designs that have it from the category, and designs that added it by hand keep it; **empty category list** `da.sj.empty` «القسم ده مفيهوش منتجات: تصميماته مش هتظهر على أي منتج.» with confirm; **Catalogue** as S7; **error / stale / offline** as S1.
+
+### S9 A product's side — sample «مج سيراميك» (`mug`)
+Entry from «المنتجات». Header: product name, `da.pr.title`. **Counts:** «٣٩٧ تصميم جاهز معروض» **[real]**. **Categories section** `da.pr.sub`: 34 rows, each name, «٥٠ من ٥٤» style count (designs on the mug of the category's designs, e.g. جمل مضحكة ٥٠ من ٥٤, رمضان ٢٢ من ٦٤ because 40 have their own lists, كورة ١٨ من ٢٠ **[real]**) and a switch: on = the category's list includes the mug. 33 of 34 on; «أطفال» off **[real]**. Switching «أطفال» on: line «هينضم ١٥ تصميم. ١ مش مناسب وهيفضل مقفول: ضيفه من التصميم نفسه.» (16 follow it: 15 + 1 **[real]**). **By hand section** `da.pr.byHand`: «تصميمات قايمتها لوحدها (٥)»: 4 designs of «تحفيز» and 1 licensed **[real]**, each opens S1/S3/S4; «ضيف تصميم»: a search that ticks designs (greyed ones show their reasons as in S2; locked designs are not offered). Sticky bar, summary 6b. States in words: **a product that takes only its own designs** (e.g. «لوحة كاليجرافي طولية خشب»): one line `da.pr.noGeneral`, no list; **manager-made product** `da.pr.follows`; **empty** (product on no category): `da.pr.empty`; **many designs** (the T-shirt: 475) the by-hand list shows 30 then «كمان».
+
+### S10 Many at once — 12 ticked designs
+Sample selection **[real]**: 4 «كورة» (`kora-hayaty`, `captain`, `goooal`, `number-10`), 4 «أصحاب» (`ev-el-shella`, `ev-sa7by-akhoya`, `ev-bff-best`, `ev-bff-friends`), 3 «جمل مضحكة» (`mesh-fady`, `coffee-first`, `sleep-best`), 1 exact-shape (`cnc2-panel-alhamdulillah`). The bar's new button «المنتجات…» opens a bottom sheet (full height on 360). **Top:** `da.b.title` «منتجات ١٢ تصميم», three tabs «ضيف» / «شيل» / «الأقسام». **Body:** the product groups (the S1 component; here a tick means "include in this action"), search. **Summary card** (live, sticks above the button): for «ضيف: لوحة كانفاس (طولية)»: «هيتغيّر: ٧ تصميم» · «عندهم أصلًا: ٤ تصميم» (the 4 «كورة») · «اتخطّى: تصميم واحد (مرسوم لشكل واحد)» · «مش مناسب (هيفضل مقفول): ٠» (4 + 7 + 1 = 12 **[sum]**). A row with 0 is not shown. **Button** `da.b.go.add` «ضيف على ٧ تصميم» / «ابعت للموافقة». A second sample in words: adding «ماوس باد كبير» shows «مش مناسب (هيفضل مقفول): ١١» and a switch `da.b.force` «ضيفه عليهم كمان، مع التحذير» (off by default; on = the 11 are added with the shape warning recorded in the card). The «الأقسام» tab adds or removes a category for all; removing a category's effect is counted the same way. States in words: **nothing picked** button disabled with `da.b.pickFirst`; **all skipped** «كل التصميمات دي مرسومة لشكل واحد: مفيش حاجة هتتغير.»; **731 selected** works, the summary counts only; **a request over the limit** is split nowhere: refused with `da.x.tooMany` (2000); **error / offline / stale** as S1; **result**: the list shows a toast «اتضاف على ٧ تصميم ✓» (Management) or «اتبعت للموافقة ✓» (Catalogue) and the ticks stay.
+
+### S11 The list with the new filters and tags
+New state chips after the existing ones (they scroll sideways as today): «معدّلة ٥٧» (`da.f.adjusted`; the 57 with hand differences **[real]**), «مش على أي منتج ٥٧» (existing `rd.f.none`; 57 with the switch on **[real]**), «تعديلها مستني ١» (`da.f.waiting`; shown only when > 0), «برّه الترخيص ٠» (`da.f.licence`; shown only when > 0). Tiles gain one line «على ٢٦ منتج» (`rd.p.*`) and, when they apply, tags «معدّلة», «شكل واحد» (exact-shape) and `rd.tagWaitTeam` / `rd.tagWaitMine`. A chosen category shows the line `da.e.subjectLine` («رمضان: ٦٤ تصميم. عدّل منتجاته»); a chosen product shows `da.e.productLine` («مج سيراميك: ٣٩٧ تصميم. عدّل تصميماته»). The product filter's right edge is cut at 360 today (study): the new row must not repeat that. States in words: **empty filter** `rd.none` + `rd.clear`; **waiting chip for Management** counts requests on designs.
+
+### S12 «الموافقات» cards (Management's view; Catalogue sees its own with «اسحب الطلب»)
+Same card as today (who, role, when, summary, small table, note field, «وافق» / «ارفض»). **Kind A one design:** summary «منتجات تصميم جاهز: جمل مضحكة…» (name); table rows **التصميم** «مش كسلان…»; **اتضاف (٢)** كارت تهنئة، كروت بوستال وكروت شكر; **اتشال (١)** مج سحري; **النتيجة** «من ٢٦ لـ٢٧ منتج». **Kind B many:** **التصميمات** «١٢ تصميم» (names behind «كمان»); **اتضاف** لوحة كانفاس (طولية); **النتيجة** «هيتغيّر ٧، عندهم أصلًا ٤، اتخطّى ١». **Kind C category:** **القسم** رمضان; **اتضاف** نتيجة مكتب (ستاند); **النتيجة** «بتتغيّر ٢٢ تصميم، ٢ مش هيتغيّروا». **Warnings row** (when any): «⚠ شغّال رغم التحذير: بانر فليكس بحلقات (الشكل)»; «⚠ برّه قائمة الترخيص: ماوس باد كبير» with the licence line first and strongest. Colours row: «ألوان: تيشيرت كلاسيك ٤ من ٧». States in words: **changedSince** the existing mark; **already decided** `approvalDecidedBy`; **withdrawn** `approvalWithdrawn`; **failed on approval** the existing failed state with its reason.
+
+### S13 Customer side (360, Arabic) — sample `sq-not-lazy` after the mug is switched off
+**13a design page:** product switcher shows only allowed products; colour dots only allowed colours (4 on the T-shirt after S5), no greyed dots. **13b old link** to the mug: the line `da.c.notOn` above the switcher and the first allowed product selected. **13c cart:** the item keeps its picture and name; badge «مش متاح للطلب دلوقتي» (`cart.blocked`); reason line `da.c.cartReason`; buttons «غيّر المنتج» (opens the design page for that design) and «شيله» (`cart.remove`); checkout shows `checkout.blocked*` and a «وريني» (`checkout.blockedGo`). **13d colour:** reason `da.c.colourReason`, «غيّر اللون». **13e saved designs:** the card shows the same badge and `da.c.savedReason`. States in words: **no product left** `dp.noProducts` (existing); **a paid order** shows nothing new; **English** the same lines; **offline** the existing offline page.
+
+### S14 1366 twin of S1
+The design screen opens as a wide panel over the list (not a new page; Esc and × close). Left column (about 360 px): picture, name, code, categories, summary, «رجّعه لقائمة القسم». Right: search, then the eight groups **open together in two columns**, each row single-line with tag and reasons on the same row where they fit. The sticky bar is the panel's bottom edge. Colours open as a popover next to the row. Dialogs (S2, S5, S6b) are centred, 480 px.
+
+## 5. The words
+Prefix `da.` is new: **checked, no key starts with `da.` today** (`public/js/i18n*.js`, `src/i18n.js`). Reused keys are named. English quotes “…”, Arabic «…». Counts in four forms use the existing `rd.n.*` (designs) and `rd.p.*` (products) and only the new ones below.
+
+**5.1 Reused as they are:** `rd.n.*`, `rd.p.*`, `rd.more` («+{n} كمان»), `rd.category` («القسم»), `rd.allCats`, `rd.product`, `rd.close`, `rd.loading`, `rd.saving`, `rd.picCant`, `rd.none`, `rd.clear`, `rd.f.none`, `rd.st.live/paused/none`, `rd.code`, `rd.pickAll`, `rd.picked`, `rd.unpick`, `rd.undo`, `rd.undone`, `rd.askTeam`, `rd.teamLine`, `rd.tagWaitMine`, `rd.tagWaitTeam`, `rd.settingName`, `apv.withdraw`, `apv.changedSince`, `apv.approve`, `apv.reject`, `up.why.inkClash`, `pm.proc.*`, `dp.licensed.draft`, `dp.noProducts`, `cart.blocked`, `cart.remove`, `checkout.blocked*`, `checkout.blockedGo`, server `tooManyMine`, `approvalDecidedBy`, `approvalWithdrawn`, `noPermission`, `notFound`.
+
+**5.2 Design screen (S1 to S3, S7)**
+| key | English | Arabic |
+|---|---|---|
+| da.d.edit | Products… | المنتجات… |
+| da.d.title | Products for this design | المنتجات اللي التصميم ده عليها |
+| da.d.subjects | Categories | الأقسام |
+| da.d.main | main | الأساسي |
+| da.d.makeMain | Make it the main one | خليه الأساسي |
+| da.d.change | Change categories | غيّر الأقسام |
+| da.d.on | On {what} out of {total} | معروض على {what} من {total} |
+| da.d.search | Find a product | دوّر على منتج |
+| da.d.onlyOn | Only the ones it is on | المعروضة بس |
+| da.d.groupOf | {a} of {b} | {a} من {b} |
+| da.d.groupTick | Tick the whole group: {name} | علّم على المجموعة كلها: {name} |
+| da.tag.subject | From the category | من القسم |
+| da.tag.added | Added by hand | اتضاف يدوي |
+| da.tag.removed | Removed by hand | اتشال يدوي |
+| da.tag.forced | On despite the warning | شغّال رغم التحذير |
+| da.tag.hidden | Hidden by the display setting | مخفي بسبب إعداد العرض |
+| da.tag.own | Its own product | منتجه الأساسي |
+| da.d.coloursAll | Colours: all ({n}) | الألوان: كلها ({n}) |
+| da.d.colours | Colours: {a} of {b} | الألوان: {a} من {b} |
+| da.d.back | Back to the category's list | رجّعه لقائمة القسم |
+| da.d.backAsk | Clear what was added or removed by hand for this design? It will follow its categories again. | تمسح اللي اتضاف واتشال يدوي للتصميم ده؟ هيرجع يتبع أقسامه. |
+| da.d.lock | This design is drawn for one shape. You can change its products only among those made the same way ({way}) with a shape that suits it. | التصميم ده مرسوم لشكل واحد: تقدر تغيّر منتجاته بس بين اللي بنفس طريقة الصنع ({way}) وشكلها مناسب. |
+| da.d.lockHidden | {what} other {way} products have a different shape: not offered. | {what} تانية ({way}) شكلها مختلف: مش معروضة. |
+| da.d.lockNone | No other product has the same shape and making way. | مفيش منتج تاني بنفس الشكل وطريقة الصنع. |
+| da.d.ownList | This design keeps a list of its own and does not follow its category. | التصميم ده قايمته لوحده ومش بيتبع القسم. |
+| da.d.follow | Make it follow the category | خليه يتبع القسم |
+| da.d.licence | The licence covers only some products. Any other product is marked “outside the licence list”, and Management sees it when approving. | الترخيص بيغطي منتجات معينة. أي منتج برّاها عليه علامة «برّه قائمة الترخيص»، والإدارة بتشوفها وهي بتوافق. |
+| da.chg.one / two / few / many | 1 change / 2 changes / {n} changes / {n} changes | تغيير واحد / تغييرين / {n} تغييرات / {n} تغيير |
+| da.d.save | Save | احفظ |
+| da.d.send | Send for approval | ابعت للموافقة |
+| da.d.discard | Drop the changes | سيب التغييرات |
+| da.d.leave | Leave without saving? Your changes will be lost. | تخرج من غير حفظ؟ تعديلاتك هتضيع. |
+| da.d.pending | Your change is waiting for Management. You can edit again after they decide, or withdraw it. | تعديلك مستني موافقة الإدارة. تقدر تعدّل تاني بعد ما يقرروا، أو تسحبه. |
+| da.ok.saved | Saved ✓ Added {a}, removed {r} | اتحفظ ✓ اتضاف {a} واتشال {r} |
+| da.ok.sent | Sent for approval ✓ | اتبعت للموافقة ✓ |
+| da.x.noProducts | No product ticked: this design won't show in the shop. Save anyway? | مفيش منتج متعلّم عليه: التصميم ده مش هيظهر على الموقع. تحفظ برضه؟ |
+| da.x.openFail | Couldn't open this design. Try again. | مقدرناش نفتح التصميم ده. جرّب تاني. |
+| da.x.fail | Couldn't save. Nothing changed. Try again. | ماتحفظش. مفيش حاجة اتغيّرت. جرّب تاني. |
+| da.x.offline | No connection. Your changes stay on this screen: try again when it is back. | مفيش نت. تعديلاتك لسه على الشاشة: جرّب تاني لما يرجع. |
+| da.x.stale | Someone changed this design while you were editing. Open it again to see it. | حد غيّر التصميم ده وانت بتعدّل. افتحه تاني تشوفه. |
+| da.x.tooMany | Too many designs at once (the limit is 2,000). | تصميمات كتير مرة واحدة (الحد ٢٠٠٠). |
+
+**5.3 Warnings and colours (S2, S4, S5)**
+| key | English | Arabic |
+|---|---|---|
+| da.why.shape | The shape doesn't suit this product | شكلها مش مناسب للمنتج ده |
+| da.why.names | This design has name fields and this product doesn't take name lists | التصميم ده فيه أسماء من قايمة والمنتج ده مبياخدش قوايم أسماء |
+| da.why.licence | Outside the licence list | برّه قائمة الترخيص |
+| (reused) up.why.inkClash | hard to see on its colours | مش هتبان على ألوانه |
+| da.w.title | Turn it on anyway? | تشغّله رغم كده؟ |
+| da.w.body | {product} has a problem with this design: | {product} فيه مشكلة مع التصميم ده: |
+| da.w.licence | The licence covers only the products on its list. Management will see this when approving. | الترخيص بيغطي المنتجات اللي في قايمته بس. الإدارة هتشوف ده وهي بتوافق. |
+| da.w.yes / da.w.no | Turn on anyway / Leave it off | شغّله برضه / سيبه مقفول |
+| da.col.title | Colours of {product} | ألوان {product} |
+| da.col.hint | This design was made on {colour}. | التصميم ده اتعمل على {colour}. |
+| da.col.all | All colours | كل الألوان |
+| da.col.allFine | Every colour of this product suits the design. | كل ألوان المنتج ده مناسبة للتصميم. |
+| da.col.sugg | Suggested: {list} | مقترح: {list} |
+| da.col.use | Use the suggested colours | استخدم الألوان المقترحة |
+| da.col.min | Keep at least one colour, or turn the product off. | سيب لون واحد على الأقل، أو شيل المنتج. |
+| da.col.done | Done | تمام |
+
+**5.4 Categories and summary (S6)**
+| key | English | Arabic |
+|---|---|---|
+| da.sb.title | Categories of this design | أقسام التصميم |
+| da.sb.add | Add a category | ضيف قسم |
+| da.sb.remove | Remove the category {name} | شيل قسم {name} |
+| da.sb.last | A design needs at least one category. | التصميم لازم يبقى في قسم واحد على الأقل. |
+| da.sb.effect | With this category it is on {b} products instead of {a}: {list} | بالقسم ده هيبقى على {b} منتج بدل {a}: {list} |
+| da.sum.title | This will change | الحاجات اللي هتتغيّر |
+| da.sum.added | Added ({n}) | اتضاف ({n}) |
+| da.sum.removed | Removed ({n}) | اتشال ({n}) |
+| da.sum.colours | Colours | الألوان |
+| da.sum.cats | Categories | الأقسام |
+| da.sum.warn | Warnings | تحذيرات |
+| da.sum.result | From {a} to {b} products | من {a} لـ{b} منتج |
+| da.sum.back | Go back | ارجع |
+
+**5.5 Category screen, product side (S8, S9)**
+| key | English | Arabic |
+|---|---|---|
+| da.sj.title | Products of each category | منتجات كل قسم |
+| da.sj.intro | Pick a category to edit its products. Designs that follow it change with it. | اختار القسم اللي عايز تعدّل منتجاته. التصميمات اللي بتتبعه بتتغيّر معاه. |
+| da.sj.follow | {what} follow this list | {what} بتتبع القايمة دي |
+| da.sj.changed | {what} with changes of their own | {what} ليها تعديلاتها لوحدها |
+| da.sj.own | {what} with a list of their own (not affected) | {what} قايمتها لوحدها (مش هتتأثر) |
+| da.sj.moves | Shows on {what} | هيظهر على {what} |
+| da.sj.effect | Changes {a}; {b} stay as they are: {why} | بتتغيّر {a}، و{b} مش هيتغيّروا: {why} |
+| da.sj.see | See the designs it affects | شوف التصميمات اللي هتتأثر |
+| da.sj.empty | This category has no products: its designs won't show on any product. | القسم ده مفيهوش منتجات: تصميماته مش هتظهر على أي منتج. |
+| da.sj.licensed | Licensed designs keep their own lists. | التصميمات المرخّصة قايمتها لوحدها. |
+| da.pr.title | Ready designs on this product | التصميمات الجاهزة على المنتج ده |
+| da.pr.sub | Categories shown on {product} | الأقسام اللي بتظهر على {product} |
+| da.pr.count | {a} of {b} | {a} من {b} |
+| da.pr.join | {a} designs join. {b} don't fit and stay off: add them one by one from the design. | هينضم {a}. {b} مش مناسبين وهيفضلوا مقفولين: ضيفهم واحد واحد من التصميم نفسه. |
+| da.pr.byHand | Designs with a list of their own ({n}) | تصميمات قايمتها لوحدها ({n}) |
+| da.pr.add | Add a design | ضيف تصميم |
+| da.pr.noGeneral | {product} takes only its own designs. | {product} بياخد تصميماته هو بس. |
+| da.pr.follows | Made from {base}: it shows the same designs. | متعمل من {base}: بيعرض نفس تصميماته. |
+| da.pr.empty | No category shows on this product yet. | مفيش قسم بيظهر على المنتج ده لسه. |
+| da.pr.entry | Ready designs | تصميماته الجاهزة |
+
+**5.6 Many at once, filters, entries (S10, S11)**
+| key | English | Arabic |
+|---|---|---|
+| da.b.bar | Products… | المنتجات… |
+| da.b.title | Products for {what} | منتجات {what} |
+| da.b.add / da.b.remove / da.b.cats | Add / Remove / Categories | ضيف / شيل / الأقسام |
+| da.b.changes | Will change: {what} | هيتغيّر: {what} |
+| da.b.already | Already have it: {what} | عندهم أصلًا: {what} |
+| da.b.skipped | Skipped, drawn for one shape: {what} | اتخطّى، مرسوم لشكل واحد: {what} |
+| da.b.misfit | Don't fit, stay off: {what} | مش مناسب وهيفضل مقفول: {what} |
+| da.b.force | Add to those too, with the warning | ضيفه عليهم كمان، مع التحذير |
+| da.b.go.add | Add to {what} | ضيف على {what} |
+| da.b.go.remove | Remove from {what} | شيل من {what} |
+| da.b.pickFirst | Pick a product first | اختار منتج الأول |
+| da.b.nothing | Nothing will change: these designs are all drawn for one shape. | مفيش حاجة هتتغيّر: التصميمات دي كلها مرسومة لشكل واحد. |
+| da.b.done | Done for {what} ✓ | اتعمل على {what} ✓ |
+| da.f.adjusted | Changed by hand | معدّلة |
+| da.f.waiting | Change waiting | تعديلها مستني |
+| da.f.licence | Outside the licence list | برّه الترخيص |
+| da.t.lock | One shape | شكل واحد |
+| da.t.adjusted | Changed by hand | معدّلة |
+| da.e.subjectLine | {cat}: {what}. Edit its products | {cat}: {what}. عدّل منتجاته |
+| da.e.productLine | {product}: {what}. Edit its designs | {product}: {what}. عدّل تصميماته |
+| da.e.allCats | See the products of every category | شوف منتجات كل قسم |
+
+**5.7 Approvals (S12).** Labels: `da.ap.one` “Products of a ready design” «منتجات تصميم جاهز»; `da.ap.many` “Products of ready designs” «منتجات تصميمات جاهزة»; `da.ap.subject` “Products of a category” «منتجات قسم». Table fields: `da.apf.design` “Design” «التصميم»; `da.apf.designs` “Designs” «التصميمات»; `da.apf.subject` “Category” «القسم»; `da.apf.added` “Added” «اتضاف»; `da.apf.removed` “Removed” «اتشال»; `da.apf.colours` “Colours” «الألوان»; `da.apf.cats` “Categories” «الأقسام»; `da.apf.result` “Result” «النتيجة»; `da.apf.warn` “Warnings” «تحذيرات»; `da.apf.stay` “Stay as they are” «مش هيتغيّروا»; `da.apf.n` “{what}, names below” «{what}، الأسامي تحت».
+**5.8 Customer (S13).** `da.c.notOn` “This design isn't offered on {product}. Pick one of the products below.” «التصميم ده مش معروض على {product}. اختار منتج من اللي تحت.»; `da.c.cartReason` “This design is no longer offered on this product.” «التصميم ده مبقاش معروض على المنتج ده.»; `da.c.colourReason` “This design is no longer offered in this colour on this product.” «التصميم ده مبقاش معروض باللون ده على المنتج ده.»; `da.c.changeProduct` “Change the product” «غيّر المنتج»; `da.c.changeColour` “Change the colour” «غيّر اللون»; `da.c.savedReason` “Your design is kept here. Pick another product to order it.” «تصميمك محفوظ هنا. اختار منتج تاني عشان تطلبه.»
+**5.9 Plurals** (the four forms each): `da.chg` above; `da.sub.one/two/few/many` “1 category / 2 categories / {n} categories / {n} categories” «قسم واحد / قسمين / {n} أقسام / {n} قسم».
+**5.10 Server words** (`src/i18n.js`, new, no clash found): `designNotOnProduct` “This design isn't offered on this product.” «التصميم ده مش معروض على المنتج ده.»; `designNotOnColour` “This design isn't offered in this colour on this product.” «التصميم ده مش معروض باللون ده على المنتج ده.»; `designLocked` “This design is drawn for one shape: it can't go on this product.” «التصميم ده مرسوم لشكل واحد: ما ينفعش يتحط على المنتج ده.»; `productTakesOwnOnly` “This product takes only its own designs.” «المنتج ده بياخد تصميماته هو بس.»; `colourNeeded` “Keep at least one colour, or turn the product off.” «سيب لون واحد على الأقل، أو شيل المنتج.»; `designChanged` “Someone changed this design. Open it again.” «حد غيّر التصميم ده. افتحه تاني.»
+
+## 6. The sample story (one world for all pictures)
+Today's shop, saved state, from the local copy: **`sq-not-lazy`** «مش كسلان، أنا في وضع توفير الطاقة (كسلان)», category «جمل مضحكة» (54 designs; the category's list has 27 products), pictured on «تيشيرت كلاسيك» (white), on **26** of **69** products **[real]**. **6 greyed** (shape): ماوس باد كبير، ظروف شركات DL، كوبونات هدايا، فواصل كتب، بانر فليكس بحلقات، كروت أسامي المعازيم; **37 off** with no problem (not in the category's list) **[real]**; 26 + 6 + 37 = 69 **[sum]**. No colour failures for this design (its artwork has a white copy).
+| Screen | The moment | Numbers on the picture |
+|---|---|---|
+| S1 | Unsaved: + كارت تهنئة, + كروت بوستال وكروت شكر, − مج سحري | معروض على ٢٧ من ٦٩; ٣ تغييرات; groups 8/13 → المنزل ٨ من ١٤, مناسبات ٢ من ١١, others as saved |
+| S2 | Group للأعمال open (0 of 18; 3 greyed); sheet for «بانر فليكس بحلقات» | bar still ٣ تغييرات (٤ after yes) |
+| S3 | `cnc2-panel-alhamdulillah` | ١ من ٣; ٦ تانية مش معروضة |
+| S4 | `lic-sm-invitation` | invitations ticked; mug plain; tshirt 1 reason; desk mat 2 reasons |
+| S5 | S1's design, T-shirt colours | ٤ من ٧ |
+| S6 | Saved state, add «تحفيز» (29-product list) | ٢٦ ← ٣٢ (+٦ named) |
+| S7 | S1's three changes saved | Management «اتضاف ٢ واتشال ١»; Catalogue banner |
+| S8 | «رمضان», add «نتيجة مكتب (ستاند)» | ٦٤ = ١٣ + ١١ + ٤٠; ٢٢ change, ٢ stay; list ٢٧ → ٢٨ |
+| S9 | «مج سيراميك», switch «أطفال» on | ٣٩٧ designs; 33 of 34 categories; +١٥, ١ stays off; ٥ own-list designs |
+| S10 | 12 ticked, add «لوحة كانفاس (طولية)» | ٧ + ٤ + ١ = ١٢ |
+| S11 | Go-live list | معدّلة ٥٧, مش على أي منتج ٥٧, تعديلها مستني ١ (the S7 request), licence 0 hidden |
+| S12 | Three cards: S7's request, S10's bulk, S8's category | counts as above |
+| S13 | `sq-not-lazy` after S7 (the magic mug is off) and S5 (4 colours) | T-shirt colours ٤ من ٧; the magic mug no longer offered; cart item on «مج سحري» blocked |
+| S14 | S1 at 1366 | same as S1 |
+Note for S13: the cart item is the customer's earlier order of this design on «مج سحري» (the product S7 removed); the numbers are those of S1 and S5.
+**How [real] was made:** a script loaded `src/library.js` and `src/products.js` and used `productsFor`, `fitsColour`, `productShape` and `noGeneralDesigns` (shape test copied from `fitsShape`, which is not exported); a "sum" is hand addition.
+
+## 7. The editor's part (goes to the «editor» chat, not the main chat)
+Today the editor adds a ready design from its picker without telling the server which one (only a design opened from its page, `?library=`, carries the mark `library`, `editor.js:387, 9325`). To make rules 21 and 24 hold for the picker: (1) the picker's design is saved with the same `library` mark; (2) the picker and its search use `POD.designFor` with colours; (3) while a marked ready design is on the canvas, the colour choice offers only the allowed colours for that product, and a colour the design isn't allowed in is refused with the words `da.c.colourReason`; (4) opening the editor with a `?library=` for a product the design isn't on shows `da.c.notOn`. A customer's own drawing carries no mark and is never checked. The main chat builds the server check and the shared client function; the editor chat only wires these four points (`// ed:` commit, "Wiring (main chat to review)").
+
+## 8. Open points for the chief of staff (recommendation first)
+1. **Licensed designs on the 52 "own designs only" products** (laser, CNC, UV, books, blanks): his answer 6 says any product. I excluded them: a full-colour Marvel file can't be engraved or cut. **Recommend: exclude, with one line saying why; ask him only if he insists.**
+2. **"Licence list" = the collection's 12 products** (`src/licensed.js`), not each design's one product. **Recommend: yes** (otherwise every product but one would carry the warning).
+3. **Zip-uploaded and editor-published designs** are ordinary (not exact-shape), own-list at first (rule 10). **Recommend: yes**; the builder needs an `exactShape` mark on the 223 starter designs and on laser / vector uploads.
+4. **Detaching a manager-made product** from its base («افصله»): not in this build. **Recommend: later**, only the line says it follows.
+5. **One request for a product's side** (a category change plus design changes) may be long; **recommend** the card shows counts first and names behind «كمان».
+6. **The bulk bar at 360** already has five buttons; the new «المنتجات…» needs the UI designer to keep the bar to two rows. **Recommend** it first, the others after.
+7. **Where the «شوف منتجات كل قسم» entry lives** (under the chips, not a new toolbar button; the toolbar is full at 360): **recommend as written.**
+8. **Rule 19** (read-only while a request waits) is my choice, not his: **recommend keep**, it avoids two cards on one design.
+**New parts for the design system to rule on:** (a) the **tri-state group header with count** (folded group, tick, «٨ من ١٣»); (b) the **product row with tag and reason lines** (tick, tags `من القسم` / `اتضاف يدوي` / `اتشال يدوي` / `شغّال رغم التحذير`, ⚠ reasons; tappable but looking lighter); (c) the **sticky save bar with a change count** (Management and Catalogue variants); (d) the **summary card** with counted rows (changes, already, skipped, misfit); (e) the **colour-choice sheet** (swatch + name + tick). Existing parts reused: bottom sheet, confirm dialog, chips, tile tags, approvals card.
+
+## 9. What I checked in the code
+`src/library.js:251-300, 333-411` (lists, checks, `productsFor`); `src/licensed.js:19-34` (the collection's 12 products); `src/app.js:2490-2498, 2737-2765` (saving a design and `/api/library`; `fromLibrary` at 2537); `src/app.js:9323-9395` (library routes accept only `hidden`, `deleted`); `src/app.js:8900-8915, 8240-8246` and `src/roles.js:266-278` (approvals kept as sent, checked when sent); `public/js/common.js:683` (`designFor`); `design.js:78-79` (fallback); `product.js:70,174`; `designs.js:85`; `editor.js:2197, 2911, 387, 9325`; `admin-library.js:46-86, 730-780`; `i18n-admin-library.js` (all `rd.*`); `i18n.js:2470-2490` (`cart.blocked`, `checkout.blocked*`, `saved.unavailable`, `dp.*`); `i18n-admin-products.js:277-290` (`pm.proc.*`). **Not checked:** the zip review screen walked live; the cart and checkout code (only their words); whether the editor lets a customer change product with a ready design loaded; the live shop's data.

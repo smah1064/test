@@ -49,7 +49,7 @@ Not checked: Context7 (unreachable from here; not needed for this study), the li
 | Products that take designs | **69** in 8 categories (للأعمال 18, المنزل 14, ملابس 13, مناسبات 11, إكسسوارات 5, المدرسة 4, أدوات مكتبية 3, صور 1). **This is the longest tick list a phone must show.** |
 | Designs with **their own fixed list** | **236** (146 laser, 37 CNC / UV / lantern, 53 on ordinary products; 220 of the 236 have exactly one product) |
 | Designs that add or remove products one by one | 35 add (`alsoProducts`), 26 remove (`notProducts`) |
-| Licensed (Marvel) designs | 13, each with its own one-product list, 11 different products |
+| Licensed (Marvel) designs | 13, each with its own one-product list, 12 different products (the collection's licence list) |
 | Subject lists | 12 to 31 products each |
 | Products per design today (without the text-only switch) | median 17, most 34, none with 0 |
 | Designs on **no product** (with the switch on) | 57, all text-only; the switch takes their products away (57 designs are also paused) |
