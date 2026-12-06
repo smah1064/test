@@ -49,3 +49,7 @@ Sample data (names منى، سلمى، كريم، هالة، ياسر, times, te
 2. Missing words above (device/language values, action labels, Management card heading) need keys.
 3. R13: accept two pictures (form, and bar), or do you want a composite?
 Not checked: a real phone's keyboard over the footer, English, dark mode, Context7 (not reachable), Chromium only.
+
+## Round 2 (ruling 5, Management answered 77 A and 78 A)
+- Deletion line: an open report shows `rep.fold.keep` with 90 (the key's own text: «...من وقت ما البلاغ يتقفل», one word more than the sentence in the message); the dated `rpl.deleteOn` shows only on a closed (fixed) report, none is drawn. Heading over the person's words on Management's card is «اللي اتكتب في البلاغ» (`rpl.wrote`, written in the mock, not yet in the spec table).
+- Re-shot: `rb-r12-ar-360`, `rb-r12-ar-360-scrolled`, `rb-r14-ar-1366` (and `rb-sample-shot`, same picture); 3 pictures, 0 problems; the other 21 are unchanged. `checks.md` rows for these three still read "none".
