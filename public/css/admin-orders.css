@@ -438,6 +438,7 @@ dialog.plan-dlg .plan-ed-table .plan-ed-row input { width: 4.8em; max-width: non
 #house-map .pr-form h4 { margin: 0 0 6px; }
 #house-map .pr-lbl { display: block; font-weight: 700; font-size: 13px; margin: 8px 0 4px; }
 #house-map .pr-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+#house-map .pr-kinds .check-chip { min-height: 44px; } /* (#340 F3 b4: the finish ticks too; 44 px to tap) */
 @media (max-width: 700px) {
   #house-map .pr-row { grid-template-columns: auto 48px 1fr; }
   #house-map .pr-pic { width: 48px; height: 48px; }
