@@ -246,6 +246,8 @@ Phase 2 should move the first three.
 | 2 | Open `[DESIGN]` issues for the UI/UX account: the fill-in form (with locks, hints and photo frames), the QR code, and type or paste names | **Yes to all three**; the Research chat can draft them after your OK. *Your answer, 5 Dec: yes. Open as [#342](https://github.com/smah1064/test/issues/342), [#343](https://github.com/smah1064/test/issues/343) and [#344](https://github.com/smah1064/test/issues/344).* |
 | 3 | Send the speed work and the iPhone photo test to the main chat (no picture needed) | **Yes** |
 | 4 | Long names in the form: shrink the letters with a warning, or keep only the first whole words (today's ready-design page) | **Shrink with a warning**. *Your answer, 5 Dec: yes, shrink with a warning (in #342).* |
-| 5 | AI photo styles: a small, capped pilot later, or not at all | **Later, as a pilot**, after you approve a cost estimate |
-| 6 | Ask printers and workshops whether they need printer-specific colour profiles or Pantone colours | **Ask**; build nothing unless they do |
-| 7 | "Pay first, design later" | **Not now** |
+| 5 | AI photo styles: a small, capped pilot later, or not at all | **Later, as a pilot**, after you approve a cost estimate. *Your answer, 6 Dec: not for now; reminder on 13 Dec.* |
+| 6 | Ask printers and workshops whether they need printer-specific colour profiles or Pantone colours | **Ask**; build nothing unless they do. *Your answer, 6 Dec: not for now; reminder on 13 Dec.* |
+| 7 | "Pay first, design later" | **Not now**. *Your answer, 6 Dec: not for now; reminder on 13 Dec.* |
+
+*Ranks 7 to 9 (free one-tap photo looks, your own dates on calendars, a calmer photo-quality mark): your answer, 6 Dec: decide later; reminder on 8 Dec.*
