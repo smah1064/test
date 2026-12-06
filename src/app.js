@@ -77,6 +77,7 @@ const embroidery = require('./embroidery');
 const gloss = require('./gloss'); // ed: #340 (was #306): the server's side of the finish layers lives in src/gloss.js (the switch itself is src/finishes.js)
 // Finishes on letterheads and folders (#340): the passes, prices and refusals; built switched off (FINISHES=on).
 const finishesMod = require('./finishes');
+const finishWork = require('./finish-work'); // (#340 F3: the order of work and the finish files' names)
 // #337: «اعملها تاني» by piece (the customer's pick, Management's, the check's).
 const remakePieces = require('./remake-pieces');
 const remakeTicks = require('./remake-ticks');
@@ -11420,7 +11421,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // ed: <side>-mask.pdf; 'png' (or none) is the mask as stored; anything else is not found. Names end _<PASS> (gloss.fileTag).
     // 'gloss-pdf' on a printed side is not found. // ed: #340: the printer's file
     if (side && gloss.isGlossSide(side)) { // ed: #340: the finish branch
-      const gbase = `${order ? order.number : 'design'}-${design.productId}-${side.on}_${gloss.fileTag(side.pass)}`; // ed: #340: 1047-letterhead-front_HOTFOIL-GOLD
+      const gbase = finishWork.fileBase(order ? order.number : 'design', design, side); // (#340 F3: 1047-letterhead-front_04_RAISEDFOIL-GOLD, the pass's place in the order of work; a folder's outside is `outside`)
       if (!format || format === 'png') return { path: store.designFile(designId, `${sideId}-print.png`), name: `${gbase}.png` }; // ed: raised gloss (#306): the mask as stored
       if (!['gloss-pdf', 'pdf', 'pdf-marks'].includes(format)) throw new HttpError(404, 'notFound'); // ed: raised gloss (#306): no other format of a mask
       const target = store.designFile(designId, `${sideId}-mask.pdf`); // ed: raised gloss (#306): cached next to the original

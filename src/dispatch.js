@@ -18,6 +18,7 @@ const { PRODUCTS } = require('./products');
 const { threadName } = require('./embroidery');
 const calendarGrid = require('./calendar-grid');
 const gloss = require('./gloss'); // ed: raised gloss (#306): the printer's gloss line (gloss.jobText)
+const finishWork = require('./finish-work'); // (#340 F3: the order of work, in place of the one finishes line)
 
 const LINK_DAYS = 30;
 // (The same pattern as src/app.js: an address that can receive mail.)
@@ -422,12 +423,23 @@ function jobLines(order, item, design, lang) {
       : colourSize(item.color, item.size, lang)],
     [t.method, methodName(item, lang)],
     [t.options, optionsText(design, lang)],
-    [t.gloss, gloss.jobText(design, lang, { pick, digits, next: t.next })], // ed: raised gloss (#306): the printer's gloss line, only when the design has gloss sides
+    // (#340 F3: the finishes are told in their own block, finishLines below, in the order of work.)
     [t.mirror, printsMirrored(item) ? t.mirrored : ''],
     [t.threads, threadsText(item, design, lang)],
     ...(sides ? [[t.sides, sides]] : []),
     [t.qty, quantityText(item, lang)],
   ].filter(([, v]) => v);
+}
+
+/**
+ * #340 F3 (the dashboard's build file 4.5): the order of work of an item with finishes, its files' endings, the files' rule, the
+ * edge band and whose foil it is; on the black card, the paper and who brings the card. [] without finishes.
+ */
+function finishLines(item, design, lang) {
+  if (!design || !(design.sides || []).some((sd) => sd && sd.process === 'finish')) return [];
+  const per = (item && item.size && Number(item.size.copies)) || 1;
+  const cards = per * ((item && Number(item.copies)) || 1);
+  return finishWork.messageLines(design, lang, { digits, card: item && item.blanksOurs ? 'ours' : item && item.blanksOurs === false ? 'theirs' : null, cards });
 }
 
 /**
@@ -457,6 +469,7 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     ...(stage ? [`*${t.stage(stage)}*`, ...(stage.names ? [`*${t.names(stage.names)}*`] : []), ''] : []),
     ...(rm.head ? [`*${rm.head}*`] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
+    ...((fl) => (fl.length ? ['', ...fl.map((l, i) => (i === 0 || /^(ترتيب الشغل:|Order of work:)$/.test(l) ? `*${l}*` : l))] : []))(finishLines(item, design, lang)),
     ...(rm.ticks ? [`*${rm.ticks}*`] : []),
     ...(rm.why ? [rm.why] : []),
     ...(rm.free ? [`*${rm.free}*`] : []),
@@ -489,6 +502,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
     ...(p.stage ? [`${t.stage(p.stage)}`, ...(p.stage.names ? [t.names(p.stage.names)] : [])] : []),
     ...((rm) => (rm.head ? [`*${rm.head}*`] : []))(remakeLines(p.item, house, lang)), // (#337 R3: inside its own piece)
     ...jobLines(orderOf(p), p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
+    ...finishLines(p.item, p.design, lang),
     ...((rm) => [...(rm.ticks ? [`*${rm.ticks}*`] : []), ...(rm.why ? [rm.why] : []), ...(rm.free ? [`*${rm.free}*`] : [])])(remakeLines(p.item, house, lang)),
     `*${t.files}:*`,
     ...p.files.map((f) => `• ${f.label}: ${f.url}`),
@@ -550,6 +564,7 @@ ${stage ? `<p style="font-weight:700">${esc(t.stage(stage))}</p>` : ''}
 ${stage && stage.names ? `<p style="font-weight:700">${esc(t.names(stage.names))}</p>` : ''}
 ${rmE.head ? `<p style="font-weight:700">${esc(rmE.head)}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
+${((fl) => (fl.length ? `<p style="margin:0 0 14px">${fl.map((l) => esc(l)).join('<br>')}</p>` : ''))(finishLines(item, design, lang))}
 ${rmE.ticks ? `<p style="font-weight:700">${esc(rmE.ticks)}</p>` : ''}${rmE.why ? `<p>${esc(rmE.why)}</p>` : ''}${rmE.free ? `<p style="font-weight:700">${esc(rmE.free)}</p>` : ''}
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
@@ -562,6 +577,7 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
     ...(stage ? [t.stage(stage), ...(stage.names ? [t.names(stage.names)] : []), ''] : []),
     ...(rmE.head ? [rmE.head] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
+    ...((fl) => (fl.length ? ['', ...fl] : []))(finishLines(item, design, lang)),
     ...(rmE.ticks ? [rmE.ticks] : []), ...(rmE.why ? [rmE.why] : []), ...(rmE.free ? [rmE.free] : []),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,
