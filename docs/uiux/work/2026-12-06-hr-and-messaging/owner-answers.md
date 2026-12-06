@@ -46,3 +46,12 @@ as drawn"):
 - **88 B:** phone notices at any hour; no quiet hours.
 - **89 B:** «اتشافت» under a message in one-to-one chats between team members; Management's reading of others' chats
   leaves no mark.
+
+## 18:32 Cairo, 6 Dec 2026: the model switched, and "finish all the work"
+
+His words: "I will switch the top model to opus 5.5 instead of fable 5.2" (then "Ok. Switched to opus"), and at
+18:32: "Finish all the work. Use sub agents please".
+My reading: carry #384 through to the sheets for his approval (pictures, one final review, the sheets) with the
+helpers doing the work, without stopping to report each step. It does not cover sending anything: the build files
+wait for his yes on the sheets and his separate OK to post. #342 stays parked until he is asked on 9 Dec, as he
+said.
