@@ -38,6 +38,55 @@
    *  side's own pieces and words; one inside a group would be left out of it). */
   function vecSide() { return canvas.getObjects().some((o) => o.vecId || o.vecText); }
   const isText = (o) => o && (o.type === 'i-text' || o.type === 'text' || o.type === 'textbox');
+  // #355 / #352 (Management, 6 Dec 2026: "words only, and turn off curved text on laser designs"): on a side made from a vector
+  // laser design the customer adds words only, in a straight line (the server refuses anything else: vectorWordsOnly). So
+  // there: the picture, shape, art and sticker tools are hidden, a picture that still arrives is refused with the server's
+  // sentence, and words are straightened (curve 0) wherever they land. Nothing changes on a design that isn't a vector one.
+  /** What a vector side may hold: its own pieces and words. */
+  const vecWordOk = (o) => Boolean(o && (isText(o) || o.vecId || o.vecText));
+  /** The red toast for a picture, shape or curved words that can't go on a vector side; always false (nothing was added). */
+  function vecRefuse() { toast(tEd('ed.vecWordsOnly'), 'error'); return false; }
+  /** Words with a curve are straightened (the same as «اعدله»); true when one was changed. */
+  function straightWord(o) {
+    if (!isText(o) || !Number(o.curve)) return false;
+    o.set({ curve: 0 });
+    if (o.initDimensions) o.initDimensions();
+    o.setCoords();
+    o.dirty = true;
+    return true;
+  }
+  /** Every curved word on the side shown, when it is a vector side (no history step of its own: the caller's step holds it). */
+  function straightenVecWords() {
+    if (!vecSide()) return false;
+    let changed = false;
+    canvas.getObjects().forEach((o) => { if (straightWord(o)) changed = true; });
+    if (changed) canvas.requestRenderAll();
+    return changed;
+  }
+  /** The tools that add pictures (photo box, shapes, the Library's art, stickers), the phone's «المزيد» rows for them and the
+   *  AI picture tab are off while the side shown is a vector design; they come back on any other side. */
+  function vecToolsSync() {
+    const vec = vecSide();
+    const up = document.querySelector('.tool[data-flyout="upload"]');
+    if (up) up.hidden = tools().upload === false || vec;
+    for (const k of ['upload', 'shapes', 'library', 'stickers']) {
+      const b = document.querySelector(`.tools .tool[data-flyout="${k}"]`);
+      if (b && k !== 'upload') b.hidden = vec;
+      const fly = $('flyout-' + k);
+      if (vec && fly && !fly.hidden) closeFlyouts();
+    }
+    for (const k of ['shapes', 'library']) {
+      const row = $('flyout-more') && $('flyout-more').querySelector(`[data-more="${k}"]`);
+      if (row) row.hidden = vec;
+    }
+    // (AI help: its words (slogans) land straight, so they stay; its picture (logo) tab goes.)
+    const logoTab = document.querySelector('[data-ai-tab="logo"]');
+    if (logoTab) {
+      logoTab.hidden = vec;
+      const slogan = document.querySelector('[data-ai-tab="slogan"]');
+      if (vec && logoTab.classList.contains('active') && slogan) slogan.click();
+    }
+  }
   /** The words a text preset starts with, in both languages (the sample a customer is meant to replace). */
   let sampleTexts = null;
   let sampleDetails = null;
@@ -156,6 +205,9 @@
     'ed.vecCut': ['Cut line', 'خط القص'],
     'ed.vecEngrave': ['Engraving', 'حفر'],
     'ed.vecScore': ['Score line', 'خط التحزيز'],
+    // #355 / #352 (Management, 6 Dec 2026: "words only, and turn off curved text on laser designs"): the server's own sentence
+    // (vectorWordsOnly), shown when a picture, shape or curved words would land on a vector design's side.
+    'ed.vecWordsOnly': ['On this laser design you can add words only, in a straight line. Remove the pictures, shapes or curved words.', 'على تصميم الليزر ده تقدر تضيف كلام بس، في سطر مستقيم. شيل الصور أو الأشكال أو الكلام المقوّس.'],
     'ed.vecFixed': ['The piece\'s cut line: it stays where it is.', 'خط قص القطعة: ثابت مكانه.'],
     'ed.productRetiredOther': ['{name} is no longer sold, so we opened another product: {other}. You can pick a different one from the list.', 'المنتج «{name}» مبقاش بيتباع، ففتحنالك منتج تاني: {other}. تقدر تختار منتج غيره من القائمة.'],
   };
@@ -1775,6 +1827,9 @@
         canvas.discardActiveObject();
         canvas.remove(...canvas.getObjects());
         enlivened.forEach((o) => canvas.add(o));
+        // (#355: a vector side's words are straight, whatever the pieces loaded say; the tools follow the side.)
+        straightenVecWords();
+        vecToolsSync();
         st.silent = false;
         canvas.requestRenderAll();
         resolve();
@@ -1786,6 +1841,19 @@
     if (st.glossLayer) glossLock(e.target); // (an element that arrives while the Gloss layer is shown, e.g. by Undo, is held still like the rest, #306)
     e.target.clipPath = clipRect(currentClip());
     if (fixedPiece(e.target)) e.target.set(FIXED); // (#355: whatever a saved copy says; the lock* aren't saved)
+    // #355 / #352 (Management, 6 Dec 2026: "words only, and turn off curved text on laser designs"): anything else that lands
+    // on a vector side by itself (a paste, a copy) is taken off again with the server's sentence; words are straightened.
+    // (While a side is loading, st.silent: loadObjects straightens the words once everything is there.)
+    if (!st.silent && vecSide()) {
+      if (!vecWordOk(e.target)) {
+        st.silent = true;
+        canvas.remove(e.target);
+        st.silent = false;
+        vecRefuse();
+        return;
+      }
+      straightWord(e.target);
+    }
     laserTone(e.target);
     if (!st.silent) commit();
   });
@@ -2049,6 +2117,8 @@
     return x2 > x1 && y2 > y1 ? { x: x1, y: y1, w: x2 - x1, h: y2 - y1 } : full;
   }
   function addObject(obj, { select = true, shrinkToFit = true, behindText = false } = {}) {
+    // (#355 / #352, Management 6 Dec 2026: words only on a vector design: nothing but words is added there.)
+    if (vecSide() && !vecWordOk(obj)) return vecRefuse();
     // Raised gloss (#306 build file point 5): on the Gloss layer a new text or picture goes back to Print first (gloss-only text is
     // not drawn yet, our reading); only a gloss-only shape (the Shapes tool, below) is added there.
     if (st.glossLayer && !obj.glossOnly) setGlossLayer(false);
@@ -2207,6 +2277,7 @@
     addObject(obj);
   });
   $('fill-area').addEventListener('click', () => {
+    if (vecSide()) return vecRefuse(); // (#355 / #352: a background is a shape)
     const a = rects().bleed; // fill into the bleed so no white edge is left after trimming
     const r = new fabric.Rect({ name: 'Background', width: a.w, height: a.h, rx: a.rx || 0, ry: a.rx || 0, fill: '#ffd84d' });
     st.silent = true;
@@ -2343,9 +2414,14 @@
     const here = back && st.side === BACK ? back : remap(full.objects || [], full.area || area(), area());
     const other = back ? (st.side === BACK ? front : BACK) : null;
     const otherWas = other ? st.designs[other] || [] : null;
-    const otherNow = other ? [...otherWas.filter((o) => !o.tplPiece), ...(st.side === BACK ? remap(full.objects || [], full.area || area(front), area(front)) : back).map((o) => ({ ...o, tplPiece: true }))] : null;
+    // (#355 / #352, Management 6 Dec 2026, "words only": a vector design's pieces go like the earlier pick's; and a vector design
+    // takes the customer's own pictures and shapes off with it, their words stay (straightened on loading).)
+    const incomingVec = here.some((o) => o && o.vecDesign);
+    const isWord = (o) => o && (o.type === 'i-text' || o.type === 'textbox' || o.type === 'text');
+    const ownKept = (o) => !o.tplPiece && !o.vecDesign && (!incomingVec || isWord(o));
+    const otherNow = other ? [...otherWas.filter((o) => !o.tplPiece && !o.vecDesign), ...(st.side === BACK ? remap(full.objects || [], full.area || area(front), area(front)) : back).map((o) => ({ ...o, tplPiece: true }))] : null;
     const kept = serialize();
-    const own = kept.filter((o) => !o.tplPiece);
+    const own = kept.filter(ownKept);
     const h = hist();
     const stepWas = h.stack[h.i];
     if (other) st.designs[other] = otherNow;
@@ -2358,7 +2434,7 @@
     // would take off the earlier pick too.)
     const stepped = hist().stack[hist().i] !== stepWas;
     const otherChanged = Boolean(other) && JSON.stringify(otherWas) !== JSON.stringify(otherNow);
-    const replaced = (stepped && own.length < kept.length) || (otherChanged && otherWas.some((o) => o.tplPiece));
+    const replaced = (stepped && own.length < kept.length) || (otherChanged && otherWas.some((o) => o.tplPiece || o.vecDesign));
     // (One step back brings the earlier design back on both sides: the other side's list is put back if it was not
     // changed since.)
     const bringBack = async () => {
@@ -2383,6 +2459,7 @@
   /** Put a template's (or an AI logo's) elements on the product, selected together. */
   async function addTemplate(tpl, ground = '', { add = false } = {}) {
     cancelCrop();
+    if (add && vecSide()) return vecRefuse(); // (#355 / #352: an AI logo is a picture; a ready design below replaces the vector one instead)
     // Blanks ({Name}…) show sample details until a name list is loaded (owner's go 26 Nov): each such text keeps its
     // blanks (fieldSrc), so a name list loaded later still fills it.
     const sampled = !st.mergeList && D.sampledTemplate ? D.sampledTemplate(tpl) : null;
@@ -2390,7 +2467,8 @@
     if (!objs.length) return;
     // A second template replaces the first one's pieces (it landed on top of it: QA #26); what the customer added
     // themselves stays. One step back brings the earlier one back ("Undo" in the message).
-    const earlier = add ? [] : canvas.getObjects().filter((o) => o.tplPiece);
+    // (#355 / #352, Management 6 Dec 2026: a vector design's pieces go with it, as the earlier pick's do; one step back brings it.)
+    const earlier = add ? [] : canvas.getObjects().filter((o) => o.tplPiece || o.vecDesign);
     if (earlier.length) {
       st.silent = true;
       canvas.discardActiveObject();
@@ -2480,6 +2558,7 @@
   }
   async function addImageFile(file, { source } = {}) {
     if (!file) return;
+    if (vecSide()) return vecRefuse(); // (#355 / #352: words only on a vector design: no picture, from the box, a drop or an imported link)
     if (noUpload()) return toast(t('msg.noPhotos'));
     // Logo files only: a photo, or a picture saved with a logo file's name, is refused here; a logo file with a photo
     // inside is refused once drawn, by its colours (below).
@@ -2640,6 +2719,7 @@
   const addFiles = serial(async (list) => {
     const files = [...(list || [])].filter(Boolean);
     if (!files.length) return;
+    if (vecSide()) return vecRefuse(); // (#355 / #352: one refusal for a whole drop, not one for each file)
     // (Several pictures chosen at once: each goes on the design, one after another; only the first was. QA 25 Nov.)
     if (!st.product.paged) {
       for (const f of files.slice(0, 10)) await addImageFile(f);
@@ -3992,11 +4072,14 @@
         </div>`);
       if (!laser()) html += textFxGroup(o);
       html += group('colours', t(laser() ? 'laser.toneTitle' : 'grp.colours'), laser() ? laserNote() : fillControls(o, { basics: true }) + `<div class="word-ctl">${wordControls(o)}</div>` + outlineControls(o, 12));
-      html += group('effects', t('grp.effects'), `
-        <div class="field">
+      // (#355 / #352, Management 6 Dec 2026: "turn off curved text on laser designs": no curve control for words on a vector side;
+      // on a laser product that leaves the Effects group empty, so it goes too.)
+      const noCurve = vecSide();
+      if (!(noCurve && laser())) html += group('effects', t('grp.effects'), `
+        ${noCurve ? '' : `<div class="field">
           <label for="p-curve">${esc(t('props.curve'))}</label>
           <div class="row"><input type="range" id="p-curve" min="-100" max="100" step="5" value="${numv(o.curve)}"><button class="btn btn-sm shrink" data-act="straighten">${esc(t('props.straighten'))}</button></div>
-        </div>
+        </div>`}
         ${laser() ? '' : `        <div class="field">
           <label class="check"><input type="checkbox" id="p-textbg" ${o.backgroundColor ? 'checked' : ''}> ${esc(t('props.textBg'))}</label>
           ${o.backgroundColor ? `<div class="color-row" style="margin-top:6px"><input type="color" id="p-bgcolor" value="${toHex(o.backgroundColor)}">${palette('bg')}</div>
@@ -7599,7 +7682,7 @@
   ];
   function renderTools() {
     const up = document.querySelector('.tool[data-flyout="upload"]');
-    if (up) up.hidden = noUpload();
+    vecToolsSync(); // (#355: the photo box is also off on a vector design; below it is only the product's own rule)
     // Logo files only: the file picker offers them, the panel says so, no import from a link, no background removal.
     const fi = $('file-input');
     if (fi) {
