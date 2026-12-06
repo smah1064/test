@@ -12,11 +12,11 @@
 6 Dec 2026, 02:43 Cairo time. He was shown the pictures with questions 22 to 34 (each drawn as recommended) and
 question 35. His words: **"Yes and do recommended for all"**.
 
-- **The pictures: yes.** The design is approved as drawn. It goes to builders only after his separate "send it".
+- **The pictures: yes.** The design is approved as drawn. At 02:46 he added: "Send it when finished and checked" (6 Dec 2026). So this file goes to you.
 - **22 to 34: as recommended.** The ones this file builds: 22 the names (in the
   chips); 27 after payment (part 10); the black folder card (Management's rules of 5 Dec); 28's lamination is
   part 1 of 2. Question 29 is the main chat's; 30 to 34 are the dashboard's and the main chat's.
-- **35: yes.** Report today's editor fault (the «حافة» tag and the DPI badge over the size label): it is in part 1 of 2.
+- **35: yes.** The DPI badge over the size label is reported as #361; the «حافة» tag is #306's switched-off code. Both are in part 1 of 2, section 1 C, fact 2.
 - His standing words of 5 Dec (CLAUDE.md, "Finishes on paper"): "Spot uv, raised gloss spot uv, raised foil must
   show well in editor and in preview." The black card: "No ink on black paper. Words and text can be done in hot
   foil only."
@@ -171,9 +171,9 @@ their own commit titled "Wiring (main chat to review): finishes", each changed l
    black card as a paper.
 4. `src/products.js`: only the editor-side per-product settings, if the main chat's catalogue part has not put them
    there; the catalogue itself (packs, papers, prices) is the main chat's.
-5. `public/css/styles.css`, `#check-chip` scope (fact 7).
+5. `public/css/styles.css`, `#check-chip` scope (part 1 of 2, section 1 C, fact 3).
 
-Agree the shape of the data with the main chat on issue #340 before you write it (see open point 1).
+Agree the shape of the data with the main chat on issue #340 before you write it (see open point 2).
 
 ### Part 14. The words
 

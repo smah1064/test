@@ -7,7 +7,7 @@
 ## 1. Management's approval
 
 - **Approved:** 6 Dec 2026, 02:43 Cairo time. His words: **"Yes and do recommended for all"**. The pictures: yes. Questions 22 to 34: as recommended, yes to each. Recorded in `owner-answers.md`; `sheet-questions.md` maps the sheet's numbers to the spec's.
-- He said first: "A yes on the pictures approves the design only; I'll ask 'send it?' separately before anything goes to the builders." This file goes to you only after that "send it".
+- He said first: "A yes on the pictures approves the design only; I'll ask 'send it?' separately before anything goes to the builders." At 02:46 he added: "Send it when finished and checked". So this file goes to you.
 - **30 (spec M5):** the black folder card is counted as a blank («خامة سادة»), not as a production supply («مستلزمات إنتاج»).
 - **31 (M3):** when a second workshop spoils sheets another printer printed, the reprint is taken off what we owe the workshop that spoiled them.
 - **32 (M2):** every letterhead or folder with a finish, and every black folder, stops at «المراجعة» for the team's look.
@@ -26,7 +26,7 @@ Nothing else is approved here. Do not add anything that is not in this file.
 - Letterheads and folders only; prepayment only; finishes only from 1,000 copies (the customer's side enforces the packs; the price list's "pack" list reads packs from 1,000 up).
 - Arabic digits in Arabic; «،» between items in Arabic, "; " in English lists (English pass names hold a comma). Counted words: one, two (dual), 3 to 10 (plural), 11 and more (singular): the tables below carry the four forms.
 
-**Parts to use** (from `ds-check-dashboard.md` 1.11; no new table, chip, note, fold, dialog or colour): `ol.pass-lines` (a numbered line per pass: number, finish mark, full name, an end slot for coverage, amount, tag or file tail; a variant with no numbers for the cost fold); `.pass-thumb` (52 × 52 button holding the mask picture, opens `.na-zoom`); `.na-sku.is-file` (a file name that may wrap, always left to right); the customer's finish mark (`.fin-mark`, from `finish.css` / `finish-draw.js`: one mark everywhere, class prefix `finish-`, never `fin-`); an `askForm` field type `checks` (`fieldset`, `legend`, `label.check-chip`; 44 px at 999 px and under); two one-line rules: the price table's link 44 px high on a phone, and a focus ring for `label.check-chip` and `label.sc`.
+**Parts to use** (from `ds-check-dashboard.md` 1.11; no new table, chip, note, fold, dialog or colour): `ol.pass-lines` (a numbered line per pass: number, finish mark, full name, an end slot for coverage, amount, tag or file tail; a variant with no numbers for the cost fold); `.pass-thumb` (52 × 52 button holding the mask picture, opens `.na-zoom`); `.na-sku.is-file` (a file name that may wrap, always left to right); the customer's finish mark (`.finish-mark`, from `finish.css` / `finish-draw.js`: one mark everywhere, class prefix `finish-`, never `fin-`); an `askForm` field type `checks` (`fieldset`, `legend`, `label.check-chip`; 44 px at 999 px and under); two one-line rules: the price table's link 44 px high on a phone, and a focus ring for `label.check-chip` and `label.sc`.
 
 ## 3. What to build
 
@@ -195,7 +195,7 @@ When the maker brings the card, line 2 of item B is «الكارت الأسود:
 
 ## 4. The words
 
-Copied from the spec's tables as they stand on 6 Dec 2026 (`ux-spec-dashboard.md` 4.5, 5.6, 6.3, 7.3, 8.6, 9.5, 10.3). Pass and finish names (`finish.*`, `pass.*`, `finish.withColour`), `finish.words`, `finish.count.*`, `finish.side.*`, `finish.view.*`, `gloss.view.art`, `pf.finish*`, `pf.blackPhotos`, `paper.blackcard`, `paper.blackcard.help` and the colour names are the customer's side's; use them as the customer-side build file gives them. Keys the spec lists as reused (today's) are not repeated.
+Copied from the spec's tables as they stand on 6 Dec 2026 (`ux-spec-dashboard.md` 4.5, 5.6, 6.3, 7.3, 8.6, 9.5, 10.3). Pass and finish names (`finish.*`, `pass.*`, `finish.withColour`), `finish.words`, `finish.count.*`, `finish.side.*`, `finish.view.*`, `gloss.view.art`, `pf.finish*`, `pf.blackPhotos`, `paper.blackcard`, `paper.blackcard.help` and the colour names are the customer's side's; use them as these files give them: names, colours, finish.count.*, finish.side.*, finish.view.*, gloss.view.art in handoff-editor-1.md and handoff-editor-2.md (part 14); the pf.* ids in handoff-main-customer.md (part 6); paper.blackcard.help in the first table below. Keys the spec lists as reused (today's) are not repeated.
 
 ### Job card, send panel, message (4.5)
 
@@ -204,6 +204,7 @@ Copied from the spec's tables as they stand on 6 Dec 2026 (`ux-spec-dashboard.md
 | `job.blackcard` | Black card · no printing | كارت أسود · من غير طباعة |
 | `job.blank` | Blank | الخامة السادة |
 | `job.blank.name` | Black folder card | كارت أسود للفولدرات |
+| `paper.blackcard.help` | Real black card, not black printed on white. | كارت أسود حقيقي، مش أسود مطبوع على أبيض. |
 | `job.blank.ours` | from our stock | من مخزننا |
 | `job.blank.house` | the printer or workshop brings it | المطبعة/الورشة بتوفّره |
 | `job.blank.perOrder` | bought for this order | بيتشترى مع الطلب |
@@ -347,6 +348,6 @@ Message words (`src/dispatch.js`, the `T` table, new; the blocks above are built
 
 ## 6. Not in this file
 
-- **The «editor» chat and the customer's build file:** the editor's finishes layer, the preview, the mask shapes themselves, the proof, the cart, the order page, the customer's checks and their sentences (`pf.*`), the names (`names.md`), and the editor faults Management asked to report (the «حافة» tag and the DPI badge covering the size label; the page shrinking to 36 × 51 px on a 360 × 640 phone with the finish row open). This file only reads what they produce (the mask pages, the pass list, the coverage, the customer's proof).
+- **The «editor» chat and the customer's build file:** the editor's finishes layer, the preview, the mask shapes themselves, the proof, the cart, the order page, the customer's checks and their sentences (`pf.*`), the names (`names.md`), and the editor fault Management asked to report (the DPI badge covering the size label: #361), the «حافة» tag (#306's switched-off code) and the page shrinking to 36 × 51 px on a 360 × 640 phone with the finish row open (a build note, not reported). This file only reads what they produce (the mask pages, the pass list, the coverage, the customer's proof).
 - **The Warehouse chat decides** (spec 12.2): the black card as one line counted in cards instead of a line per pack (today a blank linked to a product becomes a line per size and colour); the folders' recipe taking it only when the paper is black, as many cards per folder as the maker's sheet size says; whether the white folder card becomes a blank of its own; what the maker gives back of our cards. Its kind (a blank) is Management's answer 30; the rest is theirs.
 - **Not built:** the screen to change finish selling prices (answer 33: its own picture later); a second step kind for cutting; anything about printing in house.

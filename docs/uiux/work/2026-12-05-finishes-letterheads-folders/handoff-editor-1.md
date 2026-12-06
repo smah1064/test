@@ -12,14 +12,13 @@
 6 Dec 2026, 02:43 Cairo time. He was shown the pictures with questions 22 to 34 (each drawn as recommended) and
 question 35. His words: **"Yes and do recommended for all"**.
 
-- **The pictures: yes.** The design is approved as drawn. It goes to builders only after his separate "send it".
+- **The pictures: yes.** The design is approved as drawn. At 02:46 he added: "Send it when finished and checked" (6 Dec 2026). So this file goes to you.
 - **22 to 34: as recommended.** The ones this file builds: 22 the names; 23 the
   greyed finishes switch under 1,000; 24 asking first when the quantity drops under 1,000; 25 the text style
   «تدرّج ذهبي (طباعة)»; 26 the design comes close on a small part by itself (option B); 27 after payment finishes
   move or grow, none added or removed; 28 matte lamination on folders inside the finish's price. Question 29 is the
   main chat's; 30 to 34 are the dashboard's and the main chat's.
-- **35: yes.** Report today's editor fault: the «حافة» tag and the DPI badge cover the size label over the page.
-  It is fact 2 in section 1 C below, so this file is the report.
+- **35: yes.** The DPI badge covering the size label is reported on its own as #361 (it shows on today's code alone). The «حافة» tag is the switched-off raised-gloss code of #306: it is fixed here (fact 2 in section 1 C below).
 - His standing words of 5 Dec (CLAUDE.md, "Finishes on paper"): "Spot uv, raised gloss spot uv, raised foil must
   show well in editor and in preview."
 - **Part 2 of 2** has: the live preview (Realistic and 3D, the chips, the close-up per finish, the true shine), the
@@ -29,7 +28,7 @@ question 35. His words: **"Yes and do recommended for all"**.
 
 **A. His test.** "Must show well in editor and in preview" is the test. The mock's pictures are drawings; on white
 the preview is weak (part 2 of 2, section 1 A, says how and what the build must do). In the **editor** the test is
-met by the finish looks, the marks, and the close-up of part 8 below.
+met by the finish looks, the marks, and the close-up of part 8 below. The build is tested on real phones (an Android and an iPhone, 360 px wide) before it goes live: his own test (part 2 of 2, open point 1).
 
 **B. Built switched off until tested; replaces #306.** Every part is behind one switch, off in production, until
 the tests pass and Management says so. It **replaces #306's raised-gloss plans wherever they differ** (the plan
@@ -191,6 +190,7 @@ list (each line starts with its mark), the legend (`finish.legend.none`, then on
 blocks «أضف إلى السلة»: the Finishes layer opens, the first red part is selected, red toast `finish.stop.*`, chip
 red. Warnings go to the dialog `checkAsk.*` with the lines, and travel with the design. First three of a kind, then
 `gloss.check.more`.
+Accepted warnings travel with the design, one id per kind, the finish named: pf.finishText, pf.finishGap, pf.finishMix, pf.finishBig, pf.finishCover, pf.finishWhite, pf.blackPhotos (the same sentences as the table, numbers as numbers).
 
 | Check | Level | Words |
 |---|---|---|
@@ -275,7 +275,7 @@ their own commit titled "Wiring (main chat to review): finishes", each changed l
    black card as a paper.
 4. `src/products.js`: only the editor-side per-product settings, if the main chat's catalogue part has not put them
    there; the catalogue itself (packs, papers, prices) is the main chat's.
-5. `public/css/styles.css`, `#check-chip` scope (fact 7).
+5. `public/css/styles.css`, `#check-chip` scope (section 1 C, fact 3).
 
 Agree the shape of the data with the main chat on issue #340 before you write it (see open point 1).
 

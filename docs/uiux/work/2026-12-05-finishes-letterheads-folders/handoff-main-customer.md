@@ -12,7 +12,7 @@ chat: everything inside the editor and the preview). The dashboard's side is ano
 6 Dec 2026, 02:43 Cairo time. He was shown the pictures with questions 22 to 34 (each drawn as recommended) and
 question 35. His words: **"Yes and do recommended for all"**.
 
-- **The pictures: yes.** The design is approved as drawn. It goes to builders only after his separate "send it".
+- **The pictures: yes.** The design is approved as drawn. At 02:46 he added: "Send it when finished and checked" (6 Dec 2026). So this file goes to you.
 - **22 to 34: as recommended.** The ones this file builds: 22 the names; 27 after payment finishes can move or
   grow to clear a check, none added or removed; 28 matte lamination set on folders, its price inside the finish's;
   29 the finishes list in the cart and the order page (folded past three), the proof and the invoice list every
@@ -20,7 +20,7 @@ question 35. His words: **"Yes and do recommended for all"**.
   for now, a screen later as its own picture. 23 to 26 are the editor's. 31, 32 and 34 are the dashboard's file
   (a reprint charged to the workshop that spoiled it; every order with a finish and every black folder stops at
   «المراجعة»; a finish may be done at a different printer or workshop).
-- **35: yes** (the editor's fault of the size label): in the «editor» file.
+- **35: yes**: the DPI badge fault is reported as #361; the «حافة» tag is in the «editor» files (#306's switched-off code).
 - His standing words of 5 Dec (CLAUDE.md, "Finishes on paper"): letterheads and folders only; flat spot UV, raised
   gloss, raised foil in 5 colours, hot foil in those 5 plus white; mixed on one design; each priced on its own;
   **from 1,000 copies only**; no finishes and no black paper on business cards, folded cards or any other product;
@@ -151,6 +151,7 @@ rest. Summary rows as today; then a row **«التشطيبات»** across the fu
 **every finish, never folded** (she signs for them); on a folder using it «السلوفان: مط (داخل في السعر)». The guide
 line `finish.pv.note`. The existing tick, then a **second tick** `finish.proof.ok`; empty at «موافق»:
 `finish.proof.needOk`, focus on the box. Warnings she accepted keep today's list, with the finish lines.
+Their ids: pf.finishText, pf.finishGap, pf.finishMix, pf.finishBig, pf.finishCover, pf.finishWhite, pf.blackPhotos (the same sentences as the editor's checks, numbers as numbers).
 Checkout still needs every item's proof approved (two ticks), then payment by transfer as today.
 
 Picture: `img/f47-ar-360.png` (the proof of the letterhead).
