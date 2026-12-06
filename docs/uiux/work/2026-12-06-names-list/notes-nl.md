@@ -29,3 +29,6 @@ Prices come from the real price bar: 25 place cards 300, 24 = 288, 1000 = 12,000
 
 ## The picture's own doing (not to be built)
 Grey keyboard (N2), faked parse answers, the 6 s toast being static, scroll positions, the dimmed page behind N7, the sample card text «مكتب النيل», the place-card tent look (real editor).
+
+## Ruling 7 fix
+Numbered list (N9, N9-list): the price bar count now reads «٢٥ نسخة مرقّمة» instead of «٢٥ اسم» (set in nl-build.js, flag numberedBar). No other picture shows a numbered list.

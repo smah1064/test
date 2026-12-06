@@ -139,6 +139,7 @@ async function scenario(browser, S) {
   if (S.desk) await page.evaluate(() => { const sec = document.getElementById('sec-merge'); const p = sec.querySelector('p.muted'); if (p) p.hidden = true; });
   await page.evaluate(() => window.dispatchEvent(new Event('resize'))); await page.waitForTimeout(600);
   if (!S.noZoom) { await page.evaluate(() => document.getElementById('zoom-print').click()); await page.waitForTimeout(700); }
+  if (S.numberedBar) await page.evaluate((t) => { const wk = document.createTreeWalker(document.querySelector('.panel-foot'), NodeFilter.SHOW_TEXT); let n; while ((n = wk.nextNode())) n.textContent = n.textContent.replace(/[\u0660-\u0669]+ اسم/, t); }, num(25) + ' نسخة مرقّمة');
   if (S.toast) {
     await page.evaluate(({ msg, undo }) => {
       const root = document.getElementById('toast-root'); const bar = document.querySelector('[data-toast-above]');
@@ -197,7 +198,7 @@ async function main() {
       panel: () => P.boxArea({ text: L.join('\n'), rows: 3, count: 5 }) + P.numBlock({ state: 'greyed' }).replace('<div class="nl-numrow"', '<div data-nl-anchor="numgrey" class="nl-numrow"') + listRegion({ list: L, sel: 0, preview: { i: 0, n: 5, label: L[0] }, priceHtml: pricePacks(5), chipsHtml: P.chips(['الاسم']) }) }); }
   // N9: numbering on table numbers (0..25 padded to 2)
   { const NUMS = Array.from({ length: 25 }, (_, i) => num(String(i + 1).padStart(2, '0')));
-    SC.push({ page: 'nl-n9', out: 'nl-n9-ar-360', product: 'tablenumbers', list: { columns: ['الرقم'], rows: NUMS.map((g) => [g]) }, preview: 6,
+    SC.push({ page: 'nl-n9', out: 'nl-n9-ar-360', product: 'tablenumbers', numberedBar: true, list: { columns: ['الرقم'], rows: NUMS.map((g) => [g]) }, preview: 6,
       panel: () => P.boxArea({ rows: 3, off: true, help: false }) + P.numBlock({ state: 'open', first: 1, count: 25, pad: 2, digits: 'ar' }) +
         listRegion({ list: NUMS, cols: [w('merge.num.column')], sel: 6, numbered: true, preview: { i: 6, n: 25, label: NUMS[6] }, priceHtml: priceCopies(25), chipsHtml: P.chips(['الرقم']) }) }); }
   // N10: two columns from a spreadsheet
