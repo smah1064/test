@@ -162,3 +162,16 @@ e. The sheet (rows 3, 13 and the reviewer's three conditions): section 9 leads w
    folder; the whole-page frames are shown as "all a whole A4 can show on a phone"; it says plainly that silver
    hot foil on white and gloss on thin words are the weak cases of this drawing, that the clear gloss on black is
    clear, not silver, and that the built preview is tested on real phones before it goes live.
+
+## 32. The sheet goes to Management (6 Dec 2026, 02:28 Cairo time)
+
+a. Every row ruling 31 named is fixed and re-shot (`notes-fix-final-customer.md`, `notes-fix-final-dashboard.md`),
+   except row 7: the «حافة» tag and the DPI badge over the size label are today's own editor code, not the
+   mock's. It is a fault of today's editor, for the «editor» chat, reported only with Management's OK (question 35).
+b. The sheet (`sheet.html`, `sheet-part1.png` to `sheet-part4.png`) carries questions 22 to 34 in page order
+   (`sheet-questions.md` maps them to the specs' numbers). I read every part. The whole-page frame f18-1 is left
+   off (the light band washes out the middle of the name there, a fault of the drawing); f18-2 stays.
+c. The mock keeps a 5% override for the black folder's raised gloss in `d-shared.js`; `finish-data.js` takes the
+   figure itself when the build file is written.
+d. Still in words for the build file: «28 px» in a few key sheets and the f42 key title's code name (not on his
+   sheet); qa-final.md rows 8 (34%), 12, 14, 18 to 22; the label's word on the black card (row 6).
