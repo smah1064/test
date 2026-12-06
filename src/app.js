@@ -1552,6 +1552,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // The customer went on past a print-check warning ("Add to cart anyway"): the shop looks before it is made
     // (owner's decision, 28 Nov: QA #39). Which points: the design's clientChecks, shown on the Review card.
     if (d.checksAccepted) r.push('accepted');
+    // #340 F3 (part c, Management's answer 32): every design with a finish (a black folder always has one) is looked at before it goes
+    // to the maker: where each finish goes and its foil colour. (A pack of 5,000 counts as one piece: «bulk» would never send it.)
+    if (finishWork.passesOf(d).length) r.push('finish');
     // Photo sets are many prints by nature: no check by hand just for the number.
     if (copiesOf(d) >= LARGE_ORDER && d.kind !== 'photoset') r.push('bulk');
     if (sample) r.push('sample');

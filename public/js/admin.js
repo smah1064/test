@@ -4840,7 +4840,7 @@
         <div class="rv-head">
           ${thumb ? `<img class="rv-thumb" src="${esc(thumb)}" alt="" ${item.sides ? zoomAttr(item) : ''}>` : '<span class="rv-thumb"></span>'}
           <div class="rv-sum">
-            <div class="rv-line"><strong>${esc(item.orderNumber || '')}</strong> <span class="muted small">${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</span> ${pill(item.status)}${rvPayPill(item)}${expressPill(item)}${samplePill(item)}</div>
+            <div class="rv-line"><strong>${esc(item.orderNumber || '')}</strong> <span class="muted small">${esc(t('admin.spec.itemOf', { i: item.position, n: item.of }))}</span> ${pill(item.status)}${rvPayPill(item)}${expressPill(item)}${samplePill(item)}${finishPills(item)}</div>
             <div class="rv-line"><b>${esc(tr(item.productName))}</b>${SEP()}${esc(m && m.count ? t('rv.copies', { n: POD.num(m.count) }) : countText(item))}</div>
             <div class="rv-line small">${c.name ? line(c.name) : ''} ${c.phone || c.email ? `<bdi dir="ltr" class="muted">${esc(c.phone || c.email)}</bdi>` : ''}</div>
             <ul class="rv-reasons">${rvReasons(item).map((r) => `<li class="rv-reason rv-r-${esc(r)}">${esc(reasonText(item, r))}</li>`).join('')}</ul>
@@ -4866,6 +4866,7 @@
       procs.length > 1 ? [t('rv.method'), `<strong>${esc(methodBoth(procs))}</strong>${procs.filter((p) => hasStr('process.' + p)).map((p) => `<div class="method-step">${esc(t('process.' + p))}</div>`).join('')}`]
         : process && (item.sides || []).some((sd) => sd.fan) ? [t('rv.method'), `<strong style="color:var(--warn)">${esc(`${hasStr('method.' + process) ? t('method.' + process) : process.toUpperCase()}. ${t('process.fan')}`)}</strong>`]
         : process && hasStr('process.' + process) ? [t('rv.method'), esc(t('process.' + process))] : null,
+      ...rvFinishFacts(item),
     ].filter(Boolean);
     return `
       <div class="rv-detail">
@@ -4879,10 +4880,12 @@
             ${proof.pages && proof.pages.length ? rvPages(proof.pages) : ''}
             <div class="rv-mockups">${sides.filter((s) => s.previewUrl).map((s) => `<figure><img src="${esc(s.previewUrl)}" alt="" loading="lazy" data-zoom="${esc(JSON.stringify([s.previewUrl]))}"><figcaption>${esc(t('rv.mockup'))} · ${esc(tr(s.name))}</figcaption></figure>`).join('')}</div>
             ${sides.map((s) => rvArtwork(s, item.emb || proof.method === 'embroidery' ? color.hex : '')).join('')}
+            ${rvFinishPicture(item)}
             <p class="rv-screen-note small">${esc(t('rv.screenNote'))}</p>
           </section>
           <div class="rv-aside">
             ${rvChecks(item)}
+            ${rvFinishBox(item)}
             ${rvActions(item)}
             ${proof.merge || item.merge ? rvNames(item) : ''}
             ${rvHistory(item)}
@@ -4891,6 +4894,38 @@
           </div>
         </div>
       </div>`;
+  }
+  // ---------- #340 F3 (part c): an item with finishes on the Review card ----------
+  /** Each pass once, in the order of work: { n, pass, name, covers: [{ on, cover }] } from the job card's finish files. */
+  function rvPassLines(item) {
+    const fj = item.finishJob;
+    if (!fj) return [];
+    return fj.order.filter((x) => x.kind === 'pass').map((x) => ({ n: x.n, pass: x.pass, name: x.name, covers: fj.files.filter((f) => f.pass === x.pass && typeof f.cover === 'number').map((f) => ({ on: f.on, cover: f.cover })) }));
+  }
+  const rvSideName = (item, on) => tr(((item.sides || []).find((sd) => sd.id === on) || {}).name || on);
+  /** The facts line «التشطيبات: …» (full names, in the order of work), and the paper on the black card. */
+  function rvFinishFacts(item) {
+    const lines = rvPassLines(item);
+    if (!lines.length) return [];
+    return [...(item.finishJob.black ? [[t('rv.fin.paperK'), esc(t('rv.fin.paper'))]] : []), [t('rv.fin.factK'), esc(lines.map((l) => tr(l.name)).join('، '))]];
+  }
+  /** The passes box in the aside: «التشطيبات» with the count, a numbered line per pass (mark, full name, coverage per side). */
+  function rvFinishBox(item) {
+    const lines = rvPassLines(item);
+    if (!lines.length) return '';
+    const mark = (pass) => (window.POD_FINISH_MARK && POD_FINISH_MARK.html ? POD_FINISH_MARK.html(pass, POD.lang) : '');
+    return `<section class="rv-box rv-fin-box" data-rv-finishes>
+        <h3>${esc(t('rv.fin.h'))} <span class="pill" data-fin-count>${esc(countWord('fj.count', lines.length))}</span></h3>
+        <ol class="pass-lines">${lines.map((l, k) => `<li data-pass="${esc(l.pass)}"><span class="pl-n">${esc(POD.num(k + 1))}.</span>${mark(l.pass)}<span class="pl-body"><b>${esc(tr(l.name))}</b>${l.covers.length ? `<span class="muted small" data-rv-cover>${esc(l.covers.map((c) => t('rv.fin.cover', { pct: POD.num(Math.round(c.cover)), side: rvSideName(item, c.on) })).join(SEP()))}</span>` : ''}</span></li>`).join('')}</ol>
+      </section>`;
+  }
+  /** In the proof column, after the artwork: what the customer saw on her proof (the editor chat's views), the black card's note. */
+  function rvFinishPicture(item) {
+    if (!item.finishJob) return '';
+    const proof = proofOf(item);
+    const views = window.PODGlossProof ? (proof.sides || []).map((s) => window.PODGlossProof.groupHtml(proof, s)).join('') : '';
+    return `<div class="rv-fin-pic" data-rv-fin-pic><div class="small muted" style="font-weight:700;margin-bottom:6px">${esc(t('rv.fin.picH'))}</div>
+      ${item.finishJob.black ? `<p class="notice small" data-rv-fin-black>${esc(t('rv.fin.black'))}</p>` : ''}${views}</div>`;
   }
   function rvPages(pages) {
     const shown = pages.slice(0, 12);

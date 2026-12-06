@@ -165,3 +165,30 @@ test('the makers per product with finishes switched off: no finish ticks, and a 
     assert.deepStrictEqual(r.json.printers.letterhead, [{ houseId: nour.id, kinds: ['paper'] }]);
   } finally { s.stop(); }
 });
+
+// #340 F3 (part c, Management's answer 32): every order with a finish (and every black folder) waits in «المراجعة» before it goes to
+// the maker, with its own reason; the Review card gets the job card's finish data (the order of work, the files and their cover).
+test('an item with finishes waits in Review with the reason «finish»; one without stays as before', { timeout: 240000 }, async () => {
+  const s = await start({ finishes: true, requireApproval: true });
+  try {
+    const place = async (design) => {
+      const d = await s.make(design);
+      const proof = await (await fetch(`${s.base}/api/designs/${d.id}/proof`)).json();
+      const q = await (await s.post('/api/cart/quote', { designIds: [d.id] })).json();
+      const r = await s.post('/api/orders', { customer: { name: 'Laila Samir', phone: '01055556666', governorate: 'cairo', city: 'Maadi', address: '3 Street 9' }, designIds: [d.id], expectedTotal: q.total, approvals: { [d.id]: { proofHash: proof.proofHash, finishes: true } } });
+      const o = await r.json();
+      assert.strictEqual(r.status, 201, JSON.stringify(o));
+      return o.items[0];
+    };
+    const it = await place(letterhead(['spotuv', 'hotfoil-gold']));
+    assert.strictEqual(it.status, 'review');
+    assert.ok(it.review.reasons.includes('finish'), JSON.stringify(it.review)); // (the test's print picture fails the preflight too)
+    const rv = (await admin(s.base, '/api/admin/review')).json;
+    const card = rv.items.find((x) => x.id === it.id);
+    assert.ok(card && card.finishJob, 'the Review card has the finish data');
+    assert.deepStrictEqual(card.finishJob.order.filter((x) => x.kind === 'pass').map((x) => x.pass), ['spotuv', 'hotfoil-gold']);
+    assert.ok((card.proof.sides || []).some((sd) => (sd.finishes || []).length === 2), 'the proof side carries its two finishes');
+    const plain = await place(letterhead([]));
+    assert.ok(!(plain.review && plain.review.reasons || []).includes('finish'));
+  } finally { s.stop(); }
+});
