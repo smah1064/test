@@ -74,3 +74,26 @@ button as today's `.hj-wa`.
 
 - The new chip's key was `hj.chip.late`, which is today's key for «متأخر» / "Late" (past the agreed day). Renamed to
   `hj.chip.pastConfirm` in the spec and the mock; the words are unchanged. Today's «متأخر» chip stays as it is.
+
+## Ruling 5 (chief of staff, 6 Dec 2026, 04:11 Cairo time): after the final review (`qa-final.md`, pass with fixes)
+
+One round: the UX designer first, then the two UI designers. No second final review (lean rule); I check the result myself.
+
+- **Issue 7 (e-mail):** follow Management's answer 42 B as he gave it: **one e-mail per job**. It names every cause known
+  when it is sent; a cause that comes later shows red on the dashboard only. Not asked again.
+- **Issue 3 (suggestions):** a printer or workshop with a red job of its own is never hidden (Management decides), but it
+  comes last, carries its red pill with the reason, and its button is plain, never the primary one.
+- **Issue 5 (no news):** days are working days, counted as in answer 37 (Friday skipped), full days since the last news.
+- **Issue 6:** every row has «افتح», on every list.
+- **Issue 10:** «معاد العميل في خطر» also shows when the day they gave is after the customer's day. Say it in the spec.
+- **Issue 11:** one way to mark a step. Today's step buttons stay and a tap by the team is logged «من الفريق»; the new
+  button «علّمها بدالهم بعد مكالمة» and the «بعد مكالمة» tag are dropped. Less to build, nothing lost.
+- **Issue 18 (moving a job):** no new rule and no question: «ابعتها هناك» is today's cancel at the first printer or
+  workshop followed by today's send to the other, each as it works today (the cancelled page already tells them our
+  things are still with them). What they hold and who pays follow today's rules. The sheet says so in one line.
+- **Issue 21:** the colours live where jobs at printers and workshops are listed today: «اليوم» and «عند المطابع والورش».
+  The UX designer checks whether the «الإنتاج» queue lists such jobs at all and says so; the sheet tells Management.
+- **Issue 19:** the new chips come right after «متأخر»; the UX designer settles the legend's words and what each chip counts.
+- **Issue 22:** one story in both lots: the dashboard's product names and day spelling («أكواب», «نوت بوك», «الاثنين»).
+- **Issue 23 (chevrons on today's «اليوم»):** a fault of the live site; goes to Management as a question on the sheet.
+- Everything else in `qa-final.md` is accepted as the reviewer routed it.
