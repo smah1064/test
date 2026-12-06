@@ -63,24 +63,24 @@ Shows: today's count tiles, then **two new short lists under the tiles**, built 
 counts **jobs**, not rows (`hj.today.amber.*`: J2 and the J8/J9 message are 3 jobs in 2 rows); a message's jobs are one row
 «شغلانتين» (`hj.jobs.*`, **no total of pieces**) with one reminder button and «افتح»; a single late job's row has its reminder
 and «افتح». (2) No news: `hj.nn.title`, each row: maker, order and product, `hj.nn.last.*`, what the last news was, the
-agreed day, «اسأل عن الشغلانة» (`hj.followup`) and «افتح»; sorted agreed day nearest first. **Every row on every list has «افتح»**;
+agreed day, «اسأل عن الشغلانة» (`hj.followup`) and «افتح» (today's `hj.a.open`); the last news is said in the words of the story's own line for that event (today's `hj.step.*` and `hj.log.*`, no new words); sorted agreed day nearest first. **Every row on every list has «افتح»**;
 it opens that job's side panel; a grouped row's «افتح» opens «عند المطابع والورش» filtered to that message. Red jobs sit
 as rows under their own heading `hj.needsMgmt` with `hj.mgmtTold` (Operations see red as a state; the card is Management's).
 The amber pill is a clock glyph and `hj.amber`; the reminder button is `.hj-wa` (readable words, see 7).
 
 Not drawn:
 - Empty amber: the list is not shown (no "0"). Empty no-news: `hj.nn.empty` (dashed, ✓).
-- Biggest case, 60 jobs out and 15 amber: the 5 oldest, then «شوف الباقي ({n})» (same words as `hj.nn.more`; the spec has no second key, see open point 5); an amber message is one row. No-news shows 5, then `hj.nn.more`.
-- Loading and error: the spec's words «بنجيب الشغلانات…» / «الشغلانات ماجتش. جرّب تاني.» (keys proposed in section 6.5; see open point 6).
+- Biggest case, 60 jobs out and 15 amber: the 5 oldest, then `hj.nn.more`; an amber message is one row. No-news shows 5, then `hj.nn.more`.
+- Loading and error: today's own `hj.loading` and `hj.loadFailed`, as the board has them (ruling 8 f).
 - A role without production sees none of it, as today.
 
 ### D3. «اليوم» for Management (w10)
 Pictures: `docs/uiux/work/2026-12-06-workshop-confirm/img/w10-ar-360.png`
 
-Shows: **not the full list.** The alert cards «محتاجاك» under today's heading «محتاج منك دلوقتي» (and «مفيش حاجة مستنية قرارك»
+Shows: **not the full list.** The alert cards «محتاجاك» under today's heading «محتاج منك دلوقتي» (`sh.needs`; and «مفيش حاجة مستنية قرارك»
 **never shows while an alert is on the page**); J5 as the open card and J1 as a one-line row with «افتح» (several alerts: ordered
 by cause, «مش هنلحق» first, then no answer, then the customer's day, oldest first inside a cause; the first is a full card, the
-others rows that open in place; at most 3 rows, then «شوف الباقي ({n})»). Then, in «شغل الفريق», **two counted rows** in today's
+others rows that open in place; at most 3 rows, then `hj.nn.more`). Then, in «شغل الفريق», **two counted rows** in today's
 pattern: `hj.mgr.late` (3) and `hj.mgr.nonews` (2), each opening its list in «عند المطابع والورش» through the chips. The card:
 red edge on the start side (4 px) and the word with a "!" glyph («محتاجاك», `hj.alert.needsYou`), title by cause
 (`hj.alert.title.*`), the job (maker, order, product, quantity), the agreed day and the customer's day each on its own line,
@@ -120,8 +120,8 @@ Pictures: `docs/uiux/work/2026-12-06-workshop-confirm/img/w13-ar-360.png`, `docs
 Shows the rows with the three pills: grey `hj.st.sent` («مستني تأكيدهم», today's words; no reminder yet), amber (clock + `hj.amber`,
 the reminder, «افتح»), red («!» and `hj.red.*`). **Chips, right after today's «متأخر», in this order:** `hj.chip.pastConfirm` (amber jobs),
 `hj.chip.needsMgmt` (red jobs, all causes), `hj.chip.noNews` (the no-news list), then today's `hj.chip.sent` (**grey only**) and the
-rest as today. At 360 the new chips come first in the scrolling row. Legend: today's `hj.legend` is replaced by `hj.legend.colours`. The tile
-«لسه ما أكدوش الاستلام» **keeps today's meaning** (every job with no confirmation, whatever its colour: 5 in the sample) and loses its amber. A grouped
+rest as today. At 360 the new chips come first in the scrolling row. **Legend:** today's `hj.legend` keeps its sentence about the five steps and loses only its last sentence about red («الأحمر = عدّى المعاد.»); `hj.legend.colours` takes its place (7.2). **The new red «معاد العميل في خطر» replaces today's tag «بعد معاد العميل» (`hj.cust.after`) on the rows it covers.** The tile
+«لسه ما أكدوش الاستلام» **keeps today's meaning** (every job whose step is still «اتبعتت», whatever its colour: 5 in the sample) and loses its amber. A grouped
 row says «شغلانتين» and shows no total of pieces. **At 1366 the new buttons and chips follow today's size and width** (36 px), not 44; 44 px stays at phone widths.
 **The «الإنتاج» queue** (its group «عند المطابع والورش» lists jobs at makers as item cards, with only today's late tag): those cards
 get the same grey, amber and red pills and words. No picture; the pills are the same.
@@ -131,14 +131,14 @@ Not drawn: loading and error as D2; nothing allowed (as today).
 ### D7. The e-mail to Management (w14)
 Pictures: `docs/uiux/work/2026-12-06-workshop-confirm/img/w14-ar-360.png`
 
-Shows: one e-mail for J5 in a phone mail view: the subject names the most serious cause, the body one «what» line per cause known
-(here two: can't make it, and the customer's day), then the agreed day and the customer's day (`mail.alert.days`), the suggestions line,
+Shows: one e-mail for J5 in a phone mail view: the subject names the most serious cause (they can't make it, then no answer, then the customer's day), the body one «what» line per cause known
+(here two: can't make it, and the customer's day; `mail.alert.what.cantNoDay` when they gave no day), then the agreed day and the customer's day (`mail.alert.days`), the suggestions line,
 the button `mail.alert.button` and `mail.alert.once`. **No customer name or phone.** The red cause is a bold line in `#9b1c12`, never red fill alone.
 Inline styles only (e-mail), the shell of `src/notify.js` (cream background, white card, accent button). Drawn in Cairo because the real e-mail is Tahoma. One language per e-mail, the one the site already uses for Management's e-mails (not checked).
 
 ## 4. The rules (each can be tested)
 
-1. **The clock (printers and workshops only; customers' days keep their own rule).** Only Friday does not count; Saturday is a working day; the day ends at 6 pm Cairo time. The **time to confirm ends at 6 pm of the first working day that has not ended when the job is sent** (sent on a working day before 6 pm: that day; after 6 pm or on a Friday: the next working day). **Amber** from the start of the next working day after that, if no tap yet; **red** at 10 am of the working day after the amber day, if still no tap. Computed from the story when «اليوم» opens, not stored; amber is there at 8 am. A separate helper is needed: today's `businessDaysAfter` treats Friday and Saturday as the weekend.
+1. **The clock (printers and workshops only; customers' days keep their own rule).** Only Friday does not count; Saturday is a working day; the day ends at 6 pm Cairo time. The **time to confirm ends at 6 pm of the first working day that has not ended when the job is sent** (sent on a working day before 6 pm: that day; after 6 pm or on a Friday: the next working day). **Amber** from the start of the next working day after that, if not confirmed yet; **red** at 10 am of the working day after the amber day, if still not confirmed. **Confirmed** = they tapped «استلمت» (or «استلمنا كله»), or any later step was marked, by them or by the team; «مش هنلحق» alone and a sample photo alone do not confirm. Computed from the story when «اليوم» opens, not stored; amber is there at 8 am. A separate helper is needed: today's `businessDaysAfter` treats Friday and Saturday as the weekend.
 
 | Sent | Time to confirm ends | Amber from | Red at |
 |---|---|---|---|
@@ -146,10 +146,10 @@ Inline styles only (e-mail), the shell of `src/notify.js` (cream background, whi
 | Thursday 10 Dec, 7 pm | Saturday 6 pm | Sunday morning | Monday 10 am |
 | Saturday 12 Dec, 9 am | Saturday 6 pm | Sunday morning | Monday 10 am |
 
-2. **Grey, amber, red.** Grey (`hj.st.sent`) while inside the time; amber once it has passed; red at the 10 am above, or when «مش هنلحق» is tapped, or when the customer's day is at risk. **A job is in exactly one of grey, amber, red**; today's «متأخر» keeps its meaning (past the agreed day). Any tap, or the team tapping for them, clears amber and red at once (red stays for «مش هنلحق» and the customer's day). A job at «جاهزة للاستلام» leaves the late-to-confirm and no-news lists.
-3. **Red reasons:** no answer (`hj.red.noAnswer`); «مش هنلحق» (`hj.red.cant`); the customer's day at risk (`hj.red.customer`): the agreed day is after the customer's day (today's #123 rule) **or the day they gave with «مش هنلحق» is after the customer's day**.
+2. **Grey, amber, red.** Grey (`hj.st.sent`) while inside the time; amber once it has passed; red at the 10 am above, or when «مش هنلحق» is tapped, or when the customer's day is at risk. **A job is in exactly one of grey, amber, red**; today's «متأخر» keeps its meaning (past the agreed day). Any step tap, or the team tapping a step for them, clears amber and red at once (red stays for «مش هنلحق» and the customer's day). A sample photo is news (no-news list) but does not clear amber. A job at «جاهزة للاستلام» leaves the late-to-confirm and no-news lists.
+3. **Red reasons:** no answer (`hj.red.noAnswer`); «مش هنلحق» (`hj.red.cant`); the customer's day at risk (`hj.red.customer`; it replaces today's tag «بعد معاد العميل», `hj.cust.after`, on the rows it covers): the agreed day is after the customer's day (today's #123 rule) **or the day they gave with «مش هنلحق» is after the customer's day**.
 4. **What counts as no news:** the send, a tap by them or by the team, a note, a photo. **Opening the page does not.** Days are **full working days** (Friday skipped) since the last news; a day counts only once it has fully passed after the day of the last news; a job is listed from 1 day. Example on Tuesday 8 Dec, 10:30: last news Thursday 3 Dec = 3 days (Sat, Sun, Mon); Sunday 6 Dec = 1 day; Monday 7 Dec = 0 (not listed). Jobs already amber or red are not repeated in it.
-5. **One e-mail per job** (answer 42 B), to the Management address(es) the site already e-mails. It names **every cause known when it is sent**; a cause that comes later shows red on the dashboard only (the e-mail says so: `mail.alert.once`). If e-mail is off the card says so once.
+5. **One e-mail per job** (answer 42 B), to the Management address(es) the site already e-mails. It names **every cause known when it is sent**; a cause that comes later shows red on the dashboard only (the e-mail says so: `mail.alert.once`). **It needs the server:** the colours are computed when a screen opens, but a check on the server sends the job's one e-mail the first time the job is red, and stores an "alert e-mail sent" mark per job; «مش هنلحق» sends at once when it is tapped. **Jobs already red on the day the feature is switched on get no e-mail** (they show on the dashboard). How often the server checks: open point 3. If e-mail is off the card says so once.
 6. **The alert is Management's only** (card and e-mail). Operations see red as a pill with `hj.mgmtTold`.
 7. **Suggestions' order** as in D4: one with a problem of its own last, plain button.
 8. **Moving a job is today's send.** «ابعتها هناك» opens today's send panel with that maker chosen; the agreed day is typed, never filled in. It is today's cancel at the first printer or workshop followed by today's send to the other, each as it works today: the first trip is kept as moved, its link stops, **the site tells the first one nothing**. No new rule: what they hold and who pays follow today's rules; the card's line `hj.alert.moveNote` only reminds the person to call them.
@@ -158,7 +158,7 @@ Inline styles only (e-mail), the shell of `src/notify.js` (cream background, whi
 11. **The same pills on the «الإنتاج» queue's cards** as on «عند المطابع والورش» (D6).
 12. **One way to mark a step:** today's step buttons stay, and a tap by the team is logged «من الفريق». There is no «علّمها بدالهم» and no «بعد مكالمة».
 13. **«اليوم» list rules:** late list = amber jobs only; heading counts jobs; empty amber not shown; every row has «افتح»; biggest case 5 then see the rest.
-14. **Reminders:** `msg.remind` for one job, `msg.remindMany` for a message; to a WhatsApp maker a `wa.me` link with the text ready (Operations press Send); to an e-mail-only maker, an e-mail from the site (`msg.remindSubject`). The tap is logged `hj.log.reminded`.
+14. **Reminders:** `msg.remind` for one job, `msg.remindMany` for a message; to a WhatsApp maker a `wa.me` link with the text ready (Operations press Send); to an e-mail-only maker, an e-mail from the site (`msg.remindSubject`). The tap is logged `hj.log.reminded`. A reminder carries the same live link and does not stop it; only a new send does.
 15. **The story's `by`:** house, team. «مش هنلحق» is one event with its lines.
 16. **A work plan with several makers:** each job has its own trip, link, and its own amber, red and no-news; the card says which maker is waiting.
 
@@ -166,19 +166,21 @@ Inline styles only (e-mail), the shell of `src/notify.js` (cream background, whi
 
 Today is Tuesday 8 Dec 2026, 10:30 Cairo. Customers are never named. Makers: الأمل (printer, WhatsApp), الندى (laser workshop, WhatsApp), الشروق السريع (e-mail only), البدر (WhatsApp).
 
-| Job | Maker | Order, product, qty | Sent | Last news | Agreed day, customer's day | True today |
-|---|---|---|---|---|---|---|
-| J1 | الشروق السريع | POD-1042, أكواب, 24 | Sun 6 Dec 2 pm | none | Wed 9, Thu 10 Dec | Red, no answer |
-| J10 | الأمل | POD-1047, أكواب, 6 | Tue 8 Dec 9:30 am | none | Thu 10, Sun 13 Dec | Grey |
-| J2 | الندى | POD-1044, wooden coasters, 12 | Mon 7 Dec 4 pm | none | Thu 10, Sun 13 Dec | Amber (red Wed 10 am) |
-| J8, J9 | الأمل, one message with J4 | POD-1045 stickers 200; POD-1046 keyrings 50 | Mon 7 Dec 11 am | none | Mon 14, Tue 15 Dec | Amber, one row «شغلانتين» |
-| J4 | الأمل | POD-1043, نوت بوك, 30 | Mon 7 Dec 11 am | «شغالين» Mon 3 pm | Mon 14, Tue 15 Dec | Fine; 0 full days, not in no-news |
-| J11 | البدر | POD-1048, tote bags, 20 | Sun 6 Dec 10 am | received Sun 12 pm | Sun 13, Tue 15 Dec | No news 1 day |
-| J3 | الندى | POD-1040, business cards, 500 | Wed 2 Dec | «شغالين» Thu 3 Dec | Thu 10, Sun 13 Dec | No news 3 days |
-| J5 | البدر | POD-1039, posters, 10 | Sun 6 Dec | «مش هنلحق» Tue 8 Dec 8:40; machine problem; their day Sat 12 Dec | Wed 9, Thu 10 Dec | Red, can't make it, and the customer's day at risk (their day is after Thu 10) |
-| J6 | الأمل | POD-1038, أكواب with a sample, 40 | Mon 7 Dec | photo sent Mon 5 pm, not judged | Wed 9, Thu 10 Dec | Sample waiting our check |
+| Job | Maker | Order, product, quantity | Sent | Step now | Last news | Agreed day, customer's day | True today |
+|---|---|---|---|---|---|---|---|
+| J1 | الشروق السريع (e-mail) | POD-1042, أكواب, 24 | Sun 6 Dec, 2 pm | sent | none | Wed 9 Dec, Thu 10 Dec | **Red, no answer** (red since 10 am) |
+| J10 | الأمل | POD-1047, أكواب, 6 | Tue 8 Dec, 9:30 am | sent | none | Thu 10 Dec, Sun 13 Dec | **Grey** (inside its time until 6 pm) |
+| J2 | الندى | POD-1044, wooden coasters, 12 | Mon 7 Dec, 4 pm | sent | none | Thu 10 Dec, Sun 13 Dec | **Late to confirm (amber)** (red Wed 10 am) |
+| J8, J9 | الأمل, one message with J4 | POD-1045 stickers 200; POD-1046 keyrings 50 | Mon 7 Dec, 11 am | sent | none | Mon 14 Dec, Tue 15 Dec | **Late to confirm (amber), one row «شغلانتين»** |
+| J4 | الأمل (same message) | POD-1043, نوت بوك, 30 | Mon 7 Dec, 11 am | working | «شغالين» Mon 3 pm | Mon 14 Dec, Tue 15 Dec | Fine; **not in no-news** (0 full days) |
+| J11 | البدر | POD-1048, tote bags, 20 | Sun 6 Dec, 10 am | received | received Sun 12 pm | Sun 13 Dec, Tue 15 Dec | **No news 1 day** (Monday) |
+| J3 | الندى | POD-1040, business cards, 500 | Wed 2 Dec | working | «شغالين» Thu 3 Dec | Thu 10 Dec, Sun 13 Dec | **No news 3 days** (Sat, Sun, Mon; Friday skipped) |
+| J5 | البدر | POD-1039, posters, 10 | Sun 6 Dec, 11:15 am (opened Mon 9:05 am; received Mon 12:20 pm by the team) | working (Mon 3 pm) | «مش هنلحق» Tue 8 Dec 8:40 am; reason: machine problem; their day Sat 12 Dec | Wed 9 Dec, Thu 10 Dec | **Red, can't make it**, and the customer's day is at risk (their day is after Thu 10) |
+| J6 | الأمل | POD-1038, أكواب with a sample, 40 | Mon 7 Dec, 11 am | received (Mon 2 pm) | photo sent Mon 5 pm, not judged | Wed 9 Dec, Thu 10 Dec | Confirmed, so **not amber**; sample waiting our check (for the sample frames) |
 
-Counts: jobs out 10; grey 1 (J10); amber 3 jobs in 2 rows (J2, J8, J9); red 2 (J1, J5); no news 2 (J11, J3); the tile «لسه ما أكدوش الاستلام» 5 (J10, J2, J8, J9, J1).
+**Confirmed** = a step past «sent» (a sample photo and «مش هنلحق» are news, not steps).
+
+Counts: jobs out 10; grey 1 (J10); amber 3 jobs in 2 rows (J2, J8, J9); red 2 (J1, J5); no news 2 (J11, J3); the tile «لسه ما أكدوش الاستلام» 5 (the jobs whose step is still «sent»: J10, J2, J8, J9, J1).
 
 ## 6. Rights
 
@@ -194,24 +196,25 @@ Counts: jobs out 10; grey 1 (J10); amber 3 jobs in 2 rows (J2, J8, J9); red 2 (J
 ## 7. The words
 
 Copied from `ux-spec.md` 5.2 (the reminder lines), 5.3 and 5.5, not retyped. Counted words come in four forms
-(`.one`, `.two`, `.few`, `.many`); Arabic numbers through `POD.num`. Names and reused keys of the page and the
-reasons list are in file 1 (6.1, 6.3); the reason text on the dashboard shows in the viewer's language. Today's keys live in `public/js/i18n-admin-house-jobs.js`.
+(`.one`, `.two`, `.few`, `.many`); Arabic numbers through `POD.num`. The page's own words are in file 1; the reasons list is repeated here (7.5). Today's keys live in `public/js/i18n-admin-house-jobs.js`.
 
 ### 7.1 Reminder and follow-up texts (from 5.2)
 | Key | English | Arabic |
 |---|---|---|
 | msg.remind | Hello {house}, we are still waiting for you to confirm job {order}: {product}. Please tap “Received” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على شغلانة {order}: {product}. دوسوا «استلمت» من هنا: {url} شكرًا. |
-| msg.remindMany | Hello {house}, we are still waiting for you to confirm {n} jobs. Please tap “We received all” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على {n} شغلانات. دوسوا «استلمنا كله» من هنا: {url} شكرًا. |
+| msg.remindMany.two | Hello {house}, we are still waiting for you to confirm 2 jobs. Please tap “We received all” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على شغلانتين. دوسوا «استلمنا كله» من هنا: {url} شكرًا. |
+| msg.remindMany.few | Hello {house}, we are still waiting for you to confirm {n} jobs. Please tap “We received all” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على {n} شغلانات. دوسوا «استلمنا كله» من هنا: {url} شكرًا. |
+| msg.remindMany.many | Hello {house}, we are still waiting for you to confirm {n} jobs. Please tap “We received all” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على {n} شغلانة. دوسوا «استلمنا كله» من هنا: {url} شكرًا. |
 | msg.followup | Hello {house}, our last news about job {order}: {product} was on {day}. Could you update us here: {url} Thank you. | أهلًا {house}، آخر خبر عندنا عن شغلانة {order}: {product} كان يوم {day}. ممكن تحدّثونا من هنا: {url} شكرًا. |
 | msg.remindSubject | Waiting for your confirmation: job {order} | مستنيين تأكيدكم: شغلانة {order} |
 
-(The Arabic remind for several jobs uses the plural form of «شغلانة»: two = «شغلانتين», 3 to 10 = «{n} شغلانات»,
-11 and more = «{n} شغلانة»; keys `msg.remindMany.one/two/few/many`.)
+(`msg.remind` is for one job. `msg.remindMany` is only for two or more, so it has no `.one` form: two = «شغلانتين», 3 to 10 = «{n} شغلانات», 11 and more = «{n} شغلانة».)
 
 ### 7.2 The dashboard (5.3)
 **Reused as they are:** `hj.st.sent` «مستني تأكيدهم», `hj.st.received`, `hj.st.working`, `hj.st.ready`, `hj.step.*`,
 `hj.log.step.*` (their lines already read right for both the workshop and the team), `hj.late.*`, `hj.cust.after`,
-`hj.cust.past`, `hj.custDay`, `hj.d.due`, `hj.col.due`, `hj.col.sent`, `hj.wa`, `hj.sample.add`, `hj.legend`, `hj.chip.late` («متأخر»), `hj.chip.sent` («مستني تأكيد»), «محتاج منك دلوقتي» and «مفيش حاجة مستنية قرارك» (today's «اليوم» words), `hj.out.*`, `hj.onTime`, `hj.avg.*`, `admin.now.late`.
+`hj.cust.past`, `hj.custDay`, `hj.d.due`, `hj.col.due`, `hj.col.sent`, `hj.wa`, `hj.sample.add`, `hj.a.open` («افتح»), `hj.loading`, `hj.loadFailed`, `hj.chip.late` («متأخر»), `hj.chip.sent` («مستني تأكيد»), `sh.needs` («محتاج منك دلوقتي») and `sh.needsNone` («مفيش حاجة مستنية قرارك. ✓»; today's «اليوم» words), `hj.out.*`, `hj.onTime`, `hj.avg.*`, `admin.now.late`.
+**Changed today's key (ruling 8 g):** `hj.legend` keeps today's sentence about the five steps and drops today's last sentence about red; `hj.legend.colours` follows it on the same line. Words of `hj.legend` from now on: English: The five steps (the small bar): sent → they have it → being made → ready to collect → back with us. Arabic: الخطوات الخمس (الشرط الصغير): اتبعتت ← استلموها ← شغالين ← جاهزة للاستلام ← رجعت عندنا. (The builder checks that nothing else uses `hj.legend`.)
 
 (Writer's note: the spec lists `hj.legend` as reused but also replaces it by `hj.legend.colours` on «عند المطابع والورش»; build the replacement. `hj.chip.sent` and `hj.chip.late` keep today's words.)
 
@@ -230,7 +233,6 @@ reasons list are in file 1 (6.1, 6.3); the reason text on the dashboard shows in
 | hj.needsMgmt | Needs Management | محتاجين الإدارة |
 | hj.mgr.late | Past time to confirm | فات معاد التأكيد |
 | hj.mgr.nonews | No news | من غير أخبار |
-| hj.grouped.open | Open | افتح |
 | hj.red.noAnswer | No answer from them yet | مردّوش لحد دلوقتي |
 | hj.red.cant | They can't make it in time | قالوا مش هيلحقوا |
 | hj.red.customer | The customer's day is at risk | معاد العميل في خطر |
@@ -280,13 +282,8 @@ reasons list are in file 1 (6.1, 6.3); the reason text on the dashboard shows in
 | hj.log.reminded | Reminder sent to {house} by {channel} | التذكير اتبعت لـ{house} على {channel} |
 | hj.log.linkEnded | The link was closed | اللينك اتقفل |
 
-### 7.3 Words that have no key in the spec (key names proposed here; words from the spec, section 4.3)
-| Key (proposed) | English | Arabic |
-|---|---|---|
-| hj.new.loading | Opening the jobs… | بنجيب الشغلانات… |
-| hj.new.error | The jobs didn't load. Try again. | الشغلانات ماجتش. جرّب تاني. |
-
-The English of these two is the writer's, because the spec gives only the Arabic. Today's own `hj.loading` and `hj.loadFailed` exist with different words; open point 6.
+### 7.3 Today's keys reused as they are (no new key)
+`hj.loading`, `hj.loadFailed` (loading and error of the new lists), `hj.a.open` («افتح», also for the grouped row), `sh.needs` («محتاج منك دلوقتي»), `sh.needsNone` («مفيش حاجة مستنية قرارك. ✓»), `hj.cust.after` (replaced by the new red on the rows it covers), `bk.cancel` is **not** used here. `hj.legend` is **changed**, not reused as it is: see the paragraph above the table in 7.2.
 
 ### 7.4 The e-mail to Management (5.5)
 | Key | English | Arabic |
@@ -296,13 +293,24 @@ The English of these two is the writer's, because the spec gives only the Arabic
 | mail.alert.subject.customer | Job {order} needs you: the customer's day is at risk | شغلانة {order} محتاجاك: معاد العميل في خطر |
 | mail.alert.hello | Hello, | أهلًا، |
 | mail.alert.what.noAnswer | {product}, {qty} pieces, was sent to {house} on {day} and nobody has confirmed it, even after the extra day. | {product}، {qty} قطعة، اتبعتت لـ{house} يوم {day} ومحدش أكّد، حتى بعد اليوم الزيادة. |
+| mail.alert.what.cantNoDay | {house} tapped “We won't make it in time” for {product}. Reason: {reason}. | {house} داسوا «مش هنلحق المعاد» على {product}. السبب: {reason}. |
 | mail.alert.what.cant | {house} tapped “We won't make it in time” for {product}. Reason: {reason}. Their earliest day: {theirDay}. | {house} داسوا «مش هنلحق المعاد» على {product}. السبب: {reason}. أقرب يوم عندهم: {theirDay}. |
 | mail.alert.what.customer | The agreed day with {house} ({day}) is after the customer's day ({custDay}). | المعاد مع {house} ({day}) بعد معاد العميل ({custDay}). |
-| mail.alert.what.customerTheirs | The day {house} gave ({theirDay}) is after the customer's day ({custDay}). | اليوم اللي قالوه {house} ({theirDay}) بعد معاد العميل ({custDay}). |
+| mail.alert.what.customerTheirs | {house} said they could have it ready on {theirDay}. That is after the customer's day ({custDay}). | {house} قالوا إنها ممكن تبقى جاهزة عندهم يوم {theirDay}، وده بعد معاد العميل ({custDay}). |
 | mail.alert.days | Agreed day: {day}. The customer's day: {custDay}. | المعاد المتفق عليه: {day}. معاد العميل: {custDay}. |
 | mail.alert.suggest | Another printer or workshop that makes this: {names}. | مطبعة أو ورشة تانية بتعمل ده: {names}. |
 | mail.alert.button | Open the job | افتح الشغلانة |
 | mail.alert.once | You get one e-mail for this job. If something else happens, you will see it on the dashboard. | بتوصلك رسالة واحدة بس للشغلانة دي. أي حاجة تانية هتشوفها في «اليوم». |
+
+### 7.5 The reasons for «مش هنلحق» (5.4: codes stored; shown in the language of the viewer in the card, the story and the e-mail)
+| Code | Key | English | Arabic |
+|---|---|---|---|
+| more-days | wk.cant.r1 | We need more days | محتاجين أيام زيادة |
+| missing | wk.cant.r2 | Something is missing (file, blank or production supplies) | ناقصنا حاجة (ملف أو خامة سادة أو مستلزمات إنتاج) |
+| file | wk.cant.r3 | A problem with the file | في مشكلة في الملف |
+| machine | wk.cant.r4 | A machine problem | عطل في الماكينة |
+| busy | wk.cant.r5 | Too much work at the moment | شغل كتير عندنا دلوقتي |
+| other | wk.cant.r6 | Another reason | سبب تاني |
 
 ## 8. Parts and tokens (from `ds.md`)
 
@@ -327,17 +335,18 @@ Buttons in a table row: at 360 each is 44 px; at 1366 they follow today's size a
 
 ## 10. Open points and questions for the main chat
 
-1. **Nothing in the design tells the first printer or workshop when a job is moved.** The card only reminds the person (`hj.alert.moveNote`); the site sends nothing, the link stops. Recommendation: keep it as designed (Management's ruling); ask him later if a message to the first maker is wanted.
-2. **The link shape `ebda3.me/j/…` is made up** in w07, w11 and w14. Recommendation: your choice of a short route with an unguessable token.
-3. **The e-mail was drawn in another font than the real one** (Cairo; the site's e-mail shell is Tahoma). Build it in the site's shell; the picture shows layout and words only.
-4. **A job just sent is grey now; today it is amber (question 48, waiting).** Recommendation: build colours in one place, so the answer can change grey without touching the rest.
-5. **«شوف الباقي» of the amber list has no key of its own.** Recommendation: reuse `hj.nn.more` («شوف الباقي ({n})»).
-6. **The two new lists' loading and error lines** use the spec's words (7.3). Today's lists already have `hj.loading` and `hj.loadFailed` in other words. Recommendation: reuse today's two keys as they are and drop 7.3; Management has not seen the difference.
-7. **The grouped row's «افتح»** opens «عند المطابع والورش» filtered to that message: that list has no such filter today. Recommendation: a filter by the message's id, cleared by the chips.
-8. **Management's two counted rows** open «عند المطابع والورش» through the chips (`hj.chip.pastConfirm`, `hj.chip.noNews`): build the chips first.
-9. **The e-mail's cause rule:** a cause that comes after the e-mail is on the dashboard only. Recommendation: keep (answer 42 B; ruling 5, issue 7).
-10. **Public holidays** count as working days (answer 37: only Friday does not count) and 6 pm is unchanged: told to Management, he can correct it.
-11. **The job a moved first maker holds:** nothing in this design (ruling 5, issue 18). If Management later wants a rule, it is a new picture.
+1. **The link shape `ebda3.me/j/…` is made up** in w07, w11 and w14. Recommendation: a short route with an unguessable token; your choice.
+2. **The grouped row's «افتح»** opens «عند المطابع والورش» filtered to that message: that list has no such filter today. Recommendation: a filter by the message's id, cleared by the chips.
+3. **How often the server checks for the alert e-mail.** Recommendation: every 10 minutes (red at 10 am is mailed by 10:10), plus at once on «مش هنلحق»; the stored "alert e-mail sent" mark per job keeps it to one. At switch-on, jobs already red get no e-mail.
+4. **Build the colours in one place** (grey, amber, red), so that Management's answer to question 48 (grey for a job just sent; waiting) can change grey without touching the rest.
+
+### Decided, for information (not asked again)
+- Nothing tells the first printer or workshop when a job is moved; the card only reminds the person (`hj.alert.moveNote`), the site sends nothing and their link stops (ruling 6).
+- What the first maker holds when a job is moved, and who pays: today's rules, no new rule (ruling 5, issue 18).
+- One e-mail per job, naming every cause known when it is sent; a later cause shows on the dashboard only (answer 42 B, ruling 5).
+- Public holidays count as working days and 6 pm is unchanged (answer 37, told to Management on the sheet).
+- The e-mail picture is in Cairo; the real e-mail is Tahoma: build it in the site's own e-mail shell.
+- Build order: the chips first (Management's two counted rows open their lists through them).
 
 ## 11. One acceptance check per screen
 

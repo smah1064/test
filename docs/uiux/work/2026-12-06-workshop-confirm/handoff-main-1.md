@@ -78,7 +78,7 @@ Not drawn:
 - Tapped twice, or on two phones: the second tap answers `wk.already` and shows the real state; an old open page is refreshed to the true state with `wk.refreshed`.
 - A tap out of order (for example «شغالين» before «استلمت»): allowed, saved as the step tapped; the earlier step shows as not tapped.
 - No connection when tapping: the button goes back to unpressed, a red line `wk.offline` with `wk.retry`; a tap is never shown as saved when it was not.
-- The date field: min = today, max = the agreed day. A typed or old later value gets `wk.date.late`; the server refuses it too. It shows the phone's own date format.
+- The date field: min = today, max = the agreed day; if the agreed day has already passed the field is not offered at all. A typed or old later value gets `wk.date.late`; the server refuses it too. It shows the phone's own date format.
 
 ### S3. Several jobs in one message (w03)
 Pictures: `docs/uiux/work/2026-12-06-workshop-confirm/img/w03-ar-360.png`, `docs/uiux/work/2026-12-06-workshop-confirm/img/w03-en-360.png`
@@ -115,7 +115,7 @@ Pictures: `docs/uiux/work/2026-12-06-workshop-confirm/img/w05-ar-360-1.png`, `do
 Shows: a centred sheet (`dialog`), scrolls inside: the title `wk.cant.title`; six reasons, one tap each, 44 px rows
 (`wk.cant.r1` to `wk.cant.r6`); for «سبب تاني» a text line (`wk.cant.other`, 200 letters); the optional earliest day
 (`wk.cant.day`: any future day, even after the agreed day, because it is information only); the note `wk.cant.note`;
-«بلّغوا إبداع» (main) and «إلغاء» (today's key `bk.cancel`) plain, plus the ×. **Nothing red**: the page must not blame.
+«بلّغوا إبداع» (main) and «إلغاء» (`wk.cancel`, the page's own key) plain, plus the ×. **Nothing red**: the page must not blame.
 Picture 1: a reason and a day chosen, send on. Picture 2: «سبب تاني» chosen with no words yet: send off, `wk.cant.needOther` under it.
 
 Not drawn: no reason chosen yet (send off, `wk.cant.needReason`); the sheet closing with phone Back (closes the sheet only).
@@ -144,9 +144,9 @@ jobs carries one link. The reminder and follow-up texts (`msg.remind`, `msg.remi
 ## 4. The rules (each can be tested)
 
 1. **One link per message**, a stored random token per send record (not stateless) so it can be closed. The page lists the message's jobs. The link's text is short (see open point 1).
-2. **The link's life.** It works until the job is back with us. It stops when the job moves to another printer or workshop (the first trip is kept as moved), when the job is sent again, and when it comes back or the order is cancelled; a stopped link still opens and says why (`wk.done`, `wk.moved`, `wk.cancelled`) and takes no tap. An unknown or revoked token shows `wk.expired` and nothing else.
+2. **The link's life.** It works until the job is back with us. It stops when the job moves to another printer or workshop (the first trip is kept as moved), when the job is sent again, and when it comes back or the order is cancelled. **A reminder or a follow-up (`msg.remind*`, `msg.followup`) carries the same live link and does not stop it; only a new send does.** a stopped link still opens and says why (`wk.done`, `wk.moved`, `wk.cancelled`) and takes no tap. An unknown or revoked token shows `wk.expired` and nothing else.
 3. **Every tap is logged** on the job's story: who (the house), which step, when. **Opening the page is logged too** («{house} فتحوا اللينك») and shown to Operations, but it is **not news** and moves nothing.
-4. **Undo for 10 minutes.** A tap can be taken one step back for 10 minutes; the server enforces the time, and the story logs «رجّعوا الخطوة». After that the page says to call us.
+4. **Undo for 10 minutes.** A tap can be taken one step back for 10 minutes; the server enforces the time, and the story logs «رجّعوا الخطوة». After that the page says to call us. An undone «استلمت» puts the job back to «مستنيينكم تأكدوا» and its time to confirm runs as before (no new time); the job counts as not confirmed again.
 5. **The ready day is never after the agreed day.** The field offers only days from today to the agreed day; the server refuses a later one (`wk.date.late`). It is the maker's own ready day and shows on the story as their day (file 2). The day given with «مش هنلحق» is a different thing: information only, may be after the agreed day, shown on its own line, **never moves the agreed day**.
 6. **«جاهزة للاستلام» changes nothing in our receiving and checking.** No count, no check, no stock changes; Operations see it as a job to collect (today's «جاهزة، مستنية حد يستلمها»). A job at ready leaves the late and no-news lists.
 7. **Taps are the steps of today's `house-step`** (the three steps and their routes): out of order is allowed and saved as the step tapped; a tap on a moved job is refused (today's `jobMoved`); a tap that is already saved is answered `wk.already`.
@@ -171,7 +171,7 @@ jobs carries one link. The reminder and follow-up texts (`msg.remind`, `msg.remi
 ## 6. The words
 
 Counted words come in four forms (`.one`, `.two`, `.few`, `.many`); Arabic numbers through `POD.num`, days through `POD.day`.
-Copied from `ux-spec.md` 5.1, 5.2 and 5.4, not retyped. 85 keys in 5.1 and 5.2 together; none clashes with a key of today (grepped in `public/js/i18n*.js` and `src/i18n.js`).
+Copied from `ux-spec.md` 5.1, 5.2 and 5.4, not retyped. 88 keys in 5.1 and 5.2 together; none clashes with a key of today (grepped in `public/js/i18n*.js` and `src/i18n.js`).
 
 ### 6.1 The workshop's page (`wk.*`)
 | Key | English | Arabic |
@@ -239,6 +239,7 @@ Copied from `ux-spec.md` 5.1, 5.2 and 5.4, not retyped. 85 keys in 5.1 and 5.2 t
 | wk.cant.needReason | Pick a reason first. | اختاروا السبب الأول. |
 | wk.cant.needOther | Write a few words first. | اكتبوا كلمتين الأول. |
 | wk.cant.send | Tell ebda3 | بلّغوا إبداع |
+| wk.cancel | Cancel | إلغاء |
 | wk.cant.note | This doesn't change the agreed day. Management will get back to you. | ده مش بيغيّر المعاد المتفق عليه. الإدارة هترجعلكم. |
 | wk.cant.done | We've got it and will get back to you. | وصّلنا الكلام وهنرجعلكم. |
 | wk.jobs.one | 1 job | شغلانة واحدة |
@@ -262,18 +263,38 @@ Copied from `ux-spec.md` 5.1, 5.2 and 5.4, not retyped. 85 keys in 5.1 and 5.2 t
 | msg.linkAsk | Please tap “Received” as soon as it reaches you. | من فضلك دوس «استلمت» أول ما توصلكم. |
 | msg.linkEnds | This link works until the job is back with us. | اللينك ده شغال لحد ما الشغلانة ترجعلنا. |
 | msg.remind | Hello {house}, we are still waiting for you to confirm job {order}: {product}. Please tap “Received” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على شغلانة {order}: {product}. دوسوا «استلمت» من هنا: {url} شكرًا. |
-| msg.remindMany | Hello {house}, we are still waiting for you to confirm {n} jobs. Please tap “We received all” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على {n} شغلانات. دوسوا «استلمنا كله» من هنا: {url} شكرًا. |
+| msg.remindMany.two | Hello {house}, we are still waiting for you to confirm 2 jobs. Please tap “We received all” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على شغلانتين. دوسوا «استلمنا كله» من هنا: {url} شكرًا. |
+| msg.remindMany.few | Hello {house}, we are still waiting for you to confirm {n} jobs. Please tap “We received all” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على {n} شغلانات. دوسوا «استلمنا كله» من هنا: {url} شكرًا. |
+| msg.remindMany.many | Hello {house}, we are still waiting for you to confirm {n} jobs. Please tap “We received all” here: {url} Thank you. | أهلًا {house}، لسه مستنيين تأكيدكم على {n} شغلانة. دوسوا «استلمنا كله» من هنا: {url} شكرًا. |
 | msg.followup | Hello {house}, our last news about job {order}: {product} was on {day}. Could you update us here: {url} Thank you. | أهلًا {house}، آخر خبر عندنا عن شغلانة {order}: {product} كان يوم {day}. ممكن تحدّثونا من هنا: {url} شكرًا. |
 | msg.remindSubject | Waiting for your confirmation: job {order} | مستنيين تأكيدكم: شغلانة {order} |
 
-(The Arabic remind for several jobs uses the plural form of «شغلانة»: two = «شغلانتين», 3 to 10 = «{n} شغلانات»,
-11 and more = «{n} شغلانة»; keys `msg.remindMany.one/two/few/many`.)
+(`msg.remind` is for one job. `msg.remindMany` is only for two or more, so it has no `.one` form: two = «شغلانتين», 3 to 10 = «{n} شغلانات», 11 and more = «{n} شغلانة».)
 
-### 6.3 The reasons for «مش هنلحق» (5.4)
-Same six texts as `wk.cant.r1` to `wk.cant.r6`; the dashboard shows the text in the language of the viewer.
+### 6.3 The reasons for «مش هنلحق» (5.4: codes stored; the dashboard and the e-mail show the text in the viewer's language)
+| Code | Key | English | Arabic |
+|---|---|---|---|
+| more-days | wk.cant.r1 | We need more days | محتاجين أيام زيادة |
+| missing | wk.cant.r2 | Something is missing (file, blank or production supplies) | ناقصنا حاجة (ملف أو خامة سادة أو مستلزمات إنتاج) |
+| file | wk.cant.r3 | A problem with the file | في مشكلة في الملف |
+| machine | wk.cant.r4 | A machine problem | عطل في الماكينة |
+| busy | wk.cant.r5 | Too much work at the moment | شغل كتير عندنا دلوقتي |
+| other | wk.cant.r6 | Another reason | سبب تاني |
 
-### 6.4 Today's keys reused as they are
-- `bk.cancel` («إلغاء» / "Cancel"): the sheet's cancel button (ruling 2 d).
+### 6.4 The story lines for the events this page creates (from 5.3; they belong to the dashboard, file 2 uses the same rows)
+| Key | English | Arabic |
+|---|---|---|
+| hj.by.house | From {house} | من {house} |
+| hj.by.team | From the team | من الفريق |
+| hj.log.opened | {house} opened the link | {house} فتحوا اللينك |
+| hj.log.theirDay | {house} expect it ready {day} | {house} متوقعين تبقى جاهزة يوم {day} |
+| hj.log.cant | {house} said they won't make it in time: {reason} | {house} قالوا مش هيلحقوا المعاد: {reason} |
+| hj.log.undo | {house} went back one step | {house} رجّعوا الخطوة |
+| hj.log.houseSamplePhoto | {house} sent a photo of the first piece | {house} بعتوا صورة أول قطعة |
+| hj.log.linkEnded | The link was closed | اللينك اتقفل |
+
+### 6.5 Today's keys reused
+- None from an admin file: the page loads no dashboard words (ruling 8 c). Even the sheet's cancel button has its own key, `wk.cancel`, with today's words of `bk.cancel` («إلغاء» / "Cancel").
 - Today's message lines (the download-links line, its expiry line, the thanks): unchanged, as in S7.
 - `hj.sample.add` and today's «العينة» words stay on the dashboard.
 
@@ -293,19 +314,21 @@ Values to use: main text `--ink` `#171a21`, second `--ink-2` `#4a5160`, hint `--
 - **`aria-live="polite"`** on the saved, error and "already saved" lines: an empty line on the first-open page, filled by the first tap (the pictures do not show it).
 - **Job details above the buttons before the first tap, under them after it: on purpose** (S1, S2).
 - **Off buttons** are 3.90 : 1 (allowed for an off button); the reason under them is 7.59 : 1 and is real text.
-- **The phone's own date field** for the ready day and the earliest day: `min` = today, `max` = the agreed day (ready day), no max (earliest day). The pictures draw a box; the real field shows the phone's own format. The server still refuses a later ready day.
+- **The phone's own date field** for the ready day and the earliest day: `min` = today, `max` = the agreed day (ready day; not offered if that day has passed), no max (earliest day). The pictures draw a box; the real field shows the phone's own format. The server still refuses a later ready day.
 - **Direction:** order numbers, file names and phone numbers in LTR isolates; no word or order number may break across lines.
 - **Not checked:** a real phone; a screen reader; slow-data timing; how the site's page policy and rate limiter treat a new public route; how a sample "not fine" is stored today (`wk.sample.no` assumes our note exists); the per-role permission of each step route; Context7 (unreachable: the phone date pickers' `min`/`max` behaviour is from memory, so the server rule stays). Chromium only.
 
 ## 9. Open points and questions for the main chat
 
-1. **The link shape `ebda3.me/j/…` is made up.** Recommendation: a short route with an unguessable token (enough length to be unguessable, short enough for a WhatsApp line); you choose.
-2. **Nothing in the design tells the first printer or workshop when a job is moved.** The card on the dashboard only reminds the person (file 2, `hj.alert.moveNote`). Their link stops and, if they open it, the page says `wk.moved`. Recommendation: keep it so (Management's ruling); ask Management later if a message to the first maker is wanted.
-3. **Does undo bring the clock back?** The design does not say. Recommendation: an undone first tap puts the job back to «مستنيينكم تأكدوا» and its time to confirm runs as before (no new time).
-4. **The page's language** defaults to Arabic because a house has no language field; the switch keeps the state. Recommendation: keep.
-5. **"Sample not fine" needs our note.** `wk.sample.no` says "see our note": check that today's judging stores one; if not, show the sentence without the second part.
-6. **Our reading of answer 37** (public holidays count as working days; 6 pm unchanged) is told to Management on the sheet; he can correct it.
-7. **A new public route** (page, taps, undo, ready day, photo, «مش هنلحق») is the main risk: test on real phones, slow data, Arabic and English, 360 px, before the switch goes on.
+1. **The link shape `ebda3.me/j/…` is made up.** Recommendation: a short route with an unguessable token (long enough to be unguessable, short enough for a WhatsApp line); your choice.
+2. **"Sample not fine" needs our note.** `wk.sample.no` says "see our note": check that today's judging stores one; if not, show the sentence without its second part.
+3. **Risk, not a question:** the new public route (page, taps, undo, ready day, photo, «مش هنلحق») is the main risk; test on real phones, slow data, both languages, 360 px, before the switch goes on.
+
+### Decided, for information (not asked again)
+- Nothing tells the first printer or workshop when a job is moved: the card only reminds the person (file 2); if they open their link it says `wk.moved` (ruling 6).
+- The page opens in Arabic with an English switch; a house has no language field (decided in the spec).
+- Public holidays count as working days and 6 pm is unchanged (answer 37, told to Management on the sheet).
+- Undo and the clock: rule 4 above.
 
 ## 10. One acceptance check per screen
 
