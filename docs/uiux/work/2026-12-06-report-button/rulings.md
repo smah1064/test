@@ -51,3 +51,19 @@ at the start.
 - Fields are 16 px so an iPhone does not zoom; the footer must stay above the keyboard (build check on a real
   Android phone and an iPhone).
 - On a computer «بلاغاتي» sits at the account end of the side menu, outside the work groups.
+
+## Ruling 5 (6 Dec 2026, after looking at all 24 pictures)
+
+The pictures are accepted, with two fixes and these rulings on the designer's points:
+- **Fix 1, the deletion line:** on an open report the card says the rule («الصور والتفاصيل دي بتتمسح بعد ٩٠ يوم من ما
+  البلاغ يتقفل», the fold's own sentence); the date («هتتمسح يوم …») shows only once the report is closed. R12-scrolled
+  shows report 12, which is open, so it changes; R14 the same if the line shows there.
+- **Fix 2, the heading on Management's card:** the person's words are headed «اللي اتكتب في البلاغ» (new key
+  `rpl.wrote`, "What the report says"), not «اللي كتبته», which speaks to the writer.
+- Order and job numbers are shown as the dashboard shows them today («POD-1007»).
+- The failed and refused notes sit in the form's footer so they stay in view; chips wrap; the picture's two buttons
+  are icons with spoken names.
+- The language, device and browser values and the names of the last actions are data, not interface words: they
+  come from the site's own labels (the activity log's). The spec lists them as such, with the two examples.
+- R13 is two pictures (the top bar, and the form as the side sheet): accepted. The extra picture `-nomatch` stays in
+  the folder and is described in words on the sheet.

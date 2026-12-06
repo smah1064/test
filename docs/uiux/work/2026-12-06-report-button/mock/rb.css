@@ -5,14 +5,14 @@
 .rb-rep { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; padding: 0; }
 .rb-rep svg { width: 22px; height: 22px; flex: none; }
 .rb-rep .rb-rep-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.rb-rep .na-badge { position: absolute; top: 2px; inset-inline-end: 2px; inset-inline-start: auto; margin: 0; min-width: 18px; padding: 0 5px; font-size: 11.5px; }
+.rb-rep .na-badge { position: absolute; top: -6px; inset-inline-end: -4px; inset-inline-start: auto; margin: 0; min-width: 18px; padding: 0 5px; font-size: 12px; }
 @media (min-width: 1000px) {
   .rb-rep { padding: 6px 12px; min-height: 40px; }
   .rb-rep svg { width: 20px; height: 20px; }
   .rb-rep .rb-rep-t { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
   .rb-rep .na-badge { position: static; margin-inline-start: 2px; }
 }
-.na-bottom [data-more] .na-badge { position: absolute; top: 4px; inset-inline-start: calc(50% + 6px); min-width: 18px; padding: 0 5px; font-size: 11.5px; }
+.na-bottom [data-more] .na-badge { position: absolute; top: 4px; inset-inline-start: calc(50% + 6px); min-width: 18px; padding: 0 5px; font-size: 12px; }
 .na-link .na-badge { margin-inline-start: auto; }
 
 /* B1: the thread bubble, lifted out of «مشاكل العملاء» (ds.md 2): the same rules without the screen's scope */
@@ -72,7 +72,7 @@
 .rb-thumb { position: relative; width: 96px; height: 96px; padding: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #f1f3f6; cursor: zoom-in; }
 .rb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .rb-actions { list-style: none; margin: 0; padding: 0; padding-inline-start: 0; display: grid; gap: 4px; font-size: 14px; counter-reset: a; }
-ol.rb-actions { list-style: decimal; padding-inline-start: 24px; }
+ol.rb-actions { list-style: arabic-indic; padding-inline-start: 24px; }
 .rb-fade { position: relative; max-height: 190px; overflow: hidden; }
 .rb-fade::after { content: ""; position: absolute; inset-inline: 0; bottom: 0; height: 56px; background: linear-gradient(to bottom, rgba(255,255,255,0), #fff); }
 .rb-hbtns { display: flex; gap: 6px; align-items: flex-start; }
@@ -95,3 +95,13 @@ ol.rb-actions { list-style: decimal; padding-inline-start: 24px; }
 .rb-panel .na-note { margin: 0; }
 #tab-rb { padding-bottom: 28px; }
 .rb-main bdi, .rb-card bdi { unicode-bidi: isolate; }
+
+/* the chips: all visible (they wrap, as on a computer) and the count in a readable size (the site's own count is 11.6 px at 70 % opacity) */
+.rb-tools .na-chips { flex-wrap: wrap; overflow: visible; }
+.rb-tools .na-chip small { font-size: 13px; opacity: 1; }
+.rb-tools .na-chip:not(.on) small { color: var(--ink-2); }
+.rb-pic .rb-pn bdi { white-space: nowrap; }
+.rb-form input[type=radio] { accent-color: var(--accent); }
+.rb-pic .rb-pn bdi { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rb-pic .rb-pn bdi { line-height: 1.6; padding-block: 2px; }
+@media (min-width: 1000px) { .rb-sels select { flex: 0 1 260px; } }
