@@ -306,6 +306,8 @@ const MESSAGES = {
   etaBeforeOrder: { en: 'The expected delivery can\'t be before the order was placed ({date}).', ar: 'ميعاد التوصيل المتوقع مينفعش يكون قبل يوم الطلب ({date}).' },
   badOption: { en: 'That option isn\'t available for this product.', ar: 'الاختيار ده مش متاح للمنتج ده.' },
   // Finishes on letterheads and folders (#340, the UI/UX account's build file, part 9; Management's yes, 6 Dec 2026).
+  // #352/#355 (Management, 6 Dec 2026): a laser design takes straight words only.
+  vectorWordsOnly: { en: 'On this laser design you can add words only, in a straight line. Remove the pictures, shapes or curved words.', ar: 'على تصميم الليزر ده تقدر تضيف كلام بس، في سطر مستقيم. شيل الصور أو الأشكال أو الكلام المقوّس.' },
   finishMin: { en: 'Finishes are made from {n} copies up. Choose {n} or more, or remove the finishes.', ar: 'التشطيبات بتتعمل من {n} نسخة وطالع. اختار {n} أو أكتر، أو شيل التشطيبات.' },
   finishNotHere: { en: 'Finishes aren\'t available on this product.', ar: 'التشطيبات مش متاحة على المنتج ده.' },
   foilColour: { en: 'That foil colour isn\'t available. Pick another.', ar: 'لون الفويل ده مش متاح. اختار لون تاني.' },

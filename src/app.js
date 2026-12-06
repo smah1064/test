@@ -2506,6 +2506,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     }
     finRecs.sort((a, b) => finishesMod.PASSES.indexOf(a.pass) - finishesMod.PASSES.indexOf(b.pass) || product.sides.findIndex((x) => x.id === a.on) - product.sides.findIndex((x) => x.id === b.on));
     storedSides.push(...finRecs);
+    // #352/#355 (Management, 6 Dec 2026: "words only, and turn off curved text on laser designs"): on a side made from a
+    // vector laser design, the customer adds words only, straight ones: a picture, sticker or shape never reaches the
+    // workshop's rebuilt drawing, and curved words would be cut straight. The editor offers only that; checked here too.
+    for (const ed of Object.values(editor)) {
+      const objs = (ed && Array.isArray(ed.objects)) ? ed.objects : [];
+      if (!objs.some((o) => o && typeof o.vecDesign === 'string')) continue;
+      const ok = (o) => o && (typeof o.vecId === 'string' || (/^(i-text|textbox|text)$/.test(String(o.type)) && !Number(o.curve)));
+      if (!objs.every(ok)) throw new HttpError(400, 'vectorWordsOnly');
+    }
     const editorJson = JSON.stringify(editor);
     if (Buffer.byteLength(editorJson) > MAX_EDITOR_JSON_BYTES) throw new HttpError(413, 'designTooLarge');
     // Name list: one printed copy per row, the {Column} fields filled in per copy.
