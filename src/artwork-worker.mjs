@@ -159,14 +159,16 @@ async function runJob({ inputs, ps, device, args = [], dpi }) {
     }
     const files = ps ? ['job.ps'] : [];
     if (ps) gs.FS.writeFile('job.ps', ps);
-    const output = device === 'png16m' ? 'out-%03d.png' : 'out.pdf';
+    // (#342: pngalpha for a page drawn on no paper, txtwrite for its words with their places, fonts and sizes.)
+    const png = device === 'png16m' || device === 'pngalpha';
+    const output = png ? 'out-%03d.png' : device === 'txtwrite' ? 'out.txt' : 'out.pdf';
     try {
       code = gs.callMain(['-dSAFER', '-dBATCH', '-dNOPAUSE', `-sDEVICE=${device}`, `-sOutputFile=${output}`, ...permits, ...(dpi ? [`-r${dpi}`] : []), ...args, ...files]);
     } catch (e) {
       code = e && typeof e.status === 'number' ? e.status : -1;
       log.push(String((e && e.message) || e));
     }
-    if (device === 'png16m') {
+    if (png) {
       pngs = [];
       for (let i = 1; i < 1000; i++) {
         try {
@@ -176,7 +178,7 @@ async function runJob({ inputs, ps, device, args = [], dpi }) {
         }
       }
     } else if (device !== 'nullpage') {
-      try { out = gs.FS.readFile('out.pdf'); } catch (e) { out = null; }
+      try { out = gs.FS.readFile(device === 'txtwrite' ? 'out.txt' : 'out.pdf'); } catch (e) { out = null; }
     }
   } catch (e) {
     log.push(`load: ${(e && e.message) || e}`);

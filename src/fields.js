@@ -13,12 +13,12 @@
  */
 
 const t = (en, ar) => ({ en, ar });
-const KINDS = ['name', 'age', 'date', 'time', 'place', 'phone', 'text', 'longtext', 'qr'];
+const KINDS = ['name', 'age', 'date', 'time', 'place', 'phone', 'text', 'longtext', 'qr', 'photo'];
 /** A field's default label by kind (the team can rename it). */
 const LABELS = {
   name: t('Name', 'الاسم'), age: t('Age', 'السن'), date: t('Date', 'التاريخ'), time: t('Time', 'الساعة'),
   place: t('Place', 'المكان'), phone: t('Phone for replies', 'رقم للرد'), text: t('Text', 'نص'),
-  longtext: t('Message', 'الرسالة'), qr: t('QR code', 'كود QR'),
+  longtext: t('Message', 'الرسالة'), qr: t('QR code', 'كود QR'), photo: t('Photo', 'الصورة'),
 };
 // Who a name belongs to, when the layer says so: a label of its own and a key of its own.
 const WHO = [
@@ -43,14 +43,15 @@ const DIGITS = /[٠-٩]/g;
 const latin = (s) => String(s || '').replace(DIGITS, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 const MONTHS = /(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|محرم|صفر|ربيع|جمادى|رجب|شعبان|رمضان|شوال|ذو القعدة|ذو الحجة)/i;
 const WEEKDAYS = /(saturday|sunday|monday|tuesday|wednesday|thursday|friday|السبت|الأحد|الاحد|الاثنين|الإثنين|التلات|الثلاثاء|الأربعاء|الاربعاء|الخميس|الجمعة)/i;
-const PLACES = /(قاعة|فندق|نادي|نادى|دار|مسجد|كنيسة|حديقة|hall|hotel|ballroom|club|garden|venue|resort|palace)/i;
+const PLACES = /(قاعة|فندق|نادي|نادى|دار|مسجد|كنيسة|حديقة|المكان|العنوان|شارع|\bhall\b|hotel|ballroom|\bclub\b|garden|venue|resort|palace|location|church|street|\bst\.|avenue|\bave\b|\broad\b|\bcity\b|country|address|apartment|apartament)/i;
 
 /** The kind the words alone say, or null. */
 function kindOfWords(text) {
   const s = latin(text).trim();
   if (!s) return null;
   if (/(\+?20|0)1[0125]\d{8}(?!\d)/.test(s.replace(/[\s-]/g, ''))) return 'phone'; // (an Egyptian mobile, spaces and dashes or not)
-  if (/\b\d{1,2}[:.]\d{2}\b/.test(s) && /(pm|am|مساء|مساءً|صباح|صباحًا|م\b|ص\b|الساعة)/i.test(s)) return 'time';
+  if (/\b\d{1,2}[:.]\d{2}/.test(s) && /(p\.?\s?m\b|a\.?\s?m\b|مساء|مساءً|صباح|صباحًا|م\b|ص\b|الساعة)/i.test(s)) return 'time';
+  if (/\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s*o[’']?\s*clock\b/i.test(s)) return 'time';
   if (/^(الساعة\s*)?\d{1,2}(:\d{2})?\s*(pm|am|مساءً?|صباحًا?)$/i.test(s)) return 'time';
   if (/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/.test(s) || ((MONTHS.test(s) || WEEKDAYS.test(s)) && /\d/.test(s))) return 'date';
   if (PLACES.test(s) && s.length <= 120) return 'place';

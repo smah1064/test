@@ -72,6 +72,8 @@ function sideObjects(side, { srcFor, fontFor = () => null, fieldFor = () => unde
       return {
         type: 'image', version: '5.3.0', originX: 'left', originY: 'top', left: l.left, top: l.top, width: l.width, height: l.height,
         scaleX: 1, scaleY: 1, angle: 0, opacity: l.opacity, src: srcFor(l.file), crossOrigin: 'anonymous', name: l.name || 'Picture',
+        // (#342: a photo window's piece, for the customer's own photo: an AI / PDF template's, src/pdf-template.js.)
+        ...(l.field && l.field.kind === 'photo' ? { field: l.field } : {}),
       };
     }
     const f = fontFor(i) || l.match;

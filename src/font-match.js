@@ -125,12 +125,15 @@ function pickWeight(font, asked) {
 // Families to try, in order, for a font name's style and the text's script.
 function candidates(nameLower, arabic) {
   if (/kuf[iy]|kufic/.test(nameLower)) return ['Reem Kufi', 'Kufam'];
-  if (/script|brush|hand|ruq[ae]a|diwani|thuluth|callig|marker/.test(nameLower)) {
+  // (#342: the formal scripts of wedding templates, by name: Parisienne, Great Vibes, Allura, Champagne…)
+  const formal = /parisienne|vibes|allura|sacramento|alex ?brush|champagne|signature|tangerine|pinyon|italianno|windsong|monsieur|petit ?formal|rouge ?script|parisian|edwardian|kunstler|bickham|wedding/.test(nameLower);
+  if (formal || /script|brush|hand|ruq[ae]a|diwani|thuluth|callig|marker/.test(nameLower)) {
     if (arabic) return ['Aref Ruqaa'];
+    if (formal) return ['Great Vibes', 'Dancing Script'];
     return /brush|marker/.test(nameLower) ? ['Pacifico', 'Dancing Script'] : ['Dancing Script', 'Pacifico'];
   }
   const serif = (/serif/.test(nameLower) && !/sans/.test(nameLower)) ||
-    /times|georgia|garamond|naskh|amiri|baskerville|didot|bodoni|minion|caslon|palatino|cambria|slab|rockwell|courier/.test(nameLower);
+    /times|georgia|garamond|naskh|amiri|baskerville|didot|bodoni|minion|caslon|palatino|cambria|slab|rockwell|courier|lora|colus|butler|cinzel|cormorant|merriweather|crimson|trajan|playfair|prata|marcellus|forum|bellefair|gilda/.test(nameLower);
   if (serif) {
     if (arabic) return ['Amiri'];
     return /slab|rockwell|courier/.test(nameLower) ? ['Roboto Slab', 'Playfair Display'] : ['Playfair Display', 'Roboto Slab'];

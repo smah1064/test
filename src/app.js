@@ -976,7 +976,7 @@ const DEFAULT_LIMITS = {
   downloads: [{ max: 200, ms: 3600e3 }],
 };
 
-function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false, finishes = false, readyForms = false }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
+function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 3600e3, oauthConfig = {}, oauthFetch, importGet, requireApproval = true, captcha = captchaMod.fromEnv(), captchaFetch, libraryOnce = [], previewStart = false, ordersArrivePaid = false, protectedStaff = PROTECTED, raisedGloss = false, finishes = false, readyForms = false, mainOnce = [] }) { // ed: raised gloss (#306): tests turn the switch on here; the shop's server.js never does (RAISED_GLOSS=on is the other way)
   if (!adminPassword) throw new Error('adminPassword is required');
   // How the shop takes payment: in advance only, by Vodafone Cash or InstaPay (Management, 1 Dec 2026: cash on delivery
   // is gone, before the launch too). (`prepayOnly` stays in what the pages are told, for pages loaded before this.)
@@ -2955,6 +2955,31 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // ---------- Ready-made designs shop ----------
   const library = new Library(dataDir);
   library.runOnce(libraryOnce); // one-time changes to the shop's list (server.js: the real shop only)
+  // One-time changes of the main chat (server.js: the real shop only), each remembered in DATA_DIR/main-once.json.
+  //  'pause-wedding-2026-12-06' (Management, 6 Dec 2026: «اعمل ايقاف» for the wedding designs the shop has, the new
+  //  wedding invitation templates take their place): every ready design of the «أفراح وخطوبة» category then shown is
+  //  paused (Ready designs shows them again with one tap); the ones uploaded after it are not touched.
+  (function runMainOnce() {
+    const steps = {
+      'pause-wedding-2026-12-06': () => {
+        const ids = library.all().filter((d) => d.category === 'wedding' && !d.hidden && !d.deleted).map((d) => d.id);
+        if (ids.length) library.setFlags(ids, { hidden: true });
+        return ids.length;
+      },
+    };
+    const want = (mainOnce || []).filter((n) => steps[n]);
+    if (!want.length) return;
+    const file = path.join(dataDir, 'main-once.json');
+    let done = [];
+    try { done = JSON.parse(fs.readFileSync(file, 'utf8')).done || []; } catch (e) { done = []; }
+    for (const n of want) {
+      if (done.includes(n)) continue;
+      const count = steps[n]();
+      done.push(n);
+      fs.writeFileSync(file, JSON.stringify({ done }, null, 1));
+      console.log(`[once] ${n}: ${count}`);
+    }
+  })();
   /** The shop's places for a customer's details ({Name}, {الاسم}…) in every ready design, the owner's too. */
   function templateFields() {
     library.reload();
@@ -9806,6 +9831,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // (/fonts/custom.css, /api/fonts/custom) and keep a PSD's words in their own font.
   const { CustomFonts } = require('./custom-fonts');
   const psdDesign = require('./psd-design');
+  const pdfTemplate = require('./pdf-template'); // (#342: AI / PDF print templates read like a PSD)
   const vectorDesign = require('./vector-design');
   const vectorRead = require('./vector-read');
   const vcut = require('./vector-cut');
@@ -9917,7 +9943,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return { key: s.key, name: s.name, w: s.w, h: s.h, layers: s.layers };
     });
     // (#342: `asks`, the texts whose field the upload couldn't tell, for the team to answer before publishing.)
-    return { sides, fonts: psd.fonts, effects: psd.effects, warnings: psd.warnings.slice(0, 20), asks: (psd.asks || []).slice(0, 200) };
+    return { sides, fonts: psd.fonts, effects: psd.effects, warnings: psd.warnings.slice(0, 20), asks: (psd.asks || []).slice(0, 200), ...(psd.from ? { from: psd.from } : {}) };
   }
   /**
    * #352: one laser / CNC design from its vector files (the group of one name): the drawing read from the best file
@@ -10053,9 +10079,20 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     try {
       for (let i = b.done || 0; i < zip.entries.length && b.items.length < 300; i++) {
         if (!here()) return;
-        const ent = zip.entries[i];
+        let ent = zip.entries[i];
         const vg = vecGroupOf.get(i);
-        if (vg) {
+        // #342 (Management, 6 Dec 2026): an AI or PDF with pictures in it (and no SVG, DXF or CDR of the same name) is a
+        // print template, read like a PSD: its words editable, its photo windows ready for the customer's photo. A
+        // drawing with no picture stays a laser / CNC design (#352).
+        let printTpl = false;
+        if (vg && !vecRead.has(vg) && vg.every((f) => f.ext === 'ai' || f.ext === 'pdf')) {
+          const first = vectorDesign.pickPrimary(vg);
+          const e = first && zip.entries[first.i];
+          let buf = null;
+          try { buf = e && e.load(); } catch (x) { buf = null; }
+          if (buf && pdfTemplate.hasPictures(buf)) { printTpl = true; ent = e; vecRead.add(vg); }
+        }
+        if (vg && !printTpl) {
           if (vecRead.has(vg)) { b.done = i + 1; continue; }
           vecRead.add(vg);
           const r = await readVectorGroup(id, vg, zip, products);
@@ -10075,6 +10112,14 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
               a = { ok: false, reason: e.code === 'psdTooBig' ? 'tooBig' : e.code === 'psdUnsupported' ? 'psdUnsupported' : 'psdUnreadable' };
             }
             if (psd) a = await designUpload.analyze(psd.sides[0].composite, ent.path.replace(/\.psd$/i, '.png'));
+          } else if (printTpl) {
+            try {
+              psd = { ...(await pdfTemplate.readPdfTemplate(ent.load(), { fonts: allFonts() })), from: 'pdf' };
+            } catch (e) {
+              psd = null;
+              a = { ok: false, reason: e.code === 'pdfEncrypted' ? 'pdfEncrypted' : 'vectorUnreadable' };
+            }
+            if (psd) a = await designUpload.analyze(psd.sides[0].composite, ent.path.replace(/\.(ai|pdf)$/i, '.png'));
           } else a = await designUpload.analyze(ent.load(), ent.path);
         } catch (e) {
           a = { ok: false, reason: e instanceof designUpload.UploadError && SKIP_REASONS.has(e.code) ? e.code : 'badPicture' };
@@ -10370,7 +10415,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     library.addLayered({
       id: designId, name: { en, ar }, category, product: prods[0], color: prods[0] === products[0] ? color : (live.get(prods[0]).colors[0] || {}).id,
       products: prods, objects: built[0].objects, area: built[0].area, back: built[1] || null, preview, by: req.adminWho.shown || req.adminWho.name,
-      from: it.psd ? 'psd' : 'pair', fonts,
+      from: it.psd ? (it.psd.from || 'psd') : 'pair', fonts,
     });
     return { designId, backId: back ? back.id : null };
   }

@@ -726,4 +726,4 @@ async function bookletFromPdf({ sources, parts, pages, spec, imposed = false, rt
   return Buffer.from(out.out.buffer, out.out.byteOffset, out.out.byteLength);
 }
 
-module.exports = { convertArtwork, pdfPages, pdfInfo, bookletFromPdf, sniff, ArtworkError };
+module.exports = { convertArtwork, pdfPages, pdfInfo, bookletFromPdf, sniff, gsJob, ArtworkError };
