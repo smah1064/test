@@ -123,6 +123,9 @@ const T = {
     sample: '🧪 Sample first: print ONE piece first and send us a photo of it. Print the rest only after we confirm.',
     due: (d) => `📅 Needed ready by: ${d}`,
     stage: (x) => `🔁 Step ${x.n} of ${x.of}: ${x.method}${x.part ? `, part ${x.part}` : ''}.${x.n > 1 ? ' The pieces come to you already made in the step before.' : ''}`,
+    // (#337 R3: a remake, only these pieces, why, and at whose cost.)
+    redo: (list) => `🔁 Remake of a job made before, not a new order.${list ? ' Only these pieces:' : ''}`,
+    redoWhy: (r) => `What was wrong: ${r}`, redoFree: 'At your cost, as agreed: no new charge.',
     // (#286: one message for several pieces: the order said once, then each piece.)
     orderPieces: (o, n) => `*Order:* ${o} · ${n === 1 ? '1 piece' : `${n} pieces`}`,
     // (#286 S1: pieces of several orders in one message: the total first, then each order under its own line.)
@@ -143,6 +146,8 @@ const T = {
     sample: '🧪 عينة الأول: اطبعوا قطعة واحدة بس الأول وابعتولنا صورتها، والباقي يتطبع بعد ما نأكد عليكم.',
     due: (d) => `📅 مطلوب تبقى جاهزة يوم: ${d}`,
     stage: (x) => `🔁 المرحلة ${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}: ${x.method}${x.part ? `، دفعة ${x.part}` : ''}.${x.n > 1 ? ' القطع جاية لكم معمولة من المرحلة اللي قبلها.' : ''}`,
+    redo: (list) => `🔁 إعادة لشغلانة اتعملت قبل كده، مش طلب جديد.${list ? ' القطع دي بس:' : ''}`,
+    redoWhy: (r) => `المشكلة: ${r}`, redoFree: 'على حسابكم زي ما اتفقنا: من غير حساب جديد.',
     orderPieces: (o, n) => `*الطلب:* ${o}، ${arPieces(n)}`,
     ordersTotal: (p, m) => `*المجموع:* ${arPieces(p)} من ${m === 2 ? 'طلبين' : m <= 10 ? `${digits(m, 'ar')} طلبات` : `${digits(m, 'ar')} طلب`}`,
     pieceOf: (i, n, p) => `*القطعة ${digits(i, 'ar')} من ${digits(n, 'ar')}: ${p}*`,
@@ -395,8 +400,20 @@ function jobLines(order, item, design, lang) {
   ].filter(([, v]) => v);
 }
 
+/**
+ * #337 (R3): a remake's lines for the maker: [before the job's lines, after them]. Free when the maker that made it pays and
+ * is the one it goes to (a different maker is charged as for any job).
+ */
+function remakeLines(item, house, lang) {
+  const r = item && item.remake;
+  if (!r) return { head: null, why: null, free: null };
+  const t = T[lang];
+  const free = r.pays !== 'us' && (!r.houseId || !house || r.houseId === house.id);
+  return { head: t.redo(r.list), why: r.why ? t.redoWhy(r.why) : null, free: free ? t.redoFree : null };
+}
 function whatsappText({ house, order, item, design, files, note, lang, expires, due, stage }) {
   const t = T[lang];
+  const rm = remakeLines(item, house, lang);
   return noDotByDigit([
     t.hello(house.name),
     t.intro,
@@ -407,7 +424,10 @@ function whatsappText({ house, order, item, design, files, note, lang, expires, 
     ...(due ? [`*${t.due(dayText(due, lang))}*`, ''] : []),
     // (One step of a job split between printers and workshops: which, Management 30 Nov.)
     ...(stage ? [`*${t.stage(stage)}*`, ...(stage.names ? [`*${t.names(stage.names)}*`] : []), ''] : []),
+    ...(rm.head ? [`*${rm.head}*`] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `*${k}:* ${v}`),
+    ...(rm.why ? [rm.why] : []),
+    ...(rm.free ? [`*${rm.free}*`] : []),
     ...(note ? ['', `*${t.note}:* ${note}`] : []),
     '',
     `*${t.files}:*`,
@@ -435,7 +455,9 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
   const block = (p, i) => [
     t.pieceOf(i + 1, n, pick(p.item.productName, lang)),
     ...(p.stage ? [`${t.stage(p.stage)}`, ...(p.stage.names ? [t.names(p.stage.names)] : [])] : []),
+    ...((rm) => (rm.head ? [`*${rm.head}*`] : []))(remakeLines(p.item, house, lang)), // (#337 R3: inside its own piece)
     ...jobLines(orderOf(p), p.item, p.design, lang).filter(([k]) => k !== t.order && k !== t.product).map(([k, v]) => `*${k}:* ${v}`),
+    ...((rm) => [...(rm.why ? [rm.why] : []), ...(rm.free ? [`*${rm.free}*`] : [])])(remakeLines(p.item, house, lang)),
     `*${t.files}:*`,
     ...p.files.map((f) => `• ${f.label}: ${f.url}`),
     '',
@@ -484,6 +506,7 @@ function whatsappTextMany({ house, order, pieces, note, lang, expires, due, need
 
 function emailBody({ house, order, item, design, files, note, lang, expires, attached, due, stage }) {
   const t = T[lang];
+  const rmE = remakeLines(item, house, lang); // (#337 R3: the same lines in the e-mail)
   const rows = jobLines(order, item, design, lang).map(([k, v]) => `<tr><td style="padding:4px 12px 4px 0;color:#666">${esc(k)}</td><td style="padding:4px 0;font-weight:600">${esc(v)}</td></tr>`).join('');
   const list = files.map((f) => `<li style="margin:4px 0"><a href="${esc(f.url)}">${esc(f.label)}</a> <span style="color:#888">(${esc(f.name)})</span></li>`).join('');
   const html = `<div dir="${t.dir}" style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#111">
@@ -493,7 +516,9 @@ ${wantsSample(item) ? `<p style="background:#e7f5ff;color:#0b4f71;padding:6px 10
 ${due ? `<p style="font-weight:700">${esc(t.due(dayText(due, lang)))}</p>` : ''}
 ${stage ? `<p style="font-weight:700">${esc(t.stage(stage))}</p>` : ''}
 ${stage && stage.names ? `<p style="font-weight:700">${esc(t.names(stage.names))}</p>` : ''}
+${rmE.head ? `<p style="font-weight:700">${esc(rmE.head)}</p>` : ''}
 <table style="border-collapse:collapse;margin:8px 0 14px">${rows}</table>
+${rmE.why ? `<p>${esc(rmE.why)}</p>` : ''}${rmE.free ? `<p style="font-weight:700">${esc(rmE.free)}</p>` : ''}
 ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
 <p style="margin-bottom:4px"><strong>${esc(t.files)}</strong>${attached ? ` (${esc(t.attached)})` : ''}:</p><ul style="margin-top:0">${list}</ul>
 <p style="color:#666;font-size:13px">${esc(t.expires(dayText(expires.slice(0, 10), lang)))}</p><p>${esc(t.thanks)}</p></div>`;
@@ -503,7 +528,9 @@ ${note ? `<p><strong>${esc(t.note)}:</strong> ${esc(note)}</p>` : ''}
     ...(wantsSample(item) ? [t.sample, ''] : []),
     ...(due ? [t.due(dayText(due, lang)), ''] : []),
     ...(stage ? [t.stage(stage), ...(stage.names ? [t.names(stage.names)] : []), ''] : []),
+    ...(rmE.head ? [rmE.head] : []),
     ...jobLines(order, item, design, lang).map(([k, v]) => `${k}: ${v}`),
+    ...(rmE.why ? [rmE.why] : []), ...(rmE.free ? [rmE.free] : []),
     ...(note ? ['', `${t.note}: ${note}`] : []),
     '', `${t.files}${attached ? ` (${t.attached})` : ''}:`,
     ...files.map((f) => `- ${f.label}: ${f.url}`),

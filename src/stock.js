@@ -322,8 +322,10 @@ const tookFor = (db, itemId) => (db.stockMoves || []).some((x) => x.itemId === i
  * An item done: its product's recipe taken from stock (once; a redo after it was done takes again, as waste of the
  * first). Returns the moves made (none without a recipe, or when already taken).
  */
-function useForItem(db, item, { pieces, date, at, newId, orderNo, by = null, noteId = null, plan = null, placeId = null }) {
-  if (tookFor(db, item.id)) return [];
+function useForItem(db, item, { pieces, date, at, newId, orderNo, by = null, noteId = null, plan = null, placeId = null, again = false }) {
+  // (#337: `again`, pieces made again by piece: the rest of the item's blanks are still used, so only the remade pieces'
+  // recipe is taken, for `item` cut to their lines.)
+  if (!again && tookFor(db, item.id)) return [];
   // (wh: `noteId`: issued by the warehouse, «إذن صرف» OUT-…; without it, taken when the item is done. `plan` (stage 3):
   // what is left for it to take once the pieces handed over to a workshop for it are counted, src/wh-house.js planLeft.
   // `placeId` (phase 2, W-84): the place it is taken from; by default the production place of the day its order was
@@ -456,7 +458,7 @@ function itemLines(m, item, qty) {
  * becomes waste, and the next time it is done it takes its materials again. Set back by mistake (no reason): what it
  * used goes back into the lots it came from (pieces owed are simply no longer owed). Returns how many moves changed.
  */
-function itemBack(db, itemId, { remade, at, note = '' }) {
+function itemBack(db, itemId, { remade, at, note = '', share = 1 }) {
   let n = 0;
   // (wh: stage 4: pieces a customer sent back (a return note, RT) are settled by it already: on the shelf again through
   // their own lot, or thrown away or kept as a sample. Neither put back again nor made waste: their moves stay used,
@@ -482,7 +484,12 @@ function itemBack(db, itemId, { remade, at, note = '' }) {
     if (!remade && mv.noteId) continue;
     n += 1;
     if (remade) {
-      Object.assign(mv, { kind: 'waste', wasUse: true, ...(note ? { note } : {}), changedAt: at });
+      // (#337, Management, 5 Dec 2026: «اعملها تاني» by piece: only the remade pieces' share of the blanks is waste; the
+      // rest stays used by the pieces that were fine. `share`: remade pieces ÷ the item's pieces.)
+      const part = share < 1 - 1e-9 ? round3(mv.qty * share) : mv.qty;
+      if (part <= 1e-9) continue;
+      const target = part < mv.qty - 1e-9 ? splitMove(db, mv, part) : mv;
+      Object.assign(target, { kind: 'waste', wasUse: true, ...(note ? { note } : {}), changedAt: at });
       continue;
     }
     undoMove(db, mv, at);

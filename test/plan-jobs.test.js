@@ -268,7 +268,8 @@ test('#277 re-test: «اعملها تاني» on a delivered piece made in two s
   const before = await balances();
   assert.deepStrictEqual(before, [200, 275], '5 pieces at 40, then at 55');
   // «اعملها تاني», the makers pay (the default).
-  const r = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'وصلت مكسورة', redoPays: 'house' });
+  // (#337: which pieces are made again: all 5 here, the whole item, as before.)
+  const r = await admin(`/api/admin/items/${itemId}`, 'PATCH', { status: 'queued', redoReason: 'وصلت مكسورة', redoPays: 'house', redoPieces: [{ key: 0, qty: 2 }, { key: 1, qty: 3 }] });
   assert.strictEqual(r.status, 200, r.text);
   const it = (await admin('/api/admin/orders')).json.orders.find((o) => o.id === order.id).items[0];
   assert.ok(it.redo, 'recorded');

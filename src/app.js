@@ -77,6 +77,10 @@ const embroidery = require('./embroidery');
 const gloss = require('./gloss'); // ed: raised gloss (#306): the switch and the server's gloss rules live in src/gloss.js
 // Finishes on letterheads and folders (#340): the passes, prices and refusals; built switched off (FINISHES=on).
 const finishesMod = require('./finishes');
+// #337: «اعملها تاني» by piece (the customer's pick, Management's, the check's).
+const remakePieces = require('./remake-pieces');
+/** The button a remake refusal names: the one of the screen the request came from. */
+const REMAKE_BUTTON = { problems: { en: 'Make it again', ar: 'اعملها تاني' }, check: { en: 'Problem: redo it', ar: 'فيه مشكلة: يتعاد' } };
 /** A stored side that is a mask (a #306 gloss layer or a #340 finish layer): no printed side, no picture of its own. */
 const isMaskSide = (sd) => gloss.isGlossSide(sd) || finishesMod.isFinishSide(sd);
 /** The id of a mask layer ('gloss-front', 'fin-hotfoil-gold-front')? */
@@ -369,6 +373,9 @@ function orderStatus(order) {
   if (order.cancelled) return 'cancelled'; // (cancelled by the shop before shipping: QA #9)
   const statuses = order.items.map((i) => i.status);
   if (order.shipment && order.shipment.deliveredAt) return 'delivered';
+  // (#337: once the order has shipped, a new piece being made again keeps it "shipped": the first parcel is on its way.)
+  const out = Boolean(order.shipment && order.shipment.shippedAt);
+  if (out && order.items.every((i) => i.status === 'shipped' || (i.again && !i.again.shippedAt))) return 'shipped';
   if (order.items.some((i) => REVIEW_STATUSES.includes(i.status))) return 'in_review';
   if (statuses.every((s) => s === 'shipped')) return 'shipped';
   if (statuses.every((s) => s === 'queued')) return 'received';
@@ -527,13 +534,19 @@ function againOf(item) {
   const a = item && item.again;
   if (!a) return null;
   const state = a.deliveredAt ? 'delivered' : a.shippedAt ? 'shipped' : item.status === 'printed' ? 'ready' : 'making';
-  return { state, at: a.at, shippedAt: a.shippedAt || null, deliveredAt: a.deliveredAt || null, courier: a.courier || null, trackingNumber: a.trackingNumber || null };
+  return {
+    state, at: a.at, shippedAt: a.shippedAt || null, deliveredAt: a.deliveredAt || null, courier: a.courier || null, trackingNumber: a.trackingNumber || null,
+    // (#337: the pieces being made again, with their words; null = the whole item, as before.)
+    pieces: remakePieces.view(item, a.pieces), count: a.pieces ? remakePieces.count(a.pieces) : remakePieces.units(item),
+  };
 }
 /** A report as its customer sees it (photo addresses with the order's key, so they open as pictures). */
 function publicProblem(order, p, key) {
   const k = key ? `?k=${encodeURIComponent(key)}` : '';
   return {
     id: p.id, at: p.at, itemId: p.itemId || null, kind: p.kind, note: p.note || '', status: p.status, resolution: p.resolution || null,
+    // (#337: the pieces she said have the problem, with their words; null when she named none, or it is one piece.)
+    pieces: p.pieces ? remakePieces.view((order.items || []).find((i) => i.id === p.itemId), p.pieces) : null,
     // (Solved by making it again: where the new piece is, so "solved" isn't said before it arrives. QA #80.)
     ...(p.resolution === 'remade' ? { again: againOf((order.items || []).find((i) => i.id === p.itemId)) } : {}),
     photos: (p.photos || []).map((ph) => ({ n: ph.n, at: ph.at, url: `/api/orders/${order.id}/problems/${p.id}/photos/${ph.n}${k}` })),
@@ -752,7 +765,13 @@ function adminItemBase(order, item, index, book) {
     plan: planView(item),
     ...(item.plan ? {} : { planSuggest: plans.suggest(item, item.merge ? item.merge.count : item.copies || 1) }),
     // Came back from a printing house with a problem: to be made again, and why (QA #66).
-    redo: item.redo || null,
+    redo: item.redo ? { ...item.redo, ...(item.redo.pieces ? { piecesView: remakePieces.view(item, item.redo.pieces) } : {}) } : null,
+    // (#337: for the check band and the step: how many times it was made again, the last one's date and reason, and the
+    // item's lines with their words, so the screens draw the counters without looking a line up.)
+    redoCount: (item.redos || []).length,
+    // (The remake before this one: while a remake runs, the one before it; else the last one, for the step's «اتعملت تاني قبل كده».)
+    redoBefore: (() => { const list = item.redos || []; const r = item.redo ? list[list.length - 2] : list[list.length - 1]; return r ? { at: r.at, reason: r.reason, kind: r.kind, note: r.note } : null; })(),
+    pieceLines: remakePieces.takesPieces(item) ? remakePieces.view(item, remakePieces.lines(item).map((l) => ({ key: l.key, qty: l.qty }))) : null,
     orderedAt: order.createdAt,
     customer: adminCustomer(order.customer),
     payment: order.payment,
@@ -5693,6 +5712,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (b.kind === 'other' && !note) throw new HttpError(400, 'problemNote');
     const itemId = b.itemId == null || b.itemId === '' ? null : String(b.itemId);
     if (itemId && !order.items.some((i) => i.id === itemId)) throw new HttpError(400, 'problemItem');
+    // #337: an item of several pieces (or packs) asks how many have the problem: [{ key, qty }], whole packs, from 1 to the
+    // line's count. One piece or one pack, a names list or a photo set: none (ignored).
+    const reported = itemId ? order.items.find((i) => i.id === itemId) : null;
+    let pieces = null;
+    if (reported && remakePieces.takesPieces(reported)) {
+      const c = remakePieces.clean(reported, b.pieces);
+      if (c.error) throw new HttpError(400, 'problemPieces');
+      pieces = c.pieces;
+    }
     let saved;
     let problem;
     store.mutate(() => {
@@ -5703,7 +5731,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (One open report per item, or for the whole order: more goes into it.)
       if (o.problems.some((p) => p.status !== 'solved' && (p.itemId || null) === itemId)) throw new HttpError(409, 'problemOpen');
       const now = new Date().toISOString();
-      problem = { id: crypto.randomBytes(6).toString('hex'), at: now, itemId, kind: b.kind, note, photos: [], notes: [], status: 'new', resolution: null, history: [{ status: 'new', at: now }] };
+      problem = { id: crypto.randomBytes(6).toString('hex'), at: now, itemId, kind: b.kind, note, ...(pieces ? { pieces } : {}), photos: [], notes: [], status: 'new', resolution: null, history: [{ status: 'new', at: now }] };
       o.problems.push(problem);
       saved = o;
     });
@@ -7019,6 +7047,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   function markShipped(order, req) {
     const now = new Date().toISOString();
     for (const it of order.items) {
+      // (#337: a new piece being made again keeps its own state: shipped on its own.)
+      if (it.again && !it.again.shippedAt && it.status !== 'printed' && it.status !== 'shipped') continue;
       if (it.status !== 'shipped') {
         it.status = 'shipped';
         it.history.push({ status: 'shipped', at: now });
@@ -7109,7 +7139,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if ((b.shipped === true || b.delivered === true) && order.items.some((it) => replacingItems.has(it.id))) throw new HttpError(409, 'fileBeingReplaced');
     // …nor an order with a piece not done yet (back from its printer or workshop and checked, or a plain item made
     // ready): it shipped nothing made, booked the sale and left the blanks in stock (#245, no printing in house).
-    const notMade = (o) => o.items.some((it) => it.status !== 'printed' && it.status !== 'shipped');
+    // (#337: a new piece being made again after the order shipped never holds the first parcel back.)
+    const notMade = (o) => o.items.some((it) => it.status !== 'printed' && it.status !== 'shipped' && !(it.again && !it.again.shippedAt && o.shipment && o.shipment.shippedAt));
     if ((b.shipped === true || b.delivered === true) && notMade(order)) throw new HttpError(409, 'notMadeYet');
     // Saved under the lock with the latest order (an item marked shipped on another copy meanwhile: told once).
     let first = false;
@@ -10183,7 +10214,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
    * step.
    */
   function whUseArgs(o, it) {
-    const lines = it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: copiesOf(it), size: it.size }];
+    // (#337: made again by piece after it was done: only the remade pieces are handed over, reserved and taken again.)
+    const cut = it.redo && it.redo.pieces && it.redo.src === 'customer' ? remakePieces.cutLines(it, it.redo.pieces) : null;
+    const lines = cut ? cut.map((l) => ({ qty: l.qty, size: l.size })) : it.quantities && it.quantities.length ? it.quantities.map((l) => ({ qty: l.qty, size: l.size })) : [{ qty: it.redo && it.redo.pieces && it.redo.src === 'customer' ? remakePieces.count(it.redo.pieces) : copiesOf(it), size: it.size }];
     // (The pack's size from the product: an item of one size keeps only its id and label.)
     const prodNow = getProduct(it.productId);
     const packCopies = (z) => {
@@ -10698,6 +10731,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   // (Its trip now, or the one it came back from when «سليمة ✓» is taken back from the toast; not an earlier trip kept for
   // the statistics: one made again («فيه مشكلة: يتعاد», or after delivery) goes back to "not sent yet" and is sent again.)
   const sentOut = (it) => Boolean(it.house || it.houseDone || (it.plan && it.plan.jobs.some((j) => j.house || (j.trips || []).length)));
+  // #337 (R4, Management 5 Dec 2026): the charge of making the chosen pieces again at our cost, shown in the step before
+  // pressing, to Management only. The same number the send will charge: the last maker's price list over those pieces.
+  // { count, amount, price, noPrice, houseName }; refused for anyone but Management (the step shows no amount to them).
+  app.post('/api/admin/items/:itemId/remake-cost', requireAdmin, express.json({ limit: '8kb' }), (req, res) => {
+    if (!req.adminWho || req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
+    const found = store.findItem(req.params.itemId);
+    if (!found) throw new HttpError(404, 'itemNotFound');
+    const { item } = found;
+    const c = remakePieces.takesPieces(item) ? remakePieces.clean(item, (req.body || {}).pieces) : { pieces: null };
+    if (c.error) throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON.problems[langOf(req) === 'ar' ? 'ar' : 'en'] });
+    const maker = lastMaker(item);
+    const cut = c.pieces ? remakePieces.cutItem(item, c.pieces) : item;
+    const cost = maker && maker.houseId ? jobListCost(cut, maker.houseId, null, null, null) : null;
+    const count = c.pieces ? remakePieces.count(c.pieces) : remakePieces.units(item);
+    const priced = Boolean(cost && cost.priced);
+    // (`price`: one piece's (or pack's) share, for «(١ × ٧٠ ج.م.)».)
+    res.json({ count, amount: priced ? cost.amount : null, price: priced ? round2(cost.amount / Math.max(1, count)) : null, noPrice: !priced, houseName: maker ? maker.houseName : null });
+  });
   app.patch('/api/admin/items/:itemId', requireAdmin, express.json(), (req, res) => {
     const { status, process: method } = req.body || {};
     const found = store.findItem(req.params.itemId);
@@ -10759,6 +10810,34 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (status === 'shipped' && it.status !== 'shipped' && it.status !== 'printed') throw new HttpError(409, it.plan && !plans.allDone(it.plan) ? 'planNotDone' : 'notMadeYet');
       const prevStatus = it.status;
       const houseBefore = it.house;
+      // #337 (Management, 5 Dec 2026): «اعملها تاني» by piece. `redoPieces` [{ key, qty }] says which pieces are made again;
+      // only those are sent, charged and checked. Checked here whatever the screen sent (build note, "Server" point 2).
+      let redoPick = null;
+      const reasonGiven = Boolean(String((req.body || {}).redoReason || '').trim());
+      if (status === 'queued' && reasonGiven) {
+        const rawPick = (req.body || {}).redoPieces;
+        const atCheck = Boolean(it.house && it.house.state === 'back');
+        const fromDone = it.status === 'printed' || it.status === 'shipped';
+        if (!atCheck && !fromDone && it.redo) {
+          // Already being made again (a second press, two people at once, or her other pieces while the first remake is out).
+          const c = Array.isArray(rawPick) ? remakePieces.clean(it, rawPick) : null;
+          const out = it.redo.pieces || null;
+          if (c && c.pieces && out && !remakePieces.inside(c.pieces, out)) throw new HttpError(409, 'remakeStillOut', { name: (it.productName && (it.productName[langOf(req)] || it.productName.en)) || '', button: REMAKE_BUTTON.problems[langOf(req) === 'ar' ? 'ar' : 'en'] });
+          throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON.problems[langOf(req) === 'ar' ? 'ar' : 'en'] });
+        }
+        if ((atCheck || fromDone) && remakePieces.takesPieces(it)) {
+          if (rawPick == null) {
+            // From «مشاكل العملاء» the pieces are required (a tab from before the release would remake all 23 again: #330).
+            if (fromDone) throw new HttpError(400, 'badRequest');
+            // At the check without a pick: what came back (a remake's own pieces), never back to the whole item.
+            redoPick = it.redo && it.redo.pieces ? it.redo.pieces : null;
+          } else {
+            const c = remakePieces.clean(it, rawPick, { within: atCheck && it.redo && it.redo.pieces ? it.redo.pieces : null });
+            if (c.error) throw new HttpError(409, 'remakePieces', { button: REMAKE_BUTTON[atCheck ? 'check' : 'problems'][langOf(req) === 'ar' ? 'ar' : 'en'] });
+            redoPick = remakePieces.whole(it, c.pieces) ? null : c.pieces;
+          }
+        }
+      }
       if (it.status !== status) {
         const was = it.status;
         it.status = status;
@@ -10767,15 +10846,18 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // were spoiled (waste) and new ones are taken when it's done again; set back by mistake = they go back to stock.
         if ((was === 'printed' || was === 'shipped') && (status === 'queued' || status === 'printing')) {
           const why = String((req.body || {}).redoReason || '').trim();
-          stock.itemBack(store.db, it.id, { remade: Boolean(why), at: new Date().toISOString(), note: why ? `${o.number}: ${why.slice(0, 150)}` : '' });
+          stock.itemBack(store.db, it.id, { remade: Boolean(why), at: new Date().toISOString(), note: why ? `${o.number}: ${why.slice(0, 150)}` : '', ...(redoPick ? { share: remakePieces.count(redoPick) / Math.max(1, remakePieces.units(it)) } : {}) }); // (#337: only the remade pieces' blanks are waste)
           // (A planned item made again: every job of its plan is to be done again, the trips kept.)
           if (it.plan) for (const j of it.plan.jobs) j.done = false;
           // Made again after the order was delivered (Get help → "Make it again"): a new piece with its own way to the
           // customer, shipped and delivered on its own (QA #80). (Before delivery the order is simply shipped again.)
-          if (was === 'shipped' && o.shipment && o.shipment.deliveredAt) it.again = { at: new Date().toISOString(), n: ((it.again && it.again.n) || 0) + 1 };
+          // (#337, Management's answer of 5 Dec 19:56: from shipping on, delivered or not, the remade pieces are a new piece of
+          // their own; the order stays on its way. They carry the pieces being made again.)
+          if (was === 'shipped' && o.shipment && (o.shipment.deliveredAt || (why && o.shipment.shippedAt))) it.again = { at: new Date().toISOString(), n: ((it.again && it.again.n) || 0) + 1, ...(redoPick ? { pieces: redoPick } : {}) };
         }
-        // Sent back from "shipped" (a mistake, or a reprint): the order isn't on its way any more.
-        if (status !== 'shipped' && o.shipment && o.shipment.shippedAt && !o.shipment.deliveredAt) o.shipment = { ...o.shipment, shippedAt: null };
+        // Sent back from "shipped" by mistake (no reason): the order isn't on its way any more. (A remake with a reason keeps
+        // it on its way: the new pieces go on their own, #337.)
+        if (status !== 'shipped' && o.shipment && o.shipment.shippedAt && !o.shipment.deliveredAt && !(was === 'shipped' && it.again && status === 'queued' && reasonGiven)) o.shipment = { ...o.shipment, shippedAt: null };
         // The last item shipped: the order is on its way (the customer is told once).
         first = o.items.every((x) => x.status === 'shipped') && markShipped(o, req);
         // A new piece (QA #80) marked shipped from Production: on its way, the customer told once.
@@ -10792,7 +10874,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // charged as usual.
         const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
         if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
-        it.redo = { at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
+        it.redo = { ...(redoPick ? { pieces: redoPick } : {}), src: 'check', at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
       } else if (status === 'queued' && ['printed', 'shipped'].includes(prevStatus) && String((req.body || {}).redoReason || '').trim()) {
@@ -10811,22 +10893,30 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const at = new Date().toISOString();
         const made = last ? [] : planMakers(it);
         if (last) {
-          it.redo = { at, by, houseName: last.houseName || null, houseId: last.houseId, reason: why, ...told, pays, after: prevStatus };
+          it.redo = { at, by, houseName: last.houseName || null, houseId: last.houseId, reason: why, ...told, pays, after: prevStatus, src: 'customer', ...(redoPick ? { pieces: redoPick } : {}) };
           it.redos = [...(it.redos || []), it.redo].slice(-10);
           redone = it.redo;
         } else if (made.length) {
           // (#277 re-test: a piece made in steps: each job is made again at its own printer or workshop, who pays as
           // answered (a job's charge reads its own redos), and the item says who made it, all of them.)
-          for (const m of made) m.job.redos = [...(m.job.redos || []), { at, by, houseId: m.houseId, houseName: m.houseName, reason: why, ...told, pays }].slice(-10);
-          it.redo = { at, by, houseName: makersName(made), houseId: made[made.length - 1].houseId, reason: why, ...told, pays, after: prevStatus, plan: true };
+          for (const m of made) m.job.redos = [...(m.job.redos || []), { at, by, houseId: m.houseId, houseName: m.houseName, reason: why, ...told, pays, ...(redoPick ? { pieces: redoPick } : {}) }].slice(-10);
+          it.redo = { at, by, houseName: makersName(made), houseId: made[made.length - 1].houseId, reason: why, ...told, pays, after: prevStatus, plan: true, src: 'customer', ...(redoPick ? { pieces: redoPick } : {}) };
           it.redos = [...(it.redos || []), it.redo].slice(-10);
           redone = it.redo;
         }
       }
+      const redoNow = it.redo || null; // (#337: read before it is cleared, for what is taken again below)
       if (status === 'printed') delete it.redo;
       // Done: its product's materials come out of stock, once (the finance panel, part 3). Never blocked: with none in
       // stock they are still taken, at the highest listed price, and put right by the next bill.
-      if (status === 'printed') {
+      if (status === 'printed' && redoNow && redoNow.pieces && redoNow.src === 'customer') {
+        // (#337: made again by piece after it was done: the other pieces' blanks are still used; only the remade pieces'
+        // recipe is taken again.)
+        const nowAt = new Date().toISOString();
+        const part = { ...it, redo: redoNow };
+        const whArgs = whUseArgs(o, part);
+        stock.useForItem(store.db, remakePieces.cutItem(it, redoNow.pieces), { ...whArgs, date: finance.dayOf(nowAt), at: nowAt, newId: () => crypto.randomUUID(), orderNo: o.number, by: whoName(req), again: true });
+      } else if (status === 'printed') {
         const nowAt = new Date().toISOString();
         // (wh: what it takes is worked out by whUseArgs, below: the warehouse reserves and issues the same. Issued
         // already by the warehouse («إذن صرف»): nothing more is taken.)
@@ -12840,6 +12930,19 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     } // ed: raised gloss (#306)
     if (!files.length) throw new HttpError(400, 'houseNoFiles');
     let view = adminItem(order, item, order.items.indexOf(item));
+    // #337 (R3, Management 5 Dec 2026): a remake says so, lists only the pieces being made again, why (the kind's words,
+    // never her note), and that it is at the maker's cost when it is.
+    if (!job && item.redo && item.status !== 'printed' && item.status !== 'shipped') {
+      const cut = item.redo.pieces ? remakePieces.cutLines(item, item.redo.pieces) : null;
+      if (cut) {
+        view = { ...view, quantities: cut, copies: cut.reduce((n, l) => n + (Number(l.qty) || 0), 0) };
+        delete view.skuLines;
+        Object.assign(view, partSkus(item, cut));
+      } else if (item.redo.pieces) view = { ...view, copies: remakePieces.count(item.redo.pieces) }; // (one line of several)
+      const r = item.redo;
+      const why = r.kind ? (r.kind !== 'other' && REDO_KINDS[r.kind] ? REDO_KINDS[r.kind][lang] || REDO_KINDS[r.kind].en : null) : !r.after ? r.reason || null : null;
+      view.remake = { list: Boolean(cut) || remakePieces.takesPieces(item), why, pays: r.pays === 'us' ? 'us' : 'house', houseId: r.houseId || null, houseName: r.houseName || null };
+    }
     let msgDesign = design;
     let stage = null;
     if (job) {
@@ -12873,7 +12976,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       if (!open) {
         // (Made again at our cost, «علينا إحنا» (#240 N-3): the new trip is charged as any other.)
         const redoSame = Boolean(lastRedo && lastRedo.pays !== 'us' && (lastRedo.houseId ? lastRedo.houseId === house.id : lastRedo.houseName === house.name) && mine.some((c) => c.houseId === house.id));
-        const { amount: listAmount, price, sides, pieces } = jobListCost(item, house.id, plan, job, step);
+        // (#337: made again by piece: priced for the remade pieces only, 1 × 70, not 23 × 70.)
+        const cutNow = !job && item.redo && item.redo.pieces ? remakePieces.cutItem(item, item.redo.pieces) : null;
+        const { amount: listAmount, price, sides, pieces } = jobListCost(cutNow || item, house.id, plan, job, step);
         // (QA #326: an item of several sizes names none here, never its first line's size as if all were that size.)
         const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size);
         charges.push({
