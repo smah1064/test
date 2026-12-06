@@ -23,6 +23,19 @@ change would spoil the cut"). The server and the dashboard are the main chat's (
   - The layers are named by what the workshop does with them: «خط القص» / "Cut line", «حفر» / "Engraving",
     «خط التحزيز» / "Score line" (the role words of the dashboard's «دور كل لون»).
   - The pieces of such a design are not grouped: «جمّعهم» isn't offered there (see why below).
+  - **Words only, in a straight line** (Management, 6 Dec 2026: "words only, and turn off curved text on laser
+    designs"). On such a design the customer adds words only:
+    - The photo box, the shapes, the art library and the stickers are hidden, with their rows in the phone's «المزيد».
+      The AI tool stays for its slogans (words); its logo tab is hidden.
+    - Words have no curve control there, and a curved word that lands on the design is straightened.
+    - A picture that still arrives (dropped on the page, chosen in the file box, the AI logo) is refused with the
+      server's own sentence, as a red toast: «على تصميم الليزر ده تقدر تضيف كلام بس، في سطر مستقيم. شيل الصور أو
+      الأشكال أو الكلام المقوّس.» / "On this laser design you can add words only, in a straight line. Remove the
+      pictures, shapes or curved words."
+    - Picking another ready design in the Templates panel replaces the laser design, as it replaces an earlier pick.
+      Picking the laser design where the customer has pictures or shapes takes them off with it; her words stay,
+      straightened. «رجّع اللي قبله» brings everything back.
+    - Everything comes back on a side that has no laser design (the design cleared, or another one picked).
 
 ## How it works (`public/js/editor.js` unless said)
 
@@ -69,6 +82,18 @@ change would spoil the cut"). The server and the dashboard are the main chat's (
 - **No grouping on a vector design** (`vecSide()`). The server rebuilds the workshop's file from the side's own pieces
   and words; a piece inside a group would be left out of it. So the floating bar and the panel don't offer «جمّعهم»,
   and `groupSelected` refuses.
+- **Words only on a vector design** (Management, 6 Dec 2026, relayed on #355; the server refuses the rest with
+  `vectorWordsOnly`, the main chat's `9486abd4`). `vecWordOk(o)` (a word or a piece of the design) and
+  `vecToolsSync()`, called from `renderTools()` and `loadObjects()`, hide the picture tools while `vecSide()`.
+  - `addObject`, `addImageFile`, `addFiles`, «املأ منطقة الطباعة بلون» and an AI logo (`addTemplate(…, { add: true })`) refuse with
+    `vecRefuse()` (the toast `ed.vecWordsOnly`).
+  - `object:added` takes off anything else that arrives by itself (a copy) and straightens words (`straightWord`).
+    `loadObjects` straightens a loaded side's words without a history step (`straightenVecWords`).
+  - The props panel has no curve control there (on a laser product the Effects group then goes).
+  - `addTemplate` and `addReadyObjects` replace the vector pieces (`vecDesign`) like an earlier pick's (`tplPiece`). A
+    vector design also takes the customer's own pictures and shapes off.
+  - Not done: a side that isn't shown, from a draft saved before this decision, keeps a curved word until it is shown;
+    the server refuses it at checkout with its sentence.
 - **No count of separate parts on a cut-out product.** On a product cut out in one piece (the cake topper and the
   others with `laser.pieces: 'one'`), the editor counts the drawing's separate parts and warns "the cut would fall
   apart into N pieces" (`measureCut`). A vector design has its own cut lines, and what it engraves inside them is not
@@ -93,10 +118,10 @@ The sides' objects as before, with the five `vec*` settings on a vector design's
   the main chat offered on #355 (the side's objects in, `{ pieces, islands, thin, warnings }` out). It is asked for
   only with Management's OK.
 - **For the main chat to know (found while building):**
-  1. On a vector design, only the customer's own words reach the rebuilt workshop file. A picture, sticker or shape
-     added there is not in it (`rebuild` reads the pieces with `vecId` and words only). Management to decide: the
-     server draws them too, or the editor offers only words on these designs.
-  2. Curved words (`curve`) on a vector design are outlined straight by the server.
+  1. On a vector design, only the customer's own words reach the rebuilt workshop file. Management decided on 6 Dec
+     2026: words only there (built, above).
+  2. Curved words (`curve`) on a vector design are outlined straight by the server. Management: no curved words
+     there (built, above).
   3. The server could send `styles: []` with its words (`src/psd-design.js` `sideObjects`, `src/vector-design.js`
      `toObjects`), so the `/design` page (`design-render.js`) never meets the same Fabric failure.
   4. The `/design` page loads `/fonts/fonts.css` only: a design in a team font shows there in a fallback font until it
@@ -105,7 +130,7 @@ The sides' objects as before, with the five `vec*` settings on a vector design's
      side). The `/design` page's price should say the same.
 
 ## Tests
-`test/e2e/editor-layered-355.e2e.js` (10 tests). Everything is made as the shop makes it: Management adds a font, then
+`test/e2e/editor-layered-355.e2e.js` (10 tests) and `test/e2e/editor-vector-words-355.e2e.js` (8 tests, words only). Everything is made as the shop makes it: Management adds a font, then
 uploads a zip with a two-sided business card PSD and a laser plaque (SVG: a cut frame, an engraved heart, the name as
 words), published from the upload screen's API.
 - The card opens with its back on the back side, each piece where `remap` puts it; the back tab has its dot; nothing to
@@ -125,5 +150,10 @@ words), published from the upload screen's API.
   rebuilt from the vectors.
 - The cake topper: no "falls apart" warning on the vector design, while the same drawing without its vector details
   still gets it.
+
+Words only (`editor-vector-words-355.e2e.js`, Arabic 360 and English 1366): the tools and rows hidden on the plaque
+and shown on a plain plaque and a mug; no curve control; a curved word straightened in one step, a copy too; a drop and
+the file box refused with the sentence in each language; a shape added by any path taken off; the Templates panel both
+ways with «رجّع اللي قبله»; the plaque with a typed word to the cart.
 
 Each part was taken out in turn, and its tests failed (see the `[MERGE]`).

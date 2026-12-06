@@ -149,7 +149,8 @@ DST, stitch preview). Laser and CNC: material tone `laserTone` / `retoneAll` / `
 `src/laser.js`, outlines `src/trace.js`). Laser and CNC designs kept as vectors (#352, #355): their pieces carry
 `vecDesign`, `vecId`, `vecRole`, `vecBox`, `vecText` (`EXTRA_PROPS`; the server rebuilds the workshop's files from them,
 `vectorJob`); the cut line is fixed (`fixedPiece`, `FIXED` on every add, a fixed lock `.l-fixed` in `renderLayers`); no
-grouping on such a side (`vecSide`); `measureCut` skips it. Product tools (`tools` in products.js, e.g. lanterns: 573; the plaque check
+grouping on such a side (`vecSide`); `measureCut` skips it. Words only there (Management 6 Dec: "words only, and turn off curved text";
+server `vectorWordsOnly`): `vecWordOk`, `vecRefuse`, `straightWord`, `straightenVecWords`, `vecToolsSync` (top of the file). Product tools (`tools` in products.js, e.g. lanterns: 573; the plaque check
 `nameplate`, 8256). Fabric patterns (7350), full-area fill (5393). Round drinkware: `src/drinkware.js`,
 `src/fan-files.js`, `drinkware-geom.js`.
 
