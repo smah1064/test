@@ -39,3 +39,11 @@ Loading, plan «Step n of m», not-fine sample (needs our note text), moved/canc
 - 22: «أكواب» (POD-1047, POD-1038), «نوت بوك» (POD-1043), «الاثنين». w01 and w02 now show the same job (J10, POD-1047, agreed Thu 10 Dec): the picker's last day is 10 Dec, the saved day 9 Dec, the refused day 11 Dec. w04 stays J6 (own job, sample); w03 stays the three-job message.
 - 26, for the build: (a) the first-open page needs an `aria-live="polite"` line (empty until the first tap) so the saved, error and "already saved" lines are read out. (b) Job details (order, quantity, size, agreed day, files) sit above the buttons at first open and under them from the first tap on, on purpose: before the first tap the job is what they check, after it the next step and the undo must stay in the thumb's reach. Also: off buttons are 3.90 : 1 (allowed for an off button); the reason line under them is 7.59 : 1.
 - Re-shot: all 20 pictures of w01 to w05 and both w06 (22 in total; w06 changed the job name only). Script: 22 pictures, 0 problems. I looked at all of them.
+
+## Round 4 (corrected spec; words rebuilt with `node wa-words-build.js`, 78 keys)
+- w03: top button is `wk.btn.allN` as written («استلمنا كله (٢ مستنيين)» / "We received all (2 waiting)"), the count pill is gone; the open card's detail list starts at the quantity (order number is in the head).
+- w05: now on ورشة البدر's page for J5 (POD-1039, posters, 10, agreed Wed 9 Dec), reason «عطل في الماكينة», earliest day Sat 12 Dec in both parts. Part 2 («سبب تاني», no words yet) shows the send button off with `wk.cant.needOther` under it, as 3.4 and 4.1 say; part 1 is on. The page behind the sheet is dimmed, so only the sheet's story is readable; the job is in the data.
+- w06: moved page = `wk.moved` + `wk.moved.hold` + call-us link; cancelled page = text + call-us link; wrong-link page unchanged.
+- w01, w02 (J10, agreed Thu 10 Dec) checked against section 7; w02's refused day is Sat 12 Dec (was Fri 11, a day the workshop does not work). w03 days (Mon 14 Dec), w04 (J6, Wed 9 Dec) match section 7.
+- Not drawn: `wk.sizeLine` (several sizes), `wk.cant.needReason` (no reason picked yet), the sheet closing with Back.
+- Re-shot all 22; script: 22 pictures, 0 problems; every picture looked at (w05 -1 and -2 and w06 in both languages, w01 to w04 in contact sheets).

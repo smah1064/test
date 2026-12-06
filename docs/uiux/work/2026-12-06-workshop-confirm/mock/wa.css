@@ -130,3 +130,4 @@ main.container { grid-template-columns: minmax(0, 1fr); }
 .wa-row .t b { flex: none; overflow-wrap: normal; }
 .wa-row .m { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .wa-row .o { font-size: 13px; color: var(--ink-2); }
+.wa-closed p + p { margin-top: -4px; color: var(--ink-2); }

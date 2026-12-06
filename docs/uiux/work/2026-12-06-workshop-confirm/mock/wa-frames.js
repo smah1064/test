@@ -30,6 +30,7 @@
       files: [['POD-1045-sheet.pdf', '0.8']] },
     J9: { order: 'POD-1046', p: { ar: 'ميداليات', en: 'Keyrings' }, qty: 50, size: { ar: 'مستطيل، أسود', en: 'Rectangle, black' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-14', files: [['POD-1046-art.pdf', '0.5']] },
     J10: { order: 'POD-1047', p: { ar: 'أكواب', en: 'Mugs' }, qty: 6, size: { ar: '٣٢٥ مل، أبيض', en: '325 ml, white' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-10', files: [['POD-1047-wrap.pdf', '1.6']] },
+    J5: { order: 'POD-1039', p: { ar: 'بوسترات', en: 'Posters' }, qty: 10, size: { ar: 'A3، ورق لامع', en: 'A3, gloss paper' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-09', files: [['POD-1039-poster.pdf', '4.8']] },
     J6: { order: 'POD-1038', p: { ar: 'أكواب', en: 'Mugs' }, qty: 40, size: { ar: '٣٢٥ مل، أبيض', en: '325 ml, white' }, method: { ar: 'طباعة', en: 'Printing' }, due: '2026-12-09', files: [['POD-1038-wrap.pdf', '2.1']] }
   };
   function pn(j) { return j.p[L]; }
@@ -60,9 +61,9 @@
     var cls = state === 'ready' ? 'blue' : '';
     return '<span class="na-tag ' + cls + '">' + T('wk.state.' + state) + '</span>';
   }
-  function spec(j, extra) {
+  function spec(j, noOrder) {
     return '<dl class="wa-spec">' +
-      '<dt>' + T('wk.order') + '</dt><dd><bdi dir="ltr">' + j.order + '</bdi></dd>' +
+      (noOrder ? '' : '<dt>' + T('wk.order') + '</dt><dd><bdi dir="ltr">' + j.order + '</bdi></dd>') +
       '<dt>' + T('wk.qty') + '</dt><dd>' + num(j.qty) + '</dd>' +
       '<dt>' + T('wk.size') + '</dt><dd>' + j.size[L] + '</dd>' +
       '<dt>' + T('wk.method') + '</dt><dd>' + j.method[L] + '</dd>' +
@@ -104,15 +105,15 @@
   // Today's own word and key (public/js/i18n-admin-books.js 'bk.cancel': ['Cancel', 'إلغاء']); ruling 2d. Not in the wk table.
   var CANCEL = { en: 'Cancel', ar: 'إلغاء' };
   var F = {};
-  F.w01 = function () {
-    var j = JOBS.J10; // sent Tue 8 Dec 9:30, no news yet: truly first open
+  function firstOpen(j) {
     return page(hello() + '<section class="card">' + head(j, 'sent') + steps(1) + spec(j) + files(j) + acts(['primary', 'plain', 'plain']) + '</section>');
-  };
+  }
+  F.w01 = function () { return firstOpen(JOBS.J10); }; // J10: sent Tue 8 Dec 9:30, no news yet: truly first open
   F.w02 = function (p) {
     var j = JOBS.J10, n, v = '';
     if (p === 1) n = note('ok', T('wk.saved.received'));
     if (p === 2) { n = note('ok', T('wk.date.saved', { day: day('2026-12-09') })); v = '2026-12-09'; }
-    if (p === 3) { n = note('bad', T('wk.date.late', { day: day(j.due) })); v = '2026-12-11'; }
+    if (p === 3) { n = note('bad', T('wk.date.late', { day: day(j.due) })); v = '2026-12-12'; }
     return page(hello() + '<section class="card">' + head(j, 'received') + steps(2) + n + dateField(j, v) + acts(['done', 'primary', 'plain'], { undo: 8 }) + spec(j) + files(j) + '</section>');
   };
   F.w03 = function () {
@@ -121,8 +122,8 @@
       return '<button type="button" class="wa-row" aria-expanded="' + !!open + '"><span class="t"><b>' + pn(j) + '</b><span class="q">× ' + num(j.qty) + '</span></span>' + ICON.chev +
         '<span class="m"><span class="o">' + T('wk.order') + ' <bdi dir="ltr">' + j.order + '</bdi></span>' + tag(state) + '</span></button>';
     }
-    var top = '<section class="card">' + hello() + '<button type="button" class="btn btn-lg btn-block btn-primary" data-main="1">' + T('wk.btn.all') + ' <span class="wa-count">' + plural('wk.jobs', 2) + '</span></button></section>';
-    var open = '<section class="card" style="gap:12px">' + row(a, 'sent', true) + spec(a) + files(a) + acts(['plain', 'plain', 'plain']) + '</section>';
+    var top = '<section class="card">' + hello() + '<button type="button" class="btn btn-lg btn-block btn-primary" data-main="1">' + T('wk.btn.allN', { n: num(2) }) + '</button></section>';
+    var open = '<section class="card" style="gap:12px">' + row(a, 'sent', true) + spec(a, true) + files(a) + acts(['plain', 'plain', 'plain']) + '</section>';
     return page(top + open + row(b, 'sent') + row(c, 'working'));
   };
   F.w04 = function (p) {
@@ -138,7 +139,8 @@
     return page(hello() + '<section class="card">' + head(j, 'received') + steps(2) + h + spec(j) + files(j) + '</section>');
   };
   F.w05 = function (p) {
-    var back = F.w01();
+    HOUSE = 'ورشة البدر';
+    var back = firstOpen(JOBS.J5);
     var reasons = [1, 2, 3, 4, 5, 6], sel = p === 1 ? 4 : 6;
     var chips = reasons.map(function (i) {
       return '<label class="chip-radio' + (i === sel ? ' on' : '') + '"><input type="radio" name="r"' + (i === sel ? ' checked' : '') + '>' + T('wk.cant.r' + i) + '</label>';
@@ -146,9 +148,9 @@
     var other = sel === 6 ? '<div class="wa-field"><label for="ot">' + T('wk.cant.other') + '</label><input id="ot" type="text" maxlength="200"></div>' : '';
     var dlg = '<div class="ask-form" role="dialog" aria-modal="true"><button type="button" class="btn wa-x" aria-label="×">×</button><h3>' + T('wk.cant.title') + '</h3>' +
       '<div class="wa-chips">' + chips + '</div>' + other +
-      '<div class="wa-field"><label for="ed">' + T('wk.cant.day') + '</label>'+ fakeDate('ed', p === 1 ? '2026-12-17' : '') + '</div>' +
+      '<div class="wa-field"><label for="ed">' + T('wk.cant.day') + '</label>'+ fakeDate('ed', '2026-12-12') + '</div>' +
       note('', T('wk.cant.note')) +
-      '<div class="ask-form-btns"><button type="button" class="btn btn-primary" data-main="1">' + T('wk.cant.send') + '</button><button type="button" class="btn">' + CANCEL[L] + '</button></div></div>';
+      '<div class="ask-form-btns"><button type="button" class="btn btn-primary" data-main="1"' + (p === 2 ? ' aria-disabled="true"' : '') + '>' + T('wk.cant.send') + '</button>' + (p === 2 ? '<p class="wa-why" style="margin:0">' + T('wk.cant.needOther') + '</p>' : '') + '<button type="button" class="btn">' + CANCEL[L] + '</button></div></div>';
     return '<div class="wa-stage"><div aria-hidden="true" data-skip="1">' + back + '</div><div class="wa-scrim">' + dlg + '</div></div>';
   };
   F.w06 = function () {
@@ -156,8 +158,9 @@
     var wa = '<a class="btn btn-lg" href="https://wa.me/200000000000" style="min-height:52px">' + T('wk.callUs') + '</a>';
     var j = JOBS.J10;
     var offline = header() + '<main class="container"><section class="card">' + head(j, 'sent') + note('bad', T('wk.offline')) + acts(['primary', 'plain', 'plain']) + '</section></main>';
-    return closed(ICON.check, 'ok', T('wk.done')) + '<div class="wa-sep"></div>' + closed(ICON.arrow, '', T('wk.moved')) + '<div class="wa-sep"></div>' +
-      closed(ICON.x, '', T('wk.cancelled')) + '<div class="wa-sep"></div>' + closed(ICON.bang, '', T('wk.expired'), wa) + '<div class="wa-sep"></div>' + offline;
+    var wa2 = wa.replace('btn btn-lg', 'btn btn-lg');
+    return closed(ICON.check, 'ok', T('wk.done')) + '<div class="wa-sep"></div>' + closed(ICON.arrow, '', T('wk.moved') + '</p><p>' + T('wk.moved.hold'), wa) + '<div class="wa-sep"></div>' +
+      closed(ICON.x, '', T('wk.cancelled'), wa) + '<div class="wa-sep"></div>' + closed(ICON.bang, '', T('wk.expired'), wa) + '<div class="wa-sep"></div>' + offline;
   };
 
   window.WA = { render: function (f) { document.title = T('wk.title'); document.body.innerHTML = F[f](PART); } };
