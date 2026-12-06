@@ -97,3 +97,11 @@ One round: the UX designer first, then the two UI designers. No second final rev
 - **Issue 22:** one story in both lots: the dashboard's product names and day spelling («أكواب», «نوت بوك», «الاثنين»).
 - **Issue 23 (chevrons on today's «اليوم»):** a fault of the live site; goes to Management as a question on the sheet.
 - Everything else in `qa-final.md` is accepted as the reviewer routed it.
+
+## Ruling 6 (chief of staff, 6 Dec 2026, 04:14 Cairo time): the UX designer's three points after the review round
+
+1. The «الإنتاج» queue's group «عند المطابع والورش» gets the same pills on its cards. No new picture; the build note says it.
+2. A printer or workshop has no "kind" on its record today, so the by-marker is «من {house}» (its name), not a word for its kind.
+3. No news is counted in full working days; J11 joins the sample so the list has two rows. Stands.
+Moving a job: sending it to another printer or workshop is today's own move (the first trip is kept as moved and its
+link stops); the site tells the first one nothing. The design adds only the one-line note on the card. Told on the sheet.

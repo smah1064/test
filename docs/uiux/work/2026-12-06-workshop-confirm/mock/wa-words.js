@@ -44,6 +44,10 @@ window.WK = {
   "en": "Step {n} of {of}: {method}",
   "ar": "المرحلة {n} من {of}: {method}"
  },
+ "wk.sizeLine": {
+  "en": "{size}: {qty}",
+  "ar": "{size}: {qty}"
+ },
  "wk.stagePrev": {
   "en": "The pieces come to you already made in the step before.",
   "ar": "القطع جاية لكم متعملة من المرحلة اللي قبلها."
@@ -95,6 +99,10 @@ window.WK = {
  "wk.btn.all": {
   "en": "We received all",
   "ar": "استلمنا كله"
+ },
+ "wk.btn.allN": {
+  "en": "We received all ({n} waiting)",
+  "ar": "استلمنا كله ({n} مستنيين)"
  },
  "wk.saved.received": {
   "en": "Saved: you have it ✓",
@@ -232,6 +240,14 @@ window.WK = {
   "en": "Earliest day you could have it ready (optional)",
   "ar": "أقرب يوم تقدروا تسلّموها فيه (لو تحبوا)"
  },
+ "wk.cant.needReason": {
+  "en": "Pick a reason first.",
+  "ar": "اختاروا السبب الأول."
+ },
+ "wk.cant.needOther": {
+  "en": "Write a few words first.",
+  "ar": "اكتبوا كلمتين الأول."
+ },
  "wk.cant.send": {
   "en": "Tell ebda3",
   "ar": "بلّغوا إبداع"
@@ -271,6 +287,10 @@ window.WK = {
  "wk.moved": {
   "en": "This job was moved. Nothing to do here.",
   "ar": "الشغلانة اتنقلت لمكان تاني. مفيش حاجة تعملوها هنا."
+ },
+ "wk.moved.hold": {
+  "en": "If you still have anything of ours, please call us.",
+  "ar": "لو لسه عندكم حاجة بتاعتنا كلمونا."
  },
  "wk.cancelled": {
   "en": "The order was cancelled. Please stop the work and keep our things until we collect them.",
