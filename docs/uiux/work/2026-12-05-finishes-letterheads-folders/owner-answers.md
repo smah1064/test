@@ -34,3 +34,12 @@ finishes' build files only.
 **Question 35, sent on 6 Dec 2026, 02:49 Cairo time:** the DPI badge over the size label is reproduced on today's code
 alone (`docs/uiux/work/2026-12-06-editor-dpi-badge/notes.md`) and filed for the «editor» chat as #361. The «حافة»
 tag is the switched-off raised-gloss code (#306): it goes in the editor's build file, not in the fault.
+
+**Sent on 6 Dec 2026, 03:01 Cairo time**, after the one check (`handoff-check.md`: send after 23 corrections, all
+applied; the words equal the spec's, 0 differences): five comments on #340.
+- For the «editor» chat: `handoff-editor-1.md` (`#issuecomment-7448839122`), `handoff-editor-2.md`
+  (`#issuecomment-7448839340`).
+- For the main chat: `handoff-main-customer.md` (`#issuecomment-7448839504`), `handoff-main-dashboard-1.md`
+  (`#issuecomment-7448839663`), `handoff-main-dashboard-2.md` (`#issuecomment-7448839809`).
+Open for the builders or Management, said in the files: the printer's quote for the finishes' prices is not in
+hand (answer 33 needs it before the switch goes on); several states have no picture and are built from the words.
