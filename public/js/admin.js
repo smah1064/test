@@ -1532,7 +1532,7 @@
       const d = deliveryOf(mine[0]) || {};
       const second = d.speed === 'express' ? `<span class="na-tag amber">${esc(d.by ? listed(t('admin.expressBy', { date: day(d.by) })) : t('delivery.express'))}</span>`
         : d.by ? esc(t('houses.custDay', { date: day(d.by) })) : '';
-      return `<div class="q-pick-order" data-pick-order="${esc(num)}"><h4 class="q-pick-fh"><span id="pick-o-${k}">${orderChip(num)}<span class="muted">${esc(SEP())}${esc(POD.plural('wh.ws.pc', mine.length))}</span></span>${second ? `<span class="muted q-pick-day">${second}</span>` : ''}</h4>
+      return `<div class="q-pick-order" data-pick-order="${esc(num)}"><h4 class="q-pick-fh"><span id="pick-o-${k}">${orderChip(num)}<span class="muted">${esc(SEP())}${esc(POD.plural('q.jobs', mine.length))}</span></span>${second ? `<span class="muted q-pick-day">${second}</span>` : ''}</h4>
         <div class="na-list" role="group" aria-labelledby="pick-o-${k}">${mine.map(row).join('')}</div></div>`;
     };
     const list = `<section class="na-card"><h3>${esc(t('pq.pick.list'))}</h3>${many ? orders.map(group).join('') : `<div class="na-list">${ps.items.map(row).join('')}</div>`}</section>`;
@@ -1563,7 +1563,7 @@
     const label = house ? (ps.mode === 'slip' && whSendLabel(PICK_KEY)) || t('houses.sendNow') : t('pr.s.pickFirst');
     const done = ps.done;
     const result = done ? `<div class="na-card film-done" role="status" data-pick-done>
-        <b>${tIsolated('pq.pick.done', { pieces: POD.plural('wh.ws.pc', done.n) }, { house: done.house })}</b>
+        <b>${tIsolated('pq.pick.done', { pieces: POD.plural('q.jobs', done.n) }, { house: done.house })}</b>
         <small class="muted">${esc(t('film.sentWa', { date: day(done.due) }))}</small>
         ${done.orders && done.orders.length > 1 ? `<small class="muted" data-pick-done-orders>${esc(t(done.orders.length === 2 ? 'pq.pick.doneFrom.two' : done.orders.length <= 10 ? 'pq.pick.doneFrom.few' : 'pq.pick.doneFrom.many', { n: POD.num(done.orders.length), list: '\u0001' })).replace('\u0001', done.orders.map(orderChip).join(esc(SEP())))}</small>` : ''}
         <span class="small">${tIsolated('houses.sentWhatsApp', {}, { house: done.house })}</span>

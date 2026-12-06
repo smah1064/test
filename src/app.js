@@ -13530,11 +13530,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const sentOrders = [...new Set(made.map((m) => m.order.number))];
       // (#286 S1: several orders named in «سجل النشاط»; one order: today's line, unchanged.)
       const arNum = (v) => String(v).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
-      const arPcs = (k) => (k === 2 ? 'قطعتين' : k <= 10 ? `${arNum(k)} قطع` : `${arNum(k)} قطعة`);
+      // (#358, the #286 note: a ticked row is a «شغلانة» / "job".)
+      const arPcs = (k) => (k === 1 ? 'شغلانة واحدة' : k === 2 ? 'شغلانتين' : k <= 10 ? `${arNum(k)} شغلانات` : `${arNum(k)} شغلانة`);
       const arOrd = (k) => (k === 2 ? 'طلبين' : k <= 10 ? `${arNum(k)} طلبات` : `${arNum(k)} طلب`);
       res.locals.summary = sentOrders.length > 1
-        ? enAr(`${made.length} pieces of ${sentOrders.length} orders (${sentOrders.map((x) => `#${x}`).join(', ')}) sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من ${arOrd(sentOrders.length)} (${sentOrders.map((x) => `#${x}`).join('، ')}) إلى ${house.name}`)
-        : enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من الطلب #${order.number} إلى ${house.name}`);
+        ? enAr(`${made.length} jobs of ${sentOrders.length} orders (${sentOrders.map((x) => `#${x}`).join(', ')}) sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من ${arOrd(sentOrders.length)} (${sentOrders.map((x) => `#${x}`).join('، ')}) إلى ${house.name}`)
+        : enAr(`${made.length} jobs of order #${order.number} sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من الطلب #${order.number} إلى ${house.name}`);
       res.json({
         ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
         items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),

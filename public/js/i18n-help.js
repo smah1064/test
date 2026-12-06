@@ -391,7 +391,9 @@
       }
       // (Its pieces once: not again after packs whose lines already say «نسختين». QA #276.)
       const pieces = A.pieces(item);
-      if (pieces > 1 && !(A.showBreakdown(item) && A.countsSaid && A.countsSaid(item))) parts.push(A.piecesText(pieces));
+      // (#382: a names list is counted in names, «٦٠ اسم», as the order page says it, never «٦٠ قطعة».)
+      if (A.isNameList && A.isNameList(item)) parts.push(window.POD.plural('ticks.names', pieces));
+      else if (pieces > 1 && !(A.showBreakdown(item) && A.countsSaid && A.countsSaid(item))) parts.push(A.piecesText(pieces));
     }
     return { name: esc(tr(item.productName)), more: esc(parts.filter(Boolean).join(window.POD.sep())) };
   }
