@@ -18,3 +18,17 @@
 
 Lots for drawing (separate files, in parallel): lot `da-` = the design's own screen (S1 to S7 and S14);
 lot `db-` = the subject, the product's side, many at once, the list, «الموافقات», the customer side (S8 to S13).
+
+## Ruling 2 (6 Dec 2026, 05:15 Cairo time): after the design-system check (`ds.md`)
+
+- **A waiting request behaves as waiting edits do today** (ds.md §3 point 8; reverses ruling 1 point 8 and the spec's
+  rule 19): the design's screen stays editable for Catalogue, the tile carries today's blue tag, the screen shows
+  today's top note with «شوف طلباتي» and the footer line «اتبعت للموافقة: مستني الإدارة», Save is off until a new
+  change, and «اسحب الطلب» lives only in «الموافقات». One way of waiting across the dashboard; no read-only lock.
+- **ds.md §5, points 1, 2 and 4 to 11: accepted as the specialist recommends** (centred `dialog.ask-form` for yes/no
+  questions, the new `dialog.da-sheet` for S5, S6a, S6b and S10; the panel's own footer as the save bar; the approval
+  card as a `dl` with 6 names then «+n كمان»; `role=checkbox` everywhere; the colours line under the name at 360 and
+  on the name's line at 1366; at most three tags on a tile; no popover; list rows instead of chips with ×; the
+  compact two-line summary in the footer; a segmented control, not tabs).
+- **The bulk bar at 360:** as ds.md §3 point 6 (three buttons at most on row 2; pause and show fold into «⋯» when four would show).
+- The UX designer corrects the spec for all of the above before drawing starts; the words follow the spec.
