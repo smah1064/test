@@ -18,3 +18,12 @@ needs his yes on its picture, and sending needs his separate OK.
   messaging (#384) is built, Management talks in the thread there.
 
 These answers approve the decisions, not a design: the picture comes next, and sending needs his separate OK.
+
+## The design sheet, questions 79 and 80 (sent 6 Dec 2026, 17:27 Cairo time)
+
+**His words, 6 Dec 2026, 17:33 Cairo time:** "79. Yes 80. Yes"
+
+- **79, yes:** the design is approved as drawn, with the words in "Words for your approval" and the eight "Decided
+  for you" choices on the sheet.
+- **80, yes:** when the build file is written and checked, it is posted on #386 for the main chat. This OK covers
+  that file on #386 only.
