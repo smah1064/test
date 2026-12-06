@@ -717,9 +717,64 @@
   let state = null;
   let three = null;
 
+  // ---------- «شوفه في مكانك» / View in your room (#323, Management's yes of 5 Dec 2026) ----------
+  // For the six pilot products the window gets the tab «في أوضة», the real size with size lines in 3D, the choices row and, on
+  // computers, the code (public/js/view-room.js, with the drawing public/js/room-draw.js and the words public/js/i18n-room.js).
+  // Those files load only while the switch is on (the catalogue's `viewRoom`, M7: off for customers until Management says) and
+  // only when they are needed: with the switch off nothing new loads and the window is exactly as before. One copy for the
+  // three pages: the window adds its parts itself, so no page carries markup for them.
+  let vrLoading = null;
+  const loadScript = (src) => new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = ok;
+    s.onerror = () => no(new Error(t('msg.network')));
+    document.head.appendChild(s);
+  });
+  const loadCss = (href) => new Promise((ok) => {
+    if (document.querySelector(`link[href="${href}"]`)) return ok();
+    const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+    l.onload = ok;
+    l.onerror = ok; // (unstyled is still usable; the drawing has its own colours)
+    document.head.appendChild(l);
+  });
+  /** window.POD_VR once loaded, or null (the switch is off, or this page has no catalogue). */
+  function vrModule() {
+    if (window.POD_VR) return Promise.resolve(window.POD_VR);
+    if (!POD.loadCatalog) return Promise.resolve(null);
+    if (!vrLoading) {
+      vrLoading = (async () => {
+        let catalog;
+        try { catalog = await POD.loadCatalog(); } catch (e) { vrLoading = null; return null; } // (asked again next time)
+        if (!catalog || catalog.viewRoom !== true) return null;
+        await Promise.all([loadCss('/css/room-draw.css'), loadCss('/css/view-room.css')]);
+        if (!(window.POD_STRINGS || {})['ar.btn']) await loadScript('/js/i18n-room.js');
+        if (!window.POD_ROOM) await loadScript('/js/room-draw.js');
+        if (!window.POD_VR) await loadScript('/js/view-room.js');
+        return window.POD_VR || null;
+      })().catch(() => { vrLoading = null; return null; });
+    }
+    return vrLoading;
+  }
+  /** What view-room.js may do with the window. */
+  const vrHost = {
+    state: () => state,
+    show: () => state && show(),
+    goTab: (tab) => {
+      if (!state) return;
+      state.tab = tab;
+      show();
+    },
+    update: (next) => update(next),
+    three: () => three,
+    zoomable: (el) => zoomable(el),
+  };
+  let openSeq = 0;
+
   // Back on a phone closes the preview and keeps the customer on the page (#244): one step in the history while it's open.
   let backDone = null;
   function close() {
+    if (state && state.vr) state.vr.onClose(); // (#323: the sheet and the room's watcher go with the window)
     $('pv').hidden = true;
     if (backDone) { const done = backDone; backDone = null; done(); }
     if (three) {
@@ -1085,8 +1140,18 @@
       three.dispose();
       three = null;
     }
-    setBody(`<div class="pv-loading"><div class="spinner"></div>${esc(t('pv.loading'))}</div>`);
+    const vr = state.vr || null; // (#323: the six pilot products while the switch is on; null: the window as before)
+    if (vr) vr.beforeShow(tab);
+    // #323 (E1 States): a size or colour changed from the window's choices row keeps the old 3D on screen until the new one is
+    // ready, so there is no blank flash. Everything else shows «بنجهّز المعاينة…» as before.
+    const keep = Boolean(state.keepView && tab === '3d' && three);
+    state.keepView = false;
+    if (!keep) setBody(`<div class="pv-loading"><div class="spinner"></div>${esc(t('pv.loading'))}</div>`);
     const token = (state.token = (state.token || 0) + 1);
+    if (tab === 'room' && vr) {
+      vr.renderRoom(token); // «في أوضة»: the room is drawn in the page, so it shows at once (E9)
+      return;
+    }
     if (tab === 'flip' && state.flip) {
       drawFlip();
       return;
@@ -1152,13 +1217,37 @@
         } catch (e) {
           throw new Error(t('pv.no3d'));
         }
+        if (three) { // (#323: a new size or colour on this tab: the old model goes once the new one is about to show)
+          three.dispose();
+          three = null;
+        }
         setBody('<div class="pv-3d" id="pv-3d"></div>');
-        three = mod.mount($('pv-3d'), { product: state.product, color: state.color, textures, spin: $('pv-spin').checked, viewScale: state.viewScale, options: state.options, sizeId: state.sizeId });
+        // #323 E3: for the six pilot products the model is the chosen size, with size lines (realSize; null: as before).
+        three = mod.mount($('pv-3d'), { product: state.product, color: state.color, textures, spin: $('pv-spin').checked, viewScale: state.viewScale, options: state.options, sizeId: state.sizeId, realSize: vr ? vr.realSize() : null });
         if (!three) throw new Error(t('pv.no3d'));
+        if (vr) {
+          const ready = $('pv-3d').__pod3d && $('pv-3d').__pod3d.ready;
+          Promise.resolve(ready).then(() => { if (token === state.token) vr.shown(tab); });
+        }
+        return;
       }
+      if (vr) vr.shown(tab);
     } catch (e) {
-      if (token === state.token) setBody(`<p class="muted" style="padding:40px;text-align:center">${esc(e.message)}</p>`);
+      // #323 (E1 States): for the pilot products the same words with «جرّب تاني», as the pages do; others as before.
+      if (token === state.token) setBody(vr ? vr.failedHtml(e.message) : `<p class="muted" style="padding:40px;text-align:center">${esc(e.message)}</p>`);
     }
+  }
+
+  /**
+   * #323: the page made a size or colour from the window's choices row its own and answers with the window's new data (same
+   * shape as open's). The window keeps its tab and side and redraws with the new pictures (the old caches go).
+   */
+  function update(next) {
+    if (!state || !next) return;
+    const keep = { tab: state.tab, sideId: state.sideId, glossView: state.glossView, model: state.model, token: state.token, vr: state.vr };
+    state = { ...state, ...next, options: next.options || null, sizeId: next.sizeId || null, real: {}, realPlain: undefined, glossPics: undefined, models: {}, turnKey: undefined, vrPiece: undefined, ...keep, keepView: true };
+    if (state.vr) state.vr.updated(next);
+    show();
   }
 
   function download() {
@@ -1169,7 +1258,8 @@
       a.click();
       a.remove();
     };
-    if (state.tab === '3d' && three) three.snapshot().then(save);
+    if (state.tab === 'room' && state.vr) state.vr.download(save); // (#323: the room as a picture, its labels as canvas text)
+    else if (state.tab === '3d' && three) three.snapshot().then(save);
     else if (state.tab === 'model' && state.turnFrames) turnPicture(state.turnIdx).then((cv) => cv.toBlob(save, 'image/png'));
     else if (state.tab === 'model') modelPicture(state.sideId, state.model).then((cv) => cv.toBlob(save, 'image/png'));
     else if (state.tab === 'gloss') glossViewFor(state.sideId, state.glossView).then((cv) => cv.toBlob(save, 'image/png')); // (#306: the picture shown)
@@ -1252,8 +1342,8 @@
     const focusPoint = () => {
       // (A canvas carries .focus; a picture element its .zoomFocus, as .focus is its own method.)
       const f = pic.zoomFocus || (typeof pic.focus === 'object' && pic.focus) || { x: 0.5, y: 0.5, w: 0.4 };
-      const pw = pic.naturalWidth || pic.width;
-      const ph = pic.naturalHeight || pic.height;
+      const pw = pic.naturalWidth || pic.width || pic.offsetWidth; // (#323: the room's drawing is a box, not a picture)
+      const ph = pic.naturalHeight || pic.height || pic.offsetHeight;
       const b = body.getBoundingClientRect();
       const k = Math.min(b.width / pw, b.height / ph);
       const fx = ((b.width - pw * k) / 2 + f.x * pw * k) / b.width;
@@ -1434,7 +1524,35 @@
     }
     $('pv').hidden = false;
     if (!backDone && window.POD && POD.backStep) backDone = POD.backStep(() => { backDone = null; close(); });
-    show();
+    // #323: the six pilot products, while the switch is on: the window's new parts first (a window opened before for one of
+    // them loses its parts). Otherwise exactly as before.
+    if (window.POD_VR) window.POD_VR.teardown();
+    const seq = ++openSeq;
+    setBody(`<div class="pv-loading"><div class="spinner"></div>${esc(t('pv.loading'))}</div>`);
+    vrModule().then(async (vr) => {
+      if (seq !== openSeq || !state) return;
+      if (vr && vr.wants(data)) {
+        state.vr = vr;
+        const first = await vr.setup(vrHost, data);
+        if (seq !== openSeq || !state) return;
+        if (first) state.tab = first;
+      }
+      show();
+    });
+  }
+
+  /**
+   * #323 E12: the name of a page's button for a product and size, before it shows: { key, label, mode, line } or null (the
+   * switch is off, or the product is not one of the six). Answers within a second.
+   */
+  async function roomButton(product, sizeId) {
+    const vr = await vrModule();
+    return vr ? vr.button(product, sizeId) : null;
+  }
+  /** #323 E12: a page's button was tapped: the in-app sheet, or the window on its tab. `data` as open's. */
+  async function roomTap(data, opener) {
+    const vr = await vrModule();
+    if (vr) return vr.pageTap(data, opener);
   }
 
   document.addEventListener('DOMContentLoaded', () => {
@@ -1507,5 +1625,5 @@
     });
   });
 
-  window.POD_PREVIEW = { open, renderRealistic, renderPhoto, photoFor, modelsFor, sizedPicture, zoomable };
+  window.POD_PREVIEW = { open, renderRealistic, renderPhoto, photoFor, modelsFor, sizedPicture, zoomable, roomButton, roomTap }; // (#323: roomButton, roomTap)
 })();
