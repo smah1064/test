@@ -105,13 +105,15 @@ The sides' objects as before, with the five `vec*` settings on a vector design's
      side). The `/design` page's price should say the same.
 
 ## Tests
-`test/e2e/editor-layered-355.e2e.js` (9 tests). Everything is made as the shop makes it: Management adds a font, then
+`test/e2e/editor-layered-355.e2e.js` (10 tests). Everything is made as the shop makes it: Management adds a font, then
 uploads a zip with a two-sided business card PSD and a laser plaque (SVG: a cut frame, an engraved heart, the name as
 words), published from the upload screen's API.
 - The card opens with its back on the back side, each piece where `remap` puts it; the back tab has its dot; nothing to
   undo (Arabic 360 × 780 and English 1366 × 768).
 - The name is in the team's font, loaded and measured in it; the font is in the Arabic group of the panel's picker (1366)
   and in the phone's font strip, first for Arabic words (360); the print SVG embeds it as TrueType.
+- Added to the cart as it opened: `editor.json` has both sides (the front's three pieces, the back's two), the order's
+  design has the sides `front` and `back`, and each has its print file.
 - Picked in the Templates panel on the back: each side gets its part, the customer's own word stays, a second pick
   replaces the first and «رجّع اللي قبله» brings the earlier front back while the unchanged back stays; grouping is
   still offered on this (non-vector) design.
