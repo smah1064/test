@@ -47,7 +47,7 @@ function field({ id, label, input, help, error }) {
 const input = (o) => `<input type="${o.type || 'text'}"${o.dir ? ` dir="${o.dir}"` : ''}${o.mode ? ` inputmode="${o.mode}"` : ''} value="${esc(o.value || '')}" maxlength="${o.max || 200}" autocomplete="off"${o.focus ? ' class="is-focus"' : ''}${o.bad ? ' aria-invalid="true"' : ''}${o.extra || ''}>`;
 const mainBtn = (key, off) => `<button class="btn btn-primary btn-block qr-main" type="button"${off ? ' disabled' : ''}>${esc(w(key))}</button>`;
 const warnRow = (key) => `<ul class="check-list"><li class="warn"><span>⚠</span><span>${esc(w(key))}</span></li></ul>`;
-const form = (html) => `<div class="qr-form">${html}</div>`;
+const form = (html, cls = '') => `<div class="qr-form${cls}">${html}</div>`;
 const rowHtml = (ic, nameKey, noteKey, cur) => `<button type="button" class="more-row${cur ? ' current' : ''}"><span class="more-ic" aria-hidden="true">${ICON[ic]}</span><span class="more-txt"><b>${esc(w(nameKey))}</b><small>${esc(w(noteKey))}</small></span>${ICON.chev}</button>`;
 
 // ---------- the browser side ----------
@@ -207,12 +207,12 @@ async function main() {
       mainBtn('qr.add'))); }
 
   // S6 Wi-Fi, password hidden and shown
-  { const code = qr(S.wifi); const k = sizeFor(code);
+  { const code = qr(S.wifi); const k = 1.5; // 55.5 px tile here so the warning is in view on the first screen
     const f = (show) => form(
       live({ code, k, lineHtml: fill('qr.opens.wifi', {}, { name: bdi(S.wifiName) }) }) +
       field({ id: 'wf-n', label: w('qr.wifi.name'), input: input({ type: 'text', dir: 'auto', value: S.wifiName, max: 32 }) }) +
       `<div class="field"><label for="wf-p">${esc(w('qr.wifi.pass'))}</label><div class="secret-row"><input id="wf-p" type="${show ? 'text' : 'password'}" dir="ltr" value="${S.wifiPass}" maxlength="63" autocomplete="off" spellcheck="false" autocapitalize="off" aria-describedby="wf-p-h"${show ? ' class="is-focus"' : ''}><button class="btn btn-sm" type="button" aria-pressed="${show}">${esc(w(show ? 'qr.wifi.hide' : 'qr.wifi.show'))}</button></div>${warnRow('qr.wifi.warn').replace('<ul class="check-list">', '<ul class="check-list" style="margin:8px 0 0">')}<p class="help" id="wf-p-h">${esc(w('qr.wifi.passHelp'))}</p></div>` +
-      mainBtn('qr.add'));
+      mainBtn('qr.add'), ' tight');
     await phoneForm('qa-s6', 'qrstand', CAFE, f(false));
     await phoneForm('qa-s6-shown', 'qrstand', CAFE, f(true)); }
 

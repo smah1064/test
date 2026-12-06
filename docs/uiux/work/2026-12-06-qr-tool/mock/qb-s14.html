@@ -45,12 +45,12 @@
   const date = new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date('2026-12-06T12:00:00Z'));
   const zoom = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3M11 8v6M8 11h6"/></svg>';
   const open = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
-  const row1 = `<li><div class="qb-tags"><span class="na-tag blue">${esc(w('admin.qr.n', { i: '١', n: '٢' }))}</span><span class="na-tag">${esc(w('qr.type.link'))}</span></div>
-      <p class="qb-line">${isolate('qr.opens.link', { link: D.link })}</p>
+  const row1 = `<li><div class="qb-tags"><span class="na-tag blue">${esc(w('admin.qr.n', { i: '١', n: '٢' }))}</span></div>
+      <p class="qb-line">${isolate('admin.qr.row.link', { link: D.link })}</p>
       <div class="qb-acts"><a class="btn btn-sm" href="${esc(D.link)}" target="_blank" rel="noopener noreferrer nofollow">${open}<span>${esc(w('admin.qr.open'))}</span></a></div></li>`;
-  const secret = shown ? `<bdi class="na-sku" dir="ltr" id="pw">${esc(D.pass)}</bdi>` : `<bdi class="na-sku" dir="ltr" id="pw" aria-label="${esc(w('admin.qr.hidden'))}">••••••</bdi>`;
-  const row2 = `<li><div class="qb-tags"><span class="na-tag blue">${esc(w('admin.qr.n', { i: '٢', n: '٢' }))}</span><span class="na-tag">${esc(w('qr.type.wifi'))}</span></div>
-      <p class="qb-line">${isolate('qr.opens.wifi', { name: D.wifi })}</p>
+  const secret = shown ? `<bdi class="na-sku" dir="ltr" id="pw">${esc(D.pass)}</bdi>` : `<bdi class="na-sku" dir="ltr" id="pw" aria-label="${esc(w('admin.qr.hidden'))}">••••••••</bdi>`;
+  const row2 = `<li><div class="qb-tags"><span class="na-tag blue">${esc(w('admin.qr.n', { i: '٢', n: '٢' }))}</span></div>
+      <p class="qb-line">${isolate('admin.qr.row.wifi', { name: D.wifi })}</p>
       <div class="qb-secret"><span class="muted">${esc(w('admin.qr.pass'))}:</span>${secret}${shown ? '' : `<span class="muted">${esc(w('admin.qr.hidden'))}</span>`}<button type="button" class="btn btn-sm" aria-pressed="${shown}" aria-controls="pw">${esc(w(shown ? 'admin.qr.conceal' : 'admin.qr.reveal'))}</button></div></li>`;
   document.getElementById('panel').innerHTML = `<header class="na-panel-head na-job-head">
       <div class="na-job-h"><h2 id="na-panel-h">ستاند أكريليك للمنيو والـ QR</h2> <span class="pill printing">${esc(w('admin.status.printing'))}</span> <span class="pill qr-pill" title="${esc(w('admin.qr'))}">${esc(w('admin.qr'))}</span></div>

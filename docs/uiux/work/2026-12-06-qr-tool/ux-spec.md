@@ -50,7 +50,7 @@ number the builder confirms (printer minimums, scan tests). Role names only. «�
 **Size, border, colours, placement (R1)**
 11. **Size follows the data**: the code (dark squares only, without its border) is never smaller than **2 cm**, and never smaller than
     **modules × 0.5 mm** [proposal; builder checks with the printers' real minimum]. Resizing below the minimum is clamped with a short
-    message; the default size on adding is the minimum × 1.3. If the print area cannot hold it, the existing "no room" ask applies.
+    message; **after adding a dense code (over 120 bytes) one line says its smallest size** (`qr.dense.size`, in the strip's result row, with the density warning); the default size on adding is the minimum × 1.3. If the print area cannot hold it, the existing "no room" ask applies.
     Examples (level M, **[real]** modules; tile = code with its border of 4 modules on each side):
 
 | What it holds | Modules | Smallest code | Smallest with border |
@@ -68,7 +68,7 @@ number the builder confirms (printer minimums, scan tests). Role names only. «�
 13. **Colours**: default black on white. The customer may change the code's colour (one colour picker; the ground stays white or paper,
     no ground colour in v1, my call 7.3). **Where the line is** [proposal, builder confirms]: contrast ratio between the code colour and
     its ground, computed like the garment check's `lin` ratio in `checkIssues` (C `editor.js:6985`): **under 3:1 = stop** (cannot add to
-    cart), **3:1 to 5:1 = warning**, **5:1 and over = fine**. A code lighter than its ground (light on dark) is a stop (R1). Examples:
+    cart), **3:1 to 5:1 = warning**, **5:1 and over = fine**. A code lighter than its ground (light on dark) is a stop (R1). **The stop shows at once in the strip's result row, as the warning does**, and again in the check list and at «أضف إلى السلة» (ruling 8). Examples:
     black on kraft about 7.7:1 fine; red `#b8292f` on white about 6.4:1 fine; pink `#e64980` about 3.7:1 warning; gold `#d9b866`
     about 1.9:1 stop. No logo in the middle (R1). Density warning: over 120 bytes, "a lot in it, shorter gives an easier code".
 14. **Placement checks** (reuse `check.*` where the meaning is the same; the layer name is «كود QR»): outside the print area = stop
@@ -97,8 +97,9 @@ number the builder confirms (printer minimums, scan tests). Role names only. «�
 **"Try scanning it" (I, honest on a phone)**
 20. A phone cannot scan its own screen. The preview note therefore says: scan it **with another phone** before ordering, and for a
     Location, Link or WhatsApp code offers «افتحه هنا» (opens the same address in the customer's own browser, new tab, no referrer).
-    Contact and Wi-Fi have no open button: the plain-words line is the check. The note shows under the code in the live preview and in
-    the form; it does not claim the code was scanned.
+    Contact and Wi-Fi have no open button: the plain-words line is the check. **«جرّبه» and «افتحه هنا» live in the preview only**
+    (ruling 8, which changes 7e); the form's sheet is short on room and keeps the plain-words line only. The note does not claim the code
+    was scanned.
 
 **Responsibility, the team's stop, and the three legal sentences (A65, A66, A67)**
 21. **The tick (A66)**: reuse the **rights dialog pattern** (`confirmRights`, C `editor.js:2690` and `9722`; the server keeps
@@ -123,14 +124,15 @@ number the builder confirms (printer minimums, scan tests). Role names only. «�
 **The order side**
 25. **The team's card "this code opens"** (S14): beside the imported-pictures card (`importInfo`, C `admin.js:2308`, drawn at `2980` and
     `3016`), in both job panels, built **on the server from the stored boxes** by the same function the editor uses (a shared module, like
-    `gloss-rules.js`), never from the picture. One row per code: type, the plain-words line, the link as text with «افتح اللينك»
+    `gloss-rules.js`), never from the picture. The card keeps its title «الكود ده بيفتح»; **each row starts with the type, then the line without the repeated head** (`admin.qr.row.*`, section 3), then the link as text with «افتح اللينك»
     (new tab, `noopener nofollow` like `importInfo`), «نفس الكود على كل نسخة» on a names list, the tick date. **Wi-Fi password: hidden
-    ("••••") until tapped**, tap shows, tap again hides; the tap works for roles with the `files` permission (Operations, Management: the
-    people who can already download the print file that holds the code; C `roles.js:17`, `78`). Others see "hidden" and no toggle. Honest
+    as a fixed number of dots (8: «••••••••») whatever its length, and not in the page until a person with the right taps**: the tap
+    asks the server, which sends it only to a role with the `files` permission, so others never receive it; tap again hides. The tap works for roles with the `files` permission (Operations, Management: the
+    people who can already download the print file that holds the code; C `roles.js:17`, `78`). Others see "hidden" and no toggle (and the page holds no password). Honest
     note for the chief: the password is also readable by anyone scanning the file, so this is a courtesy against shoulder-surfing, as
     Management asked (A67). A small pill «كود QR» in the job header, like `importBadge`.
 26. **Proof page** (S15): the customer's own page (`proof-ui.js`): a block «الأكواد على تصميمك» above the existing tick, one line per
-    code, Wi-Fi password masked with a show toggle (the proof link may be forwarded), the "scan with another phone" line, and the tick text
+    code, Wi-Fi password as the same fixed dots, **not in the page until the customer taps** (it is fetched on tap with the proof's own token; the proof link may be forwarded), the "scan with another phone" line, and the tick text
     gains «والأكواد» when a code exists (`proof.ok.qr`).
 27. **Cart and order page: nothing new** (recommended: least). The cart line already shows the design picture, and the tick and the
     proof cover the check. Add later only if customers ask.
@@ -148,20 +150,20 @@ Link `https://cafenile.example/menu` and Wi-Fi `CafeNile` / `nile2026` (sample, 
 - **S2 (E) Choose what the code opens**: sheet with five large rows (Location, WhatsApp, Contact card, Link, Wi-Fi), each with its help line.
   States: first time; opened from an existing code (the current type marked); closed with phone Back.
 - **S3 (E) WhatsApp form** (business card): number box (phone keyboard, left-to-right inside the right-to-left page), optional message,
-  the code drawn live, the plain-words line, «ضيف الكود». States: empty (button off, no error until the box is touched), valid, error
+  the code drawn live, the plain-words line (no «جرّبه» in the sheet), «ضيف الكود». States: empty (button off, no error until the box is touched), valid, error
   (not an Egyptian number), number typed with Arabic digits (accepted, shown as typed), keyboard open (rule in section 5).
 - **S4 (E) Location form** (wedding invitation): link box, help line, live code, «الكود ده بيفتح: خريطة جوجل، …». States: empty, pasted
-  short link, not a Maps link, long link (denser code, growing minimum size).
+  short link, not a Maps link, long link (denser code, growing minimum size); plain-words line only, no «افتحه هنا» in the sheet.
 - **S5 (E) Contact card form** (سارة أحمد, Arabic name): name, mobile, email, «املا من كلام الكارت». States: the three boxes with one
   wrong email, the fill-from-card offer shown or absent, a very long Arabic name.
 - **S6 (E) Wi-Fi form** (كافيه النيل): network, password with show / hide, the plain note that the password is printed inside the code.
   States: password hidden / shown, empty password = open network wording, special characters.
 - **S7 (E) Link form, the biggest case**: the 150-byte link, the density warning, the live code with small squares and its new
-  larger minimum; the over-200-bytes refusal. States: auto-added `https://`, bad link, link with spaces.
+  larger minimum; the over-200-bytes refusal. States: auto-added `https://`, bad link, link with spaces; plain-words line only in the sheet, the one-line smallest size (`qr.dense.size`) after adding.
 - **S8 (E) The code on the design, selected** (business card): strip «تم · غيّر الكود · اللون · المزيد», the clear-zone outline (not
   printed), handles, the plain-words line under the canvas, a second code unselected. States: selected, unselected, locked layer,
   copy, delete with undo toast.
-- **S9 (E) Checks and colour**: the colour picker with the contrast result in words, and three check rows in the review list (faint colour
+- **S9 (E) Checks and colour** (the legend gains a row «الحاشية الفاضية: سيبها فاضية», `qr.legend.clear`, in the style of the three existing rows): the colour picker with the contrast result in words, and three check rows in the review list (faint colour
   = stop; crossing the fold on a greeting card = stop; near the edge = warning). States: fine / warning / stop for the colour; the
   clamp message when resizing below the minimum; covered by another item.
 - **S10 (E) 1366 twin of S3 + S8**: the form in the docked panel beside the canvas, the canvas keeps the code in view. Only the layout
@@ -172,8 +174,8 @@ Link `https://cafenile.example/menu` and Wi-Fi `CafeNile` / `nile2026` (sample, 
   «متابعة» off until ticked. States: unticked, ticked, 4 codes (still one dialog).
 - **S13 (E) Moving a design with a code to an "out" product** (a mug): the ask-and-keep dialog; and the Add to cart stop when it arrives
   another way. States: both.
-- **S14 (M) The team's card** in the job panel: pill «كود QR», card «الكود ده بيفتح» with 2 codes (Link with «افتح اللينك», Wi-Fi with
-  hidden password), the tick date, «اطلب تعديل في الكود» (fills the existing note box with the suggested text, then the existing
+- **S14 (M) The team's card** in the job panel: pill «كود QR», card «الكود ده بيفتح» with 2 rows, each type then its line (Link with «افتح اللينك», Wi-Fi with
+  hidden fixed dots), the tick date, «اطلب تعديل في الكود» (fills the existing note box with the suggested text, then the existing
   «اطلب تعديلات من العميل»). States: password hidden / shown (role with `files`) / no reveal (role without), a names-list order, 4 codes,
   a role without `review.work` (no ask button), an old order with no code (card absent).
 - **S15 (M) The customer's proof page line**: «الأكواد على تصميمك» block above the tick, two codes, masked password, the tick text with
@@ -227,8 +229,8 @@ left-to-right span, with Latin digits (7.4).
 | `qr.opens.contact` | This code opens: a contact card for {name}, {phone} | الكود ده بيفتح: كارت جهة اتصال باسم {name}، {phone} |
 | `qr.opens.link` | This code opens: {link} | الكود ده بيفتح: {link} |
 | `qr.opens.wifi` | This code opens: the Wi-Fi network {name} | الكود ده بيفتح: شبكة الواي فاي {name} |
-| `qr.try` | Try it before you order: scan it with another phone. A phone can’t scan its own screen. | جرّبه قبل ما تطلب: امسحه بموبايل تاني. الموبايل مبيقدرش يمسح شاشته. |
-| `qr.tryOpen` | Open it here | افتحه هنا |
+| `qr.try` (preview only) | Try it before you order: scan it with another phone. A phone can’t scan its own screen. | جرّبه قبل ما تطلب: امسحه بموبايل تاني. الموبايل مبيقدرش يمسح شاشته. |
+| `qr.tryOpen` (preview only) | Open it here | افتحه هنا |
 | `qr.mirrored` | This sticker is made reversed so it reads right from outside the glass. | الاستيكر ده بيتعمل معكوس عشان يتقري صح من برّه الإزاز. |
 | `qr.layer` | QR code | كود QR |
 | `qr.check.small` | The code can’t be smaller than {cm} cm, or phones may not read it. | الكود مينفعش يبقى أصغر من {cm} سم، وإلا الموبايلات ممكن مايقروهوش. |
@@ -238,16 +240,24 @@ left-to-right span, with Latin digits (7.4).
 | `qr.check.fold` | The code crosses a fold. Move it to one side of the fold. | الكود فوق خط الطي. حرّكه لجنب واحد من الخط. |
 | `qr.check.covered` | Something is on top of the code. Move it, or move the code. | في حاجة فوق الكود. حرّكها أو حرّك الكود. |
 | `qr.check.clear` | Keep the empty border around the code clear. | سيب الحاشية الفاضية حوالين الكود فاضية. |
+| `qr.legend.clear` | Empty border: keep it clear | الحاشية الفاضية: سيبها فاضية |
+| `qr.dense.size` | This code has a lot in it. Its smallest size is {cm} cm. | الكود ده فيه حاجات كتير. أصغر مقاس ليه {cm} سم. |
 | `qr.check.max` | There is no room for another code on this side. | مفيش مكان لكود تاني على الوجه ده. |
 | `qr.check.product` | This product can’t carry a QR code. Delete the code to continue. | المنتج ده مينفعش عليه كود QR. امسح الكود عشان تكمّل. |
-| `qr.switch` | This product can’t have a QR code. The code will be taken off and kept, and it comes back if you go back to the earlier product. | المنتج ده مينفعش عليه كود QR. الكود هيتشال ومتحفوظ، وهيرجع لو رجعت للمنتج اللي قبله. |
+| `qr.switch` | This product can’t have a QR code. The code will be taken off and kept, and it comes back if you go back to the earlier product. | المنتج ده مينفعش عليه كود QR. الكود هيتشال وهنحتفظ بيه، وهيرجع لو رجعت للمنتج اللي قبله. |
 | `qr.rights.title` | The code is your responsibility | الكود مسؤوليتك |
-| `qr.rights.text` | Your design has a QR code. Our team looks at what it opens before the order goes to the printer or workshop. If it opens something harmful, fake or illegal, the order comes back to you. A wrong number or link typed by mistake is not covered by our guarantee. | تصميمك فيه كود QR. فريقنا بيبص على اللي الكود بيفتحه قبل ما الطلب يتبعت للمطبعة أو الورشة. ولو بيفتح حاجة مؤذية أو مزيّفة أو ممنوعة، الطلب بيرجعلك. ولو رقم أو لينك اتكتب غلط، ده مش داخل في الضمان. |
-| `qr.rights.check` | I checked what the code opens, and I am responsible for it: it is not harmful, fake or illegal. | راجعت اللي الكود بيفتحه وأنا مسؤول عنه: مش مؤذي ولا مزيّف ولا ممنوع قانونًا. |
+| `qr.rights.text` | Your design has a QR code. Our team may look at what it opens before the order goes to the printer or workshop. If it opens something harmful, fake or illegal, the order is stopped and comes back to you. A number or link typed wrong is not covered by our guarantee. | تصميمك فيه كود QR. فريقنا ممكن يبص على اللي الكود بيفتحه قبل ما الطلب يتبعت للمطبعة أو الورشة. ولو بيفتح حاجة مؤذية أو مزيّفة أو ممنوعة، الطلب بيتوقف ويرجعلك. ولو رقم أو لينك اتكتب غلط، ده مش داخل في الضمان. |
+| `qr.rights.check` | I checked what the code opens, and I take responsibility for it: it is not harmful, fake or illegal. | راجعت اللي الكود بيفتحه وأتحمّل مسؤوليته: مش مؤذي ولا مزيّف ولا ممنوع قانونًا. |
 | `qr.aria` | QR code. {line} | كود QR. {line} |
 | `admin.qr` | QR code | كود QR |
 | `admin.qr.title` | This code opens | الكود ده بيفتح |
 | `admin.qr.n` | Code {i} of {n} | كود {i} من {n} |
+| `admin.qr.row.place` | Location: Google Maps, {link} | مكان على الخريطة: خريطة جوجل، {link} |
+| `admin.qr.row.wa` | WhatsApp: {phone} | واتساب: {phone} |
+| `admin.qr.row.waMsg` | WhatsApp: {phone}, with the message “{text}” | واتساب: {phone}، ومعاه رسالة «{text}» |
+| `admin.qr.row.contact` | Contact card: {name}, {phone} | جهة اتصال: {name}، {phone} |
+| `admin.qr.row.link` | Link: {link} | لينك: {link} |
+| `admin.qr.row.wifi` | Wi-Fi: {name} | واي فاي: {name} |
 | `admin.qr.same` | The same code on every copy. | نفس الكود على كل نسخة. |
 | `admin.qr.pass` / `.hidden` | Password / Hidden | كلمة السر / مخفية |
 | `admin.qr.reveal` / `.conceal` | Show / Hide | اظهر / اخفي |
@@ -260,8 +270,8 @@ left-to-right span, with Latin digits (7.4).
 | `proof.qr.show` / `.hide` | Show / Hide the password | اظهر كلمة السر / اخفي كلمة السر |
 | `proof.ok.qr` | I’ve checked this proof: product, size, colours, spelling, layout and the codes. | راجعت البروفة دي: المنتج، المقاس، الألوان، الإملاء، ترتيب التصميم والأكواد. |
 | `pp2.qr.p` | If you put a phone number, a Wi-Fi password or other details in a QR code, they are written inside the printed code. The printer or workshop that makes your piece can read them, and our team sees them on your order (a Wi-Fi password stays hidden until it is tapped). | لو كتبت في كود QR رقم تليفون أو كلمة سر واي فاي أو أي بيانات، بتبقى مكتوبة جوه الكود المطبوع. المطبعة أو الورشة اللي بتعمل قطعتك تقدر تقراها، وفريقنا بيشوفها في طلبك (وكلمة سر الواي فاي بتفضل مخفية لحد ما حد يدوس عليها). |
-| `gu.covered.qr` | The code is made differently from the proof, or it doesn’t scan when we scan it ourselves. | الكود اتعمل مختلف عن البروفة، أو مابيتقراش لما نجرّبه إحنا. |
-| `gu.not.qr` | A code that doesn’t scan because something was typed wrong, or because the size stayed small or the colours stayed light after the warning. | كود مابيتقراش عشان حاجة اتكتبت غلط، أو عشان المقاس فضل صغير أو الألوان فضلت فاتحة بعد ما التحذير ظهر. |
+| `gu.covered.qr` | A code is remade free if the piece differs from the preview, or if the code fails when we scan it ourselves. | الكود بيتعمل تاني ببلاش لو القطعة طلعت مختلفة عن المعاينة، أو لو الكود مابيتقراش لما نجرّبه إحنا. |
+| `gu.not.qr` | Not covered: a number, link or word you typed wrong, or a small size or light colours you kept after our warning. | مش داخل في الضمان: رقم أو لينك أو كلمة اتكتبت غلط، أو مقاس صغير أو ألوان فاتحة سبتهم بعد ما التحذير ظهرلك. |
 | server `qrBad` | The QR code details are not valid. Open the code and check it. | بيانات كود QR مش مظبوطة. افتح الكود وراجعه. |
 | server `qrNotHere` | This product can’t carry a QR code. | المنتج ده مينفعش عليه كود QR. |
 | server `qrTooMany` | There are too many codes on this side. | الأكواد على الوجه ده كتير أوي. |
@@ -313,6 +323,9 @@ left-to-right span, with Latin digits (7.4).
   `proof.ok.qr`; `qrRightsAt` on the item; `pp2.qr.p`, `gu.covered.qr`, `gu.not.qr` with Management's OK on the words (privacy and
   guarantee pages are legal text); the suggested note button wired to the existing `changes` action.
 - **Shared** (wiring, `// ed:`): a module that turns boxes into the code text and the plain-words line, used by browser and server.
+- **Musts for the build file (ruling 8, 6d)**: (1) the fold line is drawn from the product's fold data, or the fold stop cannot be
+  understood; (2) the strip's labels are at least 12 px and the colour dots a 44 px target; (3) the forms are tried on a real Android phone
+  and an iPhone with the keyboard open; (4) one test print through Operations before the tool is switched on.
 - **R5 notes**: (a) switch the library's **UTF-8 mode** on before any code is made (`qrcode.stringToBytes =
   qrcode.stringToBytesFuncs['UTF-8']`; without it «سارة» becomes four wrong bytes); (b) the **Egyptian number rule** exists only on the
   server (`normalizeEgyptMobile`, `whatsappDigits`): the editor needs a copy or a shared module, with the same cases; (c) the **qrstand's

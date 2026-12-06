@@ -34,7 +34,7 @@ const grow = async (p, sel) => {
         const w = (k, p) => { const s = W.qr[k] != null ? W.qr[k] : W.site[k]; if (s == null) throw new Error('word missing ' + k); return s.replace(/\{(\w+)\}/g, (_, x) => (p && p[x] != null ? p[x] : '')); };
         const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
         const isolate = (key, params) => { const keep = {}; Object.keys(params).forEach((k) => { keep[k] = '{' + k + '}'; }); return w(key, keep).split(/(\{\w+\})/).map((x) => { const m = /^\{(\w+)\}$/.exec(x); return m ? `<bdi dir="ltr">${esc(params[m[1]])}</bdi>` : esc(x); }).join(''); };
-        const secret = shown ? '<bdi class="qb-sku" dir="ltr" id="qb-pw">nile2026</bdi>' : `<bdi class="qb-sku" dir="ltr" id="qb-pw" aria-label="${esc(w('admin.qr.hidden'))}">••••••</bdi>`;
+        const secret = shown ? '<bdi class="qb-sku" dir="ltr" id="qb-pw">nile2026</bdi>' : `<bdi class="qb-sku" dir="ltr" id="qb-pw" aria-label="${esc(w('admin.qr.hidden'))}">••••••••</bdi>`;
         const block = document.createElement('div'); block.className = 'qb-proof-codes'; block.setAttribute('role', 'group'); block.setAttribute('aria-labelledby', 'qb-codes-h');
         block.innerHTML = `<h4 id="qb-codes-h">${esc(w('proof.qr.title'))}</h4><p class="muted small">${esc(w('proof.qr.test'))}</p><ul>
           <li><b>${esc(w('qr.type.link'))}</b><p>${isolate('qr.opens.link', { link: 'https://cafenile.example/menu' })}</p></li>

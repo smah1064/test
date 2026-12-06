@@ -268,5 +268,30 @@
   "dialogs": [],
   "squares": [],
   "minFont": 12.5
+ },
+ "qb-s9-ar-360-small": {
+  "scrollWidth": 360,
+  "innerWidth": 360,
+  "scopeFound": 3,
+  "small": [],
+  "smallText": [
+   {
+    "t": "غيّر الكود",
+    "fs": 10.5
+   },
+   {
+    "t": "لون الكود",
+    "fs": 10.5
+   },
+   {
+    "t": "المزيد",
+    "fs": 10.5
+   }
+  ],
+  "broken": [],
+  "contrast": [],
+  "dialogs": [],
+  "squares": [],
+  "minFont": 10.5
  }
 }

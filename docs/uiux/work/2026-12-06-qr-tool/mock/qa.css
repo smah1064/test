@@ -35,3 +35,6 @@
 .more-row.current { background: var(--accent-soft); }
 /* ---- the focus ring of rows and buttons (ds.md rule 4) ---- */
 .more-row.is-focus, .btn.is-focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* S6: tighter, so the password warning is in view on the first screen */
+.qr-form.tight .field { margin-bottom: 10px; }
+.qr-form.tight .qr-live { padding-bottom: 6px; }

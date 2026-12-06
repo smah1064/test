@@ -5,8 +5,8 @@ const only = process.argv.slice(2);
 const run = (n) => !only.length || only.includes(n);
 
 /** Sara's business card (front) with the WhatsApp code (selectable) and a second code, a Link to her work. */
-const card = async (p, selected, ink) => {
-  await p.evaluate(async ([selected, ink]) => {
+const card = async (p, selected, ink, cm) => {
+  await p.evaluate(async ([selected, ink, cm]) => {
     const { fonts, text, code, select, strip, floatBar, hint, W } = QBE; await fonts();
     const D = QBDATA, a = QBE.area(), U = a.w / 9, right = a.x + a.w - 24;
     const cy = a.y + a.h / 2;
@@ -15,9 +15,9 @@ const card = async (p, selected, ink) => {
     text(D.sara.title, { right, top: a.y + 82, fontSize: 18, fill: '#4a5160' });
     text('0100 123 4567', { right, top: a.y + 140, fontSize: 15 });
     text(D.sara.email, { right, top: a.y + 166, fontSize: 15 });
-    window.__gW = code(D.wa.text, { cm: 2.6, cmW: 9, x: a.x + 24 + 1.32 * U * 1.3, y: cy, ink });
+    window.__gW = code(D.wa.text, { cm: cm || 2.6, cmW: 9, x: a.x + 24 + 1.32 * U * 1.3, y: cy, ink });
     if (selected) { select(window.__gW); strip(ink || '#000'); floatBar(window.__gW); hint(W('qr.opens.wa', { phone: D.wa.phone })); }
-  }, [selected, ink]);
+  }, [selected, ink, cm]);
 };
 // (Sara's words are the editor's own sample words, so the live editor flags them; the other lot's picture shows the card as ready: so the picture shows today's «ready» chip, no sample note, no red outlines)
 const noNote = (p) => p.evaluate(() => { const n = document.getElementById('sample-note'); if (n) n.hidden = true; const E = QBE.E(); E.st.issueObjs = new Set(); const c = document.getElementById('check-chip'); c.className = 'check-chip ok'; c.innerHTML = `✓ <span>${QBE.W('check.ok')}</span>`; QBE.C().requestRenderAll(); });
@@ -62,6 +62,12 @@ const stand = async (p) => {
     }, [PALETTE, '#1c7ed6']);
     await L.save(p, 'qb-s9-ar-360-colour', { scope: '#el-bar, #el-strip, #float-bar, #stage-hint, #check-legend, #check-list' }); console.log('s9a', p.errors);
   }
+  if (run('s9c')) { // the code too small: the customer drags a corner below 2 cm, the code stays at 2.0 cm and the short message shows in the stage-hint line (the spec does not say where)
+    const p = await L.editor(b, 'bizcards'); await css(p);
+    await card(p, true, undefined, 2); await noNote(p);
+    await p.evaluate(() => { const { W } = QBE; QBE.hint(W('qr.check.small', { cm: '٢' })); });
+    await L.save(p, 'qb-s9-ar-360-small', { scope: '#el-bar, #el-strip, #float-bar, #stage-hint, #check-legend, #check-list' }); console.log('s9c', p.errors);
+  }
   if (run('s9b')) { // the check list: faint colour = stop, crossing the fold = stop, near the edge = warning
     const p = await L.editor(b, 'greetingcard'); await css(p);
     await p.evaluate(async () => {
@@ -81,7 +87,7 @@ const stand = async (p) => {
       const chip = document.getElementById('check-chip'); chip.className = 'check-chip bad'; chip.innerHTML = `⚠ <span>${W('check.issues', { n: '٣' })}</span>`;
       const row = (c, i, t) => `<li class="${c}"><span>${i}</span><span>${t}</span></li>`;
       document.getElementById('check-list').innerHTML = row('error', '⛔', W('qr.check.fold')) + row('error', '⛔', W('qr.check.faint')) + row('warn', '⚠', W('check.safe', { name: W('qr.layer') }));
-      const lg = document.getElementById('check-legend'); lg.insertAdjacentHTML('beforeend', `<li><i class="lg lg-clear"></i>${W('qr.check.clear')}</li>`);
+      const lg = document.getElementById('check-legend'); lg.insertAdjacentHTML('beforeend', `<li><i class="lg lg-clear"></i>${W('qr.legend.clear')}</li>`);
       E.st.issueObjs = new Set([window.__a, window.__b, window.__c]); QBE.C().requestRenderAll();
     });
     await L.save(p, 'qb-s9-ar-360-checks', { scope: '#sec-check' }); console.log('s9b', p.errors);
