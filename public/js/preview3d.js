@@ -239,6 +239,8 @@ function buildMug(m, color, tex, renderer, product, side = product.sides[0]) {
     g.add(band, lid);
   }
   g.rotation.y = -0.35;
+  // #323: a round body has no flat face: the size lines use its silhouette (radius and height, axis up through the origin).
+  g.userData.realFace = { round: { r, h }, w: m.diameterIn, h, depth: m.diameterIn };
   return g;
 }
 
@@ -275,11 +277,17 @@ function buildBottle(m, color, tex, renderer, product) {
   return g;
 }
 
-function buildFrame(color, tex, renderer, product) {
+// #323 (owner's decision, 5 Dec 2026): until the poster's frame is measured with a tape, its band is about 2 cm (0.79 in).
+const POSTER_BAND_IN = 0.79;
+function buildFrame(color, tex, renderer, product, sizeId = null, realSize = false) {
   const side = product.sides[0];
-  const w = side.printWidthIn;
-  const h = side.printHeightIn;
-  const f = Math.max(0.8, w * 0.05);
+  // #323: with real size asked the picture is built at the chosen size (the size's printScale times the print area), not
+  // always at the biggest one; without it the poster is drawn exactly as before (the biggest, a smaller size only farther away).
+  const size = realSize && product.sizes.find((z) => z.id === sizeId);
+  const k = (size && size.printScale) || 1;
+  const w = side.printWidthIn * k;
+  const h = side.printHeightIn * k;
+  const f = realSize ? POSTER_BAND_IN : Math.max(0.8, w * 0.05);
   const depth = 1.1;
   const g = new THREE.Group();
   const paper = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat('paper', { map: texture(faceCanvas('#ffffff', designCrop(tex[side.id]), 1400, (1400 * h) / w), renderer) }));
@@ -294,7 +302,19 @@ function buildFrame(color, tex, renderer, product) {
   const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), wood);
   back.position.z = -depth / 2 + 0.1;
   g.add(back);
+  // #323: the picture's front face (not the frame) for the size lines and the camera file; only data, nothing drawn.
+  g.userData.realFace = faceData(w, h, paper.position.z, depth);
   return g;
+}
+
+/**
+ * #323 (owner's decision, 5 Dec 2026): a piece's front face for the size lines and the camera file. `corners` are its four corners
+ * in the local space of the object that carries it (top-left, top-right, bottom-right, bottom-left, looking at the face), `w` x `h`
+ * in inches, `depth` the piece's thickness in inches. Only data: it changes nothing that is drawn.
+ */
+function faceData(w, h, z, depth) {
+  const V = (x, y) => new THREE.Vector3(x, y, z);
+  return { corners: [V(-w / 2, h / 2), V(w / 2, h / 2), V(w / 2, -h / 2), V(-w / 2, -h / 2)], w, h, depth };
 }
 
 function buildPad(color, tex, renderer, product) {
@@ -306,6 +326,8 @@ function buildPad(color, tex, renderer, product) {
   const face = texture(faceCanvas(color, designCrop(tex[side.id]), 1600, (1600 * h) / w), renderer);
   const mesh = slab(w, h, r, m.depthIn || 0.12, face, mat('plastic', { color: m.edge || '#2a2b30', roughness: 0.8 }), m.material || 'fabric');
   mesh.rotation.x = -1.05;
+  // #323: the top face (the flat cap, in front of the slab's depth and bevel); the mesh itself carries the tilt.
+  mesh.userData.realFace = faceData(w, h, (m.depthIn || 0.12) / 2 + Math.min(0.06, (m.depthIn || 0.12) / 4), m.depthIn || 0.12);
   return mesh;
 }
 
@@ -732,6 +754,7 @@ function buildCanvas(colorId, tex, renderer, product) {
   g.add(front, right, left, top, bottom, back);
   g.rotation.y = -0.62;
   g.rotation.x = 0.12;
+  g.userData.realFace = faceData(w, h, d / 2, d); // #323: the front face (corners in the group's own space; the group carries the pose)
   return g;
 }
 
@@ -1656,6 +1679,7 @@ function placeBoard(board, w, h, depth, m, renderer) {
     g.add(board, ledge, lip);
   } else {
     g.add(board);
+    g.userData.realFace = faceData(w, h, depth / 2, depth); // #323: the board's front (the raised letters stand above it)
     if (m.rope) g.add(jute(w, h, depth));
     if (m.hooks) g.add(hooks(m.hooks, w, h, depth));
   }
@@ -3000,7 +3024,163 @@ function contactShadow(width, y, depth = width * 0.55) {
   return m;
 }
 
-export function mount(container, { product, color, textures, spin = true, viewScale = 1, options = null, sizeId = null }) {
+// ---------- Size lines (#323 "View in your room", owner's decision 5 Dec 2026) ----------
+// `mount(…, { realSize })`: { w, h, lines, labels: { w, h } } (labels come ready, in the page's digits) or null (nothing new).
+// The model is then the chosen size (no viewScale on top) and two lines with label pills are drawn on a 2D canvas laid over the
+// WebGL one, from the front face's real corners projected every frame (so they follow the turning piece, at exact pixel widths).
+const LINES = { gap: 12, tick: 6, pillH: 22, pillPad: 8, off: 6, line: 1.5, under: 3 };
+
+function sizeLinesPainter({ container, renderer, camera, getFace, getObject, getRealSize, isOn }) {
+  const ov = document.createElement('canvas');
+  ov.className = 'pv-3d-lines';
+  ov.setAttribute('aria-hidden', 'true');
+  ov.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  container.appendChild(ov);
+  const octx = ov.getContext('2d');
+  const reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const v = new THREE.Vector3();
+  const state = { shown: false, layout: null };
+  let look = null; // the ink, font and direction: read once, not on every frame (they do not change while the window is open)
+  const lookOf = () => look || (look = {
+    ink: getComputedStyle(document.documentElement).getPropertyValue('--ink-2').trim() || '#4a5160',
+    family: getComputedStyle(container).fontFamily || 'sans-serif',
+    rtl: document.documentElement.dir === 'rtl',
+  });
+  /** A pill's path; `roundRect` where the browser has it, else the same shape from two arcs (so an older browser still shows it). */
+  const pillPath = (x, y, w, h) => {
+    octx.beginPath();
+    if (typeof octx.roundRect === 'function') { octx.roundRect(x, y, w, h, h / 2); return; }
+    const r = h / 2;
+    octx.moveTo(x + r, y);
+    octx.lineTo(x + w - r, y);
+    octx.arc(x + w - r, y + r, r, -Math.PI / 2, Math.PI / 2);
+    octx.lineTo(x + r, y + h);
+    octx.arc(x + r, y + r, r, Math.PI / 2, (3 * Math.PI) / 2);
+    octx.closePath();
+  };
+  /** The face's four corners in world space: flat faces from the builder's corners, a round body from its silhouette. */
+  const worldCorners = (face, obj) => {
+    obj.updateMatrixWorld(true);
+    if (!face.round) return face.corners.map((c) => obj.localToWorld(c.clone()));
+    const c = obj.localToWorld(new THREE.Vector3(0, 0, 0));
+    const dx = camera.position.x - c.x;
+    const dz = camera.position.z - c.z;
+    const dist = Math.hypot(dx, dz) || 1;
+    const base = Math.atan2(dx, dz);
+    const a = Math.acos(Math.min(1, face.round.r / dist));
+    const pt = (th, y) => new THREE.Vector3(c.x + face.round.r * Math.sin(th), c.y + y, c.z + face.round.r * Math.cos(th));
+    const rx = dz / dist; // the camera's right, along x (and -dx/dist along z)
+    const rz = -dx / dist;
+    const side = (th) => (Math.sin(th) * rx + Math.cos(th) * rz) * face.round.r;
+    const [left, right] = side(base + a) < side(base - a) ? [base + a, base - a] : [base - a, base + a];
+    const hh = face.round.h / 2;
+    return [pt(left, hh), pt(right, hh), pt(right, -hh), pt(left, -hh)];
+  };
+  const draw = () => {
+    const face = getFace();
+    const obj = getObject();
+    const rs = getRealSize();
+    const cw = container.clientWidth || 400;
+    const ch = container.clientHeight || 400;
+    const gl = renderer.domElement;
+    if (ov.width !== gl.width || ov.height !== gl.height) {
+      ov.width = gl.width;
+      ov.height = gl.height;
+    }
+    octx.setTransform(1, 0, 0, 1, 0, 0);
+    octx.clearRect(0, 0, ov.width, ov.height);
+    state.shown = false;
+    state.layout = null;
+    if (!rs || !isOn() || !face || !obj) return;
+    const W = worldCorners(face, obj);
+    let facing = 1;
+    if (!face.round) {
+      const e1 = W[1].clone().sub(W[0]);
+      const e2 = W[2].clone().sub(W[1]);
+      const ctr = W[0].clone().add(W[2]).multiplyScalar(0.5);
+      facing = e2.cross(e1).normalize().dot(camera.position.clone().sub(ctr).normalize());
+    }
+    // A flat piece turned away shows no lines (a label would read backwards); they fade in over the first part of the turn.
+    const alpha = reduce ? (facing > 0.1 ? 1 : 0) : Math.min(1, Math.max(0, (facing - 0.1) / 0.2));
+    if (alpha <= 0) return;
+    const P = W.map((w) => {
+      v.copy(w).project(camera);
+      return { x: ((v.x + 1) / 2) * cw, y: ((1 - v.y) / 2) * ch };
+    });
+    const ctr = { x: (P[0].x + P[1].x + P[2].x + P[3].x) / 4, y: (P[0].y + P[1].y + P[2].y + P[3].y) / 4 };
+    const { ink, family, rtl } = lookOf();
+    octx.setTransform(ov.width / cw, 0, 0, ov.height / ch, 0, 0);
+    octx.globalAlpha = alpha;
+    octx.font = `700 12px ${family}`;
+    octx.textAlign = 'center';
+    octx.textBaseline = 'middle';
+    // One dimension: the face edge a -> b pushed outward (away from the face's middle) by the gap.
+    const dimension = (a, b, text) => {
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const ux = (b.x - a.x) / len;
+      const uy = (b.y - a.y) / len;
+      let nx = -uy;
+      let ny = ux;
+      if (nx * (mx - ctr.x) + ny * (my - ctr.y) < 0) { nx = -nx; ny = -ny; }
+      const A = { x: a.x + nx * LINES.gap, y: a.y + ny * LINES.gap };
+      const B = { x: b.x + nx * LINES.gap, y: b.y + ny * LINES.gap };
+      const tw = octx.measureText(text).width;
+      const pw = tw + 2 * LINES.pillPad;
+      const ph = LINES.pillH;
+      // Along the line the pill needs its extent in that direction; shorter than that plus 16 px: off the line, outward, 6 px clear.
+      const along = Math.abs(ux) * pw + Math.abs(uy) * ph;
+      const across = Math.abs(nx) * pw + Math.abs(ny) * ph;
+      const off = len < along + 16 ? across / 2 + LINES.off : 0;
+      let cx = (A.x + B.x) / 2 + nx * off;
+      let cy = (A.y + B.y) / 2 + ny * off;
+      cx = Math.min(cw - pw / 2 - 2, Math.max(pw / 2 + 2, cx)); // (never outside the view: no sideways scroll)
+      cy = Math.min(ch - ph / 2 - 2, Math.max(ph / 2 + 2, cy));
+      const tick = (q, width, style) => {
+        octx.strokeStyle = style;
+        octx.lineWidth = width;
+        octx.beginPath();
+        octx.moveTo(q.x - nx * LINES.tick / 2, q.y - ny * LINES.tick / 2);
+        octx.lineTo(q.x + nx * LINES.tick / 2, q.y + ny * LINES.tick / 2);
+        octx.stroke();
+      };
+      for (const [width, style] of [[LINES.under, '#ffffff'], [LINES.line, ink]]) {
+        octx.strokeStyle = style;
+        octx.lineWidth = width;
+        octx.lineCap = 'butt';
+        octx.beginPath();
+        octx.moveTo(A.x, A.y);
+        octx.lineTo(B.x, B.y);
+        octx.stroke();
+        tick(A, width, style);
+        tick(B, width, style);
+      }
+      return { A, B, pill: { x: cx - pw / 2, y: cy - ph / 2, w: pw, h: ph }, text, cx, cy };
+    };
+    const wd = dimension(P[3], P[2], rs.labels.w);
+    const hd = rtl ? dimension(P[3], P[0], rs.labels.h) : dimension(P[2], P[1], rs.labels.h);
+    for (const d of [wd, hd]) {
+      octx.save();
+      octx.shadowColor = 'rgba(22,24,29,.18)';
+      octx.shadowBlur = 4;
+      octx.shadowOffsetY = 1;
+      octx.fillStyle = 'rgba(255,255,255,.94)';
+      pillPath(d.pill.x, d.pill.y, d.pill.w, d.pill.h);
+      octx.fill();
+      octx.restore();
+      octx.fillStyle = ink;
+      octx.direction = rtl ? 'rtl' : 'ltr';
+      octx.fillText(d.text, d.cx, d.cy + 0.5);
+    }
+    octx.globalAlpha = 1;
+    state.shown = true;
+    state.layout = { width: wd, height: hd, face: P, alpha };
+  };
+  return { ov, draw, state };
+}
+
+export function mount(container, { product, color, textures, spin = true, viewScale = 1, options = null, sizeId = null, realSize = null }) {
   let renderer;
   try {
     renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -3046,7 +3226,7 @@ export function mount(container, { product, color, textures, spin = true, viewSc
     });
   } else if (m.type === 'mug') obj = buildMug(m, hex, textures, renderer, product);
   else if (m.type === 'bottle') obj = buildBottle(m, hex, textures, renderer, product);
-  else if (m.type === 'frame') obj = buildFrame(hex, textures, renderer, product);
+  else if (m.type === 'frame') obj = buildFrame(hex, textures, renderer, product, sizeId, !!realSize);
   else if (m.type === 'pad') obj = buildPad(hex, textures, renderer, product);
   else if (m.type === 'tent') obj = buildTent(hex, textures, renderer, product);
   else if (m.type === 'deskcal') obj = buildDeskCal(hex, textures, renderer, product);
@@ -3105,9 +3285,11 @@ export function mount(container, { product, color, textures, spin = true, viewSc
     controls.update();
   };
   let disposed = false;
+  let placed = null; // the piece once it is in the scene (a laser piece comes later), for the size lines
   const place = (o) => {
     if (disposed || !o) return;
     scene.add(o);
+    placed = o;
     const box = new THREE.Box3().setFromObject(o);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
@@ -3116,7 +3298,8 @@ export function mount(container, { product, color, textures, spin = true, viewSc
     scene.add(sh ? contactShadow(sh[0], -size.y / 2 - 0.05, sh[1]) : contactShadow(Math.max(size.x, size.z) * 1.6, -size.y / 2 - 0.05));
     // A smaller size of the product (viewScale < 1) stays as far away as the biggest one: it looks smaller. (Never
     // below 60% of the view: a 20 cm window sticker was drawn at 30% of the 70 cm one, too small to see. Owner, 26 Nov.)
-    const vs = Math.max(0.6, Math.min(1, viewScale || 1));
+    // #323: with real size asked the model is already the chosen size, so it is not shrunk again (the camera still fits it).
+    const vs = realSize ? 1 : Math.max(0.6, Math.min(1, viewScale || 1));
     radius = (Math.max(size.x, size.y, size.z) * 0.62) / vs;
     wide = o.userData.fitWidth ? size.clone().multiplyScalar(0.5 / vs) : null;
     if (o.userData.viewDir) viewDir = o.userData.viewDir;
@@ -3130,20 +3313,27 @@ export function mount(container, { product, color, textures, spin = true, viewSc
   const ro = new ResizeObserver(resize);
   ro.observe(container);
   let ready;
+  let failed = false; // (#323: a piece that failed to load shows no size lines)
   if (obj && typeof obj.then === 'function') {
     resize();
-    ready = obj.then(place, (e) => console.warn('3D preview:', e));
+    ready = obj.then(place, (e) => { failed = true; console.warn('3D preview:', e); });
   } else {
     place(obj);
     ready = Promise.resolve();
   }
 
-  container.__pod3d = { camera, controls, ready, scene, envRT }; // for tests and debugging
+  // #323: the size lines (only when the window gives `realSize`; otherwise nothing is added to the page).
+  let linesOn = !!(realSize && realSize.lines);
+  const painter = realSize
+    ? sizeLinesPainter({ container, renderer, camera, getFace: () => (failed || !placed ? null : placed.userData.realFace), getObject: () => placed, getRealSize: () => realSize, isOn: () => linesOn })
+    : null;
+  container.__pod3d = { camera, controls, ready, scene, envRT, overlay: painter && painter.ov, lineState: painter && painter.state }; // for tests and debugging
   let raf = 0;
   const loop = () => {
     raf = requestAnimationFrame(loop);
     controls.update();
     renderer.render(scene, camera);
+    if (painter) painter.draw();
   };
   loop();
 
@@ -3153,12 +3343,48 @@ export function mount(container, { product, color, textures, spin = true, viewSc
     },
     snapshot() {
       renderer.render(scene, camera);
-      return new Promise((resolve) => renderer.domElement.toBlob(resolve, 'image/png'));
+      if (!painter) return new Promise((resolve) => renderer.domElement.toBlob(resolve, 'image/png'));
+      // #323: «حفظ الصورة» saves what is shown: the lines (when they show) are laid over the 3D picture.
+      painter.draw();
+      if (!painter.state.shown) return new Promise((resolve) => renderer.domElement.toBlob(resolve, 'image/png'));
+      const gl = renderer.domElement;
+      const c = document.createElement('canvas');
+      c.width = gl.width;
+      c.height = gl.height;
+      const cx = c.getContext('2d');
+      cx.drawImage(gl, 0, 0);
+      cx.drawImage(painter.ov, 0, 0);
+      return new Promise((resolve) => c.toBlob(resolve, 'image/png'));
+    },
+    /** #323: show or hide the size lines at once (the window's tick «خطوط المقاس»). */
+    setLines(on) {
+      linesOn = !!on;
+      if (painter) painter.draw();
+    },
+    /**
+     * #323: the piece's un-posed real size in cm, measured from the model: `w` x `h` of its front face (the poster's picture, not
+     * its frame; a mug's body without the handle), `d` its thickness, and `outer` the box of everything drawn (frame, handle,
+     * the mat's rounded edge). null while loading or for a piece with no known face.
+     */
+    realBox() {
+      const f = placed && placed.userData.realFace;
+      if (!f) return null;
+      const cm = (inches) => Math.round(inches * 2.54 * 100) / 100;
+      const w = f.round ? f.w : f.corners[0].distanceTo(f.corners[1]);
+      const h = f.round ? f.h : f.corners[0].distanceTo(f.corners[3]);
+      const pose = placed.rotation.clone();
+      placed.rotation.set(0, 0, 0);
+      placed.updateMatrixWorld(true);
+      const size = new THREE.Box3().setFromObject(placed).getSize(new THREE.Vector3());
+      placed.rotation.copy(pose);
+      placed.updateMatrixWorld(true);
+      return { w: cm(w), h: cm(h), d: cm(f.depth), outer: { w: cm(size.x), h: cm(size.y), d: cm(size.z) } };
     },
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
       ro.disconnect();
+      if (painter) painter.ov.remove();
       controls.dispose();
       scene.traverse((o) => {
         if (o.geometry) o.geometry.dispose();
