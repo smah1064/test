@@ -82,10 +82,10 @@ test('Arabic order messages: quantities, names, photo sets, Arabic digits and th
   assert.match(wa, /٤ منتجات · الإجمالي/);
   assert.match(wa, /⚡ توصيل سريع: خلال يومين عمل/);
   for (const text of [wa, toAdmin.textContent, toCustomer.textContent, toAdmin.htmlContent, toCustomer.htmlContent]) {
-    assert.match(text, /تيشيرت · ٥٥ قطعة \(أبيض · M ×٣٠، أسود · L ×٢٥\) · الأمام/);
-    assert.match(text, /شهادة · أبيض · A4 · الأمام · قائمة أسماء: ٤٠ اسم/);
-    assert.match(text, /طباعة الصور · لامع · ٤ صور · ٧ نسخ \(١٠ × ١٥ سم ×٥، ١٣ × ١٨ سم ×١، ٢٠ × ٣٠ سم ×١\) · إطار أبيض/);
-    assert.match(text, /مج · أبيض · ١١ أونصة · جهة ١ · ١١ نسخة/);
+    assert.match(text, /تيشيرت، ٥٥ قطعة \(أبيض M ×٣٠، أسود L ×٢٥\)، الأمام/);
+    assert.match(text, /شهادة، أبيض، A4، الأمام، قائمة أسماء: ٤٠ اسم/);
+    assert.match(text, /طباعة الصور، لامع، ٤ صور، ٧ نسخ \(١٠ × ١٥ سم ×٥، ١٣ × ١٨ سم ×١، ٢٠ × ٣٠ سم ×١\)، إطار أبيض/);
+    assert.match(text, /مج، أبيض، ١١ أونصة، جهة ١، ١١ نسخة/);
     assert.match(text, /⚡ توصيل سريع خلال يومين عمل \(حتى /);
     assert.doesNotMatch(text, /ebda3/);
     assert.doesNotMatch(text, LATIN_COUNTS);
@@ -140,9 +140,9 @@ test('the shipped email shows quantities, names and photo sets in both languages
   const ar = sent[0].body;
   assert.match(ar.subject, /^طلبك رقم ٢٠٠١ في الطريق ليك · إبداع$/);
   for (const text of [ar.textContent, ar.htmlContent]) {
-    assert.match(text, /١\. تيشيرت · ٥٥ قطعة \(أبيض · M ×٣٠، أسود · L ×٢٥\)/);
-    assert.match(text, /٢\. شهادة · أبيض · A4 · الأمام · قائمة أسماء: ٤٠ اسم/);
-    assert.match(text, /٣\. طباعة الصور · لامع · ٤ صور · ٧ نسخ/);
+    assert.match(text, /١\. تيشيرت، ٥٥ قطعة \(أبيض M ×٣٠، أسود L ×٢٥\)/);
+    assert.match(text, /٢\. شهادة، أبيض، A4، الأمام، قائمة أسماء: ٤٠ اسم/);
+    assert.match(text, /٣\. طباعة الصور، لامع، ٤ صور، ٧ نسخ/);
     assert.match(text, /١١ نسخة/);
     assert.doesNotMatch(text, /ebda3/);
     assert.doesNotMatch(text, LATIN_COUNTS);
@@ -216,6 +216,6 @@ test('customers see the order number without the shop\'s "POD-"; the shop\'s own
 test('a plain (unprinted) item: pieces, and no print side', () => {
   const it = { kind: 'blank', productName: { en: 'Tapered Glass Cup 12 oz', ar: 'كوباية إزاز مسحوبة ١٢ أونصة' }, color: { name: { en: 'Clear glass', ar: 'إزاز شفاف' } }, size: { label: { en: '12 oz', ar: '١٢ أونصة' } }, sides: [{ name: { en: 'Front', ar: 'الأمام' } }], copies: 3 };
   assert.strictEqual(notify.itemLine(it, 'en'), 'Tapered Glass Cup 12 oz · Clear glass · 12 oz · 3 pieces');
-  assert.strictEqual(notify.itemLine(it, 'ar'), 'كوباية إزاز مسحوبة ١٢ أونصة · إزاز شفاف · ١٢ أونصة · ٣ قطع');
+  assert.strictEqual(notify.itemLine(it, 'ar'), 'كوباية إزاز مسحوبة ١٢ أونصة، إزاز شفاف، ١٢ أونصة، ٣ قطع');
   assert.match(notify.itemLine({ ...it, kind: undefined }, 'en'), /Front · 3 copies/, 'printed items as before');
 });

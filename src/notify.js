@@ -91,7 +91,7 @@ const L = {
     courier: 'شركة الشحن', trackingNumber: 'رقم التتبع', trackingLink: 'تتبع الشحنة عند شركة الشحن', eta: 'الاستلام المتوقع',
     invoice: 'الفاتورة', copies: (n) => arCount(n, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة'), order: 'الطلب', orderNo: 'طلب رقم',
     pages: (n) => arCount(n, 'صفحة واحدة', 'صفحتين', 'صفحات', 'صفحة'), pieces: (n) => arCount(n, 'قطعة واحدة', 'قطعتين', 'قطع', 'قطعة'), photos: (n) => arCount(n, 'صورة واحدة', 'صورتين', 'صور', 'صورة'),
-    names: (n) => `قائمة أسماء: ${arCount(n, 'اسم واحد', 'اسمين', 'أسماء', 'اسم')}`, listSep: '، ',
+    names: (n) => `قائمة أسماء: ${arCount(n, 'اسم واحد', 'اسمين', 'أسماء', 'اسم')}`, listSep: '، ', partSep: '، ',
     delivery: 'التوصيل', express: '⚡ توصيل سريع', expressAdmin: '⚡ توصيل سريع: خلال يومين عمل',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(d.days, 'يوم', 'يومين', 'أيام', 'يوم')} عمل (حتى ${by})`,
     deliveryAfterPay: (d) => `${d.speed === 'express' ? '⚡ توصيل سريع' : 'توصيل عادي'} خلال ${arCount(Number(d.days) || 5, 'يوم', 'يومين', 'أيام', 'يوم')} عمل من تأكيد الدفع`,
@@ -115,7 +115,7 @@ const L = {
     guarMore: 'Guarantee details',
     courier: 'Courier', trackingNumber: 'Tracking number', trackingLink: 'Track the parcel with the courier', eta: 'Expected delivery',
     invoice: 'Invoice', copies: (n) => `${num(n, 'en')} cop${n === 1 ? 'y' : 'ies'}`, order: 'Order', orderNo: 'Order no.',
-    pages: (n) => enCount(n, 'page'), pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ',
+    pages: (n) => enCount(n, 'page'), pieces: (n) => enCount(n, 'piece'), photos: (n) => enCount(n, 'photo'), names: (n) => `Name list: ${enCount(n, 'name')}`, listSep: ', ', partSep: ' · ',
     delivery: 'Delivery', express: '⚡ Express delivery', expressAdmin: '⚡ EXPRESS: deliver within 2 business days',
     deliveryLine: (d, by) => `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${d.days} business day${d.days === 1 ? '' : 's'} (by ${by})`,
     deliveryAfterPay: (d) => { const n = Number(d.days) || 5; return `${d.speed === 'express' ? '⚡ Express' : 'Standard'} delivery within ${n} business day${n === 1 ? '' : 's'} of confirmed payment`; },
@@ -175,11 +175,11 @@ function itemLine(it, lang) {
     const colorOf = (l) => name(l.color && l.color.name);
     const oneColor = new Set(lines.map(colorOf)).size === 1;
     const total = lines.reduce((n, l) => n + Number(l.qty), 0);
-    const breakdown = lines.map((l) => `${[oneColor ? '' : colorOf(l), name(l.size && l.size.label)].filter(Boolean).join(' · ')} ×${num(Number(l.qty), lang)}`).join(t.listSep);
+    const breakdown = lines.map((l) => `${[oneColor ? '' : colorOf(l), name(l.size && l.size.label)].filter(Boolean).join(lang === 'ar' ? ' ' : ' · ')} ×${num(Number(l.qty), lang)}`).join(t.listSep);
     // Packs (100 cards × 2 + 1000 cards): the copies, never "2 pieces" (QA 25 Nov).
     const copies = packCopies(it, lines);
     const count = photoset
-      ? [Array.isArray(it.photos) && it.photos.length ? t.photos(it.photos.length) : '', t.copies(total)].filter(Boolean).join(' · ')
+      ? [Array.isArray(it.photos) && it.photos.length ? t.photos(it.photos.length) : '', t.copies(total)].filter(Boolean).join(t.partSep)
       : copies != null ? t.copies(copies) : t.pieces(total);
     parts.push(oneColor ? colorOf(lines[0]) : '', `${count} (${breakdown})`);
     // A photo set's size label is its summary; its options (border…) are not on the lines.
@@ -190,7 +190,8 @@ function itemLine(it, lang) {
     if (!it.merge && Number(it.copies) > 1) parts.push(blank ? t.pieces(Number(it.copies)) : t.copies(Number(it.copies)));
   }
   if (it.merge && Number(it.merge.count) > 0) parts.push(t.names(Number(it.merge.count)));
-  return parts.filter(Boolean).join(' · ');
+  // (#363: in Arabic the parts are joined with «، »: a « · » beside «٢٠٠ كارت» can read as ٢٠٠٠.)
+  return parts.filter(Boolean).join(t.partSep);
 }
 const dayOf = (ymd, lang) => {
   try {

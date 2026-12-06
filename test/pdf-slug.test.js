@@ -30,7 +30,7 @@ async function slugCalls(make) {
 const PIECES = [
   // [name, trim width in, trim height in, bleed in, slug] — the pieces from the issue.
   ['keychain', 1.4, 1.88, 0, 'POD-1006 · Acrylic Keychain · 1 keychain · White · Front · trim 1.4 x 1.88 in · 300 DPI · UV'],
-  ['labels', 1.969, 1.181, 0.04, 'POD-1009 · Product Labels · 5 × 3 cm × 100 · On a roll · White gloss · Front · trim 1.969 x 1.181 in + 0.04 in bleed · 300 DPI · PAPER'],
+  ['labels', 1.969, 1.181, 0.04, 'POD-1009 · Product Labels · 100 labels, 5 × 3 cm · On a roll · White gloss · Front · trim 1.969 x 1.181 in + 0.04 in bleed · 300 DPI · PAPER'],
   ['magnets', 2.362, 3.543, 0.08, 'POD-1009 · Fridge Magnets · 6 × 9 cm · Acrylic-faced · Glossy · Front · trim 2.362 x 3.543 in + 0.08 in bleed · 300 DPI · UV'],
   ['business cards', 3.54, 2.16, 0.08, 'POD-1010 · Business Cards · 100 cards · Matt white · Front · trim 3.54 x 2.16 in + 0.08 in bleed · 300 DPI · PAPER'],
   ['phone case', 2.95, 7.05, 0.08, 'POD-1011 · Phone Case · iPhone 16 · Clear · Back · trim 2.95 x 7.05 in + 0.08 in bleed · 300 DPI · UV'],

@@ -847,7 +847,8 @@ const DEFAULT_LIMITS = {
   takedown: [{ max: 5, ms: 3600e3 }, { max: 20, ms: 24 * 3600e3 }],
   removeBgAll: [{ max: 1500, ms: 24 * 3600e3 }],
   // iPhone photos (HEIC) turned into JPEG for the editor and the photo pages (#338): per visitor, and for the whole shop.
-  heic: [{ max: 40, ms: 10 * 60e3 }, { max: 200, ms: 24 * 3600e3 }],
+  // (#362: «اطبع صورك» takes up to 100 photos at once, so a whole album passes; each runs in the decoder's own thread, #360.)
+  heic: [{ max: 120, ms: 10 * 60e3 }, { max: 400, ms: 24 * 3600e3 }],
   heicAll: [{ max: 3000, ms: 24 * 3600e3 }],
   // Customer accounts: sign-in attempts, new accounts, password-reset emails.
   accountLogin: [{ max: 10, ms: 15 * 60e3 }, { max: 60, ms: 24 * 3600e3 }],
@@ -2850,7 +2851,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       rateLimit(req, 'heicAll', '*');
       // (#360: a photo far bigger than any iPhone's, 48 MP, is refused before it is decoded.)
       const size = heicWorker().heicSize(buf);
-      if (size && size.w * size.h > 100e6) { console.warn('[heic] too big:', `${size.w}×${size.h}`); throw new HttpError(400, 'heicBad'); }
+      // (#365: up to 50 MP, so every iPhone photo passes, the 48 MP mode too (8064 × 6048); a file declaring more, or no
+      // size at all, is refused before it is decoded: a 58 KB file can declare 16000 × 16000 and cost 1.2 GB.)
+      if (!size || size.w * size.h > 50e6) { console.warn('[heic] refused before decoding:', size ? `${size.w}×${size.h}` : 'no size declared', `(${Math.round(buf.length / 1024)} KB)`); throw new HttpError(400, 'heicBad'); }
       const job = heicChain.then(async () => {
         const jpeg = await heicWorker().convert(buf);
         return sharp()(Buffer.from(jpeg)).rotate().resize({ width: 4096, height: 4096, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 92, mozjpeg: true }).toBuffer();
@@ -3338,7 +3341,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const ar = (n, one, two, few, many) => (n === 1 ? one : n === 2 ? two : n % 100 >= 3 && n % 100 <= 10 ? `${arN(n)} ${few}` : `${arN(n)} ${many}`);
     return {
       en: `${photos} photo${photos === 1 ? '' : 's'} · ${prints} print${prints === 1 ? '' : 's'}`,
-      ar: `${ar(photos, 'صورة واحدة', 'صورتين', 'صور', 'صورة')} · ${ar(prints, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة')}`,
+      ar: `${ar(photos, 'صورة واحدة', 'صورتين', 'صور', 'صورة')}، ${ar(prints, 'نسخة واحدة', 'نسختين', 'نسخ', 'نسخة')}`, // (#363: «، », never a « · » beside a number)
     };
   };
   app.post('/api/photosets', (req, res, next) => {
@@ -12947,7 +12950,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const arOrd = (k) => (k === 2 ? 'طلبين' : k <= 10 ? `${arNum(k)} طلبات` : `${arNum(k)} طلب`);
       res.locals.summary = sentOrders.length > 1
         ? enAr(`${made.length} pieces of ${sentOrders.length} orders (${sentOrders.map((x) => `#${x}`).join(', ')}) sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من ${arOrd(sentOrders.length)} (${sentOrders.map((x) => `#${x}`).join('، ')}) إلى ${house.name}`)
-        : enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${made.length} قطع من الطلب #${order.number} إلى ${house.name}`);
+        : enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من الطلب #${order.number} إلى ${house.name}`);
       res.json({
         ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
         items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),
@@ -13566,7 +13569,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const both = req.adminWho && req.adminWho.approvalId ? { errorText: { en: format(key, named('en'), 'en'), ar: format(key, named('ar'), 'ar') } } : {};
     // (What the page needs to go on, e.g. the saved designs to pick one from when the list is full: #127.)
     const extra = err instanceof HttpError && err.extra && typeof err.extra === 'object' ? err.extra : {};
-    res.status(status).json({ ...extra, error: message, code: key || undefined, ...field, ...both });
+    // (#362: how many minutes to wait, so a page can say "add them again in 3 minutes" next to the files it could not add.)
+    const wait = status === 429 && err.params && Number(err.params.min) > 0 ? { waitMin: Number(err.params.min) } : {};
+    res.status(status).json({ ...extra, error: message, code: key || undefined, ...field, ...both, ...wait });
   });
 
   return app;

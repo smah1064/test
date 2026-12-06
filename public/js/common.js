@@ -1621,9 +1621,10 @@
     if (!isHeic(file)) return file;
     const r = await fetch('/api/images/heic-to-jpeg', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'x-lang': lang }, body: file });
     if (!r.ok) {
-      let msg = '';
-      try { msg = (await r.json()).error || ''; } catch (e) { /* not JSON */ }
-      throw new Error(msg || 'heic');
+      let body = {};
+      try { body = (await r.json()) || {}; } catch (e) { /* not JSON */ }
+      // (#362: err.status 429 = too many at once, try again in err.waitMin minutes; anything else: the photo can't be read.)
+      throw Object.assign(new Error(body.error || 'heic'), { status: r.status, waitMin: Number(body.waitMin) || 0 });
     }
     const blob = await r.blob();
     return new File([blob], String(file.name || 'photo').replace(/\.(heic|heif)$/i, '') + '.jpg', { type: 'image/jpeg' });

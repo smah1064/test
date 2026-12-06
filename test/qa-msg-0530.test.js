@@ -80,9 +80,9 @@ test('order notifications: size labels, print areas and products in the message\
     const texts = sent.flatMap((s) => (s.text ? [s.text] : [s.subject, s.textContent, s.htmlContent.replace(/<[^>]+>/g, ' ')]));
     for (const text of texts) assert.strictEqual(latinDigits(text.replace(/01012345678|https:\/\/\S+/g, '')), null, text);
     const wa = sent[0].text;
-    assert.match(wa, /بوستر · أبيض · ٣ قطع \(٣٠ × ٤٠ سم ×٢، A2 \(٤٢ × ٥٩٫٤ سم\) ×١\) · الأمام/);
-    assert.match(wa, /هودي · أسود · 2XL · الأمام/);
-    assert.match(wa, /مج · أبيض · ٣٢٥ مل · جهة ١/);
+    assert.match(wa, /بوستر، أبيض، ٣ قطع \(٣٠ × ٤٠ سم ×٢، A2 \(٤٢ × ٥٩٫٤ سم\) ×١\)، الأمام/);
+    assert.match(wa, /هودي، أسود، 2XL، الأمام/);
+    assert.match(wa, /مج، أبيض، ٣٢٥ مل، جهة ١/);
     assert.match(sent[4].subject + sent[4].textContent, /طقم ٤ قطع/);
     // The customer's own text is not touched.
     assert.match(wa, /01012345678/);

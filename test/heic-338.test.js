@@ -50,7 +50,7 @@ test('a HEIC photo comes back as a JPEG; not kept; anything else refused; limite
   assert.deepStrictEqual(fs.readdirSync(dataDir).filter((f) => /\.(jpe?g|heic)$/i.test(f)), [], 'nothing kept');
 });
 
-test('#360: the photo is decoded off the shop’s thread; one far bigger than any iPhone’s (over 100 MP) is refused unread', async () => {
+test('#360: the photo is decoded off the shop’s thread; one bigger than any iPhone’s (over 50 MP, #365) or declaring no size is refused unread', async () => {
   const { heicSize } = require('../src/heic-convert-worker');
   const heic = fs.readFileSync(path.join(__dirname, 'fixtures/iphone-sample.heic'));
   assert.deepStrictEqual(heicSize(heic), { w: 1280, h: 854 });
@@ -62,8 +62,21 @@ test('#360: the photo is decoded off the shop’s thread; one far bigger than an
   const app = createApp({ dataDir: fs.mkdtempSync(path.join(os.tmpdir(), 'pod-heic-big-')), adminPassword: 'secret', cleanupEvery: 0, captcha: null });
   const s = await new Promise((resolve) => { const x = app.listen(0, () => resolve(x)); });
   try {
-    const r = await fetch(`http://127.0.0.1:${s.address().port}/api/images/heic-to-jpeg`, { method: 'POST', headers: { 'Content-Type': 'image/heic' }, body: big });
-    assert.strictEqual(r.status, 400);
+    const post = (body) => fetch(`http://127.0.0.1:${s.address().port}/api/images/heic-to-jpeg`, { method: 'POST', headers: { 'Content-Type': 'image/heic' }, body });
+    const t1 = Date.now();
+    assert.strictEqual((await post(big)).status, 400);
+    // #365: 8192 × 8192 (67 MP, a 17 KB crafted file took 5 s and ~1 GB) is refused too, at once; so is a file whose
+    // size sits outside meta → iprp → ipco (the words 'ispe' in its picture data do not count).
+    const mp67 = Buffer.from(heic);
+    for (let i = 4; i < mp67.length - 20; i++) if (mp67.toString('latin1', i, i + 4) === 'ispe') { mp67.writeUInt32BE(8192, i + 8); mp67.writeUInt32BE(8192, i + 12); }
+    assert.deepStrictEqual(heicSize(mp67), { w: 8192, h: 8192 });
+    assert.strictEqual((await post(mp67)).status, 400);
+    const noMeta = Buffer.from(heic);
+    const at = noMeta.indexOf('meta', 0, 'latin1');
+    noMeta.write('mexa', at, 'latin1');
+    assert.strictEqual(heicSize(noMeta), null);
+    assert.strictEqual((await post(noMeta)).status, 400);
+    assert.ok(Date.now() - t1 < 1500, 'refused without decoding');
     // While a photo is decoded, the shop still answers at once (the decoder has its own thread).
     const port = s.address().port;
     const conv = fetch(`http://127.0.0.1:${port}/api/images/heic-to-jpeg`, { method: 'POST', headers: { 'Content-Type': 'image/heic' }, body: heic });
