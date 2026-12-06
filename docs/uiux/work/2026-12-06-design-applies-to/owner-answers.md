@@ -45,3 +45,15 @@ Waiting for his answers. The next free question number is 57.
 Found by the check of the build files: a licensed design keeps its own list of products, so it is changed from the
 design itself or with many designs at once, not from its subject's list or from a product's subject switches. Added
 as a line of the box (now ten lines), part 4 re-shot and sent to him again with one plain line. The design did not change.
+
+## 6 Dec 2026, 06:28 Cairo time: his answers to questions 54 to 56
+
+Asked: the sheet's three questions (54 to 56), after part 4 was sent again with the added line about licensed
+designs. His words: **"Ok for 54 to 56"**.
+
+- **54, yes:** the 52 products that take only their own designs (laser, CNC, UV, books, blanks…) are offered to no
+  ordinary design and to no licensed one.
+- **55, yes:** this is the design (the sheet's four parts, with the box "Decided for you" of ten lines).
+- **56, yes:** send the build file to the main chat on #350, with the editor's small part addressed to the «editor» chat.
+
+Each yes covers only its own thing. The next free question number is 57.
