@@ -284,6 +284,16 @@ async function glossLayerStory(browser, srv, { phone, lang }) {
   // (#340 F5 review: with the finish row open the page reaches down to the toast's place above the buy bar, as the approved f06 shows; the
   // first use's toast and its «تراجع» lie over the page's foot for 6 to 10 s. A finger waits for it to go, and so does the test.)
   await page.waitForFunction(() => !document.querySelector('#toast-root .toast-action'), null, { timeout: 12000 });
+  if (phone) {
+    // (#340 part 8, F5b: on a phone the small name came close (finish-closeup.e2e.js), so the logo is out of view. As the UX spec says,
+    // "one more tap (the empty paper, or «شوف القطعة كلها») to pick a part that is out of view": the corner picture's button, as a finger.)
+    assert.ok(await E(() => window.__editor.st.zoom > 1.25 && window.__editor.st.closeUp === window.__editor.st.zoom), 'the small name came close');
+    await page.waitForFunction(() => !document.getElementById('overview').hidden, null, { timeout: 4000 });
+    await page.locator('#overview-all').tap();
+    await page.waitForTimeout(300);
+    assert.ok(await E(() => Math.abs(window.__editor.st.zoom - 1) < 0.001), 'the whole sheet again');
+    assert.strictEqual(await E(() => window.__editor.canvas.getActiveObject().name), 'name', 'with the name still chosen');
+  }
   await tap(page, 'Logo', phone);
   await pickCard(page, 'spotuv');
   assert.strictEqual((await flags(page, 'Logo')).gloss, 'spotuv', 'a logo with a transparent border can shine');

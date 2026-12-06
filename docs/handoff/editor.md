@@ -189,7 +189,10 @@ F5's section "F5 (#340 part 4)": the cards `finishCardsHtml` (`finModel`, `finCa
 phone, first in `#props` on a computer), the one choice `chooseFinish(o, pass|null)` (one history step, the toasts, the
 rules), the lamination lock `finLamLock`, the paper question `finPaperAsk` (top of `pickColour`) and `finChangePaper`, the
 view state `finUi`; with the row open on a phone `finRoom` / `fit()` give the page the room (`FIN_LABEL_ROOM_OPEN`, the
-canvas's top margin); `glossKindOf` (a photo never takes a
+canvas's top margin); F5's part 8 next to the lantern's `syncPlaque`: the close-up on a small part `finishCloseUp` (settings
+`CLOSE_UP`, the floors 12 and 28 px; `finCloseOurs`, `st.closeUp`, `st.closeDone`), its placing clear of the corner
+picture `finCloseCentre`, the way back `finCloseWhole` (⤢ and «شوف القطعة كلها», `.overview.finish-close`; a pinch, the zoom
+buttons and the wheel make the zoom hers); `glossKindOf` (a photo never takes a
 finish; a picture with a transparent edge is a logo); the Shapes tool adds `finishOnly` + `finish: 'spotuv'` shapes on
 the layer (~2273); each part's look `glossPaint` / `glossPaintList` / `glossSilhouette` (cached per object, pass, paper
 and zoom; drawn by `POD_GLOSS_DRAW.paintFinish`, the mark by `POD_FINISH_MARK.draw` from the size floor up) inside the
@@ -396,8 +399,8 @@ A `[MERGE]` without its documentation goes back to you, the same as one without 
    yes. *Status (6 Dec 2026):* the pictures are approved ("Yes and do recommended for all"); the build is under way in
    stages F1–F9 (`docs/editor/finishes.md`), switched off. Stage 1 (F1–F2) is live at `cb8639da` ([MERGE] #375);
    F3 (the looks, the one mark, text styles under a foil) and F4 (the layer and pill, the sheet's row and packs, under
-   1,000, kept parts) and F5's part 4 (the finish cards and foil colours, paper, lamination, limit) are done on the
-   branch; F5's part 8 (the close-up on a small part) is next.
+   1,000, kept parts) and F5 (the finish cards and foil colours, paper, lamination, limit; the close-up on a small part)
+   are done on the branch; F6 (the list, the chip, the meter, the checks before the cart) is next.
 4. **New editor features the owner plans:** each one starts as a `[DESIGN] Editor: …` issue for the UI/UX account.
    Write in it what the feature must do and what you found in the code (where it fits, what it touches), so the
    picture can be drawn against the real editor.

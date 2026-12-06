@@ -65,7 +65,7 @@ black card; every finish is refused (`finishOff`).
 | F2 | The editor on `product.finishes`: parts saved with `finish`, one mask per pass per side, the price; #306's tests moved to letterheads and folders | Done |
 | F3 | Looks: the finish's tint per kind and colour, the one finish mark, text styles (parts 1 and 7) | Done |
 | F4 | The Finishes layer and pill, the product sheet's row and the packs, under 1,000 (greyed, ask, go to 1,000), kept parts (parts 1, 2, 3, 12) | Done |
-| F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit (part 4: done); the close-up on a small part (part 8: next) | Part 4 done |
+| F5 | The finish cards and foil colours (phone strip, computer panel), paper and lamination rules, the limit (part 4); the close-up on a small part (part 8) | Done |
 | F6 | The list, the chip, the meter, the checks before the cart, the server's recheck `finishCheck` (parts 5, 6) | |
 | F7 | The black folder card (part 11) | |
 | F8 | The live preview: Realistic, the 3D shine, the chips, the finishes tab (part 9) | |
@@ -350,6 +350,55 @@ Words (in `i18n.js`, each line `// ed:`): `finish.added`, `finish.back`, `finish
 `finish.photo`, `finish.pick`, `finish.tag.max`, `finish.tag.not`, `finish.tag.paper.*` (five), `foil.colour`, `foil.pick`,
 `foil.tickNote`, `foil.title`.
 
+## F5, part 8: the design comes close on a small part (done)
+
+Management's approval (6 Dec 2026, on the #340 pictures): "Yes and do recommended for all", so question 26 (13 in the UX
+spec) is option B, the close-up. The spec: the build file's Part 8 (its states table) and the UX spec's table for question 13
+("States of (b)", which gives the rule in full), and the picture `f07-ar-360-pair` (a: the fit size; b: close on the
+company name, the corner picture with «شوف القطعة كلها»). All of it is in `editor.js` next to the lantern's `syncPlaque`.
+
+- **When** (`finishCloseUp()`): a phone, the Finishes layer (or the black card), 1,000 copies or more, ONE part chosen
+  (not a group of chosen parts) and the finish row open (`st.finRowOpen`), and the zoom is the editor's (`st.zoom <= 1.01`,
+  or a close-up of ours: `st.closeUp` equal to the zoom, `finCloseOurs`). Never on the Print layer, under 1,000, view-only
+  or on a computer. The finish row is the element strip, not a sheet, so it does not stop it; a real sheet, the preview
+  and the files being made do. It runs from the selection's created / updated / cleared, `mouse:up`, and
+  `syncFinishRowOpen` (the row opening or closing, and each redraw of the strip while it stays open).
+- **How far** (the settings object `CLOSE_UP = { px: 28, floors: [12, 28], margin: 48, grow: 1.25, max: 8 }`, the build
+  file's "settings you may tune"): the zoom at which the part's SHORTER side on screen is 28 px, never so close that its
+  longer side passes the stage's width less 48 px, never past 800%. The part's sides are measured at the editor's own fit
+  size with the row open (`getBoundingRect(true, true)` × the viewport's scale ÷ `st.zoom`).
+- **Only when it helps:** the view moves only when the zoom takes the part's shorter side OVER a floor it is under now,
+  12 px (its full look) or 28 px (its mark), and the new zoom is at least 1.25 times the one now. The build file's Part 8
+  says only "under a floor (12 or 28 px)"; its examples (the band and the 1 mm line stay) follow the UX spec's fuller rule,
+  which is what is built: the band (13.5 px, already in its full look, its width letting it reach 20 px at most: no mark)
+  and the 1 mm line (2 px, 3 px at most: a hairline shows no height) stay; a long thin name across the page comes as close
+  as its width allows if that takes it over 12 px. (The helper's first build used "under 28 px" alone, and a hairline
+  across the page came close: changed in the review.)
+- **Where:** in the room the page has (F4's `finRoom`: under the pill row, nothing under it with the row open), clear of
+  the corner picture (`finCloseCentre`). The corner picture with «شوف القطعة كلها» shows while close, in the room's top
+  corner under the pill, about 155 px high on a phone; a small part centred in the room landed half under it (found
+  checking `f07b` against the picture, where the part is clear of it). So the part goes to the room's middle, under the
+  corner picture, or beside it, whichever hides the least of it (under the picture or past the room), each place as far
+  as the stage can scroll towards it (Chrome counts an RTL stage's `scrollLeft` from 0 down to minus the overflow). The
+  corner picture is drawn at once for this (not 250 ms after the render), so its place is known.
+- **Another part chosen** (also from the layers list): the same rule from the fit size; back to the fit size if the new
+  part needs no close-up and the zoom is still ours.
+- **The way back:** nothing chosen (empty paper, the row closed, the phone's Back, which lets the part go through #141's
+  `syncBack`) → the fit size if the zoom is still ours. «شوف القطعة كلها» under the corner picture (`#overview-all`,
+  `bar.wholeItem`, existing: no new words) and ⤢ share `finCloseWhole`: the whole sheet, the part still chosen, and no
+  close-up again for it (`st.closeDone` holds the last part the rule was worked out for) until another part is chosen.
+  On the Finishes layer on a phone the button is 12 px text and a 44 px target (`.overview.finish-close`).
+- **Her own zoom:** a pinch, the zoom buttons and Ctrl + wheel make the zoom hers (`st.closeUp = null`); nothing moves
+  again until she is back at the whole sheet. Zoomed before choosing: nothing moves. The pinch also puts the finger
+  "up" (`fingerDown`), since it swallows the finger's own `mouse:up`.
+- **A finger down** (or a finish-only shape being dragged): nothing moves until it lifts (the lantern's `fingerDown`).
+- **No animation:** `setZoom` has none, so under "reduce motion" the zoom is at its value in the same turn (tested).
+- **Not fighting the lantern or `autoFocusPrint`:** `syncPlaque` now returns at once for anything but a lantern (it used to
+  clear `st.closeUp` for every other product, which would have wiped ours), and `finishCloseUp` returns for a lantern.
+  `fit()`'s deferred `centerOnPrint` skips while a finish close-up of ours is on (it undid the centring a frame later); a
+  lantern's plaque close-up keeps it as before. `autoFocusPrint` runs only at load, on a product or side change and after
+  a sheet closes, never on a selection, and does nothing on a print area as big as a letterhead's or a folder's.
+
 ## Known limits
 
 - **The masks' resolution** (above): 407 ppi on letterheads, 271 ppi on folders, because the mask is drawn in the
@@ -369,6 +418,12 @@ Words (in `i18n.js`, each line `// ed:`): `finish.added`, `finish.back`, `finish
   yet). `foil.title.one` (a colour priced differently) is not built: prices are per kind in the data, so it cannot happen.
 - **F5: the main Undo and the lamination.** The canvas history does not hold the product's options: the main Undo puts back
   a finish but not the lamination it set; the toast's «تراجع» puts back both.
+- **F5: the close-up on the black card** follows the finish row, which F4 opens on the Finishes layer; the black card's own
+  layer is F7's, which must keep `st.finRowOpen` true there for the close-up to work on it.
+- **F5: the close-up's sizes are those with the row open.** The UX spec's sample numbers are at the fit size without the
+  row; with the row open the page is smaller, so a part of the sample can fall on the other side of a floor from the
+  spec's numbers. The rule is the same, as the spec says ("with the row open they are smaller and the rule is the same");
+  the numbers in `CLOSE_UP` can be tuned if the owner's phone test asks for it.
 - **A foil on a group:** a text style is switched off for a foil TEXT on the canvas's top level. A text inside a group
   that has a foil keeps its style (groups are rare on letterheads; F5's cards decide what a group's finish offers).
 
@@ -419,9 +474,17 @@ Words (in `i18n.js`, each line `// ed:`): `finish.added`, `finish.back`, `finish
   question: no / yes); the lamination (set, the toast's Undo restoring both, the other chips greyed); the limit; the
   keyboard (arrows move only, Enter chooses, swapped in Arabic, a finish-only part never moves); saved and reopened, an
   old design's flat gloss checked; no bubble on a printed part on a phone (copy and delete on a finish-only shape), the
-  computer's bubble kept and its cards first in the panel; the paper tag whole. `finish-editor.e2e.js` and
+  computer's bubble kept and its cards first in the panel; the paper tag whole. `finish-closeup.e2e.js` (F5, part 8; 7 tests
+  and one picture test, Arabic 360 × 740): a small name to 28 ± 1 px, in the room and clear of the corner picture (Arabic
+  740 and 640, English 740), the 44 px / 12 px button; nothing moves for a part that would grow under a quarter, a band
+  wider than the stage, a big logo, the 1 mm line, a 13.5 px band that cannot reach 28 px, while a long thin name comes as
+  close as its width allows (over 12 px); the way back (empty paper, the button with the part still chosen and no new
+  close-up, another part, the phone's Back); a pinch (tiny, bigger, back to the whole sheet); her own zoom; the Print
+  layer, 500 copies (and lowering while close), a computer; the product sheet; "reduce motion". `F5B_SHOTS=<folder>`
+  writes `f07a` / `f07b`. `finish-editor.e2e.js` and
   `finish-layer.e2e.js` now choose with the cards (the phone story waits for the first use's toast to go before its next
-  tap: with the row open the page reaches the toast's place, as f06 shows).
+  tap: with the row open the page reaches the toast's place, as f06 shows; and, since F5's part 8, the small name comes
+  close, so it taps «شوف القطعة كلها» first, as the UX spec's "one more tap" to reach a part out of view).
 - **Mutation checks:** each guard taken out in turn makes its test fail (see each stage's commit message). F4: copies from
   the first line only, the gate without the dialog, the button keeping her other lines, Undo restoring one colour,
   finish-only parts printed after "yes", each review fix undone, the page's room turned off; and for F3's reads: no
@@ -429,4 +492,7 @@ Words (in `i18n.js`, each line `// ed:`): `finish.added`, `finish.back`, `finish
   F5 (part 4): the lamination left out of the toast's Undo, a colour tap that applies nothing, an arrow key that also
   chooses; and the review's fixes undone one by one: the bubble kept on a phone, the cards not first on a computer, the
   paper tag cut with an ellipsis, the page's room with the row open (the page back to 98 px at 360 × 640).
+  F5 (part 8): the 1.25 rule dropped (test 2), the pinch's `st.closeUp = null` dropped (test 4: its tiny pinch catches it),
+  the layer-and-row condition dropped (test 6); and the review's: the floors back to "under 28" alone (the 1 mm line came
+  close), only the 28 px floor (the long name stayed), the plain centring (the name half under the corner picture).
 - Old designs: a letterhead or folder saved before #340 has none of the new keys and saves byte for byte as before (tested).

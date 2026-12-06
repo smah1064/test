@@ -177,3 +177,8 @@ html[dir="rtl"] .finish-back svg { transform: scaleX(-1); }
 .finish-pick--colours .finish-colours { margin-top: 0; }
 /* a lamination a finish in use does not go with (folders): greyed with the tag, a tap does nothing */
 .chip.finish-grey { border-style: dashed; background: #f7f8fa; cursor: not-allowed; }
+
+/* #340 part 8 (F5b; Management, 6 Dec 2026, question 26 option B): the close-up's way back, «شوف القطعة كلها» under the corner
+   picture (`drawOverview` adds .finish-close on the Finishes layer on a phone): text 12 px and a 44 px target, as the build file asks
+   (styles.css makes it 11 px and about 24 px high on a phone). Same width as styles.css's phone rule for .overview. */
+@media (max-width: 900px) { .overview.finish-close .overview-all { font-size: 12px; min-height: 44px; padding: 4px 8px; } }

@@ -882,7 +882,7 @@
     const z = Math.max(0.15, base) * st.zoom;
     canvas.setDimensions({ width: Math.round(W * z), height: Math.round(H * z) });
     canvas.setViewportTransform([z * k, 0, 0, z * k, (W * z * (1 - k)) / 2, (H * z * (1 - k)) / 2]);
-    if (!focus && st.zoom > 1.01 && typeof centerOnPrint === 'function') requestAnimationFrame(centerOnPrint); // (QA 26 Nov)
+    if (!focus && st.zoom > 1.01 && typeof centerOnPrint === 'function') requestAnimationFrame(() => { if (isLantern() || !finCloseOurs()) centerOnPrint(); }); // (QA 26 Nov; #340 part 8: not under a finish close-up of ours, which centres the chosen part itself; the lantern's plaque close-up is unchanged)
     // (#340 fact 1, F5: a canvas shorter than the stage is centred whole by the stage's flex (`.canvas-container { margin: auto }`), and the
     // page can move inside it only as far as its edge, so with the finish row open the page stayed high, its foot 45 px over an empty
     // stage. Here the canvas itself goes down: its top margin puts the page's middle in the middle of the room; the shift below does the
@@ -991,7 +991,8 @@
    */
   let fingerDown = false;
   function syncPlaque() {
-    if (!MOBILE.matches || !isLantern()) { st.closeUp = null; return; }
+    if (!isLantern()) return; // (#340 F5b: a letterhead's or folder's close-up is finishCloseUp's, below; this one is the lantern's only)
+    if (!MOBILE.matches) { st.closeUp = null; return; }
     if (st.sheet || st.preview || st.exporting || fingerDown) return;
     const ours = Boolean(st.closeUp) && Math.abs(st.zoom - st.closeUp) < 0.01;
     if (!ours) st.closeUp = null;
@@ -1003,6 +1004,110 @@
       st.closeUp = null;
       setZoom(1);
     }
+  }
+  /**
+   * #340 part 8 (F5b; Management, 6 Dec 2026, question 26 option B: "Yes and do recommended for all"): on a phone, with a SMALL part chosen on
+   * the Finishes layer (or on the black card) and the finish row open, the view comes close until the part's shorter side is `px` px on
+   * screen, so its look and its mark can be seen. The numbers are the build file's "settings you may tune":
+   *   px     the shorter side of the part on screen after the zoom;
+   *   floors it moves only if the zoom takes the part's shorter side OVER a floor it is under now: 12 px (its full look) or 28 px (its
+   *          mark) (the UX spec's table for question 13, "Only when it helps": on the sample the band stays, 13.5 px and only 20 px at
+   *          its width's limit, and the 1 mm line stays, 2 px and 3 px: a hairline shows no height on any screen);
+   *   margin never so close that the longer side passes the stage's width less this;
+   *   grow   it moves only if the new zoom is at least this many times the one now (a quarter more);
+   *   max    never past the editor's ceiling (800%).
+   * Same machinery as the lantern's plaque (syncPlaque, setZoom, st.closeUp), but the finish row is the element strip, not a sheet, so
+   * "a sheet is open" does not stop it; a real sheet, the preview and the files being made do (and drop it). The zoom stays the
+   * editor's only while st.closeUp matches it: a pinch, a zoom button or the wheel makes it hers (nothing moves again until she is back
+   * at the whole sheet). st.closeDone is the part the rule has been worked out for (moved or not): it is not worked out again for the
+   * same part, so «شوف القطعة كلها» (or ⤢) keeps the whole sheet with the part still chosen, until another part is chosen.
+   * setZoom has no animation, so under "reduce motion" the zoom is at its value at once as well.
+   */
+  const CLOSE_UP = { px: 28, floors: [12, 28], margin: 48, grow: 1.25, max: 8 };
+  const finCloseOurs = () => Boolean(st.closeUp) && Math.abs(st.zoom - st.closeUp) < 0.01;
+  function finCloseCentre(o) {
+    // The part in the middle of the room the page has (F4's finRoom: the pill row over it, nothing under it with the row open), not under the
+    // pill or the strip. (#340 part 8, F5b review: the corner picture with «شوف القطعة كلها» shows while close, in the room's top corner
+    // (styles.css "under the pill"), about 155 px high on a phone; a small part centred in the room landed half under it. In f07 (b) the part
+    // is clear of it, under it. So the part goes to the middle of the room, or under the picture, or beside it: whichever hides the least of it,
+    // under the picture or past the room, in that order when equal.)
+    if (!o || canvas.getActiveObject() !== o || !finCloseOurs()) return;
+    const stage = $('stage');
+    const fr = finRoom();
+    const v = viewRect();
+    const top = v.top + (fr ? fr.top : 0);
+    const bottom = v.bottom - (fr ? fr.bottom : 0);
+    const b = o.getBoundingRect(true, true);
+    const vt = canvas.viewportTransform;
+    const w = b.width * vt[0];
+    const h = b.height * vt[3];
+    drawOverview(); // (drawn now, not 250 ms after the render, so its place is known)
+    const ov = $('overview');
+    const or = ov && !ov.hidden ? ov.getBoundingClientRect() : null;
+    const gap = 8;
+    const at = [{ x: v.left + v.w / 2, y: (top + bottom) / 2 }];
+    if (or && or.width) {
+      at.push({ x: v.left + v.w / 2, y: Math.max((or.bottom + gap + bottom) / 2, or.bottom + gap + h / 2) });
+      const lFree = or.left - gap - v.left;
+      const rFree = v.right - (or.right + gap);
+      at.push({ x: lFree >= rFree ? v.left + lFree / 2 : or.right + gap + rFree / 2, y: (top + bottom) / 2 });
+    }
+    const span = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+    const hidden = (p) => {
+      const x0 = p.x - w / 2; const y0 = p.y - h / 2;
+      const under = or ? span(x0, x0 + w, or.left - gap, or.right + gap) * span(y0, y0 + h, or.top - gap, or.bottom + gap) : 0;
+      return under + (w * h - span(x0, x0 + w, v.left, v.right) * span(y0, y0 + h, top, bottom));
+    };
+    // (Each place as far as the stage can scroll towards it: a part near the page's top cannot come lower than the canvas allows. Chrome
+    // counts an RTL stage's scrollLeft from 0 at the right down to minus the overflow.)
+    const r = canvas.wrapperEl.getBoundingClientRect();
+    const px = r.left + (b.left + b.width / 2) * vt[0] + vt[4];
+    const py = r.top + (b.top + b.height / 2) * vt[3] + vt[5];
+    const maxL = Math.max(0, stage.scrollWidth - stage.clientWidth);
+    const [lo, hi] = getComputedStyle(stage).direction === 'rtl' ? [-maxL, 0] : [0, maxL];
+    const maxT = Math.max(0, stage.scrollHeight - stage.clientHeight);
+    const clampTo = (x, a, z) => Math.max(a, Math.min(z, x));
+    const reach = at.map((p) => {
+      const dx = clampTo(px - p.x, lo - stage.scrollLeft, hi - stage.scrollLeft);
+      const dy = clampTo(py - p.y, -stage.scrollTop, maxT - stage.scrollTop);
+      return { x: px - dx, y: py - dy, dx, dy };
+    });
+    const best = reach.reduce((m, p) => (hidden(p) < hidden(m) - 0.5 ? p : m));
+    stage.scrollLeft += best.dx;
+    stage.scrollTop += best.dy;
+  }
+  function finishCloseUp() {
+    if (isLantern() || !st.product) return;
+    const ours = finCloseOurs();
+    if (!ours) st.closeUp = null;
+    const back = () => { if (ours) { st.closeUp = null; setZoom(1); } }; // (the way back, only while the zoom is still ours)
+    const o = canvas.getActiveObject();
+    const chosen = o && o.type !== 'activeSelection' ? o : null;
+    if (!chosen) { st.closeDone = null; back(); return; }
+    const G = glossCfg();
+    const layerOk = Boolean(MOBILE.matches && G && G.on && glossHere() && (st.glossLayer || finPaper() === 'black') && st.finRowOpen);
+    if (!layerOk || st.sheet || st.preview || st.exporting) { back(); return; }
+    if (fingerDown || st.closeDone === chosen) return; // (a finger still down: it is worked out when it lifts)
+    // (A zoom she set herself: nothing moves, and not again for this part.)
+    if (!ours && st.zoom > 1.01) { st.closeDone = chosen; return; }
+    if (!ours) fit(); // (the row has just opened: the page's room, and so its size, is worked out first)
+    const b = chosen.getBoundingRect(true, true);
+    const sFit = (canvas.viewportTransform[0] || 1) / st.zoom; // (screen px per canvas unit at the editor's own fit size)
+    const shortFit = Math.min(b.width, b.height) * sFit;
+    const longFit = Math.max(b.width, b.height) * sFit;
+    st.closeDone = chosen;
+    if (!(shortFit > 0)) { back(); return; }
+    const cur = ours ? 1 : st.zoom; // (another part chosen: the rule is worked out from the fit size)
+    const want = Math.min(CLOSE_UP.px / shortFit, (viewRect().w - CLOSE_UP.margin) / longFit, CLOSE_UP.max);
+    // (over a floor: the shorter side now under 12 or 28 px and at least that after the zoom; the 0.01 is the rounding of an exact 28)
+    const crosses = CLOSE_UP.floors.some((f) => shortFit * cur < f && shortFit * want >= f - 0.01);
+    if (crosses && want >= CLOSE_UP.grow * cur) {
+      st.closeUp = Math.min(8, Math.max(0.5, want)); // (set before the zoom, so fit() does not centre the print area over it)
+      setZoom(want);
+      if (!(st.zoom > 1.01)) st.closeUp = null;
+      finCloseCentre(chosen);
+      requestAnimationFrame(() => finCloseCentre(chosen)); // (and once more after the frame in which the open row's own fit() runs)
+    } else back();
   }
   /**
    * A print area that is small on screen: start a little closer to it, but
@@ -1026,9 +1131,11 @@
     centerOnPrint();
   }
   // +/-: zoom round the print area, which stays in the middle.
-  $('zoom-in').addEventListener('click', () => { setZoom(st.zoom * 1.25); centerOnPrint(); });
-  $('zoom-out').addEventListener('click', () => { setZoom(st.zoom / 1.25); centerOnPrint(); });
-  $('zoom-fit').addEventListener('click', () => setZoom(1));
+  $('zoom-in').addEventListener('click', () => { st.closeUp = null; setZoom(st.zoom * 1.25); centerOnPrint(); });
+  $('zoom-out').addEventListener('click', () => { st.closeUp = null; setZoom(st.zoom / 1.25); centerOnPrint(); });
+  // (#340 part 8: the whole sheet by her own button keeps the part chosen and does not come close again for it)
+  const finCloseWhole = () => { st.closeUp = null; const o = canvas.getActiveObject(); if (o && o.type !== 'activeSelection') st.closeDone = o; setZoom(1); };
+  $('zoom-fit').addEventListener('click', finCloseWhole);
   $('zoom-print').addEventListener('click', zoomToPrint);
 
   // ---------- The whole item in the corner while zoomed in ----------
@@ -1061,6 +1168,7 @@
     const hint = $('stage-hint');
     const show = zoomedIn() && !st.preview && !(MOBILE.matches && st.sheet) && !(MOBILE.matches && hint && !hint.hidden);
     box.hidden = !show;
+    box.classList.toggle('finish-close', Boolean(show && MOBILE.matches && st.glossLayer)); // (#340 part 8: on the Finishes layer the button under the picture is a 44 px target, text 12 px)
     if (!show) return;
     const max = MOBILE.matches ? 96 : 150;
     const k = Math.min(max / canvas.getWidth(), max / canvas.getHeight());
@@ -1125,7 +1233,7 @@
     pic.addEventListener('pointerup', up);
     pic.addEventListener('pointercancel', up);
   });
-  $('overview-all').addEventListener('click', () => setZoom(1));
+  $('overview-all').addEventListener('click', finCloseWhole);
 
   function clipRect(a) {
     // An arch-topped board (welcome signs): straight sides, a half circle on top.
@@ -1957,14 +2065,16 @@
     st.typeOnAdd = false;
     renderFloatBar();
     syncPlaque();
+    finishCloseUp();
   }));
   // (The view moves once the finger is up: moved under a finger still down, the element jumped with it.)
   canvas.on('mouse:down:before', () => { fingerDown = true; });
-  canvas.on('mouse:up', () => { fingerDown = false; syncPlaque(); });
+  canvas.on('mouse:up', () => { fingerDown = false; syncPlaque(); finishCloseUp(); });
   let lastCleared = null;
   canvas.on('selection:cleared', (e) => {
     if (st.reselecting) return;
     syncPlaque();
+    finishCloseUp();
     lastCleared = { objs: e.deselected || [], at: Date.now(), sheet: st.sheet };
     if (crop) {
       canvas.setActiveObject(crop.cropper);
@@ -3362,6 +3472,7 @@
     e.preventDefault();
     e.stopPropagation();
     if (e.touches.length !== 2) return;
+    st.closeUp = null; // (#340 part 8: a pinch makes the zoom hers; the close-up does not move it again until she is back at the whole sheet)
     setZoom(pinch.z * (tDist(e.touches) / pinch.d));
     const m = tMid(e.touches);
     const r = canvas.wrapperEl.getBoundingClientRect();
@@ -3371,7 +3482,7 @@
   const endPinch = (e) => {
     if (!pinch) return;
     e.stopPropagation();
-    if (e.touches.length === 0) pinch = null;
+    if (e.touches.length === 0) { pinch = null; fingerDown = false; } // (the pinch swallows the finger's mouse-up, so the "finger down" of the close-up would stay on)
   };
   // Ctrl/⌘ + mouse wheel (and a trackpad pinch, which sends the same): zoom on the spot under the pointer.
   stageEl.addEventListener('wheel', (e) => {
@@ -3380,6 +3491,7 @@
     const r0 = canvas.wrapperEl.getBoundingClientRect();
     const fx = (e.clientX - r0.left) / (r0.width || 1);
     const fy = (e.clientY - r0.top) / (r0.height || 1);
+    st.closeUp = null;
     setZoom(st.zoom * Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006));
     const r = canvas.wrapperEl.getBoundingClientRect();
     stageEl.scrollLeft += r.left + fx * r.width - e.clientX;
@@ -5677,12 +5789,13 @@
   function syncFinishRowOpen() {
     const strip = $('el-strip');
     const open = Boolean(MOBILE.matches && st.glossLayer && strip && !strip.hidden && strip.querySelector('[data-finish-row]'));
-    if (open === Boolean(st.finRowOpen)) return;
+    if (open === Boolean(st.finRowOpen)) { finishCloseUp(); return; } // (#340 part 8: the close-up follows the row)
     st.finRowOpen = open;
     document.body.classList.toggle('finish-row-open', open);
     renderGlossNote();
     renderGlossMeter();
     requestAnimationFrame(() => fit());
+    finishCloseUp();
   }
 
   /**
