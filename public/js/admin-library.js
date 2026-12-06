@@ -924,7 +924,7 @@ window.AdminLibrary = (() => {
   }
 
   // ---------- The forms under the toolbar: one open at a time ----------
-  const FOLDS = ['lib-zip', 'lib-new', 'lib-set'];
+  const FOLDS = ['lib-zip', 'lib-new', 'lib-set', 'lib-fonts-f'];
   function setFold(id, { focus = false } = {}) {
     LIB.fold = FOLDS.includes(id) ? id : '';
     for (const f of FOLDS) {
@@ -949,6 +949,7 @@ window.AdminLibrary = (() => {
     const add = can('library.edit');
     $('lib-zip-btn').hidden = !zip;
     $('lib-new-btn').hidden = !add;
+    if ($('lib-fonts-btn')) $('lib-fonts-btn').hidden = !can('library.view'); // (#351: the site's fonts)
     if ((LIB.fold === 'lib-zip' && !zip) || (LIB.fold === 'lib-new' && !add)) setFold('');
   }
   /** How tall the phone's bar at the bottom is (two lines of words on some phones): the ticked designs' bar sits above it. */
@@ -1123,6 +1124,8 @@ window.AdminLibrary = (() => {
       // Upload designs (zip): for those who may upload.
       if (can('uploads')) await AdminUploads.show({ auto }).catch((e) => { if (e.status === 401) throw e; });
       else $('lib-up').innerHTML = '';
+      // Fonts (#351): everyone who sees Ready designs sees the list; adding and removing need «library.edit».
+      if (window.AdminFonts) await AdminFonts.show(H).catch((e) => { if (e.status === 401) throw e; });
       await loadLibWaiting({ auto });
     },
     onLang() {
@@ -1130,6 +1133,7 @@ window.AdminLibrary = (() => {
       if (lastLibrary) renderLibrary(lastLibrary);
       if (libViewer && libViewer.open) libViewer.close();
       AdminUploads.onLang();
+      if (window.AdminFonts) AdminFonts.onLang();
     },
     /** Who is signed in changed (or their roles): the buttons, Management's setting, the line at the top. */
     onRole() {

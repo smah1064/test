@@ -14,6 +14,7 @@ Object.assign(window.POD_STRINGS, {
 
   // The toolbar, the two forms, Management's setting
   'rd.zipBtn': ['Upload designs (zip)', 'ارفع تصميمات (ملف مضغوط)'],
+  'rd.fontsBtn': ['Fonts', 'الخطوط'],
   'rd.zipBtnShort': ['Upload a zip', 'ارفع ملف مضغوط'],
   'rd.newBtn': ['Ready design', 'تصميم جاهز'],
   'rd.setting': ['Display setting', 'إعداد العرض'],

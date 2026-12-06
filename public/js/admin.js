@@ -843,7 +843,13 @@
   // Plain items (glasses from stock) keep their count in copies: shown big, so the packer sends them all (QA 28 Nov).
   const plainCount = (item) => Math.max(1, Number(item.copies) || 1);
   /** QA #326: what goes in the box for one item on the packing card and list: its size lines with their counts, or ×n. */
-  const packCount = (item) => (hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <span class="pack-count" data-pack-count><span class="qty-sum"><span class="qty-chip">×<b>${esc(POD.num(piecesOf(item)))}</b></span></span></span>` : ''); // (QA #326 follow-up: copies in a chip of their own line, never «٢٠٢٧×٢»)
+  /** #326 (UI/UX review 5 Dec): one quantities line (2 copies from the cart): its colour and size as words, the count in its own chip. */
+  const oneLineCount = (item) => {
+    const l = qtyLines(item)[0];
+    const words = [tr((l.color || {}).name), sizeName(l)].filter(Boolean).join(SEP());
+    return ` <span class="pack-count" data-pack-count><span class="qty-sum">${words ? `<span class="qty-grp">${swatch(l.color)}<span class="muted small">${esc(words)}</span></span>` : ''}<span class="qty-chip" data-pack-copies>×<b>${esc(POD.num(piecesOf(item)))}</b></span></span></span>`;
+  };
+  const packCount = (item) => (hasQty(item) && qtyLines(item).length === 1 && !lineSku(item, qtyLines(item)[0]) ? oneLineCount(item) : hasQty(item) ? ` <span class="pack-count" data-pack-count>${qtySummary(item)}</span>` : piecesOf(item) > 1 && item.kind !== 'blank' ? ` <span class="pack-count" data-pack-count><span class="qty-sum"><span class="qty-chip">×<b>${esc(POD.num(piecesOf(item)))}</b></span></span></span>` : ''); // (QA #326 follow-up: copies in a chip of their own line, never «٢٠٢٧×٢»)
   const piecesPill = (item) => (hasQty(item) ? ` <span class="qty-pieces">${esc(countText(item))}</span>` : item.kind === 'blank' ? ` <span class="qty-pieces">${esc(piecesText(plainCount(item)))}</span>` : '');
   /** "Black · M" for one piece, or nothing when the summary below lists the colours and sizes. */
   const colourSizeText = (item) => (hasQty(item) ? [] : [tr(item.color.name), tr(item.size.label), ...(item.kind === 'blank' ? [piecesText(plainCount(item))] : [])]);
@@ -1011,9 +1017,9 @@
     canvas: ['pdf', 'tiff', 'png', 'pdf-marks'],
     textile: ['png', 'tiff', 'pdf'],
     embroidery: ['dst', 'stitches', 'png', 'pdf'],
-    engrave: ['laser-svg', 'engrave-png', 'cut-svg', 'png'],
-    lasercut: ['laser-svg', 'cut-svg', 'png'],
-    cnc: ['laser-svg', 'cut-svg', 'engrave-png', 'png'],
+    engrave: ['laser-svg', 'laser-dxf', 'laser-pdf', 'engrave-png', 'cut-svg', 'png'],
+    lasercut: ['laser-svg', 'laser-dxf', 'laser-pdf', 'cut-svg', 'png'],
+    cnc: ['laser-svg', 'laser-dxf', 'laser-pdf', 'cut-svg', 'engrave-png', 'png'],
   };
   const isDark = (hex) => {
     const n = parseInt(String(hex || '#ffffff').slice(1), 16);
@@ -1152,9 +1158,22 @@
     const sent = procs.includes('uv') ? uvFormats(item, all).filter((f) => !(item.mirrored && f === 'svg')) : all;
     // A folded item: its flat sheet first; a cut item: its cut lines too (print production, 28 Nov); a lantern: its whole
     // workshop pack first (#84).
-    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f))
+    // (#352: a laser design's own files, CDR / AI…, offered only while the customer changed nothing: item.vecOrig.)
+    return [...new Set([...(item.workshopPack ? ['workshop-zip'] : []), ...(item.vecOrig ? ['laser-orig'] : []), ...(item.foldSheet ? ['fold-pdf'] : []), ...sent, ...(item.cutFormats || [])])].filter((f) => !item.calendar || ['pdf', 'pdf-marks', 'preview-pdf'].includes(f))
       // (An engraving with no cut line, a lantern's plaque: no cut-lines file to send, as on its job card. QA #99, L-4.)
       .filter((f) => !(item.noCutLines && f === 'cut-svg'));
+  }
+  // #352 (Management, 5 Dec 2026): a laser / CNC piece sent to a printer or workshop that says which files it takes gets
+  // those ticked (SVG → the LightBurn file, DXF, AI / PDF), in place of the usual ones. Nothing said: as before.
+  const TAKES_FORMAT = { svg: 'laser-svg', dxf: 'laser-dxf', pdf: 'laser-pdf' };
+  const LASER_PROCS = ['engrave', 'lasercut', 'cnc'];
+  function takesTicks(item, job, h) {
+    if (!h || !(h.takes || []).length) return null;
+    const procs = [item.process, ...(item.sides || []).map((sd) => sd.process)].filter(Boolean);
+    if (!procs.some((p) => LASER_PROCS.includes(p))) return null;
+    const offered = sendFormats(item, job);
+    const want = h.takes.map((k) => TAKES_FORMAT[k]).filter((f) => offered.includes(f));
+    return want.length ? new Set([...want, ...(offered.includes('preview-pdf') ? ['preview-pdf'] : [])]) : null;
   }
   function sendDefaults(item, job = null) {
     // (None picked by itself: the team chooses from the comparison, #143. Sent again: the same place, below.)
@@ -1245,8 +1264,8 @@
     const cell = (label, value, note = '') => `<div><small>${esc(label)}</small><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ''}</div>`;
     const facts = c.all ? '' : `<div class="sc-g">
       ${'price' in c && !noPrice ? cell(t('pr.s.price'), c.price === null ? '—' : esc(POD.money(c.price)), c.price === null ? t('pr.s.noPrice') : c.unitPrice ? `${POD.num(c.pieces)} × ${POD.money(c.unitPrice)}` : '') : ''}
-      ${cell(t('pr.s.out'), esc(c.out ? t('pr.s.jobs', { n: POD.num(c.out) }) : t('pr.s.noJobs')))}
-      ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? t('pr.s.onTimeOf', { n: POD.num(c.timed) }) : '')}
+      ${cell(t('pr.s.out'), esc(c.out ? POD.plural('pr.s.jobs', c.out) : t('pr.s.noJobs')))}
+      ${cell(t('pr.s.onTime'), c.onTime === null ? '—' : esc(`${POD.num(c.onTime)}٪`.replace('٪', POD.lang === 'ar' ? '٪' : '%')), c.timed ? POD.plural('pr.s.onTimeOf', c.timed) : '')}
       ${cell(t('pr.s.last'), esc(c.lastAt ? day(String(c.lastAt).slice(0, 10)) : t('pr.s.never')))}
     </div>`;
     return `<label class="sc" data-send-card="${esc(c.id)}"><input type="radio" name="${esc(name)}" ${attr} value="${esc(c.id)}"${on ? ' checked' : ''}>
@@ -1366,7 +1385,10 @@
   /** An order number as a chip that never breaks at its hyphen. */
   const orderChip = (n) => `<bdi class="na-sku">${esc(n)}</bdi>`;
   /** A sentence with an order chip in it ({order}), its other values plain. */
-  const tOrder = (key, params, order) => esc(listed(t(key, { ...params, order: '\u0001' }))).replace('\u0001', orderChip(order));
+  // #286 (UI/UX review 5 Dec): a bracketed «(طلب POD-…)» stays whole, so its number never drops to a line of its own.
+  const tOrder = (key, params, order) => esc(listed(t(key, { ...params, order: '\u0001' })))
+    .replace(/\(([^()\u0001]*)\u0001\)/, (m, pre) => `<span class="no-break" style="white-space:nowrap">(${pre}\u0001)</span>`)
+    .replace('\u0001', orderChip(order));
   /**
    * The blanks of the ticked pieces (c04c): 'none' (no warehouse access: no block, as today), 'nothing' (none goes on a
    * slip: one line per piece), 'slip' (every piece's blanks on one slip, from one place, waiting for the storekeeper),
@@ -1429,7 +1451,7 @@
       : orders.length <= 3 ? esc(t(orders.length === 2 ? 'pq.pick.orders.two' : 'pq.pick.orders.few', { n: POD.num(orders.length), list: '\u0001' })).replace('\u0001', orders.map((x) => `<bdi>${esc(x)}</bdi>`).join(esc(SEP())))
         : esc(POD.plural('q.orders', orders.length));
     const house = findHouse(ps.houseId);
-    const row = (i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), POD.plural('wh.ws.pc', piecesOf(i))].filter(Boolean).join(SEP()))}</small></span>${many ? '' : `<span class="na-sku">${esc(i.orderNumber)}</span>`}</div>`;
+    const row = (i) => `<div class="na-row q-pick-row" data-pick-row="${esc(i.id)}"><img src="${esc(i.sides[0].previewUrl)}" alt=""><span><b>${esc(tr(i.productName))}</b><small class="muted">${esc([pieceVariant(i), countText(i)].filter(Boolean).join(SEP()))}</small></span>${many ? '' : `<span class="na-sku">${esc(i.orderNumber)}</span>`}</div>`;
     // (One group per order: its number and ticked pieces, then its express tag or its customer's day.)
     const group = (num, k) => {
       const mine = ps.items.filter((i) => i.orderNumber === num);
@@ -1521,6 +1543,7 @@
       ps.houseId = el.value;
       const h = findHouse(el.value);
       if (h) ps.channel = 'whatsapp'; // (#329 R3b: several pieces go by WhatsApp, whatever the place prefers)
+      for (const i of ps.items) { const tk = takesTicks(i, null, h); if (tk) ps.formats[i.id] = tk; } // (#352: the files it takes)
     } else if (el.dataset.pickChannel !== undefined) ps.channel = el.value === 'email' ? 'whatsapp' : el.value;
     else if (el.dataset.pickFormat !== undefined) {
       const set = ps.formats[el.dataset.pickFormat];
@@ -1717,6 +1740,9 @@
       st.houseId = el.value;
       const h = findHouse(el.value);
       if (h) st.channel = h.prefer;
+      const tg = sendTarget(id);
+      const tk = tg && tg.item ? takesTicks(tg.item, tg.job || null, h) : null;
+      if (tk) st.formats = tk;
     } else if (el.dataset.sendChannel) st.channel = el.value;
     else if (el.checked) st.formats.add(el.value);
     else st.formats.delete(el.value);
@@ -1797,6 +1823,7 @@
     $('house-wa').value = h && h.whatsapp ? (waSavedBad(h.whatsapp) ? '' : '+') + h.whatsapp : '';
     $('house-prefer').value = h ? h.prefer : 'whatsapp';
     $('house-notes').value = (h && h.notes) || '';
+    document.querySelectorAll('[data-house-takes]').forEach((b) => { b.checked = Boolean(h && (h.takes || []).includes(b.value)); });
     $('house-form-title').textContent = t(h ? 'houses.editTitle' : 'houses.addTitle');
     houseMsg('');
     $('house-form').hidden = false;
@@ -1820,7 +1847,7 @@
   $('house-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const id = $('house-id').value;
-    const body = { name: $('house-name').value, email: $('house-email').value, whatsapp: $('house-wa').value, prefer: $('house-prefer').value, notes: $('house-notes').value };
+    const body = { name: $('house-name').value, email: $('house-email').value, whatsapp: $('house-wa').value, prefer: $('house-prefer').value, notes: $('house-notes').value, takes: [...document.querySelectorAll('[data-house-takes]:checked')].map((b) => b.value) };
     if (!body.name.trim()) {
       houseMsg(t('tl.h.nameFirst'));
       $('house-name').focus();

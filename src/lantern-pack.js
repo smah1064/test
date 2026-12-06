@@ -252,4 +252,4 @@ async function orderPackZip(productId, { png, widthMm, heightMm, color = null, o
   });
 }
 
-module.exports = { hasPack, packFiles, packReadme, lanternPackZip, orderPackZip };
+module.exports = { hasPack, packFiles, packReadme, lanternPackZip, orderPackZip, zip };

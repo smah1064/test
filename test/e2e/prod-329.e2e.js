@@ -167,3 +167,27 @@ test('#326: the gather card and the packing list show each size line with its co
     await ctx.close();
   }
 });
+
+test('#326 (UI/UX review 5 Dec): two copies from the cart (one quantities line) show the count in a chip of its own, never «M×٢» glued to a long label', async () => {
+  const id = await design({ productId: 'tshirt', color: 'black', size: 'M', quantities: [{ color: 'black', size: 'M', qty: 2 }], sides: { front: { editor: { objects: [{ type: 'i-text', text: 'hi' }] } } } }, [3600, 4800]);
+  const o = await order([id]);
+  const it = o.items[0].id;
+  const day = new Date(Date.now() + 3 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+  await asOwner(`/api/admin/items/${it}/send`, 'POST', { houseId, channel: 'whatsapp', formats: ['pdf'], due: day });
+  await asOwner(`/api/admin/items/${it}/house-back`, 'POST', {});
+  await asOwner(`/api/admin/items/${it}`, 'PATCH', { status: 'printed' });
+  for (const [lang, width] of [['ar', 360], ['en', 1366]]) {
+    const { ctx, page } = await open({ lang, width });
+    try {
+      const card = `[data-gather="${o.id}"]`;
+      await page.waitForSelector(`${card} [data-pack-copies]`);
+      assert.strictEqual(await text(page, `${card} [data-pack-copies]`), lang === 'ar' ? '×٢' : '×2');
+      const label = await text(page, `${card} [data-pack-count] .qty-grp`);
+      assert.match(label, /M/);
+      assert.doesNotMatch(label, /×/, 'the count is not glued to the size');
+      assert.deepStrictEqual(page.errors, []);
+    } finally {
+      await ctx.close();
+    }
+  }
+});

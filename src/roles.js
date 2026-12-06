@@ -277,6 +277,10 @@ const ROUTES = {
   'DELETE /api/admin/library/uploads/:batch': { perm: 'uploads', label: L('Removed an upload', 'شال رفع') },
   'POST /api/admin/library/uploads/:batch/publish': { perm: 'uploads', approve: true, limit: '256kb', label: L('Publish uploaded designs', 'نشر التصميمات المرفوعة') },
   // Editable words in uploaded designs (src/words-routes.js): where each one is; try again, keep the original lettering.
+  // Fonts added by the team (#351, Management 5 Dec 2026): Management adds at once, Catalogue through «الموافقات».
+  'GET /api/admin/fonts': { perm: 'library.view' },
+  'POST /api/admin/fonts': { perm: 'library.edit', approve: true, raw: '10mb', label: L('Add a font', 'إضافة خط') },
+  'DELETE /api/admin/fonts/:id': { perm: 'library.edit', approve: true, label: L('Remove a font', 'شيل خط') },
   'GET /api/admin/library/words': { perm: 'library.view' },
   'POST /api/admin/library/:id/words': { perm: 'uploads', limit: '1kb', label: L('Words of an uploaded design', 'كلام تصميم مرفوع') },
 

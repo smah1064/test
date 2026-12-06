@@ -111,6 +111,12 @@ window.AdminUploads = (() => {
         color: { ...(item.color || {}) },
         skip: false,
         more: false,
+        // #351 (admin-uploads-two.js): the back taken (backSet: changed by hand, back: an item id or null), front and
+        // back swapped, the site font chosen for a PSD's words ('<item>:<side>:<layer>' → { family, weight }), no back
+        // wanted, the layers list open, and "as the PSD" / "as in the editor".
+        backSet: false, back: null, swap: false, fonts: {}, oneSided: false, layersOpen: false, look: 'psd',
+        // (#352: a laser design's colour roles changed by hand, and its new size agreed.)
+        roles: {}, sizeOk: false,
       });
     }
     return ed.get(item.id);
@@ -125,7 +131,7 @@ window.AdminUploads = (() => {
     const out = {};
     for (const it of b.items) {
       const e = ed.get(it.id);
-      if (e) out[it.id] = { name: e.name, category: e.category, products: e.products, extra: e.extra, color: e.color, skip: e.skip };
+      if (e) out[it.id] = { name: e.name, category: e.category, products: e.products, extra: e.extra, color: e.color, skip: e.skip, backSet: e.backSet, back: e.back, swap: e.swap, fonts: e.fonts, oneSided: e.oneSided, roles: e.roles, sizeOk: e.sizeOk };
     }
     try { localStorage.setItem(STORE + b.id, JSON.stringify(out)); } catch (err) { /* not kept */ }
   }
@@ -148,6 +154,12 @@ window.AdminUploads = (() => {
       if (Array.isArray(s.extra)) e.extra = s.extra.filter((x) => typeof x === 'string');
       if (s.color && typeof s.color === 'object') e.color = { ...e.color, ...s.color };
       e.skip = Boolean(s.skip);
+      if (s.backSet === true) { e.backSet = true; e.back = typeof s.back === 'string' ? s.back : null; }
+      e.swap = s.swap === true;
+      e.oneSided = s.oneSided === true;
+      if (s.fonts && typeof s.fonts === 'object') e.fonts = s.fonts;
+      if (s.roles && typeof s.roles === 'object') e.roles = s.roles;
+      e.sizeOk = s.sizeOk === true;
     }
   }
   function forget(id) {
@@ -165,6 +177,7 @@ window.AdminUploads = (() => {
     if (!box) return;
     box.innerHTML = S.batch ? reviewHtml() : homeHtml();
     if (S.batch) observeStrips(box);
+    if (S.batch && window.UpTwo) UpTwo.draw(box, S.batch, E);
   }
   function msgHtml() {
     const m = S.msg;
@@ -297,9 +310,14 @@ window.AdminUploads = (() => {
         ${msgHtml()}
         ${skippedHtml()}
       </section>
-      <div class="up-items">${b.items.map(itemHtml).join('')}</div>
+      <div class="up-items">${shownItems(b).map(itemHtml).join('')}</div>
       <div class="up-bar" id="up-bar">${barHtml()}</div>`;
   }
+  /** The items with a card of their own: a back shown in its front's card has none (#351). */
+  const shownItems = (b) => {
+    const inside = window.UpTwo ? UpTwo.hidden(b, E) : new Set();
+    return b.items.filter((i) => !inside.has(i.id));
+  };
   function categoryOptions(e) {
     const cats = (cfg.categories && cfg.categories()) || [];
     const opts = cats.map((c) => `<option value="${esc(c.id)}"${c.id === e.category ? ' selected' : ''}>${esc(tr(c.name))}</option>`);
@@ -322,6 +340,7 @@ window.AdminUploads = (() => {
           </div>
           <div class="muted small up-meta">${esc(meta)}</div>
         </div>
+        ${window.UpTwo ? UpTwo.html(item, S.batch, E) : ''}
         <div class="up-fields">
           <div class="field"><label for="up-ar-${id}">${esc(t('up.nameAr'))}</label><input type="text" id="up-ar-${id}" data-up-name="ar" dir="rtl" maxlength="60" value="${esc(e.name.ar)}"></div>
           <div class="field"><label for="up-en-${id}">${esc(t('up.nameEn'))}</label><input type="text" id="up-en-${id}" data-up-name="en" dir="ltr" maxlength="60" lang="en" value="${esc(e.name.en)}"${NAME_CODES.includes(itemErr.get(item.id)) ? ' aria-invalid="true"' : ''}></div>
@@ -652,7 +671,12 @@ window.AdminUploads = (() => {
     if (quiet && el.contains(document.activeElement)) return;
     el.innerHTML = openHtml();
   }
-  async function openBatch(b) {
+  async function openBatch(b, fonts) {
+    if (window.UpTwo && fonts) UpTwo.setFonts(fonts);
+    // (#351: the fonts a PSD's words can take; asked once when the batch came without them.)
+    if (window.UpTwo && !UpTwo.hasFonts() && (b.items || []).some((i) => i.psd)) {
+      try { UpTwo.setFonts((await cfg.api(`${BASE}/${encodeURIComponent(b.id)}`)).fonts); } catch (err) { /* choices stay empty */ }
+    }
     writeEdits();
     if (S.batch && S.batch.id !== b.id) clearPics();
     ed.clear();
@@ -680,7 +704,7 @@ window.AdminUploads = (() => {
         followReading(id);
         return;
       }
-      await openBatch(r.batch);
+      await openBatch(r.batch, r.fonts);
     } catch (err) {
       if (btn) btn.disabled = false;
       if (err.status === 401) return;
@@ -732,7 +756,7 @@ window.AdminUploads = (() => {
   }
   async function publish() {
     const b = S.batch;
-    const list = b.items.filter((i) => !E(i).skip);
+    const list = shownItems(b).filter((i) => !E(i).skip);
     if (!list.length) return say(() => t('up.nothing'), true);
     itemErr.clear();
     // Every design going in the shop needs a product (or "Don't publish").
@@ -777,11 +801,12 @@ window.AdminUploads = (() => {
             else if (e.color[pid]) color[pid] = e.color[pid];
           }
           // (A name emptied in both languages keeps the one made from the file name, in its own language.)
-          return { id: i.id, name: sentName(i), category: e.category, products: e.products.slice(), color };
+          return { id: i.id, name: sentName(i), category: e.category, products: e.products.slice(), color, ...(window.UpTwo ? UpTwo.body(i, E) : {}) };
         }),
       };
       const r = await cfg.api(`${BASE}/${encodeURIComponent(b.id)}/publish`, { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(body) });
-      const published = new Set(((r && r.published) || []).map((p) => p.itemId));
+      // (A back published with its front leaves the review too.)
+      const published = new Set(((r && r.published) || []).flatMap((p) => [p.itemId, ...(p.backItemId ? [p.backItemId] : [])]));
       for (const s of (r && r.skipped) || []) itemErr.set(s.itemId, String(s.code || ''));
       if (published.size && cfg.published) cfg.published();
       b.items = b.items.filter((i) => !published.has(i.id));
@@ -1064,6 +1089,7 @@ window.AdminUploads = (() => {
       if (!el || el.disabled) return;
       const card = el.closest('[data-up-item]');
       const item = card && itemById(card.dataset.upItem);
+      if (item && window.UpTwo && UpTwo.click(el, item, S.batch, E)) { save(); render(); const c = cardOf(item.id); if (c) c.scrollIntoView({ block: 'nearest' }); return; }
       if (el.matches('[data-up-choose]')) return void ($('up-file') && $('up-file').click());
       if (el.matches('[data-up-cancel]')) return void (S.up && (S.up.batchId ? stopReading() : S.up.pieces ? stopPieces() : S.up.xhr.abort()));
       if (el.matches('[data-up-reload]')) return void loadList().catch(() => {});
@@ -1121,6 +1147,7 @@ window.AdminUploads = (() => {
       const card = el.closest('[data-up-item]');
       const item = card && itemById(card.dataset.upItem);
       if (!item) return;
+      if (window.UpTwo && UpTwo.change(el, item, S.batch, E)) { save(); render(); const c = cardOf(item.id); if (c) c.scrollIntoView({ block: 'nearest' }); return; }
       const ie = E(item);
       if (el.matches('[data-up-skip]')) {
         ie.skip = el.checked;
