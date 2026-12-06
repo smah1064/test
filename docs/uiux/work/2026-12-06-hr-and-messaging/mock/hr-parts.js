@@ -13,7 +13,7 @@
     // «لـ{name}» is written with a tatweel in the spec; a build joins it («لليلى», «لحسن»), so the pictures do too
     return s.replace(/لـ(<bdi>)?(?=[\u0621-\u064A])/g, '$1ل');
   }
-  function pl(base, n) { return T(base + '.' + (n === 1 ? 'one' : n === 2 ? 'two' : n <= 10 ? 'few' : 'many'), { n: num(n) }); }
+  function pl(base, n) { return T(base + '.' + (n === 0 ? 'zero' : n === 1 ? 'one' : n === 2 ? 'two' : n <= 10 ? 'few' : 'many'), { n: num(n) }); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function money(v) { return num(String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',')) + ' ج.م.'; }
   var DM = new Intl.DateTimeFormat('ar-EG', { day: 'numeric', month: 'long', timeZone: 'UTC' });
@@ -48,7 +48,7 @@
     mgmt: { k: 'mgmt', n: 'الإدارة', ini: 'ا', job: '', c: null, login: true, prot: true },
     manal: { k: 'manal', n: 'منال', ini: 'م', job: 'مصممة', c: 'part', login: false, left: '2026-11-30' }
   };
-  function plDays(n) { return T('hr.days.' + (n === 1 ? 'one' : n === 2 ? 'two' : n <= 10 ? 'few' : 'many'), { n: num(n) }); }
+  function plDays(n) { return T('hr.days.' + (n === 0 ? 'zero' : n === 1 ? 'one' : n === 2 ? 'two' : n <= 10 ? 'few' : 'many'), { n: num(n) }); }
   function kindWord(k) { return T('hr.lv.' + k); }
   function ctag(p) { return p.c ? '<span class="na-tag">' + T('hr.contract.' + p.c) + '</span>' : ''; }
   function loginTag(p, always) { return p.login ? (always ? '<span class="na-tag">' + T('hr.row.login') + '</span>' : '') : '<span class="na-tag">' + T('hr.row.noLogin') + '</span>'; }
@@ -76,7 +76,7 @@
 
   // ---------- a sheet (dialog.fin-dlg.fin-sheet) ----------
   function frame(o) {
-    $$('dialog.hr-dlg').forEach(function (d) { d.remove(); });
+    $$('dialog.hr-dlg:not([data-keep])').forEach(function (d) { d.remove(); });
     var d = document.createElement('dialog');
     d.className = 'fin-dlg fin-sheet hr-dlg' + (o.bottom ? ' hr-bottom' : ''); d.setAttribute('data-hr', ''); d.setAttribute('aria-labelledby', 'hr-h');
     var head = o.head || '<header class="fin-sheet-head plain"><div class="fin-sheet-h"><h2 id="hr-h">' + o.title + '</h2></div><button type="button" class="btn btn-sm fin-x" aria-label="' + esc(window.POD.t('sh.close')) + '">' + I.x + '</button></header>';
@@ -478,8 +478,7 @@
       '<div class="na-card"><h3>' + T('hr.lf.holds') + '</h3><div class="hr-holds na-list" style="border:0;border-radius:0">' +
       '<div class="na-row"><span>' + T('hr.lf.adv', { v: '<b>' + money(2000) + '</b>' }) + '</span></div>' +
       '<div class="na-row"><span>' + T('hr.lf.owed', { v: '<b>' + money(350) + '</b>' }) + '</span></div>' +
-      '<div class="na-row"><span>' + T('hr.lf.box', { name: '<bdi>' + p.n + '</bdi>' }) + '</span></div>' +
-      '<div class="na-row"><span>' + T('hr.lf.places', { places: '<bdi>مخزن التغليف</bdi>' }) + '</span></div></div></div>' +
+      '</div></div>' +
       '<p class="na-note">' + T('hr.lf.noJobs') + '</p><p class="na-note warn">' + T('hr.lf.what') + '</p></form>';
     return frame({ head: '<header class="fin-sheet-head plain"><div class="fin-sheet-h"><h2 id="hr-h">' + T('hr.lf.title', { name: '<bdi>' + p.n + '</bdi>' }) + '</h2></div>' + xBtn() + '</header>', body: body,
       acts: '<button type="button" class="btn btn-primary">' + T('hr.lf.save') + '</button><button type="button" class="btn">' + T('bk.close') + '</button>' });

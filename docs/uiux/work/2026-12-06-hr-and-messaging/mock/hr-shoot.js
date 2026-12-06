@@ -178,7 +178,7 @@ const frames = {
     await save(p, 'hr-a8-ar-360', { need: ['.btn-whatsapp', '.apv-details'] }); await p.context().close();
     p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); window.HR.prepared({ nophone: true }); });
     await save(p, 'hr-a8-ar-360-nophone', { need: ['.na-note.warn'] }); await p.context().close();
-    p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.approvals(); window.HR.prepared({ nologin: true }); });
+    p = await open(b, { role: 'mgmt' }); await p.evaluate(() => document.querySelector('[data-tab=approvals]').click()); await p.waitForTimeout(900); await p.evaluate(() => { window.HR.top(); window.HR.pageA4(window.HR.PP.hassan); document.querySelector('dialog.hr-dlg').setAttribute('data-keep', ''); window.HR.prepared({ nologin: true }); });
     await save(p, 'hr-a8-ar-360-nologin', { need: ['.btn-whatsapp', '.apv-details'] }); await p.context().close();
   },
   async a9(b) {

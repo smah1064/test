@@ -110,7 +110,7 @@ Draw 14. Arabic at 360 wide unless noted. The sample «اليوم» is Sunday 6 
 
 ## 4. Words (key · English · Arabic)
 
-Keys are `hr.*`; the count words come in four forms (`.one`, `.two`, `.few`, `.many`). **Existing keys reused** (do not add again): `sh.staff` «الفريق والصلاحيات» (`i18n-admin-shell.js:71`), `sh.group.reportsSetup` «التقارير والإعداد» (`:82`), `sh.approvals` «الموافقات» (`:69`), `sh.n.approvals` «موافقات مستنياك» (`:147`), `bk.pr.name` «الاسم» (`i18n-admin-books.js:666`), `bk.pr.job` «الشغلانة» (`:667`), `bk.pr.kind.monthly|daily|piece` «شهري|يومية|بالقطعة» (`:609-611`), `bk.pr.noLoginOpt` «من غير حساب» (`:671`), `bk.my.slips` «مرتبي» (`:679`), `bk.my.slipNone` (`:681`), `bk.save` «احفظ» (`:30`), `bk.close` «اقفل» (`:32`), `apv.approve` «وافق» (`i18n-admin-approvals.js:56`), `apv.reject` «ارفض» (`:57`), `apv.rejectAsk` «ترفض الطلب ده؟» (`:58`), `apv.noteAny` «ملاحظة (لو حابب)» (`:55`).
+Keys are `hr.*`; the count words come in five forms (`.zero`, `.one`, `.two`, `.few`, `.many`; zero is «مفيش» wherever a count of 0 shows, for example «مفيش إجازة السنة دي»). **Existing keys reused** (do not add again): `sh.staff` «الفريق والصلاحيات» (`i18n-admin-shell.js:71`), `sh.group.reportsSetup` «التقارير والإعداد» (`:82`), `sh.approvals` «الموافقات» (`:69`), `sh.n.approvals` «موافقات مستنياك» (`:147`), `bk.pr.name` «الاسم» (`i18n-admin-books.js:666`), `bk.pr.job` «الشغلانة» (`:667`), `bk.pr.kind.monthly|daily|piece` «شهري|يومية|بالقطعة» (`:609-611`), `bk.pr.noLoginOpt` «من غير حساب» (`:671`), `bk.my.slips` «مرتبي» (`:679`), `bk.my.slipNone` (`:681`), `bk.save` «احفظ» (`:30`), `bk.close` «اقفل» (`:32`), `apv.approve` «وافق» (`i18n-admin-approvals.js:56`), `apv.reject` «ارفض» (`:57`), `apv.rejectAsk` «ترفض الطلب ده؟» (`:58`), `apv.noteAny` «ملاحظة (لو حابب)» (`:55`).
 
 **Menu, titles, chips**
 | Key | English | Arabic |
@@ -256,10 +256,12 @@ Keys are `hr.*`; the count words come in four forms (`.one`, `.two`, `.few`, `.m
 | `hr.lv.to` | To | لحد يوم |
 | `hr.lv.reason` | A short reason (optional) | سبب مختصر (لو حابب) |
 | `hr.lv.reasonHint` | Please don't write health details. | من فضلك ماتكتبش تفاصيل صحية. |
+| `hr.lv.count.zero` | No working days | مفيش يوم شغل |
 | `hr.lv.count.one` | 1 working day | يوم شغل واحد |
 | `hr.lv.count.two` | 2 working days | يومين شغل |
 | `hr.lv.count.few` | {n} working days | {n} أيام شغل |
 | `hr.lv.count.many` | {n} working days | {n} يوم شغل |
+| `hr.days.zero` | None | مفيش |
 | `hr.days.one` | 1 day | يوم واحد |
 | `hr.days.two` | 2 days | يومين |
 | `hr.days.few` | {n} days | {n} أيام |

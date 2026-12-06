@@ -484,6 +484,10 @@ window.RW = {
   "en": "Please don't write health details.",
   "ar": "من فضلك ماتكتبش تفاصيل صحية."
  },
+ "hr.lv.count.zero": {
+  "en": "No working days",
+  "ar": "مفيش يوم شغل"
+ },
  "hr.lv.count.one": {
   "en": "1 working day",
   "ar": "يوم شغل واحد"
@@ -499,6 +503,10 @@ window.RW = {
  "hr.lv.count.many": {
   "en": "{n} working days",
   "ar": "{n} يوم شغل"
+ },
+ "hr.days.zero": {
+  "en": "None",
+  "ar": "مفيش"
  },
  "hr.days.one": {
   "en": "1 day",

@@ -33,3 +33,10 @@ Method: I looked at all 24 `hr-*` pictures (and re-looked at the 6 re-shot ones)
 No approved answer or ruling was changed.
 
 Files changed: `ux-spec-a.md`, `notes-hr.md`, `mock/hr-parts.js`, and the pictures `img/hr-a4-ar-360.png`, `hr-a7-ar-360.png`, `hr-a7-ar-360-refuse.png`, `hr-a8-ar-360.png`, `hr-a8-ar-360-nophone.png`, `hr-a8-ar-360-nologin.png`, `hr-a10-ar-360.png`, `hr-a11-ar-360.png`, `hr-a14-ar-1366.png`, `hr-a14-ar-1366-jan.png` (A11 protected and A9 were re-shot unchanged in content). Nothing committed.
+
+## After ruling 11 (6 Dec 2026)
+- Point 1: zero forms added to section 4 (`hr.days.zero` «مفيش», `hr.lv.count.zero` «مفيش يوم شغل»; the count-words line now says five forms); the mock uses them, so sick and casual read «مفيش إجازة السنة دي» (A3, A6 x3, A13). `hr-words.js` rebuilt (221 keys).
+- Point 3: `hr-a8-ar-360-nologin` now sits over the packer's own page (Hassan, A4's page), not Laila's card.
+- Point 4: `hr-a11-ar-360` lists an advance (٢,٠٠٠ ج.م.) and money owed (٣٥٠ ج.م.) only; no cash box, no warehouse.
+- Point 2 (the line break before «دي») left as it is.
+- Re-shot: a3, a4 (both), a6 (three), a8 (three), a11 (both), a13; checks 0 problems on every run. Not committed; no msg-* file touched.
