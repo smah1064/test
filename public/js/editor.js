@@ -1024,6 +1024,37 @@
   }
 
   // Print-area guide and snap lines, drawn on top while editing.
+  /**
+   * The size label written over the print area («منطقة الطباعة، ٢١ × ٢٩٫٧ سم»): its words, where it is drawn and the box it takes,
+   * in canvas units. A function of its own so the DPI badge can keep off it (#361); drawn by the after:render handler below.
+   * Takes the canvas context (its font is set here), the print area and one screen pixel in canvas units.
+   */
+  function areaLabel(ctx, a, px) {
+    const s = sideDef();
+    const font = `600 ${11 * px}px Cairo, system-ui, sans-serif`;
+    ctx.font = font;
+    const dims = { w: POD.num(s.printWidthIn * 2.54), h: POD.num(s.printHeightIn * 2.54) };
+    const stitched = embHere() || st.method === 'embroidery';
+    // A tapered cup: the design is made flat and printed narrower towards the narrow end (the 3D view shows it).
+    const fan = s.fan && s.fan.r1 > 0 && s.fan.r2 > 0 ? Math.round((1 - s.fan.r2 / s.fan.r1) * 100) : 0;
+    let text = fan && !stitched ? t('printAreaFan', { ...dims, pct: POD.num(fan) }) : t(stitched ? 'embArea' : 'printArea', dims);
+    if (ctx.measureText(text).width > a.w + 30 * px) text = t('printAreaShort', dims);
+    // (A lantern's plaque seen from far, on a phone: even the short label ran over the plaque's rim. It shows again
+    // close up. QA #99.)
+    if (isLantern() && ctx.measureText(text).width > a.w) text = '';
+    const rtl = POD.lang === 'ar';
+    const x = rtl ? a.x + a.w : a.x;
+    const y = a.y - 6 * px;
+    let box = null;
+    if (text) {
+      ctx.direction = rtl ? 'rtl' : 'ltr';
+      const m = ctx.measureText(text);
+      const up = m.actualBoundingBoxAscent || 11 * px; // (the drawn ink, where the browser gives it)
+      const down = m.actualBoundingBoxDescent || 4 * px;
+      box = { x: rtl ? x - m.width : x, y: y - up, w: m.width, h: up + down };
+    }
+    return { text, x, y, font, box, stitched };
+  }
   canvas.on('after:render', (opt) => {
     if (st.preview || st.exporting || overview.busy) return;
     const ctx = (opt && opt.ctx) || canvas.contextContainer;
@@ -1087,7 +1118,13 @@
         for (const b of ghost.boxes) ctx.strokeRect(b.left - 3 * px, b.top - 3 * px, b.width + 6 * px, b.height + 6 * px);
       }
     }
-    // DPI badge on the selected photo.
+    // The size label over the print area (drawn further down, unchanged): worked out first, so the DPI badge can keep off it (#361).
+    const lab = areaLabel(ctx, a, px);
+    st.areaLabelBox = lab.box; // (for the tests)
+    st.dpiBadgeBox = null;
+    // DPI badge on the selected photo: above its top-left corner. Where that meets the size label (a photo at the top of the print
+    // area, mostly on phones: #361, the UI/UX account's report of 6 Dec 2026, Management: "Yes and do recommended for all"), it
+    // goes inside the photo under its top edge, clear of the corner handle; failing that, under the selection box.
     const sel = canvas.getActiveObject();
     if (sel && sel.type === 'image' && !crop) {
       const dpi = imageDpi(sel);
@@ -1096,8 +1133,20 @@
       ctx.setLineDash([]);
       ctx.font = `700 ${10 * px}px system-ui, sans-serif`;
       const tw = ctx.measureText(txt).width + 10 * px;
-      const bx = r.left;
-      const by = Math.max(r.top - 22 * px, 2 * px);
+      const bh = 16 * px;
+      const pad = sel.padding || 0;
+      // (The corner handle is a circle centred `padding` outside the box: past it by 4 px.)
+      const inset = Math.max(4, (sel.cornerSize || 12) / 2 - pad + 4) * px;
+      const meets = (x, y) => lab.box && x < lab.box.x + lab.box.w + 2 * px && x + tw > lab.box.x - 2 * px && y < lab.box.y + lab.box.h + 2 * px && y + bh > lab.box.y - 2 * px;
+      const spots = [{ x: r.left, y: Math.max(r.top - 22 * px, 2 * px) }];
+      const inside = r.width >= tw + 2 * inset && r.height >= bh + 2 * inset ? { x: r.left + inset, y: r.top + inset } : null;
+      if (inside) spots.push(inside);
+      const under = r.top + r.height + (pad + 6) * px;
+      if (under + bh <= H - 2 * px) spots.push({ x: r.left + inset, y: under });
+      const spot = spots.find((q) => !meets(q.x, q.y)) || inside || spots[0];
+      const bx = spot.x;
+      const by = spot.y;
+      st.dpiBadgeBox = { x: bx, y: by, w: tw, h: bh };
       ctx.fillStyle = dpi >= 150 ? '#2f9e44' : dpi >= 100 ? '#e67700' : '#e03131';
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(bx, by, tw, 16 * px, 8 * px); else ctx.rect(bx, by, tw, 16 * px);
@@ -1153,21 +1202,13 @@
       ctx.fillText(label, hx + hw / 2, hy + 16 * px);
     }
     const s = sideDef();
-    ctx.font = `600 ${11 * px}px Cairo, system-ui, sans-serif`;
+    ctx.font = lab.font;
     ctx.fillStyle = POD.luminance(surfaceHex()) < 0.3 ? '#f1f2f4' : '#5b6069';
-    const dims = { w: POD.num(s.printWidthIn * 2.54), h: POD.num(s.printHeightIn * 2.54) };
-    const stitched = embHere() || st.method === 'embroidery';
-    // A tapered cup: the design is made flat and printed narrower towards the narrow end (the 3D view shows it).
-    const fan = s.fan && s.fan.r1 > 0 && s.fan.r2 > 0 ? Math.round((1 - s.fan.r2 / s.fan.r1) * 100) : 0;
-    let label = fan && !stitched ? t('printAreaFan', { ...dims, pct: POD.num(fan) }) : t(stitched ? 'embArea' : 'printArea', dims);
-    if (ctx.measureText(label).width > a.w + 30 * px) label = t('printAreaShort', dims);
-    // (A lantern's plaque seen from far, on a phone: even the short label ran over the plaque's rim. It shows again
-    // close up. QA #99.)
-    if (isLantern() && ctx.measureText(label).width > a.w) label = '';
+    const stitched = lab.stitched;
     const rtl = POD.lang === 'ar';
     ctx.textAlign = rtl ? 'right' : 'left';
     ctx.direction = rtl ? 'rtl' : 'ltr';
-    ctx.fillText(label, rtl ? a.x + a.w : a.x, a.y - 6 * px);
+    ctx.fillText(lab.text, lab.x, lab.y);
     // A mug's unrolled print: its two ends sit by the handle, its middle faces you (the only cue was two grey
     // brackets: QA #27).
     if (s.wrap && !stitched) {
@@ -10231,5 +10272,5 @@
   if (untouched) untouched = { colorId: st.colorId, sizeId: st.sizeId, method: st.method }; // (as opened)
   if (heldDraft) heldChoice();
   schedulePatternPreview(0);
-  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, toggleGloss, glossCoverage, glossZones, glossIssues, exportGlossMask, renderGlossMeter, glossMarkPoint, sideDef }; // (raised gloss, #306: the last twelve are the hooks for the tests) // handy for debugging in the console
+  window.__editor = { canvas, st, rects, checkIssues, exportSvg, exportPrint, exportTile, exportPreview, rescueCopy, useTemplateEntry, glossCfg, glossSidesNow, glossKindOf, glossObjects, setGlossLayer, toggleGloss, glossCoverage, glossZones, glossIssues, exportGlossMask, renderGlossMeter, glossMarkPoint, sideDef, area }; // (raised gloss, #306: the twelve before sideDef are the hooks for the tests; area: #361's) // handy for debugging in the console
 })();

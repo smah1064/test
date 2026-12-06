@@ -97,7 +97,8 @@ Line numbers are for `public/js/editor.js` at the start (5 Dec 2026); they drift
 **Canvas and objects.** One Fabric canvas: `productBox` / `fit` (668–790), zoom (`zoomToPrint`, pinch ~2996,
 Ctrl+wheel ~3040), the corner overview `drawOverview` (872–958), bleed clipping `applyClips` (985), print-area guides
 and snapping (1002, 1325). Undo per side `hist` / `commit` / `stepHistory` (1753–1838); JSON `serialize` /
-`loadObjects` (1644). Object actions (3055), size in cm and alignment (`setSizeCm`, `alignSelected`,
+`loadObjects` (1644). Over the canvas (`after:render`, ~1060): the bleed, safe and print-edge lines, the size label
+`areaLabel`, and the selected photo's DPI badge, which keeps off that label (#361, `docs/editor/dpi-badge.md`). Object actions (3055), size in cm and alignment (`setSizeCm`, `alignSelected`,
 `distributeSelected`), group / ungroup (3113–3300). **«اختار الكل» / Select all** `selectEverything` (3224), on the
 floating bar and Ctrl/⌘+A: approved by the owner (30 Nov, #133), keep it. Floating bar (3315), the phone's element
 strip (3328–3580), properties panel `renderProps` (3580–4580), crop (4191–4290), photo filters (4099). Curved text
