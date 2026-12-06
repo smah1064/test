@@ -24,3 +24,18 @@ form waits with #342).
 
 These answers approve the decisions, not a design: the picture comes next, and sending needs his separate OK.
 
+
+## The design sheet, questions 68 to 70 (sent 6 Dec 2026, 14:39 Cairo time)
+
+**His words, 6 Dec 2026, 14:44 Cairo time:** "Yes for all recommended"
+
+How it is read (chief of staff):
+- **68, yes:** the design is approved as drawn, with the eight "Decided for you" choices on the sheet (those are the
+  recommendations his words point to).
+- **69, yes:** the words are approved: the tick (title, text, the tick itself), the two guarantee sentences and the
+  privacy sentence.
+- **70:** his words can be read as a yes, but questions 68 to 70 carried no option marked "recommended", and sending
+  to other chats needs a clear OK of its own. He is asked once to confirm 70 in one word. Nothing is posted on #343
+  before that; the build files are written and checked meanwhile.
+
+The answer arrived before questions 71 to 73 (#344) were put to him, so it does not cover them.
