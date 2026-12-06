@@ -281,7 +281,7 @@ function decoratedSides(d) {
   // Printed sides only: embroidery is its own price (the product's embroidery surcharge, set in the dashboard), so a
   // side that is only stitched is not a printed side (Management, 1 Dec 2026, QA #159: front embroidery + back print
   // is one printed side + embroidery, 600, not 700).
-  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery' && sd.process !== 'spot-uv' && sd.process !== 'finish').map((sd) => sd.on || sd.id)).size); // ed: raised gloss (#306): a gloss layer is no printed side
+  return Math.max(1, new Set((d.sides || []).filter((sd) => sd.process !== 'embroidery' && sd.process !== 'spot-uv' && sd.process !== 'finish' && sd.ink !== false).map((sd) => sd.on || sd.id)).size); // ed: raised gloss (#306): a gloss layer is no printed side
 }
 /** The side that is embroidered (the others print as usual); null for printed designs. Older designs had only that side. */
 function embSideOf(d) {
@@ -1464,7 +1464,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       return d.preflight;
     }
     try {
-      let result = await mod.preflight(gloss.withoutGlossSides({ ...d, sides: (d.sides || []).filter((sd) => !finishesMod.isFinishSide(sd)) }), { // ed: raised gloss (#306): the print-file checks look at printed sides, not at a gloss mask
+      let result = await mod.preflight(gloss.withoutGlossSides({ ...d, sides: (d.sides || []).filter((sd) => !finishesMod.isFinishSide(sd) && sd.ink !== false) }), { // ed: raised gloss (#306): the print-file checks look at printed sides, not at a gloss mask
          readFile: (name) => fs.readFileSync(store.designFile(d.id, name)), product: getProduct(d.productId) });
       if (d.clientChecks && mod.mergeClientChecks) result = mod.mergeClientChecks(result, d.clientChecks);
       d.preflight = { ...result, at: new Date().toISOString() };
@@ -1493,7 +1493,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     if (d.kind === 'book' || d.kind === 'gangsheet' || d.kind === 'photoset') return;
     for (const sd of d.sides) {
       try {
-        const out = await sharp()(fs.readFileSync(store.designFile(d.id, `${sd.id}-print.png`)), { limitInputPixels: 130e6 })
+        const out = await sharp()(fs.readFileSync(store.designFile(d.id, `${sd.id}-${sd.ink === false ? 'preview' : 'print'}.png`)), { limitInputPixels: 130e6 }) // (#340: the black card's side has its picture only)
           .resize(1400, 1400, { fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 8 }).toBuffer();
         store.writeDesignFile(d.id, `${sd.id}-proof.png`, out);
       } catch (e) {
@@ -2480,6 +2480,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         ...(offset ? { offsetCm: offsetCm(product, side, sizeDef.id, offset) } : {}),
         // A tapered cup: its fan, kept with the design (an order keeps its geometry if the cup is measured again).
         ...(side.fan ? { fan: side.fan } : {}),
+        // (#340, agreed with the «editor» chat: the black card has no print; its side is kept for its picture only, no print file.)
+        ...((sides[side.id] || {}).ink === false ? { ink: false } : {}),
       });
       embHere();
       glossHere(); // ed: raised gloss (#306): collected after the side's print
@@ -2520,8 +2522,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     {
       const packCopies = (sizeId) => { const z = product.sizes.find((x) => x.id === sizeId); return (z && z.copies) || 1; };
       const copies = lines ? lines.reduce((n, l) => n + packCopies(l.size && l.size.id) * (Number(l.qty) || 0), 0) : packCopies(sizeDef.id);
-      const inkOn = (ed) => ((ed && ed.objects) || []).some((o) => o && typeof o === 'object' && o.finishOnly !== true);
-      const ink = colorDef.id === finishesMod.BLACK_CARD && storedSides.some((sd) => !isMaskSide(sd) && sd.process !== 'embroidery' && inkOn(editor[sd.id]));
+      // (#340, agreed with the «editor» chat: a side with no print says `ink: false`, on the black card only; a black-card
+      // design that sends a print file is refused with blackInk.)
+      const inkless = storedSides.filter((sd) => sd.ink === false);
+      if (inkless.length && colorDef.id !== finishesMod.BLACK_CARD) throw new HttpError(400, 'badOption');
+      const ink = colorDef.id === finishesMod.BLACK_CARD && storedSides.some((sd) => !isMaskSide(sd) && sd.process !== 'embroidery' && sd.ink !== false);
       const why = finishesMod.problem(product, { passes: finRecs.map((r) => r.pass), paper: colorDef.id, copies, options: picked.options, ink }, finishesOn);
       if (why) throw new HttpError(400, why, { n: finishesMod.MIN });
     }
@@ -2603,7 +2608,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const unfilled = (tx) => [...tx.matchAll(FIELD_RE)].some((m) => known.has(fieldKey(m[0])));
       if (known.size && Object.values(editor).some((ed) => texts(ed && ed.objects).some(unfilled))) throw new HttpError(400, 'fieldsUnfilled');
     }
-    const files = storedSides.flatMap((sd) => isMaskSide(sd) ? [`${sd.id}-print.png`] : [`${sd.id}-print.png`, `${sd.id}-preview.png`, `${sd.id}-design.svg`, ...(sd.vector && sd.vector.overlay ? [`${sd.id}-overlay.png`] : [])]); // ed: raised gloss (#306): a gloss layer uploads only its mask (no preview, no svg)
+    const files = storedSides.flatMap((sd) => sd.ink === false ? [`${sd.id}-preview.png`] : isMaskSide(sd) ? [`${sd.id}-print.png`] : [`${sd.id}-print.png`, `${sd.id}-preview.png`, `${sd.id}-design.svg`, ...(sd.vector && sd.vector.overlay ? [`${sd.id}-overlay.png`] : [])]); // ed: raised gloss (#306): a gloss layer uploads only its mask (no preview, no svg)
     if (mergeList) for (const sd of Object.keys(mergeList.sides)) files.push(`${sd}-merge-base.png`, `${sd}-merge.bin`);
     design.expectedFiles = files;
     store.createDesign(design, { 'editor.json': editorJson, ...pdfCopies, ...(mergeList ? { 'merge.json': JSON.stringify({ columns: mergeList.columns, rows: mergeList.rows }) } : {}) });
@@ -2680,8 +2685,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       }
       const checked = new Map(); // side -> the print file as checked
       for (const side of design.sides) {
-        for (const name of isMaskSide(side) ? [`${side.id}-print.png`] : [`${side.id}-print.png`, `${side.id}-preview.png`]) { // ed: raised gloss (#306): a gloss layer has only its mask
+        for (const name of side.ink === false ? [`${side.id}-preview.png`] : isMaskSide(side) ? [`${side.id}-print.png`] : [`${side.id}-print.png`, `${side.id}-preview.png`]) { // ed: raised gloss (#306): a gloss layer has only its mask
           if (!fs.existsSync(store.designFile(design.id, name))) throw new HttpError(400, 'sideEmpty', { side: side.name });
+        }
+        if (side.ink === false) { // (#340: the black card's side: its picture only; nothing printed, so no print checks)
+          const pvf = store.designFile(design.id, `${side.id}-preview.png`);
+          const pb = fs.readFileSync(pvf);
+          if (pb.length < 24 || pb.readUInt32BE(16) > 4000 || pb.readUInt32BE(20) > 4000) throw new HttpError(400, 'imageTooLarge');
+          checked.set(side.id, fileHash(pvf));
+          continue;
         }
         const file = store.designFile(design.id, `${side.id}-print.png`);
         const raw = fs.readFileSync(file);
@@ -2720,7 +2732,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       });
       // (Another copy of the app may have taken an upload meanwhile: the files must be the ones checked.)
       for (const side of design.sides) {
-        if (checked.get(side.id) !== fileHash(store.designFile(design.id, `${side.id}-print.png`))) throw new HttpError(409, 'designChanged');
+        if (checked.get(side.id) !== fileHash(store.designFile(design.id, `${side.id}-${side.ink === false ? 'preview' : 'print'}.png`))) throw new HttpError(409, 'designChanged');
       }
       design.status = 'ready';
       // The upload key stays the cart's key for this design: with it the cart changes how many (owner, 26 Nov).

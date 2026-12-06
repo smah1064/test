@@ -198,13 +198,26 @@ function paidProblem(paidPasses, newPasses) {
   return a === b ? null : 'finishPaid';
 }
 
-/** What the editor reads on a product while the switch is on: the passes, the papers each kind does not go with, min… */
-function productInfo(productId) {
+/**
+ * What the editor reads on a product while the switch is on: the passes, the papers each kind does not go with, min, and
+ * each pass's price per pack, `prices: { <pass>: { <sizeId>: n } }` (as an option's price), for the packs of MIN copies
+ * and more (agreed with the «editor» chat on #340: it shows them while she designs; the server's prices are the ones that
+ * count). With several quantity lines the price is the one for the item's total copies (passPrice).
+ */
+function productInfo(productId, sizes = []) {
   const cfg = config(productId);
   if (!cfg) return null;
+  const prices = {};
+  for (const pass of cfg.passes) {
+    for (const z of sizes) {
+      const n = passPrice(productId, pass, Number(z && z.copies));
+      if (n != null) (prices[pass] ||= {})[z.id] = n;
+    }
+  }
   return {
     passes: cfg.passes.slice(), notOn: JSON.parse(JSON.stringify(cfg.notOn)), min: MIN, maxPasses: cfg.maxPasses,
     lamination: cfg.lamination ? { ...cfg.lamination, kinds: cfg.lamination.kinds.slice() } : null,
+    prices,
     ...(productId === 'folders' ? { blackCard: BLACK_CARD } : {}),
   };
 }
@@ -220,7 +233,7 @@ function forShop(product, on) {
     if (!(product.sizes || []).some(onlyFor) && !(product.colors || []).some(onlyFor)) return product;
     return { ...product, sizes: (product.sizes || []).filter((x) => !onlyFor(x)), colors: (product.colors || []).filter((x) => !onlyFor(x)) };
   }
-  const info = productInfo(product.id);
+  const info = productInfo(product.id, product.sizes || []);
   return info ? { ...product, finishes: info } : product;
 }
 

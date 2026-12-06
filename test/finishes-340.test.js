@@ -54,7 +54,8 @@ async function start(extra) {
   return { base, post, make, stop, products };
 }
 const SIDE = { editor: { objects: [{ type: 'i-text', text: 'Sara' }] } };
-const BLACK_SIDE = { editor: { objects: [{ type: 'i-text', text: 'Sara', finish: 'hotfoil-gold', finishOnly: true }] } };
+// (The black card has no print: its side says `ink: false` and sends its picture only, agreed with the «editor» chat on #340.)
+const BLACK_SIDE = { ink: false, editor: { objects: [{ type: 'i-text', text: 'Sara', finish: 'hotfoil-gold', finishOnly: true }] } };
 const LAYER = { parts: 1 };
 const layers = (passes, side = 'front') => Object.fromEntries(passes.map((p) => [`fin-${p}-${side}`, LAYER]));
 const letterhead = (passes, extra) => ({ productId: 'letterhead', color: 'white', size: '1000', sides: { front: SIDE, ...layers(passes) }, ...extra });
@@ -106,6 +107,10 @@ test('switched on: each pass priced on its own; the build file\'s sums; masks ad
     const lh = s.products.find((p) => p.id === 'letterhead');
     assert.deepStrictEqual(lh.sizes.map((z) => z.id), ['100', '250', '500', '1000', '2000', '5000']);
     assert.strictEqual(lh.finishes.min, 1000);
+    // Each pass's price per pack, for the editor to show while she designs (the server's prices are the ones that count).
+    assert.deepStrictEqual(lh.finishes.prices.spotuv, { 1000: 600, 2000: 1000, 5000: 2200 });
+    assert.deepStrictEqual(lh.finishes.prices['raisedfoil-holo'], { 1000: 1100, 2000: 1900, 5000: 4200 });
+    assert.deepStrictEqual(s.products.find((p) => p.id === 'folders').colors.find((c) => c.id === 'blackcard').price, { 1000: 2000, 2000: 4000 });
     assert.ok(s.products.find((p) => p.id === 'folders').colors.some((c) => c.id === 'blackcard'));
     assert.ok(!('finishes' in s.products.find((p) => p.id === 'bizcards')), 'no finishes on business cards');
 
@@ -124,6 +129,8 @@ test('switched on: each pass priced on its own; the build file\'s sums; masks ad
     // Black folder, 1,000: 12,000 + black card 2,000 + hot foil gold 2,400 + hot foil white 2,400 + 3D raised gloss 2,600.
     const b = await s.make(folder(['hotfoil-gold', 'hotfoil-white', 'raisedgloss'], { color: 'blackcard', sides: { front: BLACK_SIDE, ...layers(['hotfoil-gold', 'hotfoil-white', 'raisedgloss']) } }));
     assert.strictEqual(b.price, 21400);
+    assert.deepStrictEqual(b.files.filter((f) => f.startsWith('front')), ['front-preview.png'], 'the black card\'s side sends its picture only');
+    assert.strictEqual(b.design.sides.find((sd) => sd.id === 'front').ink, false);
     const both = await (await s.post('/api/cart/quote', { designIds: [a.id, b.id] })).json();
     assert.strictEqual(both.subtotal, 26300);
 
@@ -145,7 +152,8 @@ test('switched on: the refusals', { timeout: 120000 }, async () => {
     await say(letterhead(['hotfoil-purple']), '400 foilColour');
     await say(folder(['raisedgloss'], { color: 'kraft' }), '400 finishPaper');
     await say(folder(['raisedgloss'], { options: {} }), '400 finishCheck');
-    await say(folder(['hotfoil-gold'], { color: 'blackcard' }), '400 blackInk');
+    await say(folder(['hotfoil-gold'], { color: 'blackcard' }), '400 blackInk'); // (a print side on the black card)
+    await say(folder(['hotfoil-gold'], { sides: { front: BLACK_SIDE, ...layers(['hotfoil-gold']) } }), '400 badOption'); // (no print on white: only the black card)
     await say(folder(['hotfoil-gold'], { color: 'blackcard', size: '250', sides: { front: BLACK_SIDE, ...layers(['hotfoil-gold']) } }), '400 blackMin');
     await say({ productId: 'letterhead', color: 'blackcard', size: '1000', sides: { front: BLACK_SIDE } }, '400 unknownColor');
     await say(letterhead(['spotuv'], { sides: { front: SIDE, 'fin-spotuv-back': LAYER } }), '400 unknownSide');
@@ -175,5 +183,18 @@ test('a design with finishes, then the switch turned off: the cart says «عدّ
   } finally {
     off.stop();
     fs.rmSync(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('several quantity lines: the minimum and the price are the item\'s total copies (500 + 500 opens the finishes)', { timeout: 120000 }, async () => {
+  const s = await start({ finishes: true });
+  try {
+    // 500 + 500 white letterheads with flat gloss: 550 + 300 each pack … the packs at their price, plus the flat gloss for 1,000 (600).
+    const two = await s.make(letterhead(['spotuv'], { size: '500', quantities: [{ color: 'white', size: '500', qty: 2 }] }));
+    const plain = await s.make({ productId: 'letterhead', color: 'white', size: '500', quantities: [{ color: 'white', size: '500', qty: 2 }], sides: { front: SIDE } });
+    assert.strictEqual(two.price, plain.price + 600);
+    assert.strictEqual(await code(await s.post('/api/designs', letterhead(['spotuv'], { size: '500', quantities: [{ color: 'white', size: '500', qty: 1 }] }))), '400 finishMin');
+  } finally {
+    s.stop();
   }
 });
