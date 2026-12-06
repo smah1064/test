@@ -330,6 +330,7 @@ const ROUTES = {
   'GET /api/admin/finance/settings': { perm: 'payables' },
   // Part 2: the printing houses' price lists and the jobs on their accounts.
   'GET /api/admin/houses/:id/prices': { perm: 'payables' },
+  'GET /api/admin/houses/:id/finish-prices': { perm: 'payables' }, // (#340 F3, part d)
   // Part 3: materials and stock (counts and waste by Operations and Finance; the prices and recipes by Finance).
   'GET /api/admin/materials': { perm: 'stock' },
   'POST /api/admin/materials': { perm: 'payables', limit: '8kb', label: L('New stock item', 'صنف جديد') },
@@ -429,6 +430,7 @@ const ROUTES = {
   'GET /api/admin/warehouse/reports/slow': { perm: 'wh' },
   'GET /api/admin/warehouse/reports/count-sheet': { perm: 'wh.count' },
   'PUT /api/admin/houses/:id/prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop price list', 'قايمة أسعار مطبعة/ورشة') },
+  'PUT /api/admin/houses/:id/finish-prices': { perm: 'payables', limit: '64kb', label: L('Printer or workshop finish prices', 'أسعار تشطيبات مطبعة/ورشة') }, // (#340 F3, part d)
   'PATCH /api/admin/job-charges/:id': { perm: 'payables', approve: true, limit: '2kb', label: L('A job\'s cost at a printer or workshop', 'تكلفة شغل في مطبعة/ورشة') },
   // ni: «سجّل فاتورتهم» (N-7, Management 3 Dec 2026, #240 additions 4 to 6): a printer's or workshop's invoice matched to
   // its open jobs; what it adds to their account over the limit waits for Management (src/house-invoice-routes.js).

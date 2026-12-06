@@ -97,7 +97,7 @@ test('QA #76: every save goes out through send(), which asks first; money boxes 
   assert.match(SRC, /querySelectorAll\('input\[data-fin-money\], input\[data-fin-qty\]'\)/);
   // Every box read as money by a dialog is an 'amount' field (so it is asked about); every quantity a 'qty' field.
   const fieldsOf = (type) => [...SRC.matchAll(new RegExp(`key: (?:'([\\w-]+)'|\`([\\w-]+)-\\$\\{i\\}\`)[^{}]*type: '${type}'`, 'g'))].map((m) => m[1] || m[2]).sort();
-  assert.deepStrictEqual([...new Set(fieldsOf('amount'))], ['amount', 'counted', 'extra', 'fee', 'first', 'limit', 'price']);
+  assert.deepStrictEqual([...new Set(fieldsOf('amount'))], ['amount', 'counted', 'extra', 'fee', 'first', 'limit', 'price', 'print']); // (#340 F3 e2: the job's printing line)
   assert.deepStrictEqual([...new Set(fieldsOf('qty'))], ['counted', 'lowAt', 'qty']);
   for (const k of ['amount', 'fee', 'first', 'extra', 'limit']) assert.match(SRC, new RegExp(`amountOf\\(v\\.${k}\\b`), k);
   for (const k of ['fin.cm.title', 'fin.cm.titleMany', 'fin.cm.line', 'fin.cm.note', 'fin.cm.yes', 'fin.cm.change']) assert.ok(WORDS[k], k);
@@ -784,13 +784,14 @@ test('every words key the screens ask for is there (the families made from a key
     'fin.late': ['one', 'two', 'few', 'many'], 'fin.f.terms': ['one', 'two', 'few', 'many'],
     'fin.j.sides': ['one', 'two', 'few', 'many'], 'fin.j.pieces': ['one', 'two', 'few', 'many'], 'fin.j': ['away', 'back'],
     'fin.hi.jobs': ['one', 'two', 'few', 'many'], // (ni: «سجّل فاتورتهم»)
+    'fin.j.made': ['one', 'two', 'few', 'many'], 'fin.j.madeFin': ['one', 'two', 'few', 'many'], // (#340 F3 e: «طباعة + ٥ تشطيبات»)
     'fin.page.terms': ['one', 'two', 'few', 'many'], // (#292: «أيام الآجل: ٣٠ يوم»)
     // Part 3: the materials' chips and units (a unit's name, a quantity of it in every count form, a price for one).
     'fin.mt.chip': H.MAT_CHIPS, 'fin.unit': H.UNITS, 'fin.per': H.UNITS, 'fin.mc': ['short', 'over', 'match'],
     ...Object.fromEntries(H.UNITS.map((u) => [`fin.u.${u}`, ['one', 'two', 'few', 'many']])),
   };
   for (const [base, ends] of Object.entries(families)) for (const e of ends) used.add(`${base}.${e}`);
-  for (const k of ['fin.hi.jobs', 'fin.page.terms', 'fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc']) used.delete(k);
+  for (const k of ['fin.j.made', 'fin.j.madeFin', 'fin.hi.jobs', 'fin.page.terms', 'fin.late', 'fin.f.terms', 'fin.j.sides', 'fin.j.pieces', 'fin.a.owe', 'fin.a.ahead', 'fin.chip', 'fin.cc', 'fin.p', 'fin.last', 'fin.pl.k', 'fin.st.closing', 'fin.r', 'fin.ct', 'fin.mt.chip', 'fin.unit', 'fin.per', 'fin.mc']) used.delete(k);
   const missing = [...used].filter((k) => !WORDS[k]);
   assert.deepStrictEqual(missing, []);
   // (And the shared ones it borrows.)

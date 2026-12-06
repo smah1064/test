@@ -94,7 +94,7 @@ test('Management, no blanks of ours: two pieces ticked, one panel, one message, 
   assert.strictEqual(await page.locator('#pick-bar:not([hidden])').count(), 0, 'no bar before a tick');
   // One ticked: today's single send for it.
   await page.check(`[data-pick="${solo}"]`);
-  assert.match(await text(page, '#pick-bar'), /قطعة واحدة متعلّمة/);
+  assert.match(await text(page, '#pick-bar'), /شغلانة واحدة متعلّمة/); // (#358: a ticked row is a «شغلانة»)
   await page.click('[data-pick-send]');
   await page.waitForSelector(`#na-panel [data-send-panel="${solo}"]`);
   await page.click('#na-panel [data-panel-close]');
@@ -104,7 +104,7 @@ test('Management, no blanks of ours: two pieces ticked, one panel, one message, 
   // Two ticked.
   for (const id of ids) await page.check(`[data-pick="${id}"]`);
   const bar = await text(page, '#pick-bar');
-  assert.match(bar, /قطعتين متعلّمين/);
+  assert.match(bar, /شغلانتين متعلّمين/);
   assert.match(bar, /شيل العلامات/);
   assert.match(bar, /ابعتهم مع بعض/);
   const tick = await page.$eval(`[data-job-row="${ids[0]}"] .q-tick`, (el) => { const r = el.getBoundingClientRect(); const b = el.querySelector('input').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height), Math.round(b.width)]; });
@@ -113,7 +113,7 @@ test('Management, no blanks of ours: two pieces ticked, one panel, one message, 
   await page.click('[data-pick-send]');
   await page.waitForSelector('#na-panel.na-panel-pick');
   const head = await text(page, '#na-panel .na-panel-head');
-  assert.match(head, /ابعت قطعتين لمطبعة أو ورشة واحدة/);
+  assert.match(head, /ابعت شغلانتين لمطبعة أو ورشة واحدة/);
   assert.match(head, /٢ من ٢ منتجات/);
   assert.strictEqual(await page.locator('#na-panel [data-pick-row]').count(), 2, 'the ticked pieces listed');
   assert.strictEqual(await page.locator('#na-panel [data-pick-files]').count(), 2, 'one file group per piece');
@@ -133,7 +133,7 @@ test('Management, no blanks of ours: two pieces ticked, one panel, one message, 
   await page.click('#na-panel [data-pick-go]');
   await page.waitForSelector('#na-panel [data-pick-done]');
   const done = await text(page, '#na-panel [data-pick-done]');
-  assert.match(done, /اتبعتت قطعتين لـمطبعة النور ✓/);
+  assert.match(done, /اتبعتت شغلانتين لـمطبعة النور ✓/);
   assert.match(done, /على الواتساب/);
   for (const re of [/شوف/, /افتح واتساب تاني/, /اقفل/]) assert.match(done, re);
   assert.ok(await page.$eval('#na-panel .q-pick-form', (f) => f.disabled), 'the fields read-only');
@@ -175,7 +175,7 @@ test('Operations with blanks of ours (card 23): one slip for both pieces, waitin
   await page.click('#na-panel [data-pick-go]');
   await page.waitForSelector('#na-panel [data-pick-done] [data-whs-print]');
   const done = await text(page, '#na-panel [data-pick-done]');
-  assert.match(done, /اتبعتت قطعتين/);
+  assert.match(done, /اتبعتت شغلانتين/);
   assert.match(done, /اتعمل إيصال التسليم WS-\d+ مع الإرسال: قطعتين لـ ?مطبعة النور/);
   assert.match(done, /مستني/);
   const notes = (await asOwner('/api/admin/warehouse/workshops')).places;
@@ -205,7 +205,7 @@ test('a phone in English: the ticks, the bar and the panel, nothing sideways', a
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, 'list-en-360.png') });
   await page.click('[data-pick-send]');
   await page.waitForSelector('#na-panel.na-panel-pick');
-  assert.match(await text(page, '#na-panel .na-panel-head'), /Send 2 pieces to one printer or workshop/);
+  assert.match(await text(page, '#na-panel .na-panel-head'), /Send 2 jobs to one printer or workshop/);
   await pickHouseAndDay(page);
   assert.ok(await page.$eval('#na-panel', (el) => el.scrollWidth - el.clientWidth) <= 1, 'the panel: nothing sideways');
   await shot(page, 'panel-en-360');

@@ -360,7 +360,7 @@ test('server: a send carries each finish mask PDF exactly once, whatever formats
     const together = await s.admin('/api/admin/items/send-batch', 'POST', { pieces: placed.items.map((x) => ({ itemId: x.id, formats: ['pdf-marks', 'tiff'] })), houseId: house.id, channel: 'whatsapp', due: day(4) });
     assert.strictEqual(together.status, 200, together.buf.toString());
     const msg = decodeURIComponent(new URL(together.json.whatsappUrl).searchParams.get('text'));
-    const pieces = msg.split(/\*Piece \d of 2/).slice(1);
+    const pieces = msg.split(/\*Job \d of 2/).slice(1); // (#358: a ticked row is a "job")
     assert.strictEqual(pieces.length, 2, msg);
     assert.strictEqual((pieces[0].match(/Finish mask/g) || []).length, 2, `piece 1: two masks once each\n${pieces[0]}`);
     assert.strictEqual((pieces[1].match(/Finish mask/g) || []).length, 1, `piece 2: the hot foil mask once\n${pieces[1]}`);

@@ -169,6 +169,7 @@ const MESSAGES = {
   materialGone: { en: 'That stock item isn\'t on the list', ar: 'الصنف ده مش موجود في القايمة' },
   badRecipe: { en: 'Each line needs a blank from the list, once', ar: 'كل سطر محتاج خامة سادة من القايمة، مرة واحدة' },
   badPrices: { en: 'Each line needs a product (and a size of it, or every size), once', ar: 'كل سطر محتاج منتج (ومقاس منه أو كل المقاسات)، مرة واحدة' },
+  redoWhere: { en: 'Choose where the problem is.', ar: 'اختار المشكلة في إيه.' }, // (#340 F3 g5)
   jobChargeGone: { en: 'That job isn\'t on the account any more', ar: 'الشغلانة دي مش على الحساب'},
   houseName: { en: 'Enter the printer or workshop name', ar: 'اكتب اسم المطبعة أو الورشة' },
   houseEmail: { en: 'That email address does not look right', ar: 'الإيميل ده مش مظبوط' },
@@ -181,9 +182,9 @@ const MESSAGES = {
   houseNoEmail: { en: 'This printer or workshop has no email address', ar: 'المطبعة/الورشة دي مالهاش إيميل' },
   houseNoWhatsApp: { en: 'This printer or workshop has no WhatsApp number', ar: 'المطبعة/الورشة دي مالهاش رقم واتساب' },
   // (#286: several pieces sent together.)
-  sendManyFew: { en: 'Tick two pieces or more to send them together.', ar: 'علّم قطعتين أو أكتر عشان تبعتهم مع بعض.' },
+  sendManyFew: { en: 'Tick two jobs or more to send them together.', ar: 'علّم شغلانتين أو أكتر عشان تبعتهم مع بعض.' },
   sendManyAway: { en: 'One of these pieces is already at a printer or workshop: send it again on its own.', ar: 'قطعة من دول عند مطبعة أو ورشة فعلًا: ابعتها تاني لوحدها.' },
-  sendManyEmail: { en: 'Several pieces go by WhatsApp for now; by e-mail, send them one at a time.', ar: 'القطع مع بعض بتتبعت على الواتساب دلوقتي؛ على الإيميل ابعتهم واحدة واحدة.' },
+  sendManyEmail: { en: 'Several jobs go by WhatsApp for now; by e-mail, send them one at a time.', ar: 'الشغلانات مع بعض بتتبعت على الواتساب دلوقتي؛ على الإيميل ابعتهم واحدة واحدة.' },
   houseNoFiles: { en: 'Choose at least one file to send', ar: 'اختار ملف واحد على الأقل عشان تبعته' },
   emailOff: { en: 'Email is not set up yet (BREVO_API_KEY and MAIL_FROM in Hostinger). Send by WhatsApp instead.', ar: 'الإيميل لسه مش متظبط (BREVO_API_KEY و MAIL_FROM في Hostinger). ابعت على واتساب بدل كده.' },
   houseEmailFailed: { en: 'The email could not be sent. Try again, or send by WhatsApp.', ar: 'معرفناش نبعت الإيميل. جرّب تاني أو ابعت على واتساب.' },
@@ -464,6 +465,11 @@ const MESSAGES = {
   planPartEmpty: { en: 'Each part needs at least one piece.', ar: 'كل دفعة لازم يكون فيها قطعة واحدة على الأقل.' },
   planSplit: { en: 'The parts must add up to the quantity exactly.', ar: 'مجموع الدفعات لازم يساوي الكمية بالظبط.' },
   planStepMethod: { en: 'One of the steps has a method this product can’t be made with (e.g. embroidery on a mug). Choose one of its own methods.', ar: 'فيه مرحلة نوعها مينفعش مع المنتج ده (زي تطريز على مج). اختار نوع من أنواعه.' },
+  // #340 F3 (part b point 3): a plan of an item with finishes.
+  planPassLeft: { en: '{list} isn\'t in any step. Put it in a step.', ar: '{list} مش في أي مرحلة. حطّه في مرحلة.' },
+  planPrintFirst: { en: 'Printing is the first step.', ar: 'الطباعة لازم تبقى أول مرحلة.' },
+  planPassOrder: { en: 'A step can\'t take a finish that comes before the last step\'s finishes.', ar: 'المرحلة ماينفعش تاخد تشطيب ترتيبه قبل تشطيبات المرحلة اللي قبلها.' },
+  planFinEmpty: { en: 'Choose at least one finish for this step.', ar: 'اختار تشطيب واحد على الأقل للمرحلة دي.' },
   planSteps: { en: 'Each step needs its method and at least one part of the design.', ar: 'كل مرحلة محتاجة نوعها وجزء واحد من التصميم على الأقل.' },
   staffProtected: { en: 'This Management account is protected: it can\'t be changed, turned off or removed from the dashboard.', ar: 'حساب الإدارة ده محمي: ما ينفعش يتعدل أو يتوقف أو يتشال من لوحة التحكم.' },
   houseDue: { en: 'Choose the day the printer or workshop agreed to have it ready.', ar: 'اختار اليوم اللي المطبعة أو الورشة اتفقت إن الشغلانة تبقى جاهزة فيه.' },

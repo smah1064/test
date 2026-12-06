@@ -149,10 +149,11 @@ const T = {
     redoNames: (x) => `📋 Only these names are remade (${x.n} of ${x.of}): ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}.`,
     redoPhotos: (x) => `📷 Only these photos are remade: ${x.list.map((p) => `${p.n} (${[p.size, p.copies > 1 ? `${p.copies} copies` : ''].filter(Boolean).join(', ')})`).join(', ')}.`,
     // (#286: one message for several pieces: the order said once, then each piece.)
-    orderPieces: (o, n) => `*Order:* ${o} · ${n === 1 ? '1 piece' : `${n} pieces`}`,
+    // (#358, the #286 note: in a send, each ticked row is a «شغلانة» / "job".)
+    orderPieces: (o, n) => `*Order:* ${o} · ${n === 1 ? '1 job' : `${n} jobs`}`,
     // (#286 S1: pieces of several orders in one message: the total first, then each order under its own line.)
-    ordersTotal: (p, m) => `*Total:* ${p} pieces from ${m} orders`,
-    pieceOf: (i, n, p) => `*Piece ${i} of ${n}: ${p}*`,
+    ordersTotal: (p, m) => `*Total:* ${p === 1 ? '1 job' : `${p} jobs`} from ${m} orders`,
+    pieceOf: (i, n, p) => `*Job ${i} of ${n}: ${p}*`,
     names: (x) => `📋 Names ${x.from}–${x.to} of ${x.of} (this part only)${x.list.length ? `: ${x.list.join(', ')}${x.more ? ` and ${x.more} more` : ''}` : ''}.`,
   },
   ar: {
@@ -174,9 +175,9 @@ const T = {
     redoWhy: (r) => `المشكلة: ${r}`, redoFree: 'على حسابكم زي ما اتفقنا: من غير حساب جديد.',
     redoNames: (x) => `📋 الأسماء اللي تتعاد بس (${digits(x.n, 'ar')} من ${digits(x.of, 'ar')}): ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}.`,
     redoPhotos: (x) => `📷 الصور اللي تتعاد بس: ${x.list.map((p) => `${digits(p.n, 'ar')} (${[p.size ? digits(p.size, 'ar') : '', p.copies > 1 ? arCopies(p.copies) : ''].filter(Boolean).join('، ')})`).join('، ')}.`,
-    orderPieces: (o, n) => `*الطلب:* ${o}، ${arPieces(n)}`,
-    ordersTotal: (p, m) => `*المجموع:* ${arPieces(p)} من ${m === 2 ? 'طلبين' : m <= 10 ? `${digits(m, 'ar')} طلبات` : `${digits(m, 'ar')} طلب`}`,
-    pieceOf: (i, n, p) => `*القطعة ${digits(i, 'ar')} من ${digits(n, 'ar')}: ${p}*`,
+    orderPieces: (o, n) => `*الطلب:* ${o}، ${arJobs(n)}`,
+    ordersTotal: (p, m) => `*المجموع:* ${arJobs(p)} من ${m === 2 ? 'طلبين' : m <= 10 ? `${digits(m, 'ar')} طلبات` : `${digits(m, 'ar')} طلب`}`,
+    pieceOf: (i, n, p) => `*الشغلانة ${digits(i, 'ar')} من ${digits(n, 'ar')}: ${p}*`,
     names: (x) => `📋 الأسماء ${digits(x.from, 'ar')}–${digits(x.to, 'ar')} من ${digits(x.of, 'ar')} (الدفعة دي بس)${x.list.length ? `: ${x.list.join('، ')}${x.more ? ` و${digits(x.more, 'ar')} كمان` : ''}` : ''}.`,
   },
 };
@@ -237,7 +238,7 @@ const cm = (inches) => Math.round(inches * 2.54 * 10) / 10;
 const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
 /** «قطعة واحدة» «قطعتين» «٣ قطع» … «١١ قطعة». */
 const arCopies = (n) => (n === 1 ? 'نسخة واحدة' : n === 2 ? 'نسختين' : n <= 10 ? `${digits(n, 'ar')} نسخ` : `${digits(n, 'ar')} نسخة`);
-const arPieces = (n) => (n === 1 ? 'قطعة واحدة' : n === 2 ? 'قطعتين' : n <= 10 ? `${digits(n, 'ar')} قطع` : `${digits(n, 'ar')} قطعة`);
+const arJobs = (n) => (n === 1 ? 'شغلانة واحدة' : n === 2 ? 'شغلانتين' : n <= 10 ? `${digits(n, 'ar')} شغلانات` : `${digits(n, 'ar')} شغلانة`);
 const digits = (v, lang) => (lang === 'ar' ? String(v).replace(/\d/g, (d) => ARABIC_DIGITS[d]).replace(/(\S)\.(\S)/g, '$1٫$2') : String(v));
 /** A count with its thousands mark: «١٠٬٠٠٠» / "10,000" (QA #149: the printer read «١٠٠٠٠ نسخة»). */
 const countDigits = (n, lang) => (Number.isInteger(Number(n)) ? digits(Number(n).toLocaleString('en-US').replace(/,/g, lang === 'ar' ? '٬' : ','), lang) : digits(n, lang));
@@ -436,10 +437,14 @@ function jobLines(order, item, design, lang) {
  * edge band and whose foil it is; on the black card, the paper and who brings the card. [] without finishes.
  */
 function finishLines(item, design, lang) {
-  if (!design || !(design.sides || []).some((sd) => sd && sd.process === 'finish')) return [];
+  // (A work plan's step: the whole design, and the step's sides, so the numbers are the item's own; app.js marks it `finStep`.)
+  const fs = design && design.finStep;
+  const full = fs ? fs.full : design;
+  if (!full || !(full.sides || []).some((sd) => sd && sd.process === 'finish')) return [];
+  if (fs && !(design.sides || []).length) return [];
   const per = (item && item.size && Number(item.size.copies)) || 1;
   const cards = per * ((item && Number(item.copies)) || 1);
-  return finishWork.messageLines(design, lang, { digits, card: item && item.blanksOurs ? 'ours' : item && item.blanksOurs === false ? 'theirs' : null, cards });
+  return finishWork.messageLines(full, lang, { digits, card: item && item.blanksOurs ? 'ours' : item && item.blanksOurs === false ? 'theirs' : null, cards, ...(fs ? { step: { sides: fs.sides, last: fs.last } } : {}) });
 }
 
 /**

@@ -84,8 +84,8 @@ test('#286 S1 (replaces R3a) and R3b: two orders ticked go together in one panel
       assert.match(sub, lang === 'ar' ? new RegExp(`طلبين: ${a.number}، ${b.number}`) : new RegExp(`2 orders: ${a.number} · ${b.number}`));
       const heads = await page.$$eval('#na-panel [data-pick-order] h4', (hs) => hs.map((h) => h.textContent.replace(/[⁦-⁩]/g, '').replace(/\s+/g, ' ').trim()));
       assert.strictEqual(heads.length, 2, 'one group per order');
-      assert.match(heads[0], lang === 'ar' ? new RegExp(`^${a.number}، قطعتين`) : new RegExp(`^${a.number} · 2 pieces`));
-      assert.match(heads[1], lang === 'ar' ? new RegExp(`^${b.number}، قطعة واحدة`) : new RegExp(`^${b.number} · 1 piece`));
+      assert.match(heads[0], lang === 'ar' ? new RegExp(`^${a.number}، شغلانتين`) : new RegExp(`^${a.number} · 2 jobs`));
+      assert.match(heads[1], lang === 'ar' ? new RegExp(`^${b.number}، شغلانة واحدة`) : new RegExp(`^${b.number} · 1 job`));
       assert.doesNotMatch(heads.join(' '), /[٠-٩]\s*·|·\s*[٠-٩]/);
       assert.strictEqual(await page.locator('#na-panel .q-pick-row .na-sku').count(), 0, 'no order number on the rows');
       const fh = await page.$$eval('#na-panel .q-pick-files .q-pick-fh', (ps) => ps.map((p) => p.textContent.trim()));
@@ -95,7 +95,7 @@ test('#286 S1 (replaces R3a) and R3b: two orders ticked go together in one panel
       await page.waitForSelector('#na-panel [data-pick-email-one]');
       assert.strictEqual(await page.isDisabled('#na-panel input[data-pick-channel][value="email"]'), true);
       assert.strictEqual(await page.isChecked('#na-panel input[data-pick-channel][value="whatsapp"]'), true);
-      assert.match(await text(page, '#na-panel [data-pick-wa-only]'), lang === 'ar' ? /القطع مع بعض بتتبعت على الواتساب دلوقتي/ : /Several pieces go by WhatsApp for now/);
+      assert.match(await text(page, '#na-panel [data-pick-wa-only]'), lang === 'ar' ? /الشغلانات مع بعض بتتبعت على الواتساب دلوقتي/ : /Several jobs go by WhatsApp for now/);
       const day = new Date(Date.now() + 2 * 864e5).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
       await page.fill('#na-panel [data-pick-due]', day);
       await page.dispatchEvent('#na-panel [data-pick-due]', 'change');

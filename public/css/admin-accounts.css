@@ -259,3 +259,13 @@ details.acc-gone[open] > summary > svg { transform: rotate(180deg); }
 .acc-nohouse { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .acc-nohouse > span:not(.na-tag) { flex: 1 1 240px; }
 .acc-nohouse-tag { white-space: normal; }
+
+/* #340 F3 (part e): an item's finishes under its cost line, in a closed fold: one read-only line per pass. */
+.acc-fin { margin: -4px 0 4px; font-size: 13.5px; }
+.acc-fin > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--ink-2); font-weight: 600; }
+.acc-fin-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.acc-fin-lines li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 8px; align-items: center; }
+.acc-fin-what { min-width: 0; }
+.acc-fin-what small { display: block; color: var(--ink-2); font-weight: 400; }
+.acc-fin-amt { white-space: nowrap; }
+@media (max-width: 560px) { .acc-fin-lines li { grid-template-columns: minmax(0, 1fr) auto; } .acc-fin-lines li .na-tag { grid-column: 1 / -1; justify-self: start; } }

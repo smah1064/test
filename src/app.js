@@ -803,7 +803,7 @@ function planView(item) {
   const copies = item.merge ? item.merge.count : item.kind === 'photoset' && Array.isArray(item.photos) ? item.photos.reduce((n, ph) => n + ph.copies, 0) : item.copies || 1;
   return {
     ...plan,
-    steps: plan.steps.map((st) => ({ ...st, name: dispatch.METHOD_NAMES[st.process] || { en: st.process, ar: st.process } })),
+    steps: plan.steps.map((st) => ({ ...st, name: dispatch.METHOD_NAMES[st.process] || (st.process === 'finish' ? { en: 'Finishes', ar: 'تشطيبات' } : { en: st.process, ar: st.process }) })),
     // (A names list split into parts: each part's own rows, #119.)
     parts: plan.parts.map((pt) => {
       const show = plans.partLines(item, plan, pt.id, copies);
@@ -1552,6 +1552,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     // The customer went on past a print-check warning ("Add to cart anyway"): the shop looks before it is made
     // (owner's decision, 28 Nov: QA #39). Which points: the design's clientChecks, shown on the Review card.
     if (d.checksAccepted) r.push('accepted');
+    // #340 F3 (part c, Management's answer 32): every design with a finish (a black folder always has one) is looked at before it goes
+    // to the maker: where each finish goes and its foil colour. (A pack of 5,000 counts as one piece: «bulk» would never send it.)
+    if (finishWork.passesOf(d).length) r.push('finish');
     // Photo sets are many prints by nature: no check by hand just for the number.
     if (copiesOf(d) >= LARGE_ORDER && d.kind !== 'photoset') r.push('bulk');
     if (sample) r.push('sample');
@@ -7064,12 +7067,28 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       try {
         it.plan = plans.cleanPlan(it, req.body, copiesOf(it));
       } catch (e) {
+        // (#340 F3 b3: the passes left out of every step, named.)
+        if (e.code === 'planPassLeft') throw new HttpError(400, e.code, { list: (e.params.passes || []).map((p) => finishesMod.passName(p)[langOf(req) === 'ar' ? 'ar' : 'en']).join(langOf(req) === 'ar' ? '، ' : ', ') });
         if (e.code) throw new HttpError(400, e.code);
         throw e;
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
   });
+  /**
+   * #340 F3 (part b point 8, part g point 5): where the problem is on an item with finishes, «المشكلة في إيه؟», several at once:
+   * 'print' (not on the black card), each of its passes, 'cut', 'count'. Kept with the remake so the record and the charge can name
+   * the pass. Returns the cleaned list (in that order), or null for an item without finishes; refused when nothing is chosen.
+   */
+  function redoWhereOf(item, raw) {
+    const passes = finishWork.passesOf(item);
+    if (!passes.length) return null;
+    const allowed = [...(finishWork.isBlack(item) ? [] : ['print']), ...passes, 'cut', 'count'];
+    const got = new Set(Array.isArray(raw) ? raw.map(String) : []);
+    const out = allowed.filter((x) => got.has(x));
+    if (!out.length) throw new HttpError(400, 'redoWhere');
+    return out;
+  }
   // A job of a plan back with us, checked: fine (done; the next step of that part can go), or a problem (why; it goes to
   // be sent again). When every job is done the page marks the item finished, as for any job.
   // (#337 Part B: 8 kb, as her report's: `redoPieces` for many lines and a 300-character Arabic reason.)
@@ -7104,6 +7123,11 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           pick = wholePart ? null : c.pieces;
         } else pick = prev;
       }
+      // (#340 F3 b8, checked before anything changes: where the problem is, on an item with finishes; a later step that spoiled the
+      // printed sheets, «من أول مرحلة», reopens every earlier step of the same part.)
+      const where = ok ? null : redoWhereOf(cur.item, b.redoWhere);
+      const stepIx = cur.item.plan.steps.findIndex((x) => x.id === job.step);
+      const fromFirst = Boolean(!ok && where && stepIx > 0 && b.redoScope === 'all');
       const at = new Date().toISOString();
       const trip = { ...job.house, state: ok ? 'done' : 'redo', checkedAt: at, checkedBy: whoName(req), ...(ok ? {} : { reason: why }) };
       houseLog(trip, req, { kind: ok ? 'checkedOk' : 'checkedRedo', ...(ok ? {} : { text: why }) });
@@ -7111,7 +7135,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const riders = (job.house.withJobs || []).map((id) => plans.jobOf(cur.item.plan, id)).filter((j) => j && !j.done && !j.house);
       job.trips = [...(job.trips || []), trip].slice(-10);
       job.house = null;
-      const redo = ok ? null : { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}) };
+      const redo = ok ? null : { at, by: whoName(req), houseId: trip.houseId, houseName: trip.houseName, reason: why, pays, ...(pick ? { pieces: pick, src: 'check' } : {}), ...(where ? { where } : {}), ...(fromFirst ? { scope: 'all' } : {}) };
       if (ok) {
         job.done = true;
         job.doneAt = at;
@@ -7124,6 +7148,15 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
           r.done = true;
           r.doneAt = at;
         } else r.redos = [...(r.redos || []), { ...redo, with: job.id }].slice(-10);
+      }
+      if (fromFirst) {
+        for (const st of cur.item.plan.steps.slice(0, stepIx)) {
+          const e = plans.jobOf(cur.item.plan, `${st.id}:${job.part}`);
+          if (!e) continue;
+          e.done = false;
+          delete e.doneAt;
+          e.redos = [...(e.redos || []), { ...redo, from: job.id }].slice(-10);
+        }
       }
     });
     res.json(adminItem(cur.order, cur.item, cur.order.items.indexOf(cur.item)));
@@ -7205,7 +7238,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
             blanksOurs: Boolean(view.blanksOurs),
             ...(order.cancelled ? { cancelled: true } : {}),
             // (One job of a plan: which step of how many, its method, and its part.)
-            ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || null, part: job.part, parts: plan.parts.length, ...(riders.length ? { with: riders.map((r) => { const rs = plan.steps.find((x) => x.id === r.step); return { n: plan.steps.indexOf(rs) + 1, process: rs.process, name: dispatch.METHOD_NAMES[rs.process] || null }; }) } : {}) } } : {}),
+            ...(job ? { jobId: job.id, stage: { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, process: step.process, name: dispatch.METHOD_NAMES[step.process] || (step.process === 'finish' ? { en: 'Finishes', ar: 'تشطيبات' } : null), part: job.part, parts: plan.parts.length, ...(riders.length ? { with: riders.map((r) => { const rs = plan.steps.find((x) => x.id === r.step); return { n: plan.steps.indexOf(rs) + 1, process: rs.process, name: dispatch.METHOD_NAMES[rs.process] || null }; }) } : {}) } } : {}),
             ...(charge ? { cost: { amount: charge.amount, priced: charge.priced } } : {}),
             ...((w) => (w ? { countWait: { who: w.who } } : {}))(h.state === 'back' && cWaits.get(`${item.id}|${job ? job.id : ''}`)),
             ...((g) => (g ? { countGap: g } : {}))(h.state === 'back' && cGaps.get(`${item.id}|${job ? job.id : ''}`)),
@@ -11060,6 +11093,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const reasonGiven = Boolean(String((req.body || {}).redoReason || '').trim());
       const listNow = status === 'queued' && reasonGiven && it.merge ? listRows(it) : null;
       const tk = status === 'queued' && reasonGiven ? remakeTicks.kindOf(it, listNow ? listNow.length : undefined) : null;
+      // (#340 F3 g5, checked before anything changes: where the problem is, on an item with finishes back from its maker.)
+      const redoWhere = status === 'queued' && it.house && it.house.state === 'back' && reasonGiven ? redoWhereOf(it, (req.body || {}).redoWhere) : null;
       if (status === 'queued' && reasonGiven) {
         const rawPick = (req.body || {}).redoPieces;
         const atCheck = Boolean(it.house && it.house.state === 'back');
@@ -11153,7 +11188,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         // charged as usual.
         const pays = (req.body || {}).redoPays === 'us' ? 'us' : 'house';
         if (pays === 'us' && req.adminWho && req.adminWho.role !== 'owner') throw new HttpError(403, 'ownerOnly');
-        it.redo = { ...(redoPick ? { pieces: redoPick } : {}), ...(redoTicks || {}), src: 'check', at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays };
+        const where = redoWhere; // (#340 F3 g5: where the problem is, on an item with finishes; checked above)
+        it.redo = { ...(redoPick ? { pieces: redoPick } : {}), ...(redoTicks || {}), src: 'check', at: new Date().toISOString(), by: (req.adminWho && (req.adminWho.shown || req.adminWho.name)) || 'owner', houseName: it.house.houseName || null, ...(it.house.houseId ? { houseId: it.house.houseId } : {}), reason: why, pays, ...(where ? { where } : {}) };
         it.redos = [...(it.redos || []), it.redo].slice(-10);
         redone = it.redo;
       } else if (status === 'queued' && ['printed', 'shipped'].includes(prevStatus) && String((req.body || {}).redoReason || '').trim()) {
@@ -11573,7 +11609,9 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const target = store.designFile(designId, `fold-sheet-v${stamp}.pdf`);
       if (!fs.existsSync(target)) {
         const panels = {};
-        for (const sd of design.sides) {
+        // (#340 F3 a2: a black folder has nothing printed: its flat piece is the cutting and folding guide, lines only.)
+        if (!finishWork.isBlack(design)) for (const sd of design.sides) {
+          if (finishesMod.isFinishSide(sd)) continue;
           const file = store.designFile(designId, `${sd.id}-print.png`);
           if (fs.existsSync(file)) panels[sd.id] = fs.readFileSync(file);
         }
@@ -11925,7 +11963,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
   });
   const reportFor = (req) => {
     const d = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : null);
-    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, from: d(req.query.from), to: d(req.query.to) });
+    return accounting.report({ orders: store.listOrders(), costs: store.db.costs, expenses: store.db.expenses, settings: store.db.accountSettings, jobCharges: store.db.jobCharges, stockMoves: store.db.stockMoves, stockLots: store.db.stockLots, materials: store.db.materials, recipes: store.db.recipes, cashMoves: store.db.cashMoves, houses: store.db.printHouses, from: d(req.query.from), to: d(req.query.to) });
   };
   // ---------- «الإحصائيات» (Management's approved picture, 30 Nov): totals, four lists, every product, one product ----------
   // Money from the Accounts report (the same as «الحسابات»), counts and problems from the orders. Amounts are hidden from
@@ -12655,6 +12693,24 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     res.locals.summary = enAr(`Price list of ${h.name}: ${prices.length} lines`, `قايمة أسعار ${h.name}: ${prices.length} سطر`);
     res.json({ prices });
   });
+  // (#340 F3, part d: the maker's finish prices, a second list beside its price list; letterheads and folders, their packs.)
+  const finishPriceProducts = () => priceProducts().filter((p) => finishesMod.config(p.id));
+  const finishKindsAll = ['spotuv', 'raisedgloss', 'raisedfoil', 'hotfoil'];
+  const foilsOfKind = (kind) => (kind === 'hotfoil' ? [...finishesMod.FOILS, 'white'] : kind === 'raisedfoil' ? finishesMod.FOILS : []);
+  app.get('/api/admin/houses/:id/finish-prices', requireAdmin, (req, res) => {
+    const h = findHouse(req.params.id);
+    if (!h) throw new HttpError(404, 'houseNotFound');
+    res.json({ on: finishesOn, house: { id: h.id, name: h.name }, prices: (store.db.houseFinishPrices || {})[h.id] || [], products: finishPriceProducts().map((p) => ({ id: p.id, name: p.name, sizes: (p.sizes || []).filter((z) => (Number(z.copies) || 0) >= finishesMod.MIN).map((z) => ({ id: z.id, label: z.label || z.name || { en: z.id, ar: z.id } })) })), kinds: finishKindsAll.map((k) => ({ kind: k, colours: foilsOfKind(k) })) });
+  });
+  app.put('/api/admin/houses/:id/finish-prices', requireAdmin, express.json({ limit: '64kb' }), (req, res) => {
+    const h = findHouse(req.params.id);
+    if (!h) throw new HttpError(404, 'houseNotFound');
+    const { prices, error } = finance.cleanFinishPrices((req.body || {}).prices, { products: finishPriceProducts(), finishKinds: finishKindsAll, foils: foilsOfKind });
+    if (error) throw new HttpError(400, error);
+    store.mutate((db) => { db.houseFinishPrices = { ...(db.houseFinishPrices || {}), [h.id]: prices }; });
+    res.locals.summary = enAr(`Finish prices of ${h.name}: ${prices.length} lines`, `أسعار تشطيبات ${h.name}: ${prices.length} سطر`);
+    res.json({ prices });
+  });
   /** A job's cost put right when it comes back (or set when the house had no price for it). */
   const jobChargeAmount = (req) => {
     const amount = finance.amountOf((req.body || {}).amount, { min: 0, max: 1e7 });
@@ -12664,15 +12720,34 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     return { amount, charge: c };
   };
   const jobChargeSaid = (out) => enAr(`Job ${out.orderNo ? `#${out.orderNo}` : ''} at ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'en')}`, `شغل ${out.orderNo ? `\u2066#${out.orderNo}\u2069` : ''} في ${(findHouse(out.houseId) || {}).name || ''}: ${moneyIn(out.amount, 'ar')}`);
+  /**
+   * #340 F3 (part e point 2): a charge with finishes is one charge with lines: the printing (the cutting and folding on a black card),
+   * then one line per pass. `lines: { print, finishes: { [pass]: amount } }` sets each of them; the charge's amount is their sum.
+   * Returns null when no lines were sent (the one amount, as before).
+   */
+  const jobChargeLines = (req) => {
+    const b = req.body || {};
+    if (!b.lines || typeof b.lines !== 'object') return null;
+    const c = (store.db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
+    if (!c) throw new HttpError(404, 'jobChargeGone');
+    if (!Array.isArray(c.finishes) || !c.finishes.length) throw new HttpError(400, 'badAmount');
+    const one = (v) => { const n = finance.amountOf(v, { min: 0, max: 1e7 }); if (n === undefined) throw new HttpError(400, 'badAmount'); return n; };
+    const print = one(b.lines.print);
+    const got = b.lines.finishes && typeof b.lines.finishes === 'object' ? b.lines.finishes : {};
+    const finishes = c.finishes.map((l) => ({ ...l, amount: one(got[l.pass]), priced: true }));
+    return { print, finishes, amount: finance.round2(print + finishes.reduce((n, l) => n + l.amount, 0)) };
+  };
   const saveJobCharge = (req) => {
     const b = req.body || {};
-    const { amount } = jobChargeAmount(req);
+    const lines = jobChargeLines(req);
+    const { amount } = lines ? { amount: lines.amount } : jobChargeAmount(req);
     const note = String(b.note || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 200);
     return store.mutate((db) => {
       const c = (db.jobCharges || []).find((x) => x.id === req.params.id && !x.void);
       if (!c) throw new HttpError(404, 'jobChargeGone');
       c.was = c.was == null ? c.amount : c.was;
       Object.assign(c, { amount, priced: true, editedAt: new Date().toISOString(), editedBy: whoName(req) });
+      if (lines) Object.assign(c, { printAmount: lines.print, finishes: lines.finishes }); // (#340 F3 e2: the lines, their sum above)
       require('./wh-control').settleHouseCost(db, c.itemId); // wh: #267, a made piece back from a customer that took the estimate takes the real charge
       // (A note sent empty clears it.)
       if ('note' in b) { if (note) c.note = note; else delete c.note; }
@@ -12965,9 +13040,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // Archived products only while a house is still set for them.
       products: adminProductList(new Set([...Object.keys(productHouses()), ...Object.keys(lists)])).map((p) => {
         const full = getProduct(p.id);
-        return { ...p, kinds: printers.kindsOf(full), photo: full ? productPhoto(full) : null, sku: full ? (skus.numbersOf(store.db, full) || {}).n || null : null };
+        return { ...p, kinds: printers.kindsOf(full, { finishes: finishesOn }), photo: full ? productPhoto(full) : null, sku: full ? (skus.numbersOf(store.db, full) || {}).n || null : null };
       }),
-      kindNames: Object.fromEntries(finance.HOUSE_PROCESSES.map((k) => [k, dispatch.METHOD_NAMES[k] || { en: k, ar: k }])),
+      kindNames: Object.fromEntries([...finance.HOUSE_PROCESSES.map((k) => [k, dispatch.METHOD_NAMES[k] || { en: k, ar: k }]), ...(finishesOn ? finishesMod.KINDS.map((k) => [k, finishesMod.KIND_NAMES[k]]) : [])]),
+      finishKinds: finishesOn ? finishesMod.KINDS : [], // (#340 F3 b4: shown under their own «تشطيبات» label)
       categories: CATEGORIES,
       email: notify.emailReady(),
     });
@@ -12977,7 +13053,7 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const product = getProduct(req.params.productId);
     if (!product) throw new HttpError(400, 'unknownProduct');
     printersOnce();
-    const { list, error } = printers.clean((req.body || {}).printers, product, new Set(houses().map((h) => h.id)));
+    const { list, error } = printers.clean((req.body || {}).printers, product, new Set(houses().map((h) => h.id)), { finishes: finishesOn });
     if (error) throw new HttpError(400, error);
     store.mutate((db) => {
       db.productPrinters ||= {};
@@ -13008,8 +13084,8 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       for (const p of list) {
         const cur = (db.productPrinters[p.id] || []).filter((x) => x.houseId !== houseId);
         if (add) {
-          const own = printers.kindsOf(p);
-          const want = Array.isArray(add.kinds) && add.kinds.length ? add.kinds.map((k) => String(k).toLowerCase()).filter((k) => own.includes(k)) : own;
+          const own = printers.kindsOf(p, { finishes: finishesOn });
+          const want = Array.isArray(add.kinds) && add.kinds.length ? add.kinds.map((k) => String(k).toLowerCase()).filter((k) => own.includes(k)) : printers.kindsOf(p); // (none ticked: its own ways of making it, never a finish)
           if (!want.length) { skipped.push(p.id); if (cur.length) db.productPrinters[p.id] = [...(db.productPrinters[p.id] || [])]; continue; }
           db.productPrinters[p.id] = [...cur, { houseId, kinds: want }];
         } else if (cur.length) db.productPrinters[p.id] = cur;
@@ -13034,13 +13110,23 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
     const job = plan && req.query.job ? plan.jobs.find((j) => j.id === req.query.job) : null;
     if (req.query.job && !job) throw new HttpError(404, 'jobNotFound');
     const step = job ? plan.steps.find((x) => x.id === job.step) : null;
-    const kinds = step ? [step.process] : dispatch.processesOf(item);
+    // (#340 F3, part a point 4: an item with finishes goes to a maker that does all of its work: the printing (none on the black
+    // card) and each of its finishes, per finish, never per foil colour.)
+    const finKinds = [...new Set(finishWork.passesOf(item).map((p) => (finishesMod.parsePass(p) || {}).kind).filter(Boolean))];
+    // (A plan's step: its method (none for a «تشطيبات» step) and the kinds of the passes it carries.)
+    const stepKinds = step ? [...new Set((step.sides || []).map((id) => (finishesMod.parseLayerId(id) || {}).pass).filter(Boolean).map((p) => (finishesMod.parsePass(p) || {}).kind).filter(Boolean))] : [];
+    const kinds = step ? [...(step.process === 'finish' ? [] : [step.process]), ...stepKinds] : [...(finKinds.length && finishWork.isBlack(item) ? [] : dispatch.processesOf(item)), ...finKinds];
     const can = printers.forKinds(store.db, item.productId, kinds);
     const rec = houseRecords();
     const choices = can.map((x) => ({ x, h: findHouse(x.houseId) })).filter((c) => c.h).map(({ x, h }) => {
       const r = rec[h.id] || {};
       const cost = jobListCost(item, h.id, plan, job, step);
-      return { id: h.id, name: h.name, price: cost.priced ? cost.amount : null, ...(cost.unit ? { unitPrice: cost.unit, pieces: cost.pieces } : {}), out: r.out || 0, onTime: r.timed ? Math.round((r.onTime / r.timed) * 100) : null, timed: r.timed || 0, lastAt: r.lastAt || null, kinds: x.kinds || [] };
+      // (#340 F3, part a point 4: an item with finishes: printing + finishes, the passes with no price in its list, the days its
+      // finish prices add; the sum stands for the card's price.)
+      const fin = finishWork.passesOf(item).length ? finishCharge(item, h.id, step) : null;
+      const finOnly = fin && finishOnlySend(item, step);
+      const priceNow = fin ? ((finOnly || cost.priced) ? finance.round2((finOnly ? 0 : cost.amount) + fin.total) : null) : cost.priced ? cost.amount : null;
+      return { id: h.id, name: h.name, price: priceNow, ...(cost.unit && !fin ? { unitPrice: cost.unit, pieces: cost.pieces } : {}), ...(fin ? { fin: { cost: { print: finOnly ? null : cost.priced ? cost.amount : null, finishes: fin.total }, missing: fin.missing, days: fin.days } } : {}), out: r.out || 0, onTime: r.timed ? Math.round((r.onTime / r.timed) * 100) : null, timed: r.timed || 0, lastAt: r.lastAt || null, kinds: x.kinds || [] }; // (fin.cost: hidden from roles that see no amounts)
     });
     const others = printers.listOf(store.db, item.productId).filter((x) => !can.includes(x)).map((x) => ({ id: x.houseId, name: (findHouse(x.houseId) || {}).name || '', kinds: x.kinds })).filter((x) => x.name);
     res.json({ kinds, choices, others, orderNumber: order.number });
@@ -13248,7 +13334,10 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       // (Its own lines' product codes, #136.)
       if (item.quantities && item.quantities.length) { delete view.skuLines; Object.assign(view, partSkus(item, lines)); }
       msgDesign = { ...design, sides: design.sides.filter((sd) => step.sides.includes(sd.id)) };
-      stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || {})[lang] || step.process };
+      // (#340 F3: a step of an item with finishes: its message numbers its work in the whole item's order, as its files are named.
+      // Not enumerable: the stage is kept with the send, the design is not.)
+      if (finishWork.passesOf(design).length) Object.defineProperty(msgDesign, 'finStep', { value: { sides: step.sides, last: plan.steps.indexOf(step) === plan.steps.length - 1, full: design } });
+      stage = { n: plan.steps.indexOf(step) + 1, of: plan.steps.length, part: plan.parts.length > 1 ? plans.partName(job.part, lang) : null, method: (dispatch.METHOD_NAMES[step.process] || (step.process === 'finish' ? { en: 'Finishes', ar: 'تشطيبات' } : {}))[lang] || step.process };
       if (rows) {
         const list = readMergeList(design);
         const vc = design.merge.variantCols || {};
@@ -13311,15 +13400,42 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
         const { amount: listAmount, price, sides, pieces } = jobListCost(cutNow || item, house.id, plan, job, step);
         // (QA #326: an item of several sizes names none here, never its first line's size as if all were that size.)
         const size = new Set((item.quantities || []).map((l) => l && l.size && l.size.id)).size > 1 ? null : item.size && (item.size.id || item.size);
+        // (#340 F3, part d: each finish of this send priced from the maker's finish list, one line per pass; a pass with no
+        // price there goes at 0 until set, as any job without a price.)
+        const fin = finishCharge(item, house.id, step);
         charges.push({
           id: crypto.randomUUID(), partyId: `h-${house.id}`, houseId: house.id, itemId: item.id, orderId: order.id, orderNo: order.number,
-          date: finance.dayOf(record.at), amount: redoSame ? 0 : listAmount, priced: redoSame || Boolean(price),
+          date: finance.dayOf(record.at), amount: redoSame ? 0 : finance.round2(listAmount + fin.total), priced: redoSame || ((finishOnlySend(item, step) || Boolean(price)) && !fin.missing.length),
+          ...(fin.lines.length ? { finishes: redoSame ? fin.lines.map((l) => ({ ...l, amount: 0 })) : fin.lines, printAmount: redoSame ? 0 : listAmount, ...(finishOnlySend(item, step) ? { finOnly: true } : {}) } : {}), // (#340 F3 e4: a remake at the maker's cost: every line at 0)
           // (The size's name, «٣٢ صفحة × ١٠٠ نسخة», not its id «32-100»: QA #154.)
           text: `${(item.productName && (item.productName.ar || item.productName.en)) || item.productId}${size ? ` ${(item.size.label && (item.size.label.ar || item.size.label.en)) || size}` : ''}`, productId: item.productId, sides, pieces,
           ...(redoSame ? { redo: true } : {}), ...(job ? { jobId: job.id, process: step.process, part: job.part } : {}), ...(c.lead ? { withJob: c.lead } : {}), createdAt: record.at, by: req.adminWho ? req.adminWho.id : null, byName: whoName(req),
         });
       }
     }
+  }
+  /**
+   * #340 F3 (part d): the finishes a send makes, priced from the maker's finish list per pass, for every pack line of the item:
+   * { lines: [{ pass, amount, priced }], total, missing: [pass] }. A step of a work plan: its own passes only.
+   */
+  /** A send with nothing printed: the black card, or a work plan's step with finish layers only. */
+  const finishOnlySend = (item, step) => (step ? step.sides.every((id) => finishesMod.isFinishId(id)) : finishWork.isBlack(item));
+  function finishCharge(item, houseId, step) {
+    const passes = finishWork.passesOf(item).filter((p) => !step || step.sides.some((id) => { const l = finishesMod.parseLayerId(id); return l && l.pass === p; }));
+    const packLines = Array.isArray(item.quantities) && item.quantities.length ? item.quantities : [{ size: item.size, qty: item.copies || 1 }];
+    const lines = passes.map((pass) => {
+      let amount = 0;
+      let priced = true;
+      let days = 0;
+      for (const l of packLines) {
+        const got = finance.finishPriceFor(store.db, houseId, { productId: item.productId, sizeId: l.size && (l.size.id || l.size) }, pass);
+        if (!got) { priced = false; continue; }
+        amount += got.amount * (Number(l.qty) || 1);
+        days = Math.max(days, got.days || 0);
+      }
+      return { pass, amount: finance.round2(amount), priced, ...(days ? { days } : {}) };
+    });
+    return { lines: lines.map(({ days, ...l }) => l), total: finance.round2(lines.reduce((n, l) => n + l.amount, 0)), missing: lines.filter((l) => !l.priced).map((l) => l.pass), days: lines.reduce((n, l) => Math.max(n, l.days || 0), 0) };
   }
   /**
    * #373 (Management, 6 Dec 2026): the next steps of a job's part sent with it to the same place, done there and back with
@@ -13487,11 +13603,12 @@ function createApp({ dataDir, adminPassword, limits = {}, cleanupEvery = 6 * 360
       const sentOrders = [...new Set(made.map((m) => m.order.number))];
       // (#286 S1: several orders named in «سجل النشاط»; one order: today's line, unchanged.)
       const arNum = (v) => String(v).replace(/\d/g, (d) => '٠١٢٣٤٥٦٧٨٩'[d]);
-      const arPcs = (k) => (k === 2 ? 'قطعتين' : k <= 10 ? `${arNum(k)} قطع` : `${arNum(k)} قطعة`);
+      // (#358, the #286 note: a ticked row is a «شغلانة» / "job".)
+      const arPcs = (k) => (k === 1 ? 'شغلانة واحدة' : k === 2 ? 'شغلانتين' : k <= 10 ? `${arNum(k)} شغلانات` : `${arNum(k)} شغلانة`);
       const arOrd = (k) => (k === 2 ? 'طلبين' : k <= 10 ? `${arNum(k)} طلبات` : `${arNum(k)} طلب`);
       res.locals.summary = sentOrders.length > 1
-        ? enAr(`${made.length} pieces of ${sentOrders.length} orders (${sentOrders.map((x) => `#${x}`).join(', ')}) sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من ${arOrd(sentOrders.length)} (${sentOrders.map((x) => `#${x}`).join('، ')}) إلى ${house.name}`)
-        : enAr(`${made.length} pieces of order #${order.number} sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من الطلب #${order.number} إلى ${house.name}`);
+        ? enAr(`${made.length} jobs of ${sentOrders.length} orders (${sentOrders.map((x) => `#${x}`).join(', ')}) sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من ${arOrd(sentOrders.length)} (${sentOrders.map((x) => `#${x}`).join('، ')}) إلى ${house.name}`)
+        : enAr(`${made.length} jobs of order #${order.number} sent to ${house.name}`, `اتبعت ${arPcs(made.length)} من الطلب #${order.number} إلى ${house.name}`);
       res.json({
         ...result, sends: records, pieces: made.length, house: { id: house.id, name: house.name }, due,
         items: made.map((m) => adminItem(m.order, m.item, m.order.items.indexOf(m.item))),

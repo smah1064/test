@@ -36,6 +36,7 @@ const money = (v, { min = 0, max = 1e7 } = {}) => {
 // ---------- Prices ----------
 // Shared with the admin's price screens (they warn about the same packs before saving).
 const packPrices = require('../public/js/pack-prices.js');
+const finishWork = require('./finish-work'); // (#340 F3 e: an item's passes, for its cost box)
 let defaults = null;
 /** Remember the built-in prices; give each product its own size objects so prices can differ. */
 function initPricing(products, extraSideDefault) {
@@ -384,7 +385,7 @@ const IN_ORDERS = new Set(['blanks', 'materials', 'printing', 'shipping']);
 const OLD_CATEGORY = { materials: 'blanks' };
 /** Where a stock item's used cost goes in an item's cost: its blank (a blank, or an old ready-made piece), or its own part. */
 const PART_OF = { blank: 'blank', ready: 'blank', supply: 'supply', packaging: 'packaging' };
-function report({ orders, costs, expenses, settings, from, to, jobCharges, stockMoves, stockLots, cashMoves, stockNotes, materials, recipes }) {
+function report({ orders, costs, expenses, settings, from, to, jobCharges, stockMoves, stockLots, cashMoves, stockNotes, materials, recipes, houses }) {
   // (D-73: each stock item's kind, as the warehouse reads it. Without the stock items given, every use is the piece's
   // blank, as before.)
   const mats = new Map((materials || []).map((m) => [m.id, m]));
@@ -433,6 +434,28 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
     houseCost.set(c.itemId, h);
   }
   const houseTotal = (id) => { const h = houseCost.get(id); return h ? round2(h.whole + h.print + h.emb + h.againWhole + h.againPrint + h.againEmb) : 0; };
+  // #340 F3 (part e point 1): an item's finishes in its cost box, one line per pass of each charge (the remade trip's under the
+  // first's): its maker, its amount, whether it has a price, a remake at the maker's cost (0) or at ours. The sum of the priced ones
+  // is the « + تشطيبات» part of the item's cost.
+  const houseName = (id) => ((houses || []).find((h) => h && h.id === id) || {}).name || '';
+  const finLines = new Map();
+  for (const c of jobCharges || []) {
+    if (c.void || !Array.isArray(c.finishes) || !c.finishes.length) continue;
+    const us = remakeCharge(itemsById.get(c.itemId), c) && Number(c.amount) > 0;
+    const list = finLines.get(c.itemId) || { lines: [], sum: 0, finOnly: false };
+    for (const l of c.finishes) {
+      list.lines.push({ pass: l.pass, amount: round2(Number(l.amount) || 0), priced: l.priced !== false, house: houseName(c.houseId), ...(c.redo ? { redo: true } : {}), ...(us ? { redoUs: true } : {}) });
+      if (l.priced !== false && c.priced) list.sum = round2(list.sum + (Number(l.amount) || 0));
+    }
+    if (c.finOnly) list.finOnly = true;
+    finLines.set(c.itemId, list);
+  }
+  const finishRow = (it) => {
+    const got = finLines.get(it.id);
+    if (got) return { finishes: got.lines, finishSum: got.sum, ...(got.finOnly ? { finOnly: true } : {}) };
+    const n = finishWork.passesOf(it).length;
+    return n ? { finishes: [], finishCount: n } : {};
+  };
   /**
    * ni: «اتعمل ومفيش حساب للمطبعة/الورشة» (Management, 3 Dec 2026, #240; docs/no-inhouse/plan.md §3.3 point 3): an item
    * done or shipped with no priced job at a printer or workshop. Every made piece is made there now, so its cost is
@@ -499,7 +522,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
         giftList.push({ number: o.number, createdAt: o.createdAt, customer: (o.customer && o.customer.name) || '', what: it.productName, qty, cost: round2(c.total), ...(noCost ? { noCost: true } : {}) });
         const flag = noHouseCharge(it);
         if (flag) t.noHouseCharge += 1;
-        return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: 0, status: it.status, cost: c.total, costSource: c.source, gift: true, costParts: c.source === 'actual' ? null : partsOf(c), ...(flag ? { noHouseCharge: true } : {}) };
+        return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: 0, status: it.status, cost: c.total, costSource: c.source, gift: true, costParts: c.source === 'actual' ? null : partsOf(c), ...(flag ? { noHouseCharge: true } : {}), ...finishRow(it) };
       }
       // (Costed fully from stock and a printing house's charge: nothing typed is needed. Review, 29 Nov.)
       if (c.source !== 'actual' && c.source !== 'real' && !c.set) t.missingCosts++;
@@ -513,7 +536,7 @@ function report({ orders, costs, expenses, settings, from, to, jobCharges, stock
       byProduct.set(pk, p);
       const flag = noHouseCharge(it);
       if (flag) t.noHouseCharge += 1;
-      return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: it.price, status: it.status, cost: c.total, costSource: c.source, costParts: c.source === 'actual' ? null : partsOf(c), ...(flag ? { noHouseCharge: true } : {}) };
+      return { id: it.id, productId: it.productId, productName: it.productName, size: it.size, sides: (it.sides || []).length, price: it.price, status: it.status, cost: c.total, costSource: c.source, costParts: c.source === 'actual' ? null : partsOf(c), ...(flag ? { noHouseCharge: true } : {}), ...finishRow(it) };
     });
     // Plain extras given with it: what their stock cost.
     for (const ex of o.extras || []) {

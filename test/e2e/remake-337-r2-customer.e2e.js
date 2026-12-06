@@ -114,6 +114,10 @@ test('her names (Arabic, 360 px): the search, «اعرض ١٠ كمان», «كل
   const itemId = S.a.items[0].id;
   await page.click(`[data-help-new][data-item="${itemId}"]`);
   await page.waitForSelector('dialog.help-sheet[open] [data-ap-kind="names"] .ap-tick');
+  // (#382: the item's line counts names, «٦٠ اسم», as the order page says it, never «٦٠ قطعة».)
+  const pickLine = await page.innerText('dialog.help-sheet[open] .help-pick-item');
+  assert.match(pickLine, /٦٠ اسم/);
+  assert.doesNotMatch(pickLine, /قطعة/);
   const f = field(page);
   assert.strictEqual(await f.locator('legend').textContent(), 'أنهي أسماء فيها المشكلة؟');
   assert.strictEqual(await f.locator('.ap-hint').count(), 0, 'no hint line on her form');

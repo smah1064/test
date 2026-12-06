@@ -1209,8 +1209,110 @@ window.AdminFinance = (() => {
       ${table}
     </div>`;
   }
+  // ---------- #340 F3, part d: «أسعار التشطيبات», a maker's price per finish (Management's answer 33) ----------
+  const FIN_KINDS = ['spotuv', 'raisedgloss', 'raisedfoil', 'hotfoil'];
+  const FOIL_ORDER = ['gold', 'silver', 'rosegold', 'holo', 'glitter', 'white'];
+  const fpKey = (x) => `${x.productId}|${x.sizeId}|${x.kind}|${x.colour || '*'}`;
+  const fpProduct = (id) => ((S.finPrices && S.finPrices.products) || []).find((x) => x.id === id) || null;
+  const fpPack = (productId, sizeId) => { const z = ((fpProduct(productId) || {}).sizes || []).find((x) => x.id === sizeId); return z ? P().tr(z.label) : String(sizeId); };
+  const fpGroupName = (g) => t('fin.fp.group', { product: P().tr((fpProduct(g.split('|')[0]) || {}).name || g.split('|')[0]), pack: fpPack(g.split('|')[0], g.split('|')[1]) });
+  const fpKindName = (k) => t(`fin.hp.m.${k}`);
+  const fpColour = (c) => (c ? t(`fin.fp.foil.${c}`) : t('fin.fp.anyColourShort'));
+  /** The card: chips by product and pack (one on at a time), and in it one line per finish and colour, in the order of work. */
+  function finishPricesHtml() {
+    const F = S.finPrices;
+    if (!F || !F.on) return '';
+    const list = F.prices || [];
+    const groups = [...new Set(list.map((x) => `${x.productId}|${x.sizeId}`))];
+    if (!groups.includes(S.fpGroup)) S.fpGroup = groups[0] || '';
+    const rows = list.filter((x) => `${x.productId}|${x.sizeId}` === S.fpGroup)
+      .sort((a, b) => FIN_KINDS.indexOf(a.kind) - FIN_KINDS.indexOf(b.kind) || (a.colour ? FOIL_ORDER.indexOf(a.colour) + 1 : 0) - (b.colour ? FOIL_ORDER.indexOf(b.colour) + 1 : 0));
+    const c = (k) => esc(t(`fin.fp.c.${k}`));
+    const chips = groups.length > 1 ? `<div class="na-chips fin-fp-chips" role="radiogroup" aria-label="${esc(t('fin.fp.groups.aria'))}">${groups.map((g) => `<button type="button" class="na-chip${g === S.fpGroup ? ' on' : ''}" role="radio" aria-checked="${g === S.fpGroup}" data-fin="fprice-group" data-key="${esc(g)}">${esc(fpGroupName(g))}</button>`).join('')}</div>` : groups.length ? `<p class="small" style="margin:0 0 6px"><b>${esc(fpGroupName(groups[0]))}</b></p>` : '';
+    const table = rows.length ? `<table class="fin-table fin-prices" data-fin-fprices>
+        <thead><tr><th>${c('finish')}</th><th>${esc(t('fin.fp.foil.colour'))}</th><th>${c('price')}</th><th>${c('days')}</th></tr></thead>
+        <tbody>${rows.map((x) => `<tr data-fin-fprice="${esc(fpKey(x))}">
+          <td><button type="button" class="fin-link" data-fin="fprice" data-key="${esc(fpKey(x))}">${esc(fpKindName(x.kind))}</button></td>
+          <td>${['raisedfoil', 'hotfoil'].includes(x.kind) ? esc(fpColour(x.colour)) : '—'}</td>
+          <td data-l="${c('price')}">${esc(money(x.amount))}</td>
+          <td data-l="${c('days')}">${x.days ? esc(P().num(x.days)) : '—'}</td></tr>`).join('')}</tbody></table>`
+      : `<p class="muted fin-allpaid" data-fin-nofprices>${esc(t('fin.fp.none'))}</p>`;
+    return `<div class="na-card fin-prices-card" data-fin-finish-prices>
+      <div class="fin-st-head"><h2 class="na-h2">${esc(t('fin.fp.title'))}</h2><button type="button" class="btn btn-sm" data-fin="fprice-new">${I('plus')}${esc(t('fin.fp.new'))}</button></div>
+      <p class="muted small fin-card-note">${esc(t('fin.fp.note'))}</p>
+      ${chips}${table}
+    </div>`;
+  }
+  /** The form: product and pack, finish, foil colour (raised and hot foil only; white for hot foil only), price for the pack, days. */
+  async function finishPriceDialog(key) {
+    const a = S.account;
+    const F = S.finPrices;
+    if (!a || a.party.kind !== 'house' || a.party.gone || !F) return;
+    const p = a.party;
+    const list = F.prices || [];
+    const line = key ? list.find((x) => fpKey(x) === key) : null;
+    if (key && !line) return;
+    const packs = (F.products || []).flatMap((x) => (x.sizes || []).map((z) => ({ v: `${x.id}|${z.id}`, label: t('fin.fp.group', { product: P().tr(x.name), pack: P().tr(z.label) }) })));
+    const coloursOf = (kind) => (kind === 'hotfoil' ? FOIL_ORDER : kind === 'raisedfoil' ? FOIL_ORDER.filter((c) => c !== 'white') : []);
+    const colourOptions = (kind) => [{ v: '', label: t('fin.fp.anyColour') }, ...coloursOf(kind).map((c) => ({ v: c, label: t(`fin.fp.foil.${c}`) }))];
+    const optHtml = (opts, value) => opts.map((x) => `<option value="${esc(x.v)}"${String(x.v) === String(value || '') ? ' selected' : ''}>${esc(x.label)}</option>`).join('');
+    let shownKind = line ? line.kind : '';
+    const r = await modal({
+      title: line ? `${fpKindName(line.kind)}${line.colour ? ` ${fpColour(line.colour)}` : ''}` : t('fin.fp.new'),
+      fields: [
+        { key: 'pack', label: t('fin.fp.pack'), type: 'select', value: line ? `${line.productId}|${line.sizeId}` : S.fpGroup || '', options: [{ v: '', label: t('fin.b.pick') }, ...packs] },
+        { key: 'kind', label: t('fin.fp.finish'), type: 'select', value: line ? line.kind : '', options: [{ v: '', label: t('fin.b.pick') }, ...FIN_KINDS.map((k) => ({ v: k, label: fpKindName(k) }))] },
+        { key: 'colour', label: t('fin.fp.foil.colour'), type: 'select', value: line ? line.colour || '' : '', options: colourOptions(line ? line.kind : '') },
+        { row: [
+          { key: 'amount', label: t('fin.fp.price'), type: 'amount', value: line ? String(line.amount) : '' },
+          { key: 'days', label: t('fin.fp.days'), hint: t('fin.fp.days.help'), type: 'text', value: line && line.days ? String(line.days) : '' },
+        ] },
+      ],
+      ok: t('fin.hp.save'),
+      extra: line ? `<button type="button" class="btn btn-danger" data-fin-drop>${esc(t('fin.hp.drop'))}</button>` : '',
+      onClick: (ev, m) => { if (ev.target.closest('[data-fin-drop]')) m.finish('drop'); },
+      live: (v, dlg) => {
+        // (The colour only for raised and hot foil; white only under hot foil.)
+        const sel = dlg.querySelector('select[name="colour"]');
+        const box = sel && sel.closest('.field, label');
+        if (v.kind !== shownKind && sel) { shownKind = v.kind; sel.innerHTML = optHtml(colourOptions(v.kind), ''); }
+        if (box) box.hidden = !['raisedfoil', 'hotfoil'].includes(v.kind);
+        return {};
+      },
+      submit: async (v) => {
+        if (!v.pack) return { error: t('fin.fp.e.pack'), field: 'pack' };
+        if (!v.kind) return { error: t('fin.fp.e.finish'), field: 'kind' };
+        const amount = amountOf(v.amount, { min: 0, max: 1e7 });
+        if (amount === undefined) return { error: t('fin.fp.e.price'), field: 'amount' };
+        const daysTxt = String(v.days || '').trim();
+        const days = daysTxt ? Number(P().normDigits ? P().normDigits(daysTxt) : daysTxt.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))) : null;
+        if (daysTxt && !(Number.isInteger(days) && days >= 0 && days <= 60)) return { error: t('fin.fp.e.days'), field: 'days' };
+        const [productId, sizeId] = v.pack.split('|');
+        const next = { productId, sizeId, kind: v.kind, colour: ['raisedfoil', 'hotfoil'].includes(v.kind) && v.colour ? v.colour : null, amount, ...(days ? { days } : {}) };
+        const others = list.filter((x) => !line || fpKey(x) !== key);
+        if (others.some((x) => fpKey(x) === fpKey(next))) return { error: t('fin.fp.e.dup'), field: 'kind' };
+        await send(`/api/admin/houses/${encodeURIComponent(p.houseId)}/finish-prices`, 'PUT', { prices: [...others, next] });
+        S.fpGroup = `${productId}|${sizeId}`;
+        return 'saved';
+      },
+    });
+    if (r === 'drop') {
+      const sure = await o.ask({ title: t('fin.hp.dropAsk', { product: `${fpKindName(line.kind)}${line.colour ? ` ${fpColour(line.colour)}` : ''}` }), note: t('fin.hp.dropNote'), fields: [], ok: t('fin.hp.drop'), danger: true });
+      if (!sure) return;
+      try { await send(`/api/admin/houses/${encodeURIComponent(p.houseId)}/finish-prices`, 'PUT', { prices: list.filter((x) => fpKey(x) !== key) }); } catch (err) { if (err.status === 401) throw err; if (!pending(err)) toast(err.message, 'error'); }
+      await afterChange();
+      toast(t('fin.hp.dropped'));
+      return;
+    }
+    if (r) await afterChange();
+    if (r === 'saved') toast(t('fin.hp.saved'));
+  }
   /** What a job was: "25 pieces، Classic T-Shirt M، 2 sides". */
   const jobWhat = (j) => [Number(j.pieces) > 1 ? P().plural('fin.j.pieces', Number(j.pieces)) : '', j.text || productName(j.productId), P().plural('fin.j.sides', Number(j.sides) || 1)].filter(Boolean).join(SEP());
+  /** #340 F3 (part e): a job with finishes, what it was made of: «طباعة + ٥ تشطيبات» (a black card: «٣ تشطيبات»). '' without. */
+  const jobMade = (j) => (Array.isArray(j.finishes) && j.finishes.length ? P().plural(j.finOnly ? 'fin.j.madeFin' : 'fin.j.made', j.finishes.length) : '');
+  /** A pass's full name, as the price list writes it: «بصمة فويل ذهبي». */
+  const passWords = (pass) => { const [kind, colour] = String(pass).split('-'); return `${t(`fin.hp.m.${kind}`)}${colour ? ` ${t(`fin.fp.foil.${colour}`)}` : ''}`; };
   function jobTags(j) {
     const out = [];
     if (j.redo) out.push(j.amount > 0.004 ? tag(t('fin.j.redoCharged')) : tag(t('fin.j.redo'), 'red'));
@@ -1228,7 +1330,7 @@ window.AdminFinance = (() => {
     const more = [was, j.note].filter(Boolean).join(SEP());
     return `<button type="button" class="na-row fin-jrow" data-fin="job" data-id="${esc(j.id)}" data-fin-job="${esc(j.id)}">
         <span class="fin-job-main"><span class="fin-job-head"><b>${esc(orderRef(j.orderNo))}</b> ${jobTags(j)}</span>
-          <small>${esc([jobWhat(j), dayText(j.date)].filter(Boolean).join(SEP()))}</small>${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
+          <small>${esc([jobWhat(j), dayText(j.date)].filter(Boolean).join(SEP()))}</small>${jobMade(j) ? `<small class="fin-job-made" data-fin-made>${esc(jobMade(j))}</small>` : ''}${more ? `<small class="fin-job-more"><bdi>${esc(more)}</bdi></small>` : ''}</span>
         <b class="fin-amt" data-fin-cost>${j.noPrice ? '—' : esc(money(j.amount))}</b>
       </button>`;
   }
@@ -1339,7 +1441,7 @@ window.AdminFinance = (() => {
         ${wa ? `<a class="btn btn-whatsapp fin-wa" data-fin-wa href="https://wa.me/${esc(wa)}" target="_blank" rel="noopener">${esc(t('fin.share.wa'))}</a>` : ''}</div>
       ${jobsHtml(a)}
       ${makesHtml(a)}
-      ${p.gone ? '' : foldHtml('prices', t('fin.page.prices', { n: P().num((a.prices || []).length) }), S.folds.prices === true, pricesHtml(a))}
+      ${p.gone ? '' : foldHtml('prices', t('fin.page.prices', { n: P().num((a.prices || []).length) }), S.folds.prices === true, pricesHtml(a) + finishPricesHtml())}
       <h2 class="na-h2 fin-acct-h" data-fin-acct>${esc(t('fin.page.account'))}</h2>
       ${houseTiles(a)}
       ${termsHtml(p)}
@@ -1715,6 +1817,10 @@ window.AdminFinance = (() => {
     S.hinv = null;
     if (p.kind === 'house' && !p.gone) {
       try { S.hinv = await o.api(`/api/admin/house-invoices?partyId=${encodeURIComponent(p.id)}`); } catch (e) { if (e.status === 401) throw e; }
+    }
+    // (#340 F3, part d: its finish prices, when finishes are on.)
+    if (p.kind === 'house' && !p.gone && p.houseId) {
+      try { S.finPrices = await o.api(`/api/admin/houses/${encodeURIComponent(p.houseId)}/finish-prices`); } catch (e) { if (e.status === 401) throw e; S.finPrices = null; }
     }
     if (p.kind === 'house' && !p.gone && p.houseId && !S.products) {
       try {
@@ -2161,6 +2267,7 @@ window.AdminFinance = (() => {
       wasChanged(j) ? [t('fin.j.before'), esc(money(j.was))] : null,
       fromList != null && (j.noPrice || Math.abs(fromList - j.amount) > 0.004) && !j.redo ? [t('fin.j.listNow'), esc(money(fromList))] : null,
     ]);
+    if (Array.isArray(j.finishes) && j.finishes.length) return jobLinesDialog(j, body);
     const r = await modal({
       title: t('fin.l.job', { no: orderRef(j.orderNo) }),
       note: j.redo ? t('fin.j.redoNote') : j.noPrice ? t('fin.j.noPriceNote') : '',
@@ -2178,6 +2285,36 @@ window.AdminFinance = (() => {
       },
     });
     // (The numbers redrawn first, then "saved": what is said is what is on the screen.)
+    if (r) await afterChange();
+    if (r === 'saved') toast(t('fin.j.saved'));
+  }
+  /**
+   * #340 F3 (part e point 2): a job with finishes is one charge with lines: the printing (the cutting and folding on a black card),
+   * then one line per pass, one amount each, the total live under them. A line with no price yet starts empty and counts as 0.
+   */
+  async function jobLinesDialog(j, body) {
+    const lineKey = (pass) => `fin_${pass}`;
+    const fields = [
+      { key: 'print', label: t(j.finOnly ? 'fin.j.lineCut' : 'fin.j.linePrint'), type: 'amount', value: j.printAmount != null && !(j.noPrice && !j.printAmount) ? String(j.printAmount) : '' },
+      ...j.finishes.map((l) => ({ key: lineKey(l.pass), label: passWords(l.pass), type: 'amount', value: l.priced === false ? '' : String(l.amount) })),
+      { key: 'note', label: t('fin.j.costNote'), type: 'textarea', maxlength: 200, value: j.note || '', placeholder: t('fin.j.notePh') },
+    ];
+    const sum = (v) => round2([v.print, ...j.finishes.map((l) => v[lineKey(l.pass)])].reduce((n, x) => n + (amountOf(x, { min: 0, max: 1e7 }) || 0), 0));
+    const r = await modal({
+      title: t('fin.l.job', { no: orderRef(j.orderNo) }),
+      note: j.redo ? t('fin.j.redoNote') : j.noPrice ? t('fin.j.noPriceNote') : '',
+      body: `${body}<p class="small" style="font-weight:700;margin:8px 0 0">${esc(t('fin.j.lines'))}</p>`,
+      fields,
+      live: (v) => ({ html: `<span data-fin-jtotal>${esc(t('fin.j.total'))}: <b>${esc(money(sum(v)))}</b></span>` }),
+      ok: t('fin.j.save'),
+      submit: async (v) => {
+        const amt = (key) => amountOf(v[key], { min: 0, max: 1e7 });
+        for (const f of fields.filter((x) => x.type === 'amount')) if (amt(f.key) === undefined) return { error: t('fin.j.e.amount'), field: f.key };
+        const finishes = Object.fromEntries(j.finishes.map((l) => [l.pass, amt(lineKey(l.pass))]));
+        await send(`/api/admin/job-charges/${encodeURIComponent(j.id)}`, 'PATCH', { amount: sum(v), lines: { print: amt('print'), finishes }, note: String(v.note || '').trim() });
+        return 'saved';
+      },
+    });
     if (r) await afterChange();
     if (r === 'saved') toast(t('fin.j.saved'));
   }
@@ -3695,6 +3832,9 @@ window.AdminFinance = (() => {
     if (act === 'supplier-new') return newSupplier();
     if (act === 'item') return itemDialog(b.dataset.kind, id);
     if (act === 'price-new') return priceDialog(null);
+    if (act === 'fprice-new') return finishPriceDialog(null); // (#340 F3, part d)
+    if (act === 'fprice') return finishPriceDialog(b.dataset.key);
+    if (act === 'fprice-group') { S.fpGroup = b.dataset.key; return renderParties(); }
     if (act === 'price') return priceDialog(b.dataset.key);
     if (act === 'job') return jobDialog(id);
     if (act === 'hinv-new') return hinvNew();

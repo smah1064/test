@@ -167,3 +167,21 @@
   .rv-aside { order: -1; display: flex; flex-direction: column; gap: 14px; }
   .rv-aside > .rv-history, .rv-aside > section:has(.rv-history) { order: 5; }
 }
+
+/* #340 F3 (part c): an item with finishes on the Review card: the passes box in the aside and, in the proof column, what the
+   customer saw on her proof (the editor chat's views, public/js/gloss-proof.js; its own rules live in proof.css, so the few it
+   needs are repeated here for the dashboard, scoped to the card). */
+.rv-fin-box .pass-lines { margin: 6px 0 0; }
+.rv-fin-box .pl-body { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; }
+.rv-fin-pic { margin-top: 12px; display: grid; gap: 8px; min-width: 0; }
+.rv-fin-pic .gloss-proof { display: grid; gap: 8px; min-width: 0; border-top: 1px dashed var(--line); padding-top: 10px; }
+.rv-fin-pic .gloss-proof-title { margin: 0; font-size: 13px; font-weight: 700; }
+.rv-fin-pic .gloss-views { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.rv-fin-pic .gloss-view { display: grid; gap: 4px; min-width: 0; align-content: start; }
+.rv-fin-pic .gloss-box { box-sizing: border-box; height: 200px; padding: 6px; display: grid; place-items: center; background: #f1f3f6; border-radius: 8px; overflow: hidden; }
+.rv-fin-pic .gloss-box canvas { display: block; max-width: 100%; }
+.rv-fin-pic .gloss-proof-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); }
+@media (max-width: 560px) {
+  .rv-fin-pic .gloss-views { grid-template-columns: 1fr; }
+  .rv-fin-pic .gloss-box { height: 180px; }
+}

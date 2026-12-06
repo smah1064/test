@@ -80,6 +80,12 @@ for (const [lang, phone] of [['ar', false], ['en', true]]) {
       assert.deepStrictEqual(proof.sides[0].finishes.map((f) => f.pass), ['spotuv'], 'it is on the printed side, as its finishes');
       const o = await post('/api/orders', { customer: { name: 'Mona Adel', phone: '01011112222', governorate: 'cairo', city: 'Nasr City', address: '3 Street 9' }, designIds: [entry.designId], expectedTotal: q.total, approvals: { [entry.designId]: { proofHash: proof.proofHash, finishes: true } } });
       assert.strictEqual(o.status, 201, await o.clone().text());
+      // (#340 F3 c, Management's answer 32: an order with finishes waits in «المراجعة» first; the team approves it there.)
+      const placed = await o.json();
+      assert.strictEqual(placed.items[0].status, 'review');
+      const tok = (await (await post('/api/admin/login', { password: 'secret' })).json()).token;
+      const ok = await fetch(`${srv.base}/api/admin/items/${placed.items[0].id}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` }, body: JSON.stringify({ action: 'approve' }) });
+      assert.strictEqual(ok.status, 200, await ok.clone().text());
 
       // The team: the job panel.
       const a = await browser.newContext({ viewport: { width: phone ? 360 : 1366, height: phone ? 780 : 900 }, acceptDownloads: true, ...(phone ? { isMobile: true, hasTouch: true } : {}) });

@@ -241,7 +241,7 @@ function forShop(product, on) {
 const offered = (x, on) => Boolean(x) && (on || !x.finishOnly);
 
 module.exports = {
-  FOILS, FOIL_NAMES, KINDS, PASSES, BLACK_CARD, MIN, CONFIG,
+  FOILS, FOIL_NAMES, KINDS, KIND_NAMES, PASSES, BLACK_CARD, MIN, CONFIG,
   enabled, config, parsePass, passName, isFinishSide, isFinishId, layerId, parseLayerId, finishesOf, tiersOf,
   passPrice, priceLines, problem, paidProblem, productInfo, forShop, offered,
 };
