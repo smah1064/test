@@ -1,14 +1,20 @@
 [
  {
-  "name": "msg-b1-ar-360",
+  "name": "msg-b5-ar-360",
+  "w": 360,
+  "h": 1034,
+  "fails": []
+ },
+ {
+  "name": "msg-b5-ar-360-plus",
   "w": 360,
   "h": 780,
   "fails": []
  },
  {
-  "name": "msg-b1-ar-360-today",
-  "w": 360,
-  "h": 780,
+  "name": "msg-b14-ar-1366",
+  "w": 1366,
+  "h": 1000,
   "fails": []
  }
 ]

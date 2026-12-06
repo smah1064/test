@@ -131,3 +131,24 @@ I looked at all 24 `msg-*` pictures. Accepted, with two fixes and the designer's
   spec's text; the B7 mentions are people in that team; «خاصة» is the role tag in B6; `.na-avatar.lg` is renamed
   `.na-avatar.big` (the global `.lg` in `public/css/styles.css:531` clashes), in `ds-a.md` and `ds-b.md` too;
   the notes box has its own row; the order and job panels in B8 and B9 are stand-ins (the sheet says so).
+
+## Ruling 9 (18:49 Cairo, 6 Dec 2026): part A pictures, after my look
+
+I looked at all 22 `hr-*` pictures. Accepted, with these fixes:
+1. **Neutral Arabic** (as #386 ruling 6): the words must not make the person a man. Section 4 and the pictures
+   change so: A8's heading «قول له على واتساب» becomes «رسالة واتساب»; «{name} وصله إشعار في لوحة التحكم» becomes
+   «اتبعت إشعار لـ{name} في لوحة التحكم.»; for a person with no login «مفيش حساب لـ{name}: الواتساب هو الطريقة
+   الوحيدة لتوصيل الرد.»; A7's refusal line becomes «هيوصل لـ{name} إن الطلب اترفض، ومعاه ملاحظتك لو كتبت
+   واحدة.»; «هيفضل له ٤» becomes «الباقي بعدها: ٤ أيام». The UX words may be bettered, never made male again.
+2. **A8 without a number** shows the same person and dates as A7 and A8 (the operations lead, 13 to 17 Dec), not
+   the packer: the packer has no login, so "a notice in the dashboard" cannot be said of him.
+3. **Daily and piece workers** (85, starting setting "days off only, no balance"): their record sheet has no kind
+   choice (no «سنوية / مرضي / عارضة»); one line says it is a day off with no balance. Their page and the calendar
+   say «إجازة» (one neutral tone, its own letter in the legend), never «سنوية» or «عارضة».
+4. **Counts:** «٣ يوم» and the like follow section 4's plural forms («٣ أيام», «يومين», «١١ يوم»).
+5. **Official holidays** get their own mark on the calendar (computer grid and phone week strip) and a legend
+   item, so they are told apart from Fridays.
+6. **Balances add up:** the operations lead started 6 Apr 2026; with 21 days a year earned by month, the numbers on
+   A3, A12 and A13 must agree with the rule; the notes give the sum.
+The designer's points: only «سجّل آخر يوم» is drawn (no «سيبه»); the device's date fields stay; A8 is a short
+bottom sheet. All accepted.
