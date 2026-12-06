@@ -1014,6 +1014,39 @@ window.POD_STRINGS = {
   'black.check.photos.many': ['{n} photos are hidden: photos are not made on the black card.', '{n} صورة متخبّيين: الصور مش بتتعمل على الكارت الأسود.'], // ed:
   'black.check.photos.one': ['1 photo is hidden: photos are not made on the black card.', 'صورة واحدة متخبّية: الصور مش بتتعمل على الكارت الأسود.'], // ed:
   'black.check.photos.two': ['2 photos are hidden: photos are not made on the black card.', 'صورتين متخبّيين: الصور مش بتتعمل على الكارت الأسود.'], // ed:
+  // (#340 F7a, Part 11 and Part 14: the black folder card, copied from the approved build file; black.on, black.tag, black.photo, black.clearNote and black.pv.note are read by F7b and F8.) // ed:
+  'black.clearNote': ['Clear gloss has no colour. On black it shows when the folder moves in the light.', 'اللمعة الشفافة ملهاش لون. على الأسود بتبان لما الفولدر يتحرك في النور.'], // ed:
+  'black.hidden': ['Hidden on the black card', 'متخبّي على الكارت الأسود'], // ed:
+  'black.layerNote': ['Black card: finishes only', 'كارت أسود: تشطيبات بس'], // ed:
+  'black.minWhy': ['The black card is made from {n} folders up.', 'الكارت الأسود بيتعمل من {n} فولدر وطالع.'], // ed:
+  'black.move.change': ['You can change the finish and colour of each part after.', 'تقدر تغيّر تشطيب ولون كل جزء بعد كده.'], // ed:
+  'black.move.fx': ['Gradients, shadows and see-through parts become one solid colour.', 'التدرّجات والظلال والأجزاء الشفافة هتبقى لون واحد كامل.'], // ed:
+  'black.move.kept.few': ['{n} parts keep the finish they have.', '{n} أجزاء هيفضلوا بتشطيبهم.'], // ed:
+  'black.move.kept.many': ['{n} parts keep the finish they have.', '{n} جزء هيفضلوا بتشطيبهم.'], // ed:
+  'black.move.kept.one': ['1 part keeps the finish it has.', 'جزء واحد هيفضل بتشطيبه.'], // ed:
+  'black.move.kept.two': ['2 parts keep the finish they have.', 'جزئين هيفضلوا بتشطيبهم.'], // ed:
+  'black.move.no': ['Keep {paper}', 'خلّيه {paper}'], // ed:
+  'black.move.noInk': ['There is no colour printing on the black card. Every part becomes a finish in one colour.', 'مفيش طباعة ألوان على الكارت الأسود. كل جزء بيبقى تشطيب بلون واحد.'], // ed:
+  'black.move.parts.few': ['{n} parts become {finish}.', '{n} أجزاء هيبقوا {finish}.'], // ed:
+  'black.move.parts.many': ['{n} parts become {finish}.', '{n} جزء هيبقوا {finish}.'], // ed:
+  'black.move.parts.one': ['1 part becomes {finish}.', 'جزء واحد هيبقى {finish}.'], // ed:
+  'black.move.parts.two': ['2 parts become {finish}.', 'جزئين هيبقوا {finish}.'], // ed:
+  'black.move.photos.few': ['{n} photos can\'t go on the black card. We hide them; they come back if you return to another paper.', '{n} صور مش بيتحطوا على الكارت الأسود. هنخبّيهم، وهيرجعوا لو رجعت لورق تاني.'], // ed:
+  'black.move.photos.many': ['{n} photos can\'t go on the black card. We hide them; they come back if you return to another paper.', '{n} صورة مش بيتحطوا على الكارت الأسود. هنخبّيهم، وهيرجعوا لو رجعت لورق تاني.'], // ed:
+  'black.move.photos.one': ['1 photo can\'t go on the black card. We hide it; it comes back if you return to another paper.', 'صورة واحدة مش بتتحط على الكارت الأسود. هنخبّيها، وهترجع لو رجعت لورق تاني.'], // ed:
+  'black.move.photos.two': ['2 photos can\'t go on the black card. We hide them; they come back if you return to another paper.', 'صورتين مش بيتحطوا على الكارت الأسود. هنخبّيهم، وهيرجعوا لو رجعت لورق تاني.'], // ed:
+  'black.move.price': ['Black card +{paper} · {finish} +{price}', 'الكارت الأسود +{paper}، و{finish} +{price}'], // ed:
+  'black.move.start': ['Start with this foil colour', 'ابدأ بلون الفويل ده'], // ed:
+  'black.move.title': ['Move this design onto the black card?', 'تنقل التصميم ده على الكارت الأسود؟'], // ed:
+  'black.move.yes': ['Move it onto black', 'انقله على الأسود'], // ed:
+  'black.moved': ['Moved onto the black card.', 'اتنقل على الكارت الأسود.'], // ed:
+  'black.noInk': ['No colour printing on the black card. Pick a finish instead.', 'مفيش طباعة ألوان على الكارت الأسود. اختار تشطيب.'], // ed:
+  'black.off': ['Back to {paper}. Your finishes stay; hidden photos are back.', 'رجعنا لـ {paper}. تشطيباتك زي ما هي، والصور المخبّية رجعت.'], // ed:
+  'black.on': ['Black card. Words and shapes you add are hot foil; you can change the finish.', 'كارت أسود. الكلام والأشكال اللي تضيفها بصمة فويل، وتقدر تغيّر التشطيب.'], // ed:
+  'black.packWhy': ['The black card is made from {n} folders up. Pick another paper for fewer.', 'الكارت الأسود بيتعمل من {n} فولدر وطالع. اختار ورق تاني لو عايز أقل.'], // ed:
+  'black.photo': ['Photos can\'t go on the black card. Upload a logo with a transparent background: it becomes one finish.', 'الصور مش بتتحط على الكارت الأسود. ارفع لوجو بخلفية شفافة وهيبقى تشطيب واحد.'], // ed:
+  'black.pv.note': ['On black, clear gloss shows mostly as the folder moves in the light.', 'على الأسود، اللمعة الشفافة بتبان أكتر لما الفولدر يتحرك في النور.'], // ed:
+  'black.tag': ['Not on black', 'مش على الأسود'], // ed:
   'finish.check.big': ['A big solid area of {finish} ({w} × {h} mm): printers and workshops advise against it. Split it up or add a pattern.', 'مساحة كبيرة مصمتة من {finish} ({w} × {h} مم): المطابع والورش بتنصح تتجنّبها. قسّمها أو اعمل فيها شكل.'], // ed:
   'finish.check.edge': ['{name} is too close to the edge. Keep {mm} mm from the edge free of finishes.', '{name} قريب من الحافة. سيب {mm} مم من الحافة من غير تشطيبات.'], // ed:
   'finish.check.fold': ['{name} is on the fold. Keep {mm} mm next to the fold free of finishes.', '{name} على الطيّة. سيب {mm} مم جنب الطيّة من غير تشطيبات.'], // ed:
