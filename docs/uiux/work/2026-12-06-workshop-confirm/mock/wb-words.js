@@ -320,7 +320,7 @@ window.WB_WORDS = {
   "Past time to confirm",
   "فات معاد التأكيد"
  ],
- "hj.chip.late": [
+ "hj.chip.pastConfirm": [
   "Past time to confirm ({n})",
   "فات معاد التأكيد ({n})"
  ],

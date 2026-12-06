@@ -144,7 +144,7 @@ at once (alert, e-mail) and shows the reason and day on the card.
 | «اليوم» lists, Operations | «اليوم» has count tiles only today. Under the tiles come two new short lists: late-to-confirm jobs (heading `hj.today.amber.*`) and «من غير أخبار». **The late list holds late (amber) jobs only; a grey job is not in it and not in its count.** The heading counts **jobs**, not rows: J2 and the J8/J9 message are 3 jobs (shown as 2 rows). A grey job shows only on «عند المطابع والورش» and «الإنتاج». Red jobs sit as rows under their own heading «محتاجين الإدارة» (`hj.needsMgmt`). |
 | «اليوم», Management | Not the full list. The alerts «محتاجاك» sit under «محتاج منك دلوقتي» (nothing under «مفيش حاجة مستنية قرارك» while one is there). Late-to-confirm and no-news are two counted rows in «شغل الفريق» (today's pattern there), each opening its list: `hj.mgr.late`, `hj.mgr.nonews`. |
 | Empty amber | The line is not shown (no "0" noise). |
-| «الإنتاج» tab | Same pills on the rows (grey inside the time, amber after, red as decided); filter chips «فات معاد التأكيد ({n})» (`hj.chip.late`) and «محتاجين الإدارة» (`hj.needsMgmt`); the grey state keeps today's chip «مستني تأكيد». |
+| «الإنتاج» tab | Same pills on the rows (grey inside the time, amber after, red as decided); filter chips «فات معاد التأكيد ({n})» (`hj.chip.pastConfirm`) and «محتاجين الإدارة» (`hj.needsMgmt`); the grey state keeps today's chip «مستني تأكيد». |
 | Loading / error | «بنجيب الشغلانات…» / «الشغلانات ماجتش. جرّب تاني.» |
 | Nothing allowed | A role without production sees none of it (as today). |
 | Biggest case | 60 jobs out at once, 15 amber: the card shows the 5 oldest, then «شوف الباقي ({n})»; amber of one message is one row. |
@@ -279,7 +279,7 @@ Counted words come in four forms (`.one`, `.two`, `.few`, `.many`). Arabic numbe
 | Key | English | Arabic |
 |---|---|---|
 | hj.amber | Past time to confirm | فات معاد التأكيد |
-| hj.chip.late | Past time to confirm ({n}) | فات معاد التأكيد ({n}) |
+| hj.chip.pastConfirm | Past time to confirm ({n}) | فات معاد التأكيد ({n}) |
 | hj.remind.title | The time to confirm has passed: send a reminder | معاد التأكيد فات: ابعت تذكير |
 | hj.needsMgmt | Needs Management | محتاجين الإدارة |
 | hj.mgr.late | Past time to confirm | فات معاد التأكيد |

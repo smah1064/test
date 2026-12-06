@@ -2,7 +2,7 @@
 // 8 Dec 2026, 10:30 am Cairo (UTC+2). Times below are UTC. Used as the local copy's answer to /api/admin/house-jobs and /today.
 const Z = (day, hm) => `${day}T${hm}:00.000Z`;
 const H = {
-  amal: { id: 'h-amal', name: 'مطبعة الأمل', whatsapp: '201000000011', notes: '', onTime: 92, avgDays: 2.1, kind: 'printer', price: 18, out: 4 },
+  amal: { id: 'h-amal', name: 'مطبعة الأمل', whatsapp: '201000000011', notes: '', onTime: 92, avgDays: 2.1, kind: 'printer', price: 18, out: 5 },
   nada: { id: 'h-nada', name: 'ورشة الندى', whatsapp: '201000000012', notes: '', onTime: 88, avgDays: 2.4, kind: 'workshop', out: 2 },
   shorouk: { id: 'h-shorouk', name: 'مطبعة الشروق السريع', whatsapp: null, email: 'shorouk@example.com', notes: '', onTime: 79, avgDays: 3.2, kind: 'printer', out: 1 },
   badr: { id: 'h-badr', name: 'ورشة البدر', whatsapp: '201000000014', notes: '', onTime: 85, avgDays: 2.8, kind: 'workshop', price: 21, out: 1 }
@@ -25,9 +25,12 @@ const JOBS = [
   job({ id: 'J5', no: 'POD-1039', ar: 'بوسترات', en: 'Posters', qty: 10, h: H.badr, step: 'working', at: Z('2026-12-06', '11:15'), due: '2026-12-10', cust: '2026-12-11', log: [sent(H.badr, Z('2026-12-06', '11:15'))] })
 ];
 // What each job is, by the new rule (the clock of the spec, computed by hand for the sample day): grey / amber / red.
+const J6 = job({ id: 'J6', no: 'POD-1038', ar: 'أكواب بعينة', en: 'Mugs with a sample', qty: 40, h: H.amal, step: 'received', at: Z('2026-12-07', '10:00'), due: '2026-12-09', log: [sent(H.amal, Z('2026-12-07', '10:00'))] });
+J6.waitsSample = true; J6.house.needsSample = true; J6.house.samples = [{ n: 1, at: Z('2026-12-07', '15:00') }];
+JOBS.push(J6);
 const STATE = {
   J1: { tone: 'red', reason: 'noAnswer' }, J10: { tone: 'grey' }, J2: { tone: 'amber' }, J8: { tone: 'amber', group: 'amal1' }, J9: { tone: 'amber', group: 'amal1' },
-  J4: { tone: 'fine' }, J3: { tone: 'fine' }, J5: { tone: 'red', reason: 'cant', customer: true }
+  J4: { tone: 'fine' }, J6: { tone: 'fine' }, J3: { tone: 'fine' }, J5: { tone: 'red', reason: 'cant', customer: true }
 };
 const HOUSES = Object.values(H).map((h) => ({ id: h.id, name: h.name, whatsapp: h.whatsapp, notes: h.notes, out: h.out, onTime: h.onTime, timed: 10, avgDays: h.avgDays, sentMonth: 6, redosMonth: 0 }));
 module.exports = { H, JOBS, STATE, HOUSES, Z };

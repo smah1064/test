@@ -48,3 +48,15 @@ No sideways scroll, nothing clipped, direction RTL, targets at least 44 px (40 a
 - The e-mail is drawn in Cairo (Tahoma is not on this machine); the real e-mail uses Tahoma. Link shape `ebda3.me/j/…` is made up. Times «فتحوا اللينك» (J2 Mon 6:10 pm; J5 Mon 9:05 am) are invented.
 - At 1366 today's own chips and small buttons are 36 px high; the new ones are 44, so they look taller than their neighbours.
 - Chromium only; Context7 unreachable (proxy 403): nothing here depends on a library beyond `<dialog>.showModal()` and `position: fixed`.
+
+## Round 2 (ruling 3, 6 Dec 2026)
+Words re-read from the corrected spec (`wb-words-build.js`, 147 keys). Re-shot: all 12 pictures (the sample data changed); all pass the script checks; I looked at each.
+1. **Words:** amber is «فات معاد التأكيد» (pill, chip `hj.chip.late`, «اليوم» heading «٣ شغلانات فات معاد تأكيدهم», sheet title `hj.remind.title`); grey «مستني تأكيدهم» stays. The chip row now has today's «متأخر (٠)» (real, untouched) beside the new «فات معاد التأكيد (٣)» and «محتاجين الإدارة (٢)»: the spec reuses today's key `hj.chip.late`; I left today's chip in place.
+2. **w09:** late list = J2 and the J8/J9 row only (3 jobs, 2 rows); J10 is gone from it. The grouped row has «افتح» beside the reminder (360 and 1366).
+3. **w10:** the alert card (J5) and the J1 red row sit under «محتاج منك دلوقتي»; «مفيش حاجة مستنية قرارك» removed; two counted rows in «شغل الفريق» in today's row pattern: «فات معاد التأكيد» (3) and «من غير أخبار» (2); the empty inset is gone.
+4. **Order numbers** never break (every `bdi dir=ltr` is nowrap).
+5. **By-marker «من الفريق»:** today's person line glyph (from `admin-today.js`), no ebda3 mark.
+6. **1366:** new buttons and chips in «عند المطابع والورش» follow today's size (36 px) and width; text may wrap to two lines in the narrow cell. 44 px stays at 360. The script exempts exactly those elements at desk width. The red row has the same tint as at 360 (was grey; fixed against today's zebra rule).
+7. **w08 at 1366:** the list behind the card now shows the same new state as w13 (grey, late, red, grouped row).
+8. **Jobs out at الأمل: 5.** From the spec's table I counted J4, J6, J8, J9, J10; none is back. J6 (POD-1038, mugs with a sample, 40) is now on the board: its sample photo is a 1-pixel stand-in from the mock (today's «العينة وصلت» pill and «شوف العينة» button). Drawn «٥ شغلانات» on w10, w12 and w13's group head; the tile reads 9 jobs out.
+Not done / to know: J6's real row is today's blue sample pill, not one of the new tones; the grouped «افتح» is drawn, not its filtered list; English and the other states stay in words.

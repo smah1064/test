@@ -18,11 +18,12 @@ window.WB = (() => {
     clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     alert: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16v.01"/>',
     building: '<path d="M4 21V5l8-2v18"/><path d="M12 9l8 2v10"/><path d="M2 21h20"/><path d="M8 9v.01M8 13v.01M8 17v.01M16 13v.01M16 17v.01"/>',
+    team: '<circle cx="12" cy="7" r="4"/><path d="M5 21v-2a7 7 0 0114 0v2"/>',
     phone: '<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2z"/>',
     check: '<path d="M5 12l5 5L20 7"/>'
   };
   const svg = (n) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
-  const g = (icon, text) => `<span class="wb-g">${icon === 'ebda3' ? '<img src="/favicon.svg" alt="">' : svg(icon)}${esc(text)}</span>`;
+  const g = (icon, text) => `<span class="wb-g">${icon === 'x' ? '' : svg(icon)}${esc(text)}</span>`;
   const tag = (tone, icon, text) => `<span class="na-tag hj-tag ${tone}" data-d>${icon ? g(icon, text) : esc(text)}</span>`;
   // ---- days and times (Cairo) ----
   const cairoDay = (iso) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date(iso));
@@ -54,8 +55,8 @@ window.WB = (() => {
     const root = document.getElementById('tab-housejobs');
     const tile = root.querySelector('.hj-tile.amber'); if (tile) tile.classList.remove('amber');
     const chips = root.querySelector('[data-hj-chips]');
-    const chip = (text, n) => `<button type="button" class="na-chip" data-d>${esc(text)} <span class="hj-n">(${esc(num(n))})</span></button>`;
-    chips.insertAdjacentHTML('beforeend', chip(w('hj.amber'), 3) + chip(w('chip.mgmt'), 2));
+    const chip = (text, n) => `<button type="button" class="na-chip" data-d>${esc(text)}${n == null ? '' : ` <span class="hj-n">(${esc(num(n))})</span>`}</button>`;
+    chips.insertAdjacentHTML('beforeend', chip(w('hj.chip.pastConfirm', { n: num(3) }), null) + chip(w('hj.needsMgmt'), 2));
     root.querySelectorAll('[data-hj-row]').forEach((row) => {
       const id = row.dataset.hjRow; const s = D.STATE[id]; if (!s) return;
       const step = row.querySelector('.hj-step');
@@ -70,7 +71,7 @@ window.WB = (() => {
       if (s.tone === 'amber') { row.classList.add('wb-amber'); const a = act.querySelector('a'); if (a) { a.textContent = w('hj.remind.wa'); a.setAttribute('data-d', ''); } }
       if (s.tone === 'grey') act.innerHTML = `<button type="button" class="btn btn-sm" data-d>${esc(t('hj.a.open'))}</button>`;
       if (s.tone === 'red') {
-        row.classList.add('is-late');
+        row.classList.add('is-late', 'wb-red');
         act.innerHTML = `<button type="button" class="btn btn-sm" data-d>${esc(t('hj.a.open'))}</button>`;
         if (role === 'ops') step.insertAdjacentHTML('beforeend', `<small class="wb-sub" data-d style="display:block;width:100%;color:var(--ink-2)">${esc(w('hj.mgmtTold'))}</small>`);
       }
@@ -81,13 +82,14 @@ window.WB = (() => {
         row.querySelector('.hj-ord').innerHTML = `<bdi dir="ltr" data-d>${esc(j8.orderNumber)}</bdi>${SEP}<bdi dir="ltr" data-d>${esc(j9.orderNumber)}</bdi>`;
         const sk = row.querySelector('[data-hj-sku]'); if (sk) sk.remove();
         row.querySelector('.hj-qty').innerHTML = esc(P().plural('hj.pieces', j8.pieces + j9.pieces));
+        row.querySelector('.hj-act').insertAdjacentHTML('beforeend', `<button type="button" class="btn btn-sm" data-d>${esc(w('hj.grouped.open'))}</button>`);
       }
     });
   }
 
   // ---- the job card (w08) ----
   const byTags = (by, who) => {
-    const h = tag('grey', 'building', w('by.workshop')); const tm = tag('grey', 'ebda3', w('by.team')); const call = tag('grey', 'phone', w('by.call'));
+    const h = tag('grey', 'building', w('by.workshop')); const tm = tag('grey', 'team', w('by.team')); const call = tag('grey', 'phone', w('by.call'));
     return `<span class="wb-by">${by === 'house' ? h : by === 'team' ? tm : tm + call}</span>`;
   };
   const li = (cls, text, iso, by) => `<li class="${cls}"><span dir="auto">${esc(text)}</span><small>${esc(whenOf(iso))}${byTags(by)}</small></li>`;
@@ -140,15 +142,14 @@ window.WB = (() => {
     const j2 = job('J2'), j8 = job('J8'), j9 = job('J9'), j10 = job('J10');
     const rows = [
       rowEl({ tone: 'amber', main: `<b><bdi>${esc(house(j2))}</bdi></b>${sub(j2)}<span class="wb-pills">${pill('J2')}</span><span class="wb-sub">${esc(t('hj.col.sent'))}${SEP}${esc(whenOf(j2.house.at))}</span>`, acts: waBtn(w('hj.remind.wa')) }),
-      rowEl({ tone: 'amber', main: `<b><bdi>${esc(house(j8))}</bdi></b><span class="wb-sub">${order(j8)}${SEP}${order(j9)}</span><span class="wb-pills">${pill('J8')}${tag('grey', null, wp('hj.today.amber', 2).split(' ')[0])}</span><span class="wb-sub">${esc(t('hj.col.sent'))}${SEP}${esc(whenOf(j8.house.at))}</span>`, acts: waBtn(w('hj.remind.wa')) }),
-      rowEl({ main: `<b><bdi>${esc(house(j10))}</bdi></b>${sub(j10)}<span class="wb-pills">${pill('J10')}</span><span class="wb-sub">${esc(t('hj.col.sent'))}${SEP}${esc(whenOf(j10.house.at))}</span>` })
+      rowEl({ tone: 'amber', main: `<b><bdi>${esc(house(j8))}</bdi></b><span class="wb-sub">${order(j8)}${SEP}${order(j9)}</span><span class="wb-pills">${pill('J8')}${tag('grey', null, wp('hj.today.amber', 2).split(' ')[0])}</span><span class="wb-sub">${esc(t('hj.col.sent'))}${SEP}${esc(whenOf(j8.house.at))}</span>`, acts: waBtn(w('hj.remind.wa')) + `<button type="button" class="btn" data-d>${esc(w('hj.grouped.open'))}</button>` })
     ].join('');
     return `<section class="na-card wb-card" data-d data-wb="amber">${head(wp('hj.today.amber', 3))}<div class="na-list">${rows}</div></section>`;
   }
   function redCard(role) {
     const ids = role === 'ops' ? ['J1', 'J5'] : ['J1'];
     const rows = ids.map((id) => { const j = job(id); return rowEl({ tone: 'red', main: `<b><bdi>${esc(house(j))}</bdi></b>${sub(j)}<span class="wb-pills">${pill(id)}${custTag(id)}</span>${role === 'ops' ? `<span class="wb-sub">${esc(w('hj.mgmtTold'))}</span>` : ''}`, acts: `<button type="button" class="btn" data-d>${esc(t('hj.a.open'))}</button>` }); }).join('');
-    return `<section class="na-card wb-card" data-d data-wb="red">${role === 'ops' ? head(w('chip.mgmt'), tag('red', null, num(ids.length))) : ''}<div class="na-list">${rows}</div></section>`;
+    return `<section class="na-card wb-card" data-d data-wb="red">${role === 'ops' ? head(w('hj.needsMgmt'), tag('red', null, num(ids.length))) : ''}<div class="na-list">${rows}</div></section>`;
   }
   function newsCard(empty) {
     if (empty) return `<div class="na-allgood wb-inset" data-d data-wb="empty" style="cursor:default"><span class="ok" aria-hidden="true">✓</span><span class="txt"><b>${esc(w('hj.nn.empty').replace(' ✓', '').replace('✓', ''))}</b></span></div>`;
@@ -158,7 +159,7 @@ window.WB = (() => {
   }
   // The maker cards (ds.md 5.6), outside the send panel
   const SUG = {
-    amal: { name: 'مطبعة الأمل', out: 4, onTime: 92, avg: 2.1, unit: 18, wa: true },
+    amal: { name: 'مطبعة الأمل', out: 5, onTime: 92, avg: 2.1, unit: 18, wa: true },
     badr: { name: 'ورشة البدر', out: 1, onTime: 85, avg: 2.8, unit: 21, wa: true },
     shorouk: { name: 'مطبعة الشروق السريع', out: 1, onTime: 79, avg: 3.2, unit: null, wa: false }
   };
@@ -199,7 +200,13 @@ window.WB = (() => {
     const hello = box.querySelector('.na-hello');
     const needs = [...box.querySelectorAll('h2.na-h2')].map((h) => h.parentElement).find((e) => e.querySelector('.na-needs')) || hello;
     if (role === 'mgmt') {
-      hello.insertAdjacentHTML('afterend', `<div class="wb-stack" style="display:grid;gap:12px">${alertCard('J5', role)}${redCard('mgmt')}${newsCard(true)}</div>`);
+      const h2 = [...box.querySelectorAll('h2.na-h2')].find((h) => h.textContent.trim() === t('sh.needs'));
+      box.querySelectorAll('[data-need-none]').forEach((x) => x.remove());
+      h2.insertAdjacentHTML('afterend', `<div class="wb-stack" style="display:grid;gap:12px;margin-bottom:12px">${alertCard('J5', role)}${redCard('mgmt')}</div>`);
+      const team = [...box.querySelectorAll('h2.na-h2')].find((h) => h.textContent.trim() === t('sh.blk.team'));
+      const lines = team.parentElement.querySelector('.na-qlines');
+      const line = (title, n, tone) => `<button type="button" class="na-qline" data-d><b>${esc(title)}</b><span class="na-tag ${tone}" aria-hidden="true">${esc(num(n))}</span><span class="chev" aria-hidden="true">${ar() ? '‹' : '›'}</span></button>`;
+      lines.insertAdjacentHTML('beforeend', line(w('hj.mgr.late'), 3, 'amber') + line(w('hj.mgr.nonews'), 2, ''));
     } else {
       needs.insertAdjacentHTML('afterend', `<div class="wb-stack" style="display:grid;gap:12px;margin-top:12px">${redCard('ops')}${amberCard()}${newsCard(false)}</div>`);
     }
@@ -215,7 +222,7 @@ window.WB = (() => {
     const text = w('msg.remind', { house: h, order: j.orderNumber, product: pTxt(j), url });
     const dlg = document.createElement('dialog');
     dlg.className = 'ask-form'; dlg.setAttribute('data-d', '');
-    dlg.innerHTML = `<h3>${esc(w('hj.amber'))}</h3>
+    dlg.innerHTML = `<h3>${esc(w('hj.remind.title'))}</h3>
       <p class="wb-subh"><bdi>${esc(h)}</bdi>${SEP}${order(j)}${SEP}${esc(pTxt(j))}</p>
       <p class="wb-prevh">${esc(t('hj.ch.whatsapp'))}</p><p class="wb-prev">${withUrl(text)}</p>
       <p class="wb-subh" style="margin:10px 0 12px">${esc(w('hj.log.opened', { house: h }))}${SEP}${esc(whenOf('2026-12-07T16:10:00Z'))}</p>

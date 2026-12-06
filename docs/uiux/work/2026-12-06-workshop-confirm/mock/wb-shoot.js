@@ -34,7 +34,7 @@ const FRAMES = {
       const p = await L.open(b, { w, role: 'ops' }); await L.tab(p, 'housejobs');
       await p.evaluate((id) => document.querySelector('[data-hj-open="' + id + '"]').click(), id);
       await p.waitForSelector('#hj-panel .hj-tl'); await L.freeze(p); await L.inject(p);
-      await p.evaluate(([id]) => WB.panel(id, 'ops'), [id]); await tallPanel(p, '#hj-panel');
+      await p.evaluate(([id]) => { WB.board('ops'); WB.panel(id, 'ops'); }, [id]); await tallPanel(p, '#hj-panel');
       await L.save(p, name, { need: ['#hj-panel .wb-by'] }); await p.context().close();
     }
   },
@@ -46,7 +46,7 @@ const FRAMES = {
   },
   async w10(b) {
     const p = await L.open(b, { w: 360, role: 'mgmt' }); await L.freeze(p); await L.inject(p);
-    await p.evaluate(() => WB.today('mgmt')); await grow(p); await L.save(p, 'w10-ar-360', { need: ['[data-wb=alert-J5]', '[data-wb=empty]'] }); await p.context().close();
+    await p.evaluate(() => WB.today('mgmt')); await grow(p); await L.save(p, 'w10-ar-360', { need: ['[data-wb=alert-J5]', '.na-qline[data-d]'] }); await p.context().close();
   },
   async w11(b) {
     const p = await L.open(b, { w: 360, role: 'ops' }); await L.freeze(p); await L.inject(p);

@@ -33,6 +33,7 @@ async function open(browser, o) {
   await page.route('**/api/admin/**', async (route) => {
     const req = route.request();
     const url = req.url().replace(BASE, '');
+    if (req.method() === 'GET' && /house-sample\//.test(url)) return route.fulfill({ status: 200, contentType: 'image/png', body: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64') });
     if (req.method() === 'GET' && fake && /^\/api\/admin\/house-jobs/.test(url)) {
       return route.fulfill({ status: 200, contentType: 'application/json; charset=utf-8', body: JSON.stringify({ today: '2026-12-08', jobs: DATA.JOBS, houses: DATA.HOUSES }) });
     }
@@ -98,7 +99,7 @@ async function check(page, o = {}) {
         if (el.matches('button, a[href], input, select, textarea, summary, label.check-chip, label.chip-radio, label.sc, .na-chip')) {
           const box = el.matches('input[type=checkbox], input[type=radio]') && el.closest('label') ? el.closest('label').getBoundingClientRect() : r;
           const min = phone ? 44 : 40;
-          if (!el.disabled && (box.height < min - 0.5 || box.width < Math.min(min, 44) - 0.5) && !el.matches('.link-btn.is-inline')) fails.push('target under ' + min + ' px: ' + what + ' ' + Math.round(box.width) + 'x' + Math.round(box.height));
+          if (!phone && el.matches('#tab-housejobs .hj-act .btn, #tab-housejobs .na-chip')) { /* a new part in today's table follows its neighbours' size at desk width (ruling 3) */ } else if (!el.disabled && (box.height < min - 0.5 || box.width < Math.min(min, 44) - 0.5) && !el.matches('.link-btn.is-inline')) fails.push('target under ' + min + ' px: ' + what + ' ' + Math.round(box.width) + 'x' + Math.round(box.height));
         }
         // text: size, cut, contrast, the separator
         const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.nodeValue.trim());

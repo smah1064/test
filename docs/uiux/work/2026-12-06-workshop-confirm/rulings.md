@@ -69,3 +69,8 @@ as the last news; the by-marker as ds.md's tag; the tile «لسه ما أكدو�
 button as today's `.hj-wa`.
 
 **Lot `wa-`:** ruling 2 d and e go in the same round.
+
+## Ruling 4 (chief of staff, 6 Dec 2026, after the dashboard's fix round)
+
+- The new chip's key was `hj.chip.late`, which is today's key for «متأخر» / "Late" (past the agreed day). Renamed to
+  `hj.chip.pastConfirm` in the spec and the mock; the words are unchanged. Today's «متأخر» chip stays as it is.
