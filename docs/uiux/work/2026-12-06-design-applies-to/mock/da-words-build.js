@@ -17,7 +17,7 @@ for (const line of spec.split('\n')) {
 }
 // the sentences the spec gives with the words in prose (5.8 customer words are lot db-'s; only these two are needed here)
 // reused keys, read from the site's own files
-const need = ['rd.code', 'rd.category', 'rd.st.live', 'rd.loading', 'rd.tagWaitTeam', 'rd.tagWaitMine', 'rd.myRequests', 'rd.askTeam', 'rd.undo', 'rd.none',
+const need = ['rd.code', 'rd.category', 'rd.st.live', 'rd.st.none', 'rd.loading', 'rd.tagWaitTeam', 'rd.tagWaitMine', 'rd.myRequests', 'rd.askTeam', 'rd.undo', 'rd.none',
   'rd.picCant', 'rd.more', 'rd.n.one', 'rd.n.two', 'rd.n.few', 'rd.n.many', 'rd.p.one', 'rd.p.two', 'rd.p.few', 'rd.p.many', 'rd.f.none', 'rd.close',
   'rd.waitTeam.one', 'rd.waitTeam.two', 'rd.waitTeam.few', 'rd.waitTeam.many', 'ap.waitingHere', 'pm.sendHint', 'up.why.inkClash', 'dp.licensed.draft',
   'pm.proc.cnc', 'sh.close', 'sh.more', 'sh.today', 'sh.approvals', 'sh.orders', 'sh.review', 'sh.queue', 'sh.housejobs', 'sh.film', 'sh.problems', 'sh.rights',

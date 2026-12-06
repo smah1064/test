@@ -122,3 +122,8 @@ dialog.da-sheet::backdrop { background: rgba(16, 24, 40, .38); }
 .da-panel .na-panel-body, .da-sheet-body { grid-auto-rows: max-content; }
 .na-panel .na-actions .btn:not(.da-main):not(.btn-primary) { flex: 0 0 auto; white-space: nowrap; padding-inline: 16px; }
 .db-subjrow.na-qlines { overflow: hidden; }
+/* S13: the shop's cart, the two buttons under today's «مش متاح للطلب دلوقتي» box (shop buttons are 44 high on phones) */
+.db-cart-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
+.db-cart-acts .btn { min-height: 44px; flex: 1 1 auto; white-space: nowrap; }
+.saved-state.blocked { font-size: 12px; }
+.approve-status .link-btn { min-height: 44px; min-width: 44px; justify-content: center; display: inline-flex; align-items: center; padding-inline: 4px; }

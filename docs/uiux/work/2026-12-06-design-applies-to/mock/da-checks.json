@@ -172,7 +172,7 @@
   "fails": [],
   "pairs": {
    "#171a21 on #f6f7f9": 16.24,
-   "#0f5c2e on #dcf3e4": 6.94,
+   "#9b1c12 on #fde4e1": 6.76,
    "#4a5160 on #ffffff": 7.96,
    "#2b3140 on #eef1f6": 11.48,
    "#ca3d1a on #ffffff": 5.01,
@@ -209,6 +209,8 @@
   "pairs": {
    "#171a21 on #f6f7f9": 16.24,
    "#0f5c2e on #dcf3e4": 6.94,
+   "#ffffff on #1f2023": 16.29,
+   "#f783ac on #1f2023": 6.82,
    "#4a5160 on #ffffff": 7.96,
    "#2b3140 on #eef1f6": 11.48,
    "#ca3d1a on #ffffff": 5.01,
@@ -220,14 +222,14 @@
    "scrollWidth": 360,
    "innerWidth": 360,
    "scrollHeight": 780,
-   "targets": 52,
+   "targets": 49,
    "minTargetH": 44,
    "minTargetW": 44,
    "minFont": 12,
-   "ticked": 26,
+   "ticked": 8,
    "total": 69,
-   "summary": "معروض على ٢٦ منتج من ٦٩",
-   "groupSum": 26
+   "summary": "معروض على ٨ منتجات من ٦٩",
+   "groupSum": 8
   },
   "out": "da-s5-ar-360",
   "files": [

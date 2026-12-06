@@ -164,3 +164,10 @@ html.da-full body.na { padding: 0; display: block; }
 .da-sw-line .rd-switch { align-items: center; }
 .da-sw-line .rd-switch-ui { margin-top: 0; }
 .da-panel .na-panel-body { grid-auto-rows: max-content; }
+
+/* the picture of a text-only design (ce-18-kebert): its own two lines, fonts and colours from the design's data */
+.da-neon { background: #1f2023; display: flex !important; flex-direction: column; align-items: center; justify-content: center; border-color: #1f2023; }
+.da-neon b { font-family: 'Righteous', sans-serif; font-size: 44px; line-height: 1; color: #fff; text-shadow: 0 0 10px #e64980, 0 0 4px #e64980; font-weight: 400; }
+.da-neon i { font-family: 'Lalezar', sans-serif; font-size: 18px; line-height: 1.3; color: #f783ac; font-style: normal; }
+.da-crow[aria-disabled="true"] { cursor: default; }
+body.da { --rd-live: #138a4a; }

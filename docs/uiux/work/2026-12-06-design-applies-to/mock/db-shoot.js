@@ -51,12 +51,13 @@ async function save(p, name, o = {}) {
     for (let i = 1; i < cuts.length; i++) if (cuts[i] - cuts[i - 1] > MAXH + 150) { const cand = tops.filter((v) => v > cuts[i - 1] + 300 && v < cuts[i] - 100); const mid = cand.reduce((a, v) => (Math.abs(v - (cuts[i - 1] + cuts[i]) / 2) < Math.abs(a - (cuts[i - 1] + cuts[i]) / 2) ? v : a), cand[0]); if (mid) { cuts.splice(i, 0, mid); i--; } }
   }
   const files = [];
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const nm = name + (cuts.length > 2 ? '-' + (i + 1) : '');
-    const buf = await p.screenshot({ type: 'png', fullPage: !!o.fullPage, clip: { x: 0, y: cuts[i], width: vp.width, height: cuts[i + 1] - cuts[i] } });
+  const ranges = o.ranges || cuts.slice(0, -1).map((c, i) => [c, cuts[i + 1]]);
+  for (let i = 0; i < ranges.length; i++) {
+    const nm = name + (ranges.length > 1 ? '-' + (i + 1) : '');
+    const buf = await p.screenshot({ type: 'png', fullPage: !!o.fullPage, clip: { x: 0, y: ranges[i][0], width: vp.width, height: ranges[i][1] - ranges[i][0] } });
     fs.mkdirSync(IMG, { recursive: true }); fs.writeFileSync(path.join(IMG, nm + '.png'), buf); files.push(nm);
   }
-  measures[name] = Object.assign({ files, cssHeight: H, parts: cuts }, r.stats, { fails: r.fails });
+  measures[name] = Object.assign({ files, cssHeight: H, parts: ranges }, r.stats, { fails: r.fails });
   console.log((r.fails.length ? 'FAIL ' : 'ok   ') + name + '  ' + vp.width + 'x' + H + ' parts:' + files.length + '  roots:' + r.stats.roots + ' targets:' + r.stats.targets + ' minTarget:' + r.stats.minTarget + ' minFont:' + r.stats.minFont + ' minRatio:' + r.stats.minRatio + ' scrollWidth:' + r.stats.scrollWidth + (r.fails.length ? '\n       ' + r.fails.join('\n       ') : ''));
   if (r.fails.length) failed++;
 }
@@ -132,6 +133,47 @@ const S = {
     H = await p.evaluate(() => document.documentElement.scrollHeight); await p.setViewportSize({ width: 360, height: H }); await p.waitForTimeout(300);
     await save(p, 'db-s12-ar-360', { cut: '.apv-card', need: ['.apv-card'] });
     await p.context().close();
+  },
+  async s13(b) {
+    // a: the design page after the magic mug is switched off (S7) and the T-shirt limited to 4 colours (S5), opened by an old link to the mug
+    const p = await L.openShop(b, { w: 360 });
+    await p.goto(L.BASE + '/design?id=sq-not-lazy', { waitUntil: 'networkidle' });
+    await p.waitForSelector('.dp-product'); await p.waitForTimeout(2000);
+    await L.inject(p, SCRIPTS);
+    await p.evaluate(() => {
+      const mug = document.querySelector('.dp-product[data-product="magicmug"]'); if (!mug) throw new Error('no magic mug in the switcher');
+      mug.remove();
+      document.querySelectorAll('#dp-colors .swatch').forEach((s, i) => { if (i >= 4) s.remove(); });
+      const g = document.getElementById('dp-gone'); g.hidden = false; g.dataset.d = ''; g.textContent = DB.w('da.c.notOn', { product: DBD.designs['sq-not-lazy'] && DB.L['p.magic'] });
+      document.getElementById('dp-products').scrollLeft = 0;
+    });
+    await p.waitForTimeout(500);
+    const box = await p.evaluate(() => { const r = document.querySelector('.dp-panel').getBoundingClientRect(); return Math.ceil(r.bottom + window.scrollY + 24); });
+    await p.setViewportSize({ width: 360, height: box }); await p.waitForTimeout(500);
+    await save(p, 'db-s13-ar-360-a', { cut: '.dp-picture, .dp-panel .field, #dp-add', need: ['#dp-gone:not([hidden])'], fullPage: false });
+    await p.context().close();
+    // b: the cart: the item of the magic mug (a real item made through the real design page) with the shop's own «مش متاح للطلب دلوقتي», the reason, the two buttons; and checkout's line with «وريني»
+    const q = await L.openShop(b, { w: 360 });
+    await q.goto(L.BASE + '/design?id=sq-not-lazy', { waitUntil: 'networkidle' });
+    await q.waitForSelector('.dp-product'); await q.click('[data-product="magicmug"]'); await q.waitForTimeout(1500);
+    await q.click('#dp-add'); await q.waitForURL(/cart/, { timeout: 30000 }); await q.waitForTimeout(3500);
+    await L.inject(q, SCRIPTS);
+    await q.evaluate(() => {
+      const e = document.querySelector('.cart-entry'); e.classList.add('is-blocked');
+      const h = e.querySelector('.item-head h3'); h.insertAdjacentHTML('beforeend', ` <span class="saved-state blocked" data-d>${DB.esc(POD.t('cart.blocked'))}</span>`);
+      const qty = e.querySelector('.cart-qty'); if (qty) qty.remove();
+      const meta = e.querySelector('.meta');
+      meta.insertAdjacentHTML('afterend', `<div class="cart-unavail" role="alert" data-d><strong>${DB.esc(DB.w('da.c.cartReason'))}</strong></div><div class="db-cart-acts" data-d><button type="button" class="btn btn-primary">${DB.esc(DB.w('da.c.changeProduct'))}</button><button type="button" class="btn">${DB.esc(POD.t('cart.remove'))}</button></div>`);
+      e.querySelectorAll('.actions, .cart-proof, .mp-suggest').forEach((x) => x.remove());
+      const st = document.getElementById('approve-status'); st.classList.add('blocked'); st.dataset.d = '';
+      st.innerHTML = DB.esc(POD.t('checkout.blockedOne')) + ' <button type="button" class="link-btn" data-d>' + DB.esc(POD.t('checkout.blockedGo')) + '</button>';
+      document.querySelectorAll('.cart-entry ~ .cart-entry').forEach((x) => x.remove());
+    });
+    await q.waitForTimeout(500);
+    const H = await q.evaluate(() => document.documentElement.scrollHeight); await q.setViewportSize({ width: 360, height: H }); await q.waitForTimeout(500);
+    const r = await q.evaluate(() => { const e = document.querySelector('.cart-entry').getBoundingClientRect(); const s = document.getElementById('approve-status').getBoundingClientRect(); const bt = document.getElementById('place-order').getBoundingClientRect(); const top = document.querySelector('h1').getBoundingClientRect(); return { a0: Math.floor(top.top + scrollY - 12), a1: Math.ceil(e.bottom + scrollY + 14), b0: Math.floor(Math.min(s.top, bt.top) + scrollY - 70), b1: Math.ceil(Math.max(s.bottom, bt.bottom) + scrollY + 20) }; });
+    await save(q, 'db-s13-ar-360-b', { ranges: [[r.a0, r.a1], [r.b0, r.b1]], need: ['.cart-unavail', '.db-cart-acts'] });
+    await q.context().close();
   },
   async s10(b) {
     const ids = ['kora-hayaty', 'captain', 'goooal', 'number-10'];

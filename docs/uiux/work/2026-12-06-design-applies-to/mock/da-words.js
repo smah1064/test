@@ -496,6 +496,10 @@ module.exports = {
   "In the shop",
   "على الموقع"
  ],
+ "rd.st.none": [
+  "Not in the shop",
+  "مش ظاهر على الموقع"
+ ],
  "rd.loading": [
   "Loading…",
   "بيحمّل…"

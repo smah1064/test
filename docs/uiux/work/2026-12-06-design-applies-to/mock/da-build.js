@@ -31,6 +31,8 @@ function stOrdinary({ added = [], removed = [], forced = [], limited = {} } = {}
 const countOn = (st) => G.reduce((n, g) => n + g.products.filter((p) => st(p).on).length, 0);
 const changedIn = (g, ids) => g.products.filter((p) => ids.includes(p.id)).length;
 
+function stOrdinaryFor(on, grey) { return (p) => ({ on: on.has(p.id), grey: grey.has(p.id), reasons: grey.has(p.id) ? [t('da.why.shape')] : [] }); }
+function ordinaryBodyFor(design, o) { return ordinaryBody({ ...o }); }
 function ordinaryBody({ st, open = [], changed = [], noBack = false, extraNotes = '', kind = 'tee', code = D1.code, cats = [D1.name], titleSum = true }) {
   const n = countOn(st);
   return `${X.identity({ kind, code, cats })}`.replace(/^/, '<div class="da-colL">') + `
@@ -86,17 +88,24 @@ const licBody = `<div class="da-colL">${X.identity({ kind: 'lic', code: 'lic-sm-
   <div class="na-card da-sumc"><h3 class="da-card-h3">${esc(t('da.d.title'))}</h3><p class="da-sumline" role="status">${esc(t('da.d.on', { what: plural('rd.p', 1), total: num(D.total) }))}</p></div>${licNotes}</div>
   <div class="da-colR"><div class="na-card da-tools">${X.SEARCH(t('da.d.search'))}${X.SWITCH(t('da.d.onlyOn'))}</div>
   <div class="na-list da-groups">${G.map((g) => X.group(g, stLic, { open: ['accessories', 'occasions'].includes(g.id) })).join('')}</div></div>`;
-out['da-s4'] = X.page({ title: 'S4', body: X.panel({ title: LIC.name.ar, pill: X.PILL_LIVE(), body: licBody, foot: X.footer({ n: 0 }) }) });
+out['da-s4'] = X.page({ title: 'S4', body: X.panel({ title: LIC.name.ar, pill: X.PILL_NONE(), body: licBody, foot: X.footer({ n: 0 }) }) });
 
-// S5: the colours sheet (T-shirt) ---------------------------------------------------------------------
-const tee = D.byId.tshirt; const keep = new Set(['white', 'black', 'heather', 'navy']);
-const colRows = tee.colours.map((c) => `<button type="button" class="da-crow" role="checkbox" aria-checked="${keep.has(c.id)}"><span class="da-tickbox"><span class="da-tick${keep.has(c.id) ? ' is-on' : ''}"></span></span><span class="pm-sw" style="background:${c.hex}"></span><span class="da-cname">${esc(c.name)}</span></button>`).join('');
-const colBody = `<p class="da-note-line">${esc(t('da.col.hint', { colour: tee.colours.find((c) => c.id === 'white').name }))}</p>
-  <p class="na-note" role="status">${esc(t('da.col.allFine'))}</p>
-  <div class="da-sw-line">${X.SWITCH(t('da.col.all'))}<p class="da-count" role="status">${esc(t('da.d.colours', { a: num(4), b: num(7) }))}</p></div>
+// S5: the colours sheet with the suggestion (ce-18-kebert on the hoodie, before «استخدم الألوان المقترحة» is pressed) -------------------------
+const KB = L.SEED.find((d) => d.id === 'ce-18-kebert'); const KBON = new Set(L.productsFor(KB));
+const KBGREY = new Set(D.shapeMisfit(KB)); const KBCAT = L.CATEGORIES.find((c) => c.id === KB.category).name.ar;
+const stKb = (p) => ({ on: KBON.has(p.id), grey: KBGREY.has(p.id), reasons: KBGREY.has(p.id) ? [t('da.why.shape')] : [] });
+const hood = D.byId.hoodie; const darkIds = ['black', 'navy', 'maroon', 'olive'];
+const hoodIds = D.product('hoodie').colors.map((c) => c.id);
+const colRows = hood.colours.map((c, i) => `<button type="button" class="da-crow" role="checkbox" aria-checked="true" aria-disabled="true"><span class="da-tickbox"><span class="da-tick is-on"></span></span><span class="pm-sw" style="background:${c.hex}"></span><span class="da-cname">${esc(c.name)}</span></button>`).join('');
+const sugNames = hoodIds.map((id, i) => [id, hood.colours[i].name]).filter(([id]) => darkIds.includes(id)).map(([, n]) => n);
+const colBody = `<p class="da-note-line">${esc(t('da.col.hint', { colour: hood.colours[0].name }))}</p>
+  <div class="na-note" role="status"><p style="margin:0 0 10px">${esc(t('da.col.sugg', { list: sugNames.join(sep) }))}</p><button type="button" class="btn btn-block">${esc(t('da.col.use'))}</button></div>
+  <div class="da-sw-line">${X.SWITCH(t('da.col.all'), true)}<p class="da-count" role="status">${esc(t('da.d.coloursAll', { n: num(6) }))}</p></div>
   <div class="da-colours">${colRows}</div>`;
-const behindClean = X.panel({ title: D1.title, pill: X.PILL_LIVE(), body: ordinaryBody({ st: stOrdinary(), open: ['apparel'], noBack: true }), foot: X.footer({ n: 0 }) });
-out['da-s5'] = X.page({ title: 'S5', mode: 'viewport', body: behindClean + X.sheet({ title: t('da.col.title', { product: NAME('tshirt') }), body: colBody, foot: `<button type="button" class="btn btn-primary">${esc(t('da.col.done'))}</button>` }) });
+const stK = stOrdinaryFor(KBON, KBGREY);
+const behindClean = X.panel({ title: KB.name.ar.replace(/\d+/g, (d) => num(d)), pill: X.PILL_LIVE(), body: ordinaryBodyFor(KB, { st: stK, open: ['apparel'], noBack: true, code: 'ce-18-kebert', cats: [KBCAT], kind: 'neon', total: KBON.size }), foot: X.footer({ n: 0 }) });
+out['da-s5'] = X.page({ title: 'S5', mode: 'viewport', body: behindClean + X.sheet({ title: t('da.col.title', { product: NAME('hoodie') }), body: colBody, foot: `<button type="button" class="btn btn-primary">${esc(t('da.col.done'))}</button>` }) });
+const behindS1 = X.panel({ title: D1.title, pill: X.PILL_LIVE(), body: ordinaryBody({ st: stOrdinary(), open: ['apparel'], noBack: true }), foot: X.footer({ n: 0 }) });
 
 // S6a: the design's categories, add «تحفيز» ---------------------------------------------------------------
 const MOT = L.CATEGORIES.find((c) => c.id === 'motivation').name.ar;
@@ -105,14 +114,14 @@ const catRow = (name, main) => `<div class="da-catrow"><div class="da-cat-name">
 const s6aBody = `<div class="na-list">${catRow(D1.name, true)}${catRow(MOT, false)}</div>
   <p class="na-note" role="status">${esc(t('da.sb.effect', { a: num(26), b: num(32), list: joinNames.map(NAME).join(sep) }))}</p>
   <button type="button" class="btn">${esc(t('da.sb.add'))}</button>`;
-out['da-s6a'] = X.page({ title: 'S6a', mode: 'viewport', body: behindClean + X.sheet({ title: t('da.sb.title'), body: s6aBody, foot: `<button type="button" class="btn btn-primary">${esc(t('da.col.done'))}</button>` }) });
+out['da-s6a'] = X.page({ title: 'S6a', mode: 'viewport', body: behindS1 + X.sheet({ title: t('da.sb.title'), body: s6aBody, foot: `<button type="button" class="btn btn-primary">${esc(t('da.col.done'))}</button>` }) });
 
 // S6b: the summary before saving (Catalogue) ----------------------------------------------------------------
 const s6bBody = `<dl class="da-sum" role="status">
   <div><dt>${esc(t('da.sum.cats'))}</dt><dd><span dir="rtl" aria-hidden="true">+</span> ${esc(MOT)}</dd></div>
   <div><dt>${esc(t('da.sum.added', { n: num(6) }))}</dt><dd><ul>${joinNames.map((id) => `<li>${nm(NAME(id))}</li>`).join('')}</ul></dd></div>
   <div class="da-sum-res"><dt>${esc(t('da.sum.result', { a: num(26), b: num(32) }))}</dt></div></dl>`;
-out['da-s6b'] = X.page({ title: 'S6b', mode: 'viewport', body: behindClean + X.sheet({ title: t('da.sum.title'), body: s6bBody, foot: `<p class="da-hint">${esc(t('rd.askTeam'))}</p><button type="button" class="btn btn-primary">${esc(t('da.d.send'))}</button><button type="button" class="btn">${esc(t('da.sum.back'))}</button>` }) });
+out['da-s6b'] = X.page({ title: 'S6b', mode: 'viewport', body: behindS1 + X.sheet({ title: t('da.sum.title'), body: s6bBody, foot: `<p class="da-hint">${esc(t('rd.askTeam'))}</p><button type="button" class="btn btn-primary">${esc(t('da.d.send'))}</button><button type="button" class="btn">${esc(t('da.sum.back'))}</button>` }) });
 
 // S7: after saving -------------------------------------------------------------------------------------
 const stSaved = stOrdinary({ added: ADD, removed: REM });

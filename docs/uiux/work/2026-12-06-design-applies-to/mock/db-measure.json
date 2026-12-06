@@ -240,5 +240,66 @@
    "rgb(107,74,0) on rgb(255,248,230) 7.61"
   ],
   "fails": []
+ },
+ "db-s13-ar-360-a": {
+  "files": [
+   "db-s13-ar-360-a-1",
+   "db-s13-ar-360-a-2"
+  ],
+  "cssHeight": 1401,
+  "parts": [
+   [
+    0,
+    740
+   ],
+   [
+    740,
+    1401
+   ]
+  ],
+  "scrollWidth": 360,
+  "vw": 360,
+  "roots": 1,
+  "targets": 0,
+  "minTarget": 999,
+  "minFont": 13.5,
+  "minRatio": 6.86,
+  "pairs": [
+   "rgb(122,74,0) on rgb(255,244,224) 6.86"
+  ],
+  "fails": []
+ },
+ "db-s13-ar-360-b": {
+  "files": [
+   "db-s13-ar-360-b-1",
+   "db-s13-ar-360-b-2"
+  ],
+  "cssHeight": 2819,
+  "parts": [
+   [
+    131,
+    712
+   ],
+   [
+    2260,
+    2474
+   ]
+  ],
+  "scrollWidth": 360,
+  "vw": 360,
+  "roots": 5,
+  "targets": 3,
+  "minTarget": 44,
+  "minFont": 12,
+  "minRatio": 5.01,
+  "pairs": [
+   "rgb(161,32,32) on rgb(253,236,234) 6.69",
+   "rgb(142,28,28) on rgb(253,236,234) 7.87",
+   "rgb(255,255,255) on rgb(202,61,26) 5.01",
+   "rgb(23,26,33) on rgb(255,255,255) 17.41",
+   "rgb(198,40,40) on rgb(255,255,255) 5.62",
+   "rgb(202,61,26) on rgb(255,255,255) 5.01"
+  ],
+  "fails": []
  }
 }

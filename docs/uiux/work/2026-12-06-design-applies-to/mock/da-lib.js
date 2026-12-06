@@ -59,14 +59,14 @@ function group(g, st, { open = false, dot = 0 } = {}) {
   const total = rows.length; const on = rows.filter((r) => r.o.on).length;
   const elig = rows.filter((r) => !(r.o.grey && !r.o.forced));
   const eon = elig.filter((r) => r.o.on).length;
-  const state = !elig.length || eon === 0 ? 'false' : eon === elig.length ? 'true' : 'mixed';
+  const state = on === 0 ? 'false' : on === total ? 'true' : 'mixed'; // a dash whenever some but not all are on (ruling 3a)
   const tickCls = state === 'true' ? 'is-on' : state === 'mixed' ? 'is-mixed' : '';
   const count = t('da.d.groupOf', { a: num(on), b: num(total) });
   const aria = dot ? `${count}، ${plural('da.chg', dot)}` : count;
   return `<section class="da-group" data-g="${g.id}">
     <div class="da-group-head">
       <button type="button" class="da-gtick" role="checkbox" aria-checked="${state}"${!elig.length ? ' aria-disabled="true"' : ''} aria-label="${esc(t('da.d.groupTick', { name: g.name }))}"><span class="da-tickbox"><span class="da-tick ${tickCls}"></span></span></button>
-      <button type="button" class="da-gtoggle" aria-expanded="${open}" aria-controls="gb-${g.id}"><span class="da-gname">${esc(g.name)}</span>${dot ? '<span class="da-dot" aria-hidden="true"></span>' : ''}<span class="na-tag" aria-label="${esc(aria)}">${esc(count)}</span>${ICON.chev}</button>
+      <button type="button" class="da-gtoggle" aria-expanded="${open}" aria-controls="gb-${g.id}"><span class="da-gname">${esc(g.name)}</span>${dot ? `<span class="da-dot" role="img" aria-label="${esc(plural('da.chg', dot))}"></span>` : ''}<span class="na-tag" aria-label="${esc(aria)}">${esc(count)}</span>${ICON.chev}</button>
     </div>
     <div class="da-gbody" id="gb-${g.id}" role="group" aria-label="${esc(g.name)}"${open ? '' : ' hidden'}>${rows.map((r) => productRow(r.p, r.o)).join('')}</div>
   </section>`;
@@ -77,6 +77,7 @@ const SEARCH = (ph) => `<div class="na-find">${ICON.search}<input type="search" 
 const SWITCH = (label, on = false) => `<label class="rd-switch"><input type="checkbox" role="switch"${on ? ' checked' : ''}><span class="rd-switch-ui" aria-hidden="true"></span><span class="rd-switch-text">${esc(label)}</span></label>`;
 function pic(kind) {
   if (kind === 'lic') return '<span class="da-pic2"><img src="/img/designed/invitations.webp" alt="" style="object-fit:cover;padding:0"></span>';
+  if (kind === 'neon') return '<span class="da-pic2 da-neon" aria-hidden="true"><b>18</b><i>كبرت خلاص</i></span>';
   if (kind === 'cnc') return '<span class="da-pic2"><img src="/img/lifestyle/calligraphypanel.webp" alt="" style="object-fit:cover"></span>';
   return '<span class="da-pic2"><img src="/img/art/sarcastic/not-lazy.svg" alt=""></span>';
 }
@@ -102,6 +103,7 @@ function panel({ title, pill, note = '', body, foot, cls = '' }) {
 </aside>`;
 }
 const PILL_LIVE = () => `<span class="na-tag green">${esc(t('rd.st.live'))}</span>`;
+const PILL_NONE = () => `<span class="na-tag red">${esc(t('rd.st.none'))}</span>`;
 const waitNote = (n = 1) => `<p class="na-note warn rd-mine" role="status">${ICON.clock}<span>${esc(plural('rd.waitTeam', n))}</span><button type="button" class="btn btn-sm">${esc(t('rd.myRequests'))}</button></p>`;
 
 // ---------- sheets and questions ----------
@@ -142,4 +144,4 @@ function sideMenu() {
   return `<aside class="na-side" id="na-side"><div class="na-brand"><a class="na-brand-site" href="#"><img class="na-brand-logo" src="/img/logo-ar-header.svg" alt="" width="55" height="36"></a><a class="na-brand-home" href="#"><span>${esc(t('sh.dashboard'))}</span></a></div><nav class="na-nav">${out}</nav>
   <div class="na-me"><span class="na-avatar" aria-hidden="true">إ</span><span><b>${esc(t('sh.role.owner'))}</b></span></div></aside>`;
 }
-module.exports = { t, num, plural, esc, nm, sep, ICON, tag, why, productRow, group, SEARCH, SWITCH, identity, footer, panel, PILL_LIVE, waitNote, sheet, ask, page, sideMenu, USED, D, W, pic };
+module.exports = { t, num, plural, esc, nm, sep, ICON, tag, why, productRow, group, SEARCH, SWITCH, identity, footer, panel, PILL_LIVE, PILL_NONE, waitNote, sheet, ask, page, sideMenu, USED, D, W, pic };

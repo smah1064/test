@@ -73,7 +73,7 @@ async function check(page, w) {
         const rects = [...rg.getClientRects()].filter((r) => r.width > 0.5);
         if (rects.length > 1) { const tops = new Set(rects.map((r) => Math.round(r.top / 4))); if (tops.size > 1) broken.push(m[0].slice(0, 24)); }
       }
-      if (/[0-9]/.test(txt) && !e.closest('bdi[dir=ltr], .rd-id, input')) latinDigits.push(txt.trim().slice(0, 30));
+      if (/[0-9]/.test(txt) && !e.closest('bdi[dir=ltr], .rd-id, input, .da-neon')) latinDigits.push(txt.trim().slice(0, 30));
     }
     R.info.minFont = minFont;
     if (small.length) R.fails.push('text under 12 px: ' + small.slice(0, 4).join(' | '));
