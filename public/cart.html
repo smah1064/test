@@ -316,8 +316,8 @@
   <script src="/js/i18n-gloss.js"></script><!-- ed: raised gloss (#306): the gloss words, after the other i18n files -->
   <script src="/js/i18n-finish.js"></script><!-- #340: the finishes' words (cart, order page, proof, invoice) -->
   <script src="/js/common.js"></script>
-  <script src="/js/finish-list.js"></script><!-- #340: an item's finishes, folded past three -->
   <script src="/js/site-search.js"></script>
+  <script src="/js/finish-list.js"></script><!-- #340: an item's finishes, folded past three -->
   <!-- «التسويق»: the visitor counter, the order's source, the consent message (docs/marketing/README.md) -->
   <script src="/js/i18n-marketing.js"></script>
   <script src="/js/marketing-site.js"></script>
@@ -1249,7 +1249,7 @@
       function setMenu(id, { focus = false } = {}) {
         const was = openMenu;
         openMenu = id;
-        // (Not a finishes fold's button: finish-list.js keeps its words in data-more too, #340.)
+        // (Not a finishes fold's button, #340: it is [data-fin-more], kept apart from the item's ⋯ menu.)
         document.querySelectorAll('[data-more]:not([data-fin-more])').forEach((b) => {
           const on = b.dataset.more === id;
           b.setAttribute('aria-expanded', String(on));

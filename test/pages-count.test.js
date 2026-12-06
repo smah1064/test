@@ -16,7 +16,7 @@ test('the pages use one helper, POD.sidesText: up to 4 sides by name, more as a 
   // (#251: the job row no longer names its sides (they are in «التفاصيل والملفات»); the dashboard's other lists do.)
   assert.match(read('js/admin.js'), /POD\.sidesText\(it\.sides\)/);
   assert.match(read('js/invoice.js'), /POD\.sidesText\(item\.sides\)/);
-  assert.match(read('cart.html'), /\{ sides: POD\.sidesText\(item\.sides\) \}/);
+  assert.match(read('cart.html'), /\{ sides: POD\.sidesText\(printedSides\(item\)\) \}/); // (#340: without the finish layers)
   assert.match(read('order.html'), /esc\(POD\.sidesText\(item\.sides\)\)/);
   const window = {};
   require('vm').runInNewContext(read('js/i18n.js'), { window });
