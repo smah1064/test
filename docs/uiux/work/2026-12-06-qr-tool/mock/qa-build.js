@@ -95,7 +95,7 @@ const SARA = [
 const C = (o) => Object.assign({ originX: 'center', textAlign: 'center', fontFamily: 'Cairo', fontWeight: 700, fill: '#16181d' }, o);
 const INVITE = [
   { text: 'دعوة فرح' + RLM, o: C({ fontSize: 22, left: 250, top: 150 }) },
-  { text: 'مريم وكريم' + RLM, o: C({ fontSize: 44, left: 250, top: 215, fontFamily: 'Lalezar', fontWeight: 400 }) }
+  { text: 'مريم وكريم' + RLM, o: C({ fontSize: 30, left: 250, top: 215, fontFamily: 'Lalezar', fontWeight: 400 }) }
 ];
 const CAFE = [{ text: 'كافيه النيل' + RLM, o: C({ fontSize: 36, left: 250, top: 150, fontFamily: 'Lalezar', fontWeight: 400 }) }];
 
@@ -255,7 +255,7 @@ async function main() {
       document.getElementById('props-title').textContent = title; document.getElementById('props').innerHTML = f;
       const shapes = document.querySelector('.tools .tool[data-flyout="shapes"]');
       shapes.insertAdjacentHTML('afterend', tool);
-      const fb = document.getElementById('float-bar'); const sel = [...fb.querySelectorAll('button')].find((b) => /اختار الكل/.test(b.textContent)); if (sel) { [...sel.childNodes].forEach((n) => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = change; }); sel.querySelectorAll('span').forEach((n) => { if (/اختار/.test(n.textContent)) n.textContent = change; }); }
+      const fb = document.getElementById('float-bar'); const sel = [...fb.querySelectorAll('button')].find((b) => /اختار الكل/.test(b.textContent)); if (sel) { ['title', 'aria-label'].forEach((a) => { if (sel.hasAttribute(a)) sel.setAttribute(a, change); }); [...sel.childNodes].forEach((n) => { if (n.nodeType === 3 && n.textContent.trim()) n.textContent = change; }); sel.querySelectorAll('span').forEach((n) => { if (/اختار/.test(n.textContent)) n.textContent = change; }); }
     }, { change: w('qr.change'), f, title: w('qr.layer'), tool: `<button class="tool tool-qr" type="button">${ICON.rail('qr')}<span>${esc(w('more.qr'))}</span></button>` });
     await p.waitForTimeout(300);
     save('qa-s10', await freeze(p)); info.s10 = p._errors; await p.context().close(); }

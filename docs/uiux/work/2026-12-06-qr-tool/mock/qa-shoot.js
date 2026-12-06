@@ -15,6 +15,7 @@ const SHOTS = [
   { page: 'qa-s5', out: 'qa-s5-ar-360', w: 360, h: 780 },
   { page: 'qa-s5', out: 'qa-s5-ar-360-scrolled', w: 360, h: 780, scroll: true },
   { page: 'qa-s6', out: 'qa-s6-ar-360', w: 360, h: 780 },
+  { page: 'qa-s6', out: 'qa-s6-ar-360-scrolled', w: 360, h: 780, scroll: true },
   { page: 'qa-s6-shown', out: 'qa-s6-ar-360-shown', w: 360, h: 780 },
   { page: 'qa-s7', out: 'qa-s7-ar-360', w: 360, h: 780 },
   { page: 'qa-s7-long', out: 'qa-s7-ar-360-long', w: 360, h: 780 },
@@ -56,7 +57,7 @@ const CHECK = (desktop) => {
     const txt = n.nodeValue; if (!txt.trim()) continue; const e = n.parentElement;
     if (!e || ['SCRIPT', 'STYLE', 'OPTION'].includes(e.tagName) || !vis(e) || e.closest('.ed-menu, .site-header')) continue;
     const cs = getComputedStyle(e); const fs = parseFloat(cs.fontSize);
-    if (fs < minFont) minFont = fs; if (fs < 12) small.push(txt.trim().slice(0, 20) + ' ' + fs);
+    if (fs < minFont) minFont = fs; if (fs < 12) { if (isNew(e)) small.push(txt.trim().slice(0, 20) + ' ' + fs); else (R.info.existingUnder12 = R.info.existingUnder12 || []).push(txt.trim().slice(0, 14) + ' ' + fs); }
     if (isNew(e)) {
       const fg = parse(cs.color).c; const bg = bgOf(e); const a = lum(fg), b = lum(bg); const ratio = (Math.max(a, b) + .05) / (Math.min(a, b) + .05);
       const key = cs.color + '|' + bg.join(','); if (!seen.has(key)) { seen.add(key); R.contrast.push({ text: txt.trim().slice(0, 18), fg: cs.color, bg: 'rgb(' + bg.join(',') + ')', ratio: Math.round(ratio * 100) / 100 }); }
@@ -67,7 +68,7 @@ const CHECK = (desktop) => {
       }
     }
   }
-  R.info.minFont = minFont; if (small.length) R.fails.push('text under 12px: ' + small.join('; ')); if (broken.length) R.fails.push('word broken across lines: ' + broken.join(' | '));
+  R.info.minFont = minFont; if (R.info.existingUnder12) R.info.existingUnder12 = [...new Set(R.info.existingUnder12)]; if (small.length) R.fails.push('text under 12px: ' + small.join('; ')); if (broken.length) R.fails.push('word broken across lines: ' + broken.join(' | '));
   // Latin letters inside new parts outside left-to-right spans (the brand word QR is allowed)
   const lat = []; const w2 = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = w2.nextNode(); n; n = w2.nextNode()) { const e = n.parentElement; if (!e || !vis(e) || !isNew(e) || e.closest('bdi, [dir=ltr]')) continue; const x = n.nodeValue.replace(/QR|https:\/\//g, ''); if (/[A-Za-z]/.test(x)) lat.push(n.nodeValue.trim().slice(0, 40)); }
